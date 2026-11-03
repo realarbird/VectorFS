@@ -11,6 +11,7 @@ use crate::atmosphere::{
 };
 use crate::frame::{FrameView, GeometryPass, OverlayPass, Targets, VIEW_WGSL, ViewUniform};
 use crate::gpu::Gpu;
+use crate::post::{Exposure, Post};
 
 const ATMOSPHERE: &str = include_str!("shaders/atmosphere.wgsl");
 const LIGHTING: &str = include_str!("shaders/lighting.wgsl");
@@ -29,9 +30,13 @@ pub struct FrameInputs {
     pub fov_y: f32,
     /// Toward the sun.
     pub sun: Vec3,
-    /// Multiplier before tone mapping, in place of auto exposure.
-    pub exposure: f32,
+    pub exposure: Exposure,
+    /// Seconds since the last frame, for exposure adaptation. Large values adapt at once.
+    pub dt: f32,
 }
+
+/// Fraction of the final image taken from the bloom chain.
+const BLOOM_STRENGTH: f32 = 0.03;
 
 pub struct Renderer {
     targets: Targets,
@@ -43,7 +48,9 @@ pub struct Renderer {
     lighting_inputs: wgpu::BindGroup,
     lighting_targets_layout: wgpu::BindGroupLayout,
     lighting_targets: wgpu::BindGroup,
+    post: Post,
     tonemap_uniform: wgpu::Buffer,
+    tonemap_sampler: wgpu::Sampler,
     tonemap_pipeline: wgpu::RenderPipeline,
     tonemap_layout: wgpu::BindGroupLayout,
     tonemap_group: wgpu::BindGroup,
@@ -142,11 +149,29 @@ impl Renderer {
         });
         let tonemap_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("tonemap"),
-            entries: &[uniform_entry(0, fragment), texture_entry(1, fragment)],
+            entries: &[
+                uniform_entry(0, fragment),
+                texture_entry(1, fragment),
+                texture_entry(2, fragment),
+                sampler_entry(3, fragment),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 4,
+                    visibility: fragment,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: true },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+            ],
         });
         let tonemap_pipeline =
             fullscreen_pipeline(gpu, "tonemap", TONEMAP, &[&tonemap_layout], output_format);
-        let tonemap_group = tonemap_group(gpu, &tonemap_layout, &tonemap_uniform, &targets);
+        let post = Post::new(gpu, &targets.hdr, targets.width, targets.height);
+        let tonemap_sampler = linear_sampler(gpu, wgpu::AddressMode::ClampToEdge);
+        let tonemap_group =
+            tonemap_group(gpu, &tonemap_layout, &tonemap_uniform, &tonemap_sampler, &targets, &post);
 
         Self {
             targets,
@@ -158,7 +183,9 @@ impl Renderer {
             lighting_inputs,
             lighting_targets_layout,
             lighting_targets,
+            post,
             tonemap_uniform,
+            tonemap_sampler,
             tonemap_pipeline,
             tonemap_layout,
             tonemap_group,
@@ -188,7 +215,15 @@ impl Renderer {
         }
         self.targets = Targets::new(gpu, width, height);
         self.lighting_targets = lighting_targets_group(gpu, &self.lighting_targets_layout, &self.targets);
-        self.tonemap_group = tonemap_group(gpu, &self.tonemap_layout, &self.tonemap_uniform, &self.targets);
+        self.post.resize(gpu, &self.targets.hdr, width, height);
+        self.tonemap_group = tonemap_group(
+            gpu,
+            &self.tonemap_layout,
+            &self.tonemap_uniform,
+            &self.tonemap_sampler,
+            &self.targets,
+            &self.post,
+        );
     }
 
     pub fn render(&mut self, gpu: &Gpu, output: &wgpu::TextureView, inputs: &FrameInputs) {
@@ -218,13 +253,13 @@ impl Renderer {
             sun_ecef: sun.extend(1.0).to_array(),
             sun_local: sun_local.extend(0.0).to_array(),
             viewport: [width, height, 1.0 / width, 1.0 / height],
-            eye: [(geodetic.altitude / 1000.0) as f32, inputs.exposure, self.frame as f32, 0.0],
+            eye: [(geodetic.altitude / 1000.0) as f32, 0.0, self.frame as f32, inputs.dt],
         };
         gpu.queue.write_buffer(&self.view_buffer, 0, bytemuck::bytes_of(&uniform));
         gpu.queue.write_buffer(
             &self.tonemap_uniform,
             0,
-            bytemuck::bytes_of(&[inputs.exposure, 0.0f32, 0.0, 0.0]),
+            bytemuck::bytes_of(&[BLOOM_STRENGTH, 0.0f32, 0.0, 0.0]),
         );
 
         let frame_view = FrameView { eye_ecef: inputs.eye_ecef, view_proj, sun_ecef: sun, frame: self.frame };
@@ -275,6 +310,7 @@ impl Renderer {
             &self.lighting_pipeline,
             &[&self.lighting_inputs, &self.lighting_targets],
         );
+        self.post.run(gpu, &mut encoder, inputs.exposure, inputs.dt);
         draw_fullscreen(&mut encoder, "tonemap", output, &self.tonemap_pipeline, &[&self.tonemap_group]);
         let size = (self.targets.width, self.targets.height);
         for overlay in &mut self.overlays {
@@ -363,7 +399,19 @@ fn tonemap_group(
     gpu: &Gpu,
     layout: &wgpu::BindGroupLayout,
     uniform: &wgpu::Buffer,
+    sampler: &wgpu::Sampler,
     targets: &Targets,
+    post: &Post,
 ) -> wgpu::BindGroup {
-    bind_group(gpu, layout, &[uniform.as_entire_binding(), wgpu::BindingResource::TextureView(&targets.hdr)])
+    bind_group(
+        gpu,
+        layout,
+        &[
+            uniform.as_entire_binding(),
+            wgpu::BindingResource::TextureView(&targets.hdr),
+            wgpu::BindingResource::TextureView(&post.bloom_mips[0]),
+            wgpu::BindingResource::Sampler(sampler),
+            post.exposure.as_entire_binding(),
+        ],
+    )
 }

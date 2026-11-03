@@ -5,6 +5,7 @@ mod capture;
 mod frame;
 mod gpu;
 mod ground;
+mod post;
 mod renderer;
 
 pub use capture::{CAPTURE_FORMAT, Capture};
@@ -15,4 +16,5 @@ pub use frame::{
 pub use glam;
 pub use gpu::{Gpu, Presenter, smoke_test};
 pub use ground::ReferenceGround;
+pub use post::Exposure;
 pub use renderer::{FrameInputs, HDR_FORMAT, Renderer};
