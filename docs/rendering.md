@@ -41,7 +41,7 @@ Use `gbuffer_targets()` and `depth_state()` when building pipelines, and `Render
 - **Streaming.** `vfs_world::stream::Fetcher` runs worker threads over a wanted list replaced every frame, so stale requests never reach the network. Terrarium elevation is cached on disk under `$VFS_CACHE`; imagery stays in memory, because Esri's terms for storing tiles are unconfirmed. The Terrarium disk cache defaults to 2 GiB, overridden in MiB by `VFS_TERRARIUM_CACHE_MB`. A background worker evicts oldest-mtime files at startup and after completed writes exceed the budget; fetchers for the same directory share accounting. In-flight `*.partial` files count toward usage but are never evicted, so they may temporarily exceed the cap.
 - **Stale meshes.** A mesh is marked stale and rebuilt the next time it is drawn, ahead of new nodes, in two cases: it was built before its elevation arrived, or a neighbour's elevation changed which of its edges sample across. An unbuilt child counts as hidden only if it would be hidden at any terrain height, because an ancestor's out-of-date heights would otherwise cull it and leave a hole.
 - `vectorfs --capture-terrain DIR` writes five 1600 × 900 shots around Jackson Hole once streaming settles. It needs the network.
-- `vectorfs --capture-flight DIR` flies the window's start, three miles out on final to runway 19, for 30 seconds offscreen. It cuts the power after 10 seconds, prints the flight readout every two seconds and saves a chase shot every ten. It needs the network.
+- `vectorfs --capture-flight DIR` flies the window's start, three miles out on final to runway 19, for 30 seconds offscreen. It cuts the power after 10 seconds, prints the flight readout every two seconds and saves a chase shot every ten. It then records the flight and replays the recording on the simulation thread. The run fails unless the replay ends in the live flight's exact state. Last, it saves two shots with the developer overlay open. It needs the network.
 
 ## Checks
 
@@ -54,3 +54,16 @@ Use `gbuffer_targets()` and `depth_state()` when building pipelines, and `Render
 
 `OverlayPass` layers draw after tone mapping, in display space, onto the sRGB output. The UI (`vfs-ui`) and detached instrument views use it. Register them with `Renderer::add_overlay`.
 
+### Developer overlay
+
+Backquote in the window opens the developer overlay (`crates/vfs-app/src/dev.rs`), a plain egui panel. It keeps the web build's functions available until the product UI replaces them. egui is used here and nowhere in the product UI.
+
+- **Flight:** live engineering readouts, terrain quality under the aircraft, pending tiles and frame time.
+- **Start:** pick a runway at the current airport and restart three miles out on final.
+- **Weather:** fetch the airport's METAR, which applies at once, or set wind, gusts, turbulence, temperature, QNH, visibility and cloud by hand.
+- **Autopilot:** heading, altitude, vertical speed and airspeed holds. "Hold what it is doing" copies the current state into the targets.
+- **Controls:** axis assignment, dead zone, response curve and live controller axes.
+- **Recording:** save the flight as a version 2 recording, replay one from a path, or export the last 3,600 frames of telemetry as CSV, with the web build's columns. Files go to `~/Documents/VectorFS` unless another folder is typed. A recording starts when the flight is released after terrain loads, because lookups made while it streamed in would make the recording unreplayable. A finished replay holds the flight, and Space resumes from where it ended.
+- **State vector:** the full simulation state.
+
+Changing the airport and importing a glTF aircraft still come from the web build's list and are not native yet.

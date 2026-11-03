@@ -25,6 +25,10 @@ vfs-model = { path = "crates/vfs-model" }
 anyhow = "1"
 chrono = { version = "=0.4.45", default-features = false, features = ["std"] }
 bytemuck = { version = "1", features = ["derive"] }
+# The developer overlay only; the product UI is vfs-ui.
+egui = { version = "=0.37.0", default-features = false, features = ["default_fonts"] }
+egui-wgpu = { version = "=0.37.0", default-features = false }
+egui-winit = { version = "=0.37.0", default-features = false }
 env_logger = "0.11"
 flate2 = "=1.1.10"
 gilrs = "=0.11.2"

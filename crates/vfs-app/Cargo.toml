@@ -12,6 +12,10 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow.workspace = true
+chrono.workspace = true
+egui.workspace = true
+egui-wgpu.workspace = true
+egui-winit.workspace = true
 env_logger.workspace = true
 log.workspace = true
 png.workspace = true
@@ -22,6 +26,7 @@ vfs-render.workspace = true
 vfs-sim.workspace = true
 vfs-terrain.workspace = true
 vfs-world.workspace = true
+wgpu.workspace = true
 winit.workspace = true
 
 [lints]

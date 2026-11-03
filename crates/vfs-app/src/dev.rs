@@ -1,0 +1,675 @@
+//! Developer overlay: the web build's controls and engineering readouts in plain egui, kept until
+//! the product UI replaces them. Backquote shows and hides it. It never ships in the product UI.
+
+use std::collections::VecDeque;
+use std::ops::RangeInclusive;
+use std::path::PathBuf;
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use egui::{ClippedPrimitive, TexturesDelta};
+use egui_wgpu::{RendererOptions, ScreenDescriptor};
+use vfs_core::math::{DEG, FOOT, KNOT};
+use vfs_core::types::{AircraftDefinition, AutopilotCommand, SimulationSnapshot, VerticalMode, Weather};
+use vfs_input::{AxisMapping, Pad};
+use vfs_render::{Gpu, OverlayPass};
+use vfs_sim::recording::Recording;
+use vfs_world::airports::Airport;
+use vfs_world::metar::{MetarCache, MetarObservation};
+use winit::event::WindowEvent;
+use winit::window::Window;
+
+use crate::flight::Command;
+
+/// Telemetry rows kept for the CSV export: a minute at 60 frames a second, as the web build kept.
+const HISTORY: usize = 3600;
+const PANEL_WIDTH: f32 = 360.0;
+/// Ticks after a sent autopilot command before the overlay trusts the simulation's copy again.
+const AUTOPILOT_SETTLE_TICKS: u64 = 2;
+const CSV_HEADER: &str = "time_s,utc,latitude_deg,longitude_deg,altitude_msl_m,altitude_agl_m,cas_mps,\
+    tas_mps,ground_speed_mps,vertical_speed_mps,roll_rad,pitch_rad,heading_true_deg,aoa_rad,rpm,fuel_kg,fuel_flow_kg_s";
+
+/// What the overlay asks of the window this frame.
+pub enum Request {
+    Sim(Command),
+    /// Starts a new flight three miles out on final to `runway` at the current airport.
+    Restart {
+        runway: String,
+        weather: Weather,
+    },
+}
+
+/// Everything the overlay shows, gathered by the window each frame.
+pub struct View<'a> {
+    pub snapshot: &'a SimulationSnapshot,
+    pub aircraft: &'a AircraftDefinition,
+    pub airport: &'a Airport,
+    pub status: &'a str,
+    pub notice: Option<String>,
+    pub device: &'a str,
+    pub pad: Option<&'a Pad>,
+    pub elevation_pending: usize,
+    pub terrain_pending: usize,
+    pub frame_seconds: f64,
+}
+
+#[derive(Default)]
+struct Painted {
+    primitives: Vec<ClippedPrimitive>,
+    textures: TexturesDelta,
+    pixels_per_point: f32,
+}
+
+impl Drop for Painted {
+    fn drop(&mut self) {
+        // Texture changes laid out but never drawn are moot once the overlay is gone.
+        self.textures.clear();
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|p| p.into_inner())
+}
+
+fn now_ms() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
+}
+
+/// Draws whatever the overlay last laid out, after tone mapping.
+pub struct DevPass {
+    renderer: egui_wgpu::Renderer,
+    painted: Arc<Mutex<Painted>>,
+}
+
+impl OverlayPass for DevPass {
+    fn draw(
+        &mut self,
+        gpu: &Gpu,
+        encoder: &mut wgpu::CommandEncoder,
+        target: &wgpu::TextureView,
+        (width, height): (u32, u32),
+    ) {
+        let (primitives, mut textures, pixels_per_point) = {
+            let mut painted = lock(&self.painted);
+            (
+                std::mem::take(&mut painted.primitives),
+                std::mem::take(&mut painted.textures),
+                painted.pixels_per_point,
+            )
+        };
+        for (id, deltas) in textures.set.drain() {
+            for delta in &deltas {
+                self.renderer.update_texture(&gpu.device, &gpu.queue, id, delta);
+            }
+        }
+        if !primitives.is_empty() {
+            let screen = ScreenDescriptor { size_in_pixels: [width, height], pixels_per_point };
+            // Only paint callbacks return command buffers, and the overlay has none.
+            let _ = self.renderer.update_buffers(&gpu.device, &gpu.queue, encoder, &primitives, &screen);
+            let mut pass = encoder
+                .begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("developer overlay"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: target,
+                        resolve_target: None,
+                        depth_slice: None,
+                        ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store },
+                    })],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                })
+                .forget_lifetime();
+            self.renderer.render(&mut pass, &primitives, &screen);
+        }
+        for id in textures.free.drain() {
+            self.renderer.free_texture(&id);
+        }
+    }
+}
+
+pub struct DevOverlay {
+    pub open: bool,
+    /// Sections forced open, all others closed, for captures. `None` leaves them to the user.
+    pub sections: Option<&'static [&'static str]>,
+    ctx: egui::Context,
+    /// Window input, or `None` offscreen, where the overlay fills `screen` points.
+    state: Option<egui_winit::State>,
+    screen: egui::Vec2,
+    painted: Arc<Mutex<Painted>>,
+    weather: Weather,
+    autopilot: AutopilotCommand,
+    /// Simulation sequence when the overlay last sent an autopilot command.
+    autopilot_sent: u64,
+    runway: String,
+    folder: String,
+    replay_path: String,
+    metar: Option<Receiver<Result<MetarObservation, String>>>,
+    metar_raw: String,
+    recording: Option<(Receiver<Result<Recording, String>>, PathBuf)>,
+    /// One CSV row per simulated frame, oldest first.
+    history: VecDeque<String>,
+    last_sequence: Option<u64>,
+    message: String,
+}
+
+impl DevOverlay {
+    /// The overlay for `window` and the pass that draws it, which goes to `Renderer::add_overlay`.
+    pub fn new(
+        window: &Window,
+        gpu: &Gpu,
+        format: wgpu::TextureFormat,
+        weather: Weather,
+        runway: &str,
+    ) -> (Self, DevPass) {
+        let ctx = egui::Context::default();
+        let max_texture = gpu.device.limits().max_texture_dimension_2d as usize;
+        let state = egui_winit::State::new(
+            ctx.clone(),
+            egui::ViewportId::ROOT,
+            window,
+            Some(window.scale_factor() as f32),
+            None,
+            Some(max_texture),
+        );
+        Self::with(ctx, Some(state), egui::Vec2::ZERO, gpu, format, weather, runway)
+    }
+
+    /// An overlay with no window, filling a `width` by `height` capture.
+    pub fn offscreen(
+        (width, height): (u32, u32),
+        gpu: &Gpu,
+        format: wgpu::TextureFormat,
+        weather: Weather,
+        runway: &str,
+    ) -> (Self, DevPass) {
+        let screen = egui::vec2(width as f32, height as f32);
+        let ctx = egui::Context::default();
+        // A capture has no clock, so sections open and close at once.
+        ctx.all_styles_mut(|style| style.animation_time = 0.0);
+        Self::with(ctx, None, screen, gpu, format, weather, runway)
+    }
+
+    fn with(
+        ctx: egui::Context,
+        state: Option<egui_winit::State>,
+        screen: egui::Vec2,
+        gpu: &Gpu,
+        format: wgpu::TextureFormat,
+        weather: Weather,
+        runway: &str,
+    ) -> (Self, DevPass) {
+        let painted = Arc::new(Mutex::new(Painted::default()));
+        let renderer = egui_wgpu::Renderer::new(&gpu.device, format, RendererOptions::default());
+        let folder = std::env::var_os("HOME")
+            .or_else(|| std::env::var_os("USERPROFILE"))
+            .map(|home| PathBuf::from(home).join("Documents").join("VectorFS"))
+            .unwrap_or_else(|| PathBuf::from("VectorFS"));
+        let overlay = Self {
+            open: false,
+            sections: None,
+            ctx,
+            state,
+            screen,
+            painted: painted.clone(),
+            weather,
+            autopilot: AutopilotCommand::default(),
+            autopilot_sent: 0,
+            runway: runway.to_owned(),
+            folder: folder.display().to_string(),
+            replay_path: String::new(),
+            metar: None,
+            metar_raw: String::new(),
+            recording: None,
+            history: VecDeque::with_capacity(HISTORY),
+            last_sequence: None,
+            message: String::new(),
+        };
+        (overlay, DevPass { renderer, painted })
+    }
+
+    /// Passes a window event to the overlay while it is open. True if the overlay used it.
+    pub fn on_window_event(&mut self, window: &Window, event: &WindowEvent) -> bool {
+        self.open && self.state.as_mut().is_some_and(|state| state.on_window_event(window, event).consumed)
+    }
+
+    /// Whether the pointer is over the overlay, so the camera should leave it alone.
+    pub fn wants_pointer(&self) -> bool {
+        self.open && self.ctx.egui_wants_pointer_input()
+    }
+
+    /// Starts afresh after a new flight: its autopilot is off and its history is new.
+    pub fn restarted(&mut self) {
+        self.autopilot = AutopilotCommand::default();
+        self.autopilot_sent = 0;
+        self.history.clear();
+        self.last_sequence = None;
+    }
+
+    /// Keeps one telemetry row for every simulated frame, whether or not the overlay is open.
+    pub fn record(&mut self, snapshot: &SimulationSnapshot) {
+        if self.last_sequence == Some(snapshot.sequence) {
+            return;
+        }
+        self.last_sequence = Some(snapshot.sequence);
+        if self.history.len() == HISTORY {
+            self.history.pop_front();
+        }
+        self.history.push_back(csv_row(snapshot));
+    }
+
+    /// Lays the overlay out for this frame and returns what it asks for. Nothing is drawn while
+    /// it is closed, but replies to earlier requests are still collected. `window` is `None`
+    /// offscreen.
+    pub fn run(&mut self, window: Option<&Window>, view: &View, mapping: &mut AxisMapping) -> Vec<Request> {
+        let mut requests = Vec::new();
+        self.collect(&mut requests);
+        if view.snapshot.sequence > self.autopilot_sent + AUTOPILOT_SETTLE_TICKS {
+            self.autopilot = view.snapshot.autopilot;
+        }
+        if !self.open {
+            return requests;
+        }
+        let input = match (&mut self.state, window) {
+            (Some(state), Some(window)) => state.take_egui_input(window),
+            _ => egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, self.screen)),
+                ..egui::RawInput::default()
+            },
+        };
+        let ctx = self.ctx.clone();
+        let output = ctx.run_ui(input, |ui| {
+            egui::Panel::right("developer").default_size(PANEL_WIDTH).show(ui, |ui| {
+                egui::ScrollArea::vertical().show(ui, |ui| {
+                    self.flight(ui, view);
+                    self.start(ui, view, &mut requests);
+                    self.weather(ui, view, &mut requests);
+                    self.autopilot(ui, view, &mut requests);
+                    controls(ui, self.section("Controls"), view, mapping);
+                    self.recordings(ui, view, &mut requests);
+                    engineering(ui, self.section("State vector"), view.snapshot);
+                });
+            });
+        });
+        if let (Some(state), Some(window)) = (&mut self.state, window) {
+            state.handle_platform_output(window, output.platform_output);
+        }
+        let primitives = self.ctx.tessellate(output.shapes, output.pixels_per_point);
+        let mut painted = lock(&self.painted);
+        let mut textures = std::mem::take(&mut painted.textures);
+        textures.append(output.textures_delta);
+        *painted = Painted { primitives, textures, pixels_per_point: output.pixels_per_point };
+        requests
+    }
+
+    /// A collapsible section, open at first only for the flight readouts.
+    fn section(&self, name: &'static str) -> egui::CollapsingHeader {
+        let header = egui::CollapsingHeader::new(name).default_open(name == "Flight");
+        match self.sections {
+            Some(open) => header.open(Some(open.contains(&name))),
+            None => header,
+        }
+    }
+
+    /// Picks up a fetched METAR, which replaces the weather at once, or a finished recording.
+    fn collect(&mut self, requests: &mut Vec<Request>) {
+        if let Some(received) = &self.metar {
+            match received.try_recv() {
+                Ok(Ok(observation)) => {
+                    self.metar_raw = observation.raw.clone();
+                    let stale = if observation.stale { ", stale" } else { "" };
+                    self.message =
+                        format!("Weather from the METAR observed {}{stale}", observation.observed_at);
+                    self.weather = observation.weather;
+                    requests.push(Request::Sim(Command::Weather(self.weather)));
+                    self.metar = None;
+                }
+                Ok(Err(error)) => {
+                    self.message = format!("METAR: {error}");
+                    self.metar = None;
+                }
+                Err(TryRecvError::Empty) => {}
+                Err(TryRecvError::Disconnected) => self.metar = None,
+            }
+        }
+        if let Some((received, path)) = &self.recording {
+            let saved = match received.try_recv() {
+                Ok(result) => Some(result.and_then(|recording| {
+                    let bytes = recording.to_bytes().map_err(|error| error.to_string())?;
+                    write(path, &bytes)
+                })),
+                Err(TryRecvError::Empty) => None,
+                Err(TryRecvError::Disconnected) => Some(Err("the simulation stopped".to_owned())),
+            };
+            if let Some(saved) = saved {
+                self.message = match saved {
+                    Ok(()) => format!("Saved {}", path.display()),
+                    Err(error) => format!("Recording not saved: {error}"),
+                };
+                self.recording = None;
+            }
+        }
+    }
+
+    fn flight(&self, ui: &mut egui::Ui, view: &View) {
+        let s = &view.snapshot.sensors;
+        let c = &view.snapshot.controls;
+        self.section("Flight").show(ui, |ui| {
+            if !view.status.is_empty() {
+                ui.label(view.status);
+            }
+            if let Some(notice) = &view.notice {
+                ui.label(notice);
+            }
+            if !self.message.is_empty() {
+                ui.label(&self.message);
+            }
+            egui::Grid::new("flight").num_columns(2).striped(true).show(ui, |ui| {
+                let mut row = |label: &str, value: String| {
+                    ui.label(label);
+                    ui.monospace(value);
+                    ui.end_row();
+                };
+                row("Indicated airspeed", format!("{:.1} kt", s.ias / KNOT));
+                row("True airspeed", format!("{:.1} kt", s.tas / KNOT));
+                row("Ground speed", format!("{:.1} kt", s.ground_speed / KNOT));
+                row("Indicated altitude", format!("{:.0} ft", s.altitude_indicated / FOOT));
+                row("Height above terrain", format!("{:.0} ft", s.agl / FOOT));
+                row("Vertical speed", format!("{:+.0} fpm", s.vertical_speed / FOOT * 60.0));
+                row("Pitch, roll", format!("{:+.1}°, {:+.1}°", s.pitch / DEG, s.roll / DEG));
+                row("Heading, track", format!("{:05.1}°, {:05.1}°", s.heading, s.track));
+                row("Angle of attack, sideslip", format!("{:+.1}°, {:+.1}°", s.alpha / DEG, s.beta / DEG));
+                row("Load factor", format!("{:.2} g", s.load_factor));
+                row("Engine", format!("{:.0} rpm", s.rpm));
+                row("Fuel", format!("{:.1} kg, {:.1} kg/h", s.fuel, s.fuel_flow * 3600.0));
+                row("Throttle, flaps", format!("{:.0}%, {:.0}°", c.throttle * 100.0, c.flaps * 30.0));
+                row(
+                    "Trim, brakes",
+                    format!("{:+.2}, {:.0}% {:.0}%", c.trim, c.brake_left * 100.0, c.brake_right * 100.0),
+                );
+                row("Stall warning", format!("{:.2}", s.stall));
+                row("On the ground", if s.weight_on_wheels { "yes" } else { "no" }.to_owned());
+                row("Position", format!("{:.5}°, {:.5}°", s.location.lat / DEG, s.location.lon / DEG));
+                row("Terrain", format!("{:?}", s.terrain_quality));
+                row(
+                    "Tiles pending",
+                    format!("{} elevation, {} terrain", view.elevation_pending, view.terrain_pending),
+                );
+                row("Simulation", format!("{:.1} s, step {}", s.time, view.snapshot.sequence));
+                row("Frame", format!("{:.1} ms", view.frame_seconds * 1000.0));
+            });
+        });
+    }
+
+    fn start(&mut self, ui: &mut egui::Ui, view: &View, requests: &mut Vec<Request>) {
+        self.section("Start").show(ui, |ui| {
+            ui.label(format!("{}, {}", view.airport.icao, view.airport.name));
+            ui.horizontal_wrapped(|ui| {
+                ui.label("Runway");
+                for runway in &view.airport.runways {
+                    ui.selectable_value(&mut self.runway, runway.id.clone(), runway.id.as_str());
+                }
+            });
+            if ui.button("Restart three miles out").clicked() {
+                requests.push(Request::Restart { runway: self.runway.clone(), weather: self.weather });
+            }
+        });
+    }
+
+    fn weather(&mut self, ui: &mut egui::Ui, view: &View, requests: &mut Vec<Request>) {
+        self.section("Weather").show(ui, |ui| {
+            ui.horizontal(|ui| {
+                let fetching = self.metar.is_some();
+                if ui
+                    .add_enabled(!fetching, egui::Button::new(format!("Fetch {} METAR", view.airport.icao)))
+                    .clicked()
+                {
+                    self.metar = Some(fetch_metar(view.airport, self.weather));
+                }
+                if fetching {
+                    ui.spinner();
+                }
+            });
+            if !self.metar_raw.is_empty() {
+                ui.monospace(&self.metar_raw);
+            }
+            let before = self.weather;
+            let w = &mut self.weather;
+            egui::Grid::new("weather").num_columns(2).show(ui, |ui| {
+                value(ui, "Wind from", &mut w.wind_direction, 1.0, 0.0..=360.0, "°", 0);
+                value(ui, "Wind speed", &mut w.wind_speed, KNOT, 0.0..=100.0, " kt", 0);
+                value(ui, "Gusts", &mut w.gust, KNOT, 0.0..=150.0, " kt", 0);
+                value(ui, "Turbulence", &mut w.turbulence, 0.01, 0.0..=1.0, "%", 0);
+                value(ui, "Temperature offset", &mut w.temperature_delta, 1.0, -60.0..=60.0, " °C", 0);
+                value(ui, "QNH", &mut w.qnh, 1.0, 800.0..=1100.0, " hPa", 0);
+                value(ui, "Visibility", &mut w.visibility, 1000.0, 0.0..=200_000.0, " km", 1);
+                value(ui, "Cloud base", &mut w.cloud_base, FOOT, 0.0..=20_000.0, " ft", 0);
+                value(ui, "Cloud cover", &mut w.cloud_coverage, 0.01, 0.0..=1.0, "%", 0);
+            });
+            if self.weather != before {
+                requests.push(Request::Sim(Command::Weather(self.weather)));
+            }
+        });
+    }
+
+    fn autopilot(&mut self, ui: &mut egui::Ui, view: &View, requests: &mut Vec<Request>) {
+        self.section("Autopilot").show(ui, |ui| {
+            let before = self.autopilot;
+            let ap = &mut self.autopilot;
+            ui.horizontal(|ui| {
+                ui.checkbox(&mut ap.enabled, "Engaged");
+                if ui.button("Hold what it is doing").clicked() {
+                    let s = &view.snapshot.sensors;
+                    ap.heading = s.heading.round().rem_euclid(360.0);
+                    ap.altitude = s.altitude_indicated.clamp(-1000.0, 20_000.0);
+                    ap.vertical_speed = 0.0;
+                    ap.airspeed = s.ias.clamp(0.0, 200.0);
+                }
+            });
+            ui.horizontal(|ui| {
+                ui.checkbox(&mut ap.heading_hold, "Heading");
+                ui.checkbox(&mut ap.throttle_hold, "Airspeed");
+            });
+            ui.horizontal(|ui| {
+                ui.selectable_value(&mut ap.vertical_mode, VerticalMode::Off, "Pitch off");
+                ui.selectable_value(&mut ap.vertical_mode, VerticalMode::Altitude, "Altitude");
+                ui.selectable_value(&mut ap.vertical_mode, VerticalMode::VerticalSpeed, "Vertical speed");
+            });
+            egui::Grid::new("autopilot").num_columns(2).show(ui, |ui| {
+                value(ui, "Heading", &mut ap.heading, 1.0, 0.0..=359.0, "°", 0);
+                value(ui, "Altitude", &mut ap.altitude, FOOT, -1000.0..=20_000.0, " ft", 0);
+                value(ui, "Vertical speed", &mut ap.vertical_speed, FOOT / 60.0, -30.0..=30.0, " fpm", 0);
+                value(ui, "Airspeed", &mut ap.airspeed, KNOT, 0.0..=200.0, " kt", 0);
+            });
+            if self.autopilot != before {
+                self.autopilot_sent = view.snapshot.sequence;
+                requests.push(Request::Sim(Command::Autopilot(self.autopilot)));
+            }
+        });
+    }
+
+    fn recordings(&mut self, ui: &mut egui::Ui, view: &View, requests: &mut Vec<Request>) {
+        self.section("Recording").show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label("Folder");
+                ui.text_edit_singleline(&mut self.folder);
+            });
+            ui.horizontal(|ui| {
+                let saving = self.recording.is_some();
+                if ui.add_enabled(!saving, egui::Button::new("Save recording")).clicked() {
+                    let (reply, received) = channel();
+                    let path =
+                        PathBuf::from(&self.folder).join(format!("vectorfs-{}.recording.json", now_ms()));
+                    self.recording = Some((received, path));
+                    requests.push(Request::Sim(Command::Record(reply)));
+                }
+                if ui.button(format!("Export CSV ({} rows)", self.history.len())).clicked() {
+                    let path =
+                        PathBuf::from(&self.folder).join(format!("vectorfs-telemetry-{}.csv", now_ms()));
+                    let mut csv = String::from(CSV_HEADER);
+                    for row in &self.history {
+                        csv.push('\n');
+                        csv.push_str(row);
+                    }
+                    self.message = match write(&path, csv.as_bytes()) {
+                        Ok(()) => format!("Saved {}", path.display()),
+                        Err(error) => format!("CSV not saved: {error}"),
+                    };
+                }
+            });
+            ui.horizontal(|ui| {
+                ui.label("Replay");
+                ui.text_edit_singleline(&mut self.replay_path);
+                if ui.button("Play").clicked() {
+                    match std::fs::read(self.replay_path.trim()).map_err(|error| error.to_string()).and_then(
+                        |bytes| Recording::from_bytes(&bytes, view.aircraft).map_err(|e| e.to_string()),
+                    ) {
+                        Ok(recording) => requests.push(Request::Sim(Command::Replay(Box::new(recording)))),
+                        Err(error) => self.message = format!("Replay not loaded: {error}"),
+                    }
+                }
+            });
+        });
+    }
+}
+
+/// A row of the grid showing a stored value in display units: `scale` stored units per display
+/// unit. `stored` keeps to `limits`, in stored units, whatever is typed.
+fn value(
+    ui: &mut egui::Ui,
+    label: &str,
+    stored: &mut f64,
+    scale: f64,
+    limits: RangeInclusive<f64>,
+    unit: &str,
+    decimals: usize,
+) {
+    ui.label(label);
+    let mut shown = *stored / scale;
+    let range = limits.start() / scale..=limits.end() / scale;
+    let edited = ui.add(egui::DragValue::new(&mut shown).range(range).suffix(unit).fixed_decimals(decimals));
+    if edited.changed() {
+        *stored = (shown * scale).clamp(*limits.start(), *limits.end());
+    }
+    ui.end_row();
+}
+
+fn controls(ui: &mut egui::Ui, header: egui::CollapsingHeader, view: &View, mapping: &mut AxisMapping) {
+    header.show(ui, |ui| {
+        ui.label(format!("Using {}", view.device));
+        egui::Grid::new("axes").num_columns(2).show(ui, |ui| {
+            for (label, axis) in [
+                ("Roll axis", &mut mapping.roll),
+                ("Pitch axis", &mut mapping.pitch),
+                ("Yaw axis", &mut mapping.yaw),
+                ("Throttle axis", &mut mapping.throttle),
+            ] {
+                ui.label(label);
+                ui.add(egui::DragValue::new(axis).range(0..=5));
+                ui.end_row();
+            }
+            value(ui, "Dead zone", &mut mapping.deadzone, 0.01, 0.0..=0.5, "%", 0);
+            value(ui, "Response curve", &mut mapping.curve, 1.0, 1.0..=3.0, "", 2);
+        });
+        ui.checkbox(&mut mapping.absolute_throttle, "Throttle axis sets the throttle directly");
+        if let Some(pad) = view.pad {
+            ui.label(&pad.name);
+            for (index, axis) in pad.axes.iter().enumerate() {
+                ui.add(
+                    egui::ProgressBar::new((*axis as f32 + 1.0) / 2.0)
+                        .text(format!("Axis {index}: {axis:+.2}")),
+                );
+            }
+        }
+    });
+}
+
+fn engineering(ui: &mut egui::Ui, header: egui::CollapsingHeader, snapshot: &SimulationSnapshot) {
+    header.show(ui, |ui| {
+        ui.monospace(format!("{:#?}", snapshot.state));
+    });
+}
+
+fn csv_row(snapshot: &SimulationSnapshot) -> String {
+    let s = &snapshot.sensors;
+    let utc = chrono::DateTime::from_timestamp_millis(s.utc as i64)
+        .map(|t| t.to_rfc3339_opts(chrono::SecondsFormat::Millis, true))
+        .unwrap_or_default();
+    format!(
+        "{},{utc},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+        s.time,
+        s.location.lat / DEG,
+        s.location.lon / DEG,
+        s.msl,
+        s.agl,
+        s.ias,
+        s.tas,
+        s.ground_speed,
+        s.vertical_speed,
+        s.roll,
+        s.pitch,
+        s.heading,
+        s.alpha,
+        s.rpm,
+        s.fuel,
+        s.fuel_flow,
+    )
+}
+
+fn write(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
+    }
+    std::fs::write(path, bytes).map_err(|error| error.to_string())
+}
+
+/// Fetches the airport's METAR on its own thread, so the window never waits on the network.
+fn fetch_metar(airport: &Airport, base: Weather) -> Receiver<Result<MetarObservation, String>> {
+    let (reply, received) = channel();
+    let (station, elevation) = (airport.icao.clone(), airport.elevation);
+    let folder = std::env::var_os("VFS_CACHE")
+        .map_or_else(|| std::env::temp_dir().join("vectorfs"), PathBuf::from)
+        .join("metar");
+    std::thread::spawn(move || {
+        let now = now_ms();
+        let result = MetarCache::new(folder)
+            .and_then(|mut cache| cache.lookup(&station, now))
+            .and_then(|report| report.observation(base, now, elevation))
+            .map_err(|error| error.to_string());
+        let _ = reply.send(result);
+    });
+    received
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vfs_core::types::EnvironmentSnapshot;
+    use vfs_sim::engine::SimulationEngine;
+    use vfs_sim::terrain::AnalyticTerrain;
+    use vfs_sim::trim::InitialCondition;
+
+    #[test]
+    fn csv_rows_match_the_header() {
+        let environment = EnvironmentSnapshot {
+            terrain: Arc::new(AnalyticTerrain::new(43.6 * DEG, -110.7 * DEG, 1964.0)),
+            weather: Weather::default(),
+            utc: 1_793_545_200_000.0,
+            turbulence_seed: 172,
+        };
+        let initial = InitialCondition {
+            lat: 43.6 * DEG,
+            lon: -110.7 * DEG,
+            altitude_msl: 2500.0,
+            airspeed: 85.0 * KNOT,
+            ..InitialCondition::default()
+        };
+        let engine =
+            SimulationEngine::new(environment, &initial, vfs_sim::aircraft::trainer()).expect("trim");
+        let row = csv_row(&engine.snapshot().expect("snapshot"));
+        assert_eq!(row.split(',').count(), CSV_HEADER.split(',').count());
+        assert!(row.split(',').nth(1).is_some_and(|utc| utc.ends_with('Z')), "{row}");
+    }
+}

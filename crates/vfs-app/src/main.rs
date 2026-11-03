@@ -4,8 +4,10 @@
 //! The window flies the trainer from a three mile final to Jackson Hole's runway 19, over streamed
 //! terrain. Arrow keys fly the yoke, A and D the rudder, W and S the throttle, Q and E the trim, F
 //! steps the flaps and B holds the brakes. Space pauses, C steps the chase camera back and dragging
-//! orbits it. A controller works the same way as in the web build.
+//! orbits it. A controller works the same way as in the web build. Backquote shows the developer
+//! overlay, which has every control the web build had.
 
+mod dev;
 mod flight;
 mod sun;
 mod world;
@@ -20,7 +22,7 @@ use vfs_core::types::{SimulationSnapshot, TerrainSampler, Weather};
 use vfs_input::{Action, Controllers, Input, Key};
 use vfs_model::{AircraftModelPass, BodyTransform, JointValues, ModelController};
 use vfs_render::glam::DVec3;
-use vfs_render::{Exposure, FrameInputs, Gpu, Presenter, Renderer};
+use vfs_render::{CAPTURE_FORMAT, Exposure, FrameInputs, Gpu, Presenter, Renderer};
 use vfs_terrain::Terrain;
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
@@ -247,9 +249,15 @@ fn capture_terrain(dir: &std::path::Path) -> Result<()> {
     Ok(())
 }
 
+/// Sections of the developer overlay in each of `--capture-flight`'s two overlay shots.
+const OVERLAY_SHOTS: [(&str, &[&str]); 2] = [
+    ("overlay-flight", &["Flight", "Start", "Weather"]),
+    ("overlay-controls", &["Autopilot", "Controls", "Recording"]),
+];
+
 /// Flies the window's approach offscreen for half a minute, hands off except for a power reduction
 /// after ten seconds, printing the readout every two seconds and saving a chase shot every ten.
-/// Needs the network.
+/// Then saves the last frame with the developer overlay open. Needs the network.
 fn capture_flight(dir: &std::path::Path) -> Result<()> {
     const SETTLE_LIMIT: Duration = Duration::from_secs(60);
     const FLIGHT: Duration = Duration::from_secs(30);
@@ -268,6 +276,14 @@ fn capture_flight(dir: &std::path::Path) -> Result<()> {
             Box::new(pass)
         });
     }
+    let (mut dev, pass) = dev::DevOverlay::offscreen(
+        capture.size(),
+        capture.gpu(),
+        CAPTURE_FORMAT,
+        Weather::default(),
+        START_RUNWAY,
+    );
+    capture.renderer_mut().add_overlay(Box::new(pass));
     let start = flight::approach_start(&world.airport, START_RUNWAY, &world.terrain().snapshot())?;
     let flight = flight::Flight::start(world.terrain(), &start, Weather::default(), flight::afternoon_utc())?;
     flight.set_held(true);
@@ -291,7 +307,7 @@ fn capture_flight(dir: &std::path::Path) -> Result<()> {
         world.update(Some([s.location.lat, s.location.lon, s.track * DEG, s.ground_speed]));
         if released.is_none() && may_start(&world, &snapshot, started.elapsed()) {
             println!("terrain ready after {:.1} s", started.elapsed().as_secs_f32());
-            flight.set_held(false);
+            flight.release();
             released = Some(Instant::now());
         }
         ensure!(
@@ -306,6 +322,7 @@ fn capture_flight(dir: &std::path::Path) -> Result<()> {
             joints.step_from_snapshot(&snapshot, &flight.aircraft, 1.0 / 30.0, &mut propeller, &mut wheels);
             model.set_joints(joints.clone());
         }
+        dev.record(&snapshot);
         let pixels = capture.frame(&chase.inputs(&snapshot, 1.0 / 30.0))?;
         let Some(since) = released.map(|at| at.elapsed()) else { continue };
         if since >= next_line {
@@ -317,9 +334,61 @@ fn capture_flight(dir: &std::path::Path) -> Result<()> {
             next_shot += Duration::from_secs(10);
         }
         if since >= FLIGHT {
-            return Ok(());
+            break;
         }
     }
+    flight.set_held(true);
+    replay_matches(&flight)?;
+    let snapshot = flight.snapshot().context("no snapshot")?;
+    let view = dev::View {
+        snapshot: &snapshot,
+        aircraft: &flight.aircraft,
+        airport: &world.airport,
+        status: "paused",
+        notice: flight.notice(),
+        device: "Keyboard",
+        pad: None,
+        elevation_pending: world.elevation_pending,
+        terrain_pending: world.link.pending(),
+        frame_seconds: 1.0 / 30.0,
+    };
+    dev.open = true;
+    let mut mapping = vfs_input::AxisMapping::default();
+    for (name, sections) in OVERLAY_SHOTS {
+        dev.sections = Some(sections);
+        // egui sizes new widgets on their first frame and draws them on the next.
+        let mut pixels = Vec::new();
+        for _ in 0..3 {
+            dev.run(None, &view, &mut mapping);
+            pixels = capture.frame(&chase.inputs(&snapshot, 1.0 / 30.0))?;
+        }
+        save_png(&dir.join(format!("{name}.png")), capture.size(), &pixels)?;
+    }
+    Ok(())
+}
+
+/// Records a held flight, replays the recording on the simulation thread and checks it ends in
+/// exactly the state the live flight did.
+fn replay_matches(flight: &flight::Flight) -> Result<()> {
+    const REPLAY_LIMIT: Duration = Duration::from_secs(90);
+    let (reply, recorded) = std::sync::mpsc::channel();
+    flight.send(flight::Command::Record(reply));
+    let recording = recorded.recv_timeout(Duration::from_secs(10))?.map_err(anyhow::Error::msg)?;
+    let live = flight.snapshot().context("no snapshot")?;
+    let ticks = recording.header.ticks;
+    flight.send(flight::Command::Replay(Box::new(recording)));
+    flight.set_held(false);
+    let started = Instant::now();
+    // The replay holds the flight again when it ends, however it ends.
+    while !flight.held() {
+        ensure!(started.elapsed() < REPLAY_LIMIT, "replay unfinished: {:?}", flight.notice());
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let replayed = flight.snapshot().context("no snapshot")?;
+    let bits = |s: &SimulationSnapshot| vfs_sim::dynamics::pack(&s.state).map(f64::to_bits);
+    ensure!(bits(&replayed) == bits(&live), "replay of {ticks} ticks diverged: {:?}", flight.notice());
+    println!("replayed {ticks} ticks to the same state, bit for bit");
+    Ok(())
 }
 
 fn save_png(path: &std::path::Path, (width, height): (u32, u32), pixels: &[u8]) -> Result<()> {
@@ -445,6 +514,7 @@ struct Shell {
     input: Input,
     controllers: Option<Controllers>,
     chase: Chase,
+    dev: Option<dev::DevOverlay>,
     opened: Option<Instant>,
     last_frame: Option<Instant>,
     error: Option<anyhow::Error>,
@@ -473,22 +543,51 @@ impl Shell {
             },
             None => log::warn!("no aircraft model; build it with assets-src and set VFS_ASSETS_OUT"),
         }
-        let start = flight::approach_start(&world.airport, START_RUNWAY, &world.terrain().snapshot())?;
-        let flight =
-            flight::Flight::start(world.terrain(), &start, Weather::default(), flight::afternoon_utc())?;
-        flight.set_held(true);
-        self.input.set_base(flight.trimmed);
-        self.waiting_for_terrain = true;
-        self.opened = Some(Instant::now());
-        self.controllers = Some(Controllers::start());
-        self.flight = Some(flight);
+        let (dev, pass) =
+            dev::DevOverlay::new(&window, &gpu, presenter.format(), Weather::default(), START_RUNWAY);
+        renderer.add_overlay(Box::new(pass));
+        self.dev = Some(dev);
         self.world = Some(world);
+        self.fly_from(START_RUNWAY, Weather::default())?;
+        self.controllers = Some(Controllers::start());
         self.renderer = Some(renderer);
         window.request_redraw();
         self.window = Some(window);
         self.gpu = Some(gpu);
         self.presenter = Some(presenter);
         Ok(())
+    }
+
+    /// Starts a new flight three miles out on final to `runway`, held until terrain arrives. The
+    /// old flight keeps going if the new one cannot start.
+    fn fly_from(&mut self, runway: &str, weather: Weather) -> Result<()> {
+        let world = self.world.as_ref().context("no world")?;
+        let start = flight::approach_start(&world.airport, runway, &world.terrain().snapshot())?;
+        let flight = flight::Flight::start(world.terrain(), &start, weather, flight::afternoon_utc())?;
+        flight.set_held(true);
+        self.input.set_base(flight.trimmed);
+        self.waiting_for_terrain = true;
+        self.opened = Some(Instant::now());
+        self.flight = Some(flight);
+        if let Some(dev) = &mut self.dev {
+            dev.restarted();
+        }
+        Ok(())
+    }
+
+    fn request(&mut self, request: dev::Request) {
+        match request {
+            dev::Request::Sim(command) => {
+                if let Some(flight) = &self.flight {
+                    flight.send(command);
+                }
+            }
+            dev::Request::Restart { runway, weather } => {
+                if let Err(error) = self.fly_from(&runway, weather) {
+                    log::error!("restart on runway {runway} failed: {error:#}");
+                }
+            }
+        }
     }
 
     fn fail(&mut self, event_loop: &ActiveEventLoop, error: anyhow::Error) {
@@ -513,27 +612,31 @@ impl Shell {
     }
 
     /// Flies one frame: reads input, hands it to the simulation and draws the latest state.
-    fn frame(&mut self) -> Result<()> {
+    /// Returns what the developer overlay asked for.
+    fn frame(&mut self) -> Result<Vec<dev::Request>> {
         let now = Instant::now();
         let dt = self.last_frame.map_or(1.0 / 60.0, |last| (now - last).as_secs_f64().min(0.25));
         self.last_frame = Some(now);
         let (Some(window), Some(gpu), Some(presenter), Some(renderer), Some(world), Some(flight)) =
             (&self.window, &self.gpu, &mut self.presenter, &mut self.renderer, &mut self.world, &self.flight)
         else {
-            return Ok(());
+            return Ok(Vec::new());
         };
         if let Some(failure) = flight.failure() {
             anyhow::bail!("simulation stopped: {failure}");
         }
+        if let Some(controls) = flight.take_over() {
+            self.input.set_base(controls);
+        }
         let pad = self.controllers.as_ref().and_then(Controllers::pad);
         flight.set_controls(self.input.poll(dt, pad.as_ref()));
-        let Some(snapshot) = flight.snapshot() else { return Ok(()) };
+        let Some(snapshot) = flight.snapshot() else { return Ok(Vec::new()) };
         let s = &snapshot.sensors;
         world.update(Some([s.location.lat, s.location.lon, s.track * DEG, s.ground_speed]));
         let loading = self.opened.map_or(Duration::ZERO, |at| at.elapsed());
         if self.waiting_for_terrain && may_start(world, &snapshot, loading) {
             self.waiting_for_terrain = false;
-            flight.set_held(false);
+            flight.release();
         }
         if let Some(model) = &self.model {
             model.set_pose(BodyTransform::from_snapshot(&snapshot));
@@ -559,9 +662,28 @@ impl Shell {
             ""
         };
         window.set_title(&readout(&snapshot, &self.input.device, status));
+        let requests = match &mut self.dev {
+            Some(dev) => {
+                dev.record(&snapshot);
+                let view = dev::View {
+                    snapshot: &snapshot,
+                    aircraft: &flight.aircraft,
+                    airport: &world.airport,
+                    status: status.trim_start_matches(" - "),
+                    notice: flight.notice(),
+                    device: &self.input.device,
+                    pad: pad.as_ref(),
+                    elevation_pending: world.elevation_pending,
+                    terrain_pending: world.link.pending(),
+                    frame_seconds: dt,
+                };
+                dev.run(Some(window), &view, &mut self.input.mapping)
+            }
+            None => Vec::new(),
+        };
         presenter.render(gpu, renderer, &self.chase.inputs(&snapshot, dt as f32))?;
         window.request_redraw();
-        Ok(())
+        Ok(requests)
     }
 }
 
@@ -575,6 +697,11 @@ impl ApplicationHandler for Shell {
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+        if let (Some(dev), Some(window)) = (&mut self.dev, &self.window)
+            && dev.on_window_event(window, &event)
+        {
+            return;
+        }
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(size) => {
@@ -584,9 +711,21 @@ impl ApplicationHandler for Shell {
             }
             WindowEvent::Focused(false) => self.input.release_all(),
             WindowEvent::MouseInput { button: MouseButton::Left, state, .. } => {
-                self.chase.dragging = state == ElementState::Pressed;
+                let over_overlay = self.dev.as_ref().is_some_and(dev::DevOverlay::wants_pointer);
+                self.chase.dragging = state == ElementState::Pressed && !over_overlay;
             }
             WindowEvent::CursorMoved { position, .. } => self.chase.cursor_moved(position.x, position.y),
+            WindowEvent::KeyboardInput {
+                event: KeyEvent { physical_key: PhysicalKey::Code(KeyCode::Backquote), state, repeat, .. },
+                ..
+            } => {
+                if let Some(dev) = &mut self.dev
+                    && state == ElementState::Pressed
+                    && !repeat
+                {
+                    dev.open = !dev.open;
+                }
+            }
             WindowEvent::KeyboardInput {
                 event: KeyEvent { physical_key: PhysicalKey::Code(code), state, repeat, .. },
                 ..
@@ -597,11 +736,14 @@ impl ApplicationHandler for Shell {
                     self.action(action);
                 }
             }
-            WindowEvent::RedrawRequested => {
-                if let Err(error) = self.frame() {
-                    self.fail(event_loop, error);
+            WindowEvent::RedrawRequested => match self.frame() {
+                Ok(requests) => {
+                    for request in requests {
+                        self.request(request);
+                    }
                 }
-            }
+                Err(error) => self.fail(event_loop, error),
+            },
             _ => {}
         }
     }
