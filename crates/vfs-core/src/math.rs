@@ -1,6 +1,7 @@
 //! f64 algebra in the source model's operation order. Angles are radians.
 //! hypot follows the V8 fast paths and compensated, maximum-scaled reduction:
 //! https://chromium.googlesource.com/v8/v8/+/refs/heads/main/src/builtins/math.tq
+use crate::fdlibm::oracle as fdlibm;
 use thiserror::Error;
 
 pub type Vec3 = [f64; 3];
@@ -51,7 +52,7 @@ pub fn smoothstep(a: f64, b: f64, x: f64) -> f64 {
     t * t * (3.0 - 2.0 * t)
 }
 pub fn wrap_pi(x: f64) -> f64 {
-    libm::atan2(libm::sin(x), libm::cos(x))
+    fdlibm::atan2(fdlibm::sin(x), fdlibm::cos(x))
 }
 pub fn wrap360(x: f64) -> f64 {
     ((x % 360.0) + 360.0) % 360.0
@@ -77,7 +78,7 @@ pub fn hypot(values: &[f64]) -> f64 {
         return 0.0;
     }
     if values.len() == 1 {
-        return libm::fabs(values[0]);
+        return fdlibm::fabs(values[0]);
     }
     if values.iter().any(|v| v.is_infinite()) {
         return f64::INFINITY;
@@ -85,35 +86,35 @@ pub fn hypot(values: &[f64]) -> f64 {
     if values.iter().any(|v| v.is_nan()) {
         return f64::NAN;
     }
-    let maximum = values.iter().fold(0.0_f64, |m, v| max(m, libm::fabs(*v)));
+    let maximum = values.iter().fold(0.0_f64, |m, v| max(m, fdlibm::fabs(*v)));
     if maximum == 0.0 {
         return 0.0;
     }
     if values.len() == 2 {
-        let a = libm::fabs(values[0]) / maximum;
-        let b = libm::fabs(values[1]) / maximum;
-        return libm::sqrt(a * a + b * b) * maximum;
+        let a = fdlibm::fabs(values[0]) / maximum;
+        let b = fdlibm::fabs(values[1]) / maximum;
+        return fdlibm::sqrt(a * a + b * b) * maximum;
     }
     if values.len() == 3 {
-        let a = libm::fabs(values[0]) / maximum;
-        let b = libm::fabs(values[1]) / maximum;
-        let c = libm::fabs(values[2]) / maximum;
+        let a = fdlibm::fabs(values[0]) / maximum;
+        let b = fdlibm::fabs(values[1]) / maximum;
+        let c = fdlibm::fabs(values[2]) / maximum;
         let pa = a * a;
         let pb = b * b;
         let compensation = (pa + pb) - pa - pb;
         let pc = c * c - compensation;
-        return libm::sqrt(pa + pb + pc) * maximum;
+        return fdlibm::sqrt(pa + pb + pc) * maximum;
     }
     let mut sum = 0.0;
     let mut compensation = 0.0;
     for v in values {
-        let n = libm::fabs(*v) / maximum;
+        let n = fdlibm::fabs(*v) / maximum;
         let summand = n * n - compensation;
         let preliminary = sum + summand;
         compensation = (preliminary - sum) - summand;
         sum = preliminary;
     }
-    libm::sqrt(sum) * maximum
+    fdlibm::sqrt(sum) * maximum
 }
 pub fn norm(a: Vec3) -> f64 {
     hypot(&a)
@@ -148,12 +149,12 @@ pub fn unrotate(q: Quat, v: Vec3) -> Vec3 {
     rotate(qconj(q), v)
 }
 pub fn q_euler(roll: f64, pitch: f64, yaw: f64) -> Quat {
-    let cr = libm::cos(roll / 2.0);
-    let sr = libm::sin(roll / 2.0);
-    let cp = libm::cos(pitch / 2.0);
-    let sp = libm::sin(pitch / 2.0);
-    let cy = libm::cos(yaw / 2.0);
-    let sy = libm::sin(yaw / 2.0);
+    let cr = fdlibm::cos(roll / 2.0);
+    let sr = fdlibm::sin(roll / 2.0);
+    let cp = fdlibm::cos(pitch / 2.0);
+    let sp = fdlibm::sin(pitch / 2.0);
+    let cy = fdlibm::cos(yaw / 2.0);
+    let sy = fdlibm::sin(yaw / 2.0);
     [
         cr * cp * cy + sr * sp * sy,
         sr * cp * cy - cr * sp * sy,
@@ -163,24 +164,24 @@ pub fn q_euler(roll: f64, pitch: f64, yaw: f64) -> Quat {
 }
 pub fn euler(q: Quat) -> Vec3 {
     [
-        libm::atan2(2.0 * (q[0] * q[1] + q[2] * q[3]), 1.0 - 2.0 * (q[1] * q[1] + q[2] * q[2])),
-        libm::asin(clamp(2.0 * (q[0] * q[2] - q[3] * q[1]), -1.0, 1.0)),
-        libm::atan2(2.0 * (q[0] * q[3] + q[1] * q[2]), 1.0 - 2.0 * (q[2] * q[2] + q[3] * q[3])),
+        fdlibm::atan2(2.0 * (q[0] * q[1] + q[2] * q[3]), 1.0 - 2.0 * (q[1] * q[1] + q[2] * q[2])),
+        fdlibm::asin(clamp(2.0 * (q[0] * q[2] - q[3] * q[1]), -1.0, 1.0)),
+        fdlibm::atan2(2.0 * (q[0] * q[3] + q[1] * q[2]), 1.0 - 2.0 * (q[2] * q[2] + q[3] * q[3])),
     ]
 }
 pub fn q_from_matrix(m: Mat3) -> Result<Quat, MathError> {
     let tr = m[0] + m[4] + m[8];
     let q = if tr > 0.0 {
-        let s = libm::sqrt(tr + 1.0) * 2.0;
+        let s = fdlibm::sqrt(tr + 1.0) * 2.0;
         [s / 4.0, (m[7] - m[5]) / s, (m[2] - m[6]) / s, (m[3] - m[1]) / s]
     } else if m[0] > m[4] && m[0] > m[8] {
-        let s = libm::sqrt(1.0 + m[0] - m[4] - m[8]) * 2.0;
+        let s = fdlibm::sqrt(1.0 + m[0] - m[4] - m[8]) * 2.0;
         [(m[7] - m[5]) / s, s / 4.0, (m[1] + m[3]) / s, (m[2] + m[6]) / s]
     } else if m[4] > m[8] {
-        let s = libm::sqrt(1.0 + m[4] - m[0] - m[8]) * 2.0;
+        let s = fdlibm::sqrt(1.0 + m[4] - m[0] - m[8]) * 2.0;
         [(m[2] - m[6]) / s, (m[1] + m[3]) / s, s / 4.0, (m[5] + m[7]) / s]
     } else {
-        let s = libm::sqrt(1.0 + m[8] - m[0] - m[4]) * 2.0;
+        let s = fdlibm::sqrt(1.0 + m[8] - m[0] - m[4]) * 2.0;
         [(m[3] - m[1]) / s, (m[2] + m[6]) / s, (m[5] + m[7]) / s, s / 4.0]
     };
     qnormalize(q)
@@ -191,13 +192,13 @@ pub fn slerp(a: Quat, b: Quat, t: f64) -> Result<Quat, MathError> {
         d += x * y;
     }
     let bb = if d < 0.0 { b.map(|v| -v) } else { b };
-    d = libm::fabs(d);
+    d = fdlibm::fabs(d);
     if d > 0.9995 {
         return qnormalize(std::array::from_fn(|i| lerp(a[i], bb[i], t)));
     }
-    let th = libm::acos(clamp(d, -1.0, 1.0));
-    let s = libm::sin(th);
-    Ok(std::array::from_fn(|i| (libm::sin((1.0 - t) * th) * a[i] + libm::sin(t * th) * bb[i]) / s))
+    let th = fdlibm::acos(clamp(d, -1.0, 1.0));
+    let s = fdlibm::sin(th);
+    Ok(std::array::from_fn(|i| (fdlibm::sin((1.0 - t) * th) * a[i] + fdlibm::sin(t * th) * bb[i]) / s))
 }
 pub fn mat_vec(m: Mat3, v: Vec3) -> Vec3 {
     [dot([m[0], m[1], m[2]], v), dot([m[3], m[4], m[5]], v), dot([m[6], m[7], m[8]], v)]
@@ -205,7 +206,7 @@ pub fn mat_vec(m: Mat3, v: Vec3) -> Vec3 {
 pub fn inverse(m: Mat3) -> Result<Mat3, MathError> {
     let [a, b, c, d, e, f, g, h, i] = m;
     let det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
-    if !det.is_finite() || libm::fabs(det) < 1e-12 {
+    if !det.is_finite() || fdlibm::fabs(det) < 1e-12 {
         return Err(MathError::SingularMatrix);
     }
     Ok([
@@ -239,12 +240,12 @@ pub fn solve(a: &[Vec<f64>], b: &[f64]) -> Result<Vec<f64>, MathError> {
     for k in 0..n {
         let mut p = k;
         for j in k + 1..n {
-            if libm::fabs(m[j][k]) > libm::fabs(m[p][k]) {
+            if fdlibm::fabs(m[j][k]) > fdlibm::fabs(m[p][k]) {
                 p = j;
             }
         }
         m.swap(k, p);
-        if !m[k][k].is_finite() || libm::fabs(m[k][k]) < 1e-14 {
+        if !m[k][k].is_finite() || fdlibm::fabs(m[k][k]) < 1e-14 {
             return Err(MathError::SingularJacobian);
         }
         let div = m[k][k];

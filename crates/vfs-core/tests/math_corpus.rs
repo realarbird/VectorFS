@@ -16,14 +16,14 @@ fn libm_and_v8_math_corpus() {
         let expected = decode(&row["output"]);
         let actual = match op {
             "hypot" => hypot(&input),
-            "pow" => libm::pow(input[0], input[1]),
-            "sin" => libm::sin(input[0]),
-            "cos" => libm::cos(input[0]),
-            "exp" => libm::exp(input[0]),
-            "log" => libm::log(input[0]),
-            "sqrt" => libm::sqrt(input[0]),
-            "tanh" => libm::tanh(input[0]),
-            "asin" => libm::asin(input[0]),
+            "pow" => vfs_core::fdlibm::pow(input[0], input[1]),
+            "sin" => vfs_core::fdlibm::sin(input[0]),
+            "cos" => vfs_core::fdlibm::cos(input[0]),
+            "exp" => vfs_core::fdlibm::exp(input[0]),
+            "log" => vfs_core::fdlibm::log(input[0]),
+            "sqrt" => vfs_core::fdlibm::sqrt(input[0]),
+            "tanh" => vfs_core::fdlibm::tanh(input[0]),
+            "asin" => vfs_core::fdlibm::asin(input[0]),
             other => panic!("unexpected corpus operation {other}"),
         };
         total += 1;
@@ -36,16 +36,8 @@ fn libm_and_v8_math_corpus() {
             exact += 1;
             continue;
         }
-        assert!(expected.is_finite() && actual.is_finite(), "{op} {input:?}: {actual} vs {expected}");
-        if op == "hypot" {
-            assert_eq!(actual.to_bits(), expected.to_bits(), "V8 hypot arithmetic must be exact: {input:?}");
-        }
-        println!("{op} {input:?}: expected {:016x}, actual {:016x}", expected.to_bits(), actual.to_bits());
-        let error = libm::fabs(actual - expected);
-        assert!(
-            error <= 1e-13 * libm::fmax(libm::fabs(expected), 1e-300),
-            "{op} {input:?}: {actual} vs {expected}, error {error}"
-        );
+        assert_eq!(actual.to_bits(), expected.to_bits(), "{op} {input:?}");
     }
-    println!("V8/libm corpus: {exact}/{total} bit-exact; remaining results within fixed relative 1e-13");
+    assert_eq!(exact, total, "original math corpus must be bit-exact");
+    println!("V8 corpus: {exact}/{total} bit-exact");
 }

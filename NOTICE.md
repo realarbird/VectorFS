@@ -10,9 +10,50 @@ External material retains its own licensing:
 - Barlow (Copyright 2017 The Barlow Project Authors, Jeremy Tribby): SIL Open Font License 1.1, vendored in `crates/vfs-ui/fonts/` (`Barlow-Regular.ttf`, `Barlow-Medium.ttf`, `Barlow-SemiBold.ttf`, `Barlow-Bold.ttf`, and license text `Barlow-OFL.txt`) from https://github.com/jpt/barlow at commit `dc2940e2e04ef4ec96c07e23e0f02aefbddd343b`.
 - EGM96: US Government data; GeographicLib grid packaging. Source and SHA256: `public/assets/geoid-NOTICE.txt`.
 - OurAirports subset: public domain, community-maintained. Version/source hashes: `public/assets/airports-NOTICE.txt` and the CSV header.
-- Terrarium terrain: Mapzen Terrain Tiles hosted by AWS, assembled from multiple elevation datasets. Attribution and source-specific notices: https://github.com/tilezen/joerd/blob/master/docs/attribution.md and https://registry.opendata.aws/terrain-tiles/ . Tiles are streamed and cached, not redistributed in this repository.
+- Terrarium terrain: Mapzen Terrain Tiles hosted by AWS, assembled from multiple elevation datasets. Attribution and source-specific notices: https://github.com/tilezen/joerd/blob/master/docs/attribution.md and https://registry.opendata.aws/terrain-tiles/ . Runtime tiles are streamed and cached; bounded numerical-test subsets with source hashes and attribution are bundled under crates/vfs-world/tests/fixtures/.
 - NASA GIBS Blue Marble: NASA Earthdata imagery attribution. https://earthdata.nasa.gov/centers/gibs . Streamed, not bundled.
 - Esri World Imagery: Esri, Vantor, Earthstar Geographics and the GIS User Community. Streamed from the public ArcGIS service; access does not transfer redistribution rights. Attribution remains visible in the simulator. Review provider terms for your deployment.
 - GPWS WAV recordings: FlightGear fgdata, GPL-2.0. Unmodified files, pinned revision/source URLs and individual SHA256 hashes are in `public/assets/audio/NOTICE.json`; complete GPL-2.0 text is alongside them. These recordings form a separately licensed asset collection. The application and original source are not described as wholly MIT-licensed assets.
 
 No manufacturer endorsement or aircraft certification is implied. The simulated airports and terrain are unsuitable for real-world navigation.
+
+## Deterministic native math
+
+crates/vfs-core/src/fdlibm adapts the Sun fdlibm algorithms and V8 modifications from Node v26.7.0, with safe Rust translations derived in part from rust-lang/libm 0.2.8. The Sun notice is preserved in each source file. V8 BSD and Rust adaptation MIT notices are reproduced in that directory as LICENSE-V8 and LICENSE-RUST-MIT.
+
+Copyright (C) 1993, 2004 by Sun Microsystems, Inc. All rights reserved.
+
+Developed at SunSoft, a Sun Microsystems, Inc. business. Permission to use, copy, modify, and distribute this software is freely granted, provided that this notice is preserved.
+
+Modified significantly by Google Inc. Copyright 2016 the V8 project authors. All rights reserved.
+
+Sources: https://raw.githubusercontent.com/nodejs/node/v26.7.0/deps/v8/src/base/ieee754.cc and https://static.crates.io/crates/libm/libm-0.2.8.crate .
+
+### V8 BSD license
+
+Copyright 2014, the V8 project authors. All rights reserved.
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+    * Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above
+      copyright notice, this list of conditions and the following
+      disclaimer in the documentation and/or other materials provided
+      with the distribution.
+    * Neither the name of Google Inc. nor the names of its
+      contributors may be used to endorse or promote products derived
+      from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

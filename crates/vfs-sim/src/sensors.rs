@@ -1,0 +1,101 @@
+//! Sensor measurements from dynamics, with source validity and altitude semantics.
+use crate::{
+    aerodynamics::evaluate_forces,
+    atmosphere::{altitude_from_pressure, altitude_from_pressure_with_qnh, calibrated_airspeed},
+    error::SimError,
+    types::*,
+};
+use vfs_core::fdlibm::oracle as fdlibm;
+use vfs_core::{geodesy::*, math::*};
+pub fn read_sensors(
+    s: &SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+) -> Result<SensorFrame, SimError> {
+    let location = from_ecef(s.position);
+    let terrain = env.terrain.sample(location.lat, location.lon);
+    let [n, e, d] = ned_basis(location.lat, location.lon);
+    let attitude = qmul(qconj(ned_quaternion(location.lat, location.lon)?), s.attitude);
+    let angles = euler(attitude);
+    let f = evaluate_forces(s, c, env, a)?;
+    let vn = dot(s.velocity, n);
+    let ve = dot(s.velocity, e);
+    let msl = location.altitude - env.terrain.geoid(location.lat, location.lon);
+    let specific = unrotate(s.attitude, sub(s.velocity, f.wind));
+    let rates = sub(s.omega, unrotate(s.attitude, EARTH_RATE));
+    let mut sample = SensorFrame {
+        time: s.time,
+        utc: env.utc + s.time * 1000.0,
+        location,
+        msl,
+        agl: f.agl,
+        ias: calibrated_airspeed(f.tas, &f.atmosphere),
+        tas: f.tas,
+        mach: f.tas / f.atmosphere.sound_speed,
+        ground_speed: hypot(&[vn, ve]),
+        altitude_indicated: altitude_from_pressure_with_qnh(f.atmosphere.pressure, env.weather.qnh),
+        pressure_altitude: altitude_from_pressure(f.atmosphere.pressure),
+        vertical_speed: -dot(s.velocity, d),
+        roll: angles[0],
+        pitch: angles[1],
+        heading: wrap360(angles[2] / DEG),
+        track: wrap360(fdlibm::atan2(ve, vn) / DEG),
+        roll_rate: rates[0],
+        pitch_rate: rates[1],
+        yaw_rate: rates[2],
+        alpha: f.alpha,
+        beta: f.beta,
+        slip: fdlibm::atan2(f.force[1], max(1.0, -f.force[2])),
+        load_factor: -f.force[2] / f.mass / normal_gravity(location.lat, location.altitude),
+        rpm: s.rpm,
+        fuel: s.fuel,
+        fuel_flow: f.fuel_flow,
+        throttle: c.throttle,
+        flaps: s.surfaces[3] / a.limits.flaps,
+        trim: c.trim,
+        stall: f.stall,
+        weight_on_wheels: f.gear_loads.iter().any(|v| *v > 50.0),
+        gear_loads: f.gear_loads,
+        valid: env.terrain.ready(location.lat, location.lon) && norm(specific) < 400.0,
+        crashed: s.crashed,
+        terrain_quality: terrain.quality,
+    };
+    if ![
+        sample.time,
+        sample.utc,
+        sample.msl,
+        sample.agl,
+        sample.ias,
+        sample.tas,
+        sample.mach,
+        sample.ground_speed,
+        sample.altitude_indicated,
+        sample.pressure_altitude,
+        sample.vertical_speed,
+        sample.roll,
+        sample.pitch,
+        sample.heading,
+        sample.track,
+        sample.roll_rate,
+        sample.pitch_rate,
+        sample.yaw_rate,
+        sample.alpha,
+        sample.beta,
+        sample.slip,
+        sample.load_factor,
+        sample.rpm,
+        sample.fuel,
+        sample.fuel_flow,
+        sample.throttle,
+        sample.flaps,
+        sample.trim,
+        sample.stall,
+    ]
+    .iter()
+    .all(|v| v.is_finite())
+    {
+        sample.valid = false;
+    }
+    Ok(sample)
+}

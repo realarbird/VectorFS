@@ -1,0 +1,414 @@
+//! Fixed 120 Hz lifecycle and resumable, resident-terrain replay.
+use crate::{
+    autopilot::Autopilot,
+    dynamics::{PHYSICS_DT, advance},
+    error::SimError,
+    recording::{InputEvent, MAX_TICKS, Recording, RecordingBody, TerrainReference, from_bits},
+    sensors::read_sensors,
+    trim::{InitialCondition, trim_aircraft},
+    types::*,
+    validation::*,
+};
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, Mutex, MutexGuard},
+};
+use vfs_core::{
+    geodesy::{from_ecef, ned_basis},
+    math::{dot, max, norm},
+};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PauseReason {
+    TerrainUnavailable { tile_key: String },
+    Crashed,
+}
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnavailableTerrain {
+    pub tick: u32,
+    pub tile_key: String,
+}
+#[derive(Debug, Default)]
+struct CaptureLog {
+    tick: u32,
+    references: BTreeMap<(String, String, u8), TerrainReference>,
+    unavailable: Option<UnavailableTerrain>,
+}
+fn guard(log: &Mutex<CaptureLog>) -> MutexGuard<'_, CaptureLog> {
+    log.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+#[derive(Debug)]
+struct RecordingTerrain {
+    source: Arc<dyn TerrainSampler>,
+    log: Arc<Mutex<CaptureLog>>,
+}
+impl TerrainSampler for RecordingTerrain {
+    fn sample(&self, lat: f64, lon: f64) -> TerrainSample {
+        let sample = self.source.sample(lat, lon);
+        let resident = self.source.ready(lat, lon) && sample.quality != TerrainQuality::Stale;
+        let mut log = guard(&self.log);
+        if log.tick <= MAX_TICKS {
+            if !resident && log.unavailable.is_none() {
+                log.unavailable =
+                    Some(UnavailableTerrain { tick: log.tick, tile_key: sample.tile_key.clone() });
+            }
+            let reference = TerrainReference {
+                tile_key: sample.tile_key.clone(),
+                patch_hash: sample.patch_hash.clone(),
+                quality: sample.quality,
+                latitude: lat,
+                longitude: lon,
+            };
+            if log.references.len() <= 65536 {
+                log.references.entry(reference.identity()).or_insert(reference);
+            }
+        }
+        sample
+    }
+    fn ready(&self, lat: f64, lon: f64) -> bool {
+        self.source.ready(lat, lon)
+    }
+    fn geoid(&self, lat: f64, lon: f64) -> f64 {
+        self.source.geoid(lat, lon)
+    }
+}
+#[derive(Debug)]
+pub struct SimulationEngine {
+    pub state: SimulationState,
+    pub controls: Controls,
+    pub ap: AutopilotCommand,
+    pub paused: bool,
+    pub sequence: u64,
+    pub environment: EnvironmentSnapshot,
+    pub aircraft: AircraftDefinition,
+    pub autopilot: Autopilot,
+    pub pause_reason: Option<PauseReason>,
+    initial_utc: f64,
+    initial_seed: u32,
+    initial_aircraft_digest: String,
+    recording_surface: Arc<dyn TerrainSampler>,
+    initial: SimulationState,
+    initial_controls: Controls,
+    initial_weather: Weather,
+    initial_ap: AutopilotCommand,
+    events: Vec<InputEvent>,
+    ticks: u32,
+    last_actual: Option<Controls>,
+    terrain: Arc<dyn TerrainSampler>,
+    capture: Arc<Mutex<CaptureLog>>,
+    #[cfg(feature = "golden-compat")]
+    golden_compat_all_altitude_pause: bool,
+}
+impl SimulationEngine {
+    pub fn new(
+        environment: EnvironmentSnapshot,
+        initial: &InitialCondition,
+        aircraft: AircraftDefinition,
+    ) -> Result<Self, SimError> {
+        let trimmed = trim_aircraft(&aircraft, &environment, initial)?;
+        Self::from_state(environment, trimmed.state, trimmed.controls, aircraft)
+    }
+    pub fn from_state(
+        mut environment: EnvironmentSnapshot,
+        state: SimulationState,
+        controls: Controls,
+        aircraft: AircraftDefinition,
+    ) -> Result<Self, SimError> {
+        checked_state(&state, &aircraft)?;
+        let controls = checked_controls(&controls)?;
+        checked_weather(&environment.weather)?;
+        if !environment.utc.is_finite() {
+            return Err(SimError::InvalidInput("UTC"));
+        }
+        let terrain = environment.terrain.clone();
+        let capture = Arc::new(Mutex::new(CaptureLog::default()));
+        environment.terrain = Arc::new(RecordingTerrain { source: terrain.clone(), log: capture.clone() });
+        let recording_surface = environment.terrain.clone();
+        let initial_aircraft_digest = crate::recording::definition_hash(&aircraft)?;
+        Ok(Self {
+            initial_utc: environment.utc,
+            initial_seed: environment.turbulence_seed,
+            initial_aircraft_digest,
+            recording_surface,
+            initial: state.clone(),
+            initial_controls: controls,
+            initial_weather: environment.weather,
+            initial_ap: autopilot_off(),
+            state,
+            controls,
+            ap: autopilot_off(),
+            paused: true,
+            sequence: 0,
+            environment,
+            aircraft,
+            autopilot: Autopilot::new(),
+            pause_reason: None,
+            events: Vec::new(),
+            ticks: 0,
+            last_actual: None,
+            terrain,
+            capture,
+            #[cfg(feature = "golden-compat")]
+            golden_compat_all_altitude_pause: false,
+        })
+    }
+    /// Only the frozen-source comparison harness enables the old all-altitude gate.
+    #[cfg(feature = "golden-compat")]
+    pub fn enable_golden_compat_all_altitude_pause(&mut self) {
+        self.golden_compat_all_altitude_pause = true;
+    }
+    pub fn reset(&mut self, state: SimulationState, controls: Controls) -> Result<(), SimError> {
+        checked_state(&state, &self.aircraft)?;
+        let controls = checked_controls(&controls)?;
+        self.initial_utc = self.environment.utc;
+        self.initial_seed = self.environment.turbulence_seed;
+        self.initial_aircraft_digest = crate::recording::definition_hash(&self.aircraft)?;
+        self.initial = state.clone();
+        self.state = state;
+        self.controls = controls;
+        self.initial_controls = controls;
+        self.initial_weather = self.environment.weather;
+        self.initial_ap = autopilot_off();
+        self.last_actual = None;
+        self.ap = autopilot_off();
+        self.autopilot.reset();
+        self.sequence = 0;
+        self.ticks = 0;
+        self.events.clear();
+        self.pause_reason = None;
+        *guard(&self.capture) = CaptureLog::default();
+        Ok(())
+    }
+    pub fn set_controls(&mut self, controls: Controls) -> Result<(), SimError> {
+        self.controls = checked_controls(&controls)?;
+        Ok(())
+    }
+    pub fn ticks(&self) -> u32 {
+        self.ticks
+    }
+    pub fn recording_issue(&self) -> Option<UnavailableTerrain> {
+        guard(&self.capture).unavailable.clone()
+    }
+    pub fn snapshot(&self) -> Result<SimulationSnapshot, SimError> {
+        self.snapshot_with_cost(0.0)
+    }
+    pub fn snapshot_with_cost(&self, step_cost: f64) -> Result<SimulationSnapshot, SimError> {
+        if !Arc::ptr_eq(&self.recording_surface, &self.environment.terrain) {
+            return Err(SimError::InvalidInput(
+                "publish terrain through the existing sampler; replacing it requires a new engine",
+            ));
+        }
+        if !step_cost.is_finite() || step_cost < 0.0 {
+            return Err(SimError::InvalidInput("step cost"));
+        }
+        let controls = self.last_actual.unwrap_or(self.controls);
+        Ok(SimulationSnapshot {
+            state: self.state.clone(),
+            sensors: read_sensors(&self.state, &controls, &self.environment, &self.aircraft)?,
+            controls,
+            autopilot: self.ap,
+            paused: self.paused,
+            sequence: self.sequence,
+            step_cost,
+            context: None,
+        })
+    }
+    fn contact_possible(&self) -> bool {
+        #[cfg(feature = "golden-compat")]
+        if self.golden_compat_all_altitude_pause {
+            return true;
+        }
+        if self.state.contact_mode {
+            return true;
+        }
+        let geo = from_ecef(self.state.position);
+        let sample = self.terrain.sample(geo.lat, geo.lon);
+        let down = ned_basis(geo.lat, geo.lon)[2];
+        // Contact band plus a two-second descent/terrain-rise lookahead.
+        // Tile prefetch operates outside this pure lookup path.
+        let margin = 100.0 + 2.0 * max(0.0, dot(self.state.velocity, down)) + norm(self.state.velocity);
+        geo.altitude - sample.height_ellipsoid <= margin
+    }
+    pub fn step(&mut self) -> Result<SimulationSnapshot, SimError> {
+        self.step_with_dt(PHYSICS_DT)
+    }
+    pub fn step_with_dt(&mut self, dt: f64) -> Result<SimulationSnapshot, SimError> {
+        if !Arc::ptr_eq(&self.recording_surface, &self.environment.terrain) {
+            return Err(SimError::InvalidInput("terrain sampler replaced during capture"));
+        }
+        if dt.to_bits() != PHYSICS_DT.to_bits() {
+            return Err(SimError::InvalidTimestep);
+        }
+        if !self.paused && !self.state.crashed {
+            let geo = from_ecef(self.state.position);
+            if !self.terrain.ready(geo.lat, geo.lon) && self.contact_possible() {
+                let sample = self.environment.terrain.sample(geo.lat, geo.lon);
+                self.paused = true;
+                self.pause_reason = Some(PauseReason::TerrainUnavailable { tile_key: sample.tile_key });
+                return self.snapshot();
+            }
+            let controls = checked_controls(&self.controls)?;
+            checked_weather(&self.environment.weather)?;
+            let mut command = checked_autopilot(&self.ap)?;
+            let before = read_sensors(&self.state, &controls, &self.environment, &self.aircraft)?;
+            let mut controller = self.autopilot.clone();
+            let actual = controller.update(&mut command, &controls, &before, dt)?;
+            let state = advance(&self.state, &actual, &self.environment, &self.aircraft, dt)?;
+            let event = InputEvent {
+                tick: self.ticks,
+                controls,
+                weather: self.environment.weather,
+                autopilot: command,
+            };
+            if self.ticks <= MAX_TICKS
+                && self.events.last().is_none_or(|last| {
+                    last.controls != event.controls
+                        || last.weather != event.weather
+                        || last.autopilot != event.autopilot
+                })
+            {
+                self.events.push(event);
+            }
+            self.controls = controls;
+            self.ap = command;
+            self.autopilot = controller;
+            self.state = state;
+            self.last_actual = Some(actual);
+            self.sequence = self.sequence.saturating_add(1);
+            self.ticks = self.ticks.saturating_add(1);
+            guard(&self.capture).tick = self.ticks;
+            self.pause_reason = None;
+            if self.state.crashed {
+                self.paused = true;
+                self.ap.enabled = false;
+                self.pause_reason = Some(PauseReason::Crashed);
+            }
+        }
+        self.snapshot()
+    }
+    pub fn recording(&self) -> Result<Recording, SimError> {
+        if self.initial_utc.to_bits() != self.environment.utc.to_bits()
+            || self.initial_seed != self.environment.turbulence_seed
+            || self.initial_aircraft_digest != crate::recording::definition_hash(&self.aircraft)?
+        {
+            return Err(SimError::InvalidRecording(
+                "UTC, seed or aircraft changed during capture; start a new recording",
+            ));
+        }
+        // Include the final diagnostic lookups in the captured surface set.
+        self.snapshot()?;
+        let log = guard(&self.capture);
+        if let Some(issue) = &log.unavailable {
+            return Err(SimError::RecordingTerrainUnavailable {
+                tick: issue.tick,
+                tile_key: issue.tile_key.clone(),
+            });
+        }
+        let mut events = self.events.clone();
+        if events.is_empty() {
+            events.push(InputEvent {
+                tick: 0,
+                controls: self.controls,
+                weather: self.initial_weather,
+                autopilot: self.initial_ap,
+            });
+        }
+        Recording::new(
+            &self.aircraft,
+            self.environment.utc,
+            self.environment.turbulence_seed,
+            self.ticks,
+            RecordingBody {
+                initial: self.initial.clone(),
+                initial_controls: self.initial_controls,
+                initial_weather: self.initial_weather,
+                initial_autopilot: self.initial_ap,
+                terrain: log.references.values().cloned().collect(),
+                events,
+            },
+        )
+    }
+    pub fn begin_replay(&mut self, recording: Recording) -> Result<ReplaySession, SimError> {
+        recording.validate(&self.aircraft)?;
+        // Validation is complete before any running state is replaced.
+        let utc = from_bits(&recording.header.utc_bits)?;
+        self.reset(recording.body.initial.clone(), recording.body.initial_controls)?;
+        self.environment.utc = utc;
+        self.environment.turbulence_seed = recording.header.seed;
+        self.initial_utc = utc;
+        self.initial_seed = recording.header.seed;
+        self.environment.weather = recording.body.initial_weather;
+        self.ap = recording.body.initial_autopilot;
+        self.initial_ap = self.ap;
+        self.initial_weather = self.environment.weather;
+        self.paused = true;
+        Ok(ReplaySession { recording, tick: 0, event_index: 0 })
+    }
+}
+#[derive(Debug)]
+pub struct ReplaySession {
+    recording: Recording,
+    tick: u32,
+    event_index: usize,
+}
+#[derive(Debug)]
+pub enum ReplayProgress {
+    Advanced { tick: u32, snapshot: SimulationSnapshot },
+    WaitingForTerrain { tick: u32, missing: Vec<TerrainReference> },
+    Complete(SimulationSnapshot),
+}
+impl ReplaySession {
+    pub fn tick(&self) -> u32 {
+        self.tick
+    }
+    pub fn advance(
+        &mut self,
+        engine: &mut SimulationEngine,
+        budget: u32,
+    ) -> Result<ReplayProgress, SimError> {
+        for _ in 0..budget.min(MAX_TICKS) {
+            if self.tick >= self.recording.header.ticks {
+                engine.paused = true;
+                return Ok(ReplayProgress::Complete(engine.snapshot()?));
+            }
+            let missing: Vec<_> = self
+                .recording
+                .body
+                .terrain
+                .iter()
+                .filter(|r| !r.matches(engine.terrain.as_ref()))
+                .cloned()
+                .collect();
+            if !missing.is_empty() {
+                engine.paused = true;
+                return Ok(ReplayProgress::WaitingForTerrain { tick: self.tick, missing });
+            }
+            while self.event_index + 1 < self.recording.body.events.len()
+                && self.recording.body.events[self.event_index + 1].tick <= self.tick
+            {
+                self.event_index += 1;
+            }
+            let event = &self.recording.body.events[self.event_index];
+            engine.set_controls(event.controls)?;
+            engine.environment.weather = event.weather;
+            engine.ap = event.autopilot;
+            engine.paused = false;
+            let snapshot = engine.step()?;
+            if engine.ticks != self.tick + 1 {
+                return Err(SimError::InvalidRecording("replay did not advance the expected tick"));
+            }
+            self.tick += 1;
+            if snapshot.paused && self.tick < self.recording.header.ticks {
+                return Err(SimError::InvalidRecording(
+                    "replay reached a contact limit before the recorded end",
+                ));
+            }
+        }
+        if self.tick >= self.recording.header.ticks {
+            engine.paused = true;
+            Ok(ReplayProgress::Complete(engine.snapshot()?))
+        } else {
+            Ok(ReplayProgress::Advanced { tick: self.tick, snapshot: engine.snapshot()? })
+        }
+    }
+}

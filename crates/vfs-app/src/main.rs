@@ -10,7 +10,7 @@ use anyhow::{Context, Result, ensure};
 use vfs_core::geodesy::{ned_basis, to_ecef};
 use vfs_core::math::DEG;
 use vfs_render::glam::DVec3;
-use vfs_render::{FrameInputs, Gpu, Presenter, ReferenceGround, Renderer};
+use vfs_render::{Exposure, FrameInputs, Gpu, Presenter, ReferenceGround, Renderer};
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::{ElementState, KeyEvent, MouseButton, WindowEvent};
@@ -83,7 +83,8 @@ impl Look {
             up: -down,
             fov_y: 55_f32.to_radians(),
             sun: direction(self.sun_azimuth, self.sun_elevation),
-            exposure: 10.0,
+            exposure: Exposure::Auto { compensation_ev: 0.0 },
+            dt: 1.0 / 60.0,
         }
     }
 

@@ -1,0 +1,201 @@
+//! Source-compatible damped nonlinear trim, without external state changes.
+use crate::{
+    aerodynamics::wind_at,
+    atmosphere::{isa_with_qnh, true_airspeed},
+    dynamics::derivatives,
+    error::SimError,
+    types::*,
+};
+use vfs_core::{fdlibm::oracle as fdlibm, geodesy::*, math::*};
+#[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InitialCondition {
+    pub lat: f64,
+    pub lon: f64,
+    pub altitude_msl: f64,
+    pub heading: f64,
+    pub airspeed: f64,
+    pub fuel: Option<f64>,
+    pub flight_path: Option<f64>,
+}
+#[derive(Debug, Clone)]
+pub struct TrimResult {
+    pub state: SimulationState,
+    pub controls: Controls,
+    pub residual: f64,
+    pub iterations: u32,
+}
+pub fn create_state(
+    a: &AircraftDefinition,
+    env: &EnvironmentSnapshot,
+    p: &InitialCondition,
+    alpha: f64,
+) -> Result<SimulationState, SimError> {
+    if ![
+        p.lat,
+        p.lon,
+        p.altitude_msl,
+        p.heading,
+        p.airspeed,
+        alpha,
+        p.flight_path.unwrap_or(0.0),
+        p.fuel.unwrap_or(a.fuel_capacity),
+    ]
+    .iter()
+    .all(|v| v.is_finite())
+        || fdlibm::fabs(p.lat) > std::f64::consts::FRAC_PI_2
+        || p.airspeed < 0.0
+        || p.fuel.is_some_and(|v| v < 0.0 || v > a.fuel_capacity)
+    {
+        return Err(SimError::InvalidInput("initial condition"));
+    }
+    let attitude =
+        qmul(ned_quaternion(p.lat, p.lon)?, q_euler(0.0, alpha + p.flight_path.unwrap_or(0.0), p.heading));
+    let position = to_ecef(p.lat, p.lon, p.altitude_msl + env.terrain.geoid(p.lat, p.lon));
+    let tas = true_airspeed(
+        p.airspeed,
+        &isa_with_qnh(p.altitude_msl, env.weather.temperature_delta, env.weather.qnh),
+    );
+    let state = SimulationState {
+        time: 0.0,
+        position,
+        velocity: add(
+            rotate(attitude, [tas * fdlibm::cos(alpha), 0.0, tas * fdlibm::sin(alpha)]),
+            wind_at(env, 0.0, position),
+        ),
+        attitude,
+        omega: unrotate(attitude, EARTH_RATE),
+        fuel: p.fuel.unwrap_or(a.fuel_capacity),
+        rpm: 2400.0,
+        surfaces: [0.0; 4],
+        wheels: [0.0; 3],
+        friction: [0.0; 3],
+        contact_mode: false,
+        rng: env.turbulence_seed,
+        crashed: false,
+    };
+    if !crate::dynamics::pack(&state).iter().all(|v| v.is_finite()) {
+        return Err(SimError::NonFinite("initial state"));
+    }
+    Ok(state)
+}
+pub fn trim_aircraft(
+    a: &AircraftDefinition,
+    env: &EnvironmentSnapshot,
+    p: &InitialCondition,
+) -> Result<TrimResult, SimError> {
+    let calm = EnvironmentSnapshot {
+        weather: Weather { turbulence: 0.0, gust: env.weather.wind_speed, ..env.weather },
+        ..env.clone()
+    };
+    let initial = create_state(a, &calm, p, 0.0)?;
+    let make = |x: &[f64; 7]| -> Result<(SimulationState, Controls), SimError> {
+        let controls =
+            Controls { elevator: x[1], throttle: x[2], aileron: x[3], rudder: x[4], ..neutral_controls() };
+        let mut state = create_state(a, &calm, p, x[0])?;
+        state.rpm = x[6];
+        state.surfaces = [x[1] * a.limits.elevator, x[3] * a.limits.aileron, x[4] * a.limits.rudder, 0.0];
+        let tas = norm(sub(initial.velocity, wind_at(&calm, 0.0, initial.position)));
+        state.velocity = add(
+            rotate(
+                state.attitude,
+                [
+                    tas * fdlibm::cos(x[0]) * fdlibm::cos(x[5]),
+                    tas * fdlibm::sin(x[5]),
+                    tas * fdlibm::sin(x[0]) * fdlibm::cos(x[5]),
+                ],
+            ),
+            wind_at(&calm, 0.0, state.position),
+        );
+        Ok((state, controls))
+    };
+    let residual = |x: &[f64; 7]| -> Result<[f64; 7], SimError> {
+        let (state, controls) = make(x)?;
+        let d = derivatives(&state, &controls, &calm, a)?;
+        let acc = unrotate(state.attitude, [d[3], d[4], d[5]]);
+        Ok([acc[0], acc[1], acc[2], d[10], d[11], d[12], d[14] / 200.0])
+    };
+    let bounds = |x: [f64; 7]| {
+        std::array::from_fn(|i| {
+            clamp(
+                x[i],
+                [-8.0 * DEG, -0.98, 0.001, -0.8, -0.8, -0.2, 700.0][i],
+                [20.0 * DEG, 0.98, 1.0, 0.8, 0.8, 0.2, 3300.0][i],
+            )
+        })
+    };
+    let mut x = [3.0 * DEG, -0.05, 0.65, 0.02, 0.01, 0.0, 2500.0];
+    let mut r = residual(&x)?;
+    let mut error = hypot(&r);
+    let mut iteration = 0;
+    while iteration < 60 && error > 1e-5 {
+        let eps = [1e-5, 1e-5, 1e-5, 1e-5, 1e-5, 1e-5, 0.1];
+        let mut columns = [[0.0; 7]; 7];
+        for j in 0..7 {
+            let mut xx = x;
+            xx[j] += eps[j];
+            let rr = residual(&xx)?;
+            for i in 0..7 {
+                columns[j][i] = (rr[i] - r[i]) / eps[j];
+            }
+        }
+        let mut normal: Vec<Vec<f64>> = columns
+            .iter()
+            .map(|row| {
+                columns
+                    .iter()
+                    .map(|col| row.iter().enumerate().fold(0.0, |sum, (k, v)| sum + v * col[k]))
+                    .collect()
+            })
+            .collect();
+        let rhs: Vec<f64> = columns
+            .iter()
+            .map(|row| -row.iter().enumerate().fold(0.0, |sum, (k, v)| sum + v * r[k]))
+            .collect();
+        for (j, row) in normal.iter_mut().enumerate() {
+            row[j] += 1e-9;
+        }
+        let delta = match solve(&normal, &rhs) {
+            Ok(value) => value,
+            Err(_) => break,
+        };
+        let mut improved = false;
+        let mut fraction = 1.0;
+        while fraction >= 1.0 / 128.0 {
+            let trial = bounds(std::array::from_fn(|i| x[i] + delta[i] * fraction));
+            let rr = residual(&trial)?;
+            let ee = hypot(&rr);
+            if ee < error {
+                x = trial;
+                r = rr;
+                error = ee;
+                improved = true;
+                break;
+            }
+            fraction /= 2.0;
+        }
+        if !improved {
+            break;
+        }
+        if !columns.iter().flatten().all(|v| v.is_finite()) {
+            return Err(SimError::NonFinite("trim Jacobian"));
+        }
+        iteration += 1;
+    }
+    if error > 1e-3 || !error.is_finite() {
+        return Err(SimError::TrimFailed { residual: error });
+    }
+    let (state, controls) = make(&x)?;
+    Ok(TrimResult { state, controls, residual: error, iterations: iteration })
+}
+pub fn rotational_acceleration(inertia: Mat3, omega: Vec3, moment: Vec3) -> Result<Vec3, SimError> {
+    let h = mat_vec(inertia, omega);
+    Ok(mat_vec(
+        inverse(inertia)?,
+        [
+            moment[0] - (omega[1] * h[2] - omega[2] * h[1]),
+            moment[1] - (omega[2] * h[0] - omega[0] * h[2]),
+            moment[2] - (omega[0] * h[1] - omega[1] * h[0]),
+        ],
+    ))
+}

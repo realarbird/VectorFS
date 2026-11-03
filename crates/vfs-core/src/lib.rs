@@ -3,3 +3,5 @@ pub mod geodesy;
 pub mod math;
 pub mod types;
 pub use math::{DEG, FOOT, KNOT, Mat3, Quat, Vec3};
+
+pub mod fdlibm;
