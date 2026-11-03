@@ -1,0 +1,167 @@
+//! ECEF rigid-body dynamics and source-compatible contact subdivision.
+use crate::{aerodynamics::evaluate_forces, error::SimError, integrator::rk4, types::*};
+use vfs_core::fdlibm::oracle as fdlibm;
+use vfs_core::{geodesy::*, math::*};
+pub const PHYSICS_DT: f64 = 1.0 / 120.0;
+pub type PackedState = [f64; 25];
+pub fn pack(s: &SimulationState) -> PackedState {
+    [
+        s.position[0],
+        s.position[1],
+        s.position[2],
+        s.velocity[0],
+        s.velocity[1],
+        s.velocity[2],
+        s.attitude[0],
+        s.attitude[1],
+        s.attitude[2],
+        s.attitude[3],
+        s.omega[0],
+        s.omega[1],
+        s.omega[2],
+        s.fuel,
+        s.rpm,
+        s.surfaces[0],
+        s.surfaces[1],
+        s.surfaces[2],
+        s.surfaces[3],
+        s.wheels[0],
+        s.wheels[1],
+        s.wheels[2],
+        s.friction[0],
+        s.friction[1],
+        s.friction[2],
+    ]
+}
+pub fn unpack(x: &PackedState, base: &SimulationState, time: f64) -> SimulationState {
+    SimulationState {
+        time,
+        position: [x[0], x[1], x[2]],
+        velocity: [x[3], x[4], x[5]],
+        attitude: [x[6], x[7], x[8], x[9]],
+        omega: [x[10], x[11], x[12]],
+        fuel: x[13],
+        rpm: x[14],
+        surfaces: [x[15], x[16], x[17], x[18]],
+        wheels: [x[19], x[20], x[21]],
+        friction: [x[22], x[23], x[24]],
+        ..base.clone()
+    }
+}
+pub fn derivatives(
+    s: &SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+) -> Result<PackedState, SimError> {
+    let normalized = SimulationState { attitude: qnormalize(s.attitude)?, ..s.clone() };
+    let f = evaluate_forces(&normalized, c, env, a)?;
+    let g = from_ecef(s.position);
+    let down = ned_basis(g.lat, g.lon)[2];
+    let acceleration = add(
+        add(
+            scale(rotate(qnormalize(s.attitude)?, f.force), 1.0 / f.mass),
+            scale(down, normal_gravity(g.lat, g.altitude)),
+        ),
+        scale(cross(EARTH_RATE, s.velocity), -2.0),
+    );
+    let w_earth = sub(s.omega, unrotate(qnormalize(s.attitude)?, EARTH_RATE));
+    let qd = qmul(s.attitude, [0.0, w_earth[0], w_earth[1], w_earth[2]]);
+    let angular = mat_vec(inverse(f.inertia)?, sub(f.moment, cross(s.omega, mat_vec(f.inertia, s.omega))));
+    let targets = [
+        c.elevator * a.limits.elevator,
+        c.aileron * a.limits.aileron,
+        c.rudder * a.limits.rudder,
+        c.flaps * a.limits.flaps,
+    ];
+    let rates: [f64; 4] = std::array::from_fn(|i| {
+        clamp(
+            (targets[i] - s.surfaces[i]) / if i == 3 { 1.5 } else { 0.09 },
+            -if i == 3 { 0.07 } else { 1.8 },
+            if i == 3 { 0.07 } else { 1.8 },
+        )
+    });
+    Ok([
+        s.velocity[0],
+        s.velocity[1],
+        s.velocity[2],
+        acceleration[0],
+        acceleration[1],
+        acceleration[2],
+        qd[0] * 0.5,
+        qd[1] * 0.5,
+        qd[2] * 0.5,
+        qd[3] * 0.5,
+        angular[0],
+        angular[1],
+        angular[2],
+        -f.fuel_flow,
+        f.rpm_derivative,
+        rates[0],
+        rates[1],
+        rates[2],
+        rates[3],
+        f.wheel_derivatives[0],
+        f.wheel_derivatives[1],
+        f.wheel_derivatives[2],
+        f.friction_derivatives[0],
+        f.friction_derivatives[1],
+        f.friction_derivatives[2],
+    ])
+}
+fn relax(
+    state: &mut SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+    half: f64,
+) -> Result<(), SimError> {
+    let f = evaluate_forces(state, c, env, a)?;
+    state.friction = std::array::from_fn(|i| {
+        f.friction_targets[i]
+            + (state.friction[i] - f.friction_targets[i]) * fdlibm::exp(-f.friction_rates[i] * half)
+    });
+    Ok(())
+}
+pub fn advance(
+    s: &SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+    dt: f64,
+) -> Result<SimulationState, SimError> {
+    if !dt.is_finite() || dt <= 0.0 || dt > PHYSICS_DT + 1e-10 {
+        return Err(SimError::InvalidTimestep);
+    }
+    if s.crashed {
+        return Ok(s.clone());
+    }
+    let geo = from_ecef(s.position);
+    let ground = env.terrain.sample(geo.lat, geo.lon).height_ellipsoid;
+    let agl = geo.altitude - ground;
+    let contact_mode = if s.contact_mode { agl < 3.0 } else { agl < 2.0 };
+    let n = if contact_mode { 4 } else { 1 };
+    let h = dt / f64::from(n);
+    let mut state = SimulationState { contact_mode, ..s.clone() };
+    for _ in 0..n {
+        if contact_mode {
+            relax(&mut state, c, env, a, h / 2.0)?;
+        }
+        let result =
+            rk4(&pack(&state), state.time, h, |time, x| derivatives(&unpack(x, &state, time), c, env, a))?;
+        state = unpack(&result, &state, state.time + h);
+        state.attitude = qnormalize(state.attitude)?;
+        state.fuel = max(0.0, state.fuel);
+        state.rpm = max(0.0, state.rpm);
+        if contact_mode {
+            relax(&mut state, c, env, a, h / 2.0)?;
+        }
+        let here = from_ecef(state.position);
+        let surface = env.terrain.sample(here.lat, here.lon);
+        if here.altitude - surface.height_ellipsoid < 0.4 {
+            state.crashed = true;
+            break;
+        }
+    }
+    Ok(state)
+}

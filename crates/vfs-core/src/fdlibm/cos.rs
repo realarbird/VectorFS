@@ -42,6 +42,9 @@ use super::{k_cos, k_sin, rem_pio2};
 //      TRIG(x) returns trig(x) nearly rounded
 //
 pub fn cos(x: f64) -> f64 {
+    cos_with(x, k_sin, k_cos)
+}
+pub(crate) fn cos_with(x: f64, k_sin: fn(f64, f64, i32) -> f64, k_cos: fn(f64, f64) -> f64) -> f64 {
     let ix = (f64::to_bits(x) >> 32) as u32 & 0x7fffffff;
 
     /* |x| ~< pi/4 */

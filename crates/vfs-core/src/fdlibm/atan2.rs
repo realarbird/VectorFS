@@ -49,6 +49,9 @@ const PI_LO: f64 = 1.2246467991473531772E-16; /* 0x3CA1A626, 0x33145C07 */
 /// Produces the correct result even for angles near pi/2 or -pi/2 (that is, when `x` is near 0).
 /// Returns a value in radians, in the range of -pi to pi.
 pub fn atan2(y: f64, x: f64) -> f64 {
+    atan2_with(y, x, atan)
+}
+pub(crate) fn atan2_with(y: f64, x: f64, atan: fn(f64) -> f64) -> f64 {
     if x.is_nan() || y.is_nan() {
         return x + y;
     }
