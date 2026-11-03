@@ -3,12 +3,22 @@
 // the hardware applies the transfer function and this pass outputs linear values.
 
 struct Tonemap {
-    // x: exposure multiplier, yzw unused.
+    // x: bloom strength (fraction of the final colour taken from the bloom chain), yzw unused.
     settings: vec4f,
+}
+
+struct Exposure {
+    value: f32,
+    ev: f32,
+    initialised: f32,
+    pad: f32,
 }
 
 @group(0) @binding(0) var<uniform> tonemap: Tonemap;
 @group(0) @binding(1) var hdr: texture_2d<f32>;
+@group(0) @binding(2) var bloom: texture_2d<f32>;
+@group(0) @binding(3) var linear: sampler;
+@group(0) @binding(4) var<storage, read> exposure: Exposure;
 
 @vertex
 fn vs_main(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
@@ -56,8 +66,19 @@ fn agx(colour: vec3f) -> vec3f {
     return pow(max(v, vec3f(0.0)), vec3f(2.2));
 }
 
+/// Triangular noise of one 8-bit step, applied in display space, hides banding in sky gradients.
+fn dither(linear_colour: vec3f, pixel: vec2f) -> vec3f {
+    let a = fract(sin(dot(pixel, vec2f(12.9898, 78.233))) * 43758.5453);
+    let b = fract(sin(dot(pixel, vec2f(39.3468, 11.135))) * 24634.6345);
+    let display = pow(linear_colour, vec3f(1.0 / 2.2)) + (a - b) / 255.0;
+    return pow(max(display, vec3f(0.0)), vec3f(2.2));
+}
+
 @fragment
 fn fs_main(@builtin(position) position: vec4f) -> @location(0) vec4f {
-    let colour = textureLoad(hdr, vec2i(position.xy), 0).rgb * tonemap.settings.x;
-    return vec4f(agx(colour), 1.0);
+    let scene = textureLoad(hdr, vec2i(position.xy), 0).rgb;
+    let uv = position.xy / vec2f(textureDimensions(hdr));
+    let glow = textureSampleLevel(bloom, linear, uv, 0.0).rgb;
+    let colour = mix(scene, glow, tonemap.settings.x) * exposure.value;
+    return vec4f(dither(agx(colour), position.xy), 1.0);
 }
