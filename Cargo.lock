@@ -2657,6 +2657,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "vfs-model"
+version = "0.2.0"
+dependencies = [
+ "bytemuck",
+ "glam",
+ "png",
+ "pollster",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "vfs-core",
+ "vfs-render",
+ "wgpu",
+]
+
+[[package]]
 name = "vfs-render"
 version = "0.2.0"
 dependencies = [

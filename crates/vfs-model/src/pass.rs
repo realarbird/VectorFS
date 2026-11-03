@@ -1,0 +1,598 @@
+//! GPU uploader and [`vfs_render::GeometryPass`] implementation for articulated glTF 2.0 aircraft models.
+
+use std::path::Path;
+use std::sync::{Arc, RwLock};
+
+use bytemuck::{Pod, Zeroable};
+use glam::{Mat3, Mat4};
+use vfs_render::{FrameView, GeometryPass, Gpu, VIEW_WGSL, depth_state, gbuffer_targets};
+
+use crate::glb::{DecodedImage, GlbAsset, ModelError, ModelMaterial, ModelVertex};
+use crate::joints::{BodyTransform, JointName, JointValues};
+
+const MODEL_WGSL: &str = include_str!("shaders/model.wgsl");
+
+/// Thread-safe handle for updating an [`AircraftModelPass`]'s pose and 16 [`JointName`] values
+/// each frame after the pass has been registered with [`vfs_render::Renderer::add_pass`].
+#[derive(Debug, Clone, Default)]
+pub struct ModelController {
+    inner: Arc<RwLock<ModelState>>,
+}
+
+#[derive(Debug, Clone, Default)]
+struct ModelState {
+    pose: BodyTransform,
+    joints: JointValues,
+}
+
+impl ModelController {
+    pub fn new(pose: BodyTransform, joints: JointValues) -> Self {
+        Self { inner: Arc::new(RwLock::new(ModelState { pose, joints })) }
+    }
+
+    pub fn set_pose(&self, pose: BodyTransform) {
+        if let Ok(mut guard) = self.inner.write() {
+            guard.pose = pose;
+        }
+    }
+
+    pub fn pose(&self) -> BodyTransform {
+        self.inner.read().map(|g| g.pose).unwrap_or_default()
+    }
+
+    pub fn set_joints(&self, joints: JointValues) {
+        if let Ok(mut guard) = self.inner.write() {
+            guard.joints = joints;
+        }
+    }
+
+    pub fn set_joint(&self, joint: JointName, value: f32) {
+        if let Ok(mut guard) = self.inner.write() {
+            guard.joints.set(joint, value);
+        }
+    }
+
+    pub fn set_yoke_pitch_offset(&self, meters: f32) {
+        if let Ok(mut guard) = self.inner.write() {
+            guard.joints.set_yoke_pitch_offset(meters);
+        }
+    }
+
+    pub fn joints(&self) -> JointValues {
+        self.inner.read().map(|g| g.joints.clone()).unwrap_or_default()
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct MaterialUniform {
+    base_color_factor: [f32; 4],
+    emissive_metallic: [f32; 4],
+    roughness_normal_occ_cutoff: [f32; 4],
+    flags: [u32; 4],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct DrawUniform {
+    curr_world: [[f32; 4]; 4],
+    prev_world: [[f32; 4]; 4],
+    normal_matrix: [[f32; 4]; 4],
+    _pad: [[f32; 4]; 4],
+}
+
+struct GpuDrawItem {
+    node_index: usize,
+    material_index: usize,
+    vertex_buffer: wgpu::Buffer,
+    index_buffer: wgpu::Buffer,
+    index_count: u32,
+}
+
+/// GPU-resident articulated glTF 2.0 aircraft model implementing [`GeometryPass`].
+pub struct AircraftModelPass {
+    asset: Arc<GlbAsset>,
+    controller: ModelController,
+    pipeline: wgpu::RenderPipeline,
+    material_groups: Vec<wgpu::BindGroup>,
+    draw_uniform_buffer: wgpu::Buffer,
+    draw_bind_group: wgpu::BindGroup,
+    draw_stride: u32,
+    draws: Vec<GpuDrawItem>,
+    upload_scratch: Vec<u8>,
+    prev_pose: Option<BodyTransform>,
+    prev_node_matrices: Option<Vec<Mat4>>,
+}
+
+impl AircraftModelPass {
+    /// Loads a `.glb` file from `path` and uploads its meshes, materials, and textures to `gpu`.
+    pub fn load_from_path(
+        gpu: &Gpu,
+        view_layout: &wgpu::BindGroupLayout,
+        path: impl AsRef<Path>,
+    ) -> Result<Self, ModelError> {
+        let asset = GlbAsset::load_from_path(path)?;
+        Ok(Self::from_asset(gpu, view_layout, Arc::new(asset)))
+    }
+
+    /// Uploads a parsed [`GlbAsset`] to the GPU and builds the G-buffer render pipeline.
+    pub fn from_asset(gpu: &Gpu, view_layout: &wgpu::BindGroupLayout, asset: Arc<GlbAsset>) -> Self {
+        let device = &gpu.device;
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("vfs-model gbuffer shader"),
+            source: wgpu::ShaderSource::Wgsl([VIEW_WGSL, MODEL_WGSL].concat().into()),
+        });
+
+        let fragment = wgpu::ShaderStages::FRAGMENT;
+        let vertex = wgpu::ShaderStages::VERTEX;
+        let material_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("vfs-model material layout"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: fragment,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: wgpu::BufferSize::new(size_of::<MaterialUniform>() as u64),
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: fragment,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+                texture_layout_entry(2, fragment),
+                texture_layout_entry(3, fragment),
+                texture_layout_entry(4, fragment),
+                texture_layout_entry(5, fragment),
+            ],
+        });
+
+        let draw_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("vfs-model draw layout"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: vertex,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: true,
+                    min_binding_size: wgpu::BufferSize::new(size_of::<DrawUniform>() as u64),
+                },
+                count: None,
+            }],
+        });
+
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("vfs-model pipeline layout"),
+            bind_group_layouts: &[Some(view_layout), Some(&material_layout), Some(&draw_layout)],
+            immediate_size: 0,
+        });
+
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("vfs-model gbuffer pipeline"),
+            layout: Some(&pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs_main"),
+                compilation_options: Default::default(),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: size_of::<ModelVertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &wgpu::vertex_attr_array![
+                        0 => Float32x3,
+                        1 => Float32x3,
+                        2 => Float32x2,
+                        3 => Float32x4
+                    ],
+                })],
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs_main"),
+                compilation_options: Default::default(),
+                targets: &gbuffer_targets(),
+            }),
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                cull_mode: None,
+                ..Default::default()
+            },
+            depth_stencil: Some(depth_state()),
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("vfs-model material sampler"),
+            address_mode_u: wgpu::AddressMode::Repeat,
+            address_mode_v: wgpu::AddressMode::Repeat,
+            address_mode_w: wgpu::AddressMode::Repeat,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
+            ..Default::default()
+        });
+
+        let white_srgb = upload_solid_texture(
+            gpu,
+            "vfs-model default white srgb",
+            [255, 255, 255, 255],
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+        );
+        let white_linear = upload_solid_texture(
+            gpu,
+            "vfs-model default white linear",
+            [255, 255, 255, 255],
+            wgpu::TextureFormat::Rgba8Unorm,
+        );
+        let flat_normal = upload_solid_texture(
+            gpu,
+            "vfs-model default flat normal",
+            [128, 128, 255, 255],
+            wgpu::TextureFormat::Rgba8Unorm,
+        );
+
+        let mut srgb_views: Vec<Option<wgpu::TextureView>> = (0..asset.images.len()).map(|_| None).collect();
+        let mut linear_views: Vec<Option<wgpu::TextureView>> =
+            (0..asset.images.len()).map(|_| None).collect();
+
+        let material_groups = asset
+            .materials
+            .iter()
+            .map(|mat| {
+                build_material_bind_group(
+                    gpu,
+                    &material_layout,
+                    &sampler,
+                    mat,
+                    &asset.images,
+                    &mut srgb_views,
+                    &mut linear_views,
+                    &white_srgb,
+                    &white_linear,
+                    &flat_normal,
+                )
+            })
+            .collect();
+
+        let mut draws = Vec::new();
+        for &node_index in &asset.topological_order {
+            let Some(mesh_idx) = asset.nodes[node_index].mesh_index else {
+                continue;
+            };
+            let mesh = &asset.meshes[mesh_idx];
+            for prim in &mesh.primitives {
+                if prim.indices.is_empty() || prim.vertices.is_empty() {
+                    continue;
+                }
+                let v_bytes = bytemuck::cast_slice(&prim.vertices);
+                let vertex_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some(&mesh.name),
+                    size: v_bytes.len() as u64,
+                    usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                gpu.queue.write_buffer(&vertex_buffer, 0, v_bytes);
+
+                let i_bytes = bytemuck::cast_slice(&prim.indices);
+                let index_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some(&mesh.name),
+                    size: i_bytes.len() as u64,
+                    usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                gpu.queue.write_buffer(&index_buffer, 0, i_bytes);
+
+                draws.push(GpuDrawItem {
+                    node_index,
+                    material_index: prim.material_index,
+                    vertex_buffer,
+                    index_buffer,
+                    index_count: prim.indices.len() as u32,
+                });
+            }
+        }
+
+        let min_align = device.limits().min_uniform_buffer_offset_alignment.max(1);
+        let elem_size = size_of::<DrawUniform>() as u32;
+        let draw_stride = elem_size.div_ceil(min_align) * min_align;
+        let capacity = (draws.len().max(1) as u64) * (draw_stride as u64);
+
+        let draw_uniform_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("vfs-model draw uniforms"),
+            size: capacity,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+
+        let draw_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("vfs-model draw group"),
+            layout: &draw_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                    buffer: &draw_uniform_buffer,
+                    offset: 0,
+                    size: wgpu::BufferSize::new(size_of::<DrawUniform>() as u64),
+                }),
+            }],
+        });
+
+        Self {
+            asset,
+            controller: ModelController::default(),
+            pipeline,
+            material_groups,
+            draw_uniform_buffer,
+            draw_bind_group,
+            draw_stride,
+            upload_scratch: vec![0u8; capacity as usize],
+            draws,
+            prev_pose: None,
+            prev_node_matrices: None,
+        }
+    }
+
+    /// Returns a thread-safe [`ModelController`] handle that can update pose and joint values after
+    /// this pass is moved into [`vfs_render::Renderer::add_pass`].
+    pub fn controller(&self) -> ModelController {
+        self.controller.clone()
+    }
+
+    pub fn asset(&self) -> &Arc<GlbAsset> {
+        &self.asset
+    }
+
+    pub fn set_pose(&mut self, pose: BodyTransform) {
+        self.controller.set_pose(pose);
+    }
+
+    pub fn pose(&self) -> BodyTransform {
+        self.controller.pose()
+    }
+
+    pub fn set_joints(&mut self, joints: JointValues) {
+        self.controller.set_joints(joints);
+    }
+
+    pub fn set_joint(&mut self, joint: JointName, value: f32) {
+        self.controller.set_joint(joint, value);
+    }
+
+    pub fn set_yoke_pitch_offset(&mut self, meters: f32) {
+        self.controller.set_yoke_pitch_offset(meters);
+    }
+
+    pub fn joints(&self) -> JointValues {
+        self.controller.joints()
+    }
+
+    pub fn draw_count(&self) -> usize {
+        self.draws.len()
+    }
+}
+
+impl GeometryPass for AircraftModelPass {
+    fn prepare(&mut self, gpu: &Gpu, view: &FrameView) {
+        if self.draws.is_empty() {
+            return;
+        }
+        let curr_pose = self.controller.pose();
+        let curr_joints = self.controller.joints();
+        let curr_nodes = self.asset.evaluate_node_matrices(&curr_joints);
+
+        let prev_pose = self.prev_pose.unwrap_or(curr_pose);
+        let prev_nodes = self.prev_node_matrices.as_deref().unwrap_or(&curr_nodes);
+
+        // Both current and previous model-to-ECEF matrices subtract `view.eye_ecef` in f64 first,
+        // because `view.prev_view_proj` in `vfs-render` is already rebased to `view.eye_ecef`.
+        let curr_model_to_cam = curr_pose.model_to_camera_ecef(view.eye_ecef);
+        let prev_model_to_cam = prev_pose.model_to_camera_ecef(view.eye_ecef);
+
+        let stride = self.draw_stride as usize;
+        let elem_len = size_of::<DrawUniform>();
+        for (idx, item) in self.draws.iter().enumerate() {
+            let curr_world = curr_model_to_cam * curr_nodes[item.node_index];
+            let prev_world = prev_model_to_cam * prev_nodes[item.node_index];
+            let upper3 = Mat3::from_mat4(curr_world);
+            let normal_mat3 =
+                if upper3.determinant().abs() > 1e-8 { upper3.inverse().transpose() } else { upper3 };
+            let normal_matrix = Mat4::from_mat3(normal_mat3);
+            let uniform = DrawUniform {
+                curr_world: curr_world.to_cols_array_2d(),
+                prev_world: prev_world.to_cols_array_2d(),
+                normal_matrix: normal_matrix.to_cols_array_2d(),
+                _pad: [[0.0; 4]; 4],
+            };
+            let byte_offset = idx * stride;
+            self.upload_scratch[byte_offset..byte_offset + elem_len]
+                .copy_from_slice(bytemuck::bytes_of(&uniform));
+        }
+
+        gpu.queue.write_buffer(&self.draw_uniform_buffer, 0, &self.upload_scratch);
+        self.prev_pose = Some(curr_pose);
+        self.prev_node_matrices = Some(curr_nodes);
+    }
+
+    fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+        if self.draws.is_empty() {
+            return;
+        }
+        pass.set_pipeline(&self.pipeline);
+        let mut bound_material: Option<usize> = None;
+        for (idx, item) in self.draws.iter().enumerate() {
+            if bound_material != Some(item.material_index) {
+                pass.set_bind_group(1, &self.material_groups[item.material_index], &[]);
+                bound_material = Some(item.material_index);
+            }
+            let dynamic_offset = (idx as u32) * self.draw_stride;
+            pass.set_bind_group(2, &self.draw_bind_group, &[dynamic_offset]);
+            pass.set_vertex_buffer(0, item.vertex_buffer.slice(..));
+            pass.set_index_buffer(item.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(0..item.index_count, 0, 0..1);
+        }
+    }
+}
+
+fn texture_layout_entry(binding: u32, visibility: wgpu::ShaderStages) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility,
+        ty: wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        },
+        count: None,
+    }
+}
+
+fn upload_solid_texture(
+    gpu: &Gpu,
+    label: &str,
+    rgba: [u8; 4],
+    format: wgpu::TextureFormat,
+) -> wgpu::TextureView {
+    upload_rgba_texture(gpu, label, 1, 1, &rgba, format)
+}
+
+fn upload_rgba_texture(
+    gpu: &Gpu,
+    label: &str,
+    width: u32,
+    height: u32,
+    rgba8: &[u8],
+    format: wgpu::TextureFormat,
+) -> wgpu::TextureView {
+    let size = wgpu::Extent3d { width: width.max(1), height: height.max(1), depth_or_array_layers: 1 };
+    let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
+        label: Some(label),
+        size,
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    gpu.queue.write_texture(
+        wgpu::TexelCopyTextureInfo {
+            texture: &texture,
+            mip_level: 0,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        },
+        rgba8,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(4 * size.width),
+            rows_per_image: Some(size.height),
+        },
+        size,
+    );
+    texture.create_view(&wgpu::TextureViewDescriptor::default())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_material_bind_group(
+    gpu: &Gpu,
+    layout: &wgpu::BindGroupLayout,
+    sampler: &wgpu::Sampler,
+    mat: &ModelMaterial,
+    images: &[DecodedImage],
+    srgb_views: &mut [Option<wgpu::TextureView>],
+    linear_views: &mut [Option<wgpu::TextureView>],
+    white_srgb: &wgpu::TextureView,
+    white_linear: &wgpu::TextureView,
+    flat_normal: &wgpu::TextureView,
+) -> wgpu::BindGroup {
+    let get_srgb = |img_idx: Option<usize>, cache: &mut [Option<wgpu::TextureView>]| -> wgpu::TextureView {
+        let Some(idx) = img_idx else {
+            return white_srgb.clone();
+        };
+        if let Some(view) = &cache[idx] {
+            return view.clone();
+        }
+        let img = &images[idx];
+        let view = upload_rgba_texture(
+            gpu,
+            &img.name,
+            img.width,
+            img.height,
+            &img.rgba8,
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+        );
+        cache[idx] = Some(view.clone());
+        view
+    };
+
+    let get_linear = |img_idx: Option<usize>,
+                      fallback: &wgpu::TextureView,
+                      cache: &mut [Option<wgpu::TextureView>]|
+     -> wgpu::TextureView {
+        let Some(idx) = img_idx else {
+            return fallback.clone();
+        };
+        if let Some(view) = &cache[idx] {
+            return view.clone();
+        }
+        let img = &images[idx];
+        let view = upload_rgba_texture(
+            gpu,
+            &img.name,
+            img.width,
+            img.height,
+            &img.rgba8,
+            wgpu::TextureFormat::Rgba8Unorm,
+        );
+        cache[idx] = Some(view.clone());
+        view
+    };
+
+    let base_view = get_srgb(mat.base_color_image, srgb_views);
+    let mr_view = get_linear(mat.metallic_roughness_image, white_linear, linear_views);
+    let occ_view = get_linear(mat.occlusion_image, white_linear, linear_views);
+    let norm_view = get_linear(mat.normal_image, flat_normal, linear_views);
+
+    let uniform = MaterialUniform {
+        base_color_factor: mat.base_color_factor,
+        emissive_metallic: [
+            mat.emissive_factor[0],
+            mat.emissive_factor[1],
+            mat.emissive_factor[2],
+            mat.metallic_factor,
+        ],
+        roughness_normal_occ_cutoff: [
+            mat.roughness_factor,
+            mat.normal_scale,
+            mat.occlusion_strength,
+            mat.alpha_cutoff,
+        ],
+        flags: [mat.alpha_mode as u32, u32::from(mat.double_sided), 0, 0],
+    };
+
+    let uniform_buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some(&mat.name),
+        size: size_of::<MaterialUniform>() as u64,
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    gpu.queue.write_buffer(&uniform_buffer, 0, bytemuck::bytes_of(&uniform));
+
+    gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some(&mat.name),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry { binding: 0, resource: uniform_buffer.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(sampler) },
+            wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&base_view) },
+            wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::TextureView(&mr_view) },
+            wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::TextureView(&occ_view) },
+            wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::TextureView(&norm_view) },
+        ],
+    })
+}

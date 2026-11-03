@@ -181,7 +181,12 @@ def render_eevee_views(
 
     for out_path, cam_pos, tgt_pos, lens_mm in views:
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        cam_data.lens = float(lens_mm)
+        if lens_mm < 0.0:
+            cam_data.type = "ORTHO"
+            cam_data.ortho_scale = float(-lens_mm)
+        else:
+            cam_data.type = "PERSP"
+            cam_data.lens = float(lens_mm)
         cam_obj.location = model_to_blender(cam_pos)
         target.location = model_to_blender(tgt_pos)
         bpy.context.view_layer.update()

@@ -1,0 +1,134 @@
+// Articulated glTF 2.0 PBR geometry pass writing into the deferred G-buffer.
+// Prepended with vfs_render::VIEW_WGSL.
+
+@group(0) @binding(0) var<uniform> view: View;
+
+struct MaterialUniform {
+    base_color_factor: vec4f,
+    // xyz: emissive factor (linear), w: metallic factor
+    emissive_metallic: vec4f,
+    // x: roughness factor, y: normal scale, z: occlusion strength, w: alpha cutoff
+    roughness_normal_occ_cutoff: vec4f,
+    // x: alpha_mode (0 = opaque, 1 = mask, 2 = blend), yzw: reserved
+    flags: vec4u,
+}
+
+@group(1) @binding(0) var<uniform> material: MaterialUniform;
+@group(1) @binding(1) var mat_sampler: sampler;
+@group(1) @binding(2) var base_color_tex: texture_2d<f32>;
+@group(1) @binding(3) var mr_tex: texture_2d<f32>;
+@group(1) @binding(4) var occlusion_tex: texture_2d<f32>;
+@group(1) @binding(5) var normal_tex: texture_2d<f32>;
+
+struct DrawUniform {
+    curr_world: mat4x4f,
+    prev_world: mat4x4f,
+    normal_matrix: mat4x4f,
+}
+
+@group(2) @binding(0) var<uniform> draw: DrawUniform;
+
+struct Vertex {
+    @location(0) position: vec3f,
+    @location(1) normal: vec3f,
+    @location(2) uv: vec2f,
+    @location(3) tangent: vec4f,
+}
+
+struct Varyings {
+    @builtin(position) clip: vec4f,
+    @location(0) world_pos: vec3f,
+    @location(1) normal: vec3f,
+    @location(2) tangent: vec3f,
+    @location(3) tangent_sign: f32,
+    @location(4) uv: vec2f,
+    @location(5) current: vec4f,
+    @location(6) previous: vec4f,
+}
+
+struct GBuffer {
+    @location(0) albedo: vec4f,
+    @location(1) normal: vec4f,
+    @location(2) motion: vec2f,
+}
+
+@vertex
+fn vs_main(vertex: Vertex) -> Varyings {
+    var out: Varyings;
+    let world_curr = (draw.curr_world * vec4f(vertex.position, 1.0)).xyz;
+    let world_prev = (draw.prev_world * vec4f(vertex.position, 1.0)).xyz;
+    out.clip = view.view_proj * vec4f(world_curr, 1.0);
+    out.world_pos = world_curr;
+    out.normal = (draw.normal_matrix * vec4f(vertex.normal, 0.0)).xyz;
+    out.tangent = (draw.normal_matrix * vec4f(vertex.tangent.xyz, 0.0)).xyz;
+    out.tangent_sign = vertex.tangent.w;
+    out.uv = vertex.uv;
+    out.current = out.clip;
+    out.previous = view.prev_view_proj * vec4f(world_prev, 1.0);
+    return out;
+}
+
+@fragment
+fn fs_main(in: Varyings, @builtin(front_facing) front_facing: bool) -> GBuffer {
+    let tex_color = textureSample(base_color_tex, mat_sampler, in.uv);
+    let base_color = material.base_color_factor * tex_color;
+    let alpha_mode = material.flags.x;
+    let alpha_cutoff = material.roughness_normal_occ_cutoff.w;
+
+    if (alpha_mode == 1u && base_color.a < alpha_cutoff) {
+        discard;
+    }
+
+    let mr_sample = textureSample(mr_tex, mat_sampler, in.uv);
+    let metallic = clamp(material.emissive_metallic.w * mr_sample.b, 0.0, 1.0);
+    let roughness = clamp(material.roughness_normal_occ_cutoff.x * mr_sample.g, 0.04, 1.0);
+
+    let occ_sample = textureSample(occlusion_tex, mat_sampler, in.uv).r;
+    let occ_strength = material.roughness_normal_occ_cutoff.z;
+    let occlusion = clamp(mix(1.0, occ_sample, occ_strength), 0.0, 1.0);
+
+    var n = normalize(in.normal);
+    if (!front_facing) {
+        n = -n;
+    }
+    let normal_scale = material.roughness_normal_occ_cutoff.y;
+    var ecef_normal = n;
+    if (normal_scale > 0.0001) {
+        let t_raw = in.tangent - n * dot(n, in.tangent);
+        let t_len = length(t_raw);
+        if (t_len > 1e-5) {
+            let t = t_raw / t_len;
+            let b = cross(n, t) * in.tangent_sign;
+            let n_sample = textureSample(normal_tex, mat_sampler, in.uv).xyz * 2.0 - 1.0;
+            let n_ts = vec3f(n_sample.xy * normal_scale, max(n_sample.z, 1e-3));
+            ecef_normal = normalize(t * n_ts.x + b * n_ts.y + n * n_ts.z);
+        }
+    }
+
+    let view_dir = normalize(-in.world_pos);
+    let ndotv = clamp(abs(dot(ecef_normal, view_dir)), 0.0, 1.0);
+
+    var final_albedo = base_color.rgb;
+    if (alpha_mode == 2u) {
+        // Smoked aviation glass: dark interior core with Schlick Fresnel sky-tinted rim reflection.
+        let fresnel = pow(1.0 - ndotv, 3.0);
+        let cabin_core = vec3f(0.024, 0.030, 0.040);
+        let glass_reflection = base_color.rgb * 0.44;
+        let glass_mix = clamp(base_color.a * 0.42 + fresnel * 0.68, 0.0, 1.0);
+        final_albedo = mix(cabin_core, glass_reflection, glass_mix);
+    } else if (metallic > 0.01) {
+        // Metallic-roughness conductor sheen Modulation for G-buffer albedo.
+        let spec_lobe = pow(ndotv, mix(6.0, 1.5, roughness));
+        let metal_sheen = mix(0.62, 1.18, spec_lobe);
+        final_albedo = base_color.rgb * mix(1.0, metal_sheen, metallic);
+    }
+
+    // Add scaled emissive contribution for navigation, beacon, and landing lamps.
+    final_albedo = clamp(final_albedo + material.emissive_metallic.xyz * 0.12, vec3f(0.0), vec3f(1.0));
+
+    var out: GBuffer;
+    out.albedo = vec4f(final_albedo, occlusion);
+    out.normal = vec4f(ecef_normal, roughness);
+    out.motion = in.current.xy / in.current.w - in.previous.xy / in.previous.w;
+    return out;
+}
