@@ -1,9 +1,12 @@
 //! Background tile fetching. A few worker threads take the most wanted tile, read it from the disk
 //! cache or fetch it over HTTPS, decode it off the caller's thread and hand the result back.
 //! Callers replace the wanted list every frame, so stale requests never reach the network.
+mod cache;
+
 use crate::error::WorldError;
 use crate::surface::{SurfaceSnapshot, WorldTerrain};
 use crate::tiles::{CONTACT_ZOOM, TerrainTile, TileKey};
+use cache::CacheBudget;
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 use std::path::PathBuf;
@@ -77,11 +80,24 @@ impl<T: Send + 'static> Fetcher<T> {
             .user_agent(USER_AGENT)
             .build()
             .into();
+        let cache_budget = source
+            .cache
+            .as_ref()
+            .filter(|_| source.name == "terrarium")
+            .map(|root| CacheBudget::for_root(root.clone(), cache::limit_from_env()));
         let source = Arc::new(source);
         for _ in 0..workers.max(1) {
-            let (shared, send, decode, agent, source) =
-                (shared.clone(), send.clone(), decode.clone(), agent.clone(), source.clone());
-            std::thread::spawn(move || work(&shared, &send, &*decode, &agent, &source));
+            let (shared, send, decode, agent, source, cache_budget) = (
+                shared.clone(),
+                send.clone(),
+                decode.clone(),
+                agent.clone(),
+                source.clone(),
+                cache_budget.clone(),
+            );
+            std::thread::spawn(move || {
+                work(&shared, &send, &*decode, &agent, &source, cache_budget.as_deref())
+            });
         }
         Self { shared, results }
     }
@@ -118,6 +134,7 @@ fn work<T>(
     decode: &Decode<T>,
     agent: &ureq::Agent,
     source: &TileSource,
+    cache_budget: Option<&CacheBudget>,
 ) {
     loop {
         let key = {
@@ -139,7 +156,7 @@ fn work<T>(
                 queue = shared.ready.wait(queue).unwrap_or_else(|p| p.into_inner());
             }
         };
-        let result = fetch(agent, source, key).and_then(|bytes| decode(key, &bytes));
+        let result = fetch(agent, source, key, cache_budget).and_then(|bytes| decode(key, &bytes));
         let delivered = send.send((key, result)).is_ok();
         shared.queue.lock().unwrap_or_else(|p| p.into_inner()).in_flight.remove(&key);
         if !delivered {
@@ -148,7 +165,12 @@ fn work<T>(
     }
 }
 
-fn fetch(agent: &ureq::Agent, source: &TileSource, key: TileKey) -> Result<Vec<u8>, WorldError> {
+fn fetch(
+    agent: &ureq::Agent,
+    source: &TileSource,
+    key: TileKey,
+    cache_budget: Option<&CacheBudget>,
+) -> Result<Vec<u8>, WorldError> {
     if key.z > source.max_zoom {
         return Err(WorldError::Tile("zoom beyond the source"));
     }
@@ -177,8 +199,11 @@ fn fetch(agent: &ureq::Agent, source: &TileSource, key: TileKey) -> Result<Vec<u
         {
             // Write then rename, so a reader never sees half a tile.
             let partial = path.with_extension("partial");
-            if std::fs::write(&partial, &bytes).is_ok() {
-                let _ = std::fs::rename(&partial, &path);
+            if std::fs::write(&partial, &bytes).is_ok()
+                && std::fs::rename(&partial, &path).is_ok()
+                && let Some(budget) = cache_budget
+            {
+                budget.written(bytes.len() as u64);
             }
         }
     }

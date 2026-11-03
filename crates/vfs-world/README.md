@@ -32,3 +32,14 @@ numeric parser field by IEEE-754 bits. Parser, upstream payload, cache, persiste
 backoff tests use fixture transports and never access the network.
 
 AWC endpoint and request guidance: <https://aviationweather.gov/data/api/>.
+
+## Terrarium disk budget
+
+`stream::terrarium` keeps completed elevation tiles under `$VFS_CACHE/terrarium`. The default budget
+is 2 GiB; `VFS_TERRARIUM_CACHE_MB` overrides it in MiB (`0` evicts completed cache files). Missing,
+invalid or overflowing overrides use the default. Startup and over-budget completed writes trigger
+background maintenance, coalesced across fetchers using the same directory. Eviction uses oldest
+modification time, never changes a resident in-memory surface, and never runs directory walks on
+render/sim/fetch callers. `*.partial` bytes count toward usage but the eviction pass never removes
+those files; active writes can temporarily keep usage above the cap. Symlinks are not traversed or
+removed. Unit tests use temporary directories, explicit mtimes and no network.
