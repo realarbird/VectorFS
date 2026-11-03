@@ -47,6 +47,8 @@ pub enum ModelError {
     PngDecode { name: String, source: png::DecodingError },
     #[error("cycle or invalid node index {0} in glTF node hierarchy")]
     InvalidNodeHierarchy(usize),
+    #[error("unsupported texture transform on material '{material}': {reason}")]
+    UnsupportedTextureTransform { material: String, reason: &'static str },
 }
 
 /// GPU-ready vertex in local mesh coordinates (Model space: `+X` forward, `+Y` up, `+Z` right).
@@ -226,7 +228,7 @@ impl GlbAsset {
         }
 
         let images = decode_images(&root, bin)?;
-        let materials = parse_materials(&root);
+        let materials = parse_materials(&root)?;
         let meshes = parse_meshes(&root, bin)?;
         let (nodes, topological_order, joints) = parse_nodes(&root)?;
 
@@ -369,6 +371,8 @@ struct RawMaterial {
     #[serde(default)]
     occlusion_texture: Option<RawTextureInfo>,
     #[serde(default)]
+    emissive_texture: Option<RawTextureInfo>,
+    #[serde(default)]
     emissive_factor: Option<[f32; 3]>,
     #[serde(default)]
     alpha_mode: Option<String>,
@@ -396,12 +400,132 @@ struct RawPbrMetallicRoughness {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct RawTextureInfo {
     index: usize,
+    #[serde(default)]
+    tex_coord: Option<i64>,
     #[serde(default)]
     scale: Option<f32>,
     #[serde(default)]
     strength: Option<f32>,
+    #[serde(default)]
+    extensions: Option<RawTextureInfoExtensions>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawTextureInfoExtensions {
+    #[serde(rename = "KHR_texture_transform", default)]
+    texture_transform: Option<RawTextureTransform>,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawTextureTransform {
+    #[serde(default)]
+    offset: Option<[f32; 2]>,
+    #[serde(default)]
+    rotation: Option<f32>,
+    #[serde(default)]
+    scale: Option<[f32; 2]>,
+    #[serde(default)]
+    tex_coord: Option<i64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct EffectiveUvTransform {
+    offset: [f32; 2],
+    rotation: f32,
+    scale: [f32; 2],
+}
+
+impl Default for EffectiveUvTransform {
+    fn default() -> Self {
+        Self { offset: [0.0, 0.0], rotation: 0.0, scale: [1.0, 1.0] }
+    }
+}
+
+impl EffectiveUvTransform {
+    fn from_texture_info(material: &str, info: &RawTextureInfo) -> Result<Self, ModelError> {
+        if info.tex_coord.is_some_and(|tc| tc != 0) {
+            return Err(ModelError::UnsupportedTextureTransform {
+                material: material.to_owned(),
+                reason: "textureInfo texCoord must be 0 (only TEXCOORD_0 is supported)",
+            });
+        }
+        let Some(ext) = info.extensions.as_ref().and_then(|e| e.texture_transform) else {
+            return Ok(Self::default());
+        };
+        if ext.tex_coord.is_some_and(|tc| tc != 0) {
+            return Err(ModelError::UnsupportedTextureTransform {
+                material: material.to_owned(),
+                reason: "KHR_texture_transform texCoord must be 0 (only TEXCOORD_0 is supported)",
+            });
+        }
+        let offset = ext.offset.unwrap_or([0.0, 0.0]);
+        let rotation = ext.rotation.unwrap_or(0.0);
+        let scale = ext.scale.unwrap_or([1.0, 1.0]);
+        if !offset[0].is_finite()
+            || !offset[1].is_finite()
+            || !rotation.is_finite()
+            || !scale[0].is_finite()
+            || !scale[1].is_finite()
+        {
+            return Err(ModelError::UnsupportedTextureTransform {
+                material: material.to_owned(),
+                reason: "KHR_texture_transform parameters must be finite",
+            });
+        }
+        Ok(Self { offset, rotation, scale })
+    }
+
+    fn is_identity(self) -> bool {
+        self == Self::default()
+    }
+
+    fn matches(self, other: Self) -> bool {
+        self == other
+    }
+
+    /// Applies the Khronos `KHR_texture_transform` 2D affine matrix (`T * R * S`) to `uv`.
+    fn apply(self, uv: [f32; 2]) -> [f32; 2] {
+        let sx = uv[0] * self.scale[0];
+        let sy = uv[1] * self.scale[1];
+        let (rx, ry) = if self.rotation != 0.0 {
+            let (s, c) = self.rotation.sin_cos();
+            (sx * c - sy * s, sx * s + sy * c)
+        } else {
+            (sx, sy)
+        };
+        [rx + self.offset[0], ry + self.offset[1]]
+    }
+}
+
+fn material_uv_transform(idx: usize, raw: &RawMaterial) -> Result<Option<EffectiveUvTransform>, ModelError> {
+    let mat_label = raw.name.clone().unwrap_or_else(|| format!("material_{idx}"));
+    let pbr = raw.pbr_metallic_roughness.as_ref();
+    let slots = [
+        pbr.and_then(|p| p.base_color_texture.as_ref()),
+        pbr.and_then(|p| p.metallic_roughness_texture.as_ref()),
+        raw.normal_texture.as_ref(),
+        raw.occlusion_texture.as_ref(),
+        raw.emissive_texture.as_ref(),
+    ];
+    let mut shared: Option<EffectiveUvTransform> = None;
+    for info in slots.into_iter().flatten() {
+        let current = EffectiveUvTransform::from_texture_info(&mat_label, info)?;
+        if let Some(prev) = shared {
+            if !prev.matches(current) {
+                return Err(ModelError::UnsupportedTextureTransform {
+                    material: mat_label,
+                    reason: "all textureInfo slots on a material must share the same effective UV transform",
+                });
+            }
+        } else {
+            shared = Some(current);
+        }
+    }
+    Ok(shared.filter(|t| !t.is_identity()))
 }
 
 #[derive(Debug, Deserialize)]
@@ -510,9 +634,9 @@ fn decode_images(root: &RawGltf, bin: &[u8]) -> Result<Vec<DecodedImage>, ModelE
     Ok(out)
 }
 
-fn parse_materials(root: &RawGltf) -> Vec<ModelMaterial> {
+fn parse_materials(root: &RawGltf) -> Result<Vec<ModelMaterial>, ModelError> {
     if root.materials.is_empty() {
-        return vec![ModelMaterial::default()];
+        return Ok(vec![ModelMaterial::default()]);
     }
     let resolve_image = |tex_info: &Option<RawTextureInfo>| -> Option<usize> {
         let info = tex_info.as_ref()?;
@@ -523,6 +647,7 @@ fn parse_materials(root: &RawGltf) -> Vec<ModelMaterial> {
 
     let mut out = Vec::with_capacity(root.materials.len() + 1);
     for (idx, raw) in root.materials.iter().enumerate() {
+        let _ = material_uv_transform(idx, raw)?;
         let name = raw.name.clone().unwrap_or_else(|| format!("material_{idx}"));
         let pbr = raw.pbr_metallic_roughness.as_ref();
         let base_color_factor = pbr.and_then(|p| p.base_color_factor).unwrap_or([1.0, 1.0, 1.0, 1.0]);
@@ -584,7 +709,7 @@ fn parse_materials(root: &RawGltf) -> Vec<ModelMaterial> {
     }
     // Append a fallback default material at the end for primitives without a material index
     out.push(ModelMaterial::default());
-    out
+    Ok(out)
 }
 
 fn parse_meshes(root: &RawGltf, bin: &[u8]) -> Result<Vec<ModelMesh>, ModelError> {
@@ -611,10 +736,18 @@ fn parse_meshes(root: &RawGltf, bin: &[u8]) -> Result<Vec<ModelMesh>, ModelError
                 Some(&acc) => read_vec3_accessor(root, bin, acc)?,
                 None => vec![[0.0, 1.0, 0.0]; count],
             };
-            let uvs = match prim.attributes.get("TEXCOORD_0") {
+            let mut uvs = match prim.attributes.get("TEXCOORD_0") {
                 Some(&acc) => read_vec2_accessor(root, bin, acc)?,
                 None => vec![[0.0, 0.0]; count],
             };
+            if let Some((mat_idx, raw_mat)) =
+                prim.material.and_then(|m| root.materials.get(m).map(|raw| (m, raw)))
+                && let Some(uv_transform) = material_uv_transform(mat_idx, raw_mat)?
+            {
+                for uv in &mut uvs {
+                    *uv = uv_transform.apply(*uv);
+                }
+            }
             let indices = match prim.indices {
                 Some(acc) => read_indices_accessor(root, bin, acc)?,
                 None => (0..count as u32).collect(),
