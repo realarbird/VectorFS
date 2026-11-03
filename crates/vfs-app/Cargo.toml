@@ -14,6 +14,7 @@ path = "src/main.rs"
 anyhow.workspace = true
 env_logger.workspace = true
 log.workspace = true
+png.workspace = true
 vfs-render.workspace = true
 winit.workspace = true
 

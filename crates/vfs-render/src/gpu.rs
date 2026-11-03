@@ -1,7 +1,9 @@
 use anyhow::{Context, Result, bail, ensure};
 
-/// Sky colour shown before the first real frame, in linear light.
-const SKY: wgpu::Color = wgpu::Color { r: 0.28, g: 0.45, b: 0.72, a: 1.0 };
+use crate::renderer::{FrameInputs, Renderer};
+
+/// Colour the offscreen smoke test clears to and reads back.
+const SMOKE: wgpu::Color = wgpu::Color { r: 0.28, g: 0.45, b: 0.72, a: 1.0 };
 
 /// One adapter, device and queue shared by every window and offscreen target.
 pub struct Gpu {
@@ -72,9 +74,23 @@ impl Presenter {
         let mut config = surface
             .get_default_config(&gpu.adapter, width.max(1), height.max(1))
             .context("window surface is not supported by the adapter")?;
+        // Tone mapping writes linear values and relies on an sRGB target to encode them.
+        let capabilities = surface.get_capabilities(&gpu.adapter);
+        if let Some(&srgb) = capabilities.formats.iter().find(|format| format.is_srgb()) {
+            config.format = srgb;
+        }
+        ensure!(config.format.is_srgb(), "window surface offers no sRGB format");
         config.present_mode = wgpu::PresentMode::AutoVsync;
         surface.configure(&gpu.device, &config);
         Ok(Self { surface, config })
+    }
+
+    pub fn format(&self) -> wgpu::TextureFormat {
+        self.config.format
+    }
+
+    pub fn size(&self) -> (u32, u32) {
+        (self.config.width, self.config.height)
     }
 
     pub fn resize(&mut self, gpu: &Gpu, width: u32, height: u32) {
@@ -87,7 +103,7 @@ impl Presenter {
     }
 
     /// Draws one frame. A lost or outdated swap chain is rebuilt and the frame skipped.
-    pub fn render(&mut self, gpu: &Gpu) -> Result<()> {
+    pub fn render(&mut self, gpu: &Gpu, renderer: &mut Renderer, inputs: &FrameInputs) -> Result<()> {
         let frame = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame) => frame,
             wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
@@ -103,9 +119,8 @@ impl Presenter {
             wgpu::CurrentSurfaceTexture::Validation => bail!("swap chain validation error"),
         };
         let view = frame.texture.create_view(&wgpu::TextureViewDescriptor::default());
-        let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        clear(&mut encoder, &view, SKY);
-        gpu.queue.submit([encoder.finish()]);
+        renderer.resize(gpu, self.config.width, self.config.height);
+        renderer.render(gpu, &view, inputs);
         gpu.queue.present(frame);
         Ok(())
     }
@@ -149,7 +164,7 @@ pub fn smoke_test() -> Result<String> {
             mapped_at_creation: false,
         });
         let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        clear(&mut encoder, &texture.create_view(&wgpu::TextureViewDescriptor::default()), SKY);
+        clear(&mut encoder, &texture.create_view(&wgpu::TextureViewDescriptor::default()), SMOKE);
         encoder.copy_texture_to_buffer(
             wgpu::TexelCopyTextureInfo {
                 texture: &texture,
@@ -176,7 +191,7 @@ pub fn smoke_test() -> Result<String> {
         receiver.recv().context("readback never completed")?.context("readback mapping failed")?;
         let pixel: [u8; 4] =
             buffer.slice(..).get_mapped_range().context("readback range unavailable")?[..4].try_into()?;
-        let expected = [SKY.r, SKY.g, SKY.b, SKY.a].map(|c| (c * 255.0).round() as u8);
+        let expected = [SMOKE.r, SMOKE.g, SMOKE.b, SMOKE.a].map(|c| (c * 255.0).round() as u8);
         ensure!(
             pixel.iter().zip(expected).all(|(&got, want)| got.abs_diff(want) <= 1),
             "cleared pixel {pixel:?}, expected {expected:?}"
