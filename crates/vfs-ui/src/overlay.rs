@@ -210,6 +210,18 @@ impl<S: FlightSummary> UiOverlay<S> {
         &mut self.pause_menu
     }
 
+    /// Returns the HiDPI / Retina display scale factor (`1.0` standard, `2.0` macOS Retina).
+    pub fn scale_factor(&self) -> f64 {
+        self.pause_menu.scale_factor()
+    }
+
+    /// Sets the HiDPI / Retina display scale factor so logical pixel tokens (`14 px` = `14 pt`)
+    /// scale cleanly to physical device pixels.
+    pub fn set_scale_factor(&mut self, scale_factor: f64) {
+        self.pause_menu.set_scale_factor(scale_factor);
+        self.scene_dirty = true;
+    }
+
     pub fn summary(&self) -> &S {
         &self.summary
     }
