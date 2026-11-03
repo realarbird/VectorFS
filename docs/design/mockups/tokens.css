@@ -1,0 +1,283 @@
+/*
+  VectorFS UI tokens — mockup edition.
+  Single source of truth for crates/vfs-ui/src/theme.rs.
+  Static mockups only: shipped product UI renders in-engine via vello, parley, and taffy.
+  No glow, no glass/blur, no CSS gradients, no emoji, no decorative telemetry badges.
+*/
+@import url('https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=B612+Mono:wght@400;700&family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600&display=swap');
+
+:root {
+  color-scheme: light;
+
+  /* Printed flight-manual & aeronautical chart stock (never pure #fff or #000) */
+  --paper: #f2efe6;          /* primary page and menu sheet */
+  --paper-raised: #faf8f2;   /* interactive controls, active cards, inputs */
+  --sheet: #e6e1d3;          /* recessed wells, table headers, inactive tabs */
+  --ink: #1d2226;            /* primary ink (13.95:1 on --paper) */
+  --ink-2: #464d53;          /* secondary ink (7.48:1 on --paper) */
+  --ink-3: #5d646a;          /* captions and units (5.05:1 on --paper, WCAG AA pass) */
+  --rule: #cfc9b9;           /* non-interactive hairline section dividers */
+  --rule-strong: #857f70;    /* interactive control borders (3.48:1 on --paper, WCAG 1.4.11 pass) */
+
+  /* FAA AC 150/5340-18G airport taxiway & runway signage — single accent family */
+  --sign-yellow: #f2c230;    /* location/direction sign yellow (9.58:1 against --ink) */
+  --sign-black: #1d2226;     /* sign background / text pair */
+  --sign-red: #b3261e;       /* mandatory instruction red (6.54:1 with #faf8f2) */
+  --ok-green: #255c3a;       /* preflight/system ready check ink (6.92:1 on --paper) */
+
+  /* VFR Sectional Chart symbology — scoped strictly to World Map Planner */
+  --chart-blue: #1f4f8f;     /* towered airports, Class B/C/D airspace, VOR compass roses */
+  --chart-magenta: #85295c;  /* non-towered airports, Class E transition, plotted course line */
+  --chart-water: #bcd8e2;    /* rivers and lakes */
+  --chart-shore: #4b81a1;    /* hydrography shoreline stroke */
+  --chart-road: #b8563b;     /* valley highway reference */
+  --terrain-0: #e3ead0;      /* < 6,000 ft MSL valley floor */
+  --terrain-1: #ebe6c4;      /* 6,000 - 7,500 ft MSL */
+  --terrain-2: #e8dab0;      /* 7,500 - 9,000 ft MSL */
+  --terrain-3: #dfc898;      /* 9,000 - 10,500 ft MSL */
+  --terrain-4: #d2b480;      /* 10,500 - 12,000 ft MSL */
+  --terrain-5: #c19e6b;      /* > 12,000 ft MSL Teton crest */
+  --contour: #aa8e5f;        /* index contour lines */
+
+  /* Night cabin & in-flight chrome surfaces (solid matte, no backdrop blur) */
+  --night-surface: #1b2024;
+  --night-surface-2: #252b30;
+  --night-text: #f2efe6;     /* 14.3:1 on --night-surface */
+  --night-text-2: #bab6ac;   /* 8.1:1 on --night-surface */
+  --night-rule: #4d565e;     /* 3.1:1 on --night-surface */
+
+  /* Typography: Barlow for signage & manuals; B612 (Airbus/ENAC) for cockpit & aviation figures */
+  --font-ui: 'Barlow', 'Helvetica Neue', Arial, sans-serif;
+  --font-ui-cond: 'Barlow Semi Condensed', 'Barlow', Arial, sans-serif;
+  --font-instr: 'B612', 'Barlow', sans-serif;
+  --font-mono: 'B612 Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  /* Type scale (1x logical px, ~1.22 modular ratio) */
+  --t-caption: 13px;
+  --t-body: 15px;
+  --t-lead: 17px;
+  --t-h3: 20px;
+  --t-h2: 26px;
+  --t-h1: 36px;
+  --t-display: 48px;
+
+  /* 4 px spatial grid — one spacing ladder everywhere */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --s8: 64px;
+  --s9: 96px;
+
+  /* One geometry choice per axis */
+  --radius: 2px;
+  --hairline: 1px;
+  --stroke: 1.5px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  position: relative;
+  font-family: var(--font-ui);
+  font-size: var(--t-body);
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--paper);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, p, dl, dd, dt, ul, ol, figure {
+  margin: 0;
+  padding: 0;
+}
+
+ul, ol {
+  list-style: none;
+}
+
+/* Shared printed-manual & airport-signage controls */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  min-height: 44px;
+  padding: 0 var(--s5);
+  border: var(--stroke) solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+  color: var(--ink);
+  font: 500 var(--t-lead) / 1.1 var(--font-ui);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn:hover {
+  background: var(--sheet);
+}
+
+.btn:focus-visible {
+  outline: 3px solid var(--sign-yellow);
+  outline-offset: 2px;
+}
+
+.btn-primary {
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+}
+
+.btn-primary:hover {
+  background: #2b3238;
+}
+
+.btn-sign {
+  background: var(--sign-yellow);
+  color: var(--sign-black);
+  border-color: var(--sign-black);
+  font-weight: 600;
+}
+
+.btn-danger {
+  background: var(--paper-raised);
+  color: var(--sign-red);
+  border-color: var(--sign-red);
+}
+
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 7px;
+  border: var(--hairline) solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink-2);
+  font: 400 12px / 1 var(--font-mono);
+}
+
+.btn-primary .kbd {
+  background: var(--night-surface-2);
+  border-color: var(--night-rule);
+  color: var(--night-text-2);
+}
+
+/* FAA location-sign selection treatment: never color alone (pairs black fill, yellow frame, and marker) */
+.location-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  background: var(--sign-black);
+  color: var(--sign-yellow);
+  border: var(--stroke) solid var(--sign-black);
+  outline: 1.5px solid var(--sign-yellow);
+  outline-offset: -3px;
+  border-radius: var(--radius);
+  font: 700 13px / 1 var(--font-mono);
+}
+
+.mandatory-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  background: var(--sign-red);
+  color: var(--paper-raised);
+  border: var(--stroke) solid var(--sign-red);
+  border-radius: var(--radius);
+  font: 700 13px / 1 var(--font-mono);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px; /* label -> input: 4-8 px step */
+}
+
+.field-label {
+  font: 500 var(--t-caption) / 1.2 var(--font-ui);
+  color: var(--ink-2);
+}
+
+.field-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding: 0 var(--s3);
+  background: var(--paper-raised);
+  border: var(--hairline) solid var(--rule-strong);
+  border-radius: var(--radius);
+  color: var(--ink);
+  font: 500 var(--t-body) / 1.2 var(--font-ui);
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.instr {
+  font-family: var(--font-instr);
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  font-family: var(--font-ui);
+  font-size: var(--t-caption);
+  font-weight: 400;
+  color: var(--ink-3);
+  margin-left: 4px;
+}
+
+.section-heading {
+  font: 600 var(--t-h3) / 1.2 var(--font-ui);
+  color: var(--ink);
+  padding-bottom: var(--s2);
+  border-bottom: var(--stroke) solid var(--ink);
+}
+
+.sub-heading {
+  font: 600 var(--t-body) / 1.25 var(--font-ui);
+  color: var(--ink);
+}
+
+.muted {
+  color: var(--ink-2);
+}
+
+.caption {
+  font-size: var(--t-caption);
+  color: var(--ink-3);
+}
+
+@media (forced-colors: active) {
+  .btn,
+  .field-box,
+  .location-tag,
+  .mandatory-tag {
+    border: 1.5px solid ButtonText;
+  }
+  .btn-primary,
+  .location-tag {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+}

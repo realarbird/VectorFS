@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>VectorFS UI Direction — Mockup Review Sheet</title>
+  <link rel="stylesheet" href="tokens.css">
+  <style>
+    html,
+    body {
+      width: auto;
+      height: auto;
+      overflow: auto;
+    }
+
+    body {
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: var(--s7) var(--s6) var(--s8);
+      display: flex;
+      flex-direction: column;
+      gap: var(--s7);
+    }
+
+    header.sheet-header {
+      border-bottom: 2px solid var(--ink);
+      padding-bottom: var(--s5);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: var(--s6);
+    }
+
+    header.sheet-header h1 {
+      font: 700 var(--t-h1) / 1.1 var(--font-ui);
+    }
+
+    header.sheet-header p {
+      max-width: 680px;
+      color: var(--ink-2);
+      font-size: var(--t-lead);
+      margin-top: var(--s2);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--s6);
+    }
+
+    .card {
+      background: var(--paper-raised);
+      border: 2px solid var(--ink);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-head {
+      padding: var(--s3) var(--s4);
+      background: var(--sheet);
+      border-bottom: var(--stroke) solid var(--ink);
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--s3);
+    }
+
+    .card-head h2 {
+      font: 600 var(--t-h3) / 1.2 var(--font-ui);
+    }
+
+    .card-head a {
+      font: 500 var(--t-caption) / 1 var(--font-mono);
+      color: var(--chart-blue);
+      text-decoration: underline;
+    }
+
+    .frame-wrap {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      position: relative;
+      overflow: hidden;
+      background: #1b2024;
+    }
+
+    .frame-wrap iframe {
+      width: 1920px;
+      height: 1080px;
+      border: 0;
+      transform-origin: 0 0;
+      pointer-events: none;
+    }
+
+    .card-note {
+      padding: var(--s3) var(--s4);
+      border-top: var(--hairline) solid var(--rule);
+      color: var(--ink-2);
+      font-size: var(--t-body);
+    }
+  </style>
+</head>
+<body>
+  <header class="sheet-header">
+    <div>
+      <h1>VectorFS UI direction — M0 mockups</h1>
+      <p>
+        Aeronautical charts, printed Pilot's Operating Handbooks, and FAA taxiway signage.
+        Barlow for menus and signage, B612 for aviation figures and cockpit instruments.
+        Sentence case, tabular figures, zero glass, zero gradients, zero dashboard framing.
+      </p>
+    </div>
+    <span class="location-tag">M0 REVIEW</span>
+  </header>
+
+  <section class="grid">
+    <article class="card">
+      <div class="card-head">
+        <h2>01a · In flight (steady state: empty world)</h2>
+        <a href="01-in-flight.html?state=idle">Open 1920×1080 →</a>
+      </div>
+      <div class="frame-wrap"><iframe src="01-in-flight.html?state=idle" title="In flight empty world"></iframe></div>
+      <p class="card-note">
+        Default flying view: 100% of the window is the world. Instruments live in the 3D cockpit (or optional second native window), never in a 2D bottom drawer.
+      </p>
+    </article>
+
+    <article class="card">
+      <div class="card-head">
+        <h2>01b · In flight (pointer moved + kneeboard)</h2>
+        <a href="01-in-flight.html?kneeboard=1">Open 1920×1080 →</a>
+      </div>
+      <div class="frame-wrap"><iframe src="01-in-flight.html?kneeboard=1" title="In flight toolbar and checklist"></iframe></div>
+      <p class="card-note">
+        Moving the mouse reveals a compact matte top strip that hides after 2.5 s of stillness. Pressing K opens a printed POH checklist kneeboard.
+      </p>
+    </article>
+
+    <article class="card">
+      <div class="card-head">
+        <h2>02 · Pause menu</h2>
+        <a href="02-pause-menu.html">Open 1920×1080 →</a>
+      </div>
+      <div class="frame-wrap"><iframe src="02-pause-menu.html" title="Pause menu"></iframe></div>
+      <p class="card-note">
+        Left-docked flight-manual sheet over the frozen frame with a 2×3 flight-state table, clear sentence-case actions, and an approach-plate airport briefing strip.
+      </p>
+    </article>
+
+    <article class="card">
+      <div class="card-head">
+        <h2>03 · World-map flight planner</h2>
+        <a href="03-world-map-planner.html">Open 1920×1080 →</a>
+      </div>
+      <div class="frame-wrap"><iframe src="03-world-map-planner.html" title="World-map flight planner"></iframe></div>
+      <p class="card-note">
+        Procedural VFR sectional chart drawn from VectorFS DEM, hydrography, and airport data, paired with a paper flight-plan sheet and 2 nm corridor terrain-clearance profile.
+      </p>
+    </article>
+
+    <article class="card" style="grid-column: 1 / -1;">
+      <div class="card-head">
+        <h2>04 · Hangar &amp; home</h2>
+        <a href="04-hangar-home.html">Open 1920×1080 →</a>
+      </div>
+      <div class="frame-wrap"><iframe src="04-hangar-home.html" title="Hangar and home"></iframe></div>
+      <p class="card-note">
+        Live 3D hangar view of the Trainer 180 in natural daylight with a left POH binder sheet for immediate resume or route planning and a bottom-right operating specification plaque.
+      </p>
+    </article>
+  </section>
+
+  <script>
+    function fitFrames() {
+      for (const wrap of document.querySelectorAll('.frame-wrap')) {
+        const scale = wrap.clientWidth / 1920;
+        wrap.querySelector('iframe').style.transform = `scale(${scale})`;
+      }
+    }
+    window.addEventListener('resize', fitFrames);
+    fitFrames();
+  </script>
+</body>
+</html>

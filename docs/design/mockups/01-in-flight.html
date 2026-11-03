@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>VectorFS Mockup 01 — In Flight</title>
+  <link rel="stylesheet" href="tokens.css">
+  <style>
+    body {
+      background: #87a6c2;
+      user-select: none;
+    }
+
+    /* Full-bleed 3D viewport: 1920x1080, zero surrounding dashboard chrome */
+    .viewport {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+
+    .viewport svg.fallback-world {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .viewport img.render-world {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    body.vector-only .viewport img.render-world {
+      display: none;
+    }
+
+    /*
+      Mouse-reveal toolbar:
+      Hidden in steady flight (body.idle). Appears immediately on pointer move,
+      auto-hides after 2.5 s of pointer stillness. Solid matte surface: no blur, no glow.
+    */
+    .flight-bar {
+      position: absolute;
+      top: var(--s4);
+      left: 50%;
+      transform: translateX(-50%);
+      height: 44px;
+      display: flex;
+      align-items: center;
+      background: var(--night-surface);
+      color: var(--night-text);
+      border: var(--stroke) solid var(--night-rule);
+      border-radius: var(--radius);
+      padding: 0 var(--s2);
+      gap: var(--s2);
+      transition: opacity 140ms linear;
+      z-index: 10;
+    }
+
+    body.idle .flight-bar,
+    body.idle .kneeboard {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .bar-group {
+      display: flex;
+      align-items: center;
+      gap: var(--s1);
+    }
+
+    .bar-sep {
+      width: var(--hairline);
+      height: 24px;
+      background: var(--night-rule);
+      margin: 0 var(--s1);
+    }
+
+    .bar-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--s2);
+      height: 32px;
+      padding: 0 var(--s3);
+      border: var(--hairline) solid transparent;
+      border-radius: var(--radius);
+      background: transparent;
+      color: var(--night-text);
+      font: 500 var(--t-body) / 1 var(--font-ui);
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .bar-btn:hover {
+      background: var(--night-surface-2);
+      border-color: var(--night-rule);
+    }
+
+    .bar-btn[aria-pressed="true"] {
+      background: var(--sign-yellow);
+      color: var(--sign-black);
+      border-color: var(--sign-black);
+      font-weight: 600;
+    }
+
+    .bar-btn .shortcut {
+      font: 400 12px / 1 var(--font-mono);
+      color: var(--night-text-2);
+    }
+
+    .bar-btn[aria-pressed="true"] .shortcut {
+      color: var(--sign-black);
+    }
+
+    .bar-wx {
+      font: 400 var(--t-caption) / 1 var(--font-mono);
+      color: var(--night-text-2);
+      padding-left: var(--s1);
+    }
+
+    /* Optional paper kneeboard checklist card (toggled via Checklist button or ?kneeboard=1) */
+    .kneeboard {
+      position: absolute;
+      top: 76px;
+      right: var(--s5);
+      width: 356px;
+      background: var(--paper);
+      color: var(--ink);
+      border: var(--stroke) solid var(--ink);
+      border-radius: var(--radius);
+      z-index: 9;
+      display: none;
+    }
+
+    body.show-kneeboard .kneeboard {
+      display: block;
+    }
+
+    .kb-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding: var(--s3) var(--s4);
+      background: var(--sheet);
+      border-bottom: var(--stroke) solid var(--ink);
+    }
+
+    .kb-title {
+      font: 600 var(--t-lead) / 1.2 var(--font-ui);
+    }
+
+    .kb-model {
+      font: 400 var(--t-caption) / 1 var(--font-mono);
+      color: var(--ink-2);
+    }
+
+    .kb-list {
+      padding: var(--s3) var(--s4);
+      display: flex;
+      flex-direction: column;
+      gap: var(--s2);
+    }
+
+    .kb-item {
+      display: grid;
+      grid-template-columns: 20px 1fr auto;
+      align-items: baseline;
+      gap: var(--s2);
+      padding-bottom: var(--s2);
+      border-bottom: var(--hairline) solid var(--rule);
+      font-size: var(--t-body);
+    }
+
+    .kb-item:last-child {
+      border-bottom: 0;
+      padding-bottom: 0;
+    }
+
+    .kb-box {
+      width: 15px;
+      height: 15px;
+      border: var(--stroke) solid var(--ink);
+      border-radius: var(--radius);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font: 700 11px / 1 var(--font-mono);
+      background: var(--paper-raised);
+      transform: translateY(2px);
+    }
+
+    .kb-item.done .kb-box {
+      background: var(--ink);
+      color: var(--paper);
+    }
+
+    .kb-val {
+      font: 700 var(--t-caption) / 1.2 var(--font-instr);
+      color: var(--ink);
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+  <div class="viewport" aria-label="Three-dimensional world viewport">
+    <!-- Vector fallback scene (zero CSS gradients, works offline anywhere) -->
+    <svg class="fallback-world" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <!-- Crisp atmospheric sky bands -->
+      <rect x="0" y="0" width="1920" height="220" fill="#6e93b5"/>
+      <rect x="0" y="220" width="1920" height="150" fill="#89aac7"/>
+      <rect x="0" y="370" width="1920" height="130" fill="#abc4d9"/>
+      <rect x="0" y="500" width="1920" height="80" fill="#cddbe5"/>
+      <!-- Scattered cumulus silhouettes -->
+      <path d="M1180 180 h260 v-26 h-48 v-22 h-112 v22 h-100 z" fill="#ebe9e1" opacity="0.75"/>
+      <path d="M1480 235 h290 v-22 h-70 v-20 h-130 v20 h-90 z" fill="#e5e2d8" opacity="0.65"/>
+      <!-- Teton Range granite ridge on western horizon -->
+      <polygon points="0,575 95,470 185,505 290,375 365,430 450,295 535,405 630,355 735,445 845,420 960,498 1110,518 1280,548 1920,556 1920,590 0,590" fill="#5e6b78"/>
+      <polygon points="290,375 322,425 268,430" fill="#e8e6de"/>
+      <polygon points="450,295 492,380 432,372 412,395" fill="#eeece4"/>
+      <polygon points="630,355 666,412 612,410" fill="#e8e6de"/>
+      <!-- Foothills & Jackson Hole sagebrush valley -->
+      <polygon points="0,585 520,535 1040,562 1920,554 1920,1080 0,1080" fill="#6b7a58"/>
+      <polygon points="0,650 740,605 1420,625 1920,610 1920,1080 0,1080" fill="#596947"/>
+      <!-- Braided Snake River -->
+      <path d="M845,562 C810,615 720,650 745,715 C770,780 650,855 520,1080 L615,1080 C730,870 845,795 815,715 C790,655 860,615 882,562 Z" fill="#6f90a3"/>
+      <!-- KJAC Runway 19 ahead on valley floor -->
+      <polygon points="1188,638 1222,638 1276,812 1112,812" fill="#3a3f42"/>
+      <polygon points="1203,642 1207,642 1197,806 1191,806" fill="#ebe8df"/>
+      <!-- PAPI 2 white / 2 red left of threshold -->
+      <circle cx="1116" cy="774" r="3" fill="#f5f3eb"/>
+      <circle cx="1107" cy="774" r="3" fill="#f5f3eb"/>
+      <circle cx="1098" cy="774" r="3" fill="#d13b2e"/>
+      <circle cx="1089" cy="774" r="3" fill="#d13b2e"/>
+      <!-- Trainer 180 exterior silhouette in chase perspective -->
+      <g transform="translate(930,720)">
+        <!-- Shadow hint & main gear -->
+        <line x1="-22" y1="36" x2="-58" y2="76" stroke="#d8d5cc" stroke-width="5"/>
+        <line x1="22" y1="36" x2="58" y2="76" stroke="#d8d5cc" stroke-width="5"/>
+        <ellipse cx="-62" cy="80" rx="10" ry="14" fill="#23272a"/>
+        <ellipse cx="62" cy="80" rx="10" ry="14" fill="#23272a"/>
+        <!-- Wing struts -->
+        <line x1="-26" y1="28" x2="-155" y2="-36" stroke="#e5e2d9" stroke-width="4"/>
+        <line x1="26" y1="28" x2="155" y2="-36" stroke="#e5e2d9" stroke-width="4"/>
+        <!-- Fuselage -->
+        <polygon points="-28,-38 28,-38 34,26 12,56 -12,56 -34,26" fill="#f2efe6" stroke="#464d53" stroke-width="1.5"/>
+        <polygon points="-24,10 24,10 28,22 -28,22" fill="#1f3a5f"/>
+        <polygon points="-27,23 27,23 29,28 -29,28" fill="#c8502e"/>
+        <!-- High wing -->
+        <polygon points="-370,-48 370,-48 358,-30 -358,-30" fill="#f7f5ee" stroke="#464d53" stroke-width="1.5"/>
+        <!-- Horizontal stabilizer & vertical fin -->
+        <polygon points="-132,46 132,46 120,60 -120,60" fill="#f2efe6" stroke="#464d53" stroke-width="1.5"/>
+        <polygon points="-7,56 7,56 12,-74 -4,-74" fill="#f7f5ee" stroke="#464d53" stroke-width="1.5"/>
+        <circle cx="0" cy="-76" r="3.5" fill="#b3261e"/>
+      </g>
+    </svg>
+    <!-- Photorealistic sim backdrop loaded from VFS_ASSETS_OUT when mounted -->
+    <img class="render-world" src="file:///Volumes/VectorFS/assets-out/design-mockups/bg-inflight.jpg" alt="" onerror="this.remove()">
+  </div>
+
+  <!-- Top mouse-reveal toolbar: the ONLY chrome that can appear during flight -->
+  <header class="flight-bar" role="toolbar" aria-label="In-flight controls">
+    <div class="bar-group" role="group" aria-label="Camera view">
+      <button class="bar-btn" type="button" aria-pressed="false">Cockpit <span class="shortcut">F1</span></button>
+      <button class="bar-btn" type="button" aria-pressed="true">Exterior <span class="shortcut">F2</span></button>
+      <button class="bar-btn" type="button" aria-pressed="false">Fly-by <span class="shortcut">F3</span></button>
+      <button class="bar-btn" type="button" aria-pressed="false">Free <span class="shortcut">F4</span></button>
+    </div>
+
+    <div class="bar-sep" aria-hidden="true"></div>
+
+    <div class="bar-group" role="group" aria-label="Flight tools">
+      <button class="bar-btn" id="toggle-kb" type="button" aria-pressed="false">Checklist <span class="shortcut">K</span></button>
+      <button class="bar-btn" type="button" aria-pressed="false">Sectional map <span class="shortcut">M</span></button>
+      <button class="bar-btn" type="button" aria-pressed="false">
+        Weather &amp; time
+        <span class="bar-wx">16:42 · 190°/08 kt</span>
+      </button>
+      <button class="bar-btn" type="button" aria-pressed="false">Mute <span class="shortcut">V</span></button>
+    </div>
+
+    <div class="bar-sep" aria-hidden="true"></div>
+
+    <div class="bar-group">
+      <button class="bar-btn" type="button">Pause <span class="shortcut">Esc</span></button>
+    </div>
+  </header>
+
+  <!-- Optional printed kneeboard checklist (closed by default; open with K or ?kneeboard=1) -->
+  <aside class="kneeboard" aria-label="Before landing checklist">
+    <div class="kb-head">
+      <span class="kb-title">Before landing</span>
+      <span class="kb-model">Trainer 180</span>
+    </div>
+    <ol class="kb-list">
+      <li class="kb-item done">
+        <span class="kb-box"><svg width="10" height="8" viewBox="0 0 10 8" aria-hidden="true"><polyline points="1,4 3.8,6.8 9,1.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
+        <span>Seats &amp; seat belts</span>
+        <span class="kb-val">Secure</span>
+      </li>
+      <li class="kb-item done">
+        <span class="kb-box"><svg width="10" height="8" viewBox="0 0 10 8" aria-hidden="true"><polyline points="1,4 3.8,6.8 9,1.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
+        <span>Fuel selector valve</span>
+        <span class="kb-val">Both</span>
+      </li>
+      <li class="kb-item done">
+        <span class="kb-box"><svg width="10" height="8" viewBox="0 0 10 8" aria-hidden="true"><polyline points="1,4 3.8,6.8 9,1.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
+        <span>Mixture</span>
+        <span class="kb-val">Rich</span>
+      </li>
+      <li class="kb-item">
+        <span class="kb-box"></span>
+        <span>Carburetor heat</span>
+        <span class="kb-val">On</span>
+      </li>
+      <li class="kb-item">
+        <span class="kb-box"></span>
+        <span>Wing flaps (below 85 KIAS)</span>
+        <span class="kb-val">20° – 30°</span>
+      </li>
+      <li class="kb-item">
+        <span class="kb-box"></span>
+        <span>Final approach speed</span>
+        <span class="kb-val">65 KIAS</span>
+      </li>
+    </ol>
+  </aside>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    if (params.get('state') === 'idle') document.body.classList.add('idle');
+    if (params.get('bg') === 'vector') document.body.classList.add('vector-only');
+    if (params.get('kneeboard') === '1') {
+      document.body.classList.add('show-kneeboard');
+      document.getElementById('toggle-kb').setAttribute('aria-pressed', 'true');
+    }
+    document.getElementById('toggle-kb').addEventListener('click', (e) => {
+      const open = document.body.classList.toggle('show-kneeboard');
+      e.currentTarget.setAttribute('aria-pressed', String(open));
+    });
+  </script>
+</body>
+</html>
