@@ -1,0 +1,365 @@
+//! Native recording v2: inspectable JSON header and a bounded exact-bit body.
+//! Digests identify compatibility and corruption; they do not authenticate a recording.
+use crate::{dynamics::PHYSICS_DT, error::SimError, types::*, validation::*};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Number, Value};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
+
+pub const MAX_TICKS: u32 = 120 * 3600;
+const MAX_BODY: usize = 64 * 1024 * 1024;
+const MAX_HEADER: usize = 16 * 1024;
+const MAGIC: &[u8] = b"VECTORFS-RECORDING\n";
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TerrainReference {
+    pub tile_key: String,
+    pub patch_hash: String,
+    pub quality: TerrainQuality,
+    /// A deterministic lookup probe, not part of the distinct surface identity.
+    pub latitude: f64,
+    pub longitude: f64,
+}
+impl TerrainReference {
+    pub fn identity(&self) -> (String, String, u8) {
+        (self.tile_key.clone(), self.patch_hash.clone(), quality_code(self.quality))
+    }
+    pub fn matches(&self, terrain: &dyn TerrainSampler) -> bool {
+        if !terrain.ready(self.latitude, self.longitude) {
+            return false;
+        }
+        let sample = terrain.sample(self.latitude, self.longitude);
+        sample.tile_key == self.tile_key
+            && sample.patch_hash == self.patch_hash
+            && sample.quality == self.quality
+    }
+}
+fn quality_code(q: TerrainQuality) -> u8 {
+    match q {
+        TerrainQuality::Patched => 0,
+        TerrainQuality::Dem => 1,
+        TerrainQuality::Parent => 2,
+        TerrainQuality::Stale => 3,
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct InputEvent {
+    pub tick: u32,
+    pub controls: Controls,
+    pub weather: Weather,
+    pub autopilot: AutopilotCommand,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RecordingBody {
+    pub initial: SimulationState,
+    pub initial_controls: Controls,
+    pub initial_weather: Weather,
+    pub initial_autopilot: AutopilotCommand,
+    pub terrain: Vec<TerrainReference>,
+    pub events: Vec<InputEvent>,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RecordingHeader {
+    pub version: u32,
+    pub tick_rate: u32,
+    pub physics_dt_bits: String,
+    pub aircraft_digest: String,
+    pub terrain_set_digest: String,
+    pub body_digest: String,
+    pub utc_bits: String,
+    pub seed: u32,
+    pub ticks: u32,
+    pub duration_seconds: f64,
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct Recording {
+    pub header: RecordingHeader,
+    pub body: RecordingBody,
+}
+fn bits(value: f64) -> String {
+    format!("{:016x}", value.to_bits())
+}
+pub fn from_bits(value: &str) -> Result<f64, SimError> {
+    if value.len() != 16 || !value.bytes().all(|v| v.is_ascii_hexdigit()) {
+        return Err(SimError::InvalidRecording("invalid binary64 header field"));
+    }
+    let value = f64::from_bits(
+        u64::from_str_radix(value, 16).map_err(|_| SimError::InvalidRecording("invalid binary64 bits"))?,
+    );
+    if !value.is_finite() {
+        return Err(SimError::InvalidRecording("non-finite header field"));
+    }
+    Ok(value)
+}
+fn digest(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
+}
+pub fn definition_hash(aircraft: &AircraftDefinition) -> Result<String, SimError> {
+    canonical_digest(aircraft)
+}
+fn canonical_digest(value: &impl Serialize) -> Result<String, SimError> {
+    let mut bytes = Vec::new();
+    encode(&serde_json::to_value(value)?, &mut bytes)?;
+    Ok(digest(&bytes))
+}
+fn terrain_digest(references: &[TerrainReference]) -> Result<String, SimError> {
+    let identities: Vec<_> = references.iter().map(TerrainReference::identity).collect();
+    canonical_digest(&identities)
+}
+impl Recording {
+    pub fn new(
+        aircraft: &AircraftDefinition,
+        utc: f64,
+        seed: u32,
+        ticks: u32,
+        body: RecordingBody,
+    ) -> Result<Self, SimError> {
+        let mut bytes = Vec::new();
+        encode(&serde_json::to_value(&body)?, &mut bytes)?;
+        let recording = Self {
+            header: RecordingHeader {
+                version: 2,
+                tick_rate: 120,
+                physics_dt_bits: bits(PHYSICS_DT),
+                aircraft_digest: definition_hash(aircraft)?,
+                terrain_set_digest: terrain_digest(&body.terrain)?,
+                body_digest: digest(&bytes),
+                utc_bits: bits(utc),
+                seed,
+                ticks,
+                duration_seconds: f64::from(ticks) * PHYSICS_DT,
+            },
+            body,
+        };
+        recording.validate(aircraft)?;
+        Ok(recording)
+    }
+    /// Validate every field before the caller replaces any running simulation state.
+    pub fn validate(&self, aircraft: &AircraftDefinition) -> Result<(), SimError> {
+        let h = &self.header;
+        if h.version != 2
+            || h.tick_rate != 120
+            || from_bits(&h.physics_dt_bits)?.to_bits() != PHYSICS_DT.to_bits()
+            || h.ticks > MAX_TICKS
+            || h.aircraft_digest != definition_hash(aircraft)?
+            || !h.duration_seconds.is_finite()
+            || (h.duration_seconds - f64::from(h.ticks) * PHYSICS_DT).abs() > 1e-10
+        {
+            return Err(SimError::InvalidRecording("incompatible version, aircraft or duration"));
+        }
+        from_bits(&h.utc_bits)?;
+        checked_state(&self.body.initial, aircraft)?;
+        checked_controls(&self.body.initial_controls)?;
+        checked_weather(&self.body.initial_weather)?;
+        checked_autopilot(&self.body.initial_autopilot)?;
+        if self.body.terrain.is_empty() || self.body.terrain.len() > 65536 {
+            return Err(SimError::InvalidRecording("terrain set is empty or oversized"));
+        }
+        let mut last_identity = None;
+        for reference in &self.body.terrain {
+            if !reference.latitude.is_finite()
+                || !reference.longitude.is_finite()
+                || reference.latitude.abs() > std::f64::consts::FRAC_PI_2
+                || reference.longitude.abs() > std::f64::consts::PI
+                || reference.tile_key.is_empty()
+                || reference.tile_key.len() > 512
+                || reference.patch_hash.len() > 512
+                || reference.quality == TerrainQuality::Stale
+            {
+                return Err(SimError::InvalidRecording("unavailable or invalid terrain reference"));
+            }
+            let identity = reference.identity();
+            if last_identity.as_ref().is_some_and(|last| last >= &identity) {
+                return Err(SimError::InvalidRecording("terrain identities must be distinct and sorted"));
+            }
+            last_identity = Some(identity);
+        }
+        if self.body.events.len() > h.ticks as usize + 1
+            || self.body.events.first().is_none_or(|v| v.tick != 0)
+        {
+            return Err(SimError::InvalidRecording("missing initial event or oversized event list"));
+        }
+        let mut last_tick = None;
+        for event in &self.body.events {
+            if event.tick > h.ticks || last_tick.is_some_and(|last| event.tick <= last) {
+                return Err(SimError::InvalidRecording("invalid event order"));
+            }
+            checked_controls(&event.controls)?;
+            checked_weather(&event.weather)?;
+            checked_autopilot(&event.autopilot)?;
+            last_tick = Some(event.tick);
+        }
+        if h.terrain_set_digest != terrain_digest(&self.body.terrain)? {
+            return Err(SimError::InvalidRecording("terrain-set digest mismatch"));
+        }
+        let mut bytes = Vec::new();
+        encode(&serde_json::to_value(&self.body)?, &mut bytes)?;
+        if bytes.len() > MAX_BODY || h.body_digest != digest(&bytes) {
+            return Err(SimError::InvalidRecording("body size or checksum mismatch"));
+        }
+        Ok(())
+    }
+    pub fn to_bytes(&self) -> Result<Vec<u8>, SimError> {
+        let mut out = MAGIC.to_vec();
+        let header = serde_json::to_vec(&self.header)?;
+        if header.len() > MAX_HEADER {
+            return Err(SimError::InvalidRecording("oversized header"));
+        }
+        out.extend(header);
+        out.push(b'\n');
+        encode(&serde_json::to_value(&self.body)?, &mut out)?;
+        if out.len() > MAX_HEADER + MAX_BODY + MAGIC.len() {
+            return Err(SimError::InvalidRecording("oversized body"));
+        }
+        Ok(out)
+    }
+    pub fn from_bytes(bytes: &[u8], aircraft: &AircraftDefinition) -> Result<Self, SimError> {
+        let bytes = bytes
+            .strip_prefix(MAGIC)
+            .ok_or(SimError::InvalidRecording("v2 magic missing; web v1 recordings are unsupported"))?;
+        let newline = bytes
+            .iter()
+            .take(MAX_HEADER + 1)
+            .position(|v| *v == b'\n')
+            .ok_or(SimError::InvalidRecording("missing or oversized header"))?;
+        let header: RecordingHeader = serde_json::from_slice(&bytes[..newline])?;
+        let payload = &bytes[newline + 1..];
+        if payload.len() > MAX_BODY {
+            return Err(SimError::InvalidRecording("oversized body"));
+        }
+        let mut reader = Reader { bytes: payload, offset: 0, nodes: 0 };
+        let value = reader.read(0)?;
+        if reader.offset != payload.len() {
+            return Err(SimError::InvalidRecording("trailing binary data"));
+        }
+        let recording = Self { header, body: serde_json::from_value(value)? };
+        recording.validate(aircraft)?;
+        Ok(recording)
+    }
+}
+fn length(n: usize, out: &mut Vec<u8>) -> Result<(), SimError> {
+    out.extend(
+        u32::try_from(n).map_err(|_| SimError::InvalidRecording("oversized collection"))?.to_le_bytes(),
+    );
+    Ok(())
+}
+fn string(value: &str, out: &mut Vec<u8>) -> Result<(), SimError> {
+    length(value.len(), out)?;
+    out.extend(value.as_bytes());
+    Ok(())
+}
+fn encode(value: &Value, out: &mut Vec<u8>) -> Result<(), SimError> {
+    match value {
+        Value::Null => out.push(0),
+        Value::Bool(false) => out.push(1),
+        Value::Bool(true) => out.push(2),
+        Value::Number(n) => {
+            if n.is_f64() {
+                out.push(5);
+                out.extend(n.as_f64().ok_or(SimError::InvalidRecording("bad f64"))?.to_bits().to_le_bytes());
+            } else if let Some(n) = n.as_u64() {
+                out.push(3);
+                out.extend(n.to_le_bytes());
+            } else {
+                out.push(4);
+                out.extend(n.as_i64().ok_or(SimError::InvalidRecording("bad integer"))?.to_le_bytes());
+            }
+        }
+        Value::String(s) => {
+            out.push(6);
+            string(s, out)?;
+        }
+        Value::Array(a) => {
+            out.push(7);
+            length(a.len(), out)?;
+            for item in a {
+                encode(item, out)?;
+            }
+        }
+        Value::Object(m) => {
+            out.push(8);
+            length(m.len(), out)?;
+            let sorted: BTreeMap<_, _> = m.iter().collect();
+            for (key, value) in sorted {
+                string(key, out)?;
+                encode(value, out)?;
+            }
+        }
+    }
+    Ok(())
+}
+struct Reader<'a> {
+    bytes: &'a [u8],
+    offset: usize,
+    nodes: usize,
+}
+impl Reader<'_> {
+    fn take<const N: usize>(&mut self) -> Result<[u8; N], SimError> {
+        let end = self.offset.checked_add(N).ok_or(SimError::InvalidRecording("length overflow"))?;
+        let slice =
+            self.bytes.get(self.offset..end).ok_or(SimError::InvalidRecording("truncated binary body"))?;
+        self.offset = end;
+        slice.try_into().map_err(|_| SimError::InvalidRecording("binary width"))
+    }
+    fn count(&mut self) -> Result<usize, SimError> {
+        let n = u32::from_le_bytes(self.take()?) as usize;
+        if n > self.bytes.len().saturating_sub(self.offset) {
+            return Err(SimError::InvalidRecording("invalid binary length"));
+        }
+        Ok(n)
+    }
+    fn string(&mut self) -> Result<String, SimError> {
+        let n = self.count()?;
+        let end = self.offset + n;
+        let s = std::str::from_utf8(&self.bytes[self.offset..end])
+            .map_err(|_| SimError::InvalidRecording("invalid UTF-8"))?
+            .to_owned();
+        self.offset = end;
+        Ok(s)
+    }
+    fn read(&mut self, depth: u32) -> Result<Value, SimError> {
+        self.nodes += 1;
+        if depth > 32 || self.nodes > 2_000_000 {
+            return Err(SimError::InvalidRecording("binary structure exceeds limits"));
+        }
+        Ok(match self.take::<1>()?[0] {
+            0 => Value::Null,
+            1 => Value::Bool(false),
+            2 => Value::Bool(true),
+            3 => Value::Number(u64::from_le_bytes(self.take()?).into()),
+            4 => Value::Number(i64::from_le_bytes(self.take()?).into()),
+            5 => Value::Number(
+                Number::from_f64(f64::from_bits(u64::from_le_bytes(self.take()?)))
+                    .ok_or(SimError::InvalidRecording("non-finite binary float"))?,
+            ),
+            6 => Value::String(self.string()?),
+            7 => {
+                let n = self.count()?;
+                let mut a = Vec::with_capacity(n.min(4096));
+                for _ in 0..n {
+                    a.push(self.read(depth + 1)?);
+                }
+                Value::Array(a)
+            }
+            8 => {
+                let n = self.count()?;
+                let mut m = Map::new();
+                let mut last = None;
+                for _ in 0..n {
+                    let key = self.string()?;
+                    if last.as_ref().is_some_and(|s: &String| s >= &key) {
+                        return Err(SimError::InvalidRecording("unsorted or duplicate binary key"));
+                    }
+                    last = Some(key.clone());
+                    m.insert(key, self.read(depth + 1)?);
+                }
+                Value::Object(m)
+            }
+            _ => return Err(SimError::InvalidRecording("unknown binary type")),
+        })
+    }
+}
