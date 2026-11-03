@@ -7,8 +7,8 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-chrono = { version = "=0.4.45", default-features = false, features = ["std"] }
-regex = "=1.13.1"
+chrono.workspace = true
+regex.workspace = true
 vfs-core.workspace = true
 log.workspace = true
 png.workspace = true
