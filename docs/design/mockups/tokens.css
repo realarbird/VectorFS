@@ -160,49 +160,43 @@ ul, ol {
   border-color: var(--sign-red);
 }
 
+/* Keyboard shortcut hint: hidden at rest so menus never read like a dev tool; revealed on hover or keyboard focus */
 .kbd {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 26px;
-  height: 22px;
-  padding: 0 7px;
-  border: var(--hairline) solid var(--rule-strong);
-  border-radius: var(--radius);
-  background: var(--paper);
-  color: var(--ink-2);
+  padding: 0 2px;
+  color: var(--ink-3);
   font: 400 12px / 1 var(--font-mono);
+  opacity: 0;
+  transition: opacity 100ms linear;
 }
 
 .btn-primary .kbd {
-  background: var(--night-surface-2);
-  border-color: var(--night-rule);
   color: var(--night-text-2);
 }
 
-/* FAA location-sign selection treatment: never color alone (pairs black fill, yellow frame, and marker) */
-.location-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 8px;
-  background: var(--sign-black);
-  color: var(--sign-yellow);
-  border: var(--stroke) solid var(--sign-black);
-  outline: 1.5px solid var(--sign-yellow);
-  outline-offset: -3px;
-  border-radius: var(--radius);
-  font: 700 13px / 1 var(--font-mono);
+.btn-sign .kbd {
+  color: var(--ink-2);
 }
 
-.mandatory-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 8px;
-  background: var(--sign-red);
-  color: var(--paper-raised);
-  border: var(--stroke) solid var(--sign-red);
-  border-radius: var(--radius);
-  font: 700 13px / 1 var(--font-mono);
+.btn:hover .kbd,
+.btn:focus-visible .kbd,
+.back-link:hover .kbd,
+.back-link:focus-visible .kbd,
+.search-box:hover .kbd,
+.search-box:focus-visible .kbd {
+  opacity: 1;
+}
+
+.shortcut-legend {
+  font: 400 12px / 1.35 var(--font-ui);
+  color: var(--ink-3);
+}
+
+.shortcut-legend span {
+  font-family: var(--font-mono);
+  color: var(--ink-2);
 }
 
 .field {
@@ -230,7 +224,7 @@ ul, ol {
 }
 
 .num {
-  font-family: var(--font-mono);
+  font-family: var(--font-instr);
   font-variant-numeric: tabular-nums;
 }
 
@@ -270,13 +264,10 @@ ul, ol {
 
 @media (forced-colors: active) {
   .btn,
-  .field-box,
-  .location-tag,
-  .mandatory-tag {
+  .field-box {
     border: 1.5px solid ButtonText;
   }
-  .btn-primary,
-  .location-tag {
+  .btn-primary {
     outline: 2px solid Highlight;
     outline-offset: -3px;
   }
