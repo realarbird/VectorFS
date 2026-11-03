@@ -8,6 +8,24 @@ concurrency:
   group: verify-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.99.1 --profile minimal --component rustfmt,clippy
+      - run: rustup default 1.99.1
+      - run: cargo xtask verify
+      # Windows runners have no GPU, so this exercises the software adapter (WARP) end to end.
+      - name: Offscreen GPU smoke test
+        if: runner.os == 'Windows'
+        run: cargo run --locked -p vfs-app -- --smoke
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 15
