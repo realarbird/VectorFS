@@ -1,0 +1,1516 @@
+{
+  "runtime": {
+    "node": "26.7.0",
+    "v8": "14.6.202.34-node.28",
+    "platform": "darwin",
+    "arch": "arm64"
+  },
+  "baselineCommit": "e5dd2c4c45501fa2f0850b2694cb620e99f67312",
+  "vectors": [
+    {
+      "kind": "math",
+      "operation": "hypot",
+      "input": [],
+      "output": "0000000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "hypot",
+      "input": [
+        "8000000000000000"
+      ],
+      "output": "0000000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "hypot",
+      "input": [
+        "4008000000000000",
+        "4010000000000000"
+      ],
+      "output": "4014000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "hypot",
+      "input": [
+        "7fe1ccf385ebc8a0",
+        "7fe1ccf385ebc8a0"
+      ],
+      "output": "7fe92c80954c51f5"
+    },
+    {
+      "kind": "math",
+      "operation": "hypot",
+      "input": [
+        "01a56e1fc2f8f359",
+        "01a56e1fc2f8f359"
+      ],
+      "output": "01ae4e8d12762226"
+    },
+    {
+      "kind": "math",
+      "operation": "hypot",
+      "input": [
+        "3ff0000000000000",
+        "3e45798ee2308c3a",
+        "3e45798ee2308c3a"
+      ],
+      "output": "3ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "hypot",
+      "input": [
+        "3ff0000000000000",
+        "4000000000000000",
+        "4008000000000000",
+        "4010000000000000"
+      ],
+      "output": "4015e8add236a58f"
+    },
+    {
+      "kind": "math",
+      "operation": "hypot",
+      "input": [
+        "7ff8000000000000",
+        "7ff0000000000000"
+      ],
+      "output": "7ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "hypot",
+      "input": [
+        "7ff8000000000000",
+        "3ff0000000000000"
+      ],
+      "output": "7ff8000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "0000000000000000",
+        "bff0000000000000"
+      ],
+      "output": "7ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "0000000000000000",
+        "bfe0000000000000"
+      ],
+      "output": "7ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "0000000000000000",
+        "0000000000000000"
+      ],
+      "output": "3ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "0000000000000000",
+        "3fe0000000000000"
+      ],
+      "output": "0000000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "0000000000000000",
+        "3fee147ae147ae14"
+      ],
+      "output": "0000000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "0000000000000000",
+        "3ff8000000000000"
+      ],
+      "output": "0000000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "0000000000000000",
+        "4000000000000000"
+      ],
+      "output": "0000000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "0000000000000000",
+        "4008000000000000"
+      ],
+      "output": "0000000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "0000000000000000",
+        "4010000000000000"
+      ],
+      "output": "0000000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "0000000000000000",
+        "4014000000000000"
+      ],
+      "output": "0000000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "0000000000000000",
+        "401506055b8d4c87"
+      ],
+      "output": "0000000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3f847ae147ae147b",
+        "bff0000000000000"
+      ],
+      "output": "4059000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3f847ae147ae147b",
+        "bfe0000000000000"
+      ],
+      "output": "4024000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3f847ae147ae147b",
+        "0000000000000000"
+      ],
+      "output": "3ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3f847ae147ae147b",
+        "3fe0000000000000"
+      ],
+      "output": "3fb999999999999a"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3f847ae147ae147b",
+        "3fee147ae147ae14"
+      ],
+      "output": "3f8aff763e62f269"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3f847ae147ae147b",
+        "3ff8000000000000"
+      ],
+      "output": "3f50624dd2f1a9fc"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3f847ae147ae147b",
+        "4000000000000000"
+      ],
+      "output": "3f1a36e2eb1c432d"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3f847ae147ae147b",
+        "4008000000000000"
+      ],
+      "output": "3eb0c6f7a0b5ed8e"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3f847ae147ae147b",
+        "4010000000000000"
+      ],
+      "output": "3e45798ee2308c3a"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3f847ae147ae147b",
+        "4014000000000000"
+      ],
+      "output": "3ddb7cdfd9d7bdbc"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3f847ae147ae147b",
+        "401506055b8d4c87"
+      ],
+      "output": "3dc0eb9e42fd1ffa"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fb999999999999a",
+        "bff0000000000000"
+      ],
+      "output": "4024000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fb999999999999a",
+        "bfe0000000000000"
+      ],
+      "output": "40094c583ada5b52"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fb999999999999a",
+        "0000000000000000"
+      ],
+      "output": "3ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fb999999999999a",
+        "3fe0000000000000"
+      ],
+      "output": "3fd43d136248490f"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fb999999999999a",
+        "3fee147ae147ae14"
+      ],
+      "output": "3fbd648a2182e50c"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fb999999999999a",
+        "3ff8000000000000"
+      ],
+      "output": "3fa030dc4ea03a73"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fb999999999999a",
+        "4000000000000000"
+      ],
+      "output": "3f847ae147ae147c"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fb999999999999a",
+        "4008000000000000"
+      ],
+      "output": "3f50624dd2f1a9fd"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fb999999999999a",
+        "4010000000000000"
+      ],
+      "output": "3f1a36e2eb1c432e"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fb999999999999a",
+        "4014000000000000"
+      ],
+      "output": "3ee4f8b588e368f2"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fb999999999999a",
+        "401506055b8d4c87"
+      ],
+      "output": "3ed744e5839093c2"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fe0000000000000",
+        "bff0000000000000"
+      ],
+      "output": "4000000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fe0000000000000",
+        "bfe0000000000000"
+      ],
+      "output": "3ff6a09e667f3bcd"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fe0000000000000",
+        "0000000000000000"
+      ],
+      "output": "3ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fe0000000000000",
+        "3fe0000000000000"
+      ],
+      "output": "3fe6a09e667f3bcd"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fe0000000000000",
+        "3fee147ae147ae14"
+      ],
+      "output": "3fe0adf093e032af"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fe0000000000000",
+        "3ff8000000000000"
+      ],
+      "output": "3fd6a09e667f3bcd"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fe0000000000000",
+        "4000000000000000"
+      ],
+      "output": "3fd0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fe0000000000000",
+        "4008000000000000"
+      ],
+      "output": "3fc0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fe0000000000000",
+        "4010000000000000"
+      ],
+      "output": "3fb0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fe0000000000000",
+        "4014000000000000"
+      ],
+      "output": "3fa0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fe0000000000000",
+        "401506055b8d4c87"
+      ],
+      "output": "3f9acc9aff87e758"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fe999999999999a",
+        "bff0000000000000"
+      ],
+      "output": "3ff4000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fe999999999999a",
+        "bfe0000000000000"
+      ],
+      "output": "3ff1e3779b97f4a8"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fe999999999999a",
+        "0000000000000000"
+      ],
+      "output": "3ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fe999999999999a",
+        "3fe0000000000000"
+      ],
+      "output": "3fec9f25c5bfedd9"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fe999999999999a",
+        "3fee147ae147ae14"
+      ],
+      "output": "3fe9f1ef0236ddfe"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fe999999999999a",
+        "3ff8000000000000"
+      ],
+      "output": "3fe6e5b7d16657e2"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fe999999999999a",
+        "4000000000000000"
+      ],
+      "output": "3fe47ae147ae147c"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fe999999999999a",
+        "4008000000000000"
+      ],
+      "output": "3fe0624dd2f1a9fd"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fe999999999999a",
+        "4010000000000000"
+      ],
+      "output": "3fda36e2eb1c432e"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fe999999999999a",
+        "4014000000000000"
+      ],
+      "output": "3fd4f8b588e368f2"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3fe999999999999a",
+        "401506055b8d4c87"
+      ],
+      "output": "3fd3cec112a9c6e1"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3ff0000000000000",
+        "bff0000000000000"
+      ],
+      "output": "3ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3ff0000000000000",
+        "bfe0000000000000"
+      ],
+      "output": "3ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3ff0000000000000",
+        "0000000000000000"
+      ],
+      "output": "3ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3ff0000000000000",
+        "3fe0000000000000"
+      ],
+      "output": "3ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3ff0000000000000",
+        "3fee147ae147ae14"
+      ],
+      "output": "3ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3ff0000000000000",
+        "3ff8000000000000"
+      ],
+      "output": "3ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3ff0000000000000",
+        "4000000000000000"
+      ],
+      "output": "3ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3ff0000000000000",
+        "4008000000000000"
+      ],
+      "output": "3ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3ff0000000000000",
+        "4010000000000000"
+      ],
+      "output": "3ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3ff0000000000000",
+        "4014000000000000"
+      ],
+      "output": "3ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3ff0000000000000",
+        "401506055b8d4c87"
+      ],
+      "output": "3ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3ff3333333333333",
+        "bff0000000000000"
+      ],
+      "output": "3feaaaaaaaaaaaab"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3ff3333333333333",
+        "bfe0000000000000"
+      ],
+      "output": "3fed363d1848dcbf"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3ff3333333333333",
+        "0000000000000000"
+      ],
+      "output": "3ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3ff3333333333333",
+        "3fe0000000000000"
+      ],
+      "output": "3ff186f174f88472"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3ff3333333333333",
+        "3fee147ae147ae14"
+      ],
+      "output": "3ff2fdb965f4f55e"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3ff3333333333333",
+        "3ff8000000000000"
+      ],
+      "output": "3ff50854f2c3d222"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3ff3333333333333",
+        "4000000000000000"
+      ],
+      "output": "3ff70a3d70a3d70a"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3ff3333333333333",
+        "4008000000000000"
+      ],
+      "output": "3ffba5e353f7ced8"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3ff3333333333333",
+        "4010000000000000"
+      ],
+      "output": "400096bb98c7e282"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3ff3333333333333",
+        "4014000000000000"
+      ],
+      "output": "4003e81450efdc9b"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "3ff3333333333333",
+        "401506055b8d4c87"
+      ],
+      "output": "4004db74e70c2fc5"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4000000000000000",
+        "bff0000000000000"
+      ],
+      "output": "3fe0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4000000000000000",
+        "bfe0000000000000"
+      ],
+      "output": "3fe6a09e667f3bcd"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4000000000000000",
+        "0000000000000000"
+      ],
+      "output": "3ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4000000000000000",
+        "3fe0000000000000"
+      ],
+      "output": "3ff6a09e667f3bcd"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4000000000000000",
+        "3fee147ae147ae14"
+      ],
+      "output": "3ffeb24aaa974dd7"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4000000000000000",
+        "3ff8000000000000"
+      ],
+      "output": "4006a09e667f3bcd"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4000000000000000",
+        "4000000000000000"
+      ],
+      "output": "4010000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4000000000000000",
+        "4008000000000000"
+      ],
+      "output": "4020000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4000000000000000",
+        "4010000000000000"
+      ],
+      "output": "4030000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4000000000000000",
+        "4014000000000000"
+      ],
+      "output": "4040000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4000000000000000",
+        "401506055b8d4c87"
+      ],
+      "output": "40431ae28c1554f2"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4024000000000000",
+        "bff0000000000000"
+      ],
+      "output": "3fb999999999999a"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4024000000000000",
+        "bfe0000000000000"
+      ],
+      "output": "3fd43d136248490f"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4024000000000000",
+        "0000000000000000"
+      ],
+      "output": "3ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4024000000000000",
+        "3fe0000000000000"
+      ],
+      "output": "40094c583ada5b53"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4024000000000000",
+        "3fee147ae147ae14"
+      ],
+      "output": "40216b5565895cc6"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4024000000000000",
+        "3ff8000000000000"
+      ],
+      "output": "403f9f6e4990f227"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4024000000000000",
+        "4000000000000000"
+      ],
+      "output": "4059000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4024000000000000",
+        "4008000000000000"
+      ],
+      "output": "408f400000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4024000000000000",
+        "4010000000000000"
+      ],
+      "output": "40c3880000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4024000000000000",
+        "4014000000000000"
+      ],
+      "output": "40f86a0000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4024000000000000",
+        "401506055b8d4c87"
+      ],
+      "output": "410600df1276d9dd"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4059000000000000",
+        "bff0000000000000"
+      ],
+      "output": "3f847ae147ae147b"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4059000000000000",
+        "bfe0000000000000"
+      ],
+      "output": "3fb999999999999a"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4059000000000000",
+        "0000000000000000"
+      ],
+      "output": "3ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4059000000000000",
+        "3fe0000000000000"
+      ],
+      "output": "4024000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4059000000000000",
+        "3fee147ae147ae14"
+      ],
+      "output": "4052f6e57fb9bbb6"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4059000000000000",
+        "3ff8000000000000"
+      ],
+      "output": "408f400000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4059000000000000",
+        "4000000000000000"
+      ],
+      "output": "40c3880000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4059000000000000",
+        "4008000000000000"
+      ],
+      "output": "412e848000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4059000000000000",
+        "4010000000000000"
+      ],
+      "output": "4197d78400000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4059000000000000",
+        "4014000000000000"
+      ],
+      "output": "4202a05f20000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "4059000000000000",
+        "401506055b8d4c87"
+      ],
+      "output": "421e42657eece9e7"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "408f400000000000",
+        "bff0000000000000"
+      ],
+      "output": "3f50624dd2f1a9fc"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "408f400000000000",
+        "bfe0000000000000"
+      ],
+      "output": "3fa030dc4ea03a72"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "408f400000000000",
+        "0000000000000000"
+      ],
+      "output": "3ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "408f400000000000",
+        "3fe0000000000000"
+      ],
+      "output": "403f9f6e4990f227"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "408f400000000000",
+        "3fee147ae147ae14"
+      ],
+      "output": "4084a58c2e7810cd"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "408f400000000000",
+        "3ff8000000000000"
+      ],
+      "output": "40dee1b1b3d78c7a"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "408f400000000000",
+        "4000000000000000"
+      ],
+      "output": "412e848000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "408f400000000000",
+        "4008000000000000"
+      ],
+      "output": "41cdcd6500000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "408f400000000000",
+        "4010000000000000"
+      ],
+      "output": "426d1a94a2000000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "408f400000000000",
+        "4014000000000000"
+      ],
+      "output": "430c6bf526340000"
+    },
+    {
+      "kind": "math",
+      "operation": "pow",
+      "input": [
+        "408f400000000000",
+        "401506055b8d4c87"
+      ],
+      "output": "4334ce78b76be943"
+    },
+    {
+      "kind": "math",
+      "operation": "sin",
+      "input": [
+        "0000000000000000"
+      ],
+      "output": "0000000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "sin",
+      "input": [
+        "3f847ae147ae147b"
+      ],
+      "output": "3f847acae915e807"
+    },
+    {
+      "kind": "math",
+      "operation": "sin",
+      "input": [
+        "3fb999999999999a"
+      ],
+      "output": "3fb98eaecb8bcb2c"
+    },
+    {
+      "kind": "math",
+      "operation": "sin",
+      "input": [
+        "3fe0000000000000"
+      ],
+      "output": "3fdeaee8744b05f0"
+    },
+    {
+      "kind": "math",
+      "operation": "sin",
+      "input": [
+        "3feccccccccccccd"
+      ],
+      "output": "3fe91103985da841"
+    },
+    {
+      "kind": "math",
+      "operation": "sin",
+      "input": [
+        "3ff0000000000000"
+      ],
+      "output": "3feaed548f090cee"
+    },
+    {
+      "kind": "math",
+      "operation": "cos",
+      "input": [
+        "0000000000000000"
+      ],
+      "output": "3ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "cos",
+      "input": [
+        "3f847ae147ae147b"
+      ],
+      "output": "3fefff9724ad97aa"
+    },
+    {
+      "kind": "math",
+      "operation": "cos",
+      "input": [
+        "3fb999999999999a"
+      ],
+      "output": "3fefd712f9a817c0"
+    },
+    {
+      "kind": "math",
+      "operation": "cos",
+      "input": [
+        "3fe0000000000000"
+      ],
+      "output": "3fec1528065b7d50"
+    },
+    {
+      "kind": "math",
+      "operation": "cos",
+      "input": [
+        "3feccccccccccccd"
+      ],
+      "output": "3fe3e43a9692e21c"
+    },
+    {
+      "kind": "math",
+      "operation": "cos",
+      "input": [
+        "3ff0000000000000"
+      ],
+      "output": "3fe14a280fb5068c"
+    },
+    {
+      "kind": "math",
+      "operation": "exp",
+      "input": [
+        "0000000000000000"
+      ],
+      "output": "3ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "exp",
+      "input": [
+        "3f847ae147ae147b"
+      ],
+      "output": "3ff0292a5d2f2226"
+    },
+    {
+      "kind": "math",
+      "operation": "exp",
+      "input": [
+        "3fb999999999999a"
+      ],
+      "output": "3ff1aec7b35a00d4"
+    },
+    {
+      "kind": "math",
+      "operation": "exp",
+      "input": [
+        "3fe0000000000000"
+      ],
+      "output": "3ffa61298e1e069c"
+    },
+    {
+      "kind": "math",
+      "operation": "exp",
+      "input": [
+        "3feccccccccccccd"
+      ],
+      "output": "4003ad44655c78bc"
+    },
+    {
+      "kind": "math",
+      "operation": "exp",
+      "input": [
+        "3ff0000000000000"
+      ],
+      "output": "4005bf0a8b145769"
+    },
+    {
+      "kind": "math",
+      "operation": "log",
+      "input": [
+        "0000000000000000"
+      ],
+      "output": "fff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "log",
+      "input": [
+        "3f847ae147ae147b"
+      ],
+      "output": "c0126bb1bbb55515"
+    },
+    {
+      "kind": "math",
+      "operation": "log",
+      "input": [
+        "3fb999999999999a"
+      ],
+      "output": "c0026bb1bbb55515"
+    },
+    {
+      "kind": "math",
+      "operation": "log",
+      "input": [
+        "3fe0000000000000"
+      ],
+      "output": "bfe62e42fefa39ef"
+    },
+    {
+      "kind": "math",
+      "operation": "log",
+      "input": [
+        "3feccccccccccccd"
+      ],
+      "output": "bfbaf8e8210a415c"
+    },
+    {
+      "kind": "math",
+      "operation": "log",
+      "input": [
+        "3ff0000000000000"
+      ],
+      "output": "0000000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "sqrt",
+      "input": [
+        "0000000000000000"
+      ],
+      "output": "0000000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "sqrt",
+      "input": [
+        "3f847ae147ae147b"
+      ],
+      "output": "3fb999999999999a"
+    },
+    {
+      "kind": "math",
+      "operation": "sqrt",
+      "input": [
+        "3fb999999999999a"
+      ],
+      "output": "3fd43d136248490f"
+    },
+    {
+      "kind": "math",
+      "operation": "sqrt",
+      "input": [
+        "3fe0000000000000"
+      ],
+      "output": "3fe6a09e667f3bcd"
+    },
+    {
+      "kind": "math",
+      "operation": "sqrt",
+      "input": [
+        "3feccccccccccccd"
+      ],
+      "output": "3fee5b9d136c6d96"
+    },
+    {
+      "kind": "math",
+      "operation": "sqrt",
+      "input": [
+        "3ff0000000000000"
+      ],
+      "output": "3ff0000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "tanh",
+      "input": [
+        "0000000000000000"
+      ],
+      "output": "0000000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "tanh",
+      "input": [
+        "3f847ae147ae147b"
+      ],
+      "output": "3f847ab48ae4595e"
+    },
+    {
+      "kind": "math",
+      "operation": "tanh",
+      "input": [
+        "3fb999999999999a"
+      ],
+      "output": "3fb983d7795f413a"
+    },
+    {
+      "kind": "math",
+      "operation": "tanh",
+      "input": [
+        "3fe0000000000000"
+      ],
+      "output": "3fdd9353d7568af3"
+    },
+    {
+      "kind": "math",
+      "operation": "tanh",
+      "input": [
+        "3feccccccccccccd"
+      ],
+      "output": "3fe6ebe982d6605d"
+    },
+    {
+      "kind": "math",
+      "operation": "tanh",
+      "input": [
+        "3ff0000000000000"
+      ],
+      "output": "3fe85efab514f394"
+    },
+    {
+      "kind": "math",
+      "operation": "asin",
+      "input": [
+        "0000000000000000"
+      ],
+      "output": "0000000000000000"
+    },
+    {
+      "kind": "math",
+      "operation": "asin",
+      "input": [
+        "3f847ae147ae147b"
+      ],
+      "output": "3f847af7a68f8eef"
+    },
+    {
+      "kind": "math",
+      "operation": "asin",
+      "input": [
+        "3fb999999999999a"
+      ],
+      "output": "3fb9a49276037884"
+    },
+    {
+      "kind": "math",
+      "operation": "asin",
+      "input": [
+        "3fe0000000000000"
+      ],
+      "output": "3fe0c152382d7366"
+    },
+    {
+      "kind": "math",
+      "operation": "asin",
+      "input": [
+        "3feccccccccccccd"
+      ],
+      "output": "3ff1ea93705fa172"
+    },
+    {
+      "kind": "math",
+      "operation": "asin",
+      "input": [
+        "3ff0000000000000"
+      ],
+      "output": "3ff921fb54442d18"
+    }
+  ]
+}
