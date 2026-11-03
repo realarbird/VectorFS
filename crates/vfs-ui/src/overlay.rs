@@ -375,7 +375,8 @@ pub fn capture_pause_menu_png(
         up: -down,
         fov_y: 55_f32.to_radians(),
         sun: direction(225.0, 26.0),
-        exposure: 10.0,
+        exposure: vfs_render::Exposure::Manual(10.0),
+        dt: 1.0 / 60.0,
     };
 
     let pixels = capture.frame(&inputs)?;
