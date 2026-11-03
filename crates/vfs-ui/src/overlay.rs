@@ -707,7 +707,7 @@ mod tests {
 
     fn hardware_capture_available() -> Result<bool> {
         let capture = Capture::new(16, 16)?;
-        if capture.gpu().adapter.get_info().device_type == wgpu::DeviceType::Cpu {
+        if capture.gpu().is_software_adapter() {
             eprintln!(
                 "Skipping only Vello GPU capture on {}: software DX12/Vello compute can terminate \
                  the process with STATUS_ACCESS_VIOLATION; CPU scene, layout, fonts \

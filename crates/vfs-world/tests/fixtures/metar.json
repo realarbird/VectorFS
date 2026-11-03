@@ -1,0 +1,1469 @@
+{
+  "schemaVersion": 1,
+  "source": "src/world/metar.ts",
+  "sourceSha256": "28b6765e40c89eb5e3e23bbe79c127ba677921e3b1d5063e03c3713e1a1a14c0",
+  "oracle": {
+    "node": "v26.7.0",
+    "v8": "14.6.202.34-node.28",
+    "arch": "arm64"
+  },
+  "cases": [
+    {
+      "name": "source-units-gusts-clouds-pressure-time",
+      "raw": "METAR KBOS 011455Z 27012G20KT 10SM FEW020 BKN060 18/10 A2992",
+      "now": "2026-11-01T15:00:00Z",
+      "stationElevationMsl": 0,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793545200000,
+      "expected": {
+        "station": "KBOS",
+        "raw": "METAR KBOS 011455Z 27012G20KT 10SM FEW020 BKN060 18/10 A2992",
+        "observedAt": "2026-11-01T14:55:00.000Z",
+        "fetchedAt": "2026-11-01T15:00:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 270,
+          "windSpeed": 6.173328,
+          "gust": 10.28888,
+          "turbulence": 0.34296266666666675,
+          "temperatureDelta": 3,
+          "qnh": 1013.2074900640001,
+          "visibility": 16093.44,
+          "cloudBase": 609.6,
+          "cloudCoverage": 0.75
+        },
+        "dewpoint": 10
+      },
+      "numericBits": {
+        "weather.windDirection": "4070e00000000000",
+        "weather.windSpeed": "4018b17ce52deca2",
+        "weather.gust": "402493e81450efdd",
+        "weather.turbulence": "3fd5f319af454420",
+        "weather.temperatureDelta": "4008000000000000",
+        "weather.qnh": "408fa9a8f08cf901",
+        "weather.visibility": "40cf6eb851eb851f",
+        "weather.cloudBase": "40830ccccccccccd",
+        "weather.cloudCoverage": "3fe8000000000000",
+        "dewpoint": "4024000000000000"
+      }
+    },
+    {
+      "name": "source-mixed-miles-negative-temperature-month-rollover",
+      "raw": "KBOS 312355Z VRB03KT 1 1/2SM OVC005 M02/M05 Q1000",
+      "now": "2026-11-01T00:20:00Z",
+      "stationElevationMsl": 0,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793492400000,
+      "expected": {
+        "station": "KBOS",
+        "raw": "KBOS 312355Z VRB03KT 1 1/2SM OVC005 M02/M05 Q1000",
+        "observedAt": "2026-10-31T23:55:00.000Z",
+        "fetchedAt": "2026-11-01T00:20:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 270,
+          "windSpeed": 1.543332,
+          "gust": 1.543332,
+          "turbulence": 0,
+          "temperatureDelta": -17,
+          "qnh": 1000,
+          "visibility": 2414.016,
+          "cloudBase": 152.4,
+          "cloudCoverage": 1
+        },
+        "dewpoint": -5
+      },
+      "numericBits": {
+        "weather.windDirection": "4070e00000000000",
+        "weather.windSpeed": "3ff8b17ce52deca2",
+        "weather.gust": "3ff8b17ce52deca2",
+        "weather.turbulence": "0000000000000000",
+        "weather.temperatureDelta": "c031000000000000",
+        "weather.qnh": "408f400000000000",
+        "weather.visibility": "40a2dc083126e979",
+        "weather.cloudBase": "40630ccccccccccd",
+        "weather.cloudCoverage": "3ff0000000000000",
+        "dewpoint": "c014000000000000"
+      }
+    },
+    {
+      "name": "source-cavok-mps",
+      "raw": "EGLL 011450Z 22004MPS CAVOK 10/04 Q1020",
+      "now": "2026-11-01T15:00:00Z",
+      "stationElevationMsl": 0,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793545200000,
+      "expected": {
+        "station": "EGLL",
+        "raw": "EGLL 011450Z 22004MPS CAVOK 10/04 Q1020",
+        "observedAt": "2026-11-01T14:50:00.000Z",
+        "fetchedAt": "2026-11-01T15:00:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 220,
+          "windSpeed": 4,
+          "gust": 4,
+          "turbulence": 0,
+          "temperatureDelta": -5,
+          "qnh": 1020,
+          "visibility": 50000,
+          "cloudBase": 3000,
+          "cloudCoverage": 0
+        },
+        "dewpoint": 4
+      },
+      "numericBits": {
+        "weather.windDirection": "406b800000000000",
+        "weather.windSpeed": "4010000000000000",
+        "weather.gust": "4010000000000000",
+        "weather.turbulence": "0000000000000000",
+        "weather.temperatureDelta": "c014000000000000",
+        "weather.qnh": "408fe00000000000",
+        "weather.visibility": "40e86a0000000000",
+        "weather.cloudBase": "40a7700000000000",
+        "weather.cloudCoverage": "0000000000000000",
+        "dewpoint": "4010000000000000"
+      }
+    },
+    {
+      "name": "source-high-field-temperature",
+      "raw": "KJAC 011450Z 22004KT 10SM CLR 10/04 Q1020",
+      "now": "2026-11-01T15:00:00Z",
+      "stationElevationMsl": 1966,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793545200000,
+      "expected": {
+        "station": "KJAC",
+        "raw": "KJAC 011450Z 22004KT 10SM CLR 10/04 Q1020",
+        "observedAt": "2026-11-01T14:50:00.000Z",
+        "fetchedAt": "2026-11-01T15:00:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 220,
+          "windSpeed": 2.057776,
+          "gust": 2.057776,
+          "turbulence": 0,
+          "temperatureDelta": 7.775048974229435,
+          "qnh": 1020,
+          "visibility": 16093.44,
+          "cloudBase": 3000,
+          "cloudCoverage": 0
+        },
+        "dewpoint": 4
+      },
+      "numericBits": {
+        "weather.windDirection": "406b800000000000",
+        "weather.windSpeed": "400076534373f317",
+        "weather.gust": "400076534373f317",
+        "weather.turbulence": "0000000000000000",
+        "weather.temperatureDelta": "401f19a670347480",
+        "weather.qnh": "408fe00000000000",
+        "weather.visibility": "40cf6eb851eb851f",
+        "weather.cloudBase": "40a7700000000000",
+        "weather.cloudCoverage": "0000000000000000",
+        "dewpoint": "4010000000000000"
+      }
+    },
+    {
+      "name": "source-invalid",
+      "raw": "invalid",
+      "now": "2026-11-01T15:00:00Z",
+      "stationElevationMsl": 0,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793545200000,
+      "expectedError": true
+    },
+    {
+      "name": "no-wind-preserves-base",
+      "raw": "KBOS 011400Z Q1004",
+      "now": "2026-11-01T15:00:00Z",
+      "stationElevationMsl": 0,
+      "base": {
+        "windDirection": 31,
+        "windSpeed": 7,
+        "gust": 9,
+        "turbulence": 0.3,
+        "temperatureDelta": 12,
+        "qnh": 1013.25,
+        "visibility": 4200,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793545200000,
+      "expected": {
+        "station": "KBOS",
+        "raw": "KBOS 011400Z Q1004",
+        "observedAt": "2026-11-01T14:00:00.000Z",
+        "fetchedAt": "2026-11-01T15:00:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 31,
+          "windSpeed": 7,
+          "gust": 9,
+          "turbulence": 0.3,
+          "temperatureDelta": 12,
+          "qnh": 1004,
+          "visibility": 4200,
+          "cloudBase": 3000,
+          "cloudCoverage": 0
+        },
+        "dewpoint": null
+      },
+      "numericBits": {
+        "weather.windDirection": "403f000000000000",
+        "weather.windSpeed": "401c000000000000",
+        "weather.gust": "4022000000000000",
+        "weather.turbulence": "3fd3333333333333",
+        "weather.temperatureDelta": "4028000000000000",
+        "weather.qnh": "408f600000000000",
+        "weather.visibility": "40b0680000000000",
+        "weather.cloudBase": "40a7700000000000",
+        "weather.cloudCoverage": "0000000000000000"
+      }
+    },
+    {
+      "name": "variable-wind-preserves-direction",
+      "raw": "KBOS 011455Z VRB03KT P6SM SCT120 12/02 Q1010",
+      "now": "2026-11-01T15:00:00Z",
+      "stationElevationMsl": 0,
+      "base": {
+        "windDirection": 42,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793545200000,
+      "expected": {
+        "station": "KBOS",
+        "raw": "KBOS 011455Z VRB03KT P6SM SCT120 12/02 Q1010",
+        "observedAt": "2026-11-01T14:55:00.000Z",
+        "fetchedAt": "2026-11-01T15:00:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 42,
+          "windSpeed": 1.543332,
+          "gust": 1.543332,
+          "turbulence": 0,
+          "temperatureDelta": -3,
+          "qnh": 1010,
+          "visibility": 9656.064,
+          "cloudBase": 3000,
+          "cloudCoverage": 0.45
+        },
+        "dewpoint": 2
+      },
+      "numericBits": {
+        "weather.windDirection": "4045000000000000",
+        "weather.windSpeed": "3ff8b17ce52deca2",
+        "weather.gust": "3ff8b17ce52deca2",
+        "weather.turbulence": "0000000000000000",
+        "weather.temperatureDelta": "c008000000000000",
+        "weather.qnh": "408f900000000000",
+        "weather.visibility": "40c2dc083126e979",
+        "weather.cloudBase": "40a7700000000000",
+        "weather.cloudCoverage": "3fdccccccccccccd",
+        "dewpoint": "4000000000000000"
+      }
+    },
+    {
+      "name": "mps-gust-and-metric-visibility",
+      "raw": "EGLL 011400Z 180010G025MPS 2500 SCT010 OVC020 M00/M00 Q0999",
+      "now": "2026-11-01T15:00:00Z",
+      "stationElevationMsl": 0,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793545200000,
+      "expected": {
+        "station": "EGLL",
+        "raw": "EGLL 011400Z 180010G025MPS 2500 SCT010 OVC020 M00/M00 Q0999",
+        "observedAt": "2026-11-01T14:00:00.000Z",
+        "fetchedAt": "2026-11-01T15:00:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 180,
+          "windSpeed": 10,
+          "gust": 25,
+          "turbulence": 1,
+          "temperatureDelta": -15,
+          "qnh": 999,
+          "visibility": 2500,
+          "cloudBase": 304.8,
+          "cloudCoverage": 1
+        },
+        "dewpoint": 0
+      },
+      "numericBits": {
+        "weather.windDirection": "4066800000000000",
+        "weather.windSpeed": "4024000000000000",
+        "weather.gust": "4039000000000000",
+        "weather.turbulence": "3ff0000000000000",
+        "weather.temperatureDelta": "c02e000000000000",
+        "weather.qnh": "408f380000000000",
+        "weather.visibility": "40a3880000000000",
+        "weather.cloudBase": "40730ccccccccccd",
+        "weather.cloudCoverage": "3ff0000000000000",
+        "dewpoint": "8000000000000000"
+      }
+    },
+    {
+      "name": "negative-zero-dewpoint",
+      "raw": "KBOS 011455Z 00000KT 9999 FEW000 M00/M00 A3001",
+      "now": "2026-11-01T15:00:00Z",
+      "stationElevationMsl": 0,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793545200000,
+      "expected": {
+        "station": "KBOS",
+        "raw": "KBOS 011455Z 00000KT 9999 FEW000 M00/M00 A3001",
+        "observedAt": "2026-11-01T14:55:00.000Z",
+        "fetchedAt": "2026-11-01T15:00:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 0,
+          "windSpeed": 0,
+          "gust": 0,
+          "turbulence": 0,
+          "temperatureDelta": -15,
+          "qnh": 1016.2552398670001,
+          "visibility": 50000,
+          "cloudBase": 0,
+          "cloudCoverage": 0.2
+        },
+        "dewpoint": 0
+      },
+      "numericBits": {
+        "weather.windDirection": "0000000000000000",
+        "weather.windSpeed": "0000000000000000",
+        "weather.gust": "0000000000000000",
+        "weather.turbulence": "0000000000000000",
+        "weather.temperatureDelta": "c02e000000000000",
+        "weather.qnh": "408fc20abb330b35",
+        "weather.visibility": "40e86a0000000000",
+        "weather.cloudBase": "0000000000000000",
+        "weather.cloudCoverage": "3fc999999999999a",
+        "dewpoint": "8000000000000000"
+      }
+    },
+    {
+      "name": "q-overrides-a",
+      "raw": "KBOS 011455Z 09008KT 3/4SM VV002 02/M03 A2980 Q1008",
+      "now": "2026-11-01T15:00:00Z",
+      "stationElevationMsl": 0,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793545200000,
+      "expected": {
+        "station": "KBOS",
+        "raw": "KBOS 011455Z 09008KT 3/4SM VV002 02/M03 A2980 Q1008",
+        "observedAt": "2026-11-01T14:55:00.000Z",
+        "fetchedAt": "2026-11-01T15:00:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 90,
+          "windSpeed": 4.115552,
+          "gust": 4.115552,
+          "turbulence": 0,
+          "temperatureDelta": -13,
+          "qnh": 1008,
+          "visibility": 1207.008,
+          "cloudBase": 60.96,
+          "cloudCoverage": 1
+        },
+        "dewpoint": -3
+      },
+      "numericBits": {
+        "weather.windDirection": "4056800000000000",
+        "weather.windSpeed": "401076534373f317",
+        "weather.gust": "401076534373f317",
+        "weather.turbulence": "0000000000000000",
+        "weather.temperatureDelta": "c02a000000000000",
+        "weather.qnh": "408f800000000000",
+        "weather.visibility": "4092dc083126e979",
+        "weather.cloudBase": "404e7ae147ae147b",
+        "weather.cloudCoverage": "3ff0000000000000",
+        "dewpoint": "c008000000000000"
+      }
+    },
+    {
+      "name": "source-missing-dewpoint-boundary-behavior",
+      "raw": "KBOS 011455Z 27004KT 10SM CLR 10/// Q1013",
+      "now": "2026-11-01T15:00:00Z",
+      "stationElevationMsl": 0,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793545200000,
+      "expected": {
+        "station": "KBOS",
+        "raw": "KBOS 011455Z 27004KT 10SM CLR 10/// Q1013",
+        "observedAt": "2026-11-01T14:55:00.000Z",
+        "fetchedAt": "2026-11-01T15:00:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 270,
+          "windSpeed": 2.057776,
+          "gust": 2.057776,
+          "turbulence": 0,
+          "temperatureDelta": 0,
+          "qnh": 1013,
+          "visibility": 16093.44,
+          "cloudBase": 3000,
+          "cloudCoverage": 0
+        },
+        "dewpoint": null
+      },
+      "numericBits": {
+        "weather.windDirection": "4070e00000000000",
+        "weather.windSpeed": "400076534373f317",
+        "weather.gust": "400076534373f317",
+        "weather.turbulence": "0000000000000000",
+        "weather.temperatureDelta": "0000000000000000",
+        "weather.qnh": "408fa80000000000",
+        "weather.visibility": "40cf6eb851eb851f",
+        "weather.cloudBase": "40a7700000000000",
+        "weather.cloudCoverage": "0000000000000000"
+      }
+    },
+    {
+      "name": "year-rollover",
+      "raw": "KBOS 312355Z 27004KT 9999 CLR M03/M10 Q1013",
+      "now": "2027-01-01T00:20:00Z",
+      "stationElevationMsl": 0,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1798762800000,
+      "expected": {
+        "station": "KBOS",
+        "raw": "KBOS 312355Z 27004KT 9999 CLR M03/M10 Q1013",
+        "observedAt": "2026-12-31T23:55:00.000Z",
+        "fetchedAt": "2027-01-01T00:20:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 270,
+          "windSpeed": 2.057776,
+          "gust": 2.057776,
+          "turbulence": 0,
+          "temperatureDelta": -18,
+          "qnh": 1013,
+          "visibility": 50000,
+          "cloudBase": 3000,
+          "cloudCoverage": 0
+        },
+        "dewpoint": -10
+      },
+      "numericBits": {
+        "weather.windDirection": "4070e00000000000",
+        "weather.windSpeed": "400076534373f317",
+        "weather.gust": "400076534373f317",
+        "weather.turbulence": "0000000000000000",
+        "weather.temperatureDelta": "c032000000000000",
+        "weather.qnh": "408fa80000000000",
+        "weather.visibility": "40e86a0000000000",
+        "weather.cloudBase": "40a7700000000000",
+        "weather.cloudCoverage": "0000000000000000",
+        "dewpoint": "c024000000000000"
+      }
+    },
+    {
+      "name": "leap-month-rollover",
+      "raw": "KBOS 292355Z 27004KT 9999 CLR M03/M10 Q1013",
+      "now": "2024-03-01T00:20:00Z",
+      "stationElevationMsl": 0,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1709252400000,
+      "expected": {
+        "station": "KBOS",
+        "raw": "KBOS 292355Z 27004KT 9999 CLR M03/M10 Q1013",
+        "observedAt": "2024-02-29T23:55:00.000Z",
+        "fetchedAt": "2024-03-01T00:20:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 270,
+          "windSpeed": 2.057776,
+          "gust": 2.057776,
+          "turbulence": 0,
+          "temperatureDelta": -18,
+          "qnh": 1013,
+          "visibility": 50000,
+          "cloudBase": 3000,
+          "cloudCoverage": 0
+        },
+        "dewpoint": -10
+      },
+      "numericBits": {
+        "weather.windDirection": "4070e00000000000",
+        "weather.windSpeed": "400076534373f317",
+        "weather.gust": "400076534373f317",
+        "weather.turbulence": "0000000000000000",
+        "weather.temperatureDelta": "c032000000000000",
+        "weather.qnh": "408fa80000000000",
+        "weather.visibility": "40e86a0000000000",
+        "weather.cloudBase": "40a7700000000000",
+        "weather.cloudCoverage": "0000000000000000",
+        "dewpoint": "c024000000000000"
+      }
+    },
+    {
+      "name": "stale-boundary",
+      "raw": "KBOS 011330Z 27004KT 10SM CLR 10/04 Q1013",
+      "now": "2026-11-01T15:00:00Z",
+      "stationElevationMsl": 0,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793545200000,
+      "expected": {
+        "station": "KBOS",
+        "raw": "KBOS 011330Z 27004KT 10SM CLR 10/04 Q1013",
+        "observedAt": "2026-11-01T13:30:00.000Z",
+        "fetchedAt": "2026-11-01T15:00:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 270,
+          "windSpeed": 2.057776,
+          "gust": 2.057776,
+          "turbulence": 0,
+          "temperatureDelta": -5,
+          "qnh": 1013,
+          "visibility": 16093.44,
+          "cloudBase": 3000,
+          "cloudCoverage": 0
+        },
+        "dewpoint": 4
+      },
+      "numericBits": {
+        "weather.windDirection": "4070e00000000000",
+        "weather.windSpeed": "400076534373f317",
+        "weather.gust": "400076534373f317",
+        "weather.turbulence": "0000000000000000",
+        "weather.temperatureDelta": "c014000000000000",
+        "weather.qnh": "408fa80000000000",
+        "weather.visibility": "40cf6eb851eb851f",
+        "weather.cloudBase": "40a7700000000000",
+        "weather.cloudCoverage": "0000000000000000",
+        "dewpoint": "4010000000000000"
+      }
+    },
+    {
+      "name": "stale-boundary-plus-ms",
+      "raw": "KBOS 011330Z 27004KT 10SM CLR 10/04 Q1013",
+      "now": "2026-11-01T15:00:00.001Z",
+      "stationElevationMsl": 0,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793545200001,
+      "expected": {
+        "station": "KBOS",
+        "raw": "KBOS 011330Z 27004KT 10SM CLR 10/04 Q1013",
+        "observedAt": "2026-11-01T13:30:00.000Z",
+        "fetchedAt": "2026-11-01T15:00:00.001Z",
+        "stale": true,
+        "weather": {
+          "windDirection": 270,
+          "windSpeed": 2.057776,
+          "gust": 2.057776,
+          "turbulence": 0,
+          "temperatureDelta": -5,
+          "qnh": 1013,
+          "visibility": 16093.44,
+          "cloudBase": 3000,
+          "cloudCoverage": 0
+        },
+        "dewpoint": 4
+      },
+      "numericBits": {
+        "weather.windDirection": "4070e00000000000",
+        "weather.windSpeed": "400076534373f317",
+        "weather.gust": "400076534373f317",
+        "weather.turbulence": "0000000000000000",
+        "weather.temperatureDelta": "c014000000000000",
+        "weather.qnh": "408fa80000000000",
+        "weather.visibility": "40cf6eb851eb851f",
+        "weather.cloudBase": "40a7700000000000",
+        "weather.cloudCoverage": "0000000000000000",
+        "dewpoint": "4010000000000000"
+      }
+    },
+    {
+      "name": "allowed-next-day-observation",
+      "raw": "KBOS 020010Z 27004KT 10SM CLR 10/04 Q1013",
+      "now": "2026-11-01T23:50:00Z",
+      "stationElevationMsl": 0,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793577000000,
+      "expected": {
+        "station": "KBOS",
+        "raw": "KBOS 020010Z 27004KT 10SM CLR 10/04 Q1013",
+        "observedAt": "2026-11-02T00:10:00.000Z",
+        "fetchedAt": "2026-11-01T23:50:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 270,
+          "windSpeed": 2.057776,
+          "gust": 2.057776,
+          "turbulence": 0,
+          "temperatureDelta": -5,
+          "qnh": 1013,
+          "visibility": 16093.44,
+          "cloudBase": 3000,
+          "cloudCoverage": 0
+        },
+        "dewpoint": 4
+      },
+      "numericBits": {
+        "weather.windDirection": "4070e00000000000",
+        "weather.windSpeed": "400076534373f317",
+        "weather.gust": "400076534373f317",
+        "weather.turbulence": "0000000000000000",
+        "weather.temperatureDelta": "c014000000000000",
+        "weather.qnh": "408fa80000000000",
+        "weather.visibility": "40cf6eb851eb851f",
+        "weather.cloudBase": "40a7700000000000",
+        "weather.cloudCoverage": "0000000000000000",
+        "dewpoint": "4010000000000000"
+      }
+    },
+    {
+      "name": "metric-9999",
+      "raw": "EGLL 011450Z 22004MPS 9999 BKN060 10/04 Q1020",
+      "now": "2026-11-01T15:00:00Z",
+      "stationElevationMsl": 0,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793545200000,
+      "expected": {
+        "station": "EGLL",
+        "raw": "EGLL 011450Z 22004MPS 9999 BKN060 10/04 Q1020",
+        "observedAt": "2026-11-01T14:50:00.000Z",
+        "fetchedAt": "2026-11-01T15:00:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 220,
+          "windSpeed": 4,
+          "gust": 4,
+          "turbulence": 0,
+          "temperatureDelta": -5,
+          "qnh": 1020,
+          "visibility": 50000,
+          "cloudBase": 1828.8000000000002,
+          "cloudCoverage": 0.75
+        },
+        "dewpoint": 4
+      },
+      "numericBits": {
+        "weather.windDirection": "406b800000000000",
+        "weather.windSpeed": "4010000000000000",
+        "weather.gust": "4010000000000000",
+        "weather.turbulence": "0000000000000000",
+        "weather.temperatureDelta": "c014000000000000",
+        "weather.qnh": "408fe00000000000",
+        "weather.visibility": "40e86a0000000000",
+        "weather.cloudBase": "409c933333333334",
+        "weather.cloudCoverage": "3fe8000000000000",
+        "dewpoint": "4010000000000000"
+      }
+    },
+    {
+      "name": "uppercase-and-trim",
+      "raw": "  metar kbos 011455z 27012g20kt 10sm few020 bkn060 18/10 a2992  ",
+      "now": "2026-11-01T15:00:00Z",
+      "stationElevationMsl": 0,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793545200000,
+      "expected": {
+        "station": "KBOS",
+        "raw": "METAR KBOS 011455Z 27012G20KT 10SM FEW020 BKN060 18/10 A2992",
+        "observedAt": "2026-11-01T14:55:00.000Z",
+        "fetchedAt": "2026-11-01T15:00:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 270,
+          "windSpeed": 6.173328,
+          "gust": 10.28888,
+          "turbulence": 0.34296266666666675,
+          "temperatureDelta": 3,
+          "qnh": 1013.2074900640001,
+          "visibility": 16093.44,
+          "cloudBase": 609.6,
+          "cloudCoverage": 0.75
+        },
+        "dewpoint": 10
+      },
+      "numericBits": {
+        "weather.windDirection": "4070e00000000000",
+        "weather.windSpeed": "4018b17ce52deca2",
+        "weather.gust": "402493e81450efdd",
+        "weather.turbulence": "3fd5f319af454420",
+        "weather.temperatureDelta": "4008000000000000",
+        "weather.qnh": "408fa9a8f08cf901",
+        "weather.visibility": "40cf6eb851eb851f",
+        "weather.cloudBase": "40830ccccccccccd",
+        "weather.cloudCoverage": "3fe8000000000000",
+        "dewpoint": "4024000000000000"
+      }
+    },
+    {
+      "name": "cloud-base-source-ceiling",
+      "raw": "KBOS 011455Z 27004KT 10SM FEW200 10/04 Q1013",
+      "now": "2026-11-01T15:00:00Z",
+      "stationElevationMsl": 0,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793545200000,
+      "expected": {
+        "station": "KBOS",
+        "raw": "KBOS 011455Z 27004KT 10SM FEW200 10/04 Q1013",
+        "observedAt": "2026-11-01T14:55:00.000Z",
+        "fetchedAt": "2026-11-01T15:00:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 270,
+          "windSpeed": 2.057776,
+          "gust": 2.057776,
+          "turbulence": 0,
+          "temperatureDelta": -5,
+          "qnh": 1013,
+          "visibility": 16093.44,
+          "cloudBase": 3000,
+          "cloudCoverage": 0.2
+        },
+        "dewpoint": 4
+      },
+      "numericBits": {
+        "weather.windDirection": "4070e00000000000",
+        "weather.windSpeed": "400076534373f317",
+        "weather.gust": "400076534373f317",
+        "weather.turbulence": "0000000000000000",
+        "weather.temperatureDelta": "c014000000000000",
+        "weather.qnh": "408fa80000000000",
+        "weather.visibility": "40cf6eb851eb851f",
+        "weather.cloudBase": "40a7700000000000",
+        "weather.cloudCoverage": "3fc999999999999a",
+        "dewpoint": "4010000000000000"
+      }
+    },
+    {
+      "name": "cavok-retains-source-cloud-base",
+      "raw": "KBOS 011455Z 27004KT CAVOK BKN005 10/04 Q1013",
+      "now": "2026-11-01T15:00:00Z",
+      "stationElevationMsl": 0,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793545200000,
+      "expected": {
+        "station": "KBOS",
+        "raw": "KBOS 011455Z 27004KT CAVOK BKN005 10/04 Q1013",
+        "observedAt": "2026-11-01T14:55:00.000Z",
+        "fetchedAt": "2026-11-01T15:00:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 270,
+          "windSpeed": 2.057776,
+          "gust": 2.057776,
+          "turbulence": 0,
+          "temperatureDelta": -5,
+          "qnh": 1013,
+          "visibility": 50000,
+          "cloudBase": 152.4,
+          "cloudCoverage": 0
+        },
+        "dewpoint": 4
+      },
+      "numericBits": {
+        "weather.windDirection": "4070e00000000000",
+        "weather.windSpeed": "400076534373f317",
+        "weather.gust": "400076534373f317",
+        "weather.turbulence": "0000000000000000",
+        "weather.temperatureDelta": "c014000000000000",
+        "weather.qnh": "408fa80000000000",
+        "weather.visibility": "40e86a0000000000",
+        "weather.cloudBase": "40630ccccccccccd",
+        "weather.cloudCoverage": "0000000000000000",
+        "dewpoint": "4010000000000000"
+      }
+    },
+    {
+      "name": "missing-station-time",
+      "raw": "METAR KBOS 27010KT",
+      "now": "2026-11-01T15:00:00Z",
+      "stationElevationMsl": 0,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793545200000,
+      "expectedError": true
+    },
+    {
+      "name": "isa-temperature--1000",
+      "raw": "KJAC 011450Z 22004KT 10SM CLR 10/04 Q1020",
+      "now": "2026-11-01T15:00:00Z",
+      "stationElevationMsl": -1000,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793545200000,
+      "expected": {
+        "station": "KJAC",
+        "raw": "KJAC 011450Z 22004KT 10SM CLR 10/04 Q1020",
+        "observedAt": "2026-11-01T14:50:00.000Z",
+        "fetchedAt": "2026-11-01T15:00:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 220,
+          "windSpeed": 2.057776,
+          "gust": 2.057776,
+          "turbulence": 0,
+          "temperatureDelta": -11.501022693409425,
+          "qnh": 1020,
+          "visibility": 16093.44,
+          "cloudBase": 3000,
+          "cloudCoverage": 0
+        },
+        "dewpoint": 4
+      },
+      "numericBits": {
+        "weather.windDirection": "406b800000000000",
+        "weather.windSpeed": "400076534373f317",
+        "weather.gust": "400076534373f317",
+        "weather.turbulence": "0000000000000000",
+        "weather.temperatureDelta": "c02700860be57ea0",
+        "weather.qnh": "408fe00000000000",
+        "weather.visibility": "40cf6eb851eb851f",
+        "weather.cloudBase": "40a7700000000000",
+        "weather.cloudCoverage": "0000000000000000",
+        "dewpoint": "4010000000000000"
+      }
+    },
+    {
+      "name": "isa-temperature--430",
+      "raw": "KJAC 011450Z 22004KT 10SM CLR 10/04 Q1020",
+      "now": "2026-11-01T15:00:00Z",
+      "stationElevationMsl": -430,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793545200000,
+      "expected": {
+        "station": "KJAC",
+        "raw": "KJAC 011450Z 22004KT 10SM CLR 10/04 Q1020",
+        "observedAt": "2026-11-01T14:50:00.000Z",
+        "fetchedAt": "2026-11-01T15:00:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 220,
+          "windSpeed": 2.057776,
+          "gust": 2.057776,
+          "turbulence": 0,
+          "temperatureDelta": -7.795189079054353,
+          "qnh": 1020,
+          "visibility": 16093.44,
+          "cloudBase": 3000,
+          "cloudCoverage": 0
+        },
+        "dewpoint": 4
+      },
+      "numericBits": {
+        "weather.windDirection": "406b800000000000",
+        "weather.windSpeed": "400076534373f317",
+        "weather.gust": "400076534373f317",
+        "weather.turbulence": "0000000000000000",
+        "weather.temperatureDelta": "c01f2e460bc2b300",
+        "weather.qnh": "408fe00000000000",
+        "weather.visibility": "40cf6eb851eb851f",
+        "weather.cloudBase": "40a7700000000000",
+        "weather.cloudCoverage": "0000000000000000",
+        "dewpoint": "4010000000000000"
+      }
+    },
+    {
+      "name": "isa-temperature-11000",
+      "raw": "KJAC 011450Z 22004KT 10SM CLR 10/04 Q1020",
+      "now": "2026-11-01T15:00:00Z",
+      "stationElevationMsl": 11000,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793545200000,
+      "expected": {
+        "station": "KJAC",
+        "raw": "KJAC 011450Z 22004KT 10SM CLR 10/04 Q1020",
+        "observedAt": "2026-11-01T14:50:00.000Z",
+        "fetchedAt": "2026-11-01T15:00:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 220,
+          "windSpeed": 2.057776,
+          "gust": 2.057776,
+          "turbulence": 0,
+          "temperatureDelta": 66.37648729554445,
+          "qnh": 1020,
+          "visibility": 16093.44,
+          "cloudBase": 3000,
+          "cloudCoverage": 0
+        },
+        "dewpoint": 4
+      },
+      "numericBits": {
+        "weather.windDirection": "406b800000000000",
+        "weather.windSpeed": "400076534373f317",
+        "weather.gust": "400076534373f317",
+        "weather.turbulence": "0000000000000000",
+        "weather.temperatureDelta": "405098185e2b6e44",
+        "weather.qnh": "408fe00000000000",
+        "weather.visibility": "40cf6eb851eb851f",
+        "weather.cloudBase": "40a7700000000000",
+        "weather.cloudCoverage": "0000000000000000",
+        "dewpoint": "4010000000000000"
+      }
+    },
+    {
+      "name": "isa-temperature-12000",
+      "raw": "KJAC 011450Z 22004KT 10SM CLR 10/04 Q1020",
+      "now": "2026-11-01T15:00:00Z",
+      "stationElevationMsl": 12000,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793545200000,
+      "expected": {
+        "station": "KJAC",
+        "raw": "KJAC 011450Z 22004KT 10SM CLR 10/04 Q1020",
+        "observedAt": "2026-11-01T14:50:00.000Z",
+        "fetchedAt": "2026-11-01T15:00:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 220,
+          "windSpeed": 2.057776,
+          "gust": 2.057776,
+          "turbulence": 0,
+          "temperatureDelta": 66.5,
+          "qnh": 1020,
+          "visibility": 16093.44,
+          "cloudBase": 3000,
+          "cloudCoverage": 0
+        },
+        "dewpoint": 4
+      },
+      "numericBits": {
+        "weather.windDirection": "406b800000000000",
+        "weather.windSpeed": "400076534373f317",
+        "weather.gust": "400076534373f317",
+        "weather.turbulence": "0000000000000000",
+        "weather.temperatureDelta": "4050a00000000000",
+        "weather.qnh": "408fe00000000000",
+        "weather.visibility": "40cf6eb851eb851f",
+        "weather.cloudBase": "40a7700000000000",
+        "weather.cloudCoverage": "0000000000000000",
+        "dewpoint": "4010000000000000"
+      }
+    },
+    {
+      "name": "isa-temperature-20000",
+      "raw": "KJAC 011450Z 22004KT 10SM CLR 10/04 Q1020",
+      "now": "2026-11-01T15:00:00Z",
+      "stationElevationMsl": 20000,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793545200000,
+      "expected": {
+        "station": "KJAC",
+        "raw": "KJAC 011450Z 22004KT 10SM CLR 10/04 Q1020",
+        "observedAt": "2026-11-01T14:50:00.000Z",
+        "fetchedAt": "2026-11-01T15:00:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 220,
+          "windSpeed": 2.057776,
+          "gust": 2.057776,
+          "turbulence": 0,
+          "temperatureDelta": 66.5,
+          "qnh": 1020,
+          "visibility": 16093.44,
+          "cloudBase": 3000,
+          "cloudCoverage": 0
+        },
+        "dewpoint": 4
+      },
+      "numericBits": {
+        "weather.windDirection": "406b800000000000",
+        "weather.windSpeed": "400076534373f317",
+        "weather.gust": "400076534373f317",
+        "weather.turbulence": "0000000000000000",
+        "weather.temperatureDelta": "4050a00000000000",
+        "weather.qnh": "408fe00000000000",
+        "weather.visibility": "40cf6eb851eb851f",
+        "weather.cloudBase": "40a7700000000000",
+        "weather.cloudCoverage": "0000000000000000",
+        "dewpoint": "4010000000000000"
+      }
+    },
+    {
+      "name": "isa-temperature-32000",
+      "raw": "KJAC 011450Z 22004KT 10SM CLR 10/04 Q1020",
+      "now": "2026-11-01T15:00:00Z",
+      "stationElevationMsl": 32000,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793545200000,
+      "expected": {
+        "station": "KJAC",
+        "raw": "KJAC 011450Z 22004KT 10SM CLR 10/04 Q1020",
+        "observedAt": "2026-11-01T14:50:00.000Z",
+        "fetchedAt": "2026-11-01T15:00:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 220,
+          "windSpeed": 2.057776,
+          "gust": 2.057776,
+          "turbulence": 0,
+          "temperatureDelta": 54.66028134384638,
+          "qnh": 1020,
+          "visibility": 16093.44,
+          "cloudBase": 3000,
+          "cloudCoverage": 0
+        },
+        "dewpoint": 4
+      },
+      "numericBits": {
+        "weather.windDirection": "406b800000000000",
+        "weather.windSpeed": "400076534373f317",
+        "weather.gust": "400076534373f317",
+        "weather.turbulence": "0000000000000000",
+        "weather.temperatureDelta": "404b5484195cfd54",
+        "weather.qnh": "408fe00000000000",
+        "weather.visibility": "40cf6eb851eb851f",
+        "weather.cloudBase": "40a7700000000000",
+        "weather.cloudCoverage": "0000000000000000",
+        "dewpoint": "4010000000000000"
+      }
+    },
+    {
+      "name": "isa-temperature-47000",
+      "raw": "KJAC 011450Z 22004KT 10SM CLR 10/04 Q1020",
+      "now": "2026-11-01T15:00:00Z",
+      "stationElevationMsl": 47000,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793545200000,
+      "expected": {
+        "station": "KJAC",
+        "raw": "KJAC 011450Z 22004KT 10SM CLR 10/04 Q1020",
+        "observedAt": "2026-11-01T14:50:00.000Z",
+        "fetchedAt": "2026-11-01T15:00:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 220,
+          "windSpeed": 2.057776,
+          "gust": 2.057776,
+          "turbulence": 0,
+          "temperatureDelta": 13.465869146374189,
+          "qnh": 1020,
+          "visibility": 16093.44,
+          "cloudBase": 3000,
+          "cloudCoverage": 0
+        },
+        "dewpoint": 4
+      },
+      "numericBits": {
+        "weather.windDirection": "406b800000000000",
+        "weather.windSpeed": "400076534373f317",
+        "weather.gust": "400076534373f317",
+        "weather.turbulence": "0000000000000000",
+        "weather.temperatureDelta": "402aee866697c900",
+        "weather.qnh": "408fe00000000000",
+        "weather.visibility": "40cf6eb851eb851f",
+        "weather.cloudBase": "40a7700000000000",
+        "weather.cloudCoverage": "0000000000000000",
+        "dewpoint": "4010000000000000"
+      }
+    },
+    {
+      "name": "isa-temperature-71000",
+      "raw": "KJAC 011450Z 22004KT 10SM CLR 10/04 Q1020",
+      "now": "2026-11-01T15:00:00Z",
+      "stationElevationMsl": 71000,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793545200000,
+      "expected": {
+        "station": "KJAC",
+        "raw": "KJAC 011450Z 22004KT 10SM CLR 10/04 Q1020",
+        "observedAt": "2026-11-01T14:50:00.000Z",
+        "fetchedAt": "2026-11-01T15:00:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 220,
+          "windSpeed": 2.057776,
+          "gust": 2.057776,
+          "turbulence": 0,
+          "temperatureDelta": 66.30408932123541,
+          "qnh": 1020,
+          "visibility": 16093.44,
+          "cloudBase": 3000,
+          "cloudCoverage": 0
+        },
+        "dewpoint": 4
+      },
+      "numericBits": {
+        "weather.windDirection": "406b800000000000",
+        "weather.windSpeed": "400076534373f317",
+        "weather.gust": "400076534373f317",
+        "weather.turbulence": "0000000000000000",
+        "weather.temperatureDelta": "40509376330e7136",
+        "weather.qnh": "408fe00000000000",
+        "weather.visibility": "40cf6eb851eb851f",
+        "weather.cloudBase": "40a7700000000000",
+        "weather.cloudCoverage": "0000000000000000",
+        "dewpoint": "4010000000000000"
+      }
+    },
+    {
+      "name": "isa-temperature-86000",
+      "raw": "KJAC 011450Z 22004KT 10SM CLR 10/04 Q1020",
+      "now": "2026-11-01T15:00:00Z",
+      "stationElevationMsl": 86000,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793545200000,
+      "expected": {
+        "station": "KJAC",
+        "raw": "KJAC 011450Z 22004KT 10SM CLR 10/04 Q1020",
+        "observedAt": "2026-11-01T14:50:00.000Z",
+        "fetchedAt": "2026-11-01T15:00:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 220,
+          "windSpeed": 2.057776,
+          "gust": 2.057776,
+          "turbulence": 0,
+          "temperatureDelta": 96.20400000000001,
+          "qnh": 1020,
+          "visibility": 16093.44,
+          "cloudBase": 3000,
+          "cloudCoverage": 0
+        },
+        "dewpoint": 4
+      },
+      "numericBits": {
+        "weather.windDirection": "406b800000000000",
+        "weather.windSpeed": "400076534373f317",
+        "weather.gust": "400076534373f317",
+        "weather.turbulence": "0000000000000000",
+        "weather.temperatureDelta": "40580d0e56041894",
+        "weather.qnh": "408fe00000000000",
+        "weather.visibility": "40cf6eb851eb851f",
+        "weather.cloudBase": "40a7700000000000",
+        "weather.cloudCoverage": "0000000000000000",
+        "dewpoint": "4010000000000000"
+      }
+    },
+    {
+      "name": "isa-temperature-100000",
+      "raw": "KJAC 011450Z 22004KT 10SM CLR 10/04 Q1020",
+      "now": "2026-11-01T15:00:00Z",
+      "stationElevationMsl": 100000,
+      "base": {
+        "windDirection": 270,
+        "windSpeed": 0,
+        "gust": 0,
+        "turbulence": 0,
+        "temperatureDelta": 0,
+        "qnh": 1013.25,
+        "visibility": 50000,
+        "cloudBase": 1800,
+        "cloudCoverage": 0.18
+      },
+      "nowMs": 1793545200000,
+      "expected": {
+        "station": "KJAC",
+        "raw": "KJAC 011450Z 22004KT 10SM CLR 10/04 Q1020",
+        "observedAt": "2026-11-01T14:50:00.000Z",
+        "fetchedAt": "2026-11-01T15:00:00.000Z",
+        "stale": false,
+        "weather": {
+          "windDirection": 220,
+          "windSpeed": 2.057776,
+          "gust": 2.057776,
+          "turbulence": 0,
+          "temperatureDelta": 96.20400000000001,
+          "qnh": 1020,
+          "visibility": 16093.44,
+          "cloudBase": 3000,
+          "cloudCoverage": 0
+        },
+        "dewpoint": 4
+      },
+      "numericBits": {
+        "weather.windDirection": "406b800000000000",
+        "weather.windSpeed": "400076534373f317",
+        "weather.gust": "400076534373f317",
+        "weather.turbulence": "0000000000000000",
+        "weather.temperatureDelta": "40580d0e56041894",
+        "weather.qnh": "408fe00000000000",
+        "weather.visibility": "40cf6eb851eb851f",
+        "weather.cloudBase": "40a7700000000000",
+        "weather.cloudCoverage": "0000000000000000",
+        "dewpoint": "4010000000000000"
+      }
+    }
+  ]
+}

@@ -170,7 +170,7 @@ mod tests {
 
         let capture = Capture::new(64, 64)?;
         let gpu = capture.gpu();
-        if gpu.adapter.get_info().device_type == wgpu::DeviceType::Cpu {
+        if gpu.is_software_adapter() {
             // Skip vello GPU compute pipeline dispatch on software adapters (e.g. Windows CI WARP)
             return Ok(());
         }

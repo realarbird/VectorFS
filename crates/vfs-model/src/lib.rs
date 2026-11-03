@@ -179,7 +179,7 @@ mod tests {
             eprintln!("Skipping trainer180 KJAC capture test: no headless GPU adapter available");
             return;
         };
-        if capture.gpu().adapter.get_info().device_type == wgpu::DeviceType::Cpu {
+        if capture.gpu().is_software_adapter() {
             eprintln!(
                 "Skipping trainer180 KJAC GPU capture on software adapter ({}): CPU GLB and joint checks passed",
                 capture.adapter()

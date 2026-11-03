@@ -7,6 +7,8 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+chrono.workspace = true
+regex.workspace = true
 vfs-core.workspace = true
 log.workspace = true
 png.workspace = true

@@ -381,6 +381,7 @@ fn flight_trace(icao: &str, name: &str) {
                     self_check = sensors_within(&probe, &probe_sensors, &ours, &tol, p);
                 }
                 if let Err(reason) = self_check {
+                    println!("{icao} {name}: conditioning horizon tick {tick}: {reason}");
                     horizon = Some((tick, reason));
                 }
             }
@@ -391,6 +392,11 @@ fn flight_trace(icao: &str, name: &str) {
             match (result, &horizon) {
                 (Ok(()), _) => checkpoints += 1,
                 (Err(miss), Some((at, reason))) => {
+                    assert!(
+                        *at >= 100 && checkpoints >= 10,
+                        "{icao} {name}: refusing conditioning truncation at tick {at} with only \
+                         {checkpoints} matched checkpoints; first source miss at tick {tick}: {miss}"
+                    );
                     println!(
                         "{icao} {name}: truncated: ill-conditioned at tick{at} ({reason}); first source miss at tick{tick} ({miss}); {checkpoints} checkpoints matched; not a full pass"
                     );

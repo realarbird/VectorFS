@@ -10,3 +10,5 @@ pub mod stream;
 pub mod surface;
 pub use stream::{ElevationStream, Fetcher, TileSource};
 pub use surface::{SurfaceSnapshot, WorldTerrain};
+
+pub mod metar;

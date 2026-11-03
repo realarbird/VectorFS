@@ -128,7 +128,7 @@ pub struct CockpitAvionicsAtlas {
 
 impl CockpitAvionicsAtlas {
     pub fn new(gpu: &Gpu) -> Result<Self> {
-        let use_cpu = gpu.adapter.get_info().device_type == wgpu::DeviceType::Cpu;
+        let use_cpu = gpu.is_software_adapter();
         let vello = VelloRenderer::new(
             &gpu.device,
             RendererOptions { use_cpu, antialiasing_support: AaSupport::area_only(), ..Default::default() },
@@ -223,7 +223,7 @@ pub fn render_scene_to_png(
     base_color: vello::peniko::Color,
     path: &Path,
 ) -> Result<Vec<u8>> {
-    let use_cpu = gpu.adapter.get_info().device_type == wgpu::DeviceType::Cpu;
+    let use_cpu = gpu.is_software_adapter();
     let mut vello = VelloRenderer::new(
         &gpu.device,
         RendererOptions { use_cpu, antialiasing_support: AaSupport::area_only(), ..Default::default() },

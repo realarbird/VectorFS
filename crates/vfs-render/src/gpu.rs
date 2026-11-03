@@ -14,6 +14,12 @@ pub struct Gpu {
 }
 
 impl Gpu {
+    /// Whether this adapter executes graphics on the CPU (for example Windows WARP).
+    /// Callers may gate driver-sensitive capture checks without disabling the smoke renderer.
+    pub fn is_software_adapter(&self) -> bool {
+        self.adapter.get_info().device_type == wgpu::DeviceType::Cpu
+    }
+
     /// Picks the high-performance adapter. With `allow_fallback`, a missing hardware adapter falls back
     /// to the software one, which is how Windows CI renders without a GPU.
     pub async fn new(

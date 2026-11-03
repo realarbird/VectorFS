@@ -1,10 +1,14 @@
 //! Background tile fetching. A few worker threads take the most wanted tile, read it from the disk
 //! cache or fetch it over HTTPS, decode it off the caller's thread and hand the result back.
 //! Callers replace the wanted list every frame, so stale requests never reach the network.
+mod cache;
+
 use crate::error::WorldError;
 use crate::surface::{SurfaceSnapshot, WorldTerrain};
 use crate::tiles::{CONTACT_ZOOM, TerrainTile, TileKey};
+use cache::CacheBudget;
 use std::collections::{HashMap, HashSet};
+use std::hash::Hash;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Condvar, Mutex};
@@ -76,11 +80,24 @@ impl<T: Send + 'static> Fetcher<T> {
             .user_agent(USER_AGENT)
             .build()
             .into();
+        let cache_budget = source
+            .cache
+            .as_ref()
+            .filter(|_| source.name == "terrarium")
+            .map(|root| CacheBudget::for_root(root.clone(), cache::limit_from_env()));
         let source = Arc::new(source);
         for _ in 0..workers.max(1) {
-            let (shared, send, decode, agent, source) =
-                (shared.clone(), send.clone(), decode.clone(), agent.clone(), source.clone());
-            std::thread::spawn(move || work(&shared, &send, &*decode, &agent, &source));
+            let (shared, send, decode, agent, source, cache_budget) = (
+                shared.clone(),
+                send.clone(),
+                decode.clone(),
+                agent.clone(),
+                source.clone(),
+                cache_budget.clone(),
+            );
+            std::thread::spawn(move || {
+                work(&shared, &send, &*decode, &agent, &source, cache_budget.as_deref())
+            });
         }
         Self { shared, results }
     }
@@ -117,6 +134,7 @@ fn work<T>(
     decode: &Decode<T>,
     agent: &ureq::Agent,
     source: &TileSource,
+    cache_budget: Option<&CacheBudget>,
 ) {
     loop {
         let key = {
@@ -138,7 +156,7 @@ fn work<T>(
                 queue = shared.ready.wait(queue).unwrap_or_else(|p| p.into_inner());
             }
         };
-        let result = fetch(agent, source, key).and_then(|bytes| decode(key, &bytes));
+        let result = fetch(agent, source, key, cache_budget).and_then(|bytes| decode(key, &bytes));
         let delivered = send.send((key, result)).is_ok();
         shared.queue.lock().unwrap_or_else(|p| p.into_inner()).in_flight.remove(&key);
         if !delivered {
@@ -147,7 +165,12 @@ fn work<T>(
     }
 }
 
-fn fetch(agent: &ureq::Agent, source: &TileSource, key: TileKey) -> Result<Vec<u8>, WorldError> {
+fn fetch(
+    agent: &ureq::Agent,
+    source: &TileSource,
+    key: TileKey,
+    cache_budget: Option<&CacheBudget>,
+) -> Result<Vec<u8>, WorldError> {
     if key.z > source.max_zoom {
         return Err(WorldError::Tile("zoom beyond the source"));
     }
@@ -176,8 +199,11 @@ fn fetch(agent: &ureq::Agent, source: &TileSource, key: TileKey) -> Result<Vec<u
         {
             // Write then rename, so a reader never sees half a tile.
             let partial = path.with_extension("partial");
-            if std::fs::write(&partial, &bytes).is_ok() {
-                let _ = std::fs::rename(&partial, &path);
+            if std::fs::write(&partial, &bytes).is_ok()
+                && std::fs::rename(&partial, &path).is_ok()
+                && let Some(budget) = cache_budget
+            {
+                budget.written(bytes.len() as u64);
             }
         }
     }
@@ -185,28 +211,41 @@ fn fetch(agent: &ureq::Agent, source: &TileSource, key: TileKey) -> Result<Vec<u
 }
 
 /// Remembers failed tiles and when they may be asked for again.
-#[derive(Default)]
-pub struct Backoff {
-    failures: HashMap<TileKey, (u32, Instant)>,
+pub struct Backoff<K = TileKey> {
+    failures: HashMap<K, (u32, Instant)>,
 }
 
-impl Backoff {
-    pub fn failed(&mut self, key: TileKey) {
-        let entry = self.failures.entry(key).or_insert((0, Instant::now()));
-        entry.0 += 1;
-        let wait = FIRST_RETRY.saturating_mul(1 << entry.0.min(8)).min(LAST_RETRY);
-        entry.1 = Instant::now() + wait;
+impl<K> Default for Backoff<K> {
+    fn default() -> Self {
+        Self { failures: HashMap::new() }
+    }
+}
+
+impl<K: Eq + Hash> Backoff<K> {
+    pub fn failed(&mut self, key: K) {
+        self.failed_at(key, Instant::now());
     }
 
-    pub fn succeeded(&mut self, key: TileKey) {
+    pub(crate) fn failed_at(&mut self, key: K, now: Instant) {
+        let entry = self.failures.entry(key).or_insert((0, now));
+        entry.0 = entry.0.saturating_add(1);
+        let wait = FIRST_RETRY.saturating_mul(1 << entry.0.min(8)).min(LAST_RETRY);
+        entry.1 = now + wait;
+    }
+
+    pub fn succeeded(&mut self, key: K) {
         self.failures.remove(&key);
     }
 
-    pub fn may_ask(&self, key: TileKey) -> bool {
-        self.failures.get(&key).is_none_or(|(_, after)| Instant::now() >= *after)
+    pub fn may_ask(&self, key: K) -> bool {
+        self.may_ask_at(key, Instant::now())
     }
 
-    pub fn gave_up(&self, key: TileKey) -> bool {
+    pub(crate) fn may_ask_at(&self, key: K, now: Instant) -> bool {
+        self.failures.get(&key).is_none_or(|(_, after)| now >= *after)
+    }
+
+    pub fn gave_up(&self, key: K) -> bool {
         self.failures.get(&key).is_some_and(|(count, _)| *count >= 6)
     }
 }
