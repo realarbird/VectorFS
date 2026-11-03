@@ -77,6 +77,7 @@ struct Mesh {
     min_height: f32,
     max_height: f32,
     source_zoom: Option<u8>,
+    fine_edges: [bool; 4],
     last_used: u64,
 }
 
@@ -239,6 +240,7 @@ impl Terrain {
                 min_height: built.min_height,
                 max_height: built.max_height,
                 source_zoom: built.source_zoom,
+                fine_edges: built.fine_edges,
                 last_used: self.frame,
             },
         );
@@ -353,7 +355,7 @@ impl GeometryPass for Terrain {
         if self.surface_revision != Some(surface.revision) {
             self.surface_revision = Some(surface.revision);
             for (key, mesh) in &self.meshes {
-                if mesh::source_zoom(&surface, *key) > mesh.source_zoom {
+                if mesh::outdated(&surface, *key, mesh.source_zoom, mesh.fine_edges) {
                     self.stale.insert(*key);
                 }
             }
