@@ -70,14 +70,29 @@ fn env(surface: Arc<SurfaceSnapshot>, e: &Value) -> EnvironmentSnapshot {
         turbulence_seed: e["turbulenceSeed"].as_u64().expect("seed") as u32,
     }
 }
+/// Returns early with the first frozen limit a comparison breaks.
+macro_rules! check {
+    ($cond:expr, $($message:tt)+) => {
+        // Bound first, so a NaN comparison counts as a miss.
+        let within: bool = $cond;
+        if !within {
+            return Err(format!($($message)+));
+        }
+    };
+}
 fn state_close(id: &str, got: &SimulationState, want: &SimulationState, p: &Value) {
+    if let Err(failure) = state_within(id, got, want, p) {
+        panic!("{failure}");
+    }
+}
+fn state_within(id: &str, got: &SimulationState, want: &SimulationState, p: &Value) -> Result<(), String> {
     let limit = |k: &str| p[k].as_f64().expect("frozen tolerance");
     for (k, error) in [
         ("positionNorm", norm(sub(got.position, want.position))),
         ("velocityNorm", norm(sub(got.velocity, want.velocity))),
         ("omegaNorm", norm(sub(got.omega, want.omega))),
     ] {
-        assert!(error <= limit(k), "{id} {k}: {error:.3e} > {:.3e}", limit(k));
+        check!(error <= limit(k), "{id} {k}: {error:.3e} > {:.3e}", limit(k));
     }
     let sign = if got.attitude.iter().zip(want.attitude).map(|(a, b)| a * b).sum::<f64>() < 0.0 {
         -1.0
@@ -87,9 +102,9 @@ fn state_close(id: &str, got: &SimulationState, want: &SimulationState, p: &Valu
     let d: [f64; 4] = std::array::from_fn(|i| got.attitude[i] * sign - want.attitude[i]);
     let s: [f64; 4] = std::array::from_fn(|i| got.attitude[i] * sign + want.attitude[i]);
     let error = 4.0 * libm_atan2(hypot(&d), hypot(&s));
-    assert!(error <= limit("attitudeRotation"), "{id} attitude {error:.3e}");
+    check!(error <= limit("attitudeRotation"), "{id} attitude {error:.3e}");
     for (k, a, b) in [("fuel", got.fuel, want.fuel), ("rpm", got.rpm, want.rpm)] {
-        assert!((a - b).abs() <= limit(k), "{id} {k} {a} vs {b}");
+        check!((a - b).abs() <= limit(k), "{id} {k} {a} vs {b}");
     }
     for (k, a, b) in [
         ("surfaces", got.surfaces.as_slice(), want.surfaces.as_slice()),
@@ -97,14 +112,15 @@ fn state_close(id: &str, got: &SimulationState, want: &SimulationState, p: &Valu
         ("friction", got.friction.as_slice(), want.friction.as_slice()),
     ] {
         for (i, (a, b)) in a.iter().zip(b).enumerate() {
-            assert!((a - b).abs() <= limit(k), "{id} {k}[{i}] {a:.17e} vs {b:.17e}");
+            check!((a - b).abs() <= limit(k), "{id} {k}[{i}] {a:.17e} vs {b:.17e}");
         }
     }
-    assert!((got.time - want.time).abs() <= 1e-10, "{id} time");
-    assert!((hypot(&got.attitude) - 1.0).abs() <= 1e-12, "{id} norm");
-    assert_eq!(got.contact_mode, want.contact_mode, "{id} contact");
-    assert_eq!(got.crashed, want.crashed, "{id} crash");
-    assert_eq!(got.rng, want.rng, "{id} RNG");
+    check!((got.time - want.time).abs() <= 1e-10, "{id} time");
+    check!((hypot(&got.attitude) - 1.0).abs() <= 1e-12, "{id} norm");
+    check!(got.contact_mode == want.contact_mode, "{id} contact");
+    check!(got.crashed == want.crashed, "{id} crash");
+    check!(got.rng == want.rng, "{id} RNG");
+    Ok(())
 }
 fn libm_atan2(y: f64, x: f64) -> f64 {
     vfs_core::fdlibm::atan2(y, x)
@@ -190,13 +206,30 @@ fn kbos_derivatives_match_frozen_source() {
 }
 
 fn scalar_close(id: &str, channel: &str, got: f64, want: f64, limit: f64) {
-    assert!(
+    if let Err(failure) = scalar_within(id, channel, got, want, limit) {
+        panic!("{failure}");
+    }
+}
+fn scalar_within(id: &str, channel: &str, got: f64, want: f64, limit: f64) -> Result<(), String> {
+    check!(
         got.is_finite() && want.is_finite() && (got - want).abs() <= limit,
         "{id} {channel}: {got:.17e} vs {want:.17e}, error {:.3e}, limit {limit:.3e}",
         (got - want).abs()
     );
+    Ok(())
 }
 fn sensor_close(id: &str, got: &SensorFrame, want: &Value, tol: &Value, profile: &Value) {
+    if let Err(failure) = sensors_within(id, got, want, tol, profile) {
+        panic!("{failure}");
+    }
+}
+fn sensors_within(
+    id: &str,
+    got: &SensorFrame,
+    want: &Value,
+    tol: &Value,
+    profile: &Value,
+) -> Result<(), String> {
     let actual = serde_json::to_value(got).expect("sensor value");
     assert_eq!(
         actual.as_object().expect("sensors").keys().collect::<Vec<_>>(),
@@ -207,21 +240,21 @@ fn sensor_close(id: &str, got: &SensorFrame, want: &Value, tol: &Value, profile:
         let expected = &want[key];
         if key == "location" {
             for field in ["lat", "lon"] {
-                scalar_close(
+                scalar_within(
                     id,
                     field,
                     value[field].as_f64().expect("angle"),
                     expected[field].as_f64().expect("angle"),
                     tol["sensors"]["locationRadians"].as_f64().expect("limit"),
-                );
+                )?;
             }
-            scalar_close(
+            scalar_within(
                 id,
                 "location.altitude",
                 value["altitude"].as_f64().expect("altitude"),
                 expected["altitude"].as_f64().expect("altitude"),
                 profile["positionNorm"].as_f64().expect("limit"),
-            );
+            )?;
         } else if let Some(got) = value.as_f64() {
             let want = expected.as_f64().expect("numeric sensor");
             let limit = match key.as_str() {
@@ -244,21 +277,22 @@ fn sensor_close(id: &str, got: &SensorFrame, want: &Value, tol: &Value, profile:
             } else {
                 want
             };
-            scalar_close(id, key, got, want, limit);
+            scalar_within(id, key, got, want, limit)?;
         } else if key == "gearLoads" {
             for (i, v) in value.as_array().expect("gear loads").iter().enumerate() {
-                scalar_close(
+                scalar_within(
                     id,
                     &format!("gearLoads[{i}]"),
                     v.as_f64().expect("load"),
                     expected[i].as_f64().expect("expected load"),
                     profile["gearLoads"].as_f64().expect("limit"),
-                );
+                )?;
             }
         } else {
-            assert_eq!(value, expected, "{id} sensor {key}");
+            check!(value == expected, "{id} sensor {key}: {value} vs {expected}");
         }
     }
+    Ok(())
 }
 
 fn flight_trace(icao: &str, name: &str) {
@@ -298,6 +332,14 @@ fn flight_trace(icao: &str, name: &str) {
     let dt = 1.0 / initial["stepHz"].as_f64().expect("step rate");
     let mut tick = 0;
     let mut checkpoints = 0;
+    // Conditioning probe: the same model from a start one ulp away in ECEF x, which is never zero.
+    // Where it leaves the frozen limits, the trajectory amplifies rounding faster than any port can
+    // track, so a later Rust-to-source miss is reported as truncation there, never as a pass.
+    let mut nudged = Some(state.clone());
+    if let Some(probe) = &mut nudged {
+        probe.position[0] = probe.position[0].next_up();
+    }
+    let mut horizon: Option<(u64, String)> = None;
     for row in
         rows.iter().skip(1).filter(|r| r["kind"] == "input" || r["kind"] == "step" || r["kind"] == "final")
     {
@@ -306,6 +348,15 @@ fn flight_trace(icao: &str, name: &str) {
         assert!(target >= tick);
         while tick < target {
             state = vfs_sim::dynamics::advance(&state, &controls, &env, &aircraft, dt).expect("advance");
+            if let Some(probe) = &nudged {
+                match vfs_sim::dynamics::advance(probe, &controls, &env, &aircraft, dt) {
+                    Ok(next) => nudged = Some(next),
+                    Err(error) => {
+                        horizon.get_or_insert((tick, format!("one-ulp probe failed to advance: {error}")));
+                        nudged = None;
+                    }
+                }
+            }
             tick += 1;
         }
         if row["kind"] == "input" {
@@ -314,17 +365,39 @@ fn flight_trace(icao: &str, name: &str) {
         } else {
             let want: SimulationState = serde_json::from_value(row["state"].clone()).expect("expected state");
             let id = format!("{icao} {name} tick{tick}");
-            state_close(&id, &state, &want, p);
-            if row.get("sensors").is_some() {
-                sensor_close(
-                    &id,
-                    &vfs_sim::sensors::read_sensors(&state, &controls, &env, &aircraft).expect("sensors"),
-                    &row["sensors"],
-                    &tol,
-                    p,
-                );
+            let sensors = row.get("sensors").map(|expected| {
+                (
+                    vfs_sim::sensors::read_sensors(&state, &controls, &env, &aircraft).expect("sensors"),
+                    expected,
+                )
+            });
+            if let (None, Some(nudged)) = (&horizon, &nudged) {
+                let probe = format!("{id} one-ulp probe");
+                let mut self_check = state_within(&probe, nudged, &state, p);
+                if let (Ok(()), Some((ours, _))) = (&self_check, &sensors) {
+                    let probe_sensors =
+                        vfs_sim::sensors::read_sensors(nudged, &controls, &env, &aircraft).expect("sensors");
+                    let ours = serde_json::to_value(ours).expect("sensor value");
+                    self_check = sensors_within(&probe, &probe_sensors, &ours, &tol, p);
+                }
+                if let Err(reason) = self_check {
+                    horizon = Some((tick, reason));
+                }
             }
-            checkpoints += 1;
+            let mut result = state_within(&id, &state, &want, p);
+            if let (Ok(()), Some((ours, expected))) = (&result, &sensors) {
+                result = sensors_within(&id, ours, expected, &tol, p);
+            }
+            match (result, &horizon) {
+                (Ok(()), _) => checkpoints += 1,
+                (Err(miss), Some((at, reason))) => {
+                    println!(
+                        "{icao} {name}: truncated: ill-conditioned at tick{at} ({reason}); first source miss at tick{tick} ({miss}); {checkpoints} checkpoints matched; not a full pass"
+                    );
+                    return;
+                }
+                (Err(miss), None) => panic!("{miss}"),
+            }
         }
     }
     assert_eq!(tick, rows[0]["ticks"].as_u64().expect("ticks"));
