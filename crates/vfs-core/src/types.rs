@@ -216,6 +216,7 @@ pub struct Atmosphere {
     pub temperature: f64,
     pub density: f64,
     pub sound_speed: f64,
+    pub viscosity: f64,
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -334,5 +335,6 @@ pub struct SimulationSnapshot {
     pub paused: bool,
     pub sequence: u64,
     pub step_cost: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context: Option<FlightContext>,
 }
