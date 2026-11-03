@@ -33,6 +33,8 @@ struct CaptureLog {
     tick: u32,
     references: BTreeMap<(String, String, u8), TerrainReference>,
     unavailable: Option<UnavailableTerrain>,
+    unidentified: Option<UnavailableTerrain>,
+    changed: Option<UnavailableTerrain>,
 }
 fn guard(log: &Mutex<CaptureLog>) -> MutexGuard<'_, CaptureLog> {
     log.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -43,23 +45,41 @@ struct RecordingTerrain {
     log: Arc<Mutex<CaptureLog>>,
 }
 impl TerrainSampler for RecordingTerrain {
+    fn replay_identity(&self, lat: f64, lon: f64) -> Option<String> {
+        self.source.replay_identity(lat, lon)
+    }
     fn sample(&self, lat: f64, lon: f64) -> TerrainSample {
         let sample = self.source.sample(lat, lon);
         let resident = self.source.ready(lat, lon) && sample.quality != TerrainQuality::Stale;
+        let content_identity = self.source.replay_identity(lat, lon);
         let mut log = guard(&self.log);
         if log.tick <= MAX_TICKS {
             if !resident && log.unavailable.is_none() {
                 log.unavailable =
                     Some(UnavailableTerrain { tick: log.tick, tile_key: sample.tile_key.clone() });
             }
+            if content_identity.is_none() && log.unidentified.is_none() {
+                log.unidentified =
+                    Some(UnavailableTerrain { tick: log.tick, tile_key: sample.tile_key.clone() });
+            }
             let reference = TerrainReference {
                 tile_key: sample.tile_key.clone(),
                 patch_hash: sample.patch_hash.clone(),
+                content_identity: content_identity.unwrap_or_default(),
                 quality: sample.quality,
                 latitude: lat,
                 longitude: lon,
             };
             if log.references.len() <= 65536 {
+                if log
+                    .references
+                    .get(&reference.identity())
+                    .is_some_and(|old| old.content_identity != reference.content_identity)
+                    && log.changed.is_none()
+                {
+                    log.changed =
+                        Some(UnavailableTerrain { tick: log.tick, tile_key: sample.tile_key.clone() });
+                }
                 log.references.entry(reference.identity()).or_insert(reference);
             }
         }
@@ -286,6 +306,15 @@ impl SimulationEngine {
         }
         self.snapshot()
     }
+    /// Replace a complete immutable surface between ticks. Existing snapshots stay pinned.
+    /// A change to already-used content invalidates capture instead of silently changing replay.
+    pub fn publish_terrain_snapshot(&mut self, terrain: Arc<dyn TerrainSampler>) {
+        self.terrain = terrain.clone();
+        let surface: Arc<dyn TerrainSampler> =
+            Arc::new(RecordingTerrain { source: terrain, log: self.capture.clone() });
+        self.environment.terrain = surface.clone();
+        self.recording_surface = surface;
+    }
     pub fn recording(&self) -> Result<Recording, SimError> {
         if self.initial_utc.to_bits() != self.environment.utc.to_bits()
             || self.initial_seed != self.environment.turbulence_seed
@@ -300,6 +329,18 @@ impl SimulationEngine {
         let log = guard(&self.capture);
         if let Some(issue) = &log.unavailable {
             return Err(SimError::RecordingTerrainUnavailable {
+                tick: issue.tick,
+                tile_key: issue.tile_key.clone(),
+            });
+        }
+        if let Some(issue) = &log.unidentified {
+            return Err(SimError::RecordingTerrainUnidentified {
+                tick: issue.tick,
+                tile_key: issue.tile_key.clone(),
+            });
+        }
+        if let Some(issue) = &log.changed {
+            return Err(SimError::RecordingTerrainChanged {
                 tick: issue.tick,
                 tile_key: issue.tile_key.clone(),
             });

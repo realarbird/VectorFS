@@ -1,0 +1,16 @@
+use thiserror::Error;
+#[derive(Debug, Error)]
+pub enum WorldError {
+    #[error("invalid geoid grid: {0}")]
+    Geoid(&'static str),
+    #[error("invalid terrain tile: {0}")]
+    Tile(&'static str),
+    #[error("invalid runway: {0}")]
+    Runway(&'static str),
+    #[error(transparent)]
+    Png(#[from] png::DecodingError),
+    #[error(transparent)]
+    Json(#[from] serde_json::Error),
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
+}

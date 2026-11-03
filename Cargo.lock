@@ -2244,7 +2244,14 @@ dependencies = [
 name = "vfs-world"
 version = "0.2.0"
 dependencies = [
+ "flate2",
+ "png",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
  "vfs-core",
+ "vfs-sim",
 ]
 
 [[package]]

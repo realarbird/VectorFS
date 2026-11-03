@@ -1,4 +1,5 @@
 //! Explicit analytic test range, independent of streamed scenery.
+use sha2::{Digest, Sha256};
 use vfs_core::{geodesy::*, math::*, types::*};
 #[derive(Debug, Clone)]
 pub struct AnalyticTerrain {
@@ -25,6 +26,23 @@ impl AnalyticTerrain {
     }
 }
 impl TerrainSampler for AnalyticTerrain {
+    fn replay_identity(&self, _lat: f64, _lon: f64) -> Option<String> {
+        let mut digest = Sha256::new();
+        digest.update(b"vectorfs-analytic-surface-v1");
+        for value in [
+            self.latitude,
+            self.longitude,
+            self.elevation,
+            self.slope_north,
+            self.slope_east,
+            self.origin[0],
+            self.origin[1],
+            self.origin[2],
+        ] {
+            digest.update(value.to_bits().to_le_bytes());
+        }
+        Some(format!("{:x}", digest.finalize()))
+    }
     fn geoid(&self, _lat: f64, _lon: f64) -> f64 {
         0.0
     }

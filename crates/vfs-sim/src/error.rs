@@ -16,6 +16,12 @@ pub enum SimError {
     InvalidRecording(&'static str),
     #[error("recording is not replayable: terrain {tile_key} was unavailable at tick {tick}")]
     RecordingTerrainUnavailable { tick: u32, tile_key: String },
+    #[error(
+        "recording is not replayable: terrain {tile_key} had no complete content identity at tick {tick}"
+    )]
+    RecordingTerrainUnidentified { tick: u32, tile_key: String },
+    #[error("recording is not replayable: terrain {tile_key} changed content at tick {tick}")]
+    RecordingTerrainChanged { tick: u32, tile_key: String },
     #[error(transparent)]
     Json(#[from] serde_json::Error),
 }

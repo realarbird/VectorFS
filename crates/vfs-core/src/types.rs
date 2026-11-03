@@ -170,6 +170,12 @@ pub trait TerrainSampler: std::fmt::Debug + Send + Sync {
     fn sample(&self, lat: f64, lon: f64) -> TerrainSample;
     fn geoid(&self, lat: f64, lon: f64) -> f64;
     fn ready(&self, lat: f64, lon: f64) -> bool;
+    /// Stable SHA-256 hex identity covering every datum that can influence this sample.
+    /// Implementations must be immutable for a complete simulation tick. None means
+    /// exact replay cannot be promised for this point or its interpolation neighbours.
+    fn replay_identity(&self, _lat: f64, _lon: f64) -> Option<String> {
+        None
+    }
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Copy)]
 #[serde(rename_all = "camelCase")]

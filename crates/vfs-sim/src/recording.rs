@@ -6,6 +6,7 @@ use serde_json::{Map, Number, Value};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
+pub const PHYSICS_MODEL_ID: &str = "vectorfs-native-m1-rk4-bristle-v1";
 pub const MAX_TICKS: u32 = 120 * 3600;
 const MAX_BODY: usize = 64 * 1024 * 1024;
 const MAX_HEADER: usize = 16 * 1024;
@@ -16,6 +17,7 @@ const MAGIC: &[u8] = b"VECTORFS-RECORDING\n";
 pub struct TerrainReference {
     pub tile_key: String,
     pub patch_hash: String,
+    pub content_identity: String,
     pub quality: TerrainQuality,
     /// A deterministic lookup probe, not part of the distinct surface identity.
     pub latitude: f64,
@@ -33,6 +35,8 @@ impl TerrainReference {
         sample.tile_key == self.tile_key
             && sample.patch_hash == self.patch_hash
             && sample.quality == self.quality
+            && terrain.replay_identity(self.latitude, self.longitude).as_deref()
+                == Some(self.content_identity.as_str())
     }
 }
 fn quality_code(q: TerrainQuality) -> u8 {
@@ -65,6 +69,7 @@ pub struct RecordingBody {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RecordingHeader {
     pub version: u32,
+    pub physics_model: String,
     pub tick_rate: u32,
     pub physics_dt_bits: String,
     pub aircraft_digest: String,
@@ -107,7 +112,7 @@ fn canonical_digest(value: &impl Serialize) -> Result<String, SimError> {
     Ok(digest(&bytes))
 }
 fn terrain_digest(references: &[TerrainReference]) -> Result<String, SimError> {
-    let identities: Vec<_> = references.iter().map(TerrainReference::identity).collect();
+    let identities: Vec<_> = references.iter().map(|r| (r.identity(), r.content_identity.as_str())).collect();
     canonical_digest(&identities)
 }
 impl Recording {
@@ -123,6 +128,7 @@ impl Recording {
         let recording = Self {
             header: RecordingHeader {
                 version: 2,
+                physics_model: PHYSICS_MODEL_ID.to_owned(),
                 tick_rate: 120,
                 physics_dt_bits: bits(PHYSICS_DT),
                 aircraft_digest: definition_hash(aircraft)?,
@@ -141,7 +147,8 @@ impl Recording {
     /// Validate every field before the caller replaces any running simulation state.
     pub fn validate(&self, aircraft: &AircraftDefinition) -> Result<(), SimError> {
         let h = &self.header;
-        if h.version != 2
+        if h.physics_model != PHYSICS_MODEL_ID
+            || h.version != 2
             || h.tick_rate != 120
             || from_bits(&h.physics_dt_bits)?.to_bits() != PHYSICS_DT.to_bits()
             || h.ticks > MAX_TICKS
@@ -168,6 +175,8 @@ impl Recording {
                 || reference.tile_key.is_empty()
                 || reference.tile_key.len() > 512
                 || reference.patch_hash.len() > 512
+                || reference.content_identity.len() != 64
+                || !reference.content_identity.bytes().all(|v| v.is_ascii_hexdigit())
                 || reference.quality == TerrainQuality::Stale
             {
                 return Err(SimError::InvalidRecording("unavailable or invalid terrain reference"));

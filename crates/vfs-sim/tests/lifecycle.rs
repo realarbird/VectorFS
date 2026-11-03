@@ -23,6 +23,9 @@ impl SwitchableTerrain {
     }
 }
 impl TerrainSampler for SwitchableTerrain {
+    fn replay_identity(&self, lat: f64, lon: f64) -> Option<String> {
+        self.surface.replay_identity(lat, lon)
+    }
     fn sample(&self, lat: f64, lon: f64) -> TerrainSample {
         let mut sample = self.surface.sample(lat, lon);
         if !self.ready(lat, lon) {
@@ -206,4 +209,85 @@ fn changed_capture_inputs_cannot_claim_exact_replay() {
     source.environment.terrain = Arc::new(AnalyticTerrain::new(40.0 * DEG, -75.0 * DEG, 1.0));
     assert!(source.step().is_err());
     assert_eq!(bits(&source.state), before, "terrain-service replacement rejects before advancing");
+}
+
+#[derive(Debug)]
+struct DataTerrain {
+    base: AnalyticTerrain,
+    revision: u8,
+    identified: bool,
+}
+impl TerrainSampler for DataTerrain {
+    fn sample(&self, lat: f64, lon: f64) -> TerrainSample {
+        let mut s = self.base.sample(lat, lon);
+        s.height_msl += f64::from(self.revision);
+        s.height_ellipsoid += f64::from(self.revision);
+        s
+    }
+    fn ready(&self, _lat: f64, _lon: f64) -> bool {
+        true
+    }
+    fn geoid(&self, lat: f64, lon: f64) -> f64 {
+        self.base.geoid(lat, lon)
+    }
+    fn replay_identity(&self, lat: f64, lon: f64) -> Option<String> {
+        use sha2::{Digest, Sha256};
+        if !self.identified {
+            return None;
+        }
+        let mut hash = Sha256::new();
+        hash.update(self.base.replay_identity(lat, lon)?);
+        hash.update([self.revision]);
+        Some(format!("{:x}", hash.finalize()))
+    }
+}
+fn data_terrain(revision: u8, identified: bool) -> Arc<DataTerrain> {
+    Arc::new(DataTerrain { base: AnalyticTerrain::new(40.0 * DEG, -75.0 * DEG, 0.0), revision, identified })
+}
+#[test]
+fn replay_rejects_changed_raster_content_under_the_same_source_tuple() {
+    let (mut source, _) = engine(1000.0);
+    source.publish_terrain_snapshot(data_terrain(0, true));
+    for _ in 0..10 {
+        source.step().expect("step");
+    }
+    let record = source.recording().expect("record");
+    let expected = source.state.clone();
+    let (mut target, _) = engine(2000.0);
+    let mut replay = target.begin_replay(record).expect("begin");
+    target.publish_terrain_snapshot(data_terrain(1, true));
+    let before = bits(&target.state);
+    assert!(matches!(
+        replay.advance(&mut target, 10).expect("wait"),
+        ReplayProgress::WaitingForTerrain { tick: 0, .. }
+    ));
+    assert_eq!(before, bits(&target.state));
+    assert_eq!(replay.tick(), 0);
+    target.publish_terrain_snapshot(data_terrain(0, true));
+    assert!(matches!(replay.advance(&mut target, 10).expect("resume"), ReplayProgress::Complete(_)));
+    assert_eq!(bits(&target.state), bits(&expected));
+}
+#[test]
+fn recording_requires_a_stable_complete_content_identity() {
+    let (mut source, _) = engine(1000.0);
+    source.publish_terrain_snapshot(data_terrain(0, false));
+    source.step().expect("step");
+    assert!(matches!(source.recording(), Err(SimError::RecordingTerrainUnidentified { tick: 0, .. })));
+    let (mut source, _) = engine(1000.0);
+    source.publish_terrain_snapshot(data_terrain(0, true));
+    source.step().expect("step");
+    source.publish_terrain_snapshot(data_terrain(1, true));
+    source.step().expect("step");
+    assert!(matches!(source.recording(), Err(SimError::RecordingTerrainChanged { tick: 1, .. })));
+}
+#[test]
+fn physics_model_identifier_is_checked_before_replacing_state() {
+    let (mut source, _) = engine(1000.0);
+    source.step().expect("step");
+    let mut record = source.recording().expect("record");
+    record.header.physics_model.push_str("-different");
+    let (mut target, _) = engine(2000.0);
+    let before = bits(&target.state);
+    assert!(target.begin_replay(record).is_err());
+    assert_eq!(before, bits(&target.state));
 }

@@ -38,14 +38,15 @@ mountain data. The explicit `golden-compat` feature exposes
 always use the native band. It is not enabled by the application.
 
 Terrain must be published through the existing sampler. Replacing the sampler
-on a running engine is rejected before a tick advances. Start a new engine when
-changing the terrain service or aircraft definition.
+on a running engine is rejected before a tick advances. Publish a complete immutable surface with `publish_terrain_snapshot()` only between
+ticks. Direct replacement of the sampler is rejected. Start a new engine for a
+different aircraft definition.
 
 ## Recording v2
 
 `recording()` returns a validated recording. Its small first JSON line after
 `VECTORFS-RECORDING\n` contains version, tick rate, exact timestep/UTC hex bits,
-seed, duration, and SHA-256 aircraft, terrain-set and body identifiers. These
+seed, duration, physics-model identifier, and SHA-256 aircraft, terrain-set and body identifiers. These
 detect incompatibility and corruption; they do not authenticate the file.
 
 The body is a compact canonical typed tree: sorted UTF-8 object keys, bounded
@@ -56,12 +57,15 @@ data, invalid controls/weather/AP/state, malformed event order, and digest
 mismatches before replacing running state. Maximum duration is one hour.
 
 A recording stores changed pilot/weather/AP events and a distinct, sorted set
-of (tile key, patch hash, quality) identities with representative lookup probes.
+of (tile key, patch hash, quality) identities with representative lookup probes
+and explicit SHA-256 surface content identities.
 Every lookup, including intermediate contact evaluations, contributes to this
 set. If unavailable terrain was used, flight may continue at altitude, but
 finalization returns `RecordingTerrainUnavailable { tick, tile_key }`. UTC,
 seed and aircraft remain fixed during a capture; changing one invalidates that
-capture rather than claiming an exact replay.
+capture rather than claiming an exact replay. A missing complete content identity
+or changed content under the same source tuple also invalidates capture with
+a typed first-tick/tile reason.
 
 `begin_replay(recording)` validates the entire input, resets the engine and
 returns a `ReplaySession`. Call `advance(&mut engine, tick_budget)` from the
