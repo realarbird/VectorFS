@@ -57,6 +57,19 @@ pub trait GeometryPass {
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>);
 }
 
+/// A display-space layer drawn after tone mapping, such as the UI. `target` is the sRGB output the
+/// frame was tone mapped into, `size` its pixel size. Record into `encoder` and composite over what
+/// is already there; vello-style renderers draw into their own texture and blend it on.
+pub trait OverlayPass {
+    fn draw(
+        &mut self,
+        gpu: &Gpu,
+        encoder: &mut wgpu::CommandEncoder,
+        target: &wgpu::TextureView,
+        size: (u32, u32),
+    );
+}
+
 /// Colour targets every geometry pipeline writes, in attachment order.
 pub fn gbuffer_targets() -> [Option<wgpu::ColorTargetState>; 3] {
     [Some(GBUFFER_ALBEDO.into()), Some(GBUFFER_NORMAL.into()), Some(GBUFFER_MOTION.into())]

@@ -49,6 +49,15 @@ impl Capture {
         self.renderer.add_pass(Box::new(ground));
     }
 
+    /// The device, for building geometry passes and overlays that share this capture's renderer.
+    pub fn gpu(&self) -> &Gpu {
+        &self.gpu
+    }
+
+    pub fn renderer_mut(&mut self) -> &mut Renderer {
+        &mut self.renderer
+    }
+
     pub fn adapter(&self) -> String {
         let info = self.gpu.adapter.get_info();
         format!("{} ({:?}, {:?})", info.name, info.backend, info.device_type)

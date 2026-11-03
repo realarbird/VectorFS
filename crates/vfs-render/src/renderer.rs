@@ -9,7 +9,7 @@ use crate::atmosphere::{
     Atmosphere, bind_group, linear_sampler, pipeline_layout, sampler_entry, texture_entry, texture_entry_dim,
     uniform_entry,
 };
-use crate::frame::{FrameView, GeometryPass, Targets, VIEW_WGSL, ViewUniform};
+use crate::frame::{FrameView, GeometryPass, OverlayPass, Targets, VIEW_WGSL, ViewUniform};
 use crate::gpu::Gpu;
 
 const ATMOSPHERE: &str = include_str!("shaders/atmosphere.wgsl");
@@ -48,6 +48,7 @@ pub struct Renderer {
     tonemap_layout: wgpu::BindGroupLayout,
     tonemap_group: wgpu::BindGroup,
     passes: Vec<Box<dyn GeometryPass>>,
+    overlays: Vec<Box<dyn OverlayPass>>,
     previous: Option<(DVec3, Mat4)>,
     frame: u64,
 }
@@ -162,6 +163,7 @@ impl Renderer {
             tonemap_layout,
             tonemap_group,
             passes: Vec::new(),
+            overlays: Vec::new(),
             previous: None,
             frame: 0,
         }
@@ -170,6 +172,10 @@ impl Renderer {
     /// Layout of the view bind group, which every geometry pipeline binds at group 0.
     pub fn view_layout(&self) -> &wgpu::BindGroupLayout {
         &self.view_layout
+    }
+
+    pub fn add_overlay(&mut self, overlay: Box<dyn OverlayPass>) {
+        self.overlays.push(overlay);
     }
 
     pub fn add_pass(&mut self, pass: Box<dyn GeometryPass>) {
@@ -270,6 +276,10 @@ impl Renderer {
             &[&self.lighting_inputs, &self.lighting_targets],
         );
         draw_fullscreen(&mut encoder, "tonemap", output, &self.tonemap_pipeline, &[&self.tonemap_group]);
+        let size = (self.targets.width, self.targets.height);
+        for overlay in &mut self.overlays {
+            overlay.draw(gpu, &mut encoder, output, size);
+        }
         gpu.queue.submit([encoder.finish()]);
         self.frame += 1;
     }

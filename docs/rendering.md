@@ -34,3 +34,7 @@ Use `gbuffer_targets()` and `depth_state()` when building pipelines, and `Render
 
 - `vectorfs --smoke` clears and reads back a frame, then renders midday and sunset shots and checks the zenith is blue, the ground is lit and far less blue than the sky, and the sunset horizon is warm. Windows CI runs it on the software DX12 adapter.
 - `vectorfs --capture-sky DIR` writes eight fixed 1280×720 shots, from 2 km at midday to 40 km in the stratosphere.
+
+## Overlays
+
+`OverlayPass` layers draw after tone mapping, in display space, onto the sRGB output. The UI (`vfs-ui`) and detached instrument views use it. Register them with `Renderer::add_overlay`.
