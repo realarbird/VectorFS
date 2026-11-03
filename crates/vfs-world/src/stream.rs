@@ -3,6 +3,7 @@
 //! Callers replace the wanted list every frame, so stale requests never reach the network.
 mod cache;
 
+use crate::airports::Airport;
 use crate::error::WorldError;
 use crate::surface::{SurfaceSnapshot, WorldTerrain};
 use crate::tiles::{CONTACT_ZOOM, TerrainTile, TileKey};
@@ -274,6 +275,15 @@ impl ElevationStream {
         self.terrain.clone()
     }
 
+    /// Replaces the active airport's runway patches and immediately publishes the new surface.
+    /// The terrain handle, resident DEM tiles and in-flight fetches are retained. Pinned readers
+    /// keep the previous airport until they take another snapshot. Invalid runways publish nothing.
+    pub fn set_airport(&mut self, airport: &Airport) -> Result<(), WorldError> {
+        self.working.set_runways(&airport.runways)?;
+        self.terrain.publish(self.working.clone());
+        Ok(())
+    }
+
     /// Asks for these tiles, most wanted first, and returns how many are still to come. Keys deeper
     /// than the contact zoom ask for their ancestor at the contact zoom; resident and backed-off
     /// tiles are skipped.
@@ -321,4 +331,165 @@ pub fn ancestor(key: TileKey, zoom: u8) -> TileKey {
     }
     let shift = key.z - zoom;
     TileKey { z: zoom, x: key.x >> shift, y: key.y >> shift }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::airports::{Runway, find_airport};
+    use crate::geoid::Geoid;
+    use crate::surface::HeldSurface;
+    use crate::tiles::TILE_SIZE;
+    use std::path::Path;
+    use vfs_core::types::{TerrainSampler, TerrainSurface};
+
+    type Arrival = (TileKey, Result<TerrainTile, WorldError>);
+
+    fn surface() -> SurfaceSnapshot {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../public/assets/geoid-egm96-15.pgm");
+        let geoid = Geoid::parse_pgm(&std::fs::read(path).unwrap()).unwrap();
+        let mut surface = SurfaceSnapshot::new(Arc::new(geoid));
+        surface.insert_tile(Arc::new(tile(TileKey::new(0, 0, 0).unwrap(), 100.0))).unwrap();
+        surface
+    }
+
+    fn tile(key: TileKey, height: f32) -> TerrainTile {
+        TerrainTile::from_heights(key, vec![height; TILE_SIZE * TILE_SIZE]).unwrap()
+    }
+
+    fn with_airport(mut surface: SurfaceSnapshot, airport: &Airport) -> SurfaceSnapshot {
+        for runway in &airport.runways {
+            surface.patch_runway(runway).unwrap();
+        }
+        surface
+    }
+
+    /// Feed completed worker results deterministically, without network requests or worker timing.
+    fn stream(initial: SurfaceSnapshot) -> (ElevationStream, Sender<Arrival>) {
+        let (send, results) = channel();
+        let shared = Arc::new(Shared {
+            queue: Mutex::new(Queue { wanted: Vec::new(), in_flight: HashSet::new(), shutdown: false }),
+            ready: Condvar::new(),
+        });
+        let terrain = Arc::new(WorldTerrain::new(initial.clone()));
+        (
+            ElevationStream {
+                fetcher: Fetcher { shared, results },
+                working: initial,
+                terrain,
+                backoff: Backoff::default(),
+            },
+            send,
+        )
+    }
+
+    fn runway_samples_match(actual: &SurfaceSnapshot, expected: &SurfaceSnapshot, runways: &[Runway]) {
+        for runway in runways {
+            for t in [0.0, 0.5, 1.0] {
+                let lat = runway.lat + (runway.end_lat - runway.lat) * t;
+                let lon = runway.lon + (runway.end_lon - runway.lon) * t;
+                assert_eq!(actual.sample(lat, lon), expected.sample(lat, lon), "runway {} at {t}", runway.id);
+                assert_eq!(actual.sample(lat, lon).surface, TerrainSurface::Asphalt);
+            }
+        }
+    }
+
+    #[test]
+    fn airport_switch_preserves_tiles_stream_and_pinned_readers() {
+        let old_airport = find_airport("KJAC").unwrap();
+        let new_airport = find_airport("KBOS").unwrap();
+        let base = surface();
+        let expected = with_airport(base.clone(), &new_airport);
+        let (mut stream, _send) = stream(with_airport(base, &old_airport));
+        let terrain = stream.terrain();
+        let before = terrain.snapshot();
+        let old_runway = &old_airport.runways[0];
+        let old_sample = before.sample(old_runway.lat, old_runway.lon);
+        let pending = TileKey::new(14, 10, 10).unwrap();
+        stream.fetcher.want(vec![(pending, 7.0)]);
+        stream.backoff.failed(pending);
+        let retry = stream.backoff.failures[&pending];
+        let in_flight = TileKey::new(14, 11, 10).unwrap();
+        stream.fetcher.shared.queue.lock().unwrap().in_flight.insert(in_flight);
+
+        stream.set_airport(&new_airport).unwrap();
+        let after = terrain.snapshot();
+        assert!(Arc::ptr_eq(&terrain, &stream.terrain()));
+        assert_eq!(after.revision, before.revision.wrapping_add(1));
+        assert_ne!(after.patch_hash(), before.patch_hash());
+        assert_eq!(after.patch_hash(), expected.patch_hash());
+        assert_eq!(after.tiles().len(), before.tiles().len());
+        for (key, tile) in before.tiles() {
+            assert!(Arc::ptr_eq(tile, &after.tiles()[key]), "DEM raster {} was replaced", key.name());
+        }
+        assert_eq!(before.sample(old_runway.lat, old_runway.lon), old_sample);
+        assert_eq!(after.sample(old_runway.lat, old_runway.lon).height_msl, 100.0);
+        runway_samples_match(&after, &expected, &new_airport.runways);
+        assert_eq!(stream.fetcher.shared.queue.lock().unwrap().wanted, vec![(pending, 7.0)]);
+        assert_eq!(stream.backoff.failures[&pending], retry);
+        assert!(stream.fetcher.in_flight(in_flight));
+        assert!(!stream.pump(), "an airport switch needs no later arrival to publish");
+        assert!(Arc::ptr_eq(&after, &terrain.snapshot()));
+    }
+
+    #[test]
+    fn invalid_airport_leaves_working_and_published_surface_unchanged() {
+        let old_airport = find_airport("KJAC").unwrap();
+        let (mut stream, _send) = stream(with_airport(surface(), &old_airport));
+        let before = stream.terrain().snapshot();
+        let mut invalid = find_airport("KBOS").unwrap();
+        // Fail after a valid patch has been staged, to catch partial replacement.
+        invalid.runways[1].width = f64::NAN;
+        assert!(stream.set_airport(&invalid).is_err());
+        assert!(Arc::ptr_eq(&before, &stream.terrain().snapshot()));
+        assert_eq!(stream.working.revision, before.revision);
+        assert_eq!(stream.working.patch_hash(), before.patch_hash());
+        runway_samples_match(&stream.working, &before, &old_airport.runways);
+    }
+
+    #[test]
+    fn empty_airport_clears_patches_and_preserves_held_data() {
+        let airport = find_airport("KJAC").unwrap();
+        let mut initial = surface();
+        initial.remove_tile(TileKey::new(0, 0, 0).unwrap());
+        initial.set_fallback(Some(HeldSurface { height_msl: 1234.0, tile_key: "held".into() })).unwrap();
+        initial = with_airport(initial, &airport);
+        let (mut stream, _send) = stream(initial);
+        let before = stream.terrain().snapshot();
+        let empty = Airport { runways: Vec::new(), ..airport.clone() };
+        stream.set_airport(&empty).unwrap();
+        let after = stream.terrain().snapshot();
+        assert_eq!(after.revision, before.revision.wrapping_add(1));
+        assert_eq!(after.patch_hash(), "");
+        assert!(after.tiles().is_empty());
+        for runway in &airport.runways {
+            assert_eq!(after.resolved_msl(runway.lat, runway.lon, CONTACT_ZOOM), None);
+            assert_eq!(after.sample(runway.lat, runway.lon).height_msl, 1234.0);
+            assert_eq!(after.sample(runway.lat, runway.lon).tile_key, "held");
+            assert!(before.resolved_msl(runway.lat, runway.lon, CONTACT_ZOOM).is_some());
+        }
+    }
+
+    #[test]
+    fn tile_arrival_after_switch_cannot_restore_previous_airport_patches() {
+        let old_airport = find_airport("KJAC").unwrap();
+        let new_airport = find_airport("KBOS").unwrap();
+        let base = surface();
+        let expected = with_airport(base.clone(), &new_airport);
+        let (mut stream, send) = stream(with_airport(base, &old_airport));
+        stream.set_airport(&new_airport).unwrap();
+        let switched = stream.terrain().snapshot();
+        let old_runway = &old_airport.runways[0];
+        let key = TileKey::at(old_runway.lat, old_runway.lon, CONTACT_ZOOM).unwrap();
+        send.send((key, Ok(tile(key, 321.0)))).unwrap();
+        assert!(stream.pump());
+        let after = stream.terrain().snapshot();
+        assert_eq!(after.revision, switched.revision.wrapping_add(1));
+        assert_eq!(after.patch_hash(), switched.patch_hash());
+        assert_eq!(after.sample(old_runway.lat, old_runway.lon).height_msl, 321.0);
+        assert_eq!(switched.sample(old_runway.lat, old_runway.lon).height_msl, 100.0);
+        let root = TileKey::new(0, 0, 0).unwrap();
+        assert!(Arc::ptr_eq(&after.tiles()[&root], &switched.tiles()[&root]));
+        runway_samples_match(&after, &expected, &new_airport.runways);
+    }
 }
