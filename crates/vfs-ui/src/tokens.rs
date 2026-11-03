@@ -15,6 +15,9 @@ use vello::peniko::Color;
 /// Primary menu / sheet background (`#f2efe6`).
 pub const PAPER_0: Color = Color::from_rgb8(0xF2, 0xEF, 0xE6);
 
+/// Raised interactive controls, active cards, inputs, and chart callouts (`#faf8f2`).
+pub const PAPER_RAISED: Color = Color::from_rgb8(0xFA, 0xF8, 0xF2);
+
 /// Inset cells, table headers, input wells (`#e7e2d5`).
 pub const PAPER_1: Color = Color::from_rgb8(0xE7, 0xE2, 0xD5);
 
@@ -62,6 +65,9 @@ pub const KBD_DARK_BG: Color = Color::from_rgb8(0x1A, 0x1F, 0x23);
 /// Primary ink on paper (`#171a1c`).
 pub const INK_0: Color = Color::from_rgb8(0x17, 0x1A, 0x1C);
 
+/// Hovered primary ink CTA fill (`#2b3238`).
+pub const INK_HOVER: Color = Color::from_rgb8(0x2B, 0x32, 0x38);
+
 /// Secondary label ink on paper (`#3e4449`).
 pub const INK_1: Color = Color::from_rgb8(0x3E, 0x44, 0x49);
 
@@ -90,8 +96,44 @@ pub const SIGN_YELLOW_INK: Color = Color::from_rgb8(0x14, 0x18, 0x1B);
 /// VFR sectional aeronautical blue (`#1d3c58`).
 pub const CHART_NAVY: Color = Color::from_rgb8(0x1D, 0x3C, 0x58);
 
+/// VFR sectional towered airport / Class D / VOR blue (`#1f4f8f`).
+pub const CHART_BLUE: Color = Color::from_rgb8(0x1F, 0x4F, 0x8F);
+
 /// VFR airspace / course line magenta (`#7a2848`).
 pub const CHART_MAGENTA: Color = Color::from_rgb8(0x7A, 0x28, 0x48);
+
+/// VFR sectional lakes & rivers fill (`#bcd8e2`).
+pub const CHART_WATER: Color = Color::from_rgb8(0xBC, 0xD8, 0xE2);
+
+/// VFR sectional hydrography shoreline stroke (`#4b81a1`).
+pub const CHART_SHORE: Color = Color::from_rgb8(0x4B, 0x81, 0xA1);
+
+/// VFR sectional valley highway reference stroke (`#b8563b`).
+pub const CHART_ROAD: Color = Color::from_rgb8(0xB8, 0x56, 0x3B);
+
+/// Hypsometric elevation band 0 (`< 6,500 ft MSL` valley floor, `#e3ead0`).
+pub const TERRAIN_0: Color = Color::from_rgb8(0xE3, 0xEA, 0xD0);
+
+/// Hypsometric elevation band 1 (`6,500 - 8,000 ft MSL`, `#ebe6c4`).
+pub const TERRAIN_1: Color = Color::from_rgb8(0xEB, 0xE6, 0xC4);
+
+/// Hypsometric elevation band 2 (`8,000 - 9,500 ft MSL`, `#e8dab0`).
+pub const TERRAIN_2: Color = Color::from_rgb8(0xE8, 0xDA, 0xB0);
+
+/// Hypsometric elevation band 3 (`9,500 - 11,000 ft MSL`, `#dfc898`).
+pub const TERRAIN_3: Color = Color::from_rgb8(0xDF, 0xC8, 0x98);
+
+/// Hypsometric elevation band 4 (`11,000 - 12,500 ft MSL`, `#d2b480`).
+pub const TERRAIN_4: Color = Color::from_rgb8(0xD2, 0xB4, 0x80);
+
+/// Hypsometric elevation band 5 (`> 12,500 ft MSL` Teton crest, `#c19e6b`).
+pub const TERRAIN_5: Color = Color::from_rgb8(0xC1, 0x9E, 0x6B);
+
+/// Index contour lines between hypsometric bands (`#aa8e5f`).
+pub const CONTOUR: Color = Color::from_rgb8(0xAA, 0x8E, 0x5F);
+
+/// High crest contour and profile terrain stroke (`#8c7146`).
+pub const CONTOUR_STRONG: Color = Color::from_rgb8(0x8C, 0x71, 0x46);
 
 /// Avionics normal / active / in-range green (`#2e9e5b`).
 pub const AVIONICS_GREEN: Color = Color::from_rgb8(0x2E, 0x9E, 0x5B);

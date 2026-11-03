@@ -1,0 +1,211 @@
+# VectorFS M4 Reference Airport Layout — KJAC (Jackson Hole Airport, WY)
+# Located inside Grand Teton National Park at 6,451 ft (1,966.26 m) MSL.
+#
+# Runway-aligned local coordinate frame (`runway_frame`):
+#   +X (`along_m`):  Along Runway 01 -> 19 centerline from midpoint (`0.0` at runway midpoint,
+#                    `-962.5` at RWY 01 threshold, `+962.5` at RWY 19 threshold).
+#   +Y (`up_m`):     Height above local runway/apron datum in SI metres (`0.0` on finished pavement).
+#   +Z (`cross_m`):  Perpendicular right of Runway 01 -> 19 (`+Z` is East/Southeast toward Terminal & Taxiway A,
+#                    `-Z` is West/Northwest toward the Teton Range).
+
+schema_version = 1
+icao = "KJAC"
+name = "Jackson Hole Airport"
+region = "US-WY"
+datum_lat_deg = 43.6073513
+datum_lon_deg = -110.7379990
+datum_elevation_m = 1960.47
+runway_true_heading_deg = 19.60
+
+[runway]
+id_primary = "01"
+id_reciprocal = "19"
+length_m = 1925.0
+width_m = 45.72
+surface = "asphalt"
+shoulder_width_m = 3.0
+edge_light_spacing_m = 60.0
+papi_01_along_m = -662.5
+papi_01_cross_m = -38.0
+papi_19_along_m = 662.5
+papi_19_cross_m = -38.0
+
+# Pavement polygon patches for M4 physics surface contact (`asphalt` and `concrete` friction + elevation)
+[[pavement_patches]]
+id = "rwy_01_19"
+kind = "runway"
+surface = "asphalt"
+along_min_m = -962.5
+along_max_m = 962.5
+cross_min_m = -22.86
+cross_max_m = 22.86
+
+[[pavement_patches]]
+id = "twy_alpha"
+kind = "taxiway"
+surface = "asphalt"
+along_min_m = -955.0
+along_max_m = 955.0
+cross_min_m = 108.5
+cross_max_m = 131.5
+
+[[pavement_patches]]
+id = "twy_a1_north"
+kind = "taxiway_connector"
+surface = "asphalt"
+along_min_m = 928.0
+along_max_m = 955.0
+cross_min_m = 22.86
+cross_max_m = 108.5
+
+[[pavement_patches]]
+id = "twy_a2"
+kind = "taxiway_connector"
+surface = "asphalt"
+along_min_m = 440.0
+along_max_m = 466.0
+cross_min_m = 22.86
+cross_max_m = 108.5
+
+[[pavement_patches]]
+id = "twy_a3_midfield"
+kind = "taxiway_connector"
+surface = "asphalt"
+along_min_m = 35.0
+along_max_m = 62.0
+cross_min_m = 22.86
+cross_max_m = 108.5
+
+[[pavement_patches]]
+id = "twy_a4_terminal"
+kind = "taxiway_connector"
+surface = "asphalt"
+along_min_m = -235.0
+along_max_m = -208.0
+cross_min_m = 22.86
+cross_max_m = 108.5
+
+[[pavement_patches]]
+id = "twy_a5_fbo"
+kind = "taxiway_connector"
+surface = "asphalt"
+along_min_m = -560.0
+along_max_m = -534.0
+cross_min_m = 22.86
+cross_max_m = 108.5
+
+[[pavement_patches]]
+id = "twy_a6_south"
+kind = "taxiway_connector"
+surface = "asphalt"
+along_min_m = -955.0
+along_max_m = -928.0
+cross_min_m = 22.86
+cross_max_m = 108.5
+
+[[pavement_patches]]
+id = "apron_terminal_ramp"
+kind = "apron"
+surface = "concrete"
+along_min_m = -190.0
+along_max_m = 140.0
+cross_min_m = 131.5
+cross_max_m = 248.0
+
+[[pavement_patches]]
+id = "apron_fbo_ga"
+kind = "apron"
+surface = "asphalt"
+along_min_m = 140.0
+along_max_m = 520.0
+cross_min_m = 131.5
+cross_max_m = 236.0
+
+# 3D Building Kit & Airfield Fixture Placements
+[[structures]]
+id = "kjac_terminal"
+kit_glb = "kit/kjac_terminal.glb"
+label = "Jackson Hole Timber & Glass Passenger Terminal"
+along_m = -25.0
+cross_m = 276.0
+heading_local_deg = 180.0
+footprint_x_m = 36.0
+footprint_z_m = 136.0
+height_y_m = 9.2
+
+[[structures]]
+id = "kjac_fbo_hangar"
+kit_glb = "kit/kjac_fbo_hangar.glb"
+label = "Jackson Hole Aviation FBO & Executive Hangar"
+along_m = 225.0
+cross_m = 264.0
+heading_local_deg = 180.0
+footprint_x_m = 34.0
+footprint_z_m = 56.0
+height_y_m = 11.4
+
+[[structures]]
+id = "kjac_t_hangars"
+kit_glb = "kit/kjac_t_hangars.glb"
+label = "North General Aviation Nested T-Hangars"
+along_m = 355.0
+cross_m = 258.0
+heading_local_deg = 180.0
+footprint_x_m = 18.0
+footprint_z_m = 72.0
+height_y_m = 5.4
+
+[[structures]]
+id = "kjac_tower_arff"
+kit_glb = "kit/kjac_tower_arff.glb"
+label = "ARFF Fire Station & Rotating Beacon Tower"
+along_m = -215.0
+cross_m = 266.0
+heading_local_deg = 180.0
+footprint_x_m = 24.0
+footprint_z_m = 38.0
+height_y_m = 17.5
+
+[[structures]]
+id = "kjac_fuel_farm"
+kit_glb = "kit/kjac_fuel_farm.glb"
+label = "100LL & Jet-A Above-Ground Fuel Farm"
+along_m = 455.0
+cross_m = 252.0
+heading_local_deg = 180.0
+footprint_x_m = 16.0
+footprint_z_m = 24.0
+height_y_m = 4.6
+
+[[structures]]
+id = "kjac_windsock"
+kit_glb = "kit/kjac_windsock.glb"
+label = "Segmented Lighted Airfield Windsock"
+along_m = 520.0
+cross_m = 58.0
+heading_local_deg = 0.0
+footprint_x_m = 4.2
+footprint_z_m = 4.2
+height_y_m = 6.8
+
+[[structures]]
+id = "kjac_papi4"
+kit_glb = "kit/kjac_papi4.glb"
+label = "Runway 19 PAPI-4L 4-Box Visual Glide Slope Indicator"
+along_m = 662.5
+cross_m = -38.0
+heading_local_deg = 0.0
+footprint_x_m = 2.4
+footprint_z_m = 28.0
+height_y_m = 1.45
+
+[[structures]]
+id = "kjac_taxiway_signs"
+kit_glb = "kit/kjac_taxiway_signs.glb"
+label = "FAA Mandatory Hold-Short & Taxiway Direction Sign Pair"
+along_m = 918.0
+cross_m = 52.0
+heading_local_deg = 90.0
+footprint_x_m = 1.2
+footprint_z_m = 5.6
+height_y_m = 1.15

@@ -1,0 +1,1897 @@
+//! World-Map Flight Planner screen matching `docs/design/mockups/03-world-map-planner.html`
+//! and `docs/design/ui.md` §5.3.
+//!
+//! Renders a two-pane layout in `vello` + `parley` + `taffy`:
+//! - Left `468 px` printed flight-plan briefing sheet (`PAPER_0`, `2 px` `INK_0` right border)
+//!   with route leg table, segmented initial-state selector, weight & balance table, live METAR
+//!   strip, and primary signage-yellow launch CTA.
+//! - Right procedural VFR sectional chart (hypsometric elevation tints, index contours, rivers/lakes,
+//!   airspace rings, VOR compass rose, cased course line, airport symbols & data blocks, and layer
+//!   toggles) paired with a bottom `196 px` vertical terrain-clearance profile pane.
+
+use taffy::prelude::*;
+use vello::Scene;
+use vello::kurbo::{
+    Affine, BezPath, Circle, Ellipse, Line as KurboLine, Point, Rect as KurboRect, RoundedRect, Stroke,
+};
+use vello::peniko::{Color, Fill};
+use winit::event::{ElementState, KeyEvent, MouseButton, WindowEvent};
+use winit::keyboard::{KeyCode, ModifiersState, PhysicalKey};
+
+use crate::fonts::{TextSpec, UiFonts};
+use crate::tokens;
+
+/// Initial aircraft state selectable in the World-Map Flight Planner.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InitialAircraftState {
+    RampColdAndDark,
+    RunwayReady,
+    FinalApproach,
+}
+
+impl InitialAircraftState {
+    pub const ALL: [Self; 3] = [Self::RampColdAndDark, Self::RunwayReady, Self::FinalApproach];
+
+    pub const fn segment_label(self) -> &'static str {
+        match self {
+            Self::RampColdAndDark => "Ramp (cold & dark)",
+            Self::RunwayReady => "Runway 22 ready",
+            Self::FinalApproach => "KJAC 3 nm final",
+        }
+    }
+
+    pub const fn launch_button_label(self) -> &'static str {
+        match self {
+            Self::RampColdAndDark => "Fly from Driggs Ramp (cold & dark)",
+            Self::RunwayReady => "Fly from Driggs Runway 22",
+            Self::FinalApproach => "Fly KJAC 3 nm final (Runway 19)",
+        }
+    }
+}
+
+/// Interactive chart layer toggles in the top-right map toolbar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChartLayer {
+    Sectional,
+    Airspace,
+    NavAids,
+    SurfaceWind,
+}
+
+impl ChartLayer {
+    pub const ALL: [Self; 4] = [Self::Sectional, Self::Airspace, Self::NavAids, Self::SurfaceWind];
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Sectional => "Sectional",
+            Self::Airspace => "Airspace",
+            Self::NavAids => "NavAids",
+            Self::SurfaceWind => "Surface wind",
+        }
+    }
+}
+
+/// High-level actions emitted by the World-Map Flight Planner.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WorldMapAction {
+    BackToHangar,
+    SelectInitialState(InitialAircraftState),
+    ToggleChartLayer(ChartLayer, bool),
+    LaunchFlight(InitialAircraftState),
+}
+
+/// Taffy-computed logical-pixel bounding boxes for the World-Map Flight Planner.
+#[derive(Clone, Debug)]
+pub struct WorldMapLayout {
+    pub viewport_rect: KurboRect,
+    pub compact_vertical: bool,
+    pub sheet_rect: KurboRect,
+    pub back_button_rect: KurboRect,
+    pub route_box_rect: KurboRect,
+    pub leg_rects: [KurboRect; 3],
+    pub route_totals_rect: KurboRect,
+    pub total_cell_rects: [KurboRect; 4],
+    pub state_segment_rects: [KurboRect; 3],
+    pub two_col_rects: [KurboRect; 2],
+    pub wb_table_rect: KurboRect,
+    pub metar_strip_rect: KurboRect,
+    pub launch_button_rect: KurboRect,
+    pub chart_stage_rect: KurboRect,
+    pub search_box_rect: KurboRect,
+    pub layer_strip_rect: KurboRect,
+    pub layer_button_rects: [KurboRect; 4],
+    pub profile_pane_rect: KurboRect,
+    pub profile_plot_rect: KurboRect,
+}
+
+impl WorldMapLayout {
+    /// Computes the World-Map Flight Planner layout for `(width, height)` in logical pixels via `taffy`.
+    pub fn compute(width: u32, height: u32) -> Self {
+        let vw = width.max(1) as f32;
+        let vh = height.max(1) as f32;
+        let compact_vertical = vh < 920.0;
+        let sheet_w = if vw < 1200.0 { 412.0_f32 } else { 468.0_f32 };
+        let pad_x = if vw < 1200.0 { tokens::SP_4 } else { tokens::SP_8 };
+        let pad_top = if compact_vertical { tokens::SP_4 } else { tokens::SP_8 };
+        let pad_bot = if compact_vertical { tokens::SP_4 } else { tokens::SP_6 };
+        let profile_h = if compact_vertical { 154.0_f32 } else { 196.0_f32 };
+
+        let mut tree: TaffyTree<()> = TaffyTree::new();
+
+        // Left sheet children
+        let nav_row_node = tree
+            .new_leaf(Style {
+                size: Size {
+                    width: percent(1.0),
+                    height: length(if compact_vertical { 32.0 } else { 40.0 }),
+                },
+                flex_shrink: 0.0,
+                ..Default::default()
+            })
+            .expect("taffy nav row");
+
+        let title_block_node = tree
+            .new_leaf(Style {
+                size: Size {
+                    width: percent(1.0),
+                    height: length(if compact_vertical { 44.0 } else { 54.0 }),
+                },
+                flex_shrink: 0.0,
+                ..Default::default()
+            })
+            .expect("taffy title block");
+
+        let leg_h = if compact_vertical { 44.0_f32 } else { 54.0_f32 };
+        let mut leg_nodes = [NodeId::from(0usize); 3];
+        for slot in &mut leg_nodes {
+            *slot = tree
+                .new_leaf(Style {
+                    size: Size { width: percent(1.0), height: length(leg_h) },
+                    flex_shrink: 0.0,
+                    ..Default::default()
+                })
+                .expect("taffy leg node");
+        }
+
+        let mut tot_nodes = [NodeId::from(0usize); 4];
+        for slot in &mut tot_nodes {
+            *slot = tree
+                .new_leaf(Style {
+                    size: Size { width: auto(), height: length(if compact_vertical { 38.0 } else { 44.0 }) },
+                    ..Default::default()
+                })
+                .expect("taffy tot node");
+        }
+
+        let totals_node = tree
+            .new_with_children(
+                Style {
+                    display: Display::Grid,
+                    size: Size { width: percent(1.0), height: auto() },
+                    grid_template_columns: vec![fr(1.0), fr(1.0), fr(1.0), fr(1.0)],
+                    grid_template_rows: vec![auto()],
+                    padding: Rect {
+                        left: length(tokens::SP_3),
+                        right: length(tokens::SP_3),
+                        top: length(tokens::SP_1),
+                        bottom: length(tokens::SP_1),
+                    },
+                    gap: Size { width: length(tokens::SP_2), height: zero() },
+                    ..Default::default()
+                },
+                &tot_nodes,
+            )
+            .expect("taffy totals grid");
+
+        let route_box_node = tree
+            .new_with_children(
+                Style {
+                    display: Display::Flex,
+                    flex_direction: FlexDirection::Column,
+                    size: Size { width: percent(1.0), height: auto() },
+                    flex_shrink: 0.0,
+                    ..Default::default()
+                },
+                &[leg_nodes[0], leg_nodes[1], leg_nodes[2], totals_node],
+            )
+            .expect("taffy route box");
+
+        let seg_h = if compact_vertical { 32.0_f32 } else { 36.0_f32 };
+        let mut seg_nodes = [NodeId::from(0usize); 3];
+        for slot in &mut seg_nodes {
+            *slot = tree
+                .new_leaf(Style { size: Size { width: auto(), height: length(seg_h) }, ..Default::default() })
+                .expect("taffy seg node");
+        }
+
+        let seg_group_node = tree
+            .new_with_children(
+                Style {
+                    display: Display::Grid,
+                    size: Size { width: percent(1.0), height: auto() },
+                    grid_template_columns: vec![fr(1.0), fr(1.0), fr(1.0)],
+                    grid_template_rows: vec![auto()],
+                    margin: Rect { left: zero(), right: zero(), top: length(20.0), bottom: zero() },
+                    flex_shrink: 0.0,
+                    ..Default::default()
+                },
+                &seg_nodes,
+            )
+            .expect("taffy seg group");
+
+        let field_box_h = if compact_vertical { 34.0_f32 } else { 40.0_f32 };
+        let col0_node = tree
+            .new_leaf(Style {
+                size: Size { width: auto(), height: length(field_box_h) },
+                ..Default::default()
+            })
+            .expect("taffy col0");
+        let col1_node = tree
+            .new_leaf(Style {
+                size: Size { width: auto(), height: length(field_box_h) },
+                ..Default::default()
+            })
+            .expect("taffy col1");
+
+        let two_col_node = tree
+            .new_with_children(
+                Style {
+                    display: Display::Grid,
+                    size: Size { width: percent(1.0), height: auto() },
+                    grid_template_columns: vec![fr(1.0), fr(1.0)],
+                    grid_template_rows: vec![auto()],
+                    gap: Size { width: length(tokens::SP_3), height: zero() },
+                    margin: Rect { left: zero(), right: zero(), top: length(20.0), bottom: zero() },
+                    flex_shrink: 0.0,
+                    ..Default::default()
+                },
+                &[col0_node, col1_node],
+            )
+            .expect("taffy two col");
+
+        let wb_table_node = tree
+            .new_leaf(Style {
+                size: Size {
+                    width: percent(1.0),
+                    height: length(if compact_vertical { 68.0 } else { 78.0 }),
+                },
+                margin: Rect { left: zero(), right: zero(), top: length(20.0), bottom: zero() },
+                flex_shrink: 0.0,
+                ..Default::default()
+            })
+            .expect("taffy wb table");
+
+        let metar_strip_node = tree
+            .new_leaf(Style {
+                size: Size {
+                    width: percent(1.0),
+                    height: length(if compact_vertical { 32.0 } else { 36.0 }),
+                },
+                margin: Rect { left: zero(), right: zero(), top: length(20.0), bottom: zero() },
+                flex_shrink: 0.0,
+                ..Default::default()
+            })
+            .expect("taffy metar strip");
+
+        let plan_top_gap = if compact_vertical { tokens::SP_2 } else { tokens::SP_6 };
+        let plan_top_node = tree
+            .new_with_children(
+                Style {
+                    display: Display::Flex,
+                    flex_direction: FlexDirection::Column,
+                    size: Size { width: percent(1.0), height: auto() },
+                    gap: Size { width: zero(), height: length(plan_top_gap) },
+                    ..Default::default()
+                },
+                &[
+                    nav_row_node,
+                    title_block_node,
+                    route_box_node,
+                    seg_group_node,
+                    two_col_node,
+                    wb_table_node,
+                    metar_strip_node,
+                ],
+            )
+            .expect("taffy plan top");
+
+        let launch_btn_node = tree
+            .new_leaf(Style {
+                size: Size {
+                    width: percent(1.0),
+                    height: length(if compact_vertical { 40.0 } else { 44.0 }),
+                },
+                flex_shrink: 0.0,
+                ..Default::default()
+            })
+            .expect("taffy launch button");
+
+        let sheet_node = tree
+            .new_with_children(
+                Style {
+                    display: Display::Flex,
+                    flex_direction: FlexDirection::Column,
+                    justify_content: JustifyContent::SPACE_BETWEEN,
+                    size: Size { width: length(sheet_w), height: percent(1.0) },
+                    padding: Rect {
+                        left: length(pad_x),
+                        right: length(pad_x),
+                        top: length(pad_top),
+                        bottom: length(pad_bot),
+                    },
+                    flex_shrink: 0.0,
+                    ..Default::default()
+                },
+                &[plan_top_node, launch_btn_node],
+            )
+            .expect("taffy plan sheet");
+
+        // Right column: chart stage + profile pane
+        let chart_stage_node = tree
+            .new_leaf(Style {
+                flex_grow: 1.0,
+                size: Size { width: percent(1.0), height: auto() },
+                ..Default::default()
+            })
+            .expect("taffy chart stage");
+
+        let profile_pane_node = tree
+            .new_leaf(Style {
+                size: Size { width: percent(1.0), height: length(profile_h) },
+                flex_shrink: 0.0,
+                ..Default::default()
+            })
+            .expect("taffy profile pane");
+
+        let chart_col_node = tree
+            .new_with_children(
+                Style {
+                    display: Display::Flex,
+                    flex_direction: FlexDirection::Column,
+                    flex_grow: 1.0,
+                    size: Size { width: auto(), height: percent(1.0) },
+                    ..Default::default()
+                },
+                &[chart_stage_node, profile_pane_node],
+            )
+            .expect("taffy chart col");
+
+        let root_node = tree
+            .new_with_children(
+                Style {
+                    display: Display::Flex,
+                    flex_direction: FlexDirection::Row,
+                    size: Size { width: length(vw), height: length(vh) },
+                    ..Default::default()
+                },
+                &[sheet_node, chart_col_node],
+            )
+            .expect("taffy world map root");
+
+        tree.compute_layout(
+            root_node,
+            Size { width: AvailableSpace::Definite(vw), height: AvailableSpace::Definite(vh) },
+        )
+        .expect("taffy compute world map layout");
+
+        let sheet_rect = node_rect(&tree, sheet_node, 0.0, 0.0);
+        let top_rect = node_rect(&tree, plan_top_node, sheet_rect.x0, sheet_rect.y0);
+        let nav_row_rect = node_rect(&tree, nav_row_node, top_rect.x0, top_rect.y0);
+        let back_button_rect =
+            KurboRect::new(nav_row_rect.x0, nav_row_rect.y0, nav_row_rect.x0 + 96.0, nav_row_rect.y0 + 28.0);
+
+        let route_box_rect = node_rect(&tree, route_box_node, top_rect.x0, top_rect.y0);
+        let leg_rects = leg_nodes.map(|id| node_rect(&tree, id, route_box_rect.x0, route_box_rect.y0));
+        let route_totals_rect = node_rect(&tree, totals_node, route_box_rect.x0, route_box_rect.y0);
+        let total_cell_rects =
+            tot_nodes.map(|id| node_rect(&tree, id, route_totals_rect.x0, route_totals_rect.y0));
+
+        let seg_group_rect = node_rect(&tree, seg_group_node, top_rect.x0, top_rect.y0);
+        let state_segment_rects =
+            seg_nodes.map(|id| node_rect(&tree, id, seg_group_rect.x0, seg_group_rect.y0));
+
+        let two_col_rect = node_rect(&tree, two_col_node, top_rect.x0, top_rect.y0);
+        let two_col_rects = [
+            node_rect(&tree, col0_node, two_col_rect.x0, two_col_rect.y0),
+            node_rect(&tree, col1_node, two_col_rect.x0, two_col_rect.y0),
+        ];
+
+        let wb_table_rect = node_rect(&tree, wb_table_node, top_rect.x0, top_rect.y0);
+        let metar_strip_rect = node_rect(&tree, metar_strip_node, top_rect.x0, top_rect.y0);
+        let launch_button_rect = node_rect(&tree, launch_btn_node, sheet_rect.x0, sheet_rect.y0);
+
+        let chart_col_rect = node_rect(&tree, chart_col_node, 0.0, 0.0);
+        let chart_stage_rect = node_rect(&tree, chart_stage_node, chart_col_rect.x0, chart_col_rect.y0);
+        let profile_pane_rect = node_rect(&tree, profile_pane_node, chart_col_rect.x0, chart_col_rect.y0);
+
+        // Floating chart controls inside `chart_stage_rect`
+        let tb_y0 = chart_stage_rect.y0 + f64::from(tokens::SP_4);
+        let search_w = (chart_stage_rect.width() * 0.32).clamp(210.0, 340.0);
+        let search_box_rect = KurboRect::new(
+            chart_stage_rect.x0 + f64::from(tokens::SP_4),
+            tb_y0,
+            chart_stage_rect.x0 + f64::from(tokens::SP_4) + search_w,
+            tb_y0 + 40.0,
+        );
+
+        let layer_widths = [80.0_f64, 76.0, 74.0, 98.0];
+        let layer_total_w: f64 = layer_widths.iter().sum();
+        let layer_x1 = chart_stage_rect.x1 - f64::from(tokens::SP_4);
+        let layer_x0 = layer_x1 - layer_total_w;
+        let layer_strip_rect = KurboRect::new(layer_x0, tb_y0, layer_x1, tb_y0 + 40.0);
+        let mut cur_lx = layer_x0;
+        let mut layer_button_rects = [KurboRect::ZERO; 4];
+        for (i, w) in layer_widths.iter().copied().enumerate() {
+            layer_button_rects[i] = KurboRect::new(cur_lx, tb_y0, cur_lx + w, tb_y0 + 40.0);
+            cur_lx += w;
+        }
+
+        let profile_plot_rect = KurboRect::new(
+            profile_pane_rect.x0 + 68.0,
+            profile_pane_rect.y0 + 36.0,
+            profile_pane_rect.x1 - f64::from(tokens::SP_6),
+            profile_pane_rect.y1 - 24.0,
+        );
+
+        Self {
+            viewport_rect: KurboRect::new(0.0, 0.0, f64::from(vw), f64::from(vh)),
+            compact_vertical,
+            sheet_rect,
+            back_button_rect,
+            route_box_rect,
+            leg_rects,
+            route_totals_rect,
+            total_cell_rects,
+            state_segment_rects,
+            two_col_rects,
+            wb_table_rect,
+            metar_strip_rect,
+            launch_button_rect,
+            chart_stage_rect,
+            search_box_rect,
+            layer_strip_rect,
+            layer_button_rects,
+            profile_pane_rect,
+            profile_plot_rect,
+        }
+    }
+}
+
+fn node_rect(tree: &TaffyTree<()>, node: NodeId, parent_x: f64, parent_y: f64) -> KurboRect {
+    let layout = tree.layout(node).expect("valid taffy node");
+    let x0 = parent_x + f64::from(layout.location.x);
+    let y0 = parent_y + f64::from(layout.location.y);
+    let x1 = x0 + f64::from(layout.size.width);
+    let y1 = y0 + f64::from(layout.size.height);
+    KurboRect::new(x0, y0, x1, y1)
+}
+
+/// Interactive World-Map Flight Planner controller and procedural sectional chart renderer.
+pub struct WorldMapPlanner {
+    pub visible: bool,
+    pub initial_state: InitialAircraftState,
+    pub layers_enabled: [bool; 4],
+    pub metar_text: String,
+    hovered_segment: Option<usize>,
+    hovered_layer: Option<usize>,
+    hovered_back: bool,
+    hovered_launch: bool,
+    cursor_position: Option<(f64, f64)>,
+    scale_factor: f64,
+    modifiers: ModifiersState,
+    cached_size: (u32, u32),
+    cached_layout: WorldMapLayout,
+}
+
+impl Default for WorldMapPlanner {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl WorldMapPlanner {
+    pub fn new() -> Self {
+        let initial_size = (1920, 1080);
+        Self {
+            visible: true,
+            initial_state: InitialAircraftState::RampColdAndDark,
+            layers_enabled: [true, true, true, false],
+            metar_text: "KJAC 022156Z 19008KT 10SM FEW065 SCT110 11/M02 A3014".to_owned(),
+            hovered_segment: None,
+            hovered_layer: None,
+            hovered_back: false,
+            hovered_launch: false,
+            cursor_position: None,
+            scale_factor: 1.0,
+            modifiers: ModifiersState::empty(),
+            cached_size: initial_size,
+            cached_layout: WorldMapLayout::compute(initial_size.0, initial_size.1),
+        }
+    }
+
+    pub fn scale_factor(&self) -> f64 {
+        self.scale_factor
+    }
+
+    pub fn set_scale_factor(&mut self, scale_factor: f64) {
+        self.scale_factor = scale_factor.clamp(0.5, 4.0);
+    }
+
+    pub fn logical_size(&self, phys_width: u32, phys_height: u32) -> (u32, u32) {
+        let lw = ((f64::from(phys_width.max(1)) / self.scale_factor).round() as u32).max(1);
+        let lh = ((f64::from(phys_height.max(1)) / self.scale_factor).round() as u32).max(1);
+        (lw, lh)
+    }
+
+    pub fn ensure_layout(&mut self, logical_width: u32, logical_height: u32) -> &WorldMapLayout {
+        let size = (logical_width.max(1), logical_height.max(1));
+        if self.cached_size != size {
+            self.cached_size = size;
+            self.cached_layout = WorldMapLayout::compute(size.0, size.1);
+            if let Some((cx, cy)) = self.cursor_position {
+                self.update_hover(cx, cy);
+            }
+        }
+        &self.cached_layout
+    }
+
+    fn update_hover(&mut self, x: f64, y: f64) {
+        let contains = |r: &KurboRect| x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
+        self.hovered_back = contains(&self.cached_layout.back_button_rect);
+        self.hovered_launch = contains(&self.cached_layout.launch_button_rect);
+        self.hovered_segment = self.cached_layout.state_segment_rects.iter().position(contains);
+        self.hovered_layer = self.cached_layout.layer_button_rects.iter().position(contains);
+    }
+
+    /// Processes a `winit::event::WindowEvent` and returns `(visual_state_changed, triggered_action)`.
+    pub fn handle_window_event(&mut self, event: &WindowEvent) -> (bool, Option<WorldMapAction>) {
+        if let WindowEvent::ScaleFactorChanged { scale_factor, .. } = event {
+            self.set_scale_factor(*scale_factor);
+            return (true, None);
+        }
+        if !self.visible {
+            return (false, None);
+        }
+
+        match event {
+            WindowEvent::ModifiersChanged(mods) => {
+                self.modifiers = mods.state();
+                (false, None)
+            }
+            WindowEvent::CursorMoved { position, .. } => {
+                let (x, y) = (position.x / self.scale_factor, position.y / self.scale_factor);
+                self.cursor_position = Some((x, y));
+                let prev = (self.hovered_back, self.hovered_launch, self.hovered_segment, self.hovered_layer);
+                self.update_hover(x, y);
+                let next = (self.hovered_back, self.hovered_launch, self.hovered_segment, self.hovered_layer);
+                (prev != next, None)
+            }
+            WindowEvent::CursorLeft { .. } => {
+                let changed = self.hovered_back
+                    || self.hovered_launch
+                    || self.hovered_segment.is_some()
+                    || self.hovered_layer.is_some();
+                self.cursor_position = None;
+                self.hovered_back = false;
+                self.hovered_launch = false;
+                self.hovered_segment = None;
+                self.hovered_layer = None;
+                (changed, None)
+            }
+            WindowEvent::MouseInput { button: MouseButton::Left, state: ElementState::Pressed, .. } => {
+                if self.hovered_back {
+                    return (true, Some(WorldMapAction::BackToHangar));
+                }
+                if self.hovered_launch {
+                    return (true, Some(WorldMapAction::LaunchFlight(self.initial_state)));
+                }
+                if let Some(seg_idx) = self.hovered_segment {
+                    let next_state = InitialAircraftState::ALL[seg_idx];
+                    self.initial_state = next_state;
+                    return (true, Some(WorldMapAction::SelectInitialState(next_state)));
+                }
+                if let Some(layer_idx) = self.hovered_layer {
+                    self.layers_enabled[layer_idx] = !self.layers_enabled[layer_idx];
+                    let layer = ChartLayer::ALL[layer_idx];
+                    return (
+                        true,
+                        Some(WorldMapAction::ToggleChartLayer(layer, self.layers_enabled[layer_idx])),
+                    );
+                }
+                (false, None)
+            }
+            WindowEvent::KeyboardInput {
+                event: KeyEvent { physical_key: PhysicalKey::Code(code), state: ElementState::Pressed, .. },
+                ..
+            } => match code {
+                KeyCode::Escape => (true, Some(WorldMapAction::BackToHangar)),
+                KeyCode::Enter | KeyCode::NumpadEnter => {
+                    (true, Some(WorldMapAction::LaunchFlight(self.initial_state)))
+                }
+                KeyCode::Digit1 => {
+                    self.initial_state = InitialAircraftState::RampColdAndDark;
+                    (true, Some(WorldMapAction::SelectInitialState(self.initial_state)))
+                }
+                KeyCode::Digit2 => {
+                    self.initial_state = InitialAircraftState::RunwayReady;
+                    (true, Some(WorldMapAction::SelectInitialState(self.initial_state)))
+                }
+                KeyCode::Digit3 => {
+                    self.initial_state = InitialAircraftState::FinalApproach;
+                    (true, Some(WorldMapAction::SelectInitialState(self.initial_state)))
+                }
+                _ => (false, None),
+            },
+            _ => (false, None),
+        }
+    }
+
+    /// Encodes the World-Map Flight Planner into `scene` for `(phys_width, phys_height)`.
+    pub fn build_scene(&mut self, scene: &mut Scene, fonts: &mut UiFonts, phys_width: u32, phys_height: u32) {
+        scene.reset();
+        if !self.visible {
+            return;
+        }
+
+        let (logical_w, logical_h) = self.logical_size(phys_width, phys_height);
+        let scale = self.scale_factor;
+        let layout = self.ensure_layout(logical_w, logical_h).clone();
+
+        if (scale - 1.0).abs() > 1e-4 {
+            let mut logical_scene = Scene::new();
+            self.encode_logical_scene(&mut logical_scene, fonts, &layout);
+            scene.append(&logical_scene, Some(Affine::scale(scale)));
+        } else {
+            self.encode_logical_scene(scene, fonts, &layout);
+        }
+    }
+
+    fn encode_logical_scene(&self, scene: &mut Scene, fonts: &mut UiFonts, layout: &WorldMapLayout) {
+        let compact = layout.compact_vertical;
+
+        // =========================================================================
+        // 1. Right Procedural VFR Sectional Chart (`chart_stage_rect`)
+        // =========================================================================
+        self.encode_sectional_chart(scene, fonts, layout);
+
+        // =========================================================================
+        // 2. Bottom Vertical Terrain Clearance Profile (`profile_pane_rect`)
+        // =========================================================================
+        self.encode_profile_pane(scene, fonts, layout);
+
+        // =========================================================================
+        // 3. Left POH / ICAO Flight-Plan Sheet (`sheet_rect`)
+        // =========================================================================
+        scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::PAPER_0, None, &layout.sheet_rect);
+        scene.stroke(
+            &Stroke::new(2.0),
+            Affine::IDENTITY,
+            tokens::INK_0,
+            None,
+            &KurboLine::new(
+                (layout.sheet_rect.x1 - 1.0, layout.sheet_rect.y0),
+                (layout.sheet_rect.x1 - 1.0, layout.sheet_rect.y1),
+            ),
+        );
+
+        let content_x0 = layout.route_box_rect.x0;
+        let content_x1 = layout.route_box_rect.x1;
+
+        // 3a. Top navigation row (`← Hangar` + `VFR · Teton sectional`)
+        let back_r = layout.back_button_rect;
+        scene.fill(
+            Fill::NonZero,
+            Affine::IDENTITY,
+            if self.hovered_back { tokens::PAPER_1 } else { tokens::PAPER_RAISED },
+            None,
+            &RoundedRect::from_rect(back_r, tokens::RADIUS_SM),
+        );
+        scene.stroke(
+            &Stroke::new(tokens::HAIRLINE),
+            Affine::IDENTITY,
+            tokens::PAPER_RULE_STRONG,
+            None,
+            &RoundedRect::from_rect(back_r.inset(0.5), tokens::RADIUS_SM),
+        );
+        fonts.draw_text(
+            scene,
+            "← Hangar",
+            back_r.x0 + 10.0,
+            back_r.y0 + 6.0,
+            TextSpec::ui(tokens::TYPE_12, 500, tokens::INK_0),
+            None,
+        );
+        fonts.draw_text_right(
+            scene,
+            "VFR · Teton sectional",
+            content_x1,
+            back_r.y0 + 7.0,
+            TextSpec::ui(tokens::TYPE_12, 400, tokens::INK_2),
+        );
+        let nav_rule_y = back_r.y1 + if compact { 4.0 } else { 10.0 };
+        scene.stroke(
+            &Stroke::new(tokens::HAIRLINE),
+            Affine::IDENTITY,
+            tokens::PAPER_RULE,
+            None,
+            &KurboLine::new((content_x0, nav_rule_y), (content_x1, nav_rule_y)),
+        );
+
+        // 3b. Title & caption
+        let title_y = nav_rule_y + if compact { 6.0 } else { 14.0 };
+        fonts.draw_text(
+            scene,
+            "Flight plan",
+            content_x0,
+            title_y,
+            TextSpec::ui(if compact { tokens::TYPE_18 } else { tokens::TYPE_24 }, 600, tokens::INK_0)
+                .with_line_height(1.15),
+            None,
+        );
+        fonts.draw_text(
+            scene,
+            "Click any airport, navaid, or ridge on the chart to insert a leg.",
+            content_x0,
+            title_y + if compact { 22.0 } else { 30.0 },
+            TextSpec::ui(tokens::TYPE_12, 400, tokens::INK_2),
+            Some((content_x1 - content_x0) as f32),
+        );
+
+        // 3c. Route leg table (`route_box_rect`)
+        let rb = layout.route_box_rect;
+        scene.fill(
+            Fill::NonZero,
+            Affine::IDENTITY,
+            tokens::PAPER_RAISED,
+            None,
+            &RoundedRect::from_rect(rb, tokens::RADIUS_SM),
+        );
+        scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::PAPER_1, None, &layout.route_totals_rect);
+
+        let legs_data: [(&str, &str, &str, &str); 3] = [
+            ("Depart", "KDIJ · Driggs-Reed Memorial", "Ramp West · Runway 22 advisory", "6\u{202F}231 ft"),
+            ("Via", "TETON PASS", "43°29.8'N 110°57.3'W · Pass saddle", "8\u{202F}431 ft"),
+            ("Arrive", "KJAC · Jackson Hole", "Runway 19 · Straight-in VFR", "6\u{202F}451 ft"),
+        ];
+
+        for (idx, (leg_r, (role, ident, sub, elev))) in
+            layout.leg_rects.iter().zip(legs_data.iter()).enumerate()
+        {
+            let lx0 = leg_r.x0 + f64::from(tokens::SP_3);
+            let lx1 = leg_r.x1 - f64::from(tokens::SP_3);
+            let ly = leg_r.y0 + if compact { 6.0 } else { 9.0 };
+            fonts.draw_text(
+                scene,
+                role,
+                lx0,
+                ly + 1.0,
+                TextSpec::ui(tokens::TYPE_12, 500, tokens::INK_2),
+                None,
+            );
+            fonts.draw_text(
+                scene,
+                ident,
+                lx0 + 62.0,
+                ly,
+                TextSpec::ui(tokens::TYPE_13, 600, tokens::INK_0).with_line_height(1.15),
+                None,
+            );
+            fonts.draw_text(
+                scene,
+                sub,
+                lx0 + 62.0,
+                ly + if compact { 16.0 } else { 19.0 },
+                TextSpec::ui(tokens::TYPE_11, 400, tokens::INK_1).with_line_height(1.15),
+                None,
+            );
+            fonts.draw_text_right(
+                scene,
+                elev,
+                lx1,
+                ly + 1.0,
+                TextSpec::data(tokens::TYPE_12, 400, tokens::INK_1),
+            );
+
+            if idx < 2 {
+                scene.stroke(
+                    &Stroke::new(tokens::HAIRLINE),
+                    Affine::IDENTITY,
+                    tokens::PAPER_RULE,
+                    None,
+                    &KurboLine::new((leg_r.x0, leg_r.y1 - 0.5), (leg_r.x1, leg_r.y1 - 0.5)),
+                );
+            }
+        }
+
+        // Route totals header rule + 4 cells
+        scene.stroke(
+            &Stroke::new(tokens::STROKE_STRONG),
+            Affine::IDENTITY,
+            tokens::INK_0,
+            None,
+            &KurboLine::new(
+                (layout.route_totals_rect.x0, layout.route_totals_rect.y0 + 0.75),
+                (layout.route_totals_rect.x1, layout.route_totals_rect.y0 + 0.75),
+            ),
+        );
+
+        let totals_data: [(&str, &str, &str); 4] = [
+            ("Distance", "31.4", "nm"),
+            ("Time enroute", "26", "min"),
+            ("Cruise", "10\u{202F}500", "ft"),
+            ("Trip fuel", "3.1", "gal"),
+        ];
+        for (cell_r, (k, v, u)) in layout.total_cell_rects.iter().zip(totals_data.iter()) {
+            let ty = cell_r.y0 + if compact { 4.0 } else { 6.0 };
+            fonts.draw_text(scene, k, cell_r.x0, ty, TextSpec::ui(tokens::TYPE_11, 500, tokens::INK_1), None);
+            fonts.draw_value_with_unit(
+                scene,
+                (v, TextSpec::data(tokens::TYPE_13, 700, tokens::INK_0)),
+                (u, TextSpec::ui(tokens::TYPE_11, 400, tokens::INK_2)),
+                (cell_r.x0, ty + 14.0),
+                3.0,
+            );
+        }
+
+        scene.stroke(
+            &Stroke::new(tokens::STROKE_STRONG),
+            Affine::IDENTITY,
+            tokens::INK_0,
+            None,
+            &RoundedRect::from_rect(rb.inset(0.75), tokens::RADIUS_SM),
+        );
+
+        // 3d. Segmented initial aircraft state selector
+        let seg_first = layout.state_segment_rects[0];
+        let seg_last = layout.state_segment_rects[2];
+        fonts.draw_text(
+            scene,
+            "Initial aircraft state",
+            content_x0,
+            seg_first.y0 - 18.0,
+            TextSpec::ui(tokens::TYPE_12, 500, tokens::INK_1),
+            None,
+        );
+        let seg_outer = KurboRect::new(seg_first.x0, seg_first.y0, seg_last.x1, seg_last.y1);
+        scene.fill(
+            Fill::NonZero,
+            Affine::IDENTITY,
+            tokens::PAPER_RAISED,
+            None,
+            &RoundedRect::from_rect(seg_outer, tokens::RADIUS_SM),
+        );
+
+        for (idx, state) in InitialAircraftState::ALL.iter().copied().enumerate() {
+            let sr = layout.state_segment_rects[idx];
+            let active = self.initial_state == state;
+            let hovered = self.hovered_segment == Some(idx);
+
+            if active {
+                scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::SIGN_YELLOW, None, &sr);
+            } else if hovered {
+                scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::PAPER_1, None, &sr);
+            }
+            if idx > 0 {
+                scene.stroke(
+                    &Stroke::new(tokens::HAIRLINE),
+                    Affine::IDENTITY,
+                    tokens::PAPER_RULE_STRONG,
+                    None,
+                    &KurboLine::new((sr.x0 + 0.5, sr.y0), (sr.x0 + 0.5, sr.y1)),
+                );
+            }
+
+            let fg = if active { tokens::SIGN_YELLOW_INK } else { tokens::INK_0 };
+            let weight = if active { 600 } else { 500 };
+            let shaped = fonts.shape(
+                state.segment_label(),
+                TextSpec::ui(tokens::TYPE_12, weight, fg).with_line_height(1.15),
+                None,
+            );
+            crate::fonts::draw_layout(
+                scene,
+                &shaped,
+                sr.x0 + (sr.width() - f64::from(shaped.width())) * 0.5,
+                sr.y0 + (sr.height() - f64::from(shaped.height())) * 0.5,
+            );
+        }
+        scene.stroke(
+            &Stroke::new(tokens::STROKE_STRONG),
+            Affine::IDENTITY,
+            tokens::INK_0,
+            None,
+            &RoundedRect::from_rect(seg_outer.inset(0.75), tokens::RADIUS_SM),
+        );
+
+        // 3e. Two-column Aircraft & Cruise Altitude boxes
+        let c0 = layout.two_col_rects[0];
+        let c1 = layout.two_col_rects[1];
+        fonts.draw_text(
+            scene,
+            "Aircraft",
+            c0.x0,
+            c0.y0 - 18.0,
+            TextSpec::ui(tokens::TYPE_12, 500, tokens::INK_1),
+            None,
+        );
+        fonts.draw_text(
+            scene,
+            "Cruise altitude",
+            c1.x0,
+            c1.y0 - 18.0,
+            TextSpec::ui(tokens::TYPE_12, 500, tokens::INK_1),
+            None,
+        );
+        for &cr in &[c0, c1] {
+            scene.fill(
+                Fill::NonZero,
+                Affine::IDENTITY,
+                tokens::PAPER_RAISED,
+                None,
+                &RoundedRect::from_rect(cr, tokens::RADIUS_SM),
+            );
+            scene.stroke(
+                &Stroke::new(tokens::HAIRLINE),
+                Affine::IDENTITY,
+                tokens::PAPER_RULE_STRONG,
+                None,
+                &RoundedRect::from_rect(cr.inset(0.5), tokens::RADIUS_SM),
+            );
+        }
+        let cy_mid = c0.y0 + (c0.height() - 16.0) * 0.5;
+        fonts.draw_text(
+            scene,
+            "Trainer 180",
+            c0.x0 + f64::from(tokens::SP_3),
+            cy_mid,
+            TextSpec::ui(tokens::TYPE_13, 500, tokens::INK_0),
+            None,
+        );
+        fonts.draw_text_right(
+            scene,
+            "N180VF",
+            c0.x1 - f64::from(tokens::SP_3),
+            cy_mid + 1.0,
+            TextSpec::data(tokens::TYPE_12, 400, tokens::INK_1),
+        );
+        fonts.draw_text(
+            scene,
+            "10\u{202F}500",
+            c1.x0 + f64::from(tokens::SP_3),
+            cy_mid,
+            TextSpec::data(tokens::TYPE_13, 700, tokens::INK_0),
+            None,
+        );
+        fonts.draw_text_right(
+            scene,
+            "ft MSL",
+            c1.x1 - f64::from(tokens::SP_3),
+            cy_mid + 1.0,
+            TextSpec::ui(tokens::TYPE_12, 400, tokens::INK_2),
+        );
+
+        // 3f. Weight & Balance compact table
+        let wb = layout.wb_table_rect;
+        fonts.draw_text(
+            scene,
+            "Fuel, payload & center of gravity",
+            wb.x0,
+            wb.y0 - 18.0,
+            TextSpec::ui(tokens::TYPE_12, 500, tokens::INK_1),
+            None,
+        );
+        scene.stroke(
+            &Stroke::new(tokens::HAIRLINE),
+            Affine::IDENTITY,
+            tokens::PAPER_RULE_STRONG,
+            None,
+            &KurboLine::new((wb.x0, wb.y0 + 0.5), (wb.x1, wb.y0 + 0.5)),
+        );
+        scene.stroke(
+            &Stroke::new(tokens::HAIRLINE),
+            Affine::IDENTITY,
+            tokens::PAPER_RULE_STRONG,
+            None,
+            &KurboLine::new((wb.x0, wb.y1 - 0.5), (wb.x1, wb.y1 - 0.5)),
+        );
+
+        let wb_rows: [(&str, &str); 3] = [
+            ("Usable fuel (72% capacity)", "27.4 gal · 74 kg"),
+            ("Pilot, passenger & baggage", "172 kg"),
+            ("Ramp mass (max 1\u{202F}157 kg)", "1\u{202F}008 kg · CG 1.01 m"),
+        ];
+        let row_step = (wb.height() - 12.0) / 3.0;
+        for (i, (k, v)) in wb_rows.iter().enumerate() {
+            let ry = wb.y0 + 6.0 + (i as f64) * row_step;
+            fonts.draw_text(
+                scene,
+                k,
+                wb.x0,
+                ry,
+                TextSpec::ui(tokens::TYPE_12, if i == 2 { 500 } else { 400 }, tokens::INK_1),
+                None,
+            );
+            fonts.draw_text_right(scene, v, wb.x1, ry, TextSpec::data(tokens::TYPE_12, 700, tokens::INK_0));
+        }
+
+        // 3g. Live METAR strip
+        let ms = layout.metar_strip_rect;
+        fonts.draw_text(
+            scene,
+            "Weather & time (Live METAR · 16:15 local / 22:15 UTC)",
+            ms.x0,
+            ms.y0 - 18.0,
+            TextSpec::ui(tokens::TYPE_12, 500, tokens::INK_1),
+            None,
+        );
+        scene.fill(
+            Fill::NonZero,
+            Affine::IDENTITY,
+            tokens::PAPER_1,
+            None,
+            &RoundedRect::from_rect(ms, tokens::RADIUS_SM),
+        );
+        scene.stroke(
+            &Stroke::new(tokens::HAIRLINE),
+            Affine::IDENTITY,
+            tokens::PAPER_RULE_STRONG,
+            None,
+            &RoundedRect::from_rect(ms.inset(0.5), tokens::RADIUS_SM),
+        );
+        fonts.draw_text(
+            scene,
+            &self.metar_text,
+            ms.x0 + f64::from(tokens::SP_3),
+            ms.y0 + (ms.height() - 14.0) * 0.5,
+            TextSpec::mono(tokens::TYPE_11, 400, tokens::INK_0),
+            Some((ms.width() - 16.0) as f32),
+        );
+
+        // 3h. Bottom Launch CTA (`btn-sign`)
+        let lb = layout.launch_button_rect;
+        scene.stroke(
+            &Stroke::new(tokens::HAIRLINE),
+            Affine::IDENTITY,
+            tokens::PAPER_RULE,
+            None,
+            &KurboLine::new((lb.x0, lb.y0 - 12.0), (lb.x1, lb.y0 - 12.0)),
+        );
+        scene.fill(
+            Fill::NonZero,
+            Affine::IDENTITY,
+            tokens::SIGN_YELLOW,
+            None,
+            &RoundedRect::from_rect(lb, tokens::RADIUS_SM),
+        );
+        scene.stroke(
+            &Stroke::new(tokens::STROKE_STRONG),
+            Affine::IDENTITY,
+            tokens::SIGN_YELLOW_INK,
+            None,
+            &RoundedRect::from_rect(lb.inset(0.75), tokens::RADIUS_SM),
+        );
+        let launch_label = self.initial_state.launch_button_label();
+        let launch_shaped = fonts.shape(
+            launch_label,
+            TextSpec::ui(tokens::TYPE_15, 600, tokens::SIGN_YELLOW_INK).with_line_height(1.15),
+            None,
+        );
+        crate::fonts::draw_layout(
+            scene,
+            &launch_shaped,
+            lb.x0 + f64::from(tokens::SP_4),
+            lb.y0 + (lb.height() - f64::from(launch_shaped.height())) * 0.5,
+        );
+        if self.hovered_launch {
+            fonts.draw_text_right(
+                scene,
+                "Enter",
+                lb.x1 - f64::from(tokens::SP_4),
+                lb.y0 + (lb.height() - 12.0) * 0.5,
+                TextSpec::mono(tokens::TYPE_12, 400, tokens::INK_1),
+            );
+        }
+    }
+
+    fn encode_sectional_chart(&self, scene: &mut Scene, fonts: &mut UiFonts, layout: &WorldMapLayout) {
+        let stage = layout.chart_stage_rect;
+        scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::TERRAIN_0, None, &stage);
+
+        // Map coordinate helper from `03-world-map-planner.html` SVG viewBox `1452 x 884` into `stage`
+        let sx = stage.width() / 1452.0;
+        let sy = stage.height() / 884.0;
+        let pt = |x: f64, y: f64| -> Point { Point::new(stage.x0 + x * sx, stage.y0 + y * sy) };
+
+        if self.layers_enabled[0] {
+            // Hypsometric elevation bands of the Teton Range running N-S down center
+            draw_polygon(
+                scene,
+                &[
+                    pt(360.0, 0.0),
+                    pt(910.0, 0.0),
+                    pt(870.0, 290.0),
+                    pt(830.0, 520.0),
+                    pt(885.0, 730.0),
+                    pt(920.0, 884.0),
+                    pt(310.0, 884.0),
+                    pt(375.0, 650.0),
+                    pt(390.0, 420.0),
+                    pt(340.0, 180.0),
+                ],
+                tokens::TERRAIN_1,
+                Some((tokens::CONTOUR, 1.0)),
+            );
+            draw_polygon(
+                scene,
+                &[
+                    pt(435.0, 0.0),
+                    pt(835.0, 0.0),
+                    pt(795.0, 280.0),
+                    pt(755.0, 515.0),
+                    pt(795.0, 735.0),
+                    pt(830.0, 884.0),
+                    pt(405.0, 884.0),
+                    pt(455.0, 660.0),
+                    pt(465.0, 425.0),
+                    pt(420.0, 185.0),
+                ],
+                tokens::TERRAIN_2,
+                Some((tokens::CONTOUR, 1.0)),
+            );
+            draw_polygon(
+                scene,
+                &[
+                    pt(495.0, 0.0),
+                    pt(775.0, 0.0),
+                    pt(742.0, 275.0),
+                    pt(706.0, 505.0),
+                    pt(650.0, 585.0),
+                    pt(565.0, 580.0),
+                    pt(515.0, 430.0),
+                    pt(485.0, 190.0),
+                ],
+                tokens::TERRAIN_3,
+                Some((tokens::CONTOUR, 1.0)),
+            );
+            draw_polygon(
+                scene,
+                &[
+                    pt(555.0, 665.0),
+                    pt(695.0, 665.0),
+                    pt(745.0, 765.0),
+                    pt(760.0, 884.0),
+                    pt(490.0, 884.0),
+                    pt(520.0, 750.0),
+                ],
+                tokens::TERRAIN_3,
+                Some((tokens::CONTOUR, 1.0)),
+            );
+            draw_polygon(
+                scene,
+                &[
+                    pt(552.0, 30.0),
+                    pt(725.0, 30.0),
+                    pt(698.0, 265.0),
+                    pt(668.0, 475.0),
+                    pt(618.0, 535.0),
+                    pt(568.0, 450.0),
+                    pt(540.0, 210.0),
+                ],
+                tokens::TERRAIN_4,
+                Some((tokens::CONTOUR, 1.0)),
+            );
+            draw_polygon(
+                scene,
+                &[pt(596.0, 150.0), pt(676.0, 150.0), pt(664.0, 365.0), pt(618.0, 415.0), pt(585.0, 330.0)],
+                tokens::TERRAIN_5,
+                Some((tokens::CONTOUR_STRONG, 1.2)),
+            );
+
+            // Eastern Gros Ventre foothills
+            draw_polygon(
+                scene,
+                &[
+                    pt(1165.0, 0.0),
+                    pt(1452.0, 0.0),
+                    pt(1452.0, 884.0),
+                    pt(1190.0, 884.0),
+                    pt(1140.0, 630.0),
+                    pt(1185.0, 360.0),
+                    pt(1130.0, 150.0),
+                ],
+                tokens::TERRAIN_1,
+                Some((tokens::CONTOUR, 1.0)),
+            );
+            draw_polygon(
+                scene,
+                &[
+                    pt(1265.0, 90.0),
+                    pt(1452.0, 90.0),
+                    pt(1452.0, 790.0),
+                    pt(1280.0, 790.0),
+                    pt(1235.0, 580.0),
+                    pt(1275.0, 330.0),
+                ],
+                tokens::TERRAIN_2,
+                Some((tokens::CONTOUR, 1.0)),
+            );
+        }
+
+        // Hydrography: Jackson Lake, Jenny Lake, Snake River, Teton River
+        draw_polygon(
+            scene,
+            &[
+                pt(835.0, 0.0),
+                pt(985.0, 0.0),
+                pt(965.0, 145.0),
+                pt(925.0, 195.0),
+                pt(862.0, 175.0),
+                pt(845.0, 88.0),
+            ],
+            tokens::CHART_WATER,
+            Some((tokens::CHART_SHORE, 1.5)),
+        );
+        let jenny = Ellipse::new(pt(788.0, 288.0), (22.0 * sx, 34.0 * sy), 0.0);
+        scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::CHART_WATER, None, &jenny);
+        scene.stroke(&Stroke::new(1.3), Affine::IDENTITY, tokens::CHART_SHORE, None, &jenny);
+
+        let mut snake = BezPath::new();
+        snake.move_to(pt(936.0, 192.0));
+        snake.curve_to(pt(985.0, 260.0), pt(1020.0, 335.0), pt(995.0, 418.0));
+        snake.curve_to(pt(972.0, 495.0), pt(940.0, 565.0), pt(924.0, 655.0));
+        snake.curve_to(pt(908.0, 740.0), pt(885.0, 815.0), pt(860.0, 884.0));
+        scene.stroke(&Stroke::new(9.0), Affine::IDENTITY, tokens::CHART_SHORE, None, &snake);
+        scene.stroke(&Stroke::new(6.0), Affine::IDENTITY, tokens::CHART_WATER, None, &snake);
+
+        let mut teton_river = BezPath::new();
+        teton_river.move_to(pt(188.0, 884.0));
+        teton_river.curve_to(pt(202.0, 710.0), pt(196.0, 530.0), pt(170.0, 350.0));
+        teton_river.curve_to(pt(148.0, 200.0), pt(135.0, 95.0), pt(118.0, 0.0));
+        scene.stroke(&Stroke::new(5.0), Affine::IDENTITY, tokens::CHART_SHORE, None, &teton_river);
+        scene.stroke(&Stroke::new(3.0), Affine::IDENTITY, tokens::CHART_WATER, None, &teton_river);
+
+        // Valley highway landmark
+        draw_polyline(
+            scene,
+            &[
+                pt(250.0, 884.0),
+                pt(268.0, 455.0),
+                pt(465.0, 575.0),
+                pt(615.0, 624.0),
+                pt(895.0, 642.0),
+                pt(958.0, 492.0),
+                pt(1035.0, 230.0),
+                pt(1075.0, 0.0),
+            ],
+            tokens::CHART_ROAD,
+            2.0,
+        );
+
+        // Lat/Lon Graticule
+        for &gy in &[220.0, 660.0] {
+            scene.stroke(
+                &Stroke::new(0.9),
+                Affine::IDENTITY,
+                tokens::PAPER_RULE_STRONG,
+                None,
+                &KurboLine::new(pt(0.0, gy), pt(1452.0, gy)),
+            );
+        }
+        for &gx in &[330.0, 990.0] {
+            scene.stroke(
+                &Stroke::new(0.9),
+                Affine::IDENTITY,
+                tokens::PAPER_RULE_STRONG,
+                None,
+                &KurboLine::new(pt(gx, 0.0), pt(gx, 884.0)),
+            );
+        }
+        let grat_spec = TextSpec::data(tokens::TYPE_11, 400, tokens::INK_1);
+        let p_lat1 = pt(12.0, 202.0);
+        let p_lat2 = pt(12.0, 642.0);
+        let p_lon1 = pt(336.0, 862.0);
+        let p_lon2 = pt(996.0, 862.0);
+        fonts.draw_text(scene, "43°45'N", p_lat1.x, p_lat1.y, grat_spec, None);
+        fonts.draw_text(scene, "43°30'N", p_lat2.x, p_lat2.y, grat_spec, None);
+        fonts.draw_text(scene, "111°00'W", p_lon1.x, p_lon1.y, grat_spec, None);
+        fonts.draw_text(scene, "110°45'W", p_lon2.x, p_lon2.y, grat_spec, None);
+
+        // Maximum Elevation Figures (MEF) in quadrangle centers, authentic chart blue
+        for (mx, my, maj, min_d) in
+            [(150.0, 310.0, "9", "2"), (645.0, 435.0, "14", "1"), (1220.0, 300.0, "11", "6")]
+        {
+            let mp = pt(mx, my);
+            let (mw, _) = fonts.draw_text(
+                scene,
+                maj,
+                mp.x,
+                mp.y,
+                TextSpec::ui(tokens::TYPE_32, 600, tokens::CHART_BLUE).with_line_height(1.0),
+                None,
+            );
+            fonts.draw_text(
+                scene,
+                min_d,
+                mp.x + f64::from(mw) + 1.0,
+                mp.y - 2.0,
+                TextSpec::ui(tokens::TYPE_18, 600, tokens::CHART_BLUE).with_line_height(1.0),
+                None,
+            );
+        }
+
+        // Grand Teton spot elevation
+        let gt_pt = pt(634.0, 296.0);
+        scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::INK_0, None, &Circle::new(gt_pt, 3.0));
+        fonts.draw_text(
+            scene,
+            "13775 · GRAND TETON",
+            gt_pt.x + 8.0,
+            gt_pt.y - 7.0,
+            TextSpec::data(tokens::TYPE_12, 700, tokens::INK_0),
+            None,
+        );
+
+        let kdij_pt = pt(268.0, 455.0);
+        let pass_pt = pt(615.0, 624.0);
+        let kjac_pt = pt(964.0, 468.0);
+
+        // Airspace layer (Class D cylinder + ceiling box `[75]` + Class E ring)
+        if self.layers_enabled[1] {
+            scene.stroke(
+                &Stroke::new(4.0),
+                Affine::IDENTITY,
+                tokens::CHART_MAGENTA,
+                None,
+                &Circle::new(kdij_pt, 72.0 * sx.min(sy)),
+            );
+            let class_d_stroke = Stroke::new(2.2).with_dashes(0.0, [9.0, 6.0]);
+            scene.stroke(
+                &class_d_stroke,
+                Affine::IDENTITY,
+                tokens::CHART_BLUE,
+                None,
+                &Circle::new(kjac_pt, 120.0 * sx.min(sy)),
+            );
+            let ceil_tl = pt(1032.0, 514.0);
+            let ceil_rect = KurboRect::new(ceil_tl.x, ceil_tl.y, ceil_tl.x + 36.0, ceil_tl.y + 22.0);
+            scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::PAPER_0, None, &ceil_rect);
+            scene.stroke(&Stroke::new(1.5), Affine::IDENTITY, tokens::CHART_BLUE, None, &ceil_rect);
+            fonts.draw_text(
+                scene,
+                "75",
+                ceil_rect.x0 + 9.0,
+                ceil_rect.y0 + 3.0,
+                TextSpec::data(tokens::TYPE_13, 700, tokens::CHART_BLUE),
+                None,
+            );
+        }
+
+        // NavAids layer (JAC VOR-DME compass rose + data box)
+        if self.layers_enabled[2] {
+            scene.stroke(
+                &Stroke::new(1.2),
+                Affine::IDENTITY,
+                tokens::CHART_BLUE,
+                None,
+                &Circle::new(kjac_pt, 62.0 * sx.min(sy)),
+            );
+            let vor_tl = pt(846.0, 348.0);
+            let vor_rect = KurboRect::new(vor_tl.x, vor_tl.y, vor_tl.x + 148.0, vor_tl.y + 40.0);
+            scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::PAPER_0, None, &vor_rect);
+            scene.stroke(&Stroke::new(1.2), Affine::IDENTITY, tokens::CHART_BLUE, None, &vor_rect);
+            fonts.draw_text(
+                scene,
+                "JACKSON 115.4 JAC",
+                vor_rect.x0 + 6.0,
+                vor_rect.y0 + 4.0,
+                TextSpec::data(tokens::TYPE_11, 700, tokens::CHART_BLUE),
+                None,
+            );
+            fonts.draw_text(
+                scene,
+                "Ch 101 · VOR-DME",
+                vor_rect.x0 + 6.0,
+                vor_rect.y0 + 20.0,
+                TextSpec::data(tokens::TYPE_11, 400, tokens::CHART_BLUE),
+                None,
+            );
+        }
+
+        // Plotted VFR course polyline (`KDIJ -> TETON PASS -> KJAC`, cased yellow-on-black)
+        draw_polyline(scene, &[kdij_pt, pass_pt, kjac_pt], tokens::INK_0, 6.0);
+        draw_polyline(scene, &[kdij_pt, pass_pt, kjac_pt], tokens::SIGN_YELLOW, 3.2);
+
+        // Leg 1 & Leg 2 callout pills
+        for (lx, ly, text) in [(425.0, 532.0, "128° · 16.8 nm"), (796.0, 544.0, "054° · 14.6 nm")] {
+            let c = pt(lx, ly);
+            let pill = KurboRect::new(c.x - 64.0, c.y - 14.0, c.x + 64.0, c.y + 14.0);
+            scene.fill(
+                Fill::NonZero,
+                Affine::IDENTITY,
+                tokens::INK_0,
+                None,
+                &RoundedRect::from_rect(pill, tokens::RADIUS_SM),
+            );
+            scene.stroke(
+                &Stroke::new(1.5),
+                Affine::IDENTITY,
+                tokens::SIGN_YELLOW,
+                None,
+                &RoundedRect::from_rect(pill.inset(0.75), tokens::RADIUS_SM),
+            );
+            let shaped = fonts.shape(text, TextSpec::data(tokens::TYPE_12, 700, tokens::SIGN_YELLOW), None);
+            crate::fonts::draw_layout(
+                scene,
+                &shaped,
+                pill.x0 + (pill.width() - f64::from(shaped.width())) * 0.5,
+                pill.y0 + (pill.height() - f64::from(shaped.height())) * 0.5,
+            );
+        }
+
+        // Waypoint: TETON PASS diamond + callout box
+        draw_polygon(
+            scene,
+            &[
+                Point::new(pass_pt.x, pass_pt.y - 9.0),
+                Point::new(pass_pt.x + 9.0, pass_pt.y),
+                Point::new(pass_pt.x, pass_pt.y + 9.0),
+                Point::new(pass_pt.x - 9.0, pass_pt.y),
+            ],
+            tokens::SIGN_YELLOW,
+            Some((tokens::INK_0, 2.0)),
+        );
+        let pass_box = KurboRect::new(pass_pt.x - 68.0, pass_pt.y + 14.0, pass_pt.x + 68.0, pass_pt.y + 48.0);
+        scene.fill(
+            Fill::NonZero,
+            Affine::IDENTITY,
+            tokens::PAPER_RAISED,
+            None,
+            &RoundedRect::from_rect(pass_box, tokens::RADIUS_SM),
+        );
+        scene.stroke(
+            &Stroke::new(1.5),
+            Affine::IDENTITY,
+            tokens::INK_0,
+            None,
+            &RoundedRect::from_rect(pass_box.inset(0.75), tokens::RADIUS_SM),
+        );
+        fonts.draw_text(
+            scene,
+            "TETON PASS",
+            pass_box.x0 + 26.0,
+            pass_box.y0 + 3.0,
+            TextSpec::data(tokens::TYPE_11, 700, tokens::INK_0),
+            None,
+        );
+        fonts.draw_text(
+            scene,
+            "Pass 8\u{202F}431 ft MSL",
+            pass_box.x0 + 16.0,
+            pass_box.y0 + 18.0,
+            TextSpec::data(tokens::TYPE_11, 400, tokens::INK_1),
+            None,
+        );
+
+        // Non-towered departure airport: KDIJ (chart magenta symbol + runway 04/22 tick + data block)
+        scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::CHART_MAGENTA, None, &Circle::new(kdij_pt, 15.0));
+        scene.stroke(
+            &Stroke::new(3.8),
+            Affine::IDENTITY,
+            tokens::PAPER_RAISED,
+            None,
+            &KurboLine::new((kdij_pt.x - 9.0, kdij_pt.y + 9.0), (kdij_pt.x + 9.0, kdij_pt.y - 9.0)),
+        );
+        let kdij_box = KurboRect::new(
+            (kdij_pt.x - 148.0).max(stage.x0 + 8.0),
+            kdij_pt.y - 64.0,
+            (kdij_pt.x - 148.0).max(stage.x0 + 8.0) + 196.0,
+            kdij_pt.y - 22.0,
+        );
+        scene.fill(
+            Fill::NonZero,
+            Affine::IDENTITY,
+            tokens::PAPER_RAISED,
+            None,
+            &RoundedRect::from_rect(kdij_box, tokens::RADIUS_SM),
+        );
+        scene.stroke(
+            &Stroke::new(1.5),
+            Affine::IDENTITY,
+            tokens::CHART_MAGENTA,
+            None,
+            &RoundedRect::from_rect(kdij_box.inset(0.75), tokens::RADIUS_SM),
+        );
+        fonts.draw_text(
+            scene,
+            "DRIGGS-REED (KDIJ)",
+            kdij_box.x0 + 8.0,
+            kdij_box.y0 + 4.0,
+            TextSpec::data(tokens::TYPE_12, 700, tokens::CHART_MAGENTA),
+            None,
+        );
+        fonts.draw_text(
+            scene,
+            "6231 * L 73  122.7",
+            kdij_box.x0 + 8.0,
+            kdij_box.y0 + 21.0,
+            TextSpec::data(tokens::TYPE_11, 400, tokens::CHART_MAGENTA),
+            None,
+        );
+
+        // Towered destination airport: KJAC (chart blue symbol + runway 01/19 tick + data block)
+        scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::CHART_BLUE, None, &Circle::new(kjac_pt, 16.0));
+        scene.stroke(
+            &Stroke::new(4.0),
+            Affine::IDENTITY,
+            tokens::PAPER_RAISED,
+            None,
+            &KurboLine::new((kjac_pt.x + 3.0, kjac_pt.y - 12.0), (kjac_pt.x - 3.0, kjac_pt.y + 12.0)),
+        );
+        let kjac_box_x0 = (kjac_pt.x + 22.0).min(stage.x1 - 224.0);
+        let kjac_box = KurboRect::new(kjac_box_x0, kjac_pt.y - 32.0, kjac_box_x0 + 216.0, kjac_pt.y + 12.0);
+        scene.fill(
+            Fill::NonZero,
+            Affine::IDENTITY,
+            tokens::PAPER_RAISED,
+            None,
+            &RoundedRect::from_rect(kjac_box, tokens::RADIUS_SM),
+        );
+        scene.stroke(
+            &Stroke::new(1.5),
+            Affine::IDENTITY,
+            tokens::CHART_BLUE,
+            None,
+            &RoundedRect::from_rect(kjac_box.inset(0.75), tokens::RADIUS_SM),
+        );
+        fonts.draw_text(
+            scene,
+            "JACKSON HOLE (KJAC)",
+            kjac_box.x0 + 8.0,
+            kjac_box.y0 + 4.0,
+            TextSpec::data(tokens::TYPE_12, 700, tokens::CHART_BLUE),
+            None,
+        );
+        fonts.draw_text(
+            scene,
+            "CTAF 118.075 * 6451 L 63",
+            kjac_box.x0 + 8.0,
+            kjac_box.y0 + 21.0,
+            TextSpec::data(tokens::TYPE_11, 400, tokens::CHART_BLUE),
+            None,
+        );
+
+        // Bottom-right scale bar (`0 — 5 — 10 nm`)
+        let sb_rect = KurboRect::new(stage.x1 - 228.0, stage.y1 - 50.0, stage.x1 - 16.0, stage.y1 - 14.0);
+        scene.fill(
+            Fill::NonZero,
+            Affine::IDENTITY,
+            tokens::PAPER_RAISED,
+            None,
+            &RoundedRect::from_rect(sb_rect, tokens::RADIUS_SM),
+        );
+        scene.stroke(
+            &Stroke::new(1.5),
+            Affine::IDENTITY,
+            tokens::INK_0,
+            None,
+            &RoundedRect::from_rect(sb_rect.inset(0.75), tokens::RADIUS_SM),
+        );
+        let sb_y = sb_rect.y1 - 10.0;
+        let sb_x0 = sb_rect.x0 + 14.0;
+        let sb_x1 = sb_rect.x1 - 18.0;
+        let sb_xm = (sb_x0 + sb_x1) * 0.5;
+        scene.stroke(
+            &Stroke::new(2.0),
+            Affine::IDENTITY,
+            tokens::INK_0,
+            None,
+            &KurboLine::new((sb_x0, sb_y), (sb_x1, sb_y)),
+        );
+        for &tx in &[sb_x0, sb_xm, sb_x1] {
+            scene.stroke(
+                &Stroke::new(1.8),
+                Affine::IDENTITY,
+                tokens::INK_0,
+                None,
+                &KurboLine::new((tx, sb_y - 6.0), (tx, sb_y + 4.0)),
+            );
+        }
+        let sb_spec = TextSpec::data(tokens::TYPE_11, 400, tokens::INK_0);
+        fonts.draw_text(scene, "0", sb_x0 - 2.0, sb_rect.y0 + 4.0, sb_spec, None);
+        fonts.draw_text(scene, "5", sb_xm - 3.0, sb_rect.y0 + 4.0, sb_spec, None);
+        fonts.draw_text(scene, "10 nm", sb_x1 - 24.0, sb_rect.y0 + 4.0, sb_spec, None);
+
+        // Floating top chart controls (`search_box_rect` + `layer_strip_rect`)
+        let sbox = layout.search_box_rect;
+        scene.fill(
+            Fill::NonZero,
+            Affine::IDENTITY,
+            tokens::PAPER_RAISED,
+            None,
+            &RoundedRect::from_rect(sbox, tokens::RADIUS_SM),
+        );
+        scene.stroke(
+            &Stroke::new(tokens::STROKE_STRONG),
+            Affine::IDENTITY,
+            tokens::INK_0,
+            None,
+            &RoundedRect::from_rect(sbox.inset(0.75), tokens::RADIUS_SM),
+        );
+        fonts.draw_text(
+            scene,
+            "Find airport, VOR, or coordinates…",
+            sbox.x0 + f64::from(tokens::SP_3),
+            sbox.y0 + (sbox.height() - 16.0) * 0.5,
+            TextSpec::ui(tokens::TYPE_13, 400, tokens::INK_1),
+            None,
+        );
+
+        let lstrip = layout.layer_strip_rect;
+        scene.fill(
+            Fill::NonZero,
+            Affine::IDENTITY,
+            tokens::PAPER_RAISED,
+            None,
+            &RoundedRect::from_rect(lstrip, tokens::RADIUS_SM),
+        );
+        for (idx, layer) in ChartLayer::ALL.iter().copied().enumerate() {
+            let lr = layout.layer_button_rects[idx];
+            let on = self.layers_enabled[idx];
+            let hovered = self.hovered_layer == Some(idx);
+            if on {
+                scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::INK_0, None, &lr);
+            } else if hovered {
+                scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::PAPER_1, None, &lr);
+            }
+            if idx > 0 {
+                scene.stroke(
+                    &Stroke::new(tokens::HAIRLINE),
+                    Affine::IDENTITY,
+                    tokens::PAPER_RULE_STRONG,
+                    None,
+                    &KurboLine::new((lr.x0 + 0.5, lr.y0), (lr.x0 + 0.5, lr.y1)),
+                );
+            }
+            let fg = if on { tokens::PAPER_0 } else { tokens::INK_0 };
+            let shaped = fonts.shape(
+                layer.label(),
+                TextSpec::ui(tokens::TYPE_12, 500, fg).with_line_height(1.1),
+                None,
+            );
+            crate::fonts::draw_layout(
+                scene,
+                &shaped,
+                lr.x0 + (lr.width() - f64::from(shaped.width())) * 0.5,
+                lr.y0 + (lr.height() - f64::from(shaped.height())) * 0.5,
+            );
+        }
+        scene.stroke(
+            &Stroke::new(tokens::STROKE_STRONG),
+            Affine::IDENTITY,
+            tokens::INK_0,
+            None,
+            &RoundedRect::from_rect(lstrip.inset(0.75), tokens::RADIUS_SM),
+        );
+    }
+
+    fn encode_profile_pane(&self, scene: &mut Scene, fonts: &mut UiFonts, layout: &WorldMapLayout) {
+        let pane = layout.profile_pane_rect;
+        let plot = layout.profile_plot_rect;
+
+        scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::PAPER_0, None, &pane);
+        scene.stroke(
+            &Stroke::new(2.0),
+            Affine::IDENTITY,
+            tokens::INK_0,
+            None,
+            &KurboLine::new((pane.x0, pane.y0 + 1.0), (pane.x1, pane.y0 + 1.0)),
+        );
+
+        let hdr_y = pane.y0 + f64::from(tokens::SP_3);
+        fonts.draw_text(
+            scene,
+            "Vertical terrain profile (2 nm corridor)",
+            pane.x0 + f64::from(tokens::SP_6),
+            hdr_y,
+            TextSpec::ui(tokens::TYPE_15, 600, tokens::INK_0),
+            None,
+        );
+        fonts.draw_text_right(
+            scene,
+            "Minimum terrain clearance: 2\u{202F}069 ft over Teton Pass",
+            pane.x1 - f64::from(tokens::SP_6),
+            hdr_y + 1.0,
+            TextSpec::ui(tokens::TYPE_12, 500, tokens::AVIONICS_GREEN),
+        );
+
+        // Plot box (`PAPER_RAISED` + `PAPER_RULE_STRONG` border)
+        scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::PAPER_RAISED, None, &plot);
+
+        // Altitude gridlines (`12 000`, `10 000`, `8 000`, `6 000` ft)
+        let py = |norm_y: f64| -> f64 { plot.y0 + norm_y * plot.height() };
+        let px = |norm_x: f64| -> f64 { plot.x0 + norm_x * plot.width() };
+
+        for (norm_y, label) in
+            [(0.18, "12\u{202F}000"), (0.45, "10\u{202F}000"), (0.72, "8\u{202F}000"), (0.96, "6\u{202F}000")]
+        {
+            let gy = py(norm_y);
+            if norm_y < 0.90 {
+                scene.stroke(
+                    &Stroke::new(tokens::HAIRLINE),
+                    Affine::IDENTITY,
+                    tokens::PAPER_RULE,
+                    None,
+                    &KurboLine::new((plot.x0, gy), (plot.x1, gy)),
+                );
+            }
+            fonts.draw_text_right(
+                scene,
+                label,
+                plot.x0 - 8.0,
+                gy - 7.0,
+                TextSpec::data(tokens::TYPE_11, 400, tokens::INK_2),
+            );
+        }
+
+        // Highest ridge within 2 nm corridor (`TERRAIN_2`)
+        draw_polygon(
+            scene,
+            &[
+                Point::new(px(0.0), py(0.96)),
+                Point::new(px(0.14), py(0.94)),
+                Point::new(px(0.30), py(0.73)),
+                Point::new(px(0.44), py(0.48)),
+                Point::new(px(0.535), py(0.38)),
+                Point::new(px(0.615), py(0.54)),
+                Point::new(px(0.75), py(0.85)),
+                Point::new(px(1.0), py(0.93)),
+                Point::new(px(1.0), py(1.0)),
+                Point::new(px(0.0), py(1.0)),
+            ],
+            tokens::TERRAIN_2,
+            None,
+        );
+
+        // Centerline DEM elevation profile (`TERRAIN_5` + `CONTOUR_STRONG`)
+        draw_polygon(
+            scene,
+            &[
+                Point::new(px(0.0), py(0.97)),
+                Point::new(px(0.16), py(0.95)),
+                Point::new(px(0.33), py(0.81)),
+                Point::new(px(0.47), py(0.70)),
+                Point::new(px(0.535), py(0.67)),
+                Point::new(px(0.61), py(0.77)),
+                Point::new(px(0.75), py(0.92)),
+                Point::new(px(1.0), py(0.94)),
+                Point::new(px(1.0), py(1.0)),
+                Point::new(px(0.0), py(1.0)),
+            ],
+            tokens::TERRAIN_5,
+            Some((tokens::CONTOUR_STRONG, 1.5)),
+        );
+
+        // Planned flight profile (`KDIJ -> 10 500 ft cruise -> 3 deg descent to KJAC`)
+        let flight_pts = [
+            Point::new(px(0.0), py(0.96)),
+            Point::new(px(0.28), py(0.37)),
+            Point::new(px(0.71), py(0.37)),
+            Point::new(px(1.0), py(0.94)),
+        ];
+        draw_polyline(scene, &flight_pts, tokens::INK_0, 3.5);
+        draw_polyline(scene, &flight_pts, tokens::SIGN_YELLOW, 1.8);
+
+        // Teton Pass vertical waypoint marker
+        let pass_x = px(0.535);
+        let dash = Stroke::new(1.0).with_dashes(0.0, [4.0, 3.0]);
+        scene.stroke(
+            &dash,
+            Affine::IDENTITY,
+            tokens::INK_0,
+            None,
+            &KurboLine::new((pass_x, plot.y0), (pass_x, plot.y1)),
+        );
+
+        scene.stroke(&Stroke::new(1.0), Affine::IDENTITY, tokens::PAPER_RULE_STRONG, None, &plot);
+
+        // Distance & waypoint captions below plot
+        let cap_y = plot.y1 + 4.0;
+        let cap_spec = TextSpec::data(tokens::TYPE_11, 400, tokens::INK_0);
+        fonts.draw_text(scene, "0 nm · KDIJ (6\u{202F}231 ft)", plot.x0, cap_y, cap_spec, None);
+        fonts.draw_text(
+            scene,
+            "16.8 nm · TETON PASS (8\u{202F}431 ft)",
+            pass_x - 86.0,
+            cap_y,
+            cap_spec,
+            None,
+        );
+        fonts.draw_text_right(scene, "31.4 nm · KJAC RWY 19 (6\u{202F}451 ft)", plot.x1, cap_y, cap_spec);
+        fonts.draw_text(
+            scene,
+            "Cruise 10\u{202F}500 ft MSL",
+            px(0.42),
+            py(0.37) - 16.0,
+            TextSpec::data(tokens::TYPE_11, 700, tokens::INK_0),
+            None,
+        );
+    }
+}
+
+fn draw_polygon(scene: &mut Scene, pts: &[Point], fill: Color, stroke: Option<(Color, f64)>) {
+    if pts.is_empty() {
+        return;
+    }
+    let mut path = BezPath::new();
+    path.move_to(pts[0]);
+    for &p in &pts[1..] {
+        path.line_to(p);
+    }
+    path.close_path();
+    scene.fill(Fill::NonZero, Affine::IDENTITY, fill, None, &path);
+    if let Some((sc, sw)) = stroke {
+        scene.stroke(&Stroke::new(sw), Affine::IDENTITY, sc, None, &path);
+    }
+}
+
+fn draw_polyline(scene: &mut Scene, pts: &[Point], color: Color, width: f64) {
+    if pts.len() < 2 {
+        return;
+    }
+    let mut path = BezPath::new();
+    path.move_to(pts[0]);
+    for &p in &pts[1..] {
+        path.line_to(p);
+    }
+    scene.stroke(&Stroke::new(width), Affine::IDENTITY, color, None, &path);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use winit::dpi::PhysicalPosition;
+
+    #[test]
+    fn world_map_layout_and_segmented_controls_work_across_viewports() {
+        for (w, h) in [(1920, 1080), (1280, 720), (1024, 768)] {
+            let layout = WorldMapLayout::compute(w, h);
+            assert_eq!(layout.sheet_rect.height(), f64::from(h));
+            assert!(layout.chart_stage_rect.x0 >= layout.sheet_rect.x1 - 0.5);
+            assert!(layout.profile_pane_rect.y0 >= layout.chart_stage_rect.y1 - 0.5);
+            assert!(layout.launch_button_rect.y1 <= f64::from(h));
+        }
+
+        let mut planner = WorldMapPlanner::new();
+        let layout = planner.ensure_layout(1920, 1080).clone();
+        assert_eq!(planner.initial_state, InitialAircraftState::RampColdAndDark);
+
+        // Click segment 2 ("KJAC 3 nm final")
+        let s2 = layout.state_segment_rects[2];
+        let _ = planner.handle_window_event(&WindowEvent::CursorMoved {
+            device_id: winit::event::DeviceId::dummy(),
+            position: PhysicalPosition::new((s2.x0 + s2.x1) * 0.5, (s2.y0 + s2.y1) * 0.5),
+        });
+        let (_, action) = planner.handle_window_event(&WindowEvent::MouseInput {
+            device_id: winit::event::DeviceId::dummy(),
+            state: ElementState::Pressed,
+            button: MouseButton::Left,
+        });
+        assert_eq!(action, Some(WorldMapAction::SelectInitialState(InitialAircraftState::FinalApproach)));
+        assert_eq!(planner.initial_state, InitialAircraftState::FinalApproach);
+
+        // Toggle "Surface wind" layer (index 3)
+        let l3 = layout.layer_button_rects[3];
+        assert!(!planner.layers_enabled[3]);
+        let _ = planner.handle_window_event(&WindowEvent::CursorMoved {
+            device_id: winit::event::DeviceId::dummy(),
+            position: PhysicalPosition::new((l3.x0 + l3.x1) * 0.5, (l3.y0 + l3.y1) * 0.5),
+        });
+        let (_, action) = planner.handle_window_event(&WindowEvent::MouseInput {
+            device_id: winit::event::DeviceId::dummy(),
+            state: ElementState::Pressed,
+            button: MouseButton::Left,
+        });
+        assert_eq!(action, Some(WorldMapAction::ToggleChartLayer(ChartLayer::SurfaceWind, true)));
+        assert!(planner.layers_enabled[3]);
+    }
+}

@@ -2767,7 +2767,16 @@ dependencies = [
 name = "vfs-avionics"
 version = "0.2.0"
 dependencies = [
+ "anyhow",
+ "bytemuck",
+ "log",
+ "parley",
+ "png",
+ "vello",
  "vfs-core",
+ "vfs-render",
+ "vfs-sim",
+ "wgpu",
 ]
 
 [[package]]
@@ -2785,6 +2794,22 @@ name = "vfs-input"
 version = "0.2.0"
 dependencies = [
  "vfs-core",
+]
+
+[[package]]
+name = "vfs-model"
+version = "0.2.0"
+dependencies = [
+ "bytemuck",
+ "glam",
+ "png",
+ "pollster",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "vfs-core",
+ "vfs-render",
+ "wgpu",
 ]
 
 [[package]]
