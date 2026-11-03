@@ -233,16 +233,23 @@ pub fn draw_pfd(
         }
     }
 
-    let mut speed_band = |low: f64, high: f64, color: Color| {
+    let mut speed_band = |x0: f64, x1: f64, low: f64, high: f64, color: Color| {
         let top = clamp(center_y + (kias - high) * 2.5, tape_y, tape_y + tape_h);
         let bottom = clamp(center_y + (kias - low) * 2.5, tape_y, tape_y + tape_h);
         if bottom > top {
-            scene.fill(Fill::NonZero, xf, color, None, &Rect::new(69.0, top, 73.0, bottom));
+            scene.fill(Fill::NonZero, xf, color, None, &Rect::new(x0, top, x1, bottom));
         }
     };
-    speed_band(TRAINER.v_speeds.stall_clean / KNOT, 129.0, palette::DISPLAY_GREEN);
-    speed_band(129.0, 163.0, palette::DISPLAY_AMBER);
-    speed_band(163.0, 300.0, palette::DISPLAY_RED);
+    speed_band(69.0, 73.0, TRAINER.v_speeds.stall_clean / KNOT, 129.0, palette::DISPLAY_GREEN);
+    speed_band(69.0, 73.0, 129.0, 163.0, palette::DISPLAY_AMBER);
+    speed_band(69.0, 73.0, 163.0, 300.0, palette::DISPLAY_RED);
+    speed_band(
+        65.5,
+        68.8,
+        TRAINER.v_speeds.stall_landing / KNOT,
+        TRAINER.v_speeds.flaps_max / KNOT,
+        palette::DISPLAY_WHITE,
+    );
     scene.pop_layer();
 
     fill_and_stroke_box(
