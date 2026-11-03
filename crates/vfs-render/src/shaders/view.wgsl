@@ -1,0 +1,19 @@
+// Per-frame view shared by every pass, at group 0 binding 0. World space is ECEF axes translated so
+// the eye is at the origin, in metres. Matches `ViewUniform` in frame.rs.
+
+struct View {
+    view_proj: mat4x4f,
+    inv_view_proj: mat4x4f,
+    // Last frame's view-projection, rebased to this frame's eye, for motion vectors.
+    prev_view_proj: mat4x4f,
+    // Rotation from ECEF axes to east-north-up at the eye.
+    ecef_to_local: mat4x4f,
+    // xyz: unit vector toward the sun in ECEF axes, w: sun illuminance scale.
+    sun_ecef: vec4f,
+    // xyz: the same direction in east-north-up.
+    sun_local: vec4f,
+    // width, height, 1 / width, 1 / height of the render target.
+    viewport: vec4f,
+    // x: eye height above the atmosphere's ground sphere in km, y: exposure, z: frame index, w: seconds.
+    eye: vec4f,
+}

@@ -9,6 +9,8 @@ import bpy
 
 from .vfs_axes import Vec3, model_to_blender, normalize3, sub3
 
+UV2 = Tuple[float, float]
+
 
 def reset_scene() -> bpy.types.Scene:
     """Clear all default factory objects/data blocks and configure SI metre units."""
@@ -20,9 +22,13 @@ def reset_scene() -> bpy.types.Scene:
         bpy.data.cameras,
         bpy.data.lights,
         bpy.data.curves,
+        bpy.data.images,
+        bpy.data.worlds,
     ):
         for block in list(block_collection):
             block_collection.remove(block)
+    for col in list(bpy.data.collections):
+        bpy.data.collections.remove(col)
 
     scene = bpy.context.scene
     scene.unit_settings.system = "METRIC"
@@ -75,7 +81,7 @@ def make_pbr_material(
 
     if alpha < 1.0:
         bsdf.inputs["Alpha"].default_value = float(alpha)
-        if hasattr(mat, " surface_render_method"):
+        if hasattr(mat, "surface_render_method"):
             mat.surface_render_method = "BLENDED"
         elif hasattr(mat, "blend_method"):
             mat.blend_method = "BLEND"
@@ -108,7 +114,7 @@ def _world_model_pos(obj: Optional[bpy.types.Object]) -> Vec3:
 def create_joint_pivot(
     name: str,
     world_pos_model: Vec3,
-    axis_model: Vec3,
+    axis_model: Optional[Vec3],
     collection: bpy.types.Collection,
     parent: Optional[bpy.types.Object] = None,
     joint_kind: str = "revolute",
@@ -118,17 +124,23 @@ def create_joint_pivot(
     Keeping rotation=(0,0,0) and scale=(1,1,1) guarantees that Blender's +Y-up glTF export
     emits an identity quaternion on the glTF node, so local node axes equal Model axes.
     """
-    unit_axis = normalize3(axis_model)
-    for c in (*world_pos_model, *unit_axis):
+    for c in world_pos_model:
         if not math.isfinite(c):
             raise ValueError(f"Non-finite coordinate on joint {name}")
+
+    unit_axis: Optional[Vec3] = None
+    if axis_model is not None:
+        unit_axis = normalize3(axis_model)
+        for c in unit_axis:
+            if not math.isfinite(c):
+                raise ValueError(f"Non-finite axis component on joint {name}")
 
     parent_world = _world_model_pos(parent)
     local_model = sub3(world_pos_model, parent_world)
 
     pivot = bpy.data.objects.new(name, None)
     pivot.empty_display_type = "PLAIN_AXES"
-    pivot.empty_display_size = 0.12
+    pivot.empty_display_size = 0.04
     collection.objects.link(pivot)
 
     if parent is not None:
@@ -138,8 +150,8 @@ def create_joint_pivot(
     pivot.rotation_euler = (0.0, 0.0, 0.0)
     pivot.scale = (1.0, 1.0, 1.0)
 
-    # Exported glTF extras (finite JSON primitives/lists only)
-    pivot["vfs_axis"] = [float(unit_axis[0]), float(unit_axis[1]), float(unit_axis[2])]
+    if unit_axis is not None:
+        pivot["vfs_axis"] = [float(unit_axis[0]), float(unit_axis[1]), float(unit_axis[2])]
     pivot["vfs_joint_kind"] = str(joint_kind)
     # Private build-time tracking key removed prior to export
     pivot["_vfs_world_model_pos"] = [
@@ -159,6 +171,8 @@ def create_mesh_object(
     parent: Optional[bpy.types.Object] = None,
     local_offset_model: Vec3 = (0.0, 0.0, 0.0),
     smooth: bool = True,
+    vert_uvs: Optional[Sequence[UV2]] = None,
+    loop_uvs: Optional[Sequence[UV2]] = None,
 ) -> bpy.types.Object:
     """Build a Blender Mesh object from vertices specified in Model space relative to the object's origin."""
     verts_blender = [model_to_blender(v) for v in verts_local_model]
@@ -166,6 +180,25 @@ def create_mesh_object(
     mesh.from_pydata(verts_blender, [], [tuple(f) for f in faces])
     for poly in mesh.polygons:
         poly.use_smooth = bool(smooth)
+
+    if loop_uvs is not None:
+        if len(loop_uvs) != len(mesh.loops):
+            raise ValueError(f"Mesh '{name}' loop_uvs count {len(loop_uvs)} != mesh.loops {len(mesh.loops)}")
+        uv_layer = mesh.uv_layers.new(name="UVMap")
+        flat: List[float] = []
+        for u, v in loop_uvs:
+            flat.extend((float(u), float(v)))
+        uv_layer.data.foreach_set("uv", flat)
+    elif vert_uvs is not None:
+        if len(vert_uvs) != len(verts_local_model):
+            raise ValueError(f"Mesh '{name}' vert_uvs count {len(vert_uvs)} != verts {len(verts_local_model)}")
+        uv_layer = mesh.uv_layers.new(name="UVMap")
+        flat = []
+        for loop in mesh.loops:
+            u, v = vert_uvs[loop.vertex_index]
+            flat.extend((float(u), float(v)))
+        uv_layer.data.foreach_set("uv", flat)
+
     mesh.update(calc_edges=True)
     mesh.materials.append(material)
 

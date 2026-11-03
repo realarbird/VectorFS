@@ -1,0 +1,1042 @@
+"""Headless Blender builder for the VectorFS Trainer 180 interactive 3D cockpit blockout.
+
+Driven directly by `assets-src/aircraft/trainer180/interaction_map.toml` so every
+`[nodes.<name>]` entry (all 97 interactive controls) is instantiated at its exact
+hinge/rail pivot with identity glTF rest rotation `[0, 0, 0, 1]`, unit scale `[1, 1, 1]`,
+and matching `vfs_*` glTF extras validated by `assets-src/tools/validate-glb.mjs --cockpit`.
+
+Usage:
+  source scripts/env.sh antigravity
+  # Acquire mesh lock `heavy-job` around Blender runs!
+  ./assets-src/blender/run.sh assets-src/aircraft/trainer180/build_cockpit.py -- --render-views
+
+Outputs (in $VFS_ASSETS_OUT/trainer180/):
+  - trainer180_cockpit.glb
+  - trainer180_cockpit.blend
+  - renders/cockpit_pilot_pov.png
+  - renders/cockpit_three_quarter.png
+  - renders/cockpit_pedestal_stack.png
+"""
+
+from __future__ import annotations
+
+import argparse
+import math
+import os
+import sys
+import tomllib
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+import bpy
+from mathutils import Vector
+from mathutils.geometry import tessellate_polygon
+
+THIS_DIR = Path(__file__).resolve().parent
+BLENDER_ROOT = THIS_DIR.parents[1] / "blender"
+if str(BLENDER_ROOT) not in sys.path:
+    sys.path.insert(0, str(BLENDER_ROOT))
+
+from lib.vfs_axes import Vec3, lerp, normalize3, sub3  # noqa: E402
+from lib.vfs_export import export_glb, render_eevee_views  # noqa: E402
+from lib.vfs_scene import (  # noqa: E402
+    UV2,
+    build_grid_faces,
+    create_joint_pivot,
+    create_mesh_object,
+    ensure_collection,
+    make_pbr_material,
+    reset_scene,
+)
+
+# Exact instrument diameters in SI metres
+DIAM_3125_IN = 0.079375  # 3.125 in (79.375 mm) standard six-pack / nav / tach cutout
+RAD_3125_IN = DIAM_3125_IN * 0.5
+DIAM_225_IN = 0.057150  # 2.250 in (57.150 mm) standard engine / clock cutout
+RAD_225_IN = DIAM_225_IN * 0.5
+
+PANEL_FRONT_X = 0.968
+PANEL_BACK_X = 0.980
+
+# Eight 3.125-in (79.4 mm) cutouts: (node_suffix, center_y, center_z)
+GAUGES_3125: List[Tuple[str, float, float]] = [
+    ("asi", 0.400, -0.390),
+    ("ai", 0.400, -0.270),
+    ("alt", 0.400, -0.150),
+    ("cdi1", 0.400, -0.030),
+    ("tc", 0.260, -0.390),
+    ("dg", 0.260, -0.270),
+    ("vsi", 0.260, -0.150),
+    ("tach", 0.260, -0.030),
+]
+
+# Five 2.25-in (57.2 mm) cutouts on pilot-left column: (node_suffix, center_y, center_z)
+GAUGES_225: List[Tuple[str, float, float]] = [
+    ("clock", 0.430, -0.475),
+    ("fuel_qty", 0.344, -0.480),
+    ("egt_ff", 0.278, -0.480),
+    ("oil_tp", 0.212, -0.480),
+    ("vac_amp", 0.146, -0.480),
+]
+
+# Exact world Model-space pivot [x, y, z] and optional parent node name for all 97 TOML nodes
+NODE_LAYOUT: Dict[str, Tuple[Vec3, Optional[str]]] = {
+    # 1. Primary Flight Controls, Trim & Brakes (15)
+    "yoke_column_left": ((0.840, 0.165, -0.270), None),
+    "yoke": ((0.720, 0.165, -0.270), "yoke_column_left"),
+    "yoke_column_right": ((0.840, 0.165, 0.270), None),
+    "yoke_right": ((0.720, 0.165, 0.270), "yoke_column_right"),
+    "sw_yoke_trim_left": ((0.690, 0.235, -0.365), "yoke"),
+    "btn_yoke_ap_disc": ((0.690, 0.248, -0.345), "yoke"),
+    "pedal_rudder_right": ((1.060, -0.210, -0.190), None),
+    "pedal_rudder_left": ((1.060, -0.210, -0.350), None),
+    "pedal_copilot_right": ((1.060, -0.210, 0.350), None),
+    "pedal_copilot_left": ((1.060, -0.210, 0.190), None),
+    "pedal_brake_left": ((1.060, -0.130, -0.350), "pedal_rudder_left"),
+    "pedal_brake_right": ((1.060, -0.130, -0.190), "pedal_rudder_right"),
+    "wheel_elevator_trim": ((0.840, -0.060, -0.042), None),
+    "lever_flaps": ((0.955, 0.070, 0.130), None),
+    "handle_parking_brake": ((0.945, 0.032, -0.180), None),
+    # 2. Powerplant, Vernier Mixture, Ignition & Alt Static (5)
+    "plunger_throttle": ((0.945, 0.070, -0.030), None),
+    "collar_throttle_friction": ((0.962, 0.070, -0.030), None),
+    "plunger_mixture": ((0.945, 0.070, 0.050), None),
+    "switch_ignition_key": ((0.966, 0.080, -0.465), None),
+    "pull_alt_static": ((0.950, 0.038, -0.115), None),
+    # 3. Fuel System (3)
+    "selector_fuel_tank": ((0.660, -0.268, 0.000), None),
+    "pull_fuel_shutoff": ((0.845, -0.160, 0.032), None),
+    "rocker_fuel_pump": ((0.966, 0.086, -0.370), None),
+    # 4. Electrical Master, Lights, Dimmers & Circuit Breakers (27)
+    "rocker_master_alt": ((0.966, 0.086, -0.426), None),
+    "rocker_master_bat": ((0.966, 0.086, -0.408), None),
+    "rocker_avionics_master": ((0.966, 0.086, -0.215), None),
+    "rocker_light_beacon": ((0.966, 0.086, -0.345), None),
+    "rocker_light_landing": ((0.966, 0.086, -0.325), None),
+    "rocker_light_taxi": ((0.966, 0.086, -0.305), None),
+    "rocker_light_nav": ((0.966, 0.086, -0.285), None),
+    "rocker_light_strobe": ((0.966, 0.086, -0.265), None),
+    "rocker_pitot_heat": ((0.966, 0.086, -0.245), None),
+    "knob_dimmer_panel": ((0.964, 0.086, -0.185), None),
+    "knob_dimmer_glareshield": ((0.964, 0.086, -0.165), None),
+    "knob_dimmer_radios": ((0.964, 0.086, -0.145), None),
+    "knob_dimmer_pedestal": ((0.964, 0.086, -0.125), None),
+    "cb_alt_field": ((0.965, 0.048, -0.440), None),
+    "cb_warn_annun": ((0.965, 0.048, -0.418), None),
+    "cb_fuel_pump": ((0.965, 0.048, -0.396), None),
+    "cb_beacon_lt": ((0.965, 0.048, -0.374), None),
+    "cb_land_lt": ((0.965, 0.048, -0.352), None),
+    "cb_nav_lt": ((0.965, 0.048, -0.330), None),
+    "cb_inst_lt": ((0.965, 0.048, -0.308), None),
+    "cb_pitot_ht": ((0.965, 0.048, -0.286), None),
+    "cb_flaps": ((0.965, 0.048, -0.264), None),
+    "cb_turn_coord": ((0.965, 0.048, -0.242), None),
+    "cb_avionics_bus": ((0.965, 0.048, -0.220), None),
+    "cb_nav_com1": ((0.965, 0.048, -0.198), None),
+    "cb_xpdr": ((0.965, 0.048, -0.176), None),
+    "cb_autopilot": ((0.965, 0.048, -0.154), None),
+    # 5. Flight & Engine Instrument Bezel Controls (11)
+    "knob_altimeter_baro": ((0.960, 0.365, -0.185), None),
+    "knob_attitude_bars": ((0.960, 0.362, -0.270), None),
+    "knob_dg_cage": ((0.958, 0.225, -0.305), None),
+    "knob_dg_sync": ((0.961, 0.225, -0.305), None),
+    "knob_dg_heading_bug": ((0.960, 0.225, -0.235), None),
+    "knob_cdi1_obs": ((0.960, 0.365, -0.065), None),
+    "knob_egt_ref": ((0.960, 0.252, -0.504), None),
+    "sw_annun_test_dim": ((0.965, 0.465, -0.175), None),
+    "btn_clock_upper": ((0.960, 0.452, -0.450), None),
+    "btn_clock_lower": ((0.960, 0.408, -0.450), None),
+    "sw_elt_remote": ((0.966, 0.430, 0.440), None),
+    # 6. Center Radio Stack, Moving-Map GPS, Transponder & Autopilot Head (27)
+    "btn_audio_com1": ((0.961, 0.455, 0.045), None),
+    "btn_audio_nav1": ((0.961, 0.455, 0.085), None),
+    "btn_audio_mkr": ((0.961, 0.455, 0.125), None),
+    "knob_com1_vol": ((0.960, 0.412, 0.036), None),
+    "knob_com1_mhz": ((0.960, 0.358, 0.038), None),
+    "knob_com1_khz": ((0.952, 0.358, 0.038), None),
+    "btn_com1_flip": ((0.961, 0.405, 0.064), None),
+    "knob_nav1_mhz": ((0.960, 0.312, 0.038), None),
+    "knob_nav1_khz": ((0.952, 0.312, 0.038), None),
+    "btn_nav1_flip": ((0.961, 0.355, 0.064), None),
+    "btn_gps_cdi": ((0.961, 0.302, 0.092), None),
+    "btn_gps_direct": ((0.961, 0.382, 0.184), None),
+    "btn_gps_fpl": ((0.961, 0.352, 0.184), None),
+    "knob_gps_range": ((0.960, 0.316, 0.184), None),
+    "knob_xpdr_mode": ((0.960, 0.254, 0.038), None),
+    "btn_xpdr_ident": ((0.961, 0.264, 0.066), None),
+    "btn_xpdr_vfr": ((0.961, 0.264, 0.182), None),
+    "knob_xpdr_code_outer": ((0.960, 0.244, 0.160), None),
+    "knob_xpdr_code_inner": ((0.952, 0.244, 0.160), None),
+    "btn_ap_engage": ((0.961, 0.180, 0.036), None),
+    "btn_ap_hdg": ((0.961, 0.180, 0.062), None),
+    "btn_ap_alt": ((0.961, 0.180, 0.088), None),
+    "btn_ap_vs": ((0.961, 0.180, 0.114), None),
+    "btn_ap_spd": ((0.961, 0.180, 0.140), None),
+    "btn_ap_up": ((0.961, 0.191, 0.164), None),
+    "btn_ap_dn": ((0.961, 0.169, 0.164), None),
+    "knob_ap_alt_sel": ((0.960, 0.180, 0.186), None),
+    # 7. Cabin & Environmental Controls (9)
+    "pull_cabin_heat": ((0.955, 0.052, 0.250), None),
+    "pull_cabin_air": ((0.955, 0.052, 0.310), None),
+    "lever_defrost": ((0.955, 0.052, 0.190), None),
+    "handle_door_left": ((0.220, 0.180, -0.535), None),
+    "handle_door_right": ((0.220, 0.180, 0.535), None),
+    "visor_left": ((0.360, 0.955, -0.260), None),
+    "visor_right": ((0.360, 0.955, 0.260), None),
+    "vent_air_left": ((0.580, 0.900, -0.490), None),
+    "vent_air_right": ((0.580, 0.900, 0.490), None),
+}
+
+
+def load_interaction_map(toml_path: Optional[Path] = None) -> Dict[str, Any]:
+    path = toml_path if toml_path is not None else (THIS_DIR / "interaction_map.toml")
+    with path.open("rb") as fh:
+        return tomllib.load(fh)
+
+
+def build_materials() -> Dict[str, bpy.types.Material]:
+    return {
+        "panel_powder": make_pbr_material("panel_powder", "#26292E", roughness=0.74, metallic=0.12),
+        "subpanel_slate": make_pbr_material("subpanel_slate", "#32363D", roughness=0.68, metallic=0.18),
+        "glareshield_vinyl": make_pbr_material("glareshield_vinyl", "#1A1C1F", roughness=0.88, metallic=0.0),
+        "bezel_black": make_pbr_material("bezel_black", "#17191C", roughness=0.58, metallic=0.08),
+        "avionics_faceplate": make_pbr_material("avionics_faceplate", "#1E2126", roughness=0.52, metallic=0.15),
+        "gauge_blank_uv": make_pbr_material("gauge_blank_uv", "#111418", roughness=0.22, metallic=0.0),
+        "display_blank_uv": make_pbr_material("display_blank_uv", "#0D131A", roughness=0.16, metallic=0.0),
+        "yoke_grip": make_pbr_material("yoke_grip", "#1D1F22", roughness=0.62, metallic=0.04),
+        "chrome_shaft": make_pbr_material("chrome_shaft", "#C8CDD2", roughness=0.20, metallic=0.95),
+        "aluminum_cast": make_pbr_material("aluminum_cast", "#8F959C", roughness=0.44, metallic=0.85),
+        "control_black": make_pbr_material("control_black", "#1B1D20", roughness=0.50, metallic=0.05),
+        "control_red": make_pbr_material("control_red", "#B82924", roughness=0.42, metallic=0.05),
+        "control_white": make_pbr_material("control_white", "#EAE7DF", roughness=0.40, metallic=0.0),
+        "guard_amber": make_pbr_material("guard_amber", "#C97A1E", roughness=0.38, metallic=0.10),
+        "cabin_carpet": make_pbr_material("cabin_carpet", "#232528", roughness=0.94, metallic=0.0),
+        "cabin_sidewall": make_pbr_material("cabin_sidewall", "#6E6A61", roughness=0.84, metallic=0.0),
+        "cabin_headliner": make_pbr_material("cabin_headliner", "#ABA69B", roughness=0.88, metallic=0.0),
+        "seat_leather": make_pbr_material("seat_leather", "#4B4239", roughness=0.76, metallic=0.0),
+        "seat_bolster": make_pbr_material("seat_bolster", "#3A332C", roughness=0.80, metallic=0.0),
+        "visor_acrylic": make_pbr_material("visor_acrylic", "#2B3830", roughness=0.12, metallic=0.0, alpha=0.38),
+    }
+
+
+def make_box(
+    name: str,
+    size_model: Vec3,
+    center_local: Vec3,
+    material: bpy.types.Material,
+    col: bpy.types.Collection,
+    parent: Optional[bpy.types.Object] = None,
+    smooth: bool = False,
+) -> bpy.types.Object:
+    hx, hy, hz = size_model[0] * 0.5, size_model[1] * 0.5, size_model[2] * 0.5
+    cx, cy, cz = center_local
+    verts: List[Vec3] = [
+        (cx - hx, cy - hy, cz - hz),
+        (cx + hx, cy - hy, cz - hz),
+        (cx + hx, cy + hy, cz - hz),
+        (cx - hx, cy + hy, cz - hz),
+        (cx - hx, cy - hy, cz + hz),
+        (cx + hx, cy - hy, cz + hz),
+        (cx + hx, cy + hy, cz + hz),
+        (cx - hx, cy + hy, cz + hz),
+    ]
+    faces = [
+        (0, 3, 2, 1),
+        (4, 5, 6, 7),
+        (0, 1, 5, 4),
+        (2, 3, 7, 6),
+        (0, 4, 7, 3),
+        (1, 2, 6, 5),
+    ]
+    return create_mesh_object(name, verts, faces, material, col, parent=parent, smooth=smooth)
+
+
+def make_loft(
+    name: str,
+    rings_local: Sequence[Sequence[Vec3]],
+    material: bpy.types.Material,
+    col: bpy.types.Collection,
+    parent: Optional[bpy.types.Object] = None,
+    closed_cols: bool = True,
+    flip: bool = False,
+    cap_ends: bool = True,
+    smooth: bool = True,
+) -> bpy.types.Object:
+    rows = len(rings_local)
+    cols = len(rings_local[0])
+    verts = [pt for ring in rings_local for pt in ring]
+    faces = build_grid_faces(rows, cols, closed_cols=closed_cols, flip=flip, cap_ends=cap_ends)
+    return create_mesh_object(name, verts, faces, material, col, parent=parent, smooth=smooth)
+
+
+def make_tube(
+    name: str,
+    p0: Vec3,
+    p1: Vec3,
+    r0: float,
+    r1: float,
+    segments: int,
+    material: bpy.types.Material,
+    col: bpy.types.Collection,
+    parent: Optional[bpy.types.Object] = None,
+    squash_w: float = 1.0,
+    flutes: int = 0,
+    flute_depth: float = 0.0,
+    cap_ends: bool = True,
+) -> bpy.types.Object:
+    axis = normalize3(sub3(p1, p0))
+    ref: Vec3 = (1.0, 0.0, 0.0) if abs(axis[0]) < 0.85 else (0.0, 1.0, 0.0)
+    u = normalize3(
+        (
+            axis[1] * ref[2] - axis[2] * ref[1],
+            axis[2] * ref[0] - axis[0] * ref[2],
+            axis[0] * ref[1] - axis[1] * ref[0],
+        )
+    )
+    w = normalize3(
+        (
+            axis[1] * u[2] - axis[2] * u[1],
+            axis[2] * u[0] - axis[0] * u[2],
+            axis[0] * u[1] - axis[1] * u[0],
+        )
+    )
+    rings: List[List[Vec3]] = []
+    for pt, rad in ((p0, r0), (p1, r1)):
+        ring: List[Vec3] = []
+        for s in range(segments):
+            ang = (s / segments) * 2.0 * math.pi
+            mod = 1.0 + (flute_depth * math.cos(flutes * ang) if flutes > 0 else 0.0)
+            rr = rad * mod
+            ca, sa = math.cos(ang), math.sin(ang) * squash_w
+            ring.append(
+                (
+                    pt[0] + rr * (ca * u[0] + sa * w[0]),
+                    pt[1] + rr * (ca * u[1] + sa * w[1]),
+                    pt[2] + rr * (ca * u[2] + sa * w[2]),
+                )
+            )
+        rings.append(ring)
+    return make_loft(name, rings, material, col, parent=parent, closed_cols=True, cap_ends=cap_ends)
+
+
+def make_uv_disc_x(
+    name: str,
+    x_pos: float,
+    cy: float,
+    cz: float,
+    radius: float,
+    segments: int,
+    material: bpy.types.Material,
+    col: bpy.types.Collection,
+) -> bpy.types.Object:
+    """Create a -X-facing circular gauge face disc with exact cardinal diameter and [0,1] planar UVs."""
+    # segments must be divisible by 4 so 0, 90, 180, 270 deg vertices hit exact +/-radius
+    assert segments % 4 == 0
+    verts: List[Vec3] = [(x_pos, cy, cz)]
+    uvs: List[UV2] = [(0.5, 0.5)]
+    for k in range(segments):
+        ang = (k / segments) * 2.0 * math.pi
+        dy = radius * math.sin(ang)
+        dz = radius * math.cos(ang)
+        verts.append((x_pos, cy + dy, cz + dz))
+        uvs.append((0.5 + 0.5 * math.cos(ang), 0.5 + 0.5 * math.sin(ang)))
+
+    # Winding so outward normal points along -X (toward pilot eye at x = +0.02 m)
+    faces: List[Tuple[int, int, int]] = []
+    for k in range(segments):
+        i1 = 1 + k
+        i2 = 1 + ((k + 1) % segments)
+        faces.append((0, i1, i2))
+
+    return create_mesh_object(name, verts, faces, material, col, smooth=False, vert_uvs=uvs)
+
+
+def make_uv_quad_x(
+    name: str,
+    x_pos: float,
+    y0: float,
+    y1: float,
+    z0: float,
+    z1: float,
+    material: bpy.types.Material,
+    col: bpy.types.Collection,
+) -> bpy.types.Object:
+    """Create a -X-facing rectangular display quad with clean [0,1] UVs."""
+    verts: List[Vec3] = [
+        (x_pos, y0, z0),
+        (x_pos, y0, z1),
+        (x_pos, y1, z1),
+        (x_pos, y1, z0),
+    ]
+    # Looking from -X toward +X: +Z is right, +Y is up -> (z0,y0)->(z1,y0)->(z1,y1)->(z0,y1) has normal (-1,0,0)
+    faces = [(0, 1, 2, 3)]
+    uvs: List[UV2] = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
+    return create_mesh_object(name, verts, faces, material, col, smooth=False, vert_uvs=uvs)
+
+
+def make_bezel_ring_x(
+    name: str,
+    x_front: float,
+    x_back: float,
+    cy: float,
+    cz: float,
+    r_inner: float,
+    r_outer: float,
+    segments: int,
+    material: bpy.types.Material,
+    col: bpy.types.Collection,
+) -> bpy.types.Object:
+    """Build a 3D stepped instrument bezel collar around a circular cutout."""
+    profile = [
+        (x_back, r_inner),
+        (x_front + 0.002, r_inner),
+        (x_front, r_inner + (r_outer - r_inner) * 0.35),
+        (x_front, r_outer * 0.98),
+        (x_front + 0.0045, r_outer),
+    ]
+    rings: List[List[Vec3]] = []
+    for xp, rr in profile:
+        ring: List[Vec3] = []
+        for k in range(segments):
+            ang = (k / segments) * 2.0 * math.pi
+            ring.append((xp, cy + rr * math.sin(ang), cz + rr * math.cos(ang)))
+        rings.append(ring)
+    return make_loft(name, rings, material, col, closed_cols=True, flip=True, cap_ends=False, smooth=True)
+
+
+def build_perforated_main_panel(
+    mats: Dict[str, bpy.types.Material],
+    col: bpy.types.Collection,
+) -> None:
+    """Construct `panel_main` (1.060 m wide x 0.390 m tall) with true 3D cutouts for all 13 gauges + radio bay."""
+    z_half = 0.530  # Exact 1.060 m panel width
+    y_bot = 0.102
+
+    # Rounded crown outer loop in (z, y) CCW order
+    outer_zy: List[Tuple[float, float]] = [
+        (-z_half, y_bot),
+        (z_half, y_bot),
+        (z_half, 0.425),
+    ]
+    crown_steps = 24
+    for i in range(crown_steps + 1):
+        t = i / crown_steps
+        zz = lerp(z_half - 0.018, -(z_half - 0.018), t)
+        # Subtle arch peaking at y = 0.492 m across center, tapering to 0.462 m at outboard shoulders
+        arch = 0.492 - 0.030 * ((zz / z_half) ** 4)
+        outer_zy.append((zz, arch))
+    outer_zy.append((-z_half, 0.425))
+
+    hole_loops_zy: List[List[Tuple[float, float]]] = []
+
+    def add_circle_hole(cy: float, cz: float, rad: float, segs: int = 32) -> None:
+        # CW loop in (z, y) for interior hole
+        loop: List[Tuple[float, float]] = []
+        for k in range(segs):
+            ang = -(k / segs) * 2.0 * math.pi
+            loop.append((cz + rad * math.cos(ang), cy + rad * math.sin(ang)))
+        hole_loops_zy.append(loop)
+
+    for _, cy, cz in GAUGES_3125:
+        add_circle_hole(cy, cz, RAD_3125_IN, segs=32)
+    for _, cy, cz in GAUGES_225:
+        add_circle_hole(cy, cz, RAD_225_IN, segs=32)
+
+    # Rectangular radio stack bay cutout (z = +0.020 .. +0.200 m, y = 0.145 .. 0.475 m)
+    hole_loops_zy.append(
+        [
+            (0.020, 0.145),
+            (0.020, 0.475),
+            (0.200, 0.475),
+            (0.200, 0.145),
+        ]
+    )
+    # Rectangular glareshield annunciator cutout (z = -0.340 .. -0.200 m, y = 0.455 .. 0.475 m)
+    hole_loops_zy.append(
+        [
+            (-0.340, 0.455),
+            (-0.340, 0.475),
+            (-0.200, 0.475),
+            (-0.200, 0.455),
+        ]
+    )
+
+    all_loops_vec = [[Vector((z, y, 0.0)) for (z, y) in lp] for lp in [outer_zy, *hole_loops_zy]]
+    tris = tessellate_polygon(all_loops_vec)
+
+    flat_zy: List[Tuple[float, float]] = [pt for lp in [outer_zy, *hole_loops_zy] for pt in lp]
+    n_pts = len(flat_zy)
+
+    verts: List[Vec3] = []
+    uvs: List[UV2] = []
+    # Front sheet at PANEL_FRONT_X, rear sheet at PANEL_BACK_X
+    for x_plane in (PANEL_FRONT_X, PANEL_BACK_X):
+        for zz, yy in flat_zy:
+            verts.append((x_plane, yy, zz))
+            uvs.append(((zz + z_half) / (2.0 * z_half), (yy - y_bot) / (0.492 - y_bot)))
+
+    faces: List[Tuple[int, ...]] = []
+    for i0, i1, i2 in tris:
+        # Ensure front face normal points toward -X (pilot)
+        z0, y0 = flat_zy[i0]
+        z1, y1 = flat_zy[i1]
+        z2, y2 = flat_zy[i2]
+        cross_2d = (z1 - z0) * (y2 - y0) - (y1 - y0) * (z2 - z0)
+        if cross_2d >= 0.0:
+            faces.append((i0, i1, i2))
+            faces.append((n_pts + i0, n_pts + i2, n_pts + i1))
+        else:
+            faces.append((i0, i2, i1))
+            faces.append((n_pts + i0, n_pts + i1, n_pts + i2))
+
+    # Stitch rim walls around outer boundary and every cutout bore
+    offset = 0
+    for lp in [outer_zy, *hole_loops_zy]:
+        m = len(lp)
+        for k in range(m):
+            a = offset + k
+            b = offset + ((k + 1) % m)
+            faces.append((a, b, n_pts + b, n_pts + a))
+        offset += m
+
+    create_mesh_object("panel_main", verts, faces, mats["panel_powder"], col, smooth=False, vert_uvs=uvs)
+
+    # Build 3D instrument bezels + recessed blank UV-mapped gauge faces
+    for suffix, cy, cz in GAUGES_3125:
+        make_bezel_ring_x(
+            f"bezel_{suffix}",
+            x_front=0.9635,
+            x_back=0.976,
+            cy=cy,
+            cz=cz,
+            r_inner=RAD_3125_IN,
+            r_outer=RAD_3125_IN + 0.0055,
+            segments=32,
+            material=mats["bezel_black"],
+            col=col,
+        )
+        make_uv_disc_x(
+            f"gauge_face_{suffix}",
+            x_pos=0.974,
+            cy=cy,
+            cz=cz,
+            radius=RAD_3125_IN,
+            segments=32,
+            material=mats["gauge_blank_uv"],
+            col=col,
+        )
+
+    for suffix, cy, cz in GAUGES_225:
+        make_bezel_ring_x(
+            f"bezel_{suffix}",
+            x_front=0.964,
+            x_back=0.976,
+            cy=cy,
+            cz=cz,
+            r_inner=RAD_225_IN,
+            r_outer=RAD_225_IN + 0.0045,
+            segments=32,
+            material=mats["bezel_black"],
+            col=col,
+        )
+        make_uv_disc_x(
+            f"gauge_face_{suffix}",
+            x_pos=0.974,
+            cy=cy,
+            cz=cz,
+            radius=RAD_225_IN,
+            segments=32,
+            material=mats["gauge_blank_uv"],
+            col=col,
+        )
+
+    # Annunciator UV display strip & automatic ALT AIR magnetic indicator housing
+    make_uv_quad_x("display_face_annunciator", 0.9675, 0.456, 0.474, -0.339, -0.201, mats["display_blank_uv"], col)
+    make_box("alt_air_indicator_frame", (0.008, 0.020, 0.036), (0.967, 0.465, -0.100), mats["bezel_black"], col)
+
+    # Copilot glovebox door & ELT guard housing
+    make_box("copilot_glovebox_door", (0.005, 0.115, 0.175), (0.967, 0.285, 0.330), mats["subpanel_slate"], col)
+    make_box("elt_guard_frame", (0.012, 0.044, 0.030), (0.966, 0.430, 0.440), mats["guard_amber"], col)
+
+
+def build_radio_stack_and_glareshield(
+    mats: Dict[str, bpy.types.Material],
+    col: bpy.types.Collection,
+) -> None:
+    """Build center avionics rack bay (`panel_radio_stack_bay`), 4 avionics units, glareshield, and wet compass."""
+    # Recessed avionics rack bay tray (`z = +0.018 .. +0.202 m` -> 0.184 m rack width)
+    make_box("panel_radio_stack_bay", (0.090, 0.336, 0.184), (1.015, 0.310, 0.110), mats["bezel_black"], col)
+
+    # 1. Audio control panel faceplate (y = 0.438 .. 0.474)
+    make_box("avionics_audio_chassis", (0.010, 0.034, 0.178), (0.966, 0.456, 0.110), mats["avionics_faceplate"], col)
+
+    # 2. Integrated NAV/COM/Moving-Map GPS unit (y = 0.292 .. 0.434)
+    make_box("avionics_navcom_gps_chassis", (0.010, 0.138, 0.178), (0.966, 0.363, 0.110), mats["avionics_faceplate"], col)
+    make_uv_quad_x("display_face_navcom", 0.9605, 0.304, 0.422, 0.050, 0.080, mats["display_blank_uv"], col)
+    make_uv_quad_x("display_face_gps", 0.9605, 0.304, 0.422, 0.084, 0.174, mats["display_blank_uv"], col)
+
+    # 3. Mode C/S digital transponder (y = 0.222 .. 0.288)
+    make_box("avionics_xpdr_chassis", (0.010, 0.062, 0.178), (0.966, 0.255, 0.110), mats["avionics_faceplate"], col)
+    make_uv_quad_x("display_face_xpdr", 0.9605, 0.236, 0.274, 0.076, 0.144, mats["display_blank_uv"], col)
+
+    # 4. Two-axis autopilot mode controller (y = 0.147 .. 0.218)
+    make_box("avionics_ap_chassis", (0.010, 0.066, 0.178), (0.966, 0.181, 0.110), mats["avionics_faceplate"], col)
+    make_uv_quad_x("display_face_ap", 0.9605, 0.196, 0.210, 0.032, 0.174, mats["display_blank_uv"], col)
+
+    # Contoured padded glareshield eyebrow (`z = -0.540 .. +0.540 m` -> 1.080 m wide, overhanging panel top)
+    glare_rings: List[List[Vec3]] = []
+    z_samples = [lerp(-0.540, 0.540, i / 20) for i in range(21)]
+    # Cross-section profile around eyebrow lip (aft overhang x=0.83 -> forward windshield base x=1.04)
+    lip_profile = [
+        (0.972, 0.484),
+        (0.840, 0.494),
+        (0.825, 0.506),
+        (0.845, 0.518),
+        (1.035, 0.512),
+        (1.045, 0.495),
+    ]
+    for zz in z_samples:
+        arch_drop = 0.028 * ((zz / 0.540) ** 4)
+        taper_x = 0.025 * ((zz / 0.540) ** 2)
+        glare_rings.append([(xp + taper_x, yp - arch_drop, zz) for (xp, yp) in lip_profile])
+    make_loft(
+        "glareshield_eyebrow",
+        glare_rings,
+        mats["glareshield_vinyl"],
+        col,
+        closed_cols=True,
+        flip=False,
+        cap_ends=True,
+        smooth=True,
+    )
+
+    # Wet magnetic compass housing on center windshield post above glareshield ([0.86, 0.57, 0.00])
+    make_tube(
+        "compass_pedestal_stem",
+        (0.875, 0.512, 0.0),
+        (0.865, 0.548, 0.0),
+        0.012,
+        0.015,
+        12,
+        mats["bezel_black"],
+        col,
+    )
+    make_tube(
+        "compass_housing_body",
+        (0.832, 0.570, 0.0),
+        (0.892, 0.570, 0.0),
+        0.031,
+        0.028,
+        20,
+        mats["bezel_black"],
+        col,
+    )
+    make_uv_quad_x("compass_window_quad", 0.831, 0.556, 0.582, -0.022, 0.022, mats["display_blank_uv"], col)
+
+
+def build_cabin_structure(
+    mats: Dict[str, bpy.types.Material],
+    col: bpy.types.Collection,
+) -> None:
+    """Build lower subpanel, center floor pedestal, cabin floor, sidewalls, seats, and windshield posts."""
+    # Lower metallic switch, circuit-breaker, and vernier subpanel (y = 0.026 .. 0.102 m)
+    make_box("panel_subpanel_lower", (0.014, 0.076, 1.030), (0.973, 0.064, 0.000), mats["subpanel_slate"], col)
+
+    # Slotted flap gate bezel & vernier escutcheon collars on subpanel
+    make_box("flap_slot_bezel", (0.008, 0.056, 0.024), (0.964, 0.070, 0.130), mats["bezel_black"], col)
+    make_tube("throttle_bezel_bushing", (0.963, 0.070, -0.030), (0.972, 0.070, -0.030), 0.014, 0.015, 16, mats["aluminum_cast"], col)
+    make_tube("mixture_bezel_bushing", (0.963, 0.070, 0.050), (0.972, 0.070, 0.050), 0.013, 0.014, 16, mats["aluminum_cast"], col)
+    make_tube("yoke_boot_left", (0.955, 0.165, -0.270), (0.972, 0.165, -0.270), 0.020, 0.025, 18, mats["glareshield_vinyl"], col)
+    make_tube("yoke_boot_right", (0.955, 0.165, 0.270), (0.972, 0.165, 0.270), 0.020, 0.025, 18, mats["glareshield_vinyl"], col)
+
+    # Center floor pedestal (trim wheel housing, firewall fuel shutoff guard, 3-pos tank selector deck)
+    make_box("pedestal_upper_tower", (0.160, 0.260, 0.104), (0.895, -0.100, 0.000), mats["bezel_black"], col)
+    make_box("pedestal_floor_tunnel", (0.480, 0.068, 0.145), (0.750, -0.268, 0.000), mats["subpanel_slate"], col)
+    make_tube(
+        "fuel_selector_escutcheon",
+        (0.660, -0.233, 0.000),
+        (0.660, -0.229, 0.000),
+        0.052,
+        0.050,
+        24,
+        mats["aluminum_cast"],
+        col,
+    )
+    make_box("fuel_shutoff_guard_wire", (0.010, 0.038, 0.036), (0.848, -0.160, 0.032), mats["control_red"], col)
+
+    # Cabin floor, heel scuff plates, and firewall bulkhead
+    make_box("cabin_floor_carpet", (2.280, 0.028, 1.080), (0.020, -0.314, 0.000), mats["cabin_carpet"], col)
+    for tag, z_c in (("pilot", -0.270), ("copilot", 0.270)):
+        make_box(f"heel_scuff_plate_{tag}", (0.340, 0.005, 0.340), (0.920, -0.298, z_c), mats["aluminum_cast"], col)
+    make_box("firewall_lower_bulkhead", (0.024, 0.440, 1.060), (1.140, -0.080, 0.000), mats["cabin_carpet"], col)
+
+    # Cabin sidewalls, door frames, windshield A-pillars + center post, and overhead carry-through liner
+    for side, tag in ((-1, "left"), (1, "right")):
+        make_box(f"cabin_lower_sidewall_{tag}", (1.960, 0.560, 0.026), (0.120, -0.020, side * 0.548), mats["cabin_sidewall"], col)
+        make_box(f"cabin_armrest_{tag}", (0.520, 0.036, 0.054), (0.060, 0.110, side * 0.515), mats["seat_bolster"], col)
+        make_tube(
+            f"windshield_apillar_{tag}",
+            (0.990, 0.475, side * 0.525),
+            (0.410, 0.960, side * 0.485),
+            0.022,
+            0.020,
+            12,
+            mats["cabin_sidewall"],
+            col,
+        )
+        make_tube(
+            f"cabin_bpillar_{tag}",
+            (-0.380, -0.280, side * 0.545),
+            (-0.380, 0.960, side * 0.505),
+            0.024,
+            0.022,
+            10,
+            mats["cabin_sidewall"],
+            col,
+        )
+
+    make_tube("windshield_center_post", (0.985, 0.505, 0.000), (0.400, 0.975, 0.000), 0.011, 0.011, 12, mats["bezel_black"], col)
+    make_box("cabin_overhead_spar_trim", (0.420, 0.048, 1.020), (0.340, 0.985, 0.000), mats["cabin_headliner"], col)
+    make_box("cabin_aft_headliner", (1.280, 0.032, 0.980), (-0.500, 0.995, 0.000), mats["cabin_headliner"], col)
+
+    # Contoured pilot & copilot seats on aluminum seat rails (aft of design eye point so F1 camera stays clear)
+    for side, tag in ((-1, "pilot"), (1, "copilot")):
+        zc = side * 0.265
+        for rz in (-0.155, 0.155):
+            make_box(f"seat_rail_{tag}_{'in' if rz * side < 0 else 'out'}", (0.620, 0.016, 0.020), (-0.160, -0.292, zc + rz), mats["aluminum_cast"], col)
+        make_box(f"seat_frame_{tag}", (0.400, 0.140, 0.340), (-0.160, -0.215, zc), mats["bezel_black"], col)
+        make_box(f"seat_cushion_{tag}", (0.450, 0.082, 0.410), (-0.145, -0.110, zc), mats["seat_leather"], col)
+        for bz in (-0.185, 0.185):
+            make_box(f"seat_thigh_bolster_{tag}_{'l' if bz < 0 else 'r'}", (0.430, 0.098, 0.056), (-0.140, -0.095, zc + bz), mats["seat_bolster"], col)
+        make_box(f"seat_backrest_{tag}", (0.086, 0.540, 0.390), (-0.365, 0.185, zc), mats["seat_leather"], col)
+        make_box(f"seat_headrest_{tag}", (0.072, 0.155, 0.220), (-0.390, 0.535, zc), mats["seat_bolster"], col)
+
+    # Rear passenger bench seat
+    make_box("seat_rear_cushion", (0.440, 0.090, 0.880), (-0.940, -0.105, 0.000), mats["seat_leather"], col)
+    make_box("seat_rear_backrest", (0.088, 0.500, 0.860), (-1.150, 0.180, 0.000), mats["seat_leather"], col)
+
+
+def populate_node_extras(pivot: bpy.types.Object, spec: Dict[str, Any]) -> None:
+    """Attach exact schema metadata from interaction_map.toml onto the Blender pivot object."""
+    pivot["vfs_label"] = str(spec["label"])
+    pivot["vfs_zone"] = str(spec["zone"])
+    pivot["vfs_domain"] = str(spec["domain"])
+    pivot["vfs_channel"] = str(spec["channel"])
+    pivot["vfs_value_type"] = str(spec["value_type"])
+    pivot["vfs_unit"] = str(spec["unit"])
+    pivot["vfs_motion"] = str(spec["motion"])
+    pivot["vfs_gesture"] = str(spec["gesture"])
+
+    if "travel" in spec:
+        pivot["vfs_travel"] = [float(spec["travel"][0]), float(spec["travel"][1])]
+    if "range" in spec:
+        pivot["vfs_range"] = [float(spec["range"][0]), float(spec["range"][1])]
+    if "detents" in spec:
+        det = spec["detents"]
+        if det and isinstance(det[0], str):
+            pivot["vfs_detents"] = [str(x) for x in det]
+        else:
+            pivot["vfs_detents"] = [float(x) for x in det]
+    if "detent_angles" in spec:
+        pivot["vfs_detent_angles"] = [float(x) for x in spec["detent_angles"]]
+    if "linked_from" in spec:
+        pivot["vfs_linked_from"] = str(spec["linked_from"])
+        pivot["vfs_linked_scale"] = float(spec.get("linked_scale", 1.0))
+    if "input_mode" in spec:
+        pivot["vfs_input_mode"] = str(spec["input_mode"])
+    if "rate_per_sec" in spec:
+        pivot["vfs_rate_per_sec"] = float(spec["rate_per_sec"])
+    if "spring_center_pose" in spec:
+        pivot["vfs_spring_center_pose"] = float(spec["spring_center_pose"])
+    if "spring_from" in spec:
+        sf = spec["spring_from"]
+        pivot["vfs_spring_from"] = str(sf) if isinstance(sf, str) else float(sf)
+    if "cursor_channel" in spec:
+        pivot["vfs_cursor_channel"] = str(spec["cursor_channel"])
+    if "guarded" in spec:
+        pivot["vfs_guarded"] = bool(spec["guarded"])
+    if "wrap" in spec:
+        pivot["vfs_wrap"] = bool(spec["wrap"])
+    if "step" in spec:
+        pivot["vfs_step"] = float(spec["step"])
+    if "fine_step" in spec:
+        pivot["vfs_fine_step"] = float(spec["fine_step"])
+    if "sound_event" in spec:
+        pivot["vfs_sound_event"] = str(spec["sound_event"])
+
+
+def build_control_geometry_for_node(
+    name: str,
+    pivot: bpy.types.Object,
+    mats: Dict[str, bpy.types.Material],
+    col: bpy.types.Collection,
+) -> None:
+    """Attach purpose-built, visually distinct 3D control meshes to each interactive pivot."""
+    if name in ("yoke_column_left", "yoke_column_right"):
+        make_tube(f"{name}_shaft", (-0.120, 0.0, 0.0), (0.145, 0.0, 0.0), 0.013, 0.013, 16, mats["chrome_shaft"], col, parent=pivot)
+    elif name in ("yoke", "yoke_right"):
+        make_box(f"{name}_hub", (0.036, 0.052, 0.088), (0.0, 0.0, 0.0), mats["yoke_grip"], col, parent=pivot)
+        make_tube(f"{name}_crossbar_l", (0.0, -0.012, -0.038), (-0.008, -0.018, -0.102), 0.015, 0.014, 12, mats["yoke_grip"], col, parent=pivot)
+        make_tube(f"{name}_crossbar_r", (0.0, -0.012, 0.038), (-0.008, -0.018, 0.102), 0.015, 0.014, 12, mats["yoke_grip"], col, parent=pivot)
+        make_tube(f"{name}_horn_l", (-0.008, -0.018, -0.102), (-0.026, 0.088, -0.108), 0.015, 0.014, 14, mats["yoke_grip"], col, parent=pivot)
+        make_tube(f"{name}_horn_r", (-0.008, -0.018, 0.102), (-0.026, 0.088, 0.108), 0.015, 0.014, 14, mats["yoke_grip"], col, parent=pivot)
+        make_box(f"{name}_emblem", (0.004, 0.028, 0.044), (-0.019, 0.004, 0.0), mats["aluminum_cast"], col, parent=pivot)
+    elif name == "sw_yoke_trim_left":
+        make_box(f"{name}_rocker", (0.012, 0.018, 0.010), (-0.004, 0.0, 0.0), mats["control_black"], col, parent=pivot)
+    elif name == "btn_yoke_ap_disc":
+        make_tube(f"{name}_cap", (-0.007, 0.0, 0.0), (0.002, 0.0, 0.0), 0.0055, 0.0055, 12, mats["control_red"], col, parent=pivot)
+    elif name.startswith("pedal_rudder_") or name.startswith("pedal_copilot_"):
+        make_tube(f"{name}_strut", (0.0, -0.085, 0.0), (0.0, 0.020, 0.0), 0.010, 0.009, 10, mats["aluminum_cast"], col, parent=pivot)
+        make_tube(f"{name}_bar", (0.0, 0.0, -0.052), (0.0, 0.0, 0.052), 0.011, 0.011, 12, mats["aluminum_cast"], col, parent=pivot)
+        if name.startswith("pedal_copilot_"):
+            make_box(f"{name}_pad", (0.014, 0.092, 0.096), (-0.006, 0.068, 0.0), mats["aluminum_cast"], col, parent=pivot)
+    elif name in ("pedal_brake_left", "pedal_brake_right"):
+        make_box(f"{name}_pad", (0.014, 0.092, 0.096), (-0.006, 0.024, 0.0), mats["aluminum_cast"], col, parent=pivot)
+    elif name == "wheel_elevator_trim":
+        make_tube(
+            f"{name}_disc",
+            (0.0, 0.0, -0.009),
+            (0.0, 0.0, 0.009),
+            0.068,
+            0.068,
+            28,
+            mats["control_black"],
+            col,
+            parent=pivot,
+            flutes=18,
+            flute_depth=0.035,
+        )
+        make_box(f"{name}_takeoff_stripe", (0.012, 0.006, 0.020), (-0.062, 0.0, 0.0), mats["control_white"], col, parent=pivot)
+    elif name == "lever_flaps":
+        make_box(f"{name}_arm", (0.052, 0.006, 0.005), (-0.026, 0.0, 0.0), mats["chrome_shaft"], col, parent=pivot)
+        make_box(f"{name}_airfoil_paddle", (0.024, 0.010, 0.032), (-0.056, 0.0, 0.0), mats["control_white"], col, parent=pivot)
+    elif name == "handle_parking_brake":
+        make_tube(f"{name}_rod", (0.0, 0.0, 0.0), (0.032, 0.0, 0.0), 0.004, 0.004, 10, mats["chrome_shaft"], col, parent=pivot)
+        make_tube(f"{name}_tbar", (-0.006, 0.0, -0.024), (-0.006, 0.0, 0.024), 0.007, 0.007, 12, mats["control_black"], col, parent=pivot)
+    elif name == "plunger_throttle":
+        make_tube(f"{name}_rod", (-0.010, 0.0, 0.0), (0.036, 0.0, 0.0), 0.0055, 0.0055, 14, mats["chrome_shaft"], col, parent=pivot)
+        # Large smooth rounded black cushion throttle knob (distinct by diameter & smooth profile)
+        make_tube(f"{name}_knob_rear", (-0.034, 0.0, 0.0), (-0.010, 0.0, 0.0), 0.021, 0.015, 22, mats["control_black"], col, parent=pivot)
+        make_tube(f"{name}_knob_cap", (-0.038, 0.0, 0.0), (-0.034, 0.0, 0.0), 0.016, 0.021, 22, mats["control_black"], col, parent=pivot)
+    elif name == "collar_throttle_friction":
+        make_tube(
+            f"{name}_nut",
+            (-0.008, 0.0, 0.0),
+            (0.004, 0.0, 0.0),
+            0.013,
+            0.013,
+            20,
+            mats["aluminum_cast"],
+            col,
+            parent=pivot,
+            flutes=10,
+            flute_depth=0.06,
+        )
+    elif name == "plunger_mixture":
+        make_tube(f"{name}_rod", (-0.010, 0.0, 0.0), (0.036, 0.0, 0.0), 0.005, 0.005, 14, mats["chrome_shaft"], col, parent=pivot)
+        # Red 6-fluted vernier star knob with center lock button (distinct by fluted silhouette & red color)
+        make_tube(
+            f"{name}_vernier_knob",
+            (-0.034, 0.0, 0.0),
+            (-0.010, 0.0, 0.0),
+            0.018,
+            0.015,
+            24,
+            mats["control_red"],
+            col,
+            parent=pivot,
+            flutes=6,
+            flute_depth=0.14,
+        )
+        make_tube(f"{name}_vernier_btn", (-0.039, 0.0, 0.0), (-0.034, 0.0, 0.0), 0.007, 0.007, 14, mats["control_red"], col, parent=pivot)
+    elif name == "switch_ignition_key":
+        make_tube(f"{name}_bezel", (-0.004, 0.0, 0.0), (0.006, 0.0, 0.0), 0.012, 0.013, 18, mats["aluminum_cast"], col, parent=pivot)
+        make_box(f"{name}_key_blade", (0.018, 0.018, 0.003), (-0.013, 0.0, 0.0), mats["chrome_shaft"], col, parent=pivot)
+    elif name == "pull_alt_static":
+        make_tube(f"{name}_rod", (0.0, 0.0, 0.0), (0.024, 0.0, 0.0), 0.0035, 0.0035, 10, mats["chrome_shaft"], col, parent=pivot)
+        make_tube(f"{name}_cap", (-0.010, 0.0, 0.0), (0.0, 0.0, 0.0), 0.009, 0.008, 16, mats["control_red"], col, parent=pivot)
+    elif name == "selector_fuel_tank":
+        make_tube(f"{name}_hub", (0.0, 0.034, 0.0), (0.0, 0.048, 0.0), 0.014, 0.012, 16, mats["control_red"], col, parent=pivot)
+        make_box(f"{name}_pointer", (0.048, 0.010, 0.014), (0.016, 0.044, 0.0), mats["control_red"], col, parent=pivot)
+    elif name == "pull_fuel_shutoff":
+        make_tube(f"{name}_rod", (0.0, 0.0, 0.0), (0.036, 0.0, 0.0), 0.004, 0.004, 10, mats["chrome_shaft"], col, parent=pivot)
+        make_box(f"{name}_red_knob", (0.014, 0.022, 0.022), (-0.008, 0.0, 0.0), mats["control_red"], col, parent=pivot)
+    elif name in ("rocker_master_alt", "rocker_master_bat"):
+        make_box(f"{name}_paddle", (0.012, 0.024, 0.014), (-0.005, 0.0, 0.0), mats["control_red"], col, parent=pivot)
+    elif name == "rocker_avionics_master":
+        make_box(f"{name}_paddle", (0.012, 0.024, 0.016), (-0.005, 0.0, 0.0), mats["control_white"], col, parent=pivot)
+    elif name.startswith("rocker_"):
+        make_box(f"{name}_paddle", (0.012, 0.022, 0.014), (-0.005, 0.0, 0.0), mats["control_black"], col, parent=pivot)
+    elif name.startswith("knob_dimmer_"):
+        make_tube(
+            f"{name}_dial",
+            (-0.011, 0.0, 0.0),
+            (0.003, 0.0, 0.0),
+            0.0075,
+            0.0085,
+            16,
+            mats["control_black"],
+            col,
+            parent=pivot,
+            flutes=10,
+            flute_depth=0.05,
+        )
+        make_box(f"{name}_tick", (0.003, 0.006, 0.0018), (-0.0115, 0.0035, 0.0), mats["control_white"], col, parent=pivot)
+    elif name.startswith("cb_"):
+        make_tube(f"{name}_collar", (-0.003, 0.0, 0.0), (0.005, 0.0, 0.0), 0.0062, 0.0062, 14, mats["aluminum_cast"], col, parent=pivot)
+        make_tube(f"{name}_button", (-0.009, 0.0, 0.0), (-0.003, 0.0, 0.0), 0.0046, 0.0046, 14, mats["control_white"], col, parent=pivot)
+    elif name in ("knob_com1_khz", "knob_nav1_khz", "knob_xpdr_code_inner"):
+        # Inner concentric rotary ring
+        make_tube(f"{name}_inner", (-0.009, 0.0, 0.0), (0.003, 0.0, 0.0), 0.0052, 0.0055, 16, mats["control_black"], col, parent=pivot, flutes=8, flute_depth=0.05)
+    elif name in ("knob_com1_mhz", "knob_nav1_mhz", "knob_xpdr_code_outer"):
+        # Outer concentric rotary skirt
+        make_tube(f"{name}_outer", (-0.006, 0.0, 0.0), (0.004, 0.0, 0.0), 0.0092, 0.0098, 18, mats["control_black"], col, parent=pivot, flutes=12, flute_depth=0.05)
+    elif name.startswith("knob_"):
+        make_tube(f"{name}_knob", (-0.010, 0.0, 0.0), (0.003, 0.0, 0.0), 0.0070, 0.0076, 16, mats["control_black"], col, parent=pivot, flutes=10, flute_depth=0.05)
+    elif name in ("sw_annun_test_dim", "sw_elt_remote"):
+        mat = mats["control_red"] if name == "sw_elt_remote" else mats["chrome_shaft"]
+        make_tube(f"{name}_bat", (-0.015, 0.0, 0.0), (0.002, 0.0, 0.0), 0.0024, 0.0032, 10, mat, col, parent=pivot)
+    elif name.startswith("btn_"):
+        make_box(f"{name}_key", (0.005, 0.009, 0.014), (-0.002, 0.0, 0.0), mats["control_black"], col, parent=pivot)
+    elif name in ("pull_cabin_heat", "pull_cabin_air"):
+        make_tube(f"{name}_rod", (0.0, 0.0, 0.0), (0.025, 0.0, 0.0), 0.0035, 0.0035, 10, mats["chrome_shaft"], col, parent=pivot)
+        make_tube(f"{name}_knob", (-0.012, 0.0, 0.0), (0.0, 0.0, 0.0), 0.010, 0.0085, 16, mats["control_black"], col, parent=pivot)
+    elif name == "lever_defrost":
+        make_box(f"{name}_slider", (0.014, 0.012, 0.008), (-0.006, 0.0, 0.0), mats["control_black"], col, parent=pivot)
+    elif name in ("handle_door_left", "handle_door_right"):
+        side = -1.0 if name.endswith("left") else 1.0
+        make_box(f"{name}_escutcheon", (0.044, 0.032, 0.008), (0.0, 0.0, -side * 0.004), mats["aluminum_cast"], col, parent=pivot)
+        make_box(f"{name}_lever", (0.095, 0.016, 0.012), (-0.042, 0.0, -side * 0.014), mats["chrome_shaft"], col, parent=pivot)
+    elif name in ("visor_left", "visor_right"):
+        make_tube(f"{name}_hinge_bar", (0.0, 0.0, -0.065), (0.0, 0.0, 0.065), 0.005, 0.005, 10, mats["aluminum_cast"], col, parent=pivot)
+        make_box(f"{name}_pane", (0.185, 0.004, 0.310), (0.095, -0.012, 0.0), mats["visor_acrylic"], col, parent=pivot)
+    elif name in ("vent_air_left", "vent_air_right"):
+        side = -1.0 if name.endswith("left") else 1.0
+        make_tube(
+            f"{name}_nozzle",
+            (0.0, 0.0, 0.0),
+            (0.0, -0.012, -side * 0.032),
+            0.022,
+            0.017,
+            18,
+            mats["aluminum_cast"],
+            col,
+            parent=pivot,
+        )
+    else:
+        raise RuntimeError(f"Unhandled 3D control mesh builder for node '{name}'")
+
+
+def build_interactive_controls(
+    imap: Dict[str, Any],
+    mats: Dict[str, bpy.types.Material],
+    col: bpy.types.Collection,
+) -> None:
+    """Instantiate all 97 nodes from interaction_map.toml in topological parent->child order."""
+    toml_nodes: Dict[str, Dict[str, Any]] = imap.get("nodes", {})
+    missing_in_layout = sorted(set(toml_nodes.keys()) - set(NODE_LAYOUT.keys()))
+    extra_in_layout = sorted(set(NODE_LAYOUT.keys()) - set(toml_nodes.keys()))
+    if missing_in_layout or extra_in_layout:
+        raise RuntimeError(
+            f"NODE_LAYOUT out of sync with interaction_map.toml: missing={missing_in_layout}, extra={extra_in_layout}"
+        )
+
+    pivots: Dict[str, bpy.types.Object] = {}
+
+    def ensure_node(name: str) -> bpy.types.Object:
+        if name in pivots:
+            return pivots[name]
+        world_pos, parent_name = NODE_LAYOUT[name]
+        parent_obj = ensure_node(parent_name) if parent_name is not None else None
+        spec = toml_nodes[name]
+        motion = str(spec["motion"])
+        axis_model: Optional[Vec3] = None
+        if motion != "none":
+            ax = spec["axis"]
+            axis_model = (float(ax[0]), float(ax[1]), float(ax[2]))
+        joint_kind = "revolute" if motion == "rotate" else ("prismatic" if motion == "translate" else "fixed")
+        pivot = create_joint_pivot(
+            name=name,
+            world_pos_model=world_pos,
+            axis_model=axis_model,
+            collection=col,
+            parent=parent_obj,
+            joint_kind=joint_kind,
+        )
+        populate_node_extras(pivot, spec)
+        build_control_geometry_for_node(name, pivot, mats, col)
+        pivots[name] = pivot
+        return pivot
+
+    for node_name in toml_nodes:
+        ensure_node(node_name)
+
+
+def parse_args() -> argparse.Namespace:
+    argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    parser = argparse.ArgumentParser(description="Build Trainer 180 interactive 3D cockpit blockout")
+    parser.add_argument("--out-dir", type=Path, default=None, help="Override output directory")
+    parser.add_argument("--toml", type=Path, default=None, help="Override path to interaction_map.toml")
+    parser.add_argument("--render-views", action="store_true", help="Render 3 cockpit EEVEE camera angles")
+    return parser.parse_args(argv)
+
+
+def main() -> None:
+    args = parse_args()
+    assets_root = os.environ.get("VFS_ASSETS_OUT")
+    if not assets_root and args.out_dir is None:
+        raise RuntimeError("VFS_ASSETS_OUT is not set and --out-dir was not provided")
+
+    out_dir = args.out_dir if args.out_dir is not None else (Path(assets_root) / "trainer180")
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    imap = load_interaction_map(args.toml)
+
+    reset_scene()
+    cockpit_col = ensure_collection("Trainer180_Cockpit")
+    mats = build_materials()
+
+    build_perforated_main_panel(mats, cockpit_col)
+    build_radio_stack_and_glareshield(mats, cockpit_col)
+    build_cabin_structure(mats, cockpit_col)
+    build_interactive_controls(imap, mats, cockpit_col)
+
+    glb_path = out_dir / "trainer180_cockpit.glb"
+    blend_path = out_dir / "trainer180_cockpit.blend"
+    export_glb(glb_path)
+    bpy.ops.wm.save_as_mainfile(filepath=str(blend_path), check_existing=False)
+    print(f"Exported Cockpit GLB:   {glb_path}")
+    print(f"Saved Cockpit Blend:    {blend_path}")
+
+    if args.render_views:
+        renders_dir = out_dir / "renders"
+        views = [
+            # 1. Pilot design eye POV (F1 camera at [0.02, 0.56, -0.27] looking at six-pack + glareshield + radio stack)
+            (renders_dir / "cockpit_pilot_pov.png", (0.04, 0.54, -0.25), (0.97, 0.30, -0.14), 24.0),
+            # 2. Cabin three-quarter wide view from aft-right showing full ~1.06 m panel, dual yokes, seats, visors
+            (renders_dir / "cockpit_three_quarter.png", (-0.18, 0.64, 0.36), (0.95, 0.23, -0.12), 23.0),
+            # 3. Close-up of center radio stack, vernier throttle/mixture, flap lever, breakers, pedestal trim & fuel selector
+            (renders_dir / "cockpit_pedestal_stack.png", (0.14, 0.32, -0.14), (0.84, 0.02, 0.03), 20.5),
+        ]
+        interior_lights = [
+            ((0.35, 0.86, -0.24), 22.0, 0.22),
+            ((0.35, 0.86, 0.24), 20.0, 0.22),
+            ((0.68, 0.04, -0.18), 10.0, 0.18),
+            ((0.68, 0.04, 0.18), 10.0, 0.18),
+        ]
+        render_eevee_views(
+            views=views,
+            width=1280,
+            height=720,
+            ground_y_model=None,
+            bg_rgba=(0.45, 0.56, 0.68, 1.0),
+            bg_strength=1.25,
+            sun_energy=2.8,
+            interior_lights_model=interior_lights,
+        )
+        for v_path, _, _, _ in views:
+            print(f"Rendered Cockpit PNG:   {v_path}")
+
+
+if __name__ == "__main__":
+    main()

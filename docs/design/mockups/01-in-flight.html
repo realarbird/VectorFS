@@ -107,17 +107,8 @@
       font-weight: 600;
     }
 
-    .bar-btn .shortcut {
-      font: 400 12px / 1 var(--font-mono);
-      color: var(--night-text-2);
-    }
-
-    .bar-btn[aria-pressed="true"] .shortcut {
-      color: var(--sign-black);
-    }
-
     .bar-wx {
-      font: 400 var(--t-caption) / 1 var(--font-mono);
+      font: 400 var(--t-caption) / 1 var(--font-instr);
       color: var(--night-text-2);
       padding-left: var(--s1);
     }
@@ -154,7 +145,7 @@
     }
 
     .kb-model {
-      font: 400 var(--t-caption) / 1 var(--font-mono);
+      font: 500 var(--t-caption) / 1 var(--font-ui);
       color: var(--ink-2);
     }
 
@@ -257,35 +248,33 @@
         <circle cx="0" cy="-76" r="3.5" fill="#b3261e"/>
       </g>
     </svg>
-    <!-- Photorealistic sim backdrop loaded from VFS_ASSETS_OUT when mounted -->
-    <img class="render-world" src="file:///Volumes/VectorFS/assets-out/design-mockups/bg-inflight.jpg" alt="" onerror="this.remove()">
   </div>
 
   <!-- Top mouse-reveal toolbar: the ONLY chrome that can appear during flight -->
   <header class="flight-bar" role="toolbar" aria-label="In-flight controls">
     <div class="bar-group" role="group" aria-label="Camera view">
-      <button class="bar-btn" type="button" aria-pressed="false">Cockpit <span class="shortcut">F1</span></button>
-      <button class="bar-btn" type="button" aria-pressed="true">Exterior <span class="shortcut">F2</span></button>
-      <button class="bar-btn" type="button" aria-pressed="false">Fly-by <span class="shortcut">F3</span></button>
-      <button class="bar-btn" type="button" aria-pressed="false">Free <span class="shortcut">F4</span></button>
+      <button class="bar-btn" type="button" aria-pressed="false" title="Cockpit camera (F1)">Cockpit</button>
+      <button class="bar-btn" type="button" aria-pressed="true" title="Exterior camera (F2)">Exterior</button>
+      <button class="bar-btn" type="button" aria-pressed="false" title="Fly-by camera (F3)">Fly-by</button>
+      <button class="bar-btn" type="button" aria-pressed="false" title="Free camera (F4)">Free</button>
     </div>
 
     <div class="bar-sep" aria-hidden="true"></div>
 
     <div class="bar-group" role="group" aria-label="Flight tools">
-      <button class="bar-btn" id="toggle-kb" type="button" aria-pressed="false">Checklist <span class="shortcut">K</span></button>
-      <button class="bar-btn" type="button" aria-pressed="false">Sectional map <span class="shortcut">M</span></button>
-      <button class="bar-btn" type="button" aria-pressed="false">
+      <button class="bar-btn" id="toggle-kb" type="button" aria-pressed="false" title="Checklist kneeboard (K)">Checklist</button>
+      <button class="bar-btn" type="button" aria-pressed="false" title="Sectional map (M)">Sectional map</button>
+      <button class="bar-btn" type="button" aria-pressed="false" title="Weather and time of day (W)">
         Weather &amp; time
         <span class="bar-wx">16:42 · 190°/08 kt</span>
       </button>
-      <button class="bar-btn" type="button" aria-pressed="false">Mute <span class="shortcut">V</span></button>
+      <button class="bar-btn" type="button" aria-pressed="false" title="Mute audio (V)">Mute</button>
     </div>
 
     <div class="bar-sep" aria-hidden="true"></div>
 
     <div class="bar-group">
-      <button class="bar-btn" type="button">Pause <span class="shortcut">Esc</span></button>
+      <button class="bar-btn" type="button" title="Pause simulation (Esc)">Pause</button>
     </div>
   </header>
 
@@ -313,7 +302,7 @@
       </li>
       <li class="kb-item">
         <span class="kb-box"></span>
-        <span>Carburetor heat</span>
+        <span>Landing &amp; taxi lights</span>
         <span class="kb-val">On</span>
       </li>
       <li class="kb-item">

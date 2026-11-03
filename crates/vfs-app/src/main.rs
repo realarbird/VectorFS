@@ -1,14 +1,16 @@
 //! VectorFS desktop shell: owns the window, the event loop and the render device.
 //! `--smoke` renders offscreen and exits, for CI machines without a display.
 //!
-//! Until the simulation is wired in, the window is a free-look sky view: drag to look around,
-//! arrow keys move the sun, Page Up and Page Down change altitude.
+//! Until the simulation is wired in, the window is a free-look view over the reference ground at
+//! Jackson Hole: drag to look around, arrow keys move the sun, Page Up and Page Down change altitude.
 
 use std::sync::Arc;
 
 use anyhow::{Context, Result, ensure};
-use vfs_render::glam::Vec3;
-use vfs_render::{FrameInputs, Gpu, Presenter, Renderer};
+use vfs_core::geodesy::{ned_basis, to_ecef};
+use vfs_core::math::DEG;
+use vfs_render::glam::DVec3;
+use vfs_render::{FrameInputs, Gpu, Presenter, ReferenceGround, Renderer};
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::{ElementState, KeyEvent, MouseButton, WindowEvent};
@@ -16,6 +18,9 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Window, WindowId};
 
+/// Jackson Hole, Wyoming (KJAC), degrees.
+const VIEW_LAT: f64 = 43.6073;
+const VIEW_LON: f64 = -110.7377;
 const LOOK_RADIANS_PER_PIXEL: f32 = 0.003;
 const SUN_STEP: f32 = 1.0_f32.to_radians();
 const ALTITUDE_STEP: f32 = 1.25;
@@ -66,14 +71,17 @@ impl Default for Look {
 
 impl Look {
     fn inputs(&self) -> FrameInputs {
+        let (lat, lon) = (VIEW_LAT * DEG, VIEW_LON * DEG);
+        let [north, east, down] = ned_basis(lat, lon).map(|axis| DVec3::from(axis).as_vec3());
+        // Azimuth clockwise from north, elevation above the horizon, mapped into ECEF axes.
         let direction = |azimuth: f32, elevation: f32| {
-            Vec3::new(azimuth.sin() * elevation.cos(), azimuth.cos() * elevation.cos(), elevation.sin())
+            (east * azimuth.sin() + north * azimuth.cos()) * elevation.cos() - down * elevation.sin()
         };
         FrameInputs {
+            eye_ecef: DVec3::from(to_ecef(lat, lon, f64::from(self.altitude_m))),
             forward: direction(self.yaw, self.pitch),
-            up: Vec3::Z,
+            up: -down,
             fov_y: 55_f32.to_radians(),
-            eye_altitude_m: self.altitude_m,
             sun: direction(self.sun_azimuth, self.sun_elevation),
             exposure: 10.0,
         }
@@ -141,11 +149,13 @@ fn named_shot(name: &str) -> Result<FrameInputs> {
     SKY_SHOTS.iter().find(|shot| shot.0 == name).map(|&shot| shot_inputs(shot)).context(name.to_owned())
 }
 
-/// Checks the whole sky pipeline produces the right colours: a blue zenith at midday and a warmer
-/// than blue horizon toward a setting sun. Catches broken LUTs, bindings or tone mapping on any backend.
+/// Checks the whole frame produces the right colours: a blue zenith at midday, lit ground below it
+/// that is darker than the sky, and a warmer than blue horizon toward a setting sun. Catches broken
+/// LUTs, G-buffer bindings, depth or tone mapping on any backend.
 fn sky_smoke() -> Result<()> {
     const WIDTH: usize = 160;
     let mut capture = vfs_render::Capture::new(WIDTH as u32, 90)?;
+    capture.add_reference_ground();
     let pixel = |pixels: &[u8], x: usize, y: usize| {
         let i = (y * WIDTH + x) * 4;
         [pixels[i], pixels[i + 1], pixels[i + 2]]
@@ -153,6 +163,15 @@ fn sky_smoke() -> Result<()> {
     let midday = capture.frame(&named_shot("01-midday-south")?)?;
     let [r, g, b] = pixel(&midday, 80, 2);
     ensure!(b > g && g > r && b > 100, "midday zenith should be blue, got {r} {g} {b}");
+    // Sunlit vegetation can be as bright as a deep blue zenith, so compare blueness, not brightness.
+    let sky_blueness = i32::from(b) - i32::from(r);
+    let ground = pixel(&midday, 80, 88);
+    let ground_blueness = i32::from(ground[2]) - i32::from(ground[0]);
+    let ground_sum: u32 = ground.iter().map(|&c| u32::from(c)).sum();
+    ensure!(
+        ground_sum > 30 && ground_blueness < sky_blueness / 2,
+        "midday ground should be lit and far less blue than the zenith, got {ground:?}"
+    );
     let sunset = capture.frame(&named_shot("04-sunset-toward")?)?;
     let [r, _, b] = pixel(&sunset, 80, 40);
     ensure!(r > b, "horizon toward a setting sun should be warm, got red {r} blue {b}");
@@ -163,6 +182,7 @@ fn sky_smoke() -> Result<()> {
 fn capture_sky(dir: &std::path::Path) -> Result<()> {
     std::fs::create_dir_all(dir)?;
     let mut capture = vfs_render::Capture::new(1280, 720)?;
+    capture.add_reference_ground();
     println!("Capturing on {}", capture.adapter());
     for shot in SKY_SHOTS {
         let name = shot.0;
@@ -199,7 +219,9 @@ impl Shell {
         let size = window.inner_size();
         let (gpu, presenter) = Gpu::for_window(window.clone(), size.width, size.height)?;
         let (width, height) = presenter.size();
-        self.renderer = Some(Renderer::new(&gpu, presenter.format(), width, height));
+        let mut renderer = Renderer::new(&gpu, presenter.format(), width, height);
+        renderer.add_pass(Box::new(ReferenceGround::new(&gpu, renderer.view_layout())));
+        self.renderer = Some(renderer);
         window.request_redraw();
         self.window = Some(window);
         self.gpu = Some(gpu);

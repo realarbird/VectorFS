@@ -3,6 +3,7 @@
 use anyhow::{Context, Result};
 
 use crate::gpu::Gpu;
+use crate::ground::ReferenceGround;
 use crate::renderer::{FrameInputs, Renderer};
 
 pub const CAPTURE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
@@ -40,6 +41,21 @@ impl Capture {
             mapped_at_creation: false,
         });
         Ok(Self { gpu, renderer, width, height, target, readback, padded_row })
+    }
+
+    /// Adds the WGS84 reference ground, so captures show lit terrain-scale geometry without streaming.
+    pub fn add_reference_ground(&mut self) {
+        let ground = ReferenceGround::new(&self.gpu, self.renderer.view_layout());
+        self.renderer.add_pass(Box::new(ground));
+    }
+
+    /// The device, for building geometry passes and overlays that share this capture's renderer.
+    pub fn gpu(&self) -> &Gpu {
+        &self.gpu
+    }
+
+    pub fn renderer_mut(&mut self) -> &mut Renderer {
+        &mut self.renderer
     }
 
     pub fn adapter(&self) -> String {

@@ -1,0 +1,1510 @@
+# Trainer 180 (N180VF) Cockpit Interaction Map — Draft Schema Instance
+# Keyed by glTF node name (`[nodes.<gltf_node_name>]`).
+# Consumed by `tools/vfs-bake`, `crates/vfs-render`, `crates/vfs-input`,
+# `crates/vfs-avionics`, and `crates/vfs-sim`.
+#
+# Rules:
+# - Coordinate space: VectorFS Model / glTF 2.0 (+X forward, +Y up, +Z right).
+# - Every node has identity rest rotation [0, 0, 0, 1] on its physical hinge/rail.
+# - No physics hidden in animation state: `domain` explicitly partitions M1
+#   `controls` / `autopilot`, M3 `sim_system`, `avionics`, and `visual_only`.
+# - Powerplant: 180 hp fuel-injected (aux fuel pump, automatic alt induction air,
+#   manual alt static, 3-pos left/both/right tank selector + firewall shutoff).
+
+schema_version = 1
+aircraft_id = "vfs-trainer-180"
+coordinate_space = "vfs-model-yup"
+
+# ==============================================================================
+# 1. Primary Flight Controls, Trim & Brakes
+# ==============================================================================
+
+[nodes.yoke_column_left]
+label = "Control yoke (pitch)"
+zone = "flight"
+domain = "controls"
+channel = "controls.elevator"
+value_type = "f64"
+unit = "norm"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+# +1.0 elevator (nose-up) pulls column aft (-X = -0.11 m); -1.0 pushes forward (+0.11 m)
+range = [-1.0, 1.0]
+travel = [0.11, -0.11]
+default = 0.0
+gesture = "yoke_2d"
+
+[nodes.yoke]
+label = "Control yoke (roll)"
+zone = "flight"
+domain = "controls"
+channel = "controls.aileron"
+value_type = "f64"
+unit = "norm"
+motion = "rotate"
+axis = [1.0, 0.0, 0.0]
+# Preserves M0 `JointName` `yoke`; +1.0 aileron = right wing down (+60 deg around +X)
+range = [-1.0, 1.0]
+travel = [-1.047198, 1.047198]
+default = 0.0
+gesture = "yoke_2d"
+
+[nodes.yoke_column_right]
+label = "Copilot control yoke (pitch)"
+zone = "flight"
+domain = "controls"
+channel = "controls.elevator"
+value_type = "f64"
+unit = "norm"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+range = [-1.0, 1.0]
+travel = [0.11, -0.11]
+default = 0.0
+gesture = "follower"
+linked_from = "yoke_column_left"
+linked_scale = 1.0
+
+[nodes.yoke_right]
+label = "Copilot control yoke (roll)"
+zone = "flight"
+domain = "controls"
+channel = "controls.aileron"
+value_type = "f64"
+unit = "norm"
+motion = "rotate"
+axis = [1.0, 0.0, 0.0]
+range = [-1.0, 1.0]
+travel = [-1.047198, 1.047198]
+default = 0.0
+gesture = "follower"
+linked_from = "yoke"
+linked_scale = 1.0
+
+[nodes.sw_yoke_trim_left]
+label = "Electric elevator trim switch"
+zone = "flight"
+domain = "controls"
+channel = "controls.trim"
+value_type = "f64"
+unit = "norm"
+motion = "rotate"
+axis = [0.0, 0.0, 1.0]
+range = [-1.0, 1.0]
+travel = [-0.139626, 0.139626]
+default = 0.0
+input_mode = "rate"
+rate_per_sec = 0.18
+spring_center_pose = 0.0
+step = 0.015
+gesture = "hold_rocker"
+sound_event = "rocker_click"
+
+[nodes.btn_yoke_ap_disc]
+label = "Autopilot disconnect button"
+zone = "autopilot"
+domain = "autopilot"
+channel = "autopilot.enabled"
+value_type = "bool"
+unit = "bool"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+travel = [0.0, 0.004]
+default = false
+spring_return = false
+gesture = "click_momentary"
+sound_event = "rocker_click"
+
+[nodes.pedal_rudder_right]
+label = "Right rudder pedal"
+zone = "flight"
+domain = "controls"
+channel = "controls.rudder"
+value_type = "f64"
+unit = "norm"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+range = [-1.0, 1.0]
+travel = [-0.075, 0.075]
+default = 0.0
+gesture = "drag_fore_aft"
+
+[nodes.pedal_rudder_left]
+label = "Left rudder pedal"
+zone = "flight"
+domain = "controls"
+channel = "controls.rudder"
+value_type = "f64"
+unit = "norm"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+range = [-1.0, 1.0]
+# Follower copies leader physical displacement * linked_scale (-1.0), keeping same travel sign as leader
+travel = [-0.075, 0.075]
+default = 0.0
+gesture = "follower"
+linked_from = "pedal_rudder_right"
+linked_scale = -1.0
+
+[nodes.pedal_copilot_right]
+label = "Copilot right rudder pedal"
+zone = "flight"
+domain = "controls"
+channel = "controls.rudder"
+value_type = "f64"
+unit = "norm"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+range = [-1.0, 1.0]
+travel = [-0.075, 0.075]
+default = 0.0
+gesture = "follower"
+linked_from = "pedal_rudder_right"
+linked_scale = 1.0
+
+[nodes.pedal_copilot_left]
+label = "Copilot left rudder pedal"
+zone = "flight"
+domain = "controls"
+channel = "controls.rudder"
+value_type = "f64"
+unit = "norm"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+range = [-1.0, 1.0]
+travel = [-0.075, 0.075]
+default = 0.0
+gesture = "follower"
+linked_from = "pedal_rudder_right"
+linked_scale = -1.0
+
+[nodes.pedal_brake_left]
+label = "Left toe brake"
+zone = "flight"
+domain = "controls"
+channel = "controls.brake_left"
+value_type = "f64"
+unit = "norm"
+motion = "rotate"
+axis = [0.0, 0.0, 1.0]
+range = [0.0, 1.0]
+travel = [0.0, -0.383972]
+default = 0.0
+spring_return = 0.0
+gesture = "drag_vertical"
+
+[nodes.pedal_brake_right]
+label = "Right toe brake"
+zone = "flight"
+domain = "controls"
+channel = "controls.brake_right"
+value_type = "f64"
+unit = "norm"
+motion = "rotate"
+axis = [0.0, 0.0, 1.0]
+range = [0.0, 1.0]
+travel = [0.0, -0.383972]
+default = 0.0
+spring_return = 0.0
+gesture = "drag_vertical"
+
+[nodes.wheel_elevator_trim]
+label = "Elevator trim wheel"
+zone = "flight"
+domain = "controls"
+channel = "controls.trim"
+value_type = "f64"
+unit = "norm"
+motion = "rotate"
+axis = [0.0, 0.0, 1.0]
+range = [-1.0, 1.0]
+travel = [-21.991149, 21.991149]
+default = 0.0
+step = 0.02
+fine_step = 0.005
+gesture = "wheel_or_drag"
+
+[nodes.lever_flaps]
+label = "Wing flap selector lever"
+zone = "flight"
+domain = "controls"
+channel = "controls.flaps"
+value_type = "f64"
+unit = "norm"
+motion = "rotate"
+axis = [0.0, 0.0, 1.0]
+range = [0.0, 1.0]
+travel = [0.0, 0.628319]
+default = 0.0
+# Continuous [0, 1] flap lever; M1 parity detents match existing 0 / 10 / 30 deg (0, 1/3, 1).
+# The 20 deg approach gate (2/3 = 0.6666666666666666) is an explicit M3 optional detent, never a silent M1 change.
+detents = [0.0, 0.3333333333333333, 1.0]
+detent_angles = [0.0, 0.209440, 0.628319]
+m3_optional_detents = [0.0, 0.3333333333333333, 0.6666666666666666, 1.0]
+m3_optional_detent_angles = [0.0, 0.209440, 0.418879, 0.628319]
+gesture = "drag_vertical"
+sound_event = "flap_gate"
+
+[nodes.handle_parking_brake]
+label = "Parking brake handle"
+zone = "flight"
+domain = "sim_system"
+# New M3 bool outside the original 8 M1 `Controls` fields
+channel = "brakes.parking"
+value_type = "bool"
+unit = "bool"
+motion = "translate"
+axis = [-1.0, 0.0, 0.0]
+travel = [0.0, 0.045]
+default = false
+gesture = "click_toggle"
+sound_event = "flap_gate"
+
+# ==============================================================================
+# 2. Powerplant, Fuel-Injected Mixture, Ignition & Pitot-Static Backup
+# ==============================================================================
+
+[nodes.plunger_throttle]
+label = "Throttle control"
+zone = "engine"
+domain = "controls"
+channel = "controls.throttle"
+value_type = "f64"
+unit = "norm"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+# Pulled aft (-0.075 m) = 0.0 idle; pushed full forward (0.0 m) = 1.0 full throttle
+range = [0.0, 1.0]
+travel = [-0.075, 0.0]
+default = 0.0
+step = 0.02
+fine_step = 0.005
+gesture = "drag_fore_aft"
+sound_event = "vernier_slide"
+
+[nodes.collar_throttle_friction]
+label = "Throttle friction lock"
+zone = "engine"
+domain = "visual_only"
+channel = "cabin.throttle_friction"
+value_type = "f64"
+unit = "norm"
+motion = "rotate"
+axis = [1.0, 0.0, 0.0]
+range = [0.0, 1.0]
+travel = [0.0, 4.712389]
+default = 0.35
+step = 0.05
+gesture = "wheel_or_drag"
+
+[nodes.plunger_mixture]
+label = "Mixture vernier control"
+zone = "engine"
+domain = "sim_system"
+channel = "engine.mixture"
+value_type = "f64"
+unit = "norm"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+# Pulled aft (-0.075 m) = 0.0 idle cut-off; pushed full forward (0.0 m) = 1.0 full rich
+range = [0.0, 1.0]
+travel = [-0.075, 0.0]
+default = 0.0
+step = 0.025
+fine_step = 0.005
+gesture = "wheel_or_drag"
+sound_event = "vernier_slide"
+
+[nodes.switch_ignition_key]
+label = "Magnetos and starter switch"
+zone = "engine"
+domain = "sim_system"
+channel = "engine.magnetos"
+value_type = "enum"
+unit = "enum"
+motion = "rotate"
+axis = [-1.0, 0.0, 0.0]
+detents = ["off", "right", "left", "both", "start"]
+detent_angles = [0.0, 0.523599, 1.047198, 1.570796, 2.181662]
+default = "off"
+spring_from = "start"
+spring_return = "both"
+gesture = "wheel_or_drag"
+sound_event = "key_detent"
+
+[nodes.pull_alt_static]
+label = "Alternate static air source"
+zone = "instruments"
+domain = "sim_system"
+channel = "pitot_static.alt_static"
+value_type = "bool"
+unit = "bool"
+motion = "translate"
+axis = [-1.0, 0.0, 0.0]
+travel = [0.0, 0.028]
+default = false
+gesture = "click_toggle"
+sound_event = "vernier_slide"
+
+# ==============================================================================
+# 3. Fuel System (3-Position Tank Selector + Firewall Shutoff + Aux Fuel Pump)
+# ==============================================================================
+
+[nodes.selector_fuel_tank]
+label = "Fuel tank selector valve"
+zone = "fuel"
+domain = "sim_system"
+channel = "fuel.selector"
+value_type = "enum"
+unit = "enum"
+motion = "rotate"
+axis = [0.0, 1.0, 0.0]
+detents = ["left", "both", "right"]
+detent_angles = [-1.570796, 0.0, 1.570796]
+default = "both"
+gesture = "wheel_or_drag"
+sound_event = "flap_gate"
+
+[nodes.pull_fuel_shutoff]
+label = "Firewall fuel shutoff valve"
+zone = "fuel"
+domain = "sim_system"
+channel = "fuel.shutoff"
+value_type = "bool"
+unit = "bool"
+motion = "translate"
+axis = [-1.0, 0.0, 0.0]
+# true = pushed in (0.0 m, fuel open); false = pulled out (0.040 m, fuel shut off)
+travel = [0.040, 0.0]
+default = true
+guarded = true
+gesture = "click_toggle"
+sound_event = "flap_gate"
+
+[nodes.rocker_fuel_pump]
+label = "Auxiliary electric fuel pump"
+zone = "fuel"
+domain = "sim_system"
+channel = "fuel.aux_pump"
+value_type = "bool"
+unit = "bool"
+motion = "rotate"
+axis = [0.0, 0.0, 1.0]
+travel = [-0.244346, 0.244346]
+default = false
+gesture = "click_toggle"
+sound_event = "rocker_click"
+
+# ==============================================================================
+# 4. Electrical Master, Exterior Lights, Dimmers & Circuit Breakers
+# ==============================================================================
+
+[nodes.rocker_master_alt]
+label = "Master alternator switch"
+zone = "electrical"
+domain = "sim_system"
+channel = "elec.master_alt"
+value_type = "bool"
+unit = "bool"
+motion = "rotate"
+axis = [0.0, 0.0, 1.0]
+travel = [-0.244346, 0.244346]
+default = false
+gesture = "click_toggle"
+sound_event = "rocker_click"
+
+[nodes.rocker_master_bat]
+label = "Master battery switch"
+zone = "electrical"
+domain = "sim_system"
+channel = "elec.master_bat"
+value_type = "bool"
+unit = "bool"
+motion = "rotate"
+axis = [0.0, 0.0, 1.0]
+travel = [-0.244346, 0.244346]
+default = false
+gesture = "click_toggle"
+sound_event = "rocker_click"
+
+[nodes.rocker_avionics_master]
+label = "Avionics master switch"
+zone = "electrical"
+domain = "sim_system"
+channel = "elec.avionics_master"
+value_type = "bool"
+unit = "bool"
+motion = "rotate"
+axis = [0.0, 0.0, 1.0]
+travel = [-0.244346, 0.244346]
+default = false
+gesture = "click_toggle"
+sound_event = "rocker_click"
+
+[nodes.rocker_light_beacon]
+label = "Anti-collision beacon light"
+zone = "lighting"
+domain = "sim_system"
+channel = "lights.beacon"
+value_type = "bool"
+unit = "bool"
+motion = "rotate"
+axis = [0.0, 0.0, 1.0]
+travel = [-0.244346, 0.244346]
+default = false
+gesture = "click_toggle"
+sound_event = "rocker_click"
+
+[nodes.rocker_light_landing]
+label = "Landing light"
+zone = "lighting"
+domain = "sim_system"
+channel = "lights.landing"
+value_type = "bool"
+unit = "bool"
+motion = "rotate"
+axis = [0.0, 0.0, 1.0]
+travel = [-0.244346, 0.244346]
+default = false
+gesture = "click_toggle"
+sound_event = "rocker_click"
+
+[nodes.rocker_light_taxi]
+label = "Taxi light"
+zone = "lighting"
+domain = "sim_system"
+channel = "lights.taxi"
+value_type = "bool"
+unit = "bool"
+motion = "rotate"
+axis = [0.0, 0.0, 1.0]
+travel = [-0.244346, 0.244346]
+default = false
+gesture = "click_toggle"
+sound_event = "rocker_click"
+
+[nodes.rocker_light_nav]
+label = "Navigation lights"
+zone = "lighting"
+domain = "sim_system"
+channel = "lights.nav"
+value_type = "bool"
+unit = "bool"
+motion = "rotate"
+axis = [0.0, 0.0, 1.0]
+travel = [-0.244346, 0.244346]
+default = false
+gesture = "click_toggle"
+sound_event = "rocker_click"
+
+[nodes.rocker_light_strobe]
+label = "Strobe lights"
+zone = "lighting"
+domain = "sim_system"
+channel = "lights.strobe"
+value_type = "bool"
+unit = "bool"
+motion = "rotate"
+axis = [0.0, 0.0, 1.0]
+travel = [-0.244346, 0.244346]
+default = false
+gesture = "click_toggle"
+sound_event = "rocker_click"
+
+[nodes.rocker_pitot_heat]
+label = "Pitot heat"
+zone = "electrical"
+domain = "sim_system"
+channel = "elec.pitot_heat"
+value_type = "bool"
+unit = "bool"
+motion = "rotate"
+axis = [0.0, 0.0, 1.0]
+travel = [-0.244346, 0.244346]
+default = false
+gesture = "click_toggle"
+sound_event = "rocker_click"
+
+[nodes.knob_dimmer_panel]
+label = "Instrument panel lighting dimmer"
+zone = "lighting"
+domain = "sim_system"
+channel = "lights.panel_dimmer"
+value_type = "f64"
+unit = "norm"
+motion = "rotate"
+axis = [-1.0, 0.0, 0.0]
+range = [0.0, 1.0]
+travel = [0.0, 4.712389]
+default = 0.0
+step = 0.05
+gesture = "wheel_or_drag"
+
+[nodes.knob_dimmer_glareshield]
+label = "Glareshield flood dimmer"
+zone = "lighting"
+domain = "sim_system"
+channel = "lights.glareshield_dimmer"
+value_type = "f64"
+unit = "norm"
+motion = "rotate"
+axis = [-1.0, 0.0, 0.0]
+range = [0.0, 1.0]
+travel = [0.0, 4.712389]
+default = 0.0
+step = 0.05
+gesture = "wheel_or_drag"
+
+[nodes.knob_dimmer_radios]
+label = "Avionics backlight dimmer"
+zone = "lighting"
+domain = "sim_system"
+channel = "lights.radio_dimmer"
+value_type = "f64"
+unit = "norm"
+motion = "rotate"
+axis = [-1.0, 0.0, 0.0]
+range = [0.0, 1.0]
+travel = [0.0, 4.712389]
+default = 0.75
+step = 0.05
+gesture = "wheel_or_drag"
+
+[nodes.knob_dimmer_pedestal]
+label = "Pedestal flood dimmer"
+zone = "lighting"
+domain = "sim_system"
+channel = "lights.pedestal_dimmer"
+value_type = "f64"
+unit = "norm"
+motion = "rotate"
+axis = [-1.0, 0.0, 0.0]
+range = [0.0, 1.0]
+travel = [0.0, 4.712389]
+default = 0.0
+step = 0.05
+gesture = "wheel_or_drag"
+
+# Circuit Breakers (true = closed / pushed in at 0.0 m; false = open / popped out +0.007 m)
+
+[nodes.cb_alt_field]
+label = "Alternator field breaker (5 A)"
+zone = "breakers"
+domain = "sim_system"
+channel = "elec.breaker.alt_field"
+value_type = "bool"
+unit = "bool"
+motion = "translate"
+axis = [-1.0, 0.0, 0.0]
+travel = [0.007, 0.0]
+default = true
+gesture = "click_toggle"
+sound_event = "breaker_snap"
+
+[nodes.cb_warn_annun]
+label = "Annunciator and clock breaker (5 A)"
+zone = "breakers"
+domain = "sim_system"
+channel = "elec.breaker.warn_annun"
+value_type = "bool"
+unit = "bool"
+motion = "translate"
+axis = [-1.0, 0.0, 0.0]
+travel = [0.007, 0.0]
+default = true
+gesture = "click_toggle"
+sound_event = "breaker_snap"
+
+[nodes.cb_fuel_pump]
+label = "Auxiliary fuel pump breaker (5 A)"
+zone = "breakers"
+domain = "sim_system"
+channel = "elec.breaker.fuel_pump"
+value_type = "bool"
+unit = "bool"
+motion = "translate"
+axis = [-1.0, 0.0, 0.0]
+travel = [0.007, 0.0]
+default = true
+gesture = "click_toggle"
+sound_event = "breaker_snap"
+
+[nodes.cb_beacon_lt]
+label = "Beacon and strobe breaker (5 A)"
+zone = "breakers"
+domain = "sim_system"
+channel = "elec.breaker.beacon_strobe"
+value_type = "bool"
+unit = "bool"
+motion = "translate"
+axis = [-1.0, 0.0, 0.0]
+travel = [0.007, 0.0]
+default = true
+gesture = "click_toggle"
+sound_event = "breaker_snap"
+
+[nodes.cb_land_lt]
+label = "Landing and taxi light breaker (10 A)"
+zone = "breakers"
+domain = "sim_system"
+channel = "elec.breaker.ldg_light"
+value_type = "bool"
+unit = "bool"
+motion = "translate"
+axis = [-1.0, 0.0, 0.0]
+travel = [0.007, 0.0]
+default = true
+gesture = "click_toggle"
+sound_event = "breaker_snap"
+
+[nodes.cb_nav_lt]
+label = "Navigation light breaker (5 A)"
+zone = "breakers"
+domain = "sim_system"
+channel = "elec.breaker.nav_lights"
+value_type = "bool"
+unit = "bool"
+motion = "translate"
+axis = [-1.0, 0.0, 0.0]
+travel = [0.007, 0.0]
+default = true
+gesture = "click_toggle"
+sound_event = "breaker_snap"
+
+[nodes.cb_inst_lt]
+label = "Instrument panel light breaker (5 A)"
+zone = "breakers"
+domain = "sim_system"
+channel = "elec.breaker.inst_lights"
+value_type = "bool"
+unit = "bool"
+motion = "translate"
+axis = [-1.0, 0.0, 0.0]
+travel = [0.007, 0.0]
+default = true
+gesture = "click_toggle"
+sound_event = "breaker_snap"
+
+[nodes.cb_pitot_ht]
+label = "Pitot heat breaker (10 A)"
+zone = "breakers"
+domain = "sim_system"
+channel = "elec.breaker.pitot_heat"
+value_type = "bool"
+unit = "bool"
+motion = "translate"
+axis = [-1.0, 0.0, 0.0]
+travel = [0.007, 0.0]
+default = true
+gesture = "click_toggle"
+sound_event = "breaker_snap"
+
+[nodes.cb_flaps]
+label = "Wing flap motor breaker (15 A)"
+zone = "breakers"
+domain = "sim_system"
+channel = "elec.breaker.flaps"
+value_type = "bool"
+unit = "bool"
+motion = "translate"
+axis = [-1.0, 0.0, 0.0]
+travel = [0.007, 0.0]
+default = true
+gesture = "click_toggle"
+sound_event = "breaker_snap"
+
+[nodes.cb_turn_coord]
+label = "Turn coordinator breaker (5 A)"
+zone = "breakers"
+domain = "sim_system"
+channel = "elec.breaker.turn_coord"
+value_type = "bool"
+unit = "bool"
+motion = "translate"
+axis = [-1.0, 0.0, 0.0]
+travel = [0.007, 0.0]
+default = true
+gesture = "click_toggle"
+sound_event = "breaker_snap"
+
+[nodes.cb_avionics_bus]
+label = "Avionics bus breaker (15 A)"
+zone = "breakers"
+domain = "sim_system"
+channel = "elec.breaker.avionics"
+value_type = "bool"
+unit = "bool"
+motion = "translate"
+axis = [-1.0, 0.0, 0.0]
+travel = [0.007, 0.0]
+default = true
+gesture = "click_toggle"
+sound_event = "breaker_snap"
+
+[nodes.cb_nav_com1]
+label = "NAV/COM 1 and GPS breaker (10 A)"
+zone = "breakers"
+domain = "sim_system"
+channel = "elec.breaker.nav_com1"
+value_type = "bool"
+unit = "bool"
+motion = "translate"
+axis = [-1.0, 0.0, 0.0]
+travel = [0.007, 0.0]
+default = true
+gesture = "click_toggle"
+sound_event = "breaker_snap"
+
+[nodes.cb_xpdr]
+label = "Transponder breaker (5 A)"
+zone = "breakers"
+domain = "sim_system"
+channel = "elec.breaker.xpdr"
+value_type = "bool"
+unit = "bool"
+motion = "translate"
+axis = [-1.0, 0.0, 0.0]
+travel = [0.007, 0.0]
+default = true
+gesture = "click_toggle"
+sound_event = "breaker_snap"
+
+[nodes.cb_autopilot]
+label = "Autopilot servo breaker (5 A)"
+zone = "breakers"
+domain = "sim_system"
+channel = "elec.breaker.autopilot"
+value_type = "bool"
+unit = "bool"
+motion = "translate"
+axis = [-1.0, 0.0, 0.0]
+travel = [0.007, 0.0]
+default = true
+gesture = "click_toggle"
+sound_event = "breaker_snap"
+
+# ==============================================================================
+# 5. Flight & Engine Instrument Bezel Controls
+# ==============================================================================
+
+[nodes.knob_altimeter_baro]
+label = "Altimeter barometric setting (Kollsman)"
+zone = "instruments"
+domain = "avionics"
+channel = "inst.altimeter_qnh_hpa"
+value_type = "f64"
+unit = "hPa"
+motion = "rotate"
+axis = [-1.0, 0.0, 0.0]
+range = [948.0, 1050.0]
+travel = [0.0, 18.849556]
+default = 1013.25
+step = 0.25
+fine_step = 0.1
+gesture = "wheel_or_drag"
+
+[nodes.knob_attitude_bars]
+label = "Attitude indicator reference bars"
+zone = "instruments"
+domain = "avionics"
+channel = "inst.attitude_ref_offset"
+value_type = "f64"
+unit = "norm"
+motion = "rotate"
+axis = [-1.0, 0.0, 0.0]
+range = [-1.0, 1.0]
+travel = [-1.570796, 1.570796]
+default = 0.0
+step = 0.05
+gesture = "wheel_or_drag"
+
+[nodes.knob_dg_cage]
+label = "Directional gyro cage push-knob"
+zone = "instruments"
+domain = "avionics"
+channel = "inst.dg_caged"
+value_type = "bool"
+unit = "bool"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+travel = [0.0, 0.005]
+default = false
+gesture = "click_toggle"
+
+[nodes.knob_dg_sync]
+label = "Directional gyro compass alignment"
+zone = "instruments"
+domain = "avionics"
+channel = "inst.dg_drift_corr_rad"
+value_type = "f64"
+unit = "rad"
+motion = "rotate"
+axis = [-1.0, 0.0, 0.0]
+range = [-3.141593, 3.141593]
+travel = [-3.141593, 3.141593]
+default = 0.0
+wrap = true
+step = 0.01745329
+gesture = "wheel_or_drag"
+
+[nodes.knob_dg_heading_bug]
+label = "Heading bug selector"
+zone = "instruments"
+domain = "autopilot"
+channel = "autopilot.heading"
+value_type = "f64"
+unit = "deg"
+motion = "rotate"
+axis = [-1.0, 0.0, 0.0]
+range = [0.0, 360.0]
+travel = [0.0, 6.283185]
+default = 0.0
+wrap = true
+step = 1.0
+fine_step = 0.5
+gesture = "wheel_or_drag"
+
+[nodes.knob_cdi1_obs]
+label = "VOR/LOC 1 omni-bearing selector (OBS)"
+zone = "instruments"
+domain = "avionics"
+channel = "nav.obs1_course_deg"
+value_type = "f64"
+unit = "deg"
+motion = "rotate"
+axis = [-1.0, 0.0, 0.0]
+range = [0.0, 360.0]
+travel = [0.0, 6.283185]
+default = 0.0
+wrap = true
+step = 1.0
+fine_step = 0.5
+gesture = "wheel_or_drag"
+
+[nodes.knob_egt_ref]
+label = "Exhaust gas temperature reference pointer"
+zone = "instruments"
+domain = "avionics"
+channel = "inst.egt_ref_bug"
+value_type = "f64"
+unit = "norm"
+motion = "rotate"
+axis = [-1.0, 0.0, 0.0]
+range = [0.0, 1.0]
+travel = [0.0, 4.188790]
+default = 0.65
+step = 0.02
+gesture = "wheel_or_drag"
+
+[nodes.sw_annun_test_dim]
+label = "Annunciator panel lamp test and dim switch"
+zone = "instruments"
+domain = "avionics"
+channel = "inst.annun_mode"
+value_type = "enum"
+unit = "enum"
+motion = "rotate"
+axis = [0.0, 0.0, 1.0]
+detents = ["dim", "brt", "test"]
+detent_angles = [-0.349066, 0.0, 0.349066]
+default = "brt"
+spring_from = "test"
+spring_return = "brt"
+gesture = "wheel_or_drag"
+sound_event = "rocker_click"
+
+[nodes.btn_clock_upper]
+label = "Clock OAT and bus voltage select"
+zone = "instruments"
+domain = "avionics"
+channel = "inst.clock_top_select"
+value_type = "impulse"
+unit = "impulse"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+travel = [0.0, 0.002]
+gesture = "click_momentary"
+sound_event = "rocker_click"
+
+[nodes.btn_clock_lower]
+label = "Clock UTC and flight timer mode"
+zone = "instruments"
+domain = "avionics"
+channel = "inst.clock_mode_cycle"
+value_type = "impulse"
+unit = "impulse"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+travel = [0.0, 0.002]
+gesture = "click_momentary"
+sound_event = "rocker_click"
+
+[nodes.sw_elt_remote]
+label = "Emergency locator transmitter remote switch"
+zone = "avionics"
+domain = "avionics"
+channel = "avionics.elt_on"
+value_type = "bool"
+unit = "bool"
+motion = "rotate"
+axis = [0.0, 0.0, 1.0]
+travel = [0.0, 0.436332]
+default = false
+guarded = true
+gesture = "click_toggle"
+sound_event = "rocker_click"
+
+# ==============================================================================
+# 6. Center Radio Stack, Moving-Map GPS, Transponder & Autopilot Head
+# ==============================================================================
+
+[nodes.btn_audio_com1]
+label = "Audio panel COM 1 transmit select"
+zone = "avionics"
+domain = "avionics"
+channel = "avionics.audio_com1"
+value_type = "bool"
+unit = "bool"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+travel = [0.0, 0.002]
+default = true
+gesture = "click_toggle"
+sound_event = "rocker_click"
+
+[nodes.btn_audio_nav1]
+label = "Audio panel NAV 1 Morse ident monitor"
+zone = "avionics"
+domain = "avionics"
+channel = "avionics.audio_nav1_id"
+value_type = "bool"
+unit = "bool"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+travel = [0.0, 0.002]
+default = false
+gesture = "click_toggle"
+sound_event = "rocker_click"
+
+[nodes.btn_audio_mkr]
+label = "Audio panel marker beacon monitor"
+zone = "avionics"
+domain = "avionics"
+channel = "avionics.audio_mkr"
+value_type = "bool"
+unit = "bool"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+travel = [0.0, 0.002]
+default = false
+gesture = "click_toggle"
+sound_event = "rocker_click"
+
+[nodes.knob_com1_vol]
+label = "COM 1 power and volume"
+zone = "avionics"
+domain = "avionics"
+channel = "avionics.com1_volume"
+value_type = "f64"
+unit = "norm"
+motion = "rotate"
+axis = [-1.0, 0.0, 0.0]
+range = [0.0, 1.0]
+travel = [0.0, 4.712389]
+default = 0.8
+step = 0.05
+gesture = "wheel_or_drag"
+
+[nodes.knob_com1_mhz]
+label = "COM 1 standby MHz tuning"
+zone = "avionics"
+domain = "avionics"
+# Integer kHz represents 25-kHz US VHF COM spacing only (not 8.33-kHz ICAO channel IDs)
+channel = "avionics.com1_stby_khz"
+value_type = "u32"
+unit = "kHz"
+motion = "rotate"
+axis = [-1.0, 0.0, 0.0]
+range = [118000.0, 136975.0]
+travel = [0.0, 6.283185]
+default = 125100
+input_mode = "freq_mhz"
+component_range = [118, 136]
+carry = false
+wrap = true
+step = 1000.0
+gesture = "wheel_or_drag"
+
+[nodes.knob_com1_khz]
+label = "COM 1 standby kHz tuning"
+zone = "avionics"
+domain = "avionics"
+channel = "avionics.com1_stby_khz"
+value_type = "u32"
+unit = "kHz"
+motion = "rotate"
+axis = [-1.0, 0.0, 0.0]
+range = [118000.0, 136975.0]
+travel = [0.0, 6.283185]
+default = 125100
+input_mode = "freq_khz"
+component_mod_khz = 1000
+carry = false
+wrap = true
+step = 25.0
+gesture = "wheel_or_drag"
+
+[nodes.btn_com1_flip]
+label = "COM 1 active/standby flip-flop"
+zone = "avionics"
+domain = "avionics"
+channel = "avionics.com1_swap"
+value_type = "impulse"
+unit = "impulse"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+travel = [0.0, 0.002]
+gesture = "click_momentary"
+sound_event = "rocker_click"
+
+[nodes.knob_nav1_mhz]
+label = "NAV 1 standby MHz tuning"
+zone = "avionics"
+domain = "avionics"
+channel = "avionics.nav1_stby_khz"
+value_type = "u32"
+unit = "kHz"
+motion = "rotate"
+axis = [-1.0, 0.0, 0.0]
+range = [108000.0, 117950.0]
+travel = [0.0, 6.283185]
+default = 115400
+input_mode = "freq_mhz"
+component_range = [108, 117]
+carry = false
+wrap = true
+step = 1000.0
+gesture = "wheel_or_drag"
+
+[nodes.knob_nav1_khz]
+label = "NAV 1 standby kHz tuning"
+zone = "avionics"
+domain = "avionics"
+channel = "avionics.nav1_stby_khz"
+value_type = "u32"
+unit = "kHz"
+motion = "rotate"
+axis = [-1.0, 0.0, 0.0]
+range = [108000.0, 117950.0]
+travel = [0.0, 6.283185]
+default = 115400
+input_mode = "freq_khz"
+component_mod_khz = 1000
+carry = false
+wrap = true
+step = 50.0
+gesture = "wheel_or_drag"
+
+[nodes.btn_nav1_flip]
+label = "NAV 1 active/standby flip-flop"
+zone = "avionics"
+domain = "avionics"
+channel = "avionics.nav1_swap"
+value_type = "impulse"
+unit = "impulse"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+travel = [0.0, 0.002]
+gesture = "click_momentary"
+sound_event = "rocker_click"
+
+[nodes.btn_gps_cdi]
+label = "GPS / VLOC course deviation source"
+zone = "avionics"
+domain = "avionics"
+channel = "nav.cdi_source"
+value_type = "enum"
+unit = "enum"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+detents = ["gps", "vloc"]
+detent_angles = [0.0, 0.002]
+default = "gps"
+gesture = "click_cycle"
+sound_event = "rocker_click"
+
+[nodes.btn_gps_direct]
+label = "GPS Direct-To waypoint"
+zone = "avionics"
+domain = "avionics"
+channel = "avionics.gps_direct_to"
+value_type = "impulse"
+unit = "impulse"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+travel = [0.0, 0.002]
+gesture = "click_momentary"
+sound_event = "rocker_click"
+
+[nodes.btn_gps_fpl]
+label = "GPS active flight plan"
+zone = "avionics"
+domain = "avionics"
+channel = "avionics.gps_fpl_page"
+value_type = "impulse"
+unit = "impulse"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+travel = [0.0, 0.002]
+gesture = "click_momentary"
+sound_event = "rocker_click"
+
+[nodes.knob_gps_range]
+label = "Moving-map range zoom"
+zone = "avionics"
+domain = "avionics"
+channel = "avionics.map_range_nm"
+value_type = "u32"
+unit = "nm"
+motion = "rotate"
+axis = [-1.0, 0.0, 0.0]
+detents = [2, 5, 10, 20, 40]
+detent_angles = [-1.047198, -0.523599, 0.0, 0.523599, 1.047198]
+default = 10
+gesture = "wheel_or_drag"
+sound_event = "key_detent"
+
+[nodes.knob_xpdr_mode]
+label = "Transponder mode selector"
+zone = "avionics"
+domain = "avionics"
+channel = "avionics.xpdr_mode"
+value_type = "enum"
+unit = "enum"
+motion = "rotate"
+axis = [-1.0, 0.0, 0.0]
+detents = ["off", "stby", "on", "alt"]
+detent_angles = [0.0, 0.523599, 1.047198, 1.570796]
+default = "stby"
+gesture = "wheel_or_drag"
+sound_event = "key_detent"
+
+[nodes.btn_xpdr_ident]
+label = "Transponder IDENT button"
+zone = "avionics"
+domain = "avionics"
+channel = "avionics.xpdr_ident"
+value_type = "bool"
+unit = "bool"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+travel = [0.0, 0.002]
+default = false
+spring_return = false
+gesture = "click_momentary"
+sound_event = "rocker_click"
+
+[nodes.btn_xpdr_vfr]
+label = "Transponder VFR 1200 preset"
+zone = "avionics"
+domain = "avionics"
+channel = "avionics.xpdr_vfr"
+value_type = "impulse"
+unit = "impulse"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+travel = [0.0, 0.002]
+gesture = "click_momentary"
+sound_event = "rocker_click"
+
+[nodes.knob_xpdr_code_outer]
+label = "Transponder code digit cursor"
+zone = "avionics"
+domain = "avionics"
+channel = "avionics.xpdr_cursor"
+value_type = "u8"
+unit = "octal"
+motion = "rotate"
+axis = [-1.0, 0.0, 0.0]
+range = [0.0, 3.0]
+travel = [0.0, 6.283185]
+default = 0
+wrap = true
+step = 1.0
+gesture = "wheel_or_drag"
+
+[nodes.knob_xpdr_code_inner]
+label = "Transponder octal digit knob"
+zone = "avionics"
+domain = "avionics"
+channel = "avionics.xpdr_code"
+value_type = "u16"
+unit = "octal"
+motion = "rotate"
+axis = [-1.0, 0.0, 0.0]
+range = [0.0, 4095.0]
+travel = [0.0, 6.283185]
+default = 640 # 0o1200 VFR
+input_mode = "octal_digit"
+cursor_channel = "avionics.xpdr_cursor"
+radix = 8
+carry = false
+wrap = true
+step = 1.0
+gesture = "wheel_or_drag"
+
+[nodes.btn_ap_engage]
+label = "Autopilot master engage (AP)"
+zone = "autopilot"
+domain = "autopilot"
+channel = "autopilot.enabled"
+value_type = "bool"
+unit = "bool"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+travel = [0.0, 0.002]
+default = false
+gesture = "click_toggle"
+sound_event = "rocker_click"
+
+[nodes.btn_ap_hdg]
+label = "Autopilot heading hold (HDG)"
+zone = "autopilot"
+domain = "autopilot"
+channel = "autopilot.heading_hold"
+value_type = "bool"
+unit = "bool"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+travel = [0.0, 0.002]
+default = false
+gesture = "click_toggle"
+sound_event = "rocker_click"
+
+[nodes.btn_ap_alt]
+label = "Autopilot altitude hold (ALT)"
+zone = "autopilot"
+domain = "autopilot"
+channel = "autopilot.vertical_mode"
+value_type = "enum"
+unit = "enum"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+detents = ["off", "altitude"]
+detent_angles = [0.0, 0.002]
+default = "off"
+gesture = "click_cycle"
+sound_event = "rocker_click"
+
+[nodes.btn_ap_vs]
+label = "Autopilot vertical speed hold (VS)"
+zone = "autopilot"
+domain = "autopilot"
+channel = "autopilot.vertical_mode"
+value_type = "enum"
+unit = "enum"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+detents = ["off", "verticalSpeed"]
+detent_angles = [0.0, 0.002]
+default = "off"
+gesture = "click_cycle"
+sound_event = "rocker_click"
+
+[nodes.btn_ap_spd]
+label = "Autopilot airspeed throttle assist"
+zone = "autopilot"
+domain = "autopilot"
+channel = "autopilot.throttle_hold"
+value_type = "bool"
+unit = "bool"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+travel = [0.0, 0.002]
+default = false
+gesture = "click_toggle"
+sound_event = "rocker_click"
+
+[nodes.btn_ap_up]
+label = "Autopilot vertical speed UP (+100 fpm)"
+zone = "autopilot"
+domain = "autopilot"
+channel = "autopilot.vertical_speed"
+value_type = "f64"
+unit = "m/s"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+range = [-5.0, 5.0]
+travel = [0.0, 0.002]
+default = 0.0
+step = 0.508
+gesture = "click_momentary"
+sound_event = "rocker_click"
+
+[nodes.btn_ap_dn]
+label = "Autopilot vertical speed DN (-100 fpm)"
+zone = "autopilot"
+domain = "autopilot"
+channel = "autopilot.vertical_speed"
+value_type = "f64"
+unit = "m/s"
+motion = "translate"
+axis = [1.0, 0.0, 0.0]
+range = [-5.0, 5.0]
+travel = [0.0, 0.002]
+default = 0.0
+step = -0.508
+gesture = "click_momentary"
+sound_event = "rocker_click"
+
+[nodes.knob_ap_alt_sel]
+label = "Autopilot altitude preselector"
+zone = "autopilot"
+domain = "autopilot"
+channel = "autopilot.altitude"
+value_type = "f64"
+unit = "m"
+motion = "rotate"
+axis = [-1.0, 0.0, 0.0]
+range = [0.0, 6096.0]
+travel = [0.0, 6.283185]
+default = 1000.0
+step = 30.48
+gesture = "wheel_or_drag"
+
+# ==============================================================================
+# 7. Cabin & Environmental Controls (Visual-Only Domain)
+# ==============================================================================
+
+[nodes.pull_cabin_heat]
+label = "Cabin heat control"
+zone = "cabin"
+domain = "visual_only"
+channel = "cabin.heat"
+value_type = "f64"
+unit = "norm"
+motion = "translate"
+axis = [-1.0, 0.0, 0.0]
+range = [0.0, 1.0]
+travel = [0.0, 0.045]
+default = 0.0
+step = 0.1
+gesture = "drag_fore_aft"
+sound_event = "vernier_slide"
+
+[nodes.pull_cabin_air]
+label = "Cabin fresh air control"
+zone = "cabin"
+domain = "visual_only"
+channel = "cabin.air"
+value_type = "f64"
+unit = "norm"
+motion = "translate"
+axis = [-1.0, 0.0, 0.0]
+range = [0.0, 1.0]
+travel = [0.0, 0.045]
+default = 0.0
+step = 0.1
+gesture = "drag_fore_aft"
+sound_event = "vernier_slide"
+
+[nodes.lever_defrost]
+label = "Windshield defroster lever"
+zone = "cabin"
+domain = "visual_only"
+channel = "cabin.defrost"
+value_type = "f64"
+unit = "norm"
+motion = "translate"
+axis = [0.0, 0.0, 1.0]
+range = [0.0, 1.0]
+travel = [-0.025, 0.025]
+default = 0.0
+step = 0.1
+gesture = "drag_horizontal"
+
+[nodes.handle_door_left]
+label = "Pilot cabin door latch"
+zone = "cabin"
+domain = "visual_only"
+channel = "cabin.door_left"
+value_type = "f64"
+unit = "norm"
+motion = "rotate"
+axis = [0.0, 0.0, 1.0]
+range = [0.0, 1.0]
+travel = [0.0, 1.221730]
+default = 0.0
+gesture = "click_toggle"
+sound_event = "flap_gate"
+
+[nodes.handle_door_right]
+label = "Passenger cabin door latch"
+zone = "cabin"
+domain = "visual_only"
+channel = "cabin.door_right"
+value_type = "f64"
+unit = "norm"
+motion = "rotate"
+axis = [0.0, 0.0, 1.0]
+range = [0.0, 1.0]
+travel = [0.0, 1.221730]
+default = 0.0
+gesture = "click_toggle"
+sound_event = "flap_gate"
+
+[nodes.visor_left]
+label = "Pilot sunvisor"
+zone = "cabin"
+domain = "visual_only"
+channel = "cabin.visor_left"
+value_type = "f64"
+unit = "norm"
+motion = "rotate"
+axis = [0.0, 0.0, 1.0]
+range = [0.0, 1.0]
+travel = [0.0, 1.919862]
+default = 0.0
+gesture = "drag_vertical"
+
+[nodes.visor_right]
+label = "Copilot sunvisor"
+zone = "cabin"
+domain = "visual_only"
+channel = "cabin.visor_right"
+value_type = "f64"
+unit = "norm"
+motion = "rotate"
+axis = [0.0, 0.0, 1.0]
+range = [0.0, 1.0]
+travel = [0.0, 1.919862]
+default = 0.0
+gesture = "drag_vertical"
+
+[nodes.vent_air_left]
+label = "Pilot overhead wing-root air vent"
+zone = "cabin"
+domain = "visual_only"
+channel = "cabin.vent_left"
+value_type = "f64"
+unit = "norm"
+motion = "translate"
+axis = [0.0, 0.0, 1.0]
+range = [0.0, 1.0]
+travel = [0.0, 0.025]
+default = 0.5
+gesture = "drag_horizontal"
+
+[nodes.vent_air_right]
+label = "Copilot overhead wing-root air vent"
+zone = "cabin"
+domain = "visual_only"
+channel = "cabin.vent_right"
+value_type = "f64"
+unit = "norm"
+motion = "translate"
+axis = [0.0, 0.0, -1.0]
+range = [0.0, 1.0]
+travel = [0.0, 0.025]
+default = 0.5
+gesture = "drag_horizontal"
