@@ -1,4 +1,4 @@
-//! `vello 0.11` display-space `OverlayPass` implementation and offscreen capture helper.
+//! `vello 0.11` display-space `OverlayPass` implementation and offscreen capture helpers.
 
 use std::path::Path;
 
@@ -10,9 +10,33 @@ use vfs_render::glam::DVec3;
 use vfs_render::{CAPTURE_FORMAT, Capture, FrameInputs, Gpu, OverlayPass};
 use winit::event::WindowEvent;
 
+use crate::controls_calibration::{ControlsAction, ControlsCalibration};
 use crate::fonts::UiFonts;
+use crate::hangar_home::{HangarAction, HangarHome};
+use crate::in_flight::{InFlightAction, InFlightHud};
 use crate::pause_menu::{FlightSummary, PauseAction, PauseMenu, SampleFlightSummary};
 use crate::tokens;
+use crate::world_map::{WorldMapAction, WorldMapPlanner};
+
+/// Active native UI screen rendered by [`UiOverlay`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UiScreen {
+    InFlight,
+    PauseMenu,
+    HangarHome,
+    WorldMapPlanner,
+    ControlsCalibration,
+}
+
+/// Unified action emitted by [`UiOverlay::handle_screen_event`] across all product screens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UiEventAction {
+    InFlight(InFlightAction),
+    Pause(PauseAction),
+    Hangar(HangarAction),
+    WorldMap(WorldMapAction),
+    Controls(ControlsAction),
+}
 
 const COMPOSITE_WGSL: &str = r#"
 struct CompositeParams {
@@ -65,7 +89,13 @@ pub struct UiOverlay<S: FlightSummary = SampleFlightSummary> {
     vello: VelloRenderer,
     scene: Scene,
     fonts: UiFonts,
+    screen: UiScreen,
+    previous_screen: UiScreen,
+    in_flight: InFlightHud,
     pause_menu: PauseMenu,
+    hangar_home: HangarHome,
+    world_map: WorldMapPlanner,
+    controls_calibration: ControlsCalibration,
     summary: S,
     size: (u32, u32),
     scene_dirty: bool,
@@ -183,12 +213,26 @@ impl<S: FlightSummary> UiOverlay<S> {
 
         let mut pause_menu = PauseMenu::new();
         pause_menu.ensure_layout(width, height);
+        let mut in_flight = InFlightHud::new();
+        in_flight.ensure_layout(width, height);
+        let mut hangar_home = HangarHome::new();
+        hangar_home.ensure_layout(width, height);
+        let mut world_map = WorldMapPlanner::new();
+        world_map.ensure_layout(width, height);
+        let mut controls_calibration = ControlsCalibration::new();
+        controls_calibration.ensure_layout(width, height);
 
         Ok(Self {
             vello,
             scene: Scene::new(),
             fonts: UiFonts::new(),
+            screen: UiScreen::PauseMenu,
+            previous_screen: UiScreen::InFlight,
+            in_flight,
             pause_menu,
+            hangar_home,
+            world_map,
+            controls_calibration,
             summary,
             size: (width, height),
             scene_dirty: true,
@@ -201,6 +245,27 @@ impl<S: FlightSummary> UiOverlay<S> {
         })
     }
 
+    pub fn screen(&self) -> UiScreen {
+        self.screen
+    }
+
+    pub fn set_screen(&mut self, screen: UiScreen) {
+        if self.screen != screen {
+            self.previous_screen = self.screen;
+            self.screen = screen;
+            self.scene_dirty = true;
+        }
+    }
+
+    pub fn in_flight(&self) -> &InFlightHud {
+        &self.in_flight
+    }
+
+    pub fn in_flight_mut(&mut self) -> &mut InFlightHud {
+        self.scene_dirty = true;
+        &mut self.in_flight
+    }
+
     pub fn pause_menu(&self) -> &PauseMenu {
         &self.pause_menu
     }
@@ -210,15 +275,53 @@ impl<S: FlightSummary> UiOverlay<S> {
         &mut self.pause_menu
     }
 
+    pub fn hangar_home(&self) -> &HangarHome {
+        &self.hangar_home
+    }
+
+    pub fn hangar_home_mut(&mut self) -> &mut HangarHome {
+        self.scene_dirty = true;
+        &mut self.hangar_home
+    }
+
+    pub fn world_map(&self) -> &WorldMapPlanner {
+        &self.world_map
+    }
+
+    pub fn world_map_mut(&mut self) -> &mut WorldMapPlanner {
+        self.scene_dirty = true;
+        &mut self.world_map
+    }
+
+    pub fn controls_calibration(&self) -> &ControlsCalibration {
+        &self.controls_calibration
+    }
+
+    pub fn controls_calibration_mut(&mut self) -> &mut ControlsCalibration {
+        self.scene_dirty = true;
+        &mut self.controls_calibration
+    }
+
+    /// Advances time-dependent UI state (such as the `2.5 s` in-flight toolbar auto-hide timer).
+    pub fn tick(&mut self, dt_seconds: f32) {
+        if self.screen == UiScreen::InFlight && self.in_flight.tick(dt_seconds) {
+            self.scene_dirty = true;
+        }
+    }
+
     /// Returns the HiDPI / Retina display scale factor (`1.0` standard, `2.0` macOS Retina).
     pub fn scale_factor(&self) -> f64 {
         self.pause_menu.scale_factor()
     }
 
     /// Sets the HiDPI / Retina display scale factor so logical pixel tokens (`14 px` = `14 pt`)
-    /// scale cleanly to physical device pixels.
+    /// scale cleanly to physical device pixels across all screens.
     pub fn set_scale_factor(&mut self, scale_factor: f64) {
+        self.in_flight.set_scale_factor(scale_factor);
         self.pause_menu.set_scale_factor(scale_factor);
+        self.hangar_home.set_scale_factor(scale_factor);
+        self.world_map.set_scale_factor(scale_factor);
+        self.controls_calibration.set_scale_factor(scale_factor);
         self.scene_dirty = true;
     }
 
@@ -231,7 +334,7 @@ impl<S: FlightSummary> UiOverlay<S> {
         self.scene_dirty = true;
     }
 
-    /// Forwards a `winit::event::WindowEvent` to the active UI screen and returns any triggered
+    /// Forwards a `winit::event::WindowEvent` to the Pause Menu and returns any triggered
     /// `PauseAction`.
     pub fn handle_window_event(&mut self, event: &WindowEvent) -> Option<PauseAction> {
         let (changed, action) = self.pause_menu.handle_window_event(event);
@@ -239,6 +342,111 @@ impl<S: FlightSummary> UiOverlay<S> {
             self.scene_dirty = true;
         }
         action
+    }
+
+    /// Routes `event` to the currently active [`UiScreen`], performing automatic screen transitions
+    /// (e.g. `InFlight <-> PauseMenu`, `HangarHome <-> WorldMapPlanner`, `ControlsCalibration`)
+    /// and returning any [`UiEventAction`].
+    pub fn handle_screen_event(&mut self, event: &WindowEvent) -> Option<UiEventAction> {
+        if let WindowEvent::ScaleFactorChanged { scale_factor, .. } = event {
+            self.set_scale_factor(*scale_factor);
+            return None;
+        }
+
+        match self.screen {
+            UiScreen::InFlight => {
+                let (changed, action) = self.in_flight.handle_window_event(event);
+                if changed {
+                    self.scene_dirty = true;
+                }
+                if let Some(act) = action {
+                    match act {
+                        InFlightAction::PauseSimulation => self.set_screen(UiScreen::PauseMenu),
+                        InFlightAction::OpenSectionalMap => self.set_screen(UiScreen::WorldMapPlanner),
+                        _ => {}
+                    }
+                    return Some(UiEventAction::InFlight(act));
+                }
+                None
+            }
+            UiScreen::PauseMenu => {
+                let (changed, action) = self.pause_menu.handle_window_event(event);
+                if changed {
+                    self.scene_dirty = true;
+                }
+                if let Some(act) = action {
+                    match act {
+                        PauseAction::ResumeFlight | PauseAction::RestartApproach => {
+                            self.set_screen(UiScreen::InFlight);
+                        }
+                        PauseAction::SectionalMap => self.set_screen(UiScreen::WorldMapPlanner),
+                        PauseAction::ControlsAndCalibration => {
+                            self.set_screen(UiScreen::ControlsCalibration);
+                        }
+                        PauseAction::EndFlightToHangar => self.set_screen(UiScreen::HangarHome),
+                        _ => {}
+                    }
+                    return Some(UiEventAction::Pause(act));
+                }
+                None
+            }
+            UiScreen::HangarHome => {
+                let (changed, action) = self.hangar_home.handle_window_event(event);
+                if changed {
+                    self.scene_dirty = true;
+                }
+                if let Some(act) = action {
+                    match act {
+                        HangarAction::FlyNow => self.set_screen(UiScreen::InFlight),
+                        HangarAction::PlanFlightOnMap => self.set_screen(UiScreen::WorldMapPlanner),
+                        HangarAction::ControlsAxesAndCalibration => {
+                            self.set_screen(UiScreen::ControlsCalibration);
+                        }
+                        _ => {}
+                    }
+                    return Some(UiEventAction::Hangar(act));
+                }
+                None
+            }
+            UiScreen::WorldMapPlanner => {
+                let (changed, action) = self.world_map.handle_window_event(event);
+                if changed {
+                    self.scene_dirty = true;
+                }
+                if let Some(act) = action {
+                    match act {
+                        WorldMapAction::BackToHangar => self.set_screen(UiScreen::HangarHome),
+                        WorldMapAction::LaunchFlight(_) => self.set_screen(UiScreen::InFlight),
+                        _ => {}
+                    }
+                    return Some(UiEventAction::WorldMap(act));
+                }
+                None
+            }
+            UiScreen::ControlsCalibration => {
+                let (changed, action) = self.controls_calibration.handle_window_event(event);
+                if changed {
+                    self.scene_dirty = true;
+                }
+                if let Some(act) = action {
+                    if matches!(act, ControlsAction::Back) {
+                        self.set_screen(self.previous_screen);
+                    }
+                    return Some(UiEventAction::Controls(act));
+                }
+                None
+            }
+        }
+    }
+
+    fn is_active_screen_visible(&self) -> bool {
+        match self.screen {
+            UiScreen::InFlight => self.in_flight.is_toolbar_visible(),
+            UiScreen::PauseMenu => self.pause_menu.visible,
+            UiScreen::HangarHome => self.hangar_home.visible,
+            UiScreen::WorldMapPlanner => self.world_map.visible,
+            UiScreen::ControlsCalibration => self.controls_calibration.visible,
+        }
     }
 
     fn ensure_size(&mut self, gpu: &Gpu, width: u32, height: u32) {
@@ -267,19 +475,41 @@ impl<S: FlightSummary> OverlayPass for UiOverlay<S> {
         target: &wgpu::TextureView,
         size: (u32, u32),
     ) {
-        if !self.pause_menu.visible || size.0 == 0 || size.1 == 0 {
+        if !self.is_active_screen_visible() || size.0 == 0 || size.1 == 0 {
             return;
         }
         self.ensure_size(gpu, size.0, size.1);
 
         if self.scene_dirty {
-            self.pause_menu.build_scene(
-                &mut self.scene,
-                &mut self.fonts,
-                &self.summary,
-                self.size.0,
-                self.size.1,
-            );
+            match self.screen {
+                UiScreen::InFlight => {
+                    self.in_flight.build_scene(&mut self.scene, &mut self.fonts, self.size.0, self.size.1);
+                }
+                UiScreen::PauseMenu => {
+                    self.pause_menu.build_scene(
+                        &mut self.scene,
+                        &mut self.fonts,
+                        &self.summary,
+                        self.size.0,
+                        self.size.1,
+                    );
+                }
+                UiScreen::HangarHome => {
+                    self.hangar_home.build_scene(&mut self.scene, &mut self.fonts, self.size.0, self.size.1);
+                }
+                UiScreen::WorldMapPlanner => {
+                    self.world_map.build_scene(&mut self.scene, &mut self.fonts, self.size.0, self.size.1);
+                }
+                UiScreen::ControlsCalibration => {
+                    self.controls_calibration.build_scene(
+                        &mut self.scene,
+                        &mut self.fonts,
+                        self.size.0,
+                        self.size.1,
+                    );
+                }
+            }
+
             if let Err(err) = self.vello.render_to_texture(
                 &gpu.device,
                 &gpu.queue,
@@ -356,9 +586,27 @@ pub fn capture_pause_menu_png(
     height: u32,
     summary: impl FlightSummary + 'static,
 ) -> Result<Vec<u8>> {
+    capture_ui_screen_png(path, width, height, 1.0, UiScreen::PauseMenu, summary)
+}
+
+/// Renders an offscreen `width x height` frame at KJAC with `scale_factor` and `screen` composited
+/// over the sky and reference ground, and writes a PNG to `path`.
+pub fn capture_ui_screen_png(
+    path: &Path,
+    width: u32,
+    height: u32,
+    scale_factor: f64,
+    screen: UiScreen,
+    summary: impl FlightSummary + 'static,
+) -> Result<Vec<u8>> {
     let mut capture = Capture::new(width, height)?;
     capture.add_reference_ground();
-    let overlay = UiOverlay::with_summary(capture.gpu(), CAPTURE_FORMAT, width, height, summary)?;
+    let mut overlay = UiOverlay::with_summary(capture.gpu(), CAPTURE_FORMAT, width, height, summary)?;
+    overlay.set_scale_factor(scale_factor);
+    overlay.set_screen(screen);
+    if screen == UiScreen::InFlight {
+        overlay.in_flight_mut().kneeboard_open = true;
+    }
     capture.renderer_mut().add_overlay(Box::new(overlay));
 
     // Jackson Hole (KJAC) approach at 7,340 ft MSL (2,237.2 m), looking south (194 deg) with afternoon sun
@@ -451,14 +699,114 @@ mod tests {
             );
         }
 
-        // 4. Also capture 1280x720 and 1024x768 live frames for visual verification of compact/reflow layouts
+        // 4. Also capture 1280x720, 1024x768, 2560x1440 (2x Retina), and 3440x1440 ultrawide
         let png_720 = out_dir.join("ui-captures").join("02-pause-menu-1280x720.png");
         capture_pause_menu_png(&png_720, 1280, 720, SampleFlightSummary::default())?;
-        assert!(png_720.is_file(), "expected 720p PNG at {}", png_720.display());
+        assert!(png_720.is_file());
 
         let png_768 = out_dir.join("ui-captures").join("02-pause-menu-1024x768.png");
         capture_pause_menu_png(&png_768, 1024, 768, SampleFlightSummary::default())?;
-        assert!(png_768.is_file(), "expected 768p PNG at {}", png_768.display());
+        assert!(png_768.is_file());
+
+        let png_retina = out_dir.join("ui-captures").join("02-pause-menu-2560x1440-2x.png");
+        capture_ui_screen_png(
+            &png_retina,
+            2560,
+            1440,
+            2.0,
+            UiScreen::PauseMenu,
+            SampleFlightSummary::default(),
+        )?;
+        assert!(png_retina.is_file());
+
+        let png_uw = out_dir.join("ui-captures").join("02-pause-menu-3440x1440.png");
+        capture_pause_menu_png(&png_uw, 3440, 1440, SampleFlightSummary::default())?;
+        assert!(png_uw.is_file());
+
+        Ok(())
+    }
+
+    #[test]
+    fn offscreen_capture_renders_in_flight_hangar_world_map_and_controls() -> Result<()> {
+        let out_dir =
+            std::env::var("VFS_ASSETS_OUT").map(PathBuf::from).unwrap_or_else(|_| std::env::temp_dir());
+        let ui_dir = out_dir.join("ui-captures");
+
+        // 1. In-Flight toolbar + POH Kneeboard (`01-in-flight-live.png`)
+        let in_flight_png = ui_dir.join("01-in-flight-live.png");
+        let px_in_flight = capture_ui_screen_png(
+            &in_flight_png,
+            1920,
+            1080,
+            1.0,
+            UiScreen::InFlight,
+            SampleFlightSummary::default(),
+        )?;
+        assert!(in_flight_png.is_file());
+        let if_layout = crate::in_flight::InFlightLayout::compute(1920, 1080);
+        let kb = if_layout.kneeboard_rect;
+        let kb_idx = (((kb.y0 as u32 + 60) * 1920 + (kb.x1 as u32 - 8)) * 4) as usize;
+        let paper_want = tokens::PAPER_0.to_rgba8().to_u8_array();
+        for c in 0..3 {
+            assert!(
+                px_in_flight[kb_idx + c].abs_diff(paper_want[c]) <= 2,
+                "kneeboard paper pixel channel {c} mismatch"
+            );
+        }
+
+        // 2. World-Map Flight Planner (`03-world-map-planner-live.png`)
+        let map_png = ui_dir.join("03-world-map-planner-live.png");
+        let px_map = capture_ui_screen_png(
+            &map_png,
+            1920,
+            1080,
+            1.0,
+            UiScreen::WorldMapPlanner,
+            SampleFlightSummary::default(),
+        )?;
+        assert!(map_png.is_file());
+        // Left sheet margin `(12, 12)` is `PAPER_0`, and valley floor `(600, 120)` is `TERRAIN_0`
+        let map_sheet_idx = ((12 * 1920 + 12) * 4) as usize;
+        let terrain_want = tokens::TERRAIN_0.to_rgba8().to_u8_array();
+        let map_valley_idx = ((120 * 1920 + 600) * 4) as usize;
+        for c in 0..3 {
+            assert!(px_map[map_sheet_idx + c].abs_diff(paper_want[c]) <= 2);
+            assert!(px_map[map_valley_idx + c].abs_diff(terrain_want[c]) <= 2);
+        }
+
+        // 3. Hangar & Home (`04-hangar-home-live.png`)
+        let hangar_png = ui_dir.join("04-hangar-home-live.png");
+        let px_hangar = capture_ui_screen_png(
+            &hangar_png,
+            1920,
+            1080,
+            1.0,
+            UiScreen::HangarHome,
+            SampleFlightSummary::default(),
+        )?;
+        assert!(hangar_png.is_file());
+        let hh_layout = crate::hangar_home::HangarHomeLayout::compute(1920, 1080);
+        let hs = hh_layout.sheet_rect;
+        let hh_idx = (((hs.y0 as u32 + 12) * 1920 + (hs.x0 as u32 + 12)) * 4) as usize;
+        for c in 0..3 {
+            assert!(px_hangar[hh_idx + c].abs_diff(paper_want[c]) <= 2);
+        }
+
+        // 4. Controls & Calibration (`05-controls-calibration-live.png`)
+        let ctrl_png = ui_dir.join("05-controls-calibration-live.png");
+        let px_ctrl = capture_ui_screen_png(
+            &ctrl_png,
+            1920,
+            1080,
+            1.0,
+            UiScreen::ControlsCalibration,
+            SampleFlightSummary::default(),
+        )?;
+        assert!(ctrl_png.is_file());
+        let ctrl_idx = ((16 * 1920 + 16) * 4) as usize;
+        for c in 0..3 {
+            assert!(px_ctrl[ctrl_idx + c].abs_diff(paper_want[c]) <= 2);
+        }
 
         Ok(())
     }
