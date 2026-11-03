@@ -2,10 +2,17 @@
 
 mod atmosphere;
 mod capture;
+mod frame;
 mod gpu;
+mod ground;
 mod renderer;
 
 pub use capture::{CAPTURE_FORMAT, Capture};
+pub use frame::{
+    DEPTH_COMPARE, DEPTH_FORMAT, FrameView, GBUFFER_ALBEDO, GBUFFER_MOTION, GBUFFER_NORMAL, GeometryPass,
+    VIEW_WGSL, depth_state, gbuffer_targets,
+};
 pub use glam;
 pub use gpu::{Gpu, Presenter, smoke_test};
+pub use ground::ReferenceGround;
 pub use renderer::{FrameInputs, HDR_FORMAT, Renderer};

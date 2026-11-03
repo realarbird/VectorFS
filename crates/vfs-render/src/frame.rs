@@ -1,0 +1,114 @@
+//! The contract between the frame graph and everything that draws geometry. Terrain, scenery,
+//! airports and the aircraft live in other crates and plug in as [`GeometryPass`]es that write the
+//! G-buffer; the renderer lights the result.
+//!
+//! World space is ECEF axes translated so the eye is at the origin, in metres. Callers subtract the
+//! eye in f64 before converting to f32, so precision holds at any distance from the Earth's centre.
+
+use bytemuck::{Pod, Zeroable};
+use glam::{DVec3, Mat4, Vec3};
+
+use crate::gpu::Gpu;
+
+/// rgb: base colour (sRGB encoded), a: ambient occlusion.
+pub const GBUFFER_ALBEDO: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
+/// xyz: unit surface normal in ECEF axes, w: perceptual roughness.
+pub const GBUFFER_NORMAL: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+/// xy: screen-space motion in NDC units since last frame.
+pub const GBUFFER_MOTION: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
+/// Reversed Z with an infinite far plane: cleared to 0, nearer is larger, compare `Greater`.
+pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+pub const DEPTH_COMPARE: wgpu::CompareFunction = wgpu::CompareFunction::Greater;
+
+/// WGSL declaration of the shared view uniform. Prepend it to any shader that binds the view.
+pub const VIEW_WGSL: &str = include_str!("shaders/view.wgsl");
+
+/// Matches `View` in shaders/view.wgsl.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+pub(crate) struct ViewUniform {
+    pub view_proj: [[f32; 4]; 4],
+    pub inv_view_proj: [[f32; 4]; 4],
+    pub prev_view_proj: [[f32; 4]; 4],
+    pub ecef_to_local: [[f32; 4]; 4],
+    pub sun_ecef: [f32; 4],
+    pub sun_local: [f32; 4],
+    pub viewport: [f32; 4],
+    pub eye: [f32; 4],
+}
+
+/// What geometry passes need to place themselves this frame.
+#[derive(Clone, Copy, Debug)]
+pub struct FrameView {
+    /// Eye position in ECEF metres. Subtract it in f64 before uploading positions.
+    pub eye_ecef: DVec3,
+    pub view_proj: Mat4,
+    /// Unit vector toward the sun in ECEF axes.
+    pub sun_ecef: Vec3,
+    pub frame: u64,
+}
+
+/// A source of opaque geometry. `draw` runs inside the G-buffer pass with the view bound at group 0;
+/// pipelines must target [`GBUFFER_ALBEDO`], [`GBUFFER_NORMAL`] and [`GBUFFER_MOTION`] in that
+/// order, with [`DEPTH_FORMAT`] and [`DEPTH_COMPARE`].
+pub trait GeometryPass {
+    /// Uploads whatever changed for this frame. Called before the G-buffer pass begins.
+    fn prepare(&mut self, gpu: &Gpu, view: &FrameView);
+    fn draw(&self, pass: &mut wgpu::RenderPass<'_>);
+}
+
+/// Colour targets every geometry pipeline writes, in attachment order.
+pub fn gbuffer_targets() -> [Option<wgpu::ColorTargetState>; 3] {
+    [Some(GBUFFER_ALBEDO.into()), Some(GBUFFER_NORMAL.into()), Some(GBUFFER_MOTION.into())]
+}
+
+/// Depth state every opaque geometry pipeline uses.
+pub fn depth_state() -> wgpu::DepthStencilState {
+    wgpu::DepthStencilState {
+        format: DEPTH_FORMAT,
+        depth_write_enabled: Some(true),
+        depth_compare: Some(DEPTH_COMPARE),
+        stencil: wgpu::StencilState::default(),
+        bias: wgpu::DepthBiasState::default(),
+    }
+}
+
+/// Size-dependent render targets.
+pub(crate) struct Targets {
+    pub width: u32,
+    pub height: u32,
+    pub hdr: wgpu::TextureView,
+    pub albedo: wgpu::TextureView,
+    pub normal: wgpu::TextureView,
+    pub motion: wgpu::TextureView,
+    pub depth: wgpu::TextureView,
+}
+
+impl Targets {
+    pub fn new(gpu: &Gpu, width: u32, height: u32) -> Self {
+        let (width, height) = (width.max(1), height.max(1));
+        let target = |label, format| {
+            gpu.device
+                .create_texture(&wgpu::TextureDescriptor {
+                    label: Some(label),
+                    size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format,
+                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+                    view_formats: &[],
+                })
+                .create_view(&wgpu::TextureViewDescriptor::default())
+        };
+        Self {
+            width,
+            height,
+            hdr: target("hdr", crate::renderer::HDR_FORMAT),
+            albedo: target("gbuffer albedo", GBUFFER_ALBEDO),
+            normal: target("gbuffer normal", GBUFFER_NORMAL),
+            motion: target("gbuffer motion", GBUFFER_MOTION),
+            depth: target("depth", DEPTH_FORMAT),
+        }
+    }
+}

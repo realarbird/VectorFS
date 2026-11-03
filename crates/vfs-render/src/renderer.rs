@@ -1,128 +1,122 @@
-//! One frame: atmosphere LUTs, sky into a linear HDR target, then tone mapping to the display.
+//! One frame: atmosphere tables, geometry into the G-buffer, a deferred resolve that lights it and
+//! draws the sky, then tone mapping to the display.
 
-use bytemuck::{Pod, Zeroable};
-use glam::Vec3;
 use glam::camera::rh::{proj::directx::perspective_infinite_reverse, view::look_to_mat4};
+use glam::{DVec3, Mat4, Vec3, Vec4};
+use vfs_core::geodesy::{from_ecef, ned_basis};
 
-use crate::atmosphere::{Atmosphere, texture_entry, uniform_entry};
+use crate::atmosphere::{
+    Atmosphere, bind_group, linear_sampler, pipeline_layout, sampler_entry, texture_entry, texture_entry_dim,
+    uniform_entry,
+};
+use crate::frame::{FrameView, GeometryPass, Targets, VIEW_WGSL, ViewUniform};
 use crate::gpu::Gpu;
 
 const ATMOSPHERE: &str = include_str!("shaders/atmosphere.wgsl");
-const SKY: &str = include_str!("shaders/sky.wgsl");
+const LIGHTING: &str = include_str!("shaders/lighting.wgsl");
 const TONEMAP: &str = include_str!("shaders/tonemap.wgsl");
 
 /// Linear HDR colour for every pass before tone mapping.
 pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const NEAR_PLANE_M: f32 = 0.05;
 
-/// What a frame needs from the simulation and camera. Directions are in the local east-north-up
-/// frame at the eye (x east, y north, z up).
+/// What a frame needs from the simulation and camera. Directions are unit vectors in ECEF axes.
 #[derive(Clone, Copy, Debug)]
 pub struct FrameInputs {
+    pub eye_ecef: DVec3,
     pub forward: Vec3,
     pub up: Vec3,
     pub fov_y: f32,
-    pub eye_altitude_m: f32,
+    /// Toward the sun.
     pub sun: Vec3,
     /// Multiplier before tone mapping, in place of auto exposure.
     pub exposure: f32,
 }
 
-/// Matches `View` in sky.wgsl.
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-struct ViewUniform {
-    clip_to_local: [[f32; 4]; 4],
-    sun: [f32; 4],
-    eye: [f32; 4],
-}
-
 pub struct Renderer {
-    width: u32,
-    height: u32,
-    hdr: wgpu::TextureView,
+    targets: Targets,
     atmosphere: Atmosphere,
-    view_uniform: wgpu::Buffer,
+    view_buffer: wgpu::Buffer,
+    view_layout: wgpu::BindGroupLayout,
+    view_group: wgpu::BindGroup,
+    lighting_pipeline: wgpu::RenderPipeline,
+    lighting_inputs: wgpu::BindGroup,
+    lighting_targets_layout: wgpu::BindGroupLayout,
+    lighting_targets: wgpu::BindGroup,
     tonemap_uniform: wgpu::Buffer,
-    sky_pipeline: wgpu::RenderPipeline,
-    sky_bind_group: wgpu::BindGroup,
     tonemap_pipeline: wgpu::RenderPipeline,
     tonemap_layout: wgpu::BindGroupLayout,
-    tonemap_bind_group: wgpu::BindGroup,
+    tonemap_group: wgpu::BindGroup,
+    passes: Vec<Box<dyn GeometryPass>>,
+    previous: Option<(DVec3, Mat4)>,
+    frame: u64,
 }
 
 impl Renderer {
     pub fn new(gpu: &Gpu, output_format: wgpu::TextureFormat, width: u32, height: u32) -> Self {
         let device = &gpu.device;
-        let atmosphere = Atmosphere::new(gpu);
-        let (width, height) = (width.max(1), height.max(1));
-        let hdr = hdr_target(gpu, width, height);
-
-        let view_uniform = uniform_buffer(gpu, "view", size_of::<ViewUniform>());
-        let tonemap_uniform = uniform_buffer(gpu, "tonemap", 16);
-        let lut_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("lut"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
+        let targets = Targets::new(gpu, width, height);
+        let view_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("view"),
+            size: size_of::<ViewUniform>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
         });
-        let sky_view_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("sky view"),
-            address_mode_u: wgpu::AddressMode::Repeat,
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
+        let atmosphere = Atmosphere::new(gpu, &view_buffer);
+        let all = wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT | wgpu::ShaderStages::COMPUTE;
+        let view_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("view"),
+            entries: &[uniform_entry(0, all)],
         });
+        let view_group = bind_group(gpu, &view_layout, &[view_buffer.as_entire_binding()]);
 
         let fragment = wgpu::ShaderStages::FRAGMENT;
-        let sampler_entry = |binding| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: fragment,
-            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-            count: None,
-        };
-        let sky_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("sky"),
+        let lighting_inputs_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("lighting inputs"),
             entries: &[
                 uniform_entry(0, fragment),
-                sampler_entry(1),
+                sampler_entry(1, fragment),
                 texture_entry(2, fragment),
                 texture_entry(3, fragment),
-                sampler_entry(4),
-            ],
-        });
-        let sky_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("sky"),
-            layout: &sky_layout,
-            entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: view_uniform.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&lut_sampler) },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::TextureView(&atmosphere.transmittance),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::TextureView(&atmosphere.sky_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 4,
-                    resource: wgpu::BindingResource::Sampler(&sky_view_sampler),
-                },
-            ],
-        });
-        let sky_pipeline =
-            fullscreen_pipeline(gpu, "sky", &[ATMOSPHERE, SKY].concat(), &sky_layout, HDR_FORMAT);
-
-        let tonemap_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("tonemap"),
-            entries: &[
-                uniform_entry(0, fragment),
+                sampler_entry(4, fragment),
+                texture_entry_dim(5, fragment, wgpu::TextureViewDimension::D3),
                 wgpu::BindGroupLayoutEntry {
-                    binding: 1,
+                    binding: 6,
+                    visibility: fragment,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: true },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+            ],
+        });
+        let lut_sampler = linear_sampler(gpu, wgpu::AddressMode::ClampToEdge);
+        let sky_view_sampler = linear_sampler(gpu, wgpu::AddressMode::Repeat);
+        let lighting_inputs = bind_group(
+            gpu,
+            &lighting_inputs_layout,
+            &[
+                view_buffer.as_entire_binding(),
+                wgpu::BindingResource::Sampler(&lut_sampler),
+                wgpu::BindingResource::TextureView(&atmosphere.transmittance),
+                wgpu::BindingResource::TextureView(&atmosphere.sky_view),
+                wgpu::BindingResource::Sampler(&sky_view_sampler),
+                wgpu::BindingResource::TextureView(&atmosphere.aerial),
+                atmosphere.irradiance.as_entire_binding(),
+            ],
+        );
+        let lighting_targets_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("lighting targets"),
+            entries: &[
+                texture_entry(0, fragment),
+                texture_entry(1, fragment),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
                     visibility: fragment,
                     ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                        sample_type: wgpu::TextureSampleType::Depth,
                         view_dimension: wgpu::TextureViewDimension::D2,
                         multisampled: false,
                     },
@@ -130,58 +124,154 @@ impl Renderer {
                 },
             ],
         });
-        let tonemap_pipeline = fullscreen_pipeline(gpu, "tonemap", TONEMAP, &tonemap_layout, output_format);
-        let tonemap_bind_group = tonemap_bind_group(gpu, &tonemap_layout, &tonemap_uniform, &hdr);
+        let lighting_targets = lighting_targets_group(gpu, &lighting_targets_layout, &targets);
+        let lighting_pipeline = fullscreen_pipeline(
+            gpu,
+            "lighting",
+            &[ATMOSPHERE, VIEW_WGSL, LIGHTING].concat(),
+            &[&lighting_inputs_layout, &lighting_targets_layout],
+            HDR_FORMAT,
+        );
+
+        let tonemap_uniform = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("tonemap"),
+            size: 16,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let tonemap_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("tonemap"),
+            entries: &[uniform_entry(0, fragment), texture_entry(1, fragment)],
+        });
+        let tonemap_pipeline =
+            fullscreen_pipeline(gpu, "tonemap", TONEMAP, &[&tonemap_layout], output_format);
+        let tonemap_group = tonemap_group(gpu, &tonemap_layout, &tonemap_uniform, &targets);
 
         Self {
-            width,
-            height,
-            hdr,
+            targets,
             atmosphere,
-            view_uniform,
+            view_buffer,
+            view_layout,
+            view_group,
+            lighting_pipeline,
+            lighting_inputs,
+            lighting_targets_layout,
+            lighting_targets,
             tonemap_uniform,
-            sky_pipeline,
-            sky_bind_group,
             tonemap_pipeline,
             tonemap_layout,
-            tonemap_bind_group,
+            tonemap_group,
+            passes: Vec::new(),
+            previous: None,
+            frame: 0,
         }
+    }
+
+    /// Layout of the view bind group, which every geometry pipeline binds at group 0.
+    pub fn view_layout(&self) -> &wgpu::BindGroupLayout {
+        &self.view_layout
+    }
+
+    pub fn add_pass(&mut self, pass: Box<dyn GeometryPass>) {
+        self.passes.push(pass);
     }
 
     pub fn resize(&mut self, gpu: &Gpu, width: u32, height: u32) {
-        if width == 0 || height == 0 || (width, height) == (self.width, self.height) {
+        if width == 0 || height == 0 || (width, height) == (self.targets.width, self.targets.height) {
             return;
         }
-        self.width = width;
-        self.height = height;
-        self.hdr = hdr_target(gpu, width, height);
-        self.tonemap_bind_group =
-            tonemap_bind_group(gpu, &self.tonemap_layout, &self.tonemap_uniform, &self.hdr);
+        self.targets = Targets::new(gpu, width, height);
+        self.lighting_targets = lighting_targets_group(gpu, &self.lighting_targets_layout, &self.targets);
+        self.tonemap_group = tonemap_group(gpu, &self.tonemap_layout, &self.tonemap_uniform, &self.targets);
     }
 
     pub fn render(&mut self, gpu: &Gpu, output: &wgpu::TextureView, inputs: &FrameInputs) {
-        let aspect = self.width as f32 / self.height as f32;
+        let (width, height) = (self.targets.width as f32, self.targets.height as f32);
         let view = look_to_mat4(Vec3::ZERO, inputs.forward, inputs.up);
-        let projection = perspective_infinite_reverse(inputs.fov_y, aspect, NEAR_PLANE_M);
-        let sun = inputs.sun.normalize_or(Vec3::Z);
-        let eye_km = inputs.eye_altitude_m.max(0.0) / 1000.0;
-        let uniform = ViewUniform {
-            clip_to_local: (projection * view).inverse().to_cols_array_2d(),
-            sun: [sun.x, sun.y, sun.z, 1.0],
-            eye: [eye_km, inputs.exposure, 0.0, 0.0],
+        let projection = perspective_infinite_reverse(inputs.fov_y, width / height, NEAR_PLANE_M);
+        let view_proj = projection * view;
+        // Positions are relative to this frame's eye; last frame's matrix expects them relative to its eye.
+        let prev_view_proj = match self.previous {
+            Some((eye, matrix)) => matrix * Mat4::from_translation((inputs.eye_ecef - eye).as_vec3()),
+            None => view_proj,
         };
-        gpu.queue.write_buffer(&self.view_uniform, 0, bytemuck::bytes_of(&uniform));
+        self.previous = Some((inputs.eye_ecef, view_proj));
+
+        let geodetic = from_ecef(inputs.eye_ecef.to_array());
+        let [north, east, down] =
+            ned_basis(geodetic.lat, geodetic.lon).map(|axis| DVec3::from(axis).as_vec3());
+        let ecef_to_local =
+            Mat4::from_cols(east.extend(0.0), north.extend(0.0), (-down).extend(0.0), Vec4::W).transpose();
+        let sun = inputs.sun.normalize_or(-down);
+        let sun_local = ecef_to_local.transform_vector3(sun);
+        let uniform = ViewUniform {
+            view_proj: view_proj.to_cols_array_2d(),
+            inv_view_proj: view_proj.inverse().to_cols_array_2d(),
+            prev_view_proj: prev_view_proj.to_cols_array_2d(),
+            ecef_to_local: ecef_to_local.to_cols_array_2d(),
+            sun_ecef: sun.extend(1.0).to_array(),
+            sun_local: sun_local.extend(0.0).to_array(),
+            viewport: [width, height, 1.0 / width, 1.0 / height],
+            eye: [(geodetic.altitude / 1000.0) as f32, inputs.exposure, self.frame as f32, 0.0],
+        };
+        gpu.queue.write_buffer(&self.view_buffer, 0, bytemuck::bytes_of(&uniform));
         gpu.queue.write_buffer(
             &self.tonemap_uniform,
             0,
             bytemuck::bytes_of(&[inputs.exposure, 0.0f32, 0.0, 0.0]),
         );
 
+        let frame_view = FrameView { eye_ecef: inputs.eye_ecef, view_proj, sun_ecef: sun, frame: self.frame };
+        for pass in &mut self.passes {
+            pass.prepare(gpu, &frame_view);
+        }
+
         let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        self.atmosphere.update(gpu, &mut encoder, sun.to_array(), 1.0, eye_km);
-        draw_fullscreen(&mut encoder, "sky", &self.hdr, &self.sky_pipeline, &self.sky_bind_group);
-        draw_fullscreen(&mut encoder, "tonemap", output, &self.tonemap_pipeline, &self.tonemap_bind_group);
+        self.atmosphere.update(&mut encoder);
+        {
+            let clear = |view| {
+                Some(wgpu::RenderPassColorAttachment {
+                    view,
+                    resolve_target: None,
+                    depth_slice: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })
+            };
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("gbuffer"),
+                color_attachments: &[
+                    clear(&self.targets.albedo),
+                    clear(&self.targets.normal),
+                    clear(&self.targets.motion),
+                ],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &self.targets.depth,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(0.0),
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                ..Default::default()
+            });
+            pass.set_bind_group(0, &self.view_group, &[]);
+            for geometry in &self.passes {
+                geometry.draw(&mut pass);
+            }
+        }
+        draw_fullscreen(
+            &mut encoder,
+            "lighting",
+            &self.targets.hdr,
+            &self.lighting_pipeline,
+            &[&self.lighting_inputs, &self.lighting_targets],
+        );
+        draw_fullscreen(&mut encoder, "tonemap", output, &self.tonemap_pipeline, &[&self.tonemap_group]);
         gpu.queue.submit([encoder.finish()]);
+        self.frame += 1;
     }
 }
 
@@ -190,7 +280,7 @@ fn draw_fullscreen(
     label: &str,
     target: &wgpu::TextureView,
     pipeline: &wgpu::RenderPipeline,
-    bind_group: &wgpu::BindGroup,
+    groups: &[&wgpu::BindGroup],
 ) {
     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
         label: Some(label),
@@ -206,7 +296,9 @@ fn draw_fullscreen(
         ..Default::default()
     });
     pass.set_pipeline(pipeline);
-    pass.set_bind_group(0, bind_group, &[]);
+    for (index, group) in groups.iter().enumerate() {
+        pass.set_bind_group(index as u32, *group, &[]);
+    }
     pass.draw(0..3, 0..1);
 }
 
@@ -214,22 +306,17 @@ fn fullscreen_pipeline(
     gpu: &Gpu,
     label: &str,
     source: &str,
-    layout: &wgpu::BindGroupLayout,
+    groups: &[&wgpu::BindGroupLayout],
     format: wgpu::TextureFormat,
 ) -> wgpu::RenderPipeline {
-    let device = &gpu.device;
-    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+    let module = gpu.device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some(label),
         source: wgpu::ShaderSource::Wgsl(source.into()),
     });
-    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+    let layout = pipeline_layout(gpu, label, groups);
+    gpu.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some(label),
-        bind_group_layouts: &[Some(layout)],
-        immediate_size: 0,
-    });
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some(label),
-        layout: Some(&pipeline_layout),
+        layout: Some(&layout),
         vertex: wgpu::VertexState {
             module: &module,
             entry_point: Some("vs_main"),
@@ -250,42 +337,23 @@ fn fullscreen_pipeline(
     })
 }
 
-fn hdr_target(gpu: &Gpu, width: u32, height: u32) -> wgpu::TextureView {
-    gpu.device
-        .create_texture(&wgpu::TextureDescriptor {
-            label: Some("hdr"),
-            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: HDR_FORMAT,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-            view_formats: &[],
-        })
-        .create_view(&wgpu::TextureViewDescriptor::default())
+fn lighting_targets_group(gpu: &Gpu, layout: &wgpu::BindGroupLayout, targets: &Targets) -> wgpu::BindGroup {
+    bind_group(
+        gpu,
+        layout,
+        &[
+            wgpu::BindingResource::TextureView(&targets.albedo),
+            wgpu::BindingResource::TextureView(&targets.normal),
+            wgpu::BindingResource::TextureView(&targets.depth),
+        ],
+    )
 }
 
-fn uniform_buffer(gpu: &Gpu, label: &str, size: usize) -> wgpu::Buffer {
-    gpu.device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some(label),
-        size: size as u64,
-        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-        mapped_at_creation: false,
-    })
-}
-
-fn tonemap_bind_group(
+fn tonemap_group(
     gpu: &Gpu,
     layout: &wgpu::BindGroupLayout,
     uniform: &wgpu::Buffer,
-    hdr: &wgpu::TextureView,
+    targets: &Targets,
 ) -> wgpu::BindGroup {
-    gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("tonemap"),
-        layout,
-        entries: &[
-            wgpu::BindGroupEntry { binding: 0, resource: uniform.as_entire_binding() },
-            wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(hdr) },
-        ],
-    })
+    bind_group(gpu, layout, &[uniform.as_entire_binding(), wgpu::BindingResource::TextureView(&targets.hdr)])
 }

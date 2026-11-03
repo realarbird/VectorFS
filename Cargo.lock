@@ -2106,6 +2106,7 @@ dependencies = [
  "env_logger",
  "log",
  "png",
+ "vfs-core",
  "vfs-render",
  "winit",
 ]

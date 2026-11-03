@@ -1,13 +1,6 @@
-// Compute passes that fill the atmosphere LUTs. Prepended with atmosphere.wgsl.
+// Compute passes that fill the atmosphere LUTs. Prepended with atmosphere.wgsl and view.wgsl.
 
-struct Sky {
-    // Local east-north-up frame: x east, y north, z up. w of sun is the sun illuminance scale.
-    sun: vec4f,
-    // x: eye height above BOTTOM in km, y: exposure, z: frame index, w unused.
-    eye: vec4f,
-}
-
-@group(0) @binding(0) var<uniform> sky: Sky;
+@group(0) @binding(0) var<uniform> view: View;
 @group(0) @binding(1) var lut_sampler: sampler;
 @group(0) @binding(2) var transmittance_lut: texture_2d<f32>;
 @group(0) @binding(3) var multiscattering_lut: texture_2d<f32>;
@@ -25,15 +18,6 @@ fn sample_transmittance(r: f32, mu: f32) -> vec3f {
 
 fn sample_multiscattering(r: f32, mu_sun: f32) -> vec3f {
     return textureSampleLevel(multiscattering_lut, lut_sampler, multiscattering_uv(r, mu_sun), 0.0).rgb;
-}
-
-/// Distance to where the ray leaves the atmosphere or meets the ground, and whether it met the ground.
-fn ray_extent(origin: vec3f, direction: vec3f) -> vec2f {
-    let ground = ray_sphere(origin, direction, BOTTOM);
-    if (ground > 0.0) {
-        return vec2f(ground, 1.0);
-    }
-    return vec2f(max(ray_sphere(origin, direction, TOP), 0.0), 0.0);
 }
 
 @compute @workgroup_size(8, 8)
@@ -141,12 +125,12 @@ fn sky_view(@builtin(global_invocation_id) id: vec3u) {
         return;
     }
     let uv = (vec2f(id.xy) + 0.5) / vec2f(size);
-    let height = BOTTOM + max(sky.eye.x, 0.001);
+    let height = BOTTOM + max(view.eye.x, 0.001);
     let origin = vec3f(0.0, 0.0, height);
     let zenith = sky_view_zenith(uv.y, height);
     let azimuth = uv.x * 2.0 * PI;
     let direction = vec3f(sin(zenith) * sin(azimuth), sin(zenith) * cos(azimuth), cos(zenith));
-    let sun = normalize(sky.sun.xyz);
+    let sun = normalize(view.sun_local.xyz);
     let cos_sun = dot(direction, sun);
     let rayleigh_p = rayleigh_phase(cos_sun);
     let mie_p = mie_phase(cos_sun);
@@ -175,7 +159,7 @@ fn sky_view(@builtin(global_invocation_id) id: vec3u) {
         let shadow = select(1.0, 0.0, ray_sphere(p, sun, BOTTOM) > 0.0);
         let single = shadow * to_sun * (m.rayleigh * rayleigh_p + m.mie * mie_p);
         let multiple = sample_multiscattering(r, mu_sun) * (m.rayleigh + m.mie);
-        let source = (single + multiple) * sky.sun.w;
+        let source = (single + multiple) * view.sun_ecef.w;
         let safe_extinction = max(m.extinction, vec3f(1e-9));
         luminance += throughput * (source - source * step_transmittance) / safe_extinction;
         throughput *= step_transmittance;

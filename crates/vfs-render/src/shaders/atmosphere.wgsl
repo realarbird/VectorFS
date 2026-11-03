@@ -54,6 +54,44 @@ fn ray_sphere(origin: vec3f, direction: vec3f, radius: f32) -> f32 {
     return -1.0;
 }
 
+/// Distance to where the ray leaves the atmosphere or meets the ground, and whether it met the ground.
+fn ray_extent(origin: vec3f, direction: vec3f) -> vec2f {
+    let ground = ray_sphere(origin, direction, BOTTOM);
+    if (ground > 0.0) {
+        return vec2f(ground, 1.0);
+    }
+    return vec2f(max(ray_sphere(origin, direction, TOP), 0.0), 0.0);
+}
+
+/// Inverse of the sky-view LUT row mapping in atmosphere_luts.wgsl: rows are dense near the horizon.
+/// Azimuth runs clockwise from north, so u wraps.
+fn sky_view_uv(direction: vec3f, height: f32) -> vec2f {
+    let horizon_cos = sqrt(max(0.0, height * height - BOTTOM * BOTTOM)) / height;
+    let beta = acos(clamp(horizon_cos, -1.0, 1.0));
+    let horizon_zenith = PI - beta;
+    let zenith = acos(clamp(direction.z, -1.0, 1.0));
+    var v: f32;
+    if (zenith < horizon_zenith) {
+        let c = sqrt(clamp(1.0 - zenith / horizon_zenith, 0.0, 1.0));
+        v = 0.5 * (1.0 - c);
+    } else {
+        let c = sqrt(clamp((zenith - horizon_zenith) / beta, 0.0, 1.0));
+        v = 0.5 * (1.0 + c);
+    }
+    var azimuth = atan2(direction.x, direction.y);
+    if (azimuth < 0.0) {
+        azimuth += 2.0 * PI;
+    }
+    return vec2f(azimuth / (2.0 * PI), v);
+}
+
+/// Aerial perspective froxels reach this far. Slices are spaced quadratically, so near slices are thin.
+const AERIAL_MAX_KM: f32 = 400.0;
+
+fn aerial_slice_distance(w: f32) -> f32 {
+    return AERIAL_MAX_KM * w * w;
+}
+
 fn rayleigh_phase(cos_theta: f32) -> f32 {
     return 3.0 / (16.0 * PI) * (1.0 + cos_theta * cos_theta);
 }
