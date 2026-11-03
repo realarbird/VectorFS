@@ -38,7 +38,9 @@ Use `gbuffer_targets()` and `depth_state()` when building pipelines, and `Render
 - **Splitting.** A node splits when one grid cell would cover more than 7 pixels. It is replaced only once all its visible children have meshes, so the ground never shows holes. Culling uses the frustum side planes and a horizon test against the polar-radius sphere.
 - **Imagery** is Esri World Imagery as mipmapped sRGB textures (mips averaged in linear light), sampled anisotropically. A node without its own tile uses a window of its nearest resident ancestor. The shader lifts saturation and gain slightly to move photos toward surface albedo.
 - **Streaming.** `vfs_world::stream::Fetcher` runs worker threads over a wanted list replaced every frame, so stale requests never reach the network. Terrarium elevation is cached on disk under `$VFS_CACHE`; imagery stays in memory, because Esri's terms for storing tiles are unconfirmed. The disk cache has no size bound yet.
+- **Stale meshes.** A mesh built before its elevation arrived is marked stale and rebuilt the next time it is drawn, ahead of new nodes. An unbuilt child counts as hidden only if it would be hidden at any terrain height, because an ancestor's out-of-date heights would otherwise cull it and leave a hole.
 - `vectorfs --capture-terrain DIR` writes five 1600 × 900 shots around Jackson Hole once streaming settles. It needs the network.
+- `vectorfs --capture-flight DIR` flies the window's start, three miles out on final to runway 19, for 30 seconds offscreen. It cuts the power after 10 seconds, prints the flight readout every two seconds and saves a chase shot every ten. It needs the network.
 
 ## Checks
 

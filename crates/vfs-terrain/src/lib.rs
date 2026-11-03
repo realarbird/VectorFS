@@ -8,7 +8,7 @@
 mod imagery;
 mod mesh;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::num::NonZeroU64;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -35,6 +35,8 @@ const BUILD_TIME: Duration = Duration::from_millis(6);
 const MESH_BUDGET: usize = 4000;
 /// Polar radius: the horizon test uses the smallest sphere inside the ellipsoid.
 const OCCLUDER_RADIUS: f64 = 6_356_752.0;
+/// Heights every terrain surface lies between, metres above the ellipsoid.
+const ANY_HEIGHT: (f64, f64) = (-500.0, 9000.0);
 
 /// What the terrain shares with whoever streams elevation: the published surface it reads, and
 /// the elevation tiles it would like next.
@@ -106,6 +108,8 @@ pub struct Terrain {
     draw_group: wgpu::BindGroup,
     imagery: imagery::Imagery,
     meshes: HashMap<TileKey, Mesh>,
+    /// Meshes built before deeper elevation arrived. They are rebuilt when next drawn.
+    stale: HashSet<TileKey>,
     draws: Vec<DrawItem>,
     surface_revision: Option<u64>,
     frame: u64,
@@ -198,6 +202,7 @@ impl Terrain {
             draw_group,
             imagery,
             meshes: HashMap::new(),
+            stale: HashSet::new(),
             draws: Vec::new(),
             surface_revision: None,
             frame: 0,
@@ -225,6 +230,7 @@ impl Terrain {
             mapped_at_creation: false,
         });
         gpu.queue.write_buffer(&buffer, 0, bytemuck::cast_slice(&built.vertices));
+        self.stale.remove(&key);
         self.meshes.insert(
             key,
             Mesh {
@@ -243,11 +249,14 @@ impl Terrain {
         (0..=key.z)
             .rev()
             .find_map(|z| self.meshes.get(&vfs_world::stream::ancestor(key, z)))
-            .map_or((-500.0, 9000.0), |m| (f64::from(m.min_height), f64::from(m.max_height)))
+            .map_or(ANY_HEIGHT, |m| (f64::from(m.min_height), f64::from(m.max_height)))
     }
 
     fn bounds(&self, key: TileKey) -> (DVec3, f64) {
-        let (low, high) = self.height_range(key);
+        Self::bounds_between(key, self.height_range(key))
+    }
+
+    fn bounds_between(key: TileKey, (low, high): (f64, f64)) -> (DVec3, f64) {
         let (lat, lon) = mesh::grid_point(key, 0.5, 0.5);
         let centre = mesh::ecef(lat, lon, 0.5 * (low + high));
         let mut radius: f64 = 0.0;
@@ -287,11 +296,13 @@ impl Terrain {
         let pixels = mesh::spacing(key) * camera.pixels_per_radian / distance;
         if key.z < MAX_ZOOM && pixels > SPLIT_PIXELS {
             let children = children(key);
+            // An unbuilt child counts as hidden only if it would be at any terrain height: an
+            // ancestor's heights may predate its elevation, and culling on them leaves holes.
             let ready = children.iter().all(|child| {
                 if self.meshes.contains_key(child) {
                     return true;
                 }
-                let (centre, radius) = self.bounds(*child);
+                let (centre, radius) = Self::bounds_between(*child, ANY_HEIGHT);
                 !self.visible(camera, centre, radius)
             });
             if ready {
@@ -339,12 +350,11 @@ impl GeometryPass for Terrain {
     fn prepare(&mut self, gpu: &Gpu, view: &FrameView) {
         self.frame += 1;
         let surface = self.link.world.snapshot();
-        let mut rebuilds = Vec::new();
         if self.surface_revision != Some(surface.revision) {
             self.surface_revision = Some(surface.revision);
             for (key, mesh) in &self.meshes {
-                if mesh.last_used + 1 >= self.frame && mesh::source_zoom(&surface, *key) > mesh.source_zoom {
-                    rebuilds.push(*key);
+                if mesh::source_zoom(&surface, *key) > mesh.source_zoom {
+                    self.stale.insert(*key);
                 }
             }
         }
@@ -364,23 +374,22 @@ impl GeometryPass for Terrain {
             self.visit(root, &camera, &mut visit);
         }
 
-        // Build the most wanted nodes first, within a time budget, then refresh stale ones.
+        // Within a time budget, first refresh drawn meshes whose heights are out of date, since
+        // they show the wrong ground, then build the most wanted new nodes.
+        let mut work: Vec<(TileKey, f64)> =
+            visit.draws.iter().filter(|(key, _)| self.stale.contains(key)).copied().collect();
+        work.sort_by(|a, b| b.1.total_cmp(&a.1));
         visit.builds.sort_by(|a, b| b.1.total_cmp(&a.1));
         visit.builds.dedup_by_key(|b| b.0);
+        work.extend_from_slice(&visit.builds);
         let started = Instant::now();
         let mut unbuilt = 0;
-        for (key, _) in &visit.builds {
+        for (key, _) in &work {
             if started.elapsed() > BUILD_TIME {
                 unbuilt += 1;
                 continue;
             }
             self.build(gpu, &surface, *key);
-        }
-        for key in rebuilds {
-            if started.elapsed() > BUILD_TIME {
-                break;
-            }
-            self.build(gpu, &surface, key);
         }
 
         let mut elevation = Vec::new();
@@ -438,6 +447,7 @@ impl GeometryPass for Terrain {
             for (last_used, key) in ages.into_iter().take(excess) {
                 if last_used + 2 < frame {
                     self.meshes.remove(&key);
+                    self.stale.remove(&key);
                 }
             }
         }

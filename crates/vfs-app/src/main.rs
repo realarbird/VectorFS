@@ -1,18 +1,24 @@
 //! VectorFS desktop shell: owns the window, the event loop and the render device.
 //! `--smoke` renders offscreen and exits, for CI machines without a display.
 //!
-//! Until the simulation is wired in, the window is a free-look view over streamed terrain at
-//! Jackson Hole: drag to look around, W A S D to move, arrow keys move the sun, Page Up and Page
-//! Down change altitude.
+//! The window flies the trainer from a three mile final to Jackson Hole's runway 19, over streamed
+//! terrain. Arrow keys fly the yoke, A and D the rudder, W and S the throttle, Q and E the trim, F
+//! steps the flaps and B holds the brakes. Space pauses, C steps the chase camera back and dragging
+//! orbits it. A controller works the same way as in the web build.
 
+mod flight;
+mod sun;
 mod world;
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, ensure};
-use vfs_core::geodesy::{destination, ned_basis, to_ecef};
-use vfs_core::math::DEG;
+use vfs_core::geodesy::{ned_basis, to_ecef};
+use vfs_core::math::{DEG, FOOT, KNOT};
+use vfs_core::types::{SimulationSnapshot, TerrainSampler, Weather};
+use vfs_input::{Action, Controllers, Input, Key};
+use vfs_model::{AircraftModelPass, BodyTransform, JointValues, ModelController};
 use vfs_render::glam::DVec3;
 use vfs_render::{Exposure, FrameInputs, Gpu, Presenter, Renderer};
 use vfs_terrain::Terrain;
@@ -26,9 +32,20 @@ use winit::window::{Window, WindowId};
 /// Jackson Hole, Wyoming (KJAC), degrees.
 const VIEW_LAT: f64 = 43.6073;
 const VIEW_LON: f64 = -110.7377;
-const LOOK_RADIANS_PER_PIXEL: f32 = 0.003;
-const SUN_STEP: f32 = 1.0_f32.to_radians();
-const ALTITUDE_STEP: f32 = 1.25;
+const LOOK_RADIANS_PER_PIXEL: f64 = 0.003;
+/// Runway the window's flight starts on final for.
+const START_RUNWAY: &str = "19";
+/// Distances behind the aircraft the chase camera steps through, metres.
+const CHASE_DISTANCES: [f64; 3] = [18.0, 40.0, 120.0];
+/// The flight starts once the view has streamed in, or after this long with contact terrain.
+const LOADING_LIMIT: Duration = Duration::from_secs(15);
+
+/// Whether a held flight may start: terrain under the aircraft is resident and the view has
+/// finished streaming, or loading has taken long enough.
+fn may_start(world: &world::World, snapshot: &SimulationSnapshot, loading: Duration) -> bool {
+    let at = snapshot.sensors.location;
+    world.terrain().snapshot().ready(at.lat, at.lon) && (world.settled() || loading > LOADING_LIMIT)
+}
 
 fn main() -> Result<()> {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
@@ -44,6 +61,9 @@ fn main() -> Result<()> {
     if let Some(dir) = args.iter().position(|arg| arg == "--capture-terrain").and_then(|i| args.get(i + 1)) {
         return capture_terrain(std::path::Path::new(dir));
     }
+    if let Some(dir) = args.iter().position(|arg| arg == "--capture-flight").and_then(|i| args.get(i + 1)) {
+        return capture_flight(std::path::Path::new(dir));
+    }
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
     let mut shell = Shell::default();
@@ -51,7 +71,7 @@ fn main() -> Result<()> {
     shell.error.map_or(Ok(()), Err)
 }
 
-/// Free-look camera and sun, in the local east-north-up frame.
+/// A fixed camera and sun in the local east-north-up frame, for the capture shots.
 struct Look {
     lat: f64,
     lon: f64,
@@ -60,8 +80,6 @@ struct Look {
     altitude_m: f32,
     sun_elevation: f32,
     sun_azimuth: f32,
-    dragging: bool,
-    cursor: Option<(f64, f64)>,
 }
 
 impl Default for Look {
@@ -75,8 +93,6 @@ impl Default for Look {
             altitude_m: 1964.0,
             sun_elevation: 25_f32.to_radians(),
             sun_azimuth: 220_f32.to_radians(),
-            dragging: false,
-            cursor: None,
         }
     }
 }
@@ -98,46 +114,6 @@ impl Look {
             exposure: Exposure::Auto { compensation_ev: 0.0 },
             dt: 1.0 / 60.0,
         }
-    }
-
-    fn key(&mut self, code: KeyCode) {
-        match code {
-            KeyCode::ArrowUp => self.sun_elevation = (self.sun_elevation + SUN_STEP).min(1.55),
-            KeyCode::ArrowDown => self.sun_elevation = (self.sun_elevation - SUN_STEP).max(-0.3),
-            KeyCode::ArrowLeft => self.sun_azimuth -= 5.0 * SUN_STEP,
-            KeyCode::ArrowRight => self.sun_azimuth += 5.0 * SUN_STEP,
-            KeyCode::PageUp => self.altitude_m = (self.altitude_m * ALTITUDE_STEP).min(90_000.0),
-            KeyCode::PageDown => self.altitude_m = (self.altitude_m / ALTITUDE_STEP).max(2.0),
-            KeyCode::KeyW => self.walk(0.0),
-            KeyCode::KeyS => self.walk(180.0),
-            KeyCode::KeyA => self.walk(-90.0),
-            KeyCode::KeyD => self.walk(90.0),
-            _ => {}
-        }
-    }
-
-    /// Moves along the ground relative to the look direction, farther the higher the eye is.
-    fn walk(&mut self, relative_deg: f64) {
-        let step = (f64::from(self.altitude_m) * 0.1).max(50.0);
-        let bearing = f64::from(self.yaw) + relative_deg * DEG;
-        [self.lat, self.lon] = destination(self.lat, self.lon, bearing, step);
-    }
-
-    fn cursor_moved(&mut self, x: f64, y: f64) {
-        if let (true, Some((last_x, last_y))) = (self.dragging, self.cursor) {
-            self.yaw += (x - last_x) as f32 * LOOK_RADIANS_PER_PIXEL;
-            self.pitch = (self.pitch - (y - last_y) as f32 * LOOK_RADIANS_PER_PIXEL).clamp(-1.5, 1.5);
-        }
-        self.cursor = Some((x, y));
-    }
-
-    fn title(&self) -> String {
-        format!(
-            "VectorFS - {:.0} m, sun {:.0}° at {:.0}°",
-            self.altitude_m,
-            self.sun_elevation.to_degrees(),
-            self.sun_azimuth.to_degrees().rem_euclid(360.0)
-        )
     }
 }
 
@@ -246,14 +222,13 @@ fn capture_terrain(dir: &std::path::Path) -> Result<()> {
             altitude_m,
             sun_azimuth: sun_azimuth.to_radians(),
             sun_elevation: sun_elevation.to_radians(),
-            ..Look::default()
         }
         .inputs();
         let started = Instant::now();
         let mut quiet_frames = 0;
         let mut pixels = capture.frame(&inputs)?;
         while quiet_frames < 20 && started.elapsed() < SETTLE_LIMIT {
-            world.update();
+            world.update(None);
             pixels = capture.frame(&inputs)?;
             quiet_frames = if world.settled() { quiet_frames + 1 } else { 0 };
             std::thread::sleep(Duration::from_millis(30));
@@ -271,6 +246,81 @@ fn capture_terrain(dir: &std::path::Path) -> Result<()> {
     Ok(())
 }
 
+/// Flies the window's approach offscreen for half a minute, hands off except for a power reduction
+/// after ten seconds, printing the readout every two seconds and saving a chase shot every ten.
+/// Needs the network.
+fn capture_flight(dir: &std::path::Path) -> Result<()> {
+    const SETTLE_LIMIT: Duration = Duration::from_secs(60);
+    const FLIGHT: Duration = Duration::from_secs(30);
+    const POWER_REDUCTION: Duration = Duration::from_secs(10);
+    std::fs::create_dir_all(dir)?;
+    let mut world = world::World::new()?;
+    let mut capture = vfs_render::Capture::new(1600, 900)?;
+    let link = world.link.clone();
+    capture.add_pass_with(|gpu, layout| Box::new(Terrain::new(gpu, layout, link)));
+    let mut model = None;
+    if let Some(path) = exterior_model() {
+        let asset = Arc::new(vfs_model::GlbAsset::load_from_path(&path)?);
+        capture.add_pass_with(|gpu, layout| {
+            let pass = AircraftModelPass::from_asset(gpu, layout, asset);
+            model = Some(pass.controller());
+            Box::new(pass)
+        });
+    }
+    let start = flight::approach_start(&world.airport, START_RUNWAY, &world.terrain().snapshot())?;
+    let flight = flight::Flight::start(world.terrain(), &start, Weather::default(), flight::afternoon_utc())?;
+    flight.set_held(true);
+    let (mut joints, mut propeller, mut wheels) = (JointValues::default(), 0.0, [0.0; 3]);
+    let chase = Chase::default();
+    let started = Instant::now();
+    let mut released: Option<Instant> = None;
+    let (mut next_line, mut next_shot) = (Duration::ZERO, Duration::ZERO);
+    loop {
+        if let Some(failure) = flight.failure() {
+            anyhow::bail!("simulation stopped: {failure}");
+        }
+        let since = released.map_or(Duration::ZERO, |at| at.elapsed());
+        let mut controls = flight.trimmed;
+        if since >= POWER_REDUCTION {
+            controls.throttle = 0.4;
+        }
+        flight.set_controls(controls);
+        let snapshot = flight.snapshot().context("no snapshot")?;
+        let s = &snapshot.sensors;
+        world.update(Some([s.location.lat, s.location.lon, s.track * DEG, s.ground_speed]));
+        if released.is_none() && may_start(&world, &snapshot, started.elapsed()) {
+            println!("terrain ready after {:.1} s", started.elapsed().as_secs_f32());
+            flight.set_held(false);
+            released = Some(Instant::now());
+        }
+        ensure!(
+            released.is_some() || started.elapsed() < SETTLE_LIMIT,
+            "terrain under the start never arrived"
+        );
+        if released.is_none() {
+            std::thread::sleep(Duration::from_millis(30));
+        }
+        if let Some(model) = &model {
+            model.set_pose(BodyTransform::from_snapshot(&snapshot));
+            joints.step_from_snapshot(&snapshot, &flight.aircraft, 1.0 / 30.0, &mut propeller, &mut wheels);
+            model.set_joints(joints.clone());
+        }
+        let pixels = capture.frame(&chase.inputs(&snapshot, 1.0 / 30.0))?;
+        let Some(since) = released.map(|at| at.elapsed()) else { continue };
+        if since >= next_line {
+            println!("{:4.1} s  {}", since.as_secs_f32(), readout(&snapshot, "hands off", ""));
+            next_line += Duration::from_secs(2);
+        }
+        if since >= next_shot {
+            save_png(&dir.join(format!("flight-{:02}s.png", next_shot.as_secs())), capture.size(), &pixels)?;
+            next_shot += Duration::from_secs(10);
+        }
+        if since >= FLIGHT {
+            return Ok(());
+        }
+    }
+}
+
 fn save_png(path: &std::path::Path, (width, height): (u32, u32), pixels: &[u8]) -> Result<()> {
     let mut encoder = png::Encoder::new(std::io::BufWriter::new(std::fs::File::create(path)?), width, height);
     encoder.set_color(png::ColorType::Rgba);
@@ -281,6 +331,102 @@ fn save_png(path: &std::path::Path, (width, height): (u32, u32), pixels: &[u8]) 
     Ok(())
 }
 
+/// Follows the aircraft from behind and above. Dragging orbits around it; C steps the distance.
+struct Chase {
+    /// Radians clockwise from the aircraft's heading.
+    yaw: f64,
+    /// Radians above the horizon.
+    pitch: f64,
+    distance: f64,
+    dragging: bool,
+    cursor: Option<(f64, f64)>,
+}
+
+impl Default for Chase {
+    fn default() -> Self {
+        Self { yaw: 0.0, pitch: 8.0 * DEG, distance: CHASE_DISTANCES[0], dragging: false, cursor: None }
+    }
+}
+
+impl Chase {
+    fn inputs(&self, snapshot: &SimulationSnapshot, dt: f32) -> FrameInputs {
+        let s = &snapshot.sensors;
+        let target = DVec3::from(snapshot.state.position);
+        let [north, east, down] = ned_basis(s.location.lat, s.location.lon).map(DVec3::from);
+        let up = -down;
+        let bearing = s.heading * DEG + self.yaw;
+        let behind = -(north * bearing.cos() + east * bearing.sin());
+        let eye = target + (behind * self.pitch.cos() + up * self.pitch.sin()) * self.distance;
+        FrameInputs {
+            eye_ecef: eye,
+            forward: (target + up - eye).normalize().as_vec3(),
+            up: up.as_vec3(),
+            fov_y: 55_f32.to_radians(),
+            sun: DVec3::from(sun::direction_ecef(s.utc)).as_vec3(),
+            exposure: Exposure::Auto { compensation_ev: 0.0 },
+            dt,
+        }
+    }
+
+    fn cursor_moved(&mut self, x: f64, y: f64) {
+        if let (true, Some((last_x, last_y))) = (self.dragging, self.cursor) {
+            self.yaw += (x - last_x) * LOOK_RADIANS_PER_PIXEL;
+            self.pitch = (self.pitch + (y - last_y) * LOOK_RADIANS_PER_PIXEL).clamp(-0.2, 1.5);
+        }
+        self.cursor = Some((x, y));
+    }
+
+    fn next_distance(&mut self) {
+        let next = CHASE_DISTANCES.iter().position(|&d| d > self.distance + 0.1).unwrap_or(0);
+        self.distance = CHASE_DISTANCES[next];
+    }
+}
+
+/// Flight readout in the title bar until the developer overlay is native.
+fn readout(snapshot: &SimulationSnapshot, device: &str, status: &str) -> String {
+    let s = &snapshot.sensors;
+    let c = &snapshot.controls;
+    format!(
+        "VectorFS - {:.0} kt, {:.0} ft, {:+.0} fpm, heading {:03.0}, throttle {:.0}%, flaps {:.0}°, trim {:+.2} - {device}{status}",
+        s.ias / KNOT,
+        s.altitude_indicated / FOOT,
+        s.vertical_speed / FOOT * 60.0,
+        s.heading.rem_euclid(360.0),
+        c.throttle * 100.0,
+        c.flaps * 30.0,
+        c.trim,
+    )
+}
+
+fn flight_key(code: KeyCode) -> Option<Key> {
+    Some(match code {
+        KeyCode::ArrowUp => Key::Up,
+        KeyCode::ArrowDown => Key::Down,
+        KeyCode::ArrowLeft => Key::Left,
+        KeyCode::ArrowRight => Key::Right,
+        KeyCode::KeyA => Key::RudderLeft,
+        KeyCode::KeyD => Key::RudderRight,
+        KeyCode::KeyW => Key::ThrottleUp,
+        KeyCode::KeyS => Key::ThrottleDown,
+        KeyCode::KeyQ => Key::TrimDown,
+        KeyCode::KeyE => Key::TrimUp,
+        KeyCode::KeyB => Key::Brakes,
+        KeyCode::Space => Key::Pause,
+        KeyCode::KeyC => Key::Camera,
+        KeyCode::KeyM => Key::Panel,
+        KeyCode::KeyF => Key::Flaps,
+        _ => return None,
+    })
+}
+
+/// The exterior model `assets-src` builds: `VFS_ASSETS_OUT/trainer180/trainer180_exterior.glb`.
+fn exterior_model() -> Option<std::path::PathBuf> {
+    let path = std::path::PathBuf::from(std::env::var_os("VFS_ASSETS_OUT")?)
+        .join("trainer180")
+        .join("trainer180_exterior.glb");
+    path.exists().then_some(path)
+}
+
 #[derive(Default)]
 struct Shell {
     window: Option<Arc<Window>>,
@@ -288,14 +434,25 @@ struct Shell {
     presenter: Option<Presenter>,
     renderer: Option<Renderer>,
     world: Option<world::World>,
-    look: Look,
+    flight: Option<flight::Flight>,
+    /// Set until terrain under the start point has arrived; the simulation is held until then.
+    waiting_for_terrain: bool,
+    model: Option<ModelController>,
+    joints: JointValues,
+    propeller: f32,
+    wheels: [f32; 3],
+    input: Input,
+    controllers: Option<Controllers>,
+    chase: Chase,
+    opened: Option<Instant>,
+    last_frame: Option<Instant>,
     error: Option<anyhow::Error>,
 }
 
 impl Shell {
     fn open(&mut self, event_loop: &ActiveEventLoop) -> Result<()> {
         let attributes = Window::default_attributes()
-            .with_title(self.look.title())
+            .with_title("VectorFS")
             .with_inner_size(LogicalSize::new(1440.0, 900.0));
         let window = Arc::new(event_loop.create_window(attributes)?);
         let size = window.inner_size();
@@ -305,6 +462,25 @@ impl Shell {
         let world = world::World::new()?;
         renderer.add_pass(Box::new(Terrain::new(&gpu, renderer.view_layout(), world.link.clone())));
         log::info!("{}", vfs_terrain::ATTRIBUTION);
+        match exterior_model() {
+            Some(path) => match AircraftModelPass::load_from_path(&gpu, renderer.view_layout(), &path) {
+                Ok(pass) => {
+                    self.model = Some(pass.controller());
+                    renderer.add_pass(Box::new(pass));
+                }
+                Err(error) => log::warn!("aircraft model {} not loaded: {error}", path.display()),
+            },
+            None => log::warn!("no aircraft model; build it with assets-src and set VFS_ASSETS_OUT"),
+        }
+        let start = flight::approach_start(&world.airport, START_RUNWAY, &world.terrain().snapshot())?;
+        let flight =
+            flight::Flight::start(world.terrain(), &start, Weather::default(), flight::afternoon_utc())?;
+        flight.set_held(true);
+        self.input.set_base(flight.trimmed);
+        self.waiting_for_terrain = true;
+        self.opened = Some(Instant::now());
+        self.controllers = Some(Controllers::start());
+        self.flight = Some(flight);
         self.world = Some(world);
         self.renderer = Some(renderer);
         window.request_redraw();
@@ -319,6 +495,73 @@ impl Shell {
         self.error = Some(error);
         event_loop.exit();
     }
+
+    fn action(&mut self, action: Action) {
+        match action {
+            Action::Pause => {
+                if let Some(flight) = &self.flight
+                    && !self.waiting_for_terrain
+                {
+                    flight.set_held(!flight.held());
+                }
+            }
+            Action::Camera => self.chase.next_distance(),
+            Action::Panel => log::info!("the instrument panel is not native yet"),
+            Action::Flaps => {}
+        }
+    }
+
+    /// Flies one frame: reads input, hands it to the simulation and draws the latest state.
+    fn frame(&mut self) -> Result<()> {
+        let now = Instant::now();
+        let dt = self.last_frame.map_or(1.0 / 60.0, |last| (now - last).as_secs_f64().min(0.25));
+        self.last_frame = Some(now);
+        let (Some(window), Some(gpu), Some(presenter), Some(renderer), Some(world), Some(flight)) =
+            (&self.window, &self.gpu, &mut self.presenter, &mut self.renderer, &mut self.world, &self.flight)
+        else {
+            return Ok(());
+        };
+        if let Some(failure) = flight.failure() {
+            anyhow::bail!("simulation stopped: {failure}");
+        }
+        let pad = self.controllers.as_ref().and_then(Controllers::pad);
+        flight.set_controls(self.input.poll(dt, pad.as_ref()));
+        let Some(snapshot) = flight.snapshot() else { return Ok(()) };
+        let s = &snapshot.sensors;
+        world.update(Some([s.location.lat, s.location.lon, s.track * DEG, s.ground_speed]));
+        let loading = self.opened.map_or(Duration::ZERO, |at| at.elapsed());
+        if self.waiting_for_terrain && may_start(world, &snapshot, loading) {
+            self.waiting_for_terrain = false;
+            flight.set_held(false);
+        }
+        if let Some(model) = &self.model {
+            model.set_pose(BodyTransform::from_snapshot(&snapshot));
+            let aircraft = &flight.aircraft;
+            self.joints.step_from_snapshot(
+                &snapshot,
+                aircraft,
+                dt as f32,
+                &mut self.propeller,
+                &mut self.wheels,
+            );
+            model.set_joints(self.joints.clone());
+        }
+        let status = if self.waiting_for_terrain {
+            " - loading terrain"
+        } else if snapshot.state.crashed {
+            " - crashed"
+        } else if flight.held() {
+            " - paused"
+        } else if snapshot.paused {
+            " - waiting for terrain"
+        } else {
+            ""
+        };
+        window.set_title(&readout(&snapshot, &self.input.device, status));
+        presenter.render(gpu, renderer, &self.chase.inputs(&snapshot, dt as f32))?;
+        window.request_redraw();
+        Ok(())
+    }
 }
 
 impl ApplicationHandler for Shell {
@@ -331,35 +574,32 @@ impl ApplicationHandler for Shell {
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
-        let (Some(window), Some(gpu), Some(presenter), Some(renderer)) =
-            (&self.window, &self.gpu, &mut self.presenter, &mut self.renderer)
-        else {
-            return;
-        };
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
-            WindowEvent::Resized(size) => presenter.resize(gpu, size.width, size.height),
-            WindowEvent::MouseInput { button: MouseButton::Left, state, .. } => {
-                self.look.dragging = state == ElementState::Pressed;
+            WindowEvent::Resized(size) => {
+                if let (Some(gpu), Some(presenter)) = (&self.gpu, &mut self.presenter) {
+                    presenter.resize(gpu, size.width, size.height);
+                }
             }
-            WindowEvent::CursorMoved { position, .. } => self.look.cursor_moved(position.x, position.y),
+            WindowEvent::Focused(false) => self.input.release_all(),
+            WindowEvent::MouseInput { button: MouseButton::Left, state, .. } => {
+                self.chase.dragging = state == ElementState::Pressed;
+            }
+            WindowEvent::CursorMoved { position, .. } => self.chase.cursor_moved(position.x, position.y),
             WindowEvent::KeyboardInput {
-                event: KeyEvent { physical_key: PhysicalKey::Code(code), state: ElementState::Pressed, .. },
+                event: KeyEvent { physical_key: PhysicalKey::Code(code), state, repeat, .. },
                 ..
             } => {
-                self.look.key(code);
-                window.set_title(&self.look.title());
+                if let Some(key) = flight_key(code)
+                    && let Some(action) = self.input.key(key, state == ElementState::Pressed, repeat)
+                {
+                    self.action(action);
+                }
             }
             WindowEvent::RedrawRequested => {
-                let window = window.clone();
-                if let Some(world) = &mut self.world {
-                    world.update();
-                }
-                if let Err(error) = presenter.render(gpu, renderer, &self.look.inputs()) {
+                if let Err(error) = self.frame() {
                     self.fail(event_loop, error);
-                    return;
                 }
-                window.request_redraw();
             }
             _ => {}
         }

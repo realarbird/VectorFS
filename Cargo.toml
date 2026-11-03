@@ -20,11 +20,13 @@ vfs-avionics = { path = "crates/vfs-avionics" }
 vfs-ui = { path = "crates/vfs-ui" }
 vfs-audio = { path = "crates/vfs-audio" }
 vfs-input = { path = "crates/vfs-input" }
+vfs-model = { path = "crates/vfs-model" }
 
 anyhow = "1"
 bytemuck = { version = "1", features = ["derive"] }
 env_logger = "0.11"
 flate2 = "=1.1.10"
+gilrs = "=0.11.2"
 glam = { version = "0.34.2", features = ["bytemuck"] }
 libm = "0.2"
 log = "0.4"

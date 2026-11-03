@@ -1,18 +1,26 @@
 //! The streamed world the window shows: Terrarium elevation with Jackson Hole's runways patched
-//! in, published to the terrain renderer and, later, the simulation.
+//! in, published to the terrain renderer and the simulation.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use anyhow::{Context, Result};
+use vfs_core::geodesy::destination;
 use vfs_terrain::TerrainLink;
-use vfs_world::airports::find_airport;
+use vfs_world::airports::{Airport, find_airport};
 use vfs_world::geoid::Geoid;
-use vfs_world::{ElevationStream, SurfaceSnapshot};
+use vfs_world::tiles::{CONTACT_ZOOM, TileKey};
+use vfs_world::{ElevationStream, SurfaceSnapshot, WorldTerrain};
+
+/// Contact tiles outrank anything the renderer asks for.
+const CONTACT_PRIORITY: f32 = 1.0e9;
+/// How far ahead along the track contact tiles are fetched.
+const LOOKAHEAD_SECONDS: f64 = 30.0;
 
 pub struct World {
     stream: ElevationStream,
     pub link: Arc<TerrainLink>,
+    pub airport: Airport,
     /// Elevation tiles asked for but not yet resident, as of the last update.
     pub elevation_pending: usize,
 }
@@ -23,24 +31,51 @@ impl World {
         let geoid =
             Geoid::parse_pgm(&std::fs::read(&geoid_path).with_context(|| geoid_path.display().to_string())?)?;
         let mut surface = SurfaceSnapshot::new(Arc::new(geoid));
-        for runway in &find_airport("KJAC").context("KJAC is missing from the airport table")?.runways {
+        let airport = find_airport("KJAC").context("KJAC is missing from the airport table")?;
+        for runway in &airport.runways {
             surface.patch_runway(runway)?;
         }
         let cache = std::env::var_os("VFS_CACHE").map(PathBuf::from);
         let stream = ElevationStream::new(surface, cache);
         let link = TerrainLink::new(stream.terrain());
-        Ok(Self { stream, link, elevation_pending: usize::MAX })
+        Ok(Self { stream, link, airport, elevation_pending: usize::MAX })
     }
 
-    /// Passes the renderer's elevation requests to the stream and publishes what arrived.
-    pub fn update(&mut self) {
-        self.elevation_pending = self.stream.want(self.link.take_wanted());
+    pub fn terrain(&self) -> Arc<WorldTerrain> {
+        self.stream.terrain()
+    }
+
+    /// Passes the renderer's elevation requests to the stream, ahead of them the contact tiles
+    /// around `aircraft` (latitude, longitude, track, all radians, and ground speed in m/s), and
+    /// publishes what arrived.
+    pub fn update(&mut self, aircraft: Option<[f64; 4]>) {
+        let mut wanted = self.link.take_wanted();
+        if let Some([lat, lon, track, ground_speed]) = aircraft {
+            let [ahead_lat, ahead_lon] = destination(lat, lon, track, ground_speed * LOOKAHEAD_SECONDS);
+            wanted.extend(contact_tiles(lat, lon).chain(contact_tiles(ahead_lat, ahead_lon)));
+        }
+        self.elevation_pending = self.stream.want(wanted);
         self.stream.pump();
     }
 
     pub fn settled(&self) -> bool {
         self.elevation_pending == 0 && self.link.pending() == 0
     }
+}
+
+/// The contact-zoom tile under a point and its eight neighbours.
+fn contact_tiles(lat: f64, lon: f64) -> impl Iterator<Item = (TileKey, f32)> {
+    let centre = TileKey::at(lat, lon, CONTACT_ZOOM).ok();
+    let n = 1_i64 << CONTACT_ZOOM;
+    centre.into_iter().flat_map(move |c| {
+        (-1..=1).flat_map(move |dy| {
+            (-1..=1).filter_map(move |dx| {
+                let x = (i64::from(c.x) + dx).rem_euclid(n) as u32;
+                let y = u32::try_from(i64::from(c.y) + dy).ok()?;
+                Some((TileKey::new(CONTACT_ZOOM, x, y).ok()?, CONTACT_PRIORITY))
+            })
+        })
+    })
 }
 
 /// Bundled data: `VFS_ASSETS` if set, else the repository's `public/assets`.
