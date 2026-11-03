@@ -29,13 +29,14 @@ contracts; it must not silently alter this parity baseline.
 - `snapshot()` copies plain state, controls and sensors. It never embeds the
   terrain service, locks or renderer resources.
 
-Native readiness pauses only inside a contact band: current contact mode, or
-terrain-relative altitude at most 100 m plus two seconds of descent speed plus
-one second of total speed. This is a conservative lookahead heuristic, coupled
-to external flight-path tile prefetch. It cannot prove clearance above missing
-mountain data. The explicit `golden-compat` feature exposes
-`enable_golden_compat_all_altitude_pause()` only for source comparison; defaults
-always use the native band. It is not enabled by the application.
+When contact-resolution data is missing but a known ancestor surface remains, native
+readiness pauses inside a contact band: current contact mode, or terrain-relative
+altitude at most 100 m plus two seconds of descent speed plus one second of total
+speed. A `Stale` sample has no resident coverage; its sea-level or held display
+fallback cannot establish clearance, so it pauses at every altitude. This
+conservative gate works with external flight-path tile prefetch. The explicit
+`golden-compat` feature exposes `enable_golden_compat_all_altitude_pause()` only
+for source comparison; it is not enabled by the application.
 
 Terrain must be published through the existing sampler. Replacing the sampler
 on a running engine is rejected before a tick advances. Publish a complete immutable surface with `publish_terrain_snapshot()` only between
@@ -60,8 +61,8 @@ A recording stores changed pilot/weather/AP events and a distinct, sorted set
 of (tile key, patch hash, quality) identities with representative lookup probes
 and explicit SHA-256 surface content identities.
 Every lookup, including intermediate contact evaluations, contributes to this
-set. If unavailable terrain was used, flight may continue at altitude, but
-finalization returns `RecordingTerrainUnavailable { tick, tile_key }`. UTC,
+set. Cruise may continue over a known ancestor when contact-resolution data is
+unavailable, but finalization returns `RecordingTerrainUnavailable { tick, tile_key }`. UTC,
 seed and aircraft remain fixed during a capture; changing one invalidates that
 capture rather than claiming an exact replay. A missing complete content identity
 or changed content under the same source tuple also invalidates capture with

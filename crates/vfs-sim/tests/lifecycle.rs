@@ -29,7 +29,8 @@ impl TerrainSampler for SwitchableTerrain {
     fn sample(&self, lat: f64, lon: f64) -> TerrainSample {
         let mut sample = self.surface.sample(lat, lon);
         if !self.ready(lat, lon) {
-            sample.quality = TerrainQuality::Stale;
+            // A known coarse surface remains available while contact-resolution data is absent.
+            sample.quality = TerrainQuality::Parent;
         }
         sample
     }
@@ -128,7 +129,7 @@ fn replay_waits_without_consuming_inputs_or_ticks_and_resumes() {
     assert_eq!(bits(&target.state), bits(&expected));
 }
 #[test]
-fn missing_terrain_pauses_near_contact_but_cruise_continues_and_marks_recording() {
+fn known_parent_pauses_near_contact_but_cruise_continues_and_marks_recording() {
     let (mut low, terrain) = engine(20.0);
     terrain.set(false);
     let before = bits(&low.state);

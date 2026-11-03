@@ -243,6 +243,10 @@ impl SimulationEngine {
         }
         let geo = from_ecef(self.state.position);
         let sample = self.terrain.sample(geo.lat, geo.lon);
+        // A display fallback gives no bound on unloaded terrain, even at high altitude.
+        if sample.quality == TerrainQuality::Stale {
+            return true;
+        }
         let down = ned_basis(geo.lat, geo.lon)[2];
         // Contact band plus a two-second descent/terrain-rise lookahead.
         // Tile prefetch operates outside this pure lookup path.
