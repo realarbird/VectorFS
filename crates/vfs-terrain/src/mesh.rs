@@ -27,11 +27,15 @@ pub struct Built {
     pub centre: DVec3,
     pub min_height: f32,
     pub max_height: f32,
-    /// Deepest elevation tile the heights came from, if any was resident.
-    pub source_zoom: Option<u8>,
-    /// The edges whose normals sampled the neighbour, from `fine_edges`.
-    pub fine_edges: [bool; 4],
+    /// The elevation this mesh was built from, to tell when it is out of date.
+    pub sources: Sources,
 }
+
+/// The source zoom of a node and its eight neighbours, row by row from the north-west, with
+/// `None` past a pole. Edge normals sample the sides and bilinear samples at the corners reach
+/// the diagonals, so a change to any of the nine changes the mesh.
+pub type Sources = [Option<Option<u8>>; 9];
+const CENTRE: usize = 4;
 
 /// Latitude and longitude in radians at fraction `u` across the tile eastward and `v` southward.
 pub fn grid_point(key: TileKey, u: f64, v: f64) -> (f64, f64) {
@@ -65,22 +69,28 @@ pub fn source_zoom(surface: &SurfaceSnapshot, key: TileKey) -> Option<u8> {
     (0..=target.z).rev().find(|&z| surface.tiles().contains_key(&ancestor(target, z)))
 }
 
-/// For the west, east, north and south edges, whether the neighbour's elevation is at least as
-/// fine as this node's, so edge normals may sample across it.
-pub fn fine_edges(surface: &SurfaceSnapshot, key: TileKey) -> [bool; 4] {
-    let own = source_zoom(surface, key);
+pub fn sources(surface: &SurfaceSnapshot, key: TileKey) -> Sources {
     let n = 1_i64 << key.z;
-    [(-1, 0), (1, 0), (0, -1), (0, 1)].map(|(dx, dy)| {
+    std::array::from_fn(|k| {
+        let (dx, dy) = (k as i64 % 3 - 1, k as i64 / 3 - 1);
         let y = i64::from(key.y) + dy;
-        let x = (i64::from(key.x) + dx).rem_euclid(n) as u32;
-        (0..n).contains(&y) && source_zoom(surface, TileKey { z: key.z, x, y: y as u32 }) >= own
+        (0..n).contains(&y).then(|| {
+            let x = (i64::from(key.x) + dx).rem_euclid(n) as u32;
+            source_zoom(surface, TileKey { z: key.z, x, y: y as u32 })
+        })
     })
 }
 
-/// Whether a mesh built from `zoom` with `edges` is out of date: its own elevation is finer now,
-/// or a neighbour's changed which edges sample across it.
-pub fn outdated(surface: &SurfaceSnapshot, key: TileKey, zoom: Option<u8>, edges: [bool; 4]) -> bool {
-    source_zoom(surface, key) > zoom || fine_edges(surface, key) != edges
+/// For the west, east, north and south edges, whether the neighbour's elevation is at least as
+/// fine as the node's own, so edge normals may sample across it.
+fn fine_edges(sources: &Sources) -> [bool; 4] {
+    [3, 5, 1, 7].map(|k| sources[k].is_some_and(|zoom| Some(zoom) >= sources[CENTRE]))
+}
+
+/// Whether a mesh built from `built` is out of date: any of the nine nodes it depends on has
+/// gained or lost elevation since.
+pub fn outdated(surface: &SurfaceSnapshot, key: TileKey, built: &Sources) -> bool {
+    sources(surface, key) != *built
 }
 
 pub fn build(surface: &SurfaceSnapshot, key: TileKey) -> Result<Built, WorldError> {
@@ -106,8 +116,8 @@ pub fn build(surface: &SurfaceSnapshot, key: TileKey) -> Result<Built, WorldErro
     // only where the neighbour's elevation is as fine as ours; mixing in a coarser ancestor's
     // heights would bend the edge, so there the edge extrapolates from inside instead.
     let zoom = key.z.min(CONTACT_ZOOM);
-    let fine_edges = fine_edges(surface, key);
-    let [west, east, north, south] = fine_edges;
+    let sources = sources(surface, key);
+    let [west, east, north, south] = fine_edges(&sources);
     let side = GRID as isize;
     let padded = |i: isize, j: isize| {
         let inside = |k: isize| (0..side).contains(&k);
@@ -149,7 +159,7 @@ pub fn build(surface: &SurfaceSnapshot, key: TileKey) -> Result<Built, WorldErro
         vertex.position = (lowered - centre).as_vec3().to_array();
         vertices.push(vertex);
     }
-    Ok(Built { vertices, centre, min_height, max_height, source_zoom: source_zoom(surface, key), fine_edges })
+    Ok(Built { vertices, centre, min_height, max_height, sources })
 }
 
 /// Grid indices of the four edges, each running in one direction, in skirt vertex order.
@@ -221,7 +231,7 @@ mod tests {
         assert!(corner.distance(ecef(lat, lon, f64::from(built.min_height))) < 0.05);
         let skirt = DVec3::from_array(built.vertices[GRID * GRID].position.map(f64::from)) + built.centre;
         assert!(skirt.length() < corner.length() - spacing(key));
-        assert_eq!(built.source_zoom, None);
+        assert_eq!(built.sources[CENTRE], Some(None));
     }
 
     #[test]
@@ -251,23 +261,36 @@ mod tests {
     }
 
     #[test]
-    fn a_neighbour_gaining_elevation_outdates_the_shared_edge() {
+    fn any_neighbour_gaining_elevation_outdates_the_mesh() {
         use vfs_world::tiles::{TILE_SIZE, TerrainTile};
         let flat = |key| {
             Arc::new(TerrainTile::from_heights(key, vec![2000.0; TILE_SIZE * TILE_SIZE]).expect("tile"))
         };
-        let west = TileKey::at(43.6 * vfs_core::DEG, -110.7 * vfs_core::DEG, CONTACT_ZOOM).expect("key");
-        let east = TileKey { x: west.x + 1, ..west };
-        let mut surface = empty_surface();
-        surface.insert_tile(flat(ancestor(west, CONTACT_ZOOM - 3))).expect("ancestor");
-        surface.insert_tile(flat(west)).expect("west");
-        // East has only the coarse ancestor, so west's east edge extrapolates.
-        let built = build(&surface, west).expect("mesh");
-        assert!(!built.fine_edges[1]);
-        assert!(!outdated(&surface, west, built.source_zoom, built.fine_edges));
-        surface.insert_tile(flat(east)).expect("east");
-        assert_eq!(source_zoom(&surface, west), built.source_zoom);
-        assert!(outdated(&surface, west, built.source_zoom, built.fine_edges));
-        assert!(build(&surface, west).expect("rebuilt").fine_edges[1]);
+        // A node inside its coarse ancestor, so every neighbour falls back to the same tile.
+        let coarse =
+            TileKey::at(43.6 * vfs_core::DEG, -110.7 * vfs_core::DEG, CONTACT_ZOOM - 3).expect("key");
+        let node = TileKey { z: CONTACT_ZOOM, x: coarse.x * 8 + 3, y: coarse.y * 8 + 3 };
+        let east = TileKey { x: node.x + 1, ..node };
+        let north_east = TileKey { x: node.x + 1, y: node.y - 1, ..node };
+        // What is resident when the mesh is built, and what arrives after.
+        let cases = [
+            // East gains elevation beside a node that has its own: the edge starts sampling it.
+            (vec![coarse, node], east),
+            // Both used the ancestor, so the edge already sampled east, now from finer heights.
+            (vec![coarse], east),
+            // Only the diagonal changes, which bilinear samples at the corner reach.
+            (vec![coarse, node], north_east),
+        ];
+        for (resident, arriving) in cases {
+            let mut surface = empty_surface();
+            for key in resident {
+                surface.insert_tile(flat(key)).expect("resident");
+            }
+            let built = build(&surface, node).expect("mesh");
+            assert!(!outdated(&surface, node, &built.sources));
+            surface.insert_tile(flat(arriving)).expect("arriving");
+            assert_eq!(Some(source_zoom(&surface, node)), built.sources[CENTRE]);
+            assert!(outdated(&surface, node, &built.sources), "{} arrived unnoticed", arriving.name());
+        }
     }
 }
