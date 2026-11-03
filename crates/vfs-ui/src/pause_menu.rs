@@ -47,9 +47,7 @@ pub trait FlightSummary {
     fn destination_runway_surface(&self) -> &str;
     fn destination_tower_mhz(&self) -> &str;
     fn destination_atis_mhz(&self) -> &str;
-    fn build_footer_version(&self) -> &str {
-        "VectorFS 0.4.0 · Metal 3"
-    }
+    fn build_footer_version(&self) -> &str;
 }
 
 /// Sample KJAC Teton approach flight state matching `docs/design/mockups/02-pause-menu.html`.
@@ -80,6 +78,7 @@ pub struct SampleFlightSummary {
     pub destination_runway_surface: String,
     pub destination_tower_mhz: String,
     pub destination_atis_mhz: String,
+    pub build_footer_version: String,
 }
 
 impl Default for SampleFlightSummary {
@@ -110,6 +109,7 @@ impl Default for SampleFlightSummary {
             destination_runway_surface: "Asphalt".to_owned(),
             destination_tower_mhz: "118.075".to_owned(),
             destination_atis_mhz: "125.100".to_owned(),
+            build_footer_version: "VectorFS 0.4.0 · Metal 3".to_owned(),
         }
     }
 }
@@ -209,6 +209,10 @@ impl FlightSummary for SampleFlightSummary {
 
     fn destination_atis_mhz(&self) -> &str {
         &self.destination_atis_mhz
+    }
+
+    fn build_footer_version(&self) -> &str {
+        &self.build_footer_version
     }
 }
 

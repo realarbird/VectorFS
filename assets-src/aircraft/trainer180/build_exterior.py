@@ -233,13 +233,16 @@ def fuselage_station_interp(stations: Sequence[Sequence[float]], x: float) -> Tu
     p = lambda k: stations[int(clamp(k, 0, len(stations) - 1))]
     a, b = p(i), p(i + 1)
     denom = a[0] - b[0]
-    t = 0.0 if abs(denom) < 1e-12 else (a[0] - x) / denom
+    t = 0.0 if abs(denom) < 1e-12 else clamp((a[0] - x) / denom, 0.0, 1.0)
 
     def blend(idx: int) -> float:
         p0, p1, p2, p3 = p(i - 1)[idx], a[idx], b[idx], p(i + 2)[idx]
-        return p1 + 0.5 * t * (
+        val = p1 + 0.5 * t * (
             p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0))
         )
+        # Clamp within interval [min(p1, p2), max(p1, p2)] so steep windshield/cowl transitions never overshoot
+        lo, hi = min(p1, p2), max(p1, p2)
+        return clamp(val, lo, hi)
 
     return (blend(1), blend(2), blend(3))
 
@@ -260,8 +263,9 @@ def fuselage_surface_point(
     local_exp = lerp(base_exp, 0.66, cowl_t * 0.65)
 
     sa, ca = math.sin(ang), math.cos(ang)
-    sy = (1.0 if ca >= 0.0 else -1.0) * (abs(ca) ** local_exp)
-    sz = (1.0 if sa >= 0.0 else -1.0) * (abs(sa) ** local_exp)
+    # Regularized C^inf signed power across equator (ca = 0) so triangle UV interpolation never sawtooths
+    sy = ca * (((ca * ca + 0.04) / 1.04) ** (0.5 * (local_exp - 1.0)))
+    sz = sa * (((sa * sa + 0.04) / 1.04) ** (0.5 * (local_exp - 1.0)))
 
     # Narrow lower chin bowl smoothly on cowling so opposed-4 cheeks read horizontal & crisp
     chin_factor = 1.0 - 0.24 * cowl_t * clamp(-ca, 0.0, 1.0)
@@ -589,31 +593,40 @@ def make_wheel_pant(
     u_seg: int,
     v_seg: int,
 ) -> bpy.types.Object:
-    """Build a sleek teardrop GA speed fairing cleanly enclosing the upper ~68% of the tire (Note #6)."""
-    len_fwd = radius * 1.15
-    len_aft = radius * 1.42  # Teardrop tail taper
-    half_h = radius * 0.90
-    half_w = radius * 0.34
+    """Build an elongated, low-profile horizontal teardrop GA speed fairing (Note #6)."""
+    len_fwd = radius * 1.34
+    len_aft = radius * 1.78  # Elongated horizontal teardrop tail cone
+    half_h = radius * 0.80
+    half_w = radius * 0.36
 
     # center_local is passed with wheel axle at (0, cy_wheel, cz_wheel); offset slightly aft and above axle
     cx, cy, cz = center_local
     rings: List[List[Vec3]] = []
-    # Loft from top crown (phi = 0.04) down to horizontal lower skirt lip (phi = 0.70 * pi, y_rel ≈ -0.35 * R)
+    # Loft from top crown (phi = 0.04, y_rel ≈ +1.06 * R) down to horizontal lower skirt lip (phi = 0.70 * pi, y_rel ≈ -0.20 * R)
     for iv in range(v_seg + 1):
         phi = lerp(0.04, 0.70 * math.pi, iv / v_seg)
         sp_raw, cp = math.sin(phi), math.cos(phi)
-        # Keep skirt walls vertical enough near the lower opening so the tire never clips through the sides
-        sp = sp_raw ** 0.52
+        # Smooth superellipse arch in X and Z that clears the entire circular tire shoulder with zero poke-through
+        sp_x = sp_raw ** 0.64
+        sp_z = sp_raw ** 0.50
         ring: List[Vec3] = []
         for iu in range(u_seg):
             theta = (iu / u_seg) * 2.0 * math.pi
             ct, st = math.cos(theta), math.sin(theta)
-            # Asymmetric teardrop: rounded nose (+X), tapered tail (-X) aft of the tire rear edge
             rx = len_fwd if ct >= 0.0 else len_aft
-            # Only pinch the tail aft of the tire (where -ct > 0.65) so the tire rear never pokes through
-            aft_excess = clamp((-ct - 0.60) / 0.40, 0.0, 1.0)
-            tail_pinch = 1.0 - 0.65 * (aft_excess ** 1.5)
-            ring.append((cx + rx * sp * ct, cy + half_h * cp, cz + half_w * sp * st * tail_pinch))
+            # Only taper aft of the tire rear edge (-ct > 0.64) so the circular tire never clips through the sides or top
+            aft_excess = clamp((-ct - 0.64) / 0.36, 0.0, 1.0)
+            tail_pinch_z = 1.0 - 0.72 * (aft_excess ** 1.4)
+            # Sweep the aft lower skirt gently upward into the pointed tail cone while keeping the top arch full over the tire
+            tail_skirt_lift = radius * 0.16 * (aft_excess ** 1.5) * clamp(-cp, 0.0, 1.0)
+            tail_crown_taper = radius * 0.14 * (aft_excess ** 1.6) * clamp(cp, 0.0, 1.0)
+            ring.append(
+                (
+                    cx + rx * sp_x * ct,
+                    cy + half_h * cp + tail_skirt_lift - tail_crown_taper,
+                    cz + half_w * sp_z * st * tail_pinch_z,
+                )
+            )
         rings.append(ring)
 
     return loft_rings_mesh_uv(
@@ -793,15 +806,71 @@ def build_fuselage(
         )
 
     # Flat-four cowling cheek cooling-air intakes & lower induction filter baffle (Note #6)
-    for side, tag in ((-1, "left"), (1, "right")):
+    def make_rounded_intake_scoop(
+        name_prefix: str,
+        cy_lip: float,
+        cz_lip: float,
+        hy_lip: float,
+        hz_lip: float,
+        x_lip: float,
+        x_back: float,
+    ) -> None:
+        segs = 16
+        scoop_rings: List[List[Vec3]] = []
+        for x_s, scale_yz in ((x_lip, 0.74), (x_lip + 0.004, 1.00), (lerp(x_lip, x_back, 0.45), 1.06), (x_back, 0.86)):
+            ring_pts: List[Vec3] = []
+            for k in range(segs):
+                a = (k / segs) * 2.0 * math.pi
+                ca_s, sa_s = math.cos(a), math.sin(a)
+                sy_s = (1.0 if ca_s >= 0.0 else -1.0) * (abs(ca_s) ** 0.55)
+                sz_s = (1.0 if sa_s >= 0.0 else -1.0) * (abs(sa_s) ** 0.55)
+                ring_pts.append((x_s, cy_lip + hy_lip * scale_yz * sy_s, cz_lip + hz_lip * scale_yz * sz_s))
+            scoop_rings.append(ring_pts)
+        loft_rings_mesh_uv(
+            name=f"{name_prefix}_shroud",
+            rings_world_model=scoop_rings,
+            material=mats["paint_airframe"],
+            collection=col,
+            closed_cols=True,
+            cap_ends=False,
+            smooth=True,
+        )
         make_box_mesh(
-            f"cowl_intake_baffle_{tag}",
-            (0.055, 0.068, 0.115),
-            (2.125, 0.015, side * 0.215),
+            f"{name_prefix}_baffle",
+            (0.028, hy_lip * 1.42, hz_lip * 1.42),
+            (x_lip - 0.008, cy_lip, cz_lip),
             mats["cowl_baffle_dark"],
             col,
         )
-    make_box_mesh("cowl_chin_airbox", (0.060, 0.042, 0.088), (2.110, -0.155, 0.000), mats["cowl_baffle_dark"], col)
+
+    for side, tag in ((-1, "left"), (1, "right")):
+        make_rounded_intake_scoop(
+            f"cowl_intake_{tag}",
+            cy_lip=0.026,
+            cz_lip=side * 0.236,
+            hy_lip=0.052,
+            hz_lip=0.074,
+            x_lip=2.160,
+            x_back=1.920,
+        )
+        # Horizontal bare-metal cylinder diffuser bars visible inside each cheek intake
+        for fin_idx, fin_y in enumerate((0.012, 0.040)):
+            make_box_mesh(
+                f"cowl_intake_fin_{tag}_{fin_idx}",
+                (0.012, 0.007, 0.102),
+                (2.164, fin_y, side * 0.236),
+                mats["metal_bare"],
+                col,
+            )
+    make_rounded_intake_scoop(
+        "cowl_chin",
+        cy_lip=-0.152,
+        cz_lip=0.000,
+        hy_lip=0.032,
+        hz_lip=0.058,
+        x_lip=2.148,
+        x_back=1.940,
+    )
 
     # Stainless exhaust pipe exiting at [1.32, -0.42, 0.14] under right-front cowling
     make_tube_between(
@@ -1329,7 +1398,7 @@ def build_landing_gear(
             baked_objs.append(
                 make_wheel_pant(
                     name="nose_wheel_fairing",
-                    center_local=(-0.015, radius * 0.18, 0.0),
+                    center_local=(-0.025, radius * 0.28, 0.0),
                     radius=radius,
                     material=mats["paint_airframe"],
                     collection=col,
@@ -1382,7 +1451,7 @@ def build_landing_gear(
             baked_objs.append(
                 make_wheel_pant(
                     name=f"{gear_name}_wheel_fairing",
-                    center_local=(-0.020, local_wheel[1] + radius * 0.18, local_wheel[2]),
+                    center_local=(-0.030, local_wheel[1] + radius * 0.28, local_wheel[2]),
                     radius=radius,
                     material=mats["paint_airframe"],
                     collection=col,
@@ -1978,12 +2047,6 @@ def generate_surfacing_and_livery_pngs(
     rust_srgb = np.array([0.784, 0.306, 0.169], dtype=np.float32)
 
     # --- A. Evaluate exact 3D fuselage coordinates per texel on left & right fuselage UV islands ---
-    st_arr = np.array(stations, dtype=np.float32)  # descending x
-    st_x_asc = st_arr[::-1, 0]
-    st_top_asc = st_arr[::-1, 1]
-    st_bot_asc = st_arr[::-1, 2]
-    st_half_asc = st_arr[::-1, 3]
-
     for flank_key, is_left in (("fuselage_left", True), ("fuselage_right", False)):
         u0, v0, u1, v1 = UV_ATLAS[flank_key]
         ix0, ix1 = max(0, int(u0 * res)), min(res, int(math.ceil(u1 * res)))
@@ -1993,9 +2056,11 @@ def generate_surfacing_and_livery_pngs(
         vf = np.clip((v_1d[iy0:iy1] - v0) / (v1 - v0), 0.0, 1.0)
 
         x_col = x_max - rf * (x_max - x_min)  # shape (W,)
-        top_col = np.interp(x_col, st_x_asc, st_top_asc)
-        bot_col = np.interp(x_col, st_x_asc, st_bot_asc)
-        half_col = np.interp(x_col, st_x_asc, st_half_asc)
+        # Evaluate the exact same spline used by `fuselage_surface_point` so 2D UV texels match 3D mesh y(x) with zero ripple
+        interp_cols = np.array([fuselage_station_interp(stations, float(xv)) for xv in x_col], dtype=np.float32)
+        top_col = interp_cols[:, 0]
+        bot_col = interp_cols[:, 1]
+        half_col = interp_cols[:, 2]
         cy_col = 0.5 * (top_col + bot_col)
         hy_col = 0.5 * (top_col - bot_col)
         cowl_t = np.clip((x_col - 1.02) / (2.17 - 1.02), 0.0, 1.0)
@@ -2006,8 +2071,8 @@ def generate_surfacing_and_livery_pngs(
         ca = np.cos(ang_row)[:, None]
         sa = np.sin(ang_row)[:, None]
 
-        sy = np.sign(ca) * (np.abs(ca) ** loc_exp[None, :])
-        sz = np.sign(sa) * (np.abs(sa) ** loc_exp[None, :])
+        sy = ca * (((ca * ca + 0.04) / 1.04) ** (0.5 * (loc_exp[None, :] - 1.0)))
+        sz = sa * (((sa * sa + 0.04) / 1.04) ** (0.5 * (loc_exp[None, :] - 1.0)))
         chin_f = 1.0 - 0.24 * cowl_t[None, :] * np.clip(-ca, 0.0, 1.0)
         cheek_f = 1.0 + 0.06 * np.sin(cowl_t[None, :] * math.pi) * np.exp(-((ca - 0.12) ** 2) / 0.16)
 
@@ -2019,12 +2084,13 @@ def generate_surfacing_and_livery_pngs(
         y_line = -0.025 - 0.026 * xg
         dy = yg - y_line
 
-        in_long_span = (xg >= -4.62) & (xg <= 1.98)
+        # Crisp angled aviation slash at forward cowling nose (x_slash ~ 1.92 m) and tapered aft tail end
+        x_fwd_limit = 1.92 + 0.75 * dy
+        in_long_span = (xg >= -4.62) & (xg <= x_fwd_limit)
         # Cabin door seams at x = +0.420 m (forward hinge) and x = -0.360 m (aft latch): 26 mm crisp break
         door_seam_gap = ((np.abs(xg - 0.420) < 0.013) | (np.abs(xg - (-0.360)) < 0.013)) & (yg > -0.29) & (yg < 0.36)
-        nose_taper = np.clip((1.98 - xg) / 0.24, 0.25, 1.0)
         tail_taper = np.clip((xg - (-4.62)) / 0.35, 0.30, 1.0)
-        band_scale = np.minimum(nose_taper, tail_taper)
+        band_scale = tail_taper
 
         # Anti-aliased straight navy main stripe (-0.060 .. +0.014 m around datum)
         navy_sdf = np.minimum(dy - (-0.060 * band_scale), (0.014 * band_scale) - dy)
@@ -2034,7 +2100,7 @@ def generate_surfacing_and_livery_pngs(
         rust_sdf = np.minimum(dy - (0.026 * band_scale), (0.052 * band_scale) - dy)
         rust_a = (
             np.clip(rust_sdf / 0.0025, 0.0, 1.0)
-            * ((xg >= -4.45) & (xg <= 1.86)).astype(np.float32)
+            * ((xg >= -4.45) & (xg <= (x_fwd_limit - 0.08))).astype(np.float32)
             * (~door_seam_gap).astype(np.float32)
         )
 
@@ -2266,12 +2332,14 @@ def main() -> None:
     if args.render_views or args.render_preview:
         renders_dir = out_dir / "renders"
         views = [
-            # 1. Starboard front three-quarter: flat-four cowling, 1.5x smaller wheel fairings, thinner tips, exhaust streak
+            # 1. Starboard front three-quarter: flat-four cowling, elongated teardrop wheel pants, thinner tips, exhaust streak
             (renders_dir / "exterior_front_three_quarter.png", (6.3, 1.55, 5.3), (-0.75, 0.12, 0.0), 44.0),
             # 2. Port aft-upper three-quarter: N180VF tail, straight stripe + door seam break, wing-walk scuff pad, Hoerner tips
             (renders_dir / "exterior_rear_three_quarter.png", (-7.5, 2.35, -5.4), (-0.70, 0.25, 0.0), 42.0),
-            # 3. Starboard low profile: proves ruler-straight body-line stripe, door break, cowl/wheel proportions & exhaust/oil wear
-            (renders_dir / "exterior_side_profile.png", (0.6, -0.15, 7.6), (-1.15, 0.05, 0.0), 48.0),
+            # 3. Starboard full-aircraft side profile (spinner tip +2.47 m to rudder -5.15 m uncropped): proves ruler-straight stripe
+            (renders_dir / "exterior_side_profile.png", (-1.35, 0.05, 11.2), (-1.35, 0.05, 0.0), 46.0),
+            # 4. Frontal cowling close-up: flat-four cheek cooling intakes, recessed baffles & cooling fins, chin airbox, nose wheel pant
+            (renders_dir / "exterior_front_cowl.png", (4.85, 0.30, 1.85), (1.35, -0.02, 0.0), 50.0),
         ]
         render_eevee_views(views=views, width=1280, height=720, ground_y_model=-1.38)
         # Keep top-level preview.png updated for M0 doc compatibility
