@@ -219,6 +219,11 @@ def build_materials() -> Dict[str, bpy.types.Material]:
         "seat_leather": make_pbr_material("seat_leather", "#4B4239", roughness=0.76, metallic=0.0),
         "seat_bolster": make_pbr_material("seat_bolster", "#3A332C", roughness=0.80, metallic=0.0),
         "visor_acrylic": make_pbr_material("visor_acrylic", "#2B3830", roughness=0.12, metallic=0.0, alpha=0.38),
+        "firewall_quilt": make_pbr_material("firewall_quilt", "#2A2E35", roughness=0.88, metallic=0.05),
+        "pedal_cast_dark": make_pbr_material("pedal_cast_dark", "#3C4149", roughness=0.54, metallic=0.72),
+        "cadmium_gold": make_pbr_material("cadmium_gold", "#B89642", roughness=0.36, metallic=0.82),
+        "rubber_mat": make_pbr_material("rubber_mat", "#181A1D", roughness=0.86, metallic=0.02),
+        "yoke_leather": make_pbr_material("yoke_leather", "#15171A", roughness=0.56, metallic=0.02),
     }
 
 
@@ -319,7 +324,7 @@ def make_tube(
                 )
             )
         rings.append(ring)
-    return make_loft(name, rings, material, col, parent=parent, closed_cols=True, cap_ends=cap_ends)
+    return make_loft(name, rings, material, col, parent=parent, closed_cols=True, flip=True, cap_ends=cap_ends)
 
 
 def make_uv_disc_x(
@@ -768,26 +773,97 @@ def build_cabin_structure(
     make_tube("yoke_boot_left", (0.955, 0.165, -0.270), (0.972, 0.165, -0.270), 0.020, 0.025, 18, mats["glareshield_vinyl"], col)
     make_tube("yoke_boot_right", (0.955, 0.165, 0.270), (0.972, 0.165, 0.270), 0.020, 0.025, 18, mats["glareshield_vinyl"], col)
 
-    # Center floor pedestal (trim wheel housing, firewall fuel shutoff guard, 3-pos tank selector deck)
-    make_box("pedestal_upper_tower", (0.160, 0.260, 0.104), (0.895, -0.100, 0.000), mats["bezel_black"], col)
-    make_uv_quad_x("placard_trim_scale_quad", 0.814, -0.115, -0.005, -0.032, -0.004, mats["placard_trim_scale"], col)
-    make_box("pedestal_floor_tunnel", (0.480, 0.068, 0.145), (0.750, -0.268, 0.000), mats["subpanel_slate"], col)
+    # Contoured center floor pedestal (sculpted trim wheel tower, side cheeks, firewall fuel shutoff guard, 3-pos tank selector deck)
+    ped_tower_rings: List[List[Vec3]] = []
+    for y_p, x_front, z_half in (
+        (-0.232, 0.852, 0.056),
+        (-0.135, 0.850, 0.054),
+        (-0.115, 0.814, 0.053),
+        (-0.045, 0.812, 0.052),
+        (0.018, 0.822, 0.050),
+        (0.026, 0.838, 0.046),
+    ):
+        ped_tower_rings.append(
+            [
+                (0.985, y_p, -z_half),
+                (x_front + 0.012, y_p, -z_half),
+                (x_front, y_p, -z_half + 0.010),
+                (x_front, y_p, z_half - 0.010),
+                (x_front + 0.012, y_p, z_half),
+                (0.985, y_p, z_half),
+            ]
+        )
+    make_loft(
+        "pedestal_upper_tower",
+        ped_tower_rings,
+        mats["bezel_black"],
+        col,
+        closed_cols=True,
+        flip=True,
+        cap_ends=True,
+        smooth=True,
+    )
+    # Trim wheel slot guard lips (flanking wheel at z = -0.042 without intersecting disc) & side accent cheeks
+    for sg_tag, sg_z in (("l", -0.054), ("r", -0.030)):
+        make_box(f"pedestal_trim_slot_guard_{sg_tag}", (0.018, 0.148, 0.004), (0.818, -0.060, sg_z), mats["subpanel_slate"], col)
+    for side, tag in ((-1.0, "l"), (1.0, "r")):
+        make_box(f"pedestal_side_cheek_{tag}", (0.145, 0.240, 0.005), (0.892, -0.105, side * 0.054), mats["subpanel_slate"], col)
+    make_uv_quad_x("placard_trim_scale_quad", 0.807, -0.115, -0.005, -0.028, 0.000, mats["placard_trim_scale"], col)
+
+    # Beveled center floor tunnel extending aft between pilot and copilot footwells
+    tunnel_rings: List[List[Vec3]] = []
+    for x_t, z_bot, z_top, y_top in (
+        (0.490, 0.078, 0.064, -0.232),
+        (0.510, 0.082, 0.068, -0.229),
+        (0.980, 0.084, 0.068, -0.229),
+        (1.060, 0.086, 0.070, -0.232),
+    ):
+        tunnel_rings.append(
+            [
+                (x_t, -0.302, -z_bot),
+                (x_t, y_top - 0.008, -z_top - 0.004),
+                (x_t, y_top, -z_top),
+                (x_t, y_top, z_top),
+                (x_t, y_top - 0.008, z_top + 0.004),
+                (x_t, -0.302, z_bot),
+            ]
+        )
+    make_loft(
+        "pedestal_floor_tunnel",
+        tunnel_rings,
+        mats["subpanel_slate"],
+        col,
+        closed_cols=True,
+        flip=True,
+        cap_ends=True,
+        smooth=True,
+    )
     make_tube(
         "fuel_selector_escutcheon",
         (0.660, -0.233, 0.000),
-        (0.660, -0.229, 0.000),
-        0.052,
-        0.050,
-        24,
+        (0.660, -0.2286, 0.000),
+        0.064,
+        0.060,
+        28,
         mats["aluminum_cast"],
+        col,
+    )
+    make_tube(
+        "fuel_selector_recess_well",
+        (0.660, -0.2286, 0.000),
+        (0.660, -0.2282, 0.000),
+        0.056,
+        0.054,
+        24,
+        mats["bezel_black"],
         col,
     )
     # Horizontal fuel selector placard quad on top of floor tunnel around fuel selector pivot
     fuel_plac_verts = [
-        (0.605, -0.2285, -0.055),
-        (0.605, -0.2285, 0.055),
-        (0.715, -0.2285, 0.055),
-        (0.715, -0.2285, -0.055),
+        (0.605, -0.2278, -0.055),
+        (0.605, -0.2278, 0.055),
+        (0.715, -0.2278, 0.055),
+        (0.715, -0.2278, -0.055),
     ]
     create_mesh_object(
         "placard_fuel_selector_quad",
@@ -798,16 +874,134 @@ def build_cabin_structure(
         smooth=False,
         vert_uvs=[(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)],
     )
-    make_box("fuel_shutoff_guard_wire", (0.010, 0.038, 0.036), (0.848, -0.160, 0.032), mats["control_red"], col)
-    # Hand microphone & bracket on right side of pedestal tower
-    make_box("pedestal_mic_clip", (0.022, 0.028, 0.012), (0.845, -0.065, 0.056), mats["aluminum_cast"], col)
-    make_box("pedestal_hand_mic_body", (0.038, 0.062, 0.024), (0.845, -0.065, 0.072), mats["control_black"], col)
+    # Tubular red guard loop around firewall fuel shutoff knob
+    for gz in (-0.018, 0.018):
+        make_tube(
+            f"fuel_shutoff_guard_leg_{'l' if gz < 0 else 'r'}",
+            (0.838, -0.160, 0.032 + gz),
+            (0.862, -0.160, 0.032 + gz),
+            0.0028,
+            0.0028,
+            8,
+            mats["control_red"],
+            col,
+        )
+    make_tube(
+        "fuel_shutoff_guard_wire",
+        (0.838, -0.142, 0.014),
+        (0.838, -0.142, 0.050),
+        0.0028,
+        0.0028,
+        8,
+        mats["control_red"],
+        col,
+    )
+    # Sculpted hand microphone, bracket & coiled cord on right side of pedestal tower
+    make_box("pedestal_mic_clip", (0.022, 0.028, 0.010), (0.845, -0.065, 0.058), mats["aluminum_cast"], col)
+    make_tube(
+        "pedestal_hand_mic_body",
+        (0.845, -0.095, 0.072),
+        (0.845, -0.035, 0.074),
+        0.014,
+        0.019,
+        16,
+        mats["control_black"],
+        col,
+        squash_w=0.68,
+    )
+    make_tube(
+        "pedestal_mic_cord",
+        (0.845, -0.095, 0.070),
+        (0.885, -0.185, 0.060),
+        0.0045,
+        0.0045,
+        12,
+        mats["control_black"],
+        col,
+        flutes=8,
+        flute_depth=0.12,
+    )
 
-    # Cabin floor, heel scuff plates, and firewall bulkhead
-    make_box("cabin_floor_carpet", (2.280, 0.028, 1.080), (0.020, -0.314, 0.000), mats["cabin_carpet"], col)
+    # Cabin floor, dark ribbed rubber heel mats with stainless wear bars, and sealed firewall bulkhead
+    make_box("cabin_floor_carpet", (2.280, 0.028, 1.120), (0.020, -0.314, 0.000), mats["cabin_carpet"], col)
     for tag, z_c in (("pilot", -0.270), ("copilot", 0.270)):
-        make_box(f"heel_scuff_plate_{tag}", (0.340, 0.005, 0.340), (0.920, -0.298, z_c), mats["aluminum_cast"], col)
-    make_box("firewall_lower_bulkhead", (0.024, 0.440, 1.060), (1.140, -0.080, 0.000), mats["cabin_carpet"], col)
+        make_box(f"heel_scuff_plate_{tag}", (0.310, 0.006, 0.340), (0.925, -0.298, z_c), mats["rubber_mat"], col)
+        make_box(f"heel_mat_bezel_{tag}_f", (0.012, 0.007, 0.346), (1.078, -0.298, z_c), mats["subpanel_slate"], col)
+        make_box(f"heel_mat_bezel_{tag}_a", (0.012, 0.007, 0.346), (0.772, -0.298, z_c), mats["subpanel_slate"], col)
+        # Narrow brushed-metal heel wear rails aligned with left and right rudder pedal tracks
+        for p_idx, z_ped in enumerate((-0.080, 0.080)):
+            for r_off in (-0.022, 0.0, 0.022):
+                make_box(
+                    f"heel_wear_strip_{tag}_{p_idx}_{r_off:+.2f}",
+                    (0.265, 0.0025, 0.0065),
+                    (0.925, -0.294, z_c + z_ped + r_off),
+                    mats["aluminum_cast"],
+                    col,
+                )
+
+    # Full-width lower firewall bulkhead (sealed to +-0.56 m so zero background gaps show beside sidewalls)
+    make_box("firewall_lower_bulkhead", (0.028, 0.480, 1.120), (1.140, -0.075, 0.000), mats["cabin_carpet"], col)
+
+    # Quilted thermal/acoustic firewall insulation blanket pads, fastener washers, torque tubes & heat ducts
+    for side_tag, z_centers in (("pilot", (-0.430, -0.270, -0.125)), ("copilot", (0.125, 0.270, 0.430))):
+        for q_idx, z_q in enumerate(z_centers):
+            make_box(
+                f"firewall_quilt_pad_{side_tag}_{q_idx}",
+                (0.010, 0.320, 0.138),
+                (1.122, -0.105, z_q),
+                mats["firewall_quilt"],
+                col,
+            )
+            for wy in (-0.210, -0.105, 0.000):
+                make_tube(
+                    f"firewall_quilt_washer_{side_tag}_{q_idx}_{wy:+.2f}",
+                    (1.115, wy, z_q),
+                    (1.118, wy, z_q),
+                    0.006,
+                    0.006,
+                    10,
+                    mats["aluminum_cast"],
+                    col,
+                )
+
+    # Cross-cockpit tubular steel rudder torque tubes, center bearing blocks, and return linkage rods
+    make_tube(
+        "rudder_torque_tube_main",
+        (1.060, -0.275, -0.460),
+        (1.060, -0.275, 0.460),
+        0.014,
+        0.014,
+        16,
+        mats["subpanel_slate"],
+        col,
+    )
+    make_tube(
+        "rudder_torque_tube_secondary",
+        (1.095, -0.245, -0.440),
+        (1.095, -0.245, 0.440),
+        0.010,
+        0.010,
+        14,
+        mats["cadmium_gold"],
+        col,
+    )
+    for b_idx, zb in enumerate((-0.445, -0.105, 0.105, 0.445)):
+        make_box(
+            f"torque_tube_bearing_block_{b_idx}",
+            (0.038, 0.046, 0.024),
+            (1.062, -0.280, zb),
+            mats["aluminum_cast"],
+            col,
+        )
+
+    # Under-subpanel corrugated cabin heat / defroster scat hoses & heater distribution box
+    make_box("firewall_heater_plenum", (0.058, 0.085, 0.140), (1.095, -0.025, 0.240), mats["bezel_black"], col)
+    for d_tag, p0, p1 in (
+        ("defrost_duct_left", (1.085, -0.005, -0.180), (1.035, 0.045, -0.320)),
+        ("defrost_duct_right", (1.085, -0.005, 0.240), (1.035, 0.045, 0.340)),
+        ("cabin_heat_hose_feed", (1.115, -0.065, 0.250), (0.985, 0.035, 0.250)),
+    ):
+        make_tube(d_tag, p0, p1, 0.018, 0.017, 14, mats["control_black"], col, flutes=8, flute_depth=0.06)
 
     # Cabin sidewalls, door frames, windshield A-pillars + center post, and overhead carry-through liner
     for side, tag in ((-1, "left"), (1, "right")):
@@ -921,6 +1115,208 @@ def populate_node_extras(pivot: bpy.types.Object, spec: Dict[str, Any]) -> None:
         pivot["vfs_sound_event"] = str(spec["sound_event"])
 
 
+def build_sculpted_yoke(
+    name: str,
+    pivot: bpy.types.Object,
+    mats: Dict[str, bpy.types.Material],
+    col: bpy.types.Collection,
+) -> None:
+    """Build a multi-station sculpted rams-horn control yoke with rounded stadium hub, winged medallion, and ergonomic finger grips."""
+    # 1. Forward chrome shaft collar & dust boot ring
+    make_tube(f"{name}_shaft_collar", (0.012, 0.0, 0.0), (0.044, 0.0, 0.0), 0.019, 0.015, 18, mats["aluminum_cast"], col, parent=pivot)
+
+    # 2. Rounded stadium center hub shell (superellipse cross-section lofted along X with front/aft bevels)
+    hub_rings: List[List[Vec3]] = []
+    n_seg = 20
+    for x_h, ry, rz in (
+        (0.020, 0.018, 0.032),
+        (0.014, 0.024, 0.043),
+        (-0.012, 0.025, 0.044),
+        (-0.020, 0.022, 0.039),
+        (-0.022, 0.017, 0.031),
+    ):
+        ring: List[Vec3] = []
+        for s in range(n_seg):
+            ang = (s / n_seg) * 2.0 * math.pi
+            ca, sa = math.cos(ang), math.sin(ang)
+            # Superellipse exponent ~2.5 for smooth rounded stadium profile
+            sy = math.copysign(abs(sa) ** 0.72, sa) * ry
+            sz = math.copysign(abs(ca) ** 0.72, ca) * rz
+            ring.append((x_h, sy, sz))
+        hub_rings.append(ring)
+    make_loft(f"{name}_hub", hub_rings, mats["yoke_grip"], col, parent=pivot, closed_cols=True, flip=True, cap_ends=True, smooth=True)
+
+    # Brushed-aluminum emblem bezel frame and UV-mapped winged VFS crest medallion on hub front face
+    make_box(f"{name}_emblem_frame", (0.003, 0.026, 0.044), (-0.0218, 0.001, 0.0), mats["aluminum_cast"], col, parent=pivot)
+    emblem_verts = [
+        (-0.0236, -0.010, -0.019),
+        (-0.0236, -0.010, 0.019),
+        (-0.0236, 0.012, 0.019),
+        (-0.0236, 0.012, -0.019),
+    ]
+    create_mesh_object(
+        f"{name}_emblem",
+        emblem_verts,
+        [(0, 1, 2, 3)],
+        mats.get("placard_yoke_emblem", mats["aluminum_cast"]),
+        col,
+        parent=pivot,
+        smooth=False,
+        vert_uvs=[(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)],
+    )
+
+    # 3. Continuous multi-ring swept crossbar & ergonomic finger-contoured grip horns (left & right)
+    horn_stations = [
+        # (x, y, abs_z, rad_x, rad_yz)
+        (0.002, -0.004, 0.034, 0.0135, 0.0155),
+        (-0.001, -0.011, 0.054, 0.0130, 0.0148),
+        (-0.005, -0.018, 0.075, 0.0128, 0.0142),
+        (-0.009, -0.020, 0.091, 0.0132, 0.0145),
+        (-0.013, -0.012, 0.101, 0.0140, 0.0150),
+        (-0.016, 0.002, 0.105, 0.0148, 0.0156),
+        (-0.018, 0.016, 0.105, 0.0142, 0.0146),
+        (-0.020, 0.030, 0.105, 0.0158, 0.0166),
+        (-0.022, 0.044, 0.104, 0.0145, 0.0150),
+        (-0.024, 0.058, 0.103, 0.0162, 0.0170),
+        (-0.026, 0.071, 0.099, 0.0154, 0.0160),
+        (-0.027, 0.083, 0.094, 0.0172, 0.0180),
+        (-0.028, 0.091, 0.089, 0.0164, 0.0172),
+        (-0.027, 0.096, 0.087, 0.0105, 0.0110),
+    ]
+    horn_cols = 16
+    for side, tag in ((-1.0, "l"), (1.0, "r")):
+        rings: List[List[Vec3]] = []
+        n_st = len(horn_stations)
+        for idx, (hx, hy, hz_abs, rx, ryz) in enumerate(horn_stations):
+            hz = side * hz_abs
+            p_prev = horn_stations[max(0, idx - 1)]
+            p_next = horn_stations[min(n_st - 1, idx + 1)]
+            tang = normalize3(
+                (
+                    p_next[0] - p_prev[0],
+                    p_next[1] - p_prev[1],
+                    side * (p_next[2] - p_prev[2]),
+                )
+            )
+            # Local orthonormal frame with u roughly along X and w perpendicular in YZ
+            u_vec = normalize3((1.0 - tang[0] * tang[0], -tang[0] * tang[1], -tang[0] * tang[2]))
+            w_vec = normalize3(
+                (
+                    tang[1] * u_vec[2] - tang[2] * u_vec[1],
+                    tang[2] * u_vec[0] - tang[0] * u_vec[2],
+                    tang[0] * u_vec[1] - tang[1] * u_vec[0],
+                )
+            )
+            ring: List[Vec3] = []
+            for s in range(horn_cols):
+                ang = (s / horn_cols) * 2.0 * math.pi
+                ca, sa = math.cos(ang), math.sin(ang)
+                ring.append(
+                    (
+                        hx + rx * ca * u_vec[0] + ryz * sa * w_vec[0],
+                        hy + rx * ca * u_vec[1] + ryz * sa * w_vec[1],
+                        hz + rx * ca * u_vec[2] + ryz * sa * w_vec[2],
+                    )
+                )
+            rings.append(ring)
+        make_loft(
+            f"{name}_horn_{tag}",
+            rings,
+            mats["yoke_leather"],
+            col,
+            parent=pivot,
+            closed_cols=True,
+            flip=True,
+            cap_ends=True,
+            smooth=True,
+        )
+        # Satin-aluminum grip ferrule collar rings at bottom and top of leather grip section
+        make_tube(
+            f"{name}_ferrule_bot_{tag}",
+            (-0.015, -0.002, side * 0.104),
+            (-0.016, 0.003, side * 0.105),
+            0.0158,
+            0.0160,
+            16,
+            mats["aluminum_cast"],
+            col,
+            parent=pivot,
+        )
+        make_tube(
+            f"{name}_ferrule_top_{tag}",
+            (-0.026, 0.073, side * 0.098),
+            (-0.027, 0.077, side * 0.096),
+            0.0166,
+            0.0172,
+            16,
+            mats["aluminum_cast"],
+            col,
+            parent=pivot,
+        )
+        # Sculpted inward-canted thumb switch housing pod on upper horn crown
+        make_tube(
+            f"{name}_thumb_pod_{tag}",
+            (-0.025, 0.082, side * 0.094),
+            (-0.026, 0.084, side * 0.071),
+            0.0145,
+            0.0115,
+            14,
+            mats["yoke_grip"],
+            col,
+            parent=pivot,
+        )
+
+    # 4. Coiled black microphone/switch cord hanging beneath the yoke hub
+    make_tube(
+        f"{name}_coiled_cord",
+        (0.010, -0.022, -0.028),
+        (0.095, -0.078, -0.042),
+        0.0055,
+        0.0055,
+        12,
+        mats["control_black"],
+        col,
+        parent=pivot,
+        flutes=10,
+        flute_depth=0.14,
+    )
+
+
+def build_treaded_pedal_pad(
+    name: str,
+    y_center: float,
+    pivot: bpy.types.Object,
+    mats: Dict[str, bpy.types.Material],
+    col: bpy.types.Collection,
+) -> None:
+    """Build a cast-aluminum rudder/toe-brake pedal faceplate with boot-retaining side lips and non-slip horizontal tread bars."""
+    # Recessed dark-anodized cast backing plate
+    make_box(f"{name}_backing", (0.009, 0.114, 0.084), (-0.004, y_center, 0.0), mats["pedal_cast_dark"], col, parent=pivot)
+    # Left & right raised boot-retaining side flanges
+    for side, tag in ((-1.0, "l"), (1.0, "r")):
+        make_box(
+            f"{name}_flange_{tag}",
+            (0.018, 0.116, 0.006),
+            (-0.007, y_center, side * 0.044),
+            mats["aluminum_cast"],
+            col,
+            parent=pivot,
+        )
+    # Upper "TOE BRAKE" pressure bar & lower heel stirrup lip
+    make_box(f"{name}_top_cap", (0.018, 0.010, 0.092), (-0.008, y_center + 0.055, 0.0), mats["aluminum_cast"], col, parent=pivot)
+    make_box(f"{name}_heel_lip", (0.022, 0.008, 0.092), (-0.010, y_center - 0.055, 0.0), mats["aluminum_cast"], col, parent=pivot)
+    # 6 horizontal brushed-aluminum non-slip tread ribs across the pedal face
+    for r_idx, dy in enumerate((-0.038, -0.023, -0.008, 0.007, 0.022, 0.037)):
+        make_box(
+            f"{name}_tread_{r_idx}",
+            (0.006, 0.0065, 0.078),
+            (-0.010, y_center + dy, 0.0),
+            mats["aluminum_cast"],
+            col,
+            parent=pivot,
+        )
+
+
 def build_control_geometry_for_node(
     name: str,
     pivot: bpy.types.Object,
@@ -929,25 +1325,40 @@ def build_control_geometry_for_node(
 ) -> None:
     """Attach purpose-built, visually distinct 3D control meshes to each interactive pivot."""
     if name in ("yoke_column_left", "yoke_column_right"):
-        make_tube(f"{name}_shaft", (-0.120, 0.0, 0.0), (0.145, 0.0, 0.0), 0.013, 0.013, 16, mats["chrome_shaft"], col, parent=pivot)
+        make_tube(f"{name}_shaft", (-0.120, 0.0, 0.0), (0.145, 0.0, 0.0), 0.013, 0.013, 18, mats["chrome_shaft"], col, parent=pivot)
     elif name in ("yoke", "yoke_right"):
-        make_box(f"{name}_hub", (0.036, 0.052, 0.088), (0.0, 0.0, 0.0), mats["yoke_grip"], col, parent=pivot)
-        make_tube(f"{name}_crossbar_l", (0.0, -0.012, -0.038), (-0.008, -0.018, -0.102), 0.015, 0.014, 12, mats["yoke_grip"], col, parent=pivot)
-        make_tube(f"{name}_crossbar_r", (0.0, -0.012, 0.038), (-0.008, -0.018, 0.102), 0.015, 0.014, 12, mats["yoke_grip"], col, parent=pivot)
-        make_tube(f"{name}_horn_l", (-0.008, -0.018, -0.102), (-0.026, 0.088, -0.108), 0.015, 0.014, 14, mats["yoke_grip"], col, parent=pivot)
-        make_tube(f"{name}_horn_r", (-0.008, -0.018, 0.102), (-0.026, 0.088, 0.108), 0.015, 0.014, 14, mats["yoke_grip"], col, parent=pivot)
-        make_box(f"{name}_emblem", (0.004, 0.028, 0.044), (-0.019, 0.004, 0.0), mats["aluminum_cast"], col, parent=pivot)
+        build_sculpted_yoke(name, pivot, mats, col)
     elif name == "sw_yoke_trim_left":
-        make_box(f"{name}_rocker", (0.012, 0.018, 0.010), (-0.004, 0.0, 0.0), mats["control_black"], col, parent=pivot)
+        make_box(f"{name}_bezel", (0.008, 0.024, 0.014), (0.002, 0.0, 0.0), mats["aluminum_cast"], col, parent=pivot)
+        make_box(f"{name}_rocker_l", (0.012, 0.018, 0.0045), (-0.004, 0.0, -0.003), mats["control_black"], col, parent=pivot)
+        make_box(f"{name}_rocker_r", (0.012, 0.018, 0.0045), (-0.004, 0.0, 0.003), mats["control_black"], col, parent=pivot)
     elif name == "btn_yoke_ap_disc":
-        make_tube(f"{name}_cap", (-0.007, 0.0, 0.0), (0.002, 0.0, 0.0), 0.0055, 0.0055, 12, mats["control_red"], col, parent=pivot)
+        make_tube(f"{name}_collar", (-0.002, 0.0, 0.0), (0.006, 0.0, 0.0), 0.0072, 0.0078, 14, mats["aluminum_cast"], col, parent=pivot)
+        make_tube(f"{name}_cap", (-0.008, 0.0, 0.0), (-0.001, 0.0, 0.0), 0.0055, 0.0055, 14, mats["control_red"], col, parent=pivot)
     elif name.startswith("pedal_rudder_") or name.startswith("pedal_copilot_"):
-        make_tube(f"{name}_strut", (0.0, -0.085, 0.0), (0.0, 0.020, 0.0), 0.010, 0.009, 10, mats["aluminum_cast"], col, parent=pivot)
-        make_tube(f"{name}_bar", (0.0, 0.0, -0.052), (0.0, 0.0, 0.052), 0.011, 0.011, 12, mats["aluminum_cast"], col, parent=pivot)
+        # Lower torque-tube collar & cross-bar at y = -0.065 (world y = -0.275)
+        make_tube(f"{name}_bar", (0.012, -0.065, -0.052), (0.012, -0.065, 0.052), 0.014, 0.014, 14, mats["pedal_cast_dark"], col, parent=pivot)
+        # Twin forged-aluminum vertical side arms rising behind the pedal pad (x = +0.010..+0.012, clear of backing plate)
+        for side, tag in ((-1.0, "l"), (1.0, "r")):
+            make_tube(
+                f"{name}_arm_{tag}",
+                (0.012, -0.065, side * 0.034),
+                (0.010, 0.082, side * 0.034),
+                0.0075,
+                0.0068,
+                10,
+                mats["aluminum_cast"],
+                col,
+                parent=pivot,
+            )
+        # Upper hinge pin & hydraulic brake master cylinder behind pedal
+        make_tube(f"{name}_hinge_pin", (0.008, 0.080, -0.044), (0.008, 0.080, 0.044), 0.0055, 0.0055, 10, mats["chrome_shaft"], col, parent=pivot)
+        make_tube(f"{name}_brake_cyl", (0.038, -0.058, 0.0), (0.024, 0.018, 0.0), 0.012, 0.012, 12, mats["cadmium_gold"], col, parent=pivot)
+        make_tube(f"{name}_brake_rod", (0.024, 0.018, 0.0), (0.010, 0.078, 0.0), 0.0045, 0.0045, 10, mats["chrome_shaft"], col, parent=pivot)
         if name.startswith("pedal_copilot_"):
-            make_box(f"{name}_pad", (0.014, 0.092, 0.096), (-0.006, 0.068, 0.0), mats["aluminum_cast"], col, parent=pivot)
+            build_treaded_pedal_pad(name, 0.080, pivot, mats, col)
     elif name in ("pedal_brake_left", "pedal_brake_right"):
-        make_box(f"{name}_pad", (0.014, 0.092, 0.096), (-0.006, 0.024, 0.0), mats["aluminum_cast"], col, parent=pivot)
+        build_treaded_pedal_pad(name, 0.000, pivot, mats, col)
     elif name == "wheel_elevator_trim":
         make_tube(
             f"{name}_disc",

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "xtask"]
+members = ["crates/*", "xtask", "tools/vfs-bake"]
 exclude = ["src-tauri"]
 
 [workspace.package]
@@ -23,6 +23,7 @@ vfs-input = { path = "crates/vfs-input" }
 vfs-model = { path = "crates/vfs-model" }
 
 anyhow = "1"
+block_compression = { version = "=0.10.1", default-features = false, features = ["bc15", "bc7"] }
 chrono = { version = "=0.4.45", default-features = false, features = ["std"] }
 bytemuck = { version = "1", features = ["derive"] }
 # The developer overlay only; the product UI is vfs-ui.
@@ -33,6 +34,7 @@ env_logger = "0.11"
 flate2 = "=1.1.10"
 gilrs = "=0.11.2"
 glam = { version = "0.34.2", features = ["bytemuck"] }
+ktx2 = "=0.5.0"
 libm = "0.2"
 log = "0.4"
 png = "0.18.1"
