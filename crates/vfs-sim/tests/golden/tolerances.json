@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "authority": "Claude frozen 2026-11-03; mesh msg_1793673761696_8930bf",
+  "durationLimitSeconds": 180,
+  "derivative": {
+    "relative": 1e-9,
+    "absolute": {
+      "position": 1e-10,
+      "velocity": 1e-9,
+      "attitude": 1e-12,
+      "omega": 1e-10,
+      "fuel": 1e-12,
+      "rpm": 0.000001,
+      "surfaces": 1e-11,
+      "wheels": 1e-7,
+      "friction": 0
+    }
+  },
+  "rk4": {
+    "absolute": 1e-12,
+    "relative": 1e-12
+  },
+  "trajectory": {
+    "smooth": {
+      "positionNorm": 0.001,
+      "velocityNorm": 0.00001,
+      "attitudeRotation": 2e-7,
+      "omegaNorm": 1e-7,
+      "fuel": 1e-7,
+      "rpm": 0.001,
+      "surfaces": 1e-7,
+      "wheels": 0.00001,
+      "friction": 1e-9,
+      "computedControls": 1e-7,
+      "gearLoads": 0.01,
+      "headingDegrees": 0.0001
+    },
+    "contact": {
+      "positionNorm": 0.005,
+      "velocityNorm": 0.0005,
+      "attitudeRotation": 0.00002,
+      "omegaNorm": 0.00002,
+      "fuel": 1e-7,
+      "rpm": 0.02,
+      "surfaces": 0.000001,
+      "wheels": 0.02,
+      "friction": 2e-7,
+      "computedControls": 0.000001,
+      "gearLoads": 5,
+      "headingDegrees": 0.002
+    }
+  },
+  "sensors": {
+    "time": 1e-10,
+    "utcMilliseconds": 0.001,
+    "locationRadians": 1e-9,
+    "dimensionless": 0.000001,
+    "fuelFlow": 1e-10
+  },
+  "terrain": {
+    "height": 0.000001,
+    "geoid": 0.000001,
+    "normalNorm": 1e-8,
+    "renderMaximumHeightError": 0.05
+  },
+  "quaternion": {
+    "norm": 1e-12,
+    "metric": "Align sign; 4*atan2(norm(q-reference),norm(q+reference))"
+  },
+  "discrete": {
+    "exact": true,
+    "thresholdAdjacent": {
+      "maximumTickDifference": 1,
+      "condition": "Deciding scalar must lie within its own tolerance of the threshold on both ticks.",
+      "action": "Stop comparison at earlier tick; report truncated: threshold-adjacent <channel> at tick N. Never report full-case pass."
+    }
+  },
+  "bitExactFirst": {
+    "enabled": true,
+    "note": "Report exactness before numerical tolerance. V8 hypot/pow corpus must accompany the libm port."
+  },
+  "comparison": {
+    "allRecordedRows": true,
+    "rejectMissingAndExtraChannels": true,
+    "rejectNonfiniteValidChannels": true,
+    "noTimeShift": true,
+    "noRelativeEcefPositionTolerance": true
+  }
+}
