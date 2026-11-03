@@ -1,0 +1,247 @@
+# M5: OpenFreeMap vector tiles in vfs-world
+
+Proposal for Claude's review, 3 November 2026. This commit is a design note only; it changes no
+runtime code, dependency manifest or frozen fixture. Approve the pins and public-source limits
+before implementation.
+
+## Source and scope
+
+Add a CPU-only z14 scenery stream for buildings, water, landuse and aeroways. Its immutable decoded
+tiles are separate from `SurfaceSnapshot`: vector arrivals neither replace DEM data nor change
+physics, runway contact, recording compatibility or `WorldTerrain.revision`. Rendering and scenery
+mesh generation follow separately in M5.
+
+Discover the tile template through `https://tiles.openfreemap.org/planet/latest`. The live TileJSON
+checked today reports maxzoom 14, OpenMapTiles schema version 3.16.0, and this template:
+
+```
+https://tiles.openfreemap.org/planet/20261101_080013_pt/{z}/{x}/{y}.pbf
+```
+
+That date is an observation, not a hardcoded endpoint. Validate the returned template against the
+fixed HTTPS host and planet path before using it. Higher render zooms request their z14 ancestor;
+coarser overview requests remain outside this first client. Clamp/wrap tile selection through the
+existing validated XYZ `TileKey` rules, never through string interpolation of unvalidated input.
+
+The [current public-service terms](https://openfreemap.org/tos/) allow bounded offline downloads:
+3,000 tiles or 50 MB per download, no more than four concurrent requests, and an application-specific
+User-Agent. The [quick start](https://openfreemap.org/quick_start/) repeats these conditions. Enforce
+**both** quantity ceilings conservatively. A bounded `VectorRegion` is one explicit download;
+evicting files, restarting workers or encountering errors never resets its download ledger.
+Initial app integration can request a finite airport region, such as a 9 by 9 tile footprint,
+and fetch only currently wanted keys within it. Return `RegionBudgetExceeded` when exhausted;
+never split an oversized region into hidden successive downloads. Larger coverage uses an
+independently supplied local region pack or a separately approved source.
+
+OpenFreeMap's [publisher documentation](https://github.com/hyperknot/openfreemap#tile-versions)
+says missing version URLs can serve the latest tiles. A dated URL therefore is not proof of
+immutable content. Cache the resolved template and source metadata with each generation, refresh
+the latest TileJSON at most hourly, and verify a generation's TileJSON still names that generation
+before filling its misses. If it has rolled forward, stop refilling that generation and expose
+`SourceGenerationChanged`; keep its already validated cached tiles. Do not silently relabel a
+fallback response as frozen old data. Body hashes identify actual bytes; reproducible fixtures
+and local packs are pinned by hash rather than by a public URL alone.
+
+## Decoder choice and exact pins
+
+Recommend `prost` for protobuf and a small, explicitly bounded MVT command decoder in vfs-world.
+Keep the MVT 2.1 wire structs private and checked in, based on the
+[upstream schema](https://github.com/mapbox/vector-tile-spec/blob/master/2.1/vector_tile.proto),
+with its license and provenance retained. Normal builds need neither `protoc` nor `prost-build`.
+This choice leaves layer selection, numeric validation and allocation budgets under our control;
+it does require our own tests for MVT geometry commands and polygon grouping.
+
+Proposed direct dependencies:
+
+```toml
+prost = { version = "=0.14.4", default-features = false, features = ["std"] }
+prost-derive = "=0.14.4"
+```
+
+Use `#[derive(prost_derive::Message)]` so the macro dependency is pinned directly; the runtime's
+optional derive feature stays off. Retain Prost's recursion guard. Its
+[feature configuration](https://github.com/tokio-rs/prost/blob/v0.14.4/prost/Cargo.toml) supports
+this split.
+
+| Package | Exact version | Published UTC, registry checked 2026-11-03 | License / minimum Rust |
+| --- | --- | --- | --- |
+| [prost](https://crates.io/api/v1/crates/prost/0.14.4) | 0.14.4 | 2026-06-07 10:13:40 | Apache-2.0 / 1.85 |
+| [prost-derive](https://crates.io/api/v1/crates/prost-derive/0.14.4) | 0.14.4 | 2026-06-07 10:13:30 | Apache-2.0 / 1.85 |
+| [itertools](https://crates.io/api/v1/crates/itertools/0.14.0), new macro transitive | 0.14.0 in lockfile | 2024-12-31 12:32:06 | MIT OR Apache-2.0 / 1.63 |
+
+All three exceed the 14-day rule and are not yanked. `bytes` 1.12.1 and the macro support crates
+already exist in our lockfile. Audit the actual lockfile diff and publication ages again when
+resolving; retain existing eligible versions where compatible. Reuse approved `ureq =3.4.2`,
+`serde_json`, `sha2`, `chrono` and `thiserror`. No new network stack, async runtime or GIS projection
+library is proposed.
+
+Alternatives checked: [mvt-reader 2.5.0](https://crates.io/api/v1/crates/mvt-reader/2.5.0) was published
+2026-09-06 and already decodes MVT geometry into geo-types. It is a valid alternative if Claude
+prefers less geometry code, but we would still need independent pre-decode resource limits and
+schema validation; it adds geo-types/num-traits and enables Prost's derive dependency indirectly.
+[geozero 0.15.1](https://crates.io/api/v1/crates/geozero/0.15.1) is broader than this four-layer client.
+Neither alternative is needed for this proposal. The age rule excludes neither one.
+
+## Plain Rust data and validation
+
+Expose `VectorTile` with its XYZ key, source generation, content SHA-256 and typed collections.
+Coordinates remain signed tile-local integers with each layer's declared extent; projection to
+camera-relative ECEF belongs to the renderer. Keep optional feature IDs as `Option<u64>`, without
+converting them through f64 or assuming they are global OSM IDs. An absent ID can use a tile-local
+ordinal, scoped by generation and layer.
+
+| Collection | Geometry | Retained attributes |
+| --- | --- | --- |
+| Buildings | polygons with exterior rings and holes | `render_height`, `render_min_height` as optional finite metres; `hide_3d`; optional `colour` |
+| Water | polygons | `class`, `intermittent`, optional `brunnel` |
+| Landuse | polygons | `class` |
+| Aeroways | points, line strings or polygons | `class`, optional `ref` |
+
+These fields come from the [OpenMapTiles schema](https://openmaptiles.org/docs/schema/) and today's
+TileJSON. Building heights are approximations supplied by the dataset, not surveyed measurements;
+missing or unusable heights remain absent. Preserve unknown class strings. Landcover is a future
+optional collection, not silently combined with landuse. Aeroway geometry never overrides the
+OurAirports runway elevations or widths used by contact physics.
+
+Use an enum such as `Points`, `Lines` and `Polygons`, with `Polygon { exterior, holes }`. Follow the
+[MVT 2.1 specification](https://github.com/mapbox/vector-tile-spec/tree/master/2.1) for command order,
+zigzag deltas, ring closure and winding in the Y-down coordinate frame. Keep buffered vertices
+outside the tile interior; do not clamp them and destroy topology. Multiple exterior rings form
+separate polygons. Scene assembly later owns interior clipping and border ownership.
+
+Decode outer protobuf messages with layers/features/values as opaque length-delimited payloads
+first. Check counts and select the four layers before materializing individual features and
+attributes. This avoids constructing all POI/label features just to discard them. Use checked
+coordinate arithmetic and a single bounded decode worker. Unknown layers and fields are skipped;
+malformed requested layers fail the tile instead of publishing partial geometry as complete.
+Reject invalid tag-pair indexes, ambiguous Value variants, missing required layer metadata,
+unsupported requested-layer versions, invalid command streams and integer overflow.
+
+Proposed limits, to be exercised at boundaries in tests:
+
+| Resource | Limit / behavior |
+| --- | --- |
+| TileJSON body | 64 KiB |
+| Tile response input | 2 MiB before HTTP content decompression |
+| Decoded PBF body | 4 MiB after decompression |
+| Layers / selected-layer features | 64 / 65,536 each |
+| Keys / values per selected layer | 4,096 / 65,536 |
+| String / tags per feature | 4 KiB per string / 128 tag pairs |
+| Emitted coordinates per tile | 524,288; checked while appending |
+| Extent / coordinate magnitude | positive extent at most 2^20; absolute coordinates at most 16 extents |
+| Decoded resident tiles | 64 tiles and 64 MiB accounted payload, whichever fills first |
+| Completed-result channel | 2 tiles; backpressure on the worker |
+
+Counts are ceilings, not reservation sizes. Reject a limit violation without partially publishing
+the tile. Measure decoder peak allocation on adversarial empty-message fixtures before accepting
+the implementation; the 64 MiB resident budget does not claim to bound temporary decode storage
+or already pinned consumer Arcs. Track those separately and keep only one decode in flight.
+
+## Request scheduling and privacy
+
+A dedicated `VectorStream` has `want`, nonblocking bounded `poll`, status and shutdown operations.
+Use a replaceable priority list, bounded to the active region; deduplicate by generation/key and
+skip resident or in-flight work. An obsolete result may enter the cache but cannot appear in the
+current region's published tile map. Cache IO, protobuf and geometry decoding stay off render and
+simulation threads. Do not reuse `Fetcher` unchanged: its queue/results and HTTP/cache behavior
+currently lack the vector client's required bounds and response metadata.
+
+Use at most two simultaneous HTTP requests and a process-wide public-host gate with one start
+every 500 ms, including metadata and retries. This is our conservative rate, not a claimed
+publisher request-per-second limit. Honor `Retry-After` for 429/503, apply a shared host cooldown,
+and otherwise use bounded exponential retry. Cancel superseded queued work; do not retry an
+expired generation or exhaust a region's quota by looping on failures. Time out requests after
+15 seconds. Reject redirects rather than following them to an unapproved host.
+
+Send `User-Agent: VectorFS/0.2.0` using the built package version, a format Accept header, and
+ordinary HTTP cache validators. Send no cookies, authorization, referrer, device/account ID,
+recordings, aircraft state, exact aircraft coordinates or machine paths. Tile URLs necessarily
+identify the requested simulated map region; the provider also sees the connection's source IP.
+Do not describe public requests as anonymous. The
+[published privacy policy](https://openfreemap.org/privacy/) also permits IP-bearing error/security
+logs. A local-pack mode makes no network calls.
+
+Important existing-library detail: in
+[ureq 3.4.2's body reader](https://github.com/algesten/ureq/blob/3.4.2/src/body/mod.rs), the configured
+body limit is inside the content decompressor. Apply that input limit **and** an outer bounded
+read for expanded output; `read_to_vec` with only the input limit is insufficient for gzip.
+Charge each attempt's verified wire Content-Length when HTTP framing guarantees it; otherwise
+reserve/charge its full input ceiling. Include failed attempts, metadata and in-flight reservations
+in the region ledger. Stop before exceeding either 3,000 tile keys or 50,000,000 charged bytes.
+Conservative charging can end a chunked-response region early; it must not undercount it.
+
+## Disk cache and source generations
+
+Layout:
+
+```
+$VFS_CACHE/openfreemap/v1/<dataset-fingerprint>/14/<x>/<y>.vft
+```
+
+The fingerprint hashes the validated canonical metadata URL and resolved template, never an
+unvalidated remote string used as a path. Each file is one bounded envelope containing schema
+version, key, source/generation, body hash, receipt/validation time, ETag/Last-Modified, cache
+policy and decoded PBF bytes. Validate envelope and hash on read; corrupt entries are misses,
+not resident tiles. Return valid empty tiles distinctly from failures.
+
+Default completed plus temporary cache budget: **40,000,000 bytes and 2,048 tile entries**, across
+all generations. Public-source configuration may lower these limits. Reserve space and evict
+oldest-use eligible entries on the IO worker before a write, including an old file being replaced
+and its temporary replacement in accounting. Use unique same-directory temporary names and atomic
+replacement with a Windows-safe tested strategy. Startup removes only demonstrably abandoned
+owned partials, never active writers; reject symlinks/path escapes. No directory walks or eviction
+on the render/sim caller. Keep per-root shared accounting and serialize competing writers.
+
+Respect `no-store` and validation requirements, persist bounded validators, and never treat a
+network failure as fresh data. After restart or offline, a hash-validated cached generation may be
+served as explicitly cached data. No hidden fallback to another provider. A separate read-only
+region-pack interface can load manifest-listed XYZ PBF files with hashes and attribution from
+local disk; it needs no SQLite/PMTiles dependency initially and never auto-downloads a planet.
+
+The public download quota, disk occupancy and decoded RAM budget are separate counters. Cache
+hits spend no request quota. Disk eviction never permits more network downloading in the same
+bounded region. Consumer pinning cannot make a file immune to disk-budget enforcement.
+
+## Fixture and acceptance plan
+
+One public tile was fetched for design research, with the specified User-Agent and no parallel
+requests. It is in external-drive scratch only, not yet an accepted repository fixture:
+
+- URL: `https://tiles.openfreemap.org/planet/20261101_080013_pt/14/4960/6059.pbf`
+- XYZ: 14/4960/6059, near KBOS; body size 41,611 bytes, uncompressed response.
+- SHA-256: `bb1b81b2460c38672e9e8271c2fa5c3bac3bc533200b44501549a2674cf587fd`.
+- Wire-field inspection: building 2 polygons, water 1 polygon, landuse 2 polygons; aeroway 117
+  features comprising 21 points, 94 lines and 2 polygons. All these layers declare extent 4096,
+  version 2. This is not yet a full geometry-validation result.
+- Scratch manifest: `/Volumes/VectorFS/design-research/openfreemap/fixture-research.json`.
+
+Implementation tests will vendor the verified PBF with its source, access date, hash and
+[OpenStreetMap/OpenMapTiles attribution](https://github.com/hyperknot/openfreemap#attribution).
+Retain applicable data-license notices when distributing the fixture or region packs. Tests run
+without live HTTP. Rendered scenery and captures must carry source attribution; a native renderer
+will not add MapLibre's attribution automatically.
+
+Test groups:
+
+1. Real KBOS fixture: the four layer counts and geometry kinds, selected independently inspected
+   attributes/vertices, finite heights and exact 64-bit IDs. Hash drift fails visibly.
+2. Synthetic MVT cases: holes and multiple polygons, buffered negative coordinates, non-4096
+   extents, each scalar Value variant, missing IDs, unknown fields/layers, empty tiles, and every
+   structural/count/overflow failure above. Include resource-amplification and gzip expansion cases.
+3. Injected transport and clock: exact headers, fixed host, rate/concurrency gates, same-key
+   coalescing, changed-region results, Retry-After, failures, timeouts, generation rollover and
+   download-ledger persistence. No wall-clock sleeps or internet in tests.
+4. Temporary disk cache: atomic replacement and interrupted writes on macOS/Windows, checksums,
+   validators/304, no-store, strict byte/count accounting including partials, concurrent writers,
+   eviction/restart and symlink rejection. Verify local-pack mode invokes no transport.
+
+Run the normal fmt/scan/Clippy/workspace checks when implementing. Before renderer integration,
+measure real fixture decode time and peak memory; do not infer frame-time savings from isolated
+parser timing. Water meshes, building extrusion, trees, roads, navigation and collision are later
+work, not capabilities of this client.
+
+Community cross-check: [Gavin Ding's city-streaming report](https://dev.to/gavinding/driving-a-real-shenzhen-in-the-browser-osm-data-tiles-and-stutter-fixes-2fh4)
+kept courtyard holes and moved geometry work off the main thread; it supports retaining topology
+and worker-owned preparation here. It is a different engine and supplies no VectorFS performance
+guarantee. Community search also found offline-serving examples; service permissions and package
+facts above rely on upstream sources, not those examples' licensing or performance claims.
