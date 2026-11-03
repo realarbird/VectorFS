@@ -432,7 +432,7 @@ struct RawTextureTransform {
     tex_coord: Option<i64>,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 struct EffectiveUvTransform {
     offset: [f32; 2],
     rotation: f32,
@@ -447,9 +447,7 @@ impl Default for EffectiveUvTransform {
 
 impl EffectiveUvTransform {
     fn from_texture_info(material: &str, info: &RawTextureInfo) -> Result<Self, ModelError> {
-        // Blender 5.0's glTF exporter emits `"texCoord": -1` when a ShaderNodeTexImage
-        // uses the default UV map without an explicit ShaderNodeUVMap node; treat -1 as 0.
-        if info.tex_coord.is_some_and(|tc| tc != 0 && tc != -1) {
+        if info.tex_coord.is_some_and(|tc| tc != 0) {
             return Err(ModelError::UnsupportedTextureTransform {
                 material: material.to_owned(),
                 reason: "textureInfo texCoord must be 0 (only TEXCOORD_0 is supported)",
@@ -482,22 +480,18 @@ impl EffectiveUvTransform {
     }
 
     fn is_identity(self) -> bool {
-        self.matches(Self::default())
+        self == Self::default()
     }
 
     fn matches(self, other: Self) -> bool {
-        (self.offset[0] - other.offset[0]).abs() <= 1e-6
-            && (self.offset[1] - other.offset[1]).abs() <= 1e-6
-            && (self.rotation - other.rotation).abs() <= 1e-6
-            && (self.scale[0] - other.scale[0]).abs() <= 1e-6
-            && (self.scale[1] - other.scale[1]).abs() <= 1e-6
+        self == other
     }
 
     /// Applies the Khronos `KHR_texture_transform` 2D affine matrix (`T * R * S`) to `uv`.
     fn apply(self, uv: [f32; 2]) -> [f32; 2] {
         let sx = uv[0] * self.scale[0];
         let sy = uv[1] * self.scale[1];
-        let (rx, ry) = if self.rotation.abs() > 1e-8 {
+        let (rx, ry) = if self.rotation != 0.0 {
             let (s, c) = self.rotation.sin_cos();
             (sx * c - sy * s, sx * s + sy * c)
         } else {

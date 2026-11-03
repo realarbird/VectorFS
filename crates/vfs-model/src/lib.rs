@@ -145,6 +145,10 @@ mod tests {
     }
 
     fn build_synthetic_glb(material_json: &str) -> Vec<u8> {
+        build_synthetic_glb_with_uv(material_json, [1.0, 0.0])
+    }
+
+    fn build_synthetic_glb_with_uv(material_json: &str, vertex1_uv: [f32; 2]) -> Vec<u8> {
         let mut bin = Vec::new();
         let positions: [[f32; 3]; 3] = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
         for p in positions {
@@ -152,7 +156,7 @@ mod tests {
                 bin.extend_from_slice(&c.to_le_bytes());
             }
         }
-        let uvs: [[f32; 2]; 3] = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]];
+        let uvs: [[f32; 2]; 3] = [[0.0, 0.0], vertex1_uv, [1.0, 1.0]];
         for uv in uvs {
             for c in uv {
                 bin.extend_from_slice(&c.to_le_bytes());
@@ -300,7 +304,20 @@ mod tests {
             "mixed per-slot UV transforms must be rejected"
         );
 
-        // 4. Reject nonzero texCoord on textureInfo or KHR_texture_transform override
+        // 4. Reject negative or nonzero texCoord on textureInfo or KHR_texture_transform override
+        let negative_texcoord_info_glb = build_synthetic_glb(
+            r#"{
+                "name": "mat_neg_uv_info",
+                "pbrMetallicRoughness": {
+                    "baseColorTexture": {"index": 0, "texCoord": -1}
+                }
+            }"#,
+        );
+        assert!(matches!(
+            GlbAsset::from_slice(&negative_texcoord_info_glb),
+            Err(super::ModelError::UnsupportedTextureTransform { .. })
+        ));
+
         let nonzero_texcoord_info_glb = build_synthetic_glb(
             r#"{
                 "name": "mat_uv1_info",
@@ -331,7 +348,68 @@ mod tests {
             Err(super::ModelError::UnsupportedTextureTransform { .. })
         ));
 
-        // 5. Verify trainer180_cockpit.glb loads cleanly and applies its sub-rectangle UVs
+        // 5. Exact equality & zero-rotation regressions for large UV coordinates
+        let near_identity_scale_glb = build_synthetic_glb_with_uv(
+            r#"{
+                "name": "mat_near_identity_scale",
+                "pbrMetallicRoughness": {
+                    "baseColorTexture": {
+                        "index": 0,
+                        "extensions": {"KHR_texture_transform": {"scale": [1.0000005, 1.0]}}
+                    }
+                }
+            }"#,
+            [1_048_576.0, 0.0],
+        );
+        let near_scale_asset =
+            GlbAsset::from_slice(&near_identity_scale_glb).expect("near-identity scale should apply");
+        let near_scale_uv = near_scale_asset.meshes[0].primitives[0].vertices[1].uv;
+        assert!(
+            (near_scale_uv[0] - 1_048_576.5).abs() < 1e-6 && near_scale_uv[1].abs() < 1e-6,
+            "got {near_scale_uv:?}, expected [1048576.5, 0.0]"
+        );
+
+        let differing_near_identity_slots_glb = build_synthetic_glb(
+            r#"{
+                "name": "mat_differing_near_identity",
+                "pbrMetallicRoughness": {
+                    "baseColorTexture": {"index": 0}
+                },
+                "normalTexture": {
+                    "index": 0,
+                    "extensions": {"KHR_texture_transform": {"scale": [1.0000005, 1.0]}}
+                }
+            }"#,
+        );
+        assert!(
+            matches!(
+                GlbAsset::from_slice(&differing_near_identity_slots_glb),
+                Err(super::ModelError::UnsupportedTextureTransform { .. })
+            ),
+            "differing near-identity slot scales must be rejected"
+        );
+
+        let small_rot_glb = build_synthetic_glb_with_uv(
+            r#"{
+                "name": "mat_small_rotation",
+                "pbrMetallicRoughness": {
+                    "baseColorTexture": {
+                        "index": 0,
+                        "extensions": {"KHR_texture_transform": {"offset": [0.25, 0.0], "rotation": 1.0e-9}}
+                    }
+                }
+            }"#,
+            [500_000_000.0, 0.0],
+        );
+        let small_rot_asset =
+            GlbAsset::from_slice(&small_rot_glb).expect("small nonzero rotation should apply");
+        let small_rot_uv = small_rot_asset.meshes[0].primitives[0].vertices[1].uv;
+        assert!(
+            (small_rot_uv[0] - 500_000_000.0).abs() < 1e-6 && (small_rot_uv[1] - 0.5).abs() < 1e-6,
+            "got {small_rot_uv:?}, expected [500000000.0, 0.5]"
+        );
+
+        // 6. Verify trainer180_cockpit.glb loads cleanly and applies its sub-rectangle UVs
         let cockpit_candidates = [
             std::env::var("VFS_ASSETS_OUT")
                 .ok()
