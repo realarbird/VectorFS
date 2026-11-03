@@ -39,7 +39,7 @@ for p in (BLENDER_ROOT, TRAINER_DIR):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-from cockpit_placards import PixelCanvas, make_mapped_subrect_material  # noqa: E402
+from cockpit_placards import PixelCanvas  # noqa: E402
 from lib.vfs_axes import Vec3, normalize3, sub3  # noqa: E402
 from lib.vfs_export import export_glb, render_eevee_views  # noqa: E402
 from lib.vfs_scene import (  # noqa: E402
@@ -62,7 +62,25 @@ SIGN_RECTS: Dict[str, Tuple[int, int, int, int]] = {
     "fbo_fascia": (16, 312, 680, 412),
     "fuel_jet_a": (696, 312, 1008, 404),
     "fuel_100ll": (696, 412, 1008, 500),
+    "gate_1": (16, 424, 172, 500),
+    "gate_2": (184, 424, 340, 500),
+    "gate_3": (352, 424, 508, 500),
+    "gate_4": (520, 424, 676, 500),
 }
+
+TRIM_ATLAS_W = 1024
+TRIM_ATLAS_H = 1024
+
+TRIM_RECTS: Dict[str, Tuple[int, int, int, int]] = {
+    "roof_bronze": (16, 16, 1008, 248),
+    "stone_teton": (16, 264, 1008, 504),
+    "timber_cedar": (16, 520, 1008, 680),
+    "timber_glulam": (16, 696, 1008, 840),
+    "hangar_siding": (16, 856, 504, 1008),
+    "corten_fascia": (520, 856, 1008, 1008),
+}
+
+_CACHED_CANVAS: Dict[str, PixelCanvas] = {}
 
 
 def load_layout(toml_path: Optional[Path] = None) -> Dict[str, Any]:
@@ -73,6 +91,12 @@ def load_layout(toml_path: Optional[Path] = None) -> Dict[str, Any]:
 
 def generate_kjac_signage_image(out_dir: Path) -> bpy.types.Image:
     """Generate a deterministic 1024x512 vector-authored airfield sign & terminal fascia texture."""
+    png_path = out_dir / "kjac_signage.png"
+    if "signage" in _CACHED_CANVAS and png_path.exists():
+        img = bpy.data.images.load(str(png_path), check_existing=True)
+        img.colorspace_settings.name = "sRGB"
+        return img
+
     canvas = PixelCanvas(SIGN_ATLAS_W, SIGN_ATLAS_H, bg_rgb=(24, 26, 30))
     white = (246, 247, 249)
     black = (18, 20, 23)
@@ -123,18 +147,240 @@ def generate_kjac_signage_image(out_dir: Path) -> bpy.types.Image:
     canvas.draw_text("100LL AVGAS", (x0 + x1) * 0.5, y0 + 30.0, 24.0, red_faa, stroke_r=1.7)
     canvas.draw_text("NO SMOKING", (x0 + x1) * 0.5, y0 + 62.0, 18.0, black, stroke_r=1.4)
 
-    png_path = out_dir / "kjac_signage.png"
+    # 6. Terminal boarding gate portal signs: "GATE 1" .. "GATE 4"
+    for g_num in range(1, 5):
+        gx0, gy0, gx1, gy1 = SIGN_RECTS[f"gate_{g_num}"]
+        canvas.fill_rect(gx0, gy0, gx1, gy1, bronze_dark)
+        canvas.stroke_rect(gx0, gy0, gx1, gy1, gold_letter, t=2)
+        canvas.draw_text(f"GATE {g_num}", (gx0 + gx1) * 0.5, (gy0 + gy1) * 0.5, 26.0, gold_letter, stroke_r=1.8)
+
+    _CACHED_CANVAS["signage"] = canvas
     return canvas.save_to_blender_image("kjac_signage.png", png_path)
 
 
+def generate_kjac_trim_sheet_image(out_dir: Path) -> bpy.types.Image:
+    """Generate a deterministic 1024x1024 architectural trim sheet (`kjac_trim_sheet.png`).
+
+    Bands:
+      1. `roof_bronze`:   Dark architectural bronze standing-seam metal roof with 32 raised seam ribs & weather banding
+      2. `stone_teton`:   Grand Teton dry-stacked ashlar river-stone masonry courses with staggered mortar joints
+      3. `timber_cedar`:  Western red cedar tongue-and-groove horizontal plank siding with warm grain & V-grooves
+      4. `timber_glulam`: Laminated Douglas-fir glulam structural timber with glue-lamination courses
+      5. `hangar_siding`: Pre-engineered corrugated box-rib metal hangar wall panels & fastener lines
+      6. `corten_fascia`: Weathered Corten steel fascia plate with vertical weld seams & warm oxide patina
+    """
+    png_path = out_dir / "kjac_trim_sheet.png"
+    if "trim_sheet" in _CACHED_CANVAS and png_path.exists():
+        img = bpy.data.images.load(str(png_path), check_existing=True)
+        img.colorspace_settings.name = "sRGB"
+        return img
+
+    canvas = PixelCanvas(TRIM_ATLAS_W, TRIM_ATLAS_H, bg_rgb=(32, 30, 28))
+
+    # 1. `roof_bronze` standing-seam roof sheet (16, 16, 1008, 248)
+    rx0, ry0, rx1, ry1 = TRIM_RECTS["roof_bronze"]
+    canvas.fill_rect(rx0, ry0, rx1, ry1, (44, 41, 38))
+    # Subtle horizontal weather runoff bands
+    for wy in range(ry0, ry1, 12):
+        tone = 42 + ((wy * 7) % 6)
+        canvas.fill_rect(rx0, wy, rx1, min(ry1, wy + 6), (tone, tone - 3, tone - 5))
+    # 32 vertical standing-seam ribs with dark shadow trough and metallic highlight
+    seam_step = (rx1 - rx0) // 32
+    for s_idx in range(33):
+        sx = rx0 + s_idx * seam_step
+        canvas.fill_rect(max(rx0, sx - 3), ry0, sx, ry1, (24, 22, 20))
+        canvas.fill_rect(sx, ry0, min(rx1, sx + 3), ry1, (72, 67, 61))
+    # Horizontal snow-guard clamping bar across lower eave third
+    eave_y = ry0 + int((ry1 - ry0) * 0.78)
+    canvas.fill_rect(rx0, eave_y - 3, rx1, eave_y + 3, (64, 59, 54))
+
+    # 2. `stone_teton` dry-stacked ashlar masonry (16, 264, 1008, 504)
+    sx0, sy0, sx1, sy1 = TRIM_RECTS["stone_teton"]
+    mortar_rgb = (54, 52, 49)
+    canvas.fill_rect(sx0, sy0, sx1, sy1, mortar_rgb)
+    stone_palette = [
+        (98, 95, 89),
+        (86, 84, 80),
+        (110, 104, 95),
+        (78, 77, 74),
+        (104, 96, 86),
+        (91, 90, 86),
+    ]
+    courses = 8
+    course_h = (sy1 - sy0) // courses
+    for c_idx in range(courses):
+        cy0 = sy0 + c_idx * course_h + 2
+        cy1 = min(sy1 - 2, sy0 + (c_idx + 1) * course_h - 2)
+        bx = sx0 + 2
+        b_idx = 0
+        while bx < sx1 - 4:
+            bw = 54 + ((c_idx * 37 + b_idx * 53) % 68)
+            bx1 = min(sx1 - 2, bx + bw)
+            col_rgb = stone_palette[(c_idx * 5 + b_idx * 3) % len(stone_palette)]
+            canvas.fill_rect(bx, cy0, bx1 - 3, cy1, col_rgb)
+            # Subtle top chisel highlight & bottom shadow lip on each stone block
+            hi_rgb = (min(255, col_rgb[0] + 14), min(255, col_rgb[1] + 13), min(255, col_rgb[2] + 12))
+            sh_rgb = (max(0, col_rgb[0] - 16), max(0, col_rgb[1] - 16), max(0, col_rgb[2] - 15))
+            canvas.fill_rect(bx, cy0, bx1 - 3, min(cy1, cy0 + 3), hi_rgb)
+            canvas.fill_rect(bx, max(cy0, cy1 - 3), bx1 - 3, cy1, sh_rgb)
+            bx = bx1 + 2
+            b_idx += 1
+
+    # 3. `timber_cedar` tongue-and-groove horizontal plank siding (16, 520, 1008, 680)
+    tx0, ty0, tx1, ty1 = TRIM_RECTS["timber_cedar"]
+    canvas.fill_rect(tx0, ty0, tx1, ty1, (112, 73, 44))
+    plank_rows = 8
+    plank_h = (ty1 - ty0) // plank_rows
+    cedar_tones = [
+        (118, 76, 46),
+        (106, 68, 41),
+        (126, 82, 50),
+        (112, 72, 44),
+    ]
+    for p_idx in range(plank_rows):
+        py0 = ty0 + p_idx * plank_h
+        py1 = min(ty1, py0 + plank_h)
+        c_rgb = cedar_tones[p_idx % len(cedar_tones)]
+        canvas.fill_rect(tx0, py0 + 2, tx1, py1 - 2, c_rgb)
+        # V-groove shadow joint between planks
+        canvas.fill_rect(tx0, py0, tx1, min(ty1, py0 + 2), (58, 36, 22))
+        # Fine wood-grain streaks along plank
+        grain_y = py0 + plank_h // 2
+        canvas.fill_rect(tx0, grain_y, tx1, min(py1 - 2, grain_y + 2), (c_rgb[0] - 8, c_rgb[1] - 6, c_rgb[2] - 4))
+        # Staggered butt joint
+        joint_x = tx0 + 120 + ((p_idx * 230) % (tx1 - tx0 - 240))
+        canvas.fill_rect(joint_x, py0 + 2, joint_x + 2, py1 - 2, (64, 40, 24))
+
+    # 4. `timber_glulam` structural laminated Douglas-fir timber (16, 696, 1008, 840)
+    gx0, gy0, gx1, gy1 = TRIM_RECTS["timber_glulam"]
+    canvas.fill_rect(gx0, gy0, gx1, gy1, (138, 91, 55))
+    lam_rows = 12
+    lam_h = (gy1 - gy0) // lam_rows
+    for l_idx in range(lam_rows):
+        ly0 = gy0 + l_idx * lam_h
+        ly1 = min(gy1, ly0 + lam_h)
+        delta = ((l_idx * 11) % 13) - 6
+        lam_rgb = (138 + delta, 91 + delta // 2, 55 + delta // 3)
+        canvas.fill_rect(gx0, ly0 + 1, gx1, ly1 - 1, lam_rgb)
+        canvas.fill_rect(gx0, ly0, gx1, min(gy1, ly0 + 1), (92, 58, 34))
+
+    # 5. `hangar_siding` corrugated box-rib metal wall panels (16, 856, 504, 1008)
+    hx0, hy0, hx1, hy1 = TRIM_RECTS["hangar_siding"]
+    canvas.fill_rect(hx0, hy0, hx1, hy1, (102, 106, 112))
+    rib_step = 16
+    for rx in range(hx0, hx1 - 6, rib_step):
+        canvas.fill_rect(rx, hy0, rx + 4, hy1, (122, 127, 134))
+        canvas.fill_rect(rx + 4, hy0, rx + 7, hy1, (76, 80, 86))
+    for gy in (hy0 + 48, hy0 + 104):
+        canvas.fill_rect(hx0, gy, hx1, gy + 3, (82, 86, 92))
+
+    # 6. `corten_fascia` weathered Corten steel fascia plate (520, 856, 1008, 1008)
+    cx0, cy0, cx1, cy1 = TRIM_RECTS["corten_fascia"]
+    canvas.fill_rect(cx0, cy0, cx1, cy1, (64, 45, 38))
+    for py in range(cy0 + 6, cy1 - 6, 14):
+        patina = (72 + (py % 9), 49 + (py % 7), 40 + (py % 5))
+        canvas.fill_rect(cx0 + 4, py, cx1 - 4, min(cy1 - 4, py + 7), patina)
+    # Top and bottom drip-edge flanges + vertical plate seam
+    canvas.fill_rect(cx0, cy0, cx1, cy0 + 6, (88, 62, 50))
+    canvas.fill_rect(cx0, cy1 - 6, cx1, cy1, (38, 26, 22))
+    for seam_x in range(cx0 + 96, cx1 - 32, 112):
+        canvas.fill_rect(seam_x, cy0, seam_x + 3, cy1, (42, 29, 24))
+        canvas.fill_rect(seam_x + 3, cy0, seam_x + 5, cy1, (84, 58, 48))
+
+    _CACHED_CANVAS["trim_sheet"] = canvas
+    return canvas.save_to_blender_image("kjac_trim_sheet.png", png_path)
+
+
+_MATERIAL_UV_SUBRECT: Dict[str, Tuple[float, float, float, float]] = {}
+
+
+def make_direct_uv_subrect_material(
+    mat_name: str,
+    image: bpy.types.Image,
+    atlas_w: float,
+    atlas_h: float,
+    rect_top_down: Tuple[float, float, float, float],
+    roughness: float = 0.25,
+    metallic: float = 0.0,
+    emission_strength: float = 0.0,
+) -> bpy.types.Material:
+    """Create a Principled BSDF material whose UV subrect is baked directly into mesh TEXCOORD_0 UVs.
+
+    Connecting `UV -> ShaderNodeTexImage` directly without `ShaderNodeMapping` ensures Blender's
+    glTF 2.0 exporter writes standard materials without `KHR_texture_transform`, while native
+    `vfs-model` (and Blender EEVEE) samples the exact atlas band via vertex UVs.
+    """
+    mat = bpy.data.materials.new(name=mat_name)
+    mat.use_nodes = True
+    tree = mat.node_tree
+    nodes = tree.nodes
+    links = tree.links
+
+    bsdf = nodes.get("Principled BSDF")
+    if bsdf is None:
+        bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Roughness"].default_value = float(roughness)
+    bsdf.inputs["Metallic"].default_value = float(metallic)
+
+    uv_node = nodes.new("ShaderNodeTexCoord")
+    tex_node = nodes.new("ShaderNodeTexImage")
+    tex_node.image = image
+    tex_node.extension = "CLIP"
+
+    x0, y0, x1, y1 = rect_top_down
+    scale_u = (x1 - x0) / atlas_w
+    scale_v = (y1 - y0) / atlas_h
+    loc_u = x0 / atlas_w
+    loc_v = (atlas_h - y1) / atlas_h
+    _MATERIAL_UV_SUBRECT[mat.name] = (float(loc_u), float(loc_v), float(scale_u), float(scale_v))
+
+    links.new(uv_node.outputs["UV"], tex_node.inputs["Vector"])
+    links.new(tex_node.outputs["Color"], bsdf.inputs["Base Color"])
+
+    if emission_strength > 0.0:
+        if "Emission Color" in bsdf.inputs:
+            links.new(tex_node.outputs["Color"], bsdf.inputs["Emission Color"])
+        elif "Emission" in bsdf.inputs:
+            links.new(tex_node.outputs["Color"], bsdf.inputs["Emission"])
+        if "Emission Strength" in bsdf.inputs:
+            bsdf.inputs["Emission Strength"].default_value = float(emission_strength)
+
+    return mat
+
+
+def map_uvs_for_material(material: bpy.types.Material, norm_uvs: Sequence[UV2]) -> List[UV2]:
+    """Map normalized `[0, 1]^2` UVs into the material's baked atlas subrect if present."""
+    sub = _MATERIAL_UV_SUBRECT.get(material.name)
+    if sub is None:
+        return [(float(u), float(v)) for u, v in norm_uvs]
+    loc_u, loc_v, scale_u, scale_v = sub
+    return [(loc_u + float(u) * scale_u, loc_v + float(v) * scale_v) for u, v in norm_uvs]
+
+
 def build_kjac_materials(out_dir: Path) -> Dict[str, bpy.types.Material]:
+    _MATERIAL_UV_SUBRECT.clear()
+    trim_img = generate_kjac_trim_sheet_image(out_dir)
+
+    def trim_mat(key: str, roughness: float, metallic: float) -> bpy.types.Material:
+        r = TRIM_RECTS[key]
+        return make_direct_uv_subrect_material(
+            mat_name=key,
+            image=trim_img,
+            atlas_w=float(TRIM_ATLAS_W),
+            atlas_h=float(TRIM_ATLAS_H),
+            rect_top_down=(float(r[0]), float(r[1]), float(r[2]), float(r[3])),
+            roughness=roughness,
+            metallic=metallic,
+            emission_strength=0.0,
+        )
+
     mats: Dict[str, bpy.types.Material] = {
-        "timber_cedar": make_pbr_material("timber_cedar", "#6E472B", roughness=0.72, metallic=0.0),
-        "timber_glulam": make_pbr_material("timber_glulam", "#875936", roughness=0.64, metallic=0.0),
-        "stone_teton": make_pbr_material("stone_teton", "#5B5852", roughness=0.88, metallic=0.0),
-        "corten_fascia": make_pbr_material("corten_fascia", "#3D2B24", roughness=0.62, metallic=0.35),
-        "roof_bronze": make_pbr_material("roof_bronze", "#2A2826", roughness=0.54, metallic=0.45),
-        "hangar_siding": make_pbr_material("hangar_siding", "#64686E", roughness=0.58, metallic=0.42),
+        "timber_cedar": trim_mat("timber_cedar", roughness=0.72, metallic=0.0),
+        "timber_glulam": trim_mat("timber_glulam", roughness=0.64, metallic=0.0),
+        "stone_teton": trim_mat("stone_teton", roughness=0.88, metallic=0.0),
+        "corten_fascia": trim_mat("corten_fascia", roughness=0.62, metallic=0.35),
+        "roof_bronze": trim_mat("roof_bronze", roughness=0.50, metallic=0.48),
+        "hangar_siding": trim_mat("hangar_siding", roughness=0.56, metallic=0.42),
         "hangar_door_slate": make_pbr_material("hangar_door_slate", "#373B42", roughness=0.52, metallic=0.38),
         "mullion_dark": make_pbr_material("mullion_dark", "#1D2024", roughness=0.42, metallic=0.65),
         "curtain_glass": make_pbr_material(
@@ -212,7 +458,7 @@ def build_kjac_materials(out_dir: Path) -> Dict[str, bpy.types.Material]:
     sign_img = generate_kjac_signage_image(out_dir)
     for key, rect in SIGN_RECTS.items():
         em = 0.85 if key in ("hold_short_19_01", "twy_loc_dir_a1") else 0.18
-        mats[f"sign_{key}"] = make_mapped_subrect_material(
+        mats[f"sign_{key}"] = make_direct_uv_subrect_material(
             mat_name=f"mat_sign_{key}",
             image=sign_img,
             atlas_w=float(SIGN_ATLAS_W),
@@ -234,6 +480,40 @@ def transform_pt(pt: Vec3, offset: Vec3, yaw_deg: float) -> Vec3:
     rx = pt[0] * c - pt[2] * s
     rz = pt[0] * s + pt[2] * c
     return (rx + offset[0], pt[1] + offset[1], rz + offset[2])
+
+
+_BOX_FACE_LOOP_UVS: Tuple[UV2, ...] = (
+    # Face 0: (0, 3, 2, 1) -Z face
+    (0.0, 0.0),
+    (0.0, 1.0),
+    (1.0, 1.0),
+    (1.0, 0.0),
+    # Face 1: (4, 5, 6, 7) +Z face
+    (0.0, 0.0),
+    (1.0, 0.0),
+    (1.0, 1.0),
+    (0.0, 1.0),
+    # Face 2: (0, 1, 5, 4) -Y bottom face
+    (0.0, 0.0),
+    (1.0, 0.0),
+    (1.0, 1.0),
+    (0.0, 1.0),
+    # Face 3: (2, 3, 7, 6) +Y top face
+    (0.0, 0.0),
+    (1.0, 0.0),
+    (1.0, 1.0),
+    (0.0, 1.0),
+    # Face 4: (0, 4, 7, 3) -X face
+    (0.0, 0.0),
+    (1.0, 0.0),
+    (1.0, 1.0),
+    (0.0, 1.0),
+    # Face 5: (1, 2, 6, 5) +X face
+    (1.0, 0.0),
+    (1.0, 1.0),
+    (0.0, 1.0),
+    (0.0, 0.0),
+)
 
 
 def make_box(
@@ -267,17 +547,8 @@ def make_box(
         (0, 4, 7, 3),
         (1, 2, 6, 5),
     ]
-    uvs: List[UV2] = [
-        (0.0, 0.0),
-        (1.0, 0.0),
-        (1.0, 1.0),
-        (0.0, 1.0),
-        (0.0, 0.0),
-        (1.0, 0.0),
-        (1.0, 1.0),
-        (0.0, 1.0),
-    ]
-    return create_mesh_object(name, verts, faces, material, col, parent=parent, smooth=False, vert_uvs=uvs)
+    loop_uvs = map_uvs_for_material(material, _BOX_FACE_LOOP_UVS)
+    return create_mesh_object(name, verts, faces, material, col, parent=parent, smooth=False, loop_uvs=loop_uvs)
 
 
 def make_cylinder(
@@ -326,8 +597,9 @@ def make_cylinder(
             uvs.append((s / segments, float(row_idx)))
         rings.append(ring)
     verts = [pt for ring in rings for pt in ring]
-    faces = build_grid_faces(2, segments, closed_cols=True, cap_ends=cap_ends)
-    return create_mesh_object(name, verts, faces, material, col, parent=parent, smooth=True, vert_uvs=uvs)
+    faces = build_grid_faces(2, segments, closed_cols=True, flip=True, cap_ends=cap_ends)
+    mapped_uvs = map_uvs_for_material(material, uvs)
+    return create_mesh_object(name, verts, faces, material, col, parent=parent, smooth=True, vert_uvs=mapped_uvs)
 
 
 def make_sign_quad_plus_x(
@@ -342,7 +614,7 @@ def make_sign_quad_plus_x(
     offset: Vec3 = (0.0, 0.0, 0.0),
     yaw_deg: float = 0.0,
 ) -> bpy.types.Object:
-    """Create a +X-facing vertical sign/fascia quad with [0,1] UVs."""
+    """Create a +X-facing vertical sign/fascia quad with baked subrect UVs."""
     raw = [
         (x_pos, y0, z1),
         (x_pos, y0, z0),
@@ -351,7 +623,8 @@ def make_sign_quad_plus_x(
     ]
     verts = [transform_pt(v, offset, yaw_deg) for v in raw]
     uvs: List[UV2] = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
-    return create_mesh_object(name, verts, [(0, 1, 2, 3)], material, col, smooth=False, vert_uvs=uvs)
+    mapped_uvs = map_uvs_for_material(material, uvs)
+    return create_mesh_object(name, verts, [(0, 1, 2, 3)], material, col, smooth=False, vert_uvs=mapped_uvs)
 
 
 def build_kjac_terminal(
@@ -454,6 +727,30 @@ def build_kjac_terminal(
     make_box(f"{prefix}_roof_deck", (35.6, 0.55, 136.0), (0.0, 8.25, 0.0), mats["roof_bronze"], col, offset, yaw_deg)
     make_box(f"{prefix}_fascia_trim", (36.0, 0.68, 136.4), (0.0, 8.42, 0.0), mats["corten_fascia"], col, offset, yaw_deg)
 
+    # 3D standing-seam roof battens across the 136 m terminal roof deck & alpine snow-guard rails along both eaves
+    for r_idx in range(27):
+        rz = -65.0 + r_idx * 5.0
+        make_box(
+            f"{prefix}_roof_batten_{r_idx:02d}",
+            (35.2, 0.09, 0.16),
+            (0.0, 8.56, rz),
+            mats["corten_fascia"],
+            col,
+            offset,
+            yaw_deg,
+        )
+    for e_side, e_tag in ((-1.0, "land"), (1.0, "air")):
+        ex = e_side * 17.1
+        make_box(
+            f"{prefix}_snow_guard_rail_{e_tag}",
+            (0.10, 0.14, 134.0),
+            (ex, 8.66, 0.0),
+            mats["steel_galv"],
+            col,
+            offset,
+            yaw_deg,
+        )
+
     # Four apron floodlight luminaires mounted under the airside colonnade eave
     for fl_idx, fz in enumerate((-48.0, -16.0, 16.0, 48.0)):
         make_box(
@@ -466,14 +763,47 @@ def build_kjac_terminal(
             yaw_deg,
         )
 
-    # Raised central departure hall clerestory monitor (y = 8.5 .. 9.2 m)
+    # Raised central departure hall clerestory monitor (y = 8.5 .. 9.2 m) with skylight mullions
     make_box(f"{prefix}_clerestory_glass", (11.5, 0.65, 58.0), (1.0, 8.75, 0.0), mats["curtain_glass"], col, offset, yaw_deg)
     make_box(f"{prefix}_clerestory_roof", (13.2, 0.28, 60.0), (1.0, 9.06, 0.0), mats["roof_bronze"], col, offset, yaw_deg)
-
-    # Four timber-and-stone airside boarding gate vestibule portals (Gates 1..4)
-    for g_idx, gz in enumerate((-42.0, -14.0, 14.0, 42.0)):
+    for cm_idx in range(13):
+        cmz = -28.8 + cm_idx * 4.8
         make_box(
-            f"{prefix}_gate_portal_{g_idx + 1}",
+            f"{prefix}_clerestory_mullion_{cm_idx:02d}",
+            (13.0, 0.08, 0.14),
+            (1.0, 9.23, cmz),
+            mats["mullion_dark"],
+            col,
+            offset,
+            yaw_deg,
+        )
+
+    # Packaged rooftop HVAC mechanical units on acoustic isolation curbs (back-of-house roof zone)
+    for h_idx, hz in enumerate((-44.0, 0.0, 44.0)):
+        make_box(
+            f"{prefix}_hvac_curb_{h_idx}",
+            (3.6, 0.28, 4.8),
+            (-9.6, 8.66, hz),
+            mats["corten_fascia"],
+            col,
+            offset,
+            yaw_deg,
+        )
+        make_box(
+            f"{prefix}_hvac_unit_{h_idx}",
+            (3.2, 0.72, 4.2),
+            (-9.6, 9.16, hz),
+            mats["steel_galv"],
+            col,
+            offset,
+            yaw_deg,
+        )
+
+    # Four timber-and-stone airside boarding gate vestibule portals (Gates 1..4) with illuminated GATE signs
+    for g_idx, gz in enumerate((-42.0, -14.0, 14.0, 42.0)):
+        g_num = g_idx + 1
+        make_box(
+            f"{prefix}_gate_portal_{g_num}",
             (4.2, 4.2, 5.6),
             (15.2, 2.10, gz),
             mats["timber_cedar"],
@@ -482,10 +812,22 @@ def build_kjac_terminal(
             yaw_deg,
         )
         make_box(
-            f"{prefix}_gate_canopy_{g_idx + 1}",
+            f"{prefix}_gate_canopy_{g_num}",
             (5.4, 0.35, 6.4),
             (15.6, 4.35, gz),
             mats["corten_fascia"],
+            col,
+            offset,
+            yaw_deg,
+        )
+        make_sign_quad_plus_x(
+            f"{prefix}_gate_sign_{g_num}",
+            18.32,
+            4.20,
+            4.52,
+            gz - 1.10,
+            gz + 1.10,
+            mats[f"sign_gate_{g_num}"],
             col,
             offset,
             yaw_deg,
@@ -519,9 +861,39 @@ def build_kjac_fbo_hangar(
     make_box(f"{prefix}_wainscot", (30.4, 2.40, 44.0), (0.0, 1.20, 5.0), mats["timber_cedar"], col, offset, yaw_deg)
     make_box(f"{prefix}_hangar_body", (30.0, 9.80, 43.6), (0.0, 5.30, 5.0), mats["hangar_siding"], col, offset, yaw_deg)
 
-    # Gabled bronze roof (stepped ridge reaching 11.4 m)
+    # Gabled bronze roof (stepped ridge reaching 11.4 m) with standing-seam battens, skylights & snow guards
     make_box(f"{prefix}_roof_lower", (32.8, 0.55, 45.6), (0.0, 10.35, 5.0), mats["roof_bronze"], col, offset, yaw_deg)
     make_box(f"{prefix}_roof_ridge", (18.0, 0.65, 45.2), (0.0, 10.95, 5.0), mats["roof_bronze"], col, offset, yaw_deg)
+    for fb_idx in range(10):
+        fbz = -15.25 + fb_idx * 4.5
+        make_box(
+            f"{prefix}_roof_batten_{fb_idx:02d}",
+            (32.4, 0.08, 0.14),
+            (0.0, 10.66, fbz),
+            mats["corten_fascia"],
+            col,
+            offset,
+            yaw_deg,
+        )
+    for sk_side, sk_tag in ((-1.0, "w"), (1.0, "e")):
+        make_box(
+            f"{prefix}_roof_skylight_{sk_tag}",
+            (2.8, 0.08, 38.0),
+            (sk_side * 11.2, 10.66, 5.0),
+            mats["curtain_glass"],
+            col,
+            offset,
+            yaw_deg,
+        )
+    make_box(
+        f"{prefix}_eave_snow_guard",
+        (0.10, 0.14, 44.8),
+        (15.9, 10.70, 5.0),
+        mats["steel_galv"],
+        col,
+        offset,
+        yaw_deg,
+    )
 
     # 6-panel bifold hangar door facing +X (`x = +15.2 m`, `y = 0.2..8.2 m`, `z = -12..+22 m`)
     for d_idx in range(6):
@@ -545,10 +917,11 @@ def build_kjac_fbo_hangar(
             yaw_deg,
         )
 
-    # South FBO pilot operations lounge wing (z = -28 .. -16 m)
+    # South FBO pilot operations lounge wing (z = -28 .. -16 m) with rooftop HVAC package unit
     make_box(f"{prefix}_lounge_body", (22.0, 5.20, 12.5), (3.5, 2.60, -21.5), mats["timber_cedar"], col, offset, yaw_deg)
     make_box(f"{prefix}_lounge_glass", (20.4, 3.80, 11.2), (4.6, 2.40, -21.5), mats["curtain_glass"], col, offset, yaw_deg)
     make_box(f"{prefix}_lounge_roof", (24.5, 0.48, 14.0), (3.8, 5.40, -21.5), mats["corten_fascia"], col, offset, yaw_deg)
+    make_box(f"{prefix}_lounge_hvac", (2.6, 0.68, 3.2), (-2.0, 5.98, -21.5), mats["steel_galv"], col, offset, yaw_deg)
 
     # FBO fascia sign above hangar door ("JACKSON HOLE AVIATION")
     make_sign_quad_plus_x(
@@ -589,6 +962,27 @@ def build_kjac_t_hangars(
     make_box(f"{prefix}_wainscot", (17.2, 1.40, 71.2), (0.0, 0.85, 0.0), mats["timber_cedar"], col, offset, yaw_deg)
     make_box(f"{prefix}_walls", (16.8, 4.60, 70.8), (0.0, 2.60, 0.0), mats["hangar_siding"], col, offset, yaw_deg)
     make_box(f"{prefix}_roof", (18.0, 0.45, 72.0), (0.0, 5.12, 0.0), mats["roof_bronze"], col, offset, yaw_deg)
+    for tr_idx in range(13):
+        trz = -34.8 + tr_idx * 5.8
+        make_box(
+            f"{prefix}_roof_batten_{tr_idx:02d}",
+            (17.6, 0.07, 0.12),
+            (0.0, 5.38, trz),
+            mats["corten_fascia"],
+            col,
+            offset,
+            yaw_deg,
+        )
+    for cup_idx, cup_z in enumerate((-23.2, 0.0, 23.2)):
+        make_box(
+            f"{prefix}_ridge_cupola_{cup_idx}",
+            (1.40, 0.42, 1.80),
+            (0.0, 5.55, cup_z),
+            mats["corten_fascia"],
+            col,
+            offset,
+            yaw_deg,
+        )
 
     for bay in range(6):
         bz = -29.0 + bay * 11.6
@@ -612,10 +1006,34 @@ def build_kjac_tower_arff(
     include_joint: bool = True,
 ) -> None:
     """Build 3-bay ARFF fire station + timber-and-stone airfield beacon tower (24 x 38 m, height 17.5 m)."""
-    # 3-bay ARFF apparatus hall (y = 0..6.4 m)
+    # 3-bay ARFF apparatus hall (y = 0..6.4 m) with standing-seam roof battens & exhaust stacks
     make_box(f"{prefix}_plinth", (22.0, 0.35, 36.0), (0.0, 0.175, 0.0), mats["stone_teton"], col, offset, yaw_deg)
     make_box(f"{prefix}_station_body", (20.0, 5.80, 28.0), (0.0, 3.05, -3.5), mats["timber_cedar"], col, offset, yaw_deg)
     make_box(f"{prefix}_station_roof", (21.6, 0.48, 29.6), (0.0, 6.16, -3.5), mats["roof_bronze"], col, offset, yaw_deg)
+    for ab_idx in range(7):
+        abz = -16.5 + ab_idx * 4.3
+        make_box(
+            f"{prefix}_roof_batten_{ab_idx}",
+            (21.2, 0.07, 0.12),
+            (0.0, 6.43, abz),
+            mats["corten_fascia"],
+            col,
+            offset,
+            yaw_deg,
+        )
+    for ex_idx, ex_z in enumerate((-9.5, 1.5)):
+        make_cylinder(
+            f"{prefix}_exhaust_stack_{ex_idx}",
+            (-4.5, 6.40, ex_z),
+            (-4.5, 7.15, ex_z),
+            0.22,
+            0.20,
+            10,
+            mats["steel_galv"],
+            col,
+            offset,
+            yaw_deg,
+        )
 
     for bay, bz in enumerate((-11.5, -3.5, 4.5)):
         make_box(
@@ -637,10 +1055,29 @@ def build_kjac_tower_arff(
             yaw_deg,
         )
 
-    # Timber & stone observation / aerodrome beacon tower on north end (`z = +13.0 m`)
+    # Timber & stone observation / aerodrome beacon tower on north end (`z = +13.0 m`) with catwalk guardrails
     make_box(f"{prefix}_tower_base", (6.8, 5.50, 6.8), (2.0, 2.75, 13.0), mats["stone_teton"], col, offset, yaw_deg)
     make_box(f"{prefix}_tower_shaft", (5.6, 6.80, 5.6), (2.0, 8.90, 13.0), mats["timber_glulam"], col, offset, yaw_deg)
     make_box(f"{prefix}_tower_catwalk", (7.8, 0.35, 7.8), (2.0, 12.40, 13.0), mats["corten_fascia"], col, offset, yaw_deg)
+    for rail_side, r_tag in ((-3.75, "s"), (3.75, "n")):
+        make_box(
+            f"{prefix}_catwalk_rail_z_{r_tag}",
+            (7.6, 0.08, 0.08),
+            (2.0, 13.45, 13.0 + rail_side),
+            mats["steel_galv"],
+            col,
+            offset,
+            yaw_deg,
+        )
+        make_box(
+            f"{prefix}_catwalk_rail_x_{r_tag}",
+            (0.08, 0.08, 7.6),
+            (2.0 + rail_side, 13.45, 13.0),
+            mats["steel_galv"],
+            col,
+            offset,
+            yaw_deg,
+        )
     make_box(f"{prefix}_tower_cab_glass", (6.2, 2.80, 6.2), (2.0, 13.95, 13.0), mats["curtain_glass"], col, offset, yaw_deg)
     make_box(f"{prefix}_tower_roof", (7.4, 0.42, 7.4), (2.0, 15.55, 13.0), mats["roof_bronze"], col, offset, yaw_deg)
     make_cylinder(

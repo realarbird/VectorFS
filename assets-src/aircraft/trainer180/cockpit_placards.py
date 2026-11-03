@@ -50,7 +50,8 @@ PLACARD_ATLAS_W = 1024
 PLACARD_ATLAS_H = 512
 
 PLACARD_RECTS: Dict[str, Tuple[int, int, int, int]] = {
-    "tail_number": (16, 16, 304, 96),
+    "tail_number": (16, 16, 200, 96),
+    "yoke_emblem": (208, 16, 308, 96),
     "limitations": (320, 16, 992, 112),
     "subpanel_switches": (16, 128, 992, 200),
     "subpanel_breakers": (16, 212, 992, 280),
@@ -321,11 +322,24 @@ def generate_cockpit_placards_image(out_dir: Path) -> bpy.types.Image:
     plate_dark = (18, 20, 24)
     border_rule = (86, 94, 108)
 
-    # 1. Tail-number placard (16, 16, 304, 96)
+    # 1. Tail-number placard (16, 16, 200, 96)
     x0, y0, x1, y1 = PLACARD_RECTS["tail_number"]
     canvas.fill_rect(x0, y0, x1, y1, plate_dark)
     canvas.stroke_rect(x0, y0, x1, y1, border_rule, t=2)
-    canvas.draw_text("N180VF", (x0 + x1) * 0.5, (y0 + y1) * 0.5, 32.0, ink_white, stroke_r=1.8)
+    canvas.draw_text("N180VF", (x0 + x1) * 0.5, (y0 + y1) * 0.5, 28.0, ink_white, stroke_r=1.7)
+
+    # 1b. Yoke hub winged crest emblem (208, 16, 308, 96)
+    x0, y0, x1, y1 = PLACARD_RECTS["yoke_emblem"]
+    canvas.fill_rect(x0, y0, x1, y1, (14, 16, 20))
+    canvas.stroke_rect(x0 + 3, y0 + 3, x1 - 3, y1 - 3, ink_amber, t=2)
+    cx_e = (x0 + x1) * 0.5
+    # Stylized swept wings flanking center shield
+    for side in (-1.0, 1.0):
+        canvas.draw_segment(cx_e + side * 10.0, y0 + 26.0, cx_e + side * 40.0, y0 + 18.0, ink_amber, 1.6)
+        canvas.draw_segment(cx_e + side * 12.0, y0 + 33.0, cx_e + side * 34.0, y0 + 27.0, ink_muted, 1.3)
+        canvas.draw_segment(cx_e + side * 14.0, y0 + 40.0, cx_e + side * 26.0, y0 + 36.0, ink_muted, 1.2)
+    canvas.draw_text("VFS", cx_e, y0 + 28.0, 14.0, ink_white, stroke_r=1.3)
+    canvas.draw_text("TRAINER 180", cx_e, y0 + 58.0, 10.0, ink_amber, stroke_r=1.0)
 
     # 2. Operating limitations placard (320, 16, 992, 112)
     x0, y0, x1, y1 = PLACARD_RECTS["limitations"]
