@@ -152,30 +152,10 @@ mod tests {
             );
             return;
         };
-        let (width, height) = (1280, 720);
-        let Ok(mut capture) = Capture::new(width, height) else {
-            eprintln!("Skipping trainer180 KJAC capture test: no headless GPU adapter available");
-            return;
-        };
 
         let asset = Arc::new(GlbAsset::load_from_path(&glb_path).expect("parse trainer180_exterior.glb"));
 
-        capture.add_reference_ground();
-        let view_layout = capture.renderer_mut().view_layout().clone();
-        let model_pass = AircraftModelPass::from_asset(capture.gpu(), &view_layout, asset);
-        assert!(model_pass.draw_count() > 10);
-        let controller = model_pass.controller();
-        capture.renderer_mut().add_pass(Box::new(model_pass));
-
-        // KJAC (Jackson Hole, WY) Runway 19 coordinates on ReferenceGround (WGS84 height 0.0 m).
-        let lat = 43.6073 * DEG;
-        let lon = -110.7377 * DEG;
-        let heading = 195.0 * DEG;
-        let ground_pitch = 4.2 * DEG;
-        let pose = BodyTransform::from_geodetic(lat, lon, 1.35, heading, ground_pitch, 0.0);
-        controller.set_pose(pose);
-
-        // Deflect control surfaces so articulation is visibly exercised in the capture.
+        // Deflect control surfaces on CPU first so articulation is always verified even on software adapters.
         let mut joints = JointValues::new();
         joints.set(JointName::FlapLeft, 12.0 * DEG as f32);
         joints.set(JointName::FlapRight, 12.0 * DEG as f32);
@@ -191,6 +171,36 @@ mod tests {
         joints.set(JointName::GearRight, 0.012);
         joints.set(JointName::Yoke, 15.0 * DEG as f32);
         joints.set_yoke_pitch_offset(-0.025);
+        let evaluated = asset.evaluate_node_matrices(&joints);
+        assert_eq!(evaluated.len(), asset.nodes.len());
+
+        let (width, height) = (1280, 720);
+        let Ok(mut capture) = Capture::new(width, height) else {
+            eprintln!("Skipping trainer180 KJAC capture test: no headless GPU adapter available");
+            return;
+        };
+        if capture.gpu().adapter.get_info().device_type == wgpu::DeviceType::Cpu {
+            eprintln!(
+                "Skipping trainer180 KJAC GPU capture on software adapter ({}): CPU GLB and joint checks passed",
+                capture.adapter()
+            );
+            return;
+        }
+
+        capture.add_reference_ground();
+        let view_layout = capture.renderer_mut().view_layout().clone();
+        let model_pass = AircraftModelPass::from_asset(capture.gpu(), &view_layout, asset);
+        assert!(model_pass.draw_count() > 10);
+        let controller = model_pass.controller();
+        capture.renderer_mut().add_pass(Box::new(model_pass));
+
+        // KJAC (Jackson Hole, WY) Runway 19 coordinates on ReferenceGround (WGS84 height 0.0 m).
+        let lat = 43.6073 * DEG;
+        let lon = -110.7377 * DEG;
+        let heading = 195.0 * DEG;
+        let ground_pitch = 4.2 * DEG;
+        let pose = BodyTransform::from_geodetic(lat, lon, 1.35, heading, ground_pitch, 0.0);
+        controller.set_pose(pose);
         controller.set_joints(joints);
 
         let [_north, _east, down] = ned_basis(lat, lon).map(DVec3::from_array);

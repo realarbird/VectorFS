@@ -442,7 +442,10 @@ pub fn draw_transponder_lcd(
         Affine::IDENTITY,
         palette::LED_AMBER,
         None,
-        &Line::new((start_x + digit_w * 0.08, rect.y1 - h * 0.14), (start_x + digit_w * 0.92, rect.y1 - h * 0.14)),
+        &Line::new(
+            (start_x + digit_w * 0.08, rect.y1 - h * 0.14),
+            (start_x + digit_w * 0.92, rect.y1 - h * 0.14),
+        ),
     );
 
     if avionics.xpdr_mode == XpdrMode::Alt {

@@ -911,7 +911,15 @@ pub fn draw_vsi(scene: &mut Scene, fonts: &mut AvionicsFonts, rect: Rect, readin
 
     // Shared "20" label at 3 o'clock between the +2,000 and -2,000 FPM stops
     let pt20 = polar_cw(c, r * 0.58, 90.0);
-    fonts.draw_mid_bold(scene, "20", pt20.x, pt20.y, (r * 0.13) as f32, palette::DIAL_WHITE, TextAlign::Center);
+    fonts.draw_mid_bold(
+        scene,
+        "20",
+        pt20.x,
+        pt20.y,
+        (r * 0.13) as f32,
+        palette::DIAL_WHITE,
+        TextAlign::Center,
+    );
 
     fonts.draw_mid_bold(
         scene,

@@ -647,7 +647,83 @@ mod tests {
     use super::*;
 
     #[test]
+    fn pause_menu_scene_encodes_without_a_gpu_across_resolutions() {
+        let mut fonts = UiFonts::new();
+        let mut menu = PauseMenu::new();
+        let mut scene = Scene::new();
+        let summary = SampleFlightSummary::default();
+        for (width, height, scale) in
+            [(1920, 1080, 1.0), (1280, 720, 1.0), (1024, 768, 1.0), (2560, 1440, 2.0), (3440, 1440, 1.0)]
+        {
+            menu.set_scale_factor(scale);
+            menu.build_scene(&mut scene, &mut fonts, &summary, width, height);
+            assert!(!scene.encoding().is_empty(), "empty pause menu at {width}x{height}/{scale}");
+            assert!(scene.encoding().n_paths > 7, "pause menu controls were not encoded");
+            assert!(!scene.encoding().resources.glyph_runs.is_empty(), "pause menu text missing");
+        }
+        menu.visible = false;
+        menu.build_scene(&mut scene, &mut fonts, &summary, 1920, 1080);
+        assert!(scene.encoding().is_empty(), "hidden pause menu must leave the world unobstructed");
+    }
+
+    #[test]
+    fn all_product_screens_encode_without_a_gpu() {
+        let mut fonts = UiFonts::new();
+        let mut scene = Scene::new();
+
+        // 1. In-Flight toolbar + POH Kneeboard
+        let mut in_flight = InFlightHud::new();
+        in_flight.kneeboard_open = true;
+        in_flight.build_scene(&mut scene, &mut fonts, 1920, 1080);
+        assert!(!scene.encoding().is_empty(), "empty in-flight scene");
+        assert!(scene.encoding().n_paths > 6, "in-flight toolbar/kneeboard paths missing");
+        assert!(!scene.encoding().resources.glyph_runs.is_empty(), "in-flight text missing");
+        in_flight.kneeboard_open = false;
+        in_flight.set_pointer_idle(true);
+        in_flight.build_scene(&mut scene, &mut fonts, 1920, 1080);
+        assert!(scene.encoding().is_empty(), "idle in-flight screen must clear scene");
+
+        // 2. World-Map Flight Planner
+        let mut world_map = WorldMapPlanner::new();
+        world_map.build_scene(&mut scene, &mut fonts, 1920, 1080);
+        assert!(!scene.encoding().is_empty(), "empty world-map planner scene");
+        assert!(scene.encoding().n_paths > 12, "world-map planner chart/sheet paths missing");
+        assert!(!scene.encoding().resources.glyph_runs.is_empty(), "world-map planner text missing");
+
+        // 3. Hangar & Home
+        let mut hangar = HangarHome::new();
+        hangar.build_scene(&mut scene, &mut fonts, 1920, 1080);
+        assert!(!scene.encoding().is_empty(), "empty hangar-home scene");
+        assert!(scene.encoding().n_paths > 10, "hangar-home dispatch card paths missing");
+        assert!(!scene.encoding().resources.glyph_runs.is_empty(), "hangar-home text missing");
+
+        // 4. Controls & Calibration
+        let mut controls = ControlsCalibration::new();
+        controls.build_scene(&mut scene, &mut fonts, 1920, 1080);
+        assert!(!scene.encoding().is_empty(), "empty controls-calibration scene");
+        assert!(scene.encoding().n_paths > 10, "controls-calibration curve/binding paths missing");
+        assert!(!scene.encoding().resources.glyph_runs.is_empty(), "controls-calibration text missing");
+    }
+
+    fn hardware_capture_available() -> Result<bool> {
+        let capture = Capture::new(16, 16)?;
+        if capture.gpu().adapter.get_info().device_type == wgpu::DeviceType::Cpu {
+            eprintln!(
+                "Skipping only Vello GPU capture on {}: software DX12/Vello compute can terminate \
+                 the process with STATUS_ACCESS_VIOLATION; CPU scene, layout, fonts \
+                 and input tests still run. See docs/rendering.md#checks.",
+                capture.adapter(),
+            );
+            return Ok(false);
+        }
+        Ok(true)
+    }
+
+    #[test]
     fn offscreen_capture_renders_pause_menu_overlay() -> Result<()> {
+        if !hardware_capture_available()? {
+            return Ok(());
+        }
         let out_dir =
             std::env::var("VFS_ASSETS_OUT").map(PathBuf::from).unwrap_or_else(|_| std::env::temp_dir());
         let png_path = out_dir.join("ui-captures").join("02-pause-menu-live.png");
@@ -728,6 +804,9 @@ mod tests {
 
     #[test]
     fn offscreen_capture_renders_in_flight_hangar_world_map_and_controls() -> Result<()> {
+        if !hardware_capture_available()? {
+            return Ok(());
+        }
         let out_dir =
             std::env::var("VFS_ASSETS_OUT").map(PathBuf::from).unwrap_or_else(|_| std::env::temp_dir());
         let ui_dir = out_dir.join("ui-captures");
