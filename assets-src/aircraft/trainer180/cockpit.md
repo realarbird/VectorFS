@@ -11,7 +11,8 @@ This document specifies every interactive control, steam gauge, avionics unit, a
   - Priming and vapor suppression use an **electric auxiliary fuel pump** (`fuel.aux_pump: bool`) paired with the vernier **mixture** control (`engine.mixture`). There is **no manual primer** and **no carburetor heat**.
   - Induction icing protection uses an **automatic spring-loaded alternate induction air door** downstream of the air filter; opening illuminates/trips the magnetic `ALT AIR` panel indicator (`telemetry.alt_air_open: bool`).
   - Pitot-static icing/blockage backup includes electric `elec.pitot_heat: bool` and a manual push-pull **alternate static source valve** (`pitot_static.alt_static: bool`) vented inside the unpressurized cabin.
-- **Fuel System:** Two integral metal wing tanks (`28.0 US gal` total = `26.5 US gal` / `72.121 kg` usable + `1.5 US gal` / `4.082 kg` unusable per wing; `53.0 US gal` / `144.242 kg` total usable), feeding a **3-position pedestal rotary selector** (`fuel.selector`: `"left"`, `"both"`, `"right"`) and a **separate push-pull firewall fuel shutoff valve** (`fuel.shutoff: bool`, `true` = open/pushed in, `false` = shut off/pulled out).
+- **Fuel System:** Two integral metal wing tanks feeding a **3-position pedestal rotary selector** (`fuel.selector`: `"left"`, `"both"`, `"right"`) and a **separate push-pull firewall fuel shutoff valve** (`fuel.shutoff: bool`, `true` = open/pushed in, `false` = shut off/pulled out).
+  - **M1 vs M3 fuel mass boundary:** M1 parity strictly retains `TRAINER.fuelCapacity = 144.0 kg`. The per-tank `28.0 US gal` breakdown (`26.5 US gal` / `72.121 kg` usable + `1.5 US gal` / `4.082 kg` unusable per wing = `144.242 kg` total usable) is an explicit **M3 aircraft-definition refinement** and never enters M1 parity traces.
 
 ### 1.2 Coordinate System & Cockpit Spatial Zones
 
@@ -56,20 +57,20 @@ The M0 exterior node `yoke` (`[0.72, 0.30, -0.27]`, roll around `+X`) is preserv
 
 | glTF Node Name | Position `[x, y, z]` (m) | Motion Type | Axis (Model) | Physical Travel | Detents / Return | Domain & Target Channel | Type & Range |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `yoke_column_left` | `[0.84, 0.25, -0.27]` | `yoke_pitch` (translate) | `[1, 0, 0]` | `-0.11 .. +0.11 m` (`-0.11` aft = `+1.0` nose-up) | Continuous | `controls.elevator` | `f64 [-1.0, 1.0]` |
-| `yoke` | `[0.72, 0.25, -0.27]` | `yoke_roll` (rotate, child of `yoke_column_left`) | `[1, 0, 0]` | `-1.0472 .. +1.0472 rad` (`±60°`, `+1.0` right roll) | Continuous | `controls.aileron` | `f64 [-1.0, 1.0]` |
-| `yoke_column_right` | `[0.84, 0.25, +0.27]` | `yoke_pitch` (linked follower) | `[1, 0, 0]` | `-0.11 .. +0.11 m` | Linked to `controls.elevator` | `controls.elevator` | `f64 [-1.0, 1.0]` |
-| `yoke_right` | `[0.72, 0.25, +0.27]` | `yoke_roll` (linked follower) | `[1, 0, 0]` | `-1.0472 .. +1.0472 rad` (`±60°`) | Linked to `controls.aileron` | `controls.aileron` | `f64 [-1.0, 1.0]` |
-| `sw_yoke_trim_left` | `[0.69, 0.31, -0.36]` | `rocker_momentary` (3-pos) | `[0, 0, 1]` | `-0.14 .. +0.14 rad` (`±8°`) | Spring-center (`0.18 /s` trim rate) | `controls.trim` | `f64 [-1.0, 1.0]` |
-| `btn_yoke_ap_disc` | `[0.69, 0.32, -0.34]` | `momentary` (push) | `[1, 0, 0]` | `0.0 .. +0.004 m` | Spring-out; sets `false` | `autopilot.enabled` | `bool` |
-| `pedal_rudder_left` | `[1.06, -0.21, -0.35]` | `pedal` (translate) | `[1, 0, 0]` | `-0.075 .. +0.075 m` (aft when right pedal fwd) | Coupled opposite to right | `controls.rudder` | `f64 [-1.0, 1.0]` |
-| `pedal_rudder_right` | `[1.06, -0.21, -0.19]` | `pedal` (translate) | `[1, 0, 0]` | `-0.075 .. +0.075 m` (`+0.075` fwd = `+1.0` right yaw) | Coupled opposite to left | `controls.rudder` | `f64 [-1.0, 1.0]` |
+| `yoke_column_left` | `[0.84, 0.165, -0.27]` | `yoke_pitch` (translate) | `[1, 0, 0]` | `-0.11 .. +0.11 m` (`-0.11` aft = `+1.0` nose-up) | Continuous | `controls.elevator` | `f64 [-1.0, 1.0]` |
+| `yoke` | `[0.72, 0.165, -0.27]` | `yoke_roll` (rotate, child of `yoke_column_left`) | `[1, 0, 0]` | `-1.0472 .. +1.0472 rad` (`±60°`, `+1.0` right roll) | Continuous | `controls.aileron` | `f64 [-1.0, 1.0]` |
+| `yoke_column_right` | `[0.84, 0.165, +0.27]` | `yoke_pitch` (linked follower) | `[1, 0, 0]` | `-0.11 .. +0.11 m` | Linked to `controls.elevator` | `controls.elevator` | `f64 [-1.0, 1.0]` |
+| `yoke_right` | `[0.72, 0.165, +0.27]` | `yoke_roll` (linked follower) | `[1, 0, 0]` | `-1.0472 .. +1.0472 rad` (`±60°`) | Linked to `controls.aileron` | `controls.aileron` | `f64 [-1.0, 1.0]` |
+| `sw_yoke_trim_left` | `[0.69, 0.235, -0.365]` | `rocker_momentary` (3-pos rate) | `[0, 0, 1]` | `-0.1396 .. +0.1396 rad` (`±8°` switch pose) | `input_mode = "rate"` (`0.18 /s`); release returns switch pose to `0.0 rad` without resetting accumulated `controls.trim` | `controls.trim` | `f64 [-1.0, 1.0]` |
+| `btn_yoke_ap_disc` | `[0.69, 0.248, -0.345]` | `momentary` (push) | `[1, 0, 0]` | `0.0 .. +0.004 m` | Spring-out; sets `false` | `autopilot.enabled` | `bool` |
+| `pedal_rudder_left` | `[1.06, -0.21, -0.35]` | `pedal` (linked follower) | `[1, 0, 0]` | `-0.075 .. +0.075 m` (`linked_scale = -1.0` of right pedal) | Single inversion via `linked_scale = -1.0` | `controls.rudder` | `f64 [-1.0, 1.0]` |
+| `pedal_rudder_right` | `[1.06, -0.21, -0.19]` | `pedal` (primary translate) | `[1, 0, 0]` | `-0.075 .. +0.075 m` (`+0.075` fwd = `+1.0` right yaw) | Primary rudder drag input | `controls.rudder` | `f64 [-1.0, 1.0]` |
 | `pedal_brake_left` | `[1.06, -0.13, -0.35]` | `pedal_tilt` (rotate, child of `pedal_rudder_left`) | `[0, 0, 1]` | `0.0 .. -0.3840 rad` (`0 .. 22°` fwd tilt) | Spring-return `0.0` | `controls.brake_left` | `f64 [0.0, 1.0]` |
 | `pedal_brake_right` | `[1.06, -0.13, -0.19]` | `pedal_tilt` (rotate, child of `pedal_rudder_right`) | `[0, 0, 1]` | `0.0 .. -0.3840 rad` (`0 .. 22°` fwd tilt) | Spring-return `0.0` | `controls.brake_right` | `f64 [0.0, 1.0]` |
-| `pedal_copilot_left` | `[1.06, -0.21, +0.19]` | `pedal` (linked follower) | `[1, 0, 0]` | `-0.075 .. +0.075 m` | Linked to `controls.rudder` | `controls.rudder` | `f64 [-1.0, 1.0]` |
-| `pedal_copilot_right` | `[1.06, -0.21, +0.35]` | `pedal` (linked follower) | `[1, 0, 0]` | `-0.075 .. +0.075 m` | Linked to `controls.rudder` | `controls.rudder` | `f64 [-1.0, 1.0]` |
+| `pedal_copilot_left` | `[1.06, -0.21, +0.19]` | `pedal` (linked follower) | `[1, 0, 0]` | `-0.075 .. +0.075 m` (`linked_scale = -1.0` of right pedal) | Single inversion via `linked_scale = -1.0` | `controls.rudder` | `f64 [-1.0, 1.0]` |
+| `pedal_copilot_right` | `[1.06, -0.21, +0.35]` | `pedal` (linked follower) | `[1, 0, 0]` | `-0.075 .. +0.075 m` (`linked_scale = +1.0` of right pedal) | Linked to `pedal_rudder_right` | `controls.rudder` | `f64 [-1.0, 1.0]` |
 | `wheel_elevator_trim` | `[0.84, -0.06, -0.04]` | `rotary_continuous` (wheel) | `[0, 0, 1]` | `-21.9911 .. +21.9911 rad` (`±3.5` turns) | Continuous (`0.0` = takeoff mark) | `controls.trim` | `f64 [-1.0, 1.0]` |
-| `lever_flaps` | `[0.94, 0.07, +0.13]` | `lever` (continuous + detents) | `[0, 0, 1]` | `0.0 .. +0.6283 rad` (`0 .. 36°` down) | M1 parity detents: `[0.0, 0.333333, 1.0]` (`0°, 10°, 30°`); `20°` (`0.666667`) is an explicit M3 optional gate | `controls.flaps` | `f64 [0.0, 1.0]` |
+| `lever_flaps` | `[0.94, 0.07, +0.13]` | `lever` (continuous + detents) | `[0, 0, 1]` | `0.0 .. +0.6283 rad` (`0 .. 36°` down) | M1 parity detents: `[0.0, 0.3333333333333333, 1.0]` (`0°, 10°, 30°`); `20°` (`0.6666666666666666`) is an explicit M3 optional gate | `controls.flaps` | `f64 [0.0, 1.0]` |
 | `handle_parking_brake` | `[0.93, 0.03, -0.18]` | `push_pull` (pull & twist `90°`) | `[-1, 0, 0]` | `0.0 .. +0.045 m` | 2 detents: `false` (in), `true` (out); M3 bool outside the 8 M1 `Controls` fields | `sim_system` / `brakes.parking` | `bool` |
 
 ### 2.2 Powerplant, Mixture, Ignition & Pitot-Static Backup
@@ -146,11 +147,11 @@ The M0 exterior node `yoke` (`[0.72, 0.30, -0.27]`, roll around `+X`) is preserv
 | `btn_audio_nav1` | `[0.96, 0.455, +0.085]` | `toggle` (pushbutton) | `[1, 0, 0]` | `0.0 .. +0.002 m` | Ident audio monitor | `avionics` / `avionics.audio_nav1_id` | `bool` |
 | `btn_audio_mkr` | `[0.96, 0.455, +0.125]` | `toggle` (pushbutton) | `[1, 0, 0]` | `0.0 .. +0.002 m` | Marker beacon audio | `avionics` / `avionics.audio_mkr` | `bool` |
 | `knob_com1_vol` | `[0.96, 0.405, +0.035]` | `rotary_continuous` | `[-1, 0, 0]` | `0.0 .. +4.7124 rad` | `0.0` clicks COM1 off | `avionics` / `avionics.com1_volume` | `f64 [0.0, 1.0]` |
-| `knob_com1_mhz` | `[0.96, 0.340, +0.038]` | `rotary_encoder` (outer) | `[-1, 0, 0]` | Endless | `±1000 kHz` (`118_000..=136_975`; 25-kHz spacing only, not 8.33-kHz) | `avionics` / `avionics.com1_stby_khz` | `u32 (kHz)` |
-| `knob_com1_khz` | `[0.95, 0.340, +0.038]` | `rotary_encoder` (inner) | `[-1, 0, 0]` | Endless | `±25 kHz` (integer `kHz` represents 25-kHz US VHF channels only) | `avionics` / `avionics.com1_stby_khz` | `u32 (kHz)` |
+| `knob_com1_mhz` | `[0.96, 0.340, +0.038]` | `rotary_encoder` (outer) | `[-1, 0, 0]` | Endless | `input_mode = "freq_mhz"`: wraps whole MHz `118..=136` without altering `.kHz` fraction (`carry = false`) | `avionics` / `avionics.com1_stby_khz` | `u32 (kHz)` |
+| `knob_com1_khz` | `[0.95, 0.340, +0.038]` | `rotary_encoder` (inner) | `[-1, 0, 0]` | Endless | `input_mode = "freq_khz"`: wraps `.000..=.975` in `25 kHz` steps within current MHz (`carry = false`, 25-kHz US VHF only) | `avionics` / `avionics.com1_stby_khz` | `u32 (kHz)` |
 | `btn_com1_flip` | `[0.96, 0.395, +0.062]` | `momentary` | `[1, 0, 0]` | `0.0 .. +0.002 m` | Swaps COM1 active/standby | `avionics` / `avionics.com1_swap` | `impulse` |
-| `knob_nav1_mhz` | `[0.96, 0.340, +0.038]` | `rotary_encoder` (pushed mode or lower dual knob `[0.96, 0.315, +0.038]`) | `[-1, 0, 0]` | Endless | `±1000 kHz` (`108_000..=117_950`) | `avionics` / `avionics.nav1_stby_khz` | `u32 (kHz)` |
-| `knob_nav1_khz` | `[0.95, 0.315, +0.038]` | `rotary_encoder` (inner) | `[-1, 0, 0]` | Endless | `±50 kHz` | `avionics` / `avionics.nav1_stby_khz` | `u32 (kHz)` |
+| `knob_nav1_mhz` | `[0.96, 0.315, +0.038]` | `rotary_encoder` (lower outer) | `[-1, 0, 0]` | Endless | `input_mode = "freq_mhz"`: wraps whole MHz `108..=117` without altering `.kHz` fraction (`carry = false`) | `avionics` / `avionics.nav1_stby_khz` | `u32 (kHz)` |
+| `knob_nav1_khz` | `[0.95, 0.315, +0.038]` | `rotary_encoder` (lower inner) | `[-1, 0, 0]` | Endless | `input_mode = "freq_khz"`: wraps `.000..=.950` in `50 kHz` steps within current MHz (`carry = false`) | `avionics` / `avionics.nav1_stby_khz` | `u32 (kHz)` |
 | `btn_nav1_flip` | `[0.96, 0.365, +0.062]` | `momentary` | `[1, 0, 0]` | `0.0 .. +0.002 m` | Swaps NAV1 active/standby | `avionics` / `avionics.nav1_swap` | `impulse` |
 | `btn_gps_cdi` | `[0.96, 0.305, +0.085]` | `momentary` | `[1, 0, 0]` | `0.0 .. +0.002 m` | Toggles `["gps", "vloc"]` | `avionics` / `nav.cdi_source` | `enum` |
 | `btn_gps_direct` | `[0.96, 0.355, +0.185]` | `momentary` | `[1, 0, 0]` | `0.0 .. +0.002 m` | Opens Direct-To waypoint | `avionics` / `avionics.gps_direct_to` | `impulse` |
@@ -159,8 +160,8 @@ The M0 exterior node `yoke` (`[0.72, 0.30, -0.27]`, roll around `+X`) is preserv
 | `knob_xpdr_mode` | `[0.96, 0.250, +0.038]` | `rotary_detent` (4-pos) | `[-1, 0, 0]` | `0.0, 0.5236, 1.0472, 1.5708 rad` | `["off", "stby", "on", "alt"]` | `avionics` / `avionics.xpdr_mode` | `enum` |
 | `btn_xpdr_ident` | `[0.96, 0.258, +0.064]` | `momentary` | `[1, 0, 0]` | `0.0 .. +0.002 m` | 18 s IDENT pulse | `avionics` / `avionics.xpdr_ident` | `bool` |
 | `btn_xpdr_vfr` | `[0.96, 0.258, +0.182]` | `momentary` | `[1, 0, 0]` | `0.0 .. +0.002 m` | Sets squawk `1200` | `avionics` / `avionics.xpdr_vfr` | `impulse` |
-| `knob_xpdr_code_outer` | `[0.96, 0.242, +0.162]` | `rotary_encoder` | `[-1, 0, 0]` | Endless | Cycles active octal digit `0..3` | `avionics` / `avionics.xpdr_cursor` | `u8 [0, 3]` |
-| `knob_xpdr_code_inner` | `[0.95, 0.242, +0.162]` | `rotary_encoder` | `[-1, 0, 0]` | Endless | Increments octal digit `0..7` (`0..=0o7777`) | `avionics` / `avionics.xpdr_code` | `u16 (octal)` |
+| `knob_xpdr_code_outer` | `[0.96, 0.242, +0.162]` | `rotary_encoder` | `[-1, 0, 0]` | Endless | Cycles active octal digit `0..3` (MSB `0` to LSB `3`) | `avionics` / `avionics.xpdr_cursor` | `u8 [0, 3]` |
+| `knob_xpdr_code_inner` | `[0.95, 0.242, +0.162]` | `rotary_encoder` | `[-1, 0, 0]` | Endless | `input_mode = "octal_digit"` (`cursor_channel = "avionics.xpdr_cursor"`, `radix = 8`, `carry = false`): wraps selected octal digit `0..7` in place | `avionics` / `avionics.xpdr_code` | `u16 (octal)` |
 | `btn_ap_engage` | `[0.96, 0.175, +0.036]` | `momentary` (toggle action) | `[1, 0, 0]` | `0.0 .. +0.002 m` | Toggles AP master | `autopilot` / `autopilot.enabled` | `bool` |
 | `btn_ap_hdg` | `[0.96, 0.175, +0.062]` | `momentary` (toggle action) | `[1, 0, 0]` | `0.0 .. +0.002 m` | Toggles heading hold | `autopilot` / `autopilot.heading_hold` | `bool` |
 | `btn_ap_alt` | `[0.96, 0.175, +0.088]` | `momentary` (mode action) | `[1, 0, 0]` | `0.0 .. +0.002 m` | Toggles `"altitude"` vs `"off"` | `autopilot` / `autopilot.vertical_mode` | `enum` |
@@ -288,11 +289,16 @@ Every interactive cockpit control is keyed by its exact glTF node name under `[n
 | `fine_step` | Optional | `f64` | Fine vernier / inner-ring increment (e.g., `0.005` on `plunger_mixture` scroll wheel) |
 | `detents` | Optional | `Array` of `f64` or `String` | Snap values for gated levers, rotary switches, or enum states |
 | `detent_angles` | For `"enum"` / uneven gates | `Array` of `f64` (`rad` or `m`) | Exact physical pose per entry in `detents` (must have equal length) |
-| `spring_return` | Optional | Matching `value_type` | Value restored immediately when mouse button / hardware button is released (e.g., `"start" -> "both"`) |
+| `spring_from` | Optional | Matching `value_type` (or array) | State(s) from which release triggers `spring_return` (e.g., `"start"` on ignition, `"test"` on annunciator). When omitted alongside `spring_return`, release always returns to `spring_return` |
+| `spring_return` | Optional | Matching `value_type` | Value restored immediately on pointer/button release when `spring_from` matches (or unconditionally when `spring_from` is omitted) |
+| `input_mode` | Optional (`"direct"`) | `"direct"`, `"rate"`, `"freq_mhz"`, `"freq_khz"`, `"octal_digit"` | Channel update semantics: `"rate"` integrates `rate_per_sec` while held and returns physical switch pose to `spring_center_pose` on release without resetting channel value; `"freq_mhz"` / `"freq_khz"` wrap whole-MHz or sub-MHz kHz component without carry; `"octal_digit"` wraps the base-8 digit indexed by `cursor_channel` without carry |
+| `rate_per_sec` | For `input_mode = "rate"` | `f64` | Signed rate magnitude integrated per second while held (`sw_yoke_trim_left` = `0.18`) |
+| `spring_center_pose` | For `input_mode = "rate"` | `f64` (`rad` or `m`) | Rest physical pose restored when momentary rate switch is released (`0.0`) |
+| `cursor_channel` | For `input_mode = "octal_digit"` | `String` | Companion cursor channel selecting which digit `0..3` (MSB..LSB) to wrap mod `radix` |
 | `guarded` | Optional (`false`) | `bool` | Requires two-step interaction or explicit confirmation click (e.g., `sw_elt_remote`, `pull_fuel_shutoff`) |
-| `gesture` | Yes | `"drag_vertical"`, `"drag_horizontal"`, `"drag_fore_aft"`, `"wheel_or_drag"`, `"click_toggle"`, `"click_cycle"`, `"click_momentary"`, `"yoke_2d"`, `"follower"` | Mouse/pointer interaction grammar in 3D cockpit raycast mode |
-| `linked_from` | For `"follower"` | `String` (primary node name) | Mirrors or scales another node (e.g., copilot yoke/pedals) without registering a duplicate input writer |
-| `linked_scale` | Optional (`1.0`) | `f64` | Multiplier applied to `linked_from` displacement (e.g., `-1.0` for opposite rudder pedal) |
+| `gesture` | Yes | `"drag_vertical"`, `"drag_horizontal"`, `"drag_fore_aft"`, `"wheel_or_drag"`, `"hold_rocker"`, `"click_toggle"`, `"click_cycle"`, `"click_momentary"`, `"yoke_2d"`, `"follower"` | Mouse/pointer interaction grammar in 3D cockpit raycast mode |
+| `linked_from` | For `"follower"` | `String` (primary node name) | Evaluates physical pose directly from leader node (`follower_pose = linked_scale * leader_pose`) without registering a duplicate input writer |
+| `linked_scale` | Optional (`1.0`) | `f64` | Multiplier applied to `linked_from` physical pose (e.g., `-1.0` for opposite rudder pedal; follower `travel` keeps the same sign convention as leader `travel` so no double-inversion occurs) |
 | `sound_event` | Optional | `String` | `vfs-audio` cockpit Foley cue (`"rocker_click"`, `"breaker_snap"`, `"flap_gate"`, `"key_detent"`, `"vernier_slide"`) |
 
 ### 4.3 Bake-Time Validation Gates (`vfs-bake`)
@@ -300,7 +306,8 @@ Every interactive cockpit control is keyed by its exact glTF node name under `[n
 1. Every key in `[nodes]` must exist in the compiled cockpit `.glb` node tree.
 2. Every node with `motion != "none"` must have `|norm(axis) - 1.0| < 1e-6` and identity glTF rest rotation `[0, 0, 0, 1]`.
 3. If `detents` and `detent_angles` are both present, their lengths must match (`>= 2`).
-4. If `spring_return` is present on an `"enum"` node, both the spring-active state and `spring_return` target must belong to `detents`.
+4. If `spring_return` is present on an `"enum"` node, `spring_return` (and `spring_from`, which is required on multi-latch enum switches) must belong to `detents`.
 5. Any node with `domain = "sim_system"` must use `unit` in `["norm", "rad", "m", "m/s", "Pa", "K", "kg", "bool", "enum"]` — non-SI aviation display units (`"ft"`, `"kt"`, `"inHg"`, `"gal"`, `"degF"`) are rejected at bake time.
+6. Every `"follower"` node with `linked_scale < 0` must keep the same `travel` sign ordering as its `linked_from` leader so `follower_pose = linked_scale * leader_pose` never double-inverts.
 
 See [`interaction_map.toml`](interaction_map.toml) for the complete Trainer 180 draft instance.
