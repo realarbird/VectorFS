@@ -1,5 +1,5 @@
-//! The streamed world the window shows: Terrarium elevation with Jackson Hole's runways patched
-//! in, published to the terrain renderer and the simulation.
+//! The streamed world the window shows: Terrarium elevation with the chosen airport's runways
+//! patched in, published to the terrain renderer and the simulation.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -25,20 +25,38 @@ pub struct World {
     pub elevation_pending: usize,
 }
 
+/// An airport from the table by ICAO code or name.
+pub fn airport(query: &str) -> Result<Airport> {
+    find_airport(query).with_context(|| format!("{query} is not in the airport table"))
+}
+
 impl World {
-    pub fn new() -> Result<Self> {
+    /// The world around `airport`, with its runways patched into the surface.
+    pub fn new(airport: Airport) -> Result<Self> {
         let geoid_path = assets().join("geoid-egm96-15.pgm");
         let geoid =
             Geoid::parse_pgm(&std::fs::read(&geoid_path).with_context(|| geoid_path.display().to_string())?)?;
         let mut surface = SurfaceSnapshot::new(Arc::new(geoid));
-        let airport = find_airport("KJAC").context("KJAC is missing from the airport table")?;
-        for runway in &airport.runways {
-            surface.patch_runway(runway)?;
-        }
+        surface.set_runways(&airport.runways)?;
         let cache = std::env::var_os("VFS_CACHE").map(PathBuf::from);
         let stream = ElevationStream::new(surface, cache);
         let link = TerrainLink::new(stream.terrain());
         Ok(Self { stream, link, airport, elevation_pending: usize::MAX })
+    }
+
+    /// Moves the world to `airport`: its runways replace the old ones on the same stream, and
+    /// tiles already loaded stay.
+    pub fn set_airport(&mut self, airport: Airport) -> Result<()> {
+        self.stream.set_airport(&airport)?;
+        self.airport = airport;
+        Ok(())
+    }
+
+    /// The runway a flight starts on when none is named: runway 19 at Jackson Hole, else the
+    /// airport's first.
+    pub fn default_runway(&self) -> String {
+        let runways = &self.airport.runways;
+        runways.iter().find(|r| r.id == "19").or(runways.first()).map(|r| r.id.clone()).unwrap_or_default()
     }
 
     pub fn terrain(&self) -> Arc<WorldTerrain> {

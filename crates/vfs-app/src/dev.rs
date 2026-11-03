@@ -33,8 +33,10 @@ const CSV_HEADER: &str = "time_s,utc,latitude_deg,longitude_deg,altitude_msl_m,a
 /// What the overlay asks of the window this frame.
 pub enum Request {
     Sim(Command),
-    /// Starts a new flight three miles out on final to `runway` at the current airport.
+    /// Starts a new flight three miles out on final to `runway` at `airport`, moving the world
+    /// there if it is elsewhere.
     Restart {
+        airport: String,
         runway: String,
         weather: Weather,
     },
@@ -143,6 +145,9 @@ pub struct DevOverlay {
     autopilot: AutopilotCommand,
     /// Simulation sequence when the overlay last sent an autopilot command.
     autopilot_sent: u64,
+    /// Every airport in the table, and the one and runway chosen for the next restart.
+    airports: Vec<Airport>,
+    airport: String,
     runway: String,
     folder: String,
     replay_path: String,
@@ -162,7 +167,7 @@ impl DevOverlay {
         gpu: &Gpu,
         format: wgpu::TextureFormat,
         weather: Weather,
-        runway: &str,
+        start: (&str, &str),
     ) -> (Self, DevPass) {
         let ctx = egui::Context::default();
         let max_texture = gpu.device.limits().max_texture_dimension_2d as usize;
@@ -174,7 +179,7 @@ impl DevOverlay {
             None,
             Some(max_texture),
         );
-        Self::with(ctx, Some(state), egui::Vec2::ZERO, gpu, format, weather, runway)
+        Self::with(ctx, Some(state), egui::Vec2::ZERO, gpu, format, weather, start)
     }
 
     /// An overlay with no window, filling a `width` by `height` capture.
@@ -183,13 +188,13 @@ impl DevOverlay {
         gpu: &Gpu,
         format: wgpu::TextureFormat,
         weather: Weather,
-        runway: &str,
+        start: (&str, &str),
     ) -> (Self, DevPass) {
         let screen = egui::vec2(width as f32, height as f32);
         let ctx = egui::Context::default();
         // A capture has no clock, so sections open and close at once.
         ctx.all_styles_mut(|style| style.animation_time = 0.0);
-        Self::with(ctx, None, screen, gpu, format, weather, runway)
+        Self::with(ctx, None, screen, gpu, format, weather, start)
     }
 
     fn with(
@@ -199,7 +204,7 @@ impl DevOverlay {
         gpu: &Gpu,
         format: wgpu::TextureFormat,
         weather: Weather,
-        runway: &str,
+        start: (&str, &str),
     ) -> (Self, DevPass) {
         let painted = Arc::new(Mutex::new(Painted::default()));
         let renderer = egui_wgpu::Renderer::new(&gpu.device, format, RendererOptions::default());
@@ -217,7 +222,9 @@ impl DevOverlay {
             weather,
             autopilot: AutopilotCommand::default(),
             autopilot_sent: 0,
-            runway: runway.to_owned(),
+            airports: vfs_world::airports::airports(),
+            airport: start.0.to_owned(),
+            runway: start.1.to_owned(),
             folder: folder.display().to_string(),
             replay_path: String::new(),
             metar: None,
@@ -238,6 +245,11 @@ impl DevOverlay {
     /// Whether the pointer is over the overlay, so the camera should leave it alone.
     pub fn wants_pointer(&self) -> bool {
         self.open && self.ctx.egui_wants_pointer_input()
+    }
+
+    /// Shows a message from the window, such as why a request failed.
+    pub fn report(&mut self, message: String) {
+        self.message = message;
     }
 
     /// Starts afresh after a new flight: its autopilot is off and its history is new.
@@ -405,15 +417,35 @@ impl DevOverlay {
 
     fn start(&mut self, ui: &mut egui::Ui, view: &View, requests: &mut Vec<Request>) {
         self.section("Start").show(ui, |ui| {
-            ui.label(format!("{}, {}", view.airport.icao, view.airport.name));
+            let before = self.airport.clone();
+            ui.horizontal_wrapped(|ui| {
+                ui.label("Airport");
+                for airport in &self.airports {
+                    ui.selectable_value(&mut self.airport, airport.icao.clone(), airport.icao.as_str());
+                }
+            });
+            let Some(chosen) = self.airports.iter().find(|a| a.icao == self.airport) else { return };
+            if self.airport != before {
+                self.runway = chosen.runways.first().map(|r| r.id.clone()).unwrap_or_default();
+            }
+            ui.label(&chosen.name);
             ui.horizontal_wrapped(|ui| {
                 ui.label("Runway");
-                for runway in &view.airport.runways {
+                for runway in &chosen.runways {
                     ui.selectable_value(&mut self.runway, runway.id.clone(), runway.id.as_str());
                 }
             });
-            if ui.button("Restart three miles out").clicked() {
-                requests.push(Request::Restart { runway: self.runway.clone(), weather: self.weather });
+            let label = if chosen.icao == view.airport.icao {
+                "Restart three miles out"
+            } else {
+                "Fly there, three miles out"
+            };
+            if ui.button(label).clicked() {
+                requests.push(Request::Restart {
+                    airport: self.airport.clone(),
+                    runway: self.runway.clone(),
+                    weather: self.weather,
+                });
             }
         });
     }
