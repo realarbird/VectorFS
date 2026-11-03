@@ -1,0 +1,377 @@
+{
+  "schemaVersion": 1,
+  "runtime": {
+    "node": "26.7.0",
+    "v8": "14.6.202.34-node.28",
+    "platform": "darwin",
+    "arch": "arm64"
+  },
+  "baselineCommit": "e5dd2c4c45501fa2f0850b2694cb620e99f67312",
+  "sourceHashes": {
+    "src/physics/aerodynamics.ts": "a46a29b24f17b101b481f2862d3101d0670606b920c6f5297a0d092740d1a9d7",
+    "src/physics/aircraft.ts": "c6468d39d1d510c80a34f15d70049734fe790a98d2f0d58df5dbeb0ca24f23f3",
+    "src/physics/atmosphere.ts": "77d68653b19d84dc3048ee908546c5c9c2829d88f0b788eff7f09e8fd93b4365",
+    "src/physics/dynamics.ts": "c998e7aeb2024c4e30c0d5d5148b75865c0dd4934590a9c6c04c794c673ea7b4",
+    "src/physics/geodesy.ts": "b71c4c8a2cd2fdbd1e418736cfb41c9d156a85c3262b790dd7de094ea6f7f5ef",
+    "src/physics/integrator.ts": "f643604e055bda4cd1b69877448591a9b602eff65a71cc33f093ee5fd82a590b",
+    "src/physics/math.ts": "5fedfa8a572d321bbcb6f819b50c419a309eccad5c27836ad75a6f1517cbf040",
+    "src/physics/sensors.ts": "4fc7d46fbcf503835f2158961adddeb5a7c5140e0da445c22b929ca8f89d6539",
+    "src/physics/terrain.ts": "da91a46da41e8055e56bcf98e49e17425c246e5c188f27c040da0961823d8952",
+    "src/physics/trim.ts": "23eccdc273a52bece0fb19f3282976e51c40b6a6b91b7da23c75aaf336701cb7",
+    "src/physics/types.ts": "de265e7caf9c2b2a823ac0401bcf80acfc9f21734b9c2801bac8af327bd27900",
+    "src/simulation/autopilot.ts": "4fd250b2e32f858fe2619d63e7fa65557348713eb989a9d016877b3e91f8e68c",
+    "src/simulation/engine.ts": "984a4f574a9b97fa8c7af9a262a47efe535fe89ad2120bfab3fb0ea0cec8b1de",
+    "src/simulation/protocol.ts": "773867fb76d3f2045cefbb70b009aab7066a56c1580245352da3c1b215df104d",
+    "src/simulation/validation.ts": "9fba4515b4398d372626fe8412a5a845334ba88cad44a01d9e0d8c0f454d2e62",
+    "src/simulation/worker.ts": "5646afddf199500199a98d8bac4af4a6c773af55514457ee645eb322c25585cb",
+    "src/world/airportData.ts": "405e1fa3492f59c7fb9f0e86d8214df4ae85125ad5ea21a6434eec4a94370315",
+    "src/world/airports.ts": "fcb0ff97975858c1942b17449afce9e0941e184a48ba5c0f66e435a4ba2531f9",
+    "src/world/metar.ts": "28b6765e40c89eb5e3e23bbe79c127ba677921e3b1d5063e03c3713e1a1a14c0",
+    "src/world/terrain.ts": "0a62c129bee7ee38396d01c568a729f7c8e37c78840a0aab149d47c413707e91",
+    "tests/acceptance/support/harness.ts": "7ccd281a25d0225d51d1522e231dd04c524fa8bcd717af2e85f88ff01d20df19",
+    "tests/acceptance/support/pilot.ts": "08b161d608cc2dd17d3343036830df7fdc721af49c76fd5e506a770489bb9fc6",
+    "tests/acceptance/support/reference-c172s.ts": "542223a74513d893975a153a935a0b21ba10db047d108044df1fa12ea2c704d7",
+    "tests/acceptance/support/scenarios.ts": "ce71cd89d3ac37bcc2a1557f9c64c497d7431123c3e0a8e140cbc41b9c54ade0"
+  },
+  "generatorHashes": {
+    "record.ts": "93334f7088d4765588104cea140dcbc436927a9ff1267a25e57c4f1ac4aedb57",
+    "encoding.ts": "efa2e1ed50d5858340a7f874c97cdb7ca0e2b0e3b563cc5547e665ef005b3b56",
+    "png.ts": "2bdf037b86e7e584f5cb47315ed185f607e4c07168d53b553c971b2bc68aae3f",
+    "terrain.ts": "bac654665f123a9848d3b9a223acc0a2c3525b27e5639e88562025de94052949"
+  },
+  "toleranceSha256": "0f43a2f8b3eae4a65bfaca381d9672dd2876ccd429ea8942bd12142eef306008",
+  "f64": "ieee754-binary64-big-endian-hex",
+  "sampling": "Every tick for first 120, every 10 thereafter, plus discrete changes/final; control changes retain source tick",
+  "scope": "TS oracle parity, not flight-test validation",
+  "terrainManifestSha256": "f285f330facd9d3c69b5bd32aba91dc0690a814963e77441940bca205a913b9a",
+  "toleranceFreezeCommit": "c6db946",
+  "totalOracleBytes": 19884762,
+  "cases": [
+    {
+      "id": "math-and-validation",
+      "file": "cases/math-and-validation.jsonl.gz",
+      "sha256": "76d106329c4f1587a3f7bee093babee553584827de3dfc58c581d92705c222cd",
+      "decodedSha256": "a0a383f402814f5ef099bce7c4b0189205570ee4563f1244924d49385936e5b8",
+      "bytes": 4960,
+      "rows": 301
+    },
+    {
+      "id": "analytic-derivatives",
+      "file": "cases/analytic-derivatives.jsonl.gz",
+      "sha256": "fe3b3b146db20303c6ac50fdd4ab5c9d45e4541f9b1c8d95e2ddede3491028a4",
+      "decodedSha256": "28ec3a166c602a5eab72453f9aadfe58e5703285787c3902424d3a03dfb0fbfc",
+      "bytes": 167863,
+      "rows": 241
+    },
+    {
+      "id": "analytic-takeoff",
+      "file": "cases/analytic-takeoff.jsonl.gz",
+      "sha256": "377f50abbbb88b3f26624f307d93bce797076300fb4b828479547b1c28383cd8",
+      "decodedSha256": "ae4614a2d1175abdbaffe31ff51ff0974c537fe9d168645ce768301603954e18",
+      "bytes": 310500,
+      "rows": 3750,
+      "ticks": 4396
+    },
+    {
+      "id": "analytic-landing",
+      "file": "cases/analytic-landing.jsonl.gz",
+      "sha256": "371a5776e6f323bbaaf9a8fc7297b7b03adea3973de783c10869aed9a475ebc8",
+      "decodedSha256": "6b40813a80f2fbdd5d9a720e8157712603e089e35a2e900970deff504d46a4e0",
+      "bytes": 179216,
+      "rows": 2168,
+      "ticks": 2195
+    },
+    {
+      "id": "analytic-climb-0",
+      "file": "cases/analytic-climb-0.jsonl.gz",
+      "sha256": "bf1067070f0684e700682485573cabb362857aecd0b3de0dec2859bd29963c58",
+      "decodedSha256": "407fb50fd826ca0e259fb4b21dad5b9f73c1f1f064bb9e6b8b4796b1cdeeaa63",
+      "bytes": 409358,
+      "rows": 6051,
+      "ticks": 5400
+    },
+    {
+      "id": "analytic-climb-8000",
+      "file": "cases/analytic-climb-8000.jsonl.gz",
+      "sha256": "c2947eb7d597609e657ee8c396f4d0c9c1b5170101c3d802a2f0e32cbfb4d726",
+      "decodedSha256": "352cf9f0fa08a92233ca1d7481106266a8347c773410416fe387a2e83afa597c",
+      "bytes": 405860,
+      "rows": 6051,
+      "ticks": 5400
+    },
+    {
+      "id": "analytic-cruise-2700",
+      "file": "cases/analytic-cruise-2700.jsonl.gz",
+      "sha256": "17e95f91d5d8ea9c113deccc18861f026157b65d8dc01b8c74fcc5e39c6c9cc4",
+      "decodedSha256": "7e1894d344810ac46a1b3995b1d00996d616080ed5a3469409f0c133c3b1531d",
+      "bytes": 356043,
+      "rows": 1552,
+      "ticks": 14400
+    },
+    {
+      "id": "analytic-cruise-2500",
+      "file": "cases/analytic-cruise-2500.jsonl.gz",
+      "sha256": "fa832a14dab113ad2fd24f737e538ea3ea6522b17050e732da1c456689cad5bd",
+      "decodedSha256": "aa3b43d2612c942df5b30f46600a77e5ccca9a6006221f54b27ea252afba3659",
+      "bytes": 355886,
+      "rows": 1552,
+      "ticks": 14400
+    },
+    {
+      "id": "analytic-glide",
+      "file": "cases/analytic-glide.jsonl.gz",
+      "sha256": "9a88ccb0921a49b864a77f2af6ea50dd5c49e1dd3b70d907d699207384c694ea",
+      "decodedSha256": "d8050f83084552d226521cafb4cb5eccf1a567454f2e8bb8f4a25d8f22f133e5",
+      "bytes": 715748,
+      "rows": 11991,
+      "ticks": 10800
+    },
+    {
+      "id": "analytic-stall-clean",
+      "file": "cases/analytic-stall-clean.jsonl.gz",
+      "sha256": "7738c45917e19a12f5b7d32244d25098b028accedc92c9bebd37a5efa47bb799",
+      "decodedSha256": "03c1d1cb807967577fe89772fd3be49726fceed84a4a26a262bd73924697ba2b",
+      "bytes": 235512,
+      "rows": 2926,
+      "ticks": 2559
+    },
+    {
+      "id": "analytic-stall-flaps",
+      "file": "cases/analytic-stall-flaps.jsonl.gz",
+      "sha256": "34361cabb4ca61cdd5c0c6576d21e66efd97800e041eb454d06adaff368f4e9c",
+      "decodedSha256": "acec6e0b902d2e24bee9c601ee2d25df752b96f1af5e904af98d63fed95175a0",
+      "bytes": 227190,
+      "rows": 2687,
+      "ticks": 2341
+    },
+    {
+      "id": "analytic-autopilot",
+      "file": "cases/analytic-autopilot.jsonl.gz",
+      "sha256": "b9c08d814108693fb19d8e44704acd78ae76d28146235a8ddf627e3bbc6462bb",
+      "decodedSha256": "c4b781b19eebf9b0204ae6a307ee031cde0efc36f1e32b6c6a059c697b069ebb",
+      "bytes": 612813,
+      "rows": 13310,
+      "ticks": 12000
+    },
+    {
+      "id": "lifecycle-replay",
+      "file": "cases/lifecycle-replay.jsonl.gz",
+      "sha256": "0aec146e1c9bccba81b2ba8bc2d51f16241325e23bb2b30ee1e4642a443805b1",
+      "decodedSha256": "cf36ae76b45c6c847ee8c1d45f315b0d5f1654e308bfc06e189c1a8ccab7e6bf",
+      "bytes": 2618,
+      "rows": 2
+    },
+    {
+      "id": "kjac-derivatives",
+      "file": "cases/kjac-derivatives.jsonl.gz",
+      "sha256": "7c0d2c1ea33620bc059f347c3fbde10052dd2571095e01040d1f230c98989a4a",
+      "decodedSha256": "7ba91e2f56e9aaab54dc21dd247c75739a25f089aa4332beef19855d96bc79c7",
+      "bytes": 167960,
+      "rows": 241
+    },
+    {
+      "id": "kjac-takeoff",
+      "file": "cases/kjac-takeoff.jsonl.gz",
+      "sha256": "b118c1e4d5babe1c9ffde205f5ae472e6d73e9e33eec7a61c2020b8e67ce2b0e",
+      "decodedSha256": "8ed3b3a468dc137bce11e88a9fe6bd51fff6dd7dd0cf81331524b3a70254025d",
+      "bytes": 419382,
+      "rows": 5527,
+      "ticks": 6005
+    },
+    {
+      "id": "kjac-landing",
+      "file": "cases/kjac-landing.jsonl.gz",
+      "sha256": "651ff5a5be2513e74b9540d53a17294c47044f7cf68fb87f94d253ab5f584ce3",
+      "decodedSha256": "97c864780d54ebb7f45484922f3334a53efeb7b9461cb3d1797dfa4da6a9ae1a",
+      "bytes": 189209,
+      "rows": 2304,
+      "ticks": 2350
+    },
+    {
+      "id": "kjac-climb-0",
+      "file": "cases/kjac-climb-0.jsonl.gz",
+      "sha256": "734849a22b4d8944dbc2c4a328d59d73980ec103f46cf599b635346168a47564",
+      "decodedSha256": "1422d0b8bee5119d5ffa58e75d39cad88732e2e2cf94d2888e296a05f4dc1739",
+      "bytes": 408356,
+      "rows": 6051,
+      "ticks": 5400
+    },
+    {
+      "id": "kjac-climb-8000",
+      "file": "cases/kjac-climb-8000.jsonl.gz",
+      "sha256": "542e54100fb476ec51e696ef4ed3944dae2ce4d1d809ec4b6386fe387cd5af1c",
+      "decodedSha256": "65bfecef0fdb66938302be76c8ccf6f3a95c7eac5229ac5ee45fa99fca145379",
+      "bytes": 407891,
+      "rows": 6051,
+      "ticks": 5400
+    },
+    {
+      "id": "kjac-cruise-2700",
+      "file": "cases/kjac-cruise-2700.jsonl.gz",
+      "sha256": "a3b98735117a27ed2422207deb16a30f544da07830ddb0f78c3bc69e3d13f587",
+      "decodedSha256": "eb796a2e4b5e7fcbe343dce794e6592fd75697e2a25894a7941034625ad02773",
+      "bytes": 359228,
+      "rows": 1553,
+      "ticks": 14400
+    },
+    {
+      "id": "kjac-cruise-2500",
+      "file": "cases/kjac-cruise-2500.jsonl.gz",
+      "sha256": "ef72fdb507b9a43d18416caff3e2854c7cfc189103cbca4887255e369cf6dfdb",
+      "decodedSha256": "2525444d97da82cddae0ffdf1081f838b57d36050f9a5097c8883b0f387caa79",
+      "bytes": 359160,
+      "rows": 1553,
+      "ticks": 14400
+    },
+    {
+      "id": "kjac-glide",
+      "file": "cases/kjac-glide.jsonl.gz",
+      "sha256": "bab9a62c2df62d2702476ee878f945794b82f2815da6a13aea3ad40d3eb8831f",
+      "decodedSha256": "d04fef8a07f95c278d4bc0194776e4ca7e6111295bdc4c302543cc0ecfc028cb",
+      "bytes": 840686,
+      "rows": 12018,
+      "ticks": 10800
+    },
+    {
+      "id": "kjac-stall-clean",
+      "file": "cases/kjac-stall-clean.jsonl.gz",
+      "sha256": "a622beef2b773cdfa247553af28348be3b9108301a12c27e0aba1fa806986879",
+      "decodedSha256": "16f4bcd46050cd0b34e91b229fdfd4c41e3f357b4b36356c59fdf389bf32f2b0",
+      "bytes": 239299,
+      "rows": 2964,
+      "ticks": 2593
+    },
+    {
+      "id": "kjac-stall-flaps",
+      "file": "cases/kjac-stall-flaps.jsonl.gz",
+      "sha256": "549f88f855da8dc173d4e1725f406b911c4da5da2fff4b9bf7cb84373bd8d0ba",
+      "decodedSha256": "0669edb4eb1d8856820227ab1c484b7b1395752cabd8e6c7f8babc5c873e1ed7",
+      "bytes": 231066,
+      "rows": 2731,
+      "ticks": 2381
+    },
+    {
+      "id": "kjac-autopilot",
+      "file": "cases/kjac-autopilot.jsonl.gz",
+      "sha256": "89edb80c4e68cdcd97a140ce0a92a58e00a374645eb1e8a0969a4887b3df97f9",
+      "decodedSha256": "54d76209dd62cbcf1db69ddb684e17b1a1eb455074961dad37d2c404ccd5db48",
+      "bytes": 569873,
+      "rows": 13311,
+      "ticks": 12000
+    },
+    {
+      "id": "kjac-terrain",
+      "file": "cases/kjac-terrain.jsonl.gz",
+      "sha256": "4dfd292dd229350d6758d89168144ee6ab04f6035802bc119cf4dbe0fcfeb593",
+      "decodedSha256": "02cfee6e0429ad2302f970c8672204c98702461d6b66b661ad31ec02841709ca",
+      "bytes": 2922,
+      "rows": 25
+    },
+    {
+      "id": "kbos-derivatives",
+      "file": "cases/kbos-derivatives.jsonl.gz",
+      "sha256": "4099c566bba72cf62a2d9f0a0c3be00e6d3e2caa55e4c5a687c8ebddbbe39565",
+      "decodedSha256": "b906b2cd3ebc690657f5306283c91a8c1ea20020b1e7b32f91f9b7efc4e9e8d7",
+      "bytes": 168368,
+      "rows": 241
+    },
+    {
+      "id": "kbos-takeoff",
+      "file": "cases/kbos-takeoff.jsonl.gz",
+      "sha256": "63f84ba341fbc3388cc38337cb32a38214dd034f67c900c9671604c9e9fac4fe",
+      "decodedSha256": "844da1bd54784865240c9292e3e228b9857f91234ed51345de99fc04c009832b",
+      "bytes": 243177,
+      "rows": 2570,
+      "ticks": 3321
+    },
+    {
+      "id": "kbos-landing",
+      "file": "cases/kbos-landing.jsonl.gz",
+      "sha256": "e12c7a2005916d18ba41a08cbe5ec414a3ff9ae308f72d1a1c33a6258c9d2565",
+      "decodedSha256": "cf47e063b29f078220738f224ecf6fe5f92b5f0df508339854332eba6bc1f405",
+      "bytes": 198052,
+      "rows": 1549,
+      "ticks": 2495
+    },
+    {
+      "id": "kbos-climb-0",
+      "file": "cases/kbos-climb-0.jsonl.gz",
+      "sha256": "a178d367528886d38038d7ee71644445a3f2ce5c210566d33dd5f59d38606a53",
+      "decodedSha256": "c3918c65897de06e0ff43927be95ee28755c3a102ca9062d3e9e53d2d60172c4",
+      "bytes": 411326,
+      "rows": 6051,
+      "ticks": 5400
+    },
+    {
+      "id": "kbos-climb-8000",
+      "file": "cases/kbos-climb-8000.jsonl.gz",
+      "sha256": "2d68bf33419594df91550985a52a779b43e458cfb0ea7de508079c6a25700e4b",
+      "decodedSha256": "be1dc95b8cdeae9d70b2099cc92caff5fa0ee891e989a9f44a26324891487df9",
+      "bytes": 408317,
+      "rows": 6051,
+      "ticks": 5400
+    },
+    {
+      "id": "kbos-cruise-2700",
+      "file": "cases/kbos-cruise-2700.jsonl.gz",
+      "sha256": "85f6f78fc30523790c41dd335d4a196ed0ccefcef70429f96b7331d2c6995e57",
+      "decodedSha256": "9c5592b2f65f73e2712cb22ca713a3a77e6be2289a6f38eff00834e2798b4b92",
+      "bytes": 359055,
+      "rows": 1552,
+      "ticks": 14400
+    },
+    {
+      "id": "kbos-cruise-2500",
+      "file": "cases/kbos-cruise-2500.jsonl.gz",
+      "sha256": "05db6c9279cc35aa8d168342e0470f7abb7bb2f2d1adb916e823d45b4be454bc",
+      "decodedSha256": "2e0e3bc3a173d80a070f5ac14d8597871b4a2ea7777bacdf626bcc339fa161de",
+      "bytes": 358346,
+      "rows": 1552,
+      "ticks": 14400
+    },
+    {
+      "id": "kbos-glide",
+      "file": "cases/kbos-glide.jsonl.gz",
+      "sha256": "1643fd13d92175ed5188a5018c84c3fda2e9350a9ac4a056d3b10d1701793385",
+      "decodedSha256": "2db46f46b752dc0bfb1ab4ed471448b50358cf914a5c6fe133498c06d2a7525a",
+      "bytes": 719661,
+      "rows": 11991,
+      "ticks": 10800
+    },
+    {
+      "id": "kbos-stall-clean",
+      "file": "cases/kbos-stall-clean.jsonl.gz",
+      "sha256": "eeb0c11043d5f1d786ba1afcca0ffca52e3156791169ece28cf0cec9706f7066",
+      "decodedSha256": "6d15bf1d51c449dd1193ed9776a1448bef9b18f431e63a601fb3bee3f45c2439",
+      "bytes": 237216,
+      "rows": 2925,
+      "ticks": 2558
+    },
+    {
+      "id": "kbos-stall-flaps",
+      "file": "cases/kbos-stall-flaps.jsonl.gz",
+      "sha256": "384dc3a26d7586ab47ece00ee15d6f50d1ab53108cfe0619f0521fed8ac603a8",
+      "decodedSha256": "320878a9376fd0d7983924db0622eed68fd69d6f4a8e5b9ed4d72a57889e14d7",
+      "bytes": 227985,
+      "rows": 2685,
+      "ticks": 2340
+    },
+    {
+      "id": "kbos-autopilot",
+      "file": "cases/kbos-autopilot.jsonl.gz",
+      "sha256": "5293e479555c4747a45d8d67d918dcd2eebc65fd87a1c4e0f7d38f15c5c8c7b5",
+      "decodedSha256": "72b0ae7f316fc52c6b7384116325217d0c74d7d572cd645731f38506c26e9371",
+      "bytes": 526772,
+      "rows": 13312,
+      "ticks": 12000
+    },
+    {
+      "id": "kbos-terrain",
+      "file": "cases/kbos-terrain.jsonl.gz",
+      "sha256": "f815e865a016368506a0ee0de0ab85bf779784a9c6953e441ab05d6f29cd5ead",
+      "decodedSha256": "290aefce88e65f7a30ceccb8156eaecbb193ff5a120c12c9c7018397872d88c5",
+      "bytes": 2797,
+      "rows": 25
+    }
+  ]
+}
