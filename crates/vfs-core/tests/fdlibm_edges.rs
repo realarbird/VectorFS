@@ -53,3 +53,38 @@ fn math_matches_independent_portable_reference() {
         rows.len()
     );
 }
+
+#[test]
+fn explicit_oracle_trig_matches_recorded_node() {
+    let doc: Value = serde_json::from_str(include_str!("fdlibm-edges.json")).expect("edges");
+    let mut mismatches = Vec::new();
+    let mut total = 0;
+    for row in doc["vectors"].as_array().expect("vectors") {
+        let x: Vec<f64> = row["input"].as_array().expect("input").iter().map(number).collect();
+        let got = match row["operation"].as_str().expect("op") {
+            "sin" => fdlibm::oracle::sin(x[0]),
+            "cos" => fdlibm::oracle::cos(x[0]),
+            "atan" => fdlibm::oracle::atan(x[0]),
+            "atan2" => fdlibm::oracle::atan2(x[0], x[1]),
+            _ => continue,
+        };
+        total += 1;
+        let want = number(&row["output"]);
+        if got.to_bits() != want.to_bits() && !(got.is_nan() && want.is_nan()) {
+            mismatches.push(format!(
+                "{} {:?}: {:016x} vs {:016x}",
+                row["operation"],
+                x,
+                got.to_bits(),
+                want.to_bits()
+            ));
+        }
+    }
+    assert!(
+        mismatches.is_empty(),
+        "{} / {total} mismatches: {}",
+        mismatches.len(),
+        mismatches.iter().take(20).cloned().collect::<Vec<_>>().join("\n")
+    );
+    println!("{total} explicit-contraction trig vectors match default Node exactly");
+}

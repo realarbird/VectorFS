@@ -2,7 +2,7 @@
 
 These safe Rust kernels preserve the arithmetic order of the fdlibm-based V8
 implementation shipped in Node v26.7.0. They must compile without fast-math or
-floating-point contraction. No explicit fused multiply-add is used. The scoped
+floating-point contraction. The base entry points do not use fused multiply-add. The scoped
 Clippy allowance preserves coefficient literals and expressions from the source;
 the workspace prohibition on unsafe Rust still applies.
 
@@ -45,3 +45,24 @@ Run `python3 tools/golden-ts/portable-reference.py` to independently rebuild and
 verify the checked-in portable expected outputs. The standalone C++ program is
 test tooling; the simulator links only safe Rust. `math-edges.ts` records the
 separate Node comparison corpus. Neither tool rebaselines flight fixtures.
+
+## Native source-oracle compatibility
+
+The native simulation and geometry helpers select the explicit contractions in
+`fdlibm::oracle` for sin, cos, atan and atan2. Each `f64::mul_add` specifies
+one correctly rounded operation, independent of compiler contraction decisions;
+fast-math remains disabled. The base entry points and their independent
+non-contracted reference tests remain unchanged.
+
+This was necessary after the original takeoff trace exposed a low-speed angle
+failure: a one-ulp difference first appeared at tick 9 and grew through tire
+contact to an alpha error of 2.576e-6 rad at tick 480, above the frozen 1e-6 limit,
+while TAS was 0.001393 m/s. Explicit source contractions resolve the full takeoff
+trace without loosening a tolerance or suppressing the low-speed angle.
+
+The independent C reference compiled with contraction enabled matched all 27859
+distinct traced transcendental inputs on the recording Mac. The four explicit
+trigonometric entry points also match all 3038 applicable edge-corpus inputs
+exactly. Both reference modes are retained: the original 6550-vector portable
+test and the separate Node-oracle test. This does not claim every transcendental
+input is bit-identical to every Node platform build.
