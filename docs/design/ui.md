@@ -61,8 +61,8 @@ State is never communicated by color alone: active selections combine fill inver
 | Token | Hex | Contrast Pair | Role |
 | --- | --- | --- | --- |
 | `sign_yellow` | `#F2C230` | **9.58 : 1** with `#1D2226` | Active camera/tab selection, focus ring (`3 px`), primary launch action on planner |
-| `sign_black` | `#1D2226` | **9.58 : 1** with `#F2C230` | Location-tag fill (`READY TO FLY`, `PAUSED`) with inset yellow rule |
-| `sign_red` | `#B3261E` | **6.54 : 1** with `#FAF8F2` | Destructive actions (`End flight`), stall/exceedance warnings, mandatory tags |
+| `sign_black` | `#1D2226` | **9.58 : 1** with `#F2C230` | Ink and border pair on `sign_yellow` controls and map leg callouts (never used for uppercase status badges) |
+| `sign_red` | `#B3261E` | **6.54 : 1** with `#FAF8F2` | Destructive actions (`End flight`), stall/exceedance warnings |
 | `ok_green` | `#255C3A` | **6.92 : 1** on `#F2EFE6` | Hardware calibration confirmed, positive terrain clearance note |
 
 ### 3.3 Night Cabin & In-Flight Toolbar Tokens
@@ -92,12 +92,14 @@ Used permanently for the unobtrusive in-flight mouse-reveal strip (so it does no
 
 ## 4. Typography & Spatial Hierarchy
 
-### 4.1 Typefaces (Embedded OFL Assets)
+### 4.1 Typefaces (Vendored SIL OFL 1.1 Assets)
 
 1. **`Barlow` (400, 500, 600, 700) & `Barlow Semi Condensed` (500, 600):** Drawn from California highway and rail transport signage. Used for all screen titles, buttons, form labels, checklist prose, and chart Maximum Elevation Figures.
-2. **`B612` (400, 700) & `B612 Mono` (400, 700):** Commissioned by Airbus and ENAC specifically for cockpit display legibility under vibration and glance reading. Used for all numeric readouts, frequencies (`118.075`), headings (`194°`), airspeeds (`68 KIAS`), altitudes (`7,340 ft`), coordinates, METAR strings, keyboard keycaps, and `vfs-avionics` gauge dials.
+2. **`B612` (400, 700) & `B612 Mono` (400, 700):** Commissioned by Airbus and ENAC specifically for cockpit display legibility under vibration and glance reading. Used for all numeric readouts, frequencies (`118.075`), headings (`194°`), airspeeds (`68 KIAS`), altitudes (`7 340 ft`), coordinates, METAR strings, shortcut hints, and `vfs-avionics` gauge dials.
 
-`font-variant-numeric: tabular-nums` (`tnum` OpenType feature in `parley`) is enabled globally so changing airspeed, altitude, or fuel numbers never jitter horizontally.
+- **Tabular figures & thin-space grouping:** `font-variant-numeric: tabular-nums` (`tnum` OpenType feature in `parley`) is enabled globally so changing airspeed, altitude, or fuel numbers never jitter horizontally. Because `B612` assigns its `,` glyph a full digit-wide `tnum` advance cell (which makes `"6,231"` visually read like `"6, 231"`), all 4+ digit aviation figures outside raw FAA chart airport data blocks use an ICAO/SI narrow no-break thin space (`U+202F`, e.g., `6 231 ft`, `10 500 ft`) consistently.
+- **Font vendoring & `NOTICE.md`:** Static HTML mockups in `docs/design/mockups/` may link Google Fonts, **but the shipped native product must never fetch fonts over the network**. When `crates/vfs-ui` starts, `Barlow` and `B612` `.ttf` files are vendored in-repo and their SIL Open Font License 1.1 copyright and license notices are added to `NOTICE.md`.
+- **Keyboard shortcuts:** Menu rows and toolbar buttons must never display permanent `<kbd>` keycap boxes on every row (which makes menus read as a developer tool). Shortcuts are revealed quietly on `:hover` or `:focus-visible`, supplemented at most by a single plain-text footer legend line.
 
 ### 4.2 Type Scale (1x Logical Pixels)
 
@@ -124,26 +126,26 @@ To eliminate the flat, uniform spacing of generated forms, spacing doubles at ea
 
 ## 5. Screen Specifications & Mockups
 
-Static 1920×1080 HTML mockups live in `docs/design/mockups/` (pure text/SVG committed to git; optional photorealistic scene backdrops and rendered 1920×1080 PNG captures live in `$VFS_ASSETS_OUT/design-mockups/`). Open `docs/design/mockups/index.html` to view all screens together.
+Static 1920×1080 HTML mockups live in `docs/design/mockups/` (pure text/SVG committed to git; rendered 1920×1080 PNG review captures live in `$VFS_ASSETS_OUT/design-mockups/`). Open `docs/design/mockups/index.html` to view all screens together.
 
 ### 5.1 In Flight (`docs/design/mockups/01-in-flight.html`)
 
 - **Default steady state (`?state=idle`):** Empty world. The 3D viewport occupies the entire `1920×1080` window (`100%` area). No top bar, no sidebar, no bottom 2D instrument panel, no FPS or coordinate banner. All flight and engine instruments live physically on the 3D cockpit panel (or in an optional detached second native window on multi-monitor setups).
 - **Pointer-reveal toolbar (default mockup view):** Moving the mouse reveals a single `44 px` tall solid matte bar (`night_surface`, `1.5 px` `night_rule` border) centered `16 px` from the top edge. It hides cleanly after `2.5 s` of pointer inactivity unless a popover is open.
-  - **Camera group:** `Cockpit (F1)`, `Exterior (F2)`, `Fly-by (F3)`, `Free (F4)`. Active camera uses `sign_yellow` fill + `sign_black` ink + `aria-pressed`/active frame.
-  - **Flight tools group:** `Checklist (K)`, `Sectional map (M)`, `Weather & time` (with inline summary `16:42 · 190°/08 kt`), `Mute (V)`.
-  - **System group:** `Pause (Esc)`.
+  - **Camera group:** `Cockpit`, `Exterior`, `Fly-by`, `Free` (shortcuts `F1`–`F4` shown on hover/focus tooltip, never as permanent keycap boxes). Active camera uses `sign_yellow` fill + `sign_black` ink + `aria-pressed`/active frame.
+  - **Flight tools group:** `Checklist`, `Sectional map`, `Weather & time` (with inline summary `16:42 · 190°/08 kt`), `Mute`.
+  - **System group:** `Pause`.
 - **Kneeboard (`?kneeboard=1` or `K`):** A `356 px` wide paper POH checklist card anchored top-right (`Before landing`, etc.) with interactive check boxes and handbook target values (`65 KIAS`, `Both`, `Rich`).
 
 ### 5.2 Pause Menu (`docs/design/mockups/02-pause-menu.html`)
 
 - **Layout:** Pressing `Esc` freezes the simulation frame behind a flat `46%` matte charcoal scrim (zero blur) and docks a `540 px` wide full-height printed manual sheet along the left edge (`2 px` solid `ink` right border).
 - **Content hierarchy:**
-  1. `PAUSED` airport-signage location tag + local and UTC clock.
+  1. Sentence-case `Flight paused` header + local and UTC clock (no uppercase status badge).
   2. Context heading (`Jackson Hole approach` / `Trainer 180 · 2.8 nm final for Runway 19`).
-  3. Compact `2×3` printed flight-state table (`Altitude`, `Indicated airspeed`, `Heading & track`, `Fuel remaining`, `Surface wind`, `Altimeter`) set in `B612` bold with muted units.
-  4. Grouped sentence-case action stack: `[Resume flight (Esc), Restart 3 nm final (R)]` separated by `24 px` from `[Weather & time (W), Sectional flight planner (M), Controls, axes & response curves (C), Graphics & audio (O)]`, with `End flight and return to hangar (Q)` anchored at the foot in `sign_red` outline.
-  5. **Approach-plate reference strip** anchored bottom-right over the frozen world (`KJAC · Field elevation 6,451 ft · Runway 19 6,300 × 150 ft PAPI-4L · Jackson Tower 118.075 · ATIS 125.100`).
+  3. Compact `2×3` printed flight-state table (`Altitude`, `Indicated airspeed`, `Heading & track`, `Fuel remaining`, `Surface wind`, `Altimeter`) set in `B612` bold with muted units (`7 340 ft MSL`).
+  4. Grouped sentence-case action stack: `[Resume flight, Restart 3 nm final for Runway 19]` separated by `24 px` from `[Weather & time of day, Sectional flight planner, Controls, axes & response curves, Graphics & audio]`, with `End flight and return to hangar` anchored at the foot in `sign_red` outline, shortcuts revealed on hover/focus, and a single quiet footer legend (`Esc Resume · R Restart · M Map · O Options`).
+  5. **Approach-plate reference strip** anchored bottom-right over the frozen world (`KJAC · Field elevation 6 451 ft · Runway 19 6 300 × 150 ft PAPI-4L · Jackson Tower 118.075 · ATIS 125.100`).
 
 ### 5.3 World-Map Flight Planner (`docs/design/mockups/03-world-map-planner.html`)
 
@@ -153,17 +155,17 @@ Static 1920×1080 HTML mockups live in `docs/design/mockups/` (pure text/SVG com
   - Rivers, lakes, and valley road landmarks from vector scenery data.
   - Authentic sectional symbology: blue towered (`KJAC`) vs magenta non-towered (`KDIJ`) airport glyphs with actual runway-heading bars inside the circle, airport data blocks (elevation, lighting, longest runway in hundreds of feet, CTAF), dashed Class D ceiling boxes (`[75]`), VOR compass roses, and quadrangle Maximum Elevation Figures.
   - Cased yellow-on-black course polyline (`KDIJ -> TETON PASS -> KJAC`) with magnetic course and leg distance callouts.
-- **Vertical terrain profile (`2 nm` lateral corridor):** Plots both centerline terrain elevation and highest ridge within `2 nm` of track against the planned climb, cruise (`10,500 ft MSL`), and `3°` approach profile, reporting exact minimum terrain clearance (`2,069 ft over Teton Pass`).
-- **Left flight-plan sheet:** Route leg table with totals (`Distance`, `Time enroute`, `Cruise`, `Trip fuel`), initial state selector (`Ramp cold & dark`, `Runway ready`, `3 nm final`), aircraft/cruise fields, mass & CG check against the `1,157 kg` envelope, live METAR strip, and primary signage-yellow launch CTA.
+- **Vertical terrain profile (`2 nm` lateral corridor):** Plots both centerline terrain elevation and highest ridge within `2 nm` of track against the planned climb, cruise (`10 500 ft MSL`), and `3°` approach profile, reporting exact minimum terrain clearance (`2 069 ft over Teton Pass`).
+- **Left flight-plan sheet:** Route leg table with totals (`Distance`, `Time enroute`, `Cruise`, `Trip fuel`), initial state selector (`Ramp cold & dark`, `Runway ready`, `3 nm final`), aircraft/cruise fields, mass & CG check against the `1 157 kg` envelope, live METAR strip, and primary signage-yellow launch CTA.
 
 ### 5.4 Hangar & Home (`docs/design/mockups/04-hangar-home.html`)
 
-- **Live 3D background:** The window opens directly into a real-time wgpu hangar scene showing the Trainer 180 parked in natural daylight near open hangar doors (camera orbits gently on drag).
+- **Live 3D background:** The window opens directly into a real-time wgpu hangar scene showing our own Trainer 180 (`N180VF`) parked in natural daylight near open hangar doors (camera orbits gently on drag).
 - **Left POH binder sheet (`472 px` wide, `32 px` inset):**
   - Clean `VectorFS` wordmark (`Barlow 700`, `36 px`) without marketing slogans or solver acronyms.
-  - **Quick flight-release card (`READY TO FLY`):** Resumes the pilot's last flight setup in one keypress (`Enter` / `Fly now`).
-  - **Navigation stack:** `Plan flight on sectional map (M)`, `Weight, fuel & preflight state (W)`, `Traffic patterns & approaches (T)`, separated from `Controls, axes & calibration (C)` and `Graphics, audio & scenery cache (O)`, plus controller readiness status (`Flight stick, throttle & pedals — Calibrated`) and `Quit to desktop`.
-- **Bottom-right POH operating plaque (`820 px` wide):** Displays livery selector and five genuine handbook numbers from `aircraft.toml` (`180 hp · 1.93 m prop`, `762 / 1,157 kg`, `48 / 53 KIAS` stall, `74 KIAS` Vy, `65 KIAS` approach).
+  - **Quick flight-release card (`Ready to fly` in sentence case):** Resumes the pilot's last flight setup in one keypress (`Enter` / `Fly now`).
+  - **Navigation stack:** `Plan flight on sectional map`, `Weight, fuel & preflight state`, `Traffic patterns & approaches`, separated from `Controls, axes & calibration` and `Graphics, audio & scenery cache`, with shortcuts revealed on hover/focus, controller readiness status (`Flight stick, throttle & pedals — Calibrated`), a single quiet footer shortcut legend, and `Quit to desktop`.
+- **Bottom-right POH operating plaque (`820 px` wide):** Displays livery selector and five genuine handbook numbers from `aircraft.toml` (`180 hp · 1.93 m prop`, `762 / 1 157 kg`, `48 / 53 KIAS` stall, `74 KIAS` Vy, `65 KIAS` approach).
 
 ---
 
