@@ -200,7 +200,7 @@ fn asi_kts_to_deg(kts: f64) -> f64 {
 pub fn draw_asi(scene: &mut Scene, fonts: &mut AvionicsFonts, rect: Rect, readings: &InstrumentReadings) {
     let (c, r) = dial_frame(scene, rect);
 
-    // V-speed color bands: White (48..85 KIAS), Green (53..129 KIAS), Yellow (129..163 KIAS), Red (163 KIAS)
+    // Outer V-speed color bands: Green (Vs1 53..Vno 129 KIAS), Yellow (129..Vne 163 KIAS)
     stroke_arc_cw(
         scene,
         c,
@@ -219,31 +219,12 @@ pub fn draw_asi(scene: &mut Scene, fonts: &mut AvionicsFonts, rect: Rect, readin
         r * 0.055,
         palette::ARC_YELLOW,
     );
-    stroke_arc_cw(
-        scene,
-        c,
-        r * 0.815,
-        asi_kts_to_deg(48.0),
-        asi_kts_to_deg(85.0),
-        r * 0.042,
-        palette::ARC_WHITE,
-    );
-
-    // Vne redline radial at 163 KIAS
-    let vne_deg = asi_kts_to_deg(163.0);
-    scene.stroke(
-        &Stroke::new(r * 0.032),
-        Affine::IDENTITY,
-        palette::ARC_RED,
-        None,
-        &Line::new(polar_cw(c, r * 0.74, vne_deg), polar_cw(c, r * 0.93, vne_deg)),
-    );
 
     // Radial tick marks from 40 to 200 KIAS
     for kts in (40..=200).step_by(5) {
         let deg = asi_kts_to_deg(f64::from(kts));
         let is_major = kts % 10 == 0;
-        let r_in = if is_major { r * 0.74 } else { r * 0.80 };
+        let r_in = if is_major { r * 0.74 } else { r * 0.82 };
         let w = if is_major { r * 0.022 } else { r * 0.012 };
         scene.stroke(
             &Stroke::new(w),
@@ -265,6 +246,31 @@ pub fn draw_asi(scene: &mut Scene, fonts: &mut AvionicsFonts, rect: Rect, readin
             );
         }
     }
+
+    // Stepped inner White flap operating arc (Vso 48..Vfe 85 KIAS) drawn over tick stems with dark separator
+    let vso_deg = asi_kts_to_deg(48.0);
+    let vfe_deg = asi_kts_to_deg(85.0);
+    stroke_arc_cw(scene, c, r * 0.785, vso_deg, vfe_deg, r * 0.072, palette::DIAL_FACE);
+    stroke_arc_cw(scene, c, r * 0.785, vso_deg, vfe_deg, r * 0.050, palette::ARC_WHITE);
+    for limit_deg in [vso_deg, vfe_deg] {
+        scene.stroke(
+            &Stroke::new(r * 0.022),
+            Affine::IDENTITY,
+            palette::ARC_WHITE,
+            None,
+            &Line::new(polar_cw(c, r * 0.74, limit_deg), polar_cw(c, r * 0.82, limit_deg)),
+        );
+    }
+
+    // Vne redline radial at 163 KIAS
+    let vne_deg = asi_kts_to_deg(163.0);
+    scene.stroke(
+        &Stroke::new(r * 0.032),
+        Affine::IDENTITY,
+        palette::ARC_RED,
+        None,
+        &Line::new(polar_cw(c, r * 0.74, vne_deg), polar_cw(c, r * 0.93, vne_deg)),
+    );
 
     fonts.draw_mid_bold(
         scene,
@@ -459,21 +465,22 @@ pub fn draw_altimeter(
         }
     }
 
+    // Place "ALT" / "100 FEET" in the upper-left quadrant (11 o'clock) clear of all 3 pointers and Kollsman window
     fonts.draw_mid_bold(
         scene,
         "ALT",
-        c.x,
-        c.y - r * 0.28,
-        (r * 0.115) as f32,
+        c.x - r * 0.15,
+        c.y - r * 0.33,
+        (r * 0.105) as f32,
         palette::DIAL_WHITE,
         TextAlign::Center,
     );
     fonts.draw_mid(
         scene,
         "100 FEET",
-        c.x,
-        c.y - r * 0.15,
-        (r * 0.075) as f32,
+        c.x - r * 0.15,
+        c.y - r * 0.22,
+        (r * 0.068) as f32,
         palette::DIAL_MUTED,
         TextAlign::Center,
     );
@@ -525,13 +532,13 @@ pub fn draw_altimeter(
     let deg_1k = ((alt % 10_000.0) / 10_000.0) * 360.0;
     let deg_100 = ((alt % 1_000.0) / 1_000.0) * 360.0;
 
-    // 10,000-ft slender pointer with outer rim triangle
-    draw_tapered_needle(scene, c, deg_10k, r * 0.88, r * 0.10, r * 0.016, palette::DIAL_MUTED);
+    // 10,000-ft slender pointer
+    draw_tapered_needle(scene, c, deg_10k, r * 0.88, r * 0.08, r * 0.016, palette::DIAL_MUTED);
     // 1,000-ft broad stubby pointer
-    draw_tapered_needle(scene, c, deg_1k, r * 0.52, r * 0.14, r * 0.055, palette::NEEDLE_WHITE);
+    draw_tapered_needle(scene, c, deg_1k, r * 0.52, r * 0.10, r * 0.055, palette::NEEDLE_WHITE);
     // 100-ft long pointer
-    draw_tapered_needle(scene, c, deg_100, r * 0.82, r * 0.18, r * 0.032, palette::NEEDLE_WHITE);
-    draw_needle_hub(scene, c, r * 0.09);
+    draw_tapered_needle(scene, c, deg_100, r * 0.82, r * 0.12, r * 0.032, palette::NEEDLE_WHITE);
+    draw_needle_hub(scene, c, r * 0.085);
 }
 
 /// 4. VOR / LOC / GPS Course Deviation Indicator (`gauge_face_cdi1`).
@@ -1021,21 +1028,22 @@ pub fn draw_tachometer(
         }
     }
 
+    // Place "RPM" / "HUNDREDS" at 9 o'clock clear of the central hub, Hobbs drum, and mid-range RPM needle
     fonts.draw_mid_bold(
         scene,
         "RPM",
-        c.x,
-        c.y - r * 0.25,
-        (r * 0.11) as f32,
+        c.x - r * 0.29,
+        c.y - r * 0.055,
+        (r * 0.105) as f32,
         palette::DIAL_WHITE,
         TextAlign::Center,
     );
     fonts.draw_mid(
         scene,
         "HUNDREDS",
-        c.x,
-        c.y - r * 0.13,
-        (r * 0.072) as f32,
+        c.x - r * 0.29,
+        c.y + r * 0.055,
+        (r * 0.066) as f32,
         palette::DIAL_MUTED,
         TextAlign::Center,
     );
@@ -1083,11 +1091,11 @@ pub fn draw_tachometer(
         c,
         tach_rpm_to_deg(readings.rpm),
         r * 0.80,
-        r * 0.16,
+        r * 0.11,
         r * 0.036,
         palette::NEEDLE_WHITE,
     );
-    draw_needle_hub(scene, c, r * 0.085);
+    draw_needle_hub(scene, c, r * 0.080);
 }
 
 /// 9. Davtron M803 Digital Chronometer (`gauge_face_clock`, 2.25-in).
@@ -1126,9 +1134,9 @@ pub fn draw_clock(
     scene.stroke(&Stroke::new(1.5), Affine::IDENTITY, palette::LCD_BORDER, None, &lcd);
 
     let top_str = match avionics.clock_top_mode {
-        ClockTopMode::BusVolts => format!("{:.1} E", readings.bus_volts),
-        ClockTopMode::OatCelsius => format!("{:+.0} C", readings.oat_celsius),
-        ClockTopMode::OatFahrenheit => format!("{:+.0} F", readings.oat_celsius * 1.8 + 32.0),
+        ClockTopMode::BusVolts => format!("{:.1}V {:+.0}°C", readings.bus_volts, readings.oat_celsius),
+        ClockTopMode::OatCelsius => format!("{:+.0} °C", readings.oat_celsius),
+        ClockTopMode::OatFahrenheit => format!("{:+.0} °F", readings.oat_celsius * 1.8 + 32.0),
     };
     let bot_secs = match avionics.clock_bottom_mode {
         ClockBottomMode::Utc => 14 * 3_600 + 22 * 60 + (avionics.flight_timer_sec as u64 % 3_600),
@@ -1143,7 +1151,7 @@ pub fn draw_clock(
         &top_str,
         c.x,
         c.y - r * 0.13,
-        (r * 0.21) as f32,
+        (r * 0.185) as f32,
         palette::LED_AMBER,
         TextAlign::Center,
     );

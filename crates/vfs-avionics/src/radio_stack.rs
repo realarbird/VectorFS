@@ -221,6 +221,41 @@ pub fn draw_navcom_lcd(scene: &mut Scene, fonts: &mut AvionicsFonts, rect: Rect,
     );
 }
 
+/// Draws an aviation Direct-To (`D` pierced by a horizontal right arrow) vector glyph centered vertically at `cy`.
+fn draw_direct_to_glyph(scene: &mut Scene, x0: f64, cy: f64, size: f64, color: vello::peniko::Color) -> f64 {
+    let h = size;
+    let d_w = size * 0.72;
+    let mut d_path = BezPath::new();
+    d_path.move_to((x0, cy - h * 0.46));
+    d_path.line_to((x0 + d_w * 0.52, cy - h * 0.46));
+    d_path.curve_to(
+        (x0 + d_w * 1.05, cy - h * 0.46),
+        (x0 + d_w * 1.05, cy + h * 0.46),
+        (x0 + d_w * 0.52, cy + h * 0.46),
+    );
+    d_path.line_to((x0, cy + h * 0.46));
+    d_path.close_path();
+    scene.stroke(&Stroke::new((size * 0.13).max(1.6)), Affine::IDENTITY, color, None, &d_path);
+
+    // Horizontal arrow shaft piercing the right side of the 'D'
+    let shaft_x0 = x0 + d_w * 0.28;
+    let tip_x = x0 + size * 1.38;
+    scene.stroke(
+        &Stroke::new((size * 0.13).max(1.6)),
+        Affine::IDENTITY,
+        color,
+        None,
+        &Line::new((shaft_x0, cy), (tip_x - size * 0.28, cy)),
+    );
+    let mut head = BezPath::new();
+    head.move_to((tip_x, cy));
+    head.line_to((tip_x - size * 0.36, cy - size * 0.24));
+    head.line_to((tip_x - size * 0.36, cy + size * 0.24));
+    head.close_path();
+    scene.fill(Fill::NonZero, Affine::IDENTITY, color, None, &head);
+    x0 + size * 1.56
+}
+
 /// 3. Moving-Map GPS Display (`display_face_gps`).
 pub fn draw_gps_moving_map(
     scene: &mut Scene,
@@ -242,7 +277,7 @@ pub fn draw_gps_moving_map(
     let footer_h = h * 0.18;
     let map_rect = Rect::new(rect.x0 + 2.0, rect.y0 + header_h, rect.x1 - 2.0, rect.y1 - footer_h);
 
-    // Header bar: active leg + range
+    // Header bar: Direct-To vector glyph + active waypoint + range
     scene.stroke(
         &Stroke::new(1.0),
         Affine::IDENTITY,
@@ -250,10 +285,12 @@ pub fn draw_gps_moving_map(
         None,
         &Line::new((rect.x0 + 2.0, map_rect.y0), (rect.x1 - 2.0, map_rect.y0)),
     );
+    let wpt_x =
+        draw_direct_to_glyph(scene, rect.x0 + 10.0, rect.y0 + header_h * 0.5, h * 0.088, palette::GPS_COURSE);
     fonts.draw_mid_bold(
         scene,
-        &format!("-> {}", readings.active_waypoint_id),
-        rect.x0 + 8.0,
+        &readings.active_waypoint_id,
+        wpt_x,
         rect.y0 + header_h * 0.5,
         (h * 0.085) as f32,
         palette::GPS_COURSE,
