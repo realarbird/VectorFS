@@ -13,3 +13,4 @@ android/local.properties
 .cache/
 artifacts/
 *.tsbuildinfo
+__pycache__
