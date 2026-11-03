@@ -450,6 +450,15 @@ mod tests {
             );
         }
 
+        // 4. Also capture 1280x720 and 1024x768 live frames for visual verification of compact/reflow layouts
+        let png_720 = out_dir.join("ui-captures").join("02-pause-menu-1280x720.png");
+        capture_pause_menu_png(&png_720, 1280, 720, SampleFlightSummary::default())?;
+        assert!(png_720.is_file(), "expected 720p PNG at {}", png_720.display());
+
+        let png_768 = out_dir.join("ui-captures").join("02-pause-menu-1024x768.png");
+        capture_pause_menu_png(&png_768, 1024, 768, SampleFlightSummary::default())?;
+        assert!(png_768.is_file(), "expected 768p PNG at {}", png_768.display());
+
         Ok(())
     }
 }
