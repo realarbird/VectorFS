@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Main simulator and detached instrument windows",
+  "windows": ["main", "instruments"],
+  "permissions": ["core:default"]
+}

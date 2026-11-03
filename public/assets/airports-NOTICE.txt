@@ -1,0 +1,7 @@
+airports-ourairports-subset.csv
+
+Subset of OurAirports data (https://ourairports.com/data/), retrieved
+2026-11-01 from https://davidmegginson.github.io/ourairports-data/.
+OurAirports data is released into the public domain. It is community
+maintained and not surveyed: do not use for real-world navigation.
+The source CSV SHA-256 hashes appear in the first line of the subset.

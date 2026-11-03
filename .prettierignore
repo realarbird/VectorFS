@@ -1,0 +1,7 @@
+node_modules
+dist
+.cache
+android
+src-tauri
+public
+src/world/airportData.ts

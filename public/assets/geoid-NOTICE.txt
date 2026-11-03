@@ -1,0 +1,12 @@
+geoid-egm96-15.pgm
+
+EGM96 geoid undulations on a 15-minute grid, unmodified from the GeographicLib
+geoid distribution archive egm96-15.tar.bz2:
+  https://downloads.sourceforge.net/project/geographiclib/geoids-distrib/egm96-15.tar.bz2
+File SHA-256: 2a12f13b6df65cdea52432c7fa1b43f34b007148eb817bf032af5af710905caa
+File DateTime header: 2009-08-29 18:45:02. Downloaded 2026-11-01.
+
+The Earth Gravitational Model EGM96 is a product of the US National
+Geospatial-Intelligence Agency (NGA), NASA GSFC and Ohio State University,
+released as US Government work without copyright restriction. GeographicLib
+(C. F. F. Karney) packages the grid as 16-bit PGM: height = -108 + 0.003 * value.

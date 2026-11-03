@@ -1,0 +1,42 @@
+{
+  "date": "2026-11-01",
+  "web": {
+    "tests": 131,
+    "files": 14,
+    "lint": "passed",
+    "strictTypeScript": "passed",
+    "productionBuild": "passed",
+    "npmAuditVulnerabilities": 0
+  },
+  "rust": {
+    "tests": 7,
+    "result": "passed"
+  },
+  "macOS": {
+    "releaseAppBuild": "passed",
+    "terrainAndPhysicsRuntime": "passed",
+    "detachedInstrumentsRuntime": "passed"
+  },
+  "android": {
+    "assembleDebug": "passed",
+    "physicalDeviceTest": "not run"
+  },
+  "browser": {
+    "viewport": "1440x900",
+    "flightDurationSeconds": 760.4167,
+    "autopilotAltitudeTargetFt": 7500,
+    "finalAltitudeFt": 7502.46,
+    "csvRows": 3600,
+    "recordingTicks": 91250,
+    "endpointFrameRate": 60
+  },
+  "openGates": [
+    "NESC trajectory fixtures",
+    "one-pixel occlusion gate and fallback",
+    "Windows CI execution",
+    "physical Android and HOTAS tests",
+    "forced context-restoration verification",
+    "sustained 1080p/Pixel-7 profiling",
+    "flight-test validation"
+  ]
+}

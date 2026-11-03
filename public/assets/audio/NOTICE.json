@@ -1,0 +1,43 @@
+{
+  "source": "FlightGear data (FGDATA/fgdata mirror)",
+  "revision": "e41d83b90f80b88b28a2027aa9caa6e02ae0d64a",
+  "license": "GPL-2.0",
+  "files": {
+    "500": {
+      "source": "https://raw.githubusercontent.com/FGDATA/fgdata/e41d83b90f80b88b28a2027aa9caa6e02ae0d64a/Sounds/mk-viii/altitude-500.wav",
+      "sha256": "8494d22f4e24670f207e698bbf5b1b5d4ceb62a6e19ea9d3030d22d14639d4ee"
+    },
+    "100": {
+      "source": "https://raw.githubusercontent.com/FGDATA/fgdata/e41d83b90f80b88b28a2027aa9caa6e02ae0d64a/Sounds/mk-viii/altitude-100.wav",
+      "sha256": "2243851ecc5ef127330a173c5edf26ec1095cc924790abb58bb55d0a8d7de9dc"
+    },
+    "50": {
+      "source": "https://raw.githubusercontent.com/FGDATA/fgdata/e41d83b90f80b88b28a2027aa9caa6e02ae0d64a/Sounds/mk-viii/altitude-50.wav",
+      "sha256": "ccefe2172b8c2cdb1954f51a327178b6ee4c22c42075a829a69ebfc7d49898ee"
+    },
+    "40": {
+      "source": "https://raw.githubusercontent.com/FGDATA/fgdata/e41d83b90f80b88b28a2027aa9caa6e02ae0d64a/Sounds/mk-viii/altitude-40.wav",
+      "sha256": "febf45fc8fb44d3a6c0ec32e5c7f1940f06d94eae4937716a0e9e2dbd3ed00cf"
+    },
+    "30": {
+      "source": "https://raw.githubusercontent.com/FGDATA/fgdata/e41d83b90f80b88b28a2027aa9caa6e02ae0d64a/Sounds/mk-viii/altitude-30.wav",
+      "sha256": "aa99b33e1f6b3511c7ca0d4cbae61d210caace4182035e003308aeb781301365"
+    },
+    "20": {
+      "source": "https://raw.githubusercontent.com/FGDATA/fgdata/e41d83b90f80b88b28a2027aa9caa6e02ae0d64a/Sounds/mk-viii/altitude-20.wav",
+      "sha256": "12657a5a1ef940d4e6dab5ac257932e1ae3d704de8fd400ef8da3bc5d1255215"
+    },
+    "10": {
+      "source": "https://raw.githubusercontent.com/FGDATA/fgdata/e41d83b90f80b88b28a2027aa9caa6e02ae0d64a/Sounds/mk-viii/altitude-10.wav",
+      "sha256": "b9a73f0790016ff6323de23b1637b28a331937a7f99367c3b757317eaf7b755c"
+    },
+    "sink-rate": {
+      "source": "https://raw.githubusercontent.com/FGDATA/fgdata/e41d83b90f80b88b28a2027aa9caa6e02ae0d64a/Sounds/mk-viii/sink-rate.wav",
+      "sha256": "18f68c0381d57d46daaf8302bb45124b97ab175b9fb69cb8571f0dfc81227e7f"
+    },
+    "pull-up": {
+      "source": "https://raw.githubusercontent.com/FGDATA/fgdata/e41d83b90f80b88b28a2027aa9caa6e02ae0d64a/Sounds/mk-viii/pull-up.wav",
+      "sha256": "b9f2b4fdf64e0b5d210311d185de83ed974101df8358f59f0eef9a8b7e116fc4"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+target/
+*.log
+.DS_Store
+.env*
+src-tauri/target/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+.cache/
+artifacts/
+*.tsbuildinfo
