@@ -36,7 +36,10 @@ THIS_DIR = Path(__file__).resolve().parent
 BLENDER_ROOT = THIS_DIR.parents[1] / "blender"
 if str(BLENDER_ROOT) not in sys.path:
     sys.path.insert(0, str(BLENDER_ROOT))
+if str(THIS_DIR) not in sys.path:
+    sys.path.insert(0, str(THIS_DIR))
 
+from cockpit_placards import build_instrument_and_placard_materials  # noqa: E402
 from lib.vfs_axes import Vec3, lerp, normalize3, sub3  # noqa: E402
 from lib.vfs_export import export_glb, render_eevee_views  # noqa: E402
 from lib.vfs_scene import (  # noqa: E402
@@ -501,8 +504,9 @@ def build_perforated_main_panel(
 
     create_mesh_object("panel_main", verts, faces, mats["panel_powder"], col, smooth=False, vert_uvs=uvs)
 
-    # Build 3D instrument bezels + recessed blank UV-mapped gauge faces
+    # Build 3D instrument bezels + recessed UV-mapped gauge faces + coated lenses + corner screws
     for suffix, cy, cz in GAUGES_3125:
+        face_name = f"gauge_face_{suffix}"
         make_bezel_ring_x(
             f"bezel_{suffix}",
             x_front=0.9635,
@@ -516,17 +520,42 @@ def build_perforated_main_panel(
             col=col,
         )
         make_uv_disc_x(
-            f"gauge_face_{suffix}",
+            face_name,
             x_pos=0.974,
             cy=cy,
             cz=cz,
             radius=RAD_3125_IN,
             segments=32,
-            material=mats["gauge_blank_uv"],
+            material=mats.get(face_name, mats["gauge_blank_uv"]),
             col=col,
         )
+        make_uv_disc_x(
+            f"gauge_lens_{suffix}",
+            x_pos=0.9665,
+            cy=cy,
+            cz=cz,
+            radius=RAD_3125_IN * 0.985,
+            segments=24,
+            material=mats["instrument_glass"],
+            col=col,
+        )
+        screw_off = (RAD_3125_IN + 0.0038) * 0.72
+        for sk, (sy, sz) in enumerate(((-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0))):
+            if suffix in ("alt", "cdi1", "dg") and sy < 0.0 and sz < 0.0:
+                continue  # Occupied by OBS / BARO / CAGE knob
+            make_tube(
+                f"bezel_screw_{suffix}_{sk}",
+                (0.9622, cy + sy * screw_off, cz + sz * screw_off),
+                (0.9675, cy + sy * screw_off, cz + sz * screw_off),
+                0.0020,
+                0.0022,
+                8,
+                mats["aluminum_cast"],
+                col,
+            )
 
     for suffix, cy, cz in GAUGES_225:
+        face_name = f"gauge_face_{suffix}"
         make_bezel_ring_x(
             f"bezel_{suffix}",
             x_front=0.964,
@@ -540,23 +569,59 @@ def build_perforated_main_panel(
             col=col,
         )
         make_uv_disc_x(
-            f"gauge_face_{suffix}",
+            face_name,
             x_pos=0.974,
             cy=cy,
             cz=cz,
             radius=RAD_225_IN,
             segments=32,
-            material=mats["gauge_blank_uv"],
+            material=mats.get(face_name, mats["gauge_blank_uv"]),
             col=col,
         )
+        make_uv_disc_x(
+            f"gauge_lens_{suffix}",
+            x_pos=0.9668,
+            cy=cy,
+            cz=cz,
+            radius=RAD_225_IN * 0.985,
+            segments=24,
+            material=mats["instrument_glass"],
+            col=col,
+        )
+        screw_off = (RAD_225_IN + 0.0032) * 0.72
+        for sk, (sy, sz) in enumerate(((-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0))):
+            if suffix == "egt_ff" and sy < 0.0 and sz < 0.0:
+                continue
+            make_tube(
+                f"bezel_screw_{suffix}_{sk}",
+                (0.9628, cy + sy * screw_off, cz + sz * screw_off),
+                (0.9678, cy + sy * screw_off, cz + sz * screw_off),
+                0.0016,
+                0.0018,
+                8,
+                mats["aluminum_cast"],
+                col,
+            )
 
     # Annunciator UV display strip & automatic ALT AIR magnetic indicator housing
-    make_uv_quad_x("display_face_annunciator", 0.9675, 0.456, 0.474, -0.339, -0.201, mats["display_blank_uv"], col)
+    make_uv_quad_x(
+        "display_face_annunciator",
+        0.9675,
+        0.456,
+        0.474,
+        -0.339,
+        -0.201,
+        mats.get("display_face_annunciator", mats["display_blank_uv"]),
+        col,
+    )
     make_box("alt_air_indicator_frame", (0.008, 0.020, 0.036), (0.967, 0.465, -0.100), mats["bezel_black"], col)
 
-    # Copilot glovebox door & ELT guard housing
+    # Copilot glovebox door, ELT guard housing & vector-authored N-number + limitations placards
     make_box("copilot_glovebox_door", (0.005, 0.115, 0.175), (0.967, 0.285, 0.330), mats["subpanel_slate"], col)
+    make_tube("copilot_glovebox_latch", (0.961, 0.325, 0.330), (0.965, 0.325, 0.330), 0.006, 0.007, 14, mats["chrome_shaft"], col)
     make_box("elt_guard_frame", (0.012, 0.044, 0.030), (0.966, 0.430, 0.440), mats["guard_amber"], col)
+    make_uv_quad_x("placard_tail_number_quad", 0.9668, 0.422, 0.448, 0.285, 0.375, mats["placard_tail_number"], col)
+    make_uv_quad_x("placard_limitations_quad", 0.9668, 0.365, 0.408, 0.245, 0.415, mats["placard_limitations"], col)
 
 
 def build_radio_stack_and_glareshield(
@@ -572,16 +637,52 @@ def build_radio_stack_and_glareshield(
 
     # 2. Integrated NAV/COM/Moving-Map GPS unit (y = 0.292 .. 0.434)
     make_box("avionics_navcom_gps_chassis", (0.010, 0.138, 0.178), (0.966, 0.363, 0.110), mats["avionics_faceplate"], col)
-    make_uv_quad_x("display_face_navcom", 0.9605, 0.304, 0.422, 0.050, 0.080, mats["display_blank_uv"], col)
-    make_uv_quad_x("display_face_gps", 0.9605, 0.304, 0.422, 0.084, 0.174, mats["display_blank_uv"], col)
+    make_uv_quad_x(
+        "display_face_navcom",
+        0.9605,
+        0.304,
+        0.422,
+        0.050,
+        0.080,
+        mats.get("display_face_navcom", mats["display_blank_uv"]),
+        col,
+    )
+    make_uv_quad_x(
+        "display_face_gps",
+        0.9605,
+        0.304,
+        0.422,
+        0.084,
+        0.174,
+        mats.get("display_face_gps", mats["display_blank_uv"]),
+        col,
+    )
 
     # 3. Mode C/S digital transponder (y = 0.222 .. 0.288)
     make_box("avionics_xpdr_chassis", (0.010, 0.062, 0.178), (0.966, 0.255, 0.110), mats["avionics_faceplate"], col)
-    make_uv_quad_x("display_face_xpdr", 0.9605, 0.236, 0.274, 0.076, 0.144, mats["display_blank_uv"], col)
+    make_uv_quad_x(
+        "display_face_xpdr",
+        0.9605,
+        0.236,
+        0.274,
+        0.076,
+        0.144,
+        mats.get("display_face_xpdr", mats["display_blank_uv"]),
+        col,
+    )
 
     # 4. Two-axis autopilot mode controller (y = 0.147 .. 0.218)
     make_box("avionics_ap_chassis", (0.010, 0.066, 0.178), (0.966, 0.181, 0.110), mats["avionics_faceplate"], col)
-    make_uv_quad_x("display_face_ap", 0.9605, 0.196, 0.210, 0.032, 0.174, mats["display_blank_uv"], col)
+    make_uv_quad_x(
+        "display_face_ap",
+        0.9605,
+        0.196,
+        0.210,
+        0.032,
+        0.174,
+        mats.get("display_face_ap", mats["display_blank_uv"]),
+        col,
+    )
 
     # Contoured padded glareshield eyebrow (`z = -0.540 .. +0.540 m` -> 1.080 m wide, overhanging panel top)
     glare_rings: List[List[Vec3]] = []
@@ -609,6 +710,8 @@ def build_radio_stack_and_glareshield(
         cap_ends=True,
         smooth=True,
     )
+    # Recessed under-glareshield LED flood strip
+    make_box("glareshield_led_strip", (0.010, 0.004, 0.760), (0.905, 0.486, -0.060), mats["dome_flood_warm"], col)
 
     # Wet magnetic compass housing on center windshield post above glareshield ([0.86, 0.57, 0.00])
     make_tube(
@@ -631,7 +734,18 @@ def build_radio_stack_and_glareshield(
         mats["bezel_black"],
         col,
     )
-    make_uv_quad_x("compass_window_quad", 0.831, 0.556, 0.582, -0.022, 0.022, mats["display_blank_uv"], col)
+    make_uv_quad_x(
+        "compass_window_quad",
+        0.831,
+        0.556,
+        0.582,
+        -0.022,
+        0.022,
+        mats.get("display_face_compass", mats.get("compass_window_quad", mats["display_blank_uv"])),
+        col,
+    )
+    make_box("compass_card_holder", (0.006, 0.026, 0.052), (0.860, 0.530, 0.0), mats["bezel_black"], col)
+    make_uv_quad_x("placard_compass_card_quad", 0.856, 0.518, 0.542, -0.024, 0.024, mats["placard_compass_card"], col)
 
 
 def build_cabin_structure(
@@ -642,8 +756,13 @@ def build_cabin_structure(
     # Lower metallic switch, circuit-breaker, and vernier subpanel (y = 0.026 .. 0.102 m)
     make_box("panel_subpanel_lower", (0.014, 0.076, 1.030), (0.973, 0.064, 0.000), mats["subpanel_slate"], col)
 
+    # Silkscreened vector placards on lower subpanel (switch legend + circuit breaker ratings + flap detents)
+    make_uv_quad_x("placard_subpanel_switches_quad", 0.9655, 0.091, 0.101, -0.445, -0.115, mats["placard_subpanel_switches"], col)
+    make_uv_quad_x("placard_subpanel_breakers_quad", 0.9655, 0.029, 0.039, -0.450, -0.145, mats["placard_subpanel_breakers"], col)
+
     # Slotted flap gate bezel & vernier escutcheon collars on subpanel
     make_box("flap_slot_bezel", (0.008, 0.056, 0.024), (0.964, 0.070, 0.130), mats["bezel_black"], col)
+    make_uv_quad_x("placard_flap_detents_quad", 0.9655, 0.044, 0.096, 0.144, 0.172, mats["placard_flap_detents"], col)
     make_tube("throttle_bezel_bushing", (0.963, 0.070, -0.030), (0.972, 0.070, -0.030), 0.014, 0.015, 16, mats["aluminum_cast"], col)
     make_tube("mixture_bezel_bushing", (0.963, 0.070, 0.050), (0.972, 0.070, 0.050), 0.013, 0.014, 16, mats["aluminum_cast"], col)
     make_tube("yoke_boot_left", (0.955, 0.165, -0.270), (0.972, 0.165, -0.270), 0.020, 0.025, 18, mats["glareshield_vinyl"], col)
@@ -651,6 +770,7 @@ def build_cabin_structure(
 
     # Center floor pedestal (trim wheel housing, firewall fuel shutoff guard, 3-pos tank selector deck)
     make_box("pedestal_upper_tower", (0.160, 0.260, 0.104), (0.895, -0.100, 0.000), mats["bezel_black"], col)
+    make_uv_quad_x("placard_trim_scale_quad", 0.814, -0.115, -0.005, -0.032, -0.004, mats["placard_trim_scale"], col)
     make_box("pedestal_floor_tunnel", (0.480, 0.068, 0.145), (0.750, -0.268, 0.000), mats["subpanel_slate"], col)
     make_tube(
         "fuel_selector_escutcheon",
@@ -662,7 +782,26 @@ def build_cabin_structure(
         mats["aluminum_cast"],
         col,
     )
+    # Horizontal fuel selector placard quad on top of floor tunnel around fuel selector pivot
+    fuel_plac_verts = [
+        (0.605, -0.2285, -0.055),
+        (0.605, -0.2285, 0.055),
+        (0.715, -0.2285, 0.055),
+        (0.715, -0.2285, -0.055),
+    ]
+    create_mesh_object(
+        "placard_fuel_selector_quad",
+        fuel_plac_verts,
+        [(0, 1, 2, 3)],
+        mats["placard_fuel_selector"],
+        col,
+        smooth=False,
+        vert_uvs=[(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)],
+    )
     make_box("fuel_shutoff_guard_wire", (0.010, 0.038, 0.036), (0.848, -0.160, 0.032), mats["control_red"], col)
+    # Hand microphone & bracket on right side of pedestal tower
+    make_box("pedestal_mic_clip", (0.022, 0.028, 0.012), (0.845, -0.065, 0.056), mats["aluminum_cast"], col)
+    make_box("pedestal_hand_mic_body", (0.038, 0.062, 0.024), (0.845, -0.065, 0.072), mats["control_black"], col)
 
     # Cabin floor, heel scuff plates, and firewall bulkhead
     make_box("cabin_floor_carpet", (2.280, 0.028, 1.080), (0.020, -0.314, 0.000), mats["cabin_carpet"], col)
@@ -685,6 +824,16 @@ def build_cabin_structure(
             col,
         )
         make_tube(
+            f"apillar_grab_handle_{tag}",
+            (0.760, 0.640, side * 0.490),
+            (0.610, 0.765, side * 0.478),
+            0.008,
+            0.008,
+            10,
+            mats["yoke_grip"],
+            col,
+        )
+        make_tube(
             f"cabin_bpillar_{tag}",
             (-0.380, -0.280, side * 0.545),
             (-0.380, 0.960, side * 0.505),
@@ -697,6 +846,10 @@ def build_cabin_structure(
 
     make_tube("windshield_center_post", (0.985, 0.505, 0.000), (0.400, 0.975, 0.000), 0.011, 0.011, 12, mats["bezel_black"], col)
     make_box("cabin_overhead_spar_trim", (0.420, 0.048, 1.020), (0.340, 0.985, 0.000), mats["cabin_headliner"], col)
+    make_box("cabin_dome_light_bezel", (0.160, 0.016, 0.110), (0.340, 0.958, 0.000), mats["bezel_black"], col)
+    make_box("cabin_dome_light_lens", (0.070, 0.008, 0.068), (0.310, 0.952, 0.000), mats["dome_flood_warm"], col)
+    make_tube("cabin_map_flood_left", (0.380, 0.958, -0.028), (0.402, 0.938, -0.036), 0.012, 0.010, 12, mats["dome_flood_red"], col)
+    make_tube("cabin_map_flood_right", (0.380, 0.958, 0.028), (0.402, 0.938, 0.036), 0.012, 0.010, 12, mats["dome_flood_red"], col)
     make_box("cabin_aft_headliner", (1.280, 0.032, 0.980), (-0.500, 0.995, 0.000), mats["cabin_headliner"], col)
 
     # Contoured pilot & copilot seats on aluminum seat rails (aft of design eye point so F1 camera stays clear)
@@ -708,6 +861,9 @@ def build_cabin_structure(
         make_box(f"seat_cushion_{tag}", (0.450, 0.082, 0.410), (-0.145, -0.110, zc), mats["seat_leather"], col)
         for bz in (-0.185, 0.185):
             make_box(f"seat_thigh_bolster_{tag}_{'l' if bz < 0 else 'r'}", (0.430, 0.098, 0.056), (-0.140, -0.095, zc + bz), mats["seat_bolster"], col)
+            make_box(f"seat_back_bolster_{tag}_{'l' if bz < 0 else 'r'}", (0.096, 0.500, 0.058), (-0.352, 0.180, zc + bz), mats["seat_bolster"], col)
+        for pk, py in enumerate((0.02, 0.12, 0.22, 0.32)):
+            make_box(f"seat_pleat_{tag}_{pk}", (0.016, 0.078, 0.290), (-0.318, py, zc), mats["seat_bolster"], col)
         make_box(f"seat_backrest_{tag}", (0.086, 0.540, 0.390), (-0.365, 0.185, zc), mats["seat_leather"], col)
         make_box(f"seat_headrest_{tag}", (0.072, 0.155, 0.220), (-0.390, 0.535, zc), mats["seat_bolster"], col)
 
@@ -995,6 +1151,7 @@ def main() -> None:
     reset_scene()
     cockpit_col = ensure_collection("Trainer180_Cockpit")
     mats = build_materials()
+    mats.update(build_instrument_and_placard_materials(assets_root, out_dir))
 
     build_perforated_main_panel(mats, cockpit_col)
     build_radio_stack_and_glareshield(mats, cockpit_col)
@@ -1034,7 +1191,24 @@ def main() -> None:
             sun_energy=2.8,
             interior_lights_model=interior_lights,
         )
-        for v_path, _, _, _ in views:
+        # 4. Night / dusk backlit panel POV
+        night_view = [(renders_dir / "cockpit_night_lit.png", (0.04, 0.54, -0.25), (0.97, 0.30, -0.14), 24.0)]
+        night_lights = [
+            ((0.75, 0.44, -0.26), 4.5, 0.14),
+            ((0.75, 0.44, 0.10), 4.0, 0.14),
+            ((0.35, 0.86, 0.00), 3.0, 0.22),
+        ]
+        render_eevee_views(
+            views=night_view,
+            width=1280,
+            height=720,
+            ground_y_model=None,
+            bg_rgba=(0.03, 0.05, 0.09, 1.0),
+            bg_strength=0.18,
+            sun_energy=0.08,
+            interior_lights_model=night_lights,
+        )
+        for v_path, _, _, _ in [*views, *night_view]:
             print(f"Rendered Cockpit PNG:   {v_path}")
 
 
