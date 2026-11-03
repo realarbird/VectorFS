@@ -45,16 +45,26 @@ fn vs_main(vertex: Vertex) -> Varyings {
     return out;
 }
 
-// Satellite photos carry the haze and exposure of the day they were taken. A gentle lift in
-// saturation and a small gain bring them back toward surface albedo before the sun lights them.
-const IMAGERY_GAIN: f32 = 1.1;
-const IMAGERY_SATURATION: f32 = 1.15;
+// Satellite photos carry the haze and exposure of the day they were taken. A slight lift in
+// saturation and gain brings them back toward surface albedo before the sun lights them; more
+// turns irrigated fields neon under a low sun.
+const IMAGERY_GAIN: f32 = 1.03;
+const IMAGERY_SATURATION: f32 = 1.06;
+// Photos already hold the shadows of the day they were taken, and the sun darkens shaded slopes
+// again. The darkest texels move part of the way up to a floor (linear), keeping their hue.
+const SHADOW_FLOOR: f32 = 0.03;
+const SHADOW_LIFT: f32 = 0.5;
+// Clouds baked into the photos would otherwise light up like snowfields.
+const ALBEDO_CEILING: f32 = 0.8;
 
 @fragment
 fn fs_main(in: Varyings) -> GBuffer {
     let photo = textureSample(imagery, imagery_sampler, in.uv).rgb;
     let luma = dot(photo, vec3f(0.2126, 0.7152, 0.0722));
-    let albedo = clamp(mix(vec3f(luma), photo, IMAGERY_SATURATION) * IMAGERY_GAIN, vec3f(0.0), vec3f(0.9));
+    let lifted = mix(luma, max(luma, SHADOW_FLOOR), SHADOW_LIFT);
+    let shade = photo * (lifted / max(luma, 1e-4));
+    let graded = mix(vec3f(lifted), shade, IMAGERY_SATURATION) * IMAGERY_GAIN;
+    let albedo = clamp(graded, vec3f(0.0), vec3f(ALBEDO_CEILING));
     var out: GBuffer;
     out.albedo = vec4f(albedo, 1.0);
     out.normal = vec4f(normalize(in.normal), 0.92);

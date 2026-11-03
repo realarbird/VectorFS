@@ -36,7 +36,8 @@ const LOOK_RADIANS_PER_PIXEL: f64 = 0.003;
 /// Runway the window's flight starts on final for.
 const START_RUNWAY: &str = "19";
 /// Distances behind the aircraft the chase camera steps through, metres.
-const CHASE_DISTANCES: [f64; 3] = [18.0, 40.0, 120.0];
+const CHASE_DISTANCES: [f64; 3] = [14.0, 40.0, 120.0];
+const CHASE_FOV_DEG: f32 = 48.0;
 /// The flight starts once the view has streamed in, or after this long with contact terrain.
 const LOADING_LIMIT: Duration = Duration::from_secs(15);
 
@@ -361,7 +362,7 @@ impl Chase {
             eye_ecef: eye,
             forward: (target + up - eye).normalize().as_vec3(),
             up: up.as_vec3(),
-            fov_y: 55_f32.to_radians(),
+            fov_y: CHASE_FOV_DEG.to_radians(),
             sun: DVec3::from(sun::direction_ecef(s.utc)).as_vec3(),
             exposure: Exposure::Auto { compensation_ev: 0.0 },
             dt,

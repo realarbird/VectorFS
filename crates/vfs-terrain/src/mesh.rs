@@ -4,6 +4,7 @@
 use bytemuck::{Pod, Zeroable};
 use glam::DVec3;
 use vfs_core::geodesy::to_ecef;
+use vfs_core::types::TerrainSampler;
 use vfs_world::SurfaceSnapshot;
 use vfs_world::error::WorldError;
 use vfs_world::stream::ancestor;
@@ -80,11 +81,45 @@ pub fn build(surface: &SurfaceSnapshot, key: TileKey) -> Result<Built, WorldErro
         }
     }
     let at = |i: usize, j: usize| points[j * GRID + i];
+    // Points just outside the node give edge vertices the same centred differences as the
+    // interior, so neighbouring nodes agree on edge normals and shading has no seams. That holds
+    // only where the neighbour's elevation is as fine as ours; mixing in a coarser ancestor's
+    // heights would bend the edge, so there the edge extrapolates from inside instead.
+    let zoom = key.z.min(CONTACT_ZOOM);
+    let own = source_zoom(surface, key);
+    let fine_beside = |dx: i64, dy: i64| {
+        let n = 1_i64 << key.z;
+        let y = i64::from(key.y) + dy;
+        (0..n).contains(&y)
+            && source_zoom(
+                surface,
+                TileKey { z: key.z, x: (i64::from(key.x) + dx).rem_euclid(n) as u32, y: y as u32 },
+            ) >= own
+    };
+    let [west, east, north, south] = [(-1, 0), (1, 0), (0, -1), (0, 1)].map(|(dx, dy)| fine_beside(dx, dy));
+    let side = GRID as isize;
+    let padded = |i: isize, j: isize| {
+        let inside = |k: isize| (0..side).contains(&k);
+        if inside(i) && inside(j) {
+            return at(i as usize, j as usize);
+        }
+        let sample = (i < 0 && west) || (i == side && east) || (j < 0 && north) || (j == side && south);
+        if sample {
+            let (lat, lon) = grid_point(key, i as f64 / last, j as f64 / last);
+            let height = surface.surface_ellipsoid(lat, lon, zoom).unwrap_or_else(|| surface.geoid(lat, lon));
+            return ecef(lat, lon, height);
+        }
+        // Continue the slope across the edge: the edge point plus its step inward, reversed.
+        let (ei, ej) = (i.clamp(0, side - 1) as usize, j.clamp(0, side - 1) as usize);
+        let (ii, ij) = ((ei as isize + ei as isize - i) as usize, (ej as isize + ej as isize - j) as usize);
+        at(ei, ej) * 2.0 - at(ii, ij)
+    };
     let mut vertices = Vec::with_capacity(GRID * GRID + 4 * GRID);
     for j in 0..GRID {
         for i in 0..GRID {
-            let east = at((i + 1).min(GRID - 1), j) - at(i.saturating_sub(1), j);
-            let south = at(i, (j + 1).min(GRID - 1)) - at(i, j.saturating_sub(1));
+            let (x, y) = (i as isize, j as isize);
+            let east = padded(x + 1, y) - padded(x - 1, y);
+            let south = padded(x, y + 1) - padded(x, y - 1);
             let mut normal = south.cross(east).normalize_or(ups[j * GRID + i]);
             if normal.dot(ups[j * GRID + i]) < 0.0 {
                 normal = -normal;
@@ -176,5 +211,31 @@ mod tests {
         let skirt = DVec3::from_array(built.vertices[GRID * GRID].position.map(f64::from)) + built.centre;
         assert!(skirt.length() < corner.length() - spacing(key));
         assert_eq!(built.source_zoom, None);
+    }
+
+    #[test]
+    fn neighbouring_nodes_agree_on_their_shared_edge_normals() {
+        use vfs_world::tiles::{TILE_SIZE, TerrainTile};
+        let tile = TileKey::at(43.6 * vfs_core::DEG, -110.7 * vfs_core::DEG, CONTACT_ZOOM).expect("key");
+        // Rolling ground, so one-sided and centred slopes differ at the edges.
+        let heights = (0..TILE_SIZE * TILE_SIZE)
+            .map(|n| {
+                let (x, y) = ((n % TILE_SIZE) as f32, (n / TILE_SIZE) as f32);
+                2000.0 + 40.0 * (x / 9.0).sin() + 25.0 * (y / 7.0).cos()
+            })
+            .collect();
+        let mut surface = empty_surface();
+        surface
+            .insert_tile(Arc::new(TerrainTile::from_heights(tile, heights).expect("tile")))
+            .expect("insert");
+        let z = CONTACT_ZOOM + 1;
+        let west = TileKey { z, x: tile.x * 2, y: tile.y * 2 };
+        let east = TileKey { z, x: tile.x * 2 + 1, y: tile.y * 2 };
+        let (west, east) = (build(&surface, west).expect("west"), build(&surface, east).expect("east"));
+        for j in 0..GRID {
+            let a = DVec3::from_array(west.vertices[j * GRID + GRID - 1].normal.map(f64::from));
+            let b = DVec3::from_array(east.vertices[j * GRID].normal.map(f64::from));
+            assert!(a.angle_between(b) < 1e-4, "row {j}: edge normals differ by {} rad", a.angle_between(b));
+        }
     }
 }
