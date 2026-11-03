@@ -381,6 +381,7 @@ fn flight_trace(icao: &str, name: &str) {
                     self_check = sensors_within(&probe, &probe_sensors, &ours, &tol, p);
                 }
                 if let Err(reason) = self_check {
+                    println!("{icao} {name}: conditioning horizon tick {tick}: {reason}");
                     horizon = Some((tick, reason));
                 }
             }
