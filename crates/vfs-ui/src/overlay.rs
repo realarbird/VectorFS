@@ -399,7 +399,44 @@ mod tests {
     use super::*;
 
     #[test]
+    fn pause_menu_scene_encodes_without_a_gpu_across_resolutions() {
+        let mut fonts = UiFonts::new();
+        let mut menu = PauseMenu::new();
+        let mut scene = Scene::new();
+        let summary = SampleFlightSummary::default();
+        for (width, height, scale) in
+            [(1920, 1080, 1.0), (1280, 720, 1.0), (1024, 768, 1.0), (2560, 1440, 2.0), (3440, 1440, 1.0)]
+        {
+            menu.set_scale_factor(scale);
+            menu.build_scene(&mut scene, &mut fonts, &summary, width, height);
+            assert!(!scene.encoding().is_empty(), "empty pause menu at {width}x{height}/{scale}");
+            assert!(scene.encoding().n_paths > 7, "pause menu controls were not encoded");
+            assert!(!scene.encoding().resources.glyph_runs.is_empty(), "pause menu text missing");
+        }
+        menu.visible = false;
+        menu.build_scene(&mut scene, &mut fonts, &summary, 1920, 1080);
+        assert!(scene.encoding().is_empty(), "hidden pause menu must leave the world unobstructed");
+    }
+
+    fn hardware_capture_available() -> Result<bool> {
+        let capture = Capture::new(16, 16)?;
+        if capture.gpu().is_software_adapter() {
+            eprintln!(
+                "Skipping only Vello GPU capture on {}: software DX12/Vello compute can terminate \
+                 the process with STATUS_ACCESS_VIOLATION; CPU scene, layout, fonts \
+                 and input tests still run. See docs/rendering.md#checks.",
+                capture.adapter(),
+            );
+            return Ok(false);
+        }
+        Ok(true)
+    }
+
+    #[test]
     fn offscreen_capture_renders_pause_menu_overlay() -> Result<()> {
+        if !hardware_capture_available()? {
+            return Ok(());
+        }
         let out_dir =
             std::env::var("VFS_ASSETS_OUT").map(PathBuf::from).unwrap_or_else(|_| std::env::temp_dir());
         let png_path = out_dir.join("ui-captures").join("02-pause-menu-live.png");

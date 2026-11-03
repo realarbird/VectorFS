@@ -44,6 +44,8 @@ Use `gbuffer_targets()` and `depth_state()` when building pipelines, and `Render
 
 - `vectorfs --smoke` clears and reads back a frame, then renders midday and sunset shots and checks the zenith is blue, the ground is lit and far less blue than the sky, and the sunset horizon is warm. Windows CI runs it on the software DX12 adapter.
 - `vectorfs --capture-sky DIR` writes eight fixed 1280×720 shots, from 2 km at midday to 40 km in the stratosphere.
+- UI capture tests always exercise CPU scene encoding, vendored-font shaping, layout and input. Only the GPU capture/readback is skipped when wgpu reports `DeviceType::Cpu`; the diagnostic includes the actual adapter. This is adapter based, so hardware DX12 and Metal captures still run. The sky/ground smoke test remains enabled on WARP.
+- Windows runner `windows-2025-vs2026/20261030.294` on run `41583769562` terminated the sole Vello capture test with `STATUS_ACCESS_VIOLATION` (`0xc0000005`) after all four CPU UI tests passed. There were no other GPU tests in that test binary, so parallel GPU test/device creation does not explain this failure. The failure is consistent with the [same WARP/Vello compute crash documented by Fenestra](https://docs.rs/fenestra-shell/latest/fenestra_shell/constant.CPU_ENV.html). The original log has no native crash stack, so the failing shader and exact driver/compiler fault remain unconfirmed. The skip contains this software-driver failure; it does not establish Windows hardware rendering quality.
 
 ## Overlays
 
