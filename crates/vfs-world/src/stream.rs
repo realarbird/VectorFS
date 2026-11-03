@@ -5,6 +5,7 @@ use crate::error::WorldError;
 use crate::surface::{SurfaceSnapshot, WorldTerrain};
 use crate::tiles::{CONTACT_ZOOM, TerrainTile, TileKey};
 use std::collections::{HashMap, HashSet};
+use std::hash::Hash;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Condvar, Mutex};
@@ -185,28 +186,41 @@ fn fetch(agent: &ureq::Agent, source: &TileSource, key: TileKey) -> Result<Vec<u
 }
 
 /// Remembers failed tiles and when they may be asked for again.
-#[derive(Default)]
-pub struct Backoff {
-    failures: HashMap<TileKey, (u32, Instant)>,
+pub struct Backoff<K = TileKey> {
+    failures: HashMap<K, (u32, Instant)>,
 }
 
-impl Backoff {
-    pub fn failed(&mut self, key: TileKey) {
-        let entry = self.failures.entry(key).or_insert((0, Instant::now()));
-        entry.0 += 1;
-        let wait = FIRST_RETRY.saturating_mul(1 << entry.0.min(8)).min(LAST_RETRY);
-        entry.1 = Instant::now() + wait;
+impl<K> Default for Backoff<K> {
+    fn default() -> Self {
+        Self { failures: HashMap::new() }
+    }
+}
+
+impl<K: Eq + Hash> Backoff<K> {
+    pub fn failed(&mut self, key: K) {
+        self.failed_at(key, Instant::now());
     }
 
-    pub fn succeeded(&mut self, key: TileKey) {
+    pub(crate) fn failed_at(&mut self, key: K, now: Instant) {
+        let entry = self.failures.entry(key).or_insert((0, now));
+        entry.0 = entry.0.saturating_add(1);
+        let wait = FIRST_RETRY.saturating_mul(1 << entry.0.min(8)).min(LAST_RETRY);
+        entry.1 = now + wait;
+    }
+
+    pub fn succeeded(&mut self, key: K) {
         self.failures.remove(&key);
     }
 
-    pub fn may_ask(&self, key: TileKey) -> bool {
-        self.failures.get(&key).is_none_or(|(_, after)| Instant::now() >= *after)
+    pub fn may_ask(&self, key: K) -> bool {
+        self.may_ask_at(key, Instant::now())
     }
 
-    pub fn gave_up(&self, key: TileKey) -> bool {
+    pub(crate) fn may_ask_at(&self, key: K, now: Instant) -> bool {
+        self.failures.get(&key).is_none_or(|(_, after)| now >= *after)
+    }
+
+    pub fn gave_up(&self, key: K) -> bool {
         self.failures.get(&key).is_some_and(|(count, _)| *count >= 6)
     }
 }
