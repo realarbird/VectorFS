@@ -186,8 +186,12 @@ mod tests {
     struct Scratch(PathBuf);
     impl Scratch {
         fn new() -> Self {
+            // Tests run in parallel and the clock can read the same for two of them.
+            static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+            let unique = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-            let path = std::env::temp_dir().join(format!("vectorfs-cache-{}-{nanos}", std::process::id()));
+            let path =
+                std::env::temp_dir().join(format!("vectorfs-cache-{}-{nanos}-{unique}", std::process::id()));
             fs::create_dir(&path).unwrap();
             Self(path)
         }
