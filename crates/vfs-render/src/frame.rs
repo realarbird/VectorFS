@@ -46,6 +46,17 @@ pub struct FrameView {
     /// Unit vector toward the sun in ECEF axes.
     pub sun_ecef: Vec3,
     pub frame: u64,
+    /// Render target size in pixels, for screen-space level-of-detail decisions.
+    pub viewport: (u32, u32),
+    /// Vertical field of view in radians.
+    pub fov_y: f32,
+}
+
+impl FrameView {
+    /// Pixels covered by one metre seen face-on at one metre distance, vertically.
+    pub fn pixels_per_radian(&self) -> f32 {
+        self.viewport.1 as f32 / (2.0 * (self.fov_y * 0.5).tan())
+    }
 }
 
 /// A source of opaque geometry. `draw` runs inside the G-buffer pass with the view bound at group 0;

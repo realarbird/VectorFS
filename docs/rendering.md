@@ -30,6 +30,16 @@ Use `gbuffer_targets()` and `depth_state()` when building pipelines, and `Render
 
 `ReferenceGround` (`ground.rs`) is the smallest complete example: the WGS84 ellipsoid tessellated around the eye. Streamed terrain replaces it in the window. The bench and smoke test keep it, because they must not depend on the network.
 
+## Terrain
+
+`crates/vfs-terrain` draws a Web Mercator quadtree from zoom 2 to 18 as ECEF meshes of 33 × 33 vertices, each relative to its own centre, with skirts to hide cracks between levels.
+
+- **Heights** come from `SurfaceSnapshot::height_grid`, the same surface physics samples, runway patches included. A mesh is rebuilt when a deeper elevation tile arrives.
+- **Splitting.** A node splits when one grid cell would cover more than 7 pixels. It is replaced only once all its visible children have meshes, so the ground never shows holes. Culling uses the frustum side planes and a horizon test against the polar-radius sphere.
+- **Imagery** is Esri World Imagery as mipmapped sRGB textures (mips averaged in linear light), sampled anisotropically. A node without its own tile uses a window of its nearest resident ancestor. The shader lifts saturation and gain slightly to move photos toward surface albedo.
+- **Streaming.** `vfs_world::stream::Fetcher` runs worker threads over a wanted list replaced every frame, so stale requests never reach the network. Terrarium elevation is cached on disk under `$VFS_CACHE`; imagery stays in memory, because Esri's terms for storing tiles are unconfirmed. The disk cache has no size bound yet.
+- `vectorfs --capture-terrain DIR` writes five 1600 × 900 shots around Jackson Hole once streaming settles. It needs the network.
+
 ## Checks
 
 - `vectorfs --smoke` clears and reads back a frame, then renders midday and sunset shots and checks the zenith is blue, the ground is lit and far less blue than the sky, and the sunset horizon is warm. Windows CI runs it on the software DX12 adapter.

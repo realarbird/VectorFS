@@ -8,11 +8,13 @@ publish.workspace = true
 
 [dependencies]
 vfs-core.workspace = true
+log.workspace = true
 png.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
+ureq.workspace = true
 
 [dev-dependencies]
 flate2.workspace = true

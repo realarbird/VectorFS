@@ -1,0 +1,289 @@
+//! Satellite imagery tiles as mipmapped sRGB textures, one per Web Mercator tile. A node without
+//! its own tile draws a scaled window of its nearest resident ancestor.
+
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
+use vfs_render::Gpu;
+use vfs_world::error::WorldError;
+use vfs_world::stream::{Backoff, Fetcher, TileSource, ancestor};
+use vfs_world::tiles::TileKey;
+
+/// Esri World Imagery. Its terms for storing tiles are unconfirmed, so it stays in memory.
+pub const ATTRIBUTION: &str = "Imagery: Esri, Vantor, Earthstar Geographics, and the GIS User Community";
+pub const MAX_ZOOM: u8 = 18;
+const SIZE: u32 = 256;
+/// Textures kept resident; least recently drawn go first.
+const BUDGET: usize = 1400;
+/// Uploads per frame, to bound the hitch when many arrive at once.
+const UPLOADS_PER_FRAME: usize = 24;
+
+fn esri() -> TileSource {
+    TileSource {
+        name: "esri-world-imagery",
+        url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        max_zoom: MAX_ZOOM,
+        cache: None,
+    }
+}
+
+/// RGBA8 sRGB pixels for each mip level, largest first.
+pub struct Decoded {
+    levels: Vec<Vec<u8>>,
+}
+
+fn decode(_key: TileKey, bytes: &[u8]) -> Result<Decoded, WorldError> {
+    let options = zune_jpeg::zune_core::options::DecoderOptions::default()
+        .jpeg_set_out_colorspace(zune_jpeg::zune_core::colorspace::ColorSpace::RGBA);
+    let mut decoder = zune_jpeg::JpegDecoder::new_with_options(
+        zune_jpeg::zune_core::bytestream::ZCursor::new(bytes),
+        options,
+    );
+    let pixels = decoder.decode().map_err(|e| WorldError::Fetch(format!("imagery decode: {e:?}")))?;
+    let (width, height) = decoder.dimensions().ok_or(WorldError::Tile("imagery without dimensions"))?;
+    if (width, height) != (SIZE as usize, SIZE as usize) || pixels.len() != width * height * 4 {
+        return Err(WorldError::Tile("imagery tile is not 256 by 256"));
+    }
+    Ok(Decoded { levels: mip_chain(pixels) })
+}
+
+fn srgb_to_linear() -> &'static [f32; 256] {
+    static TABLE: OnceLock<[f32; 256]> = OnceLock::new();
+    TABLE.get_or_init(|| {
+        std::array::from_fn(|i| {
+            let c = i as f32 / 255.0;
+            if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+        })
+    })
+}
+
+fn linear_to_srgb(c: f32) -> u8 {
+    let s = if c <= 0.003_130_8 { c * 12.92 } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 };
+    (s * 255.0 + 0.5).clamp(0.0, 255.0) as u8
+}
+
+/// Box-filtered mips, averaged in linear light so distant ground does not darken.
+fn mip_chain(base: Vec<u8>) -> Vec<Vec<u8>> {
+    let table = srgb_to_linear();
+    let mut levels = vec![base];
+    let mut size = SIZE as usize;
+    while size > 1 {
+        let half = size / 2;
+        let source = levels.last().map(Vec::as_slice).unwrap_or_default();
+        let mut next = vec![0_u8; half * half * 4];
+        for y in 0..half {
+            for x in 0..half {
+                for channel in 0..4 {
+                    let texel =
+                        |dx: usize, dy: usize| source[((2 * y + dy) * size + 2 * x + dx) * 4 + channel];
+                    let out = &mut next[(y * half + x) * 4 + channel];
+                    if channel == 3 {
+                        let sum: u32 = [(0, 0), (1, 0), (0, 1), (1, 1)]
+                            .iter()
+                            .map(|&(dx, dy)| u32::from(texel(dx, dy)))
+                            .sum();
+                        *out = (sum / 4) as u8;
+                    } else {
+                        let sum: f32 = [(0, 0), (1, 0), (0, 1), (1, 1)]
+                            .iter()
+                            .map(|&(dx, dy)| table[texel(dx, dy) as usize])
+                            .sum();
+                        *out = linear_to_srgb(sum * 0.25);
+                    }
+                }
+            }
+        }
+        levels.push(next);
+        size = half;
+    }
+    levels
+}
+
+struct Resident {
+    group: wgpu::BindGroup,
+    last_used: u64,
+}
+
+pub struct Imagery {
+    fetcher: Fetcher<Decoded>,
+    /// Decoded tiles waiting for their turn to upload.
+    arrived: Vec<(TileKey, Result<Decoded, WorldError>)>,
+    textures: HashMap<TileKey, Resident>,
+    backoff: Backoff,
+    layout: wgpu::BindGroupLayout,
+    sampler: wgpu::Sampler,
+    /// Shown before any imagery has arrived: a muted mid-latitude ground colour.
+    pub neutral: wgpu::BindGroup,
+}
+
+impl Imagery {
+    pub fn new(gpu: &Gpu) -> Self {
+        let fragment = wgpu::ShaderStages::FRAGMENT;
+        let layout = gpu.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("terrain imagery"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: fragment,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: fragment,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
+        });
+        let sampler = gpu.device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("terrain imagery"),
+            address_mode_u: wgpu::AddressMode::ClampToEdge,
+            address_mode_v: wgpu::AddressMode::ClampToEdge,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
+            anisotropy_clamp: 16,
+            ..Default::default()
+        });
+        let neutral_texture = create_texture(gpu, 1, &[vec![92, 96, 78, 255]]);
+        let neutral = group(gpu, &layout, &sampler, &neutral_texture);
+        Self {
+            fetcher: Fetcher::new(esri(), 6, decode),
+            arrived: Vec::new(),
+            textures: HashMap::new(),
+            backoff: Backoff::default(),
+            layout,
+            sampler,
+            neutral,
+        }
+    }
+
+    pub fn layout(&self) -> &wgpu::BindGroupLayout {
+        &self.layout
+    }
+
+    /// The tile a node should draw imagery from, with `[scale, scale, offset_u, offset_v]` mapping
+    /// the node's own 0..1 texture coordinates into that tile.
+    pub fn best(&self, key: TileKey) -> Option<(TileKey, [f32; 4])> {
+        (0..=key.z.min(MAX_ZOOM)).rev().map(|z| ancestor(key, z)).find(|a| self.textures.contains_key(a)).map(
+            |source| {
+                let depth = key.z - source.z;
+                let scale = 1.0 / f64::from(1_u32 << depth);
+                let u = f64::from(key.x - (source.x << depth)) * scale;
+                let v = f64::from(key.y - (source.y << depth)) * scale;
+                (source, [scale as f32, scale as f32, u as f32, v as f32])
+            },
+        )
+    }
+
+    pub fn group(&self, key: TileKey) -> Option<&wgpu::BindGroup> {
+        self.textures.get(&key).map(|r| &r.group)
+    }
+
+    pub fn touch(&mut self, key: TileKey, frame: u64) {
+        if let Some(resident) = self.textures.get_mut(&key) {
+            resident.last_used = frame;
+        }
+    }
+
+    /// The imagery tile a node at `key` would like, if it is not resident and may be asked for.
+    pub fn missing(&self, key: TileKey) -> Option<TileKey> {
+        let wanted = ancestor(key, MAX_ZOOM);
+        (!self.textures.contains_key(&wanted)
+            && self.backoff.may_ask(wanted)
+            && !self.backoff.gave_up(wanted))
+        .then_some(wanted)
+    }
+
+    pub fn want(&self, keys: Vec<(TileKey, f32)>) {
+        self.fetcher.want(keys);
+    }
+
+    /// Decoded tiles still queued for upload.
+    pub fn uploading(&self) -> usize {
+        self.arrived.len()
+    }
+
+    pub fn pump(&mut self, gpu: &Gpu, frame: u64) {
+        self.arrived.extend(self.fetcher.poll());
+        let count = self.arrived.len().min(UPLOADS_PER_FRAME);
+        for (key, result) in self.arrived.drain(..count) {
+            match result {
+                Ok(decoded) => {
+                    let texture = create_texture(gpu, SIZE, &decoded.levels);
+                    let group = group(gpu, &self.layout, &self.sampler, &texture);
+                    self.textures.insert(key, Resident { group, last_used: frame });
+                    self.backoff.succeeded(key);
+                }
+                Err(error) => {
+                    log::debug!("imagery {} failed: {error}", key.name());
+                    self.backoff.failed(key);
+                }
+            }
+        }
+        if self.textures.len() > BUDGET {
+            let mut ages: Vec<(u64, TileKey)> =
+                self.textures.iter().filter(|(k, _)| k.z > 2).map(|(k, r)| (r.last_used, *k)).collect();
+            ages.sort_unstable();
+            for (last_used, key) in ages.into_iter().take(self.textures.len() - BUDGET) {
+                if last_used + 2 < frame {
+                    self.textures.remove(&key);
+                }
+            }
+        }
+    }
+}
+
+fn create_texture(gpu: &Gpu, size: u32, levels: &[Vec<u8>]) -> wgpu::Texture {
+    let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("terrain imagery"),
+        size: wgpu::Extent3d { width: size, height: size, depth_or_array_layers: 1 },
+        mip_level_count: levels.len() as u32,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8UnormSrgb,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    for (level, pixels) in levels.iter().enumerate() {
+        let side = (size >> level).max(1);
+        gpu.queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &texture,
+                mip_level: level as u32,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            pixels,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(side * 4),
+                rows_per_image: Some(side),
+            },
+            wgpu::Extent3d { width: side, height: side, depth_or_array_layers: 1 },
+        );
+    }
+    texture
+}
+
+fn group(
+    gpu: &Gpu,
+    layout: &wgpu::BindGroupLayout,
+    sampler: &wgpu::Sampler,
+    texture: &wgpu::Texture,
+) -> wgpu::BindGroup {
+    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+    gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("terrain imagery"),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) },
+            wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(sampler) },
+        ],
+    })
+}

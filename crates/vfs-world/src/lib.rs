@@ -6,5 +6,7 @@ pub mod error;
 pub mod geoid;
 pub mod tiles;
 
+pub mod stream;
 pub mod surface;
+pub use stream::{ElevationStream, Fetcher, TileSource};
 pub use surface::{SurfaceSnapshot, WorldTerrain};

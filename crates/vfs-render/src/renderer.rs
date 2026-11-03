@@ -262,7 +262,14 @@ impl Renderer {
             bytemuck::bytes_of(&[BLOOM_STRENGTH, 0.0f32, 0.0, 0.0]),
         );
 
-        let frame_view = FrameView { eye_ecef: inputs.eye_ecef, view_proj, sun_ecef: sun, frame: self.frame };
+        let frame_view = FrameView {
+            eye_ecef: inputs.eye_ecef,
+            view_proj,
+            sun_ecef: sun,
+            frame: self.frame,
+            viewport: (self.targets.width, self.targets.height),
+            fov_y: inputs.fov_y,
+        };
         for pass in &mut self.passes {
             pass.prepare(gpu, &frame_view);
         }

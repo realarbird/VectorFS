@@ -1,0 +1,459 @@
+//! Streamed terrain: a Web Mercator quadtree drawn as ECEF meshes with satellite imagery.
+//!
+//! Heights come from the same [`SurfaceSnapshot`] physics samples, runway patches included, so the
+//! drawn ground and the ground the wheels touch agree to the mesh spacing. Nodes split by
+//! screen-space size, and a node is replaced by its children only once all of them can draw, so
+//! the ground never shows holes while tiles stream in.
+
+mod imagery;
+mod mesh;
+
+use std::collections::HashMap;
+use std::num::NonZeroU64;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use bytemuck::{Pod, Zeroable};
+use glam::{DVec3, Vec4};
+use vfs_render::{FrameView, GeometryPass, Gpu, VIEW_WGSL, depth_state, gbuffer_targets};
+use vfs_world::tiles::TileKey;
+use vfs_world::{SurfaceSnapshot, WorldTerrain};
+
+pub use imagery::ATTRIBUTION;
+
+const SHADER: &str = include_str!("shaders/terrain.wgsl");
+const ROOT_ZOOM: u8 = 2;
+const MAX_ZOOM: u8 = 18;
+/// A node splits when one grid cell would cover more pixels than this. Eight cells span one
+/// imagery texel row, so this also keeps imagery near one texel per pixel.
+const SPLIT_PIXELS: f64 = 7.0;
+const MAX_DRAWS: usize = 3072;
+/// Uniform slots must sit on this alignment for dynamic offsets.
+const DRAW_STRIDE: u64 = 256;
+const BUILD_TIME: Duration = Duration::from_millis(6);
+const MESH_BUDGET: usize = 4000;
+/// Polar radius: the horizon test uses the smallest sphere inside the ellipsoid.
+const OCCLUDER_RADIUS: f64 = 6_356_752.0;
+
+/// What the terrain shares with whoever streams elevation: the published surface it reads, and
+/// the elevation tiles it would like next.
+pub struct TerrainLink {
+    pub world: Arc<WorldTerrain>,
+    wanted: Mutex<Vec<(TileKey, f32)>>,
+    /// Nodes waiting for a mesh plus imagery tiles still to arrive, as of the last frame.
+    pending: AtomicUsize,
+}
+
+impl TerrainLink {
+    pub fn new(world: Arc<WorldTerrain>) -> Arc<Self> {
+        Arc::new(Self { world, wanted: Mutex::new(Vec::new()), pending: AtomicUsize::new(usize::MAX) })
+    }
+
+    /// Elevation tiles the renderer asked for last frame, with priorities.
+    pub fn take_wanted(&self) -> Vec<(TileKey, f32)> {
+        std::mem::take(&mut *self.wanted.lock().unwrap_or_else(|p| p.into_inner()))
+    }
+
+    /// Work the last frame could not finish: unbuilt nodes and missing imagery. Zero once the
+    /// view has settled, apart from tiles that failed and are waiting to be retried.
+    pub fn pending(&self) -> usize {
+        self.pending.load(Ordering::Relaxed)
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct DrawUniform {
+    origin: [f32; 4],
+    imagery: [f32; 4],
+}
+
+struct Mesh {
+    buffer: wgpu::Buffer,
+    centre: DVec3,
+    min_height: f32,
+    max_height: f32,
+    source_zoom: Option<u8>,
+    last_used: u64,
+}
+
+struct DrawItem {
+    mesh: TileKey,
+    imagery: Option<TileKey>,
+}
+
+/// One frame's traversal results.
+#[derive(Default)]
+struct Visit {
+    draws: Vec<(TileKey, f64)>,
+    builds: Vec<(TileKey, f64)>,
+}
+
+struct Camera {
+    eye: DVec3,
+    planes: [Vec4; 4],
+    pixels_per_radian: f64,
+    horizon: Option<f64>,
+}
+
+pub struct Terrain {
+    link: Arc<TerrainLink>,
+    pipeline: wgpu::RenderPipeline,
+    indices: wgpu::Buffer,
+    index_count: u32,
+    draw_buffer: wgpu::Buffer,
+    draw_group: wgpu::BindGroup,
+    imagery: imagery::Imagery,
+    meshes: HashMap<TileKey, Mesh>,
+    draws: Vec<DrawItem>,
+    surface_revision: Option<u64>,
+    frame: u64,
+}
+
+impl Terrain {
+    pub fn new(gpu: &Gpu, view_layout: &wgpu::BindGroupLayout, link: Arc<TerrainLink>) -> Self {
+        let device = &gpu.device;
+        let imagery = imagery::Imagery::new(gpu);
+        let draw_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("terrain draw"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: true,
+                    min_binding_size: NonZeroU64::new(size_of::<DrawUniform>() as u64),
+                },
+                count: None,
+            }],
+        });
+        let draw_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("terrain draws"),
+            size: MAX_DRAWS as u64 * DRAW_STRIDE,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let draw_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("terrain draws"),
+            layout: &draw_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                    buffer: &draw_buffer,
+                    offset: 0,
+                    size: NonZeroU64::new(size_of::<DrawUniform>() as u64),
+                }),
+            }],
+        });
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("terrain"),
+            source: wgpu::ShaderSource::Wgsl([VIEW_WGSL, SHADER].concat().into()),
+        });
+        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("terrain"),
+            bind_group_layouts: &[Some(view_layout), Some(&draw_layout), Some(imagery.layout())],
+            immediate_size: 0,
+        });
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("terrain"),
+            layout: Some(&layout),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs_main"),
+                compilation_options: Default::default(),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: size_of::<mesh::Vertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2],
+                })],
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs_main"),
+                compilation_options: Default::default(),
+                targets: &gbuffer_targets(),
+            }),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: Some(depth_state()),
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+        let indices = mesh::indices();
+        let index_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("terrain indices"),
+            size: (indices.len() * 4) as u64,
+            usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        gpu.queue.write_buffer(&index_buffer, 0, bytemuck::cast_slice(&indices));
+
+        let mut terrain = Self {
+            link,
+            pipeline,
+            indices: index_buffer,
+            index_count: indices.len() as u32,
+            draw_buffer,
+            draw_group,
+            imagery,
+            meshes: HashMap::new(),
+            draws: Vec::new(),
+            surface_revision: None,
+            frame: 0,
+        };
+        // The roots must always be able to draw, so the ground is never missing.
+        let surface = terrain.link.world.snapshot();
+        for key in roots() {
+            terrain.build(gpu, &surface, key);
+        }
+        terrain
+    }
+
+    fn build(&mut self, gpu: &Gpu, surface: &SurfaceSnapshot, key: TileKey) {
+        let built = match mesh::build(surface, key) {
+            Ok(built) => built,
+            Err(error) => {
+                log::warn!("terrain node {} failed to build: {error}", key.name());
+                return;
+            }
+        };
+        let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("terrain node"),
+            size: (built.vertices.len() * size_of::<mesh::Vertex>()) as u64,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        gpu.queue.write_buffer(&buffer, 0, bytemuck::cast_slice(&built.vertices));
+        self.meshes.insert(
+            key,
+            Mesh {
+                buffer,
+                centre: built.centre,
+                min_height: built.min_height,
+                max_height: built.max_height,
+                source_zoom: built.source_zoom,
+                last_used: self.frame,
+            },
+        );
+    }
+
+    /// Height range for culling a node: its own mesh, else its nearest built ancestor's.
+    fn height_range(&self, key: TileKey) -> (f64, f64) {
+        (0..=key.z)
+            .rev()
+            .find_map(|z| self.meshes.get(&vfs_world::stream::ancestor(key, z)))
+            .map_or((-500.0, 9000.0), |m| (f64::from(m.min_height), f64::from(m.max_height)))
+    }
+
+    fn bounds(&self, key: TileKey) -> (DVec3, f64) {
+        let (low, high) = self.height_range(key);
+        let (lat, lon) = mesh::grid_point(key, 0.5, 0.5);
+        let centre = mesh::ecef(lat, lon, 0.5 * (low + high));
+        let mut radius: f64 = 0.0;
+        for v in [0.0, 0.5, 1.0] {
+            for u in [0.0, 0.5, 1.0] {
+                let (lat, lon) = mesh::grid_point(key, u, v);
+                for height in [low, high] {
+                    radius = radius.max(mesh::ecef(lat, lon, height).distance(centre));
+                }
+            }
+        }
+        // Coarse nodes bulge between the sampled points.
+        let margin = if key.z < 6 { 1.15 } else { 1.02 };
+        (centre, radius * margin)
+    }
+
+    fn visible(&self, camera: &Camera, centre: DVec3, radius: f64) -> bool {
+        let relative = (centre - camera.eye).as_vec3();
+        if camera.planes.iter().any(|p| p.truncate().dot(relative) + p.w < -radius as f32) {
+            return false;
+        }
+        match camera.horizon {
+            Some(horizon) => {
+                let beyond = ((centre.length() + radius).powi(2) - OCCLUDER_RADIUS.powi(2)).max(0.0).sqrt();
+                centre.distance(camera.eye) - radius <= horizon + beyond
+            }
+            None => true,
+        }
+    }
+
+    fn visit(&self, key: TileKey, camera: &Camera, out: &mut Visit) {
+        let (centre, radius) = self.bounds(key);
+        if !self.visible(camera, centre, radius) {
+            return;
+        }
+        let distance = (centre.distance(camera.eye) - radius).max(1.0);
+        let pixels = mesh::spacing(key) * camera.pixels_per_radian / distance;
+        if key.z < MAX_ZOOM && pixels > SPLIT_PIXELS {
+            let children = children(key);
+            let ready = children.iter().all(|child| {
+                if self.meshes.contains_key(child) {
+                    return true;
+                }
+                let (centre, radius) = self.bounds(*child);
+                !self.visible(camera, centre, radius)
+            });
+            if ready {
+                for child in children {
+                    self.visit(child, camera, out);
+                }
+                return;
+            }
+            for child in children {
+                if !self.meshes.contains_key(&child) {
+                    out.builds.push((child, pixels));
+                }
+            }
+        }
+        if self.meshes.contains_key(&key) {
+            out.draws.push((key, pixels));
+        } else {
+            out.builds.push((key, pixels));
+        }
+    }
+}
+
+fn roots() -> impl Iterator<Item = TileKey> {
+    let n = 1_u32 << ROOT_ZOOM;
+    (0..n).flat_map(move |y| (0..n).map(move |x| TileKey { z: ROOT_ZOOM, x, y }))
+}
+
+fn children(key: TileKey) -> [TileKey; 4] {
+    let (z, x, y) = (key.z + 1, key.x * 2, key.y * 2);
+    [
+        TileKey { z, x, y },
+        TileKey { z, x: x + 1, y },
+        TileKey { z, x, y: y + 1 },
+        TileKey { z, x: x + 1, y: y + 1 },
+    ]
+}
+
+/// Side planes of the frustum in eye-relative space; near and far are not needed.
+fn side_planes(view_proj: glam::Mat4) -> [Vec4; 4] {
+    let (r0, r1, r3) = (view_proj.row(0), view_proj.row(1), view_proj.row(3));
+    [r3 + r0, r3 - r0, r3 + r1, r3 - r1].map(|p| p / p.truncate().length())
+}
+
+impl GeometryPass for Terrain {
+    fn prepare(&mut self, gpu: &Gpu, view: &FrameView) {
+        self.frame += 1;
+        let surface = self.link.world.snapshot();
+        let mut rebuilds = Vec::new();
+        if self.surface_revision != Some(surface.revision) {
+            self.surface_revision = Some(surface.revision);
+            for (key, mesh) in &self.meshes {
+                if mesh.last_used + 1 >= self.frame && mesh::source_zoom(&surface, *key) > mesh.source_zoom {
+                    rebuilds.push(*key);
+                }
+            }
+        }
+        self.imagery.pump(gpu, self.frame);
+
+        let eye = view.eye_ecef;
+        let horizon = (eye.length() > OCCLUDER_RADIUS)
+            .then(|| (eye.length_squared() - OCCLUDER_RADIUS * OCCLUDER_RADIUS).sqrt());
+        let camera = Camera {
+            eye,
+            planes: side_planes(view.view_proj),
+            pixels_per_radian: f64::from(view.pixels_per_radian()),
+            horizon,
+        };
+        let mut visit = Visit::default();
+        for root in roots() {
+            self.visit(root, &camera, &mut visit);
+        }
+
+        // Build the most wanted nodes first, within a time budget, then refresh stale ones.
+        visit.builds.sort_by(|a, b| b.1.total_cmp(&a.1));
+        visit.builds.dedup_by_key(|b| b.0);
+        let started = Instant::now();
+        let mut unbuilt = 0;
+        for (key, _) in &visit.builds {
+            if started.elapsed() > BUILD_TIME {
+                unbuilt += 1;
+                continue;
+            }
+            self.build(gpu, &surface, *key);
+        }
+        for key in rebuilds {
+            if started.elapsed() > BUILD_TIME {
+                break;
+            }
+            self.build(gpu, &surface, key);
+        }
+
+        let mut elevation = Vec::new();
+        let mut imagery_wanted = Vec::new();
+        for (key, pixels) in visit.draws.iter().chain(&visit.builds) {
+            elevation.push((mesh::elevation_key(*key), *pixels as f32));
+            if let Some(missing) = self.imagery.missing(*key) {
+                imagery_wanted.push((missing, *pixels as f32));
+            }
+        }
+        imagery_wanted.sort_by_key(|w| w.0);
+        imagery_wanted.dedup_by(|a, b| {
+            let same = a.0 == b.0;
+            if same {
+                b.1 = b.1.max(a.1);
+            }
+            same
+        });
+        self.link.pending.store(unbuilt + imagery_wanted.len() + self.imagery.uploading(), Ordering::Relaxed);
+        self.imagery.want(imagery_wanted);
+        *self.link.wanted.lock().unwrap_or_else(|p| p.into_inner()) = elevation;
+
+        if visit.draws.len() > MAX_DRAWS {
+            log::warn!("terrain drew {} of {} nodes", MAX_DRAWS, visit.draws.len());
+            visit.draws.truncate(MAX_DRAWS);
+        }
+        self.draws.clear();
+        let mut uniforms = vec![0_u8; visit.draws.len() * DRAW_STRIDE as usize];
+        for (slot, (key, _)) in visit.draws.iter().enumerate() {
+            let Some(mesh) = self.meshes.get_mut(key) else { continue };
+            mesh.last_used = self.frame;
+            let origin = (mesh.centre - eye).as_vec3();
+            let best = self.imagery.best(*key);
+            if let Some((source, _)) = best {
+                self.imagery.touch(source, self.frame);
+            }
+            let uniform = DrawUniform {
+                origin: origin.extend(0.0).to_array(),
+                imagery: best.map_or([1.0, 1.0, 0.0, 0.0], |(_, transform)| transform),
+            };
+            let at = slot * DRAW_STRIDE as usize;
+            uniforms[at..at + size_of::<DrawUniform>()].copy_from_slice(bytemuck::bytes_of(&uniform));
+            self.draws.push(DrawItem { mesh: *key, imagery: best.map(|(source, _)| source) });
+        }
+        if !uniforms.is_empty() {
+            gpu.queue.write_buffer(&self.draw_buffer, 0, &uniforms);
+        }
+
+        if self.meshes.len() > MESH_BUDGET {
+            let frame = self.frame;
+            let mut ages: Vec<(u64, TileKey)> =
+                self.meshes.iter().filter(|(k, _)| k.z > ROOT_ZOOM).map(|(k, m)| (m.last_used, *k)).collect();
+            ages.sort_unstable();
+            let excess = self.meshes.len() - MESH_BUDGET;
+            for (last_used, key) in ages.into_iter().take(excess) {
+                if last_used + 2 < frame {
+                    self.meshes.remove(&key);
+                }
+            }
+        }
+    }
+
+    fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+        pass.set_pipeline(&self.pipeline);
+        pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
+        for (slot, item) in self.draws.iter().enumerate() {
+            let Some(mesh) = self.meshes.get(&item.mesh) else { continue };
+            let imagery =
+                item.imagery.and_then(|key| self.imagery.group(key)).unwrap_or(&self.imagery.neutral);
+            pass.set_bind_group(1, &self.draw_group, &[(slot as u64 * DRAW_STRIDE) as u32]);
+            pass.set_bind_group(2, imagery, &[]);
+            pass.set_vertex_buffer(0, mesh.buffer.slice(..));
+            pass.draw_indexed(0..self.index_count, 0, 0..1);
+        }
+    }
+}

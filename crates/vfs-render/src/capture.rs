@@ -2,6 +2,7 @@
 
 use anyhow::{Context, Result};
 
+use crate::frame::GeometryPass;
 use crate::gpu::Gpu;
 use crate::ground::ReferenceGround;
 use crate::renderer::{FrameInputs, Renderer};
@@ -47,6 +48,15 @@ impl Capture {
     pub fn add_reference_ground(&mut self) {
         let ground = ReferenceGround::new(&self.gpu, self.renderer.view_layout());
         self.renderer.add_pass(Box::new(ground));
+    }
+
+    /// Adds a geometry pass built against this capture's device and view layout.
+    pub fn add_pass_with(
+        &mut self,
+        make: impl FnOnce(&Gpu, &wgpu::BindGroupLayout) -> Box<dyn GeometryPass>,
+    ) {
+        let pass = make(&self.gpu, self.renderer.view_layout());
+        self.renderer.add_pass(pass);
     }
 
     /// The device, for building geometry passes and overlays that share this capture's renderer.

@@ -1,16 +1,21 @@
 //! VectorFS desktop shell: owns the window, the event loop and the render device.
 //! `--smoke` renders offscreen and exits, for CI machines without a display.
 //!
-//! Until the simulation is wired in, the window is a free-look view over the reference ground at
-//! Jackson Hole: drag to look around, arrow keys move the sun, Page Up and Page Down change altitude.
+//! Until the simulation is wired in, the window is a free-look view over streamed terrain at
+//! Jackson Hole: drag to look around, W A S D to move, arrow keys move the sun, Page Up and Page
+//! Down change altitude.
+
+mod world;
 
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, ensure};
-use vfs_core::geodesy::{ned_basis, to_ecef};
+use vfs_core::geodesy::{destination, ned_basis, to_ecef};
 use vfs_core::math::DEG;
 use vfs_render::glam::DVec3;
-use vfs_render::{Exposure, FrameInputs, Gpu, Presenter, ReferenceGround, Renderer};
+use vfs_render::{Exposure, FrameInputs, Gpu, Presenter, Renderer};
+use vfs_terrain::Terrain;
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::{ElementState, KeyEvent, MouseButton, WindowEvent};
@@ -36,6 +41,9 @@ fn main() -> Result<()> {
     if let Some(dir) = args.iter().position(|arg| arg == "--capture-sky").and_then(|i| args.get(i + 1)) {
         return capture_sky(std::path::Path::new(dir));
     }
+    if let Some(dir) = args.iter().position(|arg| arg == "--capture-terrain").and_then(|i| args.get(i + 1)) {
+        return capture_terrain(std::path::Path::new(dir));
+    }
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
     let mut shell = Shell::default();
@@ -45,6 +53,8 @@ fn main() -> Result<()> {
 
 /// Free-look camera and sun, in the local east-north-up frame.
 struct Look {
+    lat: f64,
+    lon: f64,
     yaw: f32,
     pitch: f32,
     altitude_m: f32,
@@ -58,6 +68,8 @@ impl Default for Look {
     fn default() -> Self {
         // Jackson Hole field elevation, looking south down runway 19 with a mid-afternoon sun.
         Self {
+            lat: VIEW_LAT * DEG,
+            lon: VIEW_LON * DEG,
             yaw: 190_f32.to_radians(),
             pitch: 5_f32.to_radians(),
             altitude_m: 1964.0,
@@ -71,7 +83,7 @@ impl Default for Look {
 
 impl Look {
     fn inputs(&self) -> FrameInputs {
-        let (lat, lon) = (VIEW_LAT * DEG, VIEW_LON * DEG);
+        let (lat, lon) = (self.lat, self.lon);
         let [north, east, down] = ned_basis(lat, lon).map(|axis| DVec3::from(axis).as_vec3());
         // Azimuth clockwise from north, elevation above the horizon, mapped into ECEF axes.
         let direction = |azimuth: f32, elevation: f32| {
@@ -96,8 +108,19 @@ impl Look {
             KeyCode::ArrowRight => self.sun_azimuth += 5.0 * SUN_STEP,
             KeyCode::PageUp => self.altitude_m = (self.altitude_m * ALTITUDE_STEP).min(90_000.0),
             KeyCode::PageDown => self.altitude_m = (self.altitude_m / ALTITUDE_STEP).max(2.0),
+            KeyCode::KeyW => self.walk(0.0),
+            KeyCode::KeyS => self.walk(180.0),
+            KeyCode::KeyA => self.walk(-90.0),
+            KeyCode::KeyD => self.walk(90.0),
             _ => {}
         }
+    }
+
+    /// Moves along the ground relative to the look direction, farther the higher the eye is.
+    fn walk(&mut self, relative_deg: f64) {
+        let step = (f64::from(self.altitude_m) * 0.1).max(50.0);
+        let bearing = f64::from(self.yaw) + relative_deg * DEG;
+        [self.lat, self.lon] = destination(self.lat, self.lon, bearing, step);
     }
 
     fn cursor_moved(&mut self, x: f64, y: f64) {
@@ -186,18 +209,75 @@ fn capture_sky(dir: &std::path::Path) -> Result<()> {
     capture.add_reference_ground();
     println!("Capturing on {}", capture.adapter());
     for shot in SKY_SHOTS {
-        let name = shot.0;
         let pixels = capture.frame(&shot_inputs(shot))?;
-        let (width, height) = capture.size();
-        let path = dir.join(format!("{name}.png"));
-        let mut encoder =
-            png::Encoder::new(std::io::BufWriter::new(std::fs::File::create(&path)?), width, height);
-        encoder.set_color(png::ColorType::Rgba);
-        encoder.set_depth(png::BitDepth::Eight);
-        encoder.set_source_srgb(png::SrgbRenderingIntent::Perceptual);
-        encoder.write_header()?.write_image_data(&pixels)?;
-        println!("{}", path.display());
+        save_png(&dir.join(format!("{}.png", shot.0)), capture.size(), &pixels)?;
     }
+    Ok(())
+}
+
+/// Name, latitude deg, longitude deg, altitude m, look azimuth deg, look pitch deg, sun azimuth
+/// deg, sun elevation deg.
+type TerrainShot = (&'static str, f64, f64, f32, f32, f32, f32, f32);
+
+/// Streamed terrain around Jackson Hole, from the runway threshold to high above the Tetons.
+const TERRAIN_SHOTS: [TerrainShot; 5] = [
+    ("01-kjac-final-rwy19", 43.6400, -110.7300, 2400.0, 185.0, -6.0, 220.0, 30.0),
+    ("02-tetons-from-east", 43.6600, -110.6000, 2900.0, 280.0, 2.0, 220.0, 30.0),
+    ("03-valley-low-sun", 43.5600, -110.7600, 2300.0, 330.0, 0.0, 250.0, 8.0),
+    ("04-grand-teton-close", 43.7300, -110.7300, 3600.0, 270.0, 0.0, 200.0, 40.0),
+    ("05-high-over-wyoming", 43.6000, -110.7000, 12_000.0, 250.0, -18.0, 220.0, 35.0),
+];
+
+/// Renders each terrain shot once streaming settles and writes it as a PNG. Needs the network.
+fn capture_terrain(dir: &std::path::Path) -> Result<()> {
+    const SETTLE_LIMIT: Duration = Duration::from_secs(60);
+    std::fs::create_dir_all(dir)?;
+    let mut world = world::World::new()?;
+    let mut capture = vfs_render::Capture::new(1600, 900)?;
+    let link = world.link.clone();
+    capture.add_pass_with(|gpu, layout| Box::new(Terrain::new(gpu, layout, link)));
+    println!("Capturing on {}; {}", capture.adapter(), vfs_terrain::ATTRIBUTION);
+    for (name, lat, lon, altitude_m, look_azimuth, look_pitch, sun_azimuth, sun_elevation) in TERRAIN_SHOTS {
+        let inputs = Look {
+            lat: lat * DEG,
+            lon: lon * DEG,
+            yaw: look_azimuth.to_radians(),
+            pitch: look_pitch.to_radians(),
+            altitude_m,
+            sun_azimuth: sun_azimuth.to_radians(),
+            sun_elevation: sun_elevation.to_radians(),
+            ..Look::default()
+        }
+        .inputs();
+        let started = Instant::now();
+        let mut quiet_frames = 0;
+        let mut pixels = capture.frame(&inputs)?;
+        while quiet_frames < 20 && started.elapsed() < SETTLE_LIMIT {
+            world.update();
+            pixels = capture.frame(&inputs)?;
+            quiet_frames = if world.settled() { quiet_frames + 1 } else { 0 };
+            std::thread::sleep(Duration::from_millis(30));
+        }
+        if quiet_frames < 20 {
+            println!(
+                "{name}: not settled after {:.0} s ({} elevation, {} terrain pending)",
+                started.elapsed().as_secs_f32(),
+                world.elevation_pending,
+                world.link.pending()
+            );
+        }
+        save_png(&dir.join(format!("{name}.png")), capture.size(), &pixels)?;
+    }
+    Ok(())
+}
+
+fn save_png(path: &std::path::Path, (width, height): (u32, u32), pixels: &[u8]) -> Result<()> {
+    let mut encoder = png::Encoder::new(std::io::BufWriter::new(std::fs::File::create(path)?), width, height);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.set_source_srgb(png::SrgbRenderingIntent::Perceptual);
+    encoder.write_header()?.write_image_data(pixels)?;
+    println!("{}", path.display());
     Ok(())
 }
 
@@ -207,6 +287,7 @@ struct Shell {
     gpu: Option<Gpu>,
     presenter: Option<Presenter>,
     renderer: Option<Renderer>,
+    world: Option<world::World>,
     look: Look,
     error: Option<anyhow::Error>,
 }
@@ -221,7 +302,10 @@ impl Shell {
         let (gpu, presenter) = Gpu::for_window(window.clone(), size.width, size.height)?;
         let (width, height) = presenter.size();
         let mut renderer = Renderer::new(&gpu, presenter.format(), width, height);
-        renderer.add_pass(Box::new(ReferenceGround::new(&gpu, renderer.view_layout())));
+        let world = world::World::new()?;
+        renderer.add_pass(Box::new(Terrain::new(&gpu, renderer.view_layout(), world.link.clone())));
+        log::info!("{}", vfs_terrain::ATTRIBUTION);
+        self.world = Some(world);
         self.renderer = Some(renderer);
         window.request_redraw();
         self.window = Some(window);
@@ -268,6 +352,9 @@ impl ApplicationHandler for Shell {
             }
             WindowEvent::RedrawRequested => {
                 let window = window.clone();
+                if let Some(world) = &mut self.world {
+                    world.update();
+                }
                 if let Err(error) = presenter.render(gpu, renderer, &self.look.inputs()) {
                     self.fail(event_loop, error);
                     return;
