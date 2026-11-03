@@ -1,0 +1,655 @@
+//! Cockpit avionics state, radio/GPS/transponder channels, and lagged instrument dynamics.
+//!
+//! Maps directly to the `avionics` and `inst` channels in
+//! `assets-src/aircraft/trainer180/interaction_map.toml` and drives both the 3D cockpit
+//! instrument atlas and the detached 2D displays.
+
+use vfs_core::geodesy::{Geodetic, distance_bearing};
+use vfs_core::math::{DEG, FOOT, KNOT, clamp, wrap_pi, wrap360};
+use vfs_core::types::{AutopilotCommand, SimulationSnapshot, Weather};
+
+/// Pound-mass to US gallons of 100LL Avgas (`6.0 lb/gal` = `2.721554 kg/gal`).
+pub const KG_PER_US_GAL_100LL: f64 = 2.721_554;
+
+/// Standard sea-level pressure in hectopascals.
+pub const STD_QNH_HPA: f64 = 1013.25;
+
+/// Course deviation source selected on the GPS/NAV unit (`nav.cdi_source`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CdiSource {
+    Gps,
+    Vloc,
+}
+
+/// VOR/LOC/GPS TO-FROM ambiguity flag state.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ToFromFlag {
+    To,
+    From,
+    Off,
+}
+
+/// Glareshield annunciator lamp test & brightness mode (`inst.annun_mode`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AnnunMode {
+    Dim,
+    Brt,
+    Test,
+}
+
+/// Transponder mode selector (`avionics.xpdr_mode`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum XpdrMode {
+    Off,
+    Stby,
+    On,
+    Alt,
+}
+
+impl XpdrMode {
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Off => "OFF",
+            Self::Stby => "STBY",
+            Self::On => "ON",
+            Self::Alt => "ALT",
+        }
+    }
+}
+
+/// Upper digital display line of the Davtron M803 chronometer (`inst.clock_top_select`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClockTopMode {
+    BusVolts,
+    OatCelsius,
+    OatFahrenheit,
+}
+
+/// Lower digital display line of the Davtron M803 chronometer (`inst.clock_mode_cycle`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClockBottomMode {
+    Utc,
+    FlightTimer,
+}
+
+/// Lightweight airport waypoint for the ND and cockpit moving-map GPS.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NavAirport {
+    pub icao: String,
+    pub name: String,
+    pub lat: f64,
+    pub lon: f64,
+    pub elevation_m: f64,
+}
+
+/// Lightweight runway threshold pair for the ND and cockpit moving-map GPS.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NavRunway {
+    pub id: String,
+    pub lat: f64,
+    pub lon: f64,
+    pub end_lat: f64,
+    pub end_lon: f64,
+    pub heading_deg: f64,
+    pub elevation_m: f64,
+}
+
+impl Default for NavRunway {
+    fn default() -> Self {
+        Self::kjac_rwy_19()
+    }
+}
+
+impl NavRunway {
+    /// Jackson Hole (`KJAC`) Runway 19 (`194°`, `6,300 x 150 ft`, `6,451 ft MSL`).
+    pub fn kjac_rwy_19() -> Self {
+        Self {
+            id: "19".to_owned(),
+            lat: 43.6156 * DEG,
+            lon: -110.7347 * DEG,
+            end_lat: 43.5990 * DEG,
+            end_lon: -110.7408 * DEG,
+            heading_deg: 194.0,
+            elevation_m: 1966.3,
+        }
+    }
+}
+
+/// Default Teton region airports (`KJAC`, `KDIJ`, `KAFO`) for moving-map rendering.
+pub fn default_teton_airports() -> Vec<NavAirport> {
+    vec![
+        NavAirport {
+            icao: "KJAC".to_owned(),
+            name: "Jackson Hole".to_owned(),
+            lat: 43.6073 * DEG,
+            lon: -110.7377 * DEG,
+            elevation_m: 1966.3,
+        },
+        NavAirport {
+            icao: "KDIJ".to_owned(),
+            name: "Driggs-Reed Memorial".to_owned(),
+            lat: 43.7428 * DEG,
+            lon: -111.0978 * DEG,
+            elevation_m: 1898.3,
+        },
+        NavAirport {
+            icao: "KAFO".to_owned(),
+            name: "Afton Municipal".to_owned(),
+            lat: 42.7114 * DEG,
+            lon: -110.9422 * DEG,
+            elevation_m: 1896.2,
+        },
+    ]
+}
+
+/// Interactive cockpit avionics and bezel settings matching `interaction_map.toml`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AvionicsState {
+    /// Altimeter Kollsman barometric window in hPa (`948.0..=1050.0`, `inst.altimeter_qnh_hpa`).
+    pub altimeter_qnh_hpa: f64,
+    /// Attitude indicator miniature-aircraft pitch offset (`-1.0..=1.0` -> `±7 deg`, `inst.attitude_ref_offset`).
+    pub attitude_ref_offset: f64,
+    /// Directional gyro cage push-knob (`inst.dg_caged`).
+    pub dg_caged: bool,
+    /// Directional gyro accumulated drift + manual sync offset in degrees (`inst.dg_drift_corr_rad`).
+    pub dg_drift_deg: f64,
+    /// VOR/LOC 1 omni-bearing selector course in degrees (`0.0..360.0`, `nav.obs1_course_deg`).
+    pub obs1_course_deg: f64,
+    /// Exhaust gas temperature reference bug (`0.0..=1.0`, `inst.egt_ref_bug`).
+    pub egt_ref_bug: f64,
+    /// Glareshield annunciator lamp test & dim mode (`inst.annun_mode`).
+    pub annun_mode: AnnunMode,
+    /// Clock upper line mode (`inst.clock_top_select`).
+    pub clock_top_mode: ClockTopMode,
+    /// Clock lower line mode (`inst.clock_mode_cycle`).
+    pub clock_bottom_mode: ClockBottomMode,
+    /// Audio panel COM 1 transmit select (`avionics.audio_com1`).
+    pub audio_com1: bool,
+    /// Audio panel NAV 1 Morse ident monitor (`avionics.audio_nav1_id`).
+    pub audio_nav1_id: bool,
+    /// Audio panel marker beacon monitor (`avionics.audio_mkr`).
+    pub audio_mkr: bool,
+    /// COM 1 volume (`0.0..=1.0`, `avionics.com1_volume`).
+    pub com1_volume: f64,
+    /// COM 1 active frequency in integer kHz (`118_000..=136_975`, 25-kHz spacing).
+    pub com1_active_khz: u32,
+    /// COM 1 standby frequency in integer kHz (`avionics.com1_stby_khz`).
+    pub com1_stby_khz: u32,
+    /// NAV 1 active frequency in integer kHz (`108_000..=117_950`, 50-kHz spacing).
+    pub nav1_active_khz: u32,
+    /// NAV 1 standby frequency in integer kHz (`avionics.nav1_stby_khz`).
+    pub nav1_stby_khz: u32,
+    /// Course deviation indicator source (`nav.cdi_source`).
+    pub cdi_source: CdiSource,
+    /// Moving-map range zoom in nautical miles (`2 | 5 | 10 | 20 | 40`, `avionics.map_range_nm`).
+    pub map_range_nm: u32,
+    /// Transponder mode (`avionics.xpdr_mode`).
+    pub xpdr_mode: XpdrMode,
+    /// Transponder octal code (`0o0000..=0o7777`, default `0o1200` = `640`, `avionics.xpdr_code`).
+    pub xpdr_code: u16,
+    /// Transponder active digit cursor (`0..=3`, `avionics.xpdr_cursor`).
+    pub xpdr_cursor: u8,
+    /// Transponder IDENT pulse active (`avionics.xpdr_ident`).
+    pub xpdr_ident: bool,
+    /// Total engine Hobbs / recording tach hours.
+    pub hobbs_hours: f64,
+    /// Elapsed flight timer in seconds.
+    pub flight_timer_sec: f64,
+    /// Electrical master battery switch (`elec.master_bat`).
+    pub master_bat: bool,
+    /// Electrical master alternator switch (`elec.master_alt`).
+    pub master_alt: bool,
+    /// Avionics master switch (`elec.avionics_master`).
+    pub avionics_master: bool,
+    /// Fuel-injected mixture vernier control (`0.0..=1.0`, `engine.mixture`).
+    pub mixture: f64,
+}
+
+impl Default for AvionicsState {
+    fn default() -> Self {
+        Self {
+            altimeter_qnh_hpa: 1020.0,
+            attitude_ref_offset: 0.0,
+            dg_caged: false,
+            dg_drift_deg: 0.0,
+            obs1_course_deg: 194.0,
+            egt_ref_bug: 0.68,
+            annun_mode: AnnunMode::Brt,
+            clock_top_mode: ClockTopMode::BusVolts,
+            clock_bottom_mode: ClockBottomMode::Utc,
+            audio_com1: true,
+            audio_nav1_id: false,
+            audio_mkr: false,
+            com1_volume: 0.80,
+            com1_active_khz: 118_075, // KJAC Tower
+            com1_stby_khz: 125_100,   // Salt Lake Center
+            nav1_active_khz: 115_400, // JAC VOR/DME
+            nav1_stby_khz: 109_100,   // I-JAC ILS Rwy 19
+            cdi_source: CdiSource::Gps,
+            map_range_nm: 10,
+            xpdr_mode: XpdrMode::Alt,
+            xpdr_code: 0o1200,
+            xpdr_cursor: 0,
+            xpdr_ident: false,
+            hobbs_hours: 412.6,
+            flight_timer_sec: 1_125.0,
+            master_bat: true,
+            master_alt: true,
+            avionics_master: true,
+            mixture: 0.82,
+        }
+    }
+}
+
+impl AvionicsState {
+    /// Swaps COM 1 active and standby frequencies (`avionics.com1_swap`).
+    pub fn swap_com1(&mut self) {
+        std::mem::swap(&mut self.com1_active_khz, &mut self.com1_stby_khz);
+    }
+
+    /// Swaps NAV 1 active and standby frequencies (`avionics.nav1_swap`).
+    pub fn swap_nav1(&mut self) {
+        std::mem::swap(&mut self.nav1_active_khz, &mut self.nav1_stby_khz);
+    }
+
+    /// Sets transponder squawk code to VFR `1200` (`0o1200`, `avionics.xpdr_vfr`).
+    pub fn set_xpdr_vfr(&mut self) {
+        self.xpdr_code = 0o1200;
+    }
+
+    /// Formats a 4-digit octal squawk code (e.g. `0o1200` -> `"1200"`).
+    pub fn xpdr_octal_string(&self) -> String {
+        format!("{:04o}", self.xpdr_code & 0o7777)
+    }
+
+    /// Formats a COM frequency in kHz as `"118.075"` or `"125.100"`.
+    pub fn format_com_khz(khz: u32) -> String {
+        format!("{}.{:03}", khz / 1000, khz % 1000)
+    }
+
+    /// Formats a NAV frequency in kHz as `"115.40"` or `"109.10"`.
+    pub fn format_nav_khz(khz: u32) -> String {
+        format!("{}.{:02}", khz / 1000, (khz % 1000) / 10)
+    }
+
+    /// Cycles the CDI navigation source between `GPS` and `VLOC` (`nav.cdi_source`).
+    pub fn cycle_cdi_source(&mut self) {
+        self.cdi_source = match self.cdi_source {
+            CdiSource::Gps => CdiSource::Vloc,
+            CdiSource::Vloc => CdiSource::Gps,
+        };
+    }
+
+    /// Cycles the Davtron clock upper display mode (`VOLTS -> OAT °C -> OAT °F`).
+    pub fn cycle_clock_top(&mut self) {
+        self.clock_top_mode = match self.clock_top_mode {
+            ClockTopMode::BusVolts => ClockTopMode::OatCelsius,
+            ClockTopMode::OatCelsius => ClockTopMode::OatFahrenheit,
+            ClockTopMode::OatFahrenheit => ClockTopMode::BusVolts,
+        };
+    }
+
+    /// Cycles the Davtron clock lower display mode (`UTC <-> FLT`).
+    pub fn cycle_clock_bottom(&mut self) {
+        self.clock_bottom_mode = match self.clock_bottom_mode {
+            ClockBottomMode::Utc => ClockBottomMode::FlightTimer,
+            ClockBottomMode::FlightTimer => ClockBottomMode::Utc,
+        };
+    }
+}
+
+/// First-order lagged and instrument-error-compensated readings driving all 13 steam gauges
+/// and 6 digital displays.
+#[derive(Clone, Debug, PartialEq)]
+pub struct InstrumentReadings {
+    initialized: bool,
+    /// Indicated airspeed in knots (`KIAS`), pitot-lagged (`tau = 0.12 s`).
+    pub ias_knots: f64,
+    /// True airspeed in knots (`KTAS`).
+    pub tas_knots: f64,
+    /// Ground speed in knots (`GS`).
+    pub ground_speed_knots: f64,
+    /// Indicated altitude in feet (`FT`), adjusted by Kollsman `altimeter_qnh_hpa`.
+    pub indicated_altitude_ft: f64,
+    /// Pressure altitude in feet (`PA`), referenced to `1013.25 hPa` for Mode C transponder.
+    pub pressure_altitude_ft: f64,
+    /// Radio / radar altitude above ground in feet (`AGL`).
+    pub agl_ft: f64,
+    /// Vertical speed in feet per minute (`FPM`), capsule-lagged (`tau = 2.8 s`).
+    pub vsi_fpm: f64,
+    /// Attitude indicator bank angle in degrees (`+` right wing down).
+    pub roll_deg: f64,
+    /// Attitude indicator pitch angle in degrees (`+` nose up), including low-vacuum sag.
+    pub pitch_deg: f64,
+    /// Directional gyro heading in degrees (`0..360`), including gyro drift.
+    pub dg_heading_deg: f64,
+    /// True heading in degrees (`0..360`).
+    pub true_heading_deg: f64,
+    /// Ground track in degrees (`0..360`).
+    pub track_deg: f64,
+    /// Wet magnetic compass card heading in degrees (`0..360`), with turning dip & fluid damping.
+    pub wet_compass_deg: f64,
+    /// Turn coordinator indicated turn rate in degrees per second (`±3.0 deg/s` = 2-min standard rate).
+    pub turn_rate_deg_per_sec: f64,
+    /// Inclinometer slip/skid ball deflection (`-1.0..=1.0`, `1.0` = one ball width).
+    pub slip_ball: f64,
+    /// Course deviation indicator horizontal needle deflection in dots (`-2.5..=2.5`).
+    pub cdi_deflection_dots: f64,
+    /// Glideslope vertical needle deflection in dots (`-2.5..=2.5`, `+` = glideslope above aircraft).
+    pub gs_deflection_dots: f64,
+    /// TO / FROM / OFF flag on CDI 1.
+    pub cdi_to_from: ToFromFlag,
+    /// Whether glideslope signal is valid (no red `GS` flag).
+    pub gs_valid: bool,
+    /// Distance to active waypoint/threshold in nautical miles.
+    pub active_distance_nm: f64,
+    /// Bearing to active waypoint/threshold in degrees (`0..360`).
+    pub active_bearing_deg: f64,
+    /// Active waypoint identifier (e.g. `"KJAC"`).
+    pub active_waypoint_id: String,
+    /// Engine propeller speed in RPM (`0..=3000`).
+    pub rpm: f64,
+    /// Left wing tank fuel quantity in US gallons (`0..=26.5`).
+    pub fuel_left_gal: f64,
+    /// Right wing tank fuel quantity in US gallons (`0..=26.5`).
+    pub fuel_right_gal: f64,
+    /// Exhaust gas temperature in degrees Fahrenheit (`1000..=1600 °F`).
+    pub egt_fahrenheit: f64,
+    /// Fuel flow in US gallons per hour (`0..=18.0 GPH`).
+    pub fuel_flow_gph: f64,
+    /// Engine oil temperature in degrees Fahrenheit (`75..=245 °F`).
+    pub oil_temp_fahrenheit: f64,
+    /// Engine oil pressure in PSI (`0..=115 PSI`).
+    pub oil_press_psi: f64,
+    /// Vacuum suction in inches of mercury (`0..=7.0 inHg`, normal `4.5..=5.5`).
+    pub vacuum_inhg: f64,
+    /// Alternator charging current in amperes (`-60..=60 A`).
+    pub ammeter_amps: f64,
+    /// Main electrical bus voltage (`0.0..=28.8 V`).
+    pub bus_volts: f64,
+    /// Outside air temperature in degrees Celsius.
+    pub oat_celsius: f64,
+    /// Current aircraft geodetic location.
+    pub location: Geodetic,
+    /// Current autopilot command state.
+    pub autopilot: AutopilotCommand,
+    /// Current weather state.
+    pub weather: Weather,
+    /// Sensor validity flag.
+    pub sensors_valid: bool,
+    /// Warning/caution flags for the glareshield annunciator strip.
+    pub low_fuel_l: bool,
+    pub low_fuel_r: bool,
+    pub low_oil_press: bool,
+    pub low_vacuum: bool,
+    pub low_volts: bool,
+    pub stall_warning: bool,
+}
+
+impl Default for InstrumentReadings {
+    fn default() -> Self {
+        Self {
+            initialized: false,
+            ias_knots: 78.0,
+            tas_knots: 87.0,
+            ground_speed_knots: 81.0,
+            indicated_altitude_ft: 7_340.0,
+            pressure_altitude_ft: 7_150.0,
+            agl_ft: 889.0,
+            vsi_fpm: -420.0,
+            roll_deg: -1.5,
+            pitch_deg: 2.2,
+            dg_heading_deg: 194.0,
+            true_heading_deg: 194.0,
+            track_deg: 193.0,
+            wet_compass_deg: 194.0,
+            turn_rate_deg_per_sec: -0.2,
+            slip_ball: 0.02,
+            cdi_deflection_dots: 0.15,
+            gs_deflection_dots: -0.10,
+            cdi_to_from: ToFromFlag::To,
+            gs_valid: true,
+            active_distance_nm: 3.1,
+            active_bearing_deg: 194.0,
+            active_waypoint_id: "KJAC".to_owned(),
+            rpm: 2_380.0,
+            fuel_left_gal: 19.2,
+            fuel_right_gal: 19.0,
+            egt_fahrenheit: 1_415.0,
+            fuel_flow_gph: 8.6,
+            oil_temp_fahrenheit: 184.0,
+            oil_press_psi: 74.0,
+            vacuum_inhg: 5.0,
+            ammeter_amps: 4.0,
+            bus_volts: 28.1,
+            oat_celsius: 4.0,
+            location: Geodetic { lat: 43.6533 * DEG, lon: -110.7300 * DEG, altitude: 2_237.2 },
+            autopilot: AutopilotCommand {
+                enabled: true,
+                heading_hold: true,
+                vertical_mode: vfs_core::types::VerticalMode::VerticalSpeed,
+                throttle_hold: false,
+                heading: 194.0,
+                altitude: 6_500.0 * FOOT,
+                vertical_speed: -400.0 * FOOT / 60.0,
+                airspeed: 78.0 * KNOT,
+            },
+            weather: Weather {
+                wind_direction: 210.0,
+                wind_speed: 8.0 * KNOT,
+                qnh: 1020.0,
+                ..Weather::default()
+            },
+            sensors_valid: true,
+            low_fuel_l: false,
+            low_fuel_r: false,
+            low_oil_press: false,
+            low_vacuum: false,
+            low_volts: false,
+            stall_warning: false,
+        }
+    }
+}
+
+fn low_pass(current: f64, target: f64, dt: f64, tau: f64) -> f64 {
+    if dt <= 0.0 || tau <= 0.0 {
+        return target;
+    }
+    let alpha = 1.0 - (-dt / tau).exp();
+    current + (target - current) * alpha
+}
+
+fn low_pass_angle_deg(current: f64, target: f64, dt: f64, tau: f64) -> f64 {
+    if dt <= 0.0 || tau <= 0.0 {
+        return wrap360(target);
+    }
+    let delta = wrap_pi((target - current) * DEG) / DEG;
+    let alpha = 1.0 - (-dt / tau).exp();
+    wrap360(current + delta * alpha)
+}
+
+impl InstrumentReadings {
+    /// Steps all instrument needles, capsule lags, gyro drift, and engine gauges by `dt` seconds
+    /// from `snapshot`, `avionics`, and `target_runway`.
+    pub fn update(
+        &mut self,
+        snapshot: &SimulationSnapshot,
+        avionics: &mut AvionicsState,
+        target_runway: &NavRunway,
+        dt: f64,
+    ) {
+        let s = &snapshot.sensors;
+        let dt = dt.clamp(0.0, 1.0);
+        let first = !self.initialized;
+        let eff_dt = if first { 0.0 } else { dt };
+
+        // 1. Airspeed & Pitot-Static Altimeter + VSI capsule lag
+        let target_ias = (s.ias / KNOT).max(0.0);
+        self.ias_knots = low_pass(self.ias_knots, target_ias, eff_dt, 0.12);
+        self.tas_knots = (s.tas / KNOT).max(0.0);
+        self.ground_speed_knots = (s.ground_speed / KNOT).max(0.0);
+
+        let pa_ft = s.pressure_altitude / FOOT;
+        self.pressure_altitude_ft = pa_ft;
+        let qnh = clamp(avionics.altimeter_qnh_hpa, 948.0, 1050.0);
+        let kollsman_offset_ft = (1.0 - (STD_QNH_HPA / qnh).powf(0.190_263)) * 145_442.16;
+        let target_alt_ft = pa_ft + kollsman_offset_ft;
+        self.indicated_altitude_ft = low_pass(self.indicated_altitude_ft, target_alt_ft, eff_dt, 0.18);
+        self.agl_ft = (s.agl / FOOT).max(0.0);
+
+        let target_fpm = clamp((s.vertical_speed / FOOT) * 60.0, -2_050.0, 2_050.0);
+        self.vsi_fpm = low_pass(self.vsi_fpm, target_fpm, eff_dt, 2.8);
+
+        // 2. Engine RPM, Vacuum Suction, Electrical Bus, Oil & EGT/Fuel Flow
+        let target_rpm = clamp(s.rpm, 0.0, 3_000.0);
+        self.rpm = low_pass(self.rpm, target_rpm, eff_dt, 0.10);
+        if self.rpm > 300.0 && dt > 0.0 {
+            avionics.hobbs_hours += (dt / 3_600.0) * (self.rpm / 2_400.0);
+        }
+        if self.ground_speed_knots > 25.0 && dt > 0.0 {
+            avionics.flight_timer_sec += dt;
+        }
+
+        let target_vac =
+            if self.rpm < 400.0 { 0.0 } else { clamp(3.2 + (self.rpm - 700.0) / 1_650.0 * 1.9, 1.5, 5.4) };
+        self.vacuum_inhg = low_pass(self.vacuum_inhg, target_vac, eff_dt, 0.6);
+
+        let total_fuel_gal = (s.fuel / KG_PER_US_GAL_100LL).max(0.0);
+        let half_gal = (total_fuel_gal * 0.5).min(26.5);
+        // Slight slip-induced fuel unporting in the wing tanks
+        let slosh = clamp(s.slip * 4.5, -1.8, 1.8);
+        self.fuel_left_gal = low_pass(self.fuel_left_gal, clamp(half_gal - slosh, 0.0, 26.5), eff_dt, 1.2);
+        self.fuel_right_gal = low_pass(self.fuel_right_gal, clamp(half_gal + slosh, 0.0, 26.5), eff_dt, 1.2);
+
+        let target_gph = clamp((s.fuel_flow * 3_600.0) / KG_PER_US_GAL_100LL, 0.0, 18.0);
+        self.fuel_flow_gph = low_pass(self.fuel_flow_gph, target_gph, eff_dt, 0.35);
+
+        let mix = clamp(avionics.mixture, 0.0, 1.0);
+        // Peak EGT (~1480 °F) occurs around mixture = 0.76; rich (1.0) runs ~100 °F cooler Rich-of-Peak
+        let mix_bell = 1.0 - ((mix - 0.76) / 0.28).powi(2);
+        let target_egt = if self.rpm < 400.0 || mix < 0.05 {
+            1_000.0
+        } else {
+            clamp(1_120.0 + (self.rpm / 2_700.0) * 260.0 + mix_bell.max(0.0) * 115.0, 1_000.0, 1_580.0)
+        };
+        self.egt_fahrenheit = low_pass(self.egt_fahrenheit, target_egt, eff_dt, 1.8);
+
+        let oat_c = 15.0 - 0.001_981_2 * self.pressure_altitude_ft
+            + snapshot.context.as_ref().map_or(0.0, |c| c.weather.temperature_delta);
+        self.oat_celsius = oat_c;
+        let oat_f = oat_c * 1.8 + 32.0;
+        let target_oil_t = if self.rpm < 400.0 {
+            oat_f.max(75.0)
+        } else {
+            clamp(145.0 + (self.rpm / 2_500.0) * 44.0 + (oat_f - 59.0) * 0.35, 75.0, 240.0)
+        };
+        self.oil_temp_fahrenheit = low_pass(self.oil_temp_fahrenheit, target_oil_t, eff_dt, 12.0);
+
+        let target_oil_p = if self.rpm < 300.0 {
+            0.0
+        } else {
+            let temp_thin = ((self.oil_temp_fahrenheit - 180.0) * 0.18).clamp(-12.0, 15.0);
+            clamp(32.0 + (self.rpm / 2_400.0) * 48.0 - temp_thin, 15.0, 105.0)
+        };
+        self.oil_press_psi = low_pass(self.oil_press_psi, target_oil_p, eff_dt, 0.45);
+
+        let alt_online = avionics.master_bat && avionics.master_alt && self.rpm >= 850.0;
+        self.bus_volts = if alt_online {
+            28.1
+        } else if avionics.master_bat {
+            24.3
+        } else {
+            0.0
+        };
+        self.ammeter_amps = if alt_online {
+            3.5
+        } else if avionics.master_bat {
+            -14.0
+        } else {
+            0.0
+        };
+
+        // 3. Attitude Indicator, Directional Gyro, Turn Coordinator & Wet Compass
+        let vac_factor = clamp((self.vacuum_inhg - 2.0) / 2.5, 0.0, 1.0);
+        let gyro_sag_pitch = (1.0 - vac_factor) * -18.0;
+        let gyro_sag_roll = (1.0 - vac_factor) * 22.0;
+        self.roll_deg = (s.roll / DEG) * vac_factor + gyro_sag_roll;
+        self.pitch_deg = (s.pitch / DEG) * vac_factor + gyro_sag_pitch;
+
+        self.true_heading_deg = wrap360(s.heading);
+        self.track_deg = wrap360(s.track);
+        if !avionics.dg_caged {
+            // Realistic ~3 deg / 15 min gyro precession drift
+            avionics.dg_drift_deg += dt * (3.0 / 900.0);
+            self.dg_heading_deg = wrap360(self.true_heading_deg + avionics.dg_drift_deg);
+        }
+
+        // Electric turn coordinator rate gyro (standard rate = 3.0 deg/s)
+        let raw_turn_deg_s = if avionics.master_bat { (s.yaw_rate + 0.15 * s.roll_rate) / DEG } else { 0.0 };
+        self.turn_rate_deg_per_sec =
+            low_pass(self.turn_rate_deg_per_sec, clamp(raw_turn_deg_s, -6.5, 6.5), eff_dt, 0.25);
+
+        let target_slip = clamp(s.slip / 0.12, -1.5, 1.5);
+        self.slip_ball = low_pass(self.slip_ball, target_slip, eff_dt, 0.18);
+
+        // Wet magnetic compass with northerly turning dip error
+        let north_dip = -16.0 * s.roll.sin() * (self.true_heading_deg * DEG).cos();
+        let target_compass = wrap360(self.true_heading_deg + north_dip);
+        self.wet_compass_deg = low_pass_angle_deg(self.wet_compass_deg, target_compass, eff_dt, 0.65);
+
+        // 4. Course Deviation Indicator (CDI 1) & Glideslope relative to `target_runway`
+        let [dist_m, brg_rad] = distance_bearing(
+            s.location,
+            Geodetic { lat: target_runway.lat, lon: target_runway.lon, altitude: target_runway.elevation_m },
+        );
+        self.active_distance_nm = (dist_m / 1_852.0).max(0.0);
+        self.active_bearing_deg = wrap360(brg_rad / DEG);
+        self.active_waypoint_id = format!("KJAC RW{}", target_runway.id);
+
+        let selected_course = match avionics.cdi_source {
+            CdiSource::Gps => target_runway.heading_deg,
+            CdiSource::Vloc => avionics.obs1_course_deg,
+        };
+        let course_err_deg = wrap_pi((self.active_bearing_deg - selected_course) * DEG) / DEG;
+        if !avionics.avionics_master || !avionics.master_bat {
+            self.cdi_to_from = ToFromFlag::Off;
+            self.cdi_deflection_dots = 0.0;
+            self.gs_deflection_dots = 0.0;
+            self.gs_valid = false;
+        } else {
+            self.cdi_to_from = if course_err_deg.abs() <= 90.0 { ToFromFlag::To } else { ToFromFlag::From };
+            let signed_err = if self.cdi_to_from == ToFromFlag::To {
+                course_err_deg
+            } else {
+                wrap_pi((course_err_deg - 180.0) * DEG) / DEG
+            };
+            // Full scale = 5 deg (2.5 dots -> 2 deg/dot)
+            self.cdi_deflection_dots = clamp(signed_err / 2.0, -2.5, 2.5);
+
+            // 3.0 deg ILS glideslope to threshold elevation + 50 ft TCH
+            let height_above_tdz_m = (s.msl - (target_runway.elevation_m + 15.24)).max(0.0);
+            let gs_angle_deg = height_above_tdz_m.atan2(dist_m.max(50.0)) / DEG;
+            self.gs_valid = self.active_distance_nm <= 18.0 && self.cdi_to_from == ToFromFlag::To;
+            // +dots means glideslope beam is ABOVE aircraft (fly up); 0.35 deg per dot
+            self.gs_deflection_dots = clamp((3.0 - gs_angle_deg) / 0.35, -2.5, 2.5);
+        }
+
+        // 5. Annunciator Warnings & Snapshot Metadata
+        self.location = s.location;
+        self.autopilot = snapshot.autopilot;
+        if let Some(ctx) = &snapshot.context {
+            self.weather = ctx.weather;
+        }
+        self.sensors_valid = s.valid;
+
+        let test_all = avionics.annun_mode == AnnunMode::Test && avionics.master_bat;
+        self.low_fuel_l = test_all || self.fuel_left_gal < 5.0;
+        self.low_fuel_r = test_all || self.fuel_right_gal < 5.0;
+        self.low_oil_press = test_all || self.oil_press_psi < 25.0;
+        self.low_vacuum = test_all || self.vacuum_inhg < 3.8 || self.vacuum_inhg > 6.0;
+        self.low_volts = test_all || self.bus_volts < 25.0;
+        self.stall_warning = test_all || s.stall > 0.02;
+
+        self.initialized = true;
+    }
+}

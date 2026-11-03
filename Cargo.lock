@@ -2636,7 +2636,16 @@ dependencies = [
 name = "vfs-avionics"
 version = "0.2.0"
 dependencies = [
+ "anyhow",
+ "bytemuck",
+ "log",
+ "parley",
+ "png",
+ "vello",
  "vfs-core",
+ "vfs-render",
+ "vfs-sim",
+ "wgpu",
 ]
 
 [[package]]
