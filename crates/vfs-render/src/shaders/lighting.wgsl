@@ -1,0 +1,102 @@
+// Deferred resolve: lights every G-buffer pixel with the sun and sky, adds aerial perspective, and
+// draws the sky and sun disk where nothing was drawn. Prepended with atmosphere.wgsl and view.wgsl.
+
+@group(0) @binding(0) var<uniform> view: View;
+@group(0) @binding(1) var lut_sampler: sampler;
+@group(0) @binding(2) var transmittance_lut: texture_2d<f32>;
+@group(0) @binding(3) var sky_view_lut: texture_2d<f32>;
+@group(0) @binding(4) var sky_view_sampler: sampler;
+@group(0) @binding(5) var aerial_lut: texture_3d<f32>;
+@group(0) @binding(6) var<storage, read> sky_irradiance: vec4f;
+
+@group(1) @binding(0) var albedo_tex: texture_2d<f32>;
+@group(1) @binding(1) var normal_tex: texture_2d<f32>;
+@group(1) @binding(2) var depth_tex: texture_depth_2d;
+
+/// The sun subtends 0.53 degrees.
+const SUN_COS_RADIUS: f32 = 0.99998918;
+/// Sun disk radiance relative to the illuminance scale, chosen so the disk blooms rather than clips.
+const SUN_DISK_RADIANCE: f32 = 2.0e4;
+/// Light bounced off the ground onto downward-facing surfaces.
+const GROUND_BOUNCE_ALBEDO: f32 = 0.15;
+
+struct Varyings {
+    @builtin(position) position: vec4f,
+    @location(0) clip: vec2f,
+}
+
+@vertex
+fn vs_main(@builtin(vertex_index) index: u32) -> Varyings {
+    let uv = vec2f(f32((index << 1u) & 2u), f32(index & 2u));
+    var out: Varyings;
+    out.clip = uv * 2.0 - 1.0;
+    out.position = vec4f(out.clip, 0.0, 1.0);
+    return out;
+}
+
+fn local_direction(ecef: vec3f) -> vec3f {
+    return (view.ecef_to_local * vec4f(ecef, 0.0)).xyz;
+}
+
+fn transmittance(r: f32, mu: f32) -> vec3f {
+    return textureSampleLevel(transmittance_lut, lut_sampler, transmittance_uv(max(r, BOTTOM + 1e-4), mu), 0.0).rgb;
+}
+
+fn sky(clip: vec2f, height: f32) -> vec3f {
+    // Reversed Z with an infinite far plane: depth 1 is the near plane, so unproject that.
+    let near = view.inv_view_proj * vec4f(clip, 1.0, 1.0);
+    let direction = normalize(local_direction(near.xyz / near.w));
+    var colour = textureSampleLevel(sky_view_lut, sky_view_sampler, sky_view_uv(direction, height), 0.0).rgb;
+    let sun = normalize(view.sun_local.xyz);
+    let cos_sun = dot(direction, sun);
+    if (cos_sun > SUN_COS_RADIUS && ray_sphere(vec3f(0.0, 0.0, height), direction, BOTTOM) < 0.0) {
+        // Limb darkening, Neckel and Labs with u = 0.6.
+        let edge = clamp((cos_sun - SUN_COS_RADIUS) / (1.0 - SUN_COS_RADIUS), 0.0, 1.0);
+        let darkening = 1.0 - 0.6 * (1.0 - sqrt(edge));
+        colour += transmittance(height, direction.z) * SUN_DISK_RADIANCE * darkening * view.sun_ecef.w;
+    }
+    return colour;
+}
+
+@fragment
+fn fs_main(in: Varyings) -> @location(0) vec4f {
+    let coord = vec2i(in.position.xy);
+    let height = BOTTOM + max(view.eye.x, 0.001);
+    let depth = textureLoad(depth_tex, coord, 0);
+    if (depth <= 0.0) {
+        return vec4f(sky(in.clip, height), 1.0);
+    }
+
+    let world = view.inv_view_proj * vec4f(in.clip, depth, 1.0);
+    let offset_km = local_direction(world.xyz / world.w) / 1000.0;
+    let position = vec3f(0.0, 0.0, height) + offset_km;
+    let r = length(position);
+    let up = position / r;
+    let sun = normalize(view.sun_local.xyz);
+
+    let surface = textureLoad(albedo_tex, coord, 0);
+    let albedo = surface.rgb;
+    let occlusion = surface.a;
+    let normal = normalize(local_direction(textureLoad(normal_tex, coord, 0).xyz));
+
+    // Direct sun, attenuated by the atmosphere between the surface and the sun.
+    let lifted = position + up * 0.001;
+    let shadowed = ray_sphere(lifted, sun, BOTTOM) > 0.0;
+    let to_sun = select(transmittance(r, dot(sun, up)), vec3f(0.0), shadowed);
+    let direct = albedo / PI * to_sun * max(dot(normal, sun), 0.0) * view.sun_ecef.w;
+
+    // Sky light from above and ground bounce from below, split by how much the normal faces up.
+    let sky_e = sky_irradiance.rgb;
+    let facing = dot(normal, up) * 0.5 + 0.5;
+    let ambient = albedo / PI * occlusion * (sky_e * facing + sky_e * GROUND_BOUNCE_ALBEDO * (1.0 - facing));
+
+    // Aerial perspective between the eye and the surface.
+    let w = sqrt(clamp(length(offset_km) / AERIAL_MAX_KM, 0.0, 1.0));
+    let aerial = textureSampleLevel(aerial_lut, lut_sampler, vec3f(in.position.xy * view.viewport.zw, w), 0.0);
+    // The first froxel centre sits half a slice out; fade in from the eye.
+    let near_fade = clamp(w * f32(textureDimensions(aerial_lut).z) * 2.0, 0.0, 1.0);
+    let in_scatter = aerial.rgb * near_fade;
+    let through = mix(1.0, aerial.a, near_fade);
+
+    return vec4f((direct + ambient) * through + in_scatter, 1.0);
+}
