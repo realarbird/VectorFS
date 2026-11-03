@@ -2111,6 +2111,7 @@ version = "0.2.0"
 dependencies = [
  "libm",
  "serde",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
