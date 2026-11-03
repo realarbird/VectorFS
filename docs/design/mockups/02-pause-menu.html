@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>VectorFS Mockup 02 — Pause Menu</title>
+  <link rel="stylesheet" href="tokens.css">
+  <style>
+    body {
+      background: #1b2024;
+    }
+
+    /* Frozen 3D world behind a flat matte scrim (no glass blur) */
+    .frozen-world {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+
+    .frozen-world svg,
+    .frozen-world img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    body.vector-only .frozen-world img {
+      display: none;
+    }
+
+    .scrim {
+      position: absolute;
+      inset: 0;
+      background: rgba(27, 32, 36, 0.46);
+    }
+
+    /* Left-docked printed flight-manual sheet */
+    .pause-sheet {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 540px;
+      background: var(--paper);
+      color: var(--ink);
+      border-right: 2px solid var(--ink);
+      padding: var(--s7) var(--s7) var(--s6);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      z-index: 5;
+    }
+
+    .sheet-top {
+      display: flex;
+      flex-direction: column;
+      gap: var(--s6);
+    }
+
+    .meta-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: var(--s4);
+      border-bottom: var(--hairline) solid var(--rule);
+    }
+
+    .clock {
+      font: 400 var(--t-caption) / 1 var(--font-mono);
+      color: var(--ink-2);
+    }
+
+    .title-block {
+      display: flex;
+      flex-direction: column;
+      gap: var(--s2);
+    }
+
+    .title-block h1 {
+      font: 600 var(--t-h1) / 1.12 var(--font-ui);
+      color: var(--ink);
+    }
+
+    .title-block p {
+      font: 400 var(--t-lead) / 1.35 var(--font-ui);
+      color: var(--ink-2);
+    }
+
+    /* Printed manual flight-state table */
+    .state-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-top: var(--stroke) solid var(--ink);
+      border-bottom: var(--stroke) solid var(--ink);
+      background: var(--paper-raised);
+    }
+
+    .state-cell {
+      padding: var(--s3) var(--s4);
+      border-bottom: var(--hairline) solid var(--rule);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .state-cell:nth-child(odd) {
+      border-right: var(--hairline) solid var(--rule);
+    }
+
+    .state-cell:nth-last-child(-n+2) {
+      border-bottom: 0;
+    }
+
+    .state-label {
+      font: 500 var(--t-caption) / 1.2 var(--font-ui);
+      color: var(--ink-2);
+    }
+
+    .state-value {
+      font: 700 var(--t-lead) / 1.25 var(--font-instr);
+      color: var(--ink);
+    }
+
+    /* Menu actions: 12 px within group, 24 px between groups */
+    .action-groups {
+      display: flex;
+      flex-direction: column;
+      gap: var(--s5);
+    }
+
+    .action-stack {
+      display: flex;
+      flex-direction: column;
+      gap: var(--s3);
+    }
+
+    .menu-btn {
+      width: 100%;
+    }
+
+    .sheet-foot {
+      padding-top: var(--s4);
+      border-top: var(--hairline) solid var(--rule);
+      display: flex;
+      flex-direction: column;
+      gap: var(--s4);
+    }
+
+    .device-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: var(--t-caption);
+      color: var(--ink-2);
+    }
+
+    /* Approach-plate airport briefing strip anchored bottom-right over frozen scene */
+    .plate-strip {
+      position: absolute;
+      right: var(--s7);
+      bottom: var(--s6);
+      background: var(--paper);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      border-radius: var(--radius);
+      display: grid;
+      grid-template-columns: auto auto auto auto auto;
+      z-index: 5;
+    }
+
+    .plate-cell {
+      padding: var(--s3) var(--s4);
+      border-right: var(--hairline) solid var(--rule-strong);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .plate-cell:last-child {
+      border-right: 0;
+    }
+
+    .plate-cell .k {
+      font: 500 12px / 1.1 var(--font-ui);
+      color: var(--ink-2);
+    }
+
+    .plate-cell .v {
+      font: 700 var(--t-body) / 1.2 var(--font-mono);
+      color: var(--ink);
+    }
+  </style>
+</head>
+<body>
+  <div class="frozen-world" aria-hidden="true">
+    <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+      <rect x="0" y="0" width="1920" height="240" fill="#6e93b5"/>
+      <rect x="0" y="240" width="1920" height="170" fill="#8faec9"/>
+      <rect x="0" y="410" width="1920" height="150" fill="#bfd2e0"/>
+      <polygon points="0,575 185,505 290,375 365,430 450,295 535,405 630,355 735,445 960,498 1280,548 1920,556 1920,590 0,590" fill="#5e6b78"/>
+      <polygon points="450,295 492,380 432,372 412,395" fill="#eeece4"/>
+      <polygon points="0,585 520,535 1040,562 1920,554 1920,1080 0,1080" fill="#657453"/>
+      <path d="M845,562 C810,615 720,650 745,715 C770,780 650,855 520,1080 L615,1080 C730,870 845,795 815,715 Z" fill="#6f90a3"/>
+      <polygon points="1228,638 1262,638 1316,812 1152,812" fill="#3a3f42"/>
+      <polygon points="1243,642 1247,642 1237,806 1231,806" fill="#ebe8df"/>
+    </svg>
+    <img src="file:///Volumes/VectorFS/assets-out/design-mockups/bg-inflight.jpg" alt="" onerror="this.remove()">
+    <div class="scrim"></div>
+  </div>
+
+  <main class="pause-sheet" aria-label="Pause menu">
+    <div class="sheet-top">
+      <div class="meta-bar">
+        <span class="location-tag">PAUSED</span>
+        <time class="clock">16:42 local · 22:42 UTC</time>
+      </div>
+
+      <div class="title-block">
+        <h1>Jackson Hole approach</h1>
+        <p>Trainer 180 · 2.8 nm final for Runway 19</p>
+      </div>
+
+      <section class="state-grid" aria-label="Current flight state">
+        <div class="state-cell">
+          <span class="state-label">Altitude</span>
+          <span class="state-value">7,340<span class="unit">ft MSL (890 AGL)</span></span>
+        </div>
+        <div class="state-cell">
+          <span class="state-label">Indicated airspeed</span>
+          <span class="state-value">68<span class="unit">KIAS</span></span>
+        </div>
+        <div class="state-cell">
+          <span class="state-label">Heading &amp; track</span>
+          <span class="state-value">194°<span class="unit">M · 206° T</span></span>
+        </div>
+        <div class="state-cell">
+          <span class="state-label">Fuel remaining</span>
+          <span class="state-value">36.4<span class="unit">gal (3 h 45 m)</span></span>
+        </div>
+        <div class="state-cell">
+          <span class="state-label">Surface wind</span>
+          <span class="state-value">190° / 08<span class="unit">kt</span></span>
+        </div>
+        <div class="state-cell">
+          <span class="state-label">Altimeter</span>
+          <span class="state-value">30.14<span class="unit">inHg</span></span>
+        </div>
+      </section>
+
+      <nav class="action-groups" aria-label="Pause actions">
+        <div class="action-stack">
+          <button class="btn btn-primary menu-btn" type="button">
+            <span>Resume flight</span>
+            <span class="kbd">Esc</span>
+          </button>
+          <button class="btn menu-btn" type="button">
+            <span>Restart 3 nm final for Runway 19</span>
+            <span class="kbd">R</span>
+          </button>
+        </div>
+
+        <div class="action-stack">
+          <button class="btn menu-btn" type="button">
+            <span>Weather &amp; time of day</span>
+            <span class="kbd">W</span>
+          </button>
+          <button class="btn menu-btn" type="button">
+            <span>Sectional flight planner</span>
+            <span class="kbd">M</span>
+          </button>
+          <button class="btn menu-btn" type="button">
+            <span>Controls, axes &amp; response curves</span>
+            <span class="kbd">C</span>
+          </button>
+          <button class="btn menu-btn" type="button">
+            <span>Graphics &amp; audio</span>
+            <span class="kbd">O</span>
+          </button>
+        </div>
+      </nav>
+    </div>
+
+    <div class="sheet-foot">
+      <button class="btn btn-danger menu-btn" type="button">
+        <span>End flight and return to hangar</span>
+        <span class="kbd">Q</span>
+      </button>
+      <div class="device-line">
+        <span>Active input: Flight stick + rudder pedals</span>
+        <span class="num">KJAC</span>
+      </div>
+    </div>
+  </main>
+
+  <!-- Approach-plate airport reference strip -->
+  <aside class="plate-strip" aria-label="Destination airport reference">
+    <div class="plate-cell">
+      <span class="k">Airport</span>
+      <span class="v">KJAC · Jackson Hole</span>
+    </div>
+    <div class="plate-cell">
+      <span class="k">Field elevation</span>
+      <span class="v">6,451 ft</span>
+    </div>
+    <div class="plate-cell">
+      <span class="k">Runway 19</span>
+      <span class="v">6,300 × 150 ft · PAPI-4L</span>
+    </div>
+    <div class="plate-cell">
+      <span class="k">Jackson Tower</span>
+      <span class="v">118.075</span>
+    </div>
+    <div class="plate-cell">
+      <span class="k">ATIS</span>
+      <span class="v">125.100</span>
+    </div>
+  </aside>
+
+  <script>
+    if (new URLSearchParams(location.search).get('bg') === 'vector') {
+      document.body.classList.add('vector-only');
+    }
+  </script>
+</body>
+</html>

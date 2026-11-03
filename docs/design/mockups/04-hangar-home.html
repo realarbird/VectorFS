@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>VectorFS Mockup 04 — Hangar &amp; Home</title>
+  <link rel="stylesheet" href="tokens.css">
+  <style>
+    body {
+      background: #353b40;
+    }
+
+    /* Full-bleed live 3D hangar viewport */
+    .hangar-stage {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+
+    .hangar-stage svg,
+    .hangar-stage img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    body.vector-only .hangar-stage img {
+      display: none;
+    }
+
+    /* Left POH binder sheet: solid paper, sharp 2 px ink frame, generous margins */
+    .home-sheet {
+      position: absolute;
+      top: var(--s6);
+      bottom: var(--s6);
+      left: var(--s6);
+      width: 472px;
+      background: var(--paper);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      border-radius: var(--radius);
+      padding: var(--s7) var(--s6) var(--s5);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      z-index: 5;
+    }
+
+    .home-top {
+      display: flex;
+      flex-direction: column;
+      gap: var(--s6);
+    }
+
+    .brand-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding-bottom: var(--s4);
+      border-bottom: 2px solid var(--ink);
+    }
+
+    .wordmark {
+      font: 700 var(--t-h1) / 1 var(--font-ui);
+      color: var(--ink);
+    }
+
+    .edition {
+      font: 400 var(--t-caption) / 1 var(--font-ui);
+      color: var(--ink-2);
+    }
+
+    /* Quick flight-release card */
+    .release-card {
+      background: var(--paper-raised);
+      border: var(--stroke) solid var(--ink);
+      border-radius: var(--radius);
+      padding: var(--s4);
+      display: flex;
+      flex-direction: column;
+      gap: var(--s3);
+    }
+
+    .release-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .release-route {
+      font: 600 var(--t-h3) / 1.2 var(--font-ui);
+      color: var(--ink);
+    }
+
+    .release-meta {
+      font: 400 var(--t-body) / 1.35 var(--font-ui);
+      color: var(--ink-2);
+    }
+
+    /* Primary & secondary navigation stacks */
+    .nav-groups {
+      display: flex;
+      flex-direction: column;
+      gap: var(--s5);
+    }
+
+    .nav-stack {
+      display: flex;
+      flex-direction: column;
+      gap: var(--s3);
+    }
+
+    .home-foot {
+      padding-top: var(--s4);
+      border-top: var(--hairline) solid var(--rule);
+      display: flex;
+      flex-direction: column;
+      gap: var(--s3);
+    }
+
+    .hardware-status {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: var(--t-caption);
+      color: var(--ink-2);
+    }
+
+    .ready-mark {
+      font: 600 var(--t-caption) / 1 var(--font-ui);
+      color: var(--ok-green);
+    }
+
+    /* Bottom-right POH operating plaque over live hangar aircraft */
+    .poh-plaque {
+      position: absolute;
+      right: var(--s6);
+      bottom: var(--s6);
+      width: 820px;
+      background: var(--paper);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      border-radius: var(--radius);
+      z-index: 5;
+    }
+
+    .plaque-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--s3) var(--s4);
+      background: var(--sheet);
+      border-bottom: var(--stroke) solid var(--ink);
+    }
+
+    .plaque-name {
+      display: flex;
+      align-items: baseline;
+      gap: var(--s3);
+    }
+
+    .plaque-name h2 {
+      font: 600 var(--t-h3) / 1.15 var(--font-ui);
+    }
+
+    .plaque-name span {
+      font: 400 var(--t-caption) / 1 var(--font-ui);
+      color: var(--ink-2);
+    }
+
+    .livery-picker {
+      padding: 5px 10px;
+      background: var(--paper-raised);
+      border: var(--hairline) solid var(--rule-strong);
+      border-radius: var(--radius);
+      font: 500 var(--t-caption) / 1.2 var(--font-ui);
+      color: var(--ink);
+    }
+
+    .plaque-specs {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+    }
+
+    .spec {
+      padding: var(--s3) var(--s4);
+      border-right: var(--hairline) solid var(--rule);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .spec:last-child {
+      border-right: 0;
+    }
+
+    .spec .k {
+      font: 500 12px / 1.15 var(--font-ui);
+      color: var(--ink-2);
+    }
+
+    .spec .v {
+      font: 700 var(--t-body) / 1.2 var(--font-instr);
+      color: var(--ink);
+    }
+  </style>
+</head>
+<body>
+  <div class="hangar-stage" aria-label="Live three-dimensional hangar view of Trainer 180">
+    <!-- Vector architectural hangar fallback when VFS_ASSETS_OUT is unmounted -->
+    <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <!-- Hangar interior walls, roof trusses & concrete slab -->
+      <rect x="0" y="0" width="1920" height="580" fill="#464d53"/>
+      <rect x="0" y="190" width="1120" height="410" fill="#636a70"/>
+      <!-- Open hangar bay looking onto sunlit mountain ramp -->
+      <rect x="1120" y="120" width="800" height="480" fill="#b7cfe0"/>
+      <polygon points="1120,475 1265,375 1385,420 1530,315 1675,405 1825,355 1920,410 1920,515 1120,515" fill="#778999"/>
+      <rect x="1120" y="510" width="800" height="90" fill="#788864"/>
+      <!-- Concrete hangar apron floor -->
+      <polygon points="0,600 1120,600 1920,600 1920,1080 0,1080" fill="#8d918e"/>
+      <polygon points="1120,600 1920,600 1920,860 980,860" fill="#cbc8be"/>
+      <!-- Roof steel columns & bracing -->
+      <rect x="520" y="0" width="24" height="600" fill="#2e3439"/>
+      <rect x="1104" y="0" width="22" height="600" fill="#2e3439"/>
+      <line x1="0" y1="90" x2="1920" y2="25" stroke="#2e3439" stroke-width="18"/>
+      <!-- Trainer 180 parked 3/4 front-left on hangar floor -->
+      <g transform="translate(1285,575)">
+        <!-- Ground contact shadow -->
+        <ellipse cx="0" cy="185" rx="285" ry="38" fill="#666a68"/>
+        <!-- Main & nose wheels -->
+        <ellipse cx="-145" cy="170" rx="22" ry="32" fill="#1d2226"/>
+        <ellipse cx="82" cy="182" rx="24" ry="35" fill="#1d2226"/>
+        <ellipse cx="-32" cy="148" rx="18" ry="26" fill="#1d2226"/>
+        <line x1="-88" y1="88" x2="-145" y2="162" stroke="#dcd9cf" stroke-width="9"/>
+        <line x1="25" y1="92" x2="82" y2="174" stroke="#dcd9cf" stroke-width="10"/>
+        <line x1="-112" y1="98" x2="-145" y2="162" stroke="#8d949a" stroke-width="6"/>
+        <!-- Fuselage body -->
+        <polygon points="-210,48 -140,8 45,-22 285,12 365,-52 385,-48 355,34 65,98 -135,96 -208,74" fill="#f2efe6" stroke="#363c41" stroke-width="2"/>
+        <!-- Cabin glazing -->
+        <polygon points="-122,12 -38,-32 62,-26 52,18 -88,24" fill="#465661" stroke="#2e3439" stroke-width="2"/>
+        <polygon points="74,-23 152,-12 146,22 66,18" fill="#465661" stroke="#2e3439" stroke-width="2"/>
+        <!-- Navy & rust-orange stripe -->
+        <polygon points="-175,58 295,28 295,39 -175,68" fill="#1f3a5f"/>
+        <polygon points="-168,71 275,43 275,50 -168,77" fill="#c8502e"/>
+        <!-- High wing & struts -->
+        <polygon points="-410,-52 315,-64 385,-36 -335,-22" fill="#faf8f2" stroke="#363c41" stroke-width="2"/>
+        <line x1="-35" y1="84" x2="-185" y2="-28" stroke="#e4e1d7" stroke-width="6"/>
+        <line x1="45" y1="86" x2="155" y2="-38" stroke="#e4e1d7" stroke-width="6"/>
+        <!-- Spinner & two-blade fixed-pitch propeller -->
+        <polygon points="-236,58 -206,45 -206,74" fill="#1f3a5f"/>
+        <line x1="-222" y1="-34" x2="-214" y2="152" stroke="#1d2226" stroke-width="11" stroke-linecap="round"/>
+      </g>
+    </svg>
+    <img src="file:///Volumes/VectorFS/assets-out/design-mockups/bg-hangar.jpg" alt="" onerror="this.remove()">
+  </div>
+
+  <!-- Left POH binder navigation sheet -->
+  <main class="home-sheet" aria-label="Home menu">
+    <div class="home-top">
+      <header class="brand-head">
+        <span class="wordmark">VectorFS</span>
+        <span class="edition">Desktop flight simulator</span>
+      </header>
+
+      <!-- Immediate resume card -->
+      <section class="release-card" aria-label="Quick flight">
+        <div class="release-head">
+          <span class="location-tag">READY TO FLY</span>
+          <span class="caption num">KJAC · RWY 19</span>
+        </div>
+        <div>
+          <div class="release-route">Jackson Hole, Wyoming</div>
+          <div class="release-meta">3 nm final · 16:42 local · Scattered cloud at 6,500 ft</div>
+        </div>
+        <a class="btn btn-primary" href="01-in-flight.html">
+          <span>Fly now</span>
+          <span class="kbd">Enter</span>
+        </a>
+      </section>
+
+      <!-- Main menu navigation -->
+      <nav class="nav-groups" aria-label="Simulator sections">
+        <div class="nav-stack">
+          <a class="btn" href="03-world-map-planner.html">
+            <span>Plan flight on sectional map</span>
+            <span class="kbd">M</span>
+          </a>
+          <button class="btn" type="button">
+            <span>Weight, fuel &amp; preflight state</span>
+            <span class="kbd">W</span>
+          </button>
+          <button class="btn" type="button">
+            <span>Traffic patterns &amp; approaches</span>
+            <span class="kbd">T</span>
+          </button>
+        </div>
+
+        <div class="nav-stack">
+          <button class="btn" type="button">
+            <span>Controls, axes &amp; calibration</span>
+            <span class="kbd">C</span>
+          </button>
+          <button class="btn" type="button">
+            <span>Graphics, audio &amp; scenery cache</span>
+            <span class="kbd">O</span>
+          </button>
+        </div>
+      </nav>
+    </div>
+
+    <footer class="home-foot">
+      <div class="hardware-status">
+        <span>Flight stick, throttle &amp; pedals</span>
+        <span class="ready-mark">Calibrated</span>
+      </div>
+      <button class="btn" type="button">
+        <span>Quit to desktop</span>
+        <span class="kbd">⌘Q</span>
+      </button>
+    </footer>
+  </main>
+
+  <!-- Bottom-right POH aircraft specification plaque -->
+  <aside class="poh-plaque" aria-label="Aircraft operating specifications">
+    <div class="plaque-head">
+      <div class="plaque-name">
+        <h2>Trainer 180</h2>
+        <span>Four-seat high-wing piston trainer · Fixed gear</span>
+      </div>
+      <div class="livery-picker">Livery: Navy &amp; rust stripe (N180VF) ▾</div>
+    </div>
+    <div class="plaque-specs">
+      <div class="spec">
+        <span class="k">Powerplant</span>
+        <span class="v">180<span class="unit">hp · 1.93 m prop</span></span>
+      </div>
+      <div class="spec">
+        <span class="k">Empty / max mass</span>
+        <span class="v">762 / 1,157<span class="unit">kg</span></span>
+      </div>
+      <div class="spec">
+        <span class="k">Stall (dirty / clean)</span>
+        <span class="v">48 / 53<span class="unit">KIAS</span></span>
+      </div>
+      <div class="spec">
+        <span class="k">Best climb (Vy)</span>
+        <span class="v">74<span class="unit">KIAS</span></span>
+      </div>
+      <div class="spec">
+        <span class="k">Final approach</span>
+        <span class="v">65<span class="unit">KIAS</span></span>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    if (new URLSearchParams(location.search).get('bg') === 'vector') {
+      document.body.classList.add('vector-only');
+    }
+  </script>
+</body>
+</html>

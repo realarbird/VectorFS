@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 anyhow.workspace = true
 bytemuck.workspace = true
+glam.workspace = true
 log.workspace = true
 pollster.workspace = true
 vfs-core.workspace = true

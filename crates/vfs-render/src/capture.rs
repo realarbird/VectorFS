@@ -1,0 +1,90 @@
+//! Offscreen frames read back to the CPU, for fixed-shot comparisons and CI checks without a window.
+
+use anyhow::{Context, Result};
+
+use crate::gpu::Gpu;
+use crate::renderer::{FrameInputs, Renderer};
+
+pub const CAPTURE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
+
+/// Renders frames into an sRGB texture of a fixed size and returns tightly packed RGBA8 rows.
+pub struct Capture {
+    gpu: Gpu,
+    renderer: Renderer,
+    width: u32,
+    height: u32,
+    target: wgpu::Texture,
+    readback: wgpu::Buffer,
+    padded_row: u32,
+}
+
+impl Capture {
+    pub fn new(width: u32, height: u32) -> Result<Self> {
+        let gpu = pollster::block_on(Gpu::new(wgpu::Instance::default(), None, true))?;
+        let renderer = Renderer::new(&gpu, CAPTURE_FORMAT, width, height);
+        let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("capture"),
+            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: CAPTURE_FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let padded_row = (width * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+        let readback = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("capture readback"),
+            size: u64::from(padded_row * height),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        Ok(Self { gpu, renderer, width, height, target, readback, padded_row })
+    }
+
+    pub fn adapter(&self) -> String {
+        let info = self.gpu.adapter.get_info();
+        format!("{} ({:?}, {:?})", info.name, info.backend, info.device_type)
+    }
+
+    pub fn size(&self) -> (u32, u32) {
+        (self.width, self.height)
+    }
+
+    pub fn frame(&mut self, inputs: &FrameInputs) -> Result<Vec<u8>> {
+        let view = self.target.create_view(&wgpu::TextureViewDescriptor::default());
+        self.renderer.render(&self.gpu, &view, inputs);
+        let mut encoder = self.gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        encoder.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo {
+                texture: &self.target,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &self.readback,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(self.padded_row),
+                    rows_per_image: Some(self.height),
+                },
+            },
+            wgpu::Extent3d { width: self.width, height: self.height, depth_or_array_layers: 1 },
+        );
+        self.gpu.queue.submit([encoder.finish()]);
+        let (sender, receiver) = std::sync::mpsc::channel();
+        self.readback.slice(..).map_async(wgpu::MapMode::Read, move |result| {
+            let _ = sender.send(result);
+        });
+        self.gpu.device.poll(wgpu::PollType::wait_indefinitely()).context("GPU poll failed")?;
+        receiver.recv().context("readback never completed")?.context("readback mapping failed")?;
+        let row = (self.width * 4) as usize;
+        let pixels = {
+            let mapped = self.readback.slice(..).get_mapped_range().context("readback range unavailable")?;
+            mapped.chunks(self.padded_row as usize).flat_map(|padded| &padded[..row]).copied().collect()
+        };
+        self.readback.unmap();
+        Ok(pixels)
+    }
+}
