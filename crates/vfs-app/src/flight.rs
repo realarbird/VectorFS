@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use vfs_core::math::KNOT;
 use vfs_core::types::{
     AircraftDefinition, AutopilotCommand, Controls, EnvironmentSnapshot, SimulationSnapshot, TerrainSampler,
@@ -66,6 +66,15 @@ pub enum Command {
     Begin,
 }
 
+/// What goes to the simulation thread: the window's commands, and the freeze that keeps a flight
+/// out of the world while the world moves to another airport.
+enum Message {
+    Command(Command),
+    /// Stops stepping and taking new terrain, then replies.
+    Freeze(Sender<()>),
+    Thaw,
+}
+
 #[derive(Default)]
 struct Shared {
     controls: Mutex<Controls>,
@@ -92,7 +101,7 @@ pub fn afternoon_utc() -> f64 {
 
 pub struct Flight {
     shared: Arc<Shared>,
-    commands: Sender<Command>,
+    commands: Sender<Message>,
     thread: Option<JoinHandle<()>>,
     /// Controls the trim settled on, for the input to start from.
     pub trimmed: Controls,
@@ -135,7 +144,44 @@ impl Flight {
 
     pub fn send(&self, command: Command) {
         // The thread only goes away with a failure, which the window reports instead.
-        let _ = self.commands.send(command);
+        let _ = self.commands.send(Message::Command(command));
+    }
+
+    /// Stops the flight between ticks and returns once it has stopped. Until `thaw` it neither
+    /// steps nor takes terrain published after this returns, so it carries on exactly as it was.
+    pub fn freeze(&self) {
+        let (reply, frozen) = channel();
+        if self.commands.send(Message::Freeze(reply)).is_ok() {
+            // An error means the thread has gone, which is as still as frozen.
+            let _ = frozen.recv();
+        }
+    }
+
+    pub fn thaw(&self) {
+        let _ = self.commands.send(Message::Thaw);
+    }
+
+    /// Replays everything flown since the flight was released, on the simulation thread, and
+    /// checks it ends in the live flight's exact state. Returns how many ticks were replayed.
+    pub fn replays_exactly(&self) -> Result<u32> {
+        const REPLAY_LIMIT: Duration = Duration::from_secs(90);
+        let (reply, recorded) = channel();
+        self.send(Command::Record(reply));
+        let recording = recorded.recv_timeout(Duration::from_secs(10))?.map_err(anyhow::Error::msg)?;
+        let live = self.snapshot().context("no snapshot")?;
+        let ticks = recording.header.ticks;
+        self.send(Command::Replay(Box::new(recording)));
+        self.set_held(false);
+        let started = Instant::now();
+        // The replay holds the flight again when it ends, however it ends.
+        while !self.held() {
+            ensure!(started.elapsed() < REPLAY_LIMIT, "replay unfinished: {:?}", self.notice());
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let replayed = self.snapshot().context("no snapshot")?;
+        let bits = |s: &SimulationSnapshot| vfs_sim::dynamics::pack(&s.state).map(f64::to_bits);
+        ensure!(bits(&replayed) == bits(&live), "replay of {ticks} ticks diverged: {:?}", self.notice());
+        Ok(ticks)
     }
 
     /// The last refused command, or how a replay is going.
@@ -237,22 +283,37 @@ fn fly(
     terrain: &WorldTerrain,
     mut surface: Arc<SurfaceSnapshot>,
     shared: &Shared,
-    commands: &Receiver<Command>,
+    messages: &Receiver<Message>,
 ) -> Result<()> {
     let tick = Duration::from_secs_f64(PHYSICS_DT);
     let mut next = Instant::now();
     let mut replay = None;
+    let mut frozen = false;
     while !shared.stop.load(Ordering::Relaxed) {
         let now = Instant::now();
         let mut ticks = 0;
         while next <= now && ticks < MAX_CATCH_UP {
-            let newest = terrain.snapshot();
-            if !Arc::ptr_eq(&newest, &surface) {
-                surface = newest;
-                engine.publish_terrain_snapshot(surface.clone());
+            if !frozen {
+                let newest = terrain.snapshot();
+                if !Arc::ptr_eq(&newest, &surface) {
+                    surface = newest;
+                    engine.publish_terrain_snapshot(surface.clone());
+                }
             }
-            for command in commands.try_iter() {
-                apply(&mut engine, &mut replay, shared, command);
+            for message in messages.try_iter() {
+                match message {
+                    Message::Command(command) => apply(&mut engine, &mut replay, shared, command),
+                    Message::Freeze(reply) => {
+                        frozen = true;
+                        let _ = reply.send(());
+                    }
+                    Message::Thaw => frozen = false,
+                }
+            }
+            next += tick;
+            ticks += 1;
+            if frozen {
+                continue;
             }
             let snapshot = if shared.held.load(Ordering::Relaxed) {
                 engine.paused = true;
@@ -269,8 +330,6 @@ fn fly(
                 engine.step()?
             };
             *lock(&shared.latest) = Some(snapshot);
-            next += tick;
-            ticks += 1;
         }
         if ticks == MAX_CATCH_UP {
             next = Instant::now() + tick;
@@ -278,4 +337,82 @@ fn fly(
         std::thread::sleep(next.saturating_duration_since(Instant::now()));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vfs_core::math::DEG;
+    use vfs_world::geoid::Geoid;
+    use vfs_world::tiles::{CONTACT_ZOOM, TILE_SIZE, TerrainTile, TileKey};
+
+    const LAT: f64 = 43.6 * DEG;
+    const LON: f64 = -110.7 * DEG;
+
+    /// Level ground `height` metres up, over the contact tiles around the test point.
+    fn level(height: f32) -> SurfaceSnapshot {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
+        let geoid = Geoid::parse_pgm(&std::fs::read(path).expect("geoid file")).expect("geoid");
+        let mut surface = SurfaceSnapshot::new(Arc::new(geoid));
+        let centre = TileKey::at(LAT, LON, CONTACT_ZOOM).expect("tile");
+        for (dx, dy) in (-1..=1).flat_map(|dx| (-1..=1).map(move |dy| (dx, dy))) {
+            let key = TileKey::new(
+                CONTACT_ZOOM,
+                centre.x.wrapping_add_signed(dx),
+                centre.y.wrapping_add_signed(dy),
+            )
+            .expect("tile");
+            let heights = vec![height; TILE_SIZE * TILE_SIZE];
+            surface
+                .insert_tile(Arc::new(TerrainTile::from_heights(key, heights).expect("heights")))
+                .expect("insert");
+        }
+        surface
+    }
+
+    fn wait_for(flight: &Flight, sequence: u64) -> SimulationSnapshot {
+        let started = Instant::now();
+        loop {
+            let snapshot = flight.snapshot().expect("snapshot");
+            if snapshot.sequence >= sequence {
+                return snapshot;
+            }
+            assert!(started.elapsed() < Duration::from_secs(20), "stuck at {}", snapshot.sequence);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn a_frozen_flight_never_sees_the_world_move_and_replays_after_it_moves_back() {
+        let terrain = Arc::new(WorldTerrain::new(level(2000.0)));
+        let start = InitialCondition {
+            lat: LAT,
+            lon: LON,
+            altitude_msl: 2600.0,
+            airspeed: 85.0 * KNOT,
+            ..InitialCondition::default()
+        };
+        let flight =
+            Flight::start(terrain.clone(), &start, Weather::default(), 1_793_545_200_000.0).expect("flight");
+        flight.release();
+        let flying = wait_for(&flight, 30);
+
+        flight.freeze();
+        let frozen = flight.snapshot().expect("snapshot");
+        // The world moves to another airport, 500 m higher, and the new flight fails to start.
+        terrain.publish(level(2500.0));
+        std::thread::sleep(Duration::from_millis(250));
+        let still = flight.snapshot().expect("snapshot");
+        assert_eq!(still.sequence, frozen.sequence, "a frozen flight does not step");
+        assert_eq!(still.state.time.to_bits(), frozen.state.time.to_bits());
+
+        terrain.publish(level(2000.0));
+        flight.thaw();
+        let resumed = wait_for(&flight, frozen.sequence + 30);
+        let climbed = |s: &SimulationSnapshot| s.sensors.agl - flying.sensors.agl;
+        assert!(climbed(&resumed).abs() < 100.0, "flew over the higher ground: {}", climbed(&resumed));
+        flight.set_held(true);
+        let ticks = flight.replays_exactly().expect("the whole flight replays");
+        assert!(ticks >= 60, "{ticks} ticks recorded");
+    }
 }

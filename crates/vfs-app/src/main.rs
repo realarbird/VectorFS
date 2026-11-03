@@ -373,7 +373,8 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
         }
     }
     flight.set_held(true);
-    replay_matches(&flight)?;
+    let ticks = flight.replays_exactly()?;
+    println!("replayed {ticks} ticks to the same state, bit for bit");
     let snapshot = flight.snapshot().context("no snapshot")?;
     // The flight ran a few ticks between the last frame and the hold, so pose the model again.
     if let Some(model) = &model {
@@ -403,30 +404,6 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
         }
         save_png(&dir.join(format!("{name}.png")), capture.size(), &pixels)?;
     }
-    Ok(())
-}
-
-/// Records a held flight, replays the recording on the simulation thread and checks it ends in
-/// exactly the state the live flight did.
-fn replay_matches(flight: &flight::Flight) -> Result<()> {
-    const REPLAY_LIMIT: Duration = Duration::from_secs(90);
-    let (reply, recorded) = std::sync::mpsc::channel();
-    flight.send(flight::Command::Record(reply));
-    let recording = recorded.recv_timeout(Duration::from_secs(10))?.map_err(anyhow::Error::msg)?;
-    let live = flight.snapshot().context("no snapshot")?;
-    let ticks = recording.header.ticks;
-    flight.send(flight::Command::Replay(Box::new(recording)));
-    flight.set_held(false);
-    let started = Instant::now();
-    // The replay holds the flight again when it ends, however it ends.
-    while !flight.held() {
-        ensure!(started.elapsed() < REPLAY_LIMIT, "replay unfinished: {:?}", flight.notice());
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    let replayed = flight.snapshot().context("no snapshot")?;
-    let bits = |s: &SimulationSnapshot| vfs_sim::dynamics::pack(&s.state).map(f64::to_bits);
-    ensure!(bits(&replayed) == bits(&live), "replay of {ticks} ticks diverged: {:?}", flight.notice());
-    println!("replayed {ticks} ticks to the same state, bit for bit");
     Ok(())
 }
 
@@ -633,20 +610,31 @@ impl Shell {
         }
     }
 
-    /// Moves the world to `icao` if it is elsewhere and starts a flight there. If the flight
-    /// cannot start, the world goes back to the airport it was at.
+    /// Moves the world to `icao` if it is elsewhere and starts a flight there. The old flight is
+    /// frozen while the world moves, so if the new one cannot start, the world goes back and the
+    /// old flight carries on exactly as it was.
     fn fly_at(&mut self, icao: &str, runway: &str, weather: Weather) -> Result<()> {
-        let world = self.world.as_mut().context("no world")?;
+        let world = self.world.as_ref().context("no world")?;
         if world.airport.icao == icao {
             return self.fly_from(runway, weather);
         }
-        let previous = world.airport.clone();
-        world.set_airport(world::airport(icao)?)?;
-        let flown = self.fly_from(runway, weather);
-        if flown.is_err()
-            && let Some(world) = &mut self.world
-        {
-            world.set_airport(previous)?;
+        let (airport, previous) = (world::airport(icao)?, world.airport.clone());
+        if let Some(flight) = &self.flight {
+            flight.freeze();
+        }
+        let mut flown = self.world.as_mut().context("no world")?.set_airport(airport);
+        if flown.is_ok() {
+            flown = self.fly_from(runway, weather);
+        }
+        if let Err(error) = &flown {
+            let world = self.world.as_mut().context("no world")?;
+            // If the world cannot go back, the old flight stays frozen rather than fly elsewhere.
+            world
+                .set_airport(previous)
+                .with_context(|| format!("{error:#}, and the world could not go back"))?;
+            if let Some(flight) = &self.flight {
+                flight.thaw();
+            }
         }
         flown
     }

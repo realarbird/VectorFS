@@ -59,8 +59,8 @@ Use `gbuffer_targets()` and `depth_state()` when building pipelines, and `Render
 Backquote in the window opens the developer overlay (`crates/vfs-app/src/dev.rs`), a plain egui panel. It keeps the web build's functions available until the product UI replaces them. egui is used here and nowhere in the product UI.
 
 - **Flight:** live engineering readouts, terrain quality under the aircraft, pending tiles and frame time.
-- **Start:** pick any of the six airports and a runway, and restart three miles out on final. A new airport's runways replace the old ones on the running elevation stream, which keeps its loaded tiles.
-- **Weather:** fetch the airport's METAR, which applies at once, or set wind, gusts, turbulence, temperature, QNH, visibility and cloud by hand.
+- **Start:** pick any of the six airports and a runway, and restart three miles out on final. A new airport's runways replace the old ones on the running elevation stream, which keeps its loaded tiles. The old flight is frozen while the world moves, so if the new one cannot start, the world moves back and the old flight carries on exactly as it was.
+- **Weather:** fetch the airport's METAR, which applies at once, or set wind, gusts, turbulence, temperature, QNH, visibility and cloud by hand. A METAR still on its way when the flight moves to another airport is dropped.
 - **Autopilot:** heading, altitude, vertical speed and airspeed holds. "Hold what it is doing" copies the current state into the targets.
 - **Controls:** axis assignment, dead zone, response curve and live controller axes.
 - **Recording:** save the flight as a version 2 recording, replay one from a path, or export the last 3,600 frames of telemetry as CSV, with the web build's columns. Files go to `~/Documents/VectorFS` unless another folder is typed. A recording starts when the flight is released after terrain loads, because lookups made while it streamed in would make the recording unreplayable. A finished replay holds the flight, and Space resumes from where it ended.
