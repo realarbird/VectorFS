@@ -27,12 +27,15 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const defaultDimsPath = resolve(here, '../aircraft/trainer180/dims.json');
 const defaultTomlPath = resolve(here, '../aircraft/trainer180/interaction_map.toml');
+const defaultAirportLayoutPath = resolve(here, '../airports/KJAC/layout.toml');
 
 function parseCli(argv) {
   const opts = {
     glbPath: null,
     cockpit: false,
+    airport: false,
     tomlPath: null,
+    layoutPath: null,
     lodOfPath: null,
     expectRatio: null,
   };
@@ -40,9 +43,14 @@ function parseCli(argv) {
     const a = argv[i];
     if (a === '--cockpit') {
       opts.cockpit = true;
+    } else if (a === '--airport') {
+      opts.airport = true;
     } else if (a === '--toml') {
       opts.cockpit = true;
       opts.tomlPath = argv[++i];
+    } else if (a === '--layout') {
+      opts.airport = true;
+      opts.layoutPath = argv[++i];
     } else if (a === '--lod-of') {
       opts.lodOfPath = argv[++i];
     } else if (a === '--expect-ratio') {
@@ -60,14 +68,24 @@ function parseCli(argv) {
   if (!opts.glbPath && process.env.VFS_ASSETS_OUT) {
     opts.glbPath = resolve(
       process.env.VFS_ASSETS_OUT,
-      opts.cockpit ? 'trainer180/trainer180_cockpit.glb' : 'trainer180/trainer180_exterior.glb',
+      opts.airport
+        ? 'airports/KJAC/kjac_scene.glb'
+        : opts.cockpit
+          ? 'trainer180/trainer180_cockpit.glb'
+          : 'trainer180/trainer180_exterior.glb',
     );
   }
   if (opts.glbPath && basename(opts.glbPath).toLowerCase().includes('cockpit')) {
     opts.cockpit = true;
   }
+  if (opts.glbPath && basename(opts.glbPath).toLowerCase().includes('kjac')) {
+    opts.airport = true;
+  }
   if (opts.cockpit && !opts.tomlPath) {
     opts.tomlPath = defaultTomlPath;
+  }
+  if (opts.airport && !opts.layoutPath) {
+    opts.layoutPath = defaultAirportLayoutPath;
   }
   return opts;
 }
@@ -872,15 +890,117 @@ async function validateCockpit(opts) {
   console.log(`  Geometry:        ${meshes.length} meshes, ${totalVertices} vertices, ${totalTriangles} triangles`);
 }
 
+async function validateAirport(opts) {
+  const tomlText = await readFile(opts.layoutPath, 'utf8');
+  const patchMatches = [...tomlText.matchAll(/\[\[pavement_patches\]\]([\s\S]*?)(?=\[\[|\[|$)/g)];
+  const structMatches = [...tomlText.matchAll(/\[\[structures\]\]([\s\S]*?)(?=\[\[|\[|$)/g)];
+
+  const parseBlock = (block) => {
+    const out = {};
+    for (const rawLine of block.split(/\r?\n/)) {
+      const line = stripInlineComment(rawLine).trim();
+      if (!line) continue;
+      const eq = line.indexOf('=');
+      if (eq < 0) continue;
+      const k = line.slice(0, eq).trim();
+      const v = parseTomlValue(line.slice(eq + 1).trim());
+      out[k] = v;
+    }
+    return out;
+  };
+
+  const patches = patchMatches.map((m) => parseBlock(m[1]));
+  const structures = structMatches.map((m) => parseBlock(m[1]));
+
+  const loaded = await loadGlb(opts.glbPath);
+  const scene = inspectScene(loaded);
+  const { nodes, meshes, worldTransform, totalTriangles, totalVertices, minB, maxB, nodeBounds } = scene;
+  const errors = [];
+
+  if (patches.length < 8) {
+    errors.push(`Expected >= 8 pavement_patches in ${opts.layoutPath}, got ${patches.length}`);
+  }
+  if (structures.length < 6) {
+    errors.push(`Expected >= 6 structures in ${opts.layoutPath}, got ${structures.length}`);
+  }
+
+  for (const patch of patches) {
+    const nodeName = `pavement_${patch.id}`;
+    const b = nodeBounds.get(nodeName);
+    if (!b) {
+      errors.push(`Missing pavement patch mesh '${nodeName}' in ${opts.glbPath}`);
+    }
+  }
+
+  // Verify articulated airport nodes (`beacon_head` and `windsock_swivel`) in assembled scene
+  const nodeByName = new Map();
+  nodes.forEach((n, idx) => {
+    if (n.name) nodeByName.set(n.name, idx);
+  });
+  for (const jointName of ['beacon_head', 'windsock_swivel']) {
+    const jIdx = nodeByName.get(jointName);
+    if (jIdx === undefined) {
+      errors.push(`Missing articulated airport joint '${jointName}' in ${opts.glbPath}`);
+    } else {
+      const { rot } = worldTransform(jIdx);
+      const rotErr = Math.hypot(rot[0], rot[1], rot[2], 1 - Math.abs(rot[3]));
+      if (rotErr > 1e-5) {
+        errors.push(`Airport joint '${jointName}' does not have identity rest rotation: ${JSON.stringify(rot)}`);
+      }
+    }
+  }
+
+  // Validate each standalone kit .glb referenced by layout.toml
+  const outRoot = dirname(resolve(opts.glbPath));
+  let kitTotalTris = 0;
+  for (const st of structures) {
+    const kitPath = resolve(outRoot, st.kit_glb);
+    let kitLoaded;
+    try {
+      kitLoaded = await loadGlb(kitPath);
+    } catch (err) {
+      errors.push(`Missing or unreadable kit GLB '${st.kit_glb}' at ${kitPath}: ${err.message}`);
+      continue;
+    }
+    const kitScene = inspectScene(kitLoaded);
+    kitTotalTris += kitScene.totalTriangles;
+    if (kitScene.totalTriangles < 12) {
+      errors.push(`Kit GLB '${st.id}' has too few triangles (${kitScene.totalTriangles})`);
+    }
+    if (Math.abs(kitScene.minB[1]) > 0.08) {
+      errors.push(
+        `Kit GLB '${st.id}' ground plane minY=${kitScene.minB[1].toFixed(3)} m is not at y=0.0 m`,
+      );
+    }
+  }
+
+  if (errors.length > 0) {
+    console.error('Airport GLB + Layout gate FAILED:');
+    for (const e of errors) console.error(`  - ${e}`);
+    process.exit(1);
+  }
+
+  console.log(`Airport GLB + Layout gate PASSED: ${opts.glbPath}`);
+  console.log(`  Pavement patches: ${patches.length} / ${patches.length} matched (runway, taxiway A, connectors A1..A6, concrete/asphalt aprons)`);
+  console.log(`  Kit structures:   ${structures.length} / ${structures.length} standalone kit GLBs verified (${kitTotalTris} kit triangles total)`);
+  console.log(`  Articulated:      beacon_head & windsock_swivel at identity rest rotation [0,0,0,1]`);
+  console.log(
+    `  Scene bounds:     X=[${minB[0].toFixed(1)}, ${maxB[0].toFixed(1)}] m, Y=[${minB[1].toFixed(2)}, ${maxB[1].toFixed(2)}] m, Z=[${minB[2].toFixed(1)}, ${maxB[2].toFixed(1)}] m`,
+  );
+  console.log(`  Scene geometry:   ${meshes.length} meshes, ${totalVertices} vertices, ${totalTriangles} triangles`);
+}
+
 const cli = parseCli(process.argv.slice(2));
 if (!cli.glbPath) {
   console.error(
-    'usage: node assets-src/tools/validate-glb.mjs <path/to/model.glb> [--cockpit] [--toml <interaction_map.toml>] [--lod-of <lod0.glb> --expect-ratio <min:max>]',
+    'usage: node assets-src/tools/validate-glb.mjs <path/to/model.glb> [--cockpit] [--toml <interaction_map.toml>] [--airport] [--layout <layout.toml>] [--lod-of <lod0.glb> --expect-ratio <min:max>]',
   );
   process.exit(2);
 }
 
-if (cli.cockpit) {
+if (cli.airport) {
+  await validateAirport(cli);
+} else if (cli.cockpit) {
   await validateCockpit(cli);
 } else {
   await validateExterior(cli);

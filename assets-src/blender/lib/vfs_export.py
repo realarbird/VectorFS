@@ -165,7 +165,7 @@ def render_eevee_views(
 
     cam_data = bpy.data.cameras.new("PreviewCamera")
     cam_data.clip_start = 0.03
-    cam_data.clip_end = 250.0
+    cam_data.clip_end = 4000.0
     cam_obj = bpy.data.objects.new("PreviewCamera", cam_data)
     preview_col.objects.link(cam_obj)
     track = cam_obj.constraints.new(type="TRACK_TO")
