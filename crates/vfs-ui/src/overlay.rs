@@ -1,0 +1,443 @@
+//! `vello 0.11` display-space `OverlayPass` implementation and offscreen capture helper.
+
+use std::path::Path;
+
+use anyhow::{Context, Result};
+use vello::{AaConfig, AaSupport, RenderParams, Renderer as VelloRenderer, RendererOptions, Scene};
+use vfs_core::geodesy::{ned_basis, to_ecef};
+use vfs_core::math::DEG;
+use vfs_render::glam::DVec3;
+use vfs_render::{CAPTURE_FORMAT, Capture, FrameInputs, Gpu, OverlayPass};
+use winit::event::WindowEvent;
+
+use crate::fonts::UiFonts;
+use crate::pause_menu::{FlightSummary, PauseAction, PauseMenu, SampleFlightSummary};
+use crate::tokens;
+
+const COMPOSITE_WGSL: &str = r#"
+struct CompositeParams {
+    target_is_srgb: u32,
+    _pad0: u32,
+    _pad1: u32,
+    _pad2: u32,
+};
+
+@group(0) @binding(0) var<uniform> params: CompositeParams;
+@group(0) @binding(1) var ui_tex: texture_2d<f32>;
+
+@vertex
+fn vs_main(@builtin(vertex_index) vertex_index: u32) -> @builtin(position) vec4<f32> {
+    let x = f32(i32(vertex_index & 1u) * 4 - 1);
+    let y = f32(i32(vertex_index & 2u) * 2 - 1);
+    return vec4<f32>(x, y, 0.0, 1.0);
+}
+
+fn srgb_to_linear_channel(c: f32) -> f32 {
+    if c <= 0.04045 {
+        return c / 12.92;
+    }
+    return pow((c + 0.055) / 1.055, 2.4);
+}
+
+fn srgb_to_linear(rgb: vec3<f32>) -> vec3<f32> {
+    return vec3<f32>(
+        srgb_to_linear_channel(rgb.r),
+        srgb_to_linear_channel(rgb.g),
+        srgb_to_linear_channel(rgb.b),
+    );
+}
+
+@fragment
+fn fs_main(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    let coords = vec2<i32>(pos.xy);
+    let src = textureLoad(ui_tex, coords, 0);
+    if src.a <= 0.0 {
+        return vec4<f32>(0.0, 0.0, 0.0, 0.0);
+    }
+    let rgb = select(src.rgb, srgb_to_linear(src.rgb), params.target_is_srgb != 0u);
+    return vec4<f32>(rgb, src.a);
+}
+"#;
+
+/// Display-space UI overlay rendered via `vello 0.11` into an `Rgba8Unorm` storage texture and
+/// composited over the post-tonemap sRGB target.
+pub struct UiOverlay<S: FlightSummary = SampleFlightSummary> {
+    vello: VelloRenderer,
+    scene: Scene,
+    fonts: UiFonts,
+    pause_menu: PauseMenu,
+    summary: S,
+    size: (u32, u32),
+    scene_dirty: bool,
+    vello_texture: wgpu::Texture,
+    vello_view: wgpu::TextureView,
+    params_buffer: wgpu::Buffer,
+    bind_group_layout: wgpu::BindGroupLayout,
+    bind_group: wgpu::BindGroup,
+    pipeline: wgpu::RenderPipeline,
+}
+
+impl UiOverlay<SampleFlightSummary> {
+    /// Creates a new `UiOverlay` with the default KJAC Teton approach `SampleFlightSummary`.
+    pub fn new(gpu: &Gpu, output_format: wgpu::TextureFormat, width: u32, height: u32) -> Result<Self> {
+        Self::with_summary(gpu, output_format, width, height, SampleFlightSummary::default())
+    }
+}
+
+impl<S: FlightSummary> UiOverlay<S> {
+    /// Creates a new `UiOverlay` bound to `summary`.
+    pub fn with_summary(
+        gpu: &Gpu,
+        output_format: wgpu::TextureFormat,
+        width: u32,
+        height: u32,
+        summary: S,
+    ) -> Result<Self> {
+        let width = width.max(1);
+        let height = height.max(1);
+        let vello = VelloRenderer::new(
+            &gpu.device,
+            RendererOptions {
+                use_cpu: false,
+                antialiasing_support: AaSupport::area_only(),
+                ..Default::default()
+            },
+        )
+        .context("failed to initialize vello 0.11 renderer")?;
+
+        let (vello_texture, vello_view) = create_vello_target(&gpu.device, width, height);
+
+        let target_is_srgb: u32 = u32::from(output_format.is_srgb());
+        let params_data: [u32; 4] = [target_is_srgb, 0, 0, 0];
+        let params_buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("vfs-ui composite params"),
+            size: 16,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        gpu.queue.write_buffer(&params_buffer, 0, bytemuck::cast_slice(&params_data));
+
+        let bind_group_layout = gpu.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("vfs-ui composite layout"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+            ],
+        });
+
+        let bind_group =
+            create_composite_bind_group(&gpu.device, &bind_group_layout, &params_buffer, &vello_view);
+
+        let shader = gpu.device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("vfs-ui composite shader"),
+            source: wgpu::ShaderSource::Wgsl(COMPOSITE_WGSL.into()),
+        });
+        let pipeline_layout = gpu.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("vfs-ui composite pipeline layout"),
+            bind_group_layouts: &[Some(&bind_group_layout)],
+            immediate_size: 0,
+        });
+        let pipeline = gpu.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("vfs-ui composite pipeline"),
+            layout: Some(&pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs_main"),
+                compilation_options: Default::default(),
+                buffers: &[],
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs_main"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: output_format,
+                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+
+        let mut pause_menu = PauseMenu::new();
+        pause_menu.ensure_layout(width, height);
+
+        Ok(Self {
+            vello,
+            scene: Scene::new(),
+            fonts: UiFonts::new(),
+            pause_menu,
+            summary,
+            size: (width, height),
+            scene_dirty: true,
+            vello_texture,
+            vello_view,
+            params_buffer,
+            bind_group_layout,
+            bind_group,
+            pipeline,
+        })
+    }
+
+    pub fn pause_menu(&self) -> &PauseMenu {
+        &self.pause_menu
+    }
+
+    pub fn pause_menu_mut(&mut self) -> &mut PauseMenu {
+        self.scene_dirty = true;
+        &mut self.pause_menu
+    }
+
+    pub fn summary(&self) -> &S {
+        &self.summary
+    }
+
+    pub fn set_summary(&mut self, summary: S) {
+        self.summary = summary;
+        self.scene_dirty = true;
+    }
+
+    /// Forwards a `winit::event::WindowEvent` to the active UI screen and returns any triggered
+    /// `PauseAction`.
+    pub fn handle_window_event(&mut self, event: &WindowEvent) -> Option<PauseAction> {
+        let (changed, action) = self.pause_menu.handle_window_event(event);
+        if changed {
+            self.scene_dirty = true;
+        }
+        action
+    }
+
+    fn ensure_size(&mut self, gpu: &Gpu, width: u32, height: u32) {
+        let next = (width.max(1), height.max(1));
+        if self.size != next {
+            self.size = next;
+            let (tex, view) = create_vello_target(&gpu.device, next.0, next.1);
+            self.vello_texture = tex;
+            self.vello_view = view;
+            self.bind_group = create_composite_bind_group(
+                &gpu.device,
+                &self.bind_group_layout,
+                &self.params_buffer,
+                &self.vello_view,
+            );
+            self.scene_dirty = true;
+        }
+    }
+}
+
+impl<S: FlightSummary> OverlayPass for UiOverlay<S> {
+    fn draw(
+        &mut self,
+        gpu: &Gpu,
+        encoder: &mut wgpu::CommandEncoder,
+        target: &wgpu::TextureView,
+        size: (u32, u32),
+    ) {
+        if !self.pause_menu.visible || size.0 == 0 || size.1 == 0 {
+            return;
+        }
+        self.ensure_size(gpu, size.0, size.1);
+
+        if self.scene_dirty {
+            self.pause_menu.build_scene(
+                &mut self.scene,
+                &mut self.fonts,
+                &self.summary,
+                self.size.0,
+                self.size.1,
+            );
+            if let Err(err) = self.vello.render_to_texture(
+                &gpu.device,
+                &gpu.queue,
+                &self.scene,
+                &self.vello_view,
+                &RenderParams {
+                    base_color: tokens::TRANSPARENT,
+                    width: self.size.0,
+                    height: self.size.1,
+                    antialiasing_method: AaConfig::Area,
+                },
+            ) {
+                log::error!("vello render_to_texture failed: {err:#}");
+                return;
+            }
+            self.scene_dirty = false;
+        }
+
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("vfs-ui overlay composite"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: target,
+                resolve_target: None,
+                depth_slice: None,
+                ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store },
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(0, &self.bind_group, &[]);
+        pass.draw(0..3, 0..1);
+    }
+}
+
+fn create_vello_target(device: &wgpu::Device, width: u32, height: u32) -> (wgpu::Texture, wgpu::TextureView) {
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("vfs-ui vello storage target"),
+        size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+    });
+    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+    (texture, view)
+}
+
+fn create_composite_bind_group(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    params_buffer: &wgpu::Buffer,
+    vello_view: &wgpu::TextureView,
+) -> wgpu::BindGroup {
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("vfs-ui composite bind group"),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry { binding: 0, resource: params_buffer.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(vello_view) },
+        ],
+    })
+}
+
+/// Renders an offscreen `width x height` frame at KJAC (Jackson Hole, looking south down Rwy 19)
+/// with the `UiOverlay` Pause Menu composited over the sky and reference ground, and writes a PNG.
+pub fn capture_pause_menu_png(
+    path: &Path,
+    width: u32,
+    height: u32,
+    summary: impl FlightSummary + 'static,
+) -> Result<Vec<u8>> {
+    let mut capture = Capture::new(width, height)?;
+    capture.add_reference_ground();
+    let overlay = UiOverlay::with_summary(capture.gpu(), CAPTURE_FORMAT, width, height, summary)?;
+    capture.renderer_mut().add_overlay(Box::new(overlay));
+
+    // Jackson Hole (KJAC) approach at 7,340 ft MSL (2,237.2 m), looking south (194 deg) with afternoon sun
+    let (lat, lon) = (43.6533 * DEG, -110.7300 * DEG);
+    let [north, east, down] = ned_basis(lat, lon).map(|axis| DVec3::from(axis).as_vec3());
+    let direction = |azimuth_deg: f32, elevation_deg: f32| {
+        let az = azimuth_deg.to_radians();
+        let el = elevation_deg.to_radians();
+        (east * az.sin() + north * az.cos()) * el.cos() - down * el.sin()
+    };
+    let inputs = FrameInputs {
+        eye_ecef: DVec3::from(to_ecef(lat, lon, 2_237.2)),
+        forward: direction(194.0, -3.0),
+        up: -down,
+        fov_y: 55_f32.to_radians(),
+        sun: direction(225.0, 26.0),
+        exposure: 10.0,
+    };
+
+    let pixels = capture.frame(&inputs)?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let file = std::fs::File::create(path).with_context(|| format!("failed to create {}", path.display()))?;
+    let mut png_encoder = png::Encoder::new(std::io::BufWriter::new(file), width, height);
+    png_encoder.set_color(png::ColorType::Rgba);
+    png_encoder.set_depth(png::BitDepth::Eight);
+    png_encoder.set_source_srgb(png::SrgbRenderingIntent::Perceptual);
+    png_encoder.write_header()?.write_image_data(&pixels).context("failed to write PNG image data")?;
+    Ok(pixels)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use super::*;
+
+    #[test]
+    fn offscreen_capture_renders_pause_menu_overlay() -> Result<()> {
+        let out_dir =
+            std::env::var("VFS_ASSETS_OUT").map(PathBuf::from).unwrap_or_else(|_| std::env::temp_dir());
+        let png_path = out_dir.join("ui-captures").join("02-pause-menu-live.png");
+        let (width, height) = (1920_u32, 1080_u32);
+        let pixels = capture_pause_menu_png(&png_path, width, height, SampleFlightSummary::default())?;
+        assert!(png_path.is_file(), "expected PNG at {}", png_path.display());
+
+        let sample_rgb = |x: u32, y: u32| -> [u8; 3] {
+            let idx = ((y * width + x) * 4) as usize;
+            [pixels[idx], pixels[idx + 1], pixels[idx + 2]]
+        };
+
+        // 1. Top-left margin inside the paper sheet (`x=16, y=16`) matches `tokens::PAPER_0`
+        let paper_want = tokens::PAPER_0.to_rgba8().to_u8_array();
+        let paper_got = sample_rgb(16, 16);
+        for c in 0..3 {
+            assert!(
+                paper_got[c].abs_diff(paper_want[c]) <= 2,
+                "paper pixel channel {c}: got {:?}, want {:?}",
+                paper_got,
+                &paper_want[..3]
+            );
+        }
+
+        // 2. Primary "Resume flight" button right-center background matches `tokens::SIGN_YELLOW`
+        let layout = crate::pause_menu::PauseMenuLayout::compute(width, height);
+        let btn0 = layout.button_rects[0];
+        let yellow_want = tokens::SIGN_YELLOW.to_rgba8().to_u8_array();
+        let yellow_got = sample_rgb((btn0.x1 as u32) - 80, ((btn0.y0 + btn0.y1) * 0.5) as u32);
+        for c in 0..3 {
+            assert!(
+                yellow_got[c].abs_diff(yellow_want[c]) <= 2,
+                "sign-yellow button pixel channel {c}: got {:?}, want {:?}",
+                yellow_got,
+                &yellow_want[..3]
+            );
+        }
+
+        // 3. Bottom-right airport briefing strip background matches `tokens::SLATE_0`
+        let strip = layout.airport_strip_rect;
+        let slate_want = tokens::SLATE_0.to_rgba8().to_u8_array();
+        let slate_got = sample_rgb((strip.x0 as u32) + 8, (strip.y1 as u32) - 6);
+        for c in 0..3 {
+            assert!(
+                slate_got[c].abs_diff(slate_want[c]) <= 2,
+                "slate airport strip pixel channel {c}: got {:?}, want {:?}",
+                slate_got,
+                &slate_want[..3]
+            );
+        }
+
+        Ok(())
+    }
+}
