@@ -3,6 +3,23 @@
 `SurfaceSnapshot` is the immutable, pure surface shared by terrain geometry and physics. Tile IO and
 METAR IO belong on workers; the simulation thread only receives completed snapshots and `Weather`.
 
+## Airport switching
+
+`ElevationStream::set_airport(&airport)` replaces the active runway patches on the existing stream
+and publishes the new surface immediately. It retains the same `WorldTerrain` handle, resident DEM
+raster `Arc`s, fetch queue and retry state. Readers holding a snapshot keep the old airport until
+they pin another publication. The application should change its selected-airport metadata only
+after this call succeeds.
+
+`SurfaceSnapshot::set_runways(&airport.runways)` provides the same replacement for standalone
+snapshots. It validates every runway before changing the patch set, updates `patch_hash`, and
+advances `revision` once per successful call. An empty slice clears runway patches; invalid input
+leaves the entire surface unchanged. Geoid and explicit held display data are retained.
+`patch_runway` still appends a single patch and deduplicates reciprocal runway ends.
+
+Mesh caches must account for changed `patch_hash` as well as DEM source changes: replacing an
+airport can change sampled heights without changing any resident raster or its source zoom.
+
 ## METAR
 
 `metar::parse_metar(raw, base_weather, now_ms, station_elevation_msl)` ports the original decoder.

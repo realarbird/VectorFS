@@ -116,6 +116,20 @@ impl SurfaceSnapshot {
             self.revision = self.revision.wrapping_add(1);
         }
     }
+    /// Replaces all runway patches, retaining DEM tiles, geoid and held display data.
+    /// Validation is atomic: an invalid runway leaves the snapshot unchanged. Every successful
+    /// replacement, including an empty set, advances the revision once.
+    pub fn set_runways(&mut self, runways: &[Runway]) -> Result<(), WorldError> {
+        let mut replacement = Self::new(self.geoid.clone());
+        for runway in runways {
+            replacement.patch_runway(runway)?;
+        }
+        self.patches = replacement.patches;
+        self.patch_hash = replacement.patch_hash;
+        self.revision = self.revision.wrapping_add(1);
+        Ok(())
+    }
+
     pub fn patch_runway(&mut self, r: &Runway) -> Result<(), WorldError> {
         if ![r.lat, r.lon, r.end_lat, r.end_lon, r.elevation, r.end_elevation, r.width]
             .iter()
