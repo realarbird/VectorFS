@@ -286,7 +286,7 @@ fn capture_terrain(dir: &std::path::Path) -> Result<()> {
 /// Sections of the developer overlay in each of `--capture-flight`'s two overlay shots.
 const OVERLAY_SHOTS: [(&str, &[&str]); 2] = [
     ("overlay-flight", &["Flight", "Start", "Weather"]),
-    ("overlay-controls", &["Autopilot", "Controls", "Recording"]),
+    ("overlay-controls", &["Autopilot", "Controls", "Recording", "Aircraft model"]),
 ];
 
 /// Flies the window's approach offscreen for half a minute, hands off except for a power reduction
@@ -391,6 +391,7 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
         elevation_pending: world.elevation_pending,
         terrain_pending: world.link.pending(),
         frame_seconds: 1.0 / 30.0,
+        model: model.as_ref().map(ModelController::status),
     };
     dev.open = true;
     let mut mapping = vfs_input::AxisMapping::default();
@@ -607,6 +608,11 @@ impl Shell {
                     }
                 }
             }
+            dev::Request::LoadModel(path) => {
+                if let Some(model) = &self.model {
+                    model.load(path);
+                }
+            }
         }
     }
 
@@ -725,6 +731,7 @@ impl Shell {
                     elevation_pending: world.elevation_pending,
                     terrain_pending: world.link.pending(),
                     frame_seconds: dt,
+                    model: self.model.as_ref().map(ModelController::status),
                 };
                 dev.run(Some(window), &view, &mut self.input.mapping)
             }

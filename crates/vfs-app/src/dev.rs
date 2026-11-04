@@ -13,6 +13,7 @@ use egui_wgpu::{RendererOptions, ScreenDescriptor};
 use vfs_core::math::{DEG, FOOT, KNOT};
 use vfs_core::types::{AircraftDefinition, AutopilotCommand, SimulationSnapshot, VerticalMode, Weather};
 use vfs_input::{AxisMapping, Pad};
+use vfs_model::ModelStatus;
 use vfs_render::{Gpu, OverlayPass};
 use vfs_sim::recording::Recording;
 use vfs_world::airports::Airport;
@@ -40,6 +41,8 @@ pub enum Request {
         runway: String,
         weather: Weather,
     },
+    /// Loads a glTF aircraft model in place of the one drawn.
+    LoadModel(PathBuf),
 }
 
 /// Everything the overlay shows, gathered by the window each frame.
@@ -54,6 +57,8 @@ pub struct View<'a> {
     pub elevation_pending: usize,
     pub terrain_pending: usize,
     pub frame_seconds: f64,
+    /// How loading a replacement aircraft model is going, or `None` if no model is drawn.
+    pub model: Option<ModelStatus>,
 }
 
 #[derive(Default)]
@@ -151,6 +156,7 @@ pub struct DevOverlay {
     runway: String,
     folder: String,
     replay_path: String,
+    model_path: String,
     metar: Metar,
     recording: Option<(Receiver<Result<Recording, String>>, PathBuf)>,
     /// One CSV row per simulated frame, oldest first.
@@ -226,6 +232,7 @@ impl DevOverlay {
             runway: start.1.to_owned(),
             folder: folder.display().to_string(),
             replay_path: String::new(),
+            model_path: String::new(),
             metar: Metar::default(),
             recording: None,
             history: VecDeque::with_capacity(HISTORY),
@@ -299,6 +306,7 @@ impl DevOverlay {
                     self.autopilot(ui, view, &mut requests);
                     controls(ui, self.section("Controls"), view, mapping);
                     self.recordings(ui, view, &mut requests);
+                    self.aircraft_model(ui, view, &mut requests);
                     engineering(ui, self.section("State vector"), view.snapshot);
                 });
             });
@@ -553,6 +561,40 @@ impl DevOverlay {
                     }
                 }
             });
+        });
+    }
+
+    fn aircraft_model(&mut self, ui: &mut egui::Ui, view: &View, requests: &mut Vec<Request>) {
+        self.section("Aircraft model").show(ui, |ui| {
+            let Some(status) = &view.model else {
+                ui.label("No model is drawn. Build one with assets-src and set VFS_ASSETS_OUT.");
+                return;
+            };
+            let loading = matches!(status, ModelStatus::Loading(_));
+            ui.horizontal(|ui| {
+                ui.label("GLB file");
+                ui.text_edit_singleline(&mut self.model_path);
+                let path = self.model_path.trim();
+                if ui.add_enabled(!loading && !path.is_empty(), egui::Button::new("Load")).clicked() {
+                    requests.push(Request::LoadModel(PathBuf::from(path)));
+                }
+                if loading {
+                    ui.spinner();
+                }
+            });
+            match status {
+                ModelStatus::Idle | ModelStatus::Loading(_) => {}
+                ModelStatus::Ready { name, triangles, missing_joints } => {
+                    ui.label(format!("{name}, {triangles} triangles"));
+                    if !missing_joints.is_empty() {
+                        let names: Vec<_> = missing_joints.iter().map(|joint| format!("{joint:?}")).collect();
+                        ui.label(format!("Not animated: {}", names.join(", ")));
+                    }
+                }
+                ModelStatus::Failed(error) => {
+                    ui.label(format!("Not loaded: {error}"));
+                }
+            }
         });
     }
 }
