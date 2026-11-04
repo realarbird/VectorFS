@@ -1282,4 +1282,156 @@ mod tests {
             sum_green(&dusk_off)
         );
     }
+
+    /// One 0.7 m square quad facing -X, named `name`, with raw [0, 1] UVs.
+    fn panel_quad_glb(name: &str) -> Vec<u8> {
+        let mut bin = Vec::new();
+        let positions = [[0.0f32, -0.35, -0.35], [0.0, -0.35, 0.35], [0.0, 0.35, 0.35], [0.0, 0.35, -0.35]];
+        let uvs = [[0.0f32, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
+        for p in positions {
+            bin.extend(p.iter().flat_map(|c| c.to_le_bytes()));
+        }
+        for _ in 0..4 {
+            bin.extend([-1.0f32, 0.0, 0.0].iter().flat_map(|c| c.to_le_bytes()));
+        }
+        for uv in uvs {
+            bin.extend(uv.iter().flat_map(|c| c.to_le_bytes()));
+        }
+        bin.extend([0u32, 1, 2, 0, 2, 3].iter().flat_map(|i| i.to_le_bytes()));
+        let mut json = format!(
+            r#"{{"asset":{{"version":"2.0"}},"buffers":[{{"byteLength":{}}}],
+            "bufferViews":[{{"buffer":0,"byteOffset":0,"byteLength":48}},{{"buffer":0,"byteOffset":48,"byteLength":48}},
+              {{"buffer":0,"byteOffset":96,"byteLength":32}},{{"buffer":0,"byteOffset":128,"byteLength":24}}],
+            "accessors":[{{"bufferView":0,"componentType":5126,"count":4,"type":"VEC3","min":[0,-0.35,-0.35],"max":[0,0.35,0.35]}},
+              {{"bufferView":1,"componentType":5126,"count":4,"type":"VEC3"}},
+              {{"bufferView":2,"componentType":5126,"count":4,"type":"VEC2"}},
+              {{"bufferView":3,"componentType":5125,"count":6,"type":"SCALAR"}}],
+            "materials":[{{"name":"mat_{name}","doubleSided":true,"pbrMetallicRoughness":{{"roughnessFactor":0.4,"metallicFactor":0.0}}}}],
+            "meshes":[{{"name":"{name}_mesh","primitives":[{{"attributes":{{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2}},"indices":3,"material":0}}]}}],
+            "nodes":[{{"name":"{name}","mesh":0}}],"scenes":[{{"nodes":[0]}}],"scene":0}}"#,
+            bin.len()
+        )
+        .into_bytes();
+        while !json.len().is_multiple_of(4) {
+            json.push(b' ');
+        }
+        let total = 12 + 8 + json.len() + 8 + bin.len();
+        let mut glb = Vec::with_capacity(total);
+        for word in [0x4654_6C67u32, 2, total as u32, json.len() as u32, 0x4E4F_534A] {
+            glb.extend_from_slice(&word.to_le_bytes());
+        }
+        glb.extend_from_slice(&json);
+        glb.extend_from_slice(&(bin.len() as u32).to_le_bytes());
+        glb.extend_from_slice(&0x004E_4942u32.to_le_bytes());
+        glb.extend_from_slice(&bin);
+        glb
+    }
+
+    #[test]
+    fn a_minified_panel_never_samples_its_neighbour_at_any_mip_level() {
+        let (width, height) = (512, 256);
+        let Ok(mut capture) = Capture::new(width, height) else {
+            eprintln!("Skipping panel mip edge capture: no GPU adapter");
+            return;
+        };
+        if capture.gpu().is_software_adapter() {
+            eprintln!("Skipping panel mip edge capture on software adapter ({})", capture.adapter());
+            return;
+        }
+        let asset = Arc::new(GlbAsset::from_slice(&panel_quad_glb("gauge_face_asi")).unwrap());
+        // The face's rect is the left half of a 256 px atlas; its edge lies on a texel boundary at
+        // every level, as the cockpit atlas's edges do.
+        let rects = std::collections::BTreeMap::from([("gauge_face_asi".to_owned(), [0.0, 0.0, 0.5, 1.0])]);
+
+        // Two atlases with all five levels filled: the face's half is green in both, the other half
+        // green in one and magenta in the other. A pixel that differs between them sampled the other half.
+        const SIZE: u32 = 256;
+        const LEVELS: u32 = 5;
+        let atlas = |outside: [u8; 4]| {
+            let gpu = capture.gpu();
+            let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("panel mip edge atlas"),
+                size: wgpu::Extent3d { width: SIZE, height: SIZE, depth_or_array_layers: 1 },
+                mip_level_count: LEVELS,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba8Unorm,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+            });
+            for level in 0..LEVELS {
+                let size = SIZE >> level;
+                let pixels: Vec<u8> = (0..size * size)
+                    .flat_map(|i| if i % size < size / 2 { [20, 160, 30, 255] } else { outside })
+                    .collect();
+                gpu.queue.write_texture(
+                    wgpu::TexelCopyTextureInfo {
+                        texture: &texture,
+                        mip_level: level,
+                        origin: wgpu::Origin3d::ZERO,
+                        aspect: wgpu::TextureAspect::All,
+                    },
+                    &pixels,
+                    wgpu::TexelCopyBufferLayout {
+                        offset: 0,
+                        bytes_per_row: Some(4 * size),
+                        rows_per_image: Some(size),
+                    },
+                    wgpu::Extent3d { width: size, height: size, depth_or_array_layers: 1 },
+                );
+            }
+            texture.create_view(&wgpu::TextureViewDescriptor::default())
+        };
+        let plain = atlas([20, 160, 30, 255]);
+        let marked = atlas([255, 0, 255, 255]);
+
+        let view_layout = capture.renderer_mut().view_layout().clone();
+        let model_pass = AircraftModelPass::from_asset(capture.gpu(), &view_layout, asset);
+        let controller = model_pass.controller();
+        capture.renderer_mut().add_pass(Box::new(model_pass));
+        let (lat, lon) = (43.6073 * DEG, -110.7377 * DEG);
+        let pose = BodyTransform::from_geodetic(lat, lon, 100.0, 0.0, 0.0, 0.0);
+        controller.set_pose(pose);
+        let [_, _, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let up = (-down).as_vec3();
+        let forward = pose.body_to_ecef * DVec3::X;
+
+        // The 128-texel-wide face spans about 150 px at 1.6 m, so these distances step the
+        // sampled level from 0 through 4 and past it.
+        for distance in [1.6, 3.2, 6.4, 12.8, 25.6, 51.2] {
+            let inputs = FrameInputs {
+                eye_ecef: pose.position_ecef - forward * distance,
+                forward: forward.as_vec3(),
+                up,
+                fov_y: 40.0f32.to_radians(),
+                sun: (-forward.as_vec3() * 0.85 + up * 0.52).normalize(),
+                exposure: Exposure::Manual(10.0),
+                dt: 1.0 / 60.0,
+            };
+            let mut frames = Vec::new();
+            for view in [&plain, &marked] {
+                controller.set_panel(view.clone(), rects.clone());
+                capture.frame(&inputs).unwrap();
+                frames.push(capture.frame(&inputs).unwrap());
+            }
+            let face = frames[0]
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .filter(|p| p[1] > p[0].saturating_add(40) && p[1] > p[2].saturating_add(40))
+                .count();
+            assert!(face > 0, "the face drew no pixels at {distance} m");
+            let bled = frames[0]
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .zip(frames[1].as_chunks::<4>().0)
+                .filter(|(a, b)| a[..3] != b[..3])
+                .count();
+            assert_eq!(
+                bled, 0,
+                "at {distance} m ({face} face px) the face sampled its neighbour in {bled} px"
+            );
+        }
+    }
 }

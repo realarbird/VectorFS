@@ -86,13 +86,26 @@ fn srgb_to_linear(c: vec3f) -> vec3f {
 fn fs_main(in: Varyings, @builtin(front_facing) front_facing: bool) -> GBuffer {
     let is_panel_atlas = material.flags.z != 0u;
     let mapped_uv = in.uv * material.uv_remap.zw + material.uv_remap.xy;
-    let clamped_uv = clamp(mapped_uv, material.uv_clamp_rect.xy, material.uv_clamp_rect.zw);
+    // A panel face samples one rect of a shared, mipmapped atlas. Its level of detail is chosen here
+    // rather than by the hardware, so the clamp can keep the bilinear footprint of both levels that
+    // trilinear filtering blends inside the rect: half a texel of the coarser level. The atlas puts
+    // every rect edge on a texel boundary at every level.
+    let atlas_size = vec2f(textureDimensions(base_color_tex));
+    let footprint = max(length(dpdx(mapped_uv * atlas_size)), length(dpdy(mapped_uv * atlas_size)));
+    let panel_lod = clamp(log2(max(footprint, 1e-6)), 0.0, f32(textureNumLevels(base_color_tex) - 1u));
+    let guard = 0.5 * exp2(ceil(panel_lod)) / atlas_size;
+    let rect = material.uv_clamp_rect;
+    let middle = 0.5 * (rect.xy + rect.zw);
+    let clamped_uv = clamp(mapped_uv, min(rect.xy + guard, middle), max(rect.zw - guard, middle));
     let sample_uv = select(in.uv, clamped_uv, vec2<bool>(is_panel_atlas, is_panel_atlas));
 
-    var tex_color = textureSample(base_color_tex, mat_sampler, sample_uv);
-    if (is_panel_atlas) {
-        tex_color = vec4f(srgb_to_linear(tex_color.rgb), tex_color.a);
-    }
+    let panel_texel = textureSampleLevel(base_color_tex, mat_sampler, sample_uv, panel_lod);
+    let material_texel = textureSample(base_color_tex, mat_sampler, sample_uv);
+    let tex_color = select(
+        material_texel,
+        vec4f(srgb_to_linear(panel_texel.rgb), panel_texel.a),
+        is_panel_atlas,
+    );
     let base_color = material.base_color_factor * tex_color;
     let alpha_mode = material.flags.x;
     let alpha_cutoff = material.roughness_normal_occ_cutoff.w;
