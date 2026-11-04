@@ -293,7 +293,14 @@ impl Terrain {
 
     fn visit(&self, key: TileKey, camera: &Camera, out: &mut Visit) {
         let (centre, radius) = self.bounds(key);
-        if !self.visible(camera, centre, radius) {
+        let built = self.meshes.get(&key).map(|mesh| &mesh.sources);
+        let shown = if heights_current(built, self.stale.contains(&key)) {
+            self.visible(camera, centre, radius)
+        } else {
+            let (centre, radius) = Self::bounds_between(key, ANY_HEIGHT);
+            self.visible(camera, centre, radius)
+        };
+        if !shown {
             return;
         }
         let distance = (centre.distance(camera.eye) - radius).max(1.0);
@@ -327,6 +334,15 @@ impl Terrain {
             out.builds.push((key, pixels));
         }
     }
+}
+
+/// Whether a node may be culled on its own mesh's heights. Only while they are current: a mesh
+/// built before its elevation arrived, or outdated since, can sit kilometres from the ground it
+/// will show, and culling on it hides the node for good, since a culled node neither asks for
+/// elevation nor gets rebuilt. Detail still follows the mesh's heights, so this widens only what
+/// is drawn.
+fn heights_current(built: Option<&mesh::Sources>, stale: bool) -> bool {
+    !stale && built.is_some_and(mesh::has_elevation)
 }
 
 fn roots() -> impl Iterator<Item = TileKey> {
@@ -473,5 +489,25 @@ impl GeometryPass for Terrain {
             pass.set_vertex_buffer(0, mesh.buffer.slice(..));
             pass.draw_indexed(0..self.index_count, 0, 0..1);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Sources with real elevation all around and `centre` at the node itself.
+    fn sources(centre: Option<u8>) -> mesh::Sources {
+        let mut sources = [Some(Some(10)); 9];
+        sources[4] = Some(centre);
+        sources
+    }
+
+    #[test]
+    fn only_current_meshes_on_real_elevation_cull_on_their_own_heights() {
+        assert!(heights_current(Some(&sources(Some(12))), false));
+        assert!(!heights_current(Some(&sources(None)), false), "built before its elevation arrived");
+        assert!(!heights_current(Some(&sources(Some(12))), true), "outdated since it was built");
+        assert!(!heights_current(None, false), "not built");
     }
 }
