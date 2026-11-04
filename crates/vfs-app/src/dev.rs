@@ -57,8 +57,10 @@ pub struct View<'a> {
     pub elevation_pending: usize,
     pub terrain_pending: usize,
     pub frame_seconds: f64,
-    /// How loading a replacement aircraft model is going, or `None` if no model is drawn.
-    pub model: Option<ModelStatus>,
+    /// How loading a replacement aircraft model is going.
+    pub model: ModelStatus,
+    /// Why the built exterior is not drawn. An imported model replaces the empty one in its place.
+    pub model_missing: Option<&'a str>,
 }
 
 #[derive(Default)]
@@ -566,10 +568,7 @@ impl DevOverlay {
 
     fn aircraft_model(&mut self, ui: &mut egui::Ui, view: &View, requests: &mut Vec<Request>) {
         self.section("Aircraft model").show(ui, |ui| {
-            let Some(status) = &view.model else {
-                ui.label("No model is drawn. Build one with assets-src and set VFS_ASSETS_OUT.");
-                return;
-            };
+            let status = &view.model;
             let loading = matches!(status, ModelStatus::Loading(_));
             ui.horizontal(|ui| {
                 ui.label("GLB file");
@@ -583,7 +582,12 @@ impl DevOverlay {
                 }
             });
             match status {
-                ModelStatus::Idle | ModelStatus::Loading(_) => {}
+                ModelStatus::Idle => {
+                    if let Some(reason) = view.model_missing {
+                        ui.label(format!("No model is drawn: {reason}."));
+                    }
+                }
+                ModelStatus::Loading(_) => {}
                 ModelStatus::Ready { name, triangles, missing_joints } => {
                     ui.label(format!("{name}, {triangles} triangles"));
                     if !missing_joints.is_empty() {

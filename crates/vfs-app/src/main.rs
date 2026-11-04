@@ -10,6 +10,7 @@
 
 mod dev;
 mod flight;
+mod model;
 mod sun;
 mod world;
 
@@ -21,7 +22,7 @@ use vfs_core::geodesy::{ned_basis, to_ecef};
 use vfs_core::math::{DEG, FOOT, KNOT};
 use vfs_core::types::{SimulationSnapshot, TerrainSampler, Weather};
 use vfs_input::{Action, Controllers, Input, Key};
-use vfs_model::{AircraftModelPass, BodyTransform, JointValues, ModelController};
+use vfs_model::{BodyTransform, JointValues, ModelController, ModelStatus};
 use vfs_render::glam::DVec3;
 use vfs_render::{CAPTURE_FORMAT, Exposure, FrameInputs, Gpu, Presenter, Renderer};
 use vfs_terrain::Terrain;
@@ -301,15 +302,13 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
     let mut capture = vfs_render::Capture::new(1600, 900)?;
     let link = world.link.clone();
     capture.add_pass_with(|gpu, layout| Box::new(Terrain::new(gpu, layout, link)));
-    let mut model = None;
-    if let Some(path) = exterior_model() {
-        let asset = Arc::new(vfs_model::GlbAsset::load_from_path(&path)?);
-        capture.add_pass_with(|gpu, layout| {
-            let pass = AircraftModelPass::from_asset(gpu, layout, asset);
-            model = Some(pass.controller());
-            Box::new(pass)
-        });
-    }
+    let mut built = None;
+    capture.add_pass_with(|gpu, layout| {
+        let (pass, missing) = model::pass(gpu, layout, model::exterior());
+        built = Some((pass.controller(), missing));
+        Box::new(pass)
+    });
+    let (aircraft, model_missing) = built.context("the aircraft model pass was not built")?;
     let (mut dev, pass) = dev::DevOverlay::offscreen(
         capture.size(),
         capture.gpu(),
@@ -352,11 +351,9 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
         if released.is_none() {
             std::thread::sleep(Duration::from_millis(30));
         }
-        if let Some(model) = &model {
-            model.set_pose(BodyTransform::from_snapshot(&snapshot));
-            joints.step_from_snapshot(&snapshot, &flight.aircraft, 1.0 / 30.0, &mut propeller, &mut wheels);
-            model.set_joints(joints.clone());
-        }
+        aircraft.set_pose(BodyTransform::from_snapshot(&snapshot));
+        joints.step_from_snapshot(&snapshot, &flight.aircraft, 1.0 / 30.0, &mut propeller, &mut wheels);
+        aircraft.set_joints(joints.clone());
         dev.record(&snapshot);
         let pixels = capture.frame(&chase.inputs(&snapshot, 1.0 / 30.0))?;
         let Some(since) = released.map(|at| at.elapsed()) else { continue };
@@ -377,9 +374,7 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
     println!("replayed {ticks} ticks to the same state, bit for bit");
     let snapshot = flight.snapshot().context("no snapshot")?;
     // The flight ran a few ticks between the last frame and the hold, so pose the model again.
-    if let Some(model) = &model {
-        model.set_pose(BodyTransform::from_snapshot(&snapshot));
-    }
+    aircraft.set_pose(BodyTransform::from_snapshot(&snapshot));
     let view = dev::View {
         snapshot: &snapshot,
         aircraft: &flight.aircraft,
@@ -391,7 +386,8 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
         elevation_pending: world.elevation_pending,
         terrain_pending: world.link.pending(),
         frame_seconds: 1.0 / 30.0,
-        model: model.as_ref().map(ModelController::status),
+        model: aircraft.status(),
+        model_missing: model_missing.as_deref(),
     };
     dev.open = true;
     let mut mapping = vfs_input::AxisMapping::default();
@@ -506,14 +502,6 @@ fn flight_key(code: KeyCode) -> Option<Key> {
     })
 }
 
-/// The exterior model `assets-src` builds: `VFS_ASSETS_OUT/trainer180/trainer180_exterior.glb`.
-fn exterior_model() -> Option<std::path::PathBuf> {
-    let path = std::path::PathBuf::from(std::env::var_os("VFS_ASSETS_OUT")?)
-        .join("trainer180")
-        .join("trainer180_exterior.glb");
-    path.exists().then_some(path)
-}
-
 #[derive(Default)]
 struct Shell {
     window: Option<Arc<Window>>,
@@ -525,6 +513,8 @@ struct Shell {
     /// Set until terrain under the start point has arrived; the simulation is held until then.
     waiting_for_terrain: bool,
     model: Option<ModelController>,
+    /// Why the built exterior is not drawn, shown in the overlay until a model is imported.
+    model_missing: Option<String>,
     joints: JointValues,
     propeller: f32,
     wheels: [f32; 3],
@@ -551,16 +541,10 @@ impl Shell {
         let (world, runway) = self.start.world()?;
         renderer.add_pass(Box::new(Terrain::new(&gpu, renderer.view_layout(), world.link.clone())));
         log::info!("{}", vfs_terrain::ATTRIBUTION);
-        match exterior_model() {
-            Some(path) => match AircraftModelPass::load_from_path(&gpu, renderer.view_layout(), &path) {
-                Ok(pass) => {
-                    self.model = Some(pass.controller());
-                    renderer.add_pass(Box::new(pass));
-                }
-                Err(error) => log::warn!("aircraft model {} not loaded: {error}", path.display()),
-            },
-            None => log::warn!("no aircraft model; build it with assets-src and set VFS_ASSETS_OUT"),
-        }
+        let (pass, missing) = model::pass(&gpu, renderer.view_layout(), model::exterior());
+        self.model = Some(pass.controller());
+        self.model_missing = missing;
+        renderer.add_pass(Box::new(pass));
         let chosen = (world.airport.icao.as_str(), runway.as_str());
         let (dev, pass) = dev::DevOverlay::new(&window, &gpu, presenter.format(), Weather::default(), chosen);
         renderer.add_overlay(Box::new(pass));
@@ -731,7 +715,8 @@ impl Shell {
                     elevation_pending: world.elevation_pending,
                     terrain_pending: world.link.pending(),
                     frame_seconds: dt,
-                    model: self.model.as_ref().map(ModelController::status),
+                    model: self.model.as_ref().map_or(ModelStatus::Idle, ModelController::status),
+                    model_missing: self.model_missing.as_deref(),
                 };
                 dev.run(Some(window), &view, &mut self.input.mapping)
             }

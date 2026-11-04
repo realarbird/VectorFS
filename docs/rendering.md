@@ -65,6 +65,6 @@ Backquote in the window opens the developer overlay (`crates/vfs-app/src/dev.rs`
 - **Controls:** axis assignment, dead zone, response curve and live controller axes.
 - **Recording:** save the flight as a version 2 recording, replay one from a path, or export the last 3,600 frames of telemetry as CSV, with the web build's columns. Files go to `~/Documents/VectorFS` unless another folder is typed. A recording starts when the flight is released after terrain loads, because lookups made while it streamed in would make the recording unreplayable. A finished replay holds the flight, and Space resumes from where it ended.
 - **State vector:** the full simulation state.
-- **Aircraft model:** load a GLB file in place of the drawn aircraft. It decodes off the render thread, and the old model stays until the new one is uploaded. Nodes the model lacks are listed as not animated.
+- **Aircraft model:** load a GLB file in place of the drawn aircraft. It decodes off the render thread, and the old model stays until the new one is uploaded. Nodes the model lacks are listed as not animated. When the built exterior is missing or does not load, an empty model stands in and the overlay says why, so a file can still be loaded.
 
 Every function of the web build is now native.
