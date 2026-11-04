@@ -1,8 +1,9 @@
 # vfs-bake
 
 Offline CPU asset compilation for the native macOS and Windows renderer. Tests and
-bakes need no GPU, Blender, Node, network service or API key. Generated files belong
-under `$VFS_ASSETS_OUT`, outside git.
+bakes need no GPU, Blender, Node, network service or API key. Raster/model outputs belong
+under `$VFS_ASSETS_OUT`, outside git. Offline pavement databases are committed separately because
+they define deterministic contact and replay behavior; their OSM license stays with the data.
 
 ```bash
 source scripts/env.sh codex
@@ -70,3 +71,17 @@ Tests cover linear-light/alpha/odd-edge filtering, normal direction filtering,
 CPU BC7/BC5 decoding, KTX2 layout and repeatability, the complete 97-control map,
 malformed containers/trees and contract violations, and command-line byte-preserving
 pass-through with failure atomicity.
+
+## Airport pavement
+
+`vfs-bake pavement --source osm.json --config airport.json output.json` accepts a local,
+geometry-complete OSM extract and explicit airport configuration. It preserves closed apron
+multipolygon members and holes and generates inferred-width centreline corridor descriptors.
+The runtime evaluates round joins/caps analytically. One outer ring per apron relation is supported;
+open members or multiple outers require explicit source preparation and fail this bake.
+
+Accepted inputs are bounded to 8 MiB source and 64 KiB configuration, 512 features and 65,536
+coordinates. The output contains source/config SHA256 and sorts features by source type/ID.
+Unknown config fields, ineffective overrides, unsupported surfaces and incomplete geometry fail.
+No HTTP or clock participates. The pinned KJAC inputs, command, assumptions, provenance and ODbL
+notice are in `crates/vfs-world/data/pavement/KJAC/README.md`; a test requires a byte-identical rebake.

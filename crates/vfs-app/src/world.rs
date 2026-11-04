@@ -37,7 +37,7 @@ impl World {
         let geoid =
             Geoid::parse_pgm(&std::fs::read(&geoid_path).with_context(|| geoid_path.display().to_string())?)?;
         let mut surface = SurfaceSnapshot::new(Arc::new(geoid));
-        surface.set_runways(&airport.runways)?;
+        surface.set_airport(&airport)?;
         let cache = std::env::var_os("VFS_CACHE").map(PathBuf::from);
         let stream = ElevationStream::new(surface, cache);
         let link = TerrainLink::new(stream.terrain());

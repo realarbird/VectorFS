@@ -1,0 +1,20 @@
+{
+  "airport": "KJAC",
+  "attribution": "\u00a9 OpenStreetMap contributors",
+  "baked_sha256": "09f26862d88344c6affba76e8e9e7c1d9ab79a378b7d9c26350bd5af2f4cd006",
+  "config_sha256": "754941b7a01140e2996def9d82ae721df1762cc3787e0f7084aa2348136e6ee5",
+  "copyright_url": "https://www.openstreetmap.org/copyright",
+  "endpoint": "https://api.openstreetmap.org/api/0.6/map?bbox=-110.750,43.597,-110.720,43.625",
+  "fetched_utc": "2026-11-04T06:08:48.330916+00:00",
+  "license": "ODbL-1.0",
+  "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "original_bytes": 1270156,
+  "original_response_sha256": "cb02a26d75828285cfc37943ad4aa71e4656e9560bd02bcf4cf1f7d0fd6bcf75",
+  "sanitization": "Only pavement features, required tags and geometry retained; contributor names, user IDs and changeset IDs omitted. Overpass POST failed502 and GET timed out; this bounded official map API call supplied the data.",
+  "sanitized_source_sha256": "b34d3b607c07f9465bf6d53fcc1237f71c37f754ffdb710b266218b45e58b524",
+  "selected_features": {
+    "apron_inner_rings": 1,
+    "apron_multipolygon_relations": 2,
+    "taxiway_ways": 31
+  }
+}

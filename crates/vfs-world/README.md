@@ -5,17 +5,28 @@ METAR IO belong on workers; the simulation thread only receives completed snapsh
 
 ## Airport switching
 
-`ElevationStream::set_airport(&airport)` replaces the active runway patches on the existing stream
+`ElevationStream::set_airport(&airport)` replaces the active runway and offline pavement patches on the existing stream
 and publishes the new surface immediately. It retains the same `WorldTerrain` handle, resident DEM
 raster `Arc`s, fetch queue and retry state. Readers holding a snapshot keep the old airport until
 they pin another publication. The application should change its selected-airport metadata only
 after this call succeeds.
 
-`SurfaceSnapshot::set_runways(&airport.runways)` provides the same replacement for standalone
-snapshots. It validates every runway before changing the patch set, updates `patch_hash`, and
-advances `revision` once per successful call. An empty slice clears runway patches; invalid input
-leaves the entire surface unchanged. Geoid and explicit held display data are retained.
-`patch_runway` still appends a single patch and deduplicates reciprocal runway ends.
+`SurfaceSnapshot::set_airport(&airport)` performs the same atomic replacement on standalone
+snapshots, retaining DEM, geoid and held display data. Invalid runway or pavement metadata leaves
+the entire snapshot unchanged; a successful replacement advances the revision once.
+
+`SurfaceSnapshot::set_runways(&runways)` deliberately selects the legacy runway-only surface and
+clears pavement. An empty set clears all patches. `patch_runway` still appends one runway and
+deduplicates reciprocal endpoints. Existing no-pavement numeric/hash paths remain compatible with
+the frozen surface and replay fixtures.
+
+KJAC also loads the separately licensed, offline OSM pavement database in
+[data/pavement/KJAC](data/pavement/KJAC/README.md): 31 configured round taxiway corridors, two apron
+polygons and the original apron hole. Widths default to 20 m and are explicitly inferred; untagged
+surface assumptions are recorded too. Physics and terrain use a common runway height reference;
+runways take priority. Geometry/configuration identity participates in `patch_hash` and replay
+identity. The bake performs no network access and sampling performs no IO. Other airports retain
+their runway-only surface.
 
 Mesh caches must account for changed `patch_hash` as well as DEM source changes: replacing an
 airport can change sampled heights without changing any resident raster or its source zoom.

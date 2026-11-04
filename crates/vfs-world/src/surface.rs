@@ -4,6 +4,7 @@ use crate::{
     airports::{Runway, metres_per_radian},
     error::WorldError,
     geoid::Geoid,
+    pavement::Pavement,
     tiles::*,
 };
 use sha2::{Digest, Sha256};
@@ -49,6 +50,7 @@ pub struct SurfaceSnapshot {
     tiles: BTreeMap<TileKey, Arc<TerrainTile>>,
     patches: Vec<RunwayPatch>,
     patch_hash: String,
+    pavement: Option<Arc<Pavement>>,
     fallback: Option<HeldSurface>,
 }
 struct Resolved<'a> {
@@ -84,6 +86,7 @@ impl SurfaceSnapshot {
             tiles: BTreeMap::new(),
             patches: Vec::new(),
             patch_hash: String::new(),
+            pavement: None,
             fallback: None,
         }
     }
@@ -120,7 +123,7 @@ impl SurfaceSnapshot {
             self.revision = self.revision.wrapping_add(1);
         }
     }
-    /// Replaces all runway patches, retaining DEM tiles, geoid and held display data.
+    /// Selects a runway-only patch set, clearing pavement and retaining DEM/geoid/held data.
     /// Validation is atomic: an invalid runway leaves the snapshot unchanged. Every successful
     /// replacement, including an empty set, advances the revision once.
     pub fn set_runways(&mut self, runways: &[Runway]) -> Result<(), WorldError> {
@@ -130,8 +133,41 @@ impl SurfaceSnapshot {
         }
         self.patches = replacement.patches;
         self.patch_hash = replacement.patch_hash;
+        self.pavement = None;
         self.revision = self.revision.wrapping_add(1);
         Ok(())
+    }
+
+    /// Atomically replaces the active airport's runway and offline pavement patches.
+    /// DEM, geoid and held display data stay shared; invalid data leaves this snapshot unchanged.
+    pub fn set_airport(&mut self, airport: &crate::airports::Airport) -> Result<(), WorldError> {
+        let mut replacement = Self::new(Arc::clone(&self.geoid));
+        replacement.set_runways(&airport.runways)?;
+        replacement.pavement = Pavement::for_airport(airport)?.map(Arc::new);
+        replacement.refresh_patch_hash();
+        self.patches = replacement.patches;
+        self.pavement = replacement.pavement;
+        self.patch_hash = replacement.patch_hash;
+        self.revision = self.revision.wrapping_add(1);
+        Ok(())
+    }
+    pub fn has_pavement(&self) -> bool {
+        self.pavement.is_some()
+    }
+    fn refresh_patch_hash(&mut self) {
+        let mut hashes: Vec<_> = self.patches.iter().map(|p| p.hash.as_str()).collect();
+        hashes.sort();
+        let legacy = if hashes.is_empty() { String::new() } else { fnv1a(&hashes.join(",")) };
+        self.patch_hash = match &self.pavement {
+            None => legacy,
+            Some(p) => {
+                let mut hash = Sha256::new();
+                hash.update(b"vectorfs-pavement-surface-v1");
+                hash.update(legacy.as_bytes());
+                hash.update(p.hash().as_bytes());
+                format!("{:x}", hash.finalize())
+            }
+        };
     }
 
     pub fn patch_runway(&mut self, r: &Runway) -> Result<(), WorldError> {
@@ -182,9 +218,7 @@ impl SurfaceSnapshot {
             min_lon: min(r.lon, r.end_lon) - reach / metres_lon,
             max_lon: max(r.lon, r.end_lon) + reach / metres_lon,
         });
-        let mut hashes: Vec<_> = self.patches.iter().map(|p| p.hash.as_str()).collect();
-        hashes.sort();
-        self.patch_hash = fnv1a(&hashes.join(","));
+        self.refresh_patch_hash();
         self.revision = self.revision.wrapping_add(1);
         Ok(())
     }
@@ -269,6 +303,23 @@ impl SurfaceSnapshot {
             let runway = weighted / total;
             if dem.is_nan() { runway } else { dem + (runway - dem) * weight }
         };
+        if let Some(p) = self.pavement.as_ref().and_then(|p| p.influence(lat, lon)) {
+            // Keep the existing runway computation bit-for-bit at full runway weight.
+            // Else flatten pavement first, with the runway's blend taking priority over it.
+            let height = if total == 0.0 {
+                if dem.is_nan() { p.height } else { dem + (p.height - dem) * p.weight }
+            } else if weight >= 1.0 {
+                height
+            } else if dem.is_nan() {
+                height + (p.height - height) * p.weight * (1.0 - weight)
+            } else {
+                height + (p.height - dem) * p.weight * (1.0 - weight)
+            };
+            if p.paved && surface != Some(TerrainSurface::Asphalt) {
+                surface = Some(TerrainSurface::Asphalt);
+            }
+            return Resolved { height, tile, weight: max(weight, p.weight), surface, dem };
+        }
         Resolved { height, tile, weight, surface, dem }
     }
     /// A finite resolved surface, excluding held/display fallback data.
@@ -367,6 +418,10 @@ impl TerrainSampler for SurfaceSnapshot {
             ] {
                 digest.update(value.to_bits().to_le_bytes());
             }
+        }
+        if let Some(pavement) = &self.pavement {
+            digest.update(b"vectorfs-pavement-v1");
+            digest.update(pavement.hash().as_bytes());
         }
         // Pin a full finest neighbourhood: normals and bilinear texels must not
         // acquire a different neighbour/parent while a recording is in progress.

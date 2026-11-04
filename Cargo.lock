@@ -3262,7 +3262,9 @@ dependencies = [
  "ktx2",
  "png",
  "serde_json",
+ "sha2",
  "toml",
+ "vfs-world",
 ]
 
 [[package]]

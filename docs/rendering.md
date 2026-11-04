@@ -48,7 +48,7 @@ Use `gbuffer_targets()` and `depth_state()` when building pipelines, and `Render
 `crates/vfs-scenery` extrudes OpenFreeMap building footprints into flat-roofed solids standing on the same surface physics samples; its README has the geometry rules and limits. The app (`crates/vfs-app/src/scenery.rs`) streams the nine by nine z14 tiles around the chosen airport, nearest to the aircraft first, and hands every tile that has arrived to the mesher. The mesher builds nearest the aircraft first, and when the buildings' GPU budget is full the farthest tiles give way to nearer ones. Restarting at another airport moves the region and drops the old buildings.
 
 - Tiles are fetched only when `VFS_CACHE` is set, and are cached under `$VFS_CACHE/openfreemap`. Without it no buildings are drawn.
-- Data credits are always on screen, bottom left, drawn by `vfs_ui::Credits`: the Esri imagery credit, and when buildings are drawn, © OpenStreetMap contributors, OpenMapTiles, tiles by OpenFreeMap. They take the window's scale factor at startup. The developer overlay's Flight section also shows building progress.
+- Data credits are always on screen, bottom left, drawn by `vfs_ui::Credits`: the Esri imagery credit and © OpenStreetMap contributors: with OpenMapTiles and OpenFreeMap when buildings are drawn, otherwise for the bundled airport pavement. They take the window's scale factor at startup. The developer overlay's Flight section also shows building progress.
 
 ## Cockpit
 
@@ -58,6 +58,19 @@ F1 moves the camera to the left seat's design eye point, model `(0.02, 0.56, -0.
 - From inside, the exterior's own cabin parts and its fuselage skin are hidden (`ModelController::set_visibility`). The skin is double-sided with no openings at the side windows. Neither model's glass is drawn: the G-buffer has no transparency yet, so glass there would be opaque.
 - The control under the pointer is named beside it by `vfs_ui::Tooltip`, picked with `InteractionMap::pick` on the posed cockpit. Clicking does nothing yet.
 - There are no shadows yet, so the cabin is lit as brightly as the outside.
+
+## Offline airport pavement
+
+Native KJAC terrain and contact use the same offline pavement surface: 31 configured taxiway
+centreline corridors with analytic round joins/caps, two original OSM apron polygons and their
+inner exclusion. The initial 20 m corridor widths and untagged material defaults are recorded as
+inferred assumptions. Runway flattening retains priority. Geometry/configuration changes invalidate
+surface mesh and replay identity. The separately licensed source, provenance, configuration, bake
+and reproduction command are in `crates/vfs-world/data/pavement/KJAC/README.md`.
+
+The native footer credits bundled OSM pavement even without `VFS_CACHE` or building streaming.
+No network requests participate in this bake or in contact/height queries. Per-way width adjustment
+against imagery remains part of the lead's visual sign-off.
 
 ## Checks
 

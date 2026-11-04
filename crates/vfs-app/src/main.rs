@@ -56,11 +56,13 @@ fn may_start(world: &world::World, snapshot: &SimulationSnapshot, loading: Durat
     world.terrain().snapshot().ready(at.lat, at.lon) && (world.settled() || loading > LOADING_LIMIT)
 }
 
-/// The data credits always on screen: the imagery, and the map data when buildings are drawn.
+/// Always credits imagery and bundled OSM pavement, including without a tile cache.
 fn credits(buildings: bool) -> Vec<String> {
     let mut lines = vec![vfs_terrain::ATTRIBUTION.to_owned()];
     if buildings {
-        lines.push(vfs_world::vector::ATTRIBUTION.to_owned());
+        lines.push(format!("{}; openstreetmap.org/copyright", vfs_world::vector::ATTRIBUTION));
+    } else {
+        lines.push(vfs_world::pavement::ATTRIBUTION.to_owned());
     }
     lines
 }

@@ -437,13 +437,19 @@ fn reject_symlink(path: &Path) -> Result<()> {
     }
 }
 fn reject_components(path: &Path) -> Result<()> {
-    let mut p = PathBuf::new();
-    for c in path.components() {
-        if matches!(c, Component::ParentDir) {
-            return Err(VectorError::Invalid("parent path"));
-        }
-        p.push(c);
-        reject_symlink(&p)?;
+    if path.components().any(|c| matches!(c, Component::ParentDir)) {
+        return Err(VectorError::Invalid("parent path"));
+    }
+    // Each ancestor is a complete filesystem path. Building paths one component at a time
+    // probes a bare Windows verbatim drive prefix (\\?\C:) before its root separator:
+    // that opens the volume, whose GetFileInformationByHandle fails with error 1.
+    // Keep checking the complete root and every child, and propagate all actual path errors.
+    // Strip trailing separators and non-leading '.' without resolving links: otherwise
+    // lstat("link/") follows the link and ancestors() never visits "link" itself.
+    let normalized: PathBuf = path.components().collect();
+    let ancestors: Vec<_> = normalized.ancestors().collect();
+    for ancestor in ancestors.into_iter().rev() {
+        reject_symlink(ancestor)?;
     }
     Ok(())
 }

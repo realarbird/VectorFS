@@ -275,11 +275,11 @@ impl ElevationStream {
         self.terrain.clone()
     }
 
-    /// Replaces the active airport's runway patches and immediately publishes the new surface.
+    /// Replaces the airport's runway and offline pavement patches, publishing atomically.
     /// The terrain handle, resident DEM tiles and in-flight fetches are retained. Pinned readers
     /// keep the previous airport until they take another snapshot. Invalid runways publish nothing.
     pub fn set_airport(&mut self, airport: &Airport) -> Result<(), WorldError> {
-        self.working.set_runways(&airport.runways)?;
+        self.working.set_airport(airport)?;
         self.terrain.publish(self.working.clone());
         Ok(())
     }
@@ -358,9 +358,7 @@ mod tests {
     }
 
     fn with_airport(mut surface: SurfaceSnapshot, airport: &Airport) -> SurfaceSnapshot {
-        for runway in &airport.runways {
-            surface.patch_runway(runway).unwrap();
-        }
+        surface.set_airport(airport).unwrap();
         surface
     }
 

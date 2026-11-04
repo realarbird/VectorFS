@@ -6,10 +6,10 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 use vfs_bake::{
-    glb,
+    glb, pavement,
     texture::{self, TextureKind},
 };
-const HELP: &str = "vfs-bake texture --kind color|normal <source.png> <output.ktx2>\nvfs-bake gltf --interaction-map <map.toml> <source.glb> <output.glb>";
+const HELP: &str = "vfs-bake texture --kind color|normal <source.png> <output.ktx2>\nvfs-bake gltf --interaction-map <map.toml> <source.glb> <output.glb>\nvfs-bake pavement --source <osm.json> --config <airport.json> <output.json>";
 fn read(path: &Path) -> Result<Vec<u8>> {
     let file = fs::File::open(path).with_context(|| format!("open {}", path.display()))?;
     ensure!(file.metadata()?.len() <= 256 * 1024 * 1024, "input exceeds 256 MiB");
@@ -60,6 +60,14 @@ fn run() -> Result<()> {
             let baked = texture::bake(image, kind)?;
             write(Path::new(&args[4]), &baked)?;
             println!("{}: {width}x{height}, {:?}, {} bytes", args[4], kind.format(), baked.len());
+        }
+        "pavement" => {
+            ensure!(args.len() == 6 && args[1] == "--source" && args[3] == "--config", "{HELP}");
+            let source = read(Path::new(&args[2]))?;
+            let config = read(Path::new(&args[4]))?;
+            let baked = pavement::bake(&source, &config)?;
+            write(Path::new(&args[5]), &baked)?;
+            println!("{}: {} bytes of offline pavement data", args[5], baked.len());
         }
         "gltf" => {
             ensure!(args.len() == 5 && args[1] == "--interaction-map", "{HELP}");

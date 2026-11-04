@@ -16,6 +16,45 @@ fn stored(key: TileKey, body: Vec<u8>) -> Stored {
         body,
     }
 }
+
+/// Scratch canonicalizes its root, so this also covers verbatim drive roots on Windows.
+#[test]
+fn native_cache_startup_primitives() {
+    let dir = Scratch::new();
+    let root = dir.0.canonicalize().unwrap();
+    reject_components(&root).unwrap();
+    let nested = root.join("nested/child");
+    ensure_dir(&nested).unwrap();
+    reject_components(&nested).unwrap();
+    fs::remove_dir_all(&nested).unwrap();
+    fs::remove_dir(root.join("nested")).unwrap();
+
+    let disk = Disk::new(root.clone(), CacheLimits::default()).unwrap();
+    let held = disk.lock().unwrap();
+    let next = OpenOptions::new().write(true).open(root.join(".lock")).unwrap();
+    assert!(matches!(next.try_lock(), Err(std::fs::TryLockError::WouldBlock)));
+    drop(held);
+    next.try_lock().unwrap();
+}
+
+#[test]
+fn parent_paths_and_non_file_locks_fail_closed() {
+    let dir = Scratch::new();
+    // Append raw text: PathBuf::join normalizes '..' away for Windows verbatim paths.
+    let mut raw = dir.0.as_os_str().to_os_string();
+    let sep = std::path::MAIN_SEPARATOR;
+    raw.push(format!("{sep}uncreated{sep}..{sep}escaped"));
+    assert!(matches!(ensure_dir(Path::new(&raw)), Err(VectorError::Invalid("parent path"))));
+    assert!(!dir.0.join("uncreated").exists());
+    assert!(!dir.0.join("escaped").exists());
+
+    fs::create_dir(dir.0.join(".lock")).unwrap();
+    assert!(matches!(
+        Disk::new(dir.0.clone(), CacheLimits::default()),
+        Err(VectorError::Invalid("cache lock is not a file"))
+    ));
+}
+
 #[test]
 fn full_airport_region_stays_on_disk_and_survives_restart() {
     let dir = Scratch::new();
@@ -134,6 +173,13 @@ fn symlinks_in_cache_and_pack_are_rejected() {
     symlink(&outside.0, dir.0.join("linked")).unwrap();
     assert!(Disk::new(dir.0.join("linked/cache"), CacheLimits::default()).is_err());
     assert!(Disk::new(dir.0.clone(), CacheLimits::default()).is_err());
+    // lstat("link/") and lstat("link/.") follow the link. Validation must still inspect
+    // the link itself before canonicalization or creating a cache lock outside the root.
+    for suffix in ["/", "/."] {
+        let mut raw = dir.0.join("linked").into_os_string();
+        raw.push(suffix);
+        assert!(Disk::new(PathBuf::from(raw), CacheLimits::default()).is_err());
+    }
     assert!(outside.0.read_dir().unwrap().next().is_none());
 }
 
