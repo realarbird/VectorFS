@@ -11,6 +11,7 @@
 mod dev;
 mod flight;
 mod model;
+mod scenery;
 mod sun;
 mod world;
 
@@ -25,6 +26,7 @@ use vfs_input::{Action, Controllers, Input, Key};
 use vfs_model::{BodyTransform, JointValues, ModelController, ModelStatus};
 use vfs_render::glam::DVec3;
 use vfs_render::{CAPTURE_FORMAT, Exposure, FrameInputs, Gpu, Presenter, Renderer};
+use vfs_scenery::Buildings;
 use vfs_terrain::Terrain;
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
@@ -297,6 +299,7 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
     const SETTLE_LIMIT: Duration = Duration::from_secs(60);
     const FLIGHT: Duration = Duration::from_secs(30);
     const POWER_REDUCTION: Duration = Duration::from_secs(10);
+    const BUILDINGS_LIMIT: Duration = Duration::from_secs(45);
     std::fs::create_dir_all(dir)?;
     let (mut world, runway) = start.world()?;
     let mut capture = vfs_render::Capture::new(1600, 900)?;
@@ -309,6 +312,11 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
         Box::new(pass)
     });
     let (aircraft, model_missing) = built.context("the aircraft model pass was not built")?;
+    let mut scenery = scenery::Scenery::new(world.terrain(), &world.airport)?;
+    if let Some(scenery) = &scenery {
+        let link = Arc::clone(&scenery.link);
+        capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, link)));
+    }
     let (mut dev, pass) = dev::DevOverlay::offscreen(
         capture.size(),
         capture.gpu(),
@@ -339,8 +347,17 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
         let snapshot = flight.snapshot().context("no snapshot")?;
         let s = &snapshot.sensors;
         world.update(Some([s.location.lat, s.location.lon, s.track * DEG, s.ground_speed]));
-        if released.is_none() && may_start(&world, &snapshot, started.elapsed()) {
+        if let Some(scenery) = &mut scenery {
+            scenery.update(s.location.lat, s.location.lon);
+        }
+        // Shots should show the buildings, but a slow or missing tile server must not stop the run.
+        let buildings_ready =
+            scenery.as_ref().is_none_or(scenery::Scenery::settled) || started.elapsed() > BUILDINGS_LIMIT;
+        if released.is_none() && buildings_ready && may_start(&world, &snapshot, started.elapsed()) {
             println!("terrain ready after {:.1} s", started.elapsed().as_secs_f32());
+            if let Some(scenery) = &scenery {
+                println!("{}", scenery.summary().replace('\n', ". "));
+            }
             flight.release();
             released = Some(Instant::now());
         }
@@ -388,6 +405,7 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
         frame_seconds: 1.0 / 30.0,
         model: aircraft.status(),
         model_missing: model_missing.as_deref(),
+        buildings: scenery.as_ref().map(scenery::Scenery::summary),
     };
     dev.open = true;
     let mut mapping = vfs_input::AxisMapping::default();
@@ -509,6 +527,8 @@ struct Shell {
     presenter: Option<Presenter>,
     renderer: Option<Renderer>,
     world: Option<world::World>,
+    /// Buildings around the airport; `None` without a tile cache.
+    scenery: Option<scenery::Scenery>,
     flight: Option<flight::Flight>,
     /// Set until terrain under the start point has arrived; the simulation is held until then.
     waiting_for_terrain: bool,
@@ -540,6 +560,11 @@ impl Shell {
         let mut renderer = Renderer::new(&gpu, presenter.format(), width, height);
         let (world, runway) = self.start.world()?;
         renderer.add_pass(Box::new(Terrain::new(&gpu, renderer.view_layout(), world.link.clone())));
+        self.scenery = scenery::Scenery::new(world.terrain(), &world.airport)?;
+        if let Some(scenery) = &self.scenery {
+            let link = Arc::clone(&scenery.link);
+            renderer.add_pass(Box::new(Buildings::new(&gpu, renderer.view_layout(), link)));
+        }
         log::info!("{}", vfs_terrain::ATTRIBUTION);
         let (pass, missing) = model::pass(&gpu, renderer.view_layout(), model::exterior());
         self.model = Some(pass.controller());
@@ -616,6 +641,12 @@ impl Shell {
         if flown.is_ok() {
             flown = self.fly_from(runway, weather);
         }
+        if flown.is_ok()
+            && let (Some(scenery), Some(world)) = (&mut self.scenery, &self.world)
+            && let Err(error) = scenery.set_airport(&world.airport)
+        {
+            log::warn!("buildings did not move to {icao}: {error:#}");
+        }
         if let Err(error) = &flown {
             let world = self.world.as_mut().context("no world")?;
             // If the world cannot go back, the old flight stays frozen rather than fly elsewhere.
@@ -672,6 +703,9 @@ impl Shell {
         let Some(snapshot) = flight.snapshot() else { return Ok(Vec::new()) };
         let s = &snapshot.sensors;
         world.update(Some([s.location.lat, s.location.lon, s.track * DEG, s.ground_speed]));
+        if let Some(scenery) = &mut self.scenery {
+            scenery.update(s.location.lat, s.location.lon);
+        }
         let loading = self.opened.map_or(Duration::ZERO, |at| at.elapsed());
         if self.waiting_for_terrain && may_start(world, &snapshot, loading) {
             self.waiting_for_terrain = false;
@@ -717,6 +751,7 @@ impl Shell {
                     frame_seconds: dt,
                     model: self.model.as_ref().map_or(ModelStatus::Idle, ModelController::status),
                     model_missing: self.model_missing.as_deref(),
+                    buildings: self.scenery.as_ref().map(scenery::Scenery::summary),
                 };
                 dev.run(Some(window), &view, &mut self.input.mapping)
             }

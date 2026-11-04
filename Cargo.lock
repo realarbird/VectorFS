@@ -3221,6 +3221,7 @@ dependencies = [
  "vfs-input",
  "vfs-model",
  "vfs-render",
+ "vfs-scenery",
  "vfs-sim",
  "vfs-terrain",
  "vfs-world",

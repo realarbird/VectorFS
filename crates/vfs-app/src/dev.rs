@@ -61,6 +61,8 @@ pub struct View<'a> {
     pub model: ModelStatus,
     /// Why the built exterior is not drawn. An imported model replaces the empty one in its place.
     pub model_missing: Option<&'a str>,
+    /// How the buildings are loading, with their attribution, or `None` when none are drawn.
+    pub buildings: Option<String>,
 }
 
 #[derive(Default)]
@@ -377,6 +379,9 @@ impl DevOverlay {
             }
             if !self.message.is_empty() {
                 ui.label(&self.message);
+            }
+            if let Some(buildings) = &view.buildings {
+                ui.label(buildings);
             }
             egui::Grid::new("flight").num_columns(2).striped(true).show(ui, |ui| {
                 let mut row = |label: &str, value: String| {

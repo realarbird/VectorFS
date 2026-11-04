@@ -24,6 +24,7 @@ vfs-input.workspace = true
 vfs-model.workspace = true
 vfs-render.workspace = true
 vfs-sim.workspace = true
+vfs-scenery.workspace = true
 vfs-terrain.workspace = true
 vfs-world.workspace = true
 wgpu.workspace = true
