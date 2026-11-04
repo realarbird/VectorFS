@@ -57,6 +57,50 @@ pub(crate) struct PanelBinding {
     pub rects: BTreeMap<String, [f32; 4]>,
 }
 
+/// What of a model is drawn. Hidden parts still follow the pose, so their motion vectors are right
+/// when they reappear.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Visibility {
+    /// Whether anything is drawn.
+    pub drawn: bool,
+    /// Whether alpha-blended materials (glass) are drawn. The G-buffer has no transparency, so glass
+    /// there is an opaque tinted surface: right from outside, but it hides whatever is behind it.
+    pub glass: bool,
+    /// Nodes whose names start with one of these are hidden, with everything below them.
+    pub hidden_prefixes: Vec<String>,
+}
+
+impl Default for Visibility {
+    fn default() -> Self {
+        Self { drawn: true, glass: true, hidden_prefixes: Vec::new() }
+    }
+}
+
+/// Which of `draws`, each a node and its material, `visibility` shows.
+pub(crate) fn shown_draws(
+    asset: &GlbAsset,
+    draws: impl IntoIterator<Item = (usize, usize)>,
+    visibility: &Visibility,
+) -> Vec<bool> {
+    let hidden = |mut node: Option<usize>| {
+        while let Some(index) = node {
+            let Some(n) = asset.nodes.get(index) else { return false };
+            if visibility.hidden_prefixes.iter().any(|prefix| n.name.starts_with(prefix.as_str())) {
+                return true;
+            }
+            node = n.parent;
+        }
+        false
+    };
+    draws
+        .into_iter()
+        .map(|(node, material)| {
+            let glass = asset.materials.get(material).is_some_and(|m| m.alpha_mode == AlphaMode::Blend);
+            !(glass && !visibility.glass) && !hidden(Some(node))
+        })
+        .collect()
+}
+
 #[derive(Debug, Default)]
 struct ModelState {
     pose: BodyTransform,
@@ -70,6 +114,8 @@ struct ModelState {
     panel: Option<PanelBinding>,
     panel_backlight: f32,
     panel_generation: u64,
+    visibility: Visibility,
+    visibility_generation: u64,
     #[cfg(test)]
     retirement_hook: Option<RetirementHook>,
 }
@@ -190,6 +236,24 @@ impl ModelController {
     /// Returns the current cockpit panel night-lighting backlight intensity (`0.0` by default).
     pub fn panel_backlight(&self) -> f32 {
         lock_state(&self.inner.0).panel_backlight
+    }
+
+    /// Sets what of the model is drawn.
+    pub fn set_visibility(&self, visibility: Visibility) {
+        let mut guard = lock_state(&self.inner.0);
+        if guard.visibility != visibility {
+            guard.visibility = visibility;
+            guard.visibility_generation = guard.visibility_generation.wrapping_add(1);
+        }
+    }
+
+    pub fn visibility(&self) -> Visibility {
+        lock_state(&self.inner.0).visibility.clone()
+    }
+
+    fn visibility_snapshot(&self) -> (u64, Visibility) {
+        let guard = lock_state(&self.inner.0);
+        (guard.visibility_generation, guard.visibility.clone())
     }
 
     pub(crate) fn panel_snapshot(&self) -> (u64, Option<PanelBinding>, f32) {
@@ -655,6 +719,10 @@ pub struct AircraftModelPass {
     base_material_groups: Vec<wgpu::BindGroup>,
     material_groups: Vec<wgpu::BindGroup>,
     applied_panel_generation: u64,
+    /// Per draw, whether the controller's visibility shows it, and the generation it was built from.
+    shown: Vec<bool>,
+    drawn: bool,
+    applied_visibility_generation: Option<u64>,
     draw_uniform_buffer: wgpu::Buffer,
     draw_bind_group: wgpu::BindGroup,
     draw_stride: u32,
@@ -871,6 +939,9 @@ impl AircraftModelPass {
                 base_material_groups: resources.base_material_groups,
                 material_groups,
                 applied_panel_generation: 0,
+                shown: Vec::new(),
+                drawn: true,
+                applied_visibility_generation: None,
                 draw_uniform_buffer: resources.draw_uniform_buffer,
                 draw_bind_group: resources.draw_bind_group,
                 draw_stride,
@@ -1069,6 +1140,7 @@ impl GeometryPass for AircraftModelPass {
                         self.draw_uniform_buffer = resources.draw_uniform_buffer;
                         self.draw_bind_group = resources.draw_bind_group;
                         self.draws = resources.draws;
+                        self.applied_visibility_generation = None;
                         self.upload_scratch = resources.upload_scratch;
                         self.prev_node_matrices = None;
                     }
@@ -1083,6 +1155,14 @@ impl GeometryPass for AircraftModelPass {
         if panel_gen != self.applied_panel_generation {
             self.rebuild_panel_bindings(gpu, panel_binding.as_ref(), panel_backlight);
             self.applied_panel_generation = panel_gen;
+        }
+
+        let (visibility_gen, visibility) = self.controller.visibility_snapshot();
+        if self.applied_visibility_generation != Some(visibility_gen) {
+            let draws = self.draws.iter().map(|item| (item.node_index, item.base_material_index));
+            self.shown = shown_draws(&self.asset, draws, &visibility);
+            self.drawn = visibility.drawn;
+            self.applied_visibility_generation = Some(visibility_gen);
         }
 
         if self.draws.is_empty() {
@@ -1126,12 +1206,15 @@ impl GeometryPass for AircraftModelPass {
     }
 
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
-        if self.draws.is_empty() {
+        if self.draws.is_empty() || !self.drawn {
             return;
         }
         pass.set_pipeline(&self.pipeline);
         let mut bound_material: Option<usize> = None;
         for (idx, item) in self.draws.iter().enumerate() {
+            if !self.shown.get(idx).copied().unwrap_or(true) {
+                continue;
+            }
             if bound_material != Some(item.material_index) {
                 pass.set_bind_group(1, &self.material_groups[item.material_index], &[]);
                 bound_material = Some(item.material_index);

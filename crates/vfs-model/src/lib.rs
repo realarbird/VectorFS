@@ -14,7 +14,7 @@ pub use interaction::{Interaction, InteractionMap, Pick, Ray, TRAINER180_INTERAC
 pub use joints::{
     BODY_TO_MODEL_DMAT3, BodyTransform, JointKind, JointName, JointValues, MODEL_TO_BODY_DMAT3,
 };
-pub use pass::{AircraftModelPass, ModelController, ModelStatus};
+pub use pass::{AircraftModelPass, ModelController, ModelStatus, Visibility};
 
 #[cfg(test)]
 mod tests {
@@ -30,7 +30,7 @@ mod tests {
 
     use super::{
         AircraftModelPass, BodyTransform, GlbAsset, JointName, JointValues, MAX_GLB_BYTES,
-        MODEL_TO_BODY_DMAT3, ModelController, ModelError, ModelStatus,
+        MODEL_TO_BODY_DMAT3, ModelController, ModelError, ModelStatus, Visibility,
     };
 
     fn resolve_trainer180_glb() -> Option<PathBuf> {
@@ -1298,7 +1298,7 @@ mod tests {
             bin.extend(uv.iter().flat_map(|c| c.to_le_bytes()));
         }
         bin.extend([0u32, 1, 2, 0, 2, 3].iter().flat_map(|i| i.to_le_bytes()));
-        let mut json = format!(
+        let json = format!(
             r#"{{"asset":{{"version":"2.0"}},"buffers":[{{"byteLength":{}}}],
             "bufferViews":[{{"buffer":0,"byteOffset":0,"byteLength":48}},{{"buffer":0,"byteOffset":48,"byteLength":48}},
               {{"buffer":0,"byteOffset":96,"byteLength":32}},{{"buffer":0,"byteOffset":128,"byteLength":24}}],
@@ -1312,6 +1312,11 @@ mod tests {
             bin.len()
         )
         .into_bytes();
+        glb_container(json, &bin)
+    }
+
+    /// A binary glTF holding `json` and `bin`.
+    fn glb_container(mut json: Vec<u8>, bin: &[u8]) -> Vec<u8> {
         while !json.len().is_multiple_of(4) {
             json.push(b' ');
         }
@@ -1323,8 +1328,42 @@ mod tests {
         glb.extend_from_slice(&json);
         glb.extend_from_slice(&(bin.len() as u32).to_le_bytes());
         glb.extend_from_slice(&0x004E_4942u32.to_le_bytes());
-        glb.extend_from_slice(&bin);
+        glb.extend_from_slice(bin);
         glb
+    }
+
+    #[test]
+    fn visibility_hides_named_parts_with_everything_under_them_and_glass() {
+        // One triangle drawn by four nodes: a panel with a knob under it, a wing and a glass window.
+        let bin: Vec<u8> = [[0.0f32, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+            .iter()
+            .flatten()
+            .flat_map(|c| c.to_le_bytes())
+            .collect();
+        let json = br#"{"asset":{"version":"2.0"},"buffers":[{"byteLength":36}],
+            "bufferViews":[{"buffer":0,"byteLength":36}],
+            "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[0,1,1]}],
+            "materials":[{"name":"paint"},{"name":"glass","alphaMode":"BLEND"}],
+            "meshes":[{"primitives":[{"attributes":{"POSITION":0},"material":0}]},
+              {"primitives":[{"attributes":{"POSITION":0},"material":1}]}],
+            "nodes":[{"name":"cabin_panel","mesh":0,"children":[1]},{"name":"knob_trim","mesh":0},
+              {"name":"wing","mesh":0},{"name":"window","mesh":1}],
+            "scenes":[{"nodes":[0,2,3]}],"scene":0}"#;
+        let asset = GlbAsset::from_slice(&glb_container(json.to_vec(), &bin)).unwrap();
+        let shown = |visibility: &Visibility| {
+            crate::pass::shown_draws(&asset, [(0, 0), (1, 0), (2, 0), (3, 1)], visibility)
+        };
+        assert_eq!(shown(&Visibility::default()), [true; 4]);
+        let from_inside =
+            Visibility { glass: false, hidden_prefixes: vec!["cabin_".into()], ..Visibility::default() };
+        assert_eq!(shown(&from_inside), [false, false, true, false]);
+        let knobs = Visibility { hidden_prefixes: vec!["knob".into()], ..Visibility::default() };
+        assert_eq!(shown(&knobs), [true, false, true, true]);
+
+        let controller = ModelController::default();
+        assert_eq!(controller.visibility(), Visibility::default());
+        controller.set_visibility(from_inside.clone());
+        assert_eq!(controller.visibility(), from_inside);
     }
 
     #[test]
