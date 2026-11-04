@@ -1,0 +1,13 @@
+OpenStreetMap-derived airport pavement database
+Copyright OpenStreetMap contributors.
+
+This database is made available under the Open Database License (ODbL) v1.0:
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Attribution and further licensing information:
+https://www.openstreetmap.org/copyright
+
+This separately licensed database comprises source.json, config.json,
+provenance.json and pavement.json. Configured assumptions are supplied under the
+same license with the derived database. The original Rust implementation remains
+MIT, as described in the repository LICENSE and NOTICE.md.

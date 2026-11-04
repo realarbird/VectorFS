@@ -12,7 +12,9 @@ block_compression.workspace = true
 ktx2.workspace = true
 png.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 toml.workspace = true
+vfs-world.workspace = true
 
 [lints]
 workspace = true

@@ -50,6 +50,19 @@ Use `gbuffer_targets()` and `depth_state()` when building pipelines, and `Render
 - Tiles are fetched only when `VFS_CACHE` is set, and are cached under `$VFS_CACHE/openfreemap`. Without it no buildings are drawn.
 - Data credits are always on screen, bottom left, drawn by `vfs_ui::Credits`: the Esri imagery credit, and when buildings are drawn, © OpenStreetMap contributors, OpenMapTiles, tiles by OpenFreeMap. They take the window's scale factor at startup. The developer overlay's Flight section also shows building progress.
 
+## Offline airport pavement
+
+Native KJAC terrain and contact use the same offline pavement surface: 31 configured taxiway
+centreline corridors with analytic round joins/caps, two original OSM apron polygons and their
+inner exclusion. The initial 20 m corridor widths and untagged material defaults are recorded as
+inferred assumptions. Runway flattening retains priority. Geometry/configuration changes invalidate
+surface mesh and replay identity. The separately licensed source, provenance, configuration, bake
+and reproduction command are in `crates/vfs-world/data/pavement/KJAC/README.md`.
+
+The native footer credits bundled OSM pavement even without `VFS_CACHE` or building streaming.
+No network requests participate in this bake or in contact/height queries. Per-way width adjustment
+against imagery remains part of the lead's visual sign-off.
+
 ## Checks
 
 - `vectorfs --smoke` clears and reads back a frame, then renders midday and sunset shots and checks the zenith is blue, the ground is lit and far less blue than the sky, and the sunset horizon is warm. Windows CI runs it on the software DX12 adapter.

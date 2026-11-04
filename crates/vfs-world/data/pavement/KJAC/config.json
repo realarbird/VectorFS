@@ -1,0 +1,10 @@
+{
+  "airport": "KJAC",
+  "origin": [43.6073, -110.7377],
+  "reference_runway": "19",
+  "default_width_m": 20.0,
+  "width_reason": "Configured initial KJAC corridor width; OSM has no width tags. Inferred, not surveyed; imagery comparison and per-way overrides remain required.",
+  "default_surface": "asphalt",
+  "surface_reason": "Configured paved-surface assumption for untagged KJAC taxiways and aprons; inferred, not a surveyed material record.",
+  "way_overrides": {}
+}

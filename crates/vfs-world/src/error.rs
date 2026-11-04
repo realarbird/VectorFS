@@ -7,6 +7,8 @@ pub enum WorldError {
     Tile(&'static str),
     #[error("invalid runway: {0}")]
     Runway(&'static str),
+    #[error("invalid pavement: {0}")]
+    Pavement(&'static str),
     #[error("tile fetch failed: {0}")]
     Fetch(String),
     #[error(transparent)]
