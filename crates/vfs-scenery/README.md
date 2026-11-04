@@ -8,8 +8,9 @@ The application supplies already decoded tiles; this crate has no network or cac
 
 Create one `SceneryLink::new(Arc<WorldTerrain>)` and retain its returned `Arc`. Register
 `Buildings::new(&gpu, renderer.view_layout(), Arc::clone(&link))` once with
-`renderer.add_pass`. After draining the vector stream, call `link.want(...)` with a clone
-of each currently active tile Arc. The worker processes keys in sorted order. Replace that entire set on airport
+`renderer.add_pass`. Set `link.set_focus(aircraft_ecef)` each frame to prioritize the aircraft position. With no explicit
+focus, the pass supplies its current camera eye. After draining the vector stream, call `link.want(...)` with a clone
+of each currently active tile Arc. The worker builds nearest the focus first, with tile keys breaking exact distance ties. Replace that entire set on airport
 or generation changes, including an empty set while the new region loads. Keep Arc identities
 stable between frames; replacing an Arc explicitly requests another build. Mixed source
 generations, invalid keys and demand above 128 unique tiles fail atomically.
@@ -17,8 +18,9 @@ generations, invalid keys and demand above 128 unique tiles fail atomically.
 `want` only validates/coalesces handles. One worker performs projection, surface sampling,
 polygon validation and meshing. The bounded result queue is consumed by `Buildings::prepare`;
 do not create multiple passes for one link. Results are matched to the current per-tile Arc,
-so adding another tile cannot strand an unchanged queued result. Removed/replaced inputs cannot
-become GPU residents. The worker also computes conservative bounding spheres. The pass uploads at most one completed
+so adding another tile cannot strand an unchanged queued result. Removed inputs and old-generation results cannot become GPU residents. A same-generation
+replacement for a key still in demand keeps the previous resident until the new mesh arrives.
+A key removed by stream expiry still disappears until it is supplied again. The worker also computes conservative bounding spheres. The pass uploads at most one completed
 mesh per frame, then draws the current residents. `draw` only records GPU commands. All GPU resources stay on the render thread.
 
 The worker checks immutable terrain publications every 100 ms while idle. Its dependency stamp
@@ -61,7 +63,8 @@ rejects the polygon. Missing/unusable roof height uses `clamp(3 + 0.18*sqrt(area
 raised to at least three metres above a nonzero minimum. `hide_3d=true` skips the feature.
 
 Roofs and floors are triangulated around holes; courtyard walls face into the courtyard.
-Interior footprints form closed solids. Every triangle is clipped against the owning tile's
+Ground-level bottoms (`render_min_height=0`) omit floors because they are buried in the surface;
+only their base perimeter is open. Raised bottoms retain floor caps and form closed solids. Every triangle is clipped against the owning tile's
 XY rectangle, interpolating its ECEF edges. Coplanar shared-boundary walls belong to the tile
 with that boundary at its minimum X/Y, avoiding duplicated buffered faces (the final southern
 row keeps its outer wall). No artificial
@@ -69,6 +72,12 @@ wall is added along the tile boundary: neighbouring tiles continue a crossing bu
 independently sampled foundations/heights can still differ; cross-tile feature stitching is future
 work. Roof shapes, facade textures/windows, trim, night emission, vegetation, impostors and LODs
 are outside this pass.
+
+Vertices occupy 20 bytes: f32x3 position, snorm8x4 normal and linear unorm8x4 colour.
+The shader normalizes the decoded normal and uses constant roughness 0.9. Exact packed vertex
+bytes are indexed on the worker when vertex plus index bytes beat the unindexed payload.
+Up to 65,536 unique vertices use u16 indices; larger meshes use u32. An odd u16 draw count has
+one padding index for four-byte upload alignment, excluded from the draw count.
 
 Vertex positions are f32 offsets from an f64 tile-centre ECEF origin. Per-frame origin minus eye
 is computed in f64 before upload. The G-buffer uses unit ECEF face normals, roughness 0.9,
@@ -87,15 +96,18 @@ Depth uses reversed Z / Greater, and faces use CCW/back culling, per `docs/rende
 | Charged intersection/containment tests per tile | 8,000,000; skip polygons beyond budget |
 | Emitted triangles per tile after clipping | 131,072; roll back the exceeding polygon |
 | Completed CPU results | Two plus one active worker mesh; backpressure, shutdown-aware |
-| GPU vertex payload | 64 MiB across residents, and device max-buffer-size per tile |
+| GPU vertex/index payload | 96 MiB across residents, and device max-buffer-size per tile |
 | GPU upload | At most one bounded result per frame |
 
-Counts are ceilings, not upfront reservations. Vertex stride is 40 bytes; a maximum-size mesh
-has 15,728,640 live vertex bytes. Vec capacity, metadata, dependency hashes, queued results and
+Counts are ceilings, not upfront reservations. Vertex stride is 20 bytes; before indexing, a
+maximum-size mesh has 7,864,320 live vertex bytes. Vec capacity, metadata, dependency hashes, queued results and
 input Arcs are additional CPU memory. `BuildingMesh::bytes()` accounts owned capacities and
-strings, not allocator overhead or process RSS. This is not a 64 MiB process-memory guarantee.
-GPU-budget failures retain existing residents and expose a diagnostic; reducing/changing the
-wanted set retries blocked tiles. There is no hidden eviction/refetch loop. One pathological
+strings, not allocator overhead or process RSS. This is not a process-memory guarantee.
+The pass admits a nearer tile by evicting farther residents, farthest first, only if the full
+admission can fit. It keeps bounded metadata for deferred tiles, then requests one CPU rebuild
+when a focus/demand change makes that tile eligible. Unchanged focus cannot evict a nearer tile
+for a farther one. Normal capacity pressure sets `deferred_tiles`, not `gpu_error`; an individual
+tile exceeding capacity/device limits reports an error. No network refetch is involved. One pathological
 bounded upload can still cost more than a frame budget; upload subdivision is future work.
 
 ## Exact triangulation dependency
@@ -115,14 +127,49 @@ https://docs.rs/crate/earcutr/0.5.0/source/README.md and https://github.com/mapb
 ## Verification
 
 Source the lane environment, then run `cargo test --locked -p vfs-scenery -- --nocapture`.
-The tests use local geoid/KBOS fixtures, no live HTTP. They cover closed walls/outward normals,
+The tests use local geoid/KBOS fixtures, no live HTTP. They cover open buried bases/closed raised floors and outward normals,
 courtyard holes, collinear low vertices, defaults/minimums/hide/colours, buffered clipping,
 single-owner boundary walls, invalid/large input, absent/refined/replaced/neighboring terrain, dateline/polar dependencies,
 atomic generations, demand coalescing and shutdown with queued results. KBOS asserts two building
-features, 188 polygon parts and 3,657 clipped triangles; base is at/below all sampled vertices.
-Timings are printed observations, not hardware-independent thresholds.
+features, 188 polygon parts and 2,914 clipped roof/wall triangles; base is at/below all sampled vertices.
+Timings are printed observations, not hardware-independent thresholds. Index regressions cover
+u16/u32 width boundaries and padded uploads; worker/residency tests cover explicit focus, atomic
+eviction planning and GPU rebuilding after the focus moves.
 
 The hardware G-buffer test runs under the shared heavy-job lock, skips missing/software adapters,
 and captures a synthetic building through the actual renderer. When `VFS_ASSETS_OUT` is set it writes
 `scenery-captures/building.png`; this synthetic fixture has no OSM data. Full workspace verification
 is `cargo xtask verify`. Native Windows rendering/performance still needs Windows hardware evidence.
+
+## Reproduce the region memory measurement
+
+Under the shared heavy-job lock, source the lane environment and run:
+
+```sh
+cargo run --locked -p vfs-scenery --example measure_region -- KBOS
+```
+
+This explicitly offline command reads the existing 81-tile cache. A missing tile or a cache
+entry requiring online validation fails instead of fetching. It prints per-tile hashes,
+triangles, unique vertices, padded index bytes, GPU payload and skip counts as CSV. Totals
+compare cached DEM placement with a controlled 100 m MSL root plus the airport's runway
+patches; the latter exposes geometry even when an edge DEM raster is absent. Cached DEMs
+are read from the configured Terrarium cache without network access. Timings are CPU meshing
+observations and do not measure frame time, upload time, total VRAM or process RSS.
+
+### Measured KBOS payload (M4, 4 November 2026)
+
+All 81 cached region tiles were read offline, using 171 cached DEM rasters plus airport runway
+patches. The packed/indexed GPU payload totals **80,064,088 bytes (76.355 MiB)** across
+1,684,264 triangles and 114,920 polygon parts. A 96 MiB resident cap leaves 20,599,208 bytes
+(19.645 MiB) of payload headroom. Controlled 100 m placement of the same tile hashes totals
+79,442,808 bytes (75.763 MiB). Both runs report 33 invalid polygons, zero limit skips and zero
+missing-surface skips; the topology/height validation is unchanged. These figures describe this
+source generation and cached surface, not arbitrary future regions or total driver VRAM.
+
+The pinned single-tile KBOS fixture retains all 188 parts and uses 125,824 GPU bytes, compared
+with 438,840 bytes before (71.33% less). Ground-level floors account for the triangle reduction
+from 3,657 to 2,914; roof/wall topology is retained. Its latest observed opt1 CPU build was
+7.58 ms including packing/indexing. A fixed 480x320 hardware capture differs from the original
+by at most one RGB code value (mean absolute channel difference 0.0261/255). Both indexed
+rendering and a constrained-budget focus/eviction/rebuild test passed on Apple M4 Metal.

@@ -1,7 +1,10 @@
 //! Worker-built, terrain-anchored MVT buildings. No simulation surfaces or collision are changed.
+mod indices;
 mod mesh;
 mod pass;
+mod residency;
 mod worker;
+pub use indices::BuildingIndices;
 pub use mesh::{BuildingMesh, BuildingPart, BuildingVertex, MeshStats, SurfaceStamp, build_buildings};
 pub use pass::Buildings;
 pub use worker::{SceneryLink, SceneryStatus};
@@ -17,7 +20,7 @@ pub enum SceneryError {
 }
 pub type Result<T> = std::result::Result<T, SceneryError>;
 pub const MAX_TILES: usize = 128;
-pub const MAX_RESIDENT_BYTES: usize = 64 * 1024 * 1024;
+pub const MAX_RESIDENT_BYTES: usize = 96 * 1024 * 1024;
 pub const MAX_TILE_TRIANGLES: usize = 131_072;
 pub const MAX_POLYGON_VERTICES: usize = 2048;
 pub const MAX_TILE_FOOTPRINT_VERTICES: usize = 65_536;

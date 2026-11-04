@@ -69,25 +69,38 @@ fn xy(mesh: &BuildingMesh, v: DVec3) -> DVec2 {
         (mercator_v(ll.lat) * n - f64::from(mesh.key.y)) * 4096.0,
     )
 }
-fn closed(mesh: &BuildingMesh) {
-    type P = (i64, i64, i64);
-    let mut edges: BTreeMap<(P, P), usize> = BTreeMap::new();
-    let point = |v: &BuildingVertex| -> P {
+type EdgePoint = (i64, i64, i64);
+fn edges(mesh: &BuildingMesh) -> BTreeMap<(EdgePoint, EdgePoint), usize> {
+    let mut edges = BTreeMap::new();
+    let point = |v: &BuildingVertex| {
         let p = v.position.map(|n| (f64::from(n) * 1000.0).round() as i64);
         (p[0], p[1], p[2])
     };
-    for triangle in mesh.vertices.as_chunks::<3>().0 {
+    for t in mesh.triangle_vertices() {
         for (a, b) in [(0, 1), (1, 2), (2, 0)] {
-            let (a, b) = (point(&triangle[a]), point(&triangle[b]));
-            let edge = if a < b { (a, b) } else { (b, a) };
-            *edges.entry(edge).or_default() += 1;
+            let (a, b) = (point(&t[a]), point(&t[b]));
+            *edges.entry(if a < b { (a, b) } else { (b, a) }).or_default() += 1;
         }
     }
-    assert!(
-        edges.values().all(|n| *n == 2),
-        "unclosed mesh edges: {:?}",
-        edges.iter().filter(|(_, n)| **n != 2).take(8).collect::<Vec<_>>()
-    );
+    edges
+}
+fn closed(mesh: &BuildingMesh) {
+    assert!(edges(mesh).values().all(|n| *n == 2));
+}
+fn open_bottom(mesh: &BuildingMesh, expected: usize) {
+    let e = edges(mesh);
+    assert!(e.values().all(|n| *n == 1 || *n == 2));
+    let open: Vec<_> = e.iter().filter(|(_, n)| **n == 1).collect();
+    assert_eq!(open.len(), expected);
+    let s = surface(0.0);
+    for (&(a, b), _) in open {
+        for (x, y, z) in [a, b] {
+            let p = mesh.centre + DVec3::new(x as f64, y as f64, z as f64) / 1000.0;
+            let ll = from_ecef(p.to_array());
+            let msl = ll.altitude - s.geoid(ll.lat, ll.lon);
+            assert!((msl - mesh.parts[0].base_msl).abs() < 0.01, "open edge above the buried foundation");
+        }
+    }
 }
 #[test]
 fn simple_extrusion_has_closed_walls_outward_normals_and_lowest_foundation() {
@@ -95,23 +108,25 @@ fn simple_extrusion_has_closed_walls_outward_normals_and_lowest_foundation() {
     let m = build_buildings(&square(), &s).unwrap();
     assert_eq!(m.stats.buildings, 1);
     assert_eq!(m.parts.len(), 1);
-    assert_eq!(m.triangles(), 12);
-    assert_eq!((m.parts[0].roof_triangles, m.parts[0].floor_triangles, m.parts[0].wall_triangles), (2, 2, 8));
+    assert_eq!(m.triangles(), 10);
+    assert_eq!((m.parts[0].roof_triangles, m.parts[0].floor_triangles, m.parts[0].wall_triangles), (2, 0, 8));
     assert_eq!(m.parts[0].base_msl, 100.0);
     for v in &m.vertices {
         assert!(world_position(&m, v).distance(m.bounds.0) <= m.bounds.1 + 1e-6);
     }
-    closed(&m);
+    open_bottom(&m, 4);
     let inside = m.vertices.iter().map(|v| world_position(&m, v)).sum::<DVec3>() / m.vertices.len() as f64;
-    for tri in m.vertices.as_chunks::<3>().0 {
+    for tri in m.triangle_vertices() {
         let p = tri.map(|v| world_position(&m, &v));
-        let n = DVec3::from_array(tri[0].normal.map(f64::from));
+        let n = DVec3::from_array(tri[0].normal().map(f64::from));
         assert!((n.length() - 1.0).abs() < 1e-5);
         assert!((p[1] - p[0]).cross(p[2] - p[0]).dot(n) > 0.0);
         assert!(((p[0] + p[1] + p[2]) / 3.0 - inside).dot(n) > 0.0, "face points into solid");
         for v in tri {
-            assert!(v.position.iter().chain(v.normal.iter()).chain(v.albedo.iter()).all(|f| f.is_finite()));
-            let ll = from_ecef(world_position(&m, v).to_array());
+            assert!(
+                v.position.iter().chain(v.normal().iter()).chain(v.albedo().iter()).all(|f| f.is_finite())
+            );
+            let ll = from_ecef(world_position(&m, &v).to_array());
             let h = ll.altitude - s.geoid(ll.lat, ll.lon);
             assert!((h - 100.0).abs() < 0.01 || (h - 110.0).abs() < 0.01);
         }
@@ -119,11 +134,12 @@ fn simple_extrusion_has_closed_walls_outward_normals_and_lowest_foundation() {
 }
 #[test]
 fn courtyard_roofs_and_floors_leave_holes_open() {
-    let t = tile(
+    let mut t = tile(
         ring(&[(1000, 1000), (2000, 1000), (2000, 2000), (1000, 2000)]),
         vec![ring(&[(1250, 1250), (1250, 1750), (1750, 1750), (1750, 1250)])],
         Some(20.0),
     );
+    t.buildings[0].attributes.render_min_height = Some(2.0);
     let m = build_buildings(&t, &surface(0.0)).unwrap();
     assert_eq!(m.triangles(), 32);
     closed(&m);
@@ -131,10 +147,10 @@ fn courtyard_roofs_and_floors_leave_holes_open() {
     assert_eq!((part.roof_triangles, part.floor_triangles, part.wall_triangles), (8, 8, 16));
     let up = m.centre.normalize();
     let mut roofs = 0;
-    for tri in m.vertices.as_chunks::<3>().0 {
-        let normal = DVec3::from_array(tri[0].normal.map(f64::from));
-        if normal.dot(up) > 0.9 {
-            roofs += 1;
+    for tri in m.triangle_vertices() {
+        let normal = DVec3::from_array(tri[0].normal().map(f64::from));
+        if normal.dot(up).abs() > 0.9 {
+            roofs += usize::from(normal.dot(up) > 0.9);
             let c = tri.map(|v| world_position(&m, &v)).into_iter().sum::<DVec3>() / 3.0;
             let p = xy(&m, c);
             assert!(
@@ -164,8 +180,8 @@ fn footprint_vertices_removed_for_triangulation_still_anchor_the_base() {
         let (lat, lon) = geo(t.key, DVec2::new(p.x.into(), p.y.into()), 4096);
         assert!(m.parts[0].base_msl <= s.sample(lat, lon).height_msl);
     }
-    assert_eq!(m.triangles(), 12);
-    closed(&m);
+    assert_eq!(m.triangles(), 10);
+    open_bottom(&m, 4);
 }
 #[test]
 fn attribute_heights_defaults_hide_and_colour_are_bounded() {
@@ -175,7 +191,8 @@ fn attribute_heights_defaults_hide_and_colour_are_bounded() {
     t.buildings[0].attributes.colour = Some("#ffffff".into());
     let m = build_buildings(&t, &s).unwrap();
     assert_eq!((m.parts[0].min_height, m.parts[0].height), (4.0, 10.0));
-    assert!(m.vertices.iter().all(|v| v.albedo.iter().all(|c| *c >= 0.024 && *c <= 0.65)));
+    closed(&m);
+    assert!(m.vertices.iter().all(|v| v.albedo().iter().all(|c| *c >= 0.022 && *c <= 0.652)));
     t.buildings[0].attributes.hide_3d = Some(true);
     let m = build_buildings(&t, &s).unwrap();
     assert_eq!(m.stats.hidden, 1);
@@ -209,7 +226,7 @@ fn coplanar_boundary_walls_have_one_owner_across_buffered_tiles() {
     let b = build_buildings(&b, &s).unwrap();
     assert_eq!(a.parts[0].wall_triangles, 6);
     assert_eq!(b.parts[0].wall_triangles, 2);
-    assert_eq!(a.triangles() + b.triangles(), 12);
+    assert_eq!(a.triangles() + b.triangles(), 10);
 }
 #[test]
 fn invalid_topology_and_size_limits_skip_only_the_bad_polygon() {
@@ -299,7 +316,7 @@ fn dependency_keys_wrap_x_and_omit_polar_y_rows() {
             ))
             .unwrap();
         assert!(m.stamp.outdated(&changed));
-        assert!(m.vertices.iter().all(|v| v.position.iter().chain(v.normal.iter()).all(|f| f.is_finite())));
+        assert!(m.vertices.iter().all(|v| v.position.iter().chain(v.normal().iter()).all(|f| f.is_finite())));
     }
 }
 #[test]
@@ -310,12 +327,13 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
     let now = Instant::now();
     let m = build_buildings(&t, &s).unwrap();
     eprintln!(
-        "KBOS scenery: stats={:?}, parts={}, triangles={}, vertices={}, bytes={}, wall/roof/floor={:?}, time={:?}",
+        "KBOS scenery: stats={:?}, parts={}, triangles={}, vertices={}, bytes={}, gpu_bytes={}, wall/roof/floor={:?}, time={:?}",
         m.stats,
         m.parts.len(),
         m.triangles(),
         m.vertices.len(),
         m.bytes(),
+        m.gpu_bytes(),
         m.parts.iter().fold((0, 0, 0), |(w, r, f), p| (
             w + p.wall_triangles,
             r + p.roof_triangles,
@@ -328,21 +346,22 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
     assert_eq!(m.stats.limited, 0);
     assert_eq!(m.stats.polygons, 188);
     assert_eq!(m.parts.len(), 188);
-    assert_eq!(m.triangles(), 3657);
-    assert_eq!(m.vertices.len(), 10971);
+    assert_eq!(m.triangles(), 2914);
+    assert_eq!(m.element_count(), 8742);
+    assert!(m.gpu_bytes() < 8742 * 20);
     assert_eq!(
         m.parts.iter().fold((0, 0, 0), |(w, r, f), p| (
             w + p.wall_triangles,
             r + p.roof_triangles,
             f + p.floor_triangles
         )),
-        (2171, 743, 743)
+        (2171, 743, 0)
     );
     for part in &m.parts {
         assert_eq!(part.base_msl, 100.0);
         assert!(part.wall_triangles > 0 && part.roof_triangles > 0);
     }
-    assert!(m.vertices.iter().all(|v| v.position.iter().chain(v.normal.iter()).all(|n| n.is_finite())));
+    assert!(m.vertices.iter().all(|v| v.position.iter().chain(v.normal().iter()).all(|n| n.is_finite())));
 }
 fn await_mesh(link: &SceneryLink, predicate: impl Fn(&BuildingMesh) -> bool) -> BuildingMesh {
     let now = Instant::now();
@@ -489,4 +508,119 @@ fn hardware_gbuffer_pass_uploads_worker_mesh_and_draws_it() {
         enc.set_depth(png::BitDepth::Eight);
         enc.write_header().unwrap().write_image_data(&pixels).unwrap();
     }
+}
+
+#[test]
+fn compact_indices_preserve_order_choose_width_and_pad_uploads() {
+    assert_eq!(size_of::<BuildingVertex>(), 20);
+    let vertex = |i: u32| BuildingVertex {
+        position: [i as f32, 0.0, 0.0],
+        normal: [0, 0, 127, 0],
+        albedo: [80, 90, 100, 255],
+    };
+    let mut distinct = vec![vertex(0), vertex(1), vertex(2)];
+    assert!(matches!(crate::indices::compact(&mut distinct), BuildingIndices::None));
+    for count in [3, 65536, 65538] {
+        let unique: Vec<_> = (0..count).map(vertex).collect();
+        let mut raw = unique.clone();
+        raw.extend_from_slice(&unique);
+        while raw.len() % 3 != 0 {
+            raw.push(vertex(0));
+        }
+        // Three vertices repeated three times deliberately yields an odd u16 index count.
+        if count == 3 {
+            raw.extend_from_slice(&unique);
+        }
+        let original = raw.clone();
+        let indices = crate::indices::compact(&mut raw);
+        assert_eq!(indices.len(), original.len());
+        assert_eq!(indices.as_bytes().len() % 4, 0);
+        assert_eq!(raw.len(), count as usize);
+        assert_eq!(matches!(indices, BuildingIndices::U16 { .. }), count <= 65536);
+        for (i, v) in original.iter().enumerate() {
+            assert_eq!(bytemuck::bytes_of(v), bytemuck::bytes_of(&raw[indices.at(i)]));
+        }
+    }
+}
+#[test]
+fn nearest_admission_is_atomic_and_cannot_evict_a_nearer_tile() {
+    use crate::residency::make_room;
+    let k = |x| TileKey { x, ..key() };
+    let residents = || [(k(10), 50, 9.0), (k(20), 50, 4.0)];
+    assert_eq!(make_room(100, 100, k(1), 40, 1.0, residents()), Some(vec![k(10)]));
+    assert_eq!(make_room(100, 100, k(1), 60, 1.0, residents()), Some(vec![k(10), k(20)]));
+    assert_eq!(make_room(100, 100, k(1), 60, 5.0, residents()), None);
+    assert_eq!(make_room(100, 100, k(1), 101, 0.0, residents()), None);
+    assert_eq!(make_room(100, 100, k(1), 10, 100.0, residents()), None);
+    assert_eq!(make_room(20, 100, k(1), 80, 100.0, [(k(10), 20, 0.0)]), Some(vec![]));
+    assert_eq!(make_room(100, 100, k(30), 50, 4.0, [(k(20), 100, 4.0)]), None);
+}
+#[test]
+fn worker_builds_nearest_the_explicit_focus_before_key_order() {
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(surface(100.0)))).unwrap();
+    let mut far = square();
+    far.key.x += 3;
+    let here = crate::mesh::tile_centre(far.key);
+    link.set_focus(here).unwrap();
+    assert!(link.set_focus(DVec3::splat(f64::NAN)).is_err());
+    assert_eq!(link.snapshot(DVec3::ZERO).2, here);
+    let desired = far.key;
+    link.want([Arc::new(square()), Arc::new(far)]).unwrap();
+    assert_eq!(await_mesh(&link, |_| true).key, desired);
+    link.shutdown();
+}
+
+#[test]
+fn hardware_gbuffer_residency_evicts_farthest_and_rebuilds_after_focus_moves() {
+    use vfs_render::{Capture, FrameView, GeometryPass};
+    let Ok(capture) = Capture::new(64, 64) else {
+        return;
+    };
+    if capture.gpu().is_software_adapter() {
+        return;
+    }
+    let s = surface(100.0);
+    let budget = build_buildings(&square(), &s).unwrap().gpu_bytes();
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    let mut far = square();
+    far.key.x += 3;
+    let far_key = far.key;
+    let mut layout_capture = capture;
+    let layout = layout_capture.renderer_mut().view_layout().clone();
+    let mut pass = Buildings::new(layout_capture.gpu(), &layout, Arc::clone(&link)).test_budget(budget);
+    let view = FrameView {
+        eye_ecef: crate::mesh::tile_centre(key()),
+        view_proj: glam::Mat4::IDENTITY,
+        sun_ecef: glam::Vec3::Z,
+        frame: 0,
+        viewport: (64, 64),
+        fov_y: 1.0,
+    };
+    link.set_focus(crate::mesh::tile_centre(far_key)).unwrap();
+    link.want([Arc::new(square()), Arc::new(far)]).unwrap();
+    let start = Instant::now();
+    while link.status().deferred_tiles != 1 || link.status().pending != 0 {
+        pass.prepare(layout_capture.gpu(), &view);
+        assert!(start.elapsed() < Duration::from_secs(15), "{:?}", link.status());
+        std::thread::yield_now();
+    }
+    assert_eq!(pass.resident_keys(), vec![far_key]);
+    assert_eq!(link.status().gpu_error, None);
+    link.set_focus(crate::mesh::tile_centre(key())).unwrap();
+    let start = Instant::now();
+    while pass.resident_keys() != vec![key()] || link.status().pending != 0 {
+        pass.prepare(layout_capture.gpu(), &view);
+        assert!(start.elapsed() < Duration::from_secs(15), "{:?}", link.status());
+        std::thread::yield_now();
+    }
+    assert_eq!(link.status().evictions, 1);
+    for _ in 0..20 {
+        pass.prepare(layout_capture.gpu(), &view);
+        std::thread::yield_now();
+    }
+    assert_eq!(link.status().evictions, 1);
+    assert_eq!(link.status().pending, 0);
+    assert_eq!(link.status().gpu_bytes, budget);
+    assert_eq!(link.status().gpu_error, None);
+    link.shutdown();
 }

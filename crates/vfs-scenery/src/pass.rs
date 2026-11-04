@@ -13,11 +13,18 @@ struct Draw {
 struct Resident {
     tile: Arc<VectorTile>,
     buffer: wgpu::Buffer,
+    index: Option<(wgpu::Buffer, wgpu::IndexFormat)>,
     count: u32,
     centre: DVec3,
     bounds: (DVec3, f64),
     bytes: usize,
     buildings: usize,
+}
+struct Deferred {
+    tile: Arc<VectorTile>,
+    centre: DVec3,
+    bytes: usize,
+    requested: bool,
 }
 pub struct Buildings {
     link: Arc<SceneryLink>,
@@ -27,7 +34,9 @@ pub struct Buildings {
     stride: u64,
     resident: BTreeMap<TileKey, Resident>,
     draws: Vec<TileKey>,
-    blocked: BTreeMap<TileKey, usize>,
+    deferred: BTreeMap<TileKey, Deferred>,
+    budget: usize,
+    evictions: u64,
     serial: u64,
     error: Option<String>,
 }
@@ -85,7 +94,7 @@ impl Buildings {
                 buffers: &[Some(wgpu::VertexBufferLayout {
                     array_stride: size_of::<BuildingVertex>() as u64,
                     step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![0=>Float32x3,1=>Float32x3,2=>Float32x3,3=>Float32],
+                    attributes: &wgpu::vertex_attr_array![0=>Float32x3,1=>Snorm8x4,2=>Unorm8x4],
                 })],
             },
             fragment: Some(wgpu::FragmentState {
@@ -108,10 +117,35 @@ impl Buildings {
             stride,
             resident: BTreeMap::new(),
             draws: Vec::new(),
-            blocked: BTreeMap::new(),
+            deferred: BTreeMap::new(),
+            budget: MAX_RESIDENT_BYTES,
+            evictions: 0,
             serial: 0,
             error: None,
         }
+    }
+    #[cfg(test)]
+    pub(crate) fn test_budget(mut self, bytes: usize) -> Self {
+        self.budget = bytes;
+        self
+    }
+    #[cfg(test)]
+    pub(crate) fn resident_keys(&self) -> Vec<TileKey> {
+        self.resident.keys().copied().collect()
+    }
+    fn room(&self, key: TileKey, bytes: usize, centre: DVec3, focus: DVec3) -> Option<Vec<TileKey>> {
+        let used = self.resident.iter().filter(|(k, _)| **k != key).map(|(_, r)| r.bytes).sum();
+        crate::residency::make_room(
+            used,
+            self.budget,
+            key,
+            bytes,
+            centre.distance_squared(focus),
+            self.resident
+                .iter()
+                .filter(|(k, _)| **k != key)
+                .map(|(k, r)| (*k, r.bytes, r.centre.distance_squared(focus))),
+        )
     }
     pub fn resident_tiles(&self) -> usize {
         self.resident.len()
@@ -127,61 +161,112 @@ fn planes(view: &FrameView) -> [Vec4; 4] {
 }
 impl GeometryPass for Buildings {
     fn prepare(&mut self, gpu: &Gpu, view: &FrameView) {
-        let (serial, wanted) = self.link.snapshot();
-        self.resident.retain(|k, r| wanted.get(k).is_some_and(|t| Arc::ptr_eq(t, &r.tile)));
+        let (serial, wanted, focus) = self.link.snapshot(view.eye_ecef);
+        // A same-generation refresh keeps the previous resident until its replacement arrives.
+        // Region removal and generation changes still drop it immediately.
+        self.resident.retain(|k, r| wanted.get(k).is_some_and(|t| t.generation == r.tile.generation));
+        self.deferred.retain(|k, r| wanted.get(k).is_some_and(|t| Arc::ptr_eq(t, &r.tile)));
         if serial != self.serial {
             self.serial = serial;
-            for key in self.blocked.keys() {
-                if wanted.contains_key(key) {
-                    self.link.retry(*key);
-                }
-            }
-            self.blocked.clear();
             self.error = None;
         }
         // At most one bounded CPU result is uploaded in a frame. Sampling/meshing never occurs here.
         if let Some(ready) = self.link.poll() {
             let key = ready.tile.key;
             if wanted.get(&key).is_some_and(|t| Arc::ptr_eq(t, &ready.tile)) {
+                self.deferred.remove(&key);
                 match ready.result {
                     Err(e) => self.error = Some(e.to_string()),
                     Ok(mesh) => {
-                        let bytes = mesh.vertices.len() * size_of::<BuildingVertex>();
-                        let old = self.resident.get(&key).map_or(0, |r| r.bytes);
-                        let used = self.resident.values().map(|r| r.bytes).sum::<usize>() - old;
-                        if bytes as u64 > gpu.device.limits().max_buffer_size
-                            || used + bytes > MAX_RESIDENT_BYTES
+                        let vertex_bytes = mesh.vertices.len() * size_of::<BuildingVertex>();
+                        let index_bytes = mesh.indices.as_bytes();
+                        let bytes = mesh.gpu_bytes();
+                        if vertex_bytes as u64 > gpu.device.limits().max_buffer_size
+                            || index_bytes.len() as u64 > gpu.device.limits().max_buffer_size
+                            || bytes > self.budget
                         {
-                            self.blocked.insert(key, bytes);
-                            self.error =
-                                Some("Scenery GPU budget exceeded; reduce the wanted tile set".into());
+                            self.error = Some("Building tile exceeds the scenery capacity".into());
                         } else if bytes == 0 {
                             self.resident.remove(&key);
-                            self.blocked.remove(&key);
-                        } else {
+                        } else if let Some(victims) = self.room(key, bytes, mesh.centre, focus) {
+                            for victim in victims {
+                                let r = self.resident.remove(&victim).unwrap();
+                                self.deferred.insert(
+                                    victim,
+                                    Deferred {
+                                        tile: r.tile,
+                                        centre: r.centre,
+                                        bytes: r.bytes,
+                                        requested: false,
+                                    },
+                                );
+                                self.evictions = self.evictions.saturating_add(1);
+                            }
                             let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
-                                label: Some("building tile"),
-                                size: bytes as u64,
+                                label: Some("building tile vertices"),
+                                size: vertex_bytes as u64,
                                 usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
                                 mapped_at_creation: false,
                             });
                             gpu.queue.write_buffer(&buffer, 0, bytemuck::cast_slice(&mesh.vertices));
+                            let index = if index_bytes.is_empty() {
+                                None
+                            } else {
+                                let index = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                                    label: Some("building tile indices"),
+                                    size: index_bytes.len() as u64,
+                                    usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
+                                    mapped_at_creation: false,
+                                });
+                                gpu.queue.write_buffer(&index, 0, index_bytes);
+                                let format = match &mesh.indices {
+                                    BuildingIndices::U16 { .. } => wgpu::IndexFormat::Uint16,
+                                    BuildingIndices::U32(_) => wgpu::IndexFormat::Uint32,
+                                    BuildingIndices::None => unreachable!(),
+                                };
+                                Some((index, format))
+                            };
                             self.resident.insert(
                                 key,
                                 Resident {
                                     tile: ready.tile,
                                     buffer,
-                                    count: mesh.vertices.len() as u32,
+                                    index,
+                                    count: mesh.element_count() as u32,
                                     centre: mesh.centre,
                                     bounds: mesh.bounds,
                                     bytes,
                                     buildings: mesh.stats.buildings,
                                 },
                             );
-                            self.blocked.remove(&key);
+                        } else {
+                            // Normal capacity pressure is not an error. Metadata permits a future
+                            // focus change to request this tile again without retaining CPU meshes.
+                            self.deferred.insert(
+                                key,
+                                Deferred { tile: ready.tile, centre: mesh.centre, bytes, requested: false },
+                            );
                         }
                     }
                 }
+            }
+        }
+        // One retry in flight: unchanged focus/demand cannot cause a rebuild/eviction loop.
+        if !self.deferred.values().any(|d| d.requested) {
+            let next = self
+                .deferred
+                .iter()
+                .filter(|(k, d)| self.room(**k, d.bytes, d.centre, focus).is_some())
+                .min_by(|(a, x), (b, y)| {
+                    x.centre
+                        .distance_squared(focus)
+                        .total_cmp(&y.centre.distance_squared(focus))
+                        .then(a.cmp(b))
+                })
+                .map(|(k, _)| *k);
+            if let Some(key) = next {
+                self.deferred.get_mut(&key).unwrap().requested = true;
+                self.link.retry(key);
             }
         }
         self.draws.clear();
@@ -205,6 +290,8 @@ impl GeometryPass for Buildings {
             self.resident.len(),
             self.resident.values().map(|r| r.bytes).sum(),
             self.resident.values().map(|r| r.buildings).sum(),
+            self.deferred.len(),
+            self.evictions,
             self.error.clone(),
         );
     }
@@ -214,7 +301,12 @@ impl GeometryPass for Buildings {
             let r = &self.resident[k];
             pass.set_bind_group(1, &self.draw_group, &[(i as u64 * self.stride) as u32]);
             pass.set_vertex_buffer(0, r.buffer.slice(..));
-            pass.draw(0..r.count, 0..1);
+            if let Some((index, format)) = &r.index {
+                pass.set_index_buffer(index.slice(..), *format);
+                pass.draw_indexed(0..r.count, 0, 0..1);
+            } else {
+                pass.draw(0..r.count, 0..1);
+            }
         }
     }
 }
