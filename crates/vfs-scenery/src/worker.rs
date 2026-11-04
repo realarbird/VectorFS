@@ -1,4 +1,5 @@
 use crate::*;
+use glam::DVec3;
 use std::{
     collections::{BTreeMap, BTreeSet},
     sync::{
@@ -16,6 +17,8 @@ pub struct SceneryStatus {
     pub prepared_tiles: usize,
     pub gpu_tiles: usize,
     pub gpu_bytes: usize,
+    pub deferred_tiles: usize,
+    pub evictions: u64,
     pub buildings: usize,
     pub last_build_micros: u64,
     pub last_mesh: MeshStats,
@@ -25,6 +28,8 @@ pub struct SceneryStatus {
 struct State {
     serial: u64,
     inputs: BTreeMap<TileKey, Arc<VectorTile>>,
+    focus: Option<DVec3>,
+    camera: Option<DVec3>,
     retry: BTreeSet<TileKey>,
     stop: bool,
     status: SceneryStatus,
@@ -50,6 +55,8 @@ impl SceneryLink {
             state: Mutex::new(State {
                 serial: 0,
                 inputs: BTreeMap::new(),
+                focus: None,
+                camera: None,
                 retry: BTreeSet::new(),
                 stop: false,
                 status: SceneryStatus::default(),
@@ -94,21 +101,44 @@ impl SceneryLink {
     pub fn status(&self) -> SceneryStatus {
         self.shared.state.lock().unwrap().status.clone()
     }
-    pub(crate) fn snapshot(&self) -> (u64, BTreeMap<TileKey, Arc<VectorTile>>) {
-        let s = self.shared.state.lock().unwrap();
-        (s.serial, s.inputs.clone())
+    /// Prioritize building around this ECEF point. Set each frame from the aircraft position.
+    /// Without an explicit focus, the geometry pass follows its current camera instead.
+    pub fn set_focus(&self, focus: DVec3) -> Result<()> {
+        if !focus.is_finite() {
+            return Err(SceneryError::Invalid("nonfinite scenery focus"));
+        }
+        self.shared.state.lock().unwrap().focus = Some(focus);
+        Ok(())
+    }
+    pub(crate) fn snapshot(&self, camera: DVec3) -> (u64, BTreeMap<TileKey, Arc<VectorTile>>, DVec3) {
+        let mut s = self.shared.state.lock().unwrap();
+        s.camera = Some(camera);
+        (s.serial, s.inputs.clone(), s.focus.unwrap_or(camera))
     }
     pub(crate) fn retry(&self, key: TileKey) {
-        self.shared.state.lock().unwrap().retry.insert(key);
+        let mut s = self.shared.state.lock().unwrap();
+        if s.inputs.contains_key(&key) && s.retry.insert(key) {
+            s.status.pending = (s.status.pending + 1).min(s.inputs.len());
+        }
         self.shared.ready.notify_all();
     }
     pub(crate) fn poll(&self) -> Option<Ready> {
         self.results.lock().unwrap().try_recv().ok()
     }
-    pub(crate) fn gpu_status(&self, tiles: usize, bytes: usize, buildings: usize, error: Option<String>) {
+    pub(crate) fn gpu_status(
+        &self,
+        tiles: usize,
+        bytes: usize,
+        buildings: usize,
+        deferred: usize,
+        evictions: u64,
+        error: Option<String>,
+    ) {
         let mut s = self.shared.state.lock().unwrap();
         s.status.gpu_tiles = tiles;
         s.status.gpu_bytes = bytes;
+        s.status.deferred_tiles = deferred;
+        s.status.evictions = evictions;
         s.status.buildings = buildings;
         s.status.gpu_error = error;
     }
@@ -133,7 +163,7 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>) {
     let mut built: BTreeMap<TileKey, Built> = BTreeMap::new();
     let mut last_surface = world.snapshot();
     loop {
-        let inputs = {
+        let (inputs, focus) = {
             let mut s = shared.state.lock().unwrap();
             if s.stop {
                 return;
@@ -141,7 +171,7 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>) {
             for key in std::mem::take(&mut s.retry) {
                 built.remove(&key);
             }
-            s.inputs.clone()
+            (s.inputs.clone(), s.focus.or(s.camera))
         };
         built.retain(|k, b| inputs.get(k).is_some_and(|t| Arc::ptr_eq(t, &b.tile)));
         let surface = world.snapshot();
@@ -154,7 +184,14 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>) {
             s.status.prepared_tiles = built.len();
             s.status.pending = inputs.len() - built.len();
         }
-        let Some(tile) = inputs.iter().find(|(k, _)| !built.contains_key(k)).map(|(_, t)| Arc::clone(t))
+        let Some(tile) = inputs
+            .iter()
+            .filter(|(k, _)| !built.contains_key(k))
+            .min_by(|(a, _), (b, _)| {
+                let distance = |k| focus.map_or(0.0, |f| crate::mesh::tile_centre(k).distance_squared(f));
+                distance(**a).total_cmp(&distance(**b)).then(a.cmp(b))
+            })
+            .map(|(_, t)| Arc::clone(t))
         else {
             let s = shared.state.lock().unwrap();
             if s.stop {

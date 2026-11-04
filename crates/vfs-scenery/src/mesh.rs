@@ -17,9 +17,18 @@ use vfs_world::{
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct BuildingVertex {
     pub position: [f32; 3],
-    pub normal: [f32; 3],
-    pub albedo: [f32; 3],
-    pub roughness: f32,
+    pub normal: [i8; 4],
+    pub albedo: [u8; 4],
+}
+impl BuildingVertex {
+    pub fn normal(&self) -> [f32; 3] {
+        glam::Vec3::new(self.normal[0] as f32, self.normal[1] as f32, self.normal[2] as f32)
+            .normalize()
+            .to_array()
+    }
+    pub fn albedo(&self) -> [f32; 3] {
+        [self.albedo[0], self.albedo[1], self.albedo[2]].map(|c| f32::from(c) / 255.0)
+    }
 }
 #[derive(Clone, Debug)]
 pub struct BuildingPart {
@@ -30,7 +39,7 @@ pub struct BuildingPart {
     pub base_msl: f64,
     pub min_height: f64,
     pub height: f64,
-    pub first_vertex: usize,
+    pub first_index: usize,
     pub roof_triangles: usize,
     pub floor_triangles: usize,
     pub wall_triangles: usize,
@@ -53,6 +62,7 @@ pub struct BuildingMesh {
     /// Conservative ECEF bounding sphere, computed by the CPU worker.
     pub bounds: (DVec3, f64),
     pub vertices: Vec<BuildingVertex>,
+    pub indices: BuildingIndices,
     pub parts: Vec<BuildingPart>,
     pub stats: MeshStats,
     pub stamp: SurfaceStamp,
@@ -60,10 +70,20 @@ pub struct BuildingMesh {
 }
 impl BuildingMesh {
     pub fn triangles(&self) -> usize {
-        self.vertices.len() / 3
+        self.element_count() / 3
+    }
+    pub fn element_count(&self) -> usize {
+        if self.indices.is_empty() { self.vertices.len() } else { self.indices.len() }
+    }
+    pub fn triangle_vertices(&self) -> impl Iterator<Item = [BuildingVertex; 3]> + '_ {
+        (0..self.triangles()).map(|i| std::array::from_fn(|j| self.vertices[self.indices.at(i * 3 + j)]))
+    }
+    pub fn gpu_bytes(&self) -> usize {
+        self.vertices.len() * size_of::<BuildingVertex>() + self.indices.as_bytes().len()
     }
     pub fn bytes(&self) -> usize {
         self.vertices.capacity() * size_of::<BuildingVertex>()
+            + self.indices.capacity_bytes()
             + self.parts.capacity() * size_of::<BuildingPart>()
             + self.stamp.bytes()
             + self.generation.capacity()
@@ -118,6 +138,10 @@ pub(crate) fn geo(key: TileKey, p: DVec2, extent: u32) -> (f64, f64) {
         inverse_mercator_v(v),
         (u * std::f64::consts::TAU).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI,
     )
+}
+pub(crate) fn tile_centre(key: TileKey) -> DVec3 {
+    let (lat, lon) = geo(key, DVec2::splat(0.5), 1);
+    ecef(lat, lon, 0.0)
 }
 fn up(lat: f64, lon: f64) -> DVec3 {
     DVec3::new(lat.cos() * lon.cos(), lat.cos() * lon.sin(), lat.sin())
@@ -423,9 +447,18 @@ fn emit(
             }
             mesh.vertices.push(BuildingVertex {
                 position: position.to_array(),
-                normal: normal.as_vec3().to_array(),
-                albedo: colour,
-                roughness: 0.9,
+                normal: [
+                    (normal.x * 127.0).round().clamp(-127.0, 127.0) as i8,
+                    (normal.y * 127.0).round().clamp(-127.0, 127.0) as i8,
+                    (normal.z * 127.0).round().clamp(-127.0, 127.0) as i8,
+                    0,
+                ],
+                albedo: [
+                    (colour[0].clamp(0.0, 1.0) * 255.0).round() as u8,
+                    (colour[1].clamp(0.0, 1.0) * 255.0).round() as u8,
+                    (colour[2].clamp(0.0, 1.0) * 255.0).round() as u8,
+                    255,
+                ],
             });
         }
         count += 1;
@@ -449,6 +482,7 @@ pub fn build_buildings(tile: &VectorTile, surface: &SurfaceSnapshot) -> Result<B
         centre,
         bounds: (centre, 0.0),
         vertices: Vec::new(),
+        indices: BuildingIndices::None,
         parts: Vec::new(),
         stats: MeshStats::default(),
         stamp: SurfaceStamp::new(surface, BTreeSet::new()),
@@ -544,13 +578,15 @@ pub fn build_buildings(tile: &VectorTile, surface: &SurfaceSnapshot) -> Result<B
                             colour.map(|c| c * 0.8),
                             feature.extent,
                         )?;
-                        floor += emit(
-                            &mut mesh,
-                            p.map(|p| vertex(p, minimum)),
-                            -normal,
-                            colour.map(|c| c * 0.6),
-                            feature.extent,
-                        )?;
+                        if minimum > 0.0 {
+                            floor += emit(
+                                &mut mesh,
+                                p.map(|p| vertex(p, minimum)),
+                                -normal,
+                                colour.map(|c| c * 0.6),
+                                feature.extent,
+                            )?;
+                        }
                     }
                     for ring in &rings {
                         for (a, b) in ring.iter().zip(ring.iter().cycle().skip(1)).take(ring.len()) {
@@ -579,7 +615,7 @@ pub fn build_buildings(tile: &VectorTile, surface: &SurfaceSnapshot) -> Result<B
                         base_msl: foundation,
                         min_height: minimum,
                         height,
-                        first_vertex: first,
+                        first_index: first,
                         roof_triangles: roof,
                         floor_triangles: floor,
                         wall_triangles: walls,
@@ -598,6 +634,7 @@ pub fn build_buildings(tile: &VectorTile, surface: &SurfaceSnapshot) -> Result<B
             mesh.stats.buildings += 1;
         }
     }
+    mesh.indices = crate::indices::compact(&mut mesh.vertices);
     if !mesh.vertices.is_empty() {
         let mut low = DVec3::splat(f64::INFINITY);
         let mut high = DVec3::splat(f64::NEG_INFINITY);
