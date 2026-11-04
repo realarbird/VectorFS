@@ -811,7 +811,8 @@ impl AircraftModelPass {
             address_mode_w: wgpu::AddressMode::ClampToEdge,
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::MipmapFilterMode::Nearest,
+            // Needles shimmer when a minified panel samples only its finest level.
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
             ..Default::default()
         });
 
@@ -950,7 +951,6 @@ impl AircraftModelPass {
             return;
         };
 
-        const HALF_TEXEL: f32 = 0.5 / 2048.0;
         let fallback_mat = ModelMaterial::default();
 
         for item in &mut self.draws {
@@ -970,9 +970,8 @@ impl AircraftModelPass {
                 [u_min, v_min, (u_max - u_min).max(0.0), (v_max - v_min).max(0.0)]
             };
 
-            let inset_u = if (u_max - u_min) > 4.0 * HALF_TEXEL { HALF_TEXEL } else { 0.0 };
-            let inset_v = if (v_max - v_min) > 4.0 * HALF_TEXEL { HALF_TEXEL } else { 0.0 };
-            let uv_clamp_rect = [u_min + inset_u, v_min + inset_v, u_max - inset_u, v_max - inset_v];
+            // The shader insets this by half a texel of the level it samples.
+            let uv_clamp_rect = [u_min, v_min, u_max, v_max];
 
             let base_mat = self.asset.materials.get(item.base_material_index).unwrap_or(&fallback_mat);
             let uniform = MaterialUniform {
