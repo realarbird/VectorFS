@@ -1,5 +1,6 @@
 //! GPU uploader and [`vfs_render::GeometryPass`] implementation for articulated glTF 2.0 aircraft models.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 
@@ -7,7 +8,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat3, Mat4};
 use vfs_render::{FrameView, GeometryPass, Gpu, VIEW_WGSL, depth_state, gbuffer_targets};
 
-use crate::glb::{DecodedImage, GlbAsset, ModelError, ModelMaterial, ModelVertex};
+use crate::glb::{AlphaMode, DecodedImage, GlbAsset, ModelError, ModelMaterial, ModelVertex};
 use crate::joints::{BodyTransform, JointName, JointValues};
 
 const MODEL_WGSL: &str = include_str!("shaders/model.wgsl");
@@ -50,6 +51,12 @@ impl std::fmt::Debug for RetirementHook {
     }
 }
 
+#[derive(Debug, Clone)]
+pub(crate) struct PanelBinding {
+    pub atlas: wgpu::TextureView,
+    pub rects: BTreeMap<String, [f32; 4]>,
+}
+
 #[derive(Debug, Default)]
 struct ModelState {
     pose: BodyTransform,
@@ -60,6 +67,9 @@ struct ModelState {
     pending_upload: Option<(u64, Arc<GlbAsset>)>,
     worker_running: bool,
     worker_id: u64,
+    panel: Option<PanelBinding>,
+    panel_backlight: f32,
+    panel_generation: u64,
     #[cfg(test)]
     retirement_hook: Option<RetirementHook>,
 }
@@ -145,6 +155,46 @@ impl ModelController {
 
     pub fn joints(&self) -> JointValues {
         lock_state(&self.inner.0).joints.clone()
+    }
+
+    /// Binds a live panel atlas texture view and a map of mesh/node/material names to normalized
+    /// `[u0, v0, u1, v1]` UV sub-rectangles for cockpit instrument faces.
+    ///
+    /// Takes effect on the next [`AircraftModelPass::prepare`] call and persists across runtime
+    /// `.glb` swaps until [`Self::clear_panel`] is called.
+    pub fn set_panel(&self, atlas: wgpu::TextureView, rects: BTreeMap<String, [f32; 4]>) {
+        let mut guard = lock_state(&self.inner.0);
+        guard.panel = Some(PanelBinding { atlas, rects });
+        guard.panel_generation = guard.panel_generation.wrapping_add(1);
+    }
+
+    /// Clears any live panel atlas bound via [`Self::set_panel`], reverting cockpit instrument
+    /// faces to their GLB-authored materials on the next [`AircraftModelPass::prepare`].
+    pub fn clear_panel(&self) {
+        let mut guard = lock_state(&self.inner.0);
+        if guard.panel.take().is_some() {
+            guard.panel_generation = guard.panel_generation.wrapping_add(1);
+        }
+    }
+
+    /// Sets the cockpit instrument panel night-lighting backlight intensity (`>= 0.0`, default `0.0`).
+    pub fn set_panel_backlight(&self, intensity: f32) {
+        let clamped = if intensity.is_finite() { intensity.max(0.0) } else { 0.0 };
+        let mut guard = lock_state(&self.inner.0);
+        if (guard.panel_backlight - clamped).abs() > f32::EPSILON {
+            guard.panel_backlight = clamped;
+            guard.panel_generation = guard.panel_generation.wrapping_add(1);
+        }
+    }
+
+    /// Returns the current cockpit panel night-lighting backlight intensity (`0.0` by default).
+    pub fn panel_backlight(&self) -> f32 {
+        lock_state(&self.inner.0).panel_backlight
+    }
+
+    pub(crate) fn panel_snapshot(&self) -> (u64, Option<PanelBinding>, f32) {
+        let guard = lock_state(&self.inner.0);
+        (guard.panel_generation, guard.panel.clone(), guard.panel_backlight)
     }
 
     /// Returns the current [`ModelStatus`] of the most recent [`Self::load`] request.
@@ -275,6 +325,8 @@ struct MaterialUniform {
     base_color_factor: [f32; 4],
     emissive_metallic: [f32; 4],
     roughness_normal_occ_cutoff: [f32; 4],
+    uv_remap: [f32; 4],
+    uv_clamp_rect: [f32; 4],
     flags: [u32; 4],
 }
 
@@ -289,18 +341,75 @@ struct DrawUniform {
 
 struct GpuDrawItem {
     node_index: usize,
+    node_name: String,
+    mesh_name: String,
+    material_name: String,
+    base_material_index: usize,
     material_index: usize,
+    prim_uv_bounds: [f32; 4],
     vertex_buffer: wgpu::Buffer,
     index_buffer: wgpu::Buffer,
     index_count: u32,
 }
 
 struct GpuModelResources {
-    material_groups: Vec<wgpu::BindGroup>,
+    base_material_groups: Vec<wgpu::BindGroup>,
     draw_uniform_buffer: wgpu::Buffer,
     draw_bind_group: wgpu::BindGroup,
     draws: Vec<GpuDrawItem>,
     upload_scratch: Vec<u8>,
+}
+
+fn compute_prim_uv_bounds(vertices: &[ModelVertex]) -> [f32; 4] {
+    let mut min_u = f32::INFINITY;
+    let mut min_v = f32::INFINITY;
+    let mut max_u = f32::NEG_INFINITY;
+    let mut max_v = f32::NEG_INFINITY;
+    for v in vertices {
+        min_u = min_u.min(v.uv[0]);
+        min_v = min_v.min(v.uv[1]);
+        max_u = max_u.max(v.uv[0]);
+        max_v = max_v.max(v.uv[1]);
+    }
+    if min_u.is_finite() && min_v.is_finite() && max_u.is_finite() && max_v.is_finite() {
+        [min_u, min_v, max_u, max_v]
+    } else {
+        [0.0, 0.0, 1.0, 1.0]
+    }
+}
+
+fn normalize_panel_key(name: &str) -> &str {
+    let stripped = name.strip_prefix("mat_").unwrap_or(name);
+    stripped.strip_suffix("_mesh").unwrap_or(stripped)
+}
+
+fn lookup_panel_rect(
+    rects: &BTreeMap<String, [f32; 4]>,
+    node_name: &str,
+    mesh_name: &str,
+    material_name: &str,
+) -> Option<[f32; 4]> {
+    for candidate in [
+        node_name,
+        mesh_name,
+        mesh_name.strip_suffix("_mesh").unwrap_or(mesh_name),
+        material_name,
+        material_name.strip_prefix("mat_").unwrap_or(material_name),
+    ] {
+        if let Some(&rect) = rects.get(candidate) {
+            return Some(rect);
+        }
+    }
+    let norm_node = normalize_panel_key(node_name);
+    let norm_mesh = normalize_panel_key(mesh_name);
+    let norm_mat = normalize_panel_key(material_name);
+    for (k, &rect) in rects {
+        let norm_k = normalize_panel_key(k);
+        if !norm_k.is_empty() && (norm_k == norm_node || norm_k == norm_mesh || norm_k == norm_mat) {
+            return Some(rect);
+        }
+    }
+    None
 }
 
 impl GpuModelResources {
@@ -405,7 +514,7 @@ impl GpuModelResources {
         let mut linear_views: Vec<Option<wgpu::TextureView>> =
             (0..asset.images.len()).map(|_| None).collect();
 
-        let material_groups = materials_slice
+        let base_material_groups = materials_slice
             .iter()
             .map(|mat| {
                 build_material_bind_group(
@@ -425,7 +534,8 @@ impl GpuModelResources {
 
         let mut draws = Vec::with_capacity(draw_count);
         for &node_index in &asset.topological_order {
-            let Some(mesh_idx) = asset.nodes[node_index].mesh_index else {
+            let node = &asset.nodes[node_index];
+            let Some(mesh_idx) = node.mesh_index else {
                 continue;
             };
             let Some(mesh) = asset.meshes.get(mesh_idx) else {
@@ -453,9 +563,17 @@ impl GpuModelResources {
                 });
                 gpu.queue.write_buffer(&index_buffer, 0, i_bytes);
 
+                let mat_name =
+                    materials_slice.get(prim.material_index).map(|m| m.name.clone()).unwrap_or_default();
+
                 draws.push(GpuDrawItem {
                     node_index,
+                    node_name: node.name.clone(),
+                    mesh_name: mesh.name.clone(),
+                    material_name: mat_name,
+                    base_material_index: prim.material_index,
                     material_index: prim.material_index,
+                    prim_uv_bounds: compute_prim_uv_bounds(&prim.vertices),
                     vertex_buffer,
                     index_buffer,
                     index_count: prim.indices.len() as u32,
@@ -484,7 +602,7 @@ impl GpuModelResources {
         });
 
         Ok(Self {
-            material_groups,
+            base_material_groups,
             draw_uniform_buffer,
             draw_bind_group,
             draws,
@@ -513,7 +631,7 @@ impl GpuModelResources {
             }],
         });
         Self {
-            material_groups: Vec::new(),
+            base_material_groups: Vec::new(),
             draw_uniform_buffer,
             draw_bind_group,
             draws: Vec::new(),
@@ -530,10 +648,13 @@ pub struct AircraftModelPass {
     material_layout: wgpu::BindGroupLayout,
     draw_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
+    clamp_sampler: wgpu::Sampler,
     white_srgb: wgpu::TextureView,
     white_linear: wgpu::TextureView,
     flat_normal: wgpu::TextureView,
+    base_material_groups: Vec<wgpu::BindGroup>,
     material_groups: Vec<wgpu::BindGroup>,
+    applied_panel_generation: u64,
     draw_uniform_buffer: wgpu::Buffer,
     draw_bind_group: wgpu::BindGroup,
     draw_stride: u32,
@@ -683,6 +804,17 @@ impl AircraftModelPass {
             ..Default::default()
         });
 
+        let clamp_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("vfs-model panel clamp sampler"),
+            address_mode_u: wgpu::AddressMode::ClampToEdge,
+            address_mode_v: wgpu::AddressMode::ClampToEdge,
+            address_mode_w: wgpu::AddressMode::ClampToEdge,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Nearest,
+            ..Default::default()
+        });
+
         let white_srgb = upload_solid_texture(
             gpu,
             "vfs-model default white srgb",
@@ -721,6 +853,8 @@ impl AircraftModelPass {
             Err(err) => (GpuModelResources::empty(gpu, &draw_layout, draw_stride), Some(err)),
         };
 
+        let material_groups = resources.base_material_groups.clone();
+
         (
             Self {
                 asset,
@@ -729,10 +863,13 @@ impl AircraftModelPass {
                 material_layout,
                 draw_layout,
                 sampler,
+                clamp_sampler,
                 white_srgb,
                 white_linear,
                 flat_normal,
-                material_groups: resources.material_groups,
+                base_material_groups: resources.base_material_groups,
+                material_groups,
+                applied_panel_generation: 0,
                 draw_uniform_buffer: resources.draw_uniform_buffer,
                 draw_bind_group: resources.draw_bind_group,
                 draw_stride,
@@ -779,8 +916,129 @@ impl AircraftModelPass {
         self.controller.joints()
     }
 
+    /// Binds a live panel atlas texture view and a map of mesh/node/material names to normalized
+    /// `[u0, v0, u1, v1]` UV sub-rectangles for cockpit instrument faces.
+    pub fn set_panel(&mut self, atlas: wgpu::TextureView, rects: BTreeMap<String, [f32; 4]>) {
+        self.controller.set_panel(atlas, rects);
+    }
+
+    /// Clears any live panel atlas bound via [`Self::set_panel`].
+    pub fn clear_panel(&mut self) {
+        self.controller.clear_panel();
+    }
+
+    /// Sets the cockpit instrument panel night-lighting backlight intensity (`>= 0.0`, default `0.0`).
+    pub fn set_panel_backlight(&mut self, intensity: f32) {
+        self.controller.set_panel_backlight(intensity);
+    }
+
+    /// Returns the current cockpit panel night-lighting backlight intensity (`0.0` by default).
+    pub fn panel_backlight(&self) -> f32 {
+        self.controller.panel_backlight()
+    }
+
     pub fn draw_count(&self) -> usize {
         self.draws.len()
+    }
+
+    fn rebuild_panel_bindings(&mut self, gpu: &Gpu, panel: Option<&PanelBinding>, backlight: f32) {
+        self.material_groups = self.base_material_groups.clone();
+        for item in &mut self.draws {
+            item.material_index = item.base_material_index;
+        }
+        let Some(panel) = panel else {
+            return;
+        };
+
+        const HALF_TEXEL: f32 = 0.5 / 2048.0;
+        let fallback_mat = ModelMaterial::default();
+
+        for item in &mut self.draws {
+            let Some([u0, v0, u1, v1]) =
+                lookup_panel_rect(&panel.rects, &item.node_name, &item.mesh_name, &item.material_name)
+            else {
+                continue;
+            };
+            let (u_min, u_max) = (u0.min(u1), u0.max(u1));
+            let (v_min, v_max) = (v0.min(v1), v0.max(v1));
+            let [p_u0, p_v0, p_u1, p_v1] = item.prim_uv_bounds;
+            let already_in_rect =
+                p_u0 >= u_min - 1e-3 && p_u1 <= u_max + 1e-3 && p_v0 >= v_min - 1e-3 && p_v1 <= v_max + 1e-3;
+            let uv_remap = if already_in_rect {
+                [0.0, 0.0, 1.0, 1.0]
+            } else {
+                [u_min, v_min, (u_max - u_min).max(0.0), (v_max - v_min).max(0.0)]
+            };
+
+            let inset_u = if (u_max - u_min) > 4.0 * HALF_TEXEL { HALF_TEXEL } else { 0.0 };
+            let inset_v = if (v_max - v_min) > 4.0 * HALF_TEXEL { HALF_TEXEL } else { 0.0 };
+            let uv_clamp_rect = [u_min + inset_u, v_min + inset_v, u_max - inset_u, v_max - inset_v];
+
+            let base_mat = self.asset.materials.get(item.base_material_index).unwrap_or(&fallback_mat);
+            let uniform = MaterialUniform {
+                base_color_factor: [1.0, 1.0, 1.0, 1.0],
+                emissive_metallic: [
+                    base_mat.emissive_factor[0],
+                    base_mat.emissive_factor[1],
+                    base_mat.emissive_factor[2],
+                    0.0,
+                ],
+                roughness_normal_occ_cutoff: [
+                    base_mat.roughness_factor,
+                    base_mat.normal_scale,
+                    base_mat.occlusion_strength,
+                    base_mat.alpha_cutoff,
+                ],
+                flags: [
+                    AlphaMode::Opaque as u32,
+                    u32::from(base_mat.double_sided),
+                    1,
+                    backlight.max(0.0).to_bits(),
+                ],
+                uv_remap,
+                uv_clamp_rect,
+            };
+
+            let uniform_buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some(&item.mesh_name),
+                size: size_of::<MaterialUniform>() as u64,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            gpu.queue.write_buffer(&uniform_buffer, 0, bytemuck::bytes_of(&uniform));
+
+            let bind_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some(&item.mesh_name),
+                layout: &self.material_layout,
+                entries: &[
+                    wgpu::BindGroupEntry { binding: 0, resource: uniform_buffer.as_entire_binding() },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::Sampler(&self.clamp_sampler),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: wgpu::BindingResource::TextureView(&panel.atlas),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 3,
+                        resource: wgpu::BindingResource::TextureView(&self.white_linear),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 4,
+                        resource: wgpu::BindingResource::TextureView(&self.white_linear),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 5,
+                        resource: wgpu::BindingResource::TextureView(&self.flat_normal),
+                    },
+                ],
+            });
+
+            let override_index = self.material_groups.len();
+            self.material_groups.push(bind_group);
+            item.material_index = override_index;
+        }
     }
 }
 
@@ -806,7 +1064,9 @@ impl GeometryPass for AircraftModelPass {
                     };
                     if self.controller.finish_upload(generation, status) {
                         self.asset = next_asset;
-                        self.material_groups = resources.material_groups;
+                        self.base_material_groups = resources.base_material_groups;
+                        self.material_groups = self.base_material_groups.clone();
+                        self.applied_panel_generation = 0;
                         self.draw_uniform_buffer = resources.draw_uniform_buffer;
                         self.draw_bind_group = resources.draw_bind_group;
                         self.draws = resources.draws;
@@ -818,6 +1078,12 @@ impl GeometryPass for AircraftModelPass {
                     self.controller.finish_upload(generation, ModelStatus::Failed(error.to_string()));
                 }
             }
+        }
+
+        let (panel_gen, panel_binding, panel_backlight) = self.controller.panel_snapshot();
+        if panel_gen != self.applied_panel_generation {
+            self.rebuild_panel_bindings(gpu, panel_binding.as_ref(), panel_backlight);
+            self.applied_panel_generation = panel_gen;
         }
 
         if self.draws.is_empty() {
@@ -1015,6 +1281,8 @@ fn build_material_bind_group(
             mat.alpha_cutoff,
         ],
         flags: [mat.alpha_mode as u32, u32::from(mat.double_sided), 0, 0],
+        uv_remap: [0.0, 0.0, 1.0, 1.0],
+        uv_clamp_rect: [0.0, 0.0, 1.0, 1.0],
     };
 
     let uniform_buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {

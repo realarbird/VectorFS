@@ -1,0 +1,26 @@
+//! Worker-built, terrain-anchored MVT buildings. No simulation surfaces or collision are changed.
+mod mesh;
+mod pass;
+mod worker;
+pub use mesh::{BuildingMesh, BuildingPart, BuildingVertex, MeshStats, SurfaceStamp, build_buildings};
+pub use pass::Buildings;
+pub use worker::{SceneryLink, SceneryStatus};
+
+#[derive(Debug, thiserror::Error)]
+pub enum SceneryError {
+    #[error("invalid building geometry: {0}")]
+    Invalid(&'static str),
+    #[error("building resource limit: {0}")]
+    Limit(&'static str),
+    #[error("building worker: {0}")]
+    Io(#[from] std::io::Error),
+}
+pub type Result<T> = std::result::Result<T, SceneryError>;
+pub const MAX_TILES: usize = 128;
+pub const MAX_RESIDENT_BYTES: usize = 64 * 1024 * 1024;
+pub const MAX_TILE_TRIANGLES: usize = 131_072;
+pub const MAX_POLYGON_VERTICES: usize = 2048;
+pub const MAX_TILE_FOOTPRINT_VERTICES: usize = 65_536;
+pub const MAX_TOPOLOGY_TESTS: usize = 8_000_000;
+#[cfg(test)]
+mod tests;

@@ -9,7 +9,14 @@ struct MaterialUniform {
     emissive_metallic: vec4f,
     // x: roughness factor, y: normal scale, z: occlusion strength, w: alpha cutoff
     roughness_normal_occ_cutoff: vec4f,
-    // x: alpha_mode (0 = opaque, 1 = mask, 2 = blend), yzw: reserved
+    // xy: UV offset, zw: UV scale (default [0.0, 0.0, 1.0, 1.0])
+    uv_remap: vec4f,
+    // xy: UV clamp min [u0, v0], zw: UV clamp max [u1, v1] (default [0.0, 0.0, 1.0, 1.0])
+    uv_clamp_rect: vec4f,
+    // x: alpha_mode (0 = opaque, 1 = mask, 2 = blend),
+    // y: double_sided,
+    // z: is_panel_atlas (1 = live cockpit panel atlas in Rgba8Unorm),
+    // w: bitcast<u32>(panel_backlight)
     flags: vec4u,
 }
 
@@ -68,9 +75,24 @@ fn vs_main(vertex: Vertex) -> Varyings {
     return out;
 }
 
+fn srgb_to_linear(c: vec3f) -> vec3f {
+    let cutoff = c <= vec3f(0.04045);
+    let low = c / 12.92;
+    let high = pow((c + vec3f(0.055)) / 1.055, vec3f(2.4));
+    return select(high, low, cutoff);
+}
+
 @fragment
 fn fs_main(in: Varyings, @builtin(front_facing) front_facing: bool) -> GBuffer {
-    let tex_color = textureSample(base_color_tex, mat_sampler, in.uv);
+    let is_panel_atlas = material.flags.z != 0u;
+    let mapped_uv = in.uv * material.uv_remap.zw + material.uv_remap.xy;
+    let clamped_uv = clamp(mapped_uv, material.uv_clamp_rect.xy, material.uv_clamp_rect.zw);
+    let sample_uv = select(in.uv, clamped_uv, vec2<bool>(is_panel_atlas, is_panel_atlas));
+
+    var tex_color = textureSample(base_color_tex, mat_sampler, sample_uv);
+    if (is_panel_atlas) {
+        tex_color = vec4f(srgb_to_linear(tex_color.rgb), tex_color.a);
+    }
     let base_color = material.base_color_factor * tex_color;
     let alpha_mode = material.flags.x;
     let alpha_cutoff = material.roughness_normal_occ_cutoff.w;
@@ -79,11 +101,11 @@ fn fs_main(in: Varyings, @builtin(front_facing) front_facing: bool) -> GBuffer {
         discard;
     }
 
-    let mr_sample = textureSample(mr_tex, mat_sampler, in.uv);
+    let mr_sample = textureSample(mr_tex, mat_sampler, sample_uv);
     let metallic = clamp(material.emissive_metallic.w * mr_sample.b, 0.0, 1.0);
     let roughness = clamp(material.roughness_normal_occ_cutoff.x * mr_sample.g, 0.04, 1.0);
 
-    let occ_sample = textureSample(occlusion_tex, mat_sampler, in.uv).r;
+    let occ_sample = textureSample(occlusion_tex, mat_sampler, sample_uv).r;
     let occ_strength = material.roughness_normal_occ_cutoff.z;
     let occlusion = clamp(mix(1.0, occ_sample, occ_strength), 0.0, 1.0);
 
@@ -99,7 +121,7 @@ fn fs_main(in: Varyings, @builtin(front_facing) front_facing: bool) -> GBuffer {
         if (t_len > 1e-5) {
             let t = t_raw / t_len;
             let b = cross(n, t) * in.tangent_sign;
-            let n_sample = textureSample(normal_tex, mat_sampler, in.uv).xyz * 2.0 - 1.0;
+            let n_sample = textureSample(normal_tex, mat_sampler, sample_uv).xyz * 2.0 - 1.0;
             let n_ts = vec3f(n_sample.xy * normal_scale, max(n_sample.z, 1e-3));
             ecef_normal = normalize(t * n_ts.x + b * n_ts.y + n * n_ts.z);
         }
@@ -125,6 +147,12 @@ fn fs_main(in: Varyings, @builtin(front_facing) front_facing: bool) -> GBuffer {
 
     // Add scaled emissive contribution for navigation, beacon, and landing lamps.
     final_albedo = clamp(final_albedo + material.emissive_metallic.xyz * 0.12, vec3f(0.0), vec3f(1.0));
+
+    // Optional cockpit instrument panel night backlighting hook (0.0 by default).
+    let panel_backlight = max(bitcast<f32>(material.flags.w), 0.0);
+    if (is_panel_atlas && panel_backlight > 0.0) {
+        final_albedo = clamp(final_albedo + base_color.rgb * panel_backlight, vec3f(0.0), vec3f(1.0));
+    }
 
     var out: GBuffer;
     out.albedo = vec4f(final_albedo, occlusion);

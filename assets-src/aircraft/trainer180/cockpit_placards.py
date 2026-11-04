@@ -461,8 +461,20 @@ def make_mapped_subrect_material(
     return mat
 
 
-def load_or_fallback_cockpit_atlas(assets_root: Optional[str], out_dir: Path) -> Optional[bpy.types.Image]:
-    """Load `$VFS_ASSETS_OUT/avionics-captures/cockpit-atlas-2048.png` if present."""
+def generate_panel_atlas_placeholder_image(out_dir: Path) -> bpy.types.Image:
+    """Create a tiny 16x16 unbaked placeholder image (`cockpit_panel_atlas`) for GLB export.
+
+    All 19 `gauge_face_*`, `display_face_*`, and `compass_window_quad` materials reference their
+    exact sub-rectangle of the 2048x2048 live `vello` panel atlas (`COCKPIT_ATLAS_RECTS`) via
+    `KHR_texture_transform` without baking a static 2048x2048 gauge texture into `trainer180_cockpit.glb`.
+    """
+    canvas = PixelCanvas(16, 16, bg_rgb=(17, 20, 24))
+    png_path = out_dir / "cockpit_panel_atlas_placeholder.png"
+    return canvas.save_to_blender_image("cockpit_panel_atlas", png_path)
+
+
+def apply_live_atlas_preview_for_renders(assets_root: Optional[str], out_dir: Path) -> None:
+    """Swap in `$VFS_ASSETS_OUT/avionics-captures/cockpit-atlas-2048.png` after GLB export for offline EEVEE renders."""
     candidates: List[Path] = []
     if assets_root:
         candidates.append(Path(assets_root) / "avionics-captures" / "cockpit-atlas-2048.png")
@@ -471,34 +483,36 @@ def load_or_fallback_cockpit_atlas(assets_root: Optional[str], out_dir: Path) ->
         if cand.is_file():
             img = bpy.data.images.load(str(cand), check_existing=True)
             img.pack()
-            return img
-    return None
+            for mesh_name in COCKPIT_ATLAS_RECTS:
+                mat = bpy.data.materials.get(f"mat_{mesh_name}")
+                if mat and mat.use_nodes and mat.node_tree:
+                    for node in mat.node_tree.nodes:
+                        if node.type == "TEX_IMAGE":
+                            node.image = img
+            return
 
 
 def build_instrument_and_placard_materials(
     assets_root: Optional[str],
     out_dir: Path,
 ) -> Dict[str, bpy.types.Material]:
-    """Build per-instrument/display materials mapped to `cockpit-atlas-2048.png` and per-placard materials."""
+    """Build per-instrument/display materials mapped to `COCKPIT_ATLAS_RECTS` and per-placard materials."""
+    _ = assets_root
     out: Dict[str, bpy.types.Material] = {}
-    atlas_img = load_or_fallback_cockpit_atlas(assets_root, out_dir)
+    atlas_placeholder = generate_panel_atlas_placeholder_image(out_dir)
 
     for mesh_name, rect in COCKPIT_ATLAS_RECTS.items():
         is_display = mesh_name.startswith("display_face_")
-        if atlas_img is not None:
-            out[mesh_name] = make_mapped_subrect_material(
-                mat_name=f"mat_{mesh_name}",
-                image=atlas_img,
-                atlas_w=COCKPIT_ATLAS_SIZE,
-                atlas_h=COCKPIT_ATLAS_SIZE,
-                rect_top_down=rect,
-                roughness=0.16 if is_display else 0.22,
-                metallic=0.0,
-                emission_strength=0.75 if is_display else 0.28,
-            )
-        else:
-            base_hex = "#0D131A" if is_display else "#111418"
-            out[mesh_name] = make_pbr_material(f"mat_{mesh_name}", base_hex, roughness=0.20, metallic=0.0)
+        out[mesh_name] = make_mapped_subrect_material(
+            mat_name=f"mat_{mesh_name}",
+            image=atlas_placeholder,
+            atlas_w=COCKPIT_ATLAS_SIZE,
+            atlas_h=COCKPIT_ATLAS_SIZE,
+            rect_top_down=rect,
+            roughness=0.16 if is_display else 0.22,
+            metallic=0.0,
+            emission_strength=0.0,
+        )
 
     placard_img = generate_cockpit_placards_image(out_dir)
     for plac_key, prect in PLACARD_RECTS.items():

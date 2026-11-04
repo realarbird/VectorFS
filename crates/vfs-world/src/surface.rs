@@ -90,6 +90,10 @@ impl SurfaceSnapshot {
     pub fn tiles(&self) -> &BTreeMap<TileKey, Arc<TerrainTile>> {
         &self.tiles
     }
+    /// Identity of the immutable geoid used by visual meshes to invalidate their placement.
+    pub fn geoid_hash(&self) -> &str {
+        self.geoid.content_hash()
+    }
     pub fn patch_hash(&self) -> &str {
         &self.patch_hash
     }
