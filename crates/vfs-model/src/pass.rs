@@ -39,6 +39,17 @@ impl Default for ModelController {
     }
 }
 
+#[cfg(test)]
+#[derive(Clone)]
+struct RetirementHook(Arc<dyn Fn() + Send + Sync>);
+
+#[cfg(test)]
+impl std::fmt::Debug for RetirementHook {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("RetirementHook(..)")
+    }
+}
+
 #[derive(Debug, Default)]
 struct ModelState {
     pose: BodyTransform,
@@ -48,6 +59,9 @@ struct ModelState {
     queued_request: Option<(u64, PathBuf)>,
     pending_upload: Option<(u64, Arc<GlbAsset>)>,
     worker_running: bool,
+    worker_id: u64,
+    #[cfg(test)]
+    retirement_hook: Option<RetirementHook>,
 }
 
 fn lock_state(mutex: &Mutex<ModelState>) -> MutexGuard<'_, ModelState> {
@@ -56,14 +70,46 @@ fn lock_state(mutex: &Mutex<ModelState>) -> MutexGuard<'_, ModelState> {
 
 struct WorkerGuard {
     inner: Arc<(Mutex<ModelState>, Condvar)>,
+    worker_id: u64,
+    active: bool,
 }
 
 impl Drop for WorkerGuard {
     fn drop(&mut self) {
+        if !self.active {
+            return;
+        }
         let (mutex, cvar) = &*self.inner;
-        let mut guard = lock_state(mutex);
-        guard.worker_running = false;
-        cvar.notify_all();
+        let respawn_id = {
+            let mut guard = lock_state(mutex);
+            if guard.worker_id != self.worker_id {
+                return;
+            }
+            if guard.queued_request.is_some() {
+                guard.worker_id = guard.worker_id.wrapping_add(1);
+                Some(guard.worker_id)
+            } else {
+                guard.worker_running = false;
+                cvar.notify_all();
+                None
+            }
+        };
+        if let Some(next_id) = respawn_id {
+            let inner = self.inner.clone();
+            if let Err(error) = std::thread::Builder::new()
+                .name("vfs-model-loader".to_owned())
+                .spawn(move || run_decode_worker(inner, next_id))
+            {
+                let mut guard = lock_state(mutex);
+                if guard.worker_id == next_id {
+                    guard.worker_running = false;
+                    guard.queued_request = None;
+                    guard.status =
+                        ModelStatus::Failed(format!("failed to spawn model loader thread: {error}"));
+                    cvar.notify_all();
+                }
+            }
+        }
     }
 }
 
@@ -112,7 +158,7 @@ impl ModelController {
     /// At most one decode worker runs at a time; a newer request supersedes any older queued or
     /// decoded-but-unuploaded result.
     pub fn load(&self, path: PathBuf) {
-        let should_spawn = {
+        let maybe_worker_id = {
             let mut guard = lock_state(&self.inner.0);
             guard.generation = guard.generation.wrapping_add(1);
             let generation = guard.generation;
@@ -120,25 +166,29 @@ impl ModelController {
             guard.pending_upload = None;
             guard.queued_request = Some((generation, path));
             if guard.worker_running {
-                false
+                None
             } else {
                 guard.worker_running = true;
-                true
+                guard.worker_id = guard.worker_id.wrapping_add(1);
+                Some(guard.worker_id)
             }
         };
 
-        if should_spawn {
+        if let Some(worker_id) = maybe_worker_id {
             let inner = self.inner.clone();
             let spawn_result = std::thread::Builder::new()
                 .name("vfs-model-loader".to_owned())
-                .spawn(move || run_decode_worker(inner));
+                .spawn(move || run_decode_worker(inner, worker_id));
             if let Err(error) = spawn_result {
                 let (mutex, cvar) = &*self.inner;
                 let mut guard = lock_state(mutex);
-                guard.worker_running = false;
-                guard.queued_request = None;
-                guard.status = ModelStatus::Failed(format!("failed to spawn model loader thread: {error}"));
-                cvar.notify_all();
+                if guard.worker_id == worker_id {
+                    guard.worker_running = false;
+                    guard.queued_request = None;
+                    guard.status =
+                        ModelStatus::Failed(format!("failed to spawn model loader thread: {error}"));
+                    cvar.notify_all();
+                }
             }
         }
     }
@@ -160,6 +210,11 @@ impl ModelController {
     }
 
     #[cfg(test)]
+    pub(crate) fn set_retirement_hook(&self, hook: impl Fn() + Send + Sync + 'static) {
+        lock_state(&self.inner.0).retirement_hook = Some(RetirementHook(Arc::new(hook)));
+    }
+
+    #[cfg(test)]
     pub(crate) fn wait_for_worker(&self) {
         let (mutex, cvar) = &*self.inner;
         let mut guard = lock_state(mutex);
@@ -169,11 +224,25 @@ impl ModelController {
     }
 }
 
-fn run_decode_worker(inner: Arc<(Mutex<ModelState>, Condvar)>) {
-    let _worker_guard = WorkerGuard { inner: inner.clone() };
+fn run_decode_worker(inner: Arc<(Mutex<ModelState>, Condvar)>, worker_id: u64) {
+    let mut worker_guard = WorkerGuard { inner: inner.clone(), worker_id, active: true };
     let (mutex, cvar) = &*inner;
     loop {
-        let Some((generation, path)) = lock_state(mutex).queued_request.take() else {
+        let next_request = {
+            let mut guard = lock_state(mutex);
+            match guard.queued_request.take() {
+                Some(request) => Some(request),
+                None => {
+                    if guard.worker_id == worker_id {
+                        guard.worker_running = false;
+                    }
+                    worker_guard.active = false;
+                    cvar.notify_all();
+                    None
+                }
+            }
+        };
+        let Some((generation, path)) = next_request else {
             break;
         };
 
@@ -192,6 +261,11 @@ fn run_decode_worker(inner: Arc<(Mutex<ModelState>, Condvar)>) {
             }
         }
         cvar.notify_all();
+    }
+
+    #[cfg(test)]
+    if let Some(hook) = { lock_state(mutex).retirement_hook.take() } {
+        hook.0();
     }
 }
 

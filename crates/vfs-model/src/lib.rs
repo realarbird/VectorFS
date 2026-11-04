@@ -723,6 +723,52 @@ mod tests {
     }
 
     #[test]
+    fn worker_retirement_window_does_not_strand_concurrent_load() {
+        use std::sync::Barrier;
+
+        let temp_dir = std::env::temp_dir().join(format!("vfs-model-retire-{}", std::process::id()));
+        std::fs::create_dir_all(&temp_dir).expect("create retirement test dir");
+
+        let first_path = temp_dir.join("first.glb");
+        let second_path = temp_dir.join("second.glb");
+        let glb_bytes = build_synthetic_glb(r#"{"name": "mat_default"}"#);
+        std::fs::write(&first_path, &glb_bytes).expect("write first.glb");
+        std::fs::write(&second_path, &glb_bytes).expect("write second.glb");
+
+        let controller = ModelController::default();
+        let entered_retirement = Arc::new(Barrier::new(2));
+        let release_retirement = Arc::new(Barrier::new(2));
+        {
+            let entered = entered_retirement.clone();
+            let release = release_retirement.clone();
+            controller.set_retirement_hook(move || {
+                entered.wait();
+                release.wait();
+            });
+        }
+
+        controller.load(first_path);
+        // Park Worker 1 in the exact window after exiting the decode loop (observing an empty queue)
+        // and before WorkerGuard::drop runs at the end of run_decode_worker.
+        entered_retirement.wait();
+
+        // Enqueue a second load while Worker 1 is parked before WorkerGuard::drop, then release Worker 1
+        // so its WorkerGuard::drop executes after the second load has been queued/spawned.
+        controller.load(second_path.clone());
+        release_retirement.wait();
+
+        controller.wait_for_worker();
+        assert_eq!(controller.status(), ModelStatus::Loading(second_path));
+        let (generation, pending_asset) = controller
+            .take_pending_upload()
+            .expect("second load queued during worker retirement must complete");
+        assert_eq!(generation, 2);
+        assert_eq!(pending_asset.name, "second.glb");
+
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
     fn runtime_aircraft_model_swap_preserves_pose_joints_and_recovers_from_failures() {
         let (Some(exterior_path), Some(cockpit_path)) =
             (resolve_trainer180_glb(), resolve_trainer180_cockpit_glb())
