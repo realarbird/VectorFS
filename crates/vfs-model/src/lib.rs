@@ -2,6 +2,7 @@
 //! and deferred G-buffer [`vfs_render::GeometryPass`] implementation.
 
 pub mod glb;
+pub mod interaction;
 pub mod joints;
 pub mod pass;
 
@@ -9,6 +10,7 @@ pub use glb::{
     AlphaMode, DecodedImage, GlbAsset, MAX_GLB_BYTES, ModelError, ModelMaterial, ModelMesh, ModelNode,
     ModelPrimitive, ModelVertex, NodeJoint,
 };
+pub use interaction::{Interaction, InteractionMap, Pick, Ray, TRAINER180_INTERACTION_MAP};
 pub use joints::{
     BODY_TO_MODEL_DMAT3, BodyTransform, JointKind, JointName, JointValues, MODEL_TO_BODY_DMAT3,
 };

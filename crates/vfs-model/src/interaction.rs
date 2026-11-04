@@ -1,0 +1,313 @@
+//! Cockpit controls: the interaction map keyed by glTF node name, and picking a control with a ray.
+
+use std::collections::BTreeMap;
+
+use glam::Vec3;
+use serde::Deserialize;
+
+use crate::glb::GlbAsset;
+use crate::joints::JointValues;
+
+/// The Trainer 180's interaction map, as authored next to its Blender build script.
+pub const TRAINER180_INTERACTION_MAP: &str =
+    include_str!("../../../assets-src/aircraft/trainer180/interaction_map.toml");
+
+/// How one cockpit control moves and what it drives. Fields the picker and input code do not use
+/// yet (detents, steps, sounds and the like) stay in the file and are ignored here.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct Interaction {
+    pub label: String,
+    /// Where in the cockpit it is, such as `flight`, `engine` or `radio`.
+    pub zone: String,
+    /// Which part of the simulation owns its value: `controls`, `autopilot`, `sim_system`,
+    /// `avionics` or `visual_only`.
+    pub domain: String,
+    /// The value it drives, such as `controls.elevator`.
+    pub channel: String,
+    pub value_type: String,
+    pub unit: String,
+    /// `rotate` or `translate`, about or along `axis` in the node's parent frame.
+    pub motion: String,
+    pub axis: [f32; 3],
+    /// How the mouse works it, such as `click_toggle`, `wheel_or_drag` or `yoke_2d`.
+    pub gesture: String,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct InteractionMap {
+    pub schema_version: u32,
+    pub aircraft_id: String,
+    pub nodes: BTreeMap<String, Interaction>,
+}
+
+impl InteractionMap {
+    pub fn parse(text: &str) -> Result<Self, toml::de::Error> {
+        toml::from_str(text)
+    }
+
+    pub fn trainer180() -> Self {
+        Self::parse(TRAINER180_INTERACTION_MAP)
+            .unwrap_or_else(|error| panic!("the Trainer 180 interaction map must parse: {error}"))
+    }
+
+    /// The control `ray` first meets on `asset` posed by `joints`, with its interaction.
+    pub fn pick(&self, asset: &GlbAsset, joints: &JointValues, ray: Ray) -> Option<(Pick, &Interaction)> {
+        let pick = asset.pick(joints, ray, |name| self.nodes.contains_key(name))?;
+        let interaction = &self.nodes[&asset.nodes[pick.node].name];
+        Some((pick, interaction))
+    }
+}
+
+/// A ray in model space (`+X` forward, `+Y` up, `+Z` right). `direction` need not be unit length.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Ray {
+    pub origin: Vec3,
+    pub direction: Vec3,
+}
+
+/// Where a ray met an interactive control.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pick {
+    /// The interactive node, which may be an ancestor of the node whose triangle was hit.
+    pub node: usize,
+    /// Distance along the ray in units of `direction`'s length.
+    pub distance: f32,
+    pub point: Vec3,
+}
+
+impl GlbAsset {
+    /// The interactive node `ray` first meets with the model posed by `joints`. The nearest
+    /// triangle hit wins whatever node it belongs to, so a control behind a panel is not picked.
+    /// That node, then each ancestor in turn, is offered to `interactive` by name; the first it
+    /// accepts is picked, and a hit with no interactive ancestor picks nothing. Both faces count.
+    pub fn pick(&self, joints: &JointValues, ray: Ray, interactive: impl Fn(&str) -> bool) -> Option<Pick> {
+        if !(ray.origin.is_finite() && ray.direction.is_finite()) || ray.direction.length_squared() == 0.0 {
+            return None;
+        }
+        let matrices = self.evaluate_node_matrices(joints);
+        let mut nearest: Option<(usize, f32)> = None;
+        for (index, node) in self.nodes.iter().enumerate() {
+            let Some(mesh) = node.mesh_index.and_then(|mesh| self.meshes.get(mesh)) else { continue };
+            for primitive in &mesh.primitives {
+                let corner = |i: u32| {
+                    primitive
+                        .vertices
+                        .get(i as usize)
+                        .map(|v| matrices[index].transform_point3(Vec3::from(v.position)))
+                };
+                for &[i, j, k] in primitive.indices.as_chunks::<3>().0 {
+                    let (Some(a), Some(b), Some(c)) = (corner(i), corner(j), corner(k)) else {
+                        continue;
+                    };
+                    if let Some(t) = hit(ray, [a, b, c])
+                        && nearest.is_none_or(|(_, best)| t < best)
+                    {
+                        nearest = Some((index, t));
+                    }
+                }
+            }
+        }
+        let (hit_node, distance) = nearest?;
+        let node = std::iter::successors(Some(hit_node), |&n| self.nodes[n].parent)
+            .find(|&n| interactive(&self.nodes[n].name))?;
+        Some(Pick { node, distance, point: ray.origin + ray.direction * distance })
+    }
+}
+
+/// Möller–Trumbore: the ray parameter where it crosses the triangle, either face, if ahead.
+fn hit(ray: Ray, [a, b, c]: [Vec3; 3]) -> Option<f32> {
+    let (ab, ac) = (b - a, c - a);
+    let p = ray.direction.cross(ac);
+    let det = ab.dot(p);
+    if det.abs() <= f32::EPSILON * ab.length() * ac.length() * ray.direction.length() {
+        return None;
+    }
+    let to_origin = ray.origin - a;
+    let u = to_origin.dot(p) / det;
+    if !(0.0..=1.0).contains(&u) {
+        return None;
+    }
+    let q = to_origin.cross(ab);
+    let v = ray.direction.dot(q) / det;
+    if v < 0.0 || u + v > 1.0 {
+        return None;
+    }
+    let t = ac.dot(q) / det;
+    (t > 0.0).then_some(t)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A binary glTF whose nodes each place one shared quad (0.2 m square in the YZ plane, facing
+    /// -X) at `translation`, or hold children. `(name, translation, mesh, children)`.
+    fn quads(nodes: &[(&str, [f32; 3], bool, &[usize])], roots: &[usize]) -> GlbAsset {
+        let mut bin = Vec::new();
+        for p in [[0.0_f32, -0.1, -0.1], [0.0, -0.1, 0.1], [0.0, 0.1, 0.1], [0.0, 0.1, -0.1]] {
+            p.iter().for_each(|c| bin.extend_from_slice(&c.to_le_bytes()));
+        }
+        for i in [0_u32, 1, 2, 0, 2, 3] {
+            bin.extend_from_slice(&i.to_le_bytes());
+        }
+        let nodes: Vec<String> = nodes
+            .iter()
+            .map(|(name, [x, y, z], mesh, children)| {
+                let mut node = format!(r#"{{"name":"{name}","translation":[{x},{y},{z}]"#);
+                if *mesh {
+                    node += r#","mesh":0"#;
+                }
+                if !children.is_empty() {
+                    node += &format!(r#","children":{children:?}"#);
+                }
+                node + "}"
+            })
+            .collect();
+        let json = format!(
+            r#"{{"asset":{{"version":"2.0"}},"buffers":[{{"byteLength":72}}],
+            "bufferViews":[{{"buffer":0,"byteOffset":0,"byteLength":48}},{{"buffer":0,"byteOffset":48,"byteLength":24}}],
+            "accessors":[{{"bufferView":0,"componentType":5126,"count":4,"type":"VEC3","min":[0,-0.1,-0.1],"max":[0,0.1,0.1]}},
+                {{"bufferView":1,"componentType":5125,"count":6,"type":"SCALAR"}}],
+            "meshes":[{{"name":"quad","primitives":[{{"attributes":{{"POSITION":0}},"indices":1}}]}}],
+            "nodes":[{}],"scenes":[{{"nodes":{roots:?}}}],"scene":0}}"#,
+            nodes.join(",")
+        );
+        let mut json = json.into_bytes();
+        json.resize(json.len().next_multiple_of(4), b' ');
+        let total = 12 + 8 + json.len() + 8 + bin.len();
+        let mut glb = Vec::with_capacity(total);
+        for word in [0x4654_6C67_u32, 2, total as u32, json.len() as u32, 0x4E4F_534A] {
+            glb.extend_from_slice(&word.to_le_bytes());
+        }
+        glb.extend_from_slice(&json);
+        for word in [bin.len() as u32, 0x004E_4942] {
+            glb.extend_from_slice(&word.to_le_bytes());
+        }
+        glb.extend_from_slice(&bin);
+        GlbAsset::from_slice(&glb).unwrap()
+    }
+
+    fn panel() -> GlbAsset {
+        quads(
+            &[
+                ("near_switch", [0.5, 0.0, 0.0], true, &[]),
+                ("far_switch", [1.0, 0.0, 0.0], true, &[]),
+                ("knob_pivot", [0.8, 0.5, 0.0], false, &[3]),
+                ("knob_cap", [0.0, 0.0, 0.0], true, &[]),
+                ("far_lever", [1.0, 0.0, 0.6], true, &[]),
+                ("glareshield", [0.3, 0.0, 0.6], true, &[]),
+            ],
+            &[0, 1, 2, 4, 5],
+        )
+    }
+
+    fn controls(name: &str) -> bool {
+        ["near_switch", "far_switch", "knob_pivot", "far_lever"].contains(&name)
+    }
+
+    fn pick(asset: &GlbAsset, origin: [f32; 3], direction: [f32; 3]) -> Option<(String, f32)> {
+        let ray = Ray { origin: Vec3::from(origin), direction: Vec3::from(direction) };
+        let pick = asset.pick(&JointValues::default(), ray, controls)?;
+        assert!((pick.point - (ray.origin + ray.direction * pick.distance)).length() < 1e-6);
+        // Distances to 1e-5, so f32 rounding of the node transforms does not matter.
+        Some((asset.nodes[pick.node].name.clone(), (pick.distance * 1e5).round() / 1e5))
+    }
+
+    #[test]
+    fn a_ray_picks_the_nearer_of_two_controls_and_resolves_a_mesh_to_its_control() {
+        let asset = panel();
+        assert_eq!(pick(&asset, [0.0, 0.0, 0.0], [1.0, 0.0, 0.0]), Some(("near_switch".into(), 0.5)));
+        assert_eq!(pick(&asset, [0.7, 0.0, 0.0], [1.0, 0.0, 0.0]), Some(("far_switch".into(), 0.3)));
+        assert_eq!(pick(&asset, [0.7, 0.0, 0.0], [2.0, 0.0, 0.0]), Some(("far_switch".into(), 0.15)));
+        // The cap is a mesh on a child node; the pivot above it is the control.
+        assert_eq!(pick(&asset, [0.0, 0.55, 0.05], [1.0, 0.0, 0.0]), Some(("knob_pivot".into(), 0.8)));
+    }
+
+    #[test]
+    fn a_ray_between_behind_or_through_something_else_picks_nothing() {
+        let asset = panel();
+        assert_eq!(
+            pick(&asset, [0.0, 0.25, 0.0], [1.0, 0.0, 0.0]),
+            None,
+            "between the switches and the knob"
+        );
+        assert_eq!(pick(&asset, [0.0, 0.0, 0.0], [-1.0, 0.0, 0.0]), None, "the controls are behind");
+        assert_eq!(pick(&asset, [0.0, 0.0, 0.6], [1.0, 0.0, 0.0]), None, "the glareshield hides the lever");
+        assert_eq!(pick(&asset, [0.5, 0.0, 0.6], [1.0, 0.0, 0.0]), Some(("far_lever".into(), 0.5)));
+        assert_eq!(pick(&asset, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]), None, "no direction");
+    }
+
+    #[test]
+    fn the_trainer180_map_parses_and_every_control_is_in_the_built_cockpit() {
+        let map = InteractionMap::trainer180();
+        assert_eq!((map.schema_version, map.aircraft_id.as_str()), (1, "vfs-trainer-180"));
+        assert_eq!(map.nodes.len(), 97);
+        for (name, control) in &map.nodes {
+            assert!(["rotate", "translate"].contains(&control.motion.as_str()), "{name}: {}", control.motion);
+            assert!((Vec3::from(control.axis).length() - 1.0).abs() < 1e-4, "{name} axis {:?}", control.axis);
+        }
+        let Some(path) = cockpit() else {
+            eprintln!("Skipping the cockpit check: trainer180_cockpit.glb is not built");
+            return;
+        };
+        let asset = GlbAsset::load_from_path(&path).unwrap();
+        let missing: Vec<_> =
+            map.nodes.keys().filter(|name| !asset.nodes.iter().any(|node| &node.name == *name)).collect();
+        assert!(missing.is_empty(), "controls missing from the cockpit: {missing:?}");
+    }
+
+    #[test]
+    fn from_the_pilots_eye_rays_at_controls_pick_controls() {
+        let Some(path) = cockpit() else {
+            eprintln!("Skipping cockpit picking: trainer180_cockpit.glb is not built");
+            return;
+        };
+        let (map, asset) = (InteractionMap::trainer180(), GlbAsset::load_from_path(&path).unwrap());
+        let joints = JointValues::default();
+        let matrices = asset.evaluate_node_matrices(&joints);
+        let eye = Vec3::new(0.04, 0.54, -0.25);
+        let (mut aimed, mut itself, mut other) = (0, 0, 0);
+        for (index, node) in asset.nodes.iter().enumerate() {
+            if !map.nodes.contains_key(&node.name) {
+                continue;
+            }
+            // Aim at the centre of the control's own triangles, wherever in its subtree they are.
+            let mut sum = Vec3::ZERO;
+            let mut count = 0.0;
+            let mut stack = vec![index];
+            while let Some(n) = stack.pop() {
+                if let Some(mesh) = asset.nodes[n].mesh_index.and_then(|m| asset.meshes.get(m)) {
+                    for vertex in mesh.primitives.iter().flat_map(|p| &p.vertices) {
+                        sum += matrices[n].transform_point3(Vec3::from(vertex.position));
+                        count += 1.0;
+                    }
+                }
+                stack.extend(
+                    asset.nodes[n]
+                        .children
+                        .iter()
+                        .filter(|&&c| !map.nodes.contains_key(&asset.nodes[c].name)),
+                );
+            }
+            if count == 0.0 {
+                continue;
+            }
+            aimed += 1;
+            match map.pick(&asset, &joints, Ray { origin: eye, direction: sum / count - eye }) {
+                Some((pick, _)) if pick.node == index => itself += 1,
+                Some(_) => other += 1,
+                None => {}
+            }
+        }
+        eprintln!(
+            "cockpit picking: {aimed} controls aimed at, {itself} picked themselves, {other} another control"
+        );
+        assert!(aimed > 80, "only {aimed} controls have triangles");
+        assert!(itself * 2 > aimed, "only {itself} of {aimed} controls were picked when aimed at");
+    }
+
+    fn cockpit() -> Option<std::path::PathBuf> {
+        let dir = std::env::var_os("VFS_ASSETS_OUT").map(std::path::PathBuf::from)?;
+        Some(dir.join("trainer180").join("trainer180_cockpit.glb")).filter(|path| path.is_file())
+    }
+}
