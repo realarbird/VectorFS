@@ -1,7 +1,7 @@
 //! GPU uploader and [`vfs_render::GeometryPass`] implementation for articulated glTF 2.0 aircraft models.
 
-use std::path::Path;
-use std::sync::{Arc, RwLock};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat3, Mat4};
@@ -12,54 +12,260 @@ use crate::joints::{BodyTransform, JointName, JointValues};
 
 const MODEL_WGSL: &str = include_str!("shaders/model.wgsl");
 
-/// Thread-safe handle for updating an [`AircraftModelPass`]'s pose and 16 [`JointName`] values
-/// each frame after the pass has been registered with [`vfs_render::Renderer::add_pass`].
-#[derive(Debug, Clone, Default)]
-pub struct ModelController {
-    inner: Arc<RwLock<ModelState>>,
+/// Lifecycle state of a runtime aircraft `.glb` load triggered via [`ModelController::load`].
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum ModelStatus {
+    #[default]
+    Idle,
+    Loading(PathBuf),
+    Ready {
+        name: String,
+        triangles: usize,
+        missing_joints: Vec<JointName>,
+    },
+    Failed(String),
 }
 
-#[derive(Debug, Clone, Default)]
+/// Thread-safe handle for updating an [`AircraftModelPass`]'s pose, 16 [`JointName`] values,
+/// and runtime `.glb` model from outside the render pass.
+#[derive(Debug, Clone)]
+pub struct ModelController {
+    inner: Arc<(Mutex<ModelState>, Condvar)>,
+}
+
+impl Default for ModelController {
+    fn default() -> Self {
+        Self::new(BodyTransform::default(), JointValues::default())
+    }
+}
+
+#[cfg(test)]
+#[derive(Clone)]
+struct RetirementHook(Arc<dyn Fn() + Send + Sync>);
+
+#[cfg(test)]
+impl std::fmt::Debug for RetirementHook {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("RetirementHook(..)")
+    }
+}
+
+#[derive(Debug, Default)]
 struct ModelState {
     pose: BodyTransform,
     joints: JointValues,
+    status: ModelStatus,
+    generation: u64,
+    queued_request: Option<(u64, PathBuf)>,
+    pending_upload: Option<(u64, Arc<GlbAsset>)>,
+    worker_running: bool,
+    worker_id: u64,
+    #[cfg(test)]
+    retirement_hook: Option<RetirementHook>,
+}
+
+fn lock_state(mutex: &Mutex<ModelState>) -> MutexGuard<'_, ModelState> {
+    mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+struct WorkerGuard {
+    inner: Arc<(Mutex<ModelState>, Condvar)>,
+    worker_id: u64,
+    active: bool,
+}
+
+impl Drop for WorkerGuard {
+    fn drop(&mut self) {
+        if !self.active {
+            return;
+        }
+        let (mutex, cvar) = &*self.inner;
+        let respawn_id = {
+            let mut guard = lock_state(mutex);
+            if guard.worker_id != self.worker_id {
+                return;
+            }
+            if guard.queued_request.is_some() {
+                guard.worker_id = guard.worker_id.wrapping_add(1);
+                Some(guard.worker_id)
+            } else {
+                guard.worker_running = false;
+                cvar.notify_all();
+                None
+            }
+        };
+        if let Some(next_id) = respawn_id {
+            let inner = self.inner.clone();
+            if let Err(error) = std::thread::Builder::new()
+                .name("vfs-model-loader".to_owned())
+                .spawn(move || run_decode_worker(inner, next_id))
+            {
+                let mut guard = lock_state(mutex);
+                if guard.worker_id == next_id {
+                    guard.worker_running = false;
+                    guard.queued_request = None;
+                    guard.status =
+                        ModelStatus::Failed(format!("failed to spawn model loader thread: {error}"));
+                    cvar.notify_all();
+                }
+            }
+        }
+    }
 }
 
 impl ModelController {
     pub fn new(pose: BodyTransform, joints: JointValues) -> Self {
-        Self { inner: Arc::new(RwLock::new(ModelState { pose, joints })) }
+        Self {
+            inner: Arc::new((
+                Mutex::new(ModelState { pose, joints, ..ModelState::default() }),
+                Condvar::new(),
+            )),
+        }
     }
 
     pub fn set_pose(&self, pose: BodyTransform) {
-        if let Ok(mut guard) = self.inner.write() {
-            guard.pose = pose;
-        }
+        lock_state(&self.inner.0).pose = pose;
     }
 
     pub fn pose(&self) -> BodyTransform {
-        self.inner.read().map(|g| g.pose).unwrap_or_default()
+        lock_state(&self.inner.0).pose
     }
 
     pub fn set_joints(&self, joints: JointValues) {
-        if let Ok(mut guard) = self.inner.write() {
-            guard.joints = joints;
-        }
+        lock_state(&self.inner.0).joints = joints;
     }
 
     pub fn set_joint(&self, joint: JointName, value: f32) {
-        if let Ok(mut guard) = self.inner.write() {
-            guard.joints.set(joint, value);
-        }
+        lock_state(&self.inner.0).joints.set(joint, value);
     }
 
     pub fn set_yoke_pitch_offset(&self, meters: f32) {
-        if let Ok(mut guard) = self.inner.write() {
-            guard.joints.set_yoke_pitch_offset(meters);
-        }
+        lock_state(&self.inner.0).joints.set_yoke_pitch_offset(meters);
     }
 
     pub fn joints(&self) -> JointValues {
-        self.inner.read().map(|g| g.joints.clone()).unwrap_or_default()
+        lock_state(&self.inner.0).joints.clone()
+    }
+
+    /// Returns the current [`ModelStatus`] of the most recent [`Self::load`] request.
+    pub fn status(&self) -> ModelStatus {
+        lock_state(&self.inner.0).status.clone()
+    }
+
+    /// Queues `path` to be decoded on a background worker thread and swapped into
+    /// [`AircraftModelPass`] on the next [`AircraftModelPass::prepare`] call.
+    ///
+    /// At most one decode worker runs at a time; a newer request supersedes any older queued or
+    /// decoded-but-unuploaded result.
+    pub fn load(&self, path: PathBuf) {
+        let maybe_worker_id = {
+            let mut guard = lock_state(&self.inner.0);
+            guard.generation = guard.generation.wrapping_add(1);
+            let generation = guard.generation;
+            guard.status = ModelStatus::Loading(path.clone());
+            guard.pending_upload = None;
+            guard.queued_request = Some((generation, path));
+            if guard.worker_running {
+                None
+            } else {
+                guard.worker_running = true;
+                guard.worker_id = guard.worker_id.wrapping_add(1);
+                Some(guard.worker_id)
+            }
+        };
+
+        if let Some(worker_id) = maybe_worker_id {
+            let inner = self.inner.clone();
+            let spawn_result = std::thread::Builder::new()
+                .name("vfs-model-loader".to_owned())
+                .spawn(move || run_decode_worker(inner, worker_id));
+            if let Err(error) = spawn_result {
+                let (mutex, cvar) = &*self.inner;
+                let mut guard = lock_state(mutex);
+                if guard.worker_id == worker_id {
+                    guard.worker_running = false;
+                    guard.queued_request = None;
+                    guard.status =
+                        ModelStatus::Failed(format!("failed to spawn model loader thread: {error}"));
+                    cvar.notify_all();
+                }
+            }
+        }
+    }
+
+    pub(crate) fn take_pending_upload(&self) -> Option<(u64, Arc<GlbAsset>)> {
+        lock_state(&self.inner.0).pending_upload.take()
+    }
+
+    pub(crate) fn finish_upload(&self, generation: u64, status: ModelStatus) -> bool {
+        let (mutex, cvar) = &*self.inner;
+        let mut guard = lock_state(mutex);
+        if guard.generation == generation {
+            guard.status = status;
+            cvar.notify_all();
+            true
+        } else {
+            false
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_retirement_hook(&self, hook: impl Fn() + Send + Sync + 'static) {
+        lock_state(&self.inner.0).retirement_hook = Some(RetirementHook(Arc::new(hook)));
+    }
+
+    #[cfg(test)]
+    pub(crate) fn wait_for_worker(&self) {
+        let (mutex, cvar) = &*self.inner;
+        let mut guard = lock_state(mutex);
+        while guard.worker_running || guard.queued_request.is_some() {
+            guard = cvar.wait(guard).unwrap_or_else(|poisoned| poisoned.into_inner());
+        }
+    }
+}
+
+fn run_decode_worker(inner: Arc<(Mutex<ModelState>, Condvar)>, worker_id: u64) {
+    let mut worker_guard = WorkerGuard { inner: inner.clone(), worker_id, active: true };
+    let (mutex, cvar) = &*inner;
+    loop {
+        let next_request = {
+            let mut guard = lock_state(mutex);
+            match guard.queued_request.take() {
+                Some(request) => Some(request),
+                None => {
+                    if guard.worker_id == worker_id {
+                        guard.worker_running = false;
+                    }
+                    worker_guard.active = false;
+                    cvar.notify_all();
+                    None
+                }
+            }
+        };
+        let Some((generation, path)) = next_request else {
+            break;
+        };
+
+        let decoded = GlbAsset::load_from_path(&path).map(Arc::new);
+
+        let mut guard = lock_state(mutex);
+        if guard.generation == generation {
+            match decoded {
+                Ok(asset) => {
+                    guard.pending_upload = Some((generation, asset));
+                }
+                Err(error) => {
+                    guard.pending_upload = None;
+                    guard.status = ModelStatus::Failed(error.to_string());
+                }
+            }
+        }
+        cvar.notify_all();
+    }
+
+    #[cfg(test)]
+    if let Some(hook) = { lock_state(mutex).retirement_hook.take() } {
+        hook.0();
     }
 }
 
@@ -89,11 +295,244 @@ struct GpuDrawItem {
     index_count: u32,
 }
 
+struct GpuModelResources {
+    material_groups: Vec<wgpu::BindGroup>,
+    draw_uniform_buffer: wgpu::Buffer,
+    draw_bind_group: wgpu::BindGroup,
+    draws: Vec<GpuDrawItem>,
+    upload_scratch: Vec<u8>,
+}
+
+impl GpuModelResources {
+    #[allow(clippy::too_many_arguments)]
+    fn try_build(
+        gpu: &Gpu,
+        material_layout: &wgpu::BindGroupLayout,
+        draw_layout: &wgpu::BindGroupLayout,
+        sampler: &wgpu::Sampler,
+        white_srgb: &wgpu::TextureView,
+        white_linear: &wgpu::TextureView,
+        flat_normal: &wgpu::TextureView,
+        draw_stride: u32,
+        asset: &GlbAsset,
+    ) -> Result<Self, ModelError> {
+        let device = &gpu.device;
+        let limits = device.limits();
+        let max_tex_dim = limits.max_texture_dimension_2d;
+        let max_buf_size = limits.max_buffer_size;
+
+        for img in &asset.images {
+            if img.width == 0 || img.height == 0 || img.width > max_tex_dim || img.height > max_tex_dim {
+                return Err(ModelError::TextureTooLarge {
+                    name: img.name.clone(),
+                    width: img.width,
+                    height: img.height,
+                    max_dimension: max_tex_dim,
+                });
+            }
+            let expected_bytes = (img.width as usize)
+                .checked_mul(img.height as usize)
+                .and_then(|px| px.checked_mul(4))
+                .ok_or_else(|| ModelError::InvalidImageDimensions {
+                    name: img.name.clone(),
+                    width: img.width,
+                    height: img.height,
+                })?;
+            if img.rgba8.len() != expected_bytes {
+                return Err(ModelError::InvalidImageDimensions {
+                    name: img.name.clone(),
+                    width: img.width,
+                    height: img.height,
+                });
+            }
+        }
+
+        let fallback_materials = [ModelMaterial::default()];
+        let materials_slice: &[ModelMaterial] =
+            if asset.materials.is_empty() { &fallback_materials } else { &asset.materials };
+
+        let mut draw_count = 0usize;
+        for &node_index in &asset.topological_order {
+            let Some(node) = asset.nodes.get(node_index) else {
+                return Err(ModelError::InvalidNodeHierarchy(node_index));
+            };
+            let Some(mesh_idx) = node.mesh_index else {
+                continue;
+            };
+            let Some(mesh) = asset.meshes.get(mesh_idx) else {
+                continue;
+            };
+            for prim in &mesh.primitives {
+                if prim.indices.is_empty() || prim.vertices.is_empty() {
+                    continue;
+                }
+                if prim.material_index >= materials_slice.len() {
+                    return Err(ModelError::InvalidAccessor(
+                        prim.material_index,
+                        "primitive material index out of bounds",
+                    ));
+                }
+                let v_size = (prim.vertices.len() as u64).saturating_mul(size_of::<ModelVertex>() as u64);
+                if v_size > max_buf_size {
+                    return Err(ModelError::BufferTooLarge {
+                        label: mesh.name.clone(),
+                        size: v_size,
+                        max_size: max_buf_size,
+                    });
+                }
+                let i_size = (prim.indices.len() as u64).saturating_mul(size_of::<u32>() as u64);
+                if i_size > max_buf_size || u32::try_from(prim.indices.len()).is_err() {
+                    return Err(ModelError::BufferTooLarge {
+                        label: mesh.name.clone(),
+                        size: i_size,
+                        max_size: max_buf_size,
+                    });
+                }
+                draw_count += 1;
+            }
+        }
+
+        let capacity = (draw_count.max(1) as u64).saturating_mul(draw_stride as u64);
+        if capacity > max_buf_size || usize::try_from(capacity).is_err() {
+            return Err(ModelError::BufferTooLarge {
+                label: "vfs-model draw uniforms".to_owned(),
+                size: capacity,
+                max_size: max_buf_size,
+            });
+        }
+
+        let mut srgb_views: Vec<Option<wgpu::TextureView>> = (0..asset.images.len()).map(|_| None).collect();
+        let mut linear_views: Vec<Option<wgpu::TextureView>> =
+            (0..asset.images.len()).map(|_| None).collect();
+
+        let material_groups = materials_slice
+            .iter()
+            .map(|mat| {
+                build_material_bind_group(
+                    gpu,
+                    material_layout,
+                    sampler,
+                    mat,
+                    &asset.images,
+                    &mut srgb_views,
+                    &mut linear_views,
+                    white_srgb,
+                    white_linear,
+                    flat_normal,
+                )
+            })
+            .collect();
+
+        let mut draws = Vec::with_capacity(draw_count);
+        for &node_index in &asset.topological_order {
+            let Some(mesh_idx) = asset.nodes[node_index].mesh_index else {
+                continue;
+            };
+            let Some(mesh) = asset.meshes.get(mesh_idx) else {
+                continue;
+            };
+            for prim in &mesh.primitives {
+                if prim.indices.is_empty() || prim.vertices.is_empty() {
+                    continue;
+                }
+                let v_bytes = bytemuck::cast_slice(&prim.vertices);
+                let vertex_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some(&mesh.name),
+                    size: v_bytes.len() as u64,
+                    usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                gpu.queue.write_buffer(&vertex_buffer, 0, v_bytes);
+
+                let i_bytes = bytemuck::cast_slice(&prim.indices);
+                let index_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some(&mesh.name),
+                    size: i_bytes.len() as u64,
+                    usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                gpu.queue.write_buffer(&index_buffer, 0, i_bytes);
+
+                draws.push(GpuDrawItem {
+                    node_index,
+                    material_index: prim.material_index,
+                    vertex_buffer,
+                    index_buffer,
+                    index_count: prim.indices.len() as u32,
+                });
+            }
+        }
+
+        let draw_uniform_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("vfs-model draw uniforms"),
+            size: capacity,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+
+        let draw_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("vfs-model draw group"),
+            layout: draw_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                    buffer: &draw_uniform_buffer,
+                    offset: 0,
+                    size: wgpu::BufferSize::new(size_of::<DrawUniform>() as u64),
+                }),
+            }],
+        });
+
+        Ok(Self {
+            material_groups,
+            draw_uniform_buffer,
+            draw_bind_group,
+            draws,
+            upload_scratch: vec![0u8; capacity as usize],
+        })
+    }
+
+    fn empty(gpu: &Gpu, draw_layout: &wgpu::BindGroupLayout, draw_stride: u32) -> Self {
+        let capacity = u64::from(draw_stride.max(size_of::<DrawUniform>() as u32));
+        let draw_uniform_buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("vfs-model draw uniforms"),
+            size: capacity,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let draw_bind_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("vfs-model draw group"),
+            layout: draw_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                    buffer: &draw_uniform_buffer,
+                    offset: 0,
+                    size: wgpu::BufferSize::new(size_of::<DrawUniform>() as u64),
+                }),
+            }],
+        });
+        Self {
+            material_groups: Vec::new(),
+            draw_uniform_buffer,
+            draw_bind_group,
+            draws: Vec::new(),
+            upload_scratch: vec![0u8; capacity as usize],
+        }
+    }
+}
+
 /// GPU-resident articulated glTF 2.0 aircraft model implementing [`GeometryPass`].
 pub struct AircraftModelPass {
     asset: Arc<GlbAsset>,
     controller: ModelController,
     pipeline: wgpu::RenderPipeline,
+    material_layout: wgpu::BindGroupLayout,
+    draw_layout: wgpu::BindGroupLayout,
+    sampler: wgpu::Sampler,
+    white_srgb: wgpu::TextureView,
+    white_linear: wgpu::TextureView,
+    flat_normal: wgpu::TextureView,
     material_groups: Vec<wgpu::BindGroup>,
     draw_uniform_buffer: wgpu::Buffer,
     draw_bind_group: wgpu::BindGroup,
@@ -112,11 +551,38 @@ impl AircraftModelPass {
         path: impl AsRef<Path>,
     ) -> Result<Self, ModelError> {
         let asset = GlbAsset::load_from_path(path)?;
-        Ok(Self::from_asset(gpu, view_layout, Arc::new(asset)))
+        Self::try_from_asset(gpu, view_layout, Arc::new(asset))
+    }
+
+    /// Uploads a parsed [`GlbAsset`] to the GPU and builds the G-buffer render pipeline, returning
+    /// an error if any texture or buffer exceeds `gpu`'s device limits.
+    pub fn try_from_asset(
+        gpu: &Gpu,
+        view_layout: &wgpu::BindGroupLayout,
+        asset: Arc<GlbAsset>,
+    ) -> Result<Self, ModelError> {
+        let (mut pass, init_err) = Self::build_pass(gpu, view_layout, asset);
+        if let Some(err) = init_err {
+            return Err(err);
+        }
+        let _ = &mut pass;
+        Ok(pass)
     }
 
     /// Uploads a parsed [`GlbAsset`] to the GPU and builds the G-buffer render pipeline.
     pub fn from_asset(gpu: &Gpu, view_layout: &wgpu::BindGroupLayout, asset: Arc<GlbAsset>) -> Self {
+        let (pass, init_err) = Self::build_pass(gpu, view_layout, asset);
+        if let Some(err) = init_err {
+            pass.controller.finish_upload(0, ModelStatus::Failed(err.to_string()));
+        }
+        pass
+    }
+
+    fn build_pass(
+        gpu: &Gpu,
+        view_layout: &wgpu::BindGroupLayout,
+        asset: Arc<GlbAsset>,
+    ) -> (Self, Option<ModelError>) {
         let device = &gpu.device;
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("vfs-model gbuffer shader"),
@@ -236,109 +702,51 @@ impl AircraftModelPass {
             wgpu::TextureFormat::Rgba8Unorm,
         );
 
-        let mut srgb_views: Vec<Option<wgpu::TextureView>> = (0..asset.images.len()).map(|_| None).collect();
-        let mut linear_views: Vec<Option<wgpu::TextureView>> =
-            (0..asset.images.len()).map(|_| None).collect();
-
-        let material_groups = asset
-            .materials
-            .iter()
-            .map(|mat| {
-                build_material_bind_group(
-                    gpu,
-                    &material_layout,
-                    &sampler,
-                    mat,
-                    &asset.images,
-                    &mut srgb_views,
-                    &mut linear_views,
-                    &white_srgb,
-                    &white_linear,
-                    &flat_normal,
-                )
-            })
-            .collect();
-
-        let mut draws = Vec::new();
-        for &node_index in &asset.topological_order {
-            let Some(mesh_idx) = asset.nodes[node_index].mesh_index else {
-                continue;
-            };
-            let mesh = &asset.meshes[mesh_idx];
-            for prim in &mesh.primitives {
-                if prim.indices.is_empty() || prim.vertices.is_empty() {
-                    continue;
-                }
-                let v_bytes = bytemuck::cast_slice(&prim.vertices);
-                let vertex_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-                    label: Some(&mesh.name),
-                    size: v_bytes.len() as u64,
-                    usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-                    mapped_at_creation: false,
-                });
-                gpu.queue.write_buffer(&vertex_buffer, 0, v_bytes);
-
-                let i_bytes = bytemuck::cast_slice(&prim.indices);
-                let index_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-                    label: Some(&mesh.name),
-                    size: i_bytes.len() as u64,
-                    usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
-                    mapped_at_creation: false,
-                });
-                gpu.queue.write_buffer(&index_buffer, 0, i_bytes);
-
-                draws.push(GpuDrawItem {
-                    node_index,
-                    material_index: prim.material_index,
-                    vertex_buffer,
-                    index_buffer,
-                    index_count: prim.indices.len() as u32,
-                });
-            }
-        }
-
         let min_align = device.limits().min_uniform_buffer_offset_alignment.max(1);
         let elem_size = size_of::<DrawUniform>() as u32;
         let draw_stride = elem_size.div_ceil(min_align) * min_align;
-        let capacity = (draws.len().max(1) as u64) * (draw_stride as u64);
 
-        let draw_uniform_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("vfs-model draw uniforms"),
-            size: capacity,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-
-        let draw_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("vfs-model draw group"),
-            layout: &draw_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                    buffer: &draw_uniform_buffer,
-                    offset: 0,
-                    size: wgpu::BufferSize::new(size_of::<DrawUniform>() as u64),
-                }),
-            }],
-        });
-
-        Self {
-            asset,
-            controller: ModelController::default(),
-            pipeline,
-            material_groups,
-            draw_uniform_buffer,
-            draw_bind_group,
+        let (resources, init_err) = match GpuModelResources::try_build(
+            gpu,
+            &material_layout,
+            &draw_layout,
+            &sampler,
+            &white_srgb,
+            &white_linear,
+            &flat_normal,
             draw_stride,
-            upload_scratch: vec![0u8; capacity as usize],
-            draws,
-            prev_pose: None,
-            prev_node_matrices: None,
-        }
+            &asset,
+        ) {
+            Ok(res) => (res, None),
+            Err(err) => (GpuModelResources::empty(gpu, &draw_layout, draw_stride), Some(err)),
+        };
+
+        (
+            Self {
+                asset,
+                controller: ModelController::default(),
+                pipeline,
+                material_layout,
+                draw_layout,
+                sampler,
+                white_srgb,
+                white_linear,
+                flat_normal,
+                material_groups: resources.material_groups,
+                draw_uniform_buffer: resources.draw_uniform_buffer,
+                draw_bind_group: resources.draw_bind_group,
+                draw_stride,
+                upload_scratch: resources.upload_scratch,
+                draws: resources.draws,
+                prev_pose: None,
+                prev_node_matrices: None,
+            },
+            init_err,
+        )
     }
 
-    /// Returns a thread-safe [`ModelController`] handle that can update pose and joint values after
-    /// this pass is moved into [`vfs_render::Renderer::add_pass`].
+    /// Returns a thread-safe [`ModelController`] handle that can update pose, joint values, and
+    /// runtime `.glb` model after this pass is moved into [`vfs_render::Renderer::add_pass`].
     pub fn controller(&self) -> ModelController {
         self.controller.clone()
     }
@@ -378,6 +786,40 @@ impl AircraftModelPass {
 
 impl GeometryPass for AircraftModelPass {
     fn prepare(&mut self, gpu: &Gpu, view: &FrameView) {
+        if let Some((generation, next_asset)) = self.controller.take_pending_upload() {
+            match GpuModelResources::try_build(
+                gpu,
+                &self.material_layout,
+                &self.draw_layout,
+                &self.sampler,
+                &self.white_srgb,
+                &self.white_linear,
+                &self.flat_normal,
+                self.draw_stride,
+                &next_asset,
+            ) {
+                Ok(resources) => {
+                    let status = ModelStatus::Ready {
+                        name: next_asset.name.clone(),
+                        triangles: next_asset.total_triangles(),
+                        missing_joints: next_asset.missing_joints(),
+                    };
+                    if self.controller.finish_upload(generation, status) {
+                        self.asset = next_asset;
+                        self.material_groups = resources.material_groups;
+                        self.draw_uniform_buffer = resources.draw_uniform_buffer;
+                        self.draw_bind_group = resources.draw_bind_group;
+                        self.draws = resources.draws;
+                        self.upload_scratch = resources.upload_scratch;
+                        self.prev_node_matrices = None;
+                    }
+                }
+                Err(error) => {
+                    self.controller.finish_upload(generation, ModelStatus::Failed(error.to_string()));
+                }
+            }
+        }
+
         if self.draws.is_empty() {
             return;
         }

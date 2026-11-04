@@ -6,13 +6,13 @@ pub mod joints;
 pub mod pass;
 
 pub use glb::{
-    AlphaMode, DecodedImage, GlbAsset, ModelError, ModelMaterial, ModelMesh, ModelNode, ModelPrimitive,
-    ModelVertex, NodeJoint,
+    AlphaMode, DecodedImage, GlbAsset, MAX_GLB_BYTES, ModelError, ModelMaterial, ModelMesh, ModelNode,
+    ModelPrimitive, ModelVertex, NodeJoint,
 };
 pub use joints::{
     BODY_TO_MODEL_DMAT3, BodyTransform, JointKind, JointName, JointValues, MODEL_TO_BODY_DMAT3,
 };
-pub use pass::{AircraftModelPass, ModelController};
+pub use pass::{AircraftModelPass, ModelController, ModelStatus};
 
 #[cfg(test)]
 mod tests {
@@ -21,12 +21,15 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::sync::Arc;
 
-    use glam::{DVec3, Vec4};
+    use glam::{DVec3, Mat4, Vec3, Vec4};
     use vfs_core::geodesy::ned_basis;
     use vfs_core::math::DEG;
-    use vfs_render::{Capture, Exposure, FrameInputs};
+    use vfs_render::{Capture, Exposure, FrameInputs, FrameView, GeometryPass, Gpu};
 
-    use super::{AircraftModelPass, BodyTransform, GlbAsset, JointName, JointValues, MODEL_TO_BODY_DMAT3};
+    use super::{
+        AircraftModelPass, BodyTransform, GlbAsset, JointName, JointValues, MAX_GLB_BYTES,
+        MODEL_TO_BODY_DMAT3, ModelController, ModelError, ModelStatus,
+    };
 
     fn resolve_trainer180_glb() -> Option<PathBuf> {
         if let Ok(assets_out) = std::env::var("VFS_ASSETS_OUT") {
@@ -554,5 +557,370 @@ mod tests {
         let rear_pixels = capture.frame(&inputs_rear).expect("read rear capture pixels");
         let rear_path = out_dir.join("02-trainer180-kjac-rear.png");
         write_rgba_png(&rear_path, width, height, &rear_pixels);
+    }
+
+    fn resolve_trainer180_cockpit_glb() -> Option<PathBuf> {
+        if let Ok(assets_out) = std::env::var("VFS_ASSETS_OUT") {
+            let candidate = Path::new(&assets_out).join("trainer180").join("trainer180_cockpit.glb");
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+        let fallback = Path::new("/Volumes/VectorFS/assets-out/trainer180/trainer180_cockpit.glb");
+        if fallback.is_file() {
+            return Some(fallback.to_path_buf());
+        }
+        None
+    }
+
+    fn build_synthetic_glb_with_png_texture(width: u32, height: u32) -> Vec<u8> {
+        let mut png_bytes = Vec::new();
+        {
+            let mut encoder = png::Encoder::new(&mut png_bytes, width, height);
+            encoder.set_color(png::ColorType::Rgba);
+            encoder.set_depth(png::BitDepth::Eight);
+            let mut writer = encoder.write_header().expect("write synthetic PNG header");
+            let pixels = vec![255u8; (width as usize) * (height as usize) * 4];
+            writer.write_image_data(&pixels).expect("write synthetic PNG data");
+        }
+
+        let mut bin = Vec::new();
+        let positions: [[f32; 3]; 3] = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+        for p in positions {
+            for c in p {
+                bin.extend_from_slice(&c.to_le_bytes());
+            }
+        }
+        let png_offset = bin.len();
+        let png_len = png_bytes.len();
+        bin.extend_from_slice(&png_bytes);
+        while !bin.len().is_multiple_of(4) {
+            bin.push(0);
+        }
+
+        let json_str = format!(
+            r#"{{
+                "asset": {{"version": "2.0"}},
+                "buffers": [{{"byteLength": {}}}],
+                "bufferViews": [
+                    {{"buffer": 0, "byteOffset": 0, "byteLength": 36}},
+                    {{"buffer": 0, "byteOffset": {}, "byteLength": {}}}
+                ],
+                "accessors": [
+                    {{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}}
+                ],
+                "images": [{{"name": "oversized_tex", "bufferView": 1, "mimeType": "image/png"}}],
+                "textures": [{{"source": 0}}],
+                "materials": [{{
+                    "name": "mat_oversized",
+                    "pbrMetallicRoughness": {{
+                        "baseColorTexture": {{"index": 0}}
+                    }}
+                }}],
+                "meshes": [{{
+                    "name": "test_tri",
+                    "primitives": [{{
+                        "attributes": {{"POSITION": 0}},
+                        "material": 0
+                    }}]
+                }}],
+                "nodes": [{{"name": "test_node", "mesh": 0}}],
+                "scenes": [{{"nodes": [0]}}],
+                "scene": 0
+            }}"#,
+            bin.len(),
+            png_offset,
+            png_len
+        );
+        let mut json_bytes = json_str.into_bytes();
+        while !json_bytes.len().is_multiple_of(4) {
+            json_bytes.push(b' ');
+        }
+
+        let total_len = 12 + 8 + json_bytes.len() + 8 + bin.len();
+        let mut glb = Vec::with_capacity(total_len);
+        glb.extend_from_slice(&0x4654_6C67u32.to_le_bytes());
+        glb.extend_from_slice(&2u32.to_le_bytes());
+        glb.extend_from_slice(&(total_len as u32).to_le_bytes());
+        glb.extend_from_slice(&(json_bytes.len() as u32).to_le_bytes());
+        glb.extend_from_slice(&0x4E4F_534Au32.to_le_bytes());
+        glb.extend_from_slice(&json_bytes);
+        glb.extend_from_slice(&(bin.len() as u32).to_le_bytes());
+        glb.extend_from_slice(&0x004E_4942u32.to_le_bytes());
+        glb.extend_from_slice(&bin);
+        glb
+    }
+
+    #[test]
+    fn model_controller_rejects_invalid_and_oversized_files_and_reports_missing_joints() {
+        let temp_dir = std::env::temp_dir().join(format!("vfs-model-test-{}", std::process::id()));
+        std::fs::create_dir_all(&temp_dir).expect("create temp test dir");
+
+        let missing_path = temp_dir.join("does_not_exist.glb");
+        let non_glb_path = temp_dir.join("not_a_glb.txt");
+        std::fs::write(&non_glb_path, b"not a valid glTF binary file").expect("write non-GLB file");
+
+        let oversized_path = temp_dir.join("oversized.glb");
+        {
+            let file = File::create(&oversized_path).expect("create oversized sparse file");
+            file.set_len(MAX_GLB_BYTES + 1).expect("set_len above 256 MiB");
+        }
+
+        assert!(matches!(
+            GlbAsset::load_from_path(&oversized_path),
+            Err(ModelError::FileTooLarge { size, max: MAX_GLB_BYTES, .. }) if size == MAX_GLB_BYTES + 1
+        ));
+
+        let controller = ModelController::default();
+        assert_eq!(controller.status(), ModelStatus::Idle);
+
+        for bad_path in [&missing_path, &non_glb_path, &oversized_path] {
+            controller.load(bad_path.clone());
+            controller.wait_for_worker();
+            match controller.status() {
+                ModelStatus::Failed(msg) => assert!(!msg.is_empty()),
+                other => panic!("expected Failed for {}, got {other:?}", bad_path.display()),
+            }
+        }
+
+        if let (Some(exterior_path), Some(cockpit_path)) =
+            (resolve_trainer180_glb(), resolve_trainer180_cockpit_glb())
+        {
+            let exterior = GlbAsset::load_from_path(&exterior_path).expect("load exterior GLB");
+            assert!(
+                exterior.missing_joints().is_empty(),
+                "exterior GLB should have all 16 joints, missing: {:?}",
+                exterior.missing_joints()
+            );
+
+            let cockpit = GlbAsset::load_from_path(&cockpit_path).expect("load cockpit GLB");
+            let expected_missing: Vec<JointName> =
+                JointName::ALL.into_iter().filter(|&j| j != JointName::Yoke).collect();
+            assert_eq!(
+                cockpit.missing_joints(),
+                expected_missing,
+                "cockpit GLB should report all 15 non-yoke exterior joints as missing"
+            );
+
+            // A newer load request supersedes an older pending decoded result before GPU upload.
+            controller.load(cockpit_path.clone());
+            controller.wait_for_worker();
+            assert_eq!(
+                controller.status(),
+                ModelStatus::Loading(cockpit_path),
+                "status must stay Loading until GPU upload in AircraftModelPass::prepare"
+            );
+            controller.load(exterior_path.clone());
+            assert_eq!(controller.status(), ModelStatus::Loading(exterior_path));
+            controller.wait_for_worker();
+            let (_, pending_asset) =
+                controller.take_pending_upload().expect("superseded load should leave newest asset pending");
+            assert_eq!(pending_asset.name, "trainer180_exterior.glb");
+            assert!(pending_asset.missing_joints().is_empty());
+        }
+
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn worker_retirement_window_does_not_strand_concurrent_load() {
+        use std::sync::Barrier;
+
+        let temp_dir = std::env::temp_dir().join(format!("vfs-model-retire-{}", std::process::id()));
+        std::fs::create_dir_all(&temp_dir).expect("create retirement test dir");
+
+        let first_path = temp_dir.join("first.glb");
+        let second_path = temp_dir.join("second.glb");
+        let glb_bytes = build_synthetic_glb(r#"{"name": "mat_default"}"#);
+        std::fs::write(&first_path, &glb_bytes).expect("write first.glb");
+        std::fs::write(&second_path, &glb_bytes).expect("write second.glb");
+
+        let controller = ModelController::default();
+        let entered_retirement = Arc::new(Barrier::new(2));
+        let release_retirement = Arc::new(Barrier::new(2));
+        {
+            let entered = entered_retirement.clone();
+            let release = release_retirement.clone();
+            controller.set_retirement_hook(move || {
+                entered.wait();
+                release.wait();
+            });
+        }
+
+        controller.load(first_path);
+        // Park Worker 1 in the exact window after exiting the decode loop (observing an empty queue)
+        // and before WorkerGuard::drop runs at the end of run_decode_worker.
+        entered_retirement.wait();
+
+        // Enqueue a second load while Worker 1 is parked before WorkerGuard::drop, then release Worker 1
+        // so its WorkerGuard::drop executes after the second load has been queued/spawned.
+        controller.load(second_path.clone());
+        release_retirement.wait();
+
+        controller.wait_for_worker();
+        assert_eq!(controller.status(), ModelStatus::Loading(second_path));
+        let (generation, pending_asset) = controller
+            .take_pending_upload()
+            .expect("second load queued during worker retirement must complete");
+        assert_eq!(generation, 2);
+        assert_eq!(pending_asset.name, "second.glb");
+
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn runtime_aircraft_model_swap_preserves_pose_joints_and_recovers_from_failures() {
+        let (Some(exterior_path), Some(cockpit_path)) =
+            (resolve_trainer180_glb(), resolve_trainer180_cockpit_glb())
+        else {
+            eprintln!("Skipping runtime aircraft model swap test: trainer180 GLBs not found");
+            return;
+        };
+
+        let Ok(gpu) = pollster::block_on(Gpu::new(wgpu::Instance::default(), None, true)) else {
+            eprintln!("Skipping runtime aircraft model swap test: no GPU adapter available");
+            return;
+        };
+        if gpu.is_software_adapter() {
+            eprintln!(
+                "Skipping runtime aircraft model GPU swap test on software adapter ({:?})",
+                gpu.adapter.get_info().name
+            );
+            return;
+        }
+
+        let view_layout = gpu.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("test view layout"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        });
+
+        let initial_asset =
+            Arc::new(GlbAsset::load_from_path(&exterior_path).expect("load initial exterior GLB"));
+        let initial_draws = initial_asset
+            .nodes
+            .iter()
+            .filter_map(|n| n.mesh_index)
+            .flat_map(|m| &initial_asset.meshes[m].primitives)
+            .filter(|p| !p.indices.is_empty() && !p.vertices.is_empty())
+            .count();
+
+        let mut pass = AircraftModelPass::from_asset(&gpu, &view_layout, initial_asset.clone());
+        let controller = pass.controller();
+        assert_eq!(controller.status(), ModelStatus::Idle);
+        assert_eq!(pass.draw_count(), initial_draws);
+
+        let pose = BodyTransform::from_geodetic(43.6073 * DEG, -110.7377 * DEG, 1965.0, 1.2, 0.05, -0.08);
+        let mut joints = JointValues::new();
+        joints.set(JointName::Elevator, -0.22);
+        joints.set(JointName::Rudder, 0.14);
+        joints.set(JointName::Yoke, 0.31);
+        joints.set_yoke_pitch_offset(-0.03);
+        controller.set_pose(pose);
+        controller.set_joints(joints.clone());
+
+        let view = FrameView {
+            eye_ecef: pose.position_ecef + DVec3::new(15.0, 0.0, 0.0),
+            view_proj: Mat4::IDENTITY,
+            sun_ecef: Vec3::Z,
+            frame: 1,
+            viewport: (1280, 720),
+            fov_y: 45.0f32.to_radians(),
+        };
+        pass.prepare(&gpu, &view);
+
+        let temp_dir = std::env::temp_dir().join(format!("vfs-model-swap-{}", std::process::id()));
+        std::fs::create_dir_all(&temp_dir).expect("create swap temp dir");
+        let missing_path = temp_dir.join("missing.glb");
+        let non_glb_path = temp_dir.join("corrupt.glb");
+        std::fs::write(&non_glb_path, b"not a glb").expect("write corrupt glb");
+        let oversized_file_path = temp_dir.join("huge.glb");
+        File::create(&oversized_file_path)
+            .expect("create huge glb")
+            .set_len(MAX_GLB_BYTES + 1024)
+            .expect("set_len above 256 MiB");
+
+        let max_tex_dim = gpu.device.limits().max_texture_dimension_2d;
+        let oversized_tex_glb = build_synthetic_glb_with_png_texture(max_tex_dim + 1, 1);
+        let oversized_tex_path = temp_dir.join("oversized_texture.glb");
+        std::fs::write(&oversized_tex_path, &oversized_tex_glb).expect("write oversized texture glb");
+
+        // 1. Missing path, non-GLB file, oversized (>256 MiB) file, and oversized (>max_texture_dimension_2d)
+        //    texture each end in Failed and leave the old model, pose, and joints in place.
+        for bad_path in [&missing_path, &non_glb_path, &oversized_file_path, &oversized_tex_path] {
+            controller.load(bad_path.clone());
+            controller.wait_for_worker();
+            pass.prepare(&gpu, &view);
+            assert!(
+                matches!(controller.status(), ModelStatus::Failed(_)),
+                "expected Failed for {}, got {:?}",
+                bad_path.display(),
+                controller.status()
+            );
+            assert!(
+                Arc::ptr_eq(pass.asset(), &initial_asset),
+                "failed load of {} must keep old asset in place",
+                bad_path.display()
+            );
+            assert_eq!(pass.draw_count(), initial_draws);
+            assert_eq!(controller.pose(), pose);
+            assert_eq!(controller.joints(), joints);
+        }
+
+        // 2. Swap to cockpit GLB: Ready is set only after prepare(), reports the 15 missing exterior joints,
+        //    and preserves pose & joint values.
+        controller.load(cockpit_path.clone());
+        controller.wait_for_worker();
+        assert_eq!(
+            controller.status(),
+            ModelStatus::Loading(cockpit_path),
+            "Ready must not be set before AircraftModelPass::prepare"
+        );
+        assert!(
+            Arc::ptr_eq(pass.asset(), &initial_asset),
+            "old model must keep drawing until prepare() performs the swap"
+        );
+
+        pass.prepare(&gpu, &view);
+        let expected_missing: Vec<JointName> =
+            JointName::ALL.into_iter().filter(|&j| j != JointName::Yoke).collect();
+        match controller.status() {
+            ModelStatus::Ready { name, triangles, missing_joints } => {
+                assert_eq!(name, "trainer180_cockpit.glb");
+                assert_eq!(triangles, pass.asset().total_triangles());
+                assert!(triangles > 1_000);
+                assert_eq!(missing_joints, expected_missing);
+            }
+            other => panic!("expected Ready after cockpit swap, got {other:?}"),
+        }
+        assert!(!Arc::ptr_eq(pass.asset(), &initial_asset));
+        assert_eq!(controller.pose(), pose);
+        assert_eq!(controller.joints(), joints);
+
+        // 3. Swap back to exterior GLB: reports zero missing joints and preserves pose & joint values.
+        controller.load(exterior_path);
+        controller.wait_for_worker();
+        pass.prepare(&gpu, &view);
+        match controller.status() {
+            ModelStatus::Ready { name, triangles, missing_joints } => {
+                assert_eq!(name, "trainer180_exterior.glb");
+                assert_eq!(triangles, initial_asset.total_triangles());
+                assert!(missing_joints.is_empty(), "exterior GLB should report no missing joints");
+            }
+            other => panic!("expected Ready after exterior swap, got {other:?}"),
+        }
+        assert_eq!(pass.draw_count(), initial_draws);
+        assert_eq!(controller.pose(), pose);
+        assert_eq!(controller.joints(), joints);
+
+        let _ = std::fs::remove_dir_all(&temp_dir);
     }
 }

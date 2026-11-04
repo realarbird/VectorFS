@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::Cursor;
+use std::io::{Cursor, Read};
 use std::path::Path;
 
 use bytemuck::{Pod, Zeroable};
@@ -12,6 +12,9 @@ use serde::Deserialize;
 use thiserror::Error;
 
 use crate::joints::{JointKind, JointName, JointValues};
+
+/// Maximum `.glb` file size accepted before reading (`256 MiB`).
+pub const MAX_GLB_BYTES: u64 = 256 * 1024 * 1024;
 
 const GLB_MAGIC: u32 = 0x4654_6C67; // "glTF"
 const GLB_VERSION_2: u32 = 2;
@@ -29,6 +32,8 @@ const MODE_TRIANGLES: u32 = 4;
 pub enum ModelError {
     #[error("failed to read GLB file {path}: {source}")]
     Io { path: String, source: std::io::Error },
+    #[error("GLB file {path} is {size} bytes, exceeding the {max}-byte (256 MiB) limit")]
+    FileTooLarge { path: String, size: u64, max: u64 },
     #[error("invalid GLB header: {0}")]
     InvalidHeader(&'static str),
     #[error("invalid glTF JSON chunk: {0}")]
@@ -45,6 +50,12 @@ pub enum ModelError {
     UnsupportedPrimitiveMode(u32),
     #[error("failed to decode embedded PNG image '{name}': {source}")]
     PngDecode { name: String, source: png::DecodingError },
+    #[error("embedded PNG image '{name}' has invalid or excessive dimensions ({width}x{height})")]
+    InvalidImageDimensions { name: String, width: u32, height: u32 },
+    #[error("texture '{name}' ({width}x{height}) exceeds device max_texture_dimension_2d ({max_dimension})")]
+    TextureTooLarge { name: String, width: u32, height: u32, max_dimension: u32 },
+    #[error("GPU buffer '{label}' ({size} bytes) exceeds device max_buffer_size ({max_size})")]
+    BufferTooLarge { label: String, size: u64, max_size: u64 },
     #[error("cycle or invalid node index {0} in glTF node hierarchy")]
     InvalidNodeHierarchy(usize),
     #[error("unsupported texture transform on material '{material}': {reason}")]
@@ -156,6 +167,7 @@ pub struct ModelNode {
 /// Parsed CPU representation of a glTF 2.0 `.glb` asset.
 #[derive(Debug, Clone)]
 pub struct GlbAsset {
+    pub name: String,
     pub nodes: Vec<ModelNode>,
     /// Topological node order (parents always precede children).
     pub topological_order: Vec<usize>,
@@ -167,16 +179,52 @@ pub struct GlbAsset {
 }
 
 impl GlbAsset {
-    /// Reads and parses a `.glb` file from disk.
+    /// Reads and parses a `.glb` file from disk, refusing files over [`MAX_GLB_BYTES`] (`256 MiB`)
+    /// before reading.
     pub fn load_from_path(path: impl AsRef<Path>) -> Result<Self, ModelError> {
         let path_ref = path.as_ref();
-        let bytes = fs::read(path_ref)
-            .map_err(|source| ModelError::Io { path: path_ref.display().to_string(), source })?;
-        Self::from_slice(&bytes)
+        let path_display = path_ref.display().to_string();
+        let file = fs::File::open(path_ref)
+            .map_err(|source| ModelError::Io { path: path_display.clone(), source })?;
+        let metadata =
+            file.metadata().map_err(|source| ModelError::Io { path: path_display.clone(), source })?;
+        if metadata.len() > MAX_GLB_BYTES {
+            return Err(ModelError::FileTooLarge {
+                path: path_display,
+                size: metadata.len(),
+                max: MAX_GLB_BYTES,
+            });
+        }
+        let cap = usize::try_from(metadata.len()).unwrap_or(0).min(MAX_GLB_BYTES as usize);
+        let mut bytes = Vec::with_capacity(cap);
+        file.take(MAX_GLB_BYTES + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|source| ModelError::Io { path: path_display.clone(), source })?;
+        if bytes.len() as u64 > MAX_GLB_BYTES {
+            return Err(ModelError::FileTooLarge {
+                path: path_display,
+                size: bytes.len() as u64,
+                max: MAX_GLB_BYTES,
+            });
+        }
+        let mut asset = Self::from_slice(&bytes)?;
+        if let Some(file_name) = path_ref.file_name().and_then(|n| n.to_str()).filter(|s| !s.is_empty()) {
+            asset.name = file_name.to_owned();
+        } else if !path_display.is_empty() {
+            asset.name = path_display;
+        }
+        Ok(asset)
     }
 
     /// Parses a `.glb` byte slice in memory.
     pub fn from_slice(bytes: &[u8]) -> Result<Self, ModelError> {
+        if bytes.len() as u64 > MAX_GLB_BYTES {
+            return Err(ModelError::FileTooLarge {
+                path: "<memory>".to_owned(),
+                size: bytes.len() as u64,
+                max: MAX_GLB_BYTES,
+            });
+        }
         if bytes.len() < 20 {
             return Err(ModelError::InvalidHeader("file shorter than 20 bytes"));
         }
@@ -208,16 +256,18 @@ impl GlbAsset {
                 bytes[offset + 7],
             ]);
             offset += 8;
-            if offset + chunk_len > total_len {
+            let chunk_end =
+                offset.checked_add(chunk_len).ok_or(ModelError::InvalidHeader("chunk length overflow"))?;
+            if chunk_end > total_len {
                 return Err(ModelError::InvalidHeader("chunk extends past end of GLB"));
             }
-            let data = &bytes[offset..offset + chunk_len];
+            let data = &bytes[offset..chunk_end];
             match chunk_type {
                 CHUNK_JSON if json_slice.is_none() => json_slice = Some(data),
                 CHUNK_BIN if bin_slice.is_none() => bin_slice = Some(data),
                 _ => {}
             }
-            offset += chunk_len;
+            offset = chunk_end;
         }
 
         let json_bytes = json_slice.ok_or(ModelError::InvalidHeader("missing JSON chunk"))?;
@@ -231,8 +281,17 @@ impl GlbAsset {
         let materials = parse_materials(&root)?;
         let meshes = parse_meshes(&root, bin)?;
         let (nodes, topological_order, joints) = parse_nodes(&root)?;
+        let name = root
+            .scene
+            .and_then(|s| root.scenes.get(s))
+            .or_else(|| root.scenes.first())
+            .and_then(|s| s.name.as_deref())
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .or_else(|| meshes.first().map(|m| m.name.clone()))
+            .unwrap_or_else(|| "glb".to_owned());
 
-        Ok(Self { nodes, topological_order, meshes, materials, images, joints })
+        Ok(Self { name, nodes, topological_order, meshes, materials, images, joints })
     }
 
     /// Evaluates every node's transform in Model space (`+X` forward, `+Y` up, `+Z` right) for the
@@ -246,7 +305,8 @@ impl GlbAsset {
             let scale = node.base_scale;
 
             if let Some(joint) = &node.joint {
-                let value = joints.get(joint.name);
+                let raw_val = joints.get(joint.name);
+                let value = if raw_val.is_finite() { raw_val } else { 0.0 };
                 match joint.kind {
                     JointKind::Revolute => {
                         rotation *= Quat::from_axis_angle(joint.axis, value);
@@ -256,7 +316,10 @@ impl GlbAsset {
                     }
                     JointKind::Compound => {
                         rotation *= Quat::from_axis_angle(joint.axis, value);
-                        translation.x += joints.yoke_pitch_offset();
+                        let pitch_offset = joints.yoke_pitch_offset();
+                        if pitch_offset.is_finite() {
+                            translation.x += pitch_offset;
+                        }
                     }
                 }
             }
@@ -278,6 +341,11 @@ impl GlbAsset {
             .flat_map(|m_idx| &self.meshes[m_idx].primitives)
             .map(|p| p.indices.len() / 3)
             .sum()
+    }
+
+    /// Canonical [`JointName`]s not present in this asset's node hierarchy, in [`JointName::ALL`] order.
+    pub fn missing_joints(&self) -> Vec<JointName> {
+        JointName::ALL.into_iter().filter(|joint| !self.joints.contains_key(joint)).collect()
     }
 }
 
@@ -306,6 +374,8 @@ struct RawGltf {
 
 #[derive(Debug, Deserialize)]
 struct RawScene {
+    #[serde(default)]
+    name: Option<String>,
     #[serde(default)]
     nodes: Vec<usize>,
 }
@@ -598,35 +668,80 @@ fn decode_images(root: &RawGltf, bin: &[u8]) -> Result<Vec<DecodedImage>, ModelE
         decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
         let mut reader =
             decoder.read_info().map_err(|source| ModelError::PngDecode { name: name.clone(), source })?;
-        let buf_len = reader.output_buffer_size().unwrap_or(0);
+        let (width, height) = reader.info().size();
+        if width == 0 || height == 0 {
+            return Err(ModelError::InvalidImageDimensions { name, width, height });
+        }
+        let pixel_count = (width as usize)
+            .checked_mul(height as usize)
+            .ok_or_else(|| ModelError::InvalidImageDimensions { name: name.clone(), width, height })?;
+        let rgba_bytes = pixel_count
+            .checked_mul(4)
+            .filter(|&len| len <= MAX_GLB_BYTES as usize)
+            .ok_or_else(|| ModelError::InvalidImageDimensions { name: name.clone(), width, height })?;
+        let buf_len = reader
+            .output_buffer_size()
+            .filter(|&len| len <= MAX_GLB_BYTES as usize)
+            .ok_or_else(|| ModelError::InvalidImageDimensions { name: name.clone(), width, height })?;
         let mut raw = vec![0u8; buf_len];
         let info = reader
             .next_frame(&mut raw)
             .map_err(|source| ModelError::PngDecode { name: name.clone(), source })?;
-        let pixels = &raw[..info.buffer_size()];
-        let pixel_count = (info.width as usize) * (info.height as usize);
-        let mut rgba8 = Vec::with_capacity(pixel_count * 4);
+        let pixels = raw.get(..info.buffer_size()).ok_or_else(|| ModelError::InvalidImageDimensions {
+            name: name.clone(),
+            width: info.width,
+            height: info.height,
+        })?;
+        let mut rgba8 = Vec::with_capacity(rgba_bytes);
         match info.color_type {
             png::ColorType::Rgba => {
-                rgba8.extend_from_slice(&pixels[..pixel_count * 4]);
+                let src = pixels.get(..rgba_bytes).ok_or_else(|| ModelError::InvalidImageDimensions {
+                    name: name.clone(),
+                    width: info.width,
+                    height: info.height,
+                })?;
+                rgba8.extend_from_slice(src);
             }
             png::ColorType::Rgb => {
-                for chunk in pixels.as_chunks::<3>().0.iter().take(pixel_count) {
+                let rgb_chunks = pixels.as_chunks::<3>().0;
+                if rgb_chunks.len() < pixel_count {
+                    return Err(ModelError::InvalidImageDimensions {
+                        name,
+                        width: info.width,
+                        height: info.height,
+                    });
+                }
+                for chunk in rgb_chunks.iter().take(pixel_count) {
                     rgba8.extend_from_slice(&[chunk[0], chunk[1], chunk[2], 255]);
                 }
             }
             png::ColorType::Grayscale => {
+                if pixels.len() < pixel_count {
+                    return Err(ModelError::InvalidImageDimensions {
+                        name,
+                        width: info.width,
+                        height: info.height,
+                    });
+                }
                 for &g in pixels.iter().take(pixel_count) {
                     rgba8.extend_from_slice(&[g, g, g, 255]);
                 }
             }
             png::ColorType::GrayscaleAlpha => {
-                for chunk in pixels.as_chunks::<2>().0.iter().take(pixel_count) {
+                let ga_chunks = pixels.as_chunks::<2>().0;
+                if ga_chunks.len() < pixel_count {
+                    return Err(ModelError::InvalidImageDimensions {
+                        name,
+                        width: info.width,
+                        height: info.height,
+                    });
+                }
+                for chunk in ga_chunks.iter().take(pixel_count) {
                     rgba8.extend_from_slice(&[chunk[0], chunk[0], chunk[0], chunk[1]]);
                 }
             }
             png::ColorType::Indexed => {
-                rgba8.resize(pixel_count * 4, 255);
+                rgba8.resize(rgba_bytes, 255);
             }
         }
         out.push(DecodedImage { name, width: info.width, height: info.height, rgba8 });
@@ -985,17 +1100,29 @@ fn parse_nodes(root: &RawGltf) -> Result<ParsedNodeGraph, ModelError> {
 
     for (idx, raw) in root.nodes.iter().enumerate() {
         let name = raw.name.clone().unwrap_or_else(|| format!("node_{idx}"));
+        let safe_quat = |q: Quat| {
+            if q.is_finite() && q.length_squared() > 1e-12 { q.normalize() } else { Quat::IDENTITY }
+        };
         let (base_scale, base_rotation, base_translation) = if let Some(mat_arr) = raw.matrix {
+            if !mat_arr.iter().all(|v| v.is_finite()) {
+                return Err(ModelError::InvalidNodeHierarchy(idx));
+            }
             let m = Mat4::from_cols_array(&mat_arr);
+            if m.determinant().abs() <= 1e-8 {
+                return Err(ModelError::InvalidNodeHierarchy(idx));
+            }
             let (s, r, t) = m.to_scale_rotation_translation();
-            (s, r.normalize(), t)
+            (s, safe_quat(r), t)
         } else {
             let t = raw.translation.map(Vec3::from_array).unwrap_or(Vec3::ZERO);
             let r = raw
                 .rotation
-                .map(|q| Quat::from_xyzw(q[0], q[1], q[2], q[3]).normalize())
+                .map(|q| safe_quat(Quat::from_xyzw(q[0], q[1], q[2], q[3])))
                 .unwrap_or(Quat::IDENTITY);
             let s = raw.scale.map(Vec3::from_array).unwrap_or(Vec3::ONE);
+            if !t.is_finite() || !s.is_finite() {
+                return Err(ModelError::InvalidNodeHierarchy(idx));
+            }
             (s, r, t)
         };
 
