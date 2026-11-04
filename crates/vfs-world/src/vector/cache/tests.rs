@@ -16,6 +16,30 @@ fn stored(key: TileKey, body: Vec<u8>) -> Stored {
         body,
     }
 }
+
+/// Keep the startup primitives separate so a native failure names the operation and path.
+#[test]
+fn native_cache_startup_primitives() {
+    let dir = Scratch::new();
+    let canonical = dir.0.canonicalize();
+    eprintln!("cache canonicalize {:?}: {canonical:?}", dir.0);
+    let checked = reject_components(&dir.0);
+    eprintln!("cache reject_components {:?}: {checked:?}", dir.0);
+    let ensured = ensure_dir(&dir.0);
+    eprintln!("cache ensure_dir {:?}: {ensured:?}", dir.0);
+    let mut part = PathBuf::new();
+    for component in dir.0.components() {
+        part.push(component);
+        eprintln!("cache symlink_metadata {component:?} {part:?}: {:?}", fs::symlink_metadata(&part));
+    }
+    let lock_path = dir.0.join(".lock");
+    let file = OpenOptions::new().create(true).truncate(false).write(true).open(&lock_path);
+    eprintln!("cache lock-file open {lock_path:?}: {file:?}");
+    let locked = file.as_ref().map_err(|e| e.to_string()).and_then(|f| f.lock().map_err(|e| e.to_string()));
+    eprintln!("cache File::lock {lock_path:?}: {locked:?}");
+    assert!(canonical.is_ok() && checked.is_ok() && ensured.is_ok() && locked.is_ok());
+}
+
 #[test]
 fn full_airport_region_stays_on_disk_and_survives_restart() {
     let dir = Scratch::new();
