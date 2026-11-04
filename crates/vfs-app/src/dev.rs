@@ -33,8 +33,10 @@ const CSV_HEADER: &str = "time_s,utc,latitude_deg,longitude_deg,altitude_msl_m,a
 /// What the overlay asks of the window this frame.
 pub enum Request {
     Sim(Command),
-    /// Starts a new flight three miles out on final to `runway` at the current airport.
+    /// Starts a new flight three miles out on final to `runway` at `airport`, moving the world
+    /// there if it is elsewhere.
     Restart {
+        airport: String,
         runway: String,
         weather: Weather,
     },
@@ -143,11 +145,13 @@ pub struct DevOverlay {
     autopilot: AutopilotCommand,
     /// Simulation sequence when the overlay last sent an autopilot command.
     autopilot_sent: u64,
+    /// Every airport in the table, and the one and runway chosen for the next restart.
+    airports: Vec<Airport>,
+    airport: String,
     runway: String,
     folder: String,
     replay_path: String,
-    metar: Option<Receiver<Result<MetarObservation, String>>>,
-    metar_raw: String,
+    metar: Metar,
     recording: Option<(Receiver<Result<Recording, String>>, PathBuf)>,
     /// One CSV row per simulated frame, oldest first.
     history: VecDeque<String>,
@@ -162,7 +166,7 @@ impl DevOverlay {
         gpu: &Gpu,
         format: wgpu::TextureFormat,
         weather: Weather,
-        runway: &str,
+        start: (&str, &str),
     ) -> (Self, DevPass) {
         let ctx = egui::Context::default();
         let max_texture = gpu.device.limits().max_texture_dimension_2d as usize;
@@ -174,7 +178,7 @@ impl DevOverlay {
             None,
             Some(max_texture),
         );
-        Self::with(ctx, Some(state), egui::Vec2::ZERO, gpu, format, weather, runway)
+        Self::with(ctx, Some(state), egui::Vec2::ZERO, gpu, format, weather, start)
     }
 
     /// An overlay with no window, filling a `width` by `height` capture.
@@ -183,13 +187,13 @@ impl DevOverlay {
         gpu: &Gpu,
         format: wgpu::TextureFormat,
         weather: Weather,
-        runway: &str,
+        start: (&str, &str),
     ) -> (Self, DevPass) {
         let screen = egui::vec2(width as f32, height as f32);
         let ctx = egui::Context::default();
         // A capture has no clock, so sections open and close at once.
         ctx.all_styles_mut(|style| style.animation_time = 0.0);
-        Self::with(ctx, None, screen, gpu, format, weather, runway)
+        Self::with(ctx, None, screen, gpu, format, weather, start)
     }
 
     fn with(
@@ -199,7 +203,7 @@ impl DevOverlay {
         gpu: &Gpu,
         format: wgpu::TextureFormat,
         weather: Weather,
-        runway: &str,
+        start: (&str, &str),
     ) -> (Self, DevPass) {
         let painted = Arc::new(Mutex::new(Painted::default()));
         let renderer = egui_wgpu::Renderer::new(&gpu.device, format, RendererOptions::default());
@@ -217,11 +221,12 @@ impl DevOverlay {
             weather,
             autopilot: AutopilotCommand::default(),
             autopilot_sent: 0,
-            runway: runway.to_owned(),
+            airports: vfs_world::airports::airports(),
+            airport: start.0.to_owned(),
+            runway: start.1.to_owned(),
             folder: folder.display().to_string(),
             replay_path: String::new(),
-            metar: None,
-            metar_raw: String::new(),
+            metar: Metar::default(),
             recording: None,
             history: VecDeque::with_capacity(HISTORY),
             last_sequence: None,
@@ -238,6 +243,11 @@ impl DevOverlay {
     /// Whether the pointer is over the overlay, so the camera should leave it alone.
     pub fn wants_pointer(&self) -> bool {
         self.open && self.ctx.egui_wants_pointer_input()
+    }
+
+    /// Shows a message from the window, such as why a request failed.
+    pub fn report(&mut self, message: String) {
+        self.message = message;
     }
 
     /// Starts afresh after a new flight: its autopilot is off and its history is new.
@@ -265,7 +275,7 @@ impl DevOverlay {
     /// offscreen.
     pub fn run(&mut self, window: Option<&Window>, view: &View, mapping: &mut AxisMapping) -> Vec<Request> {
         let mut requests = Vec::new();
-        self.collect(&mut requests);
+        self.collect(&view.airport.icao, &mut requests);
         if view.snapshot.sequence > self.autopilot_sent + AUTOPILOT_SETTLE_TICKS {
             self.autopilot = view.snapshot.autopilot;
         }
@@ -313,26 +323,18 @@ impl DevOverlay {
         }
     }
 
-    /// Picks up a fetched METAR, which replaces the weather at once, or a finished recording.
-    fn collect(&mut self, requests: &mut Vec<Request>) {
-        if let Some(received) = &self.metar {
-            match received.try_recv() {
-                Ok(Ok(observation)) => {
-                    self.metar_raw = observation.raw.clone();
-                    let stale = if observation.stale { ", stale" } else { "" };
-                    self.message =
-                        format!("Weather from the METAR observed {}{stale}", observation.observed_at);
-                    self.weather = observation.weather;
-                    requests.push(Request::Sim(Command::Weather(self.weather)));
-                    self.metar = None;
-                }
-                Ok(Err(error)) => {
-                    self.message = format!("METAR: {error}");
-                    self.metar = None;
-                }
-                Err(TryRecvError::Empty) => {}
-                Err(TryRecvError::Disconnected) => self.metar = None,
+    /// Picks up the METAR fetched for `station`, the airport flown from, which replaces the
+    /// weather at once, or a finished recording.
+    fn collect(&mut self, station: &str, requests: &mut Vec<Request>) {
+        match self.metar.poll(station) {
+            Some(Ok(observation)) => {
+                let stale = if observation.stale { ", stale" } else { "" };
+                self.message = format!("Weather from the METAR observed {}{stale}", observation.observed_at);
+                self.weather = observation.weather;
+                requests.push(Request::Sim(Command::Weather(self.weather)));
             }
+            Some(Err(error)) => self.message = format!("METAR: {error}"),
+            None => {}
         }
         if let Some((received, path)) = &self.recording {
             let saved = match received.try_recv() {
@@ -405,15 +407,35 @@ impl DevOverlay {
 
     fn start(&mut self, ui: &mut egui::Ui, view: &View, requests: &mut Vec<Request>) {
         self.section("Start").show(ui, |ui| {
-            ui.label(format!("{}, {}", view.airport.icao, view.airport.name));
+            let before = self.airport.clone();
+            ui.horizontal_wrapped(|ui| {
+                ui.label("Airport");
+                for airport in &self.airports {
+                    ui.selectable_value(&mut self.airport, airport.icao.clone(), airport.icao.as_str());
+                }
+            });
+            let Some(chosen) = self.airports.iter().find(|a| a.icao == self.airport) else { return };
+            if self.airport != before {
+                self.runway = chosen.runways.first().map(|r| r.id.clone()).unwrap_or_default();
+            }
+            ui.label(&chosen.name);
             ui.horizontal_wrapped(|ui| {
                 ui.label("Runway");
-                for runway in &view.airport.runways {
+                for runway in &chosen.runways {
                     ui.selectable_value(&mut self.runway, runway.id.clone(), runway.id.as_str());
                 }
             });
-            if ui.button("Restart three miles out").clicked() {
-                requests.push(Request::Restart { runway: self.runway.clone(), weather: self.weather });
+            let label = if chosen.icao == view.airport.icao {
+                "Restart three miles out"
+            } else {
+                "Fly there, three miles out"
+            };
+            if ui.button(label).clicked() {
+                requests.push(Request::Restart {
+                    airport: self.airport.clone(),
+                    runway: self.runway.clone(),
+                    weather: self.weather,
+                });
             }
         });
     }
@@ -421,19 +443,19 @@ impl DevOverlay {
     fn weather(&mut self, ui: &mut egui::Ui, view: &View, requests: &mut Vec<Request>) {
         self.section("Weather").show(ui, |ui| {
             ui.horizontal(|ui| {
-                let fetching = self.metar.is_some();
+                let fetching = self.metar.fetching();
                 if ui
                     .add_enabled(!fetching, egui::Button::new(format!("Fetch {} METAR", view.airport.icao)))
                     .clicked()
                 {
-                    self.metar = Some(fetch_metar(view.airport, self.weather));
+                    self.metar.fetch(view.airport, self.weather);
                 }
                 if fetching {
                     ui.spinner();
                 }
             });
-            if !self.metar_raw.is_empty() {
-                ui.monospace(&self.metar_raw);
+            if let Some(raw) = self.metar.raw(&view.airport.icao) {
+                ui.monospace(raw);
             }
             let before = self.weather;
             let w = &mut self.weather;
@@ -625,8 +647,55 @@ fn write(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
     std::fs::write(path, bytes).map_err(|error| error.to_string())
 }
 
+type MetarReply = Result<MetarObservation, String>;
+
+/// A METAR on its way and the last one received, each with the station it was fetched for.
+#[derive(Default)]
+struct Metar {
+    pending: Option<(String, Receiver<MetarReply>)>,
+    raw: Option<(String, String)>,
+}
+
+impl Metar {
+    fn fetching(&self) -> bool {
+        self.pending.is_some()
+    }
+
+    fn fetch(&mut self, airport: &Airport, base: Weather) {
+        self.pending = Some((airport.icao.clone(), fetch_metar(airport, base)));
+    }
+
+    /// The reply for `station` once it arrives. A fetch for any other station is dropped, so a
+    /// report asked for before the flight moved never sets the weather at the new airport.
+    fn poll(&mut self, station: &str) -> Option<MetarReply> {
+        let (asked, received) = self.pending.as_ref()?;
+        if asked != station {
+            self.pending = None;
+            return None;
+        }
+        let reply = match received.try_recv() {
+            Ok(reply) => reply,
+            Err(TryRecvError::Empty) => return None,
+            Err(TryRecvError::Disconnected) => {
+                self.pending = None;
+                return None;
+            }
+        };
+        self.pending = None;
+        if let Ok(observation) = &reply {
+            self.raw = Some((station.to_owned(), observation.raw.clone()));
+        }
+        Some(reply)
+    }
+
+    /// The last report received for `station`.
+    fn raw(&self, station: &str) -> Option<&str> {
+        self.raw.as_ref().filter(|(asked, _)| asked == station).map(|(_, raw)| raw.as_str())
+    }
+}
+
 /// Fetches the airport's METAR on its own thread, so the window never waits on the network.
-fn fetch_metar(airport: &Airport, base: Weather) -> Receiver<Result<MetarObservation, String>> {
+fn fetch_metar(airport: &Airport, base: Weather) -> Receiver<MetarReply> {
     let (reply, received) = channel();
     let (station, elevation) = (airport.icao.clone(), airport.elevation);
     let folder = std::env::var_os("VFS_CACHE")
@@ -671,5 +740,43 @@ mod tests {
         let row = csv_row(&engine.snapshot().expect("snapshot"));
         assert_eq!(row.split(',').count(), CSV_HEADER.split(',').count());
         assert!(row.split(',').nth(1).is_some_and(|utc| utc.ends_with('Z')), "{row}");
+    }
+
+    fn observation(station: &str) -> MetarReply {
+        Ok(MetarObservation {
+            station: station.to_owned(),
+            raw: format!("{station} 032153Z 20012KT 10SM CLR 08/M04 A3001"),
+            observed_at: "2026-11-03T21:53:00Z".to_owned(),
+            fetched_at: "2026-11-03T22:00:00Z".to_owned(),
+            stale: false,
+            weather: Weather::default(),
+            dewpoint: None,
+            cloud_layers: Vec::new(),
+        })
+    }
+
+    #[test]
+    fn a_metar_for_the_airport_left_behind_is_dropped() {
+        let (reply, received) = channel();
+        let mut metar = Metar { pending: Some(("KJAC".to_owned(), received)), raw: None };
+        assert!(metar.poll("KJAC").is_none(), "nothing has arrived yet");
+        assert!(metar.fetching());
+        // The flight moves to Boston before Jackson Hole's report arrives.
+        assert!(metar.poll("KBOS").is_none());
+        assert!(!metar.fetching());
+        assert!(reply.send(observation("KJAC")).is_err(), "the late report has nowhere to go");
+        assert!(metar.poll("KBOS").is_none());
+        assert!(metar.raw("KBOS").is_none());
+    }
+
+    #[test]
+    fn a_metar_for_the_airport_flown_from_is_kept_for_it() {
+        let (reply, received) = channel();
+        let mut metar = Metar { pending: Some(("KBOS".to_owned(), received)), raw: None };
+        reply.send(observation("KBOS")).expect("fetch is waiting");
+        assert!(matches!(metar.poll("KBOS"), Some(Ok(o)) if o.station == "KBOS"));
+        assert!(!metar.fetching());
+        assert!(metar.raw("KBOS").is_some_and(|raw| raw.starts_with("KBOS ")));
+        assert!(metar.raw("KJAC").is_none());
     }
 }

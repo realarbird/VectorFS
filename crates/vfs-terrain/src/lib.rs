@@ -112,6 +112,9 @@ pub struct Terrain {
     stale: HashSet<TileKey>,
     draws: Vec<DrawItem>,
     surface_revision: Option<u64>,
+    /// Runway patches the meshes were built with. Changing airport changes heights without
+    /// changing any elevation tile, so every mesh is rebuilt.
+    patch_hash: String,
     frame: u64,
 }
 
@@ -205,6 +208,7 @@ impl Terrain {
             stale: HashSet::new(),
             draws: Vec::new(),
             surface_revision: None,
+            patch_hash: String::new(),
             frame: 0,
         };
         // The roots must always be able to draw, so the ground is never missing.
@@ -352,8 +356,12 @@ impl GeometryPass for Terrain {
         let surface = self.link.world.snapshot();
         if self.surface_revision != Some(surface.revision) {
             self.surface_revision = Some(surface.revision);
+            let repatched = self.patch_hash != surface.patch_hash();
+            if repatched {
+                surface.patch_hash().clone_into(&mut self.patch_hash);
+            }
             for (key, mesh) in &self.meshes {
-                if mesh::outdated(&surface, *key, &mesh.sources) {
+                if repatched || mesh::outdated(&surface, *key, &mesh.sources) {
                     self.stale.insert(*key);
                 }
             }

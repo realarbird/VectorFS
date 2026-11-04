@@ -671,12 +671,17 @@ def build_airframe_pbr_material(tex_paths: Optional[Dict[str, Path]]) -> bpy.typ
     if "Coat Weight" in bsdf.inputs:
         bsdf.inputs["Coat Weight"].default_value = 0.45
 
+    uv_node = nt.nodes.new("ShaderNodeUVMap")
+    uv_node.uv_map = "UVMap"
+    uv_node.location = (-760.0, 0.0)
+
     def load_img_node(key: str, non_color: bool, loc: Tuple[float, float]) -> bpy.types.ShaderNodeTexImage:
         img = bpy.data.images.load(str(tex_paths[key]), check_existing=True)
         img.colorspace_settings.name = "Non-Color" if non_color else "sRGB"
         node = nt.nodes.new("ShaderNodeTexImage")
         node.image = img
         node.location = loc
+        nt.links.new(uv_node.outputs["UV"], node.inputs["Vector"])
         return node
 
     # Composited base+livery sRGB texture for standard glTF 2.0 baseColorTexture compatibility
@@ -841,6 +846,7 @@ def build_fuselage(
             rings_world_model=scoop_rings,
             material=mats["paint_airframe"],
             collection=col,
+            uv_rect=UV_ATLAS["fuselage_cap_nose"],
             closed_cols=True,
             cap_ends=False,
             smooth=True,

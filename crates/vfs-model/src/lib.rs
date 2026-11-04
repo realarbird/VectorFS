@@ -144,6 +144,292 @@ mod tests {
         }
     }
 
+    fn build_synthetic_glb(material_json: &str) -> Vec<u8> {
+        build_synthetic_glb_with_uv(material_json, [1.0, 0.0])
+    }
+
+    fn build_synthetic_glb_with_uv(material_json: &str, vertex1_uv: [f32; 2]) -> Vec<u8> {
+        let mut bin = Vec::new();
+        let positions: [[f32; 3]; 3] = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+        for p in positions {
+            for c in p {
+                bin.extend_from_slice(&c.to_le_bytes());
+            }
+        }
+        let uvs: [[f32; 2]; 3] = [[0.0, 0.0], vertex1_uv, [1.0, 1.0]];
+        for uv in uvs {
+            for c in uv {
+                bin.extend_from_slice(&c.to_le_bytes());
+            }
+        }
+        while !bin.len().is_multiple_of(4) {
+            bin.push(0);
+        }
+
+        let json_str = format!(
+            r#"{{
+                "asset": {{"version": "2.0"}},
+                "buffers": [{{"byteLength": {}}}],
+                "bufferViews": [
+                    {{"buffer": 0, "byteOffset": 0, "byteLength": 36}},
+                    {{"buffer": 0, "byteOffset": 36, "byteLength": 24}}
+                ],
+                "accessors": [
+                    {{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}},
+                    {{"bufferView": 1, "componentType": 5126, "count": 3, "type": "VEC2"}}
+                ],
+                "materials": [{material_json}],
+                "meshes": [{{
+                    "name": "test_quad",
+                    "primitives": [{{
+                        "attributes": {{"POSITION": 0, "TEXCOORD_0": 1}},
+                        "material": 0
+                    }}]
+                }}],
+                "nodes": [{{"name": "test_node", "mesh": 0}}],
+                "scenes": [{{"nodes": [0]}}],
+                "scene": 0
+            }}"#,
+            bin.len()
+        );
+        let mut json_bytes = json_str.into_bytes();
+        while !json_bytes.len().is_multiple_of(4) {
+            json_bytes.push(b' ');
+        }
+
+        let total_len = 12 + 8 + json_bytes.len() + 8 + bin.len();
+        let mut glb = Vec::with_capacity(total_len);
+        glb.extend_from_slice(&0x4654_6C67u32.to_le_bytes());
+        glb.extend_from_slice(&2u32.to_le_bytes());
+        glb.extend_from_slice(&(total_len as u32).to_le_bytes());
+        glb.extend_from_slice(&(json_bytes.len() as u32).to_le_bytes());
+        glb.extend_from_slice(&0x4E4F_534Au32.to_le_bytes());
+        glb.extend_from_slice(&json_bytes);
+        glb.extend_from_slice(&(bin.len() as u32).to_le_bytes());
+        glb.extend_from_slice(&0x004E_4942u32.to_le_bytes());
+        glb.extend_from_slice(&bin);
+        glb
+    }
+
+    #[test]
+    fn applies_khr_texture_transform_to_primitive_uvs() {
+        // 1. Offset + scale sub-rectangle transform
+        let glb = build_synthetic_glb(
+            r#"{
+                "name": "mat_atlas_subrect",
+                "pbrMetallicRoughness": {
+                    "baseColorTexture": {
+                        "index": 0,
+                        "extensions": {
+                            "KHR_texture_transform": {
+                                "offset": [0.25, 0.828125],
+                                "scale": [0.4375, 0.1640625]
+                            }
+                        }
+                    }
+                }
+            }"#,
+        );
+        let asset = GlbAsset::from_slice(&glb).expect("parse offset/scale KHR_texture_transform GLB");
+        let verts = &asset.meshes[0].primitives[0].vertices;
+        assert!((verts[0].uv[0] - 0.25).abs() < 1e-6);
+        assert!((verts[0].uv[1] - 0.828125).abs() < 1e-6);
+        assert!((verts[1].uv[0] - (0.25 + 0.4375)).abs() < 1e-6);
+        assert!((verts[1].uv[1] - 0.828125).abs() < 1e-6);
+        assert!((verts[2].uv[0] - (0.25 + 0.4375)).abs() < 1e-6);
+        assert!((verts[2].uv[1] - (0.828125 + 0.1640625)).abs() < 1e-6);
+
+        // 2. Nonzero rotation (+pi/2) matches Khronos column-major T * R * S matrix: [1, 0] -> [0, +1]
+        let rot_glb = build_synthetic_glb(&format!(
+            r#"{{
+                "name": "mat_rotated",
+                "pbrMetallicRoughness": {{
+                    "baseColorTexture": {{
+                        "index": 0,
+                        "extensions": {{
+                            "KHR_texture_transform": {{
+                                "rotation": {:.9}
+                            }}
+                        }}
+                    }}
+                }}
+            }}"#,
+            std::f32::consts::FRAC_PI_2
+        ));
+        let rot_asset = GlbAsset::from_slice(&rot_glb).expect("parse rotated KHR_texture_transform GLB");
+        let rot_verts = &rot_asset.meshes[0].primitives[0].vertices;
+        assert!(rot_verts[1].uv[0].abs() < 1e-6, "got {:?}", rot_verts[1].uv);
+        assert!((rot_verts[1].uv[1] - 1.0).abs() < 1e-6, "got {:?}", rot_verts[1].uv);
+        assert!((rot_verts[2].uv[0] - (-1.0)).abs() < 1e-6, "got {:?}", rot_verts[2].uv);
+        assert!((rot_verts[2].uv[1] - 1.0).abs() < 1e-6, "got {:?}", rot_verts[2].uv);
+
+        // 3. Shared-UV fast path succeeds when multiple slots share the same effective transform,
+        //    and fails with ModelError::UnsupportedTextureTransform when slots differ (e.g. identity baseColor + offset normal).
+        let matching_multi_slot_glb = build_synthetic_glb(
+            r#"{
+                "name": "mat_matching_slots",
+                "pbrMetallicRoughness": {
+                    "baseColorTexture": {
+                        "index": 0,
+                        "extensions": {"KHR_texture_transform": {"offset": [0.25, 0.0], "scale": [0.5, 0.5]}}
+                    }
+                },
+                "normalTexture": {
+                    "index": 0,
+                    "extensions": {"KHR_texture_transform": {"offset": [0.25, 0.0], "scale": [0.5, 0.5]}}
+                }
+            }"#,
+        );
+        let matching_asset = GlbAsset::from_slice(&matching_multi_slot_glb)
+            .expect("matching multi-slot transform should load");
+        assert!((matching_asset.meshes[0].primitives[0].vertices[0].uv[0] - 0.25).abs() < 1e-6);
+
+        let mixed_slot_glb = build_synthetic_glb(
+            r#"{
+                "name": "mat_mixed_slots",
+                "pbrMetallicRoughness": {
+                    "baseColorTexture": {"index": 0}
+                },
+                "normalTexture": {
+                    "index": 0,
+                    "extensions": {"KHR_texture_transform": {"offset": [0.25, 0.0]}}
+                }
+            }"#,
+        );
+        assert!(
+            matches!(
+                GlbAsset::from_slice(&mixed_slot_glb),
+                Err(super::ModelError::UnsupportedTextureTransform { .. })
+            ),
+            "mixed per-slot UV transforms must be rejected"
+        );
+
+        // 4. Reject negative or nonzero texCoord on textureInfo or KHR_texture_transform override
+        let negative_texcoord_info_glb = build_synthetic_glb(
+            r#"{
+                "name": "mat_neg_uv_info",
+                "pbrMetallicRoughness": {
+                    "baseColorTexture": {"index": 0, "texCoord": -1}
+                }
+            }"#,
+        );
+        assert!(matches!(
+            GlbAsset::from_slice(&negative_texcoord_info_glb),
+            Err(super::ModelError::UnsupportedTextureTransform { .. })
+        ));
+
+        let nonzero_texcoord_info_glb = build_synthetic_glb(
+            r#"{
+                "name": "mat_uv1_info",
+                "pbrMetallicRoughness": {
+                    "baseColorTexture": {"index": 0, "texCoord": 1}
+                }
+            }"#,
+        );
+        assert!(matches!(
+            GlbAsset::from_slice(&nonzero_texcoord_info_glb),
+            Err(super::ModelError::UnsupportedTextureTransform { .. })
+        ));
+
+        let nonzero_texcoord_ext_glb = build_synthetic_glb(
+            r#"{
+                "name": "mat_uv1_ext",
+                "pbrMetallicRoughness": {
+                    "baseColorTexture": {
+                        "index": 0,
+                        "texCoord": 0,
+                        "extensions": {"KHR_texture_transform": {"texCoord": 1, "offset": [0.25, 0.0]}}
+                    }
+                }
+            }"#,
+        );
+        assert!(matches!(
+            GlbAsset::from_slice(&nonzero_texcoord_ext_glb),
+            Err(super::ModelError::UnsupportedTextureTransform { .. })
+        ));
+
+        // 5. Exact equality & zero-rotation regressions for large UV coordinates
+        let near_identity_scale_glb = build_synthetic_glb_with_uv(
+            r#"{
+                "name": "mat_near_identity_scale",
+                "pbrMetallicRoughness": {
+                    "baseColorTexture": {
+                        "index": 0,
+                        "extensions": {"KHR_texture_transform": {"scale": [1.0000005, 1.0]}}
+                    }
+                }
+            }"#,
+            [1_048_576.0, 0.0],
+        );
+        let near_scale_asset =
+            GlbAsset::from_slice(&near_identity_scale_glb).expect("near-identity scale should apply");
+        let near_scale_uv = near_scale_asset.meshes[0].primitives[0].vertices[1].uv;
+        assert!(
+            (near_scale_uv[0] - 1_048_576.5).abs() < 1e-6 && near_scale_uv[1].abs() < 1e-6,
+            "got {near_scale_uv:?}, expected [1048576.5, 0.0]"
+        );
+
+        let differing_near_identity_slots_glb = build_synthetic_glb(
+            r#"{
+                "name": "mat_differing_near_identity",
+                "pbrMetallicRoughness": {
+                    "baseColorTexture": {"index": 0}
+                },
+                "normalTexture": {
+                    "index": 0,
+                    "extensions": {"KHR_texture_transform": {"scale": [1.0000005, 1.0]}}
+                }
+            }"#,
+        );
+        assert!(
+            matches!(
+                GlbAsset::from_slice(&differing_near_identity_slots_glb),
+                Err(super::ModelError::UnsupportedTextureTransform { .. })
+            ),
+            "differing near-identity slot scales must be rejected"
+        );
+
+        let small_rot_glb = build_synthetic_glb_with_uv(
+            r#"{
+                "name": "mat_small_rotation",
+                "pbrMetallicRoughness": {
+                    "baseColorTexture": {
+                        "index": 0,
+                        "extensions": {"KHR_texture_transform": {"offset": [0.25, 0.0], "rotation": 1.0e-9}}
+                    }
+                }
+            }"#,
+            [500_000_000.0, 0.0],
+        );
+        let small_rot_asset =
+            GlbAsset::from_slice(&small_rot_glb).expect("small nonzero rotation should apply");
+        let small_rot_uv = small_rot_asset.meshes[0].primitives[0].vertices[1].uv;
+        assert!(
+            (small_rot_uv[0] - 500_000_000.0).abs() < 1e-6 && (small_rot_uv[1] - 0.5).abs() < 1e-6,
+            "got {small_rot_uv:?}, expected [500000000.0, 0.5]"
+        );
+
+        // 6. Verify trainer180_cockpit.glb loads cleanly and applies its sub-rectangle UVs
+        let cockpit_candidates = [
+            std::env::var("VFS_ASSETS_OUT")
+                .ok()
+                .map(|d| Path::new(&d).join("trainer180").join("trainer180_cockpit.glb")),
+            Some(PathBuf::from("/Volumes/VectorFS/assets-out/trainer180/trainer180_cockpit.glb")),
+        ];
+        if let Some(cockpit_path) = cockpit_candidates.into_iter().flatten().find(|p| p.is_file()) {
+            let cockpit = GlbAsset::load_from_path(&cockpit_path).expect("parse trainer180_cockpit.glb");
+            let gps_mesh = cockpit
+                .meshes
+                .iter()
+                .find(|m| m.name == "display_face_gps_mesh")
+                .expect("find display_face_gps_mesh in trainer180_cockpit.glb");
+            let gps_uvs = &gps_mesh.primitives[0].vertices;
+            let min_u = gps_uvs.iter().map(|v| v.uv[0]).fold(f32::INFINITY, f32::min);
+            let max_u = gps_uvs.iter().map(|v| v.uv[0]).fold(f32::NEG_INFINITY, f32::max);
+            assert!((min_u - 0.25).abs() < 1e-4 && (max_u - (0.25 + 0.4375)).abs() < 1e-4);
+        }
+    }
+
     #[test]
     fn captures_trainer180_on_reference_ground_at_kjac() {
         let Some(glb_path) = resolve_trainer180_glb() else {
