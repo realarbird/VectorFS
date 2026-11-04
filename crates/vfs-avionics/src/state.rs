@@ -6,7 +6,7 @@
 
 use vfs_core::geodesy::{Geodetic, distance_bearing};
 use vfs_core::math::{DEG, FOOT, KNOT, clamp, wrap_pi, wrap360};
-use vfs_core::types::{AutopilotCommand, SimulationSnapshot, Weather};
+use vfs_core::types::{AutopilotCommand, SensorFrame, SimulationSnapshot, Weather};
 
 /// Pound-mass to US gallons of 100LL Avgas (`6.0 lb/gal` = `2.721554 kg/gal`).
 pub const KG_PER_US_GAL_100LL: f64 = 2.721_554;
@@ -469,6 +469,36 @@ fn low_pass_angle_deg(current: f64, target: f64, dt: f64, tau: f64) -> f64 {
 }
 
 impl InstrumentReadings {
+    /// Builds steady-state [`InstrumentReadings`] directly from a [`SensorFrame`] using standard
+    /// sea-level QNH (`1013.25 hPa`) and default [`AvionicsState`].
+    pub fn from_sensors(sensors: &SensorFrame) -> Self {
+        let avionics = AvionicsState { altimeter_qnh_hpa: STD_QNH_HPA, ..AvionicsState::default() };
+        Self::from_sensors_with(sensors, &avionics, &NavRunway::default())
+    }
+
+    /// Builds steady-state [`InstrumentReadings`] from `sensors`, `avionics`, and `target_runway`.
+    pub fn from_sensors_with(
+        sensors: &SensorFrame,
+        avionics: &AvionicsState,
+        target_runway: &NavRunway,
+    ) -> Self {
+        let mut readings = Self::default();
+        let mut av = avionics.clone();
+        readings.update_from_sensors(sensors, &mut av, target_runway, 0.0, None, None);
+        readings
+    }
+
+    /// Builds steady-state [`InstrumentReadings`] from a [`SimulationSnapshot`].
+    pub fn from_snapshot(snapshot: &SimulationSnapshot) -> Self {
+        let mut readings = Self::default();
+        let mut av = AvionicsState::default();
+        if let Some(ctx) = &snapshot.context {
+            av.altimeter_qnh_hpa = ctx.weather.qnh;
+        }
+        readings.update(snapshot, &mut av, &NavRunway::default(), 0.0);
+        readings
+    }
+
     /// Steps all instrument needles, capsule lags, gyro drift, and engine gauges by `dt` seconds
     /// from `snapshot`, `avionics`, and `target_runway`.
     pub fn update(
@@ -478,7 +508,27 @@ impl InstrumentReadings {
         target_runway: &NavRunway,
         dt: f64,
     ) {
-        let s = &snapshot.sensors;
+        self.update_from_sensors(
+            &snapshot.sensors,
+            avionics,
+            target_runway,
+            dt,
+            Some(snapshot.autopilot),
+            snapshot.context.as_ref().map(|c| c.weather),
+        );
+    }
+
+    /// Steps all instrument needles, capsule lags, gyro drift, and engine gauges by `dt` seconds
+    /// from a [`SensorFrame`].
+    pub fn update_from_sensors(
+        &mut self,
+        s: &SensorFrame,
+        avionics: &mut AvionicsState,
+        target_runway: &NavRunway,
+        dt: f64,
+        autopilot_override: Option<AutopilotCommand>,
+        weather_override: Option<Weather>,
+    ) {
         let dt = dt.clamp(0.0, 1.0);
         let first = !self.initialized;
         let eff_dt = if first { 0.0 } else { dt };
@@ -535,7 +585,7 @@ impl InstrumentReadings {
         self.egt_fahrenheit = low_pass(self.egt_fahrenheit, target_egt, eff_dt, 1.8);
 
         let oat_c = 15.0 - 0.001_981_2 * self.pressure_altitude_ft
-            + snapshot.context.as_ref().map_or(0.0, |c| c.weather.temperature_delta);
+            + weather_override.map_or(0.0, |w| w.temperature_delta);
         self.oat_celsius = oat_c;
         let oat_f = oat_c * 1.8 + 32.0;
         let target_oil_t = if self.rpm < 400.0 {
@@ -636,9 +686,11 @@ impl InstrumentReadings {
 
         // 5. Annunciator Warnings & Snapshot Metadata
         self.location = s.location;
-        self.autopilot = snapshot.autopilot;
-        if let Some(ctx) = &snapshot.context {
-            self.weather = ctx.weather;
+        if let Some(ap) = autopilot_override {
+            self.autopilot = ap;
+        }
+        if let Some(w) = weather_override {
+            self.weather = w;
         }
         self.sensors_valid = s.valid;
 
