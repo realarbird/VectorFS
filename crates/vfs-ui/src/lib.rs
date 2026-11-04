@@ -7,6 +7,7 @@
 //! - Renders after tone mapping via [`vfs_render::OverlayPass`].
 
 pub mod controls_calibration;
+pub mod credits;
 pub mod fonts;
 pub mod hangar_home;
 pub mod in_flight;
@@ -18,6 +19,7 @@ pub mod world_map;
 pub use controls_calibration::{
     AxisCalibration, ControlsAction, ControlsCalibration, ControlsCalibrationLayout, FlightAxis,
 };
+pub use credits::Credits;
 pub use fonts::{TextSpec, UiFontFamily, UiFonts, format_thin_grouped_int};
 pub use hangar_home::{HangarAction, HangarHome, HangarHomeLayout};
 pub use in_flight::{

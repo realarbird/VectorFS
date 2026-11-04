@@ -137,79 +137,9 @@ impl<S: FlightSummary> UiOverlay<S> {
 
         let (vello_texture, vello_view) = create_vello_target(&gpu.device, width, height);
 
-        let target_is_srgb: u32 = u32::from(output_format.is_srgb());
-        let params_data: [u32; 4] = [target_is_srgb, 0, 0, 0];
-        let params_buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("vfs-ui composite params"),
-            size: 16,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        gpu.queue.write_buffer(&params_buffer, 0, bytemuck::cast_slice(&params_data));
-
-        let bind_group_layout = gpu.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("vfs-ui composite layout"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-            ],
-        });
-
+        let (params_buffer, bind_group_layout, pipeline) = composite_pipeline(gpu, output_format);
         let bind_group =
             create_composite_bind_group(&gpu.device, &bind_group_layout, &params_buffer, &vello_view);
-
-        let shader = gpu.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("vfs-ui composite shader"),
-            source: wgpu::ShaderSource::Wgsl(COMPOSITE_WGSL.into()),
-        });
-        let pipeline_layout = gpu.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("vfs-ui composite pipeline layout"),
-            bind_group_layouts: &[Some(&bind_group_layout)],
-            immediate_size: 0,
-        });
-        let pipeline = gpu.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("vfs-ui composite pipeline"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                compilation_options: Default::default(),
-                buffers: &[],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: output_format,
-                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
 
         let mut pause_menu = PauseMenu::new();
         pause_menu.ensure_layout(width, height);
@@ -547,7 +477,90 @@ impl<S: FlightSummary> OverlayPass for UiOverlay<S> {
     }
 }
 
-fn create_vello_target(device: &wgpu::Device, width: u32, height: u32) -> (wgpu::Texture, wgpu::TextureView) {
+/// The uniform, bind group layout and pipeline that composite a vello storage texture over
+/// `output_format`, converting to linear first when the target is sRGB.
+pub(crate) fn composite_pipeline(
+    gpu: &Gpu,
+    output_format: wgpu::TextureFormat,
+) -> (wgpu::Buffer, wgpu::BindGroupLayout, wgpu::RenderPipeline) {
+    let target_is_srgb: u32 = u32::from(output_format.is_srgb());
+    let params_data: [u32; 4] = [target_is_srgb, 0, 0, 0];
+    let params_buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("vfs-ui composite params"),
+        size: 16,
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    gpu.queue.write_buffer(&params_buffer, 0, bytemuck::cast_slice(&params_data));
+
+    let bind_group_layout = gpu.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("vfs-ui composite layout"),
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+        ],
+    });
+
+    let shader = gpu.device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("vfs-ui composite shader"),
+        source: wgpu::ShaderSource::Wgsl(COMPOSITE_WGSL.into()),
+    });
+    let pipeline_layout = gpu.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("vfs-ui composite pipeline layout"),
+        bind_group_layouts: &[Some(&bind_group_layout)],
+        immediate_size: 0,
+    });
+    let pipeline = gpu.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("vfs-ui composite pipeline"),
+        layout: Some(&pipeline_layout),
+        vertex: wgpu::VertexState {
+            module: &shader,
+            entry_point: Some("vs_main"),
+            compilation_options: Default::default(),
+            buffers: &[],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: &shader,
+            entry_point: Some("fs_main"),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format: output_format,
+                blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: None,
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    });
+    (params_buffer, bind_group_layout, pipeline)
+}
+
+pub(crate) fn create_vello_target(
+    device: &wgpu::Device,
+    width: u32,
+    height: u32,
+) -> (wgpu::Texture, wgpu::TextureView) {
     let texture = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("vfs-ui vello storage target"),
         size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
@@ -562,7 +575,7 @@ fn create_vello_target(device: &wgpu::Device, width: u32, height: u32) -> (wgpu:
     (texture, view)
 }
 
-fn create_composite_bind_group(
+pub(crate) fn create_composite_bind_group(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
     params_buffer: &wgpu::Buffer,

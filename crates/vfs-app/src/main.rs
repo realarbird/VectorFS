@@ -54,6 +54,15 @@ fn may_start(world: &world::World, snapshot: &SimulationSnapshot, loading: Durat
     world.terrain().snapshot().ready(at.lat, at.lon) && (world.settled() || loading > LOADING_LIMIT)
 }
 
+/// The data credits always on screen: the imagery, and the map data when buildings are drawn.
+fn credits(buildings: bool) -> Vec<String> {
+    let mut lines = vec![vfs_terrain::ATTRIBUTION.to_owned()];
+    if buildings {
+        lines.push(vfs_world::vector::ATTRIBUTION.to_owned());
+    }
+    lines
+}
+
 /// Where a flight starts: `--airport` and `--runway` from the command line.
 #[derive(Clone)]
 struct Start {
@@ -317,6 +326,8 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
         let link = Arc::clone(&scenery.link);
         capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, link)));
     }
+    let credits = vfs_ui::Credits::new(capture.gpu(), CAPTURE_FORMAT, credits(scenery.is_some()))?;
+    capture.renderer_mut().add_overlay(Box::new(credits));
     let (mut dev, pass) = dev::DevOverlay::offscreen(
         capture.size(),
         capture.gpu(),
@@ -571,6 +582,9 @@ impl Shell {
         self.model_missing = missing;
         renderer.add_pass(Box::new(pass));
         let chosen = (world.airport.icao.as_str(), runway.as_str());
+        let mut credits = vfs_ui::Credits::new(&gpu, presenter.format(), credits(self.scenery.is_some()))?;
+        credits.set_scale_factor(window.scale_factor());
+        renderer.add_overlay(Box::new(credits));
         let (dev, pass) = dev::DevOverlay::new(&window, &gpu, presenter.format(), Weather::default(), chosen);
         renderer.add_overlay(Box::new(pass));
         self.dev = Some(dev);

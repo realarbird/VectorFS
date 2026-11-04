@@ -3223,6 +3223,7 @@ dependencies = [
  "vfs-scenery",
  "vfs-sim",
  "vfs-terrain",
+ "vfs-ui",
  "vfs-world",
  "wgpu",
  "winit",

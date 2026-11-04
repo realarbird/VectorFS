@@ -48,7 +48,7 @@ Use `gbuffer_targets()` and `depth_state()` when building pipelines, and `Render
 `crates/vfs-scenery` extrudes OpenFreeMap building footprints into flat-roofed solids standing on the same surface physics samples; its README has the geometry rules and limits. The app (`crates/vfs-app/src/scenery.rs`) streams the nine by nine z14 tiles around the chosen airport, nearest to the aircraft first, and hands every tile that has arrived to the mesher. Restarting at another airport moves the region and drops the old buildings.
 
 - Tiles are fetched only when `VFS_CACHE` is set, and are cached under `$VFS_CACHE/openfreemap`. Without it no buildings are drawn.
-- The developer overlay's Flight section shows progress and the attribution OpenStreetMap requires: © OpenStreetMap contributors, OpenMapTiles, tiles by OpenFreeMap. There is no product UI yet, so the attribution is otherwise only logged.
+- Data credits are always on screen, bottom left, drawn by `vfs_ui::Credits`: the Esri imagery credit, and when buildings are drawn, © OpenStreetMap contributors, OpenMapTiles, tiles by OpenFreeMap. They take the window's scale factor at startup. The developer overlay's Flight section also shows building progress.
 
 ## Checks
 
