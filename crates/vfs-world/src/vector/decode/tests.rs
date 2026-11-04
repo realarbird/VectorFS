@@ -42,6 +42,7 @@ fn real_kbos_counts_hash_geometry_and_retained_attributes() {
     let start = std::time::Instant::now();
     let t = decode(FIXTURE).unwrap();
     assert_eq!((t.buildings.len(), t.water.len(), t.landuse.len(), t.aeroways.len()), (2, 1, 2, 117));
+    assert_eq!(t.dropped_features, 0);
     assert_eq!(t.buildings[0].id, Some(295302100));
     assert_eq!(t.buildings[0].attributes.render_height, Some(5.0));
     assert_eq!(t.buildings[1].attributes.render_height, Some(15.0));
@@ -168,7 +169,6 @@ fn invalid_command_order_overflow_and_resource_amplification() {
         (2, vec![9, 0, 0]),
         (3, vec![9, 0, 0, 18, 2, 0, 0, 2]),
         (3, vec![9, 0, 0, 18, 2, 0, 0, 2, 31]),
-        (3, vec![9, 0, 0, 18, 2, 0, 2, 0, 15]),
         (1, vec![9, zz(65537), 0]),
         (1, vec![9, u32::MAX, 0]),
     ] {
@@ -218,4 +218,62 @@ fn adversarial_empty_children_memory_probe() {
         assert!(decode(&bytes).is_err());
         eprintln!("empty child preflight/decoder: tag {tag}, input {} bytes", bytes.len());
     }
+}
+
+fn square() -> Vec<u32> {
+    let mut c = Vec::new();
+    ring(&mut c, &mut (0, 0), &[(0, 0), (10, 0), (10, 10), (0, 10)]);
+    c
+}
+fn degenerate() -> Vec<u32> {
+    let mut c = Vec::new();
+    ring(&mut c, &mut (0, 0), &[(0, 0), (10, 0), (20, 0)]);
+    c
+}
+#[test]
+fn a_zero_area_building_drops_only_itself_and_keeps_the_valid_neighbour() {
+    let mut l = selected("building", 3, degenerate());
+    l.features.extend(selected("building", 3, square()).features);
+    let t = decode(&tile(&l)).unwrap();
+    assert_eq!(t.dropped_features, 1);
+    assert_eq!(t.buildings.len(), 1);
+    assert_eq!(t.buildings[0].ordinal, 1);
+}
+#[test]
+fn unknown_geometries_and_layer_schema_drift_drop_features_not_tiles() {
+    for name in ["building", "water", "landuse"] {
+        for (kind, commands) in [(0, vec![12345]), (1, vec![9, 0, 0]), (2, vec![9, 0, 0, 10, 2, 0])] {
+            let mut l = selected(name, kind, commands);
+            l.features.extend(selected(name, 3, square()).features);
+            let t = decode(&tile(&l)).unwrap();
+            assert_eq!(t.dropped_features, 1);
+            assert_eq!(t.buildings.len() + t.water.len() + t.landuse.len(), 1);
+        }
+    }
+    let mut l = selected("aeroway", 0, vec![12345]);
+    l.features.extend(selected("aeroway", 1, vec![9, 0, 0]).features);
+    let t = decode(&tile(&l)).unwrap();
+    assert_eq!(t.dropped_features, 1);
+    assert_eq!(t.aeroways.len(), 1);
+}
+#[test]
+fn feature_drops_never_hide_structural_failures_or_refund_coordinate_budget() {
+    let mut commands = degenerate();
+    commands.push(0);
+    assert!(decode(&tile(&selected("building", 3, commands))).is_err());
+    let mut unknown = selected("building", 0, vec![12345]);
+    let mut f = Feature::decode(unknown.features[0].as_slice()).unwrap();
+    f.tags = vec![0, 0];
+    unknown.features[0] = f.encode_to_vec();
+    assert!(decode(&tile(&unknown)).is_err());
+    assert!(decode(&tile(&selected("building", 1, vec![9, 0]))).is_err());
+    let mut orphan = Vec::new();
+    let mut cursor = (0, 0);
+    ring(&mut orphan, &mut cursor, &[(0, 0), (0, 10), (10, 10), (10, 0)]);
+    ring(&mut orphan, &mut cursor, &[(20, 0), (30, 0), (40, 0)]);
+    assert!(decode(&tile(&selected("building", 3, orphan))).is_err());
+    let mut n = MAX_COORDINATES - 3;
+    assert!(geometry(3, &degenerate(), 4096, &mut n).unwrap().is_none());
+    assert_eq!(n, MAX_COORDINATES);
+    assert!(matches!(geometry(1, &[9, 0, 0], 4096, &mut n), Err(VectorError::Limit("geometry coordinates"))));
 }

@@ -58,9 +58,8 @@ fn harness(replies: Vec<Response>) -> Harness {
         clock: Box::new(FakeClock(time.clone())),
         generation: None,
         gate: Arc::new(Mutex::new(Gate::default())),
-        checked: 0,
-        checked_key: None,
-        latest_checked: 0,
+        generation_check: MetadataCheck::default(),
+        latest_check: MetadataCheck::default(),
         offline: false,
         rediscover: false,
     };
@@ -68,9 +67,12 @@ fn harness(replies: Vec<Response>) -> Harness {
 }
 impl Harness {
     fn load(&mut self) -> Result<(VectorTile, crate::vector::TileOrigin)> {
+        self.load_at(key())
+    }
+    fn load_at(&mut self, tile_key: TileKey) -> Result<(VectorTile, crate::vector::TileOrigin)> {
         let region = VectorRegion::around(key()).unwrap();
         for _ in 0..20 {
-            match self.client.load(&region, key()) {
+            match self.client.load(&region, tile_key) {
                 Err(VectorError::Deferred(t) | VectorError::RetryAfter(t)) => {
                     self.time.store(t, Ordering::SeqCst)
                 }
@@ -241,4 +243,98 @@ fn explicit_offline_mode_still_honors_required_http_validation() {
     h.client.offline = true;
     assert!(matches!(h.load(), Err(VectorError::Invalid("cached tile requires online validation"))));
     assert_eq!(h.seen.lock().unwrap().len(), 3);
+}
+
+#[test]
+fn ten_tile_misses_share_one_generation_check_until_metadata_expires() {
+    let mut generation_reply = response(metadata());
+    generation_reply.control = Some("max-age=60, public".into());
+    let mut replies = vec![response(metadata()), generation_reply];
+    replies.extend((0..10).map(|_| response(FIXTURE.to_vec())));
+    replies.extend([response(metadata()), response(FIXTURE.to_vec())]);
+    let mut h = harness(replies);
+    let keys: Vec<_> = VectorRegion::around(key()).unwrap().keys().iter().copied().take(11).collect();
+    for &k in &keys[..10] {
+        assert_eq!(h.load_at(k).unwrap().1, TileOrigin::Network);
+    }
+    let seen = h.seen.lock().unwrap();
+    assert_eq!(seen.iter().filter(|r| r.url == generation().metadata_url()).count(), 1);
+    assert_eq!(seen.iter().filter(|r| r.url == LATEST).count(), 1);
+    assert_eq!(seen.iter().filter(|r| !r.metadata).count(), 10);
+    assert_eq!(seen.len(), 12);
+    drop(seen);
+    let due = h.client.generation_check.fresh_until.unwrap();
+    h.time.store(due, Ordering::SeqCst);
+    h.load_at(keys[10]).unwrap();
+    assert_eq!(h.seen.lock().unwrap().iter().filter(|r| r.url == generation().metadata_url()).count(), 2);
+}
+#[test]
+fn metadata_freshness_is_capped_at_an_hour_and_rediscovery_resets_it() {
+    let mut check = MetadataCheck::default();
+    let now = 10_000;
+    let r = Response { control: Some("max-age=315360000, public".into()), ..response(metadata()) };
+    check.record(key(), &r, now);
+    check.request_key = None;
+    assert_eq!(check.fresh_until, Some(now + 3_600_000));
+    let other = TileKey { x: key().x + 1, ..key() };
+    assert!(!check.due(other, now + 3_599_999));
+    assert!(check.due(other, now + 3_600_000));
+    let zero = Response { control: Some("max-age=0".into()), ..response(metadata()) };
+    let mut continuation = MetadataCheck::default();
+    continuation.record(key(), &zero, now);
+    assert!(!continuation.due(key(), now + 500));
+    assert!(continuation.due(other, now + 500));
+    assert!(continuation.due(key(), now + 15_000));
+    for (control, until) in [
+        ("max-age=60, must-revalidate", now + 60_000),
+        ("max-age=60, no-cache", now),
+        ("max-age=60, no-store", now),
+    ] {
+        let r = Response { control: Some(control.into()), ..response(metadata()) };
+        let mut check = MetadataCheck::default();
+        check.record(key(), &r, now);
+        assert_eq!(check.fresh_until, Some(until));
+    }
+    let mut h = harness(Vec::new());
+    h.client.generation_check = check;
+    h.client.latest_check.record(key(), &r, now);
+    h.client.refresh_source();
+    assert!(h.client.generation_check.due(key(), now));
+    assert!(h.client.latest_check.due(key(), now));
+}
+#[test]
+fn zero_age_metadata_resumes_after_rate_deferral_without_refetching_forever() {
+    let zero = || Response { control: Some("max-age=0, public".into()), ..response(metadata()) };
+    let mut h = harness(vec![zero(), zero(), response(FIXTURE.to_vec())]);
+    h.load().unwrap();
+    assert_eq!(h.seen.lock().unwrap().len(), 3);
+}
+#[test]
+fn split_cache_control_field_orders_keep_freshness_and_restrictions() {
+    use ureq::http::{HeaderMap, HeaderValue};
+    for lines in [
+        ["public", "max-age=315360000"],
+        ["max-age=315360000", "public"],
+        ["no-store", "max-age=315360000"],
+        ["max-age=315360000", "no-store"],
+        ["no-cache", "max-age=60"],
+        ["max-age=60", "no-cache"],
+    ] {
+        let mut headers = HeaderMap::new();
+        for line in lines {
+            headers.append("cache-control", HeaderValue::from_static(line));
+        }
+        let r = Response { control: cache_control(&headers).unwrap(), ..response(Vec::new()) };
+        let p = policy(&r, 1000);
+        assert_eq!(p.no_store, lines.contains(&"no-store"));
+        assert_eq!(p.must_validate, lines.contains(&"no-cache"));
+        assert_eq!(
+            p.fresh_until,
+            1000 + if lines.contains(&"max-age=60") { 60_000 } else { 315_360_000_000 }
+        );
+    }
+    let mut headers = HeaderMap::new();
+    headers.append("cache-control", HeaderValue::from_str(&"a".repeat(4097)).unwrap());
+    assert!(matches!(cache_control(&headers), Err(VectorError::Limit("Cache-Control header"))));
+    assert!(cache_control(&HeaderMap::new()).unwrap().is_none());
 }

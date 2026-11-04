@@ -36,8 +36,8 @@ independently supplied local region pack or a separately approved source.
 OpenFreeMap's [publisher documentation](https://github.com/hyperknot/openfreemap#tile-versions)
 says missing version URLs can serve the latest tiles. A dated URL therefore is not proof of
 immutable content. Cache the resolved template and source metadata with each generation, refresh
-the latest TileJSON at most hourly, and verify a generation's TileJSON still names that generation
-before filling its misses. If it has rolled forward, stop refilling that generation and expose
+the latest TileJSON when its HTTP freshness expires (capped at one hour), and verify a
+generation's TileJSON still names that generation before filling misses in that interval. If it has rolled forward, stop refilling that generation and expose
 `SourceGenerationChanged`; keep its already validated cached tiles. Do not silently relabel a
 fallback response as frozen old data. Body hashes identify actual bytes; reproducible fixtures
 and local packs are pinned by hash rather than by a public URL alone.
@@ -113,7 +113,8 @@ Decode outer protobuf messages with layers/features/values as opaque length-deli
 first. Check counts and select the four layers before materializing individual features and
 attributes. This avoids constructing all POI/label features just to discard them. Use checked
 coordinate arithmetic and a single bounded decode worker. Unknown layers and fields are skipped;
-malformed requested layers fail the tile instead of publishing partial geometry as complete.
+structural or resource violations fail the tile. UNKNOWN geometry, zero-area rings and
+geometry mismatches from schema drift drop just that feature, counted in `VectorTile.dropped_features`.
 Reject invalid tag-pair indexes, ambiguous Value variants, missing required layer metadata,
 unsupported requested-layer versions, invalid command streams and integer overflow.
 
@@ -262,8 +263,10 @@ fail closed. Eviction and source rediscovery never delete these region journals.
 spend no quota. HTTP/IO/service failures have at most four attempts, then per-frame demand cannot
 requeue that key until an explicit region/source reset; the persistent allowance still applies.
 
-Generation TileJSON is checked before each new tile's network miss; latest discovery is refreshed
-at most hourly while fetching. `SourceGenerationChanged` stops that key. `refresh_source` explicitly
+Generation and latest TileJSON checks are shared across misses until their HTTP freshness
+expires, capped at one hour and reset on explicit rediscovery. Split Cache-Control field lines
+are combined before parsing. A rate-gate deferral resumes already completed metadata validation
+for that request, including zero-age metadata, rather than creating a refetch loop. `SourceGenerationChanged` stops that key. `refresh_source` explicitly
 accepts rediscovery, clears resident scenery and rejects old results through an epoch, without
 resetting quota. Cached/previous-generation files remain hash-identified. This mitigates the
 publisher's fallback behavior; a public URL alone still cannot guarantee immutable data between
@@ -283,7 +286,7 @@ No mesh generation, GPU upload, physics publication or automatic app network acc
 
 ## Measured CPU evidence (M4, 3 November 2026 local time)
 
-The final `cargo xtask verify` passed: 160 tests across 28 executables plus doc tests, including
+The initial `9c270af` final `cargo xtask verify` passed: 160 tests across 28 executables plus doc tests, including
 28 offline vector tests. The frozen physics fixtures and tolerances were unchanged. The disk
 regression keeps 81 copies of the representative KBOS tile across a reopen, under 4,000,000 bytes.
 This is a synthetic whole-region cache test, not a download of 81 distinct public tiles.
@@ -300,3 +303,27 @@ including harness/input storage; their differences are not exact allocator peaks
 empty-message amplification and do not establish a universal worst-case process-memory bound.
 Consumer-pinned tiles, queued results, the cache body and temporary wire decode coexist with
 resident payload. Windows-specific cache replacement still needs native Windows CI execution.
+
+## Review follow-up
+
+Metadata validation now shares HTTP freshness across misses, capped at one hour and reset by
+rediscovery. The zero-age case resumes a validation through a rate-gate deferral for at most
+15 seconds, cancels that continuation when demand changes, and clears it after a tile attempt.
+Tests cover ten distinct misses with exactly one generation request, expiry, rediscovery,
+zero-age progress, and both orders of split Cache-Control field lines.
+
+UNKNOWN geometry, zero-area rings and layer geometry mismatches skip only the feature and
+increment `VectorTile.dropped_features`; valid neighbours and original feature ordinals remain.
+Structural errors, missing required fields, bad tag indexes, overflow and resource limits still
+fail the tile. Dropped known geometries do not refund their consumed coordinate budget.
+
+A manual measurement of the actual Rust cache inventory on the external drive, with 8,192
+freshly created 32-byte entry files, took 17.169, 13.329, 12.906, 13.143 and 12.770 ms. Metadata
+was warm; this does not measure cold or spinning-disk latency. No index change was made at
+these timings (the review's suggested threshold was about 50 ms). Reproduce with
+`cargo test -p vfs-world --lib vector::cache::tests::measure_full_cache_inventory_walk -- --ignored --exact --nocapture`
+after sourcing the lane environment; the benchmark is excluded from ordinary verification.
+
+The review follow-up passes `cargo xtask verify` on M4: 171 tests across 28 executables plus
+doc tests, including all 35 vector tests. The one manual inventory benchmark is ignored by
+ordinary verification and passed separately. No frozen physics fixtures or tolerances changed.

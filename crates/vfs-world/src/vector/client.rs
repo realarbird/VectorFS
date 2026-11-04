@@ -84,7 +84,7 @@ impl Transport for Http {
         };
         let etag = header("etag");
         let modified = header("last-modified");
-        let control = header("cache-control");
+        let control = cache_control(response.headers())?;
         let retry_after = header("retry-after");
         let age = header("age").and_then(|v| v.parse().ok()).unwrap_or(0);
         let input = if r.metadata { MAX_METADATA_BYTES } else { MAX_INPUT_BYTES };
@@ -96,6 +96,24 @@ impl Transport for Http {
         let body = expanded_read(reader, output)?;
         Ok(Response { status, body, wire_bytes, etag, modified, control, retry_after, age })
     }
+}
+// Cache-Control is a list-valued field and may arrive as several field lines.
+fn cache_control(headers: &ureq::http::HeaderMap) -> Result<Option<String>> {
+    let mut combined = String::new();
+    let mut present = false;
+    for value in headers.get_all("cache-control") {
+        let value = value.to_str().map_err(|_| VectorError::Invalid("Cache-Control header"))?;
+        let separator = if present { 2 } else { 0 };
+        if combined.len() + separator + value.len() > 4096 {
+            return Err(VectorError::Limit("Cache-Control header"));
+        }
+        if present {
+            combined.push_str(", ");
+        }
+        combined.push_str(value);
+        present = true;
+    }
+    Ok(present.then_some(combined))
 }
 pub(super) fn expanded_read(reader: impl Read, max: usize) -> Result<Vec<u8>> {
     let mut b = Vec::new();
@@ -185,15 +203,42 @@ fn policy(r: &Response, now: u64) -> Policy {
     p.fresh_until = now.saturating_add(seconds.saturating_sub(r.age).saturating_mul(1000));
     p
 }
+/// Share validation across tile misses. The request key only resumes a validation already
+/// performed before a rate-gate deferral, including max-age=0; a new key never forces a fetch.
+#[derive(Default)]
+struct MetadataCheck {
+    fresh_until: Option<u64>,
+    request_key: Option<TileKey>,
+    request_until: u64,
+}
+impl MetadataCheck {
+    fn due(&self, key: TileKey, now: u64) -> bool {
+        (self.request_key != Some(key) || now >= self.request_until)
+            && self.fresh_until.is_none_or(|until| now >= until)
+    }
+    fn record(&mut self, key: TileKey, response: &Response, now: u64) {
+        let p = policy(response, now);
+        // must-revalidate applies after freshness expires; no-cache requires a new check.
+        let no_cache = response
+            .control
+            .as_deref()
+            .unwrap_or("")
+            .split(',')
+            .any(|d| d.trim().eq_ignore_ascii_case("no-cache"));
+        self.fresh_until =
+            Some(if p.no_store || no_cache { now } else { p.fresh_until.min(now.saturating_add(3_600_000)) });
+        self.request_key = Some(key);
+        self.request_until = now.saturating_add(15_000);
+    }
+}
 pub(super) struct Client {
     pub disk: Disk,
     transport: Box<dyn Transport>,
     clock: Box<dyn Clock>,
     pub generation: Option<Generation>,
     gate: Arc<Mutex<Gate>>,
-    checked: u64,
-    checked_key: Option<TileKey>,
-    latest_checked: u64,
+    generation_check: MetadataCheck,
+    latest_check: MetadataCheck,
     offline: bool,
     rediscover: bool,
 }
@@ -205,9 +250,8 @@ impl Client {
             clock: Box::new(WallClock),
             generation: None,
             gate: gate(),
-            checked: 0,
-            checked_key: None,
-            latest_checked: 0,
+            generation_check: MetadataCheck::default(),
+            latest_check: MetadataCheck::default(),
             offline,
             rediscover: false,
         }
@@ -215,9 +259,8 @@ impl Client {
     pub fn refresh_source(&mut self) {
         self.generation = None;
         self.rediscover = true;
-        self.checked = 0;
-        self.checked_key = None;
-        self.latest_checked = 0;
+        self.generation_check = MetadataCheck::default();
+        self.latest_check = MetadataCheck::default();
     }
     fn request(&mut self, region: &VectorRegion, key: Option<TileKey>, r: Request) -> Result<Response> {
         let now = self.clock.now();
@@ -260,6 +303,13 @@ impl Client {
         if !region.keys.contains(&key) {
             return Err(VectorError::Invalid("outside region"));
         }
+        // Changing demand cancels the prior request's rate-gate continuation.
+        if self.generation_check.request_key != Some(key) {
+            self.generation_check.request_key = None;
+        }
+        if self.latest_check.request_key != Some(key) {
+            self.latest_check.request_key = None;
+        }
         if self.generation.is_none() && !self.rediscover {
             self.generation = self.disk.metadata()?;
         }
@@ -281,7 +331,7 @@ impl Client {
             }
             self.generation = Some(g);
             self.rediscover = false;
-            self.latest_checked = self.clock.now();
+            self.latest_check.record(key, &r, self.clock.now());
         }
         let g = self.generation.clone().unwrap();
         let cached = self.disk.read(&g, key)?;
@@ -304,10 +354,9 @@ impl Client {
         if self.offline {
             return Err(VectorError::Invalid("offline cache miss"));
         }
-        // Old version URLs may silently fall back to latest. Revalidate the generation's own
-        // TileJSON before every miss/validation batch, at most hourly; cached old tiles remain usable.
-        if self.checked_key != Some(key) || self.checked == 0 || now.saturating_sub(self.checked) >= 3_600_000
-        {
+        // Old version URLs may silently fall back to latest. Share metadata validation across
+        // misses until its HTTP freshness expires, capped at one hour. Cache hits remain usable.
+        if self.generation_check.due(key, now) {
             let r = self.request(
                 region,
                 None,
@@ -316,10 +365,9 @@ impl Client {
             if r.status != 200 || Generation::parse(&r.body)? != g {
                 return Err(VectorError::SourceGenerationChanged);
             }
-            self.checked = now;
-            self.checked_key = Some(key);
+            self.generation_check.record(key, &r, self.clock.now());
         }
-        if now.saturating_sub(self.latest_checked) >= 3_600_000 {
+        if self.latest_check.due(key, now) {
             let r = self.request(
                 region,
                 None,
@@ -328,9 +376,9 @@ impl Client {
             if r.status != 200 || Generation::parse(&r.body)? != g {
                 return Err(VectorError::SourceGenerationChanged);
             }
-            self.latest_checked = now;
+            self.latest_check.record(key, &r, self.clock.now());
         }
-        let r = self.request(
+        let response = self.request(
             region,
             Some(key),
             Request {
@@ -339,7 +387,12 @@ impl Client {
                 etag: cached.as_ref().and_then(|s| s.header.etag.clone()),
                 modified: cached.as_ref().and_then(|s| s.header.modified.clone()),
             },
-        )?;
+        );
+        if !matches!(response, Err(VectorError::Deferred(_))) {
+            self.generation_check.request_key = None;
+            self.latest_check.request_key = None;
+        }
+        let r = response?;
         let now = self.clock.now();
         let p = policy(&r, now);
         let stored = if r.status == 304 {

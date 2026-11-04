@@ -154,3 +154,31 @@ fn startup_trims_old_tiles_and_only_removes_owned_abandoned_partials() {
     assert!(!dir.0.join("generation.12345-2.partial").exists());
     assert_eq!(fs::read(dir.0.join("unrelated.partial")).unwrap(), b"keep");
 }
+
+#[test]
+#[ignore = "manual external-drive 8192-entry inventory measurement"]
+fn measure_full_cache_inventory_walk() {
+    let dir = Scratch::new();
+    let disk = Disk::new(dir.0.clone(), CacheLimits::default()).unwrap();
+    let generation = generation();
+    for x in 100..164 {
+        let path = dir.0.join(&generation.fingerprint).join("14").join(x.to_string());
+        fs::create_dir_all(&path).unwrap();
+        for y in 100..228 {
+            fs::write(path.join(format!("{y}.vft")), [0_u8; 32]).unwrap();
+        }
+    }
+    let mut millis = Vec::new();
+    for _ in 0..5 {
+        let start = std::time::Instant::now();
+        let entries = disk.entries().unwrap();
+        let elapsed = start.elapsed();
+        assert_eq!(entries.len(), 8192);
+        std::hint::black_box(entries);
+        millis.push(elapsed.as_secs_f64() * 1000.0);
+    }
+    eprintln!(
+        "8192-entry cache inventory at {}: {millis:?} ms (freshly created/warm metadata; no cold-cache claim)",
+        dir.0.display()
+    );
+}

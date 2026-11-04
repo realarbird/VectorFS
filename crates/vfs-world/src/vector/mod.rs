@@ -161,6 +161,8 @@ pub struct VectorTile {
     pub water: Vec<VectorFeature<Water>>,
     pub landuse: Vec<VectorFeature<Landuse>>,
     pub aeroways: Vec<VectorFeature<Aeroway>>,
+    /// Features skipped for unknown types, zero-area rings, or a layer geometry mismatch.
+    pub dropped_features: usize,
     /// Owned payload including vector capacities and strings; excludes allocator metadata,
     /// temporary decode storage, Arc overhead and consumer-pinned previous tiles.
     pub decoded_bytes: usize,

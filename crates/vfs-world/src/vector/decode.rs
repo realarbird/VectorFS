@@ -153,6 +153,7 @@ fn value(raw: &[u8]) -> Result<Value> {
 }
 fn feature(raw: &[u8]) -> Result<Feature> {
     let (mut tags, mut geometry, mut ids, mut kinds) = (0, 0, 0, 0);
+    let mut geometry_present = false;
     fields(raw, |f| {
         match f.tag {
             1 => bump(&mut ids, 1, "duplicate id")?,
@@ -163,11 +164,17 @@ fn feature(raw: &[u8]) -> Result<Feature> {
                 }
                 bump(&mut kinds, 1, "duplicate geometry type")?;
             }
-            4 => packed(f, &mut geometry, MAX_COORDINATES * 3)?,
+            4 => {
+                geometry_present = true;
+                packed(f, &mut geometry, MAX_COORDINATES * 3)?;
+            }
             _ => (),
         }
         Ok(())
     })?;
+    if kinds == 0 || !geometry_present {
+        return Err(VectorError::Invalid("missing feature type/geometry"));
+    }
     if tags % 2 != 0 {
         return Err(VectorError::Invalid("odd tags"));
     }
@@ -203,7 +210,7 @@ impl Attributes<'_> {
         v.boolean.or(v.int.map(|n| n != 0)).or(v.uint.map(|n| n != 0)).or(v.sint.map(|n| n != 0))
     }
 }
-fn geometry(kind: u32, commands: &[u32], extent: u32, emitted: &mut usize) -> Result<Geometry> {
+fn geometry(kind: u32, commands: &[u32], extent: u32, emitted: &mut usize) -> Result<Option<Geometry>> {
     if !(1..=3).contains(&kind) || commands.is_empty() {
         return Err(VectorError::Invalid("geometry type/empty"));
     }
@@ -262,18 +269,21 @@ fn geometry(kind: u32, commands: &[u32], extent: u32, emitted: &mut usize) -> Re
         }
     }
     if kind == 1 {
-        return Ok(Geometry::Points(current));
+        return Ok(Some(Geometry::Points(current)));
     }
     if kind == 2 {
         if current.len() < 2 {
             return Err(VectorError::Invalid("short line"));
         }
         parts.push(current);
-        return Ok(Geometry::Lines(parts));
+        return Ok(Some(Geometry::Lines(parts)));
     }
     if !closed {
         return Err(VectorError::Invalid("unclosed polygon"));
     }
+    // All commands and coordinates have been validated before a feature-local drop, so a
+    // degenerate ring cannot conceal a later command/count/overflow/limit violation.
+    let mut zero_area = false;
     let mut polygons: Vec<Polygon> = Vec::new();
     for ring in parts {
         let area: i128 = ring
@@ -287,12 +297,14 @@ fn geometry(kind: u32, commands: &[u32], extent: u32, emitted: &mut usize) -> Re
         } else if area < 0 {
             polygons.last_mut().ok_or(VectorError::Invalid("hole before exterior"))?.holes.push(ring);
         } else {
-            return Err(VectorError::Invalid("zero area ring"));
+            zero_area = true;
         }
     }
-    Ok(Geometry::Polygons(polygons))
+    Ok((!zero_area).then_some(Geometry::Polygons(polygons)))
 }
-/// Decode only the four scenery layers. Malformed requested data fails the whole tile.
+
+/// Decode the four scenery layers. Structural/limit violations fail the tile. Unknown geometry,
+/// zero-area rings and schema geometry mismatches skip only that feature and increment its counter.
 pub fn decode_tile(key: TileKey, generation: &str, bytes: &[u8]) -> Result<VectorTile> {
     let key = key14(key)?;
     if generation.len() > 256 {
@@ -309,6 +321,7 @@ pub fn decode_tile(key: TileKey, generation: &str, bytes: &[u8]) -> Result<Vecto
         water: Vec::new(),
         landuse: Vec::new(),
         aeroways: Vec::new(),
+        dropped_features: 0,
         decoded_bytes: 0,
         reusable_until: None,
     };
@@ -343,9 +356,18 @@ pub fn decode_tile(key: TileKey, generation: &str, bytes: &[u8]) -> Result<Vecto
                 }
             }
             let attrs = Attributes { tags: &f.tags, keys: &l.keys, values: &values };
-            let geometry = geometry(f.kind.unwrap_or(0), &f.geometry, extent, &mut coordinates)?;
+            let kind = f.kind.unwrap(); // Required field checked by feature preflight.
+            if kind == 0 {
+                tile.dropped_features += 1;
+                continue;
+            }
+            let Some(geometry) = geometry(kind, &f.geometry, extent, &mut coordinates)? else {
+                tile.dropped_features += 1;
+                continue;
+            };
             if name != "aeroway" && !matches!(geometry, Geometry::Polygons(_)) {
-                return Err(VectorError::Invalid("nonpolygon layer"));
+                tile.dropped_features += 1;
+                continue;
             }
             macro_rules! push {
                 ($collection:ident,$attributes:expr) => {

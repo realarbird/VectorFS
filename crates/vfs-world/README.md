@@ -104,3 +104,15 @@ KBOS fixture and MVT schema have source/license records in `NOTICE.md` and adjac
 Vectors never change `WorldTerrain`, DEM data, runway contact, simulation revisions or recording
 compatibility. This commit supplies data, not water meshes, building extrusion or GPU uploads.
 See `docs/design/openfreemap-vectors.md` for protocol, quotas, memory accounting and limitations.
+
+Verified-length settlement currently relies on ureq's enabled default `gzip` feature:
+OpenFreeMap's gzip HTTP/1.1 responses provide Content-Length, while its identity responses may
+be chunked. Keep gzip enabled; unknown/chunked framing conservatively retains the full input
+reservation. Limits still apply to both compressed input and decompressed output. All split
+Cache-Control field lines are combined before freshness and storage policy are parsed.
+Generation and latest TileJSON validation is shared across misses for its HTTP freshness interval,
+capped at one hour and reset by explicit source rediscovery. Fresh metadata is not refetched per key.
+
+Recoverable feature issues do not blank a tile: UNKNOWN geometry, zero-area rings and valid
+non-polygon geometry in polygon-only layers are skipped and counted in `VectorTile.dropped_features`.
+Command/count, tag-index, required-field, overflow and resource-limit violations still fail the tile.
