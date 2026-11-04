@@ -359,7 +359,7 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
         let s = &snapshot.sensors;
         world.update(Some([s.location.lat, s.location.lon, s.track * DEG, s.ground_speed]));
         if let Some(scenery) = &mut scenery {
-            scenery.update(s.location.lat, s.location.lon);
+            scenery.update(s.location);
         }
         // Shots should show the buildings, but a slow or missing tile server must not stop the run.
         let buildings_ready =
@@ -718,7 +718,7 @@ impl Shell {
         let s = &snapshot.sensors;
         world.update(Some([s.location.lat, s.location.lon, s.track * DEG, s.ground_speed]));
         if let Some(scenery) = &mut self.scenery {
-            scenery.update(s.location.lat, s.location.lon);
+            scenery.update(s.location);
         }
         let loading = self.opened.map_or(Duration::ZERO, |at| at.elapsed());
         if self.waiting_for_terrain && may_start(world, &snapshot, loading) {
