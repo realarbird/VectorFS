@@ -1,0 +1,244 @@
+use super::*;
+use crate::vector::testing::*;
+use std::{
+    collections::VecDeque,
+    sync::atomic::{AtomicU64, Ordering},
+};
+struct FakeClock(Arc<AtomicU64>);
+impl Clock for FakeClock {
+    fn now(&self) -> u64 {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+struct FakeTransport {
+    replies: VecDeque<Response>,
+    seen: Arc<Mutex<Vec<Request>>>,
+}
+impl Transport for FakeTransport {
+    fn get(&mut self, r: &Request) -> Result<Response> {
+        assert!(approved_url(&r.url));
+        self.seen.lock().unwrap().push(Request {
+            url: r.url.clone(),
+            metadata: r.metadata,
+            etag: r.etag.clone(),
+            modified: r.modified.clone(),
+        });
+        self.replies.pop_front().ok_or_else(|| VectorError::Http("unexpected request".into()))
+    }
+}
+fn response(body: Vec<u8>) -> Response {
+    Response {
+        status: 200,
+        wire_bytes: Some(body.len() as u64),
+        body,
+        etag: Some("\"fixture\"".into()),
+        modified: None,
+        control: Some("public, max-age=3600".into()),
+        retry_after: None,
+        age: 0,
+    }
+}
+fn metadata() -> Vec<u8> {
+    serde_json::to_vec(&serde_json::json!({"tiles":[generation().template],"maxzoom":14})).unwrap()
+}
+struct Harness {
+    client: Client,
+    time: Arc<AtomicU64>,
+    seen: Arc<Mutex<Vec<Request>>>,
+    _dir: Scratch,
+}
+fn harness(replies: Vec<Response>) -> Harness {
+    let dir = Scratch::new();
+    let disk = Disk::new(dir.0.clone(), CacheLimits::default()).unwrap();
+    let time = Arc::new(AtomicU64::new(100_000));
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let client = Client {
+        disk,
+        transport: Box::new(FakeTransport { replies: replies.into(), seen: seen.clone() }),
+        clock: Box::new(FakeClock(time.clone())),
+        generation: None,
+        gate: Arc::new(Mutex::new(Gate::default())),
+        checked: 0,
+        checked_key: None,
+        latest_checked: 0,
+        offline: false,
+        rediscover: false,
+    };
+    Harness { client, time, seen, _dir: dir }
+}
+impl Harness {
+    fn load(&mut self) -> Result<(VectorTile, crate::vector::TileOrigin)> {
+        let region = VectorRegion::around(key()).unwrap();
+        for _ in 0..20 {
+            match self.client.load(&region, key()) {
+                Err(VectorError::Deferred(t) | VectorError::RetryAfter(t)) => {
+                    self.time.store(t, Ordering::SeqCst)
+                }
+                r => return r,
+            }
+        }
+        panic!("defer loop")
+    }
+}
+#[test]
+fn cold_warm_etag_304_and_offline_cache_have_no_live_http() {
+    let mut not_modified = response(Vec::new());
+    not_modified.status = 304;
+    let mut h = harness(vec![
+        response(metadata()),
+        response(metadata()),
+        response(FIXTURE.to_vec()),
+        response(metadata()),
+        response(metadata()),
+        not_modified,
+    ]);
+    let (t, o) = h.load().unwrap();
+    assert_eq!(t.aeroways.len(), 117);
+    assert_eq!(o, crate::vector::TileOrigin::Network);
+    assert_eq!(h.seen.lock().unwrap().len(), 3);
+    assert!(matches!(h.load().unwrap().1, crate::vector::TileOrigin::Cache { .. }));
+    assert_eq!(h.seen.lock().unwrap().len(), 3);
+    h.time.fetch_add(3_600_001, Ordering::SeqCst);
+    h.load().unwrap();
+    let seen = h.seen.lock().unwrap();
+    assert_eq!(seen.len(), 6);
+    assert_eq!(seen[0].url, LATEST);
+    assert_eq!(seen[1].url, generation().metadata_url());
+    assert_eq!(seen.last().unwrap().etag.as_deref(), Some("\"fixture\""));
+    drop(seen);
+    h.client.offline = true;
+    h.time.fetch_add(86_400_000, Ordering::SeqCst);
+    assert!(matches!(h.load().unwrap().1, crate::vector::TileOrigin::Cache { .. }));
+    assert_eq!(h.seen.lock().unwrap().len(), 6);
+}
+#[test]
+fn no_store_and_validation_policy_do_not_become_fresh_disk_data() {
+    let mut no_store = response(FIXTURE.to_vec());
+    no_store.control = Some("no-store".into());
+    let mut h = harness(vec![response(metadata()), response(metadata()), no_store]);
+    assert_eq!(h.load().unwrap().1, crate::vector::TileOrigin::NetworkNoStore);
+    assert!(h.client.disk.read(&generation(), key()).unwrap().is_none());
+    let r = Response {
+        control: Some("public, max-age=30, no-cache, must-revalidate".into()),
+        age: 5,
+        ..response(Vec::new())
+    };
+    let p = policy(&r, 1000);
+    assert!(p.must_validate);
+    assert_eq!(p.fresh_until, 26_000);
+}
+#[test]
+fn source_rollover_does_not_cache_latest_under_old_generation() {
+    let mut changed: serde_json::Value = serde_json::from_slice(&metadata()).unwrap();
+    changed["tiles"][0] = "https://tiles.openfreemap.org/planet/20261108_080000_pt/{z}/{x}/{y}.pbf".into();
+    let mut h = harness(vec![response(metadata()), response(serde_json::to_vec(&changed).unwrap())]);
+    assert!(matches!(h.load(), Err(VectorError::SourceGenerationChanged)));
+    assert!(h.client.disk.read(&generation(), key()).unwrap().is_none());
+    assert_eq!(h.seen.lock().unwrap().len(), 2);
+}
+#[test]
+fn host_gate_concurrency_cooldown_backoff_and_retry_after_are_clock_driven() {
+    let mut g = Gate::default();
+    assert!(g.start(1000).is_ok());
+    assert!(matches!(g.start(1499), Err(VectorError::Deferred(1500))));
+    assert!(g.start(1500).is_ok());
+    assert!(g.start(2000).is_err());
+    g.active -= 1;
+    assert!(g.start(2000).is_ok());
+    g.active = 0;
+    g.cooldown = 9000;
+    assert!(matches!(g.start(3000), Err(VectorError::Deferred(9000))));
+    assert!(g.start(9000).is_ok());
+    assert_eq!(retry_time("12", 1000), Some(13000));
+    assert_eq!(retry_time("Wed, 04 Nov 2026 00:00:00 GMT", 0), Some(1793750400000));
+    assert!(retry_time("bad", 0).is_none());
+    let mut busy = response(Vec::new());
+    busy.status = 429;
+    busy.retry_after = Some("20".into());
+    let mut h = harness(vec![busy, response(metadata()), response(metadata()), response(FIXTURE.to_vec())]);
+    h.load().unwrap();
+    assert!(h.time.load(Ordering::SeqCst) >= 120000);
+    assert_eq!(h.seen.lock().unwrap().len(), 4);
+}
+#[test]
+fn redirects_failed_attempts_unknown_lengths_and_expansion_are_bounded() {
+    let mut r = response(Vec::new());
+    r.status = 302;
+    let mut h = harness(vec![r]);
+    assert!(matches!(h.load(), Err(VectorError::Http(_))));
+    let region = VectorRegion::around(key()).unwrap();
+    let (_, _, charged, _) = h.client.disk.ledger(&region).unwrap();
+    assert!(charged <= MAX_METADATA_BYTES);
+    let mut m = response(metadata());
+    m.wire_bytes = None;
+    let mut h = harness(vec![m, response(metadata()), response(FIXTURE.to_vec())]);
+    h.load().unwrap();
+    let (_, _, charged, _) = h.client.disk.ledger(&region).unwrap();
+    assert_eq!(charged, MAX_METADATA_BYTES + metadata().len() as u64 + FIXTURE.len() as u64);
+    use flate2::{Compression, write::GzEncoder};
+    use std::io::Write;
+    let mut gzip = GzEncoder::new(Vec::new(), Compression::best());
+    gzip.write_all(&vec![0; MAX_PBF_BYTES + 1]).unwrap();
+    let b = gzip.finish().unwrap();
+    assert!(b.len() < MAX_INPUT_BYTES as usize);
+    assert!(matches!(
+        expanded_read(flate2::read::GzDecoder::new(b.as_slice()), MAX_PBF_BYTES),
+        Err(VectorError::Limit("expanded HTTP body"))
+    ));
+}
+#[test]
+fn fixed_host_and_headers_exclude_unapproved_endpoints() {
+    for u in [
+        "http://tiles.openfreemap.org/planet/latest",
+        "https://evil.example/planet/latest",
+        "https://tiles.openfreemap.org.evil/planet/latest",
+        "https://tiles.openfreemap.org/planet/x/../../x",
+        "https://tiles.openfreemap.org/planet/x/14/0/16384.pbf",
+        "https://tiles.openfreemap.org/planet/x/14/0/0.pbf?token=x",
+    ] {
+        assert!(!approved_url(u));
+    }
+    assert!(approved_url(&generation().tile_url(key())));
+    assert_eq!(UA, "VectorFS/0.2.0");
+    // The real agent has redirects disabled, a global 15s timeout and only app-version UA.
+    let http = Http::new();
+    assert_eq!(http.0.config().max_redirects(), 0);
+    assert!(
+        matches!(http.0.config().user_agent(), ureq::config::AutoHeaderValue::Provided(v) if v.as_str()==UA)
+    );
+}
+
+#[test]
+fn explicit_rediscovery_uses_new_generation_and_keeps_the_same_region_ledger() {
+    let mut changed: serde_json::Value = serde_json::from_slice(&metadata()).unwrap();
+    changed["tiles"][0] = "https://tiles.openfreemap.org/planet/20261108_080000_pt/{z}/{x}/{y}.pbf".into();
+    let changed = serde_json::to_vec(&changed).unwrap();
+    let mut h = harness(vec![
+        response(metadata()),
+        response(metadata()),
+        response(FIXTURE.to_vec()),
+        response(changed.clone()),
+        response(changed),
+        response(FIXTURE.to_vec()),
+    ]);
+    let old = h.load().unwrap().0.generation;
+    let region = VectorRegion::around(key()).unwrap();
+    let (_, _, before, _) = h.client.disk.ledger(&region).unwrap();
+    h.client.refresh_source();
+    let new = h.load().unwrap().0.generation;
+    assert_ne!(old, new);
+    let (_, _, after, _) = h.client.disk.ledger(&region).unwrap();
+    assert!(after > before);
+    assert!(h.client.disk.read(&generation(), key()).unwrap().is_some());
+}
+
+#[test]
+fn explicit_offline_mode_still_honors_required_http_validation() {
+    let mut r = response(FIXTURE.to_vec());
+    r.control = Some("no-cache, max-age=3600".into());
+    let mut h = harness(vec![response(metadata()), response(metadata()), r]);
+    h.load().unwrap();
+    h.client.offline = true;
+    assert!(matches!(h.load(), Err(VectorError::Invalid("cached tile requires online validation"))));
+    assert_eq!(h.seen.lock().unwrap().len(), 3);
+}

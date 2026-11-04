@@ -57,3 +57,18 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+## MVT schema and OpenFreeMap test data
+
+`crates/vfs-world/src/vector/mvt-schema.proto` is the Mapbox Vector Tile 2.1 schema (trailing whitespace removed)
+from https://github.com/mapbox/vector-tile-spec/blob/master/2.1/vector_tile.proto .
+The adjacent `wire.rs` is a Rust adaptation of its field definitions, using opaque child payloads
+for bounded preflight. © Mapbox; licensed under Creative Commons Attribution 3.0 Unported.
+The full license is retained in `crates/vfs-world/src/vector/MVT-LICENSE`.
+
+`crates/vfs-world/tests/fixtures/vector/kbos-14-4960-6059.pbf` is an unchanged small data extract:
+© OpenStreetMap contributors (https://www.openstreetmap.org/copyright), OpenMapTiles
+(https://openmaptiles.org/), tiles by OpenFreeMap (https://openfreemap.org/).
+OSM data is licensed under ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/ .
+The fixture README records its source, access date, hash and attribution. Application MIT licensing
+does not replace the data license. Native scenery displays must retain this source attribution.

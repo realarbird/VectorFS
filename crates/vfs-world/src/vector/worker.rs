@@ -1,0 +1,345 @@
+use super::{
+    cache::Disk,
+    client::{Client, Clock, WallClock},
+    *,
+};
+use std::{
+    collections::{HashMap, HashSet},
+    path::PathBuf,
+    sync::{
+        Arc, Condvar, Mutex,
+        mpsc::{self, Receiver, SyncSender, TrySendError},
+    },
+    thread::{self, JoinHandle},
+    time::Duration,
+};
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TileOrigin {
+    Network,
+    NetworkNoStore,
+    Cache { validated: u64 },
+    LocalPack,
+}
+#[derive(Debug)]
+pub struct VectorArrival {
+    pub key: TileKey,
+    pub result: Result<Arc<VectorTile>>,
+    pub origin: Option<TileOrigin>,
+}
+/// Construct on the UI thread; all IO, HTTP, cache walks, decode and eviction run on one worker.
+/// One HTTP request per stream, and at most two process-wide, meet the approved concurrency cap.
+pub enum VectorConfig {
+    Public { cache_directory: PathBuf, region: VectorRegion, offline: bool, limits: CacheLimits },
+    Local { directory: PathBuf, region: VectorRegion },
+}
+impl VectorConfig {
+    pub fn public(cache_directory: PathBuf, region: VectorRegion) -> Result<Self> {
+        Ok(Self::Public { cache_directory, region, offline: false, limits: CacheLimits::from_env()? })
+    }
+}
+struct Queue {
+    region: VectorRegion,
+    epoch: u64,
+    wanted: Vec<(TileKey, f32)>,
+    resident: HashSet<TileKey>,
+    inflight: Option<(u64, TileKey)>,
+    shutdown: bool,
+    last_error: Option<String>,
+    failed: HashSet<TileKey>,
+    refresh_source: bool,
+}
+struct Shared {
+    queue: Mutex<Queue>,
+    ready: Condvar,
+}
+struct Completed {
+    epoch: u64,
+    arrival: VectorArrival,
+}
+#[derive(Debug)]
+pub struct VectorStatus {
+    pub resident_tiles: usize,
+    pub resident_bytes: usize,
+    pub queued: usize,
+    pub in_flight: bool,
+    pub last_error: Option<String>,
+}
+pub struct VectorStream {
+    shared: Arc<Shared>,
+    results: Receiver<Completed>,
+    thread: Option<JoinHandle<()>>,
+    tiles: HashMap<TileKey, (Arc<VectorTile>, u64)>,
+    clock: u64,
+}
+impl VectorStream {
+    pub fn new(config: VectorConfig) -> Result<Self> {
+        let region = match &config {
+            VectorConfig::Public { region, .. } | VectorConfig::Local { region, .. } => region.clone(),
+        };
+        let shared = Arc::new(Shared {
+            queue: Mutex::new(Queue {
+                region,
+                epoch: 0,
+                wanted: Vec::new(),
+                resident: HashSet::new(),
+                inflight: None,
+                shutdown: false,
+                last_error: None,
+                failed: HashSet::new(),
+                refresh_source: false,
+            }),
+            ready: Condvar::new(),
+        });
+        let (send, results) = mpsc::sync_channel(2);
+        let work = Arc::clone(&shared);
+        let thread =
+            thread::Builder::new().name("vector-scenery".into()).spawn(move || run(work, send, config))?;
+        Ok(Self { shared, results, thread: Some(thread), tiles: HashMap::new(), clock: 0 })
+    }
+    /// Replaces queued demand; coalesces keys and discards work outside the explicit region.
+    pub fn want(&mut self, keys: impl IntoIterator<Item = (TileKey, f32)>) -> usize {
+        let mut q = self.shared.queue.lock().unwrap();
+        let mut best: HashMap<TileKey, f32> = HashMap::new();
+        for (key, priority) in keys {
+            if !priority.is_finite() {
+                continue;
+            }
+            let Ok(key) = key14(key) else {
+                continue;
+            };
+            if !q.region.keys.contains(&key) || q.failed.contains(&key) {
+                continue;
+            }
+            if self
+                .tiles
+                .get(&key)
+                .is_some_and(|(t, _)| t.reusable_until.is_some_and(|until| until <= WallClock.now()))
+            {
+                self.tiles.remove(&key);
+                q.resident.remove(&key);
+            }
+            if let Some((_, used)) = self.tiles.get_mut(&key) {
+                self.clock = self.clock.wrapping_add(1);
+                *used = self.clock;
+                continue;
+            }
+            let e = best.entry(key).or_insert(priority);
+            *e = e.max(priority);
+        }
+        q.wanted = best.into_iter().collect();
+        q.wanted.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        let n = q.wanted.len();
+        self.shared.ready.notify_all();
+        n
+    }
+    /// Changes only scenery demand; stale worker results cannot publish into this region.
+    pub fn set_region(&mut self, region: VectorRegion) {
+        let mut q = self.shared.queue.lock().unwrap();
+        q.epoch = q.epoch.wrapping_add(1);
+        q.region = region;
+        q.wanted.clear();
+        q.resident.clear();
+        q.last_error = None;
+        q.failed.clear();
+        self.tiles.clear();
+        self.shared.ready.notify_all();
+    }
+    /// Explicitly accept a freshly discovered public generation. Clears published scenery and
+    /// stale results, retaining the same region ledger and disk history. Call `want` again.
+    pub fn refresh_source(&mut self) {
+        let mut q = self.shared.queue.lock().unwrap();
+        q.epoch = q.epoch.wrapping_add(1);
+        q.refresh_source = true;
+        q.wanted.clear();
+        q.failed.clear();
+        q.resident.clear();
+        q.last_error = None;
+        self.tiles.clear();
+        self.shared.ready.notify_all();
+    }
+    pub fn tile(&self, key: TileKey) -> Option<Arc<VectorTile>> {
+        self.tiles
+            .get(&key14(key).ok()?)
+            .filter(|(t, _)| t.reusable_until.is_none_or(|until| until > WallClock.now()))
+            .map(|(tile, _)| Arc::clone(tile))
+    }
+    pub fn status(&self) -> VectorStatus {
+        let q = self.shared.queue.lock().unwrap();
+        VectorStatus {
+            resident_tiles: self.tiles.len(),
+            resident_bytes: self.tiles.values().map(|(t, _)| t.decoded_bytes).sum(),
+            queued: q.wanted.len(),
+            in_flight: q.inflight.is_some(),
+            last_error: q.last_error.clone(),
+        }
+    }
+    /// Takes at most two results. No IO or decode is performed by this nonblocking call.
+    pub fn poll(&mut self) -> Vec<VectorArrival> {
+        let mut out = Vec::new();
+        for _ in 0..2 {
+            let Ok(done) = self.results.try_recv() else {
+                break;
+            };
+            let mut q = self.shared.queue.lock().unwrap();
+            if q.inflight == Some((done.epoch, done.arrival.key)) {
+                q.inflight = None;
+            }
+            if done.epoch != q.epoch || !q.region.keys.contains(&done.arrival.key) {
+                self.shared.ready.notify_all();
+                continue;
+            }
+            q.wanted.retain(|(k, _)| *k != done.arrival.key);
+            if let Ok(tile) = &done.arrival.result {
+                if tile.decoded_bytes <= MAX_RESIDENT_BYTES
+                    && done.arrival.origin != Some(TileOrigin::NetworkNoStore)
+                {
+                    while self.tiles.len() >= MAX_RESIDENT_TILES
+                        || self.tiles.values().map(|(t, _)| t.decoded_bytes).sum::<usize>()
+                            + tile.decoded_bytes
+                            > MAX_RESIDENT_BYTES
+                    {
+                        let Some((&old, _)) = self.tiles.iter().min_by_key(|(_, (_, used))| *used) else {
+                            break;
+                        };
+                        self.tiles.remove(&old);
+                        q.resident.remove(&old);
+                    }
+                    self.clock = self.clock.wrapping_add(1);
+                    self.tiles.insert(tile.key, (Arc::clone(tile), self.clock));
+                    q.resident.insert(tile.key);
+                }
+            } else if let Err(e) = &done.arrival.result {
+                q.last_error = Some(e.to_string());
+                q.failed.insert(done.arrival.key);
+            }
+            out.push(done.arrival);
+            self.shared.ready.notify_all();
+        }
+        out
+    }
+    pub fn shutdown(&mut self) {
+        self.shared.queue.lock().unwrap().shutdown = true;
+        self.shared.ready.notify_all();
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+impl Drop for VectorStream {
+    fn drop(&mut self) {
+        self.shutdown();
+    }
+}
+enum Source {
+    Public(Client),
+    Local(LocalPack),
+}
+fn run(shared: Arc<Shared>, send: SyncSender<Completed>, config: VectorConfig) {
+    let source = match config {
+        VectorConfig::Public { cache_directory, offline, limits, .. } => {
+            Disk::new(cache_directory.join("openfreemap/v1"), limits)
+                .map(|d| Source::Public(Client::new(d, offline)))
+        }
+        VectorConfig::Local { directory, .. } => LocalPack::open(directory).map(Source::Local),
+    };
+    let mut source = match source {
+        Ok(s) => s,
+        Err(e) => {
+            shared.queue.lock().unwrap().last_error = Some(e.to_string());
+            return;
+        }
+    };
+    let mut retries: HashMap<(u64, TileKey), (u8, u64)> = HashMap::new();
+    loop {
+        let (epoch, key, region, refresh_source) = {
+            let mut q = shared.queue.lock().unwrap();
+            loop {
+                if q.shutdown {
+                    return;
+                }
+                let now = WallClock.now();
+                retries.retain(|(epoch, key), _| *epoch == q.epoch && q.wanted.iter().any(|(k, _)| k == key));
+                if q.inflight.is_none()
+                    && let Some((key, _)) = q.wanted.iter().find(|(k, _)| {
+                        !q.resident.contains(k)
+                            && retries.get(&(q.epoch, *k)).is_none_or(|(_, until)| *until <= now)
+                    })
+                {
+                    let key = *key;
+                    let epoch = q.epoch;
+                    q.inflight = Some((epoch, key));
+                    let refresh_source = std::mem::take(&mut q.refresh_source);
+                    break (epoch, key, q.region.clone(), refresh_source);
+                }
+                q = shared.ready.wait_timeout(q, Duration::from_millis(100)).unwrap().0;
+            }
+        };
+        if refresh_source && let Source::Public(c) = &mut source {
+            c.refresh_source();
+        }
+        let loaded = match &mut source {
+            Source::Public(c) => c.load(&region, key),
+            Source::Local(p) => p
+                .read(key)
+                .and_then(|b| decode_tile(key, &p.generation, &b))
+                .map(|t| (t, TileOrigin::LocalPack)),
+        };
+        let now = WallClock.now();
+        let deferred = match &loaded {
+            Err(VectorError::Deferred(until)) => Some(*until),
+            Err(VectorError::Http(_) | VectorError::Io(_) | VectorError::RetryAfter(_)) => {
+                let (attempt, _) = retries.entry((epoch, key)).or_insert((0, 0));
+                *attempt += 1;
+                if *attempt < 4 {
+                    let backoff = now.saturating_add(1000 * (1 << *attempt));
+                    Some(match loaded.as_ref().err() {
+                        Some(VectorError::RetryAfter(until)) => backoff.max(*until),
+                        _ => backoff,
+                    })
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        };
+        if let Some(until) = deferred {
+            let attempt = retries.get(&(epoch, key)).map_or(0, |r| r.0);
+            retries.insert((epoch, key), (attempt, until));
+            let mut q = shared.queue.lock().unwrap();
+            if q.inflight == Some((epoch, key)) {
+                q.inflight = None;
+            }
+            continue;
+        }
+        let arrival = match loaded {
+            Ok((tile, origin)) => VectorArrival { key, result: Ok(Arc::new(tile)), origin: Some(origin) },
+            Err(e) => VectorArrival { key, result: Err(e), origin: None },
+        };
+        let mut completed = Completed { epoch, arrival };
+        loop {
+            {
+                let mut q = shared.queue.lock().unwrap();
+                if q.shutdown {
+                    return;
+                }
+                if q.epoch != epoch || !q.wanted.iter().any(|(k, _)| *k == key) {
+                    if q.inflight == Some((epoch, key)) {
+                        q.inflight = None;
+                    }
+                    break;
+                }
+            }
+            match send.try_send(completed) {
+                Ok(()) => break,
+                Err(TrySendError::Disconnected(_)) => return,
+                Err(TrySendError::Full(c)) => {
+                    completed = c;
+                    let q = shared.queue.lock().unwrap();
+                    let _ = shared.ready.wait_timeout(q, Duration::from_millis(25)).unwrap();
+                }
+            }
+        }
+    }
+}
+#[cfg(test)]
+mod tests;

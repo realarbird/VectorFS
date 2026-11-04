@@ -1,8 +1,8 @@
 # M5: OpenFreeMap vector tiles in vfs-world
 
-Proposal for Claude's review, 3 November 2026. This commit is a design note only; it changes no
-runtime code, dependency manifest or frozen fixture. Approve the pins and public-source limits
-before implementation.
+Approved by Claude on 3 November 2026, with 200 MB disk and 128-tile resident defaults.
+Implemented in `crates/vfs-world/src/vector`; renderer integration remains a later M5 task.
+The original research and alternatives are retained below. Frozen physics fixtures are unchanged.
 
 ## Source and scope
 
@@ -129,7 +129,7 @@ Proposed limits, to be exercised at boundaries in tests:
 | String / tags per feature | 4 KiB per string / 128 tag pairs |
 | Emitted coordinates per tile | 524,288; checked while appending |
 | Extent / coordinate magnitude | positive extent at most 2^20; absolute coordinates at most 16 extents |
-| Decoded resident tiles | 64 tiles and 64 MiB accounted payload, whichever fills first |
+| Decoded resident tiles | 128 tiles and 64 MiB accounted payload, whichever fills first |
 | Completed-result channel | 2 tiles; backpressure on the worker |
 
 Counts are ceilings, not reservation sizes. Reject a limit violation without partially publishing
@@ -184,8 +184,9 @@ version, key, source/generation, body hash, receipt/validation time, ETag/Last-M
 policy and decoded PBF bytes. Validate envelope and hash on read; corrupt entries are misses,
 not resident tiles. Return valid empty tiles distinctly from failures.
 
-Default completed plus temporary cache budget: **40,000,000 bytes and 2,048 tile entries**, across
-all generations. Public-source configuration may lower these limits. Reserve space and evict
+Default completed plus temporary cache budget: **200,000,000 bytes and 8,192 tile entries**, across
+all generations. `VFS_VECTOR_CACHE_MB` overrides bytes in MiB, like the Terrarium cache setting. Explicit
+configuration may lower these limits. Reserve space and evict
 oldest-use eligible entries on the IO worker before a write, including an old file being replaced
 and its temporary replacement in accounting. Use unique same-directory temporary names and atomic
 replacement with a Windows-safe tested strategy. Startup removes only demonstrably abandoned
@@ -194,7 +195,7 @@ on the render/sim caller. Keep per-root shared accounting and serialize competin
 
 Respect `no-store` and validation requirements, persist bounded validators, and never treat a
 network failure as fresh data. After restart or offline, a hash-validated cached generation may be
-served as explicitly cached data. No hidden fallback to another provider. A separate read-only
+served as explicitly cached data, except entries requiring online validation. No hidden fallback to another provider. A separate read-only
 region-pack interface can load manifest-listed XYZ PBF files with hashes and attribution from
 local disk; it needs no SQLite/PMTiles dependency initially and never auto-downloads a planet.
 
@@ -205,7 +206,7 @@ bounded region. Consumer pinning cannot make a file immune to disk-budget enforc
 ## Fixture and acceptance plan
 
 One public tile was fetched for design research, with the specified User-Agent and no parallel
-requests. It is in external-drive scratch only, not yet an accepted repository fixture:
+requests. Claude approved vendoring it; it is now in `crates/vfs-world/tests/fixtures/vector`:
 
 - URL: `https://tiles.openfreemap.org/planet/20261101_080013_pt/14/4960/6059.pbf`
 - XYZ: 14/4960/6059, near KBOS; body size 41,611 bytes, uncompressed response.
@@ -215,7 +216,7 @@ requests. It is in external-drive scratch only, not yet an accepted repository f
   version 2. This is not yet a full geometry-validation result.
 - Scratch manifest: `/Volumes/VectorFS/design-research/openfreemap/fixture-research.json`.
 
-Implementation tests will vendor the verified PBF with its source, access date, hash and
+Implementation tests vendor the verified PBF with its source, access date, hash and
 [OpenStreetMap/OpenMapTiles attribution](https://github.com/hyperknot/openfreemap#attribution).
 Retain applicable data-license notices when distributing the fixture or region packs. Tests run
 without live HTTP. Rendered scenery and captures must carry source attribution; a native renderer
@@ -245,3 +246,57 @@ kept courtyard holes and moved geometry work off the main thread; it supports re
 and worker-owned preparation here. It is a different engine and supplies no VectorFS performance
 guarantee. Community search also found offline-serving examples; service permissions and package
 facts above rely on upstream sources, not those examples' licensing or performance claims.
+
+## Implementation boundary
+
+`VectorStream` owns one IO/decode worker, a result channel capped at two, and nonblocking
+`want`/`poll` operations. There is one active request per stream and at most two across public
+streams. `VectorRegion::around` selects up to 81 z14 tiles, wrapping X and omitting polar Y rows.
+The public configuration uses the existing `VFS_CACHE` directory supplied by its caller; local
+packs use manifest-listed uncompressed PBFs and never construct a network client.
+
+Every request reserves its full input ceiling in an append-only, synchronized journal before
+transport. A successful framed response with Content-Length can settle to that verified wire
+length; unknown framing, interrupted and failed transport retain the full charge. Torn journals
+fail closed. Eviction and source rediscovery never delete these region journals. Rate-gate deferrals
+spend no quota. HTTP/IO/service failures have at most four attempts, then per-frame demand cannot
+requeue that key until an explicit region/source reset; the persistent allowance still applies.
+
+Generation TileJSON is checked before each new tile's network miss; latest discovery is refreshed
+at most hourly while fetching. `SourceGenerationChanged` stops that key. `refresh_source` explicitly
+accepts rediscovery, clears resident scenery and rejects old results through an epoch, without
+resetting quota. Cached/previous-generation files remain hash-identified. This mitigates the
+publisher's fallback behavior; a public URL alone still cannot guarantee immutable data between
+metadata validation and a tile response. Use local packs for reproducibility.
+
+Startup trims old owned tile files and removes only recognized abandoned partials under the same
+cross-process root lock used by readers and writers. Budgets count old+temporary replacement
+bytes. On Windows the destination must be removed before rename; the root lock isolates readers,
+and interruption in that gap produces a cache miss. Append-only quota files have no replacement
+gap. Disk limits cover file payload bytes, including ledgers/metadata/partials, not filesystem
+allocation overhead. An 81-tile region of the KBOS fixture stays resident on disk and across reopen;
+very large expanded tiles can still reach the explicit byte cap before the entry cap.
+
+`decoded_bytes` counts owned capacities and strings. It excludes allocator overhead, temporary
+wire decode allocations, queued results and consumer-pinned old Arcs; it is not a process-RSS cap.
+No mesh generation, GPU upload, physics publication or automatic app network access is included.
+
+## Measured CPU evidence (M4, 3 November 2026 local time)
+
+The final `cargo xtask verify` passed: 160 tests across 28 executables plus doc tests, including
+28 offline vector tests. The frozen physics fixtures and tolerances were unchanged. The disk
+regression keeps 81 copies of the representative KBOS tile across a reopen, under 4,000,000 bytes.
+This is a synthetic whole-region cache test, not a download of 81 distinct public tiles.
+
+For the verified debug test executable (workspace opt-level 1), a single observed KBOS decode
+was 234.792 microseconds, retaining 67,805 accounted bytes with the seven-byte test generation
+label. Source-fingerprint labels add their own string storage. This is a CPU parser observation,
+not a renderer frame-time or Windows performance claim.
+
+Separate `/usr/bin/time -l` test processes measured maximum resident set sizes of 3.000 MiB
+for the scalar/empty baseline, 4.875 MiB for 65,536 opaque empty features and then 65,536 empty
+Values (131,090-byte inputs), and 3.438 MiB for KBOS. These are whole test-process RSS readings,
+including harness/input storage; their differences are not exact allocator peaks. They exercise
+empty-message amplification and do not establish a universal worst-case process-memory bound.
+Consumer-pinned tiles, queued results, the cache body and temporary wire decode coexist with
+resident payload. Windows-specific cache replacement still needs native Windows CI execution.
