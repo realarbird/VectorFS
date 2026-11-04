@@ -923,4 +923,361 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&temp_dir);
     }
+
+    fn expected_cockpit_panel_rects() -> std::collections::BTreeMap<String, [f32; 4]> {
+        let s = 2048.0f32;
+        let entries: [(&str, [f32; 4]); 19] = [
+            ("gauge_face_asi", [0.0 / s, 0.0 / s, 480.0 / s, 480.0 / s]),
+            ("gauge_face_ai", [480.0 / s, 0.0 / s, 960.0 / s, 480.0 / s]),
+            ("gauge_face_alt", [960.0 / s, 0.0 / s, 1440.0 / s, 480.0 / s]),
+            ("gauge_face_cdi1", [1440.0 / s, 0.0 / s, 1920.0 / s, 480.0 / s]),
+            ("gauge_face_tc", [0.0 / s, 480.0 / s, 480.0 / s, 960.0 / s]),
+            ("gauge_face_dg", [480.0 / s, 480.0 / s, 960.0 / s, 960.0 / s]),
+            ("gauge_face_vsi", [960.0 / s, 480.0 / s, 1440.0 / s, 960.0 / s]),
+            ("gauge_face_tach", [1440.0 / s, 480.0 / s, 1920.0 / s, 960.0 / s]),
+            ("gauge_face_clock", [0.0 / s, 960.0 / s, 384.0 / s, 1344.0 / s]),
+            ("gauge_face_fuel_qty", [384.0 / s, 960.0 / s, 768.0 / s, 1344.0 / s]),
+            ("gauge_face_egt_ff", [768.0 / s, 960.0 / s, 1152.0 / s, 1344.0 / s]),
+            ("gauge_face_oil_tp", [1152.0 / s, 960.0 / s, 1536.0 / s, 1344.0 / s]),
+            ("gauge_face_vac_amp", [1536.0 / s, 960.0 / s, 1920.0 / s, 1344.0 / s]),
+            ("display_face_annunciator", [16.0 / s, 1360.0 / s, 960.0 / s, 1520.0 / s]),
+            ("compass_window_quad", [976.0 / s, 1360.0 / s, 1456.0 / s, 1520.0 / s]),
+            ("display_face_ap", [16.0 / s, 1536.0 / s, 960.0 / s, 1680.0 / s]),
+            ("display_face_xpdr", [976.0 / s, 1536.0 / s, 1616.0 / s, 1680.0 / s]),
+            ("display_face_navcom", [16.0 / s, 1696.0 / s, 496.0 / s, 2032.0 / s]),
+            ("display_face_gps", [512.0 / s, 1696.0 / s, 1408.0 / s, 2032.0 / s]),
+        ];
+        entries.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
+    }
+
+    #[test]
+    fn cockpit_glb_instrument_faces_map_to_live_panel_rects_and_omit_baked_atlas() {
+        let Some(cockpit_path) = resolve_trainer180_cockpit_glb() else {
+            eprintln!("Skipping cockpit GLB panel UV test: trainer180_cockpit.glb not found");
+            return;
+        };
+
+        let cockpit = GlbAsset::load_from_path(&cockpit_path).expect("parse trainer180_cockpit.glb");
+
+        // The cockpit GLB must not embed a baked 2048x2048 instrument atlas texture;
+        // instrument faces sample the live panel atlas bound via ModelController::set_panel.
+        for img in &cockpit.images {
+            assert!(
+                !(img.width >= 2048 && img.height >= 2048),
+                "cockpit GLB must not embed a baked 2048x2048 gauge texture, found '{}' ({}x{})",
+                img.name,
+                img.width,
+                img.height
+            );
+            if img.name.contains("panel_atlas") {
+                assert!(
+                    img.width <= 32 && img.height <= 32,
+                    "expected unbaked placeholder for '{}', got {}x{}",
+                    img.name,
+                    img.width,
+                    img.height
+                );
+            }
+        }
+
+        let rects = expected_cockpit_panel_rects();
+        assert_eq!(rects.len(), 19);
+
+        for (face_name, &[u0, v0, u1, v1]) in &rects {
+            let expected_mesh_name = format!("{face_name}_mesh");
+            let mesh = cockpit
+                .meshes
+                .iter()
+                .find(|m| m.name == *face_name || m.name == expected_mesh_name)
+                .unwrap_or_else(|| panic!("missing instrument face mesh for '{face_name}' in cockpit GLB"));
+            assert!(!mesh.primitives.is_empty(), "mesh '{}' has no primitives", mesh.name);
+
+            let mut min_u = f32::INFINITY;
+            let mut min_v = f32::INFINITY;
+            let mut max_u = f32::NEG_INFINITY;
+            let mut max_v = f32::NEG_INFINITY;
+            for prim in &mesh.primitives {
+                for v in &prim.vertices {
+                    let [u, tv] = v.uv;
+                    assert!(
+                        u >= u0 - 1e-4 && u <= u1 + 1e-4 && tv >= v0 - 1e-4 && tv <= v1 + 1e-4,
+                        "mesh '{}' vertex UV [{u:.6}, {tv:.6}] samples outside assigned rect [{u0:.6}, {v0:.6}, {u1:.6}, {v1:.6}]",
+                        mesh.name
+                    );
+                    min_u = min_u.min(u);
+                    min_v = min_v.min(tv);
+                    max_u = max_u.max(u);
+                    max_v = max_v.max(tv);
+                }
+            }
+            assert!(
+                (min_u - u0).abs() < 1e-3
+                    && (min_v - v0).abs() < 1e-3
+                    && (max_u - u1).abs() < 1e-3
+                    && (max_v - v1).abs() < 1e-3,
+                "mesh '{}' UV bounds [{min_u:.5}, {min_v:.5}, {max_u:.5}, {max_v:.5}] do not match expected rect [{u0:.5}, {v0:.5}, {u1:.5}, {v1:.5}]",
+                mesh.name
+            );
+        }
+    }
+
+    #[test]
+    fn live_panel_atlas_binding_and_backlight_render_each_face_strictly_within_its_rect() {
+        let rects = expected_cockpit_panel_rects();
+        let controller_cpu = ModelController::default();
+        assert!((controller_cpu.panel_backlight() - 0.0).abs() < 1e-6);
+        controller_cpu.set_panel_backlight(1.75);
+        assert!((controller_cpu.panel_backlight() - 1.75).abs() < 1e-6);
+        controller_cpu.set_panel_backlight(-5.0);
+        assert!((controller_cpu.panel_backlight() - 0.0).abs() < 1e-6);
+
+        let (width, height) = (512, 256);
+        let Ok(mut capture) = Capture::new(width, height) else {
+            eprintln!("Skipping live panel atlas GPU capture test: no headless GPU adapter available");
+            return;
+        };
+        if capture.gpu().is_software_adapter() {
+            eprintln!(
+                "Skipping live panel atlas GPU capture test on software adapter ({})",
+                capture.adapter()
+            );
+            return;
+        }
+
+        // Build a two-face test GLB facing -X (toward a pilot camera at -X looking +X):
+        // - Left quad (`gauge_face_airspeed`) uses raw [0, 1] UVs (tests runtime uv_remap from [0, 1] -> sub-rect).
+        // - Right quad (`display_face_gps`) uses pre-baked sub-rect UVs [0.25, 0.828125, 0.6875, 0.9921875]
+        //   (tests identity uv_remap + uv_clamp_rect when KHR_texture_transform already mapped UVs).
+        // In model coordinates (+X forward, +Y up, +Z right):
+        // Camera at x = -2.0 looking toward +X sees +Z on the right and -Z on the left.
+        let mut bin = Vec::new();
+        let left_positions: [[f32; 3]; 4] =
+            [[0.0, -0.35, -0.75], [0.0, -0.35, -0.05], [0.0, 0.35, -0.05], [0.0, 0.35, -0.75]];
+        let left_uvs: [[f32; 2]; 4] = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
+        let right_positions: [[f32; 3]; 4] =
+            [[0.0, -0.35, 0.05], [0.0, -0.35, 0.75], [0.0, 0.35, 0.75], [0.0, 0.35, 0.05]];
+        let gps_rect = rects["display_face_gps"];
+        let right_uvs: [[f32; 2]; 4] = [
+            [gps_rect[0], gps_rect[3]],
+            [gps_rect[2], gps_rect[3]],
+            [gps_rect[2], gps_rect[1]],
+            [gps_rect[0], gps_rect[1]],
+        ];
+        let normals: [[f32; 3]; 4] = [[-1.0, 0.0, 0.0]; 4];
+        let indices: [u32; 6] = [0, 1, 2, 0, 2, 3];
+
+        let push_f32_3 = |buf: &mut Vec<u8>, arr: &[[f32; 3]; 4]| {
+            for v in arr {
+                for c in v {
+                    buf.extend_from_slice(&c.to_le_bytes());
+                }
+            }
+        };
+        let push_f32_2 = |buf: &mut Vec<u8>, arr: &[[f32; 2]; 4]| {
+            for v in arr {
+                for c in v {
+                    buf.extend_from_slice(&c.to_le_bytes());
+                }
+            }
+        };
+        push_f32_3(&mut bin, &left_positions); // view 0: 0..48
+        push_f32_3(&mut bin, &normals); // view 1: 48..96
+        push_f32_2(&mut bin, &left_uvs); // view 2: 96..128
+        push_f32_3(&mut bin, &right_positions); // view 3: 128..176
+        push_f32_2(&mut bin, &right_uvs); // view 4: 176..208
+        for idx in indices {
+            bin.extend_from_slice(&idx.to_le_bytes()); // view 5: 208..232
+        }
+
+        let json_str = format!(
+            r#"{{
+                "asset": {{"version": "2.0"}},
+                "buffers": [{{"byteLength": {}}}],
+                "bufferViews": [
+                    {{"buffer": 0, "byteOffset": 0, "byteLength": 48}},
+                    {{"buffer": 0, "byteOffset": 48, "byteLength": 48}},
+                    {{"buffer": 0, "byteOffset": 96, "byteLength": 32}},
+                    {{"buffer": 0, "byteOffset": 128, "byteLength": 48}},
+                    {{"buffer": 0, "byteOffset": 176, "byteLength": 32}},
+                    {{"buffer": 0, "byteOffset": 208, "byteLength": 24}}
+                ],
+                "accessors": [
+                    {{"bufferView": 0, "componentType": 5126, "count": 4, "type": "VEC3"}},
+                    {{"bufferView": 1, "componentType": 5126, "count": 4, "type": "VEC3"}},
+                    {{"bufferView": 2, "componentType": 5126, "count": 4, "type": "VEC2"}},
+                    {{"bufferView": 3, "componentType": 5126, "count": 4, "type": "VEC3"}},
+                    {{"bufferView": 4, "componentType": 5126, "count": 4, "type": "VEC2"}},
+                    {{"bufferView": 5, "componentType": 5125, "count": 6, "type": "SCALAR"}}
+                ],
+                "materials": [
+                    {{"name": "mat_gauge_face_asi", "doubleSided": true, "pbrMetallicRoughness": {{"baseColorFactor": [0.1, 0.1, 0.1, 1.0], "roughnessFactor": 0.4, "metallicFactor": 0.0}}}},
+                    {{"name": "mat_display_face_gps", "doubleSided": true, "pbrMetallicRoughness": {{"baseColorFactor": [0.1, 0.1, 0.1, 1.0], "roughnessFactor": 0.4, "metallicFactor": 0.0}}}}
+                ],
+                "meshes": [
+                    {{"name": "gauge_face_asi_mesh", "primitives": [{{"attributes": {{"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2}}, "indices": 5, "material": 0}}]}},
+                    {{"name": "display_face_gps_mesh", "primitives": [{{"attributes": {{"POSITION": 3, "NORMAL": 1, "TEXCOORD_0": 4}}, "indices": 5, "material": 1}}]}}
+                ],
+                "nodes": [
+                    {{"name": "gauge_face_asi", "mesh": 0}},
+                    {{"name": "display_face_gps", "mesh": 1}}
+                ],
+                "scenes": [{{"nodes": [0, 1]}}],
+                "scene": 0
+            }}"#,
+            bin.len()
+        );
+        let mut json_bytes = json_str.into_bytes();
+        while !json_bytes.len().is_multiple_of(4) {
+            json_bytes.push(b' ');
+        }
+        let total_len = 12 + 8 + json_bytes.len() + 8 + bin.len();
+        let mut glb = Vec::with_capacity(total_len);
+        glb.extend_from_slice(&0x4654_6C67u32.to_le_bytes());
+        glb.extend_from_slice(&2u32.to_le_bytes());
+        glb.extend_from_slice(&(total_len as u32).to_le_bytes());
+        glb.extend_from_slice(&(json_bytes.len() as u32).to_le_bytes());
+        glb.extend_from_slice(&0x4E4F_534Au32.to_le_bytes());
+        glb.extend_from_slice(&json_bytes);
+        glb.extend_from_slice(&(bin.len() as u32).to_le_bytes());
+        glb.extend_from_slice(&0x004E_4942u32.to_le_bytes());
+        glb.extend_from_slice(&bin);
+
+        let asset = Arc::new(GlbAsset::from_slice(&glb).expect("parse synthetic two-face panel GLB"));
+
+        // Create a 2048x2048 Rgba8Unorm live panel atlas texture where:
+        // - Everything outside the rects is bright magenta [255, 0, 255, 255] (sentinel for out-of-rect bleed).
+        // - `gauge_face_asi` [0..480, 0..480] is mid-green [10, 140, 15, 255].
+        // - `display_face_gps` [512..1408, 1696..2032] is cyan-blue [15, 70, 220, 255].
+        let atlas_dim = 2048u32;
+        let mut atlas_pixels = vec![0u8; (atlas_dim * atlas_dim * 4) as usize];
+        for px in atlas_pixels.as_chunks_mut::<4>().0 {
+            *px = [255, 0, 255, 255];
+        }
+        let fill_rect = |buf: &mut [u8], x0: u32, y0: u32, x1: u32, y1: u32, rgba: [u8; 4]| {
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    let idx = ((y * atlas_dim + x) * 4) as usize;
+                    buf[idx..idx + 4].copy_from_slice(&rgba);
+                }
+            }
+        };
+        fill_rect(&mut atlas_pixels, 0, 0, 480, 480, [10, 140, 15, 255]);
+        fill_rect(&mut atlas_pixels, 512, 1696, 1408, 2032, [15, 70, 220, 255]);
+
+        let atlas_tex = capture.gpu().device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("test live panel atlas"),
+            size: wgpu::Extent3d { width: atlas_dim, height: atlas_dim, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        capture.gpu().queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &atlas_tex,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            &atlas_pixels,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(4 * atlas_dim),
+                rows_per_image: Some(atlas_dim),
+            },
+            wgpu::Extent3d { width: atlas_dim, height: atlas_dim, depth_or_array_layers: 1 },
+        );
+        let atlas_view = atlas_tex.create_view(&wgpu::TextureViewDescriptor::default());
+
+        let view_layout = capture.renderer_mut().view_layout().clone();
+        let model_pass = AircraftModelPass::from_asset(capture.gpu(), &view_layout, asset);
+        let controller = model_pass.controller();
+        capture.renderer_mut().add_pass(Box::new(model_pass));
+
+        let lat = 43.6073 * DEG;
+        let lon = -110.7377 * DEG;
+        let pose = BodyTransform::from_geodetic(lat, lon, 100.0, 0.0, 0.0, 0.0);
+        controller.set_pose(pose);
+        controller.set_panel(atlas_view, rects);
+
+        let [_north, _east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let up = (-down).as_vec3();
+        let ac_fwd = pose.body_to_ecef * DVec3::X;
+        let eye = pose.position_ecef - ac_fwd * 1.65;
+        let forward = ac_fwd.as_vec3().normalize();
+        let sun = (-ac_fwd.as_vec3() * 0.85 + up * 0.52).normalize();
+
+        let inputs = FrameInputs {
+            eye_ecef: eye,
+            forward,
+            up,
+            fov_y: 40.0f32.to_radians(),
+            sun,
+            exposure: Exposure::Manual(10.0),
+            dt: 1.0 / 60.0,
+        };
+        let _ = capture.frame(&inputs).expect("warmup panel capture");
+        let pixels = capture.frame(&inputs).expect("panel capture");
+
+        let mut left_green_px = 0usize;
+        let mut right_blue_px = 0usize;
+        let mut magenta_bleed_px = 0usize;
+        for y in (height / 5)..(height * 4 / 5) {
+            for x in 0..width {
+                let idx = ((y * width + x) * 4) as usize;
+                let (r, g, b) = (pixels[idx], pixels[idx + 1], pixels[idx + 2]);
+                if r > 170 && g < 60 && b > 170 {
+                    magenta_bleed_px += 1;
+                }
+                if x < width / 2 && g > 90 && g > r.saturating_add(45) && g > b.saturating_add(45) {
+                    left_green_px += 1;
+                }
+                if x >= width / 2 && b > 110 && b > r.saturating_add(50) && b > g.saturating_add(25) {
+                    right_blue_px += 1;
+                }
+            }
+        }
+        assert_eq!(
+            magenta_bleed_px, 0,
+            "panel faces must never sample magenta texels outside their assigned UV sub-rect"
+        );
+        assert!(
+            left_green_px > 2_000,
+            "expected left airspeed gauge face to sample green sub-rect, got {left_green_px} px"
+        );
+        assert!(
+            right_blue_px > 2_000,
+            "expected right GPS display face to sample blue sub-rect, got {right_blue_px} px"
+        );
+
+        // Verify night-lighting backlight hook increases instrument face luminance under low dusk sun.
+        let dusk_sun = (-ac_fwd.as_vec3() * 0.85 + up * 0.12).normalize();
+        let dusk_inputs = FrameInputs { sun: dusk_sun, ..inputs };
+        controller.set_panel_backlight(0.0);
+        let _ = capture.frame(&dusk_inputs).expect("dusk warmup off");
+        let dusk_off = capture.frame(&dusk_inputs).expect("dusk off");
+
+        controller.set_panel_backlight(2.5);
+        let _ = capture.frame(&dusk_inputs).expect("dusk warmup on");
+        let dusk_on = capture.frame(&dusk_inputs).expect("dusk on");
+
+        let sum_green = |buf: &[u8]| -> u64 {
+            let mut acc = 0u64;
+            for y in (height / 3)..(height * 2 / 3) {
+                for x in (width / 6)..(width * 2 / 5) {
+                    let idx = ((y * width + x) * 4) as usize;
+                    acc += u64::from(buf[idx + 1]);
+                }
+            }
+            acc
+        };
+        assert!(
+            sum_green(&dusk_on) > sum_green(&dusk_off) + 25_000,
+            "expected set_panel_backlight(2.5) to brighten panel faces ({} vs {})",
+            sum_green(&dusk_on),
+            sum_green(&dusk_off)
+        );
+    }
 }

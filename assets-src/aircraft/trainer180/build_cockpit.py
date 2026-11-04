@@ -39,7 +39,10 @@ if str(BLENDER_ROOT) not in sys.path:
 if str(THIS_DIR) not in sys.path:
     sys.path.insert(0, str(THIS_DIR))
 
-from cockpit_placards import build_instrument_and_placard_materials  # noqa: E402
+from cockpit_placards import (  # noqa: E402
+    apply_live_atlas_preview_for_renders,
+    build_instrument_and_placard_materials,
+)
 from lib.vfs_axes import Vec3, lerp, normalize3, sub3  # noqa: E402
 from lib.vfs_export import export_glb, render_eevee_views  # noqa: E402
 from lib.vfs_scene import (  # noqa: E402
@@ -1577,6 +1580,7 @@ def main() -> None:
     print(f"Saved Cockpit Blend:    {blend_path}")
 
     if args.render_views:
+        apply_live_atlas_preview_for_renders(assets_root, out_dir)
         renders_dir = out_dir / "renders"
         views = [
             # 1. Pilot design eye POV (F1 camera at [0.02, 0.56, -0.27] looking at six-pack + glareshield + radio stack)

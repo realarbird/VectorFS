@@ -196,6 +196,78 @@ fn asi_kts_to_deg(kts: f64) -> f64 {
     22.0 + ((k - 40.0) / 160.0) * 316.0
 }
 
+/// Returns the clockwise needle angle in degrees from 12 o'clock (`0°`) for the Trainer 180
+/// Airspeed Indicator (`gauge_face_asi`, `40–200 KIAS`).
+pub fn asi_needle_deg(ias_knots: f64) -> f64 {
+    if ias_knots < 35.0 { 10.0 + (ias_knots.max(0.0) / 35.0) * 12.0 } else { asi_kts_to_deg(ias_knots) }
+}
+
+/// Returns `[deg_100ft, deg_1000ft, deg_10000ft]` in clockwise degrees from 12 o'clock (`0°`)
+/// for the 3-pointer barometric altimeter (`gauge_face_alt`).
+pub fn altimeter_needle_degs(indicated_altitude_ft: f64) -> [f64; 3] {
+    let alt = indicated_altitude_ft.max(0.0);
+    let deg_100 = ((alt % 1_000.0) / 1_000.0) * 360.0;
+    let deg_1k = ((alt % 10_000.0) / 10_000.0) * 360.0;
+    let deg_10k = (alt / 100_000.0) * 360.0;
+    [deg_100, deg_1k, deg_10k]
+}
+
+/// Returns the clockwise roll angle in degrees of the Turn Coordinator miniature aircraft
+/// (`gauge_face_tc`: `0 deg/s -> 0°`, `+3 deg/s` standard right turn -> `+20°`, clamped to `±40°`).
+pub fn turn_coordinator_wing_deg(turn_rate_deg_per_sec: f64) -> f64 {
+    clamp(turn_rate_deg_per_sec / 3.0, -2.0, 2.0) * 20.0
+}
+
+/// Returns the compass card rotation offset in degrees (`-wrap360(dg_heading_deg)`) for the
+/// Directional Gyro (`gauge_face_dg`) so the current heading aligns with the 12 o'clock lubber line.
+pub fn dg_card_rotation_deg(dg_heading_deg: f64) -> f64 {
+    -wrap360(dg_heading_deg)
+}
+
+/// Returns the clockwise needle angle in degrees from 12 o'clock (`0°`) for the Vertical Speed
+/// Indicator (`gauge_face_vsi`, `0 FPM` at 9 o'clock = `-90°`, `±2,000 FPM` = `-90° ± 168°`).
+pub fn vsi_needle_deg(vsi_fpm: f64) -> f64 {
+    vsi_fpm_to_deg(vsi_fpm)
+}
+
+/// Returns the clockwise needle angle in degrees from 12 o'clock (`0°`) for the engine
+/// recording tachometer (`gauge_face_tach`, `0..=3,000 RPM` -> `-130°..=+130°`).
+pub fn tachometer_needle_deg(rpm: f64) -> f64 {
+    tach_rpm_to_deg(rpm)
+}
+
+/// Returns `(left_deg, right_deg)` clockwise from 12 o'clock for the dual Fuel Quantity gauge
+/// (`gauge_face_fuel_qty`, `0..=26.5 gal` -> left `-140°..=-40°`, right `+140°..=+40°`).
+pub fn fuel_qty_needle_degs(fuel_left_gal: f64, fuel_right_gal: f64) -> (f64, f64) {
+    let l_frac = clamp(fuel_left_gal / 26.5, 0.0, 1.0);
+    let r_frac = clamp(fuel_right_gal / 26.5, 0.0, 1.0);
+    (-140.0 + l_frac * 100.0, 140.0 - r_frac * 100.0)
+}
+
+/// Returns `(egt_deg, ff_deg)` clockwise from 12 o'clock for the dual EGT / Fuel Flow gauge
+/// (`gauge_face_egt_ff`, `1100..=1600 °F` -> `-140°..=-40°`, `0..=18 GPH` -> `+140°..=+40°`).
+pub fn egt_ff_needle_degs(egt_fahrenheit: f64, fuel_flow_gph: f64) -> (f64, f64) {
+    let egt_frac = clamp((egt_fahrenheit - 1_100.0) / 500.0, 0.0, 1.0);
+    let ff_frac = clamp(fuel_flow_gph / 18.0, 0.0, 1.0);
+    (-140.0 + egt_frac * 100.0, 140.0 - ff_frac * 100.0)
+}
+
+/// Returns `(oil_temp_deg, oil_press_deg)` clockwise from 12 o'clock for the dual Oil Temp &
+/// Oil Pressure gauge (`gauge_face_oil_tp`, `75..=245 °F` -> `-140°..=-40°`, `0..=115 PSI` -> `+140°..=+40°`).
+pub fn oil_tp_needle_degs(oil_temp_fahrenheit: f64, oil_press_psi: f64) -> (f64, f64) {
+    let temp_frac = clamp((oil_temp_fahrenheit - 75.0) / 170.0, 0.0, 1.0);
+    let press_frac = clamp(oil_press_psi / 115.0, 0.0, 1.0);
+    (-140.0 + temp_frac * 100.0, 140.0 - press_frac * 100.0)
+}
+
+/// Returns `(vac_deg, amp_deg)` clockwise from 12 o'clock for the dual Vacuum & Ammeter gauge
+/// (`gauge_face_vac_amp`, `3..=7 inHg` -> `-140°..=-40°`, `-60..=+60 A` -> `+140°..=+40°`).
+pub fn vac_amp_needle_degs(vacuum_inhg: f64, ammeter_amps: f64) -> (f64, f64) {
+    let vac_frac = clamp((vacuum_inhg - 3.0) / 4.0, 0.0, 1.0);
+    let amp_frac = clamp((ammeter_amps + 60.0) / 120.0, 0.0, 1.0);
+    (-140.0 + vac_frac * 100.0, 140.0 - amp_frac * 100.0)
+}
+
 /// 1. Airspeed Indicator (`gauge_face_asi`): `40–200 KIAS` with V-speed color arcs and TAS scale.
 pub fn draw_asi(scene: &mut Scene, fonts: &mut AvionicsFonts, rect: Rect, readings: &InstrumentReadings) {
     let (c, r) = dial_frame(scene, rect);
@@ -308,11 +380,7 @@ pub fn draw_asi(scene: &mut Scene, fonts: &mut AvionicsFonts, rect: Rect, readin
         TextAlign::Center,
     );
 
-    let needle_deg = if readings.ias_knots < 35.0 {
-        10.0 + (readings.ias_knots / 35.0) * 12.0
-    } else {
-        asi_kts_to_deg(readings.ias_knots)
-    };
+    let needle_deg = asi_needle_deg(readings.ias_knots);
     draw_tapered_needle(scene, c, needle_deg, r * 0.82, r * 0.18, r * 0.036, palette::NEEDLE_WHITE);
     draw_needle_hub(scene, c, r * 0.085);
 }
@@ -527,10 +595,7 @@ pub fn draw_altimeter(
         scene.stroke(&Stroke::new(1.0), Affine::IDENTITY, palette::DIAL_RULE, None, &hatch);
     }
 
-    let alt = readings.indicated_altitude_ft.max(0.0);
-    let deg_10k = (alt / 100_000.0) * 360.0;
-    let deg_1k = ((alt % 10_000.0) / 10_000.0) * 360.0;
-    let deg_100 = ((alt % 1_000.0) / 1_000.0) * 360.0;
+    let [deg_100, deg_1k, deg_10k] = altimeter_needle_degs(readings.indicated_altitude_ft);
 
     // 10,000-ft slender pointer
     draw_tapered_needle(scene, c, deg_10k, r * 0.88, r * 0.08, r * 0.016, palette::DIAL_MUTED);
@@ -787,7 +852,7 @@ pub fn draw_turn_coordinator(
     );
 
     // Rotating miniature aircraft (3 deg/s standard rate aligns wings with the +/-20 deg marks)
-    let bank_vis_deg = clamp(readings.turn_rate_deg_per_sec / 3.0, -2.0, 2.0) * 20.0;
+    let bank_vis_deg = turn_coordinator_wing_deg(readings.turn_rate_deg_per_sec);
     let plane_xf = Affine::translate((c.x, c.y)) * Affine::rotate(bank_vis_deg * DEG);
     scene.stroke(
         &Stroke::new(r * 0.036),
@@ -816,10 +881,10 @@ pub fn draw_turn_coordinator(
 /// 6. Directional Gyro / Heading Indicator (`gauge_face_dg`): rotating compass card + heading bug.
 pub fn draw_dg(scene: &mut Scene, fonts: &mut AvionicsFonts, rect: Rect, readings: &InstrumentReadings) {
     let (c, r) = dial_frame(scene, rect);
-    let hdg_now = readings.dg_heading_deg;
+    let card_rot_deg = dg_card_rotation_deg(readings.dg_heading_deg);
 
     for hdg in (0..360).step_by(5) {
-        let rel_deg = f64::from(hdg) - hdg_now;
+        let rel_deg = f64::from(hdg) + card_rot_deg;
         let is_major = hdg % 10 == 0;
         let r_in = if is_major { r * 0.74 } else { r * 0.81 };
         scene.stroke(
@@ -844,7 +909,7 @@ pub fn draw_dg(scene: &mut Scene, fonts: &mut AvionicsFonts, rect: Rect, reading
     }
 
     // Orange heading bug on the outer compass card rim
-    let bug_deg = wrap360(readings.autopilot.heading) - hdg_now;
+    let bug_deg = wrap360(readings.autopilot.heading) + card_rot_deg;
     stroke_arc_cw(scene, c, r * 0.89, bug_deg - 6.0, bug_deg - 1.5, r * 0.065, palette::NEEDLE_ORANGE);
     stroke_arc_cw(scene, c, r * 0.89, bug_deg + 1.5, bug_deg + 6.0, r * 0.065, palette::NEEDLE_ORANGE);
 
@@ -965,7 +1030,7 @@ pub fn draw_vsi(scene: &mut Scene, fonts: &mut AvionicsFonts, rect: Rect, readin
         TextAlign::Center,
     );
 
-    let needle_deg = vsi_fpm_to_deg(readings.vsi_fpm);
+    let needle_deg = vsi_needle_deg(readings.vsi_fpm);
     draw_tapered_needle(scene, c, needle_deg, r * 0.82, r * 0.16, r * 0.034, palette::NEEDLE_WHITE);
     draw_needle_hub(scene, c, r * 0.085);
 }
@@ -1089,7 +1154,7 @@ pub fn draw_tachometer(
     draw_tapered_needle(
         scene,
         c,
-        tach_rpm_to_deg(readings.rpm),
+        tachometer_needle_deg(readings.rpm),
         r * 0.80,
         r * 0.11,
         r * 0.036,
@@ -1271,10 +1336,7 @@ pub fn draw_fuel_qty(
         TextAlign::Center,
     );
 
-    let l_frac = clamp(readings.fuel_left_gal / 26.5, 0.0, 1.0);
-    let r_frac = clamp(readings.fuel_right_gal / 26.5, 0.0, 1.0);
-    let l_deg = -140.0 + l_frac * 100.0;
-    let r_deg = 140.0 - r_frac * 100.0;
+    let (l_deg, r_deg) = fuel_qty_needle_degs(readings.fuel_left_gal, readings.fuel_right_gal);
 
     let pivot_l = Point::new(c.x - r * 0.18, c.y);
     let pivot_r = Point::new(c.x + r * 0.18, c.y);
@@ -1333,9 +1395,8 @@ pub fn draw_egt_ff(
         TextAlign::Center,
     );
 
-    let egt_frac = clamp((readings.egt_fahrenheit - 1_100.0) / 500.0, 0.0, 1.0);
     let bug_frac = clamp(avionics.egt_ref_bug, 0.0, 1.0);
-    let ff_frac = clamp(readings.fuel_flow_gph / 18.0, 0.0, 1.0);
+    let (egt_deg, ff_deg) = egt_ff_needle_degs(readings.egt_fahrenheit, readings.fuel_flow_gph);
 
     let pivot_l = Point::new(c.x - r * 0.18, c.y);
     let pivot_r = Point::new(c.x + r * 0.18, c.y);
@@ -1348,24 +1409,8 @@ pub fn draw_egt_ff(
         r * 0.024,
         palette::NEEDLE_ORANGE,
     );
-    draw_tapered_needle(
-        scene,
-        pivot_l,
-        -140.0 + egt_frac * 100.0,
-        r * 0.64,
-        r * 0.10,
-        r * 0.032,
-        palette::NEEDLE_WHITE,
-    );
-    draw_tapered_needle(
-        scene,
-        pivot_r,
-        140.0 - ff_frac * 100.0,
-        r * 0.64,
-        r * 0.10,
-        r * 0.032,
-        palette::NEEDLE_WHITE,
-    );
+    draw_tapered_needle(scene, pivot_l, egt_deg, r * 0.64, r * 0.10, r * 0.032, palette::NEEDLE_WHITE);
+    draw_tapered_needle(scene, pivot_r, ff_deg, r * 0.64, r * 0.10, r * 0.032, palette::NEEDLE_WHITE);
     draw_needle_hub(scene, pivot_l, r * 0.075);
     draw_needle_hub(scene, pivot_r, r * 0.075);
 }
@@ -1422,29 +1467,12 @@ pub fn draw_oil_tp(scene: &mut Scene, fonts: &mut AvionicsFonts, rect: Rect, rea
         TextAlign::Center,
     );
 
-    let temp_frac = clamp((readings.oil_temp_fahrenheit - 75.0) / 170.0, 0.0, 1.0);
-    let press_frac = clamp(readings.oil_press_psi / 115.0, 0.0, 1.0);
+    let (temp_deg, press_deg) = oil_tp_needle_degs(readings.oil_temp_fahrenheit, readings.oil_press_psi);
 
     let pivot_l = Point::new(c.x - r * 0.18, c.y);
     let pivot_r = Point::new(c.x + r * 0.18, c.y);
-    draw_tapered_needle(
-        scene,
-        pivot_l,
-        -140.0 + temp_frac * 100.0,
-        r * 0.64,
-        r * 0.10,
-        r * 0.032,
-        palette::NEEDLE_WHITE,
-    );
-    draw_tapered_needle(
-        scene,
-        pivot_r,
-        140.0 - press_frac * 100.0,
-        r * 0.64,
-        r * 0.10,
-        r * 0.032,
-        palette::NEEDLE_WHITE,
-    );
+    draw_tapered_needle(scene, pivot_l, temp_deg, r * 0.64, r * 0.10, r * 0.032, palette::NEEDLE_WHITE);
+    draw_tapered_needle(scene, pivot_r, press_deg, r * 0.64, r * 0.10, r * 0.032, palette::NEEDLE_WHITE);
     draw_needle_hub(scene, pivot_l, r * 0.075);
     draw_needle_hub(scene, pivot_r, r * 0.075);
 }
@@ -1510,29 +1538,12 @@ pub fn draw_vac_amp(scene: &mut Scene, fonts: &mut AvionicsFonts, rect: Rect, re
         TextAlign::Center,
     );
 
-    let vac_frac = clamp((readings.vacuum_inhg - 3.0) / 4.0, 0.0, 1.0);
-    let amp_frac = clamp((readings.ammeter_amps + 60.0) / 120.0, 0.0, 1.0);
+    let (vac_deg, amp_deg) = vac_amp_needle_degs(readings.vacuum_inhg, readings.ammeter_amps);
 
     let pivot_l = Point::new(c.x - r * 0.18, c.y);
     let pivot_r = Point::new(c.x + r * 0.18, c.y);
-    draw_tapered_needle(
-        scene,
-        pivot_l,
-        -140.0 + vac_frac * 100.0,
-        r * 0.64,
-        r * 0.10,
-        r * 0.032,
-        palette::NEEDLE_WHITE,
-    );
-    draw_tapered_needle(
-        scene,
-        pivot_r,
-        140.0 - amp_frac * 100.0,
-        r * 0.64,
-        r * 0.10,
-        r * 0.032,
-        palette::NEEDLE_WHITE,
-    );
+    draw_tapered_needle(scene, pivot_l, vac_deg, r * 0.64, r * 0.10, r * 0.032, palette::NEEDLE_WHITE);
+    draw_tapered_needle(scene, pivot_r, amp_deg, r * 0.64, r * 0.10, r * 0.032, palette::NEEDLE_WHITE);
     draw_needle_hub(scene, pivot_l, r * 0.075);
     draw_needle_hub(scene, pivot_r, r * 0.075);
     let _ = PI;

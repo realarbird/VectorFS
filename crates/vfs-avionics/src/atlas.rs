@@ -3,7 +3,27 @@
 //! Maps every `gauge_face_*`, `display_face_*`, and `compass_window_quad` mesh in
 //! `trainer180_cockpit.glb` to an exact non-overlapping pixel & UV rectangle in a single
 //! `wgpu::Texture` updated by `vello 0.11`.
+//!
+//! # Atlas Resolution & Eye-Distance Justification
+//!
+//! In `trainer180_cockpit.glb`, the pilot design eye point is at `[0.04, 0.54, -0.25] m` and the
+//! main instrument panel (`gauge_face_*` at `x = 0.974 m`) sits `~0.96 m` forward (`~0.65 m` when
+//! leaning into the six-pack). At a `55°` vertical field of view on a `2560 x 1440` (`1440p`)
+//! display (`~26.2 px/deg`):
+//! - A standard `3.125-in` (`79.375 mm`) flight/tachometer gauge subtends `2 * atan(0.03969 / 0.65)
+//!   ≈ 7.0°` (`~183 px` diameter at `0.65 m`, `~124 px` at `0.96 m`, and `~360 px` when zoomed in to
+//!   `30°` FOV). Allocating [`GAUGE_3125_ATLAS_PX`] (`480 x 480 px`) per `3.125-in` gauge provides
+//!   `~2.0x–2.6x` supersampled texel density at normal pilot eye distance and `>1.3x` even when
+//!   zoomed in.
+//! - A standard `2.25-in` (`57.15 mm`) engine/chronometer gauge subtends `~5.0°` (`~131 px` at
+//!   `0.65 m`). Allocating [`GAUGE_225_ATLAS_PX`] (`384 x 384 px`) per `2.25-in` gauge matches the
+//!   same texel-per-millimetre density (`~6.7 px/mm`).
+//! - All 8 `3.125-in` gauges (`2` rows of `4` -> `1920 x 960`), 5 `2.25-in` gauges (`1` row of `5`
+//!   -> `1920 x 384`), and 6 rectangular radio-stack/glareshield displays (`y = 1360..2032`) pack
+//!   into a single `2048 x 2048` (`16 MiB` `Rgba8Unorm`) texture (`COCKPIT_ATLAS_SIZE`) with zero
+//!   bind-group switches across all 19 cockpit instrument draw calls.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use anyhow::{Context, Result};
@@ -21,6 +41,12 @@ use crate::steam_gauges::{SteamGaugeKind, draw_steam_gauge};
 
 /// Width and height of the 3D cockpit instrument & display atlas texture in pixels.
 pub const COCKPIT_ATLAS_SIZE: u32 = 2048;
+
+/// Pixel width and height allocated to each `3.125-in` (`79.375 mm`) six-pack / CDI / tach gauge.
+pub const GAUGE_3125_ATLAS_PX: u32 = 480;
+
+/// Pixel width and height allocated to each `2.25-in` (`57.15 mm`) engine / clock gauge.
+pub const GAUGE_225_ATLAS_PX: u32 = 384;
 
 /// Returns the pixel rectangle within the `2048 x 2048` cockpit atlas for a circular [`SteamGaugeKind`].
 pub const fn gauge_atlas_rect(kind: SteamGaugeKind) -> Rect {
@@ -59,20 +85,45 @@ pub const fn display_atlas_rect(kind: DisplayRectKind) -> Rect {
 /// Returns the normalized `[u0, v0, u1, v1]` UV rectangle in `[0.0, 1.0]` for any cockpit
 /// gauge or display mesh name (`gauge_face_*`, `display_face_*`, `compass_window_quad`).
 pub fn cockpit_mesh_uv_rect(mesh_name: &str) -> Option<[f32; 4]> {
+    let trimmed = mesh_name
+        .strip_prefix("mat_")
+        .unwrap_or(mesh_name)
+        .strip_suffix("_mesh")
+        .unwrap_or(mesh_name.strip_prefix("mat_").unwrap_or(mesh_name));
     let s = f64::from(COCKPIT_ATLAS_SIZE);
     for g in SteamGaugeKind::ALL {
-        if g.mesh_name() == mesh_name {
+        if g.mesh_name() == trimmed {
             let r = gauge_atlas_rect(g);
             return Some([(r.x0 / s) as f32, (r.y0 / s) as f32, (r.x1 / s) as f32, (r.y1 / s) as f32]);
         }
     }
     for d in DisplayRectKind::ALL {
-        if d.mesh_name() == mesh_name {
+        if d.mesh_name() == trimmed {
             let r = display_atlas_rect(d);
             return Some([(r.x0 / s) as f32, (r.y0 / s) as f32, (r.x1 / s) as f32, (r.y1 / s) as f32]);
         }
     }
     None
+}
+
+/// Returns a map from all 19 cockpit gauge and display mesh names (`gauge_face_*`,
+/// `display_face_*`, `compass_window_quad`) to their normalized `[u0, v0, u1, v1]` atlas sub-rects,
+/// suitable for passing directly to `vfs_model::ModelController::set_panel`.
+pub fn cockpit_panel_uv_rects() -> BTreeMap<String, [f32; 4]> {
+    let mut out = BTreeMap::new();
+    for g in SteamGaugeKind::ALL {
+        let name = g.mesh_name();
+        if let Some(rect) = cockpit_mesh_uv_rect(name) {
+            out.insert(name.to_owned(), rect);
+        }
+    }
+    for d in DisplayRectKind::ALL {
+        let name = d.mesh_name();
+        if let Some(rect) = cockpit_mesh_uv_rect(name) {
+            out.insert(name.to_owned(), rect);
+        }
+    }
+    out
 }
 
 /// Builds the complete `2048 x 2048` 3D cockpit instrument and radio-stack `vello::Scene`.
@@ -113,6 +164,14 @@ pub fn build_detached_panel_scene(
     draw_engineering(scene, fonts, Rect::new(0.0, 320.0, 980.0, 480.0), history);
 }
 
+#[derive(Clone, Debug, PartialEq)]
+struct RenderedAtlasState {
+    readings: InstrumentReadings,
+    avionics: AvionicsState,
+    airports: Vec<NavAirport>,
+    runway: NavRunway,
+}
+
 /// GPU-backed `vello 0.11` renderer for the `2048 x 2048` 3D cockpit atlas texture.
 pub struct CockpitAvionicsAtlas {
     vello: VelloRenderer,
@@ -124,6 +183,8 @@ pub struct CockpitAvionicsAtlas {
     pub avionics: AvionicsState,
     pub airports: Vec<NavAirport>,
     pub runway: NavRunway,
+    last_rendered: Option<RenderedAtlasState>,
+    redraw_count: u64,
 }
 
 impl CockpitAvionicsAtlas {
@@ -163,6 +224,8 @@ impl CockpitAvionicsAtlas {
             avionics: AvionicsState::default(),
             airports: default_teton_airports(),
             runway: NavRunway::kjac_rwy_19(),
+            last_rendered: None,
+            redraw_count: 0,
         })
     }
 
@@ -178,15 +241,27 @@ impl CockpitAvionicsAtlas {
         &self.scene
     }
 
-    /// Steps instrument dynamics from `snapshot` and re-renders the `2048 x 2048` atlas texture.
-    pub fn update_and_render(
-        &mut self,
-        gpu: &Gpu,
-        snapshot: Option<&SimulationSnapshot>,
-        dt: f64,
-    ) -> Result<()> {
-        if let Some(snap) = snapshot {
-            self.readings.update(snap, &mut self.avionics, &self.runway, dt);
+    /// Total number of GPU `vello` atlas redraws performed since creation.
+    pub fn redraw_count(&self) -> u64 {
+        self.redraw_count
+    }
+
+    /// Returns `true` if `self.readings`, `self.avionics`, `self.airports`, or `self.runway`
+    /// differ from the state most recently rendered into the atlas texture.
+    pub fn needs_redraw(&self) -> bool {
+        self.last_rendered.as_ref().is_none_or(|prev| {
+            prev.readings != self.readings
+                || prev.avionics != self.avionics
+                || prev.airports != self.airports
+                || prev.runway != self.runway
+        })
+    }
+
+    /// Re-renders the `2048 x 2048` atlas texture only when [`Self::needs_redraw`] is `true`,
+    /// returning `Ok(true)` if a GPU redraw occurred or `Ok(false)` if skipped.
+    pub fn render_if_changed(&mut self, gpu: &Gpu) -> Result<bool> {
+        if !self.needs_redraw() {
+            return Ok(false);
         }
         build_cockpit_atlas_scene(
             &mut self.scene,
@@ -210,7 +285,37 @@ impl CockpitAvionicsAtlas {
                 },
             )
             .context("vello render_to_texture failed for cockpit atlas")?;
-        Ok(())
+        self.last_rendered = Some(RenderedAtlasState {
+            readings: self.readings.clone(),
+            avionics: self.avionics.clone(),
+            airports: self.airports.clone(),
+            runway: self.runway.clone(),
+        });
+        self.redraw_count += 1;
+        Ok(true)
+    }
+
+    /// Updates `self.readings` to `readings` and renders the atlas if changed, returning `Ok(true)`
+    /// when a redraw was performed or `Ok(false)` when skipped.
+    pub fn render_readings(&mut self, gpu: &Gpu, readings: &InstrumentReadings) -> Result<bool> {
+        self.readings = readings.clone();
+        self.render_if_changed(gpu)
+    }
+
+    /// Steps instrument dynamics from `snapshot` and re-renders the `2048 x 2048` atlas texture
+    /// if the resulting [`InstrumentReadings`] or [`AvionicsState`] changed.
+    ///
+    /// Returns `Ok(true)` if the atlas texture was redrawn, or `Ok(false)` if skipped.
+    pub fn update_and_render(
+        &mut self,
+        gpu: &Gpu,
+        snapshot: Option<&SimulationSnapshot>,
+        dt: f64,
+    ) -> Result<bool> {
+        if let Some(snap) = snapshot {
+            self.readings.update(snap, &mut self.avionics, &self.runway, dt);
+        }
+        self.render_if_changed(gpu)
     }
 }
 

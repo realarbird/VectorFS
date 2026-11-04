@@ -9,8 +9,9 @@ pub mod state;
 pub mod steam_gauges;
 
 pub use atlas::{
-    COCKPIT_ATLAS_SIZE, CockpitAvionicsAtlas, build_cockpit_atlas_scene, build_detached_panel_scene,
-    cockpit_mesh_uv_rect, display_atlas_rect, gauge_atlas_rect, render_scene_to_png,
+    COCKPIT_ATLAS_SIZE, CockpitAvionicsAtlas, GAUGE_225_ATLAS_PX, GAUGE_3125_ATLAS_PX,
+    build_cockpit_atlas_scene, build_detached_panel_scene, cockpit_mesh_uv_rect, cockpit_panel_uv_rects,
+    display_atlas_rect, gauge_atlas_rect, render_scene_to_png,
 };
 pub use displays::{draw_engine, draw_engineering, draw_nd, draw_pfd};
 pub use fonts::{AvionicsFonts, TextAlign};
@@ -19,7 +20,11 @@ pub use state::{
     AnnunMode, AvionicsState, CdiSource, ClockBottomMode, ClockTopMode, InstrumentReadings,
     KG_PER_US_GAL_100LL, NavAirport, NavRunway, STD_QNH_HPA, ToFromFlag, XpdrMode, default_teton_airports,
 };
-pub use steam_gauges::{SteamGaugeKind, draw_steam_gauge};
+pub use steam_gauges::{
+    SteamGaugeKind, altimeter_needle_degs, asi_needle_deg, dg_card_rotation_deg, draw_steam_gauge,
+    egt_ff_needle_degs, fuel_qty_needle_degs, oil_tp_needle_degs, tachometer_needle_deg,
+    turn_coordinator_wing_deg, vac_amp_needle_degs, vsi_needle_deg,
+};
 
 #[cfg(test)]
 mod tests {
@@ -231,6 +236,123 @@ mod tests {
             render_scene_to_png(gpu, &scaled_scene, 1960, 960, palette::PANEL_BG, &detached_png)?;
         assert!(detached_png.is_file(), "expected detached displays PNG at {}", detached_png.display());
         assert_eq!(detached_pixels.len(), 1960 * 960 * 4);
+
+        Ok(())
+    }
+
+    #[test]
+    fn readings_from_sensors_drive_six_pack_and_engine_needle_angles_deterministically() -> Result<()> {
+        let mut snap = sample_trimmed_snapshot()?;
+        snap.sensors.ias = 120.0 * KNOT;
+        snap.sensors.pressure_altitude = 2_500.0 * FOOT;
+        snap.sensors.vertical_speed = 1_000.0 * FOOT / 60.0;
+        snap.sensors.heading = 90.0;
+        snap.sensors.yaw_rate = 3.0 * DEG;
+        snap.sensors.roll_rate = 0.0;
+        snap.sensors.rpm = 1_500.0;
+        snap.sensors.fuel = 26.5 * KG_PER_US_GAL_100LL; // 13.25 gal per side at zero slip
+        snap.sensors.slip = 0.0;
+        snap.sensors.fuel_flow = (9.0 * KG_PER_US_GAL_100LL) / 3_600.0; // 9.0 GPH
+
+        let readings = InstrumentReadings::from_sensors(&snap.sensors);
+        assert!((readings.ias_knots - 120.0).abs() < 1e-6);
+        assert!((readings.indicated_altitude_ft - 2_500.0).abs() < 1e-3);
+        assert!((readings.vsi_fpm - 1_000.0).abs() < 1e-6);
+        assert!((readings.dg_heading_deg - 90.0).abs() < 1e-6);
+        assert!((readings.turn_rate_deg_per_sec - 3.0).abs() < 1e-6);
+        assert!((readings.rpm - 1_500.0).abs() < 1e-6);
+        assert!((readings.fuel_left_gal - 13.25).abs() < 1e-6);
+        assert!((readings.fuel_right_gal - 13.25).abs() < 1e-6);
+        assert!((readings.fuel_flow_gph - 9.0).abs() < 1e-6);
+
+        // 1. ASI: 40 kt -> +22 deg, 120 kt (midpoint) -> 180 deg (6 o'clock), 200 kt -> +338 deg
+        assert!((asi_needle_deg(40.0) - 22.0).abs() < 1e-9);
+        assert!((asi_needle_deg(120.0) - 180.0).abs() < 1e-9);
+        assert!((asi_needle_deg(200.0) - 338.0).abs() < 1e-9);
+        assert!((asi_needle_deg(readings.ias_knots) - 180.0).abs() < 1e-6);
+
+        // 2. Altimeter: 2,500 ft -> 100-ft pointer at 180 deg, 1,000-ft pointer at 90 deg, 10,000-ft at 9 deg
+        let [alt_100, alt_1k, alt_10k] = altimeter_needle_degs(readings.indicated_altitude_ft);
+        assert!((alt_100 - 180.0).abs() < 1e-3);
+        assert!((alt_1k - 90.0).abs() < 1e-3);
+        assert!((alt_10k - 9.0).abs() < 1e-3);
+
+        // 3. Turn coordinator: +3 deg/s standard rate right turn -> +20 deg wing bank
+        assert!((turn_coordinator_wing_deg(0.0) - 0.0).abs() < 1e-9);
+        assert!((turn_coordinator_wing_deg(readings.turn_rate_deg_per_sec) - 20.0).abs() < 1e-6);
+        assert!((turn_coordinator_wing_deg(-3.0) - (-20.0)).abs() < 1e-9);
+
+        // 4. Directional gyro: 90 deg (East) -> -90 deg compass card rotation
+        assert!((dg_card_rotation_deg(readings.dg_heading_deg) - (-90.0)).abs() < 1e-6);
+
+        // 5. VSI: 0 FPM -> -90 deg (9 o'clock), +1,000 FPM -> -6 deg, +2,000 FPM -> +78 deg
+        assert!((vsi_needle_deg(0.0) - (-90.0)).abs() < 1e-9);
+        assert!((vsi_needle_deg(readings.vsi_fpm) - (-6.0)).abs() < 1e-6);
+        assert!((vsi_needle_deg(2_000.0) - 78.0).abs() < 1e-9);
+        assert!((vsi_needle_deg(-2_000.0) - (-258.0)).abs() < 1e-9);
+
+        // 6. Tachometer: 0 RPM -> -130 deg, 1,500 RPM -> 0 deg (12 o'clock), 3,000 RPM -> +130 deg
+        assert!((tachometer_needle_deg(0.0) - (-130.0)).abs() < 1e-9);
+        assert!((tachometer_needle_deg(readings.rpm) - 0.0).abs() < 1e-6);
+        assert!((tachometer_needle_deg(3_000.0) - 130.0).abs() < 1e-9);
+
+        // 7. Engine 2.25-in dual gauges at mid-scale (50% -> -90 deg left, +90 deg right)
+        let (fuel_l, fuel_r) = fuel_qty_needle_degs(readings.fuel_left_gal, readings.fuel_right_gal);
+        assert!((fuel_l - (-90.0)).abs() < 1e-6);
+        assert!((fuel_r - 90.0).abs() < 1e-6);
+
+        let (egt_deg, ff_deg) = egt_ff_needle_degs(1_350.0, readings.fuel_flow_gph);
+        assert!((egt_deg - (-90.0)).abs() < 1e-6);
+        assert!((ff_deg - 90.0).abs() < 1e-6);
+
+        let (oil_t_deg, oil_p_deg) = oil_tp_needle_degs(160.0, 57.5);
+        assert!((oil_t_deg - (-90.0)).abs() < 1e-6);
+        assert!((oil_p_deg - 90.0).abs() < 1e-6);
+
+        let (vac_deg, amp_deg) = vac_amp_needle_degs(5.0, 0.0);
+        assert!((vac_deg - (-90.0)).abs() < 1e-6);
+        assert!((amp_deg - 90.0).abs() < 1e-6);
+
+        Ok(())
+    }
+
+    #[test]
+    fn cockpit_atlas_skips_redraw_when_readings_are_unchanged() -> Result<()> {
+        let snap = sample_trimmed_snapshot()?;
+        let readings = InstrumentReadings::from_sensors(&snap.sensors);
+
+        let capture = Capture::new(64, 64)?;
+        let gpu = capture.gpu();
+        if gpu.is_software_adapter() {
+            return Ok(());
+        }
+
+        let mut atlas = CockpitAvionicsAtlas::new(gpu)?;
+        assert_eq!(atlas.redraw_count(), 0);
+        assert!(atlas.needs_redraw());
+
+        // First render draws into the GPU texture
+        let did_draw_1 = atlas.render_readings(gpu, &readings)?;
+        assert!(did_draw_1, "first render must draw");
+        assert_eq!(atlas.redraw_count(), 1);
+        assert!(!atlas.needs_redraw());
+
+        // Second render with identical InstrumentReadings and AvionicsState is skipped
+        let did_draw_2 = atlas.render_readings(gpu, &readings)?;
+        assert!(!did_draw_2, "second render with unchanged readings must be skipped");
+        assert_eq!(atlas.redraw_count(), 1);
+
+        // Changing a single reading triggers a redraw
+        let mut changed = readings.clone();
+        changed.ias_knots += 5.0;
+        let did_draw_3 = atlas.render_readings(gpu, &changed)?;
+        assert!(did_draw_3, "changed airspeed reading must trigger a redraw");
+        assert_eq!(atlas.redraw_count(), 2);
+
+        // Repeating the changed reading is again skipped
+        let did_draw_4 = atlas.render_readings(gpu, &changed)?;
+        assert!(!did_draw_4, "repeated changed reading must be skipped");
+        assert_eq!(atlas.redraw_count(), 2);
 
         Ok(())
     }
