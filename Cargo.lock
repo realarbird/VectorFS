@@ -3216,6 +3216,7 @@ dependencies = [
  "env_logger",
  "log",
  "png",
+ "vfs-avionics",
  "vfs-core",
  "vfs-input",
  "vfs-model",
