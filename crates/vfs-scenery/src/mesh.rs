@@ -1,0 +1,615 @@
+use crate::*;
+use bytemuck::{Pod, Zeroable};
+use glam::{DVec2, DVec3};
+use std::collections::{BTreeMap, BTreeSet};
+use vfs_core::{
+    geodesy::to_ecef,
+    types::{TerrainQuality, TerrainSampler},
+};
+use vfs_world::{
+    SurfaceSnapshot,
+    stream::ancestor,
+    tiles::{CONTACT_ZOOM, TileKey, inverse_mercator_v},
+    vector::{Building, Geometry, Point, Polygon, VectorTile},
+};
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Pod, Zeroable)]
+pub struct BuildingVertex {
+    pub position: [f32; 3],
+    pub normal: [f32; 3],
+    pub albedo: [f32; 3],
+    pub roughness: f32,
+}
+#[derive(Clone, Debug)]
+pub struct BuildingPart {
+    pub feature_id: Option<u64>,
+    pub ordinal: u32,
+    pub polygon: usize,
+    /// Foundation height MSL; render_min_height offsets the bottom above this datum.
+    pub base_msl: f64,
+    pub min_height: f64,
+    pub height: f64,
+    pub first_vertex: usize,
+    pub roof_triangles: usize,
+    pub floor_triangles: usize,
+    pub wall_triangles: usize,
+}
+#[derive(Clone, Copy, Debug, Default)]
+pub struct MeshStats {
+    pub buildings: usize,
+    pub polygons: usize,
+    pub hidden: usize,
+    pub invalid: usize,
+    pub limited: usize,
+    pub missing_surface: usize,
+}
+#[derive(Debug)]
+pub struct BuildingMesh {
+    pub key: TileKey,
+    pub generation: String,
+    pub content_hash: String,
+    pub centre: DVec3,
+    /// Conservative ECEF bounding sphere, computed by the CPU worker.
+    pub bounds: (DVec3, f64),
+    pub vertices: Vec<BuildingVertex>,
+    pub parts: Vec<BuildingPart>,
+    pub stats: MeshStats,
+    pub stamp: SurfaceStamp,
+    pub build_micros: u64,
+}
+impl BuildingMesh {
+    pub fn triangles(&self) -> usize {
+        self.vertices.len() / 3
+    }
+    pub fn bytes(&self) -> usize {
+        self.vertices.capacity() * size_of::<BuildingVertex>()
+            + self.parts.capacity() * size_of::<BuildingPart>()
+            + self.stamp.bytes()
+            + self.generation.capacity()
+            + self.content_hash.capacity()
+            + size_of::<Self>()
+    }
+}
+/// Every finest tile/adjacent raster touched by footprint vertex sampling, including buffered
+/// footprints. Compare actual content identities, not only the centre zoom or a global revision.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SurfaceStamp {
+    geoid: String,
+    patches: String,
+    sources: Vec<(TileKey, Option<String>)>,
+}
+impl SurfaceStamp {
+    fn new(surface: &SurfaceSnapshot, targets: BTreeSet<TileKey>) -> Self {
+        // Include every ancestor, including absent ones. A fine raster in a neighbour does not
+        // hide its coarse raster: the latter can still supply a bilinear border texel when the
+        // footprint's own raster is coarse. Keeping only each target's finest source misses that.
+        let keys: BTreeSet<_> =
+            targets.into_iter().flat_map(|k| (0..=k.z).map(move |z| ancestor(k, z))).collect();
+        Self {
+            geoid: surface.geoid_hash().into(),
+            patches: surface.patch_hash().into(),
+            sources: keys
+                .into_iter()
+                .map(|k| (k, surface.tiles().get(&k).map(|t| t.content_hash().to_owned())))
+                .collect(),
+        }
+    }
+    pub fn outdated(&self, surface: &SurfaceSnapshot) -> bool {
+        self.geoid != surface.geoid_hash()
+            || self.patches != surface.patch_hash()
+            || self
+                .sources
+                .iter()
+                .any(|(k, built)| surface.tiles().get(k).map(|t| t.content_hash()) != built.as_deref())
+    }
+    fn bytes(&self) -> usize {
+        self.geoid.capacity()
+            + self.patches.capacity()
+            + self.sources.capacity() * size_of::<(TileKey, Option<String>)>()
+            + self.sources.iter().filter_map(|(_, s)| s.as_ref().map(String::capacity)).sum::<usize>()
+    }
+}
+pub(crate) fn geo(key: TileKey, p: DVec2, extent: u32) -> (f64, f64) {
+    let n = f64::from(1_u32 << key.z);
+    let u = (f64::from(key.x) + p.x / f64::from(extent)) / n;
+    let v = (f64::from(key.y) + p.y / f64::from(extent)) / n;
+    (
+        inverse_mercator_v(v),
+        (u * std::f64::consts::TAU).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI,
+    )
+}
+fn up(lat: f64, lon: f64) -> DVec3 {
+    DVec3::new(lat.cos() * lon.cos(), lat.cos() * lon.sin(), lat.sin())
+}
+fn ecef(lat: f64, lon: f64, h: f64) -> DVec3 {
+    DVec3::from(to_ecef(lat, lon, h))
+}
+fn dependency_keys(key: TileKey, p: Point, extent: u32, targets: &mut BTreeSet<TileKey>) {
+    let (lat, lon) = geo(key, DVec2::new(f64::from(p.x), f64::from(p.y)), extent);
+    if let Ok(k) = TileKey::at(lat, lon, CONTACT_ZOOM) {
+        let n = 1_i64 << CONTACT_ZOOM;
+        for dy in -1..=1 {
+            let y = i64::from(k.y) + dy;
+            if !(0..n).contains(&y) {
+                continue;
+            }
+            for dx in -1..=1 {
+                targets.insert(TileKey {
+                    z: CONTACT_ZOOM,
+                    x: (i64::from(k.x) + dx).rem_euclid(n) as u32,
+                    y: y as u32,
+                });
+            }
+        }
+    }
+}
+fn cross(a: Point, b: Point, c: Point) -> i128 {
+    (i128::from(b.x) - i128::from(a.x)) * (i128::from(c.y) - i128::from(a.y))
+        - (i128::from(b.y) - i128::from(a.y)) * (i128::from(c.x) - i128::from(a.x))
+}
+fn area(r: &[Point]) -> i128 {
+    r.iter()
+        .zip(r.iter().cycle().skip(1))
+        .take(r.len())
+        .map(|(a, b)| i128::from(a.x) * i128::from(b.y) - i128::from(b.x) * i128::from(a.y))
+        .sum()
+}
+fn clean(r: &[Point], positive: bool) -> Result<Vec<Point>> {
+    if r.len() < 3 || r.len() > MAX_POLYGON_VERTICES {
+        return Err(SceneryError::Limit("ring vertices"));
+    }
+    let mut out = Vec::with_capacity(r.len());
+    for &p in r {
+        if out.last() != Some(&p) {
+            out.push(p);
+        }
+    }
+    if out.len() > 1 && out.first() == out.last() {
+        out.pop();
+    }
+    loop {
+        if out.len() < 3 {
+            return Err(SceneryError::Invalid("short ring"));
+        }
+        let n = out.len();
+        let mut remove = Vec::new();
+        for i in 0..n {
+            let (a, b, c) = (out[(i + n - 1) % n], out[i], out[(i + 1) % n]);
+            if cross(a, b, c) == 0 {
+                let dot = (i128::from(a.x) - i128::from(b.x)) * (i128::from(c.x) - i128::from(b.x))
+                    + (i128::from(a.y) - i128::from(b.y)) * (i128::from(c.y) - i128::from(b.y));
+                if dot >= 0 {
+                    return Err(SceneryError::Invalid("backtracking ring"));
+                }
+                remove.push(i);
+            }
+        }
+        if remove.is_empty() {
+            break;
+        }
+        let mut i = 0;
+        out.retain(|_| {
+            let keep = remove.binary_search(&i).is_err();
+            i += 1;
+            keep
+        });
+    }
+    let a = area(&out);
+    if a == 0 {
+        return Err(SceneryError::Invalid("zero ring area"));
+    }
+    if (a > 0) != positive {
+        out.reverse();
+    }
+    Ok(out)
+}
+fn intersects(a: Point, b: Point, c: Point, d: Point) -> bool {
+    let ab = (cross(a, b, c), cross(a, b, d));
+    let cd = (cross(c, d, a), cross(c, d, b));
+    if ab.0.signum() * ab.1.signum() > 0 || cd.0.signum() * cd.1.signum() > 0 {
+        return false;
+    }
+    a.x.min(b.x) <= c.x.max(d.x)
+        && c.x.min(d.x) <= a.x.max(b.x)
+        && a.y.min(b.y) <= c.y.max(d.y)
+        && c.y.min(d.y) <= a.y.max(b.y)
+}
+fn contains(r: &[Point], p: DVec2) -> bool {
+    let mut inside = false;
+    for (a, b) in r.iter().zip(r.iter().cycle().skip(1)).take(r.len()) {
+        let (a, b) = (DVec2::new(f64::from(a.x), f64::from(a.y)), DVec2::new(f64::from(b.x), f64::from(b.y)));
+        if (a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x {
+            inside = !inside;
+        }
+    }
+    inside
+}
+struct Budget {
+    vertices: usize,
+    tests: usize,
+}
+impl Budget {
+    fn test(&mut self, n: usize) -> Result<()> {
+        self.tests = self.tests.checked_sub(n).ok_or(SceneryError::Limit("topology work"))?;
+        Ok(())
+    }
+}
+struct Topology {
+    rings: Vec<Vec<Point>>,
+    points: Vec<Point>,
+    triangles: Vec<usize>,
+}
+fn topology(p: &Polygon, budget: &mut Budget) -> Result<Topology> {
+    let n = p
+        .exterior
+        .len()
+        .checked_add(p.holes.iter().map(Vec::len).sum())
+        .ok_or(SceneryError::Limit("footprint"))?;
+    if n > MAX_POLYGON_VERTICES {
+        return Err(SceneryError::Limit("polygon vertices"));
+    }
+    budget.vertices = budget.vertices.checked_sub(n).ok_or(SceneryError::Limit("tile footprint vertices"))?;
+    let mut rings = vec![clean(&p.exterior, true)?];
+    for hole in &p.holes {
+        rings.push(clean(hole, false)?);
+    }
+    let mut segments = Vec::new();
+    for (r, ring) in rings.iter().enumerate() {
+        for i in 0..ring.len() {
+            segments.push((r, i, ring[i], ring[(i + 1) % ring.len()]));
+        }
+    }
+    for (i, &(r, e, a, b)) in segments.iter().enumerate() {
+        for &(s, f, c, d) in &segments[i + 1..] {
+            if r == s && (e + 1 == f || (e == 0 && f + 1 == rings[r].len())) {
+                continue;
+            }
+            budget.test(1)?;
+            if intersects(a, b, c, d) {
+                return Err(SceneryError::Invalid("intersecting rings"));
+            }
+        }
+    }
+    for h in 1..rings.len() {
+        budget.test(rings[0].len())?;
+        let p = rings[h][0];
+        if !contains(&rings[0], DVec2::new(p.x.into(), p.y.into())) {
+            return Err(SceneryError::Invalid("hole outside exterior"));
+        }
+        for (other, ring) in rings.iter().enumerate().skip(1) {
+            if other != h {
+                budget.test(ring.len())?;
+                if contains(ring, DVec2::new(p.x.into(), p.y.into())) {
+                    return Err(SceneryError::Invalid("nested holes"));
+                }
+            }
+        }
+    }
+    let mut points: Vec<Point> = Vec::new();
+    let mut holes = Vec::new();
+    for (i, r) in rings.iter().enumerate() {
+        if i > 0 {
+            holes.push(points.len());
+        }
+        points.extend(r.iter().copied());
+    }
+    let flat: Vec<f64> = points.iter().flat_map(|p| [f64::from(p.x), f64::from(p.y)]).collect();
+    let triangles = earcutr::earcut(&flat, &holes, 2).map_err(|_| SceneryError::Invalid("triangulation"))?;
+    if triangles.len() % 3 != 0 || triangles.len() / 3 != points.len() + 2 * holes.len() - 2 {
+        return Err(SceneryError::Invalid("triangulation count"));
+    }
+    let expected = area(&rings[0]) - rings.iter().skip(1).map(|r| area(r).abs()).sum::<i128>();
+    let mut actual = 0_i128;
+    if expected <= 0 {
+        return Err(SceneryError::Invalid("polygon area"));
+    }
+    for tri in triangles.as_chunks::<3>().0 {
+        let [a, b, c] = tri.map(|i| points.get(i).copied());
+        let (Some(a), Some(b), Some(c)) = (a, b, c) else {
+            return Err(SceneryError::Invalid("triangle index"));
+        };
+        let a2 = cross(a, b, c).abs();
+        if a2 == 0 {
+            return Err(SceneryError::Invalid("zero triangle"));
+        }
+        actual += a2;
+        budget.test(points.len())?;
+        let centre = DVec2::new(
+            (f64::from(a.x) + f64::from(b.x) + f64::from(c.x)) / 3.0,
+            (f64::from(a.y) + f64::from(b.y) + f64::from(c.y)) / 3.0,
+        );
+        if !contains(&rings[0], centre) || rings.iter().skip(1).any(|r| contains(r, centre)) {
+            return Err(SceneryError::Invalid("triangle outside footprint"));
+        }
+    }
+    if actual != expected {
+        return Err(SceneryError::Invalid("triangulated area"));
+    }
+    Ok(Topology { rings, points, triangles })
+}
+fn albedo(b: &Building, seed: u64) -> [f32; 3] {
+    const PALETTE: [[f32; 3]; 5] =
+        [[0.32, 0.30, 0.27], [0.24, 0.25, 0.25], [0.40, 0.39, 0.36], [0.28, 0.24, 0.20], [0.19, 0.21, 0.22]];
+    let fallback = PALETTE[seed as usize % PALETTE.len()];
+    let Some(s) = b.colour.as_deref() else {
+        return fallback;
+    };
+    let rgb = if let Some(hex) = s.strip_prefix('#') {
+        if hex.len() == 6 {
+            u32::from_str_radix(hex, 16).ok().map(|n| [(n >> 16) as u8, (n >> 8) as u8, n as u8])
+        } else if hex.len() == 3 {
+            u16::from_str_radix(hex, 16)
+                .ok()
+                .map(|n| [((n >> 8) & 15) as u8 * 17, ((n >> 4) & 15) as u8 * 17, (n & 15) as u8 * 17])
+        } else {
+            None
+        }
+    } else {
+        match s.to_ascii_lowercase().as_str() {
+            "white" => Some([255; 3]),
+            "grey" | "gray" => Some([128; 3]),
+            "beige" => Some([245, 245, 220]),
+            "brown" => Some([165, 42, 42]),
+            "black" => Some([0; 3]),
+            _ => None,
+        }
+    };
+    rgb.map_or(fallback, |rgb| {
+        rgb.map(|c| {
+            let s = f32::from(c) / 255.0;
+            let linear = if s <= 0.04045 { s / 12.92 } else { ((s + 0.055) / 1.055).powf(2.4) };
+            linear.clamp(0.04, 0.65)
+        })
+    })
+}
+#[derive(Clone, Copy)]
+struct ClipVertex {
+    xy: DVec2,
+    world: DVec3,
+}
+fn emit(
+    mesh: &mut BuildingMesh,
+    tri: [ClipVertex; 3],
+    normal: DVec3,
+    colour: [f32; 3],
+    extent: u32,
+) -> Result<usize> {
+    let mut polygon = tri.to_vec();
+    let e = f64::from(extent);
+    for (axis, edge, keep_greater) in [(0, 0.0, true), (0, e, false), (1, 0.0, true), (1, e, false)] {
+        let mut output = Vec::with_capacity(8);
+        for (a, b) in polygon.iter().zip(polygon.iter().cycle().skip(1)).take(polygon.len()) {
+            let inside = |v: &ClipVertex| if keep_greater { v.xy[axis] >= edge } else { v.xy[axis] <= edge };
+            let (ia, ib) = (inside(a), inside(b));
+            if ia {
+                output.push(*a);
+            }
+            if ia != ib {
+                let t = (edge - a.xy[axis]) / (b.xy[axis] - a.xy[axis]);
+                output.push(ClipVertex { xy: a.xy.lerp(b.xy, t), world: a.world.lerp(b.world, t) });
+            }
+        }
+        polygon = output;
+        if polygon.len() < 3 {
+            return Ok(0);
+        }
+    }
+    // A wall exactly on a shared boundary has nonzero 3D area despite zero XY area.
+    // Half-open ownership prevents both buffered copies drawing that coplanar face.
+    // Keep the final southern row's outer wall, which has no Y neighbour.
+    if polygon.iter().all(|v| v.xy.x == e)
+        || (mesh.key.y + 1 < 1 << mesh.key.z && polygon.iter().all(|v| v.xy.y == e))
+    {
+        return Ok(0);
+    }
+    let mut count = 0;
+    for i in 1..polygon.len() - 1 {
+        let mut t = [polygon[0], polygon[i], polygon[i + 1]];
+        let geometric = (t[1].world - t[0].world).cross(t[2].world - t[0].world);
+        if geometric.length_squared() < 1e-14 {
+            continue;
+        }
+        if geometric.dot(normal) < 0.0 {
+            t.swap(1, 2);
+        }
+        if mesh.vertices.len() / 3 >= MAX_TILE_TRIANGLES {
+            return Err(SceneryError::Limit("tile triangles"));
+        }
+        for v in t {
+            let position = (v.world - mesh.centre).as_vec3();
+            if !position.is_finite() || !normal.is_finite() {
+                return Err(SceneryError::Invalid("nonfinite mesh"));
+            }
+            mesh.vertices.push(BuildingVertex {
+                position: position.to_array(),
+                normal: normal.as_vec3().to_array(),
+                albedo: colour,
+                roughness: 0.9,
+            });
+        }
+        count += 1;
+    }
+    Ok(count)
+}
+/// Synchronous CPU routine for the dedicated scenery worker (or deterministic offline tests).
+/// No GPU work, network, or terrain publication occurs here. Invalid polygons are counted/skipped.
+pub fn build_buildings(tile: &VectorTile, surface: &SurfaceSnapshot) -> Result<BuildingMesh> {
+    if tile.key.z != 14 || TileKey::new(tile.key.z, tile.key.x, tile.key.y).is_err() {
+        return Err(SceneryError::Invalid("vector tile key"));
+    }
+    let started = std::time::Instant::now();
+    let (lat, lon) = geo(tile.key, DVec2::splat(0.5), 1);
+    let centre = ecef(lat, lon, 0.0);
+    let normal = up(lat, lon);
+    let mut mesh = BuildingMesh {
+        key: tile.key,
+        generation: tile.generation.clone(),
+        content_hash: tile.content_hash.clone(),
+        centre,
+        bounds: (centre, 0.0),
+        vertices: Vec::new(),
+        parts: Vec::new(),
+        stats: MeshStats::default(),
+        stamp: SurfaceStamp::new(surface, BTreeSet::new()),
+        build_micros: 0,
+    };
+    let mut budget = Budget { vertices: MAX_TILE_FOOTPRINT_VERTICES, tests: MAX_TOPOLOGY_TESTS };
+    let mut targets = BTreeSet::new();
+    for feature in &tile.buildings {
+        if feature.attributes.hide_3d == Some(true) {
+            mesh.stats.hidden += 1;
+            continue;
+        }
+        if feature.extent == 0 || feature.extent > 1 << 20 {
+            mesh.stats.invalid += 1;
+            continue;
+        }
+        let Geometry::Polygons(polygons) = &feature.geometry else {
+            mesh.stats.invalid += 1;
+            continue;
+        };
+        let before = mesh.parts.len();
+        for (part, polygon) in polygons.iter().enumerate() {
+            let result = (|| -> Result<()> {
+                let Topology { rings, points, triangles } = topology(polygon, &mut budget)?;
+                let bound = i64::from(feature.extent) * 16;
+                if polygon
+                    .exterior
+                    .iter()
+                    .chain(polygon.holes.iter().flatten())
+                    .any(|p| i64::from(p.x).abs() > bound || i64::from(p.y).abs() > bound)
+                {
+                    return Err(SceneryError::Limit("footprint coordinates"));
+                }
+                let mut foundation = f64::INFINITY;
+                let mut samples = BTreeMap::new();
+                let mut missing = false;
+                for &p in polygon.exterior.iter().chain(polygon.holes.iter().flatten()) {
+                    dependency_keys(tile.key, p, feature.extent, &mut targets);
+                    let ll = geo(tile.key, DVec2::new(p.x.into(), p.y.into()), feature.extent);
+                    let sample = surface.sample(ll.0, ll.1);
+                    missing |= sample.quality == TerrainQuality::Stale;
+                    foundation = foundation.min(sample.height_msl);
+                    samples.insert((p.x, p.y), (ll, sample.height_ellipsoid - sample.height_msl));
+                }
+                if missing {
+                    mesh.stats.missing_surface += 1;
+                    return Ok(());
+                }
+                if !foundation.is_finite() {
+                    return Err(SceneryError::Invalid("surface height"));
+                }
+                let (clat, _) = geo(tile.key, DVec2::splat(f64::from(feature.extent) / 2.0), feature.extent);
+                let scale = 40_075_016.686 * clat.cos() / (16384.0 * f64::from(feature.extent));
+                let area_m2 = (area(&rings[0]) - rings.iter().skip(1).map(|r| area(r).abs()).sum::<i128>())
+                    as f64
+                    * 0.5
+                    * scale
+                    * scale;
+                let minimum = feature
+                    .attributes
+                    .render_min_height
+                    .filter(|h| h.is_finite() && *h >= 0.0)
+                    .unwrap_or(0.0);
+                let default = (3.0 + 0.18 * area_m2.sqrt()).clamp(4.0, 24.0).max(minimum + 3.0);
+                let height = feature
+                    .attributes
+                    .render_height
+                    .filter(|h| h.is_finite() && *h > 0.0)
+                    .unwrap_or(default)
+                    .min(1000.0);
+                if minimum >= height {
+                    return Err(SceneryError::Invalid("minimum height above roof"));
+                }
+                let colour = albedo(&feature.attributes, feature.id.unwrap_or(u64::from(feature.ordinal)));
+                let first = mesh.vertices.len();
+                let vertex = |p: Point, h: f64| {
+                    let (ll, geoid) = samples[&(p.x, p.y)];
+                    ClipVertex {
+                        xy: DVec2::new(p.x.into(), p.y.into()),
+                        world: ecef(ll.0, ll.1, foundation + h + geoid),
+                    }
+                };
+                let mut roof = 0;
+                let mut floor = 0;
+                let mut walls = 0;
+                let emitted = (|| -> Result<()> {
+                    for t in triangles.as_chunks::<3>().0 {
+                        let p = t.map(|i| points[i]);
+                        roof += emit(
+                            &mut mesh,
+                            p.map(|p| vertex(p, height)),
+                            normal,
+                            colour.map(|c| c * 0.8),
+                            feature.extent,
+                        )?;
+                        floor += emit(
+                            &mut mesh,
+                            p.map(|p| vertex(p, minimum)),
+                            -normal,
+                            colour.map(|c| c * 0.6),
+                            feature.extent,
+                        )?;
+                    }
+                    for ring in &rings {
+                        for (a, b) in ring.iter().zip(ring.iter().cycle().skip(1)).take(ring.len()) {
+                            let (ba, bb, ta, tb) = (
+                                vertex(*a, minimum),
+                                vertex(*b, minimum),
+                                vertex(*a, height),
+                                vertex(*b, height),
+                            );
+                            let wall = normal.cross(bb.world - ba.world).normalize();
+                            walls += emit(&mut mesh, [ba, ta, bb], wall, colour, feature.extent)?;
+                            walls += emit(&mut mesh, [bb, ta, tb], wall, colour, feature.extent)?;
+                        }
+                    }
+                    Ok(())
+                })();
+                if let Err(e) = emitted {
+                    mesh.vertices.truncate(first);
+                    return Err(e);
+                }
+                if mesh.vertices.len() > first {
+                    mesh.parts.push(BuildingPart {
+                        feature_id: feature.id,
+                        ordinal: feature.ordinal,
+                        polygon: part,
+                        base_msl: foundation,
+                        min_height: minimum,
+                        height,
+                        first_vertex: first,
+                        roof_triangles: roof,
+                        floor_triangles: floor,
+                        wall_triangles: walls,
+                    });
+                    mesh.stats.polygons += 1;
+                }
+                Ok(())
+            })();
+            match result {
+                Ok(()) => (),
+                Err(SceneryError::Limit(_)) => mesh.stats.limited += 1,
+                Err(_) => mesh.stats.invalid += 1,
+            }
+        }
+        if mesh.parts.len() > before {
+            mesh.stats.buildings += 1;
+        }
+    }
+    if !mesh.vertices.is_empty() {
+        let mut low = DVec3::splat(f64::INFINITY);
+        let mut high = DVec3::splat(f64::NEG_INFINITY);
+        for v in &mesh.vertices {
+            let p = DVec3::from_array(v.position.map(f64::from));
+            low = low.min(p);
+            high = high.max(p);
+        }
+        let centre = (low + high) * 0.5;
+        mesh.bounds = (mesh.centre + centre, centre.distance(high));
+    }
+    mesh.stamp = SurfaceStamp::new(surface, targets);
+    mesh.build_micros = started.elapsed().as_micros().min(u128::from(u64::MAX)) as u64;
+    Ok(mesh)
+}
