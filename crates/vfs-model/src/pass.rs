@@ -378,6 +378,15 @@ fn compute_prim_uv_bounds(vertices: &[ModelVertex]) -> [f32; 4] {
     }
 }
 
+/// `rect` inset by half a finest-level texel of an atlas `size` pixels across, so bilinear filtering
+/// at its edge never reaches the neighbouring instrument. Rects two texels or narrower are left alone.
+fn panel_clamp_rect([u_min, v_min, u_max, v_max]: [f32; 4], (width, height): (u32, u32)) -> [f32; 4] {
+    let half = [0.5 / width.max(1) as f32, 0.5 / height.max(1) as f32];
+    let inset_u = if u_max - u_min > 4.0 * half[0] { half[0] } else { 0.0 };
+    let inset_v = if v_max - v_min > 4.0 * half[1] { half[1] } else { 0.0 };
+    [u_min + inset_u, v_min + inset_v, u_max - inset_u, v_max - inset_v]
+}
+
 fn normalize_panel_key(name: &str) -> &str {
     let stripped = name.strip_prefix("mat_").unwrap_or(name);
     stripped.strip_suffix("_mesh").unwrap_or(stripped)
@@ -811,7 +820,8 @@ impl AircraftModelPass {
             address_mode_w: wgpu::AddressMode::ClampToEdge,
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::MipmapFilterMode::Nearest,
+            // Needles shimmer when a minified panel samples only its finest level.
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
             ..Default::default()
         });
 
@@ -950,7 +960,7 @@ impl AircraftModelPass {
             return;
         };
 
-        const HALF_TEXEL: f32 = 0.5 / 2048.0;
+        let atlas = panel.atlas.texture().size();
         let fallback_mat = ModelMaterial::default();
 
         for item in &mut self.draws {
@@ -970,9 +980,7 @@ impl AircraftModelPass {
                 [u_min, v_min, (u_max - u_min).max(0.0), (v_max - v_min).max(0.0)]
             };
 
-            let inset_u = if (u_max - u_min) > 4.0 * HALF_TEXEL { HALF_TEXEL } else { 0.0 };
-            let inset_v = if (v_max - v_min) > 4.0 * HALF_TEXEL { HALF_TEXEL } else { 0.0 };
-            let uv_clamp_rect = [u_min + inset_u, v_min + inset_v, u_max - inset_u, v_max - inset_v];
+            let uv_clamp_rect = panel_clamp_rect([u_min, v_min, u_max, v_max], (atlas.width, atlas.height));
 
             let base_mat = self.asset.materials.get(item.base_material_index).unwrap_or(&fallback_mat);
             let uniform = MaterialUniform {
@@ -1305,4 +1313,25 @@ fn build_material_bind_group(
             wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::TextureView(&norm_view) },
         ],
     })
+}
+
+#[cfg(test)]
+mod panel_tests {
+    use super::panel_clamp_rect;
+
+    #[test]
+    fn the_panel_inset_is_half_a_texel_of_the_atlas_actually_bound() {
+        let rect = [0.0, 0.25, 0.5, 0.75];
+        assert_eq!(
+            panel_clamp_rect(rect, (2048, 2048)),
+            [0.5 / 2048.0, 0.25 + 0.5 / 2048.0, 0.5 - 0.5 / 2048.0, 0.75 - 0.5 / 2048.0]
+        );
+        assert_eq!(
+            panel_clamp_rect(rect, (512, 256)),
+            [0.5 / 512.0, 0.25 + 0.5 / 256.0, 0.5 - 0.5 / 512.0, 0.75 - 0.5 / 256.0]
+        );
+        let sliver = [0.0, 0.0, 1.0 / 2048.0, 0.5];
+        let clamped = panel_clamp_rect(sliver, (2048, 2048));
+        assert_eq!((clamped[0], clamped[2]), (0.0, 1.0 / 2048.0));
+    }
 }
