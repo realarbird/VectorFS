@@ -1,0 +1,222 @@
+//! Bounded CPU scenery. Vector arrivals never publish a physics surface or alter DEM data.
+mod cache;
+mod client;
+mod decode;
+mod wire;
+mod worker;
+use crate::tiles::TileKey;
+pub use cache::{CacheLimits, LocalPack};
+pub use decode::decode_tile;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeSet;
+pub use worker::{TileOrigin, VectorArrival, VectorConfig, VectorStatus, VectorStream};
+pub const VECTOR_ZOOM: u8 = 14;
+pub const MAX_PBF_BYTES: usize = 4 * 1024 * 1024;
+pub const MAX_INPUT_BYTES: u64 = 2 * 1024 * 1024;
+pub const MAX_METADATA_BYTES: u64 = 64 * 1024;
+pub const MAX_COORDINATES: usize = 524_288;
+pub const MAX_RESIDENT_TILES: usize = 128;
+pub const MAX_RESIDENT_BYTES: usize = 64 * 1024 * 1024;
+pub const ATTRIBUTION: &str = "© OpenStreetMap contributors; OpenMapTiles; tiles by OpenFreeMap";
+#[derive(Debug, thiserror::Error)]
+pub enum VectorError {
+    #[error("invalid vector data: {0}")]
+    Invalid(&'static str),
+    #[error("vector resource limit: {0}")]
+    Limit(&'static str),
+    #[error("vector IO: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("vector JSON: {0}")]
+    Json(#[from] serde_json::Error),
+    #[error("vector protobuf: {0}")]
+    Protobuf(#[from] prost::DecodeError),
+    #[error("vector HTTP: {0}")]
+    Http(String),
+    #[error("region download budget exceeded")]
+    RegionBudgetExceeded,
+    #[error("source generation changed")]
+    SourceGenerationChanged,
+    #[error("vector request deferred until {0} milliseconds UTC")]
+    Deferred(u64),
+    #[error("vector service asks for a retry after {0} milliseconds UTC")]
+    RetryAfter(u64),
+    #[error("vector stream shut down")]
+    Shutdown,
+}
+pub type Result<T> = std::result::Result<T, VectorError>;
+pub(crate) fn hash(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
+}
+pub(crate) fn valid_hash(s: &str) -> bool {
+    s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+}
+pub(crate) fn key14(key: TileKey) -> Result<TileKey> {
+    TileKey::new(key.z, key.x, key.y).map_err(|_| VectorError::Invalid("XYZ"))?;
+    if key.z < VECTOR_ZOOM {
+        return Err(VectorError::Invalid("vector zoom below 14"));
+    }
+    Ok(crate::stream::ancestor(key, VECTOR_ZOOM))
+}
+/// An explicit finite download. The stable fingerprint identifies a persistent quota ledger;
+/// reopening it or changing source generations never resets that ledger.
+#[derive(Clone, Debug)]
+pub struct VectorRegion {
+    pub(crate) id: String,
+    pub(crate) keys: BTreeSet<TileKey>,
+}
+impl VectorRegion {
+    pub fn new(keys: impl IntoIterator<Item = TileKey>) -> Result<Self> {
+        let mut set = BTreeSet::new();
+        for key in keys {
+            set.insert(key14(key)?);
+            if set.len() > 3000 {
+                return Err(VectorError::RegionBudgetExceeded);
+            }
+        }
+        if set.is_empty() {
+            return Err(VectorError::Invalid("empty region"));
+        }
+        Ok(Self { id: hash(&serde_json::to_vec(&set)?), keys: set })
+    }
+    /// A 9 by 9 footprint. X wraps at the dateline; out-of-world Y rows are omitted.
+    pub fn around(center: TileKey) -> Result<Self> {
+        let center = key14(center)?;
+        let mut keys = Vec::with_capacity(81);
+        for dy in -4..=4 {
+            let y = i64::from(center.y) + dy;
+            if !(0..(1 << VECTOR_ZOOM)).contains(&y) {
+                continue;
+            }
+            for dx in -4..=4 {
+                keys.push(TileKey {
+                    z: VECTOR_ZOOM,
+                    x: (i64::from(center.x) + dx).rem_euclid(1 << VECTOR_ZOOM) as u32,
+                    y: y as u32,
+                });
+            }
+        }
+        Self::new(keys)
+    }
+    pub fn keys(&self) -> &BTreeSet<TileKey> {
+        &self.keys
+    }
+    pub fn fingerprint(&self) -> &str {
+        &self.id
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Point {
+    pub x: i32,
+    pub y: i32,
+}
+/// Rings omit the duplicate closing vertex; the last-to-first edge is implicit.
+#[derive(Debug)]
+pub struct Polygon {
+    pub exterior: Vec<Point>,
+    pub holes: Vec<Vec<Point>>,
+}
+#[derive(Debug)]
+pub enum Geometry {
+    Points(Vec<Point>),
+    Lines(Vec<Vec<Point>>),
+    Polygons(Vec<Polygon>),
+}
+#[derive(Debug)]
+pub struct VectorFeature<A> {
+    pub id: Option<u64>,
+    pub ordinal: u32,
+    pub extent: u32,
+    pub geometry: Geometry,
+    pub attributes: A,
+}
+#[derive(Debug, Default)]
+pub struct Building {
+    pub render_height: Option<f64>,
+    pub render_min_height: Option<f64>,
+    pub hide_3d: Option<bool>,
+    pub colour: Option<String>,
+}
+#[derive(Debug, Default)]
+pub struct Water {
+    pub class: Option<String>,
+    pub intermittent: Option<bool>,
+    pub brunnel: Option<String>,
+}
+#[derive(Debug, Default)]
+pub struct Landuse {
+    pub class: Option<String>,
+}
+#[derive(Debug, Default)]
+pub struct Aeroway {
+    pub class: Option<String>,
+    pub reference: Option<String>,
+}
+#[derive(Debug)]
+pub struct VectorTile {
+    pub key: TileKey,
+    pub generation: String,
+    pub content_hash: String,
+    pub buildings: Vec<VectorFeature<Building>>,
+    pub water: Vec<VectorFeature<Water>>,
+    pub landuse: Vec<VectorFeature<Landuse>>,
+    pub aeroways: Vec<VectorFeature<Aeroway>>,
+    /// Features skipped for unknown types, zero-area rings, or a layer geometry mismatch.
+    pub dropped_features: usize,
+    /// Owned payload including vector capacities and strings; excludes allocator metadata,
+    /// temporary decode storage, Arc overhead and consumer-pinned previous tiles.
+    pub decoded_bytes: usize,
+    /// None for local packs/explicit offline reads; otherwise HTTP memory-cache reuse deadline.
+    pub(crate) reusable_until: Option<u64>,
+}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Generation {
+    pub template: String,
+    pub fingerprint: String,
+}
+impl Generation {
+    pub fn parse(body: &[u8]) -> Result<Self> {
+        if body.len() as u64 > MAX_METADATA_BYTES {
+            return Err(VectorError::Limit("TileJSON"));
+        }
+        #[derive(Deserialize)]
+        struct Metadata {
+            tiles: Vec<String>,
+            maxzoom: u8,
+        }
+        let m: Metadata = serde_json::from_slice(body)?;
+        if m.tiles.len() != 1 || m.maxzoom != VECTOR_ZOOM {
+            return Err(VectorError::Invalid("TileJSON template/zoom"));
+        }
+        Self::from_template(m.tiles.into_iter().next().unwrap())
+    }
+    pub fn from_template(template: String) -> Result<Self> {
+        let version = template
+            .strip_prefix("https://tiles.openfreemap.org/planet/")
+            .and_then(|s| s.strip_suffix("/{z}/{x}/{y}.pbf"))
+            .ok_or(VectorError::Invalid("unapproved tile template"))?;
+        if version.len() > 64
+            || version.is_empty()
+            || version == "latest"
+            || !version.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        {
+            return Err(VectorError::Invalid("dataset generation"));
+        }
+        Ok(Self {
+            fingerprint: hash(format!("https://tiles.openfreemap.org/planet/latest\n{template}").as_bytes()),
+            template,
+        })
+    }
+    pub fn metadata_url(&self) -> &str {
+        self.template.strip_suffix("/{z}/{x}/{y}.pbf").unwrap()
+    }
+    pub fn tile_url(&self, k: TileKey) -> String {
+        self.template
+            .replace("{z}", &k.z.to_string())
+            .replace("{x}", &k.x.to_string())
+            .replace("{y}", &k.y.to_string())
+    }
+}
+
+#[cfg(test)]
+mod testing;

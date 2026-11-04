@@ -60,3 +60,59 @@ modification time, never changes a resident in-memory surface, and never runs di
 render/sim/fetch callers. `*.partial` bytes count toward usage but the eviction pass never removes
 those files; active writes can temporarily keep usage above the cap. Symlinks are not traversed or
 removed. Unit tests use temporary directories, explicit mtimes and no network.
+
+## CPU vector scenery (M5)
+
+`vfs_world::vector` provides a separate OpenFreeMap z14 client for buildings, water, landuse and
+all three aeroway geometry kinds. `VectorConfig::public(cache_root, region)` reads
+`VFS_VECTOR_CACHE_MB` (MiB); its default is 200,000,000 bytes and 8,192 disk entries. An explicit
+`VectorRegion::around(center)` contains up to 81 keys; `want` replaces/coalesces demand within it,
+and `poll` nonblockingly returns at most two arrivals. Decode, HTTP, cache IO and eviction happen
+on one worker. Resident payload is capped at 128 tiles /64 MiB; consumer-pinned Arcs and temporary
+decode storage are additional memory. `status()` reports queue/residency and the last error.
+
+```rust,ignore
+use vfs_world::vector::{VectorConfig, VectorRegion, VectorStream};
+// center is a validated z14 TileKey; cache_root is the application's VFS_CACHE PathBuf.
+let mut vectors = VectorStream::new(VectorConfig::public(cache_root, VectorRegion::around(center)?)?)?;
+vectors.want([(center, 1.0)]);
+for arrival in vectors.poll() {
+    let tile = arrival.result?; // immutable CPU geometry, in signed tile-local coordinates
+    // Queue renderer-owned projection/mesh generation; preserve polygon holes and tile extent.
+}
+```
+
+Public requests use only the fixed HTTPS host, `VectorFS/<package version>` UA, format Accept
+and cache validators. They are capped at two process-wide and one start per 500 ms, include
+metadata/retries in a persistent 3,000-key /50,000,000-byte region ledger, reject redirects, honor
+Retry-After and stop after four failed transport/service attempts. `SourceGenerationChanged`
+requires an explicit `refresh_source()` and new `want`; that clears published scenery without
+resetting quota. Ordinary `set_region()` also rejects old results by epoch. Cache hits spend no
+request quota. `VectorConfig::Public { offline: true, .. }` serves explicitly cached data without
+network, while still refusing entries that require online validation. Resident entries carry the
+same HTTP reuse deadline, so expired memory entries return to the worker for validation. `no-store` results are
+returned for immediate consumption and enter neither disk nor the resident map.
+
+`VectorConfig::Local { directory, region }` opens a read-only pack on the same worker, never
+constructing an HTTP client. Its `manifest.json` has `generation`, `attribution` and a `tiles`
+array of `{ "key": { "z":14, "x":4960, "y":6059 }, "sha256":"..." }`; files are derived as
+`14/4960/6059.pbf`. Paths/keys, body hashes, size limits and symlinks are validated. The pack
+manifest is at most 1 MiB /3,000 tiles. No automatic planet/PMTiles download occurs.
+
+Keep `vector::ATTRIBUTION` visible wherever public-source scenery is rendered. The checked-in
+KBOS fixture and MVT schema have source/license records in `NOTICE.md` and adjacent files.
+Vectors never change `WorldTerrain`, DEM data, runway contact, simulation revisions or recording
+compatibility. This commit supplies data, not water meshes, building extrusion or GPU uploads.
+See `docs/design/openfreemap-vectors.md` for protocol, quotas, memory accounting and limitations.
+
+Verified-length settlement currently relies on ureq's enabled default `gzip` feature:
+OpenFreeMap's gzip HTTP/1.1 responses provide Content-Length, while its identity responses may
+be chunked. Keep gzip enabled; unknown/chunked framing conservatively retains the full input
+reservation. Limits still apply to both compressed input and decompressed output. All split
+Cache-Control field lines are combined before freshness and storage policy are parsed.
+Generation and latest TileJSON validation is shared across misses for its HTTP freshness interval,
+capped at one hour and reset by explicit source rediscovery. Fresh metadata is not refetched per key.
+
+Recoverable feature issues do not blank a tile: UNKNOWN geometry, zero-area rings and valid
+non-polygon geometry in polygon-only layers are skipped and counted in `VectorTile.dropped_features`.
+Command/count, tag-index, required-field, overflow and resource-limit violations still fail the tile.
