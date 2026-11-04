@@ -338,3 +338,29 @@ fn split_cache_control_field_orders_keep_freshness_and_restrictions() {
     assert!(matches!(cache_control(&headers), Err(VectorError::Limit("Cache-Control header"))));
     assert!(cache_control(&HeaderMap::new()).unwrap().is_none());
 }
+#[test]
+fn a_gzip_body_is_charged_its_compressed_size_and_decoded() {
+    use flate2::{Compression, write::GzEncoder};
+    use std::io::Write;
+    let mut gzip = GzEncoder::new(Vec::new(), Compression::best());
+    gzip.write_all(FIXTURE).unwrap();
+    let wire = gzip.finish().unwrap();
+    assert!(wire.len() < FIXTURE.len());
+    let (body, received) = read_body(wire.as_slice(), Some("gzip"), MAX_PBF_BYTES).unwrap();
+    assert_eq!(body, FIXTURE);
+    assert_eq!(received, wire.len() as u64);
+
+    let (body, received) = read_body(FIXTURE, None, MAX_PBF_BYTES).unwrap();
+    assert_eq!((body.as_slice(), received), (FIXTURE, FIXTURE.len() as u64));
+    let (_, received) = read_body(FIXTURE, Some(" Identity "), MAX_PBF_BYTES).unwrap();
+    assert_eq!(received, FIXTURE.len() as u64);
+
+    assert!(matches!(read_body(FIXTURE, Some("br"), MAX_PBF_BYTES), Err(VectorError::Http(_))));
+    let mut bomb = GzEncoder::new(Vec::new(), Compression::best());
+    bomb.write_all(&vec![0; MAX_PBF_BYTES + 1]).unwrap();
+    let bomb = bomb.finish().unwrap();
+    assert!(matches!(
+        read_body(bomb.as_slice(), Some("gzip"), MAX_PBF_BYTES),
+        Err(VectorError::Limit("expanded HTTP body"))
+    ));
+}

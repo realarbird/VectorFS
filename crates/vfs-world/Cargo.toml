@@ -12,6 +12,7 @@ regex.workspace = true
 vfs-core.workspace = true
 log.workspace = true
 png.workspace = true
+flate2.workspace = true
 prost.workspace = true
 prost-derive.workspace = true
 serde.workspace = true
@@ -21,7 +22,6 @@ thiserror.workspace = true
 ureq.workspace = true
 
 [dev-dependencies]
-flate2.workspace = true
 vfs-sim = { workspace = true, features = ["golden-compat"] }
 
 [lints]

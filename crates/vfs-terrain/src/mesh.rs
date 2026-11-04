@@ -87,6 +87,11 @@ fn fine_edges(sources: &Sources) -> [bool; 4] {
     [3, 5, 1, 7].map(|k| sources[k].is_some_and(|zoom| Some(zoom) >= sources[CENTRE]))
 }
 
+/// Whether a mesh built from `built` stands on real elevation rather than the surface's fallback.
+pub fn has_elevation(built: &Sources) -> bool {
+    matches!(built[CENTRE], Some(Some(_)))
+}
+
 /// Whether a mesh built from `built` is out of date: any of the nine nodes it depends on has
 /// gained or lost elevation since.
 pub fn outdated(surface: &SurfaceSnapshot, key: TileKey, built: &Sources) -> bool {

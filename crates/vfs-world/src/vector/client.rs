@@ -57,10 +57,16 @@ impl Transport for Http {
         if !approved_url(&r.url) {
             return Err(VectorError::Invalid("unapproved request URL"));
         }
-        let mut req = self.0.get(&r.url).header(
-            "accept",
-            if r.metadata { "application/json" } else { "application/vnd.mapbox-vector-tile" },
-        );
+        // ureq's transparent gzip strips Content-Length and hides the compressed size, so the
+        // workspace builds it without gzip. This client asks for gzip and decodes it in read_body.
+        let mut req = self
+            .0
+            .get(&r.url)
+            .header(
+                "accept",
+                if r.metadata { "application/json" } else { "application/vnd.mapbox-vector-tile" },
+            )
+            .header("accept-encoding", "gzip");
         if let Some(v) = r.etag.as_deref().filter(|v| valid_validator(v)) {
             req = req.header("if-none-match", v);
         }
@@ -77,11 +83,12 @@ impl Transport for Http {
                 .map(str::to_owned)
         };
         let status = response.status().as_u16();
-        let wire_bytes = if response.headers().contains_key("transfer-encoding") {
+        let declared: Option<u64> = if response.headers().contains_key("transfer-encoding") {
             None
         } else {
             header("content-length").and_then(|v| v.parse().ok())
         };
+        let encoding = header("content-encoding");
         let etag = header("etag");
         let modified = header("last-modified");
         let control = cache_control(response.headers())?;
@@ -89,12 +96,12 @@ impl Transport for Http {
         let age = header("age").and_then(|v| v.parse().ok()).unwrap_or(0);
         let input = if r.metadata { MAX_METADATA_BYTES } else { MAX_INPUT_BYTES };
         let output = if r.metadata { MAX_METADATA_BYTES as usize } else { MAX_PBF_BYTES };
-        if wire_bytes.is_some_and(|n| n > input) {
+        if declared.is_some_and(|n| n > input) {
             return Err(VectorError::Limit("HTTP input"));
         }
         let reader = response.body_mut().with_config().limit(input).reader();
-        let body = expanded_read(reader, output)?;
-        Ok(Response { status, body, wire_bytes, etag, modified, control, retry_after, age })
+        let (body, received) = read_body(reader, encoding.as_deref(), output)?;
+        Ok(Response { status, body, wire_bytes: Some(received), etag, modified, control, retry_after, age })
     }
 }
 // Cache-Control is a list-valued field and may arrive as several field lines.
@@ -114,6 +121,33 @@ fn cache_control(headers: &ureq::http::HeaderMap) -> Result<Option<String>> {
         present = true;
     }
     Ok(present.then_some(combined))
+}
+/// Reads a whole response body that decodes to at most `max` bytes, returning it with the number
+/// of bytes that arrived. Only identity and gzip are accepted, since only gzip is asked for.
+pub(super) fn read_body(raw: impl Read, encoding: Option<&str>, max: usize) -> Result<(Vec<u8>, u64)> {
+    let mut counted = Counted { inner: raw, bytes: 0 };
+    let body = match encoding.map(str::trim).map(str::to_ascii_lowercase).as_deref() {
+        None | Some("identity") => expanded_read(&mut counted, max)?,
+        Some("gzip" | "x-gzip") => {
+            let body = expanded_read(flate2::read::MultiGzDecoder::new(&mut counted), max)?;
+            // The decoder can stop at the end of the last member; the charge covers every byte.
+            std::io::copy(&mut counted, &mut std::io::sink())?;
+            body
+        }
+        Some(_) => return Err(VectorError::Http("unsupported content encoding".into())),
+    };
+    Ok((body, counted.bytes))
+}
+struct Counted<R> {
+    inner: R,
+    bytes: u64,
+}
+impl<R: Read> Read for Counted<R> {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.inner.read(buffer)?;
+        self.bytes += n as u64;
+        Ok(n)
+    }
 }
 pub(super) fn expanded_read(reader: impl Read, max: usize) -> Result<Vec<u8>> {
     let mut b = Vec::new();
@@ -269,8 +303,8 @@ impl Client {
         let input = if r.metadata { MAX_METADATA_BYTES } else { MAX_INPUT_BYTES };
         let ticket = self.disk.reserve(region, key, input)?;
         let response = self.transport.get(&r)?;
-        // Only a successfully framed body with verified Content-Length earns a smaller charge;
-        // unknown/chunked framing and failed attempts retain the full reserved ceiling.
+        // A body received in full is charged the bytes counted on the wire. A transport without
+        // a count, and any failed attempt, keeps the full reserved ceiling.
         if let Some(n) = response.wire_bytes.filter(|n| *n <= input) {
             self.disk.settle(region, ticket, n)?;
         }
