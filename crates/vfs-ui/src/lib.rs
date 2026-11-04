@@ -11,9 +11,11 @@ pub mod credits;
 pub mod fonts;
 pub mod hangar_home;
 pub mod in_flight;
+mod layer;
 pub mod overlay;
 pub mod pause_menu;
 pub mod tokens;
+pub mod tooltip;
 pub mod world_map;
 
 pub use controls_calibration::{
@@ -28,4 +30,5 @@ pub use in_flight::{
 };
 pub use overlay::{UiEventAction, UiOverlay, UiScreen, capture_pause_menu_png, capture_ui_screen_png};
 pub use pause_menu::{FlightSummary, PauseAction, PauseMenu, PauseMenuLayout, SampleFlightSummary};
+pub use tooltip::{Tooltip, TooltipHandle};
 pub use world_map::{ChartLayer, InitialAircraftState, WorldMapAction, WorldMapLayout, WorldMapPlanner};

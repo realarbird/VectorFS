@@ -4,10 +4,12 @@
 //! The window flies the trainer from a three mile final over streamed terrain: Jackson Hole's
 //! runway 19, or wherever `--airport ICAO` and `--runway ID` say. Arrow keys fly the yoke, A and D
 //! the rudder, W and S the throttle, Q and E the trim, F steps the flaps and B holds the brakes.
-//! Space pauses, C steps the chase camera back and dragging orbits it. A controller works the same
-//! way as in the web build. Backquote shows the developer overlay, which has every control the web
+//! Space pauses, C steps the chase camera back and dragging orbits it. F1 puts you in the left seat,
+//! where dragging with the right button looks around, and F2 goes back outside. A controller works
+//! the same way as in the web build. Backquote shows the developer overlay, which has every control the web
 //! build had.
 
+mod cockpit;
 mod dev;
 mod flight;
 mod model;
@@ -300,10 +302,17 @@ const OVERLAY_SHOTS: [(&str, &[&str]); 2] = [
     ("overlay-flight", &["Flight", "Start", "Weather"]),
     ("overlay-controls", &["Autopilot", "Controls", "Recording", "Aircraft model"]),
 ];
+/// Views from the left seat `--capture-flight` saves: ahead, down at the panel, out the left side.
+const COCKPIT_SHOTS: [(&str, cockpit::Look); 3] = [
+    ("cockpit-ahead", cockpit::Look { yaw: 0.0, pitch: -0.05 }),
+    ("cockpit-panel", cockpit::Look { yaw: 0.12, pitch: -0.4 }),
+    ("cockpit-left", cockpit::Look { yaw: -1.3, pitch: -0.15 }),
+];
 
 /// Flies the window's approach offscreen for half a minute, hands off except for a power reduction
 /// after ten seconds, printing the readout every two seconds and saving a chase shot every ten.
-/// Then saves the last frame with the developer overlay open. Needs the network.
+/// Then saves the last frame with the developer overlay open, and from the left seat with the
+/// pointer on the throttle in the panel shot. Needs the network.
 fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
     const SETTLE_LIMIT: Duration = Duration::from_secs(60);
     const FLIGHT: Duration = Duration::from_secs(30);
@@ -326,8 +335,15 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
         let link = Arc::clone(&scenery.link);
         capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, link)));
     }
+    let layout = capture.renderer_mut().view_layout().clone();
+    let mut cockpit = cockpit::Cockpit::new(capture.gpu(), &layout)?.map(|(cockpit, pass)| {
+        capture.renderer_mut().add_pass(Box::new(pass));
+        cockpit
+    });
     let credits = vfs_ui::Credits::new(capture.gpu(), CAPTURE_FORMAT, credits(scenery.is_some()))?;
     capture.renderer_mut().add_overlay(Box::new(credits));
+    let (tooltip, pointer) = vfs_ui::Tooltip::new(capture.gpu(), CAPTURE_FORMAT)?;
+    capture.renderer_mut().add_overlay(Box::new(tooltip));
     let (mut dev, pass) = dev::DevOverlay::offscreen(
         capture.size(),
         capture.gpu(),
@@ -359,7 +375,7 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
         let s = &snapshot.sensors;
         world.update(Some([s.location.lat, s.location.lon, s.track * DEG, s.ground_speed]));
         if let Some(scenery) = &mut scenery {
-            scenery.update(s.location.lat, s.location.lon);
+            scenery.update(s.location);
         }
         // Shots should show the buildings, but a slow or missing tile server must not stop the run.
         let buildings_ready =
@@ -427,6 +443,31 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
         for _ in 0..3 {
             dev.run(None, &view, &mut mapping);
             pixels = capture.frame(&chase.inputs(&snapshot, 1.0 / 30.0))?;
+        }
+        save_png(&dir.join(format!("{name}.png")), capture.size(), &pixels)?;
+    }
+    let Some(cockpit) = &mut cockpit else {
+        println!("no cockpit shots: the cockpit model is not built");
+        return Ok(());
+    };
+    dev.open = false;
+    aircraft.set_visibility(cockpit::exterior_visibility(true));
+    let (width, height) = capture.size();
+    let size = (f64::from(width), f64::from(height));
+    for (name, look) in COCKPIT_SHOTS {
+        let pointed = look.pixel(cockpit::THROTTLE_KNOB, size).filter(|_| name == "cockpit-panel");
+        let label = pointed
+            .and_then(|at| cockpit.control_at(look, at, size, &joints))
+            .map(|control| control.label.clone());
+        if let (Some(at), Some(label)) = (pointed, &label) {
+            println!("{name}: the pointer at ({:.0}, {:.0}) is on: {label}", at.0, at.1);
+        }
+        pointer.show(label.as_deref(), pointed.unwrap_or_default());
+        // Exposure adapts to the darker cabin over a second or two.
+        let mut pixels = Vec::new();
+        for _ in 0..45 {
+            cockpit.update(capture.gpu(), &snapshot, &joints, 1.0 / 30.0, true);
+            pixels = capture.frame(&look.inputs(&snapshot, 1.0 / 30.0))?;
         }
         save_png(&dir.join(format!("{name}.png")), capture.size(), &pixels)?;
     }
@@ -544,6 +585,16 @@ struct Shell {
     /// Set until terrain under the start point has arrived; the simulation is held until then.
     waiting_for_terrain: bool,
     model: Option<ModelController>,
+    /// The cockpit model and its instruments; `None` when it is not built.
+    cockpit: Option<cockpit::Cockpit>,
+    /// Whether the view is from the left seat rather than the chase camera.
+    in_cockpit: bool,
+    look: cockpit::Look,
+    /// Set while the right button drags the cockpit view around.
+    looking: bool,
+    cursor: Option<(f64, f64)>,
+    /// Names the cockpit control under the pointer.
+    tooltip: Option<vfs_ui::TooltipHandle>,
     /// Why the built exterior is not drawn, shown in the overlay until a model is imported.
     model_missing: Option<String>,
     joints: JointValues,
@@ -581,10 +632,22 @@ impl Shell {
         self.model = Some(pass.controller());
         self.model_missing = missing;
         renderer.add_pass(Box::new(pass));
+        match cockpit::Cockpit::new(&gpu, renderer.view_layout()) {
+            Ok(Some((cockpit, pass))) => {
+                renderer.add_pass(Box::new(pass));
+                self.cockpit = Some(cockpit);
+            }
+            Ok(None) => {}
+            Err(error) => log::error!("no cockpit view: {error:#}"),
+        }
         let chosen = (world.airport.icao.as_str(), runway.as_str());
         let mut credits = vfs_ui::Credits::new(&gpu, presenter.format(), credits(self.scenery.is_some()))?;
         credits.set_scale_factor(window.scale_factor());
         renderer.add_overlay(Box::new(credits));
+        let (tooltip, handle) = vfs_ui::Tooltip::new(&gpu, presenter.format())?;
+        handle.set_scale_factor(window.scale_factor());
+        renderer.add_overlay(Box::new(tooltip));
+        self.tooltip = Some(handle);
         let (dev, pass) = dev::DevOverlay::new(&window, &gpu, presenter.format(), Weather::default(), chosen);
         renderer.add_overlay(Box::new(pass));
         self.dev = Some(dev);
@@ -689,6 +752,7 @@ impl Shell {
                     flight.set_held(!flight.held());
                 }
             }
+            Action::Camera if self.in_cockpit => self.in_cockpit = false,
             Action::Camera => self.chase.next_distance(),
             Action::Panel => log::info!("the instrument panel is not native yet"),
             Action::Flaps => {}
@@ -718,7 +782,7 @@ impl Shell {
         let s = &snapshot.sensors;
         world.update(Some([s.location.lat, s.location.lon, s.track * DEG, s.ground_speed]));
         if let Some(scenery) = &mut self.scenery {
-            scenery.update(s.location.lat, s.location.lon);
+            scenery.update(s.location);
         }
         let loading = self.opened.map_or(Duration::ZERO, |at| at.elapsed());
         if self.waiting_for_terrain && may_start(world, &snapshot, loading) {
@@ -736,6 +800,20 @@ impl Shell {
                 &mut self.wheels,
             );
             model.set_joints(self.joints.clone());
+            model.set_visibility(cockpit::exterior_visibility(self.in_cockpit));
+        }
+        if let Some(cockpit) = &mut self.cockpit {
+            cockpit.update(gpu, &snapshot, &self.joints, dt, self.in_cockpit);
+        }
+        if let Some(tooltip) = &self.tooltip {
+            let size = window.inner_size();
+            let over_overlay = self.dev.as_ref().is_some_and(dev::DevOverlay::wants_pointer);
+            let pointed = self.cursor.filter(|_| self.in_cockpit && !self.looking && !over_overlay);
+            let control = pointed.zip(self.cockpit.as_ref()).and_then(|(cursor, cockpit)| {
+                let size = (f64::from(size.width), f64::from(size.height));
+                cockpit.control_at(self.look, cursor, size, &self.joints)
+            });
+            tooltip.show(control.map(|control| control.label.as_str()), pointed.unwrap_or_default());
         }
         let status = if self.waiting_for_terrain {
             " - loading terrain"
@@ -771,7 +849,12 @@ impl Shell {
             }
             None => Vec::new(),
         };
-        presenter.render(gpu, renderer, &self.chase.inputs(&snapshot, dt as f32))?;
+        let camera = if self.in_cockpit {
+            self.look.inputs(&snapshot, dt as f32)
+        } else {
+            self.chase.inputs(&snapshot, dt as f32)
+        };
+        presenter.render(gpu, renderer, &camera)?;
         window.request_redraw();
         Ok(requests)
     }
@@ -800,11 +883,42 @@ impl ApplicationHandler for Shell {
                 }
             }
             WindowEvent::Focused(false) => self.input.release_all(),
-            WindowEvent::MouseInput { button: MouseButton::Left, state, .. } => {
+            WindowEvent::MouseInput { button, state, .. } => {
                 let over_overlay = self.dev.as_ref().is_some_and(dev::DevOverlay::wants_pointer);
-                self.chase.dragging = state == ElementState::Pressed && !over_overlay;
+                let pressed = state == ElementState::Pressed && !over_overlay;
+                match button {
+                    MouseButton::Left => self.chase.dragging = pressed && !self.in_cockpit,
+                    MouseButton::Right => self.looking = pressed && self.in_cockpit,
+                    _ => {}
+                }
             }
-            WindowEvent::CursorMoved { position, .. } => self.chase.cursor_moved(position.x, position.y),
+            WindowEvent::CursorMoved { position, .. } => {
+                if let (true, Some((x, y))) = (self.looking, self.cursor) {
+                    self.look.turn(position.x - x, position.y - y);
+                }
+                self.cursor = Some((position.x, position.y));
+                self.chase.cursor_moved(position.x, position.y);
+            }
+            WindowEvent::KeyboardInput {
+                event:
+                    KeyEvent {
+                        physical_key: PhysicalKey::Code(code @ (KeyCode::F1 | KeyCode::F2)),
+                        state: ElementState::Pressed,
+                        ..
+                    },
+                ..
+            } => {
+                if code == KeyCode::F2 {
+                    self.in_cockpit = false;
+                } else if self.cockpit.is_some() {
+                    self.in_cockpit = true;
+                    self.look = cockpit::Look::default();
+                } else {
+                    log::warn!("no cockpit view: the cockpit model is not built");
+                }
+                self.chase.dragging = false;
+                self.looking = false;
+            }
             WindowEvent::KeyboardInput {
                 event: KeyEvent { physical_key: PhysicalKey::Code(KeyCode::Backquote), state, repeat, .. },
                 ..

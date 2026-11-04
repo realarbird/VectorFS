@@ -1009,6 +1009,9 @@ def build_cabin_structure(
     # Cabin sidewalls, door frames, windshield A-pillars + center post, and overhead carry-through liner
     for side, tag in ((-1, "left"), (1, "right")):
         make_box(f"cabin_lower_sidewall_{tag}", (1.960, 0.560, 0.026), (0.120, -0.020, side * 0.548), mats["cabin_sidewall"], col)
+        # Door trim from the lower sidewall up to the side window sill (y = 0.52 m), stopping at the
+        # A-pillar foot, so nothing outside shows beside the panel.
+        make_box(f"cabin_upper_sidewall_{tag}", (1.830, 0.260, 0.026), (0.055, 0.390, side * 0.548), mats["cabin_sidewall"], col)
         make_box(f"cabin_armrest_{tag}", (0.520, 0.036, 0.054), (0.060, 0.110, side * 0.515), mats["seat_bolster"], col)
         make_tube(
             f"windshield_apillar_{tag}",

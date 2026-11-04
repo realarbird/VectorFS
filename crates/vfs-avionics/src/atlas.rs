@@ -42,6 +42,43 @@ use crate::steam_gauges::{SteamGaugeKind, draw_steam_gauge};
 /// Width and height of the 3D cockpit instrument & display atlas texture in pixels.
 pub const COCKPIT_ATLAS_SIZE: u32 = 2048;
 
+/// Mip levels of the cockpit atlas. A level 4 texel covers 16 px, and every instrument rectangle
+/// edge in the layout is a multiple of 16 px, so no mip texel mixes two instruments.
+pub const COCKPIT_ATLAS_MIPS: u32 = 5;
+
+/// Halves one atlas level into the next, averaging the four parent texels in linear light: the
+/// atlas holds sRGB-encoded colour in an `Rgba8Unorm` texture that vello can write as storage.
+const DOWNSAMPLE_WGSL: &str = r#"
+@group(0) @binding(0) var parent: texture_2d<f32>;
+
+@vertex
+fn vs_main(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
+    let x = f32(i32(index & 1u) * 4 - 1);
+    let y = f32(i32(index & 2u) * 2 - 1);
+    return vec4f(x, y, 0.0, 1.0);
+}
+
+fn to_linear(c: vec3f) -> vec3f {
+    return select(pow((c + 0.055) / 1.055, vec3f(2.4)), c / 12.92, c <= vec3f(0.04045));
+}
+
+fn to_srgb(c: vec3f) -> vec3f {
+    return select(1.055 * pow(c, vec3f(1.0 / 2.4)) - 0.055, c * 12.92, c <= vec3f(0.0031308));
+}
+
+@fragment
+fn fs_main(@builtin(position) position: vec4f) -> @location(0) vec4f {
+    let base = vec2i(position.xy) * 2;
+    var sum = vec4f(0.0);
+    for (var i = 0; i < 4; i++) {
+        let texel = textureLoad(parent, base + vec2i(i & 1, i >> 1), 0);
+        sum += vec4f(to_linear(texel.rgb), texel.a);
+    }
+    let mean = sum * 0.25;
+    return vec4f(to_srgb(mean.rgb), mean.a);
+}
+"#;
+
 /// Pixel width and height allocated to each `3.125-in` (`79.375 mm`) six-pack / CDI / tach gauge.
 pub const GAUGE_3125_ATLAS_PX: u32 = 480;
 
@@ -178,7 +215,13 @@ pub struct CockpitAvionicsAtlas {
     scene: Scene,
     fonts: AvionicsFonts,
     texture: wgpu::Texture,
+    /// Every mip level, for sampling.
     view: wgpu::TextureView,
+    /// One view per mip level: vello writes level 0, and each later level is a render target.
+    levels: Vec<wgpu::TextureView>,
+    downsample: wgpu::RenderPipeline,
+    /// The bind group reading level `i`, for rendering level `i + 1`.
+    parents: Vec<wgpu::BindGroup>,
     pub readings: InstrumentReadings,
     pub avionics: AvionicsState,
     pub airports: Vec<NavAirport>,
@@ -203,16 +246,28 @@ impl CockpitAvionicsAtlas {
                 height: COCKPIT_ATLAS_SIZE,
                 depth_or_array_layers: 1,
             },
-            mip_level_count: 1,
+            mip_level_count: COCKPIT_ATLAS_MIPS,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: wgpu::TextureFormat::Rgba8Unorm,
             usage: wgpu::TextureUsages::STORAGE_BINDING
                 | wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::RENDER_ATTACHMENT
                 | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         });
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let levels: Vec<_> = (0..COCKPIT_ATLAS_MIPS)
+            .map(|level| {
+                texture.create_view(&wgpu::TextureViewDescriptor {
+                    label: Some("vfs-avionics cockpit atlas level"),
+                    base_mip_level: level,
+                    mip_level_count: Some(1),
+                    ..Default::default()
+                })
+            })
+            .collect();
+        let (downsample, parents) = downsample_pipeline(gpu, &levels);
 
         Ok(Self {
             vello,
@@ -220,6 +275,9 @@ impl CockpitAvionicsAtlas {
             fonts: AvionicsFonts::new(),
             texture,
             view,
+            levels,
+            downsample,
+            parents,
             readings: InstrumentReadings::default(),
             avionics: AvionicsState::default(),
             airports: default_teton_airports(),
@@ -276,7 +334,7 @@ impl CockpitAvionicsAtlas {
                 &gpu.device,
                 &gpu.queue,
                 &self.scene,
-                &self.view,
+                &self.levels[0],
                 &RenderParams {
                     base_color: palette::ATLAS_BG,
                     width: COCKPIT_ATLAS_SIZE,
@@ -285,6 +343,7 @@ impl CockpitAvionicsAtlas {
                 },
             )
             .context("vello render_to_texture failed for cockpit atlas")?;
+        self.render_mips(gpu);
         self.last_rendered = Some(RenderedAtlasState {
             readings: self.readings.clone(),
             avionics: self.avionics.clone(),
@@ -293,6 +352,35 @@ impl CockpitAvionicsAtlas {
         });
         self.redraw_count += 1;
         Ok(true)
+    }
+
+    /// Rebuilds every level below the first from the one above it.
+    fn render_mips(&self, gpu: &Gpu) {
+        let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("vfs-avionics cockpit atlas mips"),
+        });
+        for (target, parent) in self.levels[1..].iter().zip(&self.parents) {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("vfs-avionics cockpit atlas mip"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: target,
+                    resolve_target: None,
+                    depth_slice: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_pipeline(&self.downsample);
+            pass.set_bind_group(0, parent, &[]);
+            pass.draw(0..3, 0..1);
+        }
+        gpu.queue.submit([encoder.finish()]);
     }
 
     /// Updates `self.readings` to `readings` and renders the atlas if changed, returning `Ok(true)`
@@ -317,6 +405,71 @@ impl CockpitAvionicsAtlas {
         }
         self.render_if_changed(gpu)
     }
+}
+
+/// The pipeline that renders each atlas level from the one above, and a bind group per parent.
+fn downsample_pipeline(
+    gpu: &Gpu,
+    levels: &[wgpu::TextureView],
+) -> (wgpu::RenderPipeline, Vec<wgpu::BindGroup>) {
+    let device = &gpu.device;
+    let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("vfs-avionics atlas downsample"),
+        entries: &[wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Texture {
+                sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                view_dimension: wgpu::TextureViewDimension::D2,
+                multisampled: false,
+            },
+            count: None,
+        }],
+    });
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("vfs-avionics atlas downsample"),
+        source: wgpu::ShaderSource::Wgsl(DOWNSAMPLE_WGSL.into()),
+    });
+    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("vfs-avionics atlas downsample"),
+        bind_group_layouts: &[Some(&layout)],
+        immediate_size: 0,
+    });
+    let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("vfs-avionics atlas downsample"),
+        layout: Some(&pipeline_layout),
+        vertex: wgpu::VertexState {
+            module: &shader,
+            entry_point: Some("vs_main"),
+            compilation_options: Default::default(),
+            buffers: &[],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: &shader,
+            entry_point: Some("fs_main"),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::TextureFormat::Rgba8Unorm.into())],
+        }),
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: None,
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    });
+    let parents = levels[..levels.len() - 1]
+        .iter()
+        .map(|parent| {
+            device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("vfs-avionics atlas downsample parent"),
+                layout: &layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(parent),
+                }],
+            })
+        })
+        .collect();
+    (pipeline, parents)
 }
 
 /// Renders an arbitrary `vello::Scene` of `width x height` to an offscreen RGBA8 buffer and saves a PNG.
@@ -415,4 +568,117 @@ pub fn render_scene_to_png(
     png_encoder.set_source_srgb(png::SrgbRenderingIntent::Perceptual);
     png_encoder.write_header()?.write_image_data(&pixels)?;
     Ok(pixels)
+}
+
+#[cfg(test)]
+mod mip_tests {
+    use super::*;
+    use vfs_render::Capture;
+
+    #[test]
+    fn every_instrument_edge_lies_on_the_coarsest_mip_texel_grid() {
+        let texel = f64::from(1_u32 << (COCKPIT_ATLAS_MIPS - 1));
+        let rects = cockpit_panel_uv_rects();
+        assert_eq!(rects.len(), 19);
+        for (name, rect) in rects {
+            for edge in rect {
+                let px = f64::from(edge) * f64::from(COCKPIT_ATLAS_SIZE);
+                assert!((px / texel - (px / texel).round()).abs() < 1e-3, "{name} edge at {px} px");
+            }
+        }
+    }
+
+    fn read_level(gpu: &Gpu, texture: &wgpu::Texture, level: u32) -> (u32, Vec<u8>) {
+        let size = COCKPIT_ATLAS_SIZE >> level;
+        let row = (size * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+        let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("atlas level readback"),
+            size: u64::from(row * size),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        encoder.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo {
+                texture,
+                mip_level: level,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(row),
+                    rows_per_image: Some(size),
+                },
+            },
+            wgpu::Extent3d { width: size, height: size, depth_or_array_layers: 1 },
+        );
+        gpu.queue.submit([encoder.finish()]);
+        buffer.slice(..).map_async(wgpu::MapMode::Read, |_| {});
+        gpu.device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+        let pixels = buffer
+            .slice(..)
+            .get_mapped_range()
+            .unwrap()
+            .chunks(row as usize)
+            .flat_map(|padded| padded[..(size * 4) as usize].to_vec())
+            .collect();
+        (size, pixels)
+    }
+
+    fn linear(c: u8) -> f64 {
+        let c = f64::from(c) / 255.0;
+        if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+    }
+
+    fn encoded(c: f64) -> f64 {
+        255.0 * if c <= 0.003_130_8 { c * 12.92 } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 }
+    }
+
+    #[test]
+    fn each_mip_level_is_the_linear_light_mean_of_the_one_above() {
+        let Ok(capture) = Capture::new(64, 64) else {
+            eprintln!("Skipping atlas mip test: no GPU adapter");
+            return;
+        };
+        let gpu = capture.gpu();
+        if gpu.is_software_adapter() {
+            eprintln!("Skipping atlas mip test on software adapter ({})", capture.adapter());
+            return;
+        }
+        let mut atlas = CockpitAvionicsAtlas::new(gpu).unwrap();
+        let mut readings = InstrumentReadings::default();
+        readings.ias_knots = 95.0;
+        readings.indicated_altitude_ft = 6_450.0;
+        assert!(atlas.render_readings(gpu, &readings).unwrap());
+        assert_eq!(atlas.view().texture().mip_level_count(), COCKPIT_ATLAS_MIPS);
+        let (mut size, mut parent) = read_level(gpu, atlas.texture(), 0);
+        for level in 1..COCKPIT_ATLAS_MIPS {
+            let (child_size, child) = read_level(gpu, atlas.texture(), level);
+            assert_eq!(child_size * 2, size);
+            let mut worst = 0.0_f64;
+            let mut varied = 0;
+            for y in 0..child_size {
+                for x in 0..child_size {
+                    let texel = |dx: u32, dy: u32, c: usize| {
+                        parent[(((2 * y + dy) * size + 2 * x + dx) * 4) as usize + c]
+                    };
+                    for c in 0..3 {
+                        let corners = [texel(0, 0, c), texel(1, 0, c), texel(0, 1, c), texel(1, 1, c)];
+                        if corners.iter().any(|&v| v != corners[0]) {
+                            varied += 1;
+                        }
+                        let mean = encoded(corners.iter().map(|&v| linear(v)).sum::<f64>() / 4.0);
+                        let got = f64::from(child[((y * child_size + x) * 4) as usize + c]);
+                        worst = worst.max((got - mean).abs());
+                    }
+                }
+            }
+            assert!(varied > 1_000, "level {level} has too little detail to check ({varied})");
+            assert!(worst <= 1.5, "level {level} differs from the linear-light mean by {worst}");
+            (size, parent) = (child_size, child);
+        }
+    }
 }

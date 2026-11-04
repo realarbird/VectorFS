@@ -9,7 +9,7 @@ pub mod state;
 pub mod steam_gauges;
 
 pub use atlas::{
-    COCKPIT_ATLAS_SIZE, CockpitAvionicsAtlas, GAUGE_225_ATLAS_PX, GAUGE_3125_ATLAS_PX,
+    COCKPIT_ATLAS_MIPS, COCKPIT_ATLAS_SIZE, CockpitAvionicsAtlas, GAUGE_225_ATLAS_PX, GAUGE_3125_ATLAS_PX,
     build_cockpit_atlas_scene, build_detached_panel_scene, cockpit_mesh_uv_rect, cockpit_panel_uv_rects,
     display_atlas_rect, gauge_atlas_rect, render_scene_to_png,
 };

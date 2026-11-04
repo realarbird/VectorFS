@@ -4,6 +4,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use anyhow::Result;
+use vfs_core::geodesy::{Geodetic, to_ecef};
+use vfs_render::glam::DVec3;
 use vfs_scenery::SceneryLink;
 use vfs_world::WorldTerrain;
 use vfs_world::airports::Airport;
@@ -18,15 +20,7 @@ pub struct Scenery {
     region: VectorRegion,
     /// The last error handing tiles to the mesher, so it is logged once rather than every frame.
     refused: Option<String>,
-    /// Tiles further from the aircraft than this, in tile widths, are not drawn. It shrinks while
-    /// the buildings pass reports its GPU budget full, so the nearest buildings are the ones kept.
-    radius: f32,
 }
-
-/// Enough to draw every tile of the nine by nine region from its centre.
-const FULL_RADIUS: f32 = 6.0;
-/// The aircraft's tile and its eight neighbours are always drawn.
-const LEAST_RADIUS: f32 = 1.5;
 
 impl Scenery {
     /// The buildings around `airport`, or `None` when `VFS_CACHE` is unset: OpenFreeMap tiles are
@@ -39,31 +33,24 @@ impl Scenery {
         let region = region(airport)?;
         let stream = VectorStream::new(VectorConfig::public(cache, region.clone())?)?;
         log::info!("buildings: {}", vfs_world::vector::ATTRIBUTION);
-        Ok(Some(Self {
-            stream,
-            link: SceneryLink::new(terrain)?,
-            region,
-            refused: None,
-            radius: FULL_RADIUS,
-        }))
+        Ok(Some(Self { stream, link: SceneryLink::new(terrain)?, region, refused: None }))
     }
 
     /// Moves the region to `airport`. The old region's buildings go at once.
     pub fn set_airport(&mut self, airport: &Airport) -> Result<()> {
         self.region = region(airport)?;
         self.stream.set_region(self.region.clone());
-        self.radius = FULL_RADIUS;
         self.link.want([])?;
         Ok(())
     }
 
-    /// Asks for the region's tiles nearest the aircraft (latitude and longitude, radians) first,
-    /// and hands the mesher every tile that has arrived within the drawn radius.
-    pub fn update(&mut self, lat: f64, lon: f64) {
-        let radius = shrunk(self.radius, self.link.status().gpu_error.as_deref());
-        if radius < self.radius {
-            log::info!("buildings: GPU budget full; drawing tiles within {radius} of the aircraft");
-            self.radius = radius;
+    /// Asks for the region's tiles nearest the aircraft first, and hands the mesher every tile that
+    /// has arrived. The mesher builds nearest the aircraft first, and when its GPU budget is full the
+    /// buildings pass drops the farthest tiles to make room for nearer ones.
+    pub fn update(&mut self, aircraft: Geodetic) {
+        let Geodetic { lat, lon, altitude } = aircraft;
+        if let Err(error) = self.link.set_focus(DVec3::from(to_ecef(lat, lon, altitude))) {
+            log::warn!("buildings: {error}");
         }
         let keys = self.region.keys();
         let here = TileKey::at(lat, lon, VECTOR_ZOOM).ok();
@@ -73,11 +60,7 @@ impl Scenery {
                 log::warn!("vector tile {}/{}/{}: {error}", arrival.key.z, arrival.key.x, arrival.key.y);
             }
         }
-        let tiles: Vec<_> = keys
-            .iter()
-            .filter(|&&key| here.is_none_or(|here| tiles_apart(here, key) <= self.radius))
-            .filter_map(|&key| self.stream.tile(key))
-            .collect();
+        let tiles: Vec<_> = keys.iter().filter_map(|&key| self.stream.tile(key)).collect();
         match self.link.want(tiles) {
             Ok(()) => self.refused = None,
             Err(error) => {
@@ -100,6 +83,9 @@ impl Scenery {
             built.gpu_tiles,
             built.gpu_bytes as f64 / f64::from(1 << 20),
         );
+        if built.deferred_tiles > 0 {
+            line += &format!(", {} farther ones waiting for room", built.deferred_tiles);
+        }
         if let Some(error) = stream.last_error.or(built.cpu_error).or(built.gpu_error) {
             line += &format!(". {error}");
         }
@@ -110,16 +96,6 @@ impl Scenery {
     pub fn settled(&self) -> bool {
         let stream = self.stream.status();
         stream.queued == 0 && !stream.in_flight && self.link.status().pending == 0
-    }
-}
-
-/// The drawn radius after the buildings pass reports `gpu_error`. The pass reports a full budget
-/// afresh only after the wanted set changes, so each report shrinks the radius once.
-fn shrunk(radius: f32, gpu_error: Option<&str>) -> f32 {
-    if gpu_error.is_some_and(|error| error.contains("budget")) {
-        (radius - 1.0).max(LEAST_RADIUS)
-    } else {
-        radius
     }
 }
 
@@ -148,20 +124,5 @@ mod tests {
         assert_eq!(tiles_apart(key(0, 10), key(0, 10)), 0.0);
         assert_eq!(tiles_apart(key(0, 10), key(last, 10)), 1.0);
         assert_eq!(tiles_apart(key(3, 10), key(0, 14)), 5.0);
-    }
-
-    #[test]
-    fn a_full_gpu_budget_shrinks_the_drawn_radius_to_the_aircraft_and_its_neighbours() {
-        let full = Some("Scenery GPU budget exceeded; reduce the wanted tile set");
-        assert_eq!(shrunk(FULL_RADIUS, None), FULL_RADIUS);
-        assert_eq!(shrunk(FULL_RADIUS, Some("invalid building geometry: vector tile key")), FULL_RADIUS);
-        assert_eq!(shrunk(FULL_RADIUS, full), FULL_RADIUS - 1.0);
-        let mut radius = FULL_RADIUS;
-        for _ in 0..10 {
-            radius = shrunk(radius, full);
-        }
-        assert_eq!(radius, LEAST_RADIUS);
-        let corner = TileKey { z: VECTOR_ZOOM, x: 11, y: 11 };
-        assert!(tiles_apart(TileKey { z: VECTOR_ZOOM, x: 10, y: 10 }, corner) <= LEAST_RADIUS);
     }
 }

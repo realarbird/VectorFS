@@ -1,13 +1,13 @@
 //! Data credits drawn over the world at all times, as the imagery and map data terms require.
 
-use anyhow::{Context, Result};
+use anyhow::Result;
+use vello::Scene;
 use vello::kurbo::{Affine, Rect, RoundedRect};
 use vello::peniko::Fill;
-use vello::{AaConfig, AaSupport, RenderParams, Renderer as VelloRenderer, RendererOptions, Scene};
 use vfs_render::{Gpu, OverlayPass};
 
 use crate::fonts::{TextSpec, UiFonts, draw_layout};
-use crate::overlay::{composite_pipeline, create_composite_bind_group, create_vello_target};
+use crate::layer::Layer;
 use crate::tokens;
 
 /// One small block of credit lines in the bottom-left corner, independent of every other screen.
@@ -17,45 +17,19 @@ pub struct Credits {
     scale: f64,
     fonts: UiFonts,
     scene: Scene,
-    vello: VelloRenderer,
-    size: (u32, u32),
+    layer: Layer,
     dirty: bool,
-    texture: wgpu::Texture,
-    view: wgpu::TextureView,
-    params: wgpu::Buffer,
-    layout: wgpu::BindGroupLayout,
-    bind_group: wgpu::BindGroup,
-    pipeline: wgpu::RenderPipeline,
 }
 
 impl Credits {
     pub fn new(gpu: &Gpu, output_format: wgpu::TextureFormat, lines: Vec<String>) -> Result<Self> {
-        let vello = VelloRenderer::new(
-            &gpu.device,
-            RendererOptions {
-                use_cpu: false,
-                antialiasing_support: AaSupport::area_only(),
-                ..Default::default()
-            },
-        )
-        .context("failed to initialize vello for the credits")?;
-        let (texture, view) = create_vello_target(&gpu.device, 1, 1);
-        let (params, layout, pipeline) = composite_pipeline(gpu, output_format);
-        let bind_group = create_composite_bind_group(&gpu.device, &layout, &params, &view);
         Ok(Self {
             lines,
             scale: 1.0,
             fonts: UiFonts::new(),
             scene: Scene::new(),
-            vello,
-            size: (1, 1),
+            layer: Layer::new(gpu, output_format, "credits")?,
             dirty: true,
-            texture,
-            view,
-            params,
-            layout,
-            bind_group,
-            pipeline,
         })
     }
 
@@ -125,45 +99,16 @@ impl OverlayPass for Credits {
         if self.lines.is_empty() || size.0 == 0 || size.1 == 0 {
             return;
         }
-        if self.size != size {
-            self.size = size;
-            (self.texture, self.view) = create_vello_target(&gpu.device, size.0, size.1);
-            self.bind_group =
-                create_composite_bind_group(&gpu.device, &self.layout, &self.params, &self.view);
-            self.dirty = true;
-        }
+        self.dirty |= self.layer.resize(gpu, size);
         if self.dirty {
             Self::build_scene(&mut self.scene, &mut self.fonts, &self.lines, self.scale, size);
-            let params = RenderParams {
-                base_color: tokens::TRANSPARENT,
-                width: size.0,
-                height: size.1,
-                antialiasing_method: AaConfig::Area,
-            };
-            if let Err(error) =
-                self.vello.render_to_texture(&gpu.device, &gpu.queue, &self.scene, &self.view, &params)
-            {
-                log::error!("credits did not render: {error:#}");
+            if let Err(error) = self.layer.render(gpu, &self.scene) {
+                log::error!("{error:#}");
                 return;
             }
             self.dirty = false;
         }
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("vfs-ui credits"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: target,
-                resolve_target: None,
-                depth_slice: None,
-                ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store },
-            })],
-            depth_stencil_attachment: None,
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
-        pass.set_pipeline(&self.pipeline);
-        pass.set_bind_group(0, &self.bind_group, &[]);
-        pass.draw(0..3, 0..1);
+        self.layer.composite(encoder, target);
     }
 }
 
