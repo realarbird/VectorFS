@@ -33,8 +33,10 @@ fn legacy_trainer_factory_bytes_and_recording_hashes_are_unchanged() {
         serde_json::from_slice(LEGACY_AIRCRAFT).unwrap();
     assert_eq!(
         definition_hash(&decoded_aircraft).unwrap(),
-        identity["roundtripAircraftDigest"].as_str().unwrap()
+        identity["aircraftDigest"].as_str().unwrap(),
+        "an aircraft read from JSON has the factory digest"
     );
+    assert_eq!(decoded_aircraft, aircraft);
     let bytes = original_bytes();
     assert_eq!(bytes.len() as u64, identity["recordingBytes"].as_u64().unwrap());
     let record = Recording::from_bytes(&bytes, &aircraft).unwrap();
