@@ -7,3 +7,9 @@ pub static TRAINER: LazyLock<AircraftDefinition> = LazyLock::new(|| {
 pub fn trainer() -> AircraftDefinition {
     TRAINER.clone()
 }
+/// Opt-in Stage A installation; the legacy factory and its digest remain unchanged.
+pub fn trainer_with_systems() -> AircraftDefinition {
+    let mut aircraft = trainer();
+    aircraft.systems = Some(crate::systems::trainer_definition());
+    aircraft
+}

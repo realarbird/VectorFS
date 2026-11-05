@@ -88,13 +88,9 @@ fn v2_cannot_accept_systems_through_any_new_payload() {
             3 => body.events[0].controls.systems = Some(commands),
             _ => unreachable!(),
         }
-        let result = Recording::new(
-            &aircraft,
-            from_bits(&record.header.utc_bits).unwrap(),
-            record.header.seed,
-            record.header.ticks,
-            body,
-        );
+        let mut injected = record.clone();
+        injected.body = body;
+        let result = injected.validate(&aircraft);
         assert!(matches!(result, Err(SimError::InvalidRecording("systems payloads require recording v3"))));
     }
 }

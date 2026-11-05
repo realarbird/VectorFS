@@ -125,8 +125,24 @@ impl SimulationEngine {
         initial: &InitialCondition,
         aircraft: AircraftDefinition,
     ) -> Result<Self, SimError> {
-        let trimmed = trim_aircraft(&aircraft, &environment, initial)?;
-        Self::from_state(environment, trimmed.state, trimmed.controls, aircraft)
+        Self::new_with_systems(environment, initial, aircraft, Default::default())
+    }
+    pub fn new_with_systems(
+        environment: EnvironmentSnapshot,
+        initial: &InitialCondition,
+        aircraft: AircraftDefinition,
+        condition: vfs_core::systems::SystemsInitialCondition,
+    ) -> Result<Self, SimError> {
+        let (state, controls) = match condition {
+            vfs_core::systems::SystemsInitialCondition::Running => {
+                let trimmed = trim_aircraft(&aircraft, &environment, initial)?;
+                (trimmed.state, trimmed.controls)
+            }
+            vfs_core::systems::SystemsInitialCondition::ColdAndDark => {
+                crate::trim::create_state_with_systems(&aircraft, &environment, initial, 0.0, condition)?
+            }
+        };
+        Self::from_state(environment, state, controls, aircraft)
     }
     pub fn from_state(
         mut environment: EnvironmentSnapshot,
@@ -136,6 +152,7 @@ impl SimulationEngine {
     ) -> Result<Self, SimError> {
         checked_state(&state, &aircraft)?;
         let controls = checked_controls(&controls)?;
+        crate::systems::checked_pair(&state, &controls, &aircraft)?;
         checked_weather(&environment.weather)?;
         if !environment.utc.is_finite() {
             return Err(SimError::InvalidInput("UTC"));
@@ -180,6 +197,7 @@ impl SimulationEngine {
     pub fn reset(&mut self, state: SimulationState, controls: Controls) -> Result<(), SimError> {
         checked_state(&state, &self.aircraft)?;
         let controls = checked_controls(&controls)?;
+        crate::systems::checked_pair(&state, &controls, &self.aircraft)?;
         self.initial_utc = self.environment.utc;
         self.initial_seed = self.environment.turbulence_seed;
         self.initial_aircraft_digest = crate::recording::definition_hash(&self.aircraft)?;
@@ -200,7 +218,9 @@ impl SimulationEngine {
         Ok(())
     }
     pub fn set_controls(&mut self, controls: Controls) -> Result<(), SimError> {
-        self.controls = checked_controls(&controls)?;
+        let controls = checked_controls(&controls)?;
+        crate::systems::checked_pair(&self.state, &controls, &self.aircraft)?;
+        self.controls = controls;
         Ok(())
     }
     pub fn ticks(&self) -> u32 {
@@ -208,6 +228,12 @@ impl SimulationEngine {
     }
     pub fn recording_issue(&self) -> Option<UnavailableTerrain> {
         guard(&self.capture).unavailable.clone()
+    }
+    fn checked_fault_inputs(&self) -> Result<(), SimError> {
+        if self.state.systems.as_ref().map(|s| s.faults) != self.initial.systems.as_ref().map(|s| s.faults) {
+            return Err(SimError::InvalidInput("fault changes require reset and a new capture"));
+        }
+        Ok(())
     }
     pub fn snapshot(&self) -> Result<SimulationSnapshot, SimError> {
         self.snapshot_with_cost(0.0)
@@ -231,7 +257,7 @@ impl SimulationEngine {
             sequence: self.sequence,
             step_cost,
             context: None,
-            systems: None,
+            systems: crate::systems::frame(&self.state, &controls, &self.environment, &self.aircraft)?,
         })
     }
     fn contact_possible(&self) -> bool {
@@ -272,7 +298,10 @@ impl SimulationEngine {
                 self.pause_reason = Some(PauseReason::TerrainUnavailable { tile_key: sample.tile_key });
                 return self.snapshot();
             }
+            self.checked_fault_inputs()?;
             let controls = checked_controls(&self.controls)?;
+            checked_state(&self.state, &self.aircraft)?;
+            crate::systems::checked_pair(&self.state, &controls, &self.aircraft)?;
             checked_weather(&self.environment.weather)?;
             let mut command = checked_autopilot(&self.ap)?;
             let before = read_sensors(&self.state, &controls, &self.environment, &self.aircraft)?;
@@ -329,6 +358,7 @@ impl SimulationEngine {
                 "UTC, seed or aircraft changed during capture; start a new recording",
             ));
         }
+        self.checked_fault_inputs()?;
         // Include the final diagnostic lookups in the captured surface set.
         self.snapshot()?;
         let log = guard(&self.capture);

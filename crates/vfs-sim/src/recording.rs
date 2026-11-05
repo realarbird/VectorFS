@@ -7,6 +7,7 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
 pub const PHYSICS_MODEL_ID: &str = "vectorfs-native-m1-rk4-bristle-v1";
+pub const SYSTEMS_PHYSICS_MODEL_ID: &str = crate::systems::MODEL_ID;
 pub const MAX_TICKS: u32 = 120 * 3600;
 const MAX_BODY: usize = 64 * 1024 * 1024;
 const MAX_HEADER: usize = 16 * 1024;
@@ -127,8 +128,13 @@ impl Recording {
         encode(&serde_json::to_value(&body)?, &mut bytes)?;
         let recording = Self {
             header: RecordingHeader {
-                version: 2,
-                physics_model: PHYSICS_MODEL_ID.to_owned(),
+                version: if aircraft.systems.is_some() { 3 } else { 2 },
+                physics_model: if aircraft.systems.is_some() {
+                    SYSTEMS_PHYSICS_MODEL_ID
+                } else {
+                    PHYSICS_MODEL_ID
+                }
+                .to_owned(),
                 tick_rate: 120,
                 physics_dt_bits: bits(PHYSICS_DT),
                 aircraft_digest: definition_hash(aircraft)?,
@@ -155,8 +161,16 @@ impl Recording {
         {
             return Err(SimError::InvalidRecording("systems payloads require recording v3"));
         }
-        if h.physics_model != PHYSICS_MODEL_ID
-            || h.version != 2
+        let compatible = match h.version {
+            2 => h.physics_model == PHYSICS_MODEL_ID && aircraft.systems.is_none(),
+            3 => {
+                h.physics_model == SYSTEMS_PHYSICS_MODEL_ID
+                    && aircraft.systems.is_some()
+                    && self.body.initial.systems.is_some()
+            }
+            _ => false,
+        };
+        if !compatible
             || h.tick_rate != 120
             || from_bits(&h.physics_dt_bits)?.to_bits() != PHYSICS_DT.to_bits()
             || h.ticks > MAX_TICKS
@@ -169,6 +183,7 @@ impl Recording {
         from_bits(&h.utc_bits)?;
         checked_state(&self.body.initial, aircraft)?;
         checked_controls(&self.body.initial_controls)?;
+        crate::systems::checked_pair(&self.body.initial, &self.body.initial_controls, aircraft)?;
         checked_weather(&self.body.initial_weather)?;
         checked_autopilot(&self.body.initial_autopilot)?;
         if self.body.terrain.is_empty() || self.body.terrain.len() > 65536 {
@@ -206,6 +221,7 @@ impl Recording {
                 return Err(SimError::InvalidRecording("invalid event order"));
             }
             checked_controls(&event.controls)?;
+            crate::systems::checked_pair(&self.body.initial, &event.controls, aircraft)?;
             checked_weather(&event.weather)?;
             checked_autopilot(&event.autopilot)?;
             last_tick = Some(event.tick);
