@@ -1,5 +1,8 @@
 //! Explicit V8 polynomial contractions from the pinned arm64 Node oracle.
-//! Each mul_add specifies one rounding on every supported CPU; fast-math remains disabled.
+//! Each multiply-add rounds once, through the pinned `libm::fma`, on every supported CPU and
+//! toolchain; fast-math remains disabled. `f64::mul_add` would call the platform C runtime's
+//! `fma` on x86_64 without the FMA target feature, and mingw-w64's is not correctly rounded:
+//! a third of random operands come out one ULP off on x86_64-pc-windows-gnu.
 //! The original non-contracted fdlibm entry points remain available for independent checks.
 //!
 //! Pow deliberately retains portable correctly rounded double-double arithmetic. Pinned Node
@@ -18,6 +21,18 @@
 // Permission to use, copy, modify, and distribute this software is freely granted,
 // provided that this notice is preserved.
 // V8 modifications Copyright 2016 the V8 project authors.
+/// One correctly rounded multiply-add, the same bits on every platform.
+trait Fused {
+    fn fma(self, b: f64, c: f64) -> f64;
+}
+
+impl Fused for f64 {
+    #[inline]
+    fn fma(self, b: f64, c: f64) -> f64 {
+        libm::fma(self, b, c)
+    }
+}
+
 pub use super::{
     acos, asin, ceil, exp, expm1, fabs, floor, log, log1p, pow, round, scalbn, sqrt, tanh, trunc,
 };
@@ -30,13 +45,13 @@ fn k_sin(x: f64, y: f64, iy: i32) -> f64 {
     const S6: f64 = 1.58969099521155010221e-10;
     let z = x * x;
     let v = z * x;
-    let r = z.mul_add(z.mul_add(z.mul_add(z.mul_add(S6, S5), S4), S3), S2);
+    let r = z.fma(z.fma(z.fma(z.fma(S6, S5), S4), S3), S2);
     if iy == 0 {
-        v.mul_add(z.mul_add(r, S1), x)
+        v.fma(z.fma(r, S1), x)
     } else {
-        let inner = y.mul_add(0.5, -(v * r));
-        let outer = z.mul_add(inner, -y);
-        x - v.mul_add(-S1, outer)
+        let inner = y.fma(0.5, -(v * r));
+        let outer = z.fma(inner, -y);
+        x - v.fma(-S1, outer)
     }
 }
 fn k_cos(x: f64, y: f64) -> f64 {
@@ -45,11 +60,11 @@ fn k_cos(x: f64, y: f64) -> f64 {
         return 1.0;
     }
     let z = x * x;
-    let p = z.mul_add(
-        z.mul_add(
-            z.mul_add(
-                z.mul_add(
-                    z.mul_add(-1.13596475577881948265e-11, 2.08757232129817482790e-9),
+    let p = z.fma(
+        z.fma(
+            z.fma(
+                z.fma(
+                    z.fma(-1.13596475577881948265e-11, 2.08757232129817482790e-9),
                     -2.75573143513906633035e-7,
                 ),
                 2.48015872894767294178e-5,
@@ -59,12 +74,12 @@ fn k_cos(x: f64, y: f64) -> f64 {
         4.16666666666666019037e-2,
     );
     let r = z * p;
-    let inner = z.mul_add(r, -(x * y));
+    let inner = z.fma(r, -(x * y));
     if ix < 0x3fd33333 {
-        (-0.5_f64).mul_add(z, inner) + 1.0
+        (-0.5_f64).fma(z, inner) + 1.0
     } else {
         let qx = if ix > 0x3fe90000 { 0.28125 } else { f64::from_bits(u64::from(ix - 0x00200000) << 32) };
-        let iz = z.mul_add(0.5, -qx);
+        let iz = z.fma(0.5, -qx);
         (1.0 - qx) + (inner - iz)
     }
 }
@@ -96,14 +111,14 @@ pub fn atan(x: f64) -> f64 {
         x = fabs(x);
         if ix < 0x3ff30000 {
             if ix < 0x3fe60000 {
-                x = x.mul_add(2.0, -1.0) / (2.0 + x);
+                x = x.fma(2.0, -1.0) / (2.0 + x);
                 0
             } else {
                 x = (x - 1.0) / (x + 1.0);
                 1
             }
         } else if ix < 0x40038000 {
-            x = (x - 1.5) / x.mul_add(1.5, 1.0);
+            x = (x - 1.5) / x.fma(1.5, 1.0);
             2
         } else {
             x = -1.0 / x;
@@ -112,13 +127,12 @@ pub fn atan(x: f64) -> f64 {
     };
     let z = x * x;
     let w = z * z;
-    let s1 =
-        z * w.mul_add(w.mul_add(w.mul_add(w.mul_add(w.mul_add(AT[10], AT[8]), AT[6]), AT[4]), AT[2]), AT[0]);
-    let s2 = w * w.mul_add(w.mul_add(w.mul_add(w.mul_add(AT[9], AT[7]), AT[5]), AT[3]), AT[1]);
+    let s1 = z * w.fma(w.fma(w.fma(w.fma(w.fma(AT[10], AT[8]), AT[6]), AT[4]), AT[2]), AT[0]);
+    let s2 = w * w.fma(w.fma(w.fma(w.fma(AT[9], AT[7]), AT[5]), AT[3]), AT[1]);
     if id < 0 {
-        return (-x).mul_add(s1 + s2, x);
+        return (-x).fma(s1 + s2, x);
     }
-    let z = ATANHI[id as usize] - (x.mul_add(s1 + s2, -ATANLO[id as usize]) - x);
+    let z = ATANHI[id as usize] - (x.fma(s1 + s2, -ATANLO[id as usize]) - x);
     if sign != 0 { -z } else { z }
 }
 pub fn atan2(y: f64, x: f64) -> f64 {
@@ -165,11 +179,11 @@ fn kernel_tan(mut x: f64, mut y: f64, iy: i32) -> f64 {
     let z = x * x;
     let w = z * z;
     let t = TAN_COEFFICIENTS;
-    let r = w.mul_add(w.mul_add(w.mul_add(w.mul_add(w.mul_add(t[11], t[9]), t[7]), t[5]), t[3]), t[1]);
-    let v = z * w.mul_add(w.mul_add(w.mul_add(w.mul_add(w.mul_add(t[12], t[10]), t[8]), t[6]), t[4]), t[2]);
+    let r = w.fma(w.fma(w.fma(w.fma(w.fma(t[11], t[9]), t[7]), t[5]), t[3]), t[1]);
+    let v = z * w.fma(w.fma(w.fma(w.fma(w.fma(t[12], t[10]), t[8]), t[6]), t[4]), t[2]);
     let s = z * x;
-    let r = z.mul_add(s.mul_add(r + v, y), y);
-    let r = s.mul_add(t[0], r);
+    let r = z.fma(s.fma(r + v, y), y);
+    let r = s.fma(t[0], r);
     let w = x + r;
     if big {
         let v = f64::from(iy);
@@ -183,8 +197,8 @@ fn kernel_tan(mut x: f64, mut y: f64, iy: i32) -> f64 {
     let v = r - (z - x);
     let a = -1.0 / w;
     let t = super::with_set_low_word(a, 0);
-    let s = t.mul_add(z, 1.0);
-    a.mul_add(t.mul_add(v, s), t)
+    let s = t.fma(z, 1.0);
+    a.fma(t.fma(v, s), t)
 }
 
 pub fn tan(x: f64) -> f64 {
@@ -212,7 +226,7 @@ pub fn asinh(x: f64) -> f64 {
     let w = if ix > 0x41b0_0000 {
         asinh_log(ax) + 6.93147180559945286227e-1
     } else if ix > 0x4000_0000 {
-        asinh_log(2.0 * ax + 1.0 / (sqrt(x.mul_add(x, 1.0)) + ax))
+        asinh_log(2.0 * ax + 1.0 / (sqrt(x.fma(x, 1.0)) + ax))
     } else {
         let t = x * x;
         asinh_log1p(ax + t / (1.0 + sqrt(1.0 + t)))
@@ -272,7 +286,7 @@ fn asinh_log(mut x: f64) -> f64 {
         if f == 0.0 {
             return if k == 0 { 0.0 } else { f64::from(k) * ASINH_LN2_HI + f64::from(k) * ASINH_LN2_LO };
         }
-        let r = f * f * ((-0.33333333333333333_f64).mul_add(f, 0.5));
+        let r = f * f * ((-0.33333333333333333_f64).fma(f, 0.5));
         return if k == 0 {
             f - r
         } else {
@@ -285,10 +299,9 @@ fn asinh_log(mut x: f64) -> f64 {
     i = hx - 0x6147a;
     let w = z * z;
     let j = 0x6b851 - hx;
-    let t1 =
-        w * w.mul_add(w.mul_add(1.531383769920937332e-1, 2.222219843214978396e-1), 3.999999999940941908e-1);
-    let t2 = z * w.mul_add(
-        w.mul_add(w.mul_add(1.479819860511658591e-1, 1.818357216161805012e-1), 2.857142874366239149e-1),
+    let t1 = w * w.fma(w.fma(1.531383769920937332e-1, 2.222219843214978396e-1), 3.999999999940941908e-1);
+    let t2 = z * w.fma(
+        w.fma(w.fma(1.479819860511658591e-1, 1.818357216161805012e-1), 2.857142874366239149e-1),
         6.666666666666735130e-1,
     );
     i |= j;
@@ -296,14 +309,14 @@ fn asinh_log(mut x: f64) -> f64 {
     if i > 0 {
         let hfsq = 0.5 * f * f;
         if k == 0 {
-            f - (-s).mul_add(hfsq + r, hfsq)
+            f - (-s).fma(hfsq + r, hfsq)
         } else {
-            dk * ASINH_LN2_HI - ((hfsq - (s.mul_add(hfsq + r, dk * ASINH_LN2_LO))) - f)
+            dk * ASINH_LN2_HI - ((hfsq - (s.fma(hfsq + r, dk * ASINH_LN2_LO))) - f)
         }
     } else if k == 0 {
-        (-s).mul_add(f - r, f)
+        (-s).fma(f - r, f)
     } else {
-        dk * ASINH_LN2_HI - ((s.mul_add(f - r, -(dk * ASINH_LN2_LO))) - f)
+        dk * ASINH_LN2_HI - ((s.fma(f - r, -(dk * ASINH_LN2_LO))) - f)
     }
 }
 
@@ -319,7 +332,7 @@ fn asinh_log1p(x: f64) -> f64 {
             return if x == -1.0 { f64::NEG_INFINITY } else { f64::NAN };
         }
         if ax < 0x3e20_0000 {
-            return if ax < 0x3c90_0000 { x } else { (-x).mul_add(x * 0.5, x) };
+            return if ax < 0x3c90_0000 { x } else { (-x).fma(x * 0.5, x) };
         }
         if hx > 0 || hx <= 0xbfd2_bec4_u32 as i32 {
             k = 0;
@@ -357,21 +370,18 @@ fn asinh_log1p(x: f64) -> f64 {
     let dk = f64::from(k);
     if hu == 0 {
         if f == 0.0 {
-            return if k == 0 { 0.0 } else { dk * ASINH_LN2_HI + dk.mul_add(ASINH_LN2_LO, c) };
+            return if k == 0 { 0.0 } else { dk * ASINH_LN2_HI + dk.fma(ASINH_LN2_LO, c) };
         }
-        let r = hfsq * (-0.66666666666666666_f64).mul_add(f, 1.0);
-        return if k == 0 { f - r } else { dk * ASINH_LN2_HI - ((r - dk.mul_add(ASINH_LN2_LO, c)) - f) };
+        let r = hfsq * (-0.66666666666666666_f64).fma(f, 1.0);
+        return if k == 0 { f - r } else { dk * ASINH_LN2_HI - ((r - dk.fma(ASINH_LN2_LO, c)) - f) };
     }
     let t = f / (2.0 + f);
     let z = t * t;
-    let r = z * z.mul_add(
-        z.mul_add(
-            z.mul_add(
-                z.mul_add(
-                    z.mul_add(
-                        z.mul_add(1.479819860511658591e-1, 1.531383769920937332e-1),
-                        1.818357216161805012e-1,
-                    ),
+    let r = z * z.fma(
+        z.fma(
+            z.fma(
+                z.fma(
+                    z.fma(z.fma(1.479819860511658591e-1, 1.531383769920937332e-1), 1.818357216161805012e-1),
                     2.222219843214978396e-1,
                 ),
                 2.857142874366239149e-1,
@@ -381,8 +391,8 @@ fn asinh_log1p(x: f64) -> f64 {
         6.666666666666735130e-1,
     );
     if k == 0 {
-        f - (-t).mul_add(hfsq + r, hfsq)
+        f - (-t).fma(hfsq + r, hfsq)
     } else {
-        dk * ASINH_LN2_HI - ((hfsq - t.mul_add(hfsq + r, dk.mul_add(ASINH_LN2_LO, c))) - f)
+        dk * ASINH_LN2_HI - ((hfsq - t.fma(hfsq + r, dk.fma(ASINH_LN2_LO, c))) - f)
     }
 }
