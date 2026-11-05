@@ -5,12 +5,13 @@ Captured with the unmodified native shared types and recording codec at main
 analytic derivative and autopilot fixtures; the aircraft came from the native
 `trainer()` factory. No frozen trace or tolerance was edited.
 
-The four JSON files contain the actual old native serializer output. Controls,
-state and snapshot parse/write to the same bytes. The existing decimal parser
-already changes some aircraft binary64 values on a JSON round-trip, so
-`aircraft.roundtrip.json` captures that pre-change output separately. Tests
-preserve both the original factory bytes and the old parse/write behavior; no
-serde feature or parser change is hidden in this patch.
+The four JSON files contain the actual old native serializer output, and all
+four parse and write back to the same bytes. At capture time serde_json's
+default decimal parser read the aircraft's stall_clean one ulp off, so a
+definition loaded from JSON hashed differently from the factory one. The
+workspace now enables serde_json's `float_roundtrip`, which parses every decimal
+to the nearest binary64. A JSON-loaded aircraft is now equal to the factory one,
+digest included.
 
 The corresponding `vfs-sim/tests/fixtures/m3-legacy` files preserve one complete
 v2 recording as inspectable hexadecimal text, with its original canonical

@@ -5,7 +5,6 @@ use vfs_core::{systems::*, types::*};
 const CONTROLS: &[u8] = include_bytes!("fixtures/m3-legacy/controls.json");
 const STATE: &[u8] = include_bytes!("fixtures/m3-legacy/state.json");
 const AIRCRAFT: &[u8] = include_bytes!("fixtures/m3-legacy/aircraft.json");
-const AIRCRAFT_ROUNDTRIP: &[u8] = include_bytes!("fixtures/m3-legacy/aircraft.roundtrip.json");
 const SNAPSHOT: &[u8] = include_bytes!("fixtures/m3-legacy/snapshot.json");
 
 fn bytes_without_newline(bytes: &[u8]) -> &[u8] {
@@ -35,9 +34,10 @@ fn roundtrip<T: Serialize + DeserializeOwned + PartialEq + std::fmt::Debug>(valu
 fn absent_systems_preserve_the_old_json_bytes_and_decoding_behavior() {
     let controls = legacy_roundtrip::<Controls>(CONTROLS, CONTROLS);
     let state = legacy_roundtrip::<SimulationState>(STATE, STATE);
-    // This distinct output was captured on unmodified 3d90055. Preserve the existing decimal
-    // parsing behavior as well as the original factory bytes; do not change parser features.
-    let aircraft = legacy_roundtrip::<AircraftDefinition>(AIRCRAFT, AIRCRAFT_ROUNDTRIP);
+    // Decimals parse to the nearest binary64, so the factory aircraft comes back byte for byte.
+    // Before serde_json's float_roundtrip, stall_clean came back one ulp off.
+    let aircraft = legacy_roundtrip::<AircraftDefinition>(AIRCRAFT, AIRCRAFT);
+    assert_eq!(serde_json::from_str::<f64>("27.265555555555558").unwrap(), 27.265555555555558);
     let snapshot = legacy_roundtrip::<SimulationSnapshot>(SNAPSHOT, SNAPSHOT);
     assert!(controls.systems.is_none() && state.systems.is_none());
     assert!(aircraft.systems.is_none() && snapshot.systems.is_none());
@@ -59,7 +59,7 @@ fn all_four_optional_payloads_roundtrip_with_systems_present() {
     state.fuel = frame.fuel.total_kg;
     state.rpm = frame.engine.rpm;
     state.systems = Some(systems_state);
-    let mut aircraft: AircraftDefinition = serde_json::from_slice(AIRCRAFT_ROUNDTRIP).unwrap();
+    let mut aircraft: AircraftDefinition = serde_json::from_slice(AIRCRAFT).unwrap();
     aircraft.systems = Some(definition);
     let mut snapshot: SimulationSnapshot = serde_json::from_slice(SNAPSHOT).unwrap();
     snapshot.controls = controls;
