@@ -18,7 +18,8 @@ pub use fonts::{AvionicsFonts, TextAlign};
 pub use radio_stack::{DisplayRectKind, draw_rectangular_display};
 pub use state::{
     AnnunMode, AvionicsState, CdiSource, ClockBottomMode, ClockTopMode, InstrumentReadings,
-    KG_PER_US_GAL_100LL, NavAirport, NavRunway, STD_QNH_HPA, ToFromFlag, XpdrMode, default_teton_airports,
+    KG_PER_US_GAL_100LL, NavAirport, NavRunway, PanelPower, STD_QNH_HPA, ToFromFlag, XpdrMode,
+    default_teton_airports,
 };
 pub use steam_gauges::{
     SteamGaugeKind, altimeter_needle_degs, asi_needle_deg, dg_card_rotation_deg, draw_steam_gauge,
@@ -117,6 +118,63 @@ mod tests {
         assert!(!av.master_bat && !av.master_alt && !av.avionics_master && av.mixture == 0.0);
         assert_eq!((readings.bus_volts, readings.oil_press_psi, readings.fuel_flow_gph), (0.0, 0.0, 0.0));
         assert!(readings.low_oil_press && readings.low_volts, "the warnings stand, on an unpowered strip");
+        Ok(())
+    }
+
+    #[test]
+    fn each_panel_device_has_power_only_while_its_own_circuit_does() -> Result<()> {
+        use vfs_sim::aircraft::trainer_with_systems;
+        let (env, ic) = sample_start();
+        let aircraft = trainer_with_systems();
+        let definition = aircraft.systems.clone();
+        let slot = |id: &str| {
+            definition.as_ref().unwrap().electrical.circuits.iter().find(|c| c.id == id).unwrap().slot
+        };
+        let mut engine = SimulationEngine::new(env, &ic, aircraft)?;
+        let mut power_with = |pulled: &[&str]| -> Result<PanelPower> {
+            let mut controls = engine.controls;
+            let systems = controls.systems.as_mut().unwrap();
+            systems.electrical.breakers_closed = (1 << 14) - 1;
+            for id in pulled {
+                systems.electrical.breakers_closed &= !(1 << slot(id));
+            }
+            engine.set_controls(controls)?;
+            let (mut av, mut readings) = (AvionicsState::default(), InstrumentReadings::default());
+            readings.update_wired(
+                &engine.snapshot()?,
+                definition.as_ref(),
+                &mut av,
+                &NavRunway::default(),
+                0.0,
+            );
+            Ok(readings.power)
+        };
+        let all = PanelPower {
+            annunciators: true,
+            turn_coordinator: true,
+            nav_com: true,
+            gps: true,
+            transponder: true,
+            autopilot: true,
+        };
+        assert_eq!(power_with(&[])?, all);
+        assert_eq!(power_with(&["nav_com1"])?, PanelPower { nav_com: false, ..all });
+        assert_eq!(
+            power_with(&["xpdr", "warn_annun"])?,
+            PanelPower { transponder: false, annunciators: false, ..all }
+        );
+        assert_eq!(power_with(&["turn_coord"])?, PanelPower { turn_coordinator: false, ..all });
+        let feed = power_with(&["avionics"])?;
+        assert!(
+            !feed.nav_com && !feed.gps && !feed.transponder && !feed.autopilot,
+            "the feed takes all radios"
+        );
+        assert!(feed.annunciators && feed.turn_coordinator, "the main bus stays up");
+
+        // Without the definition that names the loads, the radios follow the switches.
+        let mut readings = InstrumentReadings::default();
+        readings.update(&engine.snapshot()?, &mut AvionicsState::default(), &NavRunway::default(), 0.0);
+        assert!(readings.power.gps && readings.power.nav_com);
         Ok(())
     }
 
@@ -238,7 +296,7 @@ mod tests {
 
         // 1. Render 2048x2048 cockpit instrument & radio-stack atlas
         let mut atlas = CockpitAvionicsAtlas::new(gpu)?;
-        atlas.update_and_render(gpu, Some(&snap), 0.0)?;
+        atlas.update_and_render(gpu, Some(&snap), None, 0.0)?;
 
         let atlas_png = cap_dir.join("cockpit-atlas-2048.png");
         let atlas_pixels = render_scene_to_png(

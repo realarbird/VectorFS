@@ -6,7 +6,7 @@
 
 use vfs_core::geodesy::{Geodetic, distance_bearing};
 use vfs_core::math::{DEG, FOOT, KNOT, clamp, wrap_pi, wrap360};
-use vfs_core::systems::SystemsFrame;
+use vfs_core::systems::{ElectricalLoadKind, SystemsDefinition, SystemsFrame};
 use vfs_core::types::{AutopilotCommand, SensorFrame, SimulationSnapshot, Weather};
 
 /// Pound-mass to US gallons of 100LL Avgas (`6.0 lb/gal` = `2.721554 kg/gal`).
@@ -387,6 +387,57 @@ pub struct InstrumentReadings {
     pub low_vacuum: bool,
     pub low_volts: bool,
     pub stall_warning: bool,
+    /// Which panel devices have power.
+    pub power: PanelPower,
+}
+
+/// Which panel devices have power to work and light up.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PanelPower {
+    pub annunciators: bool,
+    pub turn_coordinator: bool,
+    pub nav_com: bool,
+    pub gps: bool,
+    pub transponder: bool,
+    pub autopilot: bool,
+}
+
+impl PanelPower {
+    /// For an aircraft whose systems have no circuits: the battery master powers the lamps and
+    /// the turn coordinator, and the avionics master the radios, while the bus is alive.
+    fn of_switches(avionics: &AvionicsState, bus_volts: f64) -> Self {
+        let main = avionics.master_bat && bus_volts > 0.0;
+        let radios = main && avionics.avionics_master;
+        Self {
+            annunciators: main,
+            turn_coordinator: avionics.master_bat,
+            nav_com: radios,
+            gps: radios,
+            transponder: radios,
+            autopilot: radios,
+        }
+    }
+
+    /// From the circuits `systems` reports, each radio by the load `definition` wires it to: the
+    /// nav/com, the transponder, and the GPS as the avionics feed's own load. `None` without
+    /// circuits or the definition that names their loads.
+    pub fn of_systems(systems: &SystemsFrame, definition: Option<&SystemsDefinition>) -> Option<Self> {
+        let circuits = systems.electrical.circuits.as_ref()?;
+        let loads = &definition?.electrical.loads;
+        let powered = |device: fn(&ElectricalLoadKind) -> bool| {
+            loads.iter().find(|l| device(&l.consumer)).is_some_and(|l| {
+                1_u64.checked_shl(u32::from(l.slot)).is_some_and(|bit| circuits.powered_loads & bit != 0)
+            })
+        };
+        Some(Self {
+            annunciators: circuits.annunciators_powered,
+            turn_coordinator: circuits.turn_coordinator_powered,
+            autopilot: circuits.autopilot_powered,
+            nav_com: powered(|k| matches!(k, ElectricalLoadKind::NavCom { .. })),
+            gps: powered(|k| matches!(k, ElectricalLoadKind::Avionics { .. })),
+            transponder: powered(|k| matches!(k, ElectricalLoadKind::Transponder { .. })),
+        })
+    }
 }
 
 impl Default for InstrumentReadings {
@@ -450,6 +501,14 @@ impl Default for InstrumentReadings {
             low_vacuum: false,
             low_volts: false,
             stall_warning: false,
+            power: PanelPower {
+                annunciators: true,
+                turn_coordinator: true,
+                nav_com: true,
+                gps: true,
+                transponder: true,
+                autopilot: true,
+            },
         }
     }
 }
@@ -513,6 +572,19 @@ impl InstrumentReadings {
         target_runway: &NavRunway,
         dt: f64,
     ) {
+        self.update_wired(snapshot, None, avionics, target_runway, dt);
+    }
+
+    /// [`Self::update`] for an aircraft wired as `definition` says, so each radio has power only
+    /// while the circuit of its own load does.
+    pub fn update_wired(
+        &mut self,
+        snapshot: &SimulationSnapshot,
+        definition: Option<&SystemsDefinition>,
+        avionics: &mut AvionicsState,
+        target_runway: &NavRunway,
+        dt: f64,
+    ) {
         if let Some(systems) = &snapshot.systems {
             let switches = systems.controls.electrical;
             avionics.master_bat = switches.master_battery;
@@ -528,6 +600,7 @@ impl InstrumentReadings {
             Some(snapshot.autopilot),
             snapshot.context.as_ref().map(|c| c.weather),
             snapshot.systems.as_ref(),
+            definition,
         );
     }
 
@@ -558,7 +631,7 @@ impl InstrumentReadings {
     /// Lights the annunciators `systems` calls for, or all of them under lamp test.
     fn read_lamps(&mut self, systems: &SystemsFrame, avionics: &AvionicsState) {
         let (tanks, lamps) = (&systems.fuel.tanks, &systems.annunciators);
-        let test_all = avionics.annun_mode == AnnunMode::Test && avionics.master_bat;
+        let test_all = avionics.annun_mode == AnnunMode::Test && self.power.annunciators;
         let low = |id: &str| {
             tanks
                 .iter()
@@ -588,7 +661,7 @@ impl InstrumentReadings {
         autopilot_override: Option<AutopilotCommand>,
         weather_override: Option<Weather>,
     ) {
-        self.step(s, avionics, target_runway, dt, autopilot_override, weather_override, None);
+        self.step(s, avionics, target_runway, dt, autopilot_override, weather_override, None, None);
     }
 
     /// [`Self::update_from_sensors`], with the engine, fuel and electrical gauges and their
@@ -603,6 +676,7 @@ impl InstrumentReadings {
         autopilot_override: Option<AutopilotCommand>,
         weather_override: Option<Weather>,
         systems: Option<&SystemsFrame>,
+        definition: Option<&SystemsDefinition>,
     ) {
         let dt = dt.clamp(0.0, 1.0);
         let first = !self.initialized;
@@ -700,6 +774,10 @@ impl InstrumentReadings {
             };
         }
 
+        self.power = systems
+            .and_then(|systems| PanelPower::of_systems(systems, definition))
+            .unwrap_or_else(|| PanelPower::of_switches(avionics, self.bus_volts));
+
         // 3. Attitude Indicator, Directional Gyro, Turn Coordinator & Wet Compass
         let vac_factor = clamp((self.vacuum_inhg - 2.0) / 2.5, 0.0, 1.0);
         let gyro_sag_pitch = (1.0 - vac_factor) * -18.0;
@@ -716,7 +794,8 @@ impl InstrumentReadings {
         }
 
         // Electric turn coordinator rate gyro (standard rate = 3.0 deg/s)
-        let raw_turn_deg_s = if avionics.master_bat { (s.yaw_rate + 0.15 * s.roll_rate) / DEG } else { 0.0 };
+        let raw_turn_deg_s =
+            if self.power.turn_coordinator { (s.yaw_rate + 0.15 * s.roll_rate) / DEG } else { 0.0 };
         self.turn_rate_deg_per_sec =
             low_pass(self.turn_rate_deg_per_sec, clamp(raw_turn_deg_s, -6.5, 6.5), eff_dt, 0.25);
 
@@ -742,7 +821,11 @@ impl InstrumentReadings {
             CdiSource::Vloc => avionics.obs1_course_deg,
         };
         let course_err_deg = wrap_pi((self.active_bearing_deg - selected_course) * DEG) / DEG;
-        if !avionics.avionics_master || !avionics.master_bat {
+        let receiver = match avionics.cdi_source {
+            CdiSource::Gps => self.power.gps,
+            CdiSource::Vloc => self.power.nav_com,
+        };
+        if !receiver {
             self.cdi_to_from = ToFromFlag::Off;
             self.cdi_deflection_dots = 0.0;
             self.gs_deflection_dots = 0.0;
@@ -775,7 +858,7 @@ impl InstrumentReadings {
         }
         self.sensors_valid = s.valid;
 
-        let test_all = avionics.annun_mode == AnnunMode::Test && avionics.master_bat;
+        let test_all = avionics.annun_mode == AnnunMode::Test && self.power.annunciators;
         if let Some(systems) = systems {
             self.read_lamps(systems, avionics);
         } else {

@@ -474,9 +474,10 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
         cockpit.update(capture.gpu(), &snapshot, &flight.aircraft, &joints, 1.0 / 30.0, true);
         let knob = cockpit.throttle_knob(&snapshot.controls);
         let pointed = look.pixel(knob, size).filter(|_| name == "cockpit-panel");
-        let label = pointed
-            .and_then(|at| cockpit.control_at(look, at, size))
-            .map(|control| cockpit::describe(control, &snapshot.controls, &flight.aircraft));
+        let label = pointed.and_then(|at| cockpit.control_at(look, at, size)).map(|control| {
+            let wiring = cockpit::Wiring::of(&flight.aircraft, Some(&snapshot));
+            cockpit::describe(control, &snapshot.controls, flight.aircraft.limits.flaps, wiring)
+        });
         if let (Some(at), Some(label)) = (pointed, &label) {
             println!("{name}: the pointer at ({:.0}, {:.0}) is on: {label}", at.0, at.1);
         }
@@ -567,6 +568,13 @@ fn readout(snapshot: &SimulationSnapshot, device: &str, status: &str) -> String 
         c.flaps * 30.0,
         c.trim,
     )
+}
+
+/// How `flight`'s cockpit controls are wired, with the breakers it has tripped.
+fn wiring(flight: Option<&flight::Flight>) -> cockpit::Wiring<'_> {
+    flight.map_or_else(cockpit::Wiring::default, |flight| {
+        cockpit::Wiring::of(&flight.aircraft, flight.snapshot().as_ref())
+    })
 }
 
 fn flight_key(code: KeyCode) -> Option<Key> {
@@ -874,8 +882,10 @@ impl Shell {
                     cockpit.control_at(self.look, cursor, size)
                 })
             });
-            let text =
-                control.map(|control| cockpit::describe(control, &snapshot.controls, &flight.aircraft));
+            let text = control.map(|control| {
+                let wiring = cockpit::Wiring::of(&flight.aircraft, Some(&snapshot));
+                cockpit::describe(control, &snapshot.controls, flight.aircraft.limits.flaps, wiring)
+            });
             tooltip.show(text.as_deref(), pointed.unwrap_or_default());
         }
         let status = if self.waiting_for_terrain {
@@ -975,9 +985,8 @@ impl ApplicationHandler for Shell {
                             && let Some(cursor) = self.cursor
                             && let Some(control) = self.control_under(cursor).cloned()
                         {
-                            let systems =
-                                self.flight.as_ref().and_then(|flight| flight.aircraft.systems.as_ref());
-                            self.grip = Grip::take(&control, &mut self.input, cursor, systems);
+                            let wiring = wiring(self.flight.as_ref());
+                            self.grip = Grip::take(&control, &mut self.input, cursor, wiring);
                         }
                     }
                     MouseButton::Left => self.chase.dragging = pressed,
@@ -999,8 +1008,8 @@ impl ApplicationHandler for Shell {
                     && notches != 0.0
                     && let Some(control) = self.control_under(cursor).cloned()
                 {
-                    let systems = self.flight.as_ref().and_then(|flight| flight.aircraft.systems.as_ref());
-                    cockpit::scroll(&control, notches, self.fine, &mut self.input, systems);
+                    let wiring = wiring(self.flight.as_ref());
+                    cockpit::scroll(&control, notches, self.fine, &mut self.input, wiring);
                 }
             }
             WindowEvent::CursorMoved { position, .. } => {
@@ -1076,7 +1085,8 @@ mod tests {
     fn holding_the_yoke() -> Shell {
         let mut shell = Shell { in_cockpit: true, ..Shell::default() };
         let map = vfs_model::InteractionMap::trainer180();
-        let mut grip = Grip::take(&map.nodes["yoke"], &mut shell.input, (0.0, 0.0), None).unwrap();
+        let mut grip =
+            Grip::take(&map.nodes["yoke"], &mut shell.input, (0.0, 0.0), cockpit::Wiring::default()).unwrap();
         grip.drag((100.0, 100.0), 900.0, false, &mut shell.input);
         shell.grip = Some(grip);
         assert!(shell.input.poll(0.0, None).aileron > 0.0);

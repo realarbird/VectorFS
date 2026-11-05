@@ -390,18 +390,20 @@ impl CockpitAvionicsAtlas {
         self.render_if_changed(gpu)
     }
 
-    /// Steps instrument dynamics from `snapshot` and re-renders the `2048 x 2048` atlas texture
-    /// if the resulting [`InstrumentReadings`] or [`AvionicsState`] changed.
+    /// Steps instrument dynamics from `snapshot` of an aircraft wired as `systems` says, and
+    /// re-renders the `2048 x 2048` atlas texture if the resulting [`InstrumentReadings`] or
+    /// [`AvionicsState`] changed.
     ///
     /// Returns `Ok(true)` if the atlas texture was redrawn, or `Ok(false)` if skipped.
     pub fn update_and_render(
         &mut self,
         gpu: &Gpu,
         snapshot: Option<&SimulationSnapshot>,
+        systems: Option<&vfs_core::systems::SystemsDefinition>,
         dt: f64,
     ) -> Result<bool> {
         if let Some(snap) = snapshot {
-            self.readings.update(snap, &mut self.avionics, &self.runway, dt);
+            self.readings.update_wired(snap, systems, &mut self.avionics, &self.runway, dt);
         }
         self.render_if_changed(gpu)
     }

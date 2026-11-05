@@ -11,7 +11,7 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use gilrs::{Axis, Button, Gilrs};
-use vfs_core::systems::MagnetoPosition;
+use vfs_core::systems::{LIGHT_DIMMER_COUNT, MagnetoPosition, SystemsDefinition};
 use vfs_core::types::Controls;
 
 const POLL_INTERVAL: Duration = Duration::from_millis(8);
@@ -143,6 +143,17 @@ pub enum Channel {
     MasterAlternator,
     /// `elec.avionics_master`.
     AvionicsMaster,
+    /// `elec.pitot_heat`.
+    PitotHeat,
+    /// `brakes.parking`: 1 while set.
+    ParkingBrake,
+    /// `lights.<id>`: the switch the aircraft's lighting gives that id, by its slot.
+    LightSwitch(u8),
+    /// `lights.<id>_dimmer`: the dimmer the aircraft's lighting gives that id, by its index, 0 to 1.
+    Dimmer(u8),
+    /// `elec.breaker.<id>`: the breaker of the circuit the aircraft gives that id, by its slot. 1
+    /// while pushed in, commanding the circuit closed; a tripped breaker can still be pushed in.
+    Breaker(u8),
 }
 
 /// The magneto switch's positions in its detent order, which [`Channel::Magnetos`] counts.
@@ -186,8 +197,31 @@ impl Channel {
             "elec.master_bat" => Self::MasterBattery,
             "elec.master_alt" => Self::MasterAlternator,
             "elec.avionics_master" => Self::AvionicsMaster,
+            "elec.pitot_heat" => Self::PitotHeat,
+            "brakes.parking" => Self::ParkingBrake,
             _ => return None,
         })
+    }
+
+    /// The channel an interaction map names on an aircraft with `systems`: [`Channel::named`]'s,
+    /// or a light switch, dimmer or breaker the aircraft defines with that id.
+    pub fn resolve(name: &str, systems: Option<&SystemsDefinition>) -> Option<Self> {
+        if let Some(channel) = Self::named(name) {
+            return Some(channel);
+        }
+        let systems = systems?;
+        if let Some(id) = name.strip_prefix("elec.breaker.") {
+            let circuit = systems.electrical.circuits.iter().find(|c| c.id == id)?;
+            return (circuit.slot < 64).then_some(Self::Breaker(circuit.slot));
+        }
+        let lighting = systems.lighting.as_ref()?;
+        let id = name.strip_prefix("lights.")?;
+        if let Some(dimmer) = id.strip_suffix("_dimmer") {
+            let dimmer = lighting.dimmers.iter().find(|d| d.id == dimmer)?;
+            return (usize::from(dimmer.index) < LIGHT_DIMMER_COUNT).then_some(Self::Dimmer(dimmer.index));
+        }
+        let switch = lighting.switches.iter().find(|s| s.id == id)?;
+        (switch.slot < 64).then_some(Self::LightSwitch(switch.slot))
     }
 
     /// Whether it stays where it is left, like the throttle, rather than springing back, like the
@@ -208,6 +242,11 @@ impl Channel {
                 | Self::MasterBattery
                 | Self::MasterAlternator
                 | Self::AvionicsMaster
+                | Self::PitotHeat
+                | Self::ParkingBrake
+                | Self::LightSwitch(_)
+                | Self::Dimmer(_)
+                | Self::Breaker(_)
         )
     }
 
@@ -248,6 +287,11 @@ impl Channel {
             Self::MasterBattery => flag(s.electrical.master_battery),
             Self::MasterAlternator => flag(s.electrical.master_alternator),
             Self::AvionicsMaster => flag(s.electrical.avionics_master),
+            Self::PitotHeat => flag(s.electrical.pitot_heat),
+            Self::ParkingBrake => flag(s.parking_brake),
+            Self::LightSwitch(slot) => flag(s.lights.switches_on & bit(slot)? != 0),
+            Self::Dimmer(index) => *s.lights.dimmers.get(usize::from(index))?,
+            Self::Breaker(slot) => flag(s.electrical.breakers_closed & bit(slot)? != 0),
             _ => return None,
         })
     }
@@ -275,7 +319,27 @@ impl Channel {
             (Self::MasterBattery, Some(s)) => s.electrical.master_battery = on,
             (Self::MasterAlternator, Some(s)) => s.electrical.master_alternator = on,
             (Self::AvionicsMaster, Some(s)) => s.electrical.avionics_master = on,
+            (Self::PitotHeat, Some(s)) => s.electrical.pitot_heat = on,
+            (Self::ParkingBrake, Some(s)) => s.parking_brake = on,
+            (Self::LightSwitch(slot), Some(s)) => set_bit(&mut s.lights.switches_on, slot, on),
+            (Self::Dimmer(index), Some(s)) => {
+                if let Some(dimmer) = s.lights.dimmers.get_mut(usize::from(index)) {
+                    *dimmer = value;
+                }
+            }
+            (Self::Breaker(slot), Some(s)) => set_bit(&mut s.electrical.breakers_closed, slot, on),
         }
+    }
+}
+
+/// The mask of bit `slot`, or `None` past the 64 a mask holds.
+fn bit(slot: u8) -> Option<u64> {
+    1_u64.checked_shl(u32::from(slot))
+}
+
+fn set_bit(mask: &mut u64, slot: u8, on: bool) {
+    if let Some(bit) = bit(slot) {
+        if on { *mask |= bit } else { *mask &= !bit }
     }
 }
 
@@ -567,6 +631,32 @@ mod tests {
         assert_eq!(plain.poll(0.0, None).systems, None);
         assert_eq!((Channel::Mixture.of(&Controls::default()), plain.held(Channel::Mixture)), (None, 0.0));
         assert_eq!(MAGNETOS.map(|m| magneto_named(&format!("{m:?}").to_lowercase())), MAGNETOS.map(Some));
+    }
+
+    #[test]
+    fn lights_dimmers_breakers_heat_and_the_parking_brake_set_their_bits() {
+        let mut input = Input::default();
+        let mut base = running();
+        base.systems.as_mut().unwrap().electrical.breakers_closed = 0b111;
+        input.set_base(base);
+        input.hold(Channel::LightSwitch(1), 1.0);
+        input.hold(Channel::LightSwitch(4), 1.0);
+        input.hold(Channel::LightSwitch(1), 0.0);
+        input.hold(Channel::Dimmer(2), 0.4);
+        input.hold(Channel::Dimmer(9), 1.0);
+        input.hold(Channel::Breaker(1), 0.0);
+        input.hold(Channel::Breaker(63), 1.0);
+        input.hold(Channel::ParkingBrake, 1.0);
+        input.hold(Channel::PitotHeat, 1.0);
+        let s = input.poll(0.0, None).systems.unwrap();
+        assert_eq!(s.lights.switches_on, 0b10000);
+        assert_eq!(s.lights.dimmers, [0.0, 0.0, 0.4, 0.0], "a dimmer past the four is ignored");
+        assert_eq!(s.electrical.breakers_closed, 0b101 | 1 << 63);
+        assert!(s.parking_brake && s.electrical.pitot_heat);
+        assert_eq!((input.held(Channel::Breaker(1)), input.held(Channel::Breaker(2))), (0.0, 1.0));
+        assert_eq!(Channel::Dimmer(9).of(&input.controls), None);
+        assert_eq!(Channel::named("brakes.parking"), Some(Channel::ParkingBrake));
+        assert_eq!(Channel::resolve("elec.breaker.flaps", None), None, "no systems, no breakers");
     }
 
     #[test]

@@ -63,9 +63,14 @@ F1 moves the camera to the left seat's design eye point, model `(0.02, 0.56, -0.
   - The mixture vernier slides like the throttle.
   - The firewall fuel shutoff, the aux fuel pump and the battery, alternator and avionics masters change over on a click.
   - The interaction map's `fuel.shutoff` is true when the valve is pushed in and open, the opposite of the simulator's `shutoff`. `vfs_input::Channel::FuelValve` flips it in that one place.
-- Light, breaker, pitot heat, alternate static, parking brake, radio and autopilot controls are named but do nothing until their systems stage lands.
+- With Stage B, the parking brake handle, pitot heat, light switches, dimmers and circuit breakers work too, bound by the ids the aircraft's systems give its switches, dimmers and circuits (`vfs_input::Channel::resolve`):
+  - Switches, the parking brake and breakers change over on a click. A dimmer turns clockwise as the mouse moves right, or a `step` per wheel notch.
+  - A tripped breaker is drawn popped out and its tooltip says so. Clicking one that is still pushed in pulls it while held and pushes it in on release, the fresh close that resets it once cooled.
+  - Cold and dark starts with the parking brake set.
+- Alternate static, radio and autopilot controls are named but do nothing until their stage lands.
 - Levers, wheels, pedals, knobs and switches are drawn where the simulation's controls put them: across their `travel`, or turned to their named detent's angle, by `InteractionMap::pose`.
-- With systems in the snapshot, the panel's master and avionics switches are the simulator's. The engine, fuel and electrical gauges read its `SystemsFrame`, lagged only by the needles' own response. The annunciator strip lights its conditions only while the bus is live. The vacuum gauge is still an estimate from RPM until the vacuum stage lands.
+- With systems in the snapshot, the panel's master and avionics switches are the simulator's. The engine, fuel and electrical gauges read its `SystemsFrame`, lagged only by the needles' own response. The vacuum gauge is still an estimate from RPM until the vacuum stage lands.
+- Each panel device has power only while its own circuit does (`vfs_avionics::PanelPower`): the annunciator strip and the turn coordinator by their circuits, and the nav/com, transponder and GPS by the circuit of their load in the aircraft's definition, the GPS standing for the avionics feed's own load. Without circuits they follow the battery and avionics masters.
 - `vectorfs --cold-and-dark` parks the window's flight 60 m past the runway threshold, with its wheels on the runway's elevation profile, the engine stopped and every switch off. `--capture-flight` always flies from final.
 - There are no shadows yet, so the cabin is lit as brightly as the outside.
 
