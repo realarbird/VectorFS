@@ -6,7 +6,7 @@ use glam::Vec3;
 use serde::Deserialize;
 
 use crate::glb::GlbAsset;
-use crate::joints::{JointValues, PartPose};
+use crate::joints::{JointName, JointValues, PartPose};
 
 /// The Trainer 180's interaction map, as authored next to its Blender build script.
 pub const TRAINER180_INTERACTION_MAP: &str =
@@ -56,6 +56,16 @@ pub struct Interaction {
     /// For a control held to run its value, such as an electric trim switch: how fast, per second.
     #[serde(default)]
     pub rate_per_sec: Option<f64>,
+    /// A follower, such as the right seat's yoke, moves with this node, its value scaled by
+    /// `linked_scale`: the left pedals move opposite the right ones.
+    #[serde(default)]
+    pub linked_from: Option<String>,
+    #[serde(default)]
+    pub linked_scale: Option<f64>,
+    /// The value a momentary switch rests at whatever its channel says, such as a trim rocker's
+    /// centre.
+    #[serde(default)]
+    pub spring_center_pose: Option<f64>,
 }
 
 impl Interaction {
@@ -107,14 +117,40 @@ impl InteractionMap {
     }
 
     /// Moves every part driven by a flight control to where `value` says that control is, by
-    /// channel name such as `controls.throttle`. Followers, like the right seat's pedals, move
-    /// with their channel too.
+    /// channel name such as `controls.throttle`. Followers, like the right seat's pedals, move with
+    /// the node they are linked from, scaled; momentary switches rest at their centre. A part that
+    /// is also a [`JointName`] joint, like the pilot's yoke, sets that joint, so it and its
+    /// follower turn alike.
     pub fn pose(&self, joints: &mut JointValues, value: impl Fn(&str) -> Option<f64>) {
         for (name, interaction) in &self.nodes {
-            if let Some(pose) = value(&interaction.channel).and_then(|value| interaction.pose(value)) {
-                joints.set_part(name, pose);
+            let Some(pose) = self.value_of(name, &value).and_then(|value| interaction.pose(value)) else {
+                continue;
+            };
+            match JointName::from_node_name(name) {
+                Some(joint) => joints.set(joint, pose.amount),
+                None => joints.set_part(name, pose),
             }
         }
+    }
+
+    /// The value node `name` is posed at: its centre if it springs to one, else its channel's
+    /// value through its chain of links, scaled. `None` for a broken or circular chain.
+    fn value_of(&self, name: &str, value: &impl Fn(&str) -> Option<f64>) -> Option<f64> {
+        let first = self.nodes.get(name)?;
+        if let Some(centre) = first.spring_center_pose {
+            return Some(centre);
+        }
+        let (mut node, mut scale) = (first, 1.0);
+        for _ in 0..=self.nodes.len() {
+            match &node.linked_from {
+                Some(leader) => {
+                    scale *= node.linked_scale.unwrap_or(1.0);
+                    node = self.nodes.get(leader)?;
+                }
+                None => return value(&node.channel).map(|value| value * scale),
+            }
+        }
+        None
     }
 
     /// The control `ray` first meets on `asset` posed by `joints`, with its interaction.
@@ -417,15 +453,66 @@ mod tests {
 
         let mut joints = JointValues::default();
         map.pose(&mut joints, |channel| (channel == "controls.rudder").then_some(1.0));
-        for pedal in ["pedal_rudder_right", "pedal_rudder_left", "pedal_copilot_right", "pedal_copilot_left"]
-        {
-            assert!((joints.part(pedal).unwrap().amount - 0.075).abs() < 1e-7, "{pedal} follows the rudder");
+        for (pedal, forward) in [
+            ("pedal_rudder_right", 0.075),
+            ("pedal_copilot_right", 0.075),
+            ("pedal_rudder_left", -0.075),
+            ("pedal_copilot_left", -0.075),
+        ] {
+            let amount = joints.part(pedal).unwrap().amount;
+            assert!(
+                (amount - forward).abs() < 1e-7,
+                "{pedal} at {amount}: right rudder pushes the right pedals in"
+            );
         }
         assert_eq!(joints.part("plunger_throttle"), None, "only the channels given are posed");
+
+        let mut trimmed = JointValues::default();
+        map.pose(&mut trimmed, |channel| (channel == "controls.trim").then_some(1.0));
+        assert_eq!(trimmed.part("sw_yoke_trim_left").unwrap().amount, 0.0, "the rocker rests centred");
+        assert!(trimmed.part("wheel_elevator_trim").unwrap().amount > 21.0, "the wheel does not");
+
+        let mut rolled = JointValues::default();
+        rolled.set(JointName::Yoke, 45_f32.to_radians());
+        map.pose(&mut rolled, |channel| (channel == "controls.aileron").then_some(1.0));
+        assert!(
+            (rolled.get(JointName::Yoke) - std::f32::consts::FRAC_PI_3).abs() < 1e-6,
+            "the pilot's yoke joint takes the map's roll"
+        );
+        assert!((rolled.part("yoke_right").unwrap().amount - std::f32::consts::FRAC_PI_3).abs() < 1e-6);
+
+        let mut circular = map.clone();
+        let link = |from: &str| Some(from.to_owned());
+        circular.nodes.get_mut("pedal_rudder_left").unwrap().linked_from = link("pedal_copilot_left");
+        circular.nodes.get_mut("pedal_copilot_left").unwrap().linked_from = link("pedal_rudder_left");
+        let mut joints = JointValues::default();
+        circular.pose(&mut joints, |_| Some(1.0));
+        assert_eq!(joints.part("pedal_rudder_left"), None, "a circular link poses nothing");
+        assert!(joints.part("pedal_rudder_right").is_some());
         let trim = &map.nodes["wheel_elevator_trim"];
         assert!(
             !trim.pose(-1.0).unwrap().slide && (trim.pose(-1.0).unwrap().amount + 21.991_15).abs() < 1e-4
         );
+    }
+
+    #[test]
+    fn the_pilots_and_copilots_yokes_turn_alike_in_the_built_cockpit() {
+        let Some(path) = cockpit() else {
+            eprintln!("Skipping the yoke check: trainer180_cockpit.glb is not built");
+            return;
+        };
+        let asset = GlbAsset::load_from_path(&path).unwrap();
+        let map = InteractionMap::trainer180();
+        let mut joints = JointValues::default();
+        joints.set(JointName::Yoke, 45_f32.to_radians());
+        map.pose(&mut joints, |channel| (channel == "controls.aileron").then_some(1.0));
+        let matrices = asset.evaluate_node_matrices(&joints);
+        let up = |name: &str| {
+            let index = asset.nodes.iter().position(|node| node.name == name).unwrap();
+            matrices[index].y_axis.truncate().normalize()
+        };
+        let error = up("yoke").dot(up("yoke_right")).clamp(-1.0, 1.0).acos().to_degrees();
+        assert!(error < 1e-3, "the yokes disagree by {error} degrees at full roll");
     }
 
     fn cockpit() -> Option<std::path::PathBuf> {

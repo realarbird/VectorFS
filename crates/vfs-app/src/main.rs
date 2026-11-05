@@ -787,7 +787,10 @@ impl Shell {
                     flight.set_held(!flight.held());
                 }
             }
-            Action::Camera if self.in_cockpit => self.in_cockpit = false,
+            Action::Camera if self.in_cockpit => {
+                self.in_cockpit = false;
+                self.let_go();
+            }
             Action::Camera => self.chase.next_distance(),
             Action::Panel => log::info!("the instrument panel is not native yet"),
             Action::Flaps => {}
@@ -913,6 +916,14 @@ impl ApplicationHandler for Shell {
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+        // Let go of a held cockpit control first, whatever the view or the overlay does with the
+        // release.
+        if let WindowEvent::MouseInput { button: MouseButton::Left, state: ElementState::Released, .. } =
+            event
+            && let Some(grip) = self.grip.take()
+        {
+            grip.release(&mut self.input);
+        }
         if let (Some(dev), Some(window)) = (&mut self.dev, &self.window)
             && dev.on_window_event(window, &event)
         {
@@ -1033,5 +1044,39 @@ impl ApplicationHandler for Shell {
             },
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Holding the yoke with the left button, as from the cockpit.
+    fn holding_the_yoke() -> Shell {
+        let mut shell = Shell { in_cockpit: true, ..Shell::default() };
+        let map = vfs_model::InteractionMap::trainer180();
+        let mut grip = Grip::take(&map.nodes["yoke"], &shell.input, (0.0, 0.0)).unwrap();
+        grip.drag((100.0, 100.0), 900.0, false, &mut shell.input);
+        shell.grip = Some(grip);
+        assert!(shell.input.poll(0.0, None).aileron > 0.0);
+        shell
+    }
+
+    #[test]
+    fn leaving_the_cockpit_with_c_lets_go_of_a_held_control() {
+        let mut shell = holding_the_yoke();
+        shell.action(Action::Camera);
+        let controls = shell.input.poll(0.0, None);
+        assert!(!shell.in_cockpit && shell.grip.is_none());
+        assert_eq!((controls.aileron, controls.elevator), (0.0, 0.0), "the yoke recentres");
+    }
+
+    #[test]
+    fn letting_go_recentres_the_yoke_and_stops_looking() {
+        let mut shell = holding_the_yoke();
+        shell.looking = true;
+        shell.let_go();
+        assert!(shell.grip.is_none() && !shell.looking);
+        assert_eq!(shell.input.poll(0.0, None).aileron, 0.0);
     }
 }
