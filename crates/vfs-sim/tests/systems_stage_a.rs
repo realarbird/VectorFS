@@ -684,3 +684,103 @@ fn generated_full_and_near_empty_partitions_work_without_relaxing_imported_bound
         }
     }
 }
+
+#[test]
+fn cold_start_then_closed_throttle_holds_warm_ground_idle_for_thirty_seconds() {
+    let mut e = engine(true);
+    start(&mut e);
+    ticks(&mut e, 600);
+    command(&mut e, |c| c.engine.magnetos = MagnetoPosition::Both);
+    ticks(&mut e, 1800);
+    assert!(e.state.rpm > 750.0, "run-up before idle: {}", e.state.rpm);
+
+    // Resume the started aircraft with warm oil to exercise the normal warm-idle warning gate.
+    let mut warm = e.state.clone();
+    warm.systems.as_mut().unwrap().engine.oil_temperature_k =
+        e.aircraft.systems.as_ref().unwrap().engine.thermal.oil.warm_k;
+    let mut idle = e.controls;
+    idle.throttle = 0.0;
+    e.reset(warm, idle).unwrap();
+    e.paused = false;
+    let mut minimum = f64::INFINITY;
+    let mut maximum: f64 = 0.0;
+    let mut minimum_oil = f64::INFINITY;
+    for tick in 0..4200 {
+        let snapshot = e.step().unwrap();
+        assert!(!snapshot.state.crashed);
+        let frame = snapshot.systems.unwrap();
+        assert!(frame.engine.combusting, "closed-throttle flameout at tick {tick}");
+        assert!(!frame.engine.starter_engaged);
+        if tick >= 600 {
+            // Let the initial 0.15-throttle run-up settle toward idle.
+            minimum = minimum.min(frame.engine.rpm);
+            maximum = maximum.max(frame.engine.rpm);
+            minimum_oil = minimum_oil.min(frame.engine.oil_pressure_pa);
+            assert!(
+                (550.0..=750.0).contains(&frame.engine.rpm),
+                "idle RPM {} at tick {tick}",
+                frame.engine.rpm
+            );
+            assert!(
+                !frame.annunciators.low_oil_pressure,
+                "warm idle oil {} at tick {tick}",
+                frame.engine.oil_pressure_pa
+            );
+        }
+    }
+    let warning = e.aircraft.systems.as_ref().unwrap().engine.warnings.low_oil_pressure_pa;
+    assert!(minimum_oil > warning);
+    println!(
+        "35 s closed-throttle idle (30 s after settling): RPM {minimum:.3}..{maximum:.3}, minimum warm oil {minimum_oil:.3} Pa (warning {warning:.0} Pa)"
+    );
+}
+
+#[test]
+fn stopped_engine_map_returns_to_field_pressure_and_zero_shaft_oil_decays_to_zero() {
+    let mut e = engine(true);
+    let field = vfs_sim::atmosphere::isa_with_qnh(
+        initial(true).altitude_msl,
+        e.environment.weather.temperature_delta,
+        e.environment.weather.qnh,
+    )
+    .pressure;
+    let mut stopped = e.state.clone();
+    stopped.rpm = 8.0; // The old <1-RPM gate left a nearly stopped engine reading idle MAP.
+    let memory = stopped.systems.as_mut().unwrap();
+    memory.engine.manifold_pressure_pa = field * 0.3;
+    memory.engine.oil_temperature_k = 360.0;
+    memory.engine.oil_pressure_pa = 400000.0;
+    e.reset(stopped, e.controls).unwrap();
+    e.paused = false;
+    ticks(&mut e, 240);
+    let snapshot = e.snapshot().unwrap();
+    let frame = snapshot.systems.unwrap();
+    let field = vfs_sim::atmosphere::isa_with_qnh(
+        snapshot.sensors.msl,
+        e.environment.weather.temperature_delta,
+        e.environment.weather.qnh,
+    )
+    .pressure;
+    assert!(!frame.engine.combusting);
+    assert!(frame.engine.rpm > 1.0 && frame.engine.rpm < 180.0);
+    assert!(
+        (frame.engine.manifold_pressure_pa - field).abs() < 10.0,
+        "stopped MAP {} Pa versus field {field} Pa",
+        frame.engine.manifold_pressure_pa
+    );
+    println!(
+        "stopped MAP at {:.3} RPM: {:.3} Pa, field {:.3} Pa",
+        frame.engine.rpm, frame.engine.manifold_pressure_pa, field
+    );
+
+    let mut stationary = e.state.clone();
+    stationary.rpm = 0.0;
+    e.reset(stationary, e.controls).unwrap();
+    e.paused = false;
+    ticks(&mut e, 1200);
+    let frame = e.snapshot().unwrap().systems.unwrap();
+    assert_eq!(frame.engine.rpm, 0.0);
+    assert!(frame.engine.oil_pressure_pa < 1.0);
+    assert!(frame.annunciators.low_oil_pressure);
+    println!("zero-shaft oil after decay: {:.6} Pa", frame.engine.oil_pressure_pa);
+}

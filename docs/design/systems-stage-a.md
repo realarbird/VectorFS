@@ -46,8 +46,8 @@ changing faults during a capture is rejected and requires reset/a new capture.
 ## Engine and fuel
 
 The original nominal torque and fuel expressions are evaluated without algebraic
-changes. Reference mixture, both healthy mags, available fuel and no starter
-return their exact original result. Other mixture settings interpolate the
+changes. Above the configured idle range, reference mixture, both healthy mags,
+available fuel and no starter return their exact original result. Other mixture settings interpolate the
 finite authored curve. A single healthy selected magneto applies its configured
 power factor. START uses the configured starting magneto; ignition does not need
 the battery. The app must release the held START command to BOTH.
@@ -67,12 +67,17 @@ The authored auxiliary pressure is nominal at battery voltage and scales linearl
 with actual bus voltage; the alternator's field threshold does not gate the pump.
 Unavailable selected tanks cannot sustain line pressure or actual fuel burn.
 The trainer is injected: nonzero carb heat is rejected. A supported carbureted
-definition can author its heat/power penalty. The trainer's extra idle torque is
-zero to preserve the legacy curve, including throttle-closed glides; starting
-requires a cracked throttle. No idle governor is claimed.
+definition can author its heat/power penalty. Below 650 RPM the trainer applies an estimated 39 N m combustion torque floor,
+sized from the original static prop load plus shaft friction. This sustains a
+closed-throttle ground idle; mixture, ignition and feed still gate combustion.
+The original reference expressions are unchanged above this idle range, including
+normal cruise and windmilling glides.
 
 Manifold pressure, EGT, CHT, oil temperature and oil pressure are deterministic
-lagged memory with explicit SI units. They are physical estimates for panel
+lagged memory with explicit SI units. The estimated oil pump curve reaches rated
+pressure by 1000 RPM and remains relief-limited; warm idle stays above the low-oil
+warning while zero shaft speed targets zero pressure. A non-combusting shaft below
+catch RPM relaxes manifold pressure to ambient field pressure. These are estimates for panel
 consumption, not replacement raw `SensorFrame` channels. Annunciator conditions
 are reported independently of lamp power.
 

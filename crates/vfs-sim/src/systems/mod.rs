@@ -122,7 +122,7 @@ fn atmosphere(s: &SimulationState, env: &EnvironmentSnapshot) -> Atmosphere {
 fn oil_target(rpm: f64, temp: f64, o: OilPressureDefinition) -> f64 {
     clamp(
         o.rated_pressure_pa
-            * (rpm / o.rated_rpm)
+            * clamp(rpm / o.rated_rpm, 0.0, 1.0)
             * max(0.0, 1.0 + o.temperature_factor_per_k * (o.rated_temperature_k - temp)),
         0.0,
         o.relief_pressure_pa,
@@ -406,7 +406,7 @@ pub(crate) fn finish(
     sys.engine.manifold_pressure_pa = lag(
         previous.engine.manifold_pressure_pa,
         air.pressure
-            * if out.rpm < 1.0 {
+            * if !combustion && out.rpm < e.starter.catch_rpm {
                 1.0
             } else {
                 lerp(e.manifold.idle_pressure_ratio, e.manifold.open_pressure_ratio, c.throttle)
