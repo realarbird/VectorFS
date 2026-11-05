@@ -6,14 +6,23 @@ use glam::Vec3;
 use serde::Deserialize;
 
 use crate::glb::GlbAsset;
-use crate::joints::JointValues;
+use crate::joints::{JointName, JointValues, PartPose};
 
 /// The Trainer 180's interaction map, as authored next to its Blender build script.
 pub const TRAINER180_INTERACTION_MAP: &str =
     include_str!("../../../assets-src/aircraft/trainer180/interaction_map.toml");
 
-/// How one cockpit control moves and what it drives. Fields the picker and input code do not use
-/// yet (detents, steps, sounds and the like) stay in the file and are ignored here.
+/// A position a control settles into: a number on a lever's gate, or a named position such as a
+/// magneto switch's `BOTH`.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(untagged)]
+pub enum Detent {
+    At(f64),
+    Named(String),
+}
+
+/// How one cockpit control moves and what it drives. Fields nothing uses yet (sounds, guards,
+/// radio digit carries and the like) stay in the file and are ignored here.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 pub struct Interaction {
     pub label: String,
@@ -31,6 +40,63 @@ pub struct Interaction {
     pub axis: [f32; 3],
     /// How the mouse works it, such as `click_toggle`, `wheel_or_drag` or `yoke_2d`.
     pub gesture: String,
+    /// The value's lowest and highest, such as `[0, 1]`.
+    #[serde(default)]
+    pub range: Option<[f64; 2]>,
+    /// How far the part turns or slides across `range`: radians or metres along `axis`.
+    #[serde(default)]
+    pub travel: Option<[f64; 2]>,
+    /// The value one wheel notch moves it, and with the fine modifier held.
+    #[serde(default)]
+    pub step: Option<f64>,
+    #[serde(default)]
+    pub fine_step: Option<f64>,
+    #[serde(default)]
+    pub detents: Vec<Detent>,
+    /// For a control held to run its value, such as an electric trim switch: how fast, per second.
+    #[serde(default)]
+    pub rate_per_sec: Option<f64>,
+    /// A follower, such as the right seat's yoke, moves with this node, its value scaled by
+    /// `linked_scale`: the left pedals move opposite the right ones.
+    #[serde(default)]
+    pub linked_from: Option<String>,
+    #[serde(default)]
+    pub linked_scale: Option<f64>,
+    /// The value a momentary switch rests at whatever its channel says, such as a trim rocker's
+    /// centre.
+    #[serde(default)]
+    pub spring_center_pose: Option<f64>,
+}
+
+impl Interaction {
+    /// The gates a lever's value settles into, lowest first; empty for a control without them.
+    pub fn numeric_detents(&self) -> Vec<f64> {
+        let mut gates: Vec<f64> = self
+            .detents
+            .iter()
+            .filter_map(|detent| match detent {
+                Detent::At(value) => Some(*value),
+                Detent::Named(_) => None,
+            })
+            .collect();
+        gates.sort_by(f64::total_cmp);
+        gates
+    }
+
+    /// How the part sits for `value`: turned or slid along `axis` in proportion to where `value`
+    /// falls in `range`, clamped to its travel. `None` for a control without both.
+    pub fn pose(&self, value: f64) -> Option<PartPose> {
+        let ([low, high], [from, to]) = (self.range?, self.travel?);
+        if !(value.is_finite() && high > low) {
+            return None;
+        }
+        let along = ((value - low) / (high - low)).clamp(0.0, 1.0);
+        Some(PartPose {
+            slide: self.motion == "translate",
+            axis: Vec3::from(self.axis),
+            amount: (from + (to - from) * along) as f32,
+        })
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -48,6 +114,43 @@ impl InteractionMap {
     pub fn trainer180() -> Self {
         Self::parse(TRAINER180_INTERACTION_MAP)
             .unwrap_or_else(|error| panic!("the Trainer 180 interaction map must parse: {error}"))
+    }
+
+    /// Moves every part driven by a flight control to where `value` says that control is, by
+    /// channel name such as `controls.throttle`. Followers, like the right seat's pedals, move with
+    /// the node they are linked from, scaled; momentary switches rest at their centre. A part that
+    /// is also a [`JointName`] joint, like the pilot's yoke, sets that joint, so it and its
+    /// follower turn alike.
+    pub fn pose(&self, joints: &mut JointValues, value: impl Fn(&str) -> Option<f64>) {
+        for (name, interaction) in &self.nodes {
+            let Some(pose) = self.value_of(name, &value).and_then(|value| interaction.pose(value)) else {
+                continue;
+            };
+            match JointName::from_node_name(name) {
+                Some(joint) => joints.set(joint, pose.amount),
+                None => joints.set_part(name, pose),
+            }
+        }
+    }
+
+    /// The value node `name` is posed at: its centre if it springs to one, else its channel's
+    /// value through its chain of links, scaled. `None` for a broken or circular chain.
+    fn value_of(&self, name: &str, value: &impl Fn(&str) -> Option<f64>) -> Option<f64> {
+        let first = self.nodes.get(name)?;
+        if let Some(centre) = first.spring_center_pose {
+            return Some(centre);
+        }
+        let (mut node, mut scale) = (first, 1.0);
+        for _ in 0..=self.nodes.len() {
+            match &node.linked_from {
+                Some(leader) => {
+                    scale *= node.linked_scale.unwrap_or(1.0);
+                    node = self.nodes.get(leader)?;
+                }
+                None => return value(&node.channel).map(|value| value * scale),
+            }
+        }
+        None
     }
 
     /// The control `ray` first meets on `asset` posed by `joints`, with its interaction.
@@ -304,6 +407,112 @@ mod tests {
         );
         assert!(aimed > 80, "only {aimed} controls have triangles");
         assert!(itself * 2 > aimed, "only {itself} of {aimed} controls were picked when aimed at");
+    }
+
+    #[test]
+    fn a_posed_part_moves_and_is_picked_where_it_moved_to() {
+        let asset = panel();
+        let mut joints = JointValues::default();
+        joints.set_part("near_switch", PartPose { slide: true, axis: Vec3::Y, amount: 1.0 });
+        let ray = Ray { origin: Vec3::ZERO, direction: Vec3::X };
+        let picked = |joints: &JointValues, ray| {
+            asset.pick(joints, ray, controls).map(|p| asset.nodes[p.node].name.clone())
+        };
+        assert_eq!(
+            picked(&joints, ray).as_deref(),
+            Some("far_switch"),
+            "the near switch slid out of the way"
+        );
+        assert_eq!(picked(&joints, Ray { origin: Vec3::Y, ..ray }).as_deref(), Some("near_switch"));
+        // A quarter turn about +Y swings the cap's offset from +X to -Z.
+        joints.set_part(
+            "knob_pivot",
+            PartPose { slide: false, axis: Vec3::Y, amount: std::f32::consts::FRAC_PI_2 },
+        );
+        let matrices = asset.evaluate_node_matrices(&joints);
+        let pivot = asset.nodes.iter().position(|n| n.name == "knob_pivot").unwrap();
+        assert!((matrices[pivot].transform_point3(Vec3::X) - Vec3::new(0.8, 0.5, -1.0)).length() < 1e-5);
+    }
+
+    #[test]
+    fn flight_controls_pose_their_parts_across_their_travel() {
+        let map = InteractionMap::trainer180();
+        let throttle = &map.nodes["plunger_throttle"];
+        assert_eq!(
+            (throttle.range, throttle.travel, throttle.step),
+            (Some([0.0, 1.0]), Some([-0.075, 0.0]), Some(0.02))
+        );
+        let idle = throttle.pose(0.0).unwrap();
+        assert!(idle.slide && idle.axis == Vec3::X && (idle.amount + 0.075).abs() < 1e-7, "{idle:?}");
+        assert!((throttle.pose(0.5).unwrap().amount + 0.0375).abs() < 1e-7);
+        assert_eq!(throttle.pose(7.0).unwrap().amount, 0.0, "clamped to full travel");
+        assert_eq!(throttle.pose(f64::NAN), None);
+        assert_eq!(map.nodes["lever_flaps"].numeric_detents(), [0.0, 1.0 / 3.0, 1.0]);
+        let magnetos = &map.nodes["switch_ignition_key"];
+        assert!(!magnetos.detents.is_empty() && magnetos.numeric_detents().is_empty(), "named positions");
+
+        let mut joints = JointValues::default();
+        map.pose(&mut joints, |channel| (channel == "controls.rudder").then_some(1.0));
+        for (pedal, forward) in [
+            ("pedal_rudder_right", 0.075),
+            ("pedal_copilot_right", 0.075),
+            ("pedal_rudder_left", -0.075),
+            ("pedal_copilot_left", -0.075),
+        ] {
+            let amount = joints.part(pedal).unwrap().amount;
+            assert!(
+                (amount - forward).abs() < 1e-7,
+                "{pedal} at {amount}: right rudder pushes the right pedals in"
+            );
+        }
+        assert_eq!(joints.part("plunger_throttle"), None, "only the channels given are posed");
+
+        let mut trimmed = JointValues::default();
+        map.pose(&mut trimmed, |channel| (channel == "controls.trim").then_some(1.0));
+        assert_eq!(trimmed.part("sw_yoke_trim_left").unwrap().amount, 0.0, "the rocker rests centred");
+        assert!(trimmed.part("wheel_elevator_trim").unwrap().amount > 21.0, "the wheel does not");
+
+        let mut rolled = JointValues::default();
+        rolled.set(JointName::Yoke, 45_f32.to_radians());
+        map.pose(&mut rolled, |channel| (channel == "controls.aileron").then_some(1.0));
+        assert!(
+            (rolled.get(JointName::Yoke) - std::f32::consts::FRAC_PI_3).abs() < 1e-6,
+            "the pilot's yoke joint takes the map's roll"
+        );
+        assert!((rolled.part("yoke_right").unwrap().amount - std::f32::consts::FRAC_PI_3).abs() < 1e-6);
+
+        let mut circular = map.clone();
+        let link = |from: &str| Some(from.to_owned());
+        circular.nodes.get_mut("pedal_rudder_left").unwrap().linked_from = link("pedal_copilot_left");
+        circular.nodes.get_mut("pedal_copilot_left").unwrap().linked_from = link("pedal_rudder_left");
+        let mut joints = JointValues::default();
+        circular.pose(&mut joints, |_| Some(1.0));
+        assert_eq!(joints.part("pedal_rudder_left"), None, "a circular link poses nothing");
+        assert!(joints.part("pedal_rudder_right").is_some());
+        let trim = &map.nodes["wheel_elevator_trim"];
+        assert!(
+            !trim.pose(-1.0).unwrap().slide && (trim.pose(-1.0).unwrap().amount + 21.991_15).abs() < 1e-4
+        );
+    }
+
+    #[test]
+    fn the_pilots_and_copilots_yokes_turn_alike_in_the_built_cockpit() {
+        let Some(path) = cockpit() else {
+            eprintln!("Skipping the yoke check: trainer180_cockpit.glb is not built");
+            return;
+        };
+        let asset = GlbAsset::load_from_path(&path).unwrap();
+        let map = InteractionMap::trainer180();
+        let mut joints = JointValues::default();
+        joints.set(JointName::Yoke, 45_f32.to_radians());
+        map.pose(&mut joints, |channel| (channel == "controls.aileron").then_some(1.0));
+        let matrices = asset.evaluate_node_matrices(&joints);
+        let up = |name: &str| {
+            let index = asset.nodes.iter().position(|node| node.name == name).unwrap();
+            matrices[index].y_axis.truncate().normalize()
+        };
+        let error = up("yoke").dot(up("yoke_right")).clamp(-1.0, 1.0).acos().to_degrees();
+        assert!(error < 1e-3, "the yokes disagree by {error} degrees at full roll");
     }
 
     fn cockpit() -> Option<std::path::PathBuf> {

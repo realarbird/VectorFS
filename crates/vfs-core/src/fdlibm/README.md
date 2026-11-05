@@ -49,9 +49,14 @@ separate Node comparison corpus. Neither tool rebaselines flight fixtures.
 ## Native source-oracle compatibility
 
 The native simulation and geometry helpers select the explicit contractions in
-`fdlibm::oracle` for sin, cos, atan and atan2. Each `f64::mul_add` specifies
-one correctly rounded operation, independent of compiler contraction decisions;
-fast-math remains disabled. The base entry points and their independent
+`fdlibm::oracle` for sin, cos, atan and atan2. Each multiply-add is one
+correctly rounded `libm::fma`, independent of compiler contraction decisions and
+of the platform C runtime; fast-math remains disabled. `libm::fma` uses the FMA
+instruction where the CPU has one and a correctly rounded software fallback
+elsewhere. `f64::mul_add` is not used: on x86_64 without the FMA target feature
+it calls the C runtime's `fma`, and mingw-w64's is not correctly rounded. On
+x86_64-pc-windows-gnu a third of random operands came out one ULP off, and the
+oracle's trig drifted from Node by one ULP on 17 of 3038 edge vectors. The base entry points and their independent
 non-contracted reference tests remain unchanged.
 
 This was necessary after the original takeoff trace exposed a low-speed angle

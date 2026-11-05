@@ -10,9 +10,9 @@ pub use glb::{
     AlphaMode, DecodedImage, GlbAsset, MAX_GLB_BYTES, ModelError, ModelMaterial, ModelMesh, ModelNode,
     ModelPrimitive, ModelVertex, NodeJoint,
 };
-pub use interaction::{Interaction, InteractionMap, Pick, Ray, TRAINER180_INTERACTION_MAP};
+pub use interaction::{Detent, Interaction, InteractionMap, Pick, Ray, TRAINER180_INTERACTION_MAP};
 pub use joints::{
-    BODY_TO_MODEL_DMAT3, BodyTransform, JointKind, JointName, JointValues, MODEL_TO_BODY_DMAT3,
+    BODY_TO_MODEL_DMAT3, BodyTransform, JointKind, JointName, JointValues, MODEL_TO_BODY_DMAT3, PartPose,
 };
 pub use pass::{AircraftModelPass, ModelController, ModelStatus, Visibility};
 
