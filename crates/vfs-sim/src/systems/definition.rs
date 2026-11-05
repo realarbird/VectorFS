@@ -1,4 +1,4 @@
-//! Authored Stage A engineering estimates, not manufacturer calibration data.
+//! Authored Stage A/B engineering estimates, not manufacturer calibration data.
 use super::*;
 use std::collections::BTreeMap;
 use vfs_core::types::{Provenance, ProvenanceStatus};
@@ -12,10 +12,80 @@ pub fn trainer_definition() -> SystemsDefinition {
         airspeed_cooling_per_mps: 0.003,
         warm_k,
     };
+    // Slots bind by ID, not TOML iteration order. Child avionics branches share the bus feed.
+    let circuits = [
+        ("alt_field", 5.0),
+        ("warn_annun", 5.0),
+        ("fuel_pump", 5.0),
+        ("beacon_strobe", 10.0),
+        ("ldg_light", 15.0),
+        ("nav_lights", 5.0),
+        ("inst_lights", 5.0),
+        ("pitot_heat", 15.0),
+        ("flaps", 15.0),
+        ("turn_coord", 5.0),
+        ("avionics", 15.0),
+        ("nav_com1", 10.0),
+        ("xpdr", 5.0),
+        ("autopilot", 5.0),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(slot, (id, rating))| CircuitDefinition {
+        id: id.into(),
+        slot: slot as u8,
+        bus: if slot >= 10 { ElectricalBus::Avionics } else { ElectricalBus::Main },
+        parent: (slot > 10).then_some(10),
+        breaker_rating_a: rating,
+        trip_i2t_a2_s: rating * rating * 2.0,
+        cooling_time_s: 10.0,
+        reset_heat_fraction: 0.25,
+    })
+    .collect();
+    let loads = [
+        ("starter", None, ElectricalLoadKind::Starter),
+        ("alt_field", Some(0), ElectricalLoadKind::AlternatorField),
+        ("fuel_pump", Some(2), ElectricalLoadKind::AuxiliaryFuelPump { power_w: 60.0 }),
+        ("warn_annun", Some(1), ElectricalLoadKind::Annunciators { power_w: 12.0 }),
+        ("beacon", Some(3), ElectricalLoadKind::LightSwitch { slot: 0, power_w: 12.0 }),
+        ("landing", Some(4), ElectricalLoadKind::LightSwitch { slot: 1, power_w: 100.0 }),
+        ("taxi", Some(4), ElectricalLoadKind::LightSwitch { slot: 2, power_w: 50.0 }),
+        ("nav", Some(5), ElectricalLoadKind::LightSwitch { slot: 3, power_w: 30.0 }),
+        ("strobe", Some(3), ElectricalLoadKind::LightSwitch { slot: 4, power_w: 36.0 }),
+        ("panel", Some(6), ElectricalLoadKind::LightDimmer { index: 0, power_w: 15.0 }),
+        ("glareshield", Some(6), ElectricalLoadKind::LightDimmer { index: 1, power_w: 10.0 }),
+        ("radio", Some(6), ElectricalLoadKind::LightDimmer { index: 2, power_w: 10.0 }),
+        ("pedestal", Some(6), ElectricalLoadKind::LightDimmer { index: 3, power_w: 5.0 }),
+        ("pitot_heat", Some(7), ElectricalLoadKind::PitotHeat { power_w: 120.0 }),
+        ("flaps", Some(8), ElectricalLoadKind::FlapMotor { power_w: 180.0 }),
+        ("turn_coord", Some(9), ElectricalLoadKind::TurnCoordinator { power_w: 12.0 }),
+        ("avionics", Some(10), ElectricalLoadKind::Avionics { power_w: 24.0 }),
+        ("nav_com1", Some(11), ElectricalLoadKind::NavCom { power_w: 48.0 }),
+        ("xpdr", Some(12), ElectricalLoadKind::Transponder { power_w: 24.0 }),
+        (
+            "autopilot",
+            Some(13),
+            ElectricalLoadKind::Autopilot { standby_power_w: 18.0, active_power_w: 72.0 },
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(slot, (id, circuit, consumer))| ElectricalLoadDefinition {
+        id: id.into(),
+        slot: slot as u8,
+        bus: if circuit.is_some_and(|slot| slot >= 10) {
+            ElectricalBus::Avionics
+        } else {
+            ElectricalBus::Main
+        },
+        circuit,
+        consumer,
+    })
+    .collect();
     SystemsDefinition {
         schema_version: SYSTEMS_SCHEMA_VERSION,
         model_id: MODEL_ID.to_owned(),
-        revision: 1,
+        revision: 2,
         engine: PistonDefinition {
             induction: InductionKind::FuelInjected,
             mixture: MixtureDefinition {
@@ -121,34 +191,23 @@ pub fn trainer_definition() -> SystemsDefinition {
                 minimum_field_voltage_v: 16.0,
                 field_power_w: 25.0,
             },
-            circuits: vec![],
-            loads: vec![
-                ElectricalLoadDefinition {
-                    id: "starter".into(),
-                    slot: 0,
-                    bus: ElectricalBus::Main,
-                    circuit: None,
-                    consumer: ElectricalLoadKind::Starter,
-                },
-                ElectricalLoadDefinition {
-                    id: "alt_field".into(),
-                    slot: 1,
-                    bus: ElectricalBus::Main,
-                    circuit: None,
-                    consumer: ElectricalLoadKind::AlternatorField,
-                },
-                ElectricalLoadDefinition {
-                    id: "fuel_pump".into(),
-                    slot: 2,
-                    bus: ElectricalBus::Main,
-                    circuit: None,
-                    consumer: ElectricalLoadKind::AuxiliaryFuelPump { power_w: 60.0 },
-                },
-            ],
+            circuits,
+            loads,
             avionics_minimum_voltage_v: 20.0,
             low_voltage_v: 25.0,
         },
-        lighting: None,
+        lighting: Some(LightingDefinition {
+            switches: ["beacon", "landing", "taxi", "nav", "strobe"]
+                .into_iter()
+                .enumerate()
+                .map(|(slot, id)| LightSwitchDefinition { id: id.into(), slot: slot as u8 })
+                .collect(),
+            dimmers: ["panel", "glareshield", "radio", "pedestal"]
+                .into_iter()
+                .enumerate()
+                .map(|(index, id)| LightDimmerDefinition { id: id.into(), index: index as u8 })
+                .collect(),
+        }),
         vacuum: None,
         pitot_static: None,
         running_controls: SystemsControls {
@@ -157,28 +216,43 @@ pub fn trainer_definition() -> SystemsDefinition {
             electrical: ElectricalControls {
                 master_battery: true,
                 master_alternator: true,
-                avionics_master: false,
+                avionics_master: true,
                 pitot_heat: false,
-                breakers_closed: 0,
+                breakers_closed: (1 << 14) - 1,
             },
-            lights: LightingControls { switches_on: 0, dimmers: [0.0; 4] },
+            lights: LightingControls { switches_on: 0, dimmers: [0.0, 0.0, 0.75, 0.0] },
             alternate_static: false,
             parking_brake: false,
         },
-        provenance: BTreeMap::from([(
-            "stage-a".into(),
-            Provenance {
-                source: "Original VectorFS Stage A engineering model".into(),
-                method: concat!(
-                    "Estimated mixture, ignition, starter, thermal, fuel and electrical parameters. The ",
-                    "idle floor balances the original static prop and friction load near 650 RPM. Oil ",
-                    "pump pressure saturates by 1000 RPM. Nominal cruise torque/fuel expressions retain ",
-                    "the legacy fit; no manufacturer start/temperature calibration. Breakers, avionics ",
-                    "supply, lighting and instruments await later stages.",
-                )
-                .into(),
-                status: ProvenanceStatus::Estimated,
-            },
-        )]),
+        provenance: BTreeMap::from([
+            (
+                "stage-a".into(),
+                Provenance {
+                    source: "Original VectorFS Stage A engineering model".into(),
+                    method: concat!(
+                        "Estimated mixture, ignition, starter, thermal, fuel and electrical parameters. The ",
+                        "idle floor balances the original static prop and friction load near 650 RPM. Oil ",
+                        "pump pressure saturates by 1000 RPM. Nominal cruise torque/fuel expressions retain ",
+                        "the legacy fit; no manufacturer start/temperature calibration.",
+                    )
+                    .into(),
+                    status: ProvenanceStatus::Estimated,
+                },
+            ),
+            (
+                "stage-b".into(),
+                Provenance {
+                    source: "Original VectorFS Stage B engineering model".into(),
+                    method: concat!(
+                        "Estimated cockpit circuit ratings, parent bus, resistive watt ratings, ",
+                        "thermal breaker integral/cooling, voltage-scaled flap motor and lighting. Shorts ",
+                        "draw ten times the circuit rating at nominal voltage. No manufacturer electrical ",
+                        "calibration. Pitot heat is an electrical load; line/heater memory awaits Stage C."
+                    )
+                    .into(),
+                    status: ProvenanceStatus::Estimated,
+                },
+            ),
+        ]),
     }
 }

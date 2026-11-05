@@ -23,13 +23,7 @@ pub fn checked_definition(a: &AircraftDefinition) -> Result<(), SimError> {
         d.schema_version == SYSTEMS_SCHEMA_VERSION && d.model_id == MODEL_ID && d.revision > 0,
         "systems model/schema/revision",
     )?;
-    require(
-        d.lighting.is_none()
-            && d.vacuum.is_none()
-            && d.pitot_static.is_none()
-            && d.electrical.circuits.is_empty(),
-        "systems group requires a later stage",
-    )?;
+    require(d.vacuum.is_none() && d.pitot_static.is_none(), "systems group requires a later stage")?;
     require(
         d.provenance.len() <= 64
             && d.provenance.iter().all(|(k, v)| {
@@ -231,42 +225,7 @@ pub fn checked_definition(a: &AircraftDefinition) -> Result<(), SimError> {
             && positive(d.electrical.avionics_minimum_voltage_v),
         "alternator/bus",
     )?;
-    require(d.electrical.loads.len() <= MAX_ELECTRICAL_LOADS, "load count")?;
-    let mut slots = BTreeSet::new();
-    let mut ids = BTreeSet::new();
-    let mut starter = 0;
-    let mut field = 0;
-    let mut pump = 0;
-    let mut prev = None;
-    for l in &d.electrical.loads {
-        require(
-            id(&l.id)
-                && ids.insert(&l.id)
-                && l.slot < 64
-                && slots.insert(l.slot)
-                && prev.is_none_or(|p| p < l.slot)
-                && l.bus == ElectricalBus::Main
-                && l.circuit.is_none(),
-            "Stage A main bus load",
-        )?;
-        prev = Some(l.slot);
-        match l.consumer {
-            ElectricalLoadKind::Starter => starter += 1,
-            ElectricalLoadKind::AlternatorField => field += 1,
-            ElectricalLoadKind::AuxiliaryFuelPump { power_w } => {
-                pump += 1;
-                require(positive(power_w), "fuel pump watts")?;
-            }
-            ElectricalLoadKind::Constant { power_w } => {
-                require(range(power_w, 0.0, 1e6), "constant load watts")?
-            }
-            _ => return Err(SimError::InvalidInput("electrical load requires a later stage")),
-        }
-    }
-    require(
-        starter == 1 && field == 1 && pump <= 1 && (f.auxiliary_pump_pressure_pa == 0.0 || pump == 1),
-        "physical load bindings",
-    )?;
+    checked_electrical(d)?;
     checked_commands(&d.running_controls, d)?;
     require(
         d.running_controls.engine.mixture == m.reference
@@ -286,13 +245,22 @@ pub fn checked_commands(c: &SystemsControls, d: &SystemsDefinition) -> Result<()
     )?;
     require(d.fuel.selectors.iter().any(|s| s.slot == c.fuel.selector), "fuel selector slot")?;
     require(
-        c.electrical.breakers_closed == 0
-            && !c.electrical.pitot_heat
+        c.electrical.breakers_closed & !circuit_mask(d) == 0
+            && (!c.electrical.pitot_heat
+                || d.electrical
+                    .loads
+                    .iter()
+                    .any(|l| matches!(l.consumer, ElectricalLoadKind::PitotHeat { .. })))
             && !c.alternate_static
-            && !c.parking_brake
-            && c.lights.switches_on == 0
-            && c.lights.dimmers == [0.0; 4],
-        "command requires a later stage",
+            && c.lights.switches_on & !light_mask(d) == 0
+            && c.lights.dimmers.iter().enumerate().all(|(i, v)| {
+                range(*v, 0.0, 1.0)
+                    && (*v == 0.0
+                        || d.lighting
+                            .as_ref()
+                            .is_some_and(|l| l.dimmers.iter().any(|dim| usize::from(dim.index) == i)))
+            }),
+        "unknown or unavailable system command",
     )
 }
 
@@ -329,18 +297,164 @@ pub fn checked_memory(s: &SimulationState, d: &SystemsDefinition) -> Result<(), 
     require(
         range(el.battery_charge_c, 0.0, d.electrical.battery.capacity_c)
             && range(el.main_bus_v, 0.0, d.electrical.alternator.regulated_voltage_v)
-            && el.circuits.is_empty()
+            && el.circuits.len() == d.electrical.circuits.len()
             && sys.vacuum.is_none()
             && sys.pitot_static.is_none(),
         "electrical/unsupported memory",
     )?;
+    for (m, spec) in el.circuits.iter().zip(&d.electrical.circuits) {
+        require(
+            m.slot == spec.slot
+                && range(m.heat_a2_s, 0.0, spec.trip_i2t_a2_s)
+                && (m.heat_a2_s < spec.trip_i2t_a2_s || m.tripped),
+            "circuit memory",
+        )?;
+    }
     let f = sys.faults;
     require(
         !f.vacuum_failed
             && !f.pitot_inlet_blocked
             && !f.pitot_drain_blocked
             && !f.static_port_blocked
-            && f.shorted_circuits == 0,
+            && f.shorted_circuits & !circuit_mask(d) == 0,
         "fault requires a later stage",
     )
+}
+
+pub(super) fn circuit_mask(d: &SystemsDefinition) -> u64 {
+    d.electrical.circuits.iter().fold(0, |m, c| m | 1_u64.checked_shl(u32::from(c.slot)).unwrap_or(0))
+}
+fn light_mask(d: &SystemsDefinition) -> u64 {
+    d.lighting.as_ref().map_or(0, |l| {
+        l.switches.iter().fold(0, |m, c| m | 1_u64.checked_shl(u32::from(c.slot)).unwrap_or(0))
+    })
+}
+fn checked_electrical(d: &SystemsDefinition) -> Result<(), SimError> {
+    require(
+        d.electrical.circuits.len() <= MAX_CIRCUITS && d.electrical.loads.len() <= MAX_ELECTRICAL_LOADS,
+        "electrical collection size",
+    )?;
+    let mut ids = BTreeSet::new();
+    let mut previous = None;
+    for c in &d.electrical.circuits {
+        require(
+            id(&c.id)
+                && ids.insert(&c.id)
+                && c.slot < 64
+                && previous.is_none_or(|p| p < c.slot)
+                && range(c.breaker_rating_a, 1e-6, 1e5)
+                && positive(c.trip_i2t_a2_s)
+                && positive(c.cooling_time_s)
+                && range(c.reset_heat_fraction, 0.0, 1.0)
+                && c.reset_heat_fraction < 1.0,
+            "circuit definition/order",
+        )?;
+        previous = Some(c.slot);
+    }
+    for c in &d.electrical.circuits {
+        let mut next = c.parent;
+        let mut visited = 1_u64 << c.slot;
+        while let Some(slot) = next {
+            require(slot < 64 && visited & (1 << slot) == 0, "circuit parent cycle")?;
+            let p = d
+                .electrical
+                .circuits
+                .iter()
+                .find(|v| v.slot == slot)
+                .ok_or(SimError::InvalidInput("unknown circuit parent"))?;
+            require(
+                c.bus != ElectricalBus::Main || p.bus == ElectricalBus::Main,
+                "main circuit below avionics bus",
+            )?;
+            visited |= 1 << slot;
+            next = p.parent;
+        }
+    }
+    let mut switches = BTreeSet::new();
+    let mut dimmers = BTreeSet::new();
+    if let Some(l) = &d.lighting {
+        require(
+            l.switches.len() <= MAX_LIGHT_SWITCHES && l.dimmers.len() <= LIGHT_DIMMER_COUNT,
+            "lighting collection size",
+        )?;
+        let mut ids = BTreeSet::new();
+        for v in &l.switches {
+            require(
+                id(&v.id) && ids.insert(&v.id) && v.slot < 64 && switches.insert(v.slot),
+                "light switch definition",
+            )?;
+        }
+        for v in &l.dimmers {
+            require(
+                id(&v.id)
+                    && ids.insert(&v.id)
+                    && usize::from(v.index) < LIGHT_DIMMER_COUNT
+                    && dimmers.insert(v.index),
+                "light dimmer definition",
+            )?;
+        }
+    }
+    let mut ids = BTreeSet::new();
+    let mut roles = BTreeSet::new();
+    let mut mapped_switches = BTreeSet::new();
+    let mut mapped_dimmers = BTreeSet::new();
+    let mut previous = None;
+    for l in &d.electrical.loads {
+        require(
+            id(&l.id) && ids.insert(&l.id) && l.slot < 64 && previous.is_none_or(|p| p < l.slot),
+            "load definition/order",
+        )?;
+        previous = Some(l.slot);
+        if let Some(slot) = l.circuit {
+            require(
+                d.electrical.circuits.iter().any(|c| c.slot == slot && c.bus == l.bus),
+                "load circuit/bus",
+            )?;
+        }
+        let (role, power) = match l.consumer {
+            ElectricalLoadKind::Starter => {
+                require(l.bus == ElectricalBus::Main, "starter bus")?;
+                (Some(0), 0.0)
+            }
+            ElectricalLoadKind::AlternatorField => {
+                require(l.bus == ElectricalBus::Main, "alternator field bus")?;
+                (Some(1), 0.0)
+            }
+            ElectricalLoadKind::AuxiliaryFuelPump { power_w } => (Some(2), power_w),
+            ElectricalLoadKind::PitotHeat { power_w } => (Some(3), power_w),
+            ElectricalLoadKind::FlapMotor { power_w } => (Some(4), power_w),
+            ElectricalLoadKind::TurnCoordinator { power_w } => (Some(5), power_w),
+            ElectricalLoadKind::Annunciators { power_w } => (Some(6), power_w),
+            ElectricalLoadKind::Avionics { power_w } => (Some(7), power_w),
+            ElectricalLoadKind::NavCom { power_w } => (Some(8), power_w),
+            ElectricalLoadKind::Transponder { power_w } => (Some(9), power_w),
+            ElectricalLoadKind::Autopilot { standby_power_w, active_power_w } => {
+                require(
+                    range(standby_power_w, 0.0, 1e6) && active_power_w >= standby_power_w,
+                    "autopilot watts",
+                )?;
+                (Some(10), active_power_w)
+            }
+            ElectricalLoadKind::LightSwitch { slot, power_w } => {
+                require(switches.contains(&slot) && mapped_switches.insert(slot), "light switch load")?;
+                (None, power_w)
+            }
+            ElectricalLoadKind::LightDimmer { index, power_w } => {
+                require(dimmers.contains(&index) && mapped_dimmers.insert(index), "light dimmer load")?;
+                (None, power_w)
+            }
+            ElectricalLoadKind::Constant { power_w } => (None, power_w),
+        };
+        require(range(power, 0.0, 1e6) && (role.is_none_or(|r| r < 2) || power > 0.0), "load watts")?;
+        if let Some(role) = role {
+            require(roles.insert(role), "duplicate physical consumer")?;
+        }
+    }
+    require(
+        roles.contains(&0)
+            && roles.contains(&1)
+            && (d.fuel.auxiliary_pump_pressure_pa == 0.0 || roles.contains(&2)),
+        "physical load bindings",
+    )?;
+    require(switches == mapped_switches && dimmers == mapped_dimmers, "unbound lighting definition")
 }

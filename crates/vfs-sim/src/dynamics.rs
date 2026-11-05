@@ -3,6 +3,8 @@ use crate::{aerodynamics::evaluate_forces, error::SimError, integrator::rk4, typ
 use vfs_core::fdlibm::oracle as fdlibm;
 use vfs_core::{geodesy::*, math::*};
 pub const PHYSICS_DT: f64 = 1.0 / 120.0;
+pub(crate) const FLAP_TIME_S: f64 = 1.5;
+pub(crate) const FLAP_MAX_RATE_RAD_S: f64 = 0.07;
 pub type PackedState = [f64; 25];
 pub fn pack(s: &SimulationState) -> PackedState {
     [
@@ -74,13 +76,18 @@ pub fn derivatives(
         c.rudder * a.limits.rudder,
         c.flaps * a.limits.flaps,
     ];
-    let rates: [f64; 4] = std::array::from_fn(|i| {
+    let mut rates: [f64; 4] = std::array::from_fn(|i| {
         clamp(
-            (targets[i] - s.surfaces[i]) / if i == 3 { 1.5 } else { 0.09 },
-            -if i == 3 { 0.07 } else { 1.8 },
-            if i == 3 { 0.07 } else { 1.8 },
+            (targets[i] - s.surfaces[i]) / if i == 3 { FLAP_TIME_S } else { 0.09 },
+            -if i == 3 { FLAP_MAX_RATE_RAD_S } else { 1.8 },
+            if i == 3 { FLAP_MAX_RATE_RAD_S } else { 1.8 },
         )
     });
+    if let Some(gain) = crate::systems::flap_rate_gain(s, c, a)
+        && gain != 1.0
+    {
+        rates[3] *= gain;
+    }
     Ok([
         s.velocity[0],
         s.velocity[1],
@@ -130,6 +137,17 @@ pub fn advance(
     a: &AircraftDefinition,
     dt: f64,
 ) -> Result<SimulationState, SimError> {
+    advance_with_autopilot(s, c, env, a, dt, false)
+}
+
+pub(crate) fn advance_with_autopilot(
+    s: &SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+    dt: f64,
+    autopilot: bool,
+) -> Result<SimulationState, SimError> {
     if !dt.is_finite() || dt <= 0.0 || dt > PHYSICS_DT + 1e-10 {
         return Err(SimError::InvalidTimestep);
     }
@@ -147,7 +165,7 @@ pub fn advance(
     let h = dt / f64::from(n);
     let mut state = SimulationState { contact_mode, ..s.clone() };
     for _ in 0..n {
-        crate::systems::prepare(&mut state, c, a, h);
+        crate::systems::prepare(&mut state, c, a, h, autopilot);
         if contact_mode {
             relax(&mut state, c, env, a, h / 2.0)?;
         }
@@ -162,7 +180,7 @@ pub fn advance(
         state.attitude = qnormalize(state.attitude)?;
         state.fuel = max(0.0, state.fuel);
         state.rpm = max(0.0, state.rpm);
-        crate::systems::finish(&base, &mut state, c, env, a, h)?;
+        crate::systems::finish(&base, &mut state, c, env, a, h, autopilot)?;
         if contact_mode {
             relax(&mut state, c, env, a, h / 2.0)?;
         }

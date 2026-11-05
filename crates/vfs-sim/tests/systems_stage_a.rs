@@ -435,8 +435,8 @@ fn unsupported_groups_bad_definitions_and_commands_fail_before_publication() {
             0 => x.engine.mixture = f64::NAN,
             1 => x.engine.carb_heat = 1.0,
             2 => x.fuel.selector = 99,
-            3 => x.electrical.breakers_closed = 1,
-            4 => x.parking_brake = true,
+            3 => x.electrical.breakers_closed = 1 << 63,
+            4 => x.alternate_static = true,
             _ => unreachable!(),
         }
         assert!(e.set_controls(c).is_err());
