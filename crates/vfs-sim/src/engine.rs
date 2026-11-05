@@ -1,7 +1,7 @@
 //! Fixed 120 Hz lifecycle and resumable, resident-terrain replay.
 use crate::{
     autopilot::Autopilot,
-    dynamics::{PHYSICS_DT, advance},
+    dynamics::PHYSICS_DT,
     error::SimError,
     recording::{InputEvent, MAX_TICKS, Recording, RecordingBody, TerrainReference, from_bits},
     sensors::read_sensors,
@@ -257,7 +257,13 @@ impl SimulationEngine {
             sequence: self.sequence,
             step_cost,
             context: None,
-            systems: crate::systems::frame(&self.state, &controls, &self.environment, &self.aircraft)?,
+            systems: crate::systems::frame_with_autopilot(
+                &self.state,
+                &controls,
+                &self.environment,
+                &self.aircraft,
+                self.ap.enabled,
+            )?,
         })
     }
     fn contact_possible(&self) -> bool {
@@ -304,10 +310,28 @@ impl SimulationEngine {
             crate::systems::checked_pair(&self.state, &controls, &self.aircraft)?;
             checked_weather(&self.environment.weather)?;
             let mut command = checked_autopilot(&self.ap)?;
+            if command.enabled
+                && !crate::systems::autopilot_powered(
+                    &self.state,
+                    &controls,
+                    &self.aircraft,
+                    dt,
+                    command.enabled,
+                )
+            {
+                command.enabled = false;
+            }
             let before = read_sensors(&self.state, &controls, &self.environment, &self.aircraft)?;
             let mut controller = self.autopilot.clone();
             let actual = controller.update(&mut command, &controls, &before, dt)?;
-            let state = advance(&self.state, &actual, &self.environment, &self.aircraft, dt)?;
+            let state = crate::dynamics::advance_with_autopilot(
+                &self.state,
+                &actual,
+                &self.environment,
+                &self.aircraft,
+                dt,
+                command.enabled,
+            )?;
             let event = InputEvent {
                 tick: self.ticks,
                 controls,
@@ -322,6 +346,14 @@ impl SimulationEngine {
                 })
             {
                 self.events.push(event);
+            }
+            // A breaker may trip during the accepted tick. Record the command used for that
+            // tick, then disconnect at its boundary; replay performs the identical transition.
+            if command.enabled
+                && !crate::systems::autopilot_powered(&state, &actual, &self.aircraft, dt, true)
+            {
+                command.enabled = false;
+                controller.reset();
             }
             self.controls = controls;
             self.ap = command;

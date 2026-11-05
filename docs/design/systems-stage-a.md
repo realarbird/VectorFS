@@ -1,5 +1,8 @@
 # M3 Stage A: engine start and run
 
+This describes the landed Stage A boundary. The current trainer adds the circuits
+and actuators documented in [Stage B](systems-stage-b.md).
+
 The opt-in `aircraft::trainer_with_systems()` installs model
 `vectorfs-native-m3-systems-v1`, revision 1. The unchanged `trainer()` has no
 systems extension. Its definition hash, running physics, raw sensor contract,

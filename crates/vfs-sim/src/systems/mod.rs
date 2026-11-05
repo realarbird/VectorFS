@@ -1,9 +1,9 @@
-//! Stage A piston/fuel/main-bus model. No IO, wall clock, or mutable RK probe state.
+//! Stage A/B engine, fuel, electrical and actuator model. No IO, wall clock, or mutable RK probe state.
 //!
 //! The old path is selected when definition/state/commands are absent. With systems installed,
 //! sources and slow memory are split at each accepted contact substep. Engine torque is evaluated
 //! at each RK stage, tank debit once after acceptance. Telemetry cannot refit nominal propulsion.
-//! Later-stage installed definitions/commands are rejected rather than fabricated healthy.
+//! Stage C installed definitions/commands are rejected rather than fabricated healthy.
 use crate::{error::SimError, types::*};
 pub use vfs_core::systems::*;
 use vfs_core::{
@@ -157,6 +157,9 @@ pub fn initialize(
         commands.electrical.master_battery = false;
         commands.electrical.master_alternator = false;
         commands.electrical.avionics_master = false;
+        commands.electrical.pitot_heat = false;
+        commands.lights.switches_on = 0;
+        commands.parking_brake = true;
         c.throttle = 0.0;
         s.rpm = 0.0;
     }
@@ -192,7 +195,17 @@ pub fn initialize(
             battery_charge_c: d.electrical.battery.capacity_c,
             main_bus_v: 0.0,
             alternator_online: false,
-            circuits: vec![],
+            circuits: d
+                .electrical
+                .circuits
+                .iter()
+                .map(|v| CircuitState {
+                    slot: v.slot,
+                    heat_a2_s: 0.0,
+                    tripped: false,
+                    previous_command_closed: commands.electrical.breakers_closed & (1 << v.slot) != 0,
+                })
+                .collect(),
         },
         vacuum: None,
         pitot_static: None,
@@ -201,7 +214,13 @@ pub fn initialize(
     c.systems = Some(commands);
     let distribution_base = s.clone();
     allocate(&distribution_base, s, c, a)?;
-    let supply = electrical::supply(s, commands, d, crate::dynamics::PHYSICS_DT);
+    let supply = electrical::supply(
+        s,
+        commands,
+        d,
+        crate::dynamics::PHYSICS_DT,
+        electrical::Demand::new(s, c, a, false),
+    );
     let pressure = if cold { 0.0 } else { pressure_target(s, commands, d, pump_ratio(supply, d)) };
     let sys = s.systems.as_mut().expect("initialized");
     sys.fuel.feed_pressure_pa = pressure;
@@ -211,10 +230,17 @@ pub fn initialize(
 }
 
 /// Start-of-substep physical supplies. No elapsed memory is advanced here.
-pub(crate) fn prepare(s: &mut SimulationState, c: &Controls, a: &AircraftDefinition, h: f64) {
+pub(crate) fn prepare(
+    s: &mut SimulationState,
+    c: &Controls,
+    a: &AircraftDefinition,
+    h: f64,
+    autopilot: bool,
+) {
     let Some(d) = &a.systems else { return };
     let command = resolve(c, d);
-    let power = electrical::supply(s, command, d, h);
+    electrical::reset_edges(s, command, d);
+    let power = electrical::supply(s, command, d, h, electrical::Demand::new(s, c, a, autopilot));
     let burning = burning(s, command, d);
     let sys = s.systems.as_mut().expect("validated systems");
     sys.electrical.main_bus_v = power.voltage;
@@ -351,10 +377,11 @@ pub(crate) fn finish(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
     h: f64,
+    autopilot: bool,
 ) -> Result<(), SimError> {
     let Some(d) = &a.systems else { return Ok(()) };
     let command = resolve(c, d);
-    let power = electrical::supply(base, command, d, h);
+    let power = electrical::supply(base, command, d, h, electrical::Demand::new(base, c, a, autopilot));
     let target_pressure = pressure_target(out, command, d, pump_ratio(power, d));
     let valid = can_burn(out, command, d);
     let previous = base.systems.as_ref().expect("validated systems");
@@ -430,6 +457,7 @@ pub(crate) fn finish(
         clamp(previous.electrical.battery_charge_c + delta, 0.0, d.electrical.battery.capacity_c);
     sys.electrical.main_bus_v = power.voltage;
     sys.electrical.alternator_online = power.online;
+    electrical::finish_circuits(out, d, power, h);
     checked_memory(out, d)
 }
 
@@ -439,11 +467,27 @@ pub fn frame(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
 ) -> Result<Option<SystemsFrame>, SimError> {
+    frame_with_autopilot(s, c, env, a, false)
+}
+
+pub(crate) fn frame_with_autopilot(
+    s: &SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+    autopilot: bool,
+) -> Result<Option<SystemsFrame>, SimError> {
     checked_pair(s, c, a)?;
     let Some(d) = &a.systems else { return Ok(None) };
     let command = resolve(c, d);
     let sys = s.systems.as_ref().expect("validated systems");
-    let power = electrical::supply(s, command, d, crate::dynamics::PHYSICS_DT);
+    let power = electrical::supply(
+        s,
+        command,
+        d,
+        crate::dynamics::PHYSICS_DT,
+        electrical::Demand::new(s, c, a, autopilot),
+    );
     let force = crate::aerodynamics::evaluate_forces(s, c, env, a)?;
     let starved = !can_burn(s, command, d)
         && (available(s, command, d) <= 0.0 || sys.fuel.feed_pressure_pa < d.fuel.minimum_feed_pressure_pa);
@@ -480,15 +524,15 @@ pub fn frame(
         },
         electrical: ElectricalFrame {
             main_bus_v: power.voltage,
-            avionics_bus_v: None,
+            avionics_bus_v: power.avionics_v,
             battery_charge_c: sys.electrical.battery_charge_c,
             battery_current_a: power.battery_a,
             alternator_current_a: power.alternator_a,
             load_current_a: power.load_a,
             alternator_online: power.online,
-            circuits: None,
+            circuits: power.circuits,
         },
-        lighting: None,
+        lighting: power.lighting,
         vacuum: None,
         pitot_static: None,
         annunciators: AnnunciatorConditions {
@@ -505,4 +549,30 @@ pub fn frame(
             high_vacuum: None,
         },
     }))
+}
+
+/// An absent actuator installation retains the pre-systems flight path. An installed dead motor
+/// holds the existing integrated flap angle; the pilot's handle request is never overwritten.
+pub(crate) fn flap_rate_gain(s: &SimulationState, c: &Controls, a: &AircraftDefinition) -> Option<f64> {
+    let d = a.systems.as_ref()?;
+    electrical::flap_gain(s, resolve(c, d), d)
+}
+pub(crate) fn autopilot_powered(
+    s: &SimulationState,
+    c: &Controls,
+    a: &AircraftDefinition,
+    h: f64,
+    requested: bool,
+) -> bool {
+    let Some(d) = &a.systems else { return true };
+    if !electrical::has_consumer(d, |k| matches!(k, ElectricalLoadKind::Autopilot { .. })) {
+        return true;
+    }
+    let power = electrical::supply(s, resolve(c, d), d, h, electrical::Demand::new(s, c, a, requested));
+    // A custom unbreakered AP is supported as well as the trainer's circuit frame.
+    d.electrical
+        .loads
+        .iter()
+        .find(|l| matches!(l.consumer, ElectricalLoadKind::Autopilot { .. }))
+        .is_some_and(|l| power.powered_loads & (1 << l.slot) != 0)
 }
