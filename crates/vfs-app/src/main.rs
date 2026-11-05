@@ -2,7 +2,8 @@
 //! `--smoke` renders offscreen and exits, for CI machines without a display.
 //!
 //! The window flies the trainer from a three mile final over streamed terrain: Jackson Hole's
-//! runway 19, or wherever `--airport ICAO` and `--runway ID` say. Arrow keys fly the yoke, A and D
+//! runway 19, or wherever `--airport ICAO` and `--runway ID` say. `--cold-and-dark` parks it on
+//! that runway instead, engine stopped and switches off, to start from the cockpit. Arrow keys fly the yoke, A and D
 //! the rudder, W and S the throttle, Q and E the trim, F steps the flaps and B holds the brakes.
 //! Space pauses, C steps the chase camera back and dragging orbits it. F1 puts you in the left seat,
 //! where dragging with the right button looks around, and F2 goes back outside. A controller works
@@ -19,6 +20,7 @@ mod world;
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use vfs_core::systems::SystemsInitialCondition::{ColdAndDark, Running};
 
 use anyhow::{Context, Result, ensure};
 use cockpit::Grip;
@@ -70,17 +72,19 @@ fn credits(buildings: bool) -> Vec<String> {
     lines
 }
 
-/// Where a flight starts: `--airport` and `--runway` from the command line.
+/// Where a flight starts: `--airport`, `--runway` and `--cold-and-dark` from the command line.
 #[derive(Clone)]
 struct Start {
     airport: String,
     /// `None` takes the world's default runway.
     runway: Option<String>,
+    /// Parked on the runway with the engine stopped and every switch off, rather than on final.
+    cold: bool,
 }
 
 impl Default for Start {
     fn default() -> Self {
-        Self { airport: START_AIRPORT.to_owned(), runway: None }
+        Self { airport: START_AIRPORT.to_owned(), runway: None, cold: false }
     }
 }
 
@@ -91,6 +95,7 @@ impl Start {
         Self {
             airport: value("--airport").unwrap_or_else(|| START_AIRPORT.to_owned()),
             runway: value("--runway"),
+            cold: args.iter().any(|arg| arg == "--cold-and-dark"),
         }
     }
 
@@ -359,8 +364,13 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
     );
     capture.renderer_mut().add_overlay(Box::new(pass));
     let initial = flight::approach_start(&world.airport, &runway, &world.terrain().snapshot())?;
-    let flight =
-        flight::Flight::start(world.terrain(), &initial, Weather::default(), flight::afternoon_utc())?;
+    let flight = flight::Flight::start(
+        world.terrain(),
+        &initial,
+        Running,
+        Weather::default(),
+        flight::afternoon_utc(),
+    )?;
     flight.set_held(true);
     let (mut joints, mut propeller, mut wheels) = (JointValues::default(), 0.0, [0.0; 3]);
     let chase = Chase::default();
@@ -461,12 +471,12 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
     let (width, height) = capture.size();
     let size = (f64::from(width), f64::from(height));
     for (name, look) in COCKPIT_SHOTS {
-        cockpit.update(capture.gpu(), &snapshot, &joints, 1.0 / 30.0, true);
+        cockpit.update(capture.gpu(), &snapshot, &flight.aircraft, &joints, 1.0 / 30.0, true);
         let knob = cockpit.throttle_knob(&snapshot.controls);
         let pointed = look.pixel(knob, size).filter(|_| name == "cockpit-panel");
         let label = pointed
             .and_then(|at| cockpit.control_at(look, at, size))
-            .map(|control| cockpit::describe(control, &snapshot.controls, flight.aircraft.limits.flaps));
+            .map(|control| cockpit::describe(control, &snapshot.controls, &flight.aircraft));
         if let (Some(at), Some(label)) = (pointed, &label) {
             println!("{name}: the pointer at ({:.0}, {:.0}) is on: {label}", at.0, at.1);
         }
@@ -474,7 +484,7 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
         // Exposure adapts to the darker cabin over a second or two.
         let mut pixels = Vec::new();
         for _ in 0..45 {
-            cockpit.update(capture.gpu(), &snapshot, &joints, 1.0 / 30.0, true);
+            cockpit.update(capture.gpu(), &snapshot, &flight.aircraft, &joints, 1.0 / 30.0, true);
             pixels = capture.frame(&look.inputs(&snapshot, 1.0 / 30.0))?;
         }
         save_png(&dir.join(format!("{name}.png")), capture.size(), &pixels)?;
@@ -680,8 +690,15 @@ impl Shell {
     /// old flight keeps going if the new one cannot start.
     fn fly_from(&mut self, runway: &str, weather: Weather) -> Result<()> {
         let world = self.world.as_ref().context("no world")?;
-        let start = flight::approach_start(&world.airport, runway, &world.terrain().snapshot())?;
-        let flight = flight::Flight::start(world.terrain(), &start, weather, flight::afternoon_utc())?;
+        let surface = world.terrain().snapshot();
+        let (start, condition) = if self.start.cold {
+            let aircraft = vfs_sim::aircraft::trainer_with_systems();
+            (flight::runway_start(&world.airport, runway, &surface, &aircraft)?, ColdAndDark)
+        } else {
+            (flight::approach_start(&world.airport, runway, &surface)?, Running)
+        };
+        let flight =
+            flight::Flight::start(world.terrain(), &start, condition, weather, flight::afternoon_utc())?;
         flight.set_held(true);
         self.input.set_base(flight.trimmed);
         self.waiting_for_terrain = true;
@@ -844,7 +861,7 @@ impl Shell {
             model.set_visibility(cockpit::exterior_visibility(self.in_cockpit));
         }
         if let Some(cockpit) = &mut self.cockpit {
-            cockpit.update(gpu, &snapshot, &self.joints, dt, self.in_cockpit);
+            cockpit.update(gpu, &snapshot, &flight.aircraft, &self.joints, dt, self.in_cockpit);
         }
         if let Some(tooltip) = &self.tooltip {
             let size = window.inner_size();
@@ -857,8 +874,8 @@ impl Shell {
                     cockpit.control_at(self.look, cursor, size)
                 })
             });
-            let text = control
-                .map(|control| cockpit::describe(control, &snapshot.controls, flight.aircraft.limits.flaps));
+            let text =
+                control.map(|control| cockpit::describe(control, &snapshot.controls, &flight.aircraft));
             tooltip.show(text.as_deref(), pointed.unwrap_or_default());
         }
         let status = if self.waiting_for_terrain {
@@ -954,10 +971,13 @@ impl ApplicationHandler for Shell {
                         if let Some(grip) = self.grip.take() {
                             grip.release(&mut self.input);
                         }
-                        if pressed {
-                            self.grip = self.cursor.and_then(|cursor| {
-                                Grip::take(self.control_under(cursor)?, &self.input, cursor)
-                            });
+                        if pressed
+                            && let Some(cursor) = self.cursor
+                            && let Some(control) = self.control_under(cursor).cloned()
+                        {
+                            let systems =
+                                self.flight.as_ref().and_then(|flight| flight.aircraft.systems.as_ref());
+                            self.grip = Grip::take(&control, &mut self.input, cursor, systems);
                         }
                     }
                     MouseButton::Left => self.chase.dragging = pressed,
@@ -979,7 +999,8 @@ impl ApplicationHandler for Shell {
                     && notches != 0.0
                     && let Some(control) = self.control_under(cursor).cloned()
                 {
-                    cockpit::scroll(&control, notches, self.fine, &mut self.input);
+                    let systems = self.flight.as_ref().and_then(|flight| flight.aircraft.systems.as_ref());
+                    cockpit::scroll(&control, notches, self.fine, &mut self.input, systems);
                 }
             }
             WindowEvent::CursorMoved { position, .. } => {
@@ -1055,7 +1076,7 @@ mod tests {
     fn holding_the_yoke() -> Shell {
         let mut shell = Shell { in_cockpit: true, ..Shell::default() };
         let map = vfs_model::InteractionMap::trainer180();
-        let mut grip = Grip::take(&map.nodes["yoke"], &shell.input, (0.0, 0.0)).unwrap();
+        let mut grip = Grip::take(&map.nodes["yoke"], &mut shell.input, (0.0, 0.0), None).unwrap();
         grip.drag((100.0, 100.0), 900.0, false, &mut shell.input);
         shell.grip = Some(grip);
         assert!(shell.input.poll(0.0, None).aileron > 0.0);

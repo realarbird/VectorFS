@@ -80,7 +80,8 @@ pub fn draw_annunciator(
     avionics: &AvionicsState,
 ) {
     fill_lcd_frame(scene, rect);
-    let powered = avionics.master_bat;
+    // The lamps light only with the battery switched on and the bus alive.
+    let powered = avionics.master_bat && readings.bus_volts > 0.0;
     let cells: [(&str, bool, bool); 6] = [
         ("LOW FUEL L", powered && readings.low_fuel_l, false),
         ("OIL PRESS", powered && readings.low_oil_press, true),

@@ -10,11 +10,12 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result, ensure};
 use vfs_core::math::KNOT;
+use vfs_core::systems::SystemsInitialCondition;
 use vfs_core::types::{
     AircraftDefinition, AutopilotCommand, Controls, EnvironmentSnapshot, SimulationSnapshot, TerrainSampler,
     Weather,
 };
-use vfs_sim::aircraft::trainer;
+use vfs_sim::aircraft::trainer_with_systems;
 use vfs_sim::dynamics::PHYSICS_DT;
 use vfs_sim::engine::{PauseReason, ReplayProgress, ReplaySession, SimulationEngine};
 use vfs_sim::recording::Recording;
@@ -49,6 +50,37 @@ pub fn approach_start(
         altitude_msl: altitude.max(airport.elevation + 200.0),
         heading: runway.heading,
         airspeed: 85.0 * KNOT,
+        fuel: None,
+        flight_path: None,
+    })
+}
+
+/// How far past the threshold a cold-and-dark flight is parked, metres.
+const LINE_UP: f64 = 60.0;
+
+/// Where a cold-and-dark flight starts: stopped on `runway_id`, a little past its threshold, with
+/// `aircraft`'s wheels just touching the runway.
+pub fn runway_start(
+    airport: &Airport,
+    runway_id: &str,
+    surface: &SurfaceSnapshot,
+    aircraft: &AircraftDefinition,
+) -> Result<InitialCondition> {
+    let runway = airport
+        .runways
+        .iter()
+        .find(|r| r.id == runway_id)
+        .with_context(|| format!("{} has no runway {runway_id}", airport.icao))?;
+    let threshold = approach_point(runway, 0.0);
+    let parked = approach_point(runway, -LINE_UP);
+    let rise = (runway.end_elevation - runway.elevation) * LINE_UP / runway.length.max(LINE_UP);
+    let wheels = aircraft.gear.iter().map(|g| g.position[2] + g.radius).fold(0.0, f64::max);
+    Ok(InitialCondition {
+        lat: parked.lat,
+        lon: parked.lon,
+        altitude_msl: threshold.altitude - surface.geoid(threshold.lat, threshold.lon) + rise + wheels,
+        heading: runway.heading,
+        airspeed: 0.0,
         fuel: None,
         flight_path: None,
     })
@@ -109,18 +141,20 @@ pub struct Flight {
 }
 
 impl Flight {
-    /// Trims the aircraft at `start` over the current surface and starts flying it.
+    /// Starts flying the trainer at `start` over the current surface: trimmed with its engine
+    /// running, or stopped cold and dark, as `condition` says.
     pub fn start(
         terrain: Arc<WorldTerrain>,
         start: &InitialCondition,
+        condition: SystemsInitialCondition,
         weather: Weather,
         utc: f64,
     ) -> Result<Self> {
         let surface = terrain.snapshot();
         let environment =
             EnvironmentSnapshot { terrain: surface.clone(), weather, utc, turbulence_seed: TURBULENCE_SEED };
-        let aircraft = trainer();
-        let mut engine = SimulationEngine::new(environment, start, aircraft.clone())?;
+        let aircraft = trainer_with_systems();
+        let mut engine = SimulationEngine::new_with_systems(environment, start, aircraft.clone(), condition)?;
         engine.paused = false;
         let trimmed = engine.controls;
         let shared = Arc::new(Shared::default());
@@ -348,6 +382,7 @@ mod tests {
 
     const LAT: f64 = 43.6 * DEG;
     const LON: f64 = -110.7 * DEG;
+    const UTC: f64 = 1_793_545_200_000.0;
 
     /// Level ground `height` metres up, over the contact tiles around the test point.
     fn level(height: f32) -> SurfaceSnapshot {
@@ -383,6 +418,62 @@ mod tests {
     }
 
     #[test]
+    fn parked_cold_and_dark_the_cockpit_s_controls_start_the_engine_and_it_idles() {
+        use vfs_input::{Channel, Input};
+        let terrain = Arc::new(WorldTerrain::new(level(2000.0)));
+        let gear = trainer_with_systems().gear;
+        let wheels = gear.iter().map(|g| g.position[2] + g.radius).fold(0.0, f64::max);
+        let start = InitialCondition {
+            lat: LAT,
+            lon: LON,
+            altitude_msl: 2000.0 + wheels,
+            airspeed: 0.0,
+            ..InitialCondition::default()
+        };
+        let flight =
+            Flight::start(terrain, &start, SystemsInitialCondition::ColdAndDark, Weather::default(), UTC)
+                .expect("flight");
+        let mut input = Input::default();
+        input.set_base(flight.trimmed);
+        let cold = flight.snapshot().expect("snapshot").systems.expect("systems");
+        assert!(!cold.engine.combusting && cold.electrical.main_bus_v == 0.0, "{cold:?}");
+        flight.release();
+        // Brakes on, master on, fuel in, full rich, a crack of throttle, and the key to START.
+        for (channel, value) in [
+            (Channel::BrakeLeft, 1.0),
+            (Channel::BrakeRight, 1.0),
+            (Channel::MasterBattery, 1.0),
+            (Channel::MasterAlternator, 1.0),
+            (Channel::FuelValve, 1.0),
+            (Channel::Mixture, 1.0),
+            (Channel::Throttle, 0.1),
+            (Channel::Magnetos, 4.0),
+        ] {
+            input.hold(channel, value);
+        }
+        flight.set_controls(input.poll(0.0, None));
+        let cranked = wait_for(&flight, 600);
+        assert!(cranked.systems.as_ref().unwrap().engine.combusting, "caught within 5 s");
+        input.let_go(Channel::Magnetos);
+        flight.set_controls(input.poll(0.0, None));
+        let idling = wait_for(&flight, cranked.sequence + 600);
+        let systems = idling.systems.expect("systems");
+        assert_eq!(systems.controls.engine.magnetos, vfs_core::systems::MagnetoPosition::Both);
+        assert!(systems.engine.combusting && !systems.engine.starter_engaged);
+        assert!(systems.engine.rpm > 600.0, "{} rpm", systems.engine.rpm);
+        assert!(idling.sensors.weight_on_wheels && idling.sensors.ground_speed < 1.0, "held on the brakes");
+
+        // Below its cut-in the alternator leaves the battery to carry the bus; a fast idle charges.
+        input.hold(Channel::Throttle, 0.3);
+        flight.set_controls(input.poll(0.0, None));
+        let fast = wait_for(&flight, idling.sequence + 360);
+        let power = fast.systems.expect("systems").electrical;
+        let rpm = fast.sensors.rpm;
+        assert!(power.alternator_online && power.main_bus_v > 27.0, "{rpm} rpm: {power:?}");
+        assert!(power.battery_current_a > 0.0 && fast.sensors.ground_speed < 1.0, "charging, still braked");
+    }
+
+    #[test]
     fn a_frozen_flight_never_sees_the_world_move_and_replays_after_it_moves_back() {
         let terrain = Arc::new(WorldTerrain::new(level(2000.0)));
         let start = InitialCondition {
@@ -393,7 +484,8 @@ mod tests {
             ..InitialCondition::default()
         };
         let flight =
-            Flight::start(terrain.clone(), &start, Weather::default(), 1_793_545_200_000.0).expect("flight");
+            Flight::start(terrain.clone(), &start, SystemsInitialCondition::Running, Weather::default(), UTC)
+                .expect("flight");
         flight.release();
         let flying = wait_for(&flight, 30);
 

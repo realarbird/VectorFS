@@ -11,6 +11,7 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use gilrs::{Axis, Button, Gilrs};
+use vfs_core::systems::MagnetoPosition;
 use vfs_core::types::Controls;
 
 const POLL_INTERVAL: Duration = Duration::from_millis(8);
@@ -111,7 +112,9 @@ const BUTTONS: [Button; 17] = [
     Button::Mode,
 ];
 
-/// A flight control a cockpit lever, wheel or pedal can work with the mouse.
+/// A control a cockpit lever, wheel, pedal, knob or switch can work with the mouse, by its
+/// interaction-map channel. Values are numbers: switches are 0 or 1, and a knob's value is the
+/// simulator's for that position, such as a magneto switch position or a fuel selector slot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Channel {
     Elevator,
@@ -122,20 +125,67 @@ pub enum Channel {
     Flaps,
     BrakeLeft,
     BrakeRight,
+    /// `engine.mixture`: 0 idle cut-off to 1 full rich.
+    Mixture,
+    /// `engine.magnetos`: the switch's position in [`MAGNETOS`] order, OFF 0 to START 4. START
+    /// springs back to BOTH when let go.
+    Magnetos,
+    /// `fuel.selector`: the slot of the selector position the aircraft defines.
+    FuelSelector,
+    /// `fuel.shutoff`: 1 while the firewall valve is pushed in and fuel can flow, 0 pulled shut,
+    /// as the interaction map has it. The simulator's `shutoff` is the opposite: true when shut.
+    FuelValve,
+    /// `fuel.aux_pump`.
+    FuelPump,
+    /// `elec.master_bat`.
+    MasterBattery,
+    /// `elec.master_alt`.
+    MasterAlternator,
+    /// `elec.avionics_master`.
+    AvionicsMaster,
+}
+
+/// The magneto switch's positions in its detent order, which [`Channel::Magnetos`] counts.
+pub const MAGNETOS: [MagnetoPosition; 5] = [
+    MagnetoPosition::Off,
+    MagnetoPosition::Right,
+    MagnetoPosition::Left,
+    MagnetoPosition::Both,
+    MagnetoPosition::Start,
+];
+
+/// The magneto position an interaction map's detent names, such as `both`.
+pub fn magneto_named(name: &str) -> Option<MagnetoPosition> {
+    Some(match name {
+        "off" => MagnetoPosition::Off,
+        "right" => MagnetoPosition::Right,
+        "left" => MagnetoPosition::Left,
+        "both" => MagnetoPosition::Both,
+        "start" => MagnetoPosition::Start,
+        _ => return None,
+    })
 }
 
 impl Channel {
-    /// The channel an interaction map names, such as `controls.throttle`.
+    /// The channel an interaction map names, such as `controls.throttle` or `engine.mixture`.
     pub fn named(name: &str) -> Option<Self> {
-        Some(match name.strip_prefix("controls.")? {
-            "elevator" => Self::Elevator,
-            "aileron" => Self::Aileron,
-            "rudder" => Self::Rudder,
-            "throttle" => Self::Throttle,
-            "trim" => Self::Trim,
-            "flaps" => Self::Flaps,
-            "brake_left" => Self::BrakeLeft,
-            "brake_right" => Self::BrakeRight,
+        Some(match name {
+            "controls.elevator" => Self::Elevator,
+            "controls.aileron" => Self::Aileron,
+            "controls.rudder" => Self::Rudder,
+            "controls.throttle" => Self::Throttle,
+            "controls.trim" => Self::Trim,
+            "controls.flaps" => Self::Flaps,
+            "controls.brake_left" => Self::BrakeLeft,
+            "controls.brake_right" => Self::BrakeRight,
+            "engine.mixture" => Self::Mixture,
+            "engine.magnetos" => Self::Magnetos,
+            "fuel.selector" => Self::FuelSelector,
+            "fuel.shutoff" => Self::FuelValve,
+            "fuel.aux_pump" => Self::FuelPump,
+            "elec.master_bat" => Self::MasterBattery,
+            "elec.master_alt" => Self::MasterAlternator,
+            "elec.avionics_master" => Self::AvionicsMaster,
             _ => return None,
         })
     }
@@ -143,33 +193,88 @@ impl Channel {
     /// Whether it stays where it is left, like the throttle, rather than springing back, like the
     /// yoke and the brakes.
     pub fn persists(self) -> bool {
-        matches!(self, Self::Throttle | Self::Trim | Self::Flaps)
+        !matches!(self, Self::Elevator | Self::Aileron | Self::Rudder | Self::BrakeLeft | Self::BrakeRight)
+    }
+
+    /// Whether it is one of the aircraft's systems, which only an aircraft that has them flies.
+    pub fn is_system(self) -> bool {
+        matches!(
+            self,
+            Self::Mixture
+                | Self::Magnetos
+                | Self::FuelSelector
+                | Self::FuelValve
+                | Self::FuelPump
+                | Self::MasterBattery
+                | Self::MasterAlternator
+                | Self::AvionicsMaster
+        )
     }
 
     /// Its lowest and highest values.
     pub fn range(self) -> (f64, f64) {
         match self {
             Self::Elevator | Self::Aileron | Self::Rudder | Self::Trim => (-1.0, 1.0),
-            Self::Throttle | Self::Flaps | Self::BrakeLeft | Self::BrakeRight => (0.0, 1.0),
+            Self::Magnetos => (0.0, (MAGNETOS.len() - 1) as f64),
+            Self::FuelSelector => (0.0, f64::from(u8::MAX)),
+            _ => (0.0, 1.0),
         }
     }
 
-    /// Its value in `controls`.
-    pub fn of(self, controls: &Controls) -> f64 {
-        let mut controls = *controls;
-        *self.field(&mut controls)
+    /// Its value in `controls`, or `None` for a system `controls` does not carry.
+    pub fn of(self, controls: &Controls) -> Option<f64> {
+        let flag = |on: bool| if on { 1.0 } else { 0.0 };
+        let flight = |c: Controls| match self {
+            Self::Elevator => Some(c.elevator),
+            Self::Aileron => Some(c.aileron),
+            Self::Rudder => Some(c.rudder),
+            Self::Throttle => Some(c.throttle),
+            Self::Trim => Some(c.trim),
+            Self::Flaps => Some(c.flaps),
+            Self::BrakeLeft => Some(c.brake_left),
+            Self::BrakeRight => Some(c.brake_right),
+            _ => None,
+        };
+        if !self.is_system() {
+            return flight(*controls);
+        }
+        let s = controls.systems?;
+        Some(match self {
+            Self::Mixture => s.engine.mixture,
+            Self::Magnetos => MAGNETOS.iter().position(|&m| m == s.engine.magnetos)? as f64,
+            Self::FuelSelector => f64::from(s.fuel.selector),
+            Self::FuelValve => flag(!s.fuel.shutoff),
+            Self::FuelPump => flag(s.fuel.auxiliary_pump),
+            Self::MasterBattery => flag(s.electrical.master_battery),
+            Self::MasterAlternator => flag(s.electrical.master_alternator),
+            Self::AvionicsMaster => flag(s.electrical.avionics_master),
+            _ => return None,
+        })
     }
 
-    fn field(self, controls: &mut Controls) -> &mut f64 {
-        match self {
-            Self::Elevator => &mut controls.elevator,
-            Self::Aileron => &mut controls.aileron,
-            Self::Rudder => &mut controls.rudder,
-            Self::Throttle => &mut controls.throttle,
-            Self::Trim => &mut controls.trim,
-            Self::Flaps => &mut controls.flaps,
-            Self::BrakeLeft => &mut controls.brake_left,
-            Self::BrakeRight => &mut controls.brake_right,
+    /// Sets it to `value`, already in its range, in `controls`. A system `controls` does not
+    /// carry is left alone.
+    fn set(self, controls: &mut Controls, value: f64) {
+        let on = value >= 0.5;
+        let systems = controls.systems.as_mut();
+        match (self, systems) {
+            (Self::Elevator, _) => controls.elevator = value,
+            (Self::Aileron, _) => controls.aileron = value,
+            (Self::Rudder, _) => controls.rudder = value,
+            (Self::Throttle, _) => controls.throttle = value,
+            (Self::Trim, _) => controls.trim = value,
+            (Self::Flaps, _) => controls.flaps = value,
+            (Self::BrakeLeft, _) => controls.brake_left = value,
+            (Self::BrakeRight, _) => controls.brake_right = value,
+            (_, None) => {}
+            (Self::Mixture, Some(s)) => s.engine.mixture = value,
+            (Self::Magnetos, Some(s)) => s.engine.magnetos = MAGNETOS[value.round() as usize],
+            (Self::FuelSelector, Some(s)) => s.fuel.selector = value.round() as u8,
+            (Self::FuelValve, Some(s)) => s.fuel.shutoff = !on,
+            (Self::FuelPump, Some(s)) => s.fuel.auxiliary_pump = on,
+            (Self::MasterBattery, Some(s)) => s.electrical.master_battery = on,
+            (Self::MasterAlternator, Some(s)) => s.electrical.master_alternator = on,
+            (Self::AvionicsMaster, Some(s)) => s.electrical.avionics_master = on,
         }
     }
 }
@@ -221,6 +326,7 @@ impl Input {
     pub fn release_all(&mut self) {
         self.keys.clear();
         self.held = Controls::default();
+        self.let_go(Channel::Magnetos);
     }
 
     /// Moves `channel` to `value`, clamped to its range, as a hand on the cockpit control would.
@@ -230,20 +336,27 @@ impl Input {
         let (low, high) = channel.range();
         let value = if value.is_finite() { value.clamp(low, high) } else { 0.0 };
         let controls = if channel.persists() { &mut self.controls } else { &mut self.held };
-        *channel.field(controls) = value;
+        channel.set(controls, value);
     }
 
-    /// Lets go of `channel`: the yoke, pedals and brakes spring back; the rest stay put.
+    /// Lets go of `channel`: the yoke, pedals and brakes spring back, and so does the magneto
+    /// switch from START to BOTH; the rest stay put.
     pub fn let_go(&mut self, channel: Channel) {
         if !channel.persists() {
-            *channel.field(&mut self.held) = 0.0;
+            channel.set(&mut self.held, 0.0);
+        }
+        if channel == Channel::Magnetos
+            && let Some(systems) = self.controls.systems.as_mut()
+            && systems.engine.magnetos == MagnetoPosition::Start
+        {
+            systems.engine.magnetos = MagnetoPosition::Both;
         }
     }
 
     /// Where `channel` was last put: a persistent control's value, or the deflection the mouse
-    /// holds on a springing one.
+    /// holds on a springing one. A system the aircraft does not have reads 0.
     pub fn held(&self, channel: Channel) -> f64 {
-        channel.of(if channel.persists() { &self.controls } else { &self.held })
+        channel.of(if channel.persists() { &self.controls } else { &self.held }).unwrap_or(0.0)
     }
 
     /// Steps the flaps a third of their travel, wrapping from full back to up.
@@ -368,7 +481,8 @@ mod tests {
     #[test]
     fn cockpit_controls_held_with_the_mouse_persist_or_spring_back() {
         assert_eq!(Channel::named("controls.brake_left"), Some(Channel::BrakeLeft));
-        assert_eq!(Channel::named("engine.mixture"), None);
+        assert_eq!(Channel::named("engine.mixture"), Some(Channel::Mixture));
+        assert_eq!(Channel::named("lights.beacon"), None, "not flown until its stage lands");
         assert_eq!(Channel::named("throttle"), None);
 
         let mut input = Input::default();
@@ -395,6 +509,64 @@ mod tests {
         input.hold(Channel::Rudder, -0.4);
         input.release_all();
         assert_eq!(input.poll(0.0, None).rudder, 0.0, "losing focus lets go");
+    }
+
+    /// Running controls like the trainer's: full rich on both magnetos, fuel on, both masters on.
+    fn running() -> Controls {
+        use vfs_core::systems::*;
+        let systems = SystemsControls {
+            engine: EngineControls { mixture: 1.0, magnetos: MagnetoPosition::Both, carb_heat: 0.0 },
+            fuel: FuelControls { selector: 0, shutoff: false, auxiliary_pump: false },
+            electrical: ElectricalControls {
+                master_battery: true,
+                master_alternator: true,
+                avionics_master: true,
+                pitot_heat: false,
+                breakers_closed: 0,
+            },
+            lights: LightingControls { switches_on: 0, dimmers: [0.0; 4] },
+            alternate_static: false,
+            parking_brake: false,
+        };
+        Controls { systems: Some(systems), ..Controls::default() }
+    }
+
+    #[test]
+    fn systems_switches_and_knobs_set_the_simulator_s_values() {
+        let mut input = Input::default();
+        input.set_base(running());
+        input.hold(Channel::Mixture, 0.4);
+        input.hold(Channel::FuelSelector, 2.0);
+        input.hold(Channel::FuelValve, 0.0);
+        input.hold(Channel::FuelPump, 1.0);
+        input.hold(Channel::MasterAlternator, 0.0);
+        input.hold(Channel::Magnetos, 1.0);
+        let s = input.poll(0.0, None).systems.expect("systems");
+        assert_eq!(s.engine.mixture, 0.4);
+        assert_eq!((s.fuel.selector, s.fuel.shutoff, s.fuel.auxiliary_pump), (2, true, true));
+        assert!(s.electrical.master_battery && !s.electrical.master_alternator);
+        assert_eq!(s.engine.magnetos, MagnetoPosition::Right);
+        assert_eq!(input.held(Channel::FuelValve), 0.0, "pulled out is shut");
+        assert_eq!(Channel::FuelValve.of(&running()), Some(1.0), "running, the valve is pushed in");
+
+        // The key is held at START to crank and springs back to BOTH when let go.
+        input.hold(Channel::Magnetos, 4.0);
+        assert_eq!(input.poll(0.0, None).systems.unwrap().engine.magnetos, MagnetoPosition::Start);
+        input.let_go(Channel::Magnetos);
+        assert_eq!(input.poll(0.0, None).systems.unwrap().engine.magnetos, MagnetoPosition::Both);
+        input.hold(Channel::Magnetos, 4.0);
+        input.release_all();
+        assert_eq!(input.held(Channel::Magnetos), 3.0, "losing focus lets go of the key");
+        input.hold(Channel::Magnetos, 2.0);
+        input.let_go(Channel::Magnetos);
+        assert_eq!(input.held(Channel::Magnetos), 2.0, "LEFT stays");
+
+        // An aircraft without systems has none to work.
+        let mut plain = Input::default();
+        plain.hold(Channel::MasterBattery, 1.0);
+        assert_eq!(plain.poll(0.0, None).systems, None);
+        assert_eq!((Channel::Mixture.of(&Controls::default()), plain.held(Channel::Mixture)), (None, 0.0));
+        assert_eq!(MAGNETOS.map(|m| magneto_named(&format!("{m:?}").to_lowercase())), MAGNETOS.map(Some));
     }
 
     #[test]

@@ -44,6 +44,12 @@ mod tests {
     use super::*;
 
     fn sample_trimmed_snapshot() -> Result<vfs_core::types::SimulationSnapshot> {
+        let (env, ic) = sample_start();
+        let engine = SimulationEngine::new(env, &ic, trainer())?;
+        Ok(engine.snapshot()?)
+    }
+
+    fn sample_start() -> (EnvironmentSnapshot, InitialCondition) {
         let env = EnvironmentSnapshot {
             terrain: Arc::new(AnalyticTerrain::new(43.6533 * DEG, -110.7300 * DEG, 1966.3)),
             weather: Weather {
@@ -64,8 +70,54 @@ mod tests {
             fuel: None,
             flight_path: Some(-3.0 * DEG),
         };
-        let engine = SimulationEngine::new(env, &ic, trainer())?;
-        Ok(engine.snapshot()?)
+        (env, ic)
+    }
+
+    #[test]
+    fn engine_gauges_switches_and_annunciators_read_the_aircraft_s_systems() -> Result<()> {
+        use vfs_core::systems::SystemsInitialCondition;
+        use vfs_sim::aircraft::trainer_with_systems;
+        let (env, ic) = sample_start();
+        let running = SimulationEngine::new(env.clone(), &ic, trainer_with_systems())?.snapshot()?;
+        let systems = running.systems.clone().expect("systems");
+        let (mut av, mut readings) = (AvionicsState::default(), InstrumentReadings::default());
+        readings.update(&running, &mut av, &NavRunway::default(), 0.0);
+        let fahrenheit = |kelvin: f64| (kelvin - 273.15) * 1.8 + 32.0;
+        assert!((readings.egt_fahrenheit - fahrenheit(systems.engine.egt_k)).abs() < 1e-9);
+        assert!((readings.oil_temp_fahrenheit - fahrenheit(systems.engine.oil_temperature_k)).abs() < 1e-9);
+        assert!((readings.oil_press_psi * 6_894.757 - systems.engine.oil_pressure_pa).abs() < 1e-6);
+        let left = systems.fuel.tanks.iter().find(|t| t.id == "left").unwrap().quantity_kg;
+        assert!((readings.fuel_left_gal - left / KG_PER_US_GAL_100LL).abs() < 1e-9);
+        assert_eq!((readings.bus_volts, readings.ammeter_amps), (28.1, systems.electrical.battery_current_a));
+        assert!(
+            !readings.low_oil_press && !readings.low_volts && !readings.low_fuel_l && !readings.low_fuel_r
+        );
+
+        // A step in oil pressure: the needle lags it by its own 0.3 s, not the engine's.
+        let mut dropped = running.clone();
+        dropped.systems.as_mut().unwrap().engine.oil_pressure_pa = 0.0;
+        let before = readings.oil_press_psi;
+        readings.update(&dropped, &mut av, &NavRunway::default(), 0.3);
+        assert!(
+            (readings.oil_press_psi / before - (-1.0_f64).exp()).abs() < 1e-9,
+            "{}",
+            readings.oil_press_psi
+        );
+
+        // Cold and dark, the panel's switches are the aircraft's: off, with a dead bus.
+        let cold = SimulationEngine::new_with_systems(
+            env,
+            &ic,
+            trainer_with_systems(),
+            SystemsInitialCondition::ColdAndDark,
+        )?
+        .snapshot()?;
+        let (mut av, mut readings) = (AvionicsState::default(), InstrumentReadings::default());
+        readings.update(&cold, &mut av, &NavRunway::default(), 0.0);
+        assert!(!av.master_bat && !av.master_alt && !av.avionics_master && av.mixture == 0.0);
+        assert_eq!((readings.bus_volts, readings.oil_press_psi, readings.fuel_flow_gph), (0.0, 0.0, 0.0));
+        assert!(readings.low_oil_press && readings.low_volts, "the warnings stand, on an unpowered strip");
+        Ok(())
     }
 
     #[test]
