@@ -21,6 +21,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, ensure};
+use cockpit::Grip;
 use vfs_core::geodesy::{ned_basis, to_ecef};
 use vfs_core::math::{DEG, FOOT, KNOT};
 use vfs_core::types::{SimulationSnapshot, TerrainSampler, Weather};
@@ -32,7 +33,7 @@ use vfs_scenery::Buildings;
 use vfs_terrain::Terrain;
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
-use winit::event::{ElementState, KeyEvent, MouseButton, WindowEvent};
+use winit::event::{ElementState, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Window, WindowId};
@@ -41,6 +42,8 @@ use winit::window::{Window, WindowId};
 const VIEW_LAT: f64 = 43.6073;
 const VIEW_LON: f64 = -110.7377;
 const LOOK_RADIANS_PER_PIXEL: f64 = 0.003;
+/// Trackpad scrolling, in pixels, that counts as one mouse wheel notch.
+const WHEEL_NOTCH_PIXELS: f64 = 40.0;
 /// Airport the window's flight starts at unless `--airport` names another.
 const START_AIRPORT: &str = "KJAC";
 /// Distances behind the aircraft the chase camera steps through, metres.
@@ -305,9 +308,10 @@ const OVERLAY_SHOTS: [(&str, &[&str]); 2] = [
     ("overlay-controls", &["Autopilot", "Controls", "Recording", "Aircraft model"]),
 ];
 /// Views from the left seat `--capture-flight` saves: ahead, down at the panel, out the left side.
-const COCKPIT_SHOTS: [(&str, cockpit::Look); 3] = [
+const COCKPIT_SHOTS: [(&str, cockpit::Look); 4] = [
     ("cockpit-ahead", cockpit::Look { yaw: 0.0, pitch: -0.05 }),
     ("cockpit-panel", cockpit::Look { yaw: 0.12, pitch: -0.4 }),
+    ("cockpit-pedestal", cockpit::Look { yaw: 0.3, pitch: -0.85 }),
     ("cockpit-left", cockpit::Look { yaw: -1.3, pitch: -0.15 }),
 ];
 
@@ -457,10 +461,12 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
     let (width, height) = capture.size();
     let size = (f64::from(width), f64::from(height));
     for (name, look) in COCKPIT_SHOTS {
-        let pointed = look.pixel(cockpit::THROTTLE_KNOB, size).filter(|_| name == "cockpit-panel");
+        cockpit.update(capture.gpu(), &snapshot, &joints, 1.0 / 30.0, true);
+        let knob = cockpit.throttle_knob(&snapshot.controls);
+        let pointed = look.pixel(knob, size).filter(|_| name == "cockpit-panel");
         let label = pointed
-            .and_then(|at| cockpit.control_at(look, at, size, &joints))
-            .map(|control| control.label.clone());
+            .and_then(|at| cockpit.control_at(look, at, size))
+            .map(|control| cockpit::describe(control, &snapshot.controls, flight.aircraft.limits.flaps));
         if let (Some(at), Some(label)) = (pointed, &label) {
             println!("{name}: the pointer at ({:.0}, {:.0}) is on: {label}", at.0, at.1);
         }
@@ -594,6 +600,12 @@ struct Shell {
     look: cockpit::Look,
     /// Set while the right button drags the cockpit view around.
     looking: bool,
+    /// The cockpit control the left button holds.
+    grip: Option<cockpit::Grip>,
+    /// Whether Shift is held, for fine control movements.
+    fine: bool,
+    /// Trackpad scrolling not yet amounting to a whole wheel notch.
+    wheel: f64,
     cursor: Option<(f64, f64)>,
     /// Names the cockpit control under the pointer.
     tooltip: Option<vfs_ui::TooltipHandle>,
@@ -745,6 +757,27 @@ impl Shell {
         event_loop.exit();
     }
 
+    /// Lets go of whatever the mouse holds: a cockpit control, the view or the chase camera.
+    fn let_go(&mut self) {
+        if let Some(grip) = self.grip.take() {
+            grip.release(&mut self.input);
+        }
+        self.looking = false;
+        self.chase.dragging = false;
+    }
+
+    /// The cockpit control under window point `cursor`, when flying from the cockpit and the
+    /// developer overlay is not in the way.
+    fn control_under(&self, cursor: (f64, f64)) -> Option<&vfs_model::Interaction> {
+        let over_overlay = self.dev.as_ref().is_some_and(dev::DevOverlay::wants_pointer);
+        let (window, cockpit) = (self.window.as_ref()?, self.cockpit.as_ref()?);
+        if !self.in_cockpit || over_overlay {
+            return None;
+        }
+        let size = window.inner_size();
+        cockpit.control_at(self.look, cursor, (f64::from(size.width), f64::from(size.height)))
+    }
+
     fn action(&mut self, action: Action) {
         match action {
             Action::Pause => {
@@ -779,6 +812,9 @@ impl Shell {
             self.input.set_base(controls);
         }
         let pad = self.controllers.as_ref().and_then(Controllers::pad);
+        if let Some(grip) = &mut self.grip {
+            grip.tick(dt, &mut self.input);
+        }
         flight.set_controls(self.input.poll(dt, pad.as_ref()));
         let Some(snapshot) = flight.snapshot() else { return Ok(Vec::new()) };
         let s = &snapshot.sensors;
@@ -811,11 +847,16 @@ impl Shell {
             let size = window.inner_size();
             let over_overlay = self.dev.as_ref().is_some_and(dev::DevOverlay::wants_pointer);
             let pointed = self.cursor.filter(|_| self.in_cockpit && !self.looking && !over_overlay);
-            let control = pointed.zip(self.cockpit.as_ref()).and_then(|(cursor, cockpit)| {
-                let size = (f64::from(size.width), f64::from(size.height));
-                cockpit.control_at(self.look, cursor, size, &self.joints)
+            let held = self.grip.as_ref().map(cockpit::Grip::interaction);
+            let control = held.or_else(|| {
+                pointed.zip(self.cockpit.as_ref()).and_then(|(cursor, cockpit)| {
+                    let size = (f64::from(size.width), f64::from(size.height));
+                    cockpit.control_at(self.look, cursor, size)
+                })
             });
-            tooltip.show(control.map(|control| control.label.as_str()), pointed.unwrap_or_default());
+            let text = control
+                .map(|control| cockpit::describe(control, &snapshot.controls, flight.aircraft.limits.flaps));
+            tooltip.show(text.as_deref(), pointed.unwrap_or_default());
         }
         let status = if self.waiting_for_terrain {
             " - loading terrain"
@@ -884,23 +925,64 @@ impl ApplicationHandler for Shell {
                     presenter.resize(gpu, size.width, size.height);
                 }
             }
-            WindowEvent::Focused(false) => self.input.release_all(),
+            WindowEvent::Focused(false) => {
+                self.input.release_all();
+                self.let_go();
+            }
+            WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
+                if let Some(tooltip) = &self.tooltip {
+                    tooltip.set_scale_factor(scale_factor);
+                }
+            }
+            WindowEvent::ModifiersChanged(modifiers) => self.fine = modifiers.state().shift_key(),
             WindowEvent::MouseInput { button, state, .. } => {
                 let over_overlay = self.dev.as_ref().is_some_and(dev::DevOverlay::wants_pointer);
                 let pressed = state == ElementState::Pressed && !over_overlay;
                 match button {
-                    MouseButton::Left => self.chase.dragging = pressed && !self.in_cockpit,
+                    MouseButton::Left if self.in_cockpit => {
+                        if let Some(grip) = self.grip.take() {
+                            grip.release(&mut self.input);
+                        }
+                        if pressed {
+                            self.grip = self.cursor.and_then(|cursor| {
+                                Grip::take(self.control_under(cursor)?, &self.input, cursor)
+                            });
+                        }
+                    }
+                    MouseButton::Left => self.chase.dragging = pressed,
                     MouseButton::Right => self.looking = pressed && self.in_cockpit,
                     _ => {}
+                }
+            }
+            WindowEvent::MouseWheel { delta, .. } => {
+                let notches = match delta {
+                    MouseScrollDelta::LineDelta(_, lines) => f64::from(lines),
+                    MouseScrollDelta::PixelDelta(pixels) => {
+                        self.wheel += pixels.y / WHEEL_NOTCH_PIXELS;
+                        let whole = self.wheel.trunc();
+                        self.wheel -= whole;
+                        whole
+                    }
+                };
+                if let (true, None, Some(cursor)) = (self.in_cockpit, &self.grip, self.cursor)
+                    && notches != 0.0
+                    && let Some(control) = self.control_under(cursor).cloned()
+                {
+                    cockpit::scroll(&control, notches, self.fine, &mut self.input);
                 }
             }
             WindowEvent::CursorMoved { position, .. } => {
                 if let (true, Some((x, y))) = (self.looking, self.cursor) {
                     self.look.turn(position.x - x, position.y - y);
                 }
+                let height = self.window.as_ref().map_or(1.0, |window| f64::from(window.inner_size().height));
+                if let Some(grip) = &mut self.grip {
+                    grip.drag((position.x, position.y), height, self.fine, &mut self.input);
+                }
                 self.cursor = Some((position.x, position.y));
                 self.chase.cursor_moved(position.x, position.y);
             }
+            WindowEvent::CursorLeft { .. } => self.cursor = None,
             WindowEvent::KeyboardInput {
                 event:
                     KeyEvent {
@@ -918,8 +1000,7 @@ impl ApplicationHandler for Shell {
                 } else {
                     log::warn!("no cockpit view: the cockpit model is not built");
                 }
-                self.chase.dragging = false;
-                self.looking = false;
+                self.let_go();
             }
             WindowEvent::KeyboardInput {
                 event: KeyEvent { physical_key: PhysicalKey::Code(KeyCode::Backquote), state, repeat, .. },

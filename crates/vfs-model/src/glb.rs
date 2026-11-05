@@ -322,6 +322,12 @@ impl GlbAsset {
                         }
                     }
                 }
+            } else if let Some(part) = joints.part(&node.name).filter(|part| part.amount.is_finite()) {
+                if part.slide {
+                    translation += part.axis * part.amount;
+                } else {
+                    rotation = Quat::from_axis_angle(part.axis, part.amount) * rotation;
+                }
             }
 
             let local = Mat4::from_scale_rotation_translation(scale, rotation, translation);

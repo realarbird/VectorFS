@@ -111,7 +111,71 @@ const BUTTONS: [Button; 17] = [
     Button::Mode,
 ];
 
-/// Turns held keys and the first connected controller into flight controls.
+/// A flight control a cockpit lever, wheel or pedal can work with the mouse.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Channel {
+    Elevator,
+    Aileron,
+    Rudder,
+    Throttle,
+    Trim,
+    Flaps,
+    BrakeLeft,
+    BrakeRight,
+}
+
+impl Channel {
+    /// The channel an interaction map names, such as `controls.throttle`.
+    pub fn named(name: &str) -> Option<Self> {
+        Some(match name.strip_prefix("controls.")? {
+            "elevator" => Self::Elevator,
+            "aileron" => Self::Aileron,
+            "rudder" => Self::Rudder,
+            "throttle" => Self::Throttle,
+            "trim" => Self::Trim,
+            "flaps" => Self::Flaps,
+            "brake_left" => Self::BrakeLeft,
+            "brake_right" => Self::BrakeRight,
+            _ => return None,
+        })
+    }
+
+    /// Whether it stays where it is left, like the throttle, rather than springing back, like the
+    /// yoke and the brakes.
+    pub fn persists(self) -> bool {
+        matches!(self, Self::Throttle | Self::Trim | Self::Flaps)
+    }
+
+    /// Its lowest and highest values.
+    pub fn range(self) -> (f64, f64) {
+        match self {
+            Self::Elevator | Self::Aileron | Self::Rudder | Self::Trim => (-1.0, 1.0),
+            Self::Throttle | Self::Flaps | Self::BrakeLeft | Self::BrakeRight => (0.0, 1.0),
+        }
+    }
+
+    /// Its value in `controls`.
+    pub fn of(self, controls: &Controls) -> f64 {
+        let mut controls = *controls;
+        *self.field(&mut controls)
+    }
+
+    fn field(self, controls: &mut Controls) -> &mut f64 {
+        match self {
+            Self::Elevator => &mut controls.elevator,
+            Self::Aileron => &mut controls.aileron,
+            Self::Rudder => &mut controls.rudder,
+            Self::Throttle => &mut controls.throttle,
+            Self::Trim => &mut controls.trim,
+            Self::Flaps => &mut controls.flaps,
+            Self::BrakeLeft => &mut controls.brake_left,
+            Self::BrakeRight => &mut controls.brake_right,
+        }
+    }
+}
+
+/// Turns held keys, the first connected controller and cockpit controls held with the mouse into
+/// flight controls.
 #[derive(Debug, Clone, Default)]
 pub struct Input {
     /// Trim, throttle and flaps persist here; stick deflections are added on top every poll.
@@ -120,6 +184,8 @@ pub struct Input {
     /// The controller name, or "Keyboard".
     pub device: String,
     keys: HashSet<Key>,
+    /// Yoke and pedal deflections and brake pressure the mouse holds, added like a stick's.
+    held: Controls,
 }
 
 impl Input {
@@ -151,9 +217,33 @@ impl Input {
         Some(action)
     }
 
-    /// Forgets held keys, for when the window loses focus.
+    /// Forgets held keys and lets go of whatever the mouse holds, for when the window loses focus.
     pub fn release_all(&mut self) {
         self.keys.clear();
+        self.held = Controls::default();
+    }
+
+    /// Moves `channel` to `value`, clamped to its range, as a hand on the cockpit control would.
+    /// A control that persists stays there; the yoke, pedals and brakes hold `value` as a
+    /// deflection until [`Input::let_go`].
+    pub fn hold(&mut self, channel: Channel, value: f64) {
+        let (low, high) = channel.range();
+        let value = if value.is_finite() { value.clamp(low, high) } else { 0.0 };
+        let controls = if channel.persists() { &mut self.controls } else { &mut self.held };
+        *channel.field(controls) = value;
+    }
+
+    /// Lets go of `channel`: the yoke, pedals and brakes spring back; the rest stay put.
+    pub fn let_go(&mut self, channel: Channel) {
+        if !channel.persists() {
+            *channel.field(&mut self.held) = 0.0;
+        }
+    }
+
+    /// Where `channel` was last put: a persistent control's value, or the deflection the mouse
+    /// holds on a springing one.
+    pub fn held(&self, channel: Channel) -> f64 {
+        channel.of(if channel.persists() { &self.controls } else { &self.held })
     }
 
     /// Steps the flaps a third of their travel, wrapping from full back to up.
@@ -172,8 +262,8 @@ impl Input {
         c.throttle = (c.throttle + (held(Key::ThrottleUp) - held(Key::ThrottleDown)) * dt * THROTTLE_RATE)
             .clamp(0.0, 1.0);
         c.trim = (c.trim + (held(Key::TrimUp) - held(Key::TrimDown)) * dt * TRIM_RATE).clamp(-1.0, 1.0);
-        c.brake_left = held(Key::Brakes);
-        c.brake_right = held(Key::Brakes);
+        c.brake_left = held(Key::Brakes).max(self.held.brake_left);
+        c.brake_right = held(Key::Brakes).max(self.held.brake_right);
         self.device = pad.map_or_else(|| "Keyboard".to_owned(), |pad| pad.name.clone());
         if let Some(pad) = pad {
             let m = self.mapping;
@@ -189,9 +279,9 @@ impl Input {
             c.brake_left = c.brake_left.max(pad.buttons[6]);
             c.brake_right = c.brake_right.max(pad.buttons[7]);
         }
-        c.aileron = (c.aileron + roll * 0.7).clamp(-1.0, 1.0);
-        c.elevator = (c.elevator + pitch * 0.6).clamp(-1.0, 1.0);
-        c.rudder = (c.rudder + yaw * 0.7).clamp(-1.0, 1.0);
+        c.aileron = (c.aileron + roll * 0.7 + self.held.aileron).clamp(-1.0, 1.0);
+        c.elevator = (c.elevator + pitch * 0.6 + self.held.elevator).clamp(-1.0, 1.0);
+        c.rudder = (c.rudder + yaw * 0.7 + self.held.rudder).clamp(-1.0, 1.0);
         self.controls.throttle = c.throttle;
         self.controls.trim = c.trim;
         c
@@ -273,6 +363,38 @@ mod tests {
         let half = m.shape(0.53);
         assert!((half - 0.5_f64.powf(1.35)).abs() < 1e-12);
         assert_eq!(AxisMapping { deadzone: 0.9, curve: 9.0, ..m }.checked().deadzone, 0.4);
+    }
+
+    #[test]
+    fn cockpit_controls_held_with_the_mouse_persist_or_spring_back() {
+        assert_eq!(Channel::named("controls.brake_left"), Some(Channel::BrakeLeft));
+        assert_eq!(Channel::named("engine.mixture"), None);
+        assert_eq!(Channel::named("throttle"), None);
+
+        let mut input = Input::default();
+        input.set_base(Controls { elevator: -0.1, throttle: 0.5, ..Controls::default() });
+        input.hold(Channel::Throttle, 0.8);
+        input.hold(Channel::Flaps, 2.0);
+        input.hold(Channel::Trim, f64::NAN);
+        input.hold(Channel::Elevator, 0.3);
+        input.hold(Channel::BrakeLeft, 0.6);
+        input.key(Key::Up, true, false);
+        let c = input.poll(0.0, None);
+        assert_eq!((c.throttle, c.flaps, c.trim), (0.8, 1.0, 0.0), "clamped, and not a number is zero");
+        assert!((c.elevator - (-0.1 + 0.3 - 0.6)).abs() < 1e-12, "mouse and keys both deflect: {c:?}");
+        assert_eq!((c.brake_left, c.brake_right), (0.6, 0.0));
+        assert_eq!((input.held(Channel::Elevator), input.held(Channel::Throttle)), (0.3, 0.8));
+
+        for channel in [Channel::Throttle, Channel::Elevator, Channel::BrakeLeft] {
+            input.let_go(channel);
+        }
+        input.key(Key::Up, false, false);
+        let c = input.poll(0.0, None);
+        assert_eq!((c.throttle, c.elevator, c.brake_left), (0.8, -0.1, 0.0), "only the throttle stays");
+
+        input.hold(Channel::Rudder, -0.4);
+        input.release_all();
+        assert_eq!(input.poll(0.0, None).rudder, 0.0, "losing focus lets go");
     }
 
     #[test]

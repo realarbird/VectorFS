@@ -150,13 +150,23 @@ pub enum JointKind {
     Compound,
 }
 
-/// Articulation state for the 16 [`JointName`] nodes.
+/// A part moved by its cockpit control: turned `amount` radians about `axis`, or slid `amount`
+/// metres along it when `slide`, in its parent's frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PartPose {
+    pub slide: bool,
+    pub axis: Vec3,
+    pub amount: f32,
+}
+
+/// Articulation state for the 16 [`JointName`] nodes, and for cockpit parts by node name.
 ///
 /// Angles are in radians for revolute/compound joints, and travel is in metres for `NoseOleo`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct JointValues {
     values: BTreeMap<JointName, f32>,
     yoke_pitch_offset_m: f32,
+    parts: BTreeMap<String, PartPose>,
 }
 
 impl JointValues {
@@ -165,7 +175,21 @@ impl JointValues {
     }
 
     pub fn from_map(values: BTreeMap<JointName, f32>) -> Self {
-        Self { values, yoke_pitch_offset_m: 0.0 }
+        Self { values, ..Self::default() }
+    }
+
+    /// Poses the part named `node`. A node with a [`JointName`] joint follows the joint instead.
+    pub fn set_part(&mut self, node: &str, pose: PartPose) {
+        match self.parts.get_mut(node) {
+            Some(existing) => *existing = pose,
+            None => {
+                self.parts.insert(node.to_owned(), pose);
+            }
+        }
+    }
+
+    pub fn part(&self, node: &str) -> Option<PartPose> {
+        self.parts.get(node).copied()
     }
 
     pub fn set(&mut self, joint: JointName, value: f32) {
