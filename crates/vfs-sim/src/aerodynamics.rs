@@ -293,13 +293,16 @@ pub fn evaluate_forces(
         let vl = dot(pv, tangent);
         let vs = dot(pv, right);
         let slip = vl - s.wheels[i] * gear.radius;
-        let brake = if gear.steering {
+        let mut brake = if gear.steering {
             0.0
         } else if i == 1 {
             c.brake_left
         } else {
             c.brake_right
         };
+        if !gear.steering && a.systems.as_ref().is_some_and(|d| crate::systems::resolve(c, d).parking_brake) {
+            brake = max(brake, 1.0);
+        }
         let mu = sample.friction;
         let limit = max(1.0, mu * load);
         let sigma = 180000.0;
