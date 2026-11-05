@@ -73,6 +73,7 @@ pub fn create_state(
         contact_mode: false,
         rng: env.turbulence_seed,
         crashed: false,
+        systems: None,
     };
     if !crate::dynamics::pack(&state).iter().all(|v| v.is_finite()) {
         return Err(SimError::NonFinite("initial state"));

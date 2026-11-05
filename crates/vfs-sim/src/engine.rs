@@ -231,6 +231,7 @@ impl SimulationEngine {
             sequence: self.sequence,
             step_cost,
             context: None,
+            systems: None,
         })
     }
     fn contact_possible(&self) -> bool {
