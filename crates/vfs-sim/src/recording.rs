@@ -147,6 +147,14 @@ impl Recording {
     /// Validate every field before the caller replaces any running simulation state.
     pub fn validate(&self, aircraft: &AircraftDefinition) -> Result<(), SimError> {
         let h = &self.header;
+        if h.version == 2
+            && (aircraft.systems.is_some()
+                || self.body.initial.systems.is_some()
+                || self.body.initial_controls.systems.is_some()
+                || self.body.events.iter().any(|event| event.controls.systems.is_some()))
+        {
+            return Err(SimError::InvalidRecording("systems payloads require recording v3"));
+        }
         if h.physics_model != PHYSICS_MODEL_ID
             || h.version != 2
             || h.tick_rate != 120

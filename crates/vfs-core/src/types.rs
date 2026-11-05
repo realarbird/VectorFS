@@ -1,4 +1,5 @@
 //! Plain simulation contracts. Snapshot payloads never contain IO services.
+use crate::systems::{SystemsControls, SystemsDefinition, SystemsFrame, SystemsState};
 use crate::{
     geodesy::Geodetic,
     math::{Mat3, Quat, Vec3},
@@ -16,6 +17,8 @@ pub struct Controls {
     pub flaps: f64,
     pub brake_left: f64,
     pub brake_right: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub systems: Option<SystemsControls>,
 }
 pub fn neutral_controls() -> Controls {
     Controls::default()
@@ -120,6 +123,8 @@ pub struct AircraftDefinition {
     pub v_speeds: VSpeeds,
     pub limits: ControlLimits,
     pub provenance: BTreeMap<String, Provenance>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub systems: Option<SystemsDefinition>,
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -137,6 +142,8 @@ pub struct SimulationState {
     pub contact_mode: bool,
     pub rng: u32,
     pub crashed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub systems: Option<SystemsState>,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -343,4 +350,6 @@ pub struct SimulationSnapshot {
     pub step_cost: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context: Option<FlightContext>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub systems: Option<SystemsFrame>,
 }

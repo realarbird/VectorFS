@@ -25,7 +25,55 @@ fn read_rows(path: &Path) -> Vec<Value> {
     GzDecoder::new(data.as_slice()).read_to_string(&mut text).expect("valid gzip");
     text.lines().map(|line| serde_json::from_str(line).expect("JSON row")).collect()
 }
+
+/// Optional external diagnostics for before/after native compatibility checks. This never rewrites
+/// a frozen fixture or changes a comparison tolerance. Each row includes every legacy state bit.
+struct LegacyBitWriter(std::io::BufWriter<std::fs::File>);
+impl Drop for LegacyBitWriter {
+    fn drop(&mut self) {
+        use std::io::Write as _;
+        self.0.flush().expect("flush legacy bit diagnostics");
+    }
+}
+thread_local! {
+    static LEGACY_BIT_WRITER: std::cell::RefCell<Option<LegacyBitWriter>> = const {
+        std::cell::RefCell::new(None)
+    };
+}
+fn trace_legacy_bits(id: &str, state: &SimulationState) {
+    let Some(dir) = std::env::var_os("VFS_GOLDEN_BITS_OUT") else { return };
+    use sha2::{Digest, Sha256};
+    use std::fmt::Write as _;
+    use std::io::Write as _;
+    LEGACY_BIT_WRITER.with(|writer| {
+        let mut writer = writer.borrow_mut();
+        if writer.is_none() {
+            let dir = std::path::PathBuf::from(dir);
+            fs::create_dir_all(&dir).expect("legacy bit diagnostics directory");
+            let thread = std::thread::current();
+            let name = format!("{:x}.txt", Sha256::digest(thread.name().unwrap_or("golden").as_bytes()));
+            let file = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(dir.join(name))
+                .expect("legacy bit diagnostics file");
+            *writer = Some(LegacyBitWriter(std::io::BufWriter::new(file)));
+        }
+        let mut row = id.to_owned();
+        for word in pack(state).iter().map(|x| x.to_bits()).chain([
+            state.time.to_bits(),
+            u64::from(state.rng),
+            u64::from(state.contact_mode),
+            u64::from(state.crashed),
+        ]) {
+            write!(&mut row, " {word:016x}").unwrap();
+        }
+        row.push('\n');
+        writer.as_mut().unwrap().0.write_all(row.as_bytes()).expect("legacy bit diagnostics row");
+    });
+}
 fn state_close(id: &str, got: &SimulationState, want: &SimulationState, profile: &Value) {
+    trace_legacy_bits(id, got);
     let limit = |key: &str| profile[key].as_f64().expect("frozen tolerance");
     assert!(norm(sub(got.position, want.position)) <= limit("positionNorm"), "{id} position");
     assert!(norm(sub(got.velocity, want.velocity)) <= limit("velocityNorm"), "{id} velocity");
@@ -480,6 +528,7 @@ fn input_validation_pid_and_rk4_match_source_cases() {
                     flaps: n("flaps"),
                     brake_left: n("brakeLeft"),
                     brake_right: n("brakeRight"),
+                    systems: None,
                 };
                 vfs_sim::validation::checked_controls(&c).map(|v| serde_json::to_value(v).expect("controls"))
             }
