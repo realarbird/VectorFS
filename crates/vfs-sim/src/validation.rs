@@ -19,6 +19,16 @@ pub fn checked_controls(value: &Controls) -> Result<Controls, SimError> {
         }
         *x = clamp(*x, if signed { -1.0 } else { 0.0 }, 1.0);
     }
+    if let Some(c) = out.systems.as_mut() {
+        for x in
+            [&mut c.engine.mixture, &mut c.engine.carb_heat].into_iter().chain(c.lights.dimmers.iter_mut())
+        {
+            if !x.is_finite() {
+                return Err(SimError::InvalidInput("systems control bounds"));
+            }
+            *x = clamp(*x, 0.0, 1.0);
+        }
+    }
     Ok(out)
 }
 pub fn checked_weather(w: &Weather) -> Result<Weather, SimError> {
@@ -66,5 +76,10 @@ pub fn checked_state(s: &SimulationState, a: &AircraftDefinition) -> Result<(), 
     {
         return Err(SimError::InvalidInput("state bounds"));
     }
-    Ok(())
+    crate::systems::checked_definition(a)?;
+    match (&a.systems, &s.systems) {
+        (None, None) => Ok(()),
+        (Some(d), Some(_)) => crate::systems::checked_memory(s, d),
+        _ => Err(SimError::InvalidInput("systems definition/state mismatch")),
+    }
 }

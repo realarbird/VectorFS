@@ -140,14 +140,15 @@ pub fn evaluate_forces(
     } else {
         0.0
     };
-    let rpm_derivative = (((torque - prop_torque - 2.0 * fdlibm::tanh(s.rpm / 80.0)) / a.prop_inertia)
-        * 30.0)
-        / std::f64::consts::PI;
     let fuel_flow = if s.fuel > 0.0 && s.rpm > 300.0 {
         max(0.0, (torque * s.rpm * std::f64::consts::PI) / 30.0) * 6.45e-8 + 0.00122
     } else {
         0.0
     };
+    let (torque, fuel_flow) = crate::systems::propulsion(s, c, a, torque, fuel_flow)?;
+    let rpm_derivative = (((torque - prop_torque - 2.0 * fdlibm::tanh(s.rpm / 80.0)) / a.prop_inertia)
+        * 30.0)
+        / std::f64::consts::PI;
     let mut force = [thrust, 0.0, 0.0];
     let mut moment = [-torque, 0.0, 0.0];
     let mut stall = 0.0;

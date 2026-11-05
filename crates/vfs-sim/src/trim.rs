@@ -56,7 +56,7 @@ pub fn create_state(
         p.airspeed,
         &isa_with_qnh(p.altitude_msl, env.weather.temperature_delta, env.weather.qnh),
     );
-    let state = SimulationState {
+    let mut state = SimulationState {
         time: 0.0,
         position,
         velocity: add(
@@ -78,7 +78,24 @@ pub fn create_state(
     if !crate::dynamics::pack(&state).iter().all(|v| v.is_finite()) {
         return Err(SimError::NonFinite("initial state"));
     }
+    if a.systems.is_some() {
+        crate::systems::initialize(&mut state, &mut neutral_controls(), a, env, Default::default())?;
+    }
     Ok(state)
+}
+/// Explicit systems spawn. Running is the default create_state behavior; cold-and-dark stops the
+/// shaft and initializes ambient systems memory without attempting an airborne trim solution.
+pub fn create_state_with_systems(
+    a: &AircraftDefinition,
+    env: &EnvironmentSnapshot,
+    p: &InitialCondition,
+    alpha: f64,
+    condition: vfs_core::systems::SystemsInitialCondition,
+) -> Result<(SimulationState, Controls), SimError> {
+    let mut state = create_state(a, env, p, alpha)?;
+    let mut controls = neutral_controls();
+    crate::systems::initialize(&mut state, &mut controls, a, env, condition)?;
+    Ok((state, controls))
 }
 pub fn trim_aircraft(
     a: &AircraftDefinition,
@@ -186,7 +203,10 @@ pub fn trim_aircraft(
     if error > 1e-3 || !error.is_finite() {
         return Err(SimError::TrimFailed { residual: error });
     }
-    let (state, controls) = make(&x)?;
+    let (mut state, mut controls) = make(&x)?;
+    if a.systems.is_some() {
+        crate::systems::initialize(&mut state, &mut controls, a, env, Default::default())?;
+    }
     Ok(TrimResult { state, controls, residual: error, iterations: iteration })
 }
 pub fn rotational_acceleration(inertia: Mat3, omega: Vec3, moment: Vec3) -> Result<Vec3, SimError> {

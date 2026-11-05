@@ -136,6 +136,9 @@ pub fn advance(
     if s.crashed {
         return Ok(s.clone());
     }
+    if a.systems.is_some() || s.systems.is_some() || c.systems.is_some() {
+        crate::systems::checked_pair(s, c, a)?;
+    }
     let geo = from_ecef(s.position);
     let ground = env.terrain.sample(geo.lat, geo.lon).height_ellipsoid;
     let agl = geo.altitude - ground;
@@ -144,15 +147,22 @@ pub fn advance(
     let h = dt / f64::from(n);
     let mut state = SimulationState { contact_mode, ..s.clone() };
     for _ in 0..n {
+        crate::systems::prepare(&mut state, c, a, h);
         if contact_mode {
             relax(&mut state, c, env, a, h / 2.0)?;
         }
-        let result =
-            rk4(&pack(&state), state.time, h, |time, x| derivatives(&unpack(x, &state, time), c, env, a))?;
-        state = unpack(&result, &state, state.time + h);
+        let base = state.clone();
+        let result = rk4(&pack(&state), state.time, h, |time, x| {
+            let mut probe = unpack(x, &base, time);
+            crate::systems::allocate(&base, &mut probe, c, a)?;
+            derivatives(&probe, c, env, a)
+        })?;
+        state = unpack(&result, &base, state.time + h);
+        crate::systems::allocate(&base, &mut state, c, a)?;
         state.attitude = qnormalize(state.attitude)?;
         state.fuel = max(0.0, state.fuel);
         state.rpm = max(0.0, state.rpm);
+        crate::systems::finish(&base, &mut state, c, env, a, h)?;
         if contact_mode {
             relax(&mut state, c, env, a, h / 2.0)?;
         }

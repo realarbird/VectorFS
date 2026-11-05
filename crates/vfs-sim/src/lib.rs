@@ -6,6 +6,7 @@ pub mod dynamics;
 pub mod error;
 pub mod integrator;
 pub mod sensors;
+pub mod systems;
 pub mod terrain;
 pub mod types;
 pub use error::SimError;
