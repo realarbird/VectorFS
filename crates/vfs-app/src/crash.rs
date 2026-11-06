@@ -68,16 +68,29 @@ pub fn dir() -> Option<PathBuf> {
     }
 }
 
-/// Writes one report into `dir` and prunes old ones.
+/// Writes one report into `dir`, never over another, and prunes old ones. Names start with the
+/// time so they sort chronologically; the process id and a counter keep simultaneous reports
+/// from the same thread name apart.
 fn write(dir: &Path, thread: &str, text: &str) -> io::Result<PathBuf> {
+    use std::io::Write;
     std::fs::create_dir_all(dir)?;
     let thread: String =
         thread.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect();
     let stamp = now().format("%Y%m%d-%H%M%S%.3f");
-    let path = dir.join(format!("crash-{stamp}-{thread}.txt"));
-    std::fs::write(&path, text)?;
-    prune(dir)?;
-    Ok(path)
+    let pid = std::process::id();
+    for attempt in 0..1_000u32 {
+        let path = dir.join(format!("crash-{stamp}-{pid}-{attempt:03}-{thread}.txt"));
+        match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
+            Ok(mut file) => {
+                file.write_all(text.as_bytes())?;
+                prune(dir)?;
+                return Ok(path);
+            }
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Err(io::Error::new(io::ErrorKind::AlreadyExists, "a thousand crash reports this millisecond"))
 }
 
 fn prune(dir: &Path) -> io::Result<()> {
@@ -136,6 +149,18 @@ mod tests {
         assert_eq!(names.iter().filter(|n| n.starts_with("crash-")).count(), KEPT);
         assert!(names.contains(&"notes.txt".to_owned()));
         assert!(path.exists(), "the newest report survives pruning");
+        assert_eq!(std::fs::read_to_string(&path).expect("read"), "new");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn simultaneous_reports_from_the_same_thread_name_are_all_kept() {
+        let dir = scratch("collide");
+        let first = write(&dir, "unnamed", "first panic report").expect("first");
+        let second = write(&dir, "unnamed", "second panic report").expect("second");
+        assert_ne!(first, second);
+        assert_eq!(std::fs::read_to_string(&first).expect("first"), "first panic report");
+        assert_eq!(std::fs::read_to_string(&second).expect("second"), "second panic report");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
