@@ -9,6 +9,7 @@ use crate::atmosphere::{
     Atmosphere, bind_group, linear_sampler, pipeline_layout, sampler_entry, texture_entry, texture_entry_dim,
     uniform_entry,
 };
+use crate::clouds::{CloudLayer, Clouds};
 use crate::frame::{FrameView, GeometryPass, OverlayPass, Targets, VIEW_WGSL, ViewUniform};
 use crate::gpu::Gpu;
 use crate::post::{Exposure, Post};
@@ -60,6 +61,7 @@ pub struct Renderer {
     shadow: AircraftShadow,
     shadow_focus: Option<ShadowFocus>,
     temporal: Temporal,
+    clouds: Clouds,
     /// The sub-pixel shift, NDC, last frame's projection had.
     jitter: glam::Vec2,
     fov_y: f32,
@@ -196,6 +198,7 @@ impl Renderer {
             fullscreen_pipeline(gpu, "tonemap", TONEMAP, &[&tonemap_layout], output_format);
         let post = Post::new(gpu, &targets.hdr, targets.width, targets.height);
         let temporal = Temporal::new(gpu, &targets, &view_buffer, &post.exposure);
+        let clouds = Clouds::new(gpu, &targets, &view_buffer, &atmosphere);
         let tonemap_sampler = linear_sampler(gpu, wgpu::AddressMode::ClampToEdge);
         let tonemap_group =
             tonemap_group(gpu, &tonemap_layout, &tonemap_uniform, &tonemap_sampler, &targets, &post);
@@ -220,6 +223,7 @@ impl Renderer {
             shadow,
             shadow_focus: None,
             temporal,
+            clouds,
             jitter: glam::Vec2::ZERO,
             fov_y: 0.0,
             overlays: Vec::new(),
@@ -239,6 +243,11 @@ impl Renderer {
 
     pub fn add_pass(&mut self, pass: Box<dyn GeometryPass>) {
         self.passes.push(pass);
+    }
+
+    /// The cloud layer drawn from the next frame on; `None` is a clear sky.
+    pub fn set_clouds(&mut self, layer: Option<CloudLayer>) {
+        self.clouds.layer = layer;
     }
 
     /// Temporal anti-aliasing: each frame jittered by a sub-pixel offset and blended into the
@@ -264,6 +273,7 @@ impl Renderer {
             lighting_targets_group(gpu, &self.lighting_targets_layout, &self.targets, &self.shadow);
         self.post.resize(gpu, &self.targets.hdr, width, height);
         self.temporal.resize(gpu, &self.targets, &self.view_buffer, &self.post.exposure);
+        self.clouds.resize(gpu, &self.targets, &self.view_buffer, &self.atmosphere);
         self.tonemap_group = tonemap_group(
             gpu,
             &self.tonemap_layout,
@@ -418,6 +428,7 @@ impl Renderer {
             &self.lighting_pipeline,
             &[&self.lighting_inputs, &self.lighting_targets],
         );
+        self.clouds.run(gpu, &mut encoder, &self.targets, -down, geodetic.altitude, inputs.dt);
         if self.temporal.enabled {
             self.temporal.run(gpu, &mut encoder, &self.targets, jitter_delta);
         }

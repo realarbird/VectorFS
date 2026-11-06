@@ -2,6 +2,8 @@
 
 mod atmosphere;
 mod capture;
+mod cloud_noise;
+mod clouds;
 mod frame;
 mod gpu;
 mod ground;
@@ -11,6 +13,7 @@ mod shadow;
 mod taa;
 
 pub use capture::{CAPTURE_FORMAT, Capture};
+pub use clouds::CloudLayer;
 pub use frame::{
     DEPTH_COMPARE, DEPTH_FORMAT, FrameView, GBUFFER_ALBEDO, GBUFFER_EMISSIVE, GBUFFER_MOTION, GBUFFER_NORMAL,
     GeometryPass, NITS_PER_UNIT, OverlayPass, VIEW_WGSL, depth_state, gbuffer_targets,

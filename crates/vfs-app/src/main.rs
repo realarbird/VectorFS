@@ -152,6 +152,31 @@ fn shadow_focus(snapshot: &SimulationSnapshot) -> vfs_render::ShadowFocus {
     }
 }
 
+/// The weather's one cloud layer, 1 500 m deep from its base above the airport, drifting with
+/// the wind; `None` for a clear sky.
+fn cloud_layer(
+    weather: &Weather,
+    airport_elevation: f64,
+    at: vfs_core::geodesy::Geodetic,
+) -> Option<vfs_render::CloudLayer> {
+    if weather.cloud_coverage <= 0.0 {
+        return None;
+    }
+    let [north, east, _down] = ned_basis(at.lat, at.lon).map(DVec3::from_array);
+    // The wind blows from its direction.
+    let towards = (weather.wind_direction + 180.0) * DEG;
+    let wind = (north * towards.cos() + east * towards.sin()) * weather.wind_speed;
+    let base = (airport_elevation + weather.cloud_base) as f32;
+    Some(vfs_render::CloudLayer {
+        base_m: base,
+        top_m: base + 1_500.0,
+        ground_m: airport_elevation as f32,
+        coverage: weather.cloud_coverage as f32,
+        visibility_m: weather.visibility as f32,
+        wind_ecef: wind.as_vec3(),
+    })
+}
+
 /// A fixed camera and sun in the local east-north-up frame, for the capture shots.
 struct Look {
     lat: f64,
@@ -352,6 +377,8 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
     std::fs::create_dir_all(dir)?;
     let (mut world, runway) = start.world()?;
     let mut capture = vfs_render::Capture::new(1600, 900)?;
+    // The flight runs frame after frame like the window, so it is shown the same way.
+    capture.renderer_mut().set_temporal(true);
     let link = world.link.clone();
     capture.add_pass_with(|gpu, layout| Box::new(Terrain::new(gpu, layout, link)));
     let mut built = None;
@@ -433,6 +460,8 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
         }
         aircraft.set_pose(BodyTransform::from_snapshot(&snapshot));
         capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
+        let layer = cloud_layer(&Weather::default(), world.airport.elevation, snapshot.sensors.location);
+        capture.renderer_mut().set_clouds(layer);
         joints.step_from_snapshot(&snapshot, &flight.aircraft, 1.0 / 30.0, &mut propeller, &mut wheels);
         aircraft.set_joints(joints.clone());
         dev.record(&snapshot);
@@ -665,6 +694,8 @@ struct Shell {
     dev: Option<dev::DevOverlay>,
     /// Engine, wind and cockpit sound; `None` when muted or without an output device.
     speaker: Option<vfs_audio::Speaker>,
+    /// The weather the flight was started with, for the cloud layer.
+    weather: Weather,
     start: Start,
     opened: Option<Instant>,
     last_frame: Option<Instant>,
@@ -742,6 +773,7 @@ impl Shell {
         } else {
             (flight::approach_start(&world.airport, runway, &surface)?, Running)
         };
+        self.weather = weather;
         let flight =
             flight::Flight::start(world.terrain(), &start, condition, weather, flight::afternoon_utc())?;
         flight.set_held(true);
@@ -895,6 +927,7 @@ impl Shell {
         if let Some(model) = &self.model {
             model.set_pose(BodyTransform::from_snapshot(&snapshot));
             renderer.set_shadow_focus(Some(shadow_focus(&snapshot)));
+            renderer.set_clouds(cloud_layer(&self.weather, world.airport.elevation, s.location));
             let aircraft = &flight.aircraft;
             self.joints.step_from_snapshot(
                 &snapshot,

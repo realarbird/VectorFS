@@ -8,12 +8,17 @@
 2. **Aircraft shadow.** With a shadow focus set (`Renderer::set_shadow_focus`) and the sun above the horizon, every `GeometryPass::draw_shadow` runs into one 2048² orthographic depth map around the aircraft. It moves in whole texels, so its edges don't crawl.
 3. **G-buffer.** Every `GeometryPass::draw` runs inside one render pass, with the view bound at group 0.
 4. **Resolve** (`lighting.wgsl`). Lights each pixel with the sun (atmospheric transmittance and Earth shadow) and the sky (irradiance with ground bounce), adds what the surface emits itself, then applies aerial perspective to the sum. Draws the sky and sun disk where depth is clear.
-5. **Temporal anti-aliasing** (`taa.wgsl`, `Renderer::set_temporal`; on in the window, off in captures).
+5. **Clouds** (`clouds.wgsl`, `Renderer::set_clouds`). The web build's single cumulus layer, ported:
+   - A 1 500 m shell from the weather's base above the airport, on a sphere the Earth's size.
+   - Density comes from tiling Worley and value noise (64³, built at start-up) drifting with the wind.
+   - Five steps towards the sun give self-shadowing, with a two-lobe phase. Sky light is whitened for multiple scattering.
+   - It is marched at half size with 48 dithered steps, stopping at the nearest surface of each footprint. It is composited over the frame except in front of nearer surfaces.
+6. **Temporal anti-aliasing** (`taa.wgsl`, `Renderer::set_temporal`; on in the window, off in captures).
    - Each frame's projection is shifted by one of eight Halton sub-pixel offsets.
    - The resolve is blended, one part in ten, into the history reprojected along the motion of the nearest surface in each 3×3 block. The sky's reprojection comes from the camera's own rotation.
    - The history is sampled Catmull-Rom and clipped to this frame's YCoCg neighbourhood, in an exposure-compressed space.
    - A resize, a field-of-view change or a camera jump over 100 m starts the history again.
-6. **Tone mapping.** AgX with a moderate look, to an sRGB target.
+7. **Tone mapping.** AgX with a moderate look, to an sRGB target.
 
 ## Coordinates
 

@@ -3458,6 +3458,7 @@ dependencies = [
  "bytemuck",
  "glam",
  "log",
+ "png",
  "pollster",
  "vfs-core",
  "wgpu",
