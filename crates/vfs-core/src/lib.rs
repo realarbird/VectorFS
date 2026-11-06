@@ -1,4 +1,5 @@
 //! Units, WGS84 geodesy, f64 math and the contracts shared by every VectorFS crate.
+pub mod flight_model;
 pub mod geodesy;
 pub mod math;
 pub mod systems;
