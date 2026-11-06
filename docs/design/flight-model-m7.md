@@ -85,6 +85,24 @@ both need attention. Do not cure one by making all brakes stronger. Evidence:
 `/Volumes/VectorFS/m7-ground-feasibility.{rs,log,json}`; the audit uses `05af4db`,
 whose propulsion, contact and rigid-body equations match `6f3837f` (the intervening
 change only alters engine thermal indications).
+
+The transition trace now identifies the escape term in the current evaluator.
+At accepted 120 Hz states, the right main first saturates at 1.825 s: tyre drive
+324.99 N m exceeds the nearly stationary brake capacity of 321.997 N m, with wheel
+speed only 0.00280 rad/s. Its longitudinal force is -1083.31 N, dominated by
+-1059.80 N from the bristle spring `-180000 * z`. The left main follows at 1.833 s;
+peak drive reaches 443.55 N m. Wheel spin then reduces the speed-dependent brake
+capacity towards 230 N m, below the 250.62 N m needed at equilibrium. There is no
+stick/hold hysteresis to preserve the feasible resting branch. A five-second
+throttle ramp delays saturation to 5.0 s but still moves 7.64 m in thirty seconds.
+
+The scratch audit checks its copied tyre/brake expression against the evaluator's
+wheel derivatives within 1e-8; it samples accepted tick boundaries, not every RK
+probe. Evidence: `/Volumes/VectorFS/m7-ground-transition.{rs,log,json}`. This
+establishes the transient elastic-force overshoot and subsequent brake-capacity
+drop in the authored profile. It is not a measurement of real tyre damping.
+The proposed coupled constraints and explicit hold/slip hysteresis target that
+mechanism; stronger brakes would conceal it.
 Whether a particular real trainer holds a particular power setting depends on
 brakes, weight, runway and technique; engine horsepower alone does not answer it.
 
@@ -133,6 +151,40 @@ the solver rather than silently publishing its last iterate or loosening a gate.
 Suspension penetration, ground work, convergence residual and per-wheel slip and
 brake reaction must be available to tests and diagnostics. Frames and RK probes
 must never advance a solver, steering filter, roughness phase, system timer or RNG.
+
+### Nose-wheel steering
+
+Steering is part of slice 1, not a later handling adjustment. Specify the pedal
+linkage's target angle and travel rate separately from the actual wheel angle.
+The initial authored trainer estimates are linked travel of +/-10 degrees and a
+60 degrees/s linkage rate. Allow the wheel to caster beyond the linkage, up to
++/-30 degrees under differential braking. These are C172-class estimates, not a
+manufacturer calibration for the original Trainer 180.
+
+A compliant, torque-limited linkage couples pedals to the nosewheel. Use a
+positive geometric trail and the actual lateral contact reaction to produce its
+aligning moment, with explicit steering inertia and damping. Caster angle and
+rate, and the rate-limited linkage angle, are accepted-state memory. The caster
+limit is a real unilateral stop: constrain the angle and outward rate without
+adding energy or clamping the airframe's yaw. A stationary tyre may oppose
+recentering; do not force it to centre merely because the pedals were released.
+
+Add steering gates on smooth asphalt with roughness off. At 5 kt, measure the
+CG turn radius for full left/right pedal, first without brakes, then with the
+inside brake. Freeze these initial engineering windows before implementation:
+7 to 12 m without braking and 2 to 5 m with the inside brake, with braking reducing
+the radius by at least 25%. The linked-angle geometric reference is about
+`wheelbase / tan(10 degrees)` (9.4 m for the current 1.65 m wheelbase); the caster
+stop permits a tighter turn. These are estimates pending independent handling
+review, not published handbook rows. Include the sign, left/right symmetry,
+actual steering angle and stop contact in the results.
+
+Check for shimmy at 0/5/15/30 kt. At rest, angle and energy must remain bounded
+without a growing oscillation. When rolling, a five-degree steering perturbation
+with neutral pedals must decay to no more than 10% of its initial envelope within
+five seconds, with no sustained or growing oscillation. Check return from both
+sides and contact with each stop. Keep these steering gates separate from tyre
+coefficient and brake-torque fitting.
 
 ### Materials and taxi bumps
 
@@ -279,8 +331,14 @@ Codex supplies an exact types patch for Claude to review and land before sim cod
   installed memory: downwash/separation, turbulence delay elements/counter and any
   genuinely necessary contact memory. No hidden persistent globals or caches.
 - Optional `SimulationSnapshot.flight_model: FlightModelFrame` for derived
-  per-wheel contact/slip/brake and model diagnostics. Existing controls suffice
-  for slice 1. Preserve `SensorFrame`, the old 25 packed words and `ForceResult`
+  per-wheel contact/slip/brake and model diagnostics. Each wheel reports contact,
+  resolved material, longitudinal slip ratio, lateral slip speed (m/s), brake mode
+  (released/holding/sliding), and actual steering angle. These are derived frame
+  values for sound and rendering, not extra authoritative state. Positive slip
+  ratio means wheel peripheral speed exceeds longitudinal contact speed; use a
+  declared low-speed denominator floor. `vfs-audio` can then select surface rumble
+  and skid squeal from actual slip instead of a ground-speed proxy. Existing
+  controls suffice for slice 1. Preserve `SensorFrame`, the old 25 packed words and `ForceResult`
   encoding; opt-in derivative plumbing handles new state separately.
 
 All new optional fields use serde default and skip-if-None. Valid definitions,
@@ -315,9 +373,9 @@ regressions now, not fresh validation. Existing frozen traces/tolerances at
 
 For M7, first fit geometry/section polars, propulsion, drag, trim and contact to a
 declared training subset, preserving published mass, atmosphere and procedure.
-Freeze the parameter set before the independent held-out run. Claude selects and
+Freeze the parameter set before the independent held-out run. Before slice 4, Claude selects and
 transcribes additional POH rows absent from both the primary and already-used
-held-out sets, with page/figure, units and chart-reading uncertainty. He seals the
+held-out sets, with page/figure, units and chart-reading uncertainty. Claude seals the
 row list and tolerance policy before Codex sees model residuals. Existing
 channel tolerances apply where comparable; new uncertainty bounds need review
 before measurement, never widening after a miss. Separate aerodynamic fitting
@@ -335,9 +393,10 @@ Each slice gets focused tests, clippy/fmt and full verify, then Claude's indepen
 review before merge. Full verify, release CPU bench and GPU/cockpit captures take
 the shared heavy-job lock. Measure a representative release flight on this M4:
 120 Hz tick wall time p50/p95/p99, including ground/strip/wind groups separately,
-and memory allocations. Propose p99 below 6 ms (8.33 ms tick budget) as an initial
-reviewed target; do not publish performance claims from a debug build with other
-agents building. End M7 only after independent held-out validation and the
+and memory allocations. The hard ceiling is p99 below 6 ms (8.33 ms tick budget). Also report the
+ground solver's own cost; the expectation is well below 0.5 ms per tick, with a
+larger value triggering investigation even below the total ceiling. Do not
+publish performance claims from a debug build with other agents building. End M7 only after independent held-out validation and the
 mouse-flown taxi/pattern and stall/spin assessments, not at the first green test.
 
 ## References and limits
