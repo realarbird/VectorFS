@@ -66,6 +66,25 @@ analytic pavement and the world's mu=0.78 pavement.
 If the demanded wrench exceeds the tyre or brake limits, the aircraft must move.
 If it lies inside them, a solver should support rest without persistent drift.
 A blanket position/velocity freeze while the parking brake is set is excluded.
+
+A subsequent scratch static-equilibrium audit includes all three wheels, gravity,
+engine/propeller moments, lateral reaction, suspension deflection and equilibrium
+shaft RPM. At 2344.175 RPM and 1686.2 N thrust, the required normal loads are
+3174.2/4373.6/3963.5 N (nose/left/right), with compressions 0.0423/0.0437/0.0396 m,
+all inside the existing travel limits. Each main tyre requires 835.5 N against
+3498.9/3170.8 N friction limits. Each main brake needs 250.62 N m: below its 322 N m
+static limit but above its 230 N m dynamic limit. The nose also needs about 21.4 N
+of lateral reaction; the mains share its opposite. Force/moment balance residuals
+are below 1e-7 in SI units, with the support pose converged.
+
+This proves a feasible rest solution under the authored limits, rather than
+merely comparing total thrust and brake torque. It does not prove the exact
+transient that leaves that solution. The existing lateral `tanh` law supplies no
+reaction at exactly zero side speed, so lateral stiction and the brake transition
+both need attention. Do not cure one by making all brakes stronger. Evidence:
+`/Volumes/VectorFS/m7-ground-feasibility.{rs,log,json}`; the audit uses `05af4db`,
+whose propulsion, contact and rigid-body equations match `6f3837f` (the intervening
+change only alters engine thermal indications).
 Whether a particular real trainer holds a particular power setting depends on
 brakes, weight, runway and technique; engine horsepower alone does not answer it.
 
