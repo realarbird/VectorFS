@@ -80,7 +80,10 @@ Manifold pressure, EGT, CHT, oil temperature and oil pressure are deterministic
 lagged memory with explicit SI units. The estimated oil pump curve reaches rated
 pressure by 1000 RPM and remains relief-limited; warm idle stays above the low-oil
 warning while zero shaft speed targets zero pressure. A non-combusting shaft below
-catch RPM relaxes manifold pressure to ambient field pressure. These are estimates for panel
+catch RPM relaxes manifold pressure to ambient field pressure. EGT rises with the square root of
+the power fraction above ambient, from about 800 °F at a closed-throttle idle to about 1300 °F at
+full power full rich, about 100 °F higher leaned to best power; airspeed cools the heads and oil
+but not the exhaust probe. These are estimates for panel
 consumption, not replacement raw `SensorFrame` channels. Annunciator conditions
 are reported independently of lamp power.
 
