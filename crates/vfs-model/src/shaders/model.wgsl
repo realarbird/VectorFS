@@ -197,3 +197,22 @@ fn fs_glass(in: Varyings, @builtin(front_facing) front_facing: bool) -> @locatio
     let alpha = clamp(tint + fresnel, 0.0, 1.0);
     return vec4f(fresnel * sky + glint * sun + scattered, alpha);
 }
+
+/// A spinning two-blade propeller as the disc it sweeps, premultiplied. At radius r a blade's
+/// chord covers about chord / (pi r) of the ring, so the disc is denser near the hub; the painted
+/// tips sweep a pale ring. `draw.emission.z` is how far the blades have blurred.
+@fragment
+fn fs_disc(in: Varyings, @builtin(front_facing) front_facing: bool) -> @location(0) vec4f {
+    let r = clamp(in.uv.x, 0.0, 1.0);
+    let coverage = clamp(0.055 / max(r, 0.12), 0.0, 0.45) * smoothstep(0.1, 0.18, r) * (1.0 - smoothstep(0.97, 1.0, r));
+    let tip = smoothstep(0.88, 0.9, r) * (1.0 - smoothstep(0.96, 0.98, r));
+    var n = normalize(in.normal);
+    if (!front_facing) {
+        n = -n;
+    }
+    let sun_direction = normalize(view.sun_ecef.xyz);
+    let light = forward_light.sky.rgb / 3.14159265 + forward_light.sun.rgb * abs(dot(n, sun_direction)) / 3.14159265;
+    let paint = mix(vec3f(0.035), vec3f(0.75, 0.7, 0.55), tip);
+    let alpha = (coverage + tip * 0.08) * clamp(draw.emission.z, 0.0, 1.0);
+    return vec4f(paint * light * alpha, alpha);
+}

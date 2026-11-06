@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat3, Mat4};
+use glam::{Mat3, Mat4, Vec3};
 use vfs_render::{
     FORWARD_WGSL, FrameView, GeometryPass, Gpu, NITS_PER_UNIT, SHADOW_FORMAT, VIEW_WGSL, depth_state,
     forward_layout, gbuffer_targets, transparent_depth_state, transparent_target,
@@ -171,6 +171,7 @@ struct ModelState {
     panel_generation: u64,
     emission: Emission,
     emission_generation: u64,
+    propeller_blur: f32,
     visibility: Visibility,
     visibility_generation: u64,
     #[cfg(test)]
@@ -293,6 +294,16 @@ impl ModelController {
 
     pub fn emission(&self) -> Emission {
         lock_state(&self.inner.0).emission.clone()
+    }
+
+    /// How far the propeller has blurred, 0 blades only to 1 disc only. Between, both show: the
+    /// disc fades in over the turning blades, which go once the blur is complete.
+    pub fn set_propeller_blur(&self, blur: f32) {
+        lock_state(&self.inner.0).propeller_blur = if blur.is_finite() { blur.clamp(0.0, 1.0) } else { 0.0 };
+    }
+
+    pub fn propeller_blur(&self) -> f32 {
+        lock_state(&self.inner.0).propeller_blur
     }
 
     fn emission_snapshot(&self) -> (u64, Emission) {
@@ -486,6 +497,121 @@ struct GpuModelResources {
     draw_bind_group: wgpu::BindGroup,
     draws: Vec<GpuDrawItem>,
     upload_scratch: Vec<u8>,
+    disc: Option<PropellerDisc>,
+}
+
+/// The disc a spinning propeller sweeps, drawn instead of its blades once they blur. It lives in
+/// the propeller node's frame and is symmetric about its axis, so the node's spin doesn't show.
+struct PropellerDisc {
+    node: usize,
+    /// Draws of the blades and hub, which the disc stands in for.
+    blades: Vec<bool>,
+    vertex_buffer: wgpu::Buffer,
+    index_buffer: wgpu::Buffer,
+    index_count: u32,
+}
+
+/// Segments around the disc's rim.
+const DISC_SEGMENTS: u32 = 64;
+
+/// Where the propeller's blades sweep, in its node's frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Swept {
+    pub node: usize,
+    pub axis: Vec3,
+    pub centre: Vec3,
+    pub radius: f32,
+}
+
+/// Measures the meshes under the propeller joint: the largest distance of any vertex from the
+/// spin axis, and their mean position along it. `None` without a propeller or blades.
+pub(crate) fn swept(asset: &GlbAsset) -> Option<Swept> {
+    let node = *asset.joints.get(&JointName::Propeller)?;
+    let axis = asset.nodes[node].joint.map_or(Vec3::X, |j| j.axis).normalize_or(Vec3::X);
+    let under = |mut n: Option<usize>| {
+        while let Some(i) = n {
+            if i == node {
+                return true;
+            }
+            n = asset.nodes.get(i).and_then(|m| m.parent);
+        }
+        false
+    };
+    let rest = asset.evaluate_node_matrices(&JointValues::default());
+    let to_prop = rest[node].inverse();
+    let (mut radius, mut axial_sum, mut count) = (0.0f32, 0.0f32, 0u32);
+    for (i, n) in asset.nodes.iter().enumerate() {
+        let Some(mesh) = n.mesh_index.and_then(|m| asset.meshes.get(m)) else { continue };
+        if !under(Some(i)) {
+            continue;
+        }
+        let local = to_prop * rest[i];
+        for v in mesh.primitives.iter().flat_map(|p| &p.vertices) {
+            let p = local.transform_point3(Vec3::from(v.position));
+            let along = p.dot(axis);
+            radius = radius.max((p - axis * along).length());
+            axial_sum += along;
+            count += 1;
+        }
+    }
+    if radius <= 0.05 || count == 0 {
+        return None;
+    }
+    Some(Swept { node, axis, centre: axis * (axial_sum / count as f32), radius })
+}
+
+/// Builds the propeller's swept disc.
+fn propeller_disc(gpu: &Gpu, asset: &GlbAsset, draws: &[GpuDrawItem]) -> Option<PropellerDisc> {
+    let Swept { node, axis, centre, radius } = swept(asset)?;
+    let under = |mut n: Option<usize>| {
+        while let Some(i) = n {
+            if i == node {
+                return true;
+            }
+            n = asset.nodes.get(i).and_then(|m| m.parent);
+        }
+        false
+    };
+    let side = axis.any_orthonormal_vector();
+    let up = axis.cross(side);
+    let vertex = |position: Vec3, r: f32| ModelVertex {
+        position: position.to_array(),
+        normal: axis.to_array(),
+        uv: [r, 0.0],
+        tangent: [side.x, side.y, side.z, 1.0],
+    };
+    let mut vertices = vec![vertex(centre, 0.0)];
+    for k in 0..DISC_SEGMENTS {
+        let angle = std::f32::consts::TAU * k as f32 / DISC_SEGMENTS as f32;
+        vertices.push(vertex(centre + (side * angle.cos() + up * angle.sin()) * radius, 1.0));
+    }
+    let indices: Vec<u32> =
+        (0..DISC_SEGMENTS).flat_map(|k| [0, 1 + k, 1 + (k + 1) % DISC_SEGMENTS]).collect();
+    let buffer = |label, bytes: &[u8], usage| {
+        let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some(label),
+            size: bytes.len() as u64,
+            usage: usage | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        gpu.queue.write_buffer(&buffer, 0, bytes);
+        buffer
+    };
+    Some(PropellerDisc {
+        node,
+        blades: draws.iter().map(|d| under(Some(d.node_index))).collect(),
+        vertex_buffer: buffer(
+            "vfs-model propeller disc vertices",
+            bytemuck::cast_slice(&vertices),
+            wgpu::BufferUsages::VERTEX,
+        ),
+        index_buffer: buffer(
+            "vfs-model propeller disc indices",
+            bytemuck::cast_slice(&indices),
+            wgpu::BufferUsages::INDEX,
+        ),
+        index_count: indices.len() as u32,
+    })
 }
 
 fn compute_prim_uv_bounds(vertices: &[ModelVertex]) -> [f32; 4] {
@@ -629,7 +755,8 @@ impl GpuModelResources {
             }
         }
 
-        let capacity = (draw_count.max(1) as u64).saturating_mul(draw_stride as u64);
+        // One slot more than there are draws, for the propeller disc.
+        let capacity = (draw_count as u64 + 1).saturating_mul(draw_stride as u64);
         if capacity > max_buf_size || usize::try_from(capacity).is_err() {
             return Err(ModelError::BufferTooLarge {
                 label: "vfs-model draw uniforms".to_owned(),
@@ -729,12 +856,14 @@ impl GpuModelResources {
             }],
         });
 
+        let disc = propeller_disc(gpu, asset, &draws);
         Ok(Self {
             base_material_groups,
             draw_uniform_buffer,
             draw_bind_group,
             draws,
             upload_scratch: vec![0u8; capacity as usize],
+            disc,
         })
     }
 
@@ -764,6 +893,7 @@ impl GpuModelResources {
             draw_bind_group,
             draws: Vec::new(),
             upload_scratch: vec![0u8; capacity as usize],
+            disc: None,
         }
     }
 }
@@ -776,6 +906,11 @@ pub struct AircraftModelPass {
     shadow_pipeline: wgpu::RenderPipeline,
     /// Glass, over the lit frame in the transparent pass.
     glass_pipeline: wgpu::RenderPipeline,
+    /// The spinning propeller's disc, in the transparent pass.
+    disc_pipeline: wgpu::RenderPipeline,
+    disc: Option<PropellerDisc>,
+    /// How far the propeller has blurred into its disc, this frame.
+    blur: f32,
     material_layout: wgpu::BindGroupLayout,
     draw_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
@@ -1014,6 +1149,40 @@ impl AircraftModelPass {
             multiview_mask: None,
             cache: None,
         });
+        let disc_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("vfs-model propeller disc pipeline"),
+            layout: Some(&glass_layout),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs_main"),
+                compilation_options: Default::default(),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: size_of::<ModelVertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &wgpu::vertex_attr_array![
+                        0 => Float32x3,
+                        1 => Float32x3,
+                        2 => Float32x2,
+                        3 => Float32x4
+                    ],
+                })],
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs_disc"),
+                compilation_options: Default::default(),
+                targets: &[Some(transparent_target())],
+            }),
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                cull_mode: None,
+                ..Default::default()
+            },
+            depth_stencil: Some(transparent_depth_state()),
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
 
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("vfs-model material sampler"),
@@ -1085,6 +1254,9 @@ impl AircraftModelPass {
                 pipeline,
                 shadow_pipeline,
                 glass_pipeline,
+                disc_pipeline,
+                disc: resources.disc,
+                blur: 0.0,
                 material_layout,
                 draw_layout,
                 sampler,
@@ -1289,6 +1461,7 @@ impl GeometryPass for AircraftModelPass {
                         self.draw_uniform_buffer = resources.draw_uniform_buffer;
                         self.draw_bind_group = resources.draw_bind_group;
                         self.draws = resources.draws;
+                        self.disc = resources.disc;
                         self.applied_visibility_generation = None;
                         self.upload_scratch = resources.upload_scratch;
                         self.prev_node_matrices = None;
@@ -1361,6 +1534,23 @@ impl GeometryPass for AircraftModelPass {
                 .copy_from_slice(bytemuck::bytes_of(&uniform));
         }
 
+        self.blur = self.controller.propeller_blur();
+        if let Some(disc) = &self.disc {
+            let byte_offset = self.draws.len() * stride;
+            let world = curr_model_to_cam * curr_nodes[disc.node];
+            let upper = Mat3::from_mat4(world);
+            let normal = if upper.determinant().abs() > 1e-8 { upper.inverse().transpose() } else { upper };
+            let uniform = DrawUniform {
+                curr_world: world.to_cols_array_2d(),
+                prev_world: (prev_model_to_cam * prev_nodes[disc.node]).to_cols_array_2d(),
+                normal_matrix: Mat4::from_mat3(normal).to_cols_array_2d(),
+                emission: [0.0, 0.0, self.blur, 0.0],
+                _pad: [[0.0; 4]; 3],
+            };
+            if let Some(slot) = self.upload_scratch.get_mut(byte_offset..byte_offset + elem_len) {
+                slot.copy_from_slice(bytemuck::bytes_of(&uniform));
+            }
+        }
         gpu.queue.write_buffer(&self.draw_uniform_buffer, 0, &self.upload_scratch);
         self.prev_pose = Some(curr_pose);
         self.prev_node_matrices = Some(curr_nodes);
@@ -1373,7 +1563,7 @@ impl GeometryPass for AircraftModelPass {
         pass.set_pipeline(&self.pipeline);
         let mut bound_material: Option<usize> = None;
         for (idx, item) in self.draws.iter().enumerate() {
-            if !self.shown.get(idx).copied().unwrap_or(true) || self.glass(item) {
+            if !self.shown.get(idx).copied().unwrap_or(true) || self.glass(item) || self.blurred(idx) {
                 continue;
             }
             if bound_material != Some(item.material_index) {
@@ -1399,7 +1589,7 @@ impl GeometryPass for AircraftModelPass {
         let mut bound_material: Option<usize> = None;
         for (idx, item) in self.draws.iter().enumerate() {
             // Glass lets the sun through.
-            if !self.shown.get(idx).copied().unwrap_or(true) || self.glass(item) {
+            if !self.shown.get(idx).copied().unwrap_or(true) || self.glass(item) || self.blurred(idx) {
                 continue;
             }
             if bound_material != Some(item.material_index) {
@@ -1430,12 +1620,30 @@ impl GeometryPass for AircraftModelPass {
             pass.set_index_buffer(item.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
             pass.draw_indexed(0..item.index_count, 0, 0..1);
         }
+        // The blur disc, wherever the blades it stands in for are shown.
+        if let (Some(disc), Some(group)) = (&self.disc, self.material_groups.first())
+            && self.blur > 1e-3
+            && disc.blades.iter().zip(&self.shown).any(|(blade, shown)| *blade && *shown)
+        {
+            pass.set_pipeline(&self.disc_pipeline);
+            pass.set_bind_group(1, group, &[]);
+            pass.set_bind_group(2, &self.draw_bind_group, &[(self.draws.len() as u32) * self.draw_stride]);
+            pass.set_vertex_buffer(0, disc.vertex_buffer.slice(..));
+            pass.set_index_buffer(disc.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(0..disc.index_count, 0, 0..1);
+        }
     }
 }
 
 impl AircraftModelPass {
     fn glass(&self, item: &GpuDrawItem) -> bool {
         self.asset.materials.get(item.base_material_index).is_some_and(|m| m.alpha_mode == AlphaMode::Blend)
+    }
+
+    /// Whether draw `idx` is a blade the fully blurred disc has replaced.
+    fn blurred(&self, idx: usize) -> bool {
+        self.blur >= 0.999
+            && self.disc.as_ref().is_some_and(|disc| disc.blades.get(idx).copied().unwrap_or(false))
     }
 }
 

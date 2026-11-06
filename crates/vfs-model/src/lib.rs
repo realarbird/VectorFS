@@ -1538,6 +1538,46 @@ mod tests {
     }
 
     #[test]
+    fn the_propeller_disc_spans_its_blades_around_the_spin_axis() {
+        // A two-blade strip 1.9 m tip to tip, 0.1 m ahead of the propeller node, under a cowling
+        // that is not part of it.
+        let bin: Vec<u8> = [
+            [0.1f32, -0.95, 0.0],
+            [0.1, 0.95, 0.0],
+            [0.1, 0.0, 0.05],
+            [0.0, 0.0, 0.0],
+            [0.0, 3.0, 0.0],
+            [0.0, 0.0, 3.0],
+        ]
+        .iter()
+        .flatten()
+        .flat_map(|c| c.to_le_bytes())
+        .collect();
+        let json = br#"{"asset":{"version":"2.0"},"buffers":[{"byteLength":72}],
+            "bufferViews":[{"buffer":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":36}],
+            "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0.1,-0.95,0],"max":[0.1,0.95,0.05]},
+              {"bufferView":1,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[0,3,3]}],
+            "materials":[{"name":"paint"}],
+            "meshes":[{"primitives":[{"attributes":{"POSITION":0},"material":0}]},
+              {"primitives":[{"attributes":{"POSITION":1},"material":0}]}],
+            "nodes":[{"name":"cowling","mesh":1,"children":[1]},{"name":"propeller","translation":[2.0,0.0,0.0],"children":[2]},
+              {"name":"blade","mesh":0}],
+            "scenes":[{"nodes":[0]}],"scene":0}"#;
+        let asset = GlbAsset::from_slice(&glb_container(json.to_vec(), &bin)).unwrap();
+        let swept = crate::pass::swept(&asset).expect("a propeller with blades");
+        assert_eq!(asset.nodes[swept.node].name, "propeller");
+        assert!((swept.radius - 0.95).abs() < 1e-4, "radius {}", swept.radius);
+        assert!((swept.centre.dot(swept.axis) - 0.1 * swept.axis.x.signum()).abs() < 0.02, "{swept:?}");
+        let no_prop = br#"{"asset":{"version":"2.0"},"buffers":[{"byteLength":72}],
+            "bufferViews":[{"buffer":0,"byteLength":36}],
+            "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0.1,-0.95,0],"max":[0.1,0.95,0.05]}],
+            "meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],
+            "nodes":[{"name":"wing","mesh":0}],"scenes":[{"nodes":[0]}],"scene":0}"#;
+        let plain = GlbAsset::from_slice(&glb_container(no_prop.to_vec(), &bin)).unwrap();
+        assert_eq!(crate::pass::swept(&plain), None);
+    }
+
+    #[test]
     fn visibility_hides_named_parts_with_everything_under_them_and_glass() {
         // One triangle drawn by four nodes: a panel with a knob under it, a wing and a glass window.
         let bin: Vec<u8> = [[0.0f32, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]

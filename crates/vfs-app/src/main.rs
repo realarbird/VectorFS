@@ -205,6 +205,26 @@ fn frame_times(
     Ok(())
 }
 
+/// How far the propeller has blurred into its disc: blades below a fast idle, all disc by a
+/// run-up's speed, where a frame-rate sample of the blades would only strobe.
+fn propeller_blur(rpm: f64) -> f32 {
+    let t = ((rpm - 250.0) / 550.0).clamp(0.0, 1.0) as f32;
+    t * t * (3.0 - 2.0 * t)
+}
+
+#[cfg(test)]
+mod propeller_tests {
+    #[test]
+    fn the_propeller_blurs_between_a_fast_idle_and_a_run_up() {
+        assert_eq!(super::propeller_blur(0.0), 0.0);
+        assert_eq!(super::propeller_blur(250.0), 0.0);
+        assert_eq!(super::propeller_blur(800.0), 1.0);
+        assert_eq!(super::propeller_blur(2_700.0), 1.0);
+        let steps: Vec<f32> = (0..=40).map(|i| super::propeller_blur(200.0 + 20.0 * f64::from(i))).collect();
+        assert!(steps.windows(2).all(|w| w[1] >= w[0]));
+    }
+}
+
 /// The aircraft's sun shadow map covers this far around its reference point: the half span, the
 /// tail and the shadow on the ground beneath.
 const SHADOW_RADIUS_M: f32 = 8.0;
@@ -523,6 +543,7 @@ fn capture_flight(dir: &std::path::Path, start: &Start, bench: bool) -> Result<(
             std::thread::sleep(Duration::from_millis(30));
         }
         aircraft.set_pose(BodyTransform::from_snapshot(&snapshot));
+        aircraft.set_propeller_blur(propeller_blur(snapshot.sensors.rpm));
         capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
         let layer = cloud_layer(&Weather::default(), world.airport.elevation, snapshot.sensors.location);
         capture.renderer_mut().set_clouds(layer);
@@ -1013,6 +1034,7 @@ impl Shell {
             model.set_joints(self.joints.clone());
             model.set_visibility(cockpit::exterior_visibility(self.in_cockpit));
             model.set_emission(lights::exterior(&snapshot, &flight.aircraft));
+            model.set_propeller_blur(propeller_blur(snapshot.sensors.rpm));
         }
         if let Some(cockpit) = &mut self.cockpit {
             cockpit.update(gpu, &snapshot, &flight.aircraft, &self.joints, dt, self.in_cockpit);

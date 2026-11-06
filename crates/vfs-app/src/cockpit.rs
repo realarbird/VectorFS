@@ -35,7 +35,7 @@ pub fn path() -> Option<PathBuf> {
 }
 
 /// What of the exterior is drawn. From inside, its cabin parts would sit in the cockpit model, and
-/// its glass, which the G-buffer can only draw opaque, would hide the outside.
+/// its glass would tint the view a second time over the cockpit's own.
 pub fn exterior_visibility(from_cockpit: bool) -> Visibility {
     if from_cockpit {
         Visibility {

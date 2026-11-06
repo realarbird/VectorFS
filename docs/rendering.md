@@ -17,6 +17,10 @@
    - They are drawn over the lit frame, premultiplied, against the opaque depth without writing it.
    - Group 3 holds the forward light (`FORWARD_WGSL`): the sky's irradiance and the sunlight reaching the eye, both written by the atmosphere each frame.
    - Glass is drawn only here. It never enters the G-buffer or casts a shadow. It reflects the sky by Schlick's Fresnel, glints where it mirrors the sun, and its tint dims what's behind it.
+   - A spinning propeller is drawn here as the disc it sweeps (`ModelController::set_propeller_blur`; the app blurs from 250 to 800 rpm).
+     - The disc is measured at load from the meshes under the `propeller` joint, built in that node's frame and given its own draw slot.
+     - Its coverage falls off as a blade's chord over the ring's circumference, with a pale ring where the painted tips pass.
+     - Once fully blurred, the blades themselves are not drawn and cast no shadow.
 7. **Temporal anti-aliasing** (`taa.wgsl`, `Renderer::set_temporal`; on in the window, off in captures).
    - Each frame's projection is shifted by one of eight Halton sub-pixel offsets.
    - The resolve is blended, one part in ten, into the history reprojected along the motion of the nearest surface in each 3×3 block. The sky's reprojection comes from the camera's own rotation.
