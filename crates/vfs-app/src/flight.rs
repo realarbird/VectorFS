@@ -178,8 +178,21 @@ impl Flight {
         let thread = {
             let shared = shared.clone();
             std::thread::Builder::new().name("vectorfs-sim".to_owned()).spawn(move || {
-                if let Err(error) = fly(engine, &terrain, surface, &shared, &received) {
-                    *lock(&shared.failure) = Some(format!("{error:#}"));
+                // A panic would otherwise end the thread silently and leave the window showing a
+                // frozen flight. The crash report is written by the panic hook.
+                let flown = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    fly(engine, &terrain, surface, &shared, &received)
+                }));
+                let failure = match flown {
+                    Ok(Ok(())) => None,
+                    Ok(Err(error)) => Some(format!("{error:#}")),
+                    Err(payload) => Some(format!(
+                        "the simulation thread panicked: {}",
+                        crate::crash::message(payload.as_ref())
+                    )),
+                };
+                if let Some(failure) = failure {
+                    *lock(&shared.failure) = Some(failure);
                 }
             })?
         };

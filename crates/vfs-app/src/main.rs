@@ -9,9 +9,11 @@
 //! where dragging with the right button looks around, and F2 goes back outside. A controller works
 //! the same way as in the web build. Backquote shows the developer overlay, which has every control the web
 //! build had. The engine, wind and cockpit are heard through the default output device unless
-//! `--mute` is given.
+//! `--mute` is given. A panic on any thread writes a crash report (see `crash.rs`), and one on
+//! the simulation thread stops the flight with its message rather than freezing it.
 
 mod cockpit;
+mod crash;
 mod dev;
 mod flight;
 mod lights;
@@ -115,6 +117,7 @@ impl Start {
 
 fn main() -> Result<()> {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+    crash::install();
     let args: Vec<String> = std::env::args().collect();
     let start = Start::from_args(&args);
     if args.iter().any(|arg| arg == "--smoke") {
