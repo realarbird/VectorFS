@@ -19,6 +19,7 @@ vfs-terrain = { path = "crates/vfs-terrain" }
 vfs-scenery = { path = "crates/vfs-scenery" }
 vfs-avionics = { path = "crates/vfs-avionics" }
 vfs-ui = { path = "crates/vfs-ui" }
+vfs-airport = { path = "crates/vfs-airport" }
 vfs-audio = { path = "crates/vfs-audio" }
 vfs-input = { path = "crates/vfs-input" }
 vfs-model = { path = "crates/vfs-model" }

@@ -110,6 +110,16 @@ F1 moves the camera to the left seat's design eye point, model `(0.02, 0.56, -0.
   - These are estimates set against the exposure floor (adaptation stops at −9 EV). Lamps light nothing around them yet; that waits for M6's local lights.
 - The sun's shadow from the aircraft darkens the cabin under the wing and roof, and the ground beneath. Sky light still reaches every surface equally, so a shaded cabin is lit by the whole sky.
 
+## Runways
+
+`vfs-airport` draws every runway at the start airport on the physics surface. It is a port of the web build's `runwayScene.ts`, extended from the selected runway to all of them.
+- **Asphalt:** 2 cm over the terrain's own drape, with a depth bias so it stays in front at range.
+- **Paint:** FAA-style threshold stripes, touchdown-zone bars, aiming points, centreline and edge lines, and designators. The designators are block glyphs, 18 m long, not the FAA's numeral shapes.
+- **Edge lights:** every 60 m; amber on the last 600 m of the runway being flown. Thresholds are green, and the far end red.
+- **The runway being flown** also gets 12 bars of approach lights with a sequenced flash, and a four-unit PAPI that turns red below its angles (3.5°, 3.17°, 2.83° and 2.5°).
+- **Lights** are sprites in the transparent pass, at least 2 px across. A fixture smaller than its sprite keeps only its own light, so far lamps are faint by day and stand out at night.
+- The app lays the runways on the surface again every 2 s while tiles stream.
+
 ## Offline airport pavement
 
 Native KJAC terrain and contact use the same offline pavement surface: 31 configured taxiway

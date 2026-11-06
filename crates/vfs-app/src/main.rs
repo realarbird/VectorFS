@@ -465,6 +465,14 @@ fn capture_flight(dir: &std::path::Path, start: &Start, bench: bool) -> Result<(
     capture.renderer_mut().set_temporal(true);
     let link = world.link.clone();
     capture.add_pass_with(|gpu, layout| Box::new(Terrain::new(gpu, layout, link)));
+    let mut runways = None;
+    capture.add_pass_with(|gpu, layout| {
+        let pass = vfs_airport::AirportPass::new(gpu, layout);
+        runways = Some(pass.controller());
+        Box::new(pass)
+    });
+    let runways = runways.context("the runway pass was not built")?;
+    runways.set_airport(Some(world.airport.clone()), Some(runway.clone()));
     let mut built = None;
     capture.add_pass_with(|gpu, layout| {
         let (pass, missing) = model::pass(gpu, layout, model::exterior());
@@ -544,6 +552,7 @@ fn capture_flight(dir: &std::path::Path, start: &Start, bench: bool) -> Result<(
         }
         aircraft.set_pose(BodyTransform::from_snapshot(&snapshot));
         aircraft.set_propeller_blur(propeller_blur(snapshot.sensors.rpm));
+        runways.set_surface(world.terrain().snapshot());
         capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
         let layer = cloud_layer(&Weather::default(), world.airport.elevation, snapshot.sensors.location);
         capture.renderer_mut().set_clouds(layer);
@@ -791,6 +800,9 @@ struct Shell {
     speaker: Option<vfs_audio::Speaker>,
     /// The weather the flight was started with, for the cloud layer.
     weather: Weather,
+    /// The start airport's runways, and when they were last laid on the surface.
+    runways: Option<vfs_airport::AirportController>,
+    runways_laid: Option<Instant>,
     start: Start,
     opened: Option<Instant>,
     last_frame: Option<Instant>,
@@ -810,6 +822,9 @@ impl Shell {
         renderer.set_temporal(true);
         let (world, runway) = self.start.world()?;
         renderer.add_pass(Box::new(Terrain::new(&gpu, renderer.view_layout(), world.link.clone())));
+        let runways = vfs_airport::AirportPass::new(&gpu, renderer.view_layout());
+        self.runways = Some(runways.controller());
+        renderer.add_pass(Box::new(runways));
         self.scenery = scenery::Scenery::new(world.terrain(), &world.airport)?;
         if let Some(scenery) = &self.scenery {
             let link = Arc::clone(&scenery.link);
@@ -869,6 +884,10 @@ impl Shell {
             (flight::approach_start(&world.airport, runway, &surface)?, Running)
         };
         self.weather = weather;
+        if let Some(runways) = &self.runways {
+            runways.set_airport(Some(world.airport.clone()), Some(runway.to_owned()));
+            self.runways_laid = None;
+        }
         let flight =
             flight::Flight::start(world.terrain(), &start, condition, weather, flight::afternoon_utc())?;
         flight.set_held(true);
@@ -1023,6 +1042,14 @@ impl Shell {
             model.set_pose(BodyTransform::from_snapshot(&snapshot));
             renderer.set_shadow_focus(Some(shadow_focus(&snapshot)));
             renderer.set_clouds(cloud_layer(&self.weather, world.airport.elevation, s.location));
+            // Streamed tiles publish new surfaces often; relaying the runways every few seconds keeps
+            // them on the ground without rebuilding them every frame.
+            if let Some(runways) = &self.runways
+                && self.runways_laid.is_none_or(|at| at.elapsed() > Duration::from_secs(2))
+            {
+                runways.set_surface(world.terrain().snapshot());
+                self.runways_laid = Some(Instant::now());
+            }
             let aircraft = &flight.aircraft;
             self.joints.step_from_snapshot(
                 &snapshot,

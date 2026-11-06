@@ -1,0 +1,18 @@
+[package]
+name = "vfs-airport"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+bytemuck.workspace = true
+glam.workspace = true
+vfs-core.workspace = true
+vfs-render.workspace = true
+vfs-world.workspace = true
+wgpu.workspace = true
+
+[lints]
+workspace = true
