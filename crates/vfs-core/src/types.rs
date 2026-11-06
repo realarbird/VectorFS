@@ -1,4 +1,5 @@
 //! Plain simulation contracts. Snapshot payloads never contain IO services.
+use crate::flight_model::{ContactMaterialSample, FlightModelDefinition, FlightModelFrame, FlightModelState};
 use crate::systems::{SystemsControls, SystemsDefinition, SystemsFrame, SystemsState};
 use crate::{
     geodesy::Geodetic,
@@ -125,6 +126,8 @@ pub struct AircraftDefinition {
     pub provenance: BTreeMap<String, Provenance>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub systems: Option<SystemsDefinition>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flight_model: Option<FlightModelDefinition>,
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -144,6 +147,8 @@ pub struct SimulationState {
     pub crashed: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub systems: Option<SystemsState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flight_model: Option<FlightModelState>,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -177,6 +182,12 @@ pub trait TerrainSampler: std::fmt::Debug + Send + Sync {
     fn sample(&self, lat: f64, lon: f64) -> TerrainSample;
     fn geoid(&self, lat: f64, lon: f64) -> f64;
     fn ready(&self, lat: f64, lon: f64) -> bool;
+    /// Optional immutable material detail for the opt-in ground model. Existing callers and
+    /// samplers retain their canonical TerrainSample and legacy replay identity unchanged.
+    /// Explicit material selection requires its own complete replay identity.
+    fn contact_material(&self, _lat: f64, _lon: f64) -> Option<ContactMaterialSample> {
+        None
+    }
     /// Stable SHA-256 hex identity covering every datum that can influence this sample.
     /// Implementations must be immutable for a complete simulation tick. None means
     /// exact replay cannot be promised for this point or its interpolation neighbours.
@@ -352,4 +363,6 @@ pub struct SimulationSnapshot {
     pub context: Option<FlightContext>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub systems: Option<SystemsFrame>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flight_model: Option<FlightModelFrame>,
 }

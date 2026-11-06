@@ -31,6 +31,7 @@ pub fn create_state(
     p: &InitialCondition,
     alpha: f64,
 ) -> Result<SimulationState, SimError> {
+    crate::validation::checked_flight_model(None, a)?;
     if ![
         p.lat,
         p.lon,
@@ -74,6 +75,7 @@ pub fn create_state(
         rng: env.turbulence_seed,
         crashed: false,
         systems: None,
+        flight_model: None,
     };
     if !crate::dynamics::pack(&state).iter().all(|v| v.is_finite()) {
         return Err(SimError::NonFinite("initial state"));
