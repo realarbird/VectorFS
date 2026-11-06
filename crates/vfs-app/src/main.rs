@@ -14,6 +14,7 @@
 mod cockpit;
 mod dev;
 mod flight;
+mod lights;
 mod model;
 mod scenery;
 mod sun;
@@ -886,6 +887,7 @@ impl Shell {
             );
             model.set_joints(self.joints.clone());
             model.set_visibility(cockpit::exterior_visibility(self.in_cockpit));
+            model.set_emission(lights::exterior(&snapshot, &flight.aircraft));
         }
         if let Some(cockpit) = &mut self.cockpit {
             cockpit.update(gpu, &snapshot, &flight.aircraft, &self.joints, dt, self.in_cockpit);

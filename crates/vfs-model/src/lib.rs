@@ -14,7 +14,7 @@ pub use interaction::{Detent, Interaction, InteractionMap, Pick, Ray, TRAINER180
 pub use joints::{
     BODY_TO_MODEL_DMAT3, BodyTransform, JointKind, JointName, JointValues, MODEL_TO_BODY_DMAT3, PartPose,
 };
-pub use pass::{AircraftModelPass, ModelController, ModelStatus, Visibility};
+pub use pass::{AUTHORED_LAMP_NITS, AircraftModelPass, Emission, ModelController, ModelStatus, Visibility};
 
 #[cfg(test)]
 mod tests {
@@ -22,6 +22,8 @@ mod tests {
     use std::io::BufWriter;
     use std::path::{Path, PathBuf};
     use std::sync::Arc;
+
+    use crate::Emission;
 
     use glam::{DVec3, Mat4, Vec3, Vec4};
     use vfs_core::geodesy::ned_basis;
@@ -1027,11 +1029,12 @@ mod tests {
     fn live_panel_atlas_binding_and_backlight_render_each_face_strictly_within_its_rect() {
         let rects = expected_cockpit_panel_rects();
         let controller_cpu = ModelController::default();
-        assert!((controller_cpu.panel_backlight() - 0.0).abs() < 1e-6);
-        controller_cpu.set_panel_backlight(1.75);
-        assert!((controller_cpu.panel_backlight() - 1.75).abs() < 1e-6);
-        controller_cpu.set_panel_backlight(-5.0);
-        assert!((controller_cpu.panel_backlight() - 0.0).abs() < 1e-6);
+        assert_eq!(controller_cpu.emission(), Emission::default());
+        let mut lit = Emission::dark();
+        lit.faces.insert("gauge_face_asi".to_owned(), -5.0);
+        lit.faces.insert("display_face_gps".to_owned(), f32::NAN);
+        controller_cpu.set_emission(lit);
+        assert!(controller_cpu.emission().faces.values().all(|nits| *nits == 0.0));
 
         let (width, height) = (512, 256);
         let Ok(mut capture) = Capture::new(width, height) else {
@@ -1257,11 +1260,15 @@ mod tests {
         // Verify night-lighting backlight hook increases instrument face luminance under low dusk sun.
         let dusk_sun = (-ac_fwd.as_vec3() * 0.85 + up * 0.12).normalize();
         let dusk_inputs = FrameInputs { sun: dusk_sun, ..inputs };
-        controller.set_panel_backlight(0.0);
+        controller.set_emission(Emission::dark());
         let _ = capture.frame(&dusk_inputs).expect("dusk warmup off");
         let dusk_off = capture.frame(&dusk_inputs).expect("dusk off");
 
-        controller.set_panel_backlight(2.5);
+        let mut backlit = Emission::dark();
+        for face in ["gauge_face_asi", "display_face_gps"] {
+            backlit.faces.insert(face.to_owned(), 3_000.0);
+        }
+        controller.set_emission(backlit);
         let _ = capture.frame(&dusk_inputs).expect("dusk warmup on");
         let dusk_on = capture.frame(&dusk_inputs).expect("dusk on");
 
@@ -1277,7 +1284,7 @@ mod tests {
         };
         assert!(
             sum_green(&dusk_on) > sum_green(&dusk_off) + 25_000,
-            "expected set_panel_backlight(2.5) to brighten panel faces ({} vs {})",
+            "expected panel face emission to brighten the faces ({} vs {})",
             sum_green(&dusk_on),
             sum_green(&dusk_off)
         );

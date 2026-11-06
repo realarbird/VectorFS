@@ -12,6 +12,7 @@
 @group(1) @binding(0) var albedo_tex: texture_2d<f32>;
 @group(1) @binding(1) var normal_tex: texture_2d<f32>;
 @group(1) @binding(2) var depth_tex: texture_depth_2d;
+@group(1) @binding(3) var emissive_tex: texture_2d<f32>;
 
 /// The sun subtends 0.53 degrees.
 const SUN_COS_RADIUS: f32 = 0.99998918;
@@ -98,5 +99,7 @@ fn fs_main(in: Varyings) -> @location(0) vec4f {
     let in_scatter = aerial.rgb * near_fade;
     let through = mix(1.0, aerial.a, near_fade);
 
-    return vec4f((direct + ambient) * through + in_scatter, 1.0);
+    // Light the surface emits itself is dimmed by the same air as the light it reflects.
+    let emitted = textureLoad(emissive_tex, coord, 0).rgb;
+    return vec4f((direct + ambient + emitted) * through + in_scatter, 1.0);
 }

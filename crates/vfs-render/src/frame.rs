@@ -16,6 +16,13 @@ pub const GBUFFER_ALBEDO: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormS
 pub const GBUFFER_NORMAL: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 /// xy: screen-space motion in NDC units since last frame.
 pub const GBUFFER_MOTION: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
+/// rgb: radiance the surface emits itself, in the frame's linear units ([`NITS_PER_UNIT`]); a unused.
+/// Surfaces that emit nothing write zero.
+pub const GBUFFER_EMISSIVE: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+/// Luminance, in cd/m², of one unit of the frame's linear radiance. The sun's illuminance outside
+/// the atmosphere is the unit of irradiance, about 128 000 lux, so a white Lambertian surface
+/// under it has radiance 1/π, about 40 000 cd/m².
+pub const NITS_PER_UNIT: f32 = 128_000.0;
 /// Reversed Z with an infinite far plane: cleared to 0, nearer is larger, compare `Greater`.
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 pub const DEPTH_COMPARE: wgpu::CompareFunction = wgpu::CompareFunction::Greater;
@@ -60,8 +67,10 @@ impl FrameView {
 }
 
 /// A source of opaque geometry. `draw` runs inside the G-buffer pass with the view bound at group 0;
-/// pipelines must target [`GBUFFER_ALBEDO`], [`GBUFFER_NORMAL`] and [`GBUFFER_MOTION`] in that
-/// order, with [`DEPTH_FORMAT`] and [`DEPTH_COMPARE`].
+/// pipelines must target [`GBUFFER_ALBEDO`], [`GBUFFER_NORMAL`], [`GBUFFER_MOTION`] and
+/// [`GBUFFER_EMISSIVE`] in that order, with [`DEPTH_FORMAT`] and [`DEPTH_COMPARE`]. Every
+/// pipeline writes all four, zero emission included, so a nearer surface always replaces what
+/// a farther one emitted.
 pub trait GeometryPass {
     /// Uploads whatever changed for this frame. Called before the G-buffer pass begins.
     fn prepare(&mut self, gpu: &Gpu, view: &FrameView);
@@ -82,8 +91,13 @@ pub trait OverlayPass {
 }
 
 /// Colour targets every geometry pipeline writes, in attachment order.
-pub fn gbuffer_targets() -> [Option<wgpu::ColorTargetState>; 3] {
-    [Some(GBUFFER_ALBEDO.into()), Some(GBUFFER_NORMAL.into()), Some(GBUFFER_MOTION.into())]
+pub fn gbuffer_targets() -> [Option<wgpu::ColorTargetState>; 4] {
+    [
+        Some(GBUFFER_ALBEDO.into()),
+        Some(GBUFFER_NORMAL.into()),
+        Some(GBUFFER_MOTION.into()),
+        Some(GBUFFER_EMISSIVE.into()),
+    ]
 }
 
 /// Depth state every opaque geometry pipeline uses.
@@ -105,6 +119,7 @@ pub(crate) struct Targets {
     pub albedo: wgpu::TextureView,
     pub normal: wgpu::TextureView,
     pub motion: wgpu::TextureView,
+    pub emissive: wgpu::TextureView,
     pub depth: wgpu::TextureView,
 }
 
@@ -132,6 +147,7 @@ impl Targets {
             albedo: target("gbuffer albedo", GBUFFER_ALBEDO),
             normal: target("gbuffer normal", GBUFFER_NORMAL),
             motion: target("gbuffer motion", GBUFFER_MOTION),
+            emissive: target("gbuffer emissive", GBUFFER_EMISSIVE),
             depth: target("depth", DEPTH_FORMAT),
         }
     }

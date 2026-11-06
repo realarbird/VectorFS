@@ -130,6 +130,7 @@ impl Renderer {
                     },
                     count: None,
                 },
+                texture_entry(3, fragment),
             ],
         });
         let lighting_targets = lighting_targets_group(gpu, &lighting_targets_layout, &targets);
@@ -294,6 +295,7 @@ impl Renderer {
                     clear(&self.targets.albedo),
                     clear(&self.targets.normal),
                     clear(&self.targets.motion),
+                    clear(&self.targets.emissive),
                 ],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &self.targets.depth,
@@ -398,6 +400,7 @@ fn lighting_targets_group(gpu: &Gpu, layout: &wgpu::BindGroupLayout, targets: &T
             wgpu::BindingResource::TextureView(&targets.albedo),
             wgpu::BindingResource::TextureView(&targets.normal),
             wgpu::BindingResource::TextureView(&targets.depth),
+            wgpu::BindingResource::TextureView(&targets.emissive),
         ],
     )
 }

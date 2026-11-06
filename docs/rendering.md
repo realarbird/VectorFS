@@ -6,7 +6,7 @@
 
 1. **Atmosphere tables** (compute). Transmittance and multiple scattering are built once. The sky view, the 32×32×32 aerial perspective volume and the sky irradiance are rebuilt every frame from the view uniform (Hillaire 2020).
 2. **G-buffer.** Every `GeometryPass::draw` runs inside one render pass, with the view bound at group 0.
-3. **Resolve** (`lighting.wgsl`). Lights each pixel with the sun (atmospheric transmittance and Earth shadow) and the sky (irradiance with ground bounce), then applies aerial perspective. Draws the sky and sun disk where depth is clear.
+3. **Resolve** (`lighting.wgsl`). Lights each pixel with the sun (atmospheric transmittance and Earth shadow) and the sky (irradiance with ground bounce), adds what the surface emits itself, then applies aerial perspective to the sum. Draws the sky and sun disk where depth is clear.
 4. **Tone mapping.** AgX with a moderate look, to an sRGB target.
 
 ## Coordinates
@@ -22,6 +22,8 @@
 | Colour target 0 | `GBUFFER_ALBEDO`, `Rgba8UnormSrgb`: rgb base colour, a ambient occlusion |
 | Colour target 1 | `GBUFFER_NORMAL`, `Rgba16Float`: xyz unit normal in ECEF axes, w perceptual roughness |
 | Colour target 2 | `GBUFFER_MOTION`, `Rg16Float`: current minus previous NDC position |
+| Colour target 3 | `GBUFFER_EMISSIVE`, `Rgba16Float`: rgb emitted radiance in frame units, a unused. Every pipeline writes it, zero when it emits nothing, so a nearer surface replaces what a farther one emitted |
+| Units | Linear radiance; one unit is `NITS_PER_UNIT` = 128 000 cd/m². The sun's illuminance outside the atmosphere is the unit of irradiance |
 | Depth | `DEPTH_FORMAT`, `Depth32Float`, reversed Z with an infinite far plane: cleared to 0, compare `Greater` |
 | Group 0 | The view uniform. Declare it by prepending `VIEW_WGSL` and binding `var<uniform> view: View` at group 0, binding 0 |
 | Motion | `view.prev_view_proj` is already rebased to the current eye, so apply it to the same eye-relative position |
@@ -74,6 +76,13 @@ F1 moves the camera to the left seat's design eye point, model `(0.02, 0.56, -0.
 - With systems in the snapshot, the panel's master and avionics switches are the simulator's. The engine, fuel and electrical gauges read its `SystemsFrame`, lagged only by the needles' own response. With the pitot and static lines installed, the airspeed indicator, altimeter and VSI read them, blockages and the alternate source included, and the vacuum gauge reads the pump. The outside air temperature still comes from the true air.
 - Each panel device has power only while its own circuit does (`vfs_avionics::PanelPower`): the annunciator strip and the turn coordinator by their circuits, and the nav/com, transponder and GPS by the circuit of their load in the aircraft's definition, the GPS standing for the avionics feed's own load. Without circuits they have power while the bus is alive, whichever source feeds it, the radios with the avionics master on.
 - `vectorfs --cold-and-dark` parks the window's flight 60 m past the runway threshold, its wheels on the surface contact resolves there, with the engine stopped and every switch off. `--capture-flight` always flies from final.
+- Lamps and panel faces emit light (`vfs_model::Emission`, set each frame from `lights.rs`).
+  - The nav, landing, taxi, beacon and strobe lenses follow the lighting frame's powered switches. The beacon flashes every 1.4 s and the strobes double-flash every 1.2 s, on simulation time. The legacy aircraft flies with all of them on except the taxi light.
+  - Gauge faces and the compass are backlit by the panel dimmer, up to 120 cd/m².
+  - The radio, GPS, transponder and autopilot displays light themselves, from 25 % to 100 % of 350 cd/m² by the radio dimmer.
+  - The annunciator strip emits at 900 cd/m² while its circuit has power.
+  - A face emits the square of its own linear colour, so legends and lit lamps glow and the dials stay black.
+  - These are estimates set against the exposure floor (adaptation stops at −9 EV). Lamps light nothing around them yet; that waits for M6's local lights.
 - There are no shadows yet, so the cabin is lit as brightly as the outside.
 
 ## Offline airport pavement
