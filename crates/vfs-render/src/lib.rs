@@ -8,6 +8,7 @@ mod ground;
 mod post;
 mod renderer;
 mod shadow;
+mod taa;
 
 pub use capture::{CAPTURE_FORMAT, Capture};
 pub use frame::{

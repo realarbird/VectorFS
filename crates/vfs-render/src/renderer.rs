@@ -13,6 +13,7 @@ use crate::frame::{FrameView, GeometryPass, OverlayPass, Targets, VIEW_WGSL, Vie
 use crate::gpu::Gpu;
 use crate::post::{Exposure, Post};
 use crate::shadow::{AircraftShadow, ShadowFocus};
+use crate::taa::{JUMP_M, Temporal, halton};
 
 const ATMOSPHERE: &str = include_str!("shaders/atmosphere.wgsl");
 const LIGHTING: &str = include_str!("shaders/lighting.wgsl");
@@ -58,6 +59,10 @@ pub struct Renderer {
     passes: Vec<Box<dyn GeometryPass>>,
     shadow: AircraftShadow,
     shadow_focus: Option<ShadowFocus>,
+    temporal: Temporal,
+    /// The sub-pixel shift, NDC, last frame's projection had.
+    jitter: glam::Vec2,
+    fov_y: f32,
     overlays: Vec<Box<dyn OverlayPass>>,
     previous: Option<(DVec3, Mat4)>,
     frame: u64,
@@ -190,6 +195,7 @@ impl Renderer {
         let tonemap_pipeline =
             fullscreen_pipeline(gpu, "tonemap", TONEMAP, &[&tonemap_layout], output_format);
         let post = Post::new(gpu, &targets.hdr, targets.width, targets.height);
+        let temporal = Temporal::new(gpu, &targets, &view_buffer, &post.exposure);
         let tonemap_sampler = linear_sampler(gpu, wgpu::AddressMode::ClampToEdge);
         let tonemap_group =
             tonemap_group(gpu, &tonemap_layout, &tonemap_uniform, &tonemap_sampler, &targets, &post);
@@ -213,6 +219,9 @@ impl Renderer {
             passes: Vec::new(),
             shadow,
             shadow_focus: None,
+            temporal,
+            jitter: glam::Vec2::ZERO,
+            fov_y: 0.0,
             overlays: Vec::new(),
             previous: None,
             frame: 0,
@@ -232,6 +241,15 @@ impl Renderer {
         self.passes.push(pass);
     }
 
+    /// Temporal anti-aliasing: each frame jittered by a sub-pixel offset and blended into the
+    /// reprojected history. Off by default, so a capture is exactly one frame's render.
+    pub fn set_temporal(&mut self, on: bool) {
+        if on && !self.temporal.enabled {
+            self.temporal.reset = true;
+        }
+        self.temporal.enabled = on;
+    }
+
     /// Where the aircraft's sun shadow map goes from the next frame on; `None` casts no shadow.
     pub fn set_shadow_focus(&mut self, focus: Option<ShadowFocus>) {
         self.shadow_focus = focus;
@@ -245,6 +263,7 @@ impl Renderer {
         self.lighting_targets =
             lighting_targets_group(gpu, &self.lighting_targets_layout, &self.targets, &self.shadow);
         self.post.resize(gpu, &self.targets.hdr, width, height);
+        self.temporal.resize(gpu, &self.targets, &self.view_buffer, &self.post.exposure);
         self.tonemap_group = tonemap_group(
             gpu,
             &self.tonemap_layout,
@@ -259,7 +278,21 @@ impl Renderer {
         let (width, height) = (self.targets.width as f32, self.targets.height as f32);
         let view = look_to_mat4(Vec3::ZERO, inputs.forward, inputs.up);
         let projection = perspective_infinite_reverse(inputs.fov_y, width / height, NEAR_PLANE_M);
-        let view_proj = projection * view;
+        // The sub-pixel shift is a translation in clip space; motion vectors carry the change in it,
+        // which the temporal pass takes back out.
+        let jitter = if self.temporal.enabled {
+            halton(self.frame) * glam::Vec2::new(2.0 / width, 2.0 / height)
+        } else {
+            glam::Vec2::ZERO
+        };
+        let jitter_delta = jitter - self.jitter;
+        self.jitter = jitter;
+        let moved = self.previous.is_some_and(|(eye, _)| eye.distance(inputs.eye_ecef) > JUMP_M);
+        if moved || inputs.fov_y != self.fov_y {
+            self.temporal.reset = true;
+        }
+        self.fov_y = inputs.fov_y;
+        let view_proj = Mat4::from_translation(jitter.extend(0.0)) * projection * view;
         // Positions are relative to this frame's eye; last frame's matrix expects them relative to its eye.
         let prev_view_proj = match self.previous {
             Some((eye, matrix)) => matrix * Mat4::from_translation((inputs.eye_ecef - eye).as_vec3()),
@@ -385,6 +418,9 @@ impl Renderer {
             &self.lighting_pipeline,
             &[&self.lighting_inputs, &self.lighting_targets],
         );
+        if self.temporal.enabled {
+            self.temporal.run(gpu, &mut encoder, &self.targets, jitter_delta);
+        }
         self.post.run(gpu, &mut encoder, inputs.exposure, inputs.dt);
         draw_fullscreen(&mut encoder, "tonemap", output, &self.tonemap_pipeline, &[&self.tonemap_group]);
         let size = (self.targets.width, self.targets.height);
@@ -396,7 +432,7 @@ impl Renderer {
     }
 }
 
-fn draw_fullscreen(
+pub(crate) fn draw_fullscreen(
     encoder: &mut wgpu::CommandEncoder,
     label: &str,
     target: &wgpu::TextureView,
@@ -423,7 +459,7 @@ fn draw_fullscreen(
     pass.draw(0..3, 0..1);
 }
 
-fn fullscreen_pipeline(
+pub(crate) fn fullscreen_pipeline(
     gpu: &Gpu,
     label: &str,
     source: &str,

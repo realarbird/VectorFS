@@ -123,6 +123,8 @@ pub(crate) struct Targets {
     pub width: u32,
     pub height: u32,
     pub hdr: wgpu::TextureView,
+    /// The texture behind `hdr`, which the temporal pass copies its result into.
+    pub hdr_texture: wgpu::Texture,
     pub albedo: wgpu::TextureView,
     pub normal: wgpu::TextureView,
     pub motion: wgpu::TextureView,
@@ -147,10 +149,23 @@ impl Targets {
                 })
                 .create_view(&wgpu::TextureViewDescriptor::default())
         };
+        let hdr_texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("hdr"),
+            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: crate::renderer::HDR_FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                | wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
         Self {
             width,
             height,
-            hdr: target("hdr", crate::renderer::HDR_FORMAT),
+            hdr: hdr_texture.create_view(&wgpu::TextureViewDescriptor::default()),
+            hdr_texture,
             albedo: target("gbuffer albedo", GBUFFER_ALBEDO),
             normal: target("gbuffer normal", GBUFFER_NORMAL),
             motion: target("gbuffer motion", GBUFFER_MOTION),

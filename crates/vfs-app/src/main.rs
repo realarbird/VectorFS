@@ -681,6 +681,7 @@ impl Shell {
         let (gpu, presenter) = Gpu::for_window(window.clone(), size.width, size.height)?;
         let (width, height) = presenter.size();
         let mut renderer = Renderer::new(&gpu, presenter.format(), width, height);
+        renderer.set_temporal(true);
         let (world, runway) = self.start.world()?;
         renderer.add_pass(Box::new(Terrain::new(&gpu, renderer.view_layout(), world.link.clone())));
         self.scenery = scenery::Scenery::new(world.terrain(), &world.airport)?;

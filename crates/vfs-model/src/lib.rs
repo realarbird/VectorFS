@@ -1354,6 +1354,140 @@ mod tests {
         let _ = capture.frame(&night).expect("night");
     }
 
+    #[test]
+    fn temporal_antialiasing_smooths_a_slanted_silhouette() {
+        let (width, height) = (240, 160);
+        let Ok(mut capture) = Capture::new(width, height) else {
+            eprintln!("Skipping temporal capture: no GPU adapter");
+            return;
+        };
+        if capture.gpu().is_software_adapter() {
+            eprintln!("Skipping temporal capture on software adapter ({})", capture.adapter());
+            return;
+        }
+        let asset = Arc::new(GlbAsset::from_slice(&panel_quad_glb("edge")).unwrap());
+        let view_layout = capture.renderer_mut().view_layout().clone();
+        let pass = AircraftModelPass::from_asset(capture.gpu(), &view_layout, asset);
+        let controller = pass.controller();
+        capture.renderer_mut().add_pass(Box::new(pass));
+        let (lat, lon) = (43.6073 * DEG, -110.7377 * DEG);
+        // The quad stands 100 m up facing south, rolled so its edges cross pixel rows and columns.
+        let pose = BodyTransform::from_geodetic(lat, lon, 100.0, 0.0, 0.0, 12.0 * DEG);
+        controller.set_pose(pose);
+        let [north, _east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let up = -down;
+        let inputs = FrameInputs {
+            eye_ecef: pose.position_ecef - north * 2.0,
+            forward: north.as_vec3(),
+            up: up.as_vec3(),
+            fov_y: 30.0f32.to_radians(),
+            sun: (-north * 0.7 + up * 0.7).normalize().as_vec3(),
+            exposure: Exposure::Manual(10.0),
+            dt: 1.0 / 60.0,
+        };
+        // How abruptly each column crosses the quad's top edge: its largest one-pixel step as a
+        // share of the sky-to-quad contrast. An aliased edge steps in one pixel; a resolved one
+        // spreads the step over the pixels it partly covers.
+        let sharpness = |pixels: &[u8]| -> f64 {
+            let luma = |x: u32, y: u32| {
+                let i = ((y * width + x) * 4) as usize;
+                f64::from(pixels[i]) + f64::from(pixels[i + 1]) + f64::from(pixels[i + 2])
+            };
+            let columns = (width * 2 / 5)..(width * 3 / 5);
+            let count = columns.len() as f64;
+            columns
+                .map(|x| {
+                    let contrast = (luma(x, height / 2) - luma(x, 2)).abs().max(1.0);
+                    let step =
+                        (2..height / 2).map(|y| (luma(x, y + 1) - luma(x, y)).abs()).fold(0.0, f64::max);
+                    step / contrast
+                })
+                .sum::<f64>()
+                / count
+        };
+        let _ = capture.frame(&inputs).expect("warm-up");
+        let one = capture.frame(&inputs).expect("one frame");
+        let hard = sharpness(&one);
+        capture.renderer_mut().set_temporal(true);
+        let mut last = Vec::new();
+        for _ in 0..24 {
+            last = capture.frame(&inputs).expect("temporal frame");
+        }
+        let soft = sharpness(&last);
+        assert!(hard > 0.6, "one frame steps across the edge in a pixel: {hard}");
+        assert!(soft < 0.9 * hard, "edge sharpness {hard} in one frame, {soft} with temporal blending");
+    }
+
+    #[test]
+    fn temporal_history_follows_a_moving_camera_without_ghosting() {
+        let (width, height) = (240, 160);
+        let Ok(mut capture) = Capture::new(width, height) else {
+            eprintln!("Skipping temporal motion capture: no GPU adapter");
+            return;
+        };
+        if capture.gpu().is_software_adapter() {
+            eprintln!("Skipping temporal motion capture on software adapter ({})", capture.adapter());
+            return;
+        }
+        let asset = Arc::new(GlbAsset::from_slice(&panel_quad_glb("edge")).unwrap());
+        let view_layout = capture.renderer_mut().view_layout().clone();
+        let pass = AircraftModelPass::from_asset(capture.gpu(), &view_layout, asset);
+        let controller = pass.controller();
+        capture.renderer_mut().add_pass(Box::new(pass));
+        let (lat, lon) = (43.6073 * DEG, -110.7377 * DEG);
+        let pose = BodyTransform::from_geodetic(lat, lon, 100.0, 0.0, 0.0, 12.0 * DEG);
+        controller.set_pose(pose);
+        let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let up = -down;
+        // The camera slides right about one and a half pixels a frame, turning to keep the quad.
+        let at = |i: u32| {
+            let eye = pose.position_ecef - north * 2.0 + east * (0.02 * f64::from(i) - 0.3);
+            FrameInputs {
+                eye_ecef: eye,
+                forward: (pose.position_ecef - eye).normalize().as_vec3(),
+                up: up.as_vec3(),
+                fov_y: 30.0f32.to_radians(),
+                sun: (-north * 0.7 + up * 0.7).normalize().as_vec3(),
+                exposure: Exposure::Manual(10.0),
+                dt: 1.0 / 60.0,
+            }
+        };
+        capture.renderer_mut().set_temporal(true);
+        let mut moving = Vec::new();
+        for i in 0..30 {
+            moving = capture.frame(&at(i)).expect("moving frame");
+        }
+        // The reference is the same view held still until its history settles, so both sides
+        // carry the same anti-aliasing and differ only by how the moving history was carried.
+        let mut still = Vec::new();
+        for _ in 0..30 {
+            still = capture.frame(&at(29)).expect("still frame");
+        }
+        // Compare along the quad's edges, where a misplaced history would show; elsewhere clipping
+        // hides it. Edge pixels are where the still frame changes sharply to a neighbour.
+        let luma = |p: &[u8], x: u32, y: u32| {
+            let i = ((y * width + x) * 4) as usize;
+            f64::from(p[i]) + f64::from(p[i + 1]) + f64::from(p[i + 2])
+        };
+        let (mut total, mut count) = (0.0, 0u32);
+        for y in 1..height - 1 {
+            for x in 1..width - 1 {
+                let c = luma(&still, x, y);
+                let jump = [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
+                    .iter()
+                    .map(|&(u, v)| (luma(&still, u, v) - c).abs())
+                    .fold(0.0, f64::max);
+                if jump > 120.0 {
+                    total += (luma(&moving, x, y) - c).abs();
+                    count += 1;
+                }
+            }
+        }
+        let difference = total / f64::from(count.max(1));
+        assert!(count > 100, "the still frame shows the quad's edges");
+        assert!(difference < 45.0, "along the edges the moving history differs by {difference}");
+    }
+
     /// One 0.7 m square quad facing -X, named `name`, with raw [0, 1] UVs.
     fn panel_quad_glb(name: &str) -> Vec<u8> {
         let mut bin = Vec::new();
