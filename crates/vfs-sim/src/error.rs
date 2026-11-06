@@ -12,6 +12,10 @@ pub enum SimError {
     InvalidTimestep,
     #[error("trim failed with residual {residual}")]
     TrimFailed { residual: f64 },
+    #[error(
+        "recording is not replayable: systems model {recorded} was replaced by {supported} (EGT thermal model changed)"
+    )]
+    RecordingSystemsModelChanged { recorded: String, supported: &'static str },
     #[error("incompatible or malformed recording: {0}")]
     InvalidRecording(&'static str),
     #[error("recording is not replayable: terrain {tile_key} was unavailable at tick {tick}")]

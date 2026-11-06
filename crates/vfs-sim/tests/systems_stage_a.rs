@@ -553,6 +553,53 @@ fn systems_recording_v3_replays_full_memory_and_rejects_incompatible_headers_ato
     assert!(Recording::from_bytes(&bytes, &wrong).is_err());
 }
 
+#[test]
+fn pre_recalibration_systems_models_are_rejected_before_replay_or_state_replacement() {
+    const LINEAR_THERMAL_MODEL: &str = "vectorfs-native-m3-systems-v1";
+    let mut source = engine(false);
+    ticks(&mut source, 1);
+    let record = source.recording().unwrap();
+    assert_ne!(record.header.physics_model, LINEAR_THERMAL_MODEL);
+
+    // An old header must be refused even when its definition/body digests otherwise match.
+    let mut old_capture = record.clone();
+    old_capture.header.physics_model = LINEAR_THERMAL_MODEL.into();
+    let bytes = old_capture.to_bytes().unwrap();
+    let error = Recording::from_bytes(&bytes, &source.aircraft).unwrap_err();
+    assert!(error.to_string().contains("EGT thermal model changed"));
+    assert!(matches!(
+        error,
+        vfs_sim::SimError::RecordingSystemsModelChanged { recorded, supported }
+            if recorded == LINEAR_THERMAL_MODEL && supported == systems::MODEL_ID
+    ));
+    let mut target = engine(false);
+    let mut pending = target.state.systems.as_ref().unwrap().faults;
+    pending.vacuum_failed = true;
+    target.queue_faults(pending).unwrap();
+    let before = target.snapshot().unwrap();
+    assert!(matches!(
+        target.begin_replay(old_capture),
+        Err(vfs_sim::SimError::RecordingSystemsModelChanged { .. })
+    ));
+    assert_eq!(target.snapshot().unwrap(), before);
+    ticks(&mut target, 1);
+    assert_eq!(target.state.systems.as_ref().unwrap().faults, pending, "failed replay keeps pending input");
+
+    // Keeping the original aircraft JSON cannot make the new equation masquerade as the old one.
+    let mut saved = source.aircraft.clone();
+    let d = saved.systems.as_mut().unwrap();
+    d.model_id = LINEAR_THERMAL_MODEL.into();
+    d.engine.thermal.egt.idle_delta_k = 500.0;
+    d.engine.thermal.egt.rated_delta_k = 800.0;
+    d.engine.thermal.egt.airspeed_cooling_per_mps = 0.003;
+    d.engine.thermal.egt.warm_k = 1050.0;
+    assert!(matches!(
+        systems::checked_definition(&saved),
+        Err(vfs_sim::SimError::InvalidInput("unsupported systems physics model"))
+    ));
+    assert!(SimulationEngine::from_state(environment(), source.state, source.controls, saved).is_err());
+}
+
 #[derive(Debug)]
 struct Waiting {
     surface: AnalyticTerrain,

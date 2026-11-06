@@ -17,7 +17,9 @@ mod validation;
 pub use definition::trainer_definition;
 pub(crate) use instruments::{guidance, guidance_valid};
 pub use validation::{checked_commands, checked_definition, checked_faults, checked_memory, checked_pair};
-pub const MODEL_ID: &str = "vectorfs-native-m3-systems-v1";
+// The square-root EGT power law changes accepted systems state even for a saved old definition.
+// Keep its replay identity distinct from the original linear thermal model.
+pub const MODEL_ID: &str = "vectorfs-native-m3-systems-v2";
 
 pub fn resolve(c: &Controls, d: &SystemsDefinition) -> SystemsControls {
     c.systems.unwrap_or(d.running_controls)

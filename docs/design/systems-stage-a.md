@@ -1,10 +1,11 @@
 # M3 Stage A: engine start and run
 
 This describes the landed Stage A boundary. The current trainer adds the circuits
-and actuators documented in [Stage B](systems-stage-b.md).
+and actuators documented in [Stage B](systems-stage-b.md), plus the instrument supplies
+in [Stage C](systems-stage-c.md).
 
 The opt-in `aircraft::trainer_with_systems()` installs model
-`vectorfs-native-m3-systems-v1`, revision 1. The unchanged `trainer()` has no
+`vectorfs-native-m3-systems-v2`, installation revision 3. The unchanged `trainer()` has no
 systems extension. Its definition hash, running physics, raw sensor contract,
 recording v2 encoding and old fixtures remain the compatibility reference.
 All new installation parameters are authored engineering estimates, with
@@ -83,7 +84,9 @@ warning while zero shaft speed targets zero pressure. A non-combusting shaft bel
 catch RPM relaxes manifold pressure to ambient field pressure. EGT rises with the square root of
 the power fraction above ambient, from about 800 °F at a closed-throttle idle to about 1300 °F at
 full power full rich, about 100 °F higher leaned to best power; airspeed cools the heads and oil
-but not the exhaust probe. These are estimates for panel
+but not the exhaust probe. This equation requires systems physics model v2;
+v1 systems recordings and explicitly v1 saved definitions are refused, with
+`RecordingSystemsModelChanged` naming the EGT change on replay. These are estimates for panel
 consumption, not replacement raw `SensorFrame` channels. Annunciator conditions
 are reported independently of lamp power.
 
@@ -114,11 +117,18 @@ Avionics-master commands are retained for that stage but have no modeled bus yet
 
 ## Recording and verification
 
-Systems captures use v3 and `vectorfs-native-m3-systems-v1`; legacy captures remain
+Systems captures use recording format v3 and physics model `vectorfs-native-m3-systems-v2`; legacy captures remain
 v2 and the original M1 model ID. The complete installation, initial memory,
 resolved/optional commands and tick input events participate in existing exact-bit
 encoding and digests. Definitions/state/commands cannot be smuggled under v2.
 Version/model, digest, bounds and all events validate before replacing a live engine.
+
+The square-root EGT power law supersedes the original linear thermal model
+`vectorfs-native-m3-systems-v1`. That older systems model is rejected, including
+saved definitions, rather than replayed with different temperatures under the same
+identity. Model identity describes the equations; installation revision describes
+the aircraft parameters. A future change to accepted-state evolution must either
+retain a compatible evaluator or change the physics model identity again.
 
 `systems_stage_a` independently exercises cold/running creation, start prerequisites,
 magneto drops/faults, mixture/EGT, shutdown, tank selection/exhaustion/conservation,
