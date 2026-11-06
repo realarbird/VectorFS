@@ -12,8 +12,8 @@ use anyhow::{Context, Result, ensure};
 use vfs_core::math::KNOT;
 use vfs_core::systems::SystemsInitialCondition;
 use vfs_core::types::{
-    AircraftDefinition, AutopilotCommand, Controls, EnvironmentSnapshot, SimulationSnapshot, TerrainSampler,
-    Weather,
+    AircraftDefinition, AutopilotCommand, Controls, EnvironmentSnapshot, SimulationSnapshot, TerrainQuality,
+    TerrainSampler, Weather,
 };
 use vfs_sim::aircraft::trainer_with_systems;
 use vfs_sim::dynamics::PHYSICS_DT;
@@ -59,7 +59,8 @@ pub fn approach_start(
 const LINE_UP: f64 = 60.0;
 
 /// Where a cold-and-dark flight starts: stopped on `runway_id`, a little past its threshold, with
-/// `aircraft`'s wheels just touching the runway.
+/// `aircraft`'s wheels just touching the surface contact resolves there, runway patches blended
+/// as physics sees them.
 pub fn runway_start(
     airport: &Airport,
     runway_id: &str,
@@ -71,19 +72,32 @@ pub fn runway_start(
         .iter()
         .find(|r| r.id == runway_id)
         .with_context(|| format!("{} has no runway {runway_id}", airport.icao))?;
-    let threshold = approach_point(runway, 0.0);
     let parked = approach_point(runway, -LINE_UP);
-    let rise = (runway.end_elevation - runway.elevation) * LINE_UP / runway.length.max(LINE_UP);
+    let ground = surface.sample(parked.lat, parked.lon);
+    ensure!(
+        ground.quality != TerrainQuality::Stale && ground.height_msl.is_finite(),
+        "no surface resolves under {} runway {runway_id}",
+        airport.icao
+    );
     let wheels = aircraft.gear.iter().map(|g| g.position[2] + g.radius).fold(0.0, f64::max);
     Ok(InitialCondition {
         lat: parked.lat,
         lon: parked.lon,
-        altitude_msl: threshold.altitude - surface.geoid(threshold.lat, threshold.lon) + rise + wheels,
+        altitude_msl: ground.height_msl + wheels,
         heading: runway.heading,
         airspeed: 0.0,
         fuel: None,
         flight_path: None,
     })
+}
+
+/// `controls` as the simulator flies them on `aircraft`: one with systems flies its running systems
+/// commands when the controls carry none, as a recording's may.
+pub fn canonical(mut controls: Controls, aircraft: &AircraftDefinition) -> Controls {
+    if let Some(systems) = &aircraft.systems {
+        controls.systems.get_or_insert(systems.running_controls);
+    }
+    controls
 }
 
 /// What the window asks of the simulation thread, applied between ticks.
@@ -223,9 +237,10 @@ impl Flight {
         lock(&self.shared.notice).clone()
     }
 
-    /// Controls to take over from, once, after a replay finishes.
+    /// Controls to take over from, once, after a replay finishes, with the systems commands the
+    /// replay flew filled in.
     pub fn take_over(&self) -> Option<Controls> {
-        lock(&self.shared.takeover).take()
+        lock(&self.shared.takeover).take().map(|controls| canonical(controls, &self.aircraft))
     }
 
     pub fn snapshot(&self) -> Option<SimulationSnapshot> {
@@ -415,6 +430,43 @@ mod tests {
             assert!(started.elapsed() < Duration::from_secs(20), "stuck at {}", snapshot.sequence);
             std::thread::sleep(Duration::from_millis(5));
         }
+    }
+
+    #[test]
+    fn a_runway_start_stands_its_wheels_on_the_surface_contact_resolves_at_every_runway() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
+        let geoid = Arc::new(Geoid::parse_pgm(&std::fs::read(path).expect("geoid file")).expect("geoid"));
+        let aircraft = trainer_with_systems();
+        let wheels = aircraft.gear.iter().map(|g| g.position[2] + g.radius).fold(0.0, f64::max);
+        let mut checked = 0;
+        for airport in vfs_world::airports::airports() {
+            let mut surface = SurfaceSnapshot::new(geoid.clone());
+            surface.set_airport(&airport).expect("airport");
+            for runway in &airport.runways {
+                let start = runway_start(&airport, &runway.id, &surface, &aircraft).expect("start");
+                let ground = surface.sample(start.lat, start.lon);
+                assert_eq!(ground.quality, TerrainQuality::Patched, "{} {}", airport.icao, runway.id);
+                let gap = start.altitude_msl - wheels - ground.height_msl;
+                assert!(gap.abs() < 1e-9, "{} {}: wheels {gap} m off the surface", airport.icao, runway.id);
+                assert_eq!(start.airspeed, 0.0);
+                checked += 1;
+            }
+        }
+        assert!(checked >= 12, "{checked} runways");
+        assert!(runway_start(&vfs_world::airports::airports()[0], "99X", &level(0.0), &aircraft).is_err());
+    }
+
+    #[test]
+    fn a_recording_s_missing_systems_commands_are_the_running_ones() {
+        let aircraft = trainer_with_systems();
+        let running = aircraft.systems.as_ref().unwrap().running_controls;
+        let filled = canonical(Controls { throttle: 0.3, ..Controls::default() }, &aircraft);
+        assert_eq!((filled.systems, filled.throttle), (Some(running), 0.3));
+        let mut set = running;
+        set.engine.mixture = 0.2;
+        let kept = canonical(Controls { systems: Some(set), ..Controls::default() }, &aircraft);
+        assert_eq!(kept.systems, Some(set), "commands already there are kept");
+        assert_eq!(canonical(Controls::default(), &vfs_sim::aircraft::trainer()).systems, None);
     }
 
     #[test]

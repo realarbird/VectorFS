@@ -403,14 +403,15 @@ pub struct PanelPower {
 }
 
 impl PanelPower {
-    /// For an aircraft whose systems have no circuits: the battery master powers the lamps and
-    /// the turn coordinator, and the avionics master the radios, while the bus is alive.
+    /// For an aircraft whose systems have no circuits: the lamps and the turn coordinator have
+    /// power while the bus is alive, whichever source feeds it, and the radios while the avionics
+    /// master is on too.
     fn of_switches(avionics: &AvionicsState, bus_volts: f64) -> Self {
-        let main = avionics.master_bat && bus_volts > 0.0;
+        let main = bus_volts > 0.0;
         let radios = main && avionics.avionics_master;
         Self {
             annunciators: main,
-            turn_coordinator: avionics.master_bat,
+            turn_coordinator: main,
             nav_com: radios,
             gps: radios,
             transponder: radios,

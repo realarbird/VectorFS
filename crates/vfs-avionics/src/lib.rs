@@ -171,10 +171,18 @@ mod tests {
         );
         assert!(feed.annunciators && feed.turn_coordinator, "the main bus stays up");
 
-        // Without the definition that names the loads, the radios follow the switches.
-        let mut readings = InstrumentReadings::default();
-        readings.update(&engine.snapshot()?, &mut AvionicsState::default(), &NavRunway::default(), 0.0);
-        assert!(readings.power.gps && readings.power.nav_com);
+        // Without the definition that names the loads, the radios follow the avionics master on a
+        // live bus, whichever source feeds it: here the alternator alone, the battery switched off.
+        let mut controls = engine.controls;
+        controls.systems.as_mut().unwrap().electrical.master_battery = false;
+        engine.set_controls(controls)?;
+        let (mut av, mut readings) = (AvionicsState::default(), InstrumentReadings::default());
+        let alternator_only = engine.snapshot()?;
+        assert!(alternator_only.systems.as_ref().unwrap().electrical.main_bus_v > 27.0);
+        readings.update(&alternator_only, &mut av, &NavRunway::default(), 0.0);
+        assert!(!av.master_bat, "the panel's switch is the simulator's");
+        assert!(readings.power.gps && readings.power.nav_com && readings.power.annunciators);
+        assert!(readings.power.turn_coordinator);
         Ok(())
     }
 

@@ -476,7 +476,12 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
         let pointed = look.pixel(knob, size).filter(|_| name == "cockpit-panel");
         let label = pointed.and_then(|at| cockpit.control_at(look, at, size)).map(|control| {
             let wiring = cockpit::Wiring::of(&flight.aircraft, Some(&snapshot));
-            cockpit::describe(control, &snapshot.controls, flight.aircraft.limits.flaps, wiring)
+            cockpit::describe(
+                control,
+                &flight::canonical(snapshot.controls, &flight.aircraft),
+                flight.aircraft.limits.flaps,
+                wiring,
+            )
         });
         if let (Some(at), Some(label)) = (pointed, &label) {
             println!("{name}: the pointer at ({:.0}, {:.0}) is on: {label}", at.0, at.1);
@@ -884,7 +889,12 @@ impl Shell {
             });
             let text = control.map(|control| {
                 let wiring = cockpit::Wiring::of(&flight.aircraft, Some(&snapshot));
-                cockpit::describe(control, &snapshot.controls, flight.aircraft.limits.flaps, wiring)
+                cockpit::describe(
+                    control,
+                    &flight::canonical(snapshot.controls, &flight.aircraft),
+                    flight.aircraft.limits.flaps,
+                    wiring,
+                )
             });
             tooltip.show(text.as_deref(), pointed.unwrap_or_default());
         }

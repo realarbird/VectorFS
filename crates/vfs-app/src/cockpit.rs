@@ -497,7 +497,8 @@ impl Cockpit {
         shown: bool,
     ) {
         self.controller.set_pose(BodyTransform::from_snapshot(snapshot));
-        self.posed = posed(&self.map, joints, &snapshot.controls, Wiring::of(aircraft, Some(snapshot)));
+        let controls = crate::flight::canonical(snapshot.controls, aircraft);
+        self.posed = posed(&self.map, joints, &controls, Wiring::of(aircraft, Some(snapshot)));
         self.controller.set_joints(self.posed.clone());
         self.controller.set_visibility(cockpit_visibility(shown));
         if shown
