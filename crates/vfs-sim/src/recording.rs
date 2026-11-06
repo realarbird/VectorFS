@@ -55,6 +55,10 @@ pub struct InputEvent {
     pub controls: Controls,
     pub weather: Weather,
     pub autopilot: AutopilotCommand,
+    /// Full replacement fault command, applied before this accepted tick. Absent preserves
+    /// previous faults and the exact v2/v3 encoding of recordings without flight-time faults.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub systems_faults: Option<vfs_core::systems::SystemsFaults>,
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -157,7 +161,11 @@ impl Recording {
             && (aircraft.systems.is_some()
                 || self.body.initial.systems.is_some()
                 || self.body.initial_controls.systems.is_some()
-                || self.body.events.iter().any(|event| event.controls.systems.is_some()))
+                || self
+                    .body
+                    .events
+                    .iter()
+                    .any(|event| event.controls.systems.is_some() || event.systems_faults.is_some()))
         {
             return Err(SimError::InvalidRecording("systems payloads require recording v3"));
         }
@@ -219,6 +227,16 @@ impl Recording {
         for event in &self.body.events {
             if event.tick > h.ticks || last_tick.is_some_and(|last| event.tick <= last) {
                 return Err(SimError::InvalidRecording("invalid event order"));
+            }
+            if let Some(faults) = event.systems_faults {
+                let d = aircraft
+                    .systems
+                    .as_ref()
+                    .ok_or(SimError::InvalidRecording("fault event requires systems"))?;
+                if event.tick >= h.ticks {
+                    return Err(SimError::InvalidRecording("fault event has no accepted tick"));
+                }
+                crate::systems::checked_faults(faults, d)?;
             }
             checked_controls(&event.controls)?;
             crate::systems::checked_pair(&self.body.initial, &event.controls, aircraft)?;

@@ -104,7 +104,7 @@ fn installed_map_matches_cockpit_ids_and_both_spawn_presets() {
             && power.annunciators_powered
     );
     assert!(f.electrical.avionics_bus_v.unwrap() > 24.0);
-    assert!(f.vacuum.is_none() && f.pitot_static.is_none());
+    assert!(f.vacuum.is_some() && f.pitot_static.is_some());
     let cold = engine(true);
     let f = frame(&cold);
     assert!(f.controls.parking_brake);
@@ -412,7 +412,7 @@ fn malformed_circuit_topology_commands_and_memory_are_rejected_atomically() {
         match case {
             0 => c.systems.as_mut().unwrap().electrical.breakers_closed |= 1 << 63,
             1 => c.systems.as_mut().unwrap().lights.switches_on |= 1 << 63,
-            _ => c.systems.as_mut().unwrap().alternate_static = true,
+            _ => c.systems.as_mut().unwrap().lights.dimmers[0] = f64::NAN,
         }
         assert!(e.set_controls(c).is_err());
     }
@@ -550,6 +550,8 @@ fn deepest_legal_parent_chain_and_bit_63_work_and_remain_fail_closed() {
         consumer: ElectricalLoadKind::Constant { power_w: 24.0 },
     });
     d.lighting = None;
+    // The stripped load list has no pitot heat for an installed heater to draw.
+    d.pitot_static = None;
     d.running_controls.electrical.breakers_closed = u64::MAX;
     d.running_controls.lights.dimmers = [0.0; 4];
     let mut s = e.state.clone();

@@ -112,6 +112,8 @@ pub struct SimulationEngine {
     initial_weather: Weather,
     initial_ap: AutopilotCommand,
     events: Vec<InputEvent>,
+    accepted_faults: Option<vfs_core::systems::SystemsFaults>,
+    pending_faults: Option<vfs_core::systems::SystemsFaults>,
     ticks: u32,
     last_actual: Option<Controls>,
     terrain: Arc<dyn TerrainSampler>,
@@ -167,6 +169,8 @@ impl SimulationEngine {
             initial_seed: environment.turbulence_seed,
             initial_aircraft_digest,
             recording_surface,
+            accepted_faults: state.systems.as_ref().map(|s| s.faults),
+            pending_faults: None,
             initial: state.clone(),
             initial_controls: controls,
             initial_weather: environment.weather,
@@ -201,6 +205,8 @@ impl SimulationEngine {
         self.initial_utc = self.environment.utc;
         self.initial_seed = self.environment.turbulence_seed;
         self.initial_aircraft_digest = crate::recording::definition_hash(&self.aircraft)?;
+        self.accepted_faults = state.systems.as_ref().map(|s| s.faults);
+        self.pending_faults = None;
         self.initial = state.clone();
         self.state = state;
         self.controls = controls;
@@ -229,9 +235,19 @@ impl SimulationEngine {
     pub fn recording_issue(&self) -> Option<UnavailableTerrain> {
         guard(&self.capture).unavailable.clone()
     }
+    /// Queue a full replacement for the next accepted tick. Latest request wins; setting the
+    /// accepted value cancels a pending change. Pauses, terrain waits and errors consume nothing.
+    pub fn queue_faults(&mut self, faults: vfs_core::systems::SystemsFaults) -> Result<(), SimError> {
+        self.checked_fault_inputs()?;
+        crate::systems::checked_pair(&self.state, &self.controls, &self.aircraft)?;
+        let d = self.aircraft.systems.as_ref().ok_or(SimError::InvalidInput("faults require systems"))?;
+        crate::systems::checked_faults(faults, d)?;
+        self.pending_faults = (Some(faults) != self.accepted_faults).then_some(faults);
+        Ok(())
+    }
     fn checked_fault_inputs(&self) -> Result<(), SimError> {
-        if self.state.systems.as_ref().map(|s| s.faults) != self.initial.systems.as_ref().map(|s| s.faults) {
-            return Err(SimError::InvalidInput("fault changes require reset and a new capture"));
+        if self.state.systems.as_ref().map(|s| s.faults) != self.accepted_faults {
+            return Err(SimError::InvalidInput("fault changes must use queue_faults or reset"));
         }
         Ok(())
     }
@@ -309,23 +325,30 @@ impl SimulationEngine {
             checked_state(&self.state, &self.aircraft)?;
             crate::systems::checked_pair(&self.state, &controls, &self.aircraft)?;
             checked_weather(&self.environment.weather)?;
+            let mut candidate;
+            let base = if let Some(faults) = self.pending_faults {
+                candidate = self.state.clone();
+                candidate.systems.as_mut().ok_or(SimError::InvalidInput("faults require systems"))?.faults =
+                    faults;
+                crate::systems::checked_pair(&candidate, &controls, &self.aircraft)?;
+                &candidate
+            } else {
+                &self.state
+            };
             let mut command = checked_autopilot(&self.ap)?;
             if command.enabled
-                && !crate::systems::autopilot_powered(
-                    &self.state,
-                    &controls,
-                    &self.aircraft,
-                    dt,
-                    command.enabled,
-                )
+                && !crate::systems::autopilot_powered(base, &controls, &self.aircraft, dt, command.enabled)
             {
                 command.enabled = false;
             }
-            let before = read_sensors(&self.state, &controls, &self.environment, &self.aircraft)?;
+            let mut before = read_sensors(base, &controls, &self.environment, &self.aircraft)?;
+            if command.enabled {
+                crate::systems::guidance(base, &controls, &self.environment, &self.aircraft, &mut before);
+            }
             let mut controller = self.autopilot.clone();
             let actual = controller.update(&mut command, &controls, &before, dt)?;
             let state = crate::dynamics::advance_with_autopilot(
-                &self.state,
+                base,
                 &actual,
                 &self.environment,
                 &self.aircraft,
@@ -337,20 +360,23 @@ impl SimulationEngine {
                 controls,
                 weather: self.environment.weather,
                 autopilot: command,
+                systems_faults: self.pending_faults,
             };
             if self.ticks <= MAX_TICKS
-                && self.events.last().is_none_or(|last| {
-                    last.controls != event.controls
-                        || last.weather != event.weather
-                        || last.autopilot != event.autopilot
-                })
+                && (event.systems_faults.is_some()
+                    || self.events.last().is_none_or(|last| {
+                        last.controls != event.controls
+                            || last.weather != event.weather
+                            || last.autopilot != event.autopilot
+                    }))
             {
                 self.events.push(event);
             }
             // A breaker may trip during the accepted tick. Record the command used for that
             // tick, then disconnect at its boundary; replay performs the identical transition.
             if command.enabled
-                && !crate::systems::autopilot_powered(&state, &actual, &self.aircraft, dt, true)
+                && (!crate::systems::autopilot_powered(&state, &actual, &self.aircraft, dt, true)
+                    || !crate::systems::guidance_valid(&state, &actual, &self.aircraft))
             {
                 command.enabled = false;
                 controller.reset();
@@ -358,6 +384,8 @@ impl SimulationEngine {
             self.controls = controls;
             self.ap = command;
             self.autopilot = controller;
+            self.accepted_faults = state.systems.as_ref().map(|s| s.faults);
+            self.pending_faults = None;
             self.state = state;
             self.last_actual = Some(actual);
             self.sequence = self.sequence.saturating_add(1);
@@ -419,6 +447,7 @@ impl SimulationEngine {
                 controls: self.controls,
                 weather: self.initial_weather,
                 autopilot: self.initial_ap,
+                systems_faults: None,
             });
         }
         Recording::new(
@@ -497,6 +526,11 @@ impl ReplaySession {
                 self.event_index += 1;
             }
             let event = &self.recording.body.events[self.event_index];
+            if event.tick == self.tick
+                && let Some(faults) = event.systems_faults
+            {
+                engine.queue_faults(faults)?;
+            }
             engine.set_controls(event.controls)?;
             engine.environment.weather = event.weather;
             engine.ap = event.autopilot;

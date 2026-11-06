@@ -1,4 +1,4 @@
-//! Authored Stage A/B engineering estimates, not manufacturer calibration data.
+//! Authored Stage A/B/C engineering estimates, not manufacturer calibration data.
 use super::*;
 use std::collections::BTreeMap;
 use vfs_core::types::{Provenance, ProvenanceStatus};
@@ -85,7 +85,7 @@ pub fn trainer_definition() -> SystemsDefinition {
     SystemsDefinition {
         schema_version: SYSTEMS_SCHEMA_VERSION,
         model_id: MODEL_ID.to_owned(),
-        revision: 2,
+        revision: 3,
         engine: PistonDefinition {
             induction: InductionKind::FuelInjected,
             mixture: MixtureDefinition {
@@ -208,8 +208,23 @@ pub fn trainer_definition() -> SystemsDefinition {
                 .map(|(index, id)| LightDimmerDefinition { id: id.into(), index: index as u8 })
                 .collect(),
         }),
-        vacuum: None,
-        pitot_static: None,
+        vacuum: Some(VacuumDefinition {
+            full_rpm: 1700.0,
+            rated_suction_pa: 5.0 * 3386.389,
+            maximum_suction_pa: 6.5 * 3386.389,
+            rise_time_s: 1.0,
+            decay_time_s: 5.0,
+            gyro_minimum_suction_pa: 2.5 * 3386.389,
+            low_warning_pa: 3.8 * 3386.389,
+            high_warning_pa: 6.0 * 3386.389,
+        }),
+        pitot_static: Some(PitotStaticDefinition {
+            line_response_time_s: 0.3,
+            alternate_static_offset_pa: -50.0,
+            heater_rise_time_s: 20.0,
+            heater_cooling_time_s: 60.0,
+            heater_delta_k: 180.0,
+        }),
         running_controls: SystemsControls {
             engine: EngineControls { mixture: 1.0, magnetos: MagnetoPosition::Both, carb_heat: 0.0 },
             fuel: FuelControls { selector: 0, shutoff: false, auxiliary_pump: false },
@@ -225,6 +240,21 @@ pub fn trainer_definition() -> SystemsDefinition {
             parking_brake: false,
         },
         provenance: BTreeMap::from([
+            (
+                "stage-c".into(),
+                Provenance {
+                    source: "Original VectorFS Stage C engineering model".into(),
+                    method: concat!(
+                        "Estimated regulated 5 inHg vacuum at 1700 RPM, supply lag and validity thresholds; ",
+                        "0.3 s pressure lines, -50 Pa alternate static offset and resistive pitot heater ",
+                        "thermal lag. Explicit faults only; no cloud icing or inferred fault clearing. ",
+                        "Compressible ideal pitot pressure and ISA pressure altitude. VSI is the pressure ",
+                        "line ODE altitude derivative. No manufacturer instrument calibration."
+                    )
+                    .into(),
+                    status: ProvenanceStatus::Estimated,
+                },
+            ),
             (
                 "stage-a".into(),
                 Provenance {
@@ -247,7 +277,7 @@ pub fn trainer_definition() -> SystemsDefinition {
                         "Estimated cockpit circuit ratings, parent bus, resistive watt ratings, ",
                         "thermal breaker integral/cooling, voltage-scaled flap motor and lighting. Shorts ",
                         "draw ten times the circuit rating at nominal voltage. No manufacturer electrical ",
-                        "calibration. Pitot heat is an electrical load; line/heater memory awaits Stage C."
+                        "calibration. Pitot heat is a resistive electrical load."
                     )
                     .into(),
                     status: ProvenanceStatus::Estimated,

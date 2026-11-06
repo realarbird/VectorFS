@@ -1,5 +1,8 @@
 # M3 Stage B: power distribution and actuators
 
+This describes the landed Stage B boundary. The current trainer adds the vacuum, pitot-static
+and recorded faults documented in [Stage C](systems-stage-c.md).
+
 `trainer_with_systems()` now installs revision 2 of the existing systems model.
 The complete definition and persistent breaker memory participate in v3 capture
 hashing and exact-bit encoding. The legacy `trainer()` still has no extension:
