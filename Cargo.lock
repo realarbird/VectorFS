@@ -3358,6 +3358,7 @@ dependencies = [
  "env_logger",
  "log",
  "png",
+ "serde_json",
  "vfs-audio",
  "vfs-avionics",
  "vfs-core",

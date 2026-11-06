@@ -19,6 +19,7 @@ egui-winit.workspace = true
 env_logger.workspace = true
 log.workspace = true
 png.workspace = true
+serde_json.workspace = true
 vfs-audio.workspace = true
 vfs-avionics.workspace = true
 vfs-core.workspace = true

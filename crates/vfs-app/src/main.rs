@@ -132,13 +132,77 @@ fn main() -> Result<()> {
         return capture_terrain(std::path::Path::new(dir));
     }
     if let Some(dir) = args.iter().position(|arg| arg == "--capture-flight").and_then(|i| args.get(i + 1)) {
-        return capture_flight(std::path::Path::new(dir), &start);
+        let bench = args.iter().any(|arg| arg == "--bench");
+        return capture_flight(std::path::Path::new(dir), &start, bench);
     }
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
     let mut shell = Shell { start, ..Shell::default() };
     event_loop.run_app(&mut shell)?;
     shell.error.map_or(Ok(()), Err)
+}
+
+/// Times the held chase view with everything on, then with each costly pass off, and writes
+/// `bench.json`. Frames run back to back, each waited for, so a frame's time is its CPU encoding
+/// and GPU work in series: an upper bound on what the window, which overlaps them, takes.
+fn frame_times(
+    capture: &mut vfs_render::Capture,
+    inputs: &FrameInputs,
+    clouds: Option<vfs_render::CloudLayer>,
+    shadow: Option<vfs_render::ShadowFocus>,
+    dir: &std::path::Path,
+) -> Result<()> {
+    const WARM_UP: usize = 30;
+    const FRAMES: usize = 240;
+    let run = |capture: &mut vfs_render::Capture,
+               label: &str,
+               clouds,
+               shadow,
+               temporal|
+     -> Result<serde_json::Value> {
+        let renderer = capture.renderer_mut();
+        renderer.set_clouds(clouds);
+        renderer.set_shadow_focus(shadow);
+        renderer.set_temporal(temporal);
+        for _ in 0..WARM_UP {
+            capture.time_frame(inputs)?;
+        }
+        let mut ms: Vec<f64> = (0..FRAMES)
+            .map(|_| capture.time_frame(inputs).map(|d| d.as_secs_f64() * 1000.0))
+            .collect::<Result<_>>()?;
+        ms.sort_by(f64::total_cmp);
+        let at = |p: usize| ms[(ms.len() - 1) * p / 100];
+        let mean = ms.iter().sum::<f64>() / ms.len() as f64;
+        println!(
+            "bench {label:<12} mean {mean:6.2} ms  p50 {:6.2}  p95 {:6.2}  p99 {:6.2}",
+            at(50),
+            at(95),
+            at(99)
+        );
+        Ok(serde_json::json!({ "mean_ms": mean, "p50_ms": at(50), "p95_ms": at(95), "p99_ms": at(99) }))
+    };
+    let all = run(capture, "all on", clouds, shadow, true)?;
+    let no_clouds = run(capture, "no clouds", None, shadow, true)?;
+    let no_shadow = run(capture, "no shadow", clouds, None, true)?;
+    let no_temporal = run(capture, "no temporal", clouds, shadow, false)?;
+    let (width, height) = capture.size();
+    let report = serde_json::json!({
+        "adapter": capture.adapter(),
+        "width": width,
+        "height": height,
+        "frames": FRAMES,
+        "note": "Held chase view on final at the start airport; CPU encoding and GPU work in series per frame.",
+        "all_on": all,
+        "no_clouds": no_clouds,
+        "no_shadow": no_shadow,
+        "no_temporal": no_temporal,
+    });
+    std::fs::write(dir.join("bench.json"), serde_json::to_string_pretty(&report)?)?;
+    let renderer = capture.renderer_mut();
+    renderer.set_clouds(clouds);
+    renderer.set_shadow_focus(shadow);
+    renderer.set_temporal(true);
+    Ok(())
 }
 
 /// The aircraft's sun shadow map covers this far around its reference point: the half span, the
@@ -369,7 +433,7 @@ const COCKPIT_SHOTS: [(&str, cockpit::Look); 4] = [
 /// after ten seconds, printing the readout every two seconds and saving a chase shot every ten.
 /// Then saves the last frame with the developer overlay open, and from the left seat with the
 /// pointer on the throttle in the panel shot. Needs the network.
-fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
+fn capture_flight(dir: &std::path::Path, start: &Start, bench: bool) -> Result<()> {
     const SETTLE_LIMIT: Duration = Duration::from_secs(60);
     const FLIGHT: Duration = Duration::from_secs(30);
     const POWER_REDUCTION: Duration = Duration::from_secs(10);
@@ -486,6 +550,16 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
     // The flight ran a few ticks between the last frame and the hold, so pose the model again.
     aircraft.set_pose(BodyTransform::from_snapshot(&snapshot));
     capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
+    if bench {
+        let layer = cloud_layer(&Weather::default(), world.airport.elevation, snapshot.sensors.location);
+        frame_times(
+            &mut capture,
+            &chase.inputs(&snapshot, 1.0 / 60.0),
+            layer,
+            Some(shadow_focus(&snapshot)),
+            dir,
+        )?;
+    }
     let view = dev::View {
         snapshot: &snapshot,
         aircraft: &flight.aircraft,
