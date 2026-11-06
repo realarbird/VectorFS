@@ -62,6 +62,7 @@ pub struct Renderer {
     shadow_focus: Option<ShadowFocus>,
     temporal: Temporal,
     clouds: Clouds,
+    forward_group: wgpu::BindGroup,
     /// The sub-pixel shift, NDC, last frame's projection had.
     jitter: glam::Vec2,
     fov_y: f32,
@@ -199,6 +200,14 @@ impl Renderer {
         let post = Post::new(gpu, &targets.hdr, targets.width, targets.height);
         let temporal = Temporal::new(gpu, &targets, &view_buffer, &post.exposure);
         let clouds = Clouds::new(gpu, &targets, &view_buffer, &atmosphere);
+        let forward_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("forward light"),
+            layout: &crate::frame::forward_layout(&gpu.device),
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: atmosphere.irradiance.as_entire_binding(),
+            }],
+        });
         let tonemap_sampler = linear_sampler(gpu, wgpu::AddressMode::ClampToEdge);
         let tonemap_group =
             tonemap_group(gpu, &tonemap_layout, &tonemap_uniform, &tonemap_sampler, &targets, &post);
@@ -224,6 +233,7 @@ impl Renderer {
             shadow_focus: None,
             temporal,
             clouds,
+            forward_group,
             jitter: glam::Vec2::ZERO,
             fov_y: 0.0,
             overlays: Vec::new(),
@@ -429,6 +439,31 @@ impl Renderer {
             &[&self.lighting_inputs, &self.lighting_targets],
         );
         self.clouds.run(gpu, &mut encoder, &self.targets, -down, geodetic.altitude, inputs.dt);
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("transparent"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &self.targets.hdr,
+                    resolve_target: None,
+                    depth_slice: None,
+                    ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store },
+                })],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &self.targets.depth,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                ..Default::default()
+            });
+            pass.set_bind_group(0, &self.view_group, &[]);
+            pass.set_bind_group(3, &self.forward_group, &[]);
+            for geometry in &self.passes {
+                geometry.draw_transparent(&mut pass);
+            }
+        }
         if self.temporal.enabled {
             self.temporal.run(gpu, &mut encoder, &self.targets, jitter_delta);
         }

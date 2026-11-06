@@ -7,7 +7,8 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat3, Mat4};
 use vfs_render::{
-    FrameView, GeometryPass, Gpu, NITS_PER_UNIT, SHADOW_FORMAT, VIEW_WGSL, depth_state, gbuffer_targets,
+    FORWARD_WGSL, FrameView, GeometryPass, Gpu, NITS_PER_UNIT, SHADOW_FORMAT, VIEW_WGSL, depth_state,
+    forward_layout, gbuffer_targets, transparent_depth_state, transparent_target,
 };
 
 use crate::glb::{AlphaMode, DecodedImage, GlbAsset, ModelError, ModelMaterial, ModelVertex};
@@ -773,6 +774,8 @@ pub struct AircraftModelPass {
     controller: ModelController,
     pipeline: wgpu::RenderPipeline,
     shadow_pipeline: wgpu::RenderPipeline,
+    /// Glass, over the lit frame in the transparent pass.
+    glass_pipeline: wgpu::RenderPipeline,
     material_layout: wgpu::BindGroupLayout,
     draw_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
@@ -842,7 +845,7 @@ impl AircraftModelPass {
         let device = &gpu.device;
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("vfs-model gbuffer shader"),
-            source: wgpu::ShaderSource::Wgsl([VIEW_WGSL, MODEL_WGSL].concat().into()),
+            source: wgpu::ShaderSource::Wgsl([VIEW_WGSL, FORWARD_WGSL, MODEL_WGSL].concat().into()),
         });
 
         let fragment = wgpu::ShaderStages::FRAGMENT;
@@ -966,6 +969,52 @@ impl AircraftModelPass {
             cache: None,
         });
 
+        let forward = forward_layout(device);
+        let glass_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("vfs-model glass pipeline layout"),
+            bind_group_layouts: &[
+                Some(view_layout),
+                Some(&material_layout),
+                Some(&draw_layout),
+                Some(&forward),
+            ],
+            immediate_size: 0,
+        });
+        let glass_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("vfs-model glass pipeline"),
+            layout: Some(&glass_layout),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs_main"),
+                compilation_options: Default::default(),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: size_of::<ModelVertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &wgpu::vertex_attr_array![
+                        0 => Float32x3,
+                        1 => Float32x3,
+                        2 => Float32x2,
+                        3 => Float32x4
+                    ],
+                })],
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs_glass"),
+                compilation_options: Default::default(),
+                targets: &[Some(transparent_target())],
+            }),
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                cull_mode: None,
+                ..Default::default()
+            },
+            depth_stencil: Some(transparent_depth_state()),
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("vfs-model material sampler"),
             address_mode_u: wgpu::AddressMode::Repeat,
@@ -1035,6 +1084,7 @@ impl AircraftModelPass {
                 controller: ModelController::default(),
                 pipeline,
                 shadow_pipeline,
+                glass_pipeline,
                 material_layout,
                 draw_layout,
                 sampler,
@@ -1323,7 +1373,7 @@ impl GeometryPass for AircraftModelPass {
         pass.set_pipeline(&self.pipeline);
         let mut bound_material: Option<usize> = None;
         for (idx, item) in self.draws.iter().enumerate() {
-            if !self.shown.get(idx).copied().unwrap_or(true) {
+            if !self.shown.get(idx).copied().unwrap_or(true) || self.glass(item) {
                 continue;
             }
             if bound_material != Some(item.material_index) {
@@ -1348,7 +1398,8 @@ impl GeometryPass for AircraftModelPass {
         pass.set_pipeline(&self.shadow_pipeline);
         let mut bound_material: Option<usize> = None;
         for (idx, item) in self.draws.iter().enumerate() {
-            if !self.shown.get(idx).copied().unwrap_or(true) {
+            // Glass lets the sun through.
+            if !self.shown.get(idx).copied().unwrap_or(true) || self.glass(item) {
                 continue;
             }
             if bound_material != Some(item.material_index) {
@@ -1360,6 +1411,31 @@ impl GeometryPass for AircraftModelPass {
             pass.set_index_buffer(item.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
             pass.draw_indexed(0..item.index_count, 0, 0..1);
         }
+    }
+
+    /// Glass: the sky and sun reflected at a Fresnel angle, and the tint dimming what's behind.
+    /// Panes are drawn in asset order, which is right where they don't overlap on screen.
+    fn draw_transparent(&self, pass: &mut wgpu::RenderPass<'_>) {
+        if self.draws.is_empty() || !self.drawn {
+            return;
+        }
+        pass.set_pipeline(&self.glass_pipeline);
+        for (idx, item) in self.draws.iter().enumerate() {
+            if !self.shown.get(idx).copied().unwrap_or(true) || !self.glass(item) {
+                continue;
+            }
+            pass.set_bind_group(1, &self.material_groups[item.material_index], &[]);
+            pass.set_bind_group(2, &self.draw_bind_group, &[(idx as u32) * self.draw_stride]);
+            pass.set_vertex_buffer(0, item.vertex_buffer.slice(..));
+            pass.set_index_buffer(item.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(0..item.index_count, 0, 0..1);
+        }
+    }
+}
+
+impl AircraftModelPass {
+    fn glass(&self, item: &GpuDrawItem) -> bool {
+        self.asset.materials.get(item.base_material_index).is_some_and(|m| m.alpha_mode == AlphaMode::Blend)
     }
 }
 

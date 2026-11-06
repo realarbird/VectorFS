@@ -29,6 +29,48 @@ pub const DEPTH_COMPARE: wgpu::CompareFunction = wgpu::CompareFunction::Greater;
 
 /// WGSL declaration of the shared view uniform. Prepend it to any shader that binds the view.
 pub const VIEW_WGSL: &str = include_str!("shaders/view.wgsl");
+/// WGSL declaration of the forward light at group 3, for transparent surfaces. Prepend it after
+/// [`VIEW_WGSL`].
+pub const FORWARD_WGSL: &str = include_str!("shaders/forward.wgsl");
+
+/// Layout of the forward light bind group, group 3 of every transparent pipeline. Identical
+/// layouts are interchangeable, so a pass can make its own.
+pub fn forward_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("forward light"),
+        entries: &[wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Storage { read_only: true },
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        }],
+    })
+}
+
+/// The colour target of every transparent pipeline: premultiplied over the lit frame.
+pub fn transparent_target() -> wgpu::ColorTargetState {
+    wgpu::ColorTargetState {
+        format: crate::renderer::HDR_FORMAT,
+        blend: Some(wgpu::BlendState {
+            color: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::One,
+                dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+                operation: wgpu::BlendOperation::Add,
+            },
+            alpha: wgpu::BlendComponent::OVER,
+        }),
+        write_mask: wgpu::ColorWrites::ALL,
+    }
+}
+
+/// Depth state of every transparent pipeline: tested against the opaque frame, never written.
+pub fn transparent_depth_state() -> wgpu::DepthStencilState {
+    wgpu::DepthStencilState { depth_write_enabled: Some(false), ..depth_state() }
+}
 
 /// Matches `View` in shaders/view.wgsl.
 #[repr(C)]
@@ -82,6 +124,11 @@ pub trait GeometryPass {
     /// `view_proj` is the light's, for the same eye-relative positions `draw` uses. Passes that
     /// cast nothing leave the default.
     fn draw_shadow(&self, _pass: &mut wgpu::RenderPass<'_>) {}
+    /// Draws transparent surfaces over the lit frame, after the clouds and before temporal
+    /// anti-aliasing. Group 0 holds the view and group 3 the forward light ([`FORWARD_WGSL`],
+    /// [`forward_layout`]); use [`transparent_target`] and [`transparent_depth_state`]. Output is
+    /// premultiplied: radiance the surface adds, and how much of what's behind it it hides.
+    fn draw_transparent(&self, _pass: &mut wgpu::RenderPass<'_>) {}
 }
 
 /// A display-space layer drawn after tone mapping, such as the UI. `target` is the sRGB output the

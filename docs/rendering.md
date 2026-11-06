@@ -13,12 +13,16 @@
    - Density comes from tiling Worley and value noise (64³, built at start-up) drifting with the wind.
    - Five steps towards the sun give self-shadowing, with a two-lobe phase. Sky light is whitened for multiple scattering.
    - It is marched at half size with 48 dithered steps, stopping at the nearest surface of each footprint. It is composited over the frame except in front of nearer surfaces.
-6. **Temporal anti-aliasing** (`taa.wgsl`, `Renderer::set_temporal`; on in the window, off in captures).
+6. **Transparent surfaces** (`GeometryPass::draw_transparent`).
+   - They are drawn over the lit frame, premultiplied, against the opaque depth without writing it.
+   - Group 3 holds the forward light (`FORWARD_WGSL`): the sky's irradiance and the sunlight reaching the eye, both written by the atmosphere each frame.
+   - Glass is drawn only here. It never enters the G-buffer or casts a shadow. It reflects the sky by Schlick's Fresnel, glints where it mirrors the sun, and its tint dims what's behind it.
+7. **Temporal anti-aliasing** (`taa.wgsl`, `Renderer::set_temporal`; on in the window, off in captures).
    - Each frame's projection is shifted by one of eight Halton sub-pixel offsets.
    - The resolve is blended, one part in ten, into the history reprojected along the motion of the nearest surface in each 3×3 block. The sky's reprojection comes from the camera's own rotation.
    - The history is sampled Catmull-Rom and clipped to this frame's YCoCg neighbourhood, in an exposure-compressed space.
    - A resize, a field-of-view change or a camera jump over 100 m starts the history again.
-7. **Tone mapping.** AgX with a moderate look, to an sRGB target.
+8. **Tone mapping.** AgX with a moderate look, to an sRGB target.
 
 ## Coordinates
 
@@ -74,7 +78,7 @@ A pass that casts the aircraft's shadow also implements `draw_shadow`.
 F1 moves the camera to the left seat's design eye point, model `(0.02, 0.56, -0.27)` m, with a 50° vertical field of view. Dragging with the right button looks around, and F2 or C goes back to the chase camera (`crates/vfs-app/src/cockpit.rs`).
 
 - The cockpit model, `trainer180_cockpit.glb` from `assets-src`, is a second model pass, posed and articulated with the exterior and drawn only from inside. Its instrument faces sample the live `vfs-avionics` atlas, which is stepped and redrawn only while the cockpit is shown.
-- From inside, the exterior's own cabin parts and its fuselage skin are hidden (`ModelController::set_visibility`). The skin is double-sided with no openings at the side windows. Neither model's glass is drawn: the G-buffer has no transparency yet, so glass there would be opaque.
+- From inside, the exterior's own cabin parts, fuselage skin and glass are hidden (`ModelController::set_visibility`). The skin is double-sided with no openings at the side windows. The cockpit's own glass is drawn in the transparent pass, so the windshield shows the world through it.
 - The control under the pointer is named beside it by `vfs_ui::Tooltip`, picked with `InteractionMap::pick` on the posed cockpit, with the throttle, brakes and trim in percent, the flaps in degrees, and where the mixture, key, fuel selector, fuel shutoff and switches are set.
 - The flight controls work with the left button, as their `gesture` in the interaction map says. Moving up pushes the throttle and rudder pedals forward. Moving down lowers the flap lever into its 0, 10 and 30° gates, presses a toe brake, or rolls the trim wheel's top back for nose up. The yoke rolls with right and pulls with down. Held above or below where it was pressed, the yoke's trim switch runs the trim at its rate. Shift moves a drag a fifth as far. The mouse wheel steps the throttle and trim by their `step` (`fine_step` with Shift), and the flaps a gate at a time. The yoke, pedals and brakes spring back when let go; the throttle, trim and flaps stay (`vfs_input::Input::hold`).
 - The trainer flies with its Stage A systems (`trainer_with_systems`), and its engine, fuel and electrical controls work the same way:
