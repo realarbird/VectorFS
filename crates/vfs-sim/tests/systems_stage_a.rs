@@ -235,6 +235,47 @@ fn single_magnetos_drop_power_and_faults_do_not_ground_the_other_mag() {
     assert_eq!(force(&e).rpm_derivative.to_bits(), right.rpm_derivative.to_bits());
 }
 
+/// Steady exhaust gas temperature in °F after `seconds` at `throttle` and `mixture`.
+fn steady_egt_f(e: &mut SimulationEngine, throttle: f64, mixture: f64, seconds: usize) -> f64 {
+    e.controls.throttle = throttle;
+    command(e, |c| c.engine.mixture = mixture);
+    ticks(e, seconds * 120);
+    (e.snapshot().unwrap().systems.unwrap().engine.egt_k - 273.15) * 1.8 + 32.0
+}
+
+#[test]
+fn egt_reads_like_a_piston_engine_from_idle_to_full_power() {
+    // Closed-throttle idle on the ground, full rich.
+    let mut e = engine(true);
+    start(&mut e);
+    ticks(&mut e, 600);
+    command(&mut e, |c| c.engine.magnetos = MagnetoPosition::Both);
+    let idle = steady_egt_f(&mut e, 0.0, 1.0, 20);
+    assert!((700.0..900.0).contains(&idle), "idle {idle:.0} °F");
+
+    // In flight, full rich: up steeply off idle, flattening towards full power, and on the
+    // panel gauge's 1100 to 1600 °F scale from low cruise power up.
+    let mut e = engine(false);
+    // Falling readings get longer to settle: EGT cools with an 8 s lag and heats with a 2 s one.
+    let low = steady_egt_f(&mut e, 0.45, 1.0, 40);
+    let cruise = steady_egt_f(&mut e, 0.65, 1.0, 15);
+    let full = steady_egt_f(&mut e, 1.0, 1.0, 15);
+    assert!((1100.0..1250.0).contains(&low), "45% throttle {low:.0} °F");
+    assert!((1180.0..1320.0).contains(&cruise), "65% throttle {cruise:.0} °F");
+    assert!((1250.0..1400.0).contains(&full), "full throttle {full:.0} °F");
+    let (rising, flattening) = ((cruise - low) / 0.2, (full - cruise) / 0.35);
+    assert!(
+        rising > flattening,
+        "per unit throttle {rising:.0} then {flattening:.0} °F: {low:.0}, {cruise:.0}, {full:.0}"
+    );
+
+    // Leaning to best power raises it by about 100 °F; airspeed does not cool the probe.
+    let rich = steady_egt_f(&mut e, 0.65, 1.0, 40);
+    let lean = steady_egt_f(&mut e, 0.65, 0.75, 15);
+    assert!((80.0..130.0).contains(&(lean - rich)), "leaned {lean:.0} vs rich {rich:.0} °F");
+    assert!(lean < 1600.0);
+}
+
 #[test]
 fn mixture_changes_burn_and_egt_but_cutoff_stops_actual_fuel_flow() {
     let mut rich = engine(false);

@@ -413,8 +413,11 @@ pub(crate) fn finish(
         0.0
     };
     let temperature = |old: f64, t: TemperatureDefinition, egt: bool| {
+        // Exhaust gas heats steeply off idle and flattens towards full power; the heads and the
+        // oil follow power in proportion.
+        let load = if egt { fdlibm::sqrt(fraction) } else { fraction };
         let delta = if combustion {
-            lerp(t.idle_delta_k, t.rated_delta_k, fraction) / (1.0 + speed * t.airspeed_cooling_per_mps)
+            lerp(t.idle_delta_k, t.rated_delta_k, load) / (1.0 + speed * t.airspeed_cooling_per_mps)
                 + if egt {
                     mix.egt_delta_k + command.engine.carb_heat * d.engine.carb_heat_delta_k
                 } else {

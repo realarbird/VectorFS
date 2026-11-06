@@ -121,7 +121,12 @@ pub fn trainer_definition() -> SystemsDefinition {
                 response_time_s: 0.2,
             },
             thermal: EngineThermalDefinition {
-                egt: temperature(500.0, 800.0, 2.0, 8.0, 1050.0),
+                // About 800 °F at a closed-throttle idle and 1300 °F at full power, full rich. The
+                // probe sits in the exhaust stack, so airspeed does not cool it.
+                egt: TemperatureDefinition {
+                    airspeed_cooling_per_mps: 0.0,
+                    ..temperature(420.0, 700.0, 2.0, 8.0, 950.0)
+                },
                 cht: temperature(100.0, 250.0, 60.0, 120.0, 450.0),
                 oil: temperature(50.0, 100.0, 180.0, 240.0, 360.0),
             },
