@@ -10,11 +10,12 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result, ensure};
 use vfs_core::math::KNOT;
+use vfs_core::systems::SystemsInitialCondition;
 use vfs_core::types::{
-    AircraftDefinition, AutopilotCommand, Controls, EnvironmentSnapshot, SimulationSnapshot, TerrainSampler,
-    Weather,
+    AircraftDefinition, AutopilotCommand, Controls, EnvironmentSnapshot, SimulationSnapshot, TerrainQuality,
+    TerrainSampler, Weather,
 };
-use vfs_sim::aircraft::trainer;
+use vfs_sim::aircraft::trainer_with_systems;
 use vfs_sim::dynamics::PHYSICS_DT;
 use vfs_sim::engine::{PauseReason, ReplayProgress, ReplaySession, SimulationEngine};
 use vfs_sim::recording::Recording;
@@ -52,6 +53,51 @@ pub fn approach_start(
         fuel: None,
         flight_path: None,
     })
+}
+
+/// How far past the threshold a cold-and-dark flight is parked, metres.
+const LINE_UP: f64 = 60.0;
+
+/// Where a cold-and-dark flight starts: stopped on `runway_id`, a little past its threshold, with
+/// `aircraft`'s wheels just touching the surface contact resolves there, runway patches blended
+/// as physics sees them.
+pub fn runway_start(
+    airport: &Airport,
+    runway_id: &str,
+    surface: &SurfaceSnapshot,
+    aircraft: &AircraftDefinition,
+) -> Result<InitialCondition> {
+    let runway = airport
+        .runways
+        .iter()
+        .find(|r| r.id == runway_id)
+        .with_context(|| format!("{} has no runway {runway_id}", airport.icao))?;
+    let parked = approach_point(runway, -LINE_UP);
+    let ground = surface.sample(parked.lat, parked.lon);
+    ensure!(
+        ground.quality != TerrainQuality::Stale && ground.height_msl.is_finite(),
+        "no surface resolves under {} runway {runway_id}",
+        airport.icao
+    );
+    let wheels = aircraft.gear.iter().map(|g| g.position[2] + g.radius).fold(0.0, f64::max);
+    Ok(InitialCondition {
+        lat: parked.lat,
+        lon: parked.lon,
+        altitude_msl: ground.height_msl + wheels,
+        heading: runway.heading,
+        airspeed: 0.0,
+        fuel: None,
+        flight_path: None,
+    })
+}
+
+/// `controls` as the simulator flies them on `aircraft`: one with systems flies its running systems
+/// commands when the controls carry none, as a recording's may.
+pub fn canonical(mut controls: Controls, aircraft: &AircraftDefinition) -> Controls {
+    if let Some(systems) = &aircraft.systems {
+        controls.systems.get_or_insert(systems.running_controls);
+    }
+    controls
 }
 
 /// What the window asks of the simulation thread, applied between ticks.
@@ -109,18 +155,20 @@ pub struct Flight {
 }
 
 impl Flight {
-    /// Trims the aircraft at `start` over the current surface and starts flying it.
+    /// Starts flying the trainer at `start` over the current surface: trimmed with its engine
+    /// running, or stopped cold and dark, as `condition` says.
     pub fn start(
         terrain: Arc<WorldTerrain>,
         start: &InitialCondition,
+        condition: SystemsInitialCondition,
         weather: Weather,
         utc: f64,
     ) -> Result<Self> {
         let surface = terrain.snapshot();
         let environment =
             EnvironmentSnapshot { terrain: surface.clone(), weather, utc, turbulence_seed: TURBULENCE_SEED };
-        let aircraft = trainer();
-        let mut engine = SimulationEngine::new(environment, start, aircraft.clone())?;
+        let aircraft = trainer_with_systems();
+        let mut engine = SimulationEngine::new_with_systems(environment, start, aircraft.clone(), condition)?;
         engine.paused = false;
         let trimmed = engine.controls;
         let shared = Arc::new(Shared::default());
@@ -189,9 +237,10 @@ impl Flight {
         lock(&self.shared.notice).clone()
     }
 
-    /// Controls to take over from, once, after a replay finishes.
+    /// Controls to take over from, once, after a replay finishes, with the systems commands the
+    /// replay flew filled in.
     pub fn take_over(&self) -> Option<Controls> {
-        lock(&self.shared.takeover).take()
+        lock(&self.shared.takeover).take().map(|controls| canonical(controls, &self.aircraft))
     }
 
     pub fn snapshot(&self) -> Option<SimulationSnapshot> {
@@ -348,6 +397,7 @@ mod tests {
 
     const LAT: f64 = 43.6 * DEG;
     const LON: f64 = -110.7 * DEG;
+    const UTC: f64 = 1_793_545_200_000.0;
 
     /// Level ground `height` metres up, over the contact tiles around the test point.
     fn level(height: f32) -> SurfaceSnapshot {
@@ -383,6 +433,99 @@ mod tests {
     }
 
     #[test]
+    fn a_runway_start_stands_its_wheels_on_the_surface_contact_resolves_at_every_runway() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
+        let geoid = Arc::new(Geoid::parse_pgm(&std::fs::read(path).expect("geoid file")).expect("geoid"));
+        let aircraft = trainer_with_systems();
+        let wheels = aircraft.gear.iter().map(|g| g.position[2] + g.radius).fold(0.0, f64::max);
+        let mut checked = 0;
+        for airport in vfs_world::airports::airports() {
+            let mut surface = SurfaceSnapshot::new(geoid.clone());
+            surface.set_airport(&airport).expect("airport");
+            for runway in &airport.runways {
+                let start = runway_start(&airport, &runway.id, &surface, &aircraft).expect("start");
+                let ground = surface.sample(start.lat, start.lon);
+                assert_eq!(ground.quality, TerrainQuality::Patched, "{} {}", airport.icao, runway.id);
+                let gap = start.altitude_msl - wheels - ground.height_msl;
+                assert!(gap.abs() < 1e-9, "{} {}: wheels {gap} m off the surface", airport.icao, runway.id);
+                assert_eq!(start.airspeed, 0.0);
+                checked += 1;
+            }
+        }
+        assert!(checked >= 12, "{checked} runways");
+        assert!(runway_start(&vfs_world::airports::airports()[0], "99X", &level(0.0), &aircraft).is_err());
+    }
+
+    #[test]
+    fn a_recording_s_missing_systems_commands_are_the_running_ones() {
+        let aircraft = trainer_with_systems();
+        let running = aircraft.systems.as_ref().unwrap().running_controls;
+        let filled = canonical(Controls { throttle: 0.3, ..Controls::default() }, &aircraft);
+        assert_eq!((filled.systems, filled.throttle), (Some(running), 0.3));
+        let mut set = running;
+        set.engine.mixture = 0.2;
+        let kept = canonical(Controls { systems: Some(set), ..Controls::default() }, &aircraft);
+        assert_eq!(kept.systems, Some(set), "commands already there are kept");
+        assert_eq!(canonical(Controls::default(), &vfs_sim::aircraft::trainer()).systems, None);
+    }
+
+    #[test]
+    fn parked_cold_and_dark_the_cockpit_s_controls_start_the_engine_and_it_idles() {
+        use vfs_input::{Channel, Input};
+        let terrain = Arc::new(WorldTerrain::new(level(2000.0)));
+        let gear = trainer_with_systems().gear;
+        let wheels = gear.iter().map(|g| g.position[2] + g.radius).fold(0.0, f64::max);
+        let start = InitialCondition {
+            lat: LAT,
+            lon: LON,
+            altitude_msl: 2000.0 + wheels,
+            airspeed: 0.0,
+            ..InitialCondition::default()
+        };
+        let flight =
+            Flight::start(terrain, &start, SystemsInitialCondition::ColdAndDark, Weather::default(), UTC)
+                .expect("flight");
+        let mut input = Input::default();
+        input.set_base(flight.trimmed);
+        let cold = flight.snapshot().expect("snapshot").systems.expect("systems");
+        assert!(!cold.engine.combusting && cold.electrical.main_bus_v == 0.0, "{cold:?}");
+        flight.release();
+        // Brakes on, master on, fuel in, full rich, a crack of throttle, and the key to START.
+        for (channel, value) in [
+            (Channel::BrakeLeft, 1.0),
+            (Channel::BrakeRight, 1.0),
+            (Channel::MasterBattery, 1.0),
+            (Channel::MasterAlternator, 1.0),
+            (Channel::FuelValve, 1.0),
+            (Channel::Mixture, 1.0),
+            (Channel::Throttle, 0.1),
+            (Channel::Magnetos, 4.0),
+        ] {
+            input.hold(channel, value);
+        }
+        flight.set_controls(input.poll(0.0, None));
+        let cranked = wait_for(&flight, 600);
+        assert!(cranked.systems.as_ref().unwrap().engine.combusting, "caught within 5 s");
+        input.let_go(Channel::Magnetos);
+        flight.set_controls(input.poll(0.0, None));
+        let idling = wait_for(&flight, cranked.sequence + 600);
+        let systems = idling.systems.expect("systems");
+        assert_eq!(systems.controls.engine.magnetos, vfs_core::systems::MagnetoPosition::Both);
+        assert!(systems.engine.combusting && !systems.engine.starter_engaged);
+        assert!(systems.engine.rpm > 600.0, "{} rpm", systems.engine.rpm);
+        assert!(idling.sensors.weight_on_wheels && idling.sensors.ground_speed < 1.0, "held on the brakes");
+
+        // Below its cut-in the alternator leaves the battery to carry the bus; a fast idle charges.
+        input.hold(Channel::Throttle, 0.3);
+        flight.set_controls(input.poll(0.0, None));
+        let fast = wait_for(&flight, idling.sequence + 360);
+        let power = fast.systems.expect("systems").electrical;
+        let rpm = fast.sensors.rpm;
+        assert!(power.alternator_online && power.main_bus_v > 27.0, "{rpm} rpm: {power:?}");
+        assert!(power.battery_current_a > 0.0 && fast.sensors.ground_speed < 1.0, "charging, still braked");
+    }
+
+    #[test]
     fn a_frozen_flight_never_sees_the_world_move_and_replays_after_it_moves_back() {
         let terrain = Arc::new(WorldTerrain::new(level(2000.0)));
         let start = InitialCondition {
@@ -393,7 +536,8 @@ mod tests {
             ..InitialCondition::default()
         };
         let flight =
-            Flight::start(terrain.clone(), &start, Weather::default(), 1_793_545_200_000.0).expect("flight");
+            Flight::start(terrain.clone(), &start, SystemsInitialCondition::Running, Weather::default(), UTC)
+                .expect("flight");
         flight.release();
         let flying = wait_for(&flight, 30);
 

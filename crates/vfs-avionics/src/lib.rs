@@ -18,7 +18,8 @@ pub use fonts::{AvionicsFonts, TextAlign};
 pub use radio_stack::{DisplayRectKind, draw_rectangular_display};
 pub use state::{
     AnnunMode, AvionicsState, CdiSource, ClockBottomMode, ClockTopMode, InstrumentReadings,
-    KG_PER_US_GAL_100LL, NavAirport, NavRunway, STD_QNH_HPA, ToFromFlag, XpdrMode, default_teton_airports,
+    KG_PER_US_GAL_100LL, NavAirport, NavRunway, PanelPower, STD_QNH_HPA, ToFromFlag, XpdrMode,
+    default_teton_airports,
 };
 pub use steam_gauges::{
     SteamGaugeKind, altimeter_needle_degs, asi_needle_deg, dg_card_rotation_deg, draw_steam_gauge,
@@ -44,6 +45,12 @@ mod tests {
     use super::*;
 
     fn sample_trimmed_snapshot() -> Result<vfs_core::types::SimulationSnapshot> {
+        let (env, ic) = sample_start();
+        let engine = SimulationEngine::new(env, &ic, trainer())?;
+        Ok(engine.snapshot()?)
+    }
+
+    fn sample_start() -> (EnvironmentSnapshot, InitialCondition) {
         let env = EnvironmentSnapshot {
             terrain: Arc::new(AnalyticTerrain::new(43.6533 * DEG, -110.7300 * DEG, 1966.3)),
             weather: Weather {
@@ -64,8 +71,142 @@ mod tests {
             fuel: None,
             flight_path: Some(-3.0 * DEG),
         };
-        let engine = SimulationEngine::new(env, &ic, trainer())?;
-        Ok(engine.snapshot()?)
+        (env, ic)
+    }
+
+    #[test]
+    fn engine_gauges_switches_and_annunciators_read_the_aircraft_s_systems() -> Result<()> {
+        use vfs_core::systems::SystemsInitialCondition;
+        use vfs_sim::aircraft::trainer_with_systems;
+        let (env, ic) = sample_start();
+        let running = SimulationEngine::new(env.clone(), &ic, trainer_with_systems())?.snapshot()?;
+        let systems = running.systems.clone().expect("systems");
+        let (mut av, mut readings) = (AvionicsState::default(), InstrumentReadings::default());
+        readings.update(&running, &mut av, &NavRunway::default(), 0.0);
+        let fahrenheit = |kelvin: f64| (kelvin - 273.15) * 1.8 + 32.0;
+        assert!((readings.egt_fahrenheit - fahrenheit(systems.engine.egt_k)).abs() < 1e-9);
+        assert!((readings.oil_temp_fahrenheit - fahrenheit(systems.engine.oil_temperature_k)).abs() < 1e-9);
+        assert!((readings.oil_press_psi * 6_894.757 - systems.engine.oil_pressure_pa).abs() < 1e-6);
+        let left = systems.fuel.tanks.iter().find(|t| t.id == "left").unwrap().quantity_kg;
+        assert!((readings.fuel_left_gal - left / KG_PER_US_GAL_100LL).abs() < 1e-9);
+        assert_eq!((readings.bus_volts, readings.ammeter_amps), (28.1, systems.electrical.battery_current_a));
+        assert!(
+            !readings.low_oil_press && !readings.low_volts && !readings.low_fuel_l && !readings.low_fuel_r
+        );
+
+        // A step in oil pressure: the needle lags it by its own 0.3 s, not the engine's.
+        let mut dropped = running.clone();
+        dropped.systems.as_mut().unwrap().engine.oil_pressure_pa = 0.0;
+        let before = readings.oil_press_psi;
+        readings.update(&dropped, &mut av, &NavRunway::default(), 0.3);
+        assert!(
+            (readings.oil_press_psi / before - (-1.0_f64).exp()).abs() < 1e-9,
+            "{}",
+            readings.oil_press_psi
+        );
+
+        // The air-data instruments read the pitot and static lines, and the vacuum gauge the pump.
+        let mut lines = running.clone();
+        let systems = lines.systems.as_mut().unwrap();
+        let p = systems.pitot_static.as_mut().expect("pitot-static installed");
+        (p.indicated_airspeed_mps, p.pressure_altitude_m, p.vertical_speed_mps) = (20.0, 3000.0, -2.0);
+        systems.vacuum.as_mut().expect("vacuum installed").suction_pa = 2.0 * 3_386.389;
+        let mut read = InstrumentReadings::default();
+        read.update(
+            &lines,
+            &mut AvionicsState { altimeter_qnh_hpa: STD_QNH_HPA, ..AvionicsState::default() },
+            &NavRunway::default(),
+            0.0,
+        );
+        assert!(
+            (read.ias_knots - 20.0 / KNOT).abs() < 1e-9 && (read.vsi_fpm + 2.0 / FOOT * 60.0).abs() < 1e-9
+        );
+        assert!(
+            (read.indicated_altitude_ft - 3000.0 / FOOT).abs() < 1e-6
+                && (read.vacuum_inhg - 2.0).abs() < 1e-9
+        );
+        // The line says 3000 m, where ISA is -4.5 °C; the outside air is the aircraft's, lower down.
+        assert!(read.oat_celsius > -2.0, "OAT is the outside air's: {}", read.oat_celsius);
+
+        // Cold and dark, the panel's switches are the aircraft's: off, with a dead bus.
+        let cold = SimulationEngine::new_with_systems(
+            env,
+            &ic,
+            trainer_with_systems(),
+            SystemsInitialCondition::ColdAndDark,
+        )?
+        .snapshot()?;
+        let (mut av, mut readings) = (AvionicsState::default(), InstrumentReadings::default());
+        readings.update(&cold, &mut av, &NavRunway::default(), 0.0);
+        assert!(!av.master_bat && !av.master_alt && !av.avionics_master && av.mixture == 0.0);
+        assert_eq!((readings.bus_volts, readings.oil_press_psi, readings.fuel_flow_gph), (0.0, 0.0, 0.0));
+        assert!(readings.low_oil_press && readings.low_volts, "the warnings stand, on an unpowered strip");
+        Ok(())
+    }
+
+    #[test]
+    fn each_panel_device_has_power_only_while_its_own_circuit_does() -> Result<()> {
+        use vfs_sim::aircraft::trainer_with_systems;
+        let (env, ic) = sample_start();
+        let aircraft = trainer_with_systems();
+        let definition = aircraft.systems.clone();
+        let slot = |id: &str| {
+            definition.as_ref().unwrap().electrical.circuits.iter().find(|c| c.id == id).unwrap().slot
+        };
+        let mut engine = SimulationEngine::new(env, &ic, aircraft)?;
+        let mut power_with = |pulled: &[&str]| -> Result<PanelPower> {
+            let mut controls = engine.controls;
+            let systems = controls.systems.as_mut().unwrap();
+            systems.electrical.breakers_closed = (1 << 14) - 1;
+            for id in pulled {
+                systems.electrical.breakers_closed &= !(1 << slot(id));
+            }
+            engine.set_controls(controls)?;
+            let (mut av, mut readings) = (AvionicsState::default(), InstrumentReadings::default());
+            readings.update_wired(
+                &engine.snapshot()?,
+                definition.as_ref(),
+                &mut av,
+                &NavRunway::default(),
+                0.0,
+            );
+            Ok(readings.power)
+        };
+        let all = PanelPower {
+            annunciators: true,
+            turn_coordinator: true,
+            nav_com: true,
+            gps: true,
+            transponder: true,
+            autopilot: true,
+        };
+        assert_eq!(power_with(&[])?, all);
+        assert_eq!(power_with(&["nav_com1"])?, PanelPower { nav_com: false, ..all });
+        assert_eq!(
+            power_with(&["xpdr", "warn_annun"])?,
+            PanelPower { transponder: false, annunciators: false, ..all }
+        );
+        assert_eq!(power_with(&["turn_coord"])?, PanelPower { turn_coordinator: false, ..all });
+        let feed = power_with(&["avionics"])?;
+        assert!(
+            !feed.nav_com && !feed.gps && !feed.transponder && !feed.autopilot,
+            "the feed takes all radios"
+        );
+        assert!(feed.annunciators && feed.turn_coordinator, "the main bus stays up");
+
+        // Without the definition that names the loads, the radios follow the avionics master on a
+        // live bus, whichever source feeds it: here the alternator alone, the battery switched off.
+        let mut controls = engine.controls;
+        controls.systems.as_mut().unwrap().electrical.master_battery = false;
+        engine.set_controls(controls)?;
+        let (mut av, mut readings) = (AvionicsState::default(), InstrumentReadings::default());
+        let alternator_only = engine.snapshot()?;
+        assert!(alternator_only.systems.as_ref().unwrap().electrical.main_bus_v > 27.0);
+        readings.update(&alternator_only, &mut av, &NavRunway::default(), 0.0);
+        assert!(!av.master_bat, "the panel's switch is the simulator's");
+        assert!(readings.power.gps && readings.power.nav_com && readings.power.annunciators);
+        assert!(readings.power.turn_coordinator);
+        Ok(())
     }
 
     #[test]
@@ -186,7 +327,7 @@ mod tests {
 
         // 1. Render 2048x2048 cockpit instrument & radio-stack atlas
         let mut atlas = CockpitAvionicsAtlas::new(gpu)?;
-        atlas.update_and_render(gpu, Some(&snap), 0.0)?;
+        atlas.update_and_render(gpu, Some(&snap), None, 0.0)?;
 
         let atlas_png = cap_dir.join("cockpit-atlas-2048.png");
         let atlas_pixels = render_scene_to_png(

@@ -53,6 +53,12 @@ pub struct Interaction {
     pub fine_step: Option<f64>,
     #[serde(default)]
     pub detents: Vec<Detent>,
+    /// For a knob with named detents: how far the part turns at each, radians, in `detents` order.
+    #[serde(default)]
+    pub detent_angles: Vec<f64>,
+    /// A position the control springs back from when let go, such as the key's `start`.
+    #[serde(default)]
+    pub spring_from: Option<Detent>,
     /// For a control held to run its value, such as an electric trim switch: how fast, per second.
     #[serde(default)]
     pub rate_per_sec: Option<f64>,
@@ -83,19 +89,45 @@ impl Interaction {
         gates
     }
 
-    /// How the part sits for `value`: turned or slid along `axis` in proportion to where `value`
-    /// falls in `range`, clamped to its travel. `None` for a control without both.
+    /// The names of a knob's positions, such as a magneto switch's, in order; empty for a control
+    /// without them.
+    pub fn named_detents(&self) -> Vec<&str> {
+        self.detents
+            .iter()
+            .filter_map(|detent| match detent {
+                Detent::Named(name) => Some(name.as_str()),
+                Detent::At(_) => None,
+            })
+            .collect()
+    }
+
+    /// How the part sits for `value`: for a knob with named detents, turned to the angle of the
+    /// `value`th; otherwise turned or slid along `axis` in proportion to where `value` falls in
+    /// `range`, clamped to its travel. A switch's range is 0 (false) to 1 (true). `None` for a
+    /// control without a range and travel, or angles for each named detent.
     pub fn pose(&self, value: f64) -> Option<PartPose> {
-        let ([low, high], [from, to]) = (self.range?, self.travel?);
-        if !(value.is_finite() && high > low) {
+        let part = |amount: f64| PartPose {
+            slide: self.motion == "translate",
+            axis: Vec3::from(self.axis),
+            amount: amount as f32,
+        };
+        if !value.is_finite() {
+            return None;
+        }
+        let named = self.named_detents().len();
+        if named > 0 {
+            if self.detent_angles.len() != named || value < 0.0 {
+                return None;
+            }
+            return self.detent_angles.get(value.round() as usize).copied().map(part);
+        }
+        let range = self.range.or((self.value_type == "bool").then_some([0.0, 1.0]));
+        let ([low, high], [from, to]) = (range?, self.travel?);
+        if high <= low {
             return None;
         }
         let along = ((value - low) / (high - low)).clamp(0.0, 1.0);
-        Some(PartPose {
-            slide: self.motion == "translate",
-            axis: Vec3::from(self.axis),
-            amount: (from + (to - from) * along) as f32,
-        })
+        Some(part(from + (to - from) * along))
     }
 }
 
@@ -493,6 +525,30 @@ mod tests {
         assert!(
             !trim.pose(-1.0).unwrap().slide && (trim.pose(-1.0).unwrap().amount + 21.991_15).abs() < 1e-4
         );
+    }
+
+    #[test]
+    fn knobs_turn_to_their_named_detents_and_switches_across_their_travel() {
+        let map = InteractionMap::trainer180();
+        let key = &map.nodes["switch_ignition_key"];
+        assert_eq!(key.named_detents(), ["off", "right", "left", "both", "start"]);
+        assert_eq!(key.spring_from, Some(Detent::Named("start".to_owned())));
+        let both = key.pose(3.0).unwrap();
+        assert!(!both.slide && (both.amount - std::f32::consts::FRAC_PI_2).abs() < 1e-6, "{both:?}");
+        assert_eq!(key.pose(2.6).unwrap(), both, "the nearest detent");
+        assert_eq!((key.pose(5.0), key.pose(-1.0)), (None, None), "no sixth or negative position");
+        let selector = &map.nodes["selector_fuel_tank"];
+        assert_eq!(selector.named_detents(), ["left", "both", "right"]);
+        assert!((selector.pose(0.0).unwrap().amount + std::f32::consts::FRAC_PI_2).abs() < 1e-6);
+
+        let valve = &map.nodes["pull_fuel_shutoff"];
+        let (shut, open) = (valve.pose(0.0).unwrap(), valve.pose(1.0).unwrap());
+        assert!(shut.slide && (shut.amount - 0.04).abs() < 1e-7 && open.amount == 0.0, "true is pushed in");
+        let master = &map.nodes["rocker_master_bat"];
+        assert!(master.pose(1.0).unwrap().amount > 0.0 && master.pose(0.0).unwrap().amount < 0.0);
+        let mut broken = key.clone();
+        broken.detent_angles.pop();
+        assert_eq!(broken.pose(0.0), None, "a missing angle poses nothing");
     }
 
     #[test]

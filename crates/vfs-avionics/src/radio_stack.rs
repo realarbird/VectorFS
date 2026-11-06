@@ -54,13 +54,13 @@ pub fn draw_rectangular_display(
     runway: &NavRunway,
 ) {
     match kind {
-        DisplayRectKind::Annunciator => draw_annunciator(scene, fonts, rect, readings, avionics),
-        DisplayRectKind::NavCom => draw_navcom_lcd(scene, fonts, rect, avionics),
+        DisplayRectKind::Annunciator => draw_annunciator(scene, fonts, rect, readings),
+        DisplayRectKind::NavCom => draw_navcom_lcd(scene, fonts, rect, readings, avionics),
         DisplayRectKind::GpsMap => {
             draw_gps_moving_map(scene, fonts, rect, readings, avionics, airports, runway)
         }
         DisplayRectKind::Transponder => draw_transponder_lcd(scene, fonts, rect, readings, avionics),
-        DisplayRectKind::Autopilot => draw_autopilot_lcd(scene, fonts, rect, readings, avionics),
+        DisplayRectKind::Autopilot => draw_autopilot_lcd(scene, fonts, rect, readings),
         DisplayRectKind::WetCompass => draw_wet_compass(scene, fonts, rect, readings),
     }
 }
@@ -77,10 +77,9 @@ pub fn draw_annunciator(
     fonts: &mut AvionicsFonts,
     rect: Rect,
     readings: &InstrumentReadings,
-    avionics: &AvionicsState,
 ) {
     fill_lcd_frame(scene, rect);
-    let powered = avionics.master_bat;
+    let powered = readings.power.annunciators;
     let cells: [(&str, bool, bool); 6] = [
         ("LOW FUEL L", powered && readings.low_fuel_l, false),
         ("OIL PRESS", powered && readings.low_oil_press, true),
@@ -123,9 +122,15 @@ pub fn draw_annunciator(
 }
 
 /// 2. NAV/COM 1 Active & Standby Frequency LCD (`display_face_navcom`).
-pub fn draw_navcom_lcd(scene: &mut Scene, fonts: &mut AvionicsFonts, rect: Rect, avionics: &AvionicsState) {
+pub fn draw_navcom_lcd(
+    scene: &mut Scene,
+    fonts: &mut AvionicsFonts,
+    rect: Rect,
+    readings: &InstrumentReadings,
+    avionics: &AvionicsState,
+) {
     fill_lcd_frame(scene, rect);
-    if !avionics.master_bat || !avionics.avionics_master {
+    if !readings.power.nav_com {
         return;
     }
 
@@ -267,7 +272,7 @@ pub fn draw_gps_moving_map(
     runway: &NavRunway,
 ) {
     fill_lcd_frame(scene, rect);
-    if !avionics.master_bat || !avionics.avionics_master {
+    if !readings.power.gps {
         return;
     }
 
@@ -431,7 +436,7 @@ pub fn draw_transponder_lcd(
     avionics: &AvionicsState,
 ) {
     fill_lcd_frame(scene, rect);
-    if !avionics.master_bat || !avionics.avionics_master || avionics.xpdr_mode == XpdrMode::Off {
+    if !readings.power.transponder || avionics.xpdr_mode == XpdrMode::Off {
         return;
     }
 
@@ -505,10 +510,9 @@ pub fn draw_autopilot_lcd(
     fonts: &mut AvionicsFonts,
     rect: Rect,
     readings: &InstrumentReadings,
-    avionics: &AvionicsState,
 ) {
     fill_lcd_frame(scene, rect);
-    if !avionics.master_bat || !avionics.avionics_master {
+    if !readings.power.autopilot {
         return;
     }
 

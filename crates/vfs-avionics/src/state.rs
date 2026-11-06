@@ -6,6 +6,7 @@
 
 use vfs_core::geodesy::{Geodetic, distance_bearing};
 use vfs_core::math::{DEG, FOOT, KNOT, clamp, wrap_pi, wrap360};
+use vfs_core::systems::{ElectricalLoadKind, SystemsDefinition, SystemsFrame};
 use vfs_core::types::{AutopilotCommand, SensorFrame, SimulationSnapshot, Weather};
 
 /// Pound-mass to US gallons of 100LL Avgas (`6.0 lb/gal` = `2.721554 kg/gal`).
@@ -13,6 +14,10 @@ pub const KG_PER_US_GAL_100LL: f64 = 2.721_554;
 
 /// Standard sea-level pressure in hectopascals.
 pub const STD_QNH_HPA: f64 = 1013.25;
+/// Pascals in a pound per square inch.
+const PA_PER_PSI: f64 = 6_894.757;
+/// Pascals in an inch of mercury.
+const PA_PER_INHG: f64 = 3_386.389;
 
 /// Course deviation source selected on the GPS/NAV unit (`nav.cdi_source`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -384,6 +389,58 @@ pub struct InstrumentReadings {
     pub low_vacuum: bool,
     pub low_volts: bool,
     pub stall_warning: bool,
+    /// Which panel devices have power.
+    pub power: PanelPower,
+}
+
+/// Which panel devices have power to work and light up.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PanelPower {
+    pub annunciators: bool,
+    pub turn_coordinator: bool,
+    pub nav_com: bool,
+    pub gps: bool,
+    pub transponder: bool,
+    pub autopilot: bool,
+}
+
+impl PanelPower {
+    /// For an aircraft whose systems have no circuits: the lamps and the turn coordinator have
+    /// power while the bus is alive, whichever source feeds it, and the radios while the avionics
+    /// master is on too.
+    fn of_switches(avionics: &AvionicsState, bus_volts: f64) -> Self {
+        let main = bus_volts > 0.0;
+        let radios = main && avionics.avionics_master;
+        Self {
+            annunciators: main,
+            turn_coordinator: main,
+            nav_com: radios,
+            gps: radios,
+            transponder: radios,
+            autopilot: radios,
+        }
+    }
+
+    /// From the circuits `systems` reports, each radio by the load `definition` wires it to: the
+    /// nav/com, the transponder, and the GPS as the avionics feed's own load. `None` without
+    /// circuits or the definition that names their loads.
+    pub fn of_systems(systems: &SystemsFrame, definition: Option<&SystemsDefinition>) -> Option<Self> {
+        let circuits = systems.electrical.circuits.as_ref()?;
+        let loads = &definition?.electrical.loads;
+        let powered = |device: fn(&ElectricalLoadKind) -> bool| {
+            loads.iter().find(|l| device(&l.consumer)).is_some_and(|l| {
+                1_u64.checked_shl(u32::from(l.slot)).is_some_and(|bit| circuits.powered_loads & bit != 0)
+            })
+        };
+        Some(Self {
+            annunciators: circuits.annunciators_powered,
+            turn_coordinator: circuits.turn_coordinator_powered,
+            autopilot: circuits.autopilot_powered,
+            nav_com: powered(|k| matches!(k, ElectricalLoadKind::NavCom { .. })),
+            gps: powered(|k| matches!(k, ElectricalLoadKind::Avionics { .. })),
+            transponder: powered(|k| matches!(k, ElectricalLoadKind::Transponder { .. })),
+        })
+    }
 }
 
 impl Default for InstrumentReadings {
@@ -447,6 +504,14 @@ impl Default for InstrumentReadings {
             low_vacuum: false,
             low_volts: false,
             stall_warning: false,
+            power: PanelPower {
+                annunciators: true,
+                turn_coordinator: true,
+                nav_com: true,
+                gps: true,
+                transponder: true,
+                autopilot: true,
+            },
         }
     }
 }
@@ -500,7 +565,9 @@ impl InstrumentReadings {
     }
 
     /// Steps all instrument needles, capsule lags, gyro drift, and engine gauges by `dt` seconds
-    /// from `snapshot`, `avionics`, and `target_runway`.
+    /// from `snapshot`, `avionics`, and `target_runway`. With the aircraft's systems in the
+    /// snapshot, the switches are the simulator's, and the engine, fuel and electrical gauges and
+    /// their annunciators read its systems rather than estimating from RPM.
     pub fn update(
         &mut self,
         snapshot: &SimulationSnapshot,
@@ -508,14 +575,82 @@ impl InstrumentReadings {
         target_runway: &NavRunway,
         dt: f64,
     ) {
-        self.update_from_sensors(
+        self.update_wired(snapshot, None, avionics, target_runway, dt);
+    }
+
+    /// [`Self::update`] for an aircraft wired as `definition` says, so each radio has power only
+    /// while the circuit of its own load does.
+    pub fn update_wired(
+        &mut self,
+        snapshot: &SimulationSnapshot,
+        definition: Option<&SystemsDefinition>,
+        avionics: &mut AvionicsState,
+        target_runway: &NavRunway,
+        dt: f64,
+    ) {
+        if let Some(systems) = &snapshot.systems {
+            let switches = systems.controls.electrical;
+            avionics.master_bat = switches.master_battery;
+            avionics.master_alt = switches.master_alternator;
+            avionics.avionics_master = switches.avionics_master;
+            avionics.mixture = systems.controls.engine.mixture;
+        }
+        self.step(
             &snapshot.sensors,
             avionics,
             target_runway,
             dt,
             Some(snapshot.autopilot),
             snapshot.context.as_ref().map(|c| c.weather),
+            snapshot.systems.as_ref(),
+            definition,
         );
+    }
+
+    /// Moves the engine, fuel and electrical needles towards what `systems` measures, with only
+    /// the needles' own lag over `dt` seconds.
+    fn read_gauges(&mut self, systems: &SystemsFrame, dt: f64) {
+        let fahrenheit = |kelvin: f64| (kelvin - 273.15) * 1.8 + 32.0;
+        let tanks = &systems.fuel.tanks;
+        let gallons = |id: &str| {
+            tanks
+                .iter()
+                .find(|t| t.id == id)
+                .map_or(0.0, |t| clamp(t.quantity_kg / KG_PER_US_GAL_100LL, 0.0, 26.5))
+        };
+        let engine = &systems.engine;
+        self.fuel_left_gal = low_pass(self.fuel_left_gal, gallons("left"), dt, 1.2);
+        self.fuel_right_gal = low_pass(self.fuel_right_gal, gallons("right"), dt, 1.2);
+        let gph = clamp(engine.fuel_flow_kg_s * 3_600.0 / KG_PER_US_GAL_100LL, 0.0, 18.0);
+        self.fuel_flow_gph = low_pass(self.fuel_flow_gph, gph, dt, 0.35);
+        self.egt_fahrenheit = low_pass(self.egt_fahrenheit, fahrenheit(engine.egt_k), dt, 0.5);
+        self.oil_temp_fahrenheit =
+            low_pass(self.oil_temp_fahrenheit, fahrenheit(engine.oil_temperature_k), dt, 1.0);
+        self.oil_press_psi = low_pass(self.oil_press_psi, engine.oil_pressure_pa / PA_PER_PSI, dt, 0.3);
+        self.ammeter_amps = low_pass(self.ammeter_amps, systems.electrical.battery_current_a, dt, 0.2);
+        self.bus_volts = systems.electrical.main_bus_v;
+    }
+
+    /// Lights the annunciators `systems` calls for, or all of them under lamp test.
+    fn read_lamps(&mut self, systems: &SystemsFrame, avionics: &AvionicsState) {
+        let (tanks, lamps) = (&systems.fuel.tanks, &systems.annunciators);
+        let test_all = avionics.annun_mode == AnnunMode::Test && self.power.annunciators;
+        let low = |id: &str| {
+            tanks
+                .iter()
+                .position(|t| t.id == id)
+                .is_some_and(|i| i < 8 && lamps.low_fuel_tanks & (1 << i) != 0)
+        };
+        self.low_fuel_l = test_all || low("left");
+        self.low_fuel_r = test_all || low("right");
+        self.low_oil_press = test_all || lamps.low_oil_pressure;
+        self.low_volts = test_all || lamps.low_voltage;
+        // Until the aircraft models its vacuum system, the lamp follows the estimated suction.
+        self.low_vacuum = test_all
+            || match lamps.low_vacuum {
+                Some(low) => low || lamps.high_vacuum == Some(true),
+                None => self.vacuum_inhg < 3.8 || self.vacuum_inhg > 6.0,
+            };
     }
 
     /// Steps all instrument needles, capsule lags, gyro drift, and engine gauges by `dt` seconds
@@ -529,17 +664,36 @@ impl InstrumentReadings {
         autopilot_override: Option<AutopilotCommand>,
         weather_override: Option<Weather>,
     ) {
+        self.step(s, avionics, target_runway, dt, autopilot_override, weather_override, None, None);
+    }
+
+    /// [`Self::update_from_sensors`], with the engine, fuel and electrical gauges and their
+    /// annunciators reading `systems` when the aircraft has them, rather than estimates from RPM.
+    #[allow(clippy::too_many_arguments)]
+    fn step(
+        &mut self,
+        s: &SensorFrame,
+        avionics: &mut AvionicsState,
+        target_runway: &NavRunway,
+        dt: f64,
+        autopilot_override: Option<AutopilotCommand>,
+        weather_override: Option<Weather>,
+        systems: Option<&SystemsFrame>,
+        definition: Option<&SystemsDefinition>,
+    ) {
         let dt = dt.clamp(0.0, 1.0);
         let first = !self.initialized;
         let eff_dt = if first { 0.0 } else { dt };
 
-        // 1. Airspeed & Pitot-Static Altimeter + VSI capsule lag
-        let target_ias = (s.ias / KNOT).max(0.0);
+        // 1. Airspeed & Pitot-Static Altimeter + VSI capsule lag. With the aircraft's pitot and
+        // static lines, the instruments read the lines, blockages and the alternate source included.
+        let lines = systems.and_then(|f| f.pitot_static);
+        let target_ias = (lines.map_or(s.ias, |p| p.indicated_airspeed_mps) / KNOT).max(0.0);
         self.ias_knots = low_pass(self.ias_knots, target_ias, eff_dt, 0.12);
         self.tas_knots = (s.tas / KNOT).max(0.0);
         self.ground_speed_knots = (s.ground_speed / KNOT).max(0.0);
 
-        let pa_ft = s.pressure_altitude / FOOT;
+        let pa_ft = lines.map_or(s.pressure_altitude, |p| p.pressure_altitude_m) / FOOT;
         self.pressure_altitude_ft = pa_ft;
         let qnh = clamp(avionics.altimeter_qnh_hpa, 948.0, 1050.0);
         let kollsman_offset_ft = (1.0 - (STD_QNH_HPA / qnh).powf(0.190_263)) * 145_442.16;
@@ -547,7 +701,8 @@ impl InstrumentReadings {
         self.indicated_altitude_ft = low_pass(self.indicated_altitude_ft, target_alt_ft, eff_dt, 0.18);
         self.agl_ft = (s.agl / FOOT).max(0.0);
 
-        let target_fpm = clamp((s.vertical_speed / FOOT) * 60.0, -2_050.0, 2_050.0);
+        let vertical_speed = lines.map_or(s.vertical_speed, |p| p.vertical_speed_mps);
+        let target_fpm = clamp((vertical_speed / FOOT) * 60.0, -2_050.0, 2_050.0);
         self.vsi_fpm = low_pass(self.vsi_fpm, target_fpm, eff_dt, 2.8);
 
         // 2. Engine RPM, Vacuum Suction, Electrical Bus, Oil & EGT/Fuel Flow
@@ -560,64 +715,78 @@ impl InstrumentReadings {
             avionics.flight_timer_sec += dt;
         }
 
-        let target_vac =
-            if self.rpm < 400.0 { 0.0 } else { clamp(3.2 + (self.rpm - 700.0) / 1_650.0 * 1.9, 1.5, 5.4) };
+        let target_vac = match systems.and_then(|f| f.vacuum) {
+            Some(vacuum) => vacuum.suction_pa / PA_PER_INHG,
+            None if self.rpm < 400.0 => 0.0,
+            None => clamp(3.2 + (self.rpm - 700.0) / 1_650.0 * 1.9, 1.5, 5.4),
+        };
         self.vacuum_inhg = low_pass(self.vacuum_inhg, target_vac, eff_dt, 0.6);
 
-        let total_fuel_gal = (s.fuel / KG_PER_US_GAL_100LL).max(0.0);
-        let half_gal = (total_fuel_gal * 0.5).min(26.5);
-        // Slight slip-induced fuel unporting in the wing tanks
-        let slosh = clamp(s.slip * 4.5, -1.8, 1.8);
-        self.fuel_left_gal = low_pass(self.fuel_left_gal, clamp(half_gal - slosh, 0.0, 26.5), eff_dt, 1.2);
-        self.fuel_right_gal = low_pass(self.fuel_right_gal, clamp(half_gal + slosh, 0.0, 26.5), eff_dt, 1.2);
-
-        let target_gph = clamp((s.fuel_flow * 3_600.0) / KG_PER_US_GAL_100LL, 0.0, 18.0);
-        self.fuel_flow_gph = low_pass(self.fuel_flow_gph, target_gph, eff_dt, 0.35);
-
-        let mix = clamp(avionics.mixture, 0.0, 1.0);
-        // Peak EGT (~1480 °F) occurs around mixture = 0.76; rich (1.0) runs ~100 °F cooler Rich-of-Peak
-        let mix_bell = 1.0 - ((mix - 0.76) / 0.28).powi(2);
-        let target_egt = if self.rpm < 400.0 || mix < 0.05 {
-            1_000.0
-        } else {
-            clamp(1_120.0 + (self.rpm / 2_700.0) * 260.0 + mix_bell.max(0.0) * 115.0, 1_000.0, 1_580.0)
-        };
-        self.egt_fahrenheit = low_pass(self.egt_fahrenheit, target_egt, eff_dt, 1.8);
-
-        let oat_c = 15.0 - 0.001_981_2 * self.pressure_altitude_ft
+        // The outside air, not what a blocked static line says.
+        let oat_c = 15.0 - 0.001_981_2 * (s.pressure_altitude / FOOT)
             + weather_override.map_or(0.0, |w| w.temperature_delta);
         self.oat_celsius = oat_c;
         let oat_f = oat_c * 1.8 + 32.0;
-        let target_oil_t = if self.rpm < 400.0 {
-            oat_f.max(75.0)
+        if let Some(systems) = systems {
+            self.read_gauges(systems, eff_dt);
         } else {
-            clamp(145.0 + (self.rpm / 2_500.0) * 44.0 + (oat_f - 59.0) * 0.35, 75.0, 240.0)
-        };
-        self.oil_temp_fahrenheit = low_pass(self.oil_temp_fahrenheit, target_oil_t, eff_dt, 12.0);
+            let total_fuel_gal = (s.fuel / KG_PER_US_GAL_100LL).max(0.0);
+            let half_gal = (total_fuel_gal * 0.5).min(26.5);
+            // Slight slip-induced fuel unporting in the wing tanks
+            let slosh = clamp(s.slip * 4.5, -1.8, 1.8);
+            self.fuel_left_gal =
+                low_pass(self.fuel_left_gal, clamp(half_gal - slosh, 0.0, 26.5), eff_dt, 1.2);
+            self.fuel_right_gal =
+                low_pass(self.fuel_right_gal, clamp(half_gal + slosh, 0.0, 26.5), eff_dt, 1.2);
 
-        let target_oil_p = if self.rpm < 300.0 {
-            0.0
-        } else {
-            let temp_thin = ((self.oil_temp_fahrenheit - 180.0) * 0.18).clamp(-12.0, 15.0);
-            clamp(32.0 + (self.rpm / 2_400.0) * 48.0 - temp_thin, 15.0, 105.0)
-        };
-        self.oil_press_psi = low_pass(self.oil_press_psi, target_oil_p, eff_dt, 0.45);
+            let target_gph = clamp((s.fuel_flow * 3_600.0) / KG_PER_US_GAL_100LL, 0.0, 18.0);
+            self.fuel_flow_gph = low_pass(self.fuel_flow_gph, target_gph, eff_dt, 0.35);
 
-        let alt_online = avionics.master_bat && avionics.master_alt && self.rpm >= 850.0;
-        self.bus_volts = if alt_online {
-            28.1
-        } else if avionics.master_bat {
-            24.3
-        } else {
-            0.0
-        };
-        self.ammeter_amps = if alt_online {
-            3.5
-        } else if avionics.master_bat {
-            -14.0
-        } else {
-            0.0
-        };
+            let mix = clamp(avionics.mixture, 0.0, 1.0);
+            // Peak EGT (~1480 °F) occurs around mixture = 0.76; rich (1.0) runs ~100 °F cooler Rich-of-Peak
+            let mix_bell = 1.0 - ((mix - 0.76) / 0.28).powi(2);
+            let target_egt = if self.rpm < 400.0 || mix < 0.05 {
+                1_000.0
+            } else {
+                clamp(1_120.0 + (self.rpm / 2_700.0) * 260.0 + mix_bell.max(0.0) * 115.0, 1_000.0, 1_580.0)
+            };
+            self.egt_fahrenheit = low_pass(self.egt_fahrenheit, target_egt, eff_dt, 1.8);
+
+            let target_oil_t = if self.rpm < 400.0 {
+                oat_f.max(75.0)
+            } else {
+                clamp(145.0 + (self.rpm / 2_500.0) * 44.0 + (oat_f - 59.0) * 0.35, 75.0, 240.0)
+            };
+            self.oil_temp_fahrenheit = low_pass(self.oil_temp_fahrenheit, target_oil_t, eff_dt, 12.0);
+
+            let target_oil_p = if self.rpm < 300.0 {
+                0.0
+            } else {
+                let temp_thin = ((self.oil_temp_fahrenheit - 180.0) * 0.18).clamp(-12.0, 15.0);
+                clamp(32.0 + (self.rpm / 2_400.0) * 48.0 - temp_thin, 15.0, 105.0)
+            };
+            self.oil_press_psi = low_pass(self.oil_press_psi, target_oil_p, eff_dt, 0.45);
+
+            let alt_online = avionics.master_bat && avionics.master_alt && self.rpm >= 850.0;
+            self.bus_volts = if alt_online {
+                28.1
+            } else if avionics.master_bat {
+                24.3
+            } else {
+                0.0
+            };
+            self.ammeter_amps = if alt_online {
+                3.5
+            } else if avionics.master_bat {
+                -14.0
+            } else {
+                0.0
+            };
+        }
+
+        self.power = systems
+            .and_then(|systems| PanelPower::of_systems(systems, definition))
+            .unwrap_or_else(|| PanelPower::of_switches(avionics, self.bus_volts));
 
         // 3. Attitude Indicator, Directional Gyro, Turn Coordinator & Wet Compass
         let vac_factor = clamp((self.vacuum_inhg - 2.0) / 2.5, 0.0, 1.0);
@@ -635,7 +804,8 @@ impl InstrumentReadings {
         }
 
         // Electric turn coordinator rate gyro (standard rate = 3.0 deg/s)
-        let raw_turn_deg_s = if avionics.master_bat { (s.yaw_rate + 0.15 * s.roll_rate) / DEG } else { 0.0 };
+        let raw_turn_deg_s =
+            if self.power.turn_coordinator { (s.yaw_rate + 0.15 * s.roll_rate) / DEG } else { 0.0 };
         self.turn_rate_deg_per_sec =
             low_pass(self.turn_rate_deg_per_sec, clamp(raw_turn_deg_s, -6.5, 6.5), eff_dt, 0.25);
 
@@ -661,7 +831,11 @@ impl InstrumentReadings {
             CdiSource::Vloc => avionics.obs1_course_deg,
         };
         let course_err_deg = wrap_pi((self.active_bearing_deg - selected_course) * DEG) / DEG;
-        if !avionics.avionics_master || !avionics.master_bat {
+        let receiver = match avionics.cdi_source {
+            CdiSource::Gps => self.power.gps,
+            CdiSource::Vloc => self.power.nav_com,
+        };
+        if !receiver {
             self.cdi_to_from = ToFromFlag::Off;
             self.cdi_deflection_dots = 0.0;
             self.gs_deflection_dots = 0.0;
@@ -694,12 +868,16 @@ impl InstrumentReadings {
         }
         self.sensors_valid = s.valid;
 
-        let test_all = avionics.annun_mode == AnnunMode::Test && avionics.master_bat;
-        self.low_fuel_l = test_all || self.fuel_left_gal < 5.0;
-        self.low_fuel_r = test_all || self.fuel_right_gal < 5.0;
-        self.low_oil_press = test_all || self.oil_press_psi < 25.0;
-        self.low_vacuum = test_all || self.vacuum_inhg < 3.8 || self.vacuum_inhg > 6.0;
-        self.low_volts = test_all || self.bus_volts < 25.0;
+        let test_all = avionics.annun_mode == AnnunMode::Test && self.power.annunciators;
+        if let Some(systems) = systems {
+            self.read_lamps(systems, avionics);
+        } else {
+            self.low_fuel_l = test_all || self.fuel_left_gal < 5.0;
+            self.low_fuel_r = test_all || self.fuel_right_gal < 5.0;
+            self.low_oil_press = test_all || self.oil_press_psi < 25.0;
+            self.low_vacuum = test_all || self.vacuum_inhg < 3.8 || self.vacuum_inhg > 6.0;
+            self.low_volts = test_all || self.bus_volts < 25.0;
+        }
         self.stall_warning = test_all || s.stall > 0.02;
 
         self.initialized = true;

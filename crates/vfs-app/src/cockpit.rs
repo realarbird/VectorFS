@@ -6,10 +6,11 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use vfs_avionics::{CockpitAvionicsAtlas, cockpit_panel_uv_rects};
-use vfs_core::types::{Controls, SimulationSnapshot};
-use vfs_input::{Channel, Input};
+use vfs_core::systems::SystemsDefinition;
+use vfs_core::types::{AircraftDefinition, Controls, SimulationSnapshot};
+use vfs_input::{Channel, Input, MAGNETOS, magneto_named};
 use vfs_model::{
-    AircraftModelPass, BODY_TO_MODEL_DMAT3, BodyTransform, GlbAsset, Interaction, InteractionMap,
+    AircraftModelPass, BODY_TO_MODEL_DMAT3, BodyTransform, Detent, GlbAsset, Interaction, InteractionMap,
     JointValues, MODEL_TO_BODY_DMAT3, ModelController, Ray, Visibility,
 };
 use vfs_render::glam::DVec3;
@@ -143,16 +144,29 @@ enum Follow {
     /// Pushed below or above where it was pressed, it runs the value up or down at `rate` per
     /// second.
     Rocker { rate: f64 },
+    /// A knob turned through its named positions: moving right turns it clockwise, to the next.
+    Knob,
+    /// A switch or push-pull control that changes over when pressed.
+    Toggle,
 }
 
 impl Follow {
     fn of(interaction: &Interaction) -> Option<Self> {
         Some(match interaction.gesture.as_str() {
             "drag_fore_aft" => Self::ForeAft,
+            "wheel_or_drag" if !interaction.named_detents().is_empty() => Self::Knob,
+            // A vernier slides in and out like the throttle.
+            "wheel_or_drag" if interaction.motion == "translate" => Self::ForeAft,
+            // A panel knob turned about the fore-aft axis, like a dimmer, turns clockwise to the
+            // right; a wheel turned about the lateral axis, like the trim wheel, rolls with down.
+            "wheel_or_drag" if interaction.motion == "rotate" && interaction.axis[0].abs() > 0.5 => {
+                Self::Right
+            }
             "drag_vertical" | "wheel_or_drag" => Self::Down,
             "drag_horizontal" => Self::Right,
             "yoke_2d" => Self::Yoke,
             "hold_rocker" => Self::Rocker { rate: interaction.rate_per_sec? },
+            "click_toggle" => Self::Toggle,
             _ => return None,
         })
     }
@@ -160,46 +174,137 @@ impl Follow {
     /// Which way a wheel notch up moves the value: the way moving the mouse up does.
     fn wheel_sign(self) -> Option<f64> {
         match self {
-            Self::ForeAft | Self::Right => Some(1.0),
+            Self::ForeAft | Self::Right | Self::Knob => Some(1.0),
             Self::Down => Some(-1.0),
-            Self::Yoke | Self::Rocker { .. } => None,
+            Self::Yoke | Self::Rocker { .. } | Self::Toggle => None,
         }
     }
 }
 
-/// A flight control held with the left button.
+/// What the cockpit needs of the aircraft to work its systems' controls: the systems definition,
+/// which names the fuel selector's slots and the light, dimmer and breaker ids, and which breakers
+/// have tripped.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Wiring<'a> {
+    pub systems: Option<&'a SystemsDefinition>,
+    /// Tripped breakers by circuit slot. A tripped breaker sits popped out, whatever its command.
+    pub tripped: u64,
+}
+
+impl<'a> Wiring<'a> {
+    /// `aircraft`'s wiring, with the breakers `snapshot` reports tripped.
+    pub fn of(aircraft: &'a AircraftDefinition, snapshot: Option<&SimulationSnapshot>) -> Self {
+        let circuits = snapshot.and_then(|s| s.systems.as_ref()).and_then(|s| s.electrical.circuits.as_ref());
+        Self { systems: aircraft.systems.as_ref(), tripped: circuits.map_or(0, |c| c.tripped) }
+    }
+
+    /// The channel `interaction` works on this aircraft.
+    fn channel(self, interaction: &Interaction) -> Option<Channel> {
+        Channel::resolve(&interaction.channel, self.systems)
+    }
+
+    /// Whether `channel` is a breaker that has tripped.
+    fn tripped(self, channel: Channel) -> bool {
+        matches!(channel, Channel::Breaker(slot) if self.tripped.checked_shr(u32::from(slot)).is_some_and(|m| m & 1 == 1))
+    }
+}
+
+/// The channel values a knob's named positions stand for, in the interaction map's order: the
+/// magneto switch's positions, or the slots `systems` gives the fuel selector's. `None` for a
+/// control without named positions, or one the aircraft cannot set them all on.
+fn positions(
+    interaction: &Interaction,
+    channel: Channel,
+    systems: Option<&SystemsDefinition>,
+) -> Option<Vec<f64>> {
+    let names = interaction.named_detents();
+    if names.is_empty() {
+        return None;
+    }
+    names
+        .into_iter()
+        .map(|name| match channel {
+            Channel::Magnetos => {
+                let position = magneto_named(name)?;
+                MAGNETOS.iter().position(|&m| m == position).map(|index| index as f64)
+            }
+            Channel::FuelSelector => {
+                let selectors = &systems?.fuel.selectors;
+                selectors.iter().find(|s| s.id == name).map(|s| f64::from(s.slot))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// Which of `positions` `value` is at.
+fn position_of(positions: &[f64], value: f64) -> Option<usize> {
+    positions.iter().position(|&p| p == value)
+}
+
+/// A cockpit control held with the left button.
 #[derive(Clone, Debug)]
 pub struct Grip {
     interaction: Interaction,
     channel: Channel,
     follow: Follow,
-    /// The value the mouse has moved it to, before it settles into a detent.
+    /// The value the mouse has moved it to, before it settles into a detent. For a knob, how far
+    /// through its positions it is turned.
     value: f64,
+    /// A knob's positions, as channel values; empty for other controls.
+    positions: Vec<f64>,
     /// The yoke's roll, worked alongside its pitch.
     roll: f64,
     detents: Vec<f64>,
     pressed_at: (f64, f64),
     cursor: (f64, f64),
+    /// A tripped breaker being reset: held pulled while pressed, pushed in when let go.
+    resetting: bool,
 }
 
 impl Grip {
-    /// Takes hold of `interaction`'s control at window point `at`, if it is a flight control the
-    /// simulation flies.
-    pub fn take(interaction: &Interaction, input: &Input, at: (f64, f64)) -> Option<Self> {
+    /// Takes hold of `interaction`'s control at window point `at`, if the simulation flies it on
+    /// an aircraft wired as `wiring` says. A switch changes over as it is taken. A tripped breaker
+    /// that is still pushed in is pulled while held and pushed in again when let go, the fresh
+    /// close that resets it once it has cooled.
+    pub fn take(
+        interaction: &Interaction,
+        input: &mut Input,
+        at: (f64, f64),
+        wiring: Wiring,
+    ) -> Option<Self> {
         let follow = Follow::of(interaction)?;
         let channel = match follow {
             Follow::Yoke => Channel::Elevator,
-            _ => Channel::named(&interaction.channel)?,
+            _ => wiring.channel(interaction)?,
+        };
+        let now = channel.of(&input.controls)?;
+        let positions = if follow == Follow::Knob {
+            positions(interaction, channel, wiring.systems)?
+        } else {
+            Vec::new()
+        };
+        let resetting = follow == Follow::Toggle && wiring.tripped(channel) && now >= 0.5;
+        let value = match follow {
+            Follow::Knob => position_of(&positions, now).unwrap_or(0) as f64,
+            Follow::Toggle => {
+                let next = if resetting { 0.0 } else { 1.0 - now };
+                input.hold(channel, next);
+                next
+            }
+            _ => input.held(channel),
         };
         Some(Self {
             interaction: interaction.clone(),
             channel,
             follow,
-            value: input.held(channel),
+            value,
+            positions,
             roll: input.held(Channel::Aileron),
             detents: interaction.numeric_detents(),
             pressed_at: at,
             cursor: at,
+            resetting,
         })
     }
 
@@ -212,13 +317,20 @@ impl Grip {
     pub fn drag(&mut self, to: (f64, f64), height: f64, fine: bool, input: &mut Input) {
         let (dx, dy) = (to.0 - self.cursor.0, to.1 - self.cursor.1);
         self.cursor = to;
+        let scale = 1.0 / (FULL_DRAG * height.max(1.0)) * if fine { FINE } else { 1.0 };
+        if self.follow == Follow::Knob {
+            let last = self.positions.len().saturating_sub(1) as f64;
+            self.value = (self.value + dx * last * scale).clamp(0.0, last);
+            input.hold(self.channel, self.positions[self.value.round() as usize]);
+            return;
+        }
         let (low, high) = self.channel.range();
-        let per_pixel = (high - low) / (FULL_DRAG * height.max(1.0)) * if fine { FINE } else { 1.0 };
+        let per_pixel = (high - low) * scale;
         let moved = match self.follow {
             Follow::ForeAft => -dy,
             Follow::Down | Follow::Yoke => dy,
             Follow::Right => dx,
-            Follow::Rocker { .. } => return,
+            Follow::Rocker { .. } | Follow::Knob | Follow::Toggle => return,
         };
         self.value = (self.value + moved * per_pixel).clamp(low, high);
         input.hold(self.channel, settle(self.value, &self.detents));
@@ -239,8 +351,12 @@ impl Grip {
         }
     }
 
-    /// Lets go: the yoke, pedals and brakes spring back, the rest stay where they were left.
+    /// Lets go: the yoke, pedals, brakes and the key held at START spring back, the rest stay where
+    /// they were left.
     pub fn release(self, input: &mut Input) {
+        if self.resetting {
+            input.hold(self.channel, 1.0);
+        }
         input.let_go(self.channel);
         if self.follow == Follow::Yoke {
             input.let_go(Channel::Aileron);
@@ -253,18 +369,31 @@ fn settle(value: f64, detents: &[f64]) -> f64 {
     detents.iter().copied().min_by(|a, b| (a - value).abs().total_cmp(&(b - value).abs())).unwrap_or(value)
 }
 
-/// Turns `interaction`'s control by `notches` of the mouse wheel, positive up, finer with `fine`.
-/// Only controls that stay where they are left turn; a lever with detents moves to the next one.
-pub fn scroll(interaction: &Interaction, notches: f64, fine: bool, input: &mut Input) {
-    let (Some(sign), Some(channel)) =
-        (Follow::of(interaction).and_then(Follow::wheel_sign), Channel::named(&interaction.channel))
-    else {
+/// Turns `interaction`'s control by `notches` of the mouse wheel, positive up, finer with `fine`,
+/// on an aircraft wired as `wiring` says. Only controls that stay where they are left turn; a lever
+/// with detents or a knob moves to the next one, but never into a position it springs back from.
+pub fn scroll(interaction: &Interaction, notches: f64, fine: bool, input: &mut Input, wiring: Wiring) {
+    let (Some(follow), Some(channel)) = (Follow::of(interaction), wiring.channel(interaction)) else {
         return;
     };
+    let Some(sign) = follow.wheel_sign() else { return };
     if !channel.persists() || notches == 0.0 || !notches.is_finite() {
         return;
     }
-    let now = input.held(channel);
+    let Some(now) = channel.of(&input.controls) else { return };
+    if follow == Follow::Knob {
+        let Some(positions) = positions(interaction, channel, wiring.systems) else { return };
+        let springs = |index: usize| match &interaction.spring_from {
+            Some(Detent::Named(name)) => interaction.named_detents().get(index) == Some(&name.as_str()),
+            _ => false,
+        };
+        let Some(at) = position_of(&positions, now) else { return };
+        let next = if notches > 0.0 { at.checked_add(1) } else { at.checked_sub(1) };
+        if let Some(next) = next.filter(|&next| next < positions.len() && !springs(next)) {
+            input.hold(channel, positions[next]);
+        }
+        return;
+    }
     let up = notches * sign > 0.0;
     let detents = interaction.numeric_detents();
     let next = if detents.is_empty() {
@@ -283,18 +412,49 @@ pub fn scroll(interaction: &Interaction, notches: f64, fine: bool, input: &mut I
     input.hold(channel, next);
 }
 
-/// What the tooltip says about a control set to `controls`: its name and, for a lever, wheel or
-/// brake, where it is. Flaps read in degrees of `flap_limit_rad` deflection.
-pub fn describe(interaction: &Interaction, controls: &Controls, flap_limit_rad: f64) -> String {
-    let Some(channel) = Channel::named(&interaction.channel) else { return interaction.label.clone() };
-    let value = channel.of(controls);
+/// What the tooltip says about a control set to `controls` on an aircraft wired as `wiring` says:
+/// its name and, for a lever, wheel, brake, knob or switch, where it is. Flaps read in degrees of
+/// their `flaps_rad` full deflection.
+pub fn describe(interaction: &Interaction, controls: &Controls, flaps_rad: f64, wiring: Wiring) -> String {
+    let label = &interaction.label;
+    let Some((channel, value)) =
+        wiring.channel(interaction).and_then(|channel| Some((channel, channel.of(controls)?)))
+    else {
+        return label.clone();
+    };
+    let on = value >= 0.5;
+    let named = || {
+        let positions = positions(interaction, channel, wiring.systems)?;
+        let name = interaction.named_detents()[position_of(&positions, value)?];
+        let mut letters = name.chars();
+        letters.next().map(|first| first.to_uppercase().chain(letters).collect::<String>())
+    };
     match channel {
         Channel::Throttle | Channel::BrakeLeft | Channel::BrakeRight => {
-            format!("{}: {:.0}%", interaction.label, value * 100.0)
+            format!("{label}: {:.0}%", value * 100.0)
         }
-        Channel::Trim => format!("{}: {:+.0}%", interaction.label, value * 100.0),
-        Channel::Flaps => format!("{}: {:.0}°", interaction.label, (value * flap_limit_rad).to_degrees()),
-        Channel::Elevator | Channel::Aileron | Channel::Rudder => interaction.label.clone(),
+        Channel::Trim => format!("{label}: {:+.0}%", value * 100.0),
+        Channel::Flaps => format!("{label}: {:.0}°", (value * flaps_rad).to_degrees()),
+        Channel::Elevator | Channel::Aileron | Channel::Rudder => label.clone(),
+        Channel::Mixture if value <= 0.0 => format!("{label}: idle cut-off"),
+        Channel::Mixture if value >= 1.0 => format!("{label}: full rich"),
+        Channel::Mixture => format!("{label}: {:.0}%", value * 100.0),
+        Channel::Magnetos | Channel::FuelSelector => {
+            named().map_or(label.clone(), |name| format!("{label}: {name}"))
+        }
+        Channel::FuelValve => format!("{label}: {}", if on { "open" } else { "shut" }),
+        Channel::FuelPump
+        | Channel::MasterBattery
+        | Channel::MasterAlternator
+        | Channel::AvionicsMaster
+        | Channel::PitotHeat
+        | Channel::LightSwitch(_) => format!("{label}: {}", if on { "on" } else { "off" }),
+        Channel::ParkingBrake => format!("{label}: {}", if on { "set" } else { "released" }),
+        Channel::AlternateStatic => format!("{label}: {}", if on { "open" } else { "closed" }),
+        Channel::Dimmer(_) if value <= 0.0 => format!("{label}: off"),
+        Channel::Dimmer(_) => format!("{label}: {:.0}%", value * 100.0),
+        Channel::Breaker(_) if wiring.tripped(channel) => format!("{label}: tripped"),
+        Channel::Breaker(_) => format!("{label}: {}", if on { "in" } else { "pulled" }),
     }
 }
 
@@ -326,21 +486,26 @@ impl Cockpit {
         Ok(Some((Self { asset, controller, atlas, map, posed: JointValues::default() }, pass)))
     }
 
-    /// Poses the cockpit with the exterior and, while it is shown, steps and redraws its
-    /// instruments.
+    /// Poses the cockpit with the exterior and `aircraft`'s controls and, while it is shown, steps
+    /// and redraws its instruments.
     pub fn update(
         &mut self,
         gpu: &Gpu,
         snapshot: &SimulationSnapshot,
+        aircraft: &AircraftDefinition,
         joints: &JointValues,
         dt: f64,
         shown: bool,
     ) {
         self.controller.set_pose(BodyTransform::from_snapshot(snapshot));
-        self.posed = posed(&self.map, joints, &snapshot.controls);
+        let controls = crate::flight::canonical(snapshot.controls, aircraft);
+        self.posed = posed(&self.map, joints, &controls, Wiring::of(aircraft, Some(snapshot)));
         self.controller.set_joints(self.posed.clone());
         self.controller.set_visibility(cockpit_visibility(shown));
-        if shown && let Err(error) = self.atlas.update_and_render(gpu, Some(snapshot), dt) {
+        if shown
+            && let Err(error) =
+                self.atlas.update_and_render(gpu, Some(snapshot), aircraft.systems.as_ref(), dt)
+        {
             log::error!("cockpit instruments did not draw: {error:#}");
         }
     }
@@ -361,16 +526,34 @@ impl Cockpit {
     }
 }
 
-/// `joints` with every lever, wheel and pedal moved to where `controls` puts it.
-fn posed(map: &InteractionMap, joints: &JointValues, controls: &Controls) -> JointValues {
+/// `joints` with every lever, wheel, pedal, knob and switch moved to where `controls` puts it on
+/// an aircraft wired as `wiring` says. A knob is posed at the named position its value stands for,
+/// and a tripped breaker popped out.
+fn posed(map: &InteractionMap, joints: &JointValues, controls: &Controls, wiring: Wiring) -> JointValues {
+    let knobs: Vec<(&str, Vec<f64>)> = map
+        .nodes
+        .values()
+        .filter_map(|interaction| {
+            let channel = wiring.channel(interaction)?;
+            Some((interaction.channel.as_str(), positions(interaction, channel, wiring.systems)?))
+        })
+        .collect();
     let mut posed = joints.clone();
-    map.pose(&mut posed, |channel| Channel::named(channel).map(|channel| channel.of(controls)));
+    map.pose(&mut posed, |name| {
+        let channel = Channel::resolve(name, wiring.systems)?;
+        let value = if wiring.tripped(channel) { 0.0 } else { channel.of(controls)? };
+        match knobs.iter().find(|(knob, _)| *knob == name) {
+            Some((_, positions)) => position_of(positions, value).map(|index| index as f64),
+            None => Some(value),
+        }
+    });
     posed
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use vfs_core::systems::MagnetoPosition;
 
     #[test]
     fn the_view_and_its_rays_turn_with_the_look() {
@@ -414,7 +597,7 @@ mod tests {
         let asset = GlbAsset::load_from_path(&path).unwrap();
         let (map, size) = (InteractionMap::trainer180(), (1600.0, 900.0));
         let full = Controls { throttle: 1.0, ..Controls::default() };
-        let joints = posed(&map, &JointValues::default(), &full);
+        let joints = posed(&map, &JointValues::default(), &full, Wiring::default());
         let look = Look { yaw: 0.12, pitch: -0.4 };
         let pixel = look.pixel(THROTTLE_KNOB, size).unwrap();
         let (_, control) =
@@ -422,7 +605,7 @@ mod tests {
         assert_eq!(control.channel, "controls.throttle", "{pixel:?} is on {}", control.label);
 
         // Pulled to idle, the plunger slides 75 mm aft, and the knob is picked where it went.
-        let idle = posed(&map, &JointValues::default(), &Controls::default());
+        let idle = posed(&map, &JointValues::default(), &Controls::default(), Wiring::default());
         let node = asset.nodes.iter().position(|node| node.name == "plunger_throttle").unwrap();
         let at = |joints: &JointValues| asset.evaluate_node_matrices(joints)[node].w_axis.truncate();
         let moved = at(&joints) - at(&idle);
@@ -443,7 +626,8 @@ mod tests {
         let mut input = Input::default();
         input.set_base(Controls { throttle: 0.5, ..Controls::default() });
 
-        let mut throttle = Grip::take(&control("plunger_throttle"), &input, (800.0, 450.0)).unwrap();
+        let mut throttle =
+            Grip::take(&control("plunger_throttle"), &mut input, (800.0, 450.0), Wiring::default()).unwrap();
         throttle.drag((800.0, 450.0 - full * 0.25), height, false, &mut input);
         assert!((input.held(Channel::Throttle) - 0.75).abs() < 1e-9, "moving up pushes it in");
         throttle.drag((800.0, 450.0), height, true, &mut input);
@@ -451,7 +635,8 @@ mod tests {
         throttle.release(&mut input);
         assert!((input.poll(0.0, None).throttle - 0.7).abs() < 1e-9, "and it stays");
 
-        let mut flaps = Grip::take(&control("lever_flaps"), &input, (0.0, 0.0)).unwrap();
+        let mut flaps =
+            Grip::take(&control("lever_flaps"), &mut input, (0.0, 0.0), Wiring::default()).unwrap();
         flaps.drag((0.0, full * 0.2), height, false, &mut input);
         assert_eq!(input.held(Channel::Flaps), 1.0 / 3.0, "a fifth of the way down catches the first gate");
         flaps.drag((0.0, full * 0.6), height, false, &mut input);
@@ -459,13 +644,14 @@ mod tests {
         flaps.drag((0.0, full * 0.7), height, false, &mut input);
         assert_eq!(input.held(Channel::Flaps), 1.0);
 
-        let mut brake = Grip::take(&control("pedal_brake_left"), &input, (0.0, 0.0)).unwrap();
+        let mut brake =
+            Grip::take(&control("pedal_brake_left"), &mut input, (0.0, 0.0), Wiring::default()).unwrap();
         brake.drag((0.0, 2.0 * full), height, false, &mut input);
         assert_eq!(input.poll(0.0, None).brake_left, 1.0);
         brake.release(&mut input);
         assert_eq!(input.poll(0.0, None).brake_left, 0.0, "toe brakes spring back");
 
-        let mut yoke = Grip::take(&control("yoke"), &input, (0.0, 0.0)).unwrap();
+        let mut yoke = Grip::take(&control("yoke"), &mut input, (0.0, 0.0), Wiring::default()).unwrap();
         yoke.drag((full * 0.25, full * 0.1), height, false, &mut input);
         let c = input.poll(0.0, None);
         assert!(
@@ -476,7 +662,8 @@ mod tests {
         let c = input.poll(0.0, None);
         assert_eq!((c.aileron, c.elevator), (0.0, 0.0), "the yoke recentres");
 
-        let mut rocker = Grip::take(&control("sw_yoke_trim_left"), &input, (0.0, 100.0)).unwrap();
+        let mut rocker =
+            Grip::take(&control("sw_yoke_trim_left"), &mut input, (0.0, 100.0), Wiring::default()).unwrap();
         rocker.tick(1.0, &mut input);
         assert_eq!(input.held(Channel::Trim), 0.0, "pressed but not pushed");
         rocker.drag((0.0, 120.0), height, false, &mut input);
@@ -485,46 +672,225 @@ mod tests {
         rocker.release(&mut input);
         assert!((input.held(Channel::Trim) - 0.09).abs() < 1e-9);
 
-        assert!(Grip::take(&control("switch_ignition_key"), &input, (0.0, 0.0)).is_none(), "not flown yet");
-        assert!(Grip::take(&control("pedal_copilot_left"), &input, (0.0, 0.0)).is_none(), "a follower");
+        let key = Grip::take(&control("switch_ignition_key"), &mut input, (0.0, 0.0), Wiring::default());
+        assert!(key.is_none(), "an aircraft without systems has no key to turn");
+        assert!(
+            Grip::take(&control("pedal_copilot_left"), &mut input, (0.0, 0.0), Wiring::default()).is_none(),
+            "a follower"
+        );
     }
 
     #[test]
     fn the_wheel_steps_levers_through_their_detents_and_wheels_by_their_step() {
         let mut input = Input::default();
         let flaps = control("lever_flaps");
-        scroll(&flaps, -1.0, false, &mut input);
+        scroll(&flaps, -1.0, false, &mut input, Wiring::default());
         assert_eq!(input.held(Channel::Flaps), 1.0 / 3.0, "a notch down lowers them a gate");
-        scroll(&flaps, -1.0, false, &mut input);
-        scroll(&flaps, -1.0, false, &mut input);
+        scroll(&flaps, -1.0, false, &mut input, Wiring::default());
+        scroll(&flaps, -1.0, false, &mut input, Wiring::default());
         assert_eq!(input.held(Channel::Flaps), 1.0);
-        scroll(&flaps, 2.0, false, &mut input);
+        scroll(&flaps, 2.0, false, &mut input, Wiring::default());
         assert_eq!(input.held(Channel::Flaps), 1.0 / 3.0, "one gate per scroll event");
 
         let trim = control("wheel_elevator_trim");
-        scroll(&trim, -3.0, false, &mut input);
+        scroll(&trim, -3.0, false, &mut input, Wiring::default());
         assert!((input.held(Channel::Trim) - 0.06).abs() < 1e-9, "rolling the wheel back trims nose up");
-        scroll(&trim, 1.0, true, &mut input);
+        scroll(&trim, 1.0, true, &mut input, Wiring::default());
         assert!((input.held(Channel::Trim) - 0.055).abs() < 1e-9, "Shift uses the fine step");
-        scroll(&control("plunger_throttle"), 5.0, false, &mut input);
+        scroll(&control("plunger_throttle"), 5.0, false, &mut input, Wiring::default());
         assert!((input.held(Channel::Throttle) - 0.1).abs() < 1e-9);
 
-        scroll(&control("pedal_brake_left"), -5.0, false, &mut input);
+        scroll(&control("pedal_brake_left"), -5.0, false, &mut input, Wiring::default());
         assert_eq!(input.poll(0.0, None).brake_left, 0.0, "springing controls do not scroll");
     }
 
     #[test]
-    fn the_tooltip_says_where_levers_are() {
-        let controls = Controls { throttle: 0.64, trim: -0.12, flaps: 1.0 / 3.0, ..Controls::default() };
-        let limit = 30_f64.to_radians();
-        assert_eq!(describe(&control("plunger_throttle"), &controls, limit), "Throttle control: 64%");
-        assert_eq!(describe(&control("wheel_elevator_trim"), &controls, limit), "Elevator trim wheel: -12%");
-        assert_eq!(describe(&control("lever_flaps"), &controls, limit), "Wing flap selector lever: 10°");
-        assert_eq!(describe(&control("yoke"), &controls, limit), control("yoke").label);
+    fn the_tooltip_says_where_levers_knobs_and_switches_are() {
+        let mut aircraft = vfs_sim::aircraft::trainer_with_systems();
+        aircraft.limits.flaps = 30_f64.to_radians();
+        let mut controls = Controls { throttle: 0.64, trim: -0.12, flaps: 1.0 / 3.0, ..Controls::default() };
+        let say = |name: &str, controls: &Controls| {
+            describe(&control(name), controls, aircraft.limits.flaps, Wiring::of(&aircraft, None))
+        };
+        assert_eq!(say("plunger_throttle", &controls), "Throttle control: 64%");
+        assert_eq!(say("wheel_elevator_trim", &controls), "Elevator trim wheel: -12%");
+        assert_eq!(say("lever_flaps", &controls), "Wing flap selector lever: 10°");
+        assert_eq!(say("yoke", &controls), control("yoke").label);
+        let key = control("switch_ignition_key").label;
+        assert_eq!(say("switch_ignition_key", &controls), key, "no systems, no position");
+
+        let mut systems = aircraft.systems.as_ref().unwrap().running_controls;
+        controls.systems = Some(systems);
+        assert_eq!(say("switch_ignition_key", &controls), format!("{key}: Both"));
+        assert_eq!(say("selector_fuel_tank", &controls), "Fuel tank selector valve: Both");
+        assert_eq!(say("pull_fuel_shutoff", &controls), "Firewall fuel shutoff valve: open");
+        assert_eq!(say("rocker_master_bat", &controls), "Master battery switch: on");
+        assert_eq!(say("rocker_fuel_pump", &controls), "Auxiliary electric fuel pump: off");
+        assert_eq!(say("plunger_mixture", &controls), "Mixture vernier control: full rich");
+        systems.engine.mixture = 0.0;
+        systems.fuel.shutoff = true;
+        systems.fuel.selector = 3;
+        controls.systems = Some(systems);
+        assert_eq!(say("plunger_mixture", &controls), "Mixture vernier control: idle cut-off");
+        assert_eq!(say("pull_fuel_shutoff", &controls), "Firewall fuel shutoff valve: shut");
         assert_eq!(
-            describe(&control("switch_ignition_key"), &controls, limit),
-            control("switch_ignition_key").label
+            say("selector_fuel_tank", &controls),
+            control("selector_fuel_tank").label,
+            "OFF is not a position on this selector"
         );
+    }
+
+    #[test]
+    fn the_key_selector_and_switches_set_the_engine_s_controls_and_pose_its_parts() {
+        let aircraft = vfs_sim::aircraft::trainer_with_systems();
+        let wiring = Wiring::of(&aircraft, None);
+        let (height, map) = (900.0, InteractionMap::trainer180());
+        let step = FULL_DRAG * height / 4.0;
+        let mut input = Input::default();
+        input.set_base(Controls {
+            systems: Some(wiring.systems.unwrap().running_controls),
+            ..Controls::default()
+        });
+        let at = |input: &Input| input.controls.systems.unwrap();
+
+        // Turned right from BOTH the key reaches START, cranks while held and springs back.
+        let mut key = Grip::take(&control("switch_ignition_key"), &mut input, (0.0, 0.0), wiring).unwrap();
+        key.drag((step * 0.6, 0.0), height, false, &mut input);
+        assert_eq!(at(&input).engine.magnetos, MagnetoPosition::Start);
+        key.release(&mut input);
+        assert_eq!(at(&input).engine.magnetos, MagnetoPosition::Both);
+        let mut key = Grip::take(&control("switch_ignition_key"), &mut input, (0.0, 0.0), wiring).unwrap();
+        key.drag((-step * 3.0, 0.0), height, false, &mut input);
+        key.release(&mut input);
+        assert_eq!(at(&input).engine.magnetos, MagnetoPosition::Off);
+        for _ in 0..6 {
+            scroll(&control("switch_ignition_key"), 1.0, false, &mut input, wiring);
+        }
+        assert_eq!(at(&input).engine.magnetos, MagnetoPosition::Both, "the wheel never parks it at START");
+
+        // The selector reads left, both, right; the aircraft says which slot each is.
+        let selector = control("selector_fuel_tank");
+        scroll(&selector, 1.0, false, &mut input, wiring);
+        scroll(&selector, 1.0, false, &mut input, wiring);
+        assert_eq!(at(&input).fuel.selector, 2, "right");
+        let mut turned = Grip::take(&selector, &mut input, (0.0, 0.0), wiring).unwrap();
+        turned.drag((-step * 4.0, 0.0), height, false, &mut input);
+        turned.release(&mut input);
+        assert_eq!(at(&input).fuel.selector, 1, "left");
+
+        // Pressing a switch or the shutoff changes it over.
+        Grip::take(&control("pull_fuel_shutoff"), &mut input, (0.0, 0.0), wiring)
+            .unwrap()
+            .release(&mut input);
+        Grip::take(&control("rocker_master_bat"), &mut input, (0.0, 0.0), wiring)
+            .unwrap()
+            .release(&mut input);
+        Grip::take(&control("rocker_fuel_pump"), &mut input, (0.0, 0.0), wiring).unwrap().release(&mut input);
+        let s = at(&input);
+        assert!(s.fuel.shutoff && !s.electrical.master_battery && s.fuel.auxiliary_pump, "{s:?}");
+        Grip::take(&control("pull_alt_static"), &mut input, (0.0, 0.0), wiring).unwrap().release(&mut input);
+        assert!(at(&input).alternate_static, "pulled open");
+        let disconnect = Grip::take(&control("btn_yoke_ap_disc"), &mut input, (0.0, 0.0), wiring);
+        assert!(disconnect.is_none(), "autopilot controls are not worked from the cockpit yet");
+
+        // The mixture slides like the throttle: up pushes it in, the wheel moves it by its step.
+        let mut mixture = Grip::take(&control("plunger_mixture"), &mut input, (0.0, 0.0), wiring).unwrap();
+        mixture.drag((0.0, FULL_DRAG * height / 2.0), height, false, &mut input);
+        mixture.release(&mut input);
+        assert!((at(&input).engine.mixture - 0.5).abs() < 1e-9, "pulled halfway out");
+        scroll(&control("plunger_mixture"), 2.0, false, &mut input, wiring);
+        assert!((at(&input).engine.mixture - 0.55).abs() < 1e-9);
+
+        // Each part is drawn where its control is.
+        let joints = posed(&map, &JointValues::default(), &input.poll(0.0, None), wiring);
+        let amount = |name: &str| joints.part(name).unwrap().amount;
+        assert!((amount("switch_ignition_key") - std::f32::consts::FRAC_PI_2).abs() < 1e-6, "BOTH");
+        assert!((amount("selector_fuel_tank") + std::f32::consts::FRAC_PI_2).abs() < 1e-6, "LEFT");
+        assert!((amount("pull_fuel_shutoff") - 0.04).abs() < 1e-6, "pulled out");
+        assert!(amount("rocker_master_bat") < 0.0 && amount("rocker_fuel_pump") > 0.0);
+        assert!((amount("plunger_mixture") + 0.075 * 0.45).abs() < 1e-6);
+        let plain = posed(&map, &JointValues::default(), &Controls::default(), Wiring::default());
+        assert_eq!(plain.part("switch_ignition_key"), None, "no systems, no pose");
+    }
+
+    #[test]
+    fn lights_dimmers_breakers_heat_and_the_parking_brake_work_by_the_aircraft_s_ids() {
+        let aircraft = vfs_sim::aircraft::trainer_with_systems();
+        let wiring = Wiring::of(&aircraft, None);
+        let definition = wiring.systems.unwrap();
+        let slot = |id: &str| definition.electrical.circuits.iter().find(|c| c.id == id).unwrap().slot;
+        let (height, map) = (900.0, InteractionMap::trainer180());
+        let mut input = Input::default();
+        input.set_base(Controls { systems: Some(definition.running_controls), ..Controls::default() });
+        let at = |input: &Input| input.controls.systems.unwrap();
+        let click = |name: &str, input: &mut Input, wiring: Wiring| {
+            Grip::take(&control(name), input, (0.0, 0.0), wiring).expect(name).release(input);
+        };
+
+        // The map's ids resolve through the aircraft's own lighting and circuits.
+        let resolved = |name: &str| wiring.channel(&control(name));
+        assert_eq!(resolved("rocker_light_landing"), Some(Channel::LightSwitch(1)));
+        assert_eq!(resolved("knob_dimmer_radios"), Some(Channel::Dimmer(2)));
+        assert_eq!(resolved("cb_flaps"), Some(Channel::Breaker(slot("flaps"))));
+        assert_eq!(Wiring::default().channel(&control("cb_flaps")), None, "no systems, no breakers");
+
+        for name in [
+            "rocker_light_beacon",
+            "rocker_light_nav",
+            "handle_parking_brake",
+            "rocker_pitot_heat",
+            "cb_flaps",
+        ] {
+            click(name, &mut input, wiring);
+        }
+        let s = at(&input);
+        assert_eq!(s.lights.switches_on, 1 << 0 | 1 << 3, "beacon and nav");
+        assert!(s.parking_brake && s.electrical.pitot_heat);
+        assert_eq!(s.electrical.breakers_closed & 1 << slot("flaps"), 0, "the flap breaker pulled");
+
+        // A dimmer turns clockwise to the right and brightens a step per wheel notch up.
+        let mut panel = Grip::take(&control("knob_dimmer_panel"), &mut input, (0.0, 0.0), wiring).unwrap();
+        panel.drag((FULL_DRAG * height * 0.4, 0.0), height, false, &mut input);
+        panel.release(&mut input);
+        assert!((at(&input).lights.dimmers[0] - 0.4).abs() < 1e-9);
+        scroll(&control("knob_dimmer_radios"), 1.0, false, &mut input, wiring);
+        assert!((at(&input).lights.dimmers[2] - 0.8).abs() < 1e-9, "0.75 and a 0.05 step");
+
+        // A tripped breaker still pushed in is pulled while pressed and pushed back in on release:
+        // the fresh close that resets it.
+        let avionics = slot("avionics");
+        let tripped = Wiring { tripped: 1 << avionics, ..wiring };
+        let reset = Grip::take(&control("cb_avionics_bus"), &mut input, (0.0, 0.0), tripped).unwrap();
+        assert_eq!(at(&input).electrical.breakers_closed & 1 << avionics, 0, "pulled while held");
+        reset.release(&mut input);
+        assert_ne!(at(&input).electrical.breakers_closed & 1 << avionics, 0, "pushed in on release");
+
+        // Tooltips, and the parts drawn where their controls are: a tripped breaker pops out.
+        let controls = input.poll(0.0, None);
+        let say = |name: &str, wiring: Wiring| describe(&control(name), &controls, 0.5, wiring);
+        assert_eq!(say("cb_avionics_bus", tripped), format!("{}: tripped", control("cb_avionics_bus").label));
+        assert_eq!(say("cb_avionics_bus", wiring), format!("{}: in", control("cb_avionics_bus").label));
+        assert_eq!(say("cb_flaps", wiring), format!("{}: pulled", control("cb_flaps").label));
+        assert_eq!(say("handle_parking_brake", wiring), "Parking brake handle: set");
+        assert_eq!(say("knob_dimmer_panel", wiring), format!("{}: 40%", control("knob_dimmer_panel").label));
+        assert_eq!(
+            say("knob_dimmer_glareshield", wiring),
+            format!("{}: off", control("knob_dimmer_glareshield").label)
+        );
+        assert_eq!(
+            say("rocker_light_beacon", wiring),
+            format!("{}: on", control("rocker_light_beacon").label)
+        );
+        let joints = posed(&map, &JointValues::default(), &controls, tripped);
+        let amount = |name: &str| joints.part(name).unwrap().amount;
+        assert!((amount("cb_avionics_bus") - 0.007).abs() < 1e-6, "popped out");
+        assert!(
+            (amount("cb_flaps") - 0.007).abs() < 1e-6 && amount("cb_xpdr").abs() < 1e-6,
+            "pulled, and in"
+        );
+        assert!((amount("handle_parking_brake") - 0.045).abs() < 1e-6, "pulled out to set");
+        assert!(amount("rocker_light_beacon") > 0.0 && amount("rocker_light_landing") < 0.0);
+        assert!((amount("knob_dimmer_panel") - 0.4 * 4.712_389).abs() < 1e-5);
     }
 
     #[test]

@@ -400,6 +400,50 @@ impl DevOverlay {
                 row("Angle of attack, sideslip", format!("{:+.1}°, {:+.1}°", s.alpha / DEG, s.beta / DEG));
                 row("Load factor", format!("{:.2} g", s.load_factor));
                 row("Engine", format!("{:.0} rpm", s.rpm));
+                if let Some(systems) = &view.snapshot.systems {
+                    let (e, power) = (&systems.engine, &systems.electrical);
+                    let state = if e.starter_engaged {
+                        "cranking"
+                    } else if e.combusting {
+                        "running"
+                    } else {
+                        "stopped"
+                    };
+                    row(
+                        "Engine state",
+                        format!(
+                            "{state}, {:?}, mixture {:.0}%",
+                            systems.controls.engine.magnetos,
+                            systems.controls.engine.mixture * 100.0
+                        ),
+                    );
+                    row(
+                        "Oil, EGT",
+                        format!(
+                            "{:.0} kPa {:.0} °C, {:.0} °C",
+                            e.oil_pressure_pa / 1000.0,
+                            e.oil_temperature_k - 273.15,
+                            e.egt_k - 273.15
+                        ),
+                    );
+                    row(
+                        "Main bus",
+                        format!(
+                            "{:.1} V, battery {:+.1} A, alternator {}",
+                            power.main_bus_v,
+                            power.battery_current_a,
+                            if power.alternator_online { "online" } else { "offline" }
+                        ),
+                    );
+                    let tanks: Vec<String> = systems
+                        .fuel
+                        .tanks
+                        .iter()
+                        .map(|t| format!("{} {:.1} kg", t.id, t.quantity_kg))
+                        .collect();
+                    let starved = if systems.fuel.starved { ", starved" } else { "" };
+                    row("Tanks", format!("{}{starved}", tanks.join(", ")));
+                }
                 row("Fuel", format!("{:.1} kg, {:.1} kg/h", s.fuel, s.fuel_flow * 3600.0));
                 row("Throttle, flaps", format!("{:.0}%, {:.0}°", c.throttle * 100.0, c.flaps * 30.0));
                 row(

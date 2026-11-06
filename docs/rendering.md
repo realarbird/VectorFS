@@ -56,9 +56,24 @@ F1 moves the camera to the left seat's design eye point, model `(0.02, 0.56, -0.
 
 - The cockpit model, `trainer180_cockpit.glb` from `assets-src`, is a second model pass, posed and articulated with the exterior and drawn only from inside. Its instrument faces sample the live `vfs-avionics` atlas, which is stepped and redrawn only while the cockpit is shown.
 - From inside, the exterior's own cabin parts and its fuselage skin are hidden (`ModelController::set_visibility`). The skin is double-sided with no openings at the side windows. Neither model's glass is drawn: the G-buffer has no transparency yet, so glass there would be opaque.
-- The control under the pointer is named beside it by `vfs_ui::Tooltip`, picked with `InteractionMap::pick` on the posed cockpit, with the throttle, brakes and trim in percent and the flaps in degrees.
+- The control under the pointer is named beside it by `vfs_ui::Tooltip`, picked with `InteractionMap::pick` on the posed cockpit, with the throttle, brakes and trim in percent, the flaps in degrees, and where the mixture, key, fuel selector, fuel shutoff and switches are set.
 - The flight controls work with the left button, as their `gesture` in the interaction map says. Moving up pushes the throttle and rudder pedals forward. Moving down lowers the flap lever into its 0, 10 and 30° gates, presses a toe brake, or rolls the trim wheel's top back for nose up. The yoke rolls with right and pulls with down. Held above or below where it was pressed, the yoke's trim switch runs the trim at its rate. Shift moves a drag a fifth as far. The mouse wheel steps the throttle and trim by their `step` (`fine_step` with Shift), and the flaps a gate at a time. The yoke, pedals and brakes spring back when let go; the throttle, trim and flaps stay (`vfs_input::Input::hold`).
-- Levers, wheels and pedals are drawn where the simulation's controls put them, moved across their `travel` by `InteractionMap::pose`. Engine, electrical, fuel, light, radio and autopilot controls are named but do nothing until the simulation has those systems.
+- The trainer flies with its Stage A systems (`trainer_with_systems`), and its engine, fuel and electrical controls work the same way:
+  - The magneto key and the fuel selector turn through their named detents as the mouse moves right, or a notch per wheel step. The key's START cranks while it is held and springs back to BOTH when let go or when the window loses focus, and the wheel never leaves it at START. The fuel selector's left, both and right map to the slots the aircraft defines for those names.
+  - The mixture vernier slides like the throttle.
+  - The firewall fuel shutoff, the aux fuel pump and the battery, alternator and avionics masters change over on a click.
+  - The interaction map's `fuel.shutoff` is true when the valve is pushed in and open, the opposite of the simulator's `shutoff`. `vfs_input::Channel::FuelValve` flips it in that one place.
+- With Stage B, the parking brake handle, pitot heat, light switches, dimmers and circuit breakers work too, bound by the ids the aircraft's systems give its switches, dimmers and circuits (`vfs_input::Channel::resolve`):
+  - Switches, the parking brake and breakers change over on a click. A dimmer turns clockwise as the mouse moves right, or a `step` per wheel notch.
+  - A tripped breaker is drawn popped out and its tooltip says so. Clicking one that is still pushed in pulls it while held and pushes it in on release, the fresh close that resets it once cooled.
+  - Cold and dark starts with the parking brake set.
+- Controls a replay hands back without systems commands take the running ones the simulator flew (`flight::canonical`), so the cockpit can still pose, name and work them.
+- With Stage C, the alternate static source pulls open and pushes closed on a click.
+- Radio and autopilot controls are named but do nothing yet.
+- Levers, wheels, pedals, knobs and switches are drawn where the simulation's controls put them: across their `travel`, or turned to their named detent's angle, by `InteractionMap::pose`.
+- With systems in the snapshot, the panel's master and avionics switches are the simulator's. The engine, fuel and electrical gauges read its `SystemsFrame`, lagged only by the needles' own response. With the pitot and static lines installed, the airspeed indicator, altimeter and VSI read them, blockages and the alternate source included, and the vacuum gauge reads the pump. The outside air temperature still comes from the true air.
+- Each panel device has power only while its own circuit does (`vfs_avionics::PanelPower`): the annunciator strip and the turn coordinator by their circuits, and the nav/com, transponder and GPS by the circuit of their load in the aircraft's definition, the GPS standing for the avionics feed's own load. Without circuits they have power while the bus is alive, whichever source feeds it, the radios with the avionics master on.
+- `vectorfs --cold-and-dark` parks the window's flight 60 m past the runway threshold, its wheels on the surface contact resolves there, with the engine stopped and every switch off. `--capture-flight` always flies from final.
 - There are no shadows yet, so the cabin is lit as brightly as the outside.
 
 ## Offline airport pavement
