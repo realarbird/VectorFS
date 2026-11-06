@@ -99,9 +99,14 @@ mod tests {
         assert_eq!(a[..4096], build()[..4096]);
         let shape: Vec<u8> = a.iter().step_by(2).copied().collect();
         let detail: Vec<u8> = a.iter().skip(1).step_by(2).copied().collect();
-        // Some empty sky and some solid cloud in the shape, and the detail never flat.
-        assert!(shape.iter().filter(|v| **v == 0).count() > shape.len() / 20);
-        assert!(shape.iter().filter(|v| **v > 160).count() > shape.len() / 50);
+        let mut sorted = shape.clone();
+        sorted.sort_unstable();
+        let percentile = |p: usize| sorted[(sorted.len() - 1) * p / 100];
+        // Empty sky, solid cloud and everything between: some texels at zero, a middling
+        // median and a bright upper tail, as the web build's generator gives.
+        assert!(shape.iter().filter(|v| **v == 0).count() > shape.len() / 100);
+        assert!((80..170).contains(&percentile(50)), "median {}", percentile(50));
+        assert!(percentile(95) > 180, "95th percentile {}", percentile(95));
         let (low, high) = (detail.iter().min().copied(), detail.iter().max().copied());
         assert!(high.zip(low).is_some_and(|(h, l)| h - l > 150), "{low:?}..{high:?}");
     }
