@@ -6,7 +6,9 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat3, Mat4};
-use vfs_render::{FrameView, GeometryPass, Gpu, NITS_PER_UNIT, VIEW_WGSL, depth_state, gbuffer_targets};
+use vfs_render::{
+    FrameView, GeometryPass, Gpu, NITS_PER_UNIT, SHADOW_FORMAT, VIEW_WGSL, depth_state, gbuffer_targets,
+};
 
 use crate::glb::{AlphaMode, DecodedImage, GlbAsset, ModelError, ModelMaterial, ModelVertex};
 use crate::joints::{BodyTransform, JointName, JointValues};
@@ -770,6 +772,7 @@ pub struct AircraftModelPass {
     asset: Arc<GlbAsset>,
     controller: ModelController,
     pipeline: wgpu::RenderPipeline,
+    shadow_pipeline: wgpu::RenderPipeline,
     material_layout: wgpu::BindGroupLayout,
     draw_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
@@ -925,6 +928,43 @@ impl AircraftModelPass {
             multiview_mask: None,
             cache: None,
         });
+        // The same vertices into the sun's shadow map: depth only, both faces, biased by slope so
+        // a lit surface doesn't shadow itself.
+        let shadow_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("vfs-model shadow pipeline"),
+            layout: Some(&pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs_main"),
+                compilation_options: Default::default(),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: size_of::<ModelVertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &wgpu::vertex_attr_array![
+                        0 => Float32x3,
+                        1 => Float32x3,
+                        2 => Float32x2,
+                        3 => Float32x4
+                    ],
+                })],
+            },
+            fragment: None,
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                cull_mode: None,
+                ..Default::default()
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: SHADOW_FORMAT,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState { constant: 2, slope_scale: 2.0, clamp: 0.0 },
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
 
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("vfs-model material sampler"),
@@ -994,6 +1034,7 @@ impl AircraftModelPass {
                 asset,
                 controller: ModelController::default(),
                 pipeline,
+                shadow_pipeline,
                 material_layout,
                 draw_layout,
                 sampler,
@@ -1291,6 +1332,30 @@ impl GeometryPass for AircraftModelPass {
             }
             let dynamic_offset = (idx as u32) * self.draw_stride;
             pass.set_bind_group(2, &self.draw_bind_group, &[dynamic_offset]);
+            pass.set_vertex_buffer(0, item.vertex_buffer.slice(..));
+            pass.set_index_buffer(item.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(0..item.index_count, 0, 0..1);
+        }
+    }
+
+    /// Whatever is drawn casts: from inside, the cockpit and the exterior parts seen from it (the
+    /// wing, struts and tail), so the cabin roof and wing shade the panel; from outside, the
+    /// whole aircraft. Masked texels still cast, as the depth-only pipeline has no fragment stage.
+    fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>) {
+        if self.draws.is_empty() || !self.drawn {
+            return;
+        }
+        pass.set_pipeline(&self.shadow_pipeline);
+        let mut bound_material: Option<usize> = None;
+        for (idx, item) in self.draws.iter().enumerate() {
+            if !self.shown.get(idx).copied().unwrap_or(true) {
+                continue;
+            }
+            if bound_material != Some(item.material_index) {
+                pass.set_bind_group(1, &self.material_groups[item.material_index], &[]);
+                bound_material = Some(item.material_index);
+            }
+            pass.set_bind_group(2, &self.draw_bind_group, &[(idx as u32) * self.draw_stride]);
             pass.set_vertex_buffer(0, item.vertex_buffer.slice(..));
             pass.set_index_buffer(item.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
             pass.draw_indexed(0..item.index_count, 0, 0..1);

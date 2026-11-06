@@ -494,6 +494,9 @@ mod tests {
         let ground_pitch = 4.2 * DEG;
         let pose = BodyTransform::from_geodetic(lat, lon, 1.35, heading, ground_pitch, 0.0);
         controller.set_pose(pose);
+        capture
+            .renderer_mut()
+            .set_shadow_focus(Some(vfs_render::ShadowFocus { center_ecef: pose.position_ecef, radius: 8.0 }));
         controller.set_joints(joints);
 
         let [_north, _east, down] = ned_basis(lat, lon).map(DVec3::from_array);
@@ -1288,6 +1291,67 @@ mod tests {
             sum_green(&dusk_on),
             sum_green(&dusk_off)
         );
+    }
+
+    #[test]
+    fn the_aircraft_shadows_the_ground_beneath_it_only_when_a_shadow_focus_is_set() {
+        let (width, height) = (320, 240);
+        let Ok(mut capture) = Capture::new(width, height) else {
+            eprintln!("Skipping shadow capture: no GPU adapter");
+            return;
+        };
+        if capture.gpu().is_software_adapter() {
+            eprintln!("Skipping shadow capture on software adapter ({})", capture.adapter());
+            return;
+        }
+        // A 0.7 m quad standing upright, its centre 1 m above the ground, facing south; the sun is
+        // low in the south, so the quad's shadow falls on the ground to its north.
+        capture.add_reference_ground();
+        let asset = Arc::new(GlbAsset::from_slice(&panel_quad_glb("caster")).unwrap());
+        let view_layout = capture.renderer_mut().view_layout().clone();
+        let pass = AircraftModelPass::from_asset(capture.gpu(), &view_layout, asset);
+        let controller = pass.controller();
+        capture.renderer_mut().add_pass(Box::new(pass));
+        let (lat, lon) = (43.6073 * DEG, -110.7377 * DEG);
+        let pose = BodyTransform::from_geodetic(lat, lon, 1.0, 0.0, 0.0, 0.0);
+        controller.set_pose(pose);
+        let [north, _east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let up = -down;
+        let sun = (-north * 0.8 + up * 0.6).normalize().as_vec3();
+        // Looking straight down at the ground north of the quad, where the shadow lands.
+        let ground = pose.position_ecef + north * 1.6 - up * 1.0;
+        let inputs = FrameInputs {
+            eye_ecef: ground + up * 5.0,
+            forward: (-up).as_vec3(),
+            up: north.as_vec3(),
+            // Narrow, so the middle of the frame lies inside the quad's shadow.
+            fov_y: 25.0f32.to_radians(),
+            sun,
+            exposure: Exposure::Manual(10.0),
+            dt: 1.0 / 60.0,
+        };
+        let centre = |pixels: &[u8]| -> f64 {
+            let mut sum = 0u64;
+            for y in (height * 2 / 5)..(height * 3 / 5) {
+                for x in (width * 2 / 5)..(width * 3 / 5) {
+                    let i = ((y * width + x) * 4) as usize;
+                    sum += u64::from(pixels[i]) + u64::from(pixels[i + 1]) + u64::from(pixels[i + 2]);
+                }
+            }
+            sum as f64
+        };
+        let _ = capture.frame(&inputs).expect("warm-up");
+        let unshadowed = centre(&capture.frame(&inputs).expect("no focus"));
+        capture
+            .renderer_mut()
+            .set_shadow_focus(Some(vfs_render::ShadowFocus { center_ecef: pose.position_ecef, radius: 4.0 }));
+        let _ = capture.frame(&inputs).expect("warm-up");
+        let shadowed = centre(&capture.frame(&inputs).expect("focus"));
+        assert!(unshadowed > 0.0, "the ground is lit without a shadow");
+        assert!(shadowed < 0.7 * unshadowed, "shadowed {shadowed} vs unshadowed {unshadowed}");
+        // The sun below the horizon casts no map, and nothing goes dark that wasn't.
+        let night = FrameInputs { sun: (north * 0.8 - up * 0.6).normalize().as_vec3(), ..inputs };
+        let _ = capture.frame(&night).expect("night");
     }
 
     /// One 0.7 m square quad facing -X, named `name`, with raw [0, 1] UVs.

@@ -13,6 +13,8 @@
 @group(1) @binding(1) var normal_tex: texture_2d<f32>;
 @group(1) @binding(2) var depth_tex: texture_depth_2d;
 @group(1) @binding(3) var emissive_tex: texture_2d<f32>;
+@group(1) @binding(4) var shadow_tex: texture_depth_2d;
+@group(1) @binding(5) var shadow_sampler: sampler_comparison;
 
 /// The sun subtends 0.53 degrees.
 const SUN_COS_RADIUS: f32 = 0.99998918;
@@ -59,6 +61,30 @@ fn sky(clip: vec2f, height: f32) -> vec3f {
     return colour;
 }
 
+/// How much of the sun reaches `world` (eye-relative ECEF) past the aircraft's shadow casters:
+/// a 3x3 filtered compare, after moving the point off its surface by a texel and a half along the
+/// normal so a surface doesn't shadow itself. Outside the map everything is lit.
+fn sun_visibility(world: vec3f, normal_ecef: vec3f) -> f32 {
+    if (view.shadow_params.x < 0.5) {
+        return 1.0;
+    }
+    let lifted = world + normal_ecef * (1.5 * view.shadow_params.y);
+    let clip = view.shadow * vec4f(lifted, 1.0);
+    let ndc = clip.xyz / clip.w;
+    let uv = vec2f(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
+    if (any(uv <= vec2f(0.0)) || any(uv >= vec2f(1.0)) || ndc.z <= 0.0 || ndc.z >= 1.0) {
+        return 1.0;
+    }
+    let texel = 1.0 / vec2f(textureDimensions(shadow_tex));
+    var lit = 0.0;
+    for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+            lit += textureSampleCompareLevel(shadow_tex, shadow_sampler, uv + vec2f(f32(x), f32(y)) * texel, ndc.z);
+        }
+    }
+    return lit / 9.0;
+}
+
 @fragment
 fn fs_main(in: Varyings) -> @location(0) vec4f {
     let coord = vec2i(in.position.xy);
@@ -78,12 +104,14 @@ fn fs_main(in: Varyings) -> @location(0) vec4f {
     let surface = textureLoad(albedo_tex, coord, 0);
     let albedo = surface.rgb;
     let occlusion = surface.a;
-    let normal = normalize(local_direction(textureLoad(normal_tex, coord, 0).xyz));
+    let normal_ecef = normalize(textureLoad(normal_tex, coord, 0).xyz);
+    let normal = normalize(local_direction(normal_ecef));
 
     // Direct sun, attenuated by the atmosphere between the surface and the sun.
     let lifted = position + up * 0.001;
     let shadowed = ray_sphere(lifted, sun, BOTTOM) > 0.0;
-    let to_sun = select(transmittance(r, dot(sun, up)), vec3f(0.0), shadowed);
+    let to_sun = select(transmittance(r, dot(sun, up)), vec3f(0.0), shadowed)
+        * sun_visibility(world.xyz / world.w, normal_ecef);
     let direct = albedo / PI * to_sun * max(dot(normal, sun), 0.0) * view.sun_ecef.w;
 
     // Sky light from above and ground bounce from below, split by how much the normal faces up.

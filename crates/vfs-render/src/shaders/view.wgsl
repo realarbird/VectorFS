@@ -16,4 +16,8 @@ struct View {
     viewport: vec4f,
     // x: eye height above the atmosphere's ground sphere in km, y: exposure, z: frame index, w: seconds.
     eye: vec4f,
+    // Eye-relative world position to the aircraft shadow map's clip space.
+    shadow: mat4x4f,
+    // x: 1 when the shadow map holds this frame's casters, y: world metres per shadow texel.
+    shadow_params: vec4f,
 }

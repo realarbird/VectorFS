@@ -141,6 +141,17 @@ fn main() -> Result<()> {
     shell.error.map_or(Ok(()), Err)
 }
 
+/// The aircraft's sun shadow map covers this far around its reference point: the half span, the
+/// tail and the shadow on the ground beneath.
+const SHADOW_RADIUS_M: f32 = 8.0;
+
+fn shadow_focus(snapshot: &SimulationSnapshot) -> vfs_render::ShadowFocus {
+    vfs_render::ShadowFocus {
+        center_ecef: BodyTransform::from_snapshot(snapshot).position_ecef,
+        radius: SHADOW_RADIUS_M,
+    }
+}
+
 /// A fixed camera and sun in the local east-north-up frame, for the capture shots.
 struct Look {
     lat: f64,
@@ -421,6 +432,7 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
             std::thread::sleep(Duration::from_millis(30));
         }
         aircraft.set_pose(BodyTransform::from_snapshot(&snapshot));
+        capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
         joints.step_from_snapshot(&snapshot, &flight.aircraft, 1.0 / 30.0, &mut propeller, &mut wheels);
         aircraft.set_joints(joints.clone());
         dev.record(&snapshot);
@@ -444,6 +456,7 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
     let snapshot = flight.snapshot().context("no snapshot")?;
     // The flight ran a few ticks between the last frame and the hold, so pose the model again.
     aircraft.set_pose(BodyTransform::from_snapshot(&snapshot));
+    capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
     let view = dev::View {
         snapshot: &snapshot,
         aircraft: &flight.aircraft,
@@ -880,6 +893,7 @@ impl Shell {
         }
         if let Some(model) = &self.model {
             model.set_pose(BodyTransform::from_snapshot(&snapshot));
+            renderer.set_shadow_focus(Some(shadow_focus(&snapshot)));
             let aircraft = &flight.aircraft;
             self.joints.step_from_snapshot(
                 &snapshot,

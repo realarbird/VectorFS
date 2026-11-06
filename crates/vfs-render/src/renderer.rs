@@ -12,6 +12,7 @@ use crate::atmosphere::{
 use crate::frame::{FrameView, GeometryPass, OverlayPass, Targets, VIEW_WGSL, ViewUniform};
 use crate::gpu::Gpu;
 use crate::post::{Exposure, Post};
+use crate::shadow::{AircraftShadow, ShadowFocus};
 
 const ATMOSPHERE: &str = include_str!("shaders/atmosphere.wgsl");
 const LIGHTING: &str = include_str!("shaders/lighting.wgsl");
@@ -55,6 +56,8 @@ pub struct Renderer {
     tonemap_layout: wgpu::BindGroupLayout,
     tonemap_group: wgpu::BindGroup,
     passes: Vec<Box<dyn GeometryPass>>,
+    shadow: AircraftShadow,
+    shadow_focus: Option<ShadowFocus>,
     overlays: Vec<Box<dyn OverlayPass>>,
     previous: Option<(DVec3, Mat4)>,
     frame: u64,
@@ -131,9 +134,26 @@ impl Renderer {
                     count: None,
                 },
                 texture_entry(3, fragment),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 4,
+                    visibility: fragment,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Depth,
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 5,
+                    visibility: fragment,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
+                    count: None,
+                },
             ],
         });
-        let lighting_targets = lighting_targets_group(gpu, &lighting_targets_layout, &targets);
+        let shadow = AircraftShadow::new(gpu, &view_layout);
+        let lighting_targets = lighting_targets_group(gpu, &lighting_targets_layout, &targets, &shadow);
         let lighting_pipeline = fullscreen_pipeline(
             gpu,
             "lighting",
@@ -191,6 +211,8 @@ impl Renderer {
             tonemap_layout,
             tonemap_group,
             passes: Vec::new(),
+            shadow,
+            shadow_focus: None,
             overlays: Vec::new(),
             previous: None,
             frame: 0,
@@ -210,12 +232,18 @@ impl Renderer {
         self.passes.push(pass);
     }
 
+    /// Where the aircraft's sun shadow map goes from the next frame on; `None` casts no shadow.
+    pub fn set_shadow_focus(&mut self, focus: Option<ShadowFocus>) {
+        self.shadow_focus = focus;
+    }
+
     pub fn resize(&mut self, gpu: &Gpu, width: u32, height: u32) {
         if width == 0 || height == 0 || (width, height) == (self.targets.width, self.targets.height) {
             return;
         }
         self.targets = Targets::new(gpu, width, height);
-        self.lighting_targets = lighting_targets_group(gpu, &self.lighting_targets_layout, &self.targets);
+        self.lighting_targets =
+            lighting_targets_group(gpu, &self.lighting_targets_layout, &self.targets, &self.shadow);
         self.post.resize(gpu, &self.targets.hdr, width, height);
         self.tonemap_group = tonemap_group(
             gpu,
@@ -246,6 +274,9 @@ impl Renderer {
             Mat4::from_cols(east.extend(0.0), north.extend(0.0), (-down).extend(0.0), Vec4::W).transpose();
         let sun = inputs.sun.normalize_or(-down);
         let sun_local = ecef_to_local.transform_vector3(sun);
+        // Below the horizon the sun casts nothing worth a map.
+        let caster = self.shadow_focus.filter(|_| sun.dot(-down) > -0.05);
+        let light = caster.map(|focus| AircraftShadow::place(inputs.eye_ecef, sun, focus));
         let uniform = ViewUniform {
             view_proj: view_proj.to_cols_array_2d(),
             inv_view_proj: view_proj.inverse().to_cols_array_2d(),
@@ -255,8 +286,24 @@ impl Renderer {
             sun_local: sun_local.extend(0.0).to_array(),
             viewport: [width, height, 1.0 / width, 1.0 / height],
             eye: [(geodetic.altitude / 1000.0) as f32, 0.0, self.frame as f32, inputs.dt],
+            shadow: light.map_or(Mat4::IDENTITY, |(matrix, _)| matrix).to_cols_array_2d(),
+            shadow_params: [
+                f32::from(u8::from(light.is_some())),
+                light.map_or(0.0, |(_, texel)| texel),
+                0.0,
+                0.0,
+            ],
         };
         gpu.queue.write_buffer(&self.view_buffer, 0, bytemuck::bytes_of(&uniform));
+        if let Some((matrix, _)) = light {
+            let light_view = ViewUniform {
+                view_proj: matrix.to_cols_array_2d(),
+                inv_view_proj: matrix.inverse().to_cols_array_2d(),
+                prev_view_proj: matrix.to_cols_array_2d(),
+                ..uniform
+            };
+            gpu.queue.write_buffer(&self.shadow.view_buffer, 0, bytemuck::bytes_of(&light_view));
+        }
         gpu.queue.write_buffer(
             &self.tonemap_uniform,
             0,
@@ -277,6 +324,25 @@ impl Renderer {
 
         let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
         self.atmosphere.update(&mut encoder);
+        if light.is_some() {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("aircraft shadow"),
+                color_attachments: &[],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &self.shadow.view,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                ..Default::default()
+            });
+            pass.set_bind_group(0, &self.shadow.view_group, &[]);
+            for geometry in &self.passes {
+                geometry.draw_shadow(&mut pass);
+            }
+        }
         {
             let clear = |view| {
                 Some(wgpu::RenderPassColorAttachment {
@@ -392,7 +458,12 @@ fn fullscreen_pipeline(
     })
 }
 
-fn lighting_targets_group(gpu: &Gpu, layout: &wgpu::BindGroupLayout, targets: &Targets) -> wgpu::BindGroup {
+fn lighting_targets_group(
+    gpu: &Gpu,
+    layout: &wgpu::BindGroupLayout,
+    targets: &Targets,
+    shadow: &AircraftShadow,
+) -> wgpu::BindGroup {
     bind_group(
         gpu,
         layout,
@@ -401,6 +472,8 @@ fn lighting_targets_group(gpu: &Gpu, layout: &wgpu::BindGroupLayout, targets: &T
             wgpu::BindingResource::TextureView(&targets.normal),
             wgpu::BindingResource::TextureView(&targets.depth),
             wgpu::BindingResource::TextureView(&targets.emissive),
+            wgpu::BindingResource::TextureView(&shadow.view),
+            wgpu::BindingResource::Sampler(&shadow.sampler),
         ],
     )
 }

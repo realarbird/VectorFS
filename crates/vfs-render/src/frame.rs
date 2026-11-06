@@ -42,6 +42,8 @@ pub(crate) struct ViewUniform {
     pub sun_local: [f32; 4],
     pub viewport: [f32; 4],
     pub eye: [f32; 4],
+    pub shadow: [[f32; 4]; 4],
+    pub shadow_params: [f32; 4],
 }
 
 /// What geometry passes need to place themselves this frame.
@@ -75,6 +77,11 @@ pub trait GeometryPass {
     /// Uploads whatever changed for this frame. Called before the G-buffer pass begins.
     fn prepare(&mut self, gpu: &Gpu, view: &FrameView);
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>);
+    /// Draws whatever casts the aircraft's sun shadow into the shadow map: depth only, format
+    /// [`crate::SHADOW_FORMAT`], compare `LessEqual`, no colour targets. Group 0 holds a view whose
+    /// `view_proj` is the light's, for the same eye-relative positions `draw` uses. Passes that
+    /// cast nothing leave the default.
+    fn draw_shadow(&self, _pass: &mut wgpu::RenderPass<'_>) {}
 }
 
 /// A display-space layer drawn after tone mapping, such as the UI. `target` is the sRGB output the
