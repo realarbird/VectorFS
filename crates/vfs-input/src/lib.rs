@@ -147,6 +147,8 @@ pub enum Channel {
     PitotHeat,
     /// `brakes.parking`: 1 while set.
     ParkingBrake,
+    /// `pitot_static.alt_static`: 1 while the alternate static source is open.
+    AlternateStatic,
     /// `lights.<id>`: the switch the aircraft's lighting gives that id, by its slot.
     LightSwitch(u8),
     /// `lights.<id>_dimmer`: the dimmer the aircraft's lighting gives that id, by its index, 0 to 1.
@@ -199,6 +201,7 @@ impl Channel {
             "elec.avionics_master" => Self::AvionicsMaster,
             "elec.pitot_heat" => Self::PitotHeat,
             "brakes.parking" => Self::ParkingBrake,
+            "pitot_static.alt_static" => Self::AlternateStatic,
             _ => return None,
         })
     }
@@ -244,6 +247,7 @@ impl Channel {
                 | Self::AvionicsMaster
                 | Self::PitotHeat
                 | Self::ParkingBrake
+                | Self::AlternateStatic
                 | Self::LightSwitch(_)
                 | Self::Dimmer(_)
                 | Self::Breaker(_)
@@ -289,6 +293,7 @@ impl Channel {
             Self::AvionicsMaster => flag(s.electrical.avionics_master),
             Self::PitotHeat => flag(s.electrical.pitot_heat),
             Self::ParkingBrake => flag(s.parking_brake),
+            Self::AlternateStatic => flag(s.alternate_static),
             Self::LightSwitch(slot) => flag(s.lights.switches_on & bit(slot)? != 0),
             Self::Dimmer(index) => *s.lights.dimmers.get(usize::from(index))?,
             Self::Breaker(slot) => flag(s.electrical.breakers_closed & bit(slot)? != 0),
@@ -321,6 +326,7 @@ impl Channel {
             (Self::AvionicsMaster, Some(s)) => s.electrical.avionics_master = on,
             (Self::PitotHeat, Some(s)) => s.electrical.pitot_heat = on,
             (Self::ParkingBrake, Some(s)) => s.parking_brake = on,
+            (Self::AlternateStatic, Some(s)) => s.alternate_static = on,
             (Self::LightSwitch(slot), Some(s)) => set_bit(&mut s.lights.switches_on, slot, on),
             (Self::Dimmer(index), Some(s)) => {
                 if let Some(dimmer) = s.lights.dimmers.get_mut(usize::from(index)) {
@@ -648,11 +654,12 @@ mod tests {
         input.hold(Channel::Breaker(63), 1.0);
         input.hold(Channel::ParkingBrake, 1.0);
         input.hold(Channel::PitotHeat, 1.0);
+        input.hold(Channel::AlternateStatic, 1.0);
         let s = input.poll(0.0, None).systems.unwrap();
         assert_eq!(s.lights.switches_on, 0b10000);
         assert_eq!(s.lights.dimmers, [0.0, 0.0, 0.4, 0.0], "a dimmer past the four is ignored");
         assert_eq!(s.electrical.breakers_closed, 0b101 | 1 << 63);
-        assert!(s.parking_brake && s.electrical.pitot_heat);
+        assert!(s.parking_brake && s.electrical.pitot_heat && s.alternate_static);
         assert_eq!((input.held(Channel::Breaker(1)), input.held(Channel::Breaker(2))), (0.0, 1.0));
         assert_eq!(Channel::Dimmer(9).of(&input.controls), None);
         assert_eq!(Channel::named("brakes.parking"), Some(Channel::ParkingBrake));

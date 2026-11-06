@@ -105,6 +105,29 @@ mod tests {
             readings.oil_press_psi
         );
 
+        // The air-data instruments read the pitot and static lines, and the vacuum gauge the pump.
+        let mut lines = running.clone();
+        let systems = lines.systems.as_mut().unwrap();
+        let p = systems.pitot_static.as_mut().expect("pitot-static installed");
+        (p.indicated_airspeed_mps, p.pressure_altitude_m, p.vertical_speed_mps) = (20.0, 3000.0, -2.0);
+        systems.vacuum.as_mut().expect("vacuum installed").suction_pa = 2.0 * 3_386.389;
+        let mut read = InstrumentReadings::default();
+        read.update(
+            &lines,
+            &mut AvionicsState { altimeter_qnh_hpa: STD_QNH_HPA, ..AvionicsState::default() },
+            &NavRunway::default(),
+            0.0,
+        );
+        assert!(
+            (read.ias_knots - 20.0 / KNOT).abs() < 1e-9 && (read.vsi_fpm + 2.0 / FOOT * 60.0).abs() < 1e-9
+        );
+        assert!(
+            (read.indicated_altitude_ft - 3000.0 / FOOT).abs() < 1e-6
+                && (read.vacuum_inhg - 2.0).abs() < 1e-9
+        );
+        // The line says 3000 m, where ISA is -4.5 °C; the outside air is the aircraft's, lower down.
+        assert!(read.oat_celsius > -2.0, "OAT is the outside air's: {}", read.oat_celsius);
+
         // Cold and dark, the panel's switches are the aircraft's: off, with a dead bus.
         let cold = SimulationEngine::new_with_systems(
             env,

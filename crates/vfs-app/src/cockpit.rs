@@ -450,6 +450,7 @@ pub fn describe(interaction: &Interaction, controls: &Controls, flaps_rad: f64, 
         | Channel::PitotHeat
         | Channel::LightSwitch(_) => format!("{label}: {}", if on { "on" } else { "off" }),
         Channel::ParkingBrake => format!("{label}: {}", if on { "set" } else { "released" }),
+        Channel::AlternateStatic => format!("{label}: {}", if on { "open" } else { "closed" }),
         Channel::Dimmer(_) if value <= 0.0 => format!("{label}: off"),
         Channel::Dimmer(_) => format!("{label}: {:.0}%", value * 100.0),
         Channel::Breaker(_) if wiring.tripped(channel) => format!("{label}: tripped"),
@@ -787,8 +788,10 @@ mod tests {
         Grip::take(&control("rocker_fuel_pump"), &mut input, (0.0, 0.0), wiring).unwrap().release(&mut input);
         let s = at(&input);
         assert!(s.fuel.shutoff && !s.electrical.master_battery && s.fuel.auxiliary_pump, "{s:?}");
-        let alternate_static = Grip::take(&control("pull_alt_static"), &mut input, (0.0, 0.0), wiring);
-        assert!(alternate_static.is_none(), "not flown until its stage lands");
+        Grip::take(&control("pull_alt_static"), &mut input, (0.0, 0.0), wiring).unwrap().release(&mut input);
+        assert!(at(&input).alternate_static, "pulled open");
+        let disconnect = Grip::take(&control("btn_yoke_ap_disc"), &mut input, (0.0, 0.0), wiring);
+        assert!(disconnect.is_none(), "autopilot controls are not worked from the cockpit yet");
 
         // The mixture slides like the throttle: up pushes it in, the wheel moves it by its step.
         let mut mixture = Grip::take(&control("plunger_mixture"), &mut input, (0.0, 0.0), wiring).unwrap();

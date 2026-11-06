@@ -68,9 +68,10 @@ F1 moves the camera to the left seat's design eye point, model `(0.02, 0.56, -0.
   - A tripped breaker is drawn popped out and its tooltip says so. Clicking one that is still pushed in pulls it while held and pushes it in on release, the fresh close that resets it once cooled.
   - Cold and dark starts with the parking brake set.
 - Controls a replay hands back without systems commands take the running ones the simulator flew (`flight::canonical`), so the cockpit can still pose, name and work them.
-- Alternate static, radio and autopilot controls are named but do nothing until their stage lands.
+- With Stage C, the alternate static source pulls open and pushes closed on a click.
+- Radio and autopilot controls are named but do nothing yet.
 - Levers, wheels, pedals, knobs and switches are drawn where the simulation's controls put them: across their `travel`, or turned to their named detent's angle, by `InteractionMap::pose`.
-- With systems in the snapshot, the panel's master and avionics switches are the simulator's. The engine, fuel and electrical gauges read its `SystemsFrame`, lagged only by the needles' own response. The vacuum gauge is still an estimate from RPM until the vacuum stage lands.
+- With systems in the snapshot, the panel's master and avionics switches are the simulator's. The engine, fuel and electrical gauges read its `SystemsFrame`, lagged only by the needles' own response. With the pitot and static lines installed, the airspeed indicator, altimeter and VSI read them, blockages and the alternate source included, and the vacuum gauge reads the pump. The outside air temperature still comes from the true air.
 - Each panel device has power only while its own circuit does (`vfs_avionics::PanelPower`): the annunciator strip and the turn coordinator by their circuits, and the nav/com, transponder and GPS by the circuit of their load in the aircraft's definition, the GPS standing for the avionics feed's own load. Without circuits they have power while the bus is alive, whichever source feeds it, the radios with the avionics master on.
 - `vectorfs --cold-and-dark` parks the window's flight 60 m past the runway threshold, its wheels on the surface contact resolves there, with the engine stopped and every switch off. `--capture-flight` always flies from final.
 - There are no shadows yet, so the cabin is lit as brightly as the outside.

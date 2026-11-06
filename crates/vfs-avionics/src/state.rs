@@ -16,6 +16,8 @@ pub const KG_PER_US_GAL_100LL: f64 = 2.721_554;
 pub const STD_QNH_HPA: f64 = 1013.25;
 /// Pascals in a pound per square inch.
 const PA_PER_PSI: f64 = 6_894.757;
+/// Pascals in an inch of mercury.
+const PA_PER_INHG: f64 = 3_386.389;
 
 /// Course deviation source selected on the GPS/NAV unit (`nav.cdi_source`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -683,13 +685,15 @@ impl InstrumentReadings {
         let first = !self.initialized;
         let eff_dt = if first { 0.0 } else { dt };
 
-        // 1. Airspeed & Pitot-Static Altimeter + VSI capsule lag
-        let target_ias = (s.ias / KNOT).max(0.0);
+        // 1. Airspeed & Pitot-Static Altimeter + VSI capsule lag. With the aircraft's pitot and
+        // static lines, the instruments read the lines, blockages and the alternate source included.
+        let lines = systems.and_then(|f| f.pitot_static);
+        let target_ias = (lines.map_or(s.ias, |p| p.indicated_airspeed_mps) / KNOT).max(0.0);
         self.ias_knots = low_pass(self.ias_knots, target_ias, eff_dt, 0.12);
         self.tas_knots = (s.tas / KNOT).max(0.0);
         self.ground_speed_knots = (s.ground_speed / KNOT).max(0.0);
 
-        let pa_ft = s.pressure_altitude / FOOT;
+        let pa_ft = lines.map_or(s.pressure_altitude, |p| p.pressure_altitude_m) / FOOT;
         self.pressure_altitude_ft = pa_ft;
         let qnh = clamp(avionics.altimeter_qnh_hpa, 948.0, 1050.0);
         let kollsman_offset_ft = (1.0 - (STD_QNH_HPA / qnh).powf(0.190_263)) * 145_442.16;
@@ -697,7 +701,8 @@ impl InstrumentReadings {
         self.indicated_altitude_ft = low_pass(self.indicated_altitude_ft, target_alt_ft, eff_dt, 0.18);
         self.agl_ft = (s.agl / FOOT).max(0.0);
 
-        let target_fpm = clamp((s.vertical_speed / FOOT) * 60.0, -2_050.0, 2_050.0);
+        let vertical_speed = lines.map_or(s.vertical_speed, |p| p.vertical_speed_mps);
+        let target_fpm = clamp((vertical_speed / FOOT) * 60.0, -2_050.0, 2_050.0);
         self.vsi_fpm = low_pass(self.vsi_fpm, target_fpm, eff_dt, 2.8);
 
         // 2. Engine RPM, Vacuum Suction, Electrical Bus, Oil & EGT/Fuel Flow
@@ -710,11 +715,15 @@ impl InstrumentReadings {
             avionics.flight_timer_sec += dt;
         }
 
-        let target_vac =
-            if self.rpm < 400.0 { 0.0 } else { clamp(3.2 + (self.rpm - 700.0) / 1_650.0 * 1.9, 1.5, 5.4) };
+        let target_vac = match systems.and_then(|f| f.vacuum) {
+            Some(vacuum) => vacuum.suction_pa / PA_PER_INHG,
+            None if self.rpm < 400.0 => 0.0,
+            None => clamp(3.2 + (self.rpm - 700.0) / 1_650.0 * 1.9, 1.5, 5.4),
+        };
         self.vacuum_inhg = low_pass(self.vacuum_inhg, target_vac, eff_dt, 0.6);
 
-        let oat_c = 15.0 - 0.001_981_2 * self.pressure_altitude_ft
+        // The outside air, not what a blocked static line says.
+        let oat_c = 15.0 - 0.001_981_2 * (s.pressure_altitude / FOOT)
             + weather_override.map_or(0.0, |w| w.temperature_delta);
         self.oat_celsius = oat_c;
         let oat_f = oat_c * 1.8 + 32.0;
