@@ -1,7 +1,7 @@
 //! What the synthesizer hears about the aircraft: a small Copy value the app sets once a frame.
 
-use vfs_core::systems::{MagnetoPosition, SystemsFrame};
-use vfs_core::types::SimulationSnapshot;
+use vfs_core::systems::{ElectricalLoadKind, MagnetoPosition, SystemsDefinition, SystemsFrame};
+use vfs_core::types::{AircraftDefinition, SimulationSnapshot};
 
 /// Where the listener is. The cabin hears the airframe-borne engine, the panel and the
 /// electrics; outside hears the propeller and exhaust directly.
@@ -106,10 +106,11 @@ impl Cue {
     /// and the throttle stands in for manifold pressure.
     pub fn from_snapshot(
         snapshot: &SimulationSnapshot,
-        prop_diameter: f64,
+        aircraft: &AircraftDefinition,
         listener: Listener,
         active: bool,
     ) -> Self {
+        let prop_diameter = aircraft.prop_diameter;
         let s = &snapshot.sensors;
         let speed_of_sound = if s.mach > 0.01 { s.tas / s.mach } else { 340.3 };
         let tip = std::f64::consts::PI * prop_diameter * s.rpm.max(0.0) / 60.0;
@@ -134,12 +135,16 @@ impl Cue {
             ..Self::silent()
         };
         if let Some(systems) = &snapshot.systems {
-            cue.read_systems(systems);
+            cue.read_systems(systems, aircraft.systems.as_ref());
+            let faults = snapshot.state.systems.as_ref().map(|state| state.faults);
+            if faults.is_some_and(|f| f.auxiliary_fuel_pump_failed) {
+                cue.fuel_pump_running = false;
+            }
         }
         cue.sanitized()
     }
 
-    fn read_systems(&mut self, systems: &SystemsFrame) {
+    fn read_systems(&mut self, systems: &SystemsFrame, definition: Option<&SystemsDefinition>) {
         let engine = &systems.engine;
         let electrical = &systems.electrical;
         let controls = &systems.controls;
@@ -159,7 +164,19 @@ impl Cue {
             Some(volts) => volts > 10.0,
             None => live && controls.electrical.avionics_master,
         };
-        self.fuel_pump_running = live && controls.fuel.auxiliary_pump;
+        // With circuits, a load runs only while its own breaker and bus feed it.
+        self.fuel_pump_running = match (circuits, definition) {
+            (Some(circuits), Some(definition)) => definition
+                .electrical
+                .loads
+                .iter()
+                .filter(|load| matches!(load.consumer, ElectricalLoadKind::AuxiliaryFuelPump { .. }))
+                .any(|load| {
+                    1u64.checked_shl(u32::from(load.slot))
+                        .is_some_and(|bit| circuits.powered_loads & bit != 0)
+                }),
+            _ => live && controls.fuel.auxiliary_pump,
+        };
         let flag = |on: bool, bit: u64| if on { bit } else { 0 };
         let e = &controls.electrical;
         self.toggles = flag(e.master_battery, toggle::MASTER_BATTERY)

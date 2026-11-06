@@ -927,7 +927,7 @@ impl Shell {
         if let Some(speaker) = &self.speaker {
             let listener = if self.in_cockpit { Listener::Cabin } else { Listener::Exterior };
             let active = !self.waiting_for_terrain && !flight.held() && !snapshot.paused;
-            speaker.set(Cue::from_snapshot(&snapshot, flight.aircraft.prop_diameter, listener, active));
+            speaker.set(Cue::from_snapshot(&snapshot, &flight.aircraft, listener, active));
         }
         let requests = match &mut self.dev {
             Some(dev) => {

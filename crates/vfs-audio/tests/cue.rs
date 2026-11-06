@@ -31,7 +31,7 @@ fn flying() -> InitialCondition {
 
 fn cue(e: &SimulationEngine) -> Cue {
     let snapshot = e.snapshot().expect("snapshot");
-    Cue::from_snapshot(&snapshot, e.aircraft.prop_diameter, Listener::Cabin, true)
+    Cue::from_snapshot(&snapshot, &e.aircraft, Listener::Cabin, true)
 }
 
 fn cold() -> SimulationEngine {
@@ -125,4 +125,46 @@ fn the_legacy_aircraft_runs_on_throttle_alone() {
     assert!(c.combusting);
     assert!((c.load - 0.6).abs() < 1e-6);
     assert_eq!(c.toggles, 0);
+}
+
+#[test]
+fn the_aux_pump_is_heard_only_while_its_circuit_feeds_it_and_it_works() {
+    let mut e = cold();
+    let definition = e.aircraft.systems.clone().expect("systems");
+    let breaker = definition
+        .electrical
+        .loads
+        .iter()
+        .find(|load| matches!(load.consumer, vfs_core::systems::ElectricalLoadKind::AuxiliaryFuelPump { .. }))
+        .and_then(|load| load.circuit)
+        .expect("aux pump circuit");
+    let mut controls = e.controls;
+    let mut systems = controls.systems.expect("systems");
+    systems.electrical.master_battery = true;
+    systems.fuel.auxiliary_pump = true;
+    controls.systems = Some(systems);
+    e.set_controls(controls).expect("controls");
+    for _ in 0..12 {
+        e.step().expect("step");
+    }
+    assert!(cue(&e).fuel_pump_running, "commanded on with a live circuit");
+
+    systems.electrical.breakers_closed &= !(1 << breaker);
+    controls.systems = Some(systems);
+    e.set_controls(controls).expect("controls");
+    for _ in 0..12 {
+        e.step().expect("step");
+    }
+    assert!(!cue(&e).fuel_pump_running, "breaker pulled");
+
+    systems.electrical.breakers_closed |= 1 << breaker;
+    controls.systems = Some(systems);
+    e.set_controls(controls).expect("controls");
+    let mut faults = e.state.systems.as_ref().expect("state").faults;
+    faults.auxiliary_fuel_pump_failed = true;
+    e.queue_faults(faults).expect("faults");
+    for _ in 0..12 {
+        e.step().expect("step");
+    }
+    assert!(!cue(&e).fuel_pump_running, "pump failed");
 }
