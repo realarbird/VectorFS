@@ -107,7 +107,7 @@ F1 moves the camera to the left seat's design eye point, model `(0.02, 0.56, -0.
   - The radio, GPS, transponder and autopilot displays light themselves, from 25 % to 100 % of 350 cd/m² by the radio dimmer.
   - The annunciator strip emits at 900 cd/m² while its circuit has power.
   - A face emits the square of its own linear colour, so legends and lit lamps glow and the dials stay black.
-  - These are estimates set against the exposure floor (adaptation stops at −9 EV). Lamps light nothing around them yet; that waits for M6's local lights.
+  - These are estimates set against the exposure floor: adaptation stops at −13 EV, low enough for a night-adapted eye to read the backlit panel. Lamps light nothing around them yet; that waits for M6's local lights.
 - The sun's shadow from the aircraft darkens the cabin under the wing and roof, and the ground beneath. Sky light still reaches every surface equally, so a shaded cabin is lit by the whole sky.
 
 ## Runways

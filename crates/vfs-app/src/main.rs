@@ -9,7 +9,8 @@
 //! where dragging with the right button looks around, and F2 goes back outside. A controller works
 //! the same way as in the web build. Backquote shows the developer overlay, which has every control the web
 //! build had. The engine, wind and cockpit are heard through the default output device unless
-//! `--mute` is given. A panic on any thread writes a crash report (see `crash.rs`), and one on
+//! `--mute` is given. `--capture-flight <dir>` adds `--bench` to time frames and `--night` to fly
+//! the same final after dark with the lights on. A panic on any thread writes a crash report (see `crash.rs`), and one on
 //! the simulation thread stops the flight with its message rather than freezing it.
 
 mod cockpit;
@@ -133,7 +134,8 @@ fn main() -> Result<()> {
     }
     if let Some(dir) = args.iter().position(|arg| arg == "--capture-flight").and_then(|i| args.get(i + 1)) {
         let bench = args.iter().any(|arg| arg == "--bench");
-        return capture_flight(std::path::Path::new(dir), &start, bench);
+        let night = args.iter().any(|arg| arg == "--night");
+        return capture_flight(std::path::Path::new(dir), &start, bench, night);
     }
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
@@ -223,6 +225,27 @@ mod propeller_tests {
         let steps: Vec<f32> = (0..=40).map(|i| super::propeller_blur(200.0 + 20.0 * f64::from(i))).collect();
         assert!(steps.windows(2).all(|w| w[1] >= w[0]));
     }
+}
+
+/// `controls` with the nav, beacon, strobe and landing lights on and the panel, radio and
+/// glareshield lighting up, for flying at night.
+fn lit(
+    controls: vfs_core::types::Controls,
+    aircraft: &vfs_core::types::AircraftDefinition,
+) -> vfs_core::types::Controls {
+    let mut controls = flight::canonical(controls, aircraft);
+    let (Some(systems), Some(lighting)) =
+        (controls.systems.as_mut(), aircraft.systems.as_ref().and_then(|d| d.lighting.as_ref()))
+    else {
+        return controls;
+    };
+    for switch in &lighting.switches {
+        if ["nav", "beacon", "strobe", "landing"].contains(&switch.id.as_str()) {
+            systems.lights.switches_on |= 1 << switch.slot;
+        }
+    }
+    systems.lights.dimmers = [0.8, 0.5, 0.7, 0.4];
+    controls
 }
 
 /// The aircraft's sun shadow map covers this far around its reference point: the half span, the
@@ -453,7 +476,7 @@ const COCKPIT_SHOTS: [(&str, cockpit::Look); 4] = [
 /// after ten seconds, printing the readout every two seconds and saving a chase shot every ten.
 /// Then saves the last frame with the developer overlay open, and from the left seat with the
 /// pointer on the throttle in the panel shot. Needs the network.
-fn capture_flight(dir: &std::path::Path, start: &Start, bench: bool) -> Result<()> {
+fn capture_flight(dir: &std::path::Path, start: &Start, bench: bool, night: bool) -> Result<()> {
     const SETTLE_LIMIT: Duration = Duration::from_secs(60);
     const FLIGHT: Duration = Duration::from_secs(30);
     const POWER_REDUCTION: Duration = Duration::from_secs(10);
@@ -508,9 +531,11 @@ fn capture_flight(dir: &std::path::Path, start: &Start, bench: bool) -> Result<(
         &initial,
         Running,
         Weather::default(),
-        flight::afternoon_utc(),
+        if night { flight::night_utc() } else { flight::afternoon_utc() },
     )?;
     flight.set_held(true);
+    // At night the lights are on and the panel lit, as a pilot would have them.
+    let base = if night { lit(flight.trimmed, &flight.aircraft) } else { flight.trimmed };
     let (mut joints, mut propeller, mut wheels) = (JointValues::default(), 0.0, [0.0; 3]);
     let chase = Chase::default();
     let started = Instant::now();
@@ -521,7 +546,7 @@ fn capture_flight(dir: &std::path::Path, start: &Start, bench: bool) -> Result<(
             anyhow::bail!("simulation stopped: {failure}");
         }
         let since = released.map_or(Duration::ZERO, |at| at.elapsed());
-        let mut controls = flight.trimmed;
+        let mut controls = base;
         if since >= POWER_REDUCTION {
             controls.throttle = 0.4;
         }

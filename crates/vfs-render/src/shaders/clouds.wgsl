@@ -102,11 +102,14 @@ fn light_march(start: vec3f, sun: vec3f) -> f32 {
     return exp(-optical * 0.012);
 }
 
-/// Sunlight reaching altitude `height` metres, through the atmosphere above it.
+/// Sunlight reaching altitude `height` metres, through the atmosphere above it, or none once the
+/// sun has set below that altitude's horizon: the table is only defined above it.
 fn sunlight(height: f32, cos_zenith: f32) -> vec3f {
     let r = BOTTOM + max(height, 1.0) / 1000.0;
-    let uv = transmittance_uv(r, cos_zenith);
-    return textureSampleLevel(transmittance_lut, lut_sampler, uv, 0.0).rgb * view.sun_ecef.w;
+    let horizon = -sqrt(max(1.0 - (BOTTOM / r) * (BOTTOM / r), 0.0));
+    let above = smoothstep(horizon - 0.01, horizon + 0.01, cos_zenith);
+    let uv = transmittance_uv(r, max(cos_zenith, horizon));
+    return textureSampleLevel(transmittance_lut, lut_sampler, uv, 0.0).rgb * view.sun_ecef.w * above;
 }
 
 /// Where along the view ray the layer begins, metres; negative when the ray misses it.

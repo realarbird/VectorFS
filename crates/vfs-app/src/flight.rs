@@ -139,6 +139,11 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 /// Today at 20:00 UTC, early afternoon in the mountain west, in milliseconds since 1970.
+/// Today at 05:00 UTC: late evening in the Mountain West, well after dark.
+pub fn night_utc() -> f64 {
+    afternoon_utc() - 15.0 * 3_600_000.0
+}
+
 pub fn afternoon_utc() -> f64 {
     const DAY_MS: f64 = 86_400_000.0;
     let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_millis() as f64);
@@ -536,6 +541,35 @@ mod tests {
         let rpm = fast.sensors.rpm;
         assert!(power.alternator_online && power.main_bus_v > 27.0, "{rpm} rpm: {power:?}");
         assert!(power.battery_current_a > 0.0 && fast.sensors.ground_speed < 1.0, "charging, still braked");
+    }
+
+    #[test]
+    fn a_flight_that_turns_its_lights_on_replays_exactly() {
+        let terrain = Arc::new(WorldTerrain::new(level(2000.0)));
+        let start = InitialCondition {
+            lat: LAT,
+            lon: LON,
+            altitude_msl: 2600.0,
+            airspeed: 85.0 * KNOT,
+            ..InitialCondition::default()
+        };
+        let flight =
+            Flight::start(terrain, &start, SystemsInitialCondition::Running, Weather::default(), UTC)
+                .expect("flight");
+        // Set while the flight is still held, as a capture or the window does before release.
+        flight.set_held(true);
+        let mut controls = canonical(flight.trimmed, &flight.aircraft);
+        let systems = controls.systems.as_mut().expect("systems");
+        systems.lights.switches_on = 0b11111;
+        systems.lights.dimmers = [0.8, 0.5, 0.7, 0.4];
+        flight.set_controls(controls);
+        std::thread::sleep(Duration::from_millis(100));
+        flight.release();
+        let flying = wait_for(&flight, 30);
+        wait_for(&flight, flying.sequence + 60);
+        flight.set_held(true);
+        let ticks = flight.replays_exactly().expect("the whole flight replays");
+        assert!(ticks >= 60, "{ticks} ticks recorded");
     }
 
     #[test]
