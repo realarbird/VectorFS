@@ -79,6 +79,7 @@ pub fn evaluate_forces(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
 ) -> Result<ForceResult, SimError> {
+    crate::validation::checked_flight_model(Some(s), a)?;
     if a.gear.len() != 3
         || a.prop_diameter <= 0.0
         || a.prop_inertia <= 0.0
