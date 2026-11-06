@@ -19,10 +19,8 @@ fn id(value: &str) -> bool {
 /// Validate the implemented model, including bounded collections and optional installations.
 pub fn checked_definition(a: &AircraftDefinition) -> Result<(), SimError> {
     let Some(d) = &a.systems else { return Ok(()) };
-    require(
-        d.schema_version == SYSTEMS_SCHEMA_VERSION && d.model_id == MODEL_ID && d.revision > 0,
-        "systems model/schema/revision",
-    )?;
+    require(d.schema_version == SYSTEMS_SCHEMA_VERSION && d.revision > 0, "systems schema/revision")?;
+    require(d.model_id == MODEL_ID, "unsupported systems physics model")?;
     if let Some(v) = d.vacuum {
         require(
             range(v.full_rpm, 1.0, 10000.0)

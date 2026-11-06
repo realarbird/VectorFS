@@ -157,6 +157,12 @@ impl Recording {
     /// Validate every field before the caller replaces any running simulation state.
     pub fn validate(&self, aircraft: &AircraftDefinition) -> Result<(), SimError> {
         let h = &self.header;
+        if h.version == 3 && h.physics_model == "vectorfs-native-m3-systems-v1" {
+            return Err(SimError::RecordingSystemsModelChanged {
+                recorded: h.physics_model.clone(),
+                supported: SYSTEMS_PHYSICS_MODEL_ID,
+            });
+        }
         if h.version == 2
             && (aircraft.systems.is_some()
                 || self.body.initial.systems.is_some()
