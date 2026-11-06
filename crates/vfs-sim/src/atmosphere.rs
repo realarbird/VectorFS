@@ -62,3 +62,14 @@ pub fn true_airspeed(cas: f64, atmosphere: &Atmosphere) -> f64 {
     atmosphere.sound_speed
         * fdlibm::sqrt(5.0 * (fdlibm::pow(qc / atmosphere.pressure + 1.0, 2.0 / 7.0) - 1.0))
 }
+
+/// Geometric standard-pressure altitude rate from the local hydrostatic pressure gradient.
+/// Uses the complete ISA layer model, including the geometric/geopotential conversion.
+pub(crate) fn altitude_pressure_rate(pressure: f64, pressure_rate: f64) -> f64 {
+    let altitude = altitude_from_pressure(pressure);
+    if pressure >= isa(-1000.0, 0.0).pressure || pressure <= isa(86000.0, 0.0).pressure {
+        return 0.0;
+    }
+    let geometric_gain = (RE + altitude) / RE;
+    -(R * isa(altitude, 0.0).temperature / (G * pressure)) * geometric_gain * geometric_gain * pressure_rate
+}

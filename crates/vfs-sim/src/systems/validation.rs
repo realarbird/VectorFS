@@ -16,14 +16,42 @@ fn id(value: &str) -> bool {
         && value.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
 }
 
-/// Validate the implemented model, including bounded collections and unsupported stage groups.
+/// Validate the implemented model, including bounded collections and optional installations.
 pub fn checked_definition(a: &AircraftDefinition) -> Result<(), SimError> {
     let Some(d) = &a.systems else { return Ok(()) };
     require(
         d.schema_version == SYSTEMS_SCHEMA_VERSION && d.model_id == MODEL_ID && d.revision > 0,
         "systems model/schema/revision",
     )?;
-    require(d.vacuum.is_none() && d.pitot_static.is_none(), "systems group requires a later stage")?;
+    if let Some(v) = d.vacuum {
+        require(
+            range(v.full_rpm, 1.0, 10000.0)
+                && positive(v.rated_suction_pa)
+                && range(v.maximum_suction_pa, v.rated_suction_pa, 1e6)
+                && positive(v.rise_time_s)
+                && positive(v.decay_time_s)
+                && range(v.gyro_minimum_suction_pa, 1e-6, v.low_warning_pa)
+                && range(v.low_warning_pa, v.gyro_minimum_suction_pa, v.rated_suction_pa)
+                && range(v.high_warning_pa, v.rated_suction_pa, v.maximum_suction_pa),
+            "vacuum definition",
+        )?;
+    }
+    if let Some(p) = d.pitot_static {
+        require(
+            positive(p.line_response_time_s)
+                && range(p.alternate_static_offset_pa, -1000.0, 1000.0)
+                && positive(p.heater_rise_time_s)
+                && positive(p.heater_cooling_time_s)
+                && range(p.heater_delta_k, 0.0, 1000.0)
+                && (p.heater_delta_k == 0.0
+                    || electrical::has_consumer(d, |k| matches!(k, ElectricalLoadKind::PitotHeat { .. })))
+                && p.heater_delta_k
+                    * (d.electrical.alternator.regulated_voltage_v / d.electrical.battery.nominal_voltage_v)
+                        .powi(2)
+                    <= 5000.0,
+            "pitot/static definition",
+        )?;
+    }
     require(
         d.provenance.len() <= 64
             && d.provenance.iter().all(|(k, v)| {
@@ -251,7 +279,7 @@ pub fn checked_commands(c: &SystemsControls, d: &SystemsDefinition) -> Result<()
                     .loads
                     .iter()
                     .any(|l| matches!(l.consumer, ElectricalLoadKind::PitotHeat { .. })))
-            && !c.alternate_static
+            && (!c.alternate_static || d.pitot_static.is_some())
             && c.lights.switches_on & !light_mask(d) == 0
             && c.lights.dimmers.iter().enumerate().all(|(i, v)| {
                 range(*v, 0.0, 1.0)
@@ -297,10 +325,8 @@ pub fn checked_memory(s: &SimulationState, d: &SystemsDefinition) -> Result<(), 
     require(
         range(el.battery_charge_c, 0.0, d.electrical.battery.capacity_c)
             && range(el.main_bus_v, 0.0, d.electrical.alternator.regulated_voltage_v)
-            && el.circuits.len() == d.electrical.circuits.len()
-            && sys.vacuum.is_none()
-            && sys.pitot_static.is_none(),
-        "electrical/unsupported memory",
+            && el.circuits.len() == d.electrical.circuits.len(),
+        "electrical memory",
     )?;
     for (m, spec) in el.circuits.iter().zip(&d.electrical.circuits) {
         require(
@@ -310,14 +336,32 @@ pub fn checked_memory(s: &SimulationState, d: &SystemsDefinition) -> Result<(), 
             "circuit memory",
         )?;
     }
-    let f = sys.faults;
+    match (d.vacuum, sys.vacuum) {
+        (None, None) => {}
+        (Some(v), Some(m)) => require(range(m.suction_pa, 0.0, v.maximum_suction_pa), "vacuum memory")?,
+        _ => return Err(SimError::InvalidInput("vacuum definition/state mismatch")),
+    }
+    match (d.pitot_static, sys.pitot_static) {
+        (None, None) => {}
+        (Some(_), Some(m)) => require(
+            [m.pitot_pressure_pa, m.static_pressure_pa, m.previous_static_pressure_pa]
+                .into_iter()
+                .all(|v| range(v, 1e-6, 1e7))
+                && range(m.heater_temperature_k, 1.0, 10000.0),
+            "pitot/static memory",
+        )?,
+        _ => return Err(SimError::InvalidInput("pitot/static definition/state mismatch")),
+    }
+    checked_faults(sys.faults, d)
+}
+
+pub fn checked_faults(f: SystemsFaults, d: &SystemsDefinition) -> Result<(), SimError> {
     require(
-        !f.vacuum_failed
-            && !f.pitot_inlet_blocked
-            && !f.pitot_drain_blocked
-            && !f.static_port_blocked
+        (!f.vacuum_failed || d.vacuum.is_some())
+            && (!(f.pitot_inlet_blocked || f.pitot_drain_blocked || f.static_port_blocked)
+                || d.pitot_static.is_some())
             && f.shorted_circuits & !circuit_mask(d) == 0,
-        "fault requires a later stage",
+        "fault targets an unavailable system",
     )
 }
 

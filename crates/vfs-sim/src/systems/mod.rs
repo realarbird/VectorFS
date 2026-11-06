@@ -1,9 +1,9 @@
-//! Stage A/B engine, fuel, electrical and actuator model. No IO, wall clock, or mutable RK probe state.
+//! Engine, fuel, electrical, actuator and instrument supply model. No IO, wall clock, or mutable RK probe state.
 //!
 //! The old path is selected when definition/state/commands are absent. With systems installed,
 //! sources and slow memory are split at each accepted contact substep. Engine torque is evaluated
 //! at each RK stage, tank debit once after acceptance. Telemetry cannot refit nominal propulsion.
-//! Stage C installed definitions/commands are rejected rather than fabricated healthy.
+//! Instrument state advances only on accepted substeps; frames and guidance are pure reads.
 use crate::{error::SimError, types::*};
 pub use vfs_core::systems::*;
 use vfs_core::{
@@ -12,9 +12,11 @@ use vfs_core::{
 };
 mod definition;
 mod electrical;
+mod instruments;
 mod validation;
 pub use definition::trainer_definition;
-pub use validation::{checked_commands, checked_definition, checked_memory, checked_pair};
+pub(crate) use instruments::{guidance, guidance_valid};
+pub use validation::{checked_commands, checked_definition, checked_faults, checked_memory, checked_pair};
 pub const MODEL_ID: &str = "vectorfs-native-m3-systems-v1";
 
 pub fn resolve(c: &Controls, d: &SystemsDefinition) -> SystemsControls {
@@ -211,6 +213,7 @@ pub fn initialize(
         pitot_static: None,
         faults: SystemsFaults::default(),
     });
+    instruments::initialize(s, env, d, cold);
     c.systems = Some(commands);
     let distribution_base = s.clone();
     allocate(&distribution_base, s, c, a)?;
@@ -458,6 +461,7 @@ pub(crate) fn finish(
     sys.electrical.main_bus_v = power.voltage;
     sys.electrical.alternator_online = power.online;
     electrical::finish_circuits(out, d, power, h);
+    instruments::finish(base, out, command, env, d, power, h);
     checked_memory(out, d)
 }
 
@@ -533,8 +537,8 @@ pub(crate) fn frame_with_autopilot(
             circuits: power.circuits,
         },
         lighting: power.lighting,
-        vacuum: None,
-        pitot_static: None,
+        vacuum: instruments::vacuum_frame(s, d),
+        pitot_static: instruments::pitot_frame(s, command, env, d, instruments::heater_is_powered(d, power)),
         annunciators: AnnunciatorConditions {
             low_fuel_tanks: low,
             low_oil_pressure: sys.engine.oil_pressure_pa < d.engine.warnings.low_oil_pressure_pa,
@@ -545,8 +549,8 @@ pub(crate) fn frame_with_autopilot(
             fuel_starvation: starved,
             starter_active: power.starter,
             stall: force.stall > 0.0,
-            low_vacuum: None,
-            high_vacuum: None,
+            low_vacuum: d.vacuum.zip(sys.vacuum).map(|(v, m)| m.suction_pa < v.low_warning_pa),
+            high_vacuum: d.vacuum.zip(sys.vacuum).map(|(v, m)| m.suction_pa > v.high_warning_pa),
         },
     }))
 }
