@@ -8,7 +8,8 @@
 //! Space pauses, C steps the chase camera back and dragging orbits it. F1 puts you in the left seat,
 //! where dragging with the right button looks around, and F2 goes back outside. A controller works
 //! the same way as in the web build. Backquote shows the developer overlay, which has every control the web
-//! build had.
+//! build had. The engine, wind and cockpit are heard through the default output device unless
+//! `--mute` is given.
 
 mod cockpit;
 mod dev;
@@ -24,6 +25,7 @@ use vfs_core::systems::SystemsInitialCondition::{ColdAndDark, Running};
 
 use anyhow::{Context, Result, ensure};
 use cockpit::Grip;
+use vfs_audio::{Cue, Listener};
 use vfs_core::geodesy::{ned_basis, to_ecef};
 use vfs_core::math::{DEG, FOOT, KNOT};
 use vfs_core::types::{SimulationSnapshot, TerrainSampler, Weather};
@@ -80,11 +82,13 @@ struct Start {
     runway: Option<String>,
     /// Parked on the runway with the engine stopped and every switch off, rather than on final.
     cold: bool,
+    /// No sound device is opened.
+    mute: bool,
 }
 
 impl Default for Start {
     fn default() -> Self {
-        Self { airport: START_AIRPORT.to_owned(), runway: None, cold: false }
+        Self { airport: START_AIRPORT.to_owned(), runway: None, cold: false, mute: false }
     }
 }
 
@@ -96,6 +100,7 @@ impl Start {
             airport: value("--airport").unwrap_or_else(|| START_AIRPORT.to_owned()),
             runway: value("--runway"),
             cold: args.iter().any(|arg| arg == "--cold-and-dark"),
+            mute: args.iter().any(|arg| arg == "--mute"),
         }
     }
 
@@ -641,6 +646,8 @@ struct Shell {
     controllers: Option<Controllers>,
     chase: Chase,
     dev: Option<dev::DevOverlay>,
+    /// Engine, wind and cockpit sound; `None` when muted or without an output device.
+    speaker: Option<vfs_audio::Speaker>,
     start: Start,
     opened: Option<Instant>,
     last_frame: Option<Instant>,
@@ -691,6 +698,13 @@ impl Shell {
         self.world = Some(world);
         self.fly_from(&runway, Weather::default())?;
         self.controllers = Some(Controllers::start());
+        if !self.start.mute {
+            // Flying silently beats not flying: a missing or busy device is only logged.
+            match vfs_audio::Speaker::open() {
+                Ok(speaker) => self.speaker = Some(speaker),
+                Err(error) => log::warn!("no sound: {error}"),
+            }
+        }
         self.renderer = Some(renderer);
         window.request_redraw();
         self.window = Some(window);
@@ -910,6 +924,11 @@ impl Shell {
             ""
         };
         window.set_title(&readout(&snapshot, &self.input.device, status));
+        if let Some(speaker) = &self.speaker {
+            let listener = if self.in_cockpit { Listener::Cabin } else { Listener::Exterior };
+            let active = !self.waiting_for_terrain && !flight.held() && !snapshot.paused;
+            speaker.set(Cue::from_snapshot(&snapshot, flight.aircraft.prop_diameter, listener, active));
+        }
         let requests = match &mut self.dev {
             Some(dev) => {
                 dev.record(&snapshot);

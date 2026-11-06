@@ -26,6 +26,8 @@ vfs-model = { path = "crates/vfs-model" }
 anyhow = "1"
 block_compression = { version = "=0.10.1", default-features = false, features = ["bc15", "bc7"] }
 chrono = { version = "=0.4.45", default-features = false, features = ["std"] }
+# Audio output only; the synthesizer is our own.
+cpal = "=0.18.2"
 bytemuck = { version = "1", features = ["derive"] }
 # The developer overlay only; the product UI is vfs-ui.
 egui = { version = "=0.37.0", default-features = false, features = ["default_fonts"] }
