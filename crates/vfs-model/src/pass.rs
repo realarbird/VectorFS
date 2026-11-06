@@ -874,7 +874,8 @@ impl AircraftModelPass {
             label: Some("vfs-model draw layout"),
             entries: &[wgpu::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: vertex,
+                // The fragment stage reads the draw's emission.
+                visibility: vertex | fragment,
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
                     has_dynamic_offset: true,

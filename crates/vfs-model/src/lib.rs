@@ -1266,7 +1266,7 @@ mod tests {
 
         let mut backlit = Emission::dark();
         for face in ["gauge_face_asi", "display_face_gps"] {
-            backlit.faces.insert(face.to_owned(), 3_000.0);
+            backlit.faces.insert(face.to_owned(), 10_000.0);
         }
         controller.set_emission(backlit);
         let _ = capture.frame(&dusk_inputs).expect("dusk warmup on");
