@@ -121,10 +121,11 @@ F1 moves the camera to the left seat's design eye point, model `(0.02, 0.56, -0.
 ## Runways
 
 `vfs-airport` draws every runway at the start airport on the physics surface. It is a port of the web build's `runwayScene.ts`, extended from the selected runway to all of them.
+- **One strip per runway.** The catalogue lists each runway once per end. Entries whose designators are reciprocal (`6L` and `06L` alike) and whose ends coincide within 100 m are one strip, drawn once (`geometry::strips`). Each end keeps its own designator and displaced threshold. An end the catalogue omits is the other reversed.
 - **Asphalt:** 2 cm over the terrain's own drape, with a depth bias so it stays in front at range.
 - **Paint:** FAA-style threshold stripes, touchdown-zone bars, aiming points, centreline and edge lines, and designators. The designators are block glyphs, 18 m long, not the FAA's numeral shapes.
-- **Edge lights:** every 60 m; amber on the last 600 m of the runway being flown. Thresholds are green, and the far end red.
-- **The runway being flown** also gets 12 bars of approach lights with a sequenced flash, and a four-unit PAPI that turns red below its angles (3.5°, 3.17°, 2.83° and 2.5°).
+- **Edge lights:** every 60 m; amber on the last 600 m of the runway being flown. Thresholds are green. On the runway being flown, the far end is red and shows no green.
+- **The runway being flown** also gets 12 bars of approach lights with a sequenced flash, and a four-unit PAPI that turns red below its angles (3.5°, 3.17°, 2.83° and 2.5°). The angles are measured from each unit's local level, normal to the ellipsoid.
 - **Lights** are sprites in the transparent pass, at least 2 px across. A fixture smaller than its sprite keeps only its own light, so far lamps are faint by day and stand out at night.
 - The app lays the runways on the surface again every 2 s while tiles stream.
 

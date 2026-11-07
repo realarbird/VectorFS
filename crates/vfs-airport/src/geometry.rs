@@ -4,10 +4,10 @@
 
 use bytemuck::{Pod, Zeroable};
 use glam::DVec3;
-use vfs_core::geodesy::to_ecef;
+use vfs_core::geodesy::{from_ecef, ned_basis, to_ecef};
 use vfs_core::math::DEG;
 use vfs_core::types::{TerrainQuality, TerrainSampler};
-use vfs_world::airports::{Airport, Runway};
+use vfs_world::airports::{Airport, Runway, metres_per_radian};
 
 /// Longest edge of the asphalt mesh along the runway, short enough to follow patch crossings.
 const SURFACE_SPACING: f64 = 10.0;
@@ -116,37 +116,106 @@ pub fn reciprocal(id: &str) -> String {
     format!("{:02}{side}", (number + 17) % 36 + 1)
 }
 
+/// A designator's number and side letter, so "6L" and "06L" name the same end.
+fn designator(id: &str) -> (u32, &str) {
+    let side = id.trim_start_matches(|c: char| c.is_ascii_digit());
+    (id[..id.len() - side.len()].parse().unwrap_or(0), side)
+}
+
+/// Whether `a` and `b` name the same runway end.
+pub fn same_end(a: &str, b: &str) -> bool {
+    designator(a) == designator(b)
+}
+
+/// How far apart two catalogue points may be and still be the same runway end, metres.
+const SAME_END_M: f64 = 100.0;
+
+/// Whether `b` is `a` listed from its other end: the reciprocal designator, from `a`'s end to
+/// its start.
+fn reciprocal_entry(a: &Runway, b: &Runway) -> bool {
+    let [north, east] = metres_per_radian(0.5 * (a.lat + a.end_lat));
+    let apart =
+        |lat0: f64, lon0: f64, lat1: f64, lon1: f64| ((lat1 - lat0) * north).hypot((lon1 - lon0) * east);
+    same_end(&reciprocal(&a.id), &b.id)
+        && apart(a.end_lat, a.end_lon, b.lat, b.lon) < SAME_END_M
+        && apart(a.lat, a.lon, b.end_lat, b.end_lon) < SAME_END_M
+}
+
+/// `runway` flown the other way: its designator's reciprocal, from its end to its start. The
+/// catalogue gives no displaced threshold for an end it doesn't list.
+fn reversed(runway: &Runway) -> Runway {
+    Runway {
+        id: reciprocal(&runway.id),
+        lat: runway.end_lat,
+        lon: runway.end_lon,
+        end_lat: runway.lat,
+        end_lon: runway.lon,
+        elevation: runway.end_elevation,
+        end_elevation: runway.elevation,
+        displaced: None,
+        ..runway.clone()
+    }
+}
+
+/// One physical runway: the catalogue entry for one end, and the entry for its other end or,
+/// where the catalogue lists only one, that end reversed.
+#[derive(Debug, Clone)]
+pub struct Strip {
+    pub near: Runway,
+    pub far: Runway,
+}
+
+/// The airport's physical runways. Catalogues list a runway once per end; each is drawn once, its
+/// two entries giving each end its own designator and threshold.
+pub fn strips(runways: &[Runway]) -> Vec<Strip> {
+    let mut strips: Vec<Strip> = Vec::new();
+    let mut paired = vec![false; runways.len()];
+    for (i, runway) in runways.iter().enumerate() {
+        if paired[i] {
+            continue;
+        }
+        let other = (i + 1..runways.len()).find(|&j| !paired[j] && reciprocal_entry(runway, &runways[j]));
+        let far = match other {
+            Some(j) => {
+                paired[j] = true;
+                runways[j].clone()
+            }
+            None => reversed(runway),
+        };
+        strips.push(Strip { near: runway.clone(), far });
+    }
+    strips
+}
+
+/// Which end of a strip the approach is flown to.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Active {
+    Near,
+    Far,
+}
+
 impl Geometry {
-    /// Every runway at `airport`, approach lights and PAPI on `approach`'s end.
+    /// Every runway at `airport` once, approach lights and PAPI on `approach`'s end.
     pub fn build(airport: &Airport, approach: Option<&str>, surface: &dyn TerrainSampler) -> Self {
         let Some(first) = airport.runways.first() else { return Self::default() };
         let anchor =
             DVec3::from(to_ecef(first.lat, first.lon, first.elevation + surface.geoid(first.lat, first.lon)));
         let mut geometry = Self { anchor, ..Self::default() };
-        for runway in &airport.runways {
-            let frame = Frame::new(runway, surface);
-            geometry.surface(&frame);
-            geometry.markings(&frame);
-            geometry.runway_lights(&frame, approach == Some(runway.id.as_str()));
-        }
-        // An approach to the reciprocal end flies the same runway the other way.
-        if let Some(id) = approach
-            && !airport.runways.iter().any(|r| r.id == id)
-            && let Some(runway) = airport.runways.iter().find(|r| reciprocal(&r.id) == id)
-        {
-            let reversed = Runway {
-                id: id.to_owned(),
-                lat: runway.end_lat,
-                lon: runway.end_lon,
-                end_lat: runway.lat,
-                end_lon: runway.lon,
-                elevation: runway.end_elevation,
-                end_elevation: runway.elevation,
-                displaced: None,
-                ..runway.clone()
-            };
-            let frame = Frame::new(&reversed, surface);
-            geometry.approach_lights(&frame);
+        for strip in strips(&airport.runways) {
+            let near = Frame::new(&strip.near, surface);
+            let far = Frame::new(&strip.far, surface);
+            let active = approach.and_then(|id| {
+                if same_end(id, &strip.near.id) {
+                    Some(Active::Near)
+                } else if same_end(id, &strip.far.id) {
+                    Some(Active::Far)
+                } else {
+                    None
+                }
+            });
+            geometry.surface(&near);
+            geometry.markings(&near, &far);
+            geometry.runway_lights(&near, &far, active);
         }
         geometry
     }
@@ -199,47 +268,51 @@ impl Geometry {
         }
     }
 
-    fn markings(&mut self, frame: &Frame) {
-        let runway = frame.runway;
+    /// Paint along the strip in `near`'s frame, and each end's threshold, touchdown and aiming
+    /// marks and designator in its own frame.
+    fn markings(&mut self, near: &Frame, far: &Frame) {
+        let runway = near.runway;
         let half = runway.width / 2.0;
-        let displaced = runway.displaced.unwrap_or(0.0);
         let length = runway.length;
-        for (from, sign) in [(displaced, 1.0), (length, -1.0)] {
-            let stripes = ((runway.width / 7.0).floor() as u32).max(4);
-            for s in 0..stripes {
-                let c = -half + 3.0 + (2.0 * half - 6.0) * (f64::from(s) + 0.5) / f64::from(stripes);
-                self.quad(frame, from + sign * 6.0, from + sign * 36.0, c - 0.9, c + 0.9);
-            }
-            for distance in [150.0f64, 300.0, 450.0, 600.0, 750.0, 900.0] {
-                let lateral = (half - 4.0).min(9.0);
-                let bars = if distance == 300.0 { 1 } else { 3 - ((distance / 300.0).floor() as u32).min(2) };
-                for b in 0..bars {
-                    for side in [-1.0, 1.0] {
-                        let inner = side * (lateral + f64::from(b) * 2.8);
-                        let outer = side * (lateral + f64::from(b) * 2.8 + 1.8);
-                        self.quad(
-                            frame,
-                            from + sign * distance,
-                            from + sign * (distance + 22.5),
-                            inner,
-                            outer,
-                        );
-                    }
-                }
-            }
-            self.quad(frame, from + sign * 300.0, from + sign * 345.0, -half * 0.42, -half * 0.42 + 8.0);
-            self.quad(frame, from + sign * 300.0, from + sign * 345.0, half * 0.42 - 8.0, half * 0.42);
+        for frame in [near, far] {
+            self.end_markings(frame);
         }
-        let mut a = displaced + 100.0;
-        while a < length - 130.0 {
-            self.quad(frame, a, a + 36.0, -0.45, 0.45);
+        let far_threshold = far.runway.displaced.unwrap_or(0.0);
+        let mut a = runway.displaced.unwrap_or(0.0) + 100.0;
+        while a < length - far_threshold - 130.0 {
+            self.quad(near, a, a + 36.0, -0.45, 0.45);
             a += 60.0;
         }
         for side in [-1.0, 1.0] {
-            self.quad(frame, 0.0, length, side * (half - 0.9), side * (half - 0.2));
+            self.quad(near, 0.0, length, side * (half - 0.9), side * (half - 0.2));
         }
-        self.designator(frame, &runway.id, displaced + 44.0, 1.0);
-        self.designator(frame, &reciprocal(&runway.id), length - 44.0, -1.0);
+    }
+
+    /// One end's threshold stripes, touchdown-zone bars, aiming point and designator, read by an
+    /// aircraft landing from that end.
+    fn end_markings(&mut self, frame: &Frame) {
+        let runway = frame.runway;
+        let half = runway.width / 2.0;
+        let from = runway.displaced.unwrap_or(0.0);
+        let stripes = ((runway.width / 7.0).floor() as u32).max(4);
+        for s in 0..stripes {
+            let c = -half + 3.0 + (2.0 * half - 6.0) * (f64::from(s) + 0.5) / f64::from(stripes);
+            self.quad(frame, from + 6.0, from + 36.0, c - 0.9, c + 0.9);
+        }
+        for distance in [150.0f64, 300.0, 450.0, 600.0, 750.0, 900.0] {
+            let lateral = (half - 4.0).min(9.0);
+            let bars = if distance == 300.0 { 1 } else { 3 - ((distance / 300.0).floor() as u32).min(2) };
+            for b in 0..bars {
+                for side in [-1.0, 1.0] {
+                    let inner = side * (lateral + f64::from(b) * 2.8);
+                    let outer = side * (lateral + f64::from(b) * 2.8 + 1.8);
+                    self.quad(frame, from + distance, from + distance + 22.5, inner, outer);
+                }
+            }
+        }
+        self.quad(frame, from + 300.0, from + 345.0, -half * 0.42, -half * 0.42 + 8.0);
+        self.quad(frame, from + 300.0, from + 345.0, half * 0.42 - 8.0, half * 0.42);
+        self.designator(frame, &runway.id, from + 44.0, 1.0);
     }
 
     /// Runway numbers and their side letter, as blocks on a 3-wide, 5-tall grid, read by an
@@ -277,31 +350,47 @@ impl Geometry {
         }
     }
 
-    fn runway_lights(&mut self, frame: &Frame, active: bool) {
-        let runway = frame.runway;
+    /// Edge lights down both sides, and each end's threshold bar. On the strip being flown, the
+    /// last 600 m of edge lights are amber, its far end shows red instead of the other end's green
+    /// threshold, and its own end gets approach lights and a PAPI.
+    fn runway_lights(&mut self, near: &Frame, far: &Frame, active: Option<Active>) {
+        let runway = near.runway;
         let half = runway.width / 2.0 + 3.0;
         let length = runway.length;
-        let displaced = runway.displaced.unwrap_or(0.0);
         let add = |geometry: &mut Self, (ecef, _): (DVec3, DVec3), colour, size, kind| {
             geometry.lights.push(Light { ecef, colour, size, kind });
         };
         let mut a = 0.0;
         while a <= length {
+            // How far this station is from the end an approach lands towards.
+            let remaining = match active {
+                Some(Active::Near) => Some(length - a),
+                Some(Active::Far) => Some(a),
+                None => None,
+            };
             for side in [-1.0, 1.0] {
-                let colour = if active && length - a < 600.0 { AMBER } else { WHITE };
-                add(self, frame.place(a, side * half, 0.45), colour, 1.8, LightKind::Edge);
+                let colour = if remaining.is_some_and(|r| r < 600.0) { AMBER } else { WHITE };
+                add(self, near.place(a, side * half, 0.45), colour, 1.8, LightKind::Edge);
             }
             a += EDGE_SPACING;
         }
-        let mut c = -half;
-        while c <= half {
-            add(self, frame.place(displaced, c, 0.4), GREEN, 1.6, LightKind::Threshold);
-            let far = if active { RED } else { GREEN };
-            add(self, frame.place(length + 1.0, c, 0.4), far, 1.6, LightKind::End);
-            c += 3.2;
+        for (frame, end) in [(near, Active::Near), (far, Active::Far)] {
+            let mut c = -half;
+            while c <= half {
+                if active.is_none_or(|flown| flown == end) {
+                    let threshold = frame.runway.displaced.unwrap_or(0.0);
+                    add(self, frame.place(threshold, c, 0.4), GREEN, 1.6, LightKind::Threshold);
+                }
+                if active == Some(end) {
+                    add(self, frame.place(length + 1.0, c, 0.4), RED, 1.6, LightKind::End);
+                }
+                c += 3.2;
+            }
         }
-        if active {
-            self.approach_lights(frame);
+        match active {
+            Some(Active::Near) => self.approach_lights(near),
+            Some(Active::Far) => self.approach_lights(far),
+            None => {}
         }
     }
 
@@ -323,10 +412,17 @@ impl Geometry {
     }
 }
 
+/// The ellipsoid's up at `ecef`: the direction a level glide path is measured from.
+fn geodetic_up(ecef: DVec3) -> DVec3 {
+    let at = from_ecef(ecef.to_array());
+    -DVec3::from(ned_basis(at.lat, at.lon)[2])
+}
+
 /// A PAPI unit's colour seen from `eye`: white above its angle, red below, mixing across a tenth
-/// of a degree.
+/// of a degree. The angle is measured from the unit's local level, normal to the ellipsoid; the
+/// geocentric direction differs from it by up to a fifth of a degree at mid latitudes.
 pub fn papi_colour(unit: DVec3, eye: DVec3, index: usize) -> [f32; 3] {
-    let up = unit.normalize();
+    let up = geodetic_up(unit);
     let to = eye - unit;
     let height = to.dot(up);
     let ground = (to.length_squared() - height * height).max(1.0).sqrt();
@@ -460,20 +556,83 @@ mod tests {
 
     #[test]
     fn the_papi_shows_two_white_two_red_on_the_glide_path() {
-        let flown = Geometry::build(&airport(), Some("01"), &Flat);
-        let units: Vec<DVec3> =
-            flown.lights.iter().filter(|l| matches!(l.kind, LightKind::Papi(_))).map(|l| l.ecef).collect();
-        // From 3 km out on the approach, at the angle given, above the PAPI's first unit.
-        let at = |angle: f64| {
-            let unit = units[0];
-            let up = unit.normalize();
-            let south = DVec3::new(0.0, 0.0, -1.0).reject_from(up).normalize();
-            unit + south * 3_000.0 + up * 3_000.0 * angle.tan()
+        // Both directions of a north-south runway, where geocentric and geodetic up differ most
+        // along the approach: about 0.19 degrees at this latitude.
+        let both = Airport {
+            runways: vec![airport().runways[0].clone(), reversed(&airport().runways[0])],
+            ..airport()
         };
-        let whites =
-            |eye: DVec3| units.iter().enumerate().filter(|(i, u)| papi_colour(**u, eye, *i)[1] > 0.5).count();
-        assert_eq!(whites(at(3.0 * DEG)), 2);
-        assert_eq!(whites(at(4.0 * DEG)), 4);
-        assert_eq!(whites(at(2.0 * DEG)), 0);
+        for (id, back) in [("01", -1.0), ("19", 1.0)] {
+            let flown = Geometry::build(&both, Some(id), &Flat);
+            let units: Vec<DVec3> = flown
+                .lights
+                .iter()
+                .filter(|l| matches!(l.kind, LightKind::Papi(_)))
+                .map(|l| l.ecef)
+                .collect();
+            assert_eq!(units.len(), 4);
+            // From 3 km out on the approach, at the angle given above the local level of the
+            // PAPI's first unit.
+            let at = |angle: f64| {
+                let unit = units[0];
+                let at = vfs_core::geodesy::from_ecef(unit.to_array());
+                let [north, _, down] = ned_basis(at.lat, at.lon).map(DVec3::from_array);
+                unit + north * back * 3_000.0 - down * 3_000.0 * f64::tan(angle)
+            };
+            let whites = |eye: DVec3| {
+                units.iter().enumerate().filter(|(i, u)| papi_colour(**u, eye, *i)[1] > 0.5).count()
+            };
+            for (angle, expected) in [(3.0, 2), (3.0 + 0.12, 2), (3.0 - 0.12, 2), (4.0, 4), (2.0, 0)] {
+                assert_eq!(whites(at(angle * DEG)), expected, "runway {id} at {angle} degrees");
+            }
+        }
+    }
+
+    #[test]
+    fn a_runway_listed_from_both_ends_is_built_once() {
+        let single = airport();
+        let both =
+            Airport { runways: vec![single.runways[0].clone(), reversed(&single.runways[0])], ..airport() };
+        assert_eq!(strips(&both.runways).len(), 1);
+        for approach in [None, Some("01"), Some("19")] {
+            let one = Geometry::build(&single, approach, &Flat);
+            let two = Geometry::build(&both, approach, &Flat);
+            assert_eq!(one.vertices.len(), two.vertices.len(), "{approach:?}");
+            assert_eq!(one.indices.len(), two.indices.len(), "{approach:?}");
+            assert_eq!(one.lights.len(), two.lights.len(), "{approach:?}");
+        }
+        // The strip being flown shows red at its far end and no green there.
+        for approach in ["01", "19"] {
+            let flown = Geometry::build(&both, Some(approach), &Flat);
+            let red: Vec<DVec3> = flown.lights.iter().filter(|l| l.colour == RED).map(|l| l.ecef).collect();
+            assert!(!red.is_empty(), "{approach}");
+            for light in flown.lights.iter().filter(|l| l.colour == GREEN) {
+                let nearest = red.iter().map(|r| r.distance(light.ecef)).fold(f64::INFINITY, f64::min);
+                assert!(nearest > 100.0, "{approach}: a green fixture {nearest} m from the red end");
+            }
+            assert_eq!(flown.lights.iter().filter(|l| matches!(l.kind, LightKind::Papi(_))).count(), 4);
+        }
+        // Not flown, both thresholds are green and nothing is red or amber.
+        let idle = Geometry::build(&both, None, &Flat);
+        assert!(idle.lights.iter().all(|l| l.colour != RED && l.colour != AMBER));
+        assert_eq!(idle.lights.iter().filter(|l| l.kind == LightKind::Threshold).count(), 2 * 16);
+    }
+
+    #[test]
+    fn designators_match_with_or_without_a_leading_zero_and_distinct_runways_stay_apart() {
+        assert!(same_end("6L", "06L") && same_end("24R", "24R") && !same_end("6L", "6R"));
+        let runway = airport().runways[0].clone();
+        let mut klax = runway.clone();
+        klax.id = "6L".into();
+        let mut other = reversed(&runway);
+        other.id = "24R".into();
+        assert_eq!(strips(&[klax.clone(), other]).len(), 1);
+        // A parallel runway 300 m east with the reciprocal's name is a different strip.
+        let mut parallel = reversed(&runway);
+        parallel.id = "24R".into();
+        let east = 300.0 / (6_378_137.0 * runway.lat.cos());
+        parallel.lon += east;
+        parallel.end_lon += east;
+        assert_eq!(strips(&[klax, parallel]).len(), 2);
     }
 }
