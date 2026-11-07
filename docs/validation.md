@@ -33,7 +33,7 @@ Native commands require the prerequisites in `platform.md`. Java 21 is required 
 Measured 2026-11-06 on the Apple M4 (Metal), with a release build and the machine otherwise idle, using `vectorfs --capture-flight <dir> --bench`.
 - The view is the chase camera held on the KJAC final at 1600×900.
 - The weather is the default's scattered layer (coverage 0.18).
-- Each frame's CPU encoding and GPU work are timed in series and waited for, so these are upper bounds on the window's cost, which overlaps the two.
+- Each frame's CPU encoding and GPU work are timed in series and waited for: serialized offscreen renderer wall time. The window overlaps the two and also presents, composites and simulates, none of which is timed here, so these are not the window's frame times.
 
 | Configuration | Mean | p50 | p95 | p99 |
 | --- | ---: | ---: | ---: | ---: |

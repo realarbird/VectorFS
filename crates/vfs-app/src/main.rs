@@ -151,8 +151,9 @@ fn main() -> Result<()> {
 }
 
 /// Times the held chase view with everything on, then with each costly pass off, and writes
-/// `bench.json`. Frames run back to back, each waited for, so a frame's time is its CPU encoding
-/// and GPU work in series: an upper bound on what the window, which overlaps them, takes.
+/// `bench.json`. Frames run back to back, each waited for, so a frame's time is serialized
+/// offscreen renderer wall time: CPU encoding, GPU work and the wait, in series. The window
+/// overlaps them, and also presents, composites and simulates, which this does not time.
 fn frame_times(
     capture: &mut vfs_render::Capture,
     inputs: &FrameInputs,

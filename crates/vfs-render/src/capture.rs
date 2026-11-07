@@ -22,7 +22,7 @@ pub struct Capture {
 
 impl Capture {
     pub fn new(width: u32, height: u32) -> Result<Self> {
-        let gpu = pollster::block_on(Gpu::new(wgpu::Instance::default(), None, true))?;
+        let gpu = pollster::block_on(Gpu::new(Gpu::instance(), None, true))?;
         let renderer = Renderer::new(&gpu, CAPTURE_FORMAT, width, height);
         let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("capture"),

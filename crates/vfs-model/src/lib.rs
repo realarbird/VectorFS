@@ -784,7 +784,7 @@ mod tests {
             return;
         };
 
-        let Ok(gpu) = pollster::block_on(Gpu::new(wgpu::Instance::default(), None, true)) else {
+        let Ok(gpu) = pollster::block_on(Gpu::new(Gpu::instance(), None, true)) else {
             eprintln!("Skipping runtime aircraft model swap test: no GPU adapter available");
             return;
         };

@@ -14,6 +14,16 @@ pub struct Gpu {
 }
 
 impl Gpu {
+    /// A wgpu instance on the backends the renderer runs on: Vulkan, Metal and DX12. OpenGL is
+    /// left out because the lighting and occlusion passes load depth texels, which wgpu's GLSL
+    /// translation refuses, so a machine with only OpenGL finds no adapter instead of failing at
+    /// the first pipeline.
+    pub fn instance() -> wgpu::Instance {
+        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+        descriptor.backends = wgpu::Backends::PRIMARY;
+        wgpu::Instance::new(descriptor)
+    }
+
     /// Whether this adapter executes graphics on the CPU (for example Windows WARP).
     /// Callers may gate driver-sensitive capture checks without disabling the smoke renderer.
     pub fn is_software_adapter(&self) -> bool {
@@ -61,7 +71,7 @@ impl Gpu {
         width: u32,
         height: u32,
     ) -> Result<(Self, Presenter)> {
-        let instance = wgpu::Instance::default();
+        let instance = Self::instance();
         let surface = instance.create_surface(target).context("window surface creation failed")?;
         let gpu = pollster::block_on(Self::new(instance, Some(&surface), false))?;
         let presenter = Presenter::new(&gpu, surface, width, height)?;
@@ -149,7 +159,7 @@ fn clear(encoder: &mut wgpu::CommandEncoder, view: &wgpu::TextureView, colour: w
 /// without a window. Returns the adapter description.
 pub fn smoke_test() -> Result<String> {
     pollster::block_on(async {
-        let gpu = Gpu::new(wgpu::Instance::default(), None, true).await?;
+        let gpu = Gpu::new(Gpu::instance(), None, true).await?;
         const SIZE: u32 = 64;
         let extent = wgpu::Extent3d { width: SIZE, height: SIZE, depth_or_array_layers: 1 };
         let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
