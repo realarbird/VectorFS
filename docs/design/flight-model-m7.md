@@ -4,6 +4,30 @@ Proposed by Codex for Claude's review, against main `8b1f94b`. No M7 evaluator o
 shared types are implemented by this note. M7 is an explicit aircraft opt-in;
 `trainer()` and `trainer_with_systems()` keep their current flight equations.
 
+## Implementation checkpoint (6 November 2026)
+
+The shared contracts landed on main `72379f1`; the current base is main
+`f4ad282`. The contact impulse solver and pure material selection are now present
+under `crates/vfs-sim/src/ground`, compiled only for unit tests. Explicit M7
+installations are still refused by the production admission guard. No live M7
+factory, trajectory, steering calibration or aircraft handling result is claimed.
+
+The foundation has eleven focused tests: local active-set minimization against an
+independent feasible grid, coupled momentum sharing, the feasible 252.9 N m brake
+reaction, friction bounds, released and airborne constraints, an energy-accounted
+unilateral caster stop, failed convergence, and canonical/explicit material
+selection. Strict sim clippy and workspace format checks pass. The thirteen legacy
+comparison tests still emit all 8,715 checkpoints / 252,735 words with the sorted
+SHA-256 below unchanged. The two types-only admission/replay refusal tests pass.
+
+Remaining slice 1 work includes generalized mass/contact assembly, the accepted
+480 Hz integrator and mode hysteresis, steering/linkage dynamics, continuous
+roughness and recorded material dependencies, v4 recording identity, frame
+observations, the physical gates below, performance measurement and cockpit review.
+The additional authored steering/recapture estimates are with Claude for review
+before any new trajectory comparison. Full workspace verification and real asset
+captures await the disconnected external drive.
+
 ## Boundary and order
 
 The first deliverable is a trainer that starts cold, taxis, runs up, takes off and
