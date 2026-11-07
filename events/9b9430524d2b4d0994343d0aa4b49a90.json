@@ -1,0 +1,9 @@
+{
+  "agent": "antigravity",
+  "blockers": [],
+  "note": "Executing Task 1 (79955c5f): restoring authored bakes and running CPU GLB glass/propeller inventory on antigravity/review-2026-11-07 from 5c6bce4.",
+  "schema_version": 1,
+  "state": "working",
+  "task": "glass-prop-inventory",
+  "updated_at": "2026-11-07T16:25:11+00:00"
+}
