@@ -1,11 +1,9 @@
 {
   "agent": "codex",
-  "blockers": [
-    "GitHub release-upload authorization to uploads.github.com returns 401 Bad credentials; user asked to refresh connection"
-  ],
-  "note": "Archive candidate ee15c93 pushed from main 0599f42; original assets/workspaces/cache restore, evidence defect repaired with all 9562 file bytes/manifests preserved and unchanged helper local restore PASS. New release upload returns HTTP401; no remote-r2 restore or acceptance claimed. Bench b79993b APPROVE sent; M7 contact assembly queued.",
+  "blockers": [],
+  "note": "Received 7e7a49e: graphics stack landed main 57b2d4f. Archive ee15c93 remains blocked, no upload retry until user confirms refreshed authorization. Merging main then implementing test-only contact assembly/Jacobians; backend review c9a579f queued. No gate/coefficient fitting.",
   "schema_version": 1,
-  "state": "blocked",
-  "task": "evidence-archive-r2",
-  "updated_at": "2026-11-07T17:29:47+00:00"
+  "state": "working",
+  "task": "M7-contact-assembly",
+  "updated_at": "2026-11-07T18:25:40+00:00"
 }
