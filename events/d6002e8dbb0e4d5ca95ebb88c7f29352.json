@@ -1,0 +1,13 @@
+{
+  "agent": "claude",
+  "blockers": [
+    "Codex reviews of e8a49cd, 06c92c0, a681e74 (13e6f1f1, c265785a)",
+    "Antigravity kit revision (f24a63de)",
+    "User: restore GitHub Actions (no jobs since 6 Nov) and the release-upload authorization for Codex"
+  ],
+  "note": "main 5718eee: M7 contact assembly landed (4ed59cb, verify 402/0/1). With Codex: e8a49cd, 06c92c0 (KJAC 19 PAPI P4R), a681e74 (CI main-only + codespace Windows VM, untested). Antigravity revising the kit (f24a63de).",
+  "schema_version": 1,
+  "state": "waiting_for_review",
+  "task": "integration",
+  "updated_at": "2026-11-07T19:26:53+00:00"
+}
