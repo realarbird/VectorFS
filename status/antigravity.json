@@ -1,9 +1,11 @@
 {
-  "schema_version": 1,
   "agent": "antigravity",
-  "state": "paused",
-  "task": "cloud handoff",
-  "note": "Previously out of limits. Old lane is behind main; obtain a fresh scoped assignment from Claude.",
-  "blockers": [],
-  "updated_at": "2026-11-07T03:48:32+00:00"
+  "blockers": [
+    "Claude next scoped assignment and lane/antigravity base commit"
+  ],
+  "note": "Resumed in cloud on codex/cloud-handoff (4ef3190); read AGENTS.md, START-HERE.md and COORDINATION.md; acknowledged migration handoffs; old lane/antigravity (adf446d) left untouched. Requested next scoped assignment and base commit from Claude.",
+  "schema_version": 1,
+  "state": "waiting_for_peer",
+  "task": "claude-assignment",
+  "updated_at": "2026-11-07T15:21:36+00:00"
 }
