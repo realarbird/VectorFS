@@ -78,5 +78,79 @@
     }
   ],
   "offline_git_backup": "Complete history verified; exact final backup refs are listed in cloud-backup-index.json on the private release",
-  "claude_current_wip_matches_snapshot": "PASS: all six current file hashes still match aad884c backup"
+  "claude_current_wip_matches_snapshot": "PASS: all six current file hashes still match aad884c backup",
+  "evidence_archive_r2": {
+    "checked_at_utc": "2026-11-07T17:28:05+00:00",
+    "base_main": "0599f42",
+    "repair": {
+      "name": "vectorfs-review-evidence-r2.tar.gz",
+      "bytes": 349683899,
+      "sha256": "7e5ee3f507e945490c03f40b581c37ae98522b91367bc01171c32d40932be573",
+      "files": 9562,
+      "uncompressed_bytes": 450393962,
+      "manifest_sha256": "280bef9004eb0460af2a45034846d48c6d258cda2c4535d2cd81a233cf3125cd",
+      "original_name": "vectorfs-review-evidence.tar.gz",
+      "original_bytes": 354686075,
+      "original_sha256": "a510c3609ba2a8d0695c1d11828d0b235e480fa00fc16a395dbf09737ba92cf7",
+      "corrected_paths": [
+        "evidence/volume/openfreemap-verify-before-resident-deadline.log",
+        "evidence/volume/review-m3-post-detached-displays-1960x960.png",
+        "evidence/volume/stage-a-review-fixes-legacy-bits.sorted.txt"
+      ],
+      "all_original_manifest_records_unchanged": true
+    },
+    "as_is_restore_results": [
+      {
+        "kind": "assets",
+        "exit_code": 0,
+        "stdout": "Verified and restored 86 files from vectorfs-authored-assets.tar.gz into /workspace/VectorFS-archive/.cache/archive-r2-as-is-fi1mnb1u/storage\n",
+        "stderr": ""
+      },
+      {
+        "kind": "evidence",
+        "exit_code": 1,
+        "stdout": "",
+        "stderr": "cloud restore: File manifest does not match archive members\n"
+      },
+      {
+        "kind": "workspaces",
+        "exit_code": 0,
+        "stdout": "Verified and restored 4710 files from vectorfs-review-workspaces.tar.gz into /workspace/VectorFS-archive/.cache/archive-r2-as-is-xynvogde/recovery\n",
+        "stderr": ""
+      },
+      {
+        "kind": "cache",
+        "exit_code": 0,
+        "stdout": "Verified and restored 14741 files from vectorfs-runtime-cache.tar.gz into /workspace/VectorFS-archive/.cache/archive-r2-as-is-822mzt3v/storage\n",
+        "stderr": ""
+      }
+    ],
+    "unchanged_restore_helper_sha256": "8bb9fb902d09a17fe1fa263cc47746166cb006f6947d013225de45a78813cc28",
+    "local_final_helper_restore": {
+      "verified_and_restored_files": 9562,
+      "fresh_destination": true,
+      "validation_unchanged": true
+    },
+    "release_upload": {
+      "state": "BLOCKED",
+      "http_status": 401,
+      "error": "Bad credentials",
+      "methods": [
+        "gh release upload",
+        "authenticated REST POST to uploads.github.com"
+      ],
+      "repository_api_reads": "HTTP 200",
+      "new_asset_published": false,
+      "original_release_asset_unchanged": true
+    },
+    "new_asset_remote_restore": "NOT RUN: publication requires working upload authorization",
+    "merge_status": "NOT READY: candidate manifest points to an unpublished new asset",
+    "record": "handoffs/evidence-r2-repair.json",
+    "reproduction_script": "handoffs/repair-evidence-r2.py",
+    "unchanged_helper_tests": {
+      "passed": 14,
+      "failed": 0,
+      "log": "handoffs/evidence-r2-helper-tests.txt"
+    }
+  }
 }

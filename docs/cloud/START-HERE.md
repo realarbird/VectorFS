@@ -132,6 +132,13 @@ remain. No new M7 trajectory fitting before Claude approves the estimates.
 
 ## Files, assets and verification
 
+**This archive-repair branch is not ready to land.** Its proposed r2 evidence
+pin has passed local restoration of all 9,562 original manifest records with
+the unchanged helper, but GitHub release upload returns HTTP 401. The new asset
+has not been published or independently downloaded/restored. Keep these pins
+off main until both steps succeed. The original release asset is untouched.
+See `handoffs/evidence-r2-repair.json` and `handoffs/evidence-r2-restore-log.txt`.
+
 Large outputs live on the private `cloud-handoff-2026-11-07` GitHub release, with
 SHA-256 pins in `artifacts.json` and per-file manifests inside the archives:
 

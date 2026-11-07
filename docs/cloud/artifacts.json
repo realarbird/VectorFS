@@ -13,13 +13,21 @@
       "restore_default": true
     },
     {
-      "name": "vectorfs-review-evidence.tar.gz",
-      "bytes": 354686075,
-      "sha256": "a510c3609ba2a8d0695c1d11828d0b235e480fa00fc16a395dbf09737ba92cf7",
+      "name": "vectorfs-review-evidence-r2.tar.gz",
+      "bytes": 349683899,
+      "sha256": "7e5ee3f507e945490c03f40b581c37ae98522b91367bc01171c32d40932be573",
       "files": 9562,
       "uncompressed_bytes": 450393962,
       "kind": "evidence",
-      "restore_default": true
+      "restore_default": true,
+      "supersedes": {
+        "name": "vectorfs-review-evidence.tar.gz",
+        "bytes": 354686075,
+        "sha256": "a510c3609ba2a8d0695c1d11828d0b235e480fa00fc16a395dbf09737ba92cf7",
+        "reason": "Three original members were stored beneath duplicated basename directories, contradicting FILE-MANIFEST.json; all original manifest/file bytes are preserved in r2.",
+        "original_release_asset_retained": true
+      },
+      "publication_state": "BLOCKED: GitHub release upload returned HTTP 401; do not land these candidate pins until upload and remote restore succeed"
     },
     {
       "name": "vectorfs-review-workspaces.tar.gz",

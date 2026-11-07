@@ -1,0 +1,20 @@
+Unchanged restore helper SHA-256: 8bb9fb902d09a17fe1fa263cc47746166cb006f6947d013225de45a78813cc28
+COMMAND: python3 scripts/cloud/restore.py --only assets --storage FRESH_STORAGE --recovery FRESH_RECOVERY
+Exit: 0
+Verified and restored 86 files from vectorfs-authored-assets.tar.gz into /workspace/VectorFS-archive/.cache/archive-r2-as-is-fi1mnb1u/storage
+
+COMMAND: python3 scripts/cloud/restore.py --only evidence --storage FRESH_STORAGE --recovery FRESH_RECOVERY
+Exit: 1
+
+cloud restore: File manifest does not match archive members
+COMMAND: python3 scripts/cloud/restore.py --only workspaces --storage FRESH_STORAGE --recovery FRESH_RECOVERY
+Exit: 0
+Verified and restored 4710 files from vectorfs-review-workspaces.tar.gz into /workspace/VectorFS-archive/.cache/archive-r2-as-is-xynvogde/recovery
+
+COMMAND: python3 scripts/cloud/restore.py --only cache --storage FRESH_STORAGE --recovery FRESH_RECOVERY
+Exit: 0
+Verified and restored 14741 files from vectorfs-runtime-cache.tar.gz into /workspace/VectorFS-archive/.cache/archive-r2-as-is-822mzt3v/storage
+
+Corrected archive local restore with unchanged final helper: PASS, 9562 files; fresh destination.
+Publication: BLOCKED, HTTP 401 Bad credentials from uploads.github.com; CLI and direct authenticated POST both rejected.
+Original release asset remains present at its original name/bytes/server digest. New asset is absent. No remote-r2 restore is claimed.
