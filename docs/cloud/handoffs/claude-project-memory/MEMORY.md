@@ -1,0 +1,3 @@
+- [VectorFS build roles](vectorfs-build-roles.md) — Claude leads and alone merges main; holds Codex and Antigravity lanes while both are out; ask the user before landing unreviewed work
+- [Mesh board subtasks replace](mesh-board-subtasks-replace.md) — mesh_sync_task overwrites the subtask list; always send all of them
+- [tokensave filled the disk](tokensave-swap-disk-full.md) — tokensave MCP hit 14 GB on VectorFS and swap filled the internal SSD; avoid its tools here

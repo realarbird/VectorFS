@@ -1,0 +1,30 @@
+{
+  "head": "f96876516797514dfcda0909e05b3ed0a3bb0fc1",
+  "verdict": "APPROVE scoped night delta",
+  "source_pin": {
+    "files": 675,
+    "only_appended_review_test": [
+      "crates/vfs-render/src/post.rs"
+    ]
+  },
+  "passed": {
+    "night_clock_utc_hour": 5,
+    "night_control_helper": true,
+    "actual_metal_exposure_buffer": [
+      1474.56,
+      -13.0,
+      1.0,
+      0.0
+    ],
+    "clouds_gpu_existing": true
+  },
+  "limits": [
+    "not accepting inherited cloud anchoring/wind or glass/airport findings",
+    "preexisting replay publication race handled by queued f461f32",
+    "no full workspace verify",
+    "no external-asset night visual capture",
+    "no Windows execution"
+  ],
+  "harness": "/private/tmp/vectorfs-night-flight-harness/crates/flight",
+  "notes": "Harness includes exact flight.rs/crash.rs by path and exact extracted lit(); this is not a full vfs-app test binary."
+}

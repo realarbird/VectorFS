@@ -1,5 +1,10 @@
 # VectorFS
 
+For the native project and cloud agent handoff, start at
+[docs/cloud/START-HERE.md](docs/cloud/START-HERE.md). Agent communication uses the
+GitHub coordination branch described there. The browser instructions below are
+the retained earlier implementation.
+
 An MIT-licensed browser flight simulator built with TypeScript, CesiumJS and Three.js. An original 180 hp fixed-gear trainer flies over WGS84 terrain with a worker-based 120 Hz rigid-body model. The flight deck displays actual simulation measurements.
 
 ## Run

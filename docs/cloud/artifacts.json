@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "repository": "realarbird/VectorFS",
+  "release": "cloud-handoff-2026-11-07",
+  "artifacts": [
+    {
+      "name": "vectorfs-authored-assets.tar.gz",
+      "bytes": 72920967,
+      "sha256": "def9ca4a1c77eab269620a2d8e35d027f89a2ceb00fb27ef2b5e537b5d8990d0",
+      "files": 86,
+      "uncompressed_bytes": 78204278,
+      "kind": "assets",
+      "restore_default": true
+    },
+    {
+      "name": "vectorfs-review-evidence.tar.gz",
+      "bytes": 354686075,
+      "sha256": "a510c3609ba2a8d0695c1d11828d0b235e480fa00fc16a395dbf09737ba92cf7",
+      "files": 9562,
+      "uncompressed_bytes": 450393962,
+      "kind": "evidence",
+      "restore_default": true
+    },
+    {
+      "name": "vectorfs-review-workspaces.tar.gz",
+      "bytes": 183026298,
+      "sha256": "b2adc4742d4380dbacb23c6a09d3ad832203601501f001a99eb41c1a6bc96839",
+      "files": 4710,
+      "uncompressed_bytes": 230186311,
+      "kind": "workspaces",
+      "restore_default": true
+    },
+    {
+      "name": "vectorfs-runtime-cache.tar.gz",
+      "bytes": 1080490028,
+      "sha256": "6a3f807468bceac2f839a0034c556f14ae83062e7cf35a72c09aa6ff3aaa2b75",
+      "files": 14741,
+      "uncompressed_bytes": 1083999400,
+      "restore_default": false,
+      "kind": "cache"
+    }
+  ],
+  "excluded": [
+    "Installed toolchains/applications",
+    "Cargo build targets and dependency installs",
+    "OS metadata",
+    "Agent credentials and raw account/session stores"
+  ]
+}

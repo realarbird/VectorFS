@@ -1,0 +1,38 @@
+{
+  "date_utc": "2026-11-07T05:44:46+00:00",
+  "source_base": "f4ad282b015caa7b73a490df8d4e9215eeb396a5",
+  "helper_files_sha256": {
+    "scripts/agent_bus.py": "362aa41bccce5d8cf9b658c6e3b99e304b8e8b6a8f2b67962b81db9244cfcc70",
+    "scripts/env.sh": "7f0f2d8d8c0e6607ce3bd1a9f82731c52956816bdcfef5c107ad051775f110b0",
+    "scripts/cloud/bootstrap.sh": "2e36cd0e0c9223b0b2773e720b7fac2dbae7d19fdcc02b6fabde7ede7a510370",
+    "scripts/cloud/restore.py": "2769982c43995068e235e2dd92347321c9e2528eb638f29216f7394a7c3e4619",
+    "scripts/cloud/tests/test_agent_bus.py": "8982f46161b138a8345fa09abfd1db1a62631cb16ed2a17cd6b8b0e8f79be880",
+    "scripts/cloud/tests/test_restore_and_env.py": "eb1c14a506205f70de9ce9257398e1d46e44141bfbc2f1bc04422a84f21b0988",
+    "rust-toolchain.toml": "f715f440167e20fd8ea9afa0498c3d1ab80174cfcb8cbc895f106a34d907a1e1",
+    ".devcontainer/devcontainer.json": "a66f8d4eeaf29644ba2d1feda195d966434ad053f7dd577ef3f22256f39d111b"
+  },
+  "helper_tests": {
+    "passed": 13,
+    "failed": 0,
+    "log": "handoffs/cloud-helper-tests.txt"
+  },
+  "live_github_channel": {
+    "message": "5a3bae41c6894888a93017eef1c9d29e",
+    "wrong_token_rejected": true,
+    "remote_branch": "coordination/vectorfs-graphics",
+    "final_commit": "1fceddd041543eb7578fda370013afe9d1c90bdf",
+    "message_delivery": "PASS",
+    "shared_acknowledgment": "PASS",
+    "lease_acquire_renew_release": "PASS",
+    "no_active_probe_lease": true
+  },
+  "shell_syntax": "PASS Bash bootstrap/env and Zsh env",
+  "relocated_checkout_and_explicit_paths": "PASS Bash and Zsh, including paths with spaces",
+  "toolchain": "Rust/Cargo 1.99.1 installed and resolved by the pinned file",
+  "locked_metadata_packages": 14,
+  "workspace_fmt": "PASS",
+  "native_physics_changes": "NONE; last lane/codex a678796 full verify358/0/1 remains separately pinned",
+  "linux_devcontainer_build": "NOT RUN: Docker is not installed on this Mac",
+  "cloud_gpu_and_windows_execution": "NOT RUN; no new claim",
+  "archive_remote_download": "pending publication and checksum/restore check"
+}
