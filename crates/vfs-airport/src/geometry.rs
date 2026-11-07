@@ -19,6 +19,10 @@ const ASPHALT_LIFT: f64 = 0.02;
 const PAINT_LIFT: f64 = 0.035;
 const EDGE_SPACING: f64 = 60.0;
 pub const PAPI_OFFSET: f64 = 300.0;
+/// Runway ends whose PAPI stands right of the approach, as the FAA Chart Supplement lists them
+/// (`PAPI(P4R)`). Every other end has its PAPI on the left (`P4L`), the usual side. At KJAC that
+/// puts both ends' PAPIs west of the runway, clear of taxiway A: RWY 01 is P4L, RWY 19 is P4R.
+const PAPI_ON_RIGHT: &[(&str, &str)] = &[("KJAC", "19")];
 /// The four PAPI units' transition angles, nearest the runway first.
 pub const PAPI_SETTINGS: [f64; 4] = [3.5 * DEG, 3.1667 * DEG, 2.8333 * DEG, 2.5 * DEG];
 
@@ -215,7 +219,7 @@ impl Geometry {
             });
             geometry.surface(&near);
             geometry.markings(&near, &far);
-            geometry.runway_lights(&near, &far, active);
+            geometry.runway_lights(&near, &far, active, &airport.icao);
         }
         geometry
     }
@@ -353,7 +357,7 @@ impl Geometry {
     /// Edge lights down both sides, and each end's threshold bar. On the strip being flown, the
     /// last 600 m of edge lights are amber, its far end shows red instead of the other end's green
     /// threshold, and its own end gets approach lights and a PAPI.
-    fn runway_lights(&mut self, near: &Frame, far: &Frame, active: Option<Active>) {
+    fn runway_lights(&mut self, near: &Frame, far: &Frame, active: Option<Active>, icao: &str) {
         let runway = near.runway;
         let half = runway.width / 2.0 + 3.0;
         let length = runway.length;
@@ -388,13 +392,15 @@ impl Geometry {
             }
         }
         match active {
-            Some(Active::Near) => self.approach_lights(near),
-            Some(Active::Far) => self.approach_lights(far),
+            Some(Active::Near) => self.approach_lights(near, papi_side(icao, &near.runway.id)),
+            Some(Active::Far) => self.approach_lights(far, papi_side(icao, &far.runway.id)),
             None => {}
         }
     }
 
-    fn approach_lights(&mut self, frame: &Frame) {
+    /// Approach lights and the PAPI for the end `frame` lands on, its PAPI on `side` of the
+    /// approach (-1 left, 1 right).
+    fn approach_lights(&mut self, frame: &Frame, side: f64) {
         let runway = frame.runway;
         let displaced = runway.displaced.unwrap_or(0.0);
         for bar in 0..12u32 {
@@ -405,11 +411,18 @@ impl Geometry {
             }
         }
         for (index, _) in PAPI_SETTINGS.iter().enumerate() {
-            let across = -(runway.width / 2.0 + 15.0 + 9.0 * index as f64);
+            let across = side * (runway.width / 2.0 + 15.0 + 9.0 * index as f64);
             let (ecef, _) = frame.place(displaced + PAPI_OFFSET, across, 0.8);
             self.lights.push(Light { ecef, colour: WHITE, size: 3.6, kind: LightKind::Papi(index) });
         }
     }
+}
+
+/// The side of the approach `end`'s PAPI stands on at `icao`: -1 left, 1 right.
+pub fn papi_side(icao: &str, end: &str) -> f64 {
+    let right =
+        PAPI_ON_RIGHT.iter().any(|(airport, id)| airport.eq_ignore_ascii_case(icao) && same_end(id, end));
+    if right { 1.0 } else { -1.0 }
 }
 
 /// The ellipsoid's up at `ecef`: the direction a level glide path is measured from.
@@ -586,6 +599,35 @@ mod tests {
                 assert_eq!(whites(at(angle * DEG)), expected, "runway {id} at {angle} degrees");
             }
         }
+    }
+
+    /// Each end's PAPI stands left of its approach unless the chart puts it on the right. On a
+    /// north-south runway that is west for 01 and east for 19, and west for both at KJAC.
+    #[test]
+    fn the_papi_stands_on_the_charted_side_of_each_approach() {
+        let both = Airport {
+            runways: vec![airport().runways[0].clone(), reversed(&airport().runways[0])],
+            ..airport()
+        };
+        let kjac = Airport { icao: "KJAC".into(), ..both.clone() };
+        let centre = both.runways[0].lon;
+        for (field, id, east) in
+            [(&both, "01", false), (&both, "19", true), (&kjac, "01", false), (&kjac, "19", false)]
+        {
+            let units: Vec<f64> = Geometry::build(field, Some(id), &Flat)
+                .lights
+                .iter()
+                .filter(|l| matches!(l.kind, LightKind::Papi(_)))
+                .map(|l| vfs_core::geodesy::from_ecef(l.ecef.to_array()).lon - centre)
+                .collect();
+            assert_eq!(units.len(), 4);
+            assert!(units.iter().all(|&d| (d > 0.0) == east), "{} {id}: {units:?}", field.icao);
+            // Nearest the runway first, 9 m apart, whichever side.
+            assert!(units.windows(2).all(|w| w[1].abs() > w[0].abs()), "{} {id}", field.icao);
+        }
+        assert_eq!(papi_side("kjac", "19"), 1.0);
+        assert_eq!(papi_side("KJAC", "01"), -1.0);
+        assert_eq!(papi_side("KBOS", "19"), -1.0);
     }
 
     #[test]

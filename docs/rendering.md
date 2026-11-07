@@ -131,7 +131,7 @@ F1 moves the camera to the left seat's design eye point, model `(0.02, 0.56, -0.
 - **Asphalt:** 2 cm over the terrain's own drape, with a depth bias so it stays in front at range.
 - **Paint:** FAA-style threshold stripes, touchdown-zone bars, aiming points, centreline and edge lines, and designators. The designators are block glyphs, 18 m long, not the FAA's numeral shapes.
 - **Edge lights:** every 60 m; amber on the last 600 m of the runway being flown. Thresholds are green. On the runway being flown, the far end is red and shows no green.
-- **The runway being flown** also gets 12 bars of approach lights with a sequenced flash, and a four-unit PAPI that turns red below its angles (3.5°, 3.17°, 2.83° and 2.5°). The angles are measured from each unit's local level, normal to the ellipsoid.
+- **The runway being flown** also gets 12 bars of approach lights with a sequenced flash, and a four-unit PAPI that turns red below its angles (3.5°, 3.17°, 2.83° and 2.5°). The angles are measured from each unit's local level, normal to the ellipsoid. The PAPI stands left of the approach unless the FAA Chart Supplement lists it on the right (`PAPI(P4R)`, `geometry::PAPI_ON_RIGHT`). KJAC's runway 19 is the one such end so far, which puts both KJAC PAPIs west of the runway.
 - **Lights** are sprites in the transparent pass, at least 2 px across. A fixture smaller than its sprite keeps only its own light, so far lamps are faint by day and stand out at night.
 - The app lays the runways on the surface again every 2 s while tiles stream.
 
