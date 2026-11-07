@@ -149,3 +149,11 @@ probes. These are archival snapshots, not accepted implementations. The commit
 messages skip CI because old diagnostic mutants are preserved verbatim. The
 original indexes and source worktrees were not replaced. A full Git bundle on the
 release provides an additional offline copy of local refs/history.
+
+Migration validation completed: all four data archives match GitHub server SHA-256
+digests and sizes; the final helper passed 14 tests in an independent GitHub clone
+and downloaded/verified/restored all 86 authored-asset files. The offline Git
+bundle and release checksums provide recovery as well. GitHub Actions did not
+start any test step because the account billing/spending restriction remains.
+The release tag anchors the initial migration snapshot; use the cloud-handoff
+branch for the final validated helper and documentation.

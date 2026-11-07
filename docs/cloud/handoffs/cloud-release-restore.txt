@@ -1,0 +1,1 @@
+Verified and restored 86 files from vectorfs-authored-assets.tar.gz into /private/tmp/vectorfs-cloud-migration/fresh-clone-final-assets
