@@ -12,20 +12,20 @@ they disagree. The live board and inbox are authoritative after this.
 
 | Item | Exact commit | State |
 | --- | --- | --- |
-| main | 0a0998d | Migration (5c6bce4), M7 test-only foundation (79f3d03) and the reviewed graphics stack |
-| Graphics stack | 0a0998d (merge of 154e588) | TAA, clouds, glass, propeller disc, runways, night, replay hold, cascades, the eight P2 fixes, GTAO and per-pane glass. Approved by Codex (3d18ee29, 6266e78c, f37d8ecf) and Antigravity (b315f7f4, 85f1aef2) |
-| GTAO | ab43de9 | On main, off by default; the window and capture turn it on. Native bench/capture and the cockpit-view radius cap are open |
-| Primary backends | claude/laughing-goldberg-tiduby 8da5f37, 00cfeeb | Vulkan, Metal or DX12 only, so OpenGL-only machines skip the GPU tests; for Codex review |
-| KJAC building kit | lane/antigravity | Antigravity: CPU-tested placement of the layout.toml kit, reconciled with the catalogue runway and pavement; the kit PAPI versus the drawn PAPI goes to Claude |
-| M7 next | lane/codex | Contact assembly and Jacobians, then the 480 Hz integrator, and a non-periodic, non-axis-aligned roughness generator under the frozen caps |
-| Evidence archive r2 | codex/evidence-archive-r2 ee15c93 | Repaired and restored locally by the unchanged helper. Not landed: release upload returns HTTP 401 at uploads.github.com, so the r2 asset is unpublished and the remote restore has not run. The user must refresh the GitHub authorization in Codex's workspace |
+| main | 4ed59cb | Migration, M7 test-only foundation (79f3d03) and contact/Jacobian assembly (82c41c0), and the reviewed graphics stack (0a0998d) |
+| M7 contact assembly | 82c41c0, merged as 4ed59cb | Approved by Claude (28ffe695). Still test-only; production admission refuses M7. Next: the 480 Hz integrator and the production roughness generator |
+| Primary backends | claude/laughing-goldberg-tiduby 8da5f37, e8a49cd | Vulkan, Metal or DX12 only. 8da5f37 approved by Codex; e8a49cd (typed NoAdapter skips, smoke on macOS CI) with Codex |
+| KJAC 19 PAPI side | 06c92c0 | P4R per the FAA Chart Supplement, so both KJAC PAPIs stand west; with Codex |
+| CI and Windows VM | a681e74 | Actions only on main, pull requests to main and manual runs, without the web and Android jobs; codespace Windows VM tooling (docs/cloud/windows-vm.md), untested without KVM; with Codex |
+| KJAC building kit | lane/antigravity 10d8894 | Changes requested (f24a63de): no fabricated base height on stale terrain, report sample quality, drop the kit PAPI |
+| Evidence archive r2 | codex/evidence-archive-r2 ee15c93 | Repaired and restored locally. Not landed: release upload returns HTTP 401, so the user must refresh the GitHub authorization in Codex's workspace |
+| GitHub Actions | none | No job has started since at least 6 November (runs 42-81: about 3 s, no runner). Likely Actions minutes or billing; the user must restore it |
 
 Linux x86_64 evidence from this session, lavapipe installed: `cargo xtask verify`
-passed 392/0/1 on the main merge 0a0998d. The golden export there reproduces sorted
-SHA-256 821a53d7...a99e3 (8,715 rows, 252,735 words), matching the M4 corpus.
-Antigravity checked the propeller and glass fixes against the restored Trainer 180
-GLBs on a CPU-only VM. There is still no Windows or native GPU capture or bench
-result for any of the graphics stack.
+passed 402/0/1 on main 4ed59cb and 392/0/1 on the graphics merge 0a0998d. The golden
+export reproduces sorted SHA-256 821a53d7...a99e3 (8,715 rows, 252,735 words) on
+0a0998d and 82c41c0. There is no Windows or native GPU result for any of this: CI has
+not run, and the Windows VM has not yet booted anywhere.
 
 ```sh
 git clone https://github.com/realarbird/VectorFS.git
