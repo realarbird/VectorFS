@@ -20,4 +20,10 @@ struct View {
     shadow: mat4x4f,
     // x: 1 when the shadow map holds this frame's casters, y: world metres per shadow texel.
     shadow_params: vec4f,
+    // Eye-relative world position to each terrain cascade's clip space, nearest first.
+    cascades: array<mat4x4f, 3>,
+    // xyz: where each cascade ends, metres from the eye; w: 1 when they hold this frame's terrain.
+    cascade_splits: vec4f,
+    // xyz: each cascade's texel size, metres.
+    cascade_texels: vec4f,
 }

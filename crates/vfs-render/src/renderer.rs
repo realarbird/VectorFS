@@ -13,7 +13,7 @@ use crate::clouds::{CloudLayer, Clouds};
 use crate::frame::{FrameView, GeometryPass, OverlayPass, Targets, VIEW_WGSL, ViewUniform};
 use crate::gpu::Gpu;
 use crate::post::{Exposure, Post};
-use crate::shadow::{AircraftShadow, ShadowFocus};
+use crate::shadow::{AircraftShadow, CASCADE_SPLITS, CascadeShadow, ShadowFocus, ShadowTarget, cascade};
 use crate::taa::{JUMP_M, Temporal, halton};
 
 const ATMOSPHERE: &str = include_str!("shaders/atmosphere.wgsl");
@@ -60,6 +60,7 @@ pub struct Renderer {
     passes: Vec<Box<dyn GeometryPass>>,
     shadow: AircraftShadow,
     shadow_focus: Option<ShadowFocus>,
+    cascades: CascadeShadow,
     temporal: Temporal,
     clouds: Clouds,
     forward_group: wgpu::BindGroup,
@@ -158,10 +159,22 @@ impl Renderer {
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
                     count: None,
                 },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 6,
+                    visibility: fragment,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Depth,
+                        view_dimension: wgpu::TextureViewDimension::D2Array,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
             ],
         });
         let shadow = AircraftShadow::new(gpu, &view_layout);
-        let lighting_targets = lighting_targets_group(gpu, &lighting_targets_layout, &targets, &shadow);
+        let cascades = CascadeShadow::new(gpu, &view_layout);
+        let lighting_targets =
+            lighting_targets_group(gpu, &lighting_targets_layout, &targets, &shadow, &cascades);
         let lighting_pipeline = fullscreen_pipeline(
             gpu,
             "lighting",
@@ -231,6 +244,7 @@ impl Renderer {
             passes: Vec::new(),
             shadow,
             shadow_focus: None,
+            cascades,
             temporal,
             clouds,
             forward_group,
@@ -279,8 +293,13 @@ impl Renderer {
             return;
         }
         self.targets = Targets::new(gpu, width, height);
-        self.lighting_targets =
-            lighting_targets_group(gpu, &self.lighting_targets_layout, &self.targets, &self.shadow);
+        self.lighting_targets = lighting_targets_group(
+            gpu,
+            &self.lighting_targets_layout,
+            &self.targets,
+            &self.shadow,
+            &self.cascades,
+        );
         self.post.resize(gpu, &self.targets.hdr, width, height);
         self.temporal.resize(gpu, &self.targets, &self.view_buffer, &self.post.exposure);
         self.clouds.resize(gpu, &self.targets, &self.view_buffer, &self.atmosphere);
@@ -330,6 +349,16 @@ impl Renderer {
         // Below the horizon the sun casts nothing worth a map.
         let caster = self.shadow_focus.filter(|_| sun.dot(-down) > -0.05);
         let light = caster.map(|focus| AircraftShadow::place(inputs.eye_ecef, sun, focus));
+        // The terrain's cascades, whenever the sun is up.
+        let sun_up = sun.dot(-down) > -0.05;
+        let aspect = width / height;
+        let half_diagonal = ((inputs.fov_y * 0.5).tan() * (1.0 + aspect * aspect).sqrt()).atan();
+        let fitted: Option<[(Mat4, f32); 3]> = sun_up.then(|| {
+            std::array::from_fn(|i| {
+                let near = if i == 0 { 0.5 } else { CASCADE_SPLITS[i - 1] };
+                cascade(inputs.eye_ecef, inputs.forward, sun, near, CASCADE_SPLITS[i], half_diagonal)
+            })
+        });
         let uniform = ViewUniform {
             view_proj: view_proj.to_cols_array_2d(),
             inv_view_proj: view_proj.inverse().to_cols_array_2d(),
@@ -346,6 +375,15 @@ impl Renderer {
                 0.0,
                 0.0,
             ],
+            cascades: fitted
+                .map_or([Mat4::IDENTITY.to_cols_array_2d(); 3], |c| c.map(|(m, _)| m.to_cols_array_2d())),
+            cascade_splits: [
+                CASCADE_SPLITS[0],
+                CASCADE_SPLITS[1],
+                CASCADE_SPLITS[2],
+                f32::from(u8::from(fitted.is_some())),
+            ],
+            cascade_texels: fitted.map_or([0.0; 4], |c| [c[0].1, c[1].1, c[2].1, 0.0]),
         };
         gpu.queue.write_buffer(&self.view_buffer, 0, bytemuck::bytes_of(&uniform));
         if let Some((matrix, _)) = light {
@@ -356,6 +394,17 @@ impl Renderer {
                 ..uniform
             };
             gpu.queue.write_buffer(&self.shadow.view_buffer, 0, bytemuck::bytes_of(&light_view));
+        }
+        if let Some(fitted) = fitted {
+            for (i, (matrix, _)) in fitted.iter().enumerate() {
+                let cascade_view = ViewUniform {
+                    view_proj: matrix.to_cols_array_2d(),
+                    inv_view_proj: matrix.inverse().to_cols_array_2d(),
+                    prev_view_proj: matrix.to_cols_array_2d(),
+                    ..uniform
+                };
+                gpu.queue.write_buffer(&self.cascades.view_buffers[i], 0, bytemuck::bytes_of(&cascade_view));
+            }
         }
         gpu.queue.write_buffer(
             &self.tonemap_uniform,
@@ -393,7 +442,28 @@ impl Renderer {
             });
             pass.set_bind_group(0, &self.shadow.view_group, &[]);
             for geometry in &self.passes {
-                geometry.draw_shadow(&mut pass);
+                geometry.draw_shadow(&mut pass, ShadowTarget::Aircraft);
+            }
+        }
+        if fitted.is_some() {
+            for (i, layer) in self.cascades.layers.iter().enumerate() {
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("terrain shadow cascade"),
+                    color_attachments: &[],
+                    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                        view: layer,
+                        depth_ops: Some(wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(1.0),
+                            store: wgpu::StoreOp::Store,
+                        }),
+                        stencil_ops: None,
+                    }),
+                    ..Default::default()
+                });
+                pass.set_bind_group(0, &self.cascades.view_groups[i], &[]);
+                for geometry in &self.passes {
+                    geometry.draw_shadow(&mut pass, ShadowTarget::Terrain(i as u32));
+                }
             }
         }
         {
@@ -545,6 +615,7 @@ fn lighting_targets_group(
     layout: &wgpu::BindGroupLayout,
     targets: &Targets,
     shadow: &AircraftShadow,
+    cascades: &CascadeShadow,
 ) -> wgpu::BindGroup {
     bind_group(
         gpu,
@@ -556,6 +627,7 @@ fn lighting_targets_group(
             wgpu::BindingResource::TextureView(&targets.emissive),
             wgpu::BindingResource::TextureView(&shadow.view),
             wgpu::BindingResource::Sampler(&shadow.sampler),
+            wgpu::BindingResource::TextureView(&cascades.array),
         ],
     )
 }

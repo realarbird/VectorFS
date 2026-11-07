@@ -15,6 +15,7 @@
 @group(1) @binding(3) var emissive_tex: texture_2d<f32>;
 @group(1) @binding(4) var shadow_tex: texture_depth_2d;
 @group(1) @binding(5) var shadow_sampler: sampler_comparison;
+@group(1) @binding(6) var cascade_tex: texture_depth_2d_array;
 
 /// The sun subtends 0.53 degrees.
 const SUN_COS_RADIUS: f32 = 0.99998918;
@@ -85,6 +86,41 @@ fn sun_visibility(world: vec3f, normal_ecef: vec3f) -> f32 {
     return lit / 9.0;
 }
 
+/// How much of the sun reaches `world` past the terrain: the nearest cascade that covers it, a 3x3
+/// filtered compare after a normal offset of a texel and a half. Beyond the last cascade, lit.
+fn terrain_visibility(world: vec3f, normal_ecef: vec3f) -> f32 {
+    if (view.cascade_splits.w < 0.5) {
+        return 1.0;
+    }
+    let distance = length(world);
+    var index = 3;
+    for (var i = 2; i >= 0; i--) {
+        if (distance < view.cascade_splits[i]) {
+            index = i;
+        }
+    }
+    if (index > 2) {
+        return 1.0;
+    }
+    let lifted = world + normal_ecef * (1.5 * view.cascade_texels[index]);
+    let clip = view.cascades[index] * vec4f(lifted, 1.0);
+    let ndc = clip.xyz / clip.w;
+    let uv = vec2f(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
+    if (any(uv <= vec2f(0.0)) || any(uv >= vec2f(1.0)) || ndc.z <= 0.0 || ndc.z >= 1.0) {
+        return 1.0;
+    }
+    let texel = 1.0 / vec2f(textureDimensions(cascade_tex));
+    var lit = 0.0;
+    for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+            lit += textureSampleCompareLevel(cascade_tex, shadow_sampler, uv + vec2f(f32(x), f32(y)) * texel, index, ndc.z);
+        }
+    }
+    // The far cascade fades out over its last tenth instead of ending at a line.
+    let fade = smoothstep(0.9, 1.0, distance / view.cascade_splits.z);
+    return mix(lit / 9.0, 1.0, fade);
+}
+
 @fragment
 fn fs_main(in: Varyings) -> @location(0) vec4f {
     let coord = vec2i(in.position.xy);
@@ -111,7 +147,7 @@ fn fs_main(in: Varyings) -> @location(0) vec4f {
     let lifted = position + up * 0.001;
     let shadowed = ray_sphere(lifted, sun, BOTTOM) > 0.0;
     let to_sun = select(transmittance(r, dot(sun, up)), vec3f(0.0), shadowed)
-        * sun_visibility(world.xyz / world.w, normal_ecef);
+        * min(sun_visibility(world.xyz / world.w, normal_ecef), terrain_visibility(world.xyz / world.w, normal_ecef));
     let direct = albedo / PI * to_sun * max(dot(normal, sun), 0.0) * view.sun_ecef.w;
 
     // Sky light from above and ground bounce from below, split by how much the normal faces up.

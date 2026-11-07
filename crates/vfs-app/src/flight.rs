@@ -138,11 +138,17 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|p| p.into_inner())
 }
 
+/// Today at 23:00 UTC: late afternoon in the Mountain West, the sun low in the south-west.
+pub fn evening_utc() -> f64 {
+    afternoon_utc() + 3.0 * 3_600_000.0
+}
+
 /// Today at 05:00 UTC: late evening in the Mountain West, well after dark.
 pub fn night_utc() -> f64 {
     afternoon_utc() - 15.0 * 3_600_000.0
 }
 
+/// Today at 20:00 UTC, early afternoon in the mountain west, in milliseconds since 1970.
 pub fn afternoon_utc() -> f64 {
     const DAY_MS: f64 = 86_400_000.0;
     let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_millis() as f64);

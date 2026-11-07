@@ -5,7 +5,9 @@
 ## Frame
 
 1. **Atmosphere tables** (compute). Transmittance and multiple scattering are built once. The sky view, the 32×32×32 aerial perspective volume and the sky irradiance are rebuilt every frame from the view uniform (Hillaire 2020).
-2. **Aircraft shadow.** With a shadow focus set (`Renderer::set_shadow_focus`) and the sun above the horizon, every `GeometryPass::draw_shadow` runs into one 2048² orthographic depth map around the aircraft. It moves in whole texels, so its edges don't crawl.
+2. **Sun shadows.** Two kinds of depth map, both orthographic and moved in whole texels so their edges don't crawl:
+   - **Aircraft.** With a shadow focus set (`Renderer::set_shadow_focus`) and the sun above the horizon, every `GeometryPass::draw_shadow` runs with `ShadowTarget::Aircraft` into one 2048² map around the aircraft.
+   - **Terrain cascades.** Whenever the sun is up, three 2048² maps in one array cover the view to 1.5, 8 and 40 km (`shadow::cascade`). Each wraps its slice of the view in a sphere, so turning the head doesn't resize it. Each also reaches 30 km towards the sun for ridges outside the view. Passes run with `ShadowTarget::Terrain(index)`.
 3. **G-buffer.** Every `GeometryPass::draw` runs inside one render pass, with the view bound at group 0.
 4. **Resolve** (`lighting.wgsl`). Lights each pixel with the sun (atmospheric transmittance and Earth shadow) and the sky (irradiance with ground bounce), adds what the surface emits itself, then applies aerial perspective to the sum. Draws the sky and sun disk where depth is clear.
 5. **Clouds** (`clouds.wgsl`, `Renderer::set_clouds`). The web build's single cumulus layer, ported:
@@ -49,11 +51,13 @@
 
 Use `gbuffer_targets()` and `depth_state()` when building pipelines, and `Renderer::view_layout()` for group 0. `prepare` runs before the pass begins and is where uploads happen. `draw` must only record commands.
 
-A pass that casts the aircraft's shadow also implements `draw_shadow`.
+A pass that casts a sun shadow also implements `draw_shadow(pass, target)`.
 - It draws depth only into `SHADOW_FORMAT` with compare `LessEqual`, the same view layout at group 0 and the same eye-relative positions as `draw`. Only `view_proj` is the light's.
-- The model pass casts what it draws, so the view decides the casters. From the cockpit those are the cockpit and the exterior parts seen from it; from outside, the whole aircraft.
-- Terrain, buildings and the reference ground cast nothing yet; that waits for the terrain cascades.
-- The resolve dims only the direct sun by the map, with a 3×3 filtered compare after a 1.5-texel normal offset. Sky light is untouched.
+- The model pass casts into `ShadowTarget::Aircraft` only. It casts what it draws, so the view decides the casters. From the cockpit those are the cockpit and the exterior parts seen from it; from outside, the whole aircraft.
+- Terrain casts into the cascades only. It draws the nodes the camera selected, so ridges more than 30 km sunward of the view, or culled from it, cast nothing. Its skirts are left out, since a skirt standing above a coarser neighbour would cast a line of shadow along the seam.
+- Buildings and the reference ground cast nothing yet.
+- The resolve dims only the direct sun, by the darker of the two maps. Each map gets a 3×3 filtered compare after a 1.5-texel normal offset. The far cascade fades out over its last tenth. Sky light is untouched.
+- Slopes facing away from the sun are already dark, so the cascades show most where a ridge shades sunlit ground: a valley floor under a low sun seen from up-sun, or a lit slope across from a higher one.
 
 `ReferenceGround` (`ground.rs`) is the smallest complete example: the WGS84 ellipsoid tessellated around the eye. Streamed terrain replaces it in the window. The bench and smoke test keep it, because they must not depend on the network.
 
@@ -69,6 +73,9 @@ A pass that casts the aircraft's shadow also implements `draw_shadow`.
 - **Stale meshes.** A mesh records the elevation zoom of its node and of all eight neighbours, because edge normals sample the sides and corner samples reach the diagonals. When any of the nine changes, or the runway patches change with the airport, the mesh is marked stale and rebuilt the next time it is drawn, ahead of new nodes. An unbuilt child counts as hidden only if it would be hidden at any terrain height, because an ancestor's out-of-date heights would otherwise cull it and leave a hole.
 - `vectorfs --capture-terrain DIR` writes five 1600 × 900 shots around Jackson Hole once streaming settles. It needs the network.
 - `vectorfs --capture-flight DIR` flies the window's start, three miles out on final to Jackson Hole's runway 19 unless `--airport ICAO` and `--runway ID` name another, for 30 seconds offscreen. The same flags choose the window's start. It waits up to 45 seconds for the buildings, cuts the power 10 seconds after release, prints the flight readout every two seconds and saves a chase shot every ten. It then records the flight and replays the recording on the simulation thread. The run fails unless the replay ends in the live flight's exact state. Last, it saves two shots with the developer overlay open and four from the left seat: ahead, down at the panel with the throttle and its setting named beside the pointer, down at the pedestal, and out the left side. It needs the network.
+  - It flies at 20:00 UTC, early afternoon in the Mountain West.
+  - `--evening` moves that to 23:00 UTC, with the sun about 10° up in the south-west.
+  - `--night` moves it to 05:00 UTC, with the nav, beacon, strobe and landing lights on and the panel lit.
 
 ## Buildings
 
@@ -109,6 +116,7 @@ F1 moves the camera to the left seat's design eye point, model `(0.02, 0.56, -0.
   - A face emits the square of its own linear colour, so legends and lit lamps glow and the dials stay black.
   - These are estimates set against the exposure floor: adaptation stops at −13 EV, low enough for a night-adapted eye to read the backlit panel. Lamps light nothing around them yet; that waits for M6's local lights.
 - The sun's shadow from the aircraft darkens the cabin under the wing and roof, and the ground beneath. Sky light still reaches every surface equally, so a shaded cabin is lit by the whole sky.
+- The terrain's cascades put the aircraft in a mountain's shadow too, once the sun drops behind a ridge.
 
 ## Runways
 

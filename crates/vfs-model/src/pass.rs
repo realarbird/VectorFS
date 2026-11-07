@@ -1581,8 +1581,8 @@ impl GeometryPass for AircraftModelPass {
     /// Whatever is drawn casts: from inside, the cockpit and the exterior parts seen from it (the
     /// wing, struts and tail), so the cabin roof and wing shade the panel; from outside, the
     /// whole aircraft. Masked texels still cast, as the depth-only pipeline has no fragment stage.
-    fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>) {
-        if self.draws.is_empty() || !self.drawn {
+    fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>, target: vfs_render::ShadowTarget) {
+        if self.draws.is_empty() || !self.drawn || target != vfs_render::ShadowTarget::Aircraft {
             return;
         }
         pass.set_pipeline(&self.shadow_pipeline);

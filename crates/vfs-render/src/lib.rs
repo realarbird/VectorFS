@@ -24,4 +24,4 @@ pub use gpu::{Gpu, Presenter, smoke_test};
 pub use ground::ReferenceGround;
 pub use post::Exposure;
 pub use renderer::{FrameInputs, HDR_FORMAT, Renderer};
-pub use shadow::{SHADOW_FORMAT, SHADOW_SIZE, ShadowFocus};
+pub use shadow::{CASCADE_SIZE, CASCADE_SPLITS, SHADOW_FORMAT, SHADOW_SIZE, ShadowFocus, ShadowTarget};

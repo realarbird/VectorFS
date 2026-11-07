@@ -86,6 +86,11 @@ pub(crate) struct ViewUniform {
     pub eye: [f32; 4],
     pub shadow: [[f32; 4]; 4],
     pub shadow_params: [f32; 4],
+    pub cascades: [[[f32; 4]; 4]; 3],
+    /// xyz: where each cascade ends, metres from the eye; w: 1 when they hold this frame's terrain.
+    pub cascade_splits: [f32; 4],
+    /// xyz: each cascade's texel size, metres.
+    pub cascade_texels: [f32; 4],
 }
 
 /// What geometry passes need to place themselves this frame.
@@ -119,11 +124,12 @@ pub trait GeometryPass {
     /// Uploads whatever changed for this frame. Called before the G-buffer pass begins.
     fn prepare(&mut self, gpu: &Gpu, view: &FrameView);
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>);
-    /// Draws whatever casts the aircraft's sun shadow into the shadow map: depth only, format
+    /// Draws whatever casts into `target`, a sun shadow map: depth only, format
     /// [`crate::SHADOW_FORMAT`], compare `LessEqual`, no colour targets. Group 0 holds a view whose
-    /// `view_proj` is the light's, for the same eye-relative positions `draw` uses. Passes that
-    /// cast nothing leave the default.
-    fn draw_shadow(&self, _pass: &mut wgpu::RenderPass<'_>) {}
+    /// `view_proj` is the light's, for the same eye-relative positions `draw` uses. The aircraft
+    /// draws into [`crate::ShadowTarget::Aircraft`] and the ground into the terrain cascades.
+    /// Passes that cast nothing leave the default.
+    fn draw_shadow(&self, _pass: &mut wgpu::RenderPass<'_>, _target: crate::ShadowTarget) {}
     /// Draws transparent surfaces over the lit frame, after the clouds and before temporal
     /// anti-aliasing. Group 0 holds the view and group 3 the forward light ([`FORWARD_WGSL`],
     /// [`forward_layout`]); use [`transparent_target`] and [`transparent_depth_state`]. Output is

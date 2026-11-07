@@ -102,6 +102,7 @@ struct Camera {
 pub struct Terrain {
     link: Arc<TerrainLink>,
     pipeline: wgpu::RenderPipeline,
+    shadow_pipeline: wgpu::RenderPipeline,
     indices: wgpu::Buffer,
     index_count: u32,
     draw_buffer: wgpu::Buffer,
@@ -187,6 +188,34 @@ impl Terrain {
             multiview_mask: None,
             cache: None,
         });
+        // The same ground into the sun's cascades: depth only, biased by slope so lit ground
+        // doesn't shadow itself.
+        let shadow_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("terrain shadow"),
+            layout: Some(&layout),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs_main"),
+                compilation_options: Default::default(),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: size_of::<mesh::Vertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2],
+                })],
+            },
+            fragment: None,
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: vfs_render::SHADOW_FORMAT,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState { constant: 4, slope_scale: 3.0, clamp: 0.0 },
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
         let indices = mesh::indices();
         let index_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("terrain indices"),
@@ -199,6 +228,7 @@ impl Terrain {
         let mut terrain = Self {
             link,
             pipeline,
+            shadow_pipeline,
             indices: index_buffer,
             index_count: indices.len() as u32,
             draw_buffer,
@@ -474,6 +504,23 @@ impl GeometryPass for Terrain {
                     self.stale.remove(&key);
                 }
             }
+        }
+    }
+
+    fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>, target: vfs_render::ShadowTarget) {
+        if !matches!(target, vfs_render::ShadowTarget::Terrain(_)) {
+            return;
+        }
+        pass.set_pipeline(&self.shadow_pipeline);
+        pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
+        for (slot, item) in self.draws.iter().enumerate() {
+            let Some(mesh) = self.meshes.get(&item.mesh) else { continue };
+            pass.set_bind_group(1, &self.draw_group, &[(slot as u64 * DRAW_STRIDE) as u32]);
+            pass.set_bind_group(2, &self.imagery.neutral, &[]);
+            pass.set_vertex_buffer(0, mesh.buffer.slice(..));
+            // The grid alone: a skirt standing above a coarser neighbour would cast a line of
+            // shadow along the seam, many times longer than the crack it hides.
+            pass.draw_indexed(0..mesh::SURFACE_INDICES, 0, 0..1);
         }
     }
 

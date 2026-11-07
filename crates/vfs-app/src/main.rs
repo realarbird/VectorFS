@@ -9,8 +9,8 @@
 //! where dragging with the right button looks around, and F2 goes back outside. A controller works
 //! the same way as in the web build. Backquote shows the developer overlay, which has every control the web
 //! build had. The engine, wind and cockpit are heard through the default output device unless
-//! `--mute` is given. `--capture-flight <dir>` adds `--bench` to time frames and `--night` to fly
-//! the same final after dark with the lights on. A panic on any thread writes a crash report (see `crash.rs`), and one on
+//! `--mute` is given. `--capture-flight <dir>` adds `--bench` to time frames, `--evening` to fly
+//! the same final with the sun low, and `--night` to fly it after dark with the lights on. A panic on any thread writes a crash report (see `crash.rs`), and one on
 //! the simulation thread stops the flight with its message rather than freezing it.
 
 mod cockpit;
@@ -134,8 +134,14 @@ fn main() -> Result<()> {
     }
     if let Some(dir) = args.iter().position(|arg| arg == "--capture-flight").and_then(|i| args.get(i + 1)) {
         let bench = args.iter().any(|arg| arg == "--bench");
-        let night = args.iter().any(|arg| arg == "--night");
-        return capture_flight(std::path::Path::new(dir), &start, bench, night);
+        let time = if args.iter().any(|arg| arg == "--night") {
+            CaptureTime::Night
+        } else if args.iter().any(|arg| arg == "--evening") {
+            CaptureTime::Evening
+        } else {
+            CaptureTime::Afternoon
+        };
+        return capture_flight(std::path::Path::new(dir), &start, bench, time);
     }
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
@@ -476,7 +482,18 @@ const COCKPIT_SHOTS: [(&str, cockpit::Look); 4] = [
 /// after ten seconds, printing the readout every two seconds and saving a chase shot every ten.
 /// Then saves the last frame with the developer overlay open, and from the left seat with the
 /// pointer on the throttle in the panel shot. Needs the network.
-fn capture_flight(dir: &std::path::Path, start: &Start, bench: bool, night: bool) -> Result<()> {
+/// When `--capture-flight` flies.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CaptureTime {
+    Afternoon,
+    /// The sun low, for long shadows: `--evening`.
+    Evening,
+    /// After dark with the lights on: `--night`.
+    Night,
+}
+
+fn capture_flight(dir: &std::path::Path, start: &Start, bench: bool, time: CaptureTime) -> Result<()> {
+    let night = time == CaptureTime::Night;
     const SETTLE_LIMIT: Duration = Duration::from_secs(60);
     const FLIGHT: Duration = Duration::from_secs(30);
     const POWER_REDUCTION: Duration = Duration::from_secs(10);
@@ -531,7 +548,11 @@ fn capture_flight(dir: &std::path::Path, start: &Start, bench: bool, night: bool
         &initial,
         Running,
         Weather::default(),
-        if night { flight::night_utc() } else { flight::afternoon_utc() },
+        match time {
+            CaptureTime::Afternoon => flight::afternoon_utc(),
+            CaptureTime::Evening => flight::evening_utc(),
+            CaptureTime::Night => flight::night_utc(),
+        },
     )?;
     flight.set_held(true);
     // At night the lights are on and the panel lit, as a pilot would have them.
