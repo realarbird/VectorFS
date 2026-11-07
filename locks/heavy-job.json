@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-07T16:51:54+00:00",
+  "expires_at": "2026-11-07T16:02:05+00:00",
   "reason": "Exact-commit cargo xtask verify of 8d8a5e0 (graphics P2 fixes) in Claude Linux cloud container",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "9854c5ed185e44adb0443e78c111fad6",
-  "updated_at": "2026-11-07T15:51:54+00:00"
+  "updated_at": "2026-11-07T16:02:05+00:00"
 }
