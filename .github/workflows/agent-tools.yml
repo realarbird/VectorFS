@@ -1,0 +1,30 @@
+name: Verify cloud agent tools
+on:
+  push:
+    paths:
+      - scripts/agent_bus.py
+      - scripts/cloud/**
+      - scripts/env.sh
+      - .devcontainer/**
+      - rust-toolchain.toml
+      - .github/workflows/agent-tools.yml
+  pull_request:
+    paths:
+      - scripts/agent_bus.py
+      - scripts/cloud/**
+      - scripts/env.sh
+      - .devcontainer/**
+      - rust-toolchain.toml
+      - .github/workflows/agent-tools.yml
+permissions:
+  contents: read
+jobs:
+  helpers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts/cloud/tests -v
+      - run: bash -n scripts/cloud/bootstrap.sh && bash -n scripts/env.sh

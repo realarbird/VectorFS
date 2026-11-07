@@ -1,0 +1,33 @@
+{
+  "head": "0911964ac96829e7cb3a88cfb1321f73ba1a18a7",
+  "source_snapshot": "/private/tmp/vectorfs-verify-0911964",
+  "source_files_checked": 667,
+  "source_changes": [],
+  "command": "cargo xtask verify",
+  "exit_code": 0,
+  "totals": {
+    "passed": 353,
+    "failed": 0,
+    "ignored": 1,
+    "groups": 50
+  },
+  "compiler_warnings": 0,
+  "log": "/Volumes/VectorFS/codex-0911964-full-verify.log",
+  "log_sha256": "2757dac935e97f0fa5830705feabd18e39803c5695d5440d496274abe87a73e9",
+  "target": "/Volumes/VectorFS/target/verify-codex-0911964",
+  "assets_output": "/Volumes/VectorFS/verify-codex-0911964-assets",
+  "toolchain": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "limitations": [
+    "macOS execution only; no Windows run",
+    "M7 evaluator remains test-only; no new aircraft handling or performance claim",
+    "separate mass-coupling follow-up in lane/codex is not included in this pinned verification"
+  ],
+  "smoke": {
+    "command": "cargo run --locked -p vfs-app -- --smoke",
+    "exit_code": 0,
+    "adapter": "Apple M4 (Metal, IntegratedGpu)",
+    "sky_colours": "PASS",
+    "log": "/Volumes/VectorFS/codex-0911964-smoke.log",
+    "log_sha256": "97d22f3aaf9135b7b087c5d0a14ce57aa5b0fc9194f2e911bbb1d615146c891a"
+  }
+}

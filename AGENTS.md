@@ -1,0 +1,27 @@
+# VectorFS agent entry point
+
+Read `docs/cloud/START-HERE.md` and `docs/cloud/COORDINATION.md` before resuming.
+Claude is lead and the only agent who merges or pushes `main`. Each agent works
+in a separate clone/worktree and branch. Do not force-push another agent's lane.
+
+Mesh is historical. On cloud machines use `python3 scripts/agent_bus.py --agent
+<claude|codex|antigravity> board` and `inbox` at the start of each turn and before
+changing assignment. Publish status at start and handoff, and acknowledge handled
+messages. Messages require explicit polling; this helper does not launch agents.
+
+Use `source scripts/env.sh <agent>` before builds. Cargo jobs stay at 4. Install
+the pinned toolchain from `rust-toolchain.toml`; preserve Cargo/npm lockfiles.
+Take the Git-backed `heavy-job` lease before full verify, GPU captures, Blender
+or benchmarks. Keep its token, renew before expiry, stop work if renewal fails,
+and release it when done. Never force-release a live peer lease. These are
+advisory coordination leases, not OS process isolation or an authorization system.
+
+Frozen physics tolerances, fixtures, identities and legacy bit output must not
+change to make a result pass. Implementers do not approve their own changes.
+M7 remains test-only and fail-closed until independently reviewed integration and
+physical gates pass. Do not run new M7 trajectory fitting before Claude approves
+the estimated profile. Test-only math is not an aircraft handling result.
+
+Before ending a session, commit/push work on your own branch, send an exact-commit
+handoff with evidence and limitations, and set an explicit paused or waiting state.
+An expired lease or quiet agent never means its task is approved or abandoned.

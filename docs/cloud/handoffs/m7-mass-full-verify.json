@@ -1,0 +1,31 @@
+{
+  "head": "a6787961e5a733d82d371fdb80841aa685ddb2e8",
+  "source_snapshot": "/private/tmp/vectorfs-verify-a678796",
+  "source_files_checked": 668,
+  "source_changes": [],
+  "target": "/Volumes/VectorFS/target/verify-codex-0911964",
+  "cache_policy": "Inactive full workspace dependency cache reused; all workspace packages cleaned before verification. Previous091 source archive remains unchanged.",
+  "command": "cargo xtask verify",
+  "exit_code": 0,
+  "totals": {
+    "passed": 358,
+    "failed": 0,
+    "ignored": 1,
+    "groups": 50
+  },
+  "compiler_warnings": 0,
+  "log": "/Volumes/VectorFS/codex-a678796-full-verify.log",
+  "log_sha256": "e9df79cf17bfcea26fcc696d5ef38ac89f0cadf8302a83d4f43e4523a512f4aa",
+  "limitations": [
+    "macOS execution only; no Windows result",
+    "test-only fixed-axis mass primitive; no live M7 evaluator or trajectory"
+  ],
+  "post_verify_source_check": {
+    "tracked_blobs": 668,
+    "changes": []
+  },
+  "ignored_test": {
+    "name": "vector::cache::tests::measure_full_cache_inventory_walk",
+    "reason": "manual external-drive 8192-entry inventory measurement"
+  }
+}

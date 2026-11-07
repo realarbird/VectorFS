@@ -5,7 +5,7 @@
 #   ./assets-src/blender/run.sh assets-src/aircraft/trainer180/build_exterior.py [-- --render-preview]
 #
 # Callers running bakes or renders on shared 16 GB development hardware must hold
-# the cross-agent mesh lock `heavy-job` for the duration of the invocation.
+# the Git-backed `heavy-job` lease for the duration (docs/cloud/COORDINATION.md).
 
 set -euo pipefail
 

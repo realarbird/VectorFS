@@ -22,7 +22,7 @@ source scripts/env.sh antigravity
 # Refresh dims.json from physics source
 npx tsx assets-src/tools/extract-trainer-dims.ts
 
-# Acquire cross-agent mesh lock `heavy-job` before running Blender bakes or renders
+# Acquire the Git-backed `heavy-job` lease before Blender (docs/cloud/COORDINATION.md)
 ./assets-src/blender/run.sh assets-src/aircraft/trainer180/build_exterior.py -- --render-preview
 ./assets-src/blender/run.sh assets-src/aircraft/trainer180/build_cockpit.py -- --render-views
 ./assets-src/blender/run.sh assets-src/airports/KJAC/build_kjac.py -- --render-views
