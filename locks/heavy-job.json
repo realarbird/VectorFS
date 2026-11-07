@@ -1,10 +1,10 @@
 {
   "agent": "codex",
-  "expires_at": "2026-11-07T18:41:27+00:00",
+  "expires_at": "2026-11-07T16:56:33+00:00",
   "reason": "Independent review GPU probes for Claude graphics P2 fixes 8d8a5e0 and GTAO ab43de9 on software Vulkan; no native performance claim",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "ef48b7fac1ad4eab900ccfcd6b427aca",
-  "updated_at": "2026-11-07T16:41:27+00:00"
+  "updated_at": "2026-11-07T16:56:33+00:00"
 }
