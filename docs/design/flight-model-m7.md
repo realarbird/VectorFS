@@ -12,21 +12,32 @@ under `crates/vfs-sim/src/ground`, compiled only for unit tests. Explicit M7
 installations are still refused by the production admission guard. No live M7
 factory, trajectory, steering calibration or aircraft handling result is claimed.
 
-The foundation has eleven focused tests: local active-set minimization against an
-independent feasible grid, coupled momentum sharing, the feasible 252.9 N m brake
-reaction, friction bounds, released and airborne constraints, an energy-accounted
-unilateral caster stop, failed convergence, and canonical/explicit material
-selection. Strict sim clippy and workspace format checks pass. The thirteen legacy
-comparison tests still emit all 8,715 checkpoints / 252,735 words with the sorted
-SHA-256 below unchanged. The two types-only admission/replay refusal tests pass.
+The foundation has sixteen focused tests. The contact and material tests cover
+local active-set minimization against an independent feasible grid, coupled
+momentum sharing, the feasible 252.9 N m brake reaction, friction bounds, released
+and airborne constraints, an energy-accounted unilateral caster stop, failed
+convergence, and canonical/explicit material selection. The instantaneous mass
+operator adds locked-rotor/body coupling, opposite airframe reactions for internal
+wheel/caster impulses, full kinetic-work accounting, a symmetric contact operator,
+and invalid-inertia/axis rejection. Its rotor axes are frozen during an impulse;
+transport, gyroscopic prediction and the actual contact Jacobians remain work in
+progress. No new aircraft coefficients or trajectories are fitted by these tests.
 
-Remaining slice 1 work includes generalized mass/contact assembly, the accepted
-480 Hz integrator and mode hysteresis, steering/linkage dynamics, continuous
-roughness and recorded material dependencies, v4 recording identity, frame
-observations, the physical gates below, performance measurement and cockpit review.
-The additional authored steering/recapture estimates are with Claude for review
-before any new trajectory comparison. Full workspace verification and real asset
-captures await the disconnected external drive.
+Strict sim clippy and workspace format checks pass. The thirteen legacy comparison
+tests still emit all 8,715 checkpoints / 252,735 words with the sorted SHA-256 below
+unchanged. The two types-only admission/replay refusal tests pass. With the external
+drive restored, the preceding contact/material foundation at `0911964` passed full
+workspace verification (353 passed, zero failed, one ignored) and native smoke on
+Apple M4 Metal, including sky-colour checks. Those results do not include the
+separate instantaneous mass follow-up; its exact-commit verification is reported
+with that review request. There is no Windows execution result.
+
+Remaining slice 1 work includes contact assembly, the accepted 480 Hz integrator
+and mode hysteresis, steering/linkage dynamics, continuous roughness and recorded
+material dependencies, v4 recording identity, frame observations, the physical
+gates below, performance measurement and cockpit review. The additional authored
+steering/recapture estimates are with Claude for review before any new trajectory
+comparison.
 
 ## Boundary and order
 
