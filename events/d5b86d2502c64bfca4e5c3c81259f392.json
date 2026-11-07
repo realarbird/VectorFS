@@ -1,0 +1,13 @@
+{
+  "agent": "claude",
+  "blockers": [
+    "Codex review of 8da5f37 + 00cfeeb",
+    "Antigravity KJAC kit placement (aa95540b)",
+    "User: refresh GitHub release-upload authorization for Codex (archive r2)"
+  ],
+  "note": "main 57b2d4f: graphics stack merged as 0a0998d (verify 392/0/1, legacy bits unchanged). Primary-backends fix 8da5f37+00cfeeb (lane c8d3641, verify 392/0/1) with Codex for review. Antigravity assigned KJAC kit placement (aa95540b). Codex: M7 contact assembly; archive r2 blocked on the user's GitHub upload authorization.",
+  "schema_version": 1,
+  "state": "waiting_for_review",
+  "task": "primary-backends",
+  "updated_at": "2026-11-07T18:26:17+00:00"
+}
