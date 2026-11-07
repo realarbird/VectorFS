@@ -29,6 +29,48 @@ pub const DEPTH_COMPARE: wgpu::CompareFunction = wgpu::CompareFunction::Greater;
 
 /// WGSL declaration of the shared view uniform. Prepend it to any shader that binds the view.
 pub const VIEW_WGSL: &str = include_str!("shaders/view.wgsl");
+/// WGSL declaration of the forward light at group 3, for transparent surfaces. Prepend it after
+/// [`VIEW_WGSL`].
+pub const FORWARD_WGSL: &str = include_str!("shaders/forward.wgsl");
+
+/// Layout of the forward light bind group, group 3 of every transparent pipeline. Identical
+/// layouts are interchangeable, so a pass can make its own.
+pub fn forward_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("forward light"),
+        entries: &[wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Storage { read_only: true },
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        }],
+    })
+}
+
+/// The colour target of every transparent pipeline: premultiplied over the lit frame.
+pub fn transparent_target() -> wgpu::ColorTargetState {
+    wgpu::ColorTargetState {
+        format: crate::renderer::HDR_FORMAT,
+        blend: Some(wgpu::BlendState {
+            color: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::One,
+                dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+                operation: wgpu::BlendOperation::Add,
+            },
+            alpha: wgpu::BlendComponent::OVER,
+        }),
+        write_mask: wgpu::ColorWrites::ALL,
+    }
+}
+
+/// Depth state of every transparent pipeline: tested against the opaque frame, never written.
+pub fn transparent_depth_state() -> wgpu::DepthStencilState {
+    wgpu::DepthStencilState { depth_write_enabled: Some(false), ..depth_state() }
+}
 
 /// Matches `View` in shaders/view.wgsl.
 #[repr(C)]
@@ -44,6 +86,11 @@ pub(crate) struct ViewUniform {
     pub eye: [f32; 4],
     pub shadow: [[f32; 4]; 4],
     pub shadow_params: [f32; 4],
+    pub cascades: [[[f32; 4]; 4]; 3],
+    /// xyz: where each cascade ends, metres from the eye; w: 1 when they hold this frame's terrain.
+    pub cascade_splits: [f32; 4],
+    /// xyz: each cascade's texel size, metres.
+    pub cascade_texels: [f32; 4],
 }
 
 /// What geometry passes need to place themselves this frame.
@@ -59,6 +106,19 @@ pub struct FrameView {
     pub viewport: (u32, u32),
     /// Vertical field of view in radians.
     pub fov_y: f32,
+    /// The terrain's sun shadow cascades, whenever the sun is up.
+    pub cascades: Option<CascadeViews>,
+}
+
+/// The terrain's sun shadow cascades for one frame, so a pass can choose what casts into each
+/// independently of what the camera sees.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CascadeViews {
+    /// Each cascade's light view-projection for eye-relative positions, nearest first. Its box
+    /// is x and y in -1 to 1 and depth in 0 to 1.
+    pub matrices: [Mat4; 3],
+    /// Each cascade's texel size, metres.
+    pub texels: [f32; 3],
 }
 
 impl FrameView {
@@ -77,11 +137,17 @@ pub trait GeometryPass {
     /// Uploads whatever changed for this frame. Called before the G-buffer pass begins.
     fn prepare(&mut self, gpu: &Gpu, view: &FrameView);
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>);
-    /// Draws whatever casts the aircraft's sun shadow into the shadow map: depth only, format
+    /// Draws whatever casts into `target`, a sun shadow map: depth only, format
     /// [`crate::SHADOW_FORMAT`], compare `LessEqual`, no colour targets. Group 0 holds a view whose
-    /// `view_proj` is the light's, for the same eye-relative positions `draw` uses. Passes that
-    /// cast nothing leave the default.
-    fn draw_shadow(&self, _pass: &mut wgpu::RenderPass<'_>) {}
+    /// `view_proj` is the light's, for the same eye-relative positions `draw` uses. The aircraft
+    /// draws into [`crate::ShadowTarget::Aircraft`] and the ground into the terrain cascades.
+    /// Passes that cast nothing leave the default.
+    fn draw_shadow(&self, _pass: &mut wgpu::RenderPass<'_>, _target: crate::ShadowTarget) {}
+    /// Draws transparent surfaces over the lit frame, after the clouds and before temporal
+    /// anti-aliasing. Group 0 holds the view and group 3 the forward light ([`FORWARD_WGSL`],
+    /// [`forward_layout`]); use [`transparent_target`] and [`transparent_depth_state`]. Output is
+    /// premultiplied: radiance the surface adds, and how much of what's behind it it hides.
+    fn draw_transparent(&self, _pass: &mut wgpu::RenderPass<'_>) {}
 }
 
 /// A display-space layer drawn after tone mapping, such as the UI. `target` is the sRGB output the
@@ -123,6 +189,8 @@ pub(crate) struct Targets {
     pub width: u32,
     pub height: u32,
     pub hdr: wgpu::TextureView,
+    /// The texture behind `hdr`, which the temporal pass copies its result into.
+    pub hdr_texture: wgpu::Texture,
     pub albedo: wgpu::TextureView,
     pub normal: wgpu::TextureView,
     pub motion: wgpu::TextureView,
@@ -147,10 +215,23 @@ impl Targets {
                 })
                 .create_view(&wgpu::TextureViewDescriptor::default())
         };
+        let hdr_texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("hdr"),
+            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: crate::renderer::HDR_FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                | wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
         Self {
             width,
             height,
-            hdr: target("hdr", crate::renderer::HDR_FORMAT),
+            hdr: hdr_texture.create_view(&wgpu::TextureViewDescriptor::default()),
+            hdr_texture,
             albedo: target("gbuffer albedo", GBUFFER_ALBEDO),
             normal: target("gbuffer normal", GBUFFER_NORMAL),
             motion: target("gbuffer motion", GBUFFER_MOTION),

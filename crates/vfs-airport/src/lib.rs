@@ -1,0 +1,312 @@
+//! The airport the flight starts at, drawn on the physics surface: every runway's asphalt, paint
+//! and edge and threshold lights, with approach lights and a PAPI on the runway being flown.
+//!
+//! The app hands the [`AirportController`] the airport and the surface; the pass rebuilds its
+//! mesh when either changes, and recolours the PAPI and runs the approach lights' sequenced flash
+//! every frame.
+
+mod geometry;
+
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use bytemuck::{Pod, Zeroable};
+use glam::DVec3;
+use vfs_core::types::TerrainSampler;
+use vfs_render::{
+    FORWARD_WGSL, FrameView, GeometryPass, Gpu, VIEW_WGSL, depth_state, gbuffer_targets,
+    transparent_depth_state, transparent_target,
+};
+use vfs_world::airports::Airport;
+
+pub use geometry::{Geometry, Light, LightKind, papi_colour, reciprocal};
+
+const AIRPORT_WGSL: &str = include_str!("airport.wgsl");
+/// The approach lights' sequenced flash runs towards the threshold once a second.
+const FLASH_PERIOD: f64 = 1.0;
+const FLASH_BOOST: f32 = 2.4;
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Uniform {
+    offset: [f32; 4],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct LightInstance {
+    centre: [f32; 3],
+    size: f32,
+    colour: [f32; 3],
+    _pad: f32,
+}
+
+#[derive(Default)]
+struct State {
+    airport: Option<Airport>,
+    approach: Option<String>,
+    surface: Option<Arc<dyn TerrainSampler>>,
+    generation: u64,
+}
+
+/// Sets what the pass draws, from any thread.
+#[derive(Clone, Default)]
+pub struct AirportController(Arc<Mutex<State>>);
+
+impl AirportController {
+    fn lock(&self) -> MutexGuard<'_, State> {
+        self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// The airport and the runway being approached, by designator; `None` draws nothing.
+    pub fn set_airport(&self, airport: Option<Airport>, approach: Option<String>) {
+        let mut state = self.lock();
+        state.airport = airport;
+        state.approach = approach;
+        state.generation += 1;
+    }
+
+    /// The physics surface the runways are laid on. A new one rebuilds the mesh.
+    pub fn set_surface(&self, surface: Arc<dyn TerrainSampler>) {
+        let mut state = self.lock();
+        if state.surface.as_ref().is_none_or(|current| !Arc::ptr_eq(current, &surface)) {
+            state.surface = Some(surface);
+            state.generation += 1;
+        }
+    }
+}
+
+struct Mesh {
+    anchor: DVec3,
+    vertices: wgpu::Buffer,
+    indices: wgpu::Buffer,
+    index_count: u32,
+    lights: Vec<Light>,
+    instances: wgpu::Buffer,
+}
+
+pub struct AirportPass {
+    controller: AirportController,
+    applied: Option<u64>,
+    mesh: Option<Mesh>,
+    uniform: wgpu::Buffer,
+    group: wgpu::BindGroup,
+    surface_pipeline: wgpu::RenderPipeline,
+    light_pipeline: wgpu::RenderPipeline,
+    scratch: Vec<LightInstance>,
+}
+
+impl AirportPass {
+    pub fn new(gpu: &Gpu, view_layout: &wgpu::BindGroupLayout) -> Self {
+        let device = &gpu.device;
+        let uniform = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("airport"),
+            size: size_of::<Uniform>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("airport"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        });
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("airport"),
+            layout: &layout,
+            entries: &[wgpu::BindGroupEntry { binding: 0, resource: uniform.as_entire_binding() }],
+        });
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("airport"),
+            bind_group_layouts: &[Some(view_layout), Some(&layout)],
+            immediate_size: 0,
+        });
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("airport"),
+            source: wgpu::ShaderSource::Wgsl([VIEW_WGSL, FORWARD_WGSL, AIRPORT_WGSL].concat().into()),
+        });
+        let surface_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("airport surface"),
+            layout: Some(&pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs_surface"),
+                compilation_options: Default::default(),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: size_of::<geometry::Vertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32, 2 => Float32x3],
+                })],
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs_surface"),
+                compilation_options: Default::default(),
+                targets: &gbuffer_targets(),
+            }),
+            primitive: wgpu::PrimitiveState { cull_mode: None, ..Default::default() },
+            // Drawn a few centimetres over the terrain's drape of the same surface; the bias keeps it
+            // in front at range, where centimetres are below the depth precision.
+            depth_stencil: Some(wgpu::DepthStencilState {
+                bias: wgpu::DepthBiasState { constant: 8, slope_scale: 1.5, clamp: 0.0 },
+                ..depth_state()
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+        let light_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("airport lights"),
+            layout: Some(&pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs_light"),
+                compilation_options: Default::default(),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: size_of::<LightInstance>() as u64,
+                    step_mode: wgpu::VertexStepMode::Instance,
+                    attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32, 2 => Float32x3],
+                })],
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs_light"),
+                compilation_options: Default::default(),
+                targets: &[Some(transparent_target())],
+            }),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: Some(transparent_depth_state()),
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+        Self {
+            controller: AirportController::default(),
+            applied: None,
+            mesh: None,
+            uniform,
+            group,
+            surface_pipeline,
+            light_pipeline,
+            scratch: Vec::new(),
+        }
+    }
+
+    pub fn controller(&self) -> AirportController {
+        self.controller.clone()
+    }
+
+    fn rebuild(&mut self, gpu: &Gpu) {
+        let state = self.controller.lock();
+        let (Some(airport), Some(surface)) = (&state.airport, &state.surface) else {
+            drop(state);
+            self.mesh = None;
+            return;
+        };
+        let built = Geometry::build(airport, state.approach.as_deref(), surface.as_ref());
+        drop(state);
+        if built.indices.is_empty() {
+            self.mesh = None;
+            return;
+        }
+        let buffer = |label, bytes: &[u8], usage| {
+            let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some(label),
+                size: bytes.len().max(4) as u64,
+                usage: usage | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            gpu.queue.write_buffer(&buffer, 0, bytes);
+            buffer
+        };
+        let instances = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("airport lights"),
+            size: (built.lights.len().max(1) * size_of::<LightInstance>()) as u64,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        self.mesh = Some(Mesh {
+            anchor: built.anchor,
+            vertices: buffer(
+                "airport vertices",
+                bytemuck::cast_slice(&built.vertices),
+                wgpu::BufferUsages::VERTEX,
+            ),
+            indices: buffer(
+                "airport indices",
+                bytemuck::cast_slice(&built.indices),
+                wgpu::BufferUsages::INDEX,
+            ),
+            index_count: built.indices.len() as u32,
+            lights: built.lights,
+            instances,
+        });
+    }
+}
+
+impl GeometryPass for AirportPass {
+    fn prepare(&mut self, gpu: &Gpu, view: &FrameView) {
+        let generation = self.controller.lock().generation;
+        if self.applied != Some(generation) {
+            self.rebuild(gpu);
+            self.applied = Some(generation);
+        }
+        let Some(mesh) = &self.mesh else { return };
+        let offset = (mesh.anchor - view.eye_ecef).as_vec3();
+        let per_pixel = view.fov_y / view.viewport.1.max(1) as f32;
+        gpu.queue.write_buffer(
+            &self.uniform,
+            0,
+            bytemuck::bytes_of(&Uniform { offset: offset.extend(per_pixel).to_array() }),
+        );
+        // The flash runs from the farthest bar to the threshold, on wall-clock frames.
+        let bars = mesh
+            .lights
+            .iter()
+            .filter_map(|l| if let LightKind::Approach(b) = l.kind { Some(b) } else { None })
+            .max();
+        let phase = (view.frame as f64 / 60.0 / FLASH_PERIOD).fract();
+        let lit = bars.map(|b| b - (phase * f64::from(b + 1)).floor().min(f64::from(b)) as u32);
+        self.scratch.clear();
+        for light in &mesh.lights {
+            let colour = match light.kind {
+                LightKind::Papi(index) => papi_colour(light.ecef, view.eye_ecef, index),
+                LightKind::Approach(bar) if Some(bar) == lit => light.colour.map(|c| c * FLASH_BOOST),
+                _ => light.colour,
+            };
+            self.scratch.push(LightInstance {
+                centre: (light.ecef - mesh.anchor).as_vec3().to_array(),
+                size: light.size,
+                colour,
+                _pad: 0.0,
+            });
+        }
+        gpu.queue.write_buffer(&mesh.instances, 0, bytemuck::cast_slice(&self.scratch));
+    }
+
+    fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+        let Some(mesh) = &self.mesh else { return };
+        pass.set_pipeline(&self.surface_pipeline);
+        pass.set_bind_group(1, &self.group, &[]);
+        pass.set_vertex_buffer(0, mesh.vertices.slice(..));
+        pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
+        pass.draw_indexed(0..mesh.index_count, 0, 0..1);
+    }
+
+    fn draw_transparent(&self, pass: &mut wgpu::RenderPass<'_>) {
+        let Some(mesh) = &self.mesh else { return };
+        if mesh.lights.is_empty() {
+            return;
+        }
+        pass.set_pipeline(&self.light_pipeline);
+        pass.set_bind_group(1, &self.group, &[]);
+        pass.set_vertex_buffer(0, mesh.instances.slice(..));
+        pass.draw(0..6, 0..mesh.lights.len() as u32);
+    }
+}

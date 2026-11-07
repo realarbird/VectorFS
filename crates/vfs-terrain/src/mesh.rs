@@ -177,6 +177,9 @@ fn edge_indices() -> impl Iterator<Item = u32> {
     top.chain(bottom).chain(left).chain(right)
 }
 
+/// How many of [`indices`] draw the grid itself; the skirts follow.
+pub const SURFACE_INDICES: u32 = ((GRID - 1) * (GRID - 1) * 6) as u32;
+
 /// Triangles shared by every node: the grid, then a strip from each edge down to its skirt.
 pub fn indices() -> Vec<u32> {
     let n = GRID as u32;
@@ -223,6 +226,16 @@ mod tests {
         assert!((south - child_south).abs() < 1e-12 && (east - child_east).abs() < 1e-12);
         let tile_m = EQUATOR_M * grid_point(key, 0.5, 0.5).0.cos() / 4096.0;
         assert!((spacing(key) * (GRID - 1) as f64 / tile_m - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_grid_comes_first_and_the_skirts_after_it() {
+        let indices = indices();
+        let grid = (GRID * GRID) as u32;
+        let (surface, skirts) = indices.split_at(SURFACE_INDICES as usize);
+        assert!(surface.iter().all(|&i| i < grid));
+        assert!(skirts.chunks(3).all(|triangle| triangle.iter().any(|&i| i >= grid)));
+        assert_eq!(skirts.len(), 4 * (GRID - 1) * 6);
     }
 
     #[test]

@@ -28,6 +28,24 @@ Native commands require the prerequisites in `platform.md`. Java 21 is required 
 - Real terrain/imagery and live METAR were exercised in the in-app browser. A 760-second production-browser autopilot flight finished at 7502 ft against a 7500 ft selection, with finite CSV telemetry and a 91250-tick replay export. The release macOS app also loaded real terrain, advanced physics and opened a live detached instrument window. Active presentation was approximately 58–60 FPS at 1440×900 on this M4 during interactive checks; physics cost was about 0.1–0.3 ms/tick. Paused idle presentation intentionally drops to 4 FPS. These readings are an interactive sample, not a sustained 1080p benchmark or GPU-time measurement.
 - The landscape 915×412 layout was inspected using viewport sizing. This does not emulate Pixel 7 GPU, touch hardware, sensors or thermal throttling.
 
+## Native frame time
+
+Measured 2026-11-06 on the Apple M4 (Metal), with a release build and the machine otherwise idle, using `vectorfs --capture-flight <dir> --bench`.
+- The view is the chase camera held on the KJAC final at 1600×900.
+- The weather is the default's scattered layer (coverage 0.18).
+- Each frame's CPU encoding and GPU work are timed in series and waited for, so these are upper bounds on the window's cost, which overlaps the two.
+
+| Configuration | Mean | p50 | p95 | p99 |
+| --- | ---: | ---: | ---: | ---: |
+| Everything on | 8.17 ms | 8.12 ms | 8.51 ms | 8.67 ms |
+| Clouds off | 6.71 ms | 6.70 ms | 6.92 ms | 7.05 ms |
+| Aircraft shadow off | 8.19 ms | 8.17 ms | 8.57 ms | 8.87 ms |
+| Temporal anti-aliasing off | 7.41 ms | 7.40 ms | 7.81 ms | 7.96 ms |
+
+So the cloud layer costs about 1.5 ms and temporal anti-aliasing about 0.8 ms; the aircraft shadow is within the run-to-run spread.
+- This is one held view, not the plan's 12-shot bench. Overcast, a low view through the layer, and 1080p will cost more.
+- Windows is not measured.
+
 ## Standard-condition flight report
 
 Values from `npm run scenarios`, nominal 2550 lb-class loading, ISA, no wind, level dry hard runway. Published reference figures are recorded with page/figure citations in `tests/acceptance/support/reference-c172s.ts`.

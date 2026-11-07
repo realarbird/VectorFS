@@ -1,0 +1,237 @@
+// One cumulus layer, ray marched at reduced resolution and composited over the resolved frame.
+// Prepended with atmosphere.wgsl and view.wgsl. A port of the web build's cloud pass: a shell
+// between the layer's base and top on a sphere the Earth's size, density from tiling Worley and
+// value noise, a short march towards the sun for self-shadowing, and a two-lobe phase function.
+// The start of each march is dithered per pixel and per frame; the temporal pass averages it out.
+
+struct Clouds {
+    // xyz: up at the eye in ECEF axes, w: the eye's height above the ellipsoid, metres.
+    up: vec4f,
+    // Base, top and the ground under the eye, metres above the ellipsoid; w: coverage, 0 to 1.
+    layer: vec4f,
+    // xyz: wind drift of the shape noise, metres; w: visibility, metres.
+    shape_offset: vec4f,
+    // xyz: drift of the detail noise; w: frame index.
+    detail_offset: vec4f,
+    // xyz: drift of the coverage noise; w: march steps.
+    cover_offset: vec4f,
+    // x: full-size pixels across one march pixel.
+    march: vec4f,
+}
+
+@group(0) @binding(0) var<uniform> view: View;
+@group(0) @binding(1) var<uniform> clouds: Clouds;
+@group(0) @binding(2) var noise: texture_3d<f32>;
+@group(0) @binding(3) var noise_sampler: sampler;
+@group(0) @binding(4) var depth_tex: texture_depth_2d;
+@group(0) @binding(5) var transmittance_lut: texture_2d<f32>;
+@group(0) @binding(6) var lut_sampler: sampler;
+@group(0) @binding(7) var<storage, read> sky_irradiance: vec4f;
+@group(0) @binding(8) var march_tex: texture_2d<f32>;
+@group(0) @binding(9) var march_sampler: sampler;
+
+const EARTH_RADIUS: f32 = 6371000.0;
+const SHAPE_SCALE: f32 = 5200.0;
+const DETAIL_SCALE: f32 = 610.0;
+const COVERAGE_SCALE: f32 = 46000.0;
+const LONGEST_MARCH: f32 = 42000.0;
+
+struct Varyings {
+    @builtin(position) position: vec4f,
+    @location(0) clip: vec2f,
+}
+
+@vertex
+fn vs_main(@builtin(vertex_index) index: u32) -> Varyings {
+    let uv = vec2f(f32((index << 1u) & 2u), f32(index & 2u));
+    var out: Varyings;
+    out.clip = uv * 2.0 - 1.0;
+    out.position = vec4f(out.clip, 0.0, 1.0);
+    return out;
+}
+
+fn altitude_at(p: vec3f) -> f32 {
+    return clouds.up.w + dot(p, clouds.up.xyz) + dot(p, p) / (2.0 * EARTH_RADIUS);
+}
+
+/// Distances along a ray with up-component `mu` where the altitude reaches `a`, in a stable
+/// small-curvature expansion; negative when it never does.
+fn shell(a: f32, mu: f32) -> vec2f {
+    let d = mu * mu - 2.0 * (clouds.up.w - a) / EARTH_RADIUS;
+    if (d < 0.0) {
+        return vec2f(-1.0);
+    }
+    let root = sqrt(d);
+    return EARTH_RADIUS * vec2f(-mu - root, -mu + root);
+}
+
+fn remap(x: f32, a: f32, b: f32, c: f32, d: f32) -> f32 {
+    return c + (x - a) * (d - c) / (b - a);
+}
+
+fn density(p: vec3f, detailed: bool) -> f32 {
+    let base = clouds.layer.x;
+    let top = clouds.layer.y;
+    let fraction = clamp((altitude_at(p) - base) / (top - base), 0.0, 1.0);
+    let profile = smoothstep(0.0, 0.1, fraction) * smoothstep(1.0, 0.45, fraction);
+    let cover = textureSampleLevel(noise, noise_sampler, (p + clouds.cover_offset.xyz) / COVERAGE_SCALE, 0.0).r;
+    let amount = clamp(clouds.layer.w * 1.3 + (cover - 0.5) * 0.8, 0.0, 1.0);
+    let shape = textureSampleLevel(noise, noise_sampler, (p + clouds.shape_offset.xyz) / SHAPE_SCALE, 0.0).rg;
+    let body = clamp(remap(shape.r * 0.72 + shape.g * 0.28, 1.0 - amount, 1.0, 0.0, 1.0), 0.0, 1.0) * profile;
+    if (body <= 0.0 || !detailed) {
+        return body;
+    }
+    let fine = textureSampleLevel(noise, noise_sampler, (p + clouds.detail_offset.xyz) / DETAIL_SCALE, 0.0).rg;
+    return clamp(body - (1.0 - fine.g * 0.6 - fine.r * 0.4) * 0.34 * (1.0 - body), 0.0, 1.0);
+}
+
+fn phase(c: f32, g: f32) -> f32 {
+    let h = g * g;
+    return (1.0 - h) / (12.566 * pow(1.0 + h - 2.0 * g * c, 1.5));
+}
+
+fn light_march(start: vec3f, sun: vec3f) -> f32 {
+    var p = start;
+    var optical = 0.0;
+    var stride = 70.0;
+    for (var i = 0; i < 5; i++) {
+        p += sun * stride;
+        optical += density(p, false) * stride;
+        stride *= 1.5;
+    }
+    return exp(-optical * 0.012);
+}
+
+/// Sunlight reaching altitude `height` metres, through the atmosphere above it, or none once the
+/// sun has set below that altitude's horizon: the table is only defined above it.
+fn sunlight(height: f32, cos_zenith: f32) -> vec3f {
+    let r = BOTTOM + max(height, 1.0) / 1000.0;
+    let horizon = -sqrt(max(1.0 - (BOTTOM / r) * (BOTTOM / r), 0.0));
+    let above = smoothstep(horizon - 0.01, horizon + 0.01, cos_zenith);
+    let uv = transmittance_uv(r, max(cos_zenith, horizon));
+    return textureSampleLevel(transmittance_lut, lut_sampler, uv, 0.0).rgb * view.sun_ecef.w * above;
+}
+
+/// Where along the view ray the layer begins, metres; negative when the ray misses it.
+fn entry(mu: f32) -> f32 {
+    let height = clouds.up.w;
+    if (height < clouds.layer.x) {
+        return shell(clouds.layer.x, mu).y;
+    }
+    if (height > clouds.layer.y) {
+        return shell(clouds.layer.y, mu).x;
+    }
+    return 0.0;
+}
+
+@fragment
+fn fs_march(in: Varyings) -> @location(0) vec4f {
+    let near = view.inv_view_proj * vec4f(in.clip, 1.0, 1.0);
+    let ray = normalize(near.xyz / near.w);
+    let up = clouds.up.xyz;
+    let mu = dot(ray, up);
+    let base = clouds.layer.x;
+    let top = clouds.layer.y;
+    let lower = shell(base, mu);
+    let upper = shell(top, mu);
+    let height = clouds.up.w;
+    var start = 0.0;
+    var finish = 0.0;
+    if (height < base) {
+        if (lower.y < 0.0) {
+            return vec4f(0.0);
+        }
+        start = lower.y;
+        finish = upper.y;
+    } else if (height > top) {
+        if (upper.x < 0.0) {
+            return vec4f(0.0);
+        }
+        start = upper.x;
+        finish = select(upper.y, lower.x, lower.x > 0.0);
+    } else {
+        finish = select(upper.y, lower.x, lower.x > 0.0);
+    }
+    let terrain = shell(clouds.layer.z, mu);
+    if (terrain.x > 0.0) {
+        finish = min(finish, terrain.x);
+    }
+    // Stop at the nearest surface in this pixel's footprint of the full-size depth.
+    let full = vec2i(textureDimensions(depth_tex));
+    let footprint = i32(clouds.march.x);
+    let corner = vec2i(floor(in.position.xy)) * footprint;
+    var nearest = 0.0;
+    for (var y = 0; y < footprint; y++) {
+        for (var x = 0; x < footprint; x++) {
+            nearest = max(nearest, textureLoad(depth_tex, clamp(corner + vec2i(x, y), vec2i(0), full - 1), 0));
+        }
+    }
+    if (nearest > 0.0) {
+        let surface = view.inv_view_proj * vec4f(in.clip, nearest, 1.0);
+        finish = min(finish, length(surface.xyz / surface.w));
+    }
+    finish = min(finish, start + LONGEST_MARCH);
+    if (finish <= start) {
+        return vec4f(0.0);
+    }
+
+    let steps = max(clouds.cover_offset.w, 1.0);
+    let stride = (finish - start) / steps;
+    let pixel = in.position.xy;
+    let dither = fract(52.9829189 * fract(dot(pixel, vec2f(0.06711056, 0.00583715))) + clouds.detail_offset.w * 0.61803399);
+    var t = start + stride * dither;
+    var transmittance = 1.0;
+    let sun = normalize(view.sun_ecef.xyz);
+    let cosine = dot(ray, sun);
+    let scatter = mix(phase(cosine, 0.72), phase(cosine, -0.2), 0.32);
+    // Sky light inside a cloud has scattered many times, which whitens and brightens it; a
+    // single-scattering sky term alone leaves cloud bases a dark blue.
+    let sky_radiance = sky_irradiance.rgb / 3.14159265;
+    let sky = mix(sky_radiance, vec3f(dot(sky_radiance, vec3f(0.2126, 0.7152, 0.0722))), 0.6) * 2.4;
+    var light = vec3f(0.0);
+    for (var i = 0; i < i32(steps); i++) {
+        if (transmittance <= 0.015) {
+            break;
+        }
+        let p = ray * t;
+        t += stride;
+        var d = density(p, false);
+        if (d <= 0.0) {
+            continue;
+        }
+        d = density(p, true);
+        if (d <= 0.0) {
+            continue;
+        }
+        let altitude = altitude_at(p);
+        let direct = light_march(p, sun);
+        let powder = 1.0 - exp(-d * 9.0);
+        let absorbed = exp(-d * stride * 0.014);
+        let fraction = clamp((altitude - base) / (top - base), 0.0, 1.0);
+        let energy = sunlight(altitude, dot(sun, up)) * direct * scatter * 7.5 * mix(0.55, 1.0, powder)
+            + sky * mix(0.45, 1.0, fraction);
+        light += transmittance * (1.0 - absorbed) * energy;
+        transmittance *= absorbed;
+    }
+    let fade = exp(-start / max(clouds.shape_offset.w * 2.2, 500.0));
+    return vec4f(light, 1.0 - transmittance) * fade;
+}
+
+/// Lays the marched clouds over the frame, except in front of nearer surfaces: the reduced march
+/// already stops at the nearest surface of its footprint, and this keeps a cloud from bleeding
+/// over an edge in front of it.
+@fragment
+fn fs_composite(in: Varyings) -> @location(0) vec4f {
+    let coord = vec2i(in.position.xy);
+    let depth = textureLoad(depth_tex, coord, 0);
+    if (depth > 0.0) {
+        let near = view.inv_view_proj * vec4f(in.clip, 1.0, 1.0);
+        let ray = normalize(near.xyz / near.w);
+        let surface = view.inv_view_proj * vec4f(in.clip, depth, 1.0);
+        let starts = entry(dot(ray, clouds.up.xyz));
+        if (starts < 0.0 || length(surface.xyz / surface.w) < starts) {
+            return vec4f(0.0);
+        }
+    }
+    return textureSampleLevel(march_tex, march_sampler, in.position.xy * view.viewport.zw, 0.0);
+}

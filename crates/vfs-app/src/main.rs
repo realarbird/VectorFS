@@ -9,7 +9,8 @@
 //! where dragging with the right button looks around, and F2 goes back outside. A controller works
 //! the same way as in the web build. Backquote shows the developer overlay, which has every control the web
 //! build had. The engine, wind and cockpit are heard through the default output device unless
-//! `--mute` is given. A panic on any thread writes a crash report (see `crash.rs`), and one on
+//! `--mute` is given. `--capture-flight <dir>` adds `--bench` to time frames, `--evening` to fly
+//! the same final with the sun low, and `--night` to fly it after dark with the lights on. A panic on any thread writes a crash report (see `crash.rs`), and one on
 //! the simulation thread stops the flight with its message rather than freezing it.
 
 mod cockpit;
@@ -132,13 +133,130 @@ fn main() -> Result<()> {
         return capture_terrain(std::path::Path::new(dir));
     }
     if let Some(dir) = args.iter().position(|arg| arg == "--capture-flight").and_then(|i| args.get(i + 1)) {
-        return capture_flight(std::path::Path::new(dir), &start);
+        let bench = args.iter().any(|arg| arg == "--bench");
+        let time = if args.iter().any(|arg| arg == "--night") {
+            CaptureTime::Night
+        } else if args.iter().any(|arg| arg == "--evening") {
+            CaptureTime::Evening
+        } else {
+            CaptureTime::Afternoon
+        };
+        return capture_flight(std::path::Path::new(dir), &start, bench, time);
     }
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
     let mut shell = Shell { start, ..Shell::default() };
     event_loop.run_app(&mut shell)?;
     shell.error.map_or(Ok(()), Err)
+}
+
+/// Times the held chase view with everything on, then with each costly pass off, and writes
+/// `bench.json`. Frames run back to back, each waited for, so a frame's time is its CPU encoding
+/// and GPU work in series: an upper bound on what the window, which overlaps them, takes.
+fn frame_times(
+    capture: &mut vfs_render::Capture,
+    inputs: &FrameInputs,
+    clouds: Option<vfs_render::CloudLayer>,
+    shadow: Option<vfs_render::ShadowFocus>,
+    dir: &std::path::Path,
+) -> Result<()> {
+    const WARM_UP: usize = 30;
+    const FRAMES: usize = 240;
+    let run = |capture: &mut vfs_render::Capture,
+               label: &str,
+               clouds,
+               shadow,
+               temporal,
+               occlusion|
+     -> Result<serde_json::Value> {
+        let renderer = capture.renderer_mut();
+        renderer.set_clouds(clouds);
+        renderer.set_shadow_focus(shadow);
+        renderer.set_temporal(temporal);
+        renderer.set_occlusion(occlusion);
+        for _ in 0..WARM_UP {
+            capture.time_frame(inputs)?;
+        }
+        let mut ms: Vec<f64> = (0..FRAMES)
+            .map(|_| capture.time_frame(inputs).map(|d| d.as_secs_f64() * 1000.0))
+            .collect::<Result<_>>()?;
+        ms.sort_by(f64::total_cmp);
+        let at = |p: usize| ms[(ms.len() - 1) * p / 100];
+        let mean = ms.iter().sum::<f64>() / ms.len() as f64;
+        println!(
+            "bench {label:<12} mean {mean:6.2} ms  p50 {:6.2}  p95 {:6.2}  p99 {:6.2}",
+            at(50),
+            at(95),
+            at(99)
+        );
+        Ok(serde_json::json!({ "mean_ms": mean, "p50_ms": at(50), "p95_ms": at(95), "p99_ms": at(99) }))
+    };
+    let all = run(capture, "all on", clouds, shadow, true, true)?;
+    let no_clouds = run(capture, "no clouds", None, shadow, true, true)?;
+    let no_shadow = run(capture, "no shadow", clouds, None, true, true)?;
+    let no_temporal = run(capture, "no temporal", clouds, shadow, false, true)?;
+    let no_occlusion = run(capture, "no occlusion", clouds, shadow, true, false)?;
+    let (width, height) = capture.size();
+    let report = serde_json::json!({
+        "adapter": capture.adapter(),
+        "width": width,
+        "height": height,
+        "frames": FRAMES,
+        "note": "Held chase view on final at the start airport; CPU encoding and GPU work in series per frame.",
+        "all_on": all,
+        "no_clouds": no_clouds,
+        "no_shadow": no_shadow,
+        "no_temporal": no_temporal,
+        "no_occlusion": no_occlusion,
+    });
+    std::fs::write(dir.join("bench.json"), serde_json::to_string_pretty(&report)?)?;
+    let renderer = capture.renderer_mut();
+    renderer.set_clouds(clouds);
+    renderer.set_shadow_focus(shadow);
+    renderer.set_temporal(true);
+    renderer.set_occlusion(true);
+    Ok(())
+}
+
+/// How far the propeller has blurred into its disc: blades below a fast idle, all disc by a
+/// run-up's speed, where a frame-rate sample of the blades would only strobe.
+fn propeller_blur(rpm: f64) -> f32 {
+    let t = ((rpm - 250.0) / 550.0).clamp(0.0, 1.0) as f32;
+    t * t * (3.0 - 2.0 * t)
+}
+
+#[cfg(test)]
+mod propeller_tests {
+    #[test]
+    fn the_propeller_blurs_between_a_fast_idle_and_a_run_up() {
+        assert_eq!(super::propeller_blur(0.0), 0.0);
+        assert_eq!(super::propeller_blur(250.0), 0.0);
+        assert_eq!(super::propeller_blur(800.0), 1.0);
+        assert_eq!(super::propeller_blur(2_700.0), 1.0);
+        let steps: Vec<f32> = (0..=40).map(|i| super::propeller_blur(200.0 + 20.0 * f64::from(i))).collect();
+        assert!(steps.windows(2).all(|w| w[1] >= w[0]));
+    }
+}
+
+/// `controls` with the nav, beacon, strobe and landing lights on and the panel, radio and
+/// glareshield lighting up, for flying at night.
+fn lit(
+    controls: vfs_core::types::Controls,
+    aircraft: &vfs_core::types::AircraftDefinition,
+) -> vfs_core::types::Controls {
+    let mut controls = flight::canonical(controls, aircraft);
+    let (Some(systems), Some(lighting)) =
+        (controls.systems.as_mut(), aircraft.systems.as_ref().and_then(|d| d.lighting.as_ref()))
+    else {
+        return controls;
+    };
+    for switch in &lighting.switches {
+        if ["nav", "beacon", "strobe", "landing"].contains(&switch.id.as_str()) {
+            systems.lights.switches_on |= 1 << switch.slot;
+        }
+    }
+    systems.lights.dimmers = [0.8, 0.5, 0.7, 0.4];
+    controls
 }
 
 /// The aircraft's sun shadow map covers this far around its reference point: the half span, the
@@ -150,6 +268,31 @@ fn shadow_focus(snapshot: &SimulationSnapshot) -> vfs_render::ShadowFocus {
         center_ecef: BodyTransform::from_snapshot(snapshot).position_ecef,
         radius: SHADOW_RADIUS_M,
     }
+}
+
+/// The weather's one cloud layer, 1 500 m deep from its base above the airport, drifting with
+/// the wind; `None` for a clear sky.
+fn cloud_layer(
+    weather: &Weather,
+    airport_elevation: f64,
+    at: vfs_core::geodesy::Geodetic,
+) -> Option<vfs_render::CloudLayer> {
+    if weather.cloud_coverage <= 0.0 {
+        return None;
+    }
+    let [north, east, _down] = ned_basis(at.lat, at.lon).map(DVec3::from_array);
+    // The wind blows from its direction.
+    let towards = (weather.wind_direction + 180.0) * DEG;
+    let wind = (north * towards.cos() + east * towards.sin()) * weather.wind_speed;
+    let base = (airport_elevation + weather.cloud_base) as f32;
+    Some(vfs_render::CloudLayer {
+        base_m: base,
+        top_m: base + 1_500.0,
+        ground_m: airport_elevation as f32,
+        coverage: weather.cloud_coverage as f32,
+        visibility_m: weather.visibility as f32,
+        wind_ecef: wind.as_vec3(),
+    })
 }
 
 /// A fixed camera and sun in the local east-north-up frame, for the capture shots.
@@ -344,7 +487,18 @@ const COCKPIT_SHOTS: [(&str, cockpit::Look); 4] = [
 /// after ten seconds, printing the readout every two seconds and saving a chase shot every ten.
 /// Then saves the last frame with the developer overlay open, and from the left seat with the
 /// pointer on the throttle in the panel shot. Needs the network.
-fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
+/// When `--capture-flight` flies.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CaptureTime {
+    Afternoon,
+    /// The sun low, for long shadows: `--evening`.
+    Evening,
+    /// After dark with the lights on: `--night`.
+    Night,
+}
+
+fn capture_flight(dir: &std::path::Path, start: &Start, bench: bool, time: CaptureTime) -> Result<()> {
+    let night = time == CaptureTime::Night;
     const SETTLE_LIMIT: Duration = Duration::from_secs(60);
     const FLIGHT: Duration = Duration::from_secs(30);
     const POWER_REDUCTION: Duration = Duration::from_secs(10);
@@ -352,8 +506,19 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
     std::fs::create_dir_all(dir)?;
     let (mut world, runway) = start.world()?;
     let mut capture = vfs_render::Capture::new(1600, 900)?;
+    // The flight runs frame after frame like the window, so it is shown the same way.
+    capture.renderer_mut().set_temporal(true);
+    capture.renderer_mut().set_occlusion(true);
     let link = world.link.clone();
     capture.add_pass_with(|gpu, layout| Box::new(Terrain::new(gpu, layout, link)));
+    let mut runways = None;
+    capture.add_pass_with(|gpu, layout| {
+        let pass = vfs_airport::AirportPass::new(gpu, layout);
+        runways = Some(pass.controller());
+        Box::new(pass)
+    });
+    let runways = runways.context("the runway pass was not built")?;
+    runways.set_airport(Some(world.airport.clone()), Some(runway.clone()));
     let mut built = None;
     capture.add_pass_with(|gpu, layout| {
         let (pass, missing) = model::pass(gpu, layout, model::exterior());
@@ -389,9 +554,15 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
         &initial,
         Running,
         Weather::default(),
-        flight::afternoon_utc(),
+        match time {
+            CaptureTime::Afternoon => flight::afternoon_utc(),
+            CaptureTime::Evening => flight::evening_utc(),
+            CaptureTime::Night => flight::night_utc(),
+        },
     )?;
     flight.set_held(true);
+    // At night the lights are on and the panel lit, as a pilot would have them.
+    let base = if night { lit(flight.trimmed, &flight.aircraft) } else { flight.trimmed };
     let (mut joints, mut propeller, mut wheels) = (JointValues::default(), 0.0, [0.0; 3]);
     let chase = Chase::default();
     let started = Instant::now();
@@ -402,7 +573,7 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
             anyhow::bail!("simulation stopped: {failure}");
         }
         let since = released.map_or(Duration::ZERO, |at| at.elapsed());
-        let mut controls = flight.trimmed;
+        let mut controls = base;
         if since >= POWER_REDUCTION {
             controls.throttle = 0.4;
         }
@@ -432,7 +603,11 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
             std::thread::sleep(Duration::from_millis(30));
         }
         aircraft.set_pose(BodyTransform::from_snapshot(&snapshot));
+        aircraft.set_propeller_blur(propeller_blur(snapshot.sensors.rpm));
+        runways.set_surface(world.terrain().snapshot());
         capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
+        let layer = cloud_layer(&Weather::default(), world.airport.elevation, snapshot.sensors.location);
+        capture.renderer_mut().set_clouds(layer);
         joints.step_from_snapshot(&snapshot, &flight.aircraft, 1.0 / 30.0, &mut propeller, &mut wheels);
         aircraft.set_joints(joints.clone());
         dev.record(&snapshot);
@@ -457,6 +632,16 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
     // The flight ran a few ticks between the last frame and the hold, so pose the model again.
     aircraft.set_pose(BodyTransform::from_snapshot(&snapshot));
     capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
+    if bench {
+        let layer = cloud_layer(&Weather::default(), world.airport.elevation, snapshot.sensors.location);
+        frame_times(
+            &mut capture,
+            &chase.inputs(&snapshot, 1.0 / 60.0),
+            layer,
+            Some(shadow_focus(&snapshot)),
+            dir,
+        )?;
+    }
     let view = dev::View {
         snapshot: &snapshot,
         aircraft: &flight.aircraft,
@@ -665,6 +850,11 @@ struct Shell {
     dev: Option<dev::DevOverlay>,
     /// Engine, wind and cockpit sound; `None` when muted or without an output device.
     speaker: Option<vfs_audio::Speaker>,
+    /// The weather the flight was started with, for the cloud layer.
+    weather: Weather,
+    /// The start airport's runways, and when they were last laid on the surface.
+    runways: Option<vfs_airport::AirportController>,
+    runways_laid: Option<Instant>,
     start: Start,
     opened: Option<Instant>,
     last_frame: Option<Instant>,
@@ -681,8 +871,13 @@ impl Shell {
         let (gpu, presenter) = Gpu::for_window(window.clone(), size.width, size.height)?;
         let (width, height) = presenter.size();
         let mut renderer = Renderer::new(&gpu, presenter.format(), width, height);
+        renderer.set_temporal(true);
+        renderer.set_occlusion(true);
         let (world, runway) = self.start.world()?;
         renderer.add_pass(Box::new(Terrain::new(&gpu, renderer.view_layout(), world.link.clone())));
+        let runways = vfs_airport::AirportPass::new(&gpu, renderer.view_layout());
+        self.runways = Some(runways.controller());
+        renderer.add_pass(Box::new(runways));
         self.scenery = scenery::Scenery::new(world.terrain(), &world.airport)?;
         if let Some(scenery) = &self.scenery {
             let link = Arc::clone(&scenery.link);
@@ -741,6 +936,11 @@ impl Shell {
         } else {
             (flight::approach_start(&world.airport, runway, &surface)?, Running)
         };
+        self.weather = weather;
+        if let Some(runways) = &self.runways {
+            runways.set_airport(Some(world.airport.clone()), Some(runway.to_owned()));
+            self.runways_laid = None;
+        }
         let flight =
             flight::Flight::start(world.terrain(), &start, condition, weather, flight::afternoon_utc())?;
         flight.set_held(true);
@@ -894,6 +1094,15 @@ impl Shell {
         if let Some(model) = &self.model {
             model.set_pose(BodyTransform::from_snapshot(&snapshot));
             renderer.set_shadow_focus(Some(shadow_focus(&snapshot)));
+            renderer.set_clouds(cloud_layer(&self.weather, world.airport.elevation, s.location));
+            // Streamed tiles publish new surfaces often; relaying the runways every few seconds keeps
+            // them on the ground without rebuilding them every frame.
+            if let Some(runways) = &self.runways
+                && self.runways_laid.is_none_or(|at| at.elapsed() > Duration::from_secs(2))
+            {
+                runways.set_surface(world.terrain().snapshot());
+                self.runways_laid = Some(Instant::now());
+            }
             let aircraft = &flight.aircraft;
             self.joints.step_from_snapshot(
                 &snapshot,
@@ -905,6 +1114,7 @@ impl Shell {
             model.set_joints(self.joints.clone());
             model.set_visibility(cockpit::exterior_visibility(self.in_cockpit));
             model.set_emission(lights::exterior(&snapshot, &flight.aircraft));
+            model.set_propeller_blur(propeller_blur(snapshot.sensors.rpm));
         }
         if let Some(cockpit) = &mut self.cockpit {
             cockpit.update(gpu, &snapshot, &flight.aircraft, &self.joints, dt, self.in_cockpit);
