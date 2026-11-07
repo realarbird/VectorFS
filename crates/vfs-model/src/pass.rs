@@ -486,8 +486,8 @@ struct GpuDrawItem {
     base_material_index: usize,
     material_index: usize,
     prim_uv_bounds: [f32; 4],
-    /// The middle of the primitive's bounds, in its node's frame: where glass sorts by distance.
-    centre: Vec3,
+    /// Its connected pieces, each a contiguous run of its indices, sorted by distance when glass.
+    panes: Vec<Pane>,
     vertex_buffer: wgpu::Buffer,
     index_buffer: wgpu::Buffer,
     index_count: u32,
@@ -595,10 +595,78 @@ pub(crate) fn blade_nodes(asset: &GlbAsset, swept: &Swept) -> Vec<bool> {
 /// The order to draw see-through surfaces in, farthest from the eye first, each given by its
 /// index and its eye-relative position, so overlapping panes blend the same way whatever order the
 /// asset lists them in. Equal distances keep index order.
-pub(crate) fn back_to_front(items: impl IntoIterator<Item = (usize, Vec3)>) -> Vec<usize> {
-    let mut items: Vec<(usize, f32)> = items.into_iter().map(|(i, p)| (i, p.length_squared())).collect();
+pub(crate) fn back_to_front<T: Copy + Ord>(items: impl IntoIterator<Item = (T, Vec3)>) -> Vec<T> {
+    let mut items: Vec<(T, f32)> = items.into_iter().map(|(i, p)| (i, p.length_squared())).collect();
     items.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     items.into_iter().map(|(i, _)| i).collect()
+}
+
+/// One connected piece of a primitive: a contiguous run of its indices, and the middle of its
+/// vertices' bounds in the node's frame.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Pane {
+    pub indices: std::ops::Range<u32>,
+    pub centre: Vec3,
+}
+
+/// Regroups a primitive's triangles by connected piece, in order of each piece's first triangle,
+/// and returns the regrouped indices with each piece's run. Vertices at the same position join
+/// their triangles, so split normals or uvs don't split a pane. A canopy authored as one primitive
+/// can then blend its windows in distance order like separate draws.
+pub(crate) fn panes(vertices: &[ModelVertex], indices: &[u32]) -> (Vec<u32>, Vec<Pane>) {
+    let whole = |indices: &[u32]| {
+        let centre = bounds_centre(vertices);
+        (indices.to_vec(), vec![Pane { indices: 0..indices.len() as u32, centre }])
+    };
+    if !indices.len().is_multiple_of(3) || indices.iter().any(|&i| i as usize >= vertices.len()) {
+        return whole(indices);
+    }
+    fn root(parent: &mut [u32], mut i: u32) -> u32 {
+        while parent[i as usize] != i {
+            parent[i as usize] = parent[parent[i as usize] as usize];
+            i = parent[i as usize];
+        }
+        i
+    }
+    let mut parent: Vec<u32> = (0..vertices.len() as u32).collect();
+    let join = |parent: &mut Vec<u32>, a: u32, b: u32| {
+        let (a, b) = (root(parent, a), root(parent, b));
+        if a != b {
+            parent[a.max(b) as usize] = a.min(b);
+        }
+    };
+    // Adding zero folds -0 into 0, so a welded position has one bit pattern.
+    let mut welded = std::collections::HashMap::new();
+    for (i, v) in vertices.iter().enumerate() {
+        let key = v.position.map(|c| (c + 0.0).to_bits());
+        let first = *welded.entry(key).or_insert(i as u32);
+        join(&mut parent, first, i as u32);
+    }
+    let (triangles, _) = indices.as_chunks::<3>();
+    for t in triangles {
+        join(&mut parent, t[0], t[1]);
+        join(&mut parent, t[1], t[2]);
+    }
+    let mut pieces: Vec<(u32, Vec<u32>)> = Vec::new();
+    for t in triangles {
+        let r = root(&mut parent, t[0]);
+        match pieces.iter_mut().find(|(piece, _)| *piece == r) {
+            Some((_, list)) => list.extend_from_slice(t),
+            None => pieces.push((r, t.to_vec())),
+        }
+    }
+    let mut regrouped = Vec::with_capacity(indices.len());
+    let mut out = Vec::with_capacity(pieces.len());
+    for (_, list) in pieces {
+        let (min, max) = list.iter().fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(lo, hi), &i| {
+            let p = Vec3::from(vertices[i as usize].position);
+            (lo.min(p), hi.max(p))
+        });
+        let start = regrouped.len() as u32;
+        regrouped.extend_from_slice(&list);
+        out.push(Pane { indices: start..regrouped.len() as u32, centre: (min + max) * 0.5 });
+    }
+    (regrouped, out)
 }
 
 fn bounds_centre(vertices: &[ModelVertex]) -> Vec3 {
@@ -851,7 +919,17 @@ impl GpuModelResources {
                 });
                 gpu.queue.write_buffer(&vertex_buffer, 0, v_bytes);
 
-                let i_bytes = bytemuck::cast_slice(&prim.indices);
+                // See-through primitives are regrouped by pane, so each pane sorts on its own.
+                let blend = materials_slice
+                    .get(prim.material_index)
+                    .is_some_and(|m| m.alpha_mode == AlphaMode::Blend);
+                let (indices, panes) = if blend {
+                    panes(&prim.vertices, &prim.indices)
+                } else {
+                    let all = 0..prim.indices.len() as u32;
+                    (prim.indices.clone(), vec![Pane { indices: all, centre: bounds_centre(&prim.vertices) }])
+                };
+                let i_bytes = bytemuck::cast_slice(&indices);
                 let index_buffer = device.create_buffer(&wgpu::BufferDescriptor {
                     label: Some(&mesh.name),
                     size: i_bytes.len() as u64,
@@ -871,7 +949,7 @@ impl GpuModelResources {
                     base_material_index: prim.material_index,
                     material_index: prim.material_index,
                     prim_uv_bounds: compute_prim_uv_bounds(&prim.vertices),
-                    centre: bounds_centre(&prim.vertices),
+                    panes,
                     vertex_buffer,
                     index_buffer,
                     index_count: prim.indices.len() as u32,
@@ -952,8 +1030,8 @@ pub struct AircraftModelPass {
     /// The spinning propeller's disc, in the transparent pass.
     disc_pipeline: wgpu::RenderPipeline,
     disc: Option<PropellerDisc>,
-    /// This frame's glass draws, farthest from the eye first.
-    glass_order: Vec<usize>,
+    /// This frame's glass panes as (draw, pane), farthest from the eye first.
+    glass_order: Vec<(usize, usize)>,
     /// How far the propeller has blurred into its disc, this frame.
     blur: f32,
     material_layout: wgpu::BindGroupLayout,
@@ -1581,13 +1659,17 @@ impl GeometryPass for AircraftModelPass {
                 .copy_from_slice(bytemuck::bytes_of(&uniform));
         }
 
-        let glass: Vec<(usize, Vec3)> = self
+        let glass: Vec<((usize, usize), Vec3)> = self
             .draws
             .iter()
             .enumerate()
             .filter(|(_, item)| self.glass(item))
-            .map(|(idx, item)| {
-                (idx, (curr_model_to_cam * curr_nodes[item.node_index]).transform_point3(item.centre))
+            .flat_map(|(idx, item)| {
+                let world = curr_model_to_cam * curr_nodes[item.node_index];
+                item.panes
+                    .iter()
+                    .enumerate()
+                    .map(move |(pane, p)| ((idx, pane), world.transform_point3(p.centre)))
             })
             .collect();
         self.glass_order = back_to_front(glass);
@@ -1663,22 +1745,31 @@ impl GeometryPass for AircraftModelPass {
 
     /// Glass: the sky and sun reflected at a Fresnel angle, and the tint dimming what's behind.
     /// Panes blend farthest first, sorted by the middle of their bounds each frame, so where they
-    /// overlap on screen the nearer one is laid over the farther whatever the asset's order.
+    /// overlap on screen the nearer one is laid over the farther whatever the asset's order. A
+    /// primitive holding several disconnected panes sorts each one.
     fn draw_transparent(&self, pass: &mut wgpu::RenderPass<'_>) {
         if self.draws.is_empty() || !self.drawn {
             return;
         }
         pass.set_pipeline(&self.glass_pipeline);
-        for &idx in &self.glass_order {
-            let Some(item) = self.draws.get(idx) else { continue };
+        let mut bound = None;
+        for &(idx, pane) in &self.glass_order {
+            let (Some(item), Some(pane)) =
+                (self.draws.get(idx), self.draws.get(idx).and_then(|d| d.panes.get(pane)))
+            else {
+                continue;
+            };
             if !self.shown.get(idx).copied().unwrap_or(true) {
                 continue;
             }
-            pass.set_bind_group(1, &self.material_groups[item.material_index], &[]);
-            pass.set_bind_group(2, &self.draw_bind_group, &[(idx as u32) * self.draw_stride]);
-            pass.set_vertex_buffer(0, item.vertex_buffer.slice(..));
-            pass.set_index_buffer(item.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
-            pass.draw_indexed(0..item.index_count, 0, 0..1);
+            if bound != Some(idx) {
+                pass.set_bind_group(1, &self.material_groups[item.material_index], &[]);
+                pass.set_bind_group(2, &self.draw_bind_group, &[(idx as u32) * self.draw_stride]);
+                pass.set_vertex_buffer(0, item.vertex_buffer.slice(..));
+                pass.set_index_buffer(item.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+                bound = Some(idx);
+            }
+            pass.draw_indexed(pane.indices.clone(), 0, 0..1);
         }
         // The blur disc, wherever the blades it stands in for are shown.
         if let (Some(disc), Some(group)) = (&self.disc, self.material_groups.first())

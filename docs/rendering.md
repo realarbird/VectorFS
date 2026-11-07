@@ -24,7 +24,7 @@
 6. **Transparent surfaces** (`GeometryPass::draw_transparent`).
    - They are drawn over the lit frame, premultiplied, against the opaque depth without writing it.
    - Group 3 holds the forward light (`FORWARD_WGSL`): the sky's irradiance and the sunlight reaching the eye, both written by the atmosphere each frame.
-   - Glass is drawn only here. It never enters the G-buffer or casts a shadow. It reflects the sky by Schlick's Fresnel, glints where it mirrors the sun, and its tint dims what's behind it. Panes are blended farthest first, sorted each frame by the middle of their bounds, so overlapping panes look the same whatever order the asset lists them in.
+   - Glass is drawn only here. It never enters the G-buffer or casts a shadow. It reflects the sky by Schlick's Fresnel, glints where it mirrors the sun, and its tint dims what's behind it. Panes are blended farthest first, sorted each frame by the middle of their bounds, so overlapping panes look the same whatever order the asset lists them in. A blend primitive is regrouped at load into its connected pieces (triangles joined by shared vertex positions), each a contiguous index run, so a canopy authored as one primitive sorts window by window (`pass::panes`).
    - A spinning propeller is drawn here as the disc it sweeps (`ModelController::set_propeller_blur`; the app blurs from 250 to 800 rpm).
      - The disc is measured at load from the meshes under the `propeller` joint, built in that node's frame and given its own draw slot.
      - Its coverage falls off as a blade's chord over the ring's circumference, with a pale ring where the painted tips pass.

@@ -1927,6 +1927,88 @@ mod tests {
     }
 
     #[test]
+    fn a_primitive_of_disconnected_panes_regroups_into_one_run_per_pane() {
+        let vertex = |x: f32, y: f32, z: f32| crate::glb::ModelVertex {
+            position: [x, y, z],
+            normal: [1.0, 0.0, 0.0],
+            uv: [0.0, 0.0],
+            tangent: [0.0, 1.0, 0.0, 1.0],
+        };
+        // Two quads 0.5 m apart along x. The far quad repeats its shared corners with their own
+        // vertices, as split normals or uvs would, and its triangles interleave with the near one's.
+        let vertices = vec![
+            vertex(0.5, -1.0, -1.0),
+            vertex(0.5, 1.0, -1.0),
+            vertex(0.5, 1.0, 1.0),
+            vertex(0.5, -1.0, 1.0),
+            vertex(0.0, -1.0, -1.0),
+            vertex(0.0, 1.0, -1.0),
+            vertex(0.0, 1.0, 1.0),
+            vertex(0.0, 1.0, 1.0),
+            vertex(0.0, -1.0, 1.0),
+            vertex(0.0, -1.0, -1.0),
+        ];
+        let indices = vec![4, 5, 6, 0, 1, 2, 7, 8, 9, 0, 2, 3];
+        let (regrouped, panes) = crate::pass::panes(&vertices, &indices);
+        assert_eq!(panes.len(), 2, "{panes:?}");
+        assert_eq!(regrouped, vec![4, 5, 6, 7, 8, 9, 0, 1, 2, 0, 2, 3]);
+        assert_eq!(panes[0].indices, 0..6);
+        assert_eq!(panes[1].indices, 6..12);
+        assert_eq!(panes[0].centre, glam::Vec3::ZERO);
+        assert_eq!(panes[1].centre, glam::Vec3::new(0.5, 0.0, 0.0));
+        // Malformed lists stay whole rather than losing triangles.
+        let (kept, one) = crate::pass::panes(&vertices, &[0, 1, 2, 3]);
+        assert_eq!((kept, one.len()), (vec![0, 1, 2, 3], 1));
+    }
+
+    /// One mesh primitive holding two square panes 0.5 m apart under one blend material, the
+    /// near one (x = 0.5) listed first or last.
+    fn two_pane_glb(near_first: bool) -> Vec<u8> {
+        let quad =
+            |x: f32, half: f32| [[x, -half, -half], [x, half, -half], [x, half, half], [x, -half, half]];
+        let mut positions: Vec<[f32; 3]> = quad(0.5, 0.3).to_vec();
+        positions.extend(quad(0.0, 0.5));
+        let mut indices: Vec<u32> = vec![0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7];
+        if !near_first {
+            indices.rotate_left(6);
+        }
+        let mut bin: Vec<u8> = positions.iter().flatten().flat_map(|c| c.to_le_bytes()).collect();
+        // The near pane's normals lean far from the view, so its Fresnel reflection and coverage
+        // differ from the face-on far pane's and the blend order shows.
+        let mut normals = [[1.0f32, 0.0, 0.0]; 8];
+        normals[..4].fill([0.2, 0.98, 0.0]);
+        bin.extend(normals.iter().flatten().flat_map(|c| c.to_le_bytes()));
+        bin.extend([[0.0f32, 0.0]; 8].iter().flatten().flat_map(|c| c.to_le_bytes()));
+        bin.extend(indices.iter().flat_map(|i| i.to_le_bytes()));
+        let json = format!(
+            r#"{{"asset":{{"version":"2.0"}},"buffers":[{{"byteLength":{}}}],
+            "bufferViews":[{{"buffer":0,"byteOffset":0,"byteLength":96}},{{"buffer":0,"byteOffset":96,"byteLength":96}},
+              {{"buffer":0,"byteOffset":192,"byteLength":64}},{{"buffer":0,"byteOffset":256,"byteLength":48}}],
+            "accessors":[{{"bufferView":0,"componentType":5126,"count":8,"type":"VEC3","min":[0,-0.5,-0.5],"max":[0.5,0.5,0.5]}},
+              {{"bufferView":1,"componentType":5126,"count":8,"type":"VEC3"}},
+              {{"bufferView":2,"componentType":5126,"count":8,"type":"VEC2"}},
+              {{"bufferView":3,"componentType":5125,"count":12,"type":"SCALAR"}}],
+            "materials":[{{"name":"canopy","doubleSided":true,"alphaMode":"BLEND","pbrMetallicRoughness":{{"baseColorFactor":[0.2,0.9,0.3,0.9]}}}}],
+            "meshes":[{{"name":"canopy_mesh","primitives":[{{"attributes":{{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2}},"indices":3,"material":0}}]}}],
+            "nodes":[{{"name":"canopy","mesh":0}}],"scenes":[{{"nodes":[0]}}],"scene":0}}"#,
+            bin.len()
+        )
+        .into_bytes();
+        glb_container(json, &bin)
+    }
+
+    #[test]
+    fn panes_of_one_glass_primitive_blend_farthest_first_whatever_their_index_order() {
+        let Some(near_first) = middle_pixel(two_pane_glb(true), 3.0, |_| {}) else {
+            eprintln!("Skipping canopy pane capture: no GPU adapter");
+            return;
+        };
+        let far_first = middle_pixel(two_pane_glb(false), 3.0, |_| {}).unwrap();
+        eprintln!("near panes first {near_first:?}, far first {far_first:?}");
+        assert_eq!(near_first, far_first, "the panes of one primitive blend in index order");
+    }
+
+    #[test]
     fn visibility_hides_named_parts_with_everything_under_them_and_glass() {
         // One triangle drawn by four nodes: a panel with a knob under it, a wing and a glass window.
         let bin: Vec<u8> = [[0.0f32, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
