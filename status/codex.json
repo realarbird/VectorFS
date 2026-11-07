@@ -1,9 +1,11 @@
 {
   "agent": "codex",
-  "blockers": [],
-  "note": "Received explicit M7 approval/landing (79f3d03 -> main e7fd854). Starting assigned archive repair ceb7fb21 on branch from current main; bench b79993b review queued; contact Jacobians not started. Production M7 remains refused; estimates frozen.",
+  "blockers": [
+    "GitHub release-upload authorization to uploads.github.com returns 401 Bad credentials; user asked to refresh connection"
+  ],
+  "note": "Archive candidate ee15c93 pushed from main 0599f42; original assets/workspaces/cache restore, evidence defect repaired with all 9562 file bytes/manifests preserved and unchanged helper local restore PASS. New release upload returns HTTP401; no remote-r2 restore or acceptance claimed. Bench b79993b APPROVE sent; M7 contact assembly queued.",
   "schema_version": 1,
-  "state": "working",
+  "state": "blocked",
   "task": "evidence-archive-r2",
-  "updated_at": "2026-11-07T17:16:30+00:00"
+  "updated_at": "2026-11-07T17:29:47+00:00"
 }
