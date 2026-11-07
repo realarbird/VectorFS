@@ -1,0 +1,3237 @@
+{
+  "targets_reviewed": {
+    "commit_a": "0c15861edeb6db61246ffd3d1820d4170e4fe300",
+    "commit_b": "154e5887e84107bd543b10e51c30df756e2ed982",
+    "inventory_baseline": "8761d26a3c94a068cec0dec437c7dfedbc075528"
+  },
+  "verified_glb_files": {
+    "trainer180_exterior.glb": {
+      "path": "assets-out/trainer180/trainer180_exterior.glb",
+      "bytes": 3146552,
+      "sha256": "c1ce1e13ac2bf4f624ad78180a9445a622a6f79c6fde5c7706725816bdce4272",
+      "matches_manifest": true
+    },
+    "trainer180_exterior_lod1.glb": {
+      "path": "assets-out/trainer180/trainer180_exterior_lod1.glb",
+      "bytes": 2806512,
+      "sha256": "0a57257109753efa0a993fa3ff9d8d73005234b43525a8fa14ceb0181841297d",
+      "matches_manifest": true
+    },
+    "trainer180_exterior_lod2.glb": {
+      "path": "assets-out/trainer180/trainer180_exterior_lod2.glb",
+      "bytes": 2557968,
+      "sha256": "27fd0d1299775e4368fd21edf14208e80685d0a13e93021b51697844f6d13955",
+      "matches_manifest": true
+    },
+    "trainer180_cockpit.glb": {
+      "path": "assets-out/trainer180/trainer180_cockpit.glb",
+      "bytes": 818520,
+      "sha256": "44625812a51e05556a4f9d158c0233f40db4139b2c0d25ccf2f815d1024092d0",
+      "matches_manifest": true
+    }
+  },
+  "check_1_blade_nodes_lod0_lod1_lod2": {
+    "all_lods_pass": true,
+    "lods": {
+      "trainer180_exterior.glb": {
+        "glb": "trainer180_exterior.glb",
+        "swept": {
+          "node_index": 59,
+          "node_name": "propeller",
+          "axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "centre_prop_frame_m": [
+            0.034121,
+            0.0,
+            0.0
+          ],
+          "centre_world_model_m": [
+            2.234121,
+            0.02,
+            0.0
+          ],
+          "radius_m": 0.966187,
+          "hub_threshold_m": 0.483093
+        },
+        "propeller_child_meshes": [
+          {
+            "node_index": 56,
+            "node_name": "propeller_blade_lower",
+            "radius_m": 0.966187,
+            "axial_min_m": -0.029941,
+            "axial_max_m": 0.043602,
+            "vertex_count": 300,
+            "threshold_m": 0.483093,
+            "is_blade": true
+          },
+          {
+            "node_index": 57,
+            "node_name": "propeller_blade_upper",
+            "radius_m": 0.966187,
+            "axial_min_m": -0.043602,
+            "axial_max_m": 0.030541,
+            "vertex_count": 300,
+            "threshold_m": 0.483093,
+            "is_blade": true
+          },
+          {
+            "node_index": 58,
+            "node_name": "propeller_spinner",
+            "radius_m": 0.165,
+            "axial_min_m": -0.03,
+            "axial_max_m": 0.265,
+            "vertex_count": 201,
+            "threshold_m": 0.483093,
+            "is_blade": false
+          }
+        ],
+        "classified_blade_nodes": [
+          "propeller_blade_lower",
+          "propeller_blade_upper"
+        ],
+        "classified_hub_or_spinner_nodes": [
+          "propeller_spinner"
+        ],
+        "any_outside_propeller_marked_blade": false,
+        "spinner_disc_intersection_note": {
+          "disc_axial_x_prop_m": 0.034121,
+          "spinner_axial_range_prop_m": [
+            -0.03,
+            0.265
+          ],
+          "spinner_approx_radius_near_disc_plane_m": 0.148
+        },
+        "passes_expected_split": true
+      },
+      "trainer180_exterior_lod1.glb": {
+        "glb": "trainer180_exterior_lod1.glb",
+        "swept": {
+          "node_index": 59,
+          "node_name": "propeller",
+          "axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "centre_prop_frame_m": [
+            0.04339,
+            0.0,
+            0.0
+          ],
+          "centre_world_model_m": [
+            2.24339,
+            0.02,
+            0.0
+          ],
+          "radius_m": 0.966187,
+          "hub_threshold_m": 0.483093
+        },
+        "propeller_child_meshes": [
+          {
+            "node_index": 56,
+            "node_name": "propeller_blade_lower",
+            "radius_m": 0.966187,
+            "axial_min_m": -0.029543,
+            "axial_max_m": 0.043635,
+            "vertex_count": 152,
+            "threshold_m": 0.483093,
+            "is_blade": true
+          },
+          {
+            "node_index": 57,
+            "node_name": "propeller_blade_upper",
+            "radius_m": 0.966187,
+            "axial_min_m": -0.043635,
+            "axial_max_m": 0.030603,
+            "vertex_count": 152,
+            "threshold_m": 0.483093,
+            "is_blade": true
+          },
+          {
+            "node_index": 58,
+            "node_name": "propeller_spinner",
+            "radius_m": 0.165,
+            "axial_min_m": -0.03,
+            "axial_max_m": 0.265,
+            "vertex_count": 145,
+            "threshold_m": 0.483093,
+            "is_blade": false
+          }
+        ],
+        "classified_blade_nodes": [
+          "propeller_blade_lower",
+          "propeller_blade_upper"
+        ],
+        "classified_hub_or_spinner_nodes": [
+          "propeller_spinner"
+        ],
+        "any_outside_propeller_marked_blade": false,
+        "spinner_disc_intersection_note": {
+          "disc_axial_x_prop_m": 0.04339,
+          "spinner_axial_range_prop_m": [
+            -0.03,
+            0.265
+          ],
+          "spinner_approx_radius_near_disc_plane_m": 0.148
+        },
+        "passes_expected_split": true
+      },
+      "trainer180_exterior_lod2.glb": {
+        "glb": "trainer180_exterior_lod2.glb",
+        "swept": {
+          "node_index": 58,
+          "node_name": "propeller",
+          "axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "centre_prop_frame_m": [
+            0.059427,
+            0.0,
+            0.0
+          ],
+          "centre_world_model_m": [
+            2.259427,
+            0.02,
+            0.0
+          ],
+          "radius_m": 0.966187,
+          "hub_threshold_m": 0.483093
+        },
+        "propeller_child_meshes": [
+          {
+            "node_index": 55,
+            "node_name": "propeller_blade_lower",
+            "radius_m": 0.966187,
+            "axial_min_m": -0.028984,
+            "axial_max_m": 0.043475,
+            "vertex_count": 55,
+            "threshold_m": 0.483093,
+            "is_blade": true
+          },
+          {
+            "node_index": 56,
+            "node_name": "propeller_blade_upper",
+            "radius_m": 0.966187,
+            "axial_min_m": -0.043475,
+            "axial_max_m": 0.028984,
+            "vertex_count": 55,
+            "threshold_m": 0.483093,
+            "is_blade": true
+          },
+          {
+            "node_index": 57,
+            "node_name": "propeller_spinner",
+            "radius_m": 0.165,
+            "axial_min_m": -0.03,
+            "axial_max_m": 0.265,
+            "vertex_count": 89,
+            "threshold_m": 0.483093,
+            "is_blade": false
+          }
+        ],
+        "classified_blade_nodes": [
+          "propeller_blade_lower",
+          "propeller_blade_upper"
+        ],
+        "classified_hub_or_spinner_nodes": [
+          "propeller_spinner"
+        ],
+        "any_outside_propeller_marked_blade": false,
+        "spinner_disc_intersection_note": {
+          "disc_axial_x_prop_m": 0.059427,
+          "spinner_axial_range_prop_m": [
+            -0.03,
+            0.265
+          ],
+          "spinner_approx_radius_near_disc_plane_m": 0.148
+        },
+        "passes_expected_split": true
+      }
+    }
+  },
+  "check_2_pass_panes": {
+    "exterior_lod0_five_panes_match_task1": true,
+    "cockpit_all_15_draws_single_piece": true,
+    "trainer180_exterior_lod0": {
+      "glb": "trainer180_exterior.glb",
+      "blend_draw_count": 1,
+      "draws": [
+        {
+          "node_index": 27,
+          "node_name": "fuselage_glass",
+          "draw_order_index": 21,
+          "primitive_index": 0,
+          "material": "glass_canopy",
+          "total_vertices": 598,
+          "total_indices": 2916,
+          "regrouped_indices_len": 2916,
+          "pane_count": 5,
+          "panes": [
+            {
+              "pane_index": 0,
+              "draw_order_index": 21,
+              "label": "fuselage_glass#comp0_windshield",
+              "index_range": [
+                0,
+                1296
+              ],
+              "triangle_count": 432,
+              "centre_local_m": [
+                0.69,
+                0.623579,
+                0.004308
+              ],
+              "centre_world_model_m": [
+                0.69,
+                0.623579,
+                0.004308
+              ],
+              "world_aabb_min_m": [
+                0.38,
+                0.197158,
+                -0.549506
+              ],
+              "world_aabb_max_m": [
+                1.0,
+                1.05,
+                0.558121
+              ],
+              "matches_task1_inventory": true,
+              "task1_centroid_max_abs_diff_m": 0.0
+            },
+            {
+              "pane_index": 1,
+              "draw_order_index": 21,
+              "label": "fuselage_glass#comp1_right_front_door",
+              "index_range": [
+                1296,
+                1656
+              ],
+              "triangle_count": 120,
+              "centre_local_m": [
+                -0.005,
+                0.733912,
+                0.508627
+              ],
+              "centre_world_model_m": [
+                -0.005,
+                0.733912,
+                0.508627
+              ],
+              "world_aabb_min_m": [
+                -0.36,
+                0.542069,
+                0.453812
+              ],
+              "world_aabb_max_m": [
+                0.35,
+                0.925754,
+                0.563442
+              ],
+              "matches_task1_inventory": true,
+              "task1_centroid_max_abs_diff_m": 0.0
+            },
+            {
+              "pane_index": 2,
+              "draw_order_index": 21,
+              "label": "fuselage_glass#comp2_left_front_door",
+              "index_range": [
+                1656,
+                2016
+              ],
+              "triangle_count": 120,
+              "centre_local_m": [
+                -0.005,
+                0.795137,
+                -0.48919
+              ],
+              "centre_world_model_m": [
+                -0.005,
+                0.795137,
+                -0.48919
+              ],
+              "world_aabb_min_m": [
+                -0.36,
+                0.62992,
+                -0.555221
+              ],
+              "world_aabb_max_m": [
+                0.35,
+                0.960353,
+                -0.423159
+              ],
+              "matches_task1_inventory": true,
+              "task1_centroid_max_abs_diff_m": 0.0
+            },
+            {
+              "pane_index": 3,
+              "draw_order_index": 21,
+              "label": "fuselage_glass#comp3_right_rear_cabin",
+              "index_range": [
+                2016,
+                2466
+              ],
+              "triangle_count": 150,
+              "centre_local_m": [
+                -0.98,
+                0.663756,
+                0.467685
+              ],
+              "centre_world_model_m": [
+                -0.98,
+                0.663756,
+                0.467685
+              ],
+              "world_aabb_min_m": [
+                -1.52,
+                0.444426,
+                0.375153
+              ],
+              "world_aabb_max_m": [
+                -0.44,
+                0.883086,
+                0.560217
+              ],
+              "matches_task1_inventory": true,
+              "task1_centroid_max_abs_diff_m": 0.0
+            },
+            {
+              "pane_index": 4,
+              "draw_order_index": 21,
+              "label": "fuselage_glass#comp4_left_rear_cabin",
+              "index_range": [
+                2466,
+                2916
+              ],
+              "triangle_count": 150,
+              "centre_local_m": [
+                -0.98,
+                0.717584,
+                -0.451506
+              ],
+              "centre_world_model_m": [
+                -0.98,
+                0.717584,
+                -0.451506
+              ],
+              "world_aabb_min_m": [
+                -1.52,
+                0.511677,
+                -0.55189
+              ],
+              "world_aabb_max_m": [
+                -0.44,
+                0.923492,
+                -0.351122
+              ],
+              "matches_task1_inventory": true,
+              "task1_centroid_max_abs_diff_m": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    "trainer180_exterior_lod1": {
+      "glb": "trainer180_exterior_lod1.glb",
+      "blend_draw_count": 1,
+      "draws": [
+        {
+          "node_index": 27,
+          "node_name": "fuselage_glass",
+          "draw_order_index": 21,
+          "primitive_index": 0,
+          "material": "glass_canopy",
+          "total_vertices": 350,
+          "total_indices": 1614,
+          "regrouped_indices_len": 1614,
+          "pane_count": 5,
+          "panes": [
+            {
+              "pane_index": 0,
+              "draw_order_index": 21,
+              "label": "fuselage_glass#comp0_windshield",
+              "index_range": [
+                0,
+                798
+              ],
+              "triangle_count": 266,
+              "centre_local_m": [
+                0.69,
+                0.626137,
+                0.006676
+              ],
+              "centre_world_model_m": [
+                0.69,
+                0.626137,
+                0.006676
+              ],
+              "world_aabb_min_m": [
+                0.38,
+                0.202273,
+                -0.544158
+              ],
+              "world_aabb_max_m": [
+                1.0,
+                1.05,
+                0.557509
+              ]
+            },
+            {
+              "pane_index": 1,
+              "draw_order_index": 21,
+              "label": "fuselage_glass#comp1_right_front_door",
+              "index_range": [
+                798,
+                966
+              ],
+              "triangle_count": 56,
+              "centre_local_m": [
+                -0.005,
+                0.731429,
+                0.513181
+              ],
+              "centre_world_model_m": [
+                -0.005,
+                0.731429,
+                0.513181
+              ],
+              "world_aabb_min_m": [
+                -0.36,
+                0.550484,
+                0.463509
+              ],
+              "world_aabb_max_m": [
+                0.35,
+                0.912373,
+                0.562853
+              ]
+            },
+            {
+              "pane_index": 2,
+              "draw_order_index": 21,
+              "label": "fuselage_glass#comp2_left_front_door",
+              "index_range": [
+                966,
+                1134
+              ],
+              "triangle_count": 56,
+              "centre_local_m": [
+                -0.005,
+                0.813936,
+                -0.485914
+              ],
+              "centre_world_model_m": [
+                -0.005,
+                0.813936,
+                -0.485914
+              ],
+              "world_aabb_min_m": [
+                -0.36,
+                0.666201,
+                -0.550099
+              ],
+              "world_aabb_max_m": [
+                0.35,
+                0.961671,
+                -0.421729
+              ]
+            },
+            {
+              "pane_index": 3,
+              "draw_order_index": 21,
+              "label": "fuselage_glass#comp3_right_rear_cabin",
+              "index_range": [
+                1134,
+                1374
+              ],
+              "triangle_count": 80,
+              "centre_local_m": [
+                -0.98,
+                0.680387,
+                0.459738
+              ],
+              "centre_world_model_m": [
+                -0.98,
+                0.680387,
+                0.459738
+              ],
+              "world_aabb_min_m": [
+                -1.52,
+                0.450697,
+                0.35985
+              ],
+              "world_aabb_max_m": [
+                -0.44,
+                0.910077,
+                0.559626
+              ]
+            },
+            {
+              "pane_index": 4,
+              "draw_order_index": 21,
+              "label": "fuselage_glass#comp4_left_rear_cabin",
+              "index_range": [
+                1374,
+                1614
+              ],
+              "triangle_count": 80,
+              "centre_local_m": [
+                -0.98,
+                0.750228,
+                -0.434625
+              ],
+              "centre_world_model_m": [
+                -0.98,
+                0.750228,
+                -0.434625
+              ],
+              "world_aabb_min_m": [
+                -1.52,
+                0.540591,
+                -0.546719
+              ],
+              "world_aabb_max_m": [
+                -0.44,
+                0.959864,
+                -0.322531
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "trainer180_exterior_lod2": {
+      "glb": "trainer180_exterior_lod2.glb",
+      "blend_draw_count": 1,
+      "draws": [
+        {
+          "node_index": 27,
+          "node_name": "fuselage_glass",
+          "draw_order_index": 21,
+          "primitive_index": 0,
+          "material": "glass_canopy",
+          "total_vertices": 132,
+          "total_indices": 504,
+          "regrouped_indices_len": 504,
+          "pane_count": 5,
+          "panes": [
+            {
+              "pane_index": 0,
+              "draw_order_index": 21,
+              "label": "fuselage_glass#comp0_windshield",
+              "index_range": [
+                0,
+                264
+              ],
+              "triangle_count": 88,
+              "centre_local_m": [
+                0.69,
+                0.599101,
+                0.010445
+              ],
+              "centre_world_model_m": [
+                0.69,
+                0.599101,
+                0.010445
+              ],
+              "world_aabb_min_m": [
+                0.38,
+                0.148202,
+                -0.541506
+              ],
+              "world_aabb_max_m": [
+                1.0,
+                1.05,
+                0.562396
+              ]
+            },
+            {
+              "pane_index": 1,
+              "draw_order_index": 21,
+              "label": "fuselage_glass#comp1_right_front_door",
+              "index_range": [
+                264,
+                312
+              ],
+              "triangle_count": 16,
+              "centre_local_m": [
+                -0.005,
+                0.653245,
+                0.53372
+              ],
+              "centre_world_model_m": [
+                -0.005,
+                0.653245,
+                0.53372
+              ],
+              "world_aabb_min_m": [
+                -0.36,
+                0.459624,
+                0.499925
+              ],
+              "world_aabb_max_m": [
+                0.35,
+                0.846866,
+                0.567514
+              ]
+            },
+            {
+              "pane_index": 2,
+              "draw_order_index": 21,
+              "label": "fuselage_glass#comp2_left_front_door",
+              "index_range": [
+                312,
+                360
+              ],
+              "triangle_count": 16,
+              "centre_local_m": [
+                -0.005,
+                0.81448,
+                -0.491495
+              ],
+              "centre_world_model_m": [
+                -0.005,
+                0.81448,
+                -0.491495
+              ],
+              "world_aabb_min_m": [
+                -0.36,
+                0.681481,
+                -0.547542
+              ],
+              "world_aabb_max_m": [
+                0.35,
+                0.947478,
+                -0.435448
+              ]
+            },
+            {
+              "pane_index": 3,
+              "draw_order_index": 21,
+              "label": "fuselage_glass#comp3_right_rear_cabin",
+              "index_range": [
+                360,
+                432
+              ],
+              "triangle_count": 24,
+              "centre_local_m": [
+                -0.98,
+                0.614511,
+                0.478654
+              ],
+              "centre_world_model_m": [
+                -0.98,
+                0.614511,
+                0.478654
+              ],
+              "world_aabb_min_m": [
+                -1.52,
+                0.384776,
+                0.392962
+              ],
+              "world_aabb_max_m": [
+                -0.44,
+                0.844246,
+                0.564346
+              ]
+            },
+            {
+              "pane_index": 4,
+              "draw_order_index": 21,
+              "label": "fuselage_glass#comp4_left_rear_cabin",
+              "index_range": [
+                432,
+                504
+              ],
+              "triangle_count": 24,
+              "centre_local_m": [
+                -0.98,
+                0.749295,
+                -0.439428
+              ],
+              "centre_world_model_m": [
+                -0.98,
+                0.749295,
+                -0.439428
+              ],
+              "world_aabb_min_m": [
+                -1.52,
+                0.552961,
+                -0.544153
+              ],
+              "world_aabb_max_m": [
+                -0.44,
+                0.945629,
+                -0.334702
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "trainer180_cockpit": {
+      "glb": "trainer180_cockpit.glb",
+      "blend_draw_count": 15,
+      "draws": [
+        {
+          "node_index": 225,
+          "node_name": "gauge_lens_ai",
+          "draw_order_index": 191,
+          "primitive_index": 0,
+          "material": "instrument_glass",
+          "total_vertices": 25,
+          "total_indices": 72,
+          "regrouped_indices_len": 72,
+          "pane_count": 1,
+          "panes": [
+            {
+              "pane_index": 0,
+              "draw_order_index": 191,
+              "label": "gauge_lens_ai",
+              "index_range": [
+                0,
+                72
+              ],
+              "triangle_count": 24,
+              "centre_local_m": [
+                0.9665,
+                0.4,
+                -0.27
+              ],
+              "centre_world_model_m": [
+                0.9665,
+                0.4,
+                -0.27
+              ],
+              "world_aabb_min_m": [
+                0.9665,
+                0.360908,
+                -0.309092
+              ],
+              "world_aabb_max_m": [
+                0.9665,
+                0.439092,
+                -0.230908
+              ]
+            }
+          ]
+        },
+        {
+          "node_index": 226,
+          "node_name": "gauge_lens_alt",
+          "draw_order_index": 192,
+          "primitive_index": 0,
+          "material": "instrument_glass",
+          "total_vertices": 25,
+          "total_indices": 72,
+          "regrouped_indices_len": 72,
+          "pane_count": 1,
+          "panes": [
+            {
+              "pane_index": 0,
+              "draw_order_index": 192,
+              "label": "gauge_lens_alt",
+              "index_range": [
+                0,
+                72
+              ],
+              "triangle_count": 24,
+              "centre_local_m": [
+                0.9665,
+                0.4,
+                -0.15
+              ],
+              "centre_world_model_m": [
+                0.9665,
+                0.4,
+                -0.15
+              ],
+              "world_aabb_min_m": [
+                0.9665,
+                0.360908,
+                -0.189092
+              ],
+              "world_aabb_max_m": [
+                0.9665,
+                0.439092,
+                -0.110908
+              ]
+            }
+          ]
+        },
+        {
+          "node_index": 227,
+          "node_name": "gauge_lens_asi",
+          "draw_order_index": 193,
+          "primitive_index": 0,
+          "material": "instrument_glass",
+          "total_vertices": 25,
+          "total_indices": 72,
+          "regrouped_indices_len": 72,
+          "pane_count": 1,
+          "panes": [
+            {
+              "pane_index": 0,
+              "draw_order_index": 193,
+              "label": "gauge_lens_asi",
+              "index_range": [
+                0,
+                72
+              ],
+              "triangle_count": 24,
+              "centre_local_m": [
+                0.9665,
+                0.4,
+                -0.39
+              ],
+              "centre_world_model_m": [
+                0.9665,
+                0.4,
+                -0.39
+              ],
+              "world_aabb_min_m": [
+                0.9665,
+                0.360908,
+                -0.429092
+              ],
+              "world_aabb_max_m": [
+                0.9665,
+                0.439092,
+                -0.350908
+              ]
+            }
+          ]
+        },
+        {
+          "node_index": 228,
+          "node_name": "gauge_lens_cdi1",
+          "draw_order_index": 194,
+          "primitive_index": 0,
+          "material": "instrument_glass",
+          "total_vertices": 25,
+          "total_indices": 72,
+          "regrouped_indices_len": 72,
+          "pane_count": 1,
+          "panes": [
+            {
+              "pane_index": 0,
+              "draw_order_index": 194,
+              "label": "gauge_lens_cdi1",
+              "index_range": [
+                0,
+                72
+              ],
+              "triangle_count": 24,
+              "centre_local_m": [
+                0.9665,
+                0.4,
+                -0.03
+              ],
+              "centre_world_model_m": [
+                0.9665,
+                0.4,
+                -0.03
+              ],
+              "world_aabb_min_m": [
+                0.9665,
+                0.360908,
+                -0.069092
+              ],
+              "world_aabb_max_m": [
+                0.9665,
+                0.439092,
+                0.009092
+              ]
+            }
+          ]
+        },
+        {
+          "node_index": 229,
+          "node_name": "gauge_lens_clock",
+          "draw_order_index": 195,
+          "primitive_index": 0,
+          "material": "instrument_glass",
+          "total_vertices": 25,
+          "total_indices": 72,
+          "regrouped_indices_len": 72,
+          "pane_count": 1,
+          "panes": [
+            {
+              "pane_index": 0,
+              "draw_order_index": 195,
+              "label": "gauge_lens_clock",
+              "index_range": [
+                0,
+                72
+              ],
+              "triangle_count": 24,
+              "centre_local_m": [
+                0.9668,
+                0.43,
+                -0.475
+              ],
+              "centre_world_model_m": [
+                0.9668,
+                0.43,
+                -0.475
+              ],
+              "world_aabb_min_m": [
+                0.9668,
+                0.401854,
+                -0.503146
+              ],
+              "world_aabb_max_m": [
+                0.9668,
+                0.458146,
+                -0.446854
+              ]
+            }
+          ]
+        },
+        {
+          "node_index": 230,
+          "node_name": "gauge_lens_dg",
+          "draw_order_index": 196,
+          "primitive_index": 0,
+          "material": "instrument_glass",
+          "total_vertices": 25,
+          "total_indices": 72,
+          "regrouped_indices_len": 72,
+          "pane_count": 1,
+          "panes": [
+            {
+              "pane_index": 0,
+              "draw_order_index": 196,
+              "label": "gauge_lens_dg",
+              "index_range": [
+                0,
+                72
+              ],
+              "triangle_count": 24,
+              "centre_local_m": [
+                0.9665,
+                0.26,
+                -0.27
+              ],
+              "centre_world_model_m": [
+                0.9665,
+                0.26,
+                -0.27
+              ],
+              "world_aabb_min_m": [
+                0.9665,
+                0.220908,
+                -0.309092
+              ],
+              "world_aabb_max_m": [
+                0.9665,
+                0.299092,
+                -0.230908
+              ]
+            }
+          ]
+        },
+        {
+          "node_index": 231,
+          "node_name": "gauge_lens_egt_ff",
+          "draw_order_index": 197,
+          "primitive_index": 0,
+          "material": "instrument_glass",
+          "total_vertices": 25,
+          "total_indices": 72,
+          "regrouped_indices_len": 72,
+          "pane_count": 1,
+          "panes": [
+            {
+              "pane_index": 0,
+              "draw_order_index": 197,
+              "label": "gauge_lens_egt_ff",
+              "index_range": [
+                0,
+                72
+              ],
+              "triangle_count": 24,
+              "centre_local_m": [
+                0.9668,
+                0.278,
+                -0.48
+              ],
+              "centre_world_model_m": [
+                0.9668,
+                0.278,
+                -0.48
+              ],
+              "world_aabb_min_m": [
+                0.9668,
+                0.249854,
+                -0.508146
+              ],
+              "world_aabb_max_m": [
+                0.9668,
+                0.306146,
+                -0.451854
+              ]
+            }
+          ]
+        },
+        {
+          "node_index": 232,
+          "node_name": "gauge_lens_fuel_qty",
+          "draw_order_index": 198,
+          "primitive_index": 0,
+          "material": "instrument_glass",
+          "total_vertices": 25,
+          "total_indices": 72,
+          "regrouped_indices_len": 72,
+          "pane_count": 1,
+          "panes": [
+            {
+              "pane_index": 0,
+              "draw_order_index": 198,
+              "label": "gauge_lens_fuel_qty",
+              "index_range": [
+                0,
+                72
+              ],
+              "triangle_count": 24,
+              "centre_local_m": [
+                0.9668,
+                0.344,
+                -0.48
+              ],
+              "centre_world_model_m": [
+                0.9668,
+                0.344,
+                -0.48
+              ],
+              "world_aabb_min_m": [
+                0.9668,
+                0.315854,
+                -0.508146
+              ],
+              "world_aabb_max_m": [
+                0.9668,
+                0.372146,
+                -0.451854
+              ]
+            }
+          ]
+        },
+        {
+          "node_index": 233,
+          "node_name": "gauge_lens_oil_tp",
+          "draw_order_index": 199,
+          "primitive_index": 0,
+          "material": "instrument_glass",
+          "total_vertices": 25,
+          "total_indices": 72,
+          "regrouped_indices_len": 72,
+          "pane_count": 1,
+          "panes": [
+            {
+              "pane_index": 0,
+              "draw_order_index": 199,
+              "label": "gauge_lens_oil_tp",
+              "index_range": [
+                0,
+                72
+              ],
+              "triangle_count": 24,
+              "centre_local_m": [
+                0.9668,
+                0.212,
+                -0.48
+              ],
+              "centre_world_model_m": [
+                0.9668,
+                0.212,
+                -0.48
+              ],
+              "world_aabb_min_m": [
+                0.9668,
+                0.183854,
+                -0.508146
+              ],
+              "world_aabb_max_m": [
+                0.9668,
+                0.240146,
+                -0.451854
+              ]
+            }
+          ]
+        },
+        {
+          "node_index": 234,
+          "node_name": "gauge_lens_tach",
+          "draw_order_index": 200,
+          "primitive_index": 0,
+          "material": "instrument_glass",
+          "total_vertices": 25,
+          "total_indices": 72,
+          "regrouped_indices_len": 72,
+          "pane_count": 1,
+          "panes": [
+            {
+              "pane_index": 0,
+              "draw_order_index": 200,
+              "label": "gauge_lens_tach",
+              "index_range": [
+                0,
+                72
+              ],
+              "triangle_count": 24,
+              "centre_local_m": [
+                0.9665,
+                0.26,
+                -0.03
+              ],
+              "centre_world_model_m": [
+                0.9665,
+                0.26,
+                -0.03
+              ],
+              "world_aabb_min_m": [
+                0.9665,
+                0.220908,
+                -0.069092
+              ],
+              "world_aabb_max_m": [
+                0.9665,
+                0.299092,
+                0.009092
+              ]
+            }
+          ]
+        },
+        {
+          "node_index": 235,
+          "node_name": "gauge_lens_tc",
+          "draw_order_index": 201,
+          "primitive_index": 0,
+          "material": "instrument_glass",
+          "total_vertices": 25,
+          "total_indices": 72,
+          "regrouped_indices_len": 72,
+          "pane_count": 1,
+          "panes": [
+            {
+              "pane_index": 0,
+              "draw_order_index": 201,
+              "label": "gauge_lens_tc",
+              "index_range": [
+                0,
+                72
+              ],
+              "triangle_count": 24,
+              "centre_local_m": [
+                0.9665,
+                0.26,
+                -0.39
+              ],
+              "centre_world_model_m": [
+                0.9665,
+                0.26,
+                -0.39
+              ],
+              "world_aabb_min_m": [
+                0.9665,
+                0.220908,
+                -0.429092
+              ],
+              "world_aabb_max_m": [
+                0.9665,
+                0.299092,
+                -0.350908
+              ]
+            }
+          ]
+        },
+        {
+          "node_index": 236,
+          "node_name": "gauge_lens_vac_amp",
+          "draw_order_index": 202,
+          "primitive_index": 0,
+          "material": "instrument_glass",
+          "total_vertices": 25,
+          "total_indices": 72,
+          "regrouped_indices_len": 72,
+          "pane_count": 1,
+          "panes": [
+            {
+              "pane_index": 0,
+              "draw_order_index": 202,
+              "label": "gauge_lens_vac_amp",
+              "index_range": [
+                0,
+                72
+              ],
+              "triangle_count": 24,
+              "centre_local_m": [
+                0.9668,
+                0.146,
+                -0.48
+              ],
+              "centre_world_model_m": [
+                0.9668,
+                0.146,
+                -0.48
+              ],
+              "world_aabb_min_m": [
+                0.9668,
+                0.117854,
+                -0.508146
+              ],
+              "world_aabb_max_m": [
+                0.9668,
+                0.174146,
+                -0.451854
+              ]
+            }
+          ]
+        },
+        {
+          "node_index": 237,
+          "node_name": "gauge_lens_vsi",
+          "draw_order_index": 203,
+          "primitive_index": 0,
+          "material": "instrument_glass",
+          "total_vertices": 25,
+          "total_indices": 72,
+          "regrouped_indices_len": 72,
+          "pane_count": 1,
+          "panes": [
+            {
+              "pane_index": 0,
+              "draw_order_index": 203,
+              "label": "gauge_lens_vsi",
+              "index_range": [
+                0,
+                72
+              ],
+              "triangle_count": 24,
+              "centre_local_m": [
+                0.9665,
+                0.26,
+                -0.15
+              ],
+              "centre_world_model_m": [
+                0.9665,
+                0.26,
+                -0.15
+              ],
+              "world_aabb_min_m": [
+                0.9665,
+                0.220908,
+                -0.189092
+              ],
+              "world_aabb_max_m": [
+                0.9665,
+                0.299092,
+                -0.110908
+              ]
+            }
+          ]
+        },
+        {
+          "node_index": 505,
+          "node_name": "visor_left_pane",
+          "draw_order_index": 417,
+          "primitive_index": 0,
+          "material": "visor_acrylic",
+          "total_vertices": 24,
+          "total_indices": 36,
+          "regrouped_indices_len": 36,
+          "pane_count": 1,
+          "panes": [
+            {
+              "pane_index": 0,
+              "draw_order_index": 417,
+              "label": "visor_left_pane",
+              "index_range": [
+                0,
+                36
+              ],
+              "triangle_count": 12,
+              "centre_local_m": [
+                0.095,
+                -0.012,
+                0.0
+              ],
+              "centre_world_model_m": [
+                0.455,
+                0.943,
+                -0.26
+              ],
+              "world_aabb_min_m": [
+                0.3625,
+                0.941,
+                -0.415
+              ],
+              "world_aabb_max_m": [
+                0.5475,
+                0.945,
+                -0.105
+              ]
+            }
+          ]
+        },
+        {
+          "node_index": 508,
+          "node_name": "visor_right_pane",
+          "draw_order_index": 419,
+          "primitive_index": 0,
+          "material": "visor_acrylic",
+          "total_vertices": 24,
+          "total_indices": 36,
+          "regrouped_indices_len": 36,
+          "pane_count": 1,
+          "panes": [
+            {
+              "pane_index": 0,
+              "draw_order_index": 419,
+              "label": "visor_right_pane",
+              "index_range": [
+                0,
+                36
+              ],
+              "triangle_count": 12,
+              "centre_local_m": [
+                0.095,
+                -0.012,
+                0.0
+              ],
+              "centre_world_model_m": [
+                0.455,
+                0.943,
+                0.26
+              ],
+              "world_aabb_min_m": [
+                0.3625,
+                0.941,
+                0.105
+              ],
+              "world_aabb_max_m": [
+                0.5475,
+                0.945,
+                0.415
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "check_3_back_to_front_vs_raycast": {
+    "task1_rear_quarter_views_all_unoccluded_pairs_correct": true,
+    "task1_rear_quarter_views": [
+      {
+        "camera": {
+          "name": "chase_port_aft_quarter (distance=14m, yaw=+45deg, pitch=8deg)",
+          "eye_model_m": [
+            -9.803154,
+            1.948423,
+            -9.803154
+          ],
+          "target_model_m": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "forward_model": [
+            0.705458,
+            -0.068251,
+            0.705458
+          ],
+          "right_model": [
+            -0.707107,
+            0.0,
+            0.707107
+          ],
+          "up_model": [
+            0.048261,
+            0.997668,
+            0.048261
+          ],
+          "fov_y_deg": 48.0,
+          "grid_size": [
+            320,
+            180
+          ]
+        },
+        "back_to_front_draw_order_farthest_first": [
+          {
+            "draw_pane_key": [
+              21,
+              0
+            ],
+            "label": "fuselage_glass#comp0_windshield",
+            "centre_eye_dist_m": 14.423862
+          },
+          {
+            "draw_pane_key": [
+              21,
+              1
+            ],
+            "label": "fuselage_glass#comp1_right_front_door",
+            "centre_eye_dist_m": 14.276262
+          },
+          {
+            "draw_pane_key": [
+              21,
+              3
+            ],
+            "label": "fuselage_glass#comp3_right_rear_cabin",
+            "centre_eye_dist_m": 13.601049
+          },
+          {
+            "draw_pane_key": [
+              21,
+              2
+            ],
+            "label": "fuselage_glass#comp2_left_front_door",
+            "centre_eye_dist_m": 13.567749
+          },
+          {
+            "draw_pane_key": [
+              21,
+              4
+            ],
+            "label": "fuselage_glass#comp4_left_rear_cabin",
+            "centre_eye_dist_m": 12.915739
+          }
+        ],
+        "ray_near_far_pairs": [
+          {
+            "ray_near_pane": "fuselage_glass#comp2_left_front_door",
+            "ray_far_pane": "fuselage_glass#comp0_windshield",
+            "raw_ray_pixels": 34,
+            "unoccluded_pixels": 34,
+            "near_centre_eye_dist_m": 13.567749,
+            "far_centre_eye_dist_m": 14.423862,
+            "far_drawn_before_near": true,
+            "witness": {
+              "sample_pixel": [
+                152,
+                91
+              ],
+              "near_to_far_hits": [
+                {
+                  "pane_id": "fuselage_glass#comp2_left_front_door",
+                  "draw_id": "fuselage_glass[draw 21]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 21,
+                  "material": "glass_canopy",
+                  "distance_t_m": 13.766198,
+                  "hit_point_model_m": [
+                    0.257352,
+                    0.907701,
+                    -0.464453
+                  ]
+                },
+                {
+                  "pane_id": "fuselage_glass#comp0_windshield",
+                  "draw_id": "fuselage_glass[draw 21]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 21,
+                  "material": "glass_canopy",
+                  "distance_t_m": 14.252117,
+                  "hit_point_model_m": [
+                    0.612468,
+                    0.870965,
+                    -0.134816
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "ray_near_pane": "fuselage_glass#comp4_left_rear_cabin",
+            "ray_far_pane": "fuselage_glass#comp1_right_front_door",
+            "raw_ray_pixels": 22,
+            "unoccluded_pixels": 22,
+            "near_centre_eye_dist_m": 12.915739,
+            "far_centre_eye_dist_m": 14.276262,
+            "far_drawn_before_near": true,
+            "witness": {
+              "sample_pixel": [
+                162,
+                92
+              ],
+              "near_to_far_hits": [
+                {
+                  "pane_id": "fuselage_glass#comp4_left_rear_cabin",
+                  "draw_id": "fuselage_glass[draw 21]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 21,
+                  "material": "glass_canopy",
+                  "distance_t_m": 13.095069,
+                  "hit_point_model_m": [
+                    -0.688861,
+                    0.893261,
+                    -0.45986
+                  ]
+                },
+                {
+                  "pane_id": "fuselage_glass#comp1_right_front_door",
+                  "draw_id": "fuselage_glass[draw 21]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 21,
+                  "material": "glass_canopy",
+                  "distance_t_m": 14.471035,
+                  "hit_point_model_m": [
+                    0.268824,
+                    0.78239,
+                    0.521887
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "ray_near_pane": "fuselage_glass#comp4_left_rear_cabin",
+            "ray_far_pane": "fuselage_glass#comp0_windshield",
+            "raw_ray_pixels": 10,
+            "unoccluded_pixels": 9,
+            "near_centre_eye_dist_m": 12.915739,
+            "far_centre_eye_dist_m": 14.423862,
+            "far_drawn_before_near": true,
+            "witness": {
+              "sample_pixel": [
+                160,
+                92
+              ],
+              "near_to_far_hits": [
+                {
+                  "pane_id": "fuselage_glass#comp4_left_rear_cabin",
+                  "draw_id": "fuselage_glass[draw 21]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 21,
+                  "material": "glass_canopy",
+                  "distance_t_m": 13.197127,
+                  "hit_point_model_m": [
+                    -0.524833,
+                    0.884959,
+                    -0.478672
+                  ]
+                },
+                {
+                  "pane_id": "fuselage_glass#comp0_windshield",
+                  "draw_id": "fuselage_glass[draw 21]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 21,
+                  "material": "glass_canopy",
+                  "distance_t_m": 14.584419,
+                  "hit_point_model_m": [
+                    0.450512,
+                    0.773167,
+                    0.501525
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "ray_near_pane": "fuselage_glass#comp4_left_rear_cabin",
+            "ray_far_pane": "fuselage_glass#comp3_right_rear_cabin",
+            "raw_ray_pixels": 5,
+            "unoccluded_pixels": 4,
+            "near_centre_eye_dist_m": 12.915739,
+            "far_centre_eye_dist_m": 13.601049,
+            "far_drawn_before_near": true,
+            "witness": {
+              "sample_pixel": [
+                170,
+                94
+              ],
+              "near_to_far_hits": [
+                {
+                  "pane_id": "fuselage_glass#comp4_left_rear_cabin",
+                  "draw_id": "fuselage_glass[draw 21]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 21,
+                  "material": "glass_canopy",
+                  "distance_t_m": 12.733934,
+                  "hit_point_model_m": [
+                    -1.314834,
+                    0.798343,
+                    -0.380902
+                  ]
+                },
+                {
+                  "pane_id": "fuselage_glass#comp3_right_rear_cabin",
+                  "draw_id": "fuselage_glass[draw 21]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 21,
+                  "material": "glass_canopy",
+                  "distance_t_m": 13.984827,
+                  "hit_point_model_m": [
+                    -0.481,
+                    0.685367,
+                    0.544674
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "all_unoccluded_pairs_ordered_correctly": true,
+        "inverted_unoccluded_pairs": [],
+        "inverted_occluded_only_pairs": []
+      },
+      {
+        "camera": {
+          "name": "chase_starboard_aft_quarter (distance=14m, yaw=-45deg, pitch=8deg)",
+          "eye_model_m": [
+            -9.803154,
+            1.948423,
+            9.803154
+          ],
+          "target_model_m": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "forward_model": [
+            0.705458,
+            -0.068251,
+            -0.705458
+          ],
+          "right_model": [
+            0.707107,
+            -0.0,
+            0.707107
+          ],
+          "up_model": [
+            0.048261,
+            0.997668,
+            -0.048261
+          ],
+          "fov_y_deg": 48.0,
+          "grid_size": [
+            320,
+            180
+          ]
+        },
+        "back_to_front_draw_order_farthest_first": [
+          {
+            "draw_pane_key": [
+              21,
+              0
+            ],
+            "label": "fuselage_glass#comp0_windshield",
+            "centre_eye_dist_m": 14.418005
+          },
+          {
+            "draw_pane_key": [
+              21,
+              2
+            ],
+            "label": "fuselage_glass#comp2_left_front_door",
+            "centre_eye_dist_m": 14.257146
+          },
+          {
+            "draw_pane_key": [
+              21,
+              4
+            ],
+            "label": "fuselage_glass#comp4_left_rear_cabin",
+            "centre_eye_dist_m": 13.583853
+          },
+          {
+            "draw_pane_key": [
+              21,
+              1
+            ],
+            "label": "fuselage_glass#comp1_right_front_door",
+            "centre_eye_dist_m": 13.55976
+          },
+          {
+            "draw_pane_key": [
+              21,
+              3
+            ],
+            "label": "fuselage_glass#comp3_right_rear_cabin",
+            "centre_eye_dist_m": 12.909276
+          }
+        ],
+        "ray_near_far_pairs": [
+          {
+            "ray_near_pane": "fuselage_glass#comp1_right_front_door",
+            "ray_far_pane": "fuselage_glass#comp0_windshield",
+            "raw_ray_pixels": 37,
+            "unoccluded_pixels": 35,
+            "near_centre_eye_dist_m": 13.55976,
+            "far_centre_eye_dist_m": 14.418005,
+            "far_drawn_before_near": true,
+            "witness": {
+              "sample_pixel": [
+                164,
+                91
+              ],
+              "near_to_far_hits": [
+                {
+                  "pane_id": "fuselage_glass#comp1_right_front_door",
+                  "draw_id": "fuselage_glass[draw 21]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 21,
+                  "material": "glass_canopy",
+                  "distance_t_m": 13.552145,
+                  "hit_point_model_m": [
+                    -0.0369,
+                    0.923432,
+                    0.463437
+                  ]
+                },
+                {
+                  "pane_id": "fuselage_glass#comp0_windshield",
+                  "draw_id": "fuselage_glass[draw 21]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 21,
+                  "material": "glass_canopy",
+                  "distance_t_m": 14.475597,
+                  "hit_point_model_m": [
+                    0.628579,
+                    0.853589,
+                    -0.172978
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "ray_near_pane": "fuselage_glass#comp3_right_rear_cabin",
+            "ray_far_pane": "fuselage_glass#comp0_windshield",
+            "raw_ray_pixels": 7,
+            "unoccluded_pixels": 6,
+            "near_centre_eye_dist_m": 12.909276,
+            "far_centre_eye_dist_m": 14.418005,
+            "far_drawn_before_near": true,
+            "witness": {
+              "sample_pixel": [
+                158,
+                93
+              ],
+              "near_to_far_hits": [
+                {
+                  "pane_id": "fuselage_glass#comp3_right_rear_cabin",
+                  "draw_id": "fuselage_glass[draw 21]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 21,
+                  "material": "glass_canopy",
+                  "distance_t_m": 13.108855,
+                  "hit_point_model_m": [
+                    -0.636771,
+                    0.827489,
+                    0.499229
+                  ]
+                },
+                {
+                  "pane_id": "fuselage_glass#comp0_windshield",
+                  "draw_id": "fuselage_glass[draw 21]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 21,
+                  "material": "glass_canopy",
+                  "distance_t_m": 14.56677,
+                  "hit_point_model_m": [
+                    0.382678,
+                    0.702824,
+                    -0.535516
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "ray_near_pane": "fuselage_glass#comp3_right_rear_cabin",
+            "ray_far_pane": "fuselage_glass#comp2_left_front_door",
+            "raw_ray_pixels": 7,
+            "unoccluded_pixels": 6,
+            "near_centre_eye_dist_m": 12.909276,
+            "far_centre_eye_dist_m": 14.257146,
+            "far_drawn_before_near": true,
+            "witness": {
+              "sample_pixel": [
+                155,
+                93
+              ],
+              "near_to_far_hits": [
+                {
+                  "pane_id": "fuselage_glass#comp3_right_rear_cabin",
+                  "draw_id": "fuselage_glass[draw 21]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 21,
+                  "material": "glass_canopy",
+                  "distance_t_m": 12.96922,
+                  "hit_point_model_m": [
+                    -0.872454,
+                    0.839674,
+                    0.464314
+                  ]
+                },
+                {
+                  "pane_id": "fuselage_glass#comp2_left_front_door",
+                  "draw_id": "fuselage_glass[draw 21]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 21,
+                  "material": "glass_canopy",
+                  "distance_t_m": 14.3678,
+                  "hit_point_model_m": [
+                    0.090619,
+                    0.720108,
+                    -0.542772
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "all_unoccluded_pairs_ordered_correctly": true,
+        "inverted_unoccluded_pairs": [],
+        "inverted_occluded_only_pairs": []
+      },
+      {
+        "camera": {
+          "name": "authored_exterior_rear_three_quarter (eye=[-7.5, 2.35, -5.4] -> [-0.70, 0.25, 0.0])",
+          "eye_model_m": [
+            -7.5,
+            2.35,
+            -5.4
+          ],
+          "target_model_m": [
+            -0.7,
+            0.25,
+            0.0
+          ],
+          "forward_model": [
+            0.761168,
+            -0.235066,
+            0.604457
+          ],
+          "right_model": [
+            -0.621882,
+            0.0,
+            0.783111
+          ],
+          "up_model": [
+            0.184083,
+            0.971979,
+            0.146184
+          ],
+          "fov_y_deg": 27.107528,
+          "grid_size": [
+            320,
+            180
+          ]
+        },
+        "back_to_front_draw_order_farthest_first": [
+          {
+            "draw_pane_key": [
+              21,
+              0
+            ],
+            "label": "fuselage_glass#comp0_windshield",
+            "centre_eye_dist_m": 9.96309
+          },
+          {
+            "draw_pane_key": [
+              21,
+              1
+            ],
+            "label": "fuselage_glass#comp1_right_front_door",
+            "centre_eye_dist_m": 9.679806
+          },
+          {
+            "draw_pane_key": [
+              21,
+              2
+            ],
+            "label": "fuselage_glass#comp2_left_front_door",
+            "centre_eye_dist_m": 9.094431
+          },
+          {
+            "draw_pane_key": [
+              21,
+              3
+            ],
+            "label": "fuselage_glass#comp3_right_rear_cabin",
+            "centre_eye_dist_m": 8.932163
+          },
+          {
+            "draw_pane_key": [
+              21,
+              4
+            ],
+            "label": "fuselage_glass#comp4_left_rear_cabin",
+            "centre_eye_dist_m": 8.346423
+          }
+        ],
+        "ray_near_far_pairs": [
+          {
+            "ray_near_pane": "fuselage_glass#comp2_left_front_door",
+            "ray_far_pane": "fuselage_glass#comp0_windshield",
+            "raw_ray_pixels": 157,
+            "unoccluded_pixels": 129,
+            "near_centre_eye_dist_m": 9.094431,
+            "far_centre_eye_dist_m": 9.96309,
+            "far_drawn_before_near": true,
+            "witness": {
+              "sample_pixel": [
+                120,
+                58
+              ],
+              "near_to_far_hits": [
+                {
+                  "pane_id": "fuselage_glass#comp2_left_front_door",
+                  "draw_id": "fuselage_glass[draw 21]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 21,
+                  "material": "glass_canopy",
+                  "distance_t_m": 9.376067,
+                  "hit_point_model_m": [
+                    0.327954,
+                    0.927902,
+                    -0.439011
+                  ]
+                },
+                {
+                  "pane_id": "fuselage_glass#comp0_windshield",
+                  "draw_id": "fuselage_glass[draw 21]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 21,
+                  "material": "glass_canopy",
+                  "distance_t_m": 9.658679,
+                  "hit_point_model_m": [
+                    0.563903,
+                    0.885038,
+                    -0.289478
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "ray_near_pane": "fuselage_glass#comp4_left_rear_cabin",
+            "ray_far_pane": "fuselage_glass#comp0_windshield",
+            "raw_ray_pixels": 137,
+            "unoccluded_pixels": 129,
+            "near_centre_eye_dist_m": 8.346423,
+            "far_centre_eye_dist_m": 9.96309,
+            "far_drawn_before_near": true,
+            "witness": {
+              "sample_pixel": [
+                137,
+                63
+              ],
+              "near_to_far_hits": [
+                {
+                  "pane_id": "fuselage_glass#comp4_left_rear_cabin",
+                  "draw_id": "fuselage_glass[draw 21]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 21,
+                  "material": "glass_canopy",
+                  "distance_t_m": 8.725582,
+                  "hit_point_model_m": [
+                    -0.447833,
+                    0.907156,
+                    -0.468374
+                  ]
+                },
+                {
+                  "pane_id": "fuselage_glass#comp0_windshield",
+                  "draw_id": "fuselage_glass[draw 21]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 21,
+                  "material": "glass_canopy",
+                  "distance_t_m": 10.234133,
+                  "hit_point_model_m": [
+                    0.771403,
+                    0.657705,
+                    0.384246
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "ray_near_pane": "fuselage_glass#comp4_left_rear_cabin",
+            "ray_far_pane": "fuselage_glass#comp1_right_front_door",
+            "raw_ray_pixels": 4,
+            "unoccluded_pixels": 2,
+            "near_centre_eye_dist_m": 8.346423,
+            "far_centre_eye_dist_m": 9.679806,
+            "far_drawn_before_near": true,
+            "witness": {
+              "sample_pixel": [
+                152,
+                68
+              ],
+              "near_to_far_hits": [
+                {
+                  "pane_id": "fuselage_glass#comp4_left_rear_cabin",
+                  "draw_id": "fuselage_glass[draw 21]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 21,
+                  "material": "glass_canopy",
+                  "distance_t_m": 8.334733,
+                  "hit_point_model_m": [
+                    -0.975511,
+                    0.860094,
+                    -0.432204
+                  ]
+                },
+                {
+                  "pane_id": "fuselage_glass#comp1_right_front_door",
+                  "draw_id": "fuselage_glass[draw 21]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 21,
+                  "material": "glass_canopy",
+                  "distance_t_m": 9.994565,
+                  "hit_point_model_m": [
+                    0.323817,
+                    0.563385,
+                    0.557115
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "all_unoccluded_pairs_ordered_correctly": true,
+        "inverted_unoccluded_pairs": [],
+        "inverted_occluded_only_pairs": []
+      }
+    ],
+    "chase_360deg_orbit_sweep": {
+      "orbit_parameters": {
+        "distance_m": 14.0,
+        "pitch_deg": 8.0,
+        "yaw_step_deg": 5,
+        "resolution": [
+          320,
+          180
+        ],
+        "total_views_tested": 72
+      },
+      "views_with_unoccluded_two_pane_overlap": 72,
+      "total_unoccluded_pair_pixels_across_orbit": 3396,
+      "inverted_unoccluded_pair_pixels_across_orbit": 0,
+      "views_with_unoccluded_centre_sort_inversion": [],
+      "views_with_opaque_occluded_only_inversion": []
+    },
+    "left_seat_combined_cockpit_plus_exterior_views": [
+      {
+        "camera": {
+          "name": "cockpit_ahead (yaw=0.0, pitch=-0.05)",
+          "eye_model_m": [
+            0.02,
+            0.56,
+            -0.27
+          ],
+          "forward_model": [
+            0.99875,
+            -0.049979,
+            0.0
+          ],
+          "right_model": [
+            -0.0,
+            -0.0,
+            1.0
+          ],
+          "up_model": [
+            0.049979,
+            0.99875,
+            0.0
+          ],
+          "fov_y_deg": 50.0,
+          "grid_size": [
+            320,
+            180
+          ]
+        },
+        "back_to_front_draw_order_farthest_first": [
+          {
+            "draw_pane_key": [
+              1021,
+              3
+            ],
+            "label": "fuselage_glass#comp3_right_rear_cabin",
+            "centre_eye_dist_m": 1.246974
+          },
+          {
+            "draw_pane_key": [
+              202,
+              0
+            ],
+            "label": "gauge_lens_vac_amp",
+            "centre_eye_dist_m": 1.054479
+          },
+          {
+            "draw_pane_key": [
+              199,
+              0
+            ],
+            "label": "gauge_lens_oil_tp",
+            "centre_eye_dist_m": 1.030356
+          },
+          {
+            "draw_pane_key": [
+              1021,
+              4
+            ],
+            "label": "fuselage_glass#comp4_left_rear_cabin",
+            "centre_eye_dist_m": 1.028483
+          },
+          {
+            "draw_pane_key": [
+              200,
+              0
+            ],
+            "label": "gauge_lens_tach",
+            "centre_eye_dist_m": 1.0215
+          },
+          {
+            "draw_pane_key": [
+              197,
+              0
+            ],
+            "label": "gauge_lens_egt_ff",
+            "centre_eye_dist_m": 1.009977
+          },
+          {
+            "draw_pane_key": [
+              201,
+              0
+            ],
+            "label": "gauge_lens_tc",
+            "centre_eye_dist_m": 1.000131
+          },
+          {
+            "draw_pane_key": [
+              203,
+              0
+            ],
+            "label": "gauge_lens_vsi",
+            "centre_eye_dist_m": 1.000131
+          },
+          {
+            "draw_pane_key": [
+              198,
+              0
+            ],
+            "label": "gauge_lens_fuel_qty",
+            "centre_eye_dist_m": 0.993572
+          },
+          {
+            "draw_pane_key": [
+              196,
+              0
+            ],
+            "label": "gauge_lens_dg",
+            "centre_eye_dist_m": 0.992906
+          },
+          {
+            "draw_pane_key": [
+              194,
+              0
+            ],
+            "label": "gauge_lens_cdi1",
+            "centre_eye_dist_m": 0.989476
+          },
+          {
+            "draw_pane_key": [
+              195,
+              0
+            ],
+            "label": "gauge_lens_clock",
+            "centre_eye_dist_m": 0.977423
+          },
+          {
+            "draw_pane_key": [
+              192,
+              0
+            ],
+            "label": "gauge_lens_alt",
+            "centre_eye_dist_m": 0.9674
+          },
+          {
+            "draw_pane_key": [
+              193,
+              0
+            ],
+            "label": "gauge_lens_asi",
+            "centre_eye_dist_m": 0.9674
+          },
+          {
+            "draw_pane_key": [
+              191,
+              0
+            ],
+            "label": "gauge_lens_ai",
+            "centre_eye_dist_m": 0.959928
+          },
+          {
+            "draw_pane_key": [
+              1021,
+              1
+            ],
+            "label": "fuselage_glass#comp1_right_front_door",
+            "centre_eye_dist_m": 0.798204
+          },
+          {
+            "draw_pane_key": [
+              419,
+              0
+            ],
+            "label": "visor_right_pane",
+            "centre_eye_dist_m": 0.785375
+          },
+          {
+            "draw_pane_key": [
+              1021,
+              0
+            ],
+            "label": "fuselage_glass#comp0_windshield",
+            "centre_eye_dist_m": 0.726765
+          },
+          {
+            "draw_pane_key": [
+              417,
+              0
+            ],
+            "label": "visor_left_pane",
+            "centre_eye_dist_m": 0.579667
+          },
+          {
+            "draw_pane_key": [
+              1021,
+              2
+            ],
+            "label": "fuselage_glass#comp2_left_front_door",
+            "centre_eye_dist_m": 0.322426
+          }
+        ],
+        "ray_near_far_pairs": [
+          {
+            "ray_near_pane": "fuselage_glass#comp0_windshield",
+            "ray_far_pane": "gauge_lens_clock",
+            "raw_ray_pixels": 87,
+            "unoccluded_pixels": 87,
+            "near_centre_eye_dist_m": 0.726765,
+            "far_centre_eye_dist_m": 0.977423,
+            "far_drawn_before_near": true,
+            "witness": {
+              "sample_pixel": [
+                116,
+                101
+              ],
+              "near_to_far_hits": [
+                {
+                  "pane_id": "fuselage_glass#comp0_windshield",
+                  "draw_id": "fuselage_glass[draw 1021]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 1021,
+                  "material": "glass_canopy",
+                  "distance_t_m": 0.902633,
+                  "hit_point_model_m": [
+                    0.895345,
+                    0.463753,
+                    -0.468125
+                  ]
+                },
+                {
+                  "pane_id": "gauge_lens_clock",
+                  "draw_id": "gauge_lens_clock[draw 195]",
+                  "node_name": "gauge_lens_clock",
+                  "draw_order_index": 195,
+                  "material": "instrument_glass",
+                  "distance_t_m": 0.976315,
+                  "hit_point_model_m": [
+                    0.9668,
+                    0.455896,
+                    -0.484298
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "ray_near_pane": "gauge_lens_clock",
+            "ray_far_pane": "fuselage_glass#comp0_windshield",
+            "raw_ray_pixels": 13,
+            "unoccluded_pixels": 6,
+            "near_centre_eye_dist_m": 0.977423,
+            "far_centre_eye_dist_m": 0.726765,
+            "far_drawn_before_near": false,
+            "witness": {
+              "sample_pixel": [
+                123,
+                106
+              ],
+              "near_to_far_hits": [
+                {
+                  "pane_id": "gauge_lens_clock",
+                  "draw_id": "gauge_lens_clock[draw 195]",
+                  "node_name": "gauge_lens_clock",
+                  "draw_order_index": 195,
+                  "material": "instrument_glass",
+                  "distance_t_m": 0.972345,
+                  "hit_point_model_m": [
+                    0.9668,
+                    0.431128,
+                    -0.450047
+                  ]
+                },
+                {
+                  "pane_id": "fuselage_glass#comp0_windshield",
+                  "draw_id": "fuselage_glass[draw 1021]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 1021,
+                  "material": "glass_canopy",
+                  "distance_t_m": 0.974977,
+                  "hit_point_model_m": [
+                    0.969362,
+                    0.430779,
+                    -0.450534
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "ray_near_pane": "fuselage_glass#comp0_windshield",
+            "ray_far_pane": "gauge_lens_fuel_qty",
+            "raw_ray_pixels": 6,
+            "unoccluded_pixels": 6,
+            "near_centre_eye_dist_m": 0.726765,
+            "far_centre_eye_dist_m": 0.993572,
+            "far_drawn_before_near": true,
+            "witness": {
+              "sample_pixel": [
+                114,
+                119
+              ],
+              "near_to_far_hits": [
+                {
+                  "pane_id": "fuselage_glass#comp0_windshield",
+                  "draw_id": "fuselage_glass[draw 1021]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 1021,
+                  "material": "glass_canopy",
+                  "distance_t_m": 0.989474,
+                  "hit_point_model_m": [
+                    0.964123,
+                    0.366973,
+                    -0.494568
+                  ]
+                },
+                {
+                  "pane_id": "gauge_lens_fuel_qty",
+                  "draw_id": "gauge_lens_fuel_qty[draw 198]",
+                  "node_name": "gauge_lens_fuel_qty",
+                  "draw_order_index": 198,
+                  "material": "instrument_glass",
+                  "distance_t_m": 0.992279,
+                  "hit_point_model_m": [
+                    0.9668,
+                    0.366426,
+                    -0.495205
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "ray_near_pane": "gauge_lens_fuel_qty",
+            "ray_far_pane": "fuselage_glass#comp0_windshield",
+            "raw_ray_pixels": 28,
+            "unoccluded_pixels": 5,
+            "near_centre_eye_dist_m": 0.993572,
+            "far_centre_eye_dist_m": 0.726765,
+            "far_drawn_before_near": false,
+            "witness": {
+              "sample_pixel": [
+                116,
+                118
+              ],
+              "near_to_far_hits": [
+                {
+                  "pane_id": "gauge_lens_fuel_qty",
+                  "draw_id": "gauge_lens_fuel_qty[draw 198]",
+                  "node_name": "gauge_lens_fuel_qty",
+                  "draw_order_index": 198,
+                  "material": "instrument_glass",
+                  "distance_t_m": 0.989103,
+                  "hit_point_model_m": [
+                    0.9668,
+                    0.371419,
+                    -0.485249
+                  ]
+                },
+                {
+                  "pane_id": "fuselage_glass#comp0_windshield",
+                  "draw_id": "fuselage_glass[draw 1021]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 1021,
+                  "material": "glass_canopy",
+                  "distance_t_m": 1.000959,
+                  "hit_point_model_m": [
+                    0.978149,
+                    0.369158,
+                    -0.487829
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "all_unoccluded_pairs_ordered_correctly": false,
+        "inverted_unoccluded_pairs": [
+          {
+            "ray_near_pane": "gauge_lens_clock",
+            "ray_far_pane": "fuselage_glass#comp0_windshield",
+            "raw_ray_pixels": 13,
+            "unoccluded_pixels": 6,
+            "near_centre_eye_dist_m": 0.977423,
+            "far_centre_eye_dist_m": 0.726765,
+            "far_drawn_before_near": false,
+            "witness": {
+              "sample_pixel": [
+                123,
+                106
+              ],
+              "near_to_far_hits": [
+                {
+                  "pane_id": "gauge_lens_clock",
+                  "draw_id": "gauge_lens_clock[draw 195]",
+                  "node_name": "gauge_lens_clock",
+                  "draw_order_index": 195,
+                  "material": "instrument_glass",
+                  "distance_t_m": 0.972345,
+                  "hit_point_model_m": [
+                    0.9668,
+                    0.431128,
+                    -0.450047
+                  ]
+                },
+                {
+                  "pane_id": "fuselage_glass#comp0_windshield",
+                  "draw_id": "fuselage_glass[draw 1021]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 1021,
+                  "material": "glass_canopy",
+                  "distance_t_m": 0.974977,
+                  "hit_point_model_m": [
+                    0.969362,
+                    0.430779,
+                    -0.450534
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "ray_near_pane": "gauge_lens_fuel_qty",
+            "ray_far_pane": "fuselage_glass#comp0_windshield",
+            "raw_ray_pixels": 28,
+            "unoccluded_pixels": 5,
+            "near_centre_eye_dist_m": 0.993572,
+            "far_centre_eye_dist_m": 0.726765,
+            "far_drawn_before_near": false,
+            "witness": {
+              "sample_pixel": [
+                116,
+                118
+              ],
+              "near_to_far_hits": [
+                {
+                  "pane_id": "gauge_lens_fuel_qty",
+                  "draw_id": "gauge_lens_fuel_qty[draw 198]",
+                  "node_name": "gauge_lens_fuel_qty",
+                  "draw_order_index": 198,
+                  "material": "instrument_glass",
+                  "distance_t_m": 0.989103,
+                  "hit_point_model_m": [
+                    0.9668,
+                    0.371419,
+                    -0.485249
+                  ]
+                },
+                {
+                  "pane_id": "fuselage_glass#comp0_windshield",
+                  "draw_id": "fuselage_glass[draw 1021]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 1021,
+                  "material": "glass_canopy",
+                  "distance_t_m": 1.000959,
+                  "hit_point_model_m": [
+                    0.978149,
+                    0.369158,
+                    -0.487829
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "inverted_occluded_only_pairs": []
+      },
+      {
+        "camera": {
+          "name": "cockpit_up_visors (yaw=0.10, pitch=+0.38)",
+          "eye_model_m": [
+            0.02,
+            0.56,
+            -0.27
+          ],
+          "forward_model": [
+            0.924025,
+            0.37092,
+            0.092712
+          ],
+          "right_model": [
+            -0.099833,
+            -0.0,
+            0.995004
+          ],
+          "up_model": [
+            -0.369067,
+            0.928665,
+            -0.03703
+          ],
+          "fov_y_deg": 50.0,
+          "grid_size": [
+            320,
+            180
+          ]
+        },
+        "back_to_front_draw_order_farthest_first": [
+          {
+            "draw_pane_key": [
+              1021,
+              3
+            ],
+            "label": "fuselage_glass#comp3_right_rear_cabin",
+            "centre_eye_dist_m": 1.246974
+          },
+          {
+            "draw_pane_key": [
+              202,
+              0
+            ],
+            "label": "gauge_lens_vac_amp",
+            "centre_eye_dist_m": 1.054479
+          },
+          {
+            "draw_pane_key": [
+              199,
+              0
+            ],
+            "label": "gauge_lens_oil_tp",
+            "centre_eye_dist_m": 1.030356
+          },
+          {
+            "draw_pane_key": [
+              1021,
+              4
+            ],
+            "label": "fuselage_glass#comp4_left_rear_cabin",
+            "centre_eye_dist_m": 1.028483
+          },
+          {
+            "draw_pane_key": [
+              200,
+              0
+            ],
+            "label": "gauge_lens_tach",
+            "centre_eye_dist_m": 1.0215
+          },
+          {
+            "draw_pane_key": [
+              197,
+              0
+            ],
+            "label": "gauge_lens_egt_ff",
+            "centre_eye_dist_m": 1.009977
+          },
+          {
+            "draw_pane_key": [
+              201,
+              0
+            ],
+            "label": "gauge_lens_tc",
+            "centre_eye_dist_m": 1.000131
+          },
+          {
+            "draw_pane_key": [
+              203,
+              0
+            ],
+            "label": "gauge_lens_vsi",
+            "centre_eye_dist_m": 1.000131
+          },
+          {
+            "draw_pane_key": [
+              198,
+              0
+            ],
+            "label": "gauge_lens_fuel_qty",
+            "centre_eye_dist_m": 0.993572
+          },
+          {
+            "draw_pane_key": [
+              196,
+              0
+            ],
+            "label": "gauge_lens_dg",
+            "centre_eye_dist_m": 0.992906
+          },
+          {
+            "draw_pane_key": [
+              194,
+              0
+            ],
+            "label": "gauge_lens_cdi1",
+            "centre_eye_dist_m": 0.989476
+          },
+          {
+            "draw_pane_key": [
+              195,
+              0
+            ],
+            "label": "gauge_lens_clock",
+            "centre_eye_dist_m": 0.977423
+          },
+          {
+            "draw_pane_key": [
+              192,
+              0
+            ],
+            "label": "gauge_lens_alt",
+            "centre_eye_dist_m": 0.9674
+          },
+          {
+            "draw_pane_key": [
+              193,
+              0
+            ],
+            "label": "gauge_lens_asi",
+            "centre_eye_dist_m": 0.9674
+          },
+          {
+            "draw_pane_key": [
+              191,
+              0
+            ],
+            "label": "gauge_lens_ai",
+            "centre_eye_dist_m": 0.959928
+          },
+          {
+            "draw_pane_key": [
+              1021,
+              1
+            ],
+            "label": "fuselage_glass#comp1_right_front_door",
+            "centre_eye_dist_m": 0.798204
+          },
+          {
+            "draw_pane_key": [
+              419,
+              0
+            ],
+            "label": "visor_right_pane",
+            "centre_eye_dist_m": 0.785375
+          },
+          {
+            "draw_pane_key": [
+              1021,
+              0
+            ],
+            "label": "fuselage_glass#comp0_windshield",
+            "centre_eye_dist_m": 0.726765
+          },
+          {
+            "draw_pane_key": [
+              417,
+              0
+            ],
+            "label": "visor_left_pane",
+            "centre_eye_dist_m": 0.579667
+          },
+          {
+            "draw_pane_key": [
+              1021,
+              2
+            ],
+            "label": "fuselage_glass#comp2_left_front_door",
+            "centre_eye_dist_m": 0.322426
+          }
+        ],
+        "ray_near_far_pairs": [
+          {
+            "ray_near_pane": "fuselage_glass#comp0_windshield",
+            "ray_far_pane": "visor_left_pane",
+            "raw_ray_pixels": 1201,
+            "unoccluded_pixels": 1201,
+            "near_centre_eye_dist_m": 0.726765,
+            "far_centre_eye_dist_m": 0.579667,
+            "far_drawn_before_near": false,
+            "witness": {
+              "sample_pixel": [
+                86,
+                0
+              ],
+              "near_to_far_hits": [
+                {
+                  "pane_id": "fuselage_glass#comp0_windshield",
+                  "draw_id": "fuselage_glass[draw 1021]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 1021,
+                  "material": "glass_canopy",
+                  "distance_t_m": 0.549358,
+                  "hit_point_model_m": [
+                    0.392562,
+                    0.937583,
+                    -0.412908
+                  ]
+                },
+                {
+                  "pane_id": "visor_left_pane",
+                  "draw_id": "visor_left_pane[draw 417]",
+                  "node_name": "visor_left_pane",
+                  "draw_order_index": 417,
+                  "material": "visor_acrylic",
+                  "distance_t_m": 0.55433,
+                  "hit_point_model_m": [
+                    0.395934,
+                    0.941,
+                    -0.414202
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "ray_near_pane": "visor_left_pane",
+            "ray_far_pane": "fuselage_glass#comp0_windshield",
+            "raw_ray_pixels": 3395,
+            "unoccluded_pixels": 1160,
+            "near_centre_eye_dist_m": 0.579667,
+            "far_centre_eye_dist_m": 0.726765,
+            "far_drawn_before_near": true,
+            "witness": {
+              "sample_pixel": [
+                89,
+                0
+              ],
+              "near_to_far_hits": [
+                {
+                  "pane_id": "visor_left_pane",
+                  "draw_id": "visor_left_pane[draw 417]",
+                  "node_name": "visor_left_pane",
+                  "draw_order_index": 417,
+                  "material": "visor_acrylic",
+                  "distance_t_m": 0.551962,
+                  "hit_point_model_m": [
+                    0.395197,
+                    0.941,
+                    -0.40685
+                  ]
+                },
+                {
+                  "pane_id": "fuselage_glass#comp0_windshield",
+                  "draw_id": "fuselage_glass[draw 1021]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 1021,
+                  "material": "glass_canopy",
+                  "distance_t_m": 0.552312,
+                  "hit_point_model_m": [
+                    0.395435,
+                    0.941242,
+                    -0.406937
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "ray_near_pane": "visor_right_pane",
+            "ray_far_pane": "fuselage_glass#comp0_windshield",
+            "raw_ray_pixels": 1803,
+            "unoccluded_pixels": 575,
+            "near_centre_eye_dist_m": 0.785375,
+            "far_centre_eye_dist_m": 0.726765,
+            "far_drawn_before_near": false,
+            "witness": {
+              "sample_pixel": [
+                292,
+                5
+              ],
+              "near_to_far_hits": [
+                {
+                  "pane_id": "visor_right_pane",
+                  "draw_id": "visor_right_pane[draw 419]",
+                  "node_name": "visor_right_pane",
+                  "draw_order_index": 419,
+                  "material": "visor_acrylic",
+                  "distance_t_m": 0.636651,
+                  "hit_point_model_m": [
+                    0.362578,
+                    0.943848,
+                    0.105
+                  ]
+                },
+                {
+                  "pane_id": "fuselage_glass#comp0_windshield",
+                  "draw_id": "fuselage_glass[draw 1021]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 1021,
+                  "material": "glass_canopy",
+                  "distance_t_m": 0.757008,
+                  "hit_point_model_m": [
+                    0.427342,
+                    1.016413,
+                    0.175893
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "ray_near_pane": "fuselage_glass#comp0_windshield",
+            "ray_far_pane": "visor_right_pane",
+            "raw_ray_pixels": 337,
+            "unoccluded_pixels": 337,
+            "near_centre_eye_dist_m": 0.726765,
+            "far_centre_eye_dist_m": 0.785375,
+            "far_drawn_before_near": true,
+            "witness": {
+              "sample_pixel": [
+                319,
+                41
+              ],
+              "near_to_far_hits": [
+                {
+                  "pane_id": "fuselage_glass#comp0_windshield",
+                  "draw_id": "fuselage_glass[draw 1021]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 1021,
+                  "material": "glass_canopy",
+                  "distance_t_m": 0.833038,
+                  "hit_point_model_m": [
+                    0.492049,
+                    0.940954,
+                    0.300961
+                  ]
+                },
+                {
+                  "pane_id": "visor_right_pane",
+                  "draw_id": "visor_right_pane[draw 419]",
+                  "node_name": "visor_right_pane",
+                  "draw_order_index": 419,
+                  "material": "visor_acrylic",
+                  "distance_t_m": 0.833139,
+                  "hit_point_model_m": [
+                    0.492106,
+                    0.941,
+                    0.30103
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "all_unoccluded_pairs_ordered_correctly": false,
+        "inverted_unoccluded_pairs": [
+          {
+            "ray_near_pane": "fuselage_glass#comp0_windshield",
+            "ray_far_pane": "visor_left_pane",
+            "raw_ray_pixels": 1201,
+            "unoccluded_pixels": 1201,
+            "near_centre_eye_dist_m": 0.726765,
+            "far_centre_eye_dist_m": 0.579667,
+            "far_drawn_before_near": false,
+            "witness": {
+              "sample_pixel": [
+                86,
+                0
+              ],
+              "near_to_far_hits": [
+                {
+                  "pane_id": "fuselage_glass#comp0_windshield",
+                  "draw_id": "fuselage_glass[draw 1021]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 1021,
+                  "material": "glass_canopy",
+                  "distance_t_m": 0.549358,
+                  "hit_point_model_m": [
+                    0.392562,
+                    0.937583,
+                    -0.412908
+                  ]
+                },
+                {
+                  "pane_id": "visor_left_pane",
+                  "draw_id": "visor_left_pane[draw 417]",
+                  "node_name": "visor_left_pane",
+                  "draw_order_index": 417,
+                  "material": "visor_acrylic",
+                  "distance_t_m": 0.55433,
+                  "hit_point_model_m": [
+                    0.395934,
+                    0.941,
+                    -0.414202
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "ray_near_pane": "visor_right_pane",
+            "ray_far_pane": "fuselage_glass#comp0_windshield",
+            "raw_ray_pixels": 1803,
+            "unoccluded_pixels": 575,
+            "near_centre_eye_dist_m": 0.785375,
+            "far_centre_eye_dist_m": 0.726765,
+            "far_drawn_before_near": false,
+            "witness": {
+              "sample_pixel": [
+                292,
+                5
+              ],
+              "near_to_far_hits": [
+                {
+                  "pane_id": "visor_right_pane",
+                  "draw_id": "visor_right_pane[draw 419]",
+                  "node_name": "visor_right_pane",
+                  "draw_order_index": 419,
+                  "material": "visor_acrylic",
+                  "distance_t_m": 0.636651,
+                  "hit_point_model_m": [
+                    0.362578,
+                    0.943848,
+                    0.105
+                  ]
+                },
+                {
+                  "pane_id": "fuselage_glass#comp0_windshield",
+                  "draw_id": "fuselage_glass[draw 1021]",
+                  "node_name": "fuselage_glass",
+                  "draw_order_index": 1021,
+                  "material": "glass_canopy",
+                  "distance_t_m": 0.757008,
+                  "hit_point_model_m": [
+                    0.427342,
+                    1.016413,
+                    0.175893
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "inverted_occluded_only_pairs": []
+      },
+      {
+        "camera": {
+          "name": "cockpit_left (yaw=-1.30, pitch=-0.15)",
+          "eye_model_m": [
+            0.02,
+            0.56,
+            -0.27
+          ],
+          "forward_model": [
+            0.264495,
+            -0.149438,
+            -0.952738
+          ],
+          "right_model": [
+            0.963558,
+            -0.0,
+            0.267499
+          ],
+          "up_model": [
+            0.039975,
+            0.988771,
+            -0.143992
+          ],
+          "fov_y_deg": 50.0,
+          "grid_size": [
+            320,
+            180
+          ]
+        },
+        "back_to_front_draw_order_farthest_first": [
+          {
+            "draw_pane_key": [
+              1021,
+              3
+            ],
+            "label": "fuselage_glass#comp3_right_rear_cabin",
+            "centre_eye_dist_m": 1.246974
+          },
+          {
+            "draw_pane_key": [
+              202,
+              0
+            ],
+            "label": "gauge_lens_vac_amp",
+            "centre_eye_dist_m": 1.054479
+          },
+          {
+            "draw_pane_key": [
+              199,
+              0
+            ],
+            "label": "gauge_lens_oil_tp",
+            "centre_eye_dist_m": 1.030356
+          },
+          {
+            "draw_pane_key": [
+              1021,
+              4
+            ],
+            "label": "fuselage_glass#comp4_left_rear_cabin",
+            "centre_eye_dist_m": 1.028483
+          },
+          {
+            "draw_pane_key": [
+              200,
+              0
+            ],
+            "label": "gauge_lens_tach",
+            "centre_eye_dist_m": 1.0215
+          },
+          {
+            "draw_pane_key": [
+              197,
+              0
+            ],
+            "label": "gauge_lens_egt_ff",
+            "centre_eye_dist_m": 1.009977
+          },
+          {
+            "draw_pane_key": [
+              201,
+              0
+            ],
+            "label": "gauge_lens_tc",
+            "centre_eye_dist_m": 1.000131
+          },
+          {
+            "draw_pane_key": [
+              203,
+              0
+            ],
+            "label": "gauge_lens_vsi",
+            "centre_eye_dist_m": 1.000131
+          },
+          {
+            "draw_pane_key": [
+              198,
+              0
+            ],
+            "label": "gauge_lens_fuel_qty",
+            "centre_eye_dist_m": 0.993572
+          },
+          {
+            "draw_pane_key": [
+              196,
+              0
+            ],
+            "label": "gauge_lens_dg",
+            "centre_eye_dist_m": 0.992906
+          },
+          {
+            "draw_pane_key": [
+              194,
+              0
+            ],
+            "label": "gauge_lens_cdi1",
+            "centre_eye_dist_m": 0.989476
+          },
+          {
+            "draw_pane_key": [
+              195,
+              0
+            ],
+            "label": "gauge_lens_clock",
+            "centre_eye_dist_m": 0.977423
+          },
+          {
+            "draw_pane_key": [
+              192,
+              0
+            ],
+            "label": "gauge_lens_alt",
+            "centre_eye_dist_m": 0.9674
+          },
+          {
+            "draw_pane_key": [
+              193,
+              0
+            ],
+            "label": "gauge_lens_asi",
+            "centre_eye_dist_m": 0.9674
+          },
+          {
+            "draw_pane_key": [
+              191,
+              0
+            ],
+            "label": "gauge_lens_ai",
+            "centre_eye_dist_m": 0.959928
+          },
+          {
+            "draw_pane_key": [
+              1021,
+              1
+            ],
+            "label": "fuselage_glass#comp1_right_front_door",
+            "centre_eye_dist_m": 0.798204
+          },
+          {
+            "draw_pane_key": [
+              419,
+              0
+            ],
+            "label": "visor_right_pane",
+            "centre_eye_dist_m": 0.785375
+          },
+          {
+            "draw_pane_key": [
+              1021,
+              0
+            ],
+            "label": "fuselage_glass#comp0_windshield",
+            "centre_eye_dist_m": 0.726765
+          },
+          {
+            "draw_pane_key": [
+              417,
+              0
+            ],
+            "label": "visor_left_pane",
+            "centre_eye_dist_m": 0.579667
+          },
+          {
+            "draw_pane_key": [
+              1021,
+              2
+            ],
+            "label": "fuselage_glass#comp2_left_front_door",
+            "centre_eye_dist_m": 0.322426
+          }
+        ],
+        "ray_near_far_pairs": [],
+        "all_unoccluded_pairs_ordered_correctly": true,
+        "inverted_unoccluded_pairs": [],
+        "inverted_occluded_only_pairs": []
+      }
+    ]
+  }
+}
