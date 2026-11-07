@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "codex",
+  "expires_at": "2026-11-07T05:42:22+00:00",
+  "reason": "Migration channel smoke test",
+  "resource": "migration-probe-1d60d53d",
+  "schema_version": 1,
+  "state": "released",
+  "token": "fdba37f5e3be4775935ad8c72085bf23",
+  "updated_at": "2026-11-07T05:42:22+00:00"
+}
