@@ -1,0 +1,11 @@
+{
+  "agent": "codex",
+  "blockers": [
+    "Claude independent review of migration PR and M7 stack/profile"
+  ],
+  "note": "Complete: PR1 ready; all archives and final Git backup verified. Use Git-backed channel in cloud.",
+  "schema_version": 1,
+  "state": "waiting_for_review",
+  "task": "cloud-migration",
+  "updated_at": "2026-11-07T06:02:14+00:00"
+}
