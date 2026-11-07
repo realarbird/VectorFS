@@ -7,14 +7,16 @@ mod gpu;
 mod ground;
 mod post;
 mod renderer;
+mod shadow;
 
 pub use capture::{CAPTURE_FORMAT, Capture};
 pub use frame::{
-    DEPTH_COMPARE, DEPTH_FORMAT, FrameView, GBUFFER_ALBEDO, GBUFFER_MOTION, GBUFFER_NORMAL, GeometryPass,
-    OverlayPass, VIEW_WGSL, depth_state, gbuffer_targets,
+    DEPTH_COMPARE, DEPTH_FORMAT, FrameView, GBUFFER_ALBEDO, GBUFFER_EMISSIVE, GBUFFER_MOTION, GBUFFER_NORMAL,
+    GeometryPass, NITS_PER_UNIT, OverlayPass, VIEW_WGSL, depth_state, gbuffer_targets,
 };
 pub use glam;
 pub use gpu::{Gpu, Presenter, smoke_test};
 pub use ground::ReferenceGround;
 pub use post::Exposure;
 pub use renderer::{FrameInputs, HDR_FORMAT, Renderer};
+pub use shadow::{SHADOW_FORMAT, SHADOW_SIZE, ShadowFocus};

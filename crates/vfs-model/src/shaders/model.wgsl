@@ -16,7 +16,7 @@ struct MaterialUniform {
     // x: alpha_mode (0 = opaque, 1 = mask, 2 = blend),
     // y: double_sided,
     // z: is_panel_atlas (1 = live cockpit panel atlas in Rgba8Unorm),
-    // w: bitcast<u32>(panel_backlight)
+    // w: unused
     flags: vec4u,
 }
 
@@ -31,6 +31,8 @@ struct DrawUniform {
     curr_world: mat4x4f,
     prev_world: mat4x4f,
     normal_matrix: mat4x4f,
+    // x: emitted radiance per unit emissive factor, y: emitted radiance of white on a panel face.
+    emission: vec4f,
 }
 
 @group(2) @binding(0) var<uniform> draw: DrawUniform;
@@ -57,6 +59,7 @@ struct GBuffer {
     @location(0) albedo: vec4f,
     @location(1) normal: vec4f,
     @location(2) motion: vec2f,
+    @location(3) emissive: vec4f,
 }
 
 @vertex
@@ -158,18 +161,17 @@ fn fs_main(in: Varyings, @builtin(front_facing) front_facing: bool) -> GBuffer {
         final_albedo = base_color.rgb * mix(1.0, metal_sheen, metallic);
     }
 
-    // Add scaled emissive contribution for navigation, beacon, and landing lamps.
-    final_albedo = clamp(final_albedo + material.emissive_metallic.xyz * 0.12, vec3f(0.0), vec3f(1.0));
-
-    // Optional cockpit instrument panel night backlighting hook (0.0 by default).
-    let panel_backlight = max(bitcast<f32>(material.flags.w), 0.0);
-    if (is_panel_atlas && panel_backlight > 0.0) {
-        final_albedo = clamp(final_albedo + base_color.rgb * panel_backlight, vec3f(0.0), vec3f(1.0));
+    // Lamps emit their authored colour, scaled by what the app says they give off. A panel face
+    // emits the square of its own linear colour, so its legends glow and its dial stays dark.
+    var emitted = material.emissive_metallic.xyz * draw.emission.x;
+    if (is_panel_atlas) {
+        emitted += base_color.rgb * base_color.rgb * draw.emission.y;
     }
 
     var out: GBuffer;
     out.albedo = vec4f(final_albedo, occlusion);
     out.normal = vec4f(ecef_normal, roughness);
     out.motion = in.current.xy / in.current.w - in.previous.xy / in.previous.w;
+    out.emissive = vec4f(max(emitted, vec3f(0.0)), 0.0);
     return out;
 }

@@ -6,7 +6,9 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat3, Mat4};
-use vfs_render::{FrameView, GeometryPass, Gpu, VIEW_WGSL, depth_state, gbuffer_targets};
+use vfs_render::{
+    FrameView, GeometryPass, Gpu, NITS_PER_UNIT, SHADOW_FORMAT, VIEW_WGSL, depth_state, gbuffer_targets,
+};
 
 use crate::glb::{AlphaMode, DecodedImage, GlbAsset, ModelError, ModelMaterial, ModelVertex};
 use crate::joints::{BodyTransform, JointName, JointValues};
@@ -101,6 +103,59 @@ pub(crate) fn shown_draws(
         .collect()
 }
 
+/// Light the model gives off: its lamps, by node name, and its live panel faces.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Emission {
+    /// Luminance, cd/m², per unit glTF emissive factor, by node or mesh name prefix. The longest
+    /// matching prefix wins; `light_strobe` covers `light_strobe_tail` and `light_strobe_left`.
+    pub lamps: BTreeMap<String, f32>,
+    /// The same for emissive materials no prefix matches.
+    pub other_lamps: f32,
+    /// Luminance, cd/m², of white on each live panel face, by face name as in
+    /// [`ModelController::set_panel`]. Dark parts of a face emit far less: emission follows the
+    /// square of the face's linear colour, so legends and lit lamps glow and the dial stays black.
+    pub faces: BTreeMap<String, f32>,
+}
+
+/// How bright an authored glTF emissive factor of 1 is when nothing says otherwise.
+pub const AUTHORED_LAMP_NITS: f32 = 1_000.0;
+
+impl Default for Emission {
+    /// Lamps glow as authored; panel faces don't.
+    fn default() -> Self {
+        Self { lamps: BTreeMap::new(), other_lamps: AUTHORED_LAMP_NITS, faces: BTreeMap::new() }
+    }
+}
+
+impl Emission {
+    /// Nothing glows.
+    pub fn dark() -> Self {
+        Self { lamps: BTreeMap::new(), other_lamps: 0.0, faces: BTreeMap::new() }
+    }
+
+    fn sanitized(mut self) -> Self {
+        let clean = |v: &mut f32| *v = if v.is_finite() { v.max(0.0) } else { 0.0 };
+        self.lamps.values_mut().for_each(clean);
+        self.faces.values_mut().for_each(clean);
+        clean(&mut self.other_lamps);
+        self
+    }
+
+    /// The draw uniform's emission for one draw, in the frame's linear units.
+    fn of(&self, node_name: &str, mesh_name: &str, material_name: &str) -> [f32; 4] {
+        let lamp = self
+            .lamps
+            .iter()
+            .filter(|(prefix, _)| {
+                node_name.starts_with(prefix.as_str()) || mesh_name.starts_with(prefix.as_str())
+            })
+            .max_by_key(|(prefix, _)| prefix.len())
+            .map_or(self.other_lamps, |(_, nits)| *nits);
+        let face = lookup_panel_rect(&self.faces, node_name, mesh_name, material_name).unwrap_or(0.0);
+        [lamp / NITS_PER_UNIT, face / NITS_PER_UNIT, 0.0, 0.0]
+    }
+}
+
 #[derive(Debug, Default)]
 struct ModelState {
     pose: BodyTransform,
@@ -112,8 +167,9 @@ struct ModelState {
     worker_running: bool,
     worker_id: u64,
     panel: Option<PanelBinding>,
-    panel_backlight: f32,
     panel_generation: u64,
+    emission: Emission,
+    emission_generation: u64,
     visibility: Visibility,
     visibility_generation: u64,
     #[cfg(test)]
@@ -223,19 +279,24 @@ impl ModelController {
         }
     }
 
-    /// Sets the cockpit instrument panel night-lighting backlight intensity (`>= 0.0`, default `0.0`).
-    pub fn set_panel_backlight(&self, intensity: f32) {
-        let clamped = if intensity.is_finite() { intensity.max(0.0) } else { 0.0 };
+    /// Sets the light the model's lamps and panel faces give off. Until this is called the
+    /// lamps glow as authored ([`Emission::default`]).
+    pub fn set_emission(&self, emission: Emission) {
+        let emission = emission.sanitized();
         let mut guard = lock_state(&self.inner.0);
-        if (guard.panel_backlight - clamped).abs() > f32::EPSILON {
-            guard.panel_backlight = clamped;
-            guard.panel_generation = guard.panel_generation.wrapping_add(1);
+        if guard.emission != emission {
+            guard.emission = emission;
+            guard.emission_generation = guard.emission_generation.wrapping_add(1);
         }
     }
 
-    /// Returns the current cockpit panel night-lighting backlight intensity (`0.0` by default).
-    pub fn panel_backlight(&self) -> f32 {
-        lock_state(&self.inner.0).panel_backlight
+    pub fn emission(&self) -> Emission {
+        lock_state(&self.inner.0).emission.clone()
+    }
+
+    fn emission_snapshot(&self) -> (u64, Emission) {
+        let guard = lock_state(&self.inner.0);
+        (guard.emission_generation, guard.emission.clone())
     }
 
     /// Sets what of the model is drawn.
@@ -256,9 +317,9 @@ impl ModelController {
         (guard.visibility_generation, guard.visibility.clone())
     }
 
-    pub(crate) fn panel_snapshot(&self) -> (u64, Option<PanelBinding>, f32) {
+    pub(crate) fn panel_snapshot(&self) -> (u64, Option<PanelBinding>) {
         let guard = lock_state(&self.inner.0);
-        (guard.panel_generation, guard.panel.clone(), guard.panel_backlight)
+        (guard.panel_generation, guard.panel.clone())
     }
 
     /// Returns the current [`ModelStatus`] of the most recent [`Self::load`] request.
@@ -400,7 +461,9 @@ struct DrawUniform {
     curr_world: [[f32; 4]; 4],
     prev_world: [[f32; 4]; 4],
     normal_matrix: [[f32; 4]; 4],
-    _pad: [[f32; 4]; 4],
+    /// x: radiance per unit emissive factor; y: radiance of white on a panel face.
+    emission: [f32; 4],
+    _pad: [[f32; 4]; 3],
 }
 
 struct GpuDrawItem {
@@ -447,12 +510,12 @@ fn normalize_panel_key(name: &str) -> &str {
     stripped.strip_suffix("_mesh").unwrap_or(stripped)
 }
 
-fn lookup_panel_rect(
-    rects: &BTreeMap<String, [f32; 4]>,
+fn lookup_panel_rect<V: Copy>(
+    rects: &BTreeMap<String, V>,
     node_name: &str,
     mesh_name: &str,
     material_name: &str,
-) -> Option<[f32; 4]> {
+) -> Option<V> {
     for candidate in [
         node_name,
         mesh_name,
@@ -709,6 +772,7 @@ pub struct AircraftModelPass {
     asset: Arc<GlbAsset>,
     controller: ModelController,
     pipeline: wgpu::RenderPipeline,
+    shadow_pipeline: wgpu::RenderPipeline,
     material_layout: wgpu::BindGroupLayout,
     draw_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
@@ -719,6 +783,9 @@ pub struct AircraftModelPass {
     base_material_groups: Vec<wgpu::BindGroup>,
     material_groups: Vec<wgpu::BindGroup>,
     applied_panel_generation: u64,
+    applied_emission_generation: Option<u64>,
+    /// Per draw, the emission its uniform carries, from the controller's [`Emission`].
+    draw_emission: Vec<[f32; 4]>,
     /// Per draw, whether the controller's visibility shows it, and the generation it was built from.
     shown: Vec<bool>,
     drawn: bool,
@@ -810,7 +877,8 @@ impl AircraftModelPass {
             label: Some("vfs-model draw layout"),
             entries: &[wgpu::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: vertex,
+                // The fragment stage reads the draw's emission.
+                visibility: vertex | fragment,
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
                     has_dynamic_offset: true,
@@ -856,6 +924,43 @@ impl AircraftModelPass {
                 ..Default::default()
             },
             depth_stencil: Some(depth_state()),
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+        // The same vertices into the sun's shadow map: depth only, both faces, biased by slope so
+        // a lit surface doesn't shadow itself.
+        let shadow_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("vfs-model shadow pipeline"),
+            layout: Some(&pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs_main"),
+                compilation_options: Default::default(),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: size_of::<ModelVertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &wgpu::vertex_attr_array![
+                        0 => Float32x3,
+                        1 => Float32x3,
+                        2 => Float32x2,
+                        3 => Float32x4
+                    ],
+                })],
+            },
+            fragment: None,
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                cull_mode: None,
+                ..Default::default()
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: SHADOW_FORMAT,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState { constant: 2, slope_scale: 2.0, clamp: 0.0 },
+            }),
             multisample: wgpu::MultisampleState::default(),
             multiview_mask: None,
             cache: None,
@@ -929,6 +1034,7 @@ impl AircraftModelPass {
                 asset,
                 controller: ModelController::default(),
                 pipeline,
+                shadow_pipeline,
                 material_layout,
                 draw_layout,
                 sampler,
@@ -939,6 +1045,8 @@ impl AircraftModelPass {
                 base_material_groups: resources.base_material_groups,
                 material_groups,
                 applied_panel_generation: 0,
+                applied_emission_generation: None,
+                draw_emission: Vec::new(),
                 shown: Vec::new(),
                 drawn: true,
                 applied_visibility_generation: None,
@@ -999,21 +1107,16 @@ impl AircraftModelPass {
         self.controller.clear_panel();
     }
 
-    /// Sets the cockpit instrument panel night-lighting backlight intensity (`>= 0.0`, default `0.0`).
-    pub fn set_panel_backlight(&mut self, intensity: f32) {
-        self.controller.set_panel_backlight(intensity);
-    }
-
-    /// Returns the current cockpit panel night-lighting backlight intensity (`0.0` by default).
-    pub fn panel_backlight(&self) -> f32 {
-        self.controller.panel_backlight()
+    /// See [`ModelController::set_emission`].
+    pub fn set_emission(&mut self, emission: Emission) {
+        self.controller.set_emission(emission);
     }
 
     pub fn draw_count(&self) -> usize {
         self.draws.len()
     }
 
-    fn rebuild_panel_bindings(&mut self, gpu: &Gpu, panel: Option<&PanelBinding>, backlight: f32) {
+    fn rebuild_panel_bindings(&mut self, gpu: &Gpu, panel: Option<&PanelBinding>) {
         self.material_groups = self.base_material_groups.clone();
         for item in &mut self.draws {
             item.material_index = item.base_material_index;
@@ -1059,12 +1162,7 @@ impl AircraftModelPass {
                     base_mat.occlusion_strength,
                     base_mat.alpha_cutoff,
                 ],
-                flags: [
-                    AlphaMode::Opaque as u32,
-                    u32::from(base_mat.double_sided),
-                    1,
-                    backlight.max(0.0).to_bits(),
-                ],
+                flags: [AlphaMode::Opaque as u32, u32::from(base_mat.double_sided), 1, 0],
                 uv_remap,
                 uv_clamp_rect,
             };
@@ -1137,6 +1235,7 @@ impl GeometryPass for AircraftModelPass {
                         self.base_material_groups = resources.base_material_groups;
                         self.material_groups = self.base_material_groups.clone();
                         self.applied_panel_generation = 0;
+                        self.applied_emission_generation = None;
                         self.draw_uniform_buffer = resources.draw_uniform_buffer;
                         self.draw_bind_group = resources.draw_bind_group;
                         self.draws = resources.draws;
@@ -1151,10 +1250,21 @@ impl GeometryPass for AircraftModelPass {
             }
         }
 
-        let (panel_gen, panel_binding, panel_backlight) = self.controller.panel_snapshot();
+        let (panel_gen, panel_binding) = self.controller.panel_snapshot();
         if panel_gen != self.applied_panel_generation {
-            self.rebuild_panel_bindings(gpu, panel_binding.as_ref(), panel_backlight);
+            self.rebuild_panel_bindings(gpu, panel_binding.as_ref());
             self.applied_panel_generation = panel_gen;
+        }
+        let (emission_gen, emission) = self.controller.emission_snapshot();
+        if self.applied_emission_generation != Some(emission_gen)
+            || self.draw_emission.len() != self.draws.len()
+        {
+            self.draw_emission = self
+                .draws
+                .iter()
+                .map(|item| emission.of(&item.node_name, &item.mesh_name, &item.material_name))
+                .collect();
+            self.applied_emission_generation = Some(emission_gen);
         }
 
         let (visibility_gen, visibility) = self.controller.visibility_snapshot();
@@ -1193,7 +1303,8 @@ impl GeometryPass for AircraftModelPass {
                 curr_world: curr_world.to_cols_array_2d(),
                 prev_world: prev_world.to_cols_array_2d(),
                 normal_matrix: normal_matrix.to_cols_array_2d(),
-                _pad: [[0.0; 4]; 4],
+                emission: self.draw_emission.get(idx).copied().unwrap_or([0.0; 4]),
+                _pad: [[0.0; 4]; 3],
             };
             let byte_offset = idx * stride;
             self.upload_scratch[byte_offset..byte_offset + elem_len]
@@ -1221,6 +1332,30 @@ impl GeometryPass for AircraftModelPass {
             }
             let dynamic_offset = (idx as u32) * self.draw_stride;
             pass.set_bind_group(2, &self.draw_bind_group, &[dynamic_offset]);
+            pass.set_vertex_buffer(0, item.vertex_buffer.slice(..));
+            pass.set_index_buffer(item.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(0..item.index_count, 0, 0..1);
+        }
+    }
+
+    /// Whatever is drawn casts: from inside, the cockpit and the exterior parts seen from it (the
+    /// wing, struts and tail), so the cabin roof and wing shade the panel; from outside, the
+    /// whole aircraft. Masked texels still cast, as the depth-only pipeline has no fragment stage.
+    fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>) {
+        if self.draws.is_empty() || !self.drawn {
+            return;
+        }
+        pass.set_pipeline(&self.shadow_pipeline);
+        let mut bound_material: Option<usize> = None;
+        for (idx, item) in self.draws.iter().enumerate() {
+            if !self.shown.get(idx).copied().unwrap_or(true) {
+                continue;
+            }
+            if bound_material != Some(item.material_index) {
+                pass.set_bind_group(1, &self.material_groups[item.material_index], &[]);
+                bound_material = Some(item.material_index);
+            }
+            pass.set_bind_group(2, &self.draw_bind_group, &[(idx as u32) * self.draw_stride]);
             pass.set_vertex_buffer(0, item.vertex_buffer.slice(..));
             pass.set_index_buffer(item.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
             pass.draw_indexed(0..item.index_count, 0, 0..1);
@@ -1387,4 +1522,35 @@ fn build_material_bind_group(
             wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::TextureView(&norm_view) },
         ],
     })
+}
+
+#[cfg(test)]
+mod emission_tests {
+    use super::*;
+
+    #[test]
+    fn the_longest_lamp_prefix_wins_and_unnamed_lamps_take_the_rest() {
+        let mut e = Emission::dark();
+        e.lamps.insert("light_".to_owned(), 100.0);
+        e.lamps.insert("light_strobe".to_owned(), 40_000.0);
+        e.other_lamps = 7.0;
+        let units = |node: &str, mesh: &str| e.of(node, mesh, "mat_x")[0] * NITS_PER_UNIT;
+        assert_eq!(units("light_strobe_tail", "light_strobe_tail_mesh"), 40_000.0);
+        assert_eq!(units("light_nav_left", "light_nav_left_mesh"), 100.0);
+        assert_eq!(units("wing_root", "light_strobe_left_mesh"), 40_000.0, "a mesh name matches too");
+        assert_eq!(units("cowling", "cowling_mesh"), 7.0);
+    }
+
+    #[test]
+    fn faces_are_found_like_panel_rects_and_converted_to_frame_units() {
+        let mut e = Emission::dark();
+        e.faces.insert("gauge_face_asi".to_owned(), 128.0);
+        assert!((e.of("gauge_face_asi", "gauge_face_asi_mesh", "mat_gauge")[1] - 0.001).abs() < 1e-9);
+        assert_eq!(e.of("other", "gauge_face_asi_mesh", "mat_gauge")[1], 128.0 / NITS_PER_UNIT);
+        assert_eq!(e.of("yoke", "yoke_mesh", "mat_yoke")[1], 0.0);
+        assert_eq!(
+            Emission::default().of("yoke", "yoke_mesh", "mat_yoke")[0],
+            AUTHORED_LAMP_NITS / NITS_PER_UNIT
+        );
+    }
 }

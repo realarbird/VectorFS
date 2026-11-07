@@ -9,11 +9,14 @@
 //! where dragging with the right button looks around, and F2 goes back outside. A controller works
 //! the same way as in the web build. Backquote shows the developer overlay, which has every control the web
 //! build had. The engine, wind and cockpit are heard through the default output device unless
-//! `--mute` is given.
+//! `--mute` is given. A panic on any thread writes a crash report (see `crash.rs`), and one on
+//! the simulation thread stops the flight with its message rather than freezing it.
 
 mod cockpit;
+mod crash;
 mod dev;
 mod flight;
+mod lights;
 mod model;
 mod scenery;
 mod sun;
@@ -114,6 +117,7 @@ impl Start {
 
 fn main() -> Result<()> {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+    crash::install();
     let args: Vec<String> = std::env::args().collect();
     let start = Start::from_args(&args);
     if args.iter().any(|arg| arg == "--smoke") {
@@ -135,6 +139,17 @@ fn main() -> Result<()> {
     let mut shell = Shell { start, ..Shell::default() };
     event_loop.run_app(&mut shell)?;
     shell.error.map_or(Ok(()), Err)
+}
+
+/// The aircraft's sun shadow map covers this far around its reference point: the half span, the
+/// tail and the shadow on the ground beneath.
+const SHADOW_RADIUS_M: f32 = 8.0;
+
+fn shadow_focus(snapshot: &SimulationSnapshot) -> vfs_render::ShadowFocus {
+    vfs_render::ShadowFocus {
+        center_ecef: BodyTransform::from_snapshot(snapshot).position_ecef,
+        radius: SHADOW_RADIUS_M,
+    }
 }
 
 /// A fixed camera and sun in the local east-north-up frame, for the capture shots.
@@ -417,6 +432,7 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
             std::thread::sleep(Duration::from_millis(30));
         }
         aircraft.set_pose(BodyTransform::from_snapshot(&snapshot));
+        capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
         joints.step_from_snapshot(&snapshot, &flight.aircraft, 1.0 / 30.0, &mut propeller, &mut wheels);
         aircraft.set_joints(joints.clone());
         dev.record(&snapshot);
@@ -440,6 +456,7 @@ fn capture_flight(dir: &std::path::Path, start: &Start) -> Result<()> {
     let snapshot = flight.snapshot().context("no snapshot")?;
     // The flight ran a few ticks between the last frame and the hold, so pose the model again.
     aircraft.set_pose(BodyTransform::from_snapshot(&snapshot));
+    capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
     let view = dev::View {
         snapshot: &snapshot,
         aircraft: &flight.aircraft,
@@ -876,6 +893,7 @@ impl Shell {
         }
         if let Some(model) = &self.model {
             model.set_pose(BodyTransform::from_snapshot(&snapshot));
+            renderer.set_shadow_focus(Some(shadow_focus(&snapshot)));
             let aircraft = &flight.aircraft;
             self.joints.step_from_snapshot(
                 &snapshot,
@@ -886,6 +904,7 @@ impl Shell {
             );
             model.set_joints(self.joints.clone());
             model.set_visibility(cockpit::exterior_visibility(self.in_cockpit));
+            model.set_emission(lights::exterior(&snapshot, &flight.aircraft));
         }
         if let Some(cockpit) = &mut self.cockpit {
             cockpit.update(gpu, &snapshot, &flight.aircraft, &self.joints, dt, self.in_cockpit);

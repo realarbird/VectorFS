@@ -21,6 +21,7 @@ struct GBuffer {
     @location(0) albedo: vec4f,
     @location(1) normal: vec4f,
     @location(2) motion: vec2f,
+    @location(3) emissive: vec4f,
 }
 
 @vertex
@@ -40,5 +41,6 @@ fn fs_main(in: Varyings) -> GBuffer {
     out.albedo = vec4f(in.albedo, 1.0);
     out.normal = vec4f(normalize(in.normal), 0.9);
     out.motion = in.current.xy / in.current.w - in.previous.xy / in.previous.w;
+    out.emissive = vec4f(0.0);
     return out;
 }
