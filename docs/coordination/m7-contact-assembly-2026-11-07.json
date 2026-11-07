@@ -1,0 +1,55 @@
+{
+  "base_main": "57b2d4fa4557a623bdf0e1abe995524acbf1ef6d",
+  "approved_foundation": "79f3d03251f6300bdfa57d0ee78f35b633380c7a",
+  "platform": "Linux x86_64, rustc 1.99.1",
+  "scope": "Test-only instantaneous wheel/caster contact assembly, no production M7 evaluator/integrator",
+  "tests": {
+    "ground_unit_total": 28,
+    "new_contact_tests": 10,
+    "fail_closed_admission_recording": 2,
+    "legacy_golden": 13,
+    "failed": 0,
+    "ignored": 0
+  },
+  "checks": {
+    "strict_sim_clippy_all_targets": "PASS -D warnings",
+    "workspace_format": "PASS",
+    "source_scan": "PASS",
+    "git_diff_check": "PASS"
+  },
+  "legacy": {
+    "checkpoints": 8715,
+    "words": 252735,
+    "files": 12,
+    "sorted_sha256": "821a53d70a89f3060b37c147b7a9cf08a54a5e808ed949fd1061c2a25a3a99e3",
+    "unchanged": true
+  },
+  "source_sha256": {
+    "crates/vfs-sim/src/ground/assembly.rs": "2bcd63ea19da7614fc11163023ceff1e67c5ab726b642ad0b8a9dc8dc5c04e5d",
+    "crates/vfs-sim/src/ground/mod.rs": "4318a0b25e0370f86b961d03f8cfd877378490b3bfa1f871fd2cea038f5344df",
+    "docs/design/m7-contact-assembly.md": "f6cd5eb77e8f3f42aaf73bc0eb72292680565df61aff34ff0892018e9c7d3bf4"
+  },
+  "log_sha256": {
+    "docs/coordination/evidence/2026-11-07/m7-contact-tests.txt": "56b83226e1ee0c4fb24f97fbae074834537f93bfbb26c2c18175354ad6316818",
+    "docs/coordination/evidence/2026-11-07/m7-contact-clippy.txt": "0510c3e7b6d1e2e2ccc353bfd3dbafc9bad1b6f6fe34b590941de8ee6a549768",
+    "docs/coordination/evidence/2026-11-07/m7-contact-golden.txt": "b8ac50bcb2023c4d36b81f5338e59a2cdb6deb9fa3f68f41e493c8a38dc86b67",
+    "docs/coordination/evidence/2026-11-07/m7-contact-scan.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "commands": [
+    "cargo test --locked -p vfs-sim --lib --test flight_model_contract",
+    "cargo clippy --locked -p vfs-sim --all-targets -- -D warnings",
+    "VFS_GOLDEN_BITS_OUT=... cargo test --locked -p vfs-sim --test golden",
+    "cargo xtask scan",
+    "cargo fmt --all --check",
+    "git diff --check"
+  ],
+  "limitations": [
+    "Ground is still compiled only under cfg(test); production admission refuses M7",
+    "No accepted-state update, smooth predictor, 480 Hz integrator/hysteresis or live gear-ID/material/snapshot binding",
+    "Existing fixed-axis mass is retained; articulated transport/gyroscopic prediction remains undone",
+    "Caster/spin axes must be orthogonal; unsupported geometry fails closed",
+    "Absent surface is only valid outside contact admission; missing required terrain must not be hidden by the future caller",
+    "No gate/coefficient fitting or frozen fixture/tolerance changes",
+    "No physical handling, performance, replay-v4, cockpit, Metal/Windows, or full workspace verification result"
+  ]
+}

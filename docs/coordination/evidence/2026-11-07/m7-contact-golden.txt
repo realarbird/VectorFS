@@ -1,0 +1,20 @@
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.09s
+     Running tests/golden.rs (.cache/runtime/target/codex/debug/deps/golden-6d5a08b13a6bb85e)
+
+running 13 tests
+test analytic_clean_stall_trace ... ok
+test analytic_cruise_2500_trace ... ok
+test analytic_cruise_2700_trace ... ok
+test analytic_derivatives_and_accepted_steps_match_frozen_typescript ... ok
+test analytic_flapped_stall_trace ... ok
+test analytic_glide_trace ... ok
+test analytic_high_altitude_climb_trace ... ok
+test analytic_landing_trace ... ok
+test analytic_sea_level_climb_trace ... ok
+test analytic_takeoff_trace ... ok
+test input_validation_pid_and_rk4_match_source_cases ... ok
+test source_trim_initialization_matches_frozen_autopilot_start ... ok
+test analytic_autopilot_trace ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 31.33s
+
