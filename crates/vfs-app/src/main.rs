@@ -44,6 +44,26 @@ const VIEW_LON: f64 = -110.7377;
 const LOOK_RADIANS_PER_PIXEL: f64 = 0.003;
 /// Trackpad scrolling, in pixels, that counts as one mouse wheel notch.
 const WHEEL_NOTCH_PIXELS: f64 = 40.0;
+
+#[cfg(test)]
+mod codex_review_regressions {
+    use super::*;
+
+    #[test]
+    fn c_camera_switch_releases_a_cockpit_grip() {
+        let mut shell = Shell { in_cockpit: true, ..Shell::default() };
+        let map = vfs_model::InteractionMap::trainer180();
+        let mut grip = Grip::take(&map.nodes["yoke"], &shell.input, (0.0, 0.0)).unwrap();
+        grip.drag((100.0, 100.0), 900.0, false, &mut shell.input);
+        shell.grip = Some(grip);
+        assert!(shell.input.poll(0.0, None).aileron > 0.0);
+        shell.action(Action::Camera);
+        assert!(!shell.in_cockpit);
+        let controls = shell.input.poll(0.0, None);
+        assert!(shell.grip.is_none(), "C leaves a live grip outside the cockpit; controls={controls:?}");
+        assert_eq!((controls.aileron, controls.elevator), (0.0, 0.0));
+    }
+}
 /// Airport the window's flight starts at unless `--airport` names another.
 const START_AIRPORT: &str = "KJAC";
 /// Distances behind the aircraft the chase camera steps through, metres.
