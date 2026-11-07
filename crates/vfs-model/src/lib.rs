@@ -1578,6 +1578,265 @@ mod tests {
     }
 
     #[test]
+    fn the_blurred_disc_replaces_the_blades_but_keeps_the_spinner() {
+        // Under the propeller: a two-blade strip 1.9 m tip to tip, and a spinner 0.15 m across
+        // the axis. A cowling outside the propeller is neither.
+        let bin: Vec<u8> = [
+            [0.1f32, -0.95, 0.0],
+            [0.1, 0.95, 0.0],
+            [0.1, 0.0, 0.05],
+            [0.0, 0.0, 0.0],
+            [0.0, 3.0, 0.0],
+            [0.0, 0.0, 3.0],
+            [0.3, 0.0, 0.0],
+            [0.0, 0.15, 0.0],
+            [0.0, -0.075, 0.13],
+        ]
+        .iter()
+        .flatten()
+        .flat_map(|c| c.to_le_bytes())
+        .collect();
+        let json = br#"{"asset":{"version":"2.0"},"buffers":[{"byteLength":108}],
+            "bufferViews":[{"buffer":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":36},
+              {"buffer":0,"byteOffset":72,"byteLength":36}],
+            "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0.1,-0.95,0],"max":[0.1,0.95,0.05]},
+              {"bufferView":1,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[0,3,3]},
+              {"bufferView":2,"componentType":5126,"count":3,"type":"VEC3","min":[0,-0.075,0],"max":[0.3,0.15,0.13]}],
+            "materials":[{"name":"paint"}],
+            "meshes":[{"primitives":[{"attributes":{"POSITION":0},"material":0}]},
+              {"primitives":[{"attributes":{"POSITION":1},"material":0}]},
+              {"primitives":[{"attributes":{"POSITION":2},"material":0}]}],
+            "nodes":[{"name":"cowling","mesh":1,"children":[1]},{"name":"propeller","translation":[2.0,0.0,0.0],"children":[2,3]},
+              {"name":"blade","mesh":0},{"name":"spinner","mesh":2}],
+            "scenes":[{"nodes":[0]}],"scene":0}"#;
+        let asset = GlbAsset::from_slice(&glb_container(json.to_vec(), &bin)).unwrap();
+        let swept = crate::pass::swept(&asset).expect("a propeller with blades");
+        assert!((swept.radius - 0.95).abs() < 1e-4, "the spinner does not set the radius: {}", swept.radius);
+        let blades = crate::pass::blade_nodes(&asset, &swept);
+        let named = |name: &str| asset.nodes.iter().position(|n| n.name == name).unwrap();
+        assert!(blades[named("blade")], "the blade blurs into the disc");
+        assert!(!blades[named("spinner")], "the spinner stays drawn under a full blur");
+        assert!(!blades[named("cowling")] && !blades[named("propeller")]);
+    }
+
+    #[test]
+    fn glass_blends_farthest_first_whatever_the_asset_order() {
+        let near = glam::Vec3::new(0.0, 0.2, -1.5);
+        let far = glam::Vec3::new(0.1, 0.0, -4.0);
+        let side = glam::Vec3::new(2.5, 0.0, -2.0);
+        // Indices 0..3 stand for draws; their order in the asset differs, their distances don't.
+        assert_eq!(crate::pass::back_to_front([(0, near), (1, far), (2, side)]), vec![1, 2, 0]);
+        assert_eq!(crate::pass::back_to_front([(0, far), (1, near), (2, side)]), vec![0, 2, 1]);
+        // Equal distances fall back to the asset order, so the result never flickers.
+        assert_eq!(crate::pass::back_to_front([(4, near), (3, -near)]), vec![3, 4]);
+    }
+
+    /// A part for [`quads_glb`]: a rectangle facing +x at `x`, `half` wide (y) and tall (z), with
+    /// its own material. `parent` indexes an earlier part, or `None` for a root.
+    struct Quad {
+        name: &'static str,
+        parent: Option<usize>,
+        translation: [f32; 3],
+        x: f32,
+        half: [f32; 2],
+        colour: [f32; 4],
+        blend: bool,
+    }
+
+    /// A binary glTF of `parts`, in the order given.
+    fn quads_glb(parts: &[Quad]) -> Vec<u8> {
+        let mut bin = Vec::new();
+        let (mut views, mut accessors, mut meshes, mut materials, mut nodes) =
+            (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for (i, q) in parts.iter().enumerate() {
+            let [w, h] = q.half;
+            let positions = [[q.x, -w, -h], [q.x, w, -h], [q.x, w, h], [q.x, -w, h]];
+            let chunks: [Vec<u8>; 4] = [
+                positions.iter().flatten().flat_map(|c| c.to_le_bytes()).collect(),
+                [[1.0f32, 0.0, 0.0]; 4].iter().flatten().flat_map(|c| c.to_le_bytes()).collect(),
+                [[0.0f32, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]
+                    .iter()
+                    .flatten()
+                    .flat_map(|c| c.to_le_bytes())
+                    .collect(),
+                [0u32, 1, 2, 0, 2, 3].iter().flat_map(|c| c.to_le_bytes()).collect(),
+            ];
+            for chunk in &chunks {
+                views.push(format!(
+                    r#"{{"buffer":0,"byteOffset":{},"byteLength":{}}}"#,
+                    bin.len(),
+                    chunk.len()
+                ));
+                bin.extend_from_slice(chunk);
+            }
+            let v = 4 * i;
+            accessors.push(format!(
+                r#"{{"bufferView":{v},"componentType":5126,"count":4,"type":"VEC3","min":[{x},{nw},{nh}],"max":[{x},{w},{h}]}},
+                   {{"bufferView":{},"componentType":5126,"count":4,"type":"VEC3"}},
+                   {{"bufferView":{},"componentType":5126,"count":4,"type":"VEC2"}},
+                   {{"bufferView":{},"componentType":5125,"count":6,"type":"SCALAR"}}"#,
+                v + 1,
+                v + 2,
+                v + 3,
+                x = q.x,
+                nw = -w,
+                nh = -h,
+            ));
+            meshes.push(format!(
+                r#"{{"name":"{}_mesh","primitives":[{{"attributes":{{"POSITION":{v},"NORMAL":{},"TEXCOORD_0":{}}},"indices":{},"material":{i}}}]}}"#,
+                q.name,
+                v + 1,
+                v + 2,
+                v + 3
+            ));
+            let [r, g, b, a] = q.colour;
+            materials.push(format!(
+                r#"{{"name":"{}_mat","doubleSided":true,"alphaMode":"{}","pbrMetallicRoughness":{{"baseColorFactor":[{r},{g},{b},{a}],"roughnessFactor":0.5,"metallicFactor":0.0}}}}"#,
+                q.name,
+                if q.blend { "BLEND" } else { "OPAQUE" }
+            ));
+            let children: Vec<String> = parts
+                .iter()
+                .enumerate()
+                .filter(|(_, c)| c.parent == Some(i))
+                .map(|(j, _)| j.to_string())
+                .collect();
+            let [tx, ty, tz] = q.translation;
+            nodes.push(format!(
+                r#"{{"name":"{}","mesh":{i},"translation":[{tx},{ty},{tz}],"children":[{}]}}"#,
+                q.name,
+                children.join(",")
+            ));
+        }
+        let roots: Vec<String> = parts
+            .iter()
+            .enumerate()
+            .filter(|(_, q)| q.parent.is_none())
+            .map(|(i, _)| i.to_string())
+            .collect();
+        let json = format!(
+            r#"{{"asset":{{"version":"2.0"}},"buffers":[{{"byteLength":{}}}],"bufferViews":[{}],"accessors":[{}],
+              "materials":[{}],"meshes":[{}],"nodes":[{}],"scenes":[{{"nodes":[{}]}}],"scene":0}}"#,
+            bin.len(),
+            views.join(","),
+            accessors.join(","),
+            materials.join(","),
+            meshes.join(","),
+            nodes.join(","),
+            roots.join(",")
+        )
+        .into_bytes();
+        glb_container(json, &bin)
+    }
+
+    /// The middle pixel of `asset` seen face-on from `distance` metres ahead of its +x side,
+    /// after `setup` adjusts the model. Runs on any adapter, software included: it compares
+    /// pixels with each other, never with hardware-specific values.
+    fn middle_pixel(
+        asset: Vec<u8>,
+        distance: f64,
+        setup: impl Fn(&crate::ModelController),
+    ) -> Option<[u8; 3]> {
+        let (width, height) = (96, 96);
+        let mut capture = Capture::new(width, height).ok()?;
+        let asset = Arc::new(GlbAsset::from_slice(&asset).unwrap());
+        let view_layout = capture.renderer_mut().view_layout().clone();
+        let pass = AircraftModelPass::from_asset(capture.gpu(), &view_layout, asset);
+        let controller = pass.controller();
+        capture.renderer_mut().add_pass(Box::new(pass));
+        let (lat, lon) = (43.6073 * DEG, -110.7377 * DEG);
+        let pose = BodyTransform::from_geodetic(lat, lon, 300.0, 0.0, 0.0, 0.0);
+        controller.set_pose(pose);
+        setup(&controller);
+        let [_, _, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let up = (-down).as_vec3();
+        let forward = pose.body_to_ecef * DVec3::X;
+        let inputs = FrameInputs {
+            eye_ecef: pose.position_ecef + forward * distance,
+            forward: (-forward).as_vec3(),
+            up,
+            fov_y: 30.0f32.to_radians(),
+            sun: (forward.as_vec3() * 0.6 + up * 0.8).normalize(),
+            exposure: Exposure::Manual(10.0),
+            dt: 1.0 / 60.0,
+        };
+        capture.frame(&inputs).unwrap();
+        let pixels = capture.frame(&inputs).unwrap();
+        let i = (((height / 2) * width + width / 2) * 4) as usize;
+        Some([pixels[i], pixels[i + 1], pixels[i + 2]])
+    }
+
+    #[test]
+    fn a_fully_blurred_propeller_still_shows_its_opaque_spinner() {
+        let part = |name, parent, translation, x, half, colour| Quad {
+            name,
+            parent,
+            translation,
+            x,
+            half,
+            colour,
+            blend: false,
+        };
+        let aircraft = |spinner: bool| {
+            let mut parts = vec![
+                part("cowling", None, [0.0; 3], -1.0, [0.6, 0.6], [0.2, 0.2, 0.2, 1.0]),
+                part("propeller", Some(0), [2.0, 0.0, 0.0], 0.0, [0.01, 0.01], [0.2, 0.2, 0.2, 1.0]),
+                part("blade", Some(1), [0.0; 3], 0.1, [0.95, 0.04], [0.05, 0.05, 0.05, 1.0]),
+            ];
+            if spinner {
+                parts.push(part("spinner", Some(1), [0.0; 3], 0.2, [0.12, 0.12], [0.9, 0.05, 0.05, 1.0]));
+            }
+            quads_glb(&parts)
+        };
+        let blurred = |c: &crate::ModelController| c.set_propeller_blur(1.0);
+        let Some(stopped) = middle_pixel(aircraft(true), 4.0, |_| {}) else {
+            eprintln!("Skipping spinner capture: no GPU adapter");
+            return;
+        };
+        let spinning = middle_pixel(aircraft(true), 4.0, blurred).unwrap();
+        let without = middle_pixel(aircraft(false), 4.0, blurred).unwrap();
+        eprintln!("stopped {stopped:?}, spinning {spinning:?}, no spinner {without:?}");
+        assert!(stopped[0] > 2 * u8::max(stopped[1], stopped[2]).max(8), "the spinner is red: {stopped:?}");
+        let off = |a: [u8; 3], b: [u8; 3]| (0..3).map(|c| a[c].abs_diff(b[c]) as u32).sum::<u32>();
+        assert!(off(stopped, spinning) <= 6, "the spinner disappears under the blur: {spinning:?}");
+        assert!(off(spinning, without) > 60, "no spinner looks the same as one: {without:?}");
+    }
+
+    #[test]
+    fn overlapping_glass_looks_the_same_in_either_asset_order() {
+        let pane = |name, x, colour| Quad {
+            name,
+            parent: None,
+            translation: [0.0; 3],
+            x,
+            half: [0.4, 0.4],
+            colour,
+            blend: true,
+        };
+        let backdrop = Quad {
+            name: "backdrop",
+            parent: None,
+            translation: [0.0; 3],
+            x: -1.0,
+            half: [1.5, 1.5],
+            colour: [0.8, 0.8, 0.8, 1.0],
+            blend: false,
+        };
+        let near = || pane("near", 0.5, [0.1, 0.9, 0.2, 0.9]);
+        let far = || pane("far", 0.0, [0.9, 0.1, 0.6, 0.9]);
+        let backdrop2 = || Quad { ..backdrop };
+        let Some(near_first) = middle_pixel(quads_glb(&[backdrop2(), near(), far()]), 3.0, |_| {}) else {
+            eprintln!("Skipping glass order capture: no GPU adapter");
+            return;
+        };
+        let far_first = middle_pixel(quads_glb(&[backdrop2(), far(), near()]), 3.0, |_| {}).unwrap();
+        let bare = middle_pixel(quads_glb(&[backdrop2()]), 3.0, |_| {}).unwrap();
+        eprintln!("near first {near_first:?}, far first {far_first:?}, no glass {bare:?}");
+        assert_eq!(near_first, far_first, "the panes blend in asset order");
+        assert_ne!(near_first, bare, "the panes show");
+    }
+
+    #[test]
     fn visibility_hides_named_parts_with_everything_under_them_and_glass() {
         // One triangle drawn by four nodes: a panel with a knob under it, a wing and a glass window.
         let bin: Vec<u8> = [[0.0f32, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]

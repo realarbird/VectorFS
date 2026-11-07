@@ -486,6 +486,8 @@ struct GpuDrawItem {
     base_material_index: usize,
     material_index: usize,
     prim_uv_bounds: [f32; 4],
+    /// The middle of the primitive's bounds, in its node's frame: where glass sorts by distance.
+    centre: Vec3,
     vertex_buffer: wgpu::Buffer,
     index_buffer: wgpu::Buffer,
     index_count: u32,
@@ -504,7 +506,7 @@ struct GpuModelResources {
 /// the propeller node's frame and is symmetric about its axis, so the node's spin doesn't show.
 struct PropellerDisc {
     node: usize,
-    /// Draws of the blades and hub, which the disc stands in for.
+    /// Draws of the blades, which the disc stands in for. The spinner and hub are not among them.
     blades: Vec<bool>,
     vertex_buffer: wgpu::Buffer,
     index_buffer: wgpu::Buffer,
@@ -523,29 +525,31 @@ pub(crate) struct Swept {
     pub radius: f32,
 }
 
-/// Measures the meshes under the propeller joint: the largest distance of any vertex from the
-/// spin axis, and their mean position along it. `None` without a propeller or blades.
-pub(crate) fn swept(asset: &GlbAsset) -> Option<Swept> {
-    let node = *asset.joints.get(&JointName::Propeller)?;
-    let axis = asset.nodes[node].joint.map_or(Vec3::X, |j| j.axis).normalize_or(Vec3::X);
-    let under = |mut n: Option<usize>| {
-        while let Some(i) = n {
-            if i == node {
-                return true;
-            }
-            n = asset.nodes.get(i).and_then(|m| m.parent);
+/// Whether node `i` is `node` or below it.
+fn under(asset: &GlbAsset, node: usize, i: usize) -> bool {
+    let mut n = Some(i);
+    while let Some(i) = n {
+        if i == node {
+            return true;
         }
-        false
-    };
+        n = asset.nodes.get(i).and_then(|m| m.parent);
+    }
+    false
+}
+
+/// For each node with a mesh under the propeller joint, the largest distance of its vertices from
+/// the spin axis and the sum and count of their positions along it, in the joint's frame at rest.
+fn propeller_meshes(asset: &GlbAsset, node: usize, axis: Vec3) -> Vec<(usize, f32, f32, u32)> {
     let rest = asset.evaluate_node_matrices(&JointValues::default());
     let to_prop = rest[node].inverse();
-    let (mut radius, mut axial_sum, mut count) = (0.0f32, 0.0f32, 0u32);
+    let mut out = Vec::new();
     for (i, n) in asset.nodes.iter().enumerate() {
         let Some(mesh) = n.mesh_index.and_then(|m| asset.meshes.get(m)) else { continue };
-        if !under(Some(i)) {
+        if !under(asset, node, i) {
             continue;
         }
         let local = to_prop * rest[i];
+        let (mut radius, mut axial_sum, mut count) = (0.0f32, 0.0f32, 0u32);
         for v in mesh.primitives.iter().flat_map(|p| &p.vertices) {
             let p = local.transform_point3(Vec3::from(v.position));
             let along = p.dot(axis);
@@ -553,25 +557,63 @@ pub(crate) fn swept(asset: &GlbAsset) -> Option<Swept> {
             axial_sum += along;
             count += 1;
         }
+        out.push((i, radius, axial_sum, count));
     }
+    out
+}
+
+/// Measures the meshes under the propeller joint: the largest distance of any vertex from the
+/// spin axis, and their mean position along it. `None` without a propeller or blades.
+pub(crate) fn swept(asset: &GlbAsset) -> Option<Swept> {
+    let node = *asset.joints.get(&JointName::Propeller)?;
+    let axis = asset.nodes[node].joint.map_or(Vec3::X, |j| j.axis).normalize_or(Vec3::X);
+    let meshes = propeller_meshes(asset, node, axis);
+    let radius = meshes.iter().map(|m| m.1).fold(0.0f32, f32::max);
+    let axial_sum: f32 = meshes.iter().map(|m| m.2).sum();
+    let count: u32 = meshes.iter().map(|m| m.3).sum();
     if radius <= 0.05 || count == 0 {
         return None;
     }
     Some(Swept { node, axis, centre: axis * (axial_sum / count as f32), radius })
 }
 
+/// A part under the propeller joint that stays inside this fraction of the blade radius is hub,
+/// not blade: the spinner and hub are round about the axis, so they look the same spinning and
+/// stay drawn when the disc replaces the blades.
+const HUB_FRACTION: f32 = 0.5;
+
+/// Per node, whether it is a blade the disc stands in for: under the propeller joint and reaching
+/// beyond the hub.
+pub(crate) fn blade_nodes(asset: &GlbAsset, swept: &Swept) -> Vec<bool> {
+    let mut blades = vec![false; asset.nodes.len()];
+    for (i, radius, _, _) in propeller_meshes(asset, swept.node, swept.axis) {
+        blades[i] = radius > HUB_FRACTION * swept.radius;
+    }
+    blades
+}
+
+/// The order to draw see-through surfaces in, farthest from the eye first, each given by its
+/// index and its eye-relative position, so overlapping panes blend the same way whatever order the
+/// asset lists them in. Equal distances keep index order.
+pub(crate) fn back_to_front(items: impl IntoIterator<Item = (usize, Vec3)>) -> Vec<usize> {
+    let mut items: Vec<(usize, f32)> = items.into_iter().map(|(i, p)| (i, p.length_squared())).collect();
+    items.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    items.into_iter().map(|(i, _)| i).collect()
+}
+
+fn bounds_centre(vertices: &[ModelVertex]) -> Vec3 {
+    let (min, max) = vertices.iter().fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(lo, hi), v| {
+        let p = Vec3::from(v.position);
+        (lo.min(p), hi.max(p))
+    });
+    if min.is_finite() && max.is_finite() { (min + max) * 0.5 } else { Vec3::ZERO }
+}
+
 /// Builds the propeller's swept disc.
 fn propeller_disc(gpu: &Gpu, asset: &GlbAsset, draws: &[GpuDrawItem]) -> Option<PropellerDisc> {
-    let Swept { node, axis, centre, radius } = swept(asset)?;
-    let under = |mut n: Option<usize>| {
-        while let Some(i) = n {
-            if i == node {
-                return true;
-            }
-            n = asset.nodes.get(i).and_then(|m| m.parent);
-        }
-        false
-    };
+    let measured = swept(asset)?;
+    let blade_node = blade_nodes(asset, &measured);
+    let Swept { node, axis, centre, radius } = measured;
     let side = axis.any_orthonormal_vector();
     let up = axis.cross(side);
     let vertex = |position: Vec3, r: f32| ModelVertex {
@@ -599,7 +641,7 @@ fn propeller_disc(gpu: &Gpu, asset: &GlbAsset, draws: &[GpuDrawItem]) -> Option<
     };
     Some(PropellerDisc {
         node,
-        blades: draws.iter().map(|d| under(Some(d.node_index))).collect(),
+        blades: draws.iter().map(|d| blade_node.get(d.node_index).copied().unwrap_or(false)).collect(),
         vertex_buffer: buffer(
             "vfs-model propeller disc vertices",
             bytemuck::cast_slice(&vertices),
@@ -829,6 +871,7 @@ impl GpuModelResources {
                     base_material_index: prim.material_index,
                     material_index: prim.material_index,
                     prim_uv_bounds: compute_prim_uv_bounds(&prim.vertices),
+                    centre: bounds_centre(&prim.vertices),
                     vertex_buffer,
                     index_buffer,
                     index_count: prim.indices.len() as u32,
@@ -909,6 +952,8 @@ pub struct AircraftModelPass {
     /// The spinning propeller's disc, in the transparent pass.
     disc_pipeline: wgpu::RenderPipeline,
     disc: Option<PropellerDisc>,
+    /// This frame's glass draws, farthest from the eye first.
+    glass_order: Vec<usize>,
     /// How far the propeller has blurred into its disc, this frame.
     blur: f32,
     material_layout: wgpu::BindGroupLayout,
@@ -1256,6 +1301,7 @@ impl AircraftModelPass {
                 glass_pipeline,
                 disc_pipeline,
                 disc: resources.disc,
+                glass_order: Vec::new(),
                 blur: 0.0,
                 material_layout,
                 draw_layout,
@@ -1498,6 +1544,7 @@ impl GeometryPass for AircraftModelPass {
             self.applied_visibility_generation = Some(visibility_gen);
         }
 
+        self.glass_order.clear();
         if self.draws.is_empty() {
             return;
         }
@@ -1533,6 +1580,17 @@ impl GeometryPass for AircraftModelPass {
             self.upload_scratch[byte_offset..byte_offset + elem_len]
                 .copy_from_slice(bytemuck::bytes_of(&uniform));
         }
+
+        let glass: Vec<(usize, Vec3)> = self
+            .draws
+            .iter()
+            .enumerate()
+            .filter(|(_, item)| self.glass(item))
+            .map(|(idx, item)| {
+                (idx, (curr_model_to_cam * curr_nodes[item.node_index]).transform_point3(item.centre))
+            })
+            .collect();
+        self.glass_order = back_to_front(glass);
 
         self.blur = self.controller.propeller_blur();
         if let Some(disc) = &self.disc {
@@ -1604,14 +1662,16 @@ impl GeometryPass for AircraftModelPass {
     }
 
     /// Glass: the sky and sun reflected at a Fresnel angle, and the tint dimming what's behind.
-    /// Panes are drawn in asset order, which is right where they don't overlap on screen.
+    /// Panes blend farthest first, sorted by the middle of their bounds each frame, so where they
+    /// overlap on screen the nearer one is laid over the farther whatever the asset's order.
     fn draw_transparent(&self, pass: &mut wgpu::RenderPass<'_>) {
         if self.draws.is_empty() || !self.drawn {
             return;
         }
         pass.set_pipeline(&self.glass_pipeline);
-        for (idx, item) in self.draws.iter().enumerate() {
-            if !self.shown.get(idx).copied().unwrap_or(true) || !self.glass(item) {
+        for &idx in &self.glass_order {
+            let Some(item) = self.draws.get(idx) else { continue };
+            if !self.shown.get(idx).copied().unwrap_or(true) {
                 continue;
             }
             pass.set_bind_group(1, &self.material_groups[item.material_index], &[]);
