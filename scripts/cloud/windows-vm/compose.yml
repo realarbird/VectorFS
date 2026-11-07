@@ -1,0 +1,29 @@
+# Windows 11 in a KVM virtual machine (dockur/windows), for VectorFS's Windows verify and GPU smoke
+# on a Linux host such as a GitHub codespace. Started by scripts/cloud/windows-vm.sh, which sets
+# VM_STATE and VM_PASSWORD. See docs/cloud/windows-vm.md.
+name: vectorfs-windows
+services:
+  windows:
+    image: docker.io/dockurr/windows:6.06
+    container_name: vectorfs-windows
+    environment:
+      VERSION: "11"
+      RAM_SIZE: "${VM_RAM:-16G}"
+      CPU_CORES: "${VM_CORES:-6}"
+      DISK_SIZE: "${VM_DISK:-48G}"
+      USERNAME: "vectorfs"
+      PASSWORD: "${VM_PASSWORD:?set by windows-vm.sh}"
+      # Port 22 reaches the OpenSSH server oem/install.bat turns on, in either networking mode.
+      USER_PORTS: "22"
+    devices:
+      - /dev/kvm
+      - /dev/net/tun
+    cap_add:
+      - NET_ADMIN
+    ports:
+      - "127.0.0.1:8006:8006"
+      - "127.0.0.1:2222:22"
+    volumes:
+      - "${VM_STATE:?set by windows-vm.sh}/storage:/storage"
+      - "${VM_STATE:?set by windows-vm.sh}/oem:/oem"
+    stop_grace_period: 2m
