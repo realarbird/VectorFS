@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "agent": "claude",
+  "state": "paused",
+  "task": "cloud handoff",
+  "note": "Lead: review cloud infrastructure, pending M7 stack/profile, eight graphics P2s; unfinished GTAO saved separately.",
+  "blockers": [],
+  "updated_at": "2026-11-07T03:48:32+00:00"
+}

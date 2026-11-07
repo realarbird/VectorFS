@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "agent": "codex",
+  "state": "waiting_for_review",
+  "task": "cloud handoff",
+  "note": "a678796 exact macOS verify 358/0/1; full legacy bit corpus unchanged. Awaiting independent M7 and profile review.",
+  "blockers": [],
+  "updated_at": "2026-11-07T03:48:32+00:00"
+}

@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "agent": "antigravity",
+  "state": "paused",
+  "task": "cloud handoff",
+  "note": "Previously out of limits. Old lane is behind main; obtain a fresh scoped assignment from Claude.",
+  "blockers": [],
+  "updated_at": "2026-11-07T03:48:32+00:00"
+}
