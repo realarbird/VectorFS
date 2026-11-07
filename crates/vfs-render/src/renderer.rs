@@ -508,7 +508,15 @@ impl Renderer {
             &self.lighting_pipeline,
             &[&self.lighting_inputs, &self.lighting_targets],
         );
-        self.clouds.run(gpu, &mut encoder, &self.targets, -down, geodetic.altitude, inputs.dt);
+        self.clouds.run(
+            gpu,
+            &mut encoder,
+            &self.targets,
+            inputs.eye_ecef,
+            -down,
+            geodetic.altitude,
+            inputs.dt,
+        );
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("transparent"),

@@ -81,3 +81,72 @@ fn a_cloud_layer_shows_above_and_a_clear_sky_stays_clear() {
     let still_clear = again.iter().zip(&clear).all(|(a, b)| a.abs_diff(*b) <= 1);
     assert!(still_clear, "turning the layer off leaves the frame as it was");
 }
+
+/// One frame of a fresh renderer after `frames` steps of `dt`, so the wind's drift is exact.
+fn anchored_shot(eye_offset: DVec3, wind: glam::Vec3, frames: u32, dt: f32) -> Option<Vec<u8>> {
+    let mut capture = Capture::new(WIDTH, HEIGHT).ok()?;
+    let (lat, lon) = (43.6 * DEG, -110.7 * DEG);
+    let eye = DVec3::from(to_ecef(lat, lon, 2_000.0)) + eye_offset;
+    let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+    let up = -down;
+    let inputs = FrameInputs {
+        eye_ecef: eye,
+        // Looking up into a layer from 2 900 to 4 400 m, with no ground in view.
+        forward: (north * 0.8 + up * 0.6).normalize().as_vec3(),
+        up: (up * 0.8 - north * 0.6).normalize().as_vec3(),
+        fov_y: 60.0f32.to_radians(),
+        sun: (up * 0.7 + east * 0.5 - north * 0.5).normalize().as_vec3(),
+        exposure: Exposure::Manual(8.0),
+        dt,
+    };
+    capture.renderer_mut().set_clouds(Some(CloudLayer {
+        base_m: 2_900.0,
+        top_m: 4_400.0,
+        ground_m: 0.0,
+        coverage: 0.55,
+        visibility_m: 50_000.0,
+        wind_ecef: wind,
+    }));
+    let mut pixels = Vec::new();
+    for _ in 0..frames {
+        pixels = capture.frame(&inputs).expect("frame");
+    }
+    Some(pixels)
+}
+
+fn mean_difference(a: &[u8], b: &[u8]) -> f64 {
+    let sum: f64 = a
+        .chunks(4)
+        .zip(b.chunks(4))
+        .flat_map(|(p, q)| (0..3).map(move |c| f64::from(p[c].abs_diff(q[c]))))
+        .sum();
+    sum / (a.len() / 4 * 3) as f64
+}
+
+/// The layer is a fixed field the wind carries: moving the eye 1 km east looks the same as the
+/// wind carrying the layer 1 km west past a still eye, and different from either alone.
+#[test]
+fn moving_the_eye_matches_the_wind_carrying_the_layer_the_other_way() {
+    let east = DVec3::from(ned_basis(43.6 * DEG, -110.7 * DEG)[1]);
+    let d = east * 1_000.0;
+    // Two half-second frames: the second frame's drift is the wind's speed in metres.
+    let (frames, dt) = (2, 0.5);
+    let Some(still) = anchored_shot(DVec3::ZERO, glam::Vec3::ZERO, frames, dt) else {
+        eprintln!("Skipping cloud anchoring test: no GPU adapter");
+        return;
+    };
+    let moved = anchored_shot(d, glam::Vec3::ZERO, frames, dt).expect("adapter");
+    let blown = anchored_shot(DVec3::ZERO, (-d).as_vec3(), frames, dt).expect("adapter");
+    let downwind = anchored_shot(DVec3::ZERO, d.as_vec3(), frames, dt).expect("adapter");
+    let camera_change = mean_difference(&still, &moved);
+    let wind_change = mean_difference(&still, &blown);
+    let mismatch = mean_difference(&moved, &blown);
+    let wrong_way = mean_difference(&moved, &downwind);
+    eprintln!(
+        "camera {camera_change:.3}, wind {wind_change:.3}, mismatch {mismatch:.3}, wrong way {wrong_way:.3}"
+    );
+    assert!(camera_change > 4.0, "moving the eye 1 km barely changed the clouds: {camera_change}");
+    assert!(wind_change > 4.0, "the wind barely moved the clouds: {wind_change}");
+    assert!(mismatch < camera_change * 0.1, "the eye and the wind disagree: {mismatch} vs {camera_change}");
+    assert!(wrong_way > camera_change * 0.5, "the wind carried the layer upwind: {wrong_way}");
+}

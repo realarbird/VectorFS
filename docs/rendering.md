@@ -12,7 +12,7 @@
 4. **Resolve** (`lighting.wgsl`). Lights each pixel with the sun (atmospheric transmittance and Earth shadow) and the sky (irradiance with ground bounce), adds what the surface emits itself, then applies aerial perspective to the sum. Draws the sky and sun disk where depth is clear.
 5. **Clouds** (`clouds.wgsl`, `Renderer::set_clouds`). The web build's single cumulus layer, ported:
    - A 1 500 m shell from the weather's base above the airport, on a sphere the Earth's size.
-   - Density comes from tiling Worley and value noise (64³, built at start-up) drifting with the wind.
+   - Density comes from tiling Worley and value noise (64³, built at start-up), a field fixed in the world that the wind carries downwind. Each noise scale is looked up at the eye-relative point plus `(eye − drift) mod scale`, formed in f64 (`clouds::noise_offsets`).
    - Five steps towards the sun give self-shadowing, with a two-lobe phase. Sky light is whitened for multiple scattering.
    - It is marched at half size with 48 dithered steps, stopping at the nearest surface of each footprint. It is composited over the frame except in front of nearer surfaces.
 6. **Transparent surfaces** (`GeometryPass::draw_transparent`).

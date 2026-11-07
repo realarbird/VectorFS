@@ -19,6 +19,23 @@ const STEPS: f32 = 48.0;
 const SHAPE_SCALE: f64 = 5200.0;
 const DETAIL_SCALE: f64 = 610.0;
 const COVERAGE_SCALE: f64 = 46_000.0;
+const SCALES: [f64; 3] = [SHAPE_SCALE, DETAIL_SCALE, COVERAGE_SCALE];
+
+/// Carries each noise scale's drift `dt` seconds further along `wind`, wrapped at its scale.
+fn advance(drift: &mut [DVec3; 3], wind: Vec3, dt: f32) {
+    let step = wind.as_dvec3() * f64::from(dt.clamp(0.0, 1.0));
+    for (drift, scale) in drift.iter_mut().zip(SCALES) {
+        *drift = (*drift + step).map(|c| c.rem_euclid(scale));
+    }
+}
+
+/// What the shader adds to an eye-relative point `p` to look up each noise scale. The march
+/// reads the field at the world point `eye + p` carried back by the wind's drift, so the layer
+/// stays put as the eye flies and its features move downwind. Formed and wrapped in f64: the eye
+/// is thousands of kilometres from the ECEF origin, more than f32 holds to a metre.
+fn noise_offsets(eye_ecef: DVec3, drift: &[DVec3; 3]) -> [Vec3; 3] {
+    std::array::from_fn(|i| (eye_ecef - drift[i]).map(|c| c.rem_euclid(SCALES[i])).as_vec3())
+}
 
 /// A cloud layer, in metres above the ellipsoid.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -48,7 +65,8 @@ struct Uniform {
 
 pub(crate) struct Clouds {
     pub layer: Option<CloudLayer>,
-    /// Wind drift so far, metres in ECEF axes, wrapped at each noise scale.
+    /// How far the wind has carried the layer so far, metres in ECEF axes, wrapped at each
+    /// noise scale.
     drift: [DVec3; 3],
     frame: u32,
     uniform: wgpu::Buffer,
@@ -281,23 +299,22 @@ impl Clouds {
         );
     }
 
-    /// Marches the layer and lays it over `targets.hdr`. `up` is the eye's up in ECEF axes and
-    /// `height` its height above the ellipsoid, metres.
+    /// Marches the layer and lays it over `targets.hdr`. `eye_ecef` is the eye, `up` its up in
+    /// ECEF axes and `height` its height above the ellipsoid, metres.
+    #[allow(clippy::too_many_arguments)]
     pub fn run(
         &mut self,
         gpu: &Gpu,
         encoder: &mut wgpu::CommandEncoder,
         targets: &Targets,
+        eye_ecef: DVec3,
         up: Vec3,
         height: f64,
         dt: f32,
     ) {
         let Some(layer) = self.layer else { return };
-        let step = layer.wind_ecef.as_dvec3() * f64::from(dt.clamp(0.0, 1.0));
-        for (drift, scale) in self.drift.iter_mut().zip([SHAPE_SCALE, DETAIL_SCALE, COVERAGE_SCALE]) {
-            *drift = (*drift + step).map(|c| c.rem_euclid(scale));
-        }
-        let [shape, detail, cover] = self.drift.map(|d| d.as_vec3());
+        advance(&mut self.drift, layer.wind_ecef, dt);
+        let [shape, detail, cover] = noise_offsets(eye_ecef, &self.drift);
         let uniform = Uniform {
             up: up.extend(height as f32).to_array(),
             layer: [
@@ -406,4 +423,66 @@ fn composite(
             wgpu::BindGroupEntry { binding: 9, resource: wgpu::BindingResource::Sampler(clamp) },
         ],
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// How far apart two noise coordinates are, allowing for the wrap at `scale`.
+    fn wrapped(a: Vec3, b: Vec3, scale: f64) -> f64 {
+        let d = (a - b).as_dvec3().map(|c| c.rem_euclid(scale));
+        d.map(|c| c.min(scale - c)).length()
+    }
+
+    /// The noise coordinate the march reads for the world point `world`.
+    fn coordinate(eye: DVec3, drift: &[DVec3; 3], world: DVec3, i: usize) -> Vec3 {
+        (world - eye).as_vec3() + noise_offsets(eye, drift)[i]
+    }
+
+    #[test]
+    fn the_layer_stays_put_as_the_eye_flies() {
+        let eye = DVec3::new(-1_450_000.0, -4_270_000.0, 4_390_000.0);
+        let drift = [DVec3::new(130.0, -40.0, 9.0); 3];
+        let world = eye + DVec3::new(2_300.0, -800.0, 3_100.0);
+        for d in [DVec3::new(1_000.0, 0.0, 0.0), DVec3::new(-37.5, 610.0, 5_200.25), DVec3::splat(46_001.0)] {
+            for (i, scale) in SCALES.into_iter().enumerate() {
+                let before = coordinate(eye, &drift, world, i);
+                let after = coordinate(eye + d, &drift, world, i);
+                assert!(wrapped(before, after, scale) < 0.05, "scale {scale}, eye moved {d}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_wind_carries_cloud_downwind() {
+        let eye = DVec3::new(-1_450_000.0, -4_270_000.0, 4_390_000.0);
+        // Towards the east-north-east at 12 m/s, for 40 one-second frames.
+        let wind = Vec3::new(9.0, -6.0, 4.0);
+        let mut drift = [DVec3::ZERO; 3];
+        let start = drift;
+        for _ in 0..40 {
+            advance(&mut drift, wind, 1.0);
+        }
+        let feature = eye + DVec3::new(1_200.0, 300.0, 2_900.0);
+        let carried = feature + wind.as_dvec3() * 40.0;
+        for (i, scale) in SCALES.into_iter().enumerate() {
+            let then = coordinate(eye, &start, feature, i);
+            // The same piece of cloud is now downwind of where it was, and not upwind.
+            assert!(wrapped(then, coordinate(eye, &drift, carried, i), scale) < 0.05, "scale {scale}");
+            let upwind = feature - wind.as_dvec3() * 40.0;
+            assert!(wrapped(then, coordinate(eye, &drift, upwind, i), scale) > 100.0, "scale {scale}");
+        }
+    }
+
+    #[test]
+    fn offsets_stay_precise_far_from_the_ecef_origin() {
+        let drift = [DVec3::ZERO; 3];
+        let eye = DVec3::new(6_378_137.0, 0.0, 0.0);
+        let nudged = eye + DVec3::new(0.01, 0.0, 0.0);
+        for i in 0..3 {
+            let step = noise_offsets(nudged, &drift)[i] - noise_offsets(eye, &drift)[i];
+            assert!((step.x - 0.01).abs() < 0.005, "a centimetre moved the noise {}", step.x);
+        }
+    }
 }
