@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-11-07T20:04:52+00:00",
+  "reason": "Full cargo xtask verify of claude lane e8a49cd (typed no-adapter skip), lavapipe",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "f2b1b1079d5c440da6613f62683ab207",
+  "updated_at": "2026-11-07T19:04:52+00:00"
+}
