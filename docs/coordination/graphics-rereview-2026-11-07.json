@@ -1,0 +1,77 @@
+{
+  "review_targets": {
+    "c80b9a609005a2ccc9c90a3ca448eddd06a3f9f1": "APPROVE",
+    "0c15861edeb6db61246ffd3d1820d4170e4fe300": "APPROVE",
+    "28b043234c2fac18026195d0559db1d862729620": "APPROVE",
+    "8d8a5e0f39558dc049c416d2732e020196dfd668": "APPROVE",
+    "ab43de9240b925f893b4ee5ee1206e68449022f5": "APPROVE"
+  },
+  "platform": "Linux x86_64; rustc 1.99.1; llvmpipe LLVM19.1.7 (Vulkan, Cpu)",
+  "p2_exact": {
+    "groups": 12,
+    "passed": 74,
+    "failed": 0,
+    "ignored": 0,
+    "software_early_returns": [
+      "test tests::a_minified_panel_never_samples_its_neighbour_at_any_mip_level ... Skipping panel mip edge capture on software adapter (llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu))",
+      "test tests::captures_trainer180_on_reference_ground_at_kjac ... Skipping trainer180 KJAC GPU capture on software adapter (llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu)): CPU GLB and joint checks passed",
+      "test tests::live_panel_atlas_binding_and_backlight_render_each_face_strictly_within_its_rect ... Skipping live panel atlas GPU capture test on software adapter (llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu))",
+      "test tests::runtime_aircraft_model_swap_preserves_pose_joints_and_recovers_from_failures ... Skipping runtime aircraft model GPU swap test on software adapter (\"llvmpipe (LLVM 19.1.7, 256 bits)\")",
+      "test tests::temporal_antialiasing_smooths_a_slanted_silhouette ... Skipping temporal capture on software adapter (llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu))",
+      "test tests::temporal_history_follows_a_moving_camera_without_ghosting ... Skipping temporal motion capture on software adapter (llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu))",
+      "test tests::the_aircraft_shadows_the_ground_beneath_it_only_when_a_shadow_focus_is_set ... Skipping shadow capture on software adapter (llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu))",
+      "test a_cloud_layer_shows_above_and_a_clear_sky_stays_clear ... Skipping cloud test on software adapter (llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu))",
+      "test temporal_antialiasing_settles_on_a_still_view ... Skipping temporal test on software adapter (llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu))",
+      "test tests::hardware_gbuffer_pass_uploads_worker_mesh_and_draws_it ... Skipping scenery GPU capture on software adapter: llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu)"
+    ]
+  },
+  "ao_head_plus_one_independent_probe": {
+    "groups": 13,
+    "passed": 76,
+    "failed": 0,
+    "ignored": 0,
+    "software_early_returns": [
+      "Skipping panel mip edge capture on software adapter (llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu))",
+      "Skipping trainer180 KJAC GPU capture on software adapter (llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu)): CPU GLB and joint checks passed",
+      "Skipping live panel atlas GPU capture test on software adapter (llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu))",
+      "Skipping runtime aircraft model GPU swap test on software adapter (\"llvmpipe (LLVM 19.1.7, 256 bits)\")",
+      "Skipping temporal capture on software adapter (llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu))",
+      "Skipping temporal motion capture on software adapter (llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu))",
+      "Skipping shadow capture on software adapter (llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu))",
+      "Skipping cloud test on software adapter (llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu))",
+      "Skipping temporal test on software adapter (llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu))",
+      "Skipping scenery GPU capture on software adapter: llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu)"
+    ]
+  },
+  "production_source": "Tracked sources unchanged at each exact reviewed head; one added integration test for the AO probe only",
+  "probe_source_sha256": "4e9ad84b59f712d08cb5bc62c9ae67f9d3334d528d95b553db84ee709ed4e186",
+  "ao_probe": [
+    "independent AO adapter: llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu)",
+    "independent AO open altitude=1 angle=5: on=84.1382 off=84.5696 loss=0.510%",
+    "independent AO open altitude=1 angle=15: on=84.0233 off=84.2970 loss=0.325%",
+    "independent AO open altitude=1 angle=30: on=84.1293 off=84.2970 loss=0.199%",
+    "independent AO open altitude=1 angle=60: on=84.2586 off=84.2970 loss=0.046%",
+    "independent AO open altitude=1 angle=85: on=84.2970 off=84.2970 loss=0.000%",
+    "independent AO open altitude=10 angle=5: on=84.5280 off=84.9552 loss=0.503%",
+    "independent AO open altitude=10 angle=15: on=84.1216 off=84.4040 loss=0.335%",
+    "independent AO open altitude=10 angle=30: on=84.1596 off=84.3364 loss=0.210%",
+    "independent AO open altitude=10 angle=60: on=84.2585 off=84.2995 loss=0.049%",
+    "independent AO open altitude=10 angle=85: on=84.2966 off=84.2966 loss=0.000%"
+  ],
+  "log_sha256": {
+    "docs/coordination/evidence/2026-11-07/ao-and-p2-tests.txt": "38ec6a8099d7b211d806e3c38deff9f8b752a13730d60ba585646703cfccbba2",
+    "docs/coordination/evidence/2026-11-07/m7-clippy.txt": "288f89683d33897d05e02305936778b18d6bec28207a78063c9aa2a09c92109f",
+    "docs/coordination/evidence/2026-11-07/m7-tests.txt": "b310769481da45362776e542b00aa2fa22224dac94157c381f0979fbf9fca667",
+    "docs/coordination/evidence/2026-11-07/p2-exact-tests.txt": "9329da9505e0866be8bd9bec9dc856c51c42fc05c9f843d94fb1c23a08b575b8",
+    "docs/coordination/evidence/2026-11-07/p2-clippy.txt": "a5b8ede0039124acc189f5aaacd1bbacf6bb57ec486949e34875ce0462f6a336"
+  },
+  "limitations": [
+    "No Metal or Windows run",
+    "No native capture, streamed shadow A/B or benchmark",
+    "No independent full workspace verify",
+    "Existing hardware-only GPU tests return early on the software adapter; they are not hardware evidence",
+    "GTAO screen-radius cap and caster cost need native quality/performance assessment"
+  ],
+  "focused_p2_clippy": "PASS -D warnings at exact 8d8a5e0; all targets of the five changed graphics crates",
+  "workspace_format": "PASS at exact 8d8a5e0"
+}
