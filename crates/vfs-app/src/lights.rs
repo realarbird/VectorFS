@@ -236,3 +236,124 @@ mod tests {
         assert_eq!(rises, 2, "two flashes a period");
     }
 }
+
+#[cfg(test)]
+mod codex_review {
+    use super::*;
+    use std::sync::Arc;
+    use vfs_core::math::DEG;
+    use vfs_core::systems::{ElectricalLoadKind, SystemsInitialCondition};
+    use vfs_core::types::{Controls, EnvironmentSnapshot, standard_weather};
+    use vfs_sim::{
+        aircraft::trainer_with_systems, engine::SimulationEngine, terrain::AnalyticTerrain,
+        trim::InitialCondition,
+    };
+
+    fn engine(aircraft: AircraftDefinition) -> SimulationEngine {
+        let env = EnvironmentSnapshot {
+            terrain: Arc::new(AnalyticTerrain::new(40.0 * DEG, -75.0 * DEG, 0.0)),
+            weather: standard_weather(),
+            utc: 1793545200000.0,
+            turbulence_seed: 172,
+        };
+        let at =
+            InitialCondition { lat: 40.0 * DEG, lon: -75.0 * DEG, altitude_msl: 1.35, ..Default::default() };
+        let mut e =
+            SimulationEngine::new_with_systems(env, &at, aircraft, SystemsInitialCondition::ColdAndDark)
+                .unwrap();
+        e.paused = false;
+        e
+    }
+    fn apply(e: &mut SimulationEngine, c: Controls) -> SimulationSnapshot {
+        e.set_controls(c).unwrap();
+        for _ in 0..4 {
+            e.step().unwrap();
+        }
+        e.snapshot().unwrap()
+    }
+    fn slot(a: &AircraftDefinition, id: &str) -> u8 {
+        a.systems
+            .as_ref()
+            .unwrap()
+            .lighting
+            .as_ref()
+            .unwrap()
+            .switches
+            .iter()
+            .find(|s| s.id == id)
+            .unwrap()
+            .slot
+    }
+    #[test]
+    fn actual_breakers_and_dead_bus_silence_their_lamps_and_gauges() {
+        let mut e = engine(trainer_with_systems());
+        let nav = slot(&e.aircraft, "nav");
+        let landing = slot(&e.aircraft, "landing");
+        let loads = &e.aircraft.systems.as_ref().unwrap().electrical.loads;
+        let nav_circuit = loads
+            .iter()
+            .find_map(|l| match l.consumer {
+                ElectricalLoadKind::LightSwitch { slot, .. } if slot == nav => l.circuit,
+                _ => None,
+            })
+            .unwrap();
+        let panel_circuit = loads
+            .iter()
+            .find_map(|l| match l.consumer {
+                ElectricalLoadKind::LightDimmer { index: 0, .. } => l.circuit,
+                _ => None,
+            })
+            .unwrap();
+        let mut c = e.controls;
+        let s = c.systems.as_mut().unwrap();
+        s.electrical.master_battery = true;
+        s.lights.switches_on = (1 << nav) | (1 << landing);
+        s.lights.dimmers[0] = 1.0;
+        let powered = apply(&mut e, c);
+        assert!(exterior(&powered, &e.aircraft).lamps["light_nav"] > 0.0);
+        assert!(exterior(&powered, &e.aircraft).lamps["light_landing"] > 0.0);
+        assert!(cockpit(&powered).faces["gauge_face_asi"] > 0.0);
+        c.systems.as_mut().unwrap().electrical.breakers_closed &= !(1 << nav_circuit | 1 << panel_circuit);
+        let pulled = apply(&mut e, c);
+        assert_eq!(exterior(&pulled, &e.aircraft).lamps["light_nav"], 0.0);
+        assert!(exterior(&pulled, &e.aircraft).lamps["light_landing"] > 0.0);
+        assert_eq!(cockpit(&pulled).faces["gauge_face_asi"], 0.0);
+        c.systems.as_mut().unwrap().electrical.master_battery = false;
+        let dead = apply(&mut e, c);
+        assert!(exterior(&dead, &e.aircraft).lamps.values().all(|v| *v == 0.0));
+        assert_eq!(cockpit(&dead).faces["display_face_annunciator"], 0.0);
+    }
+    #[test]
+    fn light_ids_follow_a_definition_with_nav_and_landing_slots_exchanged() {
+        let mut a = trainer_with_systems();
+        let old_nav = slot(&a, "nav");
+        let old_landing = slot(&a, "landing");
+        let swap = |s| {
+            if s == old_nav {
+                old_landing
+            } else if s == old_landing {
+                old_nav
+            } else {
+                s
+            }
+        };
+        let d = a.systems.as_mut().unwrap();
+        for switch in &mut d.lighting.as_mut().unwrap().switches {
+            switch.slot = swap(switch.slot);
+        }
+        for load in &mut d.electrical.loads {
+            if let ElectricalLoadKind::LightSwitch { slot, .. } = &mut load.consumer {
+                *slot = swap(*slot);
+            }
+        }
+        let mut e = engine(a);
+        let mut c = e.controls;
+        let s = c.systems.as_mut().unwrap();
+        s.electrical.master_battery = true;
+        s.lights.switches_on = 1 << slot(&e.aircraft, "nav");
+        let snapshot = apply(&mut e, c);
+        let emitted = exterior(&snapshot, &e.aircraft);
+        assert!(emitted.lamps["light_nav"] > 0.0);
+        assert_eq!(emitted.lamps["light_landing"], 0.0);
+    }
+}

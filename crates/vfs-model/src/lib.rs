@@ -1544,4 +1544,95 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn codex_review_emission_survives_darkness_and_is_erased_by_a_nearer_opaque_surface() {
+        let (width, height) = (128, 128);
+        let mut capture = Capture::new(width, height).expect("a real GPU is required for this review");
+        assert!(!capture.gpu().is_software_adapter(), "independent review requires the Metal adapter");
+        println!("review adapter: {}", capture.adapter());
+        let mut emitter = GlbAsset::from_slice(&panel_quad_glb("review_emitter")).unwrap();
+        emitter.materials[0].base_color_factor = [0.0, 0.0, 0.0, 1.0];
+        emitter.materials[0].emissive_factor = [1.0, 0.0, 0.0];
+        let mut occluder = GlbAsset::from_slice(&panel_quad_glb("review_occluder")).unwrap();
+        occluder.materials[0].base_color_factor = [0.0, 0.0, 0.0, 1.0];
+        let layout = capture.renderer_mut().view_layout().clone();
+        let emitting = AircraftModelPass::from_asset(capture.gpu(), &layout, Arc::new(emitter));
+        let lamp = emitting.controller();
+        let blocking = AircraftModelPass::from_asset(capture.gpu(), &layout, Arc::new(occluder));
+        let blocker = blocking.controller();
+        capture.renderer_mut().add_pass(Box::new(emitting));
+        capture.renderer_mut().add_pass(Box::new(blocking));
+        let (lat, lon) = (43.6073 * DEG, -110.7377 * DEG);
+        let pose = BodyTransform::from_geodetic(lat, lon, 1000.0, 0.0, 0.0, 0.0);
+        lamp.set_pose(pose);
+        let axis = pose.body_to_ecef * DVec3::X;
+        let mut near = pose;
+        near.position_ecef -= axis * 0.2;
+        blocker.set_pose(near);
+        let hidden = Visibility { hidden_prefixes: vec!["review_occluder".into()], ..Visibility::default() };
+        blocker.set_visibility(hidden.clone());
+        let up = -DVec3::from_array(ned_basis(lat, lon)[2]).as_vec3();
+        let inputs = FrameInputs {
+            eye_ecef: pose.position_ecef - axis * 1.65,
+            forward: axis.as_vec3(),
+            up,
+            fov_y: 40.0_f32.to_radians(),
+            sun: -up,
+            exposure: Exposure::Manual(10.0),
+            dt: 1.0 / 60.0,
+        };
+        let middle = |pixels: &[u8]| {
+            let offset = ((height / 2 * width + width / 2) * 4) as usize;
+            [pixels[offset], pixels[offset + 1], pixels[offset + 2]]
+        };
+        let save = |name: &str, pixels: &[u8]| {
+            if let Some(dir) = std::env::var_os("VFS_EMISSIVE_REVIEW_OUT") {
+                let path = PathBuf::from(dir).join(format!("{name}.png"));
+                let mut encoder =
+                    png::Encoder::new(BufWriter::new(File::create(path).unwrap()), width, height);
+                encoder.set_color(png::ColorType::Rgba);
+                encoder.set_depth(png::BitDepth::Eight);
+                encoder.write_header().unwrap().write_image_data(pixels).unwrap();
+            }
+        };
+        lamp.set_emission(Emission::dark());
+        capture.frame(&inputs).unwrap();
+        let dark = capture.frame(&inputs).unwrap();
+        save("dark", &dark);
+        let mut on = Emission::dark();
+        on.lamps.insert("review_emitter".into(), 16_000.0);
+        lamp.set_emission(on);
+        capture.frame(&inputs).unwrap();
+        let lit = capture.frame(&inputs).unwrap();
+        save("lit", &lit);
+        blocker.set_visibility(Visibility::default());
+        capture.frame(&inputs).unwrap();
+        let blocked = capture.frame(&inputs).unwrap();
+        save("blocked", &blocked);
+        blocker.set_visibility(hidden);
+        capture.frame(&inputs).unwrap();
+        let revealed = capture.frame(&inputs).unwrap();
+        save("revealed", &revealed);
+        lamp.set_emission(Emission::dark());
+        capture.frame(&inputs).unwrap();
+        let off = capture.frame(&inputs).unwrap();
+        save("off", &off);
+        println!(
+            "review centre RGB dark={:?} lit={:?} blocked={:?} revealed={:?} off={:?}",
+            middle(&dark),
+            middle(&lit),
+            middle(&blocked),
+            middle(&revealed),
+            middle(&off)
+        );
+        assert!(middle(&lit)[0] > middle(&dark)[0].saturating_add(70));
+        assert_eq!(middle(&blocked), middle(&dark), "opaque black must replace the emissive target too");
+        assert_eq!(middle(&revealed), middle(&lit), "uncovering the lens restores its emitted light");
+        assert_eq!(
+            middle(&off),
+            middle(&dark),
+            "generation updates and attachment clearing remove stale light"
+        );
+    }
 }
