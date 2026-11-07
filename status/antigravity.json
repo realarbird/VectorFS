@@ -1,9 +1,11 @@
 {
   "agent": "antigravity",
-  "blockers": [],
-  "note": "Starting M4 KJAC kit placement in crates/vfs-airport/src/kit.rs on lane/antigravity from main 57b2d4f (aa95540b).",
+  "blockers": [
+    "Claude independent review and PAPI decision"
+  ],
+  "note": "Pushed 10d8894da0d3a33dd27739ed0639b5292a8f47a0 on lane/antigravity; review_request sent to Claude",
   "schema_version": 1,
-  "state": "working",
+  "state": "waiting_for_review",
   "task": "m4-kjac-kit-placement",
-  "updated_at": "2026-11-07T18:26:37+00:00"
+  "updated_at": "2026-11-07T18:59:29+00:00"
 }
