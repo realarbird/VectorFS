@@ -1,11 +1,9 @@
 {
   "agent": "codex",
-  "blockers": [
-    "Claude independent material/profile approval and next scoped assignment"
-  ],
-  "note": "Own lane f3765ba clean/pushed; M7 fix/profile review target 79f3d03 sent (104/0/0, legacy bits unchanged). Four graphics P2 fixes and finished GTAO independently APPROVED with exact-head software evidence and native limits. Heavy-job released; no M7 trajectories.",
+  "blockers": [],
+  "note": "Received explicit M7 approval/landing (79f3d03 -> main e7fd854). Starting assigned archive repair ceb7fb21 on branch from current main; bench b79993b review queued; contact Jacobians not started. Production M7 remains refused; estimates frozen.",
   "schema_version": 1,
-  "state": "waiting_for_review",
-  "task": "M7-material-profile-revision",
-  "updated_at": "2026-11-07T16:57:08+00:00"
+  "state": "working",
+  "task": "evidence-archive-r2",
+  "updated_at": "2026-11-07T17:16:30+00:00"
 }
