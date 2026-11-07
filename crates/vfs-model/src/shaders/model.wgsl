@@ -175,3 +175,44 @@ fn fs_main(in: Varyings, @builtin(front_facing) front_facing: bool) -> GBuffer {
     out.emissive = vec4f(max(emitted, vec3f(0.0)), 0.0);
     return out;
 }
+
+/// Glass over the lit frame, premultiplied. The pane reflects the sky by Schlick's Fresnel and
+/// glints where it mirrors the sun; its tint dims what's behind it and scatters a little light.
+@fragment
+fn fs_glass(in: Varyings, @builtin(front_facing) front_facing: bool) -> @location(0) vec4f {
+    let base_color = material.base_color_factor * textureSample(base_color_tex, mat_sampler, in.uv);
+    var n = normalize(in.normal);
+    if (!front_facing) {
+        n = -n;
+    }
+    let to_eye = normalize(-in.world_pos);
+    let ndotv = clamp(abs(dot(n, to_eye)), 0.0, 1.0);
+    let fresnel = 0.04 + 0.96 * pow(1.0 - ndotv, 5.0);
+    let sky = forward_light.sky.rgb / 3.14159265;
+    let sun = forward_light.sun.rgb;
+    let half_way = normalize(normalize(view.sun_ecef.xyz) + to_eye);
+    let glint = pow(max(abs(dot(n, half_way)), 0.0), 1200.0) * 80.0 * fresnel;
+    let tint = clamp(base_color.a, 0.0, 1.0) * 0.35;
+    let scattered = base_color.rgb * tint * (0.6 * sky + 0.02 * sun);
+    let alpha = clamp(tint + fresnel, 0.0, 1.0);
+    return vec4f(fresnel * sky + glint * sun + scattered, alpha);
+}
+
+/// A spinning two-blade propeller as the disc it sweeps, premultiplied. At radius r a blade's
+/// chord covers about chord / (pi r) of the ring, so the disc is denser near the hub; the painted
+/// tips sweep a pale ring. `draw.emission.z` is how far the blades have blurred.
+@fragment
+fn fs_disc(in: Varyings, @builtin(front_facing) front_facing: bool) -> @location(0) vec4f {
+    let r = clamp(in.uv.x, 0.0, 1.0);
+    let coverage = clamp(0.055 / max(r, 0.12), 0.0, 0.45) * smoothstep(0.1, 0.18, r) * (1.0 - smoothstep(0.97, 1.0, r));
+    let tip = smoothstep(0.88, 0.9, r) * (1.0 - smoothstep(0.96, 0.98, r));
+    var n = normalize(in.normal);
+    if (!front_facing) {
+        n = -n;
+    }
+    let sun_direction = normalize(view.sun_ecef.xyz);
+    let light = forward_light.sky.rgb / 3.14159265 + forward_light.sun.rgb * abs(dot(n, sun_direction)) / 3.14159265;
+    let paint = mix(vec3f(0.035), vec3f(0.75, 0.7, 0.55), tip);
+    let alpha = (coverage + tip * 0.08) * clamp(draw.emission.z, 0.0, 1.0);
+    return vec4f(paint * light * alpha, alpha);
+}

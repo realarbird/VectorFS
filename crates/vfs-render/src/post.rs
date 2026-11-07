@@ -15,8 +15,9 @@ const BLOOM: &str = include_str!("shaders/bloom.wgsl");
 /// Histogram span in EV of scene luminance (the sun's illuminance scale is 1).
 const HISTOGRAM_MIN_EV: f32 = -20.0;
 const HISTOGRAM_SPAN_EV: f32 = 24.0;
-/// Adaptation stops here, so night stays dark instead of being brightened to day.
-const DARKEST_ADAPTED_EV: f32 = -9.0;
+/// Adaptation stops here, so a dark landscape stays dark instead of being brightened to day, but
+/// low enough that an eye adapted to a night cockpit reads instruments lit at about 100 cd/m².
+const DARKEST_ADAPTED_EV: f32 = -13.0;
 const BRIGHTEST_ADAPTED_EV: f32 = 2.0;
 /// Fraction of the remaining difference the eye closes per second.
 const ADAPTATION_RATE: f32 = 1.5;

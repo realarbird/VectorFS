@@ -841,6 +841,7 @@ mod tests {
             frame: 1,
             viewport: (1280, 720),
             fov_y: 45.0f32.to_radians(),
+            cascades: None,
         };
         pass.prepare(&gpu, &view);
 
@@ -1293,6 +1294,95 @@ mod tests {
         );
     }
 
+    /// Screen-space ambient occlusion on any adapter, software included: open ground keeps its
+    /// sky light, and the ground in the crease where an upright panel stands on it loses some.
+    /// Each comparison is between two frames of the same adapter, occlusion on and off.
+    #[test]
+    fn ambient_occlusion_darkens_a_crease_and_leaves_open_ground_alone() {
+        let (width, height) = (320, 240);
+        let Ok(mut capture) = Capture::new(width, height) else {
+            eprintln!("Skipping occlusion capture: no GPU adapter");
+            return;
+        };
+        capture.add_reference_ground();
+        let (lat, lon) = (43.6073 * DEG, -110.7377 * DEG);
+        let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let up = -down;
+        // The panel faces north (body x), its lower edge on the ellipsoid the ground draws.
+        let pose = BodyTransform::from_geodetic(lat, lon, 0.34, 0.0, 0.0, 0.0);
+        let base = pose.position_ecef - up * 0.34;
+        // From 6 m north of the panel and 2.5 m up, looking at its foot: far enough that the
+        // radius cap (8% of the frame height) still spans about 0.6 m there.
+        let eye = base + north * 6.0 + up * 2.5;
+        let inputs = FrameInputs {
+            eye_ecef: eye,
+            forward: (base - eye).normalize().as_vec3(),
+            up: up.as_vec3(),
+            fov_y: 60.0f32.to_radians(),
+            // Low in the south-east, so sky light is a large part of the ground's light.
+            sun: (-north * 0.7 + east * 0.6 + up * 0.38).normalize().as_vec3(),
+            exposure: Exposure::Manual(10.0),
+            dt: 1.0 / 60.0,
+        };
+        let luminance = |pixels: &[u8], x0: u32, x1: u32, y0: u32, y1: u32| -> f64 {
+            let mut sum = 0.0;
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    let i = ((y * width + x) * 4) as usize;
+                    sum += f64::from(pixels[i]) * 0.2126
+                        + f64::from(pixels[i + 1]) * 0.7152
+                        + f64::from(pixels[i + 2]) * 0.0722;
+                }
+            }
+            sum / f64::from((x1 - x0) * (y1 - y0))
+        };
+        let shot = |capture: &mut Capture, on: bool| {
+            capture.renderer_mut().set_occlusion(on);
+            capture.frame(&inputs).expect("warm-up");
+            capture.frame(&inputs).expect("frame")
+        };
+        // Ground alone: nothing within the radius stands above it.
+        let open_on = shot(&mut capture, true);
+        let open_off = shot(&mut capture, false);
+        let open = |p: &[u8]| luminance(p, 0, width, height / 2, height);
+        eprintln!("open ground: {:.2} with occlusion, {:.2} without", open(&open_on), open(&open_off));
+        assert!((open(&open_on) - open(&open_off)).abs() < 0.01 * open(&open_off) + 0.5);
+
+        let asset = Arc::new(GlbAsset::from_slice(&panel_quad_glb("wall")).unwrap());
+        let view_layout = capture.renderer_mut().view_layout().clone();
+        let pass = AircraftModelPass::from_asset(capture.gpu(), &view_layout, asset);
+        let controller = pass.controller();
+        capture.renderer_mut().add_pass(Box::new(pass));
+        controller.set_pose(pose);
+        let on = shot(&mut capture, true);
+        let off = shot(&mut capture, false);
+        if let Some(dir) = std::env::var_os("VFS_OCCLUSION_SHOTS") {
+            for (name, pixels) in [("on.png", &on), ("off.png", &off)] {
+                let file = File::create(Path::new(&dir).join(name)).unwrap();
+                let mut encoder = png::Encoder::new(BufWriter::new(file), width, height);
+                encoder.set_color(png::ColorType::Rgba);
+                encoder.write_header().and_then(|mut w| w.write_image_data(pixels)).unwrap();
+            }
+        }
+        // The panel's foot is the lowest row of the middle column that differs from open ground.
+        let (x0, x1) = (width / 2 - 6, width / 2 + 6);
+        let foot = (0..height)
+            .rev()
+            .find(|&y| {
+                (luminance(&off, x0, x1, y, y + 1) - luminance(&open_off, x0, x1, y, y + 1)).abs() > 8.0
+            })
+            .expect("the panel is in view");
+        // The ground just in front of it, against open ground in the same rows.
+        let (y0, y1) = (foot + 1, (foot + 6).min(height));
+        let (crease_on, crease_off) = (luminance(&on, x0, x1, y0, y1), luminance(&off, x0, x1, y0, y1));
+        eprintln!("foot at row {foot}; crease {crease_on:.2} with occlusion, {crease_off:.2} without");
+        assert!(crease_on < 0.95 * crease_off, "the crease keeps all its sky light");
+        assert!(crease_on > 0.4 * crease_off, "the crease went black");
+        // Well away from the panel, nothing changes.
+        let far = |p: &[u8]| luminance(p, 0, width / 6, height * 5 / 6, height);
+        assert!((far(&on) - far(&off)).abs() < 0.5, "occlusion reached ground far from the panel");
+    }
+
     #[test]
     fn the_aircraft_shadows_the_ground_beneath_it_only_when_a_shadow_focus_is_set() {
         let (width, height) = (320, 240);
@@ -1354,6 +1444,140 @@ mod tests {
         let _ = capture.frame(&night).expect("night");
     }
 
+    #[test]
+    fn temporal_antialiasing_smooths_a_slanted_silhouette() {
+        let (width, height) = (240, 160);
+        let Ok(mut capture) = Capture::new(width, height) else {
+            eprintln!("Skipping temporal capture: no GPU adapter");
+            return;
+        };
+        if capture.gpu().is_software_adapter() {
+            eprintln!("Skipping temporal capture on software adapter ({})", capture.adapter());
+            return;
+        }
+        let asset = Arc::new(GlbAsset::from_slice(&panel_quad_glb("edge")).unwrap());
+        let view_layout = capture.renderer_mut().view_layout().clone();
+        let pass = AircraftModelPass::from_asset(capture.gpu(), &view_layout, asset);
+        let controller = pass.controller();
+        capture.renderer_mut().add_pass(Box::new(pass));
+        let (lat, lon) = (43.6073 * DEG, -110.7377 * DEG);
+        // The quad stands 100 m up facing south, rolled so its edges cross pixel rows and columns.
+        let pose = BodyTransform::from_geodetic(lat, lon, 100.0, 0.0, 0.0, 12.0 * DEG);
+        controller.set_pose(pose);
+        let [north, _east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let up = -down;
+        let inputs = FrameInputs {
+            eye_ecef: pose.position_ecef - north * 2.0,
+            forward: north.as_vec3(),
+            up: up.as_vec3(),
+            fov_y: 30.0f32.to_radians(),
+            sun: (-north * 0.7 + up * 0.7).normalize().as_vec3(),
+            exposure: Exposure::Manual(10.0),
+            dt: 1.0 / 60.0,
+        };
+        // How abruptly each column crosses the quad's top edge: its largest one-pixel step as a
+        // share of the sky-to-quad contrast. An aliased edge steps in one pixel; a resolved one
+        // spreads the step over the pixels it partly covers.
+        let sharpness = |pixels: &[u8]| -> f64 {
+            let luma = |x: u32, y: u32| {
+                let i = ((y * width + x) * 4) as usize;
+                f64::from(pixels[i]) + f64::from(pixels[i + 1]) + f64::from(pixels[i + 2])
+            };
+            let columns = (width * 2 / 5)..(width * 3 / 5);
+            let count = columns.len() as f64;
+            columns
+                .map(|x| {
+                    let contrast = (luma(x, height / 2) - luma(x, 2)).abs().max(1.0);
+                    let step =
+                        (2..height / 2).map(|y| (luma(x, y + 1) - luma(x, y)).abs()).fold(0.0, f64::max);
+                    step / contrast
+                })
+                .sum::<f64>()
+                / count
+        };
+        let _ = capture.frame(&inputs).expect("warm-up");
+        let one = capture.frame(&inputs).expect("one frame");
+        let hard = sharpness(&one);
+        capture.renderer_mut().set_temporal(true);
+        let mut last = Vec::new();
+        for _ in 0..24 {
+            last = capture.frame(&inputs).expect("temporal frame");
+        }
+        let soft = sharpness(&last);
+        assert!(hard > 0.6, "one frame steps across the edge in a pixel: {hard}");
+        assert!(soft < 0.9 * hard, "edge sharpness {hard} in one frame, {soft} with temporal blending");
+    }
+
+    #[test]
+    fn temporal_history_follows_a_moving_camera_without_ghosting() {
+        let (width, height) = (240, 160);
+        let Ok(mut capture) = Capture::new(width, height) else {
+            eprintln!("Skipping temporal motion capture: no GPU adapter");
+            return;
+        };
+        if capture.gpu().is_software_adapter() {
+            eprintln!("Skipping temporal motion capture on software adapter ({})", capture.adapter());
+            return;
+        }
+        let asset = Arc::new(GlbAsset::from_slice(&panel_quad_glb("edge")).unwrap());
+        let view_layout = capture.renderer_mut().view_layout().clone();
+        let pass = AircraftModelPass::from_asset(capture.gpu(), &view_layout, asset);
+        let controller = pass.controller();
+        capture.renderer_mut().add_pass(Box::new(pass));
+        let (lat, lon) = (43.6073 * DEG, -110.7377 * DEG);
+        let pose = BodyTransform::from_geodetic(lat, lon, 100.0, 0.0, 0.0, 12.0 * DEG);
+        controller.set_pose(pose);
+        let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let up = -down;
+        // The camera slides right about one and a half pixels a frame, turning to keep the quad.
+        let at = |i: u32| {
+            let eye = pose.position_ecef - north * 2.0 + east * (0.02 * f64::from(i) - 0.3);
+            FrameInputs {
+                eye_ecef: eye,
+                forward: (pose.position_ecef - eye).normalize().as_vec3(),
+                up: up.as_vec3(),
+                fov_y: 30.0f32.to_radians(),
+                sun: (-north * 0.7 + up * 0.7).normalize().as_vec3(),
+                exposure: Exposure::Manual(10.0),
+                dt: 1.0 / 60.0,
+            }
+        };
+        capture.renderer_mut().set_temporal(true);
+        let mut moving = Vec::new();
+        for i in 0..30 {
+            moving = capture.frame(&at(i)).expect("moving frame");
+        }
+        // The reference is the same view held still until its history settles, so both sides
+        // carry the same anti-aliasing and differ only by how the moving history was carried.
+        let mut still = Vec::new();
+        for _ in 0..30 {
+            still = capture.frame(&at(29)).expect("still frame");
+        }
+        // Compare along the quad's edges, where a misplaced history would show; elsewhere clipping
+        // hides it. Edge pixels are where the still frame changes sharply to a neighbour.
+        let luma = |p: &[u8], x: u32, y: u32| {
+            let i = ((y * width + x) * 4) as usize;
+            f64::from(p[i]) + f64::from(p[i + 1]) + f64::from(p[i + 2])
+        };
+        let (mut total, mut count) = (0.0, 0u32);
+        for y in 1..height - 1 {
+            for x in 1..width - 1 {
+                let c = luma(&still, x, y);
+                let jump = [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
+                    .iter()
+                    .map(|&(u, v)| (luma(&still, u, v) - c).abs())
+                    .fold(0.0, f64::max);
+                if jump > 120.0 {
+                    total += (luma(&moving, x, y) - c).abs();
+                    count += 1;
+                }
+            }
+        }
+        let difference = total / f64::from(count.max(1));
+        assert!(count > 100, "the still frame shows the quad's edges");
+        assert!(difference < 45.0, "along the edges the moving history differs by {difference}");
+    }
+
     /// One 0.7 m square quad facing -X, named `name`, with raw [0, 1] UVs.
     fn panel_quad_glb(name: &str) -> Vec<u8> {
         let mut bin = Vec::new();
@@ -1401,6 +1625,387 @@ mod tests {
         glb.extend_from_slice(&0x004E_4942u32.to_le_bytes());
         glb.extend_from_slice(bin);
         glb
+    }
+
+    #[test]
+    fn the_propeller_disc_spans_its_blades_around_the_spin_axis() {
+        // A two-blade strip 1.9 m tip to tip, 0.1 m ahead of the propeller node, under a cowling
+        // that is not part of it.
+        let bin: Vec<u8> = [
+            [0.1f32, -0.95, 0.0],
+            [0.1, 0.95, 0.0],
+            [0.1, 0.0, 0.05],
+            [0.0, 0.0, 0.0],
+            [0.0, 3.0, 0.0],
+            [0.0, 0.0, 3.0],
+        ]
+        .iter()
+        .flatten()
+        .flat_map(|c| c.to_le_bytes())
+        .collect();
+        let json = br#"{"asset":{"version":"2.0"},"buffers":[{"byteLength":72}],
+            "bufferViews":[{"buffer":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":36}],
+            "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0.1,-0.95,0],"max":[0.1,0.95,0.05]},
+              {"bufferView":1,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[0,3,3]}],
+            "materials":[{"name":"paint"}],
+            "meshes":[{"primitives":[{"attributes":{"POSITION":0},"material":0}]},
+              {"primitives":[{"attributes":{"POSITION":1},"material":0}]}],
+            "nodes":[{"name":"cowling","mesh":1,"children":[1]},{"name":"propeller","translation":[2.0,0.0,0.0],"children":[2]},
+              {"name":"blade","mesh":0}],
+            "scenes":[{"nodes":[0]}],"scene":0}"#;
+        let asset = GlbAsset::from_slice(&glb_container(json.to_vec(), &bin)).unwrap();
+        let swept = crate::pass::swept(&asset).expect("a propeller with blades");
+        assert_eq!(asset.nodes[swept.node].name, "propeller");
+        assert!((swept.radius - 0.95).abs() < 1e-4, "radius {}", swept.radius);
+        assert!((swept.centre.dot(swept.axis) - 0.1 * swept.axis.x.signum()).abs() < 0.02, "{swept:?}");
+        let no_prop = br#"{"asset":{"version":"2.0"},"buffers":[{"byteLength":72}],
+            "bufferViews":[{"buffer":0,"byteLength":36}],
+            "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0.1,-0.95,0],"max":[0.1,0.95,0.05]}],
+            "meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],
+            "nodes":[{"name":"wing","mesh":0}],"scenes":[{"nodes":[0]}],"scene":0}"#;
+        let plain = GlbAsset::from_slice(&glb_container(no_prop.to_vec(), &bin)).unwrap();
+        assert_eq!(crate::pass::swept(&plain), None);
+    }
+
+    #[test]
+    fn the_blurred_disc_replaces_the_blades_but_keeps_the_spinner() {
+        // Under the propeller: a two-blade strip 1.9 m tip to tip, and a spinner 0.15 m across
+        // the axis. A cowling outside the propeller is neither.
+        let bin: Vec<u8> = [
+            [0.1f32, -0.95, 0.0],
+            [0.1, 0.95, 0.0],
+            [0.1, 0.0, 0.05],
+            [0.0, 0.0, 0.0],
+            [0.0, 3.0, 0.0],
+            [0.0, 0.0, 3.0],
+            [0.3, 0.0, 0.0],
+            [0.0, 0.15, 0.0],
+            [0.0, -0.075, 0.13],
+        ]
+        .iter()
+        .flatten()
+        .flat_map(|c| c.to_le_bytes())
+        .collect();
+        let json = br#"{"asset":{"version":"2.0"},"buffers":[{"byteLength":108}],
+            "bufferViews":[{"buffer":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":36},
+              {"buffer":0,"byteOffset":72,"byteLength":36}],
+            "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0.1,-0.95,0],"max":[0.1,0.95,0.05]},
+              {"bufferView":1,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[0,3,3]},
+              {"bufferView":2,"componentType":5126,"count":3,"type":"VEC3","min":[0,-0.075,0],"max":[0.3,0.15,0.13]}],
+            "materials":[{"name":"paint"}],
+            "meshes":[{"primitives":[{"attributes":{"POSITION":0},"material":0}]},
+              {"primitives":[{"attributes":{"POSITION":1},"material":0}]},
+              {"primitives":[{"attributes":{"POSITION":2},"material":0}]}],
+            "nodes":[{"name":"cowling","mesh":1,"children":[1]},{"name":"propeller","translation":[2.0,0.0,0.0],"children":[2,3]},
+              {"name":"blade","mesh":0},{"name":"spinner","mesh":2}],
+            "scenes":[{"nodes":[0]}],"scene":0}"#;
+        let asset = GlbAsset::from_slice(&glb_container(json.to_vec(), &bin)).unwrap();
+        let swept = crate::pass::swept(&asset).expect("a propeller with blades");
+        assert!((swept.radius - 0.95).abs() < 1e-4, "the spinner does not set the radius: {}", swept.radius);
+        let blades = crate::pass::blade_nodes(&asset, &swept);
+        let named = |name: &str| asset.nodes.iter().position(|n| n.name == name).unwrap();
+        assert!(blades[named("blade")], "the blade blurs into the disc");
+        assert!(!blades[named("spinner")], "the spinner stays drawn under a full blur");
+        assert!(!blades[named("cowling")] && !blades[named("propeller")]);
+    }
+
+    #[test]
+    fn glass_blends_farthest_first_whatever_the_asset_order() {
+        let near = glam::Vec3::new(0.0, 0.2, -1.5);
+        let far = glam::Vec3::new(0.1, 0.0, -4.0);
+        let side = glam::Vec3::new(2.5, 0.0, -2.0);
+        // Indices 0..3 stand for draws; their order in the asset differs, their distances don't.
+        assert_eq!(crate::pass::back_to_front([(0, near), (1, far), (2, side)]), vec![1, 2, 0]);
+        assert_eq!(crate::pass::back_to_front([(0, far), (1, near), (2, side)]), vec![0, 2, 1]);
+        // Equal distances fall back to the asset order, so the result never flickers.
+        assert_eq!(crate::pass::back_to_front([(4, near), (3, -near)]), vec![3, 4]);
+    }
+
+    /// A part for [`quads_glb`]: a rectangle facing +x at `x`, `half` wide (y) and tall (z), with
+    /// its own material. `parent` indexes an earlier part, or `None` for a root.
+    struct Quad {
+        name: &'static str,
+        parent: Option<usize>,
+        translation: [f32; 3],
+        x: f32,
+        half: [f32; 2],
+        colour: [f32; 4],
+        blend: bool,
+    }
+
+    /// A binary glTF of `parts`, in the order given.
+    fn quads_glb(parts: &[Quad]) -> Vec<u8> {
+        let mut bin = Vec::new();
+        let (mut views, mut accessors, mut meshes, mut materials, mut nodes) =
+            (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for (i, q) in parts.iter().enumerate() {
+            let [w, h] = q.half;
+            let positions = [[q.x, -w, -h], [q.x, w, -h], [q.x, w, h], [q.x, -w, h]];
+            let chunks: [Vec<u8>; 4] = [
+                positions.iter().flatten().flat_map(|c| c.to_le_bytes()).collect(),
+                [[1.0f32, 0.0, 0.0]; 4].iter().flatten().flat_map(|c| c.to_le_bytes()).collect(),
+                [[0.0f32, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]
+                    .iter()
+                    .flatten()
+                    .flat_map(|c| c.to_le_bytes())
+                    .collect(),
+                [0u32, 1, 2, 0, 2, 3].iter().flat_map(|c| c.to_le_bytes()).collect(),
+            ];
+            for chunk in &chunks {
+                views.push(format!(
+                    r#"{{"buffer":0,"byteOffset":{},"byteLength":{}}}"#,
+                    bin.len(),
+                    chunk.len()
+                ));
+                bin.extend_from_slice(chunk);
+            }
+            let v = 4 * i;
+            accessors.push(format!(
+                r#"{{"bufferView":{v},"componentType":5126,"count":4,"type":"VEC3","min":[{x},{nw},{nh}],"max":[{x},{w},{h}]}},
+                   {{"bufferView":{},"componentType":5126,"count":4,"type":"VEC3"}},
+                   {{"bufferView":{},"componentType":5126,"count":4,"type":"VEC2"}},
+                   {{"bufferView":{},"componentType":5125,"count":6,"type":"SCALAR"}}"#,
+                v + 1,
+                v + 2,
+                v + 3,
+                x = q.x,
+                nw = -w,
+                nh = -h,
+            ));
+            meshes.push(format!(
+                r#"{{"name":"{}_mesh","primitives":[{{"attributes":{{"POSITION":{v},"NORMAL":{},"TEXCOORD_0":{}}},"indices":{},"material":{i}}}]}}"#,
+                q.name,
+                v + 1,
+                v + 2,
+                v + 3
+            ));
+            let [r, g, b, a] = q.colour;
+            materials.push(format!(
+                r#"{{"name":"{}_mat","doubleSided":true,"alphaMode":"{}","pbrMetallicRoughness":{{"baseColorFactor":[{r},{g},{b},{a}],"roughnessFactor":0.5,"metallicFactor":0.0}}}}"#,
+                q.name,
+                if q.blend { "BLEND" } else { "OPAQUE" }
+            ));
+            let children: Vec<String> = parts
+                .iter()
+                .enumerate()
+                .filter(|(_, c)| c.parent == Some(i))
+                .map(|(j, _)| j.to_string())
+                .collect();
+            let [tx, ty, tz] = q.translation;
+            nodes.push(format!(
+                r#"{{"name":"{}","mesh":{i},"translation":[{tx},{ty},{tz}],"children":[{}]}}"#,
+                q.name,
+                children.join(",")
+            ));
+        }
+        let roots: Vec<String> = parts
+            .iter()
+            .enumerate()
+            .filter(|(_, q)| q.parent.is_none())
+            .map(|(i, _)| i.to_string())
+            .collect();
+        let json = format!(
+            r#"{{"asset":{{"version":"2.0"}},"buffers":[{{"byteLength":{}}}],"bufferViews":[{}],"accessors":[{}],
+              "materials":[{}],"meshes":[{}],"nodes":[{}],"scenes":[{{"nodes":[{}]}}],"scene":0}}"#,
+            bin.len(),
+            views.join(","),
+            accessors.join(","),
+            materials.join(","),
+            meshes.join(","),
+            nodes.join(","),
+            roots.join(",")
+        )
+        .into_bytes();
+        glb_container(json, &bin)
+    }
+
+    /// The middle pixel of `asset` seen face-on from `distance` metres ahead of its +x side,
+    /// after `setup` adjusts the model. Runs on any adapter, software included: it compares
+    /// pixels with each other, never with hardware-specific values.
+    fn middle_pixel(
+        asset: Vec<u8>,
+        distance: f64,
+        setup: impl Fn(&crate::ModelController),
+    ) -> Option<[u8; 3]> {
+        let (width, height) = (96, 96);
+        let mut capture = Capture::new(width, height).ok()?;
+        let asset = Arc::new(GlbAsset::from_slice(&asset).unwrap());
+        let view_layout = capture.renderer_mut().view_layout().clone();
+        let pass = AircraftModelPass::from_asset(capture.gpu(), &view_layout, asset);
+        let controller = pass.controller();
+        capture.renderer_mut().add_pass(Box::new(pass));
+        let (lat, lon) = (43.6073 * DEG, -110.7377 * DEG);
+        let pose = BodyTransform::from_geodetic(lat, lon, 300.0, 0.0, 0.0, 0.0);
+        controller.set_pose(pose);
+        setup(&controller);
+        let [_, _, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let up = (-down).as_vec3();
+        let forward = pose.body_to_ecef * DVec3::X;
+        let inputs = FrameInputs {
+            eye_ecef: pose.position_ecef + forward * distance,
+            forward: (-forward).as_vec3(),
+            up,
+            fov_y: 30.0f32.to_radians(),
+            sun: (forward.as_vec3() * 0.6 + up * 0.8).normalize(),
+            exposure: Exposure::Manual(10.0),
+            dt: 1.0 / 60.0,
+        };
+        capture.frame(&inputs).unwrap();
+        let pixels = capture.frame(&inputs).unwrap();
+        let i = (((height / 2) * width + width / 2) * 4) as usize;
+        Some([pixels[i], pixels[i + 1], pixels[i + 2]])
+    }
+
+    #[test]
+    fn a_fully_blurred_propeller_still_shows_its_opaque_spinner() {
+        let part = |name, parent, translation, x, half, colour| Quad {
+            name,
+            parent,
+            translation,
+            x,
+            half,
+            colour,
+            blend: false,
+        };
+        let aircraft = |spinner: bool| {
+            let mut parts = vec![
+                part("cowling", None, [0.0; 3], -1.0, [0.6, 0.6], [0.2, 0.2, 0.2, 1.0]),
+                part("propeller", Some(0), [2.0, 0.0, 0.0], 0.0, [0.01, 0.01], [0.2, 0.2, 0.2, 1.0]),
+                part("blade", Some(1), [0.0; 3], 0.1, [0.95, 0.04], [0.05, 0.05, 0.05, 1.0]),
+            ];
+            if spinner {
+                parts.push(part("spinner", Some(1), [0.0; 3], 0.2, [0.12, 0.12], [0.9, 0.05, 0.05, 1.0]));
+            }
+            quads_glb(&parts)
+        };
+        let blurred = |c: &crate::ModelController| c.set_propeller_blur(1.0);
+        let Some(stopped) = middle_pixel(aircraft(true), 4.0, |_| {}) else {
+            eprintln!("Skipping spinner capture: no GPU adapter");
+            return;
+        };
+        let spinning = middle_pixel(aircraft(true), 4.0, blurred).unwrap();
+        let without = middle_pixel(aircraft(false), 4.0, blurred).unwrap();
+        eprintln!("stopped {stopped:?}, spinning {spinning:?}, no spinner {without:?}");
+        assert!(stopped[0] > 2 * u8::max(stopped[1], stopped[2]).max(8), "the spinner is red: {stopped:?}");
+        let off = |a: [u8; 3], b: [u8; 3]| (0..3).map(|c| a[c].abs_diff(b[c]) as u32).sum::<u32>();
+        assert!(off(stopped, spinning) <= 6, "the spinner disappears under the blur: {spinning:?}");
+        assert!(off(spinning, without) > 60, "no spinner looks the same as one: {without:?}");
+    }
+
+    #[test]
+    fn overlapping_glass_looks_the_same_in_either_asset_order() {
+        let pane = |name, x, colour| Quad {
+            name,
+            parent: None,
+            translation: [0.0; 3],
+            x,
+            half: [0.4, 0.4],
+            colour,
+            blend: true,
+        };
+        let backdrop = Quad {
+            name: "backdrop",
+            parent: None,
+            translation: [0.0; 3],
+            x: -1.0,
+            half: [1.5, 1.5],
+            colour: [0.8, 0.8, 0.8, 1.0],
+            blend: false,
+        };
+        let near = || pane("near", 0.5, [0.1, 0.9, 0.2, 0.9]);
+        let far = || pane("far", 0.0, [0.9, 0.1, 0.6, 0.9]);
+        let backdrop2 = || Quad { ..backdrop };
+        let Some(near_first) = middle_pixel(quads_glb(&[backdrop2(), near(), far()]), 3.0, |_| {}) else {
+            eprintln!("Skipping glass order capture: no GPU adapter");
+            return;
+        };
+        let far_first = middle_pixel(quads_glb(&[backdrop2(), far(), near()]), 3.0, |_| {}).unwrap();
+        let bare = middle_pixel(quads_glb(&[backdrop2()]), 3.0, |_| {}).unwrap();
+        eprintln!("near first {near_first:?}, far first {far_first:?}, no glass {bare:?}");
+        assert_eq!(near_first, far_first, "the panes blend in asset order");
+        assert_ne!(near_first, bare, "the panes show");
+    }
+
+    #[test]
+    fn a_primitive_of_disconnected_panes_regroups_into_one_run_per_pane() {
+        let vertex = |x: f32, y: f32, z: f32| crate::glb::ModelVertex {
+            position: [x, y, z],
+            normal: [1.0, 0.0, 0.0],
+            uv: [0.0, 0.0],
+            tangent: [0.0, 1.0, 0.0, 1.0],
+        };
+        // Two quads 0.5 m apart along x. The far quad repeats its shared corners with their own
+        // vertices, as split normals or uvs would, and its triangles interleave with the near one's.
+        let vertices = vec![
+            vertex(0.5, -1.0, -1.0),
+            vertex(0.5, 1.0, -1.0),
+            vertex(0.5, 1.0, 1.0),
+            vertex(0.5, -1.0, 1.0),
+            vertex(0.0, -1.0, -1.0),
+            vertex(0.0, 1.0, -1.0),
+            vertex(0.0, 1.0, 1.0),
+            vertex(0.0, 1.0, 1.0),
+            vertex(0.0, -1.0, 1.0),
+            vertex(0.0, -1.0, -1.0),
+        ];
+        let indices = vec![4, 5, 6, 0, 1, 2, 7, 8, 9, 0, 2, 3];
+        let (regrouped, panes) = crate::pass::panes(&vertices, &indices);
+        assert_eq!(panes.len(), 2, "{panes:?}");
+        assert_eq!(regrouped, vec![4, 5, 6, 7, 8, 9, 0, 1, 2, 0, 2, 3]);
+        assert_eq!(panes[0].indices, 0..6);
+        assert_eq!(panes[1].indices, 6..12);
+        assert_eq!(panes[0].centre, glam::Vec3::ZERO);
+        assert_eq!(panes[1].centre, glam::Vec3::new(0.5, 0.0, 0.0));
+        // Malformed lists stay whole rather than losing triangles.
+        let (kept, one) = crate::pass::panes(&vertices, &[0, 1, 2, 3]);
+        assert_eq!((kept, one.len()), (vec![0, 1, 2, 3], 1));
+    }
+
+    /// One mesh primitive holding two square panes 0.5 m apart under one blend material, the
+    /// near one (x = 0.5) listed first or last.
+    fn two_pane_glb(near_first: bool) -> Vec<u8> {
+        let quad =
+            |x: f32, half: f32| [[x, -half, -half], [x, half, -half], [x, half, half], [x, -half, half]];
+        let mut positions: Vec<[f32; 3]> = quad(0.5, 0.3).to_vec();
+        positions.extend(quad(0.0, 0.5));
+        let mut indices: Vec<u32> = vec![0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7];
+        if !near_first {
+            indices.rotate_left(6);
+        }
+        let mut bin: Vec<u8> = positions.iter().flatten().flat_map(|c| c.to_le_bytes()).collect();
+        // The near pane's normals lean far from the view, so its Fresnel reflection and coverage
+        // differ from the face-on far pane's and the blend order shows.
+        let mut normals = [[1.0f32, 0.0, 0.0]; 8];
+        normals[..4].fill([0.2, 0.98, 0.0]);
+        bin.extend(normals.iter().flatten().flat_map(|c| c.to_le_bytes()));
+        bin.extend([[0.0f32, 0.0]; 8].iter().flatten().flat_map(|c| c.to_le_bytes()));
+        bin.extend(indices.iter().flat_map(|i| i.to_le_bytes()));
+        let json = format!(
+            r#"{{"asset":{{"version":"2.0"}},"buffers":[{{"byteLength":{}}}],
+            "bufferViews":[{{"buffer":0,"byteOffset":0,"byteLength":96}},{{"buffer":0,"byteOffset":96,"byteLength":96}},
+              {{"buffer":0,"byteOffset":192,"byteLength":64}},{{"buffer":0,"byteOffset":256,"byteLength":48}}],
+            "accessors":[{{"bufferView":0,"componentType":5126,"count":8,"type":"VEC3","min":[0,-0.5,-0.5],"max":[0.5,0.5,0.5]}},
+              {{"bufferView":1,"componentType":5126,"count":8,"type":"VEC3"}},
+              {{"bufferView":2,"componentType":5126,"count":8,"type":"VEC2"}},
+              {{"bufferView":3,"componentType":5125,"count":12,"type":"SCALAR"}}],
+            "materials":[{{"name":"canopy","doubleSided":true,"alphaMode":"BLEND","pbrMetallicRoughness":{{"baseColorFactor":[0.2,0.9,0.3,0.9]}}}}],
+            "meshes":[{{"name":"canopy_mesh","primitives":[{{"attributes":{{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2}},"indices":3,"material":0}}]}}],
+            "nodes":[{{"name":"canopy","mesh":0}}],"scenes":[{{"nodes":[0]}}],"scene":0}}"#,
+            bin.len()
+        )
+        .into_bytes();
+        glb_container(json, &bin)
+    }
+
+    #[test]
+    fn panes_of_one_glass_primitive_blend_farthest_first_whatever_their_index_order() {
+        let Some(near_first) = middle_pixel(two_pane_glb(true), 3.0, |_| {}) else {
+            eprintln!("Skipping canopy pane capture: no GPU adapter");
+            return;
+        };
+        let far_first = middle_pixel(two_pane_glb(false), 3.0, |_| {}).unwrap();
+        eprintln!("near panes first {near_first:?}, far first {far_first:?}");
+        assert_eq!(near_first, far_first, "the panes of one primitive blend in index order");
     }
 
     #[test]

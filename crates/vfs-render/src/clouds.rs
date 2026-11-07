@@ -1,0 +1,488 @@
+//! One cumulus layer (`shaders/clouds.wgsl`), marched at half resolution after the resolve and
+//! laid over it before the temporal pass, which averages out the march's per-frame dither.
+
+use bytemuck::{Pod, Zeroable};
+use glam::{DVec3, Vec3};
+
+use crate::atmosphere::{Atmosphere, bind_group, texture_entry, uniform_entry};
+use crate::cloud_noise::{self, NOISE_SIZE};
+use crate::frame::{Targets, VIEW_WGSL};
+use crate::gpu::Gpu;
+use crate::renderer::HDR_FORMAT;
+
+const ATMOSPHERE: &str = include_str!("shaders/atmosphere.wgsl");
+const CLOUDS: &str = include_str!("shaders/clouds.wgsl");
+/// Full-size pixels across one march pixel.
+const MARCH_SCALE: u32 = 2;
+const STEPS: f32 = 48.0;
+/// Noise scales in metres, as in the shader; the drift wraps at each so it stays precise.
+const SHAPE_SCALE: f64 = 5200.0;
+const DETAIL_SCALE: f64 = 610.0;
+const COVERAGE_SCALE: f64 = 46_000.0;
+const SCALES: [f64; 3] = [SHAPE_SCALE, DETAIL_SCALE, COVERAGE_SCALE];
+
+/// Carries each noise scale's drift `dt` seconds further along `wind`, wrapped at its scale.
+fn advance(drift: &mut [DVec3; 3], wind: Vec3, dt: f32) {
+    let step = wind.as_dvec3() * f64::from(dt.clamp(0.0, 1.0));
+    for (drift, scale) in drift.iter_mut().zip(SCALES) {
+        *drift = (*drift + step).map(|c| c.rem_euclid(scale));
+    }
+}
+
+/// What the shader adds to an eye-relative point `p` to look up each noise scale. The march
+/// reads the field at the world point `eye + p` carried back by the wind's drift, so the layer
+/// stays put as the eye flies and its features move downwind. Formed and wrapped in f64: the eye
+/// is thousands of kilometres from the ECEF origin, more than f32 holds to a metre.
+fn noise_offsets(eye_ecef: DVec3, drift: &[DVec3; 3]) -> [Vec3; 3] {
+    std::array::from_fn(|i| (eye_ecef - drift[i]).map(|c| c.rem_euclid(SCALES[i])).as_vec3())
+}
+
+/// A cloud layer, in metres above the ellipsoid.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CloudLayer {
+    pub base_m: f32,
+    pub top_m: f32,
+    /// The ground under the eye: rays stop there.
+    pub ground_m: f32,
+    /// 0 clear to 1 overcast.
+    pub coverage: f32,
+    /// Distant cloud fades with it.
+    pub visibility_m: f32,
+    /// What the layer drifts with, m/s in ECEF axes.
+    pub wind_ecef: Vec3,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Uniform {
+    up: [f32; 4],
+    layer: [f32; 4],
+    shape_offset: [f32; 4],
+    detail_offset: [f32; 4],
+    cover_offset: [f32; 4],
+    march: [f32; 4],
+}
+
+pub(crate) struct Clouds {
+    pub layer: Option<CloudLayer>,
+    /// How far the wind has carried the layer so far, metres in ECEF axes, wrapped at each
+    /// noise scale.
+    drift: [DVec3; 3],
+    frame: u32,
+    uniform: wgpu::Buffer,
+    _noise: wgpu::Texture,
+    noise_view: wgpu::TextureView,
+    noise_sampler: wgpu::Sampler,
+    clamp_sampler: wgpu::Sampler,
+    march: wgpu::TextureView,
+    march_layout: wgpu::BindGroupLayout,
+    march_group: wgpu::BindGroup,
+    march_pipeline: wgpu::RenderPipeline,
+    composite_layout: wgpu::BindGroupLayout,
+    composite_group: wgpu::BindGroup,
+    composite_pipeline: wgpu::RenderPipeline,
+}
+
+impl Clouds {
+    pub fn new(gpu: &Gpu, targets: &Targets, view: &wgpu::Buffer, atmosphere: &Atmosphere) -> Self {
+        let device = &gpu.device;
+        let fragment = wgpu::ShaderStages::FRAGMENT;
+        let extent = wgpu::Extent3d {
+            width: NOISE_SIZE as u32,
+            height: NOISE_SIZE as u32,
+            depth_or_array_layers: NOISE_SIZE as u32,
+        };
+        let noise = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("cloud noise"),
+            size: extent,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D3,
+            format: wgpu::TextureFormat::Rg8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        gpu.queue.write_texture(
+            noise.as_image_copy(),
+            &cloud_noise::build(),
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(2 * NOISE_SIZE as u32),
+                rows_per_image: Some(NOISE_SIZE as u32),
+            },
+            extent,
+        );
+        let noise_view = noise.create_view(&wgpu::TextureViewDescriptor::default());
+        let noise_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("cloud noise"),
+            address_mode_u: wgpu::AddressMode::Repeat,
+            address_mode_v: wgpu::AddressMode::Repeat,
+            address_mode_w: wgpu::AddressMode::Repeat,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
+        let clamp_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("cloud clamp"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
+        let uniform = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("clouds"),
+            size: size_of::<Uniform>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let depth_entry = |binding| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: fragment,
+            ty: wgpu::BindingType::Texture {
+                sample_type: wgpu::TextureSampleType::Depth,
+                view_dimension: wgpu::TextureViewDimension::D2,
+                multisampled: false,
+            },
+            count: None,
+        };
+        let sampler_entry = |binding| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: fragment,
+            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+            count: None,
+        };
+        let march_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("cloud march"),
+            entries: &[
+                uniform_entry(0, fragment),
+                uniform_entry(1, fragment),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: fragment,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D3,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                sampler_entry(3),
+                depth_entry(4),
+                texture_entry(5, fragment),
+                sampler_entry(6),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 7,
+                    visibility: fragment,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: true },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+            ],
+        });
+        let composite_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("cloud composite"),
+            entries: &[
+                uniform_entry(0, fragment),
+                uniform_entry(1, fragment),
+                depth_entry(4),
+                texture_entry(8, fragment),
+                sampler_entry(9),
+            ],
+        });
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("clouds"),
+            source: wgpu::ShaderSource::Wgsl([ATMOSPHERE, VIEW_WGSL, CLOUDS].concat().into()),
+        });
+        let pipeline = |label, layout: &wgpu::BindGroupLayout, entry, blend| {
+            let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some(label),
+                bind_group_layouts: &[Some(layout)],
+                immediate_size: 0,
+            });
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some("vs_main"),
+                    compilation_options: Default::default(),
+                    buffers: &[],
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some(entry),
+                    compilation_options: Default::default(),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: HDR_FORMAT,
+                        blend,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                }),
+                primitive: wgpu::PrimitiveState::default(),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        // Premultiplied: the cloud's light plus what shows through it.
+        let over = wgpu::BlendState {
+            color: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::One,
+                dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+                operation: wgpu::BlendOperation::Add,
+            },
+            alpha: wgpu::BlendComponent::OVER,
+        };
+        let march_pipeline = pipeline("cloud march", &march_layout, "fs_march", None);
+        let composite_pipeline = pipeline("cloud composite", &composite_layout, "fs_composite", Some(over));
+        let march = march_target(gpu, targets);
+        let march_group = bind_group(
+            gpu,
+            &march_layout,
+            &march_resources(
+                view,
+                &uniform,
+                &noise_view,
+                &noise_sampler,
+                targets,
+                atmosphere,
+                &clamp_sampler,
+            ),
+        );
+        let composite_group =
+            composite(gpu, &composite_layout, view, &uniform, targets, &march, &clamp_sampler);
+        Self {
+            layer: None,
+            drift: [DVec3::ZERO; 3],
+            frame: 0,
+            uniform,
+            _noise: noise,
+            noise_view,
+            noise_sampler,
+            clamp_sampler,
+            march,
+            march_layout,
+            march_group,
+            march_pipeline,
+            composite_layout,
+            composite_group,
+            composite_pipeline,
+        }
+    }
+
+    pub fn resize(&mut self, gpu: &Gpu, targets: &Targets, view: &wgpu::Buffer, atmosphere: &Atmosphere) {
+        self.march = march_target(gpu, targets);
+        self.march_group = bind_group(
+            gpu,
+            &self.march_layout,
+            &march_resources(
+                view,
+                &self.uniform,
+                &self.noise_view,
+                &self.noise_sampler,
+                targets,
+                atmosphere,
+                &self.clamp_sampler,
+            ),
+        );
+        self.composite_group = composite(
+            gpu,
+            &self.composite_layout,
+            view,
+            &self.uniform,
+            targets,
+            &self.march,
+            &self.clamp_sampler,
+        );
+    }
+
+    /// Marches the layer and lays it over `targets.hdr`. `eye_ecef` is the eye, `up` its up in
+    /// ECEF axes and `height` its height above the ellipsoid, metres.
+    #[allow(clippy::too_many_arguments)]
+    pub fn run(
+        &mut self,
+        gpu: &Gpu,
+        encoder: &mut wgpu::CommandEncoder,
+        targets: &Targets,
+        eye_ecef: DVec3,
+        up: Vec3,
+        height: f64,
+        dt: f32,
+    ) {
+        let Some(layer) = self.layer else { return };
+        advance(&mut self.drift, layer.wind_ecef, dt);
+        let [shape, detail, cover] = noise_offsets(eye_ecef, &self.drift);
+        let uniform = Uniform {
+            up: up.extend(height as f32).to_array(),
+            layer: [
+                layer.base_m,
+                layer.top_m.max(layer.base_m + 1.0),
+                layer.ground_m,
+                layer.coverage.clamp(0.0, 1.0),
+            ],
+            shape_offset: shape.extend(layer.visibility_m.max(1.0)).to_array(),
+            detail_offset: detail.extend(self.frame as f32).to_array(),
+            cover_offset: cover.extend(STEPS).to_array(),
+            march: [MARCH_SCALE as f32, 0.0, 0.0, 0.0],
+        };
+        self.frame = (self.frame + 1) % 1024;
+        gpu.queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&uniform));
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("cloud march"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &self.march,
+                resolve_target: None,
+                depth_slice: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            ..Default::default()
+        });
+        pass.set_pipeline(&self.march_pipeline);
+        pass.set_bind_group(0, &self.march_group, &[]);
+        pass.draw(0..3, 0..1);
+        drop(pass);
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("cloud composite"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &targets.hdr,
+                resolve_target: None,
+                depth_slice: None,
+                ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store },
+            })],
+            ..Default::default()
+        });
+        pass.set_pipeline(&self.composite_pipeline);
+        pass.set_bind_group(0, &self.composite_group, &[]);
+        pass.draw(0..3, 0..1);
+    }
+}
+
+fn march_target(gpu: &Gpu, targets: &Targets) -> wgpu::TextureView {
+    gpu.device
+        .create_texture(&wgpu::TextureDescriptor {
+            label: Some("cloud march"),
+            size: wgpu::Extent3d {
+                width: targets.width.div_ceil(MARCH_SCALE),
+                height: targets.height.div_ceil(MARCH_SCALE),
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: HDR_FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        })
+        .create_view(&wgpu::TextureViewDescriptor::default())
+}
+
+fn march_resources<'a>(
+    view: &'a wgpu::Buffer,
+    uniform: &'a wgpu::Buffer,
+    noise: &'a wgpu::TextureView,
+    noise_sampler: &'a wgpu::Sampler,
+    targets: &'a Targets,
+    atmosphere: &'a Atmosphere,
+    clamp: &'a wgpu::Sampler,
+) -> [wgpu::BindingResource<'a>; 8] {
+    [
+        view.as_entire_binding(),
+        uniform.as_entire_binding(),
+        wgpu::BindingResource::TextureView(noise),
+        wgpu::BindingResource::Sampler(noise_sampler),
+        wgpu::BindingResource::TextureView(&targets.depth),
+        wgpu::BindingResource::TextureView(&atmosphere.transmittance),
+        wgpu::BindingResource::Sampler(clamp),
+        atmosphere.irradiance.as_entire_binding(),
+    ]
+}
+
+fn composite(
+    gpu: &Gpu,
+    layout: &wgpu::BindGroupLayout,
+    view: &wgpu::Buffer,
+    uniform: &wgpu::Buffer,
+    targets: &Targets,
+    march: &wgpu::TextureView,
+    clamp: &wgpu::Sampler,
+) -> wgpu::BindGroup {
+    gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("cloud composite"),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry { binding: 0, resource: view.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 1, resource: uniform.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::TextureView(&targets.depth) },
+            wgpu::BindGroupEntry { binding: 8, resource: wgpu::BindingResource::TextureView(march) },
+            wgpu::BindGroupEntry { binding: 9, resource: wgpu::BindingResource::Sampler(clamp) },
+        ],
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// How far apart two noise coordinates are, allowing for the wrap at `scale`.
+    fn wrapped(a: Vec3, b: Vec3, scale: f64) -> f64 {
+        let d = (a - b).as_dvec3().map(|c| c.rem_euclid(scale));
+        d.map(|c| c.min(scale - c)).length()
+    }
+
+    /// The noise coordinate the march reads for the world point `world`.
+    fn coordinate(eye: DVec3, drift: &[DVec3; 3], world: DVec3, i: usize) -> Vec3 {
+        (world - eye).as_vec3() + noise_offsets(eye, drift)[i]
+    }
+
+    #[test]
+    fn the_layer_stays_put_as_the_eye_flies() {
+        let eye = DVec3::new(-1_450_000.0, -4_270_000.0, 4_390_000.0);
+        let drift = [DVec3::new(130.0, -40.0, 9.0); 3];
+        let world = eye + DVec3::new(2_300.0, -800.0, 3_100.0);
+        for d in [DVec3::new(1_000.0, 0.0, 0.0), DVec3::new(-37.5, 610.0, 5_200.25), DVec3::splat(46_001.0)] {
+            for (i, scale) in SCALES.into_iter().enumerate() {
+                let before = coordinate(eye, &drift, world, i);
+                let after = coordinate(eye + d, &drift, world, i);
+                assert!(wrapped(before, after, scale) < 0.05, "scale {scale}, eye moved {d}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_wind_carries_cloud_downwind() {
+        let eye = DVec3::new(-1_450_000.0, -4_270_000.0, 4_390_000.0);
+        // Towards the east-north-east at 12 m/s, for 40 one-second frames.
+        let wind = Vec3::new(9.0, -6.0, 4.0);
+        let mut drift = [DVec3::ZERO; 3];
+        let start = drift;
+        for _ in 0..40 {
+            advance(&mut drift, wind, 1.0);
+        }
+        let feature = eye + DVec3::new(1_200.0, 300.0, 2_900.0);
+        let carried = feature + wind.as_dvec3() * 40.0;
+        for (i, scale) in SCALES.into_iter().enumerate() {
+            let then = coordinate(eye, &start, feature, i);
+            // The same piece of cloud is now downwind of where it was, and not upwind.
+            assert!(wrapped(then, coordinate(eye, &drift, carried, i), scale) < 0.05, "scale {scale}");
+            let upwind = feature - wind.as_dvec3() * 40.0;
+            assert!(wrapped(then, coordinate(eye, &drift, upwind, i), scale) > 100.0, "scale {scale}");
+        }
+    }
+
+    #[test]
+    fn offsets_stay_precise_far_from_the_ecef_origin() {
+        let drift = [DVec3::ZERO; 3];
+        let eye = DVec3::new(6_378_137.0, 0.0, 0.0);
+        let nudged = eye + DVec3::new(0.01, 0.0, 0.0);
+        for i in 0..3 {
+            let step = noise_offsets(nudged, &drift)[i] - noise_offsets(eye, &drift)[i];
+            assert!((step.x - 0.01).abs() < 0.005, "a centimetre moved the noise {}", step.x);
+        }
+    }
+}

@@ -5,10 +5,36 @@
 ## Frame
 
 1. **Atmosphere tables** (compute). Transmittance and multiple scattering are built once. The sky view, the 32×32×32 aerial perspective volume and the sky irradiance are rebuilt every frame from the view uniform (Hillaire 2020).
-2. **Aircraft shadow.** With a shadow focus set (`Renderer::set_shadow_focus`) and the sun above the horizon, every `GeometryPass::draw_shadow` runs into one 2048² orthographic depth map around the aircraft. It moves in whole texels, so its edges don't crawl.
+2. **Sun shadows.** Two kinds of depth map, both orthographic and moved in whole texels so their edges don't crawl:
+   - **Aircraft.** With a shadow focus set (`Renderer::set_shadow_focus`) and the sun above the horizon, every `GeometryPass::draw_shadow` runs with `ShadowTarget::Aircraft` into one 2048² map around the aircraft.
+   - **Terrain cascades.** Whenever the sun is up, three 2048² maps in one array cover the view to 1.5, 8 and 40 km of depth along the view axis (`shadow::cascade`). Each wraps its slice of the view in a sphere, so turning the head doesn't resize it. Each also reaches 30 km towards the sun for ridges outside the view. Passes run with `ShadowTarget::Terrain(index)`, and `FrameView::cascades` gives them each cascade's box to choose casters by.
+     - The resolve picks a cascade by the same depth (clip w), not radial distance. A point whose radius has passed a split while its depth hasn't would land off the farther map. A lifted point that still leaves its map falls through to the next cascade.
+     - Terrain casts what the camera draws, as drawn, so receivers and casters are the same meshes. Ground the camera doesn't draw, sunward or beside the view, casts from built nodes on current heights inside each cascade's box, at 32 shadow texels per grid cell. A missing node is built after everything the camera wants.
 3. **G-buffer.** Every `GeometryPass::draw` runs inside one render pass, with the view bound at group 0.
+   - **Ambient occlusion** (`occlusion.wgsl`, `Renderer::set_occlusion`; on in the window and the flight capture, off in other captures). Ground-truth ambient occlusion (Jimenez et al. 2016) from the depth and normal buffers at full size.
+     - Two slices through the view direction per pixel, each marched six steps both ways for its highest horizon within 1.5 m, at most 8% of the frame height. The visible arc is integrated in closed form.
+     - A 4×4 pattern rotates the slices from pixel to pixel, turning each frame only while the temporal pass is on to average it. A depth-aware 4×4 blur removes the pattern.
+     - The resolve multiplies it into the surface's baked occlusion, which scales sky light only.
 4. **Resolve** (`lighting.wgsl`). Lights each pixel with the sun (atmospheric transmittance and Earth shadow) and the sky (irradiance with ground bounce), adds what the surface emits itself, then applies aerial perspective to the sum. Draws the sky and sun disk where depth is clear.
-5. **Tone mapping.** AgX with a moderate look, to an sRGB target.
+5. **Clouds** (`clouds.wgsl`, `Renderer::set_clouds`). The web build's single cumulus layer, ported:
+   - A 1 500 m shell from the weather's base above the airport, on a sphere the Earth's size.
+   - Density comes from tiling Worley and value noise (64³, built at start-up), a field fixed in the world that the wind carries downwind. Each noise scale is looked up at the eye-relative point plus `(eye − drift) mod scale`, formed in f64 (`clouds::noise_offsets`).
+   - Five steps towards the sun give self-shadowing, with a two-lobe phase. Sky light is whitened for multiple scattering.
+   - It is marched at half size with 48 dithered steps, stopping at the nearest surface of each footprint. It is composited over the frame except in front of nearer surfaces.
+6. **Transparent surfaces** (`GeometryPass::draw_transparent`).
+   - They are drawn over the lit frame, premultiplied, against the opaque depth without writing it.
+   - Group 3 holds the forward light (`FORWARD_WGSL`): the sky's irradiance and the sunlight reaching the eye, both written by the atmosphere each frame.
+   - Glass is drawn only here. It never enters the G-buffer or casts a shadow. It reflects the sky by Schlick's Fresnel, glints where it mirrors the sun, and its tint dims what's behind it. Panes are blended farthest first, sorted each frame by the middle of their bounds, so overlapping panes look the same whatever order the asset lists them in. A blend primitive is regrouped at load into its connected pieces (triangles joined by shared vertex positions), each a contiguous index run, so a canopy authored as one primitive sorts window by window (`pass::panes`).
+   - A spinning propeller is drawn here as the disc it sweeps (`ModelController::set_propeller_blur`; the app blurs from 250 to 800 rpm).
+     - The disc is measured at load from the meshes under the `propeller` joint, built in that node's frame and given its own draw slot.
+     - Its coverage falls off as a blade's chord over the ring's circumference, with a pale ring where the painted tips pass.
+     - Once fully blurred, the blades themselves are not drawn and cast no shadow. Parts under the joint that stay within half the blade radius (the spinner and hub) are not blades: they are round about the axis and stay drawn, opaque.
+7. **Temporal anti-aliasing** (`taa.wgsl`, `Renderer::set_temporal`; on in the window, off in captures).
+   - Each frame's projection is shifted by one of eight Halton sub-pixel offsets.
+   - The resolve is blended, one part in ten, into the history reprojected along the motion of the nearest surface in each 3×3 block. The sky's reprojection comes from the camera's own rotation.
+   - The history is sampled Catmull-Rom and clipped to this frame's YCoCg neighbourhood, in an exposure-compressed space.
+   - A resize, a field-of-view change or a camera jump over 100 m starts the history again.
+8. **Tone mapping.** AgX with a moderate look, to an sRGB target.
 
 ## Coordinates
 
@@ -27,15 +53,17 @@
 | Units | Linear radiance; one unit is `NITS_PER_UNIT` = 128 000 cd/m². The sun's illuminance outside the atmosphere is the unit of irradiance |
 | Depth | `DEPTH_FORMAT`, `Depth32Float`, reversed Z with an infinite far plane: cleared to 0, compare `Greater` |
 | Group 0 | The view uniform. Declare it by prepending `VIEW_WGSL` and binding `var<uniform> view: View` at group 0, binding 0 |
-| Motion | `view.prev_view_proj` is already rebased to the current eye, so apply it to the same eye-relative position |
+| Motion | `view.prev_view_proj` is already rebased to the current eye, so apply it to the same eye-relative position. Both matrices carry their frame's jitter; write the plain difference and the temporal pass removes the jitter's change |
 
 Use `gbuffer_targets()` and `depth_state()` when building pipelines, and `Renderer::view_layout()` for group 0. `prepare` runs before the pass begins and is where uploads happen. `draw` must only record commands.
 
-A pass that casts the aircraft's shadow also implements `draw_shadow`.
+A pass that casts a sun shadow also implements `draw_shadow(pass, target)`.
 - It draws depth only into `SHADOW_FORMAT` with compare `LessEqual`, the same view layout at group 0 and the same eye-relative positions as `draw`. Only `view_proj` is the light's.
-- The model pass casts what it draws, so the view decides the casters. From the cockpit those are the cockpit and the exterior parts seen from it; from outside, the whole aircraft.
-- Terrain, buildings and the reference ground cast nothing yet; that waits for the terrain cascades.
-- The resolve dims only the direct sun by the map, with a 3×3 filtered compare after a 1.5-texel normal offset. Sky light is untouched.
+- The model pass casts into `ShadowTarget::Aircraft` only. It casts what it draws, so the view decides the casters. From the cockpit those are the cockpit and the exterior parts seen from it; from outside, the whole aircraft.
+- Terrain casts into the cascades only. It draws the nodes the camera selected, so ridges more than 30 km sunward of the view, or culled from it, cast nothing. Its skirts are left out, since a skirt standing above a coarser neighbour would cast a line of shadow along the seam.
+- Buildings and the reference ground cast nothing yet.
+- The resolve dims only the direct sun, by the darker of the two maps. Each map gets a 3×3 filtered compare after a 1.5-texel normal offset. The far cascade fades out over its last tenth. Sky light is untouched.
+- Slopes facing away from the sun are already dark, so the cascades show most where a ridge shades sunlit ground: a valley floor under a low sun seen from up-sun, or a lit slope across from a higher one.
 
 `ReferenceGround` (`ground.rs`) is the smallest complete example: the WGS84 ellipsoid tessellated around the eye. Streamed terrain replaces it in the window. The bench and smoke test keep it, because they must not depend on the network.
 
@@ -51,6 +79,9 @@ A pass that casts the aircraft's shadow also implements `draw_shadow`.
 - **Stale meshes.** A mesh records the elevation zoom of its node and of all eight neighbours, because edge normals sample the sides and corner samples reach the diagonals. When any of the nine changes, or the runway patches change with the airport, the mesh is marked stale and rebuilt the next time it is drawn, ahead of new nodes. An unbuilt child counts as hidden only if it would be hidden at any terrain height, because an ancestor's out-of-date heights would otherwise cull it and leave a hole.
 - `vectorfs --capture-terrain DIR` writes five 1600 × 900 shots around Jackson Hole once streaming settles. It needs the network.
 - `vectorfs --capture-flight DIR` flies the window's start, three miles out on final to Jackson Hole's runway 19 unless `--airport ICAO` and `--runway ID` name another, for 30 seconds offscreen. The same flags choose the window's start. It waits up to 45 seconds for the buildings, cuts the power 10 seconds after release, prints the flight readout every two seconds and saves a chase shot every ten. It then records the flight and replays the recording on the simulation thread. The run fails unless the replay ends in the live flight's exact state. Last, it saves two shots with the developer overlay open and four from the left seat: ahead, down at the panel with the throttle and its setting named beside the pointer, down at the pedestal, and out the left side. It needs the network.
+  - It flies at 20:00 UTC, early afternoon in the Mountain West.
+  - `--evening` moves that to 23:00 UTC, with the sun about 10° up in the south-west.
+  - `--night` moves it to 05:00 UTC, with the nav, beacon, strobe and landing lights on and the panel lit.
 
 ## Buildings
 
@@ -64,7 +95,7 @@ A pass that casts the aircraft's shadow also implements `draw_shadow`.
 F1 moves the camera to the left seat's design eye point, model `(0.02, 0.56, -0.27)` m, with a 50° vertical field of view. Dragging with the right button looks around, and F2 or C goes back to the chase camera (`crates/vfs-app/src/cockpit.rs`).
 
 - The cockpit model, `trainer180_cockpit.glb` from `assets-src`, is a second model pass, posed and articulated with the exterior and drawn only from inside. Its instrument faces sample the live `vfs-avionics` atlas, which is stepped and redrawn only while the cockpit is shown.
-- From inside, the exterior's own cabin parts and its fuselage skin are hidden (`ModelController::set_visibility`). The skin is double-sided with no openings at the side windows. Neither model's glass is drawn: the G-buffer has no transparency yet, so glass there would be opaque.
+- From inside, the exterior's own cabin parts, fuselage skin and glass are hidden (`ModelController::set_visibility`). The skin is double-sided with no openings at the side windows. The cockpit's own glass is drawn in the transparent pass, so the windshield shows the world through it.
 - The control under the pointer is named beside it by `vfs_ui::Tooltip`, picked with `InteractionMap::pick` on the posed cockpit, with the throttle, brakes and trim in percent, the flaps in degrees, and where the mixture, key, fuel selector, fuel shutoff and switches are set.
 - The flight controls work with the left button, as their `gesture` in the interaction map says. Moving up pushes the throttle and rudder pedals forward. Moving down lowers the flap lever into its 0, 10 and 30° gates, presses a toe brake, or rolls the trim wheel's top back for nose up. The yoke rolls with right and pulls with down. Held above or below where it was pressed, the yoke's trim switch runs the trim at its rate. Shift moves a drag a fifth as far. The mouse wheel steps the throttle and trim by their `step` (`fine_step` with Shift), and the flaps a gate at a time. The yoke, pedals and brakes spring back when let go; the throttle, trim and flaps stay (`vfs_input::Input::hold`).
 - The trainer flies with its Stage A systems (`trainer_with_systems`), and its engine, fuel and electrical controls work the same way:
@@ -89,8 +120,20 @@ F1 moves the camera to the left seat's design eye point, model `(0.02, 0.56, -0.
   - The radio, GPS, transponder and autopilot displays light themselves, from 25 % to 100 % of 350 cd/m² by the radio dimmer.
   - The annunciator strip emits at 900 cd/m² while its circuit has power.
   - A face emits the square of its own linear colour, so legends and lit lamps glow and the dials stay black.
-  - These are estimates set against the exposure floor (adaptation stops at −9 EV). Lamps light nothing around them yet; that waits for M6's local lights.
+  - These are estimates set against the exposure floor: adaptation stops at −13 EV, low enough for a night-adapted eye to read the backlit panel. Lamps light nothing around them yet; that waits for M6's local lights.
 - The sun's shadow from the aircraft darkens the cabin under the wing and roof, and the ground beneath. Sky light still reaches every surface equally, so a shaded cabin is lit by the whole sky.
+- The terrain's cascades put the aircraft in a mountain's shadow too, once the sun drops behind a ridge.
+
+## Runways
+
+`vfs-airport` draws every runway at the start airport on the physics surface. It is a port of the web build's `runwayScene.ts`, extended from the selected runway to all of them.
+- **One strip per runway.** The catalogue lists each runway once per end. Entries whose designators are reciprocal (`6L` and `06L` alike) and whose ends coincide within 100 m are one strip, drawn once (`geometry::strips`). Each end keeps its own designator and displaced threshold. An end the catalogue omits is the other reversed.
+- **Asphalt:** 2 cm over the terrain's own drape, with a depth bias so it stays in front at range.
+- **Paint:** FAA-style threshold stripes, touchdown-zone bars, aiming points, centreline and edge lines, and designators. The designators are block glyphs, 18 m long, not the FAA's numeral shapes.
+- **Edge lights:** every 60 m; amber on the last 600 m of the runway being flown. Thresholds are green. On the runway being flown, the far end is red and shows no green.
+- **The runway being flown** also gets 12 bars of approach lights with a sequenced flash, and a four-unit PAPI that turns red below its angles (3.5°, 3.17°, 2.83° and 2.5°). The angles are measured from each unit's local level, normal to the ellipsoid.
+- **Lights** are sprites in the transparent pass, at least 2 px across. A fixture smaller than its sprite keeps only its own light, so far lamps are faint by day and stand out at night.
+- The app lays the runways on the surface again every 2 s while tiles stream.
 
 ## Offline airport pavement
 

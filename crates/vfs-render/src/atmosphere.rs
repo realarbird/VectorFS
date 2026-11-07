@@ -19,7 +19,8 @@ pub struct Atmosphere {
     pub transmittance: wgpu::TextureView,
     pub sky_view: wgpu::TextureView,
     pub aerial: wgpu::TextureView,
-    /// The sky's irradiance on a level surface at the eye, one vec4.
+    /// Two vec4s: the sky's irradiance on a level surface at the eye, then the sunlight reaching
+    /// the eye. Shaders that need only the first bind it as one vec4.
     pub irradiance: wgpu::Buffer,
     sky_view_inputs: wgpu::BindGroup,
     sky_view_output: wgpu::BindGroup,
@@ -62,7 +63,7 @@ impl Atmosphere {
         let empty = texture(gpu, "empty lut", (1, 1), 1);
         let irradiance = gpu.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("sky irradiance"),
-            size: 16,
+            size: 32,
             usage: wgpu::BufferUsages::STORAGE,
             mapped_at_creation: false,
         });

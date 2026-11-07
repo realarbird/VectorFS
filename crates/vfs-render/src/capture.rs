@@ -77,6 +77,16 @@ impl Capture {
         (self.width, self.height)
     }
 
+    /// Renders one frame without reading it back and waits until the GPU has finished it: the
+    /// whole cost of a frame, CPU encoding and GPU work in series.
+    pub fn time_frame(&mut self, inputs: &FrameInputs) -> Result<std::time::Duration> {
+        let start = std::time::Instant::now();
+        let view = self.target.create_view(&wgpu::TextureViewDescriptor::default());
+        self.renderer.render(&self.gpu, &view, inputs);
+        self.gpu.device.poll(wgpu::PollType::wait_indefinitely()).context("GPU poll failed")?;
+        Ok(start.elapsed())
+    }
+
     pub fn frame(&mut self, inputs: &FrameInputs) -> Result<Vec<u8>> {
         let view = self.target.create_view(&wgpu::TextureViewDescriptor::default());
         self.renderer.render(&self.gpu, &view, inputs);

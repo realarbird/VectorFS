@@ -9,7 +9,8 @@
 @group(0) @binding(5) var sky_view_sampler: sampler;
 
 @group(1) @binding(0) var aerial_out: texture_storage_3d<rgba16float, write>;
-@group(1) @binding(1) var<storage, read_write> irradiance_out: vec4f;
+// [0]: the sky's irradiance on a level surface at the eye; [1]: sunlight reaching the eye.
+@group(1) @binding(1) var<storage, read_write> irradiance_out: array<vec4f, 2>;
 
 const AERIAL_STEPS: i32 = 32;
 const IRRADIANCE_ZENITH_STEPS: i32 = 16;
@@ -85,5 +86,10 @@ fn irradiance() {
             sum += radiance * weight;
         }
     }
-    irradiance_out = vec4f(sum, 1.0);
+    irradiance_out[0] = vec4f(sum, 1.0);
+    // Sunlight at the eye: through the air above it, or none once the planet is in the way.
+    let sun = normalize(view.sun_local.xyz);
+    let blocked = ray_sphere(vec3f(0.0, 0.0, height), sun, BOTTOM) > 0.0;
+    let through = textureSampleLevel(transmittance_lut, lut_sampler, transmittance_uv(height, sun.z), 0.0).rgb;
+    irradiance_out[1] = vec4f(select(through, vec3f(0.0), blocked) * view.sun_ecef.w, 1.0);
 }

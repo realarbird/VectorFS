@@ -35,7 +35,7 @@ pub fn path() -> Option<PathBuf> {
 }
 
 /// What of the exterior is drawn. From inside, its cabin parts would sit in the cockpit model, and
-/// its glass, which the G-buffer can only draw opaque, would hide the outside.
+/// its glass would tint the view a second time over the cockpit's own.
 pub fn exterior_visibility(from_cockpit: bool) -> Visibility {
     if from_cockpit {
         Visibility {
@@ -48,9 +48,10 @@ pub fn exterior_visibility(from_cockpit: bool) -> Visibility {
     }
 }
 
-/// What of the cockpit is drawn: all of it but its glass, and only from inside.
+/// What of the cockpit is drawn: all of it, glass included, and only from inside. Glass is drawn
+/// over the lit frame, so the windshield shows the world through it.
 pub fn cockpit_visibility(from_cockpit: bool) -> Visibility {
-    Visibility { drawn: from_cockpit, glass: false, ..Visibility::default() }
+    Visibility { drawn: from_cockpit, ..Visibility::default() }
 }
 
 /// Where the pilot looks, relative to the nose, in radians.
@@ -901,6 +902,6 @@ mod tests {
         assert!(inside.drawn && !inside.glass);
         assert!(inside.hidden_prefixes.iter().any(|p| "seat_front_left_back".starts_with(p.as_str())));
         assert!(!cockpit_visibility(false).drawn);
-        assert!(cockpit_visibility(true).drawn && !cockpit_visibility(true).glass);
+        assert!(cockpit_visibility(true).drawn && cockpit_visibility(true).glass);
     }
 }
