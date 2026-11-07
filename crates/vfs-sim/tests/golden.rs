@@ -25,7 +25,30 @@ fn read_rows(path: &Path) -> Vec<Value> {
     GzDecoder::new(data.as_slice()).read_to_string(&mut text).expect("valid gzip");
     text.lines().map(|line| serde_json::from_str(line).expect("JSON row")).collect()
 }
+
+/// Optional external diagnostics for before/after native compatibility checks. This never rewrites
+/// a frozen fixture or changes a comparison tolerance. Each row includes every legacy state bit.
+fn trace_legacy_bits(id: &str, state: &SimulationState) {
+    let Some(dir) = std::env::var_os("VFS_GOLDEN_BITS_OUT") else { return };
+    use sha2::{Digest, Sha256};
+    use std::fmt::Write as _;
+    use std::io::Write as _;
+    let dir = std::path::PathBuf::from(dir);
+    fs::create_dir_all(&dir).expect("legacy bit diagnostics directory");
+    let name = format!("{:x}.txt", Sha256::digest(id.as_bytes()));
+    let mut row = id.to_owned();
+    for word in pack(state).iter().map(|x| x.to_bits()).chain([
+        state.time.to_bits(), u64::from(state.rng), u64::from(state.contact_mode), u64::from(state.crashed),
+    ]) {
+        write!(&mut row, " {word:016x}").unwrap();
+    }
+    row.push('\n');
+    std::fs::OpenOptions::new().create(true).append(true).open(dir.join(name))
+        .expect("legacy bit diagnostics file").write_all(row.as_bytes()).expect("legacy bit diagnostics row");
+}
+
 fn state_close(id: &str, got: &SimulationState, want: &SimulationState, profile: &Value) {
+    trace_legacy_bits(id, got);
     let limit = |key: &str| profile[key].as_f64().expect("frozen tolerance");
     assert!(norm(sub(got.position, want.position)) <= limit("positionNorm"), "{id} position");
     assert!(norm(sub(got.velocity, want.velocity)) <= limit("velocityNorm"), "{id} velocity");

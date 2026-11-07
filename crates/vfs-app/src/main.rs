@@ -1080,3 +1080,23 @@ mod tests {
         assert_eq!(shell.input.poll(0.0, None).aileron, 0.0);
     }
 }
+
+#[cfg(test)]
+mod codex_review_regressions {
+    use super::*;
+    #[test]
+    fn camera_c_releases_the_grip_without_releasing_the_selected_trim() {
+        let mut shell=Shell { in_cockpit:true, ..Shell::default() };
+        let map=vfs_model::InteractionMap::trainer180();
+        let mut grip=Grip::take(&map.nodes["sw_yoke_trim_left"], &shell.input,(0.0,0.0)).unwrap();
+        grip.drag((0.0,20.0),900.0,false,&mut shell.input);
+        grip.tick(0.5,&mut shell.input);
+        let trim=shell.input.poll(0.0,None).trim;
+        assert!((trim-0.09).abs()<1e-12);
+        shell.grip=Some(grip);
+        shell.action(Action::Camera);
+        assert!(!shell.in_cockpit && shell.grip.is_none());
+        if let Some(grip)=&mut shell.grip { grip.tick(0.5,&mut shell.input); }
+        assert_eq!(shell.input.poll(0.0,None).trim,trim);
+    }
+}
