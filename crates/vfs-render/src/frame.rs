@@ -106,6 +106,19 @@ pub struct FrameView {
     pub viewport: (u32, u32),
     /// Vertical field of view in radians.
     pub fov_y: f32,
+    /// The terrain's sun shadow cascades, whenever the sun is up.
+    pub cascades: Option<CascadeViews>,
+}
+
+/// The terrain's sun shadow cascades for one frame, so a pass can choose what casts into each
+/// independently of what the camera sees.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CascadeViews {
+    /// Each cascade's light view-projection for eye-relative positions, nearest first. Its box
+    /// is x and y in -1 to 1 and depth in 0 to 1.
+    pub matrices: [Mat4; 3],
+    /// Each cascade's texel size, metres.
+    pub texels: [f32; 3],
 }
 
 impl FrameView {

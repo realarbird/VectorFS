@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use bytemuck::{Pod, Zeroable};
-use glam::{DVec3, Vec4};
+use glam::{DVec3, Mat4, Vec4};
 use vfs_render::{FrameView, GeometryPass, Gpu, VIEW_WGSL, depth_state, gbuffer_targets};
 use vfs_world::tiles::TileKey;
 use vfs_world::{SurfaceSnapshot, WorldTerrain};
@@ -37,6 +37,14 @@ const MESH_BUDGET: usize = 4000;
 const OCCLUDER_RADIUS: f64 = 6_356_752.0;
 /// Heights every terrain surface lies between, metres above the ellipsoid.
 const ANY_HEIGHT: (f64, f64) = (-500.0, 9000.0);
+/// Ground the camera doesn't draw casts at this many shadow texels per grid cell, coarser than the
+/// view's own detail: it is never a receiver, and its shadows reach the view from far off.
+const CASTER_SPLIT_TEXELS: f64 = 32.0;
+/// Coarser than this many times its split size, an unseen node would cast its own approximation
+/// of the ground over a large area, so it waits for its children instead.
+const CASTER_COARSEST: f64 = 4.0;
+/// Build priority of nodes only shadows want: behind everything the camera wants.
+const CASTER_PRIORITY: f64 = 0.5;
 
 /// What the terrain shares with whoever streams elevation: the published surface it reads, and
 /// the elevation tiles it would like next.
@@ -112,6 +120,10 @@ pub struct Terrain {
     /// Meshes built before deeper elevation arrived. They are rebuilt when next drawn.
     stale: HashSet<TileKey>,
     draws: Vec<DrawItem>,
+    /// Per terrain cascade, the nodes drawn into it and their uniform slots.
+    casters: [Vec<(TileKey, u32)>; 3],
+    /// Nodes the last frame's cascades wanted built, behind the camera's own.
+    caster_builds: Vec<TileKey>,
     surface_revision: Option<u64>,
     /// Runway patches the meshes were built with. Changing airport changes heights without
     /// changing any elevation tile, so every mesh is rebuilt.
@@ -237,6 +249,8 @@ impl Terrain {
             meshes: HashMap::new(),
             stale: HashSet::new(),
             draws: Vec::new(),
+            casters: Default::default(),
+            caster_builds: Vec::new(),
             surface_revision: None,
             patch_hash: String::new(),
             frame: 0,
@@ -307,6 +321,79 @@ impl Terrain {
         (centre, radius * margin)
     }
 
+    /// Chooses each cascade's casters for this frame, giving nodes the camera doesn't draw their own
+    /// uniform slots after the camera's, and queues the builds the cascades want for next frame.
+    fn select_casters(&mut self, view: &FrameView, camera: &[(TileKey, f64)], uniforms: &mut Vec<u8>) {
+        for list in &mut self.casters {
+            list.clear();
+        }
+        let Some(cascades) = view.cascades else { return };
+        let drawn: HashMap<TileKey, u32> =
+            camera.iter().enumerate().map(|(slot, (key, _))| (*key, slot as u32)).collect();
+        let mut ancestors = HashSet::new();
+        for key in drawn.keys() {
+            let mut key = *key;
+            while let Some(up) = parent(key) {
+                if !ancestors.insert(up) {
+                    break;
+                }
+                key = up;
+            }
+        }
+        let node = |key: TileKey| {
+            let current =
+                heights_current(self.meshes.get(&key).map(|m| &m.sources), self.stale.contains(&key));
+            let (centre, radius) =
+                if current { self.bounds(key) } else { Self::bounds_between(key, ANY_HEIGHT) };
+            CasterNode { current, centre, radius }
+        };
+        let selected: Vec<(Vec<TileKey>, Vec<TileKey>)> = (0..3)
+            .map(|i| {
+                let volume = CasterVolume {
+                    eye: view.eye_ecef,
+                    matrix: cascades.matrices[i],
+                    texel: f64::from(cascades.texels[i]),
+                };
+                select_casters(&volume, &drawn, &ancestors, &node)
+            })
+            .collect();
+        let mut extra: HashMap<TileKey, u32> = HashMap::new();
+        let mut dropped = 0;
+        for (i, (keys, wants)) in selected.into_iter().enumerate() {
+            for key in keys {
+                let slot = match (drawn.get(&key), extra.get(&key)) {
+                    (Some(slot), _) | (None, Some(slot)) => *slot,
+                    (None, None) => {
+                        let slot = uniforms.len() / DRAW_STRIDE as usize;
+                        let Some(mesh) = self.meshes.get(&key) else { continue };
+                        if slot >= MAX_DRAWS {
+                            dropped += 1;
+                            continue;
+                        }
+                        let uniform = DrawUniform {
+                            origin: (mesh.centre - view.eye_ecef).as_vec3().extend(0.0).to_array(),
+                            imagery: [1.0, 1.0, 0.0, 0.0],
+                        };
+                        uniforms.resize(uniforms.len() + DRAW_STRIDE as usize, 0);
+                        let at = slot * DRAW_STRIDE as usize;
+                        uniforms[at..at + size_of::<DrawUniform>()]
+                            .copy_from_slice(bytemuck::bytes_of(&uniform));
+                        extra.insert(key, slot as u32);
+                        slot as u32
+                    }
+                };
+                if let Some(mesh) = self.meshes.get_mut(&key) {
+                    mesh.last_used = self.frame;
+                }
+                self.casters[i].push((key, slot));
+            }
+            self.caster_builds.extend(wants);
+        }
+        if dropped > 0 {
+            log::warn!("terrain shadows dropped {dropped} casters beyond {MAX_DRAWS} draws");
+        }
+    }
+
     fn visible(&self, camera: &Camera, centre: DVec3, radius: f64) -> bool {
         let relative = (centre - camera.eye).as_vec3();
         if camera.planes.iter().any(|p| p.truncate().dot(relative) + p.w < -radius as f32) {
@@ -364,6 +451,105 @@ impl Terrain {
             out.builds.push((key, pixels));
         }
     }
+}
+
+/// What caster selection needs to know about a node.
+#[derive(Clone, Copy, Debug)]
+struct CasterNode {
+    /// Built on current heights, so it may cast.
+    current: bool,
+    centre: DVec3,
+    radius: f64,
+}
+
+/// One terrain cascade as a caster volume: its light view-projection for eye-relative positions
+/// (an orthographic box, x and y in -1 to 1 and depth 0 to 1) and its texel size.
+struct CasterVolume {
+    eye: DVec3,
+    matrix: Mat4,
+    texel: f64,
+}
+
+impl CasterVolume {
+    /// Whether a sphere touches the box. The map is affine, so a sphere's reach along each output
+    /// axis is its radius times that row's length.
+    fn touches(&self, centre: DVec3, radius: f64) -> bool {
+        let p = (centre - self.eye).as_vec3().extend(1.0);
+        let r = radius as f32;
+        let reach = |row: Vec4| r * row.truncate().length();
+        let (x, y, z) = (self.matrix.row(0), self.matrix.row(1), self.matrix.row(2));
+        (x.dot(p)).abs() <= 1.0 + reach(x)
+            && (y.dot(p)).abs() <= 1.0 + reach(y)
+            && z.dot(p) >= -reach(z)
+            && z.dot(p) <= 1.0 + reach(z)
+    }
+}
+
+/// The nodes to draw into one cascade, and nodes it wants built. Ground the camera draws casts as
+/// drawn, so a receiver and its caster are the same mesh and lit ground can't shadow itself.
+/// Ground it doesn't draw, sunward or beside the view, casts at the cascade's own detail from
+/// built nodes on current heights. Selection never depends on the camera's frustum.
+fn select_casters(
+    volume: &CasterVolume,
+    drawn: &HashMap<TileKey, u32>,
+    ancestors: &HashSet<TileKey>,
+    node: &dyn Fn(TileKey) -> CasterNode,
+) -> (Vec<TileKey>, Vec<TileKey>) {
+    fn visit(
+        key: TileKey,
+        volume: &CasterVolume,
+        drawn: &HashMap<TileKey, u32>,
+        ancestors: &HashSet<TileKey>,
+        node: &dyn Fn(TileKey) -> CasterNode,
+        out: &mut (Vec<TileKey>, Vec<TileKey>),
+    ) {
+        let here = node(key);
+        if !volume.touches(here.centre, here.radius) {
+            return;
+        }
+        if drawn.contains_key(&key) {
+            out.0.push(key);
+            return;
+        }
+        if ancestors.contains(&key) {
+            for child in children(key) {
+                visit(child, volume, drawn, ancestors, node, out);
+            }
+            return;
+        }
+        let texels = mesh::spacing(key) / volume.texel;
+        if key.z < MAX_ZOOM && texels > CASTER_SPLIT_TEXELS {
+            let kids = children(key);
+            let ready = kids.iter().all(|child| {
+                let c = node(*child);
+                c.current || !volume.touches(c.centre, c.radius)
+            });
+            if ready {
+                for child in kids {
+                    visit(child, volume, drawn, ancestors, node, out);
+                }
+                return;
+            }
+            out.1.extend(kids.into_iter().filter(|child| !node(*child).current));
+            if texels > CASTER_SPLIT_TEXELS * CASTER_COARSEST {
+                return;
+            }
+        }
+        if here.current {
+            out.0.push(key);
+        } else {
+            out.1.push(key);
+        }
+    }
+    let mut out = (Vec::new(), Vec::new());
+    for root in roots() {
+        visit(root, volume, drawn, ancestors, node, &mut out);
+    }
+    out
+}
+
+fn parent(key: TileKey) -> Option<TileKey> {
+    (key.z > ROOT_ZOOM).then(|| TileKey { z: key.z - 1, x: key.x / 2, y: key.y / 2 })
 }
 
 /// Whether a node may be culled on its own mesh's heights. Only while they are current: a mesh
@@ -436,6 +622,14 @@ impl GeometryPass for Terrain {
         visit.builds.sort_by(|a, b| b.1.total_cmp(&a.1));
         visit.builds.dedup_by_key(|b| b.0);
         work.extend_from_slice(&visit.builds);
+        // Then what last frame's cascades wanted, if the camera doesn't want it already.
+        let queued: HashSet<TileKey> = work.iter().map(|w| w.0).collect();
+        let mut caster_builds = std::mem::take(&mut self.caster_builds);
+        caster_builds.sort_unstable();
+        caster_builds.dedup();
+        let caster_work: Vec<(TileKey, f64)> =
+            caster_builds.iter().filter(|k| !queued.contains(k)).map(|k| (*k, CASTER_PRIORITY)).collect();
+        work.extend_from_slice(&caster_work);
         let started = Instant::now();
         let mut unbuilt = 0;
         for (key, _) in &work {
@@ -453,6 +647,10 @@ impl GeometryPass for Terrain {
             if let Some(missing) = self.imagery.missing(*key) {
                 imagery_wanted.push((missing, *pixels as f32));
             }
+        }
+        // Shadow-only nodes need heights but never imagery.
+        for (key, priority) in &caster_work {
+            elevation.push((mesh::elevation_key(*key), *priority as f32));
         }
         imagery_wanted.sort_by_key(|w| w.0);
         imagery_wanted.dedup_by(|a, b| {
@@ -488,6 +686,7 @@ impl GeometryPass for Terrain {
             uniforms[at..at + size_of::<DrawUniform>()].copy_from_slice(bytemuck::bytes_of(&uniform));
             self.draws.push(DrawItem { mesh: *key, imagery: best.map(|(source, _)| source) });
         }
+        self.select_casters(view, &visit.draws, &mut uniforms);
         if !uniforms.is_empty() {
             gpu.queue.write_buffer(&self.draw_buffer, 0, &uniforms);
         }
@@ -508,14 +707,13 @@ impl GeometryPass for Terrain {
     }
 
     fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>, target: vfs_render::ShadowTarget) {
-        if !matches!(target, vfs_render::ShadowTarget::Terrain(_)) {
-            return;
-        }
+        let vfs_render::ShadowTarget::Terrain(index) = target else { return };
+        let Some(casters) = self.casters.get(index as usize) else { return };
         pass.set_pipeline(&self.shadow_pipeline);
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
-        for (slot, item) in self.draws.iter().enumerate() {
-            let Some(mesh) = self.meshes.get(&item.mesh) else { continue };
-            pass.set_bind_group(1, &self.draw_group, &[(slot as u64 * DRAW_STRIDE) as u32]);
+        for (key, slot) in casters {
+            let Some(mesh) = self.meshes.get(key) else { continue };
+            pass.set_bind_group(1, &self.draw_group, &[(u64::from(*slot) * DRAW_STRIDE) as u32]);
             pass.set_bind_group(2, &self.imagery.neutral, &[]);
             pass.set_vertex_buffer(0, mesh.buffer.slice(..));
             // The grid alone: a skirt standing above a coarser neighbour would cast a line of
@@ -548,6 +746,76 @@ mod tests {
         let mut sources = [Some(Some(10)); 9];
         sources[4] = Some(centre);
         sources
+    }
+
+    /// Codex's witness on 21ecf3d: ground sunward of the view and outside the camera's frustum
+    /// shadows ground the camera sees. It must cast even though the camera never draws it, without
+    /// overlapping the drawn receiver, and ground off the cascade must not.
+    #[test]
+    fn unseen_sunward_ground_casts_into_the_cascades() {
+        use vfs_core::geodesy::{ned_basis, to_ecef};
+        use vfs_core::math::DEG;
+        let (lat, lon) = (43.6 * DEG, -110.74 * DEG);
+        let eye = DVec3::from(to_ecef(lat, lon, 2_300.0));
+        let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let up = -down;
+        // Looking north, a little down; the sun low in the south, behind the camera.
+        let forward = (north * 0.97 - up * 0.24).normalize().as_vec3();
+        let sun = (-north * 0.99 + up * 0.14).normalize().as_vec3();
+        let half_diagonal = ((30.0f32.to_radians()).tan() * (1.0f32 + (16.0f32 / 9.0).powi(2)).sqrt()).atan();
+        let point = |n: f64, e: f64| {
+            let p = eye + north * n + east * e;
+            let g = vfs_core::geodesy::from_ecef(p.to_array());
+            (g.lat, g.lon)
+        };
+        let tile = |(lat, lon): (f64, f64), z: u8| TileKey::at(lat, lon, z).unwrap();
+        let covers = |key: TileKey, at: (f64, f64)| tile(at, key.z) == key;
+        let receiver = tile(point(1_000.0, 0.0), 14);
+        let drawn = HashMap::from([(receiver, 0u32)]);
+        let mut ancestors = HashSet::new();
+        let mut key = receiver;
+        while let Some(up) = parent(key) {
+            ancestors.insert(up);
+            key = up;
+        }
+        // Everything is built on current heights, as after streaming settles.
+        let node = |key: TileKey| {
+            let (centre, radius) = Terrain::bounds_between(key, (1_900.0, 2_150.0));
+            CasterNode { current: true, centre, radius }
+        };
+        let sunward = point(-3_000.0, 0.0);
+        let beside = point(1_000.0, -60_000.0);
+        for (i, far) in vfs_render::CASCADE_SPLITS.iter().enumerate() {
+            let near = if i == 0 { 0.5 } else { vfs_render::CASCADE_SPLITS[i - 1] };
+            let (matrix, texel) = vfs_render::cascade(eye, forward, sun, near, *far, half_diagonal);
+            let volume = CasterVolume { eye, matrix, texel: f64::from(texel) };
+            let (casters, wants) = select_casters(&volume, &drawn, &ancestors, &node);
+            assert!(wants.is_empty(), "cascade {i}: everything is built");
+            assert!(casters.len() < 600, "cascade {i}: {} casters", casters.len());
+            if i == 0 {
+                assert!(casters.contains(&receiver), "the drawn receiver casts as drawn");
+            }
+            assert!(
+                casters.iter().any(|k| covers(*k, sunward)),
+                "cascade {i}: nothing casts from the sunward ground"
+            );
+            assert!(!casters.iter().any(|k| covers(*k, beside)), "cascade {i}: ground 60 km west casts");
+            // No caster overlaps the receiver unless it is the receiver.
+            for k in &casters {
+                let overlaps = vfs_world::stream::ancestor(receiver, k.z.min(receiver.z))
+                    == vfs_world::stream::ancestor(*k, k.z.min(receiver.z));
+                assert!(!overlaps || *k == receiver, "cascade {i}: {} overlaps the receiver", k.name());
+            }
+        }
+        // Unbuilt sunward ground is asked for rather than cast from far coarser ancestors.
+        let unbuilt = |key: TileKey| CasterNode { current: key.z <= 6, ..node(key) };
+        let (matrix, texel) =
+            vfs_render::cascade(eye, forward, sun, 0.5, vfs_render::CASCADE_SPLITS[0], half_diagonal);
+        let volume = CasterVolume { eye, matrix, texel: f64::from(texel) };
+        let (casters, wants) = select_casters(&volume, &drawn, &ancestors, &unbuilt);
+        assert!(!wants.is_empty());
+        assert!(casters.iter().all(|k| *k == receiver
+            || mesh::spacing(*k) / f64::from(texel) <= CASTER_SPLIT_TEXELS * CASTER_COARSEST));
     }
 
     #[test]

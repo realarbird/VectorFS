@@ -841,6 +841,7 @@ mod tests {
             frame: 1,
             viewport: (1280, 720),
             fov_y: 45.0f32.to_radians(),
+            cascades: None,
         };
         pass.prepare(&gpu, &view);
 

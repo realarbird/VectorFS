@@ -295,4 +295,65 @@ mod tests {
             }
         }
     }
+
+    /// Every receiver in view lands on the map of the cascade the resolve picks for it, the way
+    /// `terrain_visibility` in lighting.wgsl picks: by depth along the view axis (clip w), lifted a
+    /// texel and a half off its surface. Picking by radial distance instead misses near each split
+    /// in narrower views, where a point's radius has passed the split while its depth is still
+    /// inside the nearer slice, off the farther cascade's map.
+    #[test]
+    fn the_cascade_picked_by_view_depth_always_holds_the_receiver() {
+        use glam::camera::rh::{proj::directx::perspective_infinite_reverse, view::look_to_mat4};
+        let eye = focus().center_ecef;
+        let sun = Vec3::new(0.3, -0.5, 0.25).normalize();
+        let forward = Vec3::new(0.6, 0.8, -0.1).normalize();
+        let up_hint = Vec3::Z;
+        let right = forward.cross(up_hint).normalize();
+        let up = right.cross(forward);
+        let pick = |metric: f32| CASCADE_SPLITS.iter().position(|split| metric < *split);
+        let (mut receivers, mut radial_misses) = (0, 0);
+        for (fov_degrees, aspect) in [(60.0f32, 16.0 / 9.0f32), (45.0, 1.0), (30.0, 2.0), (25.0, 16.0 / 9.0)]
+        {
+            let fov_y = fov_degrees.to_radians();
+            let half_diagonal = ((fov_y * 0.5).tan() * (1.0 + aspect * aspect).sqrt()).atan();
+            let view_proj =
+                perspective_infinite_reverse(fov_y, aspect, 0.5) * look_to_mat4(Vec3::ZERO, forward, up);
+            let fitted: [(Mat4, f32); 3] = std::array::from_fn(|i| {
+                let near = if i == 0 { 0.5 } else { CASCADE_SPLITS[i - 1] };
+                cascade(eye, forward, sun, near, CASCADE_SPLITS[i], half_diagonal)
+            });
+            let on_map = |index: usize, world: Vec3| {
+                let lifted = world + up_hint * (1.5 * fitted[index].1);
+                let ndc = fitted[index].0.project_point3(lifted);
+                ndc.x.abs() < 1.0 && ndc.y.abs() < 1.0 && ndc.z > 0.0 && ndc.z < 1.0
+            };
+            for split in &CASCADE_SPLITS[..2] {
+                // Depths either side of each split, and directions across the whole screen.
+                for depth in [0.8, 0.88, 0.94, 0.97, 0.995, 1.005, 1.03].map(|f| split * f) {
+                    for sx in [-0.99f32, -0.6, 0.0, 0.6, 0.99] {
+                        for sy in [-0.99f32, -0.5, 0.0, 0.5, 0.99] {
+                            let tan_y = (fov_y * 0.5).tan();
+                            let world = (forward + right * (sx * tan_y * aspect) + up * (sy * tan_y)) * depth;
+                            let clip = view_proj * world.extend(1.0);
+                            assert!((clip.w - depth).abs() < 0.01 * depth, "clip w is the view depth");
+                            receivers += 1;
+                            let index = pick(clip.w).expect("inside the last split");
+                            assert!(
+                                on_map(index, world),
+                                "{fov_degrees} deg: depth {depth} at ({sx}, {sy}) is off cascade {index}"
+                            );
+                            if let Some(radial) = pick(world.length())
+                                && !on_map(radial, world)
+                            {
+                                radial_misses += 1;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(receivers > 1_000);
+        assert!(radial_misses > 0, "the radial counterfactual should miss near the splits");
+        eprintln!("{receivers} receivers held; radial selection would have missed {radial_misses}");
+    }
 }

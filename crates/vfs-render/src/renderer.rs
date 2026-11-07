@@ -10,7 +10,7 @@ use crate::atmosphere::{
     uniform_entry,
 };
 use crate::clouds::{CloudLayer, Clouds};
-use crate::frame::{FrameView, GeometryPass, OverlayPass, Targets, VIEW_WGSL, ViewUniform};
+use crate::frame::{CascadeViews, FrameView, GeometryPass, OverlayPass, Targets, VIEW_WGSL, ViewUniform};
 use crate::gpu::Gpu;
 use crate::post::{Exposure, Post};
 use crate::shadow::{AircraftShadow, CASCADE_SPLITS, CascadeShadow, ShadowFocus, ShadowTarget, cascade};
@@ -419,6 +419,7 @@ impl Renderer {
             frame: self.frame,
             viewport: (self.targets.width, self.targets.height),
             fov_y: inputs.fov_y,
+            cascades: fitted.map(|c| CascadeViews { matrices: c.map(|(m, _)| m), texels: c.map(|(_, t)| t) }),
         };
         for pass in &mut self.passes {
             pass.prepare(gpu, &frame_view);
