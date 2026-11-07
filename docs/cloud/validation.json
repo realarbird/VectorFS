@@ -5,14 +5,14 @@
     "scripts/agent_bus.py": "362aa41bccce5d8cf9b658c6e3b99e304b8e8b6a8f2b67962b81db9244cfcc70",
     "scripts/env.sh": "7f0f2d8d8c0e6607ce3bd1a9f82731c52956816bdcfef5c107ad051775f110b0",
     "scripts/cloud/bootstrap.sh": "2e36cd0e0c9223b0b2773e720b7fac2dbae7d19fdcc02b6fabde7ede7a510370",
-    "scripts/cloud/restore.py": "2769982c43995068e235e2dd92347321c9e2528eb638f29216f7394a7c3e4619",
+    "scripts/cloud/restore.py": "8bb9fb902d09a17fe1fa263cc47746166cb006f6947d013225de45a78813cc28",
     "scripts/cloud/tests/test_agent_bus.py": "8982f46161b138a8345fa09abfd1db1a62631cb16ed2a17cd6b8b0e8f79be880",
-    "scripts/cloud/tests/test_restore_and_env.py": "eb1c14a506205f70de9ce9257398e1d46e44141bfbc2f1bc04422a84f21b0988",
+    "scripts/cloud/tests/test_restore_and_env.py": "f5f7a14f8be80776c10d20a8ea9ce554fc2f646305d321a57f390beaa37e72fd",
     "rust-toolchain.toml": "f715f440167e20fd8ea9afa0498c3d1ab80174cfcb8cbc895f106a34d907a1e1",
     ".devcontainer/devcontainer.json": "a66f8d4eeaf29644ba2d1feda195d966434ad053f7dd577ef3f22256f39d111b"
   },
   "helper_tests": {
-    "passed": 13,
+    "passed": 14,
     "failed": 0,
     "log": "handoffs/cloud-helper-tests.txt"
   },
@@ -34,5 +34,19 @@
   "native_physics_changes": "NONE; last lane/codex a678796 full verify358/0/1 remains separately pinned",
   "linux_devcontainer_build": "NOT RUN: Docker is not installed on this Mac",
   "cloud_gpu_and_windows_execution": "NOT RUN; no new claim",
-  "archive_remote_download": "pending publication and checksum/restore check"
+  "archive_remote_download": {
+    "assets": "PASS: private release downloaded and86file hashes verified; hardened same-filesystem no-replace publication also restored86real files locally",
+    "other_archives": "uploading; server digests to be checked"
+  },
+  "fresh_github_clone": {
+    "helper_tests_passed": 13,
+    "helper_tests_failed": 0,
+    "shared_inbox_read": "PASS"
+  },
+  "github_actions": {
+    "run": "https://github.com/realarbird/VectorFS/actions/runs/42344204000",
+    "state": "NOT STARTED: account billing/spending limit restriction",
+    "test_steps_started": 0
+  },
+  "concurrent_restore_preserves_new_file": "PASS; regression creates a conflicting file after preflight"
 }

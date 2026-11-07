@@ -10,6 +10,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 SPEC = importlib.util.spec_from_file_location("cloud_restore", ROOT / "scripts/cloud/restore.py")
@@ -64,6 +65,16 @@ class RestoreTests(unittest.TestCase):
         target.unlink(); folder.rmdir(); outside = self.root / "outside"; outside.mkdir(); folder.symlink_to(outside)
         with self.assertRaises(ValueError): restore.restore(self.archive, digest, self.destination, "assets")
         self.assertEqual(list(outside.iterdir()), [])
+
+    def test_file_created_after_preflight_is_not_overwritten(self):
+        digest = self.make_archive(); original = os.link
+        def raced_link(source, destination):
+            Path(destination).write_bytes(b"concurrent cloud edit")
+            original(source, destination)
+        with mock.patch.object(restore.os, "link", side_effect=raced_link):
+            with self.assertRaises(FileExistsError):
+                restore.restore(self.archive, digest, self.destination, "assets")
+        self.assertEqual((self.destination / "assets-out/model.glb").read_bytes(), b"concurrent cloud edit")
 
 
 class EnvironmentTests(unittest.TestCase):

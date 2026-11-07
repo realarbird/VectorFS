@@ -25,7 +25,8 @@ def restore(archive, expected_sha, destination, label):
         raise ValueError(f"Checksum mismatch for {archive.name}; nothing restored")
     destination = Path(destination).resolve()
     destination.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="vectorfs-restore-", dir=destination.parent) as temp:
+    # Stage inside the destination filesystem, including when it is a mount root.
+    with tempfile.TemporaryDirectory(prefix=".vectorfs-restore-", dir=destination) as temp:
         stage = Path(temp)
         with tarfile.open(archive, "r:gz") as tar:
             members = tar.getmembers()
@@ -72,7 +73,9 @@ def restore(archive, expected_sha, destination, label):
             for source in files:
                 target = destination / source.relative_to(stage)
                 target.parent.mkdir(parents=True, exist_ok=True)
-                if not target.exists(): os.replace(source, target)
+                # Atomic no-replace publication. A file created after preflight
+                # must never be overwritten, even by a concurrent restoration.
+                if not target.exists(): os.link(source, target)
     return len(records)
 
 

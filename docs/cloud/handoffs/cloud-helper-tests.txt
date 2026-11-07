@@ -8,11 +8,12 @@ test_status_survives_new_client_and_waiting_review_is_explicit (test_agent_bus.A
 test_unknown_protocol_and_malformed_lock_fail_closed (test_agent_bus.AgentBusTests.test_unknown_protocol_and_malformed_lock_fail_closed) ... ok
 test_bash_and_zsh_support_relocated_clone_and_explicit_paths (test_restore_and_env.EnvironmentTests.test_bash_and_zsh_support_relocated_clone_and_explicit_paths) ... ok
 test_changed_file_and_symlink_parent_are_preserved (test_restore_and_env.RestoreTests.test_changed_file_and_symlink_parent_are_preserved) ... ok
+test_file_created_after_preflight_is_not_overwritten (test_restore_and_env.RestoreTests.test_file_created_after_preflight_is_not_overwritten) ... ok
 test_traversal_and_symlink_members_are_rejected (test_restore_and_env.RestoreTests.test_traversal_and_symlink_members_are_rejected) ... ok
 test_verified_restore_is_idempotent (test_restore_and_env.RestoreTests.test_verified_restore_is_idempotent) ... ok
 test_wrong_archive_or_file_hash_publishes_no_model (test_restore_and_env.RestoreTests.test_wrong_archive_or_file_hash_publishes_no_model) ... ok
 
 ----------------------------------------------------------------------
-Ran 13 tests in 3.504s
+Ran 14 tests in 3.404s
 
 OK
