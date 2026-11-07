@@ -138,7 +138,6 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|p| p.into_inner())
 }
 
-/// Today at 20:00 UTC, early afternoon in the mountain west, in milliseconds since 1970.
 /// Today at 05:00 UTC: late evening in the Mountain West, well after dark.
 pub fn night_utc() -> f64 {
     afternoon_utc() - 15.0 * 3_600_000.0
@@ -267,7 +266,7 @@ impl Flight {
 
     /// Holds the simulation still, or lets it run.
     pub fn set_held(&self, held: bool) {
-        self.shared.held.store(held, Ordering::Relaxed);
+        self.shared.held.store(held, Ordering::Release);
     }
 
     /// Lets a flight held for terrain go, recording from here on.
@@ -277,7 +276,7 @@ impl Flight {
     }
 
     pub fn held(&self) -> bool {
-        self.shared.held.load(Ordering::Relaxed)
+        self.shared.held.load(Ordering::Acquire)
     }
 
     /// Why the simulation thread stopped, if it did.
@@ -319,13 +318,14 @@ fn apply(
     *lock(&shared.notice) = refused.map(|error| error.to_string());
 }
 
-/// Plays one recorded tick, holding the flight once the recording ends or turns out invalid.
+/// Plays one recorded tick. Returns the snapshot and whether the replay is over: once the
+/// recording ends or turns out invalid, the caller holds the flight after publishing it.
 fn play(
     engine: &mut SimulationEngine,
     replay: &mut Option<ReplaySession>,
     shared: &Shared,
-) -> Result<SimulationSnapshot> {
-    let Some(session) = replay else { return Ok(engine.snapshot()?) };
+) -> Result<(SimulationSnapshot, bool)> {
+    let Some(session) = replay else { return Ok((engine.snapshot()?, false)) };
     let progress = session.advance(engine, 1);
     let (notice, finished) = match &progress {
         Ok(ReplayProgress::Advanced { tick, .. }) => (format!("Replaying tick {tick}"), false),
@@ -338,10 +338,9 @@ fn play(
     *lock(&shared.notice) = Some(notice);
     if finished {
         *replay = None;
-        shared.held.store(true, Ordering::Relaxed);
         *lock(&shared.takeover) = Some(engine.controls);
     }
-    Ok(engine.snapshot()?)
+    Ok((engine.snapshot()?, finished))
 }
 
 /// Steps in real time until told to stop. Resumes by itself once missing terrain arrives.
@@ -382,9 +381,9 @@ fn fly(
             if frozen {
                 continue;
             }
-            let snapshot = if shared.held.load(Ordering::Relaxed) {
+            let (snapshot, finished) = if shared.held.load(Ordering::Acquire) {
                 engine.paused = true;
-                engine.step()?
+                (engine.step()?, false)
             } else if replay.is_some() {
                 play(&mut engine, &mut replay, shared)?
             } else {
@@ -394,9 +393,14 @@ fn fly(
                     engine.paused = waiting && !surface.ready(at.lat, at.lon);
                 }
                 engine.set_controls(*lock(&shared.controls))?;
-                engine.step()?
+                (engine.step()?, false)
             };
             *lock(&shared.latest) = Some(snapshot);
+            // Held only once the replay's last state is published: a reader that sees the hold
+            // reads that state, never the tick before it.
+            if finished {
+                shared.held.store(true, Ordering::Release);
+            }
         }
         if ticks == MAX_CATCH_UP {
             next = Instant::now() + tick;
@@ -605,5 +609,55 @@ mod tests {
         flight.set_held(true);
         let ticks = flight.replays_exactly().expect("the whole flight replays");
         assert!(ticks >= 60, "{ticks} ticks recorded");
+    }
+
+    #[test]
+    fn replay_completion_is_not_advertised_before_its_snapshot_is_published() {
+        // This is the scheduling point after play() returns and before fly() can publish it.
+        // A reader may run here. Terrain is immutable; no sleeps or streaming are involved.
+        let surface = Arc::new(level(2000.0));
+        let environment = EnvironmentSnapshot {
+            terrain: surface,
+            weather: Weather::default(),
+            utc: UTC,
+            turbulence_seed: TURBULENCE_SEED,
+        };
+        let start = InitialCondition {
+            lat: LAT,
+            lon: LON,
+            altitude_msl: 2600.0,
+            airspeed: 85.0 * KNOT,
+            ..InitialCondition::default()
+        };
+        let mut engine = SimulationEngine::new_with_systems(
+            environment,
+            &start,
+            trainer_with_systems(),
+            SystemsInitialCondition::Running,
+        )
+        .expect("engine");
+        engine.paused = false;
+        engine.step().expect("one live tick");
+        let final_bits = vfs_sim::dynamics::pack(&engine.state).map(f64::to_bits);
+        let recording = engine.recording().expect("recording");
+        assert_eq!(recording.header.ticks, 1);
+        let mut replay = Some(engine.begin_replay(recording).expect("replay"));
+        let shared = Shared::default();
+        *lock(&shared.latest) = Some(engine.snapshot().expect("initial snapshot"));
+        let initial_bits =
+            vfs_sim::dynamics::pack(&lock(&shared.latest).as_ref().unwrap().state).map(f64::to_bits);
+        assert_ne!(initial_bits, final_bits, "one tick changes the physical state");
+
+        // Ignore the return shape, so this works before/after play() gains a finished result.
+        let _completed = play(&mut engine, &mut replay, &shared).expect("final replay tick");
+        assert_eq!(vfs_sim::dynamics::pack(&engine.state).map(f64::to_bits), final_bits);
+        // A false flag keeps the reader waiting; a true flag must make the final data visible.
+        if shared.held.load(Ordering::Acquire) {
+            assert_eq!(
+                vfs_sim::dynamics::pack(&lock(&shared.latest).as_ref().unwrap().state).map(f64::to_bits),
+                final_bits,
+                "replays_exactly can observe held=true and compare tick N-1 before fly publishes tick N"
+            );
+        }
     }
 }
