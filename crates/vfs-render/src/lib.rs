@@ -21,7 +21,7 @@ pub use frame::{
     forward_layout, gbuffer_targets, transparent_depth_state, transparent_target,
 };
 pub use glam;
-pub use gpu::{Gpu, Presenter, smoke_test};
+pub use gpu::{Gpu, NoAdapter, Presenter, smoke_test};
 pub use ground::ReferenceGround;
 pub use post::Exposure;
 pub use renderer::{FrameInputs, HDR_FORMAT, Renderer};

@@ -26,9 +26,10 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo xtask verify
-      # Windows runners have no GPU, so this exercises the software adapter (WARP) end to end.
+      # Required on both: GPU tests skip where no Vulkan, Metal or DX12 adapter exists, so this is
+      # the gate that one does and that a device opens and renders. Windows runners have no GPU, so
+      # there it exercises the software adapter (WARP) end to end; macOS uses Metal.
       - name: Offscreen GPU smoke test
-        if: runner.os == 'Windows'
         run: cargo run --locked -p vfs-app -- --smoke
   web:
     runs-on: ubuntu-latest

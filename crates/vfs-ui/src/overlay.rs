@@ -657,6 +657,8 @@ pub fn capture_ui_screen_png(
 mod tests {
     use std::path::PathBuf;
 
+    use vfs_render::NoAdapter;
+
     use super::*;
 
     #[test]
@@ -722,11 +724,12 @@ mod tests {
         let capture = match Capture::new(16, 16) {
             Ok(capture) => capture,
             // The renderer runs on Vulkan, Metal or DX12 only (`Gpu::instance`). A machine without
-            // any skips the capture, as the other GPU tests do; the CPU tests still run.
-            Err(error) => {
+            // any adapter skips the capture; the CPU tests still run. Any other setup failure fails.
+            Err(error) if NoAdapter::caused(&error) => {
                 eprintln!("Skipping only Vello GPU capture: {error:#}");
                 return Ok(false);
             }
+            Err(error) => return Err(error),
         };
         if capture.gpu().is_software_adapter() {
             eprintln!(
