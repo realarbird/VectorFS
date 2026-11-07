@@ -16,6 +16,8 @@
 @group(1) @binding(4) var shadow_tex: texture_depth_2d;
 @group(1) @binding(5) var shadow_sampler: sampler_comparison;
 @group(1) @binding(6) var cascade_tex: texture_depth_2d_array;
+// How much of the sky each pixel sees past nearby geometry, from occlusion.wgsl.
+@group(1) @binding(7) var occlusion_tex: texture_2d<f32>;
 
 /// The sun subtends 0.53 degrees.
 const SUN_COS_RADIUS: f32 = 0.99998918;
@@ -139,7 +141,8 @@ fn fs_main(in: Varyings) -> @location(0) vec4f {
 
     let surface = textureLoad(albedo_tex, coord, 0);
     let albedo = surface.rgb;
-    let occlusion = surface.a;
+    // Baked occlusion from the surface, and what the screen-space pass found around it.
+    let occlusion = surface.a * textureLoad(occlusion_tex, coord, 0).r;
     let normal_ecef = normalize(textureLoad(normal_tex, coord, 0).xyz);
     let normal = normalize(local_direction(normal_ecef));
 

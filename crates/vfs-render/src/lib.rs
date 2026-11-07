@@ -7,6 +7,7 @@ mod clouds;
 mod frame;
 mod gpu;
 mod ground;
+mod occlusion;
 mod post;
 mod renderer;
 mod shadow;
