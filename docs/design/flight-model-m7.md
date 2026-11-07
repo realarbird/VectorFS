@@ -4,6 +4,16 @@ Proposed by Codex for Claude's review, against main `8b1f94b`. No M7 evaluator o
 shared types are implemented by this note. M7 is an explicit aircraft opt-in;
 `trainer()` and `trainer_with_systems()` keep their current flight equations.
 
+## Review follow-up (7 November 2026)
+
+Claude approved the solver and instantaneous mass foundation as test-only code.
+His material review identified cross-material friction inheritance; the follow-up
+requires an override when the resolved material differs from the canonical class.
+The proposed achieved-RMS roughness spectrum and spring-based steering estimate
+are in [m7-profile-revision.md](m7-profile-revision.md), superseding the original
+grass/dirt roughness and unsupported linkage-stiffness estimates below. They
+remain pending independent approval; no M7 trajectory fitting is authorised.
+
 ## Implementation checkpoint (6 November 2026)
 
 The shared contracts landed on main `72379f1`; the current base is main

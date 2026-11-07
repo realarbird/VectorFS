@@ -1,0 +1,80 @@
+# M7 ground profile revision for independent review
+
+These are original engineering estimates for the authored Trainer 180, not
+manufacturer measurements. They are proposed before any M7 trajectory run;
+production admission remains refused. The analytic solver gates keep roughness
+off. No frozen gate, legacy coefficient or fixture changes.
+
+## Material selection
+
+The canonical friction coefficient belongs to its canonical material class.
+An explicit contact material may inherit it only when both classes agree.
+Otherwise its profile must provide a static-friction override or resolution
+returns `SimError::InvalidInput("cross-material friction requires an override")`.
+This applies to asphalt, grass and water as well as concrete/dirt. The proposal
+keeps asphalt/grass/water overrides absent, preserving their exact canonical
+values (including analytic asphalt 0.80); a cross-material query for those
+profiles therefore fails until the author supplies a coefficient. Concrete and
+dirt retain their approved overrides. The tests also cover explicit overrides
+of 0.78/0.80/0.42/0.50/0.08 across all canonical surface classes.
+
+## Achieved roughness RMS
+
+Keep the 0.35–2 m band, three-sigma height cap and 0.04 grade cap. Revise grass
+from 0.008 to **0.003 m** achieved height RMS, and dirt from 0.012 to **0.0035 m**.
+Asphalt remains 0.0015 m and concrete 0.002 m. These describe unresolved fine
+texture under the fixed grade cap; they do not represent ruts or macro terrain.
+
+`tools/m7-profile/roughness.py` is the executable, review-only field proposal.
+On each axis its integer modes are 8, 13, 23 and 41 over a 16 m period; their
+wavelengths are 2, 1.231, 0.696 and 0.390 m. Amplitudes are proportional to
+wave number^-2 (power^-4). Eight SHA-256-derived phases come from the documented
+seed. This finite, sparse, axis-symmetric spectrum is deliberately redder than
+an ISO 8608-shaped spectrum; it is not claimed to be isotropic, Gaussian or
+measured pavement. It is an estimated starting spectrum requiring approval.
+
+For RMS `h`, let `w_i=(8/n_i)^2`, `A_i=h*w_i/sqrt(sum(w_i^2))`,
+`k_i=2*pi*n_i/16`. The field is the sum of the eight cosines. Orthogonality
+over the periodic square gives height RMS exactly `h` and grade RMS
+`sqrt(sum((A_i*k_i)^2))`. The global triangle bounds are
+`|height| <= 2*sum(A_i) = 2.856155*h` and
+`|gradient| <= sqrt(2)*sum(A_i*k_i) = 8.905291*h` at **every** point.
+There is no clipping, adaptive amplitude reduction or post-sample RMS scaling.
+Height and normal `normalize([-dh/dx,-dh/dy,1])` come from the same smooth field.
+The reference validator rejects an out-of-band spectrum or any RMS whose
+analytic bounds exceed the caps; it rejects both superseded grass/dirt inputs.
+The sampled report covers [0,16) x [0,16) m at 512 x 512 points, with analytic
+RMS cross-checks. Sampled maxima alone are not a proof of continuous bounds.
+
+The reference is not a production sampler: geographic anchoring, dependency
+recording and material-edge blending remain slice-1 integration work. A blend
+must budget its additional `height * gradient(blend)` term and validate the
+combined field; passing homogeneous-material bounds does not approve a blend.
+
+## Steering linkage mechanical estimate, frozen before taxi evaluation
+
+Replace the unsupported 150 N m/rad estimate with an explicit **authored spring
+surrogate**. Assume two opposed, preloaded compression springs, each acting
+tangentially at a 0.20 m steering arm. Each spring has 3.0 mm wire, 24.0 mm mean
+coil diameter, eight active turns, steel shear modulus 79 GPa, 60 N preload and
+60 mm free length (ten total turns including the ends). These dimensions and
+loads are assumptions for this original mechanism, not recovered Cessna parts
+or values inferred from the turn-radius gate. They need independent review.
+
+The elementary close-coiled spring rate is `G*d^4/(8*D^3*N)` = 7,232.666 N/m;
+the small-angle torsional stiffness of the pair is `2*rate*arm^2` =
+**578.61328125 N m/rad**. Retain the approved 20 N m torque limit. At that limit
+the relative angle is 1.981 degrees, each spring moves 6.913 mm and its load is
+10–110 N. The preload therefore keeps both springs active in the linear region.
+Maximum compression is 15.209 mm; a 60 mm free length leaves 44.791 mm, above
+the 30 mm solid length. The torque limiter, not an unbounded linear spring,
+handles larger pedal/caster separation. This physical surrogate motivates the
+rate independently of any trajectory result; no coefficient is adjusted after
+an equilibrium or trajectory miss.
+
+The approved 0.06 kg m² steering inertia, 12 N m s/rad damping, 0.08 m trail,
+linkage/caster limits and linkage rate are unchanged. The bare linkage damping
+ratio becomes about 1.018. This is not a shimmy or aircraft handling pass.
+The companion equilibrium report will use the actual authored taxi nose load
+and compare the fixed surrogate to the unchanged 5 kt window. Static force
+balance is not an M7 trajectory, steering measurement or handling acceptance.

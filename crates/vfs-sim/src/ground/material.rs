@@ -26,14 +26,12 @@ pub(super) fn resolve<'a>(
     detail: Option<&'a ContactMaterialSample>,
     definition: &GroundHandlingDefinition,
 ) -> Result<Properties<'a>, SimError> {
-    let material = detail.map_or_else(
-        || match canonical.surface {
-            TerrainSurface::Asphalt => GroundMaterial::Asphalt,
-            TerrainSurface::Grass => GroundMaterial::Grass,
-            TerrainSurface::Water => GroundMaterial::Water,
-        },
-        |d| d.material,
-    );
+    let canonical_material = match canonical.surface {
+        TerrainSurface::Asphalt => GroundMaterial::Asphalt,
+        TerrainSurface::Grass => GroundMaterial::Grass,
+        TerrainSurface::Water => GroundMaterial::Water,
+    };
+    let material = detail.map_or(canonical_material, |d| d.material);
     if let Some(detail) = detail
         && (detail.content_identity.len() != 64
             || !detail.content_identity.bytes().all(|c| c.is_ascii_hexdigit()))
@@ -45,7 +43,13 @@ pub(super) fn resolve<'a>(
     if profiles.next().is_some() {
         return Err(SimError::InvalidInput("duplicate ground material profile"));
     }
-    let static_friction = profile.static_friction_override.unwrap_or(canonical.friction);
+    let static_friction = match profile.static_friction_override {
+        Some(coefficient) => coefficient,
+        None if material == canonical_material => canonical.friction,
+        None => {
+            return Err(SimError::InvalidInput("cross-material friction requires an override"));
+        }
+    };
     if !static_friction.is_finite()
         || !(0.0..=3.0).contains(&static_friction)
         || !profile.kinetic_friction_ratio.is_finite()
@@ -156,6 +160,56 @@ mod tests {
             assert_eq!(out.explicit_identity, Some(detail.content_identity.as_str()));
             assert_eq!(out.static_friction, expected_mu);
             assert_eq!(out.rolling_resistance, expected_roll);
+        }
+    }
+
+    #[test]
+    fn explicit_materials_inherit_friction_only_from_the_same_canonical_class() {
+        for (surface, friction, matching) in [
+            (TerrainSurface::Asphalt, 0.78, GroundMaterial::Asphalt),
+            (TerrainSurface::Grass, 0.42, GroundMaterial::Grass),
+            (TerrainSurface::Water, 0.08, GroundMaterial::Water),
+        ] {
+            for material in [GroundMaterial::Asphalt, GroundMaterial::Grass, GroundMaterial::Water] {
+                for inferred in [false, true] {
+                    let detail =
+                        ContactMaterialSample { material, inferred, content_identity: "ab".repeat(32) };
+                    let result = resolve(&sample(surface, friction), Some(&detail), &profile());
+                    if material == matching {
+                        let out = result.unwrap();
+                        assert_eq!(out.static_friction.to_bits(), friction.to_bits());
+                        assert_eq!(out.inferred, inferred);
+                    } else {
+                        assert!(matches!(
+                            result,
+                            Err(SimError::InvalidInput("cross-material friction requires an override"))
+                        ));
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn cross_material_overrides_do_not_inherit_or_scale_the_other_surfaces_friction() {
+        let mut definition = profile();
+        for (profile, coefficient) in definition.surfaces.iter_mut().zip([0.78, 0.8, 0.42, 0.5, 0.08]) {
+            profile.static_friction_override = Some(coefficient);
+        }
+        for (surface, friction) in
+            [(TerrainSurface::Asphalt, 0.78), (TerrainSurface::Grass, 0.42), (TerrainSurface::Water, 0.08)]
+        {
+            for profile in &definition.surfaces {
+                let coefficient = profile.static_friction_override.unwrap();
+                let detail = ContactMaterialSample {
+                    material: profile.material,
+                    inferred: false,
+                    content_identity: "ab".repeat(32),
+                };
+                let out = resolve(&sample(surface, friction), Some(&detail), &definition).unwrap();
+                assert_eq!(out.static_friction.to_bits(), coefficient.to_bits());
+                assert_eq!(out.kinetic_friction.to_bits(), (coefficient * 0.85).to_bits());
+            }
         }
     }
 
