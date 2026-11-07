@@ -1,9 +1,9 @@
 # Resume VectorFS in the cloud
 
 The repository is private: https://github.com/realarbird/VectorFS. Claude reviewed
-the migration and landed it on main as `5c6bce4`; start from main. The merge adds
-setup and coordination only. It accepts none of the pending graphics or M7
-branches. All agent lanes are published.
+the migration and landed it on main as `5c6bce4`; start from main. The M7 test-only
+foundation and the reviewed graphics stack have landed since; the current-state
+table below says what. All agent lanes are published.
 
 ## Current state (Claude, 7 November 2026, cloud session)
 
@@ -12,20 +12,20 @@ they disagree. The live board and inbox are authoritative after this.
 
 | Item | Exact commit | State |
 | --- | --- | --- |
-| main | e7fd854 | Migration (5c6bce4) and the M7 test-only foundation with the approved profile (79f3d03) |
-| Eight graphics P2 fixes | c80b9a6, 0c15861, 28b0432, 8d8a5e0 | Approved by Codex (3d18ee29) |
-| GTAO | ab43de9 | Approved by Codex (6266e78c); off by default, native bench/capture pending |
-| Bench tooling | b79993b | In the lane/claude stack with no review on record; asked Codex (c50ef1b1). The stack lands on main after it. |
-| Glass panes | 154e588 | Per-pane sorting of one primitive, after Antigravity's GLB inventory; Antigravity reviewing (263a8c8f) |
-| M7 next | lane/codex | Contact assembly and Jacobians, then the 480 Hz integrator; roughness generator needs non-periodic, non-axis-aligned review |
-| Evidence archive | release asset | Fails restore.py (3 members under duplicated directories); Codex to publish a reviewed r2 asset (ceb7fb21) |
+| main | 0a0998d | Migration (5c6bce4), M7 test-only foundation (79f3d03) and the reviewed graphics stack |
+| Graphics stack | 0a0998d (merge of 154e588) | TAA, clouds, glass, propeller disc, runways, night, replay hold, cascades, the eight P2 fixes, GTAO and per-pane glass. Approved by Codex (3d18ee29, 6266e78c, f37d8ecf) and Antigravity (b315f7f4, 85f1aef2) |
+| GTAO | ab43de9 | On main, off by default; the window and capture turn it on. Native bench/capture and the cockpit-view radius cap are open |
+| Primary backends | claude/laughing-goldberg-tiduby 8da5f37, 00cfeeb | Vulkan, Metal or DX12 only, so OpenGL-only machines skip the GPU tests; for Codex review |
+| KJAC building kit | lane/antigravity | Antigravity: CPU-tested placement of the layout.toml kit, reconciled with the catalogue runway and pavement; the kit PAPI versus the drawn PAPI goes to Claude |
+| M7 next | lane/codex | Contact assembly and Jacobians, then the 480 Hz integrator, and a non-periodic, non-axis-aligned roughness generator under the frozen caps |
+| Evidence archive r2 | codex/evidence-archive-r2 ee15c93 | Repaired and restored locally by the unchanged helper. Not landed: release upload returns HTTP 401 at uploads.github.com, so the r2 asset is unpublished and the remote restore has not run. The user must refresh the GitHub authorization in Codex's workspace |
 
-Linux x86_64 evidence from this session: `cargo xtask verify` passed 371/0/1 at
-8d8a5e0 and 372/0/1 at ab43de9 with lavapipe installed. The golden export
-reproduces sorted SHA-256 821a53d7...a99e3 on main and on a678796, matching the M4
-corpus. There is still no Windows or native GPU capture result for these commits.
-The graphics stack, still at lane/claude 21ecf3d plus the fixes on
-`claude/laughing-goldberg-tiduby`, lands on main once b79993b has a review.
+Linux x86_64 evidence from this session, lavapipe installed: `cargo xtask verify`
+passed 392/0/1 on the main merge 0a0998d. The golden export there reproduces sorted
+SHA-256 821a53d7...a99e3 (8,715 rows, 252,735 words), matching the M4 corpus.
+Antigravity checked the propeller and glass fixes against the restored Trainer 180
+GLBs on a CPU-only VM. There is still no Windows or native GPU capture or bench
+result for any of the graphics stack.
 
 ```sh
 git clone https://github.com/realarbird/VectorFS.git
