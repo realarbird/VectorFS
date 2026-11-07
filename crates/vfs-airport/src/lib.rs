@@ -6,6 +6,7 @@
 //! every frame.
 
 mod geometry;
+pub mod kit;
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -19,6 +20,10 @@ use vfs_render::{
 use vfs_world::airports::Airport;
 
 pub use geometry::{Geometry, Light, LightKind, papi_colour, reciprocal};
+pub use kit::{
+    KJAC_LAYOUT_TOML, KitError, Layout, LayoutCatalogueDelta, PlacedStructure, RunwayFrame, RunwaySpec,
+    StructureSpec, model_to_ecef_rotation, place_kit, place_kjac_kit,
+};
 
 const AIRPORT_WGSL: &str = include_str!("airport.wgsl");
 /// The approach lights' sequenced flash runs towards the threshold once a second.

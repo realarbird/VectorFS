@@ -3352,6 +3352,9 @@ version = "0.2.0"
 dependencies = [
  "bytemuck",
  "glam",
+ "serde",
+ "serde_json",
+ "toml",
  "vfs-core",
  "vfs-render",
  "vfs-world",
