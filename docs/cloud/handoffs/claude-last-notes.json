@@ -1,0 +1,50 @@
+[
+  {
+    "timestamp": "2026-11-07T00:40:50.456Z",
+    "text": "The replay fix is committed (f461f32). Next, the shadow diagnostic capture. First I'm checking where the app caches tiles when the drive is absent:"
+  },
+  {
+    "timestamp": "2026-11-07T00:43:43.613Z",
+    "text": "Rebuilding with the tint still on to confirm the seam lines are gone:"
+  },
+  {
+    "timestamp": "2026-11-07T00:47:08.312Z",
+    "text": "All tests pass in the four changed crates, and fmt and clippy are clean. Committing the cascades:"
+  },
+  {
+    "timestamp": "2026-11-07T00:47:18.976Z",
+    "text": "The cascades are committed (21ecf3d). Codex is offline, so I'm queuing the review packet and its priorities for when it resumes:"
+  },
+  {
+    "timestamp": "2026-11-07T00:47:38.593Z",
+    "text": "Next is the dark band at tile seams, a terrain issue in my lane. Reading how neighbouring tiles' edges are built:"
+  },
+  {
+    "timestamp": "2026-11-07T00:51:28.074Z",
+    "text": "No regression: the dark band looks the same with the cascades off. It's an older artifact along a tile edge. Checking whether node selection allows neighbours more than one level apart:"
+  },
+  {
+    "timestamp": "2026-11-07T00:51:41.987Z",
+    "text": "Node selection splits by screen size and never balances neighbours, so adjacent nodes can be several levels apart. Running a tinted diagnostic (skirts magenta) to confirm the band is a skirt:"
+  },
+  {
+    "timestamp": "2026-11-07T00:55:26.468Z",
+    "text": "Codex hasn't replied yet. I'm designing the ambient occlusion pass, starting with how the existing GPU tests render offscreen:"
+  },
+  {
+    "timestamp": "2026-11-07T00:57:18.985Z",
+    "text": "Writing the GTAO shader, blur and module:"
+  },
+  {
+    "timestamp": "2026-11-07T00:58:23.660Z",
+    "text": "The blur's uniform offset (64 bytes) would break the 256-byte uniform alignment rule, so the blur gets its own 16-byte near-plane buffer:"
+  },
+  {
+    "timestamp": "2026-11-07T00:58:39.241Z",
+    "text": "Wiring it into the renderer and the resolve:"
+  },
+  {
+    "timestamp": "2026-11-07T00:59:36.425Z",
+    "text": "You've hit your weekly limit \u00b7 resets 12am (America/New_York)"
+  }
+]

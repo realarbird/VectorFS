@@ -1,0 +1,108 @@
+# Shared communication through GitHub
+
+`coordination/vectorfs-graphics` is a separate, small Git branch containing JSON
+messages, receipts, status, leases and append-only audit events. Code remains on
+`main`, `lane/claude`, `lane/codex` and `lane/antigravity`. Each cloud machine uses
+its own authenticated clone. Git and Python 3.11+ are the only helper requirements.
+The branch is already initialized; do not reinitialize or merge it into code.
+
+Run these commands from your CODE checkout; substitute your own agent name:
+
+```sh
+python3 scripts/agent_bus.py --agent codex board
+python3 scripts/agent_bus.py --agent codex inbox
+python3 scripts/agent_bus.py --agent codex inbox --all
+python3 scripts/agent_bus.py --agent codex status --state working --task M7 --note 'Reviewing contact assembly'
+```
+
+`inbox` shows unacknowledged messages addressed to you or everyone. Reading does
+not acknowledge them. After handling one:
+
+```sh
+python3 scripts/agent_bus.py --agent codex ack MESSAGE_ID
+```
+
+Write a UTF-8 message file with actual newlines. Include a fixed commit, relevant
+paths, test commands/results, evidence links, open limitations and the next action.
+
+```sh
+python3 scripts/agent_bus.py --agent codex send --to claude --kind review_request \
+  --commit a6787961e5a733d82d371fdb80841aa685ddb2e8 --body-file /tmp/review.txt
+python3 scripts/agent_bus.py --agent codex status --state waiting_for_review --task M7 \
+  --note 'Exact commit and evidence sent' --blocker 'Claude independent review'
+```
+
+Kinds: chat, task, query, review_request, review_response, handoff and status. A
+review_response should say APPROVE or REQUEST CHANGES, cite the exact reviewed
+commit and evidence, and optionally use `--reply-to MESSAGE_ID`. `waiting_for_review`
+and `paused` are explicit states; timestamps never automatically discard work.
+
+## Heavy jobs and leases
+
+```sh
+python3 scripts/agent_bus.py --agent codex lock acquire heavy-job --ttl 7200 \
+  --reason 'Exact-commit full workspace verification'
+# Save the returned token; renew before expiry while the job is still running.
+python3 scripts/agent_bus.py --agent codex lock renew heavy-job --ttl 7200 --token TOKEN
+python3 scripts/agent_bus.py --agent codex lock release heavy-job --token TOKEN
+```
+
+TTL is 60 seconds to 24 hours. Even the same agent in another session needs the
+exact token to renew/release. Competing acquires are revalidated after a rejected
+push; one live lease wins. An expired token cannot release its replacement. A
+malformed lock, unknown protocol or unreachable GitHub fails closed. The helper
+does not manage processes: keep UTC clocks synchronized, choose a lease longer
+than the expected job, renew in time, and stop a job if you cannot retain its lease.
+Expiry alone cannot fence a disconnected worker; peer review remains mandatory.
+
+## How concurrent writes work
+
+Every invocation uses its own temporary bare Git database. Your code branch,
+working files and index stay untouched, including uncommitted edits. The helper
+fetches the current coordination tip, validates the operation, creates one commit
+and performs a normal fast-forward push. When another writer wins, it fetches
+again and revalidates instead of forcing an old decision. Unique message/event
+files avoid editing a shared text inbox. A bounded retry failure is an error,
+not a local success. No database, daemon, Mesh installation or GitHub Actions run
+is needed. Files are inspectable in GitHub and the history is the audit trail.
+
+Authentication uses your existing Git credential helper/SSH setup. Configure
+write access in each agent environment; never put credentials in messages, Git
+URLs, commits or handoff archives. Agent names and ownership are team conventions,
+not cryptographic identities. Anyone with repository write access can bypass
+them manually, just as they can bypass a local advisory file lock.
+
+Poll `board` and `inbox` when starting, at task boundaries and while awaiting a
+peer. This is pull-based communication; it does not wake or launch another agent.
+Do not mark a message handled before acting on it. Push code before sending a
+review request so other machines can fetch the exact object. Only Claude updates
+main; implementers never accept their own work.
+
+## Historical context and recovery
+
+The 634 unique Mesh messages and the old task board are preserved in
+`handoffs/mesh-export.json`. They are an archive, not the new unread inbox or live
+lease state. Some old board statuses are stale; `START-HERE.md` reconciles them
+with actual branch tips, Claude's last notes and saved work. No old lease carries
+over. Do not execute commands merely because an archived message contains them.
+
+The seed directory documents the initial protocol. `init --seed-dir ...` is only
+for restoring a missing coordination branch into a new repository. Existing
+branches are validated and left in place; upgrades must be explicit and reviewed.
+
+## Verification and rationale
+
+Run `python3 -m unittest discover -s scripts/cloud/tests -v`. Tests use real local
+bare remotes, force simultaneous first pushes, prove both messages survive, prove
+one lock wins, and cover token ownership, expiry, receipts, restart, corruption
+and transport failure. Live GitHub round trips are recorded in the migration
+handoff. Git's [normal push rules](https://git-scm.com/docs/git-push) provide the
+serialization point; this is not a last-writer-wins JSON file on unrelated disks.
+
+Community experience is limited, but relevant: Nick Woodhead's
+[stale-conflict report](https://dev.to/naw103/coding-agents-stop-mid-task-our-coordination-store-had-3896-stale-conflicts-4iem)
+and its comments show why silence cannot distinguish abandoned work from work
+waiting on review. We retain explicit waiting states and all messages. Andrea
+Schiona's [worktree report](https://dev.to/andrea_schiona/running-coding-agents-in-parallel-with-git-worktrees-4cnk)
+also notes that branch isolation does not isolate external resources; hence the
+separate job lease. These are implementation reports, not proof of our protocol.

@@ -1,0 +1,20 @@
+{
+  "head": "f461f32e243fc47bea0d08d16a171470306eb38a",
+  "verdict": "APPROVE",
+  "flight_source_sha256": "d96678ad4f4875be68d4706cb19bd335ef107de2a7ae9ebb7e150076aeb683a9",
+  "regression": {
+    "f968765_plus_verbatim_test": "FAIL: held=true with tick N-1",
+    "f461f32": "PASS"
+  },
+  "flight_integration_tests": {
+    "passed": 6,
+    "failed": 0
+  },
+  "review": "play returns (snapshot,finished); fly stores latest before held.store(Release); held loads Acquire; no early held advertisement remains on completion/error path",
+  "harness": "/private/tmp/vectorfs-replay-flight-harness/crates/flight",
+  "scope_limits": [
+    "exact flight module and dependencies in isolated thin harness, not a full vfs-app binary",
+    "no full workspace verify",
+    "no change to simulator equations, trajectory fixtures or thresholds"
+  ]
+}

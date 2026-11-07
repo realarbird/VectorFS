@@ -1,0 +1,54 @@
+{
+  "head": "2a1958b2b8bbc9c1a4ed6496a3818d6fe5d992b3",
+  "verdict": "REQUEST CHANGES",
+  "source_pin": {
+    "files": 675,
+    "only_review_test_changes": [
+      "crates/vfs-airport/src/geometry.rs"
+    ]
+  },
+  "existing_cpu": "3 PASS",
+  "independent_cpu": {
+    "geodetic_papi": {
+      "expected_white": 2,
+      "actual_white": 3,
+      "original": "FAIL",
+      "proof_fix": "PASS"
+    },
+    "reciprocal_strip_dedup": {
+      "single_asphalt_vertices": 1809,
+      "reciprocal_asphalt_vertices": 3618,
+      "single_edge_lamps": 68,
+      "reciprocal_edge_lamps": 136,
+      "original": "FAIL",
+      "proof_fix": "PASS"
+    }
+  },
+  "gpu": {
+    "adapter": "Apple M4 (Metal, IntegratedGpu)",
+    "changed_pixels": 4125,
+    "pavement_and_light_pipelines": "PASS"
+  },
+  "findings": [
+    {
+      "priority": 2,
+      "file": "crates/vfs-airport/src/geometry.rs",
+      "line": 351,
+      "title": "Use ellipsoidal local vertical for PAPI",
+      "effect": "Geocentric up biases north/south approaches by about 0.19 degrees at KJAC."
+    },
+    {
+      "priority": 2,
+      "file": "crates/vfs-airport/src/geometry.rs",
+      "line": 140,
+      "title": "Deduplicate reciprocal catalogue entries into physical strips",
+      "effect": "Pavement, markings and light sprites are duplicated; inactive reciprocal green fixtures conflict with active red/amber indications."
+    }
+  ],
+  "limitations": [
+    "external full verify unavailable",
+    "proof-fix production changes restored",
+    "no Windows execution",
+    "no actual streamed airport visual capture"
+  ]
+}

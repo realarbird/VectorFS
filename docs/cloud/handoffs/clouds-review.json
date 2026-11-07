@@ -1,0 +1,69 @@
+{
+  "head": "1fcd1542a425c30e7e40d6151671ba9a5f14cfcb",
+  "verdict": "REQUEST CHANGES",
+  "source_pin": {
+    "checked": 670,
+    "tracked_changes": [],
+    "new_review_test": "crates/vfs-render/tests/codex_cloud_anchor.rs"
+  },
+  "hardware": "Apple M4 (Metal, IntegratedGpu)",
+  "focused_existing_results": {
+    "render_unit": {
+      "passed": 5,
+      "failed": 0
+    },
+    "cloud_integration": {
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "probe": {
+    "dimensions": [
+      257,
+      129
+    ],
+    "camera_translation_m": 1000,
+    "original": {
+      "camera_change": 0.009370695462451865,
+      "wind_change": 9.605445459938267,
+      "camera_vs_wind": 9.604078062317136,
+      "passed": false
+    },
+    "eye_only": {
+      "camera_change": 17.36508511044752,
+      "wind_change": 21.212992288279594,
+      "camera_vs_wind": 25.100222202113432,
+      "passed": false
+    },
+    "eye_minus_wind": {
+      "camera_change": 17.36508511044752,
+      "wind_change": 17.36524598075589,
+      "camera_vs_wind": 0.01441800138750641,
+      "passed": true
+    }
+  },
+  "findings": [
+    {
+      "priority": 2,
+      "file": "crates/vfs-render/src/clouds.rs",
+      "line": 300,
+      "title": "Restore the eye offset in all three noise scales",
+      "effect": "Clouds follow horizontal camera translation instead of occupying a fixed world field",
+      "fix": "Pass eye_ecef to run and wrap eye minus physical wind displacement in f64 for each noise scale before f32 conversion."
+    },
+    {
+      "priority": 2,
+      "file": "crates/vfs-render/src/clouds.rs",
+      "line": 296,
+      "title": "Advect the field with the wind rather than against it",
+      "effect": "The caller supplies the towards velocity, but density(p + drift) carries features at minus that velocity. Eye offset alone still fails the metamorphic probe.",
+      "fix": "Use eye - drift when drift accumulates physical wind velocity."
+    }
+  ],
+  "limits": [
+    "full workspace verify/logs unavailable without external drive",
+    "no Windows execution",
+    "archive restored to exact production head after proof-of-fix experiments",
+    "shell/depth cases inspected statically; not every case has independent GPU coverage"
+  ]
+}

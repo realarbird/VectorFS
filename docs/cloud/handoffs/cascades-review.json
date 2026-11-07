@@ -1,0 +1,66 @@
+{
+  "head": "21ecf3d145427de86020252935077ab9e42d6848",
+  "verdict": "REQUEST CHANGES",
+  "source_pin": {
+    "files": 675,
+    "only_added_review_tests": [
+      "crates/vfs-render/src/shadow.rs",
+      "crates/vfs-terrain/src/lib.rs"
+    ]
+  },
+  "existing_cpu_results": {
+    "render_passed": 7,
+    "terrain_passed": 6
+  },
+  "independent_selected_map_coverage": {
+    "radial_selection": "FAIL 12 receivers across 1500m/8000m transitions",
+    "representative": {
+      "radial_distance": 1501.0,
+      "axial_depth": 1320.1425,
+      "selected_cascade_index": 1,
+      "ndc_y": -1.0217149
+    },
+    "axial_counterfactual": "PASS same points/gates, no misses",
+    "logs": [
+      "cascades-selection-valid-eye-radial.log",
+      "cascades-selection-valid-eye-axial.log"
+    ]
+  },
+  "offscreen_caster_witness": {
+    "adapter": "Apple M4 (Metal, IntegratedGpu)",
+    "actual_terrain_camera_visible_receiver": true,
+    "actual_terrain_camera_visible_caster": false,
+    "receiver_shadow_ndc": [
+      -7.2033704e-06,
+      0.015740514,
+      0.9721989
+    ],
+    "caster_shadow_ndc": [
+      -7.2356897e-06,
+      0.015740514,
+      0.9408361
+    ],
+    "interpretation": "A sunward caster outside the camera frustum maps to the same shadow texel ahead of a visible receiver. draw_shadow reuses only camera-visible self.draws, so necessary offscreen caster nodes can be omitted.",
+    "scope": "geometric/culling witness and GPU pipeline construction, not a streamed shadow-image A/B"
+  },
+  "findings": [
+    {
+      "priority": 2,
+      "file": "crates/vfs-terrain/src/lib.rs",
+      "line": 517,
+      "title": "Select terrain casters independently of the camera draw list"
+    },
+    {
+      "priority": 2,
+      "file": "crates/vfs-render/src/shaders/lighting.wgsl",
+      "line": 96,
+      "title": "Use the same distance metric for cascade fitting and selection"
+    }
+  ],
+  "limitations": [
+    "full workspace verify unavailable",
+    "external captures and real streamed terrain not rerun",
+    "no Windows execution",
+    "discarded mixed-build log cascades-selection-real-eye.log; only explicitly valid-eye logs count"
+  ]
+}

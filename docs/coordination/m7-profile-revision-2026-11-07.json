@@ -1,0 +1,125 @@
+{
+  "platform": "Linux x86_64; rustc 1.99.1 (58cf8f9c3); no native GPU/Windows result",
+  "base_main": "1538a31",
+  "parameters_frozen_at": "08f176c",
+  "tests": {
+    "command": "VFS_GOLDEN_BITS_OUT=... cargo test --locked -p vfs-sim",
+    "groups": 10,
+    "passed": 104,
+    "failed": 0,
+    "ignored": 0,
+    "ground_unit_passed": 18
+  },
+  "clippy": "cargo clippy --locked -p vfs-sim --all-targets -- -D warnings: PASS",
+  "format": "cargo fmt --all --check and git diff --check: PASS",
+  "legacy": {
+    "files": 12,
+    "checkpoints": 8715,
+    "words": 252735,
+    "sorted_sha256": "821a53d70a89f3060b37c147b7a9cf08a54a5e808ed949fd1061c2a25a3a99e3",
+    "unchanged": true
+  },
+  "roughness": {
+    "seed": "vectorfs-m7-roughness-proposal-1",
+    "domain_m": [
+      16,
+      16
+    ],
+    "grid": [
+      512,
+      512
+    ],
+    "minimum_wavelength_m": 0.35,
+    "maximum_wavelength_m": 2.0,
+    "actual_wavelengths_m": [
+      2.0,
+      1.2307692307692308,
+      0.6956521739130435,
+      0.3902439024390244
+    ],
+    "materials": {
+      "asphalt": {
+        "achieved_height_rms_m": 0.0014999999999999924,
+        "mean_height_m": 7.62293256581918e-19,
+        "sampled_grade_rms": 0.005426869673544323,
+        "sampled_peak_grade": 0.012552639421120188,
+        "sampled_peak_height_m": 0.004036668160046146,
+        "continuous_height_bound_m": 0.004284231378702852,
+        "continuous_grade_bound": 0.013357936312275732
+      },
+      "concrete": {
+        "achieved_height_rms_m": 0.001999999999999988,
+        "mean_height_m": 8.853678055624579e-19,
+        "sampled_grade_rms": 0.007235826231392539,
+        "sampled_peak_grade": 0.01673685256149358,
+        "sampled_peak_height_m": 0.005382224213394861,
+        "continuous_height_bound_m": 0.0057123085049371365,
+        "continuous_grade_bound": 0.01781058174970098
+      },
+      "grass": {
+        "achieved_height_rms_m": 0.002999999999999985,
+        "mean_height_m": 1.524586513163836e-18,
+        "sampled_grade_rms": 0.010853739347088645,
+        "sampled_peak_grade": 0.025105278842240376,
+        "sampled_peak_height_m": 0.008073336320092292,
+        "continuous_height_bound_m": 0.008568462757405705,
+        "continuous_grade_bound": 0.026715872624551464
+      },
+      "dirt": {
+        "achieved_height_rms_m": 0.003499999999999991,
+        "mean_height_m": 1.1244064589780318e-18,
+        "sampled_grade_rms": 0.01266269590493683,
+        "sampled_peak_grade": 0.029289491982613772,
+        "sampled_peak_height_m": 0.009418892373441005,
+        "continuous_height_bound_m": 0.00999653988363999,
+        "continuous_grade_bound": 0.031168518061976715
+      }
+    }
+  },
+  "taxi_equilibrium": {
+    "aligning_coefficient_nm": 72.91865958953096,
+    "aligning_torque_nm": 11.38329080614016,
+    "force_residual_n": 9.871175158657625e-13,
+    "frozen_stiffness_nm_per_rad": 578.61328125,
+    "fuel_kg": 144.0,
+    "kind": "straight-taxi static support and quasi-static steering estimate",
+    "limits": "No M7 evaluator, integration, trajectory, shimmy or handling pass; compliant support uses the legacy aircraft and approved rolling coefficient.",
+    "mass_kg": 1157.0,
+    "moment_residual_nm": 2.2914314707516465e-13,
+    "normal_loads_n": [
+      2228.287237576774,
+      4592.797760871638,
+      4546.332127934571
+    ],
+    "normal_support_error_m": 1.7582978838956748e-09,
+    "nose_load_fraction": 0.1960240583065325,
+    "profile_frozen_at": "08f176c",
+    "quasistatic_cg_radius_m": 10.575311827016886,
+    "quasistatic_main_axle_radius_m": 10.570832986647689,
+    "quasistatic_wheel_angle_deg": 8.872797183720186,
+    "rpm": 789.5967061976601,
+    "rpm_residual_per_s": -3.5339496460705743e-14,
+    "speed_mps": 2.5722222222222224,
+    "throttle": 0.1239420009995282,
+    "thrust_n": 211.10250210419903,
+    "wheelbase_m": 1.6502067732389563
+  },
+  "source_sha256": {
+    "crates/vfs-sim/src/ground/material.rs": "030c7a1f1b439f97fdf577250e6cd0d1246a16b1ba6029b2d71ed52a780645c3",
+    "crates/vfs-sim/examples/m7_taxi_equilibrium.rs": "adda55d0abba457a5d0df76a975dd6c1188d139c0596a01ba230eda278ef0b56",
+    "tools/m7-profile/roughness.py": "e0b497d31b5b8d761cb1c590432977b5fa048e58d6f7f5ff8e10a8b5979b1a2e",
+    "docs/design/m7-ground-profile-revised.rs": "9b31f9b4e94268c9506205dd4f307c1c771ec5109722248ea46f9e5931e7833b"
+  },
+  "log_sha256": {
+    "/tmp/vectorfs-m7-revision-tests.log": "b310769481da45362776e542b00aa2fa22224dac94157c381f0979fbf9fca667",
+    "/tmp/vectorfs-m7-revision-clippy-final.log": "288f89683d33897d05e02305936778b18d6bec28207a78063c9aa2a09c92109f",
+    "/tmp/vectorfs-taxi-equilibrium-final.log": "ff0ce55c74f9caba7621712e767d7d3571ea2f4a3e96080a74a808bdf0c93291"
+  },
+  "limitations": [
+    "M7 remains cfg(test) and production admission refuses it",
+    "No M7 trajectory fitting or physical/handling acceptance",
+    "Sparse roughness prototype is not integrated into geographic/material blending or replay",
+    "Spring geometry, preload and steel properties are original authored assumptions, not measured aircraft parts",
+    "No full workspace verify, native capture, performance or Windows result for this revision"
+  ]
+}

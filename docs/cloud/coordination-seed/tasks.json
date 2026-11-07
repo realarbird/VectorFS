@@ -1,0 +1,318 @@
+{
+  "task": "vectorfs-graphics",
+  "historical_subtasks": [
+    {
+      "id": "m0-workspace",
+      "title": "M0: Cargo workspace, blank wgpu window, smoke test and native CI",
+      "status": "completed",
+      "assignee": "claude",
+      "notes": "Tag m0-complete."
+    },
+    {
+      "id": "m0-baseline-shots",
+      "title": "M0: 12 baseline screenshots from web build",
+      "status": "completed",
+      "assignee": "claude"
+    },
+    {
+      "id": "m0-golden",
+      "title": "M0: Frozen TypeScript physics traces",
+      "status": "completed",
+      "assignee": "codex",
+      "notes": "Tolerances c6db946."
+    },
+    {
+      "id": "m0-blender",
+      "title": "M0: Headless Blender pipeline and trainer exterior blockout",
+      "status": "completed",
+      "assignee": "antigravity"
+    },
+    {
+      "id": "m0-ui-direction",
+      "title": "M0: UI direction and mockups",
+      "status": "completed",
+      "assignee": "antigravity",
+      "notes": "User approved v2."
+    },
+    {
+      "id": "m2-sky",
+      "title": "M2: Hillaire sky, sun disk, AgX and capture",
+      "status": "completed",
+      "assignee": "claude"
+    },
+    {
+      "id": "m2-deferred",
+      "title": "M2: G-buffer, deferred lighting, aerial perspective and overlay",
+      "status": "completed",
+      "assignee": "claude"
+    },
+    {
+      "id": "m2-post",
+      "title": "M2: Auto exposure, bloom, TAA and temporal upscale",
+      "status": "in_progress",
+      "assignee": "claude",
+      "notes": "TAA done lane/claude 5091e76 (verify 346/0/1), awaiting Codex review. Upscale deferred: bench shows 8.2 ms all-on at 1600x900."
+    },
+    {
+      "id": "m1-core-math",
+      "title": "M1: Core math, geodesy and types",
+      "status": "completed",
+      "assignee": "codex"
+    },
+    {
+      "id": "m1-fdlibm",
+      "title": "M1: Portable V8 math kernels",
+      "status": "completed",
+      "assignee": "codex",
+      "notes": "be723f0 (main c231fe7)."
+    },
+    {
+      "id": "m1-sim",
+      "title": "M1: Native physics and simulation parity",
+      "status": "completed",
+      "assignee": "codex",
+      "notes": "9119d3f on main f5715b0."
+    },
+    {
+      "id": "m1-world",
+      "title": "M1: Native terrain, geoid, patches, airports, tiles, METAR",
+      "status": "completed",
+      "assignee": "codex",
+      "notes": "21/22 world gates full; kjac-glide truncated at horizon 5542."
+    },
+    {
+      "id": "ci-windows",
+      "title": "CI: Windows native job crashes in vfs-ui GPU capture test (STATUS_ACCESS_VIOLATION)",
+      "status": "completed",
+      "assignee": "codex",
+      "notes": "0deffa5."
+    },
+    {
+      "id": "m1-metar",
+      "title": "M1: METAR fetch and parse in vfs-world, mapped to the sim's weather input",
+      "status": "completed",
+      "assignee": "codex",
+      "notes": "18d57c2."
+    },
+    {
+      "id": "m1-world-math",
+      "title": "M1: Route vfs-world V8 Math calls through the fdlibm oracle; add horizon sanity floor",
+      "status": "completed",
+      "assignee": "codex",
+      "notes": "60d94b5 and d6ad11b."
+    },
+    {
+      "id": "terrarium-cache-bound",
+      "title": "M1: Size bound for the Terrarium disk cache",
+      "status": "completed",
+      "assignee": "codex",
+      "notes": "e0506bc."
+    },
+    {
+      "id": "engine-unknown-terrain",
+      "title": "M1: Engine pauses when no terrain data at any zoom covers the aircraft",
+      "status": "completed",
+      "assignee": "codex",
+      "notes": "0d9f355 on main."
+    },
+    {
+      "id": "m1-bake",
+      "title": "M1: tools/vfs-bake KTX2 BC7/BC5 textures and validated glTF pass-through",
+      "status": "completed",
+      "assignee": "codex",
+      "notes": "2426ac0 on main."
+    },
+    {
+      "id": "m1-acceptance",
+      "title": "M1: Independent Rust acceptance port with existing tolerances",
+      "status": "completed",
+      "assignee": "antigravity",
+      "notes": "7f4e9e7."
+    },
+    {
+      "id": "m1-cockpit-schema",
+      "title": "M1: Cockpit controls and interaction map schema",
+      "status": "completed",
+      "assignee": "antigravity"
+    },
+    {
+      "id": "m1-terrain-render",
+      "title": "M1/M2: vfs-terrain GeometryPass with imagery on the shared surface",
+      "status": "completed",
+      "assignee": "claude",
+      "notes": "Polar caps remain."
+    },
+    {
+      "id": "m1-native-flight",
+      "title": "M1: vfs-app flies vfs-sim with keyboard and gamepad, and a dev overlay",
+      "status": "in_progress",
+      "assignee": "claude",
+      "notes": "Crash reports done (lane/claude 892b9f0 + bf4703d, awaiting review). Hot reload remains."
+    },
+    {
+      "id": "m1-gltf",
+      "title": "M1: glTF aircraft loader and PBR GeometryPass for the trainer",
+      "status": "completed",
+      "assignee": "antigravity"
+    },
+    {
+      "id": "m3-cockpit-blockout",
+      "title": "M3: Cockpit blockout and validator gate",
+      "status": "completed",
+      "assignee": "antigravity"
+    },
+    {
+      "id": "m3-cockpit-pass3",
+      "title": "M3: Cockpit pass 3",
+      "status": "completed",
+      "assignee": "claude",
+      "notes": "1566e12 on main."
+    },
+    {
+      "id": "m3-avionics",
+      "title": "M3: vfs-avionics six-pack steam gauges drawn with vello into textures from SensorFrame",
+      "status": "completed",
+      "assignee": "claude",
+      "notes": "main 05af4db; Codex post-review APPROVE."
+    },
+    {
+      "id": "m3-cockpit-interaction",
+      "title": "M3: Cockpit camera, mouse picking of controls and live panel atlas in vfs-app",
+      "status": "completed",
+      "assignee": "claude",
+      "notes": "On main."
+    },
+    {
+      "id": "m3-systems-types",
+      "title": "M3: Shared aircraft systems contracts in vfs-core",
+      "status": "completed",
+      "assignee": "codex",
+      "notes": "main 9d1fb64."
+    },
+    {
+      "id": "m3-systems-a",
+      "title": "M3 Stage A: engine start and run in vfs-sim",
+      "status": "completed",
+      "assignee": "codex",
+      "notes": "EGT recalibration + model-identity v2 on main 29ffdeb."
+    },
+    {
+      "id": "m3-systems-bc",
+      "title": "M3 Stages B and C: breakers, loads, lights, avionics bus, vacuum, pitot-static, faults",
+      "status": "completed",
+      "assignee": "claude",
+      "notes": "Main c85bccd; Codex post-review APPROVE."
+    },
+    {
+      "id": "m3-systems-app",
+      "title": "M3: App side of systems",
+      "status": "completed",
+      "assignee": "claude",
+      "notes": "main 05af4db; Codex post-review APPROVE."
+    },
+    {
+      "id": "serde-float-roundtrip",
+      "title": "Root: serde_json float_roundtrip",
+      "status": "completed",
+      "assignee": "claude",
+      "notes": "main 5feda51."
+    },
+    {
+      "id": "m3-exterior-pass2",
+      "title": "M3: Exterior materials, livery and LODs",
+      "status": "in_progress",
+      "assignee": "claude",
+      "notes": "Next: prop blur disc (needs forward transparency pass)."
+    },
+    {
+      "id": "m3-emissive",
+      "title": "M3/M6: Emissive G-buffer term for panel backlight and night lighting",
+      "status": "completed",
+      "assignee": "claude",
+      "notes": "lane/claude 56a0a41 + e18e9cb, verified; awaiting Codex review (packet 09d985c..60a2e57)."
+    },
+    {
+      "id": "m3-audio",
+      "title": "M3: vfs-audio sound from SystemsFrame, cabin and exterior mixes",
+      "status": "completed",
+      "assignee": "claude",
+      "notes": "Codex APPROVE; landed main 72379f1."
+    },
+    {
+      "id": "m3-postreview",
+      "title": "Post-review of unreviewed landings: Stage C, bridge, EGT",
+      "status": "completed",
+      "assignee": "codex",
+      "notes": "All approved or fixed."
+    },
+    {
+      "id": "m7-design",
+      "title": "M7: Flight feel design note, ground handling slice first",
+      "status": "completed",
+      "assignee": "codex",
+      "notes": "Approved with revisions (63172fa). Types patch landed main 72379f1."
+    },
+    {
+      "id": "m7-ground",
+      "title": "M7 slice 1: coupled ground contact, materials, steering, taxi roughness",
+      "status": "pending",
+      "assignee": "codex",
+      "notes": "Base on main 72379f1. Codex silent since 06:09."
+    },
+    {
+      "id": "m4-kjac-kit",
+      "title": "M4: KJAC airport kit, trim sheet and roof detail",
+      "status": "completed",
+      "assignee": "antigravity",
+      "notes": "220b708 on main."
+    },
+    {
+      "id": "m4-pavement",
+      "title": "M4: KJAC pavement patches with surface friction (OSM, ODbL)",
+      "status": "in_progress",
+      "assignee": "codex",
+      "notes": "Taxiways and aprons on main 3d90055. Width sign-off at M4 (Claude)."
+    },
+    {
+      "id": "m5-buildings",
+      "title": "M5: OpenFreeMap buildings in the app",
+      "status": "completed",
+      "assignee": "codex"
+    },
+    {
+      "id": "m8-vfs-ui",
+      "title": "UI foundation: fonts, tokens, layout, pause menu and focus",
+      "status": "completed",
+      "assignee": "antigravity"
+    },
+    {
+      "id": "m8-ui-screens",
+      "title": "UI: in-flight toolbar and kneeboard, hangar home, world map planner, controls calibration",
+      "status": "completed",
+      "assignee": "antigravity",
+      "notes": "74d1c0d on main."
+    },
+    {
+      "id": "m2-clouds",
+      "title": "M2: Native compute clouds and temporal reprojection",
+      "status": "completed",
+      "assignee": "claude",
+      "notes": "Port of web cumulus layer, lane/claude 1fcd154 (verify 349/0/1); awaiting Codex review."
+    },
+    {
+      "id": "m2-shadows",
+      "title": "M2: Cascaded sun shadows",
+      "status": "in_progress",
+      "assignee": "claude",
+      "notes": "Aircraft shadow map done lane/claude 32537bb, awaiting review. Terrain/building cascades remain."
+    },
+    {
+      "id": "m2-bench",
+      "title": "M2: Reproducible captures and performance measurements",
+      "status": "in_progress",
+      "assignee": "claude",
+      "notes": "First bench b79993b: 8.17 ms mean all-on at 1600x900 (release, M4). 12-shot bench remains."
+    }
+  ],
+  "current_handoff": "Read docs/cloud/START-HERE.md on codex/cloud-handoff or main after migration lands. Old subtask notes are historical; current review verdicts are reconciled there."
+}

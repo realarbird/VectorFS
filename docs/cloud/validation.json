@@ -1,0 +1,82 @@
+{
+  "date_utc": "2026-11-07T05:58:33+00:00",
+  "source_base": "f4ad282b015caa7b73a490df8d4e9215eeb396a5",
+  "helper_files_sha256": {
+    "scripts/agent_bus.py": "362aa41bccce5d8cf9b658c6e3b99e304b8e8b6a8f2b67962b81db9244cfcc70",
+    "scripts/env.sh": "7f0f2d8d8c0e6607ce3bd1a9f82731c52956816bdcfef5c107ad051775f110b0",
+    "scripts/cloud/bootstrap.sh": "2e36cd0e0c9223b0b2773e720b7fac2dbae7d19fdcc02b6fabde7ede7a510370",
+    "scripts/cloud/restore.py": "8bb9fb902d09a17fe1fa263cc47746166cb006f6947d013225de45a78813cc28",
+    "scripts/cloud/tests/test_agent_bus.py": "8982f46161b138a8345fa09abfd1db1a62631cb16ed2a17cd6b8b0e8f79be880",
+    "scripts/cloud/tests/test_restore_and_env.py": "f5f7a14f8be80776c10d20a8ea9ce554fc2f646305d321a57f390beaa37e72fd",
+    "rust-toolchain.toml": "f715f440167e20fd8ea9afa0498c3d1ab80174cfcb8cbc895f106a34d907a1e1",
+    ".devcontainer/devcontainer.json": "a66f8d4eeaf29644ba2d1feda195d966434ad053f7dd577ef3f22256f39d111b"
+  },
+  "helper_tests": {
+    "passed": 14,
+    "failed": 0,
+    "log": "handoffs/cloud-helper-tests.txt"
+  },
+  "live_github_channel": {
+    "message": "5a3bae41c6894888a93017eef1c9d29e",
+    "wrong_token_rejected": true,
+    "remote_branch": "coordination/vectorfs-graphics",
+    "final_commit": "1fceddd041543eb7578fda370013afe9d1c90bdf",
+    "message_delivery": "PASS",
+    "shared_acknowledgment": "PASS",
+    "lease_acquire_renew_release": "PASS",
+    "no_active_probe_lease": true
+  },
+  "shell_syntax": "PASS Bash bootstrap/env and Zsh env",
+  "relocated_checkout_and_explicit_paths": "PASS Bash and Zsh, including paths with spaces",
+  "toolchain": "Rust/Cargo 1.99.1 installed and resolved by the pinned file",
+  "locked_metadata_packages": 14,
+  "workspace_fmt": "PASS",
+  "native_physics_changes": "NONE; last lane/codex a678796 full verify358/0/1 remains separately pinned",
+  "linux_devcontainer_build": "NOT RUN: Docker is not installed on this Mac",
+  "cloud_gpu_and_windows_execution": "NOT RUN; no new claim",
+  "archive_remote_download": {
+    "assets": "PASS: final helper downloaded from private GitHub release and verified/restored86files in an independent clone",
+    "all_data_archives": "PASS: all four server-side SHA-256 digests and sizes match the checked-in manifest"
+  },
+  "fresh_github_clone": {
+    "helper_tests_passed": 14,
+    "helper_tests_failed": 0,
+    "shared_inbox_read": "PASS",
+    "final_private_release_restore": "PASS;86real files verified and published by the final helper"
+  },
+  "github_actions": {
+    "run": "https://github.com/realarbird/VectorFS/actions/runs/42344204000",
+    "state": "NOT STARTED: account billing/spending limit restriction",
+    "test_steps_started": 0
+  },
+  "concurrent_restore_preserves_new_file": "PASS; regression creates a conflicting file after preflight",
+  "tested_code_commit": "fb3afc7e2fa27fef52ce88f8306e3cefc0205e39",
+  "server_data_archives_verified": [
+    {
+      "name": "vectorfs-authored-assets.tar.gz",
+      "bytes": 72920967,
+      "sha256": "def9ca4a1c77eab269620a2d8e35d027f89a2ceb00fb27ef2b5e537b5d8990d0",
+      "server_digest_match": true
+    },
+    {
+      "name": "vectorfs-review-evidence.tar.gz",
+      "bytes": 354686075,
+      "sha256": "a510c3609ba2a8d0695c1d11828d0b235e480fa00fc16a395dbf09737ba92cf7",
+      "server_digest_match": true
+    },
+    {
+      "name": "vectorfs-review-workspaces.tar.gz",
+      "bytes": 183026298,
+      "sha256": "b2adc4742d4380dbacb23c6a09d3ad832203601501f001a99eb41c1a6bc96839",
+      "server_digest_match": true
+    },
+    {
+      "name": "vectorfs-runtime-cache.tar.gz",
+      "bytes": 1080490028,
+      "sha256": "6a3f807468bceac2f839a0034c556f14ae83062e7cf35a72c09aa6ff3aaa2b75",
+      "server_digest_match": true
+    }
+  ],
+  "offline_git_backup": "Complete history verified; exact final backup refs are listed in cloud-backup-index.json on the private release",
+  "claude_current_wip_matches_snapshot": "PASS: all six current file hashes still match aad884c backup"
+}
