@@ -75,6 +75,33 @@ an equilibrium or trajectory miss.
 The approved 0.06 kg m² steering inertia, 12 N m s/rad damping, 0.08 m trail,
 linkage/caster limits and linkage rate are unchanged. The bare linkage damping
 ratio becomes about 1.018. This is not a shimmy or aircraft handling pass.
-The companion equilibrium report will use the actual authored taxi nose load
-and compare the fixed surrogate to the unchanged 5 kt window. Static force
-balance is not an M7 trajectory, steering measurement or handling acceptance.
+The reproducible companion is `cargo run --locked -p vfs-sim --example
+m7_taxi_equilibrium`. It adapts the independently hash-checked archived support
+tool without integrating a trajectory. At 40° N, 75° W, sea level, calm standard
+weather, full 144 kg fuel and 1,157 kg total mass, it solves the straight 5 kt
+taxi wrench, shaft speed, throttle and compliant three-wheel support pose. It
+uses the approved 0.018 rolling coefficient and the legacy wheel-bearing drag,
+with neutral controls and no brakes. Only a diagnostic aircraft copy has its
+old contact forces removed; no production definition changes.
+
+| Quantity | Result |
+| --- | ---: |
+| Nose / left / right support | 2,228.287 / 4,592.798 / 4,546.332 N |
+| Nose fraction of support | 19.6024% |
+| Equilibrium shaft / throttle | 789.597 RPM / 0.123942 |
+| Thrust / projected wheelbase | 211.103 N / 1.650207 m |
+| Force / moment residual norms | 9.9e-13 N / 2.3e-13 N m |
+| Suspension pose residual | 1.8e-9 m |
+
+For the quasi-static steering estimate, the actual nose load gives
+`C=trail*N_nose*v^2/(g*wheelbase)=72.91866 N m`. Solve the unchanged spring
+against positive-trail alignment, `k*(10°-theta)=C*tan(theta)`. It gives 8.8728°
+wheel angle, 11.3833 N m reaction (below the approved 20 N m cap), 10.5708 m
+main-axle radius and **10.5753 m CG radius**. This is consistent with the frozen
+7–12 m window; it is not a measurement of that physical gate. The spring and
+roughness inputs were committed at `08f176c` before this diagnostic was run.
+No estimate was changed after the result. Data and validation are in
+`docs/coordination/m7-profile-revision-2026-11-07.json`.
+
+Static force balance and the quasi-static estimate are not an M7 trajectory,
+steering measurement, shimmy test or aircraft handling acceptance.
