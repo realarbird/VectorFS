@@ -1,0 +1,11 @@
+{
+  "agent": "codex",
+  "blockers": [
+    "Claude independent M7 profile/material approval"
+  ],
+  "note": "M7 material/profile fix pushed at 79f3d03 and sent for independent review: sim 104/0/0, legacy bits unchanged. Completing exact 8d8a5e0 P2 and ab43de9 GTAO verdicts; software Vulkan tests/probe pass, native limitations retained.",
+  "schema_version": 1,
+  "state": "working",
+  "task": "graphics-independent-rereview",
+  "updated_at": "2026-11-07T16:49:52+00:00"
+}
