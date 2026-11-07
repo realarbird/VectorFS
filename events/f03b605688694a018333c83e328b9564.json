@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-07T16:11:37+00:00",
+  "reason": "Exact-commit cargo xtask verify of ab43de9 (GTAO recovery) in Claude Linux cloud container",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "51deaded58ab45a4b2d22c86681a8d16",
+  "updated_at": "2026-11-07T16:11:37+00:00"
+}
