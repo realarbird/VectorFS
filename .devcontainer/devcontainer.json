@@ -1,0 +1,11 @@
+{
+  "name": "VectorFS agents (Linux CPU development)",
+  "image": "mcr.microsoft.com/devcontainers/rust:1-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "postCreateCommand": "bash scripts/cloud/bootstrap.sh codex --system-deps",
+  "remoteEnv": {
+    "CARGO_BUILD_JOBS": "4"
+  }
+}

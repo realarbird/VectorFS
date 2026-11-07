@@ -1,0 +1,41 @@
+{
+  "head": "5091e76d44908362dacb494a19ec30950ff8d639",
+  "tracked_files_checked": 666,
+  "review_only_test_changes": [
+    "crates/vfs-model/src/lib.rs"
+  ],
+  "production_source": "exact head; only model test instrumentation/additions differ",
+  "hardware": "Apple M4 (Metal, IntegratedGpu)",
+  "passed": {
+    "still_horizon": true,
+    "halton": true,
+    "silhouette": {
+      "hard": 0.7633066140623491,
+      "soft": 0.6297858611533058,
+      "gate": "soft < 0.9 * hard"
+    },
+    "horizontal_camera": {
+      "edge_mean": 33.58616504854369,
+      "gate": 45.0
+    },
+    "independent_moving_model": {
+      "edge_mean": 11.480952380952381,
+      "gate_reused_for_comparison": 45.0
+    }
+  },
+  "independent_vertical_camera": {
+    "edge_mean": 60.39521640091116,
+    "borrowed_horizontal_gate": 45.0,
+    "borrowed_gate_passed": false,
+    "flipped_y_mutant_edge_mean": 98.7929465301479,
+    "classification": "nonblocking directional quality limitation; not evidence for a Y-sign defect; existing frozen gates unchanged",
+    "original_moving_png": "taa-vertical-moving-original.png",
+    "original_still_png": "taa-vertical-still-original.png"
+  },
+  "limitations": [
+    "full verify log unavailable on disconnected external drive",
+    "no Windows execution",
+    "no separate GPU performance budget run",
+    "no depth-disocclusion rejection or reactive mask in this packet"
+  ]
+}

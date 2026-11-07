@@ -1,0 +1,117 @@
+[
+  {
+    "path": "/Users/ayanraj/Documents/VectorFS",
+    "head": "f4ad282b015caa7b73a490df8d4e9215eeb396a5",
+    "status": "?? docs/progress/2026-11-03-native-terrain-kjac.png\n?? docs/progress/2026-11-03-native-terrain-tetons.png\n",
+    "recovery_branch": "codex/backup-main-progress-2026-11-07",
+    "recovery_commit": "dc427fdd293738add76ffa2e2f14d83ea2fc66b1",
+    "original_index_unchanged": true,
+    "review_status": "ARCHIVE ONLY, NOT ACCEPTED"
+  },
+  {
+    "path": "/private/tmp/vectorfs-m3-core-3d90055",
+    "head": "3d90055e30fdddf0c0f83544f123166f579dd0b9",
+    "status": " M crates/vfs-core/src/lib.rs\n A crates/vfs-core/src/systems.rs\n M crates/vfs-core/src/types.rs\n A crates/vfs-core/tests/fixtures/m3-legacy/README.md\n A crates/vfs-core/tests/fixtures/m3-legacy/aircraft.json\n A crates/vfs-core/tests/fixtures/m3-legacy/aircraft.roundtrip.json\n A crates/vfs-core/tests/fixtures/m3-legacy/controls.json\n A crates/vfs-core/tests/fixtures/m3-legacy/snapshot.json\n A crates/vfs-core/tests/fixtures/m3-legacy/state.json\n A crates/vfs-core/tests/fixtures/m3-systems/complete.json\n A crates/vfs-core/tests/systems.rs\n M crates/vfs-sim/src/aircraft.rs\n M crates/vfs-sim/src/engine.rs\n M crates/vfs-sim/src/recording.rs\n M crates/vfs-sim/src/trim.rs\n A crates/vfs-sim/tests/fixtures/m3-legacy/identity.json\n A crates/vfs-sim/tests/fixtures/m3-legacy/recording.hex\n M crates/vfs-sim/tests/golden.rs\n A crates/vfs-sim/tests/systems_contract.rs\n",
+    "recovery_branch": "codex/backup-m3-core-3d90055-2026-11-07",
+    "recovery_commit": "7bce9e43a9f74240384a728132394410c889743d",
+    "original_index_unchanged": true,
+    "review_status": "ARCHIVE ONLY, NOT ACCEPTED"
+  },
+  {
+    "path": "/private/tmp/vectorfs-m7-core-types",
+    "head": "29ffdeb0d047b5fa3e0148519eb716ed21db35d2",
+    "status": " M crates/vfs-core/src/lib.rs\n M crates/vfs-core/src/types.rs\n M crates/vfs-sim/src/aerodynamics.rs\n M crates/vfs-sim/src/aircraft.rs\n M crates/vfs-sim/src/engine.rs\n M crates/vfs-sim/src/trim.rs\n M crates/vfs-sim/src/validation.rs\n?? crates/vfs-core/src/flight_model.rs\n?? crates/vfs-core/tests/flight_model.rs\n?? crates/vfs-sim/tests/flight_model_contract.rs\n?? crates/vfs-sim/tests/zz_m7_contract_before_after.rs\n",
+    "recovery_branch": "codex/backup-m7-core-types-2026-11-07",
+    "recovery_commit": "da219c85c43f880bac8834dfcd257bb32ffe92e5",
+    "original_index_unchanged": true,
+    "review_status": "ARCHIVE ONLY, NOT ACCEPTED"
+  },
+  {
+    "path": "/private/tmp/vectorfs-review-663abb4",
+    "head": "663abb42ddfff6a944655328cb2fc9dad2e180b3",
+    "status": " M crates/vfs-app/src/main.rs\n A crates/vfs-model/tests/codex_review_regressions.rs\n",
+    "recovery_branch": "codex/backup-review-663abb4-2026-11-07",
+    "recovery_commit": "c1e7dc025855fc82d7ff392ae287db35f028f006",
+    "original_index_unchanged": true,
+    "review_status": "ARCHIVE ONLY, NOT ACCEPTED"
+  },
+  {
+    "path": "/private/tmp/vectorfs-review-6f86e03",
+    "head": "6f86e03d91ae40ed268e52b6022674f6a61a75d5",
+    "status": " M crates/vfs-app/src/main.rs\n M crates/vfs-sim/tests/golden.rs\n?? crates/vfs-model/tests/codex_review_regressions.rs\n",
+    "recovery_branch": "codex/backup-review-6f86e03-2026-11-07",
+    "recovery_commit": "39ebbdbc24db1a1fcd4f2a64baa35dbf8d83cfee",
+    "original_index_unchanged": true,
+    "review_status": "ARCHIVE ONLY, NOT ACCEPTED"
+  },
+  {
+    "path": "/private/tmp/vectorfs-review-audio",
+    "head": "08c41e7a11a28fe6780d290e7b25447e6fc3f5f9",
+    "status": "?? crates/vfs-audio/tests/zz_codex_review.rs\n",
+    "recovery_branch": "codex/backup-review-audio-2026-11-07",
+    "recovery_commit": "2d80110ea10889394f58c16d495100fa4071dddf",
+    "original_index_unchanged": true,
+    "review_status": "ARCHIVE ONLY, NOT ACCEPTED"
+  },
+  {
+    "path": "/private/tmp/vectorfs-review-egt-before",
+    "head": "05af4db65204003d3df29ce3019fb1bd4943e56e",
+    "status": "?? crates/vfs-sim/tests/zz_codex_egt_identity.rs\n?? crates/vfs-sim/tests/zz_codex_m7_feasibility.rs\n?? crates/vfs-sim/tests/zz_codex_m7_transition.rs\n",
+    "recovery_branch": "codex/backup-review-egt-before-2026-11-07",
+    "recovery_commit": "c6cfe1625e32b42628b2f0a90335826ee20670a9",
+    "original_index_unchanged": true,
+    "review_status": "ARCHIVE ONLY, NOT ACCEPTED"
+  },
+  {
+    "path": "/private/tmp/vectorfs-review-emissive",
+    "head": "60a2e5789d67df0b16de3d52d3e3a1d036cc0c95",
+    "status": " M crates/vfs-app/src/lights.rs\n M crates/vfs-model/src/lib.rs\n",
+    "recovery_branch": "codex/backup-review-emissive-2026-11-07",
+    "recovery_commit": "ccf3c37a7288c773049335198011e0a43e92c7dc",
+    "original_index_unchanged": true,
+    "review_status": "ARCHIVE ONLY, NOT ACCEPTED"
+  },
+  {
+    "path": "/private/tmp/vectorfs-review-m3-post",
+    "head": "6f3837facf8147feec6d738024f35a6cdd6dbfbb",
+    "status": "?? crates/vfs-sim/tests/zz_codex_egt_identity.rs\n?? crates/vfs-sim/tests/zz_codex_m7_ground.rs\n?? crates/vfs-sim/tests/zz_codex_stage_c_post.rs\n",
+    "recovery_branch": "codex/backup-review-m3-post-2026-11-07",
+    "recovery_commit": "76ffe031283777ac6da29971a86330d251cc97c4",
+    "original_index_unchanged": true,
+    "review_status": "ARCHIVE ONLY, NOT ACCEPTED"
+  },
+  {
+    "path": "/private/tmp/vectorfs-review-systems-app",
+    "head": "b81627753598911d8ad85daa6293f0673eae2603",
+    "status": "?? crates/vfs-app/examples/zz_codex_review_fallback.rs\n?? crates/vfs-app/examples/zz_codex_review_runway.rs\n?? crates/vfs-avionics/examples/zz_codex_review_power.rs\n",
+    "recovery_branch": "codex/backup-review-systems-app-2026-11-07",
+    "recovery_commit": "96f7ca26e4e249e90ca471b05605309176233380",
+    "original_index_unchanged": true,
+    "review_status": "ARCHIVE ONLY, NOT ACCEPTED"
+  },
+  {
+    "path": "/Users/ayanraj/Documents/VectorFS-lanes/antigravity",
+    "head": "adf446df2413767ba0661219d624dc2fdc173d26",
+    "status": ""
+  },
+  {
+    "path": "/Users/ayanraj/Documents/VectorFS-lanes/claude",
+    "head": "21ecf3d145427de86020252935077ab9e42d6848",
+    "status": " M crates/vfs-render/src/lib.rs\n M crates/vfs-render/src/renderer.rs\n M crates/vfs-render/src/shaders/lighting.wgsl\n?? crates/vfs-render/src/occlusion.rs\n?? crates/vfs-render/src/shaders/occlusion.wgsl\n?? crates/vfs-render/src/shaders/occlusion_blur.wgsl\n"
+  },
+  {
+    "path": "/Users/ayanraj/Documents/VectorFS-lanes/codex",
+    "head": "a6787961e5a733d82d371fdb80841aa685ddb2e8",
+    "status": ""
+  },
+  {
+    "path": "/Users/ayanraj/Documents/VectorFS-lanes/land-m7-types",
+    "head": "e61fedeceb54705cb4f475a66862530c935c5e90",
+    "status": ""
+  },
+  {
+    "path": "/Users/ayanraj/Documents/VectorFS-lanes/review-stage-a",
+    "head": "71d887d1b80df712d03dac76992c8f752bece10e",
+    "status": ""
+  }
+]

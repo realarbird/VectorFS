@@ -1,0 +1,15 @@
+{
+  "branch": "codex/backup-claude-gtao-2026-11-07",
+  "commit": "aad884c3f76989dbfd2ca07cc2400343e0f69d4d",
+  "base": "21ecf3d145427de86020252935077ab9e42d6848",
+  "status": "UNREVIEWED unfinished GTAO; recovery checkpoint only",
+  "files_sha256": {
+    "crates/vfs-render/src/lib.rs": "3b5eccc05f062af6da856650f3b3135be35615e36ba8d5f37884533f99f30b9d",
+    "crates/vfs-render/src/renderer.rs": "3aa98a45fa66a082b660fe6dff6ffce54ed954223c066dceb6462c7171c45739",
+    "crates/vfs-render/src/shaders/lighting.wgsl": "ace82335f8a5549648e4ea05f61610f07aa02abe3a0111a81cca2bea9c00e6c5",
+    "crates/vfs-render/src/occlusion.rs": "cf804a0b5731954d3f2564754774d9525f7e25476a8682158cb2f47b49d40428",
+    "crates/vfs-render/src/shaders/occlusion.wgsl": "ac5a8667264ec0fc703aace35777035cd131dd56cb822681bb485b4464fd5e97",
+    "crates/vfs-render/src/shaders/occlusion_blur.wgsl": "4552c87e0e453c49884ff83620592968f3846bf6620a7e3a569959347bb4d3eb"
+  },
+  "original_worktree_and_index_unchanged": true
+}

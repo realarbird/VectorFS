@@ -1,0 +1,53 @@
+{
+  "head": "a886a830510bf88896f9d9777f59e4274372413d",
+  "verdict": "REQUEST CHANGES",
+  "source_pin": {
+    "files": 671,
+    "only_review_test_changes": [
+      "crates/vfs-model/src/lib.rs"
+    ]
+  },
+  "hardware": "Apple M4 (Metal, IntegratedGpu)",
+  "existing_swept_disc_cpu_test": "PASS",
+  "independent_metal_probes": {
+    "opaque_spinner": {
+      "stopped": [
+        255,
+        69,
+        68
+      ],
+      "fully_blurred": [
+        182,
+        191,
+        196
+      ],
+      "no_aircraft": [
+        182,
+        191,
+        196
+      ],
+      "exact_head": "FAIL spinner disappears",
+      "proof_fix": "PASS preserve spinner"
+    },
+    "glass_node_order_invariance": {
+      "near_first": [
+        152,
+        157,
+        175
+      ],
+      "far_first": [
+        155,
+        157,
+        171
+      ],
+      "exact_head": "FAIL same scene depends on node order",
+      "proof_fix": "PASS depth sort gives same result"
+    }
+  },
+  "limitations": [
+    "proof fixes were disposable, restored production source before reporting",
+    "full verify log unavailable on external drive",
+    "no real trainer GLB visual rerun because assets drive unavailable",
+    "no Windows execution"
+  ]
+}

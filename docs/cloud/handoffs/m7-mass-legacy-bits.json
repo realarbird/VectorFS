@@ -1,0 +1,16 @@
+{
+  "checkpoints": 8715,
+  "words": 252735,
+  "trace_files": 12,
+  "sorted_sha256": "821a53d70a89f3060b37c147b7a9cf08a54a5e808ed949fd1061c2a25a3a99e3",
+  "expected_sha256": "821a53d70a89f3060b37c147b7a9cf08a54a5e808ed949fd1061c2a25a3a99e3",
+  "match": true,
+  "tests": {
+    "passed": 13,
+    "failed": 0
+  },
+  "command": "cargo test --offline --locked -p vfs-sim --test golden",
+  "output_directory": "/Volumes/VectorFS/codex-evidence-2026-11-06/m7-mass-legacy-bits",
+  "log": "/Volumes/VectorFS/codex-evidence-2026-11-06/m7-mass-golden.log",
+  "count_rule": "29 terminal hexadecimal words per checkpoint; preceding IDs may contain whitespace"
+}

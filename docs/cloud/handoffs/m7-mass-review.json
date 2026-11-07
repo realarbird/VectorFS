@@ -1,0 +1,65 @@
+{
+  "head": "a6787961e5a733d82d371fdb80841aa685ddb2e8",
+  "parent": "0911964ac96829e7cb3a88cfb1321f73ba1a18a7",
+  "base_main": "f4ad282",
+  "scope": "Test-only instantaneous fixed-axis body/rotor mass operator; production admission remains fail-closed",
+  "files": {
+    "crates/vfs-sim/src/ground/mass.rs": "6d329fd4c331e012337367a64abb7efce6c60b601edade7f18f7d9ffe1159f21",
+    "crates/vfs-sim/src/ground/mod.rs": "b7541089d47a6a0dfe43198f42d35db80c3901ea51e6a0ba2218e010c7a0b20a",
+    "docs/design/flight-model-m7.md": "7e3f33f110d2f432969cc4ba7d5cc86f2774f3e09963c012be128f4d6e8c44af"
+  },
+  "focused_tests": {
+    "passed": 16,
+    "failed": 0,
+    "log": "/Volumes/VectorFS/codex-evidence-2026-11-06/m7-coupling-tests.log"
+  },
+  "strict_sim_clippy": {
+    "exit_code": 0,
+    "log": "/Volumes/VectorFS/codex-evidence-2026-11-06/m7-coupling-clippy.log"
+  },
+  "workspace_fmt": "PASS",
+  "git_diff_check": "PASS",
+  "full_verification": {
+    "state": "PASS",
+    "record": "/Volumes/VectorFS/codex-evidence-2026-11-06/m7-mass-full-verify.json",
+    "totals": {
+      "passed": 358,
+      "failed": 0,
+      "ignored": 1,
+      "groups": 50
+    },
+    "record_sha256": "b34dde299773c186ea6bdfe053c1b22118d96f2161bb1937d7c285a8073edbb9"
+  },
+  "legacy_exact_bits": {
+    "state": "PASS",
+    "checkpoints": 8715,
+    "words": 252735,
+    "trace_files": 12,
+    "sorted_sha256": "821a53d70a89f3060b37c147b7a9cf08a54a5e808ed949fd1061c2a25a3a99e3",
+    "expected_sha256": "821a53d70a89f3060b37c147b7a9cf08a54a5e808ed949fd1061c2a25a3a99e3",
+    "match": true,
+    "tests": {
+      "passed": 13,
+      "failed": 0
+    },
+    "command": "cargo test --offline --locked -p vfs-sim --test golden",
+    "output_directory": "/Volumes/VectorFS/codex-evidence-2026-11-06/m7-mass-legacy-bits",
+    "log": "/Volumes/VectorFS/codex-evidence-2026-11-06/m7-mass-golden.log",
+    "count_rule": "29 terminal hexadecimal words per checkpoint; preceding IDs may contain whitespace"
+  },
+  "preceding_foundation_verification": "/Volumes/VectorFS/codex-evidence-2026-11-06/m7-foundation-full-verify.json",
+  "limitations": [
+    "No live M7 evaluator, factory, trajectory or handling claim",
+    "Frozen axes during impulses; contact Jacobians and transport/gyroscopic prediction are not implemented",
+    "Steering/recapture estimates remain pending Claude review",
+    "No Windows execution claim"
+  ],
+  "logs_sha256": {
+    "m7-coupling-tests.log": "aa6c63c5fca9e4735e9924dd93b866d54868058f84fecc91c0b09709a101fd75",
+    "m7-coupling-clippy.log": "a91082ea979b3e73edc2597442e130cae3b6631d354232e40aec851ed9417373",
+    "m7-mass-golden.log": "37cd2d932686f5acc88c0fa271869d051a0c69486b31c49642b7728db3559bc6"
+  },
+  "mesh_review_request": "msg_1794020835145_7a4023",
+  "heavy_job_lock": "released",
+  "working_tree": "clean"
+}
