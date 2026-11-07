@@ -1,0 +1,35 @@
+   Compiling num-traits v0.2.19
+   Compiling syn v2.0.119
+   Compiling serde_core v1.0.229
+   Compiling ordered-float v5.5.1
+   Compiling serde v1.0.229
+   Compiling vfs-core v0.2.0 (/workspace/VectorFS-review/crates/vfs-core)
+   Compiling zerocopy-derive v0.8.63
+   Compiling zerocopy v0.8.63
+   Compiling half v2.7.1
+   Compiling naga v30.0.1
+   Compiling wgpu-naga-bridge v30.0.1
+   Compiling wgpu-hal v30.0.1
+   Compiling wgpu-core-deps-windows-linux-android v30.0.1
+   Compiling wgpu-core v30.0.1
+   Compiling wgpu v30.0.1
+   Compiling vfs-render v0.2.0 (/workspace/VectorFS-review/crates/vfs-render)
+    Finished `test` profile [optimized + debuginfo] target(s) in 1m 32s
+     Running tests/codex_ao_open.rs (/workspace/VectorFS/.cache/runtime/target/codex-review/debug/deps/codex_ao_open-83e86f3c6d02dd17)
+
+running 1 test
+independent AO adapter: llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu)
+independent AO open altitude=1 angle=5: on=84.1382 off=84.5696 loss=0.510%
+independent AO open altitude=1 angle=15: on=84.0233 off=84.2970 loss=0.325%
+independent AO open altitude=1 angle=30: on=84.1293 off=84.2970 loss=0.199%
+independent AO open altitude=1 angle=60: on=84.2586 off=84.2970 loss=0.046%
+independent AO open altitude=1 angle=85: on=84.2970 off=84.2970 loss=0.000%
+independent AO open altitude=10 angle=5: on=84.5280 off=84.9552 loss=0.503%
+independent AO open altitude=10 angle=15: on=84.1216 off=84.4040 loss=0.335%
+independent AO open altitude=10 angle=30: on=84.1596 off=84.3364 loss=0.210%
+independent AO open altitude=10 angle=60: on=84.2585 off=84.2995 loss=0.049%
+independent AO open altitude=10 angle=85: on=84.2966 off=84.2966 loss=0.000%
+test unoccluded_ground_keeps_its_light_at_grazing_views ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.79s
+

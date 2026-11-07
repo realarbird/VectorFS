@@ -63,7 +63,8 @@
     "docs/coordination/evidence/2026-11-07/m7-clippy.txt": "288f89683d33897d05e02305936778b18d6bec28207a78063c9aa2a09c92109f",
     "docs/coordination/evidence/2026-11-07/m7-tests.txt": "b310769481da45362776e542b00aa2fa22224dac94157c381f0979fbf9fca667",
     "docs/coordination/evidence/2026-11-07/p2-exact-tests.txt": "9329da9505e0866be8bd9bec9dc856c51c42fc05c9f843d94fb1c23a08b575b8",
-    "docs/coordination/evidence/2026-11-07/p2-clippy.txt": "a5b8ede0039124acc189f5aaacd1bbacf6bb57ec486949e34875ce0462f6a336"
+    "docs/coordination/evidence/2026-11-07/p2-clippy.txt": "a5b8ede0039124acc189f5aaacd1bbacf6bb57ec486949e34875ce0462f6a336",
+    "docs/coordination/evidence/2026-11-07/ao-probe-final.txt": "3619c46839f26b0c9568b720bd3f6acee93c27421e098916a04cb43d8a93933d"
   },
   "limitations": [
     "No Metal or Windows run",
@@ -73,5 +74,6 @@
     "GTAO screen-radius cap and caster cost need native quality/performance assessment"
   ],
   "focused_p2_clippy": "PASS -D warnings at exact 8d8a5e0; all targets of the five changed graphics crates",
-  "workspace_format": "PASS at exact 8d8a5e0"
+  "workspace_format": "PASS at exact 8d8a5e0",
+  "formatted_probe_rerun": "PASS at exact ab43de9; working adapter required; all ten grazing/height combinations"
 }
