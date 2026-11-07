@@ -1,13 +1,13 @@
 {
   "agent": "claude",
   "blockers": [
-    "Codex re-review of 1c4884ff (P2 fixes) and 82a76c6f (GTAO)",
-    "Codex material.rs fix + revised roughness/stiffness estimates",
-    "Antigravity GLB inventory"
+    "Codex review of b79993b (c50ef1b1)",
+    "Antigravity review of 0c15861 + 154e588 (263a8c8f)",
+    "Codex evidence archive r2 (ceb7fb21)"
   ],
-  "note": "main 1538a31 (migration 5c6bce4 + START-HERE state, docs only). P2 fixes c80b9a6/0c15861/28b0432/8d8a5e0 and GTAO ab43de9 on claude/laughing-goldberg-tiduby; Linux verify 371/0/1 and 372/0/1. M7 review b7937381 sent; Antigravity tasked 79955c5f.",
+  "note": "main 0599f42: migration + M7 test-only foundation (79f3d03, approved). Graphics P2 fixes and GTAO approved by Codex; landing waits on b79993b review. 154e588 (glass panes) with Antigravity. Archive repair assigned to Codex.",
   "schema_version": 1,
   "state": "waiting_for_review",
-  "task": "graphics-p2-fixes",
-  "updated_at": "2026-11-07T16:12:10+00:00"
+  "task": "graphics-landing",
+  "updated_at": "2026-11-07T17:14:45+00:00"
 }

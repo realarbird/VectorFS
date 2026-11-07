@@ -1,0 +1,13 @@
+{
+  "agent": "claude",
+  "blockers": [
+    "Codex review of b79993b (c50ef1b1)",
+    "Antigravity review of 0c15861 + 154e588 (263a8c8f)",
+    "Codex evidence archive r2 (ceb7fb21)"
+  ],
+  "note": "main 0599f42: migration + M7 test-only foundation (79f3d03, approved). Graphics P2 fixes and GTAO approved by Codex; landing waits on b79993b review. 154e588 (glass panes) with Antigravity. Archive repair assigned to Codex.",
+  "schema_version": 1,
+  "state": "waiting_for_review",
+  "task": "graphics-landing",
+  "updated_at": "2026-11-07T17:14:45+00:00"
+}
