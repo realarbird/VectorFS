@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-07T19:29:29+00:00",
+  "expires_at": "2026-11-07T18:26:16+00:00",
   "reason": "Full cargo xtask verify of the graphics stack merge (154e588) onto main 0599f42, lavapipe; no native performance claim",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "333178eefb5b4f54b8b21b6ca812e7e2",
-  "updated_at": "2026-11-07T17:59:29+00:00"
+  "updated_at": "2026-11-07T18:26:16+00:00"
 }
