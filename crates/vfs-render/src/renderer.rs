@@ -12,6 +12,7 @@ use crate::atmosphere::{
 use crate::clouds::{CloudLayer, Clouds};
 use crate::frame::{CascadeViews, FrameView, GeometryPass, OverlayPass, Targets, VIEW_WGSL, ViewUniform};
 use crate::gpu::Gpu;
+use crate::occlusion::{AmbientOcclusion, OcclusionView};
 use crate::post::{Exposure, Post};
 use crate::shadow::{AircraftShadow, CASCADE_SPLITS, CascadeShadow, ShadowFocus, ShadowTarget, cascade};
 use crate::taa::{JUMP_M, Temporal, halton};
@@ -61,6 +62,7 @@ pub struct Renderer {
     shadow: AircraftShadow,
     shadow_focus: Option<ShadowFocus>,
     cascades: CascadeShadow,
+    occlusion: AmbientOcclusion,
     temporal: Temporal,
     clouds: Clouds,
     forward_group: wgpu::BindGroup,
@@ -169,12 +171,14 @@ impl Renderer {
                     },
                     count: None,
                 },
+                texture_entry(7, fragment),
             ],
         });
         let shadow = AircraftShadow::new(gpu, &view_layout);
         let cascades = CascadeShadow::new(gpu, &view_layout);
+        let occlusion = AmbientOcclusion::new(gpu, &targets, &view_buffer, NEAR_PLANE_M);
         let lighting_targets =
-            lighting_targets_group(gpu, &lighting_targets_layout, &targets, &shadow, &cascades);
+            lighting_targets_group(gpu, &lighting_targets_layout, &targets, &shadow, &cascades, &occlusion);
         let lighting_pipeline = fullscreen_pipeline(
             gpu,
             "lighting",
@@ -245,6 +249,7 @@ impl Renderer {
             shadow,
             shadow_focus: None,
             cascades,
+            occlusion,
             temporal,
             clouds,
             forward_group,
@@ -283,6 +288,12 @@ impl Renderer {
         self.temporal.enabled = on;
     }
 
+    /// Screen-space ambient occlusion of sky light. Off by default, as the temporal pass is; the
+    /// window and the flight capture turn it on.
+    pub fn set_occlusion(&mut self, on: bool) {
+        self.occlusion.enabled = on;
+    }
+
     /// Where the aircraft's sun shadow map goes from the next frame on; `None` casts no shadow.
     pub fn set_shadow_focus(&mut self, focus: Option<ShadowFocus>) {
         self.shadow_focus = focus;
@@ -293,12 +304,14 @@ impl Renderer {
             return;
         }
         self.targets = Targets::new(gpu, width, height);
+        self.occlusion.resize(gpu, &self.targets, &self.view_buffer);
         self.lighting_targets = lighting_targets_group(
             gpu,
             &self.lighting_targets_layout,
             &self.targets,
             &self.shadow,
             &self.cascades,
+            &self.occlusion,
         );
         self.post.resize(gpu, &self.targets.hdr, width, height);
         self.temporal.resize(gpu, &self.targets, &self.view_buffer, &self.post.exposure);
@@ -502,6 +515,10 @@ impl Renderer {
                 geometry.draw(&mut pass);
             }
         }
+        // The pattern turns every frame only when the temporal pass is there to average it.
+        let frame = if self.temporal.enabled { self.frame } else { 0 };
+        let camera = OcclusionView { forward: inputs.forward, up: inputs.up, fov_y: inputs.fov_y, frame };
+        self.occlusion.run(gpu, &mut encoder, &self.targets, &camera);
         draw_fullscreen(
             &mut encoder,
             "lighting",
@@ -625,6 +642,7 @@ fn lighting_targets_group(
     targets: &Targets,
     shadow: &AircraftShadow,
     cascades: &CascadeShadow,
+    occlusion: &AmbientOcclusion,
 ) -> wgpu::BindGroup {
     bind_group(
         gpu,
@@ -637,6 +655,7 @@ fn lighting_targets_group(
             wgpu::BindingResource::TextureView(&shadow.view),
             wgpu::BindingResource::Sampler(&shadow.sampler),
             wgpu::BindingResource::TextureView(&cascades.array),
+            wgpu::BindingResource::TextureView(&occlusion.resolved),
         ],
     )
 }

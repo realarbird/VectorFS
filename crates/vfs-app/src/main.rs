@@ -166,12 +166,14 @@ fn frame_times(
                label: &str,
                clouds,
                shadow,
-               temporal|
+               temporal,
+               occlusion|
      -> Result<serde_json::Value> {
         let renderer = capture.renderer_mut();
         renderer.set_clouds(clouds);
         renderer.set_shadow_focus(shadow);
         renderer.set_temporal(temporal);
+        renderer.set_occlusion(occlusion);
         for _ in 0..WARM_UP {
             capture.time_frame(inputs)?;
         }
@@ -189,10 +191,11 @@ fn frame_times(
         );
         Ok(serde_json::json!({ "mean_ms": mean, "p50_ms": at(50), "p95_ms": at(95), "p99_ms": at(99) }))
     };
-    let all = run(capture, "all on", clouds, shadow, true)?;
-    let no_clouds = run(capture, "no clouds", None, shadow, true)?;
-    let no_shadow = run(capture, "no shadow", clouds, None, true)?;
-    let no_temporal = run(capture, "no temporal", clouds, shadow, false)?;
+    let all = run(capture, "all on", clouds, shadow, true, true)?;
+    let no_clouds = run(capture, "no clouds", None, shadow, true, true)?;
+    let no_shadow = run(capture, "no shadow", clouds, None, true, true)?;
+    let no_temporal = run(capture, "no temporal", clouds, shadow, false, true)?;
+    let no_occlusion = run(capture, "no occlusion", clouds, shadow, true, false)?;
     let (width, height) = capture.size();
     let report = serde_json::json!({
         "adapter": capture.adapter(),
@@ -204,12 +207,14 @@ fn frame_times(
         "no_clouds": no_clouds,
         "no_shadow": no_shadow,
         "no_temporal": no_temporal,
+        "no_occlusion": no_occlusion,
     });
     std::fs::write(dir.join("bench.json"), serde_json::to_string_pretty(&report)?)?;
     let renderer = capture.renderer_mut();
     renderer.set_clouds(clouds);
     renderer.set_shadow_focus(shadow);
     renderer.set_temporal(true);
+    renderer.set_occlusion(true);
     Ok(())
 }
 
@@ -503,6 +508,7 @@ fn capture_flight(dir: &std::path::Path, start: &Start, bench: bool, time: Captu
     let mut capture = vfs_render::Capture::new(1600, 900)?;
     // The flight runs frame after frame like the window, so it is shown the same way.
     capture.renderer_mut().set_temporal(true);
+    capture.renderer_mut().set_occlusion(true);
     let link = world.link.clone();
     capture.add_pass_with(|gpu, layout| Box::new(Terrain::new(gpu, layout, link)));
     let mut runways = None;
@@ -866,6 +872,7 @@ impl Shell {
         let (width, height) = presenter.size();
         let mut renderer = Renderer::new(&gpu, presenter.format(), width, height);
         renderer.set_temporal(true);
+        renderer.set_occlusion(true);
         let (world, runway) = self.start.world()?;
         renderer.add_pass(Box::new(Terrain::new(&gpu, renderer.view_layout(), world.link.clone())));
         let runways = vfs_airport::AirportPass::new(&gpu, renderer.view_layout());

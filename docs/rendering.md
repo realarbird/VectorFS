@@ -11,6 +11,10 @@
      - The resolve picks a cascade by the same depth (clip w), not radial distance. A point whose radius has passed a split while its depth hasn't would land off the farther map. A lifted point that still leaves its map falls through to the next cascade.
      - Terrain casts what the camera draws, as drawn, so receivers and casters are the same meshes. Ground the camera doesn't draw, sunward or beside the view, casts from built nodes on current heights inside each cascade's box, at 32 shadow texels per grid cell. A missing node is built after everything the camera wants.
 3. **G-buffer.** Every `GeometryPass::draw` runs inside one render pass, with the view bound at group 0.
+   - **Ambient occlusion** (`occlusion.wgsl`, `Renderer::set_occlusion`; on in the window and the flight capture, off in other captures). Ground-truth ambient occlusion (Jimenez et al. 2016) from the depth and normal buffers at full size.
+     - Two slices through the view direction per pixel, each marched six steps both ways for its highest horizon within 1.5 m, at most 8% of the frame height. The visible arc is integrated in closed form.
+     - A 4×4 pattern rotates the slices from pixel to pixel, turning each frame only while the temporal pass is on to average it. A depth-aware 4×4 blur removes the pattern.
+     - The resolve multiplies it into the surface's baked occlusion, which scales sky light only.
 4. **Resolve** (`lighting.wgsl`). Lights each pixel with the sun (atmospheric transmittance and Earth shadow) and the sky (irradiance with ground bounce), adds what the surface emits itself, then applies aerial perspective to the sum. Draws the sky and sun disk where depth is clear.
 5. **Clouds** (`clouds.wgsl`, `Renderer::set_clouds`). The web build's single cumulus layer, ported:
    - A 1 500 m shell from the weather's base above the airport, on a sphere the Earth's size.

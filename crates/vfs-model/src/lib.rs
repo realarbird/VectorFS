@@ -1294,6 +1294,95 @@ mod tests {
         );
     }
 
+    /// Screen-space ambient occlusion on any adapter, software included: open ground keeps its
+    /// sky light, and the ground in the crease where an upright panel stands on it loses some.
+    /// Each comparison is between two frames of the same adapter, occlusion on and off.
+    #[test]
+    fn ambient_occlusion_darkens_a_crease_and_leaves_open_ground_alone() {
+        let (width, height) = (320, 240);
+        let Ok(mut capture) = Capture::new(width, height) else {
+            eprintln!("Skipping occlusion capture: no GPU adapter");
+            return;
+        };
+        capture.add_reference_ground();
+        let (lat, lon) = (43.6073 * DEG, -110.7377 * DEG);
+        let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let up = -down;
+        // The panel faces north (body x), its lower edge on the ellipsoid the ground draws.
+        let pose = BodyTransform::from_geodetic(lat, lon, 0.34, 0.0, 0.0, 0.0);
+        let base = pose.position_ecef - up * 0.34;
+        // From 6 m north of the panel and 2.5 m up, looking at its foot: far enough that the
+        // radius cap (8% of the frame height) still spans about 0.6 m there.
+        let eye = base + north * 6.0 + up * 2.5;
+        let inputs = FrameInputs {
+            eye_ecef: eye,
+            forward: (base - eye).normalize().as_vec3(),
+            up: up.as_vec3(),
+            fov_y: 60.0f32.to_radians(),
+            // Low in the south-east, so sky light is a large part of the ground's light.
+            sun: (-north * 0.7 + east * 0.6 + up * 0.38).normalize().as_vec3(),
+            exposure: Exposure::Manual(10.0),
+            dt: 1.0 / 60.0,
+        };
+        let luminance = |pixels: &[u8], x0: u32, x1: u32, y0: u32, y1: u32| -> f64 {
+            let mut sum = 0.0;
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    let i = ((y * width + x) * 4) as usize;
+                    sum += f64::from(pixels[i]) * 0.2126
+                        + f64::from(pixels[i + 1]) * 0.7152
+                        + f64::from(pixels[i + 2]) * 0.0722;
+                }
+            }
+            sum / f64::from((x1 - x0) * (y1 - y0))
+        };
+        let shot = |capture: &mut Capture, on: bool| {
+            capture.renderer_mut().set_occlusion(on);
+            capture.frame(&inputs).expect("warm-up");
+            capture.frame(&inputs).expect("frame")
+        };
+        // Ground alone: nothing within the radius stands above it.
+        let open_on = shot(&mut capture, true);
+        let open_off = shot(&mut capture, false);
+        let open = |p: &[u8]| luminance(p, 0, width, height / 2, height);
+        eprintln!("open ground: {:.2} with occlusion, {:.2} without", open(&open_on), open(&open_off));
+        assert!((open(&open_on) - open(&open_off)).abs() < 0.01 * open(&open_off) + 0.5);
+
+        let asset = Arc::new(GlbAsset::from_slice(&panel_quad_glb("wall")).unwrap());
+        let view_layout = capture.renderer_mut().view_layout().clone();
+        let pass = AircraftModelPass::from_asset(capture.gpu(), &view_layout, asset);
+        let controller = pass.controller();
+        capture.renderer_mut().add_pass(Box::new(pass));
+        controller.set_pose(pose);
+        let on = shot(&mut capture, true);
+        let off = shot(&mut capture, false);
+        if let Some(dir) = std::env::var_os("VFS_OCCLUSION_SHOTS") {
+            for (name, pixels) in [("on.png", &on), ("off.png", &off)] {
+                let file = File::create(Path::new(&dir).join(name)).unwrap();
+                let mut encoder = png::Encoder::new(BufWriter::new(file), width, height);
+                encoder.set_color(png::ColorType::Rgba);
+                encoder.write_header().and_then(|mut w| w.write_image_data(pixels)).unwrap();
+            }
+        }
+        // The panel's foot is the lowest row of the middle column that differs from open ground.
+        let (x0, x1) = (width / 2 - 6, width / 2 + 6);
+        let foot = (0..height)
+            .rev()
+            .find(|&y| {
+                (luminance(&off, x0, x1, y, y + 1) - luminance(&open_off, x0, x1, y, y + 1)).abs() > 8.0
+            })
+            .expect("the panel is in view");
+        // The ground just in front of it, against open ground in the same rows.
+        let (y0, y1) = (foot + 1, (foot + 6).min(height));
+        let (crease_on, crease_off) = (luminance(&on, x0, x1, y0, y1), luminance(&off, x0, x1, y0, y1));
+        eprintln!("foot at row {foot}; crease {crease_on:.2} with occlusion, {crease_off:.2} without");
+        assert!(crease_on < 0.95 * crease_off, "the crease keeps all its sky light");
+        assert!(crease_on > 0.4 * crease_off, "the crease went black");
+        // Well away from the panel, nothing changes.
+        let far = |p: &[u8]| luminance(p, 0, width / 6, height * 5 / 6, height);
+        assert!((far(&on) - far(&off)).abs() < 0.5, "occlusion reached ground far from the panel");
+    }
+
     #[test]
     fn the_aircraft_shadows_the_ground_beneath_it_only_when_a_shadow_focus_is_set() {
         let (width, height) = (320, 240);
