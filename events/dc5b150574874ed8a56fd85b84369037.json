@@ -1,0 +1,9 @@
+{
+  "agent": "antigravity",
+  "blockers": [],
+  "note": "Starting M4 KJAC kit placement in crates/vfs-airport/src/kit.rs on lane/antigravity from main 57b2d4f (aa95540b).",
+  "schema_version": 1,
+  "state": "working",
+  "task": "m4-kjac-kit-placement",
+  "updated_at": "2026-11-07T18:26:37+00:00"
+}
