@@ -1,0 +1,509 @@
+//! Instantaneous contact kinematics, compiled only with the test-only ground foundation.
+//!
+//! Generalized coordinates match `mass`: ECEF linear velocity, body angular velocity,
+//! three relative wheel spins and one optional relative caster rate. Angular velocity here
+//! is relative to ECEF (subtract the Earth rate before constructing a live evaluator).
+//! A positive spin rolls forwards. Tyre rows are ground-relative forward speed minus tread
+//! speed and wheel-right speed; brake rows are radius times relative wheel spin. The frame's
+//! published overspeed slip ratio will therefore have the opposite sign to the forward row.
+//!
+//! This module does not sample terrain, choose contact/material/mode limits, predict smooth
+//! motion, advance pose or publish state. Geometry and axes are frozen during the impulse.
+
+use super::{mass, solver};
+use crate::error::SimError;
+use vfs_core::math::{Mat3, Quat, Vec3, add, cross, dot, hypot, qnormalize, rotate, scale, sub, unrotate};
+
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Wheel {
+    /// Wheel centre relative to the instantaneous body CG, in body axes.
+    pub centre_body: Vec3,
+    /// Unit positive-spin axis in body axes: negative wheel-right for forward rolling.
+    pub spin_axis_body: Vec3,
+    pub radius_m: f64,
+    /// Unit canonical/roughened surface normal in ECEF. None leaves the tyre rows inactive,
+    /// for example outside the contact band; brakes and mechanical stops need no terrain.
+    /// Missing required terrain inside the contact band is an error for the caller, not a
+    /// reason to silently substitute None. Sampling/readiness belongs to the caller.
+    pub up_ecef: Option<Vec3>,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Caster {
+    pub wheel: usize,
+    pub pivot_body: Vec3,
+    /// Unit positive relative-steering axis in body coordinates.
+    pub axis_body: Vec3,
+    /// Converts the relative caster rate to the solver's contact-speed units.
+    pub stop_lever_m: f64,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Contact {
+    pub point_body: Vec3,
+    pub forward_ecef: Vec3,
+    pub right_ecef: Vec3,
+    /// Normal distance from wheel centre to the lowest point on its tilted circular tread.
+    pub support_radius_m: f64,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Assembly {
+    pub rows: mass::Jacobian,
+    pub contacts: [Option<Contact>; solver::WHEELS],
+    wheels: [Wheel; solver::WHEELS],
+    caster: Option<Caster>,
+}
+
+fn unit_axis(v: Vec3) -> Result<Vec3, SimError> {
+    let length = hypot(&v);
+    if !length.is_finite() || (length - 1.0).abs() > 1e-10 {
+        return Err(SimError::InvalidInput("ground contact unit axis"));
+    }
+    Ok(scale(v, 1.0 / length))
+}
+
+fn finite(v: Vec3) -> bool {
+    v.iter().all(|c| c.is_finite())
+}
+
+impl Assembly {
+    pub fn new(
+        attitude: Quat,
+        mut wheels: [Wheel; solver::WHEELS],
+        mut caster: Option<Caster>,
+    ) -> Result<Self, SimError> {
+        let attitude = qnormalize(attitude).map_err(|_| SimError::InvalidInput("ground contact attitude"))?;
+        for wheel in &mut wheels {
+            if !finite(wheel.centre_body) || !wheel.radius_m.is_finite() || wheel.radius_m <= 0.0 {
+                return Err(SimError::InvalidInput("ground wheel geometry"));
+            }
+            wheel.spin_axis_body = unit_axis(wheel.spin_axis_body)?;
+            wheel.up_ecef = wheel.up_ecef.map(unit_axis).transpose()?;
+        }
+        if let Some(c) = &mut caster {
+            if c.wheel >= solver::WHEELS
+                || !finite(c.pivot_body)
+                || !c.stop_lever_m.is_finite()
+                || c.stop_lever_m <= 0.0
+            {
+                return Err(SimError::InvalidInput("ground caster geometry"));
+            }
+            c.axis_body = unit_axis(c.axis_body)?;
+            // The approved instantaneous mass has body/rotor coupling but no wheel/caster
+            // rotor cross inertia. Its articulated interpretation is valid only when these
+            // axes are orthogonal; reject unsupported geometry instead of omitting that term.
+            if dot(c.axis_body, wheels[c.wheel].spin_axis_body).abs() > 1e-10 {
+                return Err(SimError::InvalidInput("ground wheel/caster cross inertia unsupported"));
+            }
+        }
+        let mut rows = [[0.0; mass::DOFS]; solver::ROWS];
+        let mut contacts = [None; solver::WHEELS];
+        for (i, wheel) in wheels.iter().enumerate() {
+            // A wheel brake acts on the relative rotor coordinate, hence its opposite body
+            // reaction comes through M^-1. It works without a surface. Adding a body torque
+            // here would count the reaction twice.
+            rows[3 * i + 2][6 + i] = wheel.radius_m;
+            let Some(up_ecef) = wheel.up_ecef else { continue };
+            let up_body = unrotate(attitude, up_ecef);
+            let in_plane = sub(up_body, scale(wheel.spin_axis_body, dot(up_body, wheel.spin_axis_body)));
+            let projected = hypot(&in_plane);
+            if !projected.is_finite() || projected < 1e-8 {
+                return Err(SimError::InvalidInput("ground wheel parallel to surface"));
+            }
+            let radial = scale(in_plane, -wheel.radius_m / projected);
+            let point = add(wheel.centre_body, radial);
+            let forward_body = scale(cross(wheel.spin_axis_body, up_body), 1.0 / projected);
+            let right_body = cross(forward_body, up_body);
+            let forward = rotate(attitude, forward_body);
+            let right = rotate(attitude, right_body);
+            for (local, (body, ecef)) in
+                [(forward_body, forward), (right_body, right)].into_iter().enumerate()
+            {
+                let row = &mut rows[3 * i + local];
+                row[..3].copy_from_slice(&ecef);
+                row[3..6].copy_from_slice(&cross(point, body));
+                row[6 + i] = dot(body, cross(wheel.spin_axis_body, radial));
+                if let Some(c) = caster.filter(|c| c.wheel == i) {
+                    row[9] = dot(body, cross(c.axis_body, sub(point, c.pivot_body)));
+                }
+            }
+            contacts[i] = Some(Contact {
+                point_body: point,
+                forward_ecef: forward,
+                right_ecef: right,
+                support_radius_m: wheel.radius_m * projected,
+            });
+        }
+        if let Some(c) = caster {
+            rows[solver::ROWS - 1][9] = c.stop_lever_m;
+        }
+        if !rows.iter().flatten().all(|v| v.is_finite())
+            || contacts.iter().flatten().any(|c| !finite(c.point_body) || !c.support_radius_m.is_finite())
+        {
+            return Err(SimError::NonFinite("ground contact Jacobian"));
+        }
+        Ok(Self { rows, contacts, wheels, caster })
+    }
+
+    /// Construct the matching instantaneous mass with exactly these wheel/caster axes.
+    pub fn mass(
+        &self,
+        linear: f64,
+        locked: Mat3,
+        wheel_inertias: [f64; solver::WHEELS],
+        caster_inertia: Option<f64>,
+    ) -> Result<mass::Mass, SimError> {
+        if self.caster.is_some() != caster_inertia.is_some() {
+            return Err(SimError::InvalidInput("ground caster inertia binding"));
+        }
+        mass::Mass::new(
+            linear,
+            locked,
+            std::array::from_fn(|i| mass::Rotor {
+                axis: self.wheels[i].spin_axis_body,
+                inertia: wheel_inertias[i],
+            }),
+            self.caster.zip(caster_inertia).map(|(c, inertia)| mass::Rotor { axis: c.axis_body, inertia }),
+        )
+    }
+
+    pub fn speeds(&self, velocity: mass::Velocity) -> Result<[f64; solver::ROWS], SimError> {
+        if !velocity.iter().all(|v| v.is_finite()) || (self.caster.is_none() && velocity[9] != 0.0) {
+            return Err(SimError::InvalidInput("ground contact velocity"));
+        }
+        let speed = self.rows.map(|row| row.into_iter().zip(velocity).map(|(a, b)| a * b).sum());
+        if !speed.iter().all(|v: &f64| v.is_finite()) {
+            return Err(SimError::NonFinite("ground contact speed"));
+        }
+        Ok(speed)
+    }
+
+    pub fn generalized_impulse(&self, impulses: [f64; solver::ROWS]) -> Result<mass::Velocity, SimError> {
+        if !impulses.iter().all(|v| v.is_finite())
+            || (self.caster.is_none() && impulses[solver::ROWS - 1] != 0.0)
+        {
+            return Err(SimError::InvalidInput("ground contact impulse"));
+        }
+        if self
+            .contacts
+            .iter()
+            .enumerate()
+            .any(|(i, contact)| contact.is_none() && (impulses[3 * i] != 0.0 || impulses[3 * i + 1] != 0.0))
+        {
+            return Err(SimError::InvalidInput("ground tyre impulse without a surface"));
+        }
+        let impulse =
+            std::array::from_fn(|i| (0..solver::ROWS).map(|row| self.rows[row][i] * impulses[row]).sum());
+        if !impulse.iter().all(|v: &f64| v.is_finite()) {
+            return Err(SimError::NonFinite("ground generalized contact impulse"));
+        }
+        Ok(impulse)
+    }
+
+    pub fn apply(
+        &self,
+        mass: &mass::Mass,
+        before: mass::Velocity,
+        impulses: [f64; solver::ROWS],
+    ) -> Result<mass::Velocity, SimError> {
+        mass.kinetic_energy(before)?;
+        let delta = mass.response(self.generalized_impulse(impulses)?)?;
+        let after = std::array::from_fn(|i| before[i] + delta[i]);
+        mass.kinetic_energy(after)?;
+        Ok(after)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vfs_core::{
+        fdlibm::oracle as math,
+        math::{norm, q_euler, qmul, unit},
+    };
+
+    fn wheels() -> [Wheel; 3] {
+        let centres = [[1.4, 0.0, 1.02], [-0.25, -1.22, 1.08], [-0.25, 1.22, 1.08]];
+        std::array::from_fn(|i| Wheel {
+            centre_body: centres[i],
+            spin_axis_body: [0.0, -1.0, 0.0],
+            radius_m: [0.23, 0.3, 0.3][i],
+            up_ecef: Some([0.0, 0.0, -1.0]),
+        })
+    }
+    fn caster() -> Caster {
+        Caster { wheel: 0, pivot_body: [1.48, 0.0, 1.02], axis_body: [0.0, 0.0, 1.0], stop_lever_m: 0.08 }
+    }
+    fn assembly(caster_installed: bool) -> Assembly {
+        Assembly::new([1.0, 0.0, 0.0, 0.0], wheels(), caster_installed.then(caster)).unwrap()
+    }
+    fn mass(a: &Assembly) -> mass::Mass {
+        a.mass(
+            1157.0,
+            [1250.0, 0.0, -85.0, 0.0, 1850.0, 0.0, -85.0, 0.0, 2650.0],
+            [0.4, 0.8, 0.8],
+            a.caster.map(|_| 0.06),
+        )
+        .unwrap()
+    }
+    fn near(a: f64, b: f64, limit: f64) {
+        assert!((a - b).abs() <= limit, "{a} != {b}, error {}", (a - b).abs());
+    }
+    fn turn(axis: Vec3, angle: f64, point: Vec3) -> Vec3 {
+        // Independent finite rotation of a marked material point, not a reselected tread point.
+        add(
+            add(scale(point, math::cos(angle)), scale(cross(axis, point), math::sin(angle))),
+            scale(axis, dot(axis, point) * (1.0 - math::cos(angle))),
+        )
+    }
+
+    #[test]
+    fn forward_rolling_and_brake_signs_match_contact_speed_units() {
+        let a = assembly(false);
+        let mut v = [3.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+        for (i, wheel) in wheels().iter().enumerate() {
+            v[6 + i] = 3.0 / wheel.radius_m;
+        }
+        let speed = a.speeds(v).unwrap();
+        for i in 0..3 {
+            near(speed[3 * i], 0.0, 1e-14);
+            near(speed[3 * i + 1], 0.0, 1e-14);
+            near(speed[3 * i + 2], 3.0, 1e-14);
+            near(a.contacts[i].unwrap().support_radius_m, wheels()[i].radius_m, 1e-14);
+        }
+        near(speed[9], 0.0, 0.0);
+    }
+
+    #[test]
+    fn tilted_tread_uses_one_circular_geometry_and_tangent_frame() {
+        let mut w = wheels();
+        w[0].up_ecef = Some(unit([0.1, 0.3, -1.0]));
+        let a = Assembly::new([1.0, 0.0, 0.0, 0.0], w, None).unwrap();
+        let c = a.contacts[0].unwrap();
+        let radial = sub(c.point_body, w[0].centre_body);
+        near(norm(radial), w[0].radius_m, 1e-14);
+        near(dot(radial, w[0].spin_axis_body), 0.0, 1e-14);
+        near(-dot(radial, w[0].up_ecef.unwrap()), c.support_radius_m, 1e-14);
+        for direction in [c.forward_ecef, c.right_ecef] {
+            near(norm(direction), 1.0, 1e-14);
+            near(dot(direction, w[0].up_ecef.unwrap()), 0.0, 1e-14);
+        }
+        near(dot(c.forward_ecef, c.right_ecef), 0.0, 1e-14);
+        near(a.rows[0][6], -w[0].radius_m, 1e-14);
+        near(a.rows[1][6], 0.0, 1e-14);
+    }
+
+    #[test]
+    fn a_trailing_caster_has_the_aligning_reaction_and_scaled_stop() {
+        let a = assembly(true);
+        let mut v = [0.0; mass::DOFS];
+        v[9] = 1.0;
+        let speed = a.speeds(v).unwrap();
+        near(speed[0], 0.0, 1e-14);
+        near(speed[1], -0.08, 1e-14);
+        near(speed[9], 0.08, 1e-14);
+        let mut impulse = [0.0; solver::ROWS];
+        impulse[1] = 40.0;
+        let applied = a.generalized_impulse(impulse).unwrap();
+        near(applied[9], -3.2, 1e-13);
+        near(applied[1], 40.0, 1e-14);
+    }
+
+    #[test]
+    fn caster_binding_and_rows_follow_the_supplied_wheel_order() {
+        let original = assembly(true);
+        let mut reordered = wheels();
+        reordered.swap(0, 2);
+        let moved =
+            Assembly::new([1.0, 0.0, 0.0, 0.0], reordered, Some(Caster { wheel: 2, ..caster() })).unwrap();
+        let velocity = [2.0, 0.1, 0.0, 0.03, -0.02, 0.1, 4.0, 3.0, 2.0, 0.2];
+        let mut reordered_velocity = velocity;
+        reordered_velocity.swap(6, 8);
+        let before = original.speeds(velocity).unwrap();
+        let after = moved.speeds(reordered_velocity).unwrap();
+        for (new, old) in [2, 1, 0].into_iter().enumerate() {
+            for row in 0..3 {
+                near(after[3 * new + row], before[3 * old + row], 1e-14);
+            }
+        }
+        near(after[9], before[9], 0.0);
+    }
+
+    #[test]
+    fn every_row_matches_finite_motion_of_the_marked_tread_point() {
+        let attitude = q_euler(0.18, -0.12, 0.37);
+        let mut w = wheels();
+        let steer = 0.16;
+        w[0].spin_axis_body = turn([0.0, 0.0, 1.0], steer, [0.0, -1.0, 0.0]);
+        let c = caster();
+        w[0].centre_body = add(c.pivot_body, turn(c.axis_body, steer, sub(w[0].centre_body, c.pivot_body)));
+        for wheel in &mut w {
+            wheel.up_ecef = Some(unit([0.03, -0.08, -1.0]));
+        }
+        let a = Assembly::new(attitude, w, Some(c)).unwrap();
+        let velocity = [2.1, -0.8, 0.3, 0.14, -0.07, 0.19, 5.0, -2.0, 3.0, 0.4];
+        let analytic = a.speeds(velocity).unwrap();
+        let omega = [velocity[3], velocity[4], velocity[5]];
+        let angular_speed = norm(omega);
+        let position = |wheel: usize, dt: f64| {
+            let radial = sub(a.contacts[wheel].unwrap().point_body, w[wheel].centre_body);
+            let point =
+                add(w[wheel].centre_body, turn(w[wheel].spin_axis_body, velocity[6 + wheel] * dt, radial));
+            let point = if wheel == c.wheel {
+                add(c.pivot_body, turn(c.axis_body, velocity[9] * dt, sub(point, c.pivot_body)))
+            } else {
+                point
+            };
+            let axis = scale(omega, 1.0 / angular_speed);
+            let half = angular_speed * dt * 0.5;
+            let s = math::sin(half);
+            let increment = [math::cos(half), axis[0] * s, axis[1] * s, axis[2] * s];
+            add(scale([velocity[0], velocity[1], velocity[2]], dt), rotate(qmul(attitude, increment), point))
+        };
+        for h in [1e-5, 1e-6] {
+            for i in 0..3 {
+                let measured = scale(sub(position(i, h), position(i, -h)), 0.5 / h);
+                near(dot(measured, a.contacts[i].unwrap().forward_ecef), analytic[3 * i], 2e-9);
+                near(dot(measured, a.contacts[i].unwrap().right_ecef), analytic[3 * i + 1], 2e-9);
+                near(w[i].radius_m * velocity[6 + i], analytic[3 * i + 2], 1e-14);
+            }
+        }
+    }
+
+    #[test]
+    fn jacobian_transpose_is_virtual_work_and_the_physical_contact_wrench() {
+        let a = assembly(true);
+        let velocity = [2.0, -0.3, 0.1, 0.1, -0.2, 0.05, 4.0, -3.0, 2.0, 0.4];
+        let impulses = [0.7, -0.4, 0.2, -0.5, 0.3, -0.1, 0.9, 0.2, -0.3, 0.6];
+        let generalized = a.generalized_impulse(impulses).unwrap();
+        let row_work: f64 = a.speeds(velocity).unwrap().into_iter().zip(impulses).map(|(v, p)| v * p).sum();
+        let full_work: f64 = velocity.into_iter().zip(generalized).map(|(v, p)| v * p).sum();
+        near(row_work, full_work, 1e-13);
+        let mut force = [0.0; 3];
+        let mut torque = [0.0; 3];
+        for (i, c) in a.contacts.iter().enumerate() {
+            let c = c.unwrap();
+            let f = add(scale(c.forward_ecef, impulses[3 * i]), scale(c.right_ecef, impulses[3 * i + 1]));
+            force = add(force, f);
+            torque = add(torque, cross(c.point_body, f));
+        }
+        for i in 0..3 {
+            near(generalized[i], force[i], 1e-14);
+            near(generalized[3 + i], torque[i], 1e-14);
+        }
+    }
+
+    #[test]
+    fn assembled_three_wheel_solve_preserves_full_energy_accounting() {
+        let a = assembly(true);
+        let mass = mass(&a);
+        let before = [0.04, 0.02, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+        let matrix = mass.effective_mass(&a.rows).unwrap();
+        let limits = [
+            solver::Limits { tire: 100.0, brake: 0.0 },
+            solver::Limits { tire: 100.0, brake: 10.0 },
+            solver::Limits { tire: 100.0, brake: 10.0 },
+        ];
+        let solved =
+            solver::solve(&matrix, a.speeds(before).unwrap(), limits, mass.kinetic_energy(before).unwrap())
+                .unwrap();
+        let after = a.apply(&mass, before, solved.impulses).unwrap();
+        let change = mass.kinetic_energy(after).unwrap() - mass.kinetic_energy(before).unwrap();
+        near(change, solved.work_j, 1e-12);
+        assert!(change <= 0.0 && solved.residual_mps <= solver::RESIDUAL_LIMIT_MPS);
+        let speed = a.speeds(after).unwrap();
+        for i in 0..3 {
+            assert!(speed[3 * i].abs() < 1e-6 && speed[3 * i + 1].abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn airborne_braking_and_caster_stops_keep_the_opposite_body_reaction() {
+        for caster_stop in [false, true] {
+            let mut w = wheels();
+            for wheel in &mut w {
+                wheel.up_ecef = None;
+            }
+            let a = Assembly::new([1.0, 0.0, 0.0, 0.0], w, caster_stop.then(caster)).unwrap();
+            assert!(a.contacts.iter().all(Option::is_none));
+            let mass = mass(&a);
+            let mut before = [0.0; mass::DOFS];
+            before[if caster_stop { 9 } else { 7 }] = 2.0;
+            let mut limits = [solver::Limits { tire: 0.0, brake: 0.0 }; 3];
+            if !caster_stop {
+                limits[1].brake = 10.0;
+            }
+            let stop = caster_stop.then_some(solver::Stop {
+                target_mps: 0.0,
+                minimum_impulse: f64::NEG_INFINITY,
+                maximum_impulse: 0.0,
+            });
+            let solved = solver::solve_with_stop(
+                &mass.effective_mass(&a.rows).unwrap(),
+                a.speeds(before).unwrap(),
+                limits,
+                stop,
+                mass.kinetic_energy(before).unwrap(),
+            )
+            .unwrap();
+            let after = a.apply(&mass, before, solved.impulses).unwrap();
+            let initial = mass.momentum(before).unwrap();
+            let final_momentum = mass.momentum(after).unwrap();
+            for i in 0..6 {
+                near(initial[i], final_momentum[i], 1e-12);
+            }
+            assert!(after[3..6].iter().any(|v| v.abs() > 1e-8));
+            assert!(mass.kinetic_energy(after).unwrap() < mass.kinetic_energy(before).unwrap());
+        }
+    }
+
+    #[test]
+    fn absent_surface_needs_no_tangent_frame_and_cannot_supply_a_tyre_impulse() {
+        let mut w = wheels();
+        for wheel in &mut w {
+            wheel.up_ecef = None;
+        }
+        let a = Assembly::new(q_euler(std::f64::consts::FRAC_PI_2, 0.0, 0.0), w, None).unwrap();
+        for i in 0..solver::WHEELS {
+            assert_eq!(a.rows[3 * i], [0.0; mass::DOFS]);
+            assert_eq!(a.rows[3 * i + 1], [0.0; mass::DOFS]);
+            near(a.rows[3 * i + 2][6 + i], w[i].radius_m, 0.0);
+            let mut impulse = [0.0; solver::ROWS];
+            impulse[3 * i] = 1.0;
+            assert!(matches!(
+                a.generalized_impulse(impulse),
+                Err(SimError::InvalidInput("ground tyre impulse without a surface"))
+            ));
+        }
+    }
+
+    #[test]
+    fn malformed_geometry_and_uninstalled_coordinates_fail_closed() {
+        let identity = [1.0, 0.0, 0.0, 0.0];
+        assert!(Assembly::new([0.0; 4], wheels(), None).is_err());
+        for bad in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            let mut w = wheels();
+            w[0].radius_m = bad;
+            assert!(Assembly::new(identity, w, None).is_err());
+        }
+        let mut w = wheels();
+        w[0].up_ecef = Some([0.0; 3]);
+        assert!(Assembly::new(identity, w, None).is_err());
+        let mut w = wheels();
+        w[0].spin_axis_body = w[0].up_ecef.unwrap();
+        assert!(Assembly::new(identity, w, None).is_err());
+        let mut c = caster();
+        c.wheel = 3;
+        assert!(Assembly::new(identity, wheels(), Some(c)).is_err());
+        let mut c = caster();
+        c.axis_body = unit([0.0, 0.1, 1.0]);
+        assert!(Assembly::new(identity, wheels(), Some(c)).is_err());
+        let a = assembly(false);
+        let mut v = [0.0; mass::DOFS];
+        v[9] = 1.0;
+        assert!(a.speeds(v).is_err());
+        assert!(a.generalized_impulse(v).is_err());
+        assert!(a.mass(1157.0, [1.0; 9], [0.4; 3], Some(0.06)).is_err());
+    }
+}
