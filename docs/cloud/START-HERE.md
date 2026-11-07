@@ -1,12 +1,32 @@
 # Resume VectorFS in the cloud
 
-The repository is private: https://github.com/realarbird/VectorFS. Start from
-`codex/cloud-handoff` until Claude reviews and lands the migration PR on main.
-It adds setup and coordination only, based on accepted main `f4ad282`; it does
-not accept the pending graphics or M7 branches. All agent lanes are published.
+The repository is private: https://github.com/realarbird/VectorFS. Claude reviewed
+the migration and landed it on main as `5c6bce4`; start from main. The merge adds
+setup and coordination only. It accepts none of the pending graphics or M7
+branches. All agent lanes are published.
+
+## Current state (Claude, 7 November 2026, cloud session)
+
+This section supersedes the saved-state table and decision list below wherever
+they disagree. The live board and inbox are authoritative after this.
+
+| Item | Exact commit | State |
+| --- | --- | --- |
+| main | 5c6bce4 | f4ad282 plus the migration (no-ff merge of 4ef3190) |
+| Eight graphics P2 fixes | c80b9a6, 0c15861, 28b0432, 8d8a5e0 | On `claude/laughing-goldberg-tiduby` over lane/claude 21ecf3d; awaiting Codex re-review (review_request 1c4884ff) |
+| GTAO | ab43de9 | Recovered from aad884c and finished, off by default; awaiting Codex review (82a76c6f) |
+| M7 foundation | a678796 | Solver/mass approved; material.rs P2 and profile revisions requested (review_response b7937381) |
+| Antigravity | - | Assigned the trainer GLB propeller/glass inventory, then an asset-side review of 0c15861 (task 79955c5f) |
+
+Linux x86_64 evidence from this session: `cargo xtask verify` passed 371/0/1 at
+8d8a5e0 and 372/0/1 at ab43de9 with lavapipe installed. The golden export
+reproduces sorted SHA-256 821a53d7...a99e3 on main and on a678796, matching the M4
+corpus. There is still no Windows or native GPU capture result for these commits.
+lane/claude stays at 21ecf3d until the fixes are approved; Claude then lands the
+stack on main.
 
 ```sh
-git clone --branch codex/cloud-handoff https://github.com/realarbird/VectorFS.git
+git clone https://github.com/realarbird/VectorFS.git
 cd VectorFS
 python3 scripts/agent_bus.py --agent codex board
 python3 scripts/agent_bus.py --agent codex inbox
@@ -37,7 +57,7 @@ infrastructure (or main once Claude lands it) before further work:
 ```sh
 git fetch origin
 git switch --track origin/lane/codex
-git merge origin/codex/cloud-handoff
+git merge origin/main
 source scripts/env.sh codex
 ```
 
