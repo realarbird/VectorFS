@@ -63,7 +63,18 @@ pub fn checked_autopilot(a: &AutopilotCommand) -> Result<AutopilotCommand, SimEr
     }
     Ok(*a)
 }
+/// The types land before the opt-in evaluator. Never treat an explicit new model as legacy.
+pub(crate) fn checked_flight_model(
+    s: Option<&SimulationState>,
+    a: &AircraftDefinition,
+) -> Result<(), SimError> {
+    if a.flight_model.is_some() || s.is_some_and(|s| s.flight_model.is_some()) {
+        return Err(SimError::InvalidInput("flight model evaluator unavailable"));
+    }
+    Ok(())
+}
 pub fn checked_state(s: &SimulationState, a: &AircraftDefinition) -> Result<(), SimError> {
+    checked_flight_model(Some(s), a)?;
     if !crate::dynamics::pack(s).iter().chain([s.time].iter()).all(|v| v.is_finite()) {
         return Err(SimError::InvalidInput("state numbers"));
     }

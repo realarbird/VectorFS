@@ -273,6 +273,7 @@ impl SimulationEngine {
             sequence: self.sequence,
             step_cost,
             context: None,
+            flight_model: None,
             systems: crate::systems::frame_with_autopilot(
                 &self.state,
                 &controls,
