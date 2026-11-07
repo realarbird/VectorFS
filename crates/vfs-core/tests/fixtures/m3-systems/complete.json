@@ -1,0 +1,654 @@
+{
+  "controls": {
+    "engine": {
+      "mixture": 1.0,
+      "magnetos": "both",
+      "carbHeat": 0.0
+    },
+    "fuel": {
+      "selector": 0,
+      "shutoff": false,
+      "auxiliaryPump": false
+    },
+    "electrical": {
+      "masterBattery": true,
+      "masterAlternator": true,
+      "avionicsMaster": true,
+      "pitotHeat": false,
+      "breakersClosed": 9223372036854775815
+    },
+    "lights": {
+      "switchesOn": 9223372036854775809,
+      "dimmers": [
+        0.25,
+        0.0,
+        0.75,
+        0.0
+      ]
+    },
+    "alternateStatic": false,
+    "parkingBrake": false
+  },
+  "definition": {
+    "schemaVersion": 1,
+    "modelId": "vectorfs-native-m3-systems-v1",
+    "revision": 1,
+    "engine": {
+      "induction": "fuelInjected",
+      "mixture": {
+        "cutoff": 0.05,
+        "reference": 1.0,
+        "points": [
+          {
+            "command": 0.0,
+            "powerFactor": 0.0,
+            "fuelFactor": 0.0,
+            "egtDeltaK": -500.0
+          },
+          {
+            "command": 0.75,
+            "powerFactor": 1.02,
+            "fuelFactor": 0.85,
+            "egtDeltaK": 60.0
+          },
+          {
+            "command": 1.0,
+            "powerFactor": 1.0,
+            "fuelFactor": 1.0,
+            "egtDeltaK": 0.0
+          }
+        ]
+      },
+      "ignition": {
+        "leftPowerFactor": 0.96,
+        "rightPowerFactor": 0.97,
+        "startingMagnetos": "left"
+      },
+      "starter": {
+        "ratedVoltageV": 24.0,
+        "stallCurrentA": 150.0,
+        "stallTorqueNm": 50.0,
+        "freeRpm": 500.0,
+        "minimumVoltageV": 16.0,
+        "maximumEngageRpm": 500.0,
+        "catchRpm": 180.0,
+        "sustainRpm": 300.0,
+        "catchTimeS": 0.2
+      },
+      "manifold": {
+        "idlePressureRatio": 0.3,
+        "openPressureRatio": 0.95,
+        "responseTimeS": 0.2
+      },
+      "thermal": {
+        "egt": {
+          "idleDeltaK": 500.0,
+          "ratedDeltaK": 800.0,
+          "heatTimeS": 15.0,
+          "coolTimeS": 30.0,
+          "airspeedCoolingPerMps": 0.01,
+          "warmK": 1050.0
+        },
+        "cht": {
+          "idleDeltaK": 100.0,
+          "ratedDeltaK": 250.0,
+          "heatTimeS": 15.0,
+          "coolTimeS": 30.0,
+          "airspeedCoolingPerMps": 0.01,
+          "warmK": 450.0
+        },
+        "oil": {
+          "idleDeltaK": 50.0,
+          "ratedDeltaK": 100.0,
+          "heatTimeS": 15.0,
+          "coolTimeS": 30.0,
+          "airspeedCoolingPerMps": 0.01,
+          "warmK": 360.0
+        }
+      },
+      "oil": {
+        "ratedRpm": 2400.0,
+        "ratedTemperatureK": 360.0,
+        "ratedPressurePa": 400000.0,
+        "reliefPressurePa": 600000.0,
+        "temperatureFactorPerK": 0.005,
+        "responseTimeS": 0.5
+      },
+      "warnings": {
+        "lowOilPressurePa": 150000.0,
+        "highOilTemperatureK": 390.0,
+        "highChtK": 550.0
+      },
+      "idleRpm": 650.0,
+      "idleTorqueNm": 0.0,
+      "carbHeatPowerFactor": 1.0,
+      "carbHeatDeltaK": 0.0
+    },
+    "fuel": {
+      "tanks": [
+        {
+          "id": "left",
+          "capacityKg": 72.0,
+          "initialFraction": 0.5,
+          "lowQuantityKg": 10.0
+        },
+        {
+          "id": "right",
+          "capacityKg": 72.0,
+          "initialFraction": 0.5,
+          "lowQuantityKg": 10.0
+        }
+      ],
+      "selectors": [
+        {
+          "id": "both",
+          "slot": 0,
+          "tankMask": 3
+        },
+        {
+          "id": "left",
+          "slot": 1,
+          "tankMask": 1
+        },
+        {
+          "id": "right",
+          "slot": 2,
+          "tankMask": 2
+        }
+      ],
+      "gravityPressurePa": 5000.0,
+      "enginePumpPressurePa": 30000.0,
+      "enginePumpFullRpm": 800.0,
+      "auxiliaryPumpPressurePa": 30000.0,
+      "minimumFeedPressurePa": 2000.0,
+      "lineResponseTimeS": 0.2
+    },
+    "electrical": {
+      "battery": {
+        "nominalVoltageV": 24.0,
+        "dischargedVoltageV": 21.0,
+        "capacityC": 126000.0,
+        "internalResistanceOhm": 0.03,
+        "maximumChargeCurrentA": 15.0,
+        "chargeEfficiency": 0.9,
+        "contactorPowerW": 5.0
+      },
+      "alternator": {
+        "regulatedVoltageV": 28.1,
+        "maximumCurrentA": 60.0,
+        "cutInRpm": 850.0,
+        "cutOutRpm": 750.0,
+        "minimumFieldVoltageV": 16.0,
+        "fieldPowerW": 25.0
+      },
+      "circuits": [
+        {
+          "id": "alt_field",
+          "slot": 0,
+          "bus": "main",
+          "parent": null,
+          "breakerRatingA": 10.0,
+          "tripI2tA2S": 100.0,
+          "coolingTimeS": 30.0,
+          "resetHeatFraction": 0.2
+        },
+        {
+          "id": "inst_lights",
+          "slot": 1,
+          "bus": "main",
+          "parent": null,
+          "breakerRatingA": 10.0,
+          "tripI2tA2S": 100.0,
+          "coolingTimeS": 30.0,
+          "resetHeatFraction": 0.2
+        },
+        {
+          "id": "beacon_strobe",
+          "slot": 2,
+          "bus": "main",
+          "parent": null,
+          "breakerRatingA": 10.0,
+          "tripI2tA2S": 100.0,
+          "coolingTimeS": 30.0,
+          "resetHeatFraction": 0.2
+        },
+        {
+          "id": "avionics",
+          "slot": 63,
+          "bus": "avionics",
+          "parent": null,
+          "breakerRatingA": 10.0,
+          "tripI2tA2S": 100.0,
+          "coolingTimeS": 30.0,
+          "resetHeatFraction": 0.2
+        }
+      ],
+      "loads": [
+        {
+          "id": "load-0",
+          "slot": 0,
+          "bus": "main",
+          "circuit": null,
+          "consumer": {
+            "kind": "starter"
+          }
+        },
+        {
+          "id": "load-1",
+          "slot": 1,
+          "bus": "main",
+          "circuit": 0,
+          "consumer": {
+            "kind": "alternatorField"
+          }
+        },
+        {
+          "id": "load-2",
+          "slot": 2,
+          "bus": "main",
+          "circuit": null,
+          "consumer": {
+            "kind": "auxiliaryFuelPump",
+            "powerW": 60.0
+          }
+        },
+        {
+          "id": "load-3",
+          "slot": 3,
+          "bus": "main",
+          "circuit": null,
+          "consumer": {
+            "kind": "pitotHeat",
+            "powerW": 100.0
+          }
+        },
+        {
+          "id": "load-4",
+          "slot": 4,
+          "bus": "main",
+          "circuit": 2,
+          "consumer": {
+            "kind": "lightSwitch",
+            "slot": 0,
+            "powerW": 25.0
+          }
+        },
+        {
+          "id": "load-5",
+          "slot": 5,
+          "bus": "main",
+          "circuit": 1,
+          "consumer": {
+            "kind": "lightDimmer",
+            "index": 0,
+            "powerW": 10.0
+          }
+        },
+        {
+          "id": "load-6",
+          "slot": 6,
+          "bus": "main",
+          "circuit": null,
+          "consumer": {
+            "kind": "flapMotor",
+            "powerW": 120.0
+          }
+        },
+        {
+          "id": "load-7",
+          "slot": 7,
+          "bus": "main",
+          "circuit": null,
+          "consumer": {
+            "kind": "turnCoordinator",
+            "powerW": 10.0
+          }
+        },
+        {
+          "id": "load-8",
+          "slot": 8,
+          "bus": "main",
+          "circuit": null,
+          "consumer": {
+            "kind": "annunciators",
+            "powerW": 5.0
+          }
+        },
+        {
+          "id": "load-9",
+          "slot": 9,
+          "bus": "avionics",
+          "circuit": 63,
+          "consumer": {
+            "kind": "avionics",
+            "powerW": 60.0
+          }
+        },
+        {
+          "id": "load-10",
+          "slot": 10,
+          "bus": "avionics",
+          "circuit": 63,
+          "consumer": {
+            "kind": "navCom",
+            "powerW": 25.0
+          }
+        },
+        {
+          "id": "load-11",
+          "slot": 11,
+          "bus": "avionics",
+          "circuit": 63,
+          "consumer": {
+            "kind": "transponder",
+            "powerW": 15.0
+          }
+        },
+        {
+          "id": "load-12",
+          "slot": 12,
+          "bus": "avionics",
+          "circuit": 63,
+          "consumer": {
+            "kind": "autopilot",
+            "standbyPowerW": 5.0,
+            "activePowerW": 40.0
+          }
+        },
+        {
+          "id": "load-13",
+          "slot": 13,
+          "bus": "main",
+          "circuit": null,
+          "consumer": {
+            "kind": "constant",
+            "powerW": 2.0
+          }
+        },
+        {
+          "id": "load-14",
+          "slot": 63,
+          "bus": "main",
+          "circuit": 2,
+          "consumer": {
+            "kind": "lightSwitch",
+            "slot": 63,
+            "powerW": 75.0
+          }
+        }
+      ],
+      "avionicsMinimumVoltageV": 20.0,
+      "lowVoltageV": 25.0
+    },
+    "lighting": {
+      "switches": [
+        {
+          "id": "beacon",
+          "slot": 0
+        },
+        {
+          "id": "landing",
+          "slot": 63
+        }
+      ],
+      "dimmers": [
+        {
+          "id": "panel",
+          "index": 0
+        },
+        {
+          "id": "glareshield",
+          "index": 1
+        },
+        {
+          "id": "radio",
+          "index": 2
+        },
+        {
+          "id": "pedestal",
+          "index": 3
+        }
+      ]
+    },
+    "vacuum": {
+      "fullRpm": 2400.0,
+      "ratedSuctionPa": 16931.95,
+      "maximumSuctionPa": 19000.0,
+      "riseTimeS": 1.0,
+      "decayTimeS": 3.0,
+      "gyroMinimumSuctionPa": 12000.0,
+      "lowWarningPa": 12000.0,
+      "highWarningPa": 19000.0
+    },
+    "pitotStatic": {
+      "lineResponseTimeS": 0.1,
+      "alternateStaticOffsetPa": -30.0,
+      "heaterRiseTimeS": 15.0,
+      "heaterCoolingTimeS": 30.0,
+      "heaterDeltaK": 50.0
+    },
+    "runningControls": {
+      "engine": {
+        "mixture": 1.0,
+        "magnetos": "both",
+        "carbHeat": 0.0
+      },
+      "fuel": {
+        "selector": 0,
+        "shutoff": false,
+        "auxiliaryPump": false
+      },
+      "electrical": {
+        "masterBattery": true,
+        "masterAlternator": true,
+        "avionicsMaster": true,
+        "pitotHeat": false,
+        "breakersClosed": 9223372036854775815
+      },
+      "lights": {
+        "switchesOn": 9223372036854775809,
+        "dimmers": [
+          0.25,
+          0.0,
+          0.75,
+          0.0
+        ]
+      },
+      "alternateStatic": false,
+      "parkingBrake": false
+    },
+    "provenance": {
+      "systems": {
+        "source": "Serialization example only",
+        "method": "Exercises all shared contract variants; not a trainer performance profile.",
+        "status": "estimated"
+      }
+    }
+  },
+  "state": {
+    "engine": {
+      "combusting": true,
+      "starterEngaged": false,
+      "crankTimeS": 0.0,
+      "manifoldPressurePa": 80000.0,
+      "egtK": 1050.0,
+      "chtK": 450.0,
+      "oilTemperatureK": 360.0,
+      "oilPressurePa": 400000.0
+    },
+    "fuel": {
+      "tankMassesKg": [
+        72.0
+      ],
+      "feedPressurePa": 30000.0
+    },
+    "electrical": {
+      "batteryChargeC": 90000.0,
+      "mainBusV": 28.1,
+      "alternatorOnline": true,
+      "circuits": [
+        {
+          "slot": 0,
+          "heatA2S": 0.0,
+          "tripped": false,
+          "previousCommandClosed": true
+        },
+        {
+          "slot": 1,
+          "heatA2S": 0.0,
+          "tripped": false,
+          "previousCommandClosed": true
+        },
+        {
+          "slot": 2,
+          "heatA2S": 0.0,
+          "tripped": false,
+          "previousCommandClosed": true
+        },
+        {
+          "slot": 63,
+          "heatA2S": 0.0,
+          "tripped": false,
+          "previousCommandClosed": true
+        }
+      ]
+    },
+    "vacuum": {
+      "suctionPa": 16931.95
+    },
+    "pitotStatic": {
+      "pitotPressurePa": 91500.0,
+      "staticPressurePa": 90000.0,
+      "previousStaticPressurePa": 90000.0,
+      "heaterTemperatureK": 288.15
+    },
+    "faults": {
+      "batteryFailed": false,
+      "alternatorFailed": false,
+      "starterFailed": false,
+      "leftMagnetoFailed": false,
+      "rightMagnetoFailed": false,
+      "engineFuelPumpFailed": false,
+      "auxiliaryFuelPumpFailed": false,
+      "vacuumFailed": false,
+      "pitotInletBlocked": false,
+      "pitotDrainBlocked": false,
+      "staticPortBlocked": false,
+      "shortedCircuits": 0
+    }
+  },
+  "frame": {
+    "controls": {
+      "engine": {
+        "mixture": 1.0,
+        "magnetos": "both",
+        "carbHeat": 0.0
+      },
+      "fuel": {
+        "selector": 0,
+        "shutoff": false,
+        "auxiliaryPump": false
+      },
+      "electrical": {
+        "masterBattery": true,
+        "masterAlternator": true,
+        "avionicsMaster": true,
+        "pitotHeat": false,
+        "breakersClosed": 9223372036854775815
+      },
+      "lights": {
+        "switchesOn": 9223372036854775809,
+        "dimmers": [
+          0.25,
+          0.0,
+          0.75,
+          0.0
+        ]
+      },
+      "alternateStatic": false,
+      "parkingBrake": false
+    },
+    "engine": {
+      "combusting": true,
+      "starterEngaged": false,
+      "manifoldPressurePa": 80000.0,
+      "egtK": 1050.0,
+      "chtK": 450.0,
+      "oilTemperatureK": 360.0,
+      "oilPressurePa": 400000.0,
+      "rpm": 2400.0,
+      "fuelFlowKgS": 0.01
+    },
+    "fuel": {
+      "tanks": [
+        {
+          "id": "left",
+          "quantityKg": 72.0
+        },
+        {
+          "id": "right",
+          "quantityKg": 72.0
+        }
+      ],
+      "totalKg": 144.0,
+      "feedPressurePa": 30000.0,
+      "starved": false
+    },
+    "electrical": {
+      "mainBusV": 28.1,
+      "avionicsBusV": 28.1,
+      "batteryChargeC": 90000.0,
+      "batteryCurrentA": 3.5,
+      "alternatorCurrentA": 20.0,
+      "loadCurrentA": 16.5,
+      "alternatorOnline": true,
+      "circuits": {
+        "commandedClosed": 9223372036854775815,
+        "tripped": 0,
+        "powered": 9223372036854775815,
+        "poweredLoads": 9223372036854792191,
+        "flapMotorPowered": true,
+        "autopilotPowered": true,
+        "turnCoordinatorPowered": true,
+        "annunciatorsPowered": true
+      }
+    },
+    "lighting": {
+      "poweredSwitches": 9223372036854775809,
+      "effectiveDimmers": [
+        0.25,
+        0.0,
+        0.75,
+        0.0
+      ]
+    },
+    "vacuum": {
+      "suctionPa": 16931.95,
+      "gyroSupplyValid": true
+    },
+    "pitotStatic": {
+      "pitotPressurePa": 91500.0,
+      "staticPressurePa": 90000.0,
+      "indicatedAirspeedMps": 50.0,
+      "pressureAltitudeM": 1000.0,
+      "verticalSpeedMps": 0.0,
+      "airspeedValid": true,
+      "altitudeValid": true,
+      "verticalSpeedValid": true,
+      "heaterPowered": false
+    },
+    "annunciators": {
+      "lowOilPressure": false,
+      "highOilTemperature": false,
+      "highCht": false,
+      "lowVoltage": false,
+      "alternatorOffline": false,
+      "fuelStarvation": false,
+      "starterActive": false,
+      "stall": false,
+      "lowVacuum": false,
+      "highVacuum": false,
+      "lowFuelTanks": 0
+    }
+  }
+}

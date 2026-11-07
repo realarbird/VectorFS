@@ -1,0 +1,9 @@
+{
+  "aircraftDigest": "9b49087a5dd6488927bb2992b1569c018da018771ad339ce2650c331702e876f",
+  "base": "3d90055",
+  "bodyDigest": "dbe93aa4f516f5573121d254a7b5876c104d45e9e13ae9bd27d79ac927c47d91",
+  "physicsDtBits": "3f81111111111111",
+  "recordingBytes": 2344,
+  "roundtripAircraftDigest": "ac6257bad1c89128e56b13689ad0cc730109b814937dd8ee1649da457d19b925",
+  "terrainSetDigest": "cfd13bc02426fa6ee37575fea0822aac1085788fdde9e0d4f287412eb520101f"
+}
