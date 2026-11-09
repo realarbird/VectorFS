@@ -76,12 +76,10 @@ struct LightIn {
     @location(2) colour: vec3f,
     // The lamp's intensity, frame units (candela over NITS_PER_UNIT).
     @location(3) intensity: f32,
+    // How far it is pulled towards the eye, in pixel footprints on the ground (ASPHALT_PULL in
+    // lib.rs for a light on the runway asphalt, else 0).
+    @location(4) pull: f32,
 }
-
-// How far a sprite is pulled towards the eye, in footprints of a pixel on the ground: more than
-// the runway asphalt's slope-scaled depth bias (1.5), so a light lying on it shows wherever the
-// asphalt does.
-const SPRITE_PULL_PIXELS: f32 = 3.0;
 
 // SPRITE_PROFILE, the integral of the sprite profile `smoothstep(1, 0, r)^2` over its square
 // (6 pi / 35), is written in ahead of this file from lib.rs.
@@ -118,7 +116,7 @@ fn vs_light(@builtin(vertex_index) index: u32, light: LightIn) -> LightOut {
     // does too; the local up is the eye's, close enough across an airport.
     let ground_up = vec3f(view.ecef_to_local[0].z, view.ecef_to_local[1].z, view.ecef_to_local[2].z);
     let grazing = max(abs(dot(towards, ground_up)), 0.02);
-    let pull = min(SPRITE_PULL_PIXELS * distance * airport.offset.w / grazing, 0.5 * distance);
+    let pull = min(light.pull * distance * airport.offset.w / grazing, 0.5 * distance);
     let pulled = (world + (side * corner.x + up * corner.y) * half) * (1.0 - pull / distance);
     out.clip = view.view_proj * vec4f(pulled, 1.0);
     out.corner = corner;

@@ -42,6 +42,23 @@ struct LightInstance {
     colour: [f32; 3],
     /// The lamp's intensity in frame units: candela over `NITS_PER_UNIT`.
     intensity: f32,
+    /// How far the sprite is pulled towards the eye, in pixel footprints on the ground.
+    pull: f32,
+}
+
+/// How far a light lying on the runway asphalt is pulled towards the eye, in footprints of a pixel
+/// on the ground: more than the asphalt's slope-scaled depth bias (1.5), so it shows wherever the
+/// asphalt does. Lights beside or off the asphalt are not pulled, so nothing in front of them can
+/// fail to hide them.
+pub const ASPHALT_PULL: f32 = 3.0;
+
+/// The pull `kind` of light gets: centreline lights, and the threshold and end bars that cross
+/// the runway, lie on its asphalt.
+pub fn pull(kind: LightKind) -> f32 {
+    match kind {
+        LightKind::Centreline | LightKind::Threshold | LightKind::End => ASPHALT_PULL,
+        _ => 0.0,
+    }
 }
 
 /// The colour `light` shows an eye at `eye` this frame, with flasher `lit` flashing: a PAPI unit
@@ -238,7 +255,7 @@ impl AirportPass {
                     array_stride: size_of::<LightInstance>() as u64,
                     step_mode: wgpu::VertexStepMode::Instance,
                     attributes: &wgpu::vertex_attr_array![
-                        0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32
+                        0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32, 4 => Float32
                     ],
                 })],
             },
@@ -362,6 +379,7 @@ impl GeometryPass for AirportPass {
                 size: light.size,
                 colour,
                 intensity: light.intensity_cd / vfs_render::NITS_PER_UNIT,
+                pull: pull(light.kind),
             });
         }
         gpu.queue.write_buffer(&mesh.instances, 0, bytemuck::cast_slice(&self.scratch));
@@ -471,6 +489,23 @@ mod tests {
         let behind = flasher.ecef - aim * 3_000.0 + up * 2.0;
         assert_eq!(shown_colour(flasher, behind, Some(2)), [0.0; 3]);
         assert_eq!(shown_colour(steady, behind, Some(2)), [0.0; 3]);
+    }
+
+    /// Only lights lying on the runway asphalt are pulled towards the eye.
+    #[test]
+    fn only_lights_on_the_asphalt_are_pulled() {
+        for kind in [LightKind::Centreline, LightKind::Threshold, LightKind::End] {
+            assert_eq!(pull(kind), ASPHALT_PULL, "{kind:?}");
+        }
+        for kind in [
+            LightKind::Edge,
+            LightKind::TaxiwayEdge,
+            LightKind::Approach(0),
+            LightKind::ApproachSteady,
+            LightKind::Papi(0),
+        ] {
+            assert_eq!(pull(kind), 0.0, "{kind:?}");
+        }
     }
 
     /// The shader is given the profile constant the Rust side uses, and has no copy of its own.

@@ -32,10 +32,11 @@ are not in this container.
   measured value or a FAA photometric figure.
 - **MALS layout** (b265a32) follows published descriptions of the 1,400 ft systems, because faa.gov
   refused automated fetches. Check it against AC 150/5340-30.
-- **The sprite pull** (b265a32) moves each light sprite towards the eye by three pixel footprints
-  on the ground, so inset centreline lights clear the runway asphalt's slope-scaled depth bias. The
-  cost: a light can show through an occluder within that distance in front of it. A GPU test
-  fails without the pull.
+- **The sprite pull** (b265a32, narrowed afterwards) moves the sprites of lights lying on the runway
+  asphalt (centreline, threshold and end) towards the eye by three pixel footprints on the ground,
+  so they clear the asphalt's slope-scaled depth bias. The cost: such a light can show through an
+  occluder within that distance in front of it. Other lights are not pulled. A GPU test fails
+  without the pull.
 - **`PavementLayout`** (ce578e4) adds a public read-only view of the bake. `Pavement::influence` is
   untouched and the surface hash covers the same bytes. Check that nothing in the surface's
   arithmetic moved.
