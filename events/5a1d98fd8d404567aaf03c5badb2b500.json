@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-11-10T00:42:44+00:00",
+  "reason": "full verify of 14c066c with every source rebuilt",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "2cea11df302b485cabd106a303357457",
+  "updated_at": "2026-11-09T23:22:44+00:00"
+}
