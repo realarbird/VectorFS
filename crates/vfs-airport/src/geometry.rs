@@ -25,7 +25,7 @@ const PAINT_LIFT: f64 = 0.035;
 const EDGE_SPACING: f64 = 60.0;
 pub const PAPI_OFFSET: f64 = 300.0;
 /// A runway end's lighting as the FAA Chart Supplement lists it, where it differs from what an
-/// uncharted end gets: a PAPI on the left, the sequenced approach lights and no centreline lights.
+/// uncharted end gets: a PAPI on the left, MALSR and no centreline lights.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Charted {
     pub icao: &'static str,
@@ -39,8 +39,10 @@ pub struct Charted {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ApproachLights {
-    /// What an uncharted end gets: 12 five-lamp bars 60 m apart with a sequenced flash.
-    Sequenced,
+    /// What an uncharted end gets, as the commonest US system and a guess: MALSR, the MALS with
+    /// runway alignment indicator lights, five sequenced flashers every 200 ft from 1,600 ft to
+    /// 2,400 ft (732 m) out.
+    Malsr,
     /// A medium-intensity approach light system: steady five-lamp bars every 200 ft (61 m) from
     /// 200 ft to 1,400 ft (427 m) out, and a 70 ft (21 m) crossbar at 1,000 ft (305 m).
     Mals,
@@ -68,6 +70,9 @@ const MALS_BAR_SPACING: f64 = 60.96;
 const MALS_BARS: u32 = 7;
 const MALS_CROSSBAR: u32 = 5;
 const MALS_CROSSBAR_HALF: f64 = 10.67;
+/// MALSR's runway alignment indicator lights: sequenced flashers on the centreline beyond the
+/// MALS, every 200 ft from 1,600 ft to 2,400 ft.
+const RAIL_FLASHERS: u32 = 5;
 const BAR_LAMP_SPACING: f64 = 1.03;
 /// Centreline lights (AIM 2-1-5): every 50 ft (15.24 m), white, then alternating red and white
 /// from 3,000 ft (914 m) to go and red for the last 1,000 ft (305 m), seen landing towards that
@@ -581,15 +586,15 @@ impl Geometry {
             let (ecef, _) = frame.place(displaced - along, across, 0.9);
             self.lights.push(Light { ecef, colour: WHITE, size, intensity_cd, kind, aim: Some(aim) });
         };
-        match charted(icao, &runway.id).map_or(ApproachLights::Sequenced, |c| c.approach) {
-            ApproachLights::Sequenced => {
-                for bar in 0..12u32 {
-                    for k in -2..=2 {
-                        lamp(60.0 * f64::from(bar + 1), 3.0 * f64::from(k), LightKind::Approach(bar));
-                    }
-                }
+        let system = charted(icao, &runway.id).map_or(ApproachLights::Malsr, |c| c.approach);
+        if system == ApproachLights::Malsr {
+            for flasher in 0..RAIL_FLASHERS {
+                let along = MALS_BAR_SPACING * f64::from(MALS_BARS + 1 + flasher);
+                lamp(along, 0.0, LightKind::Approach(flasher));
             }
-            ApproachLights::Mals => {
+        }
+        match system {
+            ApproachLights::Mals | ApproachLights::Malsr => {
                 for bar in 1..=MALS_BARS {
                     let along = MALS_BAR_SPACING * f64::from(bar);
                     let mut centres = vec![0.0];
@@ -738,7 +743,8 @@ mod tests {
         let count = |kind: fn(&LightKind) -> bool| flown.lights.iter().filter(|l| kind(&l.kind)).count();
         // Edge lights every 60 m, both sides: 34 stations.
         assert_eq!(count(|k| *k == LightKind::Edge), 68);
-        assert_eq!(count(|k| matches!(k, LightKind::Approach(_))), 60);
+        assert_eq!(count(|k| matches!(k, LightKind::Approach(_))), 5);
+        assert_eq!(count(|k| *k == LightKind::ApproachSteady), 45);
         assert_eq!(count(|k| matches!(k, LightKind::Papi(_))), 4);
         assert!(flown.lights.iter().any(|l| l.kind == LightKind::End && l.colour == RED));
         let other = Geometry::build(&airport(), Some("27"), &Flat);
@@ -826,9 +832,9 @@ mod tests {
     }
 
     /// KJAC's two ends, charted MALS, get its steady 1,400 ft system with the 1,000 ft crossbar
-    /// in place of the sequenced lights; an uncharted field keeps those.
+    /// and no flashers; an uncharted field gets MALSR, the same with five flashers beyond it.
     #[test]
-    fn kjac_lands_on_its_charted_mals_and_an_uncharted_field_on_the_sequenced_lights() {
+    fn kjac_lands_on_its_charted_mals_and_an_uncharted_field_on_malsr() {
         let kjac = vfs_world::airports::find_airport("KJAC").unwrap();
         for end in ["01", "19"] {
             let flown = Geometry::build(&kjac, Some(end), &Flat);
@@ -844,14 +850,23 @@ mod tests {
             let crossbar = out.iter().filter(|d| (**d - 5.0 * MALS_BAR_SPACING).abs() < 1.0).count();
             assert_eq!(crossbar, 15, "runway {end}");
         }
+        // An uncharted field gets MALSR: the same MALS and five flashers from 1,600 to 2,400 ft.
         let uncharted = Geometry::build(&airport(), Some("01"), &Flat);
-        assert_eq!(uncharted.lights.iter().filter(|l| matches!(l.kind, LightKind::Approach(_))).count(), 60);
-        assert!(
-            uncharted
-                .lights
-                .iter()
-                .all(|l| l.kind != LightKind::ApproachSteady && l.kind != LightKind::Centreline)
-        );
+        let of = |kind: fn(&LightKind) -> bool| uncharted.lights.iter().filter(move |l| kind(&l.kind));
+        assert_eq!(of(|k| *k == LightKind::ApproachSteady).count(), 45);
+        assert!(of(|k| *k == LightKind::Centreline).next().is_none());
+        let bar: Vec<DVec3> = of(|k| *k == LightKind::Threshold).map(|l| l.ecef).collect();
+        let threshold = bar.iter().sum::<DVec3>() / bar.len() as f64;
+        let mut flashers: Vec<(u32, f64)> = of(|k| matches!(k, LightKind::Approach(_)))
+            .map(|l| (if let LightKind::Approach(n) = l.kind { n } else { 0 }, l.ecef.distance(threshold)))
+            .collect();
+        flashers.sort_by_key(|f| f.0);
+        assert_eq!(flashers.len(), 5);
+        for (i, (n, out)) in flashers.iter().enumerate() {
+            assert_eq!(*n, i as u32);
+            let expected = MALS_BAR_SPACING * (8 + i) as f64;
+            assert!((out - expected).abs() < 0.5, "flasher {n} at {out} m, not {expected}");
+        }
     }
 
     /// Centreline lights every 50 ft down KJAC's runway: landing on 19 they are white, then

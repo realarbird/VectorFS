@@ -23,8 +23,9 @@ pub use geometry::{
 };
 
 const AIRPORT_WGSL: &str = include_str!("airport.wgsl");
-/// The approach lights' sequenced flash runs towards the threshold once a second.
-const FLASH_PERIOD: f64 = 1.0;
+/// The sequenced flashers' flash runs towards the threshold twice a second, a flasher dark
+/// until its turn and then `FLASH_BOOST` times a steady approach light. The boost is an estimate.
+const FLASH_PERIOD: f64 = 0.5;
 const FLASH_BOOST: f32 = 2.4;
 
 #[repr(C)]
@@ -41,6 +42,21 @@ struct LightInstance {
     colour: [f32; 3],
     /// The lamp's intensity in frame units: candela over `NITS_PER_UNIT`.
     intensity: f32,
+}
+
+/// The colour `light` shows an eye at `eye` this frame, with flasher `lit` flashing: a PAPI unit
+/// white or red by the eye's angle, a flasher dark until its turn and then boosted, and a one-way
+/// lamp dimmed by how far the eye is off its beam.
+pub fn shown_colour(light: &Light, eye: DVec3, lit: Option<u32>) -> [f32; 3] {
+    let colour = match light.kind {
+        LightKind::Papi(index) => papi_colour(light.ecef, eye, index),
+        LightKind::Approach(flasher) if Some(flasher) == lit => light.colour.map(|c| c * FLASH_BOOST),
+        LightKind::Approach(_) => [0.0; 3],
+        _ => light.colour,
+    };
+    let width = if matches!(light.kind, LightKind::Papi(_)) { PAPI_BEAM } else { APPROACH_BEAM };
+    let share = light.aim.map_or(1.0, |aim| beam(aim, light.ecef, eye, width));
+    colour.map(|c| c * share)
 }
 
 /// The sequenced approach light bar lit `seconds` into the flash, of bars `0..=farthest` counted
@@ -319,15 +335,7 @@ impl GeometryPass for AirportPass {
         let lit = bars.map(|farthest| flashing_bar(self.clock, farthest));
         self.scratch.clear();
         for light in &mesh.lights {
-            let colour = match light.kind {
-                LightKind::Papi(index) => papi_colour(light.ecef, view.eye_ecef, index),
-                LightKind::Approach(bar) if Some(bar) == lit => light.colour.map(|c| c * FLASH_BOOST),
-                _ => light.colour,
-            };
-            // A one-way lamp shows only to an eye within its beam.
-            let width = if matches!(light.kind, LightKind::Papi(_)) { PAPI_BEAM } else { APPROACH_BEAM };
-            let share = light.aim.map_or(1.0, |aim| beam(aim, light.ecef, view.eye_ecef, width));
-            let colour = colour.map(|c| c * share);
+            let colour = shown_colour(light, view.eye_ecef, lit);
             self.scratch.push(LightInstance {
                 centre: (light.ecef - mesh.anchor).as_vec3().to_array(),
                 size: light.size,
@@ -363,17 +371,65 @@ impl GeometryPass for AirportPass {
 mod tests {
     use super::*;
 
-    /// The flash runs from the farthest bar to the threshold once a second, at any frame rate.
+    /// The flash runs from the farthest flasher to the threshold twice a second, at any frame
+    /// rate.
     #[test]
     fn the_approach_flash_keeps_time_at_any_frame_rate() {
-        assert_eq!(flashing_bar(0.0, 11), 11);
-        assert_eq!(flashing_bar(0.5, 11), 5);
-        assert_eq!(flashing_bar(0.99, 11), 0);
-        assert_eq!(flashing_bar(1.0, 11), 11);
-        // 0.7 s of frames at 30 and at 144 frames a second light the same bar.
-        let clock = |fps: f64| (0..(0.7 * fps).round() as u32).map(|_| 1.0 / fps).sum::<f64>();
-        assert_eq!(flashing_bar(clock(30.0), 11), flashing_bar(clock(144.0), 11));
-        assert_eq!(flashing_bar(clock(30.0), 11), 3);
+        assert_eq!(flashing_bar(0.0, 4), 4);
+        assert_eq!(flashing_bar(0.25, 4), 2);
+        assert_eq!(flashing_bar(0.49, 4), 0);
+        assert_eq!(flashing_bar(0.5, 4), 4);
+        // 0.65 s of frames at 30 and at 144 frames a second light the same flasher.
+        let clock = |fps: f64| (0..(0.65 * fps).round() as u32).map(|_| 1.0 / fps).sum::<f64>();
+        assert_eq!(flashing_bar(clock(30.0), 4), flashing_bar(clock(144.0), 4));
+        assert_eq!(flashing_bar(clock(30.0), 4), 3);
+    }
+
+    /// Level ground everywhere.
+    #[derive(Debug)]
+    struct Flat;
+
+    impl TerrainSampler for Flat {
+        fn sample(&self, _lat: f64, _lon: f64) -> vfs_core::types::TerrainSample {
+            vfs_core::types::TerrainSample {
+                height_ellipsoid: 10.0,
+                height_msl: 10.0,
+                normal: [0.0, 0.0, 1.0],
+                friction: 0.42,
+                surface: vfs_core::types::TerrainSurface::Grass,
+                quality: vfs_core::types::TerrainQuality::Dem,
+                tile_key: String::new(),
+                patch_hash: String::new(),
+            }
+        }
+        fn geoid(&self, _lat: f64, _lon: f64) -> f64 {
+            0.0
+        }
+        fn ready(&self, _lat: f64, _lon: f64) -> bool {
+            true
+        }
+    }
+
+    /// A flasher is dark until its turn, then brighter than a steady lamp; both go dark off their
+    /// beam.
+    #[test]
+    fn a_flasher_shows_only_on_its_turn_and_inside_its_beam() {
+        let airport = vfs_world::airports::find_airport("KBOS").unwrap();
+        let built = Geometry::build(&airport, Some("04R"), &Flat);
+        let flasher = built.lights.iter().find(|l| l.kind == LightKind::Approach(2)).unwrap();
+        let steady = built.lights.iter().find(|l| l.kind == LightKind::ApproachSteady).unwrap();
+        // On the approach: 2 km out along the aim, 100 m up.
+        let aim = flasher.aim.unwrap();
+        let up = flasher.ecef.normalize();
+        let on_final = flasher.ecef + aim * 2_000.0 + up * 100.0;
+        assert_eq!(shown_colour(flasher, on_final, Some(1)), [0.0; 3]);
+        assert_eq!(shown_colour(flasher, on_final, None), [0.0; 3]);
+        let flashing = shown_colour(flasher, on_final, Some(2));
+        assert!(flashing[1] > shown_colour(steady, on_final, Some(2))[1] * 2.0, "{flashing:?}");
+        // From the far side of the runway, looking back up the approach, both are dark.
+        let behind = flasher.ecef - aim * 3_000.0 + up * 2.0;
+        assert_eq!(shown_colour(flasher, behind, Some(2)), [0.0; 3]);
+        assert_eq!(shown_colour(steady, behind, Some(2)), [0.0; 3]);
     }
 
     /// The shader is given the profile constant the Rust side uses, and has no copy of its own.
