@@ -8,6 +8,11 @@ use vfs_core::geodesy::{from_ecef, ned_basis, to_ecef};
 use vfs_core::math::DEG;
 use vfs_core::types::{TerrainQuality, TerrainSampler};
 use vfs_world::airports::{Airport, Runway, metres_per_radian};
+use vfs_world::pavement::PavementLayout;
+
+mod taxiways;
+
+pub use taxiways::BLUE;
 
 /// Longest edge of the asphalt mesh along the runway, short enough to follow patch crossings.
 const SURFACE_SPACING: f64 = 10.0;
@@ -36,16 +41,36 @@ pub const RED: [f32; 3] = [1.0, 0.1, 0.06];
 pub struct Vertex {
     /// Relative to the airport's anchor, ECEF axes, metres.
     pub position: [f32; 3],
-    /// 0 asphalt, 1 paint.
+    /// 0 asphalt, 1 white paint, 2 yellow paint.
     pub paint: f32,
     /// Up, ECEF axes.
     pub normal: [f32; 3],
     pub _pad: f32,
 }
 
+/// What a vertex is: bare asphalt, or white runway or yellow taxiway paint.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Paint {
+    None,
+    White,
+    Yellow,
+}
+
+impl Paint {
+    fn value(self) -> f32 {
+        match self {
+            Self::None => 0.0,
+            Self::White => 1.0,
+            Self::Yellow => 2.0,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum LightKind {
     Edge,
+    /// A blue taxiway edge light.
+    TaxiwayEdge,
     Threshold,
     End,
     /// Bar `n` of the approach lights, counted outward from the threshold.
@@ -97,15 +122,22 @@ impl<'a> Frame<'a> {
     fn place(&self, along: f64, across: f64, lift: f64) -> (DVec3, DVec3) {
         let lat = self.runway.lat + self.dir.0 * along + self.right.0 * across;
         let lon = self.runway.lon + self.dir.1 * along + self.right.1 * across;
-        let sample = self.surface.sample(lat, lon);
-        let height = if sample.quality != TerrainQuality::Stale && sample.height_ellipsoid.is_finite() {
-            sample.height_ellipsoid
-        } else {
-            self.runway.elevation + self.surface.geoid(lat, lon)
-        };
-        let up = DVec3::new(lat.cos() * lon.cos(), lat.cos() * lon.sin(), lat.sin());
-        (DVec3::from(to_ecef(lat, lon, height + lift)), up)
+        on_surface(self.surface, lat, lon, lift, self.runway.elevation)
     }
+}
+
+/// A point `lift` metres over the surface, and the geocentric up there. Until the surface has a
+/// height for it, the point is laid at `elevation` above the geoid; the app lays everything again
+/// every 2 s while tiles stream.
+fn on_surface(surface: &dyn TerrainSampler, lat: f64, lon: f64, lift: f64, elevation: f64) -> (DVec3, DVec3) {
+    let sample = surface.sample(lat, lon);
+    let height = if sample.quality != TerrainQuality::Stale && sample.height_ellipsoid.is_finite() {
+        sample.height_ellipsoid
+    } else {
+        elevation + surface.geoid(lat, lon)
+    };
+    let up = DVec3::new(lat.cos() * lon.cos(), lat.cos() * lon.sin(), lat.sin());
+    (DVec3::from(to_ecef(lat, lon, height + lift)), up)
 }
 
 /// The opposite end's designator: 19 for 01, 36L for 18R.
@@ -221,14 +253,20 @@ impl Geometry {
             geometry.markings(&near, &far);
             geometry.runway_lights(&near, &far, active, &airport.icao);
         }
+        match PavementLayout::for_airport(airport) {
+            Ok(Some(layout)) => geometry.taxiways(airport, &layout, surface),
+            Ok(None) => {}
+            // The surface refuses the same bake, so the flight cannot start on it either.
+            Err(error) => log::warn!("{}: taxiways not drawn: {error}", airport.icao),
+        }
         geometry
     }
 
-    fn vertex(&mut self, (ecef, up): (DVec3, DVec3), paint: bool) -> u32 {
+    fn vertex(&mut self, (ecef, up): (DVec3, DVec3), paint: Paint) -> u32 {
         let index = self.vertices.len() as u32;
         self.vertices.push(Vertex {
             position: (ecef - self.anchor).as_vec3().to_array(),
-            paint: f32::from(u8::from(paint)),
+            paint: paint.value(),
             normal: up.as_vec3().to_array(),
             _pad: 0.0,
         });
@@ -245,7 +283,7 @@ impl Geometry {
             let along = runway.length * f64::from(s) / f64::from(rows);
             for k in 0..=SURFACE_COLUMNS {
                 let across = half * (2.0 * f64::from(k) / f64::from(SURFACE_COLUMNS) - 1.0);
-                self.vertex(frame.place(along, across, ASPHALT_LIFT), false);
+                self.vertex(frame.place(along, across, ASPHALT_LIFT), Paint::None);
             }
             if s > 0 {
                 for k in 0..SURFACE_COLUMNS {
@@ -263,8 +301,8 @@ impl Geometry {
         let base = self.vertices.len() as u32;
         for i in 0..=pieces {
             let along = a0 + (a1 - a0) * f64::from(i) / f64::from(pieces);
-            self.vertex(frame.place(along, c0, PAINT_LIFT), true);
-            self.vertex(frame.place(along, c1, PAINT_LIFT), true);
+            self.vertex(frame.place(along, c0, PAINT_LIFT), Paint::White);
+            self.vertex(frame.place(along, c1, PAINT_LIFT), Paint::White);
             if i < pieces {
                 let a = base + i * 2;
                 self.indices.extend([a, a + 1, a + 2, a + 1, a + 3, a + 2]);

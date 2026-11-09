@@ -54,10 +54,15 @@ fn fs_surface(in: SurfaceOut) -> GBuffer {
     let cell = floor(in.local.xy * 3.0 + in.local.z * 1.7);
     let grain = hash(cell) - 0.5;
     let asphalt = vec3f(0.095, 0.095, 0.1) * (1.0 + 0.25 * grain);
-    let paint = vec3f(0.78, 0.78, 0.76) * (1.0 + 0.06 * grain);
+    // `paint` is 0 for bare asphalt, 1 for white runway paint and 2 for yellow taxiway paint.
+    // Yellow is an estimate of FAA taxiway yellow's reflectance, not a measured value.
+    let white = vec3f(0.78, 0.78, 0.76);
+    let yellow = vec3f(0.72, 0.52, 0.07);
+    let paint = select(white, yellow, in.paint > 1.5) * (1.0 + 0.06 * grain);
+    let painted = min(in.paint, 1.0);
     var out: GBuffer;
-    out.albedo = vec4f(mix(asphalt, paint, in.paint), 1.0);
-    out.normal = vec4f(normalize(in.normal), mix(0.85, 0.6, in.paint));
+    out.albedo = vec4f(mix(asphalt, paint, painted), 1.0);
+    out.normal = vec4f(normalize(in.normal), mix(0.85, 0.6, painted));
     out.motion = in.current.xy / in.current.w - in.previous.xy / in.previous.w;
     out.emissive = vec4f(0.0);
     return out;

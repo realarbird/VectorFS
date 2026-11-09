@@ -3352,6 +3352,7 @@ version = "0.2.0"
 dependencies = [
  "bytemuck",
  "glam",
+ "log",
  "vfs-core",
  "vfs-render",
  "vfs-world",

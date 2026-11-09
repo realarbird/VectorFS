@@ -18,7 +18,7 @@ use vfs_render::{
 };
 use vfs_world::airports::Airport;
 
-pub use geometry::{Geometry, Light, LightKind, papi_colour, reciprocal};
+pub use geometry::{BLUE, Geometry, Light, LightKind, papi_colour, reciprocal};
 
 const AIRPORT_WGSL: &str = include_str!("airport.wgsl");
 /// The approach lights' sequenced flash runs towards the threshold once a second.

@@ -208,14 +208,64 @@ pub fn validate(data: &str, airport: &Airport) -> std::result::Result<(), WorldE
     Pavement::parse(data, airport).map(|_| ())
 }
 
-impl Pavement {
-    pub(crate) fn for_airport(airport: &Airport) -> Result<Option<Self>> {
-        if airport.icao != "KJAC" || airport.runways.is_empty() {
+/// One taxiway centreline of an airport's offline pavement, for drawing its paint and lights.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Taxiway {
+    /// The OSM `ref` tag, such as `A2`, where the way has one.
+    pub name: Option<String>,
+    /// Centreline vertices: geodetic latitude and longitude, radians.
+    pub points: Vec<[f64; 2]>,
+    /// The configured corridor width, metres. Inferred from configuration, not surveyed.
+    pub width_m: f64,
+}
+
+/// What can be drawn of an airport's offline pavement: its taxiway centrelines, and whether a
+/// point is paved. It is the same validated bake the surface takes heights and friction from, read
+/// without changing them; runways are not part of the bake.
+#[derive(Debug)]
+pub struct PavementLayout {
+    pavement: Pavement,
+    taxiways: Vec<Taxiway>,
+}
+
+impl PavementLayout {
+    /// The layout of `airport`'s bake, or `None` for an airport without one. Performs no IO.
+    pub fn for_airport(airport: &Airport) -> Result<Option<Self>> {
+        if !Pavement::has_bake(airport) {
             return Ok(None);
         }
-        Self::parse(include_str!("../data/pavement/KJAC/pavement.json"), airport).map(Some)
+        let (pavement, taxiways) = Pavement::parse_layout(Pavement::KJAC, airport)?;
+        Ok(Some(Self { pavement, taxiways }))
+    }
+
+    pub fn taxiways(&self) -> &[Taxiway] {
+        &self.taxiways
+    }
+
+    /// Whether the point is on taxiway or apron pavement: the footprint that also carries the
+    /// paved friction class.
+    pub fn paved(&self, lat: f64, lon: f64) -> bool {
+        self.pavement.distance(lat, lon).is_some_and(|d| d <= 0.0)
+    }
+}
+
+impl Pavement {
+    const KJAC: &str = include_str!("../data/pavement/KJAC/pavement.json");
+
+    fn has_bake(airport: &Airport) -> bool {
+        airport.icao == "KJAC" && !airport.runways.is_empty()
+    }
+    pub(crate) fn for_airport(airport: &Airport) -> Result<Option<Self>> {
+        if !Self::has_bake(airport) {
+            return Ok(None);
+        }
+        Self::parse(Self::KJAC, airport).map(Some)
     }
     fn parse(bytes: &str, airport: &Airport) -> Result<Self> {
+        Self::parse_layout(bytes, airport).map(|(pavement, _)| pavement)
+    }
+    /// Parses and validates a bake, also returning its taxiway centrelines for drawing.
+    fn parse_layout(bytes: &str, airport: &Airport) -> Result<(Self, Vec<Taxiway>)> {
         if bytes.len() > 8 * 1024 * 1024 {
             return Err(invalid());
         }
@@ -259,6 +309,7 @@ impl Pavement {
             return Err(invalid());
         }
         let mut shapes = Vec::new();
+        let mut taxiways = Vec::new();
         let mut seen = BTreeSet::new();
         let mut count = 0;
         for feature in data.features {
@@ -301,9 +352,17 @@ impl Pavement {
                     {
                         return Err(invalid());
                     }
+                    let geodetic = input.iter().map(|p| [p[0] * DEG, p[1] * DEG]).collect();
                     let points = points(input)?;
                     if points.len() < 2 || !points.windows(2).any(|p| p[0] != p[1]) {
                         return Err(invalid());
+                    }
+                    if s.tags.get("aeroway").is_some_and(|v| v == "taxiway") {
+                        taxiways.push(Taxiway {
+                            name: s.tags.get("ref").cloned(),
+                            points: geodetic,
+                            width_m,
+                        });
                     }
                     let radius = width_m / 2.0;
                     let bounds = Bounds::of(points.iter().copied(), radius + BLEND);
@@ -344,17 +403,27 @@ impl Pavement {
             }),
             0.0,
         );
-        Ok(Self {
+        let pavement = Self {
             hash: format!("{:x}", Sha256::digest(bytes.as_bytes())),
             origin,
             metres,
             bounds,
             shapes,
             plane,
-        })
+        };
+        Ok((pavement, taxiways))
     }
     pub(crate) fn hash(&self) -> &str {
         &self.hash
+    }
+    /// Signed distance to the nearest pavement edge, negative on pavement; `None` far from any.
+    /// Drawing only: `influence` keeps its own arithmetic so the surface's bits cannot move.
+    fn distance(&self, lat: f64, lon: f64) -> Option<f64> {
+        let p = [(lon - self.origin[1]) * self.metres[1], (lat - self.origin[0]) * self.metres[0]];
+        if !self.bounds.contains(p) {
+            return None;
+        }
+        self.shapes.iter().filter_map(|s| s.distance(p)).reduce(f64::min)
     }
     pub(crate) fn influence(&self, lat: f64, lon: f64) -> Option<Influence> {
         let p = [(lon - self.origin[1]) * self.metres[1], (lat - self.origin[0]) * self.metres[0]];
@@ -428,6 +497,44 @@ mod tests {
         assert_eq!(grass.surface, TerrainSurface::Grass);
         assert_eq!(grass.friction, 0.42);
     }
+    /// The drawable layout is the surface's own bake: every taxiway way with its OSM ref, and a
+    /// paved test that agrees with the surface's friction class on a grid across the airport.
+    #[test]
+    fn the_drawn_layout_is_paved_exactly_where_the_surface_has_paved_friction() {
+        let a = find_airport("KJAC").unwrap();
+        let layout = PavementLayout::for_airport(&a).unwrap().unwrap();
+        let taxiways = layout.taxiways();
+        assert_eq!(taxiways.len(), 31);
+        assert!(taxiways.iter().all(|t| t.points.len() >= 2 && t.width_m == 20.0));
+        let named = |name: &str| taxiways.iter().filter(|t| t.name.as_deref() == Some(name)).count();
+        assert_eq!((named("A"), named("A2"), named("A3"), named("B"), named("D")), (1, 5, 5, 1, 2));
+        // Every centreline vertex is paved.
+        assert!(taxiways.iter().flat_map(|t| &t.points).all(|p| layout.paved(p[0], p[1])));
+
+        let mut s = surface(2007.0);
+        s.set_airport(&a).unwrap();
+        // The surface also paves the runways, which the bake leaves out.
+        let mut runways = surface(2007.0);
+        runways.set_runways(&a.runways).unwrap();
+        let mut runway = 0;
+        let (mut paved, mut open) = (0, 0);
+        for i in 0..120 {
+            for j in 0..80 {
+                let lat = (43.596 + 0.0002 * f64::from(i)) * DEG;
+                let lon = (-110.746 + 0.0002 * f64::from(j)) * DEG;
+                if runways.sample(lat, lon).surface == TerrainSurface::Asphalt {
+                    runway += 1;
+                    continue;
+                }
+                let on_surface = s.sample(lat, lon).surface == TerrainSurface::Asphalt;
+                assert_eq!(layout.paved(lat, lon), on_surface, "{} {}", lat / DEG, lon / DEG);
+                if on_surface { paved += 1 } else { open += 1 }
+            }
+        }
+        assert!(paved > 100 && open > 5_000 && runway > 50, "{paved} paved, {open} open, {runway} runway");
+        assert!(PavementLayout::for_airport(&find_airport("KBOS").unwrap()).unwrap().is_none());
+    }
+
     #[test]
     fn round_caps_and_joins_have_no_rectangular_grass_gaps_and_holes_remain_open() {
         let points = vec![[0.0, 0.0], [100.0, 0.0], [100.0, 100.0]];
