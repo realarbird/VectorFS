@@ -24,7 +24,7 @@ they disagree. The live board and inbox are authoritative after this.
 | KJAC charted lighting | b265a32 | MALS on both ends and centreline lights, per the Chart Supplement, in `geometry::CHARTED`; light sprites pulled towards the eye past the asphalt's depth bias; unreviewed |
 | Flash timing | 8078634 | `FrameView::dt`; the sequenced approach flash keeps time at any frame rate; unreviewed |
 | One-way lamps | 15389d6 | PAPI units and approach lights shine only back down the approach; unreviewed |
-| KJAC hold markings | 8eb3674 | FAA runway holding position markings along OpenStreetMap's four mapped hold lines, drawing-only data in `crates/vfs-airport/data/KJAC`; unreviewed |
+| KJAC mapped markings | 8eb3674, 869cbc4 | FAA runway holding position markings, taxilanes and stands' lead-in lines along OpenStreetMap's mapped lines, drawing-only data in `crates/vfs-airport/data/KJAC`; unreviewed |
 | MALSR default | 0c93603 | Uncharted ends get MALSR (steady MALS and five sequenced flashers) in place of 12 flashing bars; unreviewed |
 | Second self-review | ff4a924 | Taxiway plan kept across runway changes, rebuild without the lock, runways set only once a flight starts, each beam its own lens; unreviewed |
 | KJAC building kit | lane/antigravity 10d8894 | Changes requested (f24a63de): no fabricated base height on stale terrain, report sample quality, drop the kit PAPI |
@@ -34,8 +34,8 @@ they disagree. The live board and inbox are authoritative after this.
 From 9 November Claude is working alone; the unreviewed commits above wait for
 an independent review before main. The lane's
 `docs/coordination/claude-lane-review-2026-11-09.md` gives a reviewer each commit, its owner
-and what to look at hardest. The lane passes `cargo xtask verify` 421/0/1 at
-ff4a924; its legacy export was unchanged at b265a32 (nothing since touches the simulator or
+and what to look at hardest. The lane passes `cargo xtask verify` 422/0/1 at
+869cbc4; its legacy export was unchanged at b265a32 (nothing since touches the simulator or
 surface). Night and day capture flights at KJAC ran here on lavapipe with
 streamed terrain (the tile hosts are reachable), replays exact; there is no
 aircraft GLB in this container, so they show no aircraft or landing beam. Linux x86_64 evidence, lavapipe installed: `cargo xtask verify`
