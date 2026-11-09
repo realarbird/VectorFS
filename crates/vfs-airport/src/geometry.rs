@@ -23,10 +23,58 @@ const ASPHALT_LIFT: f64 = 0.02;
 const PAINT_LIFT: f64 = 0.035;
 const EDGE_SPACING: f64 = 60.0;
 pub const PAPI_OFFSET: f64 = 300.0;
-/// Runway ends whose PAPI stands right of the approach, as the FAA Chart Supplement lists them
-/// (`PAPI(P4R)`). Every other end has its PAPI on the left (`P4L`), the usual side. At KJAC that
-/// puts both ends' PAPIs west of the runway, clear of taxiway A: RWY 01 is P4L, RWY 19 is P4R.
-const PAPI_ON_RIGHT: &[(&str, &str)] = &[("KJAC", "19")];
+/// A runway end's lighting as the FAA Chart Supplement lists it, where it differs from what an
+/// uncharted end gets: a PAPI on the left, the sequenced approach lights and no centreline lights.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Charted {
+    pub icao: &'static str,
+    pub end: &'static str,
+    /// `PAPI(P4R)`: the PAPI stands right of the approach.
+    pub papi_right: bool,
+    pub approach: ApproachLights,
+    /// `CL`, `RCLS`: centreline lights down the runway.
+    pub centreline: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ApproachLights {
+    /// What an uncharted end gets: 12 five-lamp bars 60 m apart with a sequenced flash.
+    Sequenced,
+    /// A medium-intensity approach light system: steady five-lamp bars every 200 ft (61 m) from
+    /// 200 ft to 1,400 ft (427 m) out, and a 70 ft (21 m) crossbar at 1,000 ft (305 m).
+    Mals,
+}
+
+/// The charted ends. KJAC, from the FAA Chart Supplement (cycle of 22 January 2026):
+/// `RWY 01–19: H6300X150 ... HIRL CL`, `RWY 01: MALS. PAPI(P4L)`, `RWY 19: MALS. PAPI(P4R)`, and
+/// under lighting `MALS Rwy 01 and 19; HIRL Rwys 01–19; RCLS Rwy 01–19; twy lgts`. Both PAPIs stand
+/// west of the runway, clear of taxiway A.
+pub const CHARTED: &[Charted] = &[
+    Charted { icao: "KJAC", end: "01", papi_right: false, approach: ApproachLights::Mals, centreline: true },
+    Charted { icao: "KJAC", end: "19", papi_right: true, approach: ApproachLights::Mals, centreline: true },
+];
+
+/// What the chart lists for `end` at `icao`, if it is charted.
+pub fn charted(icao: &str, end: &str) -> Option<&'static Charted> {
+    CHARTED.iter().find(|c| c.icao.eq_ignore_ascii_case(icao) && same_end(c.end, end))
+}
+
+/// MALS: bars every 200 ft out to 1,400 ft, five lamps a bar about a metre apart, and two more
+/// five-lamp bars either side of the 1,000 ft bar making the crossbar. The layout follows
+/// published descriptions of the 1,400 ft systems, not the FAA's installation drawings, which were
+/// not to hand; the lamps burn steadily.
+const MALS_BAR_SPACING: f64 = 60.96;
+const MALS_BARS: u32 = 7;
+const MALS_CROSSBAR: u32 = 5;
+const MALS_CROSSBAR_HALF: f64 = 10.67;
+const BAR_LAMP_SPACING: f64 = 1.03;
+/// Centreline lights (AIM 2-1-5): every 50 ft (15.24 m), white, then alternating red and white
+/// from 3,000 ft (914 m) to go and red for the last 1,000 ft (305 m), seen landing towards that
+/// end. Inset lenses, 0.15 m and 5 000 cd: an estimate, like the other lamps.
+const CENTRELINE_SPACING: f64 = 15.24;
+const CENTRELINE_ALTERNATE: f64 = 914.4;
+const CENTRELINE_RED: f64 = 304.8;
+pub const CENTRELINE_LAMP: (f32, f32) = (0.15, 5_000.0);
 /// The four PAPI units' transition angles, nearest the runway first.
 pub const PAPI_SETTINGS: [f64; 4] = [3.5 * DEG, 3.1667 * DEG, 2.8333 * DEG, 2.5 * DEG];
 
@@ -72,8 +120,12 @@ pub enum LightKind {
     TaxiwayEdge,
     Threshold,
     End,
-    /// Bar `n` of the approach lights, counted outward from the threshold.
+    /// Bar `n` of the sequenced approach lights, counted outward from the threshold.
     Approach(u32),
+    /// A steady approach light, such as a MALS lamp.
+    ApproachSteady,
+    /// A runway centreline light.
+    Centreline,
     /// PAPI unit `n`, nearest the runway first.
     Papi(usize),
 }
@@ -445,25 +497,75 @@ impl Geometry {
                 c += 3.2;
             }
         }
+        let centreline =
+            [near, far].iter().any(|f| charted(icao, &f.runway.id).is_some_and(|c| c.centreline));
+        if centreline {
+            self.centreline_lights(near, active);
+        }
         match active {
-            Some(Active::Near) => self.approach_lights(near, papi_side(icao, &near.runway.id)),
-            Some(Active::Far) => self.approach_lights(far, papi_side(icao, &far.runway.id)),
+            Some(Active::Near) => self.approach_lights(near, icao),
+            Some(Active::Far) => self.approach_lights(far, icao),
             None => {}
         }
     }
 
-    /// Approach lights and the PAPI for the end `frame` lands on, its PAPI on `side` of the
-    /// approach (-1 left, 1 right).
-    fn approach_lights(&mut self, frame: &Frame, side: f64) {
+    /// Centreline lights down the strip, coloured for the end being landed towards; white when
+    /// no end is flown.
+    fn centreline_lights(&mut self, near: &Frame, active: Option<Active>) {
+        let length = near.runway.length;
+        let (size, intensity_cd) = CENTRELINE_LAMP;
+        let mut index = 0u32;
+        let mut a = 0.5 * CENTRELINE_SPACING;
+        while a < length {
+            let remaining = match active {
+                Some(Active::Near) => Some(length - a),
+                Some(Active::Far) => Some(a),
+                None => None,
+            };
+            let colour = match remaining {
+                Some(r) if r < CENTRELINE_RED => RED,
+                Some(r) if r < CENTRELINE_ALTERNATE && index % 2 == 1 => RED,
+                _ => WHITE,
+            };
+            let (ecef, _) = near.place(a, 0.0, 0.05);
+            self.lights.push(Light { ecef, colour, size, intensity_cd, kind: LightKind::Centreline });
+            a += CENTRELINE_SPACING;
+            index += 1;
+        }
+    }
+
+    /// Approach lights and the PAPI for the end `frame` lands on at `icao`, as charted.
+    fn approach_lights(&mut self, frame: &Frame, icao: &str) {
         let runway = frame.runway;
         let displaced = runway.displaced.unwrap_or(0.0);
-        for bar in 0..12u32 {
-            let distance = 60.0 * f64::from(bar + 1);
-            for k in -2..=2 {
-                let (ecef, _) = frame.place(displaced - distance, 3.0 * f64::from(k), 0.9);
-                let (size, intensity_cd) = APPROACH_LAMP;
-                let kind = LightKind::Approach(bar);
-                self.lights.push(Light { ecef, colour: WHITE, size, intensity_cd, kind });
+        let side = papi_side(icao, &runway.id);
+        let (size, intensity_cd) = APPROACH_LAMP;
+        let mut lamp = |along: f64, across: f64, kind| {
+            let (ecef, _) = frame.place(displaced - along, across, 0.9);
+            self.lights.push(Light { ecef, colour: WHITE, size, intensity_cd, kind });
+        };
+        match charted(icao, &runway.id).map_or(ApproachLights::Sequenced, |c| c.approach) {
+            ApproachLights::Sequenced => {
+                for bar in 0..12u32 {
+                    for k in -2..=2 {
+                        lamp(60.0 * f64::from(bar + 1), 3.0 * f64::from(k), LightKind::Approach(bar));
+                    }
+                }
+            }
+            ApproachLights::Mals => {
+                for bar in 1..=MALS_BARS {
+                    let along = MALS_BAR_SPACING * f64::from(bar);
+                    let mut centres = vec![0.0];
+                    if bar == MALS_CROSSBAR {
+                        let outer = MALS_CROSSBAR_HALF - 2.0 * BAR_LAMP_SPACING;
+                        centres.extend([-outer, outer]);
+                    }
+                    for centre in centres {
+                        for k in -2..=2 {
+                            lamp(along, centre + BAR_LAMP_SPACING * f64::from(k), LightKind::ApproachSteady);
+                        }
+                    }
+                }
             }
         }
         for (index, _) in PAPI_SETTINGS.iter().enumerate() {
@@ -478,9 +580,7 @@ impl Geometry {
 
 /// The side of the approach `end`'s PAPI stands on at `icao`: -1 left, 1 right.
 pub fn papi_side(icao: &str, end: &str) -> f64 {
-    let right =
-        PAPI_ON_RIGHT.iter().any(|(airport, id)| airport.eq_ignore_ascii_case(icao) && same_end(id, end));
-    if right { 1.0 } else { -1.0 }
+    if charted(icao, end).is_some_and(|c| c.papi_right) { 1.0 } else { -1.0 }
 }
 
 /// The ellipsoid's up at `ecef`: the direction a level glide path is measured from.
@@ -686,6 +786,72 @@ mod tests {
         assert_eq!(papi_side("kjac", "19"), 1.0);
         assert_eq!(papi_side("KJAC", "01"), -1.0);
         assert_eq!(papi_side("KBOS", "19"), -1.0);
+    }
+
+    /// KJAC's two ends, charted MALS, get its steady 1,400 ft system with the 1,000 ft crossbar
+    /// in place of the sequenced lights; an uncharted field keeps those.
+    #[test]
+    fn kjac_lands_on_its_charted_mals_and_an_uncharted_field_on_the_sequenced_lights() {
+        let kjac = vfs_world::airports::find_airport("KJAC").unwrap();
+        for end in ["01", "19"] {
+            let flown = Geometry::build(&kjac, Some(end), &Flat);
+            let of = |kind: LightKind| flown.lights.iter().filter(move |l| l.kind == kind);
+            assert_eq!(of(LightKind::ApproachSteady).count(), 7 * 5 + 2 * 5, "runway {end}");
+            assert!(flown.lights.iter().all(|l| !matches!(l.kind, LightKind::Approach(_))));
+            // Distances from the middle of the threshold bar being landed over.
+            let bar: Vec<DVec3> = of(LightKind::Threshold).map(|l| l.ecef).collect();
+            let threshold = bar.iter().sum::<DVec3>() / bar.len() as f64;
+            let out: Vec<f64> = of(LightKind::ApproachSteady).map(|l| l.ecef.distance(threshold)).collect();
+            let farthest = out.iter().cloned().fold(0.0, f64::max);
+            assert!((farthest - 7.0 * MALS_BAR_SPACING).abs() < 0.5, "runway {end}: {farthest} m");
+            let crossbar = out.iter().filter(|d| (**d - 5.0 * MALS_BAR_SPACING).abs() < 1.0).count();
+            assert_eq!(crossbar, 15, "runway {end}");
+        }
+        let uncharted = Geometry::build(&airport(), Some("01"), &Flat);
+        assert_eq!(uncharted.lights.iter().filter(|l| matches!(l.kind, LightKind::Approach(_))).count(), 60);
+        assert!(
+            uncharted
+                .lights
+                .iter()
+                .all(|l| l.kind != LightKind::ApproachSteady && l.kind != LightKind::Centreline)
+        );
+    }
+
+    /// Centreline lights every 50 ft down KJAC's runway: landing on 19 they are white, then
+    /// alternate red and white from 3,000 ft to go and are red for the last 1,000 ft; with no end
+    /// flown they are all white.
+    #[test]
+    fn kjac_centreline_lights_turn_red_towards_the_end_being_landed_towards() {
+        let kjac = vfs_world::airports::find_airport("KJAC").unwrap();
+        let flown = Geometry::build(&kjac, Some("19"), &Flat);
+        let ends: Vec<DVec3> =
+            flown.lights.iter().filter(|l| l.kind == LightKind::End).map(|l| l.ecef).collect();
+        let end = ends.iter().sum::<DVec3>() / ends.len() as f64;
+        let mut lights: Vec<(f64, [f32; 3])> = flown
+            .lights
+            .iter()
+            .filter(|l| l.kind == LightKind::Centreline)
+            .map(|l| (l.ecef.distance(end), l.colour))
+            .collect();
+        lights.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert!((120..=130).contains(&lights.len()), "{} centreline lights", lights.len());
+        for pair in lights.windows(2) {
+            assert!((pair[1].0 - pair[0].0 - CENTRELINE_SPACING).abs() < 0.05);
+        }
+        for (i, &(to_go, colour)) in lights.iter().enumerate() {
+            if to_go < CENTRELINE_RED - 1.0 {
+                assert_eq!(colour, RED, "{to_go} m to go");
+            } else if to_go > CENTRELINE_ALTERNATE + 1.0 {
+                assert_eq!(colour, WHITE, "{to_go} m to go");
+            } else if to_go > CENTRELINE_RED + 1.0 && to_go < CENTRELINE_ALTERNATE - 1.0 {
+                let next = lights[i + 1].1;
+                assert_ne!(colour, next, "{to_go} m to go: no alternation");
+            }
+        }
+        let idle = Geometry::build(&kjac, None, &Flat);
+        let idle: Vec<_> = idle.lights.iter().filter(|l| l.kind == LightKind::Centreline).collect();
+        assert_eq!(idle.len(), lights.len());
+        assert!(idle.iter().all(|l| l.colour == WHITE));
     }
 
     #[test]

@@ -89,3 +89,48 @@ fn taxiway_paint_is_yellow_and_runway_paint_white() {
     let [r, g, b] = runway.map(f32::from);
     assert!(b > 0.8 * r && (r - g).abs() < 0.15 * r, "runway paint is not white: {runway:?}");
 }
+
+/// From 2 km out on KJAC's final for 19 at night, the inset centreline lights show down the far
+/// half of the runway. They stand a few centimetres over the asphalt, whose depth bias at that
+/// grazing angle is many metres; without the sprites' pull towards the eye they were hidden.
+#[test]
+fn centreline_lights_show_over_the_asphalt_from_the_final_approach() {
+    let Some(mut capture) = Capture::for_test(320, 240) else { return };
+    let mut controller = None;
+    capture.add_pass_with(|gpu, layout| {
+        let pass = AirportPass::new(gpu, layout);
+        controller = Some(pass.controller());
+        Box::new(pass)
+    });
+    let controller = controller.expect("the airport pass was not built");
+    controller.set_surface(Arc::new(Flat));
+    let airport = find_airport("KJAC").unwrap();
+    let r = airport.runways.iter().find(|r| r.id == "19").unwrap().clone();
+    controller.set_airport(Some(airport), Some("19".into()));
+    let [_, _, down] = ned_basis(r.lat, r.lon).map(DVec3::from_array);
+    let threshold = DVec3::from(to_ecef(r.lat, r.lon, GROUND));
+    let along = (DVec3::from(to_ecef(r.end_lat, r.end_lon, GROUND)) - threshold).normalize();
+    // On a 3 degree path, 2 km out, looking at the runway's middle.
+    let eye = threshold - along * 2_000.0 - down * 2_000.0 * 3f64.to_radians().tan();
+    let middle = threshold + along * (0.5 * r.length);
+    let forward = (middle - eye).normalize();
+    let up = (-down - forward * forward.dot(-down)).normalize();
+    let inputs = FrameInputs {
+        eye_ecef: eye,
+        forward: forward.as_vec3(),
+        up: up.as_vec3(),
+        fov_y: 30f32.to_radians(),
+        sun: (down * 0.5 + along).normalize().as_vec3(),
+        exposure: Exposure::Auto { compensation_ev: 0.0 },
+        dt: 1.0,
+    };
+    for _ in 0..3 {
+        let _ = capture.frame(&inputs).expect("frame");
+    }
+    let pixels = capture.frame(&inputs).expect("frame");
+    // The centre column from the runway's middle (row 120) out towards its far end.
+    let lit = (100..120)
+        .filter(|&y| (159..=161).any(|x| pixels[(y * 320 + x) * 4..][..3].iter().any(|&c| c > 60)))
+        .count();
+    assert!(lit >= 5, "only {lit} of 20 rows along the far half of the centreline are lit");
+}
