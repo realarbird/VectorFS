@@ -292,7 +292,14 @@ impl Geometry {
         let (size, intensity_cd) = EDGE_LAMP;
         for &(lat, lon) in &plan.lights {
             let (ecef, _) = on_surface(surface, lat, lon, EDGE_LIFT, elevation);
-            self.lights.push(Light { ecef, colour: BLUE, size, intensity_cd, kind: LightKind::TaxiwayEdge });
+            self.lights.push(Light {
+                ecef,
+                colour: BLUE,
+                size,
+                intensity_cd,
+                kind: LightKind::TaxiwayEdge,
+                aim: None,
+            });
         }
     }
 }

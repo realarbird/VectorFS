@@ -18,7 +18,9 @@ use vfs_render::{
 };
 use vfs_world::airports::Airport;
 
-pub use geometry::{BLUE, Geometry, Light, LightKind, TaxiwayPlan, papi_colour, reciprocal};
+pub use geometry::{
+    APPROACH_BEAM, BLUE, Geometry, Light, LightKind, PAPI_BEAM, TaxiwayPlan, beam, papi_colour, reciprocal,
+};
 
 const AIRPORT_WGSL: &str = include_str!("airport.wgsl");
 /// The approach lights' sequenced flash runs towards the threshold once a second.
@@ -322,6 +324,10 @@ impl GeometryPass for AirportPass {
                 LightKind::Approach(bar) if Some(bar) == lit => light.colour.map(|c| c * FLASH_BOOST),
                 _ => light.colour,
             };
+            // A one-way lamp shows only to an eye within its beam.
+            let width = if matches!(light.kind, LightKind::Papi(_)) { PAPI_BEAM } else { APPROACH_BEAM };
+            let share = light.aim.map_or(1.0, |aim| beam(aim, light.ecef, view.eye_ecef, width));
+            let colour = colour.map(|c| c * share);
             self.scratch.push(LightInstance {
                 centre: (light.ecef - mesh.anchor).as_vec3().to_array(),
                 size: light.size,

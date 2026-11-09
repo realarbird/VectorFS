@@ -140,6 +140,29 @@ pub struct Light {
     /// Peak intensity of the lamp behind the filter, candela.
     pub intensity_cd: f32,
     pub kind: LightKind,
+    /// For a lamp that shines one way, such as a PAPI unit or an approach light: the level unit
+    /// direction, ECEF, its beam points. `None` shines all round.
+    pub aim: Option<DVec3>,
+}
+
+/// How far off its aim, in azimuth, a one-way lamp keeps its full intensity, and where it has
+/// none: PAPI units (10 and 25 degrees) and approach lights (15 and 30 degrees). Estimates of the
+/// order of the FAA's photometric coverage, not measured values.
+pub const PAPI_BEAM: (f64, f64) = (10.0 * DEG, 25.0 * DEG);
+pub const APPROACH_BEAM: (f64, f64) = (15.0 * DEG, 30.0 * DEG);
+
+/// The share of a one-way lamp's light the eye gets: 1 within `inner` of the lamp's level `aim`,
+/// fading to 0 at `outer`. Only the azimuth counts, so an eye straight above gets it all.
+pub fn beam(aim: DVec3, light: DVec3, eye: DVec3, (inner, outer): (f64, f64)) -> f32 {
+    let up = geodetic_up(light);
+    let to_eye = eye - light;
+    let level = to_eye - up * to_eye.dot(up);
+    if level.length() < 1e-6 * to_eye.length().max(1.0) {
+        return 1.0;
+    }
+    let cos = level.normalize().dot(aim);
+    let t = ((cos - outer.cos()) / (inner.cos() - outer.cos())).clamp(0.0, 1.0);
+    (t * t * (3.0 - 2.0 * t)) as f32
 }
 
 /// Each fixture's lens diameter in metres and its lamp's peak intensity in candela. Estimates of
@@ -468,7 +491,7 @@ impl Geometry {
         let length = runway.length;
         let add = |geometry: &mut Self, (ecef, _): (DVec3, DVec3), colour, kind| {
             let (size, intensity_cd) = RUNWAY_LAMP;
-            geometry.lights.push(Light { ecef, colour, size, intensity_cd, kind });
+            geometry.lights.push(Light { ecef, colour, size, intensity_cd, kind, aim: None });
         };
         let mut a = 0.0;
         while a <= length {
@@ -528,7 +551,14 @@ impl Geometry {
                 _ => WHITE,
             };
             let (ecef, _) = near.place(a, 0.0, 0.05);
-            self.lights.push(Light { ecef, colour, size, intensity_cd, kind: LightKind::Centreline });
+            self.lights.push(Light {
+                ecef,
+                colour,
+                size,
+                intensity_cd,
+                kind: LightKind::Centreline,
+                aim: None,
+            });
             a += CENTRELINE_SPACING;
             index += 1;
         }
@@ -539,10 +569,16 @@ impl Geometry {
         let runway = frame.runway;
         let displaced = runway.displaced.unwrap_or(0.0);
         let side = papi_side(icao, &runway.id);
+        // Back down the approach, level at the threshold: where the one-way lamps shine.
+        let (threshold, _) = frame.place(displaced, 0.0, 0.0);
+        let (out, _) = frame.place(displaced - 100.0, 0.0, 0.0);
+        let up = geodetic_up(threshold);
+        let back = out - threshold;
+        let aim = (back - up * back.dot(up)).normalize();
         let (size, intensity_cd) = APPROACH_LAMP;
         let mut lamp = |along: f64, across: f64, kind| {
             let (ecef, _) = frame.place(displaced - along, across, 0.9);
-            self.lights.push(Light { ecef, colour: WHITE, size, intensity_cd, kind });
+            self.lights.push(Light { ecef, colour: WHITE, size, intensity_cd, kind, aim: Some(aim) });
         };
         match charted(icao, &runway.id).map_or(ApproachLights::Sequenced, |c| c.approach) {
             ApproachLights::Sequenced => {
@@ -573,7 +609,7 @@ impl Geometry {
             let (ecef, _) = frame.place(displaced + PAPI_OFFSET, across, 0.8);
             let (size, intensity_cd) = PAPI_LAMP;
             let kind = LightKind::Papi(index);
-            self.lights.push(Light { ecef, colour: WHITE, size, intensity_cd, kind });
+            self.lights.push(Light { ecef, colour: WHITE, size, intensity_cd, kind, aim: Some(aim) });
         }
     }
 }
@@ -852,6 +888,55 @@ mod tests {
         let idle: Vec<_> = idle.lights.iter().filter(|l| l.kind == LightKind::Centreline).collect();
         assert_eq!(idle.len(), lights.len());
         assert!(idle.iter().all(|l| l.colour == WHITE));
+    }
+
+    /// A one-way lamp gives its full light within its inner angle of its aim, none beyond its
+    /// outer one or behind it, and all of it to an eye straight above.
+    #[test]
+    fn a_one_way_lamp_shows_only_inside_its_beam() {
+        let (lat, lon) = (43.6 * DEG, -110.74 * DEG);
+        let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let light = DVec3::from(to_ecef(lat, lon, 1_950.0));
+        let at = |degrees: f64| {
+            let a = degrees * DEG;
+            light + (north * a.cos() + east * a.sin()) * 1_000.0 - down * 50.0
+        };
+        assert_eq!(beam(north, light, at(0.0), PAPI_BEAM), 1.0);
+        assert_eq!(beam(north, light, at(-9.0), PAPI_BEAM), 1.0);
+        let half = beam(north, light, at(17.5), PAPI_BEAM);
+        assert!(half > 0.3 && half < 0.7, "{half}");
+        assert_eq!(beam(north, light, at(26.0), PAPI_BEAM), 0.0);
+        assert_eq!(beam(north, light, at(180.0), PAPI_BEAM), 0.0);
+        assert!(beam(north, light, at(20.0), APPROACH_BEAM) > 0.5, "approach lights spread wider");
+        assert_eq!(beam(north, light, light - down * 300.0, PAPI_BEAM), 1.0);
+    }
+
+    /// At KJAC the PAPI and MALS lamps shine back down the approach to the end being flown; every
+    /// other light shines all round.
+    #[test]
+    fn kjacs_papi_and_approach_lights_aim_down_the_approach() {
+        let kjac = vfs_world::airports::find_airport("KJAC").unwrap();
+        for end in ["01", "19"] {
+            let flown = Geometry::build(&kjac, Some(end), &Flat);
+            let r = kjac.runways.iter().find(|r| r.id == end).unwrap();
+            // 3 km out on the extended centreline, at 150 m.
+            let threshold = DVec3::from(to_ecef(r.lat, r.lon, 1_950.0));
+            let along = (DVec3::from(to_ecef(r.end_lat, r.end_lon, 1_950.0)) - threshold).normalize();
+            let eye = threshold - along * 3_000.0 + threshold.normalize() * 150.0;
+            for light in &flown.lights {
+                match light.kind {
+                    LightKind::Papi(_) | LightKind::ApproachSteady => {
+                        let aim = light.aim.expect("a one-way lamp");
+                        assert!((aim.length() - 1.0).abs() < 1e-9);
+                        assert_eq!(beam(aim, light.ecef, eye, PAPI_BEAM), 1.0, "runway {end}");
+                        // From the far end of the runway, looking back, it is dark.
+                        let behind = DVec3::from(to_ecef(r.end_lat, r.end_lon, 1_952.0));
+                        assert_eq!(beam(aim, light.ecef, behind, APPROACH_BEAM), 0.0, "runway {end}");
+                    }
+                    _ => assert_eq!(light.aim, None, "{:?}", light.kind),
+                }
+            }
+        }
     }
 
     #[test]
