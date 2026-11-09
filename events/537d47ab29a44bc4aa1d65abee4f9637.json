@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-11-09T06:45:51+00:00",
+  "reason": "Full verify of claude lane with KJAC taxiway paint and lights, lavapipe",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "789c2c5146ad4782b4a53fca17114f6b",
+  "updated_at": "2026-11-09T05:45:51+00:00"
+}
