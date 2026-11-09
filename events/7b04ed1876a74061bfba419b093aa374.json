@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-09T23:14:35+00:00",
+  "reason": "capture flight for the performance overlay shot",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "caf0ea5831dd4ae9bd374948daca1274",
+  "updated_at": "2026-11-09T23:14:35+00:00"
+}
