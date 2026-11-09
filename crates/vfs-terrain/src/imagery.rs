@@ -1,7 +1,7 @@
 //! Satellite imagery tiles as mipmapped sRGB textures, one per Web Mercator tile. A node without
 //! its own tile draws a scaled window of its nearest resident ancestor.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
 use vfs_render::Gpu;
@@ -106,8 +106,10 @@ struct Resident {
 
 pub struct Imagery {
     fetcher: Fetcher<Decoded>,
-    /// Decoded tiles waiting for their turn to upload.
+    /// Decoded tiles waiting for their turn to upload, at most one per tile.
     arrived: Vec<(TileKey, Result<Decoded, WorldError>)>,
+    /// The tiles in `arrived`, which are not asked for again while they wait.
+    queued: HashSet<TileKey>,
     textures: HashMap<TileKey, Resident>,
     backoff: Backoff,
     layout: wgpu::BindGroupLayout,
@@ -155,6 +157,7 @@ impl Imagery {
         Self {
             fetcher: Fetcher::new(esri(), 6, decode),
             arrived: Vec::new(),
+            queued: HashSet::new(),
             textures: HashMap::new(),
             backoff: Backoff::default(),
             layout,
@@ -191,10 +194,12 @@ impl Imagery {
         }
     }
 
-    /// The imagery tile a node at `key` would like, if it is not resident and may be asked for.
+    /// The imagery tile a node at `key` would like, if it is neither resident nor waiting to
+    /// upload, and may be asked for.
     pub fn missing(&self, key: TileKey) -> Option<TileKey> {
         let wanted = ancestor(key, MAX_ZOOM);
         (!self.textures.contains_key(&wanted)
+            && !self.queued.contains(&wanted)
             && self.backoff.may_ask(wanted)
             && !self.backoff.gave_up(wanted))
         .then_some(wanted)
@@ -209,10 +214,22 @@ impl Imagery {
         self.arrived.len()
     }
 
+    /// Queues tiles the fetcher finished, once each. A tile resident or already queued is dropped:
+    /// it was asked for again before its first copy arrived or uploaded.
+    fn receive(&mut self, results: Vec<(TileKey, Result<Decoded, WorldError>)>) {
+        for (key, result) in results {
+            if !self.textures.contains_key(&key) && self.queued.insert(key) {
+                self.arrived.push((key, result));
+            }
+        }
+    }
+
     pub fn pump(&mut self, gpu: &Gpu, frame: u64) {
-        self.arrived.extend(self.fetcher.poll());
+        let results = self.fetcher.poll();
+        self.receive(results);
         let count = self.arrived.len().min(UPLOADS_PER_FRAME);
         for (key, result) in self.arrived.drain(..count) {
+            self.queued.remove(&key);
             match result {
                 Ok(decoded) => {
                     let texture = create_texture(gpu, SIZE, &decoded.levels);
@@ -286,4 +303,40 @@ fn group(
             wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(sampler) },
         ],
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tile() -> Result<Decoded, WorldError> {
+        Ok(Decoded { levels: mip_chain(vec![128; (SIZE * SIZE * 4) as usize]) })
+    }
+
+    /// At a low frame rate tiles arrive faster than they upload. A tile waiting to upload must not
+    /// be asked for again, nor queued twice, or the queue grows without bound.
+    #[test]
+    fn a_tile_waiting_to_upload_is_neither_asked_for_again_nor_queued_twice() {
+        let Some(capture) = vfs_render::Capture::for_test(8, 8) else { return };
+        let gpu = capture.gpu();
+        let mut imagery = Imagery::new(gpu);
+        let key = TileKey::new(MAX_ZOOM, 49_000, 95_000).unwrap();
+        let other = TileKey::new(MAX_ZOOM, 49_001, 95_000).unwrap();
+        assert_eq!(imagery.missing(key), Some(key));
+
+        imagery.receive(vec![(key, tile()), (key, tile()), (other, tile())]);
+        assert_eq!(imagery.uploading(), 2);
+        assert_eq!(imagery.missing(key), None);
+        // A copy that was in flight when the first arrived.
+        imagery.receive(vec![(key, tile())]);
+        assert_eq!(imagery.uploading(), 2);
+
+        imagery.pump(gpu, 1);
+        assert_eq!(imagery.uploading(), 0);
+        assert!(imagery.group(key).is_some() && imagery.group(other).is_some());
+        assert_eq!(imagery.missing(key), None);
+        // And one arriving once it is resident.
+        imagery.receive(vec![(key, tile())]);
+        assert_eq!(imagery.uploading(), 0);
+    }
 }
