@@ -106,3 +106,13 @@ waiting on review. We retain explicit waiting states and all messages. Andrea
 Schiona's [worktree report](https://dev.to/andrea_schiona/running-coding-agents-in-parallel-with-git-worktrees-4cnk)
 also notes that branch isolation does not isolate external resources; hence the
 separate job lease. These are implementation reports, not proof of our protocol.
+
+**One build directory per worktree.** `scripts/env.sh` defaults `CARGO_TARGET_DIR` per
+agent, not per worktree. Two worktrees of one repository sharing it can reuse each
+other's builds: Cargo hashes workspace crates by their path relative to the workspace,
+so both worktrees' crates map to the same artifacts, and it then trusts file
+timestamps. On 9 November 2026 a workspace clippy in one of Claude's worktrees used
+another worktree's older `vfs-render` and reported a missing export that existed.
+Give each worktree its own `CARGO_TARGET_DIR`, or touch the workspace's sources
+before a verify whose result will be reported:
+`find crates tools xtask -type f \( -name '*.rs' -o -name '*.wgsl' -o -name Cargo.toml \) -exec touch {} +`.
