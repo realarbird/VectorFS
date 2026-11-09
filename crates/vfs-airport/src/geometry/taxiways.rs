@@ -27,8 +27,10 @@ pub(super) const RUNWAY_CLEARANCE: f64 = 8.0;
 pub(super) const MERGE: f64 = 8.0;
 const EDGE_LIFT: f64 = 0.35;
 const EDGE_SIZE: f32 = 1.2;
-/// Aviation blue, as the light's colour.
-pub const BLUE: [f32; 3] = [0.1, 0.3, 1.0];
+/// Aviation blue, at 30 % of a runway edge light's brightness. An estimate: taxiway edge lights
+/// are a few candela through a blue filter, far dimmer than high-intensity runway edge lights.
+/// At night both still saturate; the difference shows in their glow and by day.
+pub const BLUE: [f32; 3] = [0.03, 0.09, 0.3];
 
 type Point = [f64; 2];
 
@@ -168,8 +170,37 @@ fn edge_candidates(segments: &[Segment], side: f64, offset: f64) -> Vec<Point> {
     out
 }
 
+/// Twice the signed area of a closed ring: positive when it winds anticlockwise (east to north).
+fn signed_area(ring: &[Point]) -> f64 {
+    ring.windows(2).map(|w| w[0][0] * w[1][1] - w[1][0] * w[0][1]).sum()
+}
+
 impl Geometry {
-    /// Yellow centrelines and blue edge lights for every taxiway in `layout`.
+    /// A blue edge light at `p`, unless it would stand on pavement, by a runway, or within
+    /// `MERGE` of one already placed.
+    fn edge_light(
+        &mut self,
+        p: Point,
+        layout: &PavementLayout,
+        runways: &Runways,
+        local: &Local,
+        lights: &mut Vec<Point>,
+        place: &impl Fn(Point, f64) -> (glam::DVec3, glam::DVec3),
+    ) {
+        let (lat, lon) = local.geodetic(p);
+        if layout.paved(lat, lon)
+            || runways.near(p, RUNWAY_CLEARANCE)
+            || lights.iter().any(|&q| length(sub(p, q)) < MERGE)
+        {
+            return;
+        }
+        lights.push(p);
+        let (ecef, _) = place(p, EDGE_LIFT);
+        self.lights.push(Light { ecef, colour: BLUE, size: EDGE_SIZE, kind: LightKind::TaxiwayEdge });
+    }
+
+    /// Yellow centrelines for every taxiway in `layout`, and blue edge lights along every
+    /// taxiway and apron edge.
     pub(super) fn taxiways(
         &mut self,
         airport: &Airport,
@@ -213,21 +244,19 @@ impl Geometry {
             let offset = taxiway.width_m / 2.0 + EDGE_SETBACK;
             for side in [1.0, -1.0] {
                 for p in edge_candidates(&segments, side, offset) {
-                    let (lat, lon) = local.geodetic(p);
-                    if layout.paved(lat, lon)
-                        || runways.near(p, RUNWAY_CLEARANCE)
-                        || lights.iter().any(|&q| length(sub(p, q)) < MERGE)
-                    {
-                        continue;
-                    }
-                    lights.push(p);
-                    let (ecef, _) = place(p, EDGE_LIFT);
-                    self.lights.push(Light {
-                        ecef,
-                        colour: BLUE,
-                        size: EDGE_SIZE,
-                        kind: LightKind::TaxiwayEdge,
-                    });
+                    self.edge_light(p, layout, &runways, &local, &mut lights, &place);
+                }
+            }
+        }
+        // Apron edges: each ring's off-pavement side is outside an outer ring and inside a hole,
+        // which its winding gives.
+        for apron in layout.aprons() {
+            for (index, ring) in apron.rings.iter().enumerate() {
+                let points: Vec<Point> = ring.iter().map(|p| local.to(p[0], p[1])).collect();
+                let anticlockwise = signed_area(&points) > 0.0;
+                let side = if (index == 0) == anticlockwise { -1.0 } else { 1.0 };
+                for p in edge_candidates(&segments(&points), side, EDGE_SETBACK) {
+                    self.edge_light(p, layout, &runways, &local, &mut lights, &place);
                 }
             }
         }
@@ -274,6 +303,8 @@ mod tests {
         runways: Runways,
         /// Each taxiway's centreline in the local plane, and its width.
         centrelines: Vec<(Vec<Point>, f64)>,
+        /// Every apron ring in the local plane: outer rings and holes.
+        rings: Vec<Vec<Point>>,
     }
 
     fn kjac() -> Kjac {
@@ -287,7 +318,13 @@ mod tests {
             .iter()
             .map(|t| (t.points.iter().map(|p| local.to(p[0], p[1])).collect(), t.width_m))
             .collect();
-        Kjac { layout, geometry, local, runways, centrelines }
+        let rings = layout
+            .aprons()
+            .iter()
+            .flat_map(|a| &a.rings)
+            .map(|r| r.iter().map(|p| local.to(p[0], p[1])).collect())
+            .collect();
+        Kjac { layout, geometry, local, runways, centrelines, rings }
     }
 
     impl Kjac {
@@ -310,6 +347,17 @@ mod tests {
                     points.windows(2).map(move |s| segment_distance(p, s[0], s[1]) - width / 2.0)
                 })
                 .fold(f64::INFINITY, f64::min)
+        }
+        /// Distance from `p` to the nearest apron edge.
+        fn off_apron_edge(&self, p: Point) -> f64 {
+            self.rings
+                .iter()
+                .flat_map(|r| r.windows(2).map(move |s| segment_distance(p, s[0], s[1])))
+                .fold(f64::INFINITY, f64::min)
+        }
+        fn edge_lights(&self) -> Vec<Point> {
+            let edge = self.geometry.lights.iter().filter(|l| l.kind == LightKind::TaxiwayEdge);
+            edge.map(|l| self.at(l.ecef)).collect()
         }
         fn paved(&self, p: Point) -> bool {
             let (lat, lon) = self.local.geodetic(p);
@@ -338,8 +386,13 @@ mod tests {
         for &p in &lights {
             assert!(!k.paved(p), "{p:?} is on pavement");
             assert!(k.beyond_runway(p) > RUNWAY_CLEARANCE - 1e-3, "{p:?} is by a runway");
+            // Beside a taxiway's edge, or an apron's.
             let out = k.outside_edge(p);
-            assert!(out > 0.0 && out <= EDGE_SETBACK + 1e-3, "{p:?} is {out} m outside the nearest edge");
+            let apron = k.off_apron_edge(p);
+            assert!(
+                (out > 0.0 && out <= EDGE_SETBACK + 1e-3) || apron <= EDGE_SETBACK + 1e-3,
+                "{p:?} is {out} m outside the nearest taxiway edge and {apron} m from an apron edge"
+            );
         }
         for (i, &p) in lights.iter().enumerate() {
             assert!(lights[i + 1..].iter().all(|&q| length(sub(p, q)) >= MERGE));
@@ -367,6 +420,50 @@ mod tests {
             }
         }
         assert!(checked > 1_000, "{checked} edge points checked");
+    }
+
+    /// Blue lights line the aprons' edges too: outside the main apron and the de-icing pad and
+    /// inside the main apron's hole, every unpaved stretch away from the runways within a spacing
+    /// of one.
+    #[test]
+    fn blue_edge_lights_also_line_the_apron_edges() {
+        let k = kjac();
+        let lights = k.edge_lights();
+        let by_aprons = lights.iter().filter(|&&p| k.off_apron_edge(p) <= EDGE_SETBACK + 1e-3).count();
+        assert!(by_aprons > 30, "{by_aprons} lights by the apron edges");
+        let mut checked = 0;
+        for ring in &k.rings {
+            for segment in segments(ring) {
+                let steps = (segment.length / 5.0).ceil().max(1.0) as u32;
+                for side in [1.0, -1.0] {
+                    for i in 0..=steps {
+                        let t = segment.length * f64::from(i) / f64::from(steps);
+                        let p = along(
+                            along(segment.start, segment.direction, t),
+                            left(segment.direction),
+                            side * EDGE_SETBACK,
+                        );
+                        if k.paved(p) || k.runways.near(p, RUNWAY_CLEARANCE) {
+                            continue;
+                        }
+                        let gap = lights.iter().map(|&q| length(sub(p, q))).fold(f64::INFINITY, f64::min);
+                        assert!(gap <= EDGE_SPACING + MERGE, "{p:?}: nearest light {gap} m away");
+                        checked += 1;
+                    }
+                }
+            }
+        }
+        assert!(checked > 200, "{checked} apron edge points checked");
+        // The hole in the main apron has its own ring of lights.
+        let hole = &k.rings[1];
+        let inside = |p: Point| {
+            hole.windows(2).fold(false, |odd, e| {
+                let (a, b) = (e[0], e[1]);
+                odd != ((a[1] > p[1]) != (b[1] > p[1])
+                    && p[0] < a[0] + (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]))
+            })
+        };
+        assert!(lights.iter().any(|&p| inside(p)), "no light inside the apron's hole");
     }
 
     /// The yellow centreline is 15 cm wide on each taxiway's centreline and stops a metre short

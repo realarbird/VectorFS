@@ -138,7 +138,7 @@ F1 moves the camera to the left seat's design eye point, model `(0.02, 0.56, -0.
 - **Lights** are sprites in the transparent pass, at least 2 px across. A fixture smaller than its sprite keeps only its own light, so far lamps are faint by day and stand out at night.
 - **Taxiways,** where the airport has an offline pavement bake (KJAC so far), come from the same OSM centrelines and configured widths that give the surface its paved friction (`vfs_world::pavement::PavementLayout`, `geometry/taxiways.rs`). The widths are inferred, not surveyed.
   - A yellow FAA centreline, 15 cm wide, stops a metre short of each runway's edge.
-  - Blue edge lights stand 1.5 m outside both edges: every 60 m on straight runs and every 15 m round curves. None stands on pavement, which leaves junctions and aprons dark, or within 8 m of a runway's edge. Lights of two taxiways closer than 8 m are one fixture.
+  - Blue edge lights stand 1.5 m outside both edges of every taxiway, and outside every apron edge (the main apron's hole included): every 60 m on straight runs and every 15 m round curves. None stands on pavement, which leaves junctions dark, or within 8 m of a runway's edge. Lights closer than 8 m are one fixture. They are drawn at 30 % of a runway edge light's brightness, an estimate; at night both saturate, so the difference shows only in their glow and by day.
   - Hold-short markings are not drawn: the bake does not say where they are.
 - The app lays the runways on the surface again every 2 s while tiles stream.
 

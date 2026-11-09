@@ -219,6 +219,15 @@ pub struct Taxiway {
     pub width_m: f64,
 }
 
+/// One apron of an airport's offline pavement, for drawing its edge lights.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Apron {
+    /// The OSM `ref` tag, such as `De-icing pad`, where the relation has one.
+    pub name: Option<String>,
+    /// The outer ring first, then any holes; each closed, geodetic latitude and longitude, radians.
+    pub rings: Vec<Vec<[f64; 2]>>,
+}
+
 /// What can be drawn of an airport's offline pavement: its taxiway centrelines, and whether a
 /// point is paved. It is the same validated bake the surface takes heights and friction from, read
 /// without changing them; runways are not part of the bake.
@@ -226,6 +235,7 @@ pub struct Taxiway {
 pub struct PavementLayout {
     pavement: Pavement,
     taxiways: Vec<Taxiway>,
+    aprons: Vec<Apron>,
 }
 
 impl PavementLayout {
@@ -234,12 +244,16 @@ impl PavementLayout {
         if !Pavement::has_bake(airport) {
             return Ok(None);
         }
-        let (pavement, taxiways) = Pavement::parse_layout(Pavement::KJAC, airport)?;
-        Ok(Some(Self { pavement, taxiways }))
+        let (pavement, taxiways, aprons) = Pavement::parse_layout(Pavement::KJAC, airport)?;
+        Ok(Some(Self { pavement, taxiways, aprons }))
     }
 
     pub fn taxiways(&self) -> &[Taxiway] {
         &self.taxiways
+    }
+
+    pub fn aprons(&self) -> &[Apron] {
+        &self.aprons
     }
 
     /// Whether the point is on taxiway or apron pavement: the footprint that also carries the
@@ -262,10 +276,10 @@ impl Pavement {
         Self::parse(Self::KJAC, airport).map(Some)
     }
     fn parse(bytes: &str, airport: &Airport) -> Result<Self> {
-        Self::parse_layout(bytes, airport).map(|(pavement, _)| pavement)
+        Self::parse_layout(bytes, airport).map(|(pavement, _, _)| pavement)
     }
-    /// Parses and validates a bake, also returning its taxiway centrelines for drawing.
-    fn parse_layout(bytes: &str, airport: &Airport) -> Result<(Self, Vec<Taxiway>)> {
+    /// Parses and validates a bake, also returning its taxiway centrelines and aprons for drawing.
+    fn parse_layout(bytes: &str, airport: &Airport) -> Result<(Self, Vec<Taxiway>, Vec<Apron>)> {
         if bytes.len() > 8 * 1024 * 1024 {
             return Err(invalid());
         }
@@ -310,6 +324,7 @@ impl Pavement {
         }
         let mut shapes = Vec::new();
         let mut taxiways = Vec::new();
+        let mut aprons = Vec::new();
         let mut seen = BTreeSet::new();
         let mut count = 0;
         for feature in data.features {
@@ -372,6 +387,10 @@ impl Pavement {
                     if input.is_empty() || input.len() > 64 {
                         return Err(invalid());
                     }
+                    let geodetic = input
+                        .iter()
+                        .map(|ring| ring.iter().map(|p| [p[0] * DEG, p[1] * DEG]).collect())
+                        .collect();
                     let rings: Vec<_> = input.into_iter().map(&mut points).collect::<Result<_>>()?;
                     if !rings.iter().all(|r| ring_valid(r))
                         || rings[1..].iter().any(|r| !inside(r[0], &rings[0]))
@@ -390,6 +409,9 @@ impl Pavement {
                         }
                     }
                     let bounds = Bounds::of(rings[0].iter().copied(), BLEND);
+                    if s.tags.get("aeroway").is_some_and(|v| v == "apron") {
+                        aprons.push(Apron { name: s.tags.get("ref").cloned(), rings: geodetic });
+                    }
                     Shape::Polygon { rings, bounds }
                 }
             });
@@ -411,7 +433,7 @@ impl Pavement {
             shapes,
             plane,
         };
-        Ok((pavement, taxiways))
+        Ok((pavement, taxiways, aprons))
     }
     pub(crate) fn hash(&self) -> &str {
         &self.hash
@@ -510,6 +532,11 @@ mod tests {
         assert_eq!((named("A"), named("A2"), named("A3"), named("B"), named("D")), (1, 5, 5, 1, 2));
         // Every centreline vertex is paved.
         assert!(taxiways.iter().flat_map(|t| &t.points).all(|p| layout.paved(p[0], p[1])));
+        // The main apron with its hole, and the de-icing pad.
+        let aprons = layout.aprons();
+        assert_eq!(aprons.iter().map(|a| a.rings.len()).collect::<Vec<_>>(), [2, 1]);
+        assert_eq!(aprons[1].name.as_deref(), Some("De-icing pad"));
+        assert!(aprons.iter().flat_map(|a| &a.rings).all(|r| r.len() >= 4 && r.first() == r.last()));
 
         let mut s = surface(2007.0);
         s.set_airport(&a).unwrap();
