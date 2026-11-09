@@ -37,7 +37,24 @@ struct LightInstance {
     centre: [f32; 3],
     size: f32,
     colour: [f32; 3],
-    _pad: f32,
+    /// The lamp's intensity in frame units: candela over `NITS_PER_UNIT`.
+    intensity: f32,
+}
+
+/// The sprite profile's integral: a sprite of half-width `h` whose centre has radiance `p` gives
+/// off `p * SPRITE_PROFILE * h^2`. The profile is `smoothstep(1, 0, r)^2` (airport.wgsl), and
+/// `2 pi * integral of (1 - 3r^2 + 2r^3)^2 r dr from 0 to 1` is `6 pi / 35`.
+pub const SPRITE_PROFILE: f32 = 6.0 * std::f32::consts::PI / 35.0;
+
+/// A light's sprite as the shader draws it, `distance` metres away with `per_pixel` radians to a
+/// pixel: its width in pixels, 2 to 34, and the radiance at its centre per unit of colour, frame
+/// units. Below 2 pixels across the lens is drawn as a 2-pixel sprite giving off the same
+/// intensity; above 34 the sprite stops growing and keeps the lens's radiance.
+pub fn sprite(size: f32, intensity_cd: f32, distance: f32, per_pixel: f32) -> (f32, f32) {
+    let pixels = size / (distance.max(1.0) * per_pixel);
+    let shown = pixels.clamp(2.0, 34.0);
+    let half = (0.5 * shown * distance.max(1.0) * per_pixel).max(0.5 * size);
+    (shown, intensity_cd / vfs_render::NITS_PER_UNIT / (SPRITE_PROFILE * half * half))
 }
 
 #[derive(Default)]
@@ -171,7 +188,9 @@ impl AirportPass {
                 buffers: &[Some(wgpu::VertexBufferLayout {
                     array_stride: size_of::<LightInstance>() as u64,
                     step_mode: wgpu::VertexStepMode::Instance,
-                    attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32, 2 => Float32x3],
+                    attributes: &wgpu::vertex_attr_array![
+                        0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32
+                    ],
                 })],
             },
             fragment: Some(wgpu::FragmentState {
@@ -284,7 +303,7 @@ impl GeometryPass for AirportPass {
                 centre: (light.ecef - mesh.anchor).as_vec3().to_array(),
                 size: light.size,
                 colour,
-                _pad: 0.0,
+                intensity: light.intensity_cd / vfs_render::NITS_PER_UNIT,
             });
         }
         gpu.queue.write_buffer(&mesh.instances, 0, bytemuck::cast_slice(&self.scratch));
@@ -308,5 +327,37 @@ impl GeometryPass for AirportPass {
         pass.set_bind_group(1, &self.group, &[]);
         pass.set_vertex_buffer(0, mesh.instances.slice(..));
         pass.draw(0..6, 0..mesh.lights.len() as u32);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Whatever the distance, a sprite gives off its lamp's intensity: its centre radiance times
+    /// the profile's integral and its half-width squared is the intensity, in frame units. Only a
+    /// lens wider than 34 pixels, drawn at 34, keeps its own radiance and gives off less.
+    #[test]
+    fn a_light_gives_off_its_intensity_at_every_distance_down_to_the_sprite_floor() {
+        let per_pixel = 60f32.to_radians() / 900.0;
+        let (size, intensity) = geometry::APPROACH_LAMP;
+        let lens = intensity / vfs_render::NITS_PER_UNIT / (SPRITE_PROFILE * 0.25 * size * size);
+        for distance in [20.0, 200.0, 2_000.0, 5_500.0, 20_000.0] {
+            let (shown, peak) = sprite(size, intensity, distance, per_pixel);
+            let half = 0.5 * shown * distance * per_pixel;
+            let given = peak * SPRITE_PROFILE * half * half;
+            let expected = intensity / vfs_render::NITS_PER_UNIT;
+            assert!((given - expected).abs() < 1e-4 * expected, "{distance} m: {given} of {expected}");
+            assert!(peak <= lens * 1.0001, "{distance} m: brighter than the lens itself");
+        }
+        // From 5.5 km, three miles out, an approach light is a 2-pixel point at a small fraction of
+        // its lens's radiance, not a 2.2 m disc.
+        let (shown, peak) = sprite(size, intensity, 5_500.0, per_pixel);
+        assert_eq!(shown, 2.0);
+        assert!(peak < 0.05 * lens, "{peak} of {lens}");
+        // Close enough to be wider than 34 pixels, it keeps the lens's own radiance.
+        let (shown, peak) = sprite(size, intensity, 1.5, per_pixel);
+        assert_eq!(shown, 34.0);
+        assert!((peak - lens).abs() < 1e-6 * lens);
     }
 }

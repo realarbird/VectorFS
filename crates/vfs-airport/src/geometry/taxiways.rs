@@ -26,11 +26,13 @@ pub(super) const RUNWAY_CLEARANCE: f64 = 8.0;
 /// Edge lights of two taxiways that come closer than this are one fixture.
 pub(super) const MERGE: f64 = 8.0;
 const EDGE_LIFT: f64 = 0.35;
-const EDGE_SIZE: f32 = 1.2;
-/// Aviation blue, at 30 % of a runway edge light's brightness. An estimate: taxiway edge lights
-/// are a few candela through a blue filter, far dimmer than high-intensity runway edge lights.
-/// At night both still saturate; the difference shows in their glow and by day.
-pub const BLUE: [f32; 3] = [0.03, 0.09, 0.3];
+/// A taxiway edge light's lens diameter, metres, and its lamp's intensity, candela. An estimate
+/// set against the renderer's exposure: real ones give a few candela through the blue filter,
+/// but a frame exposed for the runway lights then loses them, where a night-adapted eye does not.
+/// At 400 cd they stay a faint blue network beside the runway seen from the final approach.
+const EDGE_LAMP: (f32, f32) = (0.2, 400.0);
+/// Aviation blue: the fraction of the lamp's light the filter passes in each channel.
+pub const BLUE: [f32; 3] = [0.1, 0.3, 1.0];
 
 type Point = [f64; 2];
 
@@ -196,7 +198,8 @@ impl Geometry {
         }
         lights.push(p);
         let (ecef, _) = place(p, EDGE_LIFT);
-        self.lights.push(Light { ecef, colour: BLUE, size: EDGE_SIZE, kind: LightKind::TaxiwayEdge });
+        let (size, intensity_cd) = EDGE_LAMP;
+        self.lights.push(Light { ecef, colour: BLUE, size, intensity_cd, kind: LightKind::TaxiwayEdge });
     }
 
     /// Yellow centrelines for every taxiway in `layout`, and blue edge lights along every

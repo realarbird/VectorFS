@@ -70,9 +70,17 @@ fn fs_surface(in: SurfaceOut) -> GBuffer {
 
 struct LightIn {
     @location(0) centre: vec3f,
+    // The lens diameter, metres.
     @location(1) size: f32,
+    // The colour filter.
     @location(2) colour: vec3f,
+    // The lamp's intensity, frame units (candela over NITS_PER_UNIT).
+    @location(3) intensity: f32,
 }
+
+// The integral of the sprite profile `smoothstep(1, 0, r)^2` over its square: 6 pi / 35.
+// Matches SPRITE_PROFILE in lib.rs.
+const SPRITE_PROFILE: f32 = 0.5385587;
 
 struct LightOut {
     @builtin(position) clip: vec4f,
@@ -80,7 +88,9 @@ struct LightOut {
     @location(1) colour: vec3f,
 }
 
-/// One fixture as a sprite facing the eye, never smaller than 2 pixels nor larger than 34.
+/// One fixture as a sprite facing the eye, never smaller than 2 pixels nor larger than 34, that
+/// gives off the lamp's intensity: below 2 pixels its light spreads over the larger sprite. `sprite`
+/// in lib.rs computes the same.
 @vertex
 fn vs_light(@builtin(vertex_index) index: u32, light: LightIn) -> LightOut {
     let corners = array<vec2f, 6>(
@@ -99,21 +109,17 @@ fn vs_light(@builtin(vertex_index) index: u32, light: LightIn) -> LightOut {
     var out: LightOut;
     out.clip = view.view_proj * vec4f(world + (side * corner.x + up * corner.y) * half, 1.0);
     out.corner = corner;
-    // A fixture smaller than its sprite keeps the light it really gives: spread over the larger
-    // sprite, it dims by the ratio of the areas. Far lamps are faint by day and still stand out
-    // once the eye has adapted to the night.
-    let share = min(pixels / shown, 1.0);
-    out.colour = light.colour * max(share * share, 0.02);
+    // The lamp's intensity over the sprite, or over the lens where the sprite is smaller than it.
+    // Far lamps are faint points by day and stand out once the eye has adapted to the night.
+    let spread = max(half, 0.5 * light.size);
+    out.colour = light.colour * light.intensity / (SPRITE_PROFILE * spread * spread);
     return out;
 }
-
-/// Lamp radiance at a sprite's centre, in frame units: bright against day sky, glaring at night.
-const LAMP: f32 = 1.0;
 
 @fragment
 fn fs_light(in: LightOut) -> @location(0) vec4f {
     let r = length(in.corner);
     let core = smoothstep(1.0, 0.0, r);
     // Additive: light, and nothing taken from behind.
-    return vec4f(in.colour * core * core * LAMP, 0.0);
+    return vec4f(in.colour * core * core, 0.0);
 }

@@ -82,11 +82,21 @@ pub enum LightKind {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Light {
     pub ecef: DVec3,
+    /// The colour filter: the fraction of the lamp's light each channel passes.
     pub colour: [f32; 3],
-    /// Fixture size, metres.
+    /// Diameter of the lens, metres.
     pub size: f32,
+    /// Peak intensity of the lamp behind the filter, candela.
+    pub intensity_cd: f32,
     pub kind: LightKind,
 }
+
+/// Each fixture's lens diameter in metres and its lamp's peak intensity in candela. Estimates of
+/// the right order for high-intensity runway lights and an approach light system, not measured
+/// values; the colour filters dim them further.
+pub const RUNWAY_LAMP: (f32, f32) = (0.25, 10_000.0);
+pub const APPROACH_LAMP: (f32, f32) = (0.3, 20_000.0);
+pub const PAPI_LAMP: (f32, f32) = (0.6, 30_000.0);
 
 #[derive(Default, Debug)]
 pub struct Geometry {
@@ -399,8 +409,9 @@ impl Geometry {
         let runway = near.runway;
         let half = runway.width / 2.0 + 3.0;
         let length = runway.length;
-        let add = |geometry: &mut Self, (ecef, _): (DVec3, DVec3), colour, size, kind| {
-            geometry.lights.push(Light { ecef, colour, size, kind });
+        let add = |geometry: &mut Self, (ecef, _): (DVec3, DVec3), colour, kind| {
+            let (size, intensity_cd) = RUNWAY_LAMP;
+            geometry.lights.push(Light { ecef, colour, size, intensity_cd, kind });
         };
         let mut a = 0.0;
         while a <= length {
@@ -412,7 +423,7 @@ impl Geometry {
             };
             for side in [-1.0, 1.0] {
                 let colour = if remaining.is_some_and(|r| r < 600.0) { AMBER } else { WHITE };
-                add(self, near.place(a, side * half, 0.45), colour, 1.8, LightKind::Edge);
+                add(self, near.place(a, side * half, 0.45), colour, LightKind::Edge);
             }
             a += EDGE_SPACING;
         }
@@ -421,10 +432,10 @@ impl Geometry {
             while c <= half {
                 if active.is_none_or(|flown| flown == end) {
                     let threshold = frame.runway.displaced.unwrap_or(0.0);
-                    add(self, frame.place(threshold, c, 0.4), GREEN, 1.6, LightKind::Threshold);
+                    add(self, frame.place(threshold, c, 0.4), GREEN, LightKind::Threshold);
                 }
                 if active == Some(end) {
-                    add(self, frame.place(length + 1.0, c, 0.4), RED, 1.6, LightKind::End);
+                    add(self, frame.place(length + 1.0, c, 0.4), RED, LightKind::End);
                 }
                 c += 3.2;
             }
@@ -445,13 +456,17 @@ impl Geometry {
             let distance = 60.0 * f64::from(bar + 1);
             for k in -2..=2 {
                 let (ecef, _) = frame.place(displaced - distance, 3.0 * f64::from(k), 0.9);
-                self.lights.push(Light { ecef, colour: WHITE, size: 2.2, kind: LightKind::Approach(bar) });
+                let (size, intensity_cd) = APPROACH_LAMP;
+                let kind = LightKind::Approach(bar);
+                self.lights.push(Light { ecef, colour: WHITE, size, intensity_cd, kind });
             }
         }
         for (index, _) in PAPI_SETTINGS.iter().enumerate() {
             let across = side * (runway.width / 2.0 + 15.0 + 9.0 * index as f64);
             let (ecef, _) = frame.place(displaced + PAPI_OFFSET, across, 0.8);
-            self.lights.push(Light { ecef, colour: WHITE, size: 3.6, kind: LightKind::Papi(index) });
+            let (size, intensity_cd) = PAPI_LAMP;
+            let kind = LightKind::Papi(index);
+            self.lights.push(Light { ecef, colour: WHITE, size, intensity_cd, kind });
         }
     }
 }
