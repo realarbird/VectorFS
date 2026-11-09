@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-09T23:22:13+00:00",
+  "reason": "bench stand-in calibration check",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "ce6cec598b0846d9857e8a4cfb53c315",
+  "updated_at": "2026-11-09T23:22:13+00:00"
+}
