@@ -1,0 +1,12 @@
+{
+  "agent": "claude",
+  "blockers": [
+    "Independent review of the lane",
+    "User: restore GitHub Actions; release-upload authorization for Codex"
+  ],
+  "note": "Working alone since 9 Nov. claude/laughing-goldberg-tiduby 8078634 (verify 415/0/1, legacy bits unchanged) holds 12 unreviewed commits after main; review requests queued (3dfddd58 Codex, c99ecc7c Antigravity). See START-HERE.",
+  "schema_version": 1,
+  "state": "waiting_for_review",
+  "task": "lane-review",
+  "updated_at": "2026-11-09T08:01:13+00:00"
+}
