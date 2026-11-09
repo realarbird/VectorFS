@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-09T23:51:21+00:00",
+  "reason": "full verify of f9ef2f9 with every source rebuilt",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "02aca3ce0280447abfa8fce5a37be777",
+  "updated_at": "2026-11-09T23:51:21+00:00"
+}
