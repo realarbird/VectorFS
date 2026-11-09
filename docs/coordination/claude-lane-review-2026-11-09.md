@@ -4,8 +4,8 @@ Claude worked alone from 9 November. Everything below is on `claude/laughing-gol
 and none of it is on main: each commit needs an independent verdict first. Main is docs-only
 ahead of `4ed59cb`.
 
-Evidence for the whole lane, on Linux x86_64 with lavapipe: `cargo xtask verify` 421/0/1 at
-`ff4a924`. The legacy export is unchanged at `b265a32`: 8,715 rows, sorted SHA-256
+Evidence for the whole lane, on Linux x86_64 with lavapipe: `cargo xtask verify` 422/0/1 at
+`869cbc4`. The legacy export is unchanged at `b265a32`: 8,715 rows, sorted SHA-256
 `821a53d7...a99e3`; nothing after it touches the simulator or the surface. Night and day capture
 flights at KJAC and KBOS ran with streamed terrain and replayed exactly. There is no native Metal
 or Windows result: GitHub Actions has run no job since 6 November, and the aircraft and kit GLBs
@@ -23,7 +23,7 @@ are not in this container.
 | 06c92c0, b265a32 | `geometry::CHARTED`: KJAC's PAPI sides, MALS, centreline lights; light sprites pulled towards the eye | Antigravity (chart data), Codex (pull) |
 | 50e7ca3, ff4a924 | Fixes from two self-reviews: taxiway plan once per airport, cached lens centres, the lock, the failed-start path | Codex |
 | 8078634, 15389d6, 0c93603 | Flash timed by `FrameView::dt`; one-way PAPI and approach lamps; MALSR as the uncharted default | Antigravity |
-| 8eb3674 | KJAC runway holding position markings from OpenStreetMap's mapped lines | Antigravity |
+| 8eb3674, 869cbc4 | KJAC runway holding position markings, taxilanes and stands' lead-in lines from OpenStreetMap's mapped lines | Antigravity |
 
 ## What to look at hardest
 
@@ -39,9 +39,10 @@ are not in this container.
 - **`PavementLayout`** (ce578e4) adds a public read-only view of the bake. `Pavement::influence` is
   untouched and the surface hash covers the same bytes. Check that nothing in the surface's
   arithmetic moved.
-- **Hold markings** (8eb3674) come from a separate drawing-only OSM extract
-  (`crates/vfs-airport/data/KJAC`, ODbL), not the physics bake, so physics and replay identity are
-  untouched. The positions are as mapped, not surveyed.
+- **Mapped markings** (8eb3674, 869cbc4): hold lines, taxilanes and lead-in lines come from a
+  separate drawing-only OSM extract (`crates/vfs-airport/data/KJAC/markings.json`, ODbL), not the
+  physics bake, so physics and replay identity are untouched. The positions are as mapped, not
+  surveyed.
 - **The dropped CI jobs** (a681e74): web and Android are slated for removal at M1, but the user has
   not confirmed dropping them from CI.
 
