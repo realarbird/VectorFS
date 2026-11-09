@@ -27,6 +27,7 @@ are not in this container.
 | 6e84593 | Shader hot reload: `vfs_render::Hot`, `GeometryPass::reload`, `vectorfs --hot-shaders` | Codex |
 | f29b8a7 | Terrain imagery asked for once until it uploads, so the upload queue can't grow without bound at a low frame rate | Codex |
 | 359208a | GPU time per pass: `Renderer::set_gpu_timing`, `gpu_times`, `gpu_passes` in the bench's `bench.json` | Codex |
+| 4b81c15 | The bench lets terrain settle (world streaming, nothing pending) before timing, and records it in `bench.json` | Codex |
 
 ## What to look at hardest
 
