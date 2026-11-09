@@ -2,7 +2,8 @@
 //!
 //! The centrelines are OpenStreetMap ways and the widths are the bake's configured corridor
 //! widths, inferred rather than surveyed (`crates/vfs-world/data/pavement/KJAC/README.md`).
-//! Hold-short markings are not drawn: the bake does not say where they are.
+//! Runway holding position markings come from separate OpenStreetMap holding-position lines
+//! (`holding.rs`), since the bake does not include them.
 
 use vfs_core::types::TerrainSampler;
 use vfs_world::airports::{Airport, metres_per_radian};
@@ -12,6 +13,10 @@ use super::{Geometry, Light, LightKind, PAINT_LIFT, PAINT_SPACING, Paint, on_sur
 
 /// FAA taxiway centreline marking: a continuous 6 in (15 cm) yellow line (AC 150/5340-1).
 const CENTRELINE_WIDTH: f64 = 0.15;
+/// The runway holding position marking: its four lines' offsets from the mapped line, metres,
+/// and which are dashed (the two on the runway's side), and the dashes' and gaps' length (3 ft).
+const HOLD_LINES: [(f64, bool); 4] = [(0.15, false), (0.45, false), (0.15, true), (0.45, true)];
+const HOLD_DASH: f64 = 0.9144;
 /// The centreline stops this far short of a runway's edge, leaving the runway's own paint.
 const PAINT_RUNWAY_GAP: f64 = 1.0;
 /// Taxiway edge lights (AC 150/5340-30): at most 200 ft (61 m) apart where the edge runs
@@ -91,6 +96,11 @@ impl Runways {
                 .collect(),
         )
     }
+    /// Distance from `p` to the nearest runway centreline.
+    pub(super) fn distance(&self, p: Point) -> f64 {
+        self.0.iter().map(|&(a, b, _)| segment_distance(p, a, b)).fold(f64::INFINITY, f64::min)
+    }
+
     /// Whether `p` is on a runway or within `margin` of its edge.
     pub(super) fn near(&self, p: Point, margin: f64) -> bool {
         self.0.iter().any(|&(a, b, half)| segment_distance(p, a, b) <= half + margin)
@@ -187,6 +197,8 @@ pub struct TaxiwayPlan {
     quads: Vec<[(f64, f64); 4]>,
     /// Each blue edge light, geodetic latitude and longitude, radians.
     lights: Vec<(f64, f64)>,
+    /// Each runway holding position marking quad, as `quads`, and whether it is a dash.
+    holds: Vec<([(f64, f64); 4], bool)>,
 }
 
 impl TaxiwayPlan {
@@ -273,7 +285,62 @@ impl TaxiwayPlan {
                 }
             }
         }
+        match super::holding::lines(&airport.icao) {
+            Ok(lines) => {
+                for line in lines {
+                    let points: Vec<Point> = line.iter().map(|p| local.to(p[0], p[1])).collect();
+                    plan.hold_marking(&points, &runways, layout, &local);
+                }
+            }
+            Err(error) => log::warn!("{}: holding positions not drawn: {error}", airport.icao),
+        }
         plan
+    }
+
+    /// The FAA runway holding position marking along `line`: four 6 in yellow lines 6 in apart,
+    /// the two solid ones on the holding side and the two dashed ones (3 ft dashes and gaps) on
+    /// the runway's, centred on the line and painted only where it crosses pavement.
+    fn hold_marking(&mut self, line: &[Point], runways: &Runways, layout: &PavementLayout, local: &Local) {
+        let segments = segments(line);
+        let Some(middle) = segments.get(segments.len() / 2) else { return };
+        // Which side of the line the runway is on, from its middle segment.
+        let centre = along(middle.start, middle.direction, 0.5 * middle.length);
+        let n = left(middle.direction);
+        let towards_runway =
+            if runways.distance(along(centre, n, 1.0)) < runways.distance(along(centre, n, -1.0)) {
+                1.0
+            } else {
+                -1.0
+            };
+        let mut s0 = 0.0;
+        for segment in &segments {
+            let n = left(segment.direction);
+            let pieces = (segment.length / HOLD_DASH).ceil().max(1.0) as u32;
+            for i in 0..pieces {
+                let t0 = segment.length * f64::from(i) / f64::from(pieces);
+                let t1 = segment.length * f64::from(i + 1) / f64::from(pieces);
+                let (a, b) = (
+                    along(segment.start, segment.direction, t0),
+                    along(segment.start, segment.direction, t1),
+                );
+                let (lat, lon) = local.geodetic(along(a, sub(b, a), 0.5));
+                if !layout.paved(lat, lon) {
+                    continue;
+                }
+                let dash_on = ((s0 + 0.5 * (t0 + t1)) / HOLD_DASH).floor() as i64 % 2 == 0;
+                for (offset, dashed) in HOLD_LINES {
+                    if dashed && !dash_on {
+                        continue;
+                    }
+                    let o = offset * if dashed { towards_runway } else { -towards_runway };
+                    let corner =
+                        |p: Point, side: f64| local.geodetic(along(p, n, o + side * CENTRELINE_WIDTH / 2.0));
+                    self.holds
+                        .push(([corner(a, 1.0), corner(a, -1.0), corner(b, 1.0), corner(b, -1.0)], dashed));
+                }
+            }
+            s0 += segment.length;
+        }
     }
 }
 
@@ -282,6 +349,14 @@ impl Geometry {
     /// height yet.
     pub(super) fn lay_taxiways(&mut self, plan: &TaxiwayPlan, surface: &dyn TerrainSampler, elevation: f64) {
         for quad in &plan.quads {
+            let [a, b, c, d] = quad.map(|(lat, lon)| on_surface(surface, lat, lon, PAINT_LIFT, elevation));
+            let base = self.vertex(a, Paint::Yellow);
+            self.vertex(b, Paint::Yellow);
+            self.vertex(c, Paint::Yellow);
+            self.vertex(d, Paint::Yellow);
+            self.indices.extend([base, base + 1, base + 2, base + 1, base + 3, base + 2]);
+        }
+        for (quad, _) in &plan.holds {
             let [a, b, c, d] = quad.map(|(lat, lon)| on_surface(surface, lat, lon, PAINT_LIFT, elevation));
             let base = self.vertex(a, Paint::Yellow);
             self.vertex(b, Paint::Yellow);
@@ -520,6 +595,15 @@ mod tests {
             .map(|v| k.at(k.geometry.anchor + DVec3::from(v.position.map(f64::from))))
             .collect();
         assert!(yellow.len() > 1_000, "{} yellow vertices", yellow.len());
+        // The holding position markings are yellow too; this is about the centrelines.
+        let holds: Vec<Vec<Point>> = super::super::holding::lines("KJAC")
+            .unwrap()
+            .iter()
+            .map(|line| line.iter().map(|p| k.local.to(p[0], p[1])).collect())
+            .collect();
+        let on_hold =
+            |p: Point| holds.iter().any(|h| h.windows(2).any(|s| segment_distance(p, s[0], s[1]) < 0.7));
+        let yellow: Vec<Point> = yellow.into_iter().filter(|&p| !on_hold(p)).collect();
         for &p in &yellow {
             let off = k.off_centreline(p);
             assert!(off <= CENTRELINE_WIDTH / 2.0 + 1e-3, "{p:?} is {off} m off the centreline");
@@ -528,6 +612,61 @@ mod tests {
         // Centrelines that reach the runway end at the gap, not a whole paint piece short of it.
         let closest = yellow.iter().map(|&p| k.beyond_runway(p)).fold(f64::INFINITY, f64::min);
         assert!((closest - PAINT_RUNWAY_GAP).abs() < 0.1, "the nearest yellow is {closest} m from a runway");
+    }
+
+    /// Each of KJAC's four mapped holding positions gets the FAA marking across its taxiway: its
+    /// dashed lines nearer the runway than its solid ones, all within half a metre of the mapped
+    /// line, and only on pavement.
+    #[test]
+    fn runway_holding_positions_are_marked_dashed_side_towards_the_runway() {
+        let airport = find_airport("KJAC").unwrap();
+        let layout = PavementLayout::for_airport(&airport).unwrap().unwrap();
+        let plan = TaxiwayPlan::new(&airport, &layout);
+        let local = Local::new(&airport);
+        let runways = Runways::new(&airport, &local);
+        let lines: Vec<Vec<Point>> = super::super::holding::lines("KJAC")
+            .unwrap()
+            .iter()
+            .map(|line| line.iter().map(|p| local.to(p[0], p[1])).collect())
+            .collect();
+        let centre = |quad: &[(f64, f64); 4]| {
+            let points = quad.map(|(lat, lon)| local.to(lat, lon));
+            [0.25 * points.iter().map(|p| p[0]).sum::<f64>(), 0.25 * points.iter().map(|p| p[1]).sum::<f64>()]
+        };
+        for line in &lines {
+            let off = |p: Point| {
+                line.windows(2).map(|s| segment_distance(p, s[0], s[1])).fold(f64::INFINITY, f64::min)
+            };
+            let near: Vec<(Point, bool)> = plan
+                .holds
+                .iter()
+                .map(|(q, dashed)| (centre(q), *dashed))
+                .filter(|(c, _)| off(*c) < 0.6)
+                .collect();
+            let mean = |dashed: bool| {
+                let d: Vec<f64> =
+                    near.iter().filter(|(_, x)| *x == dashed).map(|(c, _)| runways.distance(*c)).collect();
+                assert!(d.len() >= 10, "{} {} quads", d.len(), if dashed { "dashed" } else { "solid" });
+                d.iter().sum::<f64>() / d.len() as f64
+            };
+            assert!(mean(true) < mean(false) - 0.3, "dashes not on the runway side");
+        }
+        for (quad, _) in &plan.holds {
+            let c = centre(quad);
+            let (lat, lon) = local.geodetic(c);
+            assert!(lines.iter().any(|line| line.windows(2).any(|s| segment_distance(c, s[0], s[1]) < 0.6)));
+            // On pavement, give or take the line's own half width at a corridor's edge.
+            assert!(layout.paved(lat, lon) || k_edge(&layout, &local, c), "{c:?} is off the pavement");
+        }
+    }
+
+    /// Within a metre of paved ground: a quad at a corridor's edge has its centre on either side.
+    fn k_edge(layout: &PavementLayout, local: &Local, c: Point) -> bool {
+        (0..8).any(|i| {
+            let a = f64::from(i) * std::f64::consts::FRAC_PI_4;
+            let (lat, lon) = local.geodetic([c[0] + a.cos(), c[1] + a.sin()]);
+            layout.paved(lat, lon)
+        })
     }
 
     /// An airport without a pavement bake gets no taxiway paint or lights.
