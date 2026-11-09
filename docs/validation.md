@@ -75,6 +75,8 @@ The frame's wall time in the same run was 882 ms with everything on, 824 ms with
 
 The bench also times everything on with the scene rendered at two thirds of the size and upscaled (`two_thirds_scale`; see the temporal pass in `docs/rendering.md`). In a later lavapipe run that settled the same way, it took 769 ms a frame against 895 ms at full size, 14 % less. Little for 44 % fewer pixels, because on lavapipe the frame is dominated by terrain geometry in the G-buffer and the cascades, which upscaling does not reduce: level of detail follows the output's size. A GPU limited by pixels rather than vertices should gain more; that needs a hardware run.
 
+With `--stand-in <ms>` the bench first calibrates a stand-in load for passes not written yet (see `docs/rendering.md`). On lavapipe after the same flight, a 100 ms target measured 104 ms after 24 frames of calibration. The M2 gate run on the M4 needs the stand-in budget decided first.
+
 ## Standard-condition flight report
 
 Values from `npm run scenarios`, nominal 2550 lb-class loading, ISA, no wind, level dry hard runway. Published reference figures are recorded with page/figure citations in `tests/acceptance/support/reference-c172s.ts`.

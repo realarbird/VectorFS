@@ -17,6 +17,7 @@ use crate::lamps::{Lamp, LampsUniform};
 use crate::occlusion::{AmbientOcclusion, OcclusionView};
 use crate::post::{Exposure, Post};
 use crate::shadow::{AircraftShadow, CASCADE_SPLITS, CascadeShadow, ShadowFocus, ShadowTarget, cascade};
+use crate::stand_in::StandIn;
 use crate::taa::{JUMP_M, Temporal, halton};
 use crate::timing::Timer;
 
@@ -87,6 +88,7 @@ pub struct Renderer {
     /// post chain reads in place of `targets.hdr`.
     upscaled: Option<wgpu::Texture>,
     upscaled_view: Option<wgpu::TextureView>,
+    stand_in: StandIn,
 }
 
 impl Renderer {
@@ -241,6 +243,7 @@ impl Renderer {
         let output = (targets.width, targets.height);
         let temporal = Temporal::new(gpu, &targets, output, &view_buffer, &post.exposure);
         let clouds = Clouds::new(gpu, &targets, &view_buffer, &atmosphere);
+        let stand_in = StandIn::new(gpu, &targets);
         let forward_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("forward light"),
             layout: &crate::frame::forward_layout(&gpu.device),
@@ -289,6 +292,7 @@ impl Renderer {
             scale: 1.0,
             upscaled: None,
             upscaled_view: None,
+            stand_in,
         }
     }
 
@@ -348,13 +352,31 @@ impl Renderer {
     /// the three cascades) added together, in the order they ran; `None` while timing is off.
     /// Waits for the frame. Overlays and work a pass submits on its own are not timed.
     pub fn gpu_times(&mut self, gpu: &Gpu) -> Option<Vec<(&'static str, f64)>> {
-        self.timer.read(gpu)
+        let times = self.timer.read(gpu)?;
+        self.stand_in.calibrate(&times);
+        Some(times)
     }
 
     /// As [`gpu_times`](Self::gpu_times) for the newest frame that has finished since the last
     /// call, without waiting, for a window that keeps drawing: `None` until another finishes.
     pub fn poll_gpu_times(&mut self, gpu: &Gpu) -> Option<Vec<(&'static str, f64)>> {
-        self.timer.poll(gpu)
+        let times = self.timer.poll(gpu)?;
+        self.stand_in.calibrate(&times);
+        Some(times)
+    }
+
+    /// A stand-in load for passes not written yet: from the next frame on, a pass of arithmetic at
+    /// the render size, named `stand-in` in the pass times, that changes nothing in the frame. While
+    /// pass times are taken, each reading moves its cost towards `ms` GPU milliseconds; without
+    /// them it keeps the cost it has. `None`, the default, records no pass.
+    pub fn set_stand_in_load(&mut self, ms: Option<f32>) {
+        self.stand_in.set(ms);
+    }
+
+    /// The stand-in load's target, whether pass times have calibrated it since the target was
+    /// set, and the rounds of arithmetic it now does.
+    pub fn stand_in_load(&self) -> (Option<f32>, bool, u32) {
+        (self.stand_in.target_ms, self.stand_in.calibrated, self.stand_in.rounds())
     }
 
     /// Rebuilds every pipeline whose WGSL changed in the source tree since the last call, its own
@@ -369,6 +391,7 @@ impl Renderer {
         self.occlusion.reload(gpu, &mut reloads);
         self.temporal.reload(gpu, &mut reloads);
         self.clouds.reload(gpu, &mut reloads);
+        self.stand_in.reload(gpu, &mut reloads);
         for pass in &mut self.passes {
             pass.reload(gpu, &mut reloads);
         }
@@ -436,6 +459,7 @@ impl Renderer {
         self.post.resize(gpu, post_input, width, height);
         self.temporal.resize(gpu, &self.targets, self.output, &self.view_buffer, &self.post.exposure);
         self.clouds.resize(gpu, &self.targets, &self.view_buffer, &self.atmosphere);
+        self.stand_in.resize(gpu, &self.targets);
         self.tonemap_group = tonemap_group(
             gpu,
             &self.tonemap_layout,
@@ -694,6 +718,7 @@ impl Renderer {
                 geometry.draw_transparent(&mut pass);
             }
         }
+        self.stand_in.run(gpu, &mut encoder, timer);
         if let Some(upscaled) = &self.upscaled {
             // Upscaling needs the temporal pass even when anti-aliasing is off; then each frame
             // starts afresh from its own samples.

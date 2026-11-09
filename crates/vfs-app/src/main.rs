@@ -12,7 +12,9 @@
 //! `--mute` is given. `--capture-flight <dir>` adds `--bench` to time frames, `--evening` to fly
 //! the same final with the sun low, and `--night` to fly it after dark with the lights on.
 //! `--render-scale 0.67` renders the scene at that fraction of the window's or capture's size and
-//! upscales it in the temporal pass (0.5 to 1; 1 by default). `--hot-shaders` rebuilds shaders
+//! upscales it in the temporal pass (0.5 to 1; 1 by default). `--stand-in 6` adds a stand-in
+//! load costing that many GPU milliseconds for passes not written yet, calibrated from pass times
+//! (the window takes them for it; the bench calibrates before timing). `--hot-shaders` rebuilds shaders
 //! edited in the source tree while the window runs. A panic on any thread writes a crash report
 //! (see `crash.rs`), and one on the simulation thread stops the flight with its message rather
 //! than freezing it.
@@ -126,17 +128,22 @@ impl Start {
     }
 }
 
+/// The number after `flag`, if the flag is given; an error names what it should be.
+fn number(args: &[String], flag: &str, what: &str) -> Result<Option<f32>> {
+    args.iter()
+        .position(|arg| arg == flag)
+        .map(|i| args.get(i + 1).and_then(|value| value.parse::<f32>().ok()))
+        .map(|value| value.with_context(|| format!("{flag} takes {what}")))
+        .transpose()
+}
+
 fn main() -> Result<()> {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
     crash::install();
     let args: Vec<String> = std::env::args().collect();
     let start = Start::from_args(&args);
-    let render_scale = args
-        .iter()
-        .position(|arg| arg == "--render-scale")
-        .map(|i| args.get(i + 1).and_then(|value| value.parse::<f32>().ok()))
-        .map(|scale| scale.context("--render-scale takes a number from 0.5 to 1"))
-        .transpose()?;
+    let render_scale = number(&args, "--render-scale", "a number from 0.5 to 1")?;
+    let stand_in = number(&args, "--stand-in", "GPU milliseconds")?;
     if args.iter().any(|arg| arg == "--smoke") {
         println!("Smoke frames rendered on {}", vfs_render::smoke_test()?);
         sky_smoke()?;
@@ -157,12 +164,12 @@ fn main() -> Result<()> {
         } else {
             CaptureTime::Afternoon
         };
-        return capture_flight(std::path::Path::new(dir), &start, bench, time, render_scale);
+        return capture_flight(std::path::Path::new(dir), &start, bench, time, render_scale, stand_in);
     }
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
     let hot_shaders = args.iter().any(|arg| arg == "--hot-shaders").then(Instant::now);
-    let mut shell = Shell { start, hot_shaders, render_scale, ..Shell::default() };
+    let mut shell = Shell { start, hot_shaders, render_scale, stand_in, ..Shell::default() };
     event_loop.run_app(&mut shell)?;
     shell.error.map_or(Ok(()), Err)
 }
@@ -183,6 +190,7 @@ fn frame_times(
 ) -> Result<()> {
     const WARM_UP: usize = 30;
     const FRAMES: usize = 240;
+    let stand_in = calibrate_stand_in(capture, inputs)?;
     let run = |capture: &mut vfs_render::Capture,
                label: &str,
                clouds,
@@ -239,6 +247,7 @@ fn frame_times(
         "no_occlusion": no_occlusion,
         "render_scale": scale,
         "two_thirds_scale": two_thirds,
+        "stand_in": stand_in,
         "gpu_passes": passes.unwrap_or(serde_json::Value::Null),
         "gpu_passes_note": "GPU milliseconds per pass with everything on, from timestamp queries at each pass's \
             start and end; passes of one name added together. Null when the adapter has no timestamp queries. \
@@ -246,6 +255,35 @@ fn frame_times(
     });
     std::fs::write(dir.join("bench.json"), serde_json::to_string_pretty(&report)?)?;
     Ok(())
+}
+
+/// With a stand-in load set, takes pass times over a few frames so it costs what it was asked to
+/// in the frames timed after, then leaves it as it is. Returns what it found, for `bench.json`.
+fn calibrate_stand_in(capture: &mut vfs_render::Capture, inputs: &FrameInputs) -> Result<serde_json::Value> {
+    const FRAMES: usize = 24;
+    let (Some(target), ..) = capture.renderer_mut().stand_in_load() else {
+        return Ok(serde_json::Value::Null);
+    };
+    let mut measured = None;
+    if capture.set_gpu_timing(true) {
+        for _ in 0..FRAMES {
+            capture.time_frame(inputs)?;
+            let times = capture.gpu_times().unwrap_or_default();
+            measured = times.iter().find(|(name, _)| *name == "stand-in").map(|(_, ms)| *ms);
+        }
+        capture.set_gpu_timing(false);
+    }
+    let (_, calibrated, rounds) = capture.renderer_mut().stand_in_load();
+    match measured {
+        Some(ms) => println!("bench: stand-in load {target} ms, last measured {ms:.2} ms at {rounds} rounds"),
+        None => println!("bench: stand-in load {target} ms uncalibrated, at {rounds} rounds: no pass times"),
+    }
+    Ok(serde_json::json!({
+        "target_ms": target,
+        "calibrated": calibrated,
+        "last_measured_ms": measured,
+        "rounds": rounds,
+    }))
 }
 
 /// Renders the held view with the world streaming until nothing is pending for a few frames in a
@@ -624,6 +662,7 @@ fn capture_flight(
     bench: bool,
     time: CaptureTime,
     render_scale: Option<f32>,
+    stand_in: Option<f32>,
 ) -> Result<()> {
     let night = time == CaptureTime::Night;
     const SETTLE_LIMIT: Duration = Duration::from_secs(60);
@@ -641,6 +680,7 @@ fn capture_flight(
         let (width, height) = capture.renderer_mut().render_size();
         println!("rendering at {width} by {height}, upscaled to 1600 by 900");
     }
+    capture.renderer_mut().set_stand_in_load(stand_in);
     let link = world.link.clone();
     capture.add_pass_with(|gpu, layout| Box::new(Terrain::new(gpu, layout, link)));
     let mut runways = None;
@@ -1025,8 +1065,9 @@ struct Shell {
     last_frame: Option<Instant>,
     /// With `--hot-shaders`, when the shader files were last looked at for changes.
     hot_shaders: Option<Instant>,
-    /// `--render-scale`, if given.
+    /// `--render-scale` and `--stand-in`, if given.
     render_scale: Option<f32>,
+    stand_in: Option<f32>,
     /// Whether the developer overlay asked for pass times and the GPU can give them, and their
     /// running averages.
     gpu_timing: bool,
@@ -1050,6 +1091,16 @@ impl Shell {
             renderer.set_render_scale(&gpu, scale);
             let (render_width, render_height) = renderer.render_size();
             log::info!("rendering at {render_width} by {render_height}, upscaled to {width} by {height}");
+        }
+        if let Some(ms) = self.stand_in {
+            renderer.set_stand_in_load(Some(ms));
+            // Pass times are what calibrate it.
+            self.gpu_timing = renderer.set_gpu_timing(&gpu, true);
+            if self.gpu_timing {
+                log::info!("stand-in load of {ms} GPU ms, calibrated from pass times");
+            } else {
+                log::warn!("stand-in load of {ms} ms is uncalibrated: this GPU has no timestamp queries");
+            }
         }
         let (world, runway) = self.start.world()?;
         renderer.add_pass(Box::new(Terrain::new(&gpu, renderer.view_layout(), world.link.clone())));

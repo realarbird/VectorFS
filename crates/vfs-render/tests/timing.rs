@@ -116,3 +116,44 @@ fn finished_frames_are_taken_without_waiting() {
     capture.time_frame(&view()).unwrap();
     assert!(capture.poll_gpu_times().is_some(), "a readback was free again");
 }
+
+/// The stand-in load for passes not written yet costs what it is asked to, once pass times have
+/// calibrated it, and leaves the frame as it was.
+#[test]
+fn the_stand_in_load_settles_on_its_target_and_changes_nothing_drawn() {
+    let (Some(mut plain), Some(mut loaded)) = (scene(), scene()) else { return };
+    if !loaded.set_gpu_timing(true) {
+        eprintln!("Skipping: {} has no timestamp queries", loaded.adapter());
+        return;
+    }
+    const TARGET_MS: f32 = 20.0;
+    loaded.renderer_mut().set_stand_in_load(Some(TARGET_MS));
+    let mut measured = Vec::new();
+    for _ in 0..16 {
+        loaded.time_frame(&view()).unwrap();
+        let times = loaded.gpu_times().expect("timing is on");
+        let (_, ms) = times.iter().find(|(name, _)| *name == "stand-in").copied().expect("a stand-in pass");
+        measured.push(ms);
+    }
+    let (target, calibrated, rounds) = loaded.renderer_mut().stand_in_load();
+    assert_eq!(target, Some(TARGET_MS));
+    assert!(calibrated && rounds > 1, "{rounds} rounds");
+    let last: f64 = measured[12..].iter().sum::<f64>() / 4.0;
+    assert!(
+        (last - f64::from(TARGET_MS)).abs() < 0.35 * f64::from(TARGET_MS),
+        "the stand-in settled at {last:.2} ms for a {TARGET_MS} ms target: {measured:?}"
+    );
+
+    // The same frames from the start, with the load and without.
+    let mut same = scene().expect("a third capture");
+    same.renderer_mut().set_stand_in_load(Some(TARGET_MS));
+    for _ in 0..3 {
+        let a = plain.frame(&view()).unwrap();
+        let b = same.frame(&view()).unwrap();
+        assert!(a == b, "the stand-in load changed the frame");
+    }
+    loaded.renderer_mut().set_stand_in_load(None);
+    loaded.time_frame(&view()).unwrap();
+    let times = loaded.gpu_times().expect("timing is on");
+    assert!(times.iter().all(|(name, _)| *name != "stand-in"), "{times:?}");
+}

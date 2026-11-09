@@ -93,6 +93,8 @@ Build pipelines from WGSL through `vfs_render::Hot` so they hot reload: name eac
 - Timestamps sit at pass boundaries only, which needs just `TIMESTAMP_QUERY`; Metal offers timestamps inside an encoder only on some GPUs. The gaps between passes, the overlays, and any work a geometry pass submits on its own are not timed, so the passes add up to less than the frame.
 - A pass whose end timestamp reads before its start counts as zero.
 
+**Stand-in load** (`Renderer::set_stand_in_load`, `vectorfs --stand-in <ms>`). M2's gate is the M4 meeting the Balanced target with a load standing in for passes not written yet (water, autogen, rain and the rest). With a target set, a pass named `stand-in` runs after the transparent surfaces: rounds of arithmetic at every pixel of the render size into a scratch target nothing reads, so the frame is unchanged (a GPU test compares it byte for byte). Each reading of pass times scales the rounds towards the target, at most doubling or halving at a time; without pass times the rounds stay where they are. The window turns pass times on for it, and the bench calibrates it over 24 frames before timing and records the result under `stand_in` in `bench.json`. Its cost follows the render size, as most later passes' will. How many milliseconds to stand in is a budget to decide against the plan's estimate of 18 to 26 ms for the full pass list; none is set by default.
+
 `ReferenceGround` (`ground.rs`) is the smallest complete example: the WGS84 ellipsoid tessellated around the eye. Streamed terrain replaces it in the window. The bench and smoke test keep it, because they must not depend on the network.
 
 ## Terrain

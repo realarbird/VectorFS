@@ -13,6 +13,7 @@ mod occlusion;
 mod post;
 mod renderer;
 mod shadow;
+mod stand_in;
 mod taa;
 mod timing;
 
