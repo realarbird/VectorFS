@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-09T14:30:18+00:00",
+  "reason": "bench with terrain settled first (settle worktree)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "17d062ff916341ffa7f36839251c28c8",
+  "updated_at": "2026-11-09T14:30:18+00:00"
+}
