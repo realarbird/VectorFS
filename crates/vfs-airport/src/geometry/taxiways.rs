@@ -2,8 +2,8 @@
 //!
 //! The centrelines are OpenStreetMap ways and the widths are the bake's configured corridor
 //! widths, inferred rather than surveyed (`crates/vfs-world/data/pavement/KJAC/README.md`).
-//! Runway holding position markings come from separate OpenStreetMap holding-position lines
-//! (`holding.rs`), since the bake does not include them.
+//! Runway holding position markings, taxilanes and stands' lead-in lines come from a separate
+//! OpenStreetMap extract (`markings.rs`), since the bake does not include them.
 
 use vfs_core::types::TerrainSampler;
 use vfs_world::airports::{Airport, metres_per_radian};
@@ -17,6 +17,8 @@ const CENTRELINE_WIDTH: f64 = 0.15;
 /// and which are dashed (the two on the runway's side), and the dashes' and gaps' length (3 ft).
 const HOLD_LINES: [(f64, bool); 4] = [(0.15, false), (0.45, false), (0.15, true), (0.45, true)];
 const HOLD_DASH: f64 = 0.9144;
+/// Longest piece of a taxilane or lead-in line, metres, so its paint follows the pavement's edge.
+const GUIDE_PIECE: f64 = 2.0;
 /// The centreline stops this far short of a runway's edge, leaving the runway's own paint.
 const PAINT_RUNWAY_GAP: f64 = 1.0;
 /// Taxiway edge lights (AC 150/5340-30): at most 200 ft (61 m) apart where the edge runs
@@ -199,12 +201,14 @@ pub struct TaxiwayPlan {
     lights: Vec<(f64, f64)>,
     /// Each runway holding position marking quad, as `quads`, and whether it is a dash.
     holds: Vec<([(f64, f64); 4], bool)>,
+    /// Each taxilane and lead-in line quad, as `quads`.
+    guides: Vec<[(f64, f64); 4]>,
 }
 
 impl TaxiwayPlan {
     /// Whether there is nothing to draw.
     pub fn is_empty(&self) -> bool {
-        self.quads.is_empty() && self.lights.is_empty() && self.holds.is_empty()
+        self.quads.is_empty() && self.lights.is_empty() && self.holds.is_empty() && self.guides.is_empty()
     }
 
     /// The plan for `airport`'s pavement bake; an airport without one has none. A bake that does
@@ -290,16 +294,45 @@ impl TaxiwayPlan {
                 }
             }
         }
-        match super::holding::lines(&airport.icao) {
-            Ok(lines) => {
-                for line in lines {
+        match super::markings::markings(&airport.icao) {
+            Ok(markings) => {
+                for line in &markings.holds {
                     let points: Vec<Point> = line.iter().map(|p| local.to(p[0], p[1])).collect();
                     plan.hold_marking(&points, &runways, layout, &local);
                 }
+                for line in &markings.guides {
+                    let points: Vec<Point> = line.iter().map(|p| local.to(p[0], p[1])).collect();
+                    plan.guide_line(&points, layout, &local);
+                }
             }
-            Err(error) => log::warn!("{}: holding positions not drawn: {error}", airport.icao),
+            Err(error) => log::warn!("{}: mapped markings not drawn: {error}", airport.icao),
         }
         plan
+    }
+
+    /// A taxilane or a stand's lead-in line: one 6 in yellow line, like a taxiway centreline,
+    /// painted only where it lies on pavement.
+    fn guide_line(&mut self, line: &[Point], layout: &PavementLayout, local: &Local) {
+        for segment in segments(line) {
+            let half = left(segment.direction).map(|v| v * CENTRELINE_WIDTH / 2.0);
+            let pieces = (segment.length / GUIDE_PIECE).ceil().max(1.0) as u32;
+            for i in 0..pieces {
+                let t0 = segment.length * f64::from(i) / f64::from(pieces);
+                let t1 = segment.length * f64::from(i + 1) / f64::from(pieces);
+                let (a, b) = (
+                    along(segment.start, segment.direction, t0),
+                    along(segment.start, segment.direction, t1),
+                );
+                let (lat, lon) = local.geodetic(along(a, sub(b, a), 0.5));
+                if !layout.paved(lat, lon) {
+                    continue;
+                }
+                self.guides.push(
+                    [along(a, half, 1.0), along(a, half, -1.0), along(b, half, 1.0), along(b, half, -1.0)]
+                        .map(|p| local.geodetic(p)),
+                );
+            }
+        }
     }
 
     /// The FAA runway holding position marking along `line`: four 6 in yellow lines 6 in apart,
@@ -361,7 +394,7 @@ impl Geometry {
             self.vertex(d, Paint::Yellow);
             self.indices.extend([base, base + 1, base + 2, base + 1, base + 3, base + 2]);
         }
-        for (quad, _) in &plan.holds {
+        for quad in plan.holds.iter().map(|(quad, _)| quad).chain(&plan.guides) {
             let [a, b, c, d] = quad.map(|(lat, lon)| on_surface(surface, lat, lon, PAINT_LIFT, elevation));
             let base = self.vertex(a, Paint::Yellow);
             self.vertex(b, Paint::Yellow);
@@ -600,10 +633,13 @@ mod tests {
             .map(|v| k.at(k.geometry.anchor + DVec3::from(v.position.map(f64::from))))
             .collect();
         assert!(yellow.len() > 1_000, "{} yellow vertices", yellow.len());
-        // The holding position markings are yellow too; this is about the centrelines.
-        let holds: Vec<Vec<Point>> = super::super::holding::lines("KJAC")
-            .unwrap()
+        // The holding position markings and apron guide lines are yellow too; this is about the
+        // centrelines.
+        let markings = super::super::markings::markings("KJAC").unwrap();
+        let holds: Vec<Vec<Point>> = markings
+            .holds
             .iter()
+            .chain(&markings.guides)
             .map(|line| line.iter().map(|p| k.local.to(p[0], p[1])).collect())
             .collect();
         let on_hold =
@@ -629,8 +665,9 @@ mod tests {
         let plan = TaxiwayPlan::new(&airport, &layout);
         let local = Local::new(&airport);
         let runways = Runways::new(&airport, &local);
-        let lines: Vec<Vec<Point>> = super::super::holding::lines("KJAC")
+        let lines: Vec<Vec<Point>> = super::super::markings::markings("KJAC")
             .unwrap()
+            .holds
             .iter()
             .map(|line| line.iter().map(|p| local.to(p[0], p[1])).collect())
             .collect();
@@ -662,6 +699,46 @@ mod tests {
             assert!(lines.iter().any(|line| line.windows(2).any(|s| segment_distance(c, s[0], s[1]) < 0.6)));
             // On pavement, give or take the line's own half width at a corridor's edge.
             assert!(layout.paved(lat, lon) || k_edge(&layout, &local, c), "{c:?} is off the pavement");
+        }
+    }
+
+    /// KJAC's two taxilanes and eleven stands' lead-in lines are painted, 15 cm wide on their mapped
+    /// lines, on the apron.
+    #[test]
+    fn apron_taxilanes_and_lead_in_lines_are_painted_on_the_pavement() {
+        let airport = find_airport("KJAC").unwrap();
+        let layout = PavementLayout::for_airport(&airport).unwrap().unwrap();
+        let plan = TaxiwayPlan::new(&airport, &layout);
+        let local = Local::new(&airport);
+        let guides: Vec<Vec<Point>> = super::super::markings::markings("KJAC")
+            .unwrap()
+            .guides
+            .iter()
+            .map(|line| line.iter().map(|p| local.to(p[0], p[1])).collect())
+            .collect();
+        let off = |p: Point, line: &[Point]| {
+            line.windows(2).map(|s| segment_distance(p, s[0], s[1])).fold(f64::INFINITY, f64::min)
+        };
+        for line in &guides {
+            let painted = plan
+                .guides
+                .iter()
+                .filter(|q| q.iter().all(|&(lat, lon)| off(local.to(lat, lon), line) < CENTRELINE_WIDTH))
+                .count();
+            assert!(painted >= 10, "a guide line has only {painted} pieces painted");
+        }
+        for quad in &plan.guides {
+            for &(lat, lon) in quad {
+                let p = local.to(lat, lon);
+                let nearest = guides.iter().map(|line| off(p, line)).fold(f64::INFINITY, f64::min);
+                assert!(nearest <= CENTRELINE_WIDTH / 2.0 + 1e-3, "{p:?} is {nearest} m off its line");
+            }
+            let centre = quad.iter().fold([0.0, 0.0], |c, &(lat, lon)| {
+                let p = local.to(lat, lon);
+                [c[0] + 0.25 * p[0], c[1] + 0.25 * p[1]]
+            });
+            let (lat, lon) = local.geodetic(centre);
+            assert!(layout.paved(lat, lon), "{centre:?} is off the pavement");
         }
     }
 

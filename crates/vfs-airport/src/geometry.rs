@@ -9,7 +9,7 @@ use vfs_core::math::DEG;
 use vfs_core::types::{TerrainQuality, TerrainSampler};
 use vfs_world::airports::{Airport, Runway, metres_per_radian};
 
-mod holding;
+mod markings;
 mod taxiways;
 
 pub use taxiways::{BLUE, TaxiwayPlan};

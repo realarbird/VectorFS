@@ -145,7 +145,10 @@ F1 moves the camera to the left seat's design eye point, model `(0.02, 0.56, -0.
 - **Taxiways,** where the airport has an offline pavement bake (KJAC so far), come from the same OSM centrelines and configured widths that give the surface its paved friction (`vfs_world::pavement::PavementLayout`, `geometry/taxiways.rs`). The widths are inferred, not surveyed.
   - A yellow FAA centreline, 15 cm wide, stops a metre short of each runway's edge.
   - Blue edge lights stand 1.5 m outside both edges of every taxiway, and outside every apron edge (the main apron's hole included): every 60 m on straight runs and every 15 m round curves. None stands on pavement, which leaves junctions dark, or within 8 m of a runway's edge. Lights closer than 8 m are one fixture. Each is a 0.2 m lens with a 400 cd lamp behind the blue filter. That is an estimate set against the exposure: real ones give a few candela through the filter, which a frame exposed for the runway lights loses where a night-adapted eye does not. At 400 cd they are a faint blue network beside the runway from the final approach.
-  - Runway holding positions are marked where OpenStreetMap maps them (`crates/vfs-airport/data/KJAC`: A1 to A4, 104 to 116 m from the centreline), with drawing-only data that leaves the physics bake untouched. The FAA marking is four 15 cm yellow lines 15 cm apart: two solid on the holding side and two dashed, with 3 ft dashes, on the runway's. It is painted only where the line crosses pavement.
+  - Runway holding positions, taxilanes and stands' lead-in lines are painted where OpenStreetMap maps them (`crates/vfs-airport/data/KJAC/markings.json`). This is drawing-only data that leaves the physics bake untouched.
+    - The four holding positions, A1 to A4, are 104 to 116 m from the centreline. They get the FAA marking: four 15 cm yellow lines 15 cm apart, two solid on the holding side and two dashed, with 3 ft dashes, on the runway's.
+    - The two taxilanes and eleven stands' lead-in lines get a plain 15 cm yellow line.
+    - All of them are painted only where they lie on pavement.
 - The app lays the runways on the surface again every 2 s while tiles stream.
 
 ## Offline airport pavement
