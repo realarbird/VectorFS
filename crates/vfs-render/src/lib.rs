@@ -29,7 +29,7 @@ pub use ground::ReferenceGround;
 pub use hot::{Hot, Reloads, Shader, Source, embedded};
 pub use lamps::{Lamp, MAX_LAMPS};
 pub use post::Exposure;
-pub use renderer::{FrameInputs, HDR_FORMAT, Renderer};
+pub use renderer::{FrameInputs, HDR_FORMAT, MIN_RENDER_SCALE, Renderer};
 pub use shadow::{
     CASCADE_SIZE, CASCADE_SPLITS, SHADOW_FORMAT, SHADOW_SIZE, ShadowFocus, ShadowTarget, cascade,
 };

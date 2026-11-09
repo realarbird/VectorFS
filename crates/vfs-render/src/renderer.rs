@@ -26,6 +26,9 @@ const TONEMAP: Shader = crate::shader!("shaders/tonemap.wgsl");
 /// Linear HDR colour for every pass before tone mapping.
 pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const NEAR_PLANE_M: f32 = 0.05;
+/// The smallest render scale: below half the output's size, eight jitter positions leave output
+/// pixels sampled too rarely to stay sharp.
+pub const MIN_RENDER_SCALE: f32 = 0.5;
 
 /// What a frame needs from the simulation and camera. Directions are unit vectors in ECEF axes.
 #[derive(Clone, Copy, Debug)]
@@ -77,6 +80,13 @@ pub struct Renderer {
     previous: Option<(DVec3, Mat4)>,
     frame: u64,
     timer: Timer,
+    /// The size frames are drawn at; the scene renders at `scale` times it.
+    output: (u32, u32),
+    scale: f32,
+    /// Below a scale of 1, the output-size HDR frame the temporal pass upscales into, which the
+    /// post chain reads in place of `targets.hdr`.
+    upscaled: Option<wgpu::Texture>,
+    upscaled_view: Option<wgpu::TextureView>,
 }
 
 impl Renderer {
@@ -228,7 +238,8 @@ impl Renderer {
         let tonemap_pipeline =
             fullscreen_hot(gpu, "tonemap", vec![TONEMAP.into()], &[&tonemap_layout], output_format);
         let post = Post::new(gpu, &targets.hdr, targets.width, targets.height);
-        let temporal = Temporal::new(gpu, &targets, &view_buffer, &post.exposure);
+        let output = (targets.width, targets.height);
+        let temporal = Temporal::new(gpu, &targets, output, &view_buffer, &post.exposure);
         let clouds = Clouds::new(gpu, &targets, &view_buffer, &atmosphere);
         let forward_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("forward light"),
@@ -240,7 +251,7 @@ impl Renderer {
         });
         let tonemap_sampler = linear_sampler(gpu, wgpu::AddressMode::ClampToEdge);
         let tonemap_group =
-            tonemap_group(gpu, &tonemap_layout, &tonemap_uniform, &tonemap_sampler, &targets, &post);
+            tonemap_group(gpu, &tonemap_layout, &tonemap_uniform, &tonemap_sampler, &targets.hdr, &post);
 
         Self {
             targets,
@@ -274,6 +285,10 @@ impl Renderer {
             previous: None,
             frame: 0,
             timer: Timer::default(),
+            output,
+            scale: 1.0,
+            upscaled: None,
+            upscaled_view: None,
         }
     }
 
@@ -354,11 +369,54 @@ impl Renderer {
         reloads
     }
 
+    /// The size frames are drawn at, which `render`'s output must have.
     pub fn resize(&mut self, gpu: &Gpu, width: u32, height: u32) {
-        if width == 0 || height == 0 || (width, height) == (self.targets.width, self.targets.height) {
+        if width == 0 || height == 0 || (width, height) == self.output {
             return;
         }
-        self.targets = Targets::new(gpu, width, height);
+        self.output = (width, height);
+        self.rebuild(gpu);
+    }
+
+    /// Renders the scene at `scale` times the output's size, from [`MIN_RENDER_SCALE`] to 1 (the
+    /// default), and upscales it in the temporal pass. That pass then runs even with temporal
+    /// anti-aliasing off, from this frame's samples alone. At 1 nothing differs from before
+    /// there was a scale.
+    pub fn set_render_scale(&mut self, gpu: &Gpu, scale: f32) {
+        let scale = if scale.is_finite() { scale.clamp(MIN_RENDER_SCALE, 1.0) } else { 1.0 };
+        if scale != self.scale {
+            self.scale = scale;
+            self.rebuild(gpu);
+        }
+    }
+
+    pub fn render_scale(&self) -> f32 {
+        self.scale
+    }
+
+    /// The size the scene renders at.
+    pub fn render_size(&self) -> (u32, u32) {
+        (self.targets.width, self.targets.height)
+    }
+
+    /// How many mip levels sharper than the render size surface textures sample, so an upscaled
+    /// frame keeps the output's texture detail: log2 of the render height over the output's, 0 at
+    /// full size.
+    fn mip_bias(&self) -> f32 {
+        if self.upscaled.is_some() { (self.targets.height as f32 / self.output.1 as f32).log2() } else { 0.0 }
+    }
+
+    /// New targets for the output size and scale, and everything bound to them.
+    fn rebuild(&mut self, gpu: &Gpu) {
+        let (width, height) = self.output;
+        let scaled = |side: u32| ((side as f32 * self.scale).round() as u32).clamp(1, side);
+        self.targets = Targets::new(gpu, scaled(width), scaled(height));
+        let upscaling = (self.targets.width, self.targets.height) != self.output;
+        self.upscaled = upscaling.then(|| upscaled_target(gpu, self.output));
+        self.upscaled_view = self
+            .upscaled
+            .as_ref()
+            .map(|texture| texture.create_view(&wgpu::TextureViewDescriptor::default()));
         self.occlusion.resize(gpu, &self.targets, &self.view_buffer);
         self.lighting_targets = lighting_targets_group(
             gpu,
@@ -368,23 +426,26 @@ impl Renderer {
             &self.cascades,
             &self.occlusion,
         );
-        self.post.resize(gpu, &self.targets.hdr, width, height);
-        self.temporal.resize(gpu, &self.targets, &self.view_buffer, &self.post.exposure);
+        let post_input = self.upscaled_view.as_ref().unwrap_or(&self.targets.hdr);
+        self.post.resize(gpu, post_input, width, height);
+        self.temporal.resize(gpu, &self.targets, self.output, &self.view_buffer, &self.post.exposure);
         self.clouds.resize(gpu, &self.targets, &self.view_buffer, &self.atmosphere);
         self.tonemap_group = tonemap_group(
             gpu,
             &self.tonemap_layout,
             &self.tonemap_uniform,
             &self.tonemap_sampler,
-            &self.targets,
+            self.upscaled_view.as_ref().unwrap_or(&self.targets.hdr),
             &self.post,
         );
     }
 
     pub fn render(&mut self, gpu: &Gpu, output: &wgpu::TextureView, inputs: &FrameInputs) {
         let (width, height) = (self.targets.width as f32, self.targets.height as f32);
+        // The output's shape, which a smaller render size only approximates after rounding.
+        let aspect = self.output.0 as f32 / self.output.1 as f32;
         let view = look_to_mat4(Vec3::ZERO, inputs.forward, inputs.up);
-        let projection = perspective_infinite_reverse(inputs.fov_y, width / height, NEAR_PLANE_M);
+        let projection = perspective_infinite_reverse(inputs.fov_y, aspect, NEAR_PLANE_M);
         // The sub-pixel shift is a translation in clip space; motion vectors carry the change in it,
         // which the temporal pass takes back out.
         let jitter = if self.temporal.enabled {
@@ -419,7 +480,6 @@ impl Renderer {
         let light = caster.map(|focus| AircraftShadow::place(inputs.eye_ecef, sun, focus));
         // The terrain's cascades, whenever the sun is up.
         let sun_up = sun.dot(-down) > -0.05;
-        let aspect = width / height;
         let half_diagonal = ((inputs.fov_y * 0.5).tan() * (1.0 + aspect * aspect).sqrt()).atan();
         let fitted: Option<[(Mat4, f32); 3]> = sun_up.then(|| {
             std::array::from_fn(|i| {
@@ -452,6 +512,7 @@ impl Renderer {
                 f32::from(u8::from(fitted.is_some())),
             ],
             cascade_texels: fitted.map_or([0.0; 4], |c| [c[0].1, c[1].1, c[2].1, 0.0]),
+            detail: [self.mip_bias(), 0.0, 0.0, 0.0],
         };
         gpu.queue.write_buffer(&self.view_buffer, 0, bytemuck::bytes_of(&uniform));
         let lamps = crate::lamps::uniform(&self.lamps, inputs.eye_ecef);
@@ -488,6 +549,7 @@ impl Renderer {
             sun_ecef: sun,
             frame: self.frame,
             viewport: (self.targets.width, self.targets.height),
+            output: self.output,
             fov_y: inputs.fov_y,
             cascades: fitted.map(|c| CascadeViews { matrices: c.map(|(m, _)| m), texels: c.map(|(_, t)| t) }),
             dt: inputs.dt,
@@ -626,8 +688,16 @@ impl Renderer {
                 geometry.draw_transparent(&mut pass);
             }
         }
-        if self.temporal.enabled {
-            self.temporal.run(gpu, &mut encoder, &self.targets, jitter_delta, timer);
+        if let Some(upscaled) = &self.upscaled {
+            // Upscaling needs the temporal pass even when anti-aliasing is off; then each frame
+            // starts afresh from its own samples.
+            if !self.temporal.enabled {
+                self.temporal.reset = true;
+            }
+            self.temporal.run(gpu, &mut encoder, &self.targets, jitter_delta, jitter, upscaled, timer);
+        } else if self.temporal.enabled {
+            let hdr = &self.targets.hdr_texture;
+            self.temporal.run(gpu, &mut encoder, &self.targets, jitter_delta, jitter, hdr, timer);
         }
         self.post.run(gpu, &mut encoder, inputs.exposure, inputs.dt, timer);
         draw_fullscreen(
@@ -638,7 +708,7 @@ impl Renderer {
             &[&self.tonemap_group],
             timer.render("tonemap"),
         );
-        let size = (self.targets.width, self.targets.height);
+        let size = self.output;
         for overlay in &mut self.overlays {
             overlay.draw(gpu, &mut encoder, output, size);
         }
@@ -755,7 +825,7 @@ fn tonemap_group(
     layout: &wgpu::BindGroupLayout,
     uniform: &wgpu::Buffer,
     sampler: &wgpu::Sampler,
-    targets: &Targets,
+    hdr: &wgpu::TextureView,
     post: &Post,
 ) -> wgpu::BindGroup {
     bind_group(
@@ -763,10 +833,24 @@ fn tonemap_group(
         layout,
         &[
             uniform.as_entire_binding(),
-            wgpu::BindingResource::TextureView(&targets.hdr),
+            wgpu::BindingResource::TextureView(hdr),
             wgpu::BindingResource::TextureView(&post.bloom_mips[0]),
             wgpu::BindingResource::Sampler(sampler),
             post.exposure.as_entire_binding(),
         ],
     )
+}
+
+/// The output-size HDR frame the temporal pass upscales into and the post chain reads.
+fn upscaled_target(gpu: &Gpu, (width, height): (u32, u32)) -> wgpu::Texture {
+    gpu.device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("upscaled hdr"),
+        size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: HDR_FORMAT,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    })
 }

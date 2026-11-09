@@ -594,6 +594,7 @@ fn hardware_gbuffer_residency_evicts_farthest_and_rebuilds_after_focus_moves() {
         sun_ecef: glam::Vec3::Z,
         frame: 0,
         viewport: (64, 64),
+        output: (64, 64),
         fov_y: 1.0,
         cascades: None,
         dt: 1.0 / 60.0,

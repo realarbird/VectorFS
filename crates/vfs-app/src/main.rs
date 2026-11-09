@@ -10,8 +10,12 @@
 //! the same way as in the web build. Backquote shows the developer overlay, which has every control the web
 //! build had. The engine, wind and cockpit are heard through the default output device unless
 //! `--mute` is given. `--capture-flight <dir>` adds `--bench` to time frames, `--evening` to fly
-//! the same final with the sun low, and `--night` to fly it after dark with the lights on. A panic on any thread writes a crash report (see `crash.rs`), and one on
-//! the simulation thread stops the flight with its message rather than freezing it.
+//! the same final with the sun low, and `--night` to fly it after dark with the lights on.
+//! `--render-scale 0.67` renders the scene at that fraction of the window's or capture's size and
+//! upscales it in the temporal pass (0.5 to 1; 1 by default). `--hot-shaders` rebuilds shaders
+//! edited in the source tree while the window runs. A panic on any thread writes a crash report
+//! (see `crash.rs`), and one on the simulation thread stops the flight with its message rather
+//! than freezing it.
 
 mod cockpit;
 mod crash;
@@ -127,6 +131,12 @@ fn main() -> Result<()> {
     crash::install();
     let args: Vec<String> = std::env::args().collect();
     let start = Start::from_args(&args);
+    let render_scale = args
+        .iter()
+        .position(|arg| arg == "--render-scale")
+        .map(|i| args.get(i + 1).and_then(|value| value.parse::<f32>().ok()))
+        .map(|scale| scale.context("--render-scale takes a number from 0.5 to 1"))
+        .transpose()?;
     if args.iter().any(|arg| arg == "--smoke") {
         println!("Smoke frames rendered on {}", vfs_render::smoke_test()?);
         sky_smoke()?;
@@ -147,12 +157,12 @@ fn main() -> Result<()> {
         } else {
             CaptureTime::Afternoon
         };
-        return capture_flight(std::path::Path::new(dir), &start, bench, time);
+        return capture_flight(std::path::Path::new(dir), &start, bench, time, render_scale);
     }
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
     let hot_shaders = args.iter().any(|arg| arg == "--hot-shaders").then(Instant::now);
-    let mut shell = Shell { start, hot_shaders, ..Shell::default() };
+    let mut shell = Shell { start, hot_shaders, render_scale, ..Shell::default() };
     event_loop.run_app(&mut shell)?;
     shell.error.map_or(Ok(()), Err)
 }
@@ -198,6 +208,16 @@ fn frame_times(
     let no_shadow = run(capture, "no shadow", clouds, None, true, true)?;
     let no_temporal = run(capture, "no temporal", clouds, shadow, false, true)?;
     let no_occlusion = run(capture, "no occlusion", clouds, shadow, true, false)?;
+    // At full size, the same with the scene rendered at two thirds and upscaled.
+    let scale = capture.renderer_mut().render_scale();
+    let two_thirds = if scale == 1.0 {
+        capture.set_render_scale(2.0 / 3.0);
+        let timed = run(capture, "2/3 scale", clouds, shadow, true, true)?;
+        capture.set_render_scale(1.0);
+        Some(timed)
+    } else {
+        None
+    };
     let renderer = capture.renderer_mut();
     renderer.set_clouds(clouds);
     renderer.set_shadow_focus(shadow);
@@ -217,6 +237,8 @@ fn frame_times(
         "no_shadow": no_shadow,
         "no_temporal": no_temporal,
         "no_occlusion": no_occlusion,
+        "render_scale": scale,
+        "two_thirds_scale": two_thirds,
         "gpu_passes": passes.unwrap_or(serde_json::Value::Null),
         "gpu_passes_note": "GPU milliseconds per pass with everything on, from timestamp queries at each pass's \
             start and end; passes of one name added together. Null when the adapter has no timestamp queries. \
@@ -595,7 +617,13 @@ enum CaptureTime {
     Night,
 }
 
-fn capture_flight(dir: &std::path::Path, start: &Start, bench: bool, time: CaptureTime) -> Result<()> {
+fn capture_flight(
+    dir: &std::path::Path,
+    start: &Start,
+    bench: bool,
+    time: CaptureTime,
+    render_scale: Option<f32>,
+) -> Result<()> {
     let night = time == CaptureTime::Night;
     const SETTLE_LIMIT: Duration = Duration::from_secs(60);
     const FLIGHT: Duration = Duration::from_secs(30);
@@ -607,6 +635,11 @@ fn capture_flight(dir: &std::path::Path, start: &Start, bench: bool, time: Captu
     // The flight runs frame after frame like the window, so it is shown the same way.
     capture.renderer_mut().set_temporal(true);
     capture.renderer_mut().set_occlusion(true);
+    if let Some(scale) = render_scale {
+        capture.set_render_scale(scale);
+        let (width, height) = capture.renderer_mut().render_size();
+        println!("rendering at {width} by {height}, upscaled to 1600 by 900");
+    }
     let link = world.link.clone();
     capture.add_pass_with(|gpu, layout| Box::new(Terrain::new(gpu, layout, link)));
     let mut runways = None;
@@ -974,6 +1007,8 @@ struct Shell {
     last_frame: Option<Instant>,
     /// With `--hot-shaders`, when the shader files were last looked at for changes.
     hot_shaders: Option<Instant>,
+    /// `--render-scale`, if given.
+    render_scale: Option<f32>,
     error: Option<anyhow::Error>,
 }
 
@@ -989,6 +1024,11 @@ impl Shell {
         let mut renderer = Renderer::new(&gpu, presenter.format(), width, height);
         renderer.set_temporal(true);
         renderer.set_occlusion(true);
+        if let Some(scale) = self.render_scale {
+            renderer.set_render_scale(&gpu, scale);
+            let (render_width, render_height) = renderer.render_size();
+            log::info!("rendering at {render_width} by {render_height}, upscaled to {width} by {height}");
+        }
         let (world, runway) = self.start.world()?;
         renderer.add_pass(Box::new(Terrain::new(&gpu, renderer.view_layout(), world.link.clone())));
         let runways = vfs_airport::AirportPass::new(&gpu, renderer.view_layout());

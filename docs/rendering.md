@@ -34,6 +34,13 @@
    - The resolve is blended, one part in ten, into the history reprojected along the motion of the nearest surface in each 3×3 block. The sky's reprojection comes from the camera's own rotation.
    - The history is sampled Catmull-Rom and clipped to this frame's YCoCg neighbourhood, in an exposure-compressed space.
    - A resize, a field-of-view change or a camera jump over 100 m starts the history again.
+   - **Upscaling** (`taau.wgsl`, `Renderer::set_render_scale`, `vectorfs --render-scale`). Below a render scale of 1 (down to 0.5) every step before this one runs at that fraction of the output's size, and this pass rebuilds the frame at output size instead:
+     - Its history is at output size. Each output pixel gathers the 3×3 render pixels around it, each weighted by a Gaussian of how far its jittered sample fell from the pixel's centre, in output pixels.
+     - The nearest of those weights is how much this frame knows about the pixel. The history's alpha keeps the weight it has gathered, capped at ten, and the new samples count for their share. A pixel sampled closely moves towards this frame, one sampled far off leans on its history.
+     - The history is reprojected and clipped as above. With temporal anti-aliasing off, every frame starts afresh from its own samples, which is a plain spatial upscale.
+     - Level of detail follows the output's size (`FrameView::output`, which terrain splitting uses), and terrain imagery samples with a mip bias of log2 of the scale, so the ground keeps the output's texture detail.
+     - At a scale of 1 nothing differs: the same targets and passes run, the terrain shader takes its unbiased path, and renderer captures with the temporal pass on and off matched those from before the change byte for byte.
+     - On lavapipe at 0.5, a moving approach comes out visibly softer than at full size (mean absolute Laplacian on the ground 2.7 against 4.0); a held view converges much closer. 2/3 and above are the intended settings.
 8. **Tone mapping.** AgX with a moderate look, to an sRGB target.
 
 ## Coordinates

@@ -843,6 +843,7 @@ mod tests {
             sun_ecef: Vec3::Z,
             frame: 1,
             viewport: (1280, 720),
+            output: (1280, 720),
             fov_y: 45.0f32.to_radians(),
             cascades: None,
             dt: 1.0 / 60.0,

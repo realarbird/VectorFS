@@ -221,10 +221,9 @@ impl Post {
         self.bloom.refresh(gpu, reloads);
     }
 
+    /// Binds `hdr`, `width` by `height`, which is new even at an unchanged size when the render
+    /// scale changed what the post chain reads.
     pub fn resize(&mut self, gpu: &Gpu, hdr: &wgpu::TextureView, width: u32, height: u32) {
-        if (width, height) == self.hdr_size {
-            return;
-        }
         self.hdr_size = (width, height);
         self.exposure_group = bind_group(
             gpu,

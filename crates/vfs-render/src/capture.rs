@@ -87,6 +87,11 @@ impl Capture {
         &mut self.renderer
     }
 
+    /// [`Renderer::set_render_scale`] on this capture's device.
+    pub fn set_render_scale(&mut self, scale: f32) {
+        self.renderer.set_render_scale(&self.gpu, scale);
+    }
+
     /// [`Renderer::set_gpu_timing`] on this capture's device.
     pub fn set_gpu_timing(&mut self, on: bool) -> bool {
         self.renderer.set_gpu_timing(&self.gpu, on)

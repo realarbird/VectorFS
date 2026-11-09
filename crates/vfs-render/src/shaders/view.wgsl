@@ -26,4 +26,7 @@ struct View {
     cascade_splits: vec4f,
     // xyz: each cascade's texel size, metres.
     cascade_texels: vec4f,
+    // x: mip bias for surface textures, log2 of the render scale: negative when the scene renders
+    // smaller than the output and is upscaled, so textures keep the output's detail; 0 otherwise.
+    detail: vec4f,
 }
