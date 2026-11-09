@@ -7,6 +7,7 @@ mod clouds;
 mod frame;
 mod gpu;
 mod ground;
+mod lamps;
 mod occlusion;
 mod post;
 mod renderer;
@@ -23,6 +24,7 @@ pub use frame::{
 pub use glam;
 pub use gpu::{Gpu, NoAdapter, Presenter, smoke_test};
 pub use ground::ReferenceGround;
+pub use lamps::{Lamp, MAX_LAMPS};
 pub use post::Exposure;
 pub use renderer::{FrameInputs, HDR_FORMAT, Renderer};
 pub use shadow::{

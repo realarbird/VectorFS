@@ -9,6 +9,21 @@
 @group(0) @binding(5) var aerial_lut: texture_3d<f32>;
 @group(0) @binding(6) var<storage, read> sky_irradiance: vec4f;
 
+// Spot lamps, such as landing lights. Matches `LampsUniform` in lamps.rs.
+struct Lamp {
+    // xyz: eye-relative position, metres; w: intensity, frame irradiance units at 1 m.
+    position: vec4f,
+    // xyz: unit beam axis; w: cosine of the outer half-angle.
+    direction: vec4f,
+    // rgb: colour; w: cosine of the inner half-angle.
+    colour: vec4f,
+}
+struct Lamps {
+    count: vec4u,
+    lamps: array<Lamp, 8>,
+}
+@group(0) @binding(7) var<uniform> lamps: Lamps;
+
 @group(1) @binding(0) var albedo_tex: texture_2d<f32>;
 @group(1) @binding(1) var normal_tex: texture_2d<f32>;
 @group(1) @binding(2) var depth_tex: texture_depth_2d;
@@ -127,6 +142,21 @@ fn terrain_visibility(world: vec3f, normal_ecef: vec3f) -> f32 {
     return 1.0;
 }
 
+// The illuminance the lamps give a surface at the eye-relative `world` position facing
+// `normal` (ECEF axes), in frame units. `Lamp::irradiance` computes the same on the CPU.
+fn lamp_light(world: vec3f, normal: vec3f) -> vec3f {
+    var total = vec3f(0.0);
+    for (var i = 0u; i < min(lamps.count.x, 8u); i++) {
+        let lamp = lamps.lamps[i];
+        let to_lamp = lamp.position.xyz - world;
+        let d2 = max(dot(to_lamp, to_lamp), 0.01);
+        let l = to_lamp * inverseSqrt(d2);
+        let cone = smoothstep(lamp.direction.w, lamp.colour.w, dot(-l, lamp.direction.xyz));
+        total += lamp.colour.rgb * (lamp.position.w * cone * max(dot(normal, l), 0.0) / d2);
+    }
+    return total;
+}
+
 @fragment
 fn fs_main(in: Varyings) -> @location(0) vec4f {
     let coord = vec2i(in.position.xy);
@@ -155,7 +185,8 @@ fn fs_main(in: Varyings) -> @location(0) vec4f {
     let shadowed = ray_sphere(lifted, sun, BOTTOM) > 0.0;
     let to_sun = select(transmittance(r, dot(sun, up)), vec3f(0.0), shadowed)
         * min(sun_visibility(world.xyz / world.w, normal_ecef), terrain_visibility(world.xyz / world.w, normal_ecef));
-    let direct = albedo / PI * to_sun * max(dot(normal, sun), 0.0) * view.sun_ecef.w;
+    let direct = albedo / PI * to_sun * max(dot(normal, sun), 0.0) * view.sun_ecef.w
+        + albedo / PI * lamp_light(world.xyz / world.w, normal_ecef);
 
     // Sky light from above and ground bounce from below, split by how much the normal faces up.
     let sky_e = sky_irradiance.rgb;

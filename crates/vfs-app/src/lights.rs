@@ -6,7 +6,9 @@
 
 use vfs_core::systems::SystemsFrame;
 use vfs_core::types::{AircraftDefinition, SimulationSnapshot};
-use vfs_model::Emission;
+use vfs_model::{BodyTransform, Emission, MODEL_TO_BODY_DMAT3};
+use vfs_render::Lamp;
+use vfs_render::glam::{DVec3, Vec3};
 
 /// Per unit authored emissive factor. The trainer's lenses author factors of 6 to 8.
 const NAV_NITS: f32 = 2_500.0;
@@ -20,6 +22,21 @@ const DISPLAY_NITS: f32 = 350.0;
 const DISPLAY_FLOOR: f32 = 0.25;
 /// A lit annunciator legend.
 const LAMP_NITS: f32 = 900.0;
+
+/// The beams that light the world, from the landing light's lens. Estimates, like the lens
+/// luminances above, not measured values: a landing beam of the order of a 100 W sealed-beam
+/// halogen lamp, full within 4 degrees of its axis and gone by 9, aimed 3 degrees below the
+/// aircraft's longitudinal axis, and a wider, dimmer taxi beam aimed 8 degrees down. The model has
+/// one lens for both.
+pub const LENS: &str = "light_landing";
+const LANDING_CD: f32 = 100_000.0;
+const LANDING_BEAM: [f32; 2] = [4.0, 9.0];
+const LANDING_TILT: f64 = 3.0;
+const TAXI_CD: f32 = 30_000.0;
+const TAXI_BEAM: [f32; 2] = [10.0, 22.0];
+const TAXI_TILT: f64 = 8.0;
+/// A halogen lamp's warm white, linear.
+const HALOGEN: [f32; 3] = [1.0, 0.8, 0.6];
 
 /// The rotating beacon's flash: on for `BEACON_ON` seconds every `BEACON_PERIOD`.
 const BEACON_PERIOD: f64 = 1.4;
@@ -106,6 +123,40 @@ pub fn exterior(snapshot: &SimulationSnapshot, aircraft: &AircraftDefinition) ->
     emission
 }
 
+/// The lamps that light the world around the aircraft posed at `pose`: the landing beam and the
+/// taxi beam, each while its switch is lit, from the lens at `lens` in Model space. Without a lens
+/// (no model) nothing is lit.
+pub fn beams(
+    snapshot: &SimulationSnapshot,
+    aircraft: &AircraftDefinition,
+    pose: &BodyTransform,
+    lens: Option<Vec3>,
+) -> Vec<Lamp> {
+    let Some(lens) = lens else { return Vec::new() };
+    let lit = lit(snapshot.systems.as_ref(), aircraft);
+    let position_ecef = pose.position_ecef + pose.body_to_ecef * (MODEL_TO_BODY_DMAT3 * lens.as_dvec3());
+    let beam = |tilt: f64, intensity_cd: f32, [inner, outer]: [f32; 2]| {
+        // Body axes are forward, right, down: a positive z tilts the beam down.
+        let tilt = tilt.to_radians();
+        Lamp {
+            position_ecef,
+            direction_ecef: (pose.body_to_ecef * DVec3::new(tilt.cos(), 0.0, tilt.sin())).as_vec3(),
+            intensity_cd,
+            colour: HALOGEN,
+            inner: inner.to_radians(),
+            outer: outer.to_radians(),
+        }
+    };
+    let mut lamps = Vec::new();
+    if lit.landing {
+        lamps.push(beam(LANDING_TILT, LANDING_CD, LANDING_BEAM));
+    }
+    if lit.taxi {
+        lamps.push(beam(TAXI_TILT, TAXI_CD, TAXI_BEAM));
+    }
+    lamps
+}
+
 /// The cockpit's panel faces.
 pub fn cockpit(snapshot: &SimulationSnapshot) -> Emission {
     let mut emission = Emission::dark();
@@ -166,6 +217,49 @@ mod tests {
         .expect("engine");
         e.paused = false;
         e
+    }
+
+    /// The beams leave the lens where the model draws it, forward and below the aircraft's axis,
+    /// and only while their switches are lit.
+    #[test]
+    fn the_landing_and_taxi_beams_leave_the_lens_forward_and_down_when_switched_on() {
+        use vfs_render::glam::DMat3;
+
+        let mut e = parked(trainer_with_systems());
+        // An aircraft at an arbitrary place, rotated a quarter turn about ECEF z.
+        let pose = BodyTransform {
+            position_ecef: DVec3::new(-1_400_000.0, -4_300_000.0, 4_380_000.0),
+            body_to_ecef: DMat3::from_rotation_z(std::f64::consts::FRAC_PI_2),
+        };
+        // The trainer's lens: 1.7 m out on the left wing (Model +z is right), a little up.
+        let lens = Vec3::new(0.9, 0.4, -1.7);
+        let snapshot = e.snapshot().expect("snapshot");
+        assert!(beams(&snapshot, &e.aircraft, &pose, Some(lens)).is_empty(), "cold and dark");
+
+        let lighting = e.aircraft.systems.as_ref().and_then(|d| d.lighting.clone()).expect("lighting");
+        let slot = |id: &str| lighting.switches.iter().find(|s| s.id == id).expect("switch").slot;
+        let mut controls = e.controls;
+        let mut systems = controls.systems.expect("systems");
+        systems.electrical.master_battery = true;
+        systems.lights.switches_on = 1 << slot("landing") | 1 << slot("taxi");
+        controls.systems = Some(systems);
+        e.set_controls(controls).expect("controls");
+        for _ in 0..12 {
+            e.step().expect("step");
+        }
+        let snapshot = e.snapshot().expect("snapshot");
+        let lamps = beams(&snapshot, &e.aircraft, &pose, Some(lens));
+        assert_eq!(lamps.len(), 2);
+        // Model (0.9, 0.4, -1.7) is body (0.9, -1.7, -0.4): forward, left and up.
+        let body = DVec3::new(0.9, -1.7, -0.4);
+        for (lamp, tilt) in lamps.iter().zip([LANDING_TILT, TAXI_TILT]) {
+            assert!((lamp.position_ecef - (pose.position_ecef + pose.body_to_ecef * body)).length() < 1e-6);
+            let axis = pose.body_to_ecef.transpose() * lamp.direction_ecef.as_dvec3();
+            let down = axis.z.atan2(axis.x).to_degrees();
+            assert!((down - tilt).abs() < 1e-4 && axis.y.abs() < 1e-6, "{axis}");
+        }
+        assert!(lamps[0].intensity_cd > lamps[1].intensity_cd && lamps[0].outer < lamps[1].outer);
+        assert!(beams(&snapshot, &e.aircraft, &pose, None).is_empty(), "no lens, no light");
     }
 
     #[test]

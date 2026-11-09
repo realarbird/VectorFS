@@ -12,6 +12,7 @@ use crate::atmosphere::{
 use crate::clouds::{CloudLayer, Clouds};
 use crate::frame::{CascadeViews, FrameView, GeometryPass, OverlayPass, Targets, VIEW_WGSL, ViewUniform};
 use crate::gpu::Gpu;
+use crate::lamps::{Lamp, LampsUniform};
 use crate::occlusion::{AmbientOcclusion, OcclusionView};
 use crate::post::{Exposure, Post};
 use crate::shadow::{AircraftShadow, CASCADE_SPLITS, CascadeShadow, ShadowFocus, ShadowTarget, cascade};
@@ -50,6 +51,8 @@ pub struct Renderer {
     view_group: wgpu::BindGroup,
     lighting_pipeline: wgpu::RenderPipeline,
     lighting_inputs: wgpu::BindGroup,
+    lamps_buffer: wgpu::Buffer,
+    lamps: Vec<Lamp>,
     lighting_targets_layout: wgpu::BindGroupLayout,
     lighting_targets: wgpu::BindGroup,
     post: Post,
@@ -112,7 +115,14 @@ impl Renderer {
                     },
                     count: None,
                 },
+                uniform_entry(7, fragment),
             ],
+        });
+        let lamps_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("lamps"),
+            size: size_of::<LampsUniform>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
         });
         let lut_sampler = linear_sampler(gpu, wgpu::AddressMode::ClampToEdge);
         let sky_view_sampler = linear_sampler(gpu, wgpu::AddressMode::Repeat);
@@ -127,6 +137,7 @@ impl Renderer {
                 wgpu::BindingResource::Sampler(&sky_view_sampler),
                 wgpu::BindingResource::TextureView(&atmosphere.aerial),
                 atmosphere.irradiance.as_entire_binding(),
+                lamps_buffer.as_entire_binding(),
             ],
         );
         let lighting_targets_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -237,6 +248,8 @@ impl Renderer {
             view_group,
             lighting_pipeline,
             lighting_inputs,
+            lamps_buffer,
+            lamps: Vec::new(),
             lighting_targets_layout,
             lighting_targets,
             post,
@@ -297,6 +310,13 @@ impl Renderer {
     /// Where the aircraft's sun shadow map goes from the next frame on; `None` casts no shadow.
     pub fn set_shadow_focus(&mut self, focus: Option<ShadowFocus>) {
         self.shadow_focus = focus;
+    }
+
+    /// The lamps that light the world from the next frame on, such as the aircraft's landing and
+    /// taxi lights. Only the first [`crate::MAX_LAMPS`] usable ones are drawn.
+    pub fn set_lamps(&mut self, lamps: &[Lamp]) {
+        self.lamps.clear();
+        self.lamps.extend_from_slice(lamps);
     }
 
     pub fn resize(&mut self, gpu: &Gpu, width: u32, height: u32) {
@@ -399,6 +419,8 @@ impl Renderer {
             cascade_texels: fitted.map_or([0.0; 4], |c| [c[0].1, c[1].1, c[2].1, 0.0]),
         };
         gpu.queue.write_buffer(&self.view_buffer, 0, bytemuck::bytes_of(&uniform));
+        let lamps = crate::lamps::uniform(&self.lamps, inputs.eye_ecef);
+        gpu.queue.write_buffer(&self.lamps_buffer, 0, bytemuck::bytes_of(&lamps));
         if let Some((matrix, _)) = light {
             let light_view = ViewUniform {
                 view_proj: matrix.to_cols_array_2d(),

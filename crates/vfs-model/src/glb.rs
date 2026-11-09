@@ -294,6 +294,24 @@ impl GlbAsset {
         Ok(Self { name, nodes, topological_order, meshes, materials, images, joints })
     }
 
+    /// The middle of the bounds of every mesh on a node whose name starts with `prefix`, in Model
+    /// space with the joints at rest, or `None` if there is none: where a lamp's lens is drawn.
+    pub fn centre_of(&self, prefix: &str) -> Option<Vec3> {
+        let matrices = self.evaluate_node_matrices(&JointValues::default());
+        let mut bounds: Option<(Vec3, Vec3)> = None;
+        for (index, node) in self.nodes.iter().enumerate() {
+            if !node.name.starts_with(prefix) {
+                continue;
+            }
+            let Some(mesh) = node.mesh_index.and_then(|mesh| self.meshes.get(mesh)) else { continue };
+            for vertex in mesh.primitives.iter().flat_map(|primitive| &primitive.vertices) {
+                let p = matrices[index].transform_point3(Vec3::from(vertex.position));
+                bounds = Some(bounds.map_or((p, p), |(lo, hi)| (lo.min(p), hi.max(p))));
+            }
+        }
+        bounds.map(|(lo, hi)| (lo + hi) * 0.5)
+    }
+
     /// Evaluates every node's transform in Model space (`+X` forward, `+Y` up, `+Z` right) for the
     /// given [`JointValues`].
     pub fn evaluate_node_matrices(&self, joints: &JointValues) -> Vec<Mat4> {

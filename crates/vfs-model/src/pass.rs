@@ -174,6 +174,8 @@ struct ModelState {
     propeller_blur: f32,
     visibility: Visibility,
     visibility_generation: u64,
+    /// The asset the pass draws now, once one has been uploaded.
+    shown_asset: Option<Arc<GlbAsset>>,
     #[cfg(test)]
     retirement_hook: Option<RetirementHook>,
 }
@@ -382,6 +384,17 @@ impl ModelController {
 
     pub(crate) fn take_pending_upload(&self) -> Option<(u64, Arc<GlbAsset>)> {
         lock_state(&self.inner.0).pending_upload.take()
+    }
+
+    fn show_asset(&self, asset: Arc<GlbAsset>) {
+        lock_state(&self.inner.0).shown_asset = Some(asset);
+    }
+
+    /// [`GlbAsset::centre_of`] for the asset being drawn, so a lamp follows its lens through a
+    /// model swap. `None` before an asset is shown, or if it has no such part.
+    pub fn centre_of(&self, prefix: &str) -> Option<Vec3> {
+        let asset = lock_state(&self.inner.0).shown_asset.clone()?;
+        asset.centre_of(prefix)
     }
 
     pub(crate) fn finish_upload(&self, generation: u64, status: ModelStatus) -> bool {
@@ -1367,13 +1380,17 @@ impl AircraftModelPass {
             Ok(res) => (res, None),
             Err(err) => (GpuModelResources::empty(gpu, &draw_layout, draw_stride), Some(err)),
         };
+        let controller = ModelController::default();
+        if init_err.is_none() {
+            controller.show_asset(Arc::clone(&asset));
+        }
 
         let material_groups = resources.base_material_groups.clone();
 
         (
             Self {
                 asset,
-                controller: ModelController::default(),
+                controller,
                 pipeline,
                 shadow_pipeline,
                 glass_pipeline,
@@ -1577,6 +1594,7 @@ impl GeometryPass for AircraftModelPass {
                         missing_joints: next_asset.missing_joints(),
                     };
                     if self.controller.finish_upload(generation, status) {
+                        self.controller.show_asset(Arc::clone(&next_asset));
                         self.asset = next_asset;
                         self.base_material_groups = resources.base_material_groups;
                         self.material_groups = self.base_material_groups.clone();

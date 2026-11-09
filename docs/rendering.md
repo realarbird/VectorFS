@@ -120,7 +120,10 @@ F1 moves the camera to the left seat's design eye point, model `(0.02, 0.56, -0.
   - The radio, GPS, transponder and autopilot displays light themselves, from 25 % to 100 % of 350 cd/m² by the radio dimmer.
   - The annunciator strip emits at 900 cd/m² while its circuit has power.
   - A face emits the square of its own linear colour, so legends and lit lamps glow and the dials stay black.
-  - These are estimates set against the exposure floor: adaptation stops at −13 EV, low enough for a night-adapted eye to read the backlit panel. Lamps light nothing around them yet; that waits for M6's local lights.
+  - These are estimates set against the exposure floor: adaptation stops at −13 EV, low enough for a night-adapted eye to read the backlit panel.
+- **Lamps light the world** (`vfs_render::Lamp`, `Renderer::set_lamps`). Each is a spot with a peak intensity in candela and a cone: full within an inner half-angle, fading smoothly to nothing at an outer one. The lighting resolve adds `albedo/π · I · cone · cos θ / d²` to the sun's light, with `I` in candela over `NITS_PER_UNIT`, so a lamp's lux and the sun's are on one scale. Up to 8 are drawn; they cast no shadows, and glass and the forward pass do not see them yet.
+  - The trainer's landing beam (100 000 cd, full within 4° of its axis, gone by 9°, aimed 3° below the aircraft's longitudinal axis) and taxi beam (30 000 cd, 10° and 22°, aimed 8° down) leave the landing light's lens, at the middle of the `light_landing` meshes as drawn (`GlbAsset::centre_of`), while their switches are lit (`lights::beams`). The model has one lens for both. The intensities and angles are estimates of the order of a 100 W sealed-beam halogen lamp, not measured values.
+  - By day they add a few hundred lux to the sun's 100 000, which is to say nothing; at night they light the ground ahead.
 - The sun's shadow from the aircraft darkens the cabin under the wing and roof, and the ground beneath. Sky light still reaches every surface equally, so a shaded cabin is lit by the whole sky.
 - The terrain's cascades put the aircraft in a mountain's shadow too, once the sun drops behind a ridge.
 

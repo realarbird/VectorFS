@@ -1707,6 +1707,32 @@ mod tests {
         assert!(!blades[named("cowling")] && !blades[named("propeller")]);
     }
 
+    /// A lamp's lens is found where it is drawn: the middle of its meshes' bounds after every
+    /// ancestor's transform, across all nodes with the prefix.
+    #[test]
+    fn a_named_part_is_centred_where_it_is_drawn() {
+        let quad = |name, parent, translation, x| Quad {
+            name,
+            parent,
+            translation,
+            x,
+            half: [0.1, 0.2],
+            colour: [1.0; 4],
+            blend: false,
+        };
+        let asset = GlbAsset::from_slice(&quads_glb(&[
+            quad("wing", None, [0.5, 1.0, -2.0], 0.0),
+            quad("light_landing_left", Some(0), [0.25, 0.0, 0.0], 0.3),
+            quad("light_landing_lens", Some(0), [0.25, 0.0, 0.0], 0.5),
+        ]))
+        .unwrap();
+        // x from the two quads' planes, 0.3 and 0.5, after 0.5 + 0.25; y and z from the wing.
+        let centre = asset.centre_of("light_landing").unwrap();
+        assert!((centre - glam::Vec3::new(1.15, 1.0, -2.0)).length() < 1e-6, "{centre}");
+        assert!((asset.centre_of("wing").unwrap() - glam::Vec3::new(0.5, 1.0, -2.0)).length() < 1e-6);
+        assert_eq!(asset.centre_of("light_taxi"), None);
+    }
+
     #[test]
     fn glass_blends_farthest_first_whatever_the_asset_order() {
         let near = glam::Vec3::new(0.0, 0.2, -1.5);
