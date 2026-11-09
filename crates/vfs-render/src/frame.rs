@@ -108,6 +108,9 @@ pub struct FrameView {
     pub fov_y: f32,
     /// The terrain's sun shadow cascades, whenever the sun is up.
     pub cascades: Option<CascadeViews>,
+    /// Seconds since the last frame, as the frame's inputs give it, for anything animated on the
+    /// display's clock rather than the simulation's.
+    pub dt: f32,
 }
 
 /// The terrain's sun shadow cascades for one frame, so a pass can choose what casts into each

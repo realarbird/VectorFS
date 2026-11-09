@@ -41,6 +41,13 @@ struct LightInstance {
     intensity: f32,
 }
 
+/// The sequenced approach light bar lit `seconds` into the flash, of bars `0..=farthest` counted
+/// out from the threshold: the farthest first, then each nearer one, once every `FLASH_PERIOD`.
+pub fn flashing_bar(seconds: f64, farthest: u32) -> u32 {
+    let phase = (seconds / FLASH_PERIOD).rem_euclid(1.0);
+    farthest - (phase * f64::from(farthest + 1)).floor().min(f64::from(farthest)) as u32
+}
+
 /// The sprite profile's integral: a sprite of half-width `h` whose centre has radiance `p` gives
 /// off `p * SPRITE_PROFILE * h^2`. The profile is `smoothstep(1, 0, r)^2` (airport.wgsl), and
 /// `2 pi * integral of (1 - 3r^2 + 2r^3)^2 r dr from 0 to 1` is `6 pi / 35`.
@@ -120,6 +127,8 @@ pub struct AirportPass {
     surface_pipeline: wgpu::RenderPipeline,
     light_pipeline: wgpu::RenderPipeline,
     scratch: Vec<LightInstance>,
+    /// Seconds of frames drawn, for the approach lights' flash.
+    clock: f64,
 }
 
 impl AirportPass {
@@ -224,6 +233,7 @@ impl AirportPass {
             surface_pipeline,
             light_pipeline,
             scratch: Vec::new(),
+            clock: 0.0,
         }
     }
 
@@ -295,14 +305,16 @@ impl GeometryPass for AirportPass {
             0,
             bytemuck::bytes_of(&Uniform { offset: offset.extend(per_pixel).to_array() }),
         );
-        // The flash runs from the farthest bar to the threshold, on wall-clock frames.
+        // The flash runs from the farthest bar to the threshold, on the display's clock.
+        if view.dt.is_finite() {
+            self.clock += f64::from(view.dt.clamp(0.0, 1.0));
+        }
         let bars = mesh
             .lights
             .iter()
             .filter_map(|l| if let LightKind::Approach(b) = l.kind { Some(b) } else { None })
             .max();
-        let phase = (view.frame as f64 / 60.0 / FLASH_PERIOD).fract();
-        let lit = bars.map(|b| b - (phase * f64::from(b + 1)).floor().min(f64::from(b)) as u32);
+        let lit = bars.map(|farthest| flashing_bar(self.clock, farthest));
         self.scratch.clear();
         for light in &mesh.lights {
             let colour = match light.kind {
@@ -344,6 +356,19 @@ impl GeometryPass for AirportPass {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The flash runs from the farthest bar to the threshold once a second, at any frame rate.
+    #[test]
+    fn the_approach_flash_keeps_time_at_any_frame_rate() {
+        assert_eq!(flashing_bar(0.0, 11), 11);
+        assert_eq!(flashing_bar(0.5, 11), 5);
+        assert_eq!(flashing_bar(0.99, 11), 0);
+        assert_eq!(flashing_bar(1.0, 11), 11);
+        // 0.7 s of frames at 30 and at 144 frames a second light the same bar.
+        let clock = |fps: f64| (0..(0.7 * fps).round() as u32).map(|_| 1.0 / fps).sum::<f64>();
+        assert_eq!(flashing_bar(clock(30.0), 11), flashing_bar(clock(144.0), 11));
+        assert_eq!(flashing_bar(clock(30.0), 11), 3);
+    }
 
     /// The shader is given the profile constant the Rust side uses, and has no copy of its own.
     #[test]

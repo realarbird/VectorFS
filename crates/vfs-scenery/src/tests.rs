@@ -596,6 +596,7 @@ fn hardware_gbuffer_residency_evicts_farthest_and_rebuilds_after_focus_moves() {
         viewport: (64, 64),
         fov_y: 1.0,
         cascades: None,
+        dt: 1.0 / 60.0,
     };
     link.set_focus(crate::mesh::tile_centre(far_key)).unwrap();
     link.want([Arc::new(square()), Arc::new(far)]).unwrap();

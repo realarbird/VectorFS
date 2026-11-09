@@ -455,6 +455,7 @@ impl Renderer {
             viewport: (self.targets.width, self.targets.height),
             fov_y: inputs.fov_y,
             cascades: fitted.map(|c| CascadeViews { matrices: c.map(|(m, _)| m), texels: c.map(|(_, t)| t) }),
+            dt: inputs.dt,
         };
         for pass in &mut self.passes {
             pass.prepare(gpu, &frame_view);
