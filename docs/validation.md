@@ -73,6 +73,8 @@ The only runs so far are on lavapipe (llvmpipe, Linux x86_64 cloud container, fo
 
 The frame's wall time in the same run was 882 ms with everything on, 824 ms without clouds, 861 ms without the aircraft shadow, 814 ms without temporal anti-aliasing and 799 ms without occlusion, so the passes are most of it. Terrain geometry dominates here: every terrain node is drawn into the G-buffer and again into the cascades. An earlier run that timed without settling had the same pass times within 1 % but a 922 ms frame, the difference being mesh building still under way. No aircraft model was built in this container.
 
+The bench also times everything on with the scene rendered at two thirds of the size and upscaled (`two_thirds_scale`; see the temporal pass in `docs/rendering.md`). In a later lavapipe run that settled the same way, it took 769 ms a frame against 895 ms at full size, 14 % less. Little for 44 % fewer pixels, because on lavapipe the frame is dominated by terrain geometry in the G-buffer and the cascades, which upscaling does not reduce: level of detail follows the output's size. A GPU limited by pixels rather than vertices should gain more; that needs a hardware run.
+
 ## Standard-condition flight report
 
 Values from `npm run scenarios`, nominal 2550 lb-class loading, ISA, no wind, level dry hard runway. Published reference figures are recorded with page/figure citations in `tests/acceptance/support/reference-c172s.ts`.
