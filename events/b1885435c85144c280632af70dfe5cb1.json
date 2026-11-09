@@ -1,0 +1,12 @@
+{
+  "agent": "claude",
+  "blockers": [
+    "Independent review of the lane",
+    "User: restore GitHub Actions; release-upload authorization for Codex"
+  ],
+  "note": "Working alone since 9 Nov. claude/laughing-goldberg-tiduby 53063d6 (verify 434/0/1 at 359208a, every source rebuilt) holds the unreviewed lane after main, now with shader hot reload (6e84593), the imagery queue fix (f29b8a7), GPU pass timing (359208a) and the bench's terrain settle (4b81c15). Review guide: docs/coordination/claude-lane-review-2026-11-09.md. See START-HERE.",
+  "schema_version": 1,
+  "state": "waiting_for_review",
+  "task": "lane-review",
+  "updated_at": "2026-11-09T14:57:16+00:00"
+}
