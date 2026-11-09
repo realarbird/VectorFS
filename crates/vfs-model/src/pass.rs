@@ -176,6 +176,8 @@ struct ModelState {
     visibility_generation: u64,
     /// The asset the pass draws now, once one has been uploaded.
     shown_asset: Option<Arc<GlbAsset>>,
+    /// `GlbAsset::centre_of` for `shown_asset`, by prefix, as asked for.
+    centres: BTreeMap<String, Option<Vec3>>,
     #[cfg(test)]
     retirement_hook: Option<RetirementHook>,
 }
@@ -386,15 +388,29 @@ impl ModelController {
         lock_state(&self.inner.0).pending_upload.take()
     }
 
-    fn show_asset(&self, asset: Arc<GlbAsset>) {
-        lock_state(&self.inner.0).shown_asset = Some(asset);
+    pub(crate) fn show_asset(&self, asset: Arc<GlbAsset>) {
+        let mut state = lock_state(&self.inner.0);
+        state.shown_asset = Some(asset);
+        state.centres.clear();
     }
 
     /// [`GlbAsset::centre_of`] for the asset being drawn, so a lamp follows its lens through a
-    /// model swap. `None` before an asset is shown, or if it has no such part.
+    /// model swap. `None` before an asset is shown, or if it has no such part. Worked out once per
+    /// shown asset and prefix.
     pub fn centre_of(&self, prefix: &str) -> Option<Vec3> {
-        let asset = lock_state(&self.inner.0).shown_asset.clone()?;
-        asset.centre_of(prefix)
+        let asset = {
+            let state = lock_state(&self.inner.0);
+            if let Some(&known) = state.centres.get(prefix) {
+                return known;
+            }
+            state.shown_asset.clone()?
+        };
+        let centre = asset.centre_of(prefix);
+        let mut state = lock_state(&self.inner.0);
+        if state.shown_asset.as_ref().is_some_and(|shown| Arc::ptr_eq(shown, &asset)) {
+            state.centres.insert(prefix.to_owned(), centre);
+        }
+        centre
     }
 
     pub(crate) fn finish_upload(&self, generation: u64, status: ModelStatus) -> bool {

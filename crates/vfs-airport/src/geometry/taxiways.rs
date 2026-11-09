@@ -177,47 +177,53 @@ fn signed_area(ring: &[Point]) -> f64 {
     ring.windows(2).map(|w| w[0][0] * w[1][1] - w[1][0] * w[0][1]).sum()
 }
 
-impl Geometry {
-    /// A blue edge light at `p`, unless it would stand on pavement, by a runway, or within
-    /// `MERGE` of one already placed.
-    fn edge_light(
-        &mut self,
-        p: Point,
-        layout: &PavementLayout,
-        runways: &Runways,
-        local: &Local,
-        lights: &mut Vec<Point>,
-        place: &impl Fn(Point, f64) -> (glam::DVec3, glam::DVec3),
-    ) {
-        let (lat, lon) = local.geodetic(p);
-        if layout.paved(lat, lon)
-            || runways.near(p, RUNWAY_CLEARANCE)
-            || lights.iter().any(|&q| length(sub(p, q)) < MERGE)
-        {
-            return;
+/// Where an airport's taxiway paint and edge lights go, worked out once from its pavement bake:
+/// all of it that does not depend on the surface they are laid on, so laying them again as tiles
+/// stream only samples heights.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct TaxiwayPlan {
+    /// Each centreline paint quad's corners, geodetic latitude and longitude, radians: both
+    /// sides of one end, then both sides of the other.
+    quads: Vec<[(f64, f64); 4]>,
+    /// Each blue edge light, geodetic latitude and longitude, radians.
+    lights: Vec<(f64, f64)>,
+}
+
+impl TaxiwayPlan {
+    /// The plan for `airport`'s pavement bake; an airport without one has none. A bake that does
+    /// not validate is drawn as none, and said so here, once per airport: the surface refuses the
+    /// same bake, so the flight cannot start on it either.
+    pub fn for_airport(airport: &Airport) -> Self {
+        match PavementLayout::for_airport(airport) {
+            Ok(Some(layout)) => Self::new(airport, &layout),
+            Ok(None) => Self::default(),
+            Err(error) => {
+                log::warn!("{}: taxiways not drawn: {error}", airport.icao);
+                Self::default()
+            }
         }
-        lights.push(p);
-        let (ecef, _) = place(p, EDGE_LIFT);
-        let (size, intensity_cd) = EDGE_LAMP;
-        self.lights.push(Light { ecef, colour: BLUE, size, intensity_cd, kind: LightKind::TaxiwayEdge });
     }
 
     /// Yellow centrelines for every taxiway in `layout`, and blue edge lights along every
     /// taxiway and apron edge.
-    pub(super) fn taxiways(
-        &mut self,
-        airport: &Airport,
-        layout: &PavementLayout,
-        surface: &dyn TerrainSampler,
-    ) {
+    pub(super) fn new(airport: &Airport, layout: &PavementLayout) -> Self {
         let local = Local::new(airport);
         let runways = Runways::new(airport, &local);
-        let elevation = airport.runways.first().map_or(airport.elevation, |r| r.elevation);
-        let place = |p: Point, lift: f64| {
-            let (lat, lon) = local.geodetic(p);
-            on_surface(surface, lat, lon, lift, elevation)
-        };
+        let mut plan = Self::default();
         let mut lights: Vec<Point> = Vec::new();
+        // A blue edge light at `p`, unless it would stand on pavement, by a runway, or within
+        // `MERGE` of one already placed.
+        let mut edge_light = |p: Point, plan: &mut Self| {
+            let (lat, lon) = local.geodetic(p);
+            if layout.paved(lat, lon)
+                || runways.near(p, RUNWAY_CLEARANCE)
+                || lights.iter().any(|&q| length(sub(p, q)) < MERGE)
+            {
+                return;
+            }
+            lights.push(p);
+            plan.lights.push((lat, lon));
+        };
         for taxiway in layout.taxiways() {
             let points: Vec<Point> = taxiway.points.iter().map(|p| local.to(p[0], p[1])).collect();
             let segments = segments(&points);
@@ -237,17 +243,21 @@ impl Geometry {
                         (false, true) => (a, runways.edge(a, b, gap)),
                         (true, false) => (runways.edge(b, a, gap), b),
                     };
-                    let base = self.vertex(place(along(a, half, 1.0), PAINT_LIFT), Paint::Yellow);
-                    self.vertex(place(along(a, half, -1.0), PAINT_LIFT), Paint::Yellow);
-                    self.vertex(place(along(b, half, 1.0), PAINT_LIFT), Paint::Yellow);
-                    self.vertex(place(along(b, half, -1.0), PAINT_LIFT), Paint::Yellow);
-                    self.indices.extend([base, base + 1, base + 2, base + 1, base + 3, base + 2]);
+                    plan.quads.push(
+                        [
+                            along(a, half, 1.0),
+                            along(a, half, -1.0),
+                            along(b, half, 1.0),
+                            along(b, half, -1.0),
+                        ]
+                        .map(|p| local.geodetic(p)),
+                    );
                 }
             }
             let offset = taxiway.width_m / 2.0 + EDGE_SETBACK;
             for side in [1.0, -1.0] {
                 for p in edge_candidates(&segments, side, offset) {
-                    self.edge_light(p, layout, &runways, &local, &mut lights, &place);
+                    edge_light(p, &mut plan);
                 }
             }
         }
@@ -259,9 +269,30 @@ impl Geometry {
                 let anticlockwise = signed_area(&points) > 0.0;
                 let side = if (index == 0) == anticlockwise { -1.0 } else { 1.0 };
                 for p in edge_candidates(&segments(&points), side, EDGE_SETBACK) {
-                    self.edge_light(p, layout, &runways, &local, &mut lights, &place);
+                    edge_light(p, &mut plan);
                 }
             }
+        }
+        plan
+    }
+}
+
+impl Geometry {
+    /// Lays `plan`'s paint and lights on `surface`, at `elevation` over the geoid where it has no
+    /// height yet.
+    pub(super) fn lay_taxiways(&mut self, plan: &TaxiwayPlan, surface: &dyn TerrainSampler, elevation: f64) {
+        for quad in &plan.quads {
+            let [a, b, c, d] = quad.map(|(lat, lon)| on_surface(surface, lat, lon, PAINT_LIFT, elevation));
+            let base = self.vertex(a, Paint::Yellow);
+            self.vertex(b, Paint::Yellow);
+            self.vertex(c, Paint::Yellow);
+            self.vertex(d, Paint::Yellow);
+            self.indices.extend([base, base + 1, base + 2, base + 1, base + 3, base + 2]);
+        }
+        let (size, intensity_cd) = EDGE_LAMP;
+        for &(lat, lon) in &plan.lights {
+            let (ecef, _) = on_surface(surface, lat, lon, EDGE_LIFT, elevation);
+            self.lights.push(Light { ecef, colour: BLUE, size, intensity_cd, kind: LightKind::TaxiwayEdge });
         }
     }
 }

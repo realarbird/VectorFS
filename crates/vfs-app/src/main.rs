@@ -606,7 +606,13 @@ fn capture_flight(dir: &std::path::Path, start: &Start, bench: bool, time: Captu
         let pose = BodyTransform::from_snapshot(&snapshot);
         aircraft.set_pose(pose);
         aircraft.set_propeller_blur(propeller_blur(snapshot.sensors.rpm));
-        let lamps = lights::beams(&snapshot, &flight.aircraft, &pose, aircraft.centre_of(lights::LENS));
+        let lamps = lights::beams(
+            &snapshot,
+            &flight.aircraft,
+            &pose,
+            aircraft.centre_of(lights::LANDING_LENS),
+            aircraft.centre_of(lights::TAXI_LENS),
+        );
         capture.renderer_mut().set_lamps(&lamps);
         runways.set_surface(world.terrain().snapshot());
         capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
@@ -636,7 +642,13 @@ fn capture_flight(dir: &std::path::Path, start: &Start, bench: bool, time: Captu
     // The flight ran a few ticks between the last frame and the hold, so pose the model again.
     let pose = BodyTransform::from_snapshot(&snapshot);
     aircraft.set_pose(pose);
-    let lamps = lights::beams(&snapshot, &flight.aircraft, &pose, aircraft.centre_of(lights::LENS));
+    let lamps = lights::beams(
+        &snapshot,
+        &flight.aircraft,
+        &pose,
+        aircraft.centre_of(lights::LANDING_LENS),
+        aircraft.centre_of(lights::TAXI_LENS),
+    );
     capture.renderer_mut().set_lamps(&lamps);
     capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
     if bench {
@@ -1106,7 +1118,8 @@ impl Shell {
                 &snapshot,
                 &flight.aircraft,
                 &pose,
-                model.centre_of(lights::LENS),
+                model.centre_of(lights::LANDING_LENS),
+                model.centre_of(lights::TAXI_LENS),
             ));
             renderer.set_clouds(cloud_layer(&self.weather, world.airport.elevation, s.location));
             // Streamed tiles publish new surfaces often; relaying the runways every few seconds keeps

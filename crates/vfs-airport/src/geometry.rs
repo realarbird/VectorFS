@@ -8,11 +8,10 @@ use vfs_core::geodesy::{from_ecef, ned_basis, to_ecef};
 use vfs_core::math::DEG;
 use vfs_core::types::{TerrainQuality, TerrainSampler};
 use vfs_world::airports::{Airport, Runway, metres_per_radian};
-use vfs_world::pavement::PavementLayout;
 
 mod taxiways;
 
-pub use taxiways::BLUE;
+pub use taxiways::{BLUE, TaxiwayPlan};
 
 /// Longest edge of the asphalt mesh along the runway, short enough to follow patch crossings.
 const SURFACE_SPACING: f64 = 10.0;
@@ -243,6 +242,17 @@ enum Active {
 impl Geometry {
     /// Every runway at `airport` once, approach lights and PAPI on `approach`'s end.
     pub fn build(airport: &Airport, approach: Option<&str>, surface: &dyn TerrainSampler) -> Self {
+        Self::build_with(airport, approach, surface, &TaxiwayPlan::for_airport(airport))
+    }
+
+    /// [`Geometry::build`] with the airport's taxiway plan already worked out, as the pass keeps
+    /// it from one surface to the next.
+    pub fn build_with(
+        airport: &Airport,
+        approach: Option<&str>,
+        surface: &dyn TerrainSampler,
+        taxiways: &TaxiwayPlan,
+    ) -> Self {
         let Some(first) = airport.runways.first() else { return Self::default() };
         let anchor =
             DVec3::from(to_ecef(first.lat, first.lon, first.elevation + surface.geoid(first.lat, first.lon)));
@@ -263,12 +273,7 @@ impl Geometry {
             geometry.markings(&near, &far);
             geometry.runway_lights(&near, &far, active, &airport.icao);
         }
-        match PavementLayout::for_airport(airport) {
-            Ok(Some(layout)) => geometry.taxiways(airport, &layout, surface),
-            Ok(None) => {}
-            // The surface refuses the same bake, so the flight cannot start on it either.
-            Err(error) => log::warn!("{}: taxiways not drawn: {error}", airport.icao),
-        }
+        geometry.lay_taxiways(taxiways, surface, first.elevation);
         geometry
     }
 

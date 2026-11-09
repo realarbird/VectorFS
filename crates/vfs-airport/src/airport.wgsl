@@ -78,9 +78,8 @@ struct LightIn {
     @location(3) intensity: f32,
 }
 
-// The integral of the sprite profile `smoothstep(1, 0, r)^2` over its square: 6 pi / 35.
-// Matches SPRITE_PROFILE in lib.rs.
-const SPRITE_PROFILE: f32 = 0.5385587;
+// SPRITE_PROFILE, the integral of the sprite profile `smoothstep(1, 0, r)^2` over its square
+// (6 pi / 35), is written in ahead of this file from lib.rs.
 
 struct LightOut {
     @builtin(position) clip: vec4f,

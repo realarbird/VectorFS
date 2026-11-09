@@ -27,8 +27,9 @@ const LAMP_NITS: f32 = 900.0;
 /// luminances above, not measured values: a landing beam of the order of a 100 W sealed-beam
 /// halogen lamp, full within 4 degrees of its axis and gone by 9, aimed 3 degrees below the
 /// aircraft's longitudinal axis, and a wider, dimmer taxi beam aimed 8 degrees down. The model has
-/// one lens for both.
-pub const LENS: &str = "light_landing";
+/// one lens for both, so the taxi beam leaves it too unless a model has its own taxi lens.
+pub const LANDING_LENS: &str = "light_landing";
+pub const TAXI_LENS: &str = "light_taxi";
 const LANDING_CD: f32 = 100_000.0;
 const LANDING_BEAM: [f32; 2] = [4.0, 9.0];
 const LANDING_TILT: f64 = 3.0;
@@ -124,22 +125,24 @@ pub fn exterior(snapshot: &SimulationSnapshot, aircraft: &AircraftDefinition) ->
 }
 
 /// The lamps that light the world around the aircraft posed at `pose`: the landing beam and the
-/// taxi beam, each while its switch is lit, from the lens at `lens` in Model space. Without a lens
-/// (no model) nothing is lit.
+/// taxi beam, each while its switch is lit, from the landing and taxi lenses in Model space. The
+/// taxi beam leaves the landing lens where there is no taxi lens; without a landing lens (no
+/// model) nothing is lit.
 pub fn beams(
     snapshot: &SimulationSnapshot,
     aircraft: &AircraftDefinition,
     pose: &BodyTransform,
-    lens: Option<Vec3>,
+    landing_lens: Option<Vec3>,
+    taxi_lens: Option<Vec3>,
 ) -> Vec<Lamp> {
-    let Some(lens) = lens else { return Vec::new() };
+    let Some(landing_lens) = landing_lens else { return Vec::new() };
     let lit = lit(snapshot.systems.as_ref(), aircraft);
-    let position_ecef = pose.position_ecef + pose.body_to_ecef * (MODEL_TO_BODY_DMAT3 * lens.as_dvec3());
-    let beam = |tilt: f64, intensity_cd: f32, [inner, outer]: [f32; 2]| {
+    let ecef = |lens: Vec3| pose.position_ecef + pose.body_to_ecef * (MODEL_TO_BODY_DMAT3 * lens.as_dvec3());
+    let beam = |lens: Vec3, tilt: f64, intensity_cd: f32, [inner, outer]: [f32; 2]| {
         // Body axes are forward, right, down: a positive z tilts the beam down.
         let tilt = tilt.to_radians();
         Lamp {
-            position_ecef,
+            position_ecef: ecef(lens),
             direction_ecef: (pose.body_to_ecef * DVec3::new(tilt.cos(), 0.0, tilt.sin())).as_vec3(),
             intensity_cd,
             colour: HALOGEN,
@@ -149,10 +152,10 @@ pub fn beams(
     };
     let mut lamps = Vec::new();
     if lit.landing {
-        lamps.push(beam(LANDING_TILT, LANDING_CD, LANDING_BEAM));
+        lamps.push(beam(landing_lens, LANDING_TILT, LANDING_CD, LANDING_BEAM));
     }
     if lit.taxi {
-        lamps.push(beam(TAXI_TILT, TAXI_CD, TAXI_BEAM));
+        lamps.push(beam(taxi_lens.unwrap_or(landing_lens), TAXI_TILT, TAXI_CD, TAXI_BEAM));
     }
     lamps
 }
@@ -234,7 +237,7 @@ mod tests {
         // The trainer's lens: 1.7 m out on the left wing (Model +z is right), a little up.
         let lens = Vec3::new(0.9, 0.4, -1.7);
         let snapshot = e.snapshot().expect("snapshot");
-        assert!(beams(&snapshot, &e.aircraft, &pose, Some(lens)).is_empty(), "cold and dark");
+        assert!(beams(&snapshot, &e.aircraft, &pose, Some(lens), None).is_empty(), "cold and dark");
 
         let lighting = e.aircraft.systems.as_ref().and_then(|d| d.lighting.clone()).expect("lighting");
         let slot = |id: &str| lighting.switches.iter().find(|s| s.id == id).expect("switch").slot;
@@ -248,7 +251,7 @@ mod tests {
             e.step().expect("step");
         }
         let snapshot = e.snapshot().expect("snapshot");
-        let lamps = beams(&snapshot, &e.aircraft, &pose, Some(lens));
+        let lamps = beams(&snapshot, &e.aircraft, &pose, Some(lens), None);
         assert_eq!(lamps.len(), 2);
         // Model (0.9, 0.4, -1.7) is body (0.9, -1.7, -0.4): forward, left and up.
         let body = DVec3::new(0.9, -1.7, -0.4);
@@ -259,7 +262,13 @@ mod tests {
             assert!((down - tilt).abs() < 1e-4 && axis.y.abs() < 1e-6, "{axis}");
         }
         assert!(lamps[0].intensity_cd > lamps[1].intensity_cd && lamps[0].outer < lamps[1].outer);
-        assert!(beams(&snapshot, &e.aircraft, &pose, None).is_empty(), "no lens, no light");
+        assert!(beams(&snapshot, &e.aircraft, &pose, None, Some(lens)).is_empty(), "no lens, no light");
+        // A model with its own taxi lens sends the taxi beam from there.
+        let taxi = Vec3::new(1.6, -0.3, 0.0);
+        let own = beams(&snapshot, &e.aircraft, &pose, Some(lens), Some(taxi));
+        assert_eq!(own[0].position_ecef, lamps[0].position_ecef);
+        let at = pose.position_ecef + pose.body_to_ecef * DVec3::new(1.6, 0.0, 0.3);
+        assert!((own[1].position_ecef - at).length() < 1e-6);
     }
 
     #[test]

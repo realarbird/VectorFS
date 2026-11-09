@@ -1733,6 +1733,29 @@ mod tests {
         assert_eq!(asset.centre_of("light_taxi"), None);
     }
 
+    /// The controller's lens centres follow the asset it shows, through a swap and its cache.
+    #[test]
+    fn a_lens_centre_follows_the_shown_asset_through_a_swap() {
+        let quad = |x| Quad {
+            name: "light_landing_left",
+            parent: None,
+            translation: [0.0, 0.5, -1.7],
+            x,
+            half: [0.1, 0.1],
+            colour: [1.0; 4],
+            blend: false,
+        };
+        let asset = |x| std::sync::Arc::new(GlbAsset::from_slice(&quads_glb(&[quad(x)])).unwrap());
+        let controller = ModelController::default();
+        assert_eq!(controller.centre_of("light_landing"), None, "nothing shown yet");
+        controller.show_asset(asset(1.0));
+        assert_eq!(controller.centre_of("light_landing"), Some(glam::Vec3::new(1.0, 0.5, -1.7)));
+        // Asked again, from the cache.
+        assert_eq!(controller.centre_of("light_landing"), Some(glam::Vec3::new(1.0, 0.5, -1.7)));
+        controller.show_asset(asset(2.0));
+        assert_eq!(controller.centre_of("light_landing"), Some(glam::Vec3::new(2.0, 0.5, -1.7)));
+    }
+
     #[test]
     fn glass_blends_farthest_first_whatever_the_asset_order() {
         let near = glam::Vec3::new(0.0, 0.2, -1.5);

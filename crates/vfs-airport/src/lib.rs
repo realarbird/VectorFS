@@ -18,7 +18,7 @@ use vfs_render::{
 };
 use vfs_world::airports::Airport;
 
-pub use geometry::{BLUE, Geometry, Light, LightKind, papi_colour, reciprocal};
+pub use geometry::{BLUE, Geometry, Light, LightKind, TaxiwayPlan, papi_colour, reciprocal};
 
 const AIRPORT_WGSL: &str = include_str!("airport.wgsl");
 /// The approach lights' sequenced flash runs towards the threshold once a second.
@@ -46,6 +46,12 @@ struct LightInstance {
 /// `2 pi * integral of (1 - 3r^2 + 2r^3)^2 r dr from 0 to 1` is `6 pi / 35`.
 pub const SPRITE_PROFILE: f32 = 6.0 * std::f32::consts::PI / 35.0;
 
+/// The airport shader, with [`SPRITE_PROFILE`] written into it so the two cannot differ.
+fn shader_source() -> String {
+    let profile = format!("const SPRITE_PROFILE: f32 = {SPRITE_PROFILE:?};\n");
+    [VIEW_WGSL, FORWARD_WGSL, &profile, AIRPORT_WGSL].concat()
+}
+
 /// A light's sprite as the shader draws it, `distance` metres away with `per_pixel` radians to a
 /// pixel: its width in pixels, 2 to 34, and the radiance at its centre per unit of colour, frame
 /// units. Below 2 pixels across the lens is drawn as a 2-pixel sprite giving off the same
@@ -60,6 +66,8 @@ pub fn sprite(size: f32, intensity_cd: f32, distance: f32, per_pixel: f32) -> (f
 #[derive(Default)]
 struct State {
     airport: Option<Airport>,
+    /// The airport's taxiway paint and lights, worked out once when it is set.
+    taxiways: Arc<TaxiwayPlan>,
     approach: Option<String>,
     surface: Option<Arc<dyn TerrainSampler>>,
     generation: u64,
@@ -76,7 +84,9 @@ impl AirportController {
 
     /// The airport and the runway being approached, by designator; `None` draws nothing.
     pub fn set_airport(&self, airport: Option<Airport>, approach: Option<String>) {
+        let taxiways = Arc::new(airport.as_ref().map_or_else(TaxiwayPlan::default, TaxiwayPlan::for_airport));
         let mut state = self.lock();
+        state.taxiways = taxiways;
         state.airport = airport;
         state.approach = approach;
         state.generation += 1;
@@ -146,7 +156,7 @@ impl AirportPass {
         });
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("airport"),
-            source: wgpu::ShaderSource::Wgsl([VIEW_WGSL, FORWARD_WGSL, AIRPORT_WGSL].concat().into()),
+            source: wgpu::ShaderSource::Wgsl(shader_source().into()),
         });
         let surface_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("airport surface"),
@@ -228,7 +238,8 @@ impl AirportPass {
             self.mesh = None;
             return;
         };
-        let built = Geometry::build(airport, state.approach.as_deref(), surface.as_ref());
+        let built =
+            Geometry::build_with(airport, state.approach.as_deref(), surface.as_ref(), &state.taxiways);
         drop(state);
         if built.indices.is_empty() {
             self.mesh = None;
@@ -333,6 +344,14 @@ impl GeometryPass for AirportPass {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The shader is given the profile constant the Rust side uses, and has no copy of its own.
+    #[test]
+    fn the_shader_takes_its_sprite_profile_from_rust() {
+        let source = shader_source();
+        assert_eq!(source.matches("const SPRITE_PROFILE").count(), 1);
+        assert!(source.contains(&format!("const SPRITE_PROFILE: f32 = {SPRITE_PROFILE:?};")));
+    }
 
     /// Whatever the distance, a sprite gives off its lamp's intensity: its centre radiance times
     /// the profile's integral and its half-width squared is the intensity, in frame units. Only a
