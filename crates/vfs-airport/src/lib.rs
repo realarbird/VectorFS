@@ -108,10 +108,22 @@ impl AirportController {
     }
 
     /// The airport and the runway being approached, by designator; `None` draws nothing.
+    /// The taxiway plan is worked out again only when the airport changes, not the runway, and
+    /// outside the lock.
     pub fn set_airport(&self, airport: Option<Airport>, approach: Option<String>) {
-        let taxiways = Arc::new(airport.as_ref().map_or_else(TaxiwayPlan::default, TaxiwayPlan::for_airport));
+        let same = |state: &State| match (&state.airport, &airport) {
+            (Some(current), Some(next)) => current.icao == next.icao,
+            _ => false,
+        };
+        let taxiways = if same(&self.lock()) {
+            None
+        } else {
+            Some(Arc::new(airport.as_ref().map_or_else(TaxiwayPlan::default, TaxiwayPlan::for_airport)))
+        };
         let mut state = self.lock();
-        state.taxiways = taxiways;
+        if let Some(taxiways) = taxiways.filter(|_| !same(&state)) {
+            state.taxiways = taxiways;
+        }
         state.airport = airport;
         state.approach = approach;
         state.generation += 1;
@@ -260,15 +272,24 @@ impl AirportPass {
     }
 
     fn rebuild(&mut self, gpu: &Gpu) {
-        let state = self.controller.lock();
-        let (Some(airport), Some(surface)) = (&state.airport, &state.surface) else {
-            drop(state);
+        // What to build from, copied so the lock is not held while terrain is sampled.
+        let inputs = {
+            let state = self.controller.lock();
+            match (&state.airport, &state.surface) {
+                (Some(airport), Some(surface)) => Some((
+                    airport.clone(),
+                    state.approach.clone(),
+                    Arc::clone(surface),
+                    Arc::clone(&state.taxiways),
+                )),
+                _ => None,
+            }
+        };
+        let Some((airport, approach, surface, taxiways)) = inputs else {
             self.mesh = None;
             return;
         };
-        let built =
-            Geometry::build_with(airport, state.approach.as_deref(), surface.as_ref(), &state.taxiways);
-        drop(state);
+        let built = Geometry::build_with(&airport, approach.as_deref(), surface.as_ref(), &taxiways);
         if built.indices.is_empty() {
             self.mesh = None;
             return;
@@ -408,6 +429,26 @@ mod tests {
         fn ready(&self, _lat: f64, _lon: f64) -> bool {
             true
         }
+    }
+
+    /// Picking another runway at the same airport keeps its taxiway plan; another airport gets a
+    /// new one, and no airport an empty one.
+    #[test]
+    fn the_taxiway_plan_is_kept_until_the_airport_changes() {
+        let controller = AirportController::default();
+        let kjac = vfs_world::airports::find_airport("KJAC").unwrap();
+        let plan = || Arc::clone(&controller.lock().taxiways);
+        controller.set_airport(Some(kjac.clone()), Some("19".into()));
+        let first = plan();
+        assert!(!first.is_empty());
+        controller.set_airport(Some(kjac.clone()), Some("01".into()));
+        assert!(Arc::ptr_eq(&first, &plan()), "the same airport worked its plan out again");
+        controller.set_airport(Some(vfs_world::airports::find_airport("KBOS").unwrap()), None);
+        assert!(!Arc::ptr_eq(&first, &plan()) && plan().is_empty());
+        controller.set_airport(Some(kjac), Some("19".into()));
+        assert!(!plan().is_empty());
+        controller.set_airport(None, None);
+        assert!(plan().is_empty());
     }
 
     /// A flasher is dark until its turn, then brighter than a steady lamp; both go dark off their

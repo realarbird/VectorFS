@@ -322,6 +322,8 @@ enum Active {
 
 impl Geometry {
     /// Every runway at `airport` once, approach lights and PAPI on `approach`'s end.
+    /// Works out the taxiway plan each call; a caller that rebuilds as the surface changes keeps
+    /// the plan and calls [`Geometry::build_with`].
     pub fn build(airport: &Airport, approach: Option<&str>, surface: &dyn TerrainSampler) -> Self {
         Self::build_with(airport, approach, surface, &TaxiwayPlan::for_airport(airport))
     }

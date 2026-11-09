@@ -190,7 +190,7 @@ fn signed_area(ring: &[Point]) -> f64 {
 /// Where an airport's taxiway paint and edge lights go, worked out once from its pavement bake:
 /// all of it that does not depend on the surface they are laid on, so laying them again as tiles
 /// stream only samples heights.
-#[derive(Debug, Default, Clone, PartialEq)]
+#[derive(Debug, Default)]
 pub struct TaxiwayPlan {
     /// Each centreline paint quad's corners, geodetic latitude and longitude, radians: both
     /// sides of one end, then both sides of the other.
@@ -202,6 +202,11 @@ pub struct TaxiwayPlan {
 }
 
 impl TaxiwayPlan {
+    /// Whether there is nothing to draw.
+    pub fn is_empty(&self) -> bool {
+        self.quads.is_empty() && self.lights.is_empty() && self.holds.is_empty()
+    }
+
     /// The plan for `airport`'s pavement bake; an airport without one has none. A bake that does
     /// not validate is drawn as none, and said so here, once per airport: the surface refuses the
     /// same bake, so the flight cannot start on it either.

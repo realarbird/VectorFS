@@ -955,13 +955,15 @@ impl Shell {
         } else {
             (flight::approach_start(&world.airport, runway, &surface)?, Running)
         };
+        let flight =
+            flight::Flight::start(world.terrain(), &start, condition, weather, flight::afternoon_utc())?;
+        // Only once the flight has started: a start that fails leaves the old runways drawn, as the
+        // world goes back to the old airport.
         self.weather = weather;
         if let Some(runways) = &self.runways {
             runways.set_airport(Some(world.airport.clone()), Some(runway.to_owned()));
             self.runways_laid = None;
         }
-        let flight =
-            flight::Flight::start(world.terrain(), &start, condition, weather, flight::afternoon_utc())?;
         flight.set_held(true);
         self.input.set_base(flight.trimmed);
         self.waiting_for_terrain = true;

@@ -29,6 +29,7 @@ const LAMP_NITS: f32 = 900.0;
 /// aircraft's longitudinal axis, and a wider, dimmer taxi beam aimed 8 degrees down. The model has
 /// one lens for both, so the taxi beam leaves it too unless a model has its own taxi lens.
 pub const LANDING_LENS: &str = "light_landing";
+/// A taxi lens, where a model has its own; the trainer does not.
 pub const TAXI_LENS: &str = "light_taxi";
 const LANDING_CD: f32 = 100_000.0;
 const LANDING_BEAM: [f32; 2] = [4.0, 9.0];
@@ -117,8 +118,8 @@ pub fn exterior(snapshot: &SimulationSnapshot, aircraft: &AircraftDefinition) ->
         emission.lamps.insert(prefix.to_owned(), if on { nits } else { 0.0 });
     };
     lamp("light_nav", lit.nav, NAV_NITS);
-    lamp("light_landing", lit.landing, LANDING_NITS);
-    lamp("light_taxi", lit.taxi, LANDING_NITS);
+    lamp(LANDING_LENS, lit.landing, LANDING_NITS);
+    lamp(TAXI_LENS, lit.taxi, LANDING_NITS);
     lamp("light_beacon", lit.beacon && flashing(time, BEACON_PERIOD, BEACON_ON), BEACON_NITS);
     lamp("light_strobe", lit.strobe && double_flash(time), STROBE_NITS);
     emission
@@ -126,8 +127,8 @@ pub fn exterior(snapshot: &SimulationSnapshot, aircraft: &AircraftDefinition) ->
 
 /// The lamps that light the world around the aircraft posed at `pose`: the landing beam and the
 /// taxi beam, each while its switch is lit, from the landing and taxi lenses in Model space. The
-/// taxi beam leaves the landing lens where there is no taxi lens; without a landing lens (no
-/// model) nothing is lit.
+/// taxi beam leaves the landing lens where there is no taxi lens. A beam whose lens the model
+/// does not have (no model at all, say) is not lit. Lens positions are the model at rest.
 pub fn beams(
     snapshot: &SimulationSnapshot,
     aircraft: &AircraftDefinition,
@@ -135,7 +136,6 @@ pub fn beams(
     landing_lens: Option<Vec3>,
     taxi_lens: Option<Vec3>,
 ) -> Vec<Lamp> {
-    let Some(landing_lens) = landing_lens else { return Vec::new() };
     let lit = lit(snapshot.systems.as_ref(), aircraft);
     let ecef = |lens: Vec3| pose.position_ecef + pose.body_to_ecef * (MODEL_TO_BODY_DMAT3 * lens.as_dvec3());
     let beam = |lens: Vec3, tilt: f64, intensity_cd: f32, [inner, outer]: [f32; 2]| {
@@ -151,11 +151,15 @@ pub fn beams(
         }
     };
     let mut lamps = Vec::new();
-    if lit.landing {
-        lamps.push(beam(landing_lens, LANDING_TILT, LANDING_CD, LANDING_BEAM));
+    if lit.landing
+        && let Some(lens) = landing_lens
+    {
+        lamps.push(beam(lens, LANDING_TILT, LANDING_CD, LANDING_BEAM));
     }
-    if lit.taxi {
-        lamps.push(beam(taxi_lens.unwrap_or(landing_lens), TAXI_TILT, TAXI_CD, TAXI_BEAM));
+    if lit.taxi
+        && let Some(lens) = taxi_lens.or(landing_lens)
+    {
+        lamps.push(beam(lens, TAXI_TILT, TAXI_CD, TAXI_BEAM));
     }
     lamps
 }
@@ -262,7 +266,11 @@ mod tests {
             assert!((down - tilt).abs() < 1e-4 && axis.y.abs() < 1e-6, "{axis}");
         }
         assert!(lamps[0].intensity_cd > lamps[1].intensity_cd && lamps[0].outer < lamps[1].outer);
-        assert!(beams(&snapshot, &e.aircraft, &pose, None, Some(lens)).is_empty(), "no lens, no light");
+        assert!(beams(&snapshot, &e.aircraft, &pose, None, None).is_empty(), "no lens, no light");
+        // A model with only a taxi lens lights only the taxi beam.
+        let only_taxi = beams(&snapshot, &e.aircraft, &pose, None, Some(lens));
+        assert_eq!(only_taxi.len(), 1);
+        assert_eq!(only_taxi[0].intensity_cd, TAXI_CD);
         // A model with its own taxi lens sends the taxi beam from there.
         let taxi = Vec3::new(1.6, -0.3, 0.0);
         let own = beams(&snapshot, &e.aircraft, &pose, Some(lens), Some(taxi));
