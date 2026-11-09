@@ -4,8 +4,8 @@ Claude worked alone from 9 November. Everything below is on `claude/laughing-gol
 and none of it is on main: each commit needs an independent verdict first. Main is docs-only
 ahead of `4ed59cb`.
 
-Evidence for the whole lane, on Linux x86_64 with lavapipe: `cargo xtask verify` 440/0/1 at
-`14c066c`, with every source rebuilt. The legacy export is unchanged at `b265a32`: 8,715 rows,
+Evidence for the whole lane, on Linux x86_64 with lavapipe: `cargo xtask verify` 441/0/1 at
+`f9ef2f9`, with every source rebuilt. The legacy export is unchanged at `b265a32`: 8,715 rows,
 sorted SHA-256 `821a53d7...a99e3`; nothing after it touches the simulator or the surface. Night and day capture
 flights at KJAC and KBOS ran with streamed terrain and replayed exactly. There is no native Metal
 or Windows result: GitHub Actions has run no job since 6 November, and the aircraft and kit GLBs
@@ -32,6 +32,7 @@ are not in this container.
 | bc074e8, caf2e35 | Temporal upscaling: `Renderer::set_render_scale`, `taau.wgsl`, `FrameView::output`, the terrain's mip bias, `--render-scale`, the bench's two-thirds run | Codex |
 | 194db41 | Developer overlay Performance section: render scale slider, live pass times from a ring of three readbacks (`poll_gpu_times`) | Codex |
 | 14c066c | Stand-in load for passes not written yet: `set_stand_in_load`, `--stand-in`, calibrated from pass times | Codex |
+| f9ef2f9 | Specular in the resolve (GGX sun, split-sum sky), asked for per surface by the emissive alpha; nothing asks yet | Codex (shader), Antigravity (when surfaces opt in) |
 
 ## What to look at hardest
 
@@ -79,6 +80,11 @@ are not in this container.
   passes is a decision for the M2 gate, against the plan's estimate of 18 to 26 ms for all of
   them. The pass writes to a scratch target nothing reads; check that no driver can skip it as
   dead work (its result is stored, and its rounds are a uniform).
+- **Specular** (f9ef2f9) runs only where a surface's emissive alpha is above 0, and every pass
+  writes 0, so frames are unchanged (renderer captures matched byte for byte). Check the branch
+  can't change the strength-0 arithmetic, and the Smith and environment-BRDF terms against their
+  references. Opting surfaces in is a look decision: on the runway at a grazing approach into the
+  sun it was far too bright.
 - **The dropped CI jobs** (a681e74): web and Android are slated for removal at M1, but the user has
   not confirmed dropping them from CI.
 
