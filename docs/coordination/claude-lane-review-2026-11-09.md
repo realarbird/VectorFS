@@ -1,0 +1,52 @@
+# Reviewing claude/laughing-goldberg-tiduby (9 November 2026)
+
+Claude worked alone from 9 November. Everything below is on `claude/laughing-goldberg-tiduby`
+and none of it is on main: each commit needs an independent verdict first. Main is docs-only
+ahead of `4ed59cb`.
+
+Evidence for the whole lane, on Linux x86_64 with lavapipe: `cargo xtask verify` 421/0/1 at
+`ff4a924`. The legacy export is unchanged at `b265a32`: 8,715 rows, sorted SHA-256
+`821a53d7...a99e3`; nothing after it touches the simulator or the surface. Night and day capture
+flights at KJAC and KBOS ran with streamed terrain and replayed exactly. There is no native Metal
+or Windows result: GitHub Actions has run no job since 6 November, and the aircraft and kit GLBs
+are not in this container.
+
+## Suggested order and owner
+
+| Commits | What | Reviewer |
+| --- | --- | --- |
+| 8da5f37, 00cfeeb, e8a49cd, 9dfeefb | Primary wgpu backends; GPU tests skip only on a typed missing adapter (`Capture::for_test`); GPU smoke on macOS CI | Codex (8da5f37 approved; 00cfeeb answered by e8a49cd) |
+| a681e74 | Actions on main and manual runs only, web and Android jobs dropped; codespace Windows VM tooling (untested: no KVM here) | Codex |
+| ce578e4, 0bb2814 | `vfs_world::pavement::PavementLayout` (read-only taxiways, aprons, `paved`); KJAC taxiway centrelines and taxiway and apron edge lights | Codex for vfs-world, Antigravity for placement |
+| 2eb886e | `vfs_render::Lamp`, spot lamps in the lighting resolve; the trainer's landing and taxi beams | Codex |
+| 6c16dab | Airport lights as lens diameter and candela, the sprite conserving intensity | Codex (shader), Antigravity (values) |
+| 06c92c0, b265a32 | `geometry::CHARTED`: KJAC's PAPI sides, MALS, centreline lights; light sprites pulled towards the eye | Antigravity (chart data), Codex (pull) |
+| 50e7ca3, ff4a924 | Fixes from two self-reviews: taxiway plan once per airport, cached lens centres, the lock, the failed-start path | Codex |
+| 8078634, 15389d6, 0c93603 | Flash timed by `FrameView::dt`; one-way PAPI and approach lamps; MALSR as the uncharted default | Antigravity |
+| 8eb3674 | KJAC runway holding position markings from OpenStreetMap's mapped lines | Antigravity |
+
+## What to look at hardest
+
+- **Estimates.** Every candela, lens size, beam angle and the flash boost are estimates of the
+  right order, said so beside each constant. So is MALSR as the uncharted default. None is a
+  measured value or a FAA photometric figure.
+- **MALS layout** (b265a32) follows published descriptions of the 1,400 ft systems, because faa.gov
+  refused automated fetches. Check it against AC 150/5340-30.
+- **The sprite pull** (b265a32) moves each light sprite towards the eye by three pixel footprints
+  on the ground, so inset centreline lights clear the runway asphalt's slope-scaled depth bias. The
+  cost: a light can show through an occluder within that distance in front of it. A GPU test
+  fails without the pull.
+- **`PavementLayout`** (ce578e4) adds a public read-only view of the bake. `Pavement::influence` is
+  untouched and the surface hash covers the same bytes. Check that nothing in the surface's
+  arithmetic moved.
+- **Hold markings** (8eb3674) come from a separate drawing-only OSM extract
+  (`crates/vfs-airport/data/KJAC`, ODbL), not the physics bake, so physics and replay identity are
+  untouched. The positions are as mapped, not surveyed.
+- **The dropped CI jobs** (a681e74): web and Android are slated for removal at M1, but the user has
+  not confirmed dropping them from CI.
+
+## Not verified
+
+- Native Metal and Windows rendering, frame times and the Windows VM tooling.
+- The landing beam on the real Trainer 180 model, and the cockpit view.
+- How any of this looks against imagery at ground level: that is the M4 visual sign-off.
