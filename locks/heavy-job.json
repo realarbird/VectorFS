@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-09T23:59:50+00:00",
+  "expires_at": "2026-11-09T22:59:21+00:00",
   "reason": "bench with the two-thirds upscaled run",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "15d9ccf182d0444d9a39e247f758c2fb",
-  "updated_at": "2026-11-09T22:29:50+00:00"
+  "updated_at": "2026-11-09T22:59:21+00:00"
 }
