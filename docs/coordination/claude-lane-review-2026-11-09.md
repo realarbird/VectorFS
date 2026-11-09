@@ -69,8 +69,10 @@ are not in this container.
   `output`, TAA's shader was split into `taa_common.wgsl` and `taa.wgsl`, and `Post::resize` no
   longer skips an unchanged size. At a scale of 1, renderer captures with the temporal pass on and
   off matched those from before byte for byte (six frames each); terrain was not part of that
-  comparison, but its shader takes the old path unless the bias is non-zero. Check the upscaler's
-  jitter sign (`shift` in `taau.wgsl`) against the projection's, and the history weight in alpha.
+  comparison, but its shader takes the old path unless the bias is non-zero. The upscaler's jitter
+  sign (`shift` in `taau.wgsl`) is guarded by the GPU test: flipped, the upscaled frame was 0.54
+  per channel from full size against 0.48 for one frame alone and 0.15 as written. Check the
+  history weight in alpha, and anything that still assumes the targets' size is the output's.
 - **The dropped CI jobs** (a681e74): web and Android are slated for removal at M1, but the user has
   not confirmed dropping them from CI.
 
