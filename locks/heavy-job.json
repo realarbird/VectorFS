@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-09T23:43:21+00:00",
-  "reason": "capture flight for runway specular",
+  "expires_at": "2026-11-10T01:03:33+00:00",
+  "reason": "full verify of f9ef2f9 with every source rebuilt",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "f0d14d5244414e37af426e384147dceb",
-  "updated_at": "2026-11-09T23:43:21+00:00"
+  "state": "held",
+  "token": "02aca3ce0280447abfa8fce5a37be777",
+  "updated_at": "2026-11-09T23:43:33+00:00"
 }
