@@ -4,14 +4,14 @@
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Vec3};
 
-use crate::atmosphere::{Atmosphere, bind_group, texture_entry, uniform_entry};
+use crate::atmosphere::{ATMOSPHERE, Atmosphere, bind_group, texture_entry, uniform_entry};
 use crate::cloud_noise::{self, NOISE_SIZE};
 use crate::frame::{Targets, VIEW_WGSL};
 use crate::gpu::Gpu;
+use crate::hot::{Hot, Reloads, Shader};
 use crate::renderer::HDR_FORMAT;
 
-const ATMOSPHERE: &str = include_str!("shaders/atmosphere.wgsl");
-const CLOUDS: &str = include_str!("shaders/clouds.wgsl");
+const CLOUDS: Shader = crate::shader!("shaders/clouds.wgsl");
 /// Full-size pixels across one march pixel.
 const MARCH_SCALE: u32 = 2;
 const STEPS: f32 = 48.0;
@@ -63,6 +63,11 @@ struct Uniform {
     march: [f32; 4],
 }
 
+struct CloudPipelines {
+    march: wgpu::RenderPipeline,
+    composite: wgpu::RenderPipeline,
+}
+
 pub(crate) struct Clouds {
     pub layer: Option<CloudLayer>,
     /// How far the wind has carried the layer so far, metres in ECEF axes, wrapped at each
@@ -77,10 +82,9 @@ pub(crate) struct Clouds {
     march: wgpu::TextureView,
     march_layout: wgpu::BindGroupLayout,
     march_group: wgpu::BindGroup,
-    march_pipeline: wgpu::RenderPipeline,
     composite_layout: wgpu::BindGroupLayout,
     composite_group: wgpu::BindGroup,
-    composite_pipeline: wgpu::RenderPipeline,
+    pipelines: Hot<CloudPipelines>,
 }
 
 impl Clouds {
@@ -191,53 +195,60 @@ impl Clouds {
                 sampler_entry(9),
             ],
         });
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("clouds"),
-            source: wgpu::ShaderSource::Wgsl([ATMOSPHERE, VIEW_WGSL, CLOUDS].concat().into()),
-        });
-        let pipeline = |label, layout: &wgpu::BindGroupLayout, entry, blend| {
-            let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some(label),
-                bind_group_layouts: &[Some(layout)],
-                immediate_size: 0,
+        let layouts = (march_layout.clone(), composite_layout.clone());
+        let sources = vec![ATMOSPHERE.into(), VIEW_WGSL.into(), CLOUDS.into()];
+        let pipelines = Hot::new(gpu, "clouds", sources, move |gpu, source| {
+            let device = &gpu.device;
+            let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("clouds"),
+                source: wgpu::ShaderSource::Wgsl(source.into()),
             });
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(label),
-                layout: Some(&layout),
-                vertex: wgpu::VertexState {
-                    module: &module,
-                    entry_point: Some("vs_main"),
-                    compilation_options: Default::default(),
-                    buffers: &[],
+            let pipeline = |label, layout: &wgpu::BindGroupLayout, entry, blend| {
+                let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some(label),
+                    bind_group_layouts: &[Some(layout)],
+                    immediate_size: 0,
+                });
+                device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some(label),
+                    layout: Some(&layout),
+                    vertex: wgpu::VertexState {
+                        module: &module,
+                        entry_point: Some("vs_main"),
+                        compilation_options: Default::default(),
+                        buffers: &[],
+                    },
+                    fragment: Some(wgpu::FragmentState {
+                        module: &module,
+                        entry_point: Some(entry),
+                        compilation_options: Default::default(),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: HDR_FORMAT,
+                            blend,
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                    }),
+                    primitive: wgpu::PrimitiveState::default(),
+                    depth_stencil: None,
+                    multisample: wgpu::MultisampleState::default(),
+                    multiview_mask: None,
+                    cache: None,
+                })
+            };
+            // Premultiplied: the cloud's light plus what shows through it.
+            let over = wgpu::BlendState {
+                color: wgpu::BlendComponent {
+                    src_factor: wgpu::BlendFactor::One,
+                    dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+                    operation: wgpu::BlendOperation::Add,
                 },
-                fragment: Some(wgpu::FragmentState {
-                    module: &module,
-                    entry_point: Some(entry),
-                    compilation_options: Default::default(),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: HDR_FORMAT,
-                        blend,
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                }),
-                primitive: wgpu::PrimitiveState::default(),
-                depth_stencil: None,
-                multisample: wgpu::MultisampleState::default(),
-                multiview_mask: None,
-                cache: None,
-            })
-        };
-        // Premultiplied: the cloud's light plus what shows through it.
-        let over = wgpu::BlendState {
-            color: wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::One,
-                dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-                operation: wgpu::BlendOperation::Add,
-            },
-            alpha: wgpu::BlendComponent::OVER,
-        };
-        let march_pipeline = pipeline("cloud march", &march_layout, "fs_march", None);
-        let composite_pipeline = pipeline("cloud composite", &composite_layout, "fs_composite", Some(over));
+                alpha: wgpu::BlendComponent::OVER,
+            };
+            CloudPipelines {
+                march: pipeline("cloud march", &layouts.0, "fs_march", None),
+                composite: pipeline("cloud composite", &layouts.1, "fs_composite", Some(over)),
+            }
+        });
         let march = march_target(gpu, targets);
         let march_group = bind_group(
             gpu,
@@ -266,11 +277,14 @@ impl Clouds {
             march,
             march_layout,
             march_group,
-            march_pipeline,
             composite_layout,
             composite_group,
-            composite_pipeline,
+            pipelines,
         }
+    }
+
+    pub fn reload(&mut self, gpu: &Gpu, reloads: &mut Reloads) {
+        self.pipelines.refresh(gpu, reloads);
     }
 
     pub fn resize(&mut self, gpu: &Gpu, targets: &Targets, view: &wgpu::Buffer, atmosphere: &Atmosphere) {
@@ -343,7 +357,7 @@ impl Clouds {
             })],
             ..Default::default()
         });
-        pass.set_pipeline(&self.march_pipeline);
+        pass.set_pipeline(&self.pipelines.march);
         pass.set_bind_group(0, &self.march_group, &[]);
         pass.draw(0..3, 0..1);
         drop(pass);
@@ -357,7 +371,7 @@ impl Clouds {
             })],
             ..Default::default()
         });
-        pass.set_pipeline(&self.composite_pipeline);
+        pass.set_pipeline(&self.pipelines.composite);
         pass.set_bind_group(0, &self.composite_group, &[]);
         pass.draw(0..3, 0..1);
     }

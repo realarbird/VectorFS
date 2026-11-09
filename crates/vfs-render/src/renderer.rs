@@ -6,21 +6,21 @@ use glam::{DVec3, Mat4, Vec3, Vec4};
 use vfs_core::geodesy::{from_ecef, ned_basis};
 
 use crate::atmosphere::{
-    Atmosphere, bind_group, linear_sampler, pipeline_layout, sampler_entry, texture_entry, texture_entry_dim,
-    uniform_entry,
+    ATMOSPHERE, Atmosphere, bind_group, linear_sampler, pipeline_layout, sampler_entry, texture_entry,
+    texture_entry_dim, uniform_entry,
 };
 use crate::clouds::{CloudLayer, Clouds};
 use crate::frame::{CascadeViews, FrameView, GeometryPass, OverlayPass, Targets, VIEW_WGSL, ViewUniform};
 use crate::gpu::Gpu;
+use crate::hot::{Hot, Reloads, Shader, Source};
 use crate::lamps::{Lamp, LampsUniform};
 use crate::occlusion::{AmbientOcclusion, OcclusionView};
 use crate::post::{Exposure, Post};
 use crate::shadow::{AircraftShadow, CASCADE_SPLITS, CascadeShadow, ShadowFocus, ShadowTarget, cascade};
 use crate::taa::{JUMP_M, Temporal, halton};
 
-const ATMOSPHERE: &str = include_str!("shaders/atmosphere.wgsl");
-const LIGHTING: &str = include_str!("shaders/lighting.wgsl");
-const TONEMAP: &str = include_str!("shaders/tonemap.wgsl");
+const LIGHTING: Shader = crate::shader!("shaders/lighting.wgsl");
+const TONEMAP: Shader = crate::shader!("shaders/tonemap.wgsl");
 
 /// Linear HDR colour for every pass before tone mapping.
 pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
@@ -49,7 +49,7 @@ pub struct Renderer {
     view_buffer: wgpu::Buffer,
     view_layout: wgpu::BindGroupLayout,
     view_group: wgpu::BindGroup,
-    lighting_pipeline: wgpu::RenderPipeline,
+    lighting_pipeline: Hot<wgpu::RenderPipeline>,
     lighting_inputs: wgpu::BindGroup,
     lamps_buffer: wgpu::Buffer,
     lamps: Vec<Lamp>,
@@ -58,7 +58,7 @@ pub struct Renderer {
     post: Post,
     tonemap_uniform: wgpu::Buffer,
     tonemap_sampler: wgpu::Sampler,
-    tonemap_pipeline: wgpu::RenderPipeline,
+    tonemap_pipeline: Hot<wgpu::RenderPipeline>,
     tonemap_layout: wgpu::BindGroupLayout,
     tonemap_group: wgpu::BindGroup,
     passes: Vec<Box<dyn GeometryPass>>,
@@ -190,10 +190,10 @@ impl Renderer {
         let occlusion = AmbientOcclusion::new(gpu, &targets, &view_buffer, NEAR_PLANE_M);
         let lighting_targets =
             lighting_targets_group(gpu, &lighting_targets_layout, &targets, &shadow, &cascades, &occlusion);
-        let lighting_pipeline = fullscreen_pipeline(
+        let lighting_pipeline = fullscreen_hot(
             gpu,
             "lighting",
-            &[ATMOSPHERE, VIEW_WGSL, LIGHTING].concat(),
+            vec![ATMOSPHERE.into(), VIEW_WGSL.into(), LIGHTING.into()],
             &[&lighting_inputs_layout, &lighting_targets_layout],
             HDR_FORMAT,
         );
@@ -224,7 +224,7 @@ impl Renderer {
             ],
         });
         let tonemap_pipeline =
-            fullscreen_pipeline(gpu, "tonemap", TONEMAP, &[&tonemap_layout], output_format);
+            fullscreen_hot(gpu, "tonemap", vec![TONEMAP.into()], &[&tonemap_layout], output_format);
         let post = Post::new(gpu, &targets.hdr, targets.width, targets.height);
         let temporal = Temporal::new(gpu, &targets, &view_buffer, &post.exposure);
         let clouds = Clouds::new(gpu, &targets, &view_buffer, &atmosphere);
@@ -317,6 +317,24 @@ impl Renderer {
     pub fn set_lamps(&mut self, lamps: &[Lamp]) {
         self.lamps.clear();
         self.lamps.extend_from_slice(lamps);
+    }
+
+    /// Rebuilds every pipeline whose WGSL changed in the source tree since the last call, its own
+    /// and its passes', for shader hot reload; see [`Hot`]. A pipeline that fails to build keeps
+    /// the one it had. The first call rebuilds only what differs from the embedded text.
+    pub fn reload(&mut self, gpu: &Gpu) -> Reloads {
+        let mut reloads = Reloads::default();
+        self.atmosphere.reload(gpu, &mut reloads);
+        self.lighting_pipeline.refresh(gpu, &mut reloads);
+        self.tonemap_pipeline.refresh(gpu, &mut reloads);
+        self.post.reload(gpu, &mut reloads);
+        self.occlusion.reload(gpu, &mut reloads);
+        self.temporal.reload(gpu, &mut reloads);
+        self.clouds.reload(gpu, &mut reloads);
+        for pass in &mut self.passes {
+            pass.reload(gpu, &mut reloads);
+        }
+        reloads
     }
 
     pub fn resize(&mut self, gpu: &Gpu, width: u32, height: u32) {
@@ -622,6 +640,20 @@ pub(crate) fn draw_fullscreen(
         pass.set_bind_group(index as u32, *group, &[]);
     }
     pass.draw(0..3, 0..1);
+}
+
+/// [`fullscreen_pipeline`] as a [`Hot`] pipeline, for shader hot reload.
+pub(crate) fn fullscreen_hot(
+    gpu: &Gpu,
+    label: &'static str,
+    sources: Vec<Source>,
+    groups: &[&wgpu::BindGroupLayout],
+    format: wgpu::TextureFormat,
+) -> Hot<wgpu::RenderPipeline> {
+    let groups: Vec<wgpu::BindGroupLayout> = groups.iter().map(|&group| group.clone()).collect();
+    Hot::new(gpu, label, sources, move |gpu, source| {
+        fullscreen_pipeline(gpu, label, source, &groups.iter().collect::<Vec<_>>(), format)
+    })
 }
 
 pub(crate) fn fullscreen_pipeline(

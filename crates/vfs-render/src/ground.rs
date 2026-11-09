@@ -8,8 +8,9 @@ use vfs_core::geodesy::{destination, from_ecef, ned_basis, to_ecef};
 
 use crate::frame::{FrameView, GeometryPass, VIEW_WGSL, depth_state, gbuffer_targets};
 use crate::gpu::Gpu;
+use crate::hot::{Hot, Reloads, Shader};
 
-const GROUND: &str = include_str!("shaders/ground.wgsl");
+const GROUND: Shader = crate::shader!("shaders/ground.wgsl");
 /// Ring radii grow geometrically from 5 m to beyond the horizon seen from 40 km.
 const RINGS: usize = 120;
 const FIRST_RING_M: f64 = 5.0;
@@ -27,7 +28,7 @@ struct GroundVertex {
 }
 
 pub struct ReferenceGround {
-    pipeline: wgpu::RenderPipeline,
+    pipeline: Hot<wgpu::RenderPipeline>,
     vertex_buffer: wgpu::Buffer,
     index_buffer: wgpu::Buffer,
     index_count: u32,
@@ -37,39 +38,42 @@ pub struct ReferenceGround {
 impl ReferenceGround {
     pub fn new(gpu: &Gpu, view_layout: &wgpu::BindGroupLayout) -> Self {
         let device = &gpu.device;
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("reference ground"),
-            source: wgpu::ShaderSource::Wgsl([VIEW_WGSL, GROUND].concat().into()),
-        });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("reference ground"),
             bind_group_layouts: &[Some(view_layout)],
             immediate_size: 0,
         });
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("reference ground"),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs_main"),
-                compilation_options: Default::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: size_of::<GroundVertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x3],
-                })],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs_main"),
-                compilation_options: Default::default(),
-                targets: &gbuffer_targets(),
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: Some(depth_state()),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
+        let sources = vec![VIEW_WGSL.into(), GROUND.into()];
+        let pipeline = Hot::new(gpu, "reference ground", sources, move |gpu, source| {
+            let module = gpu.device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("reference ground"),
+                source: wgpu::ShaderSource::Wgsl(source.into()),
+            });
+            gpu.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("reference ground"),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some("vs_main"),
+                    compilation_options: Default::default(),
+                    buffers: &[Some(wgpu::VertexBufferLayout {
+                        array_stride: size_of::<GroundVertex>() as u64,
+                        step_mode: wgpu::VertexStepMode::Vertex,
+                        attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x3],
+                    })],
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some("fs_main"),
+                    compilation_options: Default::default(),
+                    targets: &gbuffer_targets(),
+                }),
+                primitive: wgpu::PrimitiveState::default(),
+                depth_stencil: Some(depth_state()),
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache: None,
+            })
         });
 
         let columns = SEGMENTS + 1;
@@ -134,6 +138,10 @@ impl GeometryPass for ReferenceGround {
         pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
         pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
         pass.draw_indexed(0..self.index_count, 0, 0..1);
+    }
+
+    fn reload(&mut self, gpu: &Gpu, reloads: &mut Reloads) {
+        self.pipeline.refresh(gpu, reloads);
     }
 }
 

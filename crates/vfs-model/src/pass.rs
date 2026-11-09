@@ -7,14 +7,14 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat3, Mat4, Vec3};
 use vfs_render::{
-    FORWARD_WGSL, FrameView, GeometryPass, Gpu, NITS_PER_UNIT, SHADOW_FORMAT, VIEW_WGSL, depth_state,
-    forward_layout, gbuffer_targets, transparent_depth_state, transparent_target,
+    FORWARD_WGSL, FrameView, GeometryPass, Gpu, Hot, NITS_PER_UNIT, Reloads, SHADOW_FORMAT, Shader,
+    VIEW_WGSL, depth_state, forward_layout, gbuffer_targets, transparent_depth_state, transparent_target,
 };
 
 use crate::glb::{AlphaMode, DecodedImage, GlbAsset, ModelError, ModelMaterial, ModelVertex};
 use crate::joints::{BodyTransform, JointName, JointValues};
 
-const MODEL_WGSL: &str = include_str!("shaders/model.wgsl");
+const MODEL_WGSL: Shader = vfs_render::shader!("shaders/model.wgsl");
 
 /// Lifecycle state of a runtime aircraft `.glb` load triggered via [`ModelController::load`].
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -1052,12 +1052,7 @@ impl GpuModelResources {
 pub struct AircraftModelPass {
     asset: Arc<GlbAsset>,
     controller: ModelController,
-    pipeline: wgpu::RenderPipeline,
-    shadow_pipeline: wgpu::RenderPipeline,
-    /// Glass, over the lit frame in the transparent pass.
-    glass_pipeline: wgpu::RenderPipeline,
-    /// The spinning propeller's disc, in the transparent pass.
-    disc_pipeline: wgpu::RenderPipeline,
+    pipelines: Hot<Pipelines>,
     disc: Option<PropellerDisc>,
     /// This frame's glass panes as (draw, pane), farthest from the eye first.
     glass_order: Vec<(usize, usize)>,
@@ -1130,11 +1125,6 @@ impl AircraftModelPass {
         asset: Arc<GlbAsset>,
     ) -> (Self, Option<ModelError>) {
         let device = &gpu.device;
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("vfs-model gbuffer shader"),
-            source: wgpu::ShaderSource::Wgsl([VIEW_WGSL, FORWARD_WGSL, MODEL_WGSL].concat().into()),
-        });
-
         let fragment = wgpu::ShaderStages::FRAGMENT;
         let vertex = wgpu::ShaderStages::VERTEX;
         let material_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -1184,78 +1174,6 @@ impl AircraftModelPass {
             immediate_size: 0,
         });
 
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("vfs-model gbuffer pipeline"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                compilation_options: Default::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: size_of::<ModelVertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![
-                        0 => Float32x3,
-                        1 => Float32x3,
-                        2 => Float32x2,
-                        3 => Float32x4
-                    ],
-                })],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                compilation_options: Default::default(),
-                targets: &gbuffer_targets(),
-            }),
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(depth_state()),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
-        // The same vertices into the sun's shadow map: depth only, both faces, biased by slope so
-        // a lit surface doesn't shadow itself.
-        let shadow_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("vfs-model shadow pipeline"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                compilation_options: Default::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: size_of::<ModelVertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![
-                        0 => Float32x3,
-                        1 => Float32x3,
-                        2 => Float32x2,
-                        3 => Float32x4
-                    ],
-                })],
-            },
-            fragment: None,
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: SHADOW_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState { constant: 2, slope_scale: 2.0, clamp: 0.0 },
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
-
         let forward = forward_layout(device);
         let glass_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("vfs-model glass pipeline layout"),
@@ -1267,73 +1185,9 @@ impl AircraftModelPass {
             ],
             immediate_size: 0,
         });
-        let glass_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("vfs-model glass pipeline"),
-            layout: Some(&glass_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                compilation_options: Default::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: size_of::<ModelVertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![
-                        0 => Float32x3,
-                        1 => Float32x3,
-                        2 => Float32x2,
-                        3 => Float32x4
-                    ],
-                })],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_glass"),
-                compilation_options: Default::default(),
-                targets: &[Some(transparent_target())],
-            }),
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(transparent_depth_state()),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
-        let disc_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("vfs-model propeller disc pipeline"),
-            layout: Some(&glass_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                compilation_options: Default::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: size_of::<ModelVertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![
-                        0 => Float32x3,
-                        1 => Float32x3,
-                        2 => Float32x2,
-                        3 => Float32x4
-                    ],
-                })],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_disc"),
-                compilation_options: Default::default(),
-                targets: &[Some(transparent_target())],
-            }),
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(transparent_depth_state()),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
+        let sources = vec![VIEW_WGSL.into(), FORWARD_WGSL.into(), MODEL_WGSL.into()];
+        let pipelines = Hot::new(gpu, "aircraft model", sources, move |gpu, source| {
+            pipelines(&gpu.device, &pipeline_layout, &glass_layout, source)
         });
 
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -1407,10 +1261,7 @@ impl AircraftModelPass {
             Self {
                 asset,
                 controller,
-                pipeline,
-                shadow_pipeline,
-                glass_pipeline,
-                disc_pipeline,
+                pipelines,
                 disc: resources.disc,
                 glass_order: Vec::new(),
                 blur: 0.0,
@@ -1589,7 +1440,174 @@ impl AircraftModelPass {
     }
 }
 
+/// The model's pipelines, all from one module.
+struct Pipelines {
+    gbuffer: wgpu::RenderPipeline,
+    shadow: wgpu::RenderPipeline,
+    /// Glass, over the lit frame in the transparent pass.
+    glass: wgpu::RenderPipeline,
+    /// The spinning propeller's disc, in the transparent pass.
+    disc: wgpu::RenderPipeline,
+}
+
+fn pipelines(
+    device: &wgpu::Device,
+    pipeline_layout: &wgpu::PipelineLayout,
+    glass_layout: &wgpu::PipelineLayout,
+    source: &str,
+) -> Pipelines {
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("vfs-model gbuffer shader"),
+        source: wgpu::ShaderSource::Wgsl(source.into()),
+    });
+    let gbuffer = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("vfs-model gbuffer pipeline"),
+        layout: Some(pipeline_layout),
+        vertex: wgpu::VertexState {
+            module: &shader,
+            entry_point: Some("vs_main"),
+            compilation_options: Default::default(),
+            buffers: &[Some(wgpu::VertexBufferLayout {
+                array_stride: size_of::<ModelVertex>() as u64,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: &wgpu::vertex_attr_array![
+                    0 => Float32x3,
+                    1 => Float32x3,
+                    2 => Float32x2,
+                    3 => Float32x4
+                ],
+            })],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: &shader,
+            entry_point: Some("fs_main"),
+            compilation_options: Default::default(),
+            targets: &gbuffer_targets(),
+        }),
+        primitive: wgpu::PrimitiveState {
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            cull_mode: None,
+            ..Default::default()
+        },
+        depth_stencil: Some(depth_state()),
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    });
+    // The same vertices into the sun's shadow map: depth only, both faces, biased by slope so
+    // a lit surface doesn't shadow itself.
+    let shadow = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("vfs-model shadow pipeline"),
+        layout: Some(pipeline_layout),
+        vertex: wgpu::VertexState {
+            module: &shader,
+            entry_point: Some("vs_main"),
+            compilation_options: Default::default(),
+            buffers: &[Some(wgpu::VertexBufferLayout {
+                array_stride: size_of::<ModelVertex>() as u64,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: &wgpu::vertex_attr_array![
+                    0 => Float32x3,
+                    1 => Float32x3,
+                    2 => Float32x2,
+                    3 => Float32x4
+                ],
+            })],
+        },
+        fragment: None,
+        primitive: wgpu::PrimitiveState {
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            cull_mode: None,
+            ..Default::default()
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: SHADOW_FORMAT,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(wgpu::CompareFunction::LessEqual),
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState { constant: 2, slope_scale: 2.0, clamp: 0.0 },
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    });
+
+    let glass = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("vfs-model glass pipeline"),
+        layout: Some(glass_layout),
+        vertex: wgpu::VertexState {
+            module: &shader,
+            entry_point: Some("vs_main"),
+            compilation_options: Default::default(),
+            buffers: &[Some(wgpu::VertexBufferLayout {
+                array_stride: size_of::<ModelVertex>() as u64,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: &wgpu::vertex_attr_array![
+                    0 => Float32x3,
+                    1 => Float32x3,
+                    2 => Float32x2,
+                    3 => Float32x4
+                ],
+            })],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: &shader,
+            entry_point: Some("fs_glass"),
+            compilation_options: Default::default(),
+            targets: &[Some(transparent_target())],
+        }),
+        primitive: wgpu::PrimitiveState {
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            cull_mode: None,
+            ..Default::default()
+        },
+        depth_stencil: Some(transparent_depth_state()),
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    });
+    let disc = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("vfs-model propeller disc pipeline"),
+        layout: Some(glass_layout),
+        vertex: wgpu::VertexState {
+            module: &shader,
+            entry_point: Some("vs_main"),
+            compilation_options: Default::default(),
+            buffers: &[Some(wgpu::VertexBufferLayout {
+                array_stride: size_of::<ModelVertex>() as u64,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: &wgpu::vertex_attr_array![
+                    0 => Float32x3,
+                    1 => Float32x3,
+                    2 => Float32x2,
+                    3 => Float32x4
+                ],
+            })],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: &shader,
+            entry_point: Some("fs_disc"),
+            compilation_options: Default::default(),
+            targets: &[Some(transparent_target())],
+        }),
+        primitive: wgpu::PrimitiveState {
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            cull_mode: None,
+            ..Default::default()
+        },
+        depth_stencil: Some(transparent_depth_state()),
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    });
+    Pipelines { gbuffer, shadow, glass, disc }
+}
+
 impl GeometryPass for AircraftModelPass {
+    fn reload(&mut self, gpu: &Gpu, reloads: &mut Reloads) {
+        self.pipelines.refresh(gpu, reloads);
+    }
+
     fn prepare(&mut self, gpu: &Gpu, view: &FrameView) {
         if let Some((generation, next_asset)) = self.controller.take_pending_upload() {
             match GpuModelResources::try_build(
@@ -1734,7 +1752,7 @@ impl GeometryPass for AircraftModelPass {
         if self.draws.is_empty() || !self.drawn {
             return;
         }
-        pass.set_pipeline(&self.pipeline);
+        pass.set_pipeline(&self.pipelines.gbuffer);
         let mut bound_material: Option<usize> = None;
         for (idx, item) in self.draws.iter().enumerate() {
             if !self.shown.get(idx).copied().unwrap_or(true) || self.glass(item) || self.blurred(idx) {
@@ -1759,7 +1777,7 @@ impl GeometryPass for AircraftModelPass {
         if self.draws.is_empty() || !self.drawn || target != vfs_render::ShadowTarget::Aircraft {
             return;
         }
-        pass.set_pipeline(&self.shadow_pipeline);
+        pass.set_pipeline(&self.pipelines.shadow);
         let mut bound_material: Option<usize> = None;
         for (idx, item) in self.draws.iter().enumerate() {
             // Glass lets the sun through.
@@ -1785,7 +1803,7 @@ impl GeometryPass for AircraftModelPass {
         if self.draws.is_empty() || !self.drawn {
             return;
         }
-        pass.set_pipeline(&self.glass_pipeline);
+        pass.set_pipeline(&self.pipelines.glass);
         let mut bound = None;
         for &(idx, pane) in &self.glass_order {
             let (Some(item), Some(pane)) =
@@ -1810,7 +1828,7 @@ impl GeometryPass for AircraftModelPass {
             && self.blur > 1e-3
             && disc.blades.iter().zip(&self.shown).any(|(blade, shown)| *blade && *shown)
         {
-            pass.set_pipeline(&self.disc_pipeline);
+            pass.set_pipeline(&self.pipelines.disc);
             pass.set_bind_group(1, group, &[]);
             pass.set_bind_group(2, &self.draw_bind_group, &[(self.draws.len() as u32) * self.draw_stride]);
             pass.set_vertex_buffer(0, disc.vertex_buffer.slice(..));
@@ -1996,6 +2014,12 @@ fn build_material_bind_group(
 #[cfg(test)]
 mod emission_tests {
     use super::*;
+
+    /// Shader hot reload looks for the shader where it was embedded from.
+    #[test]
+    fn hot_reload_finds_the_shader_it_was_built_from() {
+        assert_eq!(std::fs::read_to_string(MODEL_WGSL.path).unwrap(), MODEL_WGSL.text);
+    }
 
     #[test]
     fn the_longest_lamp_prefix_wins_and_unnamed_lamps_take_the_rest() {

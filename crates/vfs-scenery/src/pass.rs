@@ -2,9 +2,11 @@ use crate::*;
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Vec4};
 use std::{collections::BTreeMap, num::NonZeroU64, sync::Arc};
-use vfs_render::{FrameView, GeometryPass, Gpu, VIEW_WGSL, depth_state, gbuffer_targets};
+use vfs_render::{
+    FrameView, GeometryPass, Gpu, Hot, Reloads, Shader, VIEW_WGSL, depth_state, gbuffer_targets,
+};
 use vfs_world::{tiles::TileKey, vector::VectorTile};
-const SHADER: &str = include_str!("scenery.wgsl");
+const SHADER: Shader = vfs_render::shader!("scenery.wgsl");
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Draw {
@@ -28,7 +30,7 @@ struct Deferred {
 }
 pub struct Buildings {
     link: Arc<SceneryLink>,
-    pipeline: wgpu::RenderPipeline,
+    pipeline: Hot<wgpu::RenderPipeline>,
     draw_buffer: wgpu::Buffer,
     draw_group: wgpu::BindGroup,
     stride: u64,
@@ -75,39 +77,43 @@ impl Buildings {
                 }),
             }],
         });
-        let module = d.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("scenery buildings"),
-            source: wgpu::ShaderSource::Wgsl([VIEW_WGSL, SHADER].concat().into()),
-        });
         let layout = d.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("scenery buildings"),
             bind_group_layouts: &[Some(view_layout), Some(&draw_layout)],
             immediate_size: 0,
         });
-        let pipeline = d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("scenery buildings"),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs_main"),
-                compilation_options: Default::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: size_of::<BuildingVertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![0=>Float32x3,1=>Snorm8x4,2=>Unorm8x4],
-                })],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs_main"),
-                compilation_options: Default::default(),
-                targets: &gbuffer_targets(),
-            }),
-            primitive: wgpu::PrimitiveState { cull_mode: Some(wgpu::Face::Back), ..Default::default() },
-            depth_stencil: Some(depth_state()),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
+        let sources = vec![VIEW_WGSL.into(), SHADER.into()];
+        let pipeline = Hot::new(gpu, "scenery buildings", sources, move |gpu, source| {
+            let d = &gpu.device;
+            let module = d.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("scenery buildings"),
+                source: wgpu::ShaderSource::Wgsl(source.into()),
+            });
+            d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("scenery buildings"),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some("vs_main"),
+                    compilation_options: Default::default(),
+                    buffers: &[Some(wgpu::VertexBufferLayout {
+                        array_stride: size_of::<BuildingVertex>() as u64,
+                        step_mode: wgpu::VertexStepMode::Vertex,
+                        attributes: &wgpu::vertex_attr_array![0=>Float32x3,1=>Snorm8x4,2=>Unorm8x4],
+                    })],
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some("fs_main"),
+                    compilation_options: Default::default(),
+                    targets: &gbuffer_targets(),
+                }),
+                primitive: wgpu::PrimitiveState { cull_mode: Some(wgpu::Face::Back), ..Default::default() },
+                depth_stencil: Some(depth_state()),
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache: None,
+            })
         });
         Self {
             link,
@@ -160,6 +166,9 @@ fn planes(view: &FrameView) -> [Vec4; 4] {
     [w + a, w - a, w + b, w - b].map(|p| p / p.truncate().length())
 }
 impl GeometryPass for Buildings {
+    fn reload(&mut self, gpu: &Gpu, reloads: &mut Reloads) {
+        self.pipeline.refresh(gpu, reloads);
+    }
     fn prepare(&mut self, gpu: &Gpu, view: &FrameView) {
         let (serial, wanted, focus) = self.link.snapshot(view.eye_ecef);
         // A same-generation refresh keeps the previous resident until its replacement arrives.
@@ -308,5 +317,16 @@ impl GeometryPass for Buildings {
                 pass.draw(0..r.count, 0..1);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod shader_tests {
+    use super::*;
+
+    /// Shader hot reload looks for the shader where it was embedded from.
+    #[test]
+    fn hot_reload_finds_the_shader_it_was_built_from() {
+        assert_eq!(std::fs::read_to_string(SHADER.path).unwrap(), SHADER.text);
     }
 }

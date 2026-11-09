@@ -7,10 +7,11 @@ use crate::atmosphere::{
     bind_group, linear_sampler, pipeline_layout, sampler_entry, texture_entry, uniform_entry,
 };
 use crate::gpu::Gpu;
+use crate::hot::{Hot, Reloads, Shader};
 use crate::renderer::HDR_FORMAT;
 
-const EXPOSURE: &str = include_str!("shaders/exposure.wgsl");
-const BLOOM: &str = include_str!("shaders/bloom.wgsl");
+const EXPOSURE: Shader = crate::shader!("shaders/exposure.wgsl");
+const BLOOM: Shader = crate::shader!("shaders/bloom.wgsl");
 
 /// Histogram span in EV of scene luminance (the sun's illuminance scale is 1).
 const HISTOGRAM_MIN_EV: f32 = -20.0;
@@ -40,18 +41,26 @@ struct ExposureSettings {
     limits: [f32; 4],
 }
 
+struct ExposurePipelines {
+    build: wgpu::ComputePipeline,
+    average: wgpu::ComputePipeline,
+}
+
+struct BloomPipelines {
+    first: wgpu::RenderPipeline,
+    down: wgpu::RenderPipeline,
+    up: wgpu::RenderPipeline,
+}
+
 pub(crate) struct Post {
     settings: wgpu::Buffer,
     histogram: wgpu::Buffer,
     pub exposure: wgpu::Buffer,
     exposure_layout: wgpu::BindGroupLayout,
     exposure_group: wgpu::BindGroup,
-    build: wgpu::ComputePipeline,
-    average: wgpu::ComputePipeline,
+    exposure_pipelines: Hot<ExposurePipelines>,
     bloom_layout: wgpu::BindGroupLayout,
-    bloom_first: wgpu::RenderPipeline,
-    bloom_down: wgpu::RenderPipeline,
-    bloom_up: wgpu::RenderPipeline,
+    bloom: Hot<BloomPipelines>,
     sampler: wgpu::Sampler,
     /// Views of each bloom mip, largest first; the first is half the HDR size.
     pub bloom_mips: Vec<wgpu::TextureView>,
@@ -106,69 +115,77 @@ impl Post {
             size_of::<ExposureSettings>() as u64,
             wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         );
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("exposure"),
-            source: wgpu::ShaderSource::Wgsl(EXPOSURE.into()),
-        });
         let layout = pipeline_layout(gpu, "exposure", &[&exposure_layout]);
-        let compute_pipeline = |entry: &str| {
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some(entry),
-                layout: Some(&layout),
-                module: &module,
-                entry_point: Some(entry),
-                compilation_options: Default::default(),
-                cache: None,
-            })
-        };
-        let build = compute_pipeline("build");
-        let average = compute_pipeline("average");
+        let exposure_pipelines = Hot::new(gpu, "exposure", vec![EXPOSURE.into()], move |gpu, source| {
+            let module = gpu.device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("exposure"),
+                source: wgpu::ShaderSource::Wgsl(source.into()),
+            });
+            let compute_pipeline = |entry: &str| {
+                gpu.device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                    label: Some(entry),
+                    layout: Some(&layout),
+                    module: &module,
+                    entry_point: Some(entry),
+                    compilation_options: Default::default(),
+                    cache: None,
+                })
+            };
+            ExposurePipelines { build: compute_pipeline("build"), average: compute_pipeline("average") }
+        });
 
         let fragment = wgpu::ShaderStages::FRAGMENT;
         let bloom_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("bloom"),
             entries: &[texture_entry(0, fragment), sampler_entry(1, fragment)],
         });
-        let bloom_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("bloom"),
-            source: wgpu::ShaderSource::Wgsl(BLOOM.into()),
-        });
         let bloom_pipeline_layout = pipeline_layout(gpu, "bloom", &[&bloom_layout]);
-        let bloom_pipeline = |entry: &str, blend: Option<wgpu::BlendState>| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(entry),
-                layout: Some(&bloom_pipeline_layout),
-                vertex: wgpu::VertexState {
-                    module: &bloom_module,
-                    entry_point: Some("vs_main"),
-                    compilation_options: Default::default(),
-                    buffers: &[],
+        let bloom = Hot::new(gpu, "bloom", vec![BLOOM.into()], move |gpu, source| {
+            let bloom_module = gpu.device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("bloom"),
+                source: wgpu::ShaderSource::Wgsl(source.into()),
+            });
+            let bloom_pipeline = |entry: &str, blend: Option<wgpu::BlendState>| {
+                gpu.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some(entry),
+                    layout: Some(&bloom_pipeline_layout),
+                    vertex: wgpu::VertexState {
+                        module: &bloom_module,
+                        entry_point: Some("vs_main"),
+                        compilation_options: Default::default(),
+                        buffers: &[],
+                    },
+                    fragment: Some(wgpu::FragmentState {
+                        module: &bloom_module,
+                        entry_point: Some(entry),
+                        compilation_options: Default::default(),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: HDR_FORMAT,
+                            blend,
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                    }),
+                    primitive: wgpu::PrimitiveState::default(),
+                    depth_stencil: None,
+                    multisample: wgpu::MultisampleState::default(),
+                    multiview_mask: None,
+                    cache: None,
+                })
+            };
+            let additive = wgpu::BlendState {
+                color: wgpu::BlendComponent {
+                    src_factor: wgpu::BlendFactor::One,
+                    dst_factor: wgpu::BlendFactor::One,
+                    operation: wgpu::BlendOperation::Add,
                 },
-                fragment: Some(wgpu::FragmentState {
-                    module: &bloom_module,
-                    entry_point: Some(entry),
-                    compilation_options: Default::default(),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: HDR_FORMAT,
-                        blend,
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                }),
-                primitive: wgpu::PrimitiveState::default(),
-                depth_stencil: None,
-                multisample: wgpu::MultisampleState::default(),
-                multiview_mask: None,
-                cache: None,
-            })
-        };
-        let additive = wgpu::BlendState {
-            color: wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::One,
-                dst_factor: wgpu::BlendFactor::One,
-                operation: wgpu::BlendOperation::Add,
-            },
-            alpha: wgpu::BlendComponent::REPLACE,
-        };
+                alpha: wgpu::BlendComponent::REPLACE,
+            };
+            BloomPipelines {
+                first: bloom_pipeline("fs_first", None),
+                down: bloom_pipeline("fs_down", None),
+                up: bloom_pipeline("fs_up", Some(additive)),
+            }
+        });
         let sampler = linear_sampler(gpu, wgpu::AddressMode::ClampToEdge);
 
         let mut post = Self {
@@ -186,12 +203,9 @@ impl Post {
             histogram,
             exposure,
             exposure_layout,
-            build,
-            average,
+            exposure_pipelines,
             bloom_layout,
-            bloom_first: bloom_pipeline("fs_first", None),
-            bloom_down: bloom_pipeline("fs_down", None),
-            bloom_up: bloom_pipeline("fs_up", Some(additive)),
+            bloom,
             sampler,
             bloom_mips: Vec::new(),
             bloom_sources: Vec::new(),
@@ -199,6 +213,11 @@ impl Post {
         };
         post.resize(gpu, hdr, width, height);
         post
+    }
+
+    pub fn reload(&mut self, gpu: &Gpu, reloads: &mut Reloads) {
+        self.exposure_pipelines.refresh(gpu, reloads);
+        self.bloom.refresh(gpu, reloads);
     }
 
     pub fn resize(&mut self, gpu: &Gpu, hdr: &wgpu::TextureView, width: u32, height: u32) {
@@ -267,14 +286,14 @@ impl Post {
         {
             let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
             pass.set_bind_group(0, &self.exposure_group, &[]);
-            pass.set_pipeline(&self.build);
+            pass.set_pipeline(&self.exposure_pipelines.build);
             pass.dispatch_workgroups(self.hdr_size.0.div_ceil(32), self.hdr_size.1.div_ceil(32), 1);
-            pass.set_pipeline(&self.average);
+            pass.set_pipeline(&self.exposure_pipelines.average);
             pass.dispatch_workgroups(1, 1, 1);
         }
 
         for (level, target) in self.bloom_mips.iter().enumerate() {
-            let pipeline = if level == 0 { &self.bloom_first } else { &self.bloom_down };
+            let pipeline = if level == 0 { &self.bloom.first } else { &self.bloom.down };
             fullscreen(
                 encoder,
                 target,
@@ -287,7 +306,7 @@ impl Post {
             fullscreen(
                 encoder,
                 &self.bloom_mips[level],
-                &self.bloom_up,
+                &self.bloom.up,
                 &self.bloom_sources[level + 2],
                 wgpu::LoadOp::Load,
             );

@@ -57,6 +57,9 @@ const START_AIRPORT: &str = "KJAC";
 /// Distances behind the aircraft the chase camera steps through, metres.
 const CHASE_DISTANCES: [f64; 3] = [14.0, 40.0, 120.0];
 const CHASE_FOV_DEG: f32 = 48.0;
+/// How often `--hot-shaders` looks for changed shader files.
+const SHADER_POLL: Duration = Duration::from_millis(250);
+
 /// The flight starts once the view has streamed in, or after this long with contact terrain.
 const LOADING_LIMIT: Duration = Duration::from_secs(15);
 
@@ -145,7 +148,8 @@ fn main() -> Result<()> {
     }
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
-    let mut shell = Shell { start, ..Shell::default() };
+    let hot_shaders = args.iter().any(|arg| arg == "--hot-shaders").then(Instant::now);
+    let mut shell = Shell { start, hot_shaders, ..Shell::default() };
     event_loop.run_app(&mut shell)?;
     shell.error.map_or(Ok(()), Err)
 }
@@ -877,6 +881,8 @@ struct Shell {
     start: Start,
     opened: Option<Instant>,
     last_frame: Option<Instant>,
+    /// With `--hot-shaders`, when the shader files were last looked at for changes.
+    hot_shaders: Option<Instant>,
     error: Option<anyhow::Error>,
 }
 
@@ -1214,9 +1220,32 @@ impl Shell {
         } else {
             self.chase.inputs(&snapshot, dt as f32)
         };
+        if let Some(checked) = &mut self.hot_shaders
+            && checked.elapsed() >= SHADER_POLL
+        {
+            *checked = Instant::now();
+            report_reloads(renderer.reload(gpu), self.dev.as_mut());
+        }
         presenter.render(gpu, renderer, &camera)?;
         window.request_redraw();
         Ok(requests)
+    }
+}
+
+/// Logs what a round of shader hot reload did, and shows the last of it in the dev overlay.
+fn report_reloads(reloads: vfs_render::Reloads, dev: Option<&mut dev::DevOverlay>) {
+    let mut message = None;
+    if !reloads.rebuilt.is_empty() {
+        log::info!("shaders rebuilt: {}", reloads.rebuilt.join(", "));
+        message = Some(format!("Shaders rebuilt: {}", reloads.rebuilt.join(", ")));
+    }
+    for (label, error) in &reloads.failed {
+        log::error!("shader {label} kept its last pipeline: {error}");
+        let first = error.lines().find(|line| !line.trim().is_empty()).unwrap_or_default();
+        message = Some(format!("Shader {label} kept its last pipeline: {first}"));
+    }
+    if let (Some(message), Some(dev)) = (message, dev) {
+        dev.report(message);
     }
 }
 

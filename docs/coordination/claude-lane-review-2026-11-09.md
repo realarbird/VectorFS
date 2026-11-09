@@ -24,6 +24,7 @@ are not in this container.
 | 50e7ca3, ff4a924 | Fixes from two self-reviews: taxiway plan once per airport, cached lens centres, the lock, the failed-start path | Codex |
 | 8078634, 15389d6, 0c93603 | Flash timed by `FrameView::dt`; one-way PAPI and approach lamps; MALSR as the uncharted default | Antigravity |
 | 8eb3674, 869cbc4 | KJAC runway holding position markings, taxilanes and stands' lead-in lines from OpenStreetMap's mapped lines | Antigravity |
+| (next) | Shader hot reload: `vfs_render::Hot`, `GeometryPass::reload`, `vectorfs --hot-shaders` | Codex |
 
 ## What to look at hardest
 
@@ -44,6 +45,11 @@ are not in this container.
   separate drawing-only OSM extract (`crates/vfs-airport/data/KJAC/markings.json`, ODbL), not the
   physics bake, so physics and replay identity are untouched. The positions are as mapped, not
   surveyed.
+- **Shader hot reload** moves every WGSL pipeline (the renderer's, terrain, buildings, the
+  aircraft model and the airport) into a closure that `vfs_render::Hot` can run again. Without
+  `--hot-shaders` nothing reads the source tree and each pipeline is built from the same text with
+  the same descriptor, so check that every moved descriptor is the old one unchanged. A rebuild
+  runs inside validation and internal error scopes and keeps the old pipeline on any error.
 - **The dropped CI jobs** (a681e74): web and Android are slated for removal at M1, but the user has
   not confirmed dropping them from CI.
 

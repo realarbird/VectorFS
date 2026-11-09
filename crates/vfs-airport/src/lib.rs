@@ -13,8 +13,8 @@ use bytemuck::{Pod, Zeroable};
 use glam::DVec3;
 use vfs_core::types::TerrainSampler;
 use vfs_render::{
-    FORWARD_WGSL, FrameView, GeometryPass, Gpu, VIEW_WGSL, depth_state, gbuffer_targets,
-    transparent_depth_state, transparent_target,
+    FORWARD_WGSL, FrameView, GeometryPass, Gpu, Hot, Reloads, Shader, Source, VIEW_WGSL, depth_state,
+    gbuffer_targets, transparent_depth_state, transparent_target,
 };
 use vfs_world::airports::Airport;
 
@@ -22,7 +22,7 @@ pub use geometry::{
     APPROACH_BEAM, BLUE, Geometry, Light, LightKind, PAPI_BEAM, TaxiwayPlan, beam, papi_colour, reciprocal,
 };
 
-const AIRPORT_WGSL: &str = include_str!("airport.wgsl");
+const AIRPORT_WGSL: Shader = vfs_render::shader!("airport.wgsl");
 /// The sequenced flashers' flash runs towards the threshold twice a second, a flasher dark
 /// until its turn and then `FLASH_BOOST` times a steady approach light. The boost is an estimate.
 const FLASH_PERIOD: f64 = 0.5;
@@ -88,10 +88,10 @@ pub fn flashing_bar(seconds: f64, farthest: u32) -> u32 {
 /// `2 pi * integral of (1 - 3r^2 + 2r^3)^2 r dr from 0 to 1` is `6 pi / 35`.
 pub const SPRITE_PROFILE: f32 = 6.0 * std::f32::consts::PI / 35.0;
 
-/// The airport shader, with [`SPRITE_PROFILE`] written into it so the two cannot differ.
-fn shader_source() -> String {
+/// The airport shader's pieces, with [`SPRITE_PROFILE`] written in so the two cannot differ.
+fn shader_sources() -> Vec<Source> {
     let profile = format!("const SPRITE_PROFILE: f32 = {SPRITE_PROFILE:?};\n");
-    [VIEW_WGSL, FORWARD_WGSL, &profile, AIRPORT_WGSL].concat()
+    vec![VIEW_WGSL.into(), FORWARD_WGSL.into(), profile.into(), AIRPORT_WGSL.into()]
 }
 
 /// A light's sprite as the shader draws it, `distance` metres away with `per_pixel` radians to a
@@ -171,8 +171,7 @@ pub struct AirportPass {
     mesh: Option<Mesh>,
     uniform: wgpu::Buffer,
     group: wgpu::BindGroup,
-    surface_pipeline: wgpu::RenderPipeline,
-    light_pipeline: wgpu::RenderPipeline,
+    pipelines: Hot<Pipelines>,
     scratch: Vec<LightInstance>,
     /// Seconds of frames drawn, for the approach lights' flash.
     clock: f64,
@@ -210,66 +209,8 @@ impl AirportPass {
             bind_group_layouts: &[Some(view_layout), Some(&layout)],
             immediate_size: 0,
         });
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("airport"),
-            source: wgpu::ShaderSource::Wgsl(shader_source().into()),
-        });
-        let surface_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("airport surface"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs_surface"),
-                compilation_options: Default::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: size_of::<geometry::Vertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32, 2 => Float32x3],
-                })],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs_surface"),
-                compilation_options: Default::default(),
-                targets: &gbuffer_targets(),
-            }),
-            primitive: wgpu::PrimitiveState { cull_mode: None, ..Default::default() },
-            // Drawn a few centimetres over the terrain's drape of the same surface; the bias keeps it
-            // in front at range, where centimetres are below the depth precision.
-            depth_stencil: Some(wgpu::DepthStencilState {
-                bias: wgpu::DepthBiasState { constant: 8, slope_scale: 1.5, clamp: 0.0 },
-                ..depth_state()
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
-        let light_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("airport lights"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs_light"),
-                compilation_options: Default::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: size_of::<LightInstance>() as u64,
-                    step_mode: wgpu::VertexStepMode::Instance,
-                    attributes: &wgpu::vertex_attr_array![
-                        0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32, 4 => Float32
-                    ],
-                })],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs_light"),
-                compilation_options: Default::default(),
-                targets: &[Some(transparent_target())],
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: Some(transparent_depth_state()),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
+        let pipelines = Hot::new(gpu, "airport", shader_sources(), move |gpu, source| {
+            pipelines(&gpu.device, &pipeline_layout, source)
         });
         Self {
             controller: AirportController::default(),
@@ -277,8 +218,7 @@ impl AirportPass {
             mesh: None,
             uniform,
             group,
-            surface_pipeline,
-            light_pipeline,
+            pipelines,
             scratch: Vec::new(),
             clock: 0.0,
         }
@@ -347,6 +287,10 @@ impl AirportPass {
 }
 
 impl GeometryPass for AirportPass {
+    fn reload(&mut self, gpu: &Gpu, reloads: &mut Reloads) {
+        self.pipelines.refresh(gpu, reloads);
+    }
+
     fn prepare(&mut self, gpu: &Gpu, view: &FrameView) {
         let generation = self.controller.lock().generation;
         if self.applied != Some(generation) {
@@ -387,7 +331,7 @@ impl GeometryPass for AirportPass {
 
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
         let Some(mesh) = &self.mesh else { return };
-        pass.set_pipeline(&self.surface_pipeline);
+        pass.set_pipeline(&self.pipelines.surface);
         pass.set_bind_group(1, &self.group, &[]);
         pass.set_vertex_buffer(0, mesh.vertices.slice(..));
         pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
@@ -399,16 +343,92 @@ impl GeometryPass for AirportPass {
         if mesh.lights.is_empty() {
             return;
         }
-        pass.set_pipeline(&self.light_pipeline);
+        pass.set_pipeline(&self.pipelines.light);
         pass.set_bind_group(1, &self.group, &[]);
         pass.set_vertex_buffer(0, mesh.instances.slice(..));
         pass.draw(0..6, 0..mesh.lights.len() as u32);
     }
 }
 
+struct Pipelines {
+    surface: wgpu::RenderPipeline,
+    light: wgpu::RenderPipeline,
+}
+
+fn pipelines(device: &wgpu::Device, layout: &wgpu::PipelineLayout, source: &str) -> Pipelines {
+    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("airport"),
+        source: wgpu::ShaderSource::Wgsl(source.into()),
+    });
+    let surface = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("airport surface"),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module: &module,
+            entry_point: Some("vs_surface"),
+            compilation_options: Default::default(),
+            buffers: &[Some(wgpu::VertexBufferLayout {
+                array_stride: size_of::<geometry::Vertex>() as u64,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32, 2 => Float32x3],
+            })],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: &module,
+            entry_point: Some("fs_surface"),
+            compilation_options: Default::default(),
+            targets: &gbuffer_targets(),
+        }),
+        primitive: wgpu::PrimitiveState { cull_mode: None, ..Default::default() },
+        // Drawn a few centimetres over the terrain's drape of the same surface; the bias keeps it
+        // in front at range, where centimetres are below the depth precision.
+        depth_stencil: Some(wgpu::DepthStencilState {
+            bias: wgpu::DepthBiasState { constant: 8, slope_scale: 1.5, clamp: 0.0 },
+            ..depth_state()
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    });
+    let light = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("airport lights"),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module: &module,
+            entry_point: Some("vs_light"),
+            compilation_options: Default::default(),
+            buffers: &[Some(wgpu::VertexBufferLayout {
+                array_stride: size_of::<LightInstance>() as u64,
+                step_mode: wgpu::VertexStepMode::Instance,
+                attributes: &wgpu::vertex_attr_array![
+                    0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32, 4 => Float32
+                ],
+            })],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: &module,
+            entry_point: Some("fs_light"),
+            compilation_options: Default::default(),
+            targets: &[Some(transparent_target())],
+        }),
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: Some(transparent_depth_state()),
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    });
+    Pipelines { surface, light }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Shader hot reload looks for the shader where it was embedded from.
+    #[test]
+    fn hot_reload_finds_the_shader_it_was_built_from() {
+        assert_eq!(std::fs::read_to_string(AIRPORT_WGSL.path).unwrap(), AIRPORT_WGSL.text);
+    }
 
     /// The flash runs from the farthest flasher to the threshold twice a second, at any frame
     /// rate.
@@ -511,7 +531,7 @@ mod tests {
     /// The shader is given the profile constant the Rust side uses, and has no copy of its own.
     #[test]
     fn the_shader_takes_its_sprite_profile_from_rust() {
-        let source = shader_source();
+        let source = vfs_render::embedded(&shader_sources());
         assert_eq!(source.matches("const SPRITE_PROFILE").count(), 1);
         assert!(source.contains(&format!("const SPRITE_PROFILE: f32 = {SPRITE_PROFILE:?};")));
     }

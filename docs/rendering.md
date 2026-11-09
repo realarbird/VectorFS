@@ -65,6 +65,18 @@ A pass that casts a sun shadow also implements `draw_shadow(pass, target)`.
 - The resolve dims only the direct sun, by the darker of the two maps. Each map gets a 3×3 filtered compare after a 1.5-texel normal offset. The far cascade fades out over its last tenth. Sky light is untouched.
 - Slopes facing away from the sun are already dark, so the cascades show most where a ridge shades sunlit ground: a valley floor under a low sun seen from up-sun, or a lit slope across from a higher one.
 
+Build pipelines from WGSL through `vfs_render::Hot` so they hot reload: name each file with `vfs_render::shader!`, list the pieces in order (`VIEW_WGSL` first, text written from Rust as `Source::Text`), and give a closure that builds every pipeline of the module from the joined text. Then implement `GeometryPass::reload` to refresh it.
+
+### Shader hot reload
+
+`vectorfs --hot-shaders` looks at the WGSL files every quarter second and rebuilds each pipeline whose files changed (`Renderer::reload`). It reads them where the build embedded them from, so it works only from a source checkout.
+
+- A file that fails to build leaves its pipeline as it was. The error goes to the log and the developer overlay, with which lines of the joined shader each file holds, since the error numbers lines in the join.
+- The first look rebuilds only what differs from what was embedded.
+- When the atmosphere tables' shader changes, the two tables built once (transmittance and multiple scattering) are built again.
+- Shaders written inline in Rust (the UI composite, the avionics atlas) are not reloaded.
+- Without the flag nothing is read, and every pipeline is built from the embedded text as before.
+
 `ReferenceGround` (`ground.rs`) is the smallest complete example: the WGS84 ellipsoid tessellated around the eye. Streamed terrain replaces it in the window. The bench and smoke test keep it, because they must not depend on the network.
 
 ## Terrain

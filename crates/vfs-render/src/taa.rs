@@ -10,9 +10,10 @@ use glam::Vec2;
 use crate::atmosphere::{bind_group, linear_sampler, texture_entry, uniform_entry};
 use crate::frame::{Targets, VIEW_WGSL};
 use crate::gpu::Gpu;
-use crate::renderer::{HDR_FORMAT, draw_fullscreen, fullscreen_pipeline};
+use crate::hot::{Hot, Reloads, Shader};
+use crate::renderer::{HDR_FORMAT, draw_fullscreen, fullscreen_hot};
 
-const TAA: &str = include_str!("shaders/taa.wgsl");
+const TAA: Shader = crate::shader!("shaders/taa.wgsl");
 /// The current frame's share of each result: about eight frames of history.
 const ALPHA: f32 = 0.1;
 /// A camera that moves farther than this between frames starts the history again.
@@ -52,7 +53,7 @@ pub(crate) struct Temporal {
     uniform: wgpu::Buffer,
     layout: wgpu::BindGroupLayout,
     groups: [wgpu::BindGroup; 2],
-    pipeline: wgpu::RenderPipeline,
+    pipeline: Hot<wgpu::RenderPipeline>,
     sampler: wgpu::Sampler,
 }
 
@@ -95,7 +96,7 @@ impl Temporal {
                 },
             ],
         });
-        let pipeline = fullscreen_pipeline(gpu, "taa", &[VIEW_WGSL, TAA].concat(), &[&layout], HDR_FORMAT);
+        let pipeline = fullscreen_hot(gpu, "taa", vec![VIEW_WGSL.into(), TAA.into()], &[&layout], HDR_FORMAT);
         let uniform = gpu.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("taa"),
             size: size_of::<Uniform>() as u64,
@@ -117,6 +118,10 @@ impl Temporal {
             pipeline,
             sampler,
         }
+    }
+
+    pub fn reload(&mut self, gpu: &Gpu, reloads: &mut Reloads) {
+        self.pipeline.refresh(gpu, reloads);
     }
 
     /// New targets: new histories, and no history to blend.

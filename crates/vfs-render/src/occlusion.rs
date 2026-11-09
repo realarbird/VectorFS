@@ -5,13 +5,14 @@
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 
-use crate::atmosphere::{bind_group, pipeline_layout, texture_entry, uniform_entry};
+use crate::atmosphere::{bind_group, texture_entry, uniform_entry};
 use crate::frame::{Targets, VIEW_WGSL};
 use crate::gpu::Gpu;
-use crate::renderer::draw_fullscreen;
+use crate::hot::{Hot, Reloads, Shader};
+use crate::renderer::{draw_fullscreen, fullscreen_hot};
 
-const OCCLUSION_WGSL: &str = include_str!("shaders/occlusion.wgsl");
-const BLUR_WGSL: &str = include_str!("shaders/occlusion_blur.wgsl");
+const OCCLUSION_WGSL: Shader = crate::shader!("shaders/occlusion.wgsl");
+const BLUR_WGSL: Shader = crate::shader!("shaders/occlusion_blur.wgsl");
 /// One slice can see more than its share, so the raw pass keeps values above one for the blur.
 const RAW_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R16Float;
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
@@ -45,8 +46,8 @@ pub(crate) struct AmbientOcclusion {
     near: wgpu::Buffer,
     layout: wgpu::BindGroupLayout,
     blur_layout: wgpu::BindGroupLayout,
-    pipeline: wgpu::RenderPipeline,
-    blur_pipeline: wgpu::RenderPipeline,
+    pipeline: Hot<wgpu::RenderPipeline>,
+    blur_pipeline: Hot<wgpu::RenderPipeline>,
     raw: wgpu::TextureView,
     /// Sky visibility per pixel, one where nothing occludes; the resolve reads it.
     pub resolved: wgpu::TextureView,
@@ -65,41 +66,6 @@ fn depth_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
         },
         count: None,
     }
-}
-
-fn fullscreen(
-    gpu: &Gpu,
-    label: &str,
-    source: &str,
-    layout: &wgpu::BindGroupLayout,
-    format: wgpu::TextureFormat,
-) -> wgpu::RenderPipeline {
-    let module = gpu.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some(label),
-        source: wgpu::ShaderSource::Wgsl(source.into()),
-    });
-    let layout = pipeline_layout(gpu, label, &[layout]);
-    gpu.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some(label),
-        layout: Some(&layout),
-        vertex: wgpu::VertexState {
-            module: &module,
-            entry_point: Some("vs_main"),
-            compilation_options: Default::default(),
-            buffers: &[],
-        },
-        fragment: Some(wgpu::FragmentState {
-            module: &module,
-            entry_point: Some("fs_main"),
-            compilation_options: Default::default(),
-            targets: &[Some(format.into())],
-        }),
-        primitive: wgpu::PrimitiveState::default(),
-        depth_stencil: None,
-        multisample: wgpu::MultisampleState::default(),
-        multiview_mask: None,
-        cache: None,
-    })
 }
 
 fn target(gpu: &Gpu, targets: &Targets, label: &str, format: wgpu::TextureFormat) -> wgpu::TextureView {
@@ -146,9 +112,10 @@ impl AmbientOcclusion {
             label: Some("occlusion blur"),
             entries: &[texture_entry(0, fragment), depth_entry(1), uniform_entry(2, fragment)],
         });
-        let pipeline =
-            fullscreen(gpu, "occlusion", &[VIEW_WGSL, OCCLUSION_WGSL].concat(), &layout, RAW_FORMAT);
-        let blur_pipeline = fullscreen(gpu, "occlusion blur", BLUR_WGSL, &blur_layout, FORMAT);
+        let sources = vec![VIEW_WGSL.into(), OCCLUSION_WGSL.into()];
+        let pipeline = fullscreen_hot(gpu, "occlusion", sources, &[&layout], RAW_FORMAT);
+        let blur_pipeline =
+            fullscreen_hot(gpu, "occlusion blur", vec![BLUR_WGSL.into()], &[&blur_layout], FORMAT);
         let raw = target(gpu, targets, "occlusion raw", RAW_FORMAT);
         let resolved = target(gpu, targets, "occlusion", FORMAT);
         let (group, blur_group) = groups(gpu, &layout, &blur_layout, targets, view, &uniform, &near, &raw);
@@ -165,6 +132,11 @@ impl AmbientOcclusion {
             group,
             blur_group,
         }
+    }
+
+    pub fn reload(&mut self, gpu: &Gpu, reloads: &mut Reloads) {
+        self.pipeline.refresh(gpu, reloads);
+        self.blur_pipeline.refresh(gpu, reloads);
     }
 
     pub fn resize(&mut self, gpu: &Gpu, targets: &Targets, view: &wgpu::Buffer) {

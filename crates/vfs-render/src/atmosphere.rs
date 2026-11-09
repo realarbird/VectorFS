@@ -4,16 +4,28 @@
 
 use crate::frame::VIEW_WGSL;
 use crate::gpu::Gpu;
+use crate::hot::{Hot, Reloads, Shader};
 
-const ATMOSPHERE: &str = include_str!("shaders/atmosphere.wgsl");
-const LUTS: &str = include_str!("shaders/atmosphere_luts.wgsl");
-const AERIAL: &str = include_str!("shaders/aerial.wgsl");
+pub(crate) const ATMOSPHERE: Shader = crate::shader!("shaders/atmosphere.wgsl");
+const LUTS: Shader = crate::shader!("shaders/atmosphere_luts.wgsl");
+const AERIAL: Shader = crate::shader!("shaders/aerial.wgsl");
 
 pub const LUT_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const TRANSMITTANCE_SIZE: (u32, u32) = (256, 64);
 const MULTISCATTERING_SIZE: (u32, u32) = (32, 32);
 const SKY_VIEW_SIZE: (u32, u32) = (192, 108);
 const AERIAL_SIZE: u32 = 32;
+
+struct LutPipelines {
+    transmittance: wgpu::ComputePipeline,
+    multiscattering: wgpu::ComputePipeline,
+    sky_view: wgpu::ComputePipeline,
+}
+
+struct ViewPipelines {
+    aerial: wgpu::ComputePipeline,
+    irradiance: wgpu::ComputePipeline,
+}
 
 pub struct Atmosphere {
     pub transmittance: wgpu::TextureView,
@@ -22,13 +34,14 @@ pub struct Atmosphere {
     /// Two vec4s: the sky's irradiance on a level surface at the eye, then the sunlight reaching
     /// the eye. Shaders that need only the first bind it as one vec4.
     pub irradiance: wgpu::Buffer,
+    /// Inputs and output of the tables built once: transmittance, then multiple scattering.
+    tables: [(wgpu::BindGroup, wgpu::BindGroup); 2],
     sky_view_inputs: wgpu::BindGroup,
     sky_view_output: wgpu::BindGroup,
-    sky_view_pipeline: wgpu::ComputePipeline,
+    luts: Hot<LutPipelines>,
     view_inputs: wgpu::BindGroup,
     view_outputs: wgpu::BindGroup,
-    aerial_pipeline: wgpu::ComputePipeline,
-    irradiance_pipeline: wgpu::ComputePipeline,
+    view_pipelines: Hot<ViewPipelines>,
 }
 
 impl Atmosphere {
@@ -36,10 +49,6 @@ impl Atmosphere {
     pub fn new(gpu: &Gpu, view: &wgpu::Buffer) -> Self {
         let device = &gpu.device;
         let compute = wgpu::ShaderStages::COMPUTE;
-        let lut_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("atmosphere luts"),
-            source: wgpu::ShaderSource::Wgsl([ATMOSPHERE, VIEW_WGSL, LUTS].concat().into()),
-        });
         let inputs_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("atmosphere inputs"),
             entries: &[
@@ -54,7 +63,18 @@ impl Atmosphere {
             entries: &[storage_texture_entry(0, wgpu::TextureViewDimension::D2)],
         });
         let lut_layout = pipeline_layout(gpu, "atmosphere", &[&inputs_layout, &output_layout]);
-        let lut_pipeline = |entry: &str| compute_pipeline(gpu, entry, &lut_layout, &lut_module);
+        let sources = vec![ATMOSPHERE.into(), VIEW_WGSL.into(), LUTS.into()];
+        let luts = Hot::new(gpu, "atmosphere luts", sources, move |gpu, source| {
+            let module = gpu.device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("atmosphere luts"),
+                source: wgpu::ShaderSource::Wgsl(source.into()),
+            });
+            LutPipelines {
+                transmittance: compute_pipeline(gpu, "transmittance", &lut_layout, &module),
+                multiscattering: compute_pipeline(gpu, "multiscattering", &lut_layout, &module),
+                sky_view: compute_pipeline(gpu, "sky_view", &lut_layout, &module),
+            }
+        });
 
         let transmittance = texture(gpu, "transmittance", TRANSMITTANCE_SIZE, 1);
         let multiscattering = texture(gpu, "multiscattering", MULTISCATTERING_SIZE, 1);
@@ -87,28 +107,12 @@ impl Atmosphere {
         };
 
         // A LUT cannot be read while it is being written, so earlier passes read placeholders.
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
         let empty_2d = view_2d(&empty);
-        dispatch(
-            &mut encoder,
-            &lut_pipeline("transmittance"),
-            &[&inputs(&empty_2d, &empty_2d), &output(&view_2d(&transmittance))],
-            (TRANSMITTANCE_SIZE.0, TRANSMITTANCE_SIZE.1, 1),
-            (8, 8, 1),
-        );
-        dispatch(
-            &mut encoder,
-            &lut_pipeline("multiscattering"),
-            &[&inputs(&view_2d(&transmittance), &empty_2d), &output(&view_2d(&multiscattering))],
-            (MULTISCATTERING_SIZE.0, MULTISCATTERING_SIZE.1, 1),
-            (8, 8, 1),
-        );
-        gpu.queue.submit([encoder.finish()]);
+        let tables = [
+            (inputs(&empty_2d, &empty_2d), output(&view_2d(&transmittance))),
+            (inputs(&view_2d(&transmittance), &empty_2d), output(&view_2d(&multiscattering))),
+        ];
 
-        let aerial_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("aerial perspective"),
-            source: wgpu::ShaderSource::Wgsl([ATMOSPHERE, VIEW_WGSL, AERIAL].concat().into()),
-        });
         let view_inputs_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("view atmosphere inputs"),
             entries: &[
@@ -138,6 +142,17 @@ impl Atmosphere {
         });
         let view_layout =
             pipeline_layout(gpu, "view atmosphere", &[&view_inputs_layout, &view_outputs_layout]);
+        let sources = vec![ATMOSPHERE.into(), VIEW_WGSL.into(), AERIAL.into()];
+        let view_pipelines = Hot::new(gpu, "aerial perspective", sources, move |gpu, source| {
+            let module = gpu.device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("aerial perspective"),
+                source: wgpu::ShaderSource::Wgsl(source.into()),
+            });
+            ViewPipelines {
+                aerial: compute_pipeline(gpu, "aerial", &view_layout, &module),
+                irradiance: compute_pipeline(gpu, "irradiance", &view_layout, &module),
+            }
+        });
         let sky_view_2d = view_2d(&sky_view);
         let aerial_3d = aerial.create_view(&wgpu::TextureViewDescriptor {
             dimension: Some(wgpu::TextureViewDimension::D3),
@@ -161,19 +176,50 @@ impl Atmosphere {
             &[wgpu::BindingResource::TextureView(&aerial_3d), irradiance.as_entire_binding()],
         );
 
-        Self {
+        let atmosphere = Self {
+            tables,
             sky_view_inputs: inputs(&view_2d(&transmittance), &view_2d(&multiscattering)),
             sky_view_output: output(&sky_view_2d),
-            sky_view_pipeline: lut_pipeline("sky_view"),
+            luts,
             view_inputs,
             view_outputs,
-            aerial_pipeline: compute_pipeline(gpu, "aerial", &view_layout, &aerial_module),
-            irradiance_pipeline: compute_pipeline(gpu, "irradiance", &view_layout, &aerial_module),
+            view_pipelines,
             transmittance: view_2d(&transmittance),
             sky_view: sky_view_2d,
             aerial: aerial_3d,
             irradiance,
+        };
+        atmosphere.build_tables(gpu);
+        atmosphere
+    }
+
+    /// Transmittance, then multiple scattering from it.
+    fn build_tables(&self, gpu: &Gpu) {
+        let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        let [(inputs, output), (scattering_inputs, scattering_output)] = &self.tables;
+        dispatch(
+            &mut encoder,
+            &self.luts.transmittance,
+            &[inputs, output],
+            (TRANSMITTANCE_SIZE.0, TRANSMITTANCE_SIZE.1, 1),
+            (8, 8, 1),
+        );
+        dispatch(
+            &mut encoder,
+            &self.luts.multiscattering,
+            &[scattering_inputs, scattering_output],
+            (MULTISCATTERING_SIZE.0, MULTISCATTERING_SIZE.1, 1),
+            (8, 8, 1),
+        );
+        gpu.queue.submit([encoder.finish()]);
+    }
+
+    /// Refreshes the table pipelines, building the fixed tables again if theirs changed.
+    pub fn reload(&mut self, gpu: &Gpu, reloads: &mut Reloads) {
+        if self.luts.refresh(gpu, reloads) {
+            self.build_tables(gpu);
         }
+        self.view_pipelines.refresh(gpu, reloads);
     }
 
     /// Rebuilds the sky view, aerial perspective and sky irradiance from the view uniform as written
@@ -182,14 +228,15 @@ impl Atmosphere {
     pub fn update(&self, encoder: &mut wgpu::CommandEncoder) {
         dispatch(
             encoder,
-            &self.sky_view_pipeline,
+            &self.luts.sky_view,
             &[&self.sky_view_inputs, &self.sky_view_output],
             (SKY_VIEW_SIZE.0, SKY_VIEW_SIZE.1, 1),
             (8, 8, 1),
         );
         let groups = [&self.view_inputs, &self.view_outputs];
-        dispatch(encoder, &self.aerial_pipeline, &groups, (AERIAL_SIZE, AERIAL_SIZE, AERIAL_SIZE), (4, 4, 4));
-        dispatch(encoder, &self.irradiance_pipeline, &groups, (1, 1, 1), (1, 1, 1));
+        let pipelines = &self.view_pipelines;
+        dispatch(encoder, &pipelines.aerial, &groups, (AERIAL_SIZE, AERIAL_SIZE, AERIAL_SIZE), (4, 4, 4));
+        dispatch(encoder, &pipelines.irradiance, &groups, (1, 1, 1), (1, 1, 1));
     }
 }
 

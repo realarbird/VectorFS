@@ -78,6 +78,11 @@ impl Capture {
         &self.gpu
     }
 
+    /// [`Renderer::reload`] on this capture's device.
+    pub fn reload(&mut self) -> crate::Reloads {
+        self.renderer.reload(&self.gpu)
+    }
+
     pub fn renderer_mut(&mut self) -> &mut Renderer {
         &mut self.renderer
     }

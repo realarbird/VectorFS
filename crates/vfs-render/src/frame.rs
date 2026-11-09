@@ -9,6 +9,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Mat4, Vec3};
 
 use crate::gpu::Gpu;
+use crate::hot::{Reloads, Shader};
 
 /// rgb: base colour (sRGB encoded), a: ambient occlusion.
 pub const GBUFFER_ALBEDO: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
@@ -28,10 +29,10 @@ pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 pub const DEPTH_COMPARE: wgpu::CompareFunction = wgpu::CompareFunction::Greater;
 
 /// WGSL declaration of the shared view uniform. Prepend it to any shader that binds the view.
-pub const VIEW_WGSL: &str = include_str!("shaders/view.wgsl");
+pub const VIEW_WGSL: Shader = crate::shader!("shaders/view.wgsl");
 /// WGSL declaration of the forward light at group 3, for transparent surfaces. Prepend it after
 /// [`VIEW_WGSL`].
-pub const FORWARD_WGSL: &str = include_str!("shaders/forward.wgsl");
+pub const FORWARD_WGSL: Shader = crate::shader!("shaders/forward.wgsl");
 
 /// Layout of the forward light bind group, group 3 of every transparent pipeline. Identical
 /// layouts are interchangeable, so a pass can make its own.
@@ -151,6 +152,9 @@ pub trait GeometryPass {
     /// [`forward_layout`]); use [`transparent_target`] and [`transparent_depth_state`]. Output is
     /// premultiplied: radiance the surface adds, and how much of what's behind it it hides.
     fn draw_transparent(&self, _pass: &mut wgpu::RenderPass<'_>) {}
+    /// Refreshes every [`crate::Hot`] pipeline the pass has, for shader hot reload. Passes without
+    /// any leave the default.
+    fn reload(&mut self, _gpu: &Gpu, _reloads: &mut Reloads) {}
 }
 
 /// A display-space layer drawn after tone mapping, such as the UI. `target` is the sRGB output the
