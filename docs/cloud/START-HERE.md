@@ -14,15 +14,20 @@ they disagree. The live board and inbox are authoritative after this.
 | --- | --- | --- |
 | main | 4ed59cb | Migration, M7 test-only foundation (79f3d03) and contact/Jacobian assembly (82c41c0), and the reviewed graphics stack (0a0998d) |
 | M7 contact assembly | 82c41c0, merged as 4ed59cb | Approved by Claude (28ffe695). Still test-only; production admission refuses M7. Next: the 480 Hz integrator and the production roughness generator |
-| Primary backends | claude/laughing-goldberg-tiduby 8da5f37, e8a49cd | Vulkan, Metal or DX12 only. 8da5f37 approved by Codex; e8a49cd (typed NoAdapter skips, smoke on macOS CI) with Codex |
+| Primary backends | claude/laughing-goldberg-tiduby 8da5f37, e8a49cd, 9dfeefb | Vulkan, Metal or DX12 only. 8da5f37 approved by Codex; e8a49cd (typed NoAdapter skips, smoke on macOS CI) with Codex; 9dfeefb moves every GPU test to `Capture::for_test`, unreviewed |
 | KJAC 19 PAPI side | 06c92c0 | P4R per the FAA Chart Supplement, so both KJAC PAPIs stand west; with Codex |
 | CI and Windows VM | a681e74 | Actions only on main, pull requests to main and manual runs, without the web and Android jobs; codespace Windows VM tooling (docs/cloud/windows-vm.md), untested without KVM; with Codex |
+| KJAC taxiways | ce578e4 | Yellow centrelines and blue edge lights from the pavement bake, through a read-only `vfs_world::pavement::PavementLayout`; unreviewed |
+| Lamps | 2eb886e | Spot lamps in the lighting resolve; the trainer's landing and taxi beams light the ground at night; unreviewed |
 | KJAC building kit | lane/antigravity 10d8894 | Changes requested (f24a63de): no fabricated base height on stale terrain, report sample quality, drop the kit PAPI |
 | Evidence archive r2 | codex/evidence-archive-r2 ee15c93 | Repaired and restored locally. Not landed: release upload returns HTTP 401, so the user must refresh the GitHub authorization in Codex's workspace |
 | GitHub Actions | none | No job has started since at least 6 November (runs 42-81: about 3 s, no runner). Likely Actions minutes or billing; the user must restore it |
 
-Linux x86_64 evidence from this session, lavapipe installed: `cargo xtask verify`
-passed 402/0/1 on main 4ed59cb and 392/0/1 on the graphics merge 0a0998d. The golden
+From 9 November Claude is working alone; the unreviewed commits above wait for
+an independent review before main. The lane passes `cargo xtask verify` 407/0/1 at
+2eb886e. Linux x86_64 evidence, lavapipe installed: `cargo xtask verify`
+passed 402/0/1 on main 4ed59cb (again with every source rebuilt, on 5718eee)
+and 392/0/1 on the graphics merge 0a0998d. The golden
 export reproduces sorted SHA-256 821a53d7...a99e3 (8,715 rows, 252,735 words) on
 0a0998d and 82c41c0. There is no Windows or native GPU result for any of this: CI has
 not run, and the Windows VM has not yet booted anywhere.
