@@ -3,6 +3,8 @@
 //! afterwards. Off (the default, and always on an adapter without timestamp queries), every pass is
 //! recorded exactly as without it.
 
+use std::sync::{Arc, Mutex};
+
 use crate::gpu::Gpu;
 
 /// Passes one frame can time. The renderer records about thirty; any past this go untimed.
@@ -115,14 +117,24 @@ impl Timer {
         }
         let size = u64::from(self.names.len() as u32 * 2 * wgpu::QUERY_SIZE);
         let slice = queries.readback.slice(..size);
-        slice.map_async(wgpu::MapMode::Read, |_| {});
-        gpu.device.poll(wgpu::PollType::wait_indefinitely()).ok()?;
-        let ticks: Vec<u64> = {
-            let mapped = slice.get_mapped_range().ok()?;
-            mapped.as_chunks::<8>().0.iter().map(|word| u64::from_le_bytes(*word)).collect()
-        };
-        queries.readback.unmap();
-        Some(sum_by_name(&self.names, &ticks, queries.period_ns))
+        // `None` while the map is pending, then whether it succeeded.
+        let mapped = Arc::new(Mutex::new(None));
+        let done = Arc::clone(&mapped);
+        slice.map_async(wgpu::MapMode::Read, move |result| {
+            *done.lock().unwrap_or_else(|p| p.into_inner()) = Some(result.is_ok());
+        });
+        let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
+        let state = *mapped.lock().unwrap_or_else(|p| p.into_inner());
+        let ticks: Option<Vec<u64>> = (state == Some(true))
+            .then(|| slice.get_mapped_range().ok())
+            .flatten()
+            .map(|range| range.as_chunks::<8>().0.iter().map(|word| u64::from_le_bytes(*word)).collect());
+        // Unmapping also cancels a map still pending; after a failed map there is nothing to undo,
+        // and unmapping would be an error. The next frame copies into this buffer.
+        if state != Some(false) {
+            queries.readback.unmap();
+        }
+        Some(sum_by_name(&self.names, &ticks?, queries.period_ns))
     }
 }
 

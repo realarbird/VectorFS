@@ -215,11 +215,19 @@ impl Imagery {
     }
 
     /// Queues tiles the fetcher finished, once each. A tile resident or already queued is dropped:
-    /// it was asked for again before its first copy arrived or uploaded.
+    /// it was asked for again before its first copy arrived or uploaded. A copy that decoded takes
+    /// the place of a queued failure, which would otherwise send the tile into backoff.
     fn receive(&mut self, results: Vec<(TileKey, Result<Decoded, WorldError>)>) {
         for (key, result) in results {
-            if !self.textures.contains_key(&key) && self.queued.insert(key) {
+            if self.textures.contains_key(&key) {
+                continue;
+            }
+            if self.queued.insert(key) {
                 self.arrived.push((key, result));
+            } else if result.is_ok()
+                && let Some(queued) = self.arrived.iter_mut().find(|(k, r)| *k == key && r.is_err())
+            {
+                queued.1 = result;
             }
         }
     }
@@ -338,5 +346,13 @@ mod tests {
         // And one arriving once it is resident.
         imagery.receive(vec![(key, tile())]);
         assert_eq!(imagery.uploading(), 0);
+
+        // A copy that decoded replaces a queued failure, so the tile uploads instead of backing off.
+        let third = TileKey::new(MAX_ZOOM, 49_002, 95_000).unwrap();
+        imagery.receive(vec![(third, Err(WorldError::Tile("timed out")))]);
+        imagery.receive(vec![(third, tile()), (third, Err(WorldError::Tile("timed out")))]);
+        assert_eq!(imagery.uploading(), 1);
+        imagery.pump(gpu, 2);
+        assert!(imagery.group(third).is_some());
     }
 }
