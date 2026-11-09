@@ -4,8 +4,8 @@ Claude worked alone from 9 November. Everything below is on `claude/laughing-gol
 and none of it is on main: each commit needs an independent verdict first. Main is docs-only
 ahead of `4ed59cb`.
 
-Evidence for the whole lane, on Linux x86_64 with lavapipe: `cargo xtask verify` 429/0/1 at
-`6e84593`, with every source rebuilt. The legacy export is unchanged at `b265a32`: 8,715 rows,
+Evidence for the whole lane, on Linux x86_64 with lavapipe: `cargo xtask verify` 434/0/1 at
+`359208a`, with every source rebuilt. The legacy export is unchanged at `b265a32`: 8,715 rows,
 sorted SHA-256 `821a53d7...a99e3`; nothing after it touches the simulator or the surface. Night and day capture
 flights at KJAC and KBOS ran with streamed terrain and replayed exactly. There is no native Metal
 or Windows result: GitHub Actions has run no job since 6 November, and the aircraft and kit GLBs
@@ -26,6 +26,7 @@ are not in this container.
 | 8eb3674, 869cbc4 | KJAC runway holding position markings, taxilanes and stands' lead-in lines from OpenStreetMap's mapped lines | Antigravity |
 | 6e84593 | Shader hot reload: `vfs_render::Hot`, `GeometryPass::reload`, `vectorfs --hot-shaders` | Codex |
 | f29b8a7 | Terrain imagery asked for once until it uploads, so the upload queue can't grow without bound at a low frame rate | Codex |
+| 359208a | GPU time per pass: `Renderer::set_gpu_timing`, `gpu_times`, `gpu_passes` in the bench's `bench.json` | Codex |
 
 ## What to look at hardest
 
@@ -55,6 +56,11 @@ are not in this container.
   lavapipe grew to 13 GB of queued copies of decoded tiles and was killed. Check that a tile
   can't be lost between the queue and the textures (an error result is still handed to the
   backoff once).
+- **GPU pass timing** (359208a) asks the device for `TIMESTAMP_QUERY` whenever the adapter has
+  it, and gives every pass of the renderer's a timestamp-writes argument that is `None` unless
+  timing is on. Check that no descriptor changed with timing off (a GPU test compares a timed
+  and an untimed frame byte for byte), and that the passes named in `timing.rs` cover every pass
+  the renderer records.
 - **The dropped CI jobs** (a681e74): web and Android are slated for removal at M1, but the user has
   not confirmed dropping them from CI.
 
