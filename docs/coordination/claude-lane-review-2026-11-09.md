@@ -4,8 +4,8 @@ Claude worked alone from 9 November. Everything below is on `claude/laughing-gol
 and none of it is on main: each commit needs an independent verdict first. Main is docs-only
 ahead of `4ed59cb`.
 
-Evidence for the whole lane, on Linux x86_64 with lavapipe: `cargo xtask verify` 434/0/1 at
-`359208a`, with every source rebuilt. The legacy export is unchanged at `b265a32`: 8,715 rows,
+Evidence for the whole lane, on Linux x86_64 with lavapipe: `cargo xtask verify` 437/0/1 at
+`caf2e35`, with every source rebuilt. The legacy export is unchanged at `b265a32`: 8,715 rows,
 sorted SHA-256 `821a53d7...a99e3`; nothing after it touches the simulator or the surface. Night and day capture
 flights at KJAC and KBOS ran with streamed terrain and replayed exactly. There is no native Metal
 or Windows result: GitHub Actions has run no job since 6 November, and the aircraft and kit GLBs
@@ -29,6 +29,7 @@ are not in this container.
 | 359208a | GPU time per pass: `Renderer::set_gpu_timing`, `gpu_times`, `gpu_passes` in the bench's `bench.json` | Codex |
 | 4b81c15 | The bench lets terrain settle (world streaming, nothing pending) before timing, and records it in `bench.json` | Codex |
 | 494a4bd | Fixes from a self-review: a decoded imagery copy replaces a queued failure; the timing readback never unmaps after a failed map | Codex |
+| bc074e8, caf2e35 | Temporal upscaling: `Renderer::set_render_scale`, `taau.wgsl`, `FrameView::output`, the terrain's mip bias, `--render-scale`, the bench's two-thirds run | Codex |
 
 ## What to look at hardest
 
@@ -63,6 +64,13 @@ are not in this container.
   timing is on. Check that no descriptor changed with timing off (a GPU test compares a timed
   and an untimed frame byte for byte), and that the passes named in `timing.rs` cover every pass
   the renderer records.
+- **Temporal upscaling** (bc074e8) touches every frame: the renderer now tracks an output size
+  apart from its targets, the view uniform gained a trailing `detail` field, `FrameView` gained
+  `output`, TAA's shader was split into `taa_common.wgsl` and `taa.wgsl`, and `Post::resize` no
+  longer skips an unchanged size. At a scale of 1, renderer captures with the temporal pass on and
+  off matched those from before byte for byte (six frames each); terrain was not part of that
+  comparison, but its shader takes the old path unless the bias is non-zero. Check the upscaler's
+  jitter sign (`shift` in `taau.wgsl`) against the projection's, and the history weight in alpha.
 - **The dropped CI jobs** (a681e74): web and Android are slated for removal at M1, but the user has
   not confirmed dropping them from CI.
 
