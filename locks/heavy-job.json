@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-09T14:10:58+00:00",
-  "reason": "bench run with GPU pass times after the imagery queue fix",
+  "expires_at": "2026-11-09T15:22:06+00:00",
+  "reason": "full verify of 359208a with every source rebuilt",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "f48aa40b0cc040eb957e43025a12c61d",
-  "updated_at": "2026-11-09T14:10:58+00:00"
+  "state": "held",
+  "token": "c302065f57b942dcbc70d8a47ea0f552",
+  "updated_at": "2026-11-09T14:12:06+00:00"
 }
