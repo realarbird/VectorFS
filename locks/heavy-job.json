@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-09T12:54:54+00:00",
-  "reason": "cargo xtask verify for shader hot reload on claude/laughing-goldberg-tiduby",
+  "expires_at": "2026-11-09T13:59:38+00:00",
+  "reason": "bench run with GPU pass times (timing worktree)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "432152e813564fb0919978333530344a",
-  "updated_at": "2026-11-09T12:54:54+00:00"
+  "state": "held",
+  "token": "e87773ae038e481faa62731776f7857e",
+  "updated_at": "2026-11-09T12:59:38+00:00"
 }
