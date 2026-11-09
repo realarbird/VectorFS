@@ -34,6 +34,7 @@ Measured 2026-11-06 on the Apple M4 (Metal), with a release build and the machin
 - The view is the chase camera held on the KJAC final at 1600×900.
 - The weather is the default's scattered layer (coverage 0.18).
 - Each frame's CPU encoding and GPU work are timed in series and waited for: serialized offscreen renderer wall time. The window overlaps the two and also presents, composites and simulates, none of which is timed here, so these are not the window's frame times.
+- Since 9 November the bench first renders the held view with the world streaming until nothing is pending for three frames in a row (at most 180 s), so the timed frames neither build terrain nor upload imagery, and records whether it settled under `terrain` in `bench.json`. The figures below predate that: building and uploads still under way, up to 6 ms of mesh building a frame, may be in them.
 
 | Configuration | Mean | p50 | p95 | p99 |
 | --- | ---: | ---: | ---: | ---: |
@@ -50,27 +51,27 @@ So the cloud layer costs about 1.5 ms and temporal anti-aliasing about 0.8 ms; t
 
 `bench.json` also carries `gpu_passes`: each pass's GPU time with everything on, from timestamp queries at its start and end (see `docs/rendering.md`). It has not yet been run on the M4 or any hardware GPU, so there are no per-pass budgets yet.
 
-The only run so far is on lavapipe (llvmpipe, Linux x86_64 cloud container, four cores, dev build at opt-level 1), 9 November, same view and size, after a 30-second KJAC flight with streamed terrain that replayed exactly. llvmpipe rasterizes on the CPU, so these show the shape of the pipeline, not what a GPU would spend.
+The only runs so far are on lavapipe (llvmpipe, Linux x86_64 cloud container, four cores, dev build at opt-level 1), 9 November, same view and size, after a 30-second KJAC flight with streamed terrain that replayed exactly. llvmpipe rasterizes on the CPU, so these show the shape of the pipeline, not what a GPU would spend. The table is the run with the terrain settled first (88 frames, 66 s).
 
 | Pass | Mean | p95 |
 | --- | ---: | ---: |
-| G-buffer | 360.5 ms | 394.9 ms |
-| Terrain shadow (three cascades) | 225.5 ms | 264.4 ms |
-| Occlusion and blur | 69.2 ms | 82.4 ms |
-| Clouds (march and composite) | 50.2 ms | 59.9 ms |
-| Temporal | 49.5 ms | 57.4 ms |
-| Lighting | 27.7 ms | 33.3 ms |
-| Bloom (all levels) | 23.0 ms | 27.5 ms |
-| Tone mapping | 17.1 ms | 20.6 ms |
-| Aerial perspective | 8.2 ms | 11.2 ms |
-| Exposure | 6.1 ms | 8.9 ms |
-| Sky view | 5.4 ms | 7.5 ms |
+| G-buffer | 360.1 ms | 399.7 ms |
+| Terrain shadow (three cascades) | 223.3 ms | 268.8 ms |
+| Occlusion and blur | 67.6 ms | 82.4 ms |
+| Clouds (march and composite) | 49.5 ms | 61.9 ms |
+| Temporal | 48.5 ms | 57.6 ms |
+| Lighting | 27.5 ms | 34.1 ms |
+| Bloom (all levels) | 22.6 ms | 27.7 ms |
+| Tone mapping | 17.2 ms | 21.2 ms |
+| Aerial perspective | 8.0 ms | 10.5 ms |
+| Exposure | 5.7 ms | 7.5 ms |
+| Sky view | 5.1 ms | 7.2 ms |
 | Aircraft shadow | 2.5 ms | 4.1 ms |
-| Transparent | 1.0 ms | 2.0 ms |
+| Transparent | 0.9 ms | 1.3 ms |
 | Sky irradiance | 0.2 ms | 0.3 ms |
-| All passes | 846.1 ms | 913.2 ms |
+| All passes | 838.6 ms | 915.3 ms |
 
-The frame's wall time in the same run was 922 ms with everything on (814 to 900 ms with one pass off), so the passes are most of it. Terrain geometry dominates here: every terrain node is drawn into the G-buffer and again into the cascades. No aircraft model was built in this container.
+The frame's wall time in the same run was 882 ms with everything on, 824 ms without clouds, 861 ms without the aircraft shadow, 814 ms without temporal anti-aliasing and 799 ms without occlusion, so the passes are most of it. Terrain geometry dominates here: every terrain node is drawn into the G-buffer and again into the cascades. An earlier run that timed without settling had the same pass times within 1 % but a 922 ms frame, the difference being mesh building still under way. No aircraft model was built in this container.
 
 ## Standard-condition flight report
 

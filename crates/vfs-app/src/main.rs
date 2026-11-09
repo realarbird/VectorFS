@@ -62,6 +62,9 @@ const SHADER_POLL: Duration = Duration::from_millis(250);
 
 /// The flight starts once the view has streamed in, or after this long with contact terrain.
 const LOADING_LIMIT: Duration = Duration::from_secs(15);
+/// The longest the bench waits for terrain under the held view to stop streaming. Meshes build
+/// within a few milliseconds a frame, so a software adapter at a frame a second needs minutes.
+const BENCH_SETTLE_LIMIT: Duration = Duration::from_secs(180);
 
 /// Whether a held flight may start: terrain under the aircraft is resident and the view has
 /// finished streaming, or loading has taken long enough.
@@ -159,12 +162,13 @@ fn main() -> Result<()> {
 /// for, so a frame's time is serialized offscreen renderer wall time: CPU encoding, GPU work and
 /// the wait, in series. The window overlaps them, and also presents, composites and simulates,
 /// which this does not time. The pass times come from timestamp queries, in frames of their own,
-/// since reading them back costs wall time.
+/// since reading them back costs wall time. `terrain` is what [`settle`] found beforehand.
 fn frame_times(
     capture: &mut vfs_render::Capture,
     inputs: &FrameInputs,
     clouds: Option<vfs_render::CloudLayer>,
     shadow: Option<vfs_render::ShadowFocus>,
+    terrain: serde_json::Value,
     dir: &std::path::Path,
 ) -> Result<()> {
     const WARM_UP: usize = 30;
@@ -207,6 +211,7 @@ fn frame_times(
         "height": height,
         "frames": FRAMES,
         "note": "Held chase view on final at the start airport; CPU encoding and GPU work in series per frame.",
+        "terrain": terrain,
         "all_on": all,
         "no_clouds": no_clouds,
         "no_shadow": no_shadow,
@@ -219,6 +224,46 @@ fn frame_times(
     });
     std::fs::write(dir.join("bench.json"), serde_json::to_string_pretty(&report)?)?;
     Ok(())
+}
+
+/// Renders the held view with the world streaming until nothing is pending for a few frames in a
+/// row, so the timed frames neither build terrain nor upload imagery; gives up after `limit`.
+/// Returns what it found, for `bench.json`.
+fn settle(
+    capture: &mut vfs_render::Capture,
+    world: &mut world::World,
+    inputs: &FrameInputs,
+    aircraft: [f64; 4],
+    limit: Duration,
+) -> Result<serde_json::Value> {
+    const QUIET_FRAMES: usize = 3;
+    let started = Instant::now();
+    let (mut frames, mut quiet) = (0_usize, 0);
+    while quiet < QUIET_FRAMES && started.elapsed() < limit {
+        world.update(Some(aircraft));
+        capture.time_frame(inputs)?;
+        frames += 1;
+        quiet = if world.settled() { quiet + 1 } else { 0 };
+    }
+    let settled = quiet >= QUIET_FRAMES;
+    let seconds = started.elapsed().as_secs_f64();
+    // Elevation tiles still wanted, and terrain nodes unbuilt plus imagery tiles wanted or queued.
+    let (elevation, terrain) = (world.elevation_pending, world.link.pending());
+    if settled {
+        println!("bench: terrain settled after {frames} frames ({seconds:.1} s)");
+    } else {
+        println!(
+            "bench: terrain still streaming after {frames} frames ({seconds:.1} s), {elevation} elevation \
+             tiles and {terrain} nodes or imagery tiles pending; their work is in the times"
+        );
+    }
+    Ok(serde_json::json!({
+        "settled": settled,
+        "settle_frames": frames,
+        "settle_s": seconds,
+        "elevation_pending": elevation,
+        "terrain_pending": terrain,
+    }))
 }
 
 /// The GPU time of each pass over `frames` frames after `warm_up`, as the renderer is set up now;
@@ -705,13 +750,11 @@ fn capture_flight(dir: &std::path::Path, start: &Start, bench: bool, time: Captu
     capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
     if bench {
         let layer = cloud_layer(&Weather::default(), world.airport.elevation, snapshot.sensors.location);
-        frame_times(
-            &mut capture,
-            &chase.inputs(&snapshot, 1.0 / 60.0),
-            layer,
-            Some(shadow_focus(&snapshot)),
-            dir,
-        )?;
+        let inputs = chase.inputs(&snapshot, 1.0 / 60.0);
+        let s = &snapshot.sensors;
+        let aircraft = [s.location.lat, s.location.lon, s.track * DEG, s.ground_speed];
+        let terrain = settle(&mut capture, &mut world, &inputs, aircraft, BENCH_SETTLE_LIMIT)?;
+        frame_times(&mut capture, &inputs, layer, Some(shadow_focus(&snapshot)), terrain, dir)?;
     }
     let view = dev::View {
         snapshot: &snapshot,
