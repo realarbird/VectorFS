@@ -97,3 +97,22 @@ fn timing_changes_nothing_in_the_frame() {
         assert!(a == b, "a timed frame differs from the same frame untimed");
     }
 }
+
+/// The window's way: frames are not waited for, and each look takes the newest that has finished.
+#[test]
+fn finished_frames_are_taken_without_waiting() {
+    let Some(mut capture) = scene() else { return };
+    if !capture.set_gpu_timing(true) {
+        eprintln!("Skipping: {} has no timestamp queries", capture.adapter());
+        return;
+    }
+    // More frames than readbacks, none read: the frames past them go untimed, without errors.
+    for _ in 0..6 {
+        capture.time_frame(&view()).unwrap();
+    }
+    let times = capture.poll_gpu_times().expect("a finished frame");
+    assert!(times.iter().any(|(name, _)| *name == "gbuffer"), "{times:?}");
+    assert!(capture.poll_gpu_times().is_none(), "nothing has finished since");
+    capture.time_frame(&view()).unwrap();
+    assert!(capture.poll_gpu_times().is_some(), "a readback was free again");
+}

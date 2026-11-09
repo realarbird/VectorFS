@@ -43,6 +43,22 @@ pub enum Request {
     },
     /// Loads a glTF aircraft model in place of the one drawn.
     LoadModel(PathBuf),
+    /// Renders the scene at this fraction of the window's size and upscales it.
+    RenderScale(f32),
+    /// Turns the GPU time of each pass on or off.
+    GpuTiming(bool),
+}
+
+/// How the renderer is drawing, for the performance readouts.
+pub struct Render<'a> {
+    pub scale: f32,
+    /// What the scene renders at, and what it is shown at.
+    pub size: (u32, u32),
+    pub output: (u32, u32),
+    /// Whether pass times are being taken, and their running averages, milliseconds, once any
+    /// frame has come back.
+    pub timing: bool,
+    pub times: &'a [(&'static str, f64)],
 }
 
 /// Everything the overlay shows, gathered by the window each frame.
@@ -63,6 +79,7 @@ pub struct View<'a> {
     pub model_missing: Option<&'a str>,
     /// How the buildings are loading, with their attribution, or `None` when none are drawn.
     pub buildings: Option<String>,
+    pub render: Render<'a>,
 }
 
 #[derive(Default)]
@@ -311,6 +328,7 @@ impl DevOverlay {
                     controls(ui, self.section("Controls"), view, mapping);
                     self.recordings(ui, view, &mut requests);
                     self.aircraft_model(ui, view, &mut requests);
+                    performance(ui, self.section("Performance"), &view.render, &mut requests);
                     engineering(ui, self.section("State vector"), view.snapshot);
                 });
             });
@@ -650,6 +668,51 @@ impl DevOverlay {
             }
         });
     }
+}
+
+/// The render scale, and the GPU time of each pass when it is being taken.
+fn performance(
+    ui: &mut egui::Ui,
+    header: egui::CollapsingHeader,
+    render: &Render,
+    requests: &mut Vec<Request>,
+) {
+    header.show(ui, |ui| {
+        let mut scale = render.scale;
+        let slider = egui::Slider::new(&mut scale, vfs_render::MIN_RENDER_SCALE..=1.0)
+            .step_by(0.05)
+            .text("render scale");
+        if ui.add(slider).changed() {
+            requests.push(Request::RenderScale(scale));
+        }
+        let ((width, height), (out_width, out_height)) = (render.size, render.output);
+        if render.size == render.output {
+            ui.label(format!("Rendering at {width} by {height}"));
+        } else {
+            ui.label(format!("Rendering at {width} by {height}, upscaled to {out_width} by {out_height}"));
+        }
+        let mut timing = render.timing;
+        if ui.checkbox(&mut timing, "GPU time per pass").changed() {
+            requests.push(Request::GpuTiming(timing));
+        }
+        if !render.timing {
+            return;
+        }
+        if render.times.is_empty() {
+            ui.label("Waiting for the first timed frame");
+            return;
+        }
+        egui::Grid::new("pass times").num_columns(2).striped(true).show(ui, |ui| {
+            for (name, ms) in render.times {
+                ui.label(*name);
+                ui.label(format!("{ms:.2} ms"));
+                ui.end_row();
+            }
+            ui.label("All passes");
+            ui.label(format!("{:.2} ms", render.times.iter().map(|(_, ms)| ms).sum::<f64>()));
+            ui.end_row();
+        });
+    });
 }
 
 /// A row of the grid showing a stored value in display units: `scale` stored units per display

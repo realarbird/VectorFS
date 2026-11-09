@@ -98,8 +98,13 @@ impl Capture {
     }
 
     /// [`Renderer::gpu_times`] on this capture's device: the last frame's GPU milliseconds per pass.
-    pub fn gpu_times(&self) -> Option<Vec<(&'static str, f64)>> {
+    pub fn gpu_times(&mut self) -> Option<Vec<(&'static str, f64)>> {
         self.renderer.gpu_times(&self.gpu)
+    }
+
+    /// [`Renderer::poll_gpu_times`] on this capture's device.
+    pub fn poll_gpu_times(&mut self) -> Option<Vec<(&'static str, f64)>> {
+        self.renderer.poll_gpu_times(&self.gpu)
     }
 
     pub fn adapter(&self) -> String {

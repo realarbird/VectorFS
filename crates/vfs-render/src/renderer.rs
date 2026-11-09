@@ -347,8 +347,14 @@ impl Renderer {
     /// The last frame's GPU milliseconds per pass, passes of one name (the bloom chain's levels,
     /// the three cascades) added together, in the order they ran; `None` while timing is off.
     /// Waits for the frame. Overlays and work a pass submits on its own are not timed.
-    pub fn gpu_times(&self, gpu: &Gpu) -> Option<Vec<(&'static str, f64)>> {
+    pub fn gpu_times(&mut self, gpu: &Gpu) -> Option<Vec<(&'static str, f64)>> {
         self.timer.read(gpu)
+    }
+
+    /// As [`gpu_times`](Self::gpu_times) for the newest frame that has finished since the last
+    /// call, without waiting, for a window that keeps drawing: `None` until another finishes.
+    pub fn poll_gpu_times(&mut self, gpu: &Gpu) -> Option<Vec<(&'static str, f64)>> {
+        self.timer.poll(gpu)
     }
 
     /// Rebuilds every pipeline whose WGSL changed in the source tree since the last call, its own
@@ -714,6 +720,7 @@ impl Renderer {
         }
         timer.resolve(&mut encoder);
         gpu.queue.submit([encoder.finish()]);
+        timer.submitted();
         self.frame += 1;
     }
 }

@@ -86,10 +86,10 @@ Build pipelines from WGSL through `vfs_render::Hot` so they hot reload: name eac
 
 ### GPU time per pass
 
-`Renderer::set_gpu_timing` makes each pass the renderer records write a timestamp where it begins and where it ends, when the adapter has timestamp queries (the device asks for them whenever the adapter offers them). `Renderer::gpu_times` reads the last frame's back, in milliseconds per pass name, in the order they ran; passes sharing a name (the three terrain cascades, the bloom levels, occlusion and its blur, the cloud march and composite) are added together. `vectorfs --capture-flight <dir> --bench` writes them to `bench.json` as `gpu_passes`.
+`Renderer::set_gpu_timing` makes each pass the renderer records write a timestamp where it begins and where it ends, when the adapter has timestamp queries (the device asks for them whenever the adapter offers them). Each frame's timestamps are copied into one of three readback buffers, mapped once the frame is submitted. `Renderer::gpu_times` waits for the last frame's, in milliseconds per pass name, in the order they ran; passes sharing a name (the three terrain cascades, the bloom levels, occlusion and its blur, the cloud march and composite) are added together. `Renderer::poll_gpu_times` takes the newest frame that has finished, without waiting, for a window that keeps drawing. `vectorfs --capture-flight <dir> --bench` writes them to `bench.json` as `gpu_passes`, and the developer overlay shows them live.
 
 - Timing is off by default, and off every pass is recorded exactly as before: the timestamp writes are `None`. A GPU test checks that a timed frame matches the same frame untimed, byte for byte.
-- Reading the times back waits for the frame, so the bench times passes in frames of its own, after the wall-clock runs. The window does not read them.
+- The bench's reading waits for the frame, so it times passes in frames of its own, after the wall-clock runs. The window's does not: a frame finding all three readbacks still on their way goes untimed.
 - Timestamps sit at pass boundaries only, which needs just `TIMESTAMP_QUERY`; Metal offers timestamps inside an encoder only on some GPUs. The gaps between passes, the overlays, and any work a geometry pass submits on its own are not timed, so the passes add up to less than the frame.
 - A pass whose end timestamp reads before its start counts as zero.
 
@@ -215,6 +215,7 @@ Backquote in the window opens the developer overlay (`crates/vfs-app/src/dev.rs`
 - **Controls:** axis assignment, dead zone, response curve and live controller axes.
 - **Recording:** save the flight as a version 2 recording, replay one from a path, or export the last 3,600 frames of telemetry as CSV, with the web build's columns. Files go to `~/Documents/VectorFS` unless another folder is typed. A recording starts when the flight is released after terrain loads, because lookups made while it streamed in would make the recording unreplayable. A finished replay holds the flight, and Space resumes from where it ended.
 - **State vector:** the full simulation state.
+- **Performance:** the render scale (`Renderer::set_render_scale`), with the size the scene renders at, and the GPU time of each pass as running averages over about a second, when turned on and the GPU has timestamp queries.
 - **Aircraft model:** load a GLB file in place of the drawn aircraft. It decodes off the render thread, and the old model stays until the new one is uploaded. Nodes the model lacks are listed as not animated. When the built exterior is missing or does not load, an empty model stands in and the overlay says why, so a file can still be loaded.
 
 Every function of the web build is now native.

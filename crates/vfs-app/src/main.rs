@@ -591,9 +591,10 @@ fn capture_terrain(dir: &std::path::Path) -> Result<()> {
 }
 
 /// Sections of the developer overlay in each of `--capture-flight`'s two overlay shots.
-const OVERLAY_SHOTS: [(&str, &[&str]); 2] = [
+const OVERLAY_SHOTS: [(&str, &[&str]); 3] = [
     ("overlay-flight", &["Flight", "Start", "Weather"]),
     ("overlay-controls", &["Autopilot", "Controls", "Recording", "Aircraft model"]),
+    ("overlay-performance", &["Performance"]),
 ];
 /// Views from the left seat `--capture-flight` saves: ahead, down at the panel, out the left side.
 const COCKPIT_SHOTS: [(&str, cockpit::Look); 4] = [
@@ -789,6 +790,16 @@ fn capture_flight(
         let terrain = settle(&mut capture, &mut world, &inputs, aircraft, BENCH_SETTLE_LIMIT)?;
         frame_times(&mut capture, &inputs, layer, Some(shadow_focus(&snapshot)), terrain, dir)?;
     }
+    // The performance readouts show the held view's pass times, when the GPU can take them.
+    let timing = capture.set_gpu_timing(true);
+    let mut times = Vec::new();
+    if timing {
+        for _ in 0..3 {
+            capture.time_frame(&chase.inputs(&snapshot, 1.0 / 30.0))?;
+        }
+        times = capture.gpu_times().unwrap_or_default();
+        capture.set_gpu_timing(false);
+    }
     let view = dev::View {
         snapshot: &snapshot,
         aircraft: &flight.aircraft,
@@ -803,6 +814,13 @@ fn capture_flight(
         model: aircraft.status(),
         model_missing: model_missing.as_deref(),
         buildings: scenery.as_ref().map(scenery::Scenery::summary),
+        render: dev::Render {
+            scale: capture.renderer_mut().render_scale(),
+            size: capture.renderer_mut().render_size(),
+            output: capture.size(),
+            timing,
+            times: &times,
+        },
     };
     dev.open = true;
     let mut mapping = vfs_input::AxisMapping::default();
@@ -1009,6 +1027,10 @@ struct Shell {
     hot_shaders: Option<Instant>,
     /// `--render-scale`, if given.
     render_scale: Option<f32>,
+    /// Whether the developer overlay asked for pass times and the GPU can give them, and their
+    /// running averages.
+    gpu_timing: bool,
+    gpu_times: Vec<(&'static str, f64)>,
     error: Option<anyhow::Error>,
 }
 
@@ -1130,6 +1152,23 @@ impl Shell {
             dev::Request::LoadModel(path) => {
                 if let Some(model) = &self.model {
                     model.load(path);
+                }
+            }
+            dev::Request::RenderScale(scale) => {
+                if let (Some(gpu), Some(renderer)) = (&self.gpu, &mut self.renderer) {
+                    renderer.set_render_scale(gpu, scale);
+                }
+            }
+            dev::Request::GpuTiming(on) => {
+                if let (Some(gpu), Some(renderer)) = (&self.gpu, &mut self.renderer) {
+                    self.gpu_timing = renderer.set_gpu_timing(gpu, on);
+                    self.gpu_times.clear();
+                    if on
+                        && !self.gpu_timing
+                        && let Some(dev) = &mut self.dev
+                    {
+                        dev.report("This GPU has no timestamp queries, so passes can't be timed".to_owned());
+                    }
                 }
             }
         }
@@ -1341,6 +1380,13 @@ impl Shell {
                     model: self.model.as_ref().map_or(ModelStatus::Idle, ModelController::status),
                     model_missing: self.model_missing.as_deref(),
                     buildings: self.scenery.as_ref().map(scenery::Scenery::summary),
+                    render: dev::Render {
+                        scale: renderer.render_scale(),
+                        size: renderer.render_size(),
+                        output: presenter.size(),
+                        timing: self.gpu_timing,
+                        times: &self.gpu_times,
+                    },
                 };
                 dev.run(Some(window), &view, &mut self.input.mapping)
             }
@@ -1358,8 +1404,27 @@ impl Shell {
             report_reloads(renderer.reload(gpu), self.dev.as_mut());
         }
         presenter.render(gpu, renderer, &camera)?;
+        if self.gpu_timing
+            && let Some(times) = renderer.poll_gpu_times(gpu)
+        {
+            average(&mut self.gpu_times, times);
+        }
         window.request_redraw();
         Ok(requests)
+    }
+}
+
+/// Running averages of pass times, over about a second at 60 frames a second. A frame whose
+/// passes differ, as when the aircraft shadow comes or goes, starts them again.
+fn average(averages: &mut Vec<(&'static str, f64)>, times: Vec<(&'static str, f64)>) {
+    const KEEP: f64 = 0.95;
+    let same = averages.len() == times.len() && averages.iter().zip(&times).all(|(a, t)| a.0 == t.0);
+    if !same {
+        *averages = times;
+        return;
+    }
+    for (average, (_, ms)) in averages.iter_mut().zip(times) {
+        average.1 = average.1 * KEEP + ms * (1.0 - KEEP);
     }
 }
 
