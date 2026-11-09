@@ -154,10 +154,12 @@ fn main() -> Result<()> {
     shell.error.map_or(Ok(()), Err)
 }
 
-/// Times the held chase view with everything on, then with each costly pass off, and writes
-/// `bench.json`. Frames run back to back, each waited for, so a frame's time is serialized
-/// offscreen renderer wall time: CPU encoding, GPU work and the wait, in series. The window
-/// overlaps them, and also presents, composites and simulates, which this does not time.
+/// Times the held chase view with everything on, then with each costly pass off, then the GPU time
+/// of each pass with everything on, and writes `bench.json`. Frames run back to back, each waited
+/// for, so a frame's time is serialized offscreen renderer wall time: CPU encoding, GPU work and
+/// the wait, in series. The window overlaps them, and also presents, composites and simulates,
+/// which this does not time. The pass times come from timestamp queries, in frames of their own,
+/// since reading them back costs wall time.
 fn frame_times(
     capture: &mut vfs_render::Capture,
     inputs: &FrameInputs,
@@ -182,25 +184,22 @@ fn frame_times(
         for _ in 0..WARM_UP {
             capture.time_frame(inputs)?;
         }
-        let mut ms: Vec<f64> = (0..FRAMES)
+        let ms: Vec<f64> = (0..FRAMES)
             .map(|_| capture.time_frame(inputs).map(|d| d.as_secs_f64() * 1000.0))
             .collect::<Result<_>>()?;
-        ms.sort_by(f64::total_cmp);
-        let at = |p: usize| ms[(ms.len() - 1) * p / 100];
-        let mean = ms.iter().sum::<f64>() / ms.len() as f64;
-        println!(
-            "bench {label:<12} mean {mean:6.2} ms  p50 {:6.2}  p95 {:6.2}  p99 {:6.2}",
-            at(50),
-            at(95),
-            at(99)
-        );
-        Ok(serde_json::json!({ "mean_ms": mean, "p50_ms": at(50), "p95_ms": at(95), "p99_ms": at(99) }))
+        Ok(summary(&format!("bench {label:<12}"), ms))
     };
     let all = run(capture, "all on", clouds, shadow, true, true)?;
     let no_clouds = run(capture, "no clouds", None, shadow, true, true)?;
     let no_shadow = run(capture, "no shadow", clouds, None, true, true)?;
     let no_temporal = run(capture, "no temporal", clouds, shadow, false, true)?;
     let no_occlusion = run(capture, "no occlusion", clouds, shadow, true, false)?;
+    let renderer = capture.renderer_mut();
+    renderer.set_clouds(clouds);
+    renderer.set_shadow_focus(shadow);
+    renderer.set_temporal(true);
+    renderer.set_occlusion(true);
+    let passes = pass_times(capture, inputs, WARM_UP, FRAMES)?;
     let (width, height) = capture.size();
     let report = serde_json::json!({
         "adapter": capture.adapter(),
@@ -213,14 +212,63 @@ fn frame_times(
         "no_shadow": no_shadow,
         "no_temporal": no_temporal,
         "no_occlusion": no_occlusion,
+        "gpu_passes": passes.unwrap_or(serde_json::Value::Null),
+        "gpu_passes_note": "GPU milliseconds per pass with everything on, from timestamp queries at each pass's \
+            start and end; passes of one name added together. Null when the adapter has no timestamp queries. \
+            Overlays are not timed.",
     });
     std::fs::write(dir.join("bench.json"), serde_json::to_string_pretty(&report)?)?;
-    let renderer = capture.renderer_mut();
-    renderer.set_clouds(clouds);
-    renderer.set_shadow_focus(shadow);
-    renderer.set_temporal(true);
-    renderer.set_occlusion(true);
     Ok(())
+}
+
+/// The GPU time of each pass over `frames` frames after `warm_up`, as the renderer is set up now;
+/// `None` if the adapter has no timestamp queries.
+fn pass_times(
+    capture: &mut vfs_render::Capture,
+    inputs: &FrameInputs,
+    warm_up: usize,
+    frames: usize,
+) -> Result<Option<serde_json::Value>> {
+    if !capture.set_gpu_timing(true) {
+        println!("bench: no GPU pass times, the adapter has no timestamp queries");
+        return Ok(None);
+    }
+    let mut samples: Vec<(&'static str, Vec<f64>)> = Vec::new();
+    let mut totals = Vec::with_capacity(frames);
+    for frame in 0..warm_up + frames {
+        capture.time_frame(inputs)?;
+        let times = capture.gpu_times().context("GPU timing turned off")?;
+        if frame < warm_up {
+            continue;
+        }
+        totals.push(times.iter().map(|(_, ms)| ms).sum());
+        for (name, ms) in times {
+            match samples.iter_mut().find(|(seen, _)| *seen == name) {
+                Some((_, values)) => values.push(ms),
+                None => samples.push((name, vec![ms])),
+            }
+        }
+    }
+    capture.set_gpu_timing(false);
+    let passes: Vec<_> = samples
+        .into_iter()
+        .map(|(name, ms)| {
+            let mut row = summary(&format!("gpu   {name:<18}"), ms);
+            row["pass"] = name.into();
+            row
+        })
+        .collect();
+    let total = summary(&format!("gpu   {:<18}", "all passes"), totals);
+    Ok(Some(serde_json::json!({ "passes": passes, "total": total })))
+}
+
+/// Prints and returns the mean, median, 95th and 99th percentile of `ms`.
+fn summary(label: &str, mut ms: Vec<f64>) -> serde_json::Value {
+    ms.sort_by(f64::total_cmp);
+    let at = |p: usize| ms[(ms.len() - 1) * p / 100];
+    let mean = ms.iter().sum::<f64>() / ms.len() as f64;
+    println!("{label} mean {mean:6.2} ms  p50 {:6.2}  p95 {:6.2}  p99 {:6.2}", at(50), at(95), at(99));
+    serde_json::json!({ "mean_ms": mean, "p50_ms": at(50), "p95_ms": at(95), "p99_ms": at(99) })
 }
 
 /// How far the propeller has blurred into its disc: blades below a fast idle, all disc by a

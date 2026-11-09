@@ -5,6 +5,7 @@
 use crate::frame::VIEW_WGSL;
 use crate::gpu::Gpu;
 use crate::hot::{Hot, Reloads, Shader};
+use crate::timing::Timer;
 
 pub(crate) const ATMOSPHERE: Shader = crate::shader!("shaders/atmosphere.wgsl");
 const LUTS: Shader = crate::shader!("shaders/atmosphere_luts.wgsl");
@@ -203,6 +204,7 @@ impl Atmosphere {
             &[inputs, output],
             (TRANSMITTANCE_SIZE.0, TRANSMITTANCE_SIZE.1, 1),
             (8, 8, 1),
+            None,
         );
         dispatch(
             &mut encoder,
@@ -210,6 +212,7 @@ impl Atmosphere {
             &[scattering_inputs, scattering_output],
             (MULTISCATTERING_SIZE.0, MULTISCATTERING_SIZE.1, 1),
             (8, 8, 1),
+            None,
         );
         gpu.queue.submit([encoder.finish()]);
     }
@@ -225,18 +228,27 @@ impl Atmosphere {
     /// Rebuilds the sky view, aerial perspective and sky irradiance from the view uniform as written
     /// for this frame. The sky view must finish before the irradiance integral reads it; separate
     /// compute passes give that ordering.
-    pub fn update(&self, encoder: &mut wgpu::CommandEncoder) {
+    pub fn update(&self, encoder: &mut wgpu::CommandEncoder, timer: &mut Timer) {
         dispatch(
             encoder,
             &self.luts.sky_view,
             &[&self.sky_view_inputs, &self.sky_view_output],
             (SKY_VIEW_SIZE.0, SKY_VIEW_SIZE.1, 1),
             (8, 8, 1),
+            timer.compute("sky view"),
         );
         let groups = [&self.view_inputs, &self.view_outputs];
         let pipelines = &self.view_pipelines;
-        dispatch(encoder, &pipelines.aerial, &groups, (AERIAL_SIZE, AERIAL_SIZE, AERIAL_SIZE), (4, 4, 4));
-        dispatch(encoder, &pipelines.irradiance, &groups, (1, 1, 1), (1, 1, 1));
+        let aerial = (AERIAL_SIZE, AERIAL_SIZE, AERIAL_SIZE);
+        dispatch(encoder, &pipelines.aerial, &groups, aerial, (4, 4, 4), timer.compute("aerial perspective"));
+        dispatch(
+            encoder,
+            &pipelines.irradiance,
+            &groups,
+            (1, 1, 1),
+            (1, 1, 1),
+            timer.compute("sky irradiance"),
+        );
     }
 }
 
@@ -246,8 +258,9 @@ fn dispatch(
     groups: &[&wgpu::BindGroup],
     (width, height, depth): (u32, u32, u32),
     (x, y, z): (u32, u32, u32),
+    timestamp_writes: Option<wgpu::ComputePassTimestampWrites>,
 ) {
-    let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
+    let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor { label: None, timestamp_writes });
     pass.set_pipeline(pipeline);
     for (index, group) in groups.iter().enumerate() {
         pass.set_bind_group(index as u32, *group, &[]);

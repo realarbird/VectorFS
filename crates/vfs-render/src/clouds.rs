@@ -10,6 +10,7 @@ use crate::frame::{Targets, VIEW_WGSL};
 use crate::gpu::Gpu;
 use crate::hot::{Hot, Reloads, Shader};
 use crate::renderer::HDR_FORMAT;
+use crate::timing::Timer;
 
 const CLOUDS: Shader = crate::shader!("shaders/clouds.wgsl");
 /// Full-size pixels across one march pixel.
@@ -325,6 +326,7 @@ impl Clouds {
         up: Vec3,
         height: f64,
         dt: f32,
+        timer: &mut Timer,
     ) {
         let Some(layer) = self.layer else { return };
         advance(&mut self.drift, layer.wind_ecef, dt);
@@ -355,6 +357,7 @@ impl Clouds {
                     store: wgpu::StoreOp::Store,
                 },
             })],
+            timestamp_writes: timer.render("clouds"),
             ..Default::default()
         });
         pass.set_pipeline(&self.pipelines.march);
@@ -369,6 +372,7 @@ impl Clouds {
                 depth_slice: None,
                 ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store },
             })],
+            timestamp_writes: timer.render("clouds"),
             ..Default::default()
         });
         pass.set_pipeline(&self.pipelines.composite);

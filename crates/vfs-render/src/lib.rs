@@ -14,6 +14,7 @@ mod post;
 mod renderer;
 mod shadow;
 mod taa;
+mod timing;
 
 pub use capture::{CAPTURE_FORMAT, Capture};
 pub use clouds::CloudLayer;

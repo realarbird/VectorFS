@@ -10,6 +10,7 @@ use crate::frame::{Targets, VIEW_WGSL};
 use crate::gpu::Gpu;
 use crate::hot::{Hot, Reloads, Shader};
 use crate::renderer::{draw_fullscreen, fullscreen_hot};
+use crate::timing::Timer;
 
 const OCCLUSION_WGSL: Shader = crate::shader!("shaders/occlusion.wgsl");
 const BLUR_WGSL: Shader = crate::shader!("shaders/occlusion_blur.wgsl");
@@ -153,6 +154,7 @@ impl AmbientOcclusion {
         encoder: &mut wgpu::CommandEncoder,
         targets: &Targets,
         camera: &OcclusionView,
+        timer: &mut Timer,
     ) {
         if !self.enabled {
             let _ = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -166,6 +168,7 @@ impl AmbientOcclusion {
                         store: wgpu::StoreOp::Store,
                     },
                 })],
+                timestamp_writes: timer.render("occlusion"),
                 ..Default::default()
             });
             return;
@@ -186,8 +189,22 @@ impl AmbientOcclusion {
             ],
         };
         gpu.queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&uniform));
-        draw_fullscreen(encoder, "occlusion", &self.raw, &self.pipeline, &[&self.group]);
-        draw_fullscreen(encoder, "occlusion blur", &self.resolved, &self.blur_pipeline, &[&self.blur_group]);
+        draw_fullscreen(
+            encoder,
+            "occlusion",
+            &self.raw,
+            &self.pipeline,
+            &[&self.group],
+            timer.render("occlusion"),
+        );
+        draw_fullscreen(
+            encoder,
+            "occlusion blur",
+            &self.resolved,
+            &self.blur_pipeline,
+            &[&self.blur_group],
+            timer.render("occlusion"),
+        );
     }
 }
 

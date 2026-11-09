@@ -46,6 +46,32 @@ So the cloud layer costs about 1.5 ms and temporal anti-aliasing about 0.8 ms; t
 - This is one held view, not the plan's 12-shot bench. Overcast, a low view through the layer, and 1080p will cost more.
 - Windows is not measured.
 
+### GPU time per pass
+
+`bench.json` also carries `gpu_passes`: each pass's GPU time with everything on, from timestamp queries at its start and end (see `docs/rendering.md`). It has not yet been run on the M4 or any hardware GPU, so there are no per-pass budgets yet.
+
+The only run so far is on lavapipe (llvmpipe, Linux x86_64 cloud container, four cores, dev build at opt-level 1), 9 November, same view and size, after a 30-second KJAC flight with streamed terrain that replayed exactly. llvmpipe rasterizes on the CPU, so these show the shape of the pipeline, not what a GPU would spend.
+
+| Pass | Mean | p95 |
+| --- | ---: | ---: |
+| G-buffer | 360.5 ms | 394.9 ms |
+| Terrain shadow (three cascades) | 225.5 ms | 264.4 ms |
+| Occlusion and blur | 69.2 ms | 82.4 ms |
+| Clouds (march and composite) | 50.2 ms | 59.9 ms |
+| Temporal | 49.5 ms | 57.4 ms |
+| Lighting | 27.7 ms | 33.3 ms |
+| Bloom (all levels) | 23.0 ms | 27.5 ms |
+| Tone mapping | 17.1 ms | 20.6 ms |
+| Aerial perspective | 8.2 ms | 11.2 ms |
+| Exposure | 6.1 ms | 8.9 ms |
+| Sky view | 5.4 ms | 7.5 ms |
+| Aircraft shadow | 2.5 ms | 4.1 ms |
+| Transparent | 1.0 ms | 2.0 ms |
+| Sky irradiance | 0.2 ms | 0.3 ms |
+| All passes | 846.1 ms | 913.2 ms |
+
+The frame's wall time in the same run was 922 ms with everything on (814 to 900 ms with one pass off), so the passes are most of it. Terrain geometry dominates here: every terrain node is drawn into the G-buffer and again into the cascades. No aircraft model was built in this container.
+
 ## Standard-condition flight report
 
 Values from `npm run scenarios`, nominal 2550 lb-class loading, ISA, no wind, level dry hard runway. Published reference figures are recorded with page/figure citations in `tests/acceptance/support/reference-c172s.ts`.

@@ -77,6 +77,15 @@ Build pipelines from WGSL through `vfs_render::Hot` so they hot reload: name eac
 - Shaders written inline in Rust (the UI composite, the avionics atlas) are not reloaded.
 - Without the flag nothing is read, and every pipeline is built from the embedded text as before.
 
+### GPU time per pass
+
+`Renderer::set_gpu_timing` makes each pass the renderer records write a timestamp where it begins and where it ends, when the adapter has timestamp queries (the device asks for them whenever the adapter offers them). `Renderer::gpu_times` reads the last frame's back, in milliseconds per pass name, in the order they ran; passes sharing a name (the three terrain cascades, the bloom levels, occlusion and its blur, the cloud march and composite) are added together. `vectorfs --capture-flight <dir> --bench` writes them to `bench.json` as `gpu_passes`.
+
+- Timing is off by default, and off every pass is recorded exactly as before: the timestamp writes are `None`. A GPU test checks that a timed frame matches the same frame untimed, byte for byte.
+- Reading the times back waits for the frame, so the bench times passes in frames of its own, after the wall-clock runs. The window does not read them.
+- Timestamps sit at pass boundaries only, which needs just `TIMESTAMP_QUERY`; Metal offers timestamps inside an encoder only on some GPUs. The gaps between passes, the overlays, and any work a geometry pass submits on its own are not timed, so the passes add up to less than the frame.
+- A pass whose end timestamp reads before its start counts as zero.
+
 `ReferenceGround` (`ground.rs`) is the smallest complete example: the WGS84 ellipsoid tessellated around the eye. Streamed terrain replaces it in the window. The bench and smoke test keep it, because they must not depend on the network.
 
 ## Terrain

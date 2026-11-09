@@ -18,6 +18,7 @@ use crate::occlusion::{AmbientOcclusion, OcclusionView};
 use crate::post::{Exposure, Post};
 use crate::shadow::{AircraftShadow, CASCADE_SPLITS, CascadeShadow, ShadowFocus, ShadowTarget, cascade};
 use crate::taa::{JUMP_M, Temporal, halton};
+use crate::timing::Timer;
 
 const LIGHTING: Shader = crate::shader!("shaders/lighting.wgsl");
 const TONEMAP: Shader = crate::shader!("shaders/tonemap.wgsl");
@@ -75,6 +76,7 @@ pub struct Renderer {
     overlays: Vec<Box<dyn OverlayPass>>,
     previous: Option<(DVec3, Mat4)>,
     frame: u64,
+    timer: Timer,
 }
 
 impl Renderer {
@@ -271,6 +273,7 @@ impl Renderer {
             overlays: Vec::new(),
             previous: None,
             frame: 0,
+            timer: Timer::default(),
         }
     }
 
@@ -317,6 +320,20 @@ impl Renderer {
     pub fn set_lamps(&mut self, lamps: &[Lamp]) {
         self.lamps.clear();
         self.lamps.extend_from_slice(lamps);
+    }
+
+    /// GPU time per pass, for the bench: from the next frame on, each pass writes a timestamp where
+    /// it begins and ends. Returns whether timing is on; it can't be without timestamp queries on
+    /// the adapter. Off by default, and off nothing is recorded differently.
+    pub fn set_gpu_timing(&mut self, gpu: &Gpu, on: bool) -> bool {
+        self.timer.set(gpu, on)
+    }
+
+    /// The last frame's GPU milliseconds per pass, passes of one name (the bloom chain's levels,
+    /// the three cascades) added together, in the order they ran; `None` while timing is off.
+    /// Waits for the frame. Overlays and work a pass submits on its own are not timed.
+    pub fn gpu_times(&self, gpu: &Gpu) -> Option<Vec<(&'static str, f64)>> {
+        self.timer.read(gpu)
     }
 
     /// Rebuilds every pipeline whose WGSL changed in the source tree since the last call, its own
@@ -479,8 +496,10 @@ impl Renderer {
             pass.prepare(gpu, &frame_view);
         }
 
+        self.timer.begin_frame();
+        let timer = &mut self.timer;
         let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        self.atmosphere.update(&mut encoder);
+        self.atmosphere.update(&mut encoder, timer);
         if light.is_some() {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("aircraft shadow"),
@@ -493,6 +512,7 @@ impl Renderer {
                     }),
                     stencil_ops: None,
                 }),
+                timestamp_writes: timer.render("aircraft shadow"),
                 ..Default::default()
             });
             pass.set_bind_group(0, &self.shadow.view_group, &[]);
@@ -513,6 +533,7 @@ impl Renderer {
                         }),
                         stencil_ops: None,
                     }),
+                    timestamp_writes: timer.render("terrain shadow"),
                     ..Default::default()
                 });
                 pass.set_bind_group(0, &self.cascades.view_groups[i], &[]);
@@ -549,6 +570,7 @@ impl Renderer {
                     }),
                     stencil_ops: None,
                 }),
+                timestamp_writes: timer.render("gbuffer"),
                 ..Default::default()
             });
             pass.set_bind_group(0, &self.view_group, &[]);
@@ -559,13 +581,14 @@ impl Renderer {
         // The pattern turns every frame only when the temporal pass is there to average it.
         let frame = if self.temporal.enabled { self.frame } else { 0 };
         let camera = OcclusionView { forward: inputs.forward, up: inputs.up, fov_y: inputs.fov_y, frame };
-        self.occlusion.run(gpu, &mut encoder, &self.targets, &camera);
+        self.occlusion.run(gpu, &mut encoder, &self.targets, &camera, timer);
         draw_fullscreen(
             &mut encoder,
             "lighting",
             &self.targets.hdr,
             &self.lighting_pipeline,
             &[&self.lighting_inputs, &self.lighting_targets],
+            timer.render("lighting"),
         );
         self.clouds.run(
             gpu,
@@ -575,6 +598,7 @@ impl Renderer {
             -down,
             geodetic.altitude,
             inputs.dt,
+            timer,
         );
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -593,6 +617,7 @@ impl Renderer {
                     }),
                     stencil_ops: None,
                 }),
+                timestamp_writes: timer.render("transparent"),
                 ..Default::default()
             });
             pass.set_bind_group(0, &self.view_group, &[]);
@@ -602,14 +627,22 @@ impl Renderer {
             }
         }
         if self.temporal.enabled {
-            self.temporal.run(gpu, &mut encoder, &self.targets, jitter_delta);
+            self.temporal.run(gpu, &mut encoder, &self.targets, jitter_delta, timer);
         }
-        self.post.run(gpu, &mut encoder, inputs.exposure, inputs.dt);
-        draw_fullscreen(&mut encoder, "tonemap", output, &self.tonemap_pipeline, &[&self.tonemap_group]);
+        self.post.run(gpu, &mut encoder, inputs.exposure, inputs.dt, timer);
+        draw_fullscreen(
+            &mut encoder,
+            "tonemap",
+            output,
+            &self.tonemap_pipeline,
+            &[&self.tonemap_group],
+            timer.render("tonemap"),
+        );
         let size = (self.targets.width, self.targets.height);
         for overlay in &mut self.overlays {
             overlay.draw(gpu, &mut encoder, output, size);
         }
+        timer.resolve(&mut encoder);
         gpu.queue.submit([encoder.finish()]);
         self.frame += 1;
     }
@@ -621,6 +654,7 @@ pub(crate) fn draw_fullscreen(
     target: &wgpu::TextureView,
     pipeline: &wgpu::RenderPipeline,
     groups: &[&wgpu::BindGroup],
+    timestamp_writes: Option<wgpu::RenderPassTimestampWrites>,
 ) {
     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
         label: Some(label),
@@ -633,6 +667,7 @@ pub(crate) fn draw_fullscreen(
                 store: wgpu::StoreOp::Store,
             },
         })],
+        timestamp_writes,
         ..Default::default()
     });
     pass.set_pipeline(pipeline);

@@ -87,6 +87,16 @@ impl Capture {
         &mut self.renderer
     }
 
+    /// [`Renderer::set_gpu_timing`] on this capture's device.
+    pub fn set_gpu_timing(&mut self, on: bool) -> bool {
+        self.renderer.set_gpu_timing(&self.gpu, on)
+    }
+
+    /// [`Renderer::gpu_times`] on this capture's device: the last frame's GPU milliseconds per pass.
+    pub fn gpu_times(&self) -> Option<Vec<(&'static str, f64)>> {
+        self.renderer.gpu_times(&self.gpu)
+    }
+
     pub fn adapter(&self) -> String {
         let info = self.gpu.adapter.get_info();
         format!("{} ({:?}, {:?})", info.name, info.backend, info.device_type)

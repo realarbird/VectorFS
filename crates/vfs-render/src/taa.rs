@@ -12,6 +12,7 @@ use crate::frame::{Targets, VIEW_WGSL};
 use crate::gpu::Gpu;
 use crate::hot::{Hot, Reloads, Shader};
 use crate::renderer::{HDR_FORMAT, draw_fullscreen, fullscreen_hot};
+use crate::timing::Timer;
 
 const TAA: Shader = crate::shader!("shaders/taa.wgsl");
 /// The current frame's share of each result: about eight frames of history.
@@ -142,6 +143,7 @@ impl Temporal {
         encoder: &mut wgpu::CommandEncoder,
         targets: &Targets,
         jitter_delta: Vec2,
+        timer: &mut Timer,
     ) {
         let uniform = Uniform {
             jitter_delta: jitter_delta.to_array(),
@@ -149,7 +151,8 @@ impl Temporal {
             reset: f32::from(u8::from(self.reset)),
         };
         gpu.queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&uniform));
-        draw_fullscreen(encoder, "taa", &self.views[self.index], &self.pipeline, &[&self.groups[self.index]]);
+        let (view, group) = (&self.views[self.index], &self.groups[self.index]);
+        draw_fullscreen(encoder, "taa", view, &self.pipeline, &[group], timer.render("temporal"));
         encoder.copy_texture_to_texture(
             self.history[self.index].as_image_copy(),
             targets.hdr_texture.as_image_copy(),

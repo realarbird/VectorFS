@@ -9,6 +9,7 @@ use crate::atmosphere::{
 use crate::gpu::Gpu;
 use crate::hot::{Hot, Reloads, Shader};
 use crate::renderer::HDR_FORMAT;
+use crate::timing::Timer;
 
 const EXPOSURE: Shader = crate::shader!("shaders/exposure.wgsl");
 const BLOOM: Shader = crate::shader!("shaders/bloom.wgsl");
@@ -272,7 +273,14 @@ impl Post {
             .collect();
     }
 
-    pub fn run(&self, gpu: &Gpu, encoder: &mut wgpu::CommandEncoder, exposure: Exposure, dt: f32) {
+    pub fn run(
+        &self,
+        gpu: &Gpu,
+        encoder: &mut wgpu::CommandEncoder,
+        exposure: Exposure,
+        dt: f32,
+        timer: &mut Timer,
+    ) {
         let (compensation, fixed) = match exposure {
             Exposure::Auto { compensation_ev } => (compensation_ev, 0.0),
             Exposure::Manual(value) => (0.0, value.max(1e-6)),
@@ -284,7 +292,9 @@ impl Post {
         };
         gpu.queue.write_buffer(&self.settings, 0, bytemuck::bytes_of(&settings));
         {
-            let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
+            let timestamp_writes = timer.compute("exposure");
+            let mut pass =
+                encoder.begin_compute_pass(&wgpu::ComputePassDescriptor { label: None, timestamp_writes });
             pass.set_bind_group(0, &self.exposure_group, &[]);
             pass.set_pipeline(&self.exposure_pipelines.build);
             pass.dispatch_workgroups(self.hdr_size.0.div_ceil(32), self.hdr_size.1.div_ceil(32), 1);
@@ -300,6 +310,7 @@ impl Post {
                 pipeline,
                 &self.bloom_sources[level],
                 wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                timer.render("bloom"),
             );
         }
         for level in (0..self.bloom_mips.len().saturating_sub(1)).rev() {
@@ -309,6 +320,7 @@ impl Post {
                 &self.bloom.up,
                 &self.bloom_sources[level + 2],
                 wgpu::LoadOp::Load,
+                timer.render("bloom"),
             );
         }
     }
@@ -320,6 +332,7 @@ fn fullscreen(
     pipeline: &wgpu::RenderPipeline,
     group: &wgpu::BindGroup,
     load: wgpu::LoadOp<wgpu::Color>,
+    timestamp_writes: Option<wgpu::RenderPassTimestampWrites>,
 ) {
     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
         label: Some("bloom"),
@@ -329,6 +342,7 @@ fn fullscreen(
             depth_slice: None,
             ops: wgpu::Operations { load, store: wgpu::StoreOp::Store },
         })],
+        timestamp_writes,
         ..Default::default()
     });
     pass.set_pipeline(pipeline);
