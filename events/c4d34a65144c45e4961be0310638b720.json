@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-11-09T07:35:30+00:00",
+  "reason": "Night capture-flight at KJAC on lavapipe to check taxiway lights on real terrain; no performance claim",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "029014516a5c408199c664bb14a53456",
+  "updated_at": "2026-11-09T06:35:30+00:00"
+}
