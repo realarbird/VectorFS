@@ -27,7 +27,7 @@ they disagree. The live board and inbox are authoritative after this.
 | KJAC mapped markings | 8eb3674, 869cbc4 | FAA runway holding position markings, taxilanes and stands' lead-in lines along OpenStreetMap's mapped lines, drawing-only data in `crates/vfs-airport/data/KJAC`; unreviewed |
 | Shader hot reload | 6e84593 | `vectorfs --hot-shaders` rebuilds each WGSL pipeline whose file changed, keeping the last good one on an error (`vfs_render::Hot`, `GeometryPass::reload`); unreviewed |
 | Imagery queue fix | f29b8a7 | A fix to main's terrain: a decoded imagery tile waiting to upload was asked for again every frame, so at a low frame rate the upload queue grew without bound (13 GB on lavapipe); unreviewed |
-| GPU pass times | 359208a | `Renderer::set_gpu_timing` and `--capture-flight --bench` time each pass with timestamp queries, into `bench.json`; lavapipe figures in docs/validation.md, no hardware GPU yet; unreviewed |
+| GPU pass times | 359208a, 4b81c15 | `Renderer::set_gpu_timing` and `--capture-flight --bench` time each pass with timestamp queries, into `bench.json`, after letting the terrain settle; lavapipe figures in docs/validation.md, no hardware GPU yet; unreviewed |
 | MALSR default | 0c93603 | Uncharted ends get MALSR (steady MALS and five sequenced flashers) in place of 12 flashing bars; unreviewed |
 | Second self-review | ff4a924 | Taxiway plan kept across runway changes, rebuild without the lock, runways set only once a flight starts, each beam its own lens; unreviewed |
 | KJAC building kit | lane/antigravity 10d8894 | Changes requested (f24a63de): no fabricated base height on stale terrain, report sample quality, drop the kit PAPI |
