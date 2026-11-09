@@ -28,6 +28,7 @@ are not in this container.
 | f29b8a7 | Terrain imagery asked for once until it uploads, so the upload queue can't grow without bound at a low frame rate | Codex |
 | 359208a | GPU time per pass: `Renderer::set_gpu_timing`, `gpu_times`, `gpu_passes` in the bench's `bench.json` | Codex |
 | 4b81c15 | The bench lets terrain settle (world streaming, nothing pending) before timing, and records it in `bench.json` | Codex |
+| 494a4bd | Fixes from a self-review: a decoded imagery copy replaces a queued failure; the timing readback never unmaps after a failed map | Codex |
 
 ## What to look at hardest
 
