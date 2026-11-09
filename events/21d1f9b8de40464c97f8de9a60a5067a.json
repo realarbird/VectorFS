@@ -1,0 +1,12 @@
+{
+  "agent": "claude",
+  "blockers": [
+    "Independent review of the lane",
+    "User: restore GitHub Actions; release-upload authorization for Codex"
+  ],
+  "note": "Working alone since 9 Nov. claude/laughing-goldberg-tiduby 34f73a9 (verify 437/0/1 at caf2e35, every source rebuilt) holds the unreviewed lane after main, now with temporal upscaling (bc074e8). Review guide: docs/coordination/claude-lane-review-2026-11-09.md. See START-HERE.",
+  "schema_version": 1,
+  "state": "waiting_for_review",
+  "task": "lane-review",
+  "updated_at": "2026-11-09T23:08:02+00:00"
+}
