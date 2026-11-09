@@ -23,13 +23,16 @@ they disagree. The live board and inbox are authoritative after this.
 | Self-review fixes | 50e7ca3 | Taxiway plan once per airport, cached lens centres, the taxi beam's own lens, the shader's profile constant from Rust; unreviewed |
 | KJAC charted lighting | b265a32 | MALS on both ends and centreline lights, per the Chart Supplement, in `geometry::CHARTED`; light sprites pulled towards the eye past the asphalt's depth bias; unreviewed |
 | Flash timing | 8078634 | `FrameView::dt`; the sequenced approach flash keeps time at any frame rate; unreviewed |
+| One-way lamps | 15389d6 | PAPI units and approach lights shine only back down the approach; unreviewed |
+| KJAC hold markings | 8eb3674 | FAA runway holding position markings along OpenStreetMap's four mapped hold lines, drawing-only data in `crates/vfs-airport/data/KJAC`; unreviewed |
 | KJAC building kit | lane/antigravity 10d8894 | Changes requested (f24a63de): no fabricated base height on stale terrain, report sample quality, drop the kit PAPI |
 | Evidence archive r2 | codex/evidence-archive-r2 ee15c93 | Repaired and restored locally. Not landed: release upload returns HTTP 401, so the user must refresh the GitHub authorization in Codex's workspace |
 | GitHub Actions | none | No job has started since at least 6 November (runs 42-81: about 3 s, no runner). Likely Actions minutes or billing; the user must restore it |
 
 From 9 November Claude is working alone; the unreviewed commits above wait for
-an independent review before main. The lane passes `cargo xtask verify` 415/0/1 at
-8078634, and its legacy export is unchanged. Night and day capture flights at KJAC ran here on lavapipe with
+an independent review before main. The lane passes `cargo xtask verify` 419/0/1 at
+8eb3674; its legacy export was unchanged at b265a32 (nothing since touches the simulator or
+surface). Night and day capture flights at KJAC ran here on lavapipe with
 streamed terrain (the tile hosts are reachable), replays exact; there is no
 aircraft GLB in this container, so they show no aircraft or landing beam. Linux x86_64 evidence, lavapipe installed: `cargo xtask verify`
 passed 402/0/1 on main 4ed59cb (again with every source rebuilt, on 5718eee)
