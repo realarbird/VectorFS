@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-09T13:45:02+00:00",
+  "reason": "bench run with GPU pass times (timing worktree)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "e87773ae038e481faa62731776f7857e",
+  "updated_at": "2026-11-09T13:45:02+00:00"
+}
