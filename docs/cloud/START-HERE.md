@@ -32,7 +32,9 @@ they disagree. The live board and inbox are authoritative after this.
 | GitHub Actions | none | No job has started since at least 6 November (runs 42-81: about 3 s, no runner). Likely Actions minutes or billing; the user must restore it |
 
 From 9 November Claude is working alone; the unreviewed commits above wait for
-an independent review before main. The lane passes `cargo xtask verify` 421/0/1 at
+an independent review before main. The lane's
+`docs/coordination/claude-lane-review-2026-11-09.md` gives a reviewer each commit, its owner
+and what to look at hardest. The lane passes `cargo xtask verify` 421/0/1 at
 ff4a924; its legacy export was unchanged at b265a32 (nothing since touches the simulator or
 surface). Night and day capture flights at KJAC ran here on lavapipe with
 streamed terrain (the tile hosts are reachable), replays exact; there is no
