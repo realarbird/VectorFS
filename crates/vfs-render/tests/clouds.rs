@@ -39,8 +39,7 @@ fn shot(capture: &mut Capture, layer: Option<CloudLayer>) -> Vec<u8> {
 
 #[test]
 fn a_cloud_layer_shows_above_and_a_clear_sky_stays_clear() {
-    let Ok(mut capture) = Capture::new(WIDTH, HEIGHT) else {
-        eprintln!("Skipping cloud test: no GPU adapter");
+    let Some(mut capture) = Capture::for_test(WIDTH, HEIGHT) else {
         return;
     };
     if capture.gpu().is_software_adapter() {
@@ -84,7 +83,7 @@ fn a_cloud_layer_shows_above_and_a_clear_sky_stays_clear() {
 
 /// One frame of a fresh renderer after `frames` steps of `dt`, so the wind's drift is exact.
 fn anchored_shot(eye_offset: DVec3, wind: glam::Vec3, frames: u32, dt: f32) -> Option<Vec<u8>> {
-    let mut capture = Capture::new(WIDTH, HEIGHT).ok()?;
+    let mut capture = Capture::for_test(WIDTH, HEIGHT)?;
     let (lat, lon) = (43.6 * DEG, -110.7 * DEG);
     let eye = DVec3::from(to_ecef(lat, lon, 2_000.0)) + eye_offset;
     let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);

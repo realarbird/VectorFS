@@ -641,8 +641,7 @@ mod mip_tests {
 
     #[test]
     fn each_mip_level_is_the_linear_light_mean_of_the_one_above() {
-        let Ok(capture) = Capture::new(64, 64) else {
-            eprintln!("Skipping atlas mip test: no GPU adapter");
+        let Some(capture) = Capture::for_test(64, 64) else {
             return;
         };
         let gpu = capture.gpu();

@@ -6,7 +6,7 @@ use vfs_airport::AirportPass;
 use vfs_core::geodesy::{ned_basis, to_ecef};
 use vfs_core::types::{TerrainQuality, TerrainSample, TerrainSampler, TerrainSurface};
 use vfs_render::glam::DVec3;
-use vfs_render::{Capture, Exposure, FrameInputs, NoAdapter};
+use vfs_render::{Capture, Exposure, FrameInputs};
 use vfs_world::airports::find_airport;
 use vfs_world::pavement::PavementLayout;
 
@@ -40,14 +40,7 @@ impl TerrainSampler for Flat {
 /// The middle pixel looking straight down from 3 m above `(lat, lon)` at KJAC with a 6 degree
 /// field, under a high sun: 0.31 m across, so a 15 cm line fills the middle of the frame.
 fn straight_down(lat: f64, lon: f64) -> Option<[u8; 3]> {
-    let mut capture = match Capture::new(64, 64) {
-        Ok(capture) => capture,
-        Err(error) if NoAdapter::caused(&error) => {
-            eprintln!("Skipping taxiway paint capture: {error:#}");
-            return None;
-        }
-        Err(error) => panic!("{error:#}"),
-    };
+    let mut capture = Capture::for_test(64, 64)?;
     let mut controller = None;
     capture.add_pass_with(|gpu, layout| {
         let pass = AirportPass::new(gpu, layout);

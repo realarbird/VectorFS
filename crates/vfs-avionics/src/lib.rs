@@ -36,7 +36,7 @@ mod tests {
     use vello::Scene;
     use vfs_core::math::{DEG, FOOT, KNOT};
     use vfs_core::types::{EnvironmentSnapshot, Weather};
-    use vfs_render::{Capture, NoAdapter};
+    use vfs_render::Capture;
     use vfs_sim::aircraft::trainer;
     use vfs_sim::engine::SimulationEngine;
     use vfs_sim::terrain::AnalyticTerrain;
@@ -282,21 +282,15 @@ mod tests {
     }
 
     /// A capture on a hardware adapter, or `None` where the Vello GPU checks are skipped: on a
-    /// machine without a Vulkan, Metal or DX12 adapter (`Gpu::instance`), and on a software one,
-    /// where Vello compute can crash (Windows CI WARP). Any other setup failure is an error.
-    fn hardware_capture() -> Result<Option<Capture>> {
-        match Capture::new(64, 64) {
-            Ok(capture) if !capture.gpu().is_software_adapter() => Ok(Some(capture)),
-            Ok(capture) => {
-                eprintln!("Skipping avionics GPU capture on software adapter {}", capture.adapter());
-                Ok(None)
-            }
-            Err(error) if NoAdapter::caused(&error) => {
-                eprintln!("Skipping avionics GPU capture: {error:#}");
-                Ok(None)
-            }
-            Err(error) => Err(error),
+    /// machine without a Vulkan, Metal or DX12 adapter (`Capture::for_test`), and on a software
+    /// one, where Vello compute can crash (Windows CI WARP). Any other setup failure panics.
+    fn hardware_capture() -> Option<Capture> {
+        let capture = Capture::for_test(64, 64)?;
+        if capture.gpu().is_software_adapter() {
+            eprintln!("Skipping avionics GPU capture on software adapter {}", capture.adapter());
+            return None;
         }
+        Some(capture)
     }
 
     #[test]
@@ -332,7 +326,7 @@ mod tests {
             &history,
         );
 
-        let Some(capture) = hardware_capture()? else {
+        let Some(capture) = hardware_capture() else {
             return Ok(());
         };
         let gpu = capture.gpu();
@@ -478,7 +472,7 @@ mod tests {
         let snap = sample_trimmed_snapshot()?;
         let readings = InstrumentReadings::from_sensors(&snap.sensors);
 
-        let Some(capture) = hardware_capture()? else {
+        let Some(capture) = hardware_capture() else {
             return Ok(());
         };
         let gpu = capture.gpu();

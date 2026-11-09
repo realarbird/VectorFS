@@ -446,7 +446,7 @@ fn adding_demand_does_not_strand_an_unchanged_queued_result() {
 #[test]
 fn hardware_gbuffer_pass_uploads_worker_mesh_and_draws_it() {
     use vfs_render::{Capture, Exposure, FrameInputs};
-    let Ok(mut capture) = Capture::new(480, 320) else {
+    let Some(mut capture) = Capture::for_test(480, 320) else {
         return;
     };
     if capture.gpu().is_software_adapter() {
@@ -573,7 +573,7 @@ fn worker_builds_nearest_the_explicit_focus_before_key_order() {
 #[test]
 fn hardware_gbuffer_residency_evicts_farthest_and_rebuilds_after_focus_moves() {
     use vfs_render::{Capture, FrameView, GeometryPass};
-    let Ok(capture) = Capture::new(64, 64) else {
+    let Some(capture) = Capture::for_test(64, 64) else {
         return;
     };
     if capture.gpu().is_software_adapter() {

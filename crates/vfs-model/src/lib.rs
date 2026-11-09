@@ -468,8 +468,7 @@ mod tests {
         assert_eq!(evaluated.len(), asset.nodes.len());
 
         let (width, height) = (1280, 720);
-        let Ok(mut capture) = Capture::new(width, height) else {
-            eprintln!("Skipping trainer180 KJAC capture test: no headless GPU adapter available");
+        let Some(mut capture) = Capture::for_test(width, height) else {
             return;
         };
         if capture.gpu().is_software_adapter() {
@@ -784,9 +783,13 @@ mod tests {
             return;
         };
 
-        let Ok(gpu) = pollster::block_on(Gpu::new(Gpu::instance(), None, true)) else {
-            eprintln!("Skipping runtime aircraft model swap test: no GPU adapter available");
-            return;
+        let gpu = match pollster::block_on(Gpu::new(Gpu::instance(), None, true)) {
+            Ok(gpu) => gpu,
+            Err(error) if vfs_render::NoAdapter::caused(&error) => {
+                eprintln!("Skipping runtime aircraft model swap test: {error:#}");
+                return;
+            }
+            Err(error) => panic!("GPU setup failed: {error:#}"),
         };
         if gpu.is_software_adapter() {
             eprintln!(
@@ -1041,8 +1044,7 @@ mod tests {
         assert!(controller_cpu.emission().faces.values().all(|nits| *nits == 0.0));
 
         let (width, height) = (512, 256);
-        let Ok(mut capture) = Capture::new(width, height) else {
-            eprintln!("Skipping live panel atlas GPU capture test: no headless GPU adapter available");
+        let Some(mut capture) = Capture::for_test(width, height) else {
             return;
         };
         if capture.gpu().is_software_adapter() {
@@ -1300,8 +1302,7 @@ mod tests {
     #[test]
     fn ambient_occlusion_darkens_a_crease_and_leaves_open_ground_alone() {
         let (width, height) = (320, 240);
-        let Ok(mut capture) = Capture::new(width, height) else {
-            eprintln!("Skipping occlusion capture: no GPU adapter");
+        let Some(mut capture) = Capture::for_test(width, height) else {
             return;
         };
         capture.add_reference_ground();
@@ -1386,8 +1387,7 @@ mod tests {
     #[test]
     fn the_aircraft_shadows_the_ground_beneath_it_only_when_a_shadow_focus_is_set() {
         let (width, height) = (320, 240);
-        let Ok(mut capture) = Capture::new(width, height) else {
-            eprintln!("Skipping shadow capture: no GPU adapter");
+        let Some(mut capture) = Capture::for_test(width, height) else {
             return;
         };
         if capture.gpu().is_software_adapter() {
@@ -1447,8 +1447,7 @@ mod tests {
     #[test]
     fn temporal_antialiasing_smooths_a_slanted_silhouette() {
         let (width, height) = (240, 160);
-        let Ok(mut capture) = Capture::new(width, height) else {
-            eprintln!("Skipping temporal capture: no GPU adapter");
+        let Some(mut capture) = Capture::for_test(width, height) else {
             return;
         };
         if capture.gpu().is_software_adapter() {
@@ -1511,8 +1510,7 @@ mod tests {
     #[test]
     fn temporal_history_follows_a_moving_camera_without_ghosting() {
         let (width, height) = (240, 160);
-        let Ok(mut capture) = Capture::new(width, height) else {
-            eprintln!("Skipping temporal motion capture: no GPU adapter");
+        let Some(mut capture) = Capture::for_test(width, height) else {
             return;
         };
         if capture.gpu().is_software_adapter() {
@@ -1828,7 +1826,7 @@ mod tests {
         setup: impl Fn(&crate::ModelController),
     ) -> Option<[u8; 3]> {
         let (width, height) = (96, 96);
-        let mut capture = Capture::new(width, height).ok()?;
+        let mut capture = Capture::for_test(width, height)?;
         let asset = Arc::new(GlbAsset::from_slice(&asset).unwrap());
         let view_layout = capture.renderer_mut().view_layout().clone();
         let pass = AircraftModelPass::from_asset(capture.gpu(), &view_layout, asset);
@@ -2045,8 +2043,7 @@ mod tests {
     #[test]
     fn a_minified_panel_never_samples_its_neighbour_at_any_mip_level() {
         let (width, height) = (512, 256);
-        let Ok(mut capture) = Capture::new(width, height) else {
-            eprintln!("Skipping panel mip edge capture: no GPU adapter");
+        let Some(mut capture) = Capture::for_test(width, height) else {
             return;
         };
         if capture.gpu().is_software_adapter() {

@@ -3,7 +3,7 @@
 use anyhow::{Context, Result};
 
 use crate::frame::GeometryPass;
-use crate::gpu::Gpu;
+use crate::gpu::{Gpu, NoAdapter};
 use crate::ground::ReferenceGround;
 use crate::renderer::{FrameInputs, Renderer};
 
@@ -42,6 +42,20 @@ impl Capture {
             mapped_at_creation: false,
         });
         Ok(Self { gpu, renderer, width, height, target, readback, padded_row })
+    }
+
+    /// For GPU tests: a capture, or `None` on a machine without a Vulkan, Metal or DX12 adapter,
+    /// after saying so on stderr. Any other failure to open one, a failed device request
+    /// included, panics, so the test fails instead of skipping.
+    pub fn for_test(width: u32, height: u32) -> Option<Self> {
+        match Self::new(width, height) {
+            Ok(capture) => Some(capture),
+            Err(error) if NoAdapter::caused(&error) => {
+                eprintln!("Skipping the GPU part of this test: {error:#}");
+                None
+            }
+            Err(error) => panic!("GPU capture setup failed: {error:#}"),
+        }
     }
 
     /// Adds the WGS84 reference ground, so captures show lit terrain-scale geometry without streaming.
