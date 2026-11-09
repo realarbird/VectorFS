@@ -4,9 +4,9 @@ Claude worked alone from 9 November. Everything below is on `claude/laughing-gol
 and none of it is on main: each commit needs an independent verdict first. Main is docs-only
 ahead of `4ed59cb`.
 
-Evidence for the whole lane, on Linux x86_64 with lavapipe: `cargo xtask verify` 422/0/1 at
-`869cbc4`. The legacy export is unchanged at `b265a32`: 8,715 rows, sorted SHA-256
-`821a53d7...a99e3`; nothing after it touches the simulator or the surface. Night and day capture
+Evidence for the whole lane, on Linux x86_64 with lavapipe: `cargo xtask verify` 429/0/1 at
+`6e84593`, with every source rebuilt. The legacy export is unchanged at `b265a32`: 8,715 rows,
+sorted SHA-256 `821a53d7...a99e3`; nothing after it touches the simulator or the surface. Night and day capture
 flights at KJAC and KBOS ran with streamed terrain and replayed exactly. There is no native Metal
 or Windows result: GitHub Actions has run no job since 6 November, and the aircraft and kit GLBs
 are not in this container.
@@ -20,11 +20,11 @@ are not in this container.
 | ce578e4, 0bb2814 | `vfs_world::pavement::PavementLayout` (read-only taxiways, aprons, `paved`); KJAC taxiway centrelines and taxiway and apron edge lights | Codex for vfs-world, Antigravity for placement |
 | 2eb886e | `vfs_render::Lamp`, spot lamps in the lighting resolve; the trainer's landing and taxi beams | Codex |
 | 6c16dab | Airport lights as lens diameter and candela, the sprite conserving intensity | Codex (shader), Antigravity (values) |
-| 06c92c0, b265a32 | `geometry::CHARTED`: KJAC's PAPI sides, MALS, centreline lights; light sprites pulled towards the eye | Antigravity (chart data), Codex (pull) |
+| 06c92c0, b265a32, 5e60794 | `geometry::CHARTED`: KJAC's PAPI sides, MALS, centreline lights; light sprites pulled towards the eye, then only those on the runway asphalt | Antigravity (chart data), Codex (pull) |
 | 50e7ca3, ff4a924 | Fixes from two self-reviews: taxiway plan once per airport, cached lens centres, the lock, the failed-start path | Codex |
 | 8078634, 15389d6, 0c93603 | Flash timed by `FrameView::dt`; one-way PAPI and approach lamps; MALSR as the uncharted default | Antigravity |
 | 8eb3674, 869cbc4 | KJAC runway holding position markings, taxilanes and stands' lead-in lines from OpenStreetMap's mapped lines | Antigravity |
-| (next) | Shader hot reload: `vfs_render::Hot`, `GeometryPass::reload`, `vectorfs --hot-shaders` | Codex |
+| 6e84593 | Shader hot reload: `vfs_render::Hot`, `GeometryPass::reload`, `vectorfs --hot-shaders` | Codex |
 
 ## What to look at hardest
 
@@ -33,7 +33,7 @@ are not in this container.
   measured value or a FAA photometric figure.
 - **MALS layout** (b265a32) follows published descriptions of the 1,400 ft systems, because faa.gov
   refused automated fetches. Check it against AC 150/5340-30.
-- **The sprite pull** (b265a32, narrowed afterwards) moves the sprites of lights lying on the runway
+- **The sprite pull** (b265a32, narrowed in 5e60794) moves the sprites of lights lying on the runway
   asphalt (centreline, threshold and end) towards the eye by three pixel footprints on the ground,
   so they clear the asphalt's slope-scaled depth bias. The cost: such a light can show through an
   occluder within that distance in front of it. Other lights are not pulled. A GPU test fails
