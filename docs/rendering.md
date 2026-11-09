@@ -16,6 +16,8 @@
      - A 4×4 pattern rotates the slices from pixel to pixel, turning each frame only while the temporal pass is on to average it. A depth-aware 4×4 blur removes the pattern.
      - The resolve multiplies it into the surface's baked occlusion, which scales sky light only.
 4. **Resolve** (`lighting.wgsl`). Lights each pixel with the sun (atmospheric transmittance and Earth shadow) and the sky (irradiance with ground bounce), adds what the surface emits itself, then applies aerial perspective to the sum. Draws the sky and sun disk where depth is clear.
+   - **Specular**, where a surface asks for it in the emissive alpha (0 to 1): a dielectric's reflection (F0 0.04) at the G-buffer's roughness. The sun's is GGX with height-correlated Smith visibility and Schlick's Fresnel. The sky's is the sky view along the reflected ray, or the lit ground below the horizon, tending to the irradiance as roughness rises, weighted by Karis' analytic fit of the split-sum environment BRDF and occluded like sky light. Light reflected is taken from what the surface diffuses.
+   - At 0, which every pass writes today, none of it is computed and the result is the Lambertian resolve exactly (renderer captures matched byte for byte). Photographed ground should stay at 0, its photos already holding the light that fell on it. Tried on the airport's asphalt and paint, the runway seen at 3 degrees into the afternoon sun from three miles turned nearly white and hid its markings and lights, so each surface's strength is to be set against imagery at the M4 sign-off. The aircraft model still fakes metallic sheen in its albedo; it can ask for specular once a model is here to check it against.
 5. **Clouds** (`clouds.wgsl`, `Renderer::set_clouds`). The web build's single cumulus layer, ported:
    - A 1 500 m shell from the weather's base above the airport, on a sphere the Earth's size.
    - Density comes from tiling Worley and value noise (64³, built at start-up), a field fixed in the world that the wind carries downwind. Each noise scale is looked up at the eye-relative point plus `(eye − drift) mod scale`, formed in f64 (`clouds::noise_offsets`).
@@ -56,7 +58,7 @@
 | Colour target 0 | `GBUFFER_ALBEDO`, `Rgba8UnormSrgb`: rgb base colour, a ambient occlusion |
 | Colour target 1 | `GBUFFER_NORMAL`, `Rgba16Float`: xyz unit normal in ECEF axes, w perceptual roughness |
 | Colour target 2 | `GBUFFER_MOTION`, `Rg16Float`: current minus previous NDC position |
-| Colour target 3 | `GBUFFER_EMISSIVE`, `Rgba16Float`: rgb emitted radiance in frame units, a unused. Every pipeline writes it, zero when it emits nothing, so a nearer surface replaces what a farther one emitted |
+| Colour target 3 | `GBUFFER_EMISSIVE`, `Rgba16Float`: rgb emitted radiance in frame units, a specular strength (0 to 1; see the resolve). Every pipeline writes it, zero when it emits nothing, so a nearer surface replaces what a farther one emitted |
 | Units | Linear radiance; one unit is `NITS_PER_UNIT` = 128 000 cd/m². The sun's illuminance outside the atmosphere is the unit of irradiance |
 | Depth | `DEPTH_FORMAT`, `Depth32Float`, reversed Z with an infinite far plane: cleared to 0, compare `Greater` |
 | Group 0 | The view uniform. Declare it by prepending `VIEW_WGSL` and binding `var<uniform> view: View` at group 0, binding 0 |

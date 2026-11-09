@@ -17,8 +17,10 @@ pub const GBUFFER_ALBEDO: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormS
 pub const GBUFFER_NORMAL: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 /// xy: screen-space motion in NDC units since last frame.
 pub const GBUFFER_MOTION: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
-/// rgb: radiance the surface emits itself, in the frame's linear units ([`NITS_PER_UNIT`]); a unused.
-/// Surfaces that emit nothing write zero.
+/// rgb: radiance the surface emits itself, in the frame's linear units ([`NITS_PER_UNIT`]).
+/// Surfaces that emit nothing write zero. a: how much specular reflection the surface has, from 0
+/// (none: Lambertian only, as photographed ground wants) to 1 (a dielectric's full GGX reflection
+/// of the sun and sky at the normal's roughness).
 pub const GBUFFER_EMISSIVE: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 /// Luminance, in cd/m², of one unit of the frame's linear radiance. The sun's illuminance outside
 /// the atmosphere is the unit of irradiance, about 128 000 lux, so a white Lambertian surface

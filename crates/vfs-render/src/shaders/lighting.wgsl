@@ -40,6 +40,8 @@ const SUN_COS_RADIUS: f32 = 0.99998918;
 const SUN_DISK_RADIANCE: f32 = 2.0e4;
 /// Light bounced off the ground onto downward-facing surfaces.
 const GROUND_BOUNCE_ALBEDO: f32 = 0.15;
+/// Reflectance at normal incidence of dielectrics: paint, rock, soil, asphalt, vegetation.
+const DIELECTRIC_F0: f32 = 0.04;
 
 struct Varyings {
     @builtin(position) position: vec4f,
@@ -77,6 +79,43 @@ fn sky(clip: vec2f, height: f32) -> vec3f {
         colour += transmittance(height, direction.z) * SUN_DISK_RADIANCE * darkening * view.sun_ecef.w;
     }
     return colour;
+}
+
+/// GGX (Trowbridge-Reitz) distribution of microfacet normals, for `a2` the squared alpha.
+fn ggx(n_dot_h: f32, a2: f32) -> f32 {
+    let d = n_dot_h * n_dot_h * (a2 - 1.0) + 1.0;
+    return a2 / (PI * d * d);
+}
+
+/// Height-correlated Smith visibility: the shadowing-masking term over `4 NoL NoV`.
+fn smith_visibility(n_dot_l: f32, n_dot_v: f32, a2: f32) -> f32 {
+    let along_v = n_dot_l * sqrt(n_dot_v * n_dot_v * (1.0 - a2) + a2);
+    let along_l = n_dot_v * sqrt(n_dot_l * n_dot_l * (1.0 - a2) + a2);
+    return 0.5 / max(along_v + along_l, 1e-5);
+}
+
+fn schlick(f0: vec3f, cosine: f32) -> vec3f {
+    return f0 + (1.0 - f0) * pow(1.0 - clamp(cosine, 0.0, 1.0), 5.0);
+}
+
+/// The split-sum environment BRDF, integrated over a GGX lobe: Karis' analytic fit (2014).
+fn environment_brdf(f0: vec3f, roughness: f32, n_dot_v: f32) -> vec3f {
+    let r = roughness * vec4f(-1.0, -0.0275, -0.572, 0.022) + vec4f(1.0, 0.0425, 1.04, -0.04);
+    let a004 = min(r.x * r.x, exp2(-9.28 * n_dot_v)) * r.x + r.y;
+    let scale_bias = vec2f(-1.04, 1.04) * a004 + r.zw;
+    return f0 * scale_bias.x + scale_bias.y;
+}
+
+/// What a surface at `height` reflects along local direction `r`: the sky above the horizon, the
+/// lit ground below it, and for a rough surface the average of both, which is the irradiance.
+fn reflected(r: vec3f, height: f32, roughness: f32, sky_e: vec3f) -> vec3f {
+    let ground = ray_sphere(vec3f(0.0, 0.0, height), r, BOTTOM) >= 0.0;
+    let sharp = select(
+        textureSampleLevel(sky_view_lut, sky_view_sampler, sky_view_uv(r, height), 0.0).rgb,
+        sky_e * GROUND_BOUNCE_ALBEDO / PI,
+        ground,
+    );
+    return mix(sharp, sky_e / PI, roughness * roughness);
 }
 
 /// How much of the sun reaches `world` (eye-relative ECEF) past the aircraft's shadow casters:
@@ -179,19 +218,44 @@ fn fs_main(in: Varyings) -> @location(0) vec4f {
     let occlusion = surface.a * textureLoad(occlusion_tex, coord, 0).r;
     let normal_ecef = normalize(textureLoad(normal_tex, coord, 0).xyz);
     let normal = normalize(local_direction(normal_ecef));
+    let emissive = textureLoad(emissive_tex, coord, 0);
+
 
     // Direct sun, attenuated by the atmosphere between the surface and the sun.
     let lifted = position + up * 0.001;
     let shadowed = ray_sphere(lifted, sun, BOTTOM) > 0.0;
     let to_sun = select(transmittance(r, dot(sun, up)), vec3f(0.0), shadowed)
         * min(sun_visibility(world.xyz / world.w, normal_ecef), terrain_visibility(world.xyz / world.w, normal_ecef));
-    let direct = albedo / PI * to_sun * max(dot(normal, sun), 0.0) * view.sun_ecef.w
+    var direct = albedo / PI * to_sun * max(dot(normal, sun), 0.0) * view.sun_ecef.w
         + albedo / PI * lamp_light(world.xyz / world.w, normal_ecef);
 
     // Sky light from above and ground bounce from below, split by how much the normal faces up.
     let sky_e = sky_irradiance.rgb;
     let facing = dot(normal, up) * 0.5 + 0.5;
-    let ambient = albedo / PI * occlusion * (sky_e * facing + sky_e * GROUND_BOUNCE_ALBEDO * (1.0 - facing));
+    var ambient = albedo / PI * occlusion * (sky_e * facing + sky_e * GROUND_BOUNCE_ALBEDO * (1.0 - facing));
+
+    // Specular reflection, scaled by how much of it the surface asked for (the emissive alpha).
+    // Photographed ground asks for none: its photos already hold the light that fell on it. Light
+    // a surface reflects is light it no longer diffuses.
+    var specular = vec3f(0.0);
+    let strength = clamp(emissive.a, 0.0, 1.0);
+    if (strength > 0.0) {
+        let roughness = clamp(textureLoad(normal_tex, coord, 0).w, 0.045, 1.0);
+        let a2 = max(roughness * roughness * roughness * roughness, 1e-6);
+        let f0 = vec3f(DIELECTRIC_F0);
+        let to_eye = normalize(local_direction(-world.xyz / world.w));
+        let n_dot_v = max(dot(normal, to_eye), 1e-4);
+        let n_dot_l = max(dot(normal, sun), 0.0);
+        let half_way = normalize(sun + to_eye);
+        let fresnel = strength * schlick(f0, dot(to_eye, half_way));
+        let lobe = ggx(max(dot(normal, half_way), 0.0), a2) * smith_visibility(n_dot_l, n_dot_v, a2);
+        let sunlight = to_sun * n_dot_l * view.sun_ecef.w;
+        direct -= albedo / PI * sunlight * fresnel;
+        let environment = strength * environment_brdf(f0, roughness, n_dot_v);
+        ambient *= 1.0 - environment;
+        specular = lobe * fresnel * sunlight
+            + occlusion * environment * reflected(reflect(-to_eye, normal), r, roughness, sky_e);
+    }
 
     // Aerial perspective between the eye and the surface.
     let w = sqrt(clamp(length(offset_km) / AERIAL_MAX_KM, 0.0, 1.0));
@@ -202,6 +266,6 @@ fn fs_main(in: Varyings) -> @location(0) vec4f {
     let through = mix(1.0, aerial.a, near_fade);
 
     // Light the surface emits itself is dimmed by the same air as the light it reflects.
-    let emitted = textureLoad(emissive_tex, coord, 0).rgb;
-    return vec4f((direct + ambient + emitted) * through + in_scatter, 1.0);
+    let emitted = emissive.rgb;
+    return vec4f((direct + ambient + specular + emitted) * through + in_scatter, 1.0);
 }
