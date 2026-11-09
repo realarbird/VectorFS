@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-09T23:07:29+00:00",
-  "reason": "full verify of caf2e35 with every source rebuilt",
+  "expires_at": "2026-11-09T23:42:56+00:00",
+  "reason": "capture flight for the performance overlay shot",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "b7d5a474ce034c3789750e1cb8d06803",
-  "updated_at": "2026-11-09T23:07:29+00:00"
+  "state": "held",
+  "token": "caf0ea5831dd4ae9bd374948daca1274",
+  "updated_at": "2026-11-09T23:12:56+00:00"
 }
