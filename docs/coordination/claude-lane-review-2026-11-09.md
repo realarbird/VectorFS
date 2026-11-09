@@ -25,6 +25,7 @@ are not in this container.
 | 8078634, 15389d6, 0c93603 | Flash timed by `FrameView::dt`; one-way PAPI and approach lamps; MALSR as the uncharted default | Antigravity |
 | 8eb3674, 869cbc4 | KJAC runway holding position markings, taxilanes and stands' lead-in lines from OpenStreetMap's mapped lines | Antigravity |
 | 6e84593 | Shader hot reload: `vfs_render::Hot`, `GeometryPass::reload`, `vectorfs --hot-shaders` | Codex |
+| f29b8a7 | Terrain imagery asked for once until it uploads, so the upload queue can't grow without bound at a low frame rate | Codex |
 
 ## What to look at hardest
 
@@ -50,6 +51,10 @@ are not in this container.
   `--hot-shaders` nothing reads the source tree and each pipeline is built from the same text with
   the same descriptor, so check that every moved descriptor is the old one unchanged. A rebuild
   runs inside validation and internal error scopes and keeps the old pipeline on any error.
+- **The imagery queue** (f29b8a7) is a fix to main's terrain: a capture flight with `--bench` on
+  lavapipe grew to 13 GB of queued copies of decoded tiles and was killed. Check that a tile
+  can't be lost between the queue and the textures (an error result is still handed to the
+  backoff once).
 - **The dropped CI jobs** (a681e74): web and Android are slated for removal at M1, but the user has
   not confirmed dropping them from CI.
 
