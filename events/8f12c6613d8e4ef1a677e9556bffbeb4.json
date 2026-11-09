@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-09T23:43:21+00:00",
+  "reason": "capture flight for runway specular",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "f0d14d5244414e37af426e384147dceb",
+  "updated_at": "2026-11-09T23:43:21+00:00"
+}
