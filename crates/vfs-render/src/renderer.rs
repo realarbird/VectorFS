@@ -18,7 +18,7 @@ use crate::hot::{Hot, Reloads, Shader, Source};
 use crate::lamps::{Lamp, LampsUniform};
 use crate::occlusion::{AmbientOcclusion, OcclusionView};
 use crate::post::{Exposure, Post};
-use crate::rain::{Rain, RainView};
+use crate::precipitation::{Precipitation, PrecipitationView};
 use crate::shadow::{AircraftShadow, CASCADE_SPLITS, CascadeShadow, ShadowFocus, ShadowTarget, cascade};
 use crate::stand_in::StandIn;
 use crate::stars::Stars;
@@ -86,7 +86,7 @@ pub struct Renderer {
     temporal: Temporal,
     clouds: Clouds,
     stars: Stars,
-    rain: Rain,
+    precipitation: Precipitation,
     /// The Earth's turn from the stars, radians: Greenwich sidereal time.
     sidereal: f64,
     /// The moon's centre, ECEF metres.
@@ -298,7 +298,7 @@ impl Renderer {
         let temporal = Temporal::new(gpu, &targets, output, &view_buffer, &post.exposure);
         let clouds = Clouds::new(gpu, &targets, &view_buffer, &atmosphere, &cloud_shadow);
         let stars = Stars::new(gpu, &view_layout, &atmosphere);
-        let rain = Rain::new(gpu, &view_layout, &targets);
+        let precipitation = Precipitation::new(gpu, &view_layout, &targets);
         let stand_in = StandIn::new(gpu, &targets);
         let forward_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("forward light"),
@@ -339,7 +339,7 @@ impl Renderer {
             temporal,
             clouds,
             stars,
-            rain,
+            precipitation,
             sidereal: 0.0,
             moon: None,
             fog: (0.0, 0.0),
@@ -458,7 +458,7 @@ impl Renderer {
         self.temporal.reload(gpu, &mut reloads);
         self.clouds.reload(gpu, &mut reloads);
         self.stars.reload(gpu, &mut reloads);
-        self.rain.reload(gpu, &mut reloads);
+        self.precipitation.reload(gpu, &mut reloads);
         self.stand_in.reload(gpu, &mut reloads);
         for pass in &mut self.passes {
             pass.reload(gpu, &mut reloads);
@@ -535,14 +535,26 @@ impl Renderer {
     }
 
     /// How hard it rains from the next frame on, 0 (dry, the default) to 1 (heavy): drops falling
-    /// around the eye, streaking as it moves. Only the look changes.
+    /// around the eye, carried by the surface wind and streaking as it moves. Only the look
+    /// changes.
     pub fn set_rain(&mut self, intensity: f32) {
-        self.rain.intensity = if intensity.is_finite() { intensity.clamp(0.0, 1.0) } else { 0.0 };
+        self.precipitation.set_rain(if intensity.is_finite() { intensity.clamp(0.0, 1.0) } else { 0.0 });
     }
 
     /// How hard it rains, as `set_rain` left it.
     pub fn rain(&self) -> f32 {
-        self.rain.intensity
+        self.precipitation.rain()
+    }
+
+    /// How hard it snows from the next frame on, 0 (none, the default) to 1 (heavy): flakes
+    /// drifting down around the eye on the surface wind. Only the look changes.
+    pub fn set_snow(&mut self, intensity: f32) {
+        self.precipitation.set_snow(if intensity.is_finite() { intensity.clamp(0.0, 1.0) } else { 0.0 });
+    }
+
+    /// How hard it snows, as `set_snow` left it.
+    pub fn snow(&self) -> f32 {
+        self.precipitation.snow()
     }
 
     /// Where the moon's centre is, ECEF metres, or `None` to draw no moon (the default). The sky
@@ -605,7 +617,7 @@ impl Renderer {
         self.temporal.resize(gpu, &self.targets, self.output, &self.view_buffer, &self.post.exposure);
         self.clouds.resize(gpu, &self.targets, &self.view_buffer, &self.atmosphere, &self.cloud_shadow);
         self.stand_in.resize(gpu, &self.targets);
-        self.rain.resize(gpu, &self.targets);
+        self.precipitation.resize(gpu, &self.targets);
         self.tonemap_group = tonemap_group(
             gpu,
             &self.tonemap_layout,
@@ -638,7 +650,7 @@ impl Renderer {
         self.fov_y = inputs.fov_y;
         let view_proj = Mat4::from_translation(jitter.extend(0.0)) * projection * view;
         // Positions are relative to this frame's eye; last frame's matrix expects them relative to its eye.
-        // How fast the eye moves, from where it was last frame; rain streaks by it.
+        // How fast the eye moves, from where it was last frame; rain and snow streak by it.
         let eye_velocity = self
             .previous
             .map_or(DVec3::ZERO, |(eye, _)| (inputs.eye_ecef - eye) / f64::from(inputs.dt.max(1e-3)));
@@ -847,11 +859,12 @@ impl Renderer {
         );
         // Stars where the sky shows, before the clouds lie over them.
         let per_pixel = 2.0 * (inputs.fov_y * 0.5).tan() / self.targets.height as f32;
-        let rain = RainView {
+        let falling = PrecipitationView {
             eye_ecef: inputs.eye_ecef,
             eye_velocity,
             down,
-            clock: self.clock,
+            wind: self.surface_wind,
+            dt: inputs.dt,
             clip: projection * view,
             output: self.output,
             fov_y: inputs.fov_y,
@@ -862,7 +875,7 @@ impl Renderer {
                 layer.coverage.clamp(0.0, 1.0) * below as f32
             }),
         };
-        self.rain.prepare(gpu, &rain, &self.targets);
+        self.precipitation.prepare(gpu, &falling, &self.targets);
         self.stars.draw(gpu, &mut encoder, &self.targets, &self.view_group, self.sidereal, per_pixel, timer);
         self.clouds.run(&mut encoder, &self.targets, timer);
         {
@@ -903,9 +916,9 @@ impl Renderer {
             let hdr = &self.targets.hdr_texture;
             self.temporal.run(gpu, &mut encoder, &self.targets, jitter_delta, jitter, hdr, timer);
         }
-        // Rain over the resolved frame, which the post chain reads.
+        // Rain and snow over the resolved frame, which the post chain reads.
         let resolved = self.upscaled_view.as_ref().unwrap_or(&self.targets.hdr);
-        self.rain.draw(&mut encoder, resolved, &self.view_group, &self.forward_group, timer);
+        self.precipitation.draw(&mut encoder, resolved, &self.view_group, &self.forward_group, timer);
         self.post.run(gpu, &mut encoder, inputs.exposure, inputs.dt, timer);
         draw_fullscreen(
             &mut encoder,

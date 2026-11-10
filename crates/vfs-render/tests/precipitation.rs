@@ -1,5 +1,6 @@
-//! Rain on the GPU: heavy rain streaks the view, with or without temporal anti-aliasing; dry
-//! again, the frame is the dry frame, byte for byte.
+//! Rain and snow on the GPU: heavy rain streaks the view, with or without temporal anti-aliasing;
+//! snow shows; dry again, the frame is the dry frame, byte for byte; the ground hides what falls
+//! beneath it.
 
 use glam::DVec3;
 use vfs_core::geodesy::{ned_basis, to_ecef};
@@ -11,6 +12,9 @@ const HEIGHT: u32 = 180;
 /// The share of the frame heavy rain must change. The overcast's own dither from frame to frame
 /// changes about 0.003 of it.
 const SHOWS: f64 = 0.03;
+/// The same for heavy snow, whose flakes are fewer pixels than rain's streaks: about half the 0.031
+/// it changes on lavapipe.
+const SNOW_SHOWS: f64 = 0.015;
 
 /// The share of pixels that differ by more than a few display levels.
 fn changed(a: &[u8], b: &[u8]) -> f64 {
@@ -139,4 +143,54 @@ fn the_ground_hides_the_drops_beneath_it() {
         eprintln!("at render scale {scale}: {hidden:.4} of the pixels from 0.2 m, {above:.3} from 100 m");
         assert!(hidden < 0.05 * above, "drops under the ground show: {hidden:.4} of the pixels");
     }
+}
+
+/// Heavy snow under an overcast shows as flakes, and none after snow is the dry frame.
+#[test]
+fn heavy_snow_shows_and_none_after_it_is_the_dry_frame() {
+    let Some(mut capture) = Capture::for_test(WIDTH, HEIGHT) else {
+        return;
+    };
+    capture.add_reference_ground();
+    let (lat, lon) = (43.6 * DEG, -110.7 * DEG);
+    let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+    let up = -down;
+    let inputs = FrameInputs {
+        eye_ecef: DVec3::from(to_ecef(lat, lon, 100.0)),
+        forward: north.as_vec3(),
+        up: up.as_vec3(),
+        fov_y: 60.0f32.to_radians(),
+        sun: (up * 0.6 + east * 0.8).normalize().as_vec3(),
+        exposure: Exposure::Manual(30.0),
+        dt: 1.0 / 60.0,
+    };
+    let snow = |capture: &mut Capture, amount: f32, frames: usize| {
+        capture.renderer_mut().set_snow(amount);
+        for _ in 1..frames {
+            let _ = capture.frame(&inputs).expect("warm-up");
+        }
+        capture.frame(&inputs).expect("frame")
+    };
+    let dry = snow(&mut capture, 0.0, 2);
+    let _ = snow(&mut capture, 1.0, 2);
+    let dry_again = snow(&mut capture, 0.0, 2);
+    assert!(dry == dry_again, "no snow after snow is not the dry frame");
+
+    capture.renderer_mut().set_clouds(Some(CloudLayer {
+        base_m: 600.0,
+        top_m: 1600.0,
+        ground_m: 0.0,
+        coverage: 1.0,
+        visibility_m: 20_000.0,
+        wind_ecef: glam::Vec3::ZERO,
+    }));
+    // Carried by a 5 m/s wind from the west.
+    capture.renderer_mut().set_surface_wind((east * 5.0).as_vec3());
+    let dry = snow(&mut capture, 0.0, 2);
+    let snowing = snow(&mut capture, 1.0, 2);
+    save("snow.png", &snowing);
+    let share = changed(&snowing, &dry);
+    let strength = difference(&snowing, &dry);
+    eprintln!("heavy snow changes {share:.3} of the pixels, {strength:.3} levels on average");
+    assert!(share > SNOW_SHOWS, "heavy snow changes only {share:.3} of the pixels");
 }
