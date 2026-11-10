@@ -67,15 +67,33 @@ const RIPPLE_PHASES = array<f32, 16>(
 // constant part, the slope with no wind, is left to the water's own roughness.
 const SLOPE_VARIANCE_PER_WIND: f32 = 0.00512;
 // Sinusoids alone tile into a lattice. Two long undulations (50 and 83 m, radians per metre) turn
-// each ripple's phase by up to BEND radians, bending its crests, and three longer ones (130, 210
-// and 340 m) scale the slope by up to half either way, into the rougher and calmer patches gusts
-// leave.
+// each ripple's phase by up to BEND radians, bending its crests. Gusts leave rougher and calmer
+// patches: smooth noise over 180 m and 70 m scales the slope by up to half either way. Noise, not
+// more sinusoids: three of those showed as a plaid across the distant sea, where every ripple is
+// roughness.
 const BEND_A = vec2f(0.0948, 0.0824);
 const BEND_B = vec2f(-0.0344, 0.0675);
 const BEND: f32 = 2.0;
-const PATCH_A = vec2f(0.0298, -0.0381);
-const PATCH_B = vec2f(0.0248, 0.0167);
-const PATCH_C = vec2f(-0.0035, 0.0181);
+const GUST_M = vec2f(180.0, 70.0);
+
+// A hash of a lattice point to 0 to 1.
+fn lattice(c: vec2i) -> f32 {
+    var h = (bitcast<u32>(c.x) * 0x8da6b343u) ^ (bitcast<u32>(c.y) * 0xd8163841u);
+    h = (h ^ (h >> 13u)) * 0x5bd1e995u;
+    h = h ^ (h >> 15u);
+    return f32(h) / 4294967295.0;
+}
+
+// Smooth value noise, 0 to 1, varying over about one unit of `p`.
+fn value_noise(p: vec2f) -> f32 {
+    let cell = floor(p);
+    let f = p - cell;
+    let u = f * f * (3.0 - 2.0 * f);
+    let c = vec2i(cell);
+    let bottom = mix(lattice(c), lattice(c + vec2i(1, 0)), u.x);
+    let top = mix(lattice(c + vec2i(0, 1)), lattice(c + vec2i(1, 1)), u.x);
+    return mix(bottom, top, u.y);
+}
 
 // The water's slope on the ripple plane (east and north) under `wind` (m/s on the plane, towards
 // where it blows), and the mean square slope of the ripples the pixel can't show, which roughen
@@ -84,9 +102,8 @@ fn ripples(plane: vec2f, wind: vec2f, dx: vec2f, dy: vec2f) -> vec3f {
     let speed = length(wind);
     let heading = wind / speed;
     // Equal shares of the wind's slope variance, as equal steps of log length carry about equal
-    // slope: a sinusoid of slope amplitude a carries a²/2. The gusts' mean square is about 1.
-    let gusts = 1.0
-        + 0.5 * (0.5 * sin(dot(PATCH_A, plane)) + 0.3 * sin(dot(PATCH_B, plane)) + 0.2 * sin(dot(PATCH_C, plane)));
+    // slope: a sinusoid of slope amplitude a carries a²/2. The gusts average 1, from 0.5 to 1.5.
+    let gusts = 0.5 + 0.7 * value_noise(plane / GUST_M.x) + 0.3 * value_noise(plane / GUST_M.y + 17.3);
     let amplitude = gusts * sqrt(2.0 * SLOPE_VARIANCE_PER_WIND * speed / f32(RIPPLES));
     let bend_a = vec2f(sin(dot(BEND_A, plane)), cos(dot(BEND_A, plane)));
     let bend_b = vec2f(sin(dot(BEND_B, plane)), cos(dot(BEND_B, plane)));
