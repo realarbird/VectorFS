@@ -47,6 +47,8 @@ pub enum Request {
     RenderScale(f32),
     /// Turns the GPU time of each pass on or off.
     GpuTiming(bool),
+    /// Turns sharpening of an upscaled frame on or off.
+    Sharpen(bool),
 }
 
 /// How the renderer is drawing, for the performance readouts.
@@ -55,6 +57,8 @@ pub struct Render<'a> {
     /// What the scene renders at, and what it is shown at.
     pub size: (u32, u32),
     pub output: (u32, u32),
+    /// Whether an upscaled frame is sharpened.
+    pub sharpen: bool,
     /// Whether pass times are being taken, and their running averages, milliseconds, once any
     /// frame has come back.
     pub timing: bool,
@@ -690,6 +694,10 @@ fn performance(
             ui.label(format!("Rendering at {width} by {height}"));
         } else {
             ui.label(format!("Rendering at {width} by {height}, upscaled to {out_width} by {out_height}"));
+        }
+        let mut sharpen = render.sharpen;
+        if ui.checkbox(&mut sharpen, "Sharpen the upscaled frame").changed() {
+            requests.push(Request::Sharpen(sharpen));
         }
         let mut timing = render.timing;
         if ui.checkbox(&mut timing, "GPU time per pass").changed() {

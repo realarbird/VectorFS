@@ -12,7 +12,9 @@
 //! `--mute` is given. `--capture-flight <dir>` adds `--bench` to time frames, `--evening` to fly
 //! the same final with the sun low, and `--night` to fly it after dark with the lights on.
 //! `--render-scale 0.67` renders the scene at that fraction of the window's or capture's size and
-//! upscales it in the temporal pass (0.5 to 1; 1 by default). `--stand-in 6` adds a stand-in
+//! upscales it in the temporal pass (0.5 to 1; 1 by default). `--render-height 1080` keeps the
+//! scene's height at about that many pixels instead, whatever the window's size, within the same
+//! range (the plan's Balanced preset is about 1080p internal). `--stand-in 6` adds a stand-in
 //! load costing that many GPU milliseconds for passes not written yet, calibrated from pass times
 //! (the window takes them for it; the bench calibrates before timing). `--hot-shaders` rebuilds shaders
 //! edited in the source tree while the window runs. A panic on any thread writes a crash report
@@ -128,6 +130,12 @@ impl Start {
     }
 }
 
+/// The render scale that draws the scene about `height` pixels high in an output `output` pixels
+/// high; the renderer keeps it to its range.
+fn scale_for_height(height: f32, output: u32) -> f32 {
+    height / output.max(1) as f32
+}
+
 /// The number after `flag`, if the flag is given; an error names what it should be.
 fn number(args: &[String], flag: &str, what: &str) -> Result<Option<f32>> {
     args.iter()
@@ -143,6 +151,11 @@ fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     let start = Start::from_args(&args);
     let render_scale = number(&args, "--render-scale", "a number from 0.5 to 1")?;
+    let render_height = number(&args, "--render-height", "a height in pixels")?;
+    ensure!(
+        render_scale.is_none() || render_height.is_none(),
+        "give --render-scale or --render-height, not both"
+    );
     let stand_in = number(&args, "--stand-in", "GPU milliseconds")?;
     if args.iter().any(|arg| arg == "--smoke") {
         println!("Smoke frames rendered on {}", vfs_render::smoke_test()?);
@@ -164,12 +177,13 @@ fn main() -> Result<()> {
         } else {
             CaptureTime::Afternoon
         };
+        let render_scale = render_scale.or(render_height.map(|height| scale_for_height(height, 900)));
         return capture_flight(std::path::Path::new(dir), &start, bench, time, render_scale, stand_in);
     }
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
     let hot_shaders = args.iter().any(|arg| arg == "--hot-shaders").then(Instant::now);
-    let mut shell = Shell { start, hot_shaders, render_scale, stand_in, ..Shell::default() };
+    let mut shell = Shell { start, hot_shaders, render_scale, render_height, stand_in, ..Shell::default() };
     event_loop.run_app(&mut shell)?;
     shell.error.map_or(Ok(()), Err)
 }
@@ -858,6 +872,7 @@ fn capture_flight(
             scale: capture.renderer_mut().render_scale(),
             size: capture.renderer_mut().render_size(),
             output: capture.size(),
+            sharpen: capture.renderer_mut().upscale_sharpening(),
             timing,
             times: &times,
         },
@@ -1065,8 +1080,10 @@ struct Shell {
     last_frame: Option<Instant>,
     /// With `--hot-shaders`, when the shader files were last looked at for changes.
     hot_shaders: Option<Instant>,
-    /// `--render-scale` and `--stand-in`, if given.
+    /// `--render-scale`, `--render-height` and `--stand-in`, if given. A render height is kept as
+    /// the window resizes, until the developer overlay sets a scale.
     render_scale: Option<f32>,
+    render_height: Option<f32>,
     stand_in: Option<f32>,
     /// Whether the developer overlay asked for pass times and the GPU can give them, and their
     /// running averages.
@@ -1206,8 +1223,15 @@ impl Shell {
                 }
             }
             dev::Request::RenderScale(scale) => {
+                // A scale chosen by hand replaces any render height asked for.
+                self.render_height = None;
                 if let (Some(gpu), Some(renderer)) = (&self.gpu, &mut self.renderer) {
                     renderer.set_render_scale(gpu, scale);
+                }
+            }
+            dev::Request::Sharpen(on) => {
+                if let Some(renderer) = &mut self.renderer {
+                    renderer.set_upscale_sharpening(on);
                 }
             }
             dev::Request::GpuTiming(on) => {
@@ -1435,6 +1459,7 @@ impl Shell {
                         scale: renderer.render_scale(),
                         size: renderer.render_size(),
                         output: presenter.size(),
+                        sharpen: renderer.upscale_sharpening(),
                         timing: self.gpu_timing,
                         times: &self.gpu_times,
                     },
@@ -1448,6 +1473,10 @@ impl Shell {
         } else {
             self.chase.inputs(&snapshot, dt as f32)
         };
+        if let Some(height) = self.render_height {
+            // Unchanged scales cost nothing; a resized window gets a new one.
+            renderer.set_render_scale(gpu, scale_for_height(height, presenter.size().1));
+        }
         if let Some(checked) = &mut self.hot_shaders
             && checked.elapsed() >= SHADER_POLL
         {
@@ -1643,6 +1672,15 @@ impl ApplicationHandler for Shell {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_render_height_is_a_fraction_of_the_output_height() {
+        assert!((scale_for_height(1080.0, 1600) - 0.675).abs() < 1e-6);
+        assert_eq!(scale_for_height(1080.0, 1080), 1.0);
+        // Over 1 at a small window; the renderer keeps it to full size.
+        assert!(scale_for_height(1080.0, 900) > 1.0);
+        assert!(scale_for_height(1080.0, 0).is_finite());
+    }
 
     /// Holding the yoke with the left button, as from the cockpit.
     fn holding_the_yoke() -> Shell {

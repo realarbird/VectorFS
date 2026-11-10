@@ -439,6 +439,10 @@ impl Renderer {
         self.sharpen = on;
     }
 
+    pub fn upscale_sharpening(&self) -> bool {
+        self.sharpen
+    }
+
     /// The size the scene renders at.
     pub fn render_size(&self) -> (u32, u32) {
         (self.targets.width, self.targets.height)

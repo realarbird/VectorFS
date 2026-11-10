@@ -36,7 +36,7 @@
    - The resolve is blended, one part in ten, into the history reprojected along the motion of the nearest surface in each 3×3 block. The sky's reprojection comes from the camera's own rotation.
    - The history is sampled Catmull-Rom and clipped to this frame's YCoCg neighbourhood, in an exposure-compressed space.
    - A resize, a field-of-view change or a camera jump over 100 m starts the history again.
-   - **Upscaling** (`taau.wgsl`, `Renderer::set_render_scale`, `vectorfs --render-scale`). Below a render scale of 1 (down to 0.5) every step before this one runs at that fraction of the output's size, and this pass rebuilds the frame at output size instead:
+   - **Upscaling** (`taau.wgsl`, `Renderer::set_render_scale`, `vectorfs --render-scale`, or `--render-height` to keep the scene about that many pixels high as the window resizes). Below a render scale of 1 (down to 0.5) every step before this one runs at that fraction of the output's size, and this pass rebuilds the frame at output size instead:
      - Its history is at output size. Each output pixel gathers the 3×3 render pixels around it, each weighted by a Gaussian of how far its jittered sample fell from the pixel's centre, in output pixels.
      - The nearest of those weights is how much this frame knows about the pixel. The history's alpha keeps the weight it has gathered, capped at ten, and the new samples count for their share. A pixel sampled closely moves towards this frame, one sampled far off leans on its history.
      - The history is reprojected and clipped as above. With temporal anti-aliasing off, every frame starts afresh from its own samples, which is a plain spatial upscale.
@@ -220,7 +220,7 @@ Backquote in the window opens the developer overlay (`crates/vfs-app/src/dev.rs`
 - **Controls:** axis assignment, dead zone, response curve and live controller axes.
 - **Recording:** save the flight as a version 2 recording, replay one from a path, or export the last 3,600 frames of telemetry as CSV, with the web build's columns. Files go to `~/Documents/VectorFS` unless another folder is typed. A recording starts when the flight is released after terrain loads, because lookups made while it streamed in would make the recording unreplayable. A finished replay holds the flight, and Space resumes from where it ended.
 - **State vector:** the full simulation state.
-- **Performance:** the render scale (`Renderer::set_render_scale`), with the size the scene renders at, and the GPU time of each pass as running averages over about a second, when turned on and the GPU has timestamp queries.
+- **Performance:** the render scale (`Renderer::set_render_scale`; moving it replaces a `--render-height`), with the size the scene renders at, whether the upscaled frame is sharpened, and the GPU time of each pass as running averages over about a second, when turned on and the GPU has timestamp queries.
 - **Aircraft model:** load a GLB file in place of the drawn aircraft. It decodes off the render thread, and the old model stays until the new one is uploaded. Nodes the model lacks are listed as not animated. When the built exterior is missing or does not load, an empty model stands in and the overlay says why, so a file can still be loaded.
 
 Every function of the web build is now native.
