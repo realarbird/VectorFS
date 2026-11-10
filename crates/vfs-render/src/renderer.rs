@@ -85,6 +85,8 @@ pub struct Renderer {
     stars: Stars,
     /// The Earth's turn from the stars, radians: Greenwich sidereal time.
     sidereal: f64,
+    /// The moon's centre, ECEF metres.
+    moon: Option<DVec3>,
     forward_group: wgpu::BindGroup,
     /// The sub-pixel shift, NDC, last frame's projection had.
     jitter: glam::Vec2,
@@ -114,6 +116,8 @@ pub struct Renderer {
 /// The animation clock's cycle (`environment.w` in the view uniform): long enough that nothing
 /// visibly repeats, short enough that an f32 keeps sub-millisecond steps.
 pub const CLOCK_WRAP_S: f32 = 600.0;
+/// The moon's mean radius, metres.
+const MOON_RADIUS_M: f64 = 1_737_400.0;
 
 impl Renderer {
     pub fn new(gpu: &Gpu, output_format: wgpu::TextureFormat, width: u32, height: u32) -> Self {
@@ -325,6 +329,7 @@ impl Renderer {
             clouds,
             stars,
             sidereal: 0.0,
+            moon: None,
             forward_group,
             jitter: glam::Vec2::ZERO,
             fov_y: 0.0,
@@ -505,6 +510,12 @@ impl Renderer {
         self.surface_wind
     }
 
+    /// Where the moon's centre is, ECEF metres, or `None` to draw no moon (the default). The sky
+    /// shows it as a disc lit by the sun from the eye's place, so its phase follows.
+    pub fn set_moon(&mut self, centre_ecef: Option<DVec3>) {
+        self.moon = centre_ecef.filter(|c| c.is_finite());
+    }
+
     /// How far the Earth has turned from the stars, radians: Greenwich mean sidereal time as an
     /// angle, which turns the star field into ECEF axes. 0 by default.
     pub fn set_sidereal_angle(&mut self, radians: f64) {
@@ -643,6 +654,14 @@ impl Renderer {
             cascade_texels: fitted.map_or([0.0; 4], |c| [c[0].1, c[1].1, c[2].1, 0.0]),
             detail: [self.mip_bias(), self.wetness, 0.0, 0.0],
             environment: self.surface_wind.extend(self.clock).to_array(),
+            moon: self.moon.map_or([0.0; 4], |centre| {
+                let towards = centre - inputs.eye_ecef;
+                let radius = (MOON_RADIUS_M / towards.length()).clamp(0.0, 1.0).asin();
+                ecef_to_local
+                    .transform_vector3(towards.normalize().as_vec3())
+                    .extend(radius as f32)
+                    .to_array()
+            }),
         };
         gpu.queue.write_buffer(&self.view_buffer, 0, bytemuck::bytes_of(&uniform));
         let lamps = crate::lamps::uniform(&self.lamps, inputs.eye_ecef);

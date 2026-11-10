@@ -100,6 +100,9 @@ pub(crate) struct ViewUniform {
     /// xyz: the surface wind's velocity in ECEF axes, m/s, towards where it blows. w: the
     /// animation clock, seconds, wrapping every [`crate::CLOCK_WRAP_S`].
     pub environment: [f32; 4],
+    /// xyz: towards the moon's centre from the eye, east-north-up; w: its angular radius,
+    /// radians, 0 when there is no moon to draw.
+    pub moon: [f32; 4],
 }
 
 /// What geometry passes need to place themselves this frame.

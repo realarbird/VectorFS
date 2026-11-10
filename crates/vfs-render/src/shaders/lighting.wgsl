@@ -41,6 +41,8 @@ struct Lamps {
 const SUN_COS_RADIUS: f32 = 0.99998918;
 /// Sun disk radiance relative to the illuminance scale, chosen so the disk blooms rather than clips.
 const SUN_DISK_RADIANCE: f32 = 2.0e4;
+// The moon's albedo, as a Lambertian grey: about its geometric albedo.
+const MOON_ALBEDO: f32 = 0.12;
 /// Light bounced off the ground onto downward-facing surfaces.
 const GROUND_BOUNCE_ALBEDO: f32 = 0.15;
 /// Reflectance at normal incidence of dielectrics: paint, rock, soil, asphalt, vegetation.
@@ -80,6 +82,17 @@ fn sky(clip: vec2f, height: f32) -> vec3f {
         let edge = clamp((cos_sun - SUN_COS_RADIUS) / (1.0 - SUN_COS_RADIUS), 0.0, 1.0);
         let darkening = 1.0 - 0.6 * (1.0 - sqrt(edge));
         colour += transmittance(height, direction.z) * SUN_DISK_RADIANCE * darkening * view.sun_ecef.w;
+    }
+    // The moon: a grey sphere lit by the sun, seen as a disc of its angular radius, so its phase
+    // and terminator follow the sun's direction. Each point of the disc gives off
+    // MOON_ALBEDO / pi of the sunlight falling on it there; earthshine is left out.
+    let moon = view.moon;
+    let cos_moon = dot(direction, moon.xyz);
+    if (moon.w > 0.0 && cos_moon > cos(moon.w) && ray_sphere(vec3f(0.0, 0.0, height), direction, BOTTOM) < 0.0) {
+        let across = (direction - moon.xyz * cos_moon) / sin(moon.w);
+        let facing = across - moon.xyz * sqrt(max(1.0 - dot(across, across), 0.0));
+        let lit = max(dot(normalize(facing), sun), 0.0);
+        colour += transmittance(height, direction.z) * (MOON_ALBEDO / PI) * lit * view.sun_ecef.w;
     }
     return colour;
 }

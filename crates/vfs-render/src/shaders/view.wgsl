@@ -34,6 +34,9 @@ struct View {
     // animation clock in seconds, wrapping every CLOCK_WRAP_S: anything it animates should repeat
     // a whole number of times a cycle, so the wrap doesn't show.
     environment: vec4f,
+    // xyz: towards the moon's centre from the eye, east-north-up; w: its angular radius, radians,
+    // 0 when there is no moon to draw.
+    moon: vec4f,
 }
 
 // The animation clock's cycle, seconds. Matches `CLOCK_WRAP_S` in renderer.rs.
