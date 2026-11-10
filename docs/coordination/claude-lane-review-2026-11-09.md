@@ -4,8 +4,8 @@ Claude worked alone from 9 November. Everything below is on `claude/laughing-gol
 and none of it is on main: each commit needs an independent verdict first. Main is docs-only
 ahead of `4ed59cb`.
 
-Evidence for the whole lane, on Linux x86_64 with lavapipe: `cargo xtask verify` 448/0/1 at
-`57c0638`, with every source rebuilt. The legacy export is unchanged at `b265a32`: 8,715 rows,
+Evidence for the whole lane, on Linux x86_64 with lavapipe: `cargo xtask verify` 449/0/1 at
+`8e326f6`, with every source rebuilt. The legacy export is unchanged at `b265a32`: 8,715 rows,
 sorted SHA-256 `821a53d7...a99e3`; nothing after it touches the simulator or the surface. Night and day capture
 flights at KJAC and KBOS ran with streamed terrain and replayed exactly. There is no native Metal
 or Windows result: GitHub Actions has run no job since 6 November, and the aircraft and kit GLBs
@@ -34,6 +34,7 @@ are not in this container.
 | f08a6e0 | `--render-height` keeps the scene at a height as the window resizes; overlay switch for upscale sharpening | Codex |
 | 5656289 | Water from the vector tiles' water layer: sea at mean sea level, lakes at their lowest shore; its own biased pipeline; dark, smooth, specular | Codex (code), Antigravity (look) |
 | 57c0638 | Rivers follow the ground: each vertex of a class `river` polygon a quarter metre over the lowest ground within 15 m of it; lakes stay flat | Codex (code), Antigravity (look) |
+| 8e326f6 | Buildings cast sun shadows into the terrain's cascades with texels of 10 m or finer (`CascadeViews::touches`); water casts none | Codex (code), Antigravity (look) |
 | 70e4366, 123ac46 | GPU test: airport lights through upscaling at 0.75 show as at full size and don't shimmer (the second formats and lints the first) | Codex |
 | 9049efa, aeaa5da | Wet airport pavement: `Renderer::set_wetness` via the view's `detail.y`, airport asphalt and paint darken, smooth and ask for specular; set from METAR rain, the overlay or `--wet`; look only | Codex (code), Antigravity (look) |
 | 194db41 | Developer overlay Performance section: render scale slider, live pass times from a ring of three readbacks (`poll_gpu_times`) | Codex |
@@ -100,6 +101,11 @@ are not in this container.
   shore, and the depth bias against the terrain's drape. Rivers (57c0638) follow the ground
   instead: check the 15 m search against shores mapped along cut banks, and rivers whose bed the
   elevation shows (tidal reaches with bathymetry), which would be drawn down in their beds.
+- **Building shadows** (8e326f6) give every resident tile an origin slot, so a tile the
+  camera doesn't see can still cast. Check the caster test (`CascadeViews::touches`), the 10 m
+  texel limit that leaves the far cascade out, both faces drawn with the terrain's slope bias, and
+  that the G-buffer pipelines only moved into a shared closure. The cost on lavapipe was within the
+  bench's run-to-run spread; nobody has measured it on a hardware GPU.
 - **The dropped CI jobs** (a681e74): web and Android are slated for removal at M1, but the user has
   not confirmed dropping them from CI.
 
