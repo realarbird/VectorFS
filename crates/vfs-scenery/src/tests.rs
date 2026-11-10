@@ -14,7 +14,7 @@ use vfs_world::{
     SurfaceSnapshot, WorldTerrain,
     geoid::Geoid,
     tiles::{TILE_SIZE, TerrainTile, TileKey, mercator_u, mercator_v},
-    vector::{Building, Geometry, Point, Polygon, VectorFeature, VectorTile, decode_tile},
+    vector::{Building, Geometry, Point, Polygon, VectorFeature, VectorTile, Water, decode_tile},
 };
 fn key() -> TileKey {
     TileKey { z: 14, x: 4960, y: 6059 }
@@ -346,9 +346,12 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
     assert_eq!(m.stats.limited, 0);
     assert_eq!(m.stats.polygons, 188);
     assert_eq!(m.parts.len(), 188);
-    assert_eq!(m.triangles(), 2914);
-    assert_eq!(m.element_count(), 8742);
-    assert!(m.gpu_bytes() < 8742 * 20);
+    // The buildings are as before water was drawn; the tile's two water polygons follow them.
+    assert_eq!(m.water_first, 8742);
+    assert_eq!(m.water_first / 3, 2914);
+    assert_eq!(m.stats.water, 2);
+    assert_eq!(m.triangles(), 3120);
+    assert!(m.gpu_bytes() < m.element_count() * 20);
     assert_eq!(
         m.parts.iter().fold((0, 0, 0), |(w, r, f), p| (
             w + p.wall_triangles,
@@ -626,4 +629,63 @@ fn hardware_gbuffer_residency_evicts_farthest_and_rebuilds_after_focus_moves() {
     assert_eq!(link.status().gpu_bytes, budget);
     assert_eq!(link.status().gpu_error, None);
     link.shutdown();
+}
+
+/// `tile` with a square of water of `class` beside its buildings.
+fn with_water(mut tile: VectorTile, class: &str) -> VectorTile {
+    tile.water.push(VectorFeature {
+        id: None,
+        ordinal: 3,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(2500, 2500), (3500, 2500), (3500, 3500), (2500, 3500)]),
+            holes: Vec::new(),
+        }]),
+        attributes: Water { class: Some(class.to_owned()), intermittent: None, brunnel: None },
+    });
+    tile
+}
+
+/// Heights above mean sea level of the water vertices.
+fn water_msl(mesh: &BuildingMesh, s: &SurfaceSnapshot) -> Vec<f64> {
+    (mesh.water_first..mesh.element_count())
+        .map(|i| {
+            let ll = from_ecef(world_position(mesh, &mesh.vertices[mesh.indices.at(i)]).to_array());
+            ll.altitude - s.geoid(ll.lat, ll.lon)
+        })
+        .collect()
+}
+
+#[test]
+fn water_follows_the_buildings_flat_at_its_level() {
+    let s = surface(100.0);
+    let m = build_buildings(&with_water(square(), "lake"), &s).unwrap();
+    assert_eq!((m.stats.buildings, m.stats.water), (1, 1));
+    assert!(
+        m.water_first > 0 && m.water_first < m.element_count(),
+        "{} of {}",
+        m.water_first,
+        m.element_count()
+    );
+    // One run at the end: only water from water_first on, and only there.
+    for i in 0..m.element_count() {
+        let v = m.vertices[m.indices.at(i)];
+        assert_eq!(v.material() == WATER, i >= m.water_first, "element {i}");
+        if v.material() == WATER {
+            assert!(v.normal()[2].abs() > 0.0 || v.normal() != [0.0; 3]);
+        }
+    }
+    // A lake stands at its shore's height, a quarter metre up.
+    assert!(water_msl(&m, &s).iter().all(|h| (h - 100.25).abs() < 0.01), "{:?}", water_msl(&m, &s));
+
+    // The sea stands at sea level over a sea floor 20 m down.
+    let floor = surface(-20.0);
+    let sea =
+        build_buildings(&with_water(decode_tile(key(), "test", &[]).unwrap(), "ocean"), &floor).unwrap();
+    assert_eq!((sea.stats.water, sea.water_first), (1, 0));
+    assert!(water_msl(&sea, &floor).iter().all(|h| (h - 0.25).abs() < 0.01), "{:?}", water_msl(&sea, &floor));
+
+    // Without water a tile's mesh is all buildings.
+    let dry = build_buildings(&square(), &s).unwrap();
+    assert_eq!(dry.water_first, dry.element_count());
 }

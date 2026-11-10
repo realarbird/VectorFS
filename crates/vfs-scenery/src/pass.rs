@@ -12,11 +12,19 @@ const SHADER: Shader = vfs_render::shader!("scenery.wgsl");
 struct Draw {
     origin: [f32; 4],
 }
+/// Buildings and water from one module: the same shader, water with a depth bias so it stays over
+/// the terrain's drape of the same ground.
+struct Pipelines {
+    buildings: wgpu::RenderPipeline,
+    water: wgpu::RenderPipeline,
+}
 struct Resident {
     tile: Arc<VectorTile>,
     buffer: wgpu::Buffer,
     index: Option<(wgpu::Buffer, wgpu::IndexFormat)>,
     count: u32,
+    /// Elements from here on are water.
+    water_first: u32,
     centre: DVec3,
     bounds: (DVec3, f64),
     bytes: usize,
@@ -30,7 +38,7 @@ struct Deferred {
 }
 pub struct Buildings {
     link: Arc<SceneryLink>,
-    pipeline: Hot<wgpu::RenderPipeline>,
+    pipelines: Hot<Pipelines>,
     draw_buffer: wgpu::Buffer,
     draw_group: wgpu::BindGroup,
     stride: u64,
@@ -83,14 +91,17 @@ impl Buildings {
             immediate_size: 0,
         });
         let sources = vec![VIEW_WGSL.into(), SHADER.into()];
-        let pipeline = Hot::new(gpu, "scenery buildings", sources, move |gpu, source| {
-            let d = &gpu.device;
-            let module = d.create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some("scenery buildings"),
-                source: wgpu::ShaderSource::Wgsl(source.into()),
-            });
-            d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some("scenery buildings"),
+        let pipelines =
+            Hot::new(gpu, "scenery buildings", sources, move |gpu, source| {
+                let d = &gpu.device;
+                let module = d.create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("scenery buildings"),
+                    source: wgpu::ShaderSource::Wgsl(source.into()),
+                });
+                let pipeline =
+                    |label, bias| {
+                        d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
                 layout: Some(&layout),
                 vertex: wgpu::VertexState {
                     module: &module,
@@ -109,15 +120,24 @@ impl Buildings {
                     targets: &gbuffer_targets(),
                 }),
                 primitive: wgpu::PrimitiveState { cull_mode: Some(wgpu::Face::Back), ..Default::default() },
-                depth_stencil: Some(depth_state()),
+                depth_stencil: Some(wgpu::DepthStencilState { bias, ..depth_state() }),
                 multisample: wgpu::MultisampleState::default(),
                 multiview_mask: None,
                 cache: None,
             })
-        });
+                    };
+                Pipelines {
+                    buildings: pipeline("scenery buildings", wgpu::DepthBiasState::default()),
+                    // As the airport's asphalt: in front of the terrain's coarser drape at range.
+                    water: pipeline(
+                        "scenery water",
+                        wgpu::DepthBiasState { constant: 8, slope_scale: 1.5, clamp: 0.0 },
+                    ),
+                }
+            });
         Self {
             link,
-            pipeline,
+            pipelines,
             draw_buffer,
             draw_group,
             stride,
@@ -167,7 +187,7 @@ fn planes(view: &FrameView) -> [Vec4; 4] {
 }
 impl GeometryPass for Buildings {
     fn reload(&mut self, gpu: &Gpu, reloads: &mut Reloads) {
-        self.pipeline.refresh(gpu, reloads);
+        self.pipelines.refresh(gpu, reloads);
     }
     fn prepare(&mut self, gpu: &Gpu, view: &FrameView) {
         let (serial, wanted, focus) = self.link.snapshot(view.eye_ecef);
@@ -242,6 +262,7 @@ impl GeometryPass for Buildings {
                                     buffer,
                                     index,
                                     count: mesh.element_count() as u32,
+                                    water_first: mesh.water_first as u32,
                                     centre: mesh.centre,
                                     bounds: mesh.bounds,
                                     bytes,
@@ -305,16 +326,23 @@ impl GeometryPass for Buildings {
         );
     }
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
-        pass.set_pipeline(&self.pipeline);
-        for (i, k) in self.draws.iter().enumerate() {
-            let r = &self.resident[k];
-            pass.set_bind_group(1, &self.draw_group, &[(i as u64 * self.stride) as u32]);
-            pass.set_vertex_buffer(0, r.buffer.slice(..));
-            if let Some((index, format)) = &r.index {
-                pass.set_index_buffer(index.slice(..), *format);
-                pass.draw_indexed(0..r.count, 0, 0..1);
-            } else {
-                pass.draw(0..r.count, 0..1);
+        // Each tile's buildings, then its water: one run at the end of its mesh.
+        for (pipeline, water) in [(&self.pipelines.buildings, false), (&self.pipelines.water, true)] {
+            pass.set_pipeline(pipeline);
+            for (i, k) in self.draws.iter().enumerate() {
+                let r = &self.resident[k];
+                let range = if water { r.water_first..r.count } else { 0..r.water_first };
+                if range.is_empty() {
+                    continue;
+                }
+                pass.set_bind_group(1, &self.draw_group, &[(i as u64 * self.stride) as u32]);
+                pass.set_vertex_buffer(0, r.buffer.slice(..));
+                if let Some((index, format)) = &r.index {
+                    pass.set_index_buffer(index.slice(..), *format);
+                    pass.draw_indexed(range, 0, 0..1);
+                } else {
+                    pass.draw(range, 0..1);
+                }
             }
         }
     }

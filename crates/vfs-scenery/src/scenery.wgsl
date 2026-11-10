@@ -1,4 +1,6 @@
 @group(0) @binding(0) var<uniform> view: View;
+// Open water: smooth, but wind ripples it enough that the sun shows as a glitter path, not a disc.
+const WATER_ROUGHNESS: f32 = 0.12;
 struct Draw { origin: vec4f }
 @group(1) @binding(0) var<uniform> draw: Draw;
 struct Vertex {
@@ -13,6 +15,8 @@ struct Varyings {
     @location(2) roughness: f32,
     @location(3) current: vec4f,
     @location(4) previous: vec4f,
+    // 1 for water, 0 for buildings (the normal's fourth component).
+    @location(5) water: f32,
 }
 struct GBuffer {
     @location(0) albedo: vec4f,
@@ -28,7 +32,8 @@ struct GBuffer {
     out.previous = view.prev_view_proj * vec4f(world, 1.0);
     out.normal = vertex.normal.xyz;
     out.albedo = vertex.albedo.rgb;
-    out.roughness = 0.9;
+    out.water = select(0.0, 1.0, vertex.normal.w > 0.5);
+    out.roughness = select(0.9, WATER_ROUGHNESS, vertex.normal.w > 0.5);
     return out;
 }
 @fragment fn fs_main(in: Varyings) -> GBuffer {
@@ -36,6 +41,7 @@ struct GBuffer {
     out.albedo = vec4f(in.albedo, 1.0);
     out.normal = vec4f(normalize(in.normal), in.roughness);
     out.motion = in.current.xy / in.current.w - in.previous.xy / in.previous.w;
-    out.emissive = vec4f(0.0);
+    // Water reflects as a dielectric does (the resolve's specular); buildings don't ask for it.
+    out.emissive = vec4f(0.0, 0.0, 0.0, in.water);
     return out;
 }
