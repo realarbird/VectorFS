@@ -32,6 +32,7 @@ they disagree. The live board and inbox are authoritative after this.
 | Night windows | 62b7fc3 | Building walls show lit windows after dusk (a hashed grid of panes, their average where sub-pixel); Jackson shows on the night approach; unreviewed |
 | Low visibility | 4915040, 620ca88, de7d3f9 | The view hazes by the reported visibility (Koschmieder, a layer near the ground with its own light); lights and glass behind it too; `--visibility`; unreviewed |
 | Falling rain | da84803, d6968ec | Streaks of drops around the eye, drawn after the temporal pass with their own depth test; set from METAR rain, `--rain` or the overlay; look only; unreviewed |
+| Falling snow | 1473280 | Flakes drifting on the surface wind, which now carries rain too; set from METAR snow, `--snow` or the overlay; look only; unreviewed |
 | Moon | d39672f | The moon where the Almanac's series puts it (a few tenths of a degree at the 2024 and 2025 eclipses), a sun-lit disc so its phase is right; unreviewed |
 | Stars | 2227da9 | The Yale Bright Star Catalogue to magnitude 6 at real illuminance, turned by sidereal time; in the KJAC night flight no star shows: the exposure is at its −13 EV floor, and stars to magnitude 4 need about −20 EV (night-tone decision); unreviewed |
 | Cloud shadows | e7dabaf, 4f046e4, bd41761 | The cloud layer shades the ground: a shadow map on its base, drawn before the resolve, dims the direct sun; under the layer sky light greys by coverage (4f046e4) and the haze dims (bd41761); unreviewed |
@@ -52,8 +53,8 @@ they disagree. The live board and inbox are authoritative after this.
 From 9 November Claude is working alone; the unreviewed commits above wait for
 an independent review before main. The lane's
 `docs/coordination/claude-lane-review-2026-11-09.md` gives a reviewer each commit, its owner
-and what to look at hardest. The lane passes `cargo xtask verify` 470/0/1 at
-03308c4, with every source rebuilt; its legacy export was unchanged at b265a32 (nothing since touches the simulator or
+and what to look at hardest. The lane passes `cargo xtask verify` 474/0/1 at
+1473280, with every source rebuilt; its legacy export was unchanged at b265a32 (nothing since touches the simulator or
 surface). Night and day capture flights at KJAC ran here on lavapipe with
 streamed terrain (the tile hosts are reachable), replays exact; there is no
 aircraft GLB in this container, so they show no aircraft or landing beam. Linux x86_64 evidence, lavapipe installed: `cargo xtask verify`
