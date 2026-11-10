@@ -8,6 +8,8 @@ struct Draw {
     // it, metres. One plane for every tile, so the ripples run on across seams.
     east: vec4f,
     north: vec4f,
+    // xyz: the plane's up; w: the tile centre's height along it, metres.
+    up: vec4f,
 }
 @group(1) @binding(0) var<uniform> draw: Draw;
 struct Vertex {
@@ -26,6 +28,8 @@ struct Varyings {
     @location(5) water: f32,
     // Where the point lies on the ripple plane, east and north, metres.
     @location(6) plane: vec2f,
+    // Its height along the plane's up, metres, for the storeys of the night windows.
+    @location(7) height: f32,
 }
 struct GBuffer {
     @location(0) albedo: vec4f,
@@ -47,6 +51,7 @@ struct GBuffer {
         dot(draw.east.xyz, vertex.position) + draw.east.w,
         dot(draw.north.xyz, vertex.position) + draw.north.w,
     );
+    out.height = dot(draw.up.xyz, vertex.position) + draw.up.w;
     return out;
 }
 
@@ -137,10 +142,44 @@ fn ripples(plane: vec2f, wind: vec2f, dx: vec2f, dy: vec2f) -> vec3f {
     return vec3f(slope, unresolved);
 }
 
+// Night windows: every wall a grid of bays BAY_M wide and storeys STOREY_M high, counted from a
+// datum on the plane, each with a pane in its middle. LIT_SHARE of them are lit, picked by a hash
+// of the cell so the pattern stays put. Window light is warm interior light through glass, of the
+// order of 40 nits; an estimate.
+const BAY_M: f32 = 3.0;
+const STOREY_M: f32 = 3.2;
+const LIT_SHARE: f32 = 0.35;
+const PANE: vec4f = vec4f(0.25, 0.75, 0.3, 0.75);
+const WINDOW_NITS: f32 = 40.0;
+const WINDOW_COLOUR: vec3f = vec3f(1.0, 0.72, 0.42);
+
+// The light a wall with outward `normal` gives off at night where it lies at `plane` and
+// `height`. `dx`, `dy`, `dhx` and `dhy` are the plane's and the height's change from one pixel to
+// the next. Where a bay spans under about four pixels the panes would shimmer, so the wall gives
+// off their average instead. Roofs and floors give off nothing.
+fn windows(plane: vec2f, height: f32, normal: vec3f, dx: vec2f, dy: vec2f, dhx: f32, dhy: f32) -> vec3f {
+    if (abs(dot(normal, draw.up.xyz)) > 0.3) {
+        return vec3f(0.0);
+    }
+    let outward = normalize(vec2f(dot(normal, draw.east.xyz), dot(normal, draw.north.xyz)));
+    let along = vec2f(-outward.y, outward.x);
+    let cell = vec2f(dot(plane, along) / BAY_M, height / STOREY_M);
+    let f = fract(cell);
+    let lit = select(0.0, 1.0, lattice(vec2i(floor(cell))) < LIT_SHARE);
+    let pane = step(PANE.x, f.x) * step(f.x, PANE.y) * step(PANE.z, f.y) * step(f.y, PANE.w);
+    let average = LIT_SHARE * (PANE.y - PANE.x) * (PANE.w - PANE.z);
+    let cells_per_pixel =
+        max(max(abs(dot(dx, along)), abs(dot(dy, along))) / BAY_M, max(abs(dhx), abs(dhy)) / STOREY_M);
+    let shown = mix(lit * pane, average, smoothstep(0.15, 0.3, cells_per_pixel));
+    return WINDOW_COLOUR * (WINDOW_NITS / NITS_PER_UNIT) * shown;
+}
+
 @fragment fn fs_main(in: Varyings) -> GBuffer {
     // Before any branch, as derivatives need every pixel: metres of the ripple plane per pixel.
     let dx = dpdx(in.plane);
     let dy = dpdy(in.plane);
+    let dhx = dpdx(in.height);
+    let dhy = dpdy(in.height);
     var normal = normalize(in.normal);
     var roughness = in.roughness;
     let wind = vec2f(dot(view.environment.xyz, draw.east.xyz), dot(view.environment.xyz, draw.north.xyz));
@@ -157,5 +196,10 @@ fn ripples(plane: vec2f, wind: vec2f, dx: vec2f, dy: vec2f) -> vec3f {
     out.motion = in.current.xy / in.current.w - in.previous.xy / in.previous.w;
     // Water reflects as a dielectric does (the resolve's specular); buildings don't ask for it.
     out.emissive = vec4f(0.0, 0.0, 0.0, in.water);
+    // Windows light up as the sun goes down, fully once it is 6 degrees under the horizon.
+    let dusk = smoothstep(0.0, -0.1, normalize(view.sun_local.xyz).z);
+    if (in.water < 0.5 && dusk > 0.0) {
+        out.emissive = vec4f(windows(in.plane, in.height, normal, dx, dy, dhx, dhy) * dusk, 0.0);
+    }
     return out;
 }

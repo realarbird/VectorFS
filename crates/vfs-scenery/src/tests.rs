@@ -915,3 +915,85 @@ fn wind_ripples_water_and_calm_leaves_it_a_mirror() {
     let (still, rippled) = (texture(&calm), texture(&windy));
     assert!(rippled > 4.0 * still + 0.5, "{rippled:.2} a pixel under wind against {still:.2} calm");
 }
+
+/// Windows light up at night. A 60 m tower seen from 250 m off its east face, at the exposure an
+/// eye adapted to the dark reaches: by night its lit panes stand out from the wall; by day, with
+/// the sun up, the wall is plain.
+#[test]
+fn windows_light_up_at_night() {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (320, 240);
+    let Some(mut capture) = Capture::for_test(SIZE.0, SIZE.1) else {
+        return;
+    };
+    capture.add_reference_ground();
+    let (lat, lon) = geo(key(), DVec2::splat(2048.0), 4096);
+    let s = surface(-surface(0.0).geoid(lat, lon) as f32);
+    let t = Arc::new(tile(
+        ring(&[(1950, 1950), (2150, 1950), (2150, 2150), (1950, 2150)]),
+        Vec::new(),
+        Some(60.0),
+    ));
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    link.want([t]).unwrap();
+    let [n, e, d] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -d;
+    let target = DVec3::from(to_ecef(lat, lon, 30.0));
+    let frame = |capture: &mut Capture, sun: DVec3, exposure: Exposure| {
+        let eye = target + e * 250.0;
+        let inputs = FrameInputs {
+            eye_ecef: eye,
+            forward: (target - eye).normalize().as_vec3(),
+            up: up.as_vec3(),
+            fov_y: 40_f32.to_radians(),
+            sun: sun.normalize().as_vec3(),
+            exposure,
+            dt: 1.0 / 60.0,
+        };
+        capture.frame(&inputs).unwrap();
+        capture.frame(&inputs).unwrap()
+    };
+    let night_sun = -up * 0.5 + n;
+    let night = Exposure::Manual(0.18 * 8192.0);
+    let start = Instant::now();
+    while link.status().gpu_tiles != 1 {
+        frame(&mut capture, night_sun, night);
+        assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+    }
+    let dark = frame(&mut capture, night_sun, night);
+    let day = frame(&mut capture, up + e, Exposure::Manual(8.0));
+    if let Some(out) = std::env::var_os("VFS_ASSETS_OUT") {
+        let dir = std::path::Path::new(&out).join("scenery-captures");
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, pixels) in [("windows-night.png", &dark), ("windows-day.png", &day)] {
+            let file = std::fs::File::create(dir.join(name)).unwrap();
+            let mut enc = png::Encoder::new(file, SIZE.0, SIZE.1);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            enc.write_header().unwrap().write_image_data(pixels).unwrap();
+        }
+    }
+    // Panes show as sharp steps along the wall: the share of the wall's middle whose brightness
+    // jumps by more than 40 levels to the next pixel.
+    let panes = |pixels: &[u8]| {
+        let luma = |x: u32, y: u32| {
+            let i = ((y * SIZE.0 + x) * 4) as usize;
+            pixels[i..i + 3].iter().map(|&c| f64::from(c)).sum::<f64>() / 3.0
+        };
+        let (mut steps, mut all) = (0, 0);
+        for y in SIZE.1 * 2 / 5..SIZE.1 * 3 / 5 {
+            for x in SIZE.0 * 3 / 8..SIZE.0 * 5 / 8 {
+                all += 1;
+                if (luma(x + 1, y) - luma(x, y)).abs() > 40.0 {
+                    steps += 1;
+                }
+            }
+        }
+        f64::from(steps) / f64::from(all)
+    };
+    let (night_steps, day_steps) = (panes(&dark), panes(&day));
+    eprintln!("pane edges: {night_steps:.3} of the wall by night, {day_steps:.3} by day");
+    assert!(night_steps > 0.02, "{night_steps:.3} of the wall steps at night: no lit panes");
+    assert!(day_steps < 0.005, "{day_steps:.3} of the wall steps by day");
+}

@@ -26,6 +26,9 @@ struct Draw {
     /// on it, metres.
     east: [f32; 4],
     north: [f32; 4],
+    /// xyz: the plane's up; w: the tile centre's height along it, metres, for the storeys of the
+    /// night windows.
+    up: [f32; 4],
 }
 /// The plane water's ripples are laid out on: tangent at `origin`, with its east and north.
 #[derive(Clone, Copy)]
@@ -33,18 +36,19 @@ struct RippleFrame {
     origin: DVec3,
     east: DVec3,
     north: DVec3,
+    up: DVec3,
 }
 impl RippleFrame {
     fn at(origin: DVec3) -> Self {
         let up = origin.normalize_or(DVec3::Z);
         let east = DVec3::Z.cross(up).try_normalize().unwrap_or(DVec3::Y);
-        Self { origin, east, north: up.cross(east) }
+        Self { origin, east, north: up.cross(east), up }
     }
-    /// The plane's east and north in ECEF axes for a tile centred at `centre`, each with the
+    /// The plane's east, north and up in ECEF axes for a tile centred at `centre`, each with the
     /// centre's place along it: the shader adds a vertex's tile-relative position along each.
-    fn axes(&self, centre: DVec3) -> [[f32; 4]; 2] {
+    fn axes(&self, centre: DVec3) -> [[f32; 4]; 3] {
         let offset = centre - self.origin;
-        [self.east, self.north].map(|a| a.as_vec3().extend(offset.dot(a) as f32).to_array())
+        [self.east, self.north, self.up].map(|a| a.as_vec3().extend(offset.dot(a) as f32).to_array())
     }
 }
 /// Buildings and water from one module: the same shader, water with a depth bias so it stays over
@@ -133,7 +137,9 @@ impl Buildings {
             bind_group_layouts: &[Some(view_layout), Some(&draw_layout)],
             immediate_size: 0,
         });
-        let sources = vec![VIEW_WGSL.into(), SHADER.into()];
+        // The frame's unit of radiance, for the night windows' light.
+        let unit = format!("const NITS_PER_UNIT: f32 = {:?};\n", vfs_render::NITS_PER_UNIT);
+        let sources = vec![VIEW_WGSL.into(), unit.into(), SHADER.into()];
         let pipelines = Hot::new(gpu, "scenery buildings", sources, move |gpu, source| {
             let d = &gpu.device;
             let module = d.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -375,8 +381,8 @@ impl GeometryPass for Buildings {
         let mut uniforms = vec![0_u8; self.resident.len() * self.stride as usize];
         for (slot, (&key, r)) in self.resident.iter().enumerate() {
             let origin = (r.centre - view.eye_ecef).as_vec3().extend(0.0).to_array();
-            let [east, north] = ripples.axes(r.centre);
-            let draw = Draw { origin, east, north };
+            let [east, north, up] = ripples.axes(r.centre);
+            let draw = Draw { origin, east, north, up };
             let at = slot * self.stride as usize;
             uniforms[at..at + size_of::<Draw>()].copy_from_slice(bytemuck::bytes_of(&draw));
             let slot = slot as u32;
