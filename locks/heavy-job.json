@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-10T09:39:46+00:00",
-  "reason": "verify d39672f (moon)",
+  "expires_at": "2026-11-10T11:14:31+00:00",
+  "reason": "fog: KJAC capture flight and verify",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "f9323c4dcf7d4a1f9af1ae2791aca71e",
-  "updated_at": "2026-11-10T09:39:46+00:00"
+  "state": "held",
+  "token": "7ca2b0a1aa934b9bb14d761e2995639f",
+  "updated_at": "2026-11-10T09:44:31+00:00"
 }
