@@ -129,8 +129,9 @@ are not in this container.
   HEASARC's public table, converted to a CSV with its source in its header. Check the catalogue's
   terms suit the repository, the magnitude-to-illuminance constant (2.54 µlux at V = 0), the
   sidereal turn's sign (the Sirius test pins it end to end) and that precession is left out. In the
-  KJAC night flight no star reaches one display level: the exposure skips black pixels and adapts to
-  the airport's lights. Whether the night sky shows is part of the open night-tone decision. Fixed
+  KJAC night flight no star reaches one display level: the exposure is already at its −13 EV floor
+  (counting black pixels changed nothing; tried and dropped). Stars to magnitude 4 would need a floor
+  near −20 EV, part of the open night-tone decision. Fixed
   (manual) exposure never marks itself initialised, so the temporal pass weights its frames as if
   unexposed; that predates this lane and only shows in tests.
 - **The dropped CI jobs** (a681e74): web and Android are slated for removal at M1, but the user has
