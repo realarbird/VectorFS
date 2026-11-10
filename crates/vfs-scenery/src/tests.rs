@@ -678,12 +678,16 @@ fn water_follows_the_buildings_flat_at_its_level() {
     // A lake stands at its shore's height, a quarter metre up.
     assert!(water_msl(&m, &s).iter().all(|h| (h - 100.25).abs() < 0.01), "{:?}", water_msl(&m, &s));
 
-    // The sea stands at sea level over a sea floor 20 m down.
-    let floor = surface(-20.0);
-    let sea =
-        build_buildings(&with_water(decode_tile(key(), "test", &[]).unwrap(), "ocean"), &floor).unwrap();
-    assert_eq!((sea.stats.water, sea.water_first), (1, 0));
-    assert!(water_msl(&sea, &floor).iter().all(|h| (h - 0.25).abs() < 0.01), "{:?}", water_msl(&sea, &floor));
+    // The sea stands at high water, 1.5 m over mean sea level, over a sea floor 20 m down and over
+    // flats a metre up alike.
+    for ground in [-20.0, 1.0] {
+        let floor = surface(ground);
+        let sea =
+            build_buildings(&with_water(decode_tile(key(), "test", &[]).unwrap(), "ocean"), &floor).unwrap();
+        assert_eq!((sea.stats.water, sea.water_first), (1, 0));
+        let heights = water_msl(&sea, &floor);
+        assert!(heights.iter().all(|h| (h - 1.75).abs() < 0.01), "{heights:?} over {ground} m");
+    }
 
     // Without water a tile's mesh is all buildings.
     let dry = build_buildings(&square(), &s).unwrap();

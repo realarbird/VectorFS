@@ -21,6 +21,12 @@ pub const WATER: i8 = 127;
 const WATER_ALBEDO: [f32; 3] = [0.02, 0.035, 0.045];
 /// Water stands this far over its level, so the terrain's drape of the same surface stays under it.
 const WATER_LIFT_M: f64 = 0.25;
+/// The sea's level over mean sea level: about a mid-latitude high water (Boston's mean high water is
+/// 1.4 m). OpenStreetMap's coastline follows mean high water springs, so the sea polygon reaches over
+/// shore the elevation puts above mean sea level: tidal flats, and land the elevation's posts blend
+/// into the edge. At KBOS that strip is 0.25 to 2 m up and 20 to 40 m wide, and the sea at mean sea
+/// level left it showing the photograph. Coasts with larger tides still show a narrower strip.
+const SEA_LEVEL_M: f64 = 1.5;
 /// How far around each vertex of a river the ground is searched for its surface: a couple of
 /// elevation posts at the contact zoom, and about as far as a mapped shore strays from the real one.
 const RIVER_REACH_M: f64 = 15.0;
@@ -687,8 +693,8 @@ pub fn build_buildings(tile: &VectorTile, surface: &SurfaceSnapshot) -> Result<B
             mesh.stats.invalid += 1;
             continue;
         };
-        // The sea stands at mean sea level. The elevation under it is the sea floor's, so its
-        // shore can't give the level.
+        // The sea stands at high water. The elevation under it is the sea floor's, so its shore
+        // can't give the level.
         let sea = a.class.as_deref() == Some("ocean");
         // A river falls along its course, so it follows the ground; other water lies flat.
         let river = a.class.as_deref() == Some("river");
@@ -707,7 +713,7 @@ pub fn build_buildings(tile: &VectorTile, surface: &SurfaceSnapshot) -> Result<B
                 // A lake stands at its lowest shore, flat. A river stands at each vertex on the
                 // lowest ground near it: where the vertex is on the bank, that is the river's
                 // surface beside it. The elevation models flatten water to its surface.
-                let mut level = if sea { 0.0 } else { f64::INFINITY };
+                let mut level = if sea { SEA_LEVEL_M } else { f64::INFINITY };
                 let mut samples = BTreeMap::new();
                 let mut missing = false;
                 for (ring, &p) in std::iter::repeat_n(0, polygon.exterior.len())
