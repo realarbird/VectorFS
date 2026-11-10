@@ -109,9 +109,11 @@ fn environment_brdf(f0: vec3f, roughness: f32, n_dot_v: f32) -> vec3f {
 /// What a surface at `height` reflects along local direction `r`: the sky above the horizon, the
 /// lit ground below it, and for a rough surface the average of both, which is the irradiance.
 fn reflected(r: vec3f, height: f32, roughness: f32, sky_e: vec3f) -> vec3f {
-    let ground = ray_sphere(vec3f(0.0, 0.0, height), r, BOTTOM) >= 0.0;
+    // A metre above the ground sphere: from on or inside it every ray would meet it.
+    let above = max(height, BOTTOM) + 0.001;
+    let ground = ray_sphere(vec3f(0.0, 0.0, above), r, BOTTOM) >= 0.0;
     let sharp = select(
-        textureSampleLevel(sky_view_lut, sky_view_sampler, sky_view_uv(r, height), 0.0).rgb,
+        textureSampleLevel(sky_view_lut, sky_view_sampler, sky_view_uv(r, above), 0.0).rgb,
         sky_e * GROUND_BOUNCE_ALBEDO / PI,
         ground,
     );

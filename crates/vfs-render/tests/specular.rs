@@ -1,6 +1,7 @@
 //! Specular reflection in the resolve, asked for through the G-buffer's emissive alpha: a surface
-//! that asks for it glints looking towards a low sun and barely changes looking away, and one that
-//! asks for none is lit as before.
+//! that asks for it glints looking towards a low sun and mirrors a little sky looking away. The
+//! plate is at sea level, on the atmosphere's ground sphere, where a reflected ray must still
+//! find the sky.
 
 use glam::DVec3;
 use vfs_core::geodesy::{ned_basis, to_ecef};
@@ -151,7 +152,7 @@ fn ground_luma(strength: f32, roughness: f32, ahead: bool) -> Option<f64> {
 }
 
 #[test]
-fn a_surface_asking_for_specular_glints_towards_a_low_sun_and_little_away_from_it() {
+fn a_surface_asking_for_specular_glints_towards_a_low_sun_and_mirrors_sky_away_from_it() {
     let Some(matte_ahead) = ground_luma(0.0, 0.3, true) else { return };
     let glossy_ahead = ground_luma(1.0, 0.3, true).unwrap();
     let matte_behind = ground_luma(0.0, 0.3, false).unwrap();
@@ -160,10 +161,11 @@ fn a_surface_asking_for_specular_glints_towards_a_low_sun_and_little_away_from_i
         glossy_ahead > 1.15 * matte_ahead,
         "no glint towards the sun: {glossy_ahead:.1} glossy, {matte_ahead:.1} matte"
     );
+    // Away from the sun it still mirrors the sky, a little: brighter, by no more than Fresnel's
+    // few per cent near grazing. A surface that saw only the ground below it would come out darker.
     assert!(
-        (glossy_behind - matte_behind).abs() < 0.1 * matte_behind + 1.0,
-        "away from the sun specular changed the ground by more than Fresnel allows: {glossy_behind:.1} \
-         glossy, {matte_behind:.1} matte"
+        glossy_behind > matte_behind && glossy_behind < 1.15 * matte_behind,
+        "away from the sun: {glossy_behind:.1} glossy, {matte_behind:.1} matte"
     );
     // A rougher surface spreads the same glint thinner.
     let rough_ahead = ground_luma(1.0, 0.9, true).unwrap();
