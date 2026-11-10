@@ -217,13 +217,14 @@ fn cloud_light(world: vec3f) -> f32 {
     return mix(mix(through, 1.0, inside), 1.0, smoothstep(0.9, 1.0, edge));
 }
 
-// Of the sunlight on a thick cloud layer's top, the share that leaves its base as diffuse light:
+// Of the light on a thick cloud layer's top, the share that leaves its base as diffuse light:
 // an estimate of the right order for a kilometre or more of cumulus or stratus.
 const CLOUD_DIFFUSE: f32 = 0.3;
 
 /// The sky's light on a surface at `world` (eye-relative ECEF) under the cloud layer: `clear`,
-/// the cloudless sky's, giving way by the layer's coverage to sunlight the layer scatters down,
-/// which is the sun's colour rather than the sky's blue. Above the layer the sky is clear.
+/// the cloudless sky's, giving way by the layer's coverage to the light the layer scatters down:
+/// `CLOUD_DIFFUSE` of what falls on its top, the sun through the atmosphere above it and the
+/// clear sky's light, near white rather than the sky's blue. Above the layer the sky is clear.
 fn sky_light(clear: vec3f, world: vec3f) -> vec3f {
     let coverage = cloud_shadow.layer.w;
     if (cloud_shadow.layer.z <= 0.0 || coverage <= 0.0) {
@@ -235,7 +236,20 @@ fn sky_light(clear: vec3f, world: vec3f) -> vec3f {
     let mu = normalize(view.sun_local.xyz).z;
     let top = BOTTOM + max(cloud_shadow.layer.y, 0.0) / 1000.0;
     let on_top = transmittance(top, mu) * max(mu, 0.0) * view.sun_ecef.w;
-    return mix(clear, on_top * CLOUD_DIFFUSE, coverage * below);
+    return mix(clear, (on_top + clear) * CLOUD_DIFFUSE, coverage * below);
+}
+
+/// How much of the sunlit sky's haze the air between the eye and a surface keeps under the cloud
+/// layer: the share of sunlight that reaches it, the clear sky's by coverage, and of the covered
+/// part what the layer lets through (`CLOUD_DIFFUSE`). Applies by how far below the layer the eye
+/// is, as the air it looks through is mostly near it; above the layer the haze is the clear sky's.
+fn haze_light() -> f32 {
+    let coverage = cloud_shadow.layer.w;
+    if (cloud_shadow.layer.z <= 0.0 || coverage <= 0.0) {
+        return 1.0;
+    }
+    let below = 1.0 - smoothstep(cloud_shadow.layer.x, cloud_shadow.layer.y, cloud_shadow.up.w);
+    return mix(1.0, 1.0 - coverage * (1.0 - CLOUD_DIFFUSE), below);
 }
 
 // The illuminance the lamps give a surface at the eye-relative `world` position facing
@@ -320,7 +334,7 @@ fn fs_main(in: Varyings) -> @location(0) vec4f {
     let aerial = textureSampleLevel(aerial_lut, lut_sampler, vec3f(in.position.xy * view.viewport.zw, w), 0.0);
     // The first froxel centre sits half a slice out; fade in from the eye.
     let near_fade = clamp(w * f32(textureDimensions(aerial_lut).z) * 2.0, 0.0, 1.0);
-    let in_scatter = aerial.rgb * near_fade;
+    let in_scatter = aerial.rgb * near_fade * haze_light();
     let through = mix(1.0, aerial.a, near_fade);
 
     // Light the surface emits itself is dimmed by the same air as the light it reflects.

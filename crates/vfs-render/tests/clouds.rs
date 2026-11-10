@@ -226,3 +226,50 @@ fn clouds_shade_the_ground_below_them() {
     eprintln!("blue over red: overcast {grey:.2}, clear {sunny:.2}");
     assert!(grey < 1.5 * sunny, "overcast ground is blue: {grey:.2} blue to red against {sunny:.2} in sun");
 }
+
+/// A cloud layer dims the haze beneath it: the air under an overcast is lit only by what comes
+/// through the cloud. From 1 000 m looking at ground 5 to 30 km off, under a layer no ray reaches,
+/// the distant ground's brightness, mostly the haze in front of it, drops under overcast.
+#[test]
+fn a_cloud_layer_dims_the_haze_beneath_it() {
+    let Some(mut capture) = Capture::for_test(WIDTH, HEIGHT) else {
+        return;
+    };
+    capture.add_reference_ground();
+    let (lat, lon) = (43.6 * DEG, -110.7 * DEG);
+    let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+    let up = -down;
+    let pitch = 12.0f64.to_radians();
+    let inputs = FrameInputs {
+        eye_ecef: DVec3::from(to_ecef(lat, lon, 1_000.0)),
+        // Looking north and 12 degrees down with a 20 degree view: the top edge is 2 degrees
+        // below the horizon, so every pixel is distant ground and its haze.
+        forward: (north * pitch.cos() + down * pitch.sin()).as_vec3(),
+        up: (up * pitch.cos() + north * pitch.sin()).as_vec3(),
+        fov_y: 20.0f32.to_radians(),
+        sun: (up * 0.8 + east * 0.6).normalize().as_vec3(),
+        exposure: Exposure::Manual(10.0),
+        dt: 1.0 / 60.0,
+    };
+    let mut shot = |layer: Option<CloudLayer>| {
+        capture.renderer_mut().set_clouds(layer);
+        let _ = capture.frame(&inputs).expect("warm-up");
+        capture.frame(&inputs).expect("frame")
+    };
+    let clear = shot(None);
+    let overcast = shot(Some(CloudLayer {
+        base_m: 2_900.0,
+        top_m: 4_400.0,
+        ground_m: 0.0,
+        coverage: 1.0,
+        visibility_m: 50_000.0,
+        wind_ecef: glam::Vec3::ZERO,
+    }));
+    let mean = |pixels: &[u8]| {
+        pixels.chunks(4).map(|p| p[..3].iter().map(|&c| f64::from(c)).sum::<f64>()).sum::<f64>()
+    };
+    let dimmed = mean(&overcast) / mean(&clear);
+    eprintln!("distant ground under overcast: {dimmed:.2} of clear");
+    // With the haze still sunlit it kept 0.75 of its brightness.
+    assert!(dimmed < 0.6, "distant ground under overcast keeps {dimmed:.2} of its clear brightness");
+}
