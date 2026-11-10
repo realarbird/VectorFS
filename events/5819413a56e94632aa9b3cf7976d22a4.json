@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-10T08:58:17+00:00",
+  "reason": "stars: KJAC night capture flight and verify",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "0742d0330c9e4466bcc9b485128e0972",
+  "updated_at": "2026-11-10T08:58:17+00:00"
+}
