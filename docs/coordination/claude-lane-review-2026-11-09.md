@@ -4,8 +4,8 @@ Claude worked alone from 9 November. Everything below is on `claude/laughing-gol
 and none of it is on main: each commit needs an independent verdict first. Main is docs-only
 ahead of `4ed59cb`.
 
-Evidence for the whole lane, on Linux x86_64 with lavapipe: `cargo xtask verify` 470/0/1 at
-`03308c4`, with every source rebuilt. The legacy export is unchanged at `b265a32`: 8,715 rows,
+Evidence for the whole lane, on Linux x86_64 with lavapipe: `cargo xtask verify` 474/0/1 at
+`1473280`, with every source rebuilt. The legacy export is unchanged at `b265a32`: 8,715 rows,
 sorted SHA-256 `821a53d7...a99e3`; nothing after it touches the simulator or the surface. Night and day capture
 flights at KJAC and KBOS ran with streamed terrain and replayed exactly. There is no native Metal
 or Windows result: GitHub Actions has run no job since 6 November, and the aircraft and kit GLBs
@@ -46,6 +46,7 @@ are not in this container.
 | d39672f | The moon: `sun::moon_ecef` (Almanac low-precision series), `Renderer::set_moon`, a sun-lit sphere disc in the sky; the view uniform gains `moon` | Codex (code), Antigravity (look) |
 | 4915040, 620ca88, de7d3f9 | Low visibility (de7d3f9: a US 10SM report is clear air): Koschmieder haze in a layer near the ground from the reported visibility (`Renderer::set_visibility`, `FOG_WGSL`), with its own light; sky, moon, stars, clouds, airport lights and glass behind it; `--visibility` | Codex (code), Antigravity (look) |
 | da84803, d6968ec | Falling rain (d6968ec: drops lit by the sun as well as the sky): drops in a box around the eye drawn as streaks of their fall and the eye's motion, after the temporal pass with a depth test of their own; `Renderer::set_rain`, `rain_from_metar`, `--rain`, an overlay slider; look only | Codex (code), Antigravity (look) |
+| 1473280 | Snow beside rain (`precipitation.rs`, `Renderer::set_snow`, `snow_from_metar`, `--snow`); both carried by the surface wind, their travel summed and wrapped to the box rather than taken from the clock; snow over a 1/120 s exposure | Codex (code), Antigravity (look) |
 | 70e4366, 123ac46 | GPU test: airport lights through upscaling at 0.75 show as at full size and don't shimmer (the second formats and lints the first) | Codex |
 | 9049efa, aeaa5da | Wet airport pavement: `Renderer::set_wetness` via the view's `detail.y`, airport asphalt and paint darken, smooth and ask for specular; set from METAR rain, the overlay or `--wet`; look only | Codex (code), Antigravity (look) |
 | 194db41 | Developer overlay Performance section: render scale slider, live pass times from a ring of three readbacks (`poll_gpu_times`) | Codex |
@@ -159,6 +160,11 @@ are not in this container.
   flight in moderate rain and 5 km haze replayed exactly. Its streaks were darker than the sunlit
   haze until d6968ec added the sun's light to the drops. The
   capture's still frames show straight-down streaks, since the eye doesn't move between them.
+- **Snow** (1473280) renames the rain module to `precipitation` (the timed pass too) and moves
+  both kinds onto the surface wind. Check the travel sum (wrapped to the box, a stall capped at a
+  quarter second), the snow exposure (1/120 s, a stand-in for the eye following a flake), the
+  flake size and opacity, and `snow_from_metar` (RASN falls as both; snow doesn't wet the
+  pavement). Not yet seen in a capture flight.
 - **The dropped CI jobs** (a681e74): web and Android are slated for removal at M1, but the user has
   not confirmed dropping them from CI.
 
