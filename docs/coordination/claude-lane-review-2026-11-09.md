@@ -164,7 +164,11 @@ are not in this container.
   both kinds onto the surface wind. Check the travel sum (wrapped to the box, a stall capped at a
   quarter second), the snow exposure (1/120 s, a stand-in for the eye following a flake), the
   flake size and opacity, and `snow_from_metar` (RASN falls as both; snow doesn't wet the
-  pavement). Not yet seen in a capture flight.
+  pavement). A KJAC capture flight in snow 0.7, 3 km haze and a 10 kt wind replayed exactly. Its
+  flakes drift as short dashes, but looking towards the afternoon sun through the sunlit haze they
+  show darker than the haze, as backlit flakes against a bright sky do; under an overcast they
+  show light. The capture flies the default weather (scattered cloud, sun), which snow rarely
+  falls from; whether backlit flakes should glow instead is for the look review.
 - **The dropped CI jobs** (a681e74): web and Android are slated for removal at M1, but the user has
   not confirmed dropping them from CI.
 
