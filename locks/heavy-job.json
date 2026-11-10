@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-10T06:40:27+00:00",
+  "expires_at": "2026-11-10T06:47:22+00:00",
   "reason": "KJAC capture flight with water",
   "resource": "heavy-job",
   "schema_version": 1,
   "state": "held",
   "token": "9510cf48fb2240de9db8b7b0c0914599",
-  "updated_at": "2026-11-10T05:10:27+00:00"
+  "updated_at": "2026-11-10T05:17:22+00:00"
 }
