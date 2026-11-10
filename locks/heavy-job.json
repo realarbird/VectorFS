@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-10T05:00:34+00:00",
+  "expires_at": "2026-11-10T03:48:23+00:00",
   "reason": "full verify of 9049efa with every source rebuilt",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "464cd6885da74a759e35d96bb91a6dca",
-  "updated_at": "2026-11-10T03:40:34+00:00"
+  "updated_at": "2026-11-10T03:48:23+00:00"
 }
