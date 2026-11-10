@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-10T03:40:09+00:00",
+  "reason": "capture flight with wet pavement",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "dc2c0d0d706444e4bc93acdfa9d0c8b4",
+  "updated_at": "2026-11-10T03:40:09+00:00"
+}
