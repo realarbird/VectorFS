@@ -5,7 +5,7 @@ and none of it is on main: each commit needs an independent verdict first. Main 
 ahead of `4ed59cb`.
 
 Evidence for the whole lane, on Linux x86_64 with lavapipe: `cargo xtask verify` 441/0/1 at
-`f9ef2f9`, with every source rebuilt. The legacy export is unchanged at `b265a32`: 8,715 rows,
+`5a7b464`, with every source rebuilt. The legacy export is unchanged at `b265a32`: 8,715 rows,
 sorted SHA-256 `821a53d7...a99e3`; nothing after it touches the simulator or the surface. Night and day capture
 flights at KJAC and KBOS ran with streamed terrain and replayed exactly. There is no native Metal
 or Windows result: GitHub Actions has run no job since 6 November, and the aircraft and kit GLBs
@@ -30,6 +30,7 @@ are not in this container.
 | 4b81c15 | The bench lets terrain settle (world streaming, nothing pending) before timing, and records it in `bench.json` | Codex |
 | 494a4bd | Fixes from a self-review: a decoded imagery copy replaces a queued failure; the timing readback never unmaps after a failed map | Codex |
 | bc074e8, caf2e35 | Temporal upscaling: `Renderer::set_render_scale`, `taau.wgsl`, `FrameView::output`, the terrain's mip bias, `--render-scale`, the bench's two-thirds run | Codex |
+| 996e419 | Contrast-adaptive sharpening of an upscaled frame in the tone map, more the lower the scale; none at full size | Codex |
 | 194db41 | Developer overlay Performance section: render scale slider, live pass times from a ring of three readbacks (`poll_gpu_times`) | Codex |
 | 14c066c | Stand-in load for passes not written yet: `set_stand_in_load`, `--stand-in`, calibrated from pass times | Codex |
 | f9ef2f9, fc294db | Specular in the resolve (GGX sun, split-sum sky), asked for per surface by the emissive alpha; nothing asks yet. The second lets a reflected ray from ground level find the sky | Codex (shader), Antigravity (when surfaces opt in) |
