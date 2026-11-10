@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-10T05:07:54+00:00",
+  "expires_at": "2026-11-10T04:30:53+00:00",
   "reason": "KBOS capture flight with water",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "62e18b7344c74c238c8d188b2309a620",
-  "updated_at": "2026-11-10T04:27:54+00:00"
+  "updated_at": "2026-11-10T04:30:53+00:00"
 }
