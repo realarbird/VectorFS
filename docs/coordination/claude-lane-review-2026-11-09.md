@@ -4,8 +4,8 @@ Claude worked alone from 9 November. Everything below is on `claude/laughing-gol
 and none of it is on main: each commit needs an independent verdict first. Main is docs-only
 ahead of `4ed59cb`.
 
-Evidence for the whole lane, on Linux x86_64 with lavapipe: `cargo xtask verify` 445/0/1 at
-`9049efa`, with every source rebuilt. The legacy export is unchanged at `b265a32`: 8,715 rows,
+Evidence for the whole lane, on Linux x86_64 with lavapipe: `cargo xtask verify` 446/0/1 at
+`123ac46`, with every source rebuilt. The legacy export is unchanged at `b265a32`: 8,715 rows,
 sorted SHA-256 `821a53d7...a99e3`; nothing after it touches the simulator or the surface. Night and day capture
 flights at KJAC and KBOS ran with streamed terrain and replayed exactly. There is no native Metal
 or Windows result: GitHub Actions has run no job since 6 November, and the aircraft and kit GLBs
@@ -32,7 +32,8 @@ are not in this container.
 | bc074e8, caf2e35 | Temporal upscaling: `Renderer::set_render_scale`, `taau.wgsl`, `FrameView::output`, the terrain's mip bias, `--render-scale`, the bench's two-thirds run | Codex |
 | 996e419 | Contrast-adaptive sharpening of an upscaled frame in the tone map, more the lower the scale; none at full size | Codex |
 | f08a6e0 | `--render-height` keeps the scene at a height as the window resizes; overlay switch for upscale sharpening | Codex |
-| 9049efa | Wet airport pavement: `Renderer::set_wetness` via the view's `detail.y`, airport asphalt and paint darken, smooth and ask for specular; set from METAR rain, the overlay or `--wet`; look only | Codex (code), Antigravity (look) |
+| 70e4366, 123ac46 | GPU test: airport lights through upscaling at 0.75 show as at full size and don't shimmer (the second formats and lints the first) | Codex |
+| 9049efa, aeaa5da | Wet airport pavement: `Renderer::set_wetness` via the view's `detail.y`, airport asphalt and paint darken, smooth and ask for specular; set from METAR rain, the overlay or `--wet`; look only | Codex (code), Antigravity (look) |
 | 194db41 | Developer overlay Performance section: render scale slider, live pass times from a ring of three readbacks (`poll_gpu_times`) | Codex |
 | 14c066c | Stand-in load for passes not written yet: `set_stand_in_load`, `--stand-in`, calibrated from pass times | Codex |
 | f9ef2f9, fc294db | Specular in the resolve (GGX sun, split-sum sky), asked for per surface by the emissive alpha; nothing asks yet. The second lets a reflected ray from ground level find the sky | Codex (shader), Antigravity (when surfaces opt in) |
