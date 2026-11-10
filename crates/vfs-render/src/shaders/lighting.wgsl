@@ -230,10 +230,6 @@ fn cloud_light(world: vec3f) -> f32 {
     return mix(mix(through, 1.0, inside), 1.0, smoothstep(0.9, 1.0, edge));
 }
 
-// Of the light on a thick cloud layer's top, the share that leaves its base as diffuse light:
-// an estimate of the right order for a kilometre or more of cumulus or stratus.
-const CLOUD_DIFFUSE: f32 = 0.3;
-
 /// The sky's light on a surface at `world` (eye-relative ECEF) under the cloud layer: `clear`,
 /// the cloudless sky's, giving way by the layer's coverage to the light the layer scatters down:
 /// `CLOUD_DIFFUSE` of what falls on its top, the sun through the atmosphere above it and the

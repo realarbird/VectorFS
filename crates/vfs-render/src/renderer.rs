@@ -18,6 +18,7 @@ use crate::hot::{Hot, Reloads, Shader, Source};
 use crate::lamps::{Lamp, LampsUniform};
 use crate::occlusion::{AmbientOcclusion, OcclusionView};
 use crate::post::{Exposure, Post};
+use crate::rain::{Rain, RainView};
 use crate::shadow::{AircraftShadow, CASCADE_SPLITS, CascadeShadow, ShadowFocus, ShadowTarget, cascade};
 use crate::stand_in::StandIn;
 use crate::stars::Stars;
@@ -85,6 +86,7 @@ pub struct Renderer {
     temporal: Temporal,
     clouds: Clouds,
     stars: Stars,
+    rain: Rain,
     /// The Earth's turn from the stars, radians: Greenwich sidereal time.
     sidereal: f64,
     /// The moon's centre, ECEF metres.
@@ -296,6 +298,7 @@ impl Renderer {
         let temporal = Temporal::new(gpu, &targets, output, &view_buffer, &post.exposure);
         let clouds = Clouds::new(gpu, &targets, &view_buffer, &atmosphere, &cloud_shadow);
         let stars = Stars::new(gpu, &view_layout, &atmosphere);
+        let rain = Rain::new(gpu, &view_layout, &targets);
         let stand_in = StandIn::new(gpu, &targets);
         let forward_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("forward light"),
@@ -336,6 +339,7 @@ impl Renderer {
             temporal,
             clouds,
             stars,
+            rain,
             sidereal: 0.0,
             moon: None,
             fog: (0.0, 0.0),
@@ -454,6 +458,7 @@ impl Renderer {
         self.temporal.reload(gpu, &mut reloads);
         self.clouds.reload(gpu, &mut reloads);
         self.stars.reload(gpu, &mut reloads);
+        self.rain.reload(gpu, &mut reloads);
         self.stand_in.reload(gpu, &mut reloads);
         for pass in &mut self.passes {
             pass.reload(gpu, &mut reloads);
@@ -529,6 +534,17 @@ impl Renderer {
             if extra.is_finite() && extra > 0.0 && top_m.is_finite() { (extra, top_m) } else { (0.0, 0.0) };
     }
 
+    /// How hard it rains from the next frame on, 0 (dry, the default) to 1 (heavy): drops falling
+    /// around the eye, streaking as it moves. Only the look changes.
+    pub fn set_rain(&mut self, intensity: f32) {
+        self.rain.intensity = if intensity.is_finite() { intensity.clamp(0.0, 1.0) } else { 0.0 };
+    }
+
+    /// How hard it rains, as `set_rain` left it.
+    pub fn rain(&self) -> f32 {
+        self.rain.intensity
+    }
+
     /// Where the moon's centre is, ECEF metres, or `None` to draw no moon (the default). The sky
     /// shows it as a disc lit by the sun from the eye's place, so its phase follows.
     pub fn set_moon(&mut self, centre_ecef: Option<DVec3>) {
@@ -589,6 +605,7 @@ impl Renderer {
         self.temporal.resize(gpu, &self.targets, self.output, &self.view_buffer, &self.post.exposure);
         self.clouds.resize(gpu, &self.targets, &self.view_buffer, &self.atmosphere, &self.cloud_shadow);
         self.stand_in.resize(gpu, &self.targets);
+        self.rain.resize(gpu, &self.targets);
         self.tonemap_group = tonemap_group(
             gpu,
             &self.tonemap_layout,
@@ -621,6 +638,10 @@ impl Renderer {
         self.fov_y = inputs.fov_y;
         let view_proj = Mat4::from_translation(jitter.extend(0.0)) * projection * view;
         // Positions are relative to this frame's eye; last frame's matrix expects them relative to its eye.
+        // How fast the eye moves, from where it was last frame; rain streaks by it.
+        let eye_velocity = self
+            .previous
+            .map_or(DVec3::ZERO, |(eye, _)| (inputs.eye_ecef - eye) / f64::from(inputs.dt.max(1e-3)));
         let prev_view_proj = match self.previous {
             Some((eye, matrix)) => matrix * Mat4::from_translation((inputs.eye_ecef - eye).as_vec3()),
             None => view_proj,
@@ -826,6 +847,22 @@ impl Renderer {
         );
         // Stars where the sky shows, before the clouds lie over them.
         let per_pixel = 2.0 * (inputs.fov_y * 0.5).tan() / self.targets.height as f32;
+        let rain = RainView {
+            eye_ecef: inputs.eye_ecef,
+            eye_velocity,
+            down,
+            clock: self.clock,
+            clip: projection * view,
+            output: self.output,
+            fov_y: inputs.fov_y,
+            under_cloud: self.clouds.layer.map_or(0.0, |layer| {
+                let (base, top) = (f64::from(layer.base_m), f64::from(layer.top_m.max(layer.base_m + 1.0)));
+                let into = ((geodetic.altitude - base) / (top - base)).clamp(0.0, 1.0);
+                let below = 1.0 - into * into * (3.0 - 2.0 * into);
+                layer.coverage.clamp(0.0, 1.0) * below as f32
+            }),
+        };
+        self.rain.prepare(gpu, &rain, &self.targets);
         self.stars.draw(gpu, &mut encoder, &self.targets, &self.view_group, self.sidereal, per_pixel, timer);
         self.clouds.run(&mut encoder, &self.targets, timer);
         {
@@ -866,6 +903,9 @@ impl Renderer {
             let hdr = &self.targets.hdr_texture;
             self.temporal.run(gpu, &mut encoder, &self.targets, jitter_delta, jitter, hdr, timer);
         }
+        // Rain over the resolved frame, which the post chain reads.
+        let resolved = self.upscaled_view.as_ref().unwrap_or(&self.targets.hdr);
+        self.rain.draw(&mut encoder, resolved, &self.view_group, &self.forward_group, timer);
         self.post.run(gpu, &mut encoder, inputs.exposure, inputs.dt, timer);
         draw_fullscreen(
             &mut encoder,
@@ -1025,7 +1065,10 @@ fn upscaled_target(gpu: &Gpu, (width, height): (u32, u32)) -> wgpu::Texture {
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
         format: HDR_FORMAT,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        // Rain is drawn over it after the temporal pass.
+        usage: wgpu::TextureUsages::TEXTURE_BINDING
+            | wgpu::TextureUsages::COPY_DST
+            | wgpu::TextureUsages::RENDER_ATTACHMENT,
         view_formats: &[],
     })
 }

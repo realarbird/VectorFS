@@ -11,7 +11,8 @@
 //! build had. The engine, wind and cockpit are heard through the default output device unless
 //! `--mute` is given. `--capture-flight <dir>` adds `--bench` to time frames, `--evening` to fly
 //! the same final with the sun low, and `--night` to fly it after dark with the lights on.
-//! `--wet 0.8` shows paved surfaces that wet (0 to 1; a METAR with rain sets it too). `--wind 15`
+//! `--wet 0.8` shows paved surfaces that wet (0 to 1; a METAR with rain sets it too), and
+//! `--rain 0.7` shows rain falling that hard around the eye (likewise). `--wind 15`
 //! ripples the capture flight's water as a 15 knot wind from the west would (the window's water
 //! follows its weather's wind). `--visibility 3000` hazes a capture flight's view to 3 km (the
 //! window follows its weather's visibility); look only.
@@ -162,6 +163,7 @@ fn main() -> Result<()> {
     );
     let stand_in = number(&args, "--stand-in", "GPU milliseconds")?;
     let wet = number(&args, "--wet", "a wetness from 0 to 1")?;
+    let rain = number(&args, "--rain", "a rain intensity from 0 to 1")?;
     let wind = number(&args, "--wind", "a wind speed in knots")?;
     let visibility = number(&args, "--visibility", "a visibility in metres")?;
     if args.iter().any(|arg| arg == "--smoke") {
@@ -192,14 +194,14 @@ fn main() -> Result<()> {
             time,
             render_scale,
             stand_in,
-            ShownWeather { wet, wind, visibility },
+            ShownWeather { wet, rain, wind, visibility },
         );
     }
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
     let hot_shaders = args.iter().any(|arg| arg == "--hot-shaders").then(Instant::now);
     let mut shell =
-        Shell { start, hot_shaders, render_scale, render_height, stand_in, wet, ..Shell::default() };
+        Shell { start, hot_shaders, render_scale, render_height, stand_in, wet, rain, ..Shell::default() };
     event_loop.run_app(&mut shell)?;
     shell.error.map_or(Ok(()), Err)
 }
@@ -480,11 +482,14 @@ fn cloud_layer(
     })
 }
 
-/// Weather a capture flight shows without flying in it: `--wet` and `--wind`.
+/// Weather a capture flight shows without flying in it: `--wet`, `--rain`, `--wind` and
+/// `--visibility`.
 #[derive(Clone, Copy, Debug, Default)]
 struct ShownWeather {
     /// How wet paved surfaces look, 0 to 1.
     wet: Option<f32>,
+    /// How hard rain falls around the eye, 0 to 1.
+    rain: Option<f32>,
     /// The wind water ripples under, in knots from the west.
     wind: Option<f32>,
     /// How far one sees, metres.
@@ -727,7 +732,7 @@ fn capture_flight(
     stand_in: Option<f32>,
     shown: ShownWeather,
 ) -> Result<()> {
-    let ShownWeather { wet, wind, visibility } = shown;
+    let ShownWeather { wet, rain, wind, visibility } = shown;
     let night = time == CaptureTime::Night;
     // The flight's own weather, unless `--wind` ripples the water as that many knots from the west
     // would. Look only, as `--wet` is: the flight itself flies the default weather.
@@ -751,6 +756,7 @@ fn capture_flight(
     }
     capture.renderer_mut().set_stand_in_load(stand_in);
     capture.renderer_mut().set_wetness(wet.unwrap_or(0.0));
+    capture.renderer_mut().set_rain(rain.unwrap_or(0.0));
     let link = world.link.clone();
     capture.add_pass_with(|gpu, layout| Box::new(Terrain::new(gpu, layout, link)));
     let mut runways = None;
@@ -1152,6 +1158,8 @@ struct Shell {
     stand_in: Option<f32>,
     /// `--wet`: how wet paved surfaces look until a METAR or the overlay says otherwise.
     wet: Option<f32>,
+    /// `--rain`: how hard rain falls until a METAR or the overlay says otherwise.
+    rain: Option<f32>,
     /// Whether the developer overlay asked for pass times and the GPU can give them, and their
     /// running averages.
     gpu_timing: bool,
@@ -1223,6 +1231,10 @@ impl Shell {
         if let Some(wet) = self.wet {
             renderer.set_wetness(wet);
             dev.set_wetness(renderer.wetness());
+        }
+        if let Some(rain) = self.rain {
+            renderer.set_rain(rain);
+            dev.set_rain(renderer.rain());
         }
         self.dev = Some(dev);
         self.world = Some(world);
@@ -1304,6 +1316,11 @@ impl Shell {
             dev::Request::Wetness(wetness) => {
                 if let Some(renderer) = &mut self.renderer {
                     renderer.set_wetness(wetness);
+                }
+            }
+            dev::Request::Rain(rain) => {
+                if let Some(renderer) = &mut self.renderer {
+                    renderer.set_rain(rain);
                 }
             }
             dev::Request::Sharpen(on) => {

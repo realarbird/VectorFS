@@ -51,6 +51,8 @@ pub enum Request {
     Sharpen(bool),
     /// How wet paved surfaces look, 0 to 1.
     Wetness(f32),
+    /// How hard rain falls around the eye, 0 to 1.
+    Rain(f32),
 }
 
 /// How the renderer is drawing, for the performance readouts.
@@ -192,6 +194,8 @@ pub struct DevOverlay {
     message: String,
     /// How wet paved surfaces look: from the last METAR's rain, or set by hand.
     wetness: f32,
+    /// How hard rain falls: from the last METAR, or set by hand.
+    rain: f32,
 }
 
 impl DevOverlay {
@@ -268,6 +272,7 @@ impl DevOverlay {
             last_sequence: None,
             message: String::new(),
             wetness: 0.0,
+            rain: 0.0,
         };
         (overlay, DevPass { renderer, painted })
     }
@@ -282,12 +287,17 @@ impl DevOverlay {
         self.open && self.ctx.egui_wants_pointer_input()
     }
 
-    /// Shows a message from the window, such as why a request failed.
     /// Shows `wetness` on the wet pavement slider, as set from outside.
     pub fn set_wetness(&mut self, wetness: f32) {
         self.wetness = wetness;
     }
 
+    /// Shows `rain` on the falling rain slider, as set from outside.
+    pub fn set_rain(&mut self, rain: f32) {
+        self.rain = rain;
+    }
+
+    /// Shows a message from the window, such as why a request failed.
     pub fn report(&mut self, message: String) {
         self.message = message;
     }
@@ -378,6 +388,8 @@ impl DevOverlay {
                 requests.push(Request::Sim(Command::Weather(self.weather)));
                 self.wetness = wetness_from_metar(&observation.raw);
                 requests.push(Request::Wetness(self.wetness));
+                self.rain = rain_from_metar(&observation.raw);
+                requests.push(Request::Rain(self.rain));
             }
             Some(Err(error)) => self.message = format!("METAR: {error}"),
             None => {}
@@ -569,6 +581,10 @@ impl DevOverlay {
             let slider = egui::Slider::new(&mut self.wetness, 0.0..=1.0).text("wet pavement (look only)");
             if ui.add(slider).changed() {
                 requests.push(Request::Wetness(self.wetness));
+            }
+            let slider = egui::Slider::new(&mut self.rain, 0.0..=1.0).text("falling rain (look only)");
+            if ui.add(slider).changed() {
+                requests.push(Request::Rain(self.rain));
             }
         });
     }
@@ -796,25 +812,41 @@ fn engineering(ui: &mut egui::Ui, header: egui::CollapsingHeader, snapshot: &Sim
     });
 }
 
-/// How wet a METAR says paved surfaces are, 0 to 1: rain or drizzle falling at the station, wetter
-/// the heavier (0.6 light, 0.85 moderate, 1 heavy), or 0.5 for rain that has just stopped (`RE`).
+/// How hard a METAR reports rain or drizzle.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Intensity {
+    Light,
+    Moderate,
+    Heavy,
+}
+
+/// One report of rain or drizzle in a METAR's present weather.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct RainReport {
+    intensity: Intensity,
+    /// It has just stopped (`RE`).
+    recent: bool,
+    /// Drizzle with no rain in the same report.
+    drizzle: bool,
+}
+
+/// The rain and drizzle a METAR reports at the station, falling or just stopped (`RE`).
 /// Precipitation in the vicinity (`VC`) doesn't count, nor anything after the observation itself:
 /// remarks (`RMK`) or a trend (`TEMPO`, `BECMG`, `NOSIG`), which forecasts rather than reports.
-/// Snow, ice pellets and hail count as dry, since their look isn't drawn.
-pub fn wetness_from_metar(raw: &str) -> f32 {
+fn rain_reports(raw: &str) -> Vec<RainReport> {
     const DESCRIPTORS: [&str; 8] = ["MI", "PR", "BC", "DR", "BL", "SH", "TS", "FZ"];
     const PHENOMENA: [&str; 22] = [
         "DZ", "RA", "SN", "SG", "IC", "PL", "GR", "GS", "UP", "BR", "FG", "FU", "VA", "DU", "SA", "HZ", "PY",
         "PO", "SQ", "FC", "SS", "DS",
     ];
-    let mut wet: f32 = 0.0;
+    let mut reports = Vec::new();
     let observed = |token: &&str| !matches!(*token, "RMK" | "TEMPO" | "BECMG" | "NOSIG");
     for token in raw.split_whitespace().take_while(observed) {
         let (recent, rest) = token.strip_prefix("RE").map_or((false, token), |rest| (true, rest));
         let (intensity, rest) = match rest.as_bytes().first() {
-            Some(b'+') => (1.0, &rest[1..]),
-            Some(b'-') => (0.6, &rest[1..]),
-            _ => (0.85, rest),
+            Some(b'+') => (Intensity::Heavy, &rest[1..]),
+            Some(b'-') => (Intensity::Light, &rest[1..]),
+            _ => (Intensity::Moderate, rest),
         };
         if rest.starts_with("VC") {
             continue;
@@ -827,11 +859,41 @@ pub fn wetness_from_metar(raw: &str) -> f32 {
         if !codes.iter().all(|code| PHENOMENA.contains(code)) {
             continue;
         }
-        if codes.iter().any(|code| matches!(*code, "RA" | "DZ")) {
-            wet = wet.max(if recent { 0.5 } else { intensity });
+        let rain = codes.contains(&"RA");
+        if rain || codes.contains(&"DZ") {
+            reports.push(RainReport { intensity, recent, drizzle: !rain });
         }
     }
-    wet
+    reports
+}
+
+/// How wet a METAR says paved surfaces are, 0 to 1: rain or drizzle falling at the station, wetter
+/// the heavier (0.6 light, 0.85 moderate, 1 heavy), or 0.5 for rain that has just stopped (`RE`).
+/// Snow, ice pellets and hail count as dry, since their look isn't drawn.
+pub fn wetness_from_metar(raw: &str) -> f32 {
+    rain_reports(raw).iter().fold(0.0, |wet: f32, report| {
+        let this = match (report.recent, report.intensity) {
+            (true, _) => 0.5,
+            (false, Intensity::Light) => 0.6,
+            (false, Intensity::Moderate) => 0.85,
+            (false, Intensity::Heavy) => 1.0,
+        };
+        wet.max(this)
+    })
+}
+
+/// How hard rain falls at the station by its METAR, 0 to 1 (`Renderer::set_rain`): 0.35 light,
+/// 0.7 moderate, 1 heavy, half that for drizzle alone, whose drops are finer. Rain that has just
+/// stopped (`RE`) has stopped falling. Snow, ice pellets and hail don't fall as rain.
+pub fn rain_from_metar(raw: &str) -> f32 {
+    rain_reports(raw).iter().filter(|report| !report.recent).fold(0.0, |rain: f32, report| {
+        let this = match report.intensity {
+            Intensity::Light => 0.35,
+            Intensity::Moderate => 0.7,
+            Intensity::Heavy => 1.0,
+        };
+        rain.max(if report.drizzle { 0.5 * this } else { this })
+    })
 }
 
 fn csv_row(snapshot: &SimulationSnapshot) -> String {
@@ -963,6 +1025,27 @@ mod tests {
         // A trend forecasts; it doesn't say rain is falling now.
         assert_eq!(wetness_from_metar("EGLL 101850Z 24012KT 9999 FEW030 12/08 Q1012 TEMPO 4000 RA"), 0.0);
         assert_eq!(wetness_from_metar("EGLL 101850Z 24012KT 9999 -DZ BKN008 12/11 Q1012 BECMG +RA"), 0.6);
+    }
+
+    #[test]
+    fn rain_and_drizzle_falling_at_the_station_fall_around_the_eye() {
+        let rain = |weather: &str| {
+            rain_from_metar(&format!("KJAC 101853Z 19010KT 10SM {weather} OVC012 05/03 A2992"))
+        };
+        assert_eq!(rain("-RA"), 0.35);
+        assert_eq!(rain("RA"), 0.7);
+        assert_eq!(rain("+TSRA"), 1.0);
+        assert_eq!(rain("SHRA BR"), 0.7);
+        assert_eq!(rain("-DZ"), 0.175);
+        assert_eq!(rain("+DZ"), 0.5);
+        assert_eq!(rain("-RADZ"), 0.35);
+        assert_eq!(rain("-DZ +RA"), 1.0);
+        assert_eq!(rain("RERA"), 0.0);
+        assert_eq!(rain("-SN"), 0.0);
+        assert_eq!(rain("VCSH"), 0.0);
+        assert_eq!(rain("BR"), 0.0);
+        assert_eq!(rain_from_metar("KJAC 101853Z 19010KT 10SM OVC012 05/03 A2992 RMK AO2 RAB15E30"), 0.0);
+        assert_eq!(rain_from_metar("EGLL 101850Z 24012KT 9999 FEW030 12/08 Q1012 TEMPO 4000 RA"), 0.0);
     }
 
     #[test]

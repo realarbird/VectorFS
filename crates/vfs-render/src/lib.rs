@@ -11,6 +11,7 @@ mod hot;
 mod lamps;
 mod occlusion;
 mod post;
+mod rain;
 mod renderer;
 mod shadow;
 mod stand_in;

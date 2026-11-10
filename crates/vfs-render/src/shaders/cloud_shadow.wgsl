@@ -13,3 +13,7 @@ struct CloudShadow {
     // centre to an edge, metres, 0 when there is no layer; w: the layer's coverage, 0 to 1.
     layer: vec4f,
 }
+
+// Of the light on a thick cloud layer's top, the share that leaves its base as diffuse light:
+// an estimate of the right order for a kilometre or more of cumulus or stratus.
+const CLOUD_DIFFUSE: f32 = 0.3;
