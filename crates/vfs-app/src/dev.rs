@@ -798,8 +798,9 @@ fn engineering(ui: &mut egui::Ui, header: egui::CollapsingHeader, snapshot: &Sim
 
 /// How wet a METAR says paved surfaces are, 0 to 1: rain or drizzle falling at the station, wetter
 /// the heavier (0.6 light, 0.85 moderate, 1 heavy), or 0.5 for rain that has just stopped (`RE`).
-/// Precipitation in the vicinity (`VC`) and anything after `RMK` don't count. Snow, ice pellets and
-/// hail count as dry, since their look isn't drawn.
+/// Precipitation in the vicinity (`VC`) doesn't count, nor anything after the observation itself:
+/// remarks (`RMK`) or a trend (`TEMPO`, `BECMG`, `NOSIG`), which forecasts rather than reports.
+/// Snow, ice pellets and hail count as dry, since their look isn't drawn.
 pub fn wetness_from_metar(raw: &str) -> f32 {
     const DESCRIPTORS: [&str; 8] = ["MI", "PR", "BC", "DR", "BL", "SH", "TS", "FZ"];
     const PHENOMENA: [&str; 22] = [
@@ -807,7 +808,8 @@ pub fn wetness_from_metar(raw: &str) -> f32 {
         "PO", "SQ", "FC", "SS", "DS",
     ];
     let mut wet: f32 = 0.0;
-    for token in raw.split_whitespace().take_while(|token| *token != "RMK") {
+    let observed = |token: &&str| !matches!(*token, "RMK" | "TEMPO" | "BECMG" | "NOSIG");
+    for token in raw.split_whitespace().take_while(observed) {
         let (recent, rest) = token.strip_prefix("RE").map_or((false, token), |rest| (true, rest));
         let (intensity, rest) = match rest.as_bytes().first() {
             Some(b'+') => (1.0, &rest[1..]),
@@ -958,6 +960,9 @@ mod tests {
         // Remarks say when rain began and ended, not that it falls.
         assert_eq!(wetness_from_metar("KJAC 101853Z 19010KT 10SM OVC012 05/03 A2992 RMK AO2 RAB15E30"), 0.0);
         assert_eq!(wetness_from_metar("KJAC 101853Z 19010KT 10SM -RA OVC012 RMK AO2 RAB15 +RA"), 0.6);
+        // A trend forecasts; it doesn't say rain is falling now.
+        assert_eq!(wetness_from_metar("EGLL 101850Z 24012KT 9999 FEW030 12/08 Q1012 TEMPO 4000 RA"), 0.0);
+        assert_eq!(wetness_from_metar("EGLL 101850Z 24012KT 9999 -DZ BKN008 12/11 Q1012 BECMG +RA"), 0.6);
     }
 
     #[test]
