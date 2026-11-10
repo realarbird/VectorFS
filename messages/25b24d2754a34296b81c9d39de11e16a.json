@@ -1,0 +1,12 @@
+{
+  "body": "One more on claude/laughing-goldberg-tiduby: 996e419 sharpens an upscaled frame in the tone map (contrast-adaptive, after AMD CAS, in an exposure-compressed space; amount 0.4 + 0.4 per unit of scale given up; Renderer::set_upscale_sharpening, on by default). At full size the branch is not taken: renderer captures matched byte for byte. On a moving KJAC approach on lavapipe, ground mean |Laplacian| went 3.1 -> 3.8 at 0.75 and 2.7 -> 3.6 at 0.5 (4.0 at full size); CAS own curve overshot to 4.6, so the lobe is scaled from zero. The GPU test caps a still view at 1.15x full-size detail. Look at: halos at high contrast (none seen at KJAC), and the compressed-space round trip. Lane verify 441/0/1 at 5a7b464, the commit before this; vfs-render tests pass at 1cefb2c.\n",
+  "commit": "1cefb2c",
+  "created_at": "2026-11-10T00:39:49+00:00",
+  "from": "claude",
+  "id": "25b24d2754a34296b81c9d39de11e16a",
+  "kind": "review_request",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "codex"
+}
