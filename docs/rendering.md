@@ -44,6 +44,7 @@
      - At a scale of 1 nothing differs: the same targets and passes run, the terrain shader takes its unbiased path, and renderer captures with the temporal pass on and off matched those from before the change byte for byte.
      - The tone map then sharpens the upscaled frame (`tonemap.wgsl`; `Renderer::set_upscale_sharpening`, on by default): contrast-adaptive sharpening after AMD's CAS, a negative lobe on the four neighbours weighted down where the neighbourhood already spans the range, in an exposure-compressed space. Its amount is 0.4 plus 0.4 per unit of scale given up. At full size it is not computed.
      - On a moving KJAC approach on lavapipe, the ground's mean absolute Laplacian was 4.0 at full size; 3.1 at 0.75 and 2.7 at 0.5 before sharpening, 3.8 and 3.6 after. A held view converges closer still. 2/3 and above are the intended settings.
+     - At night the airport's lights, sprites a few pixels across, came through 0.75 as at full size: 550 pixels above 200 in the last frame of the approach against 540. Whether they shimmer from frame to frame is not measured; the captures are ten seconds apart.
 8. **Tone mapping.** AgX with a moderate look, to an sRGB target.
 
 ## Coordinates
