@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-10T09:39:46+00:00",
+  "reason": "verify d39672f (moon)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "f9323c4dcf7d4a1f9af1ae2791aca71e",
+  "updated_at": "2026-11-10T09:39:46+00:00"
+}
