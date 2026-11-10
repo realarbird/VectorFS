@@ -13,8 +13,8 @@ use bytemuck::{Pod, Zeroable};
 use glam::DVec3;
 use vfs_core::types::TerrainSampler;
 use vfs_render::{
-    FORWARD_WGSL, FrameView, GeometryPass, Gpu, Hot, Reloads, Shader, Source, VIEW_WGSL, depth_state,
-    gbuffer_targets, transparent_depth_state, transparent_target,
+    FOG_WGSL, FORWARD_WGSL, FrameView, GeometryPass, Gpu, Hot, Reloads, Shader, Source, VIEW_WGSL,
+    depth_state, gbuffer_targets, transparent_depth_state, transparent_target,
 };
 use vfs_world::airports::Airport;
 
@@ -91,7 +91,7 @@ pub const SPRITE_PROFILE: f32 = 6.0 * std::f32::consts::PI / 35.0;
 /// The airport shader's pieces, with [`SPRITE_PROFILE`] written in so the two cannot differ.
 fn shader_sources() -> Vec<Source> {
     let profile = format!("const SPRITE_PROFILE: f32 = {SPRITE_PROFILE:?};\n");
-    vec![VIEW_WGSL.into(), FORWARD_WGSL.into(), profile.into(), AIRPORT_WGSL.into()]
+    vec![VIEW_WGSL.into(), FOG_WGSL.into(), FORWARD_WGSL.into(), profile.into(), AIRPORT_WGSL.into()]
 }
 
 /// A light's sprite as the shader draws it, `distance` metres away with `per_pixel` radians to a

@@ -135,7 +135,8 @@ fn vs_light(@builtin(vertex_index) index: u32, light: LightIn) -> LightOut {
     // The lamp's intensity over the sprite, or over the lens where the sprite is smaller than it.
     // Far lamps are faint points by day and stand out once the eye has adapted to the night.
     let spread = max(half, 0.5 * light.size);
-    out.colour = light.colour * light.intensity / (SPRITE_PROFILE * spread * spread);
+    // Behind whatever low-visibility haze lies between.
+    out.colour = light.colour * light.intensity * fog_through(world) / (SPRITE_PROFILE * spread * spread);
     return out;
 }
 
