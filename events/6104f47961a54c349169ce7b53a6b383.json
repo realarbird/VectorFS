@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-10T15:45:02+00:00",
+  "reason": "rain: KJAC capture flight",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "feb2c9effc8a4c44880d5dfca397ee17",
+  "updated_at": "2026-11-10T15:45:02+00:00"
+}
