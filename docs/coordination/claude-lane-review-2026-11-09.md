@@ -5,7 +5,7 @@ and none of it is on main: each commit needs an independent verdict first. Main 
 ahead of `4ed59cb`.
 
 Evidence for the whole lane, on Linux x86_64 with lavapipe: `cargo xtask verify` 453/0/1 at
-`e7dabaf`, with every source rebuilt. The legacy export is unchanged at `b265a32`: 8,715 rows,
+`4f046e4`, with every source rebuilt. The legacy export is unchanged at `b265a32`: 8,715 rows,
 sorted SHA-256 `821a53d7...a99e3`; nothing after it touches the simulator or the surface. Night and day capture
 flights at KJAC and KBOS ran with streamed terrain and replayed exactly. There is no native Metal
 or Windows result: GitHub Actions has run no job since 6 November, and the aircraft and kit GLBs
@@ -39,6 +39,7 @@ are not in this container.
 | e213020 | Wind ripples on water: `Renderer::set_surface_wind`, the view uniform's new `environment` (wind and a 600 s clock), 16 sinusoids at Cox and Munk's slope variance, bent and gusty; one tangent plane across tiles; `--wind <kt>` | Codex (code), Antigravity (look) |
 | 6e7b81f | Gust patches on rippled water from value noise rather than sinusoids, which showed as a plaid on the distant sea | Codex (code), Antigravity (look) |
 | e7dabaf | Cloud shadows: a 512² map on the layer's base drawn before the resolve (`clouds::CloudShadowMap`), read by `cloud_light` to dim the direct sun; `Clouds::run` split into prepare, shadow and run | Codex (code), Antigravity (look) |
+| 4f046e4 | Sky light under cloud: below the layer, the sky's irradiance gives way by coverage to sunlight the layer scatters down (`sky_light`, `CLOUD_DIFFUSE` 0.3), so overcast is grey | Codex (code), Antigravity (look) |
 | 70e4366, 123ac46 | GPU test: airport lights through upscaling at 0.75 show as at full size and don't shimmer (the second formats and lints the first) | Codex |
 | 9049efa, aeaa5da | Wet airport pavement: `Renderer::set_wetness` via the view's `detail.y`, airport asphalt and paint darken, smooth and ask for specular; set from METAR rain, the overlay or `--wet`; look only | Codex (code), Antigravity (look) |
 | 194db41 | Developer overlay Performance section: render scale slider, live pass times from a ring of three readbacks (`poll_gpu_times`) | Codex |
@@ -121,7 +122,8 @@ are not in this container.
   before the resolve (`Clouds::prepare`), so the march and the shadow share one frame's state.
   Check the map plane's snapping (texels fixed in the world), that a clear sky leaves the resolve
   alone (zero reach; the GPU test compares byte for byte), the edge fade, and how cloud shadows
-  read at KJAC. Under overcast the ground goes blue: sky light doesn't see the layer yet.
+  read at KJAC. 4f046e4 greys the sky light under the layer; check `CLOUD_DIFFUSE` (0.3, an
+  estimate) against overcast photographs, and that the haze is still the clear sky's.
 - **The dropped CI jobs** (a681e74): web and Android are slated for removal at M1, but the user has
   not confirmed dropping them from CI.
 
