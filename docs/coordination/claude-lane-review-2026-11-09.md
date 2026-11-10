@@ -5,7 +5,7 @@ and none of it is on main: each commit needs an independent verdict first. Main 
 ahead of `4ed59cb`.
 
 Evidence for the whole lane, on Linux x86_64 with lavapipe: `cargo xtask verify` 449/0/1 at
-`8e326f6`, with every source rebuilt. The legacy export is unchanged at `b265a32`: 8,715 rows,
+`2646be9`, with every source rebuilt. The legacy export is unchanged at `b265a32`: 8,715 rows,
 sorted SHA-256 `821a53d7...a99e3`; nothing after it touches the simulator or the surface. Night and day capture
 flights at KJAC and KBOS ran with streamed terrain and replayed exactly. There is no native Metal
 or Windows result: GitHub Actions has run no job since 6 November, and the aircraft and kit GLBs
@@ -35,6 +35,7 @@ are not in this container.
 | 5656289 | Water from the vector tiles' water layer: sea at mean sea level, lakes at their lowest shore; its own biased pipeline; dark, smooth, specular | Codex (code), Antigravity (look) |
 | 57c0638 | Rivers follow the ground: each vertex of a class `river` polygon a quarter metre over the lowest ground within 15 m of it; lakes stay flat | Codex (code), Antigravity (look) |
 | 8e326f6 | Buildings cast sun shadows into the terrain's cascades with texels of 10 m or finer (`CascadeViews::touches`); water casts none | Codex (code), Antigravity (look) |
+| 2646be9 | The sea at 1.5 m over mean sea level (high water), so tidal flats inside OpenStreetMap's coastline don't show the photograph | Codex (code), Antigravity (look) |
 | 70e4366, 123ac46 | GPU test: airport lights through upscaling at 0.75 show as at full size and don't shimmer (the second formats and lints the first) | Codex |
 | 9049efa, aeaa5da | Wet airport pavement: `Renderer::set_wetness` via the view's `detail.y`, airport asphalt and paint darken, smooth and ask for specular; set from METAR rain, the overlay or `--wet`; look only | Codex (code), Antigravity (look) |
 | 194db41 | Developer overlay Performance section: render scale slider, live pass times from a ring of three readbacks (`poll_gpu_times`) | Codex |
@@ -97,7 +98,8 @@ are not in this container.
   and vicinity groups), and that nothing in the simulation reads wetness: it is look only.
 - **Water** (5656289) adds triangles to the buildings' meshes as one run at the end, marked in
   the normal's spare component; buildings keep every value (KBOS's fixture keeps its 2 914 building
-  triangles). Check the sea level choice (Terrarium's sea floor below it), lakes at their lowest
+  triangles). Check the sea level choice (2646be9 raised it from mean sea level to 1.5 m, a
+  mid-latitude high water, against KBOS's photographed tidal flats), lakes at their lowest
   shore, and the depth bias against the terrain's drape. Rivers (57c0638) follow the ground
   instead: check the 15 m search against shores mapped along cut banks, and rivers whose bed the
   elevation shows (tidal reaches with bathymetry), which would be drawn down in their beds.
