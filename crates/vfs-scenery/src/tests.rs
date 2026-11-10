@@ -689,3 +689,49 @@ fn water_follows_the_buildings_flat_at_its_level() {
     let dry = build_buildings(&square(), &s).unwrap();
     assert_eq!(dry.water_first, dry.element_count());
 }
+
+#[test]
+fn rivers_follow_the_ground_where_lakes_lie_flat() {
+    // Ground that rises half a metre a post eastwards, across the vector tile.
+    let mut s = surface(0.0);
+    let heights = (0..TILE_SIZE * TILE_SIZE).map(|i| 100.0 + 0.5 * (i % TILE_SIZE) as f32).collect();
+    s.insert_tile(Arc::new(TerrainTile::from_heights(key(), heights).unwrap())).unwrap();
+    let course = |class: &str| {
+        let mut tile = decode_tile(key(), "test", &[]).unwrap();
+        tile.water.push(VectorFeature {
+            id: None,
+            ordinal: 3,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon {
+                exterior: ring(&[(500, 1800), (3500, 1800), (3500, 2300), (500, 2300)]),
+                holes: Vec::new(),
+            }]),
+            attributes: Water { class: Some(class.to_owned()), intermittent: None, brunnel: None },
+        });
+        build_buildings(&tile, &s).unwrap()
+    };
+    let river = course("river");
+    let lake = course("lake");
+    assert_eq!((river.stats.water, lake.stats.water), (1, 1));
+
+    // The lake lies flat at its lowest shore, the western one.
+    let flat = water_msl(&lake, &s);
+    let (lat, lon) = geo(key(), DVec2::new(500.0, 1800.0), 4096);
+    let west = s.sample(lat, lon).height_msl;
+    assert!(flat.iter().all(|h| (h - (west + 0.25)).abs() < 0.01), "{flat:?} against {west}");
+
+    // The river stands at each vertex a quarter metre over the lowest ground within reach of it:
+    // a little under the ground there, as the ground falls westwards.
+    let mut low = f64::INFINITY;
+    let mut high = f64::NEG_INFINITY;
+    for i in river.water_first..river.element_count() {
+        let ll = from_ecef(world_position(&river, &river.vertices[river.indices.at(i)]).to_array());
+        let h = ll.altitude - s.geoid(ll.lat, ll.lon);
+        let ground = s.sample(ll.lat, ll.lon).height_msl;
+        assert!(h <= ground + 0.25 + 0.01 && h > ground + 0.25 - 1.5, "{h} over ground at {ground}");
+        low = low.min(h);
+        high = high.max(h);
+    }
+    // 3000 of the tile's 4096 units: some 94 m of fall.
+    assert!(high - low > 90.0, "the river falls only {:.1} m", high - low);
+}

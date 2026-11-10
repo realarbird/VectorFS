@@ -3,7 +3,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::{DVec2, DVec3};
 use std::collections::{BTreeMap, BTreeSet};
 use vfs_core::{
-    geodesy::to_ecef,
+    geodesy::{WGS84_A, to_ecef},
     types::{TerrainQuality, TerrainSampler},
 };
 use vfs_world::{
@@ -21,6 +21,9 @@ pub const WATER: i8 = 127;
 const WATER_ALBEDO: [f32; 3] = [0.02, 0.035, 0.045];
 /// Water stands this far over its level, so the terrain's drape of the same surface stays under it.
 const WATER_LIFT_M: f64 = 0.25;
+/// How far around each vertex of a river the ground is searched for its surface: a couple of
+/// elevation posts at the contact zoom, and about as far as a mapped shore strays from the real one.
+const RIVER_REACH_M: f64 = 15.0;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
@@ -184,6 +187,19 @@ fn dependency_keys(key: TileKey, p: Point, extent: u32, targets: &mut BTreeSet<T
             }
         }
     }
+}
+/// The lowest ground at `ll` (where it is `here` metres above mean sea level) and at eight points
+/// [`RIVER_REACH_M`] around it. The points are placed by latitude and longitude, so neighbouring
+/// tiles find the same height for a vertex they share.
+fn lowest_near(surface: &SurfaceSnapshot, (lat, lon): (f64, f64), here: f64, missing: &mut bool) -> f64 {
+    let dlat = RIVER_REACH_M / WGS84_A;
+    let dlon = dlat / lat.cos().max(1e-6);
+    (0..8).fold(here, |low, i| {
+        let (s, c) = (f64::from(i) * std::f64::consts::FRAC_PI_4).sin_cos();
+        let sample = surface.sample(lat + dlat * s, lon + dlon * c);
+        *missing |= sample.quality == TerrainQuality::Stale;
+        low.min(sample.height_msl)
+    })
 }
 fn cross(a: Point, b: Point, c: Point) -> i128 {
     (i128::from(b.x) - i128::from(a.x)) * (i128::from(c.y) - i128::from(a.y))
@@ -674,6 +690,8 @@ pub fn build_buildings(tile: &VectorTile, surface: &SurfaceSnapshot) -> Result<B
         // The sea stands at mean sea level. The elevation under it is the sea floor's, so its
         // shore can't give the level.
         let sea = a.class.as_deref() == Some("ocean");
+        // A river falls along its course, so it follows the ground; other water lies flat.
+        let river = a.class.as_deref() == Some("river");
         for polygon in polygons {
             let result = (|| -> Result<()> {
                 let Topology { points, triangles, .. } = topology(polygon, &mut budget)?;
@@ -686,8 +704,9 @@ pub fn build_buildings(tile: &VectorTile, surface: &SurfaceSnapshot) -> Result<B
                 {
                     return Err(SceneryError::Limit("water coordinates"));
                 }
-                // A lake or river stands at its lowest shore, flat: rivers that fall across the tile
-                // are drawn at their lowest point there.
+                // A lake stands at its lowest shore, flat. A river stands at each vertex on the
+                // lowest ground near it: where the vertex is on the bank, that is the river's
+                // surface beside it. The elevation models flatten water to its surface.
                 let mut level = if sea { 0.0 } else { f64::INFINITY };
                 let mut samples = BTreeMap::new();
                 let mut missing = false;
@@ -699,24 +718,30 @@ pub fn build_buildings(tile: &VectorTile, surface: &SurfaceSnapshot) -> Result<B
                     let ll = geo(tile.key, DVec2::new(p.x.into(), p.y.into()), feature.extent);
                     let sample = surface.sample(ll.0, ll.1);
                     missing |= sample.quality == TerrainQuality::Stale;
-                    if !sea && ring == 0 {
-                        level = level.min(sample.height_msl);
+                    let own = if river {
+                        lowest_near(surface, ll, sample.height_msl, &mut missing)
+                    } else {
+                        sample.height_msl
+                    };
+                    if !sea && !river && ring == 0 {
+                        level = level.min(own);
                     }
-                    samples.insert((p.x, p.y), (ll, sample.height_ellipsoid - sample.height_msl));
+                    samples.insert((p.x, p.y), (ll, sample.height_ellipsoid - sample.height_msl, own));
                 }
                 if missing {
                     mesh.stats.missing_surface += 1;
                     return Ok(());
                 }
-                if !level.is_finite() {
+                if !river && !level.is_finite() {
                     return Err(SceneryError::Invalid("water level"));
                 }
                 let first = mesh.vertices.len();
                 let vertex = |p: Point| {
-                    let (ll, geoid) = samples[&(p.x, p.y)];
+                    let (ll, geoid, own) = samples[&(p.x, p.y)];
+                    let height = if river { own } else { level };
                     ClipVertex {
                         xy: DVec2::new(p.x.into(), p.y.into()),
-                        world: ecef(ll.0, ll.1, level + WATER_LIFT_M + geoid),
+                        world: ecef(ll.0, ll.1, height + WATER_LIFT_M + geoid),
                     }
                 };
                 let emitted = (|| -> Result<()> {
