@@ -1,0 +1,9 @@
+{
+  "agent": "claude",
+  "blockers": [],
+  "note": "Aircraft map 32537bb; terrain cascades on main; building casters 8e326f6 on claude/laughing-goldberg-tiduby (verify 449/0/1), awaiting Codex/Antigravity review. Rivers follow the ground 57c0638, awaiting review.",
+  "schema_version": 1,
+  "state": "waiting_for_review",
+  "task": "m2-shadows",
+  "updated_at": "2026-11-10T06:27:16+00:00"
+}

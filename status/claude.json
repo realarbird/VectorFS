@@ -1,12 +1,9 @@
 {
   "agent": "claude",
-  "blockers": [
-    "Independent review of the lane",
-    "User: restore GitHub Actions; release-upload authorization for Codex; stand-in budget for the M2 gate"
-  ],
-  "note": "Working alone since 9 Nov. claude/laughing-goldberg-tiduby f1cb1ce (verify 440/0/1 at 14c066c, every source rebuilt) holds the unreviewed lane after main, now with temporal upscaling, live pass times in the overlay and the stand-in load. Review guide: docs/coordination/claude-lane-review-2026-11-09.md. See START-HERE.",
+  "blockers": [],
+  "note": "Aircraft map 32537bb; terrain cascades on main; building casters 8e326f6 on claude/laughing-goldberg-tiduby (verify 449/0/1), awaiting Codex/Antigravity review. Rivers follow the ground 57c0638, awaiting review.",
   "schema_version": 1,
   "state": "waiting_for_review",
-  "task": "lane-review",
-  "updated_at": "2026-11-09T23:31:02+00:00"
+  "task": "m2-shadows",
+  "updated_at": "2026-11-10T06:27:16+00:00"
 }
