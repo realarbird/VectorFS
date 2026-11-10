@@ -13,10 +13,39 @@ const SHADER: Shader = vfs_render::shader!("scenery.wgsl");
 /// 23 m a texel at a 30 degree field of view) it would be smaller than a texel, a smudge on the
 /// ground that costs as much to draw.
 const SHADOW_TEXEL_M: f32 = 10.0;
+/// Water's ripples are one pattern on a plane tangent at a point near the eye, so they run on
+/// across tile seams. The point moves, and the pattern jumps, only once the eye is this far from
+/// it: the scenery region reaches some 8 km from its airport, so its water is out of sight by then.
+const RIPPLE_FRAME_REACH_M: f64 = 50_000.0;
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Draw {
+    /// The tile's centre, eye-relative.
     origin: [f32; 4],
+    /// xyz: the ripple plane's east and north in ECEF axes; w: the tile centre's east and north
+    /// on it, metres.
+    east: [f32; 4],
+    north: [f32; 4],
+}
+/// The plane water's ripples are laid out on: tangent at `origin`, with its east and north.
+#[derive(Clone, Copy)]
+struct RippleFrame {
+    origin: DVec3,
+    east: DVec3,
+    north: DVec3,
+}
+impl RippleFrame {
+    fn at(origin: DVec3) -> Self {
+        let up = origin.normalize_or(DVec3::Z);
+        let east = DVec3::Z.cross(up).try_normalize().unwrap_or(DVec3::Y);
+        Self { origin, east, north: up.cross(east) }
+    }
+    /// The plane's east and north in ECEF axes for a tile centred at `centre`, each with the
+    /// centre's place along it: the shader adds a vertex's tile-relative position along each.
+    fn axes(&self, centre: DVec3) -> [[f32; 4]; 2] {
+        let offset = centre - self.origin;
+        [self.east, self.north].map(|a| a.as_vec3().extend(offset.dot(a) as f32).to_array())
+    }
 }
 /// Buildings and water from one module: the same shader, water with a depth bias so it stays over
 /// the terrain's drape of the same ground, and buildings again into the sun's cascades.
@@ -54,6 +83,7 @@ pub struct Buildings {
     draws: Vec<(TileKey, u32)>,
     /// Tiles with buildings that cast into each of the sun's cascades, with their slots.
     casters: [Vec<(TileKey, u32)>; 3],
+    ripples: Option<RippleFrame>,
     deferred: BTreeMap<TileKey, Deferred>,
     budget: usize,
     evictions: u64,
@@ -63,12 +93,15 @@ pub struct Buildings {
 impl Buildings {
     pub fn new(gpu: &Gpu, view_layout: &wgpu::BindGroupLayout, link: Arc<SceneryLink>) -> Self {
         let d = &gpu.device;
-        let stride = u64::from(d.limits().min_uniform_buffer_offset_alignment).max(16);
+        // Each tile's draw uniform at an offset the device can bind.
+        let align = u64::from(d.limits().min_uniform_buffer_offset_alignment).max(16);
+        let stride = (size_of::<Draw>() as u64).div_ceil(align) * align;
         let draw_layout = d.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("scenery draw"),
             entries: &[wgpu::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
+                // The fragment stage reads the ripple plane's axes.
+                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
                     has_dynamic_offset: true,
@@ -174,6 +207,7 @@ impl Buildings {
             resident: BTreeMap::new(),
             draws: Vec::new(),
             casters: Default::default(),
+            ripples: None,
             deferred: BTreeMap::new(),
             budget: MAX_RESIDENT_BYTES,
             evictions: 0,
@@ -333,12 +367,18 @@ impl GeometryPass for Buildings {
         self.draws.clear();
         self.casters.iter_mut().for_each(Vec::clear);
         let planes = planes(view);
+        if self.ripples.is_none_or(|f| f.origin.distance(view.eye_ecef) > RIPPLE_FRAME_REACH_M) {
+            self.ripples = Some(RippleFrame::at(view.eye_ecef));
+        }
+        let ripples = self.ripples.unwrap_or_else(|| RippleFrame::at(view.eye_ecef));
         // Every resident tile has a slot, as one the camera doesn't see can still cast into it.
         let mut uniforms = vec![0_u8; self.resident.len() * self.stride as usize];
         for (slot, (&key, r)) in self.resident.iter().enumerate() {
             let origin = (r.centre - view.eye_ecef).as_vec3().extend(0.0).to_array();
+            let [east, north] = ripples.axes(r.centre);
+            let draw = Draw { origin, east, north };
             let at = slot * self.stride as usize;
-            uniforms[at..at + size_of::<Draw>()].copy_from_slice(bytemuck::bytes_of(&Draw { origin }));
+            uniforms[at..at + size_of::<Draw>()].copy_from_slice(bytemuck::bytes_of(&draw));
             let slot = slot as u32;
             let relative = (r.bounds.0 - view.eye_ecef).as_vec3();
             let radius = r.bounds.1 as f32;
@@ -417,5 +457,26 @@ mod shader_tests {
     #[test]
     fn hot_reload_finds_the_shader_it_was_built_from() {
         assert_eq!(std::fs::read_to_string(SHADER.path).unwrap(), SHADER.text);
+    }
+
+    /// A point on two tiles' shared edge lies at one place on the ripple plane whichever tile
+    /// draws it, as the shader works it out from each tile's axes and its tile-relative position,
+    /// so ripples run on across the seam. The plane here is laid out 20 km away.
+    #[test]
+    fn neighbouring_tiles_place_their_shared_edge_alike_on_the_ripple_plane() {
+        use vfs_world::tiles::TileKey;
+        let west = TileKey { z: 14, x: 4960, y: 6059 };
+        let east = TileKey { x: west.x + 1, ..west };
+        let (lat, lon) = crate::mesh::geo(west, glam::DVec2::new(4096.0, 1000.0), 4096);
+        let point = glam::DVec3::from(vfs_core::geodesy::to_ecef(lat, lon, 2.0));
+        let centre = crate::mesh::tile_centre(west);
+        let frame = RippleFrame::at(centre + glam::DVec3::new(12_000.0, -16_000.0, 0.0));
+        let place = |tile: TileKey| {
+            let centre = crate::mesh::tile_centre(tile);
+            let local = (point - centre).as_vec3();
+            frame.axes(centre).map(|a| glam::Vec3::from_slice(&a[..3]).dot(local) + a[3])
+        };
+        let (a, b) = (place(west), place(east));
+        assert!((a[0] - b[0]).abs() < 0.005 && (a[1] - b[1]).abs() < 0.005, "{a:?} against {b:?}");
     }
 }

@@ -30,4 +30,11 @@ struct View {
     // smaller than the output and is upscaled, so textures keep the output's detail; 0 otherwise.
     // y: how wet paved surfaces are, 0 (dry) to 1 (standing water), for passes that show it.
     detail: vec4f,
+    // xyz: the surface wind's velocity in ECEF axes, m/s, towards where it blows. w: the
+    // animation clock in seconds, wrapping every CLOCK_WRAP_S: anything it animates should repeat
+    // a whole number of times a cycle, so the wrap doesn't show.
+    environment: vec4f,
 }
+
+// The animation clock's cycle, seconds. Matches `CLOCK_WRAP_S` in renderer.rs.
+const CLOCK_WRAP_S: f32 = 600.0;

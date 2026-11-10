@@ -98,8 +98,16 @@ pub struct Renderer {
     sharpen: bool,
     /// How wet paved surfaces are, 0 to 1, for the passes that show it.
     wetness: f32,
+    /// The surface wind, ECEF axes, m/s, towards where it blows.
+    surface_wind: Vec3,
+    /// Seconds of frame time, wrapped every [`CLOCK_WRAP_S`].
+    clock: f32,
     stand_in: StandIn,
 }
+
+/// The animation clock's cycle (`environment.w` in the view uniform): long enough that nothing
+/// visibly repeats, short enough that an f32 keeps sub-millisecond steps.
+pub const CLOCK_WRAP_S: f32 = 600.0;
 
 impl Renderer {
     pub fn new(gpu: &Gpu, output_format: wgpu::TextureFormat, width: u32, height: u32) -> Self {
@@ -304,6 +312,8 @@ impl Renderer {
             upscaled_view: None,
             sharpen: true,
             wetness: 0.0,
+            surface_wind: Vec3::ZERO,
+            clock: 0.0,
             stand_in,
         }
     }
@@ -457,6 +467,17 @@ impl Renderer {
         self.wetness
     }
 
+    /// The wind at the surface from the next frame on, in ECEF axes, m/s, towards where it blows:
+    /// passes read it from the view uniform (`environment.xyz`) to ripple water. Calm (zero, the
+    /// default) leaves water a mirror. Only the look changes.
+    pub fn set_surface_wind(&mut self, wind_ecef: Vec3) {
+        self.surface_wind = if wind_ecef.is_finite() { wind_ecef } else { Vec3::ZERO };
+    }
+
+    pub fn surface_wind(&self) -> Vec3 {
+        self.surface_wind
+    }
+
     /// The size the scene renders at.
     pub fn render_size(&self) -> (u32, u32) {
         (self.targets.width, self.targets.height)
@@ -587,6 +608,7 @@ impl Renderer {
             ],
             cascade_texels: fitted.map_or([0.0; 4], |c| [c[0].1, c[1].1, c[2].1, 0.0]),
             detail: [self.mip_bias(), self.wetness, 0.0, 0.0],
+            environment: self.surface_wind.extend(self.clock).to_array(),
         };
         gpu.queue.write_buffer(&self.view_buffer, 0, bytemuck::bytes_of(&uniform));
         let lamps = crate::lamps::uniform(&self.lamps, inputs.eye_ecef);
@@ -791,6 +813,9 @@ impl Renderer {
         gpu.queue.submit([encoder.finish()]);
         timer.submitted();
         self.frame += 1;
+        if inputs.dt.is_finite() && inputs.dt > 0.0 {
+            self.clock = (self.clock + inputs.dt).rem_euclid(CLOCK_WRAP_S);
+        }
     }
 }
 

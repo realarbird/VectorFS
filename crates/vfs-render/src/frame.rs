@@ -97,6 +97,9 @@ pub(crate) struct ViewUniform {
     /// x: mip bias for surface textures, log2 of the render scale (0 at full size). y: how wet
     /// paved surfaces are, 0 to 1.
     pub detail: [f32; 4],
+    /// xyz: the surface wind's velocity in ECEF axes, m/s, towards where it blows. w: the
+    /// animation clock, seconds, wrapping every [`crate::CLOCK_WRAP_S`].
+    pub environment: [f32; 4],
 }
 
 /// What geometry passes need to place themselves this frame.
@@ -269,5 +272,15 @@ impl Targets {
             emissive: target("gbuffer emissive", GBUFFER_EMISSIVE),
             depth: target("depth", DEPTH_FORMAT),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// The shaders wrap the animation clock where the renderer does.
+    #[test]
+    fn the_view_shader_wraps_the_clock_as_the_renderer_does() {
+        let line = format!("const CLOCK_WRAP_S: f32 = {:.1};", crate::CLOCK_WRAP_S);
+        assert!(super::VIEW_WGSL.text.contains(&line), "{line} not in view.wgsl");
     }
 }

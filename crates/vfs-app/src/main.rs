@@ -11,7 +11,9 @@
 //! build had. The engine, wind and cockpit are heard through the default output device unless
 //! `--mute` is given. `--capture-flight <dir>` adds `--bench` to time frames, `--evening` to fly
 //! the same final with the sun low, and `--night` to fly it after dark with the lights on.
-//! `--wet 0.8` shows paved surfaces that wet (0 to 1; a METAR with rain sets it too).
+//! `--wet 0.8` shows paved surfaces that wet (0 to 1; a METAR with rain sets it too). `--wind 15`
+//! ripples the capture flight's water as a 15 knot wind from the west would (the window's water
+//! follows its weather's wind).
 //! `--render-scale 0.67` renders the scene at that fraction of the window's or capture's size and
 //! upscales it in the temporal pass (0.5 to 1; 1 by default). `--render-height 1080` keeps the
 //! scene's height at about that many pixels instead, whatever the window's size, within the same
@@ -159,6 +161,7 @@ fn main() -> Result<()> {
     );
     let stand_in = number(&args, "--stand-in", "GPU milliseconds")?;
     let wet = number(&args, "--wet", "a wetness from 0 to 1")?;
+    let wind = number(&args, "--wind", "a wind speed in knots")?;
     if args.iter().any(|arg| arg == "--smoke") {
         println!("Smoke frames rendered on {}", vfs_render::smoke_test()?);
         sky_smoke()?;
@@ -180,7 +183,15 @@ fn main() -> Result<()> {
             CaptureTime::Afternoon
         };
         let render_scale = render_scale.or(render_height.map(|height| scale_for_height(height, 900)));
-        return capture_flight(std::path::Path::new(dir), &start, bench, time, render_scale, stand_in, wet);
+        return capture_flight(
+            std::path::Path::new(dir),
+            &start,
+            bench,
+            time,
+            render_scale,
+            stand_in,
+            ShownWeather { wet, wind },
+        );
     }
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
@@ -455,10 +466,7 @@ fn cloud_layer(
     if weather.cloud_coverage <= 0.0 {
         return None;
     }
-    let [north, east, _down] = ned_basis(at.lat, at.lon).map(DVec3::from_array);
-    // The wind blows from its direction.
-    let towards = (weather.wind_direction + 180.0) * DEG;
-    let wind = (north * towards.cos() + east * towards.sin()) * weather.wind_speed;
+    let wind = wind_ecef(weather.wind_direction, weather.wind_speed, at);
     let base = (airport_elevation + weather.cloud_base) as f32;
     Some(vfs_render::CloudLayer {
         base_m: base,
@@ -468,6 +476,23 @@ fn cloud_layer(
         visibility_m: weather.visibility as f32,
         wind_ecef: wind.as_vec3(),
     })
+}
+
+/// Weather a capture flight shows without flying in it: `--wet` and `--wind`.
+#[derive(Clone, Copy, Debug, Default)]
+struct ShownWeather {
+    /// How wet paved surfaces look, 0 to 1.
+    wet: Option<f32>,
+    /// The wind water ripples under, in knots from the west.
+    wind: Option<f32>,
+}
+
+/// The velocity, in ECEF axes, of a wind from `direction` degrees true at `speed` m/s over `at`:
+/// it blows towards the opposite heading.
+fn wind_ecef(direction: f64, speed: f64, at: vfs_core::geodesy::Geodetic) -> DVec3 {
+    let [north, east, _down] = ned_basis(at.lat, at.lon).map(DVec3::from_array);
+    let towards = (direction + 180.0) * DEG;
+    (north * towards.cos() + east * towards.sin()) * speed
 }
 
 /// A fixed camera and sun in the local east-north-up frame, for the capture shots.
@@ -680,9 +705,15 @@ fn capture_flight(
     time: CaptureTime,
     render_scale: Option<f32>,
     stand_in: Option<f32>,
-    wet: Option<f32>,
+    shown: ShownWeather,
 ) -> Result<()> {
+    let ShownWeather { wet, wind } = shown;
     let night = time == CaptureTime::Night;
+    // The flight's own weather, unless `--wind` ripples the water as that many knots from the west
+    // would. Look only, as `--wet` is: the flight itself flies the default weather.
+    let weather = Weather::default();
+    let look_wind =
+        wind.map_or((weather.wind_direction, weather.wind_speed), |kt| (270.0, f64::from(kt) * KNOT));
     const SETTLE_LIMIT: Duration = Duration::from_secs(60);
     const FLIGHT: Duration = Duration::from_secs(30);
     const POWER_REDUCTION: Duration = Duration::from_secs(10);
@@ -806,8 +837,12 @@ fn capture_flight(
         capture.renderer_mut().set_lamps(&lamps);
         runways.set_surface(world.terrain().snapshot());
         capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
-        let layer = cloud_layer(&Weather::default(), world.airport.elevation, snapshot.sensors.location);
+        let layer = cloud_layer(&weather, world.airport.elevation, snapshot.sensors.location);
         capture.renderer_mut().set_clouds(layer);
+        let (direction, speed) = look_wind;
+        capture
+            .renderer_mut()
+            .set_surface_wind(wind_ecef(direction, speed, snapshot.sensors.location).as_vec3());
         joints.step_from_snapshot(&snapshot, &flight.aircraft, 1.0 / 30.0, &mut propeller, &mut wheels);
         aircraft.set_joints(joints.clone());
         dev.record(&snapshot);
@@ -842,7 +877,7 @@ fn capture_flight(
     capture.renderer_mut().set_lamps(&lamps);
     capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
     if bench {
-        let layer = cloud_layer(&Weather::default(), world.airport.elevation, snapshot.sensors.location);
+        let layer = cloud_layer(&weather, world.airport.elevation, snapshot.sensors.location);
         let inputs = chase.inputs(&snapshot, 1.0 / 60.0);
         let s = &snapshot.sensors;
         let aircraft = [s.location.lat, s.location.lon, s.track * DEG, s.ground_speed];
@@ -1392,6 +1427,9 @@ impl Shell {
                 model.centre_of(lights::TAXI_LENS),
             ));
             renderer.set_clouds(cloud_layer(&self.weather, world.airport.elevation, s.location));
+            renderer.set_surface_wind(
+                wind_ecef(self.weather.wind_direction, self.weather.wind_speed, s.location).as_vec3(),
+            );
             // Streamed tiles publish new surfaces often; relaying the runways every few seconds keeps
             // them on the ground without rebuilding them every frame.
             if let Some(runways) = &self.runways

@@ -824,3 +824,94 @@ fn buildings_cast_sun_shadows_on_the_ground() {
         }
     }
 }
+
+/// Wind ripples water; calm leaves it a mirror. Two sea tiles side by side, seen from 150 m over
+/// their seam looking north: calm, the sea's reflection of the sky barely changes from one pixel to
+/// the next; under an 8 m/s wind it changes several times as much. Calm again, the frame is the
+/// calm frame, byte for byte. (That ripples meet at the seam is checked on the plane's arithmetic,
+/// in `pass`: from pixels, a broken seam looks like any other ripple.)
+#[test]
+fn wind_ripples_water_and_calm_leaves_it_a_mirror() {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (320, 240);
+    let Some(mut capture) = Capture::for_test(SIZE.0, SIZE.1) else {
+        return;
+    };
+    let s = surface(-20.0);
+    let sea = |key: TileKey| {
+        let mut tile = decode_tile(key, "test", &[]).unwrap();
+        tile.water.push(VectorFeature {
+            id: None,
+            ordinal: 1,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon {
+                exterior: ring(&[(0, 0), (4096, 0), (4096, 4096), (0, 4096)]),
+                holes: Vec::new(),
+            }]),
+            attributes: Water { class: Some("ocean".into()), intermittent: None, brunnel: None },
+        });
+        Arc::new(tile)
+    };
+    let east_key = TileKey { x: key().x + 1, ..key() };
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    link.want([sea(key()), sea(east_key)]).unwrap();
+    // Over the middle of the seam, the tiles' shared edge.
+    let (lat, lon) = geo(key(), DVec2::new(4096.0, 2048.0), 4096);
+    let [n, _, d] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -d;
+    let pitch = 35_f64.to_radians();
+    let forward = n * pitch.cos() - up * pitch.sin();
+    let inputs = FrameInputs {
+        eye_ecef: DVec3::from(to_ecef(lat, lon, 150.0)),
+        forward: forward.as_vec3(),
+        up: (up * pitch.cos() + n * pitch.sin()).as_vec3(),
+        fov_y: 50_f32.to_radians(),
+        sun: (n * 20_f64.to_radians().cos() + up * 20_f64.to_radians().sin()).as_vec3(),
+        exposure: Exposure::Manual(12.0),
+        dt: 1.0 / 60.0,
+    };
+    let start = Instant::now();
+    let calm = loop {
+        capture.frame(&inputs).unwrap();
+        if link.status().gpu_tiles == 2 {
+            break capture.frame(&inputs).unwrap();
+        }
+        assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+    };
+    capture.renderer_mut().set_surface_wind((n * 8.0).as_vec3());
+    let windy = capture.frame(&inputs).unwrap();
+    capture.renderer_mut().set_surface_wind(glam::Vec3::ZERO);
+    let calm_again = capture.frame(&inputs).unwrap();
+    if let Some(out) = std::env::var_os("VFS_ASSETS_OUT") {
+        let dir = std::path::Path::new(&out).join("scenery-captures");
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, pixels) in [("ripples-calm.png", &calm), ("ripples-wind.png", &windy)] {
+            let file = std::fs::File::create(dir.join(name)).unwrap();
+            let mut enc = png::Encoder::new(file, SIZE.0, SIZE.1);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            enc.write_header().unwrap().write_image_data(pixels).unwrap();
+        }
+    }
+    assert!(calm == calm_again, "calm water changed after the wind");
+
+    // The sea below the horizon: the lower two thirds of the frame.
+    let luma = |pixels: &[u8], x: u32, y: u32| {
+        let i = ((y * SIZE.0 + x) * 4) as usize;
+        pixels[i..i + 3].iter().map(|&c| f64::from(c)).sum::<f64>() / 3.0
+    };
+    let rows = SIZE.1 / 3..SIZE.1 - 4;
+    // Ripples show as change from one pixel to the next across the screen, where the calm sea's
+    // reflection of the sky barely changes.
+    let texture = |pixels: &[u8]| {
+        let steps: Vec<f64> = rows
+            .clone()
+            .flat_map(|y| (9..SIZE.0 - 8).map(move |x| (x, y)))
+            .map(|(x, y)| (luma(pixels, x, y) - luma(pixels, x - 1, y)).abs())
+            .collect();
+        steps.iter().sum::<f64>() / steps.len() as f64
+    };
+    let (still, rippled) = (texture(&calm), texture(&windy));
+    assert!(rippled > 4.0 * still + 0.5, "{rippled:.2} a pixel under wind against {still:.2} calm");
+}
