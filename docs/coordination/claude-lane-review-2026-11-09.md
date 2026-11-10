@@ -5,7 +5,7 @@ and none of it is on main: each commit needs an independent verdict first. Main 
 ahead of `4ed59cb`.
 
 Evidence for the whole lane, on Linux x86_64 with lavapipe: `cargo xtask verify` 470/0/1 at
-`da84803`, with every source rebuilt. The legacy export is unchanged at `b265a32`: 8,715 rows,
+`03308c4`, with every source rebuilt. The legacy export is unchanged at `b265a32`: 8,715 rows,
 sorted SHA-256 `821a53d7...a99e3`; nothing after it touches the simulator or the surface. Night and day capture
 flights at KJAC and KBOS ran with streamed terrain and replayed exactly. There is no native Metal
 or Windows result: GitHub Actions has run no job since 6 November, and the aircraft and kit GLBs
@@ -157,8 +157,7 @@ are not in this container.
   (0.6, at least a quarter of a pixel and a half: a look, well above a drop's true share), and that
   `CLOUD_DIFFUSE` moving to `cloud_shadow.wgsl` changes nothing in the resolve. A KJAC capture
   flight in moderate rain and 5 km haze replayed exactly. Its streaks were darker than the sunlit
-  haze until d6968ec added the sun's light to the drops. d6968ec changes only `rain.wgsl` and the
-  docs: clippy and the rain, timing and clouds GPU tests passed on it, not a full verify. The
+  haze until d6968ec added the sun's light to the drops. The
   capture's still frames show straight-down streaks, since the eye doesn't move between them.
 - **The dropped CI jobs** (a681e74): web and Android are slated for removal at M1, but the user has
   not confirmed dropping them from CI.
