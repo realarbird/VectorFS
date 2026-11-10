@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-11-10T17:07:12+00:00",
+  "reason": "full verify of 1473280 (snow)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "626c7b872de94b399694ec3d49ba4244",
+  "updated_at": "2026-11-10T16:07:12+00:00"
+}
