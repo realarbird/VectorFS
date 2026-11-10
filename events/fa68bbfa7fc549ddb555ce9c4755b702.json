@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-11-10T04:07:57+00:00",
+  "reason": "capture flight with wet pavement",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "dc2c0d0d706444e4bc93acdfa9d0c8b4",
+  "updated_at": "2026-11-10T03:37:57+00:00"
+}
