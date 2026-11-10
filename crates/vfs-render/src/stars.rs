@@ -6,7 +6,7 @@
 use bytemuck::{Pod, Zeroable};
 
 use crate::atmosphere::{ATMOSPHERE, Atmosphere, bind_group, texture_entry, uniform_entry};
-use crate::frame::{DEPTH_FORMAT, NITS_PER_UNIT, Targets, VIEW_WGSL};
+use crate::frame::{DEPTH_FORMAT, FOG_WGSL, NITS_PER_UNIT, Targets, VIEW_WGSL};
 use crate::gpu::Gpu;
 use crate::hot::{Hot, Reloads, Shader, Source};
 use crate::renderer::HDR_FORMAT;
@@ -134,7 +134,8 @@ impl Stars {
             immediate_size: 0,
         });
         let profile = format!("const SPRITE_PROFILE: f32 = {SPRITE_PROFILE:?};\n");
-        let sources: Vec<Source> = vec![ATMOSPHERE.into(), VIEW_WGSL.into(), profile.into(), STARS.into()];
+        let sources: Vec<Source> =
+            vec![ATMOSPHERE.into(), VIEW_WGSL.into(), FOG_WGSL.into(), profile.into(), STARS.into()];
         let pipeline = Hot::new(gpu, "stars", sources, move |gpu, source| {
             let device = &gpu.device;
             let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {

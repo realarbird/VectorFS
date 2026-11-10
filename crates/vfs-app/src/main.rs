@@ -13,7 +13,8 @@
 //! the same final with the sun low, and `--night` to fly it after dark with the lights on.
 //! `--wet 0.8` shows paved surfaces that wet (0 to 1; a METAR with rain sets it too). `--wind 15`
 //! ripples the capture flight's water as a 15 knot wind from the west would (the window's water
-//! follows its weather's wind).
+//! follows its weather's wind). `--visibility 3000` hazes a capture flight's view to 3 km (the
+//! window follows its weather's visibility); look only.
 //! `--render-scale 0.67` renders the scene at that fraction of the window's or capture's size and
 //! upscales it in the temporal pass (0.5 to 1; 1 by default). `--render-height 1080` keeps the
 //! scene's height at about that many pixels instead, whatever the window's size, within the same
@@ -162,6 +163,7 @@ fn main() -> Result<()> {
     let stand_in = number(&args, "--stand-in", "GPU milliseconds")?;
     let wet = number(&args, "--wet", "a wetness from 0 to 1")?;
     let wind = number(&args, "--wind", "a wind speed in knots")?;
+    let visibility = number(&args, "--visibility", "a visibility in metres")?;
     if args.iter().any(|arg| arg == "--smoke") {
         println!("Smoke frames rendered on {}", vfs_render::smoke_test()?);
         sky_smoke()?;
@@ -190,7 +192,7 @@ fn main() -> Result<()> {
             time,
             render_scale,
             stand_in,
-            ShownWeather { wet, wind },
+            ShownWeather { wet, wind, visibility },
         );
     }
     let event_loop = EventLoop::new()?;
@@ -485,6 +487,16 @@ struct ShownWeather {
     wet: Option<f32>,
     /// The wind water ripples under, in knots from the west.
     wind: Option<f32>,
+    /// How far one sees, metres.
+    visibility: Option<f32>,
+}
+
+/// The renderer's low-visibility haze for `weather` seeing `visibility` metres: a layer over the
+/// airport up to 1 000 m, or to the cloud base where that is lower. Returns the visibility and the
+/// layer's top above the ellipsoid, metres.
+fn haze(weather: &Weather, visibility: f64, airport_elevation: f64) -> (f32, f32) {
+    let depth = if weather.cloud_coverage > 0.0 { weather.cloud_base.clamp(100.0, 1_000.0) } else { 1_000.0 };
+    (visibility as f32, (airport_elevation + depth) as f32)
 }
 
 /// The velocity, in ECEF axes, of a wind from `direction` degrees true at `speed` m/s over `at`:
@@ -707,7 +719,7 @@ fn capture_flight(
     stand_in: Option<f32>,
     shown: ShownWeather,
 ) -> Result<()> {
-    let ShownWeather { wet, wind } = shown;
+    let ShownWeather { wet, wind, visibility } = shown;
     let night = time == CaptureTime::Night;
     // The flight's own weather, unless `--wind` ripples the water as that many knots from the west
     // would. Look only, as `--wet` is: the flight itself flies the default weather.
@@ -841,6 +853,9 @@ fn capture_flight(
         capture.renderer_mut().set_clouds(layer);
         capture.renderer_mut().set_sidereal_angle(sun::sidereal_angle(snapshot.sensors.utc));
         capture.renderer_mut().set_moon(Some(DVec3::from(sun::moon_ecef(snapshot.sensors.utc))));
+        let seen = visibility.map_or(weather.visibility, f64::from);
+        let (seen, top) = haze(&weather, seen, world.airport.elevation);
+        capture.renderer_mut().set_visibility(seen, top);
         let (direction, speed) = look_wind;
         capture
             .renderer_mut()
@@ -1431,6 +1446,8 @@ impl Shell {
             renderer.set_clouds(cloud_layer(&self.weather, world.airport.elevation, s.location));
             renderer.set_sidereal_angle(sun::sidereal_angle(s.utc));
             renderer.set_moon(Some(DVec3::from(sun::moon_ecef(s.utc))));
+            let (seen, top) = haze(&self.weather, self.weather.visibility, world.airport.elevation);
+            renderer.set_visibility(seen, top);
             renderer.set_surface_wind(
                 wind_ecef(self.weather.wind_direction, self.weather.wind_speed, s.location).as_vec3(),
             );

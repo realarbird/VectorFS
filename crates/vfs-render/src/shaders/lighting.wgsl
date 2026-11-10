@@ -265,6 +265,30 @@ fn haze_light() -> f32 {
     return mix(1.0, 1.0 - coverage * (1.0 - CLOUD_DIFFUSE), below);
 }
 
+// The low-visibility haze's single-scattering albedo: water droplets absorb almost nothing.
+const FOG_ALBEDO: f32 = 0.9;
+// Its phase function's asymmetry (Henyey-Greenstein): droplets throw light forward, so the haze
+// glows towards the sun.
+const FOG_FORWARD: f32 = 0.5;
+
+/// The low-visibility haze's own light, looking along `towards` (ECEF): as a thick bright medium,
+/// what lights it at the eye over pi, the sky's (under the cloud layer, its light) and the sun's.
+/// Of the sun's, what still comes straight through the haze above is weighted by the phase
+/// function towards it; the rest the haze has already scattered, and it comes from everywhere.
+/// Black at night but for the sky's glow.
+fn fog_light(towards: vec3f) -> vec3f {
+    let r = BOTTOM + max(view.eye.x, 0.001);
+    let sun = normalize(view.sun_local.xyz);
+    let shadowed = ray_sphere(vec3f(0.0, 0.0, r + 0.001), sun, BOTTOM) > 0.0;
+    let sun_e = select(transmittance(r, sun.z), vec3f(0.0), shadowed) * view.sun_ecef.w * cloud_light(vec3f(0.0));
+    let g = FOG_FORWARD;
+    let c = dot(towards, normalize(view.sun_ecef.xyz));
+    let phase = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5);
+    let straight = fog_through(normalize(view.sun_ecef.xyz) * 1.0e6);
+    let sunlight = sun_e * (straight * phase + (1.0 - straight));
+    return FOG_ALBEDO * (sky_light(sky_irradiance.rgb, vec3f(0.0)) + sunlight) / PI;
+}
+
 // The illuminance the lamps give a surface at the eye-relative `world` position facing
 // `normal` (ECEF axes), in frame units. `Lamp::irradiance` computes the same on the CPU.
 fn lamp_light(world: vec3f, normal: vec3f) -> vec3f {
@@ -286,7 +310,14 @@ fn fs_main(in: Varyings) -> @location(0) vec4f {
     let height = BOTTOM + max(view.eye.x, 0.001);
     let depth = textureLoad(depth_tex, coord, 0);
     if (depth <= 0.0) {
-        return vec4f(sky(in.clip, height), 1.0);
+        // The sky, behind however much of the haze lies along the way.
+        let clear = sky(in.clip, height);
+        if (view.fog.x <= 0.0) {
+            return vec4f(clear, 1.0);
+        }
+        let far = view.inv_view_proj * vec4f(in.clip, 1.0, 1.0);
+        let towards = normalize(far.xyz / far.w);
+        return vec4f(mix(fog_light(towards), clear, fog_through(towards * 1.0e6)), 1.0);
     }
 
     let world = view.inv_view_proj * vec4f(in.clip, depth, 1.0);
@@ -352,5 +383,11 @@ fn fs_main(in: Varyings) -> @location(0) vec4f {
 
     // Light the surface emits itself is dimmed by the same air as the light it reflects.
     let emitted = emissive.rgb;
-    return vec4f((direct + ambient + specular + emitted) * through + in_scatter, 1.0);
+    let seen = (direct + ambient + specular + emitted) * through + in_scatter;
+    // Low visibility: the haze between takes its share and gives its own light.
+    if (view.fog.x <= 0.0) {
+        return vec4f(seen, 1.0);
+    }
+    let surface_at = world.xyz / world.w;
+    return vec4f(mix(fog_light(normalize(surface_at)), seen, fog_through(surface_at)), 1.0);
 }

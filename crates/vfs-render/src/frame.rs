@@ -32,6 +32,9 @@ pub const DEPTH_COMPARE: wgpu::CompareFunction = wgpu::CompareFunction::Greater;
 
 /// WGSL declaration of the shared view uniform. Prepend it to any shader that binds the view.
 pub const VIEW_WGSL: Shader = crate::shader!("shaders/view.wgsl");
+/// Low-visibility haze (`fog_through`), for passes that draw into the frame: prepend after
+/// [`VIEW_WGSL`] in a shader that declares `view`.
+pub const FOG_WGSL: Shader = crate::shader!("shaders/fog.wgsl");
 /// WGSL declaration of the forward light at group 3, for transparent surfaces. Prepend it after
 /// [`VIEW_WGSL`].
 pub const FORWARD_WGSL: Shader = crate::shader!("shaders/forward.wgsl");
@@ -103,6 +106,9 @@ pub(crate) struct ViewUniform {
     /// xyz: towards the moon's centre from the eye, east-north-up; w: its angular radius,
     /// radians, 0 when there is no moon to draw.
     pub moon: [f32; 4],
+    /// x: the low-visibility haze's extinction per metre past the clear atmosphere's, 0 for none;
+    /// y: its layer's top, metres above the ellipsoid; z: the eye's height above the ellipsoid.
+    pub fog: [f32; 4],
 }
 
 /// What geometry passes need to place themselves this frame.

@@ -10,7 +10,9 @@ use crate::atmosphere::{
     texture_entry_dim, uniform_entry,
 };
 use crate::clouds::{CLOUD_SHADOW, CloudLayer, CloudShadowMap, Clouds};
-use crate::frame::{CascadeViews, FrameView, GeometryPass, OverlayPass, Targets, VIEW_WGSL, ViewUniform};
+use crate::frame::{
+    CascadeViews, FOG_WGSL, FrameView, GeometryPass, OverlayPass, Targets, VIEW_WGSL, ViewUniform,
+};
 use crate::gpu::Gpu;
 use crate::hot::{Hot, Reloads, Shader, Source};
 use crate::lamps::{Lamp, LampsUniform};
@@ -87,6 +89,9 @@ pub struct Renderer {
     sidereal: f64,
     /// The moon's centre, ECEF metres.
     moon: Option<DVec3>,
+    /// The low-visibility haze: extinction per metre past the clear atmosphere's, and its
+    /// layer's top, metres above the ellipsoid.
+    fog: (f32, f32),
     forward_group: wgpu::BindGroup,
     /// The sub-pixel shift, NDC, last frame's projection had.
     jitter: glam::Vec2,
@@ -118,6 +123,9 @@ pub struct Renderer {
 pub const CLOCK_WRAP_S: f32 = 600.0;
 /// The moon's mean radius, metres.
 const MOON_RADIUS_M: f64 = 1_737_400.0;
+/// The visibility the clear atmosphere already gives (its own Rayleigh and Mie scattering, by
+/// eye), metres: reported visibility under it adds haze.
+const CLEAR_VISIBILITY_M: f32 = 50_000.0;
 
 impl Renderer {
     pub fn new(gpu: &Gpu, output_format: wgpu::TextureFormat, width: u32, height: u32) -> Self {
@@ -251,7 +259,7 @@ impl Renderer {
         let lighting_pipeline = fullscreen_hot(
             gpu,
             "lighting",
-            vec![ATMOSPHERE.into(), VIEW_WGSL.into(), CLOUD_SHADOW.into(), LIGHTING.into()],
+            vec![ATMOSPHERE.into(), VIEW_WGSL.into(), FOG_WGSL.into(), CLOUD_SHADOW.into(), LIGHTING.into()],
             &[&lighting_inputs_layout, &lighting_targets_layout],
             HDR_FORMAT,
         );
@@ -330,6 +338,7 @@ impl Renderer {
             stars,
             sidereal: 0.0,
             moon: None,
+            fog: (0.0, 0.0),
             forward_group,
             jitter: glam::Vec2::ZERO,
             fov_y: 0.0,
@@ -510,6 +519,16 @@ impl Renderer {
         self.surface_wind
     }
 
+    /// How far one can see, metres, in a hazy layer up to `top_m` above the ellipsoid: past the
+    /// clear atmosphere's own (`CLEAR_VISIBILITY_M`), the haze takes 3.912 / visibility of the
+    /// light per metre (Koschmieder) and its own light fills in. At or beyond the clear
+    /// atmosphere's visibility, the default, nothing changes.
+    pub fn set_visibility(&mut self, visibility_m: f32, top_m: f32) {
+        let extra = 3.912 / visibility_m.max(1.0) - 3.912 / CLEAR_VISIBILITY_M;
+        self.fog =
+            if extra.is_finite() && extra > 0.0 && top_m.is_finite() { (extra, top_m) } else { (0.0, 0.0) };
+    }
+
     /// Where the moon's centre is, ECEF metres, or `None` to draw no moon (the default). The sky
     /// shows it as a disc lit by the sun from the eye's place, so its phase follows.
     pub fn set_moon(&mut self, centre_ecef: Option<DVec3>) {
@@ -662,6 +681,7 @@ impl Renderer {
                     .extend(radius as f32)
                     .to_array()
             }),
+            fog: [self.fog.0, self.fog.1, geodetic.altitude as f32, 0.0],
         };
         gpu.queue.write_buffer(&self.view_buffer, 0, bytemuck::bytes_of(&uniform));
         let lamps = crate::lamps::uniform(&self.lamps, inputs.eye_ecef);

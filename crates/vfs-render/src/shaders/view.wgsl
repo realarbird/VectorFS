@@ -37,6 +37,9 @@ struct View {
     // xyz: towards the moon's centre from the eye, east-north-up; w: its angular radius, radians,
     // 0 when there is no moon to draw.
     moon: vec4f,
+    // x: the low-visibility haze's extinction per metre past the clear atmosphere's, 0 for none;
+    // y: its layer's top, metres above the ellipsoid; z: the eye's height above the ellipsoid.
+    fog: vec4f,
 }
 
 // The animation clock's cycle, seconds. Matches `CLOCK_WRAP_S` in renderer.rs.

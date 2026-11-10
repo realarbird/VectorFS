@@ -21,9 +21,9 @@ mod timing;
 pub use capture::{CAPTURE_FORMAT, Capture};
 pub use clouds::CloudLayer;
 pub use frame::{
-    CascadeViews, DEPTH_COMPARE, DEPTH_FORMAT, FORWARD_WGSL, FrameView, GBUFFER_ALBEDO, GBUFFER_EMISSIVE,
-    GBUFFER_MOTION, GBUFFER_NORMAL, GeometryPass, NITS_PER_UNIT, OverlayPass, VIEW_WGSL, depth_state,
-    forward_layout, gbuffer_targets, transparent_depth_state, transparent_target,
+    CascadeViews, DEPTH_COMPARE, DEPTH_FORMAT, FOG_WGSL, FORWARD_WGSL, FrameView, GBUFFER_ALBEDO,
+    GBUFFER_EMISSIVE, GBUFFER_MOTION, GBUFFER_NORMAL, GeometryPass, NITS_PER_UNIT, OverlayPass, VIEW_WGSL,
+    depth_state, forward_layout, gbuffer_targets, transparent_depth_state, transparent_target,
 };
 pub use glam;
 pub use gpu::{Gpu, NoAdapter, Presenter, smoke_test};

@@ -55,7 +55,8 @@ fn vs_star(@builtin(vertex_index) index: u32, star: StarIn) -> StarOut {
     if (mu > horizon) {
         through = textureSampleLevel(transmittance_lut, lut_sampler, transmittance_uv(r, mu), 0.0).rgb;
     }
-    out.colour = star.light * through / (SPRITE_PROFILE * half * half);
+    // And behind whatever low-visibility haze lies along the way.
+    out.colour = star.light * through * fog_through(towards * 1.0e6) / (SPRITE_PROFILE * half * half);
     return out;
 }
 

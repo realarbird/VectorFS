@@ -238,7 +238,10 @@ fn fs_composite(in: Varyings) -> @location(0) vec4f {
             return vec4f(0.0);
         }
     }
-    return textureSampleLevel(march_tex, march_sampler, in.position.xy * view.viewport.zw, 0.0);
+    let cloud = textureSampleLevel(march_tex, march_sampler, in.position.xy * view.viewport.zw, 0.0);
+    // The layer lies above any low-visibility haze; what of the haze lies along the way hides it.
+    let far = view.inv_view_proj * vec4f(in.clip, 1.0, 1.0);
+    return cloud * fog_through(normalize(far.xyz / far.w) * 1.0e6);
 }
 
 /// The cloud shadow map: for each texel, on the layer's base under it, how much sunlight gets

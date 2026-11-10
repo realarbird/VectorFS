@@ -7,7 +7,7 @@ use glam::{DVec3, Vec3};
 
 use crate::atmosphere::{ATMOSPHERE, Atmosphere, texture_entry, uniform_entry};
 use crate::cloud_noise::{self, NOISE_SIZE};
-use crate::frame::{Targets, VIEW_WGSL};
+use crate::frame::{FOG_WGSL, Targets, VIEW_WGSL};
 use crate::gpu::Gpu;
 use crate::hot::{Hot, Reloads, Shader};
 use crate::renderer::HDR_FORMAT;
@@ -296,7 +296,8 @@ impl Clouds {
             ],
         });
         let layouts = (march_layout.clone(), composite_layout.clone());
-        let sources = vec![ATMOSPHERE.into(), VIEW_WGSL.into(), CLOUD_SHADOW.into(), CLOUDS.into()];
+        let sources =
+            vec![ATMOSPHERE.into(), VIEW_WGSL.into(), FOG_WGSL.into(), CLOUD_SHADOW.into(), CLOUDS.into()];
         let pipelines = Hot::new(gpu, "clouds", sources, move |gpu, source| {
             let device = &gpu.device;
             let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
