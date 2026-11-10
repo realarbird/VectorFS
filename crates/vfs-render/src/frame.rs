@@ -94,7 +94,8 @@ pub(crate) struct ViewUniform {
     pub cascade_splits: [f32; 4],
     /// xyz: each cascade's texel size, metres.
     pub cascade_texels: [f32; 4],
-    /// x: mip bias for surface textures, log2 of the render scale (0 at full size).
+    /// x: mip bias for surface textures, log2 of the render scale (0 at full size). y: how wet
+    /// paved surfaces are, 0 to 1.
     pub detail: [f32; 4],
 }
 

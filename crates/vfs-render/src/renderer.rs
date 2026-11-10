@@ -96,6 +96,8 @@ pub struct Renderer {
     upscaled_view: Option<wgpu::TextureView>,
     /// Whether an upscaled frame is sharpened in the tone map; on by default.
     sharpen: bool,
+    /// How wet paved surfaces are, 0 to 1, for the passes that show it.
+    wetness: f32,
     stand_in: StandIn,
 }
 
@@ -301,6 +303,7 @@ impl Renderer {
             upscaled: None,
             upscaled_view: None,
             sharpen: true,
+            wetness: 0.0,
             stand_in,
         }
     }
@@ -443,6 +446,17 @@ impl Renderer {
         self.sharpen
     }
 
+    /// How wet paved surfaces look from the next frame on, 0 (dry, the default) to 1 (standing
+    /// water): passes read it from the view uniform (`detail.y`). Only the look changes; the
+    /// simulation's surface is its own.
+    pub fn set_wetness(&mut self, wetness: f32) {
+        self.wetness = if wetness.is_finite() { wetness.clamp(0.0, 1.0) } else { 0.0 };
+    }
+
+    pub fn wetness(&self) -> f32 {
+        self.wetness
+    }
+
     /// The size the scene renders at.
     pub fn render_size(&self) -> (u32, u32) {
         (self.targets.width, self.targets.height)
@@ -572,7 +586,7 @@ impl Renderer {
                 f32::from(u8::from(fitted.is_some())),
             ],
             cascade_texels: fitted.map_or([0.0; 4], |c| [c[0].1, c[1].1, c[2].1, 0.0]),
-            detail: [self.mip_bias(), 0.0, 0.0, 0.0],
+            detail: [self.mip_bias(), self.wetness, 0.0, 0.0],
         };
         gpu.queue.write_buffer(&self.view_buffer, 0, bytemuck::bytes_of(&uniform));
         let lamps = crate::lamps::uniform(&self.lamps, inputs.eye_ecef);

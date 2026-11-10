@@ -49,6 +49,8 @@ pub enum Request {
     GpuTiming(bool),
     /// Turns sharpening of an upscaled frame on or off.
     Sharpen(bool),
+    /// How wet paved surfaces look, 0 to 1.
+    Wetness(f32),
 }
 
 /// How the renderer is drawing, for the performance readouts.
@@ -188,6 +190,8 @@ pub struct DevOverlay {
     history: VecDeque<String>,
     last_sequence: Option<u64>,
     message: String,
+    /// How wet paved surfaces look: from the last METAR's rain, or set by hand.
+    wetness: f32,
 }
 
 impl DevOverlay {
@@ -263,6 +267,7 @@ impl DevOverlay {
             history: VecDeque::with_capacity(HISTORY),
             last_sequence: None,
             message: String::new(),
+            wetness: 0.0,
         };
         (overlay, DevPass { renderer, painted })
     }
@@ -278,6 +283,11 @@ impl DevOverlay {
     }
 
     /// Shows a message from the window, such as why a request failed.
+    /// Shows `wetness` on the wet pavement slider, as set from outside.
+    pub fn set_wetness(&mut self, wetness: f32) {
+        self.wetness = wetness;
+    }
+
     pub fn report(&mut self, message: String) {
         self.message = message;
     }
@@ -366,6 +376,8 @@ impl DevOverlay {
                 self.message = format!("Weather from the METAR observed {}{stale}", observation.observed_at);
                 self.weather = observation.weather;
                 requests.push(Request::Sim(Command::Weather(self.weather)));
+                self.wetness = wetness_from_metar(&observation.raw);
+                requests.push(Request::Wetness(self.wetness));
             }
             Some(Err(error)) => self.message = format!("METAR: {error}"),
             None => {}
@@ -553,6 +565,10 @@ impl DevOverlay {
             });
             if self.weather != before {
                 requests.push(Request::Sim(Command::Weather(self.weather)));
+            }
+            let slider = egui::Slider::new(&mut self.wetness, 0.0..=1.0).text("wet pavement (look only)");
+            if ui.add(slider).changed() {
+                requests.push(Request::Wetness(self.wetness));
             }
         });
     }
@@ -780,6 +796,42 @@ fn engineering(ui: &mut egui::Ui, header: egui::CollapsingHeader, snapshot: &Sim
     });
 }
 
+/// How wet a METAR says paved surfaces are, 0 to 1: rain or drizzle falling at the station, wetter
+/// the heavier (0.6 light, 0.85 moderate, 1 heavy), or 0.5 for rain that has just stopped (`RE`).
+/// Precipitation in the vicinity (`VC`) and anything after `RMK` don't count. Snow, ice pellets and
+/// hail count as dry, since their look isn't drawn.
+pub fn wetness_from_metar(raw: &str) -> f32 {
+    const DESCRIPTORS: [&str; 8] = ["MI", "PR", "BC", "DR", "BL", "SH", "TS", "FZ"];
+    const PHENOMENA: [&str; 22] = [
+        "DZ", "RA", "SN", "SG", "IC", "PL", "GR", "GS", "UP", "BR", "FG", "FU", "VA", "DU", "SA", "HZ", "PY",
+        "PO", "SQ", "FC", "SS", "DS",
+    ];
+    let mut wet: f32 = 0.0;
+    for token in raw.split_whitespace().take_while(|token| *token != "RMK") {
+        let (recent, rest) = token.strip_prefix("RE").map_or((false, token), |rest| (true, rest));
+        let (intensity, rest) = match rest.as_bytes().first() {
+            Some(b'+') => (1.0, &rest[1..]),
+            Some(b'-') => (0.6, &rest[1..]),
+            _ => (0.85, rest),
+        };
+        if rest.starts_with("VC") {
+            continue;
+        }
+        let rest = DESCRIPTORS.iter().find_map(|d| rest.strip_prefix(d)).unwrap_or(rest);
+        if rest.is_empty() || rest.len() % 2 != 0 || !rest.is_ascii() {
+            continue;
+        }
+        let codes: Vec<&str> = (0..rest.len()).step_by(2).map(|i| &rest[i..i + 2]).collect();
+        if !codes.iter().all(|code| PHENOMENA.contains(code)) {
+            continue;
+        }
+        if codes.iter().any(|code| matches!(*code, "RA" | "DZ")) {
+            wet = wet.max(if recent { 0.5 } else { intensity });
+        }
+    }
+    wet
+}
+
 fn csv_row(snapshot: &SimulationSnapshot) -> String {
     let s = &snapshot.sensors;
     let utc = chrono::DateTime::from_timestamp_millis(s.utc as i64)
@@ -885,6 +937,28 @@ mod tests {
     use vfs_sim::engine::SimulationEngine;
     use vfs_sim::terrain::AnalyticTerrain;
     use vfs_sim::trim::InitialCondition;
+
+    #[test]
+    fn rain_and_drizzle_at_the_station_wet_the_pavement() {
+        let wet = |weather: &str| {
+            wetness_from_metar(&format!("KJAC 101853Z 19010KT 10SM {weather} OVC012 05/03 A2992"))
+        };
+        assert_eq!(wet("-RA"), 0.6);
+        assert_eq!(wet("RA"), 0.85);
+        assert_eq!(wet("+TSRA"), 1.0);
+        assert_eq!(wet("SHRA BR"), 0.85);
+        assert_eq!(wet("FZDZ"), 0.85);
+        assert_eq!(wet("-RADZ"), 0.6);
+        assert_eq!(wet("RERA"), 0.5);
+        assert_eq!(wet("-SN"), 0.0);
+        assert_eq!(wet("VCSH"), 0.0);
+        assert_eq!(wet("TS"), 0.0);
+        assert_eq!(wet("BR"), 0.0);
+        assert_eq!(wet("FEW030"), 0.0);
+        // Remarks say when rain began and ended, not that it falls.
+        assert_eq!(wetness_from_metar("KJAC 101853Z 19010KT 10SM OVC012 05/03 A2992 RMK AO2 RAB15E30"), 0.0);
+        assert_eq!(wetness_from_metar("KJAC 101853Z 19010KT 10SM -RA OVC012 RMK AO2 RAB15 +RA"), 0.6);
+    }
 
     #[test]
     fn csv_rows_match_the_header() {

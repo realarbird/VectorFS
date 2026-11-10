@@ -11,6 +11,7 @@
 //! build had. The engine, wind and cockpit are heard through the default output device unless
 //! `--mute` is given. `--capture-flight <dir>` adds `--bench` to time frames, `--evening` to fly
 //! the same final with the sun low, and `--night` to fly it after dark with the lights on.
+//! `--wet 0.8` shows paved surfaces that wet (0 to 1; a METAR with rain sets it too).
 //! `--render-scale 0.67` renders the scene at that fraction of the window's or capture's size and
 //! upscales it in the temporal pass (0.5 to 1; 1 by default). `--render-height 1080` keeps the
 //! scene's height at about that many pixels instead, whatever the window's size, within the same
@@ -157,6 +158,7 @@ fn main() -> Result<()> {
         "give --render-scale or --render-height, not both"
     );
     let stand_in = number(&args, "--stand-in", "GPU milliseconds")?;
+    let wet = number(&args, "--wet", "a wetness from 0 to 1")?;
     if args.iter().any(|arg| arg == "--smoke") {
         println!("Smoke frames rendered on {}", vfs_render::smoke_test()?);
         sky_smoke()?;
@@ -178,12 +180,13 @@ fn main() -> Result<()> {
             CaptureTime::Afternoon
         };
         let render_scale = render_scale.or(render_height.map(|height| scale_for_height(height, 900)));
-        return capture_flight(std::path::Path::new(dir), &start, bench, time, render_scale, stand_in);
+        return capture_flight(std::path::Path::new(dir), &start, bench, time, render_scale, stand_in, wet);
     }
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
     let hot_shaders = args.iter().any(|arg| arg == "--hot-shaders").then(Instant::now);
-    let mut shell = Shell { start, hot_shaders, render_scale, render_height, stand_in, ..Shell::default() };
+    let mut shell =
+        Shell { start, hot_shaders, render_scale, render_height, stand_in, wet, ..Shell::default() };
     event_loop.run_app(&mut shell)?;
     shell.error.map_or(Ok(()), Err)
 }
@@ -677,6 +680,7 @@ fn capture_flight(
     time: CaptureTime,
     render_scale: Option<f32>,
     stand_in: Option<f32>,
+    wet: Option<f32>,
 ) -> Result<()> {
     let night = time == CaptureTime::Night;
     const SETTLE_LIMIT: Duration = Duration::from_secs(60);
@@ -695,6 +699,7 @@ fn capture_flight(
         println!("rendering at {width} by {height}, upscaled to 1600 by 900");
     }
     capture.renderer_mut().set_stand_in_load(stand_in);
+    capture.renderer_mut().set_wetness(wet.unwrap_or(0.0));
     let link = world.link.clone();
     capture.add_pass_with(|gpu, layout| Box::new(Terrain::new(gpu, layout, link)));
     let mut runways = None;
@@ -1085,6 +1090,8 @@ struct Shell {
     render_scale: Option<f32>,
     render_height: Option<f32>,
     stand_in: Option<f32>,
+    /// `--wet`: how wet paved surfaces look until a METAR or the overlay says otherwise.
+    wet: Option<f32>,
     /// Whether the developer overlay asked for pass times and the GPU can give them, and their
     /// running averages.
     gpu_timing: bool,
@@ -1150,8 +1157,13 @@ impl Shell {
         handle.set_scale_factor(window.scale_factor());
         renderer.add_overlay(Box::new(tooltip));
         self.tooltip = Some(handle);
-        let (dev, pass) = dev::DevOverlay::new(&window, &gpu, presenter.format(), Weather::default(), chosen);
+        let (mut dev, pass) =
+            dev::DevOverlay::new(&window, &gpu, presenter.format(), Weather::default(), chosen);
         renderer.add_overlay(Box::new(pass));
+        if let Some(wet) = self.wet {
+            renderer.set_wetness(wet);
+            dev.set_wetness(renderer.wetness());
+        }
         self.dev = Some(dev);
         self.world = Some(world);
         self.fly_from(&runway, Weather::default())?;
@@ -1227,6 +1239,11 @@ impl Shell {
                 self.render_height = None;
                 if let (Some(gpu), Some(renderer)) = (&self.gpu, &mut self.renderer) {
                     renderer.set_render_scale(gpu, scale);
+                }
+            }
+            dev::Request::Wetness(wetness) => {
+                if let Some(renderer) = &mut self.renderer {
+                    renderer.set_wetness(wetness);
                 }
             }
             dev::Request::Sharpen(on) => {

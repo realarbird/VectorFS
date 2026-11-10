@@ -28,5 +28,6 @@ struct View {
     cascade_texels: vec4f,
     // x: mip bias for surface textures, log2 of the render scale: negative when the scene renders
     // smaller than the output and is upscaled, so textures keep the output's detail; 0 otherwise.
+    // y: how wet paved surfaces are, 0 (dry) to 1 (standing water), for passes that show it.
     detail: vec4f,
 }

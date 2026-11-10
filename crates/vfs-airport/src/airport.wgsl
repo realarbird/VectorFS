@@ -44,6 +44,13 @@ fn vs_surface(v: SurfaceIn) -> SurfaceOut {
     return out;
 }
 
+// Wet asphalt reflects roughly half the light it does dry, since water filling its pores sends
+// more light into it; sealed paint darkens less. Water also fills the grain, leaving the surface
+// smooth but not a mirror, as rain keeps rippling it. Estimates of the right order, not measured.
+const WET_ASPHALT_DARKENING: f32 = 0.55;
+const WET_PAINT_DARKENING: f32 = 0.85;
+const WET_ROUGHNESS: f32 = 0.2;
+
 fn hash(p: vec2f) -> f32 {
     return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453);
 }
@@ -60,11 +67,16 @@ fn fs_surface(in: SurfaceOut) -> GBuffer {
     let yellow = vec3f(0.72, 0.52, 0.07);
     let paint = select(white, yellow, in.paint > 1.5) * (1.0 + 0.06 * grain);
     let painted = min(in.paint, 1.0);
+    // Wet pavement: water darkens porous asphalt more than sealed paint, fills the texture so the
+    // surface turns smooth, and mirrors the sky and sun (`detail.y`; 0 when dry, which leaves
+    // every value as it was).
+    let wet = clamp(view.detail.y, 0.0, 1.0);
+    let darkened = mix(1.0, mix(WET_ASPHALT_DARKENING, WET_PAINT_DARKENING, painted), wet);
     var out: GBuffer;
-    out.albedo = vec4f(mix(asphalt, paint, painted), 1.0);
-    out.normal = vec4f(normalize(in.normal), mix(0.85, 0.6, painted));
+    out.albedo = vec4f(mix(asphalt, paint, painted) * darkened, 1.0);
+    out.normal = vec4f(normalize(in.normal), mix(mix(0.85, 0.6, painted), WET_ROUGHNESS, wet));
     out.motion = in.current.xy / in.current.w - in.previous.xy / in.previous.w;
-    out.emissive = vec4f(0.0);
+    out.emissive = vec4f(0.0, 0.0, 0.0, wet);
     return out;
 }
 
