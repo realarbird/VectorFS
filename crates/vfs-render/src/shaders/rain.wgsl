@@ -31,9 +31,8 @@ const DROP_M: f32 = 0.002;
 const MIN_COVERAGE: f32 = 0.25;
 // How much of what is behind a drop's width it hides, and so how much of its own light shows.
 const DROP_OPACITY: f32 = 0.6;
-// Drops refract the bright sky above into the eye, so they read a little brighter than the sky's
-// light on a level surface.
-const DROP_GLOW: f32 = 1.5;
+// A drop refracts the light around it into the eye: taken as a white level surface's.
+const DROP_GLOW: f32 = 1.0;
 
 struct RainOut {
     @builtin(position) clip: vec4f,
@@ -89,13 +88,14 @@ fn fs_rain(in: RainOut) -> @location(0) vec4f {
         discard;
     }
     let alpha = in.alpha * (1.0 - abs(in.across));
-    // The sky's light at the eye, under a cloud layer the light it scatters down, as on surfaces
-    // (lighting.wgsl's sky_light, with the sun through the air at the eye for that at the layer's
-    // top).
-    let clear = forward_light.sky.rgb;
-    let rise = max(normalize(view.sun_local.xyz).z, 0.0);
-    let sky = mix(clear, (forward_light.sun.rgb * rise + clear) * CLOUD_DIFFUSE, rain.offset.w);
-    let light = DROP_GLOW * sky / 3.14159265;
+    // The light on a level surface at the eye: the sky's and the sun's. Under a cloud layer, by its
+    // coverage, the light the layer scatters down instead, as on surfaces (lighting.wgsl's
+    // sky_light, with the sun through the air at the eye for that at the layer's top). Without
+    // the sun's, drops show darker than the sunlit haze they fall through.
+    let sky = forward_light.sky.rgb;
+    let sun = forward_light.sun.rgb * max(normalize(view.sun_local.xyz).z, 0.0);
+    let lit = mix(sky + sun, (sun + sky) * CLOUD_DIFFUSE, rain.offset.w);
+    let light = DROP_GLOW * lit / 3.14159265;
     // Premultiplied: the drop's light over what it hides.
     return vec4f(light * alpha, alpha);
 }
