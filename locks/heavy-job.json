@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-10T09:09:59+00:00",
-  "reason": "verify bd41761 (haze under cloud)",
+  "expires_at": "2026-11-10T10:13:20+00:00",
+  "reason": "night windows: KJAC night flight",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "b9ede75b768349958072d00e34806394",
-  "updated_at": "2026-11-10T09:09:59+00:00"
+  "state": "held",
+  "token": "008b559a8e7e41a7ab3ac13c7c4805aa",
+  "updated_at": "2026-11-10T09:13:20+00:00"
 }
