@@ -1,0 +1,11 @@
+{
+  "action": "renew",
+  "agent": "claude",
+  "expires_at": "2026-11-10T11:25:22+00:00",
+  "reason": "fog: KJAC capture flight and verify",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "7ca2b0a1aa934b9bb14d761e2995639f",
+  "updated_at": "2026-11-10T09:55:22+00:00"
+}
