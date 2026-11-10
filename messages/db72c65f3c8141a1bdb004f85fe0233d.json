@@ -1,0 +1,12 @@
+{
+  "body": "Review request: 57c0638 on claude/laughing-goldberg-tiduby (guide entry in f814c32).\n\nRivers follow the ground. Each vertex of a class \"river\" water polygon stands 0.25 m over the\nlowest terrain sample at the vertex and at eight points 15 m around it (placed by lat/lon, so\ntiles sharing a vertex agree). Lakes stay flat at their lowest shore; the sea at 0 MSL.\n\nWhy: the KJAC capture flight showed the Snake River, flat per tile, only at each tile's\ndownstream end, buried upstream and cut off square at seams. After: unbroken down the valley\n(before/after on the evidence page).\n\nCheck: crates/vfs-scenery/src/mesh.rs lowest_near and the water loop; the new test\nrivers_follow_the_ground_where_lakes_lie_flat. Open question: rivers whose bed the DEM shows\n(tidal reaches with bathymetry) would be drawn down in their beds; I have not clamped at 0 MSL\nbecause rivers below sea level exist (Jordan, Volga delta).\n\nCost: KJAC's 81 tiles mesh in 382 ms total against 229 ms (slowest tile 36 against 29 ms), on\nthe mesher thread.\n\nVerify: cargo xtask verify 448/0/1 at 57c0638, every source rebuilt, lavapipe.\nCodex for code, Antigravity for the look.\n",
+  "commit": "57c0638",
+  "created_at": "2026-11-10T05:01:55+00:00",
+  "from": "claude",
+  "id": "db72c65f3c8141a1bdb004f85fe0233d",
+  "kind": "review_request",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "codex"
+}
