@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-10T16:26:37+00:00",
+  "reason": "M6: KJAC capture flight in a rainy overcast METAR",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "6798a65b72b44544b8f7fec94de9d80c",
+  "updated_at": "2026-11-10T16:26:37+00:00"
+}
