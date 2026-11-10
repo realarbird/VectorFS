@@ -45,7 +45,7 @@ are not in this container.
 | 62b7fc3 | Night windows on building walls: a hashed grid of lit panes after dusk, their average where sub-pixel; the draw uniform gains the plane's up | Codex (code), Antigravity (look) |
 | d39672f | The moon: `sun::moon_ecef` (Almanac low-precision series), `Renderer::set_moon`, a sun-lit sphere disc in the sky; the view uniform gains `moon` | Codex (code), Antigravity (look) |
 | 4915040, 620ca88, de7d3f9 | Low visibility (de7d3f9: a US 10SM report is clear air): Koschmieder haze in a layer near the ground from the reported visibility (`Renderer::set_visibility`, `FOG_WGSL`), with its own light; sky, moon, stars, clouds, airport lights and glass behind it; `--visibility` | Codex (code), Antigravity (look) |
-| da84803 | Falling rain: drops in a box around the eye drawn as streaks of their fall and the eye's motion, after the temporal pass with a depth test of their own; `Renderer::set_rain`, `rain_from_metar`, `--rain`, an overlay slider; look only | Codex (code), Antigravity (look) |
+| da84803, d6968ec | Falling rain (d6968ec: drops lit by the sun as well as the sky): drops in a box around the eye drawn as streaks of their fall and the eye's motion, after the temporal pass with a depth test of their own; `Renderer::set_rain`, `rain_from_metar`, `--rain`, an overlay slider; look only | Codex (code), Antigravity (look) |
 | 70e4366, 123ac46 | GPU test: airport lights through upscaling at 0.75 show as at full size and don't shimmer (the second formats and lints the first) | Codex |
 | 9049efa, aeaa5da | Wet airport pavement: `Renderer::set_wetness` via the view's `detail.y`, airport asphalt and paint darken, smooth and ask for specular; set from METAR rain, the overlay or `--wet`; look only | Codex (code), Antigravity (look) |
 | 194db41 | Developer overlay Performance section: render scale slider, live pass times from a ring of three readbacks (`poll_gpu_times`) | Codex |
@@ -155,8 +155,11 @@ are not in this container.
   is the first thing drawn at output size past the resolve (the upscaled target gains
   `RENDER_ATTACHMENT`). Check the manual depth test at render scale below 1, the streak opacity
   (0.6, at least a quarter of a pixel and a half: a look, well above a drop's true share), and that
-  `CLOUD_DIFFUSE` moving to `cloud_shadow.wgsl` changes nothing in the resolve. Not yet seen in a
-  capture flight over real terrain.
+  `CLOUD_DIFFUSE` moving to `cloud_shadow.wgsl` changes nothing in the resolve. A KJAC capture
+  flight in moderate rain and 5 km haze replayed exactly. Its streaks were darker than the sunlit
+  haze until d6968ec added the sun's light to the drops. d6968ec changes only `rain.wgsl` and the
+  docs: clippy and the rain, timing and clouds GPU tests passed on it, not a full verify. The
+  capture's still frames show straight-down streaks, since the eye doesn't move between them.
 - **The dropped CI jobs** (a681e74): web and Android are slated for removal at M1, but the user has
   not confirmed dropping them from CI.
 
