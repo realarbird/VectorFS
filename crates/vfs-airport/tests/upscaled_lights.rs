@@ -79,12 +79,13 @@ fn night_final(scale: f32) -> Option<(usize, f64)> {
         frames.push(capture.frame(&inputs).ok()?);
     }
     let last = frames.last()?;
-    let lit = last.chunks_exact(4).filter(|p| p[..3].iter().any(|&c| c > 60)).count();
+    let lit = last.as_chunks::<4>().0.iter().filter(|p| p[..3].iter().any(|&c| c > 60)).count();
     let tail = &frames[24..];
     let change: f64 = tail
         .windows(2)
         .map(|pair| {
-            pair[0].iter().zip(&pair[1]).map(|(a, b)| f64::from(a.abs_diff(*b))).sum::<f64>() / pair[0].len() as f64
+            pair[0].iter().zip(&pair[1]).map(|(a, b)| f64::from(a.abs_diff(*b))).sum::<f64>()
+                / pair[0].len() as f64
         })
         .sum::<f64>()
         / (tail.len() - 1) as f64;
