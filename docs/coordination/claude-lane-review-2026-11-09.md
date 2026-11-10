@@ -32,7 +32,7 @@ are not in this container.
 | bc074e8, caf2e35 | Temporal upscaling: `Renderer::set_render_scale`, `taau.wgsl`, `FrameView::output`, the terrain's mip bias, `--render-scale`, the bench's two-thirds run | Codex |
 | 194db41 | Developer overlay Performance section: render scale slider, live pass times from a ring of three readbacks (`poll_gpu_times`) | Codex |
 | 14c066c | Stand-in load for passes not written yet: `set_stand_in_load`, `--stand-in`, calibrated from pass times | Codex |
-| f9ef2f9 | Specular in the resolve (GGX sun, split-sum sky), asked for per surface by the emissive alpha; nothing asks yet | Codex (shader), Antigravity (when surfaces opt in) |
+| f9ef2f9, fc294db | Specular in the resolve (GGX sun, split-sum sky), asked for per surface by the emissive alpha; nothing asks yet. The second lets a reflected ray from ground level find the sky | Codex (shader), Antigravity (when surfaces opt in) |
 
 ## What to look at hardest
 
