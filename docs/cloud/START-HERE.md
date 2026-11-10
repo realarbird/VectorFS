@@ -29,6 +29,7 @@ they disagree. The live board and inbox are authoritative after this.
 | Imagery queue fix | f29b8a7 | A fix to main's terrain: a decoded imagery tile waiting to upload was asked for again every frame, so at a low frame rate the upload queue grew without bound (13 GB on lavapipe); unreviewed |
 | GPU pass times | 359208a, 4b81c15 | `Renderer::set_gpu_timing` and `--capture-flight --bench` time each pass with timestamp queries, into `bench.json`, after letting the terrain settle; lavapipe figures in docs/validation.md, no hardware GPU yet; unreviewed |
 | Water | 5656289, 57c0638, 2646be9, e213020, 6e7b81f | Sea, lakes and rivers from the vector tiles around the airport (with `VFS_CACHE`): dark, reflecting, rippled by the surface wind (e213020; gusts from noise, 6e7b81f; calm stays a mirror; `--wind <kt>` for captures). Rivers follow the ground (57c0638: the Snake River at KJAC unbroken down the valley); the sea at 1.5 m, about high water (2646be9: KBOS's tidal flats no longer show the photograph); unreviewed |
+| Cloud shadows | e7dabaf | The cloud layer shades the ground: a shadow map on its base, drawn before the resolve, dims the direct sun; overcast is still lit by blue clear-sky light; unreviewed |
 | Building shadows | 8e326f6 | Buildings cast sun shadows into the terrain's two nearer cascades; water casts none; cost within lavapipe's run-to-run spread; unreviewed |
 | Wet pavement | 9049efa, aeaa5da | Airport asphalt and paint darken, smooth and reflect when wet (`--wet`, the overlay, or rain in the METAR); look only, physics untouched; unreviewed |
 | Render height | f08a6e0 | `--render-height <px>` keeps the scene that high as the window resizes (Balanced is about 1080p internal); overlay switch for sharpening; unreviewed |
@@ -46,8 +47,8 @@ they disagree. The live board and inbox are authoritative after this.
 From 9 November Claude is working alone; the unreviewed commits above wait for
 an independent review before main. The lane's
 `docs/coordination/claude-lane-review-2026-11-09.md` gives a reviewer each commit, its owner
-and what to look at hardest. The lane passes `cargo xtask verify` 452/0/1 at
-6e7b81f, with every source rebuilt; its legacy export was unchanged at b265a32 (nothing since touches the simulator or
+and what to look at hardest. The lane passes `cargo xtask verify` 453/0/1 at
+e7dabaf, with every source rebuilt; its legacy export was unchanged at b265a32 (nothing since touches the simulator or
 surface). Night and day capture flights at KJAC ran here on lavapipe with
 streamed terrain (the tile hosts are reachable), replays exact; there is no
 aircraft GLB in this container, so they show no aircraft or landing beam. Linux x86_64 evidence, lavapipe installed: `cargo xtask verify`
