@@ -491,12 +491,20 @@ struct ShownWeather {
     visibility: Option<f32>,
 }
 
+/// What the US reports as its highest visibility, metres: 10 statute miles means 10 or more, as
+/// ICAO's 9999 means 10 km or more, which the METAR reading already takes as clear air.
+const REPORTED_CEILING_M: f64 = 10.0 * 1_609.344;
+/// Visibility the renderer takes as clear air, metres.
+const CLEAR_AIR_M: f64 = 50_000.0;
+
 /// The renderer's low-visibility haze for `weather` seeing `visibility` metres: a layer over the
 /// airport up to 1 000 m, or to the cloud base where that is lower. Returns the visibility and the
-/// layer's top above the ellipsoid, metres.
+/// layer's top above the ellipsoid, metres. A report at the US ceiling (10 statute miles or more)
+/// is clear air, not 16 km of haze.
 fn haze(weather: &Weather, visibility: f64, airport_elevation: f64) -> (f32, f32) {
     let depth = if weather.cloud_coverage > 0.0 { weather.cloud_base.clamp(100.0, 1_000.0) } else { 1_000.0 };
-    (visibility as f32, (airport_elevation + depth) as f32)
+    let seen = if visibility >= REPORTED_CEILING_M - 1.0 { CLEAR_AIR_M.max(visibility) } else { visibility };
+    (seen as f32, (airport_elevation + depth) as f32)
 }
 
 /// The velocity, in ECEF axes, of a wind from `direction` degrees true at `speed` m/s over `at`:
@@ -1747,6 +1755,17 @@ impl ApplicationHandler for Shell {
 
 #[cfg(test)]
 mod tests {
+
+    /// A US report of 10 statute miles is clear air; 3 miles hazes; the layer stops at a low cloud
+    /// base.
+    #[test]
+    fn ten_statute_miles_is_clear_air() {
+        let weather = Weather { cloud_coverage: 0.0, ..Weather::default() };
+        assert_eq!(haze(&weather, 10.0 * 1_609.344, 2_000.0), (50_000.0, 3_000.0));
+        assert_eq!(haze(&weather, 3.0 * 1_609.344, 2_000.0).0, (3.0 * 1_609.344) as f32);
+        let low = Weather { cloud_coverage: 1.0, cloud_base: 300.0, ..Weather::default() };
+        assert_eq!(haze(&low, 5_000.0, 2_000.0), (5_000.0, 2_300.0));
+    }
     use super::*;
 
     #[test]
