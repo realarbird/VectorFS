@@ -47,6 +47,12 @@ pub struct FrameInputs {
 
 /// Fraction of the final image taken from the bloom chain.
 const BLOOM_STRENGTH: f32 = 0.03;
+/// Contrast-adaptive sharpening of an upscaled frame: this much at any scale below 1, and
+/// [`SHARPENING_PER_SCALE`] more per unit of scale given up, so 0.5 at a scale of 0.75 and 0.6 at
+/// 0.5. Chosen so a moving KJAC approach comes closer to full size's detail at both without
+/// passing it. At full size there is none.
+const SHARPENING: f32 = 0.4;
+const SHARPENING_PER_SCALE: f32 = 0.4;
 
 pub struct Renderer {
     targets: Targets,
@@ -88,6 +94,8 @@ pub struct Renderer {
     /// post chain reads in place of `targets.hdr`.
     upscaled: Option<wgpu::Texture>,
     upscaled_view: Option<wgpu::TextureView>,
+    /// Whether an upscaled frame is sharpened in the tone map; on by default.
+    sharpen: bool,
     stand_in: StandIn,
 }
 
@@ -292,6 +300,7 @@ impl Renderer {
             scale: 1.0,
             upscaled: None,
             upscaled_view: None,
+            sharpen: true,
             stand_in,
         }
     }
@@ -423,9 +432,26 @@ impl Renderer {
         self.scale
     }
 
+    /// Whether a frame rendered below the output's size is sharpened after upscaling, more the
+    /// smaller it renders (contrast-adaptive, in the tone map). On by default; at full size there
+    /// is nothing to sharpen either way.
+    pub fn set_upscale_sharpening(&mut self, on: bool) {
+        self.sharpen = on;
+    }
+
     /// The size the scene renders at.
     pub fn render_size(&self) -> (u32, u32) {
         (self.targets.width, self.targets.height)
+    }
+
+    /// How strongly the tone map sharpens the frame: 0 at full size, more the further below it the
+    /// scene renders, since the upscaled frame is softer.
+    fn sharpening(&self) -> f32 {
+        if self.sharpen && self.upscaled.is_some() {
+            (SHARPENING + (1.0 - self.scale) * SHARPENING_PER_SCALE).clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
     }
 
     /// How many mip levels sharper than the render size surface textures sample, so an upscaled
@@ -570,7 +596,7 @@ impl Renderer {
         gpu.queue.write_buffer(
             &self.tonemap_uniform,
             0,
-            bytemuck::bytes_of(&[BLOOM_STRENGTH, 0.0f32, 0.0, 0.0]),
+            bytemuck::bytes_of(&[BLOOM_STRENGTH, self.sharpening(), 0.0, 0.0]),
         );
 
         let frame_view = FrameView {

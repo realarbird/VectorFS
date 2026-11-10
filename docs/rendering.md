@@ -42,7 +42,8 @@
      - The history is reprojected and clipped as above. With temporal anti-aliasing off, every frame starts afresh from its own samples, which is a plain spatial upscale.
      - Level of detail follows the output's size (`FrameView::output`, which terrain splitting uses), and terrain imagery samples with a mip bias of log2 of the scale, so the ground keeps the output's texture detail.
      - At a scale of 1 nothing differs: the same targets and passes run, the terrain shader takes its unbiased path, and renderer captures with the temporal pass on and off matched those from before the change byte for byte.
-     - On lavapipe at 0.5, a moving approach comes out visibly softer than at full size (mean absolute Laplacian on the ground 2.7 against 4.0); a held view converges much closer. 2/3 and above are the intended settings.
+     - The tone map then sharpens the upscaled frame (`tonemap.wgsl`; `Renderer::set_upscale_sharpening`, on by default): contrast-adaptive sharpening after AMD's CAS, a negative lobe on the four neighbours weighted down where the neighbourhood already spans the range, in an exposure-compressed space. Its amount is 0.4 plus 0.4 per unit of scale given up. At full size it is not computed.
+     - On a moving KJAC approach on lavapipe, the ground's mean absolute Laplacian was 4.0 at full size; 3.1 at 0.75 and 2.7 at 0.5 before sharpening, 3.8 and 3.6 after. A held view converges closer still. 2/3 and above are the intended settings.
 8. **Tone mapping.** AgX with a moderate look, to an sRGB target.
 
 ## Coordinates

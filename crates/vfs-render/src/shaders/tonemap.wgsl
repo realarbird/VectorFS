@@ -3,7 +3,8 @@
 // the hardware applies the transfer function and this pass outputs linear values.
 
 struct Tonemap {
-    // x: bloom strength (fraction of the final colour taken from the bloom chain), yzw unused.
+    // x: bloom strength (fraction of the final colour taken from the bloom chain), y: sharpening
+    // of an upscaled frame (0 for none), zw unused.
     settings: vec4f,
 }
 
@@ -74,9 +75,37 @@ fn dither(linear_colour: vec3f, pixel: vec2f) -> vec3f {
     return pow(max(display, vec3f(0.0)), vec3f(2.2));
 }
 
+/// The scene at `p`, exposed and range-compressed into 0 to 1, clamped to the frame.
+fn compressed(p: vec2i) -> vec3f {
+    let c = max(textureLoad(hdr, clamp(p, vec2i(0), vec2i(textureDimensions(hdr)) - 1), 0).rgb, vec3f(0.0))
+        * exposure.value;
+    return c / (1.0 + c);
+}
+
+/// Contrast-adaptive sharpening (after AMD's FidelityFX CAS) of the scene at `p`: a negative
+/// lobe on the four neighbours, weighted down where the neighbourhood already spans most of the
+/// range, so edges sharpen without ringing. `amount` scales the lobe from none (0) to CAS's
+/// strongest (1). Works in the compressed space and returns the scene unexposed, as loaded.
+fn sharpened(p: vec2i, amount: f32) -> vec3f {
+    let e = compressed(p);
+    let b = compressed(p + vec2i(0, -1));
+    let d = compressed(p + vec2i(-1, 0));
+    let f = compressed(p + vec2i(1, 0));
+    let h = compressed(p + vec2i(0, 1));
+    let lowest = min(e, min(min(b, d), min(f, h)));
+    let highest = max(e, max(max(b, d), max(f, h)));
+    let amplitude = sqrt(clamp(min(lowest, 1.0 - highest) / max(highest, vec3f(1e-5)), vec3f(0.0), vec3f(1.0)));
+    let weight = amplitude * (-0.2 * amount);
+    let result = clamp(((b + d + f + h) * weight + e) / (1.0 + 4.0 * weight), vec3f(0.0), vec3f(0.999));
+    return result / (1.0 - result) / max(exposure.value, 1e-6);
+}
+
 @fragment
 fn fs_main(@builtin(position) position: vec4f) -> @location(0) vec4f {
-    let scene = textureLoad(hdr, vec2i(position.xy), 0).rgb;
+    var scene = textureLoad(hdr, vec2i(position.xy), 0).rgb;
+    if (tonemap.settings.y > 0.0) {
+        scene = sharpened(vec2i(position.xy), tonemap.settings.y);
+    }
     let uv = position.xy / vec2f(textureDimensions(hdr));
     let glow = textureSampleLevel(bloom, linear, uv, 0.0).rgb;
     let colour = mix(scene, glow, tonemap.settings.x) * exposure.value;

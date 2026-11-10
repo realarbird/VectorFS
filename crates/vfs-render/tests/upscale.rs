@@ -27,6 +27,22 @@ fn view() -> FrameInputs {
     }
 }
 
+/// Mean absolute Laplacian of luma: how much fine detail a frame holds.
+fn detail(pixels: &[u8]) -> f64 {
+    let luma = |x: u32, y: u32| {
+        let i = ((y * WIDTH + x) * 4) as usize;
+        0.2126 * f64::from(pixels[i]) + 0.7152 * f64::from(pixels[i + 1]) + 0.0722 * f64::from(pixels[i + 2])
+    };
+    let mut sum = 0.0;
+    for y in 1..HEIGHT - 1 {
+        for x in 1..WIDTH - 1 {
+            sum +=
+                (4.0 * luma(x, y) - luma(x - 1, y) - luma(x + 1, y) - luma(x, y - 1) - luma(x, y + 1)).abs();
+        }
+    }
+    sum / f64::from((WIDTH - 2) * (HEIGHT - 2))
+}
+
 /// Mean absolute difference per channel.
 fn difference(a: &[u8], b: &[u8]) -> f32 {
     a.iter().zip(b).map(|(x, y)| f32::from(x.abs_diff(*y))).sum::<f32>() / a.len() as f32
@@ -34,10 +50,15 @@ fn difference(a: &[u8], b: &[u8]) -> f32 {
 
 /// The last of `frames` frames with temporal anti-aliasing `temporal` at render `scale`.
 fn settled(scale: f32, temporal: bool, frames: usize) -> Option<Vec<u8>> {
+    settled_sharpened(scale, temporal, frames, true)
+}
+
+fn settled_sharpened(scale: f32, temporal: bool, frames: usize, sharpen: bool) -> Option<Vec<u8>> {
     let mut capture = Capture::for_test(WIDTH, HEIGHT)?;
     capture.add_reference_ground();
     capture.set_render_scale(scale);
     capture.renderer_mut().set_temporal(temporal);
+    capture.renderer_mut().set_upscale_sharpening(sharpen);
     let mut last = Vec::new();
     for _ in 0..frames {
         last = capture.frame(&view()).expect("frame");
@@ -94,4 +115,26 @@ fn the_render_scale_is_clamped_and_sets_the_render_size() {
     // The upscaler's shader is where hot reload looks for it, as embedded.
     let reloads = capture.reload();
     assert!(reloads.rebuilt.is_empty() && reloads.failed.is_empty(), "{reloads:?}");
+}
+
+#[test]
+fn sharpening_restores_detail_to_an_upscaled_frame_without_moving_it_from_full_size() {
+    let Some(reference) = settled(1.0, true, 24) else { return };
+    let sharp = settled_sharpened(0.5, true, 24, true).expect("a second capture");
+    let soft = settled_sharpened(0.5, true, 24, false).expect("a third capture");
+    let (sharp_detail, soft_detail, full_detail) = (detail(&sharp), detail(&soft), detail(&reference));
+    assert!(
+        sharp_detail > soft_detail,
+        "sharpening added no detail: {sharp_detail:.3} sharpened, {soft_detail:.3} not, {full_detail:.3} at full size"
+    );
+    // Not past what full size holds, by more than the dither's noise.
+    assert!(
+        sharp_detail < 1.15 * full_detail,
+        "oversharpened: {sharp_detail:.3} sharpened, {full_detail:.3} at full size"
+    );
+    let (sharp_error, soft_error) = (difference(&sharp, &reference), difference(&soft, &reference));
+    assert!(
+        sharp_error < 1.25 * soft_error + 0.05,
+        "sharpening moved the frame from full size: {sharp_error:.3} sharpened, {soft_error:.3} not"
+    );
 }
