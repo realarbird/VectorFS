@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-10T09:25:43+00:00",
-  "reason": "night windows: KJAC night flight",
+  "expires_at": "2026-11-10T11:00:57+00:00",
+  "reason": "verify d39672f (moon)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "008b559a8e7e41a7ab3ac13c7c4805aa",
-  "updated_at": "2026-11-10T09:25:43+00:00"
+  "state": "held",
+  "token": "f9323c4dcf7d4a1f9af1ae2791aca71e",
+  "updated_at": "2026-11-10T09:30:57+00:00"
 }
