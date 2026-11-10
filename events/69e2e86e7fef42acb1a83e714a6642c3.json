@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-11-10T10:31:22+00:00",
+  "reason": "verify bd41761 (haze under cloud)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "b9ede75b768349958072d00e34806394",
+  "updated_at": "2026-11-10T09:01:22+00:00"
+}
