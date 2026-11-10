@@ -13,7 +13,9 @@
 //! the same final with the sun low, and `--night` to fly it after dark with the lights on.
 //! `--wet 0.8` shows paved surfaces that wet (0 to 1; a METAR with rain sets it too), and
 //! `--rain 0.7` and `--snow 0.7` show rain or snow falling that hard around the eye (likewise).
-//! `--wind 15`
+//! `--metar "KJAC 101853Z 19012KT 3SM RA BR OVC008 04/03 A2992"` shows a capture flight in that
+//! report's cloud, visibility, wind, rain, snow and wet pavement, read as the window reads a
+//! fetched one; the flags above override it. `--wind 15`
 //! ripples the capture flight's water as a 15 knot wind from the west would (the window's water
 //! follows its weather's wind). `--visibility 3000` hazes a capture flight's view to 3 km (the
 //! window follows its weather's visibility); look only.
@@ -168,6 +170,7 @@ fn main() -> Result<()> {
     let snow = number(&args, "--snow", "a snow intensity from 0 to 1")?;
     let wind = number(&args, "--wind", "a wind speed in knots")?;
     let visibility = number(&args, "--visibility", "a visibility in metres")?;
+    let metar = args.iter().position(|arg| arg == "--metar").and_then(|i| args.get(i + 1)).cloned();
     if args.iter().any(|arg| arg == "--smoke") {
         println!("Smoke frames rendered on {}", vfs_render::smoke_test()?);
         sky_smoke()?;
@@ -196,7 +199,7 @@ fn main() -> Result<()> {
             time,
             render_scale,
             stand_in,
-            ShownWeather { wet, rain, snow, wind, visibility },
+            ShownWeather { wet, rain, snow, wind, visibility, metar },
         );
     }
     let event_loop = EventLoop::new()?;
@@ -493,9 +496,9 @@ fn cloud_layer(
     })
 }
 
-/// Weather a capture flight shows without flying in it: `--wet`, `--rain`, `--snow`, `--wind`
-/// and `--visibility`.
-#[derive(Clone, Copy, Debug, Default)]
+/// Weather a capture flight shows without flying in it: `--wet`, `--rain`, `--snow`, `--wind`,
+/// `--visibility` and `--metar`.
+#[derive(Clone, Debug, Default)]
 struct ShownWeather {
     /// How wet paved surfaces look, 0 to 1.
     wet: Option<f32>,
@@ -507,6 +510,8 @@ struct ShownWeather {
     wind: Option<f32>,
     /// How far one sees, metres.
     visibility: Option<f32>,
+    /// A METAR report whose weather is shown where the flags above don't say.
+    metar: Option<String>,
 }
 
 /// What the US reports as its highest visibility, metres: 10 statute miles means 10 or more, as
@@ -745,19 +750,48 @@ fn capture_flight(
     stand_in: Option<f32>,
     shown: ShownWeather,
 ) -> Result<()> {
-    let ShownWeather { wet, rain, snow, wind, visibility } = shown;
+    let ShownWeather { wet, rain, snow, wind, visibility, metar } = shown;
     let night = time == CaptureTime::Night;
-    // The flight's own weather, unless `--wind` ripples the water as that many knots from the west
-    // would. Look only, as `--wet` is: the flight itself flies the default weather.
+    // The flight itself flies the default weather.
     let weather = Weather::default();
-    let look_wind =
-        wind.map_or((weather.wind_direction, weather.wind_speed), |kt| (270.0, f64::from(kt) * KNOT));
     const SETTLE_LIMIT: Duration = Duration::from_secs(60);
     const FLIGHT: Duration = Duration::from_secs(30);
     const POWER_REDUCTION: Duration = Duration::from_secs(10);
     const BUILDINGS_LIMIT: Duration = Duration::from_secs(45);
     std::fs::create_dir_all(dir)?;
     let (mut world, runway) = start.world()?;
+    // What it shows: `--metar`'s report, read as the window reads a fetched one, or the default
+    // weather; `--wind` ripples the water and carries rain and snow as that many knots from the
+    // west would. Look only.
+    let observed = metar
+        .as_deref()
+        .map(|raw| {
+            // Only which month the report's day falls in hangs on it.
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |since| since.as_millis() as i64);
+            vfs_world::metar::parse_metar(raw, weather, now, world.airport.elevation)
+        })
+        .transpose()
+        .context("--metar takes a METAR report")?;
+    let look = observed.as_ref().map_or(weather, |observation| observation.weather);
+    let reported = |read: fn(&str) -> f32| observed.as_ref().map(|observation| read(&observation.raw));
+    let wet = wet.or_else(|| reported(dev::wetness_from_metar));
+    let rain = rain.or_else(|| reported(dev::rain_from_metar));
+    let snow = snow.or_else(|| reported(dev::snow_from_metar));
+    if let Some(observation) = &observed {
+        println!(
+            "showing {}: cloud {:.2} at {:.0} m, visibility {:.0} m, rain {:.2}, snow {:.2}, wet {:.2}",
+            observation.raw,
+            look.cloud_coverage,
+            look.cloud_base,
+            look.visibility,
+            rain.unwrap_or(0.0),
+            snow.unwrap_or(0.0),
+            wet.unwrap_or(0.0),
+        );
+    }
+    let look_wind = wind.map_or((look.wind_direction, look.wind_speed), |kt| (270.0, f64::from(kt) * KNOT));
     let mut capture = vfs_render::Capture::new(1600, 900)?;
     // The flight runs frame after frame like the window, so it is shown the same way.
     capture.renderer_mut().set_temporal(true);
@@ -877,12 +911,12 @@ fn capture_flight(
         capture.renderer_mut().set_lamps(&lamps);
         runways.set_surface(world.terrain().snapshot());
         capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
-        let layer = cloud_layer(&weather, world.airport.elevation, snapshot.sensors.location);
+        let layer = cloud_layer(&look, world.airport.elevation, snapshot.sensors.location);
         capture.renderer_mut().set_clouds(layer);
         capture.renderer_mut().set_sidereal_angle(sun::sidereal_angle(snapshot.sensors.utc));
         capture.renderer_mut().set_moon(Some(DVec3::from(sun::moon_ecef(snapshot.sensors.utc))));
-        let seen = visibility.map_or(weather.visibility, f64::from);
-        let (seen, top) = haze(&weather, seen, world.airport.elevation);
+        let seen = visibility.map_or(look.visibility, f64::from);
+        let (seen, top) = haze(&look, seen, world.airport.elevation);
         capture.renderer_mut().set_visibility(seen, top);
         let (direction, speed) = look_wind;
         capture
@@ -922,7 +956,7 @@ fn capture_flight(
     capture.renderer_mut().set_lamps(&lamps);
     capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
     if bench {
-        let layer = cloud_layer(&weather, world.airport.elevation, snapshot.sensors.location);
+        let layer = cloud_layer(&look, world.airport.elevation, snapshot.sensors.location);
         let inputs = chase.inputs(&snapshot, 1.0 / 60.0);
         let s = &snapshot.sensors;
         let aircraft = [s.location.lat, s.location.lon, s.track * DEG, s.ground_speed];

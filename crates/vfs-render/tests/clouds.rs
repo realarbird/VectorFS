@@ -273,3 +273,54 @@ fn a_cloud_layer_dims_the_haze_beneath_it() {
     // With the haze still sunlit it kept 0.75 of its brightness.
     assert!(dimmed < 0.6, "distant ground under overcast keeps {dimmed:.2} of its clear brightness");
 }
+
+/// Blue over red of the upper third of a frame looking `pitch` degrees up from 300 m under an
+/// overcast whose base is 600 m up, in `haze` (visibility and the haze layer's top, metres) if any.
+fn deck_tint(capture: &mut Capture, pitch: f64, haze: Option<(f32, f32)>) -> f64 {
+    let (lat, lon) = (43.6 * DEG, -110.7 * DEG);
+    let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+    let up = -down;
+    let renderer = capture.renderer_mut();
+    renderer.set_clouds(Some(CloudLayer {
+        base_m: 600.0,
+        top_m: 2_100.0,
+        ground_m: 0.0,
+        coverage: 1.0,
+        visibility_m: 20_000.0,
+        wind_ecef: glam::Vec3::ZERO,
+    }));
+    let (visibility, top) = haze.unwrap_or((50_000.0, 0.0));
+    renderer.set_visibility(visibility, top);
+    let inputs = FrameInputs {
+        eye_ecef: DVec3::from(to_ecef(lat, lon, 300.0)),
+        forward: (north * pitch.to_radians().cos() + up * pitch.to_radians().sin()).normalize().as_vec3(),
+        up: up.as_vec3(),
+        fov_y: 40.0f32.to_radians(),
+        sun: (up * 0.5 + east * 0.6 - north * 0.62).normalize().as_vec3(),
+        exposure: Exposure::Manual(20.0),
+        dt: 1.0 / 60.0,
+    };
+    let _ = capture.frame(&inputs).expect("warm-up");
+    let pixels = capture.frame(&inputs).expect("frame");
+    let rows = (WIDTH * HEIGHT / 3 * 4) as usize;
+    let sum = |c: usize| pixels[..rows].chunks(4).map(|p| f64::from(p[c])).sum::<f64>();
+    sum(2) / sum(0).max(1.0)
+}
+
+/// An overcast seen from below is grey, as the light it sheds on the ground is, not the clear
+/// sky's blue; seen through haze below it, the haze's light lies over it rather than the clear
+/// sky showing through it.
+#[test]
+fn an_overcast_is_grey_from_below_in_clear_air_and_through_haze() {
+    let Some(mut capture) = Capture::for_test(WIDTH, HEIGHT) else {
+        return;
+    };
+    capture.add_reference_ground();
+    let clear = deck_tint(&mut capture, 20.0, None);
+    // Looking 50 degrees up, about half the deck's light gets through the haze: where a clear sky
+    // showing through it would be bluest.
+    let hazy = deck_tint(&mut capture, 50.0, Some((2_000.0, 600.0)));
+    eprintln!("blue over red under an overcast: {clear:.3} in clear air, {hazy:.3} through haze");
+    assert!(clear < 1.08, "an overcast from below is blue: {clear:.3}");
+    assert!(hazy < 1.03, "an overcast through haze is blue: {hazy:.3}");
+}

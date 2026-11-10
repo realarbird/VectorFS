@@ -9,7 +9,7 @@ use crate::atmosphere::{
     ATMOSPHERE, Atmosphere, bind_group, linear_sampler, pipeline_layout, sampler_entry, texture_entry,
     texture_entry_dim, uniform_entry,
 };
-use crate::clouds::{CLOUD_SHADOW, CloudLayer, CloudShadowMap, Clouds};
+use crate::clouds::{CLOUD_SHADOW, CloudLayer, CloudShadowMap, Clouds, HAZE_LIGHT};
 use crate::frame::{
     CascadeViews, FOG_WGSL, FrameView, GeometryPass, OverlayPass, Targets, VIEW_WGSL, ViewUniform,
 };
@@ -261,7 +261,14 @@ impl Renderer {
         let lighting_pipeline = fullscreen_hot(
             gpu,
             "lighting",
-            vec![ATMOSPHERE.into(), VIEW_WGSL.into(), FOG_WGSL.into(), CLOUD_SHADOW.into(), LIGHTING.into()],
+            vec![
+                ATMOSPHERE.into(),
+                VIEW_WGSL.into(),
+                FOG_WGSL.into(),
+                CLOUD_SHADOW.into(),
+                HAZE_LIGHT.into(),
+                LIGHTING.into(),
+            ],
             &[&lighting_inputs_layout, &lighting_targets_layout],
             HDR_FORMAT,
         );

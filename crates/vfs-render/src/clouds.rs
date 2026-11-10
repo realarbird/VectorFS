@@ -16,6 +16,8 @@ use crate::timing::Timer;
 const CLOUDS: Shader = crate::shader!("shaders/clouds.wgsl");
 /// The cloud shadow map's uniform, shared with the resolve.
 pub(crate) const CLOUD_SHADOW: Shader = crate::shader!("shaders/cloud_shadow.wgsl");
+/// The light under the layer and in the haze, shared with the resolve.
+pub(crate) const HAZE_LIGHT: Shader = crate::shader!("shaders/haze_light.wgsl");
 /// Texels across the cloud shadow map.
 const SHADOW_SIZE: u32 = 512;
 /// How far the map reaches from its centre under the eye to an edge, metres: 94 m texels, fine
@@ -291,13 +293,34 @@ impl Clouds {
                 uniform_entry(0, fragment),
                 uniform_entry(1, fragment),
                 depth_entry(4),
+                texture_entry(5, fragment),
+                sampler_entry(6),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 7,
+                    visibility: fragment,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: true },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
                 texture_entry(8, fragment),
                 sampler_entry(9),
+                uniform_entry(10, fragment),
+                texture_entry(11, fragment),
+                sampler_entry(12),
             ],
         });
         let layouts = (march_layout.clone(), composite_layout.clone());
-        let sources =
-            vec![ATMOSPHERE.into(), VIEW_WGSL.into(), FOG_WGSL.into(), CLOUD_SHADOW.into(), CLOUDS.into()];
+        let sources = vec![
+            ATMOSPHERE.into(),
+            VIEW_WGSL.into(),
+            FOG_WGSL.into(),
+            CLOUD_SHADOW.into(),
+            HAZE_LIGHT.into(),
+            CLOUDS.into(),
+        ];
         let pipelines = Hot::new(gpu, "clouds", sources, move |gpu, source| {
             let device = &gpu.device;
             let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -358,8 +381,13 @@ impl Clouds {
             march_resources(view, &uniform, &noise_view, &noise_sampler, targets, atmosphere, &clamp_sampler),
             shadow,
         );
-        let composite_group =
-            composite(gpu, &composite_layout, view, &uniform, targets, &march, &clamp_sampler);
+        let composite_group = composite(
+            gpu,
+            &composite_layout,
+            CompositeResources { view, uniform: &uniform, targets, march: &march, clamp: &clamp_sampler },
+            atmosphere,
+            shadow,
+        );
         Self {
             layer: None,
             shadow_plane: None,
@@ -409,11 +437,15 @@ impl Clouds {
         self.composite_group = composite(
             gpu,
             &self.composite_layout,
-            view,
-            &self.uniform,
-            targets,
-            &self.march,
-            &self.clamp_sampler,
+            CompositeResources {
+                view,
+                uniform: &self.uniform,
+                targets,
+                march: &self.march,
+                clamp: &self.clamp_sampler,
+            },
+            atmosphere,
+            shadow,
         );
     }
 
@@ -591,24 +623,40 @@ fn march_group(
     })
 }
 
+/// What the composite reads of the clouds' own.
+struct CompositeResources<'a> {
+    view: &'a wgpu::Buffer,
+    uniform: &'a wgpu::Buffer,
+    targets: &'a Targets,
+    march: &'a wgpu::TextureView,
+    clamp: &'a wgpu::Sampler,
+}
+
+/// The composite group: the march's result over the frame, and what the haze's light needs of
+/// the atmosphere and the cloud shadow map.
 fn composite(
     gpu: &Gpu,
     layout: &wgpu::BindGroupLayout,
-    view: &wgpu::Buffer,
-    uniform: &wgpu::Buffer,
-    targets: &Targets,
-    march: &wgpu::TextureView,
-    clamp: &wgpu::Sampler,
+    own: CompositeResources<'_>,
+    atmosphere: &Atmosphere,
+    shadow: &CloudShadowMap,
 ) -> wgpu::BindGroup {
+    let view = |view| wgpu::BindingResource::TextureView(view);
     gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("cloud composite"),
         layout,
         entries: &[
-            wgpu::BindGroupEntry { binding: 0, resource: view.as_entire_binding() },
-            wgpu::BindGroupEntry { binding: 1, resource: uniform.as_entire_binding() },
-            wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::TextureView(&targets.depth) },
-            wgpu::BindGroupEntry { binding: 8, resource: wgpu::BindingResource::TextureView(march) },
-            wgpu::BindGroupEntry { binding: 9, resource: wgpu::BindingResource::Sampler(clamp) },
+            wgpu::BindGroupEntry { binding: 0, resource: own.view.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 1, resource: own.uniform.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 4, resource: view(&own.targets.depth) },
+            wgpu::BindGroupEntry { binding: 5, resource: view(&atmosphere.transmittance) },
+            wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::Sampler(own.clamp) },
+            wgpu::BindGroupEntry { binding: 7, resource: atmosphere.irradiance.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 8, resource: view(own.march) },
+            wgpu::BindGroupEntry { binding: 9, resource: wgpu::BindingResource::Sampler(own.clamp) },
+            wgpu::BindGroupEntry { binding: 10, resource: shadow.uniform.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 11, resource: view(&shadow.view) },
+            wgpu::BindGroupEntry { binding: 12, resource: wgpu::BindingResource::Sampler(&shadow.sampler) },
         ],
     })
 }

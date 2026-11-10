@@ -29,7 +29,10 @@ struct Clouds {
 @group(0) @binding(7) var<storage, read> sky_irradiance: vec4f;
 @group(0) @binding(8) var march_tex: texture_2d<f32>;
 @group(0) @binding(9) var march_sampler: sampler;
-@group(0) @binding(10) var<uniform> shadow_frame: CloudShadow;
+@group(0) @binding(10) var<uniform> cloud_shadow: CloudShadow;
+// The composite's alone: what the haze's light (haze_light.wgsl) needs of the shadow map.
+@group(0) @binding(11) var cloud_shadow_map: texture_2d<f32>;
+@group(0) @binding(12) var cloud_shadow_sampler: sampler;
 
 const EARTH_RADIUS: f32 = 6371000.0;
 const SHAPE_SCALE: f32 = 5200.0;
@@ -193,6 +196,12 @@ fn fs_march(in: Varyings) -> @location(0) vec4f {
     // single-scattering sky term alone leaves cloud bases a dark blue.
     let sky_radiance = sky_irradiance.rgb / 3.14159265;
     let sky = mix(sky_radiance, vec3f(dot(sky_radiance, vec3f(0.2126, 0.7152, 0.0722))), 0.6) * 2.4;
+    // Low in a covering layer the light has come down through it: the light it lets out of its
+    // base, CLOUD_DIFFUSE of the sun and sky on its top, the light the resolve gives the ground
+    // under it (sky_light), so a deck seen from below is as bright as the light it sheds, and grey.
+    let rise = max(dot(sun, up), 0.0);
+    let shed = (sunlight(top, rise) * rise + sky_irradiance.rgb) * CLOUD_DIFFUSE / 3.14159265;
+    let low = mix(sky * 0.45, shed, clouds.layer.w);
     var light = vec3f(0.0);
     for (var i = 0; i < i32(steps); i++) {
         if (transmittance <= 0.015) {
@@ -214,7 +223,7 @@ fn fs_march(in: Varyings) -> @location(0) vec4f {
         let absorbed = exp(-d * stride * 0.014);
         let fraction = clamp((altitude - base) / (top - base), 0.0, 1.0);
         let energy = sunlight(altitude, dot(sun, up)) * direct * scatter * 7.5 * mix(0.55, 1.0, powder)
-            + sky * mix(0.45, 1.0, fraction);
+            + mix(low, sky, fraction);
         light += transmittance * (1.0 - absorbed) * energy;
         transmittance *= absorbed;
     }
@@ -239,20 +248,29 @@ fn fs_composite(in: Varyings) -> @location(0) vec4f {
         }
     }
     let cloud = textureSampleLevel(march_tex, march_sampler, in.position.xy * view.viewport.zw, 0.0);
-    // The layer lies above any low-visibility haze; what of the haze lies along the way hides it.
+    if (view.fog.x <= 0.0) {
+        return cloud;
+    }
+    // The layer lies above any low-visibility haze. What of the haze lies between the eye and
+    // where the ray meets the layer hides the cloud, and the haze's own light takes the place of
+    // what it hides, as in front of the sky (lighting.wgsl): a deck seen through haze is the
+    // haze's light, not the clear sky's behind the deck. Above the layer the haze lies beyond it.
     let far = view.inv_view_proj * vec4f(in.clip, 1.0, 1.0);
-    return cloud * fog_through(normalize(far.xyz / far.w) * 1.0e6);
+    let ray = normalize(far.xyz / far.w);
+    let starts = entry(dot(ray, clouds.up.xyz));
+    let through = fog_through(ray * select(1.0e6, starts, starts >= 0.0));
+    return vec4f(cloud.rgb * through + cloud.a * (1.0 - through) * fog_light(ray), cloud.a);
 }
 
 /// The cloud shadow map: for each texel, on the layer's base under it, how much sunlight gets
 /// through the layer above, marched towards the sun from the base to the top.
 @fragment
 fn fs_shadow(in: Varyings) -> @location(0) vec4f {
-    let reach = shadow_frame.layer.z;
+    let reach = cloud_shadow.layer.z;
     let uv = vec2f(in.clip.x * 0.5 + 0.5, 0.5 - in.clip.y * 0.5);
-    let east = (uv.x - 0.5) * 2.0 * reach - shadow_frame.east.w;
-    let north = (0.5 - uv.y) * 2.0 * reach - shadow_frame.north.w;
-    var start = shadow_frame.east.xyz * east + shadow_frame.north.xyz * north;
+    let east = (uv.x - 0.5) * 2.0 * reach - cloud_shadow.east.w;
+    let north = (0.5 - uv.y) * 2.0 * reach - cloud_shadow.north.w;
+    var start = cloud_shadow.east.xyz * east + cloud_shadow.north.xyz * north;
     // Onto the base, along up: the plane leaves the curved shell over the map's reach.
     start += clouds.up.xyz * (clouds.layer.x - altitude_at(start));
     let sun = view.sun_ecef.xyz;
