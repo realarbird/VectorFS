@@ -839,6 +839,7 @@ fn capture_flight(
         capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
         let layer = cloud_layer(&weather, world.airport.elevation, snapshot.sensors.location);
         capture.renderer_mut().set_clouds(layer);
+        capture.renderer_mut().set_sidereal_angle(sun::sidereal_angle(snapshot.sensors.utc));
         let (direction, speed) = look_wind;
         capture
             .renderer_mut()
@@ -1427,6 +1428,7 @@ impl Shell {
                 model.centre_of(lights::TAXI_LENS),
             ));
             renderer.set_clouds(cloud_layer(&self.weather, world.airport.elevation, s.location));
+            renderer.set_sidereal_angle(sun::sidereal_angle(s.utc));
             renderer.set_surface_wind(
                 wind_ecef(self.weather.wind_direction, self.weather.wind_speed, s.location).as_vec3(),
             );

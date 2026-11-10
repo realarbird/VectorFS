@@ -18,6 +18,7 @@ use crate::occlusion::{AmbientOcclusion, OcclusionView};
 use crate::post::{Exposure, Post};
 use crate::shadow::{AircraftShadow, CASCADE_SPLITS, CascadeShadow, ShadowFocus, ShadowTarget, cascade};
 use crate::stand_in::StandIn;
+use crate::stars::Stars;
 use crate::taa::{JUMP_M, Temporal, halton};
 use crate::timing::Timer;
 
@@ -81,6 +82,9 @@ pub struct Renderer {
     occlusion: AmbientOcclusion,
     temporal: Temporal,
     clouds: Clouds,
+    stars: Stars,
+    /// The Earth's turn from the stars, radians: Greenwich sidereal time.
+    sidereal: f64,
     forward_group: wgpu::BindGroup,
     /// The sub-pixel shift, NDC, last frame's projection had.
     jitter: glam::Vec2,
@@ -279,6 +283,7 @@ impl Renderer {
         let output = (targets.width, targets.height);
         let temporal = Temporal::new(gpu, &targets, output, &view_buffer, &post.exposure);
         let clouds = Clouds::new(gpu, &targets, &view_buffer, &atmosphere, &cloud_shadow);
+        let stars = Stars::new(gpu, &view_layout, &atmosphere);
         let stand_in = StandIn::new(gpu, &targets);
         let forward_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("forward light"),
@@ -318,6 +323,8 @@ impl Renderer {
             occlusion,
             temporal,
             clouds,
+            stars,
+            sidereal: 0.0,
             forward_group,
             jitter: glam::Vec2::ZERO,
             fov_y: 0.0,
@@ -432,6 +439,7 @@ impl Renderer {
         self.occlusion.reload(gpu, &mut reloads);
         self.temporal.reload(gpu, &mut reloads);
         self.clouds.reload(gpu, &mut reloads);
+        self.stars.reload(gpu, &mut reloads);
         self.stand_in.reload(gpu, &mut reloads);
         for pass in &mut self.passes {
             pass.reload(gpu, &mut reloads);
@@ -495,6 +503,12 @@ impl Renderer {
 
     pub fn surface_wind(&self) -> Vec3 {
         self.surface_wind
+    }
+
+    /// How far the Earth has turned from the stars, radians: Greenwich mean sidereal time as an
+    /// angle, which turns the star field into ECEF axes. 0 by default.
+    pub fn set_sidereal_angle(&mut self, radians: f64) {
+        self.sidereal = if radians.is_finite() { radians } else { 0.0 };
     }
 
     /// The size the scene renders at.
@@ -771,6 +785,9 @@ impl Renderer {
             &[&self.lighting_inputs, &self.lighting_targets],
             timer.render("lighting"),
         );
+        // Stars where the sky shows, before the clouds lie over them.
+        let per_pixel = 2.0 * (inputs.fov_y * 0.5).tan() / self.targets.height as f32;
+        self.stars.draw(gpu, &mut encoder, &self.targets, &self.view_group, self.sidereal, per_pixel, timer);
         self.clouds.run(&mut encoder, &self.targets, timer);
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {

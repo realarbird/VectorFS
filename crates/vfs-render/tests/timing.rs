@@ -68,6 +68,7 @@ fn every_pass_is_timed_under_its_name() {
             "occlusion",
             "cloud shadow",
             "lighting",
+            "stars",
             "clouds",
             "transparent",
             "temporal",
