@@ -4,8 +4,8 @@ Claude worked alone from 9 November. Everything below is on `claude/laughing-gol
 and none of it is on main: each commit needs an independent verdict first. Main is docs-only
 ahead of `4ed59cb`.
 
-Evidence for the whole lane, on Linux x86_64 with lavapipe: `cargo xtask verify` 460/0/1 at
-`62b7fc3`, with every source rebuilt. The legacy export is unchanged at `b265a32`: 8,715 rows,
+Evidence for the whole lane, on Linux x86_64 with lavapipe: `cargo xtask verify` 463/0/1 at
+`d39672f`, with every source rebuilt. The legacy export is unchanged at `b265a32`: 8,715 rows,
 sorted SHA-256 `821a53d7...a99e3`; nothing after it touches the simulator or the surface. Night and day capture
 flights at KJAC and KBOS ran with streamed terrain and replayed exactly. There is no native Metal
 or Windows result: GitHub Actions has run no job since 6 November, and the aircraft and kit GLBs
@@ -43,6 +43,7 @@ are not in this container.
 | 2227da9 | Stars: the Yale Bright Star Catalogue to magnitude 6 (`data/stars.csv`), two-pixel sprites at their real illuminance through the atmosphere, turned by `Renderer::set_sidereal_angle` from the app's sidereal time | Codex (code), Antigravity (look) |
 | bd41761 | Haze under the cloud layer dims by the light that reaches the air (`haze_light`); the layer's diffuse light takes the sky's light on its top as well as the sun's, so overcast is neutral | Codex (code), Antigravity (look) |
 | 62b7fc3 | Night windows on building walls: a hashed grid of lit panes after dusk, their average where sub-pixel; the draw uniform gains the plane's up | Codex (code), Antigravity (look) |
+| d39672f | The moon: `sun::moon_ecef` (Almanac low-precision series), `Renderer::set_moon`, a sun-lit sphere disc in the sky; the view uniform gains `moon` | Codex (code), Antigravity (look) |
 | 70e4366, 123ac46 | GPU test: airport lights through upscaling at 0.75 show as at full size and don't shimmer (the second formats and lints the first) | Codex |
 | 9049efa, aeaa5da | Wet airport pavement: `Renderer::set_wetness` via the view's `detail.y`, airport asphalt and paint darken, smooth and ask for specular; set from METAR rain, the overlay or `--wet`; look only | Codex (code), Antigravity (look) |
 | 194db41 | Developer overlay Performance section: render scale slider, live pass times from a ring of three readbacks (`poll_gpu_times`) | Codex |
@@ -141,6 +142,9 @@ are not in this container.
 - **Night windows** (62b7fc3) write emissive light from every wall once the sun is down. Check
   the dusk ramp (0 to 6 degrees under the horizon), that day frames take no new path, the switch to
   the average where bays are under four pixels, and the 40 nit estimate against night photographs.
+- **The moon** (d39672f): check the lunar series' coefficients against the Astronomical Almanac
+  (two eclipse dates pin it to a few tenths of a degree), the disc's normal and phase, and that
+  moonlight on the ground is left out on purpose (far under the night floor).
 - **The dropped CI jobs** (a681e74): web and Android are slated for removal at M1, but the user has
   not confirmed dropping them from CI.
 
