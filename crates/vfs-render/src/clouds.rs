@@ -443,7 +443,7 @@ impl Clouds {
             east: plane.east.as_vec3().extend(east as f32).to_array(),
             north: plane.north.as_vec3().extend(north as f32).to_array(),
             up: up.extend(height as f32).to_array(),
-            layer: [layer.base_m, top, SHADOW_REACH_M as f32, 0.0],
+            layer: [layer.base_m, top, SHADOW_REACH_M as f32, layer.coverage.clamp(0.0, 1.0)],
         };
         gpu.queue.write_buffer(&shadow.uniform, 0, bytemuck::bytes_of(&frame));
         advance(&mut self.drift, layer.wind_ecef, dt);

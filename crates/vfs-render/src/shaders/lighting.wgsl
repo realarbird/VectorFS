@@ -217,6 +217,27 @@ fn cloud_light(world: vec3f) -> f32 {
     return mix(mix(through, 1.0, inside), 1.0, smoothstep(0.9, 1.0, edge));
 }
 
+// Of the sunlight on a thick cloud layer's top, the share that leaves its base as diffuse light:
+// an estimate of the right order for a kilometre or more of cumulus or stratus.
+const CLOUD_DIFFUSE: f32 = 0.3;
+
+/// The sky's light on a surface at `world` (eye-relative ECEF) under the cloud layer: `clear`,
+/// the cloudless sky's, giving way by the layer's coverage to sunlight the layer scatters down,
+/// which is the sun's colour rather than the sky's blue. Above the layer the sky is clear.
+fn sky_light(clear: vec3f, world: vec3f) -> vec3f {
+    let coverage = cloud_shadow.layer.w;
+    if (cloud_shadow.layer.z <= 0.0 || coverage <= 0.0) {
+        return clear;
+    }
+    let up = cloud_shadow.up.xyz;
+    let height = cloud_shadow.up.w + dot(world, up) + dot(world, world) / (2.0 * 6371000.0);
+    let below = 1.0 - smoothstep(cloud_shadow.layer.x, cloud_shadow.layer.y, height);
+    let mu = normalize(view.sun_local.xyz).z;
+    let top = BOTTOM + max(cloud_shadow.layer.y, 0.0) / 1000.0;
+    let on_top = transmittance(top, mu) * max(mu, 0.0) * view.sun_ecef.w;
+    return mix(clear, on_top * CLOUD_DIFFUSE, coverage * below);
+}
+
 // The illuminance the lamps give a surface at the eye-relative `world` position facing
 // `normal` (ECEF axes), in frame units. `Lamp::irradiance` computes the same on the CPU.
 fn lamp_light(world: vec3f, normal: vec3f) -> vec3f {
@@ -267,7 +288,7 @@ fn fs_main(in: Varyings) -> @location(0) vec4f {
         + albedo / PI * lamp_light(world.xyz / world.w, normal_ecef);
 
     // Sky light from above and ground bounce from below, split by how much the normal faces up.
-    let sky_e = sky_irradiance.rgb;
+    let sky_e = sky_light(sky_irradiance.rgb, world.xyz / world.w);
     let facing = dot(normal, up) * 0.5 + 0.5;
     var ambient = albedo / PI * occlusion * (sky_e * facing + sky_e * GROUND_BOUNCE_ALBEDO * (1.0 - facing));
 

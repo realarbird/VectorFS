@@ -10,6 +10,6 @@ struct CloudShadow {
     // xyz: up at the eye in ECEF axes; w: the eye's height above the ellipsoid, metres.
     up: vec4f,
     // x: the layer's base and y: its top, metres above the ellipsoid; z: the map's reach from its
-    // centre to an edge, metres, 0 when there is no layer; w: unused.
+    // centre to an edge, metres, 0 when there is no layer; w: the layer's coverage, 0 to 1.
     layer: vec4f,
 }

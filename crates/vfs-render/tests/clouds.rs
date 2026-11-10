@@ -152,8 +152,8 @@ fn moving_the_eye_matches_the_wind_carrying_the_layer_the_other_way() {
 
 /// Clouds shade the ground below them. From 1 000 m, under a layer from 2 900 to 4 400 m, looking
 /// down so that no ray reaches the layer itself, the only change clouds can make is the shadow
-/// they cast: overcast, the ground is lit by the sky alone; broken, it is patched with shadow; a
-/// clear sky leaves it as it was.
+/// they cast: overcast, the ground is lit only by the light the layer scatters down, grey rather
+/// than the clear sky's blue; broken, it is patched with shadow; a clear sky leaves it as it was.
 #[test]
 fn clouds_shade_the_ground_below_them() {
     let Some(mut capture) = Capture::for_test(WIDTH, HEIGHT) else {
@@ -209,9 +209,20 @@ fn clouds_shade_the_ground_below_them() {
             })
             .collect()
     };
-    let shaded = |r: &[f64]| r.iter().filter(|&&r| r < 0.7).count() as f64 / r.len() as f64;
-    let (dark, patched) = (shaded(&ratios(&overcast)), shaded(&ratios(&broken)));
-    eprintln!("shaded: overcast {dark:.3}, broken {patched:.3}");
-    assert!(dark > 0.95, "overcast shades only {dark:.3} of the ground");
+    let below = |r: &[f64], under: f64| r.iter().filter(|&&r| r < under).count() as f64 / r.len() as f64;
+    let mean = |r: &[f64]| r.iter().sum::<f64>() / r.len() as f64;
+    let (overcast_ratios, broken_ratios) = (ratios(&overcast), ratios(&broken));
+    let (dimmer, dim) = (below(&overcast_ratios, 0.9), mean(&overcast_ratios));
+    let patched = below(&broken_ratios, 0.7);
+    eprintln!("overcast: {dimmer:.3} dimmer, {dim:.2} of clear; broken shades {patched:.3}");
+    assert!(dimmer > 0.95 && dim < 0.75, "overcast dims {dimmer:.3} of the ground, to {dim:.2} of clear");
     assert!(patched > 0.1 && patched < 0.9, "broken cloud shades {patched:.3} of the ground");
+    // Overcast light is the sun's, diffused through the layer: grey, not the clear sky's blue.
+    let tint = |pixels: &[u8]| {
+        let sum = |c: usize| pixels.chunks(4).map(|p| f64::from(p[c])).sum::<f64>();
+        sum(2) / sum(0).max(1.0)
+    };
+    let (grey, sunny) = (tint(&overcast), tint(&clear));
+    eprintln!("blue over red: overcast {grey:.2}, clear {sunny:.2}");
+    assert!(grey < 1.5 * sunny, "overcast ground is blue: {grey:.2} blue to red against {sunny:.2} in sun");
 }
