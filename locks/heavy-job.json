@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-10T10:04:23+00:00",
-  "reason": "fog: KJAC capture flight and verify",
+  "expires_at": "2026-11-10T11:36:18+00:00",
+  "reason": "verify de7d3f9 (10SM clear air)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "7ca2b0a1aa934b9bb14d761e2995639f",
-  "updated_at": "2026-11-10T10:04:23+00:00"
+  "state": "held",
+  "token": "6c51607afeb449049cd4653e9bd69cc6",
+  "updated_at": "2026-11-10T10:06:18+00:00"
 }
