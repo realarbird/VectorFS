@@ -3,20 +3,27 @@ use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Vec4};
 use std::{collections::BTreeMap, num::NonZeroU64, sync::Arc};
 use vfs_render::{
-    FrameView, GeometryPass, Gpu, Hot, Reloads, Shader, VIEW_WGSL, depth_state, gbuffer_targets,
+    FrameView, GeometryPass, Gpu, Hot, Reloads, SHADOW_FORMAT, Shader, ShadowTarget, VIEW_WGSL, depth_state,
+    gbuffer_targets,
 };
 use vfs_world::{tiles::TileKey, vector::VectorTile};
 const SHADER: Shader = vfs_render::shader!("scenery.wgsl");
+/// Buildings cast only into sun cascades whose texels are at most this size: about a house's
+/// height, so a house's shadow spans a texel or more. In coarser cascades (the far one, about
+/// 23 m a texel at a 30 degree field of view) it would be smaller than a texel, a smudge on the
+/// ground that costs as much to draw.
+const SHADOW_TEXEL_M: f32 = 10.0;
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Draw {
     origin: [f32; 4],
 }
 /// Buildings and water from one module: the same shader, water with a depth bias so it stays over
-/// the terrain's drape of the same ground.
+/// the terrain's drape of the same ground, and buildings again into the sun's cascades.
 struct Pipelines {
     buildings: wgpu::RenderPipeline,
     water: wgpu::RenderPipeline,
+    shadow: wgpu::RenderPipeline,
 }
 struct Resident {
     tile: Arc<VectorTile>,
@@ -43,7 +50,10 @@ pub struct Buildings {
     draw_group: wgpu::BindGroup,
     stride: u64,
     resident: BTreeMap<TileKey, Resident>,
-    draws: Vec<TileKey>,
+    /// Tiles the camera sees, each with its slot in the origins buffer.
+    draws: Vec<(TileKey, u32)>,
+    /// Tiles with buildings that cast into each of the sun's cascades, with their slots.
+    casters: [Vec<(TileKey, u32)>; 3],
     deferred: BTreeMap<TileKey, Deferred>,
     budget: usize,
     evictions: u64,
@@ -91,50 +101,70 @@ impl Buildings {
             immediate_size: 0,
         });
         let sources = vec![VIEW_WGSL.into(), SHADER.into()];
-        let pipelines =
-            Hot::new(gpu, "scenery buildings", sources, move |gpu, source| {
-                let d = &gpu.device;
-                let module = d.create_shader_module(wgpu::ShaderModuleDescriptor {
-                    label: Some("scenery buildings"),
-                    source: wgpu::ShaderSource::Wgsl(source.into()),
-                });
-                let pipeline =
-                    |label, bias| {
-                        d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(label),
-                layout: Some(&layout),
-                vertex: wgpu::VertexState {
-                    module: &module,
-                    entry_point: Some("vs_main"),
-                    compilation_options: Default::default(),
-                    buffers: &[Some(wgpu::VertexBufferLayout {
-                        array_stride: size_of::<BuildingVertex>() as u64,
-                        step_mode: wgpu::VertexStepMode::Vertex,
-                        attributes: &wgpu::vertex_attr_array![0=>Float32x3,1=>Snorm8x4,2=>Unorm8x4],
-                    })],
-                },
-                fragment: Some(wgpu::FragmentState {
-                    module: &module,
-                    entry_point: Some("fs_main"),
-                    compilation_options: Default::default(),
-                    targets: &gbuffer_targets(),
-                }),
-                primitive: wgpu::PrimitiveState { cull_mode: Some(wgpu::Face::Back), ..Default::default() },
-                depth_stencil: Some(wgpu::DepthStencilState { bias, ..depth_state() }),
-                multisample: wgpu::MultisampleState::default(),
-                multiview_mask: None,
-                cache: None,
-            })
-                    };
-                Pipelines {
-                    buildings: pipeline("scenery buildings", wgpu::DepthBiasState::default()),
-                    // As the airport's asphalt: in front of the terrain's coarser drape at range.
-                    water: pipeline(
-                        "scenery water",
-                        wgpu::DepthBiasState { constant: 8, slope_scale: 1.5, clamp: 0.0 },
-                    ),
-                }
+        let pipelines = Hot::new(gpu, "scenery buildings", sources, move |gpu, source| {
+            let d = &gpu.device;
+            let module = d.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("scenery buildings"),
+                source: wgpu::ShaderSource::Wgsl(source.into()),
             });
+            let targets = gbuffer_targets();
+            // The G-buffer's pipelines cull back faces; the shadow's draws both, depth only.
+            let pipeline = |label, gbuffer: bool, depth| {
+                d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some(label),
+                    layout: Some(&layout),
+                    vertex: wgpu::VertexState {
+                        module: &module,
+                        entry_point: Some("vs_main"),
+                        compilation_options: Default::default(),
+                        buffers: &[Some(wgpu::VertexBufferLayout {
+                            array_stride: size_of::<BuildingVertex>() as u64,
+                            step_mode: wgpu::VertexStepMode::Vertex,
+                            attributes: &wgpu::vertex_attr_array![0=>Float32x3,1=>Snorm8x4,2=>Unorm8x4],
+                        })],
+                    },
+                    fragment: gbuffer.then(|| wgpu::FragmentState {
+                        module: &module,
+                        entry_point: Some("fs_main"),
+                        compilation_options: Default::default(),
+                        targets: &targets,
+                    }),
+                    primitive: wgpu::PrimitiveState {
+                        cull_mode: gbuffer.then_some(wgpu::Face::Back),
+                        ..Default::default()
+                    },
+                    depth_stencil: Some(depth),
+                    multisample: wgpu::MultisampleState::default(),
+                    multiview_mask: None,
+                    cache: None,
+                })
+            };
+            Pipelines {
+                buildings: pipeline("scenery buildings", true, depth_state()),
+                // As the airport's asphalt: in front of the terrain's coarser drape at range.
+                water: pipeline(
+                    "scenery water",
+                    true,
+                    wgpu::DepthStencilState {
+                        bias: wgpu::DepthBiasState { constant: 8, slope_scale: 1.5, clamp: 0.0 },
+                        ..depth_state()
+                    },
+                ),
+                // Buildings into the sun's cascades, biased by slope as the terrain is, so a
+                // lit wall or roof doesn't shadow itself.
+                shadow: pipeline(
+                    "scenery shadow",
+                    false,
+                    wgpu::DepthStencilState {
+                        format: SHADOW_FORMAT,
+                        depth_write_enabled: Some(true),
+                        depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                        stencil: wgpu::StencilState::default(),
+                        bias: wgpu::DepthBiasState { constant: 4, slope_scale: 3.0, clamp: 0.0 },
+                    },
+                ),
+            }
+        });
         Self {
             link,
             pipelines,
@@ -143,6 +173,7 @@ impl Buildings {
             stride,
             resident: BTreeMap::new(),
             draws: Vec::new(),
+            casters: Default::default(),
             deferred: BTreeMap::new(),
             budget: MAX_RESIDENT_BYTES,
             evictions: 0,
@@ -300,18 +331,28 @@ impl GeometryPass for Buildings {
             }
         }
         self.draws.clear();
+        self.casters.iter_mut().for_each(Vec::clear);
         let planes = planes(view);
+        // Every resident tile has a slot, as one the camera doesn't see can still cast into it.
         let mut uniforms = vec![0_u8; self.resident.len() * self.stride as usize];
-        for (&key, r) in &self.resident {
-            let relative = (r.bounds.0 - view.eye_ecef).as_vec3();
-            if planes.iter().any(|p| p.truncate().dot(relative) + p.w < -(r.bounds.1 as f32)) {
-                continue;
-            }
-            let slot = self.draws.len();
+        for (slot, (&key, r)) in self.resident.iter().enumerate() {
             let origin = (r.centre - view.eye_ecef).as_vec3().extend(0.0).to_array();
             let at = slot * self.stride as usize;
             uniforms[at..at + size_of::<Draw>()].copy_from_slice(bytemuck::bytes_of(&Draw { origin }));
-            self.draws.push(key);
+            let slot = slot as u32;
+            let relative = (r.bounds.0 - view.eye_ecef).as_vec3();
+            let radius = r.bounds.1 as f32;
+            if !planes.iter().any(|p| p.truncate().dot(relative) + p.w < -radius) {
+                self.draws.push((key, slot));
+            }
+            // Buildings cast; water doesn't.
+            if let Some(cascades) = view.cascades.filter(|_| r.water_first > 0) {
+                for (i, casters) in self.casters.iter_mut().enumerate() {
+                    if cascades.texels[i] <= SHADOW_TEXEL_M && cascades.touches(i, relative, radius) {
+                        casters.push((key, slot));
+                    }
+                }
+            }
         }
         if !uniforms.is_empty() {
             gpu.queue.write_buffer(&self.draw_buffer, 0, &uniforms);
@@ -329,21 +370,41 @@ impl GeometryPass for Buildings {
         // Each tile's buildings, then its water: one run at the end of its mesh.
         for (pipeline, water) in [(&self.pipelines.buildings, false), (&self.pipelines.water, true)] {
             pass.set_pipeline(pipeline);
-            for (i, k) in self.draws.iter().enumerate() {
-                let r = &self.resident[k];
-                let range = if water { r.water_first..r.count } else { 0..r.water_first };
-                if range.is_empty() {
-                    continue;
-                }
-                pass.set_bind_group(1, &self.draw_group, &[(i as u64 * self.stride) as u32]);
-                pass.set_vertex_buffer(0, r.buffer.slice(..));
-                if let Some((index, format)) = &r.index {
-                    pass.set_index_buffer(index.slice(..), *format);
-                    pass.draw_indexed(range, 0, 0..1);
-                } else {
-                    pass.draw(range, 0..1);
-                }
+            for &(key, slot) in &self.draws {
+                let r = &self.resident[&key];
+                self.draw_range(pass, r, slot, if water { r.water_first..r.count } else { 0..r.water_first });
             }
+        }
+    }
+    fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>, target: ShadowTarget) {
+        let ShadowTarget::Terrain(index) = target else { return };
+        let Some(casters) = self.casters.get(index as usize) else { return };
+        pass.set_pipeline(&self.pipelines.shadow);
+        for &(key, slot) in casters {
+            let r = &self.resident[&key];
+            self.draw_range(pass, r, slot, 0..r.water_first);
+        }
+    }
+}
+impl Buildings {
+    /// Draws elements `range` of a resident tile whose origin is in `slot`.
+    fn draw_range(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        r: &Resident,
+        slot: u32,
+        range: std::ops::Range<u32>,
+    ) {
+        if range.is_empty() {
+            return;
+        }
+        pass.set_bind_group(1, &self.draw_group, &[(u64::from(slot) * self.stride) as u32]);
+        pass.set_vertex_buffer(0, r.buffer.slice(..));
+        if let Some((index, format)) = &r.index {
+            pass.set_index_buffer(index.slice(..), *format);
+            pass.draw_indexed(range, 0, 0..1);
+        } else {
+            pass.draw(range, 0..1);
         }
     }
 }

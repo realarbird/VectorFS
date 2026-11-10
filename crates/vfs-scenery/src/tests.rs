@@ -735,3 +735,88 @@ fn rivers_follow_the_ground_where_lakes_lie_flat() {
     // 3000 of the tile's 4096 units: some 94 m of fall.
     assert!(high - low > 90.0, "the river falls only {:.1} m", high - low);
 }
+
+/// A building shades the ground on the side away from the sun. Seen from straight above, a 60 m
+/// tower on the reference ground under a sun 30 degrees up in the east, then in the west: the
+/// ground on each side is lit by one sun and shaded under the other. Flat open ground is lit the
+/// same by either, so only a cast shadow tells them apart.
+#[test]
+fn buildings_cast_sun_shadows_on_the_ground() {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (320, 240);
+    let Some(mut capture) = Capture::for_test(SIZE.0, SIZE.1) else {
+        return;
+    };
+    capture.add_reference_ground();
+    // The tower stands on the ellipsoid, where the reference ground is.
+    let (lat, lon) = geo(key(), DVec2::splat(2048.0), 4096);
+    let s = surface(-surface(0.0).geoid(lat, lon) as f32);
+    let t = Arc::new(tile(
+        ring(&[(1950, 1950), (2150, 1950), (2150, 2150), (1950, 2150)]),
+        Vec::new(),
+        Some(60.0),
+    ));
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    link.want([t]).unwrap();
+    let [n, e, d] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -d;
+    let ground = DVec3::from(to_ecef(lat, lon, 0.0));
+    let frame = |capture: &mut Capture, sun: DVec3| {
+        let inputs = FrameInputs {
+            eye_ecef: ground + up * 800.0,
+            forward: (-up).as_vec3(),
+            up: n.as_vec3(),
+            fov_y: 50_f32.to_radians(),
+            sun: sun.normalize().as_vec3(),
+            exposure: Exposure::Manual(12.0),
+            dt: 1.0 / 60.0,
+        };
+        capture.frame(&inputs).unwrap()
+    };
+    let (rise, set) = (e * 30_f64.to_radians().cos(), -e * 30_f64.to_radians().cos());
+    let lift = up * 30_f64.to_radians().sin();
+    let start = Instant::now();
+    while link.status().gpu_tiles != 1 {
+        frame(&mut capture, rise + lift);
+        assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+    }
+    let east_sun = frame(&mut capture, rise + lift);
+    let west_sun = frame(&mut capture, set + lift);
+    // Mean brightness of the ground in a band 20 to 38 pixels (about 60 to 120 m) either side of
+    // the tower: inside its shadow, 44 to 148 m out, on the side away from the sun.
+    let band = |pixels: &[u8], side: i32| {
+        let (cx, cy) = (SIZE.0 as i32 / 2, SIZE.1 as i32 / 2);
+        let mut sum = 0.0;
+        let mut count = 0.0;
+        for y in cy - 10..cy + 10 {
+            for x in 20..38 {
+                let i = ((y * SIZE.0 as i32 + cx + side * x) * 4) as usize;
+                sum += pixels[i..i + 3].iter().map(|&c| f64::from(c)).sum::<f64>();
+                count += 3.0;
+            }
+        }
+        sum / count
+    };
+    for side in [-1, 1] {
+        let (a, b) = (band(&east_sun, side), band(&west_sun, side));
+        let (lit, shaded) = (a.max(b), a.min(b));
+        assert!(
+            lit > 1.6 * shaded + 5.0,
+            "side {side}: {a:.1} under the eastern sun, {b:.1} under the western"
+        );
+    }
+    // And the shade swaps sides with the sun.
+    assert!((band(&east_sun, -1) < band(&east_sun, 1)) != (band(&west_sun, -1) < band(&west_sun, 1)));
+    if let Some(out) = std::env::var_os("VFS_ASSETS_OUT") {
+        let dir = std::path::Path::new(&out).join("scenery-captures");
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, pixels) in [("shadow-east-sun.png", &east_sun), ("shadow-west-sun.png", &west_sun)] {
+            let file = std::fs::File::create(dir.join(name)).unwrap();
+            let mut enc = png::Encoder::new(file, SIZE.0, SIZE.1);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            enc.write_header().unwrap().write_image_data(pixels).unwrap();
+        }
+    }
+}

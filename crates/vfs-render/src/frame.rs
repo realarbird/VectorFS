@@ -6,7 +6,7 @@
 //! eye in f64 before converting to f32, so precision holds at any distance from the Earth's centre.
 
 use bytemuck::{Pod, Zeroable};
-use glam::{DVec3, Mat4, Vec3};
+use glam::{DVec3, Mat4, Vec3, Vec4};
 
 use crate::gpu::Gpu;
 use crate::hot::{Reloads, Shader};
@@ -131,6 +131,22 @@ pub struct CascadeViews {
     pub matrices: [Mat4; 3],
     /// Each cascade's texel size, metres.
     pub texels: [f32; 3],
+}
+
+impl CascadeViews {
+    /// Whether a sphere of `radius` metres around `relative` (eye-relative) touches cascade
+    /// `index`'s box. The map is affine, so a sphere reaches along each of the box's axes by its
+    /// radius times the length of that row.
+    pub fn touches(&self, index: usize, relative: Vec3, radius: f32) -> bool {
+        let m = self.matrices[index];
+        let p = relative.extend(1.0);
+        let reach = |row: Vec4| radius * row.truncate().length();
+        let (x, y, z) = (m.row(0), m.row(1), m.row(2));
+        x.dot(p).abs() <= 1.0 + reach(x)
+            && y.dot(p).abs() <= 1.0 + reach(y)
+            && z.dot(p) >= -reach(z)
+            && z.dot(p) <= 1.0 + reach(z)
+    }
 }
 
 impl FrameView {
