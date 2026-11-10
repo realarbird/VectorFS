@@ -28,10 +28,11 @@ they disagree. The live board and inbox are authoritative after this.
 | Shader hot reload | 6e84593 | `vectorfs --hot-shaders` rebuilds each WGSL pipeline whose file changed, keeping the last good one on an error (`vfs_render::Hot`, `GeometryPass::reload`); unreviewed |
 | Imagery queue fix | f29b8a7 | A fix to main's terrain: a decoded imagery tile waiting to upload was asked for again every frame, so at a low frame rate the upload queue grew without bound (13 GB on lavapipe); unreviewed |
 | GPU pass times | 359208a, 4b81c15 | `Renderer::set_gpu_timing` and `--capture-flight --bench` time each pass with timestamp queries, into `bench.json`, after letting the terrain settle; lavapipe figures in docs/validation.md, no hardware GPU yet; unreviewed |
+| Upscale sharpening | 996e419 | Contrast-adaptive sharpening of an upscaled frame in the tone map; ground detail on a moving approach 3.1 to 3.8 at 0.75 (4.0 at full size); none at full size; unreviewed |
 | Temporal upscaling | bc074e8, caf2e35 | `--render-scale 0.5`-`1` (`Renderer::set_render_scale`) renders the scene smaller and rebuilds it at output size in the temporal pass (`taau.wgsl`); scale 1 unchanged byte for byte; 2/3 cut a lavapipe frame 14 %; unreviewed |
 | Overlay performance | 194db41 | Developer overlay Performance section: render scale slider and live GPU pass times (readback ring, `Renderer::poll_gpu_times`); unreviewed |
 | Stand-in load | 14c066c | `--stand-in <ms>` (`Renderer::set_stand_in_load`): a pass calibrated by pass times to cost that many GPU ms for passes not written yet, for the M2 gate; the budget is not decided; unreviewed |
-| Specular resolve | f9ef2f9 | GGX sun and split-sum sky reflection in the resolve, asked for per surface by the G-buffer's emissive alpha; nothing asks yet (the runway turned near-white at a grazing approach), so frames are unchanged; strengths to set at the M4 sign-off; unreviewed |
+| Specular resolve | f9ef2f9, fc294db | GGX sun and split-sum sky reflection in the resolve, asked for per surface by the G-buffer's emissive alpha; nothing asks yet (the runway turned near-white at a grazing approach), so frames are unchanged; strengths to set at the M4 sign-off; unreviewed |
 | MALSR default | 0c93603 | Uncharted ends get MALSR (steady MALS and five sequenced flashers) in place of 12 flashing bars; unreviewed |
 | Second self-review | ff4a924 | Taxiway plan kept across runway changes, rebuild without the lock, runways set only once a flight starts, each beam its own lens; unreviewed |
 | KJAC building kit | lane/antigravity 10d8894 | Changes requested (f24a63de): no fabricated base height on stale terrain, report sample quality, drop the kit PAPI |
@@ -42,7 +43,7 @@ From 9 November Claude is working alone; the unreviewed commits above wait for
 an independent review before main. The lane's
 `docs/coordination/claude-lane-review-2026-11-09.md` gives a reviewer each commit, its owner
 and what to look at hardest. The lane passes `cargo xtask verify` 441/0/1 at
-f9ef2f9, with every source rebuilt; its legacy export was unchanged at b265a32 (nothing since touches the simulator or
+5a7b464, with every source rebuilt; its legacy export was unchanged at b265a32 (nothing since touches the simulator or
 surface). Night and day capture flights at KJAC ran here on lavapipe with
 streamed terrain (the tile hosts are reachable), replays exact; there is no
 aircraft GLB in this container, so they show no aircraft or landing beam. Linux x86_64 evidence, lavapipe installed: `cargo xtask verify`
