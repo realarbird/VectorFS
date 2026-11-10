@@ -33,6 +33,9 @@ struct Lamps {
 @group(1) @binding(6) var cascade_tex: texture_depth_2d_array;
 // How much of the sky each pixel sees past nearby geometry, from occlusion.wgsl.
 @group(1) @binding(7) var occlusion_tex: texture_2d<f32>;
+@group(1) @binding(8) var<uniform> cloud_shadow: CloudShadow;
+@group(1) @binding(9) var cloud_shadow_map: texture_2d<f32>;
+@group(1) @binding(10) var cloud_shadow_sampler: sampler;
 
 /// The sun subtends 0.53 degrees.
 const SUN_COS_RADIUS: f32 = 0.99998918;
@@ -183,6 +186,37 @@ fn terrain_visibility(world: vec3f, normal_ecef: vec3f) -> f32 {
     return 1.0;
 }
 
+/// How much of the sun gets through the cloud layer to `world` (eye-relative ECEF): looked up
+/// in the cloud shadow map where the ray towards the sun meets the layer's base. Above the layer,
+/// lit; inside it, eased towards lit by how far up it is; off the map, lit, fading in over its
+/// outer tenth so the map has no edge.
+fn cloud_light(world: vec3f) -> f32 {
+    let reach = cloud_shadow.layer.z;
+    if (reach <= 0.0) {
+        return 1.0;
+    }
+    let up = cloud_shadow.up.xyz;
+    let sun = view.sun_ecef.xyz;
+    let height = cloud_shadow.up.w + dot(world, up) + dot(world, world) / (2.0 * 6371000.0);
+    let base = cloud_shadow.layer.x;
+    let top = cloud_shadow.layer.y;
+    let rise = dot(sun, up);
+    if (rise <= 0.02 || height >= top) {
+        return 1.0;
+    }
+    let hit = world + sun * (max(base - height, 0.0) / rise);
+    let east = dot(hit, cloud_shadow.east.xyz) + cloud_shadow.east.w;
+    let north = dot(hit, cloud_shadow.north.xyz) + cloud_shadow.north.w;
+    let edge = max(abs(east), abs(north)) / reach;
+    if (edge >= 1.0) {
+        return 1.0;
+    }
+    let uv = vec2f(east, -north) / (2.0 * reach) + 0.5;
+    let through = textureSampleLevel(cloud_shadow_map, cloud_shadow_sampler, uv, 0.0).r;
+    let inside = clamp((height - base) / (top - base), 0.0, 1.0);
+    return mix(mix(through, 1.0, inside), 1.0, smoothstep(0.9, 1.0, edge));
+}
+
 // The illuminance the lamps give a surface at the eye-relative `world` position facing
 // `normal` (ECEF axes), in frame units. `Lamp::irradiance` computes the same on the CPU.
 fn lamp_light(world: vec3f, normal: vec3f) -> vec3f {
@@ -227,7 +261,8 @@ fn fs_main(in: Varyings) -> @location(0) vec4f {
     let lifted = position + up * 0.001;
     let shadowed = ray_sphere(lifted, sun, BOTTOM) > 0.0;
     let to_sun = select(transmittance(r, dot(sun, up)), vec3f(0.0), shadowed)
-        * min(sun_visibility(world.xyz / world.w, normal_ecef), terrain_visibility(world.xyz / world.w, normal_ecef));
+        * min(sun_visibility(world.xyz / world.w, normal_ecef), terrain_visibility(world.xyz / world.w, normal_ecef))
+        * cloud_light(world.xyz / world.w);
     var direct = albedo / PI * to_sun * max(dot(normal, sun), 0.0) * view.sun_ecef.w
         + albedo / PI * lamp_light(world.xyz / world.w, normal_ecef);
 

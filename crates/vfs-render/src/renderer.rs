@@ -9,7 +9,7 @@ use crate::atmosphere::{
     ATMOSPHERE, Atmosphere, bind_group, linear_sampler, pipeline_layout, sampler_entry, texture_entry,
     texture_entry_dim, uniform_entry,
 };
-use crate::clouds::{CloudLayer, Clouds};
+use crate::clouds::{CLOUD_SHADOW, CloudLayer, CloudShadowMap, Clouds};
 use crate::frame::{CascadeViews, FrameView, GeometryPass, OverlayPass, Targets, VIEW_WGSL, ViewUniform};
 use crate::gpu::Gpu;
 use crate::hot::{Hot, Reloads, Shader, Source};
@@ -76,6 +76,8 @@ pub struct Renderer {
     shadow: AircraftShadow,
     shadow_focus: Option<ShadowFocus>,
     cascades: CascadeShadow,
+    /// How much sunlight gets through the cloud layer, drawn by the clouds before the resolve.
+    cloud_shadow: CloudShadowMap,
     occlusion: AmbientOcclusion,
     temporal: Temporal,
     clouds: Clouds,
@@ -215,17 +217,33 @@ impl Renderer {
                     count: None,
                 },
                 texture_entry(7, fragment),
+                uniform_entry(8, fragment),
+                texture_entry(9, fragment),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 10,
+                    visibility: fragment,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
             ],
         });
         let shadow = AircraftShadow::new(gpu, &view_layout);
         let cascades = CascadeShadow::new(gpu, &view_layout);
+        let cloud_shadow = CloudShadowMap::new(gpu);
         let occlusion = AmbientOcclusion::new(gpu, &targets, &view_buffer, NEAR_PLANE_M);
-        let lighting_targets =
-            lighting_targets_group(gpu, &lighting_targets_layout, &targets, &shadow, &cascades, &occlusion);
+        let lighting_targets = lighting_targets_group(
+            gpu,
+            &lighting_targets_layout,
+            &targets,
+            &shadow,
+            &cascades,
+            &occlusion,
+            &cloud_shadow,
+        );
         let lighting_pipeline = fullscreen_hot(
             gpu,
             "lighting",
-            vec![ATMOSPHERE.into(), VIEW_WGSL.into(), LIGHTING.into()],
+            vec![ATMOSPHERE.into(), VIEW_WGSL.into(), CLOUD_SHADOW.into(), LIGHTING.into()],
             &[&lighting_inputs_layout, &lighting_targets_layout],
             HDR_FORMAT,
         );
@@ -260,7 +278,7 @@ impl Renderer {
         let post = Post::new(gpu, &targets.hdr, targets.width, targets.height);
         let output = (targets.width, targets.height);
         let temporal = Temporal::new(gpu, &targets, output, &view_buffer, &post.exposure);
-        let clouds = Clouds::new(gpu, &targets, &view_buffer, &atmosphere);
+        let clouds = Clouds::new(gpu, &targets, &view_buffer, &atmosphere, &cloud_shadow);
         let stand_in = StandIn::new(gpu, &targets);
         let forward_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("forward light"),
@@ -296,6 +314,7 @@ impl Renderer {
             shadow,
             shadow_focus: None,
             cascades,
+            cloud_shadow,
             occlusion,
             temporal,
             clouds,
@@ -519,11 +538,12 @@ impl Renderer {
             &self.shadow,
             &self.cascades,
             &self.occlusion,
+            &self.cloud_shadow,
         );
         let post_input = self.upscaled_view.as_ref().unwrap_or(&self.targets.hdr);
         self.post.resize(gpu, post_input, width, height);
         self.temporal.resize(gpu, &self.targets, self.output, &self.view_buffer, &self.post.exposure);
-        self.clouds.resize(gpu, &self.targets, &self.view_buffer, &self.atmosphere);
+        self.clouds.resize(gpu, &self.targets, &self.view_buffer, &self.atmosphere, &self.cloud_shadow);
         self.stand_in.resize(gpu, &self.targets);
         self.tonemap_group = tonemap_group(
             gpu,
@@ -740,6 +760,9 @@ impl Renderer {
         let frame = if self.temporal.enabled { self.frame } else { 0 };
         let camera = OcclusionView { forward: inputs.forward, up: inputs.up, fov_y: inputs.fov_y, frame };
         self.occlusion.run(gpu, &mut encoder, &self.targets, &camera, timer);
+        // The clouds move on and draw the shadow the resolve dims the sun by.
+        self.clouds.prepare(gpu, &self.cloud_shadow, inputs.eye_ecef, -down, geodetic.altitude, inputs.dt);
+        self.clouds.shadow(&mut encoder, &self.cloud_shadow, timer);
         draw_fullscreen(
             &mut encoder,
             "lighting",
@@ -748,16 +771,7 @@ impl Renderer {
             &[&self.lighting_inputs, &self.lighting_targets],
             timer.render("lighting"),
         );
-        self.clouds.run(
-            gpu,
-            &mut encoder,
-            &self.targets,
-            inputs.eye_ecef,
-            -down,
-            geodetic.altitude,
-            inputs.dt,
-            timer,
-        );
+        self.clouds.run(&mut encoder, &self.targets, timer);
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("transparent"),
@@ -904,6 +918,7 @@ fn lighting_targets_group(
     shadow: &AircraftShadow,
     cascades: &CascadeShadow,
     occlusion: &AmbientOcclusion,
+    clouds: &CloudShadowMap,
 ) -> wgpu::BindGroup {
     bind_group(
         gpu,
@@ -917,6 +932,9 @@ fn lighting_targets_group(
             wgpu::BindingResource::Sampler(&shadow.sampler),
             wgpu::BindingResource::TextureView(&cascades.array),
             wgpu::BindingResource::TextureView(&occlusion.resolved),
+            clouds.uniform.as_entire_binding(),
+            wgpu::BindingResource::TextureView(&clouds.view),
+            wgpu::BindingResource::Sampler(&clouds.sampler),
         ],
     )
 }

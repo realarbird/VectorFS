@@ -149,3 +149,69 @@ fn moving_the_eye_matches_the_wind_carrying_the_layer_the_other_way() {
     assert!(mismatch < camera_change * 0.1, "the eye and the wind disagree: {mismatch} vs {camera_change}");
     assert!(wrong_way > camera_change * 0.5, "the wind carried the layer upwind: {wrong_way}");
 }
+
+/// Clouds shade the ground below them. From 1 000 m, under a layer from 2 900 to 4 400 m, looking
+/// down so that no ray reaches the layer itself, the only change clouds can make is the shadow
+/// they cast: overcast, the ground is lit by the sky alone; broken, it is patched with shadow; a
+/// clear sky leaves it as it was.
+#[test]
+fn clouds_shade_the_ground_below_them() {
+    let Some(mut capture) = Capture::for_test(WIDTH, HEIGHT) else {
+        return;
+    };
+    capture.add_reference_ground();
+    let (lat, lon) = (43.6 * DEG, -110.7 * DEG);
+    let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+    let up = -down;
+    let inputs = FrameInputs {
+        eye_ecef: DVec3::from(to_ecef(lat, lon, 1_000.0)),
+        // Looking north and 40 degrees down: the top of the frame is still below the horizon.
+        forward: (north * 0.766 + down * 0.643).normalize().as_vec3(),
+        up: (up * 0.766 + north * 0.643).normalize().as_vec3(),
+        fov_y: 60.0f32.to_radians(),
+        sun: (up * 0.8 + east * 0.6).normalize().as_vec3(),
+        exposure: Exposure::Manual(10.0),
+        dt: 1.0 / 60.0,
+    };
+    let layer = |coverage| CloudLayer {
+        base_m: 2_900.0,
+        top_m: 4_400.0,
+        ground_m: 0.0,
+        coverage,
+        visibility_m: 50_000.0,
+        wind_ecef: glam::Vec3::ZERO,
+    };
+    let mut shot = |layer: Option<CloudLayer>, name: &str| {
+        capture.renderer_mut().set_clouds(layer);
+        let _ = capture.frame(&inputs).expect("warm-up");
+        let pixels = capture.frame(&inputs).expect("frame");
+        if let Ok(dir) = std::env::var("VFS_CLOUD_SHOTS") {
+            let file = std::fs::File::create(std::path::Path::new(&dir).join(name)).expect("png");
+            let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), WIDTH, HEIGHT);
+            encoder.set_color(png::ColorType::Rgba);
+            encoder.write_header().and_then(|mut w| w.write_image_data(&pixels)).expect("write png");
+        }
+        pixels
+    };
+    let clear = shot(None, "shade-clear.png");
+    let overcast = shot(Some(layer(1.0)), "shade-overcast.png");
+    let broken = shot(Some(layer(0.45)), "shade-broken.png");
+    let clear_again = shot(None, "shade-clear-again.png");
+    assert!(clear == clear_again, "a clear sky after clouds is not the clear sky");
+    // Each pixel's brightness under cloud against under a clear sky.
+    let ratios = |cloudy: &[u8]| -> Vec<f64> {
+        cloudy
+            .chunks(4)
+            .zip(clear.chunks(4))
+            .map(|(a, b)| {
+                let luma = |p: &[u8]| p[..3].iter().map(|&c| f64::from(c)).sum::<f64>();
+                luma(a) / luma(b).max(1.0)
+            })
+            .collect()
+    };
+    let shaded = |r: &[f64]| r.iter().filter(|&&r| r < 0.7).count() as f64 / r.len() as f64;
+    let (dark, patched) = (shaded(&ratios(&overcast)), shaded(&ratios(&broken)));
+    eprintln!("shaded: overcast {dark:.3}, broken {patched:.3}");
+    assert!(dark > 0.95, "overcast shades only {dark:.3} of the ground");
+    assert!(patched > 0.1 && patched < 0.9, "broken cloud shades {patched:.3} of the ground");
+}

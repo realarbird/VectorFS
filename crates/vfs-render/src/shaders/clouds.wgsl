@@ -29,12 +29,17 @@ struct Clouds {
 @group(0) @binding(7) var<storage, read> sky_irradiance: vec4f;
 @group(0) @binding(8) var march_tex: texture_2d<f32>;
 @group(0) @binding(9) var march_sampler: sampler;
+@group(0) @binding(10) var<uniform> shadow_frame: CloudShadow;
 
 const EARTH_RADIUS: f32 = 6371000.0;
 const SHAPE_SCALE: f32 = 5200.0;
 const DETAIL_SCALE: f32 = 610.0;
 const COVERAGE_SCALE: f32 = 46000.0;
 const LONGEST_MARCH: f32 = 42000.0;
+// Extinction per metre at full density, for light crossing the layer.
+const EXTINCTION: f32 = 0.012;
+// Steps through the layer towards the sun for each texel of the shadow map.
+const SHADOW_STEPS: i32 = 16;
 
 struct Varyings {
     @builtin(position) position: vec4f,
@@ -99,7 +104,7 @@ fn light_march(start: vec3f, sun: vec3f) -> f32 {
         optical += density(p, false) * stride;
         stride *= 1.5;
     }
-    return exp(-optical * 0.012);
+    return exp(-optical * EXTINCTION);
 }
 
 /// Sunlight reaching altitude `height` metres, through the atmosphere above it, or none once the
@@ -234,4 +239,25 @@ fn fs_composite(in: Varyings) -> @location(0) vec4f {
         }
     }
     return textureSampleLevel(march_tex, march_sampler, in.position.xy * view.viewport.zw, 0.0);
+}
+
+/// The cloud shadow map: for each texel, on the layer's base under it, how much sunlight gets
+/// through the layer above, marched towards the sun from the base to the top.
+@fragment
+fn fs_shadow(in: Varyings) -> @location(0) vec4f {
+    let reach = shadow_frame.layer.z;
+    let uv = vec2f(in.clip.x * 0.5 + 0.5, 0.5 - in.clip.y * 0.5);
+    let east = (uv.x - 0.5) * 2.0 * reach - shadow_frame.east.w;
+    let north = (0.5 - uv.y) * 2.0 * reach - shadow_frame.north.w;
+    var start = shadow_frame.east.xyz * east + shadow_frame.north.xyz * north;
+    // Onto the base, along up: the plane leaves the curved shell over the map's reach.
+    start += clouds.up.xyz * (clouds.layer.x - altitude_at(start));
+    let sun = view.sun_ecef.xyz;
+    let rise = max(dot(sun, clouds.up.xyz), 0.05);
+    let step = (clouds.layer.y - clouds.layer.x) / rise / f32(SHADOW_STEPS);
+    var optical = 0.0;
+    for (var i = 0; i < SHADOW_STEPS; i++) {
+        optical += density(start + sun * ((f32(i) + 0.5) * step), false) * step;
+    }
+    return vec4f(exp(-optical * EXTINCTION), 0.0, 0.0, 1.0);
 }

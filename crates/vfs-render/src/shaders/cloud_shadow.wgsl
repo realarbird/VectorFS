@@ -1,0 +1,15 @@
+// The cloud layer's shadow map, shared by the cloud pass that draws it and the resolve that reads
+// it. Matches `ShadowUniform` in clouds.rs. The map lies on the layer's base, centred under the
+// eye: each texel holds how much sunlight gets through the layer above it.
+struct CloudShadow {
+    // xyz: the map's east and north in ECEF axes; w: the eye's place along each from the map's
+    // centre, metres. The centre snaps to whole texels on a plane fixed nearby, so the map's
+    // texels stay put in the world as the eye moves.
+    east: vec4f,
+    north: vec4f,
+    // xyz: up at the eye in ECEF axes; w: the eye's height above the ellipsoid, metres.
+    up: vec4f,
+    // x: the layer's base and y: its top, metres above the ellipsoid; z: the map's reach from its
+    // centre to an edge, metres, 0 when there is no layer; w: unused.
+    layer: vec4f,
+}
