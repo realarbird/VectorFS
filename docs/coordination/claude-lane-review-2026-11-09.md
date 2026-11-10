@@ -4,8 +4,8 @@ Claude worked alone from 9 November. Everything below is on `claude/laughing-gol
 and none of it is on main: each commit needs an independent verdict first. Main is docs-only
 ahead of `4ed59cb`.
 
-Evidence for the whole lane, on Linux x86_64 with lavapipe: `cargo xtask verify` 449/0/1 at
-`2646be9`, with every source rebuilt. The legacy export is unchanged at `b265a32`: 8,715 rows,
+Evidence for the whole lane, on Linux x86_64 with lavapipe: `cargo xtask verify` 452/0/1 at
+`e213020`, with every source rebuilt. The legacy export is unchanged at `b265a32`: 8,715 rows,
 sorted SHA-256 `821a53d7...a99e3`; nothing after it touches the simulator or the surface. Night and day capture
 flights at KJAC and KBOS ran with streamed terrain and replayed exactly. There is no native Metal
 or Windows result: GitHub Actions has run no job since 6 November, and the aircraft and kit GLBs
@@ -36,6 +36,7 @@ are not in this container.
 | 57c0638 | Rivers follow the ground: each vertex of a class `river` polygon a quarter metre over the lowest ground within 15 m of it; lakes stay flat | Codex (code), Antigravity (look) |
 | 8e326f6 | Buildings cast sun shadows into the terrain's cascades with texels of 10 m or finer (`CascadeViews::touches`); water casts none | Codex (code), Antigravity (look) |
 | 2646be9 | The sea at 1.5 m over mean sea level (high water), so tidal flats inside OpenStreetMap's coastline don't show the photograph | Codex (code), Antigravity (look) |
+| e213020 | Wind ripples on water: `Renderer::set_surface_wind`, the view uniform's new `environment` (wind and a 600 s clock), 16 sinusoids at Cox and Munk's slope variance, bent and gusty; one tangent plane across tiles; `--wind <kt>` | Codex (code), Antigravity (look) |
 | 70e4366, 123ac46 | GPU test: airport lights through upscaling at 0.75 show as at full size and don't shimmer (the second formats and lints the first) | Codex |
 | 9049efa, aeaa5da | Wet airport pavement: `Renderer::set_wetness` via the view's `detail.y`, airport asphalt and paint darken, smooth and ask for specular; set from METAR rain, the overlay or `--wet`; look only | Codex (code), Antigravity (look) |
 | 194db41 | Developer overlay Performance section: render scale slider, live pass times from a ring of three readbacks (`poll_gpu_times`) | Codex |
@@ -108,6 +109,11 @@ are not in this container.
   texel limit that leaves the far cascade out, both faces drawn with the terrain's slope bias, and
   that the G-buffer pipelines only moved into a shared closure. The cost on lavapipe was within the
   bench's run-to-run spread; nobody has measured it on a hardware GPU.
+- **Wind ripples** (e213020) add a field to the view uniform every pass shares, and grow the
+  scenery draw uniform to 48 bytes (its stride now rounds up to the alignment). Check the calm path
+  is the old one (the GPU test compares calm frames within one build only), the ripple plane's
+  arithmetic across seams (unit test), the per-wave filtering against shimmer on a hardware GPU
+  with the temporal pass, and the look of 15 kt over KBOS against photographs.
 - **The dropped CI jobs** (a681e74): web and Android are slated for removal at M1, but the user has
   not confirmed dropping them from CI.
 
