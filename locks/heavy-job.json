@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-10T04:22:35+00:00",
-  "reason": "full verify of 123ac46 with every source rebuilt",
+  "expires_at": "2026-11-10T05:07:54+00:00",
+  "reason": "KBOS capture flight with water",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "e1eb76b123f04072a7e41253061f6fc5",
-  "updated_at": "2026-11-10T04:22:35+00:00"
+  "state": "held",
+  "token": "62e18b7344c74c238c8d188b2309a620",
+  "updated_at": "2026-11-10T04:27:54+00:00"
 }
