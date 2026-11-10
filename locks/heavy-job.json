@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-10T15:37:20+00:00",
-  "reason": "full verify of da84803 (rain) and a rainy KJAC capture flight",
+  "expires_at": "2026-11-10T16:39:23+00:00",
+  "reason": "rain: KJAC capture flight",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "426ecaf78eb84e10b03787849141d540",
-  "updated_at": "2026-11-10T15:37:20+00:00"
+  "state": "held",
+  "token": "feb2c9effc8a4c44880d5dfca397ee17",
+  "updated_at": "2026-11-10T15:39:23+00:00"
 }
