@@ -33,6 +33,7 @@ pub enum KitError {
     InvalidLayout(String),
     AirportMismatch { layout_icao: String, airport_icao: String },
     MissingRunwayStrip { primary: String, reciprocal: String },
+    TerrainNotReady { id: String },
 }
 
 impl fmt::Display for KitError {
@@ -46,6 +47,9 @@ impl fmt::Display for KitError {
             }
             Self::MissingRunwayStrip { primary, reciprocal } => {
                 write!(f, "catalogue airport has no runway strip matching {primary}/{reciprocal}")
+            }
+            Self::TerrainNotReady { id } => {
+                write!(f, "terrain surface is not ready under structure '{id}'")
             }
         }
     }
@@ -300,12 +304,6 @@ impl RunwayFrame {
         self.project_geodetic(geo.lat, geo.lon)
     }
 
-    /// Linear runway MSL elevation along the strip, used only if `TerrainSampler` returns `Stale`.
-    fn fallback_msl(&self, along_m: f64) -> f64 {
-        let t = ((along_m + 0.5 * self.length_m) / self.length_m).clamp(0.0, 1.0);
-        self.start_elevation_m + (self.end_elevation_m - self.start_elevation_m) * t
-    }
-
     /// Quantifies the difference between `layout.toml`'s authored datum and this catalogue runway frame.
     pub fn compare_layout(&self, layout: &Layout) -> LayoutCatalogueDelta {
         let layout_lat = layout.datum_lat_deg * DEG;
@@ -351,6 +349,9 @@ pub struct PlacedStructure {
     pub base_height_ellipsoid_m: f64,
     /// Surface height spread (`max - min`) across the footprint, in metres.
     pub surface_spread_m: f64,
+    /// Worst [`TerrainQuality`] sampled anywhere under the footprint (`Parent < Dem < Patched`),
+    /// allowing the caller to re-place structures as finer DEM tiles stream in.
+    pub quality: TerrainQuality,
     /// Footprint extent along Model `X` (`[-footprint_x_m/2, +footprint_x_m/2]`), in metres.
     pub footprint_x_m: f64,
     /// Footprint extent along Model `Z` (`[-footprint_z_m/2, +footprint_z_m/2]`), in metres.
@@ -407,27 +408,41 @@ pub fn model_to_ecef_rotation(lat_rad: f64, lon_rad: f64, heading_rad: f64) -> D
     DMat3::from_cols(forward, up, right)
 }
 
-fn sample_surface_ellipsoid(
+fn quality_rank(q: TerrainQuality) -> u8 {
+    match q {
+        TerrainQuality::Stale => 0,
+        TerrainQuality::Parent => 1,
+        TerrainQuality::Dem => 2,
+        TerrainQuality::Patched => 3,
+    }
+}
+
+fn worse_quality(a: TerrainQuality, b: TerrainQuality) -> TerrainQuality {
+    if quality_rank(a) <= quality_rank(b) { a } else { b }
+}
+
+fn sample_footprint_point(
     surface: &dyn TerrainSampler,
-    frame: &RunwayFrame,
+    id: &str,
     lat_rad: f64,
     lon_rad: f64,
-) -> f64 {
+) -> Result<(f64, TerrainQuality), KitError> {
     let sample = surface.sample(lat_rad, lon_rad);
-    if sample.quality != TerrainQuality::Stale && sample.height_ellipsoid.is_finite() {
-        sample.height_ellipsoid
-    } else {
-        let (along_m, _) = frame.project_geodetic(lat_rad, lon_rad);
-        frame.fallback_msl(along_m) + surface.geoid(lat_rad, lon_rad)
+    if sample.quality == TerrainQuality::Stale || !sample.height_ellipsoid.is_finite() {
+        return Err(KitError::TerrainNotReady { id: id.to_owned() });
     }
+    Ok((sample.height_ellipsoid, sample.quality))
 }
 
 /// Places every structure in `layout` onto `airport`'s catalogue runway frame and `surface`.
 ///
 /// `along_m` and `cross_m` are kept in unscaled SI metres from the catalogue strip midpoint so
 /// building dimensions and apron setbacks stay metric and `RunwayFrame::project_ecef` recovers
-/// `(along_m, cross_m)` directly. `assets_root` prefixes `airports/<ICAO>/<kit_glb>` (pass
-/// `Path::new("")` for paths relative to `$VFS_ASSETS_OUT`).
+/// `(along_m, cross_m)` directly. Returns [`KitError::TerrainNotReady`] if any sample under a
+/// structure's footprint is [`TerrainQuality::Stale`] or non-finite, and records the worst
+/// [`TerrainQuality`] sampled under each footprint on [`PlacedStructure::quality`].
+/// `assets_root` prefixes `airports/<ICAO>/<kit_glb>` (pass `Path::new("")` for paths relative to
+/// `$VFS_ASSETS_OUT`).
 pub fn place_kit(
     layout: &Layout,
     airport: &Airport,
@@ -458,26 +473,29 @@ pub fn place_kit(
 
         let mut min_h = f64::INFINITY;
         let mut max_h = f64::NEG_INFINITY;
+        let mut worst_q = TerrainQuality::Patched;
         for ix in 0..=steps_x {
             let mx = -0.5 * spec.footprint_x_m + spec.footprint_x_m * (ix as f64 / steps_x as f64);
             for iz in 0..=steps_z {
                 let mz = -0.5 * spec.footprint_z_m + spec.footprint_z_m * (iz as f64 / steps_z as f64);
                 let north_m = mx * cos_h - mz * sin_h;
                 let east_m = mx * sin_h + mz * cos_h;
-                let h = sample_surface_ellipsoid(
+                let (h, q) = sample_footprint_point(
                     surface,
-                    &frame,
+                    &spec.id,
                     lat_rad + north_m / metres_lat,
                     lon_rad + east_m / metres_lon,
-                );
+                )?;
                 min_h = min_h.min(h);
                 max_h = max_h.max(h);
+                worst_q = worse_quality(worst_q, q);
             }
         }
         // Always include the exact footprint center as well.
-        let center_h = sample_surface_ellipsoid(surface, &frame, lat_rad, lon_rad);
+        let (center_h, center_q) = sample_footprint_point(surface, &spec.id, lat_rad, lon_rad)?;
         min_h = min_h.min(center_h);
         max_h = max_h.max(center_h);
+        worst_q = worse_quality(worst_q, center_q);
 
         let origin_ecef = DVec3::from_array(to_ecef(lat_rad, lon_rad, min_h));
         placed.push(PlacedStructure {
@@ -491,6 +509,7 @@ pub fn place_kit(
             heading_rad,
             base_height_ellipsoid_m: min_h,
             surface_spread_m: (max_h - min_h).max(0.0),
+            quality: worst_q,
             footprint_x_m: spec.footprint_x_m,
             footprint_z_m: spec.footprint_z_m,
             height_y_m: spec.height_y_m,
@@ -523,10 +542,9 @@ mod tests {
     use vfs_world::tiles::{TerrainTile, TileKey};
 
     use super::*;
-    use crate::geometry::{Geometry, LightKind};
 
     /// Explicit allowlist of fixture IDs permitted to stand on paved taxiways/aprons, with
-    /// engineering justification. All 8 KJAC structures stand on landside/infield ground, so this
+    /// engineering justification. All 7 KJAC structures stand on landside/infield ground, so this
     /// allowlist is empty.
     const PAVEMENT_STANDING_FIXTURES: &[(&str, &str)] = &[];
 
@@ -683,6 +701,7 @@ mod tests {
     #[test]
     fn kjac_layout_reconciles_with_catalogue_runway_and_round_trips_within_one_cm() {
         let layout = Layout::kjac().expect("parse KJAC layout.toml");
+        assert_eq!(layout.structures.len(), 7, "expected 7 KJAC kit structures (kjac_papi4 omitted)");
         let (kjac, surface) = kjac_world_surface();
         let (frame, placed) =
             place_kit(&layout, &kjac, surface.as_ref(), Path::new("")).expect("place KJAC kit");
@@ -707,9 +726,15 @@ mod tests {
             layout.runway_true_heading_deg
         );
 
-        assert_eq!(placed.len(), layout.structures.len());
+        assert_eq!(placed.len(), 7);
         for (spec, p) in layout.structures.iter().zip(&placed) {
             assert_eq!(p.kit_glb, Path::new("airports/KJAC").join(&spec.kit_glb));
+            assert!(
+                matches!(p.quality, TerrainQuality::Dem | TerrainQuality::Patched),
+                "{} unexpected quality {:?}",
+                p.id,
+                p.quality
+            );
 
             // Orthonormal right-handed Model-to-ECEF rotation on the local geodetic level at the structure.
             let gram = p.model_to_ecef.transpose() * p.model_to_ecef;
@@ -741,8 +766,8 @@ mod tests {
             let (recovered_along, recovered_cross) = frame.project_ecef(p.origin_ecef);
             let err_m = (recovered_along - spec.along_m).hypot(recovered_cross - spec.cross_m);
             println!(
-                "kit {:20} base_ellip={:8.3}m spread={:6.3}m roundtrip_err={:.3e}m",
-                p.id, p.base_height_ellipsoid_m, p.surface_spread_m, err_m
+                "kit {:20} base_ellip={:8.3}m spread={:6.3}m quality={:?} roundtrip_err={:.3e}m",
+                p.id, p.base_height_ellipsoid_m, p.surface_spread_m, p.quality, err_m
             );
             assert!(
                 err_m < 0.01,
@@ -771,6 +796,12 @@ mod tests {
 
         for p in &placed {
             assert!(p.surface_spread_m.is_finite() && p.surface_spread_m >= 0.0);
+            assert!(
+                matches!(p.quality, TerrainQuality::Dem | TerrainQuality::Patched),
+                "{}: expected Dem or Patched quality on full KJAC snapshot, got {:?}",
+                p.id,
+                p.quality
+            );
             let actual_alt = from_ecef(p.origin_ecef.to_array()).altitude;
             assert!(
                 (actual_alt - p.base_height_ellipsoid_m).abs() < 1e-6,
@@ -835,6 +866,7 @@ mod tests {
         let tilted = TiltedNorth { lat0: kjac.lat };
         let (_, tilted_placed) = place_kit(&layout, &kjac, &tilted, Path::new("")).expect("tilted place");
         for p in &tilted_placed {
+            assert_eq!(p.quality, TerrainQuality::Dem);
             for (clat, clon) in p.footprint_corners_geodetic() {
                 let ch = tilted.sample(clat, clon).height_ellipsoid;
                 assert!(
@@ -846,6 +878,96 @@ mod tests {
                 );
             }
             assert!(p.surface_spread_m > 0.0, "{}: expected positive spread on tilted plane", p.id);
+        }
+    }
+
+    #[test]
+    fn stale_terrain_returns_not_ready_without_fallback_and_parent_quality_is_reported() {
+        let layout = Layout::kjac().expect("parse KJAC layout.toml");
+        let (kjac, surface) = kjac_world_surface();
+        let (_, baseline) = place_kit(&layout, &kjac, surface.as_ref(), Path::new("")).expect("baseline");
+        let target = baseline.iter().find(|p| p.id == "kjac_tower_arff").expect("tower arff");
+        let target_corner = target.footprint_corners_geodetic()[0];
+
+        #[derive(Debug)]
+        struct SelectiveQualitySampler<'a> {
+            inner: &'a dyn TerrainSampler,
+            target_lat: f64,
+            target_lon: f64,
+            override_quality: TerrainQuality,
+            override_height: Option<f64>,
+        }
+        impl TerrainSampler for SelectiveQualitySampler<'_> {
+            fn sample(&self, lat: f64, lon: f64) -> TerrainSample {
+                let mut s = self.inner.sample(lat, lon);
+                if (lat - self.target_lat).hypot(lon - self.target_lon) < 1e-8 {
+                    s.quality = self.override_quality;
+                    if let Some(h) = self.override_height {
+                        s.height_ellipsoid = h;
+                    }
+                }
+                s
+            }
+            fn geoid(&self, lat: f64, lon: f64) -> f64 {
+                self.inner.geoid(lat, lon)
+            }
+            fn ready(&self, lat: f64, lon: f64) -> bool {
+                self.inner.ready(lat, lon)
+            }
+        }
+
+        // 1. A single Stale sample under one footprint corner fails closed with KitError::TerrainNotReady.
+        let stale_sampler = SelectiveQualitySampler {
+            inner: surface.as_ref(),
+            target_lat: target_corner.0,
+            target_lon: target_corner.1,
+            override_quality: TerrainQuality::Stale,
+            override_height: None,
+        };
+        let err = place_kit(&layout, &kjac, &stale_sampler, Path::new(""))
+            .expect_err("Stale sample under footprint must fail with TerrainNotReady");
+        assert!(
+            matches!(&err, KitError::TerrainNotReady { id } if id == "kjac_tower_arff"),
+            "expected TerrainNotReady for kjac_tower_arff, got {err:?}"
+        );
+
+        // 2. A non-finite height sample also fails closed with KitError::TerrainNotReady.
+        let nan_sampler = SelectiveQualitySampler {
+            inner: surface.as_ref(),
+            target_lat: target_corner.0,
+            target_lon: target_corner.1,
+            override_quality: TerrainQuality::Dem,
+            override_height: Some(f64::NAN),
+        };
+        let nan_err = place_kit(&layout, &kjac, &nan_sampler, Path::new(""))
+            .expect_err("NaN sample under footprint must fail with TerrainNotReady");
+        assert!(
+            matches!(&nan_err, KitError::TerrainNotReady { id } if id == "kjac_tower_arff"),
+            "expected TerrainNotReady for kjac_tower_arff on NaN height, got {nan_err:?}"
+        );
+
+        // 3. A Parent sample under one footprint corner is reported as TerrainQuality::Parent on that
+        //    structure (worst quality across the footprint) so the app knows to re-place once z14 arrives.
+        let parent_sampler = SelectiveQualitySampler {
+            inner: surface.as_ref(),
+            target_lat: target_corner.0,
+            target_lon: target_corner.1,
+            override_quality: TerrainQuality::Parent,
+            override_height: None,
+        };
+        let (_, placed_with_parent) =
+            place_kit(&layout, &kjac, &parent_sampler, Path::new("")).expect("Parent sample succeeds");
+        for p in &placed_with_parent {
+            if p.id == "kjac_tower_arff" {
+                assert_eq!(p.quality, TerrainQuality::Parent);
+            } else {
+                assert!(
+                    matches!(p.quality, TerrainQuality::Dem | TerrainQuality::Patched),
+                    "{}: expected Dem/Patched, got {:?}",
+                    p.id,
+                    p.quality
+                );
+            }
         }
     }
 
@@ -976,34 +1098,35 @@ mod tests {
     }
 
     #[test]
-    fn papi_side_convention_puts_kit_west_right_and_procedural_east_left_for_rwy_19() {
+    fn runway_frame_cross_sign_matches_near_and_far_across_convention_and_omits_kit_papi() {
         let layout = Layout::kjac().expect("parse KJAC layout.toml");
         let (kjac, surface) = kjac_world_surface();
         let (frame, placed) = place_kit(&layout, &kjac, surface.as_ref(), Path::new("")).expect("place kit");
 
-        let kit_papi = placed.iter().find(|p| p.id == "kjac_papi4").expect("kjac_papi4");
-        let (kit_along, kit_cross) = frame.project_ecef(kit_papi.origin_ecef);
-        // In the RWY 01 -> 19 frame, +cross is East-Southeast (right of RWY 01) and -cross is
-        // West-Northwest (left of RWY 01, i.e. RIGHT side when landing southbound on RWY 19).
-        assert!((kit_along - 662.5).abs() < 0.01);
-        assert!((kit_cross - (-38.0)).abs() < 0.01);
+        // `kjac_papi4` is omitted from `layout.toml` so `place_kit` never emits a duplicate PAPI rack.
+        assert_eq!(placed.len(), 7);
+        assert!(placed.iter().all(|p| p.id != "kjac_papi4"), "kjac_papi4 must not be placed by kit");
 
-        // `Geometry::build(..., Some("19"), ...)` uses `far.place(displaced + 300.0, across, 0.8)`
-        // with `across = -(width/2 + 15 + 9*i) < 0`. Because `far.dir` points 19 -> 01 (SSW),
-        // `far.right` points West-Northwest (-cross), so negative `across` lands at +cross
-        // (East-Southeast = LEFT side when landing southbound on RWY 19).
-        let rwy19_geom = Geometry::build(&kjac, Some("19"), surface.as_ref());
-        let proc_papi: Vec<(f64, f64)> = rwy19_geom
-            .lights
-            .iter()
-            .filter(|l| matches!(l.kind, LightKind::Papi(_)))
-            .map(|l| frame.project_ecef(l.ecef))
-            .collect();
-        assert_eq!(proc_papi.len(), 4);
-        for &(along, cross) in &proc_papi {
-            assert!(along > 660.0 && along < 663.0, "procedural RWY 19 PAPI along={along}");
-            assert!(cross > 37.0 && cross < 66.0, "procedural RWY 19 PAPI cross={cross} (East/left of 19)");
-        }
+        // Verify the `+Z` (`+cross_m`) side convention between the RWY 01 -> 19 frame and RWY 19 -> 01 frame:
+        // - In the RWY 01 -> 19 frame (`frame`), `+cross_m > 0` is East-Southeast (right of RWY 01, left of RWY 19).
+        // - In the opposite RWY 19 -> 01 frame (`rwy19_frame`), `+cross_m > 0` is West-Northwest (right of RWY 19,
+        //   which maps to `-cross_m < 0` in `frame`).
+        let rwy19_frame = RunwayFrame::from_catalogue(&kjac, "19", "01").expect("RWY 19 -> 01 frame");
+        let (east_lat, east_lon) = frame.geodetic_at(300.0, 40.0);
+        let (rwy19_along_east, rwy19_cross_east) = rwy19_frame.project_geodetic(east_lat, east_lon);
+        assert!((rwy19_along_east - (-300.0)).abs() < 0.01);
+        assert!(
+            (rwy19_cross_east - (-40.0)).abs() < 0.01,
+            "+40 m right of RWY 01 (East) must be -40 m (left) of RWY 19, got {rwy19_cross_east:.4}"
+        );
+
+        let (west_lat, west_lon) = rwy19_frame.geodetic_at(-662.5, 38.0);
+        let (rwy01_along_west, rwy01_cross_west) = frame.project_geodetic(west_lat, west_lon);
+        assert!((rwy01_along_west - 662.5).abs() < 0.01);
+        assert!(
+            (rwy01_cross_west - (-38.0)).abs() < 0.01,
+            "+38 m right of RWY 19 (West) must be -38 m in the RWY 01 -> 19 frame, got {rwy01_cross_west:.4}"
+        );
     }
 
     #[test]

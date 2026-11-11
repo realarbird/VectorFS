@@ -12,7 +12,8 @@ Text-only procedural 3D source scripts for VectorFS aircraft, cockpits, and airp
 - `aircraft/trainer180/build_exterior.py` — Procedural Trainer 180 exterior model generator (`LOD0`, `LOD1`, `LOD2`).
 - `aircraft/trainer180/cockpit.md` & `aircraft/trainer180/interaction_map.toml` — Fuel-injected Trainer 180 3D cockpit control inventory and node-keyed TOML contract (97 interactive nodes).
 - `aircraft/trainer180/build_cockpit.py` & `aircraft/trainer180/cockpit_placards.py` — Procedural Trainer 180 3D cockpit generator with live `cockpit-atlas-2048.png` gauge/display UV mapping, silkscreen placards (`cockpit_placards.png`), coated glass lenses, and floodlighting.
-- `airports/KJAC/layout.toml` & `airports/KJAC/build_kjac.py` — Reference Airport (`KJAC` Jackson Hole Airport, WY) pavement/building layout contract and headless Blender builder exporting 8 modular kit `.glb` assets (`kit/kjac_*.glb`) plus the assembled `kjac_scene.glb`.
+- `airports/KJAC/layout.toml` & `airports/KJAC/build_kjac.py` — Reference Airport (`KJAC` Jackson Hole Airport, WY) building layout contract and headless Blender builder exporting the standalone modular kit `.glb` assets (`kit/kjac_*.glb`) plus a flat-plane preview assembly `kjac_scene.glb`.
+  - **Native runtime vs preview scene:** The native app loads only the standalone `kit/kjac_*.glb` models and places the 7 structures in `layout.toml` (`kjac_papi4` is omitted because `vfs-airport::geometry` renders the procedural PAPI) onto live `vfs-world` terrain and authoritative OSM `pavement.json` via `vfs-airport::kit`. `kjac_scene.glb` and `[[pavement_patches]]` are preview-only artifacts that the native app does not load; any pre-existing `kjac_scene.glb` baked before the `layout.toml` OSM pavement/hold-line reconciliation is stale until rebuilt with Blender (`build_kjac.py`), and `validate-glb.mjs --airport --layout` will flag a stale `kjac_scene.glb`.
 
 ## Quick Start
 

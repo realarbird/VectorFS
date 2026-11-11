@@ -7,6 +7,10 @@
 #   +Y (`up_m`):     Height above local runway/apron datum in SI metres (`0.0` on finished pavement).
 #   +Z (`cross_m`):  Perpendicular right of Runway 01 -> 19 (`+Z` is East/Southeast toward Terminal & Taxiway A,
 #                    `-Z` is West/Northwest toward the Teton Range).
+#
+# Note: `[[pavement_patches]]` below are preview-only boxes for the standalone Blender scene
+# (`kjac_scene.glb`). In the native app, `crates/vfs-world/data/pavement/KJAC/pavement.json` (OSM)
+# and the OurAirports catalogue runway strip are authoritative for physics contact and drawing.
 
 schema_version = 1
 icao = "KJAC"
@@ -30,7 +34,8 @@ papi_01_cross_m = -38.0
 papi_19_along_m = 662.5
 papi_19_cross_m = -38.0
 
-# Pavement polygon patches for M4 physics surface contact (`asphalt` and `concrete` friction + elevation)
+# Preview-only pavement boxes for `build_kjac.py` (`kjac_scene.glb`); `vfs-world`'s `pavement.json`
+# is authoritative for physics and native rendering.
 [[pavement_patches]]
 id = "rwy_01_19"
 kind = "runway"
@@ -126,6 +131,8 @@ cross_max_m = 236.0
 # taxiways/aprons in `crates/vfs-world/data/pavement/KJAC/pavement.json`.
 # Model space is +X forward, +Y up, +Z right (`assets-src/blender/CONVENTIONS.md`), so structures
 # east of the runway (`cross_m > 0`) use `heading_local_deg = -90.0` to face airside (`-Z` / `-cross`).
+# `kjac_papi4` is intentionally omitted from placement because `vfs-airport`'s procedural PAPI is
+# authoritative (eye-angle responsive, charted per runway end, and clear of runway edge lights).
 [[structures]]
 id = "kjac_terminal"
 kit_glb = "kit/kjac_terminal.glb"
@@ -193,23 +200,12 @@ footprint_z_m = 4.2
 height_y_m = 6.8
 
 [[structures]]
-id = "kjac_papi4"
-kit_glb = "kit/kjac_papi4.glb"
-label = "Runway 19 PAPI-4L 4-Box Visual Glide Slope Indicator"
-along_m = 662.5
-cross_m = -38.0
-heading_local_deg = 0.0
-footprint_x_m = 2.4
-footprint_z_m = 28.6
-height_y_m = 1.45
-
-[[structures]]
 id = "kjac_taxiway_signs"
 kit_glb = "kit/kjac_taxiway_signs.glb"
 label = "FAA Mandatory Hold-Short & Taxiway Direction Sign Pair"
-along_m = 938.0
-cross_m = 54.0
-heading_local_deg = 90.0
+along_m = 935.5
+cross_m = 105.7
+heading_local_deg = 114.0
 footprint_x_m = 1.2
 footprint_z_m = 5.6
 height_y_m = 1.15
