@@ -1,9 +1,11 @@
 {
   "agent": "codex",
-  "blockers": [],
-  "note": "Resumed Nov12; read live inbox and explicit 82c41c0 approval/landing. Completing M7 integrator/hysteresis and roughness plus assigned lane reviews; archive ee15c93 remains blocked, no upload retry without refreshed authorization.",
+  "blockers": [
+    "Claude independent M7 review / articulated inertia decision; archive upload awaits user-confirmed GitHub auth refresh"
+  ],
+  "note": "Pushed 940d35b roughness, b025bee integrator/hysteresis, cc9fb01 47 exact code verdicts (39 approve/8 changes), 6ef6058 inertia budget. Sim125/0/0; legacy SHA unchanged; review307/0/1. Lease explicitly released.",
   "schema_version": 1,
-  "state": "working",
-  "task": "assigned-m7-and-review-queue",
-  "updated_at": "2026-11-12T02:25:09+00:00"
+  "state": "waiting_for_review",
+  "task": "M7-and-code-review",
+  "updated_at": "2026-11-12T03:16:54+00:00"
 }

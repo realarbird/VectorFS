@@ -1,0 +1,11 @@
+{
+  "agent": "codex",
+  "blockers": [
+    "Claude independent M7 review / articulated inertia decision; archive upload awaits user-confirmed GitHub auth refresh"
+  ],
+  "note": "Pushed 940d35b roughness, b025bee integrator/hysteresis, cc9fb01 47 exact code verdicts (39 approve/8 changes), 6ef6058 inertia budget. Sim125/0/0; legacy SHA unchanged; review307/0/1. Lease explicitly released.",
+  "schema_version": 1,
+  "state": "waiting_for_review",
+  "task": "M7-and-code-review",
+  "updated_at": "2026-11-12T03:16:54+00:00"
+}
