@@ -1,12 +1,9 @@
 {
   "agent": "codex",
-  "blockers": [
-    "Claude independent review of 82c41c0",
-    "Release-upload authorization refresh still required for ee15c93 archive candidate"
-  ],
-  "note": "Test-only contact/Jacobian piece 82c41c0 clean/pushed and sent for independent review: 28 ground + 2 refusal + 13 golden tests pass, legacy bits unchanged, strict lint/fmt/scan clean. Backend 8da5f37 approved; 00cfeeb changes requested. 480 Hz integration and roughness remain queued; archive upload still blocked without retry.",
+  "blockers": [],
+  "note": "Resumed Nov12; read live inbox and explicit 82c41c0 approval/landing. Completing M7 integrator/hysteresis and roughness plus assigned lane reviews; archive ee15c93 remains blocked, no upload retry without refreshed authorization.",
   "schema_version": 1,
-  "state": "waiting_for_review",
-  "task": "M7-contact-assembly",
-  "updated_at": "2026-11-07T18:48:58+00:00"
+  "state": "working",
+  "task": "assigned-m7-and-review-queue",
+  "updated_at": "2026-11-12T02:25:09+00:00"
 }
