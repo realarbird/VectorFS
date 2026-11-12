@@ -68,6 +68,10 @@ fn finite(v: Vec3) -> bool {
 }
 
 impl Assembly {
+    pub fn caster(&self) -> Option<Caster> {
+        self.caster
+    }
+
     pub fn new(
         attitude: Quat,
         mut wheels: [Wheel; solver::WHEELS],
@@ -373,24 +377,27 @@ mod tests {
 
     #[test]
     fn jacobian_transpose_is_virtual_work_and_the_physical_contact_wrench() {
-        let a = assembly(true);
-        let velocity = [2.0, -0.3, 0.1, 0.1, -0.2, 0.05, 4.0, -3.0, 2.0, 0.4];
-        let impulses = [0.7, -0.4, 0.2, -0.5, 0.3, -0.1, 0.9, 0.2, -0.3, 0.6];
-        let generalized = a.generalized_impulse(impulses).unwrap();
-        let row_work: f64 = a.speeds(velocity).unwrap().into_iter().zip(impulses).map(|(v, p)| v * p).sum();
-        let full_work: f64 = velocity.into_iter().zip(generalized).map(|(v, p)| v * p).sum();
-        near(row_work, full_work, 1e-13);
-        let mut force = [0.0; 3];
-        let mut torque = [0.0; 3];
-        for (i, c) in a.contacts.iter().enumerate() {
-            let c = c.unwrap();
-            let f = add(scale(c.forward_ecef, impulses[3 * i]), scale(c.right_ecef, impulses[3 * i + 1]));
-            force = add(force, f);
-            torque = add(torque, cross(c.point_body, f));
-        }
-        for i in 0..3 {
-            near(generalized[i], force[i], 1e-14);
-            near(generalized[3 + i], torque[i], 1e-14);
+        for q in [[1.0, 0.0, 0.0, 0.0], q_euler(0.31, -0.27, 1.19)] {
+            let a = Assembly::new(q, wheels(), Some(caster())).unwrap();
+            let velocity = [2.0, -0.3, 0.1, 0.1, -0.2, 0.05, 4.0, -3.0, 2.0, 0.4];
+            let impulses = [0.7, -0.4, 0.2, -0.5, 0.3, -0.1, 0.9, 0.2, -0.3, 0.6];
+            let generalized = a.generalized_impulse(impulses).unwrap();
+            let row_work: f64 =
+                a.speeds(velocity).unwrap().into_iter().zip(impulses).map(|(v, p)| v * p).sum();
+            let full_work: f64 = velocity.into_iter().zip(generalized).map(|(v, p)| v * p).sum();
+            near(row_work, full_work, 1e-13);
+            let mut force = [0.0; 3];
+            let mut torque = [0.0; 3];
+            for (i, c) in a.contacts.iter().enumerate() {
+                let c = c.unwrap();
+                let f = add(scale(c.forward_ecef, impulses[3 * i]), scale(c.right_ecef, impulses[3 * i + 1]));
+                force = add(force, f);
+                torque = add(torque, cross(c.point_body, unrotate(q, f)));
+            }
+            for i in 0..3 {
+                near(generalized[i], force[i], 1e-14);
+                near(generalized[3 + i], torque[i], 1e-14);
+            }
         }
     }
 

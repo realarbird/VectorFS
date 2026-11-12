@@ -1,0 +1,96 @@
+   Compiling vfs-sim v0.2.0 (/workspace/VectorFS/crates/vfs-sim)
+    Finished `test` profile [optimized + debuginfo] target(s) in 1.58s
+     Running unittests src/lib.rs (.cache/runtime/target/codex/debug/deps/vfs_sim-d913ad5251178304)
+
+running 39 tests
+test ground::assembly::tests::a_trailing_caster_has_the_aligning_reaction_and_scaled_stop ... ok
+test ground::assembly::tests::absent_surface_needs_no_tangent_frame_and_cannot_supply_a_tyre_impulse ... ok
+test ground::assembly::tests::airborne_braking_and_caster_stops_keep_the_opposite_body_reaction ... ok
+test ground::assembly::tests::assembled_three_wheel_solve_preserves_full_energy_accounting ... ok
+test ground::assembly::tests::caster_binding_and_rows_follow_the_supplied_wheel_order ... ok
+test ground::assembly::tests::every_row_matches_finite_motion_of_the_marked_tread_point ... ok
+test ground::assembly::tests::forward_rolling_and_brake_signs_match_contact_speed_units ... ok
+test ground::assembly::tests::jacobian_transpose_is_virtual_work_and_the_physical_contact_wrench ... ok
+test ground::assembly::tests::malformed_geometry_and_uninstalled_coordinates_fail_closed ... ok
+test ground::assembly::tests::tilted_tread_uses_one_circular_geometry_and_tangent_frame ... ok
+test ground::integrate::tests::a_caster_stop_constrains_trapezoidal_angle_and_keeps_the_body_reaction ... ok
+test ground::integrate::tests::airborne_braking_remains_active_but_contact_mode_memory_clears ... ok
+test ground::integrate::tests::constant_airborne_rates_advance_all_poses_by_one_tick ... ok
+test ground::integrate::tests::loss_and_release_clear_modes_and_fast_lateral_slip_cannot_recapture ... ok
+test ground::integrate::tests::overload_slips_without_freezing_and_static_recapture_needs_low_old_speed ... ok
+test ground::integrate::tests::rejection_of_a_late_substep_advances_nothing_and_retry_is_identical ... ok
+test ground::mass::tests::impulse_work_equals_the_full_body_plus_rotor_kinetic_energy_change ... ok
+test ground::mass::tests::internal_wheel_and_caster_impulses_preserve_total_body_angular_momentum ... ok
+test ground::mass::tests::invalid_mass_axes_and_uninstalled_caster_coordinates_are_rejected ... ok
+test ground::mass::tests::the_contact_operator_is_exactly_symmetric_and_keeps_rotor_body_coupling ... ok
+test ground::mass::tests::the_schur_inverse_reconstructs_every_generalized_impulse ... ok
+test ground::material::tests::cross_material_overrides_do_not_inherit_or_scale_the_other_surfaces_friction ... ok
+test ground::material::tests::explicit_concrete_and_dirt_carry_their_own_identity_and_override_once ... ok
+test ground::material::tests::explicit_materials_inherit_friction_only_from_the_same_canonical_class ... ok
+test ground::material::tests::inference_keeps_the_canonical_coefficient_instead_of_multiplying_it_twice ... ok
+test ground::material::tests::missing_identities_and_ambiguous_profiles_fail_closed ... ok
+test ground::integrate::tests::feasible_rest_uses_solved_velocities_for_pose_and_keeps_the_static_branch ... ok
+test ground::roughness::tests::a_taxi_trace_is_positional_seeded_and_does_not_repeat_at_the_old_period ... ok
+test ground::roughness::tests::the_material_gradient_is_the_derivative_of_the_same_height ... ok
+test ground::roughness::tests::unsupported_coordinates_and_spectra_fail_closed ... ok
+test ground::solver::tests::a_caster_stop_only_opposes_outward_motion_and_accounts_for_its_work ... ok
+test ground::solver::tests::an_unconverged_system_returns_a_failed_solve_after_the_frozen_budget ... ok
+test ground::solver::tests::contacts_share_body_momentum_without_adding_wheel_or_brake_capacity ... ok
+test ground::solver::tests::malformed_systems_fail_closed ... ok
+test ground::solver::tests::released_brakes_and_airborne_tyres_supply_no_uncommanded_impulse ... ok
+test ground::solver::tests::saturation_allows_sliding_but_never_exceeds_the_shared_friction_circle ... ok
+test ground::solver::tests::the_active_set_minimum_beats_an_independent_dense_feasible_grid ... ok
+test ground::solver::tests::the_coupled_brake_block_holds_the_feasible_full_power_example ... ok
+roughness: achieved unit RMS=1.0000065187336362, mean=-0.00003387565399311181, sampled height=2.77187326435075, grade=8.14471282512979, bounds=(2.8550356706698903, 8.408947563865517)
+test ground::roughness::tests::achieved_rms_and_continuous_caps_cover_every_approved_material ... ok
+
+test result: ok. 39 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/acceptance.rs (.cache/runtime/target/codex/debug/deps/acceptance-b0333808f9fb68d6)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+     Running tests/flight_model_contract.rs (.cache/runtime/target/codex/debug/deps/flight_model_contract-e3296a2d895ad69b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/golden.rs (.cache/runtime/target/codex/debug/deps/golden-6d5a08b13a6bb85e)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 0.00s
+
+     Running tests/lifecycle.rs (.cache/runtime/target/codex/debug/deps/lifecycle-3a66d0154e1ed620)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+     Running tests/systems_contract.rs (.cache/runtime/target/codex/debug/deps/systems_contract-f3ffeea5144ffb06)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/systems_stage_a.rs (.cache/runtime/target/codex/debug/deps/systems_stage_a-2b20e83d3cbc83ac)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 20 filtered out; finished in 0.00s
+
+     Running tests/systems_stage_b.rs (.cache/runtime/target/codex/debug/deps/systems_stage_b-3229974436213105)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 0.00s
+
+     Running tests/systems_stage_c.rs (.cache/runtime/target/codex/debug/deps/systems_stage_c-19198e60c3c00206)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
