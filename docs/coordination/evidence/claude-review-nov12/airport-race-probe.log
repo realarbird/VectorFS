@@ -1,0 +1,48 @@
+   Compiling syn v3.0.9
+   Compiling spirv v0.4.0+sdk-1.4.341.0
+   Compiling serde_core v1.0.229
+   Compiling smallvec v1.16.4
+   Compiling parking_lot_core v0.9.12
+   Compiling parking_lot v0.12.5
+   Compiling ordered-float v5.5.1
+   Compiling png v0.18.1
+   Compiling serde_json v1.0.154
+   Compiling chrono v0.4.45
+   Compiling thiserror-impl v2.0.21
+   Compiling bytemuck_derive v1.12.1
+   Compiling serde_derive v1.0.229
+   Compiling bytemuck v1.25.2
+   Compiling glam v0.34.2
+   Compiling thiserror v2.0.21
+   Compiling naga-types v30.0.1
+   Compiling naga v30.0.1
+   Compiling wgpu-types v30.0.1
+   Compiling gpu-allocator v0.28.0
+   Compiling serde v1.0.229
+   Compiling vfs-core v0.2.0 (/workspace/VectorFS-review/crates/vfs-core)
+   Compiling vfs-world v0.2.0 (/workspace/VectorFS-review/crates/vfs-world)
+   Compiling wgpu-naga-bridge v30.0.1
+   Compiling wgpu-hal v30.0.1
+   Compiling wgpu-core-deps-windows-linux-android v30.0.1
+   Compiling wgpu-core v30.0.1
+   Compiling wgpu v30.0.1
+   Compiling vfs-render v0.2.0 (/workspace/VectorFS-review/crates/vfs-render)
+   Compiling vfs-airport v0.2.0 (/workspace/VectorFS-review/crates/vfs-airport)
+    Finished `test` profile [optimized] target(s) in 1m 37s
+     Running unittests src/lib.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/vfs_airport-d26c9f879ebf118f)
+
+running 1 test
+
+thread 'codex_plan_probe::same_airport_fast_path_keeps_plan_consistent_during_another_set' (10776) panicked at crates/vfs-airport/src/lib.rs:594:9:
+KJAC retained KBOS's empty taxiway plan
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test codex_plan_probe::same_airport_fast_path_keeps_plan_consistent_during_another_set ... FAILED
+
+failures:
+
+failures:
+    codex_plan_probe::same_airport_fast_path_keeps_plan_consistent_during_another_set
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 24 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p vfs-airport --lib`

@@ -1,0 +1,2 @@
+No /dev/kvm: this machine cannot run the Windows VM at a usable speed.
+In a codespace, its host does not offer nested virtualization; delete it.

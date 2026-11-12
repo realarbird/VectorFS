@@ -1,0 +1,13 @@
+diff --git a/crates/vfs-airport/src/lib.rs b/crates/vfs-airport/src/lib.rs
+index 3af98bd..23f8a15 100644
+--- a/crates/vfs-airport/src/lib.rs
++++ b/crates/vfs-airport/src/lib.rs
+@@ -56,7 +56,7 @@ pub const ASPHALT_PULL: f32 = 3.0;
+ /// the runway, lie on its asphalt.
+ pub fn pull(kind: LightKind) -> f32 {
+     match kind {
+-        LightKind::Centreline | LightKind::Threshold | LightKind::End => ASPHALT_PULL,
++        LightKind::Centreline | LightKind::Threshold | LightKind::End => 0.0,
+         _ => 0.0,
+     }
+ }

@@ -1,0 +1,15 @@
+diff --git a/crates/vfs-airport/tests/fog.rs b/crates/vfs-airport/tests/fog.rs
+index 01f9efe..71e95d8 100644
+--- a/crates/vfs-airport/tests/fog.rs
++++ b/crates/vfs-airport/tests/fog.rs
+@@ -72,8 +72,8 @@ fn lit_on_final(visibility: f32) -> Option<usize> {
+         exposure: Exposure::Manual(0.18 * 8192.0),
+         dt: 1.0 / 60.0,
+     };
+-    capture.frame(&inputs).ok()?;
+-    let last = capture.frame(&inputs).ok()?;
++    Err::<Vec<u8>, std::io::Error>(std::io::Error::other("codex injected frame readback failure")).ok()?;
++    let last = Err::<Vec<u8>, std::io::Error>(std::io::Error::other("codex injected frame readback failure")).ok()?;
+     Some(last.as_chunks::<4>().0.iter().filter(|p| p[..3].iter().any(|&c| c > 60)).count())
+ }
+ 
