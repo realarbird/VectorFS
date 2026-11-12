@@ -1,10 +1,10 @@
 {
   "agent": "codex",
-  "expires_at": "2026-11-12T05:33:55+00:00",
+  "expires_at": "2026-11-12T03:13:59+00:00",
   "reason": "Independent exact-source graphics review tests on 4976ed3 (lavapipe)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "5360447ec48b44c5b3ed254046058cd9",
-  "updated_at": "2026-11-12T02:33:55+00:00"
+  "updated_at": "2026-11-12T03:13:59+00:00"
 }
