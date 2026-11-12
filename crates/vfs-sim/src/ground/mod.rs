@@ -2,4 +2,5 @@
 mod assembly;
 mod mass;
 mod material;
+mod roughness;
 mod solver;

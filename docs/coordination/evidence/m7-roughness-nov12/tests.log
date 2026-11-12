@@ -1,0 +1,61 @@
+   Compiling vfs-sim v0.2.0 (/workspace/VectorFS/crates/vfs-sim)
+    Finished `test` profile [optimized + debuginfo] target(s) in 3.46s
+     Running unittests src/lib.rs (.cache/runtime/target/codex/debug/deps/vfs_sim-d913ad5251178304)
+
+running 4 tests
+test ground::roughness::tests::a_taxi_trace_is_positional_seeded_and_does_not_repeat_at_the_old_period ... ok
+test ground::roughness::tests::the_material_gradient_is_the_derivative_of_the_same_height ... ok
+test ground::roughness::tests::unsupported_coordinates_and_spectra_fail_closed ... ok
+roughness: achieved unit RMS=1.0000065187336362, mean=-0.00003387565399311181, sampled height=2.77187326435075, grade=8.14471282512979, bounds=(2.8550356706698903, 8.408947563865517)
+test ground::roughness::tests::achieved_rms_and_continuous_caps_cover_every_approved_material ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 28 filtered out; finished in 0.68s
+
+     Running tests/acceptance.rs (.cache/runtime/target/codex/debug/deps/acceptance-b0333808f9fb68d6)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+     Running tests/flight_model_contract.rs (.cache/runtime/target/codex/debug/deps/flight_model_contract-e3296a2d895ad69b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/golden.rs (.cache/runtime/target/codex/debug/deps/golden-6d5a08b13a6bb85e)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 0.00s
+
+     Running tests/lifecycle.rs (.cache/runtime/target/codex/debug/deps/lifecycle-3a66d0154e1ed620)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+     Running tests/systems_contract.rs (.cache/runtime/target/codex/debug/deps/systems_contract-f3ffeea5144ffb06)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/systems_stage_a.rs (.cache/runtime/target/codex/debug/deps/systems_stage_a-2b20e83d3cbc83ac)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 20 filtered out; finished in 0.00s
+
+     Running tests/systems_stage_b.rs (.cache/runtime/target/codex/debug/deps/systems_stage_b-3229974436213105)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 0.00s
+
+     Running tests/systems_stage_c.rs (.cache/runtime/target/codex/debug/deps/systems_stage_c-19198e60c3c00206)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
