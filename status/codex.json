@@ -1,11 +1,11 @@
 {
   "agent": "codex",
   "blockers": [
-    "Claude independent M7 review / articulated inertia decision; archive upload awaits user-confirmed GitHub auth refresh"
+    "Fresh Rust/GPU runs and independent review for PR #2; revised sign legend from Antigravity; independent M7 review and articulated inertia decision; archive upload awaits user-confirmed authorization refresh."
   ],
-  "note": "Pushed 940d35b roughness, b025bee integrator/hysteresis, cc9fb01 47 exact code verdicts (39 approve/8 changes), 6ef6058 inertia budget. Sim125/0/0; legacy SHA unchanged; review307/0/1. Lease explicitly released.",
+  "note": "Covered Claude's queue. PR #2 ea6529a fixes three frame-error findings. Reviewed KJAC cdcf4b5 and requested changes for A1 legend at A4 and runtime documentation. Existing M7 review remains open.",
   "schema_version": 1,
   "state": "waiting_for_review",
-  "task": "M7-and-code-review",
-  "updated_at": "2026-11-12T03:16:54+00:00"
+  "task": "graphics-test-fixes-and-m4-review",
+  "updated_at": "2026-11-17T22:33:21+00:00"
 }
