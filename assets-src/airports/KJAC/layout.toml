@@ -202,7 +202,7 @@ height_y_m = 6.8
 [[structures]]
 id = "kjac_taxiway_signs"
 kit_glb = "kit/kjac_taxiway_signs.glb"
-label = "FAA Mandatory Hold-Short & Taxiway Direction Sign Pair"
+label = "FAA Mandatory Hold-Short (19-01) & Taxiway Location (A4) Sign Pair"
 along_m = 935.5
 cross_m = 105.7
 heading_local_deg = 114.0
