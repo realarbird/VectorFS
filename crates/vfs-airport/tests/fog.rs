@@ -72,8 +72,8 @@ fn lit_on_final(visibility: f32) -> Option<usize> {
         exposure: Exposure::Manual(0.18 * 8192.0),
         dt: 1.0 / 60.0,
     };
-    capture.frame(&inputs).ok()?;
-    let last = capture.frame(&inputs).ok()?;
+    capture.frame(&inputs).expect("capture fog warm-up frame");
+    let last = capture.frame(&inputs).expect("capture fog measurement frame");
     Some(last.as_chunks::<4>().0.iter().filter(|p| p[..3].iter().any(|&c| c > 60)).count())
 }
 

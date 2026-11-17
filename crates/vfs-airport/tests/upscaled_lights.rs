@@ -76,9 +76,9 @@ fn night_final(scale: f32) -> Option<(usize, f64)> {
     };
     let mut frames = Vec::new();
     for _ in 0..32 {
-        frames.push(capture.frame(&inputs).ok()?);
+        frames.push(capture.frame(&inputs).expect("capture night approach frame"));
     }
-    let last = frames.last()?;
+    let last = frames.last().expect("night approach needs at least one frame");
     let lit = last.as_chunks::<4>().0.iter().filter(|p| p[..3].iter().any(|&c| c > 60)).count();
     let tail = &frames[24..];
     let change: f64 = tail
