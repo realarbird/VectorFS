@@ -53,7 +53,7 @@ sha2 = "=0.10.9"
 thiserror = "2"
 toml = "0.9"
 # Without gzip: transparent decoding strips Content-Length, which the vector client charges by.
-ureq = { version = "=3.4.2", default-features = false, features = ["rustls"] }
+ureq = { version = "=3.4.2", default-features = false, features = ["rustls", "platform-verifier"] }
 wgpu = "30.0.1"
 winit = "0.30.13"
 zune-jpeg = "0.5.15"
