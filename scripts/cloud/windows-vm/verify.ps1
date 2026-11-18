@@ -3,7 +3,7 @@
 param([Parameter(Mandatory)] [string] $Source)
 $ErrorActionPreference = 'Stop'
 $env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
-$env:CARGO_TARGET_DIR = 'C:\vfs\target'
+$env:CARGO_TARGET_DIR = Join-Path 'C:\vfs\target' (Split-Path -Leaf $Source)
 $env:CARGO_BUILD_JOBS = '4'
 # Disk in the VM is the limit: no incremental cache. Test behaviour does not depend on it.
 $env:CARGO_INCREMENTAL = '0'

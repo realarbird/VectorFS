@@ -74,6 +74,7 @@ from it yet. The first run is what tests it; report what fails.
   ignores. dockur copies `oem/` into the VM and runs `install.bat` at the end of the install. It
   turns on Windows' OpenSSH server for that key, with PowerShell as its shell
   (`C:\OEM\enable-ssh.log` in the VM).
-- `provision.ps1` and `verify.ps1` run in the VM over SSH. The build uses `C:\vfs\target`, four
-  jobs, and no incremental cache, to save the VM's disk.
+- `provision.ps1` and `verify.ps1` run in the VM over SSH. Each archived commit builds in `C:\vfs\target\<commit SHA>` with four
+  jobs and incremental compilation disabled. To reclaim disk after verification, remove that
+  commit's target directory inside the VM.
 - No GitHub credential enters the VM: the source arrives as a tar archive over SSH.
