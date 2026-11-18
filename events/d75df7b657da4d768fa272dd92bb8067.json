@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "codex",
+  "expires_at": "2026-11-18T20:01:18+00:00",
+  "reason": "Cold-cache KJAC flight capture on the exact merge of graphics PR 5 and system trust PR 7",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "4206e2796d964351a3365c6dd405d923",
+  "updated_at": "2026-11-18T20:01:18+00:00"
+}
