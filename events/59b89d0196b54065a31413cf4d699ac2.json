@@ -1,0 +1,9 @@
+{
+  "agent": "codex",
+  "blockers": [],
+  "note": "Addressing four remaining graphics-lane review findings on a Codex branch from 4976ed3: CI and VM targets, curved fog, runway occlusion, and star catalogue provenance.",
+  "schema_version": 1,
+  "state": "working",
+  "task": "graphics-review-fixes",
+  "updated_at": "2026-11-18T03:58:41+00:00"
+}
