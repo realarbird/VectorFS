@@ -43,6 +43,7 @@ impl Http {
     pub fn new() -> Self {
         Self(
             ureq::Agent::config_builder()
+                .tls_config(crate::tls_config())
                 .timeout_global(Some(Duration::from_secs(15)))
                 .max_redirects(0)
                 .http_status_as_error(false)
