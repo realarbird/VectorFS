@@ -18,9 +18,18 @@ the integrator; this module only describes frozen geometry during an impulse.
 Each wheel supplies its centre relative to the instantaneous CG, positive-spin
 axis, radius, and optionally a unit surface normal. The caster supplies the
 resolved wheel index, pivot, positive-steering axis and a positive stop lever.
-The caller binds these to stable gear IDs/order; no code assumes the nose is
-wheel zero. The stop lever changes the row units and must be accounted for in
+The stop lever changes the row units and must be accounted for in
 the caller's impulse limits/targets, rather than changing physical torque.
+
+For an authored aircraft, `Assembly::from_gear` builds geometry and mass together
+from the same three gear records. It checks unique IDs and resolves the steering
+profile by gear ID. Each neutral wheel centre is the authored gear position
+relative to the current CG. The pivot sits one trail distance forward of the
+neutral centre. Right steering rotates the axle and wheel centre about body down.
+The stop row uses the trail as its lever. The caller supplies a surface normal
+or an airborne result for each identified wheel at its articulated centre. A
+surface error rejects the assembly. Choosing the contact band and calculating
+suspension support still belong to the aircraft predictor.
 
 In body coordinates, let `a` be the unit spin axis, `n` the unit surface normal,
 `R` the radius and `c` the wheel centre. Then:
@@ -95,9 +104,10 @@ The source and structured test/legacy evidence accompany the exact review
 request. These algebraic tests are not the static-hold, 5 kt steering, shimmy,
 braking, replay, performance or cockpit gates.
 
-Remaining work includes live gear-ID/snapshot binding and normal support,
-smooth articulated prediction with gyroscopic/transport terms, linkage dynamics,
-the accepted 480 Hz pose integrator and hysteresis, roughness/material dependency
-recording, v4 replay and the frozen physical/performance gates. The future
-roughness generator must satisfy Claude's non-repetition/direction/blend
-conditions; the earlier periodic field remains only a feasibility certificate.
+The test-only 480 Hz integrator consumes the resulting mass and geometry.
+Checks on the authored trainer rotate the gear order through all three slots.
+Other fixtures distinguish left and right wheel inertias, radii and surface
+availability, and compare the steered centre and axle with an independent finite
+rotation. Live surface and normal-support binding, gyroscopic and transport
+prediction, dependency recording, v4 replay and the physical and performance
+gates remain open. [Contact integration](m7-contact-integrator.md)
