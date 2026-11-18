@@ -1,0 +1,24 @@
+   Compiling vfs-airport v0.2.0 (/workspace/VectorFS-review/crates/vfs-airport)
+    Finished `test` profile [optimized] target(s) in 1.98s
+     Running tests/codex_occlusion_probe.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/codex_occlusion_probe-d2c48b12d6df7da7)
+
+running 1 test
+adapter AdapterInfo { name: "llvmpipe (LLVM 19.1.7, 256 bits)", vendor: 65541, device: 0, device_type: Cpu, device_pci_bus_id: "", driver: "llvmpipe", driver_info: "Mesa 25.0.7-2+deb13u1 (LLVM 19.1.7)", backend: Vulkan, subgroup_min_size: 8, subgroup_max_size: 8, transient_saves_memory: Some(false), limit_bucket: None }
+runway length 1922.6293134780033 middle forward depth 2963.184858554433
+far half rows lit through a nearer opaque screen: 3
+
+thread 'an_opaque_screen_hides_the_far_half_runway_lights' (14015) panicked at crates/vfs-airport/tests/codex_occlusion_probe.rs:90:2:
+assertion `left == right` failed: centreline lights leaked through an opaque screen
+  left: 3
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test an_opaque_screen_hides_the_far_half_runway_lights ... FAILED
+
+failures:
+
+failures:
+    an_opaque_screen_hides_the_far_half_runway_lights
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.69s
+
+error: test failed, to rerun pass `-p vfs-airport --test codex_occlusion_probe`

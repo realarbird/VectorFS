@@ -1,0 +1,41 @@
+diff --git a/crates/vfs-airport/tests/fog.rs b/crates/vfs-airport/tests/fog.rs
+index 01f9efe..71e95d8 100644
+--- a/crates/vfs-airport/tests/fog.rs
++++ b/crates/vfs-airport/tests/fog.rs
+@@ -72,8 +72,8 @@ fn lit_on_final(visibility: f32) -> Option<usize> {
+         exposure: Exposure::Manual(0.18 * 8192.0),
+         dt: 1.0 / 60.0,
+     };
+-    capture.frame(&inputs).ok()?;
+-    let last = capture.frame(&inputs).ok()?;
++    Err::<Vec<u8>, std::io::Error>(std::io::Error::other("codex injected frame readback failure")).ok()?;
++    let last = Err::<Vec<u8>, std::io::Error>(std::io::Error::other("codex injected frame readback failure")).ok()?;
+     Some(last.as_chunks::<4>().0.iter().filter(|p| p[..3].iter().any(|&c| c > 60)).count())
+ }
+ 
+diff --git a/crates/vfs-airport/tests/upscaled_lights.rs b/crates/vfs-airport/tests/upscaled_lights.rs
+index 7d1ae7a..2be746d 100644
+--- a/crates/vfs-airport/tests/upscaled_lights.rs
++++ b/crates/vfs-airport/tests/upscaled_lights.rs
+@@ -76,7 +76,7 @@ fn night_final(scale: f32) -> Option<(usize, f64)> {
+     };
+     let mut frames = Vec::new();
+     for _ in 0..32 {
+-        frames.push(capture.frame(&inputs).ok()?);
++        frames.push(Err::<Vec<u8>, std::io::Error>(std::io::Error::other("codex injected frame readback failure")).ok()?);
+     }
+     let last = frames.last()?;
+     let lit = last.as_chunks::<4>().0.iter().filter(|p| p[..3].iter().any(|&c| c > 60)).count();
+diff --git a/crates/vfs-render/tests/specular.rs b/crates/vfs-render/tests/specular.rs
+index 63a673a..a8e0524 100644
+--- a/crates/vfs-render/tests/specular.rs
++++ b/crates/vfs-render/tests/specular.rs
+@@ -137,7 +137,7 @@ fn ground_luma(strength: f32, roughness: f32, ahead: bool) -> Option<f64> {
+         exposure: Exposure::Manual(6.0),
+         dt: 1.0 / 60.0,
+     };
+-    let pixels = capture.frame(&inputs).ok()?;
++    let pixels = Err::<Vec<u8>, std::io::Error>(std::io::Error::other("codex injected frame readback failure")).ok()?;
+     let rows = HEIGHT * 2 / 3..HEIGHT;
+     let mut sum = 0.0;
+     for y in rows.clone() {

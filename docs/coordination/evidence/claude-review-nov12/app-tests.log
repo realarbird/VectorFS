@@ -1,0 +1,59 @@
+   Compiling vfs-core v0.2.0 (/workspace/VectorFS-review/crates/vfs-core)
+   Compiling vfs-render v0.2.0 (/workspace/VectorFS-review/crates/vfs-render)
+   Compiling vfs-world v0.2.0 (/workspace/VectorFS-review/crates/vfs-world)
+   Compiling vfs-sim v0.2.0 (/workspace/VectorFS-review/crates/vfs-sim)
+   Compiling vfs-input v0.2.0 (/workspace/VectorFS-review/crates/vfs-input)
+   Compiling vfs-avionics v0.2.0 (/workspace/VectorFS-review/crates/vfs-avionics)
+   Compiling vfs-scenery v0.2.0 (/workspace/VectorFS-review/crates/vfs-scenery)
+   Compiling vfs-airport v0.2.0 (/workspace/VectorFS-review/crates/vfs-airport)
+   Compiling vfs-terrain v0.2.0 (/workspace/VectorFS-review/crates/vfs-terrain)
+   Compiling vfs-ui v0.2.0 (/workspace/VectorFS-review/crates/vfs-ui)
+   Compiling vfs-model v0.2.0 (/workspace/VectorFS-review/crates/vfs-model)
+   Compiling vfs-audio v0.2.0 (/workspace/VectorFS-review/crates/vfs-audio)
+   Compiling vfs-app v0.2.0 (/workspace/VectorFS-review/crates/vfs-app)
+    Finished `test` profile [optimized] target(s) in 1m 03s
+     Running unittests src/main.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/vectorfs-b53ca8b0b9c31b0f)
+
+running 39 tests
+test cockpit::tests::dragging_moves_levers_the_way_the_hand_would_and_detents_catch_the_flaps ... ok
+test cockpit::tests::from_inside_the_exterior_hides_its_cabin_and_glass_and_the_cockpit_shows ... ok
+test cockpit::tests::lights_dimmers_breakers_heat_and_the_parking_brake_work_by_the_aircraft_s_ids ... ok
+test cockpit::tests::the_key_selector_and_switches_set_the_engine_s_controls_and_pose_its_parts ... ok
+test cockpit::tests::the_throttle_is_named_where_it_is_drawn_and_follows_its_control ... ok
+test cockpit::tests::the_tooltip_says_where_levers_knobs_and_switches_are ... ok
+test cockpit::tests::the_view_and_its_rays_turn_with_the_look ... ok
+test cockpit::tests::the_wheel_steps_levers_through_their_detents_and_wheels_by_their_step ... ok
+test crash::tests::a_report_names_the_thread_message_and_place ... ok
+test crash::tests::panic_payloads_read_as_text ... ok
+test crash::tests::reports_are_written_and_only_the_newest_are_kept ... ok
+test crash::tests::simultaneous_reports_from_the_same_thread_name_are_all_kept ... ok
+test dev::tests::a_metar_for_the_airport_flown_from_is_kept_for_it ... ok
+test dev::tests::a_metar_for_the_airport_left_behind_is_dropped ... ok
+test dev::tests::csv_rows_match_the_header ... ok
+test dev::tests::rain_and_drizzle_at_the_station_wet_the_pavement ... ok
+test dev::tests::rain_and_drizzle_falling_at_the_station_fall_around_the_eye ... ok
+test dev::tests::snow_falling_at_the_station_falls_around_the_eye ... ok
+test flight::tests::a_flight_that_turns_its_lights_on_replays_exactly ... ok
+test flight::tests::a_frozen_flight_never_sees_the_world_move_and_replays_after_it_moves_back ... ok
+test flight::tests::a_recording_s_missing_systems_commands_are_the_running_ones ... ok
+test flight::tests::a_runway_start_stands_its_wheels_on_the_surface_contact_resolves_at_every_runway ... ok
+test flight::tests::parked_cold_and_dark_the_cockpit_s_controls_start_the_engine_and_it_idles ... ok
+test flight::tests::replay_completion_is_not_advertised_before_its_snapshot_is_published ... ok
+test lights::tests::cold_and_dark_is_dark_and_switches_light_what_they_name ... ok
+test lights::tests::the_beacon_and_strobes_flash ... ok
+test lights::tests::the_landing_and_taxi_beams_leave_the_lens_forward_and_down_when_switched_on ... ok
+test lights::tests::the_legacy_aircraft_flies_with_its_lights_on_and_an_unlit_panel ... ok
+test model::tests::a_glb_imports_when_the_built_exterior_is_missing_or_does_not_load ... ok
+test propeller_tests::the_propeller_blurs_between_a_fast_idle_and_a_run_up ... ok
+test scenery::tests::nearer_tiles_come_first_across_the_dateline ... ok
+test sun::tests::june_solstice_noon_at_greenwich_is_overhead_the_tropic ... ok
+test sun::tests::sidereal_time_at_the_j2000_epoch ... ok
+test sun::tests::the_moon_covers_the_sun_in_the_april_2024_eclipse ... ok
+test sun::tests::the_moon_is_opposite_the_sun_in_the_march_2025_eclipse ... ok
+test tests::a_render_height_is_a_fraction_of_the_output_height ... ok
+test tests::leaving_the_cockpit_with_c_lets_go_of_a_held_control ... ok
+test tests::letting_go_recentres_the_yoke_and_stops_looking ... ok
+test tests::ten_statute_miles_is_clear_air ... ok
+
+test result: ok. 39 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 36.10s
+

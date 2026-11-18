@@ -1,0 +1,3 @@
+source=a, target=shared: revision-a
+source=b, target=shared: revision-a
+source=b, target=target-b: revision-b

@@ -1,4 +1,4 @@
-// Revised estimates; see m7-profile-revision.md. Pending approval before M7 trajectories.
+// Authored Trainer 180 estimates for the M7 candidate. See m7-profile-revision.md.
 // These are original engineering estimates, not measured manufacturer parameters.
 use vfs_core::{flight_model::*, math::DEG};
 
@@ -59,7 +59,8 @@ pub fn ground_profile() -> GroundHandlingDefinition {
             linkage_rate_rad_s: 60.0 * DEG,
             caster_limit_rad: 30.0 * DEG,
             trail_m: 0.08,
-            inertia_kg_m2: 0.06,
+            // Assembled steering inertia: fork 0.06, wheel transverse 0.21, offset 0.0512.
+            inertia_kg_m2: 0.3212,
             linkage_stiffness_nm_per_rad: 578.61328125,
             linkage_torque_limit_nm: 20.0,
             damping_nm_s_per_rad: 12.0,

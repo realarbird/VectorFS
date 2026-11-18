@@ -1,0 +1,12 @@
+{
+  "radius_m": 6371000.0,
+  "eye_height_m": 500.0,
+  "layer_top_m": 1000.0,
+  "horizontal_target_m": 1000000.0,
+  "shader_path_m": 6371.000000000001,
+  "quadratic_reference_path_m": 79818.54421122951,
+  "visibility_m": 16000,
+  "extra_extinction_per_m": 0.00016626,
+  "shader_transmittance": 0.3467183638994744,
+  "reference_transmittance": 1.7244004026723012e-06
+}
