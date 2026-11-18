@@ -137,7 +137,7 @@ fn ground_luma(strength: f32, roughness: f32, ahead: bool) -> Option<f64> {
         exposure: Exposure::Manual(6.0),
         dt: 1.0 / 60.0,
     };
-    let pixels = capture.frame(&inputs).ok()?;
+    let pixels = capture.frame(&inputs).expect("capture specular ground plate");
     let rows = HEIGHT * 2 / 3..HEIGHT;
     let mut sum = 0.0;
     for y in rows.clone() {
