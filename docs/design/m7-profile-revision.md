@@ -72,9 +72,36 @@ handles larger pedal/caster separation. This physical surrogate motivates the
 rate independently of any trajectory result; no coefficient is adjusted after
 an equilibrium or trajectory miss.
 
-The approved 0.06 kg m² steering inertia, 12 N m s/rad damping, 0.08 m trail,
-linkage/caster limits and linkage rate are unchanged. The bare linkage damping
-ratio becomes about 1.018. This is not a shimmy or aircraft handling pass.
+### Assembled steering inertia
+
+The November 17 independent review assigns the original 0.06 kg m² estimate to
+the bare fork and collar. The authored axisymmetric nose wheel has axial spin
+inertia 0.4 kg m². Half that inertia plus an estimated axial mass moment
+`∫ y² dm = 0.01 kg m²` gives a transverse central inertia of 0.21 kg m². An
+estimated 8 kg wheel at 0.08 m trail contributes another 0.0512 kg m² about the
+steering axis. The assembled profile value is **0.3212 kg m²**. The aircraft's
+locked mass and inertia already include the installed components.
+
+At 578.61328125 N m/rad spring stiffness and 12 N m s/rad damping, the bare
+linear steering mode has natural frequency 6.755 Hz and damping ratio 0.4401.
+Both values exclude tyre forces. Static torque balance is independent of inertia.
+
+The test-only mass binder checks the steering gear ID and uses that wheel's
+axial inertia for the lower bound `I_caster >= I_spin / 2`. This bound follows
+from axisymmetry and the perpendicular axes required by the contact assembly.
+The on-axis rotor approximation omits the wheel centre's translation as the
+caster turns. At full fuel (1,157 kg), its contribution to CG displacement per
+radian is bounded by `m_wheel * trail / M = 0.0005532 m`. Eliminating free body
+translation changes the scalar steering inertia by at most
+`(m_wheel * trail)² / M`, or 0.1102% of the assembled inertia. At zero fuel
+with the same payload (1,013 kg) the bounds are 0.0006318 m/rad and 0.1259%.
+These estimates cover the translation term only. Body rotation, transport
+forces and steering dynamics still require verification in the live predictor.
+
+[Independent inertia decision](https://github.com/realarbird/VectorFS/blob/coordination/vectorfs-graphics/messages/0b37c20027d54b348422f631bea88367.json)
+
+### Quasi-static taxi equilibrium
+
 The reproducible companion is `cargo run --locked -p vfs-sim --example
 m7_taxi_equilibrium`. It adapts the independently hash-checked archived support
 tool without integrating a trajectory. At 40° N, 75° W, sea level, calm standard
