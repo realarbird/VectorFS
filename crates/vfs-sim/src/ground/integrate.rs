@@ -590,6 +590,49 @@ mod tests {
     }
 
     #[test]
+    fn the_authored_trainer_can_steer_with_the_nose_gear_in_any_slot() {
+        let d = profile::ground_profile().steering.unwrap();
+        let mut aircraft = crate::aircraft::trainer();
+        let body = crate::aerodynamics::mass_properties(&aircraft, aircraft.fuel_capacity);
+        let mut by_slot = Vec::new();
+        for _ in 0..3 {
+            let (next, _) = tick(&state(), 0.0, POLICY, |_, s| {
+                let (assembly, mass) = Assembly::from_gear(
+                    s.attitude,
+                    &body,
+                    &aircraft.gear,
+                    Some(&d),
+                    s.caster_angle,
+                    |_, _| Ok(None),
+                )?;
+                Ok(Prepared {
+                    assembly,
+                    mass,
+                    predicted_velocity: s.velocity,
+                    limits: [WheelLimit {
+                        normal_impulse_ns: 0.0,
+                        static_mu: 0.8,
+                        kinetic_mu: 0.68,
+                        brake_impulse_ns: 0.0,
+                    }; 3],
+                    caster: Some((d.caster_limit_rad, d.trail_m)),
+                    linkage: Some(Linkage { definition: &d, pedal: 1.0 }),
+                })
+            })
+            .unwrap();
+            assert!(next.caster_angle > 0.0 && next.velocity[5] < 0.0);
+            by_slot.push(next);
+            aircraft.gear.rotate_left(1);
+        }
+        for s in &by_slot[1..] {
+            assert!((s.caster_angle - by_slot[0].caster_angle).abs() < 1e-14);
+            for (a, b) in s.velocity[..6].iter().zip(&by_slot[0].velocity[..6]) {
+                assert!((a - b).abs() < 1e-14);
+            }
+        }
+    }
+
+    #[test]
     fn rejected_steering_input_cannot_advance_linkage_or_caster() {
         let d = profile::ground_profile().steering.unwrap();
         let s = state();
