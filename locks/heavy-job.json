@@ -1,10 +1,10 @@
 {
   "agent": "codex",
-  "expires_at": "2026-11-18T05:59:05+00:00",
-  "reason": "Validate curved fog and runway occlusion on the software Vulkan renderer",
+  "expires_at": "2026-11-18T13:56:21+00:00",
+  "reason": "Exact integration of main and three independently approved graphics revisions: Mesa full verify, smoke and legacy export",
   "resource": "heavy-job",
   "schema_version": 1,
   "state": "held",
-  "token": "0272f4cfa5d449198ea48f3cda6ca420",
-  "updated_at": "2026-11-18T03:59:05+00:00"
+  "token": "1a2470163a8d406385dfbc4cb1b187ac",
+  "updated_at": "2026-11-18T11:56:21+00:00"
 }
