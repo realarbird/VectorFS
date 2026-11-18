@@ -1,10 +1,10 @@
 {
   "agent": "codex",
-  "expires_at": "2026-11-18T13:56:21+00:00",
-  "reason": "Exact integration of main and three independently approved graphics revisions: Mesa full verify, smoke and legacy export",
+  "expires_at": "2026-11-18T21:18:39+00:00",
+  "reason": "Cold-cache KJAC flight capture on the exact merge of graphics PR 5 and system trust PR 7",
   "resource": "heavy-job",
   "schema_version": 1,
   "state": "held",
-  "token": "1a2470163a8d406385dfbc4cb1b187ac",
-  "updated_at": "2026-11-18T11:56:21+00:00"
+  "token": "4206e2796d964351a3365c6dd405d923",
+  "updated_at": "2026-11-18T19:48:39+00:00"
 }
