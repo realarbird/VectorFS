@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "codex",
+  "expires_at": "2026-11-18T05:59:05+00:00",
+  "reason": "Validate curved fog and runway occlusion on the software Vulkan renderer",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "0272f4cfa5d449198ea48f3cda6ca420",
+  "updated_at": "2026-11-18T03:59:05+00:00"
+}

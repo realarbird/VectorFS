@@ -1,10 +1,10 @@
 {
   "agent": "codex",
-  "expires_at": "2026-11-18T03:34:35+00:00",
-  "reason": "Verify PR 2 on software Vulkan including deliberate readback failures, and review KJAC revision",
+  "expires_at": "2026-11-18T05:59:05+00:00",
+  "reason": "Validate curved fog and runway occlusion on the software Vulkan renderer",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "abbb4a3b75be4febb214f76d7c73eff6",
-  "updated_at": "2026-11-18T03:34:35+00:00"
+  "state": "held",
+  "token": "0272f4cfa5d449198ea48f3cda6ca420",
+  "updated_at": "2026-11-18T03:59:05+00:00"
 }
