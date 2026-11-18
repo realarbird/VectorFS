@@ -1,10 +1,10 @@
 {
   "agent": "codex",
-  "expires_at": "2026-11-12T03:13:59+00:00",
-  "reason": "Independent exact-source graphics review tests on 4976ed3 (lavapipe)",
+  "expires_at": "2026-11-18T05:18:05+00:00",
+  "reason": "Verify PR 2 on software Vulkan including deliberate readback failures, and review KJAC revision",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "5360447ec48b44c5b3ed254046058cd9",
-  "updated_at": "2026-11-12T03:13:59+00:00"
+  "state": "held",
+  "token": "abbb4a3b75be4febb214f76d7c73eff6",
+  "updated_at": "2026-11-18T03:18:05+00:00"
 }
