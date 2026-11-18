@@ -132,13 +132,16 @@ impl AirportController {
             (Some(current), Some(next)) => current.icao == next.icao,
             _ => false,
         };
-        let taxiways = if same(&self.lock()) {
-            None
-        } else {
-            Some(Arc::new(airport.as_ref().map_or_else(TaxiwayPlan::default, TaxiwayPlan::for_airport)))
+        // Keep the matching plan alive if another setter switches airports before publication.
+        let cached = {
+            let state = self.lock();
+            same(&state).then(|| Arc::clone(&state.taxiways))
         };
+        let taxiways = cached.unwrap_or_else(|| {
+            Arc::new(airport.as_ref().map_or_else(TaxiwayPlan::default, TaxiwayPlan::for_airport))
+        });
         let mut state = self.lock();
-        if let Some(taxiways) = taxiways.filter(|_| !same(&state)) {
+        if !same(&state) {
             state.taxiways = taxiways;
         }
         state.airport = airport;
