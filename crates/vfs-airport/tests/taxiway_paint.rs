@@ -6,7 +6,9 @@ use vfs_airport::AirportPass;
 use vfs_core::geodesy::{ned_basis, to_ecef};
 use vfs_core::types::{TerrainQuality, TerrainSample, TerrainSampler, TerrainSurface};
 use vfs_render::glam::DVec3;
-use vfs_render::{Capture, Exposure, FrameInputs};
+use vfs_render::{
+    Capture, Exposure, FrameInputs, FrameView, GeometryPass, Gpu, VIEW_WGSL, depth_state, gbuffer_targets,
+};
 use vfs_world::airports::find_airport;
 use vfs_world::pavement::PavementLayout;
 
@@ -91,10 +93,9 @@ fn taxiway_paint_is_yellow_and_runway_paint_white() {
 }
 
 /// From 2 km out on KJAC's final for 19 at night, the inset centreline lights show down the far
-/// half of the runway. They stand a few centimetres over the asphalt, whose depth bias at that
-/// grazing angle is many metres; without the sprites' pull towards the eye they were hidden.
+/// half of the runway. An opaque wall closer than that half must hide every one.
 #[test]
-fn centreline_lights_show_over_the_asphalt_from_the_final_approach() {
+fn centreline_lights_show_over_the_asphalt_and_behind_a_wall_they_disappear() {
     let Some(mut capture) = Capture::for_test(320, 240) else { return };
     let mut controller = None;
     capture.add_pass_with(|gpu, layout| {
@@ -129,8 +130,88 @@ fn centreline_lights_show_over_the_asphalt_from_the_final_approach() {
     }
     let pixels = capture.frame(&inputs).expect("frame");
     // The centre column from the runway's middle (row 120) out towards its far end.
-    let lit = (100..120)
-        .filter(|&y| (159..=161).any(|x| pixels[(y * 320 + x) * 4..][..3].iter().any(|&c| c > 60)))
-        .count();
+    let lit_rows = |pixels: &[u8]| {
+        (100..120)
+            .filter(|&y| (159..=161).any(|x| pixels[(y * 320 + x) * 4..][..3].iter().any(|&c| c > 60)))
+            .count()
+    };
+    let lit = lit_rows(&pixels);
     assert!(lit >= 5, "only {lit} of 20 rows along the far half of the centreline are lit");
+
+    // The middle of the runway is 2,963 m forward. The wall at 2,800 m covers all
+    // the rows above its middle, while nearer approach lights are still in front.
+    let inputs = FrameInputs { exposure: Exposure::Manual(0.18 * 8192.0), ..inputs };
+    capture.frame(&inputs).expect("warm-up with fixed exposure");
+    let visible = lit_rows(&capture.frame(&inputs).expect("frame without wall"));
+    assert!(visible >= 5, "fixed exposure shows only {visible} centreline rows");
+    capture.add_pass_with(|gpu, layout| Box::new(Wall::new(gpu, layout)));
+    capture.frame(&inputs).expect("warm-up with wall");
+    let blocked = lit_rows(&capture.frame(&inputs).expect("frame with wall"));
+    eprintln!("far centreline: {visible} rows at fixed exposure, {blocked} behind the wall");
+    assert_eq!(blocked, 0, "lamps shining through the opaque wall");
+}
+
+struct Wall(wgpu::RenderPipeline);
+
+impl Wall {
+    fn new(gpu: &Gpu, view_layout: &wgpu::BindGroupLayout) -> Self {
+        let shader = gpu.device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("opaque wall at 2800 m"),
+            source: wgpu::ShaderSource::Wgsl(
+                [
+                    VIEW_WGSL.text,
+                    r#"
+                @group(0) @binding(0) var<uniform> view: View;
+                @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+                    let uv = vec2f(f32((i << 1u) & 2u), f32(i & 2u));
+                    return vec4f(uv * 2.0 - 1.0, view.view_proj[3].z / 2800.0, 1.0);
+                }
+                struct Surface {
+                    @location(0) albedo: vec4f, @location(1) normal: vec4f,
+                    @location(2) motion: vec2f, @location(3) emissive: vec4f,
+                }
+                @fragment fn fs() -> Surface {
+                    return Surface(vec4f(0,0,0,1), vec4f(1,0,0,1), vec2f(0), vec4f(0));
+                }
+            "#,
+                ]
+                .join("\n")
+                .into(),
+            ),
+        });
+        let layout = gpu.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: None,
+            bind_group_layouts: &[Some(view_layout)],
+            immediate_size: 0,
+        });
+        Self(gpu.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("wall"),
+            layout: Some(&layout),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs"),
+                buffers: &[],
+                compilation_options: Default::default(),
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs"),
+                targets: &gbuffer_targets(),
+                compilation_options: Default::default(),
+            }),
+            primitive: Default::default(),
+            depth_stencil: Some(depth_state()),
+            multisample: Default::default(),
+            multiview_mask: None,
+            cache: None,
+        }))
+    }
+}
+
+impl GeometryPass for Wall {
+    fn prepare(&mut self, _: &Gpu, _: &FrameView) {}
+    fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+        pass.set_pipeline(&self.0);
+        pass.draw(0..3, 0..1);
+    }
 }
