@@ -60,7 +60,13 @@ const ALBEDO_CEILING: f32 = 0.8;
 
 @fragment
 fn fs_main(in: Varyings) -> GBuffer {
-    let photo = textureSample(imagery, imagery_sampler, in.uv).rgb;
+    var photo: vec3f;
+    if (view.detail.x != 0.0) {
+        // Upscaled: sample as sharp as the output shows the ground, not the smaller render.
+        photo = textureSampleBias(imagery, imagery_sampler, in.uv, view.detail.x).rgb;
+    } else {
+        photo = textureSample(imagery, imagery_sampler, in.uv).rgb;
+    }
     let luma = dot(photo, vec3f(0.2126, 0.7152, 0.0722));
     let lifted = mix(luma, max(luma, SHADOW_FLOOR), SHADOW_LIFT);
     let shade = photo * (lifted / max(luma, 1e-4));

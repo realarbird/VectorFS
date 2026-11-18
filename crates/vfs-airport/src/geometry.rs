@@ -9,6 +9,11 @@ use vfs_core::math::DEG;
 use vfs_core::types::{TerrainQuality, TerrainSampler};
 use vfs_world::airports::{Airport, Runway, metres_per_radian};
 
+mod markings;
+mod taxiways;
+
+pub use taxiways::{BLUE, TaxiwayPlan};
+
 /// Longest edge of the asphalt mesh along the runway, short enough to follow patch crossings.
 const SURFACE_SPACING: f64 = 10.0;
 const SURFACE_COLUMNS: u32 = 8;
@@ -19,6 +24,63 @@ const ASPHALT_LIFT: f64 = 0.02;
 const PAINT_LIFT: f64 = 0.035;
 const EDGE_SPACING: f64 = 60.0;
 pub const PAPI_OFFSET: f64 = 300.0;
+/// A runway end's lighting as the FAA Chart Supplement lists it, where it differs from what an
+/// uncharted end gets: a PAPI on the left, MALSR and no centreline lights.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Charted {
+    pub icao: &'static str,
+    pub end: &'static str,
+    /// `PAPI(P4R)`: the PAPI stands right of the approach.
+    pub papi_right: bool,
+    pub approach: ApproachLights,
+    /// `CL`, `RCLS`: centreline lights down the runway.
+    pub centreline: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ApproachLights {
+    /// What an uncharted end gets, as the commonest US system and a guess: MALSR, the MALS with
+    /// runway alignment indicator lights, five sequenced flashers every 200 ft from 1,600 ft to
+    /// 2,400 ft (732 m) out.
+    Malsr,
+    /// A medium-intensity approach light system: steady five-lamp bars every 200 ft (61 m) from
+    /// 200 ft to 1,400 ft (427 m) out, and a 70 ft (21 m) crossbar at 1,000 ft (305 m).
+    Mals,
+}
+
+/// The charted ends. KJAC, from the FAA Chart Supplement (cycle of 22 January 2026):
+/// `RWY 01–19: H6300X150 ... HIRL CL`, `RWY 01: MALS. PAPI(P4L)`, `RWY 19: MALS. PAPI(P4R)`, and
+/// under lighting `MALS Rwy 01 and 19; HIRL Rwys 01–19; RCLS Rwy 01–19; twy lgts`. Both PAPIs stand
+/// west of the runway, clear of taxiway A.
+pub const CHARTED: &[Charted] = &[
+    Charted { icao: "KJAC", end: "01", papi_right: false, approach: ApproachLights::Mals, centreline: true },
+    Charted { icao: "KJAC", end: "19", papi_right: true, approach: ApproachLights::Mals, centreline: true },
+];
+
+/// What the chart lists for `end` at `icao`, if it is charted.
+pub fn charted(icao: &str, end: &str) -> Option<&'static Charted> {
+    CHARTED.iter().find(|c| c.icao.eq_ignore_ascii_case(icao) && same_end(c.end, end))
+}
+
+/// MALS: bars every 200 ft out to 1,400 ft, five lamps a bar about a metre apart, and two more
+/// five-lamp bars either side of the 1,000 ft bar making the crossbar. The layout follows
+/// published descriptions of the 1,400 ft systems, not the FAA's installation drawings, which were
+/// not to hand; the lamps burn steadily.
+const MALS_BAR_SPACING: f64 = 60.96;
+const MALS_BARS: u32 = 7;
+const MALS_CROSSBAR: u32 = 5;
+const MALS_CROSSBAR_HALF: f64 = 10.67;
+/// MALSR's runway alignment indicator lights: sequenced flashers on the centreline beyond the
+/// MALS, every 200 ft from 1,600 ft to 2,400 ft.
+const RAIL_FLASHERS: u32 = 5;
+const BAR_LAMP_SPACING: f64 = 1.03;
+/// Centreline lights (AIM 2-1-5): every 50 ft (15.24 m), white, then alternating red and white
+/// from 3,000 ft (914 m) to go and red for the last 1,000 ft (305 m), seen landing towards that
+/// end. Inset lenses, 0.15 m and 5 000 cd: an estimate, like the other lamps.
+const CENTRELINE_SPACING: f64 = 15.24;
+const CENTRELINE_ALTERNATE: f64 = 914.4;
+const CENTRELINE_RED: f64 = 304.8;
+pub const CENTRELINE_LAMP: (f32, f32) = (0.15, 5_000.0);
 /// The four PAPI units' transition angles, nearest the runway first.
 pub const PAPI_SETTINGS: [f64; 4] = [3.5 * DEG, 3.1667 * DEG, 2.8333 * DEG, 2.5 * DEG];
 
@@ -32,20 +94,44 @@ pub const RED: [f32; 3] = [1.0, 0.1, 0.06];
 pub struct Vertex {
     /// Relative to the airport's anchor, ECEF axes, metres.
     pub position: [f32; 3],
-    /// 0 asphalt, 1 paint.
+    /// 0 asphalt, 1 white paint, 2 yellow paint.
     pub paint: f32,
     /// Up, ECEF axes.
     pub normal: [f32; 3],
     pub _pad: f32,
 }
 
+/// What a vertex is: bare asphalt, or white runway or yellow taxiway paint.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Paint {
+    None,
+    White,
+    Yellow,
+}
+
+impl Paint {
+    fn value(self) -> f32 {
+        match self {
+            Self::None => 0.0,
+            Self::White => 1.0,
+            Self::Yellow => 2.0,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum LightKind {
     Edge,
+    /// A blue taxiway edge light.
+    TaxiwayEdge,
     Threshold,
     End,
-    /// Bar `n` of the approach lights, counted outward from the threshold.
+    /// Bar `n` of the sequenced approach lights, counted outward from the threshold.
     Approach(u32),
+    /// A steady approach light, such as a MALS lamp.
+    ApproachSteady,
+    /// A runway centreline light.
+    Centreline,
     /// PAPI unit `n`, nearest the runway first.
     Papi(usize),
 }
@@ -53,11 +139,44 @@ pub enum LightKind {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Light {
     pub ecef: DVec3,
+    /// The colour filter: the fraction of the lamp's light each channel passes.
     pub colour: [f32; 3],
-    /// Fixture size, metres.
+    /// Diameter of the lens, metres.
     pub size: f32,
+    /// Peak intensity of the lamp behind the filter, candela.
+    pub intensity_cd: f32,
     pub kind: LightKind,
+    /// For a lamp that shines one way, such as a PAPI unit or an approach light: the level unit
+    /// direction, ECEF, its beam points. `None` shines all round.
+    pub aim: Option<DVec3>,
 }
+
+/// How far off its aim, in azimuth, a one-way lamp keeps its full intensity, and where it has
+/// none: PAPI units (10 and 25 degrees) and approach lights (15 and 30 degrees). Estimates of the
+/// order of the FAA's photometric coverage, not measured values.
+pub const PAPI_BEAM: (f64, f64) = (10.0 * DEG, 25.0 * DEG);
+pub const APPROACH_BEAM: (f64, f64) = (15.0 * DEG, 30.0 * DEG);
+
+/// The share of a one-way lamp's light the eye gets: 1 within `inner` of the lamp's level `aim`,
+/// fading to 0 at `outer`. Only the azimuth counts, so an eye straight above gets it all.
+pub fn beam(aim: DVec3, light: DVec3, eye: DVec3, (inner, outer): (f64, f64)) -> f32 {
+    let up = geodetic_up(light);
+    let to_eye = eye - light;
+    let level = to_eye - up * to_eye.dot(up);
+    if level.length() < 1e-6 * to_eye.length().max(1.0) {
+        return 1.0;
+    }
+    let cos = level.normalize().dot(aim);
+    let t = ((cos - outer.cos()) / (inner.cos() - outer.cos())).clamp(0.0, 1.0);
+    (t * t * (3.0 - 2.0 * t)) as f32
+}
+
+/// Each fixture's lens diameter in metres and its lamp's peak intensity in candela. Estimates of
+/// the right order for high-intensity runway lights and an approach light system, not measured
+/// values; the colour filters dim them further.
+pub const RUNWAY_LAMP: (f32, f32) = (0.25, 10_000.0);
+pub const APPROACH_LAMP: (f32, f32) = (0.3, 20_000.0);
+pub const PAPI_LAMP: (f32, f32) = (0.6, 30_000.0);
 
 #[derive(Default, Debug)]
 pub struct Geometry {
@@ -93,15 +212,22 @@ impl<'a> Frame<'a> {
     fn place(&self, along: f64, across: f64, lift: f64) -> (DVec3, DVec3) {
         let lat = self.runway.lat + self.dir.0 * along + self.right.0 * across;
         let lon = self.runway.lon + self.dir.1 * along + self.right.1 * across;
-        let sample = self.surface.sample(lat, lon);
-        let height = if sample.quality != TerrainQuality::Stale && sample.height_ellipsoid.is_finite() {
-            sample.height_ellipsoid
-        } else {
-            self.runway.elevation + self.surface.geoid(lat, lon)
-        };
-        let up = DVec3::new(lat.cos() * lon.cos(), lat.cos() * lon.sin(), lat.sin());
-        (DVec3::from(to_ecef(lat, lon, height + lift)), up)
+        on_surface(self.surface, lat, lon, lift, self.runway.elevation)
     }
+}
+
+/// A point `lift` metres over the surface, and the geocentric up there. Until the surface has a
+/// height for it, the point is laid at `elevation` above the geoid; the app lays everything again
+/// every 2 s while tiles stream.
+fn on_surface(surface: &dyn TerrainSampler, lat: f64, lon: f64, lift: f64, elevation: f64) -> (DVec3, DVec3) {
+    let sample = surface.sample(lat, lon);
+    let height = if sample.quality != TerrainQuality::Stale && sample.height_ellipsoid.is_finite() {
+        sample.height_ellipsoid
+    } else {
+        elevation + surface.geoid(lat, lon)
+    };
+    let up = DVec3::new(lat.cos() * lon.cos(), lat.cos() * lon.sin(), lat.sin());
+    (DVec3::from(to_ecef(lat, lon, height + lift)), up)
 }
 
 /// The opposite end's designator: 19 for 01, 36L for 18R.
@@ -196,7 +322,20 @@ enum Active {
 
 impl Geometry {
     /// Every runway at `airport` once, approach lights and PAPI on `approach`'s end.
+    /// Works out the taxiway plan each call; a caller that rebuilds as the surface changes keeps
+    /// the plan and calls [`Geometry::build_with`].
     pub fn build(airport: &Airport, approach: Option<&str>, surface: &dyn TerrainSampler) -> Self {
+        Self::build_with(airport, approach, surface, &TaxiwayPlan::for_airport(airport))
+    }
+
+    /// [`Geometry::build`] with the airport's taxiway plan already worked out, as the pass keeps
+    /// it from one surface to the next.
+    pub fn build_with(
+        airport: &Airport,
+        approach: Option<&str>,
+        surface: &dyn TerrainSampler,
+        taxiways: &TaxiwayPlan,
+    ) -> Self {
         let Some(first) = airport.runways.first() else { return Self::default() };
         let anchor =
             DVec3::from(to_ecef(first.lat, first.lon, first.elevation + surface.geoid(first.lat, first.lon)));
@@ -215,16 +354,17 @@ impl Geometry {
             });
             geometry.surface(&near);
             geometry.markings(&near, &far);
-            geometry.runway_lights(&near, &far, active);
+            geometry.runway_lights(&near, &far, active, &airport.icao);
         }
+        geometry.lay_taxiways(taxiways, surface, first.elevation);
         geometry
     }
 
-    fn vertex(&mut self, (ecef, up): (DVec3, DVec3), paint: bool) -> u32 {
+    fn vertex(&mut self, (ecef, up): (DVec3, DVec3), paint: Paint) -> u32 {
         let index = self.vertices.len() as u32;
         self.vertices.push(Vertex {
             position: (ecef - self.anchor).as_vec3().to_array(),
-            paint: f32::from(u8::from(paint)),
+            paint: paint.value(),
             normal: up.as_vec3().to_array(),
             _pad: 0.0,
         });
@@ -241,7 +381,7 @@ impl Geometry {
             let along = runway.length * f64::from(s) / f64::from(rows);
             for k in 0..=SURFACE_COLUMNS {
                 let across = half * (2.0 * f64::from(k) / f64::from(SURFACE_COLUMNS) - 1.0);
-                self.vertex(frame.place(along, across, ASPHALT_LIFT), false);
+                self.vertex(frame.place(along, across, ASPHALT_LIFT), Paint::None);
             }
             if s > 0 {
                 for k in 0..SURFACE_COLUMNS {
@@ -259,8 +399,8 @@ impl Geometry {
         let base = self.vertices.len() as u32;
         for i in 0..=pieces {
             let along = a0 + (a1 - a0) * f64::from(i) / f64::from(pieces);
-            self.vertex(frame.place(along, c0, PAINT_LIFT), true);
-            self.vertex(frame.place(along, c1, PAINT_LIFT), true);
+            self.vertex(frame.place(along, c0, PAINT_LIFT), Paint::White);
+            self.vertex(frame.place(along, c1, PAINT_LIFT), Paint::White);
             if i < pieces {
                 let a = base + i * 2;
                 self.indices.extend([a, a + 1, a + 2, a + 1, a + 3, a + 2]);
@@ -353,12 +493,13 @@ impl Geometry {
     /// Edge lights down both sides, and each end's threshold bar. On the strip being flown, the
     /// last 600 m of edge lights are amber, its far end shows red instead of the other end's green
     /// threshold, and its own end gets approach lights and a PAPI.
-    fn runway_lights(&mut self, near: &Frame, far: &Frame, active: Option<Active>) {
+    fn runway_lights(&mut self, near: &Frame, far: &Frame, active: Option<Active>, icao: &str) {
         let runway = near.runway;
         let half = runway.width / 2.0 + 3.0;
         let length = runway.length;
-        let add = |geometry: &mut Self, (ecef, _): (DVec3, DVec3), colour, size, kind| {
-            geometry.lights.push(Light { ecef, colour, size, kind });
+        let add = |geometry: &mut Self, (ecef, _): (DVec3, DVec3), colour, kind| {
+            let (size, intensity_cd) = RUNWAY_LAMP;
+            geometry.lights.push(Light { ecef, colour, size, intensity_cd, kind, aim: None });
         };
         let mut a = 0.0;
         while a <= length {
@@ -370,7 +511,7 @@ impl Geometry {
             };
             for side in [-1.0, 1.0] {
                 let colour = if remaining.is_some_and(|r| r < 600.0) { AMBER } else { WHITE };
-                add(self, near.place(a, side * half, 0.45), colour, 1.8, LightKind::Edge);
+                add(self, near.place(a, side * half, 0.45), colour, LightKind::Edge);
             }
             a += EDGE_SPACING;
         }
@@ -379,37 +520,111 @@ impl Geometry {
             while c <= half {
                 if active.is_none_or(|flown| flown == end) {
                     let threshold = frame.runway.displaced.unwrap_or(0.0);
-                    add(self, frame.place(threshold, c, 0.4), GREEN, 1.6, LightKind::Threshold);
+                    add(self, frame.place(threshold, c, 0.4), GREEN, LightKind::Threshold);
                 }
                 if active == Some(end) {
-                    add(self, frame.place(length + 1.0, c, 0.4), RED, 1.6, LightKind::End);
+                    add(self, frame.place(length + 1.0, c, 0.4), RED, LightKind::End);
                 }
                 c += 3.2;
             }
         }
+        let centreline =
+            [near, far].iter().any(|f| charted(icao, &f.runway.id).is_some_and(|c| c.centreline));
+        if centreline {
+            self.centreline_lights(near, active);
+        }
         match active {
-            Some(Active::Near) => self.approach_lights(near),
-            Some(Active::Far) => self.approach_lights(far),
+            Some(Active::Near) => self.approach_lights(near, icao),
+            Some(Active::Far) => self.approach_lights(far, icao),
             None => {}
         }
     }
 
-    fn approach_lights(&mut self, frame: &Frame) {
+    /// Centreline lights down the strip, coloured for the end being landed towards; white when
+    /// no end is flown.
+    fn centreline_lights(&mut self, near: &Frame, active: Option<Active>) {
+        let length = near.runway.length;
+        let (size, intensity_cd) = CENTRELINE_LAMP;
+        let mut index = 0u32;
+        let mut a = 0.5 * CENTRELINE_SPACING;
+        while a < length {
+            let remaining = match active {
+                Some(Active::Near) => Some(length - a),
+                Some(Active::Far) => Some(a),
+                None => None,
+            };
+            let colour = match remaining {
+                Some(r) if r < CENTRELINE_RED => RED,
+                Some(r) if r < CENTRELINE_ALTERNATE && index % 2 == 1 => RED,
+                _ => WHITE,
+            };
+            let (ecef, _) = near.place(a, 0.0, 0.05);
+            self.lights.push(Light {
+                ecef,
+                colour,
+                size,
+                intensity_cd,
+                kind: LightKind::Centreline,
+                aim: None,
+            });
+            a += CENTRELINE_SPACING;
+            index += 1;
+        }
+    }
+
+    /// Approach lights and the PAPI for the end `frame` lands on at `icao`, as charted.
+    fn approach_lights(&mut self, frame: &Frame, icao: &str) {
         let runway = frame.runway;
         let displaced = runway.displaced.unwrap_or(0.0);
-        for bar in 0..12u32 {
-            let distance = 60.0 * f64::from(bar + 1);
-            for k in -2..=2 {
-                let (ecef, _) = frame.place(displaced - distance, 3.0 * f64::from(k), 0.9);
-                self.lights.push(Light { ecef, colour: WHITE, size: 2.2, kind: LightKind::Approach(bar) });
+        let side = papi_side(icao, &runway.id);
+        // Back down the approach, level at the threshold: where the one-way lamps shine.
+        let (threshold, _) = frame.place(displaced, 0.0, 0.0);
+        let (out, _) = frame.place(displaced - 100.0, 0.0, 0.0);
+        let up = geodetic_up(threshold);
+        let back = out - threshold;
+        let aim = (back - up * back.dot(up)).normalize();
+        let (size, intensity_cd) = APPROACH_LAMP;
+        let mut lamp = |along: f64, across: f64, kind| {
+            let (ecef, _) = frame.place(displaced - along, across, 0.9);
+            self.lights.push(Light { ecef, colour: WHITE, size, intensity_cd, kind, aim: Some(aim) });
+        };
+        let system = charted(icao, &runway.id).map_or(ApproachLights::Malsr, |c| c.approach);
+        if system == ApproachLights::Malsr {
+            for flasher in 0..RAIL_FLASHERS {
+                let along = MALS_BAR_SPACING * f64::from(MALS_BARS + 1 + flasher);
+                lamp(along, 0.0, LightKind::Approach(flasher));
+            }
+        }
+        match system {
+            ApproachLights::Mals | ApproachLights::Malsr => {
+                for bar in 1..=MALS_BARS {
+                    let along = MALS_BAR_SPACING * f64::from(bar);
+                    let mut centres = vec![0.0];
+                    if bar == MALS_CROSSBAR {
+                        let outer = MALS_CROSSBAR_HALF - 2.0 * BAR_LAMP_SPACING;
+                        centres.extend([-outer, outer]);
+                    }
+                    for centre in centres {
+                        for k in -2..=2 {
+                            lamp(along, centre + BAR_LAMP_SPACING * f64::from(k), LightKind::ApproachSteady);
+                        }
+                    }
+                }
             }
         }
         for (index, _) in PAPI_SETTINGS.iter().enumerate() {
-            let across = -(runway.width / 2.0 + 15.0 + 9.0 * index as f64);
+            let across = side * (runway.width / 2.0 + 15.0 + 9.0 * index as f64);
             let (ecef, _) = frame.place(displaced + PAPI_OFFSET, across, 0.8);
-            self.lights.push(Light { ecef, colour: WHITE, size: 3.6, kind: LightKind::Papi(index) });
+            let (size, intensity_cd) = PAPI_LAMP;
+            let kind = LightKind::Papi(index);
+            self.lights.push(Light { ecef, colour: WHITE, size, intensity_cd, kind, aim: Some(aim) });
         }
     }
+}
+
+/// The side of the approach `end`'s PAPI stands on at `icao`: -1 left, 1 right.
+pub fn papi_side(icao: &str, end: &str) -> f64 {
+    if charted(icao, end).is_some_and(|c| c.papi_right) { 1.0 } else { -1.0 }
 }
 
 /// The ellipsoid's up at `ecef`: the direction a level glide path is measured from.
@@ -530,7 +745,8 @@ mod tests {
         let count = |kind: fn(&LightKind) -> bool| flown.lights.iter().filter(|l| kind(&l.kind)).count();
         // Edge lights every 60 m, both sides: 34 stations.
         assert_eq!(count(|k| *k == LightKind::Edge), 68);
-        assert_eq!(count(|k| matches!(k, LightKind::Approach(_))), 60);
+        assert_eq!(count(|k| matches!(k, LightKind::Approach(_))), 5);
+        assert_eq!(count(|k| *k == LightKind::ApproachSteady), 45);
         assert_eq!(count(|k| matches!(k, LightKind::Papi(_))), 4);
         assert!(flown.lights.iter().any(|l| l.kind == LightKind::End && l.colour == RED));
         let other = Geometry::build(&airport(), Some("27"), &Flat);
@@ -584,6 +800,159 @@ mod tests {
             };
             for (angle, expected) in [(3.0, 2), (3.0 + 0.12, 2), (3.0 - 0.12, 2), (4.0, 4), (2.0, 0)] {
                 assert_eq!(whites(at(angle * DEG)), expected, "runway {id} at {angle} degrees");
+            }
+        }
+    }
+
+    /// Each end's PAPI stands left of its approach unless the chart puts it on the right. On a
+    /// north-south runway that is west for 01 and east for 19, and west for both at KJAC.
+    #[test]
+    fn the_papi_stands_on_the_charted_side_of_each_approach() {
+        let both = Airport {
+            runways: vec![airport().runways[0].clone(), reversed(&airport().runways[0])],
+            ..airport()
+        };
+        let kjac = Airport { icao: "KJAC".into(), ..both.clone() };
+        let centre = both.runways[0].lon;
+        for (field, id, east) in
+            [(&both, "01", false), (&both, "19", true), (&kjac, "01", false), (&kjac, "19", false)]
+        {
+            let units: Vec<f64> = Geometry::build(field, Some(id), &Flat)
+                .lights
+                .iter()
+                .filter(|l| matches!(l.kind, LightKind::Papi(_)))
+                .map(|l| vfs_core::geodesy::from_ecef(l.ecef.to_array()).lon - centre)
+                .collect();
+            assert_eq!(units.len(), 4);
+            assert!(units.iter().all(|&d| (d > 0.0) == east), "{} {id}: {units:?}", field.icao);
+            // Nearest the runway first, 9 m apart, whichever side.
+            assert!(units.windows(2).all(|w| w[1].abs() > w[0].abs()), "{} {id}", field.icao);
+        }
+        assert_eq!(papi_side("kjac", "19"), 1.0);
+        assert_eq!(papi_side("KJAC", "01"), -1.0);
+        assert_eq!(papi_side("KBOS", "19"), -1.0);
+    }
+
+    /// KJAC's two ends, charted MALS, get its steady 1,400 ft system with the 1,000 ft crossbar
+    /// and no flashers; an uncharted field gets MALSR, the same with five flashers beyond it.
+    #[test]
+    fn kjac_lands_on_its_charted_mals_and_an_uncharted_field_on_malsr() {
+        let kjac = vfs_world::airports::find_airport("KJAC").unwrap();
+        for end in ["01", "19"] {
+            let flown = Geometry::build(&kjac, Some(end), &Flat);
+            let of = |kind: LightKind| flown.lights.iter().filter(move |l| l.kind == kind);
+            assert_eq!(of(LightKind::ApproachSteady).count(), 7 * 5 + 2 * 5, "runway {end}");
+            assert!(flown.lights.iter().all(|l| !matches!(l.kind, LightKind::Approach(_))));
+            // Distances from the middle of the threshold bar being landed over.
+            let bar: Vec<DVec3> = of(LightKind::Threshold).map(|l| l.ecef).collect();
+            let threshold = bar.iter().sum::<DVec3>() / bar.len() as f64;
+            let out: Vec<f64> = of(LightKind::ApproachSteady).map(|l| l.ecef.distance(threshold)).collect();
+            let farthest = out.iter().cloned().fold(0.0, f64::max);
+            assert!((farthest - 7.0 * MALS_BAR_SPACING).abs() < 0.5, "runway {end}: {farthest} m");
+            let crossbar = out.iter().filter(|d| (**d - 5.0 * MALS_BAR_SPACING).abs() < 1.0).count();
+            assert_eq!(crossbar, 15, "runway {end}");
+        }
+        // An uncharted field gets MALSR: the same MALS and five flashers from 1,600 to 2,400 ft.
+        let uncharted = Geometry::build(&airport(), Some("01"), &Flat);
+        let of = |kind: fn(&LightKind) -> bool| uncharted.lights.iter().filter(move |l| kind(&l.kind));
+        assert_eq!(of(|k| *k == LightKind::ApproachSteady).count(), 45);
+        assert!(of(|k| *k == LightKind::Centreline).next().is_none());
+        let bar: Vec<DVec3> = of(|k| *k == LightKind::Threshold).map(|l| l.ecef).collect();
+        let threshold = bar.iter().sum::<DVec3>() / bar.len() as f64;
+        let mut flashers: Vec<(u32, f64)> = of(|k| matches!(k, LightKind::Approach(_)))
+            .map(|l| (if let LightKind::Approach(n) = l.kind { n } else { 0 }, l.ecef.distance(threshold)))
+            .collect();
+        flashers.sort_by_key(|f| f.0);
+        assert_eq!(flashers.len(), 5);
+        for (i, (n, out)) in flashers.iter().enumerate() {
+            assert_eq!(*n, i as u32);
+            let expected = MALS_BAR_SPACING * (8 + i) as f64;
+            assert!((out - expected).abs() < 0.5, "flasher {n} at {out} m, not {expected}");
+        }
+    }
+
+    /// Centreline lights every 50 ft down KJAC's runway: landing on 19 they are white, then
+    /// alternate red and white from 3,000 ft to go and are red for the last 1,000 ft; with no end
+    /// flown they are all white.
+    #[test]
+    fn kjac_centreline_lights_turn_red_towards_the_end_being_landed_towards() {
+        let kjac = vfs_world::airports::find_airport("KJAC").unwrap();
+        let flown = Geometry::build(&kjac, Some("19"), &Flat);
+        let ends: Vec<DVec3> =
+            flown.lights.iter().filter(|l| l.kind == LightKind::End).map(|l| l.ecef).collect();
+        let end = ends.iter().sum::<DVec3>() / ends.len() as f64;
+        let mut lights: Vec<(f64, [f32; 3])> = flown
+            .lights
+            .iter()
+            .filter(|l| l.kind == LightKind::Centreline)
+            .map(|l| (l.ecef.distance(end), l.colour))
+            .collect();
+        lights.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert!((120..=130).contains(&lights.len()), "{} centreline lights", lights.len());
+        for pair in lights.windows(2) {
+            assert!((pair[1].0 - pair[0].0 - CENTRELINE_SPACING).abs() < 0.05);
+        }
+        for (i, &(to_go, colour)) in lights.iter().enumerate() {
+            if to_go < CENTRELINE_RED - 1.0 {
+                assert_eq!(colour, RED, "{to_go} m to go");
+            } else if to_go > CENTRELINE_ALTERNATE + 1.0 {
+                assert_eq!(colour, WHITE, "{to_go} m to go");
+            } else if to_go > CENTRELINE_RED + 1.0 && to_go < CENTRELINE_ALTERNATE - 1.0 {
+                let next = lights[i + 1].1;
+                assert_ne!(colour, next, "{to_go} m to go: no alternation");
+            }
+        }
+        let idle = Geometry::build(&kjac, None, &Flat);
+        let idle: Vec<_> = idle.lights.iter().filter(|l| l.kind == LightKind::Centreline).collect();
+        assert_eq!(idle.len(), lights.len());
+        assert!(idle.iter().all(|l| l.colour == WHITE));
+    }
+
+    /// A one-way lamp gives its full light within its inner angle of its aim, none beyond its
+    /// outer one or behind it, and all of it to an eye straight above.
+    #[test]
+    fn a_one_way_lamp_shows_only_inside_its_beam() {
+        let (lat, lon) = (43.6 * DEG, -110.74 * DEG);
+        let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let light = DVec3::from(to_ecef(lat, lon, 1_950.0));
+        let at = |degrees: f64| {
+            let a = degrees * DEG;
+            light + (north * a.cos() + east * a.sin()) * 1_000.0 - down * 50.0
+        };
+        assert_eq!(beam(north, light, at(0.0), PAPI_BEAM), 1.0);
+        assert_eq!(beam(north, light, at(-9.0), PAPI_BEAM), 1.0);
+        let half = beam(north, light, at(17.5), PAPI_BEAM);
+        assert!(half > 0.3 && half < 0.7, "{half}");
+        assert_eq!(beam(north, light, at(26.0), PAPI_BEAM), 0.0);
+        assert_eq!(beam(north, light, at(180.0), PAPI_BEAM), 0.0);
+        assert!(beam(north, light, at(20.0), APPROACH_BEAM) > 0.5, "approach lights spread wider");
+        assert_eq!(beam(north, light, light - down * 300.0, PAPI_BEAM), 1.0);
+    }
+
+    /// At KJAC the PAPI and MALS lamps shine back down the approach to the end being flown; every
+    /// other light shines all round.
+    #[test]
+    fn kjacs_papi_and_approach_lights_aim_down_the_approach() {
+        let kjac = vfs_world::airports::find_airport("KJAC").unwrap();
+        for end in ["01", "19"] {
+            let flown = Geometry::build(&kjac, Some(end), &Flat);
+            let r = kjac.runways.iter().find(|r| r.id == end).unwrap();
+            // 3 km out on the extended centreline, at 150 m.
+            let threshold = DVec3::from(to_ecef(r.lat, r.lon, 1_950.0));
+            let along = (DVec3::from(to_ecef(r.end_lat, r.end_lon, 1_950.0)) - threshold).normalize();
+            let eye = threshold - along * 3_000.0 + threshold.normalize() * 150.0;
+            for light in &flown.lights {
+                match light.kind {
+                    LightKind::Papi(_) | LightKind::ApproachSteady => {
+                        let aim = light.aim.expect("a one-way lamp");
+                        assert!((aim.length() - 1.0).abs() < 1e-9);
+                        assert_eq!(beam(aim, light.ecef, eye, PAPI_BEAM), 1.0, "runway {end}");
+                        // From the far end of the runway, looking back, it is dark.
+                        let behind = DVec3::from(to_ecef(r.end_lat, r.end_lon, 1_952.0));
+                        assert_eq!(beam(aim, light.ecef, behind, APPROACH_BEAM), 0.0, "runway {end}");
+                    }
+                    _ => assert_eq!(light.aim, None, "{:?}", light.kind),
+                }
             }
         }
     }

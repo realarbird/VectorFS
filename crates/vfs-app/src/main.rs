@@ -10,8 +10,24 @@
 //! the same way as in the web build. Backquote shows the developer overlay, which has every control the web
 //! build had. The engine, wind and cockpit are heard through the default output device unless
 //! `--mute` is given. `--capture-flight <dir>` adds `--bench` to time frames, `--evening` to fly
-//! the same final with the sun low, and `--night` to fly it after dark with the lights on. A panic on any thread writes a crash report (see `crash.rs`), and one on
-//! the simulation thread stops the flight with its message rather than freezing it.
+//! the same final with the sun low, and `--night` to fly it after dark with the lights on.
+//! `--wet 0.8` shows paved surfaces that wet (0 to 1; a METAR with rain sets it too), and
+//! `--rain 0.7` and `--snow 0.7` show rain or snow falling that hard around the eye (likewise).
+//! `--metar "KJAC 101853Z 19012KT 3SM RA BR OVC008 04/03 A2992"` shows a capture flight in that
+//! report's cloud, visibility, wind, rain, snow and wet pavement, read as the window reads a
+//! fetched one; the flags above override it. `--wind 15`
+//! ripples the capture flight's water as a 15 knot wind from the west would (the window's water
+//! follows its weather's wind). `--visibility 3000` hazes a capture flight's view to 3 km (the
+//! window follows its weather's visibility); look only.
+//! `--render-scale 0.67` renders the scene at that fraction of the window's or capture's size and
+//! upscales it in the temporal pass (0.5 to 1; 1 by default). `--render-height 1080` keeps the
+//! scene's height at about that many pixels instead, whatever the window's size, within the same
+//! range (the plan's Balanced preset is about 1080p internal). `--stand-in 6` adds a stand-in
+//! load costing that many GPU milliseconds for passes not written yet, calibrated from pass times
+//! (the window takes them for it; the bench calibrates before timing). `--hot-shaders` rebuilds shaders
+//! edited in the source tree while the window runs. A panic on any thread writes a crash report
+//! (see `crash.rs`), and one on the simulation thread stops the flight with its message rather
+//! than freezing it.
 
 mod cockpit;
 mod crash;
@@ -57,8 +73,14 @@ const START_AIRPORT: &str = "KJAC";
 /// Distances behind the aircraft the chase camera steps through, metres.
 const CHASE_DISTANCES: [f64; 3] = [14.0, 40.0, 120.0];
 const CHASE_FOV_DEG: f32 = 48.0;
+/// How often `--hot-shaders` looks for changed shader files.
+const SHADER_POLL: Duration = Duration::from_millis(250);
+
 /// The flight starts once the view has streamed in, or after this long with contact terrain.
 const LOADING_LIMIT: Duration = Duration::from_secs(15);
+/// The longest the bench waits for terrain under the held view to stop streaming. Meshes build
+/// within a few milliseconds a frame, so a software adapter at a frame a second needs minutes.
+const BENCH_SETTLE_LIMIT: Duration = Duration::from_secs(180);
 
 /// Whether a held flight may start: terrain under the aircraft is resident and the view has
 /// finished streaming, or loading has taken long enough.
@@ -75,6 +97,7 @@ fn credits(buildings: bool) -> Vec<String> {
     } else {
         lines.push(vfs_world::pavement::ATTRIBUTION.to_owned());
     }
+    lines.push("Stars adapted from AT-HYG v3.2 · David Nash · CC BY-SA 4.0".to_owned());
     lines
 }
 
@@ -116,11 +139,39 @@ impl Start {
     }
 }
 
+/// The render scale that draws the scene about `height` pixels high in an output `output` pixels
+/// high; the renderer keeps it to its range.
+fn scale_for_height(height: f32, output: u32) -> f32 {
+    height / output.max(1) as f32
+}
+
+/// The number after `flag`, if the flag is given; an error names what it should be.
+fn number(args: &[String], flag: &str, what: &str) -> Result<Option<f32>> {
+    args.iter()
+        .position(|arg| arg == flag)
+        .map(|i| args.get(i + 1).and_then(|value| value.parse::<f32>().ok()))
+        .map(|value| value.with_context(|| format!("{flag} takes {what}")))
+        .transpose()
+}
+
 fn main() -> Result<()> {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
     crash::install();
     let args: Vec<String> = std::env::args().collect();
     let start = Start::from_args(&args);
+    let render_scale = number(&args, "--render-scale", "a number from 0.5 to 1")?;
+    let render_height = number(&args, "--render-height", "a height in pixels")?;
+    ensure!(
+        render_scale.is_none() || render_height.is_none(),
+        "give --render-scale or --render-height, not both"
+    );
+    let stand_in = number(&args, "--stand-in", "GPU milliseconds")?;
+    let wet = number(&args, "--wet", "a wetness from 0 to 1")?;
+    let rain = number(&args, "--rain", "a rain intensity from 0 to 1")?;
+    let snow = number(&args, "--snow", "a snow intensity from 0 to 1")?;
+    let wind = number(&args, "--wind", "a wind speed in knots")?;
+    let visibility = number(&args, "--visibility", "a visibility in metres")?;
+    let metar = args.iter().position(|arg| arg == "--metar").and_then(|i| args.get(i + 1)).cloned();
     if args.iter().any(|arg| arg == "--smoke") {
         println!("Smoke frames rendered on {}", vfs_render::smoke_test()?);
         sky_smoke()?;
@@ -141,27 +192,52 @@ fn main() -> Result<()> {
         } else {
             CaptureTime::Afternoon
         };
-        return capture_flight(std::path::Path::new(dir), &start, bench, time);
+        let render_scale = render_scale.or(render_height.map(|height| scale_for_height(height, 900)));
+        return capture_flight(
+            std::path::Path::new(dir),
+            &start,
+            bench,
+            time,
+            render_scale,
+            stand_in,
+            ShownWeather { wet, rain, snow, wind, visibility, metar },
+        );
     }
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
-    let mut shell = Shell { start, ..Shell::default() };
+    let hot_shaders = args.iter().any(|arg| arg == "--hot-shaders").then(Instant::now);
+    let mut shell = Shell {
+        start,
+        hot_shaders,
+        render_scale,
+        render_height,
+        stand_in,
+        wet,
+        rain,
+        snow,
+        ..Shell::default()
+    };
     event_loop.run_app(&mut shell)?;
     shell.error.map_or(Ok(()), Err)
 }
 
-/// Times the held chase view with everything on, then with each costly pass off, and writes
-/// `bench.json`. Frames run back to back, each waited for, so a frame's time is its CPU encoding
-/// and GPU work in series: an upper bound on what the window, which overlaps them, takes.
+/// Times the held chase view with everything on, then with each costly pass off, then the GPU time
+/// of each pass with everything on, and writes `bench.json`. Frames run back to back, each waited
+/// for, so a frame's time is serialized offscreen renderer wall time: CPU encoding, GPU work and
+/// the wait, in series. The window overlaps them, and also presents, composites and simulates,
+/// which this does not time. The pass times come from timestamp queries, in frames of their own,
+/// since reading them back costs wall time. `terrain` is what [`settle`] found beforehand.
 fn frame_times(
     capture: &mut vfs_render::Capture,
     inputs: &FrameInputs,
     clouds: Option<vfs_render::CloudLayer>,
     shadow: Option<vfs_render::ShadowFocus>,
+    terrain: serde_json::Value,
     dir: &std::path::Path,
 ) -> Result<()> {
     const WARM_UP: usize = 30;
     const FRAMES: usize = 240;
+    let stand_in = calibrate_stand_in(capture, inputs)?;
     let run = |capture: &mut vfs_render::Capture,
                label: &str,
                clouds,
@@ -177,25 +253,32 @@ fn frame_times(
         for _ in 0..WARM_UP {
             capture.time_frame(inputs)?;
         }
-        let mut ms: Vec<f64> = (0..FRAMES)
+        let ms: Vec<f64> = (0..FRAMES)
             .map(|_| capture.time_frame(inputs).map(|d| d.as_secs_f64() * 1000.0))
             .collect::<Result<_>>()?;
-        ms.sort_by(f64::total_cmp);
-        let at = |p: usize| ms[(ms.len() - 1) * p / 100];
-        let mean = ms.iter().sum::<f64>() / ms.len() as f64;
-        println!(
-            "bench {label:<12} mean {mean:6.2} ms  p50 {:6.2}  p95 {:6.2}  p99 {:6.2}",
-            at(50),
-            at(95),
-            at(99)
-        );
-        Ok(serde_json::json!({ "mean_ms": mean, "p50_ms": at(50), "p95_ms": at(95), "p99_ms": at(99) }))
+        Ok(summary(&format!("bench {label:<12}"), ms))
     };
     let all = run(capture, "all on", clouds, shadow, true, true)?;
     let no_clouds = run(capture, "no clouds", None, shadow, true, true)?;
     let no_shadow = run(capture, "no shadow", clouds, None, true, true)?;
     let no_temporal = run(capture, "no temporal", clouds, shadow, false, true)?;
     let no_occlusion = run(capture, "no occlusion", clouds, shadow, true, false)?;
+    // At full size, the same with the scene rendered at two thirds and upscaled.
+    let scale = capture.renderer_mut().render_scale();
+    let two_thirds = if scale == 1.0 {
+        capture.set_render_scale(2.0 / 3.0);
+        let timed = run(capture, "2/3 scale", clouds, shadow, true, true)?;
+        capture.set_render_scale(1.0);
+        Some(timed)
+    } else {
+        None
+    };
+    let renderer = capture.renderer_mut();
+    renderer.set_clouds(clouds);
+    renderer.set_shadow_focus(shadow);
+    renderer.set_temporal(true);
+    renderer.set_occlusion(true);
+    let passes = pass_times(capture, inputs, WARM_UP, FRAMES)?;
     let (width, height) = capture.size();
     let report = serde_json::json!({
         "adapter": capture.adapter(),
@@ -203,19 +286,141 @@ fn frame_times(
         "height": height,
         "frames": FRAMES,
         "note": "Held chase view on final at the start airport; CPU encoding and GPU work in series per frame.",
+        "terrain": terrain,
         "all_on": all,
         "no_clouds": no_clouds,
         "no_shadow": no_shadow,
         "no_temporal": no_temporal,
         "no_occlusion": no_occlusion,
+        "render_scale": scale,
+        "two_thirds_scale": two_thirds,
+        "stand_in": stand_in,
+        "gpu_passes": passes.unwrap_or(serde_json::Value::Null),
+        "gpu_passes_note": "GPU milliseconds per pass with everything on, from timestamp queries at each pass's \
+            start and end; passes of one name added together. Null when the adapter has no timestamp queries. \
+            Overlays are not timed.",
     });
     std::fs::write(dir.join("bench.json"), serde_json::to_string_pretty(&report)?)?;
-    let renderer = capture.renderer_mut();
-    renderer.set_clouds(clouds);
-    renderer.set_shadow_focus(shadow);
-    renderer.set_temporal(true);
-    renderer.set_occlusion(true);
     Ok(())
+}
+
+/// With a stand-in load set, takes pass times over a few frames so it costs what it was asked to
+/// in the frames timed after, then leaves it as it is. Returns what it found, for `bench.json`.
+fn calibrate_stand_in(capture: &mut vfs_render::Capture, inputs: &FrameInputs) -> Result<serde_json::Value> {
+    const FRAMES: usize = 24;
+    let (Some(target), ..) = capture.renderer_mut().stand_in_load() else {
+        return Ok(serde_json::Value::Null);
+    };
+    let mut measured = None;
+    if capture.set_gpu_timing(true) {
+        for _ in 0..FRAMES {
+            capture.time_frame(inputs)?;
+            let times = capture.gpu_times().unwrap_or_default();
+            measured = times.iter().find(|(name, _)| *name == "stand-in").map(|(_, ms)| *ms);
+        }
+        capture.set_gpu_timing(false);
+    }
+    let (_, calibrated, rounds) = capture.renderer_mut().stand_in_load();
+    match measured {
+        Some(ms) => println!("bench: stand-in load {target} ms, last measured {ms:.2} ms at {rounds} rounds"),
+        None => println!("bench: stand-in load {target} ms uncalibrated, at {rounds} rounds: no pass times"),
+    }
+    Ok(serde_json::json!({
+        "target_ms": target,
+        "calibrated": calibrated,
+        "last_measured_ms": measured,
+        "rounds": rounds,
+    }))
+}
+
+/// Renders the held view with the world streaming until nothing is pending for a few frames in a
+/// row, so the timed frames neither build terrain nor upload imagery; gives up after `limit`.
+/// Returns what it found, for `bench.json`.
+fn settle(
+    capture: &mut vfs_render::Capture,
+    world: &mut world::World,
+    inputs: &FrameInputs,
+    aircraft: [f64; 4],
+    limit: Duration,
+) -> Result<serde_json::Value> {
+    const QUIET_FRAMES: usize = 3;
+    let started = Instant::now();
+    let (mut frames, mut quiet) = (0_usize, 0);
+    while quiet < QUIET_FRAMES && started.elapsed() < limit {
+        world.update(Some(aircraft));
+        capture.time_frame(inputs)?;
+        frames += 1;
+        quiet = if world.settled() { quiet + 1 } else { 0 };
+    }
+    let settled = quiet >= QUIET_FRAMES;
+    let seconds = started.elapsed().as_secs_f64();
+    // Elevation tiles still wanted, and terrain nodes unbuilt plus imagery tiles wanted or queued.
+    let (elevation, terrain) = (world.elevation_pending, world.link.pending());
+    if settled {
+        println!("bench: terrain settled after {frames} frames ({seconds:.1} s)");
+    } else {
+        println!(
+            "bench: terrain still streaming after {frames} frames ({seconds:.1} s), {elevation} elevation \
+             tiles and {terrain} nodes or imagery tiles pending; their work is in the times"
+        );
+    }
+    Ok(serde_json::json!({
+        "settled": settled,
+        "settle_frames": frames,
+        "settle_s": seconds,
+        "elevation_pending": elevation,
+        "terrain_pending": terrain,
+    }))
+}
+
+/// The GPU time of each pass over `frames` frames after `warm_up`, as the renderer is set up now;
+/// `None` if the adapter has no timestamp queries.
+fn pass_times(
+    capture: &mut vfs_render::Capture,
+    inputs: &FrameInputs,
+    warm_up: usize,
+    frames: usize,
+) -> Result<Option<serde_json::Value>> {
+    if !capture.set_gpu_timing(true) {
+        println!("bench: no GPU pass times, the adapter has no timestamp queries");
+        return Ok(None);
+    }
+    let mut samples: Vec<(&'static str, Vec<f64>)> = Vec::new();
+    let mut totals = Vec::with_capacity(frames);
+    for frame in 0..warm_up + frames {
+        capture.time_frame(inputs)?;
+        let times = capture.gpu_times().context("GPU timing turned off")?;
+        if frame < warm_up {
+            continue;
+        }
+        totals.push(times.iter().map(|(_, ms)| ms).sum());
+        for (name, ms) in times {
+            match samples.iter_mut().find(|(seen, _)| *seen == name) {
+                Some((_, values)) => values.push(ms),
+                None => samples.push((name, vec![ms])),
+            }
+        }
+    }
+    capture.set_gpu_timing(false);
+    let passes: Vec<_> = samples
+        .into_iter()
+        .map(|(name, ms)| {
+            let mut row = summary(&format!("gpu   {name:<18}"), ms);
+            row["pass"] = name.into();
+            row
+        })
+        .collect();
+    let total = summary(&format!("gpu   {:<18}", "all passes"), totals);
+    Ok(Some(serde_json::json!({ "passes": passes, "total": total })))
+}
+
+/// Prints and returns the mean, median, 95th and 99th percentile of `ms`.
+fn summary(label: &str, mut ms: Vec<f64>) -> serde_json::Value {
+    ms.sort_by(f64::total_cmp);
+    let at = |p: usize| ms[(ms.len() - 1) * p / 100];
+    let mean = ms.iter().sum::<f64>() / ms.len() as f64;
+    println!("{label} mean {mean:6.2} ms  p50 {:6.2}  p95 {:6.2}  p99 {:6.2}", at(50), at(95), at(99));
+    serde_json::json!({ "mean_ms": mean, "p50_ms": at(50), "p95_ms": at(95), "p99_ms": at(99) })
 }
 
 /// How far the propeller has blurred into its disc: blades below a fast idle, all disc by a
@@ -280,10 +485,7 @@ fn cloud_layer(
     if weather.cloud_coverage <= 0.0 {
         return None;
     }
-    let [north, east, _down] = ned_basis(at.lat, at.lon).map(DVec3::from_array);
-    // The wind blows from its direction.
-    let towards = (weather.wind_direction + 180.0) * DEG;
-    let wind = (north * towards.cos() + east * towards.sin()) * weather.wind_speed;
+    let wind = wind_ecef(weather.wind_direction, weather.wind_speed, at);
     let base = (airport_elevation + weather.cloud_base) as f32;
     Some(vfs_render::CloudLayer {
         base_m: base,
@@ -293,6 +495,48 @@ fn cloud_layer(
         visibility_m: weather.visibility as f32,
         wind_ecef: wind.as_vec3(),
     })
+}
+
+/// Weather a capture flight shows without flying in it: `--wet`, `--rain`, `--snow`, `--wind`,
+/// `--visibility` and `--metar`.
+#[derive(Clone, Debug, Default)]
+struct ShownWeather {
+    /// How wet paved surfaces look, 0 to 1.
+    wet: Option<f32>,
+    /// How hard rain falls around the eye, 0 to 1.
+    rain: Option<f32>,
+    /// How hard snow falls around the eye, 0 to 1.
+    snow: Option<f32>,
+    /// The wind water ripples under, in knots from the west.
+    wind: Option<f32>,
+    /// How far one sees, metres.
+    visibility: Option<f32>,
+    /// A METAR report whose weather is shown where the flags above don't say.
+    metar: Option<String>,
+}
+
+/// What the US reports as its highest visibility, metres: 10 statute miles means 10 or more, as
+/// ICAO's 9999 means 10 km or more, which the METAR reading already takes as clear air.
+const REPORTED_CEILING_M: f64 = 10.0 * 1_609.344;
+/// Visibility the renderer takes as clear air, metres.
+const CLEAR_AIR_M: f64 = 50_000.0;
+
+/// The renderer's low-visibility haze for `weather` seeing `visibility` metres: a layer over the
+/// airport up to 1 000 m, or to the cloud base where that is lower. Returns the visibility and the
+/// layer's top above the ellipsoid, metres. A report at the US ceiling (10 statute miles or more)
+/// is clear air, not 16 km of haze.
+fn haze(weather: &Weather, visibility: f64, airport_elevation: f64) -> (f32, f32) {
+    let depth = if weather.cloud_coverage > 0.0 { weather.cloud_base.clamp(100.0, 1_000.0) } else { 1_000.0 };
+    let seen = if visibility >= REPORTED_CEILING_M - 1.0 { CLEAR_AIR_M.max(visibility) } else { visibility };
+    (seen as f32, (airport_elevation + depth) as f32)
+}
+
+/// The velocity, in ECEF axes, of a wind from `direction` degrees true at `speed` m/s over `at`:
+/// it blows towards the opposite heading.
+fn wind_ecef(direction: f64, speed: f64, at: vfs_core::geodesy::Geodetic) -> DVec3 {
+    let [north, east, _down] = ned_basis(at.lat, at.lon).map(DVec3::from_array);
+    let towards = (direction + 180.0) * DEG;
+    (north * towards.cos() + east * towards.sin()) * speed
 }
 
 /// A fixed camera and sun in the local east-north-up frame, for the capture shots.
@@ -471,9 +715,10 @@ fn capture_terrain(dir: &std::path::Path) -> Result<()> {
 }
 
 /// Sections of the developer overlay in each of `--capture-flight`'s two overlay shots.
-const OVERLAY_SHOTS: [(&str, &[&str]); 2] = [
+const OVERLAY_SHOTS: [(&str, &[&str]); 3] = [
     ("overlay-flight", &["Flight", "Start", "Weather"]),
     ("overlay-controls", &["Autopilot", "Controls", "Recording", "Aircraft model"]),
+    ("overlay-performance", &["Performance"]),
 ];
 /// Views from the left seat `--capture-flight` saves: ahead, down at the panel, out the left side.
 const COCKPIT_SHOTS: [(&str, cockpit::Look); 4] = [
@@ -497,18 +742,70 @@ enum CaptureTime {
     Night,
 }
 
-fn capture_flight(dir: &std::path::Path, start: &Start, bench: bool, time: CaptureTime) -> Result<()> {
+fn capture_flight(
+    dir: &std::path::Path,
+    start: &Start,
+    bench: bool,
+    time: CaptureTime,
+    render_scale: Option<f32>,
+    stand_in: Option<f32>,
+    shown: ShownWeather,
+) -> Result<()> {
+    let ShownWeather { wet, rain, snow, wind, visibility, metar } = shown;
     let night = time == CaptureTime::Night;
+    // The flight itself flies the default weather.
+    let weather = Weather::default();
     const SETTLE_LIMIT: Duration = Duration::from_secs(60);
     const FLIGHT: Duration = Duration::from_secs(30);
     const POWER_REDUCTION: Duration = Duration::from_secs(10);
     const BUILDINGS_LIMIT: Duration = Duration::from_secs(45);
     std::fs::create_dir_all(dir)?;
     let (mut world, runway) = start.world()?;
+    // What it shows: `--metar`'s report, read as the window reads a fetched one, or the default
+    // weather; `--wind` ripples the water and carries rain and snow as that many knots from the
+    // west would. Look only.
+    let observed = metar
+        .as_deref()
+        .map(|raw| {
+            // Only which month the report's day falls in hangs on it.
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |since| since.as_millis() as i64);
+            vfs_world::metar::parse_metar(raw, weather, now, world.airport.elevation)
+        })
+        .transpose()
+        .context("--metar takes a METAR report")?;
+    let look = observed.as_ref().map_or(weather, |observation| observation.weather);
+    let reported = |read: fn(&str) -> f32| observed.as_ref().map(|observation| read(&observation.raw));
+    let wet = wet.or_else(|| reported(dev::wetness_from_metar));
+    let rain = rain.or_else(|| reported(dev::rain_from_metar));
+    let snow = snow.or_else(|| reported(dev::snow_from_metar));
+    if let Some(observation) = &observed {
+        println!(
+            "showing {}: cloud {:.2} at {:.0} m, visibility {:.0} m, rain {:.2}, snow {:.2}, wet {:.2}",
+            observation.raw,
+            look.cloud_coverage,
+            look.cloud_base,
+            look.visibility,
+            rain.unwrap_or(0.0),
+            snow.unwrap_or(0.0),
+            wet.unwrap_or(0.0),
+        );
+    }
+    let look_wind = wind.map_or((look.wind_direction, look.wind_speed), |kt| (270.0, f64::from(kt) * KNOT));
     let mut capture = vfs_render::Capture::new(1600, 900)?;
     // The flight runs frame after frame like the window, so it is shown the same way.
     capture.renderer_mut().set_temporal(true);
     capture.renderer_mut().set_occlusion(true);
+    if let Some(scale) = render_scale {
+        capture.set_render_scale(scale);
+        let (width, height) = capture.renderer_mut().render_size();
+        println!("rendering at {width} by {height}, upscaled to 1600 by 900");
+    }
+    capture.renderer_mut().set_stand_in_load(stand_in);
+    capture.renderer_mut().set_wetness(wet.unwrap_or(0.0));
+    capture.renderer_mut().set_rain(rain.unwrap_or(0.0));
+    capture.renderer_mut().set_snow(snow.unwrap_or(0.0));
     let link = world.link.clone();
     capture.add_pass_with(|gpu, layout| Box::new(Terrain::new(gpu, layout, link)));
     let mut runways = None;
@@ -602,12 +899,30 @@ fn capture_flight(dir: &std::path::Path, start: &Start, bench: bool, time: Captu
         if released.is_none() {
             std::thread::sleep(Duration::from_millis(30));
         }
-        aircraft.set_pose(BodyTransform::from_snapshot(&snapshot));
+        let pose = BodyTransform::from_snapshot(&snapshot);
+        aircraft.set_pose(pose);
         aircraft.set_propeller_blur(propeller_blur(snapshot.sensors.rpm));
+        let lamps = lights::beams(
+            &snapshot,
+            &flight.aircraft,
+            &pose,
+            aircraft.centre_of(lights::LANDING_LENS),
+            aircraft.centre_of(lights::TAXI_LENS),
+        );
+        capture.renderer_mut().set_lamps(&lamps);
         runways.set_surface(world.terrain().snapshot());
         capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
-        let layer = cloud_layer(&Weather::default(), world.airport.elevation, snapshot.sensors.location);
+        let layer = cloud_layer(&look, world.airport.elevation, snapshot.sensors.location);
         capture.renderer_mut().set_clouds(layer);
+        capture.renderer_mut().set_sidereal_angle(sun::sidereal_angle(snapshot.sensors.utc));
+        capture.renderer_mut().set_moon(Some(DVec3::from(sun::moon_ecef(snapshot.sensors.utc))));
+        let seen = visibility.map_or(look.visibility, f64::from);
+        let (seen, top) = haze(&look, seen, world.airport.elevation);
+        capture.renderer_mut().set_visibility(seen, top);
+        let (direction, speed) = look_wind;
+        capture
+            .renderer_mut()
+            .set_surface_wind(wind_ecef(direction, speed, snapshot.sensors.location).as_vec3());
         joints.step_from_snapshot(&snapshot, &flight.aircraft, 1.0 / 30.0, &mut propeller, &mut wheels);
         aircraft.set_joints(joints.clone());
         dev.record(&snapshot);
@@ -630,17 +945,34 @@ fn capture_flight(dir: &std::path::Path, start: &Start, bench: bool, time: Captu
     println!("replayed {ticks} ticks to the same state, bit for bit");
     let snapshot = flight.snapshot().context("no snapshot")?;
     // The flight ran a few ticks between the last frame and the hold, so pose the model again.
-    aircraft.set_pose(BodyTransform::from_snapshot(&snapshot));
+    let pose = BodyTransform::from_snapshot(&snapshot);
+    aircraft.set_pose(pose);
+    let lamps = lights::beams(
+        &snapshot,
+        &flight.aircraft,
+        &pose,
+        aircraft.centre_of(lights::LANDING_LENS),
+        aircraft.centre_of(lights::TAXI_LENS),
+    );
+    capture.renderer_mut().set_lamps(&lamps);
     capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
     if bench {
-        let layer = cloud_layer(&Weather::default(), world.airport.elevation, snapshot.sensors.location);
-        frame_times(
-            &mut capture,
-            &chase.inputs(&snapshot, 1.0 / 60.0),
-            layer,
-            Some(shadow_focus(&snapshot)),
-            dir,
-        )?;
+        let layer = cloud_layer(&look, world.airport.elevation, snapshot.sensors.location);
+        let inputs = chase.inputs(&snapshot, 1.0 / 60.0);
+        let s = &snapshot.sensors;
+        let aircraft = [s.location.lat, s.location.lon, s.track * DEG, s.ground_speed];
+        let terrain = settle(&mut capture, &mut world, &inputs, aircraft, BENCH_SETTLE_LIMIT)?;
+        frame_times(&mut capture, &inputs, layer, Some(shadow_focus(&snapshot)), terrain, dir)?;
+    }
+    // The performance readouts show the held view's pass times, when the GPU can take them.
+    let timing = capture.set_gpu_timing(true);
+    let mut times = Vec::new();
+    if timing {
+        for _ in 0..3 {
+            capture.time_frame(&chase.inputs(&snapshot, 1.0 / 30.0))?;
+        }
+        times = capture.gpu_times().unwrap_or_default();
+        capture.set_gpu_timing(false);
     }
     let view = dev::View {
         snapshot: &snapshot,
@@ -656,6 +988,14 @@ fn capture_flight(dir: &std::path::Path, start: &Start, bench: bool, time: Captu
         model: aircraft.status(),
         model_missing: model_missing.as_deref(),
         buildings: scenery.as_ref().map(scenery::Scenery::summary),
+        render: dev::Render {
+            scale: capture.renderer_mut().render_scale(),
+            size: capture.renderer_mut().render_size(),
+            output: capture.size(),
+            sharpen: capture.renderer_mut().upscale_sharpening(),
+            timing,
+            times: &times,
+        },
     };
     dev.open = true;
     let mut mapping = vfs_input::AxisMapping::default();
@@ -858,6 +1198,23 @@ struct Shell {
     start: Start,
     opened: Option<Instant>,
     last_frame: Option<Instant>,
+    /// With `--hot-shaders`, when the shader files were last looked at for changes.
+    hot_shaders: Option<Instant>,
+    /// `--render-scale`, `--render-height` and `--stand-in`, if given. A render height is kept as
+    /// the window resizes, until the developer overlay sets a scale.
+    render_scale: Option<f32>,
+    render_height: Option<f32>,
+    stand_in: Option<f32>,
+    /// `--wet`: how wet paved surfaces look until a METAR or the overlay says otherwise.
+    wet: Option<f32>,
+    /// `--rain`: how hard rain falls until a METAR or the overlay says otherwise.
+    rain: Option<f32>,
+    /// `--snow`: how hard snow falls until a METAR or the overlay says otherwise.
+    snow: Option<f32>,
+    /// Whether the developer overlay asked for pass times and the GPU can give them, and their
+    /// running averages.
+    gpu_timing: bool,
+    gpu_times: Vec<(&'static str, f64)>,
     error: Option<anyhow::Error>,
 }
 
@@ -873,6 +1230,21 @@ impl Shell {
         let mut renderer = Renderer::new(&gpu, presenter.format(), width, height);
         renderer.set_temporal(true);
         renderer.set_occlusion(true);
+        if let Some(scale) = self.render_scale {
+            renderer.set_render_scale(&gpu, scale);
+            let (render_width, render_height) = renderer.render_size();
+            log::info!("rendering at {render_width} by {render_height}, upscaled to {width} by {height}");
+        }
+        if let Some(ms) = self.stand_in {
+            renderer.set_stand_in_load(Some(ms));
+            // Pass times are what calibrate it.
+            self.gpu_timing = renderer.set_gpu_timing(&gpu, true);
+            if self.gpu_timing {
+                log::info!("stand-in load of {ms} GPU ms, calibrated from pass times");
+            } else {
+                log::warn!("stand-in load of {ms} ms is uncalibrated: this GPU has no timestamp queries");
+            }
+        }
         let (world, runway) = self.start.world()?;
         renderer.add_pass(Box::new(Terrain::new(&gpu, renderer.view_layout(), world.link.clone())));
         let runways = vfs_airport::AirportPass::new(&gpu, renderer.view_layout());
@@ -904,8 +1276,21 @@ impl Shell {
         handle.set_scale_factor(window.scale_factor());
         renderer.add_overlay(Box::new(tooltip));
         self.tooltip = Some(handle);
-        let (dev, pass) = dev::DevOverlay::new(&window, &gpu, presenter.format(), Weather::default(), chosen);
+        let (mut dev, pass) =
+            dev::DevOverlay::new(&window, &gpu, presenter.format(), Weather::default(), chosen);
         renderer.add_overlay(Box::new(pass));
+        if let Some(wet) = self.wet {
+            renderer.set_wetness(wet);
+            dev.set_wetness(renderer.wetness());
+        }
+        if let Some(rain) = self.rain {
+            renderer.set_rain(rain);
+            dev.set_rain(renderer.rain());
+        }
+        if let Some(snow) = self.snow {
+            renderer.set_snow(snow);
+            dev.set_snow(renderer.snow());
+        }
         self.dev = Some(dev);
         self.world = Some(world);
         self.fly_from(&runway, Weather::default())?;
@@ -936,13 +1321,15 @@ impl Shell {
         } else {
             (flight::approach_start(&world.airport, runway, &surface)?, Running)
         };
+        let flight =
+            flight::Flight::start(world.terrain(), &start, condition, weather, flight::afternoon_utc())?;
+        // Only once the flight has started: a start that fails leaves the old runways drawn, as the
+        // world goes back to the old airport.
         self.weather = weather;
         if let Some(runways) = &self.runways {
             runways.set_airport(Some(world.airport.clone()), Some(runway.to_owned()));
             self.runways_laid = None;
         }
-        let flight =
-            flight::Flight::start(world.terrain(), &start, condition, weather, flight::afternoon_utc())?;
         flight.set_held(true);
         self.input.set_base(flight.trimmed);
         self.waiting_for_terrain = true;
@@ -972,6 +1359,45 @@ impl Shell {
             dev::Request::LoadModel(path) => {
                 if let Some(model) = &self.model {
                     model.load(path);
+                }
+            }
+            dev::Request::RenderScale(scale) => {
+                // A scale chosen by hand replaces any render height asked for.
+                self.render_height = None;
+                if let (Some(gpu), Some(renderer)) = (&self.gpu, &mut self.renderer) {
+                    renderer.set_render_scale(gpu, scale);
+                }
+            }
+            dev::Request::Wetness(wetness) => {
+                if let Some(renderer) = &mut self.renderer {
+                    renderer.set_wetness(wetness);
+                }
+            }
+            dev::Request::Rain(rain) => {
+                if let Some(renderer) = &mut self.renderer {
+                    renderer.set_rain(rain);
+                }
+            }
+            dev::Request::Snow(snow) => {
+                if let Some(renderer) = &mut self.renderer {
+                    renderer.set_snow(snow);
+                }
+            }
+            dev::Request::Sharpen(on) => {
+                if let Some(renderer) = &mut self.renderer {
+                    renderer.set_upscale_sharpening(on);
+                }
+            }
+            dev::Request::GpuTiming(on) => {
+                if let (Some(gpu), Some(renderer)) = (&self.gpu, &mut self.renderer) {
+                    self.gpu_timing = renderer.set_gpu_timing(gpu, on);
+                    self.gpu_times.clear();
+                    if on
+                        && !self.gpu_timing
+                        && let Some(dev) = &mut self.dev
+                    {
+                        dev.report("This GPU has no timestamp queries, so passes can't be timed".to_owned());
+                    }
                 }
             }
         }
@@ -1092,9 +1518,24 @@ impl Shell {
             flight.release();
         }
         if let Some(model) = &self.model {
-            model.set_pose(BodyTransform::from_snapshot(&snapshot));
+            let pose = BodyTransform::from_snapshot(&snapshot);
+            model.set_pose(pose);
             renderer.set_shadow_focus(Some(shadow_focus(&snapshot)));
+            renderer.set_lamps(&lights::beams(
+                &snapshot,
+                &flight.aircraft,
+                &pose,
+                model.centre_of(lights::LANDING_LENS),
+                model.centre_of(lights::TAXI_LENS),
+            ));
             renderer.set_clouds(cloud_layer(&self.weather, world.airport.elevation, s.location));
+            renderer.set_sidereal_angle(sun::sidereal_angle(s.utc));
+            renderer.set_moon(Some(DVec3::from(sun::moon_ecef(s.utc))));
+            let (seen, top) = haze(&self.weather, self.weather.visibility, world.airport.elevation);
+            renderer.set_visibility(seen, top);
+            renderer.set_surface_wind(
+                wind_ecef(self.weather.wind_direction, self.weather.wind_speed, s.location).as_vec3(),
+            );
             // Streamed tiles publish new surfaces often; relaying the runways every few seconds keeps
             // them on the ground without rebuilding them every frame.
             if let Some(runways) = &self.runways
@@ -1175,6 +1616,14 @@ impl Shell {
                     model: self.model.as_ref().map_or(ModelStatus::Idle, ModelController::status),
                     model_missing: self.model_missing.as_deref(),
                     buildings: self.scenery.as_ref().map(scenery::Scenery::summary),
+                    render: dev::Render {
+                        scale: renderer.render_scale(),
+                        size: renderer.render_size(),
+                        output: presenter.size(),
+                        sharpen: renderer.upscale_sharpening(),
+                        timing: self.gpu_timing,
+                        times: &self.gpu_times,
+                    },
                 };
                 dev.run(Some(window), &view, &mut self.input.mapping)
             }
@@ -1185,9 +1634,55 @@ impl Shell {
         } else {
             self.chase.inputs(&snapshot, dt as f32)
         };
+        if let Some(height) = self.render_height {
+            // Unchanged scales cost nothing; a resized window gets a new one.
+            renderer.set_render_scale(gpu, scale_for_height(height, presenter.size().1));
+        }
+        if let Some(checked) = &mut self.hot_shaders
+            && checked.elapsed() >= SHADER_POLL
+        {
+            *checked = Instant::now();
+            report_reloads(renderer.reload(gpu), self.dev.as_mut());
+        }
         presenter.render(gpu, renderer, &camera)?;
+        if self.gpu_timing
+            && let Some(times) = renderer.poll_gpu_times(gpu)
+        {
+            average(&mut self.gpu_times, times);
+        }
         window.request_redraw();
         Ok(requests)
+    }
+}
+
+/// Running averages of pass times, over about a second at 60 frames a second. A frame whose
+/// passes differ, as when the aircraft shadow comes or goes, starts them again.
+fn average(averages: &mut Vec<(&'static str, f64)>, times: Vec<(&'static str, f64)>) {
+    const KEEP: f64 = 0.95;
+    let same = averages.len() == times.len() && averages.iter().zip(&times).all(|(a, t)| a.0 == t.0);
+    if !same {
+        *averages = times;
+        return;
+    }
+    for (average, (_, ms)) in averages.iter_mut().zip(times) {
+        average.1 = average.1 * KEEP + ms * (1.0 - KEEP);
+    }
+}
+
+/// Logs what a round of shader hot reload did, and shows the last of it in the dev overlay.
+fn report_reloads(reloads: vfs_render::Reloads, dev: Option<&mut dev::DevOverlay>) {
+    let mut message = None;
+    if !reloads.rebuilt.is_empty() {
+        log::info!("shaders rebuilt: {}", reloads.rebuilt.join(", "));
+        message = Some(format!("Shaders rebuilt: {}", reloads.rebuilt.join(", ")));
+    }
+    for (label, error) in &reloads.failed {
+        log::error!("shader {label} kept its last pipeline: {error}");
+        let first = error.lines().find(|line| !line.trim().is_empty()).unwrap_or_default();
+        message = Some(format!("Shader {label} kept its last pipeline: {first}"));
+    }
+    if let (Some(message), Some(dev)) = (message, dev) {
+        dev.report(message);
     }
 }
 
@@ -1337,7 +1832,27 @@ impl ApplicationHandler for Shell {
 
 #[cfg(test)]
 mod tests {
+
+    /// A US report of 10 statute miles is clear air; 3 miles hazes; the layer stops at a low cloud
+    /// base.
+    #[test]
+    fn ten_statute_miles_is_clear_air() {
+        let weather = Weather { cloud_coverage: 0.0, ..Weather::default() };
+        assert_eq!(haze(&weather, 10.0 * 1_609.344, 2_000.0), (50_000.0, 3_000.0));
+        assert_eq!(haze(&weather, 3.0 * 1_609.344, 2_000.0).0, (3.0 * 1_609.344) as f32);
+        let low = Weather { cloud_coverage: 1.0, cloud_base: 300.0, ..Weather::default() };
+        assert_eq!(haze(&low, 5_000.0, 2_000.0), (5_000.0, 2_300.0));
+    }
     use super::*;
+
+    #[test]
+    fn a_render_height_is_a_fraction_of_the_output_height() {
+        assert!((scale_for_height(1080.0, 1600) - 0.675).abs() < 1e-6);
+        assert_eq!(scale_for_height(1080.0, 1080), 1.0);
+        // Over 1 at a small window; the renderer keeps it to full size.
+        assert!(scale_for_height(1080.0, 900) > 1.0);
+        assert!(scale_for_height(1080.0, 0).is_finite());
+    }
 
     /// Holding the yoke with the left button, as from the cockpit.
     fn holding_the_yoke() -> Shell {

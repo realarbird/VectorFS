@@ -6,24 +6,34 @@ use glam::{DVec3, Mat4, Vec3, Vec4};
 use vfs_core::geodesy::{from_ecef, ned_basis};
 
 use crate::atmosphere::{
-    Atmosphere, bind_group, linear_sampler, pipeline_layout, sampler_entry, texture_entry, texture_entry_dim,
-    uniform_entry,
+    ATMOSPHERE, Atmosphere, bind_group, linear_sampler, pipeline_layout, sampler_entry, texture_entry,
+    texture_entry_dim, uniform_entry,
 };
-use crate::clouds::{CloudLayer, Clouds};
-use crate::frame::{CascadeViews, FrameView, GeometryPass, OverlayPass, Targets, VIEW_WGSL, ViewUniform};
+use crate::clouds::{CLOUD_SHADOW, CloudLayer, CloudShadowMap, Clouds, HAZE_LIGHT};
+use crate::frame::{
+    CascadeViews, FOG_WGSL, FrameView, GeometryPass, OverlayPass, Targets, VIEW_WGSL, ViewUniform,
+};
 use crate::gpu::Gpu;
+use crate::hot::{Hot, Reloads, Shader, Source};
+use crate::lamps::{Lamp, LampsUniform};
 use crate::occlusion::{AmbientOcclusion, OcclusionView};
 use crate::post::{Exposure, Post};
+use crate::precipitation::{Precipitation, PrecipitationView};
 use crate::shadow::{AircraftShadow, CASCADE_SPLITS, CascadeShadow, ShadowFocus, ShadowTarget, cascade};
+use crate::stand_in::StandIn;
+use crate::stars::Stars;
 use crate::taa::{JUMP_M, Temporal, halton};
+use crate::timing::Timer;
 
-const ATMOSPHERE: &str = include_str!("shaders/atmosphere.wgsl");
-const LIGHTING: &str = include_str!("shaders/lighting.wgsl");
-const TONEMAP: &str = include_str!("shaders/tonemap.wgsl");
+const LIGHTING: Shader = crate::shader!("shaders/lighting.wgsl");
+const TONEMAP: Shader = crate::shader!("shaders/tonemap.wgsl");
 
 /// Linear HDR colour for every pass before tone mapping.
 pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const NEAR_PLANE_M: f32 = 0.05;
+/// The smallest render scale: below half the output's size, eight jitter positions leave output
+/// pixels sampled too rarely to stay sharp.
+pub const MIN_RENDER_SCALE: f32 = 0.5;
 
 /// What a frame needs from the simulation and camera. Directions are unit vectors in ECEF axes.
 #[derive(Clone, Copy, Debug)]
@@ -41,6 +51,12 @@ pub struct FrameInputs {
 
 /// Fraction of the final image taken from the bloom chain.
 const BLOOM_STRENGTH: f32 = 0.03;
+/// Contrast-adaptive sharpening of an upscaled frame: this much at any scale below 1, and
+/// [`SHARPENING_PER_SCALE`] more per unit of scale given up, so 0.5 at a scale of 0.75 and 0.6 at
+/// 0.5. Chosen so a moving KJAC approach comes closer to full size's detail at both without
+/// passing it. At full size there is none.
+const SHARPENING: f32 = 0.4;
+const SHARPENING_PER_SCALE: f32 = 0.4;
 
 pub struct Renderer {
     targets: Targets,
@@ -48,23 +64,36 @@ pub struct Renderer {
     view_buffer: wgpu::Buffer,
     view_layout: wgpu::BindGroupLayout,
     view_group: wgpu::BindGroup,
-    lighting_pipeline: wgpu::RenderPipeline,
+    lighting_pipeline: Hot<wgpu::RenderPipeline>,
     lighting_inputs: wgpu::BindGroup,
+    lamps_buffer: wgpu::Buffer,
+    lamps: Vec<Lamp>,
     lighting_targets_layout: wgpu::BindGroupLayout,
     lighting_targets: wgpu::BindGroup,
     post: Post,
     tonemap_uniform: wgpu::Buffer,
     tonemap_sampler: wgpu::Sampler,
-    tonemap_pipeline: wgpu::RenderPipeline,
+    tonemap_pipeline: Hot<wgpu::RenderPipeline>,
     tonemap_layout: wgpu::BindGroupLayout,
     tonemap_group: wgpu::BindGroup,
     passes: Vec<Box<dyn GeometryPass>>,
     shadow: AircraftShadow,
     shadow_focus: Option<ShadowFocus>,
     cascades: CascadeShadow,
+    /// How much sunlight gets through the cloud layer, drawn by the clouds before the resolve.
+    cloud_shadow: CloudShadowMap,
     occlusion: AmbientOcclusion,
     temporal: Temporal,
     clouds: Clouds,
+    stars: Stars,
+    precipitation: Precipitation,
+    /// The Earth's turn from the stars, radians: Greenwich sidereal time.
+    sidereal: f64,
+    /// The moon's centre, ECEF metres.
+    moon: Option<DVec3>,
+    /// The low-visibility haze: extinction per metre past the clear atmosphere's, and its
+    /// layer's top, metres above the ellipsoid.
+    fog: (f32, f32),
     forward_group: wgpu::BindGroup,
     /// The sub-pixel shift, NDC, last frame's projection had.
     jitter: glam::Vec2,
@@ -72,7 +101,33 @@ pub struct Renderer {
     overlays: Vec<Box<dyn OverlayPass>>,
     previous: Option<(DVec3, Mat4)>,
     frame: u64,
+    timer: Timer,
+    /// The size frames are drawn at; the scene renders at `scale` times it.
+    output: (u32, u32),
+    scale: f32,
+    /// Below a scale of 1, the output-size HDR frame the temporal pass upscales into, which the
+    /// post chain reads in place of `targets.hdr`.
+    upscaled: Option<wgpu::Texture>,
+    upscaled_view: Option<wgpu::TextureView>,
+    /// Whether an upscaled frame is sharpened in the tone map; on by default.
+    sharpen: bool,
+    /// How wet paved surfaces are, 0 to 1, for the passes that show it.
+    wetness: f32,
+    /// The surface wind, ECEF axes, m/s, towards where it blows.
+    surface_wind: Vec3,
+    /// Seconds of frame time, wrapped every [`CLOCK_WRAP_S`].
+    clock: f32,
+    stand_in: StandIn,
 }
+
+/// The animation clock's cycle (`environment.w` in the view uniform): long enough that nothing
+/// visibly repeats, short enough that an f32 keeps sub-millisecond steps.
+pub const CLOCK_WRAP_S: f32 = 600.0;
+/// The moon's mean radius, metres.
+const MOON_RADIUS_M: f64 = 1_737_400.0;
+/// The visibility the clear atmosphere already gives (its own Rayleigh and Mie scattering, by
+/// eye), metres: reported visibility under it adds haze.
+const CLEAR_VISIBILITY_M: f32 = 50_000.0;
 
 impl Renderer {
     pub fn new(gpu: &Gpu, output_format: wgpu::TextureFormat, width: u32, height: u32) -> Self {
@@ -112,7 +167,14 @@ impl Renderer {
                     },
                     count: None,
                 },
+                uniform_entry(7, fragment),
             ],
+        });
+        let lamps_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("lamps"),
+            size: size_of::<LampsUniform>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
         });
         let lut_sampler = linear_sampler(gpu, wgpu::AddressMode::ClampToEdge);
         let sky_view_sampler = linear_sampler(gpu, wgpu::AddressMode::Repeat);
@@ -127,6 +189,7 @@ impl Renderer {
                 wgpu::BindingResource::Sampler(&sky_view_sampler),
                 wgpu::BindingResource::TextureView(&atmosphere.aerial),
                 atmosphere.irradiance.as_entire_binding(),
+                lamps_buffer.as_entire_binding(),
             ],
         );
         let lighting_targets_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -172,17 +235,40 @@ impl Renderer {
                     count: None,
                 },
                 texture_entry(7, fragment),
+                uniform_entry(8, fragment),
+                texture_entry(9, fragment),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 10,
+                    visibility: fragment,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
             ],
         });
         let shadow = AircraftShadow::new(gpu, &view_layout);
         let cascades = CascadeShadow::new(gpu, &view_layout);
+        let cloud_shadow = CloudShadowMap::new(gpu);
         let occlusion = AmbientOcclusion::new(gpu, &targets, &view_buffer, NEAR_PLANE_M);
-        let lighting_targets =
-            lighting_targets_group(gpu, &lighting_targets_layout, &targets, &shadow, &cascades, &occlusion);
-        let lighting_pipeline = fullscreen_pipeline(
+        let lighting_targets = lighting_targets_group(
+            gpu,
+            &lighting_targets_layout,
+            &targets,
+            &shadow,
+            &cascades,
+            &occlusion,
+            &cloud_shadow,
+        );
+        let lighting_pipeline = fullscreen_hot(
             gpu,
             "lighting",
-            &[ATMOSPHERE, VIEW_WGSL, LIGHTING].concat(),
+            vec![
+                ATMOSPHERE.into(),
+                VIEW_WGSL.into(),
+                FOG_WGSL.into(),
+                CLOUD_SHADOW.into(),
+                HAZE_LIGHT.into(),
+                LIGHTING.into(),
+            ],
             &[&lighting_inputs_layout, &lighting_targets_layout],
             HDR_FORMAT,
         );
@@ -213,10 +299,14 @@ impl Renderer {
             ],
         });
         let tonemap_pipeline =
-            fullscreen_pipeline(gpu, "tonemap", TONEMAP, &[&tonemap_layout], output_format);
+            fullscreen_hot(gpu, "tonemap", vec![TONEMAP.into()], &[&tonemap_layout], output_format);
         let post = Post::new(gpu, &targets.hdr, targets.width, targets.height);
-        let temporal = Temporal::new(gpu, &targets, &view_buffer, &post.exposure);
-        let clouds = Clouds::new(gpu, &targets, &view_buffer, &atmosphere);
+        let output = (targets.width, targets.height);
+        let temporal = Temporal::new(gpu, &targets, output, &view_buffer, &post.exposure);
+        let clouds = Clouds::new(gpu, &targets, &view_buffer, &atmosphere, &cloud_shadow);
+        let stars = Stars::new(gpu, &view_layout, &atmosphere);
+        let precipitation = Precipitation::new(gpu, &view_layout, &targets);
+        let stand_in = StandIn::new(gpu, &targets);
         let forward_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("forward light"),
             layout: &crate::frame::forward_layout(&gpu.device),
@@ -227,7 +317,7 @@ impl Renderer {
         });
         let tonemap_sampler = linear_sampler(gpu, wgpu::AddressMode::ClampToEdge);
         let tonemap_group =
-            tonemap_group(gpu, &tonemap_layout, &tonemap_uniform, &tonemap_sampler, &targets, &post);
+            tonemap_group(gpu, &tonemap_layout, &tonemap_uniform, &tonemap_sampler, &targets.hdr, &post);
 
         Self {
             targets,
@@ -237,6 +327,8 @@ impl Renderer {
             view_group,
             lighting_pipeline,
             lighting_inputs,
+            lamps_buffer,
+            lamps: Vec::new(),
             lighting_targets_layout,
             lighting_targets,
             post,
@@ -249,15 +341,31 @@ impl Renderer {
             shadow,
             shadow_focus: None,
             cascades,
+            cloud_shadow,
             occlusion,
             temporal,
             clouds,
+            stars,
+            precipitation,
+            sidereal: 0.0,
+            moon: None,
+            fog: (0.0, 0.0),
             forward_group,
             jitter: glam::Vec2::ZERO,
             fov_y: 0.0,
             overlays: Vec::new(),
             previous: None,
             frame: 0,
+            timer: Timer::default(),
+            output,
+            scale: 1.0,
+            upscaled: None,
+            upscaled_view: None,
+            sharpen: true,
+            wetness: 0.0,
+            surface_wind: Vec3::ZERO,
+            clock: 0.0,
+            stand_in,
         }
     }
 
@@ -299,11 +407,208 @@ impl Renderer {
         self.shadow_focus = focus;
     }
 
+    /// The lamps that light the world from the next frame on, such as the aircraft's landing and
+    /// taxi lights. Only the first [`crate::MAX_LAMPS`] usable ones are drawn.
+    pub fn set_lamps(&mut self, lamps: &[Lamp]) {
+        self.lamps.clear();
+        self.lamps.extend_from_slice(lamps);
+    }
+
+    /// GPU time per pass, for the bench: from the next frame on, each pass writes a timestamp where
+    /// it begins and ends. Returns whether timing is on; it can't be without timestamp queries on
+    /// the adapter. Off by default, and off nothing is recorded differently.
+    pub fn set_gpu_timing(&mut self, gpu: &Gpu, on: bool) -> bool {
+        self.timer.set(gpu, on)
+    }
+
+    /// The last frame's GPU milliseconds per pass, passes of one name (the bloom chain's levels,
+    /// the three cascades) added together, in the order they ran; `None` while timing is off.
+    /// Waits for the frame. Overlays and work a pass submits on its own are not timed.
+    pub fn gpu_times(&mut self, gpu: &Gpu) -> Option<Vec<(&'static str, f64)>> {
+        let times = self.timer.read(gpu)?;
+        self.stand_in.calibrate(&times);
+        Some(times)
+    }
+
+    /// As [`gpu_times`](Self::gpu_times) for the newest frame that has finished since the last
+    /// call, without waiting, for a window that keeps drawing: `None` until another finishes.
+    pub fn poll_gpu_times(&mut self, gpu: &Gpu) -> Option<Vec<(&'static str, f64)>> {
+        let times = self.timer.poll(gpu)?;
+        self.stand_in.calibrate(&times);
+        Some(times)
+    }
+
+    /// A stand-in load for passes not written yet: from the next frame on, a pass of arithmetic at
+    /// the render size, named `stand-in` in the pass times, that changes nothing in the frame. While
+    /// pass times are taken, each reading moves its cost towards `ms` GPU milliseconds; without
+    /// them it keeps the cost it has. `None`, the default, records no pass.
+    pub fn set_stand_in_load(&mut self, ms: Option<f32>) {
+        self.stand_in.set(ms);
+    }
+
+    /// The stand-in load's target, whether pass times have calibrated it since the target was
+    /// set, and the rounds of arithmetic it now does.
+    pub fn stand_in_load(&self) -> (Option<f32>, bool, u32) {
+        (self.stand_in.target_ms, self.stand_in.calibrated, self.stand_in.rounds())
+    }
+
+    /// Rebuilds every pipeline whose WGSL changed in the source tree since the last call, its own
+    /// and its passes', for shader hot reload; see [`Hot`]. A pipeline that fails to build keeps
+    /// the one it had. The first call rebuilds only what differs from the embedded text.
+    pub fn reload(&mut self, gpu: &Gpu) -> Reloads {
+        let mut reloads = Reloads::default();
+        self.atmosphere.reload(gpu, &mut reloads);
+        self.lighting_pipeline.refresh(gpu, &mut reloads);
+        self.tonemap_pipeline.refresh(gpu, &mut reloads);
+        self.post.reload(gpu, &mut reloads);
+        self.occlusion.reload(gpu, &mut reloads);
+        self.temporal.reload(gpu, &mut reloads);
+        self.clouds.reload(gpu, &mut reloads);
+        self.stars.reload(gpu, &mut reloads);
+        self.precipitation.reload(gpu, &mut reloads);
+        self.stand_in.reload(gpu, &mut reloads);
+        for pass in &mut self.passes {
+            pass.reload(gpu, &mut reloads);
+        }
+        reloads
+    }
+
+    /// The size frames are drawn at, which `render`'s output must have.
     pub fn resize(&mut self, gpu: &Gpu, width: u32, height: u32) {
-        if width == 0 || height == 0 || (width, height) == (self.targets.width, self.targets.height) {
+        if width == 0 || height == 0 || (width, height) == self.output {
             return;
         }
-        self.targets = Targets::new(gpu, width, height);
+        self.output = (width, height);
+        self.rebuild(gpu);
+    }
+
+    /// Renders the scene at `scale` times the output's size, from [`MIN_RENDER_SCALE`] to 1 (the
+    /// default), and upscales it in the temporal pass. That pass then runs even with temporal
+    /// anti-aliasing off, from this frame's samples alone. At 1 nothing differs from before
+    /// there was a scale.
+    pub fn set_render_scale(&mut self, gpu: &Gpu, scale: f32) {
+        let scale = if scale.is_finite() { scale.clamp(MIN_RENDER_SCALE, 1.0) } else { 1.0 };
+        if scale != self.scale {
+            self.scale = scale;
+            self.rebuild(gpu);
+        }
+    }
+
+    pub fn render_scale(&self) -> f32 {
+        self.scale
+    }
+
+    /// Whether a frame rendered below the output's size is sharpened after upscaling, more the
+    /// smaller it renders (contrast-adaptive, in the tone map). On by default; at full size there
+    /// is nothing to sharpen either way.
+    pub fn set_upscale_sharpening(&mut self, on: bool) {
+        self.sharpen = on;
+    }
+
+    pub fn upscale_sharpening(&self) -> bool {
+        self.sharpen
+    }
+
+    /// How wet paved surfaces look from the next frame on, 0 (dry, the default) to 1 (standing
+    /// water): passes read it from the view uniform (`detail.y`). Only the look changes; the
+    /// simulation's surface is its own.
+    pub fn set_wetness(&mut self, wetness: f32) {
+        self.wetness = if wetness.is_finite() { wetness.clamp(0.0, 1.0) } else { 0.0 };
+    }
+
+    pub fn wetness(&self) -> f32 {
+        self.wetness
+    }
+
+    /// The wind at the surface from the next frame on, in ECEF axes, m/s, towards where it blows:
+    /// passes read it from the view uniform (`environment.xyz`) to ripple water. Calm (zero, the
+    /// default) leaves water a mirror. Only the look changes.
+    pub fn set_surface_wind(&mut self, wind_ecef: Vec3) {
+        self.surface_wind = if wind_ecef.is_finite() { wind_ecef } else { Vec3::ZERO };
+    }
+
+    pub fn surface_wind(&self) -> Vec3 {
+        self.surface_wind
+    }
+
+    /// How far one can see, metres, in a hazy layer up to `top_m` above the ellipsoid: past the
+    /// clear atmosphere's own (`CLEAR_VISIBILITY_M`), the haze takes 3.912 / visibility of the
+    /// light per metre (Koschmieder) and its own light fills in. At or beyond the clear
+    /// atmosphere's visibility, the default, nothing changes.
+    pub fn set_visibility(&mut self, visibility_m: f32, top_m: f32) {
+        let extra = 3.912 / visibility_m.max(1.0) - 3.912 / CLEAR_VISIBILITY_M;
+        self.fog =
+            if extra.is_finite() && extra > 0.0 && top_m.is_finite() { (extra, top_m) } else { (0.0, 0.0) };
+    }
+
+    /// How hard it rains from the next frame on, 0 (dry, the default) to 1 (heavy): drops falling
+    /// around the eye, carried by the surface wind and streaking as it moves. Only the look
+    /// changes.
+    pub fn set_rain(&mut self, intensity: f32) {
+        self.precipitation.set_rain(if intensity.is_finite() { intensity.clamp(0.0, 1.0) } else { 0.0 });
+    }
+
+    /// How hard it rains, as `set_rain` left it.
+    pub fn rain(&self) -> f32 {
+        self.precipitation.rain()
+    }
+
+    /// How hard it snows from the next frame on, 0 (none, the default) to 1 (heavy): flakes
+    /// drifting down around the eye on the surface wind. Only the look changes.
+    pub fn set_snow(&mut self, intensity: f32) {
+        self.precipitation.set_snow(if intensity.is_finite() { intensity.clamp(0.0, 1.0) } else { 0.0 });
+    }
+
+    /// How hard it snows, as `set_snow` left it.
+    pub fn snow(&self) -> f32 {
+        self.precipitation.snow()
+    }
+
+    /// Where the moon's centre is, ECEF metres, or `None` to draw no moon (the default). The sky
+    /// shows it as a disc lit by the sun from the eye's place, so its phase follows.
+    pub fn set_moon(&mut self, centre_ecef: Option<DVec3>) {
+        self.moon = centre_ecef.filter(|c| c.is_finite());
+    }
+
+    /// How far the Earth has turned from the stars, radians: Greenwich mean sidereal time as an
+    /// angle, which turns the star field into ECEF axes. 0 by default.
+    pub fn set_sidereal_angle(&mut self, radians: f64) {
+        self.sidereal = if radians.is_finite() { radians } else { 0.0 };
+    }
+
+    /// The size the scene renders at.
+    pub fn render_size(&self) -> (u32, u32) {
+        (self.targets.width, self.targets.height)
+    }
+
+    /// How strongly the tone map sharpens the frame: 0 at full size, more the further below it the
+    /// scene renders, since the upscaled frame is softer.
+    fn sharpening(&self) -> f32 {
+        if self.sharpen && self.upscaled.is_some() {
+            (SHARPENING + (1.0 - self.scale) * SHARPENING_PER_SCALE).clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+    }
+
+    /// How many mip levels sharper than the render size surface textures sample, so an upscaled
+    /// frame keeps the output's texture detail: log2 of the render height over the output's, 0 at
+    /// full size.
+    fn mip_bias(&self) -> f32 {
+        if self.upscaled.is_some() { (self.targets.height as f32 / self.output.1 as f32).log2() } else { 0.0 }
+    }
+
+    /// New targets for the output size and scale, and everything bound to them.
+    fn rebuild(&mut self, gpu: &Gpu) {
+        let (width, height) = self.output;
+        let scaled = |side: u32| ((side as f32 * self.scale).round() as u32).clamp(1, side);
+        self.targets = Targets::new(gpu, scaled(width), scaled(height));
+        let upscaling = (self.targets.width, self.targets.height) != self.output;
+        self.upscaled = upscaling.then(|| upscaled_target(gpu, self.output));
+        self.upscaled_view = self
+            .upscaled
+            .as_ref()
+            .map(|texture| texture.create_view(&wgpu::TextureViewDescriptor::default()));
         self.occlusion.resize(gpu, &self.targets, &self.view_buffer);
         self.lighting_targets = lighting_targets_group(
             gpu,
@@ -312,24 +617,30 @@ impl Renderer {
             &self.shadow,
             &self.cascades,
             &self.occlusion,
+            &self.cloud_shadow,
         );
-        self.post.resize(gpu, &self.targets.hdr, width, height);
-        self.temporal.resize(gpu, &self.targets, &self.view_buffer, &self.post.exposure);
-        self.clouds.resize(gpu, &self.targets, &self.view_buffer, &self.atmosphere);
+        let post_input = self.upscaled_view.as_ref().unwrap_or(&self.targets.hdr);
+        self.post.resize(gpu, post_input, width, height);
+        self.temporal.resize(gpu, &self.targets, self.output, &self.view_buffer, &self.post.exposure);
+        self.clouds.resize(gpu, &self.targets, &self.view_buffer, &self.atmosphere, &self.cloud_shadow);
+        self.stand_in.resize(gpu, &self.targets);
+        self.precipitation.resize(gpu, &self.targets);
         self.tonemap_group = tonemap_group(
             gpu,
             &self.tonemap_layout,
             &self.tonemap_uniform,
             &self.tonemap_sampler,
-            &self.targets,
+            self.upscaled_view.as_ref().unwrap_or(&self.targets.hdr),
             &self.post,
         );
     }
 
     pub fn render(&mut self, gpu: &Gpu, output: &wgpu::TextureView, inputs: &FrameInputs) {
         let (width, height) = (self.targets.width as f32, self.targets.height as f32);
+        // The output's shape, which a smaller render size only approximates after rounding.
+        let aspect = self.output.0 as f32 / self.output.1 as f32;
         let view = look_to_mat4(Vec3::ZERO, inputs.forward, inputs.up);
-        let projection = perspective_infinite_reverse(inputs.fov_y, width / height, NEAR_PLANE_M);
+        let projection = perspective_infinite_reverse(inputs.fov_y, aspect, NEAR_PLANE_M);
         // The sub-pixel shift is a translation in clip space; motion vectors carry the change in it,
         // which the temporal pass takes back out.
         let jitter = if self.temporal.enabled {
@@ -346,6 +657,10 @@ impl Renderer {
         self.fov_y = inputs.fov_y;
         let view_proj = Mat4::from_translation(jitter.extend(0.0)) * projection * view;
         // Positions are relative to this frame's eye; last frame's matrix expects them relative to its eye.
+        // How fast the eye moves, from where it was last frame; rain and snow streak by it.
+        let eye_velocity = self
+            .previous
+            .map_or(DVec3::ZERO, |(eye, _)| (inputs.eye_ecef - eye) / f64::from(inputs.dt.max(1e-3)));
         let prev_view_proj = match self.previous {
             Some((eye, matrix)) => matrix * Mat4::from_translation((inputs.eye_ecef - eye).as_vec3()),
             None => view_proj,
@@ -364,7 +679,6 @@ impl Renderer {
         let light = caster.map(|focus| AircraftShadow::place(inputs.eye_ecef, sun, focus));
         // The terrain's cascades, whenever the sun is up.
         let sun_up = sun.dot(-down) > -0.05;
-        let aspect = width / height;
         let half_diagonal = ((inputs.fov_y * 0.5).tan() * (1.0 + aspect * aspect).sqrt()).atan();
         let fitted: Option<[(Mat4, f32); 3]> = sun_up.then(|| {
             std::array::from_fn(|i| {
@@ -397,8 +711,21 @@ impl Renderer {
                 f32::from(u8::from(fitted.is_some())),
             ],
             cascade_texels: fitted.map_or([0.0; 4], |c| [c[0].1, c[1].1, c[2].1, 0.0]),
+            detail: [self.mip_bias(), self.wetness, 0.0, 0.0],
+            environment: self.surface_wind.extend(self.clock).to_array(),
+            moon: self.moon.map_or([0.0; 4], |centre| {
+                let towards = centre - inputs.eye_ecef;
+                let radius = (MOON_RADIUS_M / towards.length()).clamp(0.0, 1.0).asin();
+                ecef_to_local
+                    .transform_vector3(towards.normalize().as_vec3())
+                    .extend(radius as f32)
+                    .to_array()
+            }),
+            fog: [self.fog.0, self.fog.1, geodetic.altitude as f32, 0.0],
         };
         gpu.queue.write_buffer(&self.view_buffer, 0, bytemuck::bytes_of(&uniform));
+        let lamps = crate::lamps::uniform(&self.lamps, inputs.eye_ecef);
+        gpu.queue.write_buffer(&self.lamps_buffer, 0, bytemuck::bytes_of(&lamps));
         if let Some((matrix, _)) = light {
             let light_view = ViewUniform {
                 view_proj: matrix.to_cols_array_2d(),
@@ -422,7 +749,7 @@ impl Renderer {
         gpu.queue.write_buffer(
             &self.tonemap_uniform,
             0,
-            bytemuck::bytes_of(&[BLOOM_STRENGTH, 0.0f32, 0.0, 0.0]),
+            bytemuck::bytes_of(&[BLOOM_STRENGTH, self.sharpening(), 0.0, 0.0]),
         );
 
         let frame_view = FrameView {
@@ -431,15 +758,19 @@ impl Renderer {
             sun_ecef: sun,
             frame: self.frame,
             viewport: (self.targets.width, self.targets.height),
+            output: self.output,
             fov_y: inputs.fov_y,
             cascades: fitted.map(|c| CascadeViews { matrices: c.map(|(m, _)| m), texels: c.map(|(_, t)| t) }),
+            dt: inputs.dt,
         };
         for pass in &mut self.passes {
             pass.prepare(gpu, &frame_view);
         }
 
+        self.timer.begin_frame();
+        let timer = &mut self.timer;
         let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        self.atmosphere.update(&mut encoder);
+        self.atmosphere.update(&mut encoder, timer);
         if light.is_some() {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("aircraft shadow"),
@@ -452,6 +783,7 @@ impl Renderer {
                     }),
                     stencil_ops: None,
                 }),
+                timestamp_writes: timer.render("aircraft shadow"),
                 ..Default::default()
             });
             pass.set_bind_group(0, &self.shadow.view_group, &[]);
@@ -472,6 +804,7 @@ impl Renderer {
                         }),
                         stencil_ops: None,
                     }),
+                    timestamp_writes: timer.render("terrain shadow"),
                     ..Default::default()
                 });
                 pass.set_bind_group(0, &self.cascades.view_groups[i], &[]);
@@ -508,6 +841,7 @@ impl Renderer {
                     }),
                     stencil_ops: None,
                 }),
+                timestamp_writes: timer.render("gbuffer"),
                 ..Default::default()
             });
             pass.set_bind_group(0, &self.view_group, &[]);
@@ -518,23 +852,39 @@ impl Renderer {
         // The pattern turns every frame only when the temporal pass is there to average it.
         let frame = if self.temporal.enabled { self.frame } else { 0 };
         let camera = OcclusionView { forward: inputs.forward, up: inputs.up, fov_y: inputs.fov_y, frame };
-        self.occlusion.run(gpu, &mut encoder, &self.targets, &camera);
+        self.occlusion.run(gpu, &mut encoder, &self.targets, &camera, timer);
+        // The clouds move on and draw the shadow the resolve dims the sun by.
+        self.clouds.prepare(gpu, &self.cloud_shadow, inputs.eye_ecef, -down, geodetic.altitude, inputs.dt);
+        self.clouds.shadow(&mut encoder, &self.cloud_shadow, timer);
         draw_fullscreen(
             &mut encoder,
             "lighting",
             &self.targets.hdr,
             &self.lighting_pipeline,
             &[&self.lighting_inputs, &self.lighting_targets],
+            timer.render("lighting"),
         );
-        self.clouds.run(
-            gpu,
-            &mut encoder,
-            &self.targets,
-            inputs.eye_ecef,
-            -down,
-            geodetic.altitude,
-            inputs.dt,
-        );
+        // Stars where the sky shows, before the clouds lie over them.
+        let per_pixel = 2.0 * (inputs.fov_y * 0.5).tan() / self.targets.height as f32;
+        let falling = PrecipitationView {
+            eye_ecef: inputs.eye_ecef,
+            eye_velocity,
+            down,
+            wind: self.surface_wind,
+            dt: inputs.dt,
+            clip: projection * view,
+            output: self.output,
+            fov_y: inputs.fov_y,
+            under_cloud: self.clouds.layer.map_or(0.0, |layer| {
+                let (base, top) = (f64::from(layer.base_m), f64::from(layer.top_m.max(layer.base_m + 1.0)));
+                let into = ((geodetic.altitude - base) / (top - base)).clamp(0.0, 1.0);
+                let below = 1.0 - into * into * (3.0 - 2.0 * into);
+                layer.coverage.clamp(0.0, 1.0) * below as f32
+            }),
+        };
+        self.precipitation.prepare(gpu, &falling, &self.targets);
+        self.stars.draw(gpu, &mut encoder, &self.targets, &self.view_group, self.sidereal, per_pixel, timer);
+        self.clouds.run(&mut encoder, &self.targets, timer);
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("transparent"),
@@ -552,6 +902,7 @@ impl Renderer {
                     }),
                     stencil_ops: None,
                 }),
+                timestamp_writes: timer.render("transparent"),
                 ..Default::default()
             });
             pass.set_bind_group(0, &self.view_group, &[]);
@@ -560,17 +911,41 @@ impl Renderer {
                 geometry.draw_transparent(&mut pass);
             }
         }
-        if self.temporal.enabled {
-            self.temporal.run(gpu, &mut encoder, &self.targets, jitter_delta);
+        self.stand_in.run(gpu, &mut encoder, timer);
+        if let Some(upscaled) = &self.upscaled {
+            // Upscaling needs the temporal pass even when anti-aliasing is off; then each frame
+            // starts afresh from its own samples.
+            if !self.temporal.enabled {
+                self.temporal.reset = true;
+            }
+            self.temporal.run(gpu, &mut encoder, &self.targets, jitter_delta, jitter, upscaled, timer);
+        } else if self.temporal.enabled {
+            let hdr = &self.targets.hdr_texture;
+            self.temporal.run(gpu, &mut encoder, &self.targets, jitter_delta, jitter, hdr, timer);
         }
-        self.post.run(gpu, &mut encoder, inputs.exposure, inputs.dt);
-        draw_fullscreen(&mut encoder, "tonemap", output, &self.tonemap_pipeline, &[&self.tonemap_group]);
-        let size = (self.targets.width, self.targets.height);
+        // Rain and snow over the resolved frame, which the post chain reads.
+        let resolved = self.upscaled_view.as_ref().unwrap_or(&self.targets.hdr);
+        self.precipitation.draw(&mut encoder, resolved, &self.view_group, &self.forward_group, timer);
+        self.post.run(gpu, &mut encoder, inputs.exposure, inputs.dt, timer);
+        draw_fullscreen(
+            &mut encoder,
+            "tonemap",
+            output,
+            &self.tonemap_pipeline,
+            &[&self.tonemap_group],
+            timer.render("tonemap"),
+        );
+        let size = self.output;
         for overlay in &mut self.overlays {
             overlay.draw(gpu, &mut encoder, output, size);
         }
+        timer.resolve(&mut encoder);
         gpu.queue.submit([encoder.finish()]);
+        timer.submitted();
         self.frame += 1;
+        if inputs.dt.is_finite() && inputs.dt > 0.0 {
+            self.clock = (self.clock + inputs.dt).rem_euclid(CLOCK_WRAP_S);
+        }
     }
 }
 
@@ -580,6 +955,7 @@ pub(crate) fn draw_fullscreen(
     target: &wgpu::TextureView,
     pipeline: &wgpu::RenderPipeline,
     groups: &[&wgpu::BindGroup],
+    timestamp_writes: Option<wgpu::RenderPassTimestampWrites>,
 ) {
     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
         label: Some(label),
@@ -592,6 +968,7 @@ pub(crate) fn draw_fullscreen(
                 store: wgpu::StoreOp::Store,
             },
         })],
+        timestamp_writes,
         ..Default::default()
     });
     pass.set_pipeline(pipeline);
@@ -599,6 +976,20 @@ pub(crate) fn draw_fullscreen(
         pass.set_bind_group(index as u32, *group, &[]);
     }
     pass.draw(0..3, 0..1);
+}
+
+/// [`fullscreen_pipeline`] as a [`Hot`] pipeline, for shader hot reload.
+pub(crate) fn fullscreen_hot(
+    gpu: &Gpu,
+    label: &'static str,
+    sources: Vec<Source>,
+    groups: &[&wgpu::BindGroupLayout],
+    format: wgpu::TextureFormat,
+) -> Hot<wgpu::RenderPipeline> {
+    let groups: Vec<wgpu::BindGroupLayout> = groups.iter().map(|&group| group.clone()).collect();
+    Hot::new(gpu, label, sources, move |gpu, source| {
+        fullscreen_pipeline(gpu, label, source, &groups.iter().collect::<Vec<_>>(), format)
+    })
 }
 
 pub(crate) fn fullscreen_pipeline(
@@ -643,6 +1034,7 @@ fn lighting_targets_group(
     shadow: &AircraftShadow,
     cascades: &CascadeShadow,
     occlusion: &AmbientOcclusion,
+    clouds: &CloudShadowMap,
 ) -> wgpu::BindGroup {
     bind_group(
         gpu,
@@ -656,6 +1048,9 @@ fn lighting_targets_group(
             wgpu::BindingResource::Sampler(&shadow.sampler),
             wgpu::BindingResource::TextureView(&cascades.array),
             wgpu::BindingResource::TextureView(&occlusion.resolved),
+            clouds.uniform.as_entire_binding(),
+            wgpu::BindingResource::TextureView(&clouds.view),
+            wgpu::BindingResource::Sampler(&clouds.sampler),
         ],
     )
 }
@@ -665,7 +1060,7 @@ fn tonemap_group(
     layout: &wgpu::BindGroupLayout,
     uniform: &wgpu::Buffer,
     sampler: &wgpu::Sampler,
-    targets: &Targets,
+    hdr: &wgpu::TextureView,
     post: &Post,
 ) -> wgpu::BindGroup {
     bind_group(
@@ -673,10 +1068,27 @@ fn tonemap_group(
         layout,
         &[
             uniform.as_entire_binding(),
-            wgpu::BindingResource::TextureView(&targets.hdr),
+            wgpu::BindingResource::TextureView(hdr),
             wgpu::BindingResource::TextureView(&post.bloom_mips[0]),
             wgpu::BindingResource::Sampler(sampler),
             post.exposure.as_entire_binding(),
         ],
     )
+}
+
+/// The output-size HDR frame the temporal pass upscales into and the post chain reads.
+fn upscaled_target(gpu: &Gpu, (width, height): (u32, u32)) -> wgpu::Texture {
+    gpu.device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("upscaled hdr"),
+        size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: HDR_FORMAT,
+        // Rain is drawn over it after the temporal pass.
+        usage: wgpu::TextureUsages::TEXTURE_BINDING
+            | wgpu::TextureUsages::COPY_DST
+            | wgpu::TextureUsages::RENDER_ATTACHMENT,
+        view_formats: &[],
+    })
 }

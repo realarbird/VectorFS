@@ -6,9 +6,10 @@
 //! eye in f64 before converting to f32, so precision holds at any distance from the Earth's centre.
 
 use bytemuck::{Pod, Zeroable};
-use glam::{DVec3, Mat4, Vec3};
+use glam::{DVec3, Mat4, Vec3, Vec4};
 
 use crate::gpu::Gpu;
+use crate::hot::{Reloads, Shader};
 
 /// rgb: base colour (sRGB encoded), a: ambient occlusion.
 pub const GBUFFER_ALBEDO: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
@@ -16,8 +17,10 @@ pub const GBUFFER_ALBEDO: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormS
 pub const GBUFFER_NORMAL: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 /// xy: screen-space motion in NDC units since last frame.
 pub const GBUFFER_MOTION: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
-/// rgb: radiance the surface emits itself, in the frame's linear units ([`NITS_PER_UNIT`]); a unused.
-/// Surfaces that emit nothing write zero.
+/// rgb: radiance the surface emits itself, in the frame's linear units ([`NITS_PER_UNIT`]).
+/// Surfaces that emit nothing write zero. a: how much specular reflection the surface has, from 0
+/// (none: Lambertian only, as photographed ground wants) to 1 (a dielectric's full GGX reflection
+/// of the sun and sky at the normal's roughness).
 pub const GBUFFER_EMISSIVE: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 /// Luminance, in cd/m², of one unit of the frame's linear radiance. The sun's illuminance outside
 /// the atmosphere is the unit of irradiance, about 128 000 lux, so a white Lambertian surface
@@ -28,10 +31,13 @@ pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 pub const DEPTH_COMPARE: wgpu::CompareFunction = wgpu::CompareFunction::Greater;
 
 /// WGSL declaration of the shared view uniform. Prepend it to any shader that binds the view.
-pub const VIEW_WGSL: &str = include_str!("shaders/view.wgsl");
+pub const VIEW_WGSL: Shader = crate::shader!("shaders/view.wgsl");
+/// Low-visibility haze (`fog_through`), for passes that draw into the frame: prepend after
+/// [`VIEW_WGSL`] in a shader that declares `view`.
+pub const FOG_WGSL: Shader = crate::shader!("shaders/fog.wgsl");
 /// WGSL declaration of the forward light at group 3, for transparent surfaces. Prepend it after
 /// [`VIEW_WGSL`].
-pub const FORWARD_WGSL: &str = include_str!("shaders/forward.wgsl");
+pub const FORWARD_WGSL: Shader = crate::shader!("shaders/forward.wgsl");
 
 /// Layout of the forward light bind group, group 3 of every transparent pipeline. Identical
 /// layouts are interchangeable, so a pass can make its own.
@@ -91,6 +97,18 @@ pub(crate) struct ViewUniform {
     pub cascade_splits: [f32; 4],
     /// xyz: each cascade's texel size, metres.
     pub cascade_texels: [f32; 4],
+    /// x: mip bias for surface textures, log2 of the render scale (0 at full size). y: how wet
+    /// paved surfaces are, 0 to 1.
+    pub detail: [f32; 4],
+    /// xyz: the surface wind's velocity in ECEF axes, m/s, towards where it blows. w: the
+    /// animation clock, seconds, wrapping every [`crate::CLOCK_WRAP_S`].
+    pub environment: [f32; 4],
+    /// xyz: towards the moon's centre from the eye, east-north-up; w: its angular radius,
+    /// radians, 0 when there is no moon to draw.
+    pub moon: [f32; 4],
+    /// x: the low-visibility haze's extinction per metre past the clear atmosphere's, 0 for none;
+    /// y: its layer's top, metres above the ellipsoid; z: the eye's height above the ellipsoid.
+    pub fog: [f32; 4],
 }
 
 /// What geometry passes need to place themselves this frame.
@@ -102,12 +120,18 @@ pub struct FrameView {
     /// Unit vector toward the sun in ECEF axes.
     pub sun_ecef: Vec3,
     pub frame: u64,
-    /// Render target size in pixels, for screen-space level-of-detail decisions.
+    /// Render target size in pixels: what a pixel-sized mark must cover.
     pub viewport: (u32, u32),
+    /// The size frames are shown at, the viewport's unless the scene renders smaller and is
+    /// upscaled. Level of detail follows it, so upscaling keeps the output's detail.
+    pub output: (u32, u32),
     /// Vertical field of view in radians.
     pub fov_y: f32,
     /// The terrain's sun shadow cascades, whenever the sun is up.
     pub cascades: Option<CascadeViews>,
+    /// Seconds since the last frame, as the frame's inputs give it, for anything animated on the
+    /// display's clock rather than the simulation's.
+    pub dt: f32,
 }
 
 /// The terrain's sun shadow cascades for one frame, so a pass can choose what casts into each
@@ -121,10 +145,26 @@ pub struct CascadeViews {
     pub texels: [f32; 3],
 }
 
+impl CascadeViews {
+    /// Whether a sphere of `radius` metres around `relative` (eye-relative) touches cascade
+    /// `index`'s box. The map is affine, so a sphere reaches along each of the box's axes by its
+    /// radius times the length of that row.
+    pub fn touches(&self, index: usize, relative: Vec3, radius: f32) -> bool {
+        let m = self.matrices[index];
+        let p = relative.extend(1.0);
+        let reach = |row: Vec4| radius * row.truncate().length();
+        let (x, y, z) = (m.row(0), m.row(1), m.row(2));
+        x.dot(p).abs() <= 1.0 + reach(x)
+            && y.dot(p).abs() <= 1.0 + reach(y)
+            && z.dot(p) >= -reach(z)
+            && z.dot(p) <= 1.0 + reach(z)
+    }
+}
+
 impl FrameView {
-    /// Pixels covered by one metre seen face-on at one metre distance, vertically.
+    /// Output pixels covered by one metre seen face-on at one metre distance, vertically.
     pub fn pixels_per_radian(&self) -> f32 {
-        self.viewport.1 as f32 / (2.0 * (self.fov_y * 0.5).tan())
+        self.output.1 as f32 / (2.0 * (self.fov_y * 0.5).tan())
     }
 }
 
@@ -148,6 +188,9 @@ pub trait GeometryPass {
     /// [`forward_layout`]); use [`transparent_target`] and [`transparent_depth_state`]. Output is
     /// premultiplied: radiance the surface adds, and how much of what's behind it it hides.
     fn draw_transparent(&self, _pass: &mut wgpu::RenderPass<'_>) {}
+    /// Refreshes every [`crate::Hot`] pipeline the pass has, for shader hot reload. Passes without
+    /// any leave the default.
+    fn reload(&mut self, _gpu: &Gpu, _reloads: &mut Reloads) {}
 }
 
 /// A display-space layer drawn after tone mapping, such as the UI. `target` is the sRGB output the
@@ -238,5 +281,15 @@ impl Targets {
             emissive: target("gbuffer emissive", GBUFFER_EMISSIVE),
             depth: target("depth", DEPTH_FORMAT),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// The shaders wrap the animation clock where the renderer does.
+    #[test]
+    fn the_view_shader_wraps_the_clock_as_the_renderer_does() {
+        let line = format!("const CLOCK_WRAP_S: f32 = {:.1};", crate::CLOCK_WRAP_S);
+        assert!(super::VIEW_WGSL.text.contains(&line), "{line} not in view.wgsl");
     }
 }

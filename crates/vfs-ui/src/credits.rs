@@ -138,8 +138,7 @@ mod tests {
 
     #[test]
     fn credits_draw_over_the_world_with_no_other_screen_open() {
-        let Ok(mut capture) = Capture::new(640, 360) else {
-            eprintln!("Skipping credits capture: no GPU adapter");
+        let Some(mut capture) = Capture::for_test(640, 360) else {
             return;
         };
         if capture.gpu().is_software_adapter() {

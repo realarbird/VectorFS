@@ -195,7 +195,8 @@ fn fs_glass(in: Varyings, @builtin(front_facing) front_facing: bool) -> @locatio
     let tint = clamp(base_color.a, 0.0, 1.0) * 0.35;
     let scattered = base_color.rgb * tint * (0.6 * sky + 0.02 * sun);
     let alpha = clamp(tint + fresnel, 0.0, 1.0);
-    return vec4f(fresnel * sky + glint * sun + scattered, alpha);
+    // Behind low-visibility haze the pane fades into it: what's behind is already hazed.
+    return vec4f(fresnel * sky + glint * sun + scattered, alpha) * fog_through(in.world_pos);
 }
 
 /// A spinning two-blade propeller as the disc it sweeps, premultiplied. At radius r a blade's
@@ -214,5 +215,5 @@ fn fs_disc(in: Varyings, @builtin(front_facing) front_facing: bool) -> @location
     let light = forward_light.sky.rgb / 3.14159265 + forward_light.sun.rgb * abs(dot(n, sun_direction)) / 3.14159265;
     let paint = mix(vec3f(0.035), vec3f(0.75, 0.7, 0.55), tip);
     let alpha = (coverage + tip * 0.08) * clamp(draw.emission.z, 0.0, 1.0);
-    return vec4f(paint * light * alpha, alpha);
+    return vec4f(paint * light * alpha, alpha) * fog_through(in.world_pos);
 }

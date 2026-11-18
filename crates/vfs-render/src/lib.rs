@@ -7,24 +7,32 @@ mod clouds;
 mod frame;
 mod gpu;
 mod ground;
+mod hot;
+mod lamps;
 mod occlusion;
 mod post;
+mod precipitation;
 mod renderer;
 mod shadow;
+mod stand_in;
+mod stars;
 mod taa;
+mod timing;
 
 pub use capture::{CAPTURE_FORMAT, Capture};
 pub use clouds::CloudLayer;
 pub use frame::{
-    CascadeViews, DEPTH_COMPARE, DEPTH_FORMAT, FORWARD_WGSL, FrameView, GBUFFER_ALBEDO, GBUFFER_EMISSIVE,
-    GBUFFER_MOTION, GBUFFER_NORMAL, GeometryPass, NITS_PER_UNIT, OverlayPass, VIEW_WGSL, depth_state,
-    forward_layout, gbuffer_targets, transparent_depth_state, transparent_target,
+    CascadeViews, DEPTH_COMPARE, DEPTH_FORMAT, FOG_WGSL, FORWARD_WGSL, FrameView, GBUFFER_ALBEDO,
+    GBUFFER_EMISSIVE, GBUFFER_MOTION, GBUFFER_NORMAL, GeometryPass, NITS_PER_UNIT, OverlayPass, VIEW_WGSL,
+    depth_state, forward_layout, gbuffer_targets, transparent_depth_state, transparent_target,
 };
 pub use glam;
-pub use gpu::{Gpu, Presenter, smoke_test};
+pub use gpu::{Gpu, NoAdapter, Presenter, smoke_test};
 pub use ground::ReferenceGround;
+pub use hot::{Hot, Reloads, Shader, Source, embedded};
+pub use lamps::{Lamp, MAX_LAMPS};
 pub use post::Exposure;
-pub use renderer::{FrameInputs, HDR_FORMAT, Renderer};
+pub use renderer::{CLOCK_WRAP_S, FrameInputs, HDR_FORMAT, MIN_RENDER_SCALE, Renderer};
 pub use shadow::{
     CASCADE_SIZE, CASCADE_SPLITS, SHADOW_FORMAT, SHADOW_SIZE, ShadowFocus, ShadowTarget, cascade,
 };

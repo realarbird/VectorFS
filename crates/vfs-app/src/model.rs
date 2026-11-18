@@ -109,8 +109,7 @@ mod tests {
         std::fs::write(&imported, triangle()).unwrap();
 
         for start in [None, Some(broken.clone())] {
-            let Ok(mut capture) = Capture::new(64, 64) else {
-                eprintln!("Skipping model import test: no GPU adapter");
+            let Some(mut capture) = Capture::for_test(64, 64) else {
                 break;
             };
             if capture.gpu().is_software_adapter() {

@@ -468,8 +468,7 @@ mod tests {
         assert_eq!(evaluated.len(), asset.nodes.len());
 
         let (width, height) = (1280, 720);
-        let Ok(mut capture) = Capture::new(width, height) else {
-            eprintln!("Skipping trainer180 KJAC capture test: no headless GPU adapter available");
+        let Some(mut capture) = Capture::for_test(width, height) else {
             return;
         };
         if capture.gpu().is_software_adapter() {
@@ -784,9 +783,13 @@ mod tests {
             return;
         };
 
-        let Ok(gpu) = pollster::block_on(Gpu::new(wgpu::Instance::default(), None, true)) else {
-            eprintln!("Skipping runtime aircraft model swap test: no GPU adapter available");
-            return;
+        let gpu = match pollster::block_on(Gpu::new(Gpu::instance(), None, true)) {
+            Ok(gpu) => gpu,
+            Err(error) if vfs_render::NoAdapter::caused(&error) => {
+                eprintln!("Skipping runtime aircraft model swap test: {error:#}");
+                return;
+            }
+            Err(error) => panic!("GPU setup failed: {error:#}"),
         };
         if gpu.is_software_adapter() {
             eprintln!(
@@ -840,8 +843,10 @@ mod tests {
             sun_ecef: Vec3::Z,
             frame: 1,
             viewport: (1280, 720),
+            output: (1280, 720),
             fov_y: 45.0f32.to_radians(),
             cascades: None,
+            dt: 1.0 / 60.0,
         };
         pass.prepare(&gpu, &view);
 
@@ -1041,8 +1046,7 @@ mod tests {
         assert!(controller_cpu.emission().faces.values().all(|nits| *nits == 0.0));
 
         let (width, height) = (512, 256);
-        let Ok(mut capture) = Capture::new(width, height) else {
-            eprintln!("Skipping live panel atlas GPU capture test: no headless GPU adapter available");
+        let Some(mut capture) = Capture::for_test(width, height) else {
             return;
         };
         if capture.gpu().is_software_adapter() {
@@ -1300,8 +1304,7 @@ mod tests {
     #[test]
     fn ambient_occlusion_darkens_a_crease_and_leaves_open_ground_alone() {
         let (width, height) = (320, 240);
-        let Ok(mut capture) = Capture::new(width, height) else {
-            eprintln!("Skipping occlusion capture: no GPU adapter");
+        let Some(mut capture) = Capture::for_test(width, height) else {
             return;
         };
         capture.add_reference_ground();
@@ -1386,8 +1389,7 @@ mod tests {
     #[test]
     fn the_aircraft_shadows_the_ground_beneath_it_only_when_a_shadow_focus_is_set() {
         let (width, height) = (320, 240);
-        let Ok(mut capture) = Capture::new(width, height) else {
-            eprintln!("Skipping shadow capture: no GPU adapter");
+        let Some(mut capture) = Capture::for_test(width, height) else {
             return;
         };
         if capture.gpu().is_software_adapter() {
@@ -1447,8 +1449,7 @@ mod tests {
     #[test]
     fn temporal_antialiasing_smooths_a_slanted_silhouette() {
         let (width, height) = (240, 160);
-        let Ok(mut capture) = Capture::new(width, height) else {
-            eprintln!("Skipping temporal capture: no GPU adapter");
+        let Some(mut capture) = Capture::for_test(width, height) else {
             return;
         };
         if capture.gpu().is_software_adapter() {
@@ -1511,8 +1512,7 @@ mod tests {
     #[test]
     fn temporal_history_follows_a_moving_camera_without_ghosting() {
         let (width, height) = (240, 160);
-        let Ok(mut capture) = Capture::new(width, height) else {
-            eprintln!("Skipping temporal motion capture: no GPU adapter");
+        let Some(mut capture) = Capture::for_test(width, height) else {
             return;
         };
         if capture.gpu().is_software_adapter() {
@@ -1709,6 +1709,55 @@ mod tests {
         assert!(!blades[named("cowling")] && !blades[named("propeller")]);
     }
 
+    /// A lamp's lens is found where it is drawn: the middle of its meshes' bounds after every
+    /// ancestor's transform, across all nodes with the prefix.
+    #[test]
+    fn a_named_part_is_centred_where_it_is_drawn() {
+        let quad = |name, parent, translation, x| Quad {
+            name,
+            parent,
+            translation,
+            x,
+            half: [0.1, 0.2],
+            colour: [1.0; 4],
+            blend: false,
+        };
+        let asset = GlbAsset::from_slice(&quads_glb(&[
+            quad("wing", None, [0.5, 1.0, -2.0], 0.0),
+            quad("light_landing_left", Some(0), [0.25, 0.0, 0.0], 0.3),
+            quad("light_landing_lens", Some(0), [0.25, 0.0, 0.0], 0.5),
+        ]))
+        .unwrap();
+        // x from the two quads' planes, 0.3 and 0.5, after 0.5 + 0.25; y and z from the wing.
+        let centre = asset.centre_of("light_landing").unwrap();
+        assert!((centre - glam::Vec3::new(1.15, 1.0, -2.0)).length() < 1e-6, "{centre}");
+        assert!((asset.centre_of("wing").unwrap() - glam::Vec3::new(0.5, 1.0, -2.0)).length() < 1e-6);
+        assert_eq!(asset.centre_of("light_taxi"), None);
+    }
+
+    /// The controller's lens centres follow the asset it shows, through a swap and its cache.
+    #[test]
+    fn a_lens_centre_follows_the_shown_asset_through_a_swap() {
+        let quad = |x| Quad {
+            name: "light_landing_left",
+            parent: None,
+            translation: [0.0, 0.5, -1.7],
+            x,
+            half: [0.1, 0.1],
+            colour: [1.0; 4],
+            blend: false,
+        };
+        let asset = |x| std::sync::Arc::new(GlbAsset::from_slice(&quads_glb(&[quad(x)])).unwrap());
+        let controller = ModelController::default();
+        assert_eq!(controller.centre_of("light_landing"), None, "nothing shown yet");
+        controller.show_asset(asset(1.0));
+        assert_eq!(controller.centre_of("light_landing"), Some(glam::Vec3::new(1.0, 0.5, -1.7)));
+        // Asked again, from the cache.
+        assert_eq!(controller.centre_of("light_landing"), Some(glam::Vec3::new(1.0, 0.5, -1.7)));
+        controller.show_asset(asset(2.0));
+        assert_eq!(controller.centre_of("light_landing"), Some(glam::Vec3::new(2.0, 0.5, -1.7)));
+    }
+
     #[test]
     fn glass_blends_farthest_first_whatever_the_asset_order() {
         let near = glam::Vec3::new(0.0, 0.2, -1.5);
@@ -1828,7 +1877,7 @@ mod tests {
         setup: impl Fn(&crate::ModelController),
     ) -> Option<[u8; 3]> {
         let (width, height) = (96, 96);
-        let mut capture = Capture::new(width, height).ok()?;
+        let mut capture = Capture::for_test(width, height)?;
         let asset = Arc::new(GlbAsset::from_slice(&asset).unwrap());
         let view_layout = capture.renderer_mut().view_layout().clone();
         let pass = AircraftModelPass::from_asset(capture.gpu(), &view_layout, asset);
@@ -2045,8 +2094,7 @@ mod tests {
     #[test]
     fn a_minified_panel_never_samples_its_neighbour_at_any_mip_level() {
         let (width, height) = (512, 256);
-        let Ok(mut capture) = Capture::new(width, height) else {
-            eprintln!("Skipping panel mip edge capture: no GPU adapter");
+        let Some(mut capture) = Capture::for_test(width, height) else {
             return;
         };
         if capture.gpu().is_software_adapter() {

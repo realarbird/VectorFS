@@ -52,8 +52,7 @@ fn intermediate(pixels: &[u8]) -> usize {
 
 #[test]
 fn temporal_antialiasing_settles_on_a_still_view() {
-    let Ok(mut capture) = Capture::new(WIDTH, HEIGHT) else {
-        eprintln!("Skipping temporal test: no GPU adapter");
+    let Some(mut capture) = Capture::for_test(WIDTH, HEIGHT) else {
         return;
     };
     if capture.gpu().is_software_adapter() {

@@ -1,0 +1,82 @@
+// The sun and sky's light under the cloud layer and in the low-visibility haze, shared by the
+// resolve (lighting.wgsl) and the cloud composite (clouds.wgsl), so the haze in front of a cloud
+// is the haze in front of the sky. Prepended after atmosphere.wgsl, view.wgsl, fog.wgsl and
+// cloud_shadow.wgsl; the shader declares transmittance_lut, lut_sampler, sky_irradiance,
+// cloud_shadow, cloud_shadow_map and cloud_shadow_sampler.
+
+fn transmittance(r: f32, mu: f32) -> vec3f {
+    return textureSampleLevel(transmittance_lut, lut_sampler, transmittance_uv(max(r, BOTTOM + 1e-4), mu), 0.0).rgb;
+}
+
+/// How much of the sun gets through the cloud layer to `world` (eye-relative ECEF): looked up
+/// in the cloud shadow map where the ray towards the sun meets the layer's base. Above the layer,
+/// lit; inside it, eased towards lit by how far up it is; off the map, lit, fading in over its
+/// outer tenth so the map has no edge.
+fn cloud_light(world: vec3f) -> f32 {
+    let reach = cloud_shadow.layer.z;
+    if (reach <= 0.0) {
+        return 1.0;
+    }
+    let up = cloud_shadow.up.xyz;
+    let sun = view.sun_ecef.xyz;
+    let height = cloud_shadow.up.w + dot(world, up) + dot(world, world) / (2.0 * 6371000.0);
+    let base = cloud_shadow.layer.x;
+    let top = cloud_shadow.layer.y;
+    let rise = dot(sun, up);
+    if (rise <= 0.02 || height >= top) {
+        return 1.0;
+    }
+    let hit = world + sun * (max(base - height, 0.0) / rise);
+    let east = dot(hit, cloud_shadow.east.xyz) + cloud_shadow.east.w;
+    let north = dot(hit, cloud_shadow.north.xyz) + cloud_shadow.north.w;
+    let edge = max(abs(east), abs(north)) / reach;
+    if (edge >= 1.0) {
+        return 1.0;
+    }
+    let uv = vec2f(east, -north) / (2.0 * reach) + 0.5;
+    let through = textureSampleLevel(cloud_shadow_map, cloud_shadow_sampler, uv, 0.0).r;
+    let inside = clamp((height - base) / (top - base), 0.0, 1.0);
+    return mix(mix(through, 1.0, inside), 1.0, smoothstep(0.9, 1.0, edge));
+}
+
+/// The sky's light on a surface at `world` (eye-relative ECEF) under the cloud layer: `clear`,
+/// the cloudless sky's, giving way by the layer's coverage to the light the layer scatters down:
+/// `CLOUD_DIFFUSE` of what falls on its top, the sun through the atmosphere above it and the
+/// clear sky's light, near white rather than the sky's blue. Above the layer the sky is clear.
+fn sky_light(clear: vec3f, world: vec3f) -> vec3f {
+    let coverage = cloud_shadow.layer.w;
+    if (cloud_shadow.layer.z <= 0.0 || coverage <= 0.0) {
+        return clear;
+    }
+    let up = cloud_shadow.up.xyz;
+    let height = cloud_shadow.up.w + dot(world, up) + dot(world, world) / (2.0 * 6371000.0);
+    let below = 1.0 - smoothstep(cloud_shadow.layer.x, cloud_shadow.layer.y, height);
+    let mu = normalize(view.sun_local.xyz).z;
+    let top = BOTTOM + max(cloud_shadow.layer.y, 0.0) / 1000.0;
+    let on_top = transmittance(top, mu) * max(mu, 0.0) * view.sun_ecef.w;
+    return mix(clear, (on_top + clear) * CLOUD_DIFFUSE, coverage * below);
+}
+
+// The low-visibility haze's single-scattering albedo: water droplets absorb almost nothing.
+const FOG_ALBEDO: f32 = 0.9;
+// Its phase function's asymmetry (Henyey-Greenstein): droplets throw light forward, so the haze
+// glows towards the sun.
+const FOG_FORWARD: f32 = 0.5;
+
+/// The low-visibility haze's own light, looking along `towards` (ECEF): as a thick bright medium,
+/// what lights it at the eye over pi, the sky's (under the cloud layer, its light) and the sun's.
+/// Of the sun's, what still comes straight through the haze above is weighted by the phase
+/// function towards it; the rest the haze has already scattered, and it comes from everywhere.
+/// Black at night but for the sky's glow.
+fn fog_light(towards: vec3f) -> vec3f {
+    let r = BOTTOM + max(view.eye.x, 0.001);
+    let sun = normalize(view.sun_local.xyz);
+    let shadowed = ray_sphere(vec3f(0.0, 0.0, r + 0.001), sun, BOTTOM) > 0.0;
+    let sun_e = select(transmittance(r, sun.z), vec3f(0.0), shadowed) * view.sun_ecef.w * cloud_light(vec3f(0.0));
+    let g = FOG_FORWARD;
+    let c = dot(towards, normalize(view.sun_ecef.xyz));
+    let phase = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5);
+    let straight = fog_through(normalize(view.sun_ecef.xyz) * 1.0e6);
+    let sunlight = sun_e * (straight * phase + (1.0 - straight));
+    return FOG_ALBEDO * (sky_light(sky_irradiance.rgb, vec3f(0.0)) + sunlight) / PI;
+}

@@ -16,13 +16,15 @@ use std::time::{Duration, Instant};
 
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Mat4, Vec4};
-use vfs_render::{FrameView, GeometryPass, Gpu, VIEW_WGSL, depth_state, gbuffer_targets};
+use vfs_render::{
+    FrameView, GeometryPass, Gpu, Hot, Reloads, Shader, VIEW_WGSL, depth_state, gbuffer_targets,
+};
 use vfs_world::tiles::TileKey;
 use vfs_world::{SurfaceSnapshot, WorldTerrain};
 
 pub use imagery::ATTRIBUTION;
 
-const SHADER: &str = include_str!("shaders/terrain.wgsl");
+const SHADER: Shader = vfs_render::shader!("shaders/terrain.wgsl");
 const ROOT_ZOOM: u8 = 2;
 const MAX_ZOOM: u8 = 18;
 /// A node splits when one grid cell would cover more pixels than this. Eight cells span one
@@ -109,8 +111,7 @@ struct Camera {
 
 pub struct Terrain {
     link: Arc<TerrainLink>,
-    pipeline: wgpu::RenderPipeline,
-    shadow_pipeline: wgpu::RenderPipeline,
+    pipelines: Hot<Pipelines>,
     indices: wgpu::Buffer,
     index_count: u32,
     draw_buffer: wgpu::Buffer,
@@ -166,68 +167,15 @@ impl Terrain {
                 }),
             }],
         });
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("terrain"),
-            source: wgpu::ShaderSource::Wgsl([VIEW_WGSL, SHADER].concat().into()),
-        });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("terrain"),
             bind_group_layouts: &[Some(view_layout), Some(&draw_layout), Some(imagery.layout())],
             immediate_size: 0,
         });
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("terrain"),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs_main"),
-                compilation_options: Default::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: size_of::<mesh::Vertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2],
-                })],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs_main"),
-                compilation_options: Default::default(),
-                targets: &gbuffer_targets(),
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: Some(depth_state()),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
-        // The same ground into the sun's cascades: depth only, biased by slope so lit ground
-        // doesn't shadow itself.
-        let shadow_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("terrain shadow"),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs_main"),
-                compilation_options: Default::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: size_of::<mesh::Vertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2],
-                })],
-            },
-            fragment: None,
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: vfs_render::SHADOW_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState { constant: 4, slope_scale: 3.0, clamp: 0.0 },
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
+        let pipelines =
+            Hot::new(gpu, "terrain", vec![VIEW_WGSL.into(), SHADER.into()], move |gpu, source| {
+                pipelines(&gpu.device, &layout, source)
+            });
         let indices = mesh::indices();
         let index_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("terrain indices"),
@@ -239,8 +187,7 @@ impl Terrain {
 
         let mut terrain = Self {
             link,
-            pipeline,
-            shadow_pipeline,
+            pipelines,
             indices: index_buffer,
             index_count: indices.len() as u32,
             draw_buffer,
@@ -583,6 +530,10 @@ fn side_planes(view_proj: glam::Mat4) -> [Vec4; 4] {
 }
 
 impl GeometryPass for Terrain {
+    fn reload(&mut self, gpu: &Gpu, reloads: &mut Reloads) {
+        self.pipelines.refresh(gpu, reloads);
+    }
+
     fn prepare(&mut self, gpu: &Gpu, view: &FrameView) {
         self.frame += 1;
         let surface = self.link.world.snapshot();
@@ -709,7 +660,7 @@ impl GeometryPass for Terrain {
     fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>, target: vfs_render::ShadowTarget) {
         let vfs_render::ShadowTarget::Terrain(index) = target else { return };
         let Some(casters) = self.casters.get(index as usize) else { return };
-        pass.set_pipeline(&self.shadow_pipeline);
+        pass.set_pipeline(&self.pipelines.shadow);
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
         for (key, slot) in casters {
             let Some(mesh) = self.meshes.get(key) else { continue };
@@ -723,7 +674,7 @@ impl GeometryPass for Terrain {
     }
 
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
-        pass.set_pipeline(&self.pipeline);
+        pass.set_pipeline(&self.pipelines.draw);
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
         for (slot, item) in self.draws.iter().enumerate() {
             let Some(mesh) = self.meshes.get(&item.mesh) else { continue };
@@ -737,9 +688,81 @@ impl GeometryPass for Terrain {
     }
 }
 
+struct Pipelines {
+    draw: wgpu::RenderPipeline,
+    shadow: wgpu::RenderPipeline,
+}
+
+fn pipelines(device: &wgpu::Device, layout: &wgpu::PipelineLayout, source: &str) -> Pipelines {
+    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("terrain"),
+        source: wgpu::ShaderSource::Wgsl(source.into()),
+    });
+    let draw = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("terrain"),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module: &module,
+            entry_point: Some("vs_main"),
+            compilation_options: Default::default(),
+            buffers: &[Some(wgpu::VertexBufferLayout {
+                array_stride: size_of::<mesh::Vertex>() as u64,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2],
+            })],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: &module,
+            entry_point: Some("fs_main"),
+            compilation_options: Default::default(),
+            targets: &gbuffer_targets(),
+        }),
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: Some(depth_state()),
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    });
+    // The same ground into the sun's cascades: depth only, biased by slope so lit ground
+    // doesn't shadow itself.
+    let shadow = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("terrain shadow"),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module: &module,
+            entry_point: Some("vs_main"),
+            compilation_options: Default::default(),
+            buffers: &[Some(wgpu::VertexBufferLayout {
+                array_stride: size_of::<mesh::Vertex>() as u64,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2],
+            })],
+        },
+        fragment: None,
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: vfs_render::SHADOW_FORMAT,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(wgpu::CompareFunction::LessEqual),
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState { constant: 4, slope_scale: 3.0, clamp: 0.0 },
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    });
+    Pipelines { draw, shadow }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Shader hot reload looks for the shader where it was embedded from.
+    #[test]
+    fn hot_reload_finds_the_shader_it_was_built_from() {
+        assert_eq!(std::fs::read_to_string(SHADER.path).unwrap(), SHADER.text);
+    }
 
     /// Sources with real elevation all around and `centre` at the node itself.
     fn sources(centre: Option<u8>) -> mesh::Sources {

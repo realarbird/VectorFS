@@ -26,4 +26,21 @@ struct View {
     cascade_splits: vec4f,
     // xyz: each cascade's texel size, metres.
     cascade_texels: vec4f,
+    // x: mip bias for surface textures, log2 of the render scale: negative when the scene renders
+    // smaller than the output and is upscaled, so textures keep the output's detail; 0 otherwise.
+    // y: how wet paved surfaces are, 0 (dry) to 1 (standing water), for passes that show it.
+    detail: vec4f,
+    // xyz: the surface wind's velocity in ECEF axes, m/s, towards where it blows. w: the
+    // animation clock in seconds, wrapping every CLOCK_WRAP_S: anything it animates should repeat
+    // a whole number of times a cycle, so the wrap doesn't show.
+    environment: vec4f,
+    // xyz: towards the moon's centre from the eye, east-north-up; w: its angular radius, radians,
+    // 0 when there is no moon to draw.
+    moon: vec4f,
+    // x: the low-visibility haze's extinction per metre past the clear atmosphere's, 0 for none;
+    // y: its layer's top, metres above the ellipsoid; z: the eye's height above the ellipsoid.
+    fog: vec4f,
 }
+
+// The animation clock's cycle, seconds. Matches `CLOCK_WRAP_S` in renderer.rs.
+const CLOCK_WRAP_S: f32 = 600.0;

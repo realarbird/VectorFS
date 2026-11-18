@@ -2,6 +2,10 @@
 //! the resolved frame is blended into a reprojected history (`shaders/taa.wgsl`), so edges and
 //! thin geometry average over eight sample positions.
 //!
+//! When the scene renders smaller than the output (`Renderer::set_render_scale`), the same pass
+//! upscales instead (`shaders/taau.wgsl`): its history is at output size, and each output pixel
+//! takes in this frame's samples by how near their jittered positions fell to it.
+//!
 //! Off by default: captures and tests render exactly what one frame shows. The window turns it on.
 
 use bytemuck::{Pod, Zeroable};
@@ -10,9 +14,13 @@ use glam::Vec2;
 use crate::atmosphere::{bind_group, linear_sampler, texture_entry, uniform_entry};
 use crate::frame::{Targets, VIEW_WGSL};
 use crate::gpu::Gpu;
-use crate::renderer::{HDR_FORMAT, draw_fullscreen, fullscreen_pipeline};
+use crate::hot::{Hot, Reloads, Shader};
+use crate::renderer::{HDR_FORMAT, draw_fullscreen, fullscreen_hot};
+use crate::timing::Timer;
 
-const TAA: &str = include_str!("shaders/taa.wgsl");
+const COMMON: Shader = crate::shader!("shaders/taa_common.wgsl");
+const TAA: Shader = crate::shader!("shaders/taa.wgsl");
+const TAAU: Shader = crate::shader!("shaders/taau.wgsl");
 /// The current frame's share of each result: about eight frames of history.
 const ALPHA: f32 = 0.1;
 /// A camera that moves farther than this between frames starts the history again.
@@ -24,6 +32,8 @@ struct Uniform {
     jitter_delta: [f32; 2],
     alpha: f32,
     reset: f32,
+    jitter: [f32; 2],
+    pad: [f32; 2],
 }
 
 /// The first eight points of the base-2 and base-3 Halton sequences, centred on the pixel.
@@ -47,17 +57,28 @@ pub(crate) struct Temporal {
     pub reset: bool,
     history: [wgpu::Texture; 2],
     views: [wgpu::TextureView; 2],
+    /// The histories' size: the output's.
+    size: (u32, u32),
     /// Which history this frame writes; the other holds last frame's.
     index: usize,
     uniform: wgpu::Buffer,
     layout: wgpu::BindGroupLayout,
     groups: [wgpu::BindGroup; 2],
-    pipeline: wgpu::RenderPipeline,
+    pipeline: Hot<wgpu::RenderPipeline>,
+    /// Built the first time the scene renders smaller than the output.
+    upscale: Option<Hot<wgpu::RenderPipeline>>,
     sampler: wgpu::Sampler,
 }
 
 impl Temporal {
-    pub fn new(gpu: &Gpu, targets: &Targets, view: &wgpu::Buffer, exposure: &wgpu::Buffer) -> Self {
+    /// Histories at `output` size, which is the targets' unless the scene renders smaller.
+    pub fn new(
+        gpu: &Gpu,
+        targets: &Targets,
+        output: (u32, u32),
+        view: &wgpu::Buffer,
+        exposure: &wgpu::Buffer,
+    ) -> Self {
         let fragment = wgpu::ShaderStages::FRAGMENT;
         let layout = gpu.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("taa"),
@@ -95,7 +116,13 @@ impl Temporal {
                 },
             ],
         });
-        let pipeline = fullscreen_pipeline(gpu, "taa", &[VIEW_WGSL, TAA].concat(), &[&layout], HDR_FORMAT);
+        let pipeline = fullscreen_hot(
+            gpu,
+            "taa",
+            vec![VIEW_WGSL.into(), COMMON.into(), TAA.into()],
+            &[&layout],
+            HDR_FORMAT,
+        );
         let uniform = gpu.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("taa"),
             size: size_of::<Uniform>() as u64,
@@ -103,63 +130,108 @@ impl Temporal {
             mapped_at_creation: false,
         });
         let sampler = linear_sampler(gpu, wgpu::AddressMode::ClampToEdge);
-        let (history, views) = histories(gpu, targets);
+        let (history, views) = histories(gpu, output);
         let groups = groups(gpu, &layout, targets, &views, view, &uniform, &sampler, exposure);
-        Self {
+        let mut temporal = Self {
             enabled: false,
             reset: true,
             history,
             views,
+            size: output,
             index: 0,
             uniform,
             layout,
             groups,
             pipeline,
+            upscale: None,
             sampler,
+        };
+        temporal.ensure_upscale(gpu, targets);
+        temporal
+    }
+
+    /// Whether the scene renders smaller than the histories, so this pass upscales.
+    pub fn upscaling(&self, targets: &Targets) -> bool {
+        (targets.width, targets.height) != self.size
+    }
+
+    fn ensure_upscale(&mut self, gpu: &Gpu, targets: &Targets) {
+        if self.upscaling(targets) && self.upscale.is_none() {
+            let sources = vec![VIEW_WGSL.into(), COMMON.into(), TAAU.into()];
+            self.upscale = Some(fullscreen_hot(gpu, "taau", sources, &[&self.layout], HDR_FORMAT));
         }
     }
 
-    /// New targets: new histories, and no history to blend.
-    pub fn resize(&mut self, gpu: &Gpu, targets: &Targets, view: &wgpu::Buffer, exposure: &wgpu::Buffer) {
-        let (history, views) = histories(gpu, targets);
+    pub fn reload(&mut self, gpu: &Gpu, reloads: &mut Reloads) {
+        self.pipeline.refresh(gpu, reloads);
+        if let Some(upscale) = &mut self.upscale {
+            upscale.refresh(gpu, reloads);
+        }
+    }
+
+    /// New targets or output: new histories at `output` size, and no history to blend.
+    pub fn resize(
+        &mut self,
+        gpu: &Gpu,
+        targets: &Targets,
+        output: (u32, u32),
+        view: &wgpu::Buffer,
+        exposure: &wgpu::Buffer,
+    ) {
+        let (history, views) = histories(gpu, output);
         self.groups =
             groups(gpu, &self.layout, targets, &views, view, &self.uniform, &self.sampler, exposure);
         self.history = history;
         self.views = views;
+        self.size = output;
         self.reset = true;
+        self.ensure_upscale(gpu, targets);
     }
 
-    /// Blends the resolved frame in `targets.hdr` into the history, and copies the result back
-    /// into `targets.hdr` for the post chain.
+    /// Blends the resolved frame in `targets.hdr` into the history, upscaling it if the targets
+    /// are smaller, and copies the result into `output` (the histories' size) for the post chain.
+    /// `jitter` is this frame's sub-pixel shift, NDC.
+    #[allow(clippy::too_many_arguments)]
     pub fn run(
         &mut self,
         gpu: &Gpu,
         encoder: &mut wgpu::CommandEncoder,
         targets: &Targets,
         jitter_delta: Vec2,
+        jitter: Vec2,
+        output: &wgpu::Texture,
+        timer: &mut Timer,
     ) {
         let uniform = Uniform {
             jitter_delta: jitter_delta.to_array(),
             alpha: ALPHA,
             reset: f32::from(u8::from(self.reset)),
+            jitter: jitter.to_array(),
+            pad: [0.0; 2],
         };
         gpu.queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&uniform));
-        draw_fullscreen(encoder, "taa", &self.views[self.index], &self.pipeline, &[&self.groups[self.index]]);
+        let (view, group) = (&self.views[self.index], &self.groups[self.index]);
+        let pipeline = match &self.upscale {
+            Some(upscale) if self.upscaling(targets) => upscale,
+            _ => &self.pipeline,
+        };
+        draw_fullscreen(encoder, "taa", view, pipeline, &[group], timer.render("temporal"));
+        let (width, height) = self.size;
         encoder.copy_texture_to_texture(
             self.history[self.index].as_image_copy(),
-            targets.hdr_texture.as_image_copy(),
-            wgpu::Extent3d { width: targets.width, height: targets.height, depth_or_array_layers: 1 },
+            output.as_image_copy(),
+            wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
         );
         self.index = 1 - self.index;
         self.reset = false;
     }
 }
 
-fn histories(gpu: &Gpu, targets: &Targets) -> ([wgpu::Texture; 2], [wgpu::TextureView; 2]) {
+fn histories(gpu: &Gpu, (width, height): (u32, u32)) -> ([wgpu::Texture; 2], [wgpu::TextureView; 2]) {
     let make = |label| {
         gpu.device.create_texture(&wgpu::TextureDescriptor {
             label: Some(label),
-            size: wgpu::Extent3d { width: targets.width, height: targets.height, depth_or_array_layers: 1 },
+            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
