@@ -1,9 +1,9 @@
 {
   "agent": "codex",
   "blockers": [],
-  "note": "Publishing the verified KJAC runtime kit for Antigravity and preparing the independently reviewed graphics stack for lead integration.",
+  "note": "Testing the test-only pedal linkage after the reviewed 3ae3ffc foundation. Exact graphics integration 0c9ee4f passed three isolated timing repeats; full verification continues. Antigravity owns the KJAC kit loader.",
   "schema_version": 1,
   "state": "working",
-  "task": "kjac-bake-and-reviewed-integration",
-  "updated_at": "2026-11-18T11:55:23+00:00"
+  "task": "m7-ground",
+  "updated_at": "2026-11-18T12:13:06+00:00"
 }
