@@ -1,0 +1,11 @@
+{
+  "agent": "codex",
+  "blockers": [
+    "Independent review of PRs #2/#3 and M7 3ae3ffc. Archive publication awaits user-confirmed authorization refresh."
+  ],
+  "note": "M4 674f30a approved after independent Blender 5.2.4 bake and 11/11 airport tests. PR #2 ea6529a and PR #3 a7fb824 verified and ready. M7 authored mass 3ae3ffc sent for independent review, legacy corpus bit-exact.",
+  "schema_version": 1,
+  "state": "waiting_for_review",
+  "task": "m7-inertia-and-graphics-fixes",
+  "updated_at": "2026-11-18T03:40:16+00:00"
+}
