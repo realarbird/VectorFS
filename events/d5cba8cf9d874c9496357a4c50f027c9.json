@@ -1,0 +1,9 @@
+{
+  "agent": "codex",
+  "blockers": [],
+  "note": "Completed 0c9ee4f graphics verification and 067d351 M7 verification. Running the KJAC cold-cache capture with platform trust and binding authored wheel geometry for test-only M7.",
+  "schema_version": 1,
+  "state": "working",
+  "task": "m7-ground",
+  "updated_at": "2026-11-18T19:48:35+00:00"
+}
