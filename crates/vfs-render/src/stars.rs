@@ -1,5 +1,5 @@
-//! The night sky's stars (`shaders/stars.wgsl`): the 5 080 stars to magnitude 6 of the Yale
-//! Bright Star Catalogue (`data/stars.csv`), each a two-pixel sprite giving off its illuminance at
+//! The night sky's stars (`shaders/stars.wgsl`): the bright stars with Hipparcos photometry from
+//! AT-HYG v3.2 (`data/stars.csv`), each a two-pixel sprite giving off its illuminance at
 //! the eye, turned with the Earth by the sidereal angle the app sets. They are drawn after the
 //! resolve where nothing nearer was, so the clouds lie over them; by day the sky outshines them.
 
@@ -239,18 +239,18 @@ mod tests {
     use super::*;
 
     /// The catalogue reads in full, its brightest star is Sirius where it should be, and its
-    /// light is a magnitude's worth: Sirius (-1.46) gives about 9.7e-6 lux.
+    /// light is a magnitude's worth: Sirius (-1.44) gives about 9.57e-6 lux.
     #[test]
     fn the_catalogue_reads_with_sirius_first() {
         let stars = catalogue();
-        assert_eq!(stars.len(), 5080);
+        assert_eq!(stars.len(), 5041);
         let sirius = stars[0];
         let ra = f64::from(sirius.direction[1]).atan2(f64::from(sirius.direction[0])).to_degrees();
         let dec = f64::from(sirius.direction[2]).asin().to_degrees();
         assert!((ra - 101.287).abs() < 0.01 && (dec + 16.716).abs() < 0.01, "{ra} {dec}");
         let luminance = 0.2126 * sirius.light[0] + 0.7152 * sirius.light[1] + 0.0722 * sirius.light[2];
         let lux = f64::from(luminance) * f64::from(NITS_PER_UNIT);
-        assert!((lux / 9.73e-6 - 1.0).abs() < 0.01, "{lux}");
+        assert!((lux / 9.57e-6 - 1.0).abs() < 0.01, "{lux}");
         // Brightest first.
         let lum = |s: &Star| 0.2126 * s.light[0] + 0.7152 * s.light[1] + 0.0722 * s.light[2];
         assert!(stars.windows(2).all(|w| lum(&w[0]) >= lum(&w[1]) * 0.999));

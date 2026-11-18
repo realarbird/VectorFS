@@ -97,6 +97,7 @@ fn credits(buildings: bool) -> Vec<String> {
     } else {
         lines.push(vfs_world::pavement::ATTRIBUTION.to_owned());
     }
+    lines.push("Stars adapted from AT-HYG v3.2 · David Nash · CC BY-SA 4.0".to_owned());
     lines
 }
 
