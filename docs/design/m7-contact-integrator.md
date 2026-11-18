@@ -50,15 +50,13 @@ solver; a correction that needs unaccounted positive work fails instead of
 clamping angle or airframe yaw. The returned angle is checked again. No caster
 requires zero caster angle/rate and an assembly without that coordinate.
 
-The instantaneous mass remains the previously reviewed on-axis rotor model.
-This candidate does not provide the offset fork/wheel translational coupling
-Claude identified in 28ffe695. A live articulated predictor needs explicit
-unsprung mass/geometry and the parallel-axis contribution, or an independently
-justified error bound. With trail 0.08 m and total caster inertia 0.06 kg m2,
-`m * trail^2 < 0.06` alone requires offset mass below 9.375 kg, before its own
-inertia. No such mass estimate is authored. None is invented here, and no
-profile coefficient is changed. This remains a blocker for aircraft integration
-and the physical steering/shimmy gates, not a passed handling result.
+The instantaneous mass uses on-axis rotors. The test-only authored mass binder
+resolves the caster against the gear ID and checks the transverse wheel-inertia
+floor. The revised Trainer 180 profile assigns 0.3212 kg m² to the assembled
+caster, including the 8 kg wheel's parallel-axis term. The profile documents
+the omitted wheel-centre translation at full and zero fuel. The predictor
+still needs the body-rotation and transport terms, followed by the physical
+steering and shimmy checks. [Inertia buildup](m7-profile-revision.md#assembled-steering-inertia)
 
 Checks cover constrained-pose rest with a fully balanced synthetic wrench,
 brake overload without freezing, low-speed recapture, persistent lateral slip,
