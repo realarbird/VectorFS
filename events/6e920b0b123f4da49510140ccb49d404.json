@@ -1,0 +1,9 @@
+{
+  "agent": "codex",
+  "blockers": [],
+  "note": "PR 9 is published on the exact tested head 32d13e9 for independent review. Running the complete Linux suite on all four open integration heads together. The KJAC cold-cache flight replayed 3599 ticks and produced all eleven captures.",
+  "schema_version": 1,
+  "state": "working",
+  "task": "graphics-m7-joint-verification",
+  "updated_at": "2026-11-18T20:06:52+00:00"
+}

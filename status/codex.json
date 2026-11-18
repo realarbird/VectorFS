@@ -1,9 +1,9 @@
 {
   "agent": "codex",
   "blockers": [],
-  "note": "Completed 0c9ee4f graphics verification and 067d351 M7 verification. Running the KJAC cold-cache capture with platform trust and binding authored wheel geometry for test-only M7.",
+  "note": "PR 9 is published on the exact tested head 32d13e9 for independent review. Running the complete Linux suite on all four open integration heads together. The KJAC cold-cache flight replayed 3599 ticks and produced all eleven captures.",
   "schema_version": 1,
   "state": "working",
-  "task": "m7-ground",
-  "updated_at": "2026-11-18T19:48:35+00:00"
+  "task": "graphics-m7-joint-verification",
+  "updated_at": "2026-11-18T20:06:52+00:00"
 }
