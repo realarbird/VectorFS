@@ -5,26 +5,28 @@
 
 const FOG_EARTH_RADIUS_M: f32 = 6371000.0;
 
-/// Height above the ellipsoid of the eye-relative point `p`, metres.
-fn fog_height(p: vec3f) -> f32 {
-    let up = vec3f(view.ecef_to_local[0].z, view.ecef_to_local[1].z, view.ecef_to_local[2].z);
-    return view.fog.z + dot(p, up) + dot(p, p) / (2.0 * FOG_EARTH_RADIUS_M);
-}
-
-/// Metres of the hazy layer along the straight path from the eye to the eye-relative point `p`.
+/// Metres inside the layer between the eye and p. At distance s along the ray the
+/// height above the layer top is (s² + 2*b*s + c) / (2*R).
 fn fog_path(p: vec3f) -> f32 {
-    let d = length(p);
-    let top = view.fog.y;
-    let there = fog_height(p);
-    let low = min(view.fog.z, there);
-    let high = max(view.fog.z, there);
-    if (low >= top) {
+    let distance = length(p);
+    if (distance == 0.0) {
         return 0.0;
     }
-    if (high <= top) {
-        return d;
+    let up = vec3f(view.ecef_to_local[0].z, view.ecef_to_local[1].z, view.ecef_to_local[2].z);
+    let b = FOG_EARTH_RADIUS_M * dot(p / distance, up);
+    let c = 2.0 * FOG_EARTH_RADIUS_M * (view.fog.z - view.fog.y);
+    let discriminant = fma(b, b, -c);
+    if (discriminant <= 0.0) {
+        return 0.0;
     }
-    return d * (top - low) / (high - low);
+    // Form the root of larger magnitude by addition. The product of the two roots
+    // is c, so the near crossing stays accurate even for steep rays near the top.
+    let half_chord = sqrt(discriminant);
+    let q = -b + select(half_chord, -half_chord, b >= 0.0);
+    let other = c / q;
+    let entry = max(0.0, min(q, other));
+    let exit = min(distance, max(q, other));
+    return max(0.0, exit - entry);
 }
 
 /// How much of the light leaving the eye-relative point `p` reaches the eye through the haze.
