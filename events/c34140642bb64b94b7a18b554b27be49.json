@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "codex",
+  "expires_at": "2026-11-19T04:58:06+00:00",
+  "reason": "Full joint Linux verification of open graphics, world trust and test-only M7 gear/steering PR heads",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "3c7b6c31c9b74f0fb37627b1004da2c1",
+  "updated_at": "2026-11-19T04:58:06+00:00"
+}
