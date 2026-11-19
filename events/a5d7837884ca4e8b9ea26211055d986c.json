@@ -1,0 +1,11 @@
+{
+  "agent": "codex",
+  "blockers": [
+    "Independent review and Claude landing decisions remain pending. The evidence release upload awaits the user confirming refreshed authorization."
+  ],
+  "note": "Stopped at the user-requested verified handoff. f3c751b passed 504/0/1, Vulkan smoke and exact legacy bits. The branch is published and heavy-job is released.",
+  "schema_version": 1,
+  "state": "paused",
+  "task": "graphics-m7-joint-verification",
+  "updated_at": "2026-11-19T04:58:42+00:00"
+}
