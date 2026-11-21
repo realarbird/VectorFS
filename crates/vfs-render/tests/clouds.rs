@@ -380,3 +380,72 @@ fn an_overcast_runs_on_to_the_horizon() {
     assert!(horizon > 25, "the horizon at band {horizon}");
     assert!(strip < 1.08 * deck, "a bright band at the horizon: {strip:.1} against {deck:.1}");
 }
+
+/// Looking at a sun 8 degrees up from 300 m under an overcast whose base is 600 m up: the
+/// brightest pixel, the deck's median above the horizon, and the brightest band of rows just above
+/// the horizon, by luminance.
+fn low_sun_under_overcast(capture: &mut Capture) -> (f64, f64, f64) {
+    let (lat, lon) = (43.6 * DEG, -110.7 * DEG);
+    let [north, _east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+    let up = -down;
+    capture.renderer_mut().set_clouds(Some(CloudLayer {
+        base_m: 600.0,
+        top_m: 2_100.0,
+        ground_m: 0.0,
+        coverage: 1.0,
+        visibility_m: 20_000.0,
+        wind_ecef: glam::Vec3::ZERO,
+    }));
+    capture.renderer_mut().set_visibility(50_000.0, 0.0);
+    let sun_up = 8.0f64.to_radians();
+    let inputs = FrameInputs {
+        eye_ecef: DVec3::from(to_ecef(lat, lon, 300.0)),
+        forward: (north + up * 0.07).normalize().as_vec3(),
+        up: up.as_vec3(),
+        fov_y: 30.0f32.to_radians(),
+        sun: (north * sun_up.cos() + up * sun_up.sin()).normalize().as_vec3(),
+        exposure: Exposure::Manual(6.0),
+        dt: 1.0 / 60.0,
+    };
+    let _ = capture.frame(&inputs).expect("warm-up");
+    let pixels = capture.frame(&inputs).expect("frame");
+    if let Ok(dir) = std::env::var("VFS_CLOUD_SHOTS") {
+        let file = std::fs::File::create(std::path::Path::new(&dir).join("low-sun.png")).expect("png");
+        let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), WIDTH, HEIGHT);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.write_header().and_then(|mut w| w.write_image_data(&pixels)).expect("write png");
+    }
+    let lum = |p: &[u8]| 0.2126 * f64::from(p[0]) + 0.7152 * f64::from(p[1]) + 0.0722 * f64::from(p[2]);
+    let rows: Vec<f64> = (0..HEIGHT)
+        .map(|y| {
+            let row = &pixels[(y * WIDTH * 4) as usize..((y + 1) * WIDTH * 4) as usize];
+            row.chunks(4).map(lum).sum::<f64>() / f64::from(WIDTH)
+        })
+        .collect();
+    // The horizon, from the view: 4 degrees of pitch and the dip from 300 m (0.56 degrees) below
+    // the centre, at 6 rows a degree. Two rows short of it, so no ground counts as deck.
+    let pitch = 0.07f64.atan().to_degrees() + (2.0 * 300.0 / 6_371_000.0f64).sqrt().to_degrees();
+    let horizon = (f64::from(HEIGHT) / 2.0 + pitch * f64::from(HEIGHT) / 30.0) as usize - 2;
+    let mut deck: Vec<f64> = pixels[..(horizon as u32 * WIDTH * 4) as usize].chunks(4).map(lum).collect();
+    let brightest = deck.iter().copied().fold(0.0, f64::max);
+    deck.sort_by(f64::total_cmp);
+    let median = deck[deck.len() / 2];
+    let band = rows[horizon.saturating_sub(12)..horizon].iter().copied().fold(0.0, f64::max);
+    (brightest, median, band)
+}
+
+/// A low sun behind an overcast shows neither its disc nor a bright band along the horizon: the
+/// deck is opaque to the sun, and the sun lights it only from above.
+#[test]
+fn a_low_sun_does_not_shine_through_an_overcast() {
+    let Some(mut capture) = Capture::for_test(WIDTH, HEIGHT) else {
+        return;
+    };
+    capture.add_reference_ground();
+    let (brightest, median, band) = low_sun_under_overcast(&mut capture);
+    eprintln!(
+        "low sun under an overcast: brightest {brightest:.1}, deck median {median:.1}, horizon band {band:.1}"
+    );
+    assert!(brightest < 1.3 * median, "the sun shows through the deck: {brightest:.1} against {median:.1}");
+    assert!(band < 1.15 * median, "a bright band along the horizon: {band:.1} against {median:.1}");
+}
