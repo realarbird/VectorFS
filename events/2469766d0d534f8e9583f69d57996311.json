@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-21T20:02:44+00:00",
+  "reason": "KJAC ground captures with taxiway and apron asphalt",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "fb8f92b429ff4dc3a68dcd4d7fcdd00e",
+  "updated_at": "2026-11-21T20:02:44+00:00"
+}
