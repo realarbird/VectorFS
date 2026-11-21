@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-21T18:39:58+00:00",
-  "reason": "measure_region KBOS without lamps, for the lamps' build cost",
+  "expires_at": "2026-11-21T19:45:20+00:00",
+  "reason": "terrain de-shading before/after captures at Jackson Hole",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "7f7f775faeae4347abff325f78562049",
-  "updated_at": "2026-11-21T18:39:58+00:00"
+  "state": "held",
+  "token": "35dea484dac840c782969deca6492fd3",
+  "updated_at": "2026-11-21T18:45:20+00:00"
 }
