@@ -10,10 +10,10 @@ Production M7 admission remains refused; legacy integration is unchanged.
 
 The supplied pure predictor takes time and immutable state. It returns smooth
 generalized velocity, normal impulses, contact geometry, instantaneous mass,
-material friction limits and commanded dynamic brake impulses. It must exclude
-the old tangential tyre/brake force and include smooth normal support, bearing,
-gravity, aerodynamic/propulsive, rotating-frame, gyroscopic and articulated
-transport terms. This policy is NOT that aircraft predictor. No predictor pose
+material friction limits and commanded dynamic brake impulses. It supplies
+smooth normal support, bearing, gravity, aerodynamic/propulsive, rotating-frame,
+gyroscopic and articulated transport terms. The integrator owns the tangential
+tyre, brake and optional steering linkage impulses. No predictor pose
 is accepted, so velocity correction cannot leave its uncorrected position drift.
 
 Translation and relative wheel/caster angles use the trapezoid of old and solved
@@ -50,6 +50,16 @@ solver; a correction that needs unaccounted positive work fails instead of
 clamping angle or airframe yaw. The returned angle is checked again. No caster
 requires zero caster angle/rate and an assembly without that coordinate.
 
+For a linked caster, held right pedal moves the linkage towards positive travel
+at the profile's slew rate. The average linkage angle includes any time spent at
+the target within the substep. The predictor solves the spring and fork-to-body
+damper at the free midpoint and applies the resulting internal impulse through
+the coupled inverse mass. The 20 N m limiter acts on the spring. Damper torque
+depends on relative caster rate. Tyre and stop impulses then correct the free
+prediction. Linkage angle, caster angle and caster rate advance together when
+the tick succeeds. Airborne tests check the body reaction, spring limit and
+damper work. Turn radius and shimmy require the full aircraft predictor.
+
 The instantaneous mass uses on-axis rotors. The test-only authored mass binder
 resolves the caster against the gear ID and checks the transverse wheel-inertia
 floor. The revised Trainer 180 profile assigns 0.3212 kg m² to the assembled
@@ -66,5 +76,5 @@ retry. The wrench check now includes a nonidentity attitude. The illustrative
 rest fixture balances the external moment at the circular tread point, including
 its radius; it is not a trainer static-hold fixture. Existing frozen physical
 fixtures, solver tests and tolerances are unchanged. Full aircraft predictor,
-geographic/material binding, linkage, v4 replay, pure frame observations and the
+geographic/material binding, v4 replay, pure frame observations and the
 frozen physical/native performance gates remain separate integration work.
