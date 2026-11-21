@@ -12,7 +12,7 @@ use vfs_world::airports::{Airport, Runway, metres_per_radian};
 mod markings;
 mod taxiways;
 
-pub use taxiways::{BLUE, MAST_HEIGHT, MAST_SPACING, TaxiwayPlan};
+pub use taxiways::{BLUE, FACADE_HEIGHT, FACADE_LUMENS, MAST_HEIGHT, MAST_LUMENS, MAST_SPACING, TaxiwayPlan};
 
 /// Longest edge of the asphalt mesh along the runway, short enough to follow patch crossings.
 const SURFACE_SPACING: f64 = 10.0;
@@ -229,11 +229,13 @@ pub struct Geometry {
     pub floods: Vec<FloodMast>,
 }
 
-/// An apron floodlight mast: the ground at its foot, ECEF, and its height, metres.
+/// An apron floodlight, on its own mast or on a building's face: the ground at its foot, ECEF,
+/// its height, metres, and the lumens it gives off below the horizontal.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FloodMast {
     pub foot: DVec3,
     pub height: f64,
+    pub lumens: f64,
 }
 
 /// Maps runway coordinates (metres along from its start, across to the right, lift above the

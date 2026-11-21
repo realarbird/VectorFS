@@ -21,8 +21,8 @@ use vfs_render::{
 use vfs_world::airports::Airport;
 
 pub use geometry::{
-    APPROACH_BEAM, BAR_BEAM, BLUE, FloodMast, Geometry, Light, LightKind, MAST_HEIGHT, MAST_SPACING,
-    PAPI_BEAM, TaxiwayPlan, beam, papi_colour, reciprocal,
+    APPROACH_BEAM, BAR_BEAM, BLUE, FACADE_HEIGHT, FACADE_LUMENS, FloodMast, Geometry, Light, LightKind,
+    MAST_HEIGHT, MAST_LUMENS, MAST_SPACING, PAPI_BEAM, TaxiwayPlan, beam, papi_colour, reciprocal,
 };
 pub use kit::{
     KJAC_LAYOUT_TOML, KitError, Layout, LayoutCatalogueDelta, PlacedStructure, RunwayFrame, RunwaySpec,
@@ -43,11 +43,8 @@ struct Uniform {
     up: [f32; 4],
 }
 
-/// The apron floodlights' light: each mast a head of fixtures giving off 400 000 lm below the
-/// horizontal, about four 1 kW metal halide floodlights, which puts some 50 lux on the apron
-/// under it and ICAO's 20 lux on average between masts 100 m apart; a cool white, against the
+/// The apron floodlights' light, their lumens their own (taxiways.rs): a cool white, against the
 /// airport's incandescent [1, 0.95, 0.82]; switched on at sunset; the head 2 m across. Estimates.
-const FLOOD_LUMENS: f64 = 400_000.0;
 const FLOOD_COLOUR: [f32; 3] = [0.92, 0.96, 1.0];
 const FLOOD_ON_DEG: f64 = -1.0;
 const FLOOD_LENS_M: f32 = 2.0;
@@ -446,7 +443,7 @@ fn flood_buffer(gpu: &Gpu, anchor: DVec3, masts: &[FloodMast]) -> Option<(wgpu::
                 (m.foot - anchor).as_vec3().to_array(),
                 m.height as f32,
                 FLOOD_COLOUR,
-                FLOOD_LUMENS,
+                m.lumens,
                 FLOOD_ON_DEG,
                 FLOOD_LENS_M,
             )

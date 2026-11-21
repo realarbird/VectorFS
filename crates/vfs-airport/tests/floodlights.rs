@@ -105,7 +105,7 @@ fn floodlights_light_the_apron_at_night_most_under_each_mast() {
     };
     let (one, two) = (off(1.0), off(2.0));
     eprintln!(
-        "floodlights: {} masts, {:.0}% of the frame lit; the head {head:.0}, by the foot {foot:.0}, a height off {one:?}, two {two:?}",
+        "floodlights: {} at KJAC, {:.0}% of the frame lit; the head {head:.0}, by the foot {foot:.0}, a height off {one:?}, two {two:?}",
         masts.len(),
         share * 100.0
     );

@@ -725,9 +725,10 @@ fn bearing(lat: f64, lon: f64, to_lat: f64, to_lon: f64) -> f64 {
 }
 
 /// Jackson Hole from the ground for its sign-off by day and night: from runway 19's threshold
-/// down the runway, from the main apron towards the runway, and from taxiway A along it, each 3 m
-/// over the ground, under an afternoon sun and after dark. Waits for the terrain and buildings
-/// around each view, then lets exposure settle. Needs the network; buildings need `VFS_CACHE`.
+/// down the runway, from the apron 80 m out from the terminal back towards it, and from taxiway A
+/// along it, each 3 m over the ground, under an afternoon sun and after dark. Waits for the
+/// terrain and buildings around each view, then lets exposure settle. Needs the network;
+/// buildings need `VFS_CACHE`, and the building kit `VFS_ASSETS_OUT`.
 fn capture_airport(dir: &std::path::Path) -> Result<()> {
     const SETTLE_LIMIT: Duration = Duration::from_secs(90);
     const EYE_M: f64 = 3.0;
@@ -736,10 +737,20 @@ fn capture_airport(dir: &std::path::Path) -> Result<()> {
     let airport = world.airport.clone();
     let runway = airport.runways.iter().find(|r| r.id == "19").context("KJAC has no runway 19")?.clone();
     let layout = vfs_world::pavement::PavementLayout::for_airport(&airport)?.context("no pavement layout")?;
-    let apron = layout.aprons().first().context("no apron")?;
-    let ring = apron.rings.first().context("an apron without a ring")?;
+    // The terminal's middle, from the building kit's layout, and a point 80 m from it towards the
+    // runway's middle, on the apron.
+    let terminal = vfs_airport::Layout::kjac()?
+        .structure_footprints(&airport, 0.0)?
+        .into_iter()
+        .find(|f| f.id == "kjac_terminal")
+        .context("the kit has no terminal")?;
+    let n = terminal.corners.len() as f64;
+    let terminal_at = terminal.corners.iter().fold([0.0, 0.0], |s, p| [s[0] + p.0 / n, s[1] + p.1 / n]);
+    let runway_middle = [0.5 * (runway.lat + runway.end_lat), 0.5 * (runway.lon + runway.end_lon)];
+    let out = bearing(terminal_at[0], terminal_at[1], runway_middle[0], runway_middle[1]);
+    let metres = vfs_world::airports::metres_per_radian(terminal_at[0]);
     let apron_at =
-        ring.iter().fold([0.0, 0.0], |s, p| [s[0] + p[0], s[1] + p[1]]).map(|c| c / ring.len() as f64);
+        [terminal_at[0] + 80.0 * out.cos() / metres[0], terminal_at[1] + 80.0 * out.sin() / metres[1]];
     let taxiway = layout
         .taxiways()
         .iter()
@@ -752,16 +763,7 @@ fn capture_airport(dir: &std::path::Path) -> Result<()> {
     // Name, where, and the bearing looked along, radians.
     let views = [
         ("01-threshold-19", [runway.lat, runway.lon], runway.heading),
-        (
-            "02-apron",
-            apron_at,
-            bearing(
-                apron_at[0],
-                apron_at[1],
-                runway.lat * 0.5 + runway.end_lat * 0.5,
-                runway.lon * 0.5 + runway.end_lon * 0.5,
-            ),
-        ),
+        ("02-apron", apron_at, bearing(apron_at[0], apron_at[1], terminal_at[0], terminal_at[1])),
         ("03-taxiway-a", a, bearing(a[0], a[1], b[0], b[1])),
     ];
     let mut capture = vfs_render::Capture::new(1600, 900)?;
@@ -782,9 +784,19 @@ fn capture_airport(dir: &std::path::Path) -> Result<()> {
         let link = Arc::clone(&scenery.link);
         capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, link)));
     }
+    let view_layout = capture.renderer_mut().view_layout().clone();
+    let mut kit_passes = Vec::new();
+    let mut airport_kit = kit::AirportKit::new(capture.gpu(), &view_layout, |pass| kit_passes.push(pass))?;
+    for pass in kit_passes {
+        capture.renderer_mut().add_pass(pass);
+    }
+    if let (Some(scenery), Some(kit)) = (&scenery, &airport_kit) {
+        scenery.set_exclusions(kit.exclusion_polygons(&airport))?;
+    }
     let credits = vfs_ui::Credits::new(capture.gpu(), CAPTURE_FORMAT, credits(scenery.is_some()))?;
     capture.renderer_mut().add_overlay(Box::new(credits));
-    println!("Capturing on {}", capture.adapter());
+    let kit_state = if airport_kit.is_some() { "loaded" } else { "not built" };
+    println!("Capturing on {}; building kit {kit_state}", capture.adapter());
     for (name, [lat, lon], heading) in views {
         let at = vfs_core::geodesy::Geodetic { lat, lon, altitude: airport.elevation };
         let started = Instant::now();
@@ -804,8 +816,14 @@ fn capture_airport(dir: &std::path::Path) -> Result<()> {
             if let Some(scenery) = &mut scenery {
                 scenery.update(at);
             }
-            runways.set_surface(Arc::clone(&world.terrain().snapshot()) as Arc<dyn TerrainSampler>);
-            capture.frame(&look(eye(&world), 35.0).inputs())?;
+            let surface = world.terrain().snapshot();
+            runways.set_surface(Arc::clone(&surface) as Arc<dyn TerrainSampler>);
+            let inputs = look(eye(&world), 35.0).inputs();
+            if let Some(kit) = &mut airport_kit {
+                let sun = inputs.sun.as_dvec3().to_array();
+                kit.update(&airport, surface, sun, 0.0, started.elapsed().as_secs_f64(), quiet_frames == 0);
+            }
+            capture.frame(&inputs)?;
             let buildings = scenery.as_ref().is_none_or(scenery::Scenery::settled);
             quiet_frames = if world.settled() && buildings { quiet_frames + 1 } else { 0 };
             std::thread::sleep(Duration::from_millis(30));
