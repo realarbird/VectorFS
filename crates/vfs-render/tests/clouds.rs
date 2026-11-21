@@ -384,9 +384,11 @@ fn an_overcast_runs_on_to_the_horizon() {
 /// Looking at a sun 8 degrees up from 300 m under an overcast whose base is 600 m up: the
 /// brightest pixel, the deck's median above the horizon, the brightest band of rows just above
 /// the horizon, and the brightest band of the distant ground just below it, by luminance.
-fn low_sun_under_overcast(capture: &mut Capture) -> (f64, f64, f64, f64) {
+/// From 300 m under an overcast 600 to 2 100 m, looking north at a sun 8 degrees up behind it,
+/// the view rolled `roll` radians to the right.
+fn low_sun_frame(capture: &mut Capture, roll: f64, name: &str) -> Vec<u8> {
     let (lat, lon) = (43.6 * DEG, -110.7 * DEG);
-    let [north, _east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+    let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
     let up = -down;
     capture.renderer_mut().set_clouds(Some(CloudLayer {
         base_m: 600.0,
@@ -401,7 +403,7 @@ fn low_sun_under_overcast(capture: &mut Capture) -> (f64, f64, f64, f64) {
     let inputs = FrameInputs {
         eye_ecef: DVec3::from(to_ecef(lat, lon, 300.0)),
         forward: (north + up * 0.07).normalize().as_vec3(),
-        up: up.as_vec3(),
+        up: (up * roll.cos() + east * roll.sin()).as_vec3(),
         fov_y: 30.0f32.to_radians(),
         sun: (north * sun_up.cos() + up * sun_up.sin()).normalize().as_vec3(),
         exposure: Exposure::Manual(6.0),
@@ -410,12 +412,21 @@ fn low_sun_under_overcast(capture: &mut Capture) -> (f64, f64, f64, f64) {
     let _ = capture.frame(&inputs).expect("warm-up");
     let pixels = capture.frame(&inputs).expect("frame");
     if let Ok(dir) = std::env::var("VFS_CLOUD_SHOTS") {
-        let file = std::fs::File::create(std::path::Path::new(&dir).join("low-sun.png")).expect("png");
+        let file = std::fs::File::create(std::path::Path::new(&dir).join(name)).expect("png");
         let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), WIDTH, HEIGHT);
         encoder.set_color(png::ColorType::Rgba);
         encoder.write_header().and_then(|mut w| w.write_image_data(&pixels)).expect("write png");
     }
-    let lum = |p: &[u8]| 0.2126 * f64::from(p[0]) + 0.7152 * f64::from(p[1]) + 0.0722 * f64::from(p[2]);
+    pixels
+}
+
+fn luminance(p: &[u8]) -> f64 {
+    0.2126 * f64::from(p[0]) + 0.7152 * f64::from(p[1]) + 0.0722 * f64::from(p[2])
+}
+
+fn low_sun_under_overcast(capture: &mut Capture) -> (f64, f64, f64, f64) {
+    let pixels = low_sun_frame(capture, 0.0, "low-sun.png");
+    let lum = luminance;
     let rows: Vec<f64> = (0..HEIGHT)
         .map(|y| {
             let row = &pixels[(y * WIDTH * 4) as usize..((y + 1) * WIDTH * 4) as usize];
@@ -452,4 +463,35 @@ fn a_low_sun_does_not_shine_through_an_overcast() {
     assert!(brightest < 1.3 * median, "the sun shows through the deck: {brightest:.1} against {median:.1}");
     assert!(band < 1.15 * median, "a bright band along the horizon: {band:.1} against {median:.1}");
     assert!(ground < median, "the distant ground glows towards the sun: {ground:.1} against {median:.1}");
+}
+
+/// Rolled, the horizon crosses the reduced march's rows on odd and even ones alike. Where a
+/// reduced texel holds only ground, the sky pixel beside it takes none of that texel's empty
+/// march: no rim of the bright clear sky behind the deck runs along the horizon.
+#[test]
+fn no_rim_of_clear_sky_runs_along_a_tilted_horizon() {
+    let Some(mut capture) = Capture::for_test(WIDTH, HEIGHT) else {
+        return;
+    };
+    capture.add_reference_ground();
+    let pixels = low_sun_frame(&mut capture, 12f64.to_radians(), "low-sun-rolled.png");
+    let at = |x: u32, y: u32| luminance(&pixels[((y * WIDTH + x) * 4) as usize..]);
+    // Down each column to where the ground starts, much darker than the deck; the sky just above
+    // it against the deck a few rows higher.
+    let mut worst = 0.0f64;
+    let mut columns = 0;
+    for x in 0..WIDTH {
+        let deck = at(x, 0);
+        let Some(ground) = (1..HEIGHT).find(|&y| at(x, y) < 0.6 * deck) else { continue };
+        if ground < 12 {
+            continue;
+        }
+        let reference = at(x, ground - 8);
+        let rim = (ground - 2..ground).map(|y| at(x, y)).fold(0.0, f64::max);
+        worst = worst.max(rim / reference);
+        columns += 1;
+    }
+    eprintln!("over {columns} columns, the sky just above the horizon at most {worst:.3} of the deck above");
+    assert!(columns > WIDTH / 2, "the horizon shows in only {columns} columns");
+    assert!(worst < 1.12, "a rim of clear sky along the horizon: {worst:.3} of the deck");
 }

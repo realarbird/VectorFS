@@ -255,23 +255,76 @@ fn fs_march(in: Varyings) -> @location(0) vec4f {
     return vec4f(light, opacity) * fade;
 }
 
+/// Whether the reduced march left texel `texel` empty because all of its footprint is a surface
+/// nearer than where `ray` (with `mu` and `starts` from it) meets the layer, as fs_march decides.
+fn blocked(texel: vec2i, clip: vec2f, mu: f32, starts: f32) -> bool {
+    let full = vec2i(textureDimensions(depth_tex));
+    let footprint = i32(clouds.march.x);
+    let corner = texel * footprint;
+    var farthest = 1.0;
+    for (var y = 0; y < footprint; y++) {
+        for (var x = 0; x < footprint; x++) {
+            farthest = min(farthest, textureLoad(depth_tex, clamp(corner + vec2i(x, y), vec2i(0), full - 1), 0));
+        }
+    }
+    if (farthest <= 0.0) {
+        return false;
+    }
+    let surface = view.inv_view_proj * vec4f(clip, farthest, 1.0);
+    let terrain = shell(clouds.layer.z, mu);
+    return length(surface.xyz / surface.w) <= starts || (terrain.x > 0.0 && terrain.x <= starts);
+}
+
+/// The reduced march's cloud at this full-size pixel: filtered as the sampler does, except that a
+/// texel the march left empty for a nearer surface takes no share. Filtering one in left the sky
+/// pixels beside a silhouette, or along an odd row's horizon, with a quarter of their cloud
+/// missing: a rim of the clear sky behind it, bright towards a low sun. Only where some of the
+/// four texels are empty and some aren't does it look further than the sampler.
+fn reduced_cloud(position: vec2f, clip: vec2f, mu: f32, starts: f32) -> vec4f {
+    let uv = position * view.viewport.zw;
+    let filtered = textureSampleLevel(march_tex, march_sampler, uv, 0.0);
+    let alphas = textureGather(3, march_tex, march_sampler, uv);
+    let empty = alphas <= vec4f(0.0);
+    if (all(empty) || !any(empty)) {
+        return filtered;
+    }
+    let size = vec2i(textureDimensions(march_tex));
+    let at = uv * vec2f(size) - 0.5;
+    let first = vec2i(floor(at));
+    let f = at - floor(at);
+    var sum = vec4f(0.0);
+    var weights = 0.0;
+    for (var i = 0; i < 4; i++) {
+        let step = vec2i(i & 1, i >> 1u);
+        let texel = clamp(first + step, vec2i(0), size - 1);
+        let cloud = textureLoad(march_tex, texel, 0);
+        if (cloud.a <= 0.0 && blocked(texel, clip, mu, starts)) {
+            continue;
+        }
+        let w = select(1.0 - f.x, f.x, step.x == 1) * select(1.0 - f.y, f.y, step.y == 1);
+        sum += cloud * w;
+        weights += w;
+    }
+    return select(filtered, sum / weights, weights > 0.0);
+}
+
 /// Lays the marched clouds over the frame, except in front of nearer surfaces: the reduced march
-/// already stops at the nearest surface of its footprint, and this keeps a cloud from bleeding
+/// goes on past a surface where any of its footprint is sky, and this keeps a cloud from bleeding
 /// over an edge in front of it.
 @fragment
 fn fs_composite(in: Varyings) -> @location(0) vec4f {
     let coord = vec2i(in.position.xy);
     let depth = textureLoad(depth_tex, coord, 0);
+    let near = view.inv_view_proj * vec4f(in.clip, 1.0, 1.0);
+    let mu = dot(normalize(near.xyz / near.w), clouds.up.xyz);
+    let starts = entry(mu);
     if (depth > 0.0) {
-        let near = view.inv_view_proj * vec4f(in.clip, 1.0, 1.0);
-        let ray = normalize(near.xyz / near.w);
         let surface = view.inv_view_proj * vec4f(in.clip, depth, 1.0);
-        let starts = entry(dot(ray, clouds.up.xyz));
         if (starts < 0.0 || length(surface.xyz / surface.w) < starts) {
             return vec4f(0.0);
         }
     }
-    let cloud = textureSampleLevel(march_tex, march_sampler, in.position.xy * view.viewport.zw, 0.0);
+    let cloud = reduced_cloud(in.position.xy, in.clip, mu, starts);
     if (view.fog.x <= 0.0) {
         return cloud;
     }
@@ -281,7 +334,6 @@ fn fs_composite(in: Varyings) -> @location(0) vec4f {
     // haze's light, not the clear sky's behind the deck. Above the layer the haze lies beyond it.
     let far = view.inv_view_proj * vec4f(in.clip, 1.0, 1.0);
     let ray = normalize(far.xyz / far.w);
-    let starts = entry(dot(ray, clouds.up.xyz));
     let through = fog_through(ray * select(1.0e6, starts, starts >= 0.0));
     return vec4f(cloud.rgb * through + cloud.a * (1.0 - through) * fog_light(ray), cloud.a);
 }
