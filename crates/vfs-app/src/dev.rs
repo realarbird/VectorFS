@@ -6,7 +6,7 @@ use std::ops::RangeInclusive;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use egui::{ClippedPrimitive, TexturesDelta};
 use egui_wgpu::{RendererOptions, ScreenDescriptor};
@@ -198,6 +198,8 @@ pub struct DevOverlay {
     wetness: f32,
     /// How hard rain falls: from the last METAR, or set by hand.
     rain: f32,
+    /// Live weather: the METAR fetched again on a timer and eased into.
+    live: Live,
     /// How hard snow falls: from the last METAR, or set by hand.
     snow: f32,
 }
@@ -278,6 +280,7 @@ impl DevOverlay {
             wetness: 0.0,
             rain: 0.0,
             snow: 0.0,
+            live: Live::default(),
         };
         (overlay, DevPass { renderer, painted })
     }
@@ -312,12 +315,15 @@ impl DevOverlay {
         self.message = message;
     }
 
-    /// Starts afresh after a new flight: its autopilot is off and its history is new.
+    /// Starts afresh after a new flight: its autopilot is off and its history is new. Live weather
+    /// stops easing and fetches the new airport's report at once.
     pub fn restarted(&mut self) {
         self.autopilot = AutopilotCommand::default();
         self.autopilot_sent = 0;
         self.history.clear();
         self.last_sequence = None;
+        self.live.ease = None;
+        self.live.next_fetch = None;
     }
 
     /// Keeps one telemetry row for every simulated frame, whether or not the overlay is open.
@@ -338,6 +344,7 @@ impl DevOverlay {
     pub fn run(&mut self, window: Option<&Window>, view: &View, mapping: &mut AxisMapping) -> Vec<Request> {
         let mut requests = Vec::new();
         self.collect(&view.airport.icao, &mut requests);
+        self.keep_live(view.airport, Instant::now(), &mut requests);
         if view.snapshot.sequence > self.autopilot_sent + AUTOPILOT_SETTLE_TICKS {
             self.autopilot = view.snapshot.autopilot;
         }
@@ -378,6 +385,34 @@ impl DevOverlay {
         requests
     }
 
+    /// The weather and its look as they stand.
+    fn shown(&self) -> Shown {
+        Shown { weather: self.weather, wetness: self.wetness, rain: self.rain, snow: self.snow }
+    }
+
+    /// Sets the weather and its look, and asks the simulation and renderer for them.
+    fn show(&mut self, shown: Shown, requests: &mut Vec<Request>) {
+        self.weather = shown.weather;
+        requests.push(Request::Sim(Command::Weather(self.weather)));
+        self.wetness = shown.wetness;
+        requests.push(Request::Wetness(self.wetness));
+        self.rain = shown.rain;
+        requests.push(Request::Rain(self.rain));
+        self.snow = shown.snow;
+        requests.push(Request::Snow(self.snow));
+    }
+
+    /// Live weather: fetches the airport's METAR again when it is due, and steps any easing
+    /// towards the newest report, once a second.
+    fn keep_live(&mut self, airport: &Airport, now: Instant, requests: &mut Vec<Request>) {
+        if self.live.fetch_due(now, self.metar.fetching()) {
+            self.metar.fetch(airport, self.weather);
+        }
+        if let Some(shown) = self.live.step(now) {
+            self.show(shown, requests);
+        }
+    }
+
     /// A collapsible section, open at first only for the flight readouts.
     fn section(&self, name: &'static str) -> egui::CollapsingHeader {
         let header = egui::CollapsingHeader::new(name).default_open(name == "Flight");
@@ -390,18 +425,27 @@ impl DevOverlay {
     /// Picks up the METAR fetched for `station`, the airport flown from, which replaces the
     /// weather at once, or a finished recording.
     fn collect(&mut self, station: &str, requests: &mut Vec<Request>) {
+        let had_report = self.metar.raw(station).is_some();
         match self.metar.poll(station) {
             Some(Ok(observation)) => {
                 let stale = if observation.stale { ", stale" } else { "" };
-                self.message = format!("Weather from the METAR observed {}{stale}", observation.observed_at);
-                self.weather = observation.weather;
-                requests.push(Request::Sim(Command::Weather(self.weather)));
-                self.wetness = wetness_from_metar(&observation.raw);
-                requests.push(Request::Wetness(self.wetness));
-                self.rain = rain_from_metar(&observation.raw);
-                requests.push(Request::Rain(self.rain));
-                self.snow = snow_from_metar(&observation.raw);
-                requests.push(Request::Snow(self.snow));
+                let to = Shown {
+                    weather: observation.weather,
+                    wetness: wetness_from_metar(&observation.raw),
+                    rain: rain_from_metar(&observation.raw),
+                    snow: snow_from_metar(&observation.raw),
+                };
+                if self.live.on && had_report {
+                    // A newer report while live: ease into it, rather than jump.
+                    self.message =
+                        format!("Easing into the METAR observed {}{stale}", observation.observed_at);
+                    self.live.ease = Some(Ease { from: self.shown(), to, start: Instant::now() });
+                    self.live.last_step = None;
+                } else {
+                    self.message =
+                        format!("Weather from the METAR observed {}{stale}", observation.observed_at);
+                    self.show(to, requests);
+                }
             }
             Some(Err(error)) => self.message = format!("METAR: {error}"),
             None => {}
@@ -571,6 +615,12 @@ impl DevOverlay {
                     ui.spinner();
                 }
             });
+            let live =
+                egui::Checkbox::new(&mut self.live.on, "Keep live: fetch again every 10 min and ease in");
+            if ui.add(live).changed() {
+                self.live.next_fetch = None;
+                self.live.ease = None;
+            }
             if let Some(raw) = self.metar.raw(&view.airport.icao) {
                 ui.monospace(raw);
             }
@@ -978,6 +1028,95 @@ fn write(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
 
 type MetarReply = Result<MetarObservation, String>;
 
+/// How often live weather fetches the METAR again: the client caches a report five minutes, and
+/// stations report hourly, more often when the weather changes fast.
+const LIVE_REFRESH: Duration = Duration::from_secs(600);
+/// How long the weather takes to ease into a newer report, and how often the easing weather is
+/// sent on its way.
+const LIVE_EASE: Duration = Duration::from_secs(120);
+const LIVE_STEP: Duration = Duration::from_secs(1);
+
+/// The weather and how it looks: what a METAR sets.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Shown {
+    weather: Weather,
+    wetness: f32,
+    rain: f32,
+    snow: f32,
+}
+
+/// Easing from one report's weather to a newer one's, from `start`.
+#[derive(Clone, Copy, Debug)]
+struct Ease {
+    from: Shown,
+    to: Shown,
+    start: Instant,
+}
+
+/// Live weather's state: whether it is on, when the METAR is fetched next, and the easing under
+/// way.
+#[derive(Default)]
+struct Live {
+    on: bool,
+    next_fetch: Option<Instant>,
+    ease: Option<Ease>,
+    last_step: Option<Instant>,
+}
+
+impl Live {
+    /// Whether the METAR should be fetched again now, with none already on its way; if so, the
+    /// next fetch is due a refresh from now.
+    fn fetch_due(&mut self, now: Instant, fetching: bool) -> bool {
+        let due = self.on && !fetching && self.next_fetch.is_none_or(|due| now >= due);
+        if due {
+            self.next_fetch = Some(now + LIVE_REFRESH);
+        }
+        due
+    }
+
+    /// The easing weather to send now, at most once a step and always at its end, which ends it.
+    fn step(&mut self, now: Instant) -> Option<Shown> {
+        let ease = self.ease?;
+        let t = now.saturating_duration_since(ease.start).as_secs_f64() / LIVE_EASE.as_secs_f64();
+        let due = self.last_step.is_none_or(|last| now.saturating_duration_since(last) >= LIVE_STEP);
+        if t < 1.0 && !due {
+            return None;
+        }
+        self.last_step = Some(now);
+        if t >= 1.0 {
+            self.ease = None;
+        }
+        Some(ease_shown(&ease.from, &ease.to, t))
+    }
+}
+
+/// The weather `t` of the way from `from` to `to`, 0 to 1, eased in and out. The wind turns the
+/// shorter way round.
+fn ease_shown(from: &Shown, to: &Shown, t: f64) -> Shown {
+    let t = t.clamp(0.0, 1.0);
+    let t = t * t * (3.0 - 2.0 * t);
+    let mix = |a: f64, b: f64| a + (b - a) * t;
+    let blend = |a: f32, b: f32| a + (b - a) * t as f32;
+    let (a, b) = (&from.weather, &to.weather);
+    let turn = (b.wind_direction - a.wind_direction + 540.0).rem_euclid(360.0) - 180.0;
+    Shown {
+        weather: Weather {
+            wind_direction: (a.wind_direction + turn * t).rem_euclid(360.0),
+            wind_speed: mix(a.wind_speed, b.wind_speed),
+            gust: mix(a.gust, b.gust),
+            turbulence: mix(a.turbulence, b.turbulence),
+            temperature_delta: mix(a.temperature_delta, b.temperature_delta),
+            qnh: mix(a.qnh, b.qnh),
+            visibility: mix(a.visibility, b.visibility),
+            cloud_base: mix(a.cloud_base, b.cloud_base),
+            cloud_coverage: mix(a.cloud_coverage, b.cloud_coverage),
+        },
+        wetness: blend(from.wetness, to.wetness),
+        rain: blend(from.rain, to.rain),
+        snow: blend(from.snow, to.snow),
+    }
+}
+
 /// A METAR on its way and the last one received, each with the station it was fetched for.
 #[derive(Default)]
 struct Metar {
@@ -1115,6 +1254,55 @@ mod tests {
         assert_eq!((rain_from_metar(mixed), snow_from_metar(mixed)), (0.7, 0.7));
         let snowing = "KJAC 101853Z 19010KT 1SM SN OVC012 M05/M07 A2992";
         assert_eq!((rain_from_metar(snowing), wetness_from_metar(snowing)), (0.0, 0.0));
+    }
+
+    /// Live weather eases between reports: the ends are the reports themselves, the wind turns the
+    /// shorter way (from 350 to 010 through north), and the middle is halfway for everything else.
+    #[test]
+    fn live_weather_eases_the_shorter_way_round() {
+        let mut a = Shown { weather: Weather::default(), wetness: 0.0, rain: 0.0, snow: 0.0 };
+        a.weather.wind_direction = 350.0;
+        a.weather.qnh = 1000.0;
+        let mut b = Shown { weather: Weather::default(), wetness: 0.8, rain: 0.7, snow: 0.0 };
+        b.weather.wind_direction = 10.0;
+        b.weather.qnh = 1020.0;
+        assert_eq!(ease_shown(&a, &b, 0.0), a);
+        assert_eq!(ease_shown(&a, &b, 1.0).weather.qnh, 1020.0);
+        assert!((ease_shown(&a, &b, 1.0).weather.wind_direction - 10.0).abs() < 1e-9);
+        let half = ease_shown(&a, &b, 0.5);
+        assert!(half.weather.wind_direction.min(360.0 - half.weather.wind_direction) < 1e-9, "{half:?}");
+        assert_eq!(half.weather.qnh, 1010.0);
+        assert_eq!((half.wetness, half.rain), (0.4, 0.35));
+        // Eased in: a tenth of the way in time is under a tenth of the way.
+        assert!(ease_shown(&a, &b, 0.1).weather.qnh < 1002.0);
+        assert_eq!(ease_shown(&a, &b, 7.0), ease_shown(&a, &b, 1.0));
+    }
+
+    /// Live weather fetches at once when switched on, then every ten minutes and never while a
+    /// fetch is on its way; an easing steps once a second and ends on the newer report.
+    #[test]
+    fn live_weather_fetches_on_time_and_steps_once_a_second() {
+        let start = Instant::now();
+        let at = |s: u64| start + Duration::from_secs(s);
+        let mut live = Live::default();
+        assert!(!live.fetch_due(start, false), "off, it never fetches");
+        live.on = true;
+        assert!(live.fetch_due(start, false));
+        assert!(!live.fetch_due(at(599), false));
+        assert!(!live.fetch_due(at(600), true), "not while a fetch is on its way");
+        assert!(live.fetch_due(at(600), false));
+
+        let mut a = Shown { weather: Weather::default(), wetness: 0.0, rain: 0.0, snow: 0.0 };
+        a.weather.qnh = 1000.0;
+        let mut b = a;
+        b.weather.qnh = 1020.0;
+        live.ease = Some(Ease { from: a, to: b, start });
+        assert_eq!(live.step(start), Some(a));
+        assert_eq!(live.step(start + Duration::from_millis(500)), None, "a step a second at most");
+        let midway = live.step(at(60)).expect("a step at a minute");
+        assert_eq!(midway.weather.qnh, 1010.0);
+        assert_eq!(live.step(at(130)), Some(b));
+        assert!(live.ease.is_none() && live.step(at(131)).is_none(), "it ends on the newer report");
     }
 
     #[test]
