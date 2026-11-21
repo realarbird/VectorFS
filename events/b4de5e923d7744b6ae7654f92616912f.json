@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-21T18:09:41+00:00",
+  "reason": "KBOS night capture at -16 EV floor after the big-box window rule",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "f888f5195108415cb670068841b3f1df",
+  "updated_at": "2026-11-21T18:09:41+00:00"
+}
