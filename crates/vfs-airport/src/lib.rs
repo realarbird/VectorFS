@@ -6,6 +6,7 @@
 //! every frame.
 
 mod geometry;
+pub mod kit;
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -20,6 +21,10 @@ use vfs_world::airports::Airport;
 
 pub use geometry::{
     APPROACH_BEAM, BLUE, Geometry, Light, LightKind, PAPI_BEAM, TaxiwayPlan, beam, papi_colour, reciprocal,
+};
+pub use kit::{
+    KJAC_LAYOUT_TOML, KitError, Layout, LayoutCatalogueDelta, PlacedStructure, RunwayFrame, RunwaySpec,
+    StructureSpec, model_to_ecef_rotation, place_kit, place_kjac_kit,
 };
 
 const AIRPORT_WGSL: Shader = vfs_render::shader!("airport.wgsl");

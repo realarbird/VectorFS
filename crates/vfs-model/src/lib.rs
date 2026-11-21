@@ -2197,4 +2197,169 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn emissive_texture_parses_and_modulates_emitted_radiance() {
+        // Two-half 4x2 PNG: left two columns red (255, 0, 0), right two columns black (0, 0, 0).
+        let mut png_bytes = Vec::new();
+        {
+            let mut encoder = png::Encoder::new(&mut png_bytes, 4, 2);
+            encoder.set_color(png::ColorType::Rgba);
+            encoder.set_depth(png::BitDepth::Eight);
+            let mut writer = encoder.write_header().expect("png header");
+            let mut px = Vec::with_capacity(4 * 2 * 4);
+            for _y in 0..2 {
+                for x in 0..4 {
+                    if x < 2 {
+                        px.extend_from_slice(&[255, 0, 0, 255]);
+                    } else {
+                        px.extend_from_slice(&[0, 0, 0, 255]);
+                    }
+                }
+            }
+            writer.write_image_data(&px).expect("png pixels");
+        }
+
+        // Quad facing -X (towards an eye at -X looking +X): Y up, Z right.
+        let positions: [[f32; 3]; 4] =
+            [[0.0, -0.5, -0.5], [0.0, -0.5, 0.5], [0.0, 0.5, 0.5], [0.0, 0.5, -0.5]];
+        let normals: [[f32; 3]; 4] = [[-1.0, 0.0, 0.0]; 4];
+        let uvs: [[f32; 2]; 4] = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
+        let indices: [u32; 6] = [0, 1, 2, 0, 2, 3];
+
+        let mut bin = Vec::new();
+        for p in positions {
+            for c in p {
+                bin.extend_from_slice(&c.to_le_bytes());
+            }
+        }
+        let norm_off = bin.len();
+        for n in normals {
+            for c in n {
+                bin.extend_from_slice(&c.to_le_bytes());
+            }
+        }
+        let uv_off = bin.len();
+        for uv in uvs {
+            for c in uv {
+                bin.extend_from_slice(&c.to_le_bytes());
+            }
+        }
+        let idx_off = bin.len();
+        for i in indices {
+            bin.extend_from_slice(&i.to_le_bytes());
+        }
+        let png_off = bin.len();
+        let png_len = png_bytes.len();
+        bin.extend_from_slice(&png_bytes);
+        while !bin.len().is_multiple_of(4) {
+            bin.push(0);
+        }
+
+        let json_str = format!(
+            r#"{{
+                "asset": {{"version": "2.0"}},
+                "buffers": [{{"byteLength": {}}}],
+                "bufferViews": [
+                    {{"buffer": 0, "byteOffset": 0, "byteLength": 48}},
+                    {{"buffer": 0, "byteOffset": {norm_off}, "byteLength": 48}},
+                    {{"buffer": 0, "byteOffset": {uv_off}, "byteLength": 32}},
+                    {{"buffer": 0, "byteOffset": {idx_off}, "byteLength": 24}},
+                    {{"buffer": 0, "byteOffset": {png_off}, "byteLength": {png_len}}}
+                ],
+                "accessors": [
+                    {{"bufferView": 0, "componentType": 5126, "count": 4, "type": "VEC3"}},
+                    {{"bufferView": 1, "componentType": 5126, "count": 4, "type": "VEC3"}},
+                    {{"bufferView": 2, "componentType": 5126, "count": 4, "type": "VEC2"}},
+                    {{"bufferView": 3, "componentType": 5125, "count": 6, "type": "SCALAR"}}
+                ],
+                "images": [{{"name": "sign", "bufferView": 4, "mimeType": "image/png"}}],
+                "textures": [{{"source": 0}}],
+                "materials": [{{
+                    "name": "mat_sign",
+                    "emissiveFactor": [0.85, 0.85, 0.85],
+                    "emissiveTexture": {{"index": 0}},
+                    "pbrMetallicRoughness": {{
+                        "baseColorTexture": {{"index": 0}},
+                        "metallicFactor": 0.0,
+                        "roughnessFactor": 0.5
+                    }}
+                }}],
+                "meshes": [{{
+                    "name": "sign_quad",
+                    "primitives": [{{
+                        "attributes": {{"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2}},
+                        "indices": 3,
+                        "material": 0
+                    }}]
+                }}],
+                "nodes": [{{"name": "sign_face", "mesh": 0}}],
+                "scenes": [{{"nodes": [0]}}],
+                "scene": 0
+            }}"#,
+            bin.len()
+        );
+        let mut json_bytes = json_str.into_bytes();
+        while !json_bytes.len().is_multiple_of(4) {
+            json_bytes.push(b' ');
+        }
+        let total = 12 + 8 + json_bytes.len() + 8 + bin.len();
+        let mut glb = Vec::with_capacity(total);
+        for w in [0x4654_6C67u32, 2, total as u32, json_bytes.len() as u32, 0x4E4F_534Au32] {
+            glb.extend_from_slice(&w.to_le_bytes());
+        }
+        glb.extend_from_slice(&json_bytes);
+        glb.extend_from_slice(&(bin.len() as u32).to_le_bytes());
+        glb.extend_from_slice(&0x004E_4942u32.to_le_bytes());
+        glb.extend_from_slice(&bin);
+
+        let asset = Arc::new(GlbAsset::from_slice(&glb).expect("parse emissiveTexture GLB"));
+        assert_eq!(asset.materials[0].base_color_image, Some(0));
+        assert_eq!(asset.materials[0].emissive_image, Some(0));
+
+        let Some(mut capture) = Capture::for_test(64, 64) else {
+            return;
+        };
+        let view_layout = capture.renderer_mut().view_layout().clone();
+        let model_pass = AircraftModelPass::from_asset(capture.gpu(), &view_layout, asset);
+        let controller = model_pass.controller();
+        let mut emission = Emission::dark();
+        emission.lamps.insert("sign_face".to_owned(), 200.0);
+        controller.set_emission(emission);
+        capture.renderer_mut().add_pass(Box::new(model_pass));
+
+        let (lat, lon) = (43.6073 * DEG, -110.7377 * DEG);
+        let pose = BodyTransform::from_geodetic(lat, lon, 100.0, 0.0, 0.0, 0.0);
+        controller.set_pose(pose);
+        let [_, _, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let up = (-down).as_vec3();
+        let forward = pose.body_to_ecef * DVec3::X;
+
+        // Night sun (below horizon) and dark-adapted exposure so only emissive radiance lights the sign.
+        let inputs = FrameInputs {
+            eye_ecef: pose.position_ecef - forward * 1.5,
+            forward: forward.as_vec3(),
+            up,
+            fov_y: 45.0f32.to_radians(),
+            sun: -up,
+            exposure: Exposure::Manual(0.18 * 8192.0),
+            dt: 1.0 / 60.0,
+        };
+        let _ = capture.frame(&inputs).expect("warm-up");
+        let pixels = capture.frame(&inputs).expect("emissive frame");
+        let px = |x: u32, y: u32| {
+            let i = ((y * 64 + x) * 4) as usize;
+            (pixels[i], pixels[i + 1], pixels[i + 2])
+        };
+        let left = px(24, 32);
+        let right = px(40, 32);
+        assert!(
+            left.0 > 120 && left.0 > left.1.saturating_add(60) && left.0 > left.2.saturating_add(60),
+            "left half of emissive sign should glow red, got {left:?}"
+        );
+        assert!(
+            right.0 < 20 && right.1 < 20 && right.2 < 20,
+            "right half of emissive sign should remain dark, got {right:?}"
+        );
+    }
 }

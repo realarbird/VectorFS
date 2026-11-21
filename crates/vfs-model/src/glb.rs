@@ -98,6 +98,7 @@ pub struct ModelMaterial {
     pub metallic_roughness_image: Option<usize>,
     pub occlusion_image: Option<usize>,
     pub normal_image: Option<usize>,
+    pub emissive_image: Option<usize>,
 }
 
 impl Default for ModelMaterial {
@@ -117,6 +118,7 @@ impl Default for ModelMaterial {
             metallic_roughness_image: None,
             occlusion_image: None,
             normal_image: None,
+            emissive_image: None,
         }
     }
 }
@@ -796,6 +798,7 @@ fn parse_materials(root: &RawGltf) -> Result<Vec<ModelMaterial>, ModelError> {
         let metallic_roughness_image = pbr.and_then(|p| resolve_image(&p.metallic_roughness_texture));
         let occlusion_image = resolve_image(&raw.occlusion_texture);
         let normal_image = resolve_image(&raw.normal_texture);
+        let emissive_image = resolve_image(&raw.emissive_texture);
 
         let normal_scale = raw
             .normal_texture
@@ -844,6 +847,7 @@ fn parse_materials(root: &RawGltf) -> Result<Vec<ModelMaterial>, ModelError> {
             metallic_roughness_image,
             occlusion_image,
             normal_image,
+            emissive_image,
         });
     }
     // Append a fallback default material at the end for primitives without a material index

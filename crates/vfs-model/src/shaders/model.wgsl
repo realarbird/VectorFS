@@ -26,6 +26,7 @@ struct MaterialUniform {
 @group(1) @binding(3) var mr_tex: texture_2d<f32>;
 @group(1) @binding(4) var occlusion_tex: texture_2d<f32>;
 @group(1) @binding(5) var normal_tex: texture_2d<f32>;
+@group(1) @binding(6) var emissive_tex: texture_2d<f32>;
 
 struct DrawUniform {
     curr_world: mat4x4f,
@@ -161,9 +162,11 @@ fn fs_main(in: Varyings, @builtin(front_facing) front_facing: bool) -> GBuffer {
         final_albedo = base_color.rgb * mix(1.0, metal_sheen, metallic);
     }
 
-    // Lamps emit their authored colour, scaled by what the app says they give off. A panel face
-    // emits the square of its own linear colour, so its legends glow and its dial stays dark.
-    var emitted = material.emissive_metallic.xyz * draw.emission.x;
+    // Lamps and backlit signs emit their authored emissive colour modulated by any emissiveTexture,
+    // scaled by what the app says they give off. A panel face emits the square of its own linear
+    // colour, so its legends glow and its dial stays dark.
+    let emissive_sample = textureSample(emissive_tex, mat_sampler, sample_uv).rgb;
+    var emitted = material.emissive_metallic.xyz * emissive_sample * draw.emission.x;
     if (is_panel_atlas) {
         emitted += base_color.rgb * base_color.rgb * draw.emission.y;
     }

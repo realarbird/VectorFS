@@ -7,6 +7,10 @@
 #   +Y (`up_m`):     Height above local runway/apron datum in SI metres (`0.0` on finished pavement).
 #   +Z (`cross_m`):  Perpendicular right of Runway 01 -> 19 (`+Z` is East/Southeast toward Terminal & Taxiway A,
 #                    `-Z` is West/Northwest toward the Teton Range).
+#
+# Note: `[[pavement_patches]]` below are preview-only boxes for the standalone Blender scene
+# (`kjac_scene.glb`). In the native app, `crates/vfs-world/data/pavement/KJAC/pavement.json` (OSM)
+# and the OurAirports catalogue runway strip are authoritative for physics contact and drawing.
 
 schema_version = 1
 icao = "KJAC"
@@ -30,7 +34,8 @@ papi_01_cross_m = -38.0
 papi_19_along_m = 662.5
 papi_19_cross_m = -38.0
 
-# Pavement polygon patches for M4 physics surface contact (`asphalt` and `concrete` friction + elevation)
+# Preview-only pavement boxes for `build_kjac.py` (`kjac_scene.glb`); `vfs-world`'s `pavement.json`
+# is authoritative for physics and native rendering.
 [[pavement_patches]]
 id = "rwy_01_19"
 kind = "runway"
@@ -122,46 +127,52 @@ cross_min_m = 131.5
 cross_max_m = 236.0
 
 # 3D Building Kit & Airfield Fixture Placements
+# Reconciled with the OurAirports catalogue runway 01/19 midpoint frame and the OpenStreetMap
+# taxiways/aprons in `crates/vfs-world/data/pavement/KJAC/pavement.json`.
+# Model space is +X forward, +Y up, +Z right (`assets-src/blender/CONVENTIONS.md`), so structures
+# east of the runway (`cross_m > 0`) use `heading_local_deg = -90.0` to face airside (`-Z` / `-cross`).
+# `kjac_papi4` is intentionally omitted from placement because `vfs-airport`'s procedural PAPI is
+# authoritative (eye-angle responsive, charted per runway end, and clear of runway edge lights).
 [[structures]]
 id = "kjac_terminal"
 kit_glb = "kit/kjac_terminal.glb"
 label = "Jackson Hole Timber & Glass Passenger Terminal"
-along_m = -25.0
-cross_m = 276.0
-heading_local_deg = 180.0
-footprint_x_m = 36.0
-footprint_z_m = 136.0
-height_y_m = 9.2
+along_m = -369.0
+cross_m = 270.0
+heading_local_deg = -90.0
+footprint_x_m = 36.64
+footprint_z_m = 136.4
+height_y_m = 9.52
 
 [[structures]]
 id = "kjac_fbo_hangar"
 kit_glb = "kit/kjac_fbo_hangar.glb"
 label = "Jackson Hole Aviation FBO & Executive Hangar"
-along_m = 225.0
-cross_m = 264.0
-heading_local_deg = 180.0
+along_m = -556.0
+cross_m = 292.0
+heading_local_deg = -90.0
 footprint_x_m = 34.0
-footprint_z_m = 56.0
+footprint_z_m = 57.0
 height_y_m = 11.4
 
 [[structures]]
 id = "kjac_t_hangars"
 kit_glb = "kit/kjac_t_hangars.glb"
 label = "North General Aviation Nested T-Hangars"
-along_m = 355.0
-cross_m = 258.0
-heading_local_deg = 180.0
+along_m = 455.0
+cross_m = 282.0
+heading_local_deg = -90.0
 footprint_x_m = 18.0
 footprint_z_m = 72.0
-height_y_m = 5.4
+height_y_m = 5.76
 
 [[structures]]
 id = "kjac_tower_arff"
 kit_glb = "kit/kjac_tower_arff.glb"
 label = "ARFF Fire Station & Rotating Beacon Tower"
-along_m = -215.0
-cross_m = 266.0
-heading_local_deg = 180.0
+along_m = -210.0
+cross_m = 298.0
+heading_local_deg = -90.0
 footprint_x_m = 24.0
 footprint_z_m = 38.0
 height_y_m = 17.5
@@ -170,9 +181,9 @@ height_y_m = 17.5
 id = "kjac_fuel_farm"
 kit_glb = "kit/kjac_fuel_farm.glb"
 label = "100LL & Jet-A Above-Ground Fuel Farm"
-along_m = 455.0
-cross_m = 252.0
-heading_local_deg = 180.0
+along_m = 560.0
+cross_m = 281.0
+heading_local_deg = -90.0
 footprint_x_m = 16.0
 footprint_z_m = 24.0
 height_y_m = 4.6
@@ -184,28 +195,17 @@ label = "Segmented Lighted Airfield Windsock"
 along_m = 520.0
 cross_m = 58.0
 heading_local_deg = 0.0
-footprint_x_m = 4.2
+footprint_x_m = 6.0
 footprint_z_m = 4.2
 height_y_m = 6.8
 
 [[structures]]
-id = "kjac_papi4"
-kit_glb = "kit/kjac_papi4.glb"
-label = "Runway 19 PAPI-4L 4-Box Visual Glide Slope Indicator"
-along_m = 662.5
-cross_m = -38.0
-heading_local_deg = 0.0
-footprint_x_m = 2.4
-footprint_z_m = 28.0
-height_y_m = 1.45
-
-[[structures]]
 id = "kjac_taxiway_signs"
 kit_glb = "kit/kjac_taxiway_signs.glb"
-label = "FAA Mandatory Hold-Short & Taxiway Direction Sign Pair"
-along_m = 918.0
-cross_m = 52.0
-heading_local_deg = 90.0
+label = "FAA Mandatory Hold-Short (19-01) & Taxiway Location (A4) Sign Pair"
+along_m = 935.5
+cross_m = 105.7
+heading_local_deg = 114.0
 footprint_x_m = 1.2
 footprint_z_m = 5.6
 height_y_m = 1.15

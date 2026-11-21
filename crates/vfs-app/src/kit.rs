@@ -1,0 +1,748 @@
+//! Runtime loading, terrain-seated placement, and dusk/night lighting of modular airport kit `.glb`
+//! structures (starting with Jackson Hole, KJAC).
+//!
+//! Each standalone structure in `VFS_ASSETS_OUT/airports/KJAC/kit/` is uploaded as a static
+//! [`AircraftModelPass`] that casts into the terrain sun-shadow cascades. Structures stay hidden
+//! until `vfs-airport::place_kjac_kit` succeeds with non-`Stale` terrain samples across every
+//! footprint, and are re-placed whenever a newer terrain snapshot arrives (including `Parent` ->
+//! `Dem`/`Patched` and finer DEM zoom refinement).
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use anyhow::Result;
+use vfs_airport::{KitError, Layout, PlacedStructure, place_kjac_kit};
+use vfs_core::geodesy::ned_basis;
+use vfs_core::math::DEG;
+use vfs_core::types::{TerrainQuality, TerrainSampler};
+use vfs_model::{
+    AircraftModelPass, BODY_TO_MODEL_DMAT3, BodyTransform, Emission, JointValues, ModelController, PartPose,
+    Visibility,
+};
+use vfs_render::glam::{DVec3, Vec3};
+use vfs_render::{GeometryPass, Gpu};
+use vfs_world::airports::Airport;
+
+/// Minimum interval between re-placements when streamed tiles publish new snapshots after initial
+/// placement, matching the runway pass's 2-second cadence.
+const REPLACE_INTERVAL: Duration = Duration::from_secs(2);
+/// FAA civil land airport rotating beacon speed: 12 RPM (24 alternating white/green flashes per minute).
+const BEACON_RAD_PER_S: f64 = 0.4 * std::f64::consts::PI;
+
+/// Returns `$VFS_ASSETS_OUT` when the built `airports/KJAC/kit/` directory exists.
+pub fn assets_root() -> Option<PathBuf> {
+    let root = PathBuf::from(std::env::var_os("VFS_ASSETS_OUT")?);
+    kjac_assets_root_in(&root)
+}
+
+fn kjac_assets_root_in(assets_out: &Path) -> Option<PathBuf> {
+    assets_out.join("airports").join("KJAC").join("kit").is_dir().then(|| assets_out.to_path_buf())
+}
+
+/// Converts a [`PlacedStructure`]'s local-level Model-to-ECEF frame (`+X` forward, `+Y` up, `+Z`
+/// right) into the [`BodyTransform`] expected by [`AircraftModelPass`], whose renderer multiplies
+/// `body_to_ecef * MODEL_TO_BODY_DMAT3`.
+pub fn structure_body_transform(placed: &PlacedStructure) -> BodyTransform {
+    BodyTransform::new(placed.origin_ecef, placed.model_to_ecef * BODY_TO_MODEL_DMAT3)
+}
+
+/// Smooth dusk/night lighting factor in `0.0..=1.0` from `sin(sun_elevation)`.
+///
+/// Zero in full daylight (`>= +3°` sun elevation), ramping smoothly through sunset and twilight to
+/// `1.0` once the sun is `~4.6°` below the horizon.
+pub fn dusk_factor(sun_elevation_sin: f32) -> f32 {
+    if !sun_elevation_sin.is_finite() {
+        return 0.0;
+    }
+    let t = ((0.052 - sun_elevation_sin) / (0.052 - (-0.08))).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Sine of the local solar elevation angle at `airport` for `sun_ecef` (unit ECEF vector toward sun).
+pub fn sun_elevation_sin(airport: &Airport, sun_ecef: [f64; 3]) -> f32 {
+    let [_, _, down] = ned_basis(airport.lat, airport.lon);
+    let up = -DVec3::from_array(down);
+    DVec3::from_array(sun_ecef).dot(up) as f32
+}
+
+/// Right-handed rotation angle around Model `+Y` (`windsock_swivel`) so the sock cone (authored
+/// extending along Model `+X`) points downwind from `wind_from_deg` (true meteorological direction
+/// the wind blows *from*, degrees clockwise from North).
+pub fn windsock_yaw_rad(structure_heading_rad: f64, wind_from_deg: f64) -> f32 {
+    if !structure_heading_rad.is_finite() || !wind_from_deg.is_finite() {
+        return 0.0;
+    }
+    let downwind_rad = (wind_from_deg + 180.0) * DEG;
+    // Rotating Model +X around +Y by +alpha produces cos(alpha)*X - sin(alpha)*Z, turning
+    // counter-clockwise (decreasing true heading). Negating the heading delta aligns +X downwind.
+    (structure_heading_rad - downwind_rad).rem_euclid(std::f64::consts::TAU) as f32
+}
+
+/// Deterministic rotating aerodrome beacon angle (radians about Model `+Y`) at simulation time `t`.
+pub fn beacon_angle_rad(sim_time_s: f64) -> f32 {
+    if !sim_time_s.is_finite() {
+        return 0.0;
+    }
+    (sim_time_s * BEACON_RAD_PER_S).rem_euclid(std::f64::consts::TAU) as f32
+}
+
+/// Dusk/night emissive luminance scaling (`cd/m²` per unit authored glTF `emissiveFactor`) for one
+/// KJAC kit structure. Backlit signage relies on `vfs-model` modulating by `emissiveTexture`.
+pub fn structure_emission(id: &str, dusk: f32) -> Emission {
+    let d = dusk.clamp(0.0, 1.0);
+    let mut emission = Emission::dark();
+    if d <= 0.0 {
+        return emission;
+    }
+    let mut set = |prefix: &str, nits: f32| {
+        emission.lamps.insert(prefix.to_owned(), nits * d);
+    };
+    match id {
+        "kjac_terminal" => {
+            // Warm interior concourse (`concourse_warm`, factor ~0.65 -> ~45 cd/m², matching town windows).
+            set("kjac_terminal_interior_concourse", 70.0);
+            // Under-eave apron floodlight lenses (`emit_flood_white`, strength 4.5 -> ~540 cd/m²).
+            set("kjac_terminal_eave_flood_", 120.0);
+            // Backlit fascia & gate signs (`mat_sign_*`, factor 0.18 -> ~40 cd/m²).
+            set("kjac_terminal_sign_fascia", 220.0);
+            set("kjac_terminal_gate_sign_", 220.0);
+        }
+        "kjac_fbo_hangar" => {
+            set("kjac_fbo_hangar_flood_hood_", 120.0);
+            set("kjac_fbo_hangar_sign_fascia", 220.0);
+        }
+        "kjac_fuel_farm" => {
+            set("kjac_fuel_farm_placard_", 200.0);
+        }
+        "kjac_taxiway_signs" => {
+            // FAA L-858 internally lighted mandatory hold-short (`19-01`) & location (`A4`) signs
+            // (`emissiveFactor = 0.85` modulated by `kjac_signage.png` -> ~94 cd/m² white legend).
+            set("kjac_taxiway_signs_face_", 110.0);
+        }
+        "kjac_tower_arff" => {
+            // Rotating green/white aerodrome beacon lenses (strength ~4.5-4.8 -> ~2,100 cd/m²).
+            set("kjac_tower_arff_beacon_lens_", 450.0);
+        }
+        "kjac_windsock" => {
+            // Top red obstruction light (`emit_papi_red`, strength 6.0 -> ~600 cd/m²).
+            set("kjac_windsock_obstruction_light", 100.0);
+        }
+        _ => {}
+    }
+    emission
+}
+
+struct KitStructure {
+    id: String,
+    controller: ModelController,
+    true_heading_rad: Option<f64>,
+    quality: Option<TerrainQuality>,
+}
+
+/// Manages the loaded KJAC airport building-kit passes and their terrain-refinement lifecycle.
+pub struct AirportKit {
+    assets_root: PathBuf,
+    expected_count: usize,
+    structures: Vec<KitStructure>,
+    placed: bool,
+    settled: bool,
+    last_surface: Option<Arc<dyn TerrainSampler>>,
+    last_attempt: Option<Instant>,
+    last_dusk: Option<f32>,
+    logged_waiting: bool,
+}
+
+impl AirportKit {
+    /// Loads the KJAC kit `.glb` assets from `$VFS_ASSETS_OUT/airports/KJAC/kit/`, registering one
+    /// terrain-shadow-casting [`AircraftModelPass`] per structure with `add_pass`.
+    ///
+    /// Returns `Ok(None)` when `VFS_ASSETS_OUT` is unset or the KJAC kit directory is absent.
+    pub fn new(
+        gpu: &Gpu,
+        view_layout: &wgpu::BindGroupLayout,
+        add_pass: impl FnMut(Box<dyn GeometryPass>),
+    ) -> Result<Option<Self>> {
+        let Some(assets_root) = assets_root() else {
+            log::info!("KJAC airport kit: not built (set VFS_ASSETS_OUT with airports/KJAC/kit/*.glb)");
+            return Ok(None);
+        };
+        Self::from_assets_root(gpu, view_layout, assets_root, add_pass)
+    }
+
+    /// Loads the KJAC kit `.glb` assets from an explicit `assets_root` (containing `airports/KJAC/kit/*.glb`).
+    pub fn from_assets_root(
+        gpu: &Gpu,
+        view_layout: &wgpu::BindGroupLayout,
+        assets_root: PathBuf,
+        mut add_pass: impl FnMut(Box<dyn GeometryPass>),
+    ) -> Result<Option<Self>> {
+        let layout = Layout::kjac()?;
+        let airport_dir = assets_root.join("airports").join(&layout.icao);
+        let expected_count = layout.structures.len();
+        let mut structures = Vec::with_capacity(expected_count);
+        let mut missing = Vec::new();
+
+        for spec in &layout.structures {
+            let glb_path = airport_dir.join(&spec.kit_glb);
+            if !glb_path.is_file() {
+                missing.push(spec.id.clone());
+                continue;
+            }
+            match AircraftModelPass::load_from_path(gpu, view_layout, &glb_path) {
+                Ok(mut pass) => {
+                    pass.set_casts_terrain_shadows(true);
+                    let controller = pass.controller();
+                    // Fail closed: remain hidden until valid non-Stale terrain placement succeeds.
+                    controller.set_visibility(Visibility { drawn: false, ..Visibility::default() });
+                    controller.set_emission(Emission::dark());
+                    add_pass(Box::new(pass));
+                    structures.push(KitStructure {
+                        id: spec.id.clone(),
+                        controller,
+                        true_heading_rad: None,
+                        quality: None,
+                    });
+                }
+                Err(error) => {
+                    log::warn!("KJAC airport kit: {} did not load: {error}", glb_path.display());
+                    missing.push(spec.id.clone());
+                }
+            }
+        }
+
+        if structures.is_empty() {
+            log::warn!(
+                "KJAC airport kit: no kit models loaded from {} (missing/failed: {})",
+                airport_dir.display(),
+                missing.join(", ")
+            );
+            return Ok(None);
+        }
+        if !missing.is_empty() {
+            log::warn!(
+                "KJAC airport kit: loaded {}/{} models from {} (missing: {})",
+                structures.len(),
+                expected_count,
+                airport_dir.display(),
+                missing.join(", ")
+            );
+        } else {
+            log::info!(
+                "KJAC airport kit: loaded {}/{} models from {}",
+                structures.len(),
+                expected_count,
+                airport_dir.display()
+            );
+        }
+
+        Ok(Some(Self {
+            assets_root,
+            expected_count,
+            structures,
+            placed: false,
+            settled: false,
+            last_surface: None,
+            last_attempt: None,
+            last_dusk: None,
+            logged_waiting: false,
+        }))
+    }
+
+    /// Resets placement state after an airport switch; hides structures immediately if leaving KJAC.
+    pub fn set_airport(&mut self, airport: &Airport) {
+        self.settled = false;
+        self.last_surface = None;
+        self.last_attempt = None;
+        self.last_dusk = None;
+        self.logged_waiting = false;
+        if !airport.icao.eq_ignore_ascii_case("KJAC") {
+            self.hide_all();
+        }
+    }
+
+    /// Re-places structures whenever `surface` changes (a new `Arc` published by `WorldTerrain`),
+    /// updates dusk emissives, and steps the rotating airport beacon and wind-aligned windsock.
+    ///
+    /// Identical `Arc<dyn TerrainSampler>` snapshots are skipped in O(1) via [`Arc::ptr_eq`].
+    /// Once initially placed, subsequent snapshot refinements are throttled to [`REPLACE_INTERVAL`]
+    /// unless `force_place` is `true` (e.g., on terrain settle or capture-flight hold).
+    pub fn update(
+        &mut self,
+        airport: &Airport,
+        surface: Arc<dyn TerrainSampler>,
+        sun_ecef: [f64; 3],
+        wind_from_deg: f64,
+        sim_time_s: f64,
+        force_place: bool,
+    ) {
+        if !airport.icao.eq_ignore_ascii_case("KJAC") {
+            if self.placed {
+                self.hide_all();
+            }
+            return;
+        }
+
+        let surface_changed = self.last_surface.as_ref().is_none_or(|prev| !Arc::ptr_eq(prev, &surface));
+        let due = surface_changed
+            && (force_place
+                || !self.placed
+                || self.last_attempt.is_none_or(|at| at.elapsed() >= REPLACE_INTERVAL));
+        if due {
+            self.last_surface = Some(Arc::clone(&surface));
+            self.last_attempt = Some(Instant::now());
+            match place_kjac_kit(airport, surface.as_ref(), &self.assets_root) {
+                Ok((_frame, placements)) => self.apply_placements(&placements),
+                Err(KitError::TerrainNotReady { id }) => {
+                    if !self.logged_waiting {
+                        log::info!("KJAC airport kit: waiting for terrain under '{id}'");
+                        self.logged_waiting = true;
+                    }
+                    if !self.placed {
+                        self.hide_all();
+                    }
+                }
+                Err(error) => {
+                    if !self.logged_waiting {
+                        log::warn!("KJAC airport kit: placement unavailable: {error}");
+                        self.logged_waiting = true;
+                    }
+                    if !self.placed {
+                        self.hide_all();
+                    }
+                }
+            }
+        }
+
+        if !self.placed {
+            return;
+        }
+
+        let dusk = dusk_factor(sun_elevation_sin(airport, sun_ecef));
+        if self.last_dusk.is_none_or(|prev| (prev - dusk).abs() > 1e-3) {
+            for structure in &self.structures {
+                structure.controller.set_emission(structure_emission(&structure.id, dusk));
+            }
+            self.last_dusk = Some(dusk);
+        }
+
+        for structure in &self.structures {
+            match structure.id.as_str() {
+                "kjac_tower_arff" => {
+                    let mut joints = JointValues::new();
+                    joints.set_part(
+                        "beacon_head",
+                        PartPose { slide: false, axis: Vec3::Y, amount: beacon_angle_rad(sim_time_s) },
+                    );
+                    structure.controller.set_joints(joints);
+                }
+                "kjac_windsock" => {
+                    if let Some(heading_rad) = structure.true_heading_rad {
+                        let mut joints = JointValues::new();
+                        joints.set_part(
+                            "windsock_swivel",
+                            PartPose {
+                                slide: false,
+                                axis: Vec3::Y,
+                                amount: windsock_yaw_rad(heading_rad, wind_from_deg),
+                            },
+                        );
+                        structure.controller.set_joints(joints);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn apply_placements(&mut self, placements: &[PlacedStructure]) {
+        let by_id: BTreeMap<&str, &PlacedStructure> =
+            placements.iter().map(|placed| (placed.id.as_str(), placed)).collect();
+        let prev_worst = self.worst_quality();
+        let was_placed = self.placed;
+
+        let mut placed_any = false;
+        let mut all_settled = true;
+        for structure in &mut self.structures {
+            if let Some(placed) = by_id.get(structure.id.as_str()) {
+                structure.controller.set_pose(structure_body_transform(placed));
+                structure.controller.set_visibility(Visibility::default());
+                structure.true_heading_rad = Some(placed.heading_rad);
+                structure.quality = Some(placed.quality);
+                placed_any = true;
+                if !matches!(placed.quality, TerrainQuality::Dem | TerrainQuality::Patched) {
+                    all_settled = false;
+                }
+            } else {
+                structure.controller.set_visibility(Visibility { drawn: false, ..Visibility::default() });
+                structure.true_heading_rad = None;
+                structure.quality = None;
+                all_settled = false;
+            }
+        }
+
+        self.placed = placed_any;
+        self.settled = placed_any && all_settled;
+        self.logged_waiting = false;
+
+        let new_worst = self.worst_quality();
+        if placed_any && (!was_placed || new_worst != prev_worst) {
+            log::info!("{}", self.summary());
+        }
+    }
+
+    fn hide_all(&mut self) {
+        for structure in &mut self.structures {
+            structure.controller.set_visibility(Visibility { drawn: false, ..Visibility::default() });
+            structure.true_heading_rad = None;
+            structure.quality = None;
+        }
+        self.placed = false;
+        self.settled = false;
+        self.last_dusk = None;
+    }
+
+    pub fn loaded_count(&self) -> usize {
+        self.structures.len()
+    }
+
+    pub fn placed_count(&self) -> usize {
+        self.structures.iter().filter(|s| s.quality.is_some()).count()
+    }
+
+    pub fn worst_quality(&self) -> Option<TerrainQuality> {
+        self.structures.iter().filter_map(|s| s.quality).min_by_key(|q| match q {
+            TerrainQuality::Stale => 0_u8,
+            TerrainQuality::Parent => 1_u8,
+            TerrainQuality::Dem => 2_u8,
+            TerrainQuality::Patched => 3_u8,
+        })
+    }
+
+    pub fn summary(&self) -> String {
+        match self.worst_quality() {
+            Some(quality) => format!(
+                "KJAC airport kit: {}/{} structures placed (loaded {}, worst terrain {:?}, {})",
+                self.placed_count(),
+                self.expected_count,
+                self.loaded_count(),
+                quality,
+                if self.settled { "settled" } else { "refining" }
+            ),
+            None => format!(
+                "KJAC airport kit: 0/{} structures placed (loaded {}, waiting for terrain)",
+                self.expected_count,
+                self.loaded_count()
+            ),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vfs_core::types::{TerrainSample, TerrainSurface};
+    use vfs_model::MODEL_TO_BODY_DMAT3;
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    use vfs_world::airports::find_airport;
+
+    #[derive(Debug)]
+    struct ConstantSampler {
+        height_ellipsoid: f64,
+        quality: TerrainQuality,
+    }
+
+    impl TerrainSampler for ConstantSampler {
+        fn sample(&self, _lat: f64, _lon: f64) -> TerrainSample {
+            TerrainSample {
+                height_ellipsoid: self.height_ellipsoid,
+                height_msl: self.height_ellipsoid,
+                normal: [0.0, 0.0, 1.0],
+                friction: 0.42,
+                surface: TerrainSurface::Grass,
+                quality: self.quality,
+                tile_key: "test".to_owned(),
+                patch_hash: String::new(),
+            }
+        }
+
+        fn geoid(&self, _lat: f64, _lon: f64) -> f64 {
+            0.0
+        }
+
+        fn ready(&self, _lat: f64, _lon: f64) -> bool {
+            self.quality != TerrainQuality::Stale
+        }
+    }
+
+    fn minimal_glb() -> Vec<u8> {
+        let mut bin = Vec::new();
+        for v in
+            [0.0_f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0]
+        {
+            bin.extend_from_slice(&v.to_le_bytes());
+        }
+        for i in [0_u32, 1, 2] {
+            bin.extend_from_slice(&i.to_le_bytes());
+        }
+        let json = format!(
+            r#"{{"asset":{{"version":"2.0"}},"buffers":[{{"byteLength":{}}}],
+            "bufferViews":[{{"buffer":0,"byteOffset":0,"byteLength":36}},{{"buffer":0,"byteOffset":36,"byteLength":36}},
+            {{"buffer":0,"byteOffset":72,"byteLength":12}}],
+            "accessors":[{{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"}},
+            {{"bufferView":1,"componentType":5126,"count":3,"type":"VEC3"}},
+            {{"bufferView":2,"componentType":5125,"count":3,"type":"SCALAR"}}],
+            "meshes":[{{"name":"tri","primitives":[{{"attributes":{{"POSITION":0,"NORMAL":1}},"indices":2}}]}}],
+            "nodes":[{{"name":"tri","mesh":0}}],"scenes":[{{"nodes":[0]}}],"scene":0}}"#,
+            bin.len()
+        );
+        let mut json_bytes = json.into_bytes();
+        while !json_bytes.len().is_multiple_of(4) {
+            json_bytes.push(b' ');
+        }
+        let total = 12 + 8 + json_bytes.len() + 8 + bin.len();
+        let mut out = Vec::with_capacity(total);
+        for w in [0x4654_6C67u32, 2, total as u32, json_bytes.len() as u32, 0x4E4F_534Au32] {
+            out.extend_from_slice(&w.to_le_bytes());
+        }
+        out.extend_from_slice(&json_bytes);
+        out.extend_from_slice(&(bin.len() as u32).to_le_bytes());
+        out.extend_from_slice(&0x004E_4942u32.to_le_bytes());
+        out.extend_from_slice(&bin);
+        out
+    }
+
+    #[test]
+    fn structure_body_transform_recovers_exact_model_to_ecef() {
+        let kjac = find_airport("KJAC").expect("KJAC in airport catalogue");
+        let sampler = ConstantSampler { height_ellipsoid: 1950.0, quality: TerrainQuality::Dem };
+        let (_frame, placements) =
+            place_kjac_kit(&kjac, &sampler, Path::new("/tmp")).expect("place KJAC kit");
+        assert_eq!(placements.len(), 7);
+        for placed in &placements {
+            let body = structure_body_transform(placed);
+            assert_eq!(body.position_ecef, placed.origin_ecef);
+            let recovered = body.body_to_ecef * MODEL_TO_BODY_DMAT3;
+            let err = (recovered - placed.model_to_ecef)
+                .to_cols_array()
+                .into_iter()
+                .map(f64::abs)
+                .fold(0.0_f64, f64::max);
+            assert!(err < 1e-12, "structure '{}' model_to_ecef mismatch: {err}", placed.id);
+        }
+    }
+
+    #[test]
+    fn windsock_swivel_points_model_plus_x_downwind() {
+        let kjac = find_airport("KJAC").expect("KJAC in airport catalogue");
+        let sampler = ConstantSampler { height_ellipsoid: 1950.0, quality: TerrainQuality::Dem };
+        let (_frame, placements) =
+            place_kjac_kit(&kjac, &sampler, Path::new("/tmp")).expect("place KJAC kit");
+        let sock = placements.iter().find(|p| p.id == "kjac_windsock").expect("windsock placement");
+        let [north, east, _down] = ned_basis(sock.lat_rad, sock.lon_rad).map(DVec3::from_array);
+
+        for wind_from_deg in [0.0, 90.0, 180.0, 270.0, 215.0] {
+            let yaw = windsock_yaw_rad(sock.heading_rad, wind_from_deg);
+            let rotated_model_x = vfs_render::glam::Quat::from_axis_angle(Vec3::Y, yaw) * Vec3::X;
+            let world_sock_dir = (sock.model_to_ecef * rotated_model_x.as_dvec3()).normalize();
+
+            let downwind_rad = (wind_from_deg + 180.0) * DEG;
+            let expected_downwind = (north * downwind_rad.cos() + east * downwind_rad.sin()).normalize();
+            let err = (world_sock_dir - expected_downwind).length();
+            assert!(
+                err < 1e-5,
+                "wind from {wind_from_deg}°: world sock dir {world_sock_dir:?} vs expected {expected_downwind:?} (err={err})"
+            );
+        }
+    }
+
+    #[test]
+    fn dusk_factor_and_emissions_stay_dark_in_daylight_and_light_at_night() {
+        assert_eq!(dusk_factor(0.5), 0.0);
+        assert_eq!(dusk_factor(0.06), 0.0);
+        let twilight = dusk_factor(0.0);
+        assert!(twilight > 0.1 && twilight < 0.9, "twilight dusk={twilight}");
+        assert_eq!(dusk_factor(-0.1), 1.0);
+        assert_eq!(dusk_factor(f32::NAN), 0.0);
+
+        for id in [
+            "kjac_terminal",
+            "kjac_fbo_hangar",
+            "kjac_t_hangars",
+            "kjac_tower_arff",
+            "kjac_fuel_farm",
+            "kjac_windsock",
+            "kjac_taxiway_signs",
+        ] {
+            let day = structure_emission(id, 0.0);
+            assert_eq!(day, Emission::dark(), "{id} should be dark in daylight");
+        }
+        assert!(structure_emission("kjac_taxiway_signs", 1.0).lamps["kjac_taxiway_signs_face_"] > 50.0);
+        assert!(structure_emission("kjac_terminal", 1.0).lamps["kjac_terminal_interior_concourse"] > 20.0);
+        assert!(structure_emission("kjac_tower_arff", 1.0).lamps["kjac_tower_arff_beacon_lens_"] > 100.0);
+        assert!(structure_emission("kjac_windsock", 1.0).lamps["kjac_windsock_obstruction_light"] > 50.0);
+        assert_eq!(structure_emission("kjac_t_hangars", 1.0), Emission::dark());
+    }
+
+    #[test]
+    fn stale_terrain_keeps_kit_hidden_then_parent_refines_to_dem_and_finer_dem_and_non_kjac_hides() {
+        let Some(mut capture) = Capture::for_test(64, 64) else {
+            return;
+        };
+        let dir = std::env::temp_dir().join(format!("vfs-app-kit-test-{}", std::process::id()));
+        let airport_dir = dir.join("airports").join("KJAC");
+        let kit_subdir = airport_dir.join("kit");
+        std::fs::create_dir_all(&kit_subdir).unwrap();
+        let glb = minimal_glb();
+        let layout = Layout::kjac().unwrap();
+        for spec in &layout.structures {
+            std::fs::write(airport_dir.join(&spec.kit_glb), &glb).unwrap();
+        }
+
+        let view_layout = capture.renderer_mut().view_layout().clone();
+        let mut passes = Vec::new();
+        let mut kit = AirportKit::from_assets_root(capture.gpu(), &view_layout, dir.clone(), |pass| {
+            passes.push(pass);
+        })
+        .unwrap()
+        .expect("all 7 synthetic kit GLBs load");
+        for pass in passes {
+            capture.renderer_mut().add_pass(pass);
+        }
+
+        assert_eq!(kit.loaded_count(), 7);
+        assert!(!kit.placed);
+        assert!(kit.structures.iter().all(|s| !s.controller.visibility().drawn));
+
+        let kjac = find_airport("KJAC").unwrap();
+        let kbos = find_airport("KBOS").unwrap();
+        let [_, _, down] = ned_basis(kjac.lat, kjac.lon);
+        let sun_day = [-down[0], -down[1], -down[2]];
+
+        // 1. Stale terrain keeps every structure hidden (fail-closed, no fallback height).
+        let stale: Arc<dyn TerrainSampler> =
+            Arc::new(ConstantSampler { height_ellipsoid: 1950.0, quality: TerrainQuality::Stale });
+        kit.update(&kjac, stale, sun_day, 270.0, 0.0, true);
+        assert!(!kit.placed);
+        assert!(!kit.settled);
+        assert_eq!(kit.worst_quality(), None);
+        assert!(kit.structures.iter().all(|s| !s.controller.visibility().drawn));
+
+        // 2. Parent terrain places and shows structures, remaining unsettled for refinement.
+        let parent: Arc<dyn TerrainSampler> =
+            Arc::new(ConstantSampler { height_ellipsoid: 1950.0, quality: TerrainQuality::Parent });
+        kit.update(&kjac, parent, sun_day, 270.0, 1.0, false);
+        assert!(kit.placed);
+        assert!(!kit.settled);
+        assert_eq!(kit.placed_count(), 7);
+        assert_eq!(kit.worst_quality(), Some(TerrainQuality::Parent));
+        assert!(kit.structures.iter().all(|s| s.controller.visibility().drawn));
+        let parent_origin = kit.structures[0].controller.pose().position_ecef;
+
+        // 3. Finer DEM tile arrives (+2.5 m): re-places on new snapshot and marks settled.
+        let dem: Arc<dyn TerrainSampler> =
+            Arc::new(ConstantSampler { height_ellipsoid: 1952.5, quality: TerrainQuality::Dem });
+        kit.update(&kjac, dem, sun_day, 270.0, 2.0, true);
+        assert!(kit.placed && kit.settled);
+        assert_eq!(kit.worst_quality(), Some(TerrainQuality::Dem));
+        let dem_origin = kit.structures[0].controller.pose().position_ecef;
+        let lift = (dem_origin - parent_origin).length();
+        assert!((lift - 2.5).abs() < 1e-3, "expected ~2.5 m refinement lift, got {lift}");
+
+        // 4. Even finer DEM snapshot (e.g. z12 -> z14, +1.0 m): still updates because Arc changed.
+        let fine_dem: Arc<dyn TerrainSampler> =
+            Arc::new(ConstantSampler { height_ellipsoid: 1953.5, quality: TerrainQuality::Dem });
+        kit.update(&kjac, Arc::clone(&fine_dem), sun_day, 270.0, 2.5, true);
+        let fine_origin = kit.structures[0].controller.pose().position_ecef;
+        let fine_lift = (fine_origin - dem_origin).length();
+        assert!((fine_lift - 1.0).abs() < 1e-3, "expected ~1.0 m fine-DEM lift, got {fine_lift}");
+
+        // 5. Switching away from KJAC hides all structures immediately.
+        kit.set_airport(&kbos);
+        kit.update(&kbos, Arc::clone(&fine_dem), sun_day, 270.0, 3.0, true);
+        assert!(!kit.placed && !kit.settled);
+        assert!(kit.structures.iter().all(|s| !s.controller.visibility().drawn));
+
+        // 6. Returning to KJAC re-places and renders cleanly.
+        kit.set_airport(&kjac);
+        kit.update(&kjac, fine_dem, sun_day, 270.0, 4.0, true);
+        assert!(kit.placed && kit.settled);
+        assert!(kit.structures.iter().all(|s| s.controller.visibility().drawn));
+
+        let [north, _, down] = ned_basis(kjac.lat, kjac.lon).map(DVec3::from_array);
+        let up = -down;
+        let inputs = FrameInputs {
+            eye_ecef: fine_origin - north * 20.0 + up * 10.0,
+            forward: (fine_origin - (fine_origin - north * 20.0 + up * 10.0)).normalize().as_vec3(),
+            up: up.as_vec3(),
+            fov_y: 45.0_f32.to_radians(),
+            sun: up.as_vec3(),
+            exposure: Exposure::Manual(10.0),
+            dt: 1.0 / 60.0,
+        };
+        let pixels = capture.frame(&inputs).expect("render frame with placed KJAC kit");
+        assert_eq!(pixels.len(), 64 * 64 * 4);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn reviewed_kjac_kit_glbs_load_place_and_render_when_present() {
+        let Some(root) = assets_root() else {
+            eprintln!("Skipping real KJAC kit render test: $VFS_ASSETS_OUT/airports/KJAC/kit not set");
+            return;
+        };
+        let Some(mut capture) = Capture::for_test(160, 90) else {
+            return;
+        };
+        let view_layout = capture.renderer_mut().view_layout().clone();
+        let mut passes = Vec::new();
+        let mut kit = AirportKit::from_assets_root(capture.gpu(), &view_layout, root, |pass| {
+            passes.push(pass);
+        })
+        .unwrap()
+        .expect("real KJAC kit models load");
+        for pass in passes {
+            capture.renderer_mut().add_pass(pass);
+        }
+        assert_eq!(kit.loaded_count(), 7, "all 7 KJAC kit GLBs should load");
+
+        let kjac = find_airport("KJAC").unwrap();
+        let dem: Arc<dyn TerrainSampler> =
+            Arc::new(ConstantSampler { height_ellipsoid: 1950.0, quality: TerrainQuality::Dem });
+        let [north, east, down] = ned_basis(kjac.lat, kjac.lon).map(DVec3::from_array);
+        let up = -down;
+        let sun_day = (up * 0.65 + east * 0.55 - north * 0.52).normalize();
+        kit.update(&kjac, Arc::clone(&dem), sun_day.to_array(), 210.0, 2.5, true);
+        assert!(kit.placed && kit.settled);
+        assert_eq!(kit.placed_count(), 7);
+
+        let terminal = kit.structures.iter().find(|s| s.id == "kjac_terminal").unwrap();
+        let target = terminal.controller.pose().position_ecef + up * 4.0;
+        let eye = target - east * 75.0 + north * 35.0 + up * 16.0;
+        let inputs = FrameInputs {
+            eye_ecef: eye,
+            forward: (target - eye).normalize().as_vec3(),
+            up: up.as_vec3(),
+            fov_y: 45.0_f32.to_radians(),
+            sun: sun_day.as_vec3(),
+            exposure: Exposure::Manual(10.0),
+            dt: 1.0 / 60.0,
+        };
+        let _ = capture.frame(&inputs).expect("day warm-up");
+        let day_pixels = capture.frame(&inputs).expect("day KJAC terminal frame");
+        assert!(day_pixels.iter().any(|&b| b > 20), "day frame should draw lit pixels");
+
+        // Night frame verifies backlit emissive textures and night lighting path execute cleanly.
+        kit.update(&kjac, dem, (-up).to_array(), 210.0, 5.0, false);
+        let night_inputs =
+            FrameInputs { sun: (-up).as_vec3(), exposure: Exposure::Manual(0.18 * 8192.0), ..inputs };
+        let _ = capture.frame(&night_inputs).expect("night warm-up");
+        let night_pixels = capture.frame(&night_inputs).expect("night KJAC terminal frame");
+        assert!(
+            night_pixels.as_chunks::<4>().0.iter().any(|p| p[0] > 80 && p[1] > 40),
+            "night frame should draw warm lit emissive terminal pixels"
+        );
+    }
+}

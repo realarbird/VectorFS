@@ -891,26 +891,36 @@ async function validateCockpit(opts) {
 }
 
 async function validateAirport(opts) {
-  const tomlText = await readFile(opts.layoutPath, 'utf8');
-  const patchMatches = [...tomlText.matchAll(/\[\[pavement_patches\]\]([\s\S]*?)(?=\[\[|\[|$)/g)];
-  const structMatches = [...tomlText.matchAll(/\[\[structures\]\]([\s\S]*?)(?=\[\[|\[|$)/g)];
-
-  const parseBlock = (block) => {
-    const out = {};
-    for (const rawLine of block.split(/\r?\n/)) {
-      const line = stripInlineComment(rawLine).trim();
-      if (!line) continue;
-      const eq = line.indexOf('=');
-      if (eq < 0) continue;
-      const k = line.slice(0, eq).trim();
-      const v = parseTomlValue(line.slice(eq + 1).trim());
-      out[k] = v;
+  const rawToml = await readFile(opts.layoutPath, 'utf8');
+  const patches = [];
+  const structures = [];
+  let activeObj = null;
+  for (const rawLine of rawToml.split(/\r?\n/)) {
+    const line = stripInlineComment(rawLine).trim();
+    if (!line) continue;
+    if (line === '[[pavement_patches]]') {
+      activeObj = {};
+      patches.push(activeObj);
+      continue;
     }
-    return out;
-  };
-
-  const patches = patchMatches.map((m) => parseBlock(m[1]));
-  const structures = structMatches.map((m) => parseBlock(m[1]));
+    if (line === '[[structures]]') {
+      activeObj = {};
+      structures.push(activeObj);
+      continue;
+    }
+    if (line.startsWith('[')) {
+      activeObj = null;
+      continue;
+    }
+    if (activeObj) {
+      const eq = line.indexOf('=');
+      if (eq >= 0) {
+        const k = line.slice(0, eq).trim();
+        const v = parseTomlValue(line.slice(eq + 1).trim());
+        activeObj[k] = v;
+      }
+    }
+  }
 
   const loaded = await loadGlb(opts.glbPath);
   const scene = inspectScene(loaded);
@@ -950,8 +960,24 @@ async function validateAirport(opts) {
     }
   }
 
-  // Validate each standalone kit .glb referenced by layout.toml
+  // Validate each standalone kit .glb referenced by layout.toml and verify its placement in kjac_scene.glb
   const outRoot = dirname(resolve(opts.glbPath));
+  const declaredIds = new Set(structures.map((st) => st.id));
+  const orphanPrefixes = new Set();
+  for (const n of nodes) {
+    if (n.mesh === undefined || !n.name || !n.name.startsWith('kjac_')) continue;
+    const matchesDeclared = [...declaredIds].some((id) => n.name === id || n.name.startsWith(`${id}_`));
+    if (!matchesDeclared) {
+      const parts = n.name.split('_');
+      orphanPrefixes.add(parts.length >= 2 ? `${parts[0]}_${parts[1]}` : n.name);
+    }
+  }
+  for (const orphan of orphanPrefixes) {
+    errors.push(
+      `Scene GLB contains mesh nodes for '${orphan}' which is not listed in ${opts.layoutPath} (stale preview scene)`,
+    );
+  }
+
   let kitTotalTris = 0;
   for (const st of structures) {
     const kitPath = resolve(outRoot, st.kit_glb);
@@ -972,6 +998,74 @@ async function validateAirport(opts) {
         `Kit GLB '${st.id}' ground plane minY=${kitScene.minB[1].toFixed(3)} m is not at y=0.0 m`,
       );
     }
+
+    // Recover structure (along_m, cross_m, heading_local_deg) in the assembled scene GLB and compare to layout.toml
+    const refKitIdx = kitScene.nodes.findIndex(
+      (n, idx) =>
+        !kitScene.parentOf.has(idx) &&
+        n.mesh !== undefined &&
+        n.name &&
+        (n.name === st.id || n.name.startsWith(`${st.id}_`)),
+    );
+    if (refKitIdx < 0) {
+      errors.push(`Kit GLB '${st.id}' has no root mesh node starting with '${st.id}_'`);
+      continue;
+    }
+    const refNodeName = kitScene.nodes[refKitIdx].name;
+    const sceneNodeIdx = nodeByName.get(refNodeName);
+    if (sceneNodeIdx === undefined) {
+      errors.push(`Missing structure mesh node '${refNodeName}' for '${st.id}' in ${opts.glbPath}`);
+      continue;
+    }
+    const kitPrim = kitScene.meshes[kitScene.nodes[refKitIdx].mesh]?.primitives?.[0];
+    const scenePrim = meshes[nodes[sceneNodeIdx].mesh]?.primitives?.[0];
+    if (kitPrim?.attributes?.POSITION === undefined || scenePrim?.attributes?.POSITION === undefined) {
+      errors.push(`Missing POSITION accessor on '${refNodeName}' for '${st.id}'`);
+      continue;
+    }
+    const kitWt = kitScene.worldTransform(refKitIdx);
+    const sceneWt = worldTransform(sceneNodeIdx);
+    const kitPts = kitScene.readVec3Accessor(kitPrim.attributes.POSITION).map((p) => {
+      const rp = quatRotVec(kitWt.rot, p);
+      return [kitWt.pos[0] + rp[0], kitWt.pos[1] + rp[1], kitWt.pos[2] + rp[2]];
+    });
+    const scenePts = scene.readVec3Accessor(scenePrim.attributes.POSITION).map((p) => {
+      const rp = quatRotVec(sceneWt.rot, p);
+      return [sceneWt.pos[0] + rp[0], sceneWt.pos[1] + rp[1], sceneWt.pos[2] + rp[2]];
+    });
+    let bestJ = 1;
+    let bestDist2 = -1;
+    for (let j = 1; j < Math.min(kitPts.length, scenePts.length); j++) {
+      const d2 = (kitPts[j][0] - kitPts[0][0]) ** 2 + (kitPts[j][2] - kitPts[0][2]) ** 2;
+      if (d2 > bestDist2) {
+        bestDist2 = d2;
+        bestJ = j;
+      }
+    }
+    if (bestDist2 < 1e-6) {
+      errors.push(`Degenerate horizontal vertex span on '${refNodeName}' for '${st.id}'`);
+      continue;
+    }
+    const dx0 = kitPts[bestJ][0] - kitPts[0][0];
+    const dz0 = kitPts[bestJ][2] - kitPts[0][2];
+    const dx1 = scenePts[bestJ][0] - scenePts[0][0];
+    const dz1 = scenePts[bestJ][2] - scenePts[0][2];
+    const cosH = (dx0 * dx1 + dz0 * dz1) / bestDist2;
+    const sinH = (dx0 * dz1 - dz0 * dx1) / bestDist2;
+    const sceneHdg = ((Math.atan2(sinH, cosH) * 180) / Math.PI + 360) % 360;
+    const sceneAlong = scenePts[0][0] - (kitPts[0][0] * cosH - kitPts[0][2] * sinH);
+    const sceneCross = scenePts[0][2] - (kitPts[0][0] * sinH + kitPts[0][2] * cosH);
+    const expHdg = ((st.heading_local_deg % 360) + 360) % 360;
+    const hdgErr = Math.abs((((sceneHdg - expHdg) % 360) + 540) % 360 - 180);
+    const alongErr = Math.abs(sceneAlong - st.along_m);
+    const crossErr = Math.abs(sceneCross - st.cross_m);
+    if (alongErr > 0.01 || crossErr > 0.01 || hdgErr > 0.01) {
+      errors.push(
+        `Structure '${st.id}' in ${basename(opts.glbPath)} is stale vs ${basename(opts.layoutPath)}: ` +
+          `scene=(along=${sceneAlong.toFixed(2)}m, cross=${sceneCross.toFixed(2)}m, hdg=${sceneHdg.toFixed(2)}deg) vs ` +
+          `layout=(along=${st.along_m.toFixed(2)}m, cross=${st.cross_m.toFixed(2)}m, hdg=${expHdg.toFixed(2)}deg)`,
+      );
+    }
   }
 
   if (errors.length > 0) {
@@ -982,7 +1076,7 @@ async function validateAirport(opts) {
 
   console.log(`Airport GLB + Layout gate PASSED: ${opts.glbPath}`);
   console.log(`  Pavement patches: ${patches.length} / ${patches.length} matched (runway, taxiway A, connectors A1..A6, concrete/asphalt aprons)`);
-  console.log(`  Kit structures:   ${structures.length} / ${structures.length} standalone kit GLBs verified (${kitTotalTris} kit triangles total)`);
+  console.log(`  Kit structures:   ${structures.length} / ${structures.length} standalone kit GLBs & scene transforms verified (${kitTotalTris} kit triangles total)`);
   console.log(`  Articulated:      beacon_head & windsock_swivel at identity rest rotation [0,0,0,1]`);
   console.log(
     `  Scene bounds:     X=[${minB[0].toFixed(1)}, ${maxB[0].toFixed(1)}] m, Y=[${minB[1].toFixed(2)}, ${maxB[1].toFixed(2)}] m, Z=[${minB[2].toFixed(1)}, ${maxB[2].toFixed(1)}] m`,
