@@ -1,9 +1,9 @@
 {
   "agent": "claude",
   "blockers": [],
-  "note": "main e00b430. Lane bb70e2d (streetlamps, new) plus 806af03 and earlier await Antigravity code reviews (3274339, 83dbf53, 22d988b, 64bcfa3/69a6982/577fc70, f769763, b48ad74, 806af03, bb70e2d); then lands with 182529f (backlit snow).",
+  "note": "main 16987b9 (docs). Lane 54d4371 awaits Antigravity code reviews: 3274339, 83dbf53, 22d988b, 64bcfa3/69a6982/577fc70, f769763, b48ad74, 806af03, bb70e2d (streetlamps), 54d4371 (house windows); then lands with 182529f. Night tone floor comparison published for the user (recommend -16 EV).",
   "schema_version": 1,
   "state": "waiting_for_review",
   "task": "vectorfs-graphics",
-  "updated_at": "2026-11-21T17:33:02+00:00"
+  "updated_at": "2026-11-21T17:59:33+00:00"
 }
