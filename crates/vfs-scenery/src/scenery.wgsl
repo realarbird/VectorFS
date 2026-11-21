@@ -32,6 +32,8 @@ struct Varyings {
     @location(6) plane: vec2f,
     // Its height along the plane's up, metres, for the storeys of the night windows.
     @location(7) height: f32,
+    // The share of the night windows' full light its building gives off (mesh.rs), by height.
+    @location(8) windows: f32,
 }
 struct GBuffer {
     @location(0) albedo: vec4f,
@@ -54,6 +56,7 @@ struct GBuffer {
         dot(draw.north.xyz, vertex.position) + draw.north.w,
     );
     out.height = dot(draw.up.xyz, vertex.position) + draw.up.w;
+    out.windows = vertex.albedo.a;
     return out;
 }
 
@@ -147,7 +150,8 @@ fn ripples(plane: vec2f, wind: vec2f, dx: vec2f, dy: vec2f) -> vec3f {
 // Night windows: every wall a grid of bays BAY_M wide and storeys STOREY_M high, counted from a
 // datum on the plane, each with a pane in its middle. LIT_SHARE of them are lit, picked by a hash
 // of the cell so the pattern stays put. Window light is warm interior light through glass, of the
-// order of 40 nits; an estimate.
+// order of 40 nits from an office or a block of flats; an estimate. A house's walls give off a
+// share of it (the vertex's `windows`, mesh.rs).
 const BAY_M: f32 = 3.0;
 const STOREY_M: f32 = 3.2;
 const LIT_SHARE: f32 = 0.35;
@@ -201,7 +205,7 @@ fn windows(plane: vec2f, height: f32, normal: vec3f, dx: vec2f, dy: vec2f, dhx: 
     // Windows light up as the sun goes down, fully once it is 6 degrees under the horizon.
     let dusk = smoothstep(0.0, -0.1, normalize(view.sun_local.xyz).z);
     if (in.water < 0.5 && dusk > 0.0) {
-        out.emissive = vec4f(windows(in.plane, in.height, normal, dx, dy, dhx, dhy) * dusk, 0.0);
+        out.emissive = vec4f(windows(in.plane, in.height, normal, dx, dy, dhx, dhy) * in.windows * dusk, 0.0);
     }
     return out;
 }

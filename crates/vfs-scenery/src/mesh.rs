@@ -27,6 +27,17 @@ const WATER_LIFT_M: f64 = 0.25;
 /// into the edge. At KBOS that strip is 0.25 to 2 m up and 20 to 40 m wide, and the sea at mean sea
 /// level left it showing the photograph. Coasts with larger tides still show a narrower strip.
 const SEA_LEVEL_M: f64 = 1.5;
+/// The share of the night windows' full light (scenery.wgsl) a building's walls give off by its
+/// height: offices and blocks of flats, from 15 m up, the full 40 nits a lit pane; houses, up to
+/// 6 m, a fifth of it, as most of their windows are curtained at night; in between, a blend. A
+/// house's wall then gives off about 0.6 nits on average, about a lit street's 0.4. Estimates.
+const HOUSE_WINDOWS: f32 = 0.2;
+const HOUSE_HEIGHT_M: f64 = 6.0;
+const TOWER_HEIGHT_M: f64 = 15.0;
+fn window_share(height: f64) -> f32 {
+    let t = ((height - HOUSE_HEIGHT_M) / (TOWER_HEIGHT_M - HOUSE_HEIGHT_M)).clamp(0.0, 1.0) as f32;
+    HOUSE_WINDOWS + (1.0 - HOUSE_WINDOWS) * t
+}
 /// How far around each vertex of a river the ground is searched for its surface: a couple of
 /// elevation posts at the contact zoom, and about as far as a mapped shore strays from the real one.
 const RIVER_REACH_M: f64 = 15.0;
@@ -46,6 +57,11 @@ impl BuildingVertex {
     }
     pub fn albedo(&self) -> [f32; 3] {
         [self.albedo[0], self.albedo[1], self.albedo[2]].map(|c| f32::from(c) / 255.0)
+    }
+    /// The share of the night windows' full light its wall gives off, in the albedo's fourth
+    /// component: by the building's height. Nought for water.
+    pub fn windows(&self) -> f32 {
+        f32::from(self.albedo[3]) / 255.0
     }
     /// [`BUILDING`] or [`WATER`].
     pub fn material(&self) -> i8 {
@@ -443,7 +459,8 @@ fn emit(
     mesh: &mut BuildingMesh,
     tri: [ClipVertex; 3],
     normal: DVec3,
-    colour: [f32; 3],
+    // Linear albedo, then the share of the night windows' light.
+    colour: [f32; 4],
     extent: u32,
     material: i8,
 ) -> Result<usize> {
@@ -501,12 +518,7 @@ fn emit(
                     (normal.z * 127.0).round().clamp(-127.0, 127.0) as i8,
                     material,
                 ],
-                albedo: [
-                    (colour[0].clamp(0.0, 1.0) * 255.0).round() as u8,
-                    (colour[1].clamp(0.0, 1.0) * 255.0).round() as u8,
-                    (colour[2].clamp(0.0, 1.0) * 255.0).round() as u8,
-                    255,
-                ],
+                albedo: colour.map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8),
             });
         }
         count += 1;
@@ -636,6 +648,8 @@ pub fn build_buildings_with_exclusions(
                     return Err(SceneryError::Invalid("minimum height above roof"));
                 }
                 let colour = albedo(&feature.attributes, feature.id.unwrap_or(u64::from(feature.ordinal)));
+                let windows = window_share(height - minimum);
+                let shade = |k: f32| [colour[0] * k, colour[1] * k, colour[2] * k, windows];
                 let first = mesh.vertices.len();
                 let vertex = |p: Point, h: f64| {
                     let (ll, geoid) = samples[&(p.x, p.y)];
@@ -654,7 +668,7 @@ pub fn build_buildings_with_exclusions(
                             &mut mesh,
                             p.map(|p| vertex(p, height)),
                             normal,
-                            colour.map(|c| c * 0.8),
+                            shade(0.8),
                             feature.extent,
                             BUILDING,
                         )?;
@@ -663,7 +677,7 @@ pub fn build_buildings_with_exclusions(
                                 &mut mesh,
                                 p.map(|p| vertex(p, minimum)),
                                 -normal,
-                                colour.map(|c| c * 0.6),
+                                shade(0.6),
                                 feature.extent,
                                 BUILDING,
                             )?;
@@ -678,8 +692,10 @@ pub fn build_buildings_with_exclusions(
                                 vertex(*b, height),
                             );
                             let wall = normal.cross(bb.world - ba.world).normalize();
-                            walls += emit(&mut mesh, [ba, ta, bb], wall, colour, feature.extent, BUILDING)?;
-                            walls += emit(&mut mesh, [bb, ta, tb], wall, colour, feature.extent, BUILDING)?;
+                            walls +=
+                                emit(&mut mesh, [ba, ta, bb], wall, shade(1.0), feature.extent, BUILDING)?;
+                            walls +=
+                                emit(&mut mesh, [bb, ta, tb], wall, shade(1.0), feature.extent, BUILDING)?;
                         }
                     }
                     Ok(())
@@ -791,7 +807,8 @@ pub fn build_buildings_with_exclusions(
                 let emitted = (|| -> Result<()> {
                     for t in triangles.as_chunks::<3>().0 {
                         let p = t.map(|i| points[i]);
-                        emit(&mut mesh, p.map(vertex), normal, WATER_ALBEDO, feature.extent, WATER)?;
+                        let [r, g, b] = WATER_ALBEDO;
+                        emit(&mut mesh, p.map(vertex), normal, [r, g, b, 0.0], feature.extent, WATER)?;
                     }
                     Ok(())
                 })();

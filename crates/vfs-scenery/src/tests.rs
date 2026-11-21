@@ -1512,3 +1512,24 @@ fn streetlamps_light_their_street_at_night_and_are_off_by_day() {
     assert_eq!(darker, 0);
     assert_eq!(changed_by_day, 0, "lamps showing by day");
 }
+
+#[test]
+fn houses_give_off_less_window_light_than_towers() {
+    let s = surface(100.0);
+    let ring = ring(&[(1000, 1000), (1100, 1000), (1100, 1100), (1000, 1100)]);
+    let share = |height: f64| {
+        let m = build_buildings(&tile(ring.clone(), Vec::new(), Some(height)), &s).unwrap();
+        let shares: Vec<f32> = m.vertices.iter().map(BuildingVertex::windows).collect();
+        assert!(shares.windows(2).all(|w| w[0] == w[1]), "one share per building");
+        shares[0]
+    };
+    // A house a fifth of the full light, a block of flats or an office all of it, and between them
+    // a blend.
+    assert!((share(5.0) - 0.2).abs() < 0.003);
+    assert!((share(40.0) - 1.0).abs() < 0.003);
+    let middle = share(10.5);
+    assert!((middle - 0.6).abs() < 0.01, "{middle}");
+    // Water gives off none.
+    let m = build_buildings(&with_water(decode_tile(key(), "test", &[]).unwrap(), "lake"), &s).unwrap();
+    assert!(m.vertices.iter().all(|v| v.windows() == 0.0));
+}
