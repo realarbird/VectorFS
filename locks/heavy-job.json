@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-21T19:38:02+00:00",
+  "expires_at": "2026-11-21T19:02:50+00:00",
   "reason": "KJAC ground-level day/night captures (--capture-airport)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "d697827eaf6b40399bc9dc182a4d418b",
-  "updated_at": "2026-11-21T18:58:02+00:00"
+  "updated_at": "2026-11-21T19:02:50+00:00"
 }
