@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-11-21T17:57:24+00:00",
+  "reason": "KBOS night capture for the streetlamp count",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "e28c600da5d64242aea6c36c5ebb985a",
+  "updated_at": "2026-11-21T17:27:24+00:00"
+}
