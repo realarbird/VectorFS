@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-21T17:56:41+00:00",
+  "reason": "night tone floor comparison captures (-13/-16/-19 EV) at KBOS and KJAC",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "a2661bad6a664382bcb34472c85532c7",
+  "updated_at": "2026-11-21T17:56:41+00:00"
+}
