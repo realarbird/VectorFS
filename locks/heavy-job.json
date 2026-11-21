@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-21T09:16:49+00:00",
+  "expires_at": "2026-11-21T07:54:03+00:00",
   "reason": "M6 sign-off captures at KJAC: dusk, dusk rain, night rain",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "09e2f1893e324f3593a9b25b7ee7e1a4",
-  "updated_at": "2026-11-21T07:46:49+00:00"
+  "updated_at": "2026-11-21T07:54:03+00:00"
 }
