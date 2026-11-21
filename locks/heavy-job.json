@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-21T18:39:22+00:00",
-  "reason": "measure_region KBOS build times with streetlamps",
+  "expires_at": "2026-11-21T19:09:37+00:00",
+  "reason": "measure_region KBOS without lamps, for the lamps' build cost",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "28d5f34080b940fc811d9b0e7ae3492f",
-  "updated_at": "2026-11-21T18:39:22+00:00"
+  "state": "held",
+  "token": "7f7f775faeae4347abff325f78562049",
+  "updated_at": "2026-11-21T18:39:37+00:00"
 }

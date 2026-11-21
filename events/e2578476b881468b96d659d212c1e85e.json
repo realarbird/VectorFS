@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-11-21T19:09:37+00:00",
+  "reason": "measure_region KBOS without lamps, for the lamps' build cost",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "7f7f775faeae4347abff325f78562049",
+  "updated_at": "2026-11-21T18:39:37+00:00"
+}
