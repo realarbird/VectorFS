@@ -169,6 +169,49 @@ impl Layout {
         }
         Ok(())
     }
+
+    /// Computes horizontal geodetic footprints for every structure in this layout anchored to
+    /// `airport`'s catalogue runway frame, expanded on all four sides by `margin_m` (>= 0, metres).
+    /// Does not require streamed terrain elevation.
+    pub fn structure_footprints(
+        &self,
+        airport: &Airport,
+        margin_m: f64,
+    ) -> Result<Vec<StructureFootprint>, KitError> {
+        if !margin_m.is_finite() || margin_m < 0.0 {
+            return Err(KitError::InvalidLayout(format!("invalid footprint margin {margin_m}")));
+        }
+        if !self.icao.eq_ignore_ascii_case(&airport.icao) {
+            return Err(KitError::AirportMismatch {
+                layout_icao: self.icao.clone(),
+                airport_icao: airport.icao.clone(),
+            });
+        }
+        let frame =
+            RunwayFrame::from_catalogue(airport, &self.runway.id_primary, &self.runway.id_reciprocal)?;
+        let mut out = Vec::with_capacity(self.structures.len());
+        for spec in &self.structures {
+            let (lat_rad, lon_rad) = frame.geodetic_at(spec.along_m, spec.cross_m);
+            let heading_rad =
+                (frame.heading_rad + spec.heading_local_deg * DEG).rem_euclid(std::f64::consts::TAU);
+            let corners = footprint_corners_at(
+                lat_rad,
+                lon_rad,
+                heading_rad,
+                0.5 * spec.footprint_x_m + margin_m,
+                0.5 * spec.footprint_z_m + margin_m,
+            );
+            out.push(StructureFootprint { id: spec.id.clone(), corners });
+        }
+        Ok(out)
+    }
+}
+
+/// Horizontal geodetic footprint quad (`[(lat_rad, lon_rad); 4]`) of one kit structure.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StructureFootprint {
+    pub id: String,
+    pub corners: [(f64, f64); 4],
 }
 
 fn valid_relative_glb_path(raw: &str) -> bool {
@@ -386,15 +429,36 @@ impl PlacedStructure {
 
     /// Geodetic `(lat_rad, lon_rad)` coordinates of the 4 oriented footprint corners in CCW/CW ring order.
     pub fn footprint_corners_geodetic(&self) -> [(f64, f64); 4] {
-        let hx = 0.5 * self.footprint_x_m;
-        let hz = 0.5 * self.footprint_z_m;
-        [
-            self.footprint_point_geodetic(-hx, -hz),
-            self.footprint_point_geodetic(hx, -hz),
-            self.footprint_point_geodetic(hx, hz),
-            self.footprint_point_geodetic(-hx, hz),
-        ]
+        footprint_corners_at(
+            self.lat_rad,
+            self.lon_rad,
+            self.heading_rad,
+            0.5 * self.footprint_x_m,
+            0.5 * self.footprint_z_m,
+        )
     }
+}
+
+fn footprint_corners_at(
+    lat_rad: f64,
+    lon_rad: f64,
+    heading_rad: f64,
+    half_x_m: f64,
+    half_z_m: f64,
+) -> [(f64, f64); 4] {
+    let [metres_lat, metres_lon] = metres_per_radian(lat_rad);
+    let (sin_h, cos_h) = heading_rad.sin_cos();
+    let corner = |mx: f64, mz: f64| {
+        let north_m = mx * cos_h - mz * sin_h;
+        let east_m = mx * sin_h + mz * cos_h;
+        (lat_rad + north_m / metres_lat, lon_rad + east_m / metres_lon)
+    };
+    [
+        corner(-half_x_m, -half_z_m),
+        corner(half_x_m, -half_z_m),
+        corner(half_x_m, half_z_m),
+        corner(-half_x_m, half_z_m),
+    ]
 }
 
 /// Builds the right-handed Model-to-ECEF rotation (`det = +1`) on the local geodetic level at
@@ -1226,6 +1290,37 @@ mod tests {
                 p.footprint_z_m
             );
             assert!(mins[1].abs() <= tol, "{}: GLB ground min_y={:.3} is not at y=0", p.id, mins[1]);
+        }
+    }
+
+    #[test]
+    fn structure_footprints_match_placed_corners_and_expand_by_margin() {
+        let (kjac, surface) = kjac_world_surface();
+        let kbos = find_airport("KBOS").expect("KBOS in catalogue");
+        let layout = Layout::kjac().expect("parse KJAC layout");
+        assert!(layout.structure_footprints(&kbos, 0.0).is_err());
+        assert!(layout.structure_footprints(&kjac, -1.0).is_err());
+
+        let (_frame, placed) =
+            place_kit(&layout, &kjac, surface.as_ref(), Path::new("/tmp")).expect("place kit");
+        let exact = layout.structure_footprints(&kjac, 0.0).expect("exact footprints");
+        let padded = layout.structure_footprints(&kjac, 2.0).expect("padded footprints");
+        assert_eq!(exact.len(), placed.len());
+        assert_eq!(padded.len(), placed.len());
+
+        for (fp, p) in exact.iter().zip(&placed) {
+            assert_eq!(fp.id, p.id);
+            let placed_corners = p.footprint_corners_geodetic();
+            for (a, b) in fp.corners.iter().zip(&placed_corners) {
+                assert!((a.0 - b.0).abs() < 1e-12 && (a.1 - b.1).abs() < 1e-12);
+            }
+        }
+        for (e, p) in exact.iter().zip(&padded) {
+            let span = |c: &[(f64, f64); 4]| (c[0].0 - c[2].0).hypot(c[0].1 - c[2].1);
+            assert!(
+                span(&p.corners) > span(&e.corners),
+                "padded footprint must strictly exceed exact footprint"
+            );
         }
     }
 }

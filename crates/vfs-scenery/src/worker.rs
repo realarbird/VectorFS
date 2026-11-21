@@ -27,6 +27,8 @@ pub struct SceneryStatus {
 }
 struct State {
     serial: u64,
+    exclusion_serial: u64,
+    exclusions: Arc<[ExclusionPolygon]>,
     inputs: BTreeMap<TileKey, Arc<VectorTile>>,
     focus: Option<DVec3>,
     camera: Option<DVec3>,
@@ -40,6 +42,7 @@ struct Shared {
 }
 pub(crate) struct Ready {
     pub tile: Arc<VectorTile>,
+    pub exclusion_serial: u64,
     pub result: Result<BuildingMesh>,
 }
 /// Input handle shared with the application. `want` replaces/coalesces the active tile set;
@@ -54,6 +57,8 @@ impl SceneryLink {
         let shared = Arc::new(Shared {
             state: Mutex::new(State {
                 serial: 0,
+                exclusion_serial: 0,
+                exclusions: Arc::from([]),
                 inputs: BTreeMap::new(),
                 focus: None,
                 camera: None,
@@ -68,6 +73,23 @@ impl SceneryLink {
         let thread =
             thread::Builder::new().name("building-mesher".into()).spawn(move || run(work, world, send))?;
         Ok(Arc::new(Self { shared, results: Mutex::new(results), thread: Mutex::new(Some(thread)) }))
+    }
+    /// Replaces the active building exclusion footprints. Passing an equal list is a no-op;
+    /// otherwise wanted tiles are rebuilt on the worker against the new mask.
+    pub fn set_exclusions(&self, exclusions: Vec<ExclusionPolygon>) -> Result<()> {
+        if exclusions.len() > MAX_EXCLUSIONS {
+            return Err(SceneryError::Limit("exclusions"));
+        }
+        let mut s = self.shared.state.lock().unwrap();
+        if s.exclusions.as_ref() == exclusions.as_slice() {
+            return Ok(());
+        }
+        s.exclusions = Arc::from(exclusions);
+        s.exclusion_serial = s.exclusion_serial.wrapping_add(1);
+        s.serial = s.serial.wrapping_add(1);
+        s.status.pending = s.inputs.len();
+        self.shared.ready.notify_all();
+        Ok(())
     }
     pub fn want(&self, tiles: impl IntoIterator<Item = Arc<VectorTile>>) -> Result<()> {
         let mut inputs = BTreeMap::new();
@@ -110,10 +132,10 @@ impl SceneryLink {
         self.shared.state.lock().unwrap().focus = Some(focus);
         Ok(())
     }
-    pub(crate) fn snapshot(&self, camera: DVec3) -> (u64, BTreeMap<TileKey, Arc<VectorTile>>, DVec3) {
+    pub(crate) fn snapshot(&self, camera: DVec3) -> (u64, BTreeMap<TileKey, Arc<VectorTile>>, DVec3, u64) {
         let mut s = self.shared.state.lock().unwrap();
         s.camera = Some(camera);
-        (s.serial, s.inputs.clone(), s.focus.unwrap_or(camera))
+        (s.serial, s.inputs.clone(), s.focus.unwrap_or(camera), s.exclusion_serial)
     }
     pub(crate) fn retry(&self, key: TileKey) {
         let mut s = self.shared.state.lock().unwrap();
@@ -162,8 +184,9 @@ struct Built {
 fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>) {
     let mut built: BTreeMap<TileKey, Built> = BTreeMap::new();
     let mut last_surface = world.snapshot();
+    let mut last_exclusion_serial = 0_u64;
     loop {
-        let (inputs, focus) = {
+        let (inputs, focus, exclusions, exclusion_serial) = {
             let mut s = shared.state.lock().unwrap();
             if s.stop {
                 return;
@@ -171,8 +194,12 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>) {
             for key in std::mem::take(&mut s.retry) {
                 built.remove(&key);
             }
-            (s.inputs.clone(), s.focus.or(s.camera))
+            (s.inputs.clone(), s.focus.or(s.camera), Arc::clone(&s.exclusions), s.exclusion_serial)
         };
+        if exclusion_serial != last_exclusion_serial {
+            built.clear();
+            last_exclusion_serial = exclusion_serial;
+        }
         built.retain(|k, b| inputs.get(k).is_some_and(|t| Arc::ptr_eq(t, &b.tile)));
         let surface = world.snapshot();
         if !Arc::ptr_eq(&surface, &last_surface) {
@@ -181,8 +208,10 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>) {
         }
         {
             let mut s = shared.state.lock().unwrap();
-            s.status.prepared_tiles = built.len();
-            s.status.pending = inputs.len() - built.len();
+            if s.exclusion_serial == exclusion_serial {
+                s.status.prepared_tiles = built.len();
+                s.status.pending = inputs.len() - built.len();
+            }
         }
         let Some(tile) = inputs
             .iter()
@@ -197,30 +226,40 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>) {
             if s.stop {
                 return;
             }
+            if s.exclusion_serial != exclusion_serial {
+                continue;
+            }
             let _ = shared.ready.wait_timeout(s, Duration::from_millis(100)).unwrap();
             continue;
         };
-        let result = build_buildings(&tile, &surface);
+        let result = build_buildings_with_exclusions(&tile, &surface, &exclusions);
         let stamp = result.as_ref().ok().map(|m| m.stamp.clone());
         if stamp.as_ref().is_some_and(|s| s.outdated(&world.snapshot())) {
             continue;
         }
-        if let Ok(m) = &result {
+        {
             let mut s = shared.state.lock().unwrap();
-            s.status.last_build_micros = m.build_micros;
-            s.status.last_mesh = m.stats;
-            s.status.cpu_error = None;
-        } else if let Err(e) = &result {
-            shared.state.lock().unwrap().status.cpu_error = Some(e.to_string());
+            if s.exclusion_serial != exclusion_serial {
+                continue;
+            }
+            if let Ok(m) = &result {
+                s.status.last_build_micros = m.build_micros;
+                s.status.last_mesh = m.stats;
+                s.status.cpu_error = None;
+            } else if let Err(e) = &result {
+                s.status.cpu_error = Some(e.to_string());
+            }
         }
-        let mut ready = Ready { tile: Arc::clone(&tile), result };
+        let mut ready = Ready { tile: Arc::clone(&tile), exclusion_serial, result };
         loop {
             {
                 let s = shared.state.lock().unwrap();
                 if s.stop {
                     return;
                 }
-                if !s.inputs.get(&tile.key).is_some_and(|t| Arc::ptr_eq(t, &tile)) {
+                if s.exclusion_serial != exclusion_serial
+                    || !s.inputs.get(&tile.key).is_some_and(|t| Arc::ptr_eq(t, &tile))
+                {
                     break;
                 }
             }

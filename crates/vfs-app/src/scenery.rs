@@ -6,7 +6,7 @@ use std::sync::Arc;
 use anyhow::Result;
 use vfs_core::geodesy::{Geodetic, to_ecef};
 use vfs_render::glam::DVec3;
-use vfs_scenery::SceneryLink;
+use vfs_scenery::{ExclusionPolygon, SceneryLink};
 use vfs_world::WorldTerrain;
 use vfs_world::airports::Airport;
 use vfs_world::tiles::TileKey;
@@ -41,6 +41,12 @@ impl Scenery {
         self.region = region(airport)?;
         self.stream.set_region(self.region.clone());
         self.link.want([])?;
+        Ok(())
+    }
+
+    /// Replaces the active OSM building exclusion footprints on the scenery mesher.
+    pub fn set_exclusions(&self, exclusions: Vec<ExclusionPolygon>) -> Result<()> {
+        self.link.set_exclusions(exclusions)?;
         Ok(())
     }
 

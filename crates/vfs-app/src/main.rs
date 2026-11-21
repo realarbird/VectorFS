@@ -840,6 +840,9 @@ fn capture_flight(
     } else {
         None
     };
+    if let (Some(scenery), Some(kit)) = (&scenery, &airport_kit) {
+        scenery.set_exclusions(kit.exclusion_polygons(&world.airport))?;
+    }
     let mut cockpit = cockpit::Cockpit::new(capture.gpu(), &layout)?.map(|(cockpit, pass)| {
         capture.renderer_mut().add_pass(Box::new(pass));
         cockpit
@@ -1373,6 +1376,9 @@ impl Shell {
         }
         if let Some(kit) = &mut self.kit {
             kit.set_airport(&world.airport);
+            if let Some(scenery) = &self.scenery {
+                scenery.set_exclusions(kit.exclusion_polygons(&world.airport))?;
+            }
         }
         flight.set_held(true);
         self.input.set_base(flight.trimmed);

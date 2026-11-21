@@ -71,6 +71,8 @@ pub struct MeshStats {
     pub buildings: usize,
     pub polygons: usize,
     pub hidden: usize,
+    /// Building polygons suppressed by active [`ExclusionPolygon`] footprints.
+    pub excluded: usize,
     pub invalid: usize,
     pub limited: usize,
     pub missing_surface: usize,
@@ -508,6 +510,16 @@ fn emit(
 /// Synchronous CPU routine for the dedicated scenery worker (or deterministic offline tests).
 /// No GPU work, network, or terrain publication occurs here. Invalid polygons are counted/skipped.
 pub fn build_buildings(tile: &VectorTile, surface: &SurfaceSnapshot) -> Result<BuildingMesh> {
+    build_buildings_with_exclusions(tile, surface, &[])
+}
+
+/// Like [`build_buildings`], suppressing any building polygon whose footprint overlaps any
+/// [`ExclusionPolygon`] in `exclusions`. Water polygons are never excluded.
+pub fn build_buildings_with_exclusions(
+    tile: &VectorTile,
+    surface: &SurfaceSnapshot,
+    exclusions: &[ExclusionPolygon],
+) -> Result<BuildingMesh> {
     if tile.key.z != 14 || TileKey::new(tile.key.z, tile.key.x, tile.key.y).is_err() {
         return Err(SceneryError::Invalid("vector tile key"));
     }
@@ -556,6 +568,24 @@ pub fn build_buildings(tile: &VectorTile, surface: &SurfaceSnapshot) -> Result<B
                     .any(|p| i64::from(p.x).abs() > bound || i64::from(p.y).abs() > bound)
                 {
                     return Err(SceneryError::Limit("footprint coordinates"));
+                }
+                if !exclusions.is_empty() {
+                    let ext_geo: Vec<(f64, f64)> = rings[0]
+                        .iter()
+                        .map(|p| geo(tile.key, DVec2::new(p.x.into(), p.y.into()), feature.extent))
+                        .collect();
+                    let holes_geo: Vec<Vec<(f64, f64)>> = rings[1..]
+                        .iter()
+                        .map(|hole| {
+                            hole.iter()
+                                .map(|p| geo(tile.key, DVec2::new(p.x.into(), p.y.into()), feature.extent))
+                                .collect()
+                        })
+                        .collect();
+                    if exclusions.iter().any(|mask| mask.intersects_polygon(&ext_geo, &holes_geo)) {
+                        mesh.stats.excluded += 1;
+                        return Ok(());
+                    }
                 }
                 let mut foundation = f64::INFINITY;
                 let mut samples = BTreeMap::new();

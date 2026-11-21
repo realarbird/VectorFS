@@ -7,7 +7,7 @@
 //! footprint, and are re-placed whenever a newer terrain snapshot arrives (including `Parent` ->
 //! `Dem`/`Patched` and finer DEM zoom refinement).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -23,6 +23,7 @@ use vfs_model::{
 };
 use vfs_render::glam::{DVec3, Vec3};
 use vfs_render::{GeometryPass, Gpu};
+use vfs_scenery::ExclusionPolygon;
 use vfs_world::airports::Airport;
 
 /// Minimum interval between re-placements when streamed tiles publish new snapshots after initial
@@ -30,6 +31,9 @@ use vfs_world::airports::Airport;
 const REPLACE_INTERVAL: Duration = Duration::from_secs(2);
 /// FAA civil land airport rotating beacon speed: 12 RPM (24 alternating white/green flashes per minute).
 const BEACON_RAD_PER_S: f64 = 0.4 * std::f64::consts::PI;
+/// Margin added around each loaded kit footprint when suppressing overlapping OSM building
+/// extrusions, accommodating minor OSM digitization offsets without reaching neighbouring buildings.
+const EXCLUSION_MARGIN_M: f64 = 2.0;
 
 /// Returns `$VFS_ASSETS_OUT` when the built `airports/KJAC/kit/` directory exists.
 pub fn assets_root() -> Option<PathBuf> {
@@ -260,6 +264,36 @@ impl AirportKit {
         if !airport.icao.eq_ignore_ascii_case("KJAC") {
             self.hide_all();
         }
+    }
+
+    /// Geodetic exclusion polygons for every loaded kit structure at `airport`, expanded by
+    /// [`EXCLUSION_MARGIN_M`] so overlapping OSM building extrusions in `vfs-scenery` are
+    /// suppressed. Returns an empty list for airports without loaded kit structures.
+    pub fn exclusion_polygons(&self, airport: &Airport) -> Vec<ExclusionPolygon> {
+        if !airport.icao.eq_ignore_ascii_case("KJAC") || self.structures.is_empty() {
+            return Vec::new();
+        }
+        let loaded: BTreeSet<&str> = self.structures.iter().map(|s| s.id.as_str()).collect();
+        let Ok(layout) = Layout::kjac() else {
+            return Vec::new();
+        };
+        let Ok(footprints) = layout.structure_footprints(airport, EXCLUSION_MARGIN_M) else {
+            return Vec::new();
+        };
+        footprints
+            .into_iter()
+            .filter(|fp| loaded.contains(fp.id.as_str()))
+            .filter_map(|fp| match ExclusionPolygon::new(fp.corners.to_vec()) {
+                Ok(poly) => Some(poly),
+                Err(error) => {
+                    log::warn!(
+                        "KJAC airport kit: skipping invalid exclusion footprint for '{}': {error}",
+                        fp.id
+                    );
+                    None
+                }
+            })
+            .collect()
     }
 
     /// Re-places structures whenever `surface` changes (a new `Arc` published by `WorldTerrain`),
@@ -744,5 +778,119 @@ mod tests {
             night_pixels.as_chunks::<4>().0.iter().any(|p| p[0] > 80 && p[1] > 40),
             "night frame should draw warm lit emissive terminal pixels"
         );
+    }
+
+    #[test]
+    fn kjac_kit_exclusion_polygons_suppress_terminal_osm_building_and_clear_away_from_kjac() {
+        use vfs_scenery::build_buildings_with_exclusions;
+        use vfs_world::{
+            SurfaceSnapshot,
+            geoid::Geoid,
+            tiles::{TILE_SIZE, TerrainTile, TileKey, mercator_u, mercator_v},
+            vector::{Building, Geometry, Point, Polygon, VECTOR_ZOOM, VectorFeature, decode_tile},
+        };
+
+        let Some(mut capture) = Capture::for_test(64, 64) else {
+            return;
+        };
+        let dir = std::env::temp_dir().join(format!("vfs-app-kit-excl-test-{}", std::process::id()));
+        let airport_dir = dir.join("airports").join("KJAC");
+        let kit_subdir = airport_dir.join("kit");
+        std::fs::create_dir_all(&kit_subdir).unwrap();
+        let glb = minimal_glb();
+        let layout = Layout::kjac().unwrap();
+        // Load only 2 of the 7 kit structures (`kjac_terminal` + `kjac_fbo_hangar`) to verify
+        // exclusions only cover actually-loaded structures.
+        for spec in layout.structures.iter().filter(|s| s.id == "kjac_terminal" || s.id == "kjac_fbo_hangar")
+        {
+            std::fs::write(airport_dir.join(&spec.kit_glb), &glb).unwrap();
+        }
+
+        let view_layout = capture.renderer_mut().view_layout().clone();
+        let kit = AirportKit::from_assets_root(capture.gpu(), &view_layout, dir.clone(), |_| {})
+            .unwrap()
+            .expect("2 synthetic KJAC kit GLBs load");
+        assert_eq!(kit.loaded_count(), 2);
+
+        let kjac = find_airport("KJAC").unwrap();
+        let kbos = find_airport("KBOS").unwrap();
+        assert!(kit.exclusion_polygons(&kbos).is_empty(), "non-KJAC airport must have empty exclusions");
+        let exclusions = kit.exclusion_polygons(&kjac);
+        assert_eq!(exclusions.len(), 2, "only loaded kit structures should produce exclusion polygons");
+
+        // Build a z14 tile containing:
+        // 1. An OSM building at KJAC terminal's centre -> must be excluded.
+        // 2. An OSM building at KJAC t_hangars (NOT loaded above!) -> must be kept.
+        let exact = layout.structure_footprints(&kjac, 0.0).unwrap();
+        let centre = |id: &str| {
+            let corners = &exact.iter().find(|fp| fp.id == id).unwrap().corners;
+            let lat = corners.iter().map(|c| c.0).sum::<f64>() / 4.0;
+            let lon = corners.iter().map(|c| c.1).sum::<f64>() / 4.0;
+            (lat, lon)
+        };
+        let (term_lat, term_lon) = centre("kjac_terminal");
+        let (th_lat, th_lon) = centre("kjac_t_hangars");
+        let tile_key = TileKey::at(term_lat, term_lon, VECTOR_ZOOM).unwrap();
+        let to_mvt = |lat: f64, lon: f64| {
+            let n = f64::from(1_u32 << tile_key.z);
+            Point {
+                x: ((mercator_u(lon) * n - f64::from(tile_key.x)) * 4096.0).round() as i32,
+                y: ((mercator_v(lat) * n - f64::from(tile_key.y)) * 4096.0).round() as i32,
+            }
+        };
+        let box_around = |lat: f64, lon: f64| {
+            let c = to_mvt(lat, lon);
+            vec![
+                Point { x: c.x - 12, y: c.y - 12 },
+                Point { x: c.x + 12, y: c.y - 12 },
+                Point { x: c.x + 12, y: c.y + 12 },
+                Point { x: c.x - 12, y: c.y + 12 },
+            ]
+        };
+
+        let mut tile = decode_tile(tile_key, "test", &[]).unwrap();
+        for (id, (lat, lon)) in [(1_u64, (term_lat, term_lon)), (2_u64, (th_lat, th_lon))] {
+            tile.buildings.push(VectorFeature {
+                id: Some(id),
+                ordinal: id as u32,
+                extent: 4096,
+                geometry: Geometry::Polygons(vec![Polygon {
+                    exterior: box_around(lat, lon),
+                    holes: Vec::new(),
+                }]),
+                attributes: Building { render_height: Some(10.0), ..Building::default() },
+            });
+        }
+
+        let geoid = Arc::new(
+            Geoid::parse_pgm(
+                &std::fs::read(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../../public/assets/geoid-egm96-15.pgm"
+                ))
+                .unwrap(),
+            )
+            .unwrap(),
+        );
+        let mut surface = SurfaceSnapshot::new(geoid);
+        surface
+            .insert_tile(Arc::new(
+                TerrainTile::from_heights(
+                    TileKey::new(0, 0, 0).unwrap(),
+                    vec![1960.0; TILE_SIZE * TILE_SIZE],
+                )
+                .unwrap(),
+            ))
+            .unwrap();
+
+        let masked = build_buildings_with_exclusions(&tile, &surface, &exclusions).unwrap();
+        assert_eq!(
+            masked.stats.excluded, 1,
+            "loaded terminal kit footprint should exclude terminal OSM building"
+        );
+        assert_eq!(masked.stats.buildings, 1, "unloaded T-hangars OSM building should remain");
+        assert_eq!(masked.parts[0].feature_id, Some(2));
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
