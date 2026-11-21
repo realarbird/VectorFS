@@ -22,6 +22,14 @@ const PAINT_SPACING: f64 = 20.0;
 /// The asphalt sits just above the terrain's own drape of the same surface, and the paint above it.
 const ASPHALT_LIFT: f64 = 0.02;
 const PAINT_LIFT: f64 = 0.035;
+/// How high fixtures stand over the surface, metres: elevated runway edge lights, the threshold
+/// and end bars, and inset centreline lights.
+const EDGE_LIGHT_LIFT: f64 = 0.45;
+/// How far outside a runway's edge its edge lights stand, metres; its shoulder is taken as paved
+/// out to them and a metre beyond, so a wet one mirrors them.
+const EDGE_LIGHT_SETBACK: f64 = 3.0;
+const BAR_LIGHT_LIFT: f64 = 0.4;
+const CENTRELINE_LIFT: f64 = 0.05;
 const EDGE_SPACING: f64 = 60.0;
 pub const PAPI_OFFSET: f64 = 300.0;
 /// A runway end's lighting as the FAA Chart Supplement lists it, where it differs from what an
@@ -136,6 +144,33 @@ pub enum LightKind {
     Papi(usize),
 }
 
+impl LightKind {
+    /// How high a fixture of this kind stands over the surface, metres, where it stands on or
+    /// beside a runway, whose wet pavement mirrors it; `None` for approach lights and PAPI units,
+    /// beyond it, and for taxiway edge lights, whose pavement isn't a runway's rectangle.
+    pub fn on_pavement(self) -> Option<f64> {
+        match self {
+            LightKind::Edge => Some(EDGE_LIGHT_LIFT),
+            LightKind::Threshold | LightKind::End => Some(BAR_LIGHT_LIFT),
+            LightKind::Centreline => Some(CENTRELINE_LIFT),
+            LightKind::TaxiwayEdge
+            | LightKind::Approach(_)
+            | LightKind::ApproachSteady
+            | LightKind::Papi(_) => None,
+        }
+    }
+}
+
+/// A runway's pavement, which reflects the lights on and beside it when wet: its centreline's
+/// ends, ECEF on the surface, and its half width with the shoulders out to the edge lights,
+/// metres.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RunwayStrip {
+    pub start: DVec3,
+    pub end: DVec3,
+    pub half_width: f64,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Light {
     pub ecef: DVec3,
@@ -149,6 +184,8 @@ pub struct Light {
     /// For a lamp that shines one way, such as a PAPI unit or an approach light: the level unit
     /// direction, ECEF, its beam points. `None` shines all round.
     pub aim: Option<DVec3>,
+    /// The runway a lamp stands on or beside, whose wet pavement mirrors it.
+    pub strip: Option<RunwayStrip>,
 }
 
 /// How far off its aim, in azimuth, a one-way lamp keeps its full intensity, and where it has
@@ -213,6 +250,13 @@ impl<'a> Frame<'a> {
         let lat = self.runway.lat + self.dir.0 * along + self.right.0 * across;
         let lon = self.runway.lon + self.dir.1 * along + self.right.1 * across;
         on_surface(self.surface, lat, lon, lift, self.runway.elevation)
+    }
+
+    /// This runway's pavement, for the reflections of its lights.
+    fn strip(&self) -> RunwayStrip {
+        let (start, _) = self.place(0.0, 0.0, 0.0);
+        let (end, _) = self.place(self.runway.length, 0.0, 0.0);
+        RunwayStrip { start, end, half_width: self.runway.width / 2.0 + EDGE_LIGHT_SETBACK + 1.0 }
     }
 }
 
@@ -495,11 +539,12 @@ impl Geometry {
     /// threshold, and its own end gets approach lights and a PAPI.
     fn runway_lights(&mut self, near: &Frame, far: &Frame, active: Option<Active>, icao: &str) {
         let runway = near.runway;
-        let half = runway.width / 2.0 + 3.0;
+        let half = runway.width / 2.0 + EDGE_LIGHT_SETBACK;
         let length = runway.length;
+        let strip = Some(near.strip());
         let add = |geometry: &mut Self, (ecef, _): (DVec3, DVec3), colour, kind| {
             let (size, intensity_cd) = RUNWAY_LAMP;
-            geometry.lights.push(Light { ecef, colour, size, intensity_cd, kind, aim: None });
+            geometry.lights.push(Light { ecef, colour, size, intensity_cd, kind, aim: None, strip });
         };
         let mut a = 0.0;
         while a <= length {
@@ -511,7 +556,7 @@ impl Geometry {
             };
             for side in [-1.0, 1.0] {
                 let colour = if remaining.is_some_and(|r| r < 600.0) { AMBER } else { WHITE };
-                add(self, near.place(a, side * half, 0.45), colour, LightKind::Edge);
+                add(self, near.place(a, side * half, EDGE_LIGHT_LIFT), colour, LightKind::Edge);
             }
             a += EDGE_SPACING;
         }
@@ -520,10 +565,10 @@ impl Geometry {
             while c <= half {
                 if active.is_none_or(|flown| flown == end) {
                     let threshold = frame.runway.displaced.unwrap_or(0.0);
-                    add(self, frame.place(threshold, c, 0.4), GREEN, LightKind::Threshold);
+                    add(self, frame.place(threshold, c, BAR_LIGHT_LIFT), GREEN, LightKind::Threshold);
                 }
                 if active == Some(end) {
-                    add(self, frame.place(length + 1.0, c, 0.4), RED, LightKind::End);
+                    add(self, frame.place(length + 1.0, c, BAR_LIGHT_LIFT), RED, LightKind::End);
                 }
                 c += 3.2;
             }
@@ -544,6 +589,7 @@ impl Geometry {
     /// no end is flown.
     fn centreline_lights(&mut self, near: &Frame, active: Option<Active>) {
         let length = near.runway.length;
+        let strip = Some(near.strip());
         let (size, intensity_cd) = CENTRELINE_LAMP;
         let mut index = 0u32;
         let mut a = 0.5 * CENTRELINE_SPACING;
@@ -558,7 +604,7 @@ impl Geometry {
                 Some(r) if r < CENTRELINE_ALTERNATE && index % 2 == 1 => RED,
                 _ => WHITE,
             };
-            let (ecef, _) = near.place(a, 0.0, 0.05);
+            let (ecef, _) = near.place(a, 0.0, CENTRELINE_LIFT);
             self.lights.push(Light {
                 ecef,
                 colour,
@@ -566,6 +612,7 @@ impl Geometry {
                 intensity_cd,
                 kind: LightKind::Centreline,
                 aim: None,
+                strip,
             });
             a += CENTRELINE_SPACING;
             index += 1;
@@ -586,7 +633,15 @@ impl Geometry {
         let (size, intensity_cd) = APPROACH_LAMP;
         let mut lamp = |along: f64, across: f64, kind| {
             let (ecef, _) = frame.place(displaced - along, across, 0.9);
-            self.lights.push(Light { ecef, colour: WHITE, size, intensity_cd, kind, aim: Some(aim) });
+            self.lights.push(Light {
+                ecef,
+                colour: WHITE,
+                size,
+                intensity_cd,
+                kind,
+                aim: Some(aim),
+                strip: None,
+            });
         };
         let system = charted(icao, &runway.id).map_or(ApproachLights::Malsr, |c| c.approach);
         if system == ApproachLights::Malsr {
@@ -617,7 +672,15 @@ impl Geometry {
             let (ecef, _) = frame.place(displaced + PAPI_OFFSET, across, 0.8);
             let (size, intensity_cd) = PAPI_LAMP;
             let kind = LightKind::Papi(index);
-            self.lights.push(Light { ecef, colour: WHITE, size, intensity_cd, kind, aim: Some(aim) });
+            self.lights.push(Light {
+                ecef,
+                colour: WHITE,
+                size,
+                intensity_cd,
+                kind,
+                aim: Some(aim),
+                strip: None,
+            });
         }
     }
 }

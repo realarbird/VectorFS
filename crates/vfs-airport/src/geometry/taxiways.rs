@@ -412,6 +412,7 @@ impl Geometry {
                 intensity_cd,
                 kind: LightKind::TaxiwayEdge,
                 aim: None,
+                strip: None,
             });
         }
     }

@@ -88,6 +88,13 @@ struct LightIn {
     @location(2) colour: vec3f,
     // The lamp's intensity, frame units (candela over NITS_PER_UNIT).
     @location(3) intensity: f32,
+    // How high it stands over the surface where a runway's wet pavement mirrors it, metres.
+    @location(4) ground: f32,
+    // That runway's centreline start, relative to the anchor; and its half width, metres,
+    // negative where no runway mirrors the lamp.
+    @location(5) strip_start: vec3f,
+    @location(6) strip_half: f32,
+    @location(7) strip_end: vec3f,
 }
 
 // SPRITE_PROFILE, the integral of the sprite profile `smoothstep(1, 0, r)^2` over its square
@@ -135,4 +142,131 @@ fn fs_light(in: LightOut) -> @location(0) vec4f {
     let core = smoothstep(1.0, 0.0, r);
     // Additive: light, and nothing taken from behind.
     return vec4f(in.colour * core * core, 0.0);
+}
+
+// Wet pavement as a rough water mirror for the lamps standing on it: its slopes spread as the
+// resolve's wet specular does (WET_ROUGHNESS squared), and water reflects 2% at normal incidence,
+// most of the light at a grazing one.
+const WET_SLOPE: f32 = WET_ROUGHNESS * WET_ROUGHNESS;
+const WATER_F0: f32 = 0.02;
+// The reflection's quad reaches as far as a slope of this many spreads would send the lamp's
+// light to the eye: exp(-4) of the peak.
+const REFLECTION_REACH: f32 = 2.0;
+
+struct ReflectionOut {
+    @builtin(position) clip: vec4f,
+    // Where on the pavement: metres from the lamp's foot towards the eye, and to the side.
+    @location(0) at: vec2f,
+    // x: the eye's level distance from the foot, y: its height over the pavement there, z: the
+    // lamp's height over it, w: its lens diameter.
+    @location(1) @interpolate(flat) geometry: vec4f,
+    @location(2) @interpolate(flat) colour: vec3f,
+    // The runway's pavement in the same frame as `at`: its centre and its direction along, then
+    // its half length and half width.
+    @location(3) @interpolate(flat) strip: vec4f,
+    @location(4) @interpolate(flat) extent: vec2f,
+}
+
+/// The lamp's reflection in wet pavement: a quad lying on the pavement from just behind its foot
+/// towards the eye. Along it, the slope that sends the lamp's light to the eye is about half the
+/// eye's elevation from there, so the quad reaches where that is REFLECTION_REACH spreads, a long
+/// way at an approach's grazing angles; across, as far as a slope that size sends light sideways.
+/// When the pavement is dry, or the lamp isn't on it, its corners meet and nothing is drawn.
+@vertex
+fn vs_reflection(@builtin(vertex_index) index: u32, light: LightIn) -> ReflectionOut {
+    var out: ReflectionOut;
+    out.clip = vec4f(0.0, 0.0, 0.0, 1.0);
+    out.at = vec2f(0.0);
+    out.geometry = vec4f(1.0);
+    out.colour = vec3f(0.0);
+    out.strip = vec4f(0.0, 0.0, 1.0, 0.0);
+    out.extent = vec2f(0.0);
+    let wet = clamp(view.detail.y, 0.0, 1.0);
+    if (wet <= 0.0 || light.strip_half <= 0.0) {
+        return out;
+    }
+    let up = vec3f(view.ecef_to_local[0].z, view.ecef_to_local[1].z, view.ecef_to_local[2].z);
+    let foot = light.centre + airport.offset.xyz - up * light.ground;
+    let height = -dot(foot, up);
+    let level = -foot - up * height;
+    let reach = length(level);
+    if (height <= 0.0 || reach < 1.0) {
+        return out;
+    }
+    let towards = level / reach;
+    let side = cross(up, towards);
+    let behind = max(1.0, 4.0 * light.ground);
+    let ahead = reach - height / (2.0 * REFLECTION_REACH * WET_SLOPE);
+    if (ahead <= 0.0) {
+        return out;
+    }
+    let widest = clamp(0.5 * reach, 0.0, ahead);
+    let across = 2.0 * REFLECTION_REACH * WET_SLOPE * widest * (reach - widest) / reach + light.size;
+    let corners = array<vec2f, 6>(
+        vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0),
+        vec2f(-1.0, -1.0), vec2f(1.0, 1.0), vec2f(-1.0, 1.0),
+    );
+    let corner = corners[index % 6u];
+    let along = select(-behind, ahead, corner.x > 0.0);
+    let aside = corner.y * across;
+    // A little over the asphalt and its paint, so the pavement doesn't hide it.
+    let position = foot + towards * along + side * aside + up * 0.1;
+    out.clip = view.view_proj * vec4f(position, 1.0);
+    out.at = vec2f(along, aside);
+    out.geometry = vec4f(reach, height, light.ground, light.size);
+    // The runway in the quad's frame, so only the pavement mirrors the lamp: edge lights stand
+    // beside it and their light reaches it sideways; a threshold bar faces the approach, and from
+    // there its reflection would lie on the grass before the runway.
+    let start = light.strip_start + airport.offset.xyz - foot;
+    let end = light.strip_end + airport.offset.xyz - foot;
+    let a = vec2f(dot(start, towards), dot(start, side));
+    let b = vec2f(dot(end, towards), dot(end, side));
+    let span = max(length(b - a), 1e-3);
+    out.strip = vec4f(0.5 * (a + b), (b - a) / span);
+    out.extent = vec2f(0.5 * span, light.strip_half);
+    // Behind whatever low-visibility haze lies between.
+    out.colour = light.colour * light.intensity * wet * fog_through(foot);
+    return out;
+}
+
+/// Smith's masking for Beckmann slopes of spread WET_SLOPE, seen at `cos_theta` from the normal
+/// (Walter et al. 2007's rational fit).
+fn beckmann_masking(cos_theta: f32) -> f32 {
+    let c = clamp(cos_theta, 1e-4, 1.0);
+    let a = c / (WET_SLOPE * sqrt(max(1.0 - c * c, 1e-8)));
+    if (a >= 1.6) {
+        return 1.0;
+    }
+    return (3.535 * a + 2.181 * a * a) / (1.0 + 2.276 * a + 2.577 * a * a);
+}
+
+/// The radiance the wet pavement sends the eye from this point: the lamp's light on it, I cos(i)
+/// over the distance squared, through a rough mirror's BRDF, F D G / (4 cos(i) cos(o)).
+@fragment
+fn fs_reflection(in: ReflectionOut) -> @location(0) vec4f {
+    let on = in.at - in.strip.xy;
+    let along = dot(on, in.strip.zw);
+    let across = dot(on, vec2f(-in.strip.w, in.strip.z));
+    if (abs(along) > in.extent.x || abs(across) > in.extent.y) {
+        discard;
+    }
+    let reach = in.geometry.x;
+    let height = in.geometry.y;
+    let lift = in.geometry.z;
+    let lens = in.geometry.w;
+    let to_lamp = vec3f(-in.at.x, -in.at.y, lift);
+    let to_eye = vec3f(reach - in.at.x, -in.at.y, height);
+    let d2 = max(dot(to_lamp, to_lamp), max(lens * lens, 1.0));
+    let l = normalize(to_lamp);
+    let e = normalize(to_eye);
+    let h = normalize(l + e);
+    let cos_h = max(h.z, 1e-4);
+    let cos2 = cos_h * cos_h;
+    let m2 = WET_SLOPE * WET_SLOPE;
+    let slopes = exp(-(1.0 - cos2) / (cos2 * m2)) / (3.14159265 * m2 * cos2 * cos2);
+    let masking = beckmann_masking(l.z) * beckmann_masking(e.z);
+    let fresnel = WATER_F0 + (1.0 - WATER_F0) * pow(1.0 - clamp(dot(l, h), 0.0, 1.0), 5.0);
+    let radiance = fresnel * slopes * masking / (4.0 * max(e.z, 1e-3) * d2);
+    // Additive, as the lamps are.
+    return vec4f(in.colour * radiance, 0.0);
 }

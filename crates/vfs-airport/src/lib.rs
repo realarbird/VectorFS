@@ -42,6 +42,15 @@ struct LightInstance {
     colour: [f32; 3],
     /// The lamp's intensity in frame units: candela over `NITS_PER_UNIT`.
     intensity: f32,
+    /// How high the fixture stands over the surface, metres, where it stands on or beside a
+    /// runway whose wet pavement mirrors it (`LightKind::on_pavement`).
+    ground: f32,
+    /// That runway's centreline ends, relative to the anchor, and its half width, metres;
+    /// a negative half width for a lamp with no runway to mirror it.
+    strip_start: [f32; 3],
+    strip_half: f32,
+    strip_end: [f32; 3],
+    _pad: f32,
 }
 
 /// The colour `light` shows an eye at `eye` this frame, with flasher `lit` flashing: a PAPI unit
@@ -304,11 +313,17 @@ impl GeometryPass for AirportPass {
         self.scratch.clear();
         for light in &mesh.lights {
             let colour = shown_colour(light, view.eye_ecef, lit);
+            let strip = light.strip.filter(|_| light.kind.on_pavement().is_some());
             self.scratch.push(LightInstance {
                 centre: (light.ecef - mesh.anchor).as_vec3().to_array(),
                 size: light.size,
                 colour,
                 intensity: light.intensity_cd / vfs_render::NITS_PER_UNIT,
+                ground: light.kind.on_pavement().unwrap_or(0.0) as f32,
+                strip_start: strip.map_or([0.0; 3], |s| (s.start - mesh.anchor).as_vec3().to_array()),
+                strip_half: strip.map_or(-1.0, |s| s.half_width as f32),
+                strip_end: strip.map_or([0.0; 3], |s| (s.end - mesh.anchor).as_vec3().to_array()),
+                _pad: 0.0,
             });
         }
         gpu.queue.write_buffer(&mesh.instances, 0, bytemuck::cast_slice(&self.scratch));
@@ -332,12 +347,16 @@ impl GeometryPass for AirportPass {
         pass.set_bind_group(1, &self.group, &[]);
         pass.set_vertex_buffer(0, mesh.instances.slice(..));
         pass.draw(0..6, 0..mesh.lights.len() as u32);
+        // Their reflections in wet pavement; a dry frame's vertices make no fragments.
+        pass.set_pipeline(&self.pipelines.reflection);
+        pass.draw(0..6, 0..mesh.lights.len() as u32);
     }
 }
 
 struct Pipelines {
     surface: wgpu::RenderPipeline,
     light: wgpu::RenderPipeline,
+    reflection: wgpu::RenderPipeline,
 }
 
 fn pipelines(device: &wgpu::Device, layout: &wgpu::PipelineLayout, source: &str) -> Pipelines {
@@ -375,34 +394,40 @@ fn pipelines(device: &wgpu::Device, layout: &wgpu::PipelineLayout, source: &str)
         multiview_mask: None,
         cache: None,
     });
-    let light = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("airport lights"),
-        layout: Some(layout),
-        vertex: wgpu::VertexState {
-            module: &module,
-            entry_point: Some("vs_light"),
-            compilation_options: Default::default(),
-            buffers: &[Some(wgpu::VertexBufferLayout {
-                array_stride: size_of::<LightInstance>() as u64,
-                step_mode: wgpu::VertexStepMode::Instance,
-                attributes: &wgpu::vertex_attr_array![
-                    0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32
-                ],
-            })],
-        },
-        fragment: Some(wgpu::FragmentState {
-            module: &module,
-            entry_point: Some("fs_light"),
-            compilation_options: Default::default(),
-            targets: &[Some(transparent_target())],
-        }),
-        primitive: wgpu::PrimitiveState::default(),
-        depth_stencil: Some(transparent_depth_state()),
-        multisample: wgpu::MultisampleState::default(),
-        multiview_mask: None,
-        cache: None,
-    });
-    Pipelines { surface, light }
+    // Lamps and their reflections: additive, over the lit frame, behind nearer surfaces.
+    let lamps = |label, vertex, fragment| {
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some(label),
+            layout: Some(layout),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some(vertex),
+                compilation_options: Default::default(),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: size_of::<LightInstance>() as u64,
+                    step_mode: wgpu::VertexStepMode::Instance,
+                    attributes: &wgpu::vertex_attr_array![
+                        0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32, 4 => Float32,
+                        5 => Float32x3, 6 => Float32, 7 => Float32x3
+                    ],
+                })],
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some(fragment),
+                compilation_options: Default::default(),
+                targets: &[Some(transparent_target())],
+            }),
+            primitive: wgpu::PrimitiveState { cull_mode: None, ..Default::default() },
+            depth_stencil: Some(transparent_depth_state()),
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        })
+    };
+    let light = lamps("airport lights", "vs_light", "fs_light");
+    let reflection = lamps("airport light reflections", "vs_reflection", "fs_reflection");
+    Pipelines { surface, light, reflection }
 }
 
 #[cfg(test)]
