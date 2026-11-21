@@ -1082,6 +1082,8 @@ pub struct AircraftModelPass {
     upload_scratch: Vec<u8>,
     prev_pose: Option<BodyTransform>,
     prev_node_matrices: Option<Vec<Mat4>>,
+    /// When true, casts into the terrain sun-shadow cascades instead of the local aircraft map.
+    terrain_shadows: bool,
 }
 
 impl AircraftModelPass {
@@ -1150,6 +1152,7 @@ impl AircraftModelPass {
                 texture_layout_entry(3, fragment),
                 texture_layout_entry(4, fragment),
                 texture_layout_entry(5, fragment),
+                texture_layout_entry(6, fragment),
             ],
         });
 
@@ -1287,9 +1290,16 @@ impl AircraftModelPass {
                 draws: resources.draws,
                 prev_pose: None,
                 prev_node_matrices: None,
+                terrain_shadows: false,
             },
             init_err,
         )
+    }
+
+    /// Selects whether this model casts into the terrain sun-shadow cascades (`true`, for static
+    /// airport/scenery structures) or into the local aircraft shadow map (`false`, default).
+    pub fn set_casts_terrain_shadows(&mut self, cast: bool) {
+        self.terrain_shadows = cast;
     }
 
     /// Returns a thread-safe [`ModelController`] handle that can update pose, joint values, and
@@ -1429,6 +1439,10 @@ impl AircraftModelPass {
                     wgpu::BindGroupEntry {
                         binding: 5,
                         resource: wgpu::BindingResource::TextureView(&self.flat_normal),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 6,
+                        resource: wgpu::BindingResource::TextureView(&self.white_srgb),
                     },
                 ],
             });
@@ -1774,7 +1788,12 @@ impl GeometryPass for AircraftModelPass {
     /// wing, struts and tail), so the cabin roof and wing shade the panel; from outside, the
     /// whole aircraft. Masked texels still cast, as the depth-only pipeline has no fragment stage.
     fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>, target: vfs_render::ShadowTarget) {
-        if self.draws.is_empty() || !self.drawn || target != vfs_render::ShadowTarget::Aircraft {
+        let matches_target = if self.terrain_shadows {
+            matches!(target, vfs_render::ShadowTarget::Terrain(_))
+        } else {
+            target == vfs_render::ShadowTarget::Aircraft
+        };
+        if self.draws.is_empty() || !self.drawn || !matches_target {
             return;
         }
         pass.set_pipeline(&self.pipelines.shadow);
@@ -1969,6 +1988,7 @@ fn build_material_bind_group(
     let mr_view = get_linear(mat.metallic_roughness_image, white_linear, linear_views);
     let occ_view = get_linear(mat.occlusion_image, white_linear, linear_views);
     let norm_view = get_linear(mat.normal_image, flat_normal, linear_views);
+    let emissive_view = get_srgb(mat.emissive_image, srgb_views);
 
     let uniform = MaterialUniform {
         base_color_factor: mat.base_color_factor,
@@ -2007,6 +2027,7 @@ fn build_material_bind_group(
             wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::TextureView(&mr_view) },
             wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::TextureView(&occ_view) },
             wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::TextureView(&norm_view) },
+            wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::TextureView(&emissive_view) },
         ],
     })
 }
