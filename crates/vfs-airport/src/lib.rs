@@ -352,11 +352,15 @@ impl GeometryPass for AirportPass {
         pass.set_bind_group(1, &self.group, &[]);
         pass.set_vertex_buffer(0, mesh.instances.slice(..));
         pass.draw(0..6, 0..mesh.lights.len() as u32);
-        // Their reflections in wet pavement; a dry frame's vertices make no fragments.
+        // Their reflections in wet pavement, in REFLECTION_PIECES quads each; a dry frame's
+        // vertices make no fragments.
         pass.set_pipeline(&self.pipelines.reflection);
-        pass.draw(0..6, 0..mesh.lights.len() as u32);
+        pass.draw(0..6 * REFLECTION_PIECES, 0..mesh.lights.len() as u32);
     }
 }
+
+/// The quads along one lamp's reflection: REFLECTION_PIECES in airport.wgsl.
+const REFLECTION_PIECES: u32 = 8;
 
 struct Pipelines {
     surface: wgpu::RenderPipeline,

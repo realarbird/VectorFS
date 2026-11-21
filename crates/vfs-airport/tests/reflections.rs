@@ -1,10 +1,11 @@
 //! The airport's lights in wet pavement: from 150 m out on KJAC's final at night, a wet runway
 //! mirrors its lamps below them on the screen; dry again, the frame is the dry frame, byte for
-//! byte.
+//! byte. In the flare, the lamps just ahead mirror too, and every reflection fades out rather than
+//! ending at an edge.
 
 use std::sync::Arc;
 
-use vfs_airport::AirportPass;
+use vfs_airport::{AirportPass, Geometry, LightKind};
 use vfs_core::geodesy::{ned_basis, to_ecef};
 use vfs_core::types::{TerrainQuality, TerrainSample, TerrainSampler, TerrainSurface};
 use vfs_render::glam::DVec3;
@@ -147,4 +148,116 @@ fn a_wet_runway_mirrors_its_lights_below_them() {
         "only {hanging} of {} reflected pixels hang below a lamp",
         added.len()
     );
+}
+
+/// Where `point` falls on the screen, in pixels, for an eye at `eye` looking along `forward`.
+fn on_screen(point: DVec3, eye: DVec3, forward: DVec3, up: DVec3, fov_y: f64) -> (f64, f64) {
+    let right = forward.cross(up);
+    let v = point - eye;
+    let depth = v.dot(forward);
+    let tan = (0.5 * fov_y).tan();
+    let aspect = f64::from(WIDTH) / f64::from(HEIGHT);
+    let x = v.dot(right) / (depth * tan * aspect);
+    let y = v.dot(up) / (depth * tan);
+    (0.5 * (1.0 + x) * f64::from(WIDTH), 0.5 * (1.0 - y) * f64::from(HEIGHT))
+}
+
+/// From 12 m over the threshold, the old quad dropped every lamp nearer than 75 m: its reflection
+/// would have begun past the eye. Each still mirrors, and its reflection doesn't end at an edge:
+/// going down its column into the dark, the added light fades rather than falling off a cliff.
+#[test]
+fn close_lamps_mirror_and_their_reflections_fade_out() {
+    let Some(mut capture) = Capture::for_test(WIDTH, HEIGHT) else {
+        return;
+    };
+    let mut controller = None;
+    capture.add_pass_with(|gpu, layout| {
+        let pass = AirportPass::new(gpu, layout);
+        controller = Some(pass.controller());
+        Box::new(pass)
+    });
+    let controller = controller.expect("the airport pass was not built");
+    controller.set_surface(Arc::new(Flat));
+    let airport = find_airport("KJAC").unwrap();
+    let r = airport.runways.iter().find(|r| r.id == "19").unwrap().clone();
+    let lights = Geometry::build(&airport, Some("19"), &Flat).lights;
+    controller.set_airport(Some(airport), Some("19".into()));
+    let [_, _, down] = ned_basis(r.lat, r.lon).map(DVec3::from_array);
+    let threshold = DVec3::from(to_ecef(r.lat, r.lon, GROUND));
+    let along = (DVec3::from(to_ecef(r.end_lat, r.end_lon, GROUND)) - threshold).normalize();
+    let height = 12.0;
+    let eye = threshold - down * height;
+    let forward = (threshold + along * 80.0 - eye).normalize();
+    let up = (-down - forward * forward.dot(-down)).normalize();
+    let fov_y = 60f64.to_radians();
+    let inputs = FrameInputs {
+        eye_ecef: eye,
+        forward: forward.as_vec3(),
+        up: up.as_vec3(),
+        fov_y: fov_y as f32,
+        sun: (down * 0.5 + along).normalize().as_vec3(),
+        exposure: Exposure::Manual(0.18 * 8192.0),
+        dt: 1.0 / 60.0,
+    };
+    let mut shot = |wetness: f32| {
+        capture.renderer_mut().set_wetness(wetness);
+        capture.frame(&inputs).expect("warm-up frame");
+        capture.frame(&inputs).expect("measurement frame")
+    };
+    let dry = shot(0.0);
+    let wet = shot(1.0);
+    save("close-dry.png", &dry);
+    save("close-wet.png", &wet);
+    let dry_px = dry.as_chunks::<4>().0;
+    let wet_px = wet.as_chunks::<4>().0;
+    let added = |x: u32, y: u32| {
+        let i = (y * WIDTH + x) as usize;
+        let rise = wet_px[i][..3].iter().zip(&dry_px[i][..3]).map(|(w, d)| w.saturating_sub(*d));
+        rise.max().unwrap_or(0)
+    };
+    // The edge lamps in view within 150 m, and their level distances.
+    let near: Vec<(f64, (f64, f64))> = lights
+        .iter()
+        .filter(|l| l.kind == LightKind::Edge && (l.ecef - eye).dot(forward) > 0.0)
+        .map(|l| {
+            let level = (l.ecef - eye) - down * (l.ecef - eye).dot(down);
+            (level.length(), on_screen(l.ecef, eye, forward, up, fov_y))
+        })
+        .filter(|&(reach, (x, y))| {
+            reach < 150.0 && (8.0..f64::from(WIDTH) - 8.0).contains(&x) && y < f64::from(HEIGHT) - 30.0
+        })
+        .collect();
+    // Those the old quad dropped: nearer than the eye's height over twice two spreads of slope,
+    // 0.16.
+    let close: Vec<(f64, f64)> =
+        near.iter().filter(|&&(reach, _)| reach < height / 0.16).map(|&(_, at)| at).collect();
+    let mirrored = close
+        .iter()
+        .filter(|&&(x, y)| {
+            let (column, row) = (x.round() as u32, y.round() as u32);
+            (column - 3..=column + 3).any(|x| (row + 2..row + 30).any(|y| added(x, y) > 40))
+        })
+        .count();
+    // Down their columns into the dark (to no more than 20 levels added), the steepest step. A
+    // distant lamp's whole reflection is a few pixels long, so only near ones are long enough to
+    // fade.
+    let cliff = near
+        .iter()
+        .flat_map(|&(_, (x, y))| {
+            let (column, row) = (x.round() as u32, y.round() as u32);
+            (column - 3..=column + 3).flat_map(move |x| (row..HEIGHT - 1).map(move |y| (x, y)))
+        })
+        .filter(|&(x, y)| added(x, y + 1) <= 20)
+        .map(|(x, y)| added(x, y).saturating_sub(added(x, y + 1)))
+        .max()
+        .unwrap_or(0);
+    eprintln!(
+        "{} edge lamps in view within 150 m, {} of them close and {mirrored} of those mirrored; \
+         the steepest step into the dark {cliff}",
+        near.len(),
+        close.len()
+    );
+    assert!(close.len() >= 2, "only {} close edge lamps in view", close.len());
+    assert!(mirrored == close.len(), "only {mirrored} of {} close edge lamps mirror", close.len());
+    assert!(cliff <= 30, "a reflection ends {cliff} levels above the dark");
 }

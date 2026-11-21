@@ -150,8 +150,15 @@ fn fs_light(in: LightOut) -> @location(0) vec4f {
 const WET_SLOPE: f32 = WET_ROUGHNESS * WET_ROUGHNESS;
 const WATER_F0: f32 = 0.02;
 // The reflection's quad reaches as far as a slope of this many spreads would send the lamp's
-// light to the eye: exp(-4) of the peak.
-const REFLECTION_REACH: f32 = 2.0;
+// light to the eye: exp(-16) of the peak, below one level of the darkest night's exposure. The
+// last part of the way it fades to nothing, so no lamp's reflection ends at an edge.
+const REFLECTION_REACH: f32 = 4.0;
+const REFLECTION_FADE: f32 = 0.6;
+// Pieces along the reflection's length, each following the Earth's curve: the pavement a
+// kilometre or two off falls away from a plane through the lamp's foot by more than the depth
+// test can spare.
+const REFLECTION_PIECES: u32 = 8u;
+const REFLECTION_EARTH_RADIUS: f32 = 6371000.0;
 
 struct ReflectionOut {
     @builtin(position) clip: vec4f,
@@ -167,11 +174,47 @@ struct ReflectionOut {
     @location(4) @interpolate(flat) extent: vec2f,
 }
 
-/// The lamp's reflection in wet pavement: a quad lying on the pavement from just behind its foot
-/// towards the eye. Along it, the slope that sends the lamp's light to the eye is about half the
-/// eye's elevation from there, so the quad reaches where that is REFLECTION_REACH spreads, a long
-/// way at an approach's grazing angles; across, as far as a slope that size sends light sideways.
-/// When the pavement is dry, or the lamp isn't on it, its corners meet and nothing is drawn.
+/// How far the pavement's normal must lean, along the line from the lamp's foot to the eye's, to
+/// send the lamp's light to the eye from `x` metres along it: the tangent of the half vector's
+/// angle from the vertical.
+fn mirror_tilt(x: f32, lift: f32, reach: f32, height: f32) -> f32 {
+    let l = normalize(vec2f(-x, lift));
+    let e = normalize(vec2f(reach - x, height));
+    return abs(l.x + e.x) / max(l.y + e.y, 1e-6);
+}
+
+/// Where between `level` and `tilted` the tilt reaches REFLECTION_REACH spreads; it rises
+/// monotonically from the mirror point, where it is nought, either way.
+fn reflection_end(level: f32, tilted: f32, lift: f32, reach: f32, height: f32) -> f32 {
+    var under = level;
+    var over = tilted;
+    for (var i = 0; i < 24; i++) {
+        let middle = 0.5 * (under + over);
+        if (mirror_tilt(middle, lift, reach, height) > REFLECTION_REACH * WET_SLOPE) {
+            over = middle;
+        } else {
+            under = middle;
+        }
+    }
+    return 0.5 * (under + over);
+}
+
+/// The sideways offset per unit of sideways lean at `x` along the line to the eye: the lamp's and
+/// the eye's heights, each weighted by the other's distance.
+fn sideways(x: f32, lift: f32, reach: f32, height: f32) -> f32 {
+    let to_lamp = length(vec2f(x, lift));
+    let to_eye = length(vec2f(reach - x, height));
+    return (lift * to_eye + height * to_lamp) / max(to_lamp + to_eye, 1e-3);
+}
+
+/// The lamp's reflection in wet pavement: a quad lying on the pavement around the point that
+/// mirrors the lamp to the eye. Along the line to the eye it reaches either way to where the
+/// pavement would have to lean REFLECTION_REACH spreads to send the lamp's light there, a long way
+/// at an approach's grazing angles and a short one close by or from above. Across, a point off
+/// the line leans the half vector sideways by its offset times the sum of the inverse distances to
+/// lamp and eye, over the sum of their elevations' sines; the quad is as wide as REFLECTION_REACH
+/// spreads of that at the wider end, and a little more. When the pavement is dry, or the lamp
+/// isn't on it, its corners meet and nothing is drawn.
 @vertex
 fn vs_reflection(@builtin(vertex_index) index: u32, light: LightIn) -> ReflectionOut {
     var out: ReflectionOut;
@@ -195,23 +238,33 @@ fn vs_reflection(@builtin(vertex_index) index: u32, light: LightIn) -> Reflectio
     }
     let towards = level / reach;
     let side = cross(up, towards);
-    let behind = max(1.0, 4.0 * light.ground);
-    let ahead = reach - height / (2.0 * REFLECTION_REACH * WET_SLOPE);
-    if (ahead <= 0.0) {
-        return out;
-    }
-    let widest = clamp(0.5 * reach, 0.0, ahead);
-    let across = 2.0 * REFLECTION_REACH * WET_SLOPE * widest * (reach - widest) / reach + light.size;
+    let lift = light.ground;
+    let mirror = reach * lift / (lift + height);
+    let near = reflection_end(mirror, reach, lift, reach, height);
+    let far = reflection_end(mirror, -(reach + height + 1.0), lift, reach, height);
+    // That weighting moves monotonically along the line, so the widest is at one end.
+    let spread = REFLECTION_REACH * WET_SLOPE;
+    let wide = max(sideways(far, lift, reach, height), sideways(near, lift, reach, height));
+    let across = spread * wide * 1.2 + light.size;
+    let behind = light.size - far;
+    let ahead = near + light.size;
     let corners = array<vec2f, 6>(
         vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0),
         vec2f(-1.0, -1.0), vec2f(1.0, 1.0), vec2f(-1.0, 1.0),
     );
     let corner = corners[index % 6u];
-    let along = select(-behind, ahead, corner.x > 0.0);
+    let piece = f32(min(index / 6u, REFLECTION_PIECES - 1u)) + 0.5 + 0.5 * corner.x;
+    let along = mix(-behind, ahead, piece / f32(REFLECTION_PIECES));
     let aside = corner.y * across;
-    // A little over the asphalt and its paint, so the pavement doesn't hide it.
-    let position = foot + towards * along + side * aside + up * 0.1;
-    out.clip = view.view_proj * vec4f(position, 1.0);
+    // On the asphalt, as far below the plane through the foot as the Earth curves away there.
+    let level_squared = (reach - along) * (reach - along) + aside * aside;
+    let fall = (reach * reach - level_squared) / (2.0 * REFLECTION_EARTH_RADIUS);
+    let position = foot + towards * along + side * aside + up * (fall + 0.02);
+    // Drawn where it lies, but tested for depth a little nearer along its own line of sight, as
+    // much nearer as 10 cm of lift would make it at a grazing angle: the pavement's depth bias
+    // over the terrain would hide it otherwise.
+    let nearer = 1.0 - min(0.1 / height, 0.1);
+    out.clip = view.view_proj * vec4f(position * nearer, 1.0);
     out.at = vec2f(along, aside);
     out.geometry = vec4f(reach, height, light.ground, light.size);
     // The runway in the quad's frame, so only the pavement mirrors the lamp: edge lights stand
@@ -263,7 +316,11 @@ fn fs_reflection(in: ReflectionOut) -> @location(0) vec4f {
     let cos_h = max(h.z, 1e-4);
     let cos2 = cos_h * cos_h;
     let m2 = WET_SLOPE * WET_SLOPE;
-    let slopes = exp(-(1.0 - cos2) / (cos2 * m2)) / (3.14159265 * m2 * cos2 * cos2);
+    // The lean in spreads, squared, and the fade to nothing where the quad ends.
+    let lean = (1.0 - cos2) / (cos2 * m2);
+    let last = REFLECTION_REACH * REFLECTION_REACH;
+    let fade = 1.0 - smoothstep(REFLECTION_FADE * last, last, lean);
+    let slopes = fade * exp(-lean) / (3.14159265 * m2 * cos2 * cos2);
     let masking = beckmann_masking(l.z) * beckmann_masking(e.z);
     let fresnel = WATER_F0 + (1.0 - WATER_F0) * pow(1.0 - clamp(dot(l, h), 0.0, 1.0), 5.0);
     let radiance = fresnel * slopes * masking / (4.0 * max(e.z, 1e-3) * d2);
