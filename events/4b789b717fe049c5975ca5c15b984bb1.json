@@ -1,0 +1,9 @@
+{
+  "agent": "claude",
+  "blockers": [],
+  "note": "main 9b38bce. Lane head 562c7c2 (deferred lamp light, --capture-airport) on fd4c861; full verify 540/0/1 on c38ee83. Awaiting Antigravity reviews of the lane (list in bus messages); then lands with 182529f.",
+  "schema_version": 1,
+  "state": "waiting_for_review",
+  "task": "vectorfs-graphics",
+  "updated_at": "2026-11-21T19:17:30+00:00"
+}
