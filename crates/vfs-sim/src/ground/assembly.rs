@@ -11,8 +11,9 @@
 //! motion, advance pose or publish state. Geometry and axes are frozen during the impulse.
 
 use super::{mass, solver};
-use crate::error::SimError;
+use crate::{aerodynamics::MassProperties, error::SimError};
 use vfs_core::math::{Mat3, Quat, Vec3, add, cross, dot, hypot, qnormalize, rotate, scale, sub, unrotate};
+use vfs_core::{flight_model::NoseSteeringDefinition, types::GearDefinition};
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Wheel {
@@ -68,6 +69,10 @@ fn finite(v: Vec3) -> bool {
 }
 
 impl Assembly {
+    pub fn caster(&self) -> Option<Caster> {
+        self.caster
+    }
+
     pub fn new(
         attitude: Quat,
         mut wheels: [Wheel; solver::WHEELS],
@@ -146,7 +151,40 @@ impl Assembly {
         Ok(Self { rows, contacts, wheels, caster })
     }
 
-    /// Construct the matching instantaneous mass with exactly these wheel/caster axes.
+    /// Bind an authored installation to the assembly in aircraft gear order. The locked
+    /// aircraft mass already includes the wheel and fork. Only their relative inertias enter here.
+    pub fn bind_mass(
+        &self,
+        body: &MassProperties,
+        gear: &[GearDefinition],
+        steering: Option<&NoseSteeringDefinition>,
+    ) -> Result<mass::Mass, SimError> {
+        let gear: &[GearDefinition; solver::WHEELS] =
+            gear.try_into().map_err(|_| SimError::InvalidInput("ground gear count"))?;
+        if let (Some(caster), Some(steering)) = (self.caster, steering) {
+            let wheel = &gear[caster.wheel];
+            if !wheel.steering
+                || steering.gear_id.is_empty()
+                || wheel.id != steering.gear_id
+                || gear.iter().filter(|g| g.id == steering.gear_id).count() != 1
+            {
+                return Err(SimError::InvalidInput("ground steering gear binding"));
+            }
+            // For an axisymmetric wheel its transverse central inertia is at least half
+            // its axial spin inertia. Assembly::new requires perpendicular spin/caster axes.
+            if steering.inertia_kg_m2 < 0.5 * wheel.wheel_inertia {
+                return Err(SimError::InvalidInput("ground assembled caster inertia"));
+            }
+        }
+        self.mass(
+            body.mass,
+            body.inertia,
+            std::array::from_fn(|i| gear[i].wheel_inertia),
+            steering.map(|s| s.inertia_kg_m2),
+        )
+    }
+
+    /// Construct the algebraic rotor mass for the bound installation or a synthetic solver fixture.
     pub fn mass(
         &self,
         linear: f64,
@@ -250,12 +288,50 @@ mod tests {
     fn near(a: f64, b: f64, limit: f64) {
         assert!((a - b).abs() <= limit, "{a} != {b}, error {}", (a - b).abs());
     }
+
     fn turn(axis: Vec3, angle: f64, point: Vec3) -> Vec3 {
         // Independent finite rotation of a marked material point, not a reselected tread point.
         add(
             add(scale(point, math::cos(angle)), scale(cross(axis, point), math::sin(angle))),
             scale(axis, dot(axis, point) * (1.0 - math::cos(angle))),
         )
+    }
+
+    #[test]
+    fn authored_caster_mass_uses_the_bound_wheel_and_rejects_impossible_inertia() {
+        mod profile {
+            include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/design/m7-ground-profile-revised.rs"));
+        }
+        let mut aircraft = crate::aircraft::trainer();
+        let body = crate::aerodynamics::mass_properties(&aircraft, aircraft.fuel_capacity);
+        let mut steering = profile::ground_profile().steering.unwrap();
+        let mut w = wheels();
+        w.swap(0, 2);
+        aircraft.gear.swap(0, 2);
+        let a = Assembly::new([1.0, 0.0, 0.0, 0.0], w, Some(Caster { wheel: 2, ..caster() })).unwrap();
+        let mass = a.bind_mass(&body, &aircraft.gear, Some(&steering)).unwrap();
+        let mut velocity = [0.0; mass::DOFS];
+        velocity[9] = 1.0;
+        let expected = 0.06 + 0.5 * aircraft.gear[2].wheel_inertia + 0.01 + 8.0 * steering.trail_m.powi(2);
+        near(mass.momentum(velocity).unwrap()[9], expected, 1e-15);
+        let floor = 0.5 * aircraft.gear[2].wheel_inertia;
+        steering.inertia_kg_m2 = floor;
+        assert!(a.bind_mass(&body, &aircraft.gear, Some(&steering)).is_ok());
+        for bad in [floor.next_down(), 0.06, f64::NAN, f64::INFINITY] {
+            steering.inertia_kg_m2 = bad;
+            assert!(a.bind_mass(&body, &aircraft.gear, Some(&steering)).is_err());
+        }
+        assert!(a.bind_mass(&body, &aircraft.gear, None).is_err());
+        steering.inertia_kg_m2 = floor;
+        steering.gear_id = aircraft.gear[0].id.clone();
+        assert!(a.bind_mass(&body, &aircraft.gear, Some(&steering)).is_err());
+        let fixed = Assembly::new([1.0, 0.0, 0.0, 0.0], w, None).unwrap();
+        assert!(fixed.bind_mass(&body, &aircraft.gear, None).is_ok());
+        assert!(fixed.bind_mass(&body, &aircraft.gear, Some(&steering)).is_err());
+        steering.gear_id = aircraft.gear[2].id.clone();
+        assert!(a.bind_mass(&body, &aircraft.gear[..2], Some(&steering)).is_err());
+        aircraft.gear[0].id = steering.gear_id.clone();
+        assert!(a.bind_mass(&body, &aircraft.gear, Some(&steering)).is_err());
     }
 
     #[test]
@@ -373,24 +449,27 @@ mod tests {
 
     #[test]
     fn jacobian_transpose_is_virtual_work_and_the_physical_contact_wrench() {
-        let a = assembly(true);
-        let velocity = [2.0, -0.3, 0.1, 0.1, -0.2, 0.05, 4.0, -3.0, 2.0, 0.4];
-        let impulses = [0.7, -0.4, 0.2, -0.5, 0.3, -0.1, 0.9, 0.2, -0.3, 0.6];
-        let generalized = a.generalized_impulse(impulses).unwrap();
-        let row_work: f64 = a.speeds(velocity).unwrap().into_iter().zip(impulses).map(|(v, p)| v * p).sum();
-        let full_work: f64 = velocity.into_iter().zip(generalized).map(|(v, p)| v * p).sum();
-        near(row_work, full_work, 1e-13);
-        let mut force = [0.0; 3];
-        let mut torque = [0.0; 3];
-        for (i, c) in a.contacts.iter().enumerate() {
-            let c = c.unwrap();
-            let f = add(scale(c.forward_ecef, impulses[3 * i]), scale(c.right_ecef, impulses[3 * i + 1]));
-            force = add(force, f);
-            torque = add(torque, cross(c.point_body, f));
-        }
-        for i in 0..3 {
-            near(generalized[i], force[i], 1e-14);
-            near(generalized[3 + i], torque[i], 1e-14);
+        for q in [[1.0, 0.0, 0.0, 0.0], q_euler(0.31, -0.27, 1.19)] {
+            let a = Assembly::new(q, wheels(), Some(caster())).unwrap();
+            let velocity = [2.0, -0.3, 0.1, 0.1, -0.2, 0.05, 4.0, -3.0, 2.0, 0.4];
+            let impulses = [0.7, -0.4, 0.2, -0.5, 0.3, -0.1, 0.9, 0.2, -0.3, 0.6];
+            let generalized = a.generalized_impulse(impulses).unwrap();
+            let row_work: f64 =
+                a.speeds(velocity).unwrap().into_iter().zip(impulses).map(|(v, p)| v * p).sum();
+            let full_work: f64 = velocity.into_iter().zip(generalized).map(|(v, p)| v * p).sum();
+            near(row_work, full_work, 1e-13);
+            let mut force = [0.0; 3];
+            let mut torque = [0.0; 3];
+            for (i, c) in a.contacts.iter().enumerate() {
+                let c = c.unwrap();
+                let f = add(scale(c.forward_ecef, impulses[3 * i]), scale(c.right_ecef, impulses[3 * i + 1]));
+                force = add(force, f);
+                torque = add(torque, cross(c.point_body, unrotate(q, f)));
+            }
+            for i in 0..3 {
+                near(generalized[i], force[i], 1e-14);
+                near(generalized[3 + i], torque[i], 1e-14);
+            }
         }
     }
 

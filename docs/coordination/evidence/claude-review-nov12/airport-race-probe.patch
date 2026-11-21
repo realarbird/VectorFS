@@ -1,0 +1,46 @@
+diff --git a/crates/vfs-airport/src/lib.rs b/crates/vfs-airport/src/lib.rs
+index 3af98bd..c01435f 100644
+--- a/crates/vfs-airport/src/lib.rs
++++ b/crates/vfs-airport/src/lib.rs
+@@ -137,6 +137,11 @@ impl AirportController {
+         } else {
+             Some(Arc::new(airport.as_ref().map_or_else(TaxiwayPlan::default, TaxiwayPlan::for_airport)))
+         };
++        #[cfg(test)]
++        if std::thread::current().name() == Some("codex-cache-race") {
++            let barriers = codex_plan_probe::BARRIERS.get().unwrap();
++            barriers.0.wait(); barriers.1.wait();
++        }
+         let mut state = self.lock();
+         if let Some(taxiways) = taxiways.filter(|_| !same(&state)) {
+             state.taxiways = taxiways;
+@@ -563,3 +568,29 @@ mod tests {
+         assert!((peak - lens).abs() < 1e-6 * lens);
+     }
+ }
++
++#[cfg(test)]
++mod codex_plan_probe {
++    use super::*;
++    use std::sync::{Barrier, OnceLock};
++    pub static BARRIERS: OnceLock<(Barrier, Barrier)> = OnceLock::new();
++    #[test]
++    fn same_airport_fast_path_keeps_plan_consistent_during_another_set() {
++        BARRIERS.set((Barrier::new(2), Barrier::new(2))).unwrap();
++        let c=AirportController::default();
++        let jac=vfs_world::airports::find_airport("KJAC").unwrap();
++        c.set_airport(Some(jac.clone()),None);
++        let other=c.clone();
++        let worker=std::thread::Builder::new().name("codex-cache-race".into()).spawn(move || {
++            other.set_airport(Some(jac),Some("19".into()));
++        }).unwrap();
++        let barriers=BARRIERS.get().unwrap();
++        barriers.0.wait();
++        c.set_airport(Some(vfs_world::airports::find_airport("KBOS").unwrap()),None);
++        let bos_plan=c.lock().taxiways.clone();
++        barriers.1.wait(); worker.join().unwrap();
++        let state=c.lock();
++        assert_eq!(state.airport.as_ref().unwrap().icao,"KJAC");
++        assert!(!Arc::ptr_eq(&state.taxiways,&bos_plan), "KJAC retained KBOS's empty taxiway plan");
++    }
++}

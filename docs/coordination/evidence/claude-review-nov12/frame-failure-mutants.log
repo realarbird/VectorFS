@@ -1,0 +1,59 @@
+   Compiling vfs-airport v0.2.0 (/workspace/VectorFS-review/crates/vfs-airport)
+   Compiling vfs-render v0.2.0 (/workspace/VectorFS-review/crates/vfs-render)
+warning: unused variable: `inputs`
+   --> crates/vfs-render/tests/specular.rs:131:9
+    |
+131 |     let inputs = FrameInputs {
+    |         ^^^^^^ help: if this is intentional, prefix it with an underscore: `_inputs`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `vfs-render` (test "specular") generated 1 warning (run `cargo fix --test "specular" -p vfs-render` to apply 1 suggestion)
+warning: unused variable: `inputs`
+  --> crates/vfs-airport/tests/fog.rs:65:9
+   |
+65 |     let inputs = FrameInputs {
+   |         ^^^^^^ help: if this is intentional, prefix it with an underscore: `_inputs`
+   |
+   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `inputs`
+  --> crates/vfs-airport/tests/upscaled_lights.rs:67:9
+   |
+67 |     let inputs = FrameInputs {
+   |         ^^^^^^ help: if this is intentional, prefix it with an underscore: `_inputs`
+   |
+   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `vfs-airport` (test "fog") generated 1 warning (run `cargo fix --test "fog" -p vfs-airport` to apply 1 suggestion)
+warning: `vfs-airport` (test "upscaled_lights") generated 1 warning (run `cargo fix --test "upscaled_lights" -p vfs-airport` to apply 1 suggestion)
+    Finished `test` profile [optimized] target(s) in 4.75s
+     Running tests/fog.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/fog-28244b43f3ba9b2d)
+
+running 1 test
+test haze_dims_the_lamps_on_a_night_final ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.73s
+
+     Running tests/upscaled_lights.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/upscaled_lights-fb72f1f74d5da44f)
+
+running 1 test
+test upscaled_lights_show_as_at_full_size_and_settle_as_still ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.98s
+
+     Running tests/fog.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/fog-c06126778c320faf)
+
+running 1 test
+brightness spread: 23.9 clear, 1.8 in 2 km haze
+test haze_washes_out_the_distance_and_clear_air_leaves_the_frame_alone ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.50s
+
+     Running tests/specular.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/specular-a5774b8e701c0242)
+
+running 1 test
+test a_surface_asking_for_specular_glints_towards_a_low_sun_and_mirrors_sky_away_from_it ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.92s
+

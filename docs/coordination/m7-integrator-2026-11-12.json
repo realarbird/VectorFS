@@ -1,0 +1,59 @@
+{
+  "base": "940d35b0a3d73957bb73fc5108b872919ccaea85",
+  "state": "test-only candidate; independent review required; production admission unchanged",
+  "tests": {
+    "full_vfs_sim": {
+      "passed": 125,
+      "failed": 0,
+      "ignored": 0
+    },
+    "final_ground": {
+      "passed": 39,
+      "failed": 0,
+      "ignored": 0
+    },
+    "strict_sim_all_targets_clippy": "pass",
+    "format": "pass",
+    "source_scan": "pass",
+    "note": "Full sim suite ran with the final integration implementation. The retry assertion was then strengthened to compare to_bits, and all 39 ground tests plus strict clippy/scan were rerun."
+  },
+  "legacy": {
+    "files": 12,
+    "rows": 8715,
+    "terminal_words": 252735,
+    "sorted_full_row_sha256": "821a53d70a89f3060b37c147b7a9cf08a54a5e808ed949fd1061c2a25a3a99e3",
+    "per_file_sha256": {
+      "00788a819eacdd4533bda28c0365a49bc5ac2dbe4a7f628b62cff0ad11e02f84.txt": "0db237413f2cc065a34ba37d36b7aa618b2a71985bf126c149f35d806b04fd7f",
+      "08f7c61753ac7aa2d258f6fc737a8bd7142c497fb41a46e1c6021a0f237230d7.txt": "ac7dbe31b6b8cfc826e995db95c8ac453a85c0a7f8e35380eaca2cff034806f1",
+      "1631c56378a894c42eea7541843b88e29731965ff7993e2f34349ecf9be02fe4.txt": "d08874c0cd37dbb51037649fade52dd5ce12e94d98ae7150d4f8c36339538943",
+      "2a008ccabcf519572a4614af4793ef70fbecdd2263c3eedfcd79184cdf4076ec.txt": "72ab7f6ba94a0420bd86421d25dbef1311cdc855493a73b31a95902fd66b7627",
+      "3994c300e16824b483101c8a7cdc4da996e3f8fb74a884d1f3170dfcb691cff5.txt": "97c0e9de7ec7f9d0d68f681ee2f1c7fe96d773224608efa84394362ccf4a3c4c",
+      "3bfbcceaabb903730f3a28d3404af5b4c3ac78016021cad2e64b38217e7166b7.txt": "2f2f0aa0825a3df6cec11b23884291e5c84fbbacbdc77b8638fe7dc78b519eed",
+      "510a8685ac1eeedc8ad07b0be345056daefcab238b3929ccd681fe415bd38bd2.txt": "f4c6f4b1276c852edcf70248d1da139bda6403da07baa872de7ea81f69358a4b",
+      "547cef22faaad3bdb167a9c3e2adb456ebd15ab99e8b4fe6d48fec0b9d618088.txt": "23cfb9492305fffc247913bbf946aa5cc36d62bd45544eb62463de5b5aabb9b8",
+      "9847518ecf4539170752388f5ea0291d6ea137dfc40b735e1ab74072a8d1410a.txt": "51e279a9a6fc4b9903246d7083b42eb5306ef0a3cd288c889dad8f4019b8e79c",
+      "b2b7f9f8c64fc99e27e14df144f3cfa61e0567bd0820d7dd23b16a47116588ee.txt": "a737442b4ff098fe0548e3ec4297c773dc89d0122341aa5d8f5da64cb29bf36c",
+      "b549699b7f8bcebddfba7bf6e6010fd4db90985b8ca4f9f2853134d130e6e205.txt": "4e0a154ae48e8b06078e759226a86d63181ede54e045a72f0685753edf441490",
+      "be17fd161defc516d0f990428ad4e3cd1ed2ffefadf7ddfa07842b6a01744a7e.txt": "f2f8c742fd0af7db052e310d5814fd5eccba4ff086e8cb3791642911711e79d7"
+    }
+  },
+  "sources_sha256": {
+    "crates/vfs-sim/src/ground/integrate.rs": "3010e72bb39563d1ce3b6b6a7ce7a94453908e21bdd1ec2521eb07aa2ca3cd76",
+    "crates/vfs-sim/src/ground/assembly.rs": "a9d9edd52a8c2e813a7ad2c5f03ce148dee259378070b83f911c00514266c7bd",
+    "crates/vfs-sim/src/ground/mod.rs": "8f67bf5bdd754e2b6a1ef370ad9f7821aa1db924ba8d0360619db554d8ccdd6f",
+    "docs/design/m7-contact-integrator.md": "aea0ecf88c34587182313eb0427267305867ed3d87fba94a2034c203ad3bd593"
+  },
+  "evidence_sha256": {
+    "docs/coordination/evidence/m7-integrator-nov12/clippy.log": "c0333578fee76f05d947c8fccdc0e3efbc0650f9fa1171f3c201d11d54470232",
+    "docs/coordination/evidence/m7-integrator-nov12/full-sim.log": "c5f71969e9e8c90e8de03f053d6b7ee9bbccc8063b03acdd0aaecd78463ce810",
+    "docs/coordination/evidence/m7-integrator-nov12/ground-final.log": "b17738178728ef70be0fe46f0479c383821cb24e7ba2effd2c75b7ef9dff090c",
+    "docs/coordination/evidence/m7-integrator-nov12/legacy-bits.json": "ed06bc5e799f4598042bdfeb2844d6e79198f547f9f1d691b4055f109e328eb4",
+    "docs/coordination/evidence/m7-integrator-nov12/scan.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "limitations": [
+    "pure prediction/normal/mass callback is not the live articulated aircraft predictor",
+    "offset fork/wheel mass and transport remain unbound; no unsprung mass estimate invented",
+    "geographic/material binding, linkage, v4 adapter, observations and physical/native performance gates remain",
+    "at most 7 mode passes; caster can require 2 solves per pass; each solve retains 48 sweeps and frozen work/residual limits"
+  ]
+}
