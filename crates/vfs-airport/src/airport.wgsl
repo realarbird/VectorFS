@@ -16,6 +16,9 @@ struct SurfaceIn {
     @location(0) position: vec3f,
     @location(1) paint: f32,
     @location(2) normal: vec3f,
+    // On a runway, metres past its nearer threshold (-1 elsewhere), and right of its centreline.
+    @location(3) touchdown: f32,
+    @location(4) across: f32,
 }
 
 struct SurfaceOut {
@@ -25,6 +28,8 @@ struct SurfaceOut {
     @location(2) normal: vec3f,
     @location(3) current: vec4f,
     @location(4) previous: vec4f,
+    @location(5) touchdown: f32,
+    @location(6) across: f32,
 }
 
 struct GBuffer {
@@ -42,6 +47,8 @@ fn vs_surface(v: SurfaceIn) -> SurfaceOut {
     out.local = v.position;
     out.paint = v.paint;
     out.normal = v.normal;
+    out.touchdown = v.touchdown;
+    out.across = v.across;
     out.current = out.clip;
     out.previous = view.prev_view_proj * vec4f(world, 1.0);
     return out;
@@ -56,6 +63,36 @@ const WET_ROUGHNESS: f32 = 0.2;
 
 fn hash(p: vec2f) -> f32 {
     return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453);
+}
+
+// Rubber the tyres of landing aircraft leave in a runway's touchdown zones: from about 150 m past
+// each threshold, heaviest by 300 m, gone by 1 000 m; along the main gear's tracks, about 3.8 m
+// either side of the centreline for an airliner, and fainter along the nose gear's; in streaks
+// along the runway. It darkens asphalt towards black and paint by half as much. Estimates.
+const RUBBER_DARKENING: f32 = 0.65;
+const RUBBER_TRACK_M: f32 = 3.8;
+
+// Smooth value noise on a line, 0 to 1, over about one unit of `x`.
+fn line_noise(x: f32, seed: f32) -> f32 {
+    let i = floor(x);
+    let f = x - i;
+    let u = f * f * (3.0 - 2.0 * f);
+    return mix(hash(vec2f(i, seed)), hash(vec2f(i + 1.0, seed)), u);
+}
+
+// How much rubber lies at `touchdown` metres past the nearer threshold and `across` metres from
+// the centreline, 0 to 1; none off a runway (`touchdown` < 0).
+fn rubber(touchdown: f32, across: f32) -> f32 {
+    if (touchdown < 0.0) {
+        return 0.0;
+    }
+    let zone = smoothstep(150.0, 300.0, touchdown) * (1.0 - smoothstep(650.0, 1000.0, touchdown));
+    let x = abs(across);
+    let main = exp(-pow((x - RUBBER_TRACK_M) / 1.6, 2.0));
+    let nose = 0.45 * exp(-pow(x / 1.0, 2.0));
+    // Streaks: fine across the runway, drawn out along it, and patchier along its length.
+    let streaks = 0.45 + 0.55 * line_noise(across * 3.0, 11.0) * (0.6 + 0.4 * line_noise(touchdown / 40.0, 29.0));
+    return clamp(zone * (main + nose) * streaks, 0.0, 1.0);
 }
 
 @fragment
@@ -75,8 +112,9 @@ fn fs_surface(in: SurfaceOut) -> GBuffer {
     // every value as it was).
     let wet = clamp(view.detail.y, 0.0, 1.0);
     let darkened = mix(1.0, mix(WET_ASPHALT_DARKENING, WET_PAINT_DARKENING, painted), wet);
+    let rubbed = 1.0 - RUBBER_DARKENING * mix(1.0, 0.5, painted) * rubber(in.touchdown, in.across);
     var out: GBuffer;
-    out.albedo = vec4f(mix(asphalt, paint, painted) * darkened, 1.0);
+    out.albedo = vec4f(mix(asphalt, paint, painted) * darkened * rubbed, 1.0);
     out.normal = vec4f(normalize(in.normal), mix(mix(0.85, 0.6, painted), WET_ROUGHNESS, wet));
     out.motion = in.current.xy / in.current.w - in.previous.xy / in.previous.w;
     out.emissive = vec4f(0.0, 0.0, 0.0, wet);

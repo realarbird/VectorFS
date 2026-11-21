@@ -234,3 +234,42 @@ fn taxiways_are_asphalt_beside_their_paint() {
     assert!(r > 8.0, "nothing under the eye: {pixel:?}");
     assert!((r - b).abs() < 0.25 * r && (r - g).abs() < 0.2 * r, "not grey asphalt: {pixel:?}");
 }
+
+/// Rubber darkens a runway's touchdown zones along the main gear's tracks, not the asphalt
+/// beside them, and is gone by the middle of the runway.
+#[test]
+fn touchdown_zones_carry_rubber_along_the_gear_tracks() {
+    let airport = find_airport("KJAC").unwrap();
+    let r = airport.runways.iter().find(|r| r.id == "19").unwrap().clone();
+    let [north, east] = vfs_world::airports::metres_per_radian(r.lat);
+    let (dn, de) = ((r.end_lat - r.lat) * north, (r.end_lon - r.lon) * east);
+    let l = dn.hypot(de);
+    let (dn, de) = (dn / l, de / l);
+    // `along` from the threshold, `across` to the side, in radians of latitude and longitude.
+    let at = |along: f64, across: f64| {
+        (r.lat + (dn * along - de * across) / north, r.lon + (de * along + dn * across) / east)
+    };
+    // The median grey of the asphalt (leaving out paint) at a few places along.
+    let median = |along: f64, across: f64| -> Option<f64> {
+        let mut greys: Vec<f64> = Vec::new();
+        for step in 0..7 {
+            let (lat, lon) = at(along + 9.0 * f64::from(step), across);
+            let pixel = straight_down(lat, lon)?;
+            let grey = pixel.map(f64::from).iter().sum::<f64>() / 3.0;
+            if grey < 110.0 {
+                greys.push(grey);
+            }
+        }
+        greys.sort_by(f64::total_cmp);
+        greys.get(greys.len() / 2).copied()
+    };
+    let Some(track) = median(380.0, 3.8) else { return };
+    let beside = median(380.0, 13.0).unwrap();
+    let midfield = median(r.length / 2.0 - 30.0, 3.8).unwrap();
+    eprintln!("rubber: track {track:.1}, beside it {beside:.1}, the track at midfield {midfield:.1}");
+    assert!(track < 0.85 * beside, "the touchdown zone's track {track:.1} against {beside:.1} beside it");
+    assert!(
+        (midfield - beside).abs() < 0.08 * beside,
+        "rubber at midfield: {midfield:.1} against {beside:.1}"
+    );
+}

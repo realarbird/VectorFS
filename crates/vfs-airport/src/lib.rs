@@ -479,7 +479,9 @@ fn pipelines(
             buffers: &[Some(wgpu::VertexBufferLayout {
                 array_stride: size_of::<geometry::Vertex>() as u64,
                 step_mode: wgpu::VertexStepMode::Vertex,
-                attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32, 2 => Float32x3],
+                attributes: &wgpu::vertex_attr_array![
+                    0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32, 4 => Float32
+                ],
             })],
         },
         fragment: Some(wgpu::FragmentState {

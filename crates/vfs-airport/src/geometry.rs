@@ -109,7 +109,11 @@ pub struct Vertex {
     pub paint: f32,
     /// Up, ECEF axes.
     pub normal: [f32; 3],
-    pub _pad: f32,
+    /// On a runway, metres past its nearer threshold, for the rubber its touchdown zones gather;
+    /// -1 elsewhere.
+    pub touchdown: f32,
+    /// On a runway, metres right of its centreline.
+    pub across: f32,
 }
 
 /// What a vertex is: bare asphalt, or white runway or yellow taxiway paint.
@@ -422,13 +426,25 @@ impl Geometry {
         geometry
     }
 
-    fn vertex(&mut self, (ecef, up): (DVec3, DVec3), paint: Paint) -> u32 {
+    fn vertex(&mut self, at: (DVec3, DVec3), paint: Paint) -> u32 {
+        self.vertex_at(at, paint, -1.0, 0.0)
+    }
+
+    /// A vertex on `frame`'s runway, `along` from its start and `across` right of its
+    /// centreline, `lift` over the surface, knowing where on the runway it is.
+    fn runway_vertex(&mut self, frame: &Frame, along: f64, across: f64, lift: f64, paint: Paint) -> u32 {
+        let touchdown = along.min(frame.runway.length - along).max(0.0);
+        self.vertex_at(frame.place(along, across, lift), paint, touchdown as f32, across as f32)
+    }
+
+    fn vertex_at(&mut self, (ecef, up): (DVec3, DVec3), paint: Paint, touchdown: f32, across: f32) -> u32 {
         let index = self.vertices.len() as u32;
         self.vertices.push(Vertex {
             position: (ecef - self.anchor).as_vec3().to_array(),
             paint: paint.value(),
             normal: up.as_vec3().to_array(),
-            _pad: 0.0,
+            touchdown,
+            across,
         });
         index
     }
@@ -443,7 +459,7 @@ impl Geometry {
             let along = runway.length * f64::from(s) / f64::from(rows);
             for k in 0..=SURFACE_COLUMNS {
                 let across = half * (2.0 * f64::from(k) / f64::from(SURFACE_COLUMNS) - 1.0);
-                self.vertex(frame.place(along, across, ASPHALT_LIFT), Paint::None);
+                self.runway_vertex(frame, along, across, ASPHALT_LIFT, Paint::None);
             }
             if s > 0 {
                 for k in 0..SURFACE_COLUMNS {
@@ -461,8 +477,8 @@ impl Geometry {
         let base = self.vertices.len() as u32;
         for i in 0..=pieces {
             let along = a0 + (a1 - a0) * f64::from(i) / f64::from(pieces);
-            self.vertex(frame.place(along, c0, PAINT_LIFT), Paint::White);
-            self.vertex(frame.place(along, c1, PAINT_LIFT), Paint::White);
+            self.runway_vertex(frame, along, c0, PAINT_LIFT, Paint::White);
+            self.runway_vertex(frame, along, c1, PAINT_LIFT, Paint::White);
             if i < pieces {
                 let a = base + i * 2;
                 self.indices.extend([a, a + 1, a + 2, a + 1, a + 3, a + 2]);
