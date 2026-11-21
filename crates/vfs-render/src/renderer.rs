@@ -80,6 +80,8 @@ pub struct Renderer {
     tonemap_layout: wgpu::BindGroupLayout,
     tonemap_group: wgpu::BindGroup,
     passes: Vec<Box<dyn GeometryPass>>,
+    /// The serial of each pass's lamps' light going up, as the clouds last took it.
+    uplight_serials: Vec<Option<u64>>,
     shadow: AircraftShadow,
     shadow_focus: Option<ShadowFocus>,
     cascades: CascadeShadow,
@@ -246,6 +248,7 @@ impl Renderer {
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                     count: None,
                 },
+                texture_entry(11, fragment),
             ],
         });
         let shadow = AircraftShadow::new(gpu, &view_layout);
@@ -345,6 +348,7 @@ impl Renderer {
             tonemap_layout,
             tonemap_group,
             passes: Vec::new(),
+            uplight_serials: Vec::new(),
             shadow,
             shadow_focus: None,
             cascades,
@@ -861,8 +865,25 @@ impl Renderer {
         let frame = if self.temporal.enabled { self.frame } else { 0 };
         let camera = OcclusionView { forward: inputs.forward, up: inputs.up, fov_y: inputs.fov_y, frame };
         self.occlusion.run(gpu, &mut encoder, &self.targets, &camera, timer);
-        // The clouds move on and draw the shadow the resolve dims the sun by.
-        self.clouds.prepare(gpu, &self.cloud_shadow, inputs.eye_ecef, -down, geodetic.altitude, inputs.dt);
+        // The clouds move on and draw the shadow the resolve dims the sun by, and take the lamps'
+        // light going up where any pass's has changed.
+        let serials: Vec<Option<u64>> =
+            self.passes.iter().map(|p| p.uplight().map(|(serial, _)| serial)).collect();
+        if serials != self.uplight_serials {
+            let all: Vec<crate::Uplight> =
+                self.passes.iter().filter_map(|p| p.uplight()).flat_map(|(_, set)| set.to_vec()).collect();
+            self.clouds.set_uplight(all.into());
+            self.uplight_serials = serials;
+        }
+        self.clouds.prepare(
+            gpu,
+            &self.cloud_shadow,
+            inputs.eye_ecef,
+            -down,
+            geodetic.altitude,
+            inputs.sun.as_dvec3(),
+            inputs.dt,
+        );
         self.clouds.shadow(&mut encoder, &self.cloud_shadow, timer);
         draw_fullscreen(
             &mut encoder,
@@ -1097,6 +1118,7 @@ fn lighting_targets_group(
             clouds.uniform.as_entire_binding(),
             wgpu::BindingResource::TextureView(&clouds.view),
             wgpu::BindingResource::Sampler(&clouds.sampler),
+            wgpu::BindingResource::TextureView(&clouds.glow_view),
         ],
     )
 }

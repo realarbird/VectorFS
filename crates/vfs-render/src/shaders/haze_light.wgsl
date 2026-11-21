@@ -2,7 +2,7 @@
 // resolve (lighting.wgsl) and the cloud composite (clouds.wgsl), so the haze in front of a cloud
 // is the haze in front of the sky. Prepended after atmosphere.wgsl, view.wgsl, fog.wgsl and
 // cloud_shadow.wgsl; the shader declares transmittance_lut, lut_sampler, sky_irradiance,
-// cloud_shadow, cloud_shadow_map and cloud_shadow_sampler.
+// cloud_shadow, cloud_shadow_map, cloud_shadow_sampler and cloud_glow_map.
 
 fn transmittance(r: f32, mu: f32) -> vec3f {
     return textureSampleLevel(transmittance_lut, lut_sampler, transmittance_uv(max(r, BOTTOM + 1e-4), mu), 0.0).rgb;
@@ -39,10 +39,29 @@ fn cloud_light(world: vec3f) -> f32 {
     return mix(mix(through, 1.0, inside), 1.0, smoothstep(0.9, 1.0, edge));
 }
 
+/// The light the lamps below send up onto the cloud layer's base over `world` (eye-relative
+/// ECEF), frame units of irradiance: the glow map's, averaged over the spread the base's height
+/// gives it. None off the map, with no layer, or with no lamp lit.
+fn cloud_glow(world: vec3f) -> vec3f {
+    let reach = cloud_shadow.glow.z;
+    if (reach <= 0.0) {
+        return vec3f(0.0);
+    }
+    let east = dot(world, cloud_shadow.east.xyz) + cloud_shadow.glow.x;
+    let north = dot(world, cloud_shadow.north.xyz) + cloud_shadow.glow.y;
+    let uv = vec2f(east, -north) / (2.0 * reach) + 0.5;
+    if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0))) {
+        return vec3f(0.0);
+    }
+    return textureSampleLevel(cloud_glow_map, cloud_shadow_sampler, uv, cloud_shadow.glow.w).rgb * GLOW_UNIT;
+}
+
 /// The sky's light on a surface at `world` (eye-relative ECEF) under the cloud layer: `clear`,
 /// the cloudless sky's, giving way by the layer's coverage to the light the layer scatters down:
 /// `CLOUD_DIFFUSE` of what falls on its top, the sun through the atmosphere above it and the
-/// clear sky's light, near white rather than the sky's blue. Above the layer the sky is clear.
+/// clear sky's light, near white rather than the sky's blue. At night over a town the layer's
+/// base gives back what it doesn't let through of the lamps' light from below (cloud_glow), which
+/// lights the ground and the haze round about too. Above the layer the sky is clear.
 fn sky_light(clear: vec3f, world: vec3f) -> vec3f {
     let coverage = cloud_shadow.layer.w;
     if (cloud_shadow.layer.z <= 0.0 || coverage <= 0.0) {
@@ -54,7 +73,8 @@ fn sky_light(clear: vec3f, world: vec3f) -> vec3f {
     let mu = normalize(view.sun_local.xyz).z;
     let top = BOTTOM + max(cloud_shadow.layer.y, 0.0) / 1000.0;
     let on_top = transmittance(top, mu) * max(mu, 0.0) * view.sun_ecef.w;
-    return mix(clear, (on_top + clear) * CLOUD_DIFFUSE, coverage * below);
+    let glow = cloud_glow(world) * (1.0 - CLOUD_DIFFUSE);
+    return mix(clear, (on_top + clear) * CLOUD_DIFFUSE, coverage * below) + glow * coverage * below;
 }
 
 // The low-visibility haze's single-scattering albedo: water droplets absorb almost nothing.

@@ -13,7 +13,10 @@
 //! makes the two pipelines: the light, in the lamp light pass
 //! ([`crate::GeometryPass::draw_lamp_light`]), and the fixtures, in the transparent pass.
 
+use std::sync::OnceLock;
+
 use bytemuck::{Pod, Zeroable};
+use glam::{DVec3, Vec3};
 
 use crate::frame::{NITS_PER_UNIT, lamp_light_target, transparent_depth_state, transparent_target};
 use crate::hot::Shader;
@@ -80,6 +83,45 @@ impl PoolLamp {
             lens,
         }
     }
+}
+
+impl PoolLamp {
+    /// The light this lamp sends up, its foot at `origin` plus its own `foot`: see [`Uplight`].
+    pub fn uplight(&self, origin: DVec3) -> Uplight {
+        static PER_CANDELA: OnceLock<f64> = OnceLock::new();
+        let per_candela = *PER_CANDELA.get_or_init(uplight_per_candela);
+        let lumens = f64::from(self.intensity) * f64::from(NITS_PER_UNIT) * per_candela;
+        Uplight {
+            ecef: origin + Vec3::from_array(self.foot).as_dvec3(),
+            lumens: self.colour.map(|c| (f64::from(c) * lumens) as f32),
+            on_below: self.on_below,
+        }
+    }
+}
+
+/// The light a lamp sends up, which lights a cloud layer's base at night and, off it, the ground
+/// round about: what its fixture sends above the horizontal, and `GROUND_REFLECTANCE` of what it
+/// sends below, given back by the ground, as if all of it went up from its foot. For a street
+/// fixture about 15% of its lumens: 3% straight up and 12% off the ground.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Uplight {
+    /// The lamp's foot, metres in ECEF.
+    pub ecef: DVec3,
+    /// The flux going up in each channel, lumens.
+    pub lumens: [f32; 3],
+    /// The sine of the sun's elevation below which the lamp is lit.
+    pub on_below: f32,
+}
+
+/// The lumens a [`lamp_spread`] fixture sends up per candela of its peak: `2π ∫ I(c) dc` over the
+/// directions above its horizontal, and `GROUND_REFLECTANCE` of that over those below.
+fn uplight_per_candela() -> f64 {
+    const STEPS: u32 = 512;
+    let integral = |from: f64, to: f64| {
+        let step = (to - from) / f64::from(STEPS);
+        (0..STEPS).map(|i| lamp_spread(from + (f64::from(i) + 0.5) * step)).sum::<f64>() * step
+    };
+    std::f64::consts::TAU * (integral(-1.0, 0.0) + GROUND_REFLECTANCE * integral(0.0, 1.0))
 }
 
 fn smoothstep(edge0: f64, edge1: f64, x: f64) -> f64 {
@@ -202,6 +244,20 @@ mod tests {
         let lux = i * lamp_spread(1.0) / 64.0;
         let nits = GROUND_REFLECTANCE / std::f64::consts::PI * lux;
         assert!((5.0..20.0).contains(&lux) && (0.2..0.8).contains(&nits), "{lux:.1} lux, {nits:.2} nits");
+    }
+
+    /// A lamp sends up about 15% of its lumens, 3% from the fixture and 12% off the ground, from
+    /// its foot, in its own colour.
+    #[test]
+    fn a_lamp_sends_up_a_seventh_of_its_light() {
+        let lumens = 12_000.0;
+        let lamp = PoolLamp::new([1.0, 2.0, 3.0], 9.0, [1.0, 0.6, 0.2], lumens, -3.0, 0.5);
+        let up = lamp.uplight(DVec3::new(6.0e6, 0.0, 0.0));
+        assert_eq!(up.ecef, DVec3::new(6.0e6 + 1.0, 2.0, 3.0));
+        let share = f64::from(up.lumens[0]) / lumens;
+        assert!((0.13..0.17).contains(&share), "{share:.3} of the light goes up");
+        assert!((up.lumens[2] / up.lumens[0] - 0.2).abs() < 1e-6);
+        assert_eq!(up.on_below, lamp.on_below);
     }
 
     /// Shader hot reload looks for the shader where it was embedded from.

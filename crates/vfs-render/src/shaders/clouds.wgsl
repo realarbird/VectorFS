@@ -33,6 +33,9 @@ struct Clouds {
 // The composite's alone: what the haze's light (haze_light.wgsl) needs of the shadow map.
 @group(0) @binding(11) var cloud_shadow_map: texture_2d<f32>;
 @group(0) @binding(12) var cloud_shadow_sampler: sampler;
+// The light the lamps below send up onto the base (haze_light.wgsl's cloud_glow): the march's and
+// the composite's.
+@group(0) @binding(13) var cloud_glow_map: texture_2d<f32>;
 
 const EARTH_RADIUS: f32 = 6371000.0;
 const SHAPE_SCALE: f32 = 5200.0;
@@ -238,8 +241,11 @@ fn fs_march(in: Varyings) -> @location(0) vec4f {
         let powder = 1.0 - exp(-d * 9.0);
         let absorbed = exp(-d * stride * 0.014);
         let fraction = clamp((altitude - base) / (top - base), 0.0, 1.0);
+        // At night over a town the lamps' light from below: at the base what the layer gives back
+        // of it, 1 - CLOUD_DIFFUSE, and higher up what it lets through.
+        let glow = cloud_glow(p) / 3.14159265 * mix(1.0 - CLOUD_DIFFUSE, CLOUD_DIFFUSE, fraction);
         let energy = sunlight(altitude, dot(sun, up)) * direct * scatter * 7.5 * mix(0.55, 1.0, powder)
-            + mix(low, sky, fraction);
+            + mix(low, sky, fraction) + glow;
         light += transmittance * (1.0 - absorbed) * energy;
         transmittance *= absorbed;
     }

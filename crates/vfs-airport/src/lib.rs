@@ -15,7 +15,7 @@ use glam::DVec3;
 use vfs_core::types::TerrainSampler;
 use vfs_render::{
     FOG_WGSL, FORWARD_WGSL, FrameView, GeometryPass, Gpu, Hot, LAMP_POOLS_WGSL, PoolLamp, Reloads, Shader,
-    Source, VIEW_WGSL, depth_state, gbuffer_targets, lamp_pipelines, lamp_pool_constants,
+    Source, Uplight, VIEW_WGSL, depth_state, gbuffer_targets, lamp_pipelines, lamp_pool_constants,
     transparent_depth_state, transparent_target,
 };
 use vfs_world::airports::Airport;
@@ -219,6 +219,8 @@ struct Mesh {
     instances: wgpu::Buffer,
     /// The apron floodlight masts, one instance each, and how many.
     floods: Option<(wgpu::Buffer, u32)>,
+    /// The light they send up, onto a cloud layer's base.
+    uplight: Arc<[Uplight]>,
     /// The ellipsoid's normal at the anchor.
     up: glam::Vec3,
 }
@@ -233,6 +235,8 @@ pub struct AirportPass {
     scratch: Vec<LightInstance>,
     /// Seconds of frames drawn, for the approach lights' flash.
     clock: f64,
+    /// Counts the meshes built, for the floodlights' light going up.
+    built: u64,
 }
 
 impl AirportPass {
@@ -286,6 +290,7 @@ impl AirportPass {
             pipelines,
             scratch: Vec::new(),
             clock: 0.0,
+            built: 0,
         }
     }
 
@@ -332,6 +337,7 @@ impl AirportPass {
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        let floods = flood_lamps(built.anchor, &built.floods);
         self.mesh = Some(Mesh {
             anchor: built.anchor,
             vertices: buffer(
@@ -347,9 +353,11 @@ impl AirportPass {
             index_count: built.indices.len() as u32,
             lights: built.lights,
             instances,
-            floods: flood_buffer(gpu, built.anchor, &built.floods),
+            floods: flood_buffer(gpu, &floods),
+            uplight: floods.iter().map(|lamp| lamp.uplight(built.anchor)).collect(),
             up: zenith(built.anchor),
         });
+        self.built += 1;
     }
 }
 
@@ -432,6 +440,10 @@ impl GeometryPass for AirportPass {
         pass.draw_indexed(0..mesh.index_count, 0, 0..1);
     }
 
+    fn uplight(&self) -> Option<(u64, Arc<[Uplight]>)> {
+        self.mesh.as_ref().map(|mesh| (self.built, Arc::clone(&mesh.uplight)))
+    }
+
     fn draw_lamp_light(&self, pass: &mut wgpu::RenderPass<'_>) {
         // The floodlights' light on the aprons and whatever stands on them.
         let Some(mesh) = &self.mesh else { return };
@@ -479,11 +491,9 @@ fn zenith(point: DVec3) -> glam::Vec3 {
 }
 
 /// The floodlight masts as an instance buffer, their feet relative to `anchor`; none without.
-fn flood_buffer(gpu: &Gpu, anchor: DVec3, masts: &[FloodMast]) -> Option<(wgpu::Buffer, u32)> {
-    if masts.is_empty() {
-        return None;
-    }
-    let lamps: Vec<PoolLamp> = masts
+/// The floodlights on `masts`, their feet relative to `anchor`.
+fn flood_lamps(anchor: DVec3, masts: &[FloodMast]) -> Vec<PoolLamp> {
+    masts
         .iter()
         .map(|m| {
             PoolLamp::new(
@@ -495,14 +505,20 @@ fn flood_buffer(gpu: &Gpu, anchor: DVec3, masts: &[FloodMast]) -> Option<(wgpu::
                 FLOOD_LENS_M,
             )
         })
-        .collect();
+        .collect()
+}
+
+fn flood_buffer(gpu: &Gpu, lamps: &[PoolLamp]) -> Option<(wgpu::Buffer, u32)> {
+    if lamps.is_empty() {
+        return None;
+    }
     let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("airport floodlights"),
-        size: std::mem::size_of_val(lamps.as_slice()) as u64,
+        size: std::mem::size_of_val(lamps) as u64,
         usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
-    gpu.queue.write_buffer(&buffer, 0, bytemuck::cast_slice(&lamps));
+    gpu.queue.write_buffer(&buffer, 0, bytemuck::cast_slice(lamps));
     Some((buffer, lamps.len() as u32))
 }
 

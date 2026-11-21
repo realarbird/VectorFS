@@ -4,7 +4,7 @@ use glam::{DVec3, Vec4};
 use std::{collections::BTreeMap, num::NonZeroU64, sync::Arc};
 use vfs_render::{
     FOG_WGSL, FrameView, GeometryPass, Gpu, Hot, LAMP_POOLS_WGSL, Reloads, SHADOW_FORMAT, Shader,
-    ShadowTarget, VIEW_WGSL, depth_state, gbuffer_targets, lamp_pipelines, lamp_pool_constants,
+    ShadowTarget, Uplight, VIEW_WGSL, depth_state, gbuffer_targets, lamp_pipelines, lamp_pool_constants,
 };
 use vfs_world::{tiles::TileKey, vector::VectorTile};
 const SHADER: Shader = vfs_render::shader!("scenery.wgsl");
@@ -72,6 +72,10 @@ struct Resident {
     water_first: u32,
     /// The tile's streetlamps, one instance each.
     lamps: Option<(wgpu::Buffer, u32)>,
+    /// The light they send up, onto a cloud layer's base.
+    uplight: Arc<[Uplight]>,
+    /// Which upload of a mesh this is, so a tile meshed again is told from the one before.
+    upload: u64,
     /// The ellipsoid's normal at the tile's centre, the way its streetlamps stand.
     zenith: glam::Vec3,
     centre: DVec3,
@@ -102,6 +106,12 @@ pub struct Buildings {
     evictions: u64,
     serial: u64,
     error: Option<String>,
+    /// Meshes uploaded so far.
+    uploads: u64,
+    /// Every resident tile's streetlamps' light going up, with its serial, and the tiles and
+    /// uploads it was gathered from.
+    uplight: (u64, Arc<[Uplight]>),
+    uplight_from: Vec<(TileKey, u64)>,
 }
 impl Buildings {
     pub fn new(gpu: &Gpu, view_layout: &wgpu::BindGroupLayout, link: Arc<SceneryLink>) -> Self {
@@ -241,6 +251,9 @@ impl Buildings {
             evictions: 0,
             serial: 0,
             error: None,
+            uploads: 0,
+            uplight: (0, Arc::from([])),
+            uplight_from: Vec::new(),
         }
     }
     #[cfg(test)]
@@ -281,6 +294,9 @@ fn planes(view: &FrameView) -> [Vec4; 4] {
 impl GeometryPass for Buildings {
     fn reload(&mut self, gpu: &Gpu, reloads: &mut Reloads) {
         self.pipelines.refresh(gpu, reloads);
+    }
+    fn uplight(&self) -> Option<(u64, Arc<[Uplight]>)> {
+        Some((self.uplight.0, Arc::clone(&self.uplight.1)))
     }
     fn prepare(&mut self, gpu: &Gpu, view: &FrameView) {
         let (serial, wanted, focus, exclusion_serial) = self.link.snapshot(view.eye_ecef);
@@ -354,6 +370,7 @@ impl GeometryPass for Buildings {
                                 };
                                 Some((index, format))
                             };
+                            self.uploads += 1;
                             self.resident.insert(
                                 key,
                                 Resident {
@@ -363,6 +380,12 @@ impl GeometryPass for Buildings {
                                     count: mesh.element_count() as u32,
                                     water_first: mesh.water_first as u32,
                                     lamps: lamp_buffer(gpu, &mesh.lamps),
+                                    uplight: mesh
+                                        .lamps
+                                        .iter()
+                                        .map(|lamp| lamp.uplight(mesh.centre))
+                                        .collect(),
+                                    upload: self.uploads,
                                     zenith: zenith(mesh.centre),
                                     centre: mesh.centre,
                                     bounds: mesh.bounds,
@@ -435,6 +458,13 @@ impl GeometryPass for Buildings {
         }
         if !uniforms.is_empty() {
             gpu.queue.write_buffer(&self.draw_buffer, 0, &uniforms);
+        }
+        // The streetlamps' light going up, gathered again whenever the resident tiles change.
+        let from: Vec<(TileKey, u64)> = self.resident.iter().map(|(&k, r)| (k, r.upload)).collect();
+        if from != self.uplight_from {
+            let all: Vec<Uplight> = self.resident.values().flat_map(|r| r.uplight.iter().copied()).collect();
+            self.uplight = (self.uplight.0 + 1, all.into());
+            self.uplight_from = from;
         }
         self.link.gpu_status(|s| {
             s.gpu_tiles = self.resident.len();

@@ -5,6 +5,7 @@ mod capture;
 mod cloud_noise;
 mod clouds;
 mod frame;
+mod glow;
 mod gpu;
 mod ground;
 mod hot;
@@ -33,7 +34,7 @@ pub use gpu::{Gpu, NoAdapter, Presenter, smoke_test};
 pub use ground::ReferenceGround;
 pub use hot::{Hot, Reloads, Shader, Source, embedded};
 pub use lamp_pools::{
-    GROUND_REFLECTANCE, LAMP_POOLS_WGSL, POOL_REACH, PoolLamp, lamp_pipelines, lamp_pool_constants,
+    GROUND_REFLECTANCE, LAMP_POOLS_WGSL, POOL_REACH, PoolLamp, Uplight, lamp_pipelines, lamp_pool_constants,
     lamp_spread, peak_candela,
 };
 pub use lamps::{Lamp, MAX_LAMPS, SPRITE_PROFILE};

@@ -1266,6 +1266,61 @@ fn on_tile(key: TileKey, x: f64, y: f64) -> DVec3 {
     DVec3::from(to_ecef(lat, lon, 0.0))
 }
 
+/// The pass gives the renderer its resident tiles' streetlamps' light going up, at their feet, and
+/// a new set with a new serial when a tile leaves.
+#[test]
+fn the_pass_sends_up_its_resident_streetlamps_light() {
+    use vfs_render::{Capture, FrameView, GeometryPass};
+    let Some(capture) = Capture::for_test(64, 64) else {
+        return;
+    };
+    let s = surface(100.0);
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    road(&mut t, "minor", &[(-100, 2048), (4196, 2048)], None);
+    houses(&mut t, 1000, 1920, 2100);
+    let expected = build_buildings(&t, &s).unwrap();
+    assert!(expected.lamps.len() >= 6);
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    let mut capture = capture;
+    let layout = capture.renderer_mut().view_layout().clone();
+    let mut pass = Buildings::new(capture.gpu(), &layout, Arc::clone(&link));
+    let view = FrameView {
+        eye_ecef: crate::mesh::tile_centre(key()),
+        view_proj: glam::Mat4::IDENTITY,
+        sun_ecef: glam::Vec3::Z,
+        frame: 0,
+        viewport: (64, 64),
+        output: (64, 64),
+        fov_y: 1.0,
+        cascades: None,
+        dt: 1.0 / 60.0,
+    };
+    let (empty, none) = pass.uplight().unwrap();
+    assert!(none.is_empty());
+    link.want([Arc::new(t)]).unwrap();
+    let start = Instant::now();
+    while pass.resident_keys() != vec![key()] {
+        pass.prepare(capture.gpu(), &view);
+        assert!(start.elapsed() < Duration::from_secs(15), "{:?}", link.status());
+        std::thread::yield_now();
+    }
+    let (serial, lamps) = pass.uplight().unwrap();
+    assert_ne!(serial, empty);
+    assert_eq!(lamps.len(), expected.lamps.len());
+    for (up, foot) in lamps.iter().zip(lamp_feet(&expected)) {
+        assert!(up.ecef.distance(foot) < 0.01, "{} m from its foot", up.ecef.distance(foot));
+        assert!(up.lumens[0] > 1000.0, "{:?}", up.lumens);
+    }
+    // Unchanged, the same set.
+    pass.prepare(capture.gpu(), &view);
+    assert_eq!(pass.uplight().unwrap().0, serial);
+    link.want([]).unwrap();
+    pass.prepare(capture.gpu(), &view);
+    let (gone, after) = pass.uplight().unwrap();
+    assert!(gone != serial && after.is_empty());
+    link.shutdown();
+}
+
 #[test]
 fn streetlamps_line_built_up_streets_and_leave_rural_roads_dark() {
     let s = surface(100.0);

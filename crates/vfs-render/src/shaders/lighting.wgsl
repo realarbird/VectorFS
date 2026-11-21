@@ -36,6 +36,7 @@ struct Lamps {
 @group(1) @binding(8) var<uniform> cloud_shadow: CloudShadow;
 @group(1) @binding(9) var cloud_shadow_map: texture_2d<f32>;
 @group(1) @binding(10) var cloud_shadow_sampler: sampler;
+@group(1) @binding(11) var cloud_glow_map: texture_2d<f32>;
 
 /// The sun subtends 0.53 degrees.
 const SUN_COS_RADIUS: f32 = 0.99998918;

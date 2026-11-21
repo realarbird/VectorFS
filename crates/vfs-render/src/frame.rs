@@ -233,6 +233,13 @@ pub trait GeometryPass {
     /// group 2 the G-buffer's albedo, normal and depth ([`lamp_light_layout`]), which the light
     /// reads to find and light each pixel's surface. Passes without lamps leave the default.
     fn draw_lamp_light(&self, _pass: &mut wgpu::RenderPass<'_>) {}
+    /// The light the pass's lamps send up ([`crate::Uplight`]), which lights a cloud layer's base
+    /// at night and, off it, the ground round about: the set, with a serial that changes whenever
+    /// the set does. The renderer asks every frame and takes a new set only when the serial is new.
+    /// Passes without lamps leave the default.
+    fn uplight(&self) -> Option<(u64, std::sync::Arc<[crate::Uplight]>)> {
+        None
+    }
     /// Refreshes every [`crate::Hot`] pipeline the pass has, for shader hot reload. Passes without
     /// any leave the default.
     fn reload(&mut self, _gpu: &Gpu, _reloads: &mut Reloads) {}
