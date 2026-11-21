@@ -9,7 +9,9 @@ use vfs_core::types::TerrainSampler;
 use vfs_world::airports::{Airport, metres_per_radian};
 use vfs_world::pavement::PavementLayout;
 
-use super::{Geometry, Light, LightKind, PAINT_LIFT, PAINT_SPACING, Paint, on_surface, strips};
+use super::{
+    Geometry, Light, LightKind, PAINT_LIFT, PAINT_SPACING, Paint, TAXIWAY_ASPHALT_LIFT, on_surface, strips,
+};
 
 /// FAA taxiway centreline marking: a continuous 6 in (15 cm) yellow line (AC 150/5340-1).
 const CENTRELINE_WIDTH: f64 = 0.15;
@@ -48,6 +50,10 @@ pub const BLUE: [f32; 3] = [0.1, 0.3, 1.0];
 /// line the aprons' landside edges.
 pub const MAST_SPACING: f64 = 100.0;
 pub const MAST_HEIGHT: f64 = 25.0;
+/// Taxiway and apron asphalt is laid in triangles no longer than this on a side, so it follows
+/// the ground, and each taxiway bend is a round joint in this many pieces.
+const PAVEMENT_EDGE: f64 = 12.0;
+const JOINT_PIECES: u32 = 12;
 /// A mast stands this far off the apron's edge, or, where a building stands there, this far in.
 const MAST_SETBACK: f64 = 3.0;
 const MAST_RUNWAY_CLEARANCE: f64 = 250.0;
@@ -210,6 +216,70 @@ fn edge_candidates(segments: &[Segment], side: f64, offset: f64) -> Vec<Point> {
     out
 }
 
+/// `t` split along its longest side until none is longer than [`PAVEMENT_EDGE`], into `out`.
+fn subdivide(t: [Point; 3], out: &mut Vec<[Point; 3]>, depth: u32) {
+    let (i, longest) = (0..3)
+        .map(|i| (i, length(sub(t[(i + 1) % 3], t[i]))))
+        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .unwrap_or((0, 0.0));
+    if longest <= PAVEMENT_EDGE || depth >= 20 {
+        out.push(t);
+        return;
+    }
+    let (a, b, c) = (t[i], t[(i + 1) % 3], t[(i + 2) % 3]);
+    let m = along(a, sub(b, a), 0.5);
+    subdivide([a, m, c], out, depth + 1);
+    subdivide([m, b, c], out, depth + 1);
+}
+
+/// The asphalt of a taxiway through `points`, `width` across: a strip along each segment and a
+/// round joint at each point, in the local plane.
+fn taxiway_pavement(points: &[Point], width: f64, out: &mut Vec<[Point; 3]>) {
+    let half = width / 2.0;
+    for w in points.windows(2) {
+        let (p, q) = (w[0], w[1]);
+        let d = sub(q, p);
+        let l = length(d);
+        if l <= 0.0 {
+            continue;
+        }
+        let n = left(d.map(|v| v / l)).map(|v| v * half);
+        let (pl, pr, ql, qr) = (along(p, n, 1.0), along(p, n, -1.0), along(q, n, 1.0), along(q, n, -1.0));
+        subdivide([pl, pr, qr], out, 0);
+        subdivide([pl, qr, ql], out, 0);
+    }
+    for &p in points {
+        for i in 0..JOINT_PIECES {
+            let angle = |k: u32| std::f64::consts::TAU * f64::from(k) / f64::from(JOINT_PIECES);
+            let at = |k: u32| along(p, [angle(k).cos(), angle(k).sin()], half);
+            subdivide([p, at(i), at(i + 1)], out, 0);
+        }
+    }
+}
+
+/// The asphalt of an apron with `rings` (the outer ring, then holes, each closed by repeating its
+/// first point), triangulated, in the local plane; none where it doesn't triangulate.
+fn apron_pavement(rings: &[Vec<Point>], out: &mut Vec<[Point; 3]>) {
+    let mut flat: Vec<f64> = Vec::new();
+    let mut holes = Vec::new();
+    let mut points: Vec<Point> = Vec::new();
+    for (i, ring) in rings.iter().enumerate() {
+        let open =
+            if ring.len() > 1 && ring.first() == ring.last() { &ring[..ring.len() - 1] } else { &ring[..] };
+        if i > 0 {
+            holes.push(points.len());
+        }
+        for p in open {
+            flat.extend(p);
+            points.push(*p);
+        }
+    }
+    let Ok(triangles) = earcutr::earcut(&flat, &holes, 2) else { return };
+    for t in triangles.as_chunks::<3>().0 {
+        subdivide(t.map(|i| points[i]), out, 0);
+    }
+}
+
 /// The building kit's structures at `airport`, each a quad in the local plane, `margin` wider all
 /// round; none at an airport without a kit.
 fn structures(airport: &Airport, local: &Local, margin: f64) -> Vec<[Point; 4]> {
@@ -272,6 +342,8 @@ pub struct TaxiwayPlan {
     masts: Vec<(f64, f64)>,
     /// Each floodlight on a building's face, the ground under it, as `lights`.
     facades: Vec<(f64, f64)>,
+    /// The taxiways' and aprons' asphalt, each triangle's corners as `lights`.
+    pavement: Vec<[(f64, f64); 3]>,
 }
 
 impl TaxiwayPlan {
@@ -283,6 +355,7 @@ impl TaxiwayPlan {
             && self.guides.is_empty()
             && self.masts.is_empty()
             && self.facades.is_empty()
+            && self.pavement.is_empty()
     }
 
     /// The plan for `airport`'s pavement bake; an airport without one has none. A bake that does
@@ -356,6 +429,18 @@ impl TaxiwayPlan {
                 }
             }
         }
+        // The asphalt under it all: each taxiway's strip, each apron's area.
+        let mut pavement = Vec::new();
+        for taxiway in layout.taxiways() {
+            let points: Vec<Point> = taxiway.points.iter().map(|p| local.to(p[0], p[1])).collect();
+            taxiway_pavement(&points, taxiway.width_m, &mut pavement);
+        }
+        for apron in layout.aprons() {
+            let rings: Vec<Vec<Point>> =
+                apron.rings.iter().map(|r| r.iter().map(|p| local.to(p[0], p[1])).collect()).collect();
+            apron_pavement(&rings, &mut pavement);
+        }
+        plan.pavement = pavement.into_iter().map(|t| t.map(|p| local.geodetic(p))).collect();
         // Apron edges: each ring's off-pavement side is outside an outer ring and inside a hole,
         // which its winding gives. Floodlight masts stand along them too, where clear of the
         // runways and taxiways.
@@ -544,6 +629,14 @@ impl Geometry {
     /// Lays `plan`'s paint and lights on `surface`, at `elevation` over the geoid where it has no
     /// height yet.
     pub(super) fn lay_taxiways(&mut self, plan: &TaxiwayPlan, surface: &dyn TerrainSampler, elevation: f64) {
+        for triangle in &plan.pavement {
+            let [a, b, c] =
+                triangle.map(|(lat, lon)| on_surface(surface, lat, lon, TAXIWAY_ASPHALT_LIFT, elevation));
+            let base = self.vertex(a, Paint::None);
+            self.vertex(b, Paint::None);
+            self.vertex(c, Paint::None);
+            self.indices.extend([base, base + 1, base + 2]);
+        }
         for quad in &plan.quads {
             let [a, b, c, d] = quad.map(|(lat, lon)| on_surface(surface, lat, lon, PAINT_LIFT, elevation));
             let base = self.vertex(a, Paint::Yellow);
@@ -739,6 +832,55 @@ mod tests {
             }
         }
         assert!(masts.iter().any(|&p| k.paved(p)), "none at the terminal's face");
+    }
+
+    /// Asphalt lies under every taxiway's centreline and fills every apron, in triangles no longer
+    /// than PAVEMENT_EDGE on a side, so it follows the ground.
+    #[test]
+    fn asphalt_covers_the_taxiways_and_fills_the_aprons() {
+        let k = kjac();
+        let airport = find_airport("KJAC").unwrap();
+        let plan = TaxiwayPlan::for_airport(&airport);
+        let triangles: Vec<[Point; 3]> =
+            plan.pavement.iter().map(|t| t.map(|(lat, lon)| k.local.to(lat, lon))).collect();
+        assert!(triangles.len() > 1000, "{} triangles", triangles.len());
+        let edge = triangles
+            .iter()
+            .flat_map(|t| (0..3).map(move |i| length(sub(t[(i + 1) % 3], t[i]))))
+            .fold(0.0_f64, f64::max);
+        assert!(edge <= PAVEMENT_EDGE + 1e-6, "an edge {edge:.1} m long");
+        let inside = |p: Point| {
+            triangles.iter().any(|t| {
+                let side = |a: Point, b: Point| (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+                let s = [side(t[0], t[1]), side(t[1], t[2]), side(t[2], t[0])];
+                s.iter().all(|&v| v >= -1e-9) || s.iter().all(|&v| v <= 1e-9)
+            })
+        };
+        let mut checked = 0;
+        for (points, _) in &k.centrelines {
+            for w in points.windows(2) {
+                for t in [0.0, 0.25, 0.5, 0.75] {
+                    assert!(inside(along(w[0], sub(w[1], w[0]), t)), "a centreline point off the asphalt");
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked > 100);
+        // Each apron's triangles add up to its area, its holes left out.
+        let area = |t: &[Point; 3]| {
+            0.5 * ((t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[2][0] - t[0][0]) * (t[1][1] - t[0][1]))
+                .abs()
+        };
+        for apron in k.layout.aprons() {
+            let rings: Vec<Vec<Point>> =
+                apron.rings.iter().map(|r| r.iter().map(|p| k.local.to(p[0], p[1])).collect()).collect();
+            let expected = 0.5 * signed_area(&rings[0]).abs()
+                - rings[1..].iter().map(|r| 0.5 * signed_area(r).abs()).sum::<f64>();
+            let mut own = Vec::new();
+            apron_pavement(&rings, &mut own);
+            let got: f64 = own.iter().map(area).sum();
+            assert!((got - expected).abs() < 0.001 * expected, "{got:.0} m² against {expected:.0} m²");
+        }
     }
 
     /// The kit's larger buildings carry floodlights on the face towards the runway: three along

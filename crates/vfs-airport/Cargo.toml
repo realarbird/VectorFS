@@ -8,6 +8,7 @@ publish.workspace = true
 
 [dependencies]
 bytemuck.workspace = true
+earcutr.workspace = true
 glam.workspace = true
 log.workspace = true
 serde.workspace = true

@@ -21,6 +21,9 @@ const SURFACE_COLUMNS: u32 = 8;
 const PAINT_SPACING: f64 = 20.0;
 /// The asphalt sits just above the terrain's own drape of the same surface, and the paint above it.
 const ASPHALT_LIFT: f64 = 0.02;
+/// Taxiway and apron asphalt lies a hair under the runway's, so where they meet the runway's
+/// shows.
+const TAXIWAY_ASPHALT_LIFT: f64 = 0.015;
 const PAINT_LIFT: f64 = 0.035;
 /// How high fixtures stand over the surface, metres: elevated runway edge lights, the threshold
 /// and end bars, and inset centreline lights.

@@ -215,3 +215,22 @@ impl GeometryPass for Wall {
         pass.draw(0..3, 0..1);
     }
 }
+
+/// Beside the paint the taxiway is asphalt: grey, neither the paint's yellow nor nothing.
+#[test]
+fn taxiways_are_asphalt_beside_their_paint() {
+    let airport = find_airport("KJAC").unwrap();
+    let layout = PavementLayout::for_airport(&airport).unwrap().unwrap();
+    let a = layout.taxiways().iter().find(|t| t.name.as_deref() == Some("A")).unwrap();
+    let (p, q) = (a.points[a.points.len() / 2], a.points[a.points.len() / 2 + 1]);
+    let [north, east] = vfs_world::airports::metres_per_radian(p[0]);
+    // 4 m to the left of the centreline, in metres east and north, back to radians.
+    let (dn, de) = ((q[0] - p[0]) * north, (q[1] - p[1]) * east);
+    let l = dn.hypot(de);
+    let (lat, lon) = (p[0] + 4.0 * (de / l) / north, p[1] - 4.0 * (dn / l) / east);
+    let Some(pixel) = straight_down(lat, lon) else { return };
+    eprintln!("beside taxiway A's paint {pixel:?}");
+    let [r, g, b] = pixel.map(f32::from);
+    assert!(r > 8.0, "nothing under the eye: {pixel:?}");
+    assert!((r - b).abs() < 0.25 * r && (r - g).abs() < 0.2 * r, "not grey asphalt: {pixel:?}");
+}
