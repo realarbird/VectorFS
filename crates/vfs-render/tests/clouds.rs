@@ -324,3 +324,59 @@ fn an_overcast_is_grey_from_below_in_clear_air_and_through_haze() {
     assert!(clear < 1.08, "an overcast from below is blue: {clear:.3}");
     assert!(hazy < 1.03, "an overcast through haze is blue: {hazy:.3}");
 }
+
+/// Luminance of each band of three rows, top to bottom, looking just above the horizon from
+/// 300 m under a deck of `coverage` whose base is 600 m up, in 6.4 km visibility.
+fn horizon_profile(capture: &mut Capture, coverage: f32) -> Vec<f64> {
+    let (lat, lon) = (43.6 * DEG, -110.7 * DEG);
+    let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+    let up = -down;
+    capture.renderer_mut().set_clouds(Some(CloudLayer {
+        base_m: 600.0,
+        top_m: 2_100.0,
+        ground_m: 0.0,
+        coverage,
+        visibility_m: 6_437.0,
+        wind_ecef: glam::Vec3::ZERO,
+    }));
+    capture.renderer_mut().set_visibility(50_000.0, 0.0);
+    let inputs = FrameInputs {
+        eye_ecef: DVec3::from(to_ecef(lat, lon, 300.0)),
+        forward: (north + up * 0.05).normalize().as_vec3(),
+        up: up.as_vec3(),
+        fov_y: 20.0f32.to_radians(),
+        sun: (up * 0.5 + east * 0.6 - north * 0.62).normalize().as_vec3(),
+        exposure: Exposure::Manual(8.0),
+        dt: 1.0 / 60.0,
+    };
+    let _ = capture.frame(&inputs).expect("warm-up");
+    let pixels = capture.frame(&inputs).expect("frame");
+    let band = 3;
+    (0..HEIGHT / band)
+        .map(|b| {
+            let rows = &pixels[(b * band * WIDTH * 4) as usize..((b + 1) * band * WIDTH * 4) as usize];
+            let lum =
+                |p: &[u8]| 0.2126 * f64::from(p[0]) + 0.7152 * f64::from(p[1]) + 0.0722 * f64::from(p[2]);
+            rows.chunks(4).map(lum).sum::<f64>() / f64::from(band * WIDTH)
+        })
+        .collect()
+}
+
+/// Under an overcast in 6.4 km visibility the deck runs on to the horizon: the strip just above
+/// it is no brighter than the deck a few degrees up. Fading distant cloud by distance whatever the
+/// coverage opened a band of clear sky there (19% brighter in this view).
+#[test]
+fn an_overcast_runs_on_to_the_horizon() {
+    let Some(mut capture) = Capture::for_test(WIDTH, HEIGHT) else {
+        return;
+    };
+    capture.add_reference_ground();
+    let profile = horizon_profile(&mut capture, 1.0);
+    // The horizon is the first band much darker than the one above it: the ground.
+    let horizon = (1..profile.len()).find(|&i| profile[i] < 0.85 * profile[i - 1]).expect("a horizon");
+    let deck = profile[10..20].iter().sum::<f64>() / 10.0;
+    let strip = profile[horizon - 5..horizon].iter().copied().fold(0.0, f64::max);
+    eprintln!("overcast: the deck a few degrees up {deck:.1}, just above the horizon {strip:.1}");
+    assert!(horizon > 25, "the horizon at band {horizon}");
+    assert!(strip < 1.08 * deck, "a bright band at the horizon: {strip:.1} against {deck:.1}");
+}

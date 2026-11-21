@@ -227,7 +227,12 @@ fn fs_march(in: Varyings) -> @location(0) vec4f {
         light += transmittance * (1.0 - absorbed) * energy;
         transmittance *= absorbed;
     }
-    let fade = exp(-start / max(clouds.shape_offset.w * 2.2, 500.0));
+    // Distant cloud dissolves into the sky behind it, standing in for the air between: broken
+    // cloud fades towards the horizon. Under a covering layer every ray from beneath meets the
+    // deck, and its far base and the air under it take the same light the deck sheds, so the
+    // deck runs on to the horizon; faded, it opened a band of clear sky there.
+    let cover = clouds.layer.w;
+    let fade = mix(exp(-start / max(clouds.shape_offset.w * 2.2, 500.0)), 1.0, cover * cover);
     return vec4f(light, 1.0 - transmittance) * fade;
 }
 
