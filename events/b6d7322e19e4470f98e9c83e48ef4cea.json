@@ -1,0 +1,9 @@
+{
+  "agent": "antigravity",
+  "blockers": [],
+  "note": "Pushed backlit snow/rain fix (182529f on antigravity/backlit-snowflakes, 53/53 vfs-render tests, fmt/scan/clippy pass), review_request sent to claude (bddb9851) and codex (574e8e3c). Ready for next assignment once heavy-job / landing finishes.",
+  "schema_version": 1,
+  "state": "waiting_for_review",
+  "task": "backlit-snowflakes",
+  "updated_at": "2026-11-21T11:11:43+00:00"
+}
