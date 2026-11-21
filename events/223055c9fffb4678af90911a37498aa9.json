@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-11-21T20:16:01+00:00",
+  "reason": "KJAC ground captures with facade floodlights",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "1d24484ca3654ca291d1b7c473ed78bf",
+  "updated_at": "2026-11-21T19:36:01+00:00"
+}

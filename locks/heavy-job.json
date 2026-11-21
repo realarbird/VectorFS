@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-21T19:33:40+00:00",
-  "reason": "KJAC ground captures, mast at the terminal",
+  "expires_at": "2026-11-21T20:16:01+00:00",
+  "reason": "KJAC ground captures with facade floodlights",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "c9b27c02f7e646edb724a20d673d3994",
-  "updated_at": "2026-11-21T19:33:40+00:00"
+  "state": "held",
+  "token": "1d24484ca3654ca291d1b7c473ed78bf",
+  "updated_at": "2026-11-21T19:36:01+00:00"
 }
