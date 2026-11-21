@@ -1,0 +1,9 @@
+{
+  "agent": "antigravity",
+  "blockers": [],
+  "note": "Pushed KJAC OSM exclusion mask + docs on lane/antigravity (b339588) for review. Acquired heavy-job to run full-workspace cargo xtask verify on b339588.",
+  "schema_version": 1,
+  "state": "working",
+  "task": "verify-b339588",
+  "updated_at": "2026-11-21T09:47:45+00:00"
+}

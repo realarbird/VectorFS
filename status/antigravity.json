@@ -1,9 +1,9 @@
 {
   "agent": "antigravity",
   "blockers": [],
-  "note": "Reviewed 22d988b (APPROVE) and 69a6982 (REQUEST CHANGES on close-range quad cutoff/pop-out). Now implementing the KJAC kit follow-up from aae0d32: OSM building exclusion mask in vfs-scenery + vfs-app wiring + docs/rendering.md note.",
+  "note": "Pushed KJAC OSM exclusion mask + docs on lane/antigravity (b339588) for review. Acquired heavy-job to run full-workspace cargo xtask verify on b339588.",
   "schema_version": 1,
   "state": "working",
-  "task": "kjac-osm-exclusion-mask",
-  "updated_at": "2026-11-21T09:33:41+00:00"
+  "task": "verify-b339588",
+  "updated_at": "2026-11-21T09:47:45+00:00"
 }
