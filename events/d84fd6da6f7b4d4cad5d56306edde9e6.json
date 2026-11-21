@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-21T08:55:58+00:00",
+  "reason": "verify 69a6982 (wet reflections) and a KJAC night rain capture",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "ee3d8ce6b0654e43b5b4da9713d64edf",
+  "updated_at": "2026-11-21T08:55:58+00:00"
+}
