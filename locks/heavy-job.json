@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-21T19:26:50+00:00",
-  "reason": "KJAC ground captures with the building kit",
+  "expires_at": "2026-11-21T20:08:31+00:00",
+  "reason": "KJAC ground captures, mast at the terminal",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "f7c7033eca2544cdb3cf41b3844691e4",
-  "updated_at": "2026-11-21T19:26:50+00:00"
+  "state": "held",
+  "token": "c9b27c02f7e646edb724a20d673d3994",
+  "updated_at": "2026-11-21T19:28:31+00:00"
 }
