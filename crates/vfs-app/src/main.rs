@@ -776,7 +776,7 @@ fn capture_flight(
         })
         .transpose()
         .context("--metar takes a METAR report")?;
-    let look = observed.as_ref().map_or(weather, |observation| observation.weather);
+    let look = observed.as_ref().map_or(weather, dev::weather_from_metar);
     let reported = |read: fn(&str) -> f32| observed.as_ref().map(|observation| read(&observation.raw));
     let wet = wet.or_else(|| reported(dev::wetness_from_metar));
     let rain = rain.or_else(|| reported(dev::rain_from_metar));
@@ -1230,7 +1230,9 @@ struct Shell {
     dev: Option<dev::DevOverlay>,
     /// Engine, wind and cockpit sound; `None` when muted or without an output device.
     speaker: Option<vfs_audio::Speaker>,
-    /// The weather the flight was started with, for the cloud layer.
+    /// The weather as last sent to the flight, for the cloud layer, the haze and the wind on
+    /// water: what it was started with, then whatever the developer overlay sets (a fetched
+    /// METAR, live weather easing in, a hand edit).
     weather: Weather,
     /// The start airport's runways, and when they were last laid on the surface.
     runways: Option<vfs_airport::AirportController>,
@@ -1394,6 +1396,10 @@ impl Shell {
     fn request(&mut self, request: dev::Request) {
         match request {
             dev::Request::Sim(command) => {
+                // The window shows the weather the flight flies in.
+                if let flight::Command::Weather(weather) = &command {
+                    self.weather = *weather;
+                }
                 if let Some(flight) = &self.flight {
                     flight.send(command);
                 }

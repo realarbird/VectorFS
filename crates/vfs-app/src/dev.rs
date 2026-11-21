@@ -17,7 +17,7 @@ use vfs_model::ModelStatus;
 use vfs_render::{Gpu, OverlayPass};
 use vfs_sim::recording::Recording;
 use vfs_world::airports::Airport;
-use vfs_world::metar::{MetarCache, MetarObservation};
+use vfs_world::metar::{CloudLayer, MetarCache, MetarObservation};
 use winit::event::WindowEvent;
 use winit::window::Window;
 
@@ -430,7 +430,7 @@ impl DevOverlay {
             Some(Ok(observation)) => {
                 let stale = if observation.stale { ", stale" } else { "" };
                 let to = Shown {
-                    weather: observation.weather,
+                    weather: weather_from_metar(&observation),
                     wetness: wetness_from_metar(&observation.raw),
                     rain: rain_from_metar(&observation.raw),
                     snow: snow_from_metar(&observation.raw),
@@ -955,6 +955,42 @@ fn falling(report: &Report) -> f32 {
     }
 }
 
+/// The weather a METAR shows: its simulation weather, with the cloud layer the renderer draws, one
+/// of the report's layers ([`shown_cloud`]). The simulation's own mapping takes the most cover of
+/// any layer at the lowest base of any, capped at 3 000 m, so `FEW005 OVC100` drew as an overcast
+/// at 500 ft. The flight only checks the cloud fields' ranges, so this changes only what is seen.
+pub fn weather_from_metar(observation: &MetarObservation) -> Weather {
+    let mut weather = observation.weather;
+    if let Some((coverage, base_agl)) = shown_cloud(&observation.cloud_layers) {
+        weather.cloud_coverage = coverage;
+        weather.cloud_base = base_agl;
+    }
+    weather
+}
+
+/// The one cloud layer drawn for a report's `layers`, as its cover and its base over the station:
+/// the ceiling, the lowest broken or overcast layer (or vertical visibility), covered as fully as
+/// any layer from it up, since cover adds up with height; with no ceiling, the most covered layer,
+/// the lowest of those. `None` with no layers. Layers under a ceiling, and any between, are left
+/// out: the renderer draws one.
+pub fn shown_cloud(layers: &[CloudLayer]) -> Option<(f64, f64)> {
+    const BROKEN: f64 = 0.75;
+    if let Some(ceiling) =
+        layers.iter().filter(|l| l.coverage >= BROKEN).min_by(|a, b| a.base_agl.total_cmp(&b.base_agl))
+    {
+        let cover = layers
+            .iter()
+            .filter(|l| l.base_agl >= ceiling.base_agl)
+            .map(|l| l.coverage)
+            .fold(ceiling.coverage, f64::max);
+        return Some((cover, ceiling.base_agl));
+    }
+    layers
+        .iter()
+        .max_by(|a, b| a.coverage.total_cmp(&b.coverage).then(b.base_agl.total_cmp(&a.base_agl)))
+        .map(|l| (l.coverage, l.base_agl))
+}
+
 /// How wet a METAR says paved surfaces are, 0 to 1: rain or drizzle falling at the station, wetter
 /// the heavier (0.6 light, 0.85 moderate, 1 heavy), or 0.5 for rain that has just stopped (`RE`).
 /// Snow, ice pellets and hail count as dry, since their look isn't drawn.
@@ -1187,6 +1223,39 @@ mod tests {
     use vfs_sim::engine::SimulationEngine;
     use vfs_sim::terrain::AnalyticTerrain;
     use vfs_sim::trim::InitialCondition;
+
+    #[test]
+    fn a_report_shows_its_ceiling_not_its_lowest_scud() {
+        let ft = |hundreds: f64| hundreds * 100.0 * 0.3048;
+        let shown = |clouds: &str| {
+            let raw = format!("KJAC 211853Z 19010KT 10SM {clouds} 05/03 A2992");
+            let observation =
+                vfs_world::metar::parse_metar(&raw, Weather::default(), 1_795_283_600_000, 1964.0).unwrap();
+            (shown_cloud(&observation.cloud_layers), weather_from_metar(&observation), observation.weather)
+        };
+        // A few low scraps under an overcast at 10 000 ft: the overcast, where the simulation's
+        // mapping put an overcast at 500 ft.
+        let (cloud, look, sim) = shown("FEW005 OVC100");
+        assert_eq!(cloud, Some((1.0, ft(100.0))));
+        assert_eq!((sim.cloud_coverage, sim.cloud_base), (1.0, ft(5.0)));
+        assert_eq!((look.cloud_coverage, look.cloud_base), (1.0, ft(100.0)));
+        // Everything else is the simulation's weather.
+        assert_eq!(Weather { cloud_coverage: sim.cloud_coverage, cloud_base: sim.cloud_base, ..look }, sim);
+        // A broken ceiling with an overcast over it: the ceiling, covered as the sky above it is.
+        assert_eq!(shown("BKN008 OVC015").0, Some((1.0, ft(8.0))));
+        // Scattered under a broken ceiling: the ceiling.
+        assert_eq!(shown("SCT020 BKN050").0, Some((0.75, ft(50.0))));
+        // No ceiling: the most covered, the lowest of those.
+        assert_eq!(shown("FEW030 SCT050").0, Some((0.45, ft(50.0))));
+        assert_eq!(shown("SCT030 SCT050").0, Some((0.45, ft(30.0))));
+        // High cloud stands where it is reported, not at the simulation's 3 000 m cap.
+        assert_eq!(shown("BKN120").0, Some((0.75, ft(120.0))));
+        // Vertical visibility is a ceiling.
+        assert_eq!(shown("VV002").0, Some((1.0, ft(2.0))));
+        // A clear report shows clear.
+        let (cloud, look, _) = shown("SKC");
+        assert_eq!((cloud, look.cloud_coverage), (None, 0.0));
+    }
 
     #[test]
     fn rain_and_drizzle_at_the_station_wet_the_pavement() {
