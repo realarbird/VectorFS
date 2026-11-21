@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "antigravity",
+  "expires_at": "2026-11-21T10:17:41+00:00",
+  "reason": "cargo xtask verify on lane/antigravity b339588",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "1e49f0e9dabd4c96b55c424a872da62d",
+  "updated_at": "2026-11-21T09:47:41+00:00"
+}
