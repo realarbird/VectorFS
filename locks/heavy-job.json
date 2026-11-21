@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-21T02:19:05+00:00",
+  "expires_at": "2026-11-21T01:01:33+00:00",
   "reason": "verify 3274339 and a KJAC overcast rain capture",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "126ea092713b489aba60fb74b01f62b6",
-  "updated_at": "2026-11-21T00:49:05+00:00"
+  "updated_at": "2026-11-21T01:01:33+00:00"
 }
