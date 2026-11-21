@@ -1227,12 +1227,18 @@ fn scenery_link_set_exclusions_rebuilds_resident_tile_and_clears_when_removed() 
 
 /// Adds a `class` line through `points` to `tile`'s transportation.
 fn road(tile: &mut VectorTile, class: &str, points: &[(i32, i32)], brunnel: Option<&str>) {
+    let attributes =
+        Transportation { class: Some(class.into()), brunnel: brunnel.map(Into::into), ..Default::default() };
+    line(tile, attributes, points);
+}
+/// Adds a line through `points` with `attributes` to `tile`'s transportation.
+fn line(tile: &mut VectorTile, attributes: Transportation, points: &[(i32, i32)]) {
     tile.transportation.push(VectorFeature {
         id: Some(tile.transportation.len() as u64 + 100),
         ordinal: tile.transportation.len() as u32,
         extent: 4096,
         geometry: Geometry::Lines(vec![ring(points)]),
-        attributes: Transportation { class: Some(class.into()), brunnel: brunnel.map(Into::into) },
+        attributes,
     });
 }
 /// Adds a row of small houses, 20 units square, every 40 units from `x0` to `x1` with their south
@@ -1372,6 +1378,26 @@ fn only_lit_road_classes_get_lamps_and_tunnels_stay_dark() {
                 let expected = 2000.0 * 0.4413 / spacing;
                 let n = m.lamps.len() as f64;
                 assert!((n - expected).abs() <= 1.5, "{class}: {n} lamps, about {expected:.1} expected");
+            }
+        }
+    }
+    // A car park's aisles are lit, 40 m apart; driveways aren't.
+    for (service, spacing) in [("parking_aisle", Some(40.0)), ("driveway", None), ("alley", None)] {
+        let mut t = decode_tile(key(), "test", &[]).unwrap();
+        let attributes = Transportation {
+            class: Some("service".into()),
+            service: Some(service.into()),
+            ..Default::default()
+        };
+        line(&mut t, attributes, &[(1000, 2048), (3000, 2048)]);
+        houses(&mut t, 1000, 3000, 2100);
+        let m = build_buildings(&t, &s).unwrap();
+        let n = m.lamps.len() as f64;
+        match spacing {
+            None => assert_eq!(n, 0.0, "{service}"),
+            Some(spacing) => {
+                let expected = 2000.0 * 0.4413 / spacing;
+                assert!((n - expected).abs() <= 1.5, "{service}: {n} lamps, about {expected:.1} expected");
             }
         }
     }

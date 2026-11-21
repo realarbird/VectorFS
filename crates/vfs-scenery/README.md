@@ -89,8 +89,9 @@ Depth uses reversed Z / Greater, and faces use CCW/back culling, per `docs/rende
 ## Streetlamps
 
 `place_lamps` (`lamps.rs`) puts streetlamps along a tile's `transportation` lines of class
-motorway, trunk, primary, secondary, tertiary and minor, not in tunnels, wherever at least six
-building footprints stand within 100 m; rural roads stay dark. Each class has a spacing (70, 45,
+motorway, trunk, primary, secondary, tertiary and minor, and along car parks' aisles (class
+service, `service` parking_aisle: 40 m apart, 9 m up, 15 000 lm, either side 9 m out), not in
+tunnels, wherever at least six building footprints stand within 100 m; rural roads stay dark. Each class has a spacing (70, 45,
 45, 50 and 60 m), a height (13 down to 8 m), a light output (25 000 down to 8 000 lm) and a
 set-back from the line (8 down to 5 m); primary and secondary lamps alternate sides, others keep
 one side per street. A street is sodium orange or LED white (40 % sodium), picked by a hash of the

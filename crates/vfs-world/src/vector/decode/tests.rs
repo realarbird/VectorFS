@@ -81,6 +81,10 @@ fn real_kbos_counts_hash_geometry_and_retained_attributes() {
         t.transportation.iter().filter(|f| f.attributes.brunnel.as_deref() == Some("bridge")).count(),
         1
     );
+    assert_eq!(
+        t.transportation.iter().filter(|f| f.attributes.service.as_deref() == Some("driveway")).count(),
+        1
+    );
     eprintln!(
         "KBOS decode: {} PBF bytes, {} accounted decoded bytes, {:?}",
         FIXTURE.len(),

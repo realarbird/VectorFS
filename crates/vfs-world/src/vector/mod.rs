@@ -153,12 +153,13 @@ pub struct Aeroway {
     pub reference: Option<String>,
 }
 /// A road, path, railway or ferry line: OpenMapTiles' `class` (motorway, trunk, primary,
-/// secondary, tertiary, minor, service, track, path, rail and others) and `brunnel` (bridge,
-/// tunnel or ford).
+/// secondary, tertiary, minor, service, track, path, rail and others), `brunnel` (bridge, tunnel
+/// or ford) and, for a service road, `service` (driveway, parking_aisle, alley and others).
 #[derive(Debug, Default)]
 pub struct Transportation {
     pub class: Option<String>,
     pub brunnel: Option<String>,
+    pub service: Option<String>,
 }
 #[derive(Debug)]
 pub struct VectorTile {

@@ -57,7 +57,7 @@ struct Fixture {
     staggered: bool,
 }
 
-fn fixture(class: &str) -> Option<Fixture> {
+fn fixture(class: &str, service: Option<&str>) -> Option<Fixture> {
     let f = |spacing_m, height_m, lumens, setback_m, staggered| Fixture {
         spacing_m,
         height_m,
@@ -71,6 +71,10 @@ fn fixture(class: &str) -> Option<Fixture> {
         "secondary" => f(45.0, 10.0, 16_000.0, 7.0, true),
         "tertiary" => f(50.0, 9.0, 12_000.0, 6.0, false),
         "minor" => f(60.0, 8.0, 8_000.0, 5.0, false),
+        // A car park's aisles: poles in the islands between its rows, either side of the aisle,
+        // about 9 m from its middle, each head some 15 000 lm. Other service roads (driveways,
+        // alleys) stay dark.
+        "service" if service == Some("parking_aisle") => f(40.0, 9.0, 15_000.0, 9.0, true),
         _ => return None,
     })
 }
@@ -198,7 +202,7 @@ pub fn place_lamps(
     for feature in &tile.transportation {
         let a = &feature.attributes;
         let Some(class) = a.class.as_deref() else { continue };
-        let Some(fixture) = fixture(class) else { continue };
+        let Some(fixture) = fixture(class, a.service.as_deref()) else { continue };
         if a.brunnel.as_deref() == Some("tunnel") || feature.extent == 0 || feature.extent > 1 << 20 {
             continue;
         }

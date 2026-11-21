@@ -410,7 +410,11 @@ pub fn decode_tile(key: TileKey, generation: &str, bytes: &[u8]) -> Result<Vecto
                 }
                 "transportation" => push!(
                     transportation,
-                    Transportation { class: attrs.text("class"), brunnel: attrs.text("brunnel") }
+                    Transportation {
+                        class: attrs.text("class"),
+                        brunnel: attrs.text("brunnel"),
+                        service: attrs.text("service")
+                    }
                 ),
                 _ => unreachable!(),
             }
@@ -450,7 +454,7 @@ fn payload_size(t: &VectorTile) -> usize {
         + features(&t.water, |a| text(&a.class) + text(&a.brunnel))
         + features(&t.landuse, |a| text(&a.class))
         + features(&t.aeroways, |a| text(&a.class) + text(&a.reference))
-        + features(&t.transportation, |a| text(&a.class) + text(&a.brunnel))
+        + features(&t.transportation, |a| text(&a.class) + text(&a.brunnel) + text(&a.service))
 }
 #[cfg(test)]
 mod tests;
