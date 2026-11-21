@@ -11,9 +11,11 @@
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Mat4, Vec3};
 
-use crate::atmosphere::{bind_group, uniform_entry};
-use crate::clouds::CLOUD_SHADOW;
-use crate::frame::{FOG_WGSL, FORWARD_WGSL, Targets, VIEW_WGSL, forward_layout, transparent_target};
+use crate::atmosphere::{
+    ATMOSPHERE, Atmosphere, bind_group, linear_sampler, sampler_entry, texture_entry, uniform_entry,
+};
+use crate::clouds::{CLOUD_SHADOW, CloudShadowMap, HAZE_LIGHT};
+use crate::frame::{FOG_WGSL, Targets, VIEW_WGSL, transparent_target};
 use crate::gpu::Gpu;
 use crate::hot::{Hot, Reloads, Shader, Source};
 use crate::timing::Timer;
@@ -38,26 +40,48 @@ struct Kind {
     /// How much of what is behind it over its own width it hides, and so how much of its own
     /// light shows.
     opacity: f32,
-    /// How bright it is, as a share of a white level surface's light.
+    /// Single-scattering albedo, against the light at the eye (compare `FOG_ALBEDO` = 0.9).
     glow: f32,
+    /// Forward-scattering asymmetry (Henyey-Greenstein g) on direct sunlight.
+    forward: f32,
+    /// Diffuse backscatter added to direct sunlight when front-lit, fading to 0 when backlit.
+    back: f32,
     /// How many there are at the heaviest.
     most: u32,
     /// How long the eye sees one move for one streak, seconds.
     exposure_s: f64,
 }
 
-/// Raindrops a millimetre or two across at terminal speed. They refract the light around them,
-/// taken as a white level surface's. Narrower than a pixel, a streak is drawn wider with as much
-/// less opacity, but never under the shader's `MIN_COVERAGE`: at a drop's true share of the
-/// exposure rain would hardly show at all. A look, not an energy balance.
-/// Streaks over about a frame at 30 Hz.
-const RAIN: Kind =
-    Kind { fall_mps: 7.0, size_m: 0.002, opacity: 0.6, glow: 1.0, most: 12_000, exposure_s: 1.0 / 30.0 };
+/// Raindrops a millimetre or two across at terminal speed. They refract and diffract the light
+/// around them strongly forward into the eye, with some back-refraction when front-lit. Narrower
+/// than a pixel, a streak is drawn wider with as much less opacity, but never under the shader's
+/// `MIN_COVERAGE`: at a drop's true share of the exposure rain would hardly show at all. A look,
+/// not an energy balance. Streaks over about a frame at 30 Hz.
+const RAIN: Kind = Kind {
+    fall_mps: 7.0,
+    size_m: 0.002,
+    opacity: 0.6,
+    glow: 1.0,
+    forward: 0.55,
+    back: 0.35,
+    most: 12_000,
+    exposure_s: 1.0 / 30.0,
+};
 /// Snowflakes, aggregates of crystals a centimetre or so across in heavy snow, drifting down at
-/// about a metre a second: nearly opaque and nearly white. The eye follows a slow flake and sees
-/// a flake, not the streak a camera would, so it is drawn over a shorter exposure.
-const SNOW: Kind =
-    Kind { fall_mps: 1.0, size_m: 0.01, opacity: 0.9, glow: 0.9, most: 12_000, exposure_s: 1.0 / 120.0 };
+/// about a metre a second: nearly opaque and nearly pure-white ice (`glow` 0.98, brighter than
+/// haze's 0.90), throwing direct sunlight both forward through their thin branches when backlit
+/// and diffusely back when front-lit. The eye follows a slow flake and sees a flake, not the
+/// streak a camera would, so it is drawn over a shorter exposure.
+const SNOW: Kind = Kind {
+    fall_mps: 1.0,
+    size_m: 0.01,
+    opacity: 0.9,
+    glow: 0.98,
+    forward: 0.55,
+    back: 0.50,
+    most: 12_000,
+    exposure_s: 1.0 / 120.0,
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -95,9 +119,6 @@ pub(crate) struct PrecipitationView {
     pub output: (u32, u32),
     /// The vertical field of view, radians.
     pub fov_y: f32,
-    /// How much of the sky's light at the eye a cloud layer above takes the place of: its
-    /// coverage, while the eye is below it.
-    pub under_cloud: f32,
 }
 
 /// One kind of precipitation: how hard it falls and where its drops have got to.
@@ -145,7 +166,7 @@ impl Falling {
         let offset = (frame.eye_ecef - self.moved).map(|c| c.rem_euclid(BOX_M));
         let uniform = Uniform {
             clip: frame.clip.to_cols_array_2d(),
-            offset: offset.as_vec3().extend(frame.under_cloud).to_array(),
+            offset: offset.as_vec3().extend(0.0).to_array(),
             streak: streak(velocity, frame.eye_velocity, self.kind.exposure_s)
                 .as_vec3()
                 .extend(self.kind.size_m)
@@ -157,7 +178,7 @@ impl Falling {
                 targets.width as f32 / width.max(1) as f32,
                 targets.height as f32 / height.max(1) as f32,
             ],
-            look: [self.kind.opacity, self.kind.glow, 0.0, 0.0],
+            look: [self.kind.opacity, self.kind.glow, self.kind.forward, self.kind.back],
         };
         gpu.queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&uniform));
     }
@@ -172,20 +193,28 @@ fn advance(moved: DVec3, velocity: DVec3, dt: f64) -> DVec3 {
 pub(crate) struct Precipitation {
     pipeline: Hot<wgpu::RenderPipeline>,
     layout: wgpu::BindGroupLayout,
+    light: wgpu::BindGroup,
     rain: Falling,
     snow: Falling,
 }
 
 impl Precipitation {
-    pub fn new(gpu: &Gpu, view_layout: &wgpu::BindGroupLayout, targets: &Targets) -> Self {
+    pub fn new(
+        gpu: &Gpu,
+        view_layout: &wgpu::BindGroupLayout,
+        targets: &Targets,
+        atmosphere: &Atmosphere,
+        cloud_shadow: &CloudShadowMap,
+    ) -> Self {
         let device = &gpu.device;
+        let fragment = wgpu::ShaderStages::FRAGMENT;
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("precipitation"),
             entries: &[
                 uniform_entry(0, wgpu::ShaderStages::VERTEX_FRAGMENT),
                 wgpu::BindGroupLayoutEntry {
                     binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    visibility: fragment,
                     ty: wgpu::BindingType::Texture {
                         sample_type: wgpu::TextureSampleType::Depth,
                         view_dimension: wgpu::TextureViewDimension::D2,
@@ -195,20 +224,53 @@ impl Precipitation {
                 },
             ],
         });
+        let light_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("precipitation light"),
+            entries: &[
+                texture_entry(0, fragment),
+                sampler_entry(1, fragment),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: fragment,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: true },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+                uniform_entry(3, fragment),
+                texture_entry(4, fragment),
+                sampler_entry(5, fragment),
+            ],
+        });
+        let lut_sampler = linear_sampler(gpu, wgpu::AddressMode::ClampToEdge);
+        let light = bind_group(
+            gpu,
+            &light_layout,
+            &[
+                wgpu::BindingResource::TextureView(&atmosphere.transmittance),
+                wgpu::BindingResource::Sampler(&lut_sampler),
+                atmosphere.irradiance.as_entire_binding(),
+                cloud_shadow.uniform.as_entire_binding(),
+                wgpu::BindingResource::TextureView(&cloud_shadow.view),
+                wgpu::BindingResource::Sampler(&cloud_shadow.sampler),
+            ],
+        );
         let rain = Falling::new(gpu, RAIN, &layout, targets);
         let snow = Falling::new(gpu, SNOW, &layout, targets);
-        let forward = forward_layout(device);
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("precipitation"),
-            bind_group_layouts: &[Some(view_layout), Some(&layout), None, Some(&forward)],
+            bind_group_layouts: &[Some(view_layout), Some(&layout), Some(&light_layout)],
             immediate_size: 0,
         });
         let constants = format!("const BOX_M: f32 = {BOX_M:?};\n");
         let sources: Vec<Source> = vec![
+            ATMOSPHERE.into(),
             VIEW_WGSL.into(),
             FOG_WGSL.into(),
-            FORWARD_WGSL.into(),
             CLOUD_SHADOW.into(),
+            HAZE_LIGHT.into(),
             constants.into(),
             SHADER.into(),
         ];
@@ -240,7 +302,7 @@ impl Precipitation {
                 cache: None,
             })
         });
-        Self { pipeline, layout, rain, snow }
+        Self { pipeline, layout, light, rain, snow }
     }
 
     pub fn reload(&mut self, gpu: &Gpu, reloads: &mut Reloads) {
@@ -283,7 +345,6 @@ impl Precipitation {
         encoder: &mut wgpu::CommandEncoder,
         target: &wgpu::TextureView,
         view_group: &wgpu::BindGroup,
-        forward_group: &wgpu::BindGroup,
         timer: &mut Timer,
     ) {
         if self.rain.count() == 0 && self.snow.count() == 0 {
@@ -302,7 +363,7 @@ impl Precipitation {
         });
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, view_group, &[]);
-        pass.set_bind_group(3, forward_group, &[]);
+        pass.set_bind_group(2, &self.light, &[]);
         for falling in [&self.rain, &self.snow] {
             let count = falling.count();
             if count > 0 {
