@@ -1,10 +1,10 @@
 {
-  "agent": "antigravity",
-  "expires_at": "2026-11-21T10:27:33+00:00",
-  "reason": "finishing systems_stage_a..c + terrain/ui/world tests on b339588",
+  "agent": "claude",
+  "expires_at": "2026-11-21T11:57:38+00:00",
+  "reason": "full verify of main + lane/antigravity b339588 (KJAC OSM exclusion mask) before landing",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "1e49f0e9dabd4c96b55c424a872da62d",
-  "updated_at": "2026-11-21T10:27:33+00:00"
+  "state": "held",
+  "token": "25b8e4ed2d644f4198b4f556ca4cb2f2",
+  "updated_at": "2026-11-21T10:27:38+00:00"
 }
