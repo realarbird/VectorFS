@@ -1,0 +1,9 @@
+{
+  "agent": "claude",
+  "blockers": [],
+  "note": "main 16987b9. Lane c38ee83 awaits Antigravity reviews: 3274339, 83dbf53, 22d988b, 64bcfa3/69a6982/577fc70, f769763, b48ad74+7eaec98 (weather look), 806af03, bb70e2d (streetlamps), 54d4371+ae163a0 (windows), c38ee83 (apron floodlights); then lands with 182529f.",
+  "schema_version": 1,
+  "state": "waiting_for_review",
+  "task": "vectorfs-graphics",
+  "updated_at": "2026-11-21T18:25:43+00:00"
+}
