@@ -382,9 +382,9 @@ fn an_overcast_runs_on_to_the_horizon() {
 }
 
 /// Looking at a sun 8 degrees up from 300 m under an overcast whose base is 600 m up: the
-/// brightest pixel, the deck's median above the horizon, and the brightest band of rows just above
-/// the horizon, by luminance.
-fn low_sun_under_overcast(capture: &mut Capture) -> (f64, f64, f64) {
+/// brightest pixel, the deck's median above the horizon, the brightest band of rows just above
+/// the horizon, and the brightest band of the distant ground just below it, by luminance.
+fn low_sun_under_overcast(capture: &mut Capture) -> (f64, f64, f64, f64) {
     let (lat, lon) = (43.6 * DEG, -110.7 * DEG);
     let [north, _east, down] = ned_basis(lat, lon).map(DVec3::from_array);
     let up = -down;
@@ -431,21 +431,25 @@ fn low_sun_under_overcast(capture: &mut Capture) -> (f64, f64, f64) {
     deck.sort_by(f64::total_cmp);
     let median = deck[deck.len() / 2];
     let band = rows[horizon.saturating_sub(12)..horizon].iter().copied().fold(0.0, f64::max);
-    (brightest, median, band)
+    let ground = rows[horizon + 3..horizon + 10].iter().copied().fold(0.0, f64::max);
+    (brightest, median, band, ground)
 }
 
 /// A low sun behind an overcast shows neither its disc nor a bright band along the horizon: the
-/// deck is opaque to the sun, and the sun lights it only from above.
+/// deck is opaque to the sun, and the sun lights it only from above. Nor does the air over the
+/// distant ground glow towards the sun, which it can't see.
 #[test]
 fn a_low_sun_does_not_shine_through_an_overcast() {
     let Some(mut capture) = Capture::for_test(WIDTH, HEIGHT) else {
         return;
     };
     capture.add_reference_ground();
-    let (brightest, median, band) = low_sun_under_overcast(&mut capture);
+    let (brightest, median, band, ground) = low_sun_under_overcast(&mut capture);
     eprintln!(
-        "low sun under an overcast: brightest {brightest:.1}, deck median {median:.1}, horizon band {band:.1}"
+        "low sun under an overcast: brightest {brightest:.1}, deck median {median:.1}, horizon band {band:.1}, \
+         ground below it {ground:.1}"
     );
     assert!(brightest < 1.3 * median, "the sun shows through the deck: {brightest:.1} against {median:.1}");
     assert!(band < 1.15 * median, "a bright band along the horizon: {band:.1} against {median:.1}");
+    assert!(ground < median, "the distant ground glows towards the sun: {ground:.1} against {median:.1}");
 }

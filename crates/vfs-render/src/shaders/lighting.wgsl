@@ -195,17 +195,35 @@ fn terrain_visibility(world: vec3f, normal_ecef: vec3f) -> f32 {
     return 1.0;
 }
 
-/// How much of the sunlit sky's haze the air between the eye and a surface keeps under the cloud
-/// layer: the share of sunlight that reaches it, the clear sky's by coverage, and of the covered
-/// part what the layer lets through (`CLOUD_DIFFUSE`). Applies by how far below the layer the eye
-/// is, as the air it looks through is mostly near it; above the layer the haze is the clear sky's.
-fn haze_light() -> f32 {
+/// How much of the air between the eye and a surface lies under the cloud layer, lit by its
+/// diffuse light rather than the sun: its coverage, by how far below the layer the eye is, as the
+/// air it looks through is mostly near it. Above the layer the haze is the clear sky's.
+fn under_cover() -> f32 {
     let coverage = cloud_shadow.layer.w;
     if (cloud_shadow.layer.z <= 0.0 || coverage <= 0.0) {
-        return 1.0;
+        return 0.0;
     }
-    let below = 1.0 - smoothstep(cloud_shadow.layer.x, cloud_shadow.layer.y, cloud_shadow.up.w);
-    return mix(1.0, 1.0 - coverage * (1.0 - CLOUD_DIFFUSE), below);
+    return coverage * (1.0 - smoothstep(cloud_shadow.layer.x, cloud_shadow.layer.y, cloud_shadow.up.w));
+}
+
+/// The aerial perspective's in-scatter, `clear` with `through` of the surface's light getting
+/// through, under the cloud layer. The covered share keeps `CLOUD_DIFFUSE` of the sunlit haze,
+/// with its colour, as the light that reaches the air. But that air is lit by the layer's diffuse
+/// light from above and the ground's from below, not by the sun, so it has no glow towards the
+/// sun: it scatters no more than air lit evenly by that light, the share it takes from the line of
+/// sight times the light's mean radiance. Merely dimmed, the clear sky's glow lay bright along the
+/// horizon under an overcast towards a low sun.
+fn haze_in_scatter(clear: vec3f, through: f32) -> vec3f {
+    let cover = under_cover();
+    if (cover <= 0.0) {
+        return clear;
+    }
+    let shaded = clear * CLOUD_DIFFUSE;
+    let air = sky_light(sky_irradiance.rgb, vec3f(0.0)) * (1.0 + GROUND_BOUNCE_ALBEDO) * 0.5 / PI;
+    let luma = vec3f(0.2126, 0.7152, 0.0722);
+    let even = (1.0 - through) * dot(air, luma);
+    let capped = shaded * min(1.0, even / max(dot(shaded, luma), 1e-9));
+    return mix(clear, capped, cover);
 }
 
 // The illuminance the lamps give a surface at the eye-relative `world` position facing
@@ -297,8 +315,8 @@ fn fs_main(in: Varyings) -> @location(0) vec4f {
     let aerial = textureSampleLevel(aerial_lut, lut_sampler, vec3f(in.position.xy * view.viewport.zw, w), 0.0);
     // The first froxel centre sits half a slice out; fade in from the eye.
     let near_fade = clamp(w * f32(textureDimensions(aerial_lut).z) * 2.0, 0.0, 1.0);
-    let in_scatter = aerial.rgb * near_fade * haze_light();
     let through = mix(1.0, aerial.a, near_fade);
+    let in_scatter = haze_in_scatter(aerial.rgb * near_fade, through);
 
     // Light the surface emits itself is dimmed by the same air as the light it reflects.
     let emitted = emissive.rgb;
