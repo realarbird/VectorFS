@@ -3441,6 +3441,7 @@ dependencies = [
  "bytemuck",
  "glam",
  "log",
+ "png",
  "serde",
  "serde_json",
  "vfs-core",
