@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-11-21T10:43:06+00:00",
+  "reason": "review of Antigravity's KJAC kit loader 50542a7: tests and captures",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "bcbafd20e42241ae9123b7a4f1a5c1dd",
+  "updated_at": "2026-11-21T09:13:06+00:00"
+}
