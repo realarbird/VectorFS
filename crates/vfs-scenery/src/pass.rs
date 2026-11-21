@@ -261,7 +261,7 @@ impl GeometryPass for Buildings {
         self.pipelines.refresh(gpu, reloads);
     }
     fn prepare(&mut self, gpu: &Gpu, view: &FrameView) {
-        let (serial, wanted, focus) = self.link.snapshot(view.eye_ecef);
+        let (serial, wanted, focus, exclusion_serial) = self.link.snapshot(view.eye_ecef);
         // A same-generation refresh keeps the previous resident until its replacement arrives.
         // Region removal and generation changes still drop it immediately.
         self.resident.retain(|k, r| wanted.get(k).is_some_and(|t| t.generation == r.tile.generation));
@@ -271,9 +271,15 @@ impl GeometryPass for Buildings {
             self.error = None;
         }
         // At most one bounded CPU result is uploaded in a frame. Sampling/meshing never occurs here.
-        if let Some(ready) = self.link.poll() {
+        // Stale results from superseded exclusion masks or unwant'd tiles are drained immediately.
+        while let Some(ready) = self.link.poll() {
             let key = ready.tile.key;
-            if wanted.get(&key).is_some_and(|t| Arc::ptr_eq(t, &ready.tile)) {
+            if ready.exclusion_serial != exclusion_serial
+                || !wanted.get(&key).is_some_and(|t| Arc::ptr_eq(t, &ready.tile))
+            {
+                continue;
+            }
+            {
                 self.deferred.remove(&key);
                 match ready.result {
                     Err(e) => self.error = Some(e.to_string()),
@@ -351,6 +357,7 @@ impl GeometryPass for Buildings {
                     }
                 }
             }
+            break;
         }
         // One retry in flight: unchanged focus/demand cannot cause a rebuild/eviction loop.
         if !self.deferred.values().any(|d| d.requested) {

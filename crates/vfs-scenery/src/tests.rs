@@ -997,3 +997,228 @@ fn windows_light_up_at_night() {
     assert!(night_steps > 0.02, "{night_steps:.3} of the wall steps at night: no lit panes");
     assert!(day_steps < 0.005, "{day_steps:.3} of the wall steps by day");
 }
+
+#[test]
+fn exclusion_polygon_validates_inputs_and_handles_all_overlap_cases() {
+    let k = key();
+    let p = |x: f64, y: f64| geo(k, DVec2::new(x, y), 4096);
+
+    assert!(ExclusionPolygon::new(vec![p(0.0, 0.0), p(10.0, 0.0)]).is_err());
+    assert!(ExclusionPolygon::new(vec![p(0.0, 0.0), p(10.0, 0.0), p(20.0, 0.0)]).is_err());
+    assert!(ExclusionPolygon::new(vec![(f64::NAN, 0.0), (0.1, 0.0), (0.0, 0.1)]).is_err());
+    assert!(ExclusionPolygon::new(vec![(2.0, 0.0), (0.1, 0.0), (0.0, 0.1)]).is_err());
+    assert!(ExclusionPolygon::new(vec![(0.0, 4.0), (0.1, 0.0), (0.0, 0.1)]).is_err());
+
+    // Closing duplicate vertex is stripped automatically.
+    let closed_ring =
+        vec![p(1000.0, 1000.0), p(2000.0, 1000.0), p(2000.0, 2000.0), p(1000.0, 2000.0), p(1000.0, 1000.0)];
+    let mask = ExclusionPolygon::new(closed_ring).unwrap();
+    assert_eq!(mask.ring().len(), 4);
+
+    // 1. Building completely inside mask.
+    let inside = [p(1200.0, 1200.0), p(1800.0, 1200.0), p(1800.0, 1800.0), p(1200.0, 1800.0)];
+    assert!(mask.intersects_polygon(&inside, &[]));
+
+    // 2. Mask completely inside building.
+    let enclosing = [p(500.0, 500.0), p(2500.0, 500.0), p(2500.0, 2500.0), p(500.0, 2500.0)];
+    assert!(mask.intersects_polygon(&enclosing, &[]));
+
+    // 3. Cross (+) overlap where NO vertex of either polygon lies inside the other.
+    let horizontal = ExclusionPolygon::new(vec![
+        p(1000.0, 1400.0),
+        p(2000.0, 1400.0),
+        p(2000.0, 1600.0),
+        p(1000.0, 1600.0),
+    ])
+    .unwrap();
+    let vertical = [p(1400.0, 1000.0), p(1600.0, 1000.0), p(1600.0, 2000.0), p(1400.0, 2000.0)];
+    assert!(horizontal.intersects_polygon(&vertical, &[]));
+
+    // 4. Disjoint building is untouched.
+    let outside = [p(2200.0, 1000.0), p(2600.0, 1000.0), p(2600.0, 2000.0), p(2200.0, 2000.0)];
+    assert!(!mask.intersects_polygon(&outside, &[]));
+
+    // 5. Mask strictly inside a courtyard hole does NOT intersect the solid building ring.
+    let hole = vec![p(800.0, 800.0), p(2200.0, 800.0), p(2200.0, 2200.0), p(800.0, 2200.0)];
+    assert!(!mask.intersects_polygon(&enclosing, &[hole]));
+
+    // 6. Antimeridian-straddling exclusion polygon overlaps a building crossing +-PI.
+    let e_lon = std::f64::consts::PI - 0.002;
+    let b_lon = std::f64::consts::PI - 0.001;
+    let dl_mask =
+        ExclusionPolygon::new(vec![(0.10, e_lon), (0.10, -e_lon), (0.11, -e_lon), (0.11, e_lon)]).unwrap();
+    let dl_bldg = [(0.102, b_lon), (0.102, -b_lon), (0.108, -b_lon), (0.108, b_lon)];
+    assert!(dl_mask.intersects_polygon(&dl_bldg, &[]));
+}
+
+#[test]
+fn build_buildings_with_exclusions_suppresses_overlapping_buildings_and_keeps_neighbours_and_water() {
+    let s = surface(100.0);
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    let add_bldg = |t: &mut VectorTile, id: u64, pts: &[(i32, i32)]| {
+        t.buildings.push(VectorFeature {
+            id: Some(id),
+            ordinal: id as u32,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon { exterior: ring(pts), holes: Vec::new() }]),
+            attributes: Building { render_height: Some(10.0), ..Building::default() },
+        });
+    };
+    // Building 1: strictly inside exclusion [900..1500, 900..1500].
+    add_bldg(&mut t, 1, &[(1000, 1000), (1400, 1000), (1400, 1400), (1000, 1400)]);
+    // Building 2: partially crosses eastern edge of exclusion.
+    add_bldg(&mut t, 2, &[(1450, 1100), (1800, 1100), (1800, 1300), (1450, 1300)]);
+    // Building 3: completely outside exclusion.
+    add_bldg(&mut t, 3, &[(2400, 2400), (2800, 2400), (2800, 2800), (2400, 2800)]);
+    // Water polygon directly inside exclusion: must NOT be excluded.
+    t.water.push(VectorFeature {
+        id: Some(99),
+        ordinal: 1,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(950, 950), (1450, 950), (1450, 1450), (950, 1450)]),
+            holes: Vec::new(),
+        }]),
+        attributes: Water::default(),
+    });
+
+    let p = |x: f64, y: f64| geo(key(), DVec2::new(x, y), 4096);
+    let mask =
+        ExclusionPolygon::new(vec![p(900.0, 900.0), p(1500.0, 900.0), p(1500.0, 1500.0), p(900.0, 1500.0)])
+            .unwrap();
+
+    let unmasked = build_buildings(&t, &s).unwrap();
+    assert_eq!(unmasked.stats.buildings, 3);
+    assert_eq!(unmasked.stats.excluded, 0);
+    assert_eq!(unmasked.stats.water, 1);
+
+    let masked = build_buildings_with_exclusions(&t, &s, &[mask]).unwrap();
+    assert_eq!(masked.stats.buildings, 1);
+    assert_eq!(masked.stats.excluded, 2);
+    assert_eq!(masked.stats.water, 1);
+    assert_eq!(masked.parts.len(), 1);
+    assert_eq!(masked.parts[0].feature_id, Some(3));
+    assert!(masked.water_first < masked.element_count());
+}
+
+#[test]
+fn exclusion_decision_agrees_across_adjacent_tile_seams() {
+    let s = surface(100.0);
+    let left_key = key();
+    let right_key = TileKey { z: left_key.z, x: left_key.x + 1, y: left_key.y };
+
+    // A single building spanning from x=3900 in left_key to x=200 in right_key.
+    let mut left_tile = decode_tile(left_key, "test", &[]).unwrap();
+    left_tile.buildings.push(VectorFeature {
+        id: Some(7),
+        ordinal: 1,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(3900, 1500), (4296, 1500), (4296, 1800), (3900, 1800)]),
+            holes: Vec::new(),
+        }]),
+        attributes: Building { render_height: Some(12.0), ..Building::default() },
+    });
+    let mut right_tile = decode_tile(right_key, "test", &[]).unwrap();
+    right_tile.buildings.push(VectorFeature {
+        id: Some(7),
+        ordinal: 1,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(-196, 1500), (200, 1500), (200, 1800), (-196, 1800)]),
+            holes: Vec::new(),
+        }]),
+        attributes: Building { render_height: Some(12.0), ..Building::default() },
+    });
+
+    // Exclusion lies strictly in right_key's portion of the building (x=50..180 in right_key).
+    let pr = |x: f64, y: f64| geo(right_key, DVec2::new(x, y), 4096);
+    let mask =
+        ExclusionPolygon::new(vec![pr(50.0, 1550.0), pr(180.0, 1550.0), pr(180.0, 1750.0), pr(50.0, 1750.0)])
+            .unwrap();
+
+    let left_mesh = build_buildings_with_exclusions(&left_tile, &s, std::slice::from_ref(&mask)).unwrap();
+    let right_mesh = build_buildings_with_exclusions(&right_tile, &s, &[mask]).unwrap();
+    assert_eq!(left_mesh.stats.buildings, 0);
+    assert_eq!(left_mesh.stats.excluded, 1);
+    assert_eq!(right_mesh.stats.buildings, 0);
+    assert_eq!(right_mesh.stats.excluded, 1);
+}
+
+#[test]
+fn scenery_link_set_exclusions_rebuilds_resident_tile_and_clears_when_removed() {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    let Some(mut capture) = Capture::for_test(64, 64) else {
+        return;
+    };
+    let (lat, lon) = geo(key(), DVec2::splat(2048.0), 4096);
+    let s = surface(100.0);
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    for (id, pts) in [
+        (1_u64, [(1000, 1000), (1400, 1000), (1400, 1400), (1000, 1400)]),
+        (2_u64, [(2400, 2400), (2800, 2400), (2800, 2800), (2400, 2800)]),
+    ] {
+        t.buildings.push(VectorFeature {
+            id: Some(id),
+            ordinal: id as u32,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon { exterior: ring(&pts), holes: Vec::new() }]),
+            attributes: Building { render_height: Some(15.0), ..Building::default() },
+        });
+    }
+    let tile_arc = Arc::new(t);
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    link.want([Arc::clone(&tile_arc)]).unwrap();
+
+    let [_, e, d] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -d;
+    let target = DVec3::from(to_ecef(lat, lon, 110.0));
+    let inputs = FrameInputs {
+        eye_ecef: target + e * 300.0 + up * 100.0,
+        forward: (-e * 300.0 - up * 100.0).normalize().as_vec3(),
+        up: up.as_vec3(),
+        fov_y: 45_f32.to_radians(),
+        sun: up.as_vec3(),
+        exposure: Exposure::Manual(8.0),
+        dt: 1.0 / 60.0,
+    };
+    let wait_for = |capture: &mut Capture, cond: &dyn Fn(&SceneryStatus) -> bool| {
+        let start = Instant::now();
+        loop {
+            capture.frame(&inputs).unwrap();
+            let st = link.status();
+            if cond(&st) {
+                return st;
+            }
+            assert!(start.elapsed() < Duration::from_secs(30), "timed out waiting on status: {st:?}");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+
+    // 1. No exclusions -> both buildings resident.
+    wait_for(&mut capture, &|st| st.gpu_tiles == 1 && st.buildings == 2);
+
+    // 2. Exclude building 1 -> rebuilt resident tile holds only building 2.
+    let p = |x: f64, y: f64| geo(key(), DVec2::new(x, y), 4096);
+    let mask1 =
+        ExclusionPolygon::new(vec![p(900.0, 900.0), p(1500.0, 900.0), p(1500.0, 1500.0), p(900.0, 1500.0)])
+            .unwrap();
+    link.set_exclusions(vec![mask1.clone()]).unwrap();
+    wait_for(&mut capture, &|st| st.gpu_tiles == 1 && st.buildings == 1);
+
+    // 3. Exclude both buildings -> empty mesh drops the resident tile cleanly.
+    let mask2 = ExclusionPolygon::new(vec![
+        p(2300.0, 2300.0),
+        p(2900.0, 2300.0),
+        p(2900.0, 2900.0),
+        p(2300.0, 2900.0),
+    ])
+    .unwrap();
+    link.set_exclusions(vec![mask1, mask2]).unwrap();
+    wait_for(&mut capture, &|st| st.gpu_tiles == 0 && st.buildings == 0 && st.pending == 0);
+
+    // 4. Clearing exclusions restores both buildings.
+    link.set_exclusions(Vec::new()).unwrap();
+    wait_for(&mut capture, &|st| st.gpu_tiles == 1 && st.buildings == 2);
+}
