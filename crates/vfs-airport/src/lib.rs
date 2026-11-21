@@ -24,7 +24,7 @@ pub use geometry::{
 };
 pub use kit::{
     KJAC_LAYOUT_TOML, KitError, Layout, LayoutCatalogueDelta, PlacedStructure, RunwayFrame, RunwaySpec,
-    StructureSpec, model_to_ecef_rotation, place_kit, place_kjac_kit,
+    StructureFootprint, StructureSpec, model_to_ecef_rotation, place_kit, place_kjac_kit,
 };
 
 const AIRPORT_WGSL: Shader = vfs_render::shader!("airport.wgsl");

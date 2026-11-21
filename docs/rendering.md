@@ -227,6 +227,28 @@ The native footer credits bundled OSM pavement even without `VFS_CACHE` or build
 No network requests participate in this bake or in contact/height queries. Per-way width adjustment
 against imagery remains part of the lead's visual sign-off.
 
+## Airport building kit (KJAC)
+
+When `VFS_ASSETS_OUT` contains the built `airports/KJAC/kit/kjac_*.glb` structures, the native app
+loads those seven standalone models in both the interactive window and `--capture-flight`
+(`vfs-airport::kit`, `vfs-app::kit`; `kjac_papi4` is omitted in favour of `vfs-airport`'s procedural
+PAPI).
+
+- **Placement and shadows:** each structure is anchored in the catalogue runway midpoint frame,
+  seated at the lowest `vfs-world` surface height under its oriented footprint, and casts into the
+  terrain sun-shadow cascades. Structures remain hidden while any footprint sample is `Stale`, and
+  re-place as streamed elevation refines (`Parent` to `Dem`/`Patched` and finer DEM zooms).
+- **Lighting and animation:** backlit signs modulate glTF `emissiveFactor` by `emissiveTexture`
+  (`vfs-model`), so legends keep their authored colour at night. The dusk/night emission levels
+  (cd/m² per authored emissive factor) are estimates set against the −13 EV exposure floor, not
+  measured values. The rotating aerodrome beacon steps on simulation time (12 RPM) and the windsock
+  turns downwind.
+- **OSM building exclusion:** whenever KJAC kit structures are loaded, `vfs-scenery` suppresses
+  OpenStreetMap building extrusions whose footprints overlap a loaded kit footprint (with a 2 m
+  margin for OSM digitization offset; water polygons are never excluded) so extruded boxes do not
+  double-render over the kit structures. Leaving KJAC clears the mask, and runs without
+  `VFS_ASSETS_OUT` leave OSM airport buildings unchanged.
+
 ## Checks
 
 - The renderer asks wgpu for Vulkan, Metal or DX12 only (`Gpu::instance`). Its lighting and occlusion passes load depth texels, which wgpu cannot translate to GLSL, so a machine with only OpenGL finds no adapter, and the GPU tests skip there instead of failing at the first pipeline.
