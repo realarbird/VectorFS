@@ -1,9 +1,9 @@
 {
   "agent": "claude",
   "blockers": [],
-  "note": "Aircraft map 32537bb; terrain cascades on main; building casters 8e326f6 on claude/laughing-goldberg-tiduby (verify 449/0/1), awaiting Codex/Antigravity review. Rivers follow the ground 57c0638, awaiting review.",
+  "note": "main c14d70c (+docs e00b430): KJAC exclusion mask landed, verify 522/0/1. Lane 220c2ac awaits code reviews (Antigravity) for 3274339, 83dbf53, 22d988b, 64bcfa3/69a6982/577fc70, f769763, b48ad74; then lands with 182529f (backlit snow; combined tests pass).",
   "schema_version": 1,
   "state": "waiting_for_review",
-  "task": "m2-shadows",
-  "updated_at": "2026-11-10T06:27:16+00:00"
+  "task": "vectorfs-graphics",
+  "updated_at": "2026-11-21T15:01:45+00:00"
 }
