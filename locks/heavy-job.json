@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-21T09:29:04+00:00",
+  "expires_at": "2026-11-21T08:39:09+00:00",
   "reason": "verify main + #8/#9 (d1eead1)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "95ab2db545f24b3cac5f640029b38e7d",
-  "updated_at": "2026-11-21T08:29:04+00:00"
+  "updated_at": "2026-11-21T08:39:09+00:00"
 }
