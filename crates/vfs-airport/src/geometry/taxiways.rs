@@ -51,6 +51,8 @@ pub const MAST_HEIGHT: f64 = 25.0;
 const MAST_SETBACK: f64 = 3.0;
 const MAST_RUNWAY_CLEARANCE: f64 = 250.0;
 const MAST_TAXIWAY_CLEARANCE: f64 = 45.0;
+/// Nor does a mast stand within this of one of the building kit's structures.
+const MAST_STRUCTURE_CLEARANCE: f64 = 5.0;
 
 type Point = [f64; 2];
 
@@ -195,6 +197,28 @@ fn edge_candidates(segments: &[Segment], side: f64, offset: f64) -> Vec<Point> {
     out
 }
 
+/// The building kit's structures at `airport`, each a quad in the local plane, `margin` wider all
+/// round; none at an airport without a kit.
+fn structures(airport: &Airport, local: &Local, margin: f64) -> Vec<[Point; 4]> {
+    if !airport.icao.eq_ignore_ascii_case("KJAC") {
+        return Vec::new();
+    }
+    crate::kit::Layout::kjac()
+        .and_then(|layout| layout.structure_footprints(airport, margin))
+        .map(|footprints| footprints.iter().map(|f| f.corners.map(|(lat, lon)| local.to(lat, lon))).collect())
+        .unwrap_or_default()
+}
+
+/// Whether `p` lies in the convex `quad`, whichever way it winds.
+fn in_quad(p: Point, quad: &[Point; 4]) -> bool {
+    let sides = (0..4).map(|i| {
+        let (a, b) = (quad[i], quad[(i + 1) % 4]);
+        (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+    });
+    let sides: Vec<f64> = sides.collect();
+    sides.iter().all(|&s| s >= 0.0) || sides.iter().all(|&s| s <= 0.0)
+}
+
 /// Points every `spacing` metres along `segments`, straight or curved alike, `offset` to the
 /// `side`.
 fn spaced(segments: &[Segment], side: f64, offset: f64, spacing: f64) -> Vec<Point> {
@@ -331,6 +355,7 @@ impl TaxiwayPlan {
                 .map(|w| segment_distance(p, w[0], w[1]))
                 .fold(f64::INFINITY, f64::min)
         };
+        let structures = structures(airport, &local, MAST_STRUCTURE_CLEARANCE);
         let mut masts: Vec<Point> = Vec::new();
         for apron in layout.aprons() {
             for (index, ring) in apron.rings.iter().enumerate() {
@@ -346,6 +371,7 @@ impl TaxiwayPlan {
                     if layout.paved(lat, lon)
                         || runways.distance(p) < MAST_RUNWAY_CLEARANCE
                         || off_taxiways(p) < MAST_TAXIWAY_CLEARANCE
+                        || structures.iter().any(|quad| in_quad(p, quad))
                         || masts.iter().any(|&q| length(sub(p, q)) < 0.6 * MAST_SPACING)
                     {
                         continue;
@@ -613,6 +639,17 @@ mod tests {
             }
         }
         assert!(k.geometry.floods.iter().all(|m| m.height == MAST_HEIGHT));
+        // None stands in or within 5 m of one of the building kit's structures, which a mast 3 m
+        // off the apron by the terminal did.
+        let airport = find_airport("KJAC").unwrap();
+        let footprints = crate::kit::Layout::kjac().unwrap().structure_footprints(&airport, 5.0).unwrap();
+        assert!(footprints.len() > 3);
+        for &p in &masts {
+            for f in &footprints {
+                let quad = f.corners.map(|(lat, lon)| k.local.to(lat, lon));
+                assert!(!in_quad(p, &quad), "mast {p:?} stands in {}", f.id);
+            }
+        }
     }
 
     /// Blue lights stand just outside every taxiway's edge, never on pavement or by a runway, and
