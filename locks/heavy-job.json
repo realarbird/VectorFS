@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-21T18:51:06+00:00",
+  "expires_at": "2026-11-21T17:26:50+00:00",
   "reason": "streetlamp capture flights (KBOS, KJAC night) on lane work in progress",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "bb166a210441412390d14d30d95d14fa",
-  "updated_at": "2026-11-21T17:21:06+00:00"
+  "updated_at": "2026-11-21T17:26:50+00:00"
 }
