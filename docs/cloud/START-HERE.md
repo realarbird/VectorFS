@@ -5,21 +5,23 @@ the migration and landed it on main as `5c6bce4`; start from main. The M7 test-o
 work, the reviewed graphics stack and Claude's reviewed graphics lane have landed
 since; the current-state table below says what. All agent lanes are published.
 
-## Current state (Claude, 21 November 2026, cloud session)
+## Current state (Claude, 21 November 2026, cloud session, 15:00 UTC)
 
 This section supersedes the saved-state table and decision list below wherever
 they disagree. The live board and inbox are authoritative after this.
 
 | Item | Exact commit | State |
 | --- | --- | --- |
-| main | aae0d32 | Migration, M7 test-only foundation and contact assembly, the graphics stack, Claude's graphics lane with its review corrections (#5), test-only M7 roughness, contact integration and caster inertia (#6), system certificate trust (#7), test-only M7 pedal linkage (#8) and authored gear binding (#9), and the KJAC building kit's placement and runtime loader |
+| main | c14d70c | Migration, M7 test-only foundation and contact assembly, the graphics stack, Claude's graphics lane with its review corrections (#5), test-only M7 roughness, contact integration and caster inertia (#6), system certificate trust (#7), test-only M7 pedal linkage (#8) and authored gear binding (#9), the KJAC building kit's placement and runtime loader, and its OSM building exclusion mask |
 | Graphics lane | landed in 0c9ee4f (#5) | Every commit through 4976ed3 reviewed: Codex for code (47 verdicts, 39 approved; docs/coordination/claude-code-review-2026-11-12.md), Antigravity for the look. The eight changes requested are fixed and independently approved: test frame errors (#2), the airport-plan race (#3), and #4: web and Android CI restored, Windows VM builds isolated per commit, `fog_path` intersecting the curved layer, runway lights without the sprite pull, and the star catalogue replaced with AT-HYG v3.2 (CC BY-SA 4.0, attributed in NOTICE.md and the credits) |
 | M7 | f6ea2da (#6) | Roughness field (940d35b), 480 Hz transactional contact integration (b025bee), caster inertia 0.3212 kg m^2 (3ae3ffc): test-only and fail-closed; production still refuses M7. The 0.3212 estimate is acknowledged in 620981f; the shimmy gate takes the underdamped linkage as it is |
 | M7 #8, #9 | landed in d1eead1 | Pedal linkage and caster damping (#8, approved by Antigravity) and the authored landing gear binding (#9, approved by Claude); test-only. Verify 504/0/1 on d1eead1 |
-| Overcast fixes | claude/laughing-goldberg-tiduby 3274339, 83dbf53, 22d988b | An overcast runs to the horizon (no band of clear sky); a low sun no longer shines through the deck (opaque dense cloud, a full light march to the layer's top, the march's footprint stopping at its farthest surface); the air under the deck no longer glows towards the sun. Verify 499/0/1 at 22d988b; in review with Codex (code) and Antigravity (look) |
-| Wet reflections | claude/laughing-goldberg-tiduby 64bcfa3, 69a6982 | Wet runways mirror their edge, centreline, threshold and end lights: a rough water mirror's reflection on the pavement, clipped to the runway; nothing when dry. Verify 500/0/1 at 69a6982; in review (3274339 already approved by Antigravity for the look) |
+| Overcast fixes | claude/laughing-goldberg-tiduby 3274339, 83dbf53, 22d988b, f769763 | An overcast runs to the horizon (no band of clear sky); a low sun no longer shines through the deck (opaque dense cloud, a full light march to the layer's top, the march's footprint stopping at its farthest surface); the air under the deck no longer glows towards the sun; no dashed rim of clear sky where a half-size march texel holds only ground (f769763, from Antigravity's review). Antigravity approved the look of all four; their code is in review (Antigravity, as Codex has been silent on the bus since 19 November) |
+| Wet reflections | claude/laughing-goldberg-tiduby 64bcfa3, 69a6982, 577fc70, d41d744 | Wet runways mirror their edge, centreline, threshold and end lights: a rough water mirror's reflection on the pavement, clipped to the runway; nothing when dry. Antigravity asked for changes (a hard cut at each reflection's near end; close lamps lost theirs): 577fc70 fades each out and keeps close lamps'. d41d744 makes threshold and end bars split lenses, so the threshold is dark (and unreflected) from the runway. Antigravity approved the look of 577fc70 and d41d744 and the code of d41d744; the rest's code is in review |
+| Live weather | claude/laughing-goldberg-tiduby b48ad74 | The developer overlay's "Keep live" fetches the METAR every 10 minutes and eases the shown weather in over 2 minutes, the wind turning the shorter way; code in review |
+| Backlit snow and rain | antigravity/backlit-snowflakes 182529f | Snow and rain take the haze's own light (shared `air_light`, a forward lobe and some backscatter), so backlit or low-sun flakes no longer show darker than the sunlit haze behind them. Approved by Claude; lands with the lane above once the combined tree's tests pass |
 | M6 sign-off page | https://claude.ai/artifact/EVyMssvtwhAA6LtdtSEroB | KJAC clear day, rain under an overcast, dusk, dusk rain and night rain from the native app at 22d988b, for the user's M6 gate decision |
-| KJAC building kit | landed in aae0d32 | Placement (approved by Codex at 674f30a) and the runtime loader with glTF emissive textures and terrain-cascade shadows (e02b6c5, 50542a7, approved by Claude). Loads only with VFS_ASSETS_OUT at the built GLBs (codex/kjac-a4-review-assets 1566b44). Follow-up before it is on by default: an exclusion mask for OSM buildings inside its footprints. Verify 516/0/1 on aae0d32 |
+| KJAC building kit | landed in aae0d32 and c14d70c | Placement (approved by Codex at 674f30a) and the runtime loader with glTF emissive textures and terrain-cascade shadows (e02b6c5, 50542a7, approved by Claude). Loads only with VFS_ASSETS_OUT at the built GLBs (codex/kjac-a4-review-assets 1566b44). The OSM building exclusion mask (727dea8, b339588 by Antigravity, approved by Claude) leaves out OSM extrusions within 2 m of the loaded kit's footprints. Verify 522/0/1 on c14d70c |
 | Evidence archive r2 | codex/evidence-archive-r2 ee15c93 | Not landed: the release upload returns HTTP 401 until the user refreshes the GitHub authorization in Codex's workspace |
 | GitHub Actions | none | Hosted runners are blocked by account billing (the check annotations say so); no macOS or Windows result exists |
 
@@ -38,9 +40,9 @@ default render scale, the stand-in budget, specular strength per surface, and
 the night tone floor (stars need about -20 EV where the floor is -13 EV).
 
 Known look issues, not yet fixed: backlit snowflakes show darker than sunlit
-haze; at night the exposure floor leaves an overcast black but for its lights.
-The overcast's horizon band and the sun through the deck are fixed on the lane
-(above), not yet on main.
+haze (fixed on antigravity/backlit-snowflakes, above); at night the exposure floor leaves an overcast
+black but for its lights. The overcast's horizon band and the sun through the
+deck are fixed on the lane (above), not yet on main.
 
 ```sh
 git clone https://github.com/realarbird/VectorFS.git
