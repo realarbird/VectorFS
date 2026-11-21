@@ -87,6 +87,34 @@ pub fn shown_colour(light: &Light, eye: DVec3, lit: Option<u32>) -> [f32; 3] {
     colour.map(|c| c * share)
 }
 
+/// The rotating beacon turns at 12 rpm, its white and green lenses half a turn apart, so each
+/// colour flashes once every 5 s; each beam has a Gaussian width of 3 degrees in azimuth (5
+/// degrees across at half its intensity), so a flash lasts about 0.07 s. Upwards it is brightest
+/// a few degrees over the horizon. Estimates of the order of an L-801 beacon's. It runs from
+/// sunset to sunrise: with the sun's centre this many degrees under the horizon.
+const BEACON_RPM: f64 = 12.0;
+const BEACON_BEAM: f64 = 3.0 * std::f64::consts::PI / 180.0;
+const BEACON_SUNSET_DEG: f64 = -0.833;
+
+/// The share of its peak intensity the beacon's white (`green` false) or green lens sends an eye
+/// at `azimuth` from it (radians clockwise from north) and `elevation` over its horizontal,
+/// `seconds` into its turning.
+pub fn beacon_share(seconds: f64, azimuth: f64, elevation: f64, green: bool) -> f32 {
+    let tau = std::f64::consts::TAU;
+    // The turn starts with the white lens facing east and the green west, so an eye north or
+    // south of it sees no flash for the first quarter of a turn.
+    let start = 0.25 * tau + if green { 0.5 * tau } else { 0.0 };
+    let facing = (seconds * BEACON_RPM / 60.0).rem_euclid(1.0) * tau + start;
+    let off = (azimuth - facing + 0.5 * tau).rem_euclid(tau) - 0.5 * tau;
+    let smooth = |a: f64, b: f64, x: f64| {
+        let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    };
+    let degrees = elevation.to_degrees();
+    let upward = smooth(-15.0, 2.0, degrees) * (1.0 - 0.7 * smooth(10.0, 40.0, degrees));
+    ((-(off / BEACON_BEAM).powi(2)).exp() * upward) as f32
+}
+
 /// The sequenced approach light bar lit `seconds` into the flash, of bars `0..=farthest` counted
 /// out from the threshold: the farthest first, then each nearer one, once every `FLASH_PERIOD`.
 pub fn flashing_bar(seconds: f64, farthest: u32) -> u32 {
@@ -359,7 +387,26 @@ impl GeometryPass for AirportPass {
         let lit = bars.map(|farthest| flashing_bar(self.clock, farthest));
         self.scratch.clear();
         for light in &mesh.lights {
-            let colour = shown_colour(light, view.eye_ecef, lit);
+            let colour = match light.kind {
+                LightKind::Beacon(green) => {
+                    // The eye's bearing and elevation from the beacon, in its local frame.
+                    let at = vfs_core::geodesy::from_ecef(light.ecef.to_array());
+                    let [north, east, down] =
+                        vfs_core::geodesy::ned_basis(at.lat, at.lon).map(DVec3::from_array);
+                    let up = -down;
+                    let to_eye = (view.eye_ecef - light.ecef).normalize_or(up);
+                    let azimuth = to_eye.dot(east).atan2(to_eye.dot(north));
+                    let elevation = to_eye.dot(up).clamp(-1.0, 1.0).asin();
+                    let sun = view.sun_ecef.as_dvec3().normalize_or(up).dot(up);
+                    let share = if sun < BEACON_SUNSET_DEG.to_radians().sin() {
+                        beacon_share(self.clock, azimuth, elevation, green)
+                    } else {
+                        0.0
+                    };
+                    light.colour.map(|c| c * share)
+                }
+                _ => shown_colour(light, view.eye_ecef, lit),
+            };
             let strip = light.strip.filter(|_| light.kind.on_pavement().is_some());
             self.scratch.push(LightInstance {
                 centre: (light.ecef - mesh.anchor).as_vec3().to_array(),
@@ -547,6 +594,28 @@ mod tests {
     #[test]
     fn hot_reload_finds_the_shader_it_was_built_from() {
         assert_eq!(std::fs::read_to_string(AIRPORT_WGSL.path).unwrap(), AIRPORT_WGSL.text);
+    }
+
+    /// The beacon flashes white towards an eye once every 5 s and green half that later, each
+    /// flash a fraction of a second; dimmer far below its horizontal.
+    #[test]
+    fn the_beacon_flashes_white_then_green_every_five_seconds() {
+        let south = std::f64::consts::PI;
+        // White starts facing east and faces south a quarter of a turn later: 1.25 s at 12 rpm.
+        let at = |t: f64, green: bool| beacon_share(t, south, 3f64.to_radians(), green);
+        assert!(at(1.25, false) > 0.95, "{}", at(1.25, false));
+        assert!(at(1.25, true) < 1e-6);
+        assert!(at(3.75, true) > 0.95, "{}", at(3.75, true));
+        assert!(at(6.25, false) > 0.95, "a turn later");
+        // Nothing towards an eye due north for the first second.
+        assert!((0..60).all(|i| beacon_share(f64::from(i) / 60.0, 0.0, 0.05, false) < 1e-6
+            && beacon_share(f64::from(i) / 60.0, 0.0, 0.05, true) < 1e-6));
+        // The flash: half the peak or more within 0.03 s either side (2.2 degrees of turn),
+        // nothing a quarter of a second off.
+        assert!(at(1.25 + 0.03, false) > 0.5 && at(1.25 + 0.25, false) < 1e-3);
+        // Much less for an eye well below it, as on the ground close by.
+        assert!(beacon_share(1.25, south, -20f64.to_radians(), false) < 0.01);
+        assert!(beacon_share(1.25, south, 30f64.to_radians(), false) < at(1.25, false));
     }
 
     /// The flash runs from the farthest flasher to the threshold twice a second, at any frame

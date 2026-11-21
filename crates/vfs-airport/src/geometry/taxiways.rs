@@ -5,12 +5,15 @@
 //! Runway holding position markings, taxilanes and stands' lead-in lines come from a separate
 //! OpenStreetMap extract (`markings.rs`), since the bake does not include them.
 
+use glam::DVec3;
+use vfs_core::geodesy::to_ecef;
 use vfs_core::types::TerrainSampler;
 use vfs_world::airports::{Airport, metres_per_radian};
 use vfs_world::pavement::PavementLayout;
 
 use super::{
-    Geometry, Light, LightKind, PAINT_LIFT, PAINT_SPACING, Paint, TAXIWAY_ASPHALT_LIFT, on_surface, strips,
+    Geometry, Light, LightKind, PAINT_LIFT, PAINT_SPACING, Paint, TAXIWAY_ASPHALT_LIFT, ground_height,
+    on_surface, strips,
 };
 
 /// FAA taxiway centreline marking: a continuous 6 in (15 cm) yellow line (AC 150/5340-1).
@@ -72,6 +75,14 @@ const FACADE_SPACING: f64 = 45.0;
 pub const FACADE_HEIGHT: f64 = 12.0;
 const FACADE_OUT: f64 = 1.5;
 pub const FACADE_LUMENS: f64 = 100_000.0;
+/// The rotating beacon's head on the building kit's tower and fire station: model x and z, and
+/// the height over the structure's base (build_kjac.py's `beacon_pos`). Its white and green lenses
+/// are this wide (the model's) and this intense, about an L-801's (estimates).
+const BEACON_MODEL: [f64; 2] = [2.0, 13.0];
+const BEACON_HEIGHT: f64 = 17.05;
+const BEACON_LENS: f32 = 0.44;
+const BEACON_WHITE_CD: f32 = 75_000.0;
+const BEACON_GREEN_CD: f32 = 15_000.0;
 
 type Point = [f64; 2];
 
@@ -292,6 +303,27 @@ fn structures(airport: &Airport, local: &Local, margin: f64) -> Vec<[Point; 4]> 
         .unwrap_or_default()
 }
 
+/// The building kit's tower and fire station at `airport`, in the local plane: its beacon head
+/// and its footprint's corners.
+fn tower(airport: &Airport, local: &Local) -> Option<(Point, [Point; 4])> {
+    const ID: &str = "kjac_tower_arff";
+    if !airport.icao.eq_ignore_ascii_case("KJAC") {
+        return None;
+    }
+    let layout = crate::kit::Layout::kjac().ok()?;
+    let spec = layout.structures.iter().find(|s| s.id == ID)?;
+    let footprints = layout.structure_footprints(airport, 0.0).ok()?;
+    let quad = footprints.iter().find(|f| f.id == ID)?.corners.map(|(lat, lon)| local.to(lat, lon));
+    // The corners are the model's (-x, -z), (x, -z), (x, z) and (-x, z).
+    let centre = quad.iter().fold([0.0, 0.0], |c, p| [c[0] + p[0] / 4.0, c[1] + p[1] / 4.0]);
+    let along = |to: Point, from: Point, across: f64, m: f64| {
+        [(to[0] - from[0]) / across * m, (to[1] - from[1]) / across * m]
+    };
+    let x = along(quad[1], quad[0], spec.footprint_x_m, BEACON_MODEL[0]);
+    let z = along(quad[3], quad[0], spec.footprint_z_m, BEACON_MODEL[1]);
+    Some(([centre[0] + x[0] + z[0], centre[1] + x[1] + z[1]], quad))
+}
+
 /// Whether `p` lies in the convex `quad`, whichever way it winds.
 fn in_quad(p: Point, quad: &[Point; 4]) -> bool {
     let sides = (0..4).map(|i| {
@@ -344,6 +376,16 @@ pub struct TaxiwayPlan {
     facades: Vec<(f64, f64)>,
     /// The taxiways' and aprons' asphalt, each triangle's corners as `lights`.
     pavement: Vec<[(f64, f64); 3]>,
+    /// The rotating beacon, where the airport's kit has a tower.
+    beacon: Option<Beacon>,
+}
+
+/// Where the rotating beacon's head is, as `TaxiwayPlan::lights`, and the ground its tower stands
+/// on: the footprint's corners and middle, its base the lowest of them.
+#[derive(Debug)]
+struct Beacon {
+    head: (f64, f64),
+    ground: [(f64, f64); 5],
 }
 
 impl TaxiwayPlan {
@@ -356,6 +398,7 @@ impl TaxiwayPlan {
             && self.masts.is_empty()
             && self.facades.is_empty()
             && self.pavement.is_empty()
+            && self.beacon.is_none()
     }
 
     /// The plan for `airport`'s pavement bake; an airport without one has none. A bake that does
@@ -493,6 +536,12 @@ impl TaxiwayPlan {
                 }
             }
         }
+        // The rotating beacon, on the kit's tower.
+        plan.beacon = tower(airport, &local).map(|(head, quad)| {
+            let middle = quad.iter().fold([0.0, 0.0], |c, p| [c[0] + p[0] / 4.0, c[1] + p[1] / 4.0]);
+            let ground = [quad[0], quad[1], quad[2], quad[3], middle].map(|p| local.geodetic(p));
+            Beacon { head: local.geodetic(head), ground }
+        });
         // Floodlights on the kit's larger buildings, along the face that looks most towards the
         // nearest runway.
         for quad in structures(airport, &local, 0.0) {
@@ -656,6 +705,27 @@ impl Geometry {
         for &(lat, lon) in &plan.masts {
             let (foot, _) = on_surface(surface, lat, lon, 0.0, elevation);
             self.floods.push(super::FloodMast { foot, height: MAST_HEIGHT, lumens: MAST_LUMENS });
+        }
+        if let Some(Beacon { head: (lat, lon), ground }) = plan.beacon {
+            // As the kit stands its structures: on the lowest ground under them.
+            let base = ground
+                .iter()
+                .map(|&(lat, lon)| ground_height(surface, lat, lon, elevation))
+                .fold(f64::INFINITY, f64::min);
+            let ecef = DVec3::from(to_ecef(lat, lon, base + BEACON_HEIGHT));
+            for (green, colour, intensity_cd) in
+                [(false, super::WHITE, BEACON_WHITE_CD), (true, super::GREEN, BEACON_GREEN_CD)]
+            {
+                self.lights.push(Light {
+                    ecef,
+                    colour,
+                    size: BEACON_LENS,
+                    intensity_cd,
+                    kind: LightKind::Beacon(green),
+                    aim: None,
+                    strip: None,
+                });
+            }
         }
         for &(lat, lon) in &plan.facades {
             let (foot, _) = on_surface(surface, lat, lon, 0.0, elevation);
@@ -881,6 +951,38 @@ mod tests {
             let got: f64 = own.iter().map(area).sum();
             assert!((got - expected).abs() < 0.001 * expected, "{got:.0} m² against {expected:.0} m²");
         }
+    }
+
+    /// The rotating beacon's white and green lenses are on the kit's tower and fire station, at its
+    /// model's beacon head: 17.05 m up, 2 m along its x and 13 m along its z from its middle.
+    #[test]
+    fn the_beacon_is_on_the_towers_head() {
+        let k = kjac();
+        let airport = find_airport("KJAC").unwrap();
+        let beacons: Vec<&Light> =
+            k.geometry.lights.iter().filter(|l| matches!(l.kind, LightKind::Beacon(_))).collect();
+        assert_eq!(beacons.len(), 2);
+        assert!(beacons[0].ecef == beacons[1].ecef);
+        let quad = crate::kit::Layout::kjac()
+            .unwrap()
+            .structure_footprints(&airport, 0.0)
+            .unwrap()
+            .into_iter()
+            .find(|f| f.id == "kjac_tower_arff")
+            .unwrap()
+            .corners
+            .map(|(lat, lon)| k.local.to(lat, lon));
+        let head = k.at(beacons[0].ecef);
+        assert!(in_quad(head, &quad));
+        let distance = |a: Point, b: Point| (a[0] - b[0]).hypot(a[1] - b[1]);
+        let middle = quad.iter().fold([0.0, 0.0], |c, p| [c[0] + p[0] / 4.0, c[1] + p[1] / 4.0]);
+        let off = distance(head, middle);
+        assert!((off - 2f64.hypot(13.0)).abs() < 0.05, "{off}");
+        // Nearer the footprint's +z end (corners 2 and 3) than its -z end.
+        assert!(distance(head, quad[3]) < distance(head, quad[0]));
+        assert!(distance(head, quad[2]) < distance(head, quad[3]), "on the +x side");
+        let height = vfs_core::geodesy::from_ecef(beacons[0].ecef.to_array()).altitude;
+        assert!((height - (1_950.0 + BEACON_HEIGHT)).abs() < 0.01, "{height}");
     }
 
     /// The kit's larger buildings carry floodlights on the face towards the runway: three along

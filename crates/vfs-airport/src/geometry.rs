@@ -149,6 +149,8 @@ pub enum LightKind {
     Centreline,
     /// PAPI unit `n`, nearest the runway first.
     Papi(usize),
+    /// The rotating beacon's white lens (`false`) or its green one (`true`).
+    Beacon(bool),
 }
 
 impl LightKind {
@@ -163,7 +165,8 @@ impl LightKind {
             LightKind::TaxiwayEdge
             | LightKind::Approach(_)
             | LightKind::ApproachSteady
-            | LightKind::Papi(_) => None,
+            | LightKind::Papi(_)
+            | LightKind::Beacon(_) => None,
         }
     }
 }
@@ -286,14 +289,20 @@ impl<'a> Frame<'a> {
 /// height for it, the point is laid at `elevation` above the geoid; the app lays everything again
 /// every 2 s while tiles stream.
 fn on_surface(surface: &dyn TerrainSampler, lat: f64, lon: f64, lift: f64, elevation: f64) -> (DVec3, DVec3) {
+    let height = ground_height(surface, lat, lon, elevation);
+    let up = DVec3::new(lat.cos() * lon.cos(), lat.cos() * lon.sin(), lat.sin());
+    (DVec3::from(to_ecef(lat, lon, height + lift)), up)
+}
+
+/// The ground's ellipsoid height at `lat`, `lon`, or the airport's `elevation` over the geoid
+/// where the terrain has none yet.
+fn ground_height(surface: &dyn TerrainSampler, lat: f64, lon: f64, elevation: f64) -> f64 {
     let sample = surface.sample(lat, lon);
-    let height = if sample.quality != TerrainQuality::Stale && sample.height_ellipsoid.is_finite() {
+    if sample.quality != TerrainQuality::Stale && sample.height_ellipsoid.is_finite() {
         sample.height_ellipsoid
     } else {
         elevation + surface.geoid(lat, lon)
-    };
-    let up = DVec3::new(lat.cos() * lon.cos(), lat.cos() * lon.sin(), lat.sin());
-    (DVec3::from(to_ecef(lat, lon, height + lift)), up)
+    }
 }
 
 /// The opposite end's designator: 19 for 01, 36L for 18R.
