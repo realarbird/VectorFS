@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-21T19:16:14+00:00",
-  "reason": "KJAC ground captures with the deferred lamp light",
+  "expires_at": "2026-11-21T19:47:45+00:00",
+  "reason": "KBOS night flight with the deferred lamp light (timings)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "3ffc5d0d57b148d693d903482f461959",
-  "updated_at": "2026-11-21T19:16:14+00:00"
+  "state": "held",
+  "token": "a00a64f1a5e74b058bfbb1efeba615c3",
+  "updated_at": "2026-11-21T19:17:45+00:00"
 }
