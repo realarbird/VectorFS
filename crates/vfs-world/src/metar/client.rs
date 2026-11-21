@@ -150,6 +150,7 @@ impl MetarCache {
         let directory = directory.into();
         std::fs::create_dir_all(&directory)?;
         let agent = ureq::Agent::config_builder()
+            .tls_config(crate::tls_config())
             .timeout_global(Some(REQUEST_TIMEOUT))
             .max_redirects(0)
             .http_status_as_error(false)

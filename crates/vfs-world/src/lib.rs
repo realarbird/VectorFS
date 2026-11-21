@@ -15,3 +15,8 @@ pub use surface::{SurfaceSnapshot, WorldTerrain};
 pub mod metar;
 
 pub mod vector;
+
+/// Use the operating system's trusted certificate authorities for world data requests.
+fn tls_config() -> ureq::tls::TlsConfig {
+    ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build()
+}
