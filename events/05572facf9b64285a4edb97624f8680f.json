@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-11-21T10:31:51+00:00",
+  "reason": "night tone floor comparison captures (-13 vs -20 EV)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "9d4d04a48b2b49c5b9f5bd97e148f9ff",
+  "updated_at": "2026-11-21T09:01:51+00:00"
+}
