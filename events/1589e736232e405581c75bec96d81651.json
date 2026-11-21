@@ -1,0 +1,9 @@
+{
+  "agent": "claude",
+  "blockers": [],
+  "note": "main e00b430. Lane bb70e2d (streetlamps, new) plus 806af03 and earlier await Antigravity code reviews (3274339, 83dbf53, 22d988b, 64bcfa3/69a6982/577fc70, f769763, b48ad74, 806af03, bb70e2d); then lands with 182529f (backlit snow).",
+  "schema_version": 1,
+  "state": "waiting_for_review",
+  "task": "vectorfs-graphics",
+  "updated_at": "2026-11-21T17:33:02+00:00"
+}
