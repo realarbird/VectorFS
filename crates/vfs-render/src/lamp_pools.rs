@@ -1,23 +1,26 @@
 //! Lamps that light the ground under them, as streetlamps and apron floodlights do, seen from
-//! anywhere: the fixture as a sprite, and the pool of its light on the ground.
+//! anywhere: the fixture as a sprite, and its light on the surfaces it reaches.
 //!
 //! A fixture's light goes mostly down. Its intensity towards a direction is a share of its peak
 //! by the angle from straight down ([`lamp_spread`]), and its peak puts its lumens below the
-//! horizontal ([`peak_candela`]). The pool gives off a diffuse ground's share of the lamp's
-//! illuminance there. From above, most of a lit street or apron is its pools.
+//! horizontal ([`peak_candela`]). Its light falls on whatever surfaces the G-buffer holds within
+//! its reach, each giving back its own albedo's share, diffusely: the ground, walls, an aircraft.
+//! From above, most of a lit street or apron is that light on the ground.
 //!
 //! [`LAMP_POOLS_WGSL`] draws them: prepend [`crate::VIEW_WGSL`], [`crate::FOG_WGSL`] and
-//! [`lamp_pool_constants`], then call `lamp_sprite` and `lamp_pool` from the pass's own vertex
-//! entry points with each lamp's eye-relative foot and the local up. [`lamp_pipelines`] makes the
-//! two additive pipelines for them, over the lit frame in the transparent pass.
+//! [`lamp_pool_constants`], then call `lamp_light_volume` and `lamp_sprite` from the pass's own
+//! vertex entry points with each lamp's eye-relative foot and the local up. [`lamp_pipelines`]
+//! makes the two pipelines: the light, in the lamp light pass
+//! ([`crate::GeometryPass::draw_lamp_light`]), and the fixtures, in the transparent pass.
 
 use bytemuck::{Pod, Zeroable};
 
-use crate::frame::{NITS_PER_UNIT, transparent_depth_state, transparent_target};
+use crate::frame::{NITS_PER_UNIT, lamp_light_target, transparent_depth_state, transparent_target};
 use crate::hot::Shader;
 use crate::lamps::SPRITE_PROFILE;
 
-/// WGSL for drawing [`PoolLamp`]s: `lamp_sprite`, `lamp_pool`, `fs_lamp` and `fs_pool`.
+/// WGSL for drawing [`PoolLamp`]s: `lamp_sprite` and `fs_lamp`, `lamp_light_volume` and
+/// `fs_lamp_light`.
 pub const LAMP_POOLS_WGSL: Shader = crate::shader!("shaders/lamp_pools.wgsl");
 
 /// The light's spread, as a share of its peak intensity by the cosine `c` of its angle from
@@ -32,11 +35,11 @@ pub const LAMP_FALL_DEG: f64 = 70.0;
 pub const LAMP_EDGE: f64 = 0.1;
 pub const LAMP_UP: f64 = 0.1;
 pub const LAMP_UP_DEG: f64 = 15.0;
-/// How much of the light on the ground it gives back, as a diffuse surface: asphalt about 0.08,
-/// concrete about 0.25, grass and gardens between. An estimate.
+/// A typical lit ground's reflectance, asphalt about 0.08, concrete about 0.25, grass and gardens
+/// between, for the estimates here; the light itself takes each surface's albedo.
 pub const GROUND_REFLECTANCE: f64 = 0.12;
-/// A pool of light reaches this many lamp heights from its foot, the last part fading out. At
-/// five heights the ground gets about 1.4% of its illuminance under the lamp.
+/// A lamp's light reaches this many lamp heights from its foot, the last part fading out. At five
+/// heights the ground gets about 1.4% of its illuminance under the lamp.
 pub const POOL_REACH: f64 = 5.0;
 
 /// One lamp as the shaders read it, an instance.
@@ -115,25 +118,27 @@ pub fn lamp_pool_constants() -> String {
         ("LAMP_EDGE", LAMP_EDGE as f32),
         ("LAMP_UP", LAMP_UP as f32),
         ("LAMP_UP_DEG", LAMP_UP_DEG as f32),
-        ("GROUND_REFLECTANCE", GROUND_REFLECTANCE as f32),
         ("POOL_REACH", POOL_REACH as f32),
     ]
     .map(|(name, value)| format!("const {name}: f32 = {value:?};\n"))
     .concat()
 }
 
-/// The pools of light and the fixtures over them: additive over the lit frame, behind nearer
-/// surfaces, one [`PoolLamp`] an instance, drawn with six vertices each. `pool` and `sprite` name
-/// the pass's vertex entry points in `module`, which call `lamp_pool` and `lamp_sprite`; draw the
-/// pools first.
+/// The lamps' light on the surfaces they reach, and the fixtures, one [`PoolLamp`] an instance,
+/// drawn with six vertices each. The light draws in the lamp light pass with `light_layout` (the
+/// pass's groups 0 and 1, and [`crate::lamp_light_layout`] at 2), adding to the lit frame; the
+/// fixtures in the transparent pass with `layout`, behind nearer surfaces. `light` and `sprite`
+/// name the pass's vertex entry points in `module`, which call `lamp_light_volume` and
+/// `lamp_sprite`.
 pub fn lamp_pipelines(
     device: &wgpu::Device,
     layout: &wgpu::PipelineLayout,
+    light_layout: &wgpu::PipelineLayout,
     module: &wgpu::ShaderModule,
-    pool: &str,
+    light: &str,
     sprite: &str,
 ) -> [wgpu::RenderPipeline; 2] {
-    let pipeline = |label: &str, vertex: &str, fragment: &str| {
+    let pipeline = |label: &str, layout: &wgpu::PipelineLayout, vertex: &str, fragment: &str, lit: bool| {
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(label),
             layout: Some(layout),
@@ -153,16 +158,19 @@ pub fn lamp_pipelines(
                 module,
                 entry_point: Some(fragment),
                 compilation_options: Default::default(),
-                targets: &[Some(transparent_target())],
+                targets: &[Some(if lit { lamp_light_target() } else { transparent_target() })],
             }),
             primitive: wgpu::PrimitiveState { cull_mode: None, ..Default::default() },
-            depth_stencil: Some(transparent_depth_state()),
+            depth_stencil: (!lit).then(transparent_depth_state),
             multisample: wgpu::MultisampleState::default(),
             multiview_mask: None,
             cache: None,
         })
     };
-    [pipeline("lamp pools", pool, "fs_pool"), pipeline("lamps", sprite, "fs_lamp")]
+    [
+        pipeline("lamp light", light_layout, light, "fs_lamp_light", true),
+        pipeline("lamps", layout, sprite, "fs_lamp", false),
+    ]
 }
 
 #[cfg(test)]

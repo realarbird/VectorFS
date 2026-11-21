@@ -1,5 +1,5 @@
-//! The apron floodlights light the apron at night, most under each mast, less farther from it.
-//! Only the airport pass draws, so the pools of light lie on nothing but the dark.
+//! The apron floodlights light the ground at night, most under each mast, less farther from it.
+//! The ground is the reference ground, the ellipsoid itself, so the airport stands at height 0.
 
 use std::sync::Arc;
 
@@ -10,11 +10,11 @@ use vfs_render::glam::DVec3;
 use vfs_render::{Capture, Exposure, FrameInputs};
 use vfs_world::airports::find_airport;
 
-/// Level ground at 1 950 m, so the apron lies flat where the test expects it.
+/// Level ground on the ellipsoid, where the reference ground lies.
 #[derive(Debug)]
 struct Flat;
 
-const GROUND: f64 = 1_950.0;
+const GROUND: f64 = 0.0;
 const WIDTH: u32 = 240;
 const HEIGHT: u32 = 240;
 
@@ -58,6 +58,7 @@ fn floodlights_light_the_apron_at_night_most_under_each_mast() {
     let masts = Geometry::build(&airport, Some("19"), &Flat).floods;
     let mast = masts.first().expect("KJAC has floodlight masts");
     let Some(mut capture) = Capture::for_test(WIDTH, HEIGHT) else { return };
+    capture.add_reference_ground();
     let mut controller = None;
     capture.add_pass_with(|gpu, layout| {
         let pass = AirportPass::new(gpu, layout);

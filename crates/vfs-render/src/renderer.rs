@@ -70,6 +70,9 @@ pub struct Renderer {
     lamps: Vec<Lamp>,
     lighting_targets_layout: wgpu::BindGroupLayout,
     lighting_targets: wgpu::BindGroup,
+    /// The G-buffer as the passes' lamp light reads it (`lamp_light_layout`).
+    lamp_light_layout: wgpu::BindGroupLayout,
+    lamp_light_group: wgpu::BindGroup,
     post: Post,
     tonemap_uniform: wgpu::Buffer,
     tonemap_sampler: wgpu::Sampler,
@@ -258,6 +261,8 @@ impl Renderer {
             &occlusion,
             &cloud_shadow,
         );
+        let lamp_light_layout = crate::frame::lamp_light_layout(device);
+        let lamp_light_group = lamp_light_group(gpu, &lamp_light_layout, &targets);
         let lighting_pipeline = fullscreen_hot(
             gpu,
             "lighting",
@@ -331,6 +336,8 @@ impl Renderer {
             lamps: Vec::new(),
             lighting_targets_layout,
             lighting_targets,
+            lamp_light_layout,
+            lamp_light_group,
             post,
             tonemap_uniform,
             tonemap_sampler,
@@ -619,6 +626,7 @@ impl Renderer {
             &self.occlusion,
             &self.cloud_shadow,
         );
+        self.lamp_light_group = lamp_light_group(gpu, &self.lamp_light_layout, &self.targets);
         let post_input = self.upscaled_view.as_ref().unwrap_or(&self.targets.hdr);
         self.post.resize(gpu, post_input, width, height);
         self.temporal.resize(gpu, &self.targets, self.output, &self.view_buffer, &self.post.exposure);
@@ -864,6 +872,25 @@ impl Renderer {
             &[&self.lighting_inputs, &self.lighting_targets],
             timer.render("lighting"),
         );
+        // The passes' lamps light the surfaces they reach, as the G-buffer holds them.
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("lamp light"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &self.targets.hdr,
+                    resolve_target: None,
+                    depth_slice: None,
+                    ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store },
+                })],
+                timestamp_writes: timer.render("lamp light"),
+                ..Default::default()
+            });
+            pass.set_bind_group(0, &self.view_group, &[]);
+            pass.set_bind_group(2, &self.lamp_light_group, &[]);
+            for geometry in &self.passes {
+                geometry.draw_lamp_light(&mut pass);
+            }
+        }
         // Stars where the sky shows, before the clouds lie over them.
         let per_pixel = 2.0 * (inputs.fov_y * 0.5).tan() / self.targets.height as f32;
         let falling = PrecipitationView {
@@ -1024,6 +1051,25 @@ pub(crate) fn fullscreen_pipeline(
         multisample: wgpu::MultisampleState::default(),
         multiview_mask: None,
         cache: None,
+    })
+}
+
+/// The G-buffer's albedo, normal and depth for the lamp light.
+fn lamp_light_group(gpu: &Gpu, layout: &wgpu::BindGroupLayout, targets: &Targets) -> wgpu::BindGroup {
+    gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("lamp light"),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&targets.albedo),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::TextureView(&targets.normal),
+            },
+            wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&targets.depth) },
+        ],
     })
 }
 

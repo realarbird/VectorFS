@@ -330,10 +330,11 @@ fn fs_reflection(in: ReflectionOut) -> @location(0) vec4f {
     return vec4f(in.colour * radiance, 0.0);
 }
 
-// The apron floodlights (lib.rs), drawn by vfs-render's lamp_pools.wgsl: the pools of their light
-// on the aprons, then the masts' heads. Their feet are relative to the anchor.
-@vertex fn vs_flood_pool(@builtin(vertex_index) index: u32, lamp: LampIn) -> PoolOut {
-    return lamp_pool(index, lamp, airport.offset.xyz + lamp.foot, airport.up.xyz);
+// The apron floodlights (lib.rs), drawn by vfs-render's lamp_pools.wgsl: their light on the
+// aprons and whatever stands there, in the lamp light pass, and the masts' heads. Their feet are
+// relative to the anchor.
+@vertex fn vs_flood_light(@builtin(vertex_index) index: u32, lamp: LampIn) -> LampLightOut {
+    return lamp_light_volume(index, lamp, airport.offset.xyz + lamp.foot, airport.up.xyz);
 }
 @vertex fn vs_flood(@builtin(vertex_index) index: u32, lamp: LampIn) -> LampOut {
     return lamp_sprite(index, lamp, airport.offset.xyz + lamp.foot, airport.up.xyz, airport.offset.w);

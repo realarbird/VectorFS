@@ -1,8 +1,9 @@
 // Lamps that light the ground under them (lamp_pools.rs): each fixture drawn as a sprite, as the
-// airport's lamps are, and the pool of its light on the ground under it, which is most of what
-// an aircraft above sees of a lit street or apron. Needs view.wgsl, fog.wgsl and the constants
+// airport's lamps are, and its light on whatever surfaces it reaches, as the G-buffer holds them
+// (lamp_light_volume and fs_lamp_light, in the lamp light pass), which is most of what an aircraft
+// above sees of a lit street or apron. Needs view.wgsl, fog.wgsl and the constants
 // lamp_pool_constants writes in: SPRITE_PROFILE, LAMP_NADIR, LAMP_PEAK_DEG, LAMP_FALL_DEG,
-// LAMP_EDGE, LAMP_UP, LAMP_UP_DEG, GROUND_REFLECTANCE and POOL_REACH.
+// LAMP_EDGE, LAMP_UP, LAMP_UP_DEG and POOL_REACH.
 struct LampIn {
     // The ground under the fixture, relative to the pass's origin, and its height over it.
     @location(0) foot: vec3f,
@@ -20,17 +21,21 @@ struct LampOut {
     @location(0) corner: vec2f,
     @location(1) @interpolate(flat) colour: vec3f,
 }
-struct PoolOut {
+struct LampLightOut {
     @builtin(position) clip: vec4f,
-    // Where on the ground, in lamp heights from the foot.
-    @location(0) at: vec2f,
-    @location(1) @interpolate(flat) colour: vec3f,
+    // The lens relative to the eye, and the local up.
+    @location(0) @interpolate(flat) lens: vec3f,
+    @location(1) @interpolate(flat) up: vec3f,
+    // Intensity in each channel, frame units, and how far from the foot its light reaches.
+    @location(2) @interpolate(flat) light: vec3f,
+    @location(3) @interpolate(flat) reach: f32,
+    @location(4) @interpolate(flat) height: f32,
 }
-// The pool is drawn as if this much over the ground it lies on, by depth alone, so the coarser
-// drape of the ground at range doesn't hide it; never nearer by more than POOL_PULL of its
-// distance, so from near the ground it doesn't show over walls in front of it.
-const POOL_LIFT_M: f32 = 3.0;
-const POOL_PULL: f32 = 0.02;
+// The G-buffer the lamp light reads (lamp_light_layout).
+@group(2) @binding(0) var lamp_albedo: texture_2d<f32>;
+@group(2) @binding(1) var lamp_normal: texture_2d<f32>;
+@group(2) @binding(2) var lamp_depth: texture_depth_2d;
+
 const LAMP_PI: f32 = 3.14159265;
 // A primitive drawn here makes no fragments.
 const LAMP_NOWHERE: vec4f = vec4f(2.0, 2.0, 2.0, 1.0);
@@ -90,39 +95,63 @@ fn lamp_sprite(index: u32, lamp: LampIn, foot: vec3f, up: vec3f, per_pixel: f32)
     return vec4f(in.colour * core * core, 0.0);
 }
 
-// The pool of `lamp`'s light on the ground, its foot at `foot` relative to the eye, on the plane
-// square to the local `up`.
-fn lamp_pool(index: u32, lamp: LampIn, foot: vec3f, up: vec3f) -> PoolOut {
+// The screen the light of `lamp`, its foot at `foot` relative to the eye under the local `up`,
+// can reach: a square facing the eye over the sphere round the lens holding every point within
+// POOL_REACH lamp heights of the foot, or the whole screen from within it.
+fn lamp_light_volume(index: u32, lamp: LampIn, foot: vec3f, up: vec3f) -> LampLightOut {
     let corner = lamp_corner(index);
-    var out: PoolOut;
-    out.at = corner * POOL_REACH;
-    out.colour = vec3f(0.0);
-    // The eye's height over the ground the pool lies on; from under it, there is nothing to see.
-    let over = -dot(foot, up);
-    if (!lamp_lit(lamp) || over <= 0.0) {
+    var out: LampLightOut;
+    out.lens = foot + up * lamp.height;
+    out.up = up;
+    out.light = lamp.colour * lamp.intensity * fog_through(foot);
+    out.reach = POOL_REACH * lamp.height;
+    out.height = lamp.height;
+    if (!lamp_lit(lamp)) {
         out.clip = LAMP_NOWHERE;
         return out;
     }
-    let east = normalize(cross(vec3f(0.0, 0.0, 1.0), up));
-    let north = cross(up, east);
-    let world = foot + (east * corner.x + north * corner.y) * (POOL_REACH * lamp.height);
-    // Pulled towards the eye along its ray, keeping x/w and y/w, as the ground POOL_LIFT_M higher
-    // would be.
-    let nearer = 1.0 - min(POOL_LIFT_M / over, POOL_PULL);
-    out.clip = view.view_proj * vec4f(world * nearer, 1.0);
-    // The ground's radiance under the lamp per share of its spread: diffuse, ρ/π of the
-    // illuminance I / h² straight down.
-    out.colour = lamp.colour * (lamp.intensity * GROUND_REFLECTANCE / (LAMP_PI * lamp.height * lamp.height))
-        * fog_through(foot);
+    let radius = 1.05 * lamp.height * sqrt(1.0 + POOL_REACH * POOL_REACH);
+    let distance = length(out.lens);
+    if (distance < 1.5 * radius) {
+        out.clip = vec4f(corner, 0.5, 1.0);
+        return out;
+    }
+    // Wide enough that the square covers the sphere's outline seen from the eye.
+    let half = radius * distance / sqrt(distance * distance - radius * radius);
+    let towards = out.lens / distance;
+    let side = normalize(cross(towards, select(vec3f(0.0, 0.0, 1.0), vec3f(1.0, 0.0, 0.0), abs(towards.z) > 0.9)));
+    let top = cross(side, towards);
+    // Brought to the sphere's near side, so it is never behind the eye.
+    let at = out.lens - towards * radius;
+    out.clip = view.view_proj * vec4f(at + (side * corner.x + top * corner.y) * half, 1.0);
     return out;
 }
 
-@fragment fn fs_pool(in: PoolOut) -> @location(0) vec4f {
-    // r lamp heights from the foot, the lamp is seen at an angle from straight down whose cosine c
-    // is 1 / sqrt(1 + r²), and is sqrt(1 + r²) heights off: the ground's illuminance is
-    // I(c) c / d², which is I(c) c³ over the height squared.
-    let r2 = dot(in.at, in.at);
-    let c = inverseSqrt(1.0 + r2);
-    let fade = 1.0 - smoothstep(0.6 * POOL_REACH, POOL_REACH, sqrt(r2));
-    return vec4f(in.colour * lamp_spread(c) * c * c * c * fade, 0.0);
+// The light the surface at this pixel gives back from the lamp: as a diffuse surface of its own
+// albedo, ρ/π of the illuminance I(c) cos i / d², where c is the cosine of the direction from the
+// lamp from straight down. It fades out over the last two fifths of its reach from the foot.
+@fragment fn fs_lamp_light(in: LampLightOut) -> @location(0) vec4f {
+    let coord = vec2i(in.clip.xy);
+    let depth = textureLoad(lamp_depth, coord, 0);
+    if (depth <= 0.0) {
+        discard;
+    }
+    let size = vec2f(textureDimensions(lamp_depth));
+    let ndc = vec2f(in.clip.x / size.x * 2.0 - 1.0, 1.0 - in.clip.y / size.y * 2.0);
+    let w = view.inv_view_proj * vec4f(ndc, depth, 1.0);
+    let point = w.xyz / w.w;
+    let to_lamp = in.lens - point;
+    let d2 = max(dot(to_lamp, to_lamp), 0.01);
+    let l = to_lamp * inverseSqrt(d2);
+    let foot = in.lens - in.up * in.height;
+    let off = point - foot;
+    let across = length(off - in.up * dot(off, in.up));
+    let fade = 1.0 - smoothstep(0.6 * in.reach, in.reach, across);
+    if (fade <= 0.0) {
+        discard;
+    }
+    let normal = normalize(textureLoad(lamp_normal, coord, 0).xyz);
+    let albedo = textureLoad(lamp_albedo, coord, 0).rgb;
+    let illuminance = lamp_spread(dot(l, in.up)) * max(dot(normal, l), 0.0) / d2;
+    return vec4f(in.light * albedo / LAMP_PI * illuminance * fade, 0.0);
 }

@@ -106,20 +106,19 @@ loaded, and the tile's surface stamp covers their ground. A lamp is 36 bytes in 
 budget.
 
 The light model is vfs-render's `lamp_pools` (`PoolLamp`, `lamp_spread`, `peak_candela` and
-`lamp_pools.wgsl`), which the airport's apron floodlights share. The shader draws each lamp twice
-over the lit frame, additively: the fixture as a sprite
-(0.5 m lens, the airport's sprite profile), giving off its intensity towards the eye by
-`lamp_spread`, and the pool of its light on the ground. The spread is a share of the peak by the
-angle from straight down: 0.35 straight down, the peak 65 degrees out (as a street fixture throws
-its light along the road), 0.1 at the horizontal, 0.01 from 15 degrees up: about 3% of the light
-goes up. Its peak intensity puts the fixture's lumens below the horizontal. The pool is a square of
-five lamp heights each way on the tangent plane at the foot, giving off a diffuse ground's
-(reflectance 0.12) share of the lamp's illuminance there, `I(c) c³ / h²`, fading out over its
-last two fifths, and depth tested as if 3 m higher (but never nearer by more than 2% of its
-distance, so from near the ground a pool doesn't show over a wall in front of it). So from above a lit street is mostly its
-pools, as with real full cut-off fixtures. Under a minor road's lamp the ground has about 10 lux
-and gives off about 0.4 cd/m²; street lighting practice asks 4 to 10 lux and 0.3 to 0.6 cd/m² of
-residential streets. The spread, reflectance and outputs are estimates.
+`lamp_pools.wgsl`), which the airport's apron floodlights share. Each lamp is drawn twice,
+additively: the fixture as a sprite in the transparent pass (0.5 m lens, the airport's sprite
+profile), giving off its intensity towards the eye by `lamp_spread`, and its light on the surfaces
+it reaches in the renderer's lamp light pass (`Buildings::draw_lamp_light`), which reads the
+G-buffer: each pixel's surface within five lamp heights of the foot gives back its own albedo's
+share of the lamp's illuminance, `I(c) cos i / d²`, fading out over the last two fifths. The spread
+is a share of the peak by the angle from straight down: 0.35 straight down, the peak 65 degrees out
+(as a street fixture throws its light along the road), 0.1 at the horizontal, 0.01 from 15 degrees
+up: about 3% of the light goes up. Its peak intensity puts the fixture's lumens below the
+horizontal. So from above a lit street is mostly its light on the ground, as with real full
+cut-off fixtures. Under a minor road's lamp the ground has about 10 lux and, at a typical 0.12
+albedo, gives off about 0.4 cd/m²; street lighting practice asks 4 to 10 lux and 0.3 to 0.6
+cd/m² of residential streets. The spread and outputs are estimates.
 
 ## Bounds
 

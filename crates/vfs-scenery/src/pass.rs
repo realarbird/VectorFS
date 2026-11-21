@@ -61,7 +61,7 @@ struct Pipelines {
     water: wgpu::RenderPipeline,
     shadow: wgpu::RenderPipeline,
     lamps: wgpu::RenderPipeline,
-    pools: wgpu::RenderPipeline,
+    light: wgpu::RenderPipeline,
 }
 struct Resident {
     tile: Arc<VectorTile>,
@@ -146,6 +146,13 @@ impl Buildings {
             bind_group_layouts: &[Some(view_layout), Some(&draw_layout)],
             immediate_size: 0,
         });
+        // The streetlamps' light reads the G-buffer at group 2 too.
+        let lamp_light = vfs_render::lamp_light_layout(d);
+        let light_layout = d.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("scenery streetlamp light"),
+            bind_group_layouts: &[Some(view_layout), Some(&draw_layout), Some(&lamp_light)],
+            immediate_size: 0,
+        });
         // The frame's unit of radiance, for the night windows' light, and the streetlamps' light.
         let constants =
             format!("const NITS_PER_UNIT: f32 = {:?};\n", vfs_render::NITS_PER_UNIT) + &lamp_pool_constants();
@@ -190,10 +197,10 @@ impl Buildings {
                 })
             };
             // Streetlamps and their pools: additive, over the lit frame, behind nearer surfaces.
-            let [pools, lamps] = lamp_pipelines(d, &layout, &module, "vs_pool", "vs_lamp");
+            let [light, lamps] = lamp_pipelines(d, &layout, &light_layout, &module, "vs_light", "vs_lamp");
             Pipelines {
                 lamps,
-                pools,
+                light,
                 buildings: pipeline("scenery buildings", true, depth_state()),
                 // As the airport's asphalt: in front of the terrain's coarser drape at range.
                 water: pipeline(
@@ -449,17 +456,13 @@ impl GeometryPass for Buildings {
             }
         }
     }
+    fn draw_lamp_light(&self, pass: &mut wgpu::RenderPass<'_>) {
+        // Every visible tile's streetlamps' light on the surfaces it reaches.
+        self.draw_lamps(pass, &self.pipelines.light);
+    }
     fn draw_transparent(&self, pass: &mut wgpu::RenderPass<'_>) {
-        // Every visible tile's pools of streetlight on the ground, then the fixtures over them.
-        for pipeline in [&self.pipelines.pools, &self.pipelines.lamps] {
-            pass.set_pipeline(pipeline);
-            for &(key, slot) in &self.draws {
-                let Some((buffer, count)) = &self.resident[&key].lamps else { continue };
-                pass.set_bind_group(1, &self.draw_group, &[(u64::from(slot) * self.stride) as u32]);
-                pass.set_vertex_buffer(0, buffer.slice(..));
-                pass.draw(0..6, 0..*count);
-            }
-        }
+        // And the fixtures.
+        self.draw_lamps(pass, &self.pipelines.lamps);
     }
     fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>, target: ShadowTarget) {
         let ShadowTarget::Terrain(index) = target else { return };
@@ -492,6 +495,16 @@ fn lamp_buffer(gpu: &Gpu, lamps: &[StreetLamp]) -> Option<(wgpu::Buffer, u32)> {
     Some((buffer, lamps.len() as u32))
 }
 impl Buildings {
+    /// Draws every visible tile's streetlamps with `pipeline`, one instance each.
+    fn draw_lamps(&self, pass: &mut wgpu::RenderPass<'_>, pipeline: &wgpu::RenderPipeline) {
+        pass.set_pipeline(pipeline);
+        for &(key, slot) in &self.draws {
+            let Some((buffer, count)) = &self.resident[&key].lamps else { continue };
+            pass.set_bind_group(1, &self.draw_group, &[(u64::from(slot) * self.stride) as u32]);
+            pass.set_vertex_buffer(0, buffer.slice(..));
+            pass.draw(0..6, 0..*count);
+        }
+    }
     /// Draws elements `range` of a resident tile whose origin is in `slot`.
     fn draw_range(
         &self,

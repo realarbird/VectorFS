@@ -57,6 +57,46 @@ pub fn forward_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     })
 }
 
+/// Layout of the G-buffer the lamp light reads, group 2 of every lamp light pipeline: albedo,
+/// normal and depth. Identical layouts are interchangeable, so a pass can make its own.
+pub fn lamp_light_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+    let texture = |binding, sample_type| wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Texture {
+            sample_type,
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        },
+        count: None,
+    };
+    let float = wgpu::TextureSampleType::Float { filterable: true };
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("lamp light"),
+        entries: &[texture(0, float), texture(1, float), texture(2, wgpu::TextureSampleType::Depth)],
+    })
+}
+
+/// The colour target of the lamp light: its light added to the lit frame.
+pub fn lamp_light_target() -> wgpu::ColorTargetState {
+    wgpu::ColorTargetState {
+        format: crate::renderer::HDR_FORMAT,
+        blend: Some(wgpu::BlendState {
+            color: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::One,
+                dst_factor: wgpu::BlendFactor::One,
+                operation: wgpu::BlendOperation::Add,
+            },
+            alpha: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::Zero,
+                dst_factor: wgpu::BlendFactor::One,
+                operation: wgpu::BlendOperation::Add,
+            },
+        }),
+        write_mask: wgpu::ColorWrites::ALL,
+    }
+}
+
 /// The colour target of every transparent pipeline: premultiplied over the lit frame.
 pub fn transparent_target() -> wgpu::ColorTargetState {
     wgpu::ColorTargetState {
@@ -188,6 +228,11 @@ pub trait GeometryPass {
     /// [`forward_layout`]); use [`transparent_target`] and [`transparent_depth_state`]. Output is
     /// premultiplied: radiance the surface adds, and how much of what's behind it it hides.
     fn draw_transparent(&self, _pass: &mut wgpu::RenderPass<'_>) {}
+    /// Lights the frame's surfaces with the pass's lamps, after the resolve and before the
+    /// clouds: additive into the lit frame, with no depth attachment. Group 0 holds the view and
+    /// group 2 the G-buffer's albedo, normal and depth ([`lamp_light_layout`]), which the light
+    /// reads to find and light each pixel's surface. Passes without lamps leave the default.
+    fn draw_lamp_light(&self, _pass: &mut wgpu::RenderPass<'_>) {}
     /// Refreshes every [`crate::Hot`] pipeline the pass has, for shader hot reload. Passes without
     /// any leave the default.
     fn reload(&mut self, _gpu: &Gpu, _reloads: &mut Reloads) {}

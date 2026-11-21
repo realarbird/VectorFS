@@ -184,6 +184,9 @@ fn main() -> Result<()> {
     if let Some(dir) = args.iter().position(|arg| arg == "--capture-terrain").and_then(|i| args.get(i + 1)) {
         return capture_terrain(std::path::Path::new(dir));
     }
+    if let Some(dir) = args.iter().position(|arg| arg == "--capture-airport").and_then(|i| args.get(i + 1)) {
+        return capture_airport(std::path::Path::new(dir));
+    }
     if let Some(dir) = args.iter().position(|arg| arg == "--capture-flight").and_then(|i| args.get(i + 1)) {
         let bench = args.iter().any(|arg| arg == "--bench");
         let time = if args.iter().any(|arg| arg == "--night") {
@@ -711,6 +714,118 @@ fn capture_terrain(dir: &std::path::Path) -> Result<()> {
             );
         }
         save_png(&dir.join(format!("{name}.png")), capture.size(), &pixels)?;
+    }
+    Ok(())
+}
+
+/// The bearing from `(lat, lon)` to `(to_lat, to_lon)`, radians clockwise from true north.
+fn bearing(lat: f64, lon: f64, to_lat: f64, to_lon: f64) -> f64 {
+    let d = to_lon - lon;
+    (d.sin() * to_lat.cos()).atan2(lat.cos() * to_lat.sin() - lat.sin() * to_lat.cos() * d.cos())
+}
+
+/// Jackson Hole from the ground for its sign-off by day and night: from runway 19's threshold
+/// down the runway, from the main apron towards the runway, and from taxiway A along it, each 3 m
+/// over the ground, under an afternoon sun and after dark. Waits for the terrain and buildings
+/// around each view, then lets exposure settle. Needs the network; buildings need `VFS_CACHE`.
+fn capture_airport(dir: &std::path::Path) -> Result<()> {
+    const SETTLE_LIMIT: Duration = Duration::from_secs(90);
+    const EYE_M: f64 = 3.0;
+    std::fs::create_dir_all(dir)?;
+    let mut world = world::World::new(world::airport(START_AIRPORT)?)?;
+    let airport = world.airport.clone();
+    let runway = airport.runways.iter().find(|r| r.id == "19").context("KJAC has no runway 19")?.clone();
+    let layout = vfs_world::pavement::PavementLayout::for_airport(&airport)?.context("no pavement layout")?;
+    let apron = layout.aprons().first().context("no apron")?;
+    let ring = apron.rings.first().context("an apron without a ring")?;
+    let apron_at =
+        ring.iter().fold([0.0, 0.0], |s, p| [s[0] + p[0], s[1] + p[1]]).map(|c| c / ring.len() as f64);
+    let taxiway = layout
+        .taxiways()
+        .iter()
+        .find(|t| t.name.as_deref() == Some("A"))
+        .or_else(|| layout.taxiways().first())
+        .context("no taxiway")?;
+    let middle = taxiway.points.len() / 2;
+    let (a, b) =
+        (taxiway.points[middle.saturating_sub(1)], taxiway.points[middle.min(taxiway.points.len() - 1)]);
+    // Name, where, and the bearing looked along, radians.
+    let views = [
+        ("01-threshold-19", [runway.lat, runway.lon], runway.heading),
+        (
+            "02-apron",
+            apron_at,
+            bearing(
+                apron_at[0],
+                apron_at[1],
+                runway.lat * 0.5 + runway.end_lat * 0.5,
+                runway.lon * 0.5 + runway.end_lon * 0.5,
+            ),
+        ),
+        ("03-taxiway-a", a, bearing(a[0], a[1], b[0], b[1])),
+    ];
+    let mut capture = vfs_render::Capture::new(1600, 900)?;
+    capture.renderer_mut().set_temporal(true);
+    capture.renderer_mut().set_occlusion(true);
+    let link = world.link.clone();
+    capture.add_pass_with(|gpu, layout| Box::new(Terrain::new(gpu, layout, link)));
+    let mut runways = None;
+    capture.add_pass_with(|gpu, layout| {
+        let pass = vfs_airport::AirportPass::new(gpu, layout);
+        runways = Some(pass.controller());
+        Box::new(pass)
+    });
+    let runways = runways.context("the runway pass was not built")?;
+    runways.set_airport(Some(airport.clone()), Some(runway.id.clone()));
+    let mut scenery = scenery::Scenery::new(world.terrain(), &airport)?;
+    if let Some(scenery) = &scenery {
+        let link = Arc::clone(&scenery.link);
+        capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, link)));
+    }
+    let credits = vfs_ui::Credits::new(capture.gpu(), CAPTURE_FORMAT, credits(scenery.is_some()))?;
+    capture.renderer_mut().add_overlay(Box::new(credits));
+    println!("Capturing on {}", capture.adapter());
+    for (name, [lat, lon], heading) in views {
+        let at = vfs_core::geodesy::Geodetic { lat, lon, altitude: airport.elevation };
+        let started = Instant::now();
+        let mut quiet_frames = 0;
+        let eye = |world: &world::World| world.terrain().snapshot().sample(lat, lon).height_ellipsoid + EYE_M;
+        let look = |altitude: f64, sun_elevation: f32| Look {
+            lat,
+            lon,
+            yaw: heading as f32,
+            pitch: (-2_f32).to_radians(),
+            altitude_m: altitude as f32,
+            sun_azimuth: 220_f32.to_radians(),
+            sun_elevation: sun_elevation.to_radians(),
+        };
+        while quiet_frames < 20 && started.elapsed() < SETTLE_LIMIT {
+            world.update(Some([lat, lon, heading, 0.0]));
+            if let Some(scenery) = &mut scenery {
+                scenery.update(at);
+            }
+            runways.set_surface(Arc::clone(&world.terrain().snapshot()) as Arc<dyn TerrainSampler>);
+            capture.frame(&look(eye(&world), 35.0).inputs())?;
+            let buildings = scenery.as_ref().is_none_or(scenery::Scenery::settled);
+            quiet_frames = if world.settled() && buildings { quiet_frames + 1 } else { 0 };
+            std::thread::sleep(Duration::from_millis(30));
+        }
+        if quiet_frames < 20 {
+            println!("{name}: not settled after {:.0} s", started.elapsed().as_secs_f32());
+        }
+        for (time, sun_elevation) in [("day", 35.0), ("night", -20.0)] {
+            let mut inputs = look(eye(&world), sun_elevation).inputs();
+            // Long frames, so the exposure adapts in a few of them.
+            inputs.dt = 0.5;
+            let mut pixels = capture.frame(&inputs)?;
+            for _ in 0..12 {
+                pixels = capture.frame(&inputs)?;
+            }
+            save_png(&dir.join(format!("{name}-{time}.png")), capture.size(), &pixels)?;
+        }
+    }
+    if let Some(scenery) = &scenery {
+        println!("{}", scenery.summary().replace('\n', ". "));
     }
     Ok(())
 }

@@ -210,11 +210,11 @@ fn windows(plane: vec2f, height: f32, normal: vec3f, dx: vec2f, dy: vec2f, dhx: 
     return out;
 }
 
-// Streetlamps (lamps.rs), drawn by vfs-render's lamp_pools.wgsl: the pools of their light, then
-// the fixtures. Their feet are tile-relative; the draw uniform's `lamp` holds the tile's up and
-// the view's radians to a pixel.
-@vertex fn vs_pool(@builtin(vertex_index) index: u32, lamp: LampIn) -> PoolOut {
-    return lamp_pool(index, lamp, draw.origin.xyz + lamp.foot, draw.lamp.xyz);
+// Streetlamps (lamps.rs), drawn by vfs-render's lamp_pools.wgsl: their light on the surfaces it
+// reaches, in the lamp light pass, and the fixtures. Their feet are tile-relative; the draw
+// uniform's `lamp` holds the tile's up and the view's radians to a pixel.
+@vertex fn vs_light(@builtin(vertex_index) index: u32, lamp: LampIn) -> LampLightOut {
+    return lamp_light_volume(index, lamp, draw.origin.xyz + lamp.foot, draw.lamp.xyz);
 }
 @vertex fn vs_lamp(@builtin(vertex_index) index: u32, lamp: LampIn) -> LampOut {
     return lamp_sprite(index, lamp, draw.origin.xyz + lamp.foot, draw.lamp.xyz, draw.lamp.w);

@@ -242,8 +242,15 @@ impl AirportPass {
             bind_group_layouts: &[Some(view_layout), Some(&layout)],
             immediate_size: 0,
         });
+        // The floodlights' light reads the G-buffer at group 2 too.
+        let lamp_light = vfs_render::lamp_light_layout(device);
+        let light_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("airport floodlight light"),
+            bind_group_layouts: &[Some(view_layout), Some(&layout), Some(&lamp_light)],
+            immediate_size: 0,
+        });
         let pipelines = Hot::new(gpu, "airport", shader_sources(), move |gpu, source| {
-            pipelines(&gpu.device, &pipeline_layout, source)
+            pipelines(&gpu.device, &pipeline_layout, &light_layout, source)
         });
         Self {
             controller: AirportController::default(),
@@ -381,16 +388,24 @@ impl GeometryPass for AirportPass {
         pass.draw_indexed(0..mesh.index_count, 0, 0..1);
     }
 
+    fn draw_lamp_light(&self, pass: &mut wgpu::RenderPass<'_>) {
+        // The floodlights' light on the aprons and whatever stands on them.
+        let Some(mesh) = &self.mesh else { return };
+        let Some((floods, count)) = &mesh.floods else { return };
+        pass.set_pipeline(&self.pipelines.flood_light);
+        pass.set_bind_group(1, &self.group, &[]);
+        pass.set_vertex_buffer(0, floods.slice(..));
+        pass.draw(0..6, 0..*count);
+    }
+
     fn draw_transparent(&self, pass: &mut wgpu::RenderPass<'_>) {
         let Some(mesh) = &self.mesh else { return };
         pass.set_bind_group(1, &self.group, &[]);
-        // The pools of the floodlights' light on the aprons, then the floodlights themselves.
+        // The floodlights' heads; their light is drawn in the lamp light pass.
         if let Some((floods, count)) = &mesh.floods {
+            pass.set_pipeline(&self.pipelines.floods);
             pass.set_vertex_buffer(0, floods.slice(..));
-            for pipeline in [&self.pipelines.flood_pools, &self.pipelines.floods] {
-                pass.set_pipeline(pipeline);
-                pass.draw(0..6, 0..*count);
-            }
+            pass.draw(0..6, 0..*count);
         }
         if mesh.lights.is_empty() {
             return;
@@ -409,7 +424,7 @@ struct Pipelines {
     surface: wgpu::RenderPipeline,
     light: wgpu::RenderPipeline,
     reflection: wgpu::RenderPipeline,
-    flood_pools: wgpu::RenderPipeline,
+    flood_light: wgpu::RenderPipeline,
     floods: wgpu::RenderPipeline,
 }
 
@@ -447,7 +462,12 @@ fn flood_buffer(gpu: &Gpu, anchor: DVec3, masts: &[FloodMast]) -> Option<(wgpu::
     Some((buffer, lamps.len() as u32))
 }
 
-fn pipelines(device: &wgpu::Device, layout: &wgpu::PipelineLayout, source: &str) -> Pipelines {
+fn pipelines(
+    device: &wgpu::Device,
+    layout: &wgpu::PipelineLayout,
+    light_layout: &wgpu::PipelineLayout,
+    source: &str,
+) -> Pipelines {
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("airport"),
         source: wgpu::ShaderSource::Wgsl(source.into()),
@@ -515,8 +535,9 @@ fn pipelines(device: &wgpu::Device, layout: &wgpu::PipelineLayout, source: &str)
     };
     let light = lamps("airport lights", "vs_light", "fs_light");
     let reflection = lamps("airport light reflections", "vs_reflection", "fs_reflection");
-    let [flood_pools, floods] = lamp_pipelines(device, layout, &module, "vs_flood_pool", "vs_flood");
-    Pipelines { surface, light, reflection, flood_pools, floods }
+    let [flood_light, floods] =
+        lamp_pipelines(device, layout, light_layout, &module, "vs_flood_light", "vs_flood");
+    Pipelines { surface, light, reflection, flood_light, floods }
 }
 
 #[cfg(test)]
