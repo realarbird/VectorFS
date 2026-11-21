@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-21T16:18:03+00:00",
+  "expires_at": "2026-11-21T15:01:18+00:00",
   "reason": "full verify of main + lane/antigravity b339588 (KJAC OSM exclusion mask) before landing",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "4025512e2de54ce8871e5cc5ea336420",
-  "updated_at": "2026-11-21T14:48:03+00:00"
+  "updated_at": "2026-11-21T15:01:18+00:00"
 }
