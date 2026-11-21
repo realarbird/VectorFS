@@ -193,6 +193,10 @@ pub struct Light {
 /// order of the FAA's photometric coverage, not measured values.
 pub const PAPI_BEAM: (f64, f64) = (10.0 * DEG, 25.0 * DEG);
 pub const APPROACH_BEAM: (f64, f64) = (15.0 * DEG, 30.0 * DEG);
+/// Threshold and end bars: a split lens, green over the half of the compass facing the approach
+/// and red over the half facing the runway, softened 10 degrees either side of the split. An
+/// estimate standing for both elevated split-colour fixtures and bidirectional ones' toed-in beams.
+pub const BAR_BEAM: (f64, f64) = (80.0 * DEG, 100.0 * DEG);
 
 /// The share of a one-way lamp's light the eye gets: 1 within `inner` of the lamp's level `aim`,
 /// fading to 0 at `outer`. Only the azimuth counts, so an eye straight above gets it all.
@@ -542,9 +546,19 @@ impl Geometry {
         let half = runway.width / 2.0 + EDGE_LIGHT_SETBACK;
         let length = runway.length;
         let strip = Some(near.strip());
-        let add = |geometry: &mut Self, (ecef, _): (DVec3, DVec3), colour, kind| {
+        let add = |geometry: &mut Self, (ecef, _): (DVec3, DVec3), colour, kind, aim| {
             let (size, intensity_cd) = RUNWAY_LAMP;
-            geometry.lights.push(Light { ecef, colour, size, intensity_cd, kind, aim: None, strip });
+            geometry.lights.push(Light { ecef, colour, size, intensity_cd, kind, aim, strip });
+        };
+        // Level, back along `frame`'s direction from `along` on its centreline: where a threshold
+        // bar faces, out along the approach, and where an end bar beyond the far end faces, back
+        // down the runway.
+        let backwards = |frame: &Frame, along: f64| {
+            let (here, _) = frame.place(along, 0.0, 0.0);
+            let (back, _) = frame.place(along - 100.0, 0.0, 0.0);
+            let up = geodetic_up(here);
+            let level = back - here;
+            Some((level - up * level.dot(up)).normalize())
         };
         let mut a = 0.0;
         while a <= length {
@@ -556,19 +570,22 @@ impl Geometry {
             };
             for side in [-1.0, 1.0] {
                 let colour = if remaining.is_some_and(|r| r < 600.0) { AMBER } else { WHITE };
-                add(self, near.place(a, side * half, EDGE_LIGHT_LIFT), colour, LightKind::Edge);
+                add(self, near.place(a, side * half, EDGE_LIGHT_LIFT), colour, LightKind::Edge, None);
             }
             a += EDGE_SPACING;
         }
         for (frame, end) in [(near, Active::Near), (far, Active::Far)] {
+            let threshold = frame.runway.displaced.unwrap_or(0.0);
+            let (outwards, inwards) = (backwards(frame, threshold), backwards(frame, length + 1.0));
             let mut c = -half;
             while c <= half {
                 if active.is_none_or(|flown| flown == end) {
-                    let threshold = frame.runway.displaced.unwrap_or(0.0);
-                    add(self, frame.place(threshold, c, BAR_LIGHT_LIFT), GREEN, LightKind::Threshold);
+                    let at = frame.place(threshold, c, BAR_LIGHT_LIFT);
+                    add(self, at, GREEN, LightKind::Threshold, outwards);
                 }
                 if active == Some(end) {
-                    add(self, frame.place(length + 1.0, c, BAR_LIGHT_LIFT), RED, LightKind::End);
+                    let at = frame.place(length + 1.0, c, BAR_LIGHT_LIFT);
+                    add(self, at, RED, LightKind::End, inwards);
                 }
                 c += 3.2;
             }
@@ -992,8 +1009,9 @@ mod tests {
         assert_eq!(beam(north, light, light - down * 300.0, PAPI_BEAM), 1.0);
     }
 
-    /// At KJAC the PAPI and MALS lamps shine back down the approach to the end being flown; every
-    /// other light shines all round.
+    /// At KJAC the PAPI and MALS lamps shine back down the approach to the end being flown; the
+    /// threshold bar's green faces the approach and the end bar's red the runway, each dark from
+    /// behind; every other light shines all round.
     #[test]
     fn kjacs_papi_and_approach_lights_aim_down_the_approach() {
         let kjac = vfs_world::airports::find_airport("KJAC").unwrap();
@@ -1013,6 +1031,19 @@ mod tests {
                         // From the far end of the runway, looking back, it is dark.
                         let behind = DVec3::from(to_ecef(r.end_lat, r.end_lon, 1_952.0));
                         assert_eq!(beam(aim, light.ecef, behind, APPROACH_BEAM), 0.0, "runway {end}");
+                    }
+                    LightKind::Threshold | LightKind::End => {
+                        let aim = light.aim.expect("a split lens");
+                        // From the approach both show: the green bar ahead, the red one beyond.
+                        assert_eq!(beam(aim, light.ecef, eye, BAR_BEAM), 1.0, "runway {end}");
+                        // From the far end looking back the green bar is dark; from beyond the
+                        // far end the red one is.
+                        let (from, name) = if light.kind == LightKind::Threshold {
+                            (DVec3::from(to_ecef(r.end_lat, r.end_lon, 1_952.0)), "threshold")
+                        } else {
+                            (DVec3::from(to_ecef(r.end_lat, r.end_lon, 1_952.0)) + along * 500.0, "end")
+                        };
+                        assert_eq!(beam(aim, light.ecef, from, BAR_BEAM), 0.0, "{name} bar, runway {end}");
                     }
                     _ => assert_eq!(light.aim, None, "{:?}", light.kind),
                 }

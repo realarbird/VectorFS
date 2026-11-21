@@ -20,7 +20,8 @@ use vfs_render::{
 use vfs_world::airports::Airport;
 
 pub use geometry::{
-    APPROACH_BEAM, BLUE, Geometry, Light, LightKind, PAPI_BEAM, TaxiwayPlan, beam, papi_colour, reciprocal,
+    APPROACH_BEAM, BAR_BEAM, BLUE, Geometry, Light, LightKind, PAPI_BEAM, TaxiwayPlan, beam, papi_colour,
+    reciprocal,
 };
 pub use kit::{
     KJAC_LAYOUT_TOML, KitError, Layout, LayoutCatalogueDelta, PlacedStructure, RunwayFrame, RunwaySpec,
@@ -68,7 +69,11 @@ pub fn shown_colour(light: &Light, eye: DVec3, lit: Option<u32>) -> [f32; 3] {
         LightKind::Approach(_) => [0.0; 3],
         _ => light.colour,
     };
-    let width = if matches!(light.kind, LightKind::Papi(_)) { PAPI_BEAM } else { APPROACH_BEAM };
+    let width = match light.kind {
+        LightKind::Papi(_) => PAPI_BEAM,
+        LightKind::Threshold | LightKind::End => BAR_BEAM,
+        _ => APPROACH_BEAM,
+    };
     let share = light.aim.map_or(1.0, |aim| beam(aim, light.ecef, eye, width));
     colour.map(|c| c * share)
 }
