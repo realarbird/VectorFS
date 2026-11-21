@@ -203,6 +203,10 @@ patches. The packed/indexed GPU payload totals **80,064,088 bytes (76.355 MiB)**
 missing-surface skips; the topology/height validation is unchanged. These figures describe this
 source generation and cached surface, not arbitrary future regions or total driver VRAM.
 
+With streetlamps (21 November 2026, the same cache), the cached total is 81,959,792 bytes
+(78.163 MiB) against 80,842,992 bytes (77.098 MiB) with lamp placement left out: the lamps add
+1.07 MiB, and 6.37 s against 6.32 s of debug-build meshing for the 81 tiles, under 1%.
+
 The pinned single-tile KBOS fixture retains all 188 parts and uses 125,824 GPU bytes, compared
 with 438,840 bytes before (71.33% less). Ground-level floors account for the triangle reduction
 from 3,657 to 2,914; roof/wall topology is retained. Its latest observed opt1 CPU build was
