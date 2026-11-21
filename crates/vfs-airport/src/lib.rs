@@ -85,10 +85,9 @@ pub fn flashing_bar(seconds: f64, farthest: u32) -> u32 {
     farthest - (phase * f64::from(farthest + 1)).floor().min(f64::from(farthest)) as u32
 }
 
-/// The sprite profile's integral: a sprite of half-width `h` whose centre has radiance `p` gives
-/// off `p * SPRITE_PROFILE * h^2`. The profile is `smoothstep(1, 0, r)^2` (airport.wgsl), and
-/// `2 pi * integral of (1 - 3r^2 + 2r^3)^2 r dr from 0 to 1` is `6 pi / 35`.
-pub const SPRITE_PROFILE: f32 = 6.0 * std::f32::consts::PI / 35.0;
+/// The sprite profile's integral (airport.wgsl draws lamps with it), shared with the stars and the
+/// streetlamps.
+pub use vfs_render::SPRITE_PROFILE;
 
 /// The quads along one lamp's wet reflection, each following the Earth's curve (airport.wgsl).
 const REFLECTION_PIECES: u32 = 8;

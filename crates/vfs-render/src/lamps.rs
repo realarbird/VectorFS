@@ -9,6 +9,12 @@ use glam::{DVec3, Vec3};
 
 use crate::frame::NITS_PER_UNIT;
 
+/// The integral of the profile lamps and stars are drawn with as sprites, `smoothstep(1, 0, r)^2`
+/// over its square: a sprite of half-width `h` whose centre has radiance `p` gives off
+/// `p * SPRITE_PROFILE * h^2`, as `2 pi * integral of (1 - 3r^2 + 2r^3)^2 r dr from 0 to 1` is
+/// `6 pi / 35`.
+pub const SPRITE_PROFILE: f32 = 6.0 * std::f32::consts::PI / 35.0;
+
 /// How many lamps the lighting resolve evaluates; any more are left out.
 pub const MAX_LAMPS: usize = 8;
 

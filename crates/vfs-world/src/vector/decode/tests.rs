@@ -68,6 +68,19 @@ fn real_kbos_counts_hash_geometry_and_retained_attributes() {
         t.buildings.iter().all(|f| f.extent == 4096 && f.attributes.render_height.is_none_or(f64::is_finite))
     );
     assert!(t.aeroways.iter().any(|f| f.attributes.class.as_deref() == Some("taxiway")));
+    // The tile's roads and paths: 22 lines, one a footbridge.
+    assert_eq!(t.transportation.len(), 22);
+    assert!(t.transportation.iter().all(|f| matches!(f.geometry, Geometry::Lines(_))));
+    let class =
+        |c: &str| t.transportation.iter().filter(|f| f.attributes.class.as_deref() == Some(c)).count();
+    assert_eq!(
+        (class("path"), class("service"), class("minor"), class("tertiary"), class("pier")),
+        (8, 6, 6, 1, 1)
+    );
+    assert_eq!(
+        t.transportation.iter().filter(|f| f.attributes.brunnel.as_deref() == Some("bridge")).count(),
+        1
+    );
     eprintln!(
         "KBOS decode: {} PBF bytes, {} accounted decoded bytes, {:?}",
         FIXTURE.len(),
@@ -255,6 +268,15 @@ fn unknown_geometries_and_layer_schema_drift_drop_features_not_tiles() {
     let t = decode(&tile(&l)).unwrap();
     assert_eq!(t.dropped_features, 1);
     assert_eq!(t.aeroways.len(), 1);
+    // A pier's area and a point are in the transportation layer's schema: left out, not drift.
+    let mut l = selected("transportation", 3, square());
+    l.features.extend(selected("transportation", 1, vec![9, 0, 0]).features);
+    l.features.extend(selected("transportation", 2, vec![9, 0, 0, 10, 2, 0]).features);
+    l.features.extend(selected("transportation", 0, vec![12345]).features);
+    let t = decode(&tile(&l)).unwrap();
+    assert_eq!(t.dropped_features, 1);
+    assert_eq!(t.transportation.len(), 1);
+    assert_eq!(t.transportation[0].ordinal, 2);
 }
 #[test]
 fn feature_drops_never_hide_structural_failures_or_refund_coordinate_budget() {

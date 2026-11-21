@@ -14,7 +14,9 @@ use vfs_world::{
     SurfaceSnapshot, WorldTerrain,
     geoid::Geoid,
     tiles::{TILE_SIZE, TerrainTile, TileKey, mercator_u, mercator_v},
-    vector::{Building, Geometry, Point, Polygon, VectorFeature, VectorTile, Water, decode_tile},
+    vector::{
+        Building, Geometry, Point, Polygon, Transportation, VectorFeature, VectorTile, Water, decode_tile,
+    },
 };
 fn key() -> TileKey {
     TileKey { z: 14, x: 4960, y: 6059 }
@@ -1221,4 +1223,292 @@ fn scenery_link_set_exclusions_rebuilds_resident_tile_and_clears_when_removed() 
     // 4. Clearing exclusions restores both buildings.
     link.set_exclusions(Vec::new()).unwrap();
     wait_for(&mut capture, &|st| st.gpu_tiles == 1 && st.buildings == 2);
+}
+
+/// Adds a `class` line through `points` to `tile`'s transportation.
+fn road(tile: &mut VectorTile, class: &str, points: &[(i32, i32)], brunnel: Option<&str>) {
+    tile.transportation.push(VectorFeature {
+        id: Some(tile.transportation.len() as u64 + 100),
+        ordinal: tile.transportation.len() as u32,
+        extent: 4096,
+        geometry: Geometry::Lines(vec![ring(points)]),
+        attributes: Transportation { class: Some(class.into()), brunnel: brunnel.map(Into::into) },
+    });
+}
+/// Adds a row of small houses, 20 units square, every 40 units from `x0` to `x1` with their south
+/// side on `y`.
+fn houses(tile: &mut VectorTile, x0: i32, x1: i32, y: i32) {
+    for x in (x0..=x1).step_by(40) {
+        tile.buildings.push(VectorFeature {
+            id: None,
+            ordinal: tile.buildings.len() as u32,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon {
+                exterior: ring(&[(x, y), (x, y + 20), (x + 20, y + 20), (x + 20, y)]),
+                holes: Vec::new(),
+            }]),
+            attributes: Building { render_height: Some(6.0), ..Building::default() },
+        });
+    }
+}
+fn lamp_feet(mesh: &BuildingMesh) -> Vec<DVec3> {
+    mesh.lamps.iter().map(|l| mesh.centre + DVec3::from_array(l.foot.map(f64::from))).collect()
+}
+/// The point `(x, y)` of tile `key` on the ellipsoid.
+fn on_tile(key: TileKey, x: f64, y: f64) -> DVec3 {
+    let (lat, lon) = geo(key, DVec2::new(x, y), 4096);
+    DVec3::from(to_ecef(lat, lon, 0.0))
+}
+
+#[test]
+fn streetlamps_line_built_up_streets_and_leave_rural_roads_dark() {
+    let s = surface(100.0);
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    // A street through a row of houses, running on into open country both ways, and a road with
+    // no houses near it at all.
+    road(&mut t, "minor", &[(-100, 2048), (4196, 2048)], None);
+    houses(&mut t, 1000, 1920, 2100);
+    road(&mut t, "minor", &[(-100, 3500), (4196, 3500)], None);
+    let m = build_buildings(&t, &s).unwrap();
+    let stats = m.lamp_stats;
+    // The houses run some 415 m along the street: about 7 lamps, 60 m apart; the rest of the two
+    // roads, about 3.6 km, stays dark.
+    assert!(
+        stats.lamps >= 6 && stats.rural >= 50 && !stats.limited && stats.missing_surface == 0,
+        "{stats:?}"
+    );
+    let feet = lamp_feet(&m);
+    // Each stands 8 m over the ground beside the street, 5 m off its line on one side, among
+    // the houses (100 m reach and the houses' own spread).
+    let street = |x: f64| on_tile(key(), x, 2048.0);
+    let (west, east) = (street(0.0), street(4096.0));
+    let along = (east - west).normalize();
+    let houses_from = (street(1000.0) - west).dot(along);
+    let houses_to = (street(1940.0) - west).dot(along);
+    let mut places: Vec<f64> = Vec::new();
+    for (lamp, foot) in m.lamps.iter().zip(&feet) {
+        let ll = from_ecef(foot.to_array());
+        let ground = s.sample(ll.lat, ll.lon).height_ellipsoid;
+        assert!((ll.altitude - ground).abs() < 0.01, "foot {} m against ground {ground} m", ll.altitude);
+        assert_eq!(lamp.height, 8.0);
+        let x = (*foot - west).dot(along);
+        assert!(
+            x > houses_from - 110.0 && x < houses_to + 110.0,
+            "a lamp {x:.0} m along, houses {houses_from:.0} to {houses_to:.0}"
+        );
+        let up = foot.normalize();
+        let off = (*foot - west - along * x).reject_from(up).length();
+        assert!((off - 5.0).abs() < 0.3, "{off:.2} m off the street's line");
+        places.push(x);
+    }
+    // All on one side, and none by the empty road.
+    let side = |foot: &DVec3| (*foot - west).dot(along.cross(foot.normalize())).signum();
+    assert!(feet.iter().all(|f| side(f) == side(&feet[0])));
+    // One every 60 m, to within the grid's scale across its band.
+    places.sort_by(f64::total_cmp);
+    for pair in places.windows(2) {
+        let gap = pair[1] - pair[0];
+        assert!((gap - 60.0).abs() < 0.6, "lamps {gap:.2} m apart");
+    }
+    assert_eq!(places.len(), stats.lamps);
+}
+
+#[test]
+fn neighbouring_tiles_light_a_street_across_their_seam_evenly() {
+    let s = surface(100.0);
+    let west_key = key();
+    let east_key = TileKey { x: key().x + 1, ..key() };
+    // Each tile's piece of one street, reaching into the other's buffer, with houses on both
+    // sides of the seam.
+    let mut west = decode_tile(west_key, "test", &[]).unwrap();
+    road(&mut west, "secondary", &[(3000, 2048), (4196, 2048)], None);
+    houses(&mut west, 3000, 4180, 2100);
+    houses(&mut west, -60 + 4096, 4196, 2100);
+    let mut east = decode_tile(east_key, "test", &[]).unwrap();
+    road(&mut east, "secondary", &[(-100, 2048), (1100, 2048)], None);
+    houses(&mut east, -100, 1100, 2100);
+    let a = build_buildings(&west, &s).unwrap();
+    let b = build_buildings(&east, &s).unwrap();
+    assert!(a.lamp_stats.lamps > 5 && b.lamp_stats.lamps > 5, "{:?} {:?}", a.lamp_stats, b.lamp_stats);
+    let (start, end) = (on_tile(west_key, 3000.0, 2048.0), on_tile(east_key, 1100.0, 2048.0));
+    let along = (end - start).normalize();
+    let mut places: Vec<f64> =
+        lamp_feet(&a).iter().chain(&lamp_feet(&b)).map(|f| (*f - start).dot(along)).collect();
+    places.sort_by(f64::total_cmp);
+    // 45 m apart all the way, across the seam too: neither tile repeats the other's lamp nor
+    // leaves a gap.
+    for pair in places.windows(2) {
+        let gap = pair[1] - pair[0];
+        assert!((gap - 45.0).abs() < 0.5, "lamps {gap:.2} m apart at {:.0} m", pair[0]);
+    }
+    // A main road's lamps alternate sides.
+    let sides: Vec<f64> =
+        lamp_feet(&a).iter().map(|f| (*f - start).dot(along.cross(f.normalize())).signum()).collect();
+    assert!(sides.windows(2).all(|w| w[0] != w[1]), "{sides:?}");
+}
+
+#[test]
+fn only_lit_road_classes_get_lamps_and_tunnels_stay_dark() {
+    let s = surface(100.0);
+    for (class, brunnel, spacing) in [
+        ("motorway", None, Some(70.0)),
+        ("trunk", Some("bridge"), Some(70.0)),
+        ("primary", None, Some(45.0)),
+        ("tertiary", None, Some(50.0)),
+        ("minor", Some("tunnel"), None),
+        ("service", None, None),
+        ("track", None, None),
+        ("path", None, None),
+        ("rail", None, None),
+    ] {
+        let mut t = decode_tile(key(), "test", &[]).unwrap();
+        road(&mut t, class, &[(1000, 2048), (3000, 2048)], brunnel);
+        houses(&mut t, 1000, 3000, 2100);
+        let m = build_buildings(&t, &s).unwrap();
+        match spacing {
+            None => assert!(m.lamps.is_empty(), "{class} {brunnel:?}: {:?}", m.lamp_stats),
+            Some(spacing) => {
+                // About 880 m of lit street.
+                let expected = 2000.0 * 0.4413 / spacing;
+                let n = m.lamps.len() as f64;
+                assert!((n - expected).abs() <= 1.5, "{class}: {n} lamps, about {expected:.1} expected");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_streetlamps_light_goes_down_and_its_lumens_are_kept() {
+    // Straight down it gives LAMP_NADIR of its peak, its most about 65 degrees out, and the
+    // spread runs on smoothly through the horizontal.
+    assert!((lamp_spread(1.0) - 0.35).abs() < 1e-12);
+    let peak = (0..=900)
+        .map(|i| f64::from(i) / 10.0)
+        .max_by(|a, b| lamp_spread(a.to_radians().cos()).total_cmp(&lamp_spread(b.to_radians().cos())))
+        .unwrap();
+    assert!((63.0..=70.0).contains(&peak), "brightest {peak} degrees out");
+    assert!((lamp_spread(1e-9) - lamp_spread(-1e-9)).abs() < 1e-6);
+    // Its peak intensity puts its lumens below the horizontal: 2π ∫ I(c) dc, finely.
+    let lumens = 8000.0;
+    let i = peak_candela(lumens);
+    let below: f64 = (0..100_000).map(|k| lamp_spread((f64::from(k) + 0.5) / 1e5)).sum::<f64>() / 1e5;
+    assert!((std::f64::consts::TAU * i * below - lumens).abs() < 1.0);
+    // About 3% as much again goes up.
+    let above: f64 = (0..100_000).map(|k| lamp_spread(-(f64::from(k) + 0.5) / 1e5)).sum::<f64>() / 1e5;
+    let share = above / below;
+    assert!((0.01..0.05).contains(&share), "{share:.3} of the light goes up");
+    // A residential street under a lamp 8 m up: about 10 lux on the ground, and the pavement's
+    // luminance about 0.4 cd/m², as street lighting practice has it.
+    let lux = i * lamp_spread(1.0) / 64.0;
+    let nits = GROUND_REFLECTANCE / std::f64::consts::PI * lux;
+    assert!((5.0..20.0).contains(&lux) && (0.2..0.8).contains(&nits), "{lux:.1} lux, {nits:.2} nits");
+}
+
+#[test]
+fn streetlamps_wait_for_the_ground_under_them() {
+    let s = surface(100.0);
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    road(&mut t, "minor", &[(1000, 2048), (3000, 2048)], None);
+    houses(&mut t, 1000, 3000, 2100);
+    let mut missing = s.clone();
+    missing.remove_tile(TileKey::new(0, 0, 0).unwrap());
+    let m = build_buildings(&t, &missing).unwrap();
+    assert!(m.lamps.is_empty() && m.lamp_stats.missing_surface > 10, "{:?}", m.lamp_stats);
+    assert!(m.stamp.outdated(&s));
+    let m = build_buildings(&t, &s).unwrap();
+    assert!(m.lamp_stats.lamps > 10);
+    // The bounds hold the lamps and the pools of their light.
+    for foot in lamp_feet(&m) {
+        assert!(foot.distance(m.bounds.0) + POOL_REACH * 8.0 <= m.bounds.1 + 1e-6);
+    }
+}
+
+#[test]
+fn streetlamps_light_their_street_at_night_and_are_off_by_day() {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (320, 240);
+    let Some(mut capture) = Capture::for_test(SIZE.0, SIZE.1) else {
+        return;
+    };
+    capture.add_reference_ground();
+    let (lat, lon) = geo(key(), DVec2::splat(2048.0), 4096);
+    let s = surface(-surface(0.0).geoid(lat, lon) as f32);
+    // A street of houses, and the same houses with no street: different generations, so each
+    // replaces the other at once.
+    let town = |generation: &str, lit: bool| {
+        let mut t = decode_tile(key(), generation, &[]).unwrap();
+        if lit {
+            road(&mut t, "secondary", &[(1200, 2048), (2900, 2048)], None);
+        }
+        houses(&mut t, 1200, 2900, 2100);
+        houses(&mut t, 1200, 2900, 1960);
+        Arc::new(t)
+    };
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    let [n, e, d] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -d;
+    let target = DVec3::from(to_ecef(lat, lon, 0.0));
+    let frame = |capture: &mut Capture, sun: DVec3, exposure: Exposure| {
+        let eye = target + n * 400.0 + up * 250.0;
+        let inputs = FrameInputs {
+            eye_ecef: eye,
+            forward: (target - eye).normalize().as_vec3(),
+            up: up.as_vec3(),
+            fov_y: 50_f32.to_radians(),
+            sun: sun.normalize().as_vec3(),
+            exposure,
+            dt: 1.0 / 60.0,
+        };
+        capture.frame(&inputs).unwrap();
+        capture.frame(&inputs).unwrap()
+    };
+    let night_sun = -up * 0.5 + n;
+    // An eye adapted to a lit street: middle grey at about 1 cd/m², -17 EV. The auto exposure's
+    // floor stops at -13 EV for now (post.rs), where a street's 0.4 cd/m² is all but black.
+    let night = Exposure::Manual(0.18 * 131_072.0);
+    let show = |capture: &mut Capture, tile: Arc<VectorTile>| {
+        link.want([tile]).unwrap();
+        let start = Instant::now();
+        while link.status().gpu_tiles != 1 {
+            frame(capture, night_sun, night);
+            assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+        }
+        let dark = frame(capture, night_sun, night);
+        let day = frame(capture, up + e, Exposure::Manual(8.0));
+        (dark, day)
+    };
+    let (lit_night, lit_day) = show(&mut capture, town("lit", true));
+    let (dark_night, dark_day) = show(&mut capture, town("dark", false));
+    if let Some(out) = std::env::var_os("VFS_ASSETS_OUT") {
+        let dir = std::path::Path::new(&out).join("scenery-captures");
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, pixels) in [("streetlamps-night.png", &lit_night), ("streetlamps-none.png", &dark_night)] {
+            let file = std::fs::File::create(dir.join(name)).unwrap();
+            let mut enc = png::Encoder::new(file, SIZE.0, SIZE.1);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            enc.write_header().unwrap().write_image_data(pixels).unwrap();
+        }
+    }
+    let luma = |pixels: &[u8]| -> Vec<f64> {
+        pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|p| p[..3].iter().map(|&c| f64::from(c)).sum::<f64>() / 3.0)
+            .collect()
+    };
+    let (lit, dark) = (luma(&lit_night), luma(&dark_night));
+    // Pixels the street's lamps brighten, by at least 4 levels, and those they leave alone.
+    let brighter = lit.iter().zip(&dark).filter(|(a, b)| **a > **b + 4.0).count();
+    let darker = lit.iter().zip(&dark).filter(|(a, b)| **a + 4.0 < **b).count();
+    let changed_by_day =
+        lit_day.iter().zip(&dark_day).filter(|(a, b)| (i32::from(**a) - i32::from(**b)).abs() > 2).count();
+    eprintln!(
+        "streetlamps: {brighter} pixels brighter at night, {darker} darker; {changed_by_day} changed by day"
+    );
+    assert!(brighter > 2000, "only {brighter} pixels lit by the street's lamps");
+    assert_eq!(darker, 0);
+    assert_eq!(changed_by_day, 0, "lamps showing by day");
 }

@@ -106,7 +106,7 @@ fn layer(raw: &[u8]) -> Result<Option<Layer>> {
         Ok(())
     })?;
     let name = name.ok_or(VectorError::Invalid("missing layer name"))?;
-    if !["building", "water", "landuse", "aeroway"].contains(&name) {
+    if !["building", "water", "landuse", "aeroway", "transportation"].contains(&name) {
         return Ok(None);
     }
     if version != Some(2) {
@@ -303,7 +303,7 @@ fn geometry(kind: u32, commands: &[u32], extent: u32, emitted: &mut usize) -> Re
     Ok((!zero_area).then_some(Geometry::Polygons(polygons)))
 }
 
-/// Decode the four scenery layers. Structural/limit violations fail the tile. Unknown geometry,
+/// Decode the five scenery layers. Structural/limit violations fail the tile. Unknown geometry,
 /// zero-area rings and schema geometry mismatches skip only that feature and increment its counter.
 pub fn decode_tile(key: TileKey, generation: &str, bytes: &[u8]) -> Result<VectorTile> {
     let key = key14(key)?;
@@ -321,6 +321,7 @@ pub fn decode_tile(key: TileKey, generation: &str, bytes: &[u8]) -> Result<Vecto
         water: Vec::new(),
         landuse: Vec::new(),
         aeroways: Vec::new(),
+        transportation: Vec::new(),
         dropped_features: 0,
         decoded_bytes: 0,
         reusable_until: None,
@@ -365,7 +366,12 @@ pub fn decode_tile(key: TileKey, generation: &str, bytes: &[u8]) -> Result<Vecto
                 tile.dropped_features += 1;
                 continue;
             };
-            if name != "aeroway" && !matches!(geometry, Geometry::Polygons(_)) {
+            // The transportation layer's areas (piers, bridge decks) and points are in its schema
+            // but aren't lines; they are left out, not counted as drift.
+            if name == "transportation" && !matches!(geometry, Geometry::Lines(_)) {
+                continue;
+            }
+            if !["aeroway", "transportation"].contains(&name) && !matches!(geometry, Geometry::Polygons(_)) {
                 tile.dropped_features += 1;
                 continue;
             }
@@ -402,6 +408,10 @@ pub fn decode_tile(key: TileKey, generation: &str, bytes: &[u8]) -> Result<Vecto
                 "aeroway" => {
                     push!(aeroways, Aeroway { class: attrs.text("class"), reference: attrs.text("ref") })
                 }
+                "transportation" => push!(
+                    transportation,
+                    Transportation { class: attrs.text("class"), brunnel: attrs.text("brunnel") }
+                ),
                 _ => unreachable!(),
             }
         }
@@ -440,6 +450,7 @@ fn payload_size(t: &VectorTile) -> usize {
         + features(&t.water, |a| text(&a.class) + text(&a.brunnel))
         + features(&t.landuse, |a| text(&a.class))
         + features(&t.aeroways, |a| text(&a.class) + text(&a.reference))
+        + features(&t.transportation, |a| text(&a.class) + text(&a.brunnel))
 }
 #[cfg(test)]
 mod tests;

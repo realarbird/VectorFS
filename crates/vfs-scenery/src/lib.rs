@@ -1,12 +1,18 @@
-//! Worker-built, terrain-anchored MVT buildings. No simulation surfaces or collision are changed.
+//! Worker-built, terrain-anchored MVT buildings, water and streetlamps. No simulation surfaces or
+//! collision are changed.
 mod exclusion;
 mod indices;
+mod lamps;
 mod mesh;
 mod pass;
 mod residency;
 mod worker;
 pub use exclusion::{ExclusionPolygon, MAX_EXCLUSIONS};
 pub use indices::BuildingIndices;
+pub use lamps::{
+    GROUND_REFLECTANCE, LampStats, MAX_TILE_LAMPS, POOL_REACH, StreetLamp, lamp_spread, peak_candela,
+    place_lamps,
+};
 pub use mesh::{
     BUILDING, BuildingMesh, BuildingPart, BuildingVertex, MeshStats, SurfaceStamp, WATER, build_buildings,
     build_buildings_with_exclusions,

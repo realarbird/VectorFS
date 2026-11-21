@@ -93,6 +93,9 @@ pub struct BuildingMesh {
     pub water_first: usize,
     pub parts: Vec<BuildingPart>,
     pub stats: MeshStats,
+    /// Streetlamps along the tile's built-up roads, their feet relative to `centre`.
+    pub lamps: Vec<StreetLamp>,
+    pub lamp_stats: LampStats,
     pub stamp: SurfaceStamp,
     pub build_micros: u64,
 }
@@ -107,12 +110,15 @@ impl BuildingMesh {
         (0..self.triangles()).map(|i| std::array::from_fn(|j| self.vertices[self.indices.at(i * 3 + j)]))
     }
     pub fn gpu_bytes(&self) -> usize {
-        self.vertices.len() * size_of::<BuildingVertex>() + self.indices.as_bytes().len()
+        self.vertices.len() * size_of::<BuildingVertex>()
+            + self.indices.as_bytes().len()
+            + self.lamps.len() * size_of::<StreetLamp>()
     }
     pub fn bytes(&self) -> usize {
         self.vertices.capacity() * size_of::<BuildingVertex>()
             + self.indices.capacity_bytes()
             + self.parts.capacity() * size_of::<BuildingPart>()
+            + self.lamps.capacity() * size_of::<StreetLamp>()
             + self.stamp.bytes()
             + self.generation.capacity()
             + self.content_hash.capacity()
@@ -174,10 +180,10 @@ pub(crate) fn tile_centre(key: TileKey) -> DVec3 {
 fn up(lat: f64, lon: f64) -> DVec3 {
     DVec3::new(lat.cos() * lon.cos(), lat.cos() * lon.sin(), lat.sin())
 }
-fn ecef(lat: f64, lon: f64, h: f64) -> DVec3 {
+pub(crate) fn ecef(lat: f64, lon: f64, h: f64) -> DVec3 {
     DVec3::from(to_ecef(lat, lon, h))
 }
-fn dependency_keys(key: TileKey, p: Point, extent: u32, targets: &mut BTreeSet<TileKey>) {
+pub(crate) fn dependency_keys(key: TileKey, p: Point, extent: u32, targets: &mut BTreeSet<TileKey>) {
     let (lat, lon) = geo(key, DVec2::new(f64::from(p.x), f64::from(p.y)), extent);
     if let Ok(k) = TileKey::at(lat, lon, CONTACT_ZOOM) {
         let n = 1_i64 << CONTACT_ZOOM;
@@ -538,6 +544,8 @@ pub fn build_buildings_with_exclusions(
         water_first: 0,
         parts: Vec::new(),
         stats: MeshStats::default(),
+        lamps: Vec::new(),
+        lamp_stats: LampStats::default(),
         stamp: SurfaceStamp::new(surface, BTreeSet::new()),
         build_micros: 0,
     };
@@ -804,16 +812,28 @@ pub fn build_buildings_with_exclusions(
         }
     }
     mesh.indices = crate::indices::compact(&mut mesh.vertices);
-    if !mesh.vertices.is_empty() {
+    (mesh.lamps, mesh.lamp_stats) = place_lamps(tile, surface, centre, &mut targets);
+    if !mesh.vertices.is_empty() || !mesh.lamps.is_empty() {
         let mut low = DVec3::splat(f64::INFINITY);
         let mut high = DVec3::splat(f64::NEG_INFINITY);
-        for v in &mesh.vertices {
-            let p = DVec3::from_array(v.position.map(f64::from));
+        let lamp_tops = mesh.lamps.iter().map(|l| {
+            let foot = DVec3::from_array(l.foot.map(f64::from));
+            foot + normal * f64::from(l.height)
+        });
+        for p in mesh
+            .vertices
+            .iter()
+            .map(|v| DVec3::from_array(v.position.map(f64::from)))
+            .chain(mesh.lamps.iter().map(|l| DVec3::from_array(l.foot.map(f64::from))))
+            .chain(lamp_tops)
+        {
             low = low.min(p);
             high = high.max(p);
         }
         let centre = (low + high) * 0.5;
-        mesh.bounds = (mesh.centre + centre, centre.distance(high));
+        // A lamp's pool of light reaches POOL_REACH of its heights around its foot.
+        let pools = mesh.lamps.iter().map(|l| POOL_REACH * f64::from(l.height)).fold(0.0, f64::max);
+        mesh.bounds = (mesh.centre + centre, centre.distance(high) + pools);
     }
     mesh.stamp = SurfaceStamp::new(surface, targets);
     mesh.build_micros = started.elapsed().as_micros().min(u128::from(u64::MAX)) as u64;

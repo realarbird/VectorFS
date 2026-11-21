@@ -30,7 +30,7 @@ pub use glam;
 pub use gpu::{Gpu, NoAdapter, Presenter, smoke_test};
 pub use ground::ReferenceGround;
 pub use hot::{Hot, Reloads, Shader, Source, embedded};
-pub use lamps::{Lamp, MAX_LAMPS};
+pub use lamps::{Lamp, MAX_LAMPS, SPRITE_PROFILE};
 pub use post::Exposure;
 pub use renderer::{CLOCK_WRAP_S, FrameInputs, HDR_FORMAT, MIN_RENDER_SCALE, Renderer};
 pub use shadow::{

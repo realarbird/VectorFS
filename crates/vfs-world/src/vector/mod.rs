@@ -152,6 +152,14 @@ pub struct Aeroway {
     pub class: Option<String>,
     pub reference: Option<String>,
 }
+/// A road, path, railway or ferry line: OpenMapTiles' `class` (motorway, trunk, primary,
+/// secondary, tertiary, minor, service, track, path, rail and others) and `brunnel` (bridge,
+/// tunnel or ford).
+#[derive(Debug, Default)]
+pub struct Transportation {
+    pub class: Option<String>,
+    pub brunnel: Option<String>,
+}
 #[derive(Debug)]
 pub struct VectorTile {
     pub key: TileKey,
@@ -161,6 +169,8 @@ pub struct VectorTile {
     pub water: Vec<VectorFeature<Water>>,
     pub landuse: Vec<VectorFeature<Landuse>>,
     pub aeroways: Vec<VectorFeature<Aeroway>>,
+    /// Lines only: the layer's pier and bridge areas aren't kept.
+    pub transportation: Vec<VectorFeature<Transportation>>,
     /// Features skipped for unknown types, zero-area rings, or a layer geometry mismatch.
     pub dropped_features: usize,
     /// Owned payload including vector capacities and strings; excludes allocator metadata,

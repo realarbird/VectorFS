@@ -3,8 +3,8 @@ use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Vec4};
 use std::{collections::BTreeMap, num::NonZeroU64, sync::Arc};
 use vfs_render::{
-    FrameView, GeometryPass, Gpu, Hot, Reloads, SHADOW_FORMAT, Shader, ShadowTarget, VIEW_WGSL, depth_state,
-    gbuffer_targets,
+    FOG_WGSL, FrameView, GeometryPass, Gpu, Hot, Reloads, SHADOW_FORMAT, SPRITE_PROFILE, Shader,
+    ShadowTarget, VIEW_WGSL, depth_state, gbuffer_targets, transparent_depth_state, transparent_target,
 };
 use vfs_world::{tiles::TileKey, vector::VectorTile};
 const SHADER: Shader = vfs_render::shader!("scenery.wgsl");
@@ -29,6 +29,8 @@ struct Draw {
     /// xyz: the plane's up; w: the tile centre's height along it, metres, for the storeys of the
     /// night windows.
     up: [f32; 4],
+    /// xyz: the tile centre's own up, for its streetlamps; w: radians of the view to a pixel.
+    lamp: [f32; 4],
 }
 /// The plane water's ripples are laid out on: tangent at `origin`, with its east and north.
 #[derive(Clone, Copy)]
@@ -52,11 +54,14 @@ impl RippleFrame {
     }
 }
 /// Buildings and water from one module: the same shader, water with a depth bias so it stays over
-/// the terrain's drape of the same ground, and buildings again into the sun's cascades.
+/// the terrain's drape of the same ground, and buildings again into the sun's cascades. The
+/// streetlamps' fixtures and the pools of their light, over the lit frame.
 struct Pipelines {
     buildings: wgpu::RenderPipeline,
     water: wgpu::RenderPipeline,
     shadow: wgpu::RenderPipeline,
+    lamps: wgpu::RenderPipeline,
+    pools: wgpu::RenderPipeline,
 }
 struct Resident {
     tile: Arc<VectorTile>,
@@ -65,6 +70,10 @@ struct Resident {
     count: u32,
     /// Elements from here on are water.
     water_first: u32,
+    /// The tile's streetlamps, one instance each.
+    lamps: Option<(wgpu::Buffer, u32)>,
+    /// The ellipsoid's normal at the tile's centre, the way its streetlamps stand.
+    zenith: glam::Vec3,
     centre: DVec3,
     bounds: (DVec3, f64),
     bytes: usize,
@@ -137,9 +146,23 @@ impl Buildings {
             bind_group_layouts: &[Some(view_layout), Some(&draw_layout)],
             immediate_size: 0,
         });
-        // The frame's unit of radiance, for the night windows' light.
-        let unit = format!("const NITS_PER_UNIT: f32 = {:?};\n", vfs_render::NITS_PER_UNIT);
-        let sources = vec![VIEW_WGSL.into(), unit.into(), SHADER.into()];
+        // The frame's unit of radiance, for the night windows' light, and the streetlamps' sprite
+        // profile and spread of light (lamps.rs).
+        let constants = [
+            ("NITS_PER_UNIT", vfs_render::NITS_PER_UNIT),
+            ("SPRITE_PROFILE", SPRITE_PROFILE),
+            ("LAMP_NADIR", crate::lamps::LAMP_NADIR as f32),
+            ("LAMP_PEAK_DEG", crate::lamps::LAMP_PEAK_DEG as f32),
+            ("LAMP_FALL_DEG", crate::lamps::LAMP_FALL_DEG as f32),
+            ("LAMP_EDGE", crate::lamps::LAMP_EDGE as f32),
+            ("LAMP_UP", crate::lamps::LAMP_UP as f32),
+            ("LAMP_UP_DEG", crate::lamps::LAMP_UP_DEG as f32),
+            ("GROUND_REFLECTANCE", GROUND_REFLECTANCE as f32),
+            ("POOL_REACH", POOL_REACH as f32),
+        ]
+        .map(|(name, value)| format!("const {name}: f32 = {value:?};\n"))
+        .concat();
+        let sources = vec![VIEW_WGSL.into(), FOG_WGSL.into(), constants.into(), SHADER.into()];
         let pipelines = Hot::new(gpu, "scenery buildings", sources, move |gpu, source| {
             let d = &gpu.device;
             let module = d.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -178,7 +201,39 @@ impl Buildings {
                     cache: None,
                 })
             };
+            // Streetlamps and their pools: additive, over the lit frame, behind nearer surfaces.
+            let lamps = |label, vertex, fragment| {
+                d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some(label),
+                    layout: Some(&layout),
+                    vertex: wgpu::VertexState {
+                        module: &module,
+                        entry_point: Some(vertex),
+                        compilation_options: Default::default(),
+                        buffers: &[Some(wgpu::VertexBufferLayout {
+                            array_stride: size_of::<StreetLamp>() as u64,
+                            step_mode: wgpu::VertexStepMode::Instance,
+                            attributes: &wgpu::vertex_attr_array![
+                                0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32, 4 => Float32
+                            ],
+                        })],
+                    },
+                    fragment: Some(wgpu::FragmentState {
+                        module: &module,
+                        entry_point: Some(fragment),
+                        compilation_options: Default::default(),
+                        targets: &[Some(transparent_target())],
+                    }),
+                    primitive: wgpu::PrimitiveState { cull_mode: None, ..Default::default() },
+                    depth_stencil: Some(transparent_depth_state()),
+                    multisample: wgpu::MultisampleState::default(),
+                    multiview_mask: None,
+                    cache: None,
+                })
+            };
             Pipelines {
+                lamps: lamps("scenery streetlamps", "vs_lamp", "fs_lamp"),
+                pools: lamps("scenery streetlamp pools", "vs_pool", "fs_pool"),
                 buildings: pipeline("scenery buildings", true, depth_state()),
                 // As the airport's asphalt: in front of the terrain's coarser drape at range.
                 water: pipeline(
@@ -340,6 +395,8 @@ impl GeometryPass for Buildings {
                                     index,
                                     count: mesh.element_count() as u32,
                                     water_first: mesh.water_first as u32,
+                                    lamps: lamp_buffer(gpu, &mesh.lamps),
+                                    zenith: zenith(mesh.centre),
                                     centre: mesh.centre,
                                     bounds: mesh.bounds,
                                     bytes,
@@ -386,10 +443,12 @@ impl GeometryPass for Buildings {
         let ripples = self.ripples.unwrap_or_else(|| RippleFrame::at(view.eye_ecef));
         // Every resident tile has a slot, as one the camera doesn't see can still cast into it.
         let mut uniforms = vec![0_u8; self.resident.len() * self.stride as usize];
+        let per_pixel = view.fov_y / view.viewport.1.max(1) as f32;
         for (slot, (&key, r)) in self.resident.iter().enumerate() {
             let origin = (r.centre - view.eye_ecef).as_vec3().extend(0.0).to_array();
             let [east, north, up] = ripples.axes(r.centre);
-            let draw = Draw { origin, east, north, up };
+            let lamp = r.zenith.extend(per_pixel).to_array();
+            let draw = Draw { origin, east, north, up, lamp };
             let at = slot * self.stride as usize;
             uniforms[at..at + size_of::<Draw>()].copy_from_slice(bytemuck::bytes_of(&draw));
             let slot = slot as u32;
@@ -410,14 +469,15 @@ impl GeometryPass for Buildings {
         if !uniforms.is_empty() {
             gpu.queue.write_buffer(&self.draw_buffer, 0, &uniforms);
         }
-        self.link.gpu_status(
-            self.resident.len(),
-            self.resident.values().map(|r| r.bytes).sum(),
-            self.resident.values().map(|r| r.buildings).sum(),
-            self.deferred.len(),
-            self.evictions,
-            self.error.clone(),
-        );
+        self.link.gpu_status(|s| {
+            s.gpu_tiles = self.resident.len();
+            s.gpu_bytes = self.resident.values().map(|r| r.bytes).sum();
+            s.buildings = self.resident.values().map(|r| r.buildings).sum();
+            s.lamps = self.resident.values().filter_map(|r| r.lamps.as_ref()).map(|(_, n)| *n as usize).sum();
+            s.deferred_tiles = self.deferred.len();
+            s.evictions = self.evictions;
+            s.gpu_error = self.error.clone();
+        });
     }
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
         // Each tile's buildings, then its water: one run at the end of its mesh.
@@ -426,6 +486,18 @@ impl GeometryPass for Buildings {
             for &(key, slot) in &self.draws {
                 let r = &self.resident[&key];
                 self.draw_range(pass, r, slot, if water { r.water_first..r.count } else { 0..r.water_first });
+            }
+        }
+    }
+    fn draw_transparent(&self, pass: &mut wgpu::RenderPass<'_>) {
+        // Every visible tile's pools of streetlight on the ground, then the fixtures over them.
+        for pipeline in [&self.pipelines.pools, &self.pipelines.lamps] {
+            pass.set_pipeline(pipeline);
+            for &(key, slot) in &self.draws {
+                let Some((buffer, count)) = &self.resident[&key].lamps else { continue };
+                pass.set_bind_group(1, &self.draw_group, &[(u64::from(slot) * self.stride) as u32]);
+                pass.set_vertex_buffer(0, buffer.slice(..));
+                pass.draw(0..6, 0..*count);
             }
         }
     }
@@ -438,6 +510,26 @@ impl GeometryPass for Buildings {
             self.draw_range(pass, r, slot, 0..r.water_first);
         }
     }
+}
+/// The ellipsoid's normal at `point`.
+fn zenith(point: DVec3) -> glam::Vec3 {
+    let g = vfs_core::geodesy::from_ecef(point.to_array());
+    let (lat, lon) = (g.lat, g.lon);
+    glam::Vec3::new((lat.cos() * lon.cos()) as f32, (lat.cos() * lon.sin()) as f32, lat.sin() as f32)
+}
+/// A tile's streetlamps as an instance buffer, or none.
+fn lamp_buffer(gpu: &Gpu, lamps: &[StreetLamp]) -> Option<(wgpu::Buffer, u32)> {
+    if lamps.is_empty() {
+        return None;
+    }
+    let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("scenery streetlamps"),
+        size: std::mem::size_of_val(lamps) as u64,
+        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    gpu.queue.write_buffer(&buffer, 0, bytemuck::cast_slice(lamps));
+    Some((buffer, lamps.len() as u32))
 }
 impl Buildings {
     /// Draws elements `range` of a resident tile whose origin is in `slot`.

@@ -86,6 +86,38 @@ from sRGB and clamped to [0.04,0.65]; roofs/floors are darker. Motion is current
 using the renderer's rebased previous view matrix and the same current-eye-relative world position.
 Depth uses reversed Z / Greater, and faces use CCW/back culling, per `docs/rendering.md`.
 
+## Streetlamps
+
+`place_lamps` (`lamps.rs`) puts streetlamps along a tile's `transportation` lines of class
+motorway, trunk, primary, secondary, tertiary and minor, not in tunnels, wherever at least six
+building footprints stand within 100 m; rural roads stay dark. Each class has a spacing (70, 45,
+45, 50 and 60 m), a height (13 down to 8 m), a light output (25 000 down to 8 000 lm) and a
+set-back from the line (8 down to 5 m); primary and secondary lamps alternate sides, others keep
+one side per street. A street is sodium orange or LED white (40 % sodium), picked by a hash of the
+feature, and each lamp's photocell switches it on at its own sun elevation between -4.5 and -2
+degrees. A lamp stands where its road crosses a global grid of its spacing, on the axis the road
+runs more along, so the tiles either side of a seam agree on it whatever pieces of the road they
+hold, and only the tile its place on the road lies in keeps it. The building count around a place
+scales up by how little of the 100 m disc the tile covers, as a tile holds only its own buildings.
+A bridge's lamps stand on the straight line between the ground at its ends, never under the ground
+below. Lamps wait, counted in `LampStats::missing_surface`, until the elevation under them has
+loaded, and the tile's surface stamp covers their ground. A lamp is 36 bytes in the tile's GPU
+budget.
+
+The shader draws each lamp twice over the lit frame, additively: the fixture as a sprite
+(0.5 m lens, the airport's sprite profile), giving off its intensity towards the eye by
+`lamp_spread`, and the pool of its light on the ground. The spread is a share of the peak by the
+angle from straight down: 0.35 straight down, the peak 65 degrees out (as a street fixture throws
+its light along the road), 0.1 at the horizontal, 0.01 from 15 degrees up: about 3% of the light
+goes up. Its peak intensity puts the fixture's lumens below the horizontal. The pool is a square of
+five lamp heights each way on the tangent plane at the foot, giving off a diffuse ground's
+(reflectance 0.12) share of the lamp's illuminance there, `I(c) c³ / h²`, fading out over its
+last two fifths, and depth tested as if 3 m higher (but never nearer by more than 2% of its
+distance, so from near the ground a pool doesn't show over a wall in front of it). So from above a lit street is mostly its
+pools, as with real full cut-off fixtures. Under a minor road's lamp the ground has about 10 lux
+and gives off about 0.4 cd/m²; street lighting practice asks 4 to 10 lux and 0.3 to 0.6 cd/m² of
+residential streets. The spread, reflectance and outputs are estimates.
+
 ## Bounds
 
 | Resource | Ceiling / behavior |
@@ -95,6 +127,7 @@ Depth uses reversed Z / Greater, and faces use CCW/back culling, per `docs/rende
 | Original vertices attempted per tile | 65,536; skip polygons beyond budget |
 | Charged intersection/containment tests per tile | 8,000,000; skip polygons beyond budget |
 | Emitted triangles per tile after clipping | 131,072; roll back the exceeding polygon |
+| Streetlamps per tile | 16,384 (`MAX_TILE_LAMPS`); the tile's remaining roads stay dark (`LampStats::limited`) |
 | Completed CPU results | Two plus one active worker mesh; backpressure, shutdown-aware |
 | GPU vertex/index payload | 96 MiB across residents, and device max-buffer-size per tile |
 | GPU upload | At most one bounded result per frame |
