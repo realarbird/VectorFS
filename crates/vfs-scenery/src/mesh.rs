@@ -30,11 +30,18 @@ const SEA_LEVEL_M: f64 = 1.5;
 /// The share of the night windows' full light (scenery.wgsl) a building's walls give off by its
 /// height: offices and blocks of flats, from 15 m up, the full 40 nits a lit pane; houses, up to
 /// 6 m, a fifth of it, as most of their windows are curtained at night; in between, a blend. A
-/// house's wall then gives off about 0.6 nits on average, about a lit street's 0.4. Estimates.
+/// house's wall then gives off about 0.6 nits on average, about a lit street's 0.4. A big low
+/// building, a footprint over 5 000 m² up to 20 m tall, is a warehouse, a factory, a hall or a
+/// big shop, with few windows: a house's share. Estimates.
 const HOUSE_WINDOWS: f32 = 0.2;
 const HOUSE_HEIGHT_M: f64 = 6.0;
 const TOWER_HEIGHT_M: f64 = 15.0;
-fn window_share(height: f64) -> f32 {
+const BIG_BOX_M2: f64 = 5_000.0;
+const BIG_BOX_HEIGHT_M: f64 = 20.0;
+fn window_share(height: f64, footprint_m2: f64) -> f32 {
+    if footprint_m2 > BIG_BOX_M2 && height <= BIG_BOX_HEIGHT_M {
+        return HOUSE_WINDOWS;
+    }
     let t = ((height - HOUSE_HEIGHT_M) / (TOWER_HEIGHT_M - HOUSE_HEIGHT_M)).clamp(0.0, 1.0) as f32;
     HOUSE_WINDOWS + (1.0 - HOUSE_WINDOWS) * t
 }
@@ -648,7 +655,7 @@ pub fn build_buildings_with_exclusions(
                     return Err(SceneryError::Invalid("minimum height above roof"));
                 }
                 let colour = albedo(&feature.attributes, feature.id.unwrap_or(u64::from(feature.ordinal)));
-                let windows = window_share(height - minimum);
+                let windows = window_share(height - minimum, area_m2);
                 let shade = |k: f32| [colour[0] * k, colour[1] * k, colour[2] * k, windows];
                 let first = mesh.vertices.len();
                 let vertex = |p: Point, h: f64| {
