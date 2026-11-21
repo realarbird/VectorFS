@@ -57,7 +57,7 @@ SIGN_ATLAS_H = 512
 
 SIGN_RECTS: Dict[str, Tuple[int, int, int, int]] = {
     "hold_short_19_01": (16, 16, 512, 168),
-    "twy_loc_dir_a1": (528, 16, 1008, 168),
+    "twy_loc_a4": (528, 16, 1008, 168),
     "terminal_fascia": (16, 184, 1008, 296),
     "fbo_fascia": (16, 312, 680, 412),
     "fuel_jet_a": (696, 312, 1008, 404),
@@ -111,15 +111,11 @@ def generate_kjac_signage_image(out_dir: Path) -> bpy.types.Image:
     canvas.stroke_rect(x0, y0, x1, y1, white, t=6)
     canvas.draw_text("19-01", (x0 + x1) * 0.5, (y0 + y1) * 0.5, 68.0, white, stroke_r=3.6)
 
-    # 2. Taxiway location "A" (yellow on black) + direction "A1 ->" (black on yellow)
-    x0, y0, x1, y1 = SIGN_RECTS["twy_loc_dir_a1"]
-    mid_x = x0 + int((x1 - x0) * 0.36)
-    canvas.fill_rect(x0, y0, mid_x, y1, black)
-    canvas.stroke_rect(x0, y0, mid_x, y1, yellow_faa, t=5)
-    canvas.draw_text("A", (x0 + mid_x) * 0.5, (y0 + y1) * 0.5, 70.0, yellow_faa, stroke_r=3.6)
-    canvas.fill_rect(mid_x, y0, x1, y1, yellow_faa)
-    canvas.stroke_rect(mid_x, y0, x1, y1, black, t=5)
-    canvas.draw_text("A1", (mid_x + x1) * 0.5, (y0 + y1) * 0.5, 62.0, black, stroke_r=3.4)
+    # 2. Taxiway location sign for mapped holding position `A4@01/19`: yellow "A4" on black
+    x0, y0, x1, y1 = SIGN_RECTS["twy_loc_a4"]
+    canvas.fill_rect(x0, y0, x1, y1, black)
+    canvas.stroke_rect(x0, y0, x1, y1, yellow_faa, t=6)
+    canvas.draw_text("A4", (x0 + x1) * 0.5, (y0 + y1) * 0.5, 72.0, yellow_faa, stroke_r=3.8)
 
     # 3. Terminal fascia board: "JACKSON HOLE AIRPORT"
     x0, y0, x1, y1 = SIGN_RECTS["terminal_fascia"]
@@ -457,7 +453,7 @@ def build_kjac_materials(out_dir: Path) -> Dict[str, bpy.types.Material]:
 
     sign_img = generate_kjac_signage_image(out_dir)
     for key, rect in SIGN_RECTS.items():
-        em = 0.85 if key in ("hold_short_19_01", "twy_loc_dir_a1") else 0.18
+        em = 0.85 if key in ("hold_short_19_01", "twy_loc_a4") else 0.18
         mats[f"sign_{key}"] = make_direct_uv_subrect_material(
             mat_name=f"mat_sign_{key}",
             image=sign_img,
@@ -1354,8 +1350,8 @@ def build_kjac_taxiway_signs(
     yaw_deg: float = 0.0,
     prefix: str = "twysign",
 ) -> None:
-    """Build FAA mandatory hold-short (`19-01`) and taxiway location/direction (`A | A1`) sign pair."""
-    for s_idx, (zz, sign_mat) in enumerate(((-1.35, mats["sign_hold_short_19_01"]), (1.35, mats["sign_twy_loc_dir_a1"]))):
+    """Build FAA mandatory hold-short (`19-01`) and taxiway location (`A4`) sign pair for `A4@01/19`."""
+    for s_idx, (zz, sign_mat) in enumerate(((-1.35, mats["sign_hold_short_19_01"]), (1.35, mats["sign_twy_loc_a4"]))):
         make_box(
             f"{prefix}_pad_{s_idx}",
             (0.95, 0.10, 2.40),

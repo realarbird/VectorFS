@@ -33,6 +33,7 @@ mod cockpit;
 mod crash;
 mod dev;
 mod flight;
+mod kit;
 mod lights;
 mod model;
 mod scenery;
@@ -829,6 +830,16 @@ fn capture_flight(
         capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, link)));
     }
     let layout = capture.renderer_mut().view_layout().clone();
+    let mut airport_kit = if world.airport.icao.eq_ignore_ascii_case("KJAC") {
+        let mut kit_passes = Vec::new();
+        let kit = kit::AirportKit::new(capture.gpu(), &layout, |pass| kit_passes.push(pass))?;
+        for pass in kit_passes {
+            capture.renderer_mut().add_pass(pass);
+        }
+        kit
+    } else {
+        None
+    };
     let mut cockpit = cockpit::Cockpit::new(capture.gpu(), &layout)?.map(|(cockpit, pass)| {
         capture.renderer_mut().add_pass(Box::new(pass));
         cockpit
@@ -884,6 +895,7 @@ fn capture_flight(
         // Shots should show the buildings, but a slow or missing tile server must not stop the run.
         let buildings_ready =
             scenery.as_ref().is_none_or(scenery::Scenery::settled) || started.elapsed() > BUILDINGS_LIMIT;
+        let mut just_released = false;
         if released.is_none() && buildings_ready && may_start(&world, &snapshot, started.elapsed()) {
             println!("terrain ready after {:.1} s", started.elapsed().as_secs_f32());
             if let Some(scenery) = &scenery {
@@ -891,6 +903,7 @@ fn capture_flight(
             }
             flight.release();
             released = Some(Instant::now());
+            just_released = true;
         }
         ensure!(
             released.is_some() || started.elapsed() < SETTLE_LIMIT,
@@ -910,7 +923,21 @@ fn capture_flight(
             aircraft.centre_of(lights::TAXI_LENS),
         );
         capture.renderer_mut().set_lamps(&lamps);
-        runways.set_surface(world.terrain().snapshot());
+        let surface = world.terrain().snapshot();
+        runways.set_surface(Arc::clone(&surface) as Arc<dyn TerrainSampler>);
+        if let Some(kit) = &mut airport_kit {
+            kit.update(
+                &world.airport,
+                surface,
+                sun::direction_ecef(snapshot.sensors.utc),
+                look_wind.0,
+                snapshot.sensors.time,
+                just_released,
+            );
+            if just_released {
+                println!("{}", kit.summary());
+            }
+        }
         capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
         let layer = cloud_layer(&look, world.airport.elevation, snapshot.sensors.location);
         capture.renderer_mut().set_clouds(layer);
@@ -947,6 +974,16 @@ fn capture_flight(
     // The flight ran a few ticks between the last frame and the hold, so pose the model again.
     let pose = BodyTransform::from_snapshot(&snapshot);
     aircraft.set_pose(pose);
+    if let Some(kit) = &mut airport_kit {
+        kit.update(
+            &world.airport,
+            world.terrain().snapshot(),
+            sun::direction_ecef(snapshot.sensors.utc),
+            look_wind.0,
+            snapshot.sensors.time,
+            true,
+        );
+    }
     let lamps = lights::beams(
         &snapshot,
         &flight.aircraft,
@@ -1195,6 +1232,8 @@ struct Shell {
     /// The start airport's runways, and when they were last laid on the surface.
     runways: Option<vfs_airport::AirportController>,
     runways_laid: Option<Instant>,
+    /// Standalone modular airport building kit (KJAC) seated on streamed terrain.
+    kit: Option<kit::AirportKit>,
     start: Start,
     opened: Option<Instant>,
     last_frame: Option<Instant>,
@@ -1250,6 +1289,8 @@ impl Shell {
         let runways = vfs_airport::AirportPass::new(&gpu, renderer.view_layout());
         self.runways = Some(runways.controller());
         renderer.add_pass(Box::new(runways));
+        let view_layout = renderer.view_layout().clone();
+        self.kit = kit::AirportKit::new(&gpu, &view_layout, |pass| renderer.add_pass(pass))?;
         self.scenery = scenery::Scenery::new(world.terrain(), &world.airport)?;
         if let Some(scenery) = &self.scenery {
             let link = Arc::clone(&scenery.link);
@@ -1329,6 +1370,9 @@ impl Shell {
         if let Some(runways) = &self.runways {
             runways.set_airport(Some(world.airport.clone()), Some(runway.to_owned()));
             self.runways_laid = None;
+        }
+        if let Some(kit) = &mut self.kit {
+            kit.set_airport(&world.airport);
         }
         flight.set_held(true);
         self.input.set_base(flight.trimmed);
@@ -1513,9 +1557,21 @@ impl Shell {
             scenery.update(s.location);
         }
         let loading = self.opened.map_or(Duration::ZERO, |at| at.elapsed());
+        let mut just_released = false;
         if self.waiting_for_terrain && may_start(world, &snapshot, loading) {
             self.waiting_for_terrain = false;
             flight.release();
+            just_released = true;
+        }
+        if let Some(kit) = &mut self.kit {
+            kit.update(
+                &world.airport,
+                world.terrain().snapshot(),
+                sun::direction_ecef(s.utc),
+                self.weather.wind_direction,
+                s.time,
+                just_released,
+            );
         }
         if let Some(model) = &self.model {
             let pose = BodyTransform::from_snapshot(&snapshot);

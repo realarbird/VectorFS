@@ -3444,6 +3444,7 @@ dependencies = [
  "png",
  "serde",
  "serde_json",
+ "toml",
  "vfs-core",
  "vfs-render",
  "vfs-world",

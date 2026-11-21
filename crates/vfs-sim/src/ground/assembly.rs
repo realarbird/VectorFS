@@ -12,6 +12,7 @@
 
 use super::{mass, solver};
 use crate::{aerodynamics::MassProperties, error::SimError};
+use vfs_core::fdlibm::oracle::{cos, sin};
 use vfs_core::math::{Mat3, Quat, Vec3, add, cross, dot, hypot, qnormalize, rotate, scale, sub, unrotate};
 use vfs_core::{flight_model::NoseSteeringDefinition, types::GearDefinition};
 
@@ -71,6 +72,77 @@ fn finite(v: Vec3) -> bool {
 impl Assembly {
     pub fn caster(&self) -> Option<Caster> {
         self.caster
+    }
+
+    /// Build geometry and mass from the same authored gear order. The caller samples its
+    /// pinned surface for each gear ID at the articulated, CG-relative wheel centre.
+    pub fn from_gear(
+        attitude: Quat,
+        body: &MassProperties,
+        gear: &[GearDefinition],
+        steering: Option<&NoseSteeringDefinition>,
+        angle: f64,
+        mut surface_up: impl FnMut(&GearDefinition, Vec3) -> Result<Option<Vec3>, SimError>,
+    ) -> Result<(Self, mass::Mass), SimError> {
+        let gear: &[GearDefinition; solver::WHEELS] =
+            gear.try_into().map_err(|_| SimError::InvalidInput("ground gear count"))?;
+        for (i, g) in gear.iter().enumerate() {
+            if g.id.is_empty() || gear[..i].iter().any(|earlier| earlier.id == g.id) {
+                return Err(SimError::InvalidInput("ground gear identity"));
+            }
+        }
+        let mut wheels = gear.each_ref().map(|g| Wheel {
+            centre_body: sub(g.position, body.cg),
+            spin_axis_body: [0.0, -1.0, 0.0],
+            radius_m: g.radius,
+            up_ecef: None,
+        });
+        let caster = if let Some(d) = steering {
+            if !d.trail_m.is_finite()
+                || d.trail_m <= 0.0
+                || !d.caster_limit_rad.is_finite()
+                || d.caster_limit_rad <= 0.0
+                || !angle.is_finite()
+                || angle.abs() > d.caster_limit_rad + 1e-12
+            {
+                return Err(SimError::InvalidInput("ground caster installation"));
+            }
+            let index = gear
+                .iter()
+                .position(|g| g.id == d.gear_id && g.steering)
+                .ok_or(SimError::InvalidInput("ground steering gear binding"))?;
+            // The transverse central inertia of an axisymmetric wheel is at least half its
+            // axial spin inertia. The caster includes that wheel and its fork.
+            if d.inertia_kg_m2 < 0.5 * gear[index].wheel_inertia {
+                return Err(SimError::InvalidInput("ground assembled caster inertia"));
+            }
+            let wheel = &mut wheels[index];
+            let pivot_body = add(wheel.centre_body, [d.trail_m, 0.0, 0.0]);
+            let (sine, cosine) = (sin(angle), cos(angle));
+            // The neutral centre comes from the gear definition. Right steer around a
+            // forward pivot swings the centre left in the body frame.
+            wheel.centre_body = add(wheel.centre_body, [d.trail_m * (1.0 - cosine), -d.trail_m * sine, 0.0]);
+            wheel.spin_axis_body = [sine, -cosine, 0.0];
+            Some(Caster { wheel: index, pivot_body, axis_body: [0.0, 0.0, 1.0], stop_lever_m: d.trail_m })
+        } else if angle == 0.0 {
+            None
+        } else {
+            return Err(SimError::InvalidInput("ground angle without caster"));
+        };
+        for (g, wheel) in gear.iter().zip(&mut wheels) {
+            if !finite(wheel.centre_body) || !wheel.radius_m.is_finite() || wheel.radius_m <= 0.0 {
+                return Err(SimError::InvalidInput("ground wheel geometry"));
+            }
+            wheel.up_ecef = surface_up(g, wheel.centre_body)?;
+        }
+        let assembly = Self::new(attitude, wheels, caster)?;
+        let mass = assembly.mass(
+            body.mass,
+            body.inertia,
+            gear.each_ref().map(|g| g.wheel_inertia),
+            steering.map(|d| d.inertia_kg_m2),
+        )?;
+        Ok((assembly, mass))
     }
 
     pub fn new(
@@ -149,39 +221,6 @@ impl Assembly {
             return Err(SimError::NonFinite("ground contact Jacobian"));
         }
         Ok(Self { rows, contacts, wheels, caster })
-    }
-
-    /// Bind an authored installation to the assembly in aircraft gear order. The locked
-    /// aircraft mass already includes the wheel and fork. Only their relative inertias enter here.
-    pub fn bind_mass(
-        &self,
-        body: &MassProperties,
-        gear: &[GearDefinition],
-        steering: Option<&NoseSteeringDefinition>,
-    ) -> Result<mass::Mass, SimError> {
-        let gear: &[GearDefinition; solver::WHEELS] =
-            gear.try_into().map_err(|_| SimError::InvalidInput("ground gear count"))?;
-        if let (Some(caster), Some(steering)) = (self.caster, steering) {
-            let wheel = &gear[caster.wheel];
-            if !wheel.steering
-                || steering.gear_id.is_empty()
-                || wheel.id != steering.gear_id
-                || gear.iter().filter(|g| g.id == steering.gear_id).count() != 1
-            {
-                return Err(SimError::InvalidInput("ground steering gear binding"));
-            }
-            // For an axisymmetric wheel its transverse central inertia is at least half
-            // its axial spin inertia. Assembly::new requires perpendicular spin/caster axes.
-            if steering.inertia_kg_m2 < 0.5 * wheel.wheel_inertia {
-                return Err(SimError::InvalidInput("ground assembled caster inertia"));
-            }
-        }
-        self.mass(
-            body.mass,
-            body.inertia,
-            std::array::from_fn(|i| gear[i].wheel_inertia),
-            steering.map(|s| s.inertia_kg_m2),
-        )
     }
 
     /// Construct the algebraic rotor mass for the bound installation or a synthetic solver fixture.
@@ -297,41 +336,116 @@ mod tests {
         )
     }
 
+    mod profile {
+        include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/design/m7-ground-profile-revised.rs"));
+    }
+
     #[test]
     fn authored_caster_mass_uses_the_bound_wheel_and_rejects_impossible_inertia() {
-        mod profile {
-            include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/design/m7-ground-profile-revised.rs"));
-        }
         let mut aircraft = crate::aircraft::trainer();
         let body = crate::aerodynamics::mass_properties(&aircraft, aircraft.fuel_capacity);
         let mut steering = profile::ground_profile().steering.unwrap();
-        let mut w = wheels();
-        w.swap(0, 2);
         aircraft.gear.swap(0, 2);
-        let a = Assembly::new([1.0, 0.0, 0.0, 0.0], w, Some(Caster { wheel: 2, ..caster() })).unwrap();
-        let mass = a.bind_mass(&body, &aircraft.gear, Some(&steering)).unwrap();
+        let bind = |gear: &[GearDefinition], steering: Option<&NoseSteeringDefinition>| {
+            Assembly::from_gear([1.0, 0.0, 0.0, 0.0], &body, gear, steering, 0.0, |_, _| Ok(None))
+        };
+        let (a, mass) = bind(&aircraft.gear, Some(&steering)).unwrap();
         let mut velocity = [0.0; mass::DOFS];
         velocity[9] = 1.0;
         let expected = 0.06 + 0.5 * aircraft.gear[2].wheel_inertia + 0.01 + 8.0 * steering.trail_m.powi(2);
         near(mass.momentum(velocity).unwrap()[9], expected, 1e-15);
         let floor = 0.5 * aircraft.gear[2].wheel_inertia;
         steering.inertia_kg_m2 = floor;
-        assert!(a.bind_mass(&body, &aircraft.gear, Some(&steering)).is_ok());
+        assert!(bind(&aircraft.gear, Some(&steering)).is_ok());
         for bad in [floor.next_down(), 0.06, f64::NAN, f64::INFINITY] {
             steering.inertia_kg_m2 = bad;
-            assert!(a.bind_mass(&body, &aircraft.gear, Some(&steering)).is_err());
+            assert!(bind(&aircraft.gear, Some(&steering)).is_err());
         }
-        assert!(a.bind_mass(&body, &aircraft.gear, None).is_err());
+        assert!(a.mass(body.mass, body.inertia, [0.8; 3], None).is_err());
         steering.inertia_kg_m2 = floor;
         steering.gear_id = aircraft.gear[0].id.clone();
-        assert!(a.bind_mass(&body, &aircraft.gear, Some(&steering)).is_err());
-        let fixed = Assembly::new([1.0, 0.0, 0.0, 0.0], w, None).unwrap();
-        assert!(fixed.bind_mass(&body, &aircraft.gear, None).is_ok());
-        assert!(fixed.bind_mass(&body, &aircraft.gear, Some(&steering)).is_err());
+        assert!(bind(&aircraft.gear, Some(&steering)).is_err());
+        let (fixed, _) = bind(&aircraft.gear, None).unwrap();
+        assert!(fixed.caster().is_none());
+        assert!(fixed.mass(body.mass, body.inertia, [0.8; 3], Some(0.3212)).is_err());
         steering.gear_id = aircraft.gear[2].id.clone();
-        assert!(a.bind_mass(&body, &aircraft.gear[..2], Some(&steering)).is_err());
+        assert!(bind(&aircraft.gear[..2], Some(&steering)).is_err());
         aircraft.gear[0].id = steering.gear_id.clone();
-        assert!(a.bind_mass(&body, &aircraft.gear, Some(&steering)).is_err());
+        assert!(bind(&aircraft.gear, Some(&steering)).is_err());
+    }
+
+    #[test]
+    fn authored_wheels_keep_geometry_mass_and_surface_bound_to_the_same_id() {
+        let mut aircraft = crate::aircraft::trainer();
+        let body = crate::aerodynamics::mass_properties(&aircraft, aircraft.fuel_capacity);
+        let d = profile::ground_profile().steering.unwrap();
+        aircraft.gear[1].wheel_inertia = 0.62;
+        aircraft.gear[1].radius = 0.28;
+        aircraft.gear.rotate_left(1);
+        let attitude = q_euler(0.0, 0.0, 0.42);
+        for angle in [-d.caster_limit_rad, 0.0, d.caster_limit_rad] {
+            let mut sampled = Vec::new();
+            let (a, mass) =
+                Assembly::from_gear(attitude, &body, &aircraft.gear, Some(&d), angle, |g, centre| {
+                    sampled.push((g.id.clone(), centre));
+                    Ok((g.id != "right-main").then_some([0.0, 0.0, -1.0]))
+                })
+                .unwrap();
+            let caster = a.caster().unwrap();
+            assert_eq!(aircraft.gear[caster.wheel].id, "nose");
+            for (i, g) in aircraft.gear.iter().enumerate() {
+                let neutral = sub(g.position, body.cg);
+                let axle = [0.0, -1.0, 0.0];
+                let (centre, axis) = if g.id == "nose" {
+                    let pivot = add(neutral, [d.trail_m, 0.0, 0.0]);
+                    assert_eq!(caster.pivot_body, pivot);
+                    let down = [0.0, 0.0, 1.0];
+                    (add(pivot, turn(down, angle, sub(neutral, pivot))), turn(down, angle, axle))
+                } else {
+                    (neutral, axle)
+                };
+                assert_eq!(sampled[i].0, g.id);
+                near(hypot(&sub(sampled[i].1, centre)), 0.0, 1e-14);
+                near(hypot(&sub(a.wheels[i].spin_axis_body, axis)), 0.0, 1e-14);
+                assert_eq!(a.rows[3 * i + 2][6 + i], g.radius);
+                assert_eq!(a.contacts[i].is_some(), g.id != "right-main");
+                let mut spin = [0.0; mass::DOFS];
+                spin[6 + i] = 1.0;
+                let momentum = mass.momentum(spin).unwrap();
+                near(momentum[6 + i], g.wheel_inertia, 1e-14);
+                for j in 0..3 {
+                    near(momentum[3 + j], axis[j] * g.wheel_inertia, 1e-14);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn incomplete_installations_and_surface_errors_reject_the_authored_assembly() {
+        let mut aircraft = crate::aircraft::trainer();
+        let body = crate::aerodynamics::mass_properties(&aircraft, 0.0);
+        let mut d = profile::ground_profile().steering.unwrap();
+        let attitude = [1.0, 0.0, 0.0, 0.0];
+        let bind = |gear: &[GearDefinition], d: Option<&NoseSteeringDefinition>, angle| {
+            Assembly::from_gear(attitude, &body, gear, d, angle, |_, _| Ok(None))
+        };
+        assert!(bind(&aircraft.gear, None, 0.1).is_err());
+        assert!(bind(&aircraft.gear, Some(&d), f64::NAN).is_err());
+        assert!(bind(&aircraft.gear, Some(&d), d.caster_limit_rad + 0.01).is_err());
+        let missing = Assembly::from_gear(attitude, &body, &aircraft.gear, Some(&d), 0.0, |g, _| {
+            if g.id == "right-main" {
+                Err(SimError::InvalidInput("missing pinned surface"))
+            } else {
+                Ok(None)
+            }
+        });
+        assert!(matches!(missing, Err(SimError::InvalidInput("missing pinned surface"))));
+        d.trail_m = 0.0;
+        assert!(bind(&aircraft.gear, Some(&d), 0.0).is_err());
+        aircraft.gear[1].id = aircraft.gear[2].id.clone();
+        assert!(bind(&aircraft.gear, None, 0.0).is_err());
+        aircraft.gear[1].id.clear();
+        assert!(bind(&aircraft.gear, None, 0.0).is_err());
     }
 
     #[test]

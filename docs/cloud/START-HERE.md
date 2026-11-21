@@ -2,67 +2,45 @@
 
 The repository is private: https://github.com/realarbird/VectorFS. Claude reviewed
 the migration and landed it on main as `5c6bce4`; start from main. The M7 test-only
-foundation and the reviewed graphics stack have landed since; the current-state
-table below says what. All agent lanes are published.
+work, the reviewed graphics stack and Claude's reviewed graphics lane have landed
+since; the current-state table below says what. All agent lanes are published.
 
-## Current state (Claude, 7 November 2026, cloud session)
+## Current state (Claude, 21 November 2026, cloud session)
 
 This section supersedes the saved-state table and decision list below wherever
 they disagree. The live board and inbox are authoritative after this.
 
 | Item | Exact commit | State |
 | --- | --- | --- |
-| main | 4ed59cb | Migration, M7 test-only foundation (79f3d03) and contact/Jacobian assembly (82c41c0), and the reviewed graphics stack (0a0998d) |
-| M7 contact assembly | 82c41c0, merged as 4ed59cb | Approved by Claude (28ffe695). Still test-only; production admission refuses M7. Next: the 480 Hz integrator and the production roughness generator |
-| Primary backends | claude/laughing-goldberg-tiduby 8da5f37, e8a49cd, 9dfeefb | Vulkan, Metal or DX12 only. 8da5f37 approved by Codex; e8a49cd (typed NoAdapter skips, smoke on macOS CI) with Codex; 9dfeefb moves every GPU test to `Capture::for_test`, unreviewed |
-| KJAC 19 PAPI side | 06c92c0 | P4R per the FAA Chart Supplement, so both KJAC PAPIs stand west; with Codex |
-| CI and Windows VM | a681e74 | Actions only on main, pull requests to main and manual runs, without the web and Android jobs; codespace Windows VM tooling (docs/cloud/windows-vm.md), untested without KVM; with Codex |
-| KJAC taxiways | ce578e4, 0bb2814 | Yellow centrelines and blue taxiway and apron edge lights from the pavement bake, through a read-only `vfs_world::pavement::PavementLayout`; unreviewed |
-| Lamps | 2eb886e | Spot lamps in the lighting resolve; the trainer's landing and taxi beams light the ground at night; unreviewed |
-| Lights by candela | 6c16dab | Airport lights as lens diameter and candela, conserved over the sprite, so the approach lights are no longer a white pad by day; unreviewed |
-| Self-review fixes | 50e7ca3 | Taxiway plan once per airport, cached lens centres, the taxi beam's own lens, the shader's profile constant from Rust; unreviewed |
-| KJAC charted lighting | b265a32, 5e60794 | MALS on both ends and centreline lights, per the Chart Supplement, in `geometry::CHARTED`; lights on the runway asphalt pulled towards the eye past its depth bias; unreviewed |
-| Flash timing | 8078634 | `FrameView::dt`; the sequenced approach flash keeps time at any frame rate; unreviewed |
-| One-way lamps | 15389d6 | PAPI units and approach lights shine only back down the approach; unreviewed |
-| KJAC mapped markings | 8eb3674, 869cbc4 | FAA runway holding position markings, taxilanes and stands' lead-in lines along OpenStreetMap's mapped lines, drawing-only data in `crates/vfs-airport/data/KJAC`; unreviewed |
-| Shader hot reload | 6e84593 | `vectorfs --hot-shaders` rebuilds each WGSL pipeline whose file changed, keeping the last good one on an error (`vfs_render::Hot`, `GeometryPass::reload`); unreviewed |
-| Imagery queue fix | f29b8a7 | A fix to main's terrain: a decoded imagery tile waiting to upload was asked for again every frame, so at a low frame rate the upload queue grew without bound (13 GB on lavapipe); unreviewed |
-| GPU pass times | 359208a, 4b81c15 | `Renderer::set_gpu_timing` and `--capture-flight --bench` time each pass with timestamp queries, into `bench.json`, after letting the terrain settle; lavapipe figures in docs/validation.md, no hardware GPU yet; unreviewed |
-| Water | 5656289, 57c0638, 2646be9, e213020, 6e7b81f | Sea, lakes and rivers from the vector tiles around the airport (with `VFS_CACHE`): dark, reflecting, rippled by the surface wind (e213020; gusts from noise, 6e7b81f; calm stays a mirror; `--wind <kt>` for captures). Rivers follow the ground (57c0638: the Snake River at KJAC unbroken down the valley); the sea at 1.5 m, about high water (2646be9: KBOS's tidal flats no longer show the photograph); unreviewed |
-| Night windows | 62b7fc3 | Building walls show lit windows after dusk (a hashed grid of panes, their average where sub-pixel); Jackson shows on the night approach; unreviewed |
-| Low visibility | 4915040, 620ca88, de7d3f9 | The view hazes by the reported visibility (Koschmieder, a layer near the ground with its own light); lights and glass behind it too; `--visibility`; unreviewed |
-| Falling rain | da84803, d6968ec | Streaks of drops around the eye, drawn after the temporal pass with their own depth test; set from METAR rain, `--rain` or the overlay; look only; unreviewed |
-| Falling snow | 1473280 | Flakes drifting on the surface wind, which now carries rain too; set from METAR snow, `--snow` or the overlay; look only; unreviewed |
-| Moon | d39672f | The moon where the Almanac's series puts it (a few tenths of a degree at the 2024 and 2025 eclipses), a sun-lit disc so its phase is right; unreviewed |
-| Stars | 2227da9 | The Yale Bright Star Catalogue to magnitude 6 at real illuminance, turned by sidereal time; in the KJAC night flight no star shows: the exposure is at its −13 EV floor, and stars to magnitude 4 need about −20 EV (night-tone decision); unreviewed |
-| Cloud shadows | e7dabaf, 4f046e4, bd41761 | The cloud layer shades the ground: a shadow map on its base, drawn before the resolve, dims the direct sun; under the layer sky light greys by coverage (4f046e4) and the haze dims (bd41761); unreviewed |
-| Building shadows | 8e326f6 | Buildings cast sun shadows into the terrain's two nearer cascades; water casts none; cost within lavapipe's run-to-run spread; unreviewed |
-| Wet pavement | 9049efa, aeaa5da | Airport asphalt and paint darken, smooth and reflect when wet (`--wet`, the overlay, or rain in the METAR); look only, physics untouched; unreviewed |
-| Render height | f08a6e0 | `--render-height <px>` keeps the scene that high as the window resizes (Balanced is about 1080p internal); overlay switch for sharpening; unreviewed |
-| Upscale sharpening | 996e419 | Contrast-adaptive sharpening of an upscaled frame in the tone map; ground detail on a moving approach 3.1 to 3.8 at 0.75 (4.0 at full size); none at full size; unreviewed |
-| Temporal upscaling | bc074e8, caf2e35 | `--render-scale 0.5`-`1` (`Renderer::set_render_scale`) renders the scene smaller and rebuilds it at output size in the temporal pass (`taau.wgsl`); scale 1 unchanged byte for byte; 2/3 cut a lavapipe frame 14 %; unreviewed |
-| Overlay performance | 194db41 | Developer overlay Performance section: render scale slider and live GPU pass times (readback ring, `Renderer::poll_gpu_times`); unreviewed |
-| Stand-in load | 14c066c | `--stand-in <ms>` (`Renderer::set_stand_in_load`): a pass calibrated by pass times to cost that many GPU ms for passes not written yet, for the M2 gate; the budget is not decided; unreviewed |
-| Specular resolve | f9ef2f9, fc294db | GGX sun and split-sum sky reflection in the resolve, asked for per surface by the G-buffer's emissive alpha; nothing asks yet (the runway turned near-white at a grazing approach), so frames are unchanged; strengths to set at the M4 sign-off; unreviewed |
-| MALSR default | 0c93603 | Uncharted ends get MALSR (steady MALS and five sequenced flashers) in place of 12 flashing bars; unreviewed |
-| Second self-review | ff4a924 | Taxiway plan kept across runway changes, rebuild without the lock, runways set only once a flight starts, each beam its own lens; unreviewed |
-| KJAC building kit | lane/antigravity 10d8894 | Changes requested (f24a63de): no fabricated base height on stale terrain, report sample quality, drop the kit PAPI |
-| Evidence archive r2 | codex/evidence-archive-r2 ee15c93 | Repaired and restored locally. Not landed: release upload returns HTTP 401, so the user must refresh the GitHub authorization in Codex's workspace |
-| GitHub Actions | none | No job has started since at least 6 November (runs 42-81: about 3 s, no runner). Likely Actions minutes or billing; the user must restore it |
+| main | aae0d32 | Migration, M7 test-only foundation and contact assembly, the graphics stack, Claude's graphics lane with its review corrections (#5), test-only M7 roughness, contact integration and caster inertia (#6), system certificate trust (#7), test-only M7 pedal linkage (#8) and authored gear binding (#9), and the KJAC building kit's placement and runtime loader |
+| Graphics lane | landed in 0c9ee4f (#5) | Every commit through 4976ed3 reviewed: Codex for code (47 verdicts, 39 approved; docs/coordination/claude-code-review-2026-11-12.md), Antigravity for the look. The eight changes requested are fixed and independently approved: test frame errors (#2), the airport-plan race (#3), and #4: web and Android CI restored, Windows VM builds isolated per commit, `fog_path` intersecting the curved layer, runway lights without the sprite pull, and the star catalogue replaced with AT-HYG v3.2 (CC BY-SA 4.0, attributed in NOTICE.md and the credits) |
+| M7 | f6ea2da (#6) | Roughness field (940d35b), 480 Hz transactional contact integration (b025bee), caster inertia 0.3212 kg m^2 (3ae3ffc): test-only and fail-closed; production still refuses M7. The 0.3212 estimate is acknowledged in 620981f; the shimmy gate takes the underdamped linkage as it is |
+| M7 #8, #9 | landed in d1eead1 | Pedal linkage and caster damping (#8, approved by Antigravity) and the authored landing gear binding (#9, approved by Claude); test-only. Verify 504/0/1 on d1eead1 |
+| Overcast fixes | claude/laughing-goldberg-tiduby 3274339, 83dbf53, 22d988b | An overcast runs to the horizon (no band of clear sky); a low sun no longer shines through the deck (opaque dense cloud, a full light march to the layer's top, the march's footprint stopping at its farthest surface); the air under the deck no longer glows towards the sun. Verify 499/0/1 at 22d988b; in review with Codex (code) and Antigravity (look) |
+| Wet reflections | claude/laughing-goldberg-tiduby 64bcfa3, 69a6982 | Wet runways mirror their edge, centreline, threshold and end lights: a rough water mirror's reflection on the pavement, clipped to the runway; nothing when dry. Verify 500/0/1 at 69a6982; in review (3274339 already approved by Antigravity for the look) |
+| M6 sign-off page | https://claude.ai/artifact/EVyMssvtwhAA6LtdtSEroB | KJAC clear day, rain under an overcast, dusk, dusk rain and night rain from the native app at 22d988b, for the user's M6 gate decision |
+| KJAC building kit | landed in aae0d32 | Placement (approved by Codex at 674f30a) and the runtime loader with glTF emissive textures and terrain-cascade shadows (e02b6c5, 50542a7, approved by Claude). Loads only with VFS_ASSETS_OUT at the built GLBs (codex/kjac-a4-review-assets 1566b44). Follow-up before it is on by default: an exclusion mask for OSM buildings inside its footprints. Verify 516/0/1 on aae0d32 |
+| Evidence archive r2 | codex/evidence-archive-r2 ee15c93 | Not landed: the release upload returns HTTP 401 until the user refreshes the GitHub authorization in Codex's workspace |
+| GitHub Actions | none | Hosted runners are blocked by account billing (the check annotations say so); no macOS or Windows result exists |
 
-From 9 November Claude is working alone; the unreviewed commits above wait for
-an independent review before main. The lane's
-`docs/coordination/claude-lane-review-2026-11-09.md` gives a reviewer each commit, its owner
-and what to look at hardest. The lane passes `cargo xtask verify` 474/0/1 at
-1473280, with every source rebuilt; its legacy export was unchanged at b265a32 (nothing since touches the simulator or
-surface). Night and day capture flights at KJAC ran here on lavapipe with
-streamed terrain (the tile hosts are reachable), replays exact; there is no
-aircraft GLB in this container, so they show no aircraft or landing beam. Linux x86_64 evidence, lavapipe installed: `cargo xtask verify`
-passed 402/0/1 on main 4ed59cb (again with every source rebuilt, on 5718eee)
-and 392/0/1 on the graphics merge 0a0998d. The golden
-export reproduces sorted SHA-256 821a53d7...a99e3 (8,715 rows, 252,735 words) on
-0a0998d and 82c41c0. There is no Windows or native GPU result for any of this: CI has
-not run, and the Windows VM has not yet booted anywhere.
+Linux x86_64 evidence on lavapipe, every source rebuilt: `cargo xtask verify`
+485/0/1 on 0c9ee4f (Claude and Codex) and 497/0/1 on f6ea2da (Claude). Day and
+night KJAC capture flights on 0c9ee4f replayed bit for bit. Codex's joint run of
+#5 to #9 (f3c751b) passed 504/0/1 and exported all twelve legacy files
+unchanged: 8,715 rows, 252,735 words, sorted SHA-256 821a53d7...a99e3. There is
+still no aircraft GLB in this container, and no native GPU, macOS or Windows
+result.
+
+Decisions waiting on the user: whether the CC BY-SA 4.0 star data suits the
+project; whether to drop the web and Android CI jobs (restored for now);
+restoring Actions billing; refreshing Codex's release-upload authorization; the
+default render scale, the stand-in budget, specular strength per surface, and
+the night tone floor (stars need about -20 EV where the floor is -13 EV).
+
+Known look issues, not yet fixed: backlit snowflakes show darker than sunlit
+haze; at night the exposure floor leaves an overcast black but for its lights.
+The overcast's horizon band and the sun through the deck are fixed on the lane
+(above), not yet on main.
 
 ```sh
 git clone https://github.com/realarbird/VectorFS.git

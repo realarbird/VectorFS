@@ -1,11 +1,13 @@
 //! Transactional 480 Hz contact integration policy, still compiled only in unit tests.
 //! A pure caller supplies smooth prediction, normal impulses and instantaneous geometry/mass.
-//! It must exclude tangential tyre/brake forces and include frame/articulation transport.
+//! The caller supplies frame/articulation transport. The integrator applies tangential tyre,
+//! brake and optional linkage impulses after that free prediction.
 //! This is not the live aircraft predictor, terrain binder or recording adapter.
 use super::{
     assembly::Assembly,
     mass::{Mass, Velocity},
     solver,
+    steering::Linkage,
 };
 use crate::error::SimError;
 use vfs_core::{
@@ -29,6 +31,7 @@ pub(super) struct State {
     pub velocity: Velocity,
     pub wheel_angle: [f64; 3],
     pub caster_angle: f64,
+    pub linkage_angle: f64,
     pub modes: Modes,
 }
 
@@ -48,7 +51,7 @@ pub(super) struct WheelLimit {
     pub brake_impulse_ns: f64,
 }
 
-pub(super) struct Prepared {
+pub(super) struct Prepared<'a> {
     pub assembly: Assembly,
     pub mass: Mass,
     pub predicted_velocity: Velocity,
@@ -56,6 +59,8 @@ pub(super) struct Prepared {
     /// Bound to Assembly's installed caster: (angle limit, row lever in metres).
     /// No caster is represented by None and a zero angle/rate in State.
     pub caster: Option<(f64, f64)>,
+    /// A free caster has stops but no pedal linkage.
+    pub linkage: Option<Linkage<'a>>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -94,7 +99,7 @@ fn check(state: &State, policy: Policy) -> Result<(), Failure> {
         .chain(state.attitude.iter())
         .chain(state.velocity.iter())
         .chain(state.wheel_angle.iter())
-        .chain([&state.caster_angle])
+        .chain([&state.caster_angle, &state.linkage_angle])
         .all(|v| v.is_finite())
         || (hypot(&state.attitude) - 1.0).abs() > 1e-10
         || ![policy.tyre_recapture_mps, policy.brake_recapture_rad_s, policy.brake_static_multiplier]
@@ -111,11 +116,11 @@ fn check(state: &State, policy: Policy) -> Result<(), Failure> {
 
 /// Returns a candidate, never writes the supplied accepted state. A tick's four substeps are
 /// committed together by the eventual engine adapter; a failed fourth substep publishes none.
-pub(super) fn tick(
+pub(super) fn tick<'a>(
     accepted: &State,
     time: f64,
     policy: Policy,
-    prepare: impl Fn(f64, &State) -> Result<Prepared, SimError>,
+    prepare: impl Fn(f64, &State) -> Result<Prepared<'a>, SimError>,
 ) -> Result<(State, [Diagnostics; 4]), Failure> {
     check(accepted, policy)?;
     if !time.is_finite() || !(time + 1.0 / 120.0).is_finite() {
@@ -137,7 +142,7 @@ pub(super) fn tick(
     Ok((candidate, diagnostics))
 }
 
-fn substep(old: &State, policy: Policy, p: Prepared) -> Result<(State, Diagnostics), Failure> {
+fn substep(old: &State, policy: Policy, mut p: Prepared<'_>) -> Result<(State, Diagnostics), Failure> {
     let mut modes = old.modes;
     let old_speeds = p.assembly.speeds(old.velocity)?;
     for (i, l) in p.limits.iter().enumerate() {
@@ -182,6 +187,13 @@ fn substep(old: &State, policy: Policy, p: Prepared) -> Result<(State, Diagnosti
             let lower = 2.0 * (-limit - old.caster_angle) / H - old.velocity[9];
             Some((lower, upper, lever))
         }
+    };
+    let linkage_angle = match (p.linkage, p.caster) {
+        (Some(linkage), Some((limit, _))) => {
+            linkage.predict(old, &p.mass, &mut p.predicted_velocity, limit)?
+        }
+        (None, _) if old.linkage_angle == 0.0 => 0.0,
+        _ => return Err(invalid()),
     };
     let matrix = p.mass.effective_mass(&p.assembly.rows)?;
     let predicted_speeds = p.assembly.speeds(p.predicted_velocity)?;
@@ -248,7 +260,8 @@ fn substep(old: &State, policy: Policy, p: Prepared) -> Result<(State, Diagnosti
             if p.caster.is_some_and(|(limit, _)| caster_angle.abs() > limit + 1e-12) {
                 return Err(invalid());
             }
-            let state = State { position_ecef, attitude, velocity, wheel_angle, caster_angle, modes };
+            let state =
+                State { position_ecef, attitude, velocity, wheel_angle, caster_angle, linkage_angle, modes };
             check(&state, policy)?;
             return Ok((
                 state,
@@ -279,10 +292,11 @@ mod tests {
             velocity: [0.0; 10],
             wheel_angle: [0.0; 3],
             caster_angle: 0.0,
+            linkage_angle: 0.0,
             modes: Modes::default(),
         }
     }
-    fn prepare(s: &State, acceleration: f64, brake: f64, contact: bool) -> Prepared {
+    fn prepare(s: &State, acceleration: f64, brake: f64, contact: bool) -> Prepared<'static> {
         let w = |centre| Wheel {
             centre_body: centre,
             spin_axis_body: [0.0, -1.0, 0.0],
@@ -304,6 +318,7 @@ mod tests {
             mass,
             predicted_velocity: v,
             caster: None,
+            linkage: None,
             limits: [WheelLimit {
                 normal_impulse_ns: if contact { 3500.0 * H } else { 0.0 },
                 static_mu: 0.8,
@@ -386,7 +401,7 @@ mod tests {
                 .chain(s.attitude.iter())
                 .chain(s.velocity.iter())
                 .chain(s.wheel_angle.iter())
-                .chain([&s.caster_angle])
+                .chain([&s.caster_angle, &s.linkage_angle])
                 .map(|v| v.to_bits())
                 .collect::<Vec<_>>()
         };
@@ -418,52 +433,233 @@ mod tests {
         }
     }
 
+    fn caster_fixture<'a>(
+        s: &State,
+        limit: f64,
+        inertia: f64,
+        linkage: Option<Linkage<'a>>,
+        nose_load_ns: f64,
+    ) -> Prepared<'a> {
+        use super::super::assembly::Caster;
+        let wheel = Wheel {
+            centre_body: [1.0, 0.0, 1.0],
+            spin_axis_body: [0.0, -1.0, 0.0],
+            radius_m: 0.3,
+            up_ecef: None,
+        };
+        let (sine, cosine) = (sin(s.caster_angle), cos(s.caster_angle));
+        let nose = Wheel {
+            centre_body: [1.08 - 0.08 * cosine, -0.08 * sine, 1.0],
+            spin_axis_body: [sine, -cosine, 0.0],
+            up_ecef: (nose_load_ns > 0.0).then_some([0.0, 0.0, -1.0]),
+            ..wheel
+        };
+        let a = Assembly::new(
+            s.attitude,
+            [nose, wheel, wheel],
+            Some(Caster {
+                wheel: 0,
+                pivot_body: [1.08, 0.0, 1.0],
+                axis_body: [0.0, 0.0, 1.0],
+                stop_lever_m: 0.08,
+            }),
+        )
+        .unwrap();
+        let mass = a
+            .mass(1000.0, [1000.0, 0.0, 0.0, 0.0, 1500.0, 0.0, 0.0, 0.0, 2000.0], [0.8; 3], Some(inertia))
+            .unwrap();
+        Prepared {
+            assembly: a,
+            mass,
+            predicted_velocity: s.velocity,
+            limits: std::array::from_fn(|i| WheelLimit {
+                normal_impulse_ns: if i == 0 { nose_load_ns } else { 0.0 },
+                static_mu: 0.8,
+                kinetic_mu: 0.68,
+                brake_impulse_ns: 0.0,
+            }),
+            caster: Some((limit, 0.08)),
+            linkage,
+        }
+    }
+
     #[test]
     fn a_caster_stop_constrains_trapezoidal_angle_and_keeps_the_body_reaction() {
-        use super::super::assembly::Caster;
         for sign in [-1.0, 1.0] {
             let limit = 0.5;
             let mut s = state();
             s.caster_angle = sign * (limit - H / 2.0);
             s.velocity[9] = sign;
-            let wheel = Wheel {
-                centre_body: [1.0, 0.0, 1.0],
-                spin_axis_body: [0.0, -1.0, 0.0],
-                radius_m: 0.3,
-                up_ecef: None,
-            };
-            let a = Assembly::new(
-                s.attitude,
-                [wheel; 3],
-                Some(Caster {
-                    wheel: 0,
-                    pivot_body: [1.08, 0.0, 1.0],
-                    axis_body: [0.0, 0.0, 1.0],
-                    stop_lever_m: 0.08,
-                }),
-            )
-            .unwrap();
-            let mass = a
-                .mass(1000.0, [1000.0, 0.0, 0.0, 0.0, 1500.0, 0.0, 0.0, 0.0, 2000.0], [0.8; 3], Some(0.06))
-                .unwrap();
-            let p = Prepared {
-                assembly: a,
-                mass,
-                predicted_velocity: s.velocity,
-                limits: [WheelLimit {
-                    normal_impulse_ns: 0.0,
-                    static_mu: 0.8,
-                    kinetic_mu: 0.68,
-                    brake_impulse_ns: 0.0,
-                }; 3],
-                caster: Some((limit, 0.08)),
-            };
+            let p = caster_fixture(&s, limit, 0.06, None, 0.0);
             let (next, d) = substep(&s, POLICY, p).unwrap();
             assert!((next.caster_angle - sign * limit).abs() < 1e-14);
             assert!(next.velocity[9].abs() < 1e-12);
             assert!(sign * next.velocity[5] > 0.0, "opposite body reaction to the stopping impulse");
             assert!(sign * d.impulses[9] < 0.0 && d.work_j < 0.0);
         }
+    }
+
+    mod profile {
+        include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/design/m7-ground-profile-revised.rs"));
+    }
+
+    fn linked_caster<'a>(
+        s: &State,
+        d: &'a vfs_core::flight_model::NoseSteeringDefinition,
+        pedal: f64,
+    ) -> Prepared<'a> {
+        caster_fixture(s, d.caster_limit_rad, d.inertia_kg_m2, Some(Linkage { definition: d, pedal }), 0.0)
+    }
+
+    #[test]
+    fn pedal_slews_the_linkage_and_the_airborne_caster_reacts_through_the_body() {
+        let d = profile::ground_profile().steering.unwrap();
+        for sign in [-1.0, 1.0] {
+            let s = state();
+            let (next, _) = tick(&s, 0.0, POLICY, |_, s| Ok(linked_caster(s, &d, sign))).unwrap();
+            let expected = sign * d.linkage_rate_rad_s / 120.0;
+            assert!((next.linkage_angle - expected).abs() < 1e-15);
+            assert!(sign * next.caster_angle > 0.0 && sign * next.caster_angle < expected.abs());
+            assert!(sign * next.velocity[9] > 0.0 && sign * next.velocity[5] < 0.0);
+            let mass = linked_caster(&s, &d, sign).mass;
+            let momentum = mass.momentum(next.velocity).unwrap();
+            assert!(momentum[..9].iter().all(|x| x.abs() < 1e-13));
+            assert!(sign * momentum[9] > 0.0);
+
+            // A quarter-step ramp followed by three quarters at the requested angle.
+            let target = sign * 0.25 * d.linkage_rate_rad_s * H;
+            let pedal = target / d.linkage_limit_rad;
+            let (early, _) = substep(&s, POLICY, linked_caster(&s, &d, pedal)).unwrap();
+            assert!((early.linkage_angle - target).abs() < 1e-15);
+            let mid_rate = 0.5 * early.velocity[9];
+            let mean_linkage = (0.25 * 0.5 + 0.75) * target;
+            let torque = d.linkage_stiffness_nm_per_rad * (mean_linkage - 0.5 * early.caster_angle)
+                - d.damping_nm_s_per_rad * mid_rate;
+            assert!((mass.momentum(early.velocity).unwrap()[9] - H * torque).abs() < 1e-14);
+            let (held, _) = tick(&early, H, POLICY, |_, s| Ok(linked_caster(s, &d, pedal))).unwrap();
+            assert_eq!(held.linkage_angle.to_bits(), early.linkage_angle.to_bits());
+        }
+    }
+
+    #[test]
+    fn held_linkage_dissipates_damper_work_and_limits_the_spring_torque() {
+        let d = profile::ground_profile().steering.unwrap();
+        for sign in [-1.0, 1.0] {
+            for (deflection, limited) in [(0.01, false), (0.42, true)] {
+                let mut s = state();
+                s.caster_angle = sign * deflection;
+                s.velocity[9] = 0.8 * sign;
+                let mass = linked_caster(&s, &d, 0.0).mass;
+                let (next, _) = substep(&s, POLICY, linked_caster(&s, &d, 0.0)).unwrap();
+                let mid_rate = 0.5 * (s.velocity[9] + next.velocity[9]);
+                let damper = -d.damping_nm_s_per_rad * mid_rate;
+                let before = mass.momentum(s.velocity).unwrap();
+                let after = mass.momentum(next.velocity).unwrap();
+                assert!((before[5] - after[5]).abs() < 1e-14);
+                if limited {
+                    let impulse = H * (-sign * d.linkage_torque_limit_nm + damper);
+                    assert!((after[9] - before[9] - impulse).abs() < 1e-14);
+                } else {
+                    let energy = |s: &State| {
+                        mass.kinetic_energy(s.velocity).unwrap()
+                            + 0.5 * d.linkage_stiffness_nm_per_rad * s.caster_angle.powi(2)
+                    };
+                    assert!(energy(&next) < energy(&s));
+                    assert!((energy(&next) - energy(&s) - H * damper * mid_rate).abs() < 1e-14);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_loaded_stationary_tyre_opposes_caster_recentering() {
+        let d = profile::ground_profile().steering.unwrap();
+        for sign in [-1.0, 1.0] {
+            let mut s = state();
+            s.caster_angle = sign * 0.02;
+            let free = substep(&s, POLICY, linked_caster(&s, &d, 0.0)).unwrap().0;
+            let linkage = Linkage { definition: &d, pedal: 0.0 };
+            let loaded = caster_fixture(&s, d.caster_limit_rad, d.inertia_kg_m2, Some(linkage), 3500.0 * H);
+            let (next, diagnostic) = substep(&s, POLICY, loaded).unwrap();
+            assert!(sign * free.velocity[9] < 0.0);
+            assert!(next.velocity[9].abs() < free.velocity[9].abs());
+            assert!(sign * next.caster_angle > sign * free.caster_angle);
+            assert!(next.modes.tyre[0] && diagnostic.impulses[1] * sign < 0.0);
+            assert!(diagnostic.speeds_mps[1].abs() <= solver::RESIDUAL_LIMIT_MPS);
+        }
+    }
+
+    #[test]
+    fn the_authored_trainer_can_steer_with_the_nose_gear_in_any_slot() {
+        let d = profile::ground_profile().steering.unwrap();
+        let mut aircraft = crate::aircraft::trainer();
+        let body = crate::aerodynamics::mass_properties(&aircraft, aircraft.fuel_capacity);
+        let mut by_slot = Vec::new();
+        for _ in 0..3 {
+            let (next, _) = tick(&state(), 0.0, POLICY, |_, s| {
+                let (assembly, mass) = Assembly::from_gear(
+                    s.attitude,
+                    &body,
+                    &aircraft.gear,
+                    Some(&d),
+                    s.caster_angle,
+                    |_, _| Ok(None),
+                )?;
+                Ok(Prepared {
+                    assembly,
+                    mass,
+                    predicted_velocity: s.velocity,
+                    limits: [WheelLimit {
+                        normal_impulse_ns: 0.0,
+                        static_mu: 0.8,
+                        kinetic_mu: 0.68,
+                        brake_impulse_ns: 0.0,
+                    }; 3],
+                    caster: Some((d.caster_limit_rad, d.trail_m)),
+                    linkage: Some(Linkage { definition: &d, pedal: 1.0 }),
+                })
+            })
+            .unwrap();
+            assert!(next.caster_angle > 0.0 && next.velocity[5] < 0.0);
+            by_slot.push(next);
+            aircraft.gear.rotate_left(1);
+        }
+        for s in &by_slot[1..] {
+            assert!((s.caster_angle - by_slot[0].caster_angle).abs() < 1e-14);
+            for (a, b) in s.velocity[..6].iter().zip(&by_slot[0].velocity[..6]) {
+                assert!((a - b).abs() < 1e-14);
+            }
+        }
+    }
+
+    #[test]
+    fn rejected_steering_input_cannot_advance_linkage_or_caster() {
+        let d = profile::ground_profile().steering.unwrap();
+        let s = state();
+        let expected = tick(&s, 0.0, POLICY, |_, s| Ok(linked_caster(s, &d, 1.0))).unwrap().0;
+        for bad in [f64::NAN, -1.001, 1.001] {
+            let failed = tick(&s, 0.0, POLICY, |time, s| {
+                let pedal = if time > 2.5 * H {
+                    assert!(s.linkage_angle > 0.0 && s.caster_angle > 0.0);
+                    bad
+                } else {
+                    1.0
+                };
+                Ok(linked_caster(s, &d, pedal))
+            });
+            assert!(matches!(failed, Err(Failure::Model(SimError::InvalidInput("ground steering linkage")))));
+            assert_eq!(s, state());
+            assert_eq!(tick(&s, 0.0, POLICY, |_, s| Ok(linked_caster(s, &d, 1.0))).unwrap().0, expected);
+        }
+        let mut p = linked_caster(&s, &d, 0.0);
+        p.caster = Some((d.caster_limit_rad * 0.5, 0.08));
+        assert!(substep(&s, POLICY, p).is_err());
+        let mut p = prepare(&s, 0.0, 0.0, false);
+        p.linkage = Some(Linkage { definition: &d, pedal: 0.0 });
+        assert!(substep(&s, POLICY, p).is_err());
+        let mut invalid = d;
+        invalid.damping_nm_s_per_rad = -1.0;
+        assert!(substep(&s, POLICY, linked_caster(&s, &invalid, 0.0)).is_err());
     }
 
     #[test]
