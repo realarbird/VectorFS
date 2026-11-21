@@ -90,10 +90,16 @@ pub fn flashing_bar(seconds: f64, farthest: u32) -> u32 {
 /// `2 pi * integral of (1 - 3r^2 + 2r^3)^2 r dr from 0 to 1` is `6 pi / 35`.
 pub const SPRITE_PROFILE: f32 = 6.0 * std::f32::consts::PI / 35.0;
 
-/// The airport shader's pieces, with [`SPRITE_PROFILE`] written in so the two cannot differ.
+/// The quads along one lamp's wet reflection, each following the Earth's curve (airport.wgsl).
+const REFLECTION_PIECES: u32 = 8;
+
+/// The airport shader's pieces, with [`SPRITE_PROFILE`] and [`REFLECTION_PIECES`] written in so
+/// the shader and the draw cannot differ.
 fn shader_sources() -> Vec<Source> {
-    let profile = format!("const SPRITE_PROFILE: f32 = {SPRITE_PROFILE:?};\n");
-    vec![VIEW_WGSL.into(), FOG_WGSL.into(), FORWARD_WGSL.into(), profile.into(), AIRPORT_WGSL.into()]
+    let constants = format!(
+        "const SPRITE_PROFILE: f32 = {SPRITE_PROFILE:?};\nconst REFLECTION_PIECES: u32 = {REFLECTION_PIECES}u;\n"
+    );
+    vec![VIEW_WGSL.into(), FOG_WGSL.into(), FORWARD_WGSL.into(), constants.into(), AIRPORT_WGSL.into()]
 }
 
 /// A light's sprite as the shader draws it, `distance` metres away with `per_pixel` radians to a
@@ -363,9 +369,6 @@ impl GeometryPass for AirportPass {
         pass.draw(0..6 * REFLECTION_PIECES, 0..mesh.lights.len() as u32);
     }
 }
-
-/// The quads along one lamp's reflection: REFLECTION_PIECES in airport.wgsl.
-const REFLECTION_PIECES: u32 = 8;
 
 struct Pipelines {
     surface: wgpu::RenderPipeline,

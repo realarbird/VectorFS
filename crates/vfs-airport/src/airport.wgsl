@@ -154,10 +154,9 @@ const WATER_F0: f32 = 0.02;
 // last part of the way it fades to nothing, so no lamp's reflection ends at an edge.
 const REFLECTION_REACH: f32 = 4.0;
 const REFLECTION_FADE: f32 = 0.6;
-// Pieces along the reflection's length, each following the Earth's curve: the pavement a
-// kilometre or two off falls away from a plane through the lamp's foot by more than the depth
-// test can spare.
-const REFLECTION_PIECES: u32 = 8u;
+// REFLECTION_PIECES, written in from lib.rs: the quads along the reflection's length, each
+// following the Earth's curve, as the pavement a kilometre or two off falls away from a plane
+// through the lamp's foot by more than the depth test can spare.
 const REFLECTION_EARTH_RADIUS: f32 = 6371000.0;
 
 struct ReflectionOut {
