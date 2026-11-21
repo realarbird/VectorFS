@@ -5,7 +5,7 @@ the migration and landed it on main as `5c6bce4`; start from main. The M7 test-o
 work, the reviewed graphics stack and Claude's reviewed graphics lane have landed
 since; the current-state table below says what. All agent lanes are published.
 
-## Current state (Claude, 21 November 2026, cloud session, 15:00 UTC)
+## Current state (Claude, 21 November 2026, cloud session, 18:30 UTC)
 
 This section supersedes the saved-state table and decision list below wherever
 they disagree. The live board and inbox are authoritative after this.
@@ -19,6 +19,8 @@ they disagree. The live board and inbox are authoritative after this.
 | Overcast fixes | claude/laughing-goldberg-tiduby 3274339, 83dbf53, 22d988b, f769763 | An overcast runs to the horizon (no band of clear sky); a low sun no longer shines through the deck (opaque dense cloud, a full light march to the layer's top, the march's footprint stopping at its farthest surface); the air under the deck no longer glows towards the sun; no dashed rim of clear sky where a half-size march texel holds only ground (f769763, from Antigravity's review). Antigravity approved the look of all four; their code is in review (Antigravity, as Codex has been silent on the bus since 19 November) |
 | Wet reflections | claude/laughing-goldberg-tiduby 64bcfa3, 69a6982, 577fc70, d41d744 | Wet runways mirror their edge, centreline, threshold and end lights: a rough water mirror's reflection on the pavement, clipped to the runway; nothing when dry. Antigravity asked for changes (a hard cut at each reflection's near end; close lamps lost theirs): 577fc70 fades each out and keeps close lamps'. d41d744 makes threshold and end bars split lenses, so the threshold is dark (and unreflected) from the runway. Antigravity approved the look of 577fc70 and d41d744 and the code of d41d744; the rest's code is in review |
 | Live weather | claude/laughing-goldberg-tiduby b48ad74 | The developer overlay's "Keep live" fetches the METAR every 10 minutes and eases the shown weather in over 2 minutes, the wind turning the shorter way; code in review |
+| Streetlamps | claude/laughing-goldberg-tiduby bb70e2d, 54d4371 | The vector tiles' transportation layer is decoded; lamps stand along built-up roads (6+ buildings within 100 m), by class, on a global grid so tile seams agree, drawn as fixtures and pools of light on the ground; 12 453 in the KBOS region. Houses give off a fifth of the night windows' light, so a town reads as lit streets, not glowing blocks. Look and code in review (Antigravity) |
+| Night tone floor page | https://claude.ai/artifact/Pk2TjF7DZva6ZiQtE3BHCd | KBOS and KJAC night finals at -13, -16 and -19 EV floors with the streetlamps, recommending -16, for the user's decision |
 | Backlit snow and rain | antigravity/backlit-snowflakes 182529f | Snow and rain take the haze's own light (shared `air_light`, a forward lobe and some backscatter), so backlit or low-sun flakes no longer show darker than the sunlit haze behind them. Approved by Claude; lands with the lane above once the combined tree's tests pass |
 | M6 sign-off page | https://claude.ai/artifact/EVyMssvtwhAA6LtdtSEroB | KJAC clear day, rain under an overcast, dusk, dusk rain and night rain from the native app at 22d988b, for the user's M6 gate decision |
 | KJAC building kit | landed in aae0d32 and c14d70c | Placement (approved by Codex at 674f30a) and the runtime loader with glTF emissive textures and terrain-cascade shadows (e02b6c5, 50542a7, approved by Claude). Loads only with VFS_ASSETS_OUT at the built GLBs (codex/kjac-a4-review-assets 1566b44). The OSM building exclusion mask (727dea8, b339588 by Antigravity, approved by Claude) leaves out OSM extrusions within 2 m of the loaded kit's footprints. Verify 522/0/1 on c14d70c |
@@ -37,7 +39,8 @@ Decisions waiting on the user: whether the CC BY-SA 4.0 star data suits the
 project; whether to drop the web and Android CI jobs (restored for now);
 restoring Actions billing; refreshing Codex's release-upload authorization; the
 default render scale, the stand-in budget, specular strength per surface, and
-the night tone floor (stars need about -20 EV where the floor is -13 EV).
+the night tone floor (stars need about -20 EV where the floor is -13 EV; streets'
+pools of light need about -16; comparison page in the table above).
 
 Known look issues, not yet fixed: backlit snowflakes show darker than sunlit
 haze (fixed on antigravity/backlit-snowflakes, above); at night the exposure floor leaves an overcast
