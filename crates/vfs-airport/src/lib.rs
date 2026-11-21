@@ -14,20 +14,23 @@ use bytemuck::{Pod, Zeroable};
 use glam::DVec3;
 use vfs_core::types::TerrainSampler;
 use vfs_render::{
-    FORWARD_WGSL, FrameView, GeometryPass, Gpu, VIEW_WGSL, depth_state, gbuffer_targets,
-    transparent_depth_state, transparent_target,
+    FOG_WGSL, FORWARD_WGSL, FrameView, GeometryPass, Gpu, Hot, Reloads, Shader, Source, VIEW_WGSL,
+    depth_state, gbuffer_targets, transparent_depth_state, transparent_target,
 };
 use vfs_world::airports::Airport;
 
-pub use geometry::{Geometry, Light, LightKind, papi_colour, reciprocal};
+pub use geometry::{
+    APPROACH_BEAM, BLUE, Geometry, Light, LightKind, PAPI_BEAM, TaxiwayPlan, beam, papi_colour, reciprocal,
+};
 pub use kit::{
     KJAC_LAYOUT_TOML, KitError, Layout, LayoutCatalogueDelta, PlacedStructure, RunwayFrame, RunwaySpec,
     StructureSpec, model_to_ecef_rotation, place_kit, place_kjac_kit,
 };
 
-const AIRPORT_WGSL: &str = include_str!("airport.wgsl");
-/// The approach lights' sequenced flash runs towards the threshold once a second.
-const FLASH_PERIOD: f64 = 1.0;
+const AIRPORT_WGSL: Shader = vfs_render::shader!("airport.wgsl");
+/// The sequenced flashers' flash runs towards the threshold twice a second, a flasher dark
+/// until its turn and then `FLASH_BOOST` times a steady approach light. The boost is an estimate.
+const FLASH_PERIOD: f64 = 0.5;
 const FLASH_BOOST: f32 = 2.4;
 
 #[repr(C)]
@@ -42,12 +45,59 @@ struct LightInstance {
     centre: [f32; 3],
     size: f32,
     colour: [f32; 3],
-    _pad: f32,
+    /// The lamp's intensity in frame units: candela over `NITS_PER_UNIT`.
+    intensity: f32,
+}
+
+/// The colour `light` shows an eye at `eye` this frame, with flasher `lit` flashing: a PAPI unit
+/// white or red by the eye's angle, a flasher dark until its turn and then boosted, and a one-way
+/// lamp dimmed by how far the eye is off its beam.
+pub fn shown_colour(light: &Light, eye: DVec3, lit: Option<u32>) -> [f32; 3] {
+    let colour = match light.kind {
+        LightKind::Papi(index) => papi_colour(light.ecef, eye, index),
+        LightKind::Approach(flasher) if Some(flasher) == lit => light.colour.map(|c| c * FLASH_BOOST),
+        LightKind::Approach(_) => [0.0; 3],
+        _ => light.colour,
+    };
+    let width = if matches!(light.kind, LightKind::Papi(_)) { PAPI_BEAM } else { APPROACH_BEAM };
+    let share = light.aim.map_or(1.0, |aim| beam(aim, light.ecef, eye, width));
+    colour.map(|c| c * share)
+}
+
+/// The sequenced approach light bar lit `seconds` into the flash, of bars `0..=farthest` counted
+/// out from the threshold: the farthest first, then each nearer one, once every `FLASH_PERIOD`.
+pub fn flashing_bar(seconds: f64, farthest: u32) -> u32 {
+    let phase = (seconds / FLASH_PERIOD).rem_euclid(1.0);
+    farthest - (phase * f64::from(farthest + 1)).floor().min(f64::from(farthest)) as u32
+}
+
+/// The sprite profile's integral: a sprite of half-width `h` whose centre has radiance `p` gives
+/// off `p * SPRITE_PROFILE * h^2`. The profile is `smoothstep(1, 0, r)^2` (airport.wgsl), and
+/// `2 pi * integral of (1 - 3r^2 + 2r^3)^2 r dr from 0 to 1` is `6 pi / 35`.
+pub const SPRITE_PROFILE: f32 = 6.0 * std::f32::consts::PI / 35.0;
+
+/// The airport shader's pieces, with [`SPRITE_PROFILE`] written in so the two cannot differ.
+fn shader_sources() -> Vec<Source> {
+    let profile = format!("const SPRITE_PROFILE: f32 = {SPRITE_PROFILE:?};\n");
+    vec![VIEW_WGSL.into(), FOG_WGSL.into(), FORWARD_WGSL.into(), profile.into(), AIRPORT_WGSL.into()]
+}
+
+/// A light's sprite as the shader draws it, `distance` metres away with `per_pixel` radians to a
+/// pixel: its width in pixels, 2 to 34, and the radiance at its centre per unit of colour, frame
+/// units. Below 2 pixels across the lens is drawn as a 2-pixel sprite giving off the same
+/// intensity; above 34 the sprite stops growing and keeps the lens's radiance.
+pub fn sprite(size: f32, intensity_cd: f32, distance: f32, per_pixel: f32) -> (f32, f32) {
+    let pixels = size / (distance.max(1.0) * per_pixel);
+    let shown = pixels.clamp(2.0, 34.0);
+    let half = (0.5 * shown * distance.max(1.0) * per_pixel).max(0.5 * size);
+    (shown, intensity_cd / vfs_render::NITS_PER_UNIT / (SPRITE_PROFILE * half * half))
 }
 
 #[derive(Default)]
 struct State {
     airport: Option<Airport>,
+    /// The airport's taxiway paint and lights, worked out once when it is set.
+    taxiways: Arc<TaxiwayPlan>,
     approach: Option<String>,
     surface: Option<Arc<dyn TerrainSampler>>,
     generation: u64,
@@ -63,8 +113,25 @@ impl AirportController {
     }
 
     /// The airport and the runway being approached, by designator; `None` draws nothing.
+    /// The taxiway plan is worked out again only when the airport changes, not the runway, and
+    /// outside the lock.
     pub fn set_airport(&self, airport: Option<Airport>, approach: Option<String>) {
+        let same = |state: &State| match (&state.airport, &airport) {
+            (Some(current), Some(next)) => current.icao == next.icao,
+            _ => false,
+        };
+        // Keep the matching plan alive if another setter switches airports before publication.
+        let cached = {
+            let state = self.lock();
+            same(&state).then(|| Arc::clone(&state.taxiways))
+        };
+        let taxiways = cached.unwrap_or_else(|| {
+            Arc::new(airport.as_ref().map_or_else(TaxiwayPlan::default, TaxiwayPlan::for_airport))
+        });
         let mut state = self.lock();
+        if !same(&state) {
+            state.taxiways = taxiways;
+        }
         state.airport = airport;
         state.approach = approach;
         state.generation += 1;
@@ -95,9 +162,10 @@ pub struct AirportPass {
     mesh: Option<Mesh>,
     uniform: wgpu::Buffer,
     group: wgpu::BindGroup,
-    surface_pipeline: wgpu::RenderPipeline,
-    light_pipeline: wgpu::RenderPipeline,
+    pipelines: Hot<Pipelines>,
     scratch: Vec<LightInstance>,
+    /// Seconds of frames drawn, for the approach lights' flash.
+    clock: f64,
 }
 
 impl AirportPass {
@@ -132,64 +200,8 @@ impl AirportPass {
             bind_group_layouts: &[Some(view_layout), Some(&layout)],
             immediate_size: 0,
         });
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("airport"),
-            source: wgpu::ShaderSource::Wgsl([VIEW_WGSL, FORWARD_WGSL, AIRPORT_WGSL].concat().into()),
-        });
-        let surface_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("airport surface"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs_surface"),
-                compilation_options: Default::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: size_of::<geometry::Vertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32, 2 => Float32x3],
-                })],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs_surface"),
-                compilation_options: Default::default(),
-                targets: &gbuffer_targets(),
-            }),
-            primitive: wgpu::PrimitiveState { cull_mode: None, ..Default::default() },
-            // Drawn a few centimetres over the terrain's drape of the same surface; the bias keeps it
-            // in front at range, where centimetres are below the depth precision.
-            depth_stencil: Some(wgpu::DepthStencilState {
-                bias: wgpu::DepthBiasState { constant: 8, slope_scale: 1.5, clamp: 0.0 },
-                ..depth_state()
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
-        let light_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("airport lights"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs_light"),
-                compilation_options: Default::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: size_of::<LightInstance>() as u64,
-                    step_mode: wgpu::VertexStepMode::Instance,
-                    attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32, 2 => Float32x3],
-                })],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs_light"),
-                compilation_options: Default::default(),
-                targets: &[Some(transparent_target())],
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: Some(transparent_depth_state()),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
+        let pipelines = Hot::new(gpu, "airport", shader_sources(), move |gpu, source| {
+            pipelines(&gpu.device, &pipeline_layout, source)
         });
         Self {
             controller: AirportController::default(),
@@ -197,9 +209,9 @@ impl AirportPass {
             mesh: None,
             uniform,
             group,
-            surface_pipeline,
-            light_pipeline,
+            pipelines,
             scratch: Vec::new(),
+            clock: 0.0,
         }
     }
 
@@ -208,14 +220,24 @@ impl AirportPass {
     }
 
     fn rebuild(&mut self, gpu: &Gpu) {
-        let state = self.controller.lock();
-        let (Some(airport), Some(surface)) = (&state.airport, &state.surface) else {
-            drop(state);
+        // What to build from, copied so the lock is not held while terrain is sampled.
+        let inputs = {
+            let state = self.controller.lock();
+            match (&state.airport, &state.surface) {
+                (Some(airport), Some(surface)) => Some((
+                    airport.clone(),
+                    state.approach.clone(),
+                    Arc::clone(surface),
+                    Arc::clone(&state.taxiways),
+                )),
+                _ => None,
+            }
+        };
+        let Some((airport, approach, surface, taxiways)) = inputs else {
             self.mesh = None;
             return;
         };
-        let built = Geometry::build(airport, state.approach.as_deref(), surface.as_ref());
-        drop(state);
+        let built = Geometry::build_with(&airport, approach.as_deref(), surface.as_ref(), &taxiways);
         if built.indices.is_empty() {
             self.mesh = None;
             return;
@@ -256,6 +278,10 @@ impl AirportPass {
 }
 
 impl GeometryPass for AirportPass {
+    fn reload(&mut self, gpu: &Gpu, reloads: &mut Reloads) {
+        self.pipelines.refresh(gpu, reloads);
+    }
+
     fn prepare(&mut self, gpu: &Gpu, view: &FrameView) {
         let generation = self.controller.lock().generation;
         if self.applied != Some(generation) {
@@ -270,26 +296,24 @@ impl GeometryPass for AirportPass {
             0,
             bytemuck::bytes_of(&Uniform { offset: offset.extend(per_pixel).to_array() }),
         );
-        // The flash runs from the farthest bar to the threshold, on wall-clock frames.
+        // The flash runs from the farthest bar to the threshold, on the display's clock.
+        if view.dt.is_finite() {
+            self.clock += f64::from(view.dt.clamp(0.0, 1.0));
+        }
         let bars = mesh
             .lights
             .iter()
             .filter_map(|l| if let LightKind::Approach(b) = l.kind { Some(b) } else { None })
             .max();
-        let phase = (view.frame as f64 / 60.0 / FLASH_PERIOD).fract();
-        let lit = bars.map(|b| b - (phase * f64::from(b + 1)).floor().min(f64::from(b)) as u32);
+        let lit = bars.map(|farthest| flashing_bar(self.clock, farthest));
         self.scratch.clear();
         for light in &mesh.lights {
-            let colour = match light.kind {
-                LightKind::Papi(index) => papi_colour(light.ecef, view.eye_ecef, index),
-                LightKind::Approach(bar) if Some(bar) == lit => light.colour.map(|c| c * FLASH_BOOST),
-                _ => light.colour,
-            };
+            let colour = shown_colour(light, view.eye_ecef, lit);
             self.scratch.push(LightInstance {
                 centre: (light.ecef - mesh.anchor).as_vec3().to_array(),
                 size: light.size,
                 colour,
-                _pad: 0.0,
+                intensity: light.intensity_cd / vfs_render::NITS_PER_UNIT,
             });
         }
         gpu.queue.write_buffer(&mesh.instances, 0, bytemuck::cast_slice(&self.scratch));
@@ -297,7 +321,7 @@ impl GeometryPass for AirportPass {
 
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
         let Some(mesh) = &self.mesh else { return };
-        pass.set_pipeline(&self.surface_pipeline);
+        pass.set_pipeline(&self.pipelines.surface);
         pass.set_bind_group(1, &self.group, &[]);
         pass.set_vertex_buffer(0, mesh.vertices.slice(..));
         pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
@@ -309,9 +333,206 @@ impl GeometryPass for AirportPass {
         if mesh.lights.is_empty() {
             return;
         }
-        pass.set_pipeline(&self.light_pipeline);
+        pass.set_pipeline(&self.pipelines.light);
         pass.set_bind_group(1, &self.group, &[]);
         pass.set_vertex_buffer(0, mesh.instances.slice(..));
         pass.draw(0..6, 0..mesh.lights.len() as u32);
+    }
+}
+
+struct Pipelines {
+    surface: wgpu::RenderPipeline,
+    light: wgpu::RenderPipeline,
+}
+
+fn pipelines(device: &wgpu::Device, layout: &wgpu::PipelineLayout, source: &str) -> Pipelines {
+    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("airport"),
+        source: wgpu::ShaderSource::Wgsl(source.into()),
+    });
+    let surface = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("airport surface"),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module: &module,
+            entry_point: Some("vs_surface"),
+            compilation_options: Default::default(),
+            buffers: &[Some(wgpu::VertexBufferLayout {
+                array_stride: size_of::<geometry::Vertex>() as u64,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32, 2 => Float32x3],
+            })],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: &module,
+            entry_point: Some("fs_surface"),
+            compilation_options: Default::default(),
+            targets: &gbuffer_targets(),
+        }),
+        primitive: wgpu::PrimitiveState { cull_mode: None, ..Default::default() },
+        // Break depth-precision ties with the terrain drape. A slope-scaled offset at a
+        // grazing angle would put the pavement in front of its own inset lights.
+        depth_stencil: Some(wgpu::DepthStencilState {
+            bias: wgpu::DepthBiasState { constant: 8, slope_scale: 0.0, clamp: 0.0 },
+            ..depth_state()
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    });
+    let light = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("airport lights"),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module: &module,
+            entry_point: Some("vs_light"),
+            compilation_options: Default::default(),
+            buffers: &[Some(wgpu::VertexBufferLayout {
+                array_stride: size_of::<LightInstance>() as u64,
+                step_mode: wgpu::VertexStepMode::Instance,
+                attributes: &wgpu::vertex_attr_array![
+                    0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32
+                ],
+            })],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: &module,
+            entry_point: Some("fs_light"),
+            compilation_options: Default::default(),
+            targets: &[Some(transparent_target())],
+        }),
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: Some(transparent_depth_state()),
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    });
+    Pipelines { surface, light }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Shader hot reload looks for the shader where it was embedded from.
+    #[test]
+    fn hot_reload_finds_the_shader_it_was_built_from() {
+        assert_eq!(std::fs::read_to_string(AIRPORT_WGSL.path).unwrap(), AIRPORT_WGSL.text);
+    }
+
+    /// The flash runs from the farthest flasher to the threshold twice a second, at any frame
+    /// rate.
+    #[test]
+    fn the_approach_flash_keeps_time_at_any_frame_rate() {
+        assert_eq!(flashing_bar(0.0, 4), 4);
+        assert_eq!(flashing_bar(0.25, 4), 2);
+        assert_eq!(flashing_bar(0.49, 4), 0);
+        assert_eq!(flashing_bar(0.5, 4), 4);
+        // 0.65 s of frames at 30 and at 144 frames a second light the same flasher.
+        let clock = |fps: f64| (0..(0.65 * fps).round() as u32).map(|_| 1.0 / fps).sum::<f64>();
+        assert_eq!(flashing_bar(clock(30.0), 4), flashing_bar(clock(144.0), 4));
+        assert_eq!(flashing_bar(clock(30.0), 4), 3);
+    }
+
+    /// Level ground everywhere.
+    #[derive(Debug)]
+    struct Flat;
+
+    impl TerrainSampler for Flat {
+        fn sample(&self, _lat: f64, _lon: f64) -> vfs_core::types::TerrainSample {
+            vfs_core::types::TerrainSample {
+                height_ellipsoid: 10.0,
+                height_msl: 10.0,
+                normal: [0.0, 0.0, 1.0],
+                friction: 0.42,
+                surface: vfs_core::types::TerrainSurface::Grass,
+                quality: vfs_core::types::TerrainQuality::Dem,
+                tile_key: String::new(),
+                patch_hash: String::new(),
+            }
+        }
+        fn geoid(&self, _lat: f64, _lon: f64) -> f64 {
+            0.0
+        }
+        fn ready(&self, _lat: f64, _lon: f64) -> bool {
+            true
+        }
+    }
+
+    /// Picking another runway at the same airport keeps its taxiway plan; another airport gets a
+    /// new one, and no airport an empty one.
+    #[test]
+    fn the_taxiway_plan_is_kept_until_the_airport_changes() {
+        let controller = AirportController::default();
+        let kjac = vfs_world::airports::find_airport("KJAC").unwrap();
+        let plan = || Arc::clone(&controller.lock().taxiways);
+        controller.set_airport(Some(kjac.clone()), Some("19".into()));
+        let first = plan();
+        assert!(!first.is_empty());
+        controller.set_airport(Some(kjac.clone()), Some("01".into()));
+        assert!(Arc::ptr_eq(&first, &plan()), "the same airport worked its plan out again");
+        controller.set_airport(Some(vfs_world::airports::find_airport("KBOS").unwrap()), None);
+        assert!(!Arc::ptr_eq(&first, &plan()) && plan().is_empty());
+        controller.set_airport(Some(kjac), Some("19".into()));
+        assert!(!plan().is_empty());
+        controller.set_airport(None, None);
+        assert!(plan().is_empty());
+    }
+
+    /// A flasher is dark until its turn, then brighter than a steady lamp; both go dark off their
+    /// beam.
+    #[test]
+    fn a_flasher_shows_only_on_its_turn_and_inside_its_beam() {
+        let airport = vfs_world::airports::find_airport("KBOS").unwrap();
+        let built = Geometry::build(&airport, Some("04R"), &Flat);
+        let flasher = built.lights.iter().find(|l| l.kind == LightKind::Approach(2)).unwrap();
+        let steady = built.lights.iter().find(|l| l.kind == LightKind::ApproachSteady).unwrap();
+        // On the approach: 2 km out along the aim, 100 m up.
+        let aim = flasher.aim.unwrap();
+        let up = flasher.ecef.normalize();
+        let on_final = flasher.ecef + aim * 2_000.0 + up * 100.0;
+        assert_eq!(shown_colour(flasher, on_final, Some(1)), [0.0; 3]);
+        assert_eq!(shown_colour(flasher, on_final, None), [0.0; 3]);
+        let flashing = shown_colour(flasher, on_final, Some(2));
+        assert!(flashing[1] > shown_colour(steady, on_final, Some(2))[1] * 2.0, "{flashing:?}");
+        // From the far side of the runway, looking back up the approach, both are dark.
+        let behind = flasher.ecef - aim * 3_000.0 + up * 2.0;
+        assert_eq!(shown_colour(flasher, behind, Some(2)), [0.0; 3]);
+        assert_eq!(shown_colour(steady, behind, Some(2)), [0.0; 3]);
+    }
+
+    /// The shader is given the profile constant the Rust side uses, and has no copy of its own.
+    #[test]
+    fn the_shader_takes_its_sprite_profile_from_rust() {
+        let source = vfs_render::embedded(&shader_sources());
+        assert_eq!(source.matches("const SPRITE_PROFILE").count(), 1);
+        assert!(source.contains(&format!("const SPRITE_PROFILE: f32 = {SPRITE_PROFILE:?};")));
+    }
+
+    /// Whatever the distance, a sprite gives off its lamp's intensity: its centre radiance times
+    /// the profile's integral and its half-width squared is the intensity, in frame units. Only a
+    /// lens wider than 34 pixels, drawn at 34, keeps its own radiance and gives off less.
+    #[test]
+    fn a_light_gives_off_its_intensity_at_every_distance_down_to_the_sprite_floor() {
+        let per_pixel = 60f32.to_radians() / 900.0;
+        let (size, intensity) = geometry::APPROACH_LAMP;
+        let lens = intensity / vfs_render::NITS_PER_UNIT / (SPRITE_PROFILE * 0.25 * size * size);
+        for distance in [20.0, 200.0, 2_000.0, 5_500.0, 20_000.0] {
+            let (shown, peak) = sprite(size, intensity, distance, per_pixel);
+            let half = 0.5 * shown * distance * per_pixel;
+            let given = peak * SPRITE_PROFILE * half * half;
+            let expected = intensity / vfs_render::NITS_PER_UNIT;
+            assert!((given - expected).abs() < 1e-4 * expected, "{distance} m: {given} of {expected}");
+            assert!(peak <= lens * 1.0001, "{distance} m: brighter than the lens itself");
+        }
+        // From 5.5 km, three miles out, an approach light is a 2-pixel point at a small fraction of
+        // its lens's radiance, not a 2.2 m disc.
+        let (shown, peak) = sprite(size, intensity, 5_500.0, per_pixel);
+        assert_eq!(shown, 2.0);
+        assert!(peak < 0.05 * lens, "{peak} of {lens}");
+        // Close enough to be wider than 34 pixels, it keeps the lens's own radiance.
+        let (shown, peak) = sprite(size, intensity, 1.5, per_pixel);
+        assert_eq!(shown, 34.0);
+        assert!((peak - lens).abs() < 1e-6 * lens);
     }
 }

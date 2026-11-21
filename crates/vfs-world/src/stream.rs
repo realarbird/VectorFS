@@ -77,6 +77,7 @@ impl<T: Send + 'static> Fetcher<T> {
         let (send, results) = channel();
         let decode: Arc<Decode<T>> = Arc::new(decode);
         let agent: ureq::Agent = ureq::Agent::config_builder()
+            .tls_config(crate::tls_config())
             .timeout_global(Some(REQUEST_TIMEOUT))
             .user_agent(USER_AGENT)
             .build()

@@ -33,7 +33,8 @@ Native commands require the prerequisites in `platform.md`. Java 21 is required 
 Measured 2026-11-06 on the Apple M4 (Metal), with a release build and the machine otherwise idle, using `vectorfs --capture-flight <dir> --bench`.
 - The view is the chase camera held on the KJAC final at 1600×900.
 - The weather is the default's scattered layer (coverage 0.18).
-- Each frame's CPU encoding and GPU work are timed in series and waited for, so these are upper bounds on the window's cost, which overlaps the two.
+- Each frame's CPU encoding and GPU work are timed in series and waited for: serialized offscreen renderer wall time. The window overlaps the two and also presents, composites and simulates, none of which is timed here, so these are not the window's frame times.
+- Since 9 November the bench first renders the held view with the world streaming until nothing is pending for three frames in a row (at most 180 s), so the timed frames neither build terrain nor upload imagery, and records whether it settled under `terrain` in `bench.json`. The figures below predate that: building and uploads still under way, up to 6 ms of mesh building a frame, may be in them.
 
 | Configuration | Mean | p50 | p95 | p99 |
 | --- | ---: | ---: | ---: | ---: |
@@ -45,6 +46,36 @@ Measured 2026-11-06 on the Apple M4 (Metal), with a release build and the machin
 So the cloud layer costs about 1.5 ms and temporal anti-aliasing about 0.8 ms; the aircraft shadow is within the run-to-run spread.
 - This is one held view, not the plan's 12-shot bench. Overcast, a low view through the layer, and 1080p will cost more.
 - Windows is not measured.
+
+### GPU time per pass
+
+`bench.json` also carries `gpu_passes`: each pass's GPU time with everything on, from timestamp queries at its start and end (see `docs/rendering.md`). It has not yet been run on the M4 or any hardware GPU, so there are no per-pass budgets yet.
+
+The only runs so far are on lavapipe (llvmpipe, Linux x86_64 cloud container, four cores, dev build at opt-level 1), 9 November, same view and size, after a 30-second KJAC flight with streamed terrain that replayed exactly. llvmpipe rasterizes on the CPU, so these show the shape of the pipeline, not what a GPU would spend. The table is the run with the terrain settled first (88 frames, 66 s).
+
+| Pass | Mean | p95 |
+| --- | ---: | ---: |
+| G-buffer | 360.1 ms | 399.7 ms |
+| Terrain shadow (three cascades) | 223.3 ms | 268.8 ms |
+| Occlusion and blur | 67.6 ms | 82.4 ms |
+| Clouds (march and composite) | 49.5 ms | 61.9 ms |
+| Temporal | 48.5 ms | 57.6 ms |
+| Lighting | 27.5 ms | 34.1 ms |
+| Bloom (all levels) | 22.6 ms | 27.7 ms |
+| Tone mapping | 17.2 ms | 21.2 ms |
+| Aerial perspective | 8.0 ms | 10.5 ms |
+| Exposure | 5.7 ms | 7.5 ms |
+| Sky view | 5.1 ms | 7.2 ms |
+| Aircraft shadow | 2.5 ms | 4.1 ms |
+| Transparent | 0.9 ms | 1.3 ms |
+| Sky irradiance | 0.2 ms | 0.3 ms |
+| All passes | 838.6 ms | 915.3 ms |
+
+The frame's wall time in the same run was 882 ms with everything on, 824 ms without clouds, 861 ms without the aircraft shadow, 814 ms without temporal anti-aliasing and 799 ms without occlusion, so the passes are most of it. Terrain geometry dominates here: every terrain node is drawn into the G-buffer and again into the cascades. An earlier run that timed without settling had the same pass times within 1 % but a 922 ms frame, the difference being mesh building still under way. No aircraft model was built in this container.
+
+The bench also times everything on with the scene rendered at two thirds of the size and upscaled (`two_thirds_scale`; see the temporal pass in `docs/rendering.md`). In a later lavapipe run that settled the same way, it took 769 ms a frame against 895 ms at full size, 14 % less. Little for 44 % fewer pixels, because on lavapipe the frame is dominated by terrain geometry in the G-buffer and the cascades, which upscaling does not reduce: level of detail follows the output's size. A GPU limited by pixels rather than vertices should gain more; that needs a hardware run.
+
+With `--stand-in <ms>` the bench first calibrates a stand-in load for passes not written yet (see `docs/rendering.md`). On lavapipe after the same flight, a 100 ms target measured 104 ms after 24 frames of calibration. The M2 gate run on the M4 needs the stand-in budget decided first.
 
 ## Standard-condition flight report
 

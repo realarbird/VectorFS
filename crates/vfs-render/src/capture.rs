@@ -3,7 +3,7 @@
 use anyhow::{Context, Result};
 
 use crate::frame::GeometryPass;
-use crate::gpu::Gpu;
+use crate::gpu::{Gpu, NoAdapter};
 use crate::ground::ReferenceGround;
 use crate::renderer::{FrameInputs, Renderer};
 
@@ -22,7 +22,7 @@ pub struct Capture {
 
 impl Capture {
     pub fn new(width: u32, height: u32) -> Result<Self> {
-        let gpu = pollster::block_on(Gpu::new(wgpu::Instance::default(), None, true))?;
+        let gpu = pollster::block_on(Gpu::new(Gpu::instance(), None, true))?;
         let renderer = Renderer::new(&gpu, CAPTURE_FORMAT, width, height);
         let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("capture"),
@@ -42,6 +42,20 @@ impl Capture {
             mapped_at_creation: false,
         });
         Ok(Self { gpu, renderer, width, height, target, readback, padded_row })
+    }
+
+    /// For GPU tests: a capture, or `None` on a machine without a Vulkan, Metal or DX12 adapter,
+    /// after saying so on stderr. Any other failure to open one, a failed device request
+    /// included, panics, so the test fails instead of skipping.
+    pub fn for_test(width: u32, height: u32) -> Option<Self> {
+        match Self::new(width, height) {
+            Ok(capture) => Some(capture),
+            Err(error) if NoAdapter::caused(&error) => {
+                eprintln!("Skipping the GPU part of this test: {error:#}");
+                None
+            }
+            Err(error) => panic!("GPU capture setup failed: {error:#}"),
+        }
     }
 
     /// Adds the WGS84 reference ground, so captures show lit terrain-scale geometry without streaming.
@@ -64,8 +78,33 @@ impl Capture {
         &self.gpu
     }
 
+    /// [`Renderer::reload`] on this capture's device.
+    pub fn reload(&mut self) -> crate::Reloads {
+        self.renderer.reload(&self.gpu)
+    }
+
     pub fn renderer_mut(&mut self) -> &mut Renderer {
         &mut self.renderer
+    }
+
+    /// [`Renderer::set_render_scale`] on this capture's device.
+    pub fn set_render_scale(&mut self, scale: f32) {
+        self.renderer.set_render_scale(&self.gpu, scale);
+    }
+
+    /// [`Renderer::set_gpu_timing`] on this capture's device.
+    pub fn set_gpu_timing(&mut self, on: bool) -> bool {
+        self.renderer.set_gpu_timing(&self.gpu, on)
+    }
+
+    /// [`Renderer::gpu_times`] on this capture's device: the last frame's GPU milliseconds per pass.
+    pub fn gpu_times(&mut self) -> Option<Vec<(&'static str, f64)>> {
+        self.renderer.gpu_times(&self.gpu)
+    }
+
+    /// [`Renderer::poll_gpu_times`] on this capture's device.
+    pub fn poll_gpu_times(&mut self) -> Option<Vec<(&'static str, f64)>> {
+        self.renderer.poll_gpu_times(&self.gpu)
     }
 
     pub fn adapter(&self) -> String {

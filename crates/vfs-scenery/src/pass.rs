@@ -2,19 +2,69 @@ use crate::*;
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Vec4};
 use std::{collections::BTreeMap, num::NonZeroU64, sync::Arc};
-use vfs_render::{FrameView, GeometryPass, Gpu, VIEW_WGSL, depth_state, gbuffer_targets};
+use vfs_render::{
+    FrameView, GeometryPass, Gpu, Hot, Reloads, SHADOW_FORMAT, Shader, ShadowTarget, VIEW_WGSL, depth_state,
+    gbuffer_targets,
+};
 use vfs_world::{tiles::TileKey, vector::VectorTile};
-const SHADER: &str = include_str!("scenery.wgsl");
+const SHADER: Shader = vfs_render::shader!("scenery.wgsl");
+/// Buildings cast only into sun cascades whose texels are at most this size: about a house's
+/// height, so a house's shadow spans a texel or more. In coarser cascades (the far one, about
+/// 23 m a texel at a 30 degree field of view) it would be smaller than a texel, a smudge on the
+/// ground that costs as much to draw.
+const SHADOW_TEXEL_M: f32 = 10.0;
+/// Water's ripples are one pattern on a plane tangent at a point near the eye, so they run on
+/// across tile seams. The point moves, and the pattern jumps, only once the eye is this far from
+/// it: the scenery region reaches some 8 km from its airport, so its water is out of sight by then.
+const RIPPLE_FRAME_REACH_M: f64 = 50_000.0;
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Draw {
+    /// The tile's centre, eye-relative.
     origin: [f32; 4],
+    /// xyz: the ripple plane's east and north in ECEF axes; w: the tile centre's east and north
+    /// on it, metres.
+    east: [f32; 4],
+    north: [f32; 4],
+    /// xyz: the plane's up; w: the tile centre's height along it, metres, for the storeys of the
+    /// night windows.
+    up: [f32; 4],
+}
+/// The plane water's ripples are laid out on: tangent at `origin`, with its east and north.
+#[derive(Clone, Copy)]
+struct RippleFrame {
+    origin: DVec3,
+    east: DVec3,
+    north: DVec3,
+    up: DVec3,
+}
+impl RippleFrame {
+    fn at(origin: DVec3) -> Self {
+        let up = origin.normalize_or(DVec3::Z);
+        let east = DVec3::Z.cross(up).try_normalize().unwrap_or(DVec3::Y);
+        Self { origin, east, north: up.cross(east), up }
+    }
+    /// The plane's east, north and up in ECEF axes for a tile centred at `centre`, each with the
+    /// centre's place along it: the shader adds a vertex's tile-relative position along each.
+    fn axes(&self, centre: DVec3) -> [[f32; 4]; 3] {
+        let offset = centre - self.origin;
+        [self.east, self.north, self.up].map(|a| a.as_vec3().extend(offset.dot(a) as f32).to_array())
+    }
+}
+/// Buildings and water from one module: the same shader, water with a depth bias so it stays over
+/// the terrain's drape of the same ground, and buildings again into the sun's cascades.
+struct Pipelines {
+    buildings: wgpu::RenderPipeline,
+    water: wgpu::RenderPipeline,
+    shadow: wgpu::RenderPipeline,
 }
 struct Resident {
     tile: Arc<VectorTile>,
     buffer: wgpu::Buffer,
     index: Option<(wgpu::Buffer, wgpu::IndexFormat)>,
     count: u32,
+    /// Elements from here on are water.
+    water_first: u32,
     centre: DVec3,
     bounds: (DVec3, f64),
     bytes: usize,
@@ -28,12 +78,16 @@ struct Deferred {
 }
 pub struct Buildings {
     link: Arc<SceneryLink>,
-    pipeline: wgpu::RenderPipeline,
+    pipelines: Hot<Pipelines>,
     draw_buffer: wgpu::Buffer,
     draw_group: wgpu::BindGroup,
     stride: u64,
     resident: BTreeMap<TileKey, Resident>,
-    draws: Vec<TileKey>,
+    /// Tiles the camera sees, each with its slot in the origins buffer.
+    draws: Vec<(TileKey, u32)>,
+    /// Tiles with buildings that cast into each of the sun's cascades, with their slots.
+    casters: [Vec<(TileKey, u32)>; 3],
+    ripples: Option<RippleFrame>,
     deferred: BTreeMap<TileKey, Deferred>,
     budget: usize,
     evictions: u64,
@@ -43,12 +97,15 @@ pub struct Buildings {
 impl Buildings {
     pub fn new(gpu: &Gpu, view_layout: &wgpu::BindGroupLayout, link: Arc<SceneryLink>) -> Self {
         let d = &gpu.device;
-        let stride = u64::from(d.limits().min_uniform_buffer_offset_alignment).max(16);
+        // Each tile's draw uniform at an offset the device can bind.
+        let align = u64::from(d.limits().min_uniform_buffer_offset_alignment).max(16);
+        let stride = (size_of::<Draw>() as u64).div_ceil(align) * align;
         let draw_layout = d.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("scenery draw"),
             entries: &[wgpu::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
+                // The fragment stage reads the ripple plane's axes.
+                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
                     has_dynamic_offset: true,
@@ -75,48 +132,88 @@ impl Buildings {
                 }),
             }],
         });
-        let module = d.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("scenery buildings"),
-            source: wgpu::ShaderSource::Wgsl([VIEW_WGSL, SHADER].concat().into()),
-        });
         let layout = d.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("scenery buildings"),
             bind_group_layouts: &[Some(view_layout), Some(&draw_layout)],
             immediate_size: 0,
         });
-        let pipeline = d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("scenery buildings"),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs_main"),
-                compilation_options: Default::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: size_of::<BuildingVertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![0=>Float32x3,1=>Snorm8x4,2=>Unorm8x4],
-                })],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs_main"),
-                compilation_options: Default::default(),
-                targets: &gbuffer_targets(),
-            }),
-            primitive: wgpu::PrimitiveState { cull_mode: Some(wgpu::Face::Back), ..Default::default() },
-            depth_stencil: Some(depth_state()),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
+        // The frame's unit of radiance, for the night windows' light.
+        let unit = format!("const NITS_PER_UNIT: f32 = {:?};\n", vfs_render::NITS_PER_UNIT);
+        let sources = vec![VIEW_WGSL.into(), unit.into(), SHADER.into()];
+        let pipelines = Hot::new(gpu, "scenery buildings", sources, move |gpu, source| {
+            let d = &gpu.device;
+            let module = d.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("scenery buildings"),
+                source: wgpu::ShaderSource::Wgsl(source.into()),
+            });
+            let targets = gbuffer_targets();
+            // The G-buffer's pipelines cull back faces; the shadow's draws both, depth only.
+            let pipeline = |label, gbuffer: bool, depth| {
+                d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some(label),
+                    layout: Some(&layout),
+                    vertex: wgpu::VertexState {
+                        module: &module,
+                        entry_point: Some("vs_main"),
+                        compilation_options: Default::default(),
+                        buffers: &[Some(wgpu::VertexBufferLayout {
+                            array_stride: size_of::<BuildingVertex>() as u64,
+                            step_mode: wgpu::VertexStepMode::Vertex,
+                            attributes: &wgpu::vertex_attr_array![0=>Float32x3,1=>Snorm8x4,2=>Unorm8x4],
+                        })],
+                    },
+                    fragment: gbuffer.then(|| wgpu::FragmentState {
+                        module: &module,
+                        entry_point: Some("fs_main"),
+                        compilation_options: Default::default(),
+                        targets: &targets,
+                    }),
+                    primitive: wgpu::PrimitiveState {
+                        cull_mode: gbuffer.then_some(wgpu::Face::Back),
+                        ..Default::default()
+                    },
+                    depth_stencil: Some(depth),
+                    multisample: wgpu::MultisampleState::default(),
+                    multiview_mask: None,
+                    cache: None,
+                })
+            };
+            Pipelines {
+                buildings: pipeline("scenery buildings", true, depth_state()),
+                // As the airport's asphalt: in front of the terrain's coarser drape at range.
+                water: pipeline(
+                    "scenery water",
+                    true,
+                    wgpu::DepthStencilState {
+                        bias: wgpu::DepthBiasState { constant: 8, slope_scale: 1.5, clamp: 0.0 },
+                        ..depth_state()
+                    },
+                ),
+                // Buildings into the sun's cascades, biased by slope as the terrain is, so a
+                // lit wall or roof doesn't shadow itself.
+                shadow: pipeline(
+                    "scenery shadow",
+                    false,
+                    wgpu::DepthStencilState {
+                        format: SHADOW_FORMAT,
+                        depth_write_enabled: Some(true),
+                        depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                        stencil: wgpu::StencilState::default(),
+                        bias: wgpu::DepthBiasState { constant: 4, slope_scale: 3.0, clamp: 0.0 },
+                    },
+                ),
+            }
         });
         Self {
             link,
-            pipeline,
+            pipelines,
             draw_buffer,
             draw_group,
             stride,
             resident: BTreeMap::new(),
             draws: Vec::new(),
+            casters: Default::default(),
+            ripples: None,
             deferred: BTreeMap::new(),
             budget: MAX_RESIDENT_BYTES,
             evictions: 0,
@@ -160,6 +257,9 @@ fn planes(view: &FrameView) -> [Vec4; 4] {
     [w + a, w - a, w + b, w - b].map(|p| p / p.truncate().length())
 }
 impl GeometryPass for Buildings {
+    fn reload(&mut self, gpu: &Gpu, reloads: &mut Reloads) {
+        self.pipelines.refresh(gpu, reloads);
+    }
     fn prepare(&mut self, gpu: &Gpu, view: &FrameView) {
         let (serial, wanted, focus) = self.link.snapshot(view.eye_ecef);
         // A same-generation refresh keeps the previous resident until its replacement arrives.
@@ -233,6 +333,7 @@ impl GeometryPass for Buildings {
                                     buffer,
                                     index,
                                     count: mesh.element_count() as u32,
+                                    water_first: mesh.water_first as u32,
                                     centre: mesh.centre,
                                     bounds: mesh.bounds,
                                     bytes,
@@ -270,18 +371,34 @@ impl GeometryPass for Buildings {
             }
         }
         self.draws.clear();
+        self.casters.iter_mut().for_each(Vec::clear);
         let planes = planes(view);
+        if self.ripples.is_none_or(|f| f.origin.distance(view.eye_ecef) > RIPPLE_FRAME_REACH_M) {
+            self.ripples = Some(RippleFrame::at(view.eye_ecef));
+        }
+        let ripples = self.ripples.unwrap_or_else(|| RippleFrame::at(view.eye_ecef));
+        // Every resident tile has a slot, as one the camera doesn't see can still cast into it.
         let mut uniforms = vec![0_u8; self.resident.len() * self.stride as usize];
-        for (&key, r) in &self.resident {
-            let relative = (r.bounds.0 - view.eye_ecef).as_vec3();
-            if planes.iter().any(|p| p.truncate().dot(relative) + p.w < -(r.bounds.1 as f32)) {
-                continue;
-            }
-            let slot = self.draws.len();
+        for (slot, (&key, r)) in self.resident.iter().enumerate() {
             let origin = (r.centre - view.eye_ecef).as_vec3().extend(0.0).to_array();
+            let [east, north, up] = ripples.axes(r.centre);
+            let draw = Draw { origin, east, north, up };
             let at = slot * self.stride as usize;
-            uniforms[at..at + size_of::<Draw>()].copy_from_slice(bytemuck::bytes_of(&Draw { origin }));
-            self.draws.push(key);
+            uniforms[at..at + size_of::<Draw>()].copy_from_slice(bytemuck::bytes_of(&draw));
+            let slot = slot as u32;
+            let relative = (r.bounds.0 - view.eye_ecef).as_vec3();
+            let radius = r.bounds.1 as f32;
+            if !planes.iter().any(|p| p.truncate().dot(relative) + p.w < -radius) {
+                self.draws.push((key, slot));
+            }
+            // Buildings cast; water doesn't.
+            if let Some(cascades) = view.cascades.filter(|_| r.water_first > 0) {
+                for (i, casters) in self.casters.iter_mut().enumerate() {
+                    if cascades.texels[i] <= SHADOW_TEXEL_M && cascades.touches(i, relative, radius) {
+                        casters.push((key, slot));
+                    }
+                }
+            }
         }
         if !uniforms.is_empty() {
             gpu.queue.write_buffer(&self.draw_buffer, 0, &uniforms);
@@ -296,17 +413,76 @@ impl GeometryPass for Buildings {
         );
     }
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
-        pass.set_pipeline(&self.pipeline);
-        for (i, k) in self.draws.iter().enumerate() {
-            let r = &self.resident[k];
-            pass.set_bind_group(1, &self.draw_group, &[(i as u64 * self.stride) as u32]);
-            pass.set_vertex_buffer(0, r.buffer.slice(..));
-            if let Some((index, format)) = &r.index {
-                pass.set_index_buffer(index.slice(..), *format);
-                pass.draw_indexed(0..r.count, 0, 0..1);
-            } else {
-                pass.draw(0..r.count, 0..1);
+        // Each tile's buildings, then its water: one run at the end of its mesh.
+        for (pipeline, water) in [(&self.pipelines.buildings, false), (&self.pipelines.water, true)] {
+            pass.set_pipeline(pipeline);
+            for &(key, slot) in &self.draws {
+                let r = &self.resident[&key];
+                self.draw_range(pass, r, slot, if water { r.water_first..r.count } else { 0..r.water_first });
             }
         }
+    }
+    fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>, target: ShadowTarget) {
+        let ShadowTarget::Terrain(index) = target else { return };
+        let Some(casters) = self.casters.get(index as usize) else { return };
+        pass.set_pipeline(&self.pipelines.shadow);
+        for &(key, slot) in casters {
+            let r = &self.resident[&key];
+            self.draw_range(pass, r, slot, 0..r.water_first);
+        }
+    }
+}
+impl Buildings {
+    /// Draws elements `range` of a resident tile whose origin is in `slot`.
+    fn draw_range(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        r: &Resident,
+        slot: u32,
+        range: std::ops::Range<u32>,
+    ) {
+        if range.is_empty() {
+            return;
+        }
+        pass.set_bind_group(1, &self.draw_group, &[(u64::from(slot) * self.stride) as u32]);
+        pass.set_vertex_buffer(0, r.buffer.slice(..));
+        if let Some((index, format)) = &r.index {
+            pass.set_index_buffer(index.slice(..), *format);
+            pass.draw_indexed(range, 0, 0..1);
+        } else {
+            pass.draw(range, 0..1);
+        }
+    }
+}
+
+#[cfg(test)]
+mod shader_tests {
+    use super::*;
+
+    /// Shader hot reload looks for the shader where it was embedded from.
+    #[test]
+    fn hot_reload_finds_the_shader_it_was_built_from() {
+        assert_eq!(std::fs::read_to_string(SHADER.path).unwrap(), SHADER.text);
+    }
+
+    /// A point on two tiles' shared edge lies at one place on the ripple plane whichever tile
+    /// draws it, as the shader works it out from each tile's axes and its tile-relative position,
+    /// so ripples run on across the seam. The plane here is laid out 20 km away.
+    #[test]
+    fn neighbouring_tiles_place_their_shared_edge_alike_on_the_ripple_plane() {
+        use vfs_world::tiles::TileKey;
+        let west = TileKey { z: 14, x: 4960, y: 6059 };
+        let east = TileKey { x: west.x + 1, ..west };
+        let (lat, lon) = crate::mesh::geo(west, glam::DVec2::new(4096.0, 1000.0), 4096);
+        let point = glam::DVec3::from(vfs_core::geodesy::to_ecef(lat, lon, 2.0));
+        let centre = crate::mesh::tile_centre(west);
+        let frame = RippleFrame::at(centre + glam::DVec3::new(12_000.0, -16_000.0, 0.0));
+        let place = |tile: TileKey| {
+            let centre = crate::mesh::tile_centre(tile);
+            let local = (point - centre).as_vec3();
+            frame.axes(centre).map(|a| glam::Vec3::from_slice(&a[..3]).dot(local) + a[3])
+        };
+        let (a, b) = (place(west), place(east));
+        assert!((a[0] - b[0]).abs() < 0.005 && (a[1] - b[1]).abs() < 0.005, "{a:?} against {b:?}");
     }
 }

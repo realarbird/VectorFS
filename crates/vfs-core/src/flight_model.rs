@@ -99,6 +99,7 @@ pub struct NoseSteeringDefinition {
     pub linkage_rate_rad_s: f64,
     pub caster_limit_rad: f64,
     pub trail_m: f64,
+    /// Total wheel and fork inertia about the steering axis, including wheel offset.
     pub inertia_kg_m2: f64,
     pub linkage_stiffness_nm_per_rad: f64,
     pub linkage_torque_limit_nm: f64,

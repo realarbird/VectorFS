@@ -1,17 +1,32 @@
 //! One cumulus layer (`shaders/clouds.wgsl`), marched at half resolution after the resolve and
-//! laid over it before the temporal pass, which averages out the march's per-frame dither.
+//! laid over it before the temporal pass, which averages out the march's per-frame dither. Before
+//! the resolve it draws its shadow map (`CloudShadowMap`), which the resolve reads to dim the sun.
 
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Vec3};
 
-use crate::atmosphere::{Atmosphere, bind_group, texture_entry, uniform_entry};
+use crate::atmosphere::{ATMOSPHERE, Atmosphere, texture_entry, uniform_entry};
 use crate::cloud_noise::{self, NOISE_SIZE};
-use crate::frame::{Targets, VIEW_WGSL};
+use crate::frame::{FOG_WGSL, Targets, VIEW_WGSL};
 use crate::gpu::Gpu;
+use crate::hot::{Hot, Reloads, Shader};
 use crate::renderer::HDR_FORMAT;
+use crate::timing::Timer;
 
-const ATMOSPHERE: &str = include_str!("shaders/atmosphere.wgsl");
-const CLOUDS: &str = include_str!("shaders/clouds.wgsl");
+const CLOUDS: Shader = crate::shader!("shaders/clouds.wgsl");
+/// The cloud shadow map's uniform, shared with the resolve.
+pub(crate) const CLOUD_SHADOW: Shader = crate::shader!("shaders/cloud_shadow.wgsl");
+/// The light under the layer and in the haze, shared with the resolve.
+pub(crate) const HAZE_LIGHT: Shader = crate::shader!("shaders/haze_light.wgsl");
+/// Texels across the cloud shadow map.
+const SHADOW_SIZE: u32 = 512;
+/// How far the map reaches from its centre under the eye to an edge, metres: 94 m texels, fine
+/// beside cumulus a few kilometres across. Ground whose sun ray meets the base farther off is lit.
+const SHADOW_REACH_M: f64 = 24_000.0;
+/// The map's texels lie on a plane fixed near the eye, so they stay put as it moves; the plane
+/// moves once the eye is this far from where it was fixed.
+const SHADOW_PLANE_REACH_M: f64 = 30_000.0;
+const SHADOW_MAP_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R16Float;
 /// Full-size pixels across one march pixel.
 const MARCH_SCALE: u32 = 2;
 const STEPS: f32 = 48.0;
@@ -63,8 +78,93 @@ struct Uniform {
     march: [f32; 4],
 }
 
+struct CloudPipelines {
+    march: wgpu::RenderPipeline,
+    composite: wgpu::RenderPipeline,
+    shadow: wgpu::RenderPipeline,
+}
+
+/// Matches `CloudShadow` in shaders/cloud_shadow.wgsl.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct ShadowUniform {
+    east: [f32; 4],
+    north: [f32; 4],
+    up: [f32; 4],
+    layer: [f32; 4],
+}
+
+/// The cloud layer's shadow: how much sunlight gets through the layer, on its base around the
+/// eye. The clouds draw it each frame before the resolve, which reads it; with no layer its
+/// uniform says so and the resolve leaves the sun alone.
+pub(crate) struct CloudShadowMap {
+    pub view: wgpu::TextureView,
+    pub sampler: wgpu::Sampler,
+    pub uniform: wgpu::Buffer,
+}
+
+impl CloudShadowMap {
+    pub fn new(gpu: &Gpu) -> Self {
+        let device = &gpu.device;
+        let view = device
+            .create_texture(&wgpu::TextureDescriptor {
+                label: Some("cloud shadow"),
+                size: wgpu::Extent3d { width: SHADOW_SIZE, height: SHADOW_SIZE, depth_or_array_layers: 1 },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: SHADOW_MAP_FORMAT,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            })
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("cloud shadow"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
+        let uniform = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("cloud shadow"),
+            size: size_of::<ShadowUniform>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            // New buffers start zeroed: no layer until a frame says otherwise.
+            mapped_at_creation: false,
+        });
+        Self { view, sampler, uniform }
+    }
+}
+
+/// The plane the shadow map's texels lie on: through `origin`, with its east and north.
+#[derive(Clone, Copy, Debug)]
+struct ShadowPlane {
+    origin: DVec3,
+    east: DVec3,
+    north: DVec3,
+}
+
+impl ShadowPlane {
+    fn at(origin: DVec3) -> Self {
+        let up = origin.normalize_or(DVec3::Z);
+        let east = DVec3::Z.cross(up).try_normalize().unwrap_or(DVec3::Y);
+        Self { origin, east, north: up.cross(east) }
+    }
+
+    /// The eye's place along the plane's east and north from the map's centre, which snaps to
+    /// whole texels: under half a texel each way.
+    fn eye_offset(&self, eye_ecef: DVec3) -> [f64; 2] {
+        let texel = 2.0 * SHADOW_REACH_M / f64::from(SHADOW_SIZE);
+        let along = |axis: DVec3| {
+            let x = (eye_ecef - self.origin).dot(axis);
+            x - (x / texel).round() * texel
+        };
+        [along(self.east), along(self.north)]
+    }
+}
+
 pub(crate) struct Clouds {
     pub layer: Option<CloudLayer>,
+    shadow_plane: Option<ShadowPlane>,
     /// How far the wind has carried the layer so far, metres in ECEF axes, wrapped at each
     /// noise scale.
     drift: [DVec3; 3],
@@ -77,14 +177,19 @@ pub(crate) struct Clouds {
     march: wgpu::TextureView,
     march_layout: wgpu::BindGroupLayout,
     march_group: wgpu::BindGroup,
-    march_pipeline: wgpu::RenderPipeline,
     composite_layout: wgpu::BindGroupLayout,
     composite_group: wgpu::BindGroup,
-    composite_pipeline: wgpu::RenderPipeline,
+    pipelines: Hot<CloudPipelines>,
 }
 
 impl Clouds {
-    pub fn new(gpu: &Gpu, targets: &Targets, view: &wgpu::Buffer, atmosphere: &Atmosphere) -> Self {
+    pub fn new(
+        gpu: &Gpu,
+        targets: &Targets,
+        view: &wgpu::Buffer,
+        atmosphere: &Atmosphere,
+        shadow: &CloudShadowMap,
+    ) -> Self {
         let device = &gpu.device;
         let fragment = wgpu::ShaderStages::FRAGMENT;
         let extent = wgpu::Extent3d {
@@ -179,6 +284,7 @@ impl Clouds {
                     },
                     count: None,
                 },
+                uniform_entry(10, fragment),
             ],
         });
         let composite_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -187,75 +293,104 @@ impl Clouds {
                 uniform_entry(0, fragment),
                 uniform_entry(1, fragment),
                 depth_entry(4),
+                texture_entry(5, fragment),
+                sampler_entry(6),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 7,
+                    visibility: fragment,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: true },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
                 texture_entry(8, fragment),
                 sampler_entry(9),
+                uniform_entry(10, fragment),
+                texture_entry(11, fragment),
+                sampler_entry(12),
             ],
         });
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("clouds"),
-            source: wgpu::ShaderSource::Wgsl([ATMOSPHERE, VIEW_WGSL, CLOUDS].concat().into()),
-        });
-        let pipeline = |label, layout: &wgpu::BindGroupLayout, entry, blend| {
-            let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some(label),
-                bind_group_layouts: &[Some(layout)],
-                immediate_size: 0,
+        let layouts = (march_layout.clone(), composite_layout.clone());
+        let sources = vec![
+            ATMOSPHERE.into(),
+            VIEW_WGSL.into(),
+            FOG_WGSL.into(),
+            CLOUD_SHADOW.into(),
+            HAZE_LIGHT.into(),
+            CLOUDS.into(),
+        ];
+        let pipelines = Hot::new(gpu, "clouds", sources, move |gpu, source| {
+            let device = &gpu.device;
+            let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("clouds"),
+                source: wgpu::ShaderSource::Wgsl(source.into()),
             });
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(label),
-                layout: Some(&layout),
-                vertex: wgpu::VertexState {
-                    module: &module,
-                    entry_point: Some("vs_main"),
-                    compilation_options: Default::default(),
-                    buffers: &[],
+            let pipeline = |label, layout: &wgpu::BindGroupLayout, entry, format, blend| {
+                let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some(label),
+                    bind_group_layouts: &[Some(layout)],
+                    immediate_size: 0,
+                });
+                device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some(label),
+                    layout: Some(&layout),
+                    vertex: wgpu::VertexState {
+                        module: &module,
+                        entry_point: Some("vs_main"),
+                        compilation_options: Default::default(),
+                        buffers: &[],
+                    },
+                    fragment: Some(wgpu::FragmentState {
+                        module: &module,
+                        entry_point: Some(entry),
+                        compilation_options: Default::default(),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format,
+                            blend,
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                    }),
+                    primitive: wgpu::PrimitiveState::default(),
+                    depth_stencil: None,
+                    multisample: wgpu::MultisampleState::default(),
+                    multiview_mask: None,
+                    cache: None,
+                })
+            };
+            // Premultiplied: the cloud's light plus what shows through it.
+            let over = wgpu::BlendState {
+                color: wgpu::BlendComponent {
+                    src_factor: wgpu::BlendFactor::One,
+                    dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+                    operation: wgpu::BlendOperation::Add,
                 },
-                fragment: Some(wgpu::FragmentState {
-                    module: &module,
-                    entry_point: Some(entry),
-                    compilation_options: Default::default(),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: HDR_FORMAT,
-                        blend,
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                }),
-                primitive: wgpu::PrimitiveState::default(),
-                depth_stencil: None,
-                multisample: wgpu::MultisampleState::default(),
-                multiview_mask: None,
-                cache: None,
-            })
-        };
-        // Premultiplied: the cloud's light plus what shows through it.
-        let over = wgpu::BlendState {
-            color: wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::One,
-                dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-                operation: wgpu::BlendOperation::Add,
-            },
-            alpha: wgpu::BlendComponent::OVER,
-        };
-        let march_pipeline = pipeline("cloud march", &march_layout, "fs_march", None);
-        let composite_pipeline = pipeline("cloud composite", &composite_layout, "fs_composite", Some(over));
+                alpha: wgpu::BlendComponent::OVER,
+            };
+            CloudPipelines {
+                march: pipeline("cloud march", &layouts.0, "fs_march", HDR_FORMAT, None),
+                composite: pipeline("cloud composite", &layouts.1, "fs_composite", HDR_FORMAT, Some(over)),
+                shadow: pipeline("cloud shadow", &layouts.0, "fs_shadow", SHADOW_MAP_FORMAT, None),
+            }
+        });
         let march = march_target(gpu, targets);
-        let march_group = bind_group(
+        let march_group = march_group(
             gpu,
             &march_layout,
-            &march_resources(
-                view,
-                &uniform,
-                &noise_view,
-                &noise_sampler,
-                targets,
-                atmosphere,
-                &clamp_sampler,
-            ),
+            march_resources(view, &uniform, &noise_view, &noise_sampler, targets, atmosphere, &clamp_sampler),
+            shadow,
         );
-        let composite_group =
-            composite(gpu, &composite_layout, view, &uniform, targets, &march, &clamp_sampler);
+        let composite_group = composite(
+            gpu,
+            &composite_layout,
+            CompositeResources { view, uniform: &uniform, targets, march: &march, clamp: &clamp_sampler },
+            atmosphere,
+            shadow,
+        );
         Self {
             layer: None,
+            shadow_plane: None,
             drift: [DVec3::ZERO; 3],
             frame: 0,
             uniform,
@@ -266,19 +401,29 @@ impl Clouds {
             march,
             march_layout,
             march_group,
-            march_pipeline,
             composite_layout,
             composite_group,
-            composite_pipeline,
+            pipelines,
         }
     }
 
-    pub fn resize(&mut self, gpu: &Gpu, targets: &Targets, view: &wgpu::Buffer, atmosphere: &Atmosphere) {
+    pub fn reload(&mut self, gpu: &Gpu, reloads: &mut Reloads) {
+        self.pipelines.refresh(gpu, reloads);
+    }
+
+    pub fn resize(
+        &mut self,
+        gpu: &Gpu,
+        targets: &Targets,
+        view: &wgpu::Buffer,
+        atmosphere: &Atmosphere,
+        shadow: &CloudShadowMap,
+    ) {
         self.march = march_target(gpu, targets);
-        self.march_group = bind_group(
+        self.march_group = march_group(
             gpu,
             &self.march_layout,
-            &march_resources(
+            march_resources(
                 view,
                 &self.uniform,
                 &self.noise_view,
@@ -287,32 +432,53 @@ impl Clouds {
                 atmosphere,
                 &self.clamp_sampler,
             ),
+            shadow,
         );
         self.composite_group = composite(
             gpu,
             &self.composite_layout,
-            view,
-            &self.uniform,
-            targets,
-            &self.march,
-            &self.clamp_sampler,
+            CompositeResources {
+                view,
+                uniform: &self.uniform,
+                targets,
+                march: &self.march,
+                clamp: &self.clamp_sampler,
+            },
+            atmosphere,
+            shadow,
         );
     }
 
-    /// Marches the layer and lays it over `targets.hdr`. `eye_ecef` is the eye, `up` its up in
-    /// ECEF axes and `height` its height above the ellipsoid, metres.
-    #[allow(clippy::too_many_arguments)]
-    pub fn run(
+    /// Carries the layer on by the wind and writes this frame's uniforms, the shadow map's
+    /// included: zero reach with no layer, so the resolve leaves the sun alone. `eye_ecef` is the
+    /// eye, `up` its up in ECEF axes and `height` its height above the ellipsoid, metres. Comes
+    /// before [`Clouds::shadow`] and [`Clouds::run`].
+    pub fn prepare(
         &mut self,
         gpu: &Gpu,
-        encoder: &mut wgpu::CommandEncoder,
-        targets: &Targets,
+        shadow: &CloudShadowMap,
         eye_ecef: DVec3,
         up: Vec3,
         height: f64,
         dt: f32,
     ) {
-        let Some(layer) = self.layer else { return };
+        let Some(layer) = self.layer else {
+            gpu.queue.write_buffer(&shadow.uniform, 0, bytemuck::bytes_of(&ShadowUniform::zeroed()));
+            return;
+        };
+        if self.shadow_plane.is_none_or(|p| p.origin.distance(eye_ecef) > SHADOW_PLANE_REACH_M) {
+            self.shadow_plane = Some(ShadowPlane::at(eye_ecef));
+        }
+        let plane = self.shadow_plane.unwrap_or_else(|| ShadowPlane::at(eye_ecef));
+        let [east, north] = plane.eye_offset(eye_ecef);
+        let top = layer.top_m.max(layer.base_m + 1.0);
+        let frame = ShadowUniform {
+            east: plane.east.as_vec3().extend(east as f32).to_array(),
+            north: plane.north.as_vec3().extend(north as f32).to_array(),
+            up: up.extend(height as f32).to_array(),
+            layer: [layer.base_m, top, SHADOW_REACH_M as f32, layer.coverage.clamp(0.0, 1.0)],
+        };
+        gpu.queue.write_buffer(&shadow.uniform, 0, bytemuck::bytes_of(&frame));
         advance(&mut self.drift, layer.wind_ecef, dt);
         let [shape, detail, cover] = noise_offsets(eye_ecef, &self.drift);
         let uniform = Uniform {
@@ -330,6 +496,38 @@ impl Clouds {
         };
         self.frame = (self.frame + 1) % 1024;
         gpu.queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&uniform));
+    }
+
+    /// Draws the shadow map the resolve reads, when there is a layer.
+    pub fn shadow(&self, encoder: &mut wgpu::CommandEncoder, shadow: &CloudShadowMap, timer: &mut Timer) {
+        if self.layer.is_none() {
+            return;
+        }
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("cloud shadow"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &shadow.view,
+                resolve_target: None,
+                depth_slice: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::WHITE),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            timestamp_writes: timer.render("cloud shadow"),
+            ..Default::default()
+        });
+        pass.set_pipeline(&self.pipelines.shadow);
+        pass.set_bind_group(0, &self.march_group, &[]);
+        pass.draw(0..3, 0..1);
+    }
+
+    /// Marches the layer and lays it over `targets.hdr`, from the uniforms [`Clouds::prepare`]
+    /// wrote.
+    pub fn run(&mut self, encoder: &mut wgpu::CommandEncoder, targets: &Targets, timer: &mut Timer) {
+        if self.layer.is_none() {
+            return;
+        }
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("cloud march"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -341,9 +539,10 @@ impl Clouds {
                     store: wgpu::StoreOp::Store,
                 },
             })],
+            timestamp_writes: timer.render("clouds"),
             ..Default::default()
         });
-        pass.set_pipeline(&self.march_pipeline);
+        pass.set_pipeline(&self.pipelines.march);
         pass.set_bind_group(0, &self.march_group, &[]);
         pass.draw(0..3, 0..1);
         drop(pass);
@@ -355,9 +554,10 @@ impl Clouds {
                 depth_slice: None,
                 ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store },
             })],
+            timestamp_writes: timer.render("clouds"),
             ..Default::default()
         });
-        pass.set_pipeline(&self.composite_pipeline);
+        pass.set_pipeline(&self.pipelines.composite);
         pass.set_bind_group(0, &self.composite_group, &[]);
         pass.draw(0..3, 0..1);
     }
@@ -403,24 +603,60 @@ fn march_resources<'a>(
     ]
 }
 
+/// The march group: `resources` at bindings 0 to 7 and the shadow map's uniform at 10.
+fn march_group(
+    gpu: &Gpu,
+    layout: &wgpu::BindGroupLayout,
+    resources: [wgpu::BindingResource<'_>; 8],
+    shadow: &CloudShadowMap,
+) -> wgpu::BindGroup {
+    let mut entries: Vec<wgpu::BindGroupEntry> = resources
+        .into_iter()
+        .enumerate()
+        .map(|(binding, resource)| wgpu::BindGroupEntry { binding: binding as u32, resource })
+        .collect();
+    entries.push(wgpu::BindGroupEntry { binding: 10, resource: shadow.uniform.as_entire_binding() });
+    gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("cloud march"),
+        layout,
+        entries: &entries,
+    })
+}
+
+/// What the composite reads of the clouds' own.
+struct CompositeResources<'a> {
+    view: &'a wgpu::Buffer,
+    uniform: &'a wgpu::Buffer,
+    targets: &'a Targets,
+    march: &'a wgpu::TextureView,
+    clamp: &'a wgpu::Sampler,
+}
+
+/// The composite group: the march's result over the frame, and what the haze's light needs of
+/// the atmosphere and the cloud shadow map.
 fn composite(
     gpu: &Gpu,
     layout: &wgpu::BindGroupLayout,
-    view: &wgpu::Buffer,
-    uniform: &wgpu::Buffer,
-    targets: &Targets,
-    march: &wgpu::TextureView,
-    clamp: &wgpu::Sampler,
+    own: CompositeResources<'_>,
+    atmosphere: &Atmosphere,
+    shadow: &CloudShadowMap,
 ) -> wgpu::BindGroup {
+    let view = |view| wgpu::BindingResource::TextureView(view);
     gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("cloud composite"),
         layout,
         entries: &[
-            wgpu::BindGroupEntry { binding: 0, resource: view.as_entire_binding() },
-            wgpu::BindGroupEntry { binding: 1, resource: uniform.as_entire_binding() },
-            wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::TextureView(&targets.depth) },
-            wgpu::BindGroupEntry { binding: 8, resource: wgpu::BindingResource::TextureView(march) },
-            wgpu::BindGroupEntry { binding: 9, resource: wgpu::BindingResource::Sampler(clamp) },
+            wgpu::BindGroupEntry { binding: 0, resource: own.view.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 1, resource: own.uniform.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 4, resource: view(&own.targets.depth) },
+            wgpu::BindGroupEntry { binding: 5, resource: view(&atmosphere.transmittance) },
+            wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::Sampler(own.clamp) },
+            wgpu::BindGroupEntry { binding: 7, resource: atmosphere.irradiance.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 8, resource: view(own.march) },
+            wgpu::BindGroupEntry { binding: 9, resource: wgpu::BindingResource::Sampler(own.clamp) },
+            wgpu::BindGroupEntry { binding: 10, resource: shadow.uniform.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 11, resource: view(&shadow.view) },
+            wgpu::BindGroupEntry { binding: 12, resource: wgpu::BindingResource::Sampler(&shadow.sampler) },
         ],
     })
 }

@@ -1,0 +1,44 @@
+   Compiling vfs-sim v0.2.0 (/workspace/VectorFS/crates/vfs-sim)
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.51s
+     Running unittests src/lib.rs (.cache/runtime/target/codex/debug/deps/vfs_sim-d913ad5251178304)
+
+running 28 tests
+test ground::assembly::tests::a_trailing_caster_has_the_aligning_reaction_and_scaled_stop ... ok
+test ground::assembly::tests::absent_surface_needs_no_tangent_frame_and_cannot_supply_a_tyre_impulse ... ok
+test ground::assembly::tests::airborne_braking_and_caster_stops_keep_the_opposite_body_reaction ... ok
+test ground::assembly::tests::assembled_three_wheel_solve_preserves_full_energy_accounting ... ok
+test ground::assembly::tests::caster_binding_and_rows_follow_the_supplied_wheel_order ... ok
+test ground::assembly::tests::every_row_matches_finite_motion_of_the_marked_tread_point ... ok
+test ground::assembly::tests::forward_rolling_and_brake_signs_match_contact_speed_units ... ok
+test ground::assembly::tests::jacobian_transpose_is_virtual_work_and_the_physical_contact_wrench ... ok
+test ground::assembly::tests::malformed_geometry_and_uninstalled_coordinates_fail_closed ... ok
+test ground::assembly::tests::tilted_tread_uses_one_circular_geometry_and_tangent_frame ... ok
+test ground::mass::tests::impulse_work_equals_the_full_body_plus_rotor_kinetic_energy_change ... ok
+test ground::mass::tests::internal_wheel_and_caster_impulses_preserve_total_body_angular_momentum ... ok
+test ground::mass::tests::invalid_mass_axes_and_uninstalled_caster_coordinates_are_rejected ... ok
+test ground::mass::tests::the_contact_operator_is_exactly_symmetric_and_keeps_rotor_body_coupling ... ok
+test ground::mass::tests::the_schur_inverse_reconstructs_every_generalized_impulse ... ok
+test ground::material::tests::cross_material_overrides_do_not_inherit_or_scale_the_other_surfaces_friction ... ok
+test ground::material::tests::explicit_concrete_and_dirt_carry_their_own_identity_and_override_once ... ok
+test ground::material::tests::explicit_materials_inherit_friction_only_from_the_same_canonical_class ... ok
+test ground::material::tests::inference_keeps_the_canonical_coefficient_instead_of_multiplying_it_twice ... ok
+test ground::material::tests::missing_identities_and_ambiguous_profiles_fail_closed ... ok
+test ground::solver::tests::a_caster_stop_only_opposes_outward_motion_and_accounts_for_its_work ... ok
+test ground::solver::tests::an_unconverged_system_returns_a_failed_solve_after_the_frozen_budget ... ok
+test ground::solver::tests::contacts_share_body_momentum_without_adding_wheel_or_brake_capacity ... ok
+test ground::solver::tests::malformed_systems_fail_closed ... ok
+test ground::solver::tests::released_brakes_and_airborne_tyres_supply_no_uncommanded_impulse ... ok
+test ground::solver::tests::saturation_allows_sliding_but_never_exceeds_the_shared_friction_circle ... ok
+test ground::solver::tests::the_coupled_brake_block_holds_the_feasible_full_power_example ... ok
+test ground::solver::tests::the_active_set_minimum_beats_an_independent_dense_feasible_grid ... ok
+
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/flight_model_contract.rs (.cache/runtime/target/codex/debug/deps/flight_model_contract-e3296a2d895ad69b)
+
+running 2 tests
+test definitions_and_state_cannot_run_on_legacy_equations ... ok
+test existing_recording_versions_refuse_new_flight_model_memory ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

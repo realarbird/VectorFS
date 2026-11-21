@@ -5,7 +5,9 @@ mod pass;
 mod residency;
 mod worker;
 pub use indices::BuildingIndices;
-pub use mesh::{BuildingMesh, BuildingPart, BuildingVertex, MeshStats, SurfaceStamp, build_buildings};
+pub use mesh::{
+    BUILDING, BuildingMesh, BuildingPart, BuildingVertex, MeshStats, SurfaceStamp, WATER, build_buildings,
+};
 pub use pass::Buildings;
 pub use worker::{SceneryLink, SceneryStatus};
 

@@ -1,0 +1,277 @@
+   Compiling vfs-render v0.2.0 (/workspace/VectorFS-review/crates/vfs-render)
+    Finished `test` profile [optimized + debuginfo] target(s) in 1.30s
+     Running unittests src/lib.rs (/workspace/VectorFS/.cache/runtime/target/codex-review/debug/deps/vfs_airport-891dfc9a1172beb8)
+
+running 5 tests
+test geometry::tests::a_runway_listed_from_both_ends_is_built_once ... ok
+test geometry::tests::designators_match_with_or_without_a_leading_zero_and_distinct_runways_stay_apart ... ok
+test geometry::tests::every_runway_is_paved_painted_and_lit_and_the_approach_end_has_its_aids ... ok
+test geometry::tests::reciprocals_swap_the_heading_and_the_side ... ok
+test geometry::tests::the_papi_shows_two_white_two_red_on_the_glide_path ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running unittests src/lib.rs (/workspace/VectorFS/.cache/runtime/target/codex-review/debug/deps/vfs_model-f0d2f6d7038205b5)
+
+running 30 tests
+test interaction::tests::a_posed_part_moves_and_is_picked_where_it_moved_to ... ok
+test interaction::tests::a_ray_between_behind_or_through_something_else_picks_nothing ... ok
+test interaction::tests::a_ray_picks_the_nearer_of_two_controls_and_resolves_a_mesh_to_its_control ... ok
+test interaction::tests::flight_controls_pose_their_parts_across_their_travel ... ok
+test interaction::tests::from_the_pilots_eye_rays_at_controls_pick_controls ... cockpit picking: 97 controls aimed at, 72 picked themselves, 25 another control
+ok
+test interaction::tests::knobs_turn_to_their_named_detents_and_switches_across_their_travel ... ok
+test interaction::tests::the_pilots_and_copilots_yokes_turn_alike_in_the_built_cockpit ... ok
+test interaction::tests::the_trainer180_map_parses_and_every_control_is_in_the_built_cockpit ... ok
+test pass::emission_tests::faces_are_found_like_panel_rects_and_converted_to_frame_units ... ok
+test pass::emission_tests::the_longest_lamp_prefix_wins_and_unnamed_lamps_take_the_rest ... ok
+test tests::a_fully_blurred_propeller_still_shows_its_opaque_spinner ... Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+stopped [246, 88, 86], spinning [246, 88, 86], no spinner [145, 141, 138]
+ok
+test tests::a_minified_panel_never_samples_its_neighbour_at_any_mip_level ... Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Skipping panel mip edge capture on software adapter (llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu))
+ok
+test tests::ambient_occlusion_darkens_a_crease_and_leaves_open_ground_alone ... Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+open ground: 84.26 with occlusion, 84.33 without
+foot at row 115; crease 65.41 with occlusion, 78.01 without
+ok
+test tests::applies_khr_texture_transform_to_primitive_uvs ... ok
+test tests::captures_trainer180_on_reference_ground_at_kjac ... Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Skipping trainer180 KJAC GPU capture on software adapter (llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu)): CPU GLB and joint checks passed
+ok
+test tests::cockpit_glb_instrument_faces_map_to_live_panel_rects_and_omit_baked_atlas ... ok
+test tests::glass_blends_farthest_first_whatever_the_asset_order ... ok
+test tests::joint_names_and_model_to_body_transform_are_consistent ... ok
+test tests::live_panel_atlas_binding_and_backlight_render_each_face_strictly_within_its_rect ... Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Skipping live panel atlas GPU capture test on software adapter (llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu))
+ok
+test tests::loads_trainer180_glb_and_drives_all_16_joints ... ok
+test tests::model_controller_rejects_invalid_and_oversized_files_and_reports_missing_joints ... ok
+test tests::overlapping_glass_looks_the_same_in_either_asset_order ... Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+near first [173, 174, 172], far first [173, 174, 172], no glass [207, 204, 202]
+ok
+test tests::runtime_aircraft_model_swap_preserves_pose_joints_and_recovers_from_failures ... Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Skipping runtime aircraft model GPU swap test on software adapter ("llvmpipe (LLVM 19.1.7, 256 bits)")
+ok
+test tests::temporal_antialiasing_smooths_a_slanted_silhouette ... Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Skipping temporal capture on software adapter (llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu))
+ok
+test tests::temporal_history_follows_a_moving_camera_without_ghosting ... Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Skipping temporal motion capture on software adapter (llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu))
+ok
+test tests::the_aircraft_shadows_the_ground_beneath_it_only_when_a_shadow_focus_is_set ... Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Skipping shadow capture on software adapter (llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu))
+ok
+test tests::the_blurred_disc_replaces_the_blades_but_keeps_the_spinner ... ok
+test tests::the_propeller_disc_spans_its_blades_around_the_spin_axis ... ok
+test tests::visibility_hides_named_parts_with_everything_under_them_and_glass ... ok
+test tests::worker_retirement_window_does_not_strand_concurrent_load ... ok
+
+test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 28.15s
+
+     Running unittests src/lib.rs (/workspace/VectorFS/.cache/runtime/target/codex-review/debug/deps/vfs_render-489850c35c526726)
+
+running 11 tests
+test cloud_noise::tests::the_noise_is_repeatable_and_spans_its_range ... ok
+test cloud_noise::tests::the_noise_tiles_seamlessly ... ok
+test clouds::tests::offsets_stay_precise_far_from_the_ecef_origin ... ok
+test clouds::tests::the_layer_stays_put_as_the_eye_flies ... ok
+test clouds::tests::the_wind_carries_cloud_downwind ... ok
+test shadow::tests::a_cascade_moves_in_whole_texels_as_the_eye_flies ... ok
+test shadow::tests::every_cascade_holds_its_slice_and_the_casters_sunward_of_it ... ok
+test shadow::tests::the_cascade_picked_by_view_depth_always_holds_the_receiver ... 1400 receivers held; radial selection would have missed 1
+ok
+test shadow::tests::the_focus_lands_mid_map_and_points_along_the_sun_ray_share_a_texel ... ok
+test shadow::tests::the_map_moves_in_whole_texels ... ok
+test taa::tests::the_jitter_covers_the_pixel_evenly_and_repeats_every_eight_frames ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.35s
+
+     Running tests/clouds.rs (/workspace/VectorFS/.cache/runtime/target/codex-review/debug/deps/clouds-7cc2275d5da19d0c)
+
+running 2 tests
+test a_cloud_layer_shows_above_and_a_clear_sky_stays_clear ... Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Skipping cloud test on software adapter (llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu))
+ok
+test moving_the_eye_matches_the_wind_carrying_the_layer_the_other_way ... Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+camera 28.216, wind 28.214, mismatch 0.098, wrong way 32.345
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.14s
+
+     Running tests/codex_ao_open.rs (/workspace/VectorFS/.cache/runtime/target/codex-review/debug/deps/codex_ao_open-39575f580d8d2eec)
+
+running 1 test
+test unoccluded_ground_keeps_its_light_at_grazing_views ... Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+independent AO adapter: llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu)
+independent AO open altitude=1 angle=5: on=84.1382 off=84.5696 loss=0.510%
+independent AO open altitude=1 angle=15: on=84.0233 off=84.2970 loss=0.325%
+independent AO open altitude=1 angle=30: on=84.1293 off=84.2970 loss=0.199%
+independent AO open altitude=1 angle=60: on=84.2586 off=84.2970 loss=0.046%
+independent AO open altitude=1 angle=85: on=84.2970 off=84.2970 loss=0.000%
+independent AO open altitude=10 angle=5: on=84.5280 off=84.9552 loss=0.503%
+independent AO open altitude=10 angle=15: on=84.1216 off=84.4040 loss=0.335%
+independent AO open altitude=10 angle=30: on=84.1596 off=84.3364 loss=0.210%
+independent AO open altitude=10 angle=60: on=84.2585 off=84.2995 loss=0.049%
+independent AO open altitude=10 angle=85: on=84.2966 off=84.2966 loss=0.000%
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.83s
+
+     Running tests/temporal.rs (/workspace/VectorFS/.cache/runtime/target/codex-review/debug/deps/temporal-409b3b48be3b9f5b)
+
+running 1 test
+test temporal_antialiasing_settles_on_a_still_view ... Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Skipping temporal test on software adapter (llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu))
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.08s
+
+     Running unittests src/lib.rs (/workspace/VectorFS/.cache/runtime/target/codex-review/debug/deps/vfs_scenery-344e605e6e11a170)
+
+running 19 tests
+test tests::a_fine_neighbour_does_not_mask_changes_to_its_bilinear_coarse_raster ... ok
+test tests::adding_demand_does_not_strand_an_unchanged_queued_result ... ok
+test tests::attribute_heights_defaults_hide_and_colour_are_bounded ... ok
+test tests::buffered_meshes_clip_to_their_tile_without_clamping_footprint_topology ... ok
+test tests::compact_indices_preserve_order_choose_width_and_pad_uploads ... ok
+test tests::coplanar_boundary_walls_have_one_owner_across_buffered_tiles ... ok
+test tests::courtyard_roofs_and_floors_leave_holes_open ... ok
+test tests::dependency_keys_wrap_x_and_omit_polar_y_rows ... ok
+test tests::footprint_vertices_removed_for_triangulation_still_anchor_the_base ... ok
+test tests::hardware_gbuffer_pass_uploads_worker_mesh_and_draws_it ... Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Skipping scenery GPU capture on software adapter: llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu)
+ok
+test tests::hardware_gbuffer_residency_evicts_farthest_and_rebuilds_after_focus_moves ... Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+ok
+test tests::invalid_topology_and_size_limits_skip_only_the_bad_polygon ... ok
+test tests::kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement ... KBOS scenery: stats=MeshStats { buildings: 2, polygons: 188, hidden: 0, invalid: 0, limited: 0, missing_surface: 0 }, parts=188, triangles=2914, vertices=5417, bytes=206259, gpu_bytes=125824, wall/roof/floor=(2171, 743, 0), time=12.697613ms
+ok
+test tests::missing_elevation_is_deferred_and_actual_raster_changes_invalidate ... ok
+test tests::nearest_admission_is_atomic_and_cannot_evict_a_nearer_tile ... ok
+test tests::simple_extrusion_has_closed_walls_outward_normals_and_lowest_foundation ... ok
+test tests::worker_builds_nearest_the_explicit_focus_before_key_order ... ok
+test tests::worker_coalesces_demand_and_rebuilds_when_elevation_refines ... ok
+test tests::worker_rejects_mixed_generations_and_shuts_down_with_a_full_result_queue ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.31s
+
+     Running unittests src/lib.rs (/workspace/VectorFS/.cache/runtime/target/codex-review/debug/deps/vfs_terrain-b4e4b008964eca0d)
+
+running 7 tests
+test mesh::tests::any_neighbour_gaining_elevation_outdates_the_mesh ... ok
+test mesh::tests::grid_corners_are_the_tile_corners ... ok
+test mesh::tests::mesh_spans_its_tile_with_skirts_below_the_edges ... ok
+test mesh::tests::neighbouring_nodes_agree_on_their_shared_edge_normals ... ok
+test mesh::tests::the_grid_comes_first_and_the_skirts_after_it ... ok
+test tests::only_current_meshes_on_real_elevation_cull_on_their_own_heights ... ok
+test tests::unseen_sunward_ground_casts_into_the_cascades ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+   Doc-tests vfs_airport
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests vfs_model
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests vfs_render
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests vfs_scenery
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests vfs_terrain
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

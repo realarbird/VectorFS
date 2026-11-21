@@ -39,8 +39,7 @@ fn shot(capture: &mut Capture, layer: Option<CloudLayer>) -> Vec<u8> {
 
 #[test]
 fn a_cloud_layer_shows_above_and_a_clear_sky_stays_clear() {
-    let Ok(mut capture) = Capture::new(WIDTH, HEIGHT) else {
-        eprintln!("Skipping cloud test: no GPU adapter");
+    let Some(mut capture) = Capture::for_test(WIDTH, HEIGHT) else {
         return;
     };
     if capture.gpu().is_software_adapter() {
@@ -84,7 +83,7 @@ fn a_cloud_layer_shows_above_and_a_clear_sky_stays_clear() {
 
 /// One frame of a fresh renderer after `frames` steps of `dt`, so the wind's drift is exact.
 fn anchored_shot(eye_offset: DVec3, wind: glam::Vec3, frames: u32, dt: f32) -> Option<Vec<u8>> {
-    let mut capture = Capture::new(WIDTH, HEIGHT).ok()?;
+    let mut capture = Capture::for_test(WIDTH, HEIGHT)?;
     let (lat, lon) = (43.6 * DEG, -110.7 * DEG);
     let eye = DVec3::from(to_ecef(lat, lon, 2_000.0)) + eye_offset;
     let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
@@ -149,4 +148,179 @@ fn moving_the_eye_matches_the_wind_carrying_the_layer_the_other_way() {
     assert!(wind_change > 4.0, "the wind barely moved the clouds: {wind_change}");
     assert!(mismatch < camera_change * 0.1, "the eye and the wind disagree: {mismatch} vs {camera_change}");
     assert!(wrong_way > camera_change * 0.5, "the wind carried the layer upwind: {wrong_way}");
+}
+
+/// Clouds shade the ground below them. From 1 000 m, under a layer from 2 900 to 4 400 m, looking
+/// down so that no ray reaches the layer itself, the only change clouds can make is the shadow
+/// they cast: overcast, the ground is lit only by the light the layer scatters down, grey rather
+/// than the clear sky's blue; broken, it is patched with shadow; a clear sky leaves it as it was.
+#[test]
+fn clouds_shade_the_ground_below_them() {
+    let Some(mut capture) = Capture::for_test(WIDTH, HEIGHT) else {
+        return;
+    };
+    capture.add_reference_ground();
+    let (lat, lon) = (43.6 * DEG, -110.7 * DEG);
+    let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+    let up = -down;
+    let inputs = FrameInputs {
+        eye_ecef: DVec3::from(to_ecef(lat, lon, 1_000.0)),
+        // Looking north and 40 degrees down: the top of the frame is still below the horizon.
+        forward: (north * 0.766 + down * 0.643).normalize().as_vec3(),
+        up: (up * 0.766 + north * 0.643).normalize().as_vec3(),
+        fov_y: 60.0f32.to_radians(),
+        sun: (up * 0.8 + east * 0.6).normalize().as_vec3(),
+        exposure: Exposure::Manual(10.0),
+        dt: 1.0 / 60.0,
+    };
+    let layer = |coverage| CloudLayer {
+        base_m: 2_900.0,
+        top_m: 4_400.0,
+        ground_m: 0.0,
+        coverage,
+        visibility_m: 50_000.0,
+        wind_ecef: glam::Vec3::ZERO,
+    };
+    let mut shot = |layer: Option<CloudLayer>, name: &str| {
+        capture.renderer_mut().set_clouds(layer);
+        let _ = capture.frame(&inputs).expect("warm-up");
+        let pixels = capture.frame(&inputs).expect("frame");
+        if let Ok(dir) = std::env::var("VFS_CLOUD_SHOTS") {
+            let file = std::fs::File::create(std::path::Path::new(&dir).join(name)).expect("png");
+            let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), WIDTH, HEIGHT);
+            encoder.set_color(png::ColorType::Rgba);
+            encoder.write_header().and_then(|mut w| w.write_image_data(&pixels)).expect("write png");
+        }
+        pixels
+    };
+    let clear = shot(None, "shade-clear.png");
+    let overcast = shot(Some(layer(1.0)), "shade-overcast.png");
+    let broken = shot(Some(layer(0.45)), "shade-broken.png");
+    let clear_again = shot(None, "shade-clear-again.png");
+    assert!(clear == clear_again, "a clear sky after clouds is not the clear sky");
+    // Each pixel's brightness under cloud against under a clear sky.
+    let ratios = |cloudy: &[u8]| -> Vec<f64> {
+        cloudy
+            .chunks(4)
+            .zip(clear.chunks(4))
+            .map(|(a, b)| {
+                let luma = |p: &[u8]| p[..3].iter().map(|&c| f64::from(c)).sum::<f64>();
+                luma(a) / luma(b).max(1.0)
+            })
+            .collect()
+    };
+    let below = |r: &[f64], under: f64| r.iter().filter(|&&r| r < under).count() as f64 / r.len() as f64;
+    let mean = |r: &[f64]| r.iter().sum::<f64>() / r.len() as f64;
+    let (overcast_ratios, broken_ratios) = (ratios(&overcast), ratios(&broken));
+    let (dimmer, dim) = (below(&overcast_ratios, 0.9), mean(&overcast_ratios));
+    let patched = below(&broken_ratios, 0.7);
+    eprintln!("overcast: {dimmer:.3} dimmer, {dim:.2} of clear; broken shades {patched:.3}");
+    assert!(dimmer > 0.95 && dim < 0.75, "overcast dims {dimmer:.3} of the ground, to {dim:.2} of clear");
+    assert!(patched > 0.1 && patched < 0.9, "broken cloud shades {patched:.3} of the ground");
+    // Overcast light is the sun's, diffused through the layer: grey, not the clear sky's blue.
+    let tint = |pixels: &[u8]| {
+        let sum = |c: usize| pixels.chunks(4).map(|p| f64::from(p[c])).sum::<f64>();
+        sum(2) / sum(0).max(1.0)
+    };
+    let (grey, sunny) = (tint(&overcast), tint(&clear));
+    eprintln!("blue over red: overcast {grey:.2}, clear {sunny:.2}");
+    assert!(grey < 1.5 * sunny, "overcast ground is blue: {grey:.2} blue to red against {sunny:.2} in sun");
+}
+
+/// A cloud layer dims the haze beneath it: the air under an overcast is lit only by what comes
+/// through the cloud. From 1 000 m looking at ground 5 to 30 km off, under a layer no ray reaches,
+/// the distant ground's brightness, mostly the haze in front of it, drops under overcast.
+#[test]
+fn a_cloud_layer_dims_the_haze_beneath_it() {
+    let Some(mut capture) = Capture::for_test(WIDTH, HEIGHT) else {
+        return;
+    };
+    capture.add_reference_ground();
+    let (lat, lon) = (43.6 * DEG, -110.7 * DEG);
+    let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+    let up = -down;
+    let pitch = 12.0f64.to_radians();
+    let inputs = FrameInputs {
+        eye_ecef: DVec3::from(to_ecef(lat, lon, 1_000.0)),
+        // Looking north and 12 degrees down with a 20 degree view: the top edge is 2 degrees
+        // below the horizon, so every pixel is distant ground and its haze.
+        forward: (north * pitch.cos() + down * pitch.sin()).as_vec3(),
+        up: (up * pitch.cos() + north * pitch.sin()).as_vec3(),
+        fov_y: 20.0f32.to_radians(),
+        sun: (up * 0.8 + east * 0.6).normalize().as_vec3(),
+        exposure: Exposure::Manual(10.0),
+        dt: 1.0 / 60.0,
+    };
+    let mut shot = |layer: Option<CloudLayer>| {
+        capture.renderer_mut().set_clouds(layer);
+        let _ = capture.frame(&inputs).expect("warm-up");
+        capture.frame(&inputs).expect("frame")
+    };
+    let clear = shot(None);
+    let overcast = shot(Some(CloudLayer {
+        base_m: 2_900.0,
+        top_m: 4_400.0,
+        ground_m: 0.0,
+        coverage: 1.0,
+        visibility_m: 50_000.0,
+        wind_ecef: glam::Vec3::ZERO,
+    }));
+    let mean = |pixels: &[u8]| {
+        pixels.chunks(4).map(|p| p[..3].iter().map(|&c| f64::from(c)).sum::<f64>()).sum::<f64>()
+    };
+    let dimmed = mean(&overcast) / mean(&clear);
+    eprintln!("distant ground under overcast: {dimmed:.2} of clear");
+    // With the haze still sunlit it kept 0.75 of its brightness.
+    assert!(dimmed < 0.6, "distant ground under overcast keeps {dimmed:.2} of its clear brightness");
+}
+
+/// Blue over red of the upper third of a frame looking `pitch` degrees up from 300 m under an
+/// overcast whose base is 600 m up, in `haze` (visibility and the haze layer's top, metres) if any.
+fn deck_tint(capture: &mut Capture, pitch: f64, haze: Option<(f32, f32)>) -> f64 {
+    let (lat, lon) = (43.6 * DEG, -110.7 * DEG);
+    let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+    let up = -down;
+    let renderer = capture.renderer_mut();
+    renderer.set_clouds(Some(CloudLayer {
+        base_m: 600.0,
+        top_m: 2_100.0,
+        ground_m: 0.0,
+        coverage: 1.0,
+        visibility_m: 20_000.0,
+        wind_ecef: glam::Vec3::ZERO,
+    }));
+    let (visibility, top) = haze.unwrap_or((50_000.0, 0.0));
+    renderer.set_visibility(visibility, top);
+    let inputs = FrameInputs {
+        eye_ecef: DVec3::from(to_ecef(lat, lon, 300.0)),
+        forward: (north * pitch.to_radians().cos() + up * pitch.to_radians().sin()).normalize().as_vec3(),
+        up: up.as_vec3(),
+        fov_y: 40.0f32.to_radians(),
+        sun: (up * 0.5 + east * 0.6 - north * 0.62).normalize().as_vec3(),
+        exposure: Exposure::Manual(20.0),
+        dt: 1.0 / 60.0,
+    };
+    let _ = capture.frame(&inputs).expect("warm-up");
+    let pixels = capture.frame(&inputs).expect("frame");
+    let rows = (WIDTH * HEIGHT / 3 * 4) as usize;
+    let sum = |c: usize| pixels[..rows].chunks(4).map(|p| f64::from(p[c])).sum::<f64>();
+    sum(2) / sum(0).max(1.0)
+}
+
+/// An overcast seen from below is grey, as the light it sheds on the ground is, not the clear
+/// sky's blue; seen through haze below it, the haze's light lies over it rather than the clear
+/// sky showing through it.
+#[test]
+fn an_overcast_is_grey_from_below_in_clear_air_and_through_haze() {
+    let Some(mut capture) = Capture::for_test(WIDTH, HEIGHT) else {
+        return;
+    };
+    capture.add_reference_ground();
+    let clear = deck_tint(&mut capture, 20.0, None);
+    // Looking 50 degrees up, about half the deck's light gets through the haze: where a clear sky
+    // showing through it would be bluest.
+    let hazy = deck_tint(&mut capture, 50.0, Some((2_000.0, 600.0)));
+    eprintln!("blue over red under an overcast: {clear:.3} in clear air, {hazy:.3} through haze");
+    assert!(clear < 1.08, "an overcast from below is blue: {clear:.3}");
+    assert!(hazy < 1.03, "an overcast through haze is blue: {hazy:.3}");
 }

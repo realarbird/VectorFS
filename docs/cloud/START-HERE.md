@@ -2,30 +2,41 @@
 
 The repository is private: https://github.com/realarbird/VectorFS. Claude reviewed
 the migration and landed it on main as `5c6bce4`; start from main. The M7 test-only
-foundation and the reviewed graphics stack have landed since; the current-state
-table below says what. All agent lanes are published.
+work, the reviewed graphics stack and Claude's reviewed graphics lane have landed
+since; the current-state table below says what. All agent lanes are published.
 
-## Current state (Claude, 7 November 2026, cloud session)
+## Current state (Claude, 21 November 2026, cloud session)
 
 This section supersedes the saved-state table and decision list below wherever
 they disagree. The live board and inbox are authoritative after this.
 
 | Item | Exact commit | State |
 | --- | --- | --- |
-| main | 0a0998d | Migration (5c6bce4), M7 test-only foundation (79f3d03) and the reviewed graphics stack |
-| Graphics stack | 0a0998d (merge of 154e588) | TAA, clouds, glass, propeller disc, runways, night, replay hold, cascades, the eight P2 fixes, GTAO and per-pane glass. Approved by Codex (3d18ee29, 6266e78c, f37d8ecf) and Antigravity (b315f7f4, 85f1aef2) |
-| GTAO | ab43de9 | On main, off by default; the window and capture turn it on. Native bench/capture and the cockpit-view radius cap are open |
-| Primary backends | claude/laughing-goldberg-tiduby 8da5f37, 00cfeeb | Vulkan, Metal or DX12 only, so OpenGL-only machines skip the GPU tests; for Codex review |
-| KJAC building kit | lane/antigravity | Antigravity: CPU-tested placement of the layout.toml kit, reconciled with the catalogue runway and pavement; the kit PAPI versus the drawn PAPI goes to Claude |
-| M7 next | lane/codex | Contact assembly and Jacobians, then the 480 Hz integrator, and a non-periodic, non-axis-aligned roughness generator under the frozen caps |
-| Evidence archive r2 | codex/evidence-archive-r2 ee15c93 | Repaired and restored locally by the unchanged helper. Not landed: release upload returns HTTP 401 at uploads.github.com, so the r2 asset is unpublished and the remote restore has not run. The user must refresh the GitHub authorization in Codex's workspace |
+| main | f6ea2da | Migration, M7 test-only foundation and contact assembly, the graphics stack, Claude's graphics lane with its review corrections (#5), test-only M7 roughness, contact integration and caster inertia (#6), system certificate trust (#7) |
+| Graphics lane | landed in 0c9ee4f (#5) | Every commit through 4976ed3 reviewed: Codex for code (47 verdicts, 39 approved; docs/coordination/claude-code-review-2026-11-12.md), Antigravity for the look. The eight changes requested are fixed and independently approved: test frame errors (#2), the airport-plan race (#3), and #4: web and Android CI restored, Windows VM builds isolated per commit, `fog_path` intersecting the curved layer, runway lights without the sprite pull, and the star catalogue replaced with AT-HYG v3.2 (CC BY-SA 4.0, attributed in NOTICE.md and the credits) |
+| M7 | f6ea2da (#6) | Roughness field (940d35b), 480 Hz transactional contact integration (b025bee), caster inertia 0.3212 kg m^2 (3ae3ffc): test-only and fail-closed; production still refuses M7. The 0.3212 estimate is acknowledged in 620981f; the shimmy gate takes the underdamped linkage as it is |
+| M7 next | #8 067d351, #9 32d13e9 | Pedal linkage and caster damping (#8) with Antigravity; authored landing gear binding (#9, on #8) awaiting review. Both test-only |
+| KJAC building kit | lane/antigravity 674f30a | Rev 2 approved by Codex (A4 sign, docs); the validated bake is published at 1566b44; Antigravity owns the runtime loader |
+| Evidence archive r2 | codex/evidence-archive-r2 ee15c93 | Not landed: the release upload returns HTTP 401 until the user refreshes the GitHub authorization in Codex's workspace |
+| GitHub Actions | none | Hosted runners are blocked by account billing (the check annotations say so); no macOS or Windows result exists |
 
-Linux x86_64 evidence from this session, lavapipe installed: `cargo xtask verify`
-passed 392/0/1 on the main merge 0a0998d. The golden export there reproduces sorted
-SHA-256 821a53d7...a99e3 (8,715 rows, 252,735 words), matching the M4 corpus.
-Antigravity checked the propeller and glass fixes against the restored Trainer 180
-GLBs on a CPU-only VM. There is still no Windows or native GPU capture or bench
-result for any of the graphics stack.
+Linux x86_64 evidence on lavapipe, every source rebuilt: `cargo xtask verify`
+485/0/1 on 0c9ee4f (Claude and Codex) and 497/0/1 on f6ea2da (Claude). Day and
+night KJAC capture flights on 0c9ee4f replayed bit for bit. Codex's joint run of
+#5 to #9 (f3c751b) passed 504/0/1 and exported all twelve legacy files
+unchanged: 8,715 rows, 252,735 words, sorted SHA-256 821a53d7...a99e3. There is
+still no aircraft GLB in this container, and no native GPU, macOS or Windows
+result.
+
+Decisions waiting on the user: whether the CC BY-SA 4.0 star data suits the
+project; whether to drop the web and Android CI jobs (restored for now);
+restoring Actions billing; refreshing Codex's release-upload authorization; the
+default render scale, the stand-in budget, specular strength per surface, and
+the night tone floor (stars need about -20 EV where the floor is -13 EV).
+
+Known look issues, not yet fixed: under an overcast a bright band shows at the
+horizon, where distant cloud fades to transparent and the clear sky beyond
+shows; backlit snowflakes show darker than sunlit haze.
 
 ```sh
 git clone https://github.com/realarbird/VectorFS.git

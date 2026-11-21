@@ -1,0 +1,196 @@
+   Compiling vfs-sim v0.2.0 (/workspace/VectorFS/crates/vfs-sim)
+    Finished `test` profile [optimized + debuginfo] target(s) in 2.32s
+     Running unittests src/lib.rs (.cache/runtime/target/codex/debug/deps/vfs_sim-d913ad5251178304)
+
+running 39 tests
+test ground::assembly::tests::absent_surface_needs_no_tangent_frame_and_cannot_supply_a_tyre_impulse ... ok
+test ground::assembly::tests::a_trailing_caster_has_the_aligning_reaction_and_scaled_stop ... ok
+test ground::assembly::tests::airborne_braking_and_caster_stops_keep_the_opposite_body_reaction ... ok
+test ground::assembly::tests::assembled_three_wheel_solve_preserves_full_energy_accounting ... ok
+test ground::assembly::tests::caster_binding_and_rows_follow_the_supplied_wheel_order ... ok
+test ground::assembly::tests::every_row_matches_finite_motion_of_the_marked_tread_point ... ok
+test ground::assembly::tests::forward_rolling_and_brake_signs_match_contact_speed_units ... ok
+test ground::assembly::tests::jacobian_transpose_is_virtual_work_and_the_physical_contact_wrench ... ok
+test ground::assembly::tests::malformed_geometry_and_uninstalled_coordinates_fail_closed ... ok
+test ground::assembly::tests::tilted_tread_uses_one_circular_geometry_and_tangent_frame ... ok
+test ground::integrate::tests::a_caster_stop_constrains_trapezoidal_angle_and_keeps_the_body_reaction ... ok
+test ground::integrate::tests::airborne_braking_remains_active_but_contact_mode_memory_clears ... ok
+test ground::integrate::tests::constant_airborne_rates_advance_all_poses_by_one_tick ... ok
+test ground::integrate::tests::loss_and_release_clear_modes_and_fast_lateral_slip_cannot_recapture ... ok
+test ground::integrate::tests::overload_slips_without_freezing_and_static_recapture_needs_low_old_speed ... ok
+test ground::integrate::tests::rejection_of_a_late_substep_advances_nothing_and_retry_is_identical ... ok
+test ground::mass::tests::impulse_work_equals_the_full_body_plus_rotor_kinetic_energy_change ... ok
+test ground::mass::tests::internal_wheel_and_caster_impulses_preserve_total_body_angular_momentum ... ok
+test ground::mass::tests::invalid_mass_axes_and_uninstalled_caster_coordinates_are_rejected ... ok
+test ground::mass::tests::the_contact_operator_is_exactly_symmetric_and_keeps_rotor_body_coupling ... ok
+test ground::mass::tests::the_schur_inverse_reconstructs_every_generalized_impulse ... ok
+test ground::material::tests::cross_material_overrides_do_not_inherit_or_scale_the_other_surfaces_friction ... ok
+test ground::material::tests::explicit_concrete_and_dirt_carry_their_own_identity_and_override_once ... ok
+test ground::material::tests::explicit_materials_inherit_friction_only_from_the_same_canonical_class ... ok
+test ground::material::tests::inference_keeps_the_canonical_coefficient_instead_of_multiplying_it_twice ... ok
+test ground::material::tests::missing_identities_and_ambiguous_profiles_fail_closed ... ok
+test ground::integrate::tests::feasible_rest_uses_solved_velocities_for_pose_and_keeps_the_static_branch ... ok
+test ground::roughness::tests::a_taxi_trace_is_positional_seeded_and_does_not_repeat_at_the_old_period ... ok
+test ground::roughness::tests::the_material_gradient_is_the_derivative_of_the_same_height ... ok
+test ground::roughness::tests::unsupported_coordinates_and_spectra_fail_closed ... ok
+test ground::solver::tests::a_caster_stop_only_opposes_outward_motion_and_accounts_for_its_work ... ok
+test ground::solver::tests::an_unconverged_system_returns_a_failed_solve_after_the_frozen_budget ... ok
+test ground::solver::tests::contacts_share_body_momentum_without_adding_wheel_or_brake_capacity ... ok
+test ground::solver::tests::malformed_systems_fail_closed ... ok
+test ground::solver::tests::released_brakes_and_airborne_tyres_supply_no_uncommanded_impulse ... ok
+test ground::solver::tests::saturation_allows_sliding_but_never_exceeds_the_shared_friction_circle ... ok
+test ground::solver::tests::the_active_set_minimum_beats_an_independent_dense_feasible_grid ... ok
+test ground::solver::tests::the_coupled_brake_block_holds_the_feasible_full_power_example ... ok
+test ground::roughness::tests::achieved_rms_and_continuous_caps_cover_every_approved_material ... ok
+
+test result: ok. 39 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
+     Running tests/acceptance.rs (.cache/runtime/target/codex/debug/deps/acceptance-b0333808f9fb68d6)
+
+running 12 tests
+test atmosphere_isa_and_wgs84_gravity ... ok
+test contact_landing_drop_energy_and_parking ... ok
+test dynamics_modes_propulsion_integration_rotating_earth_and_energy ... ok
+test contact_convergence_480_vs_960_hz has been running for over 60 seconds
+test contact_convergence_480_vs_960_hz ... ok
+test envelope_cruise_poh_fig_5_8 ... ok
+test envelope_landing_poh_short_field_table ... ok
+test envelope_climb_poh_fig_5_6 has been running for over 60 seconds
+test envelope_takeoff_poh_fig_5_4 has been running for over 60 seconds
+test envelope_takeoff_poh_fig_5_4 ... ok
+test envelope_climb_poh_fig_5_6 ... ok
+test field_takeoff_landing_static_runup_and_ground_handling has been running for over 60 seconds
+test field_takeoff_landing_static_runup_and_ground_handling ... ok
+test mass_aero_geometry_fuel_ground_effect_and_wind has been running for over 60 seconds
+test performance_climb_cruise_8000ft_and_glide has been running for over 60 seconds
+test mass_aero_geometry_fuel_ground_effect_and_wind ... ok
+test performance_climb_cruise_8000ft_and_glide ... ok
+test stall_one_g_speeds_and_stall_entry_behavior has been running for over 60 seconds
+test stall_one_g_speeds_and_stall_entry_behavior ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 446.84s
+
+     Running tests/flight_model_contract.rs (.cache/runtime/target/codex/debug/deps/flight_model_contract-e3296a2d895ad69b)
+
+running 2 tests
+test existing_recording_versions_refuse_new_flight_model_memory ... ok
+test definitions_and_state_cannot_run_on_legacy_equations ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/golden.rs (.cache/runtime/target/codex/debug/deps/golden-6d5a08b13a6bb85e)
+
+running 13 tests
+test analytic_clean_stall_trace ... ok
+test analytic_cruise_2500_trace ... ok
+test analytic_cruise_2700_trace ... ok
+test analytic_derivatives_and_accepted_steps_match_frozen_typescript ... ok
+test analytic_flapped_stall_trace ... ok
+test analytic_glide_trace ... ok
+test analytic_high_altitude_climb_trace ... ok
+test analytic_landing_trace ... ok
+test analytic_sea_level_climb_trace ... ok
+test analytic_takeoff_trace ... ok
+test input_validation_pid_and_rk4_match_source_cases ... ok
+test source_trim_initialization_matches_frozen_autopilot_start ... ok
+test analytic_autopilot_trace has been running for over 60 seconds
+test analytic_autopilot_trace ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 60.13s
+
+     Running tests/lifecycle.rs (.cache/runtime/target/codex/debug/deps/lifecycle-3a66d0154e1ed620)
+
+running 9 tests
+test changed_capture_inputs_cannot_claim_exact_replay ... ok
+test known_parent_pauses_near_contact_but_cruise_continues_and_marks_recording ... ok
+test malformed_or_incompatible_recordings_do_not_replace_running_state ... ok
+test outer_timestep_rejection_preserves_state ... ok
+test physics_model_identifier_is_checked_before_replacing_state ... ok
+test recording_requires_a_stable_complete_content_identity ... ok
+test replay_rejects_changed_raster_content_under_the_same_source_tuple ... ok
+test replay_waits_without_consuming_inputs_or_ticks_and_resumes ... ok
+test native_recording_roundtrips_bits_and_replays_exactly ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.39s
+
+     Running tests/systems_contract.rs (.cache/runtime/target/codex/debug/deps/systems_contract-f3ffeea5144ffb06)
+
+running 3 tests
+test legacy_trainer_factory_bytes_and_recording_hashes_are_unchanged ... ok
+test v2_cannot_accept_systems_through_any_new_payload ... ok
+test systems_parameters_and_revision_are_part_of_the_aircraft_identity ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/systems_stage_a.rs (.cache/runtime/target/codex/debug/deps/systems_stage_a-2b20e83d3cbc83ac)
+
+running 20 tests
+test battery_and_regulator_limits_do_not_create_charge_or_bootstrap_dead_sources ... ok
+test battery_load_sag_alternator_charge_and_main_bus_obey_current_balance ... ok
+test cold_start_release_and_master_off_keep_magnetos_independent ... ok
+test all_supported_tank_counts_keep_selected_and_derived_bounds ... ok
+test cold_start_then_closed_throttle_holds_warm_ground_idle_for_thirty_seconds ... ok
+test fuel_selection_conserves_mass_and_cannot_drain_an_unselected_tank ... ok
+test generated_full_and_near_empty_partitions_work_without_relaxing_imported_bounds ... ok
+test mixture_changes_burn_and_egt_but_cutoff_stops_actual_fuel_flow ... ok
+test nominal_systems_match_every_legacy_flight_and_sensor_bit ... ok
+test pre_recalibration_systems_models_are_rejected_before_replay_or_state_replacement ... ok
+test pump_supply_pressure_and_engine_pump_fault_are_deterministic ... ok
+test running_and_cold_spawn_have_explicit_complete_memory ... ok
+test selected_tank_exhaustion_stops_at_zero_and_state_replacement_rejects_bad_implicit_tank ... ok
+test single_magnetos_drop_power_and_faults_do_not_ground_the_other_mag ... ok
+test start_requires_mixture_ignition_fuel_and_loaded_voltage ... ok
+test egt_reads_like_a_piston_engine_from_idle_to_full_power has been running for over 60 seconds
+test stopped_engine_map_returns_to_field_pressure_and_zero_shaft_oil_decays_to_zero ... ok
+test systems_recording_v3_replays_full_memory_and_rejects_incompatible_headers_atomically ... ok
+test terrain_wait_and_failed_tick_never_advance_system_memory ... ok
+test unsupported_groups_bad_definitions_and_commands_fail_before_publication ... ok
+test egt_reads_like_a_piston_engine_from_idle_to_full_power ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 95.72s
+
+     Running tests/systems_stage_b.rs (.cache/runtime/target/codex/debug/deps/systems_stage_b-3229974436213105)
+
+running 18 tests
+test an_ap_breaker_tripping_inside_a_tick_disconnects_at_that_boundary_and_replays ... ok
+test avionics_feed_and_master_isolate_children_without_stopping_main_bus ... ok
+test deepest_legal_parent_chain_and_bit_63_work_and_remain_fail_closed ... ok
+test every_branch_gates_its_actual_consumer_and_conditions_survive_lamp_power_loss ... ok
+test autopilot_disconnects_before_guidance_on_breaker_master_and_brownout ... ok
+test flap_current_tapers_at_the_selected_angle_and_nominal_motion_keeps_the_old_law ... ok
+test installed_map_matches_cockpit_ids_and_both_spawn_presets ... ok
+test lighting_reports_actual_power_and_voltage_scaled_dimmers ... ok
+test loaded_sources_and_shorts_still_satisfy_kcl_and_bounded_charge ... ok
+test malformed_circuit_topology_commands_and_memory_are_rejected_atomically ... ok
+test opening_field_breaker_stops_alternator_without_killing_ignition ... ok
+test overload_trips_latches_cools_and_requires_a_new_close_edge ... ok
+test parking_is_exactly_both_pedals_and_releases_without_rewriting_pedals ... ok
+test flaps_hold_exact_angle_without_power_and_resume_from_requested_handle ... ok
+test protection_and_charge_memory_do_not_advance_on_reads_pauses_or_failed_ticks ... ok
+test powered_auxiliary_pump_is_removed_by_its_breaker_and_feed_starves ... ok
+test short_current_heats_parent_trips_and_cannot_be_reset_while_faulted ... ok
+test v3_replays_switches_breaker_heat_flap_hold_and_power_disconnect_exactly ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.21s
+
+     Running tests/systems_stage_c.rs (.cache/runtime/target/codex/debug/deps/systems_stage_c-19198e60c3c00206)
+
+running 9 tests
+test a_blocked_static_port_freezes_the_altimeter_until_the_alternate_source_opens ... ok
+test a_blocked_pitot_reads_zero_with_its_drain_open_and_holds_trapped_pressure_with_it_shut ... ok
+test a_vacuum_failure_decays_suction_lights_the_lamp_and_drops_the_autopilot ... ok
+test faults_and_instruments_an_aircraft_lacks_are_refused ... ok
+test faults_take_effect_on_their_recorded_tick_and_replay_exactly ... ok
+test installed_lines_and_vacuum_read_the_air_the_aircraft_flies_in ... ok
+test pending_faults_wait_out_a_pause_and_direct_fault_edits_are_refused ... ok
+test cold_vacuum_is_empty_and_spins_up_with_the_engine ... ok
+test the_pitot_heater_warms_only_while_its_circuit_has_power ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 24.53s
+
+   Doc-tests vfs_sim
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

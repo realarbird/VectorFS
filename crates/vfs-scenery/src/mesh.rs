@@ -3,7 +3,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::{DVec2, DVec3};
 use std::collections::{BTreeMap, BTreeSet};
 use vfs_core::{
-    geodesy::to_ecef,
+    geodesy::{WGS84_A, to_ecef},
     types::{TerrainQuality, TerrainSampler},
 };
 use vfs_world::{
@@ -12,6 +12,24 @@ use vfs_world::{
     tiles::{CONTACT_ZOOM, TileKey, inverse_mercator_v},
     vector::{Building, Geometry, Point, Polygon, VectorTile},
 };
+
+/// What a vertex's surface is, in the fourth component of its normal.
+pub const BUILDING: i8 = 0;
+pub const WATER: i8 = 127;
+/// Deep water's colour, linear: dark, as water absorbs most of the light that enters it. What it
+/// shows is mostly what it reflects.
+const WATER_ALBEDO: [f32; 3] = [0.02, 0.035, 0.045];
+/// Water stands this far over its level, so the terrain's drape of the same surface stays under it.
+const WATER_LIFT_M: f64 = 0.25;
+/// The sea's level over mean sea level: about a mid-latitude high water (Boston's mean high water is
+/// 1.4 m). OpenStreetMap's coastline follows mean high water springs, so the sea polygon reaches over
+/// shore the elevation puts above mean sea level: tidal flats, and land the elevation's posts blend
+/// into the edge. At KBOS that strip is 0.25 to 2 m up and 20 to 40 m wide, and the sea at mean sea
+/// level left it showing the photograph. Coasts with larger tides still show a narrower strip.
+const SEA_LEVEL_M: f64 = 1.5;
+/// How far around each vertex of a river the ground is searched for its surface: a couple of
+/// elevation posts at the contact zoom, and about as far as a mapped shore strays from the real one.
+const RIVER_REACH_M: f64 = 15.0;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
@@ -28,6 +46,10 @@ impl BuildingVertex {
     }
     pub fn albedo(&self) -> [f32; 3] {
         [self.albedo[0], self.albedo[1], self.albedo[2]].map(|c| f32::from(c) / 255.0)
+    }
+    /// [`BUILDING`] or [`WATER`].
+    pub fn material(&self) -> i8 {
+        self.normal[3]
     }
 }
 #[derive(Clone, Debug)]
@@ -52,6 +74,8 @@ pub struct MeshStats {
     pub invalid: usize,
     pub limited: usize,
     pub missing_surface: usize,
+    /// Water polygons drawn.
+    pub water: usize,
 }
 #[derive(Debug)]
 pub struct BuildingMesh {
@@ -63,6 +87,8 @@ pub struct BuildingMesh {
     pub bounds: (DVec3, f64),
     pub vertices: Vec<BuildingVertex>,
     pub indices: BuildingIndices,
+    /// Elements before this are buildings, from it on water; the element count without water.
+    pub water_first: usize,
     pub parts: Vec<BuildingPart>,
     pub stats: MeshStats,
     pub stamp: SurfaceStamp,
@@ -167,6 +193,19 @@ fn dependency_keys(key: TileKey, p: Point, extent: u32, targets: &mut BTreeSet<T
             }
         }
     }
+}
+/// The lowest ground at `ll` (where it is `here` metres above mean sea level) and at eight points
+/// [`RIVER_REACH_M`] around it. The points are placed by latitude and longitude, so neighbouring
+/// tiles find the same height for a vertex they share.
+fn lowest_near(surface: &SurfaceSnapshot, (lat, lon): (f64, f64), here: f64, missing: &mut bool) -> f64 {
+    let dlat = RIVER_REACH_M / WGS84_A;
+    let dlon = dlat / lat.cos().max(1e-6);
+    (0..8).fold(here, |low, i| {
+        let (s, c) = (f64::from(i) * std::f64::consts::FRAC_PI_4).sin_cos();
+        let sample = surface.sample(lat + dlat * s, lon + dlon * c);
+        *missing |= sample.quality == TerrainQuality::Stale;
+        low.min(sample.height_msl)
+    })
 }
 fn cross(a: Point, b: Point, c: Point) -> i128 {
     (i128::from(b.x) - i128::from(a.x)) * (i128::from(c.y) - i128::from(a.y))
@@ -398,6 +437,7 @@ fn emit(
     normal: DVec3,
     colour: [f32; 3],
     extent: u32,
+    material: i8,
 ) -> Result<usize> {
     let mut polygon = tri.to_vec();
     let e = f64::from(extent);
@@ -451,7 +491,7 @@ fn emit(
                     (normal.x * 127.0).round().clamp(-127.0, 127.0) as i8,
                     (normal.y * 127.0).round().clamp(-127.0, 127.0) as i8,
                     (normal.z * 127.0).round().clamp(-127.0, 127.0) as i8,
-                    0,
+                    material,
                 ],
                 albedo: [
                     (colour[0].clamp(0.0, 1.0) * 255.0).round() as u8,
@@ -483,6 +523,7 @@ pub fn build_buildings(tile: &VectorTile, surface: &SurfaceSnapshot) -> Result<B
         bounds: (centre, 0.0),
         vertices: Vec::new(),
         indices: BuildingIndices::None,
+        water_first: 0,
         parts: Vec::new(),
         stats: MeshStats::default(),
         stamp: SurfaceStamp::new(surface, BTreeSet::new()),
@@ -577,6 +618,7 @@ pub fn build_buildings(tile: &VectorTile, surface: &SurfaceSnapshot) -> Result<B
                             normal,
                             colour.map(|c| c * 0.8),
                             feature.extent,
+                            BUILDING,
                         )?;
                         if minimum > 0.0 {
                             floor += emit(
@@ -585,6 +627,7 @@ pub fn build_buildings(tile: &VectorTile, surface: &SurfaceSnapshot) -> Result<B
                                 -normal,
                                 colour.map(|c| c * 0.6),
                                 feature.extent,
+                                BUILDING,
                             )?;
                         }
                     }
@@ -597,8 +640,8 @@ pub fn build_buildings(tile: &VectorTile, surface: &SurfaceSnapshot) -> Result<B
                                 vertex(*b, height),
                             );
                             let wall = normal.cross(bb.world - ba.world).normalize();
-                            walls += emit(&mut mesh, [ba, ta, bb], wall, colour, feature.extent)?;
-                            walls += emit(&mut mesh, [bb, ta, tb], wall, colour, feature.extent)?;
+                            walls += emit(&mut mesh, [ba, ta, bb], wall, colour, feature.extent, BUILDING)?;
+                            walls += emit(&mut mesh, [bb, ta, tb], wall, colour, feature.extent, BUILDING)?;
                         }
                     }
                     Ok(())
@@ -632,6 +675,102 @@ pub fn build_buildings(tile: &VectorTile, surface: &SurfaceSnapshot) -> Result<B
         }
         if mesh.parts.len() > before {
             mesh.stats.buildings += 1;
+        }
+    }
+    // Water after every building, so its triangles are one run at the end of the tile's mesh;
+    // compacting keeps their order.
+    mesh.water_first = mesh.vertices.len();
+    for feature in &tile.water {
+        let a = &feature.attributes;
+        if a.intermittent == Some(true) || a.brunnel.as_deref() == Some("tunnel") {
+            continue;
+        }
+        if feature.extent == 0 || feature.extent > 1 << 20 {
+            mesh.stats.invalid += 1;
+            continue;
+        }
+        let Geometry::Polygons(polygons) = &feature.geometry else {
+            mesh.stats.invalid += 1;
+            continue;
+        };
+        // The sea stands at high water. The elevation under it is the sea floor's, so its shore
+        // can't give the level.
+        let sea = a.class.as_deref() == Some("ocean");
+        // A river falls along its course, so it follows the ground; other water lies flat.
+        let river = a.class.as_deref() == Some("river");
+        for polygon in polygons {
+            let result = (|| -> Result<()> {
+                let Topology { points, triangles, .. } = topology(polygon, &mut budget)?;
+                let bound = i64::from(feature.extent) * 16;
+                if polygon
+                    .exterior
+                    .iter()
+                    .chain(polygon.holes.iter().flatten())
+                    .any(|p| i64::from(p.x).abs() > bound || i64::from(p.y).abs() > bound)
+                {
+                    return Err(SceneryError::Limit("water coordinates"));
+                }
+                // A lake stands at its lowest shore, flat. A river stands at each vertex on the
+                // lowest ground near it: where the vertex is on the bank, that is the river's
+                // surface beside it. The elevation models flatten water to its surface.
+                let mut level = if sea { SEA_LEVEL_M } else { f64::INFINITY };
+                let mut samples = BTreeMap::new();
+                let mut missing = false;
+                for (ring, &p) in std::iter::repeat_n(0, polygon.exterior.len())
+                    .chain(polygon.holes.iter().flat_map(|h| std::iter::repeat_n(1, h.len())))
+                    .zip(polygon.exterior.iter().chain(polygon.holes.iter().flatten()))
+                {
+                    dependency_keys(tile.key, p, feature.extent, &mut targets);
+                    let ll = geo(tile.key, DVec2::new(p.x.into(), p.y.into()), feature.extent);
+                    let sample = surface.sample(ll.0, ll.1);
+                    missing |= sample.quality == TerrainQuality::Stale;
+                    let own = if river {
+                        lowest_near(surface, ll, sample.height_msl, &mut missing)
+                    } else {
+                        sample.height_msl
+                    };
+                    if !sea && !river && ring == 0 {
+                        level = level.min(own);
+                    }
+                    samples.insert((p.x, p.y), (ll, sample.height_ellipsoid - sample.height_msl, own));
+                }
+                if missing {
+                    mesh.stats.missing_surface += 1;
+                    return Ok(());
+                }
+                if !river && !level.is_finite() {
+                    return Err(SceneryError::Invalid("water level"));
+                }
+                let first = mesh.vertices.len();
+                let vertex = |p: Point| {
+                    let (ll, geoid, own) = samples[&(p.x, p.y)];
+                    let height = if river { own } else { level };
+                    ClipVertex {
+                        xy: DVec2::new(p.x.into(), p.y.into()),
+                        world: ecef(ll.0, ll.1, height + WATER_LIFT_M + geoid),
+                    }
+                };
+                let emitted = (|| -> Result<()> {
+                    for t in triangles.as_chunks::<3>().0 {
+                        let p = t.map(|i| points[i]);
+                        emit(&mut mesh, p.map(vertex), normal, WATER_ALBEDO, feature.extent, WATER)?;
+                    }
+                    Ok(())
+                })();
+                if let Err(e) = emitted {
+                    mesh.vertices.truncate(first);
+                    return Err(e);
+                }
+                if mesh.vertices.len() > first {
+                    mesh.stats.water += 1;
+                }
+                Ok(())
+            })();
+            match result {
+                Ok(()) => (),
+                Err(SceneryError::Limit(_)) => mesh.stats.limited += 1,
+                Err(_) => mesh.stats.invalid += 1,
+            }
         }
     }
     mesh.indices = crate::indices::compact(&mut mesh.vertices);

@@ -719,7 +719,11 @@ mod tests {
     }
 
     fn hardware_capture_available() -> Result<bool> {
-        let capture = Capture::new(16, 16)?;
+        // A machine without a Vulkan, Metal or DX12 adapter skips the capture; the CPU tests
+        // still run. Any other setup failure fails.
+        let Some(capture) = Capture::for_test(16, 16) else {
+            return Ok(false);
+        };
         if capture.gpu().is_software_adapter() {
             eprintln!(
                 "Skipping only Vello GPU capture on {}: software DX12/Vello compute can terminate \

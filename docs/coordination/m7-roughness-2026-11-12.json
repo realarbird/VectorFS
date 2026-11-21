@@ -1,0 +1,20 @@
+{
+  "base": "32cc9d2",
+  "state": "candidate; independent review required; test-only",
+  "tests": {
+    "focused": {
+      "passed": 4,
+      "failed": 0
+    },
+    "strict_sim_clippy": "pass"
+  },
+  "sources": {
+    "crates/vfs-sim/src/ground/roughness.rs": "238bd4da7dd1cc0c4ff228e01b67bfce013ef816a40993d567ce2ba5d68c3720",
+    "docs/design/m7-roughness-field.md": "077e33dd1293379d82943548cf83c563dde930eb8b3b271434dc4af51a5a44ca"
+  },
+  "limitations": [
+    "geographic chart/Jacobian binder, material dependency hash and v4 recording still required",
+    "no aircraft handling or physical gate result",
+    "16 m blend envelope width and wave orientations/ratios are generator proposals"
+  ]
+}

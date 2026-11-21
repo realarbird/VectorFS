@@ -27,4 +27,4 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m unittest discover -s scripts/cloud/tests -v
-      - run: bash -n scripts/cloud/bootstrap.sh && bash -n scripts/env.sh
+      - run: bash -n scripts/cloud/bootstrap.sh && bash -n scripts/env.sh && bash -n scripts/cloud/windows-vm.sh

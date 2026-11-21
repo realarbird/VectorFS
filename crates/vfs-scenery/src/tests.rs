@@ -14,7 +14,7 @@ use vfs_world::{
     SurfaceSnapshot, WorldTerrain,
     geoid::Geoid,
     tiles::{TILE_SIZE, TerrainTile, TileKey, mercator_u, mercator_v},
-    vector::{Building, Geometry, Point, Polygon, VectorFeature, VectorTile, decode_tile},
+    vector::{Building, Geometry, Point, Polygon, VectorFeature, VectorTile, Water, decode_tile},
 };
 fn key() -> TileKey {
     TileKey { z: 14, x: 4960, y: 6059 }
@@ -346,9 +346,12 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
     assert_eq!(m.stats.limited, 0);
     assert_eq!(m.stats.polygons, 188);
     assert_eq!(m.parts.len(), 188);
-    assert_eq!(m.triangles(), 2914);
-    assert_eq!(m.element_count(), 8742);
-    assert!(m.gpu_bytes() < 8742 * 20);
+    // The buildings are as before water was drawn; the tile's two water polygons follow them.
+    assert_eq!(m.water_first, 8742);
+    assert_eq!(m.water_first / 3, 2914);
+    assert_eq!(m.stats.water, 2);
+    assert_eq!(m.triangles(), 3120);
+    assert!(m.gpu_bytes() < m.element_count() * 20);
     assert_eq!(
         m.parts.iter().fold((0, 0, 0), |(w, r, f), p| (
             w + p.wall_triangles,
@@ -446,7 +449,7 @@ fn adding_demand_does_not_strand_an_unchanged_queued_result() {
 #[test]
 fn hardware_gbuffer_pass_uploads_worker_mesh_and_draws_it() {
     use vfs_render::{Capture, Exposure, FrameInputs};
-    let Ok(mut capture) = Capture::new(480, 320) else {
+    let Some(mut capture) = Capture::for_test(480, 320) else {
         return;
     };
     if capture.gpu().is_software_adapter() {
@@ -573,7 +576,7 @@ fn worker_builds_nearest_the_explicit_focus_before_key_order() {
 #[test]
 fn hardware_gbuffer_residency_evicts_farthest_and_rebuilds_after_focus_moves() {
     use vfs_render::{Capture, FrameView, GeometryPass};
-    let Ok(capture) = Capture::new(64, 64) else {
+    let Some(capture) = Capture::for_test(64, 64) else {
         return;
     };
     if capture.gpu().is_software_adapter() {
@@ -594,8 +597,10 @@ fn hardware_gbuffer_residency_evicts_farthest_and_rebuilds_after_focus_moves() {
         sun_ecef: glam::Vec3::Z,
         frame: 0,
         viewport: (64, 64),
+        output: (64, 64),
         fov_y: 1.0,
         cascades: None,
+        dt: 1.0 / 60.0,
     };
     link.set_focus(crate::mesh::tile_centre(far_key)).unwrap();
     link.want([Arc::new(square()), Arc::new(far)]).unwrap();
@@ -624,4 +629,371 @@ fn hardware_gbuffer_residency_evicts_farthest_and_rebuilds_after_focus_moves() {
     assert_eq!(link.status().gpu_bytes, budget);
     assert_eq!(link.status().gpu_error, None);
     link.shutdown();
+}
+
+/// `tile` with a square of water of `class` beside its buildings.
+fn with_water(mut tile: VectorTile, class: &str) -> VectorTile {
+    tile.water.push(VectorFeature {
+        id: None,
+        ordinal: 3,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(2500, 2500), (3500, 2500), (3500, 3500), (2500, 3500)]),
+            holes: Vec::new(),
+        }]),
+        attributes: Water { class: Some(class.to_owned()), intermittent: None, brunnel: None },
+    });
+    tile
+}
+
+/// Heights above mean sea level of the water vertices.
+fn water_msl(mesh: &BuildingMesh, s: &SurfaceSnapshot) -> Vec<f64> {
+    (mesh.water_first..mesh.element_count())
+        .map(|i| {
+            let ll = from_ecef(world_position(mesh, &mesh.vertices[mesh.indices.at(i)]).to_array());
+            ll.altitude - s.geoid(ll.lat, ll.lon)
+        })
+        .collect()
+}
+
+#[test]
+fn water_follows_the_buildings_flat_at_its_level() {
+    let s = surface(100.0);
+    let m = build_buildings(&with_water(square(), "lake"), &s).unwrap();
+    assert_eq!((m.stats.buildings, m.stats.water), (1, 1));
+    assert!(
+        m.water_first > 0 && m.water_first < m.element_count(),
+        "{} of {}",
+        m.water_first,
+        m.element_count()
+    );
+    // One run at the end: only water from water_first on, and only there.
+    for i in 0..m.element_count() {
+        let v = m.vertices[m.indices.at(i)];
+        assert_eq!(v.material() == WATER, i >= m.water_first, "element {i}");
+        if v.material() == WATER {
+            assert!(v.normal()[2].abs() > 0.0 || v.normal() != [0.0; 3]);
+        }
+    }
+    // A lake stands at its shore's height, a quarter metre up.
+    assert!(water_msl(&m, &s).iter().all(|h| (h - 100.25).abs() < 0.01), "{:?}", water_msl(&m, &s));
+
+    // The sea stands at high water, 1.5 m over mean sea level, over a sea floor 20 m down and over
+    // flats a metre up alike.
+    for ground in [-20.0, 1.0] {
+        let floor = surface(ground);
+        let sea =
+            build_buildings(&with_water(decode_tile(key(), "test", &[]).unwrap(), "ocean"), &floor).unwrap();
+        assert_eq!((sea.stats.water, sea.water_first), (1, 0));
+        let heights = water_msl(&sea, &floor);
+        assert!(heights.iter().all(|h| (h - 1.75).abs() < 0.01), "{heights:?} over {ground} m");
+    }
+
+    // Without water a tile's mesh is all buildings.
+    let dry = build_buildings(&square(), &s).unwrap();
+    assert_eq!(dry.water_first, dry.element_count());
+}
+
+#[test]
+fn rivers_follow_the_ground_where_lakes_lie_flat() {
+    // Ground that rises half a metre a post eastwards, across the vector tile.
+    let mut s = surface(0.0);
+    let heights = (0..TILE_SIZE * TILE_SIZE).map(|i| 100.0 + 0.5 * (i % TILE_SIZE) as f32).collect();
+    s.insert_tile(Arc::new(TerrainTile::from_heights(key(), heights).unwrap())).unwrap();
+    let course = |class: &str| {
+        let mut tile = decode_tile(key(), "test", &[]).unwrap();
+        tile.water.push(VectorFeature {
+            id: None,
+            ordinal: 3,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon {
+                exterior: ring(&[(500, 1800), (3500, 1800), (3500, 2300), (500, 2300)]),
+                holes: Vec::new(),
+            }]),
+            attributes: Water { class: Some(class.to_owned()), intermittent: None, brunnel: None },
+        });
+        build_buildings(&tile, &s).unwrap()
+    };
+    let river = course("river");
+    let lake = course("lake");
+    assert_eq!((river.stats.water, lake.stats.water), (1, 1));
+
+    // The lake lies flat at its lowest shore, the western one.
+    let flat = water_msl(&lake, &s);
+    let (lat, lon) = geo(key(), DVec2::new(500.0, 1800.0), 4096);
+    let west = s.sample(lat, lon).height_msl;
+    assert!(flat.iter().all(|h| (h - (west + 0.25)).abs() < 0.01), "{flat:?} against {west}");
+
+    // The river stands at each vertex a quarter metre over the lowest ground within reach of it:
+    // a little under the ground there, as the ground falls westwards.
+    let mut low = f64::INFINITY;
+    let mut high = f64::NEG_INFINITY;
+    for i in river.water_first..river.element_count() {
+        let ll = from_ecef(world_position(&river, &river.vertices[river.indices.at(i)]).to_array());
+        let h = ll.altitude - s.geoid(ll.lat, ll.lon);
+        let ground = s.sample(ll.lat, ll.lon).height_msl;
+        assert!(h <= ground + 0.25 + 0.01 && h > ground + 0.25 - 1.5, "{h} over ground at {ground}");
+        low = low.min(h);
+        high = high.max(h);
+    }
+    // 3000 of the tile's 4096 units: some 94 m of fall.
+    assert!(high - low > 90.0, "the river falls only {:.1} m", high - low);
+}
+
+/// A building shades the ground on the side away from the sun. Seen from straight above, a 60 m
+/// tower on the reference ground under a sun 30 degrees up in the east, then in the west: the
+/// ground on each side is lit by one sun and shaded under the other. Flat open ground is lit the
+/// same by either, so only a cast shadow tells them apart.
+#[test]
+fn buildings_cast_sun_shadows_on_the_ground() {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (320, 240);
+    let Some(mut capture) = Capture::for_test(SIZE.0, SIZE.1) else {
+        return;
+    };
+    capture.add_reference_ground();
+    // The tower stands on the ellipsoid, where the reference ground is.
+    let (lat, lon) = geo(key(), DVec2::splat(2048.0), 4096);
+    let s = surface(-surface(0.0).geoid(lat, lon) as f32);
+    let t = Arc::new(tile(
+        ring(&[(1950, 1950), (2150, 1950), (2150, 2150), (1950, 2150)]),
+        Vec::new(),
+        Some(60.0),
+    ));
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    link.want([t]).unwrap();
+    let [n, e, d] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -d;
+    let ground = DVec3::from(to_ecef(lat, lon, 0.0));
+    let frame = |capture: &mut Capture, sun: DVec3| {
+        let inputs = FrameInputs {
+            eye_ecef: ground + up * 800.0,
+            forward: (-up).as_vec3(),
+            up: n.as_vec3(),
+            fov_y: 50_f32.to_radians(),
+            sun: sun.normalize().as_vec3(),
+            exposure: Exposure::Manual(12.0),
+            dt: 1.0 / 60.0,
+        };
+        capture.frame(&inputs).unwrap()
+    };
+    let (rise, set) = (e * 30_f64.to_radians().cos(), -e * 30_f64.to_radians().cos());
+    let lift = up * 30_f64.to_radians().sin();
+    let start = Instant::now();
+    while link.status().gpu_tiles != 1 {
+        frame(&mut capture, rise + lift);
+        assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+    }
+    let east_sun = frame(&mut capture, rise + lift);
+    let west_sun = frame(&mut capture, set + lift);
+    // Mean brightness of the ground in a band 20 to 38 pixels (about 60 to 120 m) either side of
+    // the tower: inside its shadow, 44 to 148 m out, on the side away from the sun.
+    let band = |pixels: &[u8], side: i32| {
+        let (cx, cy) = (SIZE.0 as i32 / 2, SIZE.1 as i32 / 2);
+        let mut sum = 0.0;
+        let mut count = 0.0;
+        for y in cy - 10..cy + 10 {
+            for x in 20..38 {
+                let i = ((y * SIZE.0 as i32 + cx + side * x) * 4) as usize;
+                sum += pixels[i..i + 3].iter().map(|&c| f64::from(c)).sum::<f64>();
+                count += 3.0;
+            }
+        }
+        sum / count
+    };
+    for side in [-1, 1] {
+        let (a, b) = (band(&east_sun, side), band(&west_sun, side));
+        let (lit, shaded) = (a.max(b), a.min(b));
+        assert!(
+            lit > 1.6 * shaded + 5.0,
+            "side {side}: {a:.1} under the eastern sun, {b:.1} under the western"
+        );
+    }
+    // And the shade swaps sides with the sun.
+    assert!((band(&east_sun, -1) < band(&east_sun, 1)) != (band(&west_sun, -1) < band(&west_sun, 1)));
+    if let Some(out) = std::env::var_os("VFS_ASSETS_OUT") {
+        let dir = std::path::Path::new(&out).join("scenery-captures");
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, pixels) in [("shadow-east-sun.png", &east_sun), ("shadow-west-sun.png", &west_sun)] {
+            let file = std::fs::File::create(dir.join(name)).unwrap();
+            let mut enc = png::Encoder::new(file, SIZE.0, SIZE.1);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            enc.write_header().unwrap().write_image_data(pixels).unwrap();
+        }
+    }
+}
+
+/// Wind ripples water; calm leaves it a mirror. Two sea tiles side by side, seen from 150 m over
+/// their seam looking north: calm, the sea's reflection of the sky barely changes from one pixel to
+/// the next; under an 8 m/s wind it changes several times as much. Calm again, the frame is the
+/// calm frame, byte for byte. (That ripples meet at the seam is checked on the plane's arithmetic,
+/// in `pass`: from pixels, a broken seam looks like any other ripple.)
+#[test]
+fn wind_ripples_water_and_calm_leaves_it_a_mirror() {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (320, 240);
+    let Some(mut capture) = Capture::for_test(SIZE.0, SIZE.1) else {
+        return;
+    };
+    let s = surface(-20.0);
+    let sea = |key: TileKey| {
+        let mut tile = decode_tile(key, "test", &[]).unwrap();
+        tile.water.push(VectorFeature {
+            id: None,
+            ordinal: 1,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon {
+                exterior: ring(&[(0, 0), (4096, 0), (4096, 4096), (0, 4096)]),
+                holes: Vec::new(),
+            }]),
+            attributes: Water { class: Some("ocean".into()), intermittent: None, brunnel: None },
+        });
+        Arc::new(tile)
+    };
+    let east_key = TileKey { x: key().x + 1, ..key() };
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    link.want([sea(key()), sea(east_key)]).unwrap();
+    // Over the middle of the seam, the tiles' shared edge.
+    let (lat, lon) = geo(key(), DVec2::new(4096.0, 2048.0), 4096);
+    let [n, _, d] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -d;
+    let pitch = 35_f64.to_radians();
+    let forward = n * pitch.cos() - up * pitch.sin();
+    let inputs = FrameInputs {
+        eye_ecef: DVec3::from(to_ecef(lat, lon, 150.0)),
+        forward: forward.as_vec3(),
+        up: (up * pitch.cos() + n * pitch.sin()).as_vec3(),
+        fov_y: 50_f32.to_radians(),
+        sun: (n * 20_f64.to_radians().cos() + up * 20_f64.to_radians().sin()).as_vec3(),
+        exposure: Exposure::Manual(12.0),
+        dt: 1.0 / 60.0,
+    };
+    let start = Instant::now();
+    let calm = loop {
+        capture.frame(&inputs).unwrap();
+        if link.status().gpu_tiles == 2 {
+            break capture.frame(&inputs).unwrap();
+        }
+        assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+    };
+    capture.renderer_mut().set_surface_wind((n * 8.0).as_vec3());
+    let windy = capture.frame(&inputs).unwrap();
+    capture.renderer_mut().set_surface_wind(glam::Vec3::ZERO);
+    let calm_again = capture.frame(&inputs).unwrap();
+    if let Some(out) = std::env::var_os("VFS_ASSETS_OUT") {
+        let dir = std::path::Path::new(&out).join("scenery-captures");
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, pixels) in [("ripples-calm.png", &calm), ("ripples-wind.png", &windy)] {
+            let file = std::fs::File::create(dir.join(name)).unwrap();
+            let mut enc = png::Encoder::new(file, SIZE.0, SIZE.1);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            enc.write_header().unwrap().write_image_data(pixels).unwrap();
+        }
+    }
+    assert!(calm == calm_again, "calm water changed after the wind");
+
+    // The sea below the horizon: the lower two thirds of the frame.
+    let luma = |pixels: &[u8], x: u32, y: u32| {
+        let i = ((y * SIZE.0 + x) * 4) as usize;
+        pixels[i..i + 3].iter().map(|&c| f64::from(c)).sum::<f64>() / 3.0
+    };
+    let rows = SIZE.1 / 3..SIZE.1 - 4;
+    // Ripples show as change from one pixel to the next across the screen, where the calm sea's
+    // reflection of the sky barely changes.
+    let texture = |pixels: &[u8]| {
+        let steps: Vec<f64> = rows
+            .clone()
+            .flat_map(|y| (9..SIZE.0 - 8).map(move |x| (x, y)))
+            .map(|(x, y)| (luma(pixels, x, y) - luma(pixels, x - 1, y)).abs())
+            .collect();
+        steps.iter().sum::<f64>() / steps.len() as f64
+    };
+    let (still, rippled) = (texture(&calm), texture(&windy));
+    assert!(rippled > 4.0 * still + 0.5, "{rippled:.2} a pixel under wind against {still:.2} calm");
+}
+
+/// Windows light up at night. A 60 m tower seen from 250 m off its east face, at the exposure an
+/// eye adapted to the dark reaches: by night its lit panes stand out from the wall; by day, with
+/// the sun up, the wall is plain.
+#[test]
+fn windows_light_up_at_night() {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (320, 240);
+    let Some(mut capture) = Capture::for_test(SIZE.0, SIZE.1) else {
+        return;
+    };
+    capture.add_reference_ground();
+    let (lat, lon) = geo(key(), DVec2::splat(2048.0), 4096);
+    let s = surface(-surface(0.0).geoid(lat, lon) as f32);
+    let t = Arc::new(tile(
+        ring(&[(1950, 1950), (2150, 1950), (2150, 2150), (1950, 2150)]),
+        Vec::new(),
+        Some(60.0),
+    ));
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    link.want([t]).unwrap();
+    let [n, e, d] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -d;
+    let target = DVec3::from(to_ecef(lat, lon, 30.0));
+    let frame = |capture: &mut Capture, sun: DVec3, exposure: Exposure| {
+        let eye = target + e * 250.0;
+        let inputs = FrameInputs {
+            eye_ecef: eye,
+            forward: (target - eye).normalize().as_vec3(),
+            up: up.as_vec3(),
+            fov_y: 40_f32.to_radians(),
+            sun: sun.normalize().as_vec3(),
+            exposure,
+            dt: 1.0 / 60.0,
+        };
+        capture.frame(&inputs).unwrap();
+        capture.frame(&inputs).unwrap()
+    };
+    let night_sun = -up * 0.5 + n;
+    let night = Exposure::Manual(0.18 * 8192.0);
+    let start = Instant::now();
+    while link.status().gpu_tiles != 1 {
+        frame(&mut capture, night_sun, night);
+        assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+    }
+    let dark = frame(&mut capture, night_sun, night);
+    let day = frame(&mut capture, up + e, Exposure::Manual(8.0));
+    if let Some(out) = std::env::var_os("VFS_ASSETS_OUT") {
+        let dir = std::path::Path::new(&out).join("scenery-captures");
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, pixels) in [("windows-night.png", &dark), ("windows-day.png", &day)] {
+            let file = std::fs::File::create(dir.join(name)).unwrap();
+            let mut enc = png::Encoder::new(file, SIZE.0, SIZE.1);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            enc.write_header().unwrap().write_image_data(pixels).unwrap();
+        }
+    }
+    // Panes show as sharp steps along the wall: the share of the wall's middle whose brightness
+    // jumps by more than 40 levels to the next pixel.
+    let panes = |pixels: &[u8]| {
+        let luma = |x: u32, y: u32| {
+            let i = ((y * SIZE.0 + x) * 4) as usize;
+            pixels[i..i + 3].iter().map(|&c| f64::from(c)).sum::<f64>() / 3.0
+        };
+        let (mut steps, mut all) = (0, 0);
+        for y in SIZE.1 * 2 / 5..SIZE.1 * 3 / 5 {
+            for x in SIZE.0 * 3 / 8..SIZE.0 * 5 / 8 {
+                all += 1;
+                if (luma(x + 1, y) - luma(x, y)).abs() > 40.0 {
+                    steps += 1;
+                }
+            }
+        }
+        f64::from(steps) / f64::from(all)
+    };
+    let (night_steps, day_steps) = (panes(&dark), panes(&day));
+    eprintln!("pane edges: {night_steps:.3} of the wall by night, {day_steps:.3} by day");
+    assert!(night_steps > 0.02, "{night_steps:.3} of the wall steps at night: no lit panes");
+    assert!(day_steps < 0.005, "{day_steps:.3} of the wall steps by day");
 }

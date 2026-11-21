@@ -281,6 +281,18 @@ mod tests {
         Ok(())
     }
 
+    /// A capture on a hardware adapter, or `None` where the Vello GPU checks are skipped: on a
+    /// machine without a Vulkan, Metal or DX12 adapter (`Capture::for_test`), and on a software
+    /// one, where Vello compute can crash (Windows CI WARP). Any other setup failure panics.
+    fn hardware_capture() -> Option<Capture> {
+        let capture = Capture::for_test(64, 64)?;
+        if capture.gpu().is_software_adapter() {
+            eprintln!("Skipping avionics GPU capture on software adapter {}", capture.adapter());
+            return None;
+        }
+        Some(capture)
+    }
+
     #[test]
     fn offscreen_capture_renders_cockpit_atlas_and_detached_displays() -> Result<()> {
         let snap = sample_trimmed_snapshot()?;
@@ -314,12 +326,10 @@ mod tests {
             &history,
         );
 
-        let capture = Capture::new(64, 64)?;
-        let gpu = capture.gpu();
-        if gpu.is_software_adapter() {
-            // Skip vello GPU compute pipeline dispatch on software adapters (e.g. Windows CI WARP)
+        let Some(capture) = hardware_capture() else {
             return Ok(());
-        }
+        };
+        let gpu = capture.gpu();
 
         let out_dir =
             std::env::var("VFS_ASSETS_OUT").map(PathBuf::from).unwrap_or_else(|_| std::env::temp_dir());
@@ -462,11 +472,10 @@ mod tests {
         let snap = sample_trimmed_snapshot()?;
         let readings = InstrumentReadings::from_sensors(&snap.sensors);
 
-        let capture = Capture::new(64, 64)?;
-        let gpu = capture.gpu();
-        if gpu.is_software_adapter() {
+        let Some(capture) = hardware_capture() else {
             return Ok(());
-        }
+        };
+        let gpu = capture.gpu();
 
         let mut atlas = CockpitAvionicsAtlas::new(gpu)?;
         assert_eq!(atlas.redraw_count(), 0);
