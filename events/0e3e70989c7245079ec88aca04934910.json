@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-21T09:29:47+00:00",
+  "reason": "verify main + KJAC kit (aae0d32)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "918b57873c5f4cf18279c4938678b95a",
+  "updated_at": "2026-11-21T09:29:47+00:00"
+}
