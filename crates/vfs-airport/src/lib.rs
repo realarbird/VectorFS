@@ -14,14 +14,15 @@ use bytemuck::{Pod, Zeroable};
 use glam::DVec3;
 use vfs_core::types::TerrainSampler;
 use vfs_render::{
-    FOG_WGSL, FORWARD_WGSL, FrameView, GeometryPass, Gpu, Hot, Reloads, Shader, Source, VIEW_WGSL,
-    depth_state, gbuffer_targets, transparent_depth_state, transparent_target,
+    FOG_WGSL, FORWARD_WGSL, FrameView, GeometryPass, Gpu, Hot, LAMP_POOLS_WGSL, PoolLamp, Reloads, Shader,
+    Source, VIEW_WGSL, depth_state, gbuffer_targets, lamp_pipelines, lamp_pool_constants,
+    transparent_depth_state, transparent_target,
 };
 use vfs_world::airports::Airport;
 
 pub use geometry::{
-    APPROACH_BEAM, BAR_BEAM, BLUE, Geometry, Light, LightKind, PAPI_BEAM, TaxiwayPlan, beam, papi_colour,
-    reciprocal,
+    APPROACH_BEAM, BAR_BEAM, BLUE, FloodMast, Geometry, Light, LightKind, MAST_HEIGHT, MAST_SPACING,
+    PAPI_BEAM, TaxiwayPlan, beam, papi_colour, reciprocal,
 };
 pub use kit::{
     KJAC_LAYOUT_TOML, KitError, Layout, LayoutCatalogueDelta, PlacedStructure, RunwayFrame, RunwaySpec,
@@ -38,7 +39,18 @@ const FLASH_BOOST: f32 = 2.4;
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Uniform {
     offset: [f32; 4],
+    /// xyz: the ellipsoid's normal at the anchor, the way the floodlight masts stand.
+    up: [f32; 4],
 }
+
+/// The apron floodlights' light: each mast a head of fixtures giving off 400 000 lm below the
+/// horizontal, about four 1 kW metal halide floodlights, which puts some 50 lux on the apron
+/// under it and ICAO's 20 lux on average between masts 100 m apart; a cool white, against the
+/// airport's incandescent [1, 0.95, 0.82]; switched on at sunset; the head 2 m across. Estimates.
+const FLOOD_LUMENS: f64 = 400_000.0;
+const FLOOD_COLOUR: [f32; 3] = [0.92, 0.96, 1.0];
+const FLOOD_ON_DEG: f64 = -1.0;
+const FLOOD_LENS_M: f32 = 2.0;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -92,13 +104,20 @@ pub use vfs_render::SPRITE_PROFILE;
 /// The quads along one lamp's wet reflection, each following the Earth's curve (airport.wgsl).
 const REFLECTION_PIECES: u32 = 8;
 
-/// The airport shader's pieces, with [`SPRITE_PROFILE`] and [`REFLECTION_PIECES`] written in so
-/// the shader and the draw cannot differ.
+/// The airport shader's pieces, with [`SPRITE_PROFILE`] (among the lamp pools' constants) and
+/// [`REFLECTION_PIECES`] written in so the shader and the draw cannot differ, and the lamp pools
+/// for the apron floodlights.
 fn shader_sources() -> Vec<Source> {
-    let constants = format!(
-        "const SPRITE_PROFILE: f32 = {SPRITE_PROFILE:?};\nconst REFLECTION_PIECES: u32 = {REFLECTION_PIECES}u;\n"
-    );
-    vec![VIEW_WGSL.into(), FOG_WGSL.into(), FORWARD_WGSL.into(), constants.into(), AIRPORT_WGSL.into()]
+    let constants =
+        format!("const REFLECTION_PIECES: u32 = {REFLECTION_PIECES}u;\n") + &lamp_pool_constants();
+    vec![
+        VIEW_WGSL.into(),
+        FOG_WGSL.into(),
+        FORWARD_WGSL.into(),
+        constants.into(),
+        LAMP_POOLS_WGSL.into(),
+        AIRPORT_WGSL.into(),
+    ]
 }
 
 /// A light's sprite as the shader draws it, `distance` metres away with `per_pixel` radians to a
@@ -173,6 +192,10 @@ struct Mesh {
     index_count: u32,
     lights: Vec<Light>,
     instances: wgpu::Buffer,
+    /// The apron floodlight masts, one instance each, and how many.
+    floods: Option<(wgpu::Buffer, u32)>,
+    /// The ellipsoid's normal at the anchor.
+    up: glam::Vec3,
 }
 
 pub struct AirportPass {
@@ -292,6 +315,8 @@ impl AirportPass {
             index_count: built.indices.len() as u32,
             lights: built.lights,
             instances,
+            floods: flood_buffer(gpu, built.anchor, &built.floods),
+            up: zenith(built.anchor),
         });
     }
 }
@@ -313,7 +338,10 @@ impl GeometryPass for AirportPass {
         gpu.queue.write_buffer(
             &self.uniform,
             0,
-            bytemuck::bytes_of(&Uniform { offset: offset.extend(per_pixel).to_array() }),
+            bytemuck::bytes_of(&Uniform {
+                offset: offset.extend(per_pixel).to_array(),
+                up: mesh.up.extend(0.0).to_array(),
+            }),
         );
         // The flash runs from the farthest bar to the threshold, on the display's clock.
         if view.dt.is_finite() {
@@ -355,11 +383,19 @@ impl GeometryPass for AirportPass {
 
     fn draw_transparent(&self, pass: &mut wgpu::RenderPass<'_>) {
         let Some(mesh) = &self.mesh else { return };
+        pass.set_bind_group(1, &self.group, &[]);
+        // The pools of the floodlights' light on the aprons, then the floodlights themselves.
+        if let Some((floods, count)) = &mesh.floods {
+            pass.set_vertex_buffer(0, floods.slice(..));
+            for pipeline in [&self.pipelines.flood_pools, &self.pipelines.floods] {
+                pass.set_pipeline(pipeline);
+                pass.draw(0..6, 0..*count);
+            }
+        }
         if mesh.lights.is_empty() {
             return;
         }
         pass.set_pipeline(&self.pipelines.light);
-        pass.set_bind_group(1, &self.group, &[]);
         pass.set_vertex_buffer(0, mesh.instances.slice(..));
         pass.draw(0..6, 0..mesh.lights.len() as u32);
         // Their reflections in wet pavement, in REFLECTION_PIECES quads each; a dry frame's
@@ -373,6 +409,42 @@ struct Pipelines {
     surface: wgpu::RenderPipeline,
     light: wgpu::RenderPipeline,
     reflection: wgpu::RenderPipeline,
+    flood_pools: wgpu::RenderPipeline,
+    floods: wgpu::RenderPipeline,
+}
+
+/// The ellipsoid's normal at `point`.
+fn zenith(point: DVec3) -> glam::Vec3 {
+    let g = vfs_core::geodesy::from_ecef(point.to_array());
+    DVec3::new(g.lat.cos() * g.lon.cos(), g.lat.cos() * g.lon.sin(), g.lat.sin()).as_vec3()
+}
+
+/// The floodlight masts as an instance buffer, their feet relative to `anchor`; none without.
+fn flood_buffer(gpu: &Gpu, anchor: DVec3, masts: &[FloodMast]) -> Option<(wgpu::Buffer, u32)> {
+    if masts.is_empty() {
+        return None;
+    }
+    let lamps: Vec<PoolLamp> = masts
+        .iter()
+        .map(|m| {
+            PoolLamp::new(
+                (m.foot - anchor).as_vec3().to_array(),
+                m.height as f32,
+                FLOOD_COLOUR,
+                FLOOD_LUMENS,
+                FLOOD_ON_DEG,
+                FLOOD_LENS_M,
+            )
+        })
+        .collect();
+    let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("airport floodlights"),
+        size: std::mem::size_of_val(lamps.as_slice()) as u64,
+        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    gpu.queue.write_buffer(&buffer, 0, bytemuck::cast_slice(&lamps));
+    Some((buffer, lamps.len() as u32))
 }
 
 fn pipelines(device: &wgpu::Device, layout: &wgpu::PipelineLayout, source: &str) -> Pipelines {
@@ -443,7 +515,8 @@ fn pipelines(device: &wgpu::Device, layout: &wgpu::PipelineLayout, source: &str)
     };
     let light = lamps("airport lights", "vs_light", "fs_light");
     let reflection = lamps("airport light reflections", "vs_reflection", "fs_reflection");
-    Pipelines { surface, light, reflection }
+    let [flood_pools, floods] = lamp_pipelines(device, layout, &module, "vs_flood_pool", "vs_flood");
+    Pipelines { surface, light, reflection, flood_pools, floods }
 }
 
 #[cfg(test)]

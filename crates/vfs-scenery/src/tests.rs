@@ -1378,33 +1378,6 @@ fn only_lit_road_classes_get_lamps_and_tunnels_stay_dark() {
 }
 
 #[test]
-fn a_streetlamps_light_goes_down_and_its_lumens_are_kept() {
-    // Straight down it gives LAMP_NADIR of its peak, its most about 65 degrees out, and the
-    // spread runs on smoothly through the horizontal.
-    assert!((lamp_spread(1.0) - 0.35).abs() < 1e-12);
-    let peak = (0..=900)
-        .map(|i| f64::from(i) / 10.0)
-        .max_by(|a, b| lamp_spread(a.to_radians().cos()).total_cmp(&lamp_spread(b.to_radians().cos())))
-        .unwrap();
-    assert!((63.0..=70.0).contains(&peak), "brightest {peak} degrees out");
-    assert!((lamp_spread(1e-9) - lamp_spread(-1e-9)).abs() < 1e-6);
-    // Its peak intensity puts its lumens below the horizontal: 2π ∫ I(c) dc, finely.
-    let lumens = 8000.0;
-    let i = peak_candela(lumens);
-    let below: f64 = (0..100_000).map(|k| lamp_spread((f64::from(k) + 0.5) / 1e5)).sum::<f64>() / 1e5;
-    assert!((std::f64::consts::TAU * i * below - lumens).abs() < 1.0);
-    // About 3% as much again goes up.
-    let above: f64 = (0..100_000).map(|k| lamp_spread(-(f64::from(k) + 0.5) / 1e5)).sum::<f64>() / 1e5;
-    let share = above / below;
-    assert!((0.01..0.05).contains(&share), "{share:.3} of the light goes up");
-    // A residential street under a lamp 8 m up: about 10 lux on the ground, and the pavement's
-    // luminance about 0.4 cd/m², as street lighting practice has it.
-    let lux = i * lamp_spread(1.0) / 64.0;
-    let nits = GROUND_REFLECTANCE / std::f64::consts::PI * lux;
-    assert!((5.0..20.0).contains(&lux) && (0.2..0.8).contains(&nits), "{lux:.1} lux, {nits:.2} nits");
-}
-
-#[test]
 fn streetlamps_wait_for_the_ground_under_them() {
     let s = surface(100.0);
     let mut t = decode_tile(key(), "test", &[]).unwrap();
@@ -1419,7 +1392,7 @@ fn streetlamps_wait_for_the_ground_under_them() {
     assert!(m.lamp_stats.lamps > 10);
     // The bounds hold the lamps and the pools of their light.
     for foot in lamp_feet(&m) {
-        assert!(foot.distance(m.bounds.0) + POOL_REACH * 8.0 <= m.bounds.1 + 1e-6);
+        assert!(foot.distance(m.bounds.0) + vfs_render::POOL_REACH * 8.0 <= m.bounds.1 + 1e-6);
     }
 }
 

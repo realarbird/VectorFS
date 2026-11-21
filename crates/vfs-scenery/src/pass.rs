@@ -3,8 +3,8 @@ use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Vec4};
 use std::{collections::BTreeMap, num::NonZeroU64, sync::Arc};
 use vfs_render::{
-    FOG_WGSL, FrameView, GeometryPass, Gpu, Hot, Reloads, SHADOW_FORMAT, SPRITE_PROFILE, Shader,
-    ShadowTarget, VIEW_WGSL, depth_state, gbuffer_targets, transparent_depth_state, transparent_target,
+    FOG_WGSL, FrameView, GeometryPass, Gpu, Hot, LAMP_POOLS_WGSL, Reloads, SHADOW_FORMAT, Shader,
+    ShadowTarget, VIEW_WGSL, depth_state, gbuffer_targets, lamp_pipelines, lamp_pool_constants,
 };
 use vfs_world::{tiles::TileKey, vector::VectorTile};
 const SHADER: Shader = vfs_render::shader!("scenery.wgsl");
@@ -146,23 +146,11 @@ impl Buildings {
             bind_group_layouts: &[Some(view_layout), Some(&draw_layout)],
             immediate_size: 0,
         });
-        // The frame's unit of radiance, for the night windows' light, and the streetlamps' sprite
-        // profile and spread of light (lamps.rs).
-        let constants = [
-            ("NITS_PER_UNIT", vfs_render::NITS_PER_UNIT),
-            ("SPRITE_PROFILE", SPRITE_PROFILE),
-            ("LAMP_NADIR", crate::lamps::LAMP_NADIR as f32),
-            ("LAMP_PEAK_DEG", crate::lamps::LAMP_PEAK_DEG as f32),
-            ("LAMP_FALL_DEG", crate::lamps::LAMP_FALL_DEG as f32),
-            ("LAMP_EDGE", crate::lamps::LAMP_EDGE as f32),
-            ("LAMP_UP", crate::lamps::LAMP_UP as f32),
-            ("LAMP_UP_DEG", crate::lamps::LAMP_UP_DEG as f32),
-            ("GROUND_REFLECTANCE", GROUND_REFLECTANCE as f32),
-            ("POOL_REACH", POOL_REACH as f32),
-        ]
-        .map(|(name, value)| format!("const {name}: f32 = {value:?};\n"))
-        .concat();
-        let sources = vec![VIEW_WGSL.into(), FOG_WGSL.into(), constants.into(), SHADER.into()];
+        // The frame's unit of radiance, for the night windows' light, and the streetlamps' light.
+        let constants =
+            format!("const NITS_PER_UNIT: f32 = {:?};\n", vfs_render::NITS_PER_UNIT) + &lamp_pool_constants();
+        let sources =
+            vec![VIEW_WGSL.into(), FOG_WGSL.into(), constants.into(), LAMP_POOLS_WGSL.into(), SHADER.into()];
         let pipelines = Hot::new(gpu, "scenery buildings", sources, move |gpu, source| {
             let d = &gpu.device;
             let module = d.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -202,38 +190,10 @@ impl Buildings {
                 })
             };
             // Streetlamps and their pools: additive, over the lit frame, behind nearer surfaces.
-            let lamps = |label, vertex, fragment| {
-                d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                    label: Some(label),
-                    layout: Some(&layout),
-                    vertex: wgpu::VertexState {
-                        module: &module,
-                        entry_point: Some(vertex),
-                        compilation_options: Default::default(),
-                        buffers: &[Some(wgpu::VertexBufferLayout {
-                            array_stride: size_of::<StreetLamp>() as u64,
-                            step_mode: wgpu::VertexStepMode::Instance,
-                            attributes: &wgpu::vertex_attr_array![
-                                0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32, 4 => Float32
-                            ],
-                        })],
-                    },
-                    fragment: Some(wgpu::FragmentState {
-                        module: &module,
-                        entry_point: Some(fragment),
-                        compilation_options: Default::default(),
-                        targets: &[Some(transparent_target())],
-                    }),
-                    primitive: wgpu::PrimitiveState { cull_mode: None, ..Default::default() },
-                    depth_stencil: Some(transparent_depth_state()),
-                    multisample: wgpu::MultisampleState::default(),
-                    multiview_mask: None,
-                    cache: None,
-                })
-            };
+            let [pools, lamps] = lamp_pipelines(d, &layout, &module, "vs_pool", "vs_lamp");
             Pipelines {
-                lamps: lamps("scenery streetlamps", "vs_lamp", "fs_lamp"),
-                pools: lamps("scenery streetlamp pools", "vs_pool", "fs_pool"),
+                lamps,
+                pools,
                 buildings: pipeline("scenery buildings", true, depth_state()),
                 // As the airport's asphalt: in front of the terrain's coarser drape at range.
                 water: pipeline(

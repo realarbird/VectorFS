@@ -1,9 +1,12 @@
 // Runways: the asphalt and its paint into the G-buffer, and their lights over the lit frame.
-// Prepended with view.wgsl and forward.wgsl.
+// Prepended with view.wgsl, fog.wgsl, forward.wgsl, the constants lib.rs writes in and
+// vfs-render's lamp_pools.wgsl.
 
 struct Airport {
     // xyz: the airport's anchor relative to the eye, metres; w: radians per pixel vertically.
     offset: vec4f,
+    // xyz: the ellipsoid's normal at the anchor, the way the floodlight masts stand.
+    up: vec4f,
 }
 
 @group(0) @binding(0) var<uniform> view: View;
@@ -325,4 +328,13 @@ fn fs_reflection(in: ReflectionOut) -> @location(0) vec4f {
     let radiance = fresnel * slopes * masking / (4.0 * max(e.z, 1e-3) * d2);
     // Additive, as the lamps are.
     return vec4f(in.colour * radiance, 0.0);
+}
+
+// The apron floodlights (lib.rs), drawn by vfs-render's lamp_pools.wgsl: the pools of their light
+// on the aprons, then the masts' heads. Their feet are relative to the anchor.
+@vertex fn vs_flood_pool(@builtin(vertex_index) index: u32, lamp: LampIn) -> PoolOut {
+    return lamp_pool(index, lamp, airport.offset.xyz + lamp.foot, airport.up.xyz);
+}
+@vertex fn vs_flood(@builtin(vertex_index) index: u32, lamp: LampIn) -> LampOut {
+    return lamp_sprite(index, lamp, airport.offset.xyz + lamp.foot, airport.up.xyz, airport.offset.w);
 }

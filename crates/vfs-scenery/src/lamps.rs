@@ -3,13 +3,12 @@
 //! A lamp stands at the roadside every so many metres, by the road's class, where enough
 //! buildings stand near it; rural roads stay dark. Each is a fixture whose light goes mostly down
 //! and a pool of that light on the ground below it, which is most of what an aircraft above sees
-//! (scenery.wgsl). Their photocells switch them on as the sun sets.
+//! (vfs-render's lamp pools). Their photocells switch them on as the sun sets.
 //!
 //! Lamps stand where a road crosses a global grid, so neighbouring tiles agree on them whatever
 //! their pieces of the road are, and each is kept only by the tile its place on the road lies in.
 
 use crate::mesh::{dependency_keys, ecef, geo};
-use bytemuck::{Pod, Zeroable};
 use glam::{DVec2, DVec3};
 use std::collections::BTreeSet;
 use vfs_core::{
@@ -31,26 +30,6 @@ pub const MAX_TILE_LAMPS: usize = 16_384;
 const BUILT_UP_REACH_M: f64 = 100.0;
 const BUILT_UP_BUILDINGS: f64 = 6.0;
 
-/// The light's spread, as a share of its peak intensity by the cosine `c` of its angle from
-/// straight down: `LAMP_NADIR` straight down, rising to the peak by `LAMP_PEAK` from it, as a
-/// street fixture throws its light along the road; falling to `LAMP_EDGE` at the horizontal; and
-/// above it to `LAMP_EDGE * LAMP_UP` by 15 degrees up, the glare a refractor or drop lens sends
-/// up: about 3% of the light goes up, between modern full cut-off fixtures' none and older ones'
-/// several percent. The shares are estimates, the same in scenery.wgsl, which has them written
-/// in.
-pub const LAMP_NADIR: f64 = 0.35;
-pub const LAMP_PEAK_DEG: f64 = 65.0;
-pub const LAMP_FALL_DEG: f64 = 70.0;
-pub const LAMP_EDGE: f64 = 0.1;
-pub const LAMP_UP: f64 = 0.1;
-pub const LAMP_UP_DEG: f64 = 15.0;
-/// How much of the light on the ground it gives back, as a diffuse surface: asphalt about 0.08,
-/// concrete about 0.25, grass and gardens between. An estimate.
-pub const GROUND_REFLECTANCE: f64 = 0.12;
-/// A pool of light reaches this many lamp heights from its foot, the last part fading out. At
-/// five heights the ground gets about 1.4% of its illuminance under the lamp.
-pub const POOL_REACH: f64 = 5.0;
-
 /// High-pressure sodium's orange and an LED's warm white, as a fraction of the intensity per
 /// channel; a street has one or the other. Both estimates, against the airport's incandescent
 /// white of [1, 0.95, 0.82].
@@ -61,21 +40,10 @@ const SODIUM_SHARE: f64 = 0.4;
 /// of daylight left.
 const SWITCH_DEG: (f64, f64) = (-4.5, -2.0);
 
-/// One streetlamp as the shader reads it.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
-pub struct StreetLamp {
-    /// The ground under the fixture, relative to the tile's centre, metres in ECEF axes.
-    pub foot: [f32; 3],
-    /// The fixture's height over it, metres.
-    pub height: f32,
-    /// Linear colour, a fraction of the intensity per channel.
-    pub colour: [f32; 3],
-    /// Peak intensity in frame units: candela over `NITS_PER_UNIT`.
-    pub intensity: f32,
-    /// The sine of the sun's elevation below which the lamp is lit.
-    pub on_below: f32,
-}
+/// One streetlamp as the shader reads it, its foot relative to the tile's centre.
+pub type StreetLamp = vfs_render::PoolLamp;
+/// A streetlamp's lens across, metres: a cobra head's refractor.
+const LENS_M: f32 = 0.5;
 
 /// A road class's lighting: how far apart its lamps stand along it, how high, how much light
 /// each gives off (lumens leaving the fixture), how far from the centreline, and whether they
@@ -105,32 +73,6 @@ fn fixture(class: &str) -> Option<Fixture> {
         "minor" => f(60.0, 8.0, 8_000.0, 5.0, false),
         _ => return None,
     })
-}
-
-fn smoothstep(edge0: f64, edge1: f64, x: f64) -> f64 {
-    let t = ((x - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
-
-/// The lamp's intensity towards a direction whose angle from straight down has cosine `c`, as a
-/// share of its peak. The shader's `lamp_spread` computes the same.
-pub fn lamp_spread(c: f64) -> f64 {
-    if c >= 0.0 {
-        let rise = LAMP_NADIR + (1.0 - LAMP_NADIR) * smoothstep(1.0, LAMP_PEAK_DEG.to_radians().cos(), c);
-        rise * (1.0 + (LAMP_EDGE - 1.0) * smoothstep(LAMP_FALL_DEG.to_radians().cos(), 0.0, c))
-    } else {
-        LAMP_EDGE * (1.0 + (LAMP_UP - 1.0) * smoothstep(0.0, -LAMP_UP_DEG.to_radians().sin(), c))
-    }
-}
-
-/// The peak intensity, candela, of a fixture giving off `lumens` below the horizontal with
-/// [`lamp_spread`]'s shape: the flux is `2π ∫ I(θ) sin θ dθ`, which is `2π ∫ I(c) dc` from 0 to
-/// 1. The little it sends up is left out.
-pub fn peak_candela(lumens: f64) -> f64 {
-    const STEPS: u32 = 512;
-    let integral: f64 = (0..STEPS).map(|i| lamp_spread((f64::from(i) + 0.5) / f64::from(STEPS))).sum::<f64>()
-        / f64::from(STEPS);
-    lumens / (std::f64::consts::TAU * integral)
 }
 
 /// A stable hash of a few numbers to 0 to 1.
@@ -252,7 +194,7 @@ pub fn place_lamps(
     const EXTENT: f64 = 4096.0;
     let buildings = Buildings::new(tile, EXTENT, 64.0);
     let reach = BUILT_UP_REACH_M / tile_m * EXTENT;
-    let switch = |h: f64| (SWITCH_DEG.0 + (SWITCH_DEG.1 - SWITCH_DEG.0) * h).to_radians().sin() as f32;
+    let switch = |h: f64| SWITCH_DEG.0 + (SWITCH_DEG.1 - SWITCH_DEG.0) * h;
     for feature in &tile.transportation {
         let a = &feature.attributes;
         let Some(class) = a.class.as_deref() else { continue };
@@ -263,7 +205,6 @@ pub fn place_lamps(
         let Geometry::Lines(lines) = &feature.geometry else { continue };
         let identity = feature.id.unwrap_or(u64::from(feature.ordinal) | 1 << 63);
         let colour = if hash(&[identity, 1]) < SODIUM_SHARE { SODIUM } else { LED };
-        let intensity = (peak_candela(fixture.lumens) / f64::from(vfs_render::NITS_PER_UNIT)) as f32;
         let bridge = a.brunnel.as_deref() == Some("bridge");
         // A street's lamps stand on one side, the same along it; a main road's alternate.
         let side = if hash(&[identity, 2]) < 0.5 { -1.0 } else { 1.0 };
@@ -340,13 +281,14 @@ pub fn place_lamps(
                     }
                     let foot = ecef(lat, lon, ground) - centre;
                     let place = [identity, part as u64, index as u64, k as u64];
-                    lamps.push(StreetLamp {
-                        foot: foot.as_vec3().to_array(),
-                        height: fixture.height_m as f32,
+                    lamps.push(StreetLamp::new(
+                        foot.as_vec3().to_array(),
+                        fixture.height_m as f32,
                         colour,
-                        intensity,
-                        on_below: switch(hash(&place)),
-                    });
+                        fixture.lumens,
+                        switch(hash(&place)),
+                        LENS_M,
+                    ));
                 }
                 along += length;
             }

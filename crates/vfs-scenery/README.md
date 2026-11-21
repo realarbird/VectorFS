@@ -104,7 +104,9 @@ below. Lamps wait, counted in `LampStats::missing_surface`, until the elevation 
 loaded, and the tile's surface stamp covers their ground. A lamp is 36 bytes in the tile's GPU
 budget.
 
-The shader draws each lamp twice over the lit frame, additively: the fixture as a sprite
+The light model is vfs-render's `lamp_pools` (`PoolLamp`, `lamp_spread`, `peak_candela` and
+`lamp_pools.wgsl`), which the airport's apron floodlights share. The shader draws each lamp twice
+over the lit frame, additively: the fixture as a sprite
 (0.5 m lens, the airport's sprite profile), giving off its intensity towards the eye by
 `lamp_spread`, and the pool of its light on the ground. The spread is a share of the peak by the
 angle from straight down: 0.35 straight down, the peak 65 degrees out (as a street fixture throws

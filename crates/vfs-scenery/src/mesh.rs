@@ -856,7 +856,8 @@ pub fn build_buildings_with_exclusions(
         }
         let centre = (low + high) * 0.5;
         // A lamp's pool of light reaches POOL_REACH of its heights around its foot.
-        let pools = mesh.lamps.iter().map(|l| POOL_REACH * f64::from(l.height)).fold(0.0, f64::max);
+        let pools =
+            mesh.lamps.iter().map(|l| vfs_render::POOL_REACH * f64::from(l.height)).fold(0.0, f64::max);
         mesh.bounds = (mesh.centre + centre, centre.distance(high) + pools);
     }
     mesh.stamp = SurfaceStamp::new(surface, targets);

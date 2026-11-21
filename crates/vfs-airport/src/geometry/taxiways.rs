@@ -40,6 +40,17 @@ const EDGE_LIFT: f64 = 0.35;
 const EDGE_LAMP: (f32, f32) = (0.2, 400.0);
 /// Aviation blue: the fraction of the lamp's light the filter passes in each channel.
 pub const BLUE: [f32; 3] = [0.1, 0.3, 1.0];
+/// Apron floodlight masts stand about this far apart along the aprons' edges, just off the
+/// pavement, and this tall: about 100 m apart, 25 m up, as for a general aviation or regional
+/// apron lit to ICAO's 20 lux. A mast stays out of the runways' transitional surfaces (7:1 from
+/// the primary surface, 76 m either side of a runway's centreline, so 25 m up stands 250 m out)
+/// and out of the taxiways' object free areas (about 40 m either side of a centreline). So they
+/// line the aprons' landside edges.
+pub const MAST_SPACING: f64 = 100.0;
+pub const MAST_HEIGHT: f64 = 25.0;
+const MAST_SETBACK: f64 = 3.0;
+const MAST_RUNWAY_CLEARANCE: f64 = 250.0;
+const MAST_TAXIWAY_CLEARANCE: f64 = 45.0;
 
 type Point = [f64; 2];
 
@@ -184,6 +195,23 @@ fn edge_candidates(segments: &[Segment], side: f64, offset: f64) -> Vec<Point> {
     out
 }
 
+/// Points every `spacing` metres along `segments`, straight or curved alike, `offset` to the
+/// `side`.
+fn spaced(segments: &[Segment], side: f64, offset: f64, spacing: f64) -> Vec<Point> {
+    let mut out = Vec::new();
+    let mut s0 = 0.0;
+    let mut next = 0.0;
+    for segment in segments {
+        let n = left(segment.direction);
+        while next <= s0 + segment.length {
+            out.push(along(along(segment.start, segment.direction, next - s0), n, side * offset));
+            next += spacing;
+        }
+        s0 += segment.length;
+    }
+    out
+}
+
 /// Twice the signed area of a closed ring: positive when it winds anticlockwise (east to north).
 fn signed_area(ring: &[Point]) -> f64 {
     ring.windows(2).map(|w| w[0][0] * w[1][1] - w[1][0] * w[0][1]).sum()
@@ -203,12 +231,18 @@ pub struct TaxiwayPlan {
     holds: Vec<([(f64, f64); 4], bool)>,
     /// Each taxilane and lead-in line quad, as `quads`.
     guides: Vec<[(f64, f64); 4]>,
+    /// Each apron floodlight mast's foot, as `lights`.
+    masts: Vec<(f64, f64)>,
 }
 
 impl TaxiwayPlan {
     /// Whether there is nothing to draw.
     pub fn is_empty(&self) -> bool {
-        self.quads.is_empty() && self.lights.is_empty() && self.holds.is_empty() && self.guides.is_empty()
+        self.quads.is_empty()
+            && self.lights.is_empty()
+            && self.holds.is_empty()
+            && self.guides.is_empty()
+            && self.masts.is_empty()
     }
 
     /// The plan for `airport`'s pavement bake; an airport without one has none. A bake that does
@@ -283,14 +317,41 @@ impl TaxiwayPlan {
             }
         }
         // Apron edges: each ring's off-pavement side is outside an outer ring and inside a hole,
-        // which its winding gives.
+        // which its winding gives. Floodlight masts stand along them too, where clear of the
+        // runways and taxiways.
+        let centrelines: Vec<Vec<Point>> = layout
+            .taxiways()
+            .iter()
+            .map(|t| t.points.iter().map(|p| local.to(p[0], p[1])).collect())
+            .collect();
+        let off_taxiways = |p: Point| {
+            centrelines
+                .iter()
+                .flat_map(|line| line.windows(2))
+                .map(|w| segment_distance(p, w[0], w[1]))
+                .fold(f64::INFINITY, f64::min)
+        };
+        let mut masts: Vec<Point> = Vec::new();
         for apron in layout.aprons() {
             for (index, ring) in apron.rings.iter().enumerate() {
                 let points: Vec<Point> = ring.iter().map(|p| local.to(p[0], p[1])).collect();
                 let anticlockwise = signed_area(&points) > 0.0;
                 let side = if (index == 0) == anticlockwise { -1.0 } else { 1.0 };
-                for p in edge_candidates(&segments(&points), side, EDGE_SETBACK) {
+                let segments = segments(&points);
+                for p in edge_candidates(&segments, side, EDGE_SETBACK) {
                     edge_light(p, &mut plan);
+                }
+                for p in spaced(&segments, side, MAST_SETBACK, MAST_SPACING) {
+                    let (lat, lon) = local.geodetic(p);
+                    if layout.paved(lat, lon)
+                        || runways.distance(p) < MAST_RUNWAY_CLEARANCE
+                        || off_taxiways(p) < MAST_TAXIWAY_CLEARANCE
+                        || masts.iter().any(|&q| length(sub(p, q)) < 0.6 * MAST_SPACING)
+                    {
+                        continue;
+                    }
+                    masts.push(p);
+                    plan.masts.push((lat, lon));
                 }
             }
         }
@@ -401,6 +462,10 @@ impl Geometry {
             self.vertex(c, Paint::Yellow);
             self.vertex(d, Paint::Yellow);
             self.indices.extend([base, base + 1, base + 2, base + 1, base + 3, base + 2]);
+        }
+        for &(lat, lon) in &plan.masts {
+            let (foot, _) = on_surface(surface, lat, lon, 0.0, elevation);
+            self.floods.push(super::FloodMast { foot, height: MAST_HEIGHT });
         }
         let (size, intensity_cd) = EDGE_LAMP;
         for &(lat, lon) in &plan.lights {
@@ -526,6 +591,28 @@ mod tests {
                 .map(|&(a, b, half)| segment_distance(p, a, b) - half)
                 .fold(f64::INFINITY, f64::min)
         }
+    }
+
+    /// Floodlight masts line the aprons' edges off the pavement, out of the runways' transitional
+    /// surfaces and the taxiways' object free areas, about a spacing apart.
+    #[test]
+    fn floodlight_masts_line_the_aprons_clear_of_the_runway_and_taxiways() {
+        let k = kjac();
+        let masts: Vec<Point> = k.geometry.floods.iter().map(|m| k.at(m.foot)).collect();
+        eprintln!("{} floodlight masts at KJAC", masts.len());
+        assert!(masts.len() >= 4, "{} masts", masts.len());
+        for &p in &masts {
+            assert!(!k.paved(p), "{p:?} stands on pavement");
+            assert!(k.runways.distance(p) >= MAST_RUNWAY_CLEARANCE, "{p:?} by a runway");
+            assert!(k.off_centreline(p) >= MAST_TAXIWAY_CLEARANCE, "{p:?} by a taxiway");
+            assert!(k.off_apron_edge(p) <= MAST_SETBACK + 0.5, "{p:?} away from the aprons' edges");
+        }
+        for (i, &p) in masts.iter().enumerate() {
+            for &q in &masts[i + 1..] {
+                assert!(length(sub(p, q)) >= 0.6 * MAST_SPACING, "masts {p:?} and {q:?} too close");
+            }
+        }
+        assert!(k.geometry.floods.iter().all(|m| m.height == MAST_HEIGHT));
     }
 
     /// Blue lights stand just outside every taxiway's edge, never on pavement or by a runway, and
