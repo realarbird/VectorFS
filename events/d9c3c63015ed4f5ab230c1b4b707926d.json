@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-11-21T01:48:53+00:00",
+  "reason": "landing review of PR #5 0c9ee4f: full verify and KJAC captures",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "25d39716ae914b699eecf5cdd2d493ca",
+  "updated_at": "2026-11-21T00:18:53+00:00"
+}

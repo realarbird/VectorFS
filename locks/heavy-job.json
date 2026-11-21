@@ -1,10 +1,10 @@
 {
-  "agent": "codex",
-  "expires_at": "2026-11-19T04:58:06+00:00",
-  "reason": "Full joint Linux verification of open graphics, world trust and test-only M7 gear/steering PR heads",
+  "agent": "claude",
+  "expires_at": "2026-11-21T01:48:53+00:00",
+  "reason": "landing review of PR #5 0c9ee4f: full verify and KJAC captures",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "3c7b6c31c9b74f0fb37627b1004da2c1",
-  "updated_at": "2026-11-19T04:58:06+00:00"
+  "state": "held",
+  "token": "25d39716ae914b699eecf5cdd2d493ca",
+  "updated_at": "2026-11-21T00:18:53+00:00"
 }
