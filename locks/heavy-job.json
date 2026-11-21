@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-21T20:46:50+00:00",
+  "expires_at": "2026-11-21T20:12:16+00:00",
   "reason": "KJAC ground captures with runway rubber",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "0239c8f0875748bcb88d1d1b2501e50d",
-  "updated_at": "2026-11-21T20:06:50+00:00"
+  "updated_at": "2026-11-21T20:12:16+00:00"
 }
