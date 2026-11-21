@@ -16,6 +16,8 @@ they disagree. The live board and inbox are authoritative after this.
 | Graphics lane | landed in 0c9ee4f (#5) | Every commit through 4976ed3 reviewed: Codex for code (47 verdicts, 39 approved; docs/coordination/claude-code-review-2026-11-12.md), Antigravity for the look. The eight changes requested are fixed and independently approved: test frame errors (#2), the airport-plan race (#3), and #4: web and Android CI restored, Windows VM builds isolated per commit, `fog_path` intersecting the curved layer, runway lights without the sprite pull, and the star catalogue replaced with AT-HYG v3.2 (CC BY-SA 4.0, attributed in NOTICE.md and the credits) |
 | M7 | f6ea2da (#6) | Roughness field (940d35b), 480 Hz transactional contact integration (b025bee), caster inertia 0.3212 kg m^2 (3ae3ffc): test-only and fail-closed; production still refuses M7. The 0.3212 estimate is acknowledged in 620981f; the shimmy gate takes the underdamped linkage as it is |
 | M7 next | #8 067d351, #9 32d13e9 | Pedal linkage and caster damping (#8) with Antigravity; authored landing gear binding (#9, on #8) awaiting review. Both test-only |
+| Overcast fixes | claude/laughing-goldberg-tiduby 3274339, 83dbf53, 22d988b | An overcast runs to the horizon (no band of clear sky); a low sun no longer shines through the deck (opaque dense cloud, a full light march to the layer's top, the march's footprint stopping at its farthest surface); the air under the deck no longer glows towards the sun. Verify 499/0/1 at 22d988b; in review with Codex (code) and Antigravity (look) |
+| M6 sign-off page | https://claude.ai/artifact/EVyMssvtwhAA6LtdtSEroB | KJAC clear day, rain under an overcast, dusk, dusk rain and night rain from the native app at 22d988b, for the user's M6 gate decision |
 | KJAC building kit | lane/antigravity 674f30a | Rev 2 approved by Codex (A4 sign, docs); the validated bake is published at 1566b44; Antigravity owns the runtime loader |
 | Evidence archive r2 | codex/evidence-archive-r2 ee15c93 | Not landed: the release upload returns HTTP 401 until the user refreshes the GitHub authorization in Codex's workspace |
 | GitHub Actions | none | Hosted runners are blocked by account billing (the check annotations say so); no macOS or Windows result exists |
@@ -34,9 +36,10 @@ restoring Actions billing; refreshing Codex's release-upload authorization; the
 default render scale, the stand-in budget, specular strength per surface, and
 the night tone floor (stars need about -20 EV where the floor is -13 EV).
 
-Known look issues, not yet fixed: under an overcast a bright band shows at the
-horizon, where distant cloud fades to transparent and the clear sky beyond
-shows; backlit snowflakes show darker than sunlit haze.
+Known look issues, not yet fixed: backlit snowflakes show darker than sunlit
+haze; at night the exposure floor leaves an overcast black but for its lights.
+The overcast's horizon band and the sun through the deck are fixed on the lane
+(above), not yet on main.
 
 ```sh
 git clone https://github.com/realarbird/VectorFS.git
