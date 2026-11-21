@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-21T19:41:16+00:00",
-  "reason": "KJAC ground captures with facade floodlights",
+  "expires_at": "2026-11-21T21:14:15+00:00",
+  "reason": "full cargo xtask verify on lane 922bd99",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "1d24484ca3654ca291d1b7c473ed78bf",
-  "updated_at": "2026-11-21T19:41:16+00:00"
+  "state": "held",
+  "token": "eb0e84249e2d42c2bb3154b3fefe223e",
+  "updated_at": "2026-11-21T19:44:15+00:00"
 }
