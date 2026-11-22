@@ -32,7 +32,8 @@ struct Varyings {
     @location(6) plane: vec2f,
     // Its height along the plane's up, metres, for the storeys of the night windows.
     @location(7) height: f32,
-    // The share of the night windows' full light its building gives off (mesh.rs), by height.
+    // The share of the night windows' full light its building gives off (mesh.rs), by height;
+    // for water, how far the wind runs over it, as a share of the open sea's (its whitecaps).
     @location(8) windows: f32,
 }
 struct GBuffer {
@@ -147,6 +148,58 @@ fn ripples(plane: vec2f, wind: vec2f, dx: vec2f, dy: vec2f) -> vec3f {
     return vec3f(slope, unresolved);
 }
 
+// Whitecaps: breaking crests cover W = 3.84e-6 U^3.41 of open sea at a wind of U m/s
+// (Monahan and O'Muircheartaigh, 1980): none below about 3 m/s, about 1% at 10 m/s, 4% at 15.
+// Each WHITECAP_CELL_M square along the wind may hold a crest at a hashed place and size, as many
+// of them as the cover asks: an ellipse lying across the wind, along its wave's crest, more than
+// twice as long that way. Each flares and fades
+// over WHITECAP_LIFE_S (a whole number of times in the clock's cycle), from its own phase.
+// Foam is a bright diffuse surface, about half the light given back, in place of the mirror.
+// Where the cells span under a few pixels they would shimmer, so the water takes their average.
+const WHITECAP_CELL_M: f32 = 30.0;
+const WHITECAP_LIFE_S: f32 = 6.0;
+const WHITECAP_LEAST_WIND: f32 = 3.0;
+const FOAM_ALBEDO: f32 = 0.55;
+// A crest's half lengths in its cell, along the wind and across it, at its mean size (each is
+// 0.7 to 1.1 of it), and the cover a grid of cells gives when every one holds a crest: the
+// ellipse's area under its soft edge, 0.0402 of the cell over the sizes, by its strength's mean
+// over its life, exp(-4 age), 0.2454. Past that, more grids lie over it, offset, up to
+// WHITECAP_GRIDS; the cover stops at 6%, about 18 m/s.
+const WHITECAP_ELLIPSE: vec2f = vec2f(0.1, 0.24);
+const WHITECAP_FILL: f32 = 0.0402 * 0.2454;
+const WHITECAP_MOST: f32 = 0.06;
+const WHITECAP_GRIDS: i32 = 5;
+
+// The share of the water at `plane` under foam, with the wind `wind` on the plane (m/s, towards
+// where it blows) and `fetch` its share of the open sea's run; `dx` and `dy` are the plane's
+// metres per pixel.
+fn whitecaps(plane: vec2f, wind: vec2f, fetch: f32, dx: vec2f, dy: vec2f) -> f32 {
+    let speed = length(wind);
+    if (fetch <= 0.0 || speed <= WHITECAP_LEAST_WIND) {
+        return 0.0;
+    }
+    let cover = min(3.84e-6 * pow(speed, 3.41), WHITECAP_MOST) * fetch;
+    let wanted = cover / WHITECAP_FILL;
+    let grids = clamp(i32(ceil(wanted)), 1, WHITECAP_GRIDS);
+    let heading = wind / speed;
+    let along = vec2f(dot(plane, heading), dot(plane, vec2f(-heading.y, heading.x))) / WHITECAP_CELL_M;
+    var foam = 0.0;
+    for (var k = 0; k < grids; k++) {
+        let q = along + vec2f(0.37, 0.61) * f32(k);
+        let cell = vec2i(floor(q)) + vec2i(101 * k, -53 * k);
+        let f = fract(q);
+        let centre = vec2f(lattice(cell + vec2i(17, 31)), lattice(cell + vec2i(5, -9))) * vec2f(0.7, 0.46)
+            + vec2f(0.15, 0.27);
+        let size = 0.7 + 0.4 * lattice(cell + vec2i(-7, 41));
+        let reach = length((f - centre) / (WHITECAP_ELLIPSE * size));
+        let age = fract(view.environment.w / WHITECAP_LIFE_S + lattice(cell + vec2i(-23, 11)));
+        let present = select(0.0, 1.0, lattice(cell) < wanted / f32(grids));
+        foam = max(foam, present * (1.0 - smoothstep(0.6, 1.0, reach)) * exp(-4.0 * age));
+    }
+    let cells_per_pixel = max(length(dx), length(dy)) / WHITECAP_CELL_M;
+    return mix(foam, cover, smoothstep(0.1, 0.25, cells_per_pixel));
+}
+
 // Night windows: every wall a grid of bays BAY_M wide and storeys STOREY_M high, counted from a
 // datum on the plane, each with a pane in its middle. LIT_SHARE of them are lit, picked by a hash
 // of the cell so the pattern stays put. Window light is warm interior light through glass, of the
@@ -196,12 +249,17 @@ fn windows(plane: vec2f, height: f32, normal: vec3f, dx: vec2f, dy: vec2f, dhx: 
         // GGX's α² grows by the mean square slope of the ripples the pixel can't show.
         roughness = sqrt(sqrt(pow(WATER_ROUGHNESS, 4.0) + r.z));
     }
+    // Foam on open water under the wind: diffuse and bright, no mirror.
+    var foam = 0.0;
+    if (in.water > 0.5) {
+        foam = whitecaps(in.plane, wind, in.windows, dx, dy);
+    }
     var out: GBuffer;
-    out.albedo = vec4f(in.albedo, 1.0);
-    out.normal = vec4f(normal, roughness);
+    out.albedo = vec4f(mix(in.albedo, vec3f(FOAM_ALBEDO), foam), 1.0);
+    out.normal = vec4f(normal, mix(roughness, 1.0, foam));
     out.motion = in.current.xy / in.current.w - in.previous.xy / in.previous.w;
     // Water reflects as a dielectric does (the resolve's specular); buildings don't ask for it.
-    out.emissive = vec4f(0.0, 0.0, 0.0, in.water);
+    out.emissive = vec4f(0.0, 0.0, 0.0, in.water * (1.0 - foam));
     // Windows light up as the sun goes down, fully once it is 6 degrees under the horizon.
     let dusk = smoothstep(0.0, -0.1, normalize(view.sun_local.xyz).z);
     if (in.water < 0.5 && dusk > 0.0) {

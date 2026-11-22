@@ -66,7 +66,8 @@ impl BuildingVertex {
         [self.albedo[0], self.albedo[1], self.albedo[2]].map(|c| f32::from(c) / 255.0)
     }
     /// The share of the night windows' full light its wall gives off, in the albedo's fourth
-    /// component: by the building's height. Nought for water.
+    /// component: by the building's height. For water, how far the wind runs over it as a share
+    /// of the open sea's, for its whitecaps; water gives off no window light.
     pub fn windows(&self) -> f32 {
         f32::from(self.albedo[3]) / 255.0
     }
@@ -766,6 +767,15 @@ pub fn build_buildings_with_exclusions(
         let sea = a.class.as_deref() == Some("ocean");
         // A river falls along its course, so it follows the ground; other water lies flat.
         let river = a.class.as_deref() == Some("river");
+        // How far the wind runs over it, as a share of the open sea's, for its whitecaps (the
+        // shader's `whitecaps`): rivers raise none, ponds few. Estimates.
+        let fetch = match a.class.as_deref() {
+            Some("ocean") => 1.0,
+            Some("lake") => 0.8,
+            Some("river") => 0.0,
+            Some("pond") | Some("swimming_pool") => 0.1,
+            _ => 0.4,
+        };
         for polygon in polygons {
             let result = (|| -> Result<()> {
                 let Topology { points, triangles, .. } = topology(polygon, &mut budget)?;
@@ -822,7 +832,7 @@ pub fn build_buildings_with_exclusions(
                     for t in triangles.as_chunks::<3>().0 {
                         let p = t.map(|i| points[i]);
                         let [r, g, b] = WATER_ALBEDO;
-                        emit(&mut mesh, p.map(vertex), normal, [r, g, b, 0.0], feature.extent, WATER)?;
+                        emit(&mut mesh, p.map(vertex), normal, [r, g, b, fetch], feature.extent, WATER)?;
                     }
                     Ok(())
                 })();

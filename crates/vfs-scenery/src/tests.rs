@@ -1593,9 +1593,18 @@ fn houses_give_off_less_window_light_than_towers() {
     };
     assert!((box_share(18.0) - 0.2).abs() < 0.003);
     assert!((box_share(60.0) - 1.0).abs() < 0.003);
-    // Water gives off none.
-    let m = build_buildings(&with_water(decode_tile(key(), "test", &[]).unwrap(), "lake"), &s).unwrap();
-    assert!(m.vertices.iter().all(|v| v.windows() == 0.0));
+    // Water's channel holds its fetch instead, for its whitecaps: a lake 0.8 of the open sea's,
+    // a river none. The shader lights no windows on water.
+    let fetch = |class: &str| {
+        let m = build_buildings(&with_water(decode_tile(key(), "test", &[]).unwrap(), class), &s).unwrap();
+        let water: Vec<f32> =
+            m.vertices.iter().filter(|v| v.material() == WATER).map(BuildingVertex::windows).collect();
+        assert!(!water.is_empty() && water.windows(2).all(|w| w[0] == w[1]));
+        water[0]
+    };
+    assert!((fetch("lake") - 0.8).abs() < 0.003);
+    assert_eq!(fetch("river"), 0.0);
+    assert_eq!(fetch("ocean"), 1.0);
 }
 
 /// Adds a wood over the square `x0`..`x1`, `y0`..`y1` (tile units) to `tile`'s landcover.
@@ -1810,4 +1819,88 @@ fn a_woods_trees_stand_on_screen() {
     eprintln!("trees: {changed} pixels changed, {green} of them green");
     assert!(changed > 500, "only {changed} pixels show trees");
     assert!(green * 10 > changed * 8, "the trees aren't green: {green} of {changed}");
+}
+
+/// The share of the frame's lower two thirds much brighter than the calm sea, looking north and
+/// down at water of `class` filling the tile from 200 m, with the sun behind the eye (so no
+/// glitter), under a wind of `wind` m/s from the south.
+fn foam_share(class: &str, winds: &[f64]) -> Option<Vec<f64>> {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (240, 180);
+    let mut capture = Capture::for_test(SIZE.0, SIZE.1)?;
+    let s = surface(0.0);
+    let mut tile = decode_tile(key(), "test", &[]).unwrap();
+    tile.water.push(VectorFeature {
+        id: None,
+        ordinal: 1,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(0, 0), (4096, 0), (4096, 4096), (0, 4096)]),
+            holes: Vec::new(),
+        }]),
+        attributes: Water { class: Some(class.into()), intermittent: None, brunnel: None },
+    });
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    link.want([Arc::new(tile)]).unwrap();
+    let (lat, lon) = geo(key(), DVec2::splat(2048.0), 4096);
+    let [n, _, d] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -d;
+    let pitch = 50_f64.to_radians();
+    let forward = n * pitch.cos() - up * pitch.sin();
+    let inputs = FrameInputs {
+        eye_ecef: DVec3::from(to_ecef(lat, lon, 200.0)),
+        forward: forward.as_vec3(),
+        up: (up * pitch.cos() + n * pitch.sin()).as_vec3(),
+        fov_y: 40_f32.to_radians(),
+        sun: (up * 0.6 - n * 0.8).normalize().as_vec3(),
+        exposure: Exposure::Manual(12.0),
+        dt: 1.0 / 60.0,
+    };
+    let start = Instant::now();
+    loop {
+        capture.frame(&inputs).unwrap();
+        if link.status().gpu_tiles == 1 {
+            break;
+        }
+        assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+    }
+    let shot = |capture: &mut Capture, wind: f64| {
+        capture.renderer_mut().set_surface_wind((n * wind).as_vec3());
+        capture.frame(&inputs).unwrap();
+        capture.frame(&inputs).unwrap()
+    };
+    let luma = |p: &[u8]| p[..3].iter().map(|&c| f64::from(c)).sum::<f64>() / 3.0;
+    let lower = |pixels: &[u8]| pixels[(SIZE.0 * SIZE.1 / 3 * 4) as usize..].to_vec();
+    let calm = lower(&shot(&mut capture, 0.0));
+    let calm_mean = calm.chunks(4).map(luma).sum::<f64>() / (calm.len() / 4) as f64;
+    let shares = winds
+        .iter()
+        .map(|&w| {
+            let full = shot(&mut capture, w);
+            if let Ok(dir) = std::env::var("VFS_SCENERY_SHOTS") {
+                let path = std::path::Path::new(&dir).join(format!("foam-{class}-{w}.png"));
+                let mut encoder = png::Encoder::new(std::fs::File::create(path).unwrap(), SIZE.0, SIZE.1);
+                encoder.set_color(png::ColorType::Rgba);
+                encoder.write_header().and_then(|mut w| w.write_image_data(&full)).unwrap();
+            }
+            let frame = lower(&full);
+            frame.chunks(4).filter(|p| luma(p) > calm_mean + 40.0).count() as f64 / (frame.len() / 4) as f64
+        })
+        .collect();
+    link.shutdown();
+    Some(shares)
+}
+
+/// Whitecaps: none on calm water or in a light wind, a few percent of the open sea under foam at
+/// 15 m/s, and none on a river under the same wind.
+#[test]
+fn the_wind_raises_whitecaps_on_open_water() {
+    let Some(sea) = foam_share("ocean", &[0.0, 2.5, 15.0]) else { return };
+    let river = foam_share("river", &[15.0]).unwrap();
+    eprintln!("foam: sea {sea:?} at 0, 2.5 and 15 m/s; river {river:?} at 15 m/s");
+    assert!(sea[0] < 0.001 && sea[1] < 0.001, "foam with little wind: {sea:?}");
+    // Monahan's 3.9% at 15 m/s; the pixels counted are the brighter part of each crest's life.
+    assert!((0.005..0.06).contains(&sea[2]), "{:.3} of the sea under foam at 15 m/s", sea[2]);
+    assert!(river[0] < 0.001, "a river's whitecaps: {river:?}");
 }
