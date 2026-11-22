@@ -1706,23 +1706,29 @@ fn trees_agree_across_a_tile_seam() {
     );
 }
 
-/// The shapes: a conifer's and a broadleaf's triangles, each within a unit tree, their normals
-/// unit length.
+/// The shapes: each a run of whole triangles within a unit tree, reaching its top, their normals
+/// unit length; the far ones a fraction of the near ones' triangles.
 #[test]
 fn tree_shapes_are_unit_trees() {
-    let (v, broadleaf) = tree_shapes();
-    assert_eq!(v.len() % 3, 0);
-    assert_eq!(broadleaf % 3, 0);
-    assert!(broadleaf > 0 && (broadleaf as usize) < v.len());
-    for vertex in &v {
-        let [x, y, z] = vertex.position;
-        assert!(x.hypot(y) <= 1.0 + 1e-5 && (0.0..=1.0 + 1e-5).contains(&z), "{vertex:?}");
-        let n = vertex.normal;
-        assert!(((n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt() - 1.0).abs() < 1e-4);
+    let shapes = tree_shapes();
+    let v = &shapes.vertices;
+    let ranges = [&shapes.conifer, &shapes.broadleaf, &shapes.far_conifer, &shapes.far_broadleaf];
+    assert_eq!(ranges.iter().map(|r| r.len()).sum::<usize>(), v.len());
+    for range in ranges {
+        assert!(!range.is_empty() && range.len() % 3 == 0, "{range:?}");
+        let shape = &v[range.start as usize..range.end as usize];
+        for vertex in shape {
+            let [x, y, z] = vertex.position;
+            assert!(x.hypot(y) <= 1.0 + 1e-5 && (0.0..=1.0 + 1e-5).contains(&z), "{vertex:?}");
+            let n = vertex.normal;
+            assert!(((n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt() - 1.0).abs() < 1e-4);
+        }
+        let top = shape.iter().map(|v| v.position[2]).fold(0.0, f32::max);
+        assert!((top - 1.0).abs() < 1e-5, "{range:?} reaches {top}");
     }
-    let tops = |range: std::ops::Range<usize>| v[range].iter().map(|v| v.position[2]).fold(0.0, f32::max);
-    assert!((tops(0..broadleaf as usize) - 1.0).abs() < 1e-5);
-    assert!((tops(broadleaf as usize..v.len()) - 1.0).abs() < 1e-5);
+    let triangles = |r: &std::ops::Range<u32>| r.len() / 3;
+    assert_eq!((triangles(&shapes.conifer), triangles(&shapes.broadleaf)), (38, 58));
+    assert_eq!((triangles(&shapes.far_conifer), triangles(&shapes.far_broadleaf)), (6, 8));
 }
 
 /// The frame looking north across a tile from 400 m south of the middle of its wood (if any),

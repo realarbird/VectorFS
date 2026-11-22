@@ -65,8 +65,10 @@ struct Pipelines {
     trees: wgpu::RenderPipeline,
     tree_shadow: wgpu::RenderPipeline,
 }
-/// Trees are drawn from tiles reaching within this of the eye (scenery.wgsl's TREE_RANGE_M).
+/// Trees are drawn from tiles reaching within this of the eye (scenery.wgsl's TREE_RANGE_M), and
+/// in their detailed shapes from those within `TREE_DETAIL_M`.
 const TREE_RANGE_M: f64 = 4000.0;
+const TREE_DETAIL_M: f64 = 1500.0;
 struct Resident {
     tile: Arc<VectorTile>,
     buffer: wgpu::Buffer,
@@ -81,6 +83,8 @@ struct Resident {
     /// The tile's trees, one instance each, conifers first: the buffer, how many conifers, how
     /// many in all.
     trees: Option<(wgpu::Buffer, u32, u32)>,
+    /// Whether its trees are far enough to draw in their simple shapes, as of this frame.
+    trees_far: bool,
     /// Which upload of a mesh this is, so a tile meshed again is told from the one before.
     upload: u64,
     /// The ellipsoid's normal at the tile's centre, the way its streetlamps stand.
@@ -107,8 +111,8 @@ pub struct Buildings {
     draws: Vec<(TileKey, u32)>,
     /// Of those, the ones with trees near enough to draw.
     tree_draws: Vec<(TileKey, u32)>,
-    /// The two tree shapes' vertices (trees.rs), and where the broadleaf's start.
-    tree_shapes: (wgpu::Buffer, u32, u32),
+    /// The tree shapes' vertices (trees.rs), and where each shape lies in them.
+    tree_shapes: (wgpu::Buffer, TreeShapes),
     /// Tiles with buildings that cast into each of the sun's cascades, with their slots.
     casters: [Vec<(TileKey, u32)>; 3],
     ripples: Option<RippleFrame>,
@@ -300,15 +304,15 @@ impl Buildings {
                 ),
             }
         });
-        let (shapes, broadleaf) = tree_shapes();
+        let shapes = tree_shapes();
         let shape_buffer = d.create_buffer(&wgpu::BufferDescriptor {
             label: Some("tree shapes"),
-            size: std::mem::size_of_val(shapes.as_slice()) as u64,
+            size: std::mem::size_of_val(shapes.vertices.as_slice()) as u64,
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        gpu.queue.write_buffer(&shape_buffer, 0, bytemuck::cast_slice(&shapes));
-        let tree_shapes = (shape_buffer, broadleaf, shapes.len() as u32);
+        gpu.queue.write_buffer(&shape_buffer, 0, bytemuck::cast_slice(&shapes.vertices));
+        let tree_shapes = (shape_buffer, shapes);
         Self {
             link,
             pipelines,
@@ -456,6 +460,7 @@ impl GeometryPass for Buildings {
                                     water_first: mesh.water_first as u32,
                                     lamps: lamp_buffer(gpu, &mesh.lamps),
                                     trees: tree_buffer(gpu, &mesh.trees, mesh.tree_stats.conifers),
+                                    trees_far: true,
                                     uplight: mesh
                                         .lamps
                                         .iter()
@@ -511,6 +516,11 @@ impl GeometryPass for Buildings {
         // Every resident tile has a slot, as one the camera doesn't see can still cast into it.
         let mut uniforms = vec![0_u8; self.resident.len() * self.stride as usize];
         let per_pixel = view.fov_y / view.viewport.1.max(1) as f32;
+        // Each tile's trees in their simple shapes once it lies farther than TREE_DETAIL_M, in the
+        // G-buffer and the cascades alike, so a tree's shadow is its own shape's.
+        for r in self.resident.values_mut() {
+            r.trees_far = r.bounds.0.distance(view.eye_ecef) - r.bounds.1 > TREE_DETAIL_M;
+        }
         for (slot, (&key, r)) in self.resident.iter().enumerate() {
             let origin = (r.centre - view.eye_ecef).as_vec3().extend(0.0).to_array();
             let [east, north, up] = ripples.axes(r.centre);
@@ -633,10 +643,16 @@ impl Buildings {
         pipeline: &wgpu::RenderPipeline,
         tiles: &[(TileKey, u32)],
     ) {
-        let (shapes, broadleaf, vertices) = &self.tree_shapes;
+        let (shapes, ranges) = &self.tree_shapes;
         let mut set = false;
         for &(key, slot) in tiles {
-            let Some((buffer, conifers, count)) = &self.resident[&key].trees else { continue };
+            let r = &self.resident[&key];
+            let Some((buffer, conifers, count)) = &r.trees else { continue };
+            let (conifer, broadleaf) = if r.trees_far {
+                (ranges.far_conifer.clone(), ranges.far_broadleaf.clone())
+            } else {
+                (ranges.conifer.clone(), ranges.broadleaf.clone())
+            };
             if !set {
                 pass.set_pipeline(pipeline);
                 pass.set_vertex_buffer(0, shapes.slice(..));
@@ -645,10 +661,10 @@ impl Buildings {
             pass.set_bind_group(1, &self.draw_group, &[(u64::from(slot) * self.stride) as u32]);
             pass.set_vertex_buffer(1, buffer.slice(..));
             if *conifers > 0 {
-                pass.draw(0..*broadleaf, 0..*conifers);
+                pass.draw(conifer, 0..*conifers);
             }
             if count > conifers {
-                pass.draw(*broadleaf..*vertices, *conifers..*count);
+                pass.draw(broadleaf, *conifers..*count);
             }
         }
     }

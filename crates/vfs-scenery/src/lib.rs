@@ -16,7 +16,7 @@ pub use mesh::{
     build_buildings_with_exclusions,
 };
 pub use pass::Buildings;
-pub use trees::{MAX_TILE_TREES, Tree, TreeStats, TreeVertex, place_trees, tree_shapes};
+pub use trees::{MAX_TILE_TREES, Tree, TreeShapes, TreeStats, TreeVertex, place_trees, tree_shapes};
 pub use worker::{SceneryLink, SceneryStatus};
 
 #[derive(Debug, thiserror::Error)]

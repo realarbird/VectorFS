@@ -338,18 +338,38 @@ pub struct TreeVertex {
     pub crown: f32,
 }
 
-/// The conifer's and the broadleaf's triangles, one after the other, and where the broadleaf's
-/// start. A conifer is a short trunk under two stacked seven-sided cones; a broadleaf a taller
-/// trunk under an eight-sided ellipsoid. Some fifty triangles each.
-pub fn tree_shapes() -> (Vec<TreeVertex>, u32) {
+/// The tree shapes' triangles, one after another, and where each lies in them: a conifer and a
+/// broadleaf, and simpler ones for far off and for shadows.
+pub struct TreeShapes {
+    pub vertices: Vec<TreeVertex>,
+    pub conifer: std::ops::Range<u32>,
+    pub broadleaf: std::ops::Range<u32>,
+    pub far_conifer: std::ops::Range<u32>,
+    pub far_broadleaf: std::ops::Range<u32>,
+}
+
+/// The shapes. Near, a conifer is a short trunk under two stacked seven-sided cones (38
+/// triangles), a broadleaf a taller trunk under an eight-sided ellipsoid crown (58). Far, a
+/// conifer is one six-sided cone (6) and a broadleaf a four-sided crown (8), with no trunks.
+pub fn tree_shapes() -> TreeShapes {
     let mut v = Vec::new();
-    trunk(&mut v, 0.07, 0.2);
-    cone(&mut v, 1.0, 0.15, 0.72);
-    cone(&mut v, 0.68, 0.45, 1.0);
-    let broadleaf = v.len() as u32;
-    trunk(&mut v, 0.06, 0.45);
-    crown(&mut v, 0.62, 0.38);
-    (v, broadleaf)
+    let shape = |v: &mut Vec<TreeVertex>, build: &dyn Fn(&mut Vec<TreeVertex>)| {
+        let start = v.len() as u32;
+        build(v);
+        start..v.len() as u32
+    };
+    let conifer = shape(&mut v, &|v| {
+        trunk(v, 0.07, 0.2);
+        cone(v, 1.0, 0.15, 0.72, 7, true);
+        cone(v, 0.68, 0.45, 1.0, 7, true);
+    });
+    let broadleaf = shape(&mut v, &|v| {
+        trunk(v, 0.06, 0.45);
+        crown(v, 0.62, 0.38, 4, 8);
+    });
+    let far_conifer = shape(&mut v, &|v| cone(v, 0.85, 0.1, 1.0, 6, false));
+    let far_broadleaf = shape(&mut v, &|v| crown(v, 0.62, 0.38, 2, 4));
+    TreeShapes { vertices: v, conifer, broadleaf, far_conifer, far_broadleaf }
 }
 
 fn push(v: &mut Vec<TreeVertex>, p: DVec3, n: DVec3, crown: f32) {
@@ -379,34 +399,36 @@ fn trunk(v: &mut Vec<TreeVertex>, radius: f64, top: f64) {
     }
 }
 
-/// A seven-sided cone of `radius` at `base` to its apex at `apex`, its underside closed.
-fn cone(v: &mut Vec<TreeVertex>, radius: f64, base: f64, apex: f64) {
-    const SIDES: usize = 7;
+/// A cone of `sides` and `radius` at `base` to its apex at `apex`, its underside closed if
+/// `closed`.
+fn cone(v: &mut Vec<TreeVertex>, radius: f64, base: f64, apex: f64, sides: usize, closed: bool) {
     let slope = radius / (apex - base);
     let normal = |d: DVec2| DVec3::new(d.x, d.y, slope);
-    for k in 0..SIDES {
-        let (a, b) = (around(k, SIDES), around(k + 1, SIDES));
-        let mid = around(2 * k + 1, 2 * SIDES);
+    for k in 0..sides {
+        let (a, b) = (around(k, sides), around(k + 1, sides));
+        let mid = around(2 * k + 1, 2 * sides);
         push(v, (a * radius).extend(base), normal(a), 1.0);
         push(v, (b * radius).extend(base), normal(b), 1.0);
         push(v, DVec3::new(0.0, 0.0, apex), normal(mid), 1.0);
-        push(v, (b * radius).extend(base), DVec3::NEG_Z, 1.0);
-        push(v, (a * radius).extend(base), DVec3::NEG_Z, 1.0);
-        push(v, DVec3::new(0.0, 0.0, base), DVec3::NEG_Z, 1.0);
+        if closed {
+            push(v, (b * radius).extend(base), DVec3::NEG_Z, 1.0);
+            push(v, (a * radius).extend(base), DVec3::NEG_Z, 1.0);
+            push(v, DVec3::new(0.0, 0.0, base), DVec3::NEG_Z, 1.0);
+        }
     }
 }
 
 /// An ellipsoid crown round the point `middle` up, 1 across and `half` up and down from it, in
-/// four rings of eight.
-fn crown(v: &mut Vec<TreeVertex>, middle: f64, half: f64) {
+/// `rings` rings of `sides`.
+fn crown(v: &mut Vec<TreeVertex>, middle: f64, half: f64, rings: usize, sides: usize) {
     let at = |ring: usize, k: usize| {
-        let polar = std::f64::consts::PI * ring as f64 / 4.0;
-        let a = around(k, 8);
+        let polar = std::f64::consts::PI * ring as f64 / rings as f64;
+        let a = around(k, sides);
         let unit = DVec3::new(a.x * polar.sin(), a.y * polar.sin(), polar.cos());
         (DVec3::new(unit.x, unit.y, middle + half * unit.z), DVec3::new(unit.x, unit.y, unit.z / half))
     };
-    for ring in 0..4 {
-        for k in 0..8 {
+    for ring in 0..rings {
+        for k in 0..sides {
             let (p00, n00) = at(ring, k);
             let (p01, n01) = at(ring, k + 1);
             let (p10, n10) = at(ring + 1, k);
@@ -417,7 +439,7 @@ fn crown(v: &mut Vec<TreeVertex>, middle: f64, half: f64) {
                     push(v, p, n, 1.0);
                 }
             }
-            if ring < 3 {
+            if ring < rings - 1 {
                 for (p, n) in [(p00, n00), (p11, n11), (p01, n01)] {
                     push(v, p, n, 1.0);
                 }

@@ -144,8 +144,10 @@ The numbers are estimates.
 
 They are drawn instanced (`Buildings::draw_trees`, `vs_tree` and `fs_tree` in `scenery.wgsl`)
 from two unit shapes (`tree_shapes`), into the G-buffer and the sun's cascades:
-- A conifer is a short trunk under two stacked seven-sided cones, about 40 triangles. A broadleaf
-  is a taller trunk under an eight-sided ellipsoid crown, about 60.
+- A conifer is a short trunk under two stacked seven-sided cones, 38 triangles. A broadleaf is a
+  taller trunk under an eight-sided ellipsoid crown, 58.
+- A tile lying more than 1.5 km off draws its trees in simple shapes, in the G-buffer and the
+  cascades alike: one six-sided cone (6 triangles) or a four-sided crown (8), with no trunks.
 - Each is scaled by its height and crown, turned, and stood on its foot along the tile's up.
 - Foliage normals lean towards the sky so a crown lights as a soft mass, and its lower and inner
   parts are darkened by the G-buffer's occlusion.
