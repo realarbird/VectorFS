@@ -1900,7 +1900,8 @@ fn the_wind_raises_whitecaps_on_open_water() {
     let river = foam_share("river", &[15.0]).unwrap();
     eprintln!("foam: sea {sea:?} at 0, 2.5 and 15 m/s; river {river:?} at 15 m/s");
     assert!(sea[0] < 0.001 && sea[1] < 0.001, "foam with little wind: {sea:?}");
-    // Monahan's 3.9% at 15 m/s; the pixels counted are the brighter part of each crest's life.
-    assert!((0.005..0.06).contains(&sea[2]), "{:.3} of the sea under foam at 15 m/s", sea[2]);
+    // Monahan's 3.9% at 15 m/s. The pixels counted are those 40 levels over the calm sea: a crest's
+    // soft rim as well as its middle, through most of its life, so not the cover itself.
+    assert!((0.005..0.08).contains(&sea[2]), "{:.3} of the sea under foam at 15 m/s", sea[2]);
     assert!(river[0] < 0.001, "a river's whitecaps: {river:?}");
 }

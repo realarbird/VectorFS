@@ -154,12 +154,14 @@ fn ripples(plane: vec2f, wind: vec2f, dx: vec2f, dy: vec2f) -> vec3f {
 // of them as the cover asks: an ellipse lying across the wind, along its wave's crest, more than
 // twice as long that way. Each flares and fades
 // over WHITECAP_LIFE_S (a whole number of times in the clock's cycle), from its own phase.
-// Foam is a bright diffuse surface, about half the light given back, in place of the mirror.
+// Foam is a bright diffuse surface in place of the mirror: fresh, FOAM_ALBEDO, so that over a
+// crest's life (its mean strength 0.245) it gives back about 0.21 of the light, Koepke's (1984)
+// effective whitecap reflectance, 0.22.
 // Where the cells span under a few pixels they would shimmer, so the water takes their average.
 const WHITECAP_CELL_M: f32 = 30.0;
 const WHITECAP_LIFE_S: f32 = 6.0;
 const WHITECAP_LEAST_WIND: f32 = 3.0;
-const FOAM_ALBEDO: f32 = 0.55;
+const FOAM_ALBEDO: f32 = 0.85;
 // A crest's half lengths in its cell, along the wind and across it, at its mean size (each is
 // 0.7 to 1.1 of it), and the cover a grid of cells gives when every one holds a crest: the
 // ellipse's area under its soft edge, 0.0402 of the cell over the sizes, by its strength's mean
