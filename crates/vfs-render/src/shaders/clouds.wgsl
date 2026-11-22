@@ -219,7 +219,9 @@ fn fs_march(in: Varyings) -> @location(0) vec4f {
     // base, CLOUD_DIFFUSE of the sun and sky on its top, the light the resolve gives the ground
     // under it (sky_light), so a deck seen from below is as bright as the light it sheds, and grey.
     let rise = max(dot(sun, up), 0.0);
-    let shed = (sunlight(top, rise) * rise + sky_irradiance.rgb) * CLOUD_DIFFUSE / 3.14159265;
+    // At night the moon's light on its top too (haze_light.wgsl's moonlight).
+    let moon_on_top = moonlight(BOTTOM + top / 1000.0) * max(view.moon.z, 0.0);
+    let shed = (sunlight(top, rise) * rise + sky_irradiance.rgb + moon_on_top) * CLOUD_DIFFUSE / 3.14159265;
     let low = mix(sky * 0.45, shed, clouds.layer.w);
     var light = vec3f(0.0);
     for (var i = 0; i < i32(steps); i++) {

@@ -61,3 +61,48 @@ fn the_moon_is_lit_on_the_suns_side() {
     eprintln!("quarter: east {east:.1}, west {west:.1}");
     assert!(east > 3.0 * west + 10.0, "a quarter moon lit {east:.1} east against {west:.1} west");
 }
+
+/// The ground's mean brightness looking 30 degrees down from 300 m at night, the sun 30 degrees
+/// under the southern horizon, with the moon towards `moon` (east, north, up) or none, at -25 EV:
+/// moonlit ground gives off a few thousandths of a cd/m², some six stops under even a -20 EV
+/// eye's middle grey, so this exposure is the one that shows it, not one the app adapts to.
+fn moonlit_ground(capture: &mut Capture, moon: Option<[f64; 3]>) -> f64 {
+    let (lat, lon) = (43.6 * DEG, -110.7 * DEG);
+    let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+    let up = -down;
+    let eye = DVec3::from(to_ecef(lat, lon, 300.0));
+    let towards = |d: [f64; 3]| (east * d[0] + north * d[1] + up * d[2]).normalize();
+    capture.renderer_mut().set_moon(moon.map(|d| eye + towards(d) * 384_400e3));
+    let forward = (north * 30f64.to_radians().cos() - up * 30f64.to_radians().sin()).normalize();
+    let inputs = FrameInputs {
+        eye_ecef: eye,
+        forward: forward.as_vec3(),
+        up: (up - forward * forward.dot(up)).normalize().as_vec3(),
+        fov_y: 30.0f32.to_radians(),
+        sun: towards([0.0, -0.866, -0.5]).as_vec3(),
+        exposure: Exposure::Manual(0.18 * 33_554_432.0),
+        dt: 1.0 / 60.0,
+    };
+    capture.frame(&inputs).expect("frame");
+    let pixels = capture.frame(&inputs).expect("frame");
+    pixels.chunks(4).map(|p| p[..3].iter().map(|&c| f64::from(c)).sum::<f64>() / 3.0).sum::<f64>()
+        / (SIZE * SIZE) as f64
+}
+
+/// The moon lights the ground at night: a full moon 30 degrees up in the north opposite the sun,
+/// a quarter moon (the sun at right angles to it) less, and no moon not at all.
+#[test]
+fn the_moon_lights_the_ground_by_its_phase() {
+    let Some(mut capture) = Capture::for_test(SIZE, SIZE) else {
+        return;
+    };
+    capture.add_reference_ground();
+    let full = moonlit_ground(&mut capture, Some([0.0, 0.866, 0.5]));
+    // At right angles to the sun's direction (0, -0.866, -0.5), 30 degrees up.
+    let quarter = moonlit_ground(&mut capture, Some([0.866, 0.25, 0.433]));
+    let none = moonlit_ground(&mut capture, None);
+    eprintln!("moonlit ground: full {full:.1}, quarter {quarter:.1}, none {none:.1}");
+    assert!(none < 1.0, "the ground with no moon shows {none:.1}");
+    assert!(full > none + 10.0, "a full moon leaves the ground at {full:.1}");
+    assert!(quarter > none + 2.0 && quarter < full, "a quarter moon leaves it at {quarter:.1}");
+}

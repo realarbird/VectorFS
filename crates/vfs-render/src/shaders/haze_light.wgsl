@@ -77,6 +77,41 @@ fn haze_glow() -> vec3f {
     return glow_at(vec3f(0.0), level);
 }
 
+// The moon's albedo, as a Lambertian grey: about its geometric albedo. The sky draws its disc
+// (lighting.wgsl) and moonlight lights the scene with it.
+const MOON_ALBEDO: f32 = 0.12;
+
+/// The moon's light falling square onto a surface at `r` (the atmosphere's radius units, km),
+/// frame units of irradiance: none with no moon, the moon under the horizon or the sun up, when
+/// it is lost in the daylight. The moon is the grey sphere the sky draws, of MOON_ALBEDO lit by
+/// the sun, and such a sphere of angular radius θ gives off (2/3) a E θ² Φ(α), where α is its
+/// phase angle and Φ Lambert's phase function, (sin α + (π − α) cos α) / π: about 0.2 lux full,
+/// a third of that at a quarter, through the atmosphere towards it. Moonlight casts no shadows.
+fn moonlight(r: f32) -> vec3f {
+    let moon = view.moon;
+    let sun = normalize(view.sun_local.xyz);
+    if (moon.w <= 0.0 || moon.z <= 0.0 || sun.z >= 0.0) {
+        return vec3f(0.0);
+    }
+    // At the moon, between the sun and the Earth: the sun's direction from the moon is its
+    // direction from the eye, so far beyond is it.
+    let alpha = acos(clamp(-dot(moon.xyz, sun), -1.0, 1.0));
+    let phase = (sin(alpha) + (PI - alpha) * cos(alpha)) / PI;
+    let full = (2.0 / 3.0) * MOON_ALBEDO * moon.w * moon.w * view.sun_ecef.w;
+    return transmittance(r, moon.z) * full * phase;
+}
+
+/// How much of the cloud layer covers `world` (eye-relative ECEF) from the sky: its coverage
+/// below its base, easing to none through it; none with no layer.
+fn overcast(world: vec3f) -> f32 {
+    let coverage = cloud_shadow.layer.w;
+    if (cloud_shadow.layer.z <= 0.0 || coverage <= 0.0) {
+        return 0.0;
+    }
+    let height = cloud_shadow.up.w + dot(world, cloud_shadow.up.xyz) + dot(world, world) / (2.0 * 6371000.0);
+    return coverage * (1.0 - smoothstep(cloud_shadow.layer.x, cloud_shadow.layer.y, height));
+}
+
 /// The sky's light on a surface at `world` (eye-relative ECEF) under the cloud layer: `clear`,
 /// the cloudless sky's, giving way by the layer's coverage to the light the layer scatters down:
 /// `CLOUD_DIFFUSE` of what falls on its top, the sun through the atmosphere above it and the
@@ -84,18 +119,16 @@ fn haze_glow() -> vec3f {
 /// base gives back what it doesn't let through of the lamps' light from below (cloud_glow), which
 /// lights the ground and the haze round about too. Above the layer the sky is clear.
 fn sky_light(clear: vec3f, world: vec3f) -> vec3f {
-    let coverage = cloud_shadow.layer.w;
-    if (cloud_shadow.layer.z <= 0.0 || coverage <= 0.0) {
+    let covered = overcast(world);
+    if (covered <= 0.0) {
         return clear;
     }
-    let up = cloud_shadow.up.xyz;
-    let height = cloud_shadow.up.w + dot(world, up) + dot(world, world) / (2.0 * 6371000.0);
-    let below = 1.0 - smoothstep(cloud_shadow.layer.x, cloud_shadow.layer.y, height);
     let mu = normalize(view.sun_local.xyz).z;
     let top = BOTTOM + max(cloud_shadow.layer.y, 0.0) / 1000.0;
-    let on_top = transmittance(top, mu) * max(mu, 0.0) * view.sun_ecef.w;
+    // The sun's and the moon's light on the layer's top.
+    let on_top = transmittance(top, mu) * max(mu, 0.0) * view.sun_ecef.w + moonlight(top) * max(view.moon.z, 0.0);
     let glow = cloud_glow(world) * (1.0 - CLOUD_DIFFUSE);
-    return mix(clear, (on_top + clear) * CLOUD_DIFFUSE, coverage * below) + glow * coverage * below;
+    return mix(clear, (on_top + clear) * CLOUD_DIFFUSE, covered) + glow * covered;
 }
 
 // The low-visibility haze's single-scattering albedo: water droplets absorb almost nothing.
@@ -120,5 +153,7 @@ fn fog_light(towards: vec3f) -> vec3f {
     let phase = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5);
     let straight = fog_through(normalize(view.sun_ecef.xyz) * 1.0e6);
     let sunlight = sun_e * (straight * phase + (1.0 - straight));
-    return FOG_ALBEDO * (sky_light(sky_irradiance.rgb, vec3f(0.0)) + sunlight + haze_glow()) / PI;
+    // The moon's, as the sun's that the haze has already scattered: from everywhere.
+    let moon = moonlight(r) * (1.0 - overcast(vec3f(0.0)));
+    return FOG_ALBEDO * (sky_light(sky_irradiance.rgb, vec3f(0.0)) + sunlight + moon + haze_glow()) / PI;
 }

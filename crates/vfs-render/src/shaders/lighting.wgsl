@@ -42,8 +42,7 @@ struct Lamps {
 const SUN_COS_RADIUS: f32 = 0.99998918;
 /// Sun disk radiance relative to the illuminance scale, chosen so the disk blooms rather than clips.
 const SUN_DISK_RADIANCE: f32 = 2.0e4;
-// The moon's albedo, as a Lambertian grey: about its geometric albedo.
-const MOON_ALBEDO: f32 = 0.12;
+// MOON_ALBEDO, the moon's albedo, is in haze_light.wgsl, whose moonlight shares it.
 /// Light bounced off the ground onto downward-facing surfaces.
 const GROUND_BOUNCE_ALBEDO: f32 = 0.15;
 /// Reflectance at normal incidence of dielectrics: paint, rock, soil, asphalt, vegetation.
@@ -288,7 +287,8 @@ fn resolved(in: Varyings) -> vec4f {
         * min(sun_visibility(world.xyz / world.w, normal_ecef), terrain_visibility(world.xyz / world.w, normal_ecef))
         * cloud_light(world.xyz / world.w);
     var direct = albedo / PI * to_sun * max(dot(normal, sun), 0.0) * view.sun_ecef.w
-        + albedo / PI * lamp_light(world.xyz / world.w, normal_ecef);
+        + albedo / PI * lamp_light(world.xyz / world.w, normal_ecef)
+        + albedo / PI * moonlight(r) * max(dot(normal, view.moon.xyz), 0.0) * (1.0 - overcast(world.xyz / world.w));
 
     // Sky light from above and ground bounce from below, split by how much the normal faces up.
     let sky_e = sky_light(sky_irradiance.rgb, world.xyz / world.w);
