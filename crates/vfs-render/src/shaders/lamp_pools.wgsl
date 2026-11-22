@@ -92,7 +92,7 @@ fn lamp_sprite(index: u32, lamp: LampIn, foot: vec3f, up: vec3f, per_pixel: f32)
 @fragment fn fs_lamp(in: LampOut) -> @location(0) vec4f {
     let core = smoothstep(1.0, 0.0, length(in.corner));
     // Additive: light, and nothing taken from behind.
-    return vec4f(in.colour * core * core, 0.0);
+    return vec4f(in.colour * core * core * view.eye.y, 0.0);
 }
 
 // The screen the light of `lamp`, its foot at `foot` relative to the eye under the local `up`,
@@ -153,5 +153,5 @@ fn lamp_light_volume(index: u32, lamp: LampIn, foot: vec3f, up: vec3f) -> LampLi
     let normal = normalize(textureLoad(lamp_normal, coord, 0).xyz);
     let albedo = textureLoad(lamp_albedo, coord, 0).rgb;
     let illuminance = lamp_spread(dot(l, in.up)) * max(dot(normal, l), 0.0) / d2;
-    return vec4f(in.light * albedo / LAMP_PI * illuminance * fade, 0.0);
+    return vec4f(in.light * albedo / LAMP_PI * illuminance * fade * view.eye.y, 0.0);
 }

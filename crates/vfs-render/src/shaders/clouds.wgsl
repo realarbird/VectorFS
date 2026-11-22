@@ -258,7 +258,8 @@ fn fs_march(in: Varyings) -> @location(0) vec4f {
     // The march stops once 1.5% of the light behind still gets through. That 1.5% of the sun's
     // disc would outshine the cloud, so cloud that dense is opaque.
     let opacity = select(1.0 - transmittance, 1.0, transmittance <= 0.015);
-    return vec4f(light, opacity) * fade;
+    // Pre-exposed, as the frame it lies over (view.wgsl's eye.y).
+    return vec4f(light * view.eye.y, opacity) * fade;
 }
 
 /// Whether the reduced march left texel `texel` empty because all of its footprint is a surface
@@ -341,7 +342,7 @@ fn fs_composite(in: Varyings) -> @location(0) vec4f {
     let far = view.inv_view_proj * vec4f(in.clip, 1.0, 1.0);
     let ray = normalize(far.xyz / far.w);
     let through = fog_through(ray * select(1.0e6, starts, starts >= 0.0));
-    return vec4f(cloud.rgb * through + cloud.a * (1.0 - through) * fog_light(ray), cloud.a);
+    return vec4f(cloud.rgb * through + cloud.a * (1.0 - through) * fog_light(ray) * view.eye.y, cloud.a);
 }
 
 /// The cloud shadow map: for each texel, on the layer's base under it, how much sunlight gets

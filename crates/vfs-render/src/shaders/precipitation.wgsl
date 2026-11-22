@@ -97,5 +97,5 @@ fn fs_drop(in: DropOut) -> @location(0) vec4f {
     let lit = mix(sky + sun, (sun + sky) * CLOUD_DIFFUSE, drops.offset.w);
     let light = drops.look.y * lit / 3.14159265;
     // Premultiplied: the drop's light over what it hides.
-    return vec4f(light * alpha, alpha);
+    return vec4f(light * alpha * view.eye.y, alpha);
 }

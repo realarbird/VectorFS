@@ -4,7 +4,8 @@
 
 struct Tonemap {
     // x: bloom strength (fraction of the final colour taken from the bloom chain), y: sharpening
-    // of an upscaled frame (0 for none), zw unused.
+    // of an upscaled frame (0 for none), z: the frame's pre-exposure (view.wgsl's eye.y), which
+    // the exposure is divided by, w unused.
     settings: vec4f,
 }
 
@@ -20,6 +21,11 @@ struct Exposure {
 @group(0) @binding(2) var bloom: texture_2d<f32>;
 @group(0) @binding(3) var linear: sampler;
 @group(0) @binding(4) var<storage, read> exposure: Exposure;
+
+/// What the frame, as written pre-exposed, is multiplied by to expose it.
+fn gain() -> f32 {
+    return exposure.value / tonemap.settings.z;
+}
 
 @vertex
 fn vs_main(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
@@ -78,7 +84,7 @@ fn dither(linear_colour: vec3f, pixel: vec2f) -> vec3f {
 /// The scene at `p`, exposed and range-compressed into 0 to 1, clamped to the frame.
 fn compressed(p: vec2i) -> vec3f {
     let c = max(textureLoad(hdr, clamp(p, vec2i(0), vec2i(textureDimensions(hdr)) - 1), 0).rgb, vec3f(0.0))
-        * exposure.value;
+        * gain();
     return c / (1.0 + c);
 }
 
@@ -97,7 +103,7 @@ fn sharpened(p: vec2i, amount: f32) -> vec3f {
     let amplitude = sqrt(clamp(min(lowest, 1.0 - highest) / max(highest, vec3f(1e-5)), vec3f(0.0), vec3f(1.0)));
     let weight = amplitude * (-0.2 * amount);
     let result = clamp(((b + d + f + h) * weight + e) / (1.0 + 4.0 * weight), vec3f(0.0), vec3f(0.999));
-    return result / (1.0 - result) / max(exposure.value, 1e-6);
+    return result / (1.0 - result) / max(gain(), 1e-12);
 }
 
 @fragment
@@ -108,6 +114,6 @@ fn fs_main(@builtin(position) position: vec4f) -> @location(0) vec4f {
     }
     let uv = position.xy / vec2f(textureDimensions(hdr));
     let glow = textureSampleLevel(bloom, linear, uv, 0.0).rgb;
-    let colour = mix(scene, glow, tonemap.settings.x) * exposure.value;
+    let colour = mix(scene, glow, tonemap.settings.x) * gain();
     return vec4f(dither(agx(colour), position.xy), 1.0);
 }

@@ -4,7 +4,8 @@
 struct Settings {
     // x: lowest EV in the histogram, y: EV span, z: compensation in EV, w: adaptation fraction (0..1).
     range: vec4f,
-    // x: fixed exposure when > 0 (disables adaptation), y: darkest adapted EV, z: brightest adapted EV.
+    // x: fixed exposure when > 0 (disables adaptation), y: darkest adapted EV, z: brightest adapted EV,
+    // w: the frame's pre-exposure (view.wgsl's eye.y), divided out of what it reads.
     limits: vec4f,
 }
 
@@ -50,7 +51,7 @@ fn build(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_ind
     let coord = id.xy * 2u;
     if (all(coord < size)) {
         let colour = textureLoad(hdr, coord, 0).rgb;
-        let luminance = dot(colour, vec3f(0.2126, 0.7152, 0.0722));
+        let luminance = dot(colour, vec3f(0.2126, 0.7152, 0.0722)) / settings.limits.w;
         atomicAdd(&local_bins[bin_of(luminance)], 1u);
     }
     workgroupBarrier();

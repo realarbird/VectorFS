@@ -242,8 +242,15 @@ fn lamp_light(world: vec3f, normal: vec3f) -> vec3f {
     return total;
 }
 
+// The frame is written pre-exposed (view.wgsl's eye.y), so night stays inside half floats.
 @fragment
 fn fs_main(in: Varyings) -> @location(0) vec4f {
+    let c = resolved(in);
+    return vec4f(c.rgb * view.eye.y, c.a);
+}
+
+/// The light at this pixel: the sky's, or the surface's and the air's in front of it.
+fn resolved(in: Varyings) -> vec4f {
     let coord = vec2i(in.position.xy);
     let height = BOTTOM + max(view.eye.x, 0.001);
     let depth = textureLoad(depth_tex, coord, 0);

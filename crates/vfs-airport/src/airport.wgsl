@@ -181,8 +181,8 @@ fn vs_light(@builtin(vertex_index) index: u32, light: LightIn) -> LightOut {
 fn fs_light(in: LightOut) -> @location(0) vec4f {
     let r = length(in.corner);
     let core = smoothstep(1.0, 0.0, r);
-    // Additive: light, and nothing taken from behind.
-    return vec4f(in.colour * core * core, 0.0);
+    // Additive: light, and nothing taken from behind. Pre-exposed, as the frame (view.eye.y).
+    return vec4f(in.colour * core * core * view.eye.y, 0.0);
 }
 
 // Wet pavement as a rough water mirror for the lamps standing on it: its slopes spread as the
@@ -365,7 +365,7 @@ fn fs_reflection(in: ReflectionOut) -> @location(0) vec4f {
     let fresnel = WATER_F0 + (1.0 - WATER_F0) * pow(1.0 - clamp(dot(l, h), 0.0, 1.0), 5.0);
     let radiance = fresnel * slopes * masking / (4.0 * max(e.z, 1e-3) * d2);
     // Additive, as the lamps are.
-    return vec4f(in.colour * radiance, 0.0);
+    return vec4f(in.colour * radiance * view.eye.y, 0.0);
 }
 
 // The apron floodlights (lib.rs), drawn by vfs-render's lamp_pools.wgsl: their light on the

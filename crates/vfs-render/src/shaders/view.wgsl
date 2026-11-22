@@ -14,7 +14,10 @@ struct View {
     sun_local: vec4f,
     // width, height, 1 / width, 1 / height of the render target.
     viewport: vec4f,
-    // x: eye height above the atmosphere's ground sphere in km, y: exposure, z: frame index, w: seconds.
+    // x: eye height above the atmosphere's ground sphere in km; y: the pre-exposure, which every
+    // pass writing the HDR frame multiplies its radiance by, so a night's dim light stays inside
+    // half floats (1 by day, more after dusk; renderer.rs's pre_exposure); z: frame index;
+    // w: seconds since the last frame.
     eye: vec4f,
     // Eye-relative world position to the aircraft shadow map's clip space.
     shadow: mat4x4f,

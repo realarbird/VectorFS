@@ -30,6 +30,25 @@ const TONEMAP: Shader = crate::shader!("shaders/tonemap.wgsl");
 
 /// Linear HDR colour for every pass before tone mapping.
 pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+
+/// The frame's pre-exposure rises this many stops from dusk to night, from the sun on the horizon
+/// to `PRE_EXPOSURE_NIGHT_DEG` under it.
+const PRE_EXPOSURE_STOPS: f32 = 7.0;
+const PRE_EXPOSURE_NIGHT_DEG: f32 = 12.0;
+
+/// What every pass multiplies the radiance it writes into the HDR frame by, with the sun's
+/// elevation's sine `sun_rise` at the eye; the exposure and tone map divide it out, and the
+/// temporal pass brings its history to it. Half floats lose the least step of their precision
+/// below 6.1e-5 of the frame's unit, 7.8 cd/m², and hold nothing under 6e-8 of it, 0.0076
+/// cd/m²: a night's streets and the cloud over a town lie there. So by day it is 1, and frames
+/// are as they were; after dusk it rises smoothly to 128, which keeps a dark-adapted eye's
+/// middle grey (-20 EV) at full precision, and a lamp's core, a few million cd/m², far under the
+/// largest half float. Set by the sun, not the exposure the GPU settles on, so frames don't
+/// depend on when a readback lands.
+pub(crate) fn pre_exposure(sun_rise: f32) -> f32 {
+    let t = (-sun_rise / PRE_EXPOSURE_NIGHT_DEG.to_radians().sin()).clamp(0.0, 1.0);
+    (PRE_EXPOSURE_STOPS * t * t * (3.0 - 2.0 * t)).exp2()
+}
 const NEAR_PLANE_M: f32 = 0.05;
 /// The smallest render scale: below half the output's size, eight jitter positions leave output
 /// pixels sampled too rarely to stay sharp.
@@ -80,6 +99,8 @@ pub struct Renderer {
     tonemap_layout: wgpu::BindGroupLayout,
     tonemap_group: wgpu::BindGroup,
     passes: Vec<Box<dyn GeometryPass>>,
+    /// Last frame's pre-exposure ([`pre_exposure`]).
+    pre_exposure: f32,
     /// The serial of each pass's lamps' light going up, as the clouds last took it.
     uplight_serials: Vec<Option<u64>>,
     shadow: AircraftShadow,
@@ -348,6 +369,7 @@ impl Renderer {
             tonemap_layout,
             tonemap_group,
             passes: Vec::new(),
+            pre_exposure: 1.0,
             uplight_serials: Vec::new(),
             shadow,
             shadow_focus: None,
@@ -686,6 +708,9 @@ impl Renderer {
             Mat4::from_cols(east.extend(0.0), north.extend(0.0), (-down).extend(0.0), Vec4::W).transpose();
         let sun = inputs.sun.normalize_or(-down);
         let sun_local = ecef_to_local.transform_vector3(sun);
+        let exposed = pre_exposure(sun.dot(-down));
+        let history_scale = exposed / self.pre_exposure;
+        self.pre_exposure = exposed;
         // Below the horizon the sun casts nothing worth a map.
         let caster = self.shadow_focus.filter(|_| sun.dot(-down) > -0.05);
         let light = caster.map(|focus| AircraftShadow::place(inputs.eye_ecef, sun, focus));
@@ -706,7 +731,7 @@ impl Renderer {
             sun_ecef: sun.extend(1.0).to_array(),
             sun_local: sun_local.extend(0.0).to_array(),
             viewport: [width, height, 1.0 / width, 1.0 / height],
-            eye: [(geodetic.altitude / 1000.0) as f32, 0.0, self.frame as f32, inputs.dt],
+            eye: [(geodetic.altitude / 1000.0) as f32, exposed, self.frame as f32, inputs.dt],
             shadow: light.map_or(Mat4::IDENTITY, |(matrix, _)| matrix).to_cols_array_2d(),
             shadow_params: [
                 f32::from(u8::from(light.is_some())),
@@ -761,7 +786,7 @@ impl Renderer {
         gpu.queue.write_buffer(
             &self.tonemap_uniform,
             0,
-            bytemuck::bytes_of(&[BLOOM_STRENGTH, self.sharpening(), 0.0, 0.0]),
+            bytemuck::bytes_of(&[BLOOM_STRENGTH, self.sharpening(), exposed, 0.0]),
         );
 
         let frame_view = FrameView {
@@ -966,15 +991,33 @@ impl Renderer {
             if !self.temporal.enabled {
                 self.temporal.reset = true;
             }
-            self.temporal.run(gpu, &mut encoder, &self.targets, jitter_delta, jitter, upscaled, timer);
+            self.temporal.run(
+                gpu,
+                &mut encoder,
+                &self.targets,
+                jitter_delta,
+                jitter,
+                history_scale,
+                upscaled,
+                timer,
+            );
         } else if self.temporal.enabled {
             let hdr = &self.targets.hdr_texture;
-            self.temporal.run(gpu, &mut encoder, &self.targets, jitter_delta, jitter, hdr, timer);
+            self.temporal.run(
+                gpu,
+                &mut encoder,
+                &self.targets,
+                jitter_delta,
+                jitter,
+                history_scale,
+                hdr,
+                timer,
+            );
         }
         // Rain and snow over the resolved frame, which the post chain reads.
         let resolved = self.upscaled_view.as_ref().unwrap_or(&self.targets.hdr);
         self.precipitation.draw(&mut encoder, resolved, &self.view_group, &self.forward_group, timer);
-        self.post.run(gpu, &mut encoder, inputs.exposure, inputs.dt, timer);
+        self.post.run(gpu, &mut encoder, inputs.exposure, exposed, inputs.dt, timer);
         draw_fullscreen(
             &mut encoder,
             "tonemap",
@@ -1159,4 +1202,27 @@ fn upscaled_target(gpu: &Gpu, (width, height): (u32, u32)) -> wgpu::Texture {
             | wgpu::TextureUsages::RENDER_ATTACHMENT,
         view_formats: &[],
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// By day the frame is written as it was; after dusk the pre-exposure rises smoothly to 128,
+    /// at most a tenth of a stop for each tenth of a degree the sun sinks (some 24 s), and stays
+    /// there through the night.
+    #[test]
+    fn the_pre_exposure_is_one_by_day_and_128_by_night() {
+        let at = |deg: f32| pre_exposure(deg.to_radians().sin());
+        assert_eq!(at(30.0), 1.0);
+        assert_eq!(at(0.0), 1.0);
+        assert_eq!(at(-12.0), 128.0);
+        assert_eq!(at(-60.0), 128.0);
+        let mut last = 1.0;
+        for tenth in 1..=120 {
+            let p = at(-0.1 * tenth as f32);
+            assert!(p >= last && p / last < 1.07, "{p} after {last} at -{} degrees", 0.1 * tenth as f32);
+            last = p;
+        }
+    }
 }

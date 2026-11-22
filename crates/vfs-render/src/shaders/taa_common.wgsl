@@ -16,7 +16,10 @@ struct Taa {
     // This frame's jitter, NDC. Only the upscaler needs it: anti-aliasing's samples sit on its own
     // pixels.
     jitter: vec2f,
-    pad: vec2f,
+    // This frame's pre-exposure over the last one's (view.wgsl's eye.y), which the history, written
+    // at the last one's, is brought to this frame's by.
+    history_scale: f32,
+    pad: f32,
 }
 
 struct Exposure {
@@ -51,9 +54,10 @@ fn vs_main(@builtin(vertex_index) index: u32) -> Varyings {
 
 const LUMA = vec3f(0.2126, 0.7152, 0.0722);
 
-/// The exposure the post chain last settled on; 1 before it has run.
+/// The exposure the post chain last settled on, 1 before it has run, for the frame as written:
+/// over its pre-exposure.
 fn scale() -> f32 {
-    return select(1.0, max(exposure.value, 1e-6), exposure.initialised > 0.5);
+    return select(1.0, max(exposure.value, 1e-6), exposure.initialised > 0.5) / view.eye.y;
 }
 
 fn compress(c: vec3f) -> vec3f {
@@ -111,6 +115,6 @@ fn sample_history(uv: vec2f) -> vec3f {
     sum += textureSampleLevel(history_tex, linear_sampler, vec2f(p12.x, p3.y), 0.0).rgb * w12.x * w3.y;
     sum += textureSampleLevel(history_tex, linear_sampler, vec2f(p3.x, p3.y), 0.0).rgb * w3.x * w3.y;
     // The cubic's lobes can ring below zero at a hard edge.
-    return max(sum, vec3f(0.0));
+    return max(sum, vec3f(0.0)) * taa.history_scale;
 }
 

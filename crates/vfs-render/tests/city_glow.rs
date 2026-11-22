@@ -29,18 +29,18 @@ impl GeometryPass for Town {
     }
 }
 
-/// A town centre 4 km square round the point under the eye: sodium lamps of 16 000 lm every 45 m
-/// each way, lit from 3 degrees under the horizon, 1.2 lux going up. A residential grid's, a
-/// quarter as many lamps and dimmer, gives the deck 0.05 cd/m², and the ground under it less than
-/// the f16 frame holds (its least step is 0.008 cd/m²).
+/// A town 4 km square round the point under the eye: sodium lamps of 12 000 lm every 90 m each
+/// way, about a residential street grid's, lit from 3 degrees under the horizon: 0.2 lux going up.
+/// The deck over it gives off about 0.05 cd/m², and the ground under it a few thousandths: below
+/// the least half float of a frame not pre-exposed.
 fn town() -> Arc<[Uplight]> {
     let [north, east, _] = ned_basis(LAT, LON).map(DVec3::from_array);
     let centre = DVec3::from(to_ecef(LAT, LON, 0.0));
     let mut lamps = Vec::new();
-    for i in -44..=44 {
-        for j in -44..=44 {
-            let lamp = PoolLamp::new([0.0; 3], 9.0, [1.0, 0.6, 0.2], 16_000.0, -3.0, 0.5);
-            lamps.push(lamp.uplight(centre + north * (f64::from(i) * 45.0) + east * (f64::from(j) * 45.0)));
+    for i in -22..=22 {
+        for j in -22..=22 {
+            let lamp = PoolLamp::new([0.0; 3], 9.0, [1.0, 0.6, 0.2], 12_000.0, -3.0, 0.5);
+            lamps.push(lamp.uplight(centre + north * (f64::from(i) * 90.0) + east * (f64::from(j) * 90.0)));
         }
     }
     lamps.into()
@@ -112,6 +112,7 @@ fn a_towns_lamps_light_an_overcasts_base_and_the_ground_under_it() {
     let luma = |c: [f64; 3]| c.iter().sum::<f64>() / 3.0;
     assert!(luma(deck) > luma(unlit_deck) + 15.0, "the deck over the town is dark: {deck:?}");
     assert!(deck[0] > deck[2] + 10.0, "the deck's glow isn't the lamps' warm colour: {deck:?}");
+    // A few thousandths of a cd/m²: in a frame not pre-exposed (renderer.rs's pre_exposure), none.
     assert!(luma(ground) > luma(unlit_ground) + 2.0, "the deck lights no ground: {ground:?}");
 
     // No deck, nothing to glow; by day, the lamps are off.

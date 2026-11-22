@@ -33,7 +33,8 @@ struct Uniform {
     alpha: f32,
     reset: f32,
     jitter: [f32; 2],
-    pad: [f32; 2],
+    history_scale: f32,
+    pad: f32,
 }
 
 /// The first eight points of the base-2 and base-3 Halton sequences, centred on the pixel.
@@ -190,7 +191,8 @@ impl Temporal {
 
     /// Blends the resolved frame in `targets.hdr` into the history, upscaling it if the targets
     /// are smaller, and copies the result into `output` (the histories' size) for the post chain.
-    /// `jitter` is this frame's sub-pixel shift, NDC.
+    /// `jitter` is this frame's sub-pixel shift, NDC; `history_scale` this frame's pre-exposure over
+    /// the last one's.
     #[allow(clippy::too_many_arguments)]
     pub fn run(
         &mut self,
@@ -199,6 +201,7 @@ impl Temporal {
         targets: &Targets,
         jitter_delta: Vec2,
         jitter: Vec2,
+        history_scale: f32,
         output: &wgpu::Texture,
         timer: &mut Timer,
     ) {
@@ -207,7 +210,8 @@ impl Temporal {
             alpha: ALPHA,
             reset: f32::from(u8::from(self.reset)),
             jitter: jitter.to_array(),
-            pad: [0.0; 2],
+            history_scale,
+            pad: 0.0,
         };
         gpu.queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&uniform));
         let (view, group) = (&self.views[self.index], &self.groups[self.index]);
