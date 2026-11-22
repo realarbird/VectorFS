@@ -311,16 +311,15 @@ const BROADLEAF_GREEN: vec3f = vec3f(0.075, 0.115, 0.045);
 const BARK: vec3f = vec3f(0.11, 0.085, 0.06);
 const TREE_NOWHERE: vec4f = vec4f(2.0, 2.0, 2.0, 1.0);
 
-// The tree's east and north round its trunk, turned by its own turn, and its up: the tile's.
+// The tree's east and north round its trunk, turned by its own turn, and its up: the ripple
+// plane's, tangent near the eye, which within the trees' range turns from a tile's own up by
+// under a twentieth of a degree.
 fn tree_axes(tree: TreeIn) -> mat3x3f {
-    let up = draw.lamp.xyz;
-    // At a pole the Earth's axis is the up; any east will do there.
-    let axis = select(vec3f(0.0, 0.0, 1.0), vec3f(1.0, 0.0, 0.0), abs(up.z) > 0.999);
-    let east = normalize(cross(axis, up));
-    let north = cross(up, east);
     let c = cos(tree.turn);
     let s = sin(tree.turn);
-    return mat3x3f(east * c + north * s, north * c - east * s, up);
+    let east = draw.east.xyz;
+    let north = draw.north.xyz;
+    return mat3x3f(east * c + north * s, north * c - east * s, draw.up.xyz);
 }
 
 // Where this vertex of the tree lies, eye-relative.
