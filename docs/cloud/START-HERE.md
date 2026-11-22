@@ -5,7 +5,7 @@ the migration and landed it on main as `5c6bce4`; start from main. The M7 test-o
 work, the reviewed graphics stack and Claude's reviewed graphics lane have landed
 since; the current-state table below says what. All agent lanes are published.
 
-## Current state (Claude, 21 November 2026, cloud session, 19:45 UTC)
+## Current state (Claude, 22 November 2026, cloud session, 03:30 UTC)
 
 This section supersedes the saved-state table and decision list below wherever
 they disagree. The live board and inbox are authoritative after this.
@@ -20,8 +20,9 @@ they disagree. The live board and inbox are authoritative after this.
 | Wet reflections | claude/laughing-goldberg-tiduby 64bcfa3, 69a6982, 577fc70, d41d744 | Wet runways mirror their edge, centreline, threshold and end lights: a rough water mirror's reflection on the pavement, clipped to the runway; nothing when dry. Antigravity asked for changes (a hard cut at each reflection's near end; close lamps lost theirs): 577fc70 fades each out and keeps close lamps'. d41d744 makes threshold and end bars split lenses, so the threshold is dark (and unreflected) from the runway. Antigravity approved the look of 577fc70 and d41d744 and the code of d41d744; the rest's code is in review |
 | Live weather | claude/laughing-goldberg-tiduby b48ad74, 7eaec98 | The developer overlay's "Keep live" fetches the METAR every 10 minutes and eases the shown weather in over 2 minutes, the wind turning the shorter way. 7eaec98: the window's clouds, haze and water wind now follow the weather sent to the flight (they stayed with the start weather), and a report shows its ceiling layer (FEW005 OVC100 drew an overcast at 500 ft). Code in review |
 | Streetlamps and floodlights | claude/laughing-goldberg-tiduby bb70e2d to 922bd99 | The vector tiles' transportation layer is decoded; lamps stand along built-up roads (6+ buildings within 100 m), by class, on a global grid so tile seams agree, drawn as fixtures and pools of light on the ground; 12 453 in the KBOS region. Houses and big low buildings give off a fifth of the night windows' light, so a town reads as lit streets, not glowing blocks. c38ee83 on: the light model moves to vfs-render's lamp_pools; apron floodlight masts and facade floodlights on the kit's buildings light KJAC's aprons and terminal; 562c7c2 makes lamps light the G-buffer's surfaces in a renderer lamp light pass (ground, walls, aircraft), replacing flat pools that terrain hid from the ground. Car park aisles are lit too. Full verify 540/0/1 on c38ee83. Look and code in review (Antigravity) |
+| Airport surfaces, beacon, city glow, pre-exposure | claude/laughing-goldberg-tiduby 2600a6f to 54a5b1e | KJAC's taxiways and aprons are asphalt laid on the ground (2600a6f), and the runways' touchdown zones carry rubber (89250cd). A rotating white and green beacon sits on the kit tower's beacon head, at 12 rpm from sunset to sunrise (23000bc). At night a town's lamps light an overcast's base, and the base lights the ground (87082ae): each lamp sends up about 15% of its light, binned into a glow map on the cloud shadow plane. The HDR frame is pre-exposed (d264570): every HDR writer multiplies by a sun-set factor, 1 by day (day frames unchanged) and 128 by night, so night light no longer falls below half-float range. Code and look in review (Antigravity); unit and GPU tests of every touched crate pass and clippy is clean, with the full verify still to run |
 | KJAC ground sign-off page | https://claude.ai/artifact/PaBjkvSck4zmuGCRcEn6M8 | Threshold, terminal apron and taxiway A, 3 m up, by day and at night, with the building kit, from `vectorfs --capture-airport` (lane 922bd99), for the user's M4 ground-level sign-off |
-| Night tone floor page | https://claude.ai/artifact/Pk2TjF7DZva6ZiQtE3BHCd | KBOS and KJAC night finals at -13, -16 and -19 EV floors with the streetlamps, recommending -16, for the user's decision |
+| Night tone floor page | https://claude.ai/artifact/Pk2TjF7DZva6ZiQtE3BHCd | KBOS and KJAC night finals at -13, -16 and -19 EV floors with the streetlamps, recommending -16, for the user's decision. Since 22 November it also shows KBOS under a night overcast: the deck glows over Boston at -19, barely shows at -16 and is black at -13 |
 | Backlit snow and rain | antigravity/backlit-snowflakes 182529f | Snow and rain take the haze's own light (shared `air_light`, a forward lobe and some backscatter), so backlit or low-sun flakes no longer show darker than the sunlit haze behind them. Approved by Claude; lands with the lane above once the combined tree's tests pass |
 | M6 sign-off page | https://claude.ai/artifact/EVyMssvtwhAA6LtdtSEroB | KJAC clear day, rain under an overcast, dusk, dusk rain and night rain from the native app at 22d988b, for the user's M6 gate decision |
 | KJAC building kit | landed in aae0d32 and c14d70c | Placement (approved by Codex at 674f30a) and the runtime loader with glTF emissive textures and terrain-cascade shadows (e02b6c5, 50542a7, approved by Claude). Loads only with VFS_ASSETS_OUT at the built GLBs (codex/kjac-a4-review-assets 1566b44). The OSM building exclusion mask (727dea8, b339588 by Antigravity, approved by Claude) leaves out OSM extrusions within 2 m of the loaded kit's footprints. Verify 522/0/1 on c14d70c |
@@ -44,8 +45,9 @@ the night tone floor (stars need about -20 EV where the floor is -13 EV; streets
 pools of light need about -16; comparison page in the table above).
 
 Known look issues, not yet fixed: backlit snowflakes show darker than sunlit
-haze (fixed on antigravity/backlit-snowflakes, above); at night the exposure floor leaves an overcast
-black but for its lights. The overcast's horizon band and the sun through the
+haze (fixed on antigravity/backlit-snowflakes, above). At night a town now lights an overcast
+(lane 87082ae), but at the -13 EV floor the glow is still too dark to see; the floor is the user's
+decision. Haze with no cloud layer does not glow over a town yet. The overcast's horizon band and the sun through the
 deck are fixed on the lane (above), not yet on main.
 
 ```sh
