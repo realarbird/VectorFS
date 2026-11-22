@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-21T20:12:16+00:00",
-  "reason": "KJAC ground captures with runway rubber",
+  "expires_at": "2026-11-22T03:46:25+00:00",
+  "reason": "KBOS night overcast capture flights for the city glow",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "0239c8f0875748bcb88d1d1b2501e50d",
-  "updated_at": "2026-11-21T20:12:16+00:00"
+  "state": "held",
+  "token": "be4005d4bf5046b2be8210f9a51931f6",
+  "updated_at": "2026-11-22T02:46:25+00:00"
 }
