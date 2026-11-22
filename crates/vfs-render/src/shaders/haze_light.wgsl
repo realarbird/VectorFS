@@ -1,8 +1,9 @@
 // The sun and sky's light under the cloud layer and in the low-visibility haze, shared by the
-// resolve (lighting.wgsl) and the cloud composite (clouds.wgsl), so the haze in front of a cloud
-// is the haze in front of the sky. Prepended after atmosphere.wgsl, view.wgsl, fog.wgsl and
-// cloud_shadow.wgsl; the shader declares transmittance_lut, lut_sampler, sky_irradiance,
-// cloud_shadow, cloud_shadow_map and cloud_shadow_sampler.
+// resolve (lighting.wgsl), the cloud composite (clouds.wgsl) and precipitation
+// (precipitation.wgsl), so the haze in front of a cloud is the haze in front of the sky and
+// falling drops share the same sun, sky and cloud-shadow light. Prepended after atmosphere.wgsl,
+// view.wgsl, fog.wgsl and cloud_shadow.wgsl; the shader declares transmittance_lut, lut_sampler,
+// sky_irradiance, cloud_shadow, cloud_shadow_map and cloud_shadow_sampler.
 
 fn transmittance(r: f32, mu: f32) -> vec3f {
     return textureSampleLevel(transmittance_lut, lut_sampler, transmittance_uv(max(r, BOTTOM + 1e-4), mu), 0.0).rgb;
@@ -63,20 +64,31 @@ const FOG_ALBEDO: f32 = 0.9;
 // glows towards the sun.
 const FOG_FORWARD: f32 = 0.5;
 
+/// Henyey-Greenstein phase function (spherical mean 1).
+fn hg_phase(cosine: f32, g: f32) -> f32 {
+    return (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * cosine, 1.5);
+}
+
+/// Light scattered at the eye per unit albedo for direct sunlight weighted by `phase`: the sky's
+/// light (under the cloud layer, its light) plus the sun's (what still comes straight through the
+/// haze above weighted by `phase`, and the rest the haze has already scattered, isotropic), over
+/// pi. Black at night but for the sky's glow.
+fn air_light(phase: f32) -> vec3f {
+    let r = BOTTOM + max(view.eye.x, 0.001);
+    let sun = normalize(view.sun_local.xyz);
+    let shadowed = ray_sphere(vec3f(0.0, 0.0, r + 0.001), sun, BOTTOM) > 0.0;
+    let sun_e = select(transmittance(r, sun.z), vec3f(0.0), shadowed) * view.sun_ecef.w * cloud_light(vec3f(0.0));
+    let straight = fog_through(normalize(view.sun_ecef.xyz) * 1.0e6);
+    let sunlight = sun_e * (straight * phase + (1.0 - straight));
+    return (sky_light(sky_irradiance.rgb, vec3f(0.0)) + sunlight) / PI;
+}
+
 /// The low-visibility haze's own light, looking along `towards` (ECEF): as a thick bright medium,
 /// what lights it at the eye over pi, the sky's (under the cloud layer, its light) and the sun's.
 /// Of the sun's, what still comes straight through the haze above is weighted by the phase
 /// function towards it; the rest the haze has already scattered, and it comes from everywhere.
 /// Black at night but for the sky's glow.
 fn fog_light(towards: vec3f) -> vec3f {
-    let r = BOTTOM + max(view.eye.x, 0.001);
-    let sun = normalize(view.sun_local.xyz);
-    let shadowed = ray_sphere(vec3f(0.0, 0.0, r + 0.001), sun, BOTTOM) > 0.0;
-    let sun_e = select(transmittance(r, sun.z), vec3f(0.0), shadowed) * view.sun_ecef.w * cloud_light(vec3f(0.0));
-    let g = FOG_FORWARD;
     let c = dot(towards, normalize(view.sun_ecef.xyz));
-    let phase = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5);
-    let straight = fog_through(normalize(view.sun_ecef.xyz) * 1.0e6);
-    let sunlight = sun_e * (straight * phase + (1.0 - straight));
-    return FOG_ALBEDO * (sky_light(sky_irradiance.rgb, vec3f(0.0)) + sunlight) / PI;
+    return FOG_ALBEDO * air_light(hg_phase(c, FOG_FORWARD));
 }

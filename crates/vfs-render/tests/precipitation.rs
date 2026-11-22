@@ -194,3 +194,162 @@ fn heavy_snow_shows_and_none_after_it_is_the_dry_frame() {
     eprintln!("heavy snow changes {share:.3} of the pixels, {strength:.3} levels on average");
     assert!(share > SNOW_SHOWS, "heavy snow changes only {share:.3} of the pixels");
 }
+
+/// Counts pixels brightened or darkened by at least 3 display levels (mean RGB) from `dry` to
+/// `wet`, skipping a small radius around the centre when the solar disc sits there.
+fn luminance_shifts(dry: &[u8], wet: &[u8], skip_sun_centre: bool) -> (usize, usize, i32, i32) {
+    let mut brighter = 0;
+    let mut darker = 0;
+    let mut max_pos = 0;
+    let mut max_neg = 0;
+    for y in 0..HEIGHT {
+        for x in 0..WIDTH {
+            if skip_sun_centre {
+                let dx = x as f32 - WIDTH as f32 * 0.5;
+                let dy = y as f32 - HEIGHT as f32 * 0.5;
+                if dx * dx + dy * dy < 10.0 * 10.0 {
+                    continue;
+                }
+            }
+            let i = ((y * WIDTH + x) * 4) as usize;
+            let d = (i32::from(dry[i]) + i32::from(dry[i + 1]) + i32::from(dry[i + 2])) / 3;
+            let w = (i32::from(wet[i]) + i32::from(wet[i + 1]) + i32::from(wet[i + 2])) / 3;
+            let delta = w - d;
+            if delta >= 3 {
+                brighter += 1;
+                max_pos = max_pos.max(delta);
+            } else if delta <= -3 {
+                darker += 1;
+                max_neg = max_neg.min(delta);
+            }
+        }
+    }
+    (brighter, darker, max_pos, max_neg)
+}
+
+/// Looking into or away from a low sun through sunlit haze, snow and rain scatter the sun forward
+/// and diffusely rather than showing darker than the haze behind them; under overcast or at night
+/// they dim with the scene.
+#[test]
+fn backlit_snow_and_rain_do_not_darken_sunlit_haze() {
+    let Some(mut capture) = Capture::for_test(WIDTH, HEIGHT) else {
+        return;
+    };
+    capture.add_reference_ground();
+    let (lat, lon) = (43.6 * DEG, -110.7 * DEG);
+    let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+    let up = -down;
+    let eye = DVec3::from(to_ecef(lat, lon, 100.0));
+    let el = 15.0f64.to_radians();
+    let low_sun = (east * el.cos() + up * el.sin()).normalize();
+    let capture_pair = |capture: &mut Capture,
+                        inputs: &FrameInputs,
+                        vis_m: f32,
+                        clouds: Option<CloudLayer>,
+                        snow: f32,
+                        rain: f32| {
+        capture.renderer_mut().set_clouds(clouds);
+        capture.renderer_mut().set_visibility(vis_m, 1000.0);
+        capture.renderer_mut().set_surface_wind((north * 3.0).as_vec3());
+        capture.renderer_mut().set_snow(0.0);
+        capture.renderer_mut().set_rain(0.0);
+        let _ = capture.frame(inputs).expect("dry warm-up");
+        let dry = capture.frame(inputs).expect("dry");
+        capture.renderer_mut().set_snow(snow);
+        capture.renderer_mut().set_rain(rain);
+        let _ = capture.frame(inputs).expect("wet warm-up");
+        let wet = capture.frame(inputs).expect("wet");
+        (dry, wet)
+    };
+
+    // 1. Backlit snow looking straight into a 15° sun through 5 km sunlit haze.
+    let backlit_sun = FrameInputs {
+        eye_ecef: eye,
+        forward: low_sun.as_vec3(),
+        up: up.as_vec3(),
+        fov_y: 50.0f32.to_radians(),
+        sun: low_sun.as_vec3(),
+        exposure: Exposure::Manual(8.0),
+        dt: 1.0 / 60.0,
+    };
+    let (dry, wet) = capture_pair(&mut capture, &backlit_sun, 5_000.0, None, 1.0, 0.0);
+    save("snow-backlit-5km.png", &wet);
+    let (brighter, darker, max_pos, max_neg) = luminance_shifts(&dry, &wet, true);
+    eprintln!(
+        "backlit snow 5 km haze: brighter={brighter} (max +{max_pos}), darker={darker} (max {max_neg})"
+    );
+    assert!(brighter > 30, "backlit snow barely shows in 5 km haze: only {brighter} brighter pixels");
+    assert_eq!(darker, 0, "backlit snow darkens sunlit 5 km haze: {darker} pixels (max {max_neg})");
+
+    // 2. Backlit snow looking level towards the 15° sun in thick 2 km haze.
+    let backlit_horizon = FrameInputs { forward: east.as_vec3(), ..backlit_sun };
+    let (dry, wet) = capture_pair(&mut capture, &backlit_horizon, 2_000.0, None, 1.0, 0.0);
+    save("snow-backlit-2km.png", &wet);
+    let (brighter, darker, max_pos, max_neg) = luminance_shifts(&dry, &wet, false);
+    eprintln!(
+        "backlit snow 2 km haze: brighter={brighter} (max +{max_pos}), darker={darker} (max {max_neg})"
+    );
+    assert!(brighter > 30, "backlit snow barely shows in 2 km haze: only {brighter} brighter pixels");
+    assert_eq!(darker, 0, "backlit snow darkens sunlit 2 km haze: {darker} pixels (max {max_neg})");
+
+    // 3. Front-lit snow looking away from the 15° sun in 2 km haze (without sin(elev) dimming).
+    let frontlit = FrameInputs { forward: (-east + up * 0.15).normalize().as_vec3(), ..backlit_sun };
+    let (dry, wet) = capture_pair(&mut capture, &frontlit, 2_000.0, None, 1.0, 0.0);
+    let (brighter, darker, max_pos, max_neg) = luminance_shifts(&dry, &wet, false);
+    eprintln!(
+        "frontlit snow 2 km haze: brighter={brighter} (max +{max_pos}), darker={darker} (max {max_neg})"
+    );
+    assert!(brighter > 20, "frontlit snow barely shows in 2 km haze: only {brighter} brighter pixels");
+    assert_eq!(darker, 0, "frontlit snow darkens sunlit 2 km haze: {darker} pixels (max {max_neg})");
+
+    // 4. Backlit rain looking into the 15° sun through 5 km sunlit haze.
+    let (dry, wet) = capture_pair(&mut capture, &backlit_sun, 5_000.0, None, 0.0, 1.0);
+    save("rain-backlit-5km.png", &wet);
+    let (brighter, darker, max_pos, max_neg) = luminance_shifts(&dry, &wet, true);
+    eprintln!(
+        "backlit rain 5 km haze: brighter={brighter} (max +{max_pos}), darker={darker} (max {max_neg})"
+    );
+    assert!(brighter > 30, "backlit rain barely shows in 5 km haze: only {brighter} brighter pixels");
+    assert_eq!(darker, 0, "backlit rain darkens sunlit 5 km haze: {darker} pixels (max {max_neg})");
+
+    // 5. Under an overcast the cloud shadow dims backlit snow with the rest of the air.
+    let clear_mean: f64 = {
+        let (_, wet) = capture_pair(&mut capture, &backlit_sun, 5_000.0, None, 1.0, 0.0);
+        wet.chunks(4).map(|p| f64::from(p[0]) + f64::from(p[1]) + f64::from(p[2])).sum::<f64>()
+            / f64::from(3 * WIDTH * HEIGHT)
+    };
+    let ovc = CloudLayer {
+        base_m: 600.0,
+        top_m: 1600.0,
+        ground_m: 0.0,
+        coverage: 1.0,
+        visibility_m: 20_000.0,
+        wind_ecef: glam::Vec3::ZERO,
+    };
+    let (ovc_dry, ovc_wet) = capture_pair(&mut capture, &backlit_sun, 5_000.0, Some(ovc), 1.0, 0.0);
+    let ovc_mean: f64 =
+        ovc_wet.chunks(4).map(|p| f64::from(p[0]) + f64::from(p[1]) + f64::from(p[2])).sum::<f64>()
+            / f64::from(3 * WIDTH * HEIGHT);
+    let (_, _, ovc_max_pos, _) = luminance_shifts(&ovc_dry, &ovc_wet, false);
+    eprintln!(
+        "overcast backlit snow: clear mean {clear_mean:.1}, ovc mean {ovc_mean:.1}, max delta +{ovc_max_pos}"
+    );
+    assert!(
+        ovc_mean < 0.7 * clear_mean,
+        "overcast did not dim backlit scene: {ovc_mean:.1} vs {clear_mean:.1}"
+    );
+    assert!(ovc_max_pos < 40, "overcast snow stayed sunlit-bright (+{ovc_max_pos} over overcast haze)");
+
+    // 6. Night snow stays dark.
+    let night = FrameInputs {
+        forward: east.as_vec3(),
+        sun: (east * el.cos() - up * el.sin()).normalize().as_vec3(),
+        exposure: Exposure::Manual(8192.0),
+        ..backlit_sun
+    };
+    let (dry, wet) = capture_pair(&mut capture, &night, 2_000.0, None, 1.0, 0.0);
+    let (brighter, darker, max_pos, max_neg) = luminance_shifts(&dry, &wet, false);
+    eprintln!("night snow 2 km haze: brighter={brighter} (+{max_pos}), darker={darker} ({max_neg})");
+    assert_eq!(brighter, 0, "night snow glowed: {brighter} pixels (max +{max_pos})");
+    assert_eq!(darker, 0, "night snow darkened: {darker} pixels (max {max_neg})");
+}
