@@ -312,8 +312,9 @@ const BARK: vec3f = vec3f(0.11, 0.085, 0.06);
 const TREE_NOWHERE: vec4f = vec4f(2.0, 2.0, 2.0, 1.0);
 
 // The tree's east and north round its trunk, turned by its own turn, and its up: the ripple
-// plane's, tangent near the eye, which within the trees' range turns from a tile's own up by
-// under a twentieth of a degree.
+// plane's. The plane moves once the eye is 50 km from where it was fixed, so a tree within its
+// 4 km range stands at most some 54 km from it, where the up turns by half a degree: its top
+// leans some 17 cm on 20 m.
 fn tree_axes(tree: TreeIn) -> mat3x3f {
     let c = cos(tree.turn);
     let s = sin(tree.turn);
