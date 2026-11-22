@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-22T03:29:20+00:00",
-  "reason": "land antigravity/backlit-snowflakes 182529f: full verify",
+  "expires_at": "2026-11-22T04:47:29+00:00",
+  "reason": "KJAC capture flight with trees",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "f7770562acd7495a9d5d7953762e124c",
-  "updated_at": "2026-11-22T03:29:20+00:00"
+  "state": "held",
+  "token": "e84df23eb86148908e1276342258e2fc",
+  "updated_at": "2026-11-22T03:47:29+00:00"
 }
