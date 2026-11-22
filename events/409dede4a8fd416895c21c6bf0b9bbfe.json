@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-22T04:27:34+00:00",
+  "reason": "KJAC capture flight with trees",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "e84df23eb86148908e1276342258e2fc",
+  "updated_at": "2026-11-22T04:27:34+00:00"
+}
