@@ -43,6 +43,12 @@ fn cloud_light(world: vec3f) -> f32 {
 /// ECEF), frame units of irradiance: the glow map's, averaged over the spread the base's height
 /// gives it. None off the map, with no layer, or with no lamp lit.
 fn cloud_glow(world: vec3f) -> vec3f {
+    return glow_at(world, cloud_shadow.glow.w);
+}
+
+/// The glow map's light going up under `world` (eye-relative ECEF), averaged at `level`, frame
+/// units of irradiance; none off the map or with no lamp lit.
+fn glow_at(world: vec3f, level: f32) -> vec3f {
     let reach = cloud_shadow.glow.z;
     if (reach <= 0.0) {
         return vec3f(0.0);
@@ -53,7 +59,22 @@ fn cloud_glow(world: vec3f) -> vec3f {
     if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0))) {
         return vec3f(0.0);
     }
-    return textureSampleLevel(cloud_glow_map, cloud_shadow_sampler, uv, cloud_shadow.glow.w).rgb * GLOW_UNIT;
+    return textureSampleLevel(cloud_glow_map, cloud_shadow_sampler, uv, level).rgb * GLOW_UNIT;
+}
+
+/// The light the lamps below send up into the low-visibility haze round the eye, frame units of
+/// irradiance: the glow map's under the eye, averaged over about the visibility, as the haze in
+/// view lies within it. A town's lamps light the haze over it from below, as they do a cloud
+/// layer's base; with a layer as well, its base's light comes in through sky_light.
+fn haze_glow() -> vec3f {
+    let reach = cloud_shadow.glow.z;
+    if (reach <= 0.0 || view.fog.x <= 0.0) {
+        return vec3f(0.0);
+    }
+    let texel = 2.0 * reach / f32(textureDimensions(cloud_glow_map).x);
+    let visibility = 3.912 / view.fog.x;
+    let level = clamp(log2(visibility / texel), 0.0, f32(textureNumLevels(cloud_glow_map) - 1u));
+    return glow_at(vec3f(0.0), level);
 }
 
 /// The sky's light on a surface at `world` (eye-relative ECEF) under the cloud layer: `clear`,
@@ -87,7 +108,8 @@ const FOG_FORWARD: f32 = 0.5;
 /// what lights it at the eye over pi, the sky's (under the cloud layer, its light) and the sun's.
 /// Of the sun's, what still comes straight through the haze above is weighted by the phase
 /// function towards it; the rest the haze has already scattered, and it comes from everywhere.
-/// Black at night but for the sky's glow.
+/// At night, over a town, the lamps' light from below (haze_glow); elsewhere black but for the
+/// sky's glow.
 fn fog_light(towards: vec3f) -> vec3f {
     let r = BOTTOM + max(view.eye.x, 0.001);
     let sun = normalize(view.sun_local.xyz);
@@ -98,5 +120,5 @@ fn fog_light(towards: vec3f) -> vec3f {
     let phase = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5);
     let straight = fog_through(normalize(view.sun_ecef.xyz) * 1.0e6);
     let sunlight = sun_e * (straight * phase + (1.0 - straight));
-    return FOG_ALBEDO * (sky_light(sky_irradiance.rgb, vec3f(0.0)) + sunlight) / PI;
+    return FOG_ALBEDO * (sky_light(sky_irradiance.rgb, vec3f(0.0)) + sunlight + haze_glow()) / PI;
 }

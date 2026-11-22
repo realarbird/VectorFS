@@ -119,3 +119,25 @@ fn a_towns_lamps_light_an_overcasts_base_and_the_ground_under_it() {
     assert_eq!(shot(&mut lit, false, false, -20.0), shot(&mut dark, false, false, -20.0));
     assert_eq!(shot(&mut lit, true, false, 30.0), shot(&mut dark, true, false, 30.0));
 }
+
+/// With no cloud layer, in 1 500 m haze the town's lamps light the haze over it from below: the
+/// sky looking 20 degrees up glows warm where it is black without them. By day, nothing changes.
+#[test]
+fn a_towns_lamps_light_the_haze_over_it() {
+    let Some(mut dark) = Capture::for_test(WIDTH, HEIGHT) else { return };
+    dark.add_reference_ground();
+    let mut lit = Capture::for_test(WIDTH, HEIGHT).unwrap();
+    lit.add_reference_ground();
+    let lamps = town();
+    lit.add_pass_with(|_, _| Box::new(Town { lamps }));
+    for capture in [&mut dark, &mut lit] {
+        capture.renderer_mut().set_visibility(1_500.0, 400.0);
+    }
+    let (haze, _) = shot(&mut lit, false, false, -20.0);
+    let (unlit, _) = shot(&mut dark, false, false, -20.0);
+    eprintln!("haze {haze:.1?} over the town, {unlit:.1?} without");
+    let luma = |c: [f64; 3]| c.iter().sum::<f64>() / 3.0;
+    assert!(luma(haze) > luma(unlit) + 10.0, "the haze over the town is dark: {haze:?}");
+    assert!(haze[0] > haze[2] + 10.0, "the haze's glow isn't the lamps' warm colour: {haze:?}");
+    assert_eq!(shot(&mut lit, false, false, 30.0), shot(&mut dark, false, false, 30.0));
+}

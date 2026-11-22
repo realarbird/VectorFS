@@ -485,35 +485,46 @@ impl Clouds {
         sun: DVec3,
         dt: f32,
     ) {
-        let Some(layer) = self.layer else {
-            gpu.queue.write_buffer(&shadow.uniform, 0, bytemuck::bytes_of(&ShadowUniform::zeroed()));
-            return;
-        };
         if self.shadow_plane.is_none_or(|p| p.origin.distance(eye_ecef) > SHADOW_PLANE_REACH_M) {
             self.shadow_plane = Some(ShadowPlane::at(eye_ecef));
         }
         let plane = self.shadow_plane.unwrap_or_else(|| ShadowPlane::at(eye_ecef));
         let [east, north] = plane.eye_offset(eye_ecef);
-        let top = layer.top_m.max(layer.base_m + 1.0);
         // The glow map lies on the same plane, centred on its origin; nothing when no lamp is lit.
+        // It lights the haze round a town with no layer too.
         let lit = self.glow.update(gpu, &shadow.glow, plane.origin, [plane.east, plane.north], sun);
         let from_origin = eye_ecef - plane.origin;
-        let glow = if lit {
-            [
-                from_origin.dot(plane.east) as f32,
-                from_origin.dot(plane.north) as f32,
-                GLOW_REACH_M as f32,
-                glow_level(f64::from(layer.base_m - layer.ground_m)),
-            ]
-        } else {
-            [0.0; 4]
+        let glow = |level: f32| {
+            if lit {
+                [
+                    from_origin.dot(plane.east) as f32,
+                    from_origin.dot(plane.north) as f32,
+                    GLOW_REACH_M as f32,
+                    level,
+                ]
+            } else {
+                [0.0; 4]
+            }
         };
+        let Some(layer) = self.layer else {
+            // No layer: zero reach, so the resolve leaves the sun and sky alone.
+            let frame = ShadowUniform {
+                east: plane.east.as_vec3().extend(east as f32).to_array(),
+                north: plane.north.as_vec3().extend(north as f32).to_array(),
+                up: up.extend(height as f32).to_array(),
+                layer: [0.0; 4],
+                glow: glow(0.0),
+            };
+            gpu.queue.write_buffer(&shadow.uniform, 0, bytemuck::bytes_of(&frame));
+            return;
+        };
+        let top = layer.top_m.max(layer.base_m + 1.0);
         let frame = ShadowUniform {
             east: plane.east.as_vec3().extend(east as f32).to_array(),
             north: plane.north.as_vec3().extend(north as f32).to_array(),
             up: up.extend(height as f32).to_array(),
             layer: [layer.base_m, top, SHADOW_REACH_M as f32, layer.coverage.clamp(0.0, 1.0)],
-            glow,
+            glow: glow(glow_level(f64::from(layer.base_m - layer.ground_m))),
         };
         gpu.queue.write_buffer(&shadow.uniform, 0, bytemuck::bytes_of(&frame));
         advance(&mut self.drift, layer.wind_ecef, dt);
