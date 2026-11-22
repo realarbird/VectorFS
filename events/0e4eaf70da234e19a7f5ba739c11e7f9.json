@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-22T04:52:09+00:00",
+  "reason": "KBOS windy capture flight for whitecaps",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "be36fb3de72e4d13be3e046f4b8aeec5",
+  "updated_at": "2026-11-22T04:52:09+00:00"
+}
