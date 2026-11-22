@@ -334,7 +334,7 @@ impl Renderer {
         let temporal = Temporal::new(gpu, &targets, output, &view_buffer, &post.exposure);
         let clouds = Clouds::new(gpu, &targets, &view_buffer, &atmosphere, &cloud_shadow);
         let stars = Stars::new(gpu, &view_layout, &atmosphere);
-        let precipitation = Precipitation::new(gpu, &view_layout, &targets);
+        let precipitation = Precipitation::new(gpu, &view_layout, &targets, &atmosphere, &cloud_shadow);
         let stand_in = StandIn::new(gpu, &targets);
         let forward_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("forward light"),
@@ -948,12 +948,6 @@ impl Renderer {
             clip: projection * view,
             output: self.output,
             fov_y: inputs.fov_y,
-            under_cloud: self.clouds.layer.map_or(0.0, |layer| {
-                let (base, top) = (f64::from(layer.base_m), f64::from(layer.top_m.max(layer.base_m + 1.0)));
-                let into = ((geodetic.altitude - base) / (top - base)).clamp(0.0, 1.0);
-                let below = 1.0 - into * into * (3.0 - 2.0 * into);
-                layer.coverage.clamp(0.0, 1.0) * below as f32
-            }),
         };
         self.precipitation.prepare(gpu, &falling, &self.targets);
         self.stars.draw(gpu, &mut encoder, &self.targets, &self.view_group, self.sidereal, per_pixel, timer);
@@ -1016,7 +1010,7 @@ impl Renderer {
         }
         // Rain and snow over the resolved frame, which the post chain reads.
         let resolved = self.upscaled_view.as_ref().unwrap_or(&self.targets.hdr);
-        self.precipitation.draw(&mut encoder, resolved, &self.view_group, &self.forward_group, timer);
+        self.precipitation.draw(&mut encoder, resolved, &self.view_group, timer);
         self.post.run(gpu, &mut encoder, inputs.exposure, exposed, inputs.dt, timer);
         draw_fullscreen(
             &mut encoder,
