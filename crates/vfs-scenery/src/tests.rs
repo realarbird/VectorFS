@@ -1716,17 +1716,19 @@ fn trees_agree_across_a_tile_seam() {
 }
 
 /// The shapes: each a run of whole triangles within a unit tree, reaching its top, their normals
-/// unit length; the far ones a fraction of the near ones' triangles.
+/// unit length; the far ones a fraction of the near ones' triangles; corners shared.
 #[test]
 fn tree_shapes_are_unit_trees() {
     let shapes = tree_shapes();
-    let v = &shapes.vertices;
     let ranges = [&shapes.conifer, &shapes.broadleaf, &shapes.far_conifer, &shapes.far_broadleaf];
-    assert_eq!(ranges.iter().map(|r| r.len()).sum::<usize>(), v.len());
+    assert_eq!(ranges.iter().map(|r| r.len()).sum::<usize>(), shapes.indices.len());
     for range in ranges {
         assert!(!range.is_empty() && range.len() % 3 == 0, "{range:?}");
-        let shape = &v[range.start as usize..range.end as usize];
-        for vertex in shape {
+        let shape: Vec<&TreeVertex> = shapes.indices[range.start as usize..range.end as usize]
+            .iter()
+            .map(|&i| &shapes.vertices[i as usize])
+            .collect();
+        for vertex in &shape {
             let [x, y, z] = vertex.position;
             assert!(x.hypot(y) <= 1.0 + 1e-5 && (0.0..=1.0 + 1e-5).contains(&z), "{vertex:?}");
             let n = vertex.normal;
@@ -1738,6 +1740,13 @@ fn tree_shapes_are_unit_trees() {
     let triangles = |r: &std::ops::Range<u32>| r.len() / 3;
     assert_eq!((triangles(&shapes.conifer), triangles(&shapes.broadleaf)), (38, 58));
     assert_eq!((triangles(&shapes.far_conifer), triangles(&shapes.far_broadleaf)), (6, 8));
+    // Far fewer vertices than corners.
+    assert!(
+        shapes.vertices.len() * 2 < shapes.indices.len(),
+        "{} vertices for {} corners",
+        shapes.vertices.len(),
+        shapes.indices.len()
+    );
 }
 
 /// The frame looking north across a tile from 400 m south of the middle of its wood (if any),

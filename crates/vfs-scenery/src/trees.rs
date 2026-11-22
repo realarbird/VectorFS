@@ -338,10 +338,12 @@ pub struct TreeVertex {
     pub crown: f32,
 }
 
-/// The tree shapes' triangles, one after another, and where each lies in them: a conifer and a
-/// broadleaf, and simpler ones for far off and for shadows.
+/// The tree shapes, indexed: their vertices, shared where a corner is the same, and their
+/// triangles' indices one shape after another, with where each shape's lie: a conifer and a
+/// broadleaf, and simpler ones for far off.
 pub struct TreeShapes {
     pub vertices: Vec<TreeVertex>,
+    pub indices: Vec<u16>,
     pub conifer: std::ops::Range<u32>,
     pub broadleaf: std::ops::Range<u32>,
     pub far_conifer: std::ops::Range<u32>,
@@ -351,25 +353,43 @@ pub struct TreeShapes {
 /// The shapes. Near, a conifer is a short trunk under two stacked seven-sided cones (38
 /// triangles), a broadleaf a taller trunk under an eight-sided ellipsoid crown (58). Far, a
 /// conifer is one six-sided cone (6) and a broadleaf a four-sided crown (8), with no trunks.
+/// Corners alike in position, normal and part are one vertex, so each is shaded once a tree.
 pub fn tree_shapes() -> TreeShapes {
-    let mut v = Vec::new();
-    let shape = |v: &mut Vec<TreeVertex>, build: &dyn Fn(&mut Vec<TreeVertex>)| {
-        let start = v.len() as u32;
-        build(v);
-        start..v.len() as u32
+    let mut shapes = TreeShapes {
+        vertices: Vec::new(),
+        indices: Vec::new(),
+        conifer: 0..0,
+        broadleaf: 0..0,
+        far_conifer: 0..0,
+        far_broadleaf: 0..0,
     };
-    let conifer = shape(&mut v, &|v| {
+    let mut seen = std::collections::HashMap::new();
+    let mut shape = |shapes: &mut TreeShapes, build: &dyn Fn(&mut Vec<TreeVertex>)| {
+        let mut triangles = Vec::new();
+        build(&mut triangles);
+        let start = shapes.indices.len() as u32;
+        for vertex in triangles {
+            let key: [u32; 7] = bytemuck::cast(vertex);
+            let index = *seen.entry(key).or_insert_with(|| {
+                shapes.vertices.push(vertex);
+                (shapes.vertices.len() - 1) as u16
+            });
+            shapes.indices.push(index);
+        }
+        start..shapes.indices.len() as u32
+    };
+    shapes.conifer = shape(&mut shapes, &|v| {
         trunk(v, 0.07, 0.2);
         cone(v, 1.0, 0.15, 0.72, 7, true);
         cone(v, 0.68, 0.45, 1.0, 7, true);
     });
-    let broadleaf = shape(&mut v, &|v| {
+    shapes.broadleaf = shape(&mut shapes, &|v| {
         trunk(v, 0.06, 0.45);
         crown(v, 0.62, 0.38, 4, 8);
     });
-    let far_conifer = shape(&mut v, &|v| cone(v, 0.85, 0.1, 1.0, 6, false));
-    let far_broadleaf = shape(&mut v, &|v| crown(v, 0.62, 0.38, 2, 4));
-    TreeShapes { vertices: v, conifer, broadleaf, far_conifer, far_broadleaf }
+    shapes.far_conifer = shape(&mut shapes, &|v| cone(v, 0.85, 0.1, 1.0, 6, false));
+    shapes.far_broadleaf = shape(&mut shapes, &|v| crown(v, 0.62, 0.38, 2, 4));
+    shapes
 }
 
 fn push(v: &mut Vec<TreeVertex>, p: DVec3, n: DVec3, crown: f32) {

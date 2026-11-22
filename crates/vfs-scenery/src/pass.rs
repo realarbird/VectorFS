@@ -117,8 +117,8 @@ pub struct Buildings {
     tree_draws: Vec<(TileKey, u32)>,
     /// Tiles whose trees cast into each of the sun's cascades, with their slots.
     tree_casters: [Vec<(TileKey, u32)>; 3],
-    /// The tree shapes' vertices (trees.rs), and where each shape lies in them.
-    tree_shapes: (wgpu::Buffer, TreeShapes),
+    /// The tree shapes' vertices and indices (trees.rs), and where each shape lies in them.
+    tree_shapes: (wgpu::Buffer, wgpu::Buffer, TreeShapes),
     /// Tiles with buildings that cast into each of the sun's cascades, with their slots.
     casters: [Vec<(TileKey, u32)>; 3],
     ripples: Option<RippleFrame>,
@@ -318,7 +318,16 @@ impl Buildings {
             mapped_at_creation: false,
         });
         gpu.queue.write_buffer(&shape_buffer, 0, bytemuck::cast_slice(&shapes.vertices));
-        let tree_shapes = (shape_buffer, shapes);
+        let shape_indices = d.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("tree shape indices"),
+            size: (std::mem::size_of_val(shapes.indices.as_slice()) as u64).next_multiple_of(4),
+            usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let mut index_bytes = bytemuck::cast_slice::<u16, u8>(&shapes.indices).to_vec();
+        index_bytes.resize(index_bytes.len().next_multiple_of(4), 0);
+        gpu.queue.write_buffer(&shape_indices, 0, &index_bytes);
+        let tree_shapes = (shape_buffer, shape_indices, shapes);
         Self {
             link,
             pipelines,
@@ -658,7 +667,7 @@ impl Buildings {
         pipeline: &wgpu::RenderPipeline,
         tiles: &[(TileKey, u32)],
     ) {
-        let (shapes, ranges) = &self.tree_shapes;
+        let (shapes, indices, ranges) = &self.tree_shapes;
         let mut set = false;
         for &(key, slot) in tiles {
             let r = &self.resident[&key];
@@ -671,15 +680,16 @@ impl Buildings {
             if !set {
                 pass.set_pipeline(pipeline);
                 pass.set_vertex_buffer(0, shapes.slice(..));
+                pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint16);
                 set = true;
             }
             pass.set_bind_group(1, &self.draw_group, &[(u64::from(slot) * self.stride) as u32]);
             pass.set_vertex_buffer(1, buffer.slice(..));
             if *conifers > 0 {
-                pass.draw(conifer, 0..*conifers);
+                pass.draw_indexed(conifer, 0, 0..*conifers);
             }
             if count > conifers {
-                pass.draw(broadleaf, *conifers..*count);
+                pass.draw_indexed(broadleaf, 0, *conifers..*count);
             }
         }
     }
