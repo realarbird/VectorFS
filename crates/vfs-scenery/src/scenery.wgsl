@@ -254,7 +254,9 @@ const TREE_NOWHERE: vec4f = vec4f(2.0, 2.0, 2.0, 1.0);
 // The tree's east and north round its trunk, turned by its own turn, and its up: the tile's.
 fn tree_axes(tree: TreeIn) -> mat3x3f {
     let up = draw.lamp.xyz;
-    let east = normalize(cross(vec3f(0.0, 0.0, 1.0), up));
+    // At a pole the Earth's axis is the up; any east will do there.
+    let axis = select(vec3f(0.0, 0.0, 1.0), vec3f(1.0, 0.0, 0.0), abs(up.z) > 0.999);
+    let east = normalize(cross(axis, up));
     let north = cross(up, east);
     let c = cos(tree.turn);
     let s = sin(tree.turn);
