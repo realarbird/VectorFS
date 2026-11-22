@@ -106,7 +106,7 @@ fn layer(raw: &[u8]) -> Result<Option<Layer>> {
         Ok(())
     })?;
     let name = name.ok_or(VectorError::Invalid("missing layer name"))?;
-    if !["building", "water", "landuse", "aeroway", "transportation"].contains(&name) {
+    if !["building", "water", "landuse", "landcover", "aeroway", "transportation"].contains(&name) {
         return Ok(None);
     }
     if version != Some(2) {
@@ -320,6 +320,7 @@ pub fn decode_tile(key: TileKey, generation: &str, bytes: &[u8]) -> Result<Vecto
         buildings: Vec::new(),
         water: Vec::new(),
         landuse: Vec::new(),
+        landcover: Vec::new(),
         aeroways: Vec::new(),
         transportation: Vec::new(),
         dropped_features: 0,
@@ -405,6 +406,12 @@ pub fn decode_tile(key: TileKey, generation: &str, bytes: &[u8]) -> Result<Vecto
                     }
                 ),
                 "landuse" => push!(landuse, Landuse { class: attrs.text("class") }),
+                "landcover" => {
+                    push!(
+                        landcover,
+                        Landcover { class: attrs.text("class"), subclass: attrs.text("subclass") }
+                    )
+                }
                 "aeroway" => {
                     push!(aeroways, Aeroway { class: attrs.text("class"), reference: attrs.text("ref") })
                 }
@@ -453,6 +460,7 @@ fn payload_size(t: &VectorTile) -> usize {
         + features(&t.buildings, |a| text(&a.colour))
         + features(&t.water, |a| text(&a.class) + text(&a.brunnel))
         + features(&t.landuse, |a| text(&a.class))
+        + features(&t.landcover, |a| text(&a.class) + text(&a.subclass))
         + features(&t.aeroways, |a| text(&a.class) + text(&a.reference))
         + features(&t.transportation, |a| text(&a.class) + text(&a.brunnel) + text(&a.service))
 }

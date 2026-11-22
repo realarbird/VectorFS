@@ -120,6 +120,38 @@ cut-off fixtures. Under a minor road's lamp the ground has about 10 lux and, at 
 albedo, gives off about 0.4 cd/m²; street lighting practice asks 4 to 10 lux and 0.3 to 0.6
 cd/m² of residential streets. The spread and outputs are estimates.
 
+## Trees
+
+`place_trees` (`trees.rs`) stands trees in a tile's woods: the vector tiles' `landcover`
+polygons of class wood (subclass wood or forest). A tree stands at each point of a global grid
+14 m across, about one to 200 m², jittered within its cell by a hash of the cell. It is kept if
+the point falls inside a wood and inside the tile, so the tiles either side of a seam agree on
+them and none is placed twice. It stays clear of roads (half their class's width plus 2 m), of
+aeroways (60 m from a runway's or taxiway's line, and out of their areas), of buildings (4 m
+round their bounds) and of water.
+It stands on the sampled ground, waits for it as a lamp does (`TreeStats::missing_surface`),
+and the tile's surface stamp covers its ground.
+- **Kind:** a tree is a conifer or a broadleaf. The share of conifers is 0.3 at sea level, rising
+  smoothly to all of them from 1 500 m. The woods by the sea in New England are mostly broadleaf,
+  KJAC's valley mostly lodgepole pine, spruce and fir.
+- **Size:** conifers stand 14 to 26 m, their crowns a fifth as wide as they are tall;
+  broadleaves stand 10 to 20 m, a third as wide. Both stand lower toward the tree line, down to
+  half their height between 2 700 and 3 300 m. Each has its own shade of green and its own turn.
+- **Budget:** a tile keeps at most 32 768 trees, conifers first. A tree is 32 bytes in the tile's
+  GPU budget.
+
+The numbers are estimates.
+
+They are drawn instanced (`Buildings::draw_trees`, `vs_tree` and `fs_tree` in `scenery.wgsl`)
+from two unit shapes (`tree_shapes`), into the G-buffer and the sun's cascades:
+- A conifer is a short trunk under two stacked seven-sided cones, about 40 triangles. A broadleaf
+  is a taller trunk under an eight-sided ellipsoid crown, about 60.
+- Each is scaled by its height and crown, turned, and stood on its foot along the tile's up.
+- Foliage normals lean towards the sky so a crown lights as a soft mass, and its lower and inner
+  parts are darkened by the G-buffer's occlusion.
+- Trees draw out to 4 km from the eye. Over the last quarter they dissolve in a per-pixel dither,
+  which the temporal pass smooths. Past that, the photograph's canopy carries the wood.
+
 ## Bounds
 
 | Resource | Ceiling / behavior |

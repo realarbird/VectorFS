@@ -15,7 +15,8 @@ use vfs_world::{
     geoid::Geoid,
     tiles::{TILE_SIZE, TerrainTile, TileKey, mercator_u, mercator_v},
     vector::{
-        Building, Geometry, Point, Polygon, Transportation, VectorFeature, VectorTile, Water, decode_tile,
+        Building, Geometry, Landcover, Point, Polygon, Transportation, VectorFeature, VectorTile, Water,
+        decode_tile,
     },
 };
 fn key() -> TileKey {
@@ -1595,4 +1596,212 @@ fn houses_give_off_less_window_light_than_towers() {
     // Water gives off none.
     let m = build_buildings(&with_water(decode_tile(key(), "test", &[]).unwrap(), "lake"), &s).unwrap();
     assert!(m.vertices.iter().all(|v| v.windows() == 0.0));
+}
+
+/// Adds a wood over the square `x0`..`x1`, `y0`..`y1` (tile units) to `tile`'s landcover.
+fn wood(tile: &mut VectorTile, (x0, y0): (i32, i32), (x1, y1): (i32, i32)) {
+    tile.landcover.push(VectorFeature {
+        id: Some(tile.landcover.len() as u64 + 500),
+        ordinal: tile.landcover.len() as u32,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(x0, y0), (x0, y1), (x1, y1), (x1, y0)]),
+            holes: Vec::new(),
+        }]),
+        attributes: Landcover { class: Some("wood".into()), subclass: Some("forest".into()) },
+    });
+}
+
+/// The trees of `tile` on `s`, and their feet in ECEF.
+fn trees_of(tile: &VectorTile, s: &SurfaceSnapshot) -> (Vec<Tree>, TreeStats, Vec<DVec3>) {
+    let centre = crate::mesh::tile_centre(tile.key);
+    let (trees, stats) = place_trees(tile, s, centre, &mut std::collections::BTreeSet::new());
+    let feet = trees.iter().map(|t| centre + DVec3::from_array(t.foot.map(f64::from))).collect();
+    (trees, stats, feet)
+}
+
+/// A wood fills with trees about 14 m apart, on the ground, inside it, and clear of the road
+/// through it; the same tile places the same trees again.
+#[test]
+fn trees_fill_a_wood_clear_of_its_road() {
+    let s = surface(100.0);
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    wood(&mut t, (1000, 1000), (2000, 2000));
+    road(&mut t, "minor", &[(500, 1500), (2500, 1500)], None);
+    let (trees, stats, feet) = trees_of(&t, &s);
+    // The square's side in metres, from its corners on the ground.
+    let side = on_tile(key(), 1000.0, 1000.0).distance(on_tile(key(), 2000.0, 1000.0));
+    let expected = side * side / (14.0 * 14.0);
+    let n = trees.len() as f64;
+    // The road takes a strip 2 x 7 m wide out of it.
+    assert!(
+        (n / expected - (1.0 - 14.0 / side)).abs() < 0.08,
+        "{n} trees, about {expected:.0} expected; {stats:?}"
+    );
+    assert!(stats.cleared > 10 && !stats.limited && stats.missing_surface == 0, "{stats:?}");
+    assert_eq!(stats.trees, trees.len());
+    let road_lat = geo(key(), DVec2::new(1500.0, 1500.0), 4096).0;
+    let (lat_lo, lat_hi) =
+        (geo(key(), DVec2::new(1500.0, 2000.0), 4096).0, geo(key(), DVec2::new(1500.0, 1000.0), 4096).0);
+    for (tree, foot) in trees.iter().zip(&feet) {
+        let ll = from_ecef(foot.to_array());
+        let ground = s.sample(ll.lat, ll.lon).height_ellipsoid;
+        assert!((ll.altitude - ground).abs() < 0.01, "a foot {} m off the ground", ll.altitude - ground);
+        assert!(
+            (ll.lat - road_lat).abs() * 6.37e6 > 7.0,
+            "a tree {:.1} m from the road",
+            (ll.lat - road_lat).abs() * 6.37e6
+        );
+        assert!(ll.lat > lat_lo && ll.lat < lat_hi, "a tree outside the wood");
+        assert!((10.0..=26.0).contains(&tree.height) && tree.radius > 2.0 && tree.radius < 10.0, "{tree:?}");
+    }
+    // Conifers first.
+    assert!(trees.windows(2).all(|w| w[0].conifer >= w[1].conifer));
+    assert_eq!(trees, trees_of(&t, &s).0);
+}
+
+/// By the sea about a third of the trees are conifers; in the mountains, all.
+#[test]
+fn conifers_take_over_with_height() {
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    wood(&mut t, (1000, 1000), (2000, 2000));
+    let (_, low, _) = trees_of(&t, &surface(10.0));
+    let (high_trees, high, _) = trees_of(&t, &surface(2000.0));
+    let share = low.conifers as f64 / low.trees as f64;
+    assert!((share - 0.3).abs() < 0.05, "{share:.2} conifers at sea level");
+    assert_eq!(high.conifers, high.trees);
+    assert!(high_trees.iter().all(|t| t.conifer == 1.0 && t.height >= 14.0));
+}
+
+/// A wood across two tiles is one grid of trees: each tree is placed by one tile, none twice,
+/// and the strip along the seam is as full as the rest.
+#[test]
+fn trees_agree_across_a_tile_seam() {
+    let s = surface(100.0);
+    let west_key = key();
+    let east_key = TileKey { x: key().x + 1, ..key() };
+    let mut west = decode_tile(west_key, "test", &[]).unwrap();
+    let mut east = decode_tile(east_key, "test", &[]).unwrap();
+    // One wood 500 units each side of the seam, in each tile's units, buffered past the seam as
+    // the tiles' polygons are.
+    wood(&mut west, (3596, 1000), (4196, 1600));
+    wood(&mut east, (-100, 1000), (500, 1600));
+    let (_, _, a) = trees_of(&west, &s);
+    let (_, _, b) = trees_of(&east, &s);
+    assert!(!a.is_empty() && !b.is_empty());
+    let all: Vec<DVec3> = a.iter().chain(&b).copied().collect();
+    let closest = all
+        .iter()
+        .enumerate()
+        .flat_map(|(i, p)| all[i + 1..].iter().map(move |q| p.distance(*q)))
+        .fold(f64::INFINITY, f64::min);
+    assert!(closest > 14.0 * 0.3, "two trees {closest:.1} m apart");
+    let side = on_tile(west_key, 3596.0, 1000.0).distance(on_tile(west_key, 4096.0, 1000.0));
+    let tall = on_tile(west_key, 3596.0, 1000.0).distance(on_tile(west_key, 3596.0, 1600.0));
+    let expected = 2.0 * side * tall / (14.0 * 14.0);
+    assert!(
+        (all.len() as f64 / expected - 1.0).abs() < 0.1,
+        "{} trees, about {expected:.0} expected",
+        all.len()
+    );
+}
+
+/// The shapes: a conifer's and a broadleaf's triangles, each within a unit tree, their normals
+/// unit length.
+#[test]
+fn tree_shapes_are_unit_trees() {
+    let (v, broadleaf) = tree_shapes();
+    assert_eq!(v.len() % 3, 0);
+    assert_eq!(broadleaf % 3, 0);
+    assert!(broadleaf > 0 && (broadleaf as usize) < v.len());
+    for vertex in &v {
+        let [x, y, z] = vertex.position;
+        assert!(x.hypot(y) <= 1.0 + 1e-5 && (0.0..=1.0 + 1e-5).contains(&z), "{vertex:?}");
+        let n = vertex.normal;
+        assert!(((n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt() - 1.0).abs() < 1e-4);
+    }
+    let tops = |range: std::ops::Range<usize>| v[range].iter().map(|v| v.position[2]).fold(0.0, f32::max);
+    assert!((tops(0..broadleaf as usize) - 1.0).abs() < 1e-5);
+    assert!((tops(broadleaf as usize..v.len()) - 1.0).abs() < 1e-5);
+}
+
+/// The frame looking north across a tile from 400 m south of the middle of its wood (if any),
+/// 40 m up, by day, once the tile is resident.
+fn wood_frame(with_wood: bool) -> Option<Vec<u8>> {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    let mut capture = Capture::for_test(160, 120)?;
+    let s = surface(100.0);
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    if with_wood {
+        wood(&mut t, (1500, 1500), (2600, 2600));
+    }
+    // A building keeps the tile resident either way.
+    t.buildings.push(VectorFeature {
+        id: Some(9),
+        ordinal: 0,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(100, 100), (100, 140), (140, 140), (140, 100)]),
+            holes: Vec::new(),
+        }]),
+        attributes: Building { render_height: Some(6.0), ..Building::default() },
+    });
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    link.want([Arc::new(t)]).unwrap();
+    let (lat, lon) = geo(key(), DVec2::new(2048.0, 2048.0), 4096);
+    let [north, _, down] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -down;
+    let middle = DVec3::from(to_ecef(lat, lon, 100.0 - 30.0));
+    let eye = middle - north * 400.0 + up * 40.0;
+    let forward = (north - up * 0.05).normalize();
+    let inputs = FrameInputs {
+        eye_ecef: eye,
+        forward: forward.as_vec3(),
+        up: (up - forward * forward.dot(up)).normalize().as_vec3(),
+        fov_y: 50_f32.to_radians(),
+        sun: (up * 0.7 + north * 0.3).normalize().as_vec3(),
+        exposure: Exposure::Manual(8.0),
+        dt: 1.0 / 60.0,
+    };
+    let start = Instant::now();
+    loop {
+        capture.frame(&inputs).unwrap();
+        if link.status().gpu_tiles == 1 {
+            break;
+        }
+        assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    capture.frame(&inputs).unwrap();
+    let pixels = capture.frame(&inputs).unwrap();
+    if let Ok(dir) = std::env::var("VFS_SCENERY_SHOTS") {
+        let name = if with_wood { "wood.png" } else { "no-wood.png" };
+        let file = std::fs::File::create(std::path::Path::new(&dir).join(name)).unwrap();
+        let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), 160, 120);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.write_header().and_then(|mut w| w.write_image_data(&pixels)).unwrap();
+    }
+    link.shutdown();
+    Some(pixels)
+}
+
+/// A wood's trees stand on screen: against the sky and the ground beyond, a band of dark green
+/// where the frame without them shows sky.
+#[test]
+fn a_woods_trees_stand_on_screen() {
+    let Some(bare) = wood_frame(false) else { return };
+    let wooded = wood_frame(true).unwrap();
+    let (mut changed, mut green) = (0, 0);
+    for (a, b) in bare.chunks(4).zip(wooded.chunks(4)) {
+        if a[..3].iter().zip(&b[..3]).any(|(x, y)| x.abs_diff(*y) > 12) {
+            changed += 1;
+            if b[1] >= b[0] && b[1] >= b[2] {
+                green += 1;
+            }
+        }
+    }
+    eprintln!("trees: {changed} pixels changed, {green} of them green");
+    assert!(changed > 500, "only {changed} pixels show trees");
+    assert!(green * 10 > changed * 8, "the trees aren't green: {green} of {changed}");
 }

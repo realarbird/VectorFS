@@ -1,4 +1,4 @@
-//! Worker-built, terrain-anchored MVT buildings, water and streetlamps. No simulation surfaces or
+//! Worker-built, terrain-anchored MVT buildings, water, streetlamps and trees. No simulation surfaces or
 //! collision are changed.
 mod exclusion;
 mod indices;
@@ -6,6 +6,7 @@ mod lamps;
 mod mesh;
 mod pass;
 mod residency;
+mod trees;
 mod worker;
 pub use exclusion::{ExclusionPolygon, MAX_EXCLUSIONS};
 pub use indices::BuildingIndices;
@@ -15,6 +16,7 @@ pub use mesh::{
     build_buildings_with_exclusions,
 };
 pub use pass::Buildings;
+pub use trees::{MAX_TILE_TREES, Tree, TreeStats, TreeVertex, place_trees, tree_shapes};
 pub use worker::{SceneryLink, SceneryStatus};
 
 #[derive(Debug, thiserror::Error)]

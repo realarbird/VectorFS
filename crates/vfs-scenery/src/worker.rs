@@ -22,6 +22,8 @@ pub struct SceneryStatus {
     pub buildings: usize,
     /// Streetlamps in the resident tiles.
     pub lamps: usize,
+    /// Trees in the resident tiles.
+    pub trees: usize,
     pub last_build_micros: u64,
     pub last_mesh: MeshStats,
     pub cpu_error: Option<String>,

@@ -147,6 +147,13 @@ pub struct Water {
 pub struct Landuse {
     pub class: Option<String>,
 }
+/// Natural cover: OpenMapTiles' `class` (wood, grass, wetland, sand, rock, ice, farmland) and the
+/// OSM tag it came from, `subclass` (wood, forest, scrub, park, ...). Polygons only.
+#[derive(Debug, Default)]
+pub struct Landcover {
+    pub class: Option<String>,
+    pub subclass: Option<String>,
+}
 #[derive(Debug, Default)]
 pub struct Aeroway {
     pub class: Option<String>,
@@ -169,6 +176,7 @@ pub struct VectorTile {
     pub buildings: Vec<VectorFeature<Building>>,
     pub water: Vec<VectorFeature<Water>>,
     pub landuse: Vec<VectorFeature<Landuse>>,
+    pub landcover: Vec<VectorFeature<Landcover>>,
     pub aeroways: Vec<VectorFeature<Aeroway>>,
     /// Lines only: the layer's pier and bridge areas aren't kept.
     pub transportation: Vec<VectorFeature<Transportation>>,

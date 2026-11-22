@@ -54,6 +54,12 @@ fn real_kbos_counts_hash_geometry_and_retained_attributes() {
     let Geometry::Lines(lines) = &t.aeroways[0].geometry else { panic!() };
     assert_eq!(lines[0][0], Point { x: 8, y: 562 });
     assert_eq!(t.landuse[1].id, Some(15330439290));
+    // The airport's grass, its wetlands and the beach by it.
+    let cover =
+        |class: &str| t.landcover.iter().filter(|f| f.attributes.class.as_deref() == Some(class)).count();
+    assert_eq!((t.landcover.len(), cover("grass"), cover("wetland"), cover("sand")), (68, 60, 6, 2));
+    assert!(t.landcover.iter().all(|f| matches!(f.geometry, Geometry::Polygons(_))));
+    assert_eq!(t.landcover.iter().filter(|f| f.attributes.subclass.as_deref() == Some("beach")).count(), 2);
     assert_eq!(t.water[0].attributes.class.as_deref(), Some("ocean"));
     let kinds = t.aeroways.iter().fold([0; 3], |mut counts, f| {
         counts[match f.geometry {
@@ -258,13 +264,13 @@ fn a_zero_area_building_drops_only_itself_and_keeps_the_valid_neighbour() {
 }
 #[test]
 fn unknown_geometries_and_layer_schema_drift_drop_features_not_tiles() {
-    for name in ["building", "water", "landuse"] {
+    for name in ["building", "water", "landuse", "landcover"] {
         for (kind, commands) in [(0, vec![12345]), (1, vec![9, 0, 0]), (2, vec![9, 0, 0, 10, 2, 0])] {
             let mut l = selected(name, kind, commands);
             l.features.extend(selected(name, 3, square()).features);
             let t = decode(&tile(&l)).unwrap();
             assert_eq!(t.dropped_features, 1);
-            assert_eq!(t.buildings.len() + t.water.len() + t.landuse.len(), 1);
+            assert_eq!(t.buildings.len() + t.water.len() + t.landuse.len() + t.landcover.len(), 1);
         }
     }
     let mut l = selected("aeroway", 0, vec![12345]);

@@ -62,7 +62,11 @@ struct Pipelines {
     shadow: wgpu::RenderPipeline,
     lamps: wgpu::RenderPipeline,
     light: wgpu::RenderPipeline,
+    trees: wgpu::RenderPipeline,
+    tree_shadow: wgpu::RenderPipeline,
 }
+/// Trees are drawn from tiles reaching within this of the eye (scenery.wgsl's TREE_RANGE_M).
+const TREE_RANGE_M: f64 = 4000.0;
 struct Resident {
     tile: Arc<VectorTile>,
     buffer: wgpu::Buffer,
@@ -74,6 +78,9 @@ struct Resident {
     lamps: Option<(wgpu::Buffer, u32)>,
     /// The light they send up, onto a cloud layer's base.
     uplight: Arc<[Uplight]>,
+    /// The tile's trees, one instance each, conifers first: the buffer, how many conifers, how
+    /// many in all.
+    trees: Option<(wgpu::Buffer, u32, u32)>,
     /// Which upload of a mesh this is, so a tile meshed again is told from the one before.
     upload: u64,
     /// The ellipsoid's normal at the tile's centre, the way its streetlamps stand.
@@ -98,6 +105,10 @@ pub struct Buildings {
     resident: BTreeMap<TileKey, Resident>,
     /// Tiles the camera sees, each with its slot in the origins buffer.
     draws: Vec<(TileKey, u32)>,
+    /// Of those, the ones with trees near enough to draw.
+    tree_draws: Vec<(TileKey, u32)>,
+    /// The two tree shapes' vertices (trees.rs), and where the broadleaf's start.
+    tree_shapes: (wgpu::Buffer, u32, u32),
     /// Tiles with buildings that cast into each of the sun's cascades, with their slots.
     casters: [Vec<(TileKey, u32)>; 3],
     ripples: Option<RippleFrame>,
@@ -208,9 +219,62 @@ impl Buildings {
             };
             // Streetlamps and their pools: additive, over the lit frame, behind nearer surfaces.
             let [light, lamps] = lamp_pipelines(d, &layout, &light_layout, &module, "vs_light", "vs_lamp");
+            // Trees: a unit shape per vertex, a tree per instance. Both sides drawn: their shapes
+            // are closed, and the depth test hides the far sides.
+            let tree_buffers = [
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: size_of::<TreeVertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &wgpu::vertex_attr_array![0=>Float32x3,1=>Float32x3,2=>Float32],
+                }),
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: size_of::<Tree>() as u64,
+                    step_mode: wgpu::VertexStepMode::Instance,
+                    attributes: &wgpu::vertex_attr_array![
+                        3=>Float32x3,4=>Float32,5=>Float32,6=>Float32,7=>Float32,8=>Float32
+                    ],
+                }),
+            ];
+            let tree_pipeline = |label, entry, gbuffer: bool, depth| {
+                d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some(label),
+                    layout: Some(&layout),
+                    vertex: wgpu::VertexState {
+                        module: &module,
+                        entry_point: Some(entry),
+                        compilation_options: Default::default(),
+                        buffers: &tree_buffers,
+                    },
+                    fragment: gbuffer.then(|| wgpu::FragmentState {
+                        module: &module,
+                        entry_point: Some("fs_tree"),
+                        compilation_options: Default::default(),
+                        targets: &targets,
+                    }),
+                    primitive: wgpu::PrimitiveState::default(),
+                    depth_stencil: Some(depth),
+                    multisample: wgpu::MultisampleState::default(),
+                    multiview_mask: None,
+                    cache: None,
+                })
+            };
+            let shadow_depth = wgpu::DepthStencilState {
+                format: SHADOW_FORMAT,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState { constant: 4, slope_scale: 3.0, clamp: 0.0 },
+            };
             Pipelines {
                 lamps,
                 light,
+                trees: tree_pipeline("scenery trees", "vs_tree", true, depth_state()),
+                tree_shadow: tree_pipeline(
+                    "scenery tree shadow",
+                    "vs_tree_shadow",
+                    false,
+                    shadow_depth.clone(),
+                ),
                 buildings: pipeline("scenery buildings", true, depth_state()),
                 // As the airport's asphalt: in front of the terrain's coarser drape at range.
                 water: pipeline(
@@ -236,6 +300,15 @@ impl Buildings {
                 ),
             }
         });
+        let (shapes, broadleaf) = tree_shapes();
+        let shape_buffer = d.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("tree shapes"),
+            size: std::mem::size_of_val(shapes.as_slice()) as u64,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        gpu.queue.write_buffer(&shape_buffer, 0, bytemuck::cast_slice(&shapes));
+        let tree_shapes = (shape_buffer, broadleaf, shapes.len() as u32);
         Self {
             link,
             pipelines,
@@ -244,6 +317,8 @@ impl Buildings {
             stride,
             resident: BTreeMap::new(),
             draws: Vec::new(),
+            tree_draws: Vec::new(),
+            tree_shapes,
             casters: Default::default(),
             ripples: None,
             deferred: BTreeMap::new(),
@@ -380,6 +455,7 @@ impl GeometryPass for Buildings {
                                     count: mesh.element_count() as u32,
                                     water_first: mesh.water_first as u32,
                                     lamps: lamp_buffer(gpu, &mesh.lamps),
+                                    trees: tree_buffer(gpu, &mesh.trees, mesh.tree_stats.conifers),
                                     uplight: mesh
                                         .lamps
                                         .iter()
@@ -425,6 +501,7 @@ impl GeometryPass for Buildings {
             }
         }
         self.draws.clear();
+        self.tree_draws.clear();
         self.casters.iter_mut().for_each(Vec::clear);
         let planes = planes(view);
         if self.ripples.is_none_or(|f| f.origin.distance(view.eye_ecef) > RIPPLE_FRAME_REACH_M) {
@@ -446,6 +523,9 @@ impl GeometryPass for Buildings {
             let radius = r.bounds.1 as f32;
             if !planes.iter().any(|p| p.truncate().dot(relative) + p.w < -radius) {
                 self.draws.push((key, slot));
+                if r.trees.is_some() && f64::from(relative.length()) - r.bounds.1 < TREE_RANGE_M {
+                    self.tree_draws.push((key, slot));
+                }
             }
             // Buildings cast; water doesn't.
             if let Some(cascades) = view.cascades.filter(|_| r.water_first > 0) {
@@ -471,6 +551,8 @@ impl GeometryPass for Buildings {
             s.gpu_bytes = self.resident.values().map(|r| r.bytes).sum();
             s.buildings = self.resident.values().map(|r| r.buildings).sum();
             s.lamps = self.resident.values().filter_map(|r| r.lamps.as_ref()).map(|(_, n)| *n as usize).sum();
+            s.trees =
+                self.resident.values().filter_map(|r| r.trees.as_ref()).map(|(_, _, n)| *n as usize).sum();
             s.deferred_tiles = self.deferred.len();
             s.evictions = self.evictions;
             s.gpu_error = self.error.clone();
@@ -485,6 +567,8 @@ impl GeometryPass for Buildings {
                 self.draw_range(pass, r, slot, if water { r.water_first..r.count } else { 0..r.water_first });
             }
         }
+        // The trees of those near enough.
+        self.draw_trees(pass, &self.pipelines.trees, &self.tree_draws);
     }
     fn draw_lamp_light(&self, pass: &mut wgpu::RenderPass<'_>) {
         // Every visible tile's streetlamps' light on the surfaces it reaches.
@@ -502,6 +586,8 @@ impl GeometryPass for Buildings {
             let r = &self.resident[&key];
             self.draw_range(pass, r, slot, 0..r.water_first);
         }
+        // Trees cast too; the shader leaves out those past the range.
+        self.draw_trees(pass, &self.pipelines.tree_shadow, casters);
     }
 }
 /// The ellipsoid's normal at `point`.
@@ -509,6 +595,21 @@ fn zenith(point: DVec3) -> glam::Vec3 {
     let g = vfs_core::geodesy::from_ecef(point.to_array());
     let (lat, lon) = (g.lat, g.lon);
     glam::Vec3::new((lat.cos() * lon.cos()) as f32, (lat.cos() * lon.sin()) as f32, lat.sin() as f32)
+}
+/// A tile's trees as an instance buffer, with how many are conifers (first) and how many in all,
+/// or none.
+fn tree_buffer(gpu: &Gpu, trees: &[Tree], conifers: usize) -> Option<(wgpu::Buffer, u32, u32)> {
+    if trees.is_empty() {
+        return None;
+    }
+    let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("scenery trees"),
+        size: std::mem::size_of_val(trees) as u64,
+        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    gpu.queue.write_buffer(&buffer, 0, bytemuck::cast_slice(trees));
+    Some((buffer, conifers as u32, trees.len() as u32))
 }
 /// A tile's streetlamps as an instance buffer, or none.
 fn lamp_buffer(gpu: &Gpu, lamps: &[StreetLamp]) -> Option<(wgpu::Buffer, u32)> {
@@ -525,6 +626,32 @@ fn lamp_buffer(gpu: &Gpu, lamps: &[StreetLamp]) -> Option<(wgpu::Buffer, u32)> {
     Some((buffer, lamps.len() as u32))
 }
 impl Buildings {
+    /// Draws the trees of `tiles` with `pipeline`: each tile's conifers, then its broadleaves.
+    fn draw_trees(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        pipeline: &wgpu::RenderPipeline,
+        tiles: &[(TileKey, u32)],
+    ) {
+        let (shapes, broadleaf, vertices) = &self.tree_shapes;
+        let mut set = false;
+        for &(key, slot) in tiles {
+            let Some((buffer, conifers, count)) = &self.resident[&key].trees else { continue };
+            if !set {
+                pass.set_pipeline(pipeline);
+                pass.set_vertex_buffer(0, shapes.slice(..));
+                set = true;
+            }
+            pass.set_bind_group(1, &self.draw_group, &[(u64::from(slot) * self.stride) as u32]);
+            pass.set_vertex_buffer(1, buffer.slice(..));
+            if *conifers > 0 {
+                pass.draw(0..*broadleaf, 0..*conifers);
+            }
+            if count > conifers {
+                pass.draw(*broadleaf..*vertices, *conifers..*count);
+            }
+        }
+    }
     /// Draws every visible tile's streetlamps with `pipeline`, one instance each.
     fn draw_lamps(&self, pass: &mut wgpu::RenderPass<'_>, pipeline: &wgpu::RenderPipeline) {
         pass.set_pipeline(pipeline);

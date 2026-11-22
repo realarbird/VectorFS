@@ -219,3 +219,97 @@ fn windows(plane: vec2f, height: f32, normal: vec3f, dx: vec2f, dy: vec2f, dhx: 
 @vertex fn vs_lamp(@builtin(vertex_index) index: u32, lamp: LampIn) -> LampOut {
     return lamp_sprite(index, lamp, draw.origin.xyz + lamp.foot, draw.lamp.xyz, draw.lamp.w);
 }
+
+// Trees (trees.rs): each a unit tree, 1 high with a crown 1 in radius, turned, scaled by its
+// height and crown, and stood up on its foot along the tile's up. Out to TREE_RANGE_M from the
+// eye, dissolving over its last quarter in a dither the temporal pass smooths.
+struct TreeIn {
+    @location(0) position: vec3f,
+    @location(1) normal: vec3f,
+    @location(2) crown: f32,
+    @location(3) foot: vec3f,
+    @location(4) height: f32,
+    @location(5) radius: f32,
+    @location(6) tint: f32,
+    @location(7) conifer: f32,
+    @location(8) turn: f32,
+}
+struct TreeOut {
+    @builtin(position) clip: vec4f,
+    @location(0) normal: vec3f,
+    @location(1) albedo: vec3f,
+    @location(2) occlusion: f32,
+    @location(3) current: vec4f,
+    @location(4) previous: vec4f,
+    @location(5) @interpolate(flat) fade: f32,
+    @location(6) @interpolate(flat) seed: f32,
+}
+const TREE_RANGE_M: f32 = 4000.0;
+// Foliage and bark albedos: a conifer's dark needles, a broadleaf's lighter leaves. Estimates.
+const CONIFER_GREEN: vec3f = vec3f(0.045, 0.075, 0.04);
+const BROADLEAF_GREEN: vec3f = vec3f(0.075, 0.115, 0.045);
+const BARK: vec3f = vec3f(0.11, 0.085, 0.06);
+const TREE_NOWHERE: vec4f = vec4f(2.0, 2.0, 2.0, 1.0);
+
+// The tree's east and north round its trunk, turned by its own turn, and its up: the tile's.
+fn tree_axes(tree: TreeIn) -> mat3x3f {
+    let up = draw.lamp.xyz;
+    let east = normalize(cross(vec3f(0.0, 0.0, 1.0), up));
+    let north = cross(up, east);
+    let c = cos(tree.turn);
+    let s = sin(tree.turn);
+    return mat3x3f(east * c + north * s, north * c - east * s, up);
+}
+
+// Where this vertex of the tree lies, eye-relative.
+fn tree_world(tree: TreeIn) -> vec3f {
+    let axes = tree_axes(tree);
+    let scaled = vec3f(tree.position.xy * tree.radius, tree.position.z * tree.height);
+    return draw.origin.xyz + tree.foot + axes * scaled;
+}
+
+@vertex fn vs_tree(tree: TreeIn) -> TreeOut {
+    var out: TreeOut;
+    let world = tree_world(tree);
+    let foot = draw.origin.xyz + tree.foot;
+    out.fade = 1.0 - smoothstep(0.75 * TREE_RANGE_M, TREE_RANGE_M, length(foot));
+    out.seed = fract(tree.turn * 7.31);
+    if (out.fade <= 0.0) {
+        out.clip = TREE_NOWHERE;
+        return out;
+    }
+    out.clip = view.view_proj * vec4f(world, 1.0);
+    out.current = out.clip;
+    out.previous = view.prev_view_proj * vec4f(world, 1.0);
+    // The scaled shape's normal: by the inverse of its scale. Foliage lit as a soft mass, so its
+    // normals lean towards the sky.
+    let axes = tree_axes(tree);
+    let n = normalize(axes * (tree.normal / vec3f(tree.radius, tree.radius, tree.height)));
+    out.normal = normalize(mix(n, axes[2], 0.3 * tree.crown));
+    let green = mix(BROADLEAF_GREEN, CONIFER_GREEN, tree.conifer) * tree.tint;
+    out.albedo = mix(BARK, green, tree.crown);
+    // Inner and lower foliage is shaded by the rest: less light reaches it.
+    out.occlusion = mix(0.5, mix(0.55, 1.0, tree.position.z), tree.crown);
+    return out;
+}
+
+// Into the sun's cascades: the same tree, depth only.
+@vertex fn vs_tree_shadow(tree: TreeIn) -> @builtin(position) vec4f {
+    if (length(draw.origin.xyz + tree.foot) > TREE_RANGE_M) {
+        return TREE_NOWHERE;
+    }
+    return view.view_proj * vec4f(tree_world(tree), 1.0);
+}
+
+@fragment fn fs_tree(in: TreeOut) -> GBuffer {
+    // Beyond three quarters of the range, a dither of the pixels: fewer of them the further.
+    if (in.fade < 1.0 && lattice(vec2i(in.clip.xy) + vec2i(i32(in.seed * 977.0), 0)) > in.fade) {
+        discard;
+    }
+    var out: GBuffer;
+    out.albedo = vec4f(in.albedo, in.occlusion);
+    out.normal = vec4f(normalize(in.normal), 0.9);
+    out.motion = in.current.xy / in.current.w - in.previous.xy / in.previous.w;
+    out.emissive = vec4f(0.0);
+    return out;
+}

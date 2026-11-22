@@ -1,0 +1,427 @@
+//! Trees in the woods of a tile, from the vector tiles' landcover layer (class `wood`).
+//!
+//! A tree stands at each point of a jittered global grid that falls inside a wood, so
+//! neighbouring tiles agree on them, kept clear of roads, buildings, water and aeroways, on the
+//! ground. Each is one of two low-poly shapes, a two-tier conifer or a round-crowned broadleaf,
+//! scaled by its height and crown and turned, drawn instanced (scenery.wgsl's `vs_tree`). The
+//! share of conifers grows with height above sea level: the woods by the sea in New England are
+//! mostly broadleaf, the Rockies' mostly pine, spruce and fir.
+
+use crate::mesh::{dependency_keys, ecef, geo};
+use bytemuck::{Pod, Zeroable};
+use glam::{DVec2, DVec3};
+use std::collections::BTreeSet;
+use vfs_core::{
+    geodesy::WGS84_A,
+    types::{TerrainQuality, TerrainSampler},
+};
+use vfs_world::{
+    SurfaceSnapshot,
+    tiles::{TileKey, inverse_mercator_v},
+    vector::{Geometry, Point, Polygon, VectorTile},
+};
+
+/// Trees kept for one tile at most; past this the tile's remaining woods are left bare.
+pub const MAX_TILE_TREES: usize = 32_768;
+/// The grid's spacing, metres: one tree to about 200 m², a forest at its sparsest, so the canopy
+/// in the photograph still shows between them. An estimate.
+const SPACING_M: f64 = 14.0;
+/// Clearance beyond a road's half width, around a building and from an aeroway's line, metres.
+const ROAD_MARGIN_M: f64 = 2.0;
+const BUILDING_MARGIN_M: f64 = 4.0;
+const AEROWAY_CLEARANCE_M: f64 = 60.0;
+/// The share of conifers: this at sea level, all of them from `CONIFER_HEIGHTS_M`'s upper end,
+/// rising smoothly between. Estimates.
+const CONIFER_FLOOR: f64 = 0.3;
+const CONIFER_HEIGHTS_M: (f64, f64) = (600.0, 1500.0);
+/// Toward the tree line trees stand lower, to half their height. Metres above sea level.
+const TIMBERLINE_M: (f64, f64) = (2700.0, 3300.0);
+
+/// One tree as the shader reads it, an instance: its foot relative to the tile's centre.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
+pub struct Tree {
+    pub foot: [f32; 3],
+    /// Metres from the ground to its top.
+    pub height: f32,
+    /// Its crown's radius, metres.
+    pub radius: f32,
+    /// Its foliage's brightness, about 1.
+    pub tint: f32,
+    /// 1 for a conifer, 0 for a broadleaf.
+    pub conifer: f32,
+    /// Its turn about its trunk, radians, so the shapes don't all line up.
+    pub turn: f32,
+}
+
+/// What placing a tile's trees found.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TreeStats {
+    /// Trees placed, and of them conifers.
+    pub trees: usize,
+    pub conifers: usize,
+    /// Grid points in a wood left bare for a road, building, water or aeroway on them.
+    pub cleared: usize,
+    /// Trees left out where the ground under them isn't loaded yet.
+    pub missing_surface: usize,
+    /// Whether [`MAX_TILE_TREES`] cut the tile's trees short.
+    pub limited: bool,
+}
+
+/// A stable hash of a few numbers to 0 to 1.
+fn hash(parts: &[u64]) -> f64 {
+    let mut h = 0x2545_f491_4f6c_dd1d_u64;
+    for &p in parts {
+        h ^= p.wrapping_add(0x9e37_79b9_7f4a_7c15).wrapping_add(h << 6).wrapping_add(h >> 2);
+        h = (h ^ (h >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        h = (h ^ (h >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        h ^= h >> 31;
+    }
+    (h >> 11) as f64 / (1_u64 << 53) as f64
+}
+
+fn smoothstep(a: f64, b: f64, x: f64) -> f64 {
+    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Whether `p` lies inside `rings` (an exterior and its holes), even-odd.
+fn inside(p: DVec2, rings: &[Vec<DVec2>]) -> bool {
+    let mut odd = false;
+    for ring in rings {
+        let n = ring.len();
+        for i in 0..n {
+            let (a, b) = (ring[i], ring[(i + 1) % n]);
+            if (a.y > p.y) != (b.y > p.y) && p.x < a.x + (p.y - a.y) / (b.y - a.y) * (b.x - a.x) {
+                odd = !odd;
+            }
+        }
+    }
+    odd
+}
+
+/// The squared distance from `p` to the segment `a`-`b`.
+fn segment_distance_squared(p: DVec2, a: DVec2, b: DVec2) -> f64 {
+    let d = b - a;
+    let t =
+        if d.length_squared() > 0.0 { ((p - a).dot(d) / d.length_squared()).clamp(0.0, 1.0) } else { 0.0 };
+    (a + d * t).distance_squared(p)
+}
+
+/// A road's half width by its class, metres; none for a road that isn't on the ground's surface.
+fn half_width(class: &str) -> f64 {
+    match class {
+        "motorway" | "trunk" => 12.0,
+        "primary" => 9.0,
+        "secondary" => 8.0,
+        "tertiary" => 7.0,
+        "minor" | "raceway" => 5.0,
+        "service" | "rail" | "transit" => 4.0,
+        "track" | "busway" => 3.0,
+        _ => 2.0,
+    }
+}
+
+/// What trees keep clear of, tile units, bucketed by cell.
+struct Blockers {
+    cell: f64,
+    cells: usize,
+    /// Lines with the distance kept from them.
+    lines: Vec<Vec<(DVec2, DVec2, f64)>>,
+    /// Areas: rings, with their bounds.
+    areas: Vec<(DVec2, DVec2, Vec<Vec<DVec2>>)>,
+}
+
+impl Blockers {
+    fn new(tile: &VectorTile, extent: f64, tile_m: f64) -> Self {
+        let cell = 128.0;
+        let cells = (extent / cell).ceil() as usize;
+        let mut blockers = Self { cell, cells, lines: vec![Vec::new(); cells * cells], areas: Vec::new() };
+        let metres = |m: f64| m / tile_m * extent;
+        for f in &tile.transportation {
+            if f.attributes.brunnel.as_deref() == Some("tunnel") {
+                continue;
+            }
+            let Geometry::Lines(lines) = &f.geometry else { continue };
+            let clear = metres(half_width(f.attributes.class.as_deref().unwrap_or("")) + ROAD_MARGIN_M);
+            blockers.add_lines(lines, extent / f64::from(f.extent.max(1)), clear);
+        }
+        for f in &tile.aeroways {
+            let scale = extent / f64::from(f.extent.max(1));
+            match &f.geometry {
+                Geometry::Lines(lines) => blockers.add_lines(lines, scale, metres(AEROWAY_CLEARANCE_M)),
+                Geometry::Polygons(polygons) => blockers.add_areas(polygons, scale, 0.0),
+                Geometry::Points(_) => (),
+            }
+        }
+        for f in &tile.buildings {
+            let Geometry::Polygons(polygons) = &f.geometry else { continue };
+            blockers.add_areas(polygons, extent / f64::from(f.extent.max(1)), metres(BUILDING_MARGIN_M));
+        }
+        for f in &tile.water {
+            let Geometry::Polygons(polygons) = &f.geometry else { continue };
+            blockers.add_areas(polygons, extent / f64::from(f.extent.max(1)), 0.0);
+        }
+        blockers
+    }
+
+    fn add_lines(&mut self, lines: &[Vec<Point>], scale: f64, clear: f64) {
+        for line in lines {
+            for w in line.windows(2) {
+                let (a, b) = (point(w[0]) * scale, point(w[1]) * scale);
+                let lo = (a.min(b) - clear) / self.cell;
+                let hi = (a.max(b) + clear) / self.cell;
+                let top = self.cells as f64 - 1.0;
+                for j in lo.y.clamp(0.0, top) as usize..=hi.y.clamp(0.0, top) as usize {
+                    for i in lo.x.clamp(0.0, top) as usize..=hi.x.clamp(0.0, top) as usize {
+                        self.lines[j * self.cells + i].push((a, b, clear));
+                    }
+                }
+            }
+        }
+    }
+
+    /// Areas grow by `margin` only in their bounds: a building's surrounds are kept clear as a
+    /// box, enough for the few metres it is.
+    fn add_areas(&mut self, polygons: &[Polygon], scale: f64, margin: f64) {
+        for polygon in polygons {
+            let rings: Vec<Vec<DVec2>> = std::iter::once(&polygon.exterior)
+                .chain(&polygon.holes)
+                .map(|ring| ring.iter().map(|&p| point(p) * scale).collect())
+                .collect();
+            let (lo, hi) = rings[0]
+                .iter()
+                .fold((DVec2::INFINITY, DVec2::NEG_INFINITY), |(lo, hi), &p| (lo.min(p), hi.max(p)));
+            if lo.x.is_finite() {
+                let rings = if margin > 0.0 {
+                    let (lo, hi) = (lo - margin, hi + margin);
+                    vec![vec![lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y)]]
+                } else {
+                    rings
+                };
+                self.areas.push((lo - margin, hi + margin, rings));
+            }
+        }
+    }
+
+    fn blocks(&self, p: DVec2) -> bool {
+        let top = self.cells - 1;
+        let (i, j) = (((p.x / self.cell) as usize).min(top), ((p.y / self.cell) as usize).min(top));
+        if self.lines[j * self.cells + i]
+            .iter()
+            .any(|&(a, b, clear)| segment_distance_squared(p, a, b) < clear * clear)
+        {
+            return true;
+        }
+        self.areas.iter().any(|(lo, hi, rings)| p.cmpge(*lo).all() && p.cmple(*hi).all() && inside(p, rings))
+    }
+}
+
+fn point(p: Point) -> DVec2 {
+    DVec2::new(p.x.into(), p.y.into())
+}
+
+/// The trees of `tile`'s woods, their feet relative to `centre`, standing on `surface`, conifers
+/// first. Every elevation tile they stand on goes into `targets`, so the tile is placed again
+/// when the ground under it changes.
+pub fn place_trees(
+    tile: &VectorTile,
+    surface: &SurfaceSnapshot,
+    centre: DVec3,
+    targets: &mut BTreeSet<TileKey>,
+) -> (Vec<Tree>, TreeStats) {
+    let key = tile.key;
+    let mut stats = TreeStats::default();
+    let woods: Vec<_> = tile
+        .landcover
+        .iter()
+        .filter(|f| f.attributes.class.as_deref() == Some("wood") && f.extent > 0 && f.extent <= 1 << 20)
+        .collect();
+    if woods.is_empty() {
+        return (Vec::new(), stats);
+    }
+    const EXTENT: f64 = 4096.0;
+    let n = f64::from(1_u32 << key.z);
+    let metres_per_tile = |lat: f64| std::f64::consts::TAU * WGS84_A * lat.cos() / n;
+    let tile_m = metres_per_tile(geo(key, DVec2::splat(0.5), 1).0);
+    // As the streetlamps': the grid's spacing is set at the middle of the tile's zoom-8 row.
+    let shift = key.z.saturating_sub(8);
+    let rows = f64::from(1_u32 << (key.z - shift));
+    let band_m = metres_per_tile(inverse_mercator_v((f64::from(key.y >> shift) + 0.5) / rows));
+    let grid = SPACING_M / band_m;
+    let origin = DVec2::new(f64::from(key.x), f64::from(key.y));
+    let blockers = Blockers::new(tile, EXTENT, tile_m);
+    let (mut conifers, mut broadleaves) = (Vec::new(), Vec::new());
+    let mut seen = BTreeSet::new();
+    for wood in woods {
+        let Geometry::Polygons(polygons) = &wood.geometry else { continue };
+        let scale = EXTENT / f64::from(wood.extent);
+        for polygon in polygons {
+            let rings: Vec<Vec<DVec2>> = std::iter::once(&polygon.exterior)
+                .chain(&polygon.holes)
+                .map(|ring| ring.iter().map(|&p| point(p) * scale).collect())
+                .collect();
+            let (lo, hi) = rings[0]
+                .iter()
+                .fold((DVec2::INFINITY, DVec2::NEG_INFINITY), |(lo, hi), &p| (lo.min(p), hi.max(p)));
+            if !lo.x.is_finite() {
+                continue;
+            }
+            // The grid's cells over the polygon's bounds within the tile, in global coordinates.
+            let (lo, hi) = (lo.max(DVec2::ZERO), hi.min(DVec2::splat(EXTENT)));
+            let first = ((origin + lo / EXTENT) / grid).floor();
+            let last = ((origin + hi / EXTENT) / grid).floor();
+            for j in first.y as i64..=last.y as i64 {
+                for i in first.x as i64..=last.x as i64 {
+                    let cell = [i as u64, j as u64];
+                    let jitter = DVec2::new(hash(&[cell[0], cell[1], 1]), hash(&[cell[0], cell[1], 2]));
+                    let global = (DVec2::new(i as f64, j as f64) + 0.15 + jitter * 0.7) * grid;
+                    let p = (global - origin) * EXTENT;
+                    if !(0.0..EXTENT).contains(&p.x) || !(0.0..EXTENT).contains(&p.y) || !inside(p, &rings) {
+                        continue;
+                    }
+                    if !seen.insert((i, j)) {
+                        continue;
+                    }
+                    if blockers.blocks(p) {
+                        stats.cleared += 1;
+                        continue;
+                    }
+                    if conifers.len() + broadleaves.len() >= MAX_TILE_TREES {
+                        stats.limited = true;
+                        break;
+                    }
+                    let rounded = Point { x: p.x.round() as i32, y: p.y.round() as i32 };
+                    dependency_keys(key, rounded, EXTENT as u32, targets);
+                    let (lat, lon) = geo(key, p, EXTENT as u32);
+                    let sample = surface.sample(lat, lon);
+                    if sample.quality == TerrainQuality::Stale {
+                        stats.missing_surface += 1;
+                        continue;
+                    }
+                    let msl = sample.height_msl;
+                    let share = CONIFER_FLOOR
+                        + (1.0 - CONIFER_FLOOR) * smoothstep(CONIFER_HEIGHTS_M.0, CONIFER_HEIGHTS_M.1, msl);
+                    let conifer = hash(&[cell[0], cell[1], 3]) < share;
+                    let size = hash(&[cell[0], cell[1], 4]);
+                    let stature = 1.0 - 0.5 * smoothstep(TIMBERLINE_M.0, TIMBERLINE_M.1, msl);
+                    // Conifers 14 to 26 m, narrow; broadleaves 10 to 20 m, round. Estimates.
+                    let (height, spread) =
+                        if conifer { (14.0 + 12.0 * size, 0.2) } else { (10.0 + 10.0 * size, 0.33) };
+                    let height = height * stature;
+                    let tree = Tree {
+                        foot: (ecef(lat, lon, sample.height_ellipsoid) - centre).as_vec3().to_array(),
+                        height: height as f32,
+                        radius: (height * spread * (0.85 + 0.3 * hash(&[cell[0], cell[1], 5]))) as f32,
+                        tint: (0.8 + 0.4 * hash(&[cell[0], cell[1], 6])) as f32,
+                        conifer: if conifer { 1.0 } else { 0.0 },
+                        turn: (std::f64::consts::TAU * hash(&[cell[0], cell[1], 7])) as f32,
+                    };
+                    if conifer { conifers.push(tree) } else { broadleaves.push(tree) }
+                }
+            }
+        }
+    }
+    stats.conifers = conifers.len();
+    conifers.extend(broadleaves);
+    stats.trees = conifers.len();
+    (conifers, stats)
+}
+
+/// A vertex of the two tree shapes, each a unit tree: 1 high, its crown 1 in radius.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
+pub struct TreeVertex {
+    pub position: [f32; 3],
+    pub normal: [f32; 3],
+    /// 0 for the trunk, 1 for the crown.
+    pub crown: f32,
+}
+
+/// The conifer's and the broadleaf's triangles, one after the other, and where the broadleaf's
+/// start. A conifer is a short trunk under two stacked seven-sided cones; a broadleaf a taller
+/// trunk under an eight-sided ellipsoid. Some fifty triangles each.
+pub fn tree_shapes() -> (Vec<TreeVertex>, u32) {
+    let mut v = Vec::new();
+    trunk(&mut v, 0.07, 0.2);
+    cone(&mut v, 1.0, 0.15, 0.72);
+    cone(&mut v, 0.68, 0.45, 1.0);
+    let broadleaf = v.len() as u32;
+    trunk(&mut v, 0.06, 0.45);
+    crown(&mut v, 0.62, 0.38);
+    (v, broadleaf)
+}
+
+fn push(v: &mut Vec<TreeVertex>, p: DVec3, n: DVec3, crown: f32) {
+    v.push(TreeVertex {
+        position: p.as_vec3().to_array(),
+        normal: n.normalize().as_vec3().to_array(),
+        crown,
+    });
+}
+
+/// The `k`th of `sides` directions round the trunk.
+fn around(k: usize, sides: usize) -> DVec2 {
+    let a = std::f64::consts::TAU * k as f64 / sides as f64;
+    DVec2::new(a.cos(), a.sin())
+}
+
+/// A five-sided prism trunk of `radius` from the ground to `top`.
+fn trunk(v: &mut Vec<TreeVertex>, radius: f64, top: f64) {
+    for k in 0..5 {
+        let (a, b) = (around(k, 5), around(k + 1, 5));
+        let (na, nb) = (a.extend(0.0), b.extend(0.0));
+        let (a0, b0) = ((a * radius).extend(0.0), (b * radius).extend(0.0));
+        let (a1, b1) = ((a * radius).extend(top), (b * radius).extend(top));
+        for (p, n) in [(a0, na), (b0, nb), (b1, nb), (a0, na), (b1, nb), (a1, na)] {
+            push(v, p, n, 0.0);
+        }
+    }
+}
+
+/// A seven-sided cone of `radius` at `base` to its apex at `apex`, its underside closed.
+fn cone(v: &mut Vec<TreeVertex>, radius: f64, base: f64, apex: f64) {
+    const SIDES: usize = 7;
+    let slope = radius / (apex - base);
+    let normal = |d: DVec2| DVec3::new(d.x, d.y, slope);
+    for k in 0..SIDES {
+        let (a, b) = (around(k, SIDES), around(k + 1, SIDES));
+        let mid = around(2 * k + 1, 2 * SIDES);
+        push(v, (a * radius).extend(base), normal(a), 1.0);
+        push(v, (b * radius).extend(base), normal(b), 1.0);
+        push(v, DVec3::new(0.0, 0.0, apex), normal(mid), 1.0);
+        push(v, (b * radius).extend(base), DVec3::NEG_Z, 1.0);
+        push(v, (a * radius).extend(base), DVec3::NEG_Z, 1.0);
+        push(v, DVec3::new(0.0, 0.0, base), DVec3::NEG_Z, 1.0);
+    }
+}
+
+/// An ellipsoid crown round the point `middle` up, 1 across and `half` up and down from it, in
+/// four rings of eight.
+fn crown(v: &mut Vec<TreeVertex>, middle: f64, half: f64) {
+    let at = |ring: usize, k: usize| {
+        let polar = std::f64::consts::PI * ring as f64 / 4.0;
+        let a = around(k, 8);
+        let unit = DVec3::new(a.x * polar.sin(), a.y * polar.sin(), polar.cos());
+        (DVec3::new(unit.x, unit.y, middle + half * unit.z), DVec3::new(unit.x, unit.y, unit.z / half))
+    };
+    for ring in 0..4 {
+        for k in 0..8 {
+            let (p00, n00) = at(ring, k);
+            let (p01, n01) = at(ring, k + 1);
+            let (p10, n10) = at(ring + 1, k);
+            let (p11, n11) = at(ring + 1, k + 1);
+            // Counter-clockwise seen from outside.
+            if ring > 0 {
+                for (p, n) in [(p00, n00), (p10, n10), (p11, n11)] {
+                    push(v, p, n, 1.0);
+                }
+            }
+            if ring < 3 {
+                for (p, n) in [(p00, n00), (p11, n11), (p01, n01)] {
+                    push(v, p, n, 1.0);
+                }
+            }
+        }
+    }
+}
