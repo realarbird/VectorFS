@@ -151,6 +151,8 @@ from two unit shapes (`tree_shapes`), into the G-buffer and the sun's cascades:
 - Each is scaled by its height and crown, turned, and stood on its foot along the tile's up.
 - Foliage normals lean towards the sky so a crown lights as a soft mass, and its lower and inner
   parts are darkened by the G-buffer's occlusion.
+- Trees cast only into the sun's cascades with texels of 2 m or less, the nearest; coarser
+  ones would hold a crown's shadow in a texel. Casting into all three had cost twice the G-buffer.
 - Trees draw out to 4 km from the eye. Over the last quarter they dissolve in a per-pixel dither,
   which the temporal pass smooths. Past that, the photograph's canopy carries the wood.
 

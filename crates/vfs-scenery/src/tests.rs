@@ -1905,3 +1905,79 @@ fn the_wind_raises_whitecaps_on_open_water() {
     assert!((0.005..0.08).contains(&sea[2]), "{:.3} of the sea under foam at 15 m/s", sea[2]);
     assert!(river[0] < 0.001, "a river's whitecaps: {river:?}");
 }
+
+/// The GPU milliseconds of the G-buffer and the sun's cascades, averaged over eight frames, for
+/// a tile wholly wood (or bare) seen from `height` m over its middle looking north `pitch_deg`
+/// down, 640 by 360, the sun 40 degrees up; and how many trees the tile holds.
+fn wood_cost(wooded: bool, height: f64, pitch_deg: f64) -> Option<(f64, f64, usize)> {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    let mut capture = Capture::for_test(640, 360)?;
+    if !capture.set_gpu_timing(true) {
+        return None;
+    }
+    capture.add_reference_ground();
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    if wooded {
+        wood(&mut t, (0, 0), (4096, 4096));
+    }
+    t.buildings.push(VectorFeature {
+        id: Some(9),
+        ordinal: 0,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(100, 100), (100, 140), (140, 140), (140, 100)]),
+            holes: Vec::new(),
+        }]),
+        attributes: Building { render_height: Some(6.0), ..Building::default() },
+    });
+    let (lat, lon) = geo(key(), DVec2::splat(2048.0), 4096);
+    let s = surface(-surface(0.0).geoid(lat, lon) as f32);
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    link.want([Arc::new(t)]).unwrap();
+    let [north, east, down] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -down;
+    let pitch = pitch_deg.to_radians();
+    let forward = north * pitch.cos() - up * pitch.sin();
+    let inputs = FrameInputs {
+        eye_ecef: DVec3::from(to_ecef(lat, lon, height)),
+        forward: forward.as_vec3(),
+        up: (up - forward * forward.dot(up)).normalize().as_vec3(),
+        fov_y: 50_f32.to_radians(),
+        sun: (up * 0.64 + east * 0.77).normalize().as_vec3(),
+        exposure: Exposure::Manual(8.0),
+        dt: 1.0 / 60.0,
+    };
+    let start = Instant::now();
+    while link.status().gpu_tiles != 1 {
+        capture.frame(&inputs).unwrap();
+        assert!(start.elapsed() < Duration::from_secs(60), "{:?}", link.status());
+    }
+    let trees = link.status().trees;
+    let (mut gbuffer, mut shadow) = (0.0, 0.0);
+    for _ in 0..8 {
+        capture.frame(&inputs).unwrap();
+        let times = capture.gpu_times().unwrap();
+        let pass = |name: &str| times.iter().filter(|(n, _)| *n == name).map(|(_, ms)| ms).sum::<f64>();
+        gbuffer += pass("gbuffer") / 8.0;
+        shadow += pass("terrain shadow") / 8.0;
+    }
+    link.shutdown();
+    Some((gbuffer, shadow, trees))
+}
+
+/// Not a check: what a wholly wooded tile's trees cost the G-buffer and the cascades on this
+/// machine's GPU, from in the wood and from above. Run with `--ignored --nocapture`.
+#[test]
+#[ignore]
+fn measure_the_trees_gpu_cost() {
+    for (label, height, pitch) in
+        [("from 40 m, level", 40.0, 2.0), ("from 600 m, 30 degrees down", 600.0, 30.0)]
+    {
+        let Some((bare_g, bare_s, _)) = wood_cost(false, height, pitch) else { return };
+        let (wood_g, wood_s, trees) = wood_cost(true, height, pitch).unwrap();
+        eprintln!(
+            "{label}: {trees} trees; G-buffer {bare_g:.2} -> {wood_g:.2} ms, cascades {bare_s:.2} -> {wood_s:.2} ms"
+        );
+    }
+}

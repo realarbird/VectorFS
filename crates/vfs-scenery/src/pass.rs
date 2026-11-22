@@ -69,6 +69,10 @@ struct Pipelines {
 /// in their detailed shapes from those within `TREE_DETAIL_M`.
 const TREE_RANGE_M: f64 = 4000.0;
 const TREE_DETAIL_M: f64 = 1500.0;
+/// Trees cast into the sun's cascades whose texels are at most this, metres: a crown's shadow
+/// in a coarser one is a texel or less, and casting into every cascade cost the most of all
+/// their drawing (the measurement in tests.rs). The nearest cascade, as far as their detail.
+const TREE_SHADOW_TEXEL_M: f32 = 2.0;
 struct Resident {
     tile: Arc<VectorTile>,
     buffer: wgpu::Buffer,
@@ -111,6 +115,8 @@ pub struct Buildings {
     draws: Vec<(TileKey, u32)>,
     /// Of those, the ones with trees near enough to draw.
     tree_draws: Vec<(TileKey, u32)>,
+    /// Tiles whose trees cast into each of the sun's cascades, with their slots.
+    tree_casters: [Vec<(TileKey, u32)>; 3],
     /// The tree shapes' vertices (trees.rs), and where each shape lies in them.
     tree_shapes: (wgpu::Buffer, TreeShapes),
     /// Tiles with buildings that cast into each of the sun's cascades, with their slots.
@@ -322,6 +328,7 @@ impl Buildings {
             resident: BTreeMap::new(),
             draws: Vec::new(),
             tree_draws: Vec::new(),
+            tree_casters: Default::default(),
             tree_shapes,
             casters: Default::default(),
             ripples: None,
@@ -507,6 +514,7 @@ impl GeometryPass for Buildings {
         }
         self.draws.clear();
         self.tree_draws.clear();
+        self.tree_casters.iter_mut().for_each(Vec::clear);
         self.casters.iter_mut().for_each(Vec::clear);
         let planes = planes(view);
         if self.ripples.is_none_or(|f| f.origin.distance(view.eye_ecef) > RIPPLE_FRAME_REACH_M) {
@@ -537,11 +545,18 @@ impl GeometryPass for Buildings {
                     self.tree_draws.push((key, slot));
                 }
             }
-            // Buildings cast; water doesn't.
-            if let Some(cascades) = view.cascades.filter(|_| r.water_first > 0) {
-                for (i, casters) in self.casters.iter_mut().enumerate() {
-                    if cascades.texels[i] <= SHADOW_TEXEL_M && cascades.touches(i, relative, radius) {
-                        casters.push((key, slot));
+            // Buildings cast; water doesn't. Trees cast into the finer cascades, whether or not
+            // the tile holds any buildings.
+            if let Some(cascades) = view.cascades {
+                for i in 0..3 {
+                    if !cascades.touches(i, relative, radius) {
+                        continue;
+                    }
+                    if r.water_first > 0 && cascades.texels[i] <= SHADOW_TEXEL_M {
+                        self.casters[i].push((key, slot));
+                    }
+                    if r.trees.is_some() && cascades.texels[i] <= TREE_SHADOW_TEXEL_M {
+                        self.tree_casters[i].push((key, slot));
                     }
                 }
             }
@@ -597,7 +612,7 @@ impl GeometryPass for Buildings {
             self.draw_range(pass, r, slot, 0..r.water_first);
         }
         // Trees cast too; the shader leaves out those past the range.
-        self.draw_trees(pass, &self.pipelines.tree_shadow, casters);
+        self.draw_trees(pass, &self.pipelines.tree_shadow, &self.tree_casters[index as usize]);
     }
 }
 /// The ellipsoid's normal at `point`.
