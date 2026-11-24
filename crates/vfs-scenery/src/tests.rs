@@ -2053,3 +2053,60 @@ fn measure_the_trees_gpu_cost() {
         );
     }
 }
+
+#[test]
+fn tile_exclusion_prefilter_skips_far_masks_and_keeps_buffer_and_antimeridian_overlaps() {
+    use crate::mesh::tile_building_bounds;
+
+    // 1. Far-off exclusion does not overlap tile bounds and leaves buildings untouched.
+    let s = surface(100.0);
+    let mut t = tile(ring(&[(1000, 1000), (1000, 1400), (1400, 1400), (1400, 1000)]), Vec::new(), Some(12.0));
+    let (lat_min, lat_max, lon_min, lon_max) = tile_building_bounds(&t).unwrap();
+    let far_mask =
+        ExclusionPolygon::new(vec![(0.0, 0.0), (0.0, 0.001), (0.001, 0.001), (0.001, 0.0)]).unwrap();
+    assert!(!far_mask.may_overlap_bounds(lat_min, lat_max, lon_min, lon_max));
+    let built = build_buildings_with_exclusions(&t, &s, std::slice::from_ref(&far_mask)).unwrap();
+    assert_eq!((built.stats.buildings, built.stats.excluded), (1, 0));
+
+    // 2. Building extending into the MVT buffer (x < 0) is still excluded when a mask overlaps
+    //    only the buffered portion outside [0, 4096].
+    t.buildings[0].geometry = Geometry::Polygons(vec![Polygon {
+        exterior: ring(&[(-300, 1000), (-300, 1400), (400, 1400), (400, 1000)]),
+        holes: Vec::new(),
+    }]);
+    let p = |x: f64, y: f64| geo(key(), DVec2::new(x, y), 4096);
+    let buffer_mask =
+        ExclusionPolygon::new(vec![p(-250.0, 1100.0), p(-50.0, 1100.0), p(-50.0, 1300.0), p(-250.0, 1300.0)])
+            .unwrap();
+    let (lat_min, lat_max, lon_min, lon_max) = tile_building_bounds(&t).unwrap();
+    assert!(buffer_mask.may_overlap_bounds(lat_min, lat_max, lon_min, lon_max));
+    let built = build_buildings_with_exclusions(&t, &s, &[far_mask, buffer_mask]).unwrap();
+    assert_eq!((built.stats.buildings, built.stats.excluded), (0, 1));
+
+    // 3. Antimeridian tile (x = 0) with a negative buffer coordinate falls back to full longitude
+    //    span so exclusions on the +180 deg side are never prefiltered out.
+    let anti_key = TileKey { z: 14, x: 0, y: 6059 };
+    let mut anti = decode_tile(anti_key, "test", &[]).unwrap();
+    anti.buildings.push(VectorFeature {
+        id: Some(1),
+        ordinal: 0,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(-200, 1000), (-200, 1400), (200, 1400), (200, 1000)]),
+            holes: Vec::new(),
+        }]),
+        attributes: Building { render_height: Some(12.0), ..Building::default() },
+    });
+    let ap = |x: f64, y: f64| geo(anti_key, DVec2::new(x, y), 4096);
+    let east_side_mask = ExclusionPolygon::new(vec![
+        ap(-180.0, 1100.0),
+        ap(-40.0, 1100.0),
+        ap(-40.0, 1300.0),
+        ap(-180.0, 1300.0),
+    ])
+    .unwrap();
+    let (lat_min, lat_max, lon_min, lon_max) = tile_building_bounds(&anti).unwrap();
+    assert!(east_side_mask.may_overlap_bounds(lat_min, lat_max, lon_min, lon_max));
+    let built = build_buildings_with_exclusions(&anti, &s, &[east_side_mask]).unwrap();
+    assert_eq!((built.stats.buildings, built.stats.excluded), (0, 1));
+}
