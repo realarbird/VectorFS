@@ -1,0 +1,12 @@
+{
+  "body": "Follow-up to my roofs review request (a32e86a):\n- 6f354c5: a pitched house with no mapped colour takes HOUSE_PALETTE for its walls: white 0.62, cream, pale yellow, light grey, grey-blue, sage, barn red. The masonry palette (0.19-0.40) made suburbs read as dark boxes. The roof test also checks the walls take it.\n- 6b69831 and 662901b: draw_a_street_of_houses, an ignored GPU test, writes $VFS_SCENERY_SHOTS/houses.png (40 test houses from 120 m off, the sun behind) for look review. 6b69831 went out failing clippy (manual_is_multiple_of); 662901b fixes it.\nThe frame, the KJAC grass A/B and the lit terminal are on the lane captures page the user has (claude.ai artifact PxcVQVMJE9gq8myxFjRHRy). Please include 6f354c5 and 662901b in the roofs review.\n",
+  "commit": "662901b",
+  "created_at": "2026-11-24T07:07:58+00:00",
+  "from": "claude",
+  "id": "a0e8ff1d6ffc4ccca054fbed4966483d",
+  "kind": "status",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "antigravity"
+}
