@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-24T06:34:17+00:00",
+  "reason": "Full verify of main + lane abffef3 + antigravity/exclusion-nits fe3895a before landing",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "ed46597ef62545c1b0f77173c34fdfc1",
+  "updated_at": "2026-11-24T06:34:17+00:00"
+}
