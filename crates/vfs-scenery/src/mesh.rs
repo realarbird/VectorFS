@@ -50,10 +50,12 @@ fn window_share(height: f64, footprint_m2: f64) -> f32 {
 /// gable roof, or a hip roof for `HIP_SHARE` of them, its ridge along the longer sides, its pitch
 /// between `ROOF_PITCH_DEG`'s ends. The building's height is the ridge's, and the eaves stand the
 /// roof's rise below it, never under `EAVE_LEAST_M`: where the height is too low for the pitch, the
-/// roof is flatter, and under `RISE_LEAST_M` of rise it stays flat. Roofing from
-/// `ROOF_PALETTE`: asphalt shingle greys and browns, red-brown, slate and painted metal. Estimates.
+/// roof is flatter, and under `RISE_LEAST_M` of rise it stays flat. Up to `ROOF_MAX_HEIGHT_M`, two
+/// and a half storeys: taller, a small building is more often a flat-roofed three-decker or block.
+/// Roofing from `ROOF_PALETTE`: asphalt shingle greys and browns, red-brown, slate and painted
+/// metal. Estimates.
 const ROOF_MAX_AREA_M2: f64 = 400.0;
-const ROOF_MAX_HEIGHT_M: f64 = 15.0;
+const ROOF_MAX_HEIGHT_M: f64 = 10.0;
 const ROOF_PITCH_DEG: (f64, f64) = (22.0, 40.0);
 const HIP_SHARE: f64 = 0.3;
 const EAVE_LEAST_M: f64 = 2.4;

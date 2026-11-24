@@ -64,7 +64,8 @@ raised to at least three metres above a nonzero minimum. `hide_3d=true` skips th
 
 Pitched roofs (`pitched_roof` in mesh.rs). The tiles carry no roof shapes or building types,
 so a part with four corners each within 15 degrees of square, no holes, no raised base, at most
-400 m² and 15 m tall, and no more than four times as long as wide is taken for a house or a shed.
+400 m² and 10 m tall (two and a half storeys; taller, a small building is more often a
+flat-roofed three-decker), and no more than four times as long as wide is taken for a house or a shed.
 It gets a gable roof, or a hip roof for 30% of them (hashed by feature), the ridge along the
 longer sides at the building's height, the pitch hashed between 22 and 40 degrees, and the walls
 to the eaves, the roof's rise below. The eaves stand at least 2.4 m up, flattening the pitch
