@@ -250,7 +250,15 @@ fn windows(plane: vec2f, height: f32, normal: vec3f, dx: vec2f, dy: vec2f, dhx: 
 const SURF_PERIOD_S: f32 = 9.0;
 const SURF_TRAIL: f32 = 0.2;
 const SURF_SWASH: f32 = 0.2;
-fn surf(distance: f32, plane: vec2f, wind: vec2f, dx: vec2f, dy: vec2f) -> f32 {
+// The integral over [a, b] of the swash's ramp, 1 at the shore falling to 0 at SURF_SWASH (an
+// approximation of its smoothstep's fall), outside the strip nothing.
+fn swash_integral(a: f32, b: f32) -> f32 {
+    let lo = clamp(a, 0.0, SURF_SWASH);
+    let hi = clamp(b, 0.0, SURF_SWASH);
+    return (hi - hi * hi / (2.0 * SURF_SWASH)) - (lo - lo * lo / (2.0 * SURF_SWASH));
+}
+
+fn surf(distance: f32, across: f32, plane: vec2f, wind: vec2f, dx: vec2f, dy: vec2f) -> f32 {
     let phase = fract(view.environment.w / SURF_PERIOD_S + value_noise(plane / 60.0));
     let crest = 1.0 - phase;
     let behind = distance - crest;
@@ -260,12 +268,16 @@ fn surf(distance: f32, plane: vec2f, wind: vec2f, dx: vec2f, dy: vec2f) -> f32 {
     let patches = mix(0.6, 1.0, smoothstep(0.3, 0.7, value_noise(plane / 4.0)));
     let strength = 0.8 + 0.2 * smoothstep(2.0, 10.0, length(wind));
     let foam = clamp((front + swash) * patches * strength, 0.0, 1.0);
-    // The pattern's mean over its waves and patches (0.8): the swash, and about 0.15 behind the
-    // breakers out to where they start.
-    let mean = clamp(swash + 0.15 * (1.0 - smoothstep(0.7, 0.95, distance)), 0.0, 1.0) * 0.8 * strength;
+    // The pattern's mean over its waves and patches (0.8) and over the pixel, `across` of the
+    // strip's width wide about it: the swash, and about 0.15 behind the breakers out to where
+    // they start, 0.8 of the width. Where the pixel spans water or land past the strip, no foam.
+    let a = distance - 0.5 * across;
+    let b = distance + 0.5 * across;
+    let breakers = max(min(b, 0.8) - max(a, 0.0), 0.0);
+    let mean = min((swash_integral(a, b) + 0.15 * breakers) / max(b - a, 1e-4), 1.0) * 0.8 * strength;
     // Nothing at the strip's outer edge, where the open sea takes over.
     let edge = 1.0 - smoothstep(0.8, 1.0, distance);
-    return edge * mix(foam, mean, smoothstep(1.0, 3.0, max(length(dx), length(dy))));
+    return mix(edge * foam, mean, smoothstep(1.0, 3.0, max(length(dx), length(dy))));
 }
 
 @fragment fn fs_main(in: Varyings) -> GBuffer {
@@ -274,6 +286,8 @@ fn surf(distance: f32, plane: vec2f, wind: vec2f, dx: vec2f, dy: vec2f) -> f32 {
     let dy = dpdy(in.plane);
     let dhx = dpdx(in.height);
     let dhy = dpdy(in.height);
+    // How much of the surf's width a pixel spans.
+    let across = fwidth(in.windows);
     var normal = normalize(in.normal);
     var roughness = in.roughness;
     let wind = vec2f(dot(view.environment.xyz, draw.east.xyz), dot(view.environment.xyz, draw.north.xyz));
@@ -291,7 +305,7 @@ fn surf(distance: f32, plane: vec2f, wind: vec2f, dx: vec2f, dy: vec2f) -> f32 {
         let fetch = select(in.windows, 1.0, in.surf > 0.5);
         foam = whitecaps(in.plane, wind, fetch, dx, dy);
         if (in.surf > 0.5) {
-            foam = max(foam, surf(in.windows, in.plane, wind, dx, dy));
+            foam = max(foam, surf(in.windows, across, in.plane, wind, dx, dy));
         }
     }
     var out: GBuffer;
