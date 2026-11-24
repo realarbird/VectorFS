@@ -412,92 +412,81 @@ impl GeometryPass for Buildings {
             {
                 continue;
             }
-            {
-                self.deferred.remove(&key);
-                match ready.result {
-                    Err(e) => self.error = Some(e.to_string()),
-                    Ok(mesh) => {
-                        let vertex_bytes = mesh.vertices.len() * size_of::<BuildingVertex>();
-                        let index_bytes = mesh.indices.as_bytes();
-                        let bytes = mesh.gpu_bytes();
-                        if vertex_bytes as u64 > gpu.device.limits().max_buffer_size
-                            || index_bytes.len() as u64 > gpu.device.limits().max_buffer_size
-                            || bytes > self.budget
-                        {
-                            self.error = Some("Building tile exceeds the scenery capacity".into());
-                        } else if bytes == 0 {
-                            self.resident.remove(&key);
-                        } else if let Some(victims) = self.room(key, bytes, mesh.centre, focus) {
-                            for victim in victims {
-                                let r = self.resident.remove(&victim).unwrap();
-                                self.deferred.insert(
-                                    victim,
-                                    Deferred {
-                                        tile: r.tile,
-                                        centre: r.centre,
-                                        bytes: r.bytes,
-                                        requested: false,
-                                    },
-                                );
-                                self.evictions = self.evictions.saturating_add(1);
-                            }
-                            let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
-                                label: Some("building tile vertices"),
-                                size: vertex_bytes as u64,
-                                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            self.deferred.remove(&key);
+            match ready.result {
+                Err(e) => self.error = Some(e.to_string()),
+                Ok(mesh) => {
+                    let vertex_bytes = mesh.vertices.len() * size_of::<BuildingVertex>();
+                    let index_bytes = mesh.indices.as_bytes();
+                    let bytes = mesh.gpu_bytes();
+                    if vertex_bytes as u64 > gpu.device.limits().max_buffer_size
+                        || index_bytes.len() as u64 > gpu.device.limits().max_buffer_size
+                        || bytes > self.budget
+                    {
+                        self.error = Some("Building tile exceeds the scenery capacity".into());
+                    } else if bytes == 0 {
+                        self.resident.remove(&key);
+                    } else if let Some(victims) = self.room(key, bytes, mesh.centre, focus) {
+                        for victim in victims {
+                            let r = self.resident.remove(&victim).unwrap();
+                            self.deferred.insert(
+                                victim,
+                                Deferred { tile: r.tile, centre: r.centre, bytes: r.bytes, requested: false },
+                            );
+                            self.evictions = self.evictions.saturating_add(1);
+                        }
+                        let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                            label: Some("building tile vertices"),
+                            size: vertex_bytes as u64,
+                            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                            mapped_at_creation: false,
+                        });
+                        gpu.queue.write_buffer(&buffer, 0, bytemuck::cast_slice(&mesh.vertices));
+                        let index = if index_bytes.is_empty() {
+                            None
+                        } else {
+                            let index = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                                label: Some("building tile indices"),
+                                size: index_bytes.len() as u64,
+                                usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
                                 mapped_at_creation: false,
                             });
-                            gpu.queue.write_buffer(&buffer, 0, bytemuck::cast_slice(&mesh.vertices));
-                            let index = if index_bytes.is_empty() {
-                                None
-                            } else {
-                                let index = gpu.device.create_buffer(&wgpu::BufferDescriptor {
-                                    label: Some("building tile indices"),
-                                    size: index_bytes.len() as u64,
-                                    usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
-                                    mapped_at_creation: false,
-                                });
-                                gpu.queue.write_buffer(&index, 0, index_bytes);
-                                let format = match &mesh.indices {
-                                    BuildingIndices::U16 { .. } => wgpu::IndexFormat::Uint16,
-                                    BuildingIndices::U32(_) => wgpu::IndexFormat::Uint32,
-                                    BuildingIndices::None => unreachable!(),
-                                };
-                                Some((index, format))
+                            gpu.queue.write_buffer(&index, 0, index_bytes);
+                            let format = match &mesh.indices {
+                                BuildingIndices::U16 { .. } => wgpu::IndexFormat::Uint16,
+                                BuildingIndices::U32(_) => wgpu::IndexFormat::Uint32,
+                                BuildingIndices::None => unreachable!(),
                             };
-                            self.uploads += 1;
-                            self.resident.insert(
-                                key,
-                                Resident {
-                                    tile: ready.tile,
-                                    buffer,
-                                    index,
-                                    count: mesh.element_count() as u32,
-                                    water_first: mesh.water_first as u32,
-                                    lamps: lamp_buffer(gpu, &mesh.lamps),
-                                    trees: tree_buffer(gpu, &mesh.trees, mesh.tree_stats.conifers),
-                                    trees_far: true,
-                                    uplight: mesh
-                                        .lamps
-                                        .iter()
-                                        .map(|lamp| lamp.uplight(mesh.centre))
-                                        .collect(),
-                                    upload: self.uploads,
-                                    zenith: zenith(mesh.centre),
-                                    centre: mesh.centre,
-                                    bounds: mesh.bounds,
-                                    bytes,
-                                    buildings: mesh.stats.buildings,
-                                },
-                            );
-                        } else {
-                            // Normal capacity pressure is not an error. Metadata permits a future
-                            // focus change to request this tile again without retaining CPU meshes.
-                            self.deferred.insert(
-                                key,
-                                Deferred { tile: ready.tile, centre: mesh.centre, bytes, requested: false },
-                            );
-                        }
+                            Some((index, format))
+                        };
+                        self.uploads += 1;
+                        self.resident.insert(
+                            key,
+                            Resident {
+                                tile: ready.tile,
+                                buffer,
+                                index,
+                                count: mesh.element_count() as u32,
+                                water_first: mesh.water_first as u32,
+                                lamps: lamp_buffer(gpu, &mesh.lamps),
+                                trees: tree_buffer(gpu, &mesh.trees, mesh.tree_stats.conifers),
+                                trees_far: true,
+                                uplight: mesh.lamps.iter().map(|lamp| lamp.uplight(mesh.centre)).collect(),
+                                upload: self.uploads,
+                                zenith: zenith(mesh.centre),
+                                centre: mesh.centre,
+                                bounds: mesh.bounds,
+                                bytes,
+                                buildings: mesh.stats.buildings,
+                            },
+                        );
+                    } else {
+                        // Normal capacity pressure is not an error. Metadata permits a future
+                        // focus change to request this tile again without retaining CPU meshes.
+                        self.deferred.insert(
+                            key,
+                            Deferred { tile: ready.tile, centre: mesh.centre, bytes, requested: false },
+                        );
                     }
                 }
             }
