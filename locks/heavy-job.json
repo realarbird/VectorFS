@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-24T06:52:41+00:00",
-  "reason": "KJAC --capture-airport A/B of the near-ground terrain detail",
+  "expires_at": "2026-11-24T08:31:31+00:00",
+  "reason": "KBOS capture flight: pitched roofs look check",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "09a79a12ed78458a89e1cd95d8b4a1eb",
-  "updated_at": "2026-11-24T06:52:41+00:00"
+  "state": "held",
+  "token": "dbbf157d195340ba838fb60fec03b36c",
+  "updated_at": "2026-11-24T07:01:31+00:00"
 }
