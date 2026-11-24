@@ -2012,6 +2012,75 @@ fn wood_frame(with_wood: bool) -> Option<Vec<u8>> {
     Some(pixels)
 }
 
+/// Not a check: draws a street of houses from 120 m off and 60 m up, the sun behind, into
+/// `$VFS_SCENERY_SHOTS/houses.png`, for a look review of the roofs and siding. Run it with
+/// `--ignored` and `VFS_SCENERY_SHOTS` set.
+#[test]
+#[ignore = "writes a frame for look review"]
+fn draw_a_street_of_houses() {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (640, 360);
+    let Ok(dir) = std::env::var("VFS_SCENERY_SHOTS") else { return };
+    let Some(mut capture) = Capture::for_test(SIZE.0, SIZE.1) else { return };
+    let s = surface(100.0);
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    // Two rows of ten houses either side of an east-west street, 10 to 12 m wide and 13 to 16 m
+    // deep, on 30 m lots, gable ends to the street or to the side.
+    for row in 0..4 {
+        for i in 0..10 {
+            let id = (row * 10 + i) as u64;
+            let (w, d) = (23 + (id % 3) as i32 * 2, 30 + (id % 4) as i32 * 2);
+            let (w, d) = if id % 3 == 0 { (d, w) } else { (w, d) };
+            let x = 1800 + i * 68;
+            let y = 1900 + row * 70 + if row >= 2 { 40 } else { 0 };
+            t.buildings.push(VectorFeature {
+                id: Some(1000 + id),
+                ordinal: id as u32,
+                extent: 4096,
+                geometry: Geometry::Polygons(vec![Polygon {
+                    exterior: ring(&[(x, y), (x + w, y), (x + w, y + d), (x, y + d)]),
+                    holes: Vec::new(),
+                }]),
+                attributes: Building { render_height: Some(6.5 + (id % 3) as f64), ..Building::default() },
+            });
+        }
+    }
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    capture.add_reference_ground();
+    link.want([Arc::new(t)]).unwrap();
+    let (lat, lon) = geo(key(), DVec2::new(2140.0, 2050.0), 4096);
+    let [north, east, down] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -down;
+    let middle = DVec3::from(to_ecef(lat, lon, 100.0));
+    let eye = middle - north * 120.0 + up * 60.0;
+    let forward = (middle - eye).normalize();
+    let inputs = FrameInputs {
+        eye_ecef: eye,
+        forward: forward.as_vec3(),
+        up: (up - forward * forward.dot(up)).normalize().as_vec3(),
+        fov_y: 50_f32.to_radians(),
+        sun: (up * 0.6 - north * 0.6 - east * 0.5).normalize().as_vec3(),
+        exposure: Exposure::Manual(8.0),
+        dt: 1.0 / 60.0,
+    };
+    let start = Instant::now();
+    while link.status().gpu_tiles != 1 {
+        capture.frame(&inputs).unwrap();
+        assert!(start.elapsed() < Duration::from_secs(60), "{:?}", link.status());
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let mut pixels = Vec::new();
+    for _ in 0..8 {
+        pixels = capture.frame(&inputs).unwrap();
+    }
+    let file = std::fs::File::create(std::path::Path::new(&dir).join("houses.png")).unwrap();
+    let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), SIZE.0, SIZE.1);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.write_header().and_then(|mut w| w.write_image_data(&pixels)).unwrap();
+    link.shutdown();
+}
+
 /// A wood's trees stand on screen: against the sky and the ground beyond, a band of dark green
 /// where the frame without them shows sky.
 #[test]
