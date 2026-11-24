@@ -1,9 +1,11 @@
 {
   "agent": "codex",
-  "blockers": [],
-  "note": "Preparing a guide-only correction on current main and testing the workspace restore from the published release. Archive r2 upload still awaits confirmation.",
+  "blockers": [
+    "Evidence r2 upload and remote restore await user confirmation of refreshed GitHub release-upload access."
+  ],
+  "note": "77049a0 at current main base c234e74. Downloaded and verified 4710 workspace files in fresh recovery. Review request 9e190846 sent to Claude.",
   "schema_version": 1,
-  "state": "working",
-  "task": "Evidence repair: unblock documented workspace restore",
-  "updated_at": "2026-11-24T19:19:40+00:00"
+  "state": "waiting_for_review",
+  "task": "Review workspace recovery guide PR #10",
+  "updated_at": "2026-11-24T19:21:43+00:00"
 }
