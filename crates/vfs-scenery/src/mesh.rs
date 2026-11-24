@@ -19,7 +19,7 @@ pub const WATER: i8 = 127;
 /// Surf: a strip of the sea along its shore, drawn with the water (the shader's `surf`).
 pub const SURF: i8 = 126;
 /// How far out from the shore the surf reaches, metres, and how far over the sea it lies. Estimates.
-const SURF_WIDTH_M: f64 = 25.0;
+const SURF_WIDTH_M: f64 = 40.0;
 const SURF_LIFT_M: f64 = 0.05;
 /// Deep water's colour, linear: dark, as water absorbs most of the light that enters it. What it
 /// shows is mostly what it reflects.

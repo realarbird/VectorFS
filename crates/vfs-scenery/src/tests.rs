@@ -135,7 +135,7 @@ fn simple_extrusion_has_closed_walls_outward_normals_and_lowest_foundation() {
         }
     }
 }
-/// The sea's shore takes a strip of surf 25 m out into the water along it, over the water, its
+/// The sea's shore takes a strip of surf 40 m out into the water along it, over the water, its
 /// distance out rising from 0 at the shore to 1; the edges the tile's clipping cut get none, and
 /// neither does a lake.
 #[test]
@@ -165,8 +165,8 @@ fn surf_lines_the_seas_shore_but_not_its_cut_edges_or_a_lake() {
         let p = world_position(&m, v);
         let at = xy(&m, p);
         let out = (at.x - 2000.0) * width;
-        assert!((-0.1..25.1).contains(&out), "surf {out:.1} m out from the shore");
-        assert!((f64::from(v.windows()) - out / 25.0).abs() < 0.01, "{} at {out:.1} m", v.windows());
+        assert!((-0.1..40.1).contains(&out), "surf {out:.1} m out from the shore");
+        assert!((f64::from(v.windows()) - out / 40.0).abs() < 0.01, "{} at {out:.1} m", v.windows());
         let ll = from_ecef(p.to_array());
         let msl = ll.altitude - s.geoid(ll.lat, ll.lon);
         assert!((msl - 1.8).abs() < 0.01, "surf {msl:.2} m up, over the sea's 1.75");
@@ -586,9 +586,9 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
     assert_eq!(m.water_first / 3, 3304);
     assert_eq!(m.stats.water, 2);
     assert_eq!(m.stats.pitched, 97);
-    // The sea's 172 shore edges take surf: 347 triangles after the water's.
-    assert_eq!(m.stats.surf, 172);
-    assert_eq!(m.triangles(), 3857);
+    // The sea's 173 shore edges with surf in the tile take 354 triangles after the water's.
+    assert_eq!(m.stats.surf, 173);
+    assert_eq!(m.triangles(), 3864);
     assert!(m.gpu_bytes() < m.element_count() * 20);
     assert_eq!(
         m.parts.iter().fold((0, 0, 0), |(w, r, f), p| (

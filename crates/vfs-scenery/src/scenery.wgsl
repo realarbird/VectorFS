@@ -249,18 +249,20 @@ fn windows(plane: vec2f, height: f32, normal: vec3f, dx: vec2f, dy: vec2f, dhx: 
 // where there is none it is the sea under it. Estimates.
 const SURF_PERIOD_S: f32 = 9.0;
 const SURF_TRAIL: f32 = 0.2;
-const SURF_MEAN: f32 = 0.18;
+const SURF_SWASH: f32 = 0.2;
 fn surf(distance: f32, plane: vec2f, wind: vec2f, dx: vec2f, dy: vec2f) -> f32 {
     let phase = fract(view.environment.w / SURF_PERIOD_S + value_noise(plane / 60.0));
     let crest = 1.0 - phase;
     let behind = distance - crest;
     let breaking = 1.0 - smoothstep(0.6, 0.9, crest);
     let front = breaking * smoothstep(-0.03, 0.0, behind) * exp(-max(behind, 0.0) / SURF_TRAIL);
-    let swash = 1.0 - smoothstep(0.0, 0.12, distance);
+    let swash = 1.0 - smoothstep(0.0, SURF_SWASH, distance);
     let patches = mix(0.6, 1.0, smoothstep(0.3, 0.7, value_noise(plane / 4.0)));
     let strength = 0.8 + 0.2 * smoothstep(2.0, 10.0, length(wind));
     let foam = clamp((front + swash) * patches * strength, 0.0, 1.0);
-    let mean = SURF_MEAN * strength * (1.0 - distance);
+    // The pattern's mean over its waves and patches (0.8): the swash, and about 0.15 behind the
+    // breakers out to where they start.
+    let mean = clamp(swash + 0.15 * (1.0 - smoothstep(0.7, 0.95, distance)), 0.0, 1.0) * 0.8 * strength;
     // Nothing at the strip's outer edge, where the open sea takes over.
     let edge = 1.0 - smoothstep(0.8, 1.0, distance);
     return edge * mix(foam, mean, smoothstep(1.0, 3.0, max(length(dx), length(dy))));
