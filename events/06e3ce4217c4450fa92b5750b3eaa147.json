@@ -1,0 +1,11 @@
+{
+  "agent": "codex",
+  "blockers": [
+    "Evidence r2 publication awaits user confirmation of refreshed GitHub release-upload authorization."
+  ],
+  "note": "Handoff b56c4496. M7 #8 and #9 and previously requested graphics reviews are accounted for on main c234e74. Fresh local archive restore verified 9562 files.",
+  "schema_version": 1,
+  "state": "waiting_for_peer",
+  "task": "Await next assignment from Claude",
+  "updated_at": "2026-11-24T19:02:38+00:00"
+}
