@@ -1705,6 +1705,46 @@ fn conifers_take_over_with_height() {
     assert!(high_trees.iter().all(|t| t.conifer == 1.0 && t.height >= 14.0));
 }
 
+/// In the mountains, where a wood is all conifers, along a river's bank it is about half
+/// broadleaves, cottonwoods and aspens, out to 100 m from the water.
+#[test]
+fn broadleaves_line_the_water_in_a_mountain_wood() {
+    let s = surface(2000.0);
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    wood(&mut t, (1000, 1000), (2000, 2000));
+    t.water.push(VectorFeature {
+        id: None,
+        ordinal: 0,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(2000, 1000), (2000, 2000), (2600, 2000), (2600, 1000)]),
+            holes: Vec::new(),
+        }]),
+        attributes: Water { class: Some("river".into()), intermittent: None, brunnel: None },
+    });
+    let (trees, stats, feet) = trees_of(&t, &s);
+    let bank = geo(key(), DVec2::new(2000.0, 1500.0), 4096);
+    let (mut near, mut far) = ((0, 0), (0, 0));
+    for (tree, foot) in trees.iter().zip(&feet) {
+        let ll = from_ecef(foot.to_array());
+        let off = (bank.1 - ll.lon) * ll.lat.cos() * 6.37e6;
+        let count = if off < 95.0 {
+            &mut near
+        } else if off > 105.0 {
+            &mut far
+        } else {
+            continue;
+        };
+        count.0 += 1;
+        count.1 += usize::from(tree.conifer == 1.0);
+    }
+    let share = near.1 as f64 / near.0 as f64;
+    assert!(near.0 > 150 && (share - 0.55).abs() < 0.1, "{near:?} within 100 m of the bank");
+    assert_eq!(far.0, far.1, "{far:?} further off");
+    // The count takes in the trees from 95 to 100 m off too.
+    assert!((near.0..near.0 + near.0 / 8).contains(&stats.riparian), "{stats:?}, {near:?}");
+}
+
 /// A wood across two tiles is one grid of trees: each tree is placed by one tile, none twice,
 /// and the strip along the seam is as full as the rest.
 #[test]

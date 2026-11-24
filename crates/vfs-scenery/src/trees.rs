@@ -36,6 +36,12 @@ const CONIFER_FLOOR: f64 = 0.3;
 const CONIFER_HEIGHTS_M: (f64, f64) = (600.0, 1500.0);
 /// Toward the tree line trees stand lower, to half their height. Metres above sea level.
 const TIMBERLINE_M: (f64, f64) = (2700.0, 3300.0);
+/// Within this many metres of water's edge, a wood is a riparian one, at most this share conifers:
+/// cottonwoods, aspens, willows and alders line the banks even where conifers cover the slopes
+/// above. Estimates. A tile knows only the water in its buffer, a few tens of metres past its
+/// edge, so near a seam water further off on the next tile doesn't count.
+const RIPARIAN_M: f64 = 100.0;
+const RIPARIAN_CONIFER: f64 = 0.55;
 
 /// One tree as the shader reads it, an instance: its foot relative to the tile's centre.
 #[repr(C)]
@@ -64,6 +70,8 @@ pub struct TreeStats {
     pub cleared: usize,
     /// Trees left out where the ground under them isn't loaded yet.
     pub missing_surface: usize,
+    /// Of the trees, those within `RIPARIAN_M` of water's edge.
+    pub riparian: usize,
     /// Whether [`MAX_TILE_TREES`] cut the tile's trees short.
     pub limited: bool,
 }
@@ -130,13 +138,21 @@ struct Blockers {
     lines: Vec<Vec<(DVec2, DVec2, f64)>>,
     /// Areas: rings, with their bounds.
     areas: Vec<(DVec2, DVec2, Vec<Vec<DVec2>>)>,
+    /// Water's edges, within `RIPARIAN_M` of which a wood is riparian.
+    banks: Vec<Vec<(DVec2, DVec2, f64)>>,
 }
 
 impl Blockers {
     fn new(tile: &VectorTile, extent: f64, tile_m: f64) -> Self {
         let cell = 128.0;
         let cells = (extent / cell).ceil() as usize;
-        let mut blockers = Self { cell, cells, lines: vec![Vec::new(); cells * cells], areas: Vec::new() };
+        let mut blockers = Self {
+            cell,
+            cells,
+            lines: vec![Vec::new(); cells * cells],
+            areas: Vec::new(),
+            banks: vec![Vec::new(); cells * cells],
+        };
         let metres = |m: f64| m / tile_m * extent;
         for f in &tile.transportation {
             if f.attributes.brunnel.as_deref() == Some("tunnel") {
@@ -160,7 +176,16 @@ impl Blockers {
         }
         for f in &tile.water {
             let Geometry::Polygons(polygons) = &f.geometry else { continue };
-            blockers.add_areas(polygons, extent / f64::from(f.extent.max(1)), 0.0);
+            let scale = extent / f64::from(f.extent.max(1));
+            blockers.add_areas(polygons, scale, 0.0);
+            for polygon in polygons {
+                for ring in std::iter::once(&polygon.exterior).chain(&polygon.holes) {
+                    for (k, &a) in ring.iter().enumerate() {
+                        let b = ring[(k + 1) % ring.len()];
+                        blockers.bucket((point(a) * scale, point(b) * scale, metres(RIPARIAN_M)), true);
+                    }
+                }
+            }
         }
         blockers
     }
@@ -168,15 +193,20 @@ impl Blockers {
     fn add_lines(&mut self, lines: &[Vec<Point>], scale: f64, clear: f64) {
         for line in lines {
             for w in line.windows(2) {
-                let (a, b) = (point(w[0]) * scale, point(w[1]) * scale);
-                let lo = (a.min(b) - clear) / self.cell;
-                let hi = (a.max(b) + clear) / self.cell;
-                let top = self.cells as f64 - 1.0;
-                for j in lo.y.clamp(0.0, top) as usize..=hi.y.clamp(0.0, top) as usize {
-                    for i in lo.x.clamp(0.0, top) as usize..=hi.x.clamp(0.0, top) as usize {
-                        self.lines[j * self.cells + i].push((a, b, clear));
-                    }
-                }
+                self.bucket((point(w[0]) * scale, point(w[1]) * scale, clear), false);
+            }
+        }
+    }
+
+    /// Puts the segment `a`-`b` into every cell within `reach` of it, of the banks or the lines.
+    fn bucket(&mut self, (a, b, reach): (DVec2, DVec2, f64), bank: bool) {
+        let lo = (a.min(b) - reach) / self.cell;
+        let hi = (a.max(b) + reach) / self.cell;
+        let top = self.cells as f64 - 1.0;
+        let cells = if bank { &mut self.banks } else { &mut self.lines };
+        for j in lo.y.clamp(0.0, top) as usize..=hi.y.clamp(0.0, top) as usize {
+            for i in lo.x.clamp(0.0, top) as usize..=hi.x.clamp(0.0, top) as usize {
+                cells[j * self.cells + i].push((a, b, reach));
             }
         }
     }
@@ -204,16 +234,28 @@ impl Blockers {
         }
     }
 
-    fn blocks(&self, p: DVec2) -> bool {
+    /// The cell of the tile `p` lies in, for `lines` and `banks`.
+    fn cell(&self, p: DVec2) -> usize {
         let top = self.cells - 1;
         let (i, j) = (((p.x / self.cell) as usize).min(top), ((p.y / self.cell) as usize).min(top));
-        if self.lines[j * self.cells + i]
+        j * self.cells + i
+    }
+
+    fn blocks(&self, p: DVec2) -> bool {
+        if self.lines[self.cell(p)]
             .iter()
             .any(|&(a, b, clear)| segment_distance_squared(p, a, b) < clear * clear)
         {
             return true;
         }
         self.areas.iter().any(|(lo, hi, rings)| p.cmpge(*lo).all() && p.cmple(*hi).all() && inside(p, rings))
+    }
+
+    /// Whether `p` lies within `RIPARIAN_M` of water's edge.
+    fn riparian(&self, p: DVec2) -> bool {
+        self.banks[self.cell(p)]
+            .iter()
+            .any(|&(a, b, reach)| segment_distance_squared(p, a, b) < reach * reach)
     }
 }
 
@@ -253,7 +295,7 @@ pub fn place_trees(
     let blockers = Blockers::new(tile, EXTENT, tile_m);
     let (mut conifers, mut broadleaves) = (Vec::new(), Vec::new());
     let mut seen = BTreeSet::new();
-    for wood in woods {
+    'woods: for wood in woods {
         let Geometry::Polygons(polygons) = &wood.geometry else { continue };
         let scale = EXTENT / f64::from(wood.extent);
         for polygon in polygons {
@@ -289,7 +331,7 @@ pub fn place_trees(
                     }
                     if conifers.len() + broadleaves.len() >= MAX_TILE_TREES {
                         stats.limited = true;
-                        break;
+                        break 'woods;
                     }
                     let rounded = Point { x: p.x.round() as i32, y: p.y.round() as i32 };
                     dependency_keys(key, rounded, EXTENT as u32, targets);
@@ -300,8 +342,12 @@ pub fn place_trees(
                         continue;
                     }
                     let msl = sample.height_msl;
-                    let share = CONIFER_FLOOR
+                    let mut share = CONIFER_FLOOR
                         + (1.0 - CONIFER_FLOOR) * smoothstep(CONIFER_HEIGHTS_M.0, CONIFER_HEIGHTS_M.1, msl);
+                    if blockers.riparian(p) {
+                        share = share.min(RIPARIAN_CONIFER);
+                        stats.riparian += 1;
+                    }
                     let conifer = hash(&[cell[0], cell[1], 3]) < share;
                     let size = hash(&[cell[0], cell[1], 4]);
                     let stature = 1.0 - 0.5 * smoothstep(TIMBERLINE_M.0, TIMBERLINE_M.1, msl);

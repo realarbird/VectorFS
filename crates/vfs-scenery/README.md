@@ -133,11 +133,15 @@ It stands on the sampled ground, waits for it as a lamp does (`TreeStats::missin
 and the tile's surface stamp covers its ground.
 - **Kind:** a tree is a conifer or a broadleaf. The share of conifers is 0.3 at sea level, rising
   smoothly to all of them from 1 500 m. The woods by the sea in New England are mostly broadleaf,
-  KJAC's valley mostly lodgepole pine, spruce and fir.
+  KJAC's valley mostly lodgepole pine, spruce and fir. Within 100 m of water's edge a wood is a
+  riparian one, at most 0.55 conifers, as cottonwoods, aspens and willows line the Snake River's
+  banks (`TreeStats::riparian`). A tile knows only the water in its buffer, so near a seam water
+  further off on the next tile doesn't count.
 - **Size:** conifers stand 14 to 26 m, their crowns a fifth as wide as they are tall;
   broadleaves stand 10 to 20 m, a third as wide. Both stand lower toward the tree line, down to
   half their height between 2 700 and 3 300 m. Each has its own shade of green and its own turn.
-- **Budget:** a tile keeps at most 32 768 trees, conifers first. A tree is 32 bytes in the tile's
+- **Budget:** a tile keeps at most 32 768 trees, conifers first; past that its remaining woods
+  are left bare. A tree is 32 bytes in the tile's
   GPU budget.
 
 The numbers are estimates.
