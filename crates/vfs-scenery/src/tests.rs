@@ -2030,7 +2030,7 @@ fn draw_a_street_of_houses() {
         for i in 0..10 {
             let id = (row * 10 + i) as u64;
             let (w, d) = (23 + (id % 3) as i32 * 2, 30 + (id % 4) as i32 * 2);
-            let (w, d) = if id % 3 == 0 { (d, w) } else { (w, d) };
+            let (w, d) = if id.is_multiple_of(3) { (d, w) } else { (w, d) };
             let x = 1800 + i * 68;
             let y = 1900 + row * 70 + if row >= 2 { 40 } else { 0 };
             t.buildings.push(VectorFeature {
