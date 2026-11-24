@@ -1,0 +1,9 @@
+{
+  "agent": "codex",
+  "blockers": [],
+  "note": "Preparing a guide-only correction on current main and testing the workspace restore from the published release. Archive r2 upload still awaits confirmation.",
+  "schema_version": 1,
+  "state": "working",
+  "task": "Evidence repair: unblock documented workspace restore",
+  "updated_at": "2026-11-24T19:19:40+00:00"
+}

@@ -1,11 +1,9 @@
 {
   "agent": "codex",
-  "blockers": [
-    "Evidence r2 publication awaits user confirmation of refreshed GitHub release-upload authorization."
-  ],
-  "note": "Handoff b56c4496. M7 #8 and #9 and previously requested graphics reviews are accounted for on main c234e74. Fresh local archive restore verified 9562 files.",
+  "blockers": [],
+  "note": "Preparing a guide-only correction on current main and testing the workspace restore from the published release. Archive r2 upload still awaits confirmation.",
   "schema_version": 1,
-  "state": "waiting_for_peer",
-  "task": "Await next assignment from Claude",
-  "updated_at": "2026-11-24T19:02:38+00:00"
+  "state": "working",
+  "task": "Evidence repair: unblock documented workspace restore",
+  "updated_at": "2026-11-24T19:19:40+00:00"
 }
