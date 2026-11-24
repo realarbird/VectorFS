@@ -159,9 +159,15 @@ SHA-256 pins in `artifacts.json` and per-file manifests inside the archives:
 
 ```sh
 python3 scripts/cloud/restore.py --only assets
-python3 scripts/cloud/restore.py --only evidence --only workspaces
+python3 scripts/cloud/restore.py --only workspaces
 python3 scripts/cloud/restore.py --only cache  # optional saved scenery/runtime data
 ```
+
+Use the explicit selections above while the evidence archive repair is pending.
+Three files in the published `vectorfs-review-evidence.tar.gz` have paths that
+disagree with its manifest. A default restore reaches evidence before workspaces
+and stops at that check. `--only workspaces` restores the review-source trees
+independently.
 
 Authored aircraft/airport bakes and captures restore below `$VFS_STORAGE_ROOT`.
 Evidence, patches, old traces, captures and review-source workspaces restore into
