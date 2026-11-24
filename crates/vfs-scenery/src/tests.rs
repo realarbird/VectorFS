@@ -135,6 +135,130 @@ fn simple_extrusion_has_closed_walls_outward_normals_and_lowest_foundation() {
         }
     }
 }
+/// The sea's shore takes a strip of surf 25 m out into the water along it, over the water, its
+/// distance out rising from 0 at the shore to 1; the edges the tile's clipping cut get none, and
+/// neither does a lake.
+#[test]
+fn surf_lines_the_seas_shore_but_not_its_cut_edges_or_a_lake() {
+    let s = surface(-5.0);
+    // The sea east of a shore along x = 2000, cut by the buffer's edges on its other sides.
+    let sea = |class: &str| {
+        let mut t = decode_tile(key(), "test", &[]).unwrap();
+        t.water.push(VectorFeature {
+            id: None,
+            ordinal: 0,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon {
+                exterior: ring(&[(2000, -64), (4160, -64), (4160, 4160), (2000, 4160)]),
+                holes: Vec::new(),
+            }]),
+            attributes: Water { class: Some(class.into()), intermittent: None, brunnel: None },
+        });
+        build_buildings(&t, &s).unwrap()
+    };
+    let m = sea("ocean");
+    assert_eq!(m.stats.surf, 1, "{:?}", m.stats);
+    let width = on_tile(key(), 2000.0, 2048.0).distance(on_tile(key(), 2001.0, 2048.0));
+    let surf: Vec<&BuildingVertex> = m.vertices.iter().filter(|v| v.material() == SURF).collect();
+    assert!(surf.len() >= 6, "{} surf vertices", surf.len());
+    for v in surf {
+        let p = world_position(&m, v);
+        let at = xy(&m, p);
+        let out = (at.x - 2000.0) * width;
+        assert!((-0.1..25.1).contains(&out), "surf {out:.1} m out from the shore");
+        assert!((f64::from(v.windows()) - out / 25.0).abs() < 0.01, "{} at {out:.1} m", v.windows());
+        let ll = from_ecef(p.to_array());
+        let msl = ll.altitude - s.geoid(ll.lat, ll.lon);
+        assert!((msl - 1.8).abs() < 0.01, "surf {msl:.2} m up, over the sea's 1.75");
+    }
+    let lake = sea("lake");
+    assert_eq!(lake.stats.surf, 0);
+    assert!(lake.vertices.iter().all(|v| v.material() != SURF));
+}
+
+/// From 60 m over a beach on a calm day, the sea's edge is white with surf, where the same shore on
+/// a lake is not, and the water past the surf is as dark as the lake's.
+#[test]
+fn surf_whitens_the_seas_edge() {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (240, 180);
+    let frames = |class: &str| -> Option<Vec<Vec<u8>>> {
+        let mut capture = Capture::for_test(SIZE.0, SIZE.1)?;
+        // Ground at the sea's 1.5 m, so a lake there stands where the sea does.
+        let s = surface(1.5);
+        let mut t = decode_tile(key(), "test", &[]).unwrap();
+        t.water.push(VectorFeature {
+            id: None,
+            ordinal: 0,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon {
+                exterior: ring(&[(2000, -64), (4160, -64), (4160, 4160), (2000, 4160)]),
+                holes: Vec::new(),
+            }]),
+            attributes: Water { class: Some(class.into()), intermittent: None, brunnel: None },
+        });
+        let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+        capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+        link.want([Arc::new(t)]).unwrap();
+        // 80 m inland, looking east out to sea and 35 degrees down: the shore across the frame.
+        let (lat, lon) = geo(key(), DVec2::new(1818.0, 2048.0), 4096);
+        let [n, e, d] = ned_basis(lat, lon).map(DVec3::from);
+        let up = -d;
+        let forward = (e * 35_f64.to_radians().cos() - up * 35_f64.to_radians().sin()).normalize();
+        let inputs = FrameInputs {
+            eye_ecef: DVec3::from(to_ecef(lat, lon, 60.0)),
+            forward: forward.as_vec3(),
+            up: (up - forward * forward.dot(up)).normalize().as_vec3(),
+            fov_y: 50_f32.to_radians(),
+            sun: (up * 0.7 - e * 0.5 + n * 0.5).normalize().as_vec3(),
+            exposure: Exposure::Manual(12.0),
+            dt: 1.0 / 60.0,
+        };
+        let start = Instant::now();
+        while link.status().gpu_tiles != 1 {
+            capture.frame(&inputs).unwrap();
+            assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+        }
+        let shots = (0..12).map(|_| capture.frame(&inputs).unwrap()).collect();
+        link.shutdown();
+        Some(shots)
+    };
+    let Some(sea) = frames("ocean") else { return };
+    let lake = frames("lake").unwrap();
+    if let Ok(dir) = std::env::var("VFS_SCENERY_SHOTS") {
+        for (name, shots) in [("surf.png", &sea), ("no-surf.png", &lake)] {
+            let file = std::fs::File::create(std::path::Path::new(&dir).join(name)).unwrap();
+            let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), SIZE.0, SIZE.1);
+            encoder.set_color(png::ColorType::Rgba);
+            encoder.write_header().and_then(|mut w| w.write_image_data(&shots[11])).unwrap();
+        }
+    }
+    // By row, over the frames, the share of pixels the surf makes 20 levels brighter, and the
+    // most it changes any.
+    let luma = |p: &[u8]| (u32::from(p[0]) + u32::from(p[1]) + u32::from(p[2])) as f64 / 3.0;
+    let width = SIZE.0 as usize * 4;
+    let rows: Vec<(f64, f64)> = (0..SIZE.1 as usize)
+        .map(|y| {
+            let pairs = sea.iter().zip(&lake).flat_map(|(a, b)| {
+                a[y * width..(y + 1) * width].chunks(4).zip(b[y * width..(y + 1) * width].chunks(4))
+            });
+            let (mut whiter, mut most, mut n) = (0.0, 0.0f64, 0.0);
+            for (a, b) in pairs {
+                let d = luma(a) - luma(b);
+                whiter += f64::from(u8::from(d > 20.0));
+                most = most.max(d.abs());
+                n += 1.0;
+            }
+            (whiter / n, most)
+        })
+        .collect();
+    let lit: f64 = rows.iter().map(|r| r.0).sum::<f64>() / rows.len() as f64;
+    eprintln!("surf whitens {:.1}% of the frame", lit * 100.0);
+    assert!(lit > 0.01, "no surf: {lit:.4}");
+    // The sea past the surf, and the sky, are as the lake's.
+    assert!(rows[..SIZE.1 as usize / 2].iter().all(|r| r.1 <= 2.0), "the open sea changes");
+}
+
 /// A house, 10 by 14 m and 7 m to its ridge, takes a pitched roof: closed but for its base, its
 /// ridge 7 m up along its long sides and its eaves the roof's rise below, its slopes facing up and
 /// out. Some houses are gabled, some hipped. A building too big, too odd in shape, on a raised base
@@ -462,7 +586,9 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
     assert_eq!(m.water_first / 3, 3304);
     assert_eq!(m.stats.water, 2);
     assert_eq!(m.stats.pitched, 97);
-    assert_eq!(m.triangles(), 3510);
+    // The sea's 172 shore edges take surf: 347 triangles after the water's.
+    assert_eq!(m.stats.surf, 172);
+    assert_eq!(m.triangles(), 3857);
     assert!(m.gpu_bytes() < m.element_count() * 20);
     assert_eq!(
         m.parts.iter().fold((0, 0, 0), |(w, r, f), p| (
@@ -758,9 +884,10 @@ fn with_water(mut tile: VectorTile, class: &str) -> VectorTile {
     tile
 }
 
-/// Heights above mean sea level of the water vertices.
+/// Heights above mean sea level of the water vertices, not the surf's.
 fn water_msl(mesh: &BuildingMesh, s: &SurfaceSnapshot) -> Vec<f64> {
     (mesh.water_first..mesh.element_count())
+        .filter(|i| mesh.vertices[mesh.indices.at(*i)].material() == WATER)
         .map(|i| {
             let ll = from_ecef(world_position(mesh, &mesh.vertices[mesh.indices.at(i)]).to_array());
             ll.altitude - s.geoid(ll.lat, ll.lon)
@@ -779,10 +906,10 @@ fn water_follows_the_buildings_flat_at_its_level() {
         m.water_first,
         m.element_count()
     );
-    // One run at the end: only water from water_first on, and only there.
+    // One run at the end: only water (and the sea's surf) from water_first on, and only there.
     for i in 0..m.element_count() {
         let v = m.vertices[m.indices.at(i)];
-        assert_eq!(v.material() == WATER, i >= m.water_first, "element {i}");
+        assert_eq!(v.material() == WATER || v.material() == SURF, i >= m.water_first, "element {i}");
         if v.material() == WATER {
             assert!(v.normal()[2].abs() > 0.0 || v.normal() != [0.0; 3]);
         }

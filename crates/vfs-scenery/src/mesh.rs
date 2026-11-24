@@ -16,6 +16,11 @@ use vfs_world::{
 /// What a vertex's surface is, in the fourth component of its normal.
 pub const BUILDING: i8 = 0;
 pub const WATER: i8 = 127;
+/// Surf: a strip of the sea along its shore, drawn with the water (the shader's `surf`).
+pub const SURF: i8 = 126;
+/// How far out from the shore the surf reaches, metres, and how far over the sea it lies. Estimates.
+const SURF_WIDTH_M: f64 = 25.0;
+const SURF_LIFT_M: f64 = 0.05;
 /// Deep water's colour, linear: dark, as water absorbs most of the light that enters it. What it
 /// shows is mostly what it reflects.
 const WATER_ALBEDO: [f32; 3] = [0.02, 0.035, 0.045];
@@ -216,6 +221,8 @@ pub struct MeshStats {
     pub missing_surface: usize,
     /// Water polygons drawn.
     pub water: usize,
+    /// Shore edges of the sea given surf.
+    pub surf: usize,
     /// Building polygons given a pitched roof.
     pub pitched: usize,
 }
@@ -583,6 +590,9 @@ fn albedo(b: &Building, seed: u64) -> [f32; 3] {
 struct ClipVertex {
     xy: DVec2,
     world: DVec3,
+    /// The albedo's fourth channel at this vertex, where it isn't the triangle's (surf's distance
+    /// from the shore).
+    shade: Option<f32>,
 }
 fn emit(
     mesh: &mut BuildingMesh,
@@ -605,7 +615,11 @@ fn emit(
             }
             if ia != ib {
                 let t = (edge - a.xy[axis]) / (b.xy[axis] - a.xy[axis]);
-                output.push(ClipVertex { xy: a.xy.lerp(b.xy, t), world: a.world.lerp(b.world, t) });
+                output.push(ClipVertex {
+                    xy: a.xy.lerp(b.xy, t),
+                    world: a.world.lerp(b.world, t),
+                    shade: a.shade.zip(b.shade).map(|(x, y)| x + (y - x) * t as f32),
+                });
             }
         }
         polygon = output;
@@ -647,12 +661,71 @@ fn emit(
                     (normal.z * 127.0).round().clamp(-127.0, 127.0) as i8,
                     material,
                 ],
-                albedo: colour.map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8),
+                albedo: [colour[0], colour[1], colour[2], v.shade.unwrap_or(colour[3])]
+                    .map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8),
             });
         }
         count += 1;
     }
     Ok(count)
+}
+/// A water polygon's points, by their tile coordinates: where they are (latitude and longitude),
+/// the geoid's height there over the ellipsoid, and the water's own level there.
+type WaterSamples = BTreeMap<(i32, i32), ((f64, f64), f64, f64)>;
+
+/// The surf along the shore of the sea `polygon` (its points' samples in `samples`, its surface
+/// `level` metres above mean sea level): along each edge of its rings, a strip `SURF_WIDTH_M` into
+/// the water, `SURF_LIFT_M` over it, its fourth albedo channel the distance out as a share of the
+/// width. Edges the tile's clipping made, along or past its sides, are not shores and get none.
+/// The water lies on the side of each edge its exterior's winding says, for holes too, which wind
+/// the other way.
+fn surf(
+    mesh: &mut BuildingMesh,
+    key: TileKey,
+    polygon: &Polygon,
+    extent: u32,
+    samples: &WaterSamples,
+    level: f64,
+) -> Result<()> {
+    let e = f64::from(extent);
+    let (lat, _) = geo(key, DVec2::splat(e / 2.0), extent);
+    let unit_m = 40_075_016.686 * lat.cos() / (f64::from(1_u32 << key.z) * e);
+    let width = SURF_WIDTH_M / unit_m;
+    let fill = (area(&polygon.exterior) as f64).signum();
+    let up = {
+        let (lat, lon) = geo(key, DVec2::splat(e / 2.0), extent);
+        DVec3::new(lat.cos() * lon.cos(), lat.cos() * lon.sin(), lat.sin())
+    };
+    let cut = |u: i32, v: i32| u == v && (u <= 0 || f64::from(u) >= e);
+    let at = |xy: DVec2, geoid: f64, distance: f32| {
+        let (lat, lon) = geo(key, xy, extent);
+        ClipVertex {
+            xy,
+            world: ecef(lat, lon, level + WATER_LIFT_M + SURF_LIFT_M + geoid),
+            shade: Some(distance),
+        }
+    };
+    let [r, g, b] = WATER_ALBEDO;
+    for ring in std::iter::once(&polygon.exterior).chain(&polygon.holes) {
+        for (k, &p) in ring.iter().enumerate() {
+            let q = ring[(k + 1) % ring.len()];
+            if cut(p.x, q.x) || cut(p.y, q.y) {
+                continue;
+            }
+            let (a, b2) = (DVec2::new(p.x.into(), p.y.into()), DVec2::new(q.x.into(), q.y.into()));
+            let along = b2 - a;
+            if along.length_squared() == 0.0 {
+                continue;
+            }
+            let inward = DVec2::new(-along.y, along.x).normalize() * width * fill;
+            let (gp, gq) = (samples[&(p.x, p.y)].1, samples[&(q.x, q.y)].1);
+            let quad = [at(a, gp, 0.0), at(b2, gq, 0.0), at(b2 + inward, gq, 1.0), at(a + inward, gp, 1.0)];
+            let drawn = emit(mesh, [quad[0], quad[1], quad[2]], up, [r, g, b, 0.0], extent, SURF)?
+                + emit(mesh, [quad[0], quad[2], quad[3]], up, [r, g, b, 0.0], extent, SURF)?;
+            mesh.stats.surf += usize::from(drawn > 0);
+        }
+    }
+    Ok(())
 }
 /// Synchronous CPU routine for the dedicated scenery worker (or deterministic offline tests).
 /// No GPU work, network, or terrain publication occurs here. Invalid polygons are counted/skipped.
@@ -859,6 +932,7 @@ pub fn build_buildings_with_exclusions(
                     ClipVertex {
                         xy: DVec2::new(p.x.into(), p.y.into()),
                         world: ecef(ll.0, ll.1, foundation + h + geoid),
+                        shade: None,
                     }
                 };
                 let mut roof = 0;
@@ -870,7 +944,11 @@ pub fn build_buildings_with_exclusions(
                         let (_, geoid) = samples[&(pitched.corners[0].x, pitched.corners[0].y)];
                         let [r0, r1] = pitched.ends.map(|xy| {
                             let (lat, lon) = geo(tile.key, xy, feature.extent);
-                            ClipVertex { xy, world: ecef(lat, lon, foundation + pitched.ridge + geoid) }
+                            ClipVertex {
+                                xy,
+                                world: ecef(lat, lon, foundation + pitched.ridge + geoid),
+                                shade: None,
+                            }
                         });
                         let inside = [c0, c1, c2, c3].iter().map(|v| v.world).sum::<DVec3>() / 4.0;
                         let [r, g, b] = pitched.colour;
@@ -1052,6 +1130,7 @@ pub fn build_buildings_with_exclusions(
                     ClipVertex {
                         xy: DVec2::new(p.x.into(), p.y.into()),
                         world: ecef(ll.0, ll.1, height + WATER_LIFT_M + geoid),
+                        shade: None,
                     }
                 };
                 let emitted = (|| -> Result<()> {
@@ -1059,6 +1138,9 @@ pub fn build_buildings_with_exclusions(
                         let p = t.map(|i| points[i]);
                         let [r, g, b] = WATER_ALBEDO;
                         emit(&mut mesh, p.map(vertex), normal, [r, g, b, fetch], feature.extent, WATER)?;
+                    }
+                    if sea {
+                        surf(&mut mesh, tile.key, polygon, feature.extent, &samples, level)?;
                     }
                     Ok(())
                 })();

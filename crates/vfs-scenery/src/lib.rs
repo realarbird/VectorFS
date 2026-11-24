@@ -12,8 +12,8 @@ pub use exclusion::{ExclusionPolygon, MAX_EXCLUSIONS};
 pub use indices::BuildingIndices;
 pub use lamps::{LampStats, MAX_TILE_LAMPS, StreetLamp, place_lamps};
 pub use mesh::{
-    BUILDING, BuildingMesh, BuildingPart, BuildingVertex, MeshStats, SurfaceStamp, WATER, build_buildings,
-    build_buildings_with_exclusions,
+    BUILDING, BuildingMesh, BuildingPart, BuildingVertex, MeshStats, SURF, SurfaceStamp, WATER,
+    build_buildings, build_buildings_with_exclusions,
 };
 pub use pass::Buildings;
 pub use trees::{MAX_TILE_TREES, Tree, TreeShapes, TreeStats, TreeVertex, place_trees, tree_shapes};
