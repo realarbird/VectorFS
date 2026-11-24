@@ -65,7 +65,6 @@ struct LightInstance {
     strip_start: [f32; 3],
     strip_half: f32,
     strip_end: [f32; 3],
-    _pad: f32,
 }
 
 /// The colour `light` shows an eye at `eye` this frame, with flasher `lit` flashing: a PAPI unit
@@ -425,7 +424,6 @@ impl GeometryPass for AirportPass {
                 strip_start: strip.map_or([0.0; 3], |s| (s.start - mesh.anchor).as_vec3().to_array()),
                 strip_half: strip.map_or(-1.0, |s| s.half_width as f32),
                 strip_end: strip.map_or([0.0; 3], |s| (s.end - mesh.anchor).as_vec3().to_array()),
-                _pad: 0.0,
             });
         }
         gpu.queue.write_buffer(&mesh.instances, 0, bytemuck::cast_slice(&self.scratch));
