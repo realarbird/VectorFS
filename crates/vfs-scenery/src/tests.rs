@@ -1647,7 +1647,7 @@ fn wood(tile: &mut VectorTile, (x0, y0): (i32, i32), (x1, y1): (i32, i32)) {
 /// The trees of `tile` on `s`, and their feet in ECEF.
 fn trees_of(tile: &VectorTile, s: &SurfaceSnapshot) -> (Vec<Tree>, TreeStats, Vec<DVec3>) {
     let centre = crate::mesh::tile_centre(tile.key);
-    let (trees, stats) = place_trees(tile, s, centre, &mut std::collections::BTreeSet::new());
+    let (trees, stats) = place_trees(tile, s, centre, &[], &mut std::collections::BTreeSet::new());
     let feet = trees.iter().map(|t| centre + DVec3::from_array(t.foot.map(f64::from))).collect();
     (trees, stats, feet)
 }
@@ -1703,6 +1703,36 @@ fn conifers_take_over_with_height() {
     assert!((share - 0.3).abs() < 0.05, "{share:.2} conifers at sea level");
     assert_eq!(high.conifers, high.trees);
     assert!(high_trees.iter().all(|t| t.conifer == 1.0 && t.height >= 14.0));
+}
+
+/// An airport kit's structure standing in a wood keeps its trees out: none stand inside its mask,
+/// the rest of the wood is as full, and a mask elsewhere changes nothing.
+#[test]
+fn no_tree_stands_inside_an_exclusion_mask() {
+    let s = surface(100.0);
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    wood(&mut t, (1000, 1000), (2000, 2000));
+    let centre = crate::mesh::tile_centre(t.key);
+    let place = |masks: &[ExclusionPolygon]| {
+        let (trees, stats) = place_trees(&t, &s, centre, masks, &mut std::collections::BTreeSet::new());
+        (trees.iter().map(|t| centre + DVec3::from_array(t.foot.map(f64::from))).collect::<Vec<_>>(), stats)
+    };
+    let mask = |(x0, y0): (f64, f64), (x1, y1): (f64, f64)| {
+        let p = |x: f64, y: f64| geo(key(), DVec2::new(x, y), 4096);
+        ExclusionPolygon::new(vec![p(x0, y0), p(x0, y1), p(x1, y1), p(x1, y0)]).unwrap()
+    };
+    let (all, _) = place(&[]);
+    let hangar = mask((1200.0, 1200.0), (1500.0, 1400.0));
+    let (kept, stats) = place(std::slice::from_ref(&hangar));
+    let inside = |p: &DVec3| {
+        let ll = from_ecef(p.to_array());
+        hangar.contains(ll.lat, ll.lon)
+    };
+    let under = all.iter().filter(|p| inside(p)).count();
+    assert!(under > 50, "{under} trees under the hangar's mask without it");
+    assert!(!kept.iter().any(inside), "a tree inside the mask");
+    assert_eq!(kept.len() + under, all.len(), "{stats:?}");
+    assert_eq!(place(&[mask((3000.0, 3000.0), (3100.0, 3100.0))]).0, all);
 }
 
 /// In the mountains, where a wood is all conifers, along a river's bank it is about half

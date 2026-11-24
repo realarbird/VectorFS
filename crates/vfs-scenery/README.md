@@ -128,7 +128,8 @@ polygons of class wood (subclass wood or forest). A tree stands at each point of
 the point falls inside a wood and inside the tile, so the tiles either side of a seam agree on
 them and none is placed twice. It stays clear of roads (half their class's width plus 2 m), of
 aeroways (60 m from a runway's or taxiway's line, and out of their areas), of buildings (4 m
-round their bounds) and of water.
+round their bounds), of water, and of a loaded airport kit's structures (their exclusion masks,
+which replace OSM's buildings there).
 It stands on the sampled ground, waits for it as a lamp does (`TreeStats::missing_surface`),
 and the tile's surface stamp covers its ground.
 - **Kind:** a tree is a conifer or a broadleaf. The share of conifers is 0.3 at sea level, rising

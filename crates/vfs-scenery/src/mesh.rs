@@ -915,7 +915,7 @@ pub fn build_buildings_with_exclusions(
     }
     mesh.indices = crate::indices::compact(&mut mesh.vertices);
     (mesh.lamps, mesh.lamp_stats) = place_lamps(tile, surface, centre, &mut targets);
-    (mesh.trees, mesh.tree_stats) = place_trees(tile, surface, centre, &mut targets);
+    (mesh.trees, mesh.tree_stats) = place_trees(tile, surface, centre, exclusions, &mut targets);
     if !mesh.vertices.is_empty() || !mesh.lamps.is_empty() || !mesh.trees.is_empty() {
         let mut low = DVec3::splat(f64::INFINITY);
         let mut high = DVec3::splat(f64::NEG_INFINITY);

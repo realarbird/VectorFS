@@ -7,6 +7,7 @@
 //! share of conifers grows with height above sea level: the woods by the sea in New England are
 //! mostly broadleaf, the Rockies' mostly pine, spruce and fir.
 
+use crate::ExclusionPolygon;
 use crate::mesh::{dependency_keys, ecef, geo};
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec2, DVec3};
@@ -264,12 +265,14 @@ fn point(p: Point) -> DVec2 {
 }
 
 /// The trees of `tile`'s woods, their feet relative to `centre`, standing on `surface`, conifers
-/// first. Every elevation tile they stand on goes into `targets`, so the tile is placed again
-/// when the ground under it changes.
+/// first, none inside the `exclusions` (an airport kit's structures, which replace OSM's). Every
+/// elevation tile they stand on goes into `targets`, so the tile is placed again when the ground
+/// under it changes.
 pub fn place_trees(
     tile: &VectorTile,
     surface: &SurfaceSnapshot,
     centre: DVec3,
+    exclusions: &[ExclusionPolygon],
     targets: &mut BTreeSet<TileKey>,
 ) -> (Vec<Tree>, TreeStats) {
     let key = tile.key;
@@ -293,6 +296,16 @@ pub fn place_trees(
     let grid = SPACING_M / band_m;
     let origin = DVec2::new(f64::from(key.x), f64::from(key.y));
     let blockers = Blockers::new(tile, EXTENT, tile_m);
+    // The masks that can reach the tile: trees stand only within it. The last column's east edge
+    // wraps to -180 degrees; there, any longitude.
+    let (north_west, south_east) = (geo(key, DVec2::ZERO, 1), geo(key, DVec2::ONE, 1));
+    let (west, east) = if south_east.1 > north_west.1 {
+        (north_west.1, south_east.1)
+    } else {
+        (-std::f64::consts::PI, std::f64::consts::PI)
+    };
+    let masks: Vec<&ExclusionPolygon> =
+        exclusions.iter().filter(|m| m.may_overlap_bounds(south_east.0, north_west.0, west, east)).collect();
     let (mut conifers, mut broadleaves) = (Vec::new(), Vec::new());
     let mut seen = BTreeSet::new();
     'woods: for wood in woods {
@@ -333,9 +346,13 @@ pub fn place_trees(
                         stats.limited = true;
                         break 'woods;
                     }
+                    let (lat, lon) = geo(key, p, EXTENT as u32);
+                    if masks.iter().any(|m| m.contains(lat, lon)) {
+                        stats.cleared += 1;
+                        continue;
+                    }
                     let rounded = Point { x: p.x.round() as i32, y: p.y.round() as i32 };
                     dependency_keys(key, rounded, EXTENT as u32, targets);
-                    let (lat, lon) = geo(key, p, EXTENT as u32);
                     let sample = surface.sample(lat, lon);
                     if sample.quality == TerrainQuality::Stale {
                         stats.missing_surface += 1;
