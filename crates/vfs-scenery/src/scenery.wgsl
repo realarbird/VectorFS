@@ -263,7 +263,7 @@ fn windows(plane: vec2f, height: f32, normal: vec3f, dx: vec2f, dy: vec2f, dhx: 
     // Water reflects as a dielectric does (the resolve's specular); buildings don't ask for it.
     out.emissive = vec4f(0.0, 0.0, 0.0, in.water * (1.0 - foam));
     // Windows light up as the sun goes down, fully once it is 6 degrees under the horizon.
-    let dusk = smoothstep(0.0, -0.1, normalize(view.sun_local.xyz).z);
+    let dusk = 1.0 - smoothstep(-0.1, 0.0, normalize(view.sun_local.xyz).z);
     if (in.water < 0.5 && dusk > 0.0) {
         out.emissive = vec4f(windows(in.plane, in.height, normal, dx, dy, dhx, dhy) * in.windows * dusk, 0.0);
     }

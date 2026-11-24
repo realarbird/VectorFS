@@ -62,6 +62,6 @@ fn vs_star(@builtin(vertex_index) index: u32, star: StarIn) -> StarOut {
 
 @fragment
 fn fs_star(in: StarOut) -> @location(0) vec4f {
-    let core = smoothstep(1.0, 0.0, length(in.corner));
+    let core = 1.0 - smoothstep(0.0, 1.0, length(in.corner));
     return vec4f(in.colour * core * core * view.eye.y, 0.0);
 }

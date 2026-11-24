@@ -1409,6 +1409,29 @@ fn neighbouring_tiles_light_a_street_across_their_seam_evenly() {
     assert!(sides.windows(2).all(|w| w[0] != w[1]), "{sides:?}");
 }
 
+/// A bridge's lamps stand on its deck, between the ground at its two ends: the ground at a far end,
+/// two tiles off, is one the tile is placed again for when it loads, as the ground under a lamp is.
+#[test]
+fn a_bridges_lamps_depend_on_the_ground_at_its_ends() {
+    let s = surface(100.0);
+    let far = TileKey { x: key().x + 2, ..key() };
+    let changed = |at: TileKey| {
+        let mut changed = s.clone();
+        changed
+            .insert_tile(Arc::new(TerrainTile::from_heights(at, vec![0.0; TILE_SIZE * TILE_SIZE]).unwrap()))
+            .unwrap();
+        changed
+    };
+    for (brunnel, depends) in [(Some("bridge"), true), (None, false)] {
+        let mut t = decode_tile(key(), "test", &[]).unwrap();
+        road(&mut t, "primary", &[(1000, 2048), (2 * 4096 + 2048, 2048)], brunnel);
+        houses(&mut t, 1000, 4000, 2100);
+        let m = build_buildings(&t, &s).unwrap();
+        assert!(m.lamp_stats.lamps > 5, "{:?}", m.lamp_stats);
+        assert_eq!(m.stamp.outdated(&changed(far)), depends, "{brunnel:?}");
+    }
+}
+
 #[test]
 fn only_lit_road_classes_get_lamps_and_tunnels_stay_dark() {
     let s = surface(100.0);

@@ -265,8 +265,15 @@ pub fn place_lamps(
                     }
                     let sided = if fixture.staggered { if k % 2 == 0 { 1.0 } else { -1.0 } } else { side };
                     let at = on_road + normal * setback * sided;
-                    let rounded = Point { x: at.x.round() as i32, y: at.y.round() as i32 };
-                    dependency_keys(key, rounded, EXTENT as u32, targets);
+                    let rounded = |p: DVec2| Point { x: p.x.round() as i32, y: p.y.round() as i32 };
+                    dependency_keys(key, rounded(at), EXTENT as u32, targets);
+                    // A bridge lamp stands on the deck between the ground at its ends, so the
+                    // ground there is a dependency too, however far off the tile.
+                    if ends.is_some() {
+                        for end in [points[0], *points.last().unwrap()] {
+                            dependency_keys(key, rounded(end), EXTENT as u32, targets);
+                        }
+                    }
                     let (lat, lon) = geo(key, at, EXTENT as u32);
                     let sample = surface.sample(lat, lon);
                     let mut ground = sample.height_ellipsoid;

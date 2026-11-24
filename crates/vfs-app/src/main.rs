@@ -833,6 +833,12 @@ fn capture_airport(dir: &std::path::Path) -> Result<()> {
         }
         for (time, sun_elevation) in [("day", 35.0), ("night", -20.0)] {
             let mut inputs = look(eye(&world), sun_elevation).inputs();
+            // The kit's windows, floods and signs follow this shot's sun, not the settling's.
+            if let Some(kit) = &mut airport_kit {
+                let sun = inputs.sun.as_dvec3().to_array();
+                let seconds = started.elapsed().as_secs_f64();
+                kit.update(&airport, world.terrain().snapshot(), sun, 0.0, seconds, false);
+            }
             // Long frames, so the exposure adapts in a few of them.
             inputs.dt = 0.5;
             let mut pixels = capture.frame(&inputs)?;
