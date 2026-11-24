@@ -1,7 +1,7 @@
 # Terrain-anchored buildings
 
 `vfs-scenery` converts the immutable z14 `VectorTile` buildings from `vfs-world` into
-opaque flat-roofed buildings. It changes no DEM, runway contact, collision or physics data.
+opaque buildings, flat-roofed but for small houses, which take pitched roofs. It changes no DEM, runway contact, collision or physics data.
 The application supplies already decoded tiles; this crate has no network or cache client.
 
 ## Integration
@@ -62,6 +62,17 @@ Nonnegative finite `render_min_height` offsets the wall/floor bottom; a bottom a
 rejects the polygon. Missing/unusable roof height uses `clamp(3 + 0.18*sqrt(area_m2), 4, 24)`,
 raised to at least three metres above a nonzero minimum. `hide_3d=true` skips the feature.
 
+Pitched roofs (`pitched_roof` in mesh.rs). The tiles carry no roof shapes or building types,
+so a part with four corners each within 15 degrees of square, no holes, no raised base, at most
+400 m² and 15 m tall, and no more than four times as long as wide is taken for a house or a shed.
+It gets a gable roof, or a hip roof for 30% of them (hashed by feature), the ridge along the
+longer sides at the building's height, the pitch hashed between 22 and 40 degrees, and the walls
+to the eaves, the roof's rise below. The eaves stand at least 2.4 m up, flattening the pitch
+where the height is too low, and under 0.8 m of rise the roof stays flat. A hip's ends slope as
+its sides do; on a square it is a pyramid. Roofing is one of six greys, browns, red-brown, slate
+and green metal. `MeshStats::pitched` counts them: 97 of the 188 parts of the KBOS fixture tile.
+These are estimates, not data.
+
 Roofs and floors are triangulated around holes; courtyard walls face into the courtyard.
 Ground-level bottoms (`render_min_height=0`) omit floors because they are buried in the surface;
 only their base perimeter is open. Raised bottoms retain floor caps and form closed solids. Every triangle is clipped against the owning tile's
@@ -70,8 +81,8 @@ with that boundary at its minimum X/Y, avoiding duplicated buffered faces (the f
 row keeps its outer wall). No artificial
 wall is added along the tile boundary: neighbouring tiles continue a crossing building. Their
 independently sampled foundations/heights can still differ; cross-tile feature stitching is future
-work. Roof shapes, facade textures/windows, trim, night emission, vegetation, impostors and LODs
-are outside this pass.
+work. Roof shapes beyond the houses' (above), facade textures, trim, impostors and LODs are
+outside this pass.
 
 Vertices occupy 20 bytes: f32x3 position, snorm8x4 normal and linear unorm8x4 colour.
 The shader normalizes the decoded normal and uses constant roughness 0.9. Exact packed vertex

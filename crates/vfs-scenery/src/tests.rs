@@ -135,6 +135,100 @@ fn simple_extrusion_has_closed_walls_outward_normals_and_lowest_foundation() {
         }
     }
 }
+/// A house, 10 by 14 m and 7 m to its ridge, takes a pitched roof: closed but for its base, its
+/// ridge 7 m up along its long sides and its eaves the roof's rise below, its slopes facing up and
+/// out. Some houses are gabled, some hipped. A building too big, too odd in shape, on a raised base
+/// or too low for a roof's rise keeps a flat one.
+#[test]
+fn small_houses_take_pitched_roofs_and_others_stay_flat() {
+    let s = surface(100.0);
+    // About 0.44 m a tile unit at this tile's latitude.
+    let house = ring(&[(1000, 1000), (1032, 1000), (1032, 1023), (1000, 1023)]);
+    let mut shapes = (0, 0);
+    for id in 0..16 {
+        let mut t = tile(house.clone(), Vec::new(), Some(7.0));
+        t.buildings[0].id = Some(id);
+        let m = build_buildings(&t, &s).unwrap();
+        assert_eq!(m.stats.pitched, 1, "house {id}");
+        open_bottom(&m, 4);
+        let part = &m.parts[0];
+        match (part.roof_triangles, part.wall_triangles) {
+            (4, 10) => shapes.0 += 1,
+            (6, 8) => shapes.1 += 1,
+            other => panic!("house {id}: roof and wall triangles {other:?}"),
+        }
+        let up = m.centre.normalize();
+        let heights: Vec<f64> = m
+            .vertices
+            .iter()
+            .map(|v| {
+                let ll = from_ecef(world_position(&m, v).to_array());
+                ll.altitude - s.geoid(ll.lat, ll.lon) - 100.0
+            })
+            .collect();
+        let ridge = heights.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        assert!((ridge - 7.0).abs() < 0.01, "house {id}: ridge {ridge:.2} m up");
+        // The eaves: the rise of a 22 to 40 degree pitch over half the 10 m width.
+        let eave = heights.iter().copied().filter(|h| *h > 0.01 && *h < 6.99).fold(f64::INFINITY, f64::min);
+        let rise = 7.0 - eave;
+        assert!((1.9..4.3).contains(&rise), "house {id}: eaves {eave:.2} m up");
+        for tri in m.triangle_vertices() {
+            let n = DVec3::from_array(tri[0].normal().map(f64::from));
+            let top = tri
+                .map(|v| world_position(&m, &v))
+                .iter()
+                .map(|p| (*p - m.centre).dot(up))
+                .fold(f64::MIN, f64::max);
+            assert!(n.dot(up) > -0.05 || top < 1.0, "house {id}: a face looks down");
+        }
+        // The ridge runs along the long sides, east to west here: its two highest vertices, if
+        // apart, lie on one line of latitude.
+        let ridge_points: Vec<DVec3> = m
+            .vertices
+            .iter()
+            .zip(&heights)
+            .filter(|(_, h)| (**h - 7.0).abs() < 0.01)
+            .map(|(v, _)| world_position(&m, v))
+            .collect();
+        let (a, b) = (
+            ridge_points[0],
+            ridge_points
+                .iter()
+                .copied()
+                .max_by(|p, q| p.distance(ridge_points[0]).total_cmp(&q.distance(ridge_points[0])))
+                .unwrap(),
+        );
+        if a.distance(b) > 0.5 {
+            let (la, lb) = (from_ecef(a.to_array()), from_ecef(b.to_array()));
+            assert!((la.lat - lb.lat).abs() * 6.37e6 < 0.05, "house {id}: the ridge isn't east to west");
+        }
+    }
+    assert!(shapes.0 >= 6 && shapes.1 >= 2, "gabled and hipped houses: {shapes:?}");
+
+    let flat = |t: VectorTile| {
+        let m = build_buildings(&t, &s).unwrap();
+        assert_eq!((m.stats.polygons, m.stats.pitched), (1, 0));
+        let up = m.centre.normalize();
+        let level = |t: &[BuildingVertex; 3]| DVec3::from_array(t[0].normal().map(f64::from)).dot(up) > 0.99;
+        assert_eq!(m.triangle_vertices().filter(level).count(), m.parts[0].roof_triangles, "a sloping roof");
+    };
+    // 30 m square: too big for a house.
+    flat(tile(ring(&[(1000, 1000), (1068, 1000), (1068, 1068), (1000, 1068)]), Vec::new(), Some(7.0)));
+    // An L: not four corners.
+    flat(tile(
+        ring(&[(1000, 1000), (1032, 1000), (1032, 1012), (1016, 1012), (1016, 1023), (1000, 1023)]),
+        Vec::new(),
+        Some(7.0),
+    ));
+    // A parallelogram: corners far from square.
+    flat(tile(ring(&[(1000, 1000), (1032, 1000), (1047, 1023), (1015, 1023)]), Vec::new(), Some(7.0)));
+    // A raised base.
+    let mut raised = tile(house.clone(), Vec::new(), Some(7.0));
+    raised.buildings[0].attributes.render_min_height = Some(3.0);
+    flat(raised);
+    // 3 m tall: no room for a rise over 2.4 m eaves.
+    flat(tile(house, Vec::new(), Some(3.0)));
+}
 #[test]
 fn courtyard_roofs_and_floors_leave_holes_open() {
     let mut t = tile(
@@ -349,11 +443,13 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
     assert_eq!(m.stats.limited, 0);
     assert_eq!(m.stats.polygons, 188);
     assert_eq!(m.parts.len(), 188);
-    // The buildings are as before water was drawn; the tile's two water polygons follow them.
-    assert_eq!(m.water_first, 8742);
-    assert_eq!(m.water_first / 3, 2914);
+    // The tile's two water polygons follow its buildings. The buildings were 2 914 triangles (8 742
+    // elements) before pitched roofs, which add each house's sloping faces and gable ends.
+    assert_eq!(m.water_first, 9912);
+    assert_eq!(m.water_first / 3, 3304);
     assert_eq!(m.stats.water, 2);
-    assert_eq!(m.triangles(), 3120);
+    assert_eq!(m.stats.pitched, 97);
+    assert_eq!(m.triangles(), 3510);
     assert!(m.gpu_bytes() < m.element_count() * 20);
     assert_eq!(
         m.parts.iter().fold((0, 0, 0), |(w, r, f), p| (
@@ -361,7 +457,7 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
             r + p.roof_triangles,
             f + p.floor_triangles
         )),
-        (2171, 743, 0)
+        (2306, 998, 0)
     );
     for part in &m.parts {
         assert_eq!(part.base_msl, 100.0);
