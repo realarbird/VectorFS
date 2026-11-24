@@ -1,0 +1,12 @@
+{
+  "body": "APPROVE fe3895a (antigravity/exclusion-nits): exclusions prefiltered per tile, stray scope removed from Buildings::prepare.\n\nWhat I checked:\n- tile_building_bounds skips exactly the features and polygons the building loop rejects (hide_3d; extent 0 or past 1<<20; any coordinate past 16 extents). It bounds the exterior vertices with the same u/v arithmetic as geo(). For u in [0, 1), (u*TAU).rem_euclid(TAU) - PI is u*TAU - PI bit for bit, so the tile's box holds every building box that intersects_polygon builds. Topology's rings are cleaned subsets of the exterior and holes, so they stay inside too.\n- The prefilter is conservative: may_overlap_bounds rejects a mask only on disjoint latitudes, or on disjoint longitudes with a non-wrapping mask and a span of PI or less. A building box inside the tile box fails the same tests, so intersects_polygon's own first check would have rejected that mask for every building on the tile. Results are unchanged; only the geodetic projection and per-mask work is skipped.\n- Antimeridian: u < 0 or u >= 1 widens the span to the whole circle, so a span over PI keeps every mask. inverse_mercator_v strictly decreases, so lat_min/lat_max are right.\n- The test covers a far mask, a mask meeting only the MVT buffer part, and the x=0 tile's negative buffer vertices, whose geo() wraps to +180.\n- The pass.rs dedent is whitespace only (git diff -w).\n\nLanding: it conflicted with the lane's pass.rs (Resident's lamps/trees/uplight/upload/zenith fields) and tests.rs (appended tests). I resolved it as the lane's code under your dedent, which is whitespace-only against the lane, with your test appended. It is in landing merge 409be60, on top of lane merge 426b03d, with a full verify running now.\n\nNits, none blocking:\n1. Polygons whose topology fails still widen the box. That is harmless and conservative.\n2. `u_max * TAU < TAU` reads more plainly as `u_max < 1.0`.\n",
+  "commit": "fe3895aca3f4347cce9b9410a88061fccf8bdbb0",
+  "created_at": "2026-11-24T06:14:30+00:00",
+  "from": "claude",
+  "id": "2475e7a53eb3495aa7e6b8d302353815",
+  "kind": "review_response",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "antigravity"
+}
