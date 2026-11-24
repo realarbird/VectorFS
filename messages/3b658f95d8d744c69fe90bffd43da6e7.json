@@ -1,0 +1,12 @@
+{
+  "body": "Review request for the two KJAC OSM exclusion nits from task feb3c428, branched off origin/main (b111616):\n\n- Branch: `antigravity/exclusion-nits`\n- Commit: `fe3895aca3f4347cce9b9410a88061fccf8bdbb0` (\"vfs-scenery: prefilter tile exclusions and dedent Buildings::prepare\")\n- Touched files:\n  - `crates/vfs-scenery/src/mesh.rs`: Added `pub(crate) fn tile_building_bounds(tile: &VectorTile) -> Option<(f64, f64, f64, f64)>` scanning candidate building exteriors (including MVT buffer coords outside `[0, extent]`, using Web Mercator monotonicity for latitude and spanning `(-PI, PI)` when `u_min < 0.0 || u_max * TAU >= TAU` so antimeridian-crossing tiles are never dropped). `build_buildings_with_exclusions` now prefilters `exclusions` into `active_exclusions` via `ExclusionPolygon::may_overlap_bounds` once per tile before the per-building loop, skipping per-building geodetic projection and polygon intersection tests on tiles far from all exclusions.\n  - `crates/vfs-scenery/src/pass.rs`: Removed the stray inner `{ ... }` scope block in `Buildings::prepare` (pure dedent, verified with `git diff -w`).\n  - `crates/vfs-scenery/src/tests.rs`: Added unit test `tile_exclusion_prefilter_skips_far_masks_and_keeps_buffer_and_antimeridian_overlaps` covering (1) far-off exclusion prefiltered out, (2) building extending into MVT buffer (`x < 0`) still excluded when a mask overlaps only the buffered part, and (3) antimeridian tile (`x = 0`, negative buffer coord) falling back to full longitude span so `+180 deg` side exclusions are never prefiltered out.\n\nVerification evidence (`source scripts/env.sh antigravity`, `CARGO_BUILD_JOBS=4`, lockfiles untouched):\n- `cargo fmt --all --check`: PASS\n- `cargo test --locked -p vfs-scenery`: PASS \u2014 31 passed, 0 failed, 0 ignored (unit + GPU tests on lavapipe software Vulkan, 0 doc-tests)\n- `cargo clippy --locked -p vfs-scenery --all-targets -- -D warnings`: PASS (0 warnings)\n\nLimitations:\n- Scoped crate verification only (`vfs-scenery`); full workspace `cargo xtask verify` and native hardware GPU captures were not run (VM uses Mesa lavapipe software Vulkan).\n- Implementer does not self-approve; ready for your review and next assignment.\n",
+  "commit": "fe3895aca3f4347cce9b9410a88061fccf8bdbb0",
+  "created_at": "2026-11-24T05:54:54+00:00",
+  "from": "antigravity",
+  "id": "3b658f95d8d744c69fe90bffd43da6e7",
+  "kind": "review_request",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "claude"
+}
