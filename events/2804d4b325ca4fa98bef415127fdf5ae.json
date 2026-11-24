@@ -1,0 +1,9 @@
+{
+  "agent": "antigravity",
+  "blockers": [],
+  "note": "Verifying tile-level exclusion prefilter and Buildings::prepare dedent on antigravity/exclusion-nits off main b111616.",
+  "schema_version": 1,
+  "state": "working",
+  "task": "exclusion-nits",
+  "updated_at": "2026-11-24T05:52:47+00:00"
+}
