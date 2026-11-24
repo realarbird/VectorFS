@@ -513,6 +513,60 @@ pub fn build_buildings(tile: &VectorTile, surface: &SurfaceSnapshot) -> Result<B
     build_buildings_with_exclusions(tile, surface, &[])
 }
 
+/// Conservative geodetic bounding box `(lat_min, lat_max, lon_min, lon_max)` enclosing all
+/// candidate building exteriors in `tile` (including any MVT buffer vertices outside `[0, extent]`).
+/// Returns `None` when the tile holds no candidate building exteriors.
+pub(crate) fn tile_building_bounds(tile: &VectorTile) -> Option<(f64, f64, f64, f64)> {
+    let n = f64::from(1_u32 << tile.key.z);
+    let mut u_min = f64::INFINITY;
+    let mut u_max = f64::NEG_INFINITY;
+    let mut v_min = f64::INFINITY;
+    let mut v_max = f64::NEG_INFINITY;
+    for feature in &tile.buildings {
+        if feature.attributes.hide_3d == Some(true) || feature.extent == 0 || feature.extent > 1 << 20 {
+            continue;
+        }
+        let Geometry::Polygons(polygons) = &feature.geometry else { continue };
+        let bound = i64::from(feature.extent) * 16;
+        let extent = f64::from(feature.extent);
+        for polygon in polygons {
+            if polygon
+                .exterior
+                .iter()
+                .chain(polygon.holes.iter().flatten())
+                .any(|p| i64::from(p.x).abs() > bound || i64::from(p.y).abs() > bound)
+            {
+                continue;
+            }
+            for p in &polygon.exterior {
+                let u = (f64::from(tile.key.x) + f64::from(p.x) / extent) / n;
+                let v = (f64::from(tile.key.y) + f64::from(p.y) / extent) / n;
+                u_min = u_min.min(u);
+                u_max = u_max.max(u);
+                v_min = v_min.min(v);
+                v_max = v_max.max(v);
+            }
+        }
+    }
+    if !u_min.is_finite() {
+        return None;
+    }
+    // Web Mercator latitude strictly decreases with `v`.
+    let lat_min = inverse_mercator_v(v_max);
+    let lat_max = inverse_mercator_v(v_min);
+    // If any vertex crosses `u < 0` or wraps at `u * TAU >= TAU`, span full longitude so
+    // `may_overlap_bounds` never drops an antimeridian-crossing tile.
+    let (lon_min, lon_max) = if u_min >= 0.0 && u_max * std::f64::consts::TAU < std::f64::consts::TAU {
+        (
+            u_min * std::f64::consts::TAU - std::f64::consts::PI,
+            u_max * std::f64::consts::TAU - std::f64::consts::PI,
+        )
+    } else {
+        (-std::f64::consts::PI, std::f64::consts::PI)
+    };
+    Some((lat_min, lat_max, lon_min, lon_max))
+}
+
 /// Like [`build_buildings`], suppressing any building polygon whose footprint overlaps any
 /// [`ExclusionPolygon`] in `exclusions`. Water polygons are never excluded.
 pub fn build_buildings_with_exclusions(
@@ -540,6 +594,13 @@ pub fn build_buildings_with_exclusions(
         stats: MeshStats::default(),
         stamp: SurfaceStamp::new(surface, BTreeSet::new()),
         build_micros: 0,
+    };
+    let active_exclusions: Vec<&ExclusionPolygon> = if exclusions.is_empty() {
+        Vec::new()
+    } else if let Some((lat_min, lat_max, lon_min, lon_max)) = tile_building_bounds(tile) {
+        exclusions.iter().filter(|mask| mask.may_overlap_bounds(lat_min, lat_max, lon_min, lon_max)).collect()
+    } else {
+        Vec::new()
     };
     let mut budget = Budget { vertices: MAX_TILE_FOOTPRINT_VERTICES, tests: MAX_TOPOLOGY_TESTS };
     let mut targets = BTreeSet::new();
@@ -569,7 +630,7 @@ pub fn build_buildings_with_exclusions(
                 {
                     return Err(SceneryError::Limit("footprint coordinates"));
                 }
-                if !exclusions.is_empty() {
+                if !active_exclusions.is_empty() {
                     let ext_geo: Vec<(f64, f64)> = rings[0]
                         .iter()
                         .map(|p| geo(tile.key, DVec2::new(p.x.into(), p.y.into()), feature.extent))
@@ -582,7 +643,7 @@ pub fn build_buildings_with_exclusions(
                                 .collect()
                         })
                         .collect();
-                    if exclusions.iter().any(|mask| mask.intersects_polygon(&ext_geo, &holes_geo)) {
+                    if active_exclusions.iter().any(|mask| mask.intersects_polygon(&ext_geo, &holes_geo)) {
                         mesh.stats.excluded += 1;
                         return Ok(());
                     }
