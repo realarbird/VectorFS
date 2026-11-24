@@ -71,7 +71,9 @@ longer sides at the building's height, the pitch hashed between 22 and 40 degree
 to the eaves, the roof's rise below. The eaves stand at least 2.4 m up, flattening the pitch
 where the height is too low, and under 0.8 m of rise the roof stays flat. A hip's ends slope as
 its sides do; on a square it is a pyramid. Roofing is one of six greys, browns, red-brown, slate
-and green metal. `MeshStats::pitched` counts them: 97 of the 188 parts of the KBOS fixture tile.
+and green metal. A house with no mapped colour is sided: its walls take a house palette of white,
+cream, pale yellow, light grey, grey-blue, sage and barn red (albedos 0.1 to 0.62), lighter than
+the masonry palette other buildings take. `MeshStats::pitched` counts them: 97 of the 188 parts of the KBOS fixture tile.
 These are estimates, not data.
 
 Roofs and floors are triangulated around holes; courtyard walls face into the courtyard.

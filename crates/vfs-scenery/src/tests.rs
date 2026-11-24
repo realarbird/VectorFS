@@ -204,6 +204,19 @@ fn small_houses_take_pitched_roofs_and_others_stay_flat() {
         }
     }
     assert!(shapes.0 >= 6 && shapes.1 >= 2, "gabled and hipped houses: {shapes:?}");
+    // Unpainted, a house is sided: its walls take the house palette.
+    let m = build_buildings(&tile(house.clone(), Vec::new(), Some(7.0)), &s).unwrap();
+    let up = m.centre.normalize();
+    let walls: Vec<[f32; 3]> = m
+        .vertices
+        .iter()
+        .filter(|v| DVec3::from_array(v.normal().map(f64::from)).dot(up).abs() < 0.1)
+        .map(BuildingVertex::albedo)
+        .collect();
+    assert!(!walls.is_empty());
+    assert!(walls.iter().all(|w| {
+        crate::mesh::HOUSE_PALETTE.iter().any(|p| p.iter().zip(w).all(|(p, w)| (p - w).abs() < 0.003))
+    }));
 
     let flat = |t: VectorTile| {
         let m = build_buildings(&t, &s).unwrap();

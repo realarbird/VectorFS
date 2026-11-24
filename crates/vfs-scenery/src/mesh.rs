@@ -73,6 +73,18 @@ const ROOF_PALETTE: [[f32; 3]; 6] = [
     [0.10, 0.14, 0.10],
 ];
 
+/// A house's walls, where the map gives no colour: painted clapboard and vinyl siding, white,
+/// cream, pale yellow, light grey, grey-blue, sage and barn red, linear albedos. Estimates.
+pub(crate) const HOUSE_PALETTE: [[f32; 3]; 7] = [
+    [0.62, 0.62, 0.60],
+    [0.55, 0.50, 0.40],
+    [0.58, 0.52, 0.32],
+    [0.45, 0.45, 0.44],
+    [0.36, 0.41, 0.47],
+    [0.38, 0.43, 0.33],
+    [0.33, 0.10, 0.07],
+];
+
 /// A house's pitched roof.
 struct Pitched {
     /// The eaves' and the ridge's heights above the foundation, metres.
@@ -828,9 +840,16 @@ pub fn build_buildings_with_exclusions(
                     return Err(SceneryError::Invalid("minimum height above roof"));
                 }
                 let seed = feature.id.unwrap_or(u64::from(feature.ordinal)) ^ ((part as u64) << 48);
-                let colour = albedo(&feature.attributes, feature.id.unwrap_or(u64::from(feature.ordinal)));
                 let windows = window_share(height - minimum, area_m2);
                 let pitched = pitched_roof(&rings, scale, area_m2, minimum, height, seed);
+                // A house with no mapped colour is sided, lighter than the masonry palette.
+                let colour = match (&pitched, &feature.attributes.colour) {
+                    (Some(_), None) => {
+                        HOUSE_PALETTE
+                            [(unit_hash(seed, 4) * HOUSE_PALETTE.len() as f64) as usize % HOUSE_PALETTE.len()]
+                    }
+                    _ => albedo(&feature.attributes, feature.id.unwrap_or(u64::from(feature.ordinal))),
+                };
                 // The walls stand to the eaves under a pitched roof.
                 let top = pitched.as_ref().map_or(height, |p| p.eave);
                 let shade = |k: f32| [colour[0] * k, colour[1] * k, colour[2] * k, windows];
