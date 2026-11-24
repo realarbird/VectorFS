@@ -242,6 +242,7 @@ impl Precipitation {
                 uniform_entry(3, fragment),
                 texture_entry(4, fragment),
                 sampler_entry(5, fragment),
+                texture_entry(6, fragment),
             ],
         });
         let lut_sampler = linear_sampler(gpu, wgpu::AddressMode::ClampToEdge);
@@ -255,6 +256,7 @@ impl Precipitation {
                 cloud_shadow.uniform.as_entire_binding(),
                 wgpu::BindingResource::TextureView(&cloud_shadow.view),
                 wgpu::BindingResource::Sampler(&cloud_shadow.sampler),
+                wgpu::BindingResource::TextureView(&cloud_shadow.glow_view),
             ],
         );
         let rain = Falling::new(gpu, RAIN, &layout, targets);

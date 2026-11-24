@@ -14,7 +14,10 @@ use vfs_world::{
     SurfaceSnapshot, WorldTerrain,
     geoid::Geoid,
     tiles::{TILE_SIZE, TerrainTile, TileKey, mercator_u, mercator_v},
-    vector::{Building, Geometry, Point, Polygon, VectorFeature, VectorTile, Water, decode_tile},
+    vector::{
+        Building, Geometry, Landcover, Point, Polygon, Transportation, VectorFeature, VectorTile, Water,
+        decode_tile,
+    },
 };
 fn key() -> TileKey {
     TileKey { z: 14, x: 4960, y: 6059 }
@@ -1221,4 +1224,769 @@ fn scenery_link_set_exclusions_rebuilds_resident_tile_and_clears_when_removed() 
     // 4. Clearing exclusions restores both buildings.
     link.set_exclusions(Vec::new()).unwrap();
     wait_for(&mut capture, &|st| st.gpu_tiles == 1 && st.buildings == 2);
+}
+
+/// Adds a `class` line through `points` to `tile`'s transportation.
+fn road(tile: &mut VectorTile, class: &str, points: &[(i32, i32)], brunnel: Option<&str>) {
+    let attributes =
+        Transportation { class: Some(class.into()), brunnel: brunnel.map(Into::into), ..Default::default() };
+    line(tile, attributes, points);
+}
+/// Adds a line through `points` with `attributes` to `tile`'s transportation.
+fn line(tile: &mut VectorTile, attributes: Transportation, points: &[(i32, i32)]) {
+    tile.transportation.push(VectorFeature {
+        id: Some(tile.transportation.len() as u64 + 100),
+        ordinal: tile.transportation.len() as u32,
+        extent: 4096,
+        geometry: Geometry::Lines(vec![ring(points)]),
+        attributes,
+    });
+}
+/// Adds a row of small houses, 20 units square, every 40 units from `x0` to `x1` with their south
+/// side on `y`.
+fn houses(tile: &mut VectorTile, x0: i32, x1: i32, y: i32) {
+    for x in (x0..=x1).step_by(40) {
+        tile.buildings.push(VectorFeature {
+            id: None,
+            ordinal: tile.buildings.len() as u32,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon {
+                exterior: ring(&[(x, y), (x, y + 20), (x + 20, y + 20), (x + 20, y)]),
+                holes: Vec::new(),
+            }]),
+            attributes: Building { render_height: Some(6.0), ..Building::default() },
+        });
+    }
+}
+fn lamp_feet(mesh: &BuildingMesh) -> Vec<DVec3> {
+    mesh.lamps.iter().map(|l| mesh.centre + DVec3::from_array(l.foot.map(f64::from))).collect()
+}
+/// The point `(x, y)` of tile `key` on the ellipsoid.
+fn on_tile(key: TileKey, x: f64, y: f64) -> DVec3 {
+    let (lat, lon) = geo(key, DVec2::new(x, y), 4096);
+    DVec3::from(to_ecef(lat, lon, 0.0))
+}
+
+/// The pass gives the renderer its resident tiles' streetlamps' light going up, at their feet, and
+/// a new set with a new serial when a tile leaves.
+#[test]
+fn the_pass_sends_up_its_resident_streetlamps_light() {
+    use vfs_render::{Capture, FrameView, GeometryPass};
+    let Some(capture) = Capture::for_test(64, 64) else {
+        return;
+    };
+    let s = surface(100.0);
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    road(&mut t, "minor", &[(-100, 2048), (4196, 2048)], None);
+    houses(&mut t, 1000, 1920, 2100);
+    let expected = build_buildings(&t, &s).unwrap();
+    assert!(expected.lamps.len() >= 6);
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    let mut capture = capture;
+    let layout = capture.renderer_mut().view_layout().clone();
+    let mut pass = Buildings::new(capture.gpu(), &layout, Arc::clone(&link));
+    let view = FrameView {
+        eye_ecef: crate::mesh::tile_centre(key()),
+        view_proj: glam::Mat4::IDENTITY,
+        sun_ecef: glam::Vec3::Z,
+        frame: 0,
+        viewport: (64, 64),
+        output: (64, 64),
+        fov_y: 1.0,
+        cascades: None,
+        dt: 1.0 / 60.0,
+    };
+    let (empty, none) = pass.uplight().unwrap();
+    assert!(none.is_empty());
+    link.want([Arc::new(t)]).unwrap();
+    let start = Instant::now();
+    while pass.resident_keys() != vec![key()] {
+        pass.prepare(capture.gpu(), &view);
+        assert!(start.elapsed() < Duration::from_secs(15), "{:?}", link.status());
+        std::thread::yield_now();
+    }
+    let (serial, lamps) = pass.uplight().unwrap();
+    assert_ne!(serial, empty);
+    assert_eq!(lamps.len(), expected.lamps.len());
+    for (up, foot) in lamps.iter().zip(lamp_feet(&expected)) {
+        assert!(up.ecef.distance(foot) < 0.01, "{} m from its foot", up.ecef.distance(foot));
+        assert!(up.lumens[0] > 1000.0, "{:?}", up.lumens);
+    }
+    // Unchanged, the same set.
+    pass.prepare(capture.gpu(), &view);
+    assert_eq!(pass.uplight().unwrap().0, serial);
+    link.want([]).unwrap();
+    pass.prepare(capture.gpu(), &view);
+    let (gone, after) = pass.uplight().unwrap();
+    assert!(gone != serial && after.is_empty());
+    link.shutdown();
+}
+
+#[test]
+fn streetlamps_line_built_up_streets_and_leave_rural_roads_dark() {
+    let s = surface(100.0);
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    // A street through a row of houses, running on into open country both ways, and a road with
+    // no houses near it at all.
+    road(&mut t, "minor", &[(-100, 2048), (4196, 2048)], None);
+    houses(&mut t, 1000, 1920, 2100);
+    road(&mut t, "minor", &[(-100, 3500), (4196, 3500)], None);
+    let m = build_buildings(&t, &s).unwrap();
+    let stats = m.lamp_stats;
+    // The houses run some 415 m along the street: about 7 lamps, 60 m apart; the rest of the two
+    // roads, about 3.6 km, stays dark.
+    assert!(
+        stats.lamps >= 6 && stats.rural >= 50 && !stats.limited && stats.missing_surface == 0,
+        "{stats:?}"
+    );
+    let feet = lamp_feet(&m);
+    // Each stands 8 m over the ground beside the street, 5 m off its line on one side, among
+    // the houses (100 m reach and the houses' own spread).
+    let street = |x: f64| on_tile(key(), x, 2048.0);
+    let (west, east) = (street(0.0), street(4096.0));
+    let along = (east - west).normalize();
+    let houses_from = (street(1000.0) - west).dot(along);
+    let houses_to = (street(1940.0) - west).dot(along);
+    let mut places: Vec<f64> = Vec::new();
+    for (lamp, foot) in m.lamps.iter().zip(&feet) {
+        let ll = from_ecef(foot.to_array());
+        let ground = s.sample(ll.lat, ll.lon).height_ellipsoid;
+        assert!((ll.altitude - ground).abs() < 0.01, "foot {} m against ground {ground} m", ll.altitude);
+        assert_eq!(lamp.height, 8.0);
+        let x = (*foot - west).dot(along);
+        assert!(
+            x > houses_from - 110.0 && x < houses_to + 110.0,
+            "a lamp {x:.0} m along, houses {houses_from:.0} to {houses_to:.0}"
+        );
+        let up = foot.normalize();
+        let off = (*foot - west - along * x).reject_from(up).length();
+        assert!((off - 5.0).abs() < 0.3, "{off:.2} m off the street's line");
+        places.push(x);
+    }
+    // All on one side, and none by the empty road.
+    let side = |foot: &DVec3| (*foot - west).dot(along.cross(foot.normalize())).signum();
+    assert!(feet.iter().all(|f| side(f) == side(&feet[0])));
+    // One every 60 m, to within the grid's scale across its band.
+    places.sort_by(f64::total_cmp);
+    for pair in places.windows(2) {
+        let gap = pair[1] - pair[0];
+        assert!((gap - 60.0).abs() < 0.6, "lamps {gap:.2} m apart");
+    }
+    assert_eq!(places.len(), stats.lamps);
+}
+
+#[test]
+fn neighbouring_tiles_light_a_street_across_their_seam_evenly() {
+    let s = surface(100.0);
+    let west_key = key();
+    let east_key = TileKey { x: key().x + 1, ..key() };
+    // Each tile's piece of one street, reaching into the other's buffer, with houses on both
+    // sides of the seam.
+    let mut west = decode_tile(west_key, "test", &[]).unwrap();
+    road(&mut west, "secondary", &[(3000, 2048), (4196, 2048)], None);
+    houses(&mut west, 3000, 4180, 2100);
+    houses(&mut west, -60 + 4096, 4196, 2100);
+    let mut east = decode_tile(east_key, "test", &[]).unwrap();
+    road(&mut east, "secondary", &[(-100, 2048), (1100, 2048)], None);
+    houses(&mut east, -100, 1100, 2100);
+    let a = build_buildings(&west, &s).unwrap();
+    let b = build_buildings(&east, &s).unwrap();
+    assert!(a.lamp_stats.lamps > 5 && b.lamp_stats.lamps > 5, "{:?} {:?}", a.lamp_stats, b.lamp_stats);
+    let (start, end) = (on_tile(west_key, 3000.0, 2048.0), on_tile(east_key, 1100.0, 2048.0));
+    let along = (end - start).normalize();
+    let mut places: Vec<f64> =
+        lamp_feet(&a).iter().chain(&lamp_feet(&b)).map(|f| (*f - start).dot(along)).collect();
+    places.sort_by(f64::total_cmp);
+    // 45 m apart all the way, across the seam too: neither tile repeats the other's lamp nor
+    // leaves a gap.
+    for pair in places.windows(2) {
+        let gap = pair[1] - pair[0];
+        assert!((gap - 45.0).abs() < 0.5, "lamps {gap:.2} m apart at {:.0} m", pair[0]);
+    }
+    // A main road's lamps alternate sides.
+    let sides: Vec<f64> =
+        lamp_feet(&a).iter().map(|f| (*f - start).dot(along.cross(f.normalize())).signum()).collect();
+    assert!(sides.windows(2).all(|w| w[0] != w[1]), "{sides:?}");
+}
+
+#[test]
+fn only_lit_road_classes_get_lamps_and_tunnels_stay_dark() {
+    let s = surface(100.0);
+    for (class, brunnel, spacing) in [
+        ("motorway", None, Some(70.0)),
+        ("trunk", Some("bridge"), Some(70.0)),
+        ("primary", None, Some(45.0)),
+        ("tertiary", None, Some(50.0)),
+        ("minor", Some("tunnel"), None),
+        ("service", None, None),
+        ("track", None, None),
+        ("path", None, None),
+        ("rail", None, None),
+    ] {
+        let mut t = decode_tile(key(), "test", &[]).unwrap();
+        road(&mut t, class, &[(1000, 2048), (3000, 2048)], brunnel);
+        houses(&mut t, 1000, 3000, 2100);
+        let m = build_buildings(&t, &s).unwrap();
+        match spacing {
+            None => assert!(m.lamps.is_empty(), "{class} {brunnel:?}: {:?}", m.lamp_stats),
+            Some(spacing) => {
+                // About 880 m of lit street.
+                let expected = 2000.0 * 0.4413 / spacing;
+                let n = m.lamps.len() as f64;
+                assert!((n - expected).abs() <= 1.5, "{class}: {n} lamps, about {expected:.1} expected");
+            }
+        }
+    }
+    // A car park's aisles are lit, 40 m apart; driveways aren't.
+    for (service, spacing) in [("parking_aisle", Some(40.0)), ("driveway", None), ("alley", None)] {
+        let mut t = decode_tile(key(), "test", &[]).unwrap();
+        let attributes = Transportation {
+            class: Some("service".into()),
+            service: Some(service.into()),
+            ..Default::default()
+        };
+        line(&mut t, attributes, &[(1000, 2048), (3000, 2048)]);
+        houses(&mut t, 1000, 3000, 2100);
+        let m = build_buildings(&t, &s).unwrap();
+        let n = m.lamps.len() as f64;
+        match spacing {
+            None => assert_eq!(n, 0.0, "{service}"),
+            Some(spacing) => {
+                let expected = 2000.0 * 0.4413 / spacing;
+                assert!((n - expected).abs() <= 1.5, "{service}: {n} lamps, about {expected:.1} expected");
+            }
+        }
+    }
+}
+
+#[test]
+fn streetlamps_wait_for_the_ground_under_them() {
+    let s = surface(100.0);
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    road(&mut t, "minor", &[(1000, 2048), (3000, 2048)], None);
+    houses(&mut t, 1000, 3000, 2100);
+    let mut missing = s.clone();
+    missing.remove_tile(TileKey::new(0, 0, 0).unwrap());
+    let m = build_buildings(&t, &missing).unwrap();
+    assert!(m.lamps.is_empty() && m.lamp_stats.missing_surface > 10, "{:?}", m.lamp_stats);
+    assert!(m.stamp.outdated(&s));
+    let m = build_buildings(&t, &s).unwrap();
+    assert!(m.lamp_stats.lamps > 10);
+    // The bounds hold the lamps and the pools of their light.
+    for foot in lamp_feet(&m) {
+        assert!(foot.distance(m.bounds.0) + vfs_render::POOL_REACH * 8.0 <= m.bounds.1 + 1e-6);
+    }
+}
+
+#[test]
+fn streetlamps_light_their_street_at_night_and_are_off_by_day() {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (320, 240);
+    let Some(mut capture) = Capture::for_test(SIZE.0, SIZE.1) else {
+        return;
+    };
+    capture.add_reference_ground();
+    let (lat, lon) = geo(key(), DVec2::splat(2048.0), 4096);
+    let s = surface(-surface(0.0).geoid(lat, lon) as f32);
+    // A street of houses, and the same houses with no street: different generations, so each
+    // replaces the other at once.
+    let town = |generation: &str, lit: bool| {
+        let mut t = decode_tile(key(), generation, &[]).unwrap();
+        if lit {
+            road(&mut t, "secondary", &[(1200, 2048), (2900, 2048)], None);
+        }
+        houses(&mut t, 1200, 2900, 2100);
+        houses(&mut t, 1200, 2900, 1960);
+        Arc::new(t)
+    };
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    let [n, e, d] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -d;
+    let target = DVec3::from(to_ecef(lat, lon, 0.0));
+    let frame = |capture: &mut Capture, sun: DVec3, exposure: Exposure| {
+        let eye = target + n * 400.0 + up * 250.0;
+        let inputs = FrameInputs {
+            eye_ecef: eye,
+            forward: (target - eye).normalize().as_vec3(),
+            up: up.as_vec3(),
+            fov_y: 50_f32.to_radians(),
+            sun: sun.normalize().as_vec3(),
+            exposure,
+            dt: 1.0 / 60.0,
+        };
+        capture.frame(&inputs).unwrap();
+        capture.frame(&inputs).unwrap()
+    };
+    let night_sun = -up * 0.5 + n;
+    // An eye adapted to a lit street: middle grey at about 1 cd/m², -17 EV. The auto exposure's
+    // floor stops at -13 EV for now (post.rs), where a street's 0.4 cd/m² is all but black.
+    let night = Exposure::Manual(0.18 * 131_072.0);
+    let show = |capture: &mut Capture, tile: Arc<VectorTile>| {
+        link.want([tile]).unwrap();
+        let start = Instant::now();
+        while link.status().gpu_tiles != 1 {
+            frame(capture, night_sun, night);
+            assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+        }
+        let dark = frame(capture, night_sun, night);
+        let day = frame(capture, up + e, Exposure::Manual(8.0));
+        (dark, day)
+    };
+    let (lit_night, lit_day) = show(&mut capture, town("lit", true));
+    let (dark_night, dark_day) = show(&mut capture, town("dark", false));
+    if let Some(out) = std::env::var_os("VFS_ASSETS_OUT") {
+        let dir = std::path::Path::new(&out).join("scenery-captures");
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, pixels) in [("streetlamps-night.png", &lit_night), ("streetlamps-none.png", &dark_night)] {
+            let file = std::fs::File::create(dir.join(name)).unwrap();
+            let mut enc = png::Encoder::new(file, SIZE.0, SIZE.1);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            enc.write_header().unwrap().write_image_data(pixels).unwrap();
+        }
+    }
+    let luma = |pixels: &[u8]| -> Vec<f64> {
+        pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|p| p[..3].iter().map(|&c| f64::from(c)).sum::<f64>() / 3.0)
+            .collect()
+    };
+    let (lit, dark) = (luma(&lit_night), luma(&dark_night));
+    // Pixels the street's lamps brighten, by at least 4 levels, and those they leave alone.
+    let brighter = lit.iter().zip(&dark).filter(|(a, b)| **a > **b + 4.0).count();
+    let darker = lit.iter().zip(&dark).filter(|(a, b)| **a + 4.0 < **b).count();
+    let changed_by_day =
+        lit_day.iter().zip(&dark_day).filter(|(a, b)| (i32::from(**a) - i32::from(**b)).abs() > 2).count();
+    eprintln!(
+        "streetlamps: {brighter} pixels brighter at night, {darker} darker; {changed_by_day} changed by day"
+    );
+    assert!(brighter > 2000, "only {brighter} pixels lit by the street's lamps");
+    assert_eq!(darker, 0);
+    assert_eq!(changed_by_day, 0, "lamps showing by day");
+}
+
+#[test]
+fn houses_give_off_less_window_light_than_towers() {
+    let s = surface(100.0);
+    let small = ring(&[(1000, 1000), (1100, 1000), (1100, 1100), (1000, 1100)]);
+    let share = |height: f64| {
+        let m = build_buildings(&tile(small.clone(), Vec::new(), Some(height)), &s).unwrap();
+        let shares: Vec<f32> = m.vertices.iter().map(BuildingVertex::windows).collect();
+        assert!(shares.windows(2).all(|w| w[0] == w[1]), "one share per building");
+        shares[0]
+    };
+    // A house a fifth of the full light, a block of flats or an office all of it, and between them
+    // a blend.
+    assert!((share(5.0) - 0.2).abs() < 0.003);
+    assert!((share(40.0) - 1.0).abs() < 0.003);
+    let middle = share(10.5);
+    assert!((middle - 0.6).abs() < 0.01, "{middle}");
+    // A big low building, about 190 m square here, is a warehouse or a hall: a house's share,
+    // and the full share once it is a tower.
+    let big = ring(&[(1000, 1000), (1440, 1000), (1440, 1440), (1000, 1440)]);
+    let box_share = |height: f64| {
+        let m = build_buildings(&tile(big.clone(), Vec::new(), Some(height)), &s).unwrap();
+        m.vertices[0].windows()
+    };
+    assert!((box_share(18.0) - 0.2).abs() < 0.003);
+    assert!((box_share(60.0) - 1.0).abs() < 0.003);
+    // Water's channel holds its fetch instead, for its whitecaps: a lake 0.8 of the open sea's,
+    // a river none. The shader lights no windows on water.
+    let fetch = |class: &str| {
+        let m = build_buildings(&with_water(decode_tile(key(), "test", &[]).unwrap(), class), &s).unwrap();
+        let water: Vec<f32> =
+            m.vertices.iter().filter(|v| v.material() == WATER).map(BuildingVertex::windows).collect();
+        assert!(!water.is_empty() && water.windows(2).all(|w| w[0] == w[1]));
+        water[0]
+    };
+    assert!((fetch("lake") - 0.8).abs() < 0.003);
+    assert_eq!(fetch("river"), 0.0);
+    assert_eq!(fetch("ocean"), 1.0);
+}
+
+/// Adds a wood over the square `x0`..`x1`, `y0`..`y1` (tile units) to `tile`'s landcover.
+fn wood(tile: &mut VectorTile, (x0, y0): (i32, i32), (x1, y1): (i32, i32)) {
+    tile.landcover.push(VectorFeature {
+        id: Some(tile.landcover.len() as u64 + 500),
+        ordinal: tile.landcover.len() as u32,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(x0, y0), (x0, y1), (x1, y1), (x1, y0)]),
+            holes: Vec::new(),
+        }]),
+        attributes: Landcover { class: Some("wood".into()), subclass: Some("forest".into()) },
+    });
+}
+
+/// The trees of `tile` on `s`, and their feet in ECEF.
+fn trees_of(tile: &VectorTile, s: &SurfaceSnapshot) -> (Vec<Tree>, TreeStats, Vec<DVec3>) {
+    let centre = crate::mesh::tile_centre(tile.key);
+    let (trees, stats) = place_trees(tile, s, centre, &mut std::collections::BTreeSet::new());
+    let feet = trees.iter().map(|t| centre + DVec3::from_array(t.foot.map(f64::from))).collect();
+    (trees, stats, feet)
+}
+
+/// A wood fills with trees about 14 m apart, on the ground, inside it, and clear of the road
+/// through it; the same tile places the same trees again.
+#[test]
+fn trees_fill_a_wood_clear_of_its_road() {
+    let s = surface(100.0);
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    wood(&mut t, (1000, 1000), (2000, 2000));
+    road(&mut t, "minor", &[(500, 1500), (2500, 1500)], None);
+    let (trees, stats, feet) = trees_of(&t, &s);
+    // The square's side in metres, from its corners on the ground.
+    let side = on_tile(key(), 1000.0, 1000.0).distance(on_tile(key(), 2000.0, 1000.0));
+    let expected = side * side / (14.0 * 14.0);
+    let n = trees.len() as f64;
+    // The road takes a strip 2 x 7 m wide out of it.
+    assert!(
+        (n / expected - (1.0 - 14.0 / side)).abs() < 0.08,
+        "{n} trees, about {expected:.0} expected; {stats:?}"
+    );
+    assert!(stats.cleared > 10 && !stats.limited && stats.missing_surface == 0, "{stats:?}");
+    assert_eq!(stats.trees, trees.len());
+    let road_lat = geo(key(), DVec2::new(1500.0, 1500.0), 4096).0;
+    let (lat_lo, lat_hi) =
+        (geo(key(), DVec2::new(1500.0, 2000.0), 4096).0, geo(key(), DVec2::new(1500.0, 1000.0), 4096).0);
+    for (tree, foot) in trees.iter().zip(&feet) {
+        let ll = from_ecef(foot.to_array());
+        let ground = s.sample(ll.lat, ll.lon).height_ellipsoid;
+        assert!((ll.altitude - ground).abs() < 0.01, "a foot {} m off the ground", ll.altitude - ground);
+        assert!(
+            (ll.lat - road_lat).abs() * 6.37e6 > 7.0,
+            "a tree {:.1} m from the road",
+            (ll.lat - road_lat).abs() * 6.37e6
+        );
+        assert!(ll.lat > lat_lo && ll.lat < lat_hi, "a tree outside the wood");
+        assert!((10.0..=26.0).contains(&tree.height) && tree.radius > 2.0 && tree.radius < 10.0, "{tree:?}");
+    }
+    // Conifers first.
+    assert!(trees.windows(2).all(|w| w[0].conifer >= w[1].conifer));
+    assert_eq!(trees, trees_of(&t, &s).0);
+}
+
+/// By the sea about a third of the trees are conifers; in the mountains, all.
+#[test]
+fn conifers_take_over_with_height() {
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    wood(&mut t, (1000, 1000), (2000, 2000));
+    let (_, low, _) = trees_of(&t, &surface(10.0));
+    let (high_trees, high, _) = trees_of(&t, &surface(2000.0));
+    let share = low.conifers as f64 / low.trees as f64;
+    assert!((share - 0.3).abs() < 0.05, "{share:.2} conifers at sea level");
+    assert_eq!(high.conifers, high.trees);
+    assert!(high_trees.iter().all(|t| t.conifer == 1.0 && t.height >= 14.0));
+}
+
+/// A wood across two tiles is one grid of trees: each tree is placed by one tile, none twice,
+/// and the strip along the seam is as full as the rest.
+#[test]
+fn trees_agree_across_a_tile_seam() {
+    let s = surface(100.0);
+    let west_key = key();
+    let east_key = TileKey { x: key().x + 1, ..key() };
+    let mut west = decode_tile(west_key, "test", &[]).unwrap();
+    let mut east = decode_tile(east_key, "test", &[]).unwrap();
+    // One wood 500 units each side of the seam, in each tile's units, buffered past the seam as
+    // the tiles' polygons are.
+    wood(&mut west, (3596, 1000), (4196, 1600));
+    wood(&mut east, (-100, 1000), (500, 1600));
+    let (_, _, a) = trees_of(&west, &s);
+    let (_, _, b) = trees_of(&east, &s);
+    assert!(!a.is_empty() && !b.is_empty());
+    let all: Vec<DVec3> = a.iter().chain(&b).copied().collect();
+    let closest = all
+        .iter()
+        .enumerate()
+        .flat_map(|(i, p)| all[i + 1..].iter().map(move |q| p.distance(*q)))
+        .fold(f64::INFINITY, f64::min);
+    assert!(closest > 14.0 * 0.3, "two trees {closest:.1} m apart");
+    let side = on_tile(west_key, 3596.0, 1000.0).distance(on_tile(west_key, 4096.0, 1000.0));
+    let tall = on_tile(west_key, 3596.0, 1000.0).distance(on_tile(west_key, 3596.0, 1600.0));
+    let expected = 2.0 * side * tall / (14.0 * 14.0);
+    assert!(
+        (all.len() as f64 / expected - 1.0).abs() < 0.1,
+        "{} trees, about {expected:.0} expected",
+        all.len()
+    );
+}
+
+/// The shapes: each a run of whole triangles within a unit tree, reaching its top, their normals
+/// unit length; the far ones a fraction of the near ones' triangles; corners shared.
+#[test]
+fn tree_shapes_are_unit_trees() {
+    let shapes = tree_shapes();
+    let ranges = [&shapes.conifer, &shapes.broadleaf, &shapes.far_conifer, &shapes.far_broadleaf];
+    assert_eq!(ranges.iter().map(|r| r.len()).sum::<usize>(), shapes.indices.len());
+    for range in ranges {
+        assert!(!range.is_empty() && range.len() % 3 == 0, "{range:?}");
+        let shape: Vec<&TreeVertex> = shapes.indices[range.start as usize..range.end as usize]
+            .iter()
+            .map(|&i| &shapes.vertices[i as usize])
+            .collect();
+        for vertex in &shape {
+            let [x, y, z] = vertex.position;
+            assert!(x.hypot(y) <= 1.0 + 1e-5 && (0.0..=1.0 + 1e-5).contains(&z), "{vertex:?}");
+            let n = vertex.normal;
+            assert!(((n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt() - 1.0).abs() < 1e-4);
+        }
+        let top = shape.iter().map(|v| v.position[2]).fold(0.0, f32::max);
+        assert!((top - 1.0).abs() < 1e-5, "{range:?} reaches {top}");
+    }
+    let triangles = |r: &std::ops::Range<u32>| r.len() / 3;
+    assert_eq!((triangles(&shapes.conifer), triangles(&shapes.broadleaf)), (38, 58));
+    assert_eq!((triangles(&shapes.far_conifer), triangles(&shapes.far_broadleaf)), (6, 8));
+    // Far fewer vertices than corners.
+    assert!(
+        shapes.vertices.len() * 2 < shapes.indices.len(),
+        "{} vertices for {} corners",
+        shapes.vertices.len(),
+        shapes.indices.len()
+    );
+}
+
+/// The frame looking north across a tile from 400 m south of the middle of its wood (if any),
+/// 40 m up, by day, once the tile is resident.
+fn wood_frame(with_wood: bool) -> Option<Vec<u8>> {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    let mut capture = Capture::for_test(160, 120)?;
+    let s = surface(100.0);
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    if with_wood {
+        wood(&mut t, (1500, 1500), (2600, 2600));
+    }
+    // A building keeps the tile resident either way.
+    t.buildings.push(VectorFeature {
+        id: Some(9),
+        ordinal: 0,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(100, 100), (100, 140), (140, 140), (140, 100)]),
+            holes: Vec::new(),
+        }]),
+        attributes: Building { render_height: Some(6.0), ..Building::default() },
+    });
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    link.want([Arc::new(t)]).unwrap();
+    let (lat, lon) = geo(key(), DVec2::new(2048.0, 2048.0), 4096);
+    let [north, _, down] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -down;
+    let middle = DVec3::from(to_ecef(lat, lon, 100.0 - 30.0));
+    let eye = middle - north * 400.0 + up * 40.0;
+    let forward = (north - up * 0.05).normalize();
+    let inputs = FrameInputs {
+        eye_ecef: eye,
+        forward: forward.as_vec3(),
+        up: (up - forward * forward.dot(up)).normalize().as_vec3(),
+        fov_y: 50_f32.to_radians(),
+        sun: (up * 0.7 + north * 0.3).normalize().as_vec3(),
+        exposure: Exposure::Manual(8.0),
+        dt: 1.0 / 60.0,
+    };
+    let start = Instant::now();
+    loop {
+        capture.frame(&inputs).unwrap();
+        if link.status().gpu_tiles == 1 {
+            break;
+        }
+        assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    capture.frame(&inputs).unwrap();
+    let pixels = capture.frame(&inputs).unwrap();
+    if let Ok(dir) = std::env::var("VFS_SCENERY_SHOTS") {
+        let name = if with_wood { "wood.png" } else { "no-wood.png" };
+        let file = std::fs::File::create(std::path::Path::new(&dir).join(name)).unwrap();
+        let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), 160, 120);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.write_header().and_then(|mut w| w.write_image_data(&pixels)).unwrap();
+    }
+    link.shutdown();
+    Some(pixels)
+}
+
+/// A wood's trees stand on screen: against the sky and the ground beyond, a band of dark green
+/// where the frame without them shows sky.
+#[test]
+fn a_woods_trees_stand_on_screen() {
+    let Some(bare) = wood_frame(false) else { return };
+    let wooded = wood_frame(true).unwrap();
+    let (mut changed, mut green) = (0, 0);
+    for (a, b) in bare.chunks(4).zip(wooded.chunks(4)) {
+        if a[..3].iter().zip(&b[..3]).any(|(x, y)| x.abs_diff(*y) > 12) {
+            changed += 1;
+            if b[1] >= b[0] && b[1] >= b[2] {
+                green += 1;
+            }
+        }
+    }
+    eprintln!("trees: {changed} pixels changed, {green} of them green");
+    assert!(changed > 500, "only {changed} pixels show trees");
+    assert!(green * 10 > changed * 8, "the trees aren't green: {green} of {changed}");
+}
+
+/// The share of the frame's lower two thirds much brighter than the calm sea, looking north and
+/// down at water of `class` filling the tile from 200 m, with the sun behind the eye (so no
+/// glitter), under a wind of `wind` m/s from the south.
+fn foam_share(class: &str, winds: &[f64]) -> Option<Vec<f64>> {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (240, 180);
+    let mut capture = Capture::for_test(SIZE.0, SIZE.1)?;
+    let s = surface(0.0);
+    let mut tile = decode_tile(key(), "test", &[]).unwrap();
+    tile.water.push(VectorFeature {
+        id: None,
+        ordinal: 1,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(0, 0), (4096, 0), (4096, 4096), (0, 4096)]),
+            holes: Vec::new(),
+        }]),
+        attributes: Water { class: Some(class.into()), intermittent: None, brunnel: None },
+    });
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    link.want([Arc::new(tile)]).unwrap();
+    let (lat, lon) = geo(key(), DVec2::splat(2048.0), 4096);
+    let [n, _, d] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -d;
+    let pitch = 50_f64.to_radians();
+    let forward = n * pitch.cos() - up * pitch.sin();
+    let inputs = FrameInputs {
+        eye_ecef: DVec3::from(to_ecef(lat, lon, 200.0)),
+        forward: forward.as_vec3(),
+        up: (up * pitch.cos() + n * pitch.sin()).as_vec3(),
+        fov_y: 40_f32.to_radians(),
+        sun: (up * 0.6 - n * 0.8).normalize().as_vec3(),
+        exposure: Exposure::Manual(12.0),
+        dt: 1.0 / 60.0,
+    };
+    let start = Instant::now();
+    loop {
+        capture.frame(&inputs).unwrap();
+        if link.status().gpu_tiles == 1 {
+            break;
+        }
+        assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+    }
+    let shot = |capture: &mut Capture, wind: f64| {
+        capture.renderer_mut().set_surface_wind((n * wind).as_vec3());
+        capture.frame(&inputs).unwrap();
+        capture.frame(&inputs).unwrap()
+    };
+    let luma = |p: &[u8]| p[..3].iter().map(|&c| f64::from(c)).sum::<f64>() / 3.0;
+    let lower = |pixels: &[u8]| pixels[(SIZE.0 * SIZE.1 / 3 * 4) as usize..].to_vec();
+    let calm = lower(&shot(&mut capture, 0.0));
+    let calm_mean = calm.chunks(4).map(luma).sum::<f64>() / (calm.len() / 4) as f64;
+    let shares = winds
+        .iter()
+        .map(|&w| {
+            let full = shot(&mut capture, w);
+            if let Ok(dir) = std::env::var("VFS_SCENERY_SHOTS") {
+                let path = std::path::Path::new(&dir).join(format!("foam-{class}-{w}.png"));
+                let mut encoder = png::Encoder::new(std::fs::File::create(path).unwrap(), SIZE.0, SIZE.1);
+                encoder.set_color(png::ColorType::Rgba);
+                encoder.write_header().and_then(|mut w| w.write_image_data(&full)).unwrap();
+            }
+            let frame = lower(&full);
+            frame.chunks(4).filter(|p| luma(p) > calm_mean + 40.0).count() as f64 / (frame.len() / 4) as f64
+        })
+        .collect();
+    link.shutdown();
+    Some(shares)
+}
+
+/// Whitecaps: none on calm water or in a light wind, a few percent of the open sea under foam at
+/// 15 m/s, and none on a river under the same wind.
+#[test]
+fn the_wind_raises_whitecaps_on_open_water() {
+    let Some(sea) = foam_share("ocean", &[0.0, 2.5, 15.0]) else { return };
+    let river = foam_share("river", &[15.0]).unwrap();
+    eprintln!("foam: sea {sea:?} at 0, 2.5 and 15 m/s; river {river:?} at 15 m/s");
+    assert!(sea[0] < 0.001 && sea[1] < 0.001, "foam with little wind: {sea:?}");
+    // Monahan's 3.9% at 15 m/s. The pixels counted are those 40 levels over the calm sea: a crest's
+    // soft rim as well as its middle, through most of its life, so not the cover itself.
+    assert!((0.005..0.08).contains(&sea[2]), "{:.3} of the sea under foam at 15 m/s", sea[2]);
+    assert!(river[0] < 0.001, "a river's whitecaps: {river:?}");
+}
+
+/// The GPU milliseconds of the G-buffer and the sun's cascades, averaged over eight frames, for
+/// a tile wholly wood (or bare) seen from `height` m over its middle looking north `pitch_deg`
+/// down, 640 by 360, the sun 40 degrees up; and how many trees the tile holds.
+fn wood_cost(wooded: bool, height: f64, pitch_deg: f64) -> Option<(f64, f64, usize)> {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    let mut capture = Capture::for_test(640, 360)?;
+    if !capture.set_gpu_timing(true) {
+        return None;
+    }
+    capture.add_reference_ground();
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    if wooded {
+        wood(&mut t, (0, 0), (4096, 4096));
+    }
+    t.buildings.push(VectorFeature {
+        id: Some(9),
+        ordinal: 0,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(100, 100), (100, 140), (140, 140), (140, 100)]),
+            holes: Vec::new(),
+        }]),
+        attributes: Building { render_height: Some(6.0), ..Building::default() },
+    });
+    let (lat, lon) = geo(key(), DVec2::splat(2048.0), 4096);
+    let s = surface(-surface(0.0).geoid(lat, lon) as f32);
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    link.want([Arc::new(t)]).unwrap();
+    let [north, east, down] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -down;
+    let pitch = pitch_deg.to_radians();
+    let forward = north * pitch.cos() - up * pitch.sin();
+    let inputs = FrameInputs {
+        eye_ecef: DVec3::from(to_ecef(lat, lon, height)),
+        forward: forward.as_vec3(),
+        up: (up - forward * forward.dot(up)).normalize().as_vec3(),
+        fov_y: 50_f32.to_radians(),
+        sun: (up * 0.64 + east * 0.77).normalize().as_vec3(),
+        exposure: Exposure::Manual(8.0),
+        dt: 1.0 / 60.0,
+    };
+    let start = Instant::now();
+    while link.status().gpu_tiles != 1 {
+        capture.frame(&inputs).unwrap();
+        assert!(start.elapsed() < Duration::from_secs(60), "{:?}", link.status());
+    }
+    let trees = link.status().trees;
+    let (mut gbuffer, mut shadow) = (0.0, 0.0);
+    for _ in 0..8 {
+        capture.frame(&inputs).unwrap();
+        let times = capture.gpu_times().unwrap();
+        let pass = |name: &str| times.iter().filter(|(n, _)| *n == name).map(|(_, ms)| ms).sum::<f64>();
+        gbuffer += pass("gbuffer") / 8.0;
+        shadow += pass("terrain shadow") / 8.0;
+    }
+    link.shutdown();
+    Some((gbuffer, shadow, trees))
+}
+
+/// Not a check: what a wholly wooded tile's trees cost the G-buffer and the cascades on this
+/// machine's GPU, from in the wood and from above. Run with `--ignored --nocapture`.
+#[test]
+#[ignore]
+fn measure_the_trees_gpu_cost() {
+    for (label, height, pitch) in
+        [("from 40 m, level", 40.0, 2.0), ("from 600 m, 30 degrees down", 600.0, 30.0)]
+    {
+        let Some((bare_g, bare_s, _)) = wood_cost(false, height, pitch) else { return };
+        let (wood_g, wood_s, trees) = wood_cost(true, height, pitch).unwrap();
+        eprintln!(
+            "{label}: {trees} trees; G-buffer {bare_g:.2} -> {wood_g:.2} ms, cascades {bare_s:.2} -> {wood_s:.2} ms"
+        );
+    }
 }

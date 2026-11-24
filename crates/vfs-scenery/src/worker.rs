@@ -20,6 +20,10 @@ pub struct SceneryStatus {
     pub deferred_tiles: usize,
     pub evictions: u64,
     pub buildings: usize,
+    /// Streetlamps in the resident tiles.
+    pub lamps: usize,
+    /// Trees in the resident tiles.
+    pub trees: usize,
     pub last_build_micros: u64,
     pub last_mesh: MeshStats,
     pub cpu_error: Option<String>,
@@ -147,22 +151,10 @@ impl SceneryLink {
     pub(crate) fn poll(&self) -> Option<Ready> {
         self.results.lock().unwrap().try_recv().ok()
     }
-    pub(crate) fn gpu_status(
-        &self,
-        tiles: usize,
-        bytes: usize,
-        buildings: usize,
-        deferred: usize,
-        evictions: u64,
-        error: Option<String>,
-    ) {
-        let mut s = self.shared.state.lock().unwrap();
-        s.status.gpu_tiles = tiles;
-        s.status.gpu_bytes = bytes;
-        s.status.deferred_tiles = deferred;
-        s.status.evictions = evictions;
-        s.status.buildings = buildings;
-        s.status.gpu_error = error;
+    /// Sets the status the GPU side reports: its residents, their bytes, buildings and lamps,
+    /// deferred tiles, evictions and error.
+    pub(crate) fn gpu_status(&self, report: impl FnOnce(&mut SceneryStatus)) {
+        report(&mut self.shared.state.lock().unwrap().status);
     }
     pub fn shutdown(&self) {
         self.shared.state.lock().unwrap().stop = true;

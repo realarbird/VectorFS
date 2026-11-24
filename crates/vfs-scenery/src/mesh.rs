@@ -27,6 +27,24 @@ const WATER_LIFT_M: f64 = 0.25;
 /// into the edge. At KBOS that strip is 0.25 to 2 m up and 20 to 40 m wide, and the sea at mean sea
 /// level left it showing the photograph. Coasts with larger tides still show a narrower strip.
 const SEA_LEVEL_M: f64 = 1.5;
+/// The share of the night windows' full light (scenery.wgsl) a building's walls give off by its
+/// height: offices and blocks of flats, from 15 m up, the full 40 nits a lit pane; houses, up to
+/// 6 m, a fifth of it, as most of their windows are curtained at night; in between, a blend. A
+/// house's wall then gives off about 0.6 nits on average, about a lit street's 0.4. A big low
+/// building, a footprint over 5 000 m² up to 20 m tall, is a warehouse, a factory, a hall or a
+/// big shop, with few windows: a house's share. Estimates.
+const HOUSE_WINDOWS: f32 = 0.2;
+const HOUSE_HEIGHT_M: f64 = 6.0;
+const TOWER_HEIGHT_M: f64 = 15.0;
+const BIG_BOX_M2: f64 = 5_000.0;
+const BIG_BOX_HEIGHT_M: f64 = 20.0;
+fn window_share(height: f64, footprint_m2: f64) -> f32 {
+    if footprint_m2 > BIG_BOX_M2 && height <= BIG_BOX_HEIGHT_M {
+        return HOUSE_WINDOWS;
+    }
+    let t = ((height - HOUSE_HEIGHT_M) / (TOWER_HEIGHT_M - HOUSE_HEIGHT_M)).clamp(0.0, 1.0) as f32;
+    HOUSE_WINDOWS + (1.0 - HOUSE_WINDOWS) * t
+}
 /// How far around each vertex of a river the ground is searched for its surface: a couple of
 /// elevation posts at the contact zoom, and about as far as a mapped shore strays from the real one.
 const RIVER_REACH_M: f64 = 15.0;
@@ -46,6 +64,12 @@ impl BuildingVertex {
     }
     pub fn albedo(&self) -> [f32; 3] {
         [self.albedo[0], self.albedo[1], self.albedo[2]].map(|c| f32::from(c) / 255.0)
+    }
+    /// The share of the night windows' full light its wall gives off, in the albedo's fourth
+    /// component: by the building's height. For water, how far the wind runs over it as a share
+    /// of the open sea's, for its whitecaps; water gives off no window light.
+    pub fn windows(&self) -> f32 {
+        f32::from(self.albedo[3]) / 255.0
     }
     /// [`BUILDING`] or [`WATER`].
     pub fn material(&self) -> i8 {
@@ -93,6 +117,12 @@ pub struct BuildingMesh {
     pub water_first: usize,
     pub parts: Vec<BuildingPart>,
     pub stats: MeshStats,
+    /// Streetlamps along the tile's built-up roads, their feet relative to `centre`.
+    pub lamps: Vec<StreetLamp>,
+    pub lamp_stats: LampStats,
+    /// Trees in the tile's woods, conifers first, their feet relative to `centre`.
+    pub trees: Vec<Tree>,
+    pub tree_stats: TreeStats,
     pub stamp: SurfaceStamp,
     pub build_micros: u64,
 }
@@ -107,12 +137,17 @@ impl BuildingMesh {
         (0..self.triangles()).map(|i| std::array::from_fn(|j| self.vertices[self.indices.at(i * 3 + j)]))
     }
     pub fn gpu_bytes(&self) -> usize {
-        self.vertices.len() * size_of::<BuildingVertex>() + self.indices.as_bytes().len()
+        self.vertices.len() * size_of::<BuildingVertex>()
+            + self.indices.as_bytes().len()
+            + self.lamps.len() * size_of::<StreetLamp>()
+            + self.trees.len() * size_of::<Tree>()
     }
     pub fn bytes(&self) -> usize {
         self.vertices.capacity() * size_of::<BuildingVertex>()
             + self.indices.capacity_bytes()
             + self.parts.capacity() * size_of::<BuildingPart>()
+            + self.lamps.capacity() * size_of::<StreetLamp>()
+            + self.trees.capacity() * size_of::<Tree>()
             + self.stamp.bytes()
             + self.generation.capacity()
             + self.content_hash.capacity()
@@ -174,10 +209,10 @@ pub(crate) fn tile_centre(key: TileKey) -> DVec3 {
 fn up(lat: f64, lon: f64) -> DVec3 {
     DVec3::new(lat.cos() * lon.cos(), lat.cos() * lon.sin(), lat.sin())
 }
-fn ecef(lat: f64, lon: f64, h: f64) -> DVec3 {
+pub(crate) fn ecef(lat: f64, lon: f64, h: f64) -> DVec3 {
     DVec3::from(to_ecef(lat, lon, h))
 }
-fn dependency_keys(key: TileKey, p: Point, extent: u32, targets: &mut BTreeSet<TileKey>) {
+pub(crate) fn dependency_keys(key: TileKey, p: Point, extent: u32, targets: &mut BTreeSet<TileKey>) {
     let (lat, lon) = geo(key, DVec2::new(f64::from(p.x), f64::from(p.y)), extent);
     if let Ok(k) = TileKey::at(lat, lon, CONTACT_ZOOM) {
         let n = 1_i64 << CONTACT_ZOOM;
@@ -437,7 +472,8 @@ fn emit(
     mesh: &mut BuildingMesh,
     tri: [ClipVertex; 3],
     normal: DVec3,
-    colour: [f32; 3],
+    // Linear albedo, then the share of the night windows' light.
+    colour: [f32; 4],
     extent: u32,
     material: i8,
 ) -> Result<usize> {
@@ -495,12 +531,7 @@ fn emit(
                     (normal.z * 127.0).round().clamp(-127.0, 127.0) as i8,
                     material,
                 ],
-                albedo: [
-                    (colour[0].clamp(0.0, 1.0) * 255.0).round() as u8,
-                    (colour[1].clamp(0.0, 1.0) * 255.0).round() as u8,
-                    (colour[2].clamp(0.0, 1.0) * 255.0).round() as u8,
-                    255,
-                ],
+                albedo: colour.map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8),
             });
         }
         count += 1;
@@ -538,6 +569,10 @@ pub fn build_buildings_with_exclusions(
         water_first: 0,
         parts: Vec::new(),
         stats: MeshStats::default(),
+        lamps: Vec::new(),
+        lamp_stats: LampStats::default(),
+        trees: Vec::new(),
+        tree_stats: TreeStats::default(),
         stamp: SurfaceStamp::new(surface, BTreeSet::new()),
         build_micros: 0,
     };
@@ -628,6 +663,8 @@ pub fn build_buildings_with_exclusions(
                     return Err(SceneryError::Invalid("minimum height above roof"));
                 }
                 let colour = albedo(&feature.attributes, feature.id.unwrap_or(u64::from(feature.ordinal)));
+                let windows = window_share(height - minimum, area_m2);
+                let shade = |k: f32| [colour[0] * k, colour[1] * k, colour[2] * k, windows];
                 let first = mesh.vertices.len();
                 let vertex = |p: Point, h: f64| {
                     let (ll, geoid) = samples[&(p.x, p.y)];
@@ -646,7 +683,7 @@ pub fn build_buildings_with_exclusions(
                             &mut mesh,
                             p.map(|p| vertex(p, height)),
                             normal,
-                            colour.map(|c| c * 0.8),
+                            shade(0.8),
                             feature.extent,
                             BUILDING,
                         )?;
@@ -655,7 +692,7 @@ pub fn build_buildings_with_exclusions(
                                 &mut mesh,
                                 p.map(|p| vertex(p, minimum)),
                                 -normal,
-                                colour.map(|c| c * 0.6),
+                                shade(0.6),
                                 feature.extent,
                                 BUILDING,
                             )?;
@@ -670,8 +707,10 @@ pub fn build_buildings_with_exclusions(
                                 vertex(*b, height),
                             );
                             let wall = normal.cross(bb.world - ba.world).normalize();
-                            walls += emit(&mut mesh, [ba, ta, bb], wall, colour, feature.extent, BUILDING)?;
-                            walls += emit(&mut mesh, [bb, ta, tb], wall, colour, feature.extent, BUILDING)?;
+                            walls +=
+                                emit(&mut mesh, [ba, ta, bb], wall, shade(1.0), feature.extent, BUILDING)?;
+                            walls +=
+                                emit(&mut mesh, [bb, ta, tb], wall, shade(1.0), feature.extent, BUILDING)?;
                         }
                     }
                     Ok(())
@@ -728,6 +767,15 @@ pub fn build_buildings_with_exclusions(
         let sea = a.class.as_deref() == Some("ocean");
         // A river falls along its course, so it follows the ground; other water lies flat.
         let river = a.class.as_deref() == Some("river");
+        // How far the wind runs over it, as a share of the open sea's, for its whitecaps (the
+        // shader's `whitecaps`): rivers raise none, ponds few. Estimates.
+        let fetch = match a.class.as_deref() {
+            Some("ocean") => 1.0,
+            Some("lake") => 0.8,
+            Some("river") => 0.0,
+            Some("pond") | Some("swimming_pool") => 0.1,
+            _ => 0.4,
+        };
         for polygon in polygons {
             let result = (|| -> Result<()> {
                 let Topology { points, triangles, .. } = topology(polygon, &mut budget)?;
@@ -783,7 +831,8 @@ pub fn build_buildings_with_exclusions(
                 let emitted = (|| -> Result<()> {
                     for t in triangles.as_chunks::<3>().0 {
                         let p = t.map(|i| points[i]);
-                        emit(&mut mesh, p.map(vertex), normal, WATER_ALBEDO, feature.extent, WATER)?;
+                        let [r, g, b] = WATER_ALBEDO;
+                        emit(&mut mesh, p.map(vertex), normal, [r, g, b, fetch], feature.extent, WATER)?;
                     }
                     Ok(())
                 })();
@@ -804,16 +853,36 @@ pub fn build_buildings_with_exclusions(
         }
     }
     mesh.indices = crate::indices::compact(&mut mesh.vertices);
-    if !mesh.vertices.is_empty() {
+    (mesh.lamps, mesh.lamp_stats) = place_lamps(tile, surface, centre, &mut targets);
+    (mesh.trees, mesh.tree_stats) = place_trees(tile, surface, centre, &mut targets);
+    if !mesh.vertices.is_empty() || !mesh.lamps.is_empty() || !mesh.trees.is_empty() {
         let mut low = DVec3::splat(f64::INFINITY);
         let mut high = DVec3::splat(f64::NEG_INFINITY);
-        for v in &mesh.vertices {
-            let p = DVec3::from_array(v.position.map(f64::from));
+        let lamp_tops = mesh.lamps.iter().map(|l| {
+            let foot = DVec3::from_array(l.foot.map(f64::from));
+            foot + normal * f64::from(l.height)
+        });
+        for p in mesh
+            .vertices
+            .iter()
+            .map(|v| DVec3::from_array(v.position.map(f64::from)))
+            .chain(mesh.lamps.iter().map(|l| DVec3::from_array(l.foot.map(f64::from))))
+            .chain(lamp_tops)
+            .chain(mesh.trees.iter().flat_map(|t| {
+                let foot = DVec3::from_array(t.foot.map(f64::from));
+                [foot, foot + normal * f64::from(t.height)]
+            }))
+        {
             low = low.min(p);
             high = high.max(p);
         }
         let centre = (low + high) * 0.5;
-        mesh.bounds = (mesh.centre + centre, centre.distance(high));
+        // A lamp's pool of light reaches POOL_REACH of its heights around its foot.
+        let pools =
+            mesh.lamps.iter().map(|l| vfs_render::POOL_REACH * f64::from(l.height)).fold(0.0, f64::max);
+        // And a tree's crown spreads round its trunk.
+        let crowns = mesh.trees.iter().map(|t| f64::from(t.radius)).fold(0.0, f64::max);
+        mesh.bounds = (mesh.centre + centre, centre.distance(high) + pools.max(crowns));
     }
     mesh.stamp = SurfaceStamp::new(surface, targets);
     mesh.build_micros = started.elapsed().as_micros().min(u128::from(u64::MAX)) as u64;

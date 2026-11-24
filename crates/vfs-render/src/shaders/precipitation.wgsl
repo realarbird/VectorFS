@@ -32,6 +32,8 @@ struct Drops {
 @group(2) @binding(3) var<uniform> cloud_shadow: CloudShadow;
 @group(2) @binding(4) var cloud_shadow_map: texture_2d<f32>;
 @group(2) @binding(5) var cloud_shadow_sampler: sampler;
+// The town's light going up (haze_light.wgsl's haze_glow), which lights drops over it at night.
+@group(2) @binding(6) var cloud_glow_map: texture_2d<f32>;
 
 // Narrower than a pixel, a streak is drawn a pixel and a half wide with as much less opacity, but
 // never under this share of it: at its true share a raindrop a few metres off is a few hundredths
@@ -106,5 +108,5 @@ fn fs_drop(in: DropOut) -> @location(0) vec4f {
     let phase = hg_phase(cosine, drops.look.z) + drops.look.w * (0.5 - 0.5 * cosine);
     let light = drops.look.y * air_light(phase);
     // Premultiplied: the drop's light over what it hides.
-    return vec4f(light * alpha, alpha);
+    return vec4f(light * alpha * view.eye.y, alpha);
 }

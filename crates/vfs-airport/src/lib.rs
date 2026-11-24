@@ -14,13 +14,15 @@ use bytemuck::{Pod, Zeroable};
 use glam::DVec3;
 use vfs_core::types::TerrainSampler;
 use vfs_render::{
-    FOG_WGSL, FORWARD_WGSL, FrameView, GeometryPass, Gpu, Hot, Reloads, Shader, Source, VIEW_WGSL,
-    depth_state, gbuffer_targets, transparent_depth_state, transparent_target,
+    FOG_WGSL, FORWARD_WGSL, FrameView, GeometryPass, Gpu, Hot, LAMP_POOLS_WGSL, PoolLamp, Reloads, Shader,
+    Source, Uplight, VIEW_WGSL, depth_state, gbuffer_targets, lamp_pipelines, lamp_pool_constants,
+    transparent_depth_state, transparent_target,
 };
 use vfs_world::airports::Airport;
 
 pub use geometry::{
-    APPROACH_BEAM, BLUE, Geometry, Light, LightKind, PAPI_BEAM, TaxiwayPlan, beam, papi_colour, reciprocal,
+    APPROACH_BEAM, BAR_BEAM, BLUE, FACADE_HEIGHT, FACADE_LUMENS, FloodMast, Geometry, Light, LightKind,
+    MAST_HEIGHT, MAST_LUMENS, MAST_SPACING, PAPI_BEAM, TaxiwayPlan, beam, papi_colour, reciprocal,
 };
 pub use kit::{
     KJAC_LAYOUT_TOML, KitError, Layout, LayoutCatalogueDelta, PlacedStructure, RunwayFrame, RunwaySpec,
@@ -37,7 +39,15 @@ const FLASH_BOOST: f32 = 2.4;
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Uniform {
     offset: [f32; 4],
+    /// xyz: the ellipsoid's normal at the anchor, the way the floodlight masts stand.
+    up: [f32; 4],
 }
+
+/// The apron floodlights' light, their lumens their own (taxiways.rs): a cool white, against the
+/// airport's incandescent [1, 0.95, 0.82]; switched on at sunset; the head 2 m across. Estimates.
+const FLOOD_COLOUR: [f32; 3] = [0.92, 0.96, 1.0];
+const FLOOD_ON_DEG: f64 = -1.0;
+const FLOOD_LENS_M: f32 = 2.0;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -47,6 +57,15 @@ struct LightInstance {
     colour: [f32; 3],
     /// The lamp's intensity in frame units: candela over `NITS_PER_UNIT`.
     intensity: f32,
+    /// How high the fixture stands over the surface, metres, where it stands on or beside a
+    /// runway whose wet pavement mirrors it (`LightKind::on_pavement`).
+    ground: f32,
+    /// That runway's centreline ends, relative to the anchor, and its half width, metres;
+    /// a negative half width for a lamp with no runway to mirror it.
+    strip_start: [f32; 3],
+    strip_half: f32,
+    strip_end: [f32; 3],
+    _pad: f32,
 }
 
 /// The colour `light` shows an eye at `eye` this frame, with flasher `lit` flashing: a PAPI unit
@@ -59,9 +78,41 @@ pub fn shown_colour(light: &Light, eye: DVec3, lit: Option<u32>) -> [f32; 3] {
         LightKind::Approach(_) => [0.0; 3],
         _ => light.colour,
     };
-    let width = if matches!(light.kind, LightKind::Papi(_)) { PAPI_BEAM } else { APPROACH_BEAM };
+    let width = match light.kind {
+        LightKind::Papi(_) => PAPI_BEAM,
+        LightKind::Threshold | LightKind::End => BAR_BEAM,
+        _ => APPROACH_BEAM,
+    };
     let share = light.aim.map_or(1.0, |aim| beam(aim, light.ecef, eye, width));
     colour.map(|c| c * share)
+}
+
+/// The rotating beacon turns at 12 rpm, its white and green lenses half a turn apart, so each
+/// colour flashes once every 5 s; each beam has a Gaussian width of 3 degrees in azimuth (5
+/// degrees across at half its intensity), so a flash lasts about 0.07 s. Upwards it is brightest
+/// a few degrees over the horizon. Estimates of the order of an L-801 beacon's. It runs from
+/// sunset to sunrise: with the sun's centre this many degrees under the horizon.
+const BEACON_RPM: f64 = 12.0;
+const BEACON_BEAM: f64 = 3.0 * std::f64::consts::PI / 180.0;
+const BEACON_SUNSET_DEG: f64 = -0.833;
+
+/// The share of its peak intensity the beacon's white (`green` false) or green lens sends an eye
+/// at `azimuth` from it (radians clockwise from north) and `elevation` over its horizontal,
+/// `seconds` into its turning.
+pub fn beacon_share(seconds: f64, azimuth: f64, elevation: f64, green: bool) -> f32 {
+    let tau = std::f64::consts::TAU;
+    // The turn starts with the white lens facing east and the green west, so an eye north or
+    // south of it sees no flash for the first quarter of a turn.
+    let start = 0.25 * tau + if green { 0.5 * tau } else { 0.0 };
+    let facing = (seconds * BEACON_RPM / 60.0).rem_euclid(1.0) * tau + start;
+    let off = (azimuth - facing + 0.5 * tau).rem_euclid(tau) - 0.5 * tau;
+    let smooth = |a: f64, b: f64, x: f64| {
+        let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    };
+    let degrees = elevation.to_degrees();
+    let upward = smooth(-15.0, 2.0, degrees) * (1.0 - 0.7 * smooth(10.0, 40.0, degrees));
+    ((-(off / BEACON_BEAM).powi(2)).exp() * upward) as f32
 }
 
 /// The sequenced approach light bar lit `seconds` into the flash, of bars `0..=farthest` counted
@@ -71,15 +122,27 @@ pub fn flashing_bar(seconds: f64, farthest: u32) -> u32 {
     farthest - (phase * f64::from(farthest + 1)).floor().min(f64::from(farthest)) as u32
 }
 
-/// The sprite profile's integral: a sprite of half-width `h` whose centre has radiance `p` gives
-/// off `p * SPRITE_PROFILE * h^2`. The profile is `smoothstep(1, 0, r)^2` (airport.wgsl), and
-/// `2 pi * integral of (1 - 3r^2 + 2r^3)^2 r dr from 0 to 1` is `6 pi / 35`.
-pub const SPRITE_PROFILE: f32 = 6.0 * std::f32::consts::PI / 35.0;
+/// The sprite profile's integral (airport.wgsl draws lamps with it), shared with the stars and the
+/// streetlamps.
+pub use vfs_render::SPRITE_PROFILE;
 
-/// The airport shader's pieces, with [`SPRITE_PROFILE`] written in so the two cannot differ.
+/// The quads along one lamp's wet reflection, each following the Earth's curve (airport.wgsl).
+const REFLECTION_PIECES: u32 = 8;
+
+/// The airport shader's pieces, with [`SPRITE_PROFILE`] (among the lamp pools' constants) and
+/// [`REFLECTION_PIECES`] written in so the shader and the draw cannot differ, and the lamp pools
+/// for the apron floodlights.
 fn shader_sources() -> Vec<Source> {
-    let profile = format!("const SPRITE_PROFILE: f32 = {SPRITE_PROFILE:?};\n");
-    vec![VIEW_WGSL.into(), FOG_WGSL.into(), FORWARD_WGSL.into(), profile.into(), AIRPORT_WGSL.into()]
+    let constants =
+        format!("const REFLECTION_PIECES: u32 = {REFLECTION_PIECES}u;\n") + &lamp_pool_constants();
+    vec![
+        VIEW_WGSL.into(),
+        FOG_WGSL.into(),
+        FORWARD_WGSL.into(),
+        constants.into(),
+        LAMP_POOLS_WGSL.into(),
+        AIRPORT_WGSL.into(),
+    ]
 }
 
 /// A light's sprite as the shader draws it, `distance` metres away with `per_pixel` radians to a
@@ -154,6 +217,12 @@ struct Mesh {
     index_count: u32,
     lights: Vec<Light>,
     instances: wgpu::Buffer,
+    /// The apron floodlight masts, one instance each, and how many.
+    floods: Option<(wgpu::Buffer, u32)>,
+    /// The light they send up, onto a cloud layer's base.
+    uplight: Arc<[Uplight]>,
+    /// The ellipsoid's normal at the anchor.
+    up: glam::Vec3,
 }
 
 pub struct AirportPass {
@@ -166,6 +235,8 @@ pub struct AirportPass {
     scratch: Vec<LightInstance>,
     /// Seconds of frames drawn, for the approach lights' flash.
     clock: f64,
+    /// Counts the meshes built, for the floodlights' light going up.
+    built: u64,
 }
 
 impl AirportPass {
@@ -200,8 +271,15 @@ impl AirportPass {
             bind_group_layouts: &[Some(view_layout), Some(&layout)],
             immediate_size: 0,
         });
+        // The floodlights' light reads the G-buffer at group 2 too.
+        let lamp_light = vfs_render::lamp_light_layout(device);
+        let light_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("airport floodlight light"),
+            bind_group_layouts: &[Some(view_layout), Some(&layout), Some(&lamp_light)],
+            immediate_size: 0,
+        });
         let pipelines = Hot::new(gpu, "airport", shader_sources(), move |gpu, source| {
-            pipelines(&gpu.device, &pipeline_layout, source)
+            pipelines(&gpu.device, &pipeline_layout, &light_layout, source)
         });
         Self {
             controller: AirportController::default(),
@@ -212,6 +290,7 @@ impl AirportPass {
             pipelines,
             scratch: Vec::new(),
             clock: 0.0,
+            built: 0,
         }
     }
 
@@ -258,6 +337,7 @@ impl AirportPass {
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        let floods = flood_lamps(built.anchor, &built.floods);
         self.mesh = Some(Mesh {
             anchor: built.anchor,
             vertices: buffer(
@@ -273,7 +353,11 @@ impl AirportPass {
             index_count: built.indices.len() as u32,
             lights: built.lights,
             instances,
+            floods: flood_buffer(gpu, &floods),
+            uplight: floods.iter().map(|lamp| lamp.uplight(built.anchor)).collect(),
+            up: zenith(built.anchor),
         });
+        self.built += 1;
     }
 }
 
@@ -294,7 +378,10 @@ impl GeometryPass for AirportPass {
         gpu.queue.write_buffer(
             &self.uniform,
             0,
-            bytemuck::bytes_of(&Uniform { offset: offset.extend(per_pixel).to_array() }),
+            bytemuck::bytes_of(&Uniform {
+                offset: offset.extend(per_pixel).to_array(),
+                up: mesh.up.extend(0.0).to_array(),
+            }),
         );
         // The flash runs from the farthest bar to the threshold, on the display's clock.
         if view.dt.is_finite() {
@@ -308,12 +395,37 @@ impl GeometryPass for AirportPass {
         let lit = bars.map(|farthest| flashing_bar(self.clock, farthest));
         self.scratch.clear();
         for light in &mesh.lights {
-            let colour = shown_colour(light, view.eye_ecef, lit);
+            let colour = match light.kind {
+                LightKind::Beacon(green) => {
+                    // The eye's bearing and elevation from the beacon, in its local frame.
+                    let at = vfs_core::geodesy::from_ecef(light.ecef.to_array());
+                    let [north, east, down] =
+                        vfs_core::geodesy::ned_basis(at.lat, at.lon).map(DVec3::from_array);
+                    let up = -down;
+                    let to_eye = (view.eye_ecef - light.ecef).normalize_or(up);
+                    let azimuth = to_eye.dot(east).atan2(to_eye.dot(north));
+                    let elevation = to_eye.dot(up).clamp(-1.0, 1.0).asin();
+                    let sun = view.sun_ecef.as_dvec3().normalize_or(up).dot(up);
+                    let share = if sun < BEACON_SUNSET_DEG.to_radians().sin() {
+                        beacon_share(self.clock, azimuth, elevation, green)
+                    } else {
+                        0.0
+                    };
+                    light.colour.map(|c| c * share)
+                }
+                _ => shown_colour(light, view.eye_ecef, lit),
+            };
+            let strip = light.strip.filter(|_| light.kind.on_pavement().is_some());
             self.scratch.push(LightInstance {
                 centre: (light.ecef - mesh.anchor).as_vec3().to_array(),
                 size: light.size,
                 colour,
                 intensity: light.intensity_cd / vfs_render::NITS_PER_UNIT,
+                ground: light.kind.on_pavement().unwrap_or(0.0) as f32,
+                strip_start: strip.map_or([0.0; 3], |s| (s.start - mesh.anchor).as_vec3().to_array()),
+                strip_half: strip.map_or(-1.0, |s| s.half_width as f32),
+                strip_end: strip.map_or([0.0; 3], |s| (s.end - mesh.anchor).as_vec3().to_array()),
+                _pad: 0.0,
             });
         }
         gpu.queue.write_buffer(&mesh.instances, 0, bytemuck::cast_slice(&self.scratch));
@@ -328,24 +440,94 @@ impl GeometryPass for AirportPass {
         pass.draw_indexed(0..mesh.index_count, 0, 0..1);
     }
 
+    fn uplight(&self) -> Option<(u64, Arc<[Uplight]>)> {
+        self.mesh.as_ref().map(|mesh| (self.built, Arc::clone(&mesh.uplight)))
+    }
+
+    fn draw_lamp_light(&self, pass: &mut wgpu::RenderPass<'_>) {
+        // The floodlights' light on the aprons and whatever stands on them.
+        let Some(mesh) = &self.mesh else { return };
+        let Some((floods, count)) = &mesh.floods else { return };
+        pass.set_pipeline(&self.pipelines.flood_light);
+        pass.set_bind_group(1, &self.group, &[]);
+        pass.set_vertex_buffer(0, floods.slice(..));
+        pass.draw(0..6, 0..*count);
+    }
+
     fn draw_transparent(&self, pass: &mut wgpu::RenderPass<'_>) {
         let Some(mesh) = &self.mesh else { return };
+        pass.set_bind_group(1, &self.group, &[]);
+        // The floodlights' heads; their light is drawn in the lamp light pass.
+        if let Some((floods, count)) = &mesh.floods {
+            pass.set_pipeline(&self.pipelines.floods);
+            pass.set_vertex_buffer(0, floods.slice(..));
+            pass.draw(0..6, 0..*count);
+        }
         if mesh.lights.is_empty() {
             return;
         }
         pass.set_pipeline(&self.pipelines.light);
-        pass.set_bind_group(1, &self.group, &[]);
         pass.set_vertex_buffer(0, mesh.instances.slice(..));
         pass.draw(0..6, 0..mesh.lights.len() as u32);
+        // Their reflections in wet pavement, in REFLECTION_PIECES quads each; a dry frame's
+        // vertices make no fragments.
+        pass.set_pipeline(&self.pipelines.reflection);
+        pass.draw(0..6 * REFLECTION_PIECES, 0..mesh.lights.len() as u32);
     }
 }
 
 struct Pipelines {
     surface: wgpu::RenderPipeline,
     light: wgpu::RenderPipeline,
+    reflection: wgpu::RenderPipeline,
+    flood_light: wgpu::RenderPipeline,
+    floods: wgpu::RenderPipeline,
 }
 
-fn pipelines(device: &wgpu::Device, layout: &wgpu::PipelineLayout, source: &str) -> Pipelines {
+/// The ellipsoid's normal at `point`.
+fn zenith(point: DVec3) -> glam::Vec3 {
+    let g = vfs_core::geodesy::from_ecef(point.to_array());
+    DVec3::new(g.lat.cos() * g.lon.cos(), g.lat.cos() * g.lon.sin(), g.lat.sin()).as_vec3()
+}
+
+/// The floodlight masts as an instance buffer, their feet relative to `anchor`; none without.
+/// The floodlights on `masts`, their feet relative to `anchor`.
+fn flood_lamps(anchor: DVec3, masts: &[FloodMast]) -> Vec<PoolLamp> {
+    masts
+        .iter()
+        .map(|m| {
+            PoolLamp::new(
+                (m.foot - anchor).as_vec3().to_array(),
+                m.height as f32,
+                FLOOD_COLOUR,
+                m.lumens,
+                FLOOD_ON_DEG,
+                FLOOD_LENS_M,
+            )
+        })
+        .collect()
+}
+
+fn flood_buffer(gpu: &Gpu, lamps: &[PoolLamp]) -> Option<(wgpu::Buffer, u32)> {
+    if lamps.is_empty() {
+        return None;
+    }
+    let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("airport floodlights"),
+        size: std::mem::size_of_val(lamps) as u64,
+        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    gpu.queue.write_buffer(&buffer, 0, bytemuck::cast_slice(lamps));
+    Some((buffer, lamps.len() as u32))
+}
+
+fn pipelines(
+    device: &wgpu::Device,
+    layout: &wgpu::PipelineLayout,
+    light_layout: &wgpu::PipelineLayout,
+    source: &str,
+) -> Pipelines {
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("airport"),
         source: wgpu::ShaderSource::Wgsl(source.into()),
@@ -360,7 +542,9 @@ fn pipelines(device: &wgpu::Device, layout: &wgpu::PipelineLayout, source: &str)
             buffers: &[Some(wgpu::VertexBufferLayout {
                 array_stride: size_of::<geometry::Vertex>() as u64,
                 step_mode: wgpu::VertexStepMode::Vertex,
-                attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32, 2 => Float32x3],
+                attributes: &wgpu::vertex_attr_array![
+                    0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32, 4 => Float32
+                ],
             })],
         },
         fragment: Some(wgpu::FragmentState {
@@ -380,34 +564,42 @@ fn pipelines(device: &wgpu::Device, layout: &wgpu::PipelineLayout, source: &str)
         multiview_mask: None,
         cache: None,
     });
-    let light = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("airport lights"),
-        layout: Some(layout),
-        vertex: wgpu::VertexState {
-            module: &module,
-            entry_point: Some("vs_light"),
-            compilation_options: Default::default(),
-            buffers: &[Some(wgpu::VertexBufferLayout {
-                array_stride: size_of::<LightInstance>() as u64,
-                step_mode: wgpu::VertexStepMode::Instance,
-                attributes: &wgpu::vertex_attr_array![
-                    0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32
-                ],
-            })],
-        },
-        fragment: Some(wgpu::FragmentState {
-            module: &module,
-            entry_point: Some("fs_light"),
-            compilation_options: Default::default(),
-            targets: &[Some(transparent_target())],
-        }),
-        primitive: wgpu::PrimitiveState::default(),
-        depth_stencil: Some(transparent_depth_state()),
-        multisample: wgpu::MultisampleState::default(),
-        multiview_mask: None,
-        cache: None,
-    });
-    Pipelines { surface, light }
+    // Lamps and their reflections: additive, over the lit frame, behind nearer surfaces.
+    let lamps = |label, vertex, fragment| {
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some(label),
+            layout: Some(layout),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some(vertex),
+                compilation_options: Default::default(),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: size_of::<LightInstance>() as u64,
+                    step_mode: wgpu::VertexStepMode::Instance,
+                    attributes: &wgpu::vertex_attr_array![
+                        0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32, 4 => Float32,
+                        5 => Float32x3, 6 => Float32, 7 => Float32x3
+                    ],
+                })],
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some(fragment),
+                compilation_options: Default::default(),
+                targets: &[Some(transparent_target())],
+            }),
+            primitive: wgpu::PrimitiveState { cull_mode: None, ..Default::default() },
+            depth_stencil: Some(transparent_depth_state()),
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        })
+    };
+    let light = lamps("airport lights", "vs_light", "fs_light");
+    let reflection = lamps("airport light reflections", "vs_reflection", "fs_reflection");
+    let [flood_light, floods] =
+        lamp_pipelines(device, layout, light_layout, &module, "vs_flood_light", "vs_flood");
+    Pipelines { surface, light, reflection, flood_light, floods }
 }
 
 #[cfg(test)]
@@ -418,6 +610,28 @@ mod tests {
     #[test]
     fn hot_reload_finds_the_shader_it_was_built_from() {
         assert_eq!(std::fs::read_to_string(AIRPORT_WGSL.path).unwrap(), AIRPORT_WGSL.text);
+    }
+
+    /// The beacon flashes white towards an eye once every 5 s and green half that later, each
+    /// flash a fraction of a second; dimmer far below its horizontal.
+    #[test]
+    fn the_beacon_flashes_white_then_green_every_five_seconds() {
+        let south = std::f64::consts::PI;
+        // White starts facing east and faces south a quarter of a turn later: 1.25 s at 12 rpm.
+        let at = |t: f64, green: bool| beacon_share(t, south, 3f64.to_radians(), green);
+        assert!(at(1.25, false) > 0.95, "{}", at(1.25, false));
+        assert!(at(1.25, true) < 1e-6);
+        assert!(at(3.75, true) > 0.95, "{}", at(3.75, true));
+        assert!(at(6.25, false) > 0.95, "a turn later");
+        // Nothing towards an eye due north for the first second.
+        assert!((0..60).all(|i| beacon_share(f64::from(i) / 60.0, 0.0, 0.05, false) < 1e-6
+            && beacon_share(f64::from(i) / 60.0, 0.0, 0.05, true) < 1e-6));
+        // The flash: half the peak or more within 0.03 s either side (2.2 degrees of turn),
+        // nothing a quarter of a second off.
+        assert!(at(1.25 + 0.03, false) > 0.5 && at(1.25 + 0.25, false) < 1e-3);
+        // Much less for an eye well below it, as on the ground close by.
+        assert!(beacon_share(1.25, south, -20f64.to_radians(), false) < 0.01);
+        assert!(beacon_share(1.25, south, 30f64.to_radians(), false) < at(1.25, false));
     }
 
     /// The flash runs from the farthest flasher to the threshold twice a second, at any frame

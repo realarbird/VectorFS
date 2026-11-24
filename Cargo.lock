@@ -3439,8 +3439,10 @@ name = "vfs-airport"
 version = "0.2.0"
 dependencies = [
  "bytemuck",
+ "earcutr",
  "glam",
  "log",
+ "png",
  "serde",
  "serde_json",
  "toml",

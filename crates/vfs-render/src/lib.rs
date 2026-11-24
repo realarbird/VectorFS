@@ -5,9 +5,11 @@ mod capture;
 mod cloud_noise;
 mod clouds;
 mod frame;
+mod glow;
 mod gpu;
 mod ground;
 mod hot;
+mod lamp_pools;
 mod lamps;
 mod occlusion;
 mod post;
@@ -24,13 +26,18 @@ pub use clouds::CloudLayer;
 pub use frame::{
     CascadeViews, DEPTH_COMPARE, DEPTH_FORMAT, FOG_WGSL, FORWARD_WGSL, FrameView, GBUFFER_ALBEDO,
     GBUFFER_EMISSIVE, GBUFFER_MOTION, GBUFFER_NORMAL, GeometryPass, NITS_PER_UNIT, OverlayPass, VIEW_WGSL,
-    depth_state, forward_layout, gbuffer_targets, transparent_depth_state, transparent_target,
+    depth_state, forward_layout, gbuffer_targets, lamp_light_layout, lamp_light_target,
+    transparent_depth_state, transparent_target,
 };
 pub use glam;
 pub use gpu::{Gpu, NoAdapter, Presenter, smoke_test};
 pub use ground::ReferenceGround;
 pub use hot::{Hot, Reloads, Shader, Source, embedded};
-pub use lamps::{Lamp, MAX_LAMPS};
+pub use lamp_pools::{
+    GROUND_REFLECTANCE, LAMP_POOLS_WGSL, POOL_REACH, PoolLamp, Uplight, lamp_pipelines, lamp_pool_constants,
+    lamp_spread, peak_candela,
+};
+pub use lamps::{Lamp, MAX_LAMPS, SPRITE_PROFILE};
 pub use post::Exposure;
 pub use renderer::{CLOCK_WRAP_S, FrameInputs, HDR_FORMAT, MIN_RENDER_SCALE, Renderer};
 pub use shadow::{

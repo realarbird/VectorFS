@@ -8,6 +8,7 @@ publish.workspace = true
 
 [dependencies]
 bytemuck.workspace = true
+earcutr.workspace = true
 glam.workspace = true
 log.workspace = true
 serde.workspace = true
@@ -17,6 +18,9 @@ vfs-core.workspace = true
 vfs-render.workspace = true
 vfs-world.workspace = true
 wgpu.workspace = true
+
+[dev-dependencies]
+png.workspace = true
 
 [lints]
 workspace = true

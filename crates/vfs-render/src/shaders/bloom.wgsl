@@ -2,8 +2,15 @@
 // 13-tap downsample chain, then a tent-filtered upsample added back up the chain. The first
 // downsample weights each tap by 1 / (1 + luma) so single bright pixels cannot flicker.
 
+// exposure.wgsl's settings: limits.w is the frame's pre-exposure (view.wgsl's eye.y).
+struct Settings {
+    range: vec4f,
+    limits: vec4f,
+}
+
 @group(0) @binding(0) var source: texture_2d<f32>;
 @group(0) @binding(1) var linear: sampler;
+@group(0) @binding(2) var<uniform> settings: Settings;
 
 struct Varyings {
     @builtin(position) position: vec4f,
@@ -23,8 +30,9 @@ fn tap(uv: vec2f) -> vec3f {
     return textureSampleLevel(source, linear, uv, 0.0).rgb;
 }
 
+/// The firefly weight of `c`, as written pre-exposed: by its luma in the frame's own units.
 fn karis(c: vec3f) -> f32 {
-    return 1.0 / (1.0 + dot(c, vec3f(0.2126, 0.7152, 0.0722)));
+    return 1.0 / (1.0 + dot(c, vec3f(0.2126, 0.7152, 0.0722)) / settings.limits.w);
 }
 
 fn downsample(uv: vec2f, karis_average: bool) -> vec3f {

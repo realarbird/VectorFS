@@ -9,14 +9,12 @@ use crate::atmosphere::{ATMOSPHERE, Atmosphere, bind_group, texture_entry, unifo
 use crate::frame::{DEPTH_FORMAT, FOG_WGSL, NITS_PER_UNIT, Targets, VIEW_WGSL};
 use crate::gpu::Gpu;
 use crate::hot::{Hot, Reloads, Shader, Source};
+use crate::lamps::SPRITE_PROFILE;
 use crate::renderer::HDR_FORMAT;
 use crate::timing::Timer;
 
 const STARS: Shader = crate::shader!("shaders/stars.wgsl");
 const CATALOGUE: &str = include_str!("../data/stars.csv");
-/// The integral of the sprite profile `smoothstep(1, 0, r)^2` over its square, as in the airport's
-/// lights: a sprite of half-width `h` whose centre has radiance `p` gives off `p * this * h^2`.
-const SPRITE_PROFILE: f32 = 6.0 * std::f32::consts::PI / 35.0;
 /// A star of visual magnitude 0 gives this illuminance outside the atmosphere, lux.
 const LUX_AT_MAGNITUDE_ZERO: f64 = 2.54e-6;
 

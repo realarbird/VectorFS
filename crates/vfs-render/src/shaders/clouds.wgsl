@@ -33,6 +33,9 @@ struct Clouds {
 // The composite's alone: what the haze's light (haze_light.wgsl) needs of the shadow map.
 @group(0) @binding(11) var cloud_shadow_map: texture_2d<f32>;
 @group(0) @binding(12) var cloud_shadow_sampler: sampler;
+// The light the lamps below send up onto the base (haze_light.wgsl's cloud_glow): the march's and
+// the composite's.
+@group(0) @binding(13) var cloud_glow_map: texture_2d<f32>;
 
 const EARTH_RADIUS: f32 = 6371000.0;
 const SHAPE_SCALE: f32 = 5200.0;
@@ -98,6 +101,10 @@ fn phase(c: f32, g: f32) -> f32 {
     return (1.0 - h) / (12.566 * pow(1.0 + h - 2.0 * g * c, 1.5));
 }
 
+/// How much sunlight reaches `start` through the layer: five widening steps for the nearby
+/// shape (922 m), then one sample standing for the rest of the way to the layer's top. Without
+/// it a point low in a deck under a low sun, with kilometres of cloud still towards the sun, was
+/// lit as if 922 m of it were all.
 fn light_march(start: vec3f, sun: vec3f) -> f32 {
     var p = start;
     var optical = 0.0;
@@ -106,6 +113,11 @@ fn light_march(start: vec3f, sun: vec3f) -> f32 {
         p += sun * stride;
         optical += density(p, false) * stride;
         stride *= 1.5;
+    }
+    let rise = dot(sun, clouds.up.xyz);
+    let rest = min((clouds.layer.y - altitude_at(p)) / max(rise, 0.05), LONGEST_MARCH);
+    if (rest > 0.0) {
+        optical += density(p + sun * (0.5 * rest), false) * rest;
     }
     return exp(-optical * EXTINCTION);
 }
@@ -160,23 +172,30 @@ fn fs_march(in: Varyings) -> @location(0) vec4f {
     } else {
         finish = select(upper.y, lower.x, lower.x > 0.0);
     }
-    let terrain = shell(clouds.layer.z, mu);
-    if (terrain.x > 0.0) {
-        finish = min(finish, terrain.x);
-    }
-    // Stop at the nearest surface in this pixel's footprint of the full-size depth.
+    // Stop at the farthest surface in this pixel's footprint of the full-size depth, or go on
+    // past it where any of the footprint is sky. The composite takes the cloud off each full-size
+    // pixel whose surface is nearer than the layer. Stopping at the nearest surface instead left
+    // the footprint's sky pixels without their cloud: a band of clear sky along the horizon and
+    // around every silhouette, bright towards a low sun.
     let full = vec2i(textureDimensions(depth_tex));
     let footprint = i32(clouds.march.x);
     let corner = vec2i(floor(in.position.xy)) * footprint;
-    var nearest = 0.0;
+    var farthest = 1.0;
     for (var y = 0; y < footprint; y++) {
         for (var x = 0; x < footprint; x++) {
-            nearest = max(nearest, textureLoad(depth_tex, clamp(corner + vec2i(x, y), vec2i(0), full - 1), 0));
+            farthest = min(farthest, textureLoad(depth_tex, clamp(corner + vec2i(x, y), vec2i(0), full - 1), 0));
         }
     }
-    if (nearest > 0.0) {
-        let surface = view.inv_view_proj * vec4f(in.clip, nearest, 1.0);
+    if (farthest > 0.0) {
+        let surface = view.inv_view_proj * vec4f(in.clip, farthest, 1.0);
         finish = min(finish, length(surface.xyz / surface.w));
+        // Rays stop at the ground under the eye too, where no terrain is drawn. Not where the
+        // footprint holds sky: along the horizon its centre ray dips under the ground while the
+        // sky pixels above it look on into the deck.
+        let terrain = shell(clouds.layer.z, mu);
+        if (terrain.x > 0.0) {
+            finish = min(finish, terrain.x);
+        }
     }
     finish = min(finish, start + LONGEST_MARCH);
     if (finish <= start) {
@@ -200,7 +219,9 @@ fn fs_march(in: Varyings) -> @location(0) vec4f {
     // base, CLOUD_DIFFUSE of the sun and sky on its top, the light the resolve gives the ground
     // under it (sky_light), so a deck seen from below is as bright as the light it sheds, and grey.
     let rise = max(dot(sun, up), 0.0);
-    let shed = (sunlight(top, rise) * rise + sky_irradiance.rgb) * CLOUD_DIFFUSE / 3.14159265;
+    // At night the moon's light on its top too (haze_light.wgsl's moonlight).
+    let moon_on_top = moonlight(BOTTOM + top / 1000.0) * max(view.moon.z, 0.0);
+    let shed = (sunlight(top, rise) * rise + sky_irradiance.rgb + moon_on_top) * CLOUD_DIFFUSE / 3.14159265;
     let low = mix(sky * 0.45, shed, clouds.layer.w);
     var light = vec3f(0.0);
     for (var i = 0; i < i32(steps); i++) {
@@ -222,32 +243,97 @@ fn fs_march(in: Varyings) -> @location(0) vec4f {
         let powder = 1.0 - exp(-d * 9.0);
         let absorbed = exp(-d * stride * 0.014);
         let fraction = clamp((altitude - base) / (top - base), 0.0, 1.0);
+        // At night over a town the lamps' light from below: at the base what the layer gives back
+        // of it, 1 - CLOUD_DIFFUSE, and higher up what it lets through.
+        let glow = cloud_glow(p) / 3.14159265 * mix(1.0 - CLOUD_DIFFUSE, CLOUD_DIFFUSE, fraction);
         let energy = sunlight(altitude, dot(sun, up)) * direct * scatter * 7.5 * mix(0.55, 1.0, powder)
-            + mix(low, sky, fraction);
+            + mix(low, sky, fraction) + glow;
         light += transmittance * (1.0 - absorbed) * energy;
         transmittance *= absorbed;
     }
-    let fade = exp(-start / max(clouds.shape_offset.w * 2.2, 500.0));
-    return vec4f(light, 1.0 - transmittance) * fade;
+    // Distant cloud dissolves into the sky behind it, standing in for the air between: broken
+    // cloud fades towards the horizon. Under a covering layer every ray from beneath meets the
+    // deck, and its far base and the air under it take the same light the deck sheds, so the
+    // deck runs on to the horizon; faded, it opened a band of clear sky there.
+    let cover = clouds.layer.w;
+    let fade = mix(exp(-start / max(clouds.shape_offset.w * 2.2, 500.0)), 1.0, cover * cover);
+    // The march stops once 1.5% of the light behind still gets through. That 1.5% of the sun's
+    // disc would outshine the cloud, so cloud that dense is opaque.
+    let opacity = select(1.0 - transmittance, 1.0, transmittance <= 0.015);
+    // Pre-exposed, as the frame it lies over (view.wgsl's eye.y).
+    return vec4f(light * view.eye.y, opacity) * fade;
+}
+
+/// Whether the reduced march left texel `texel` empty because all of its footprint is a surface
+/// nearer than where `ray` (with `mu` and `starts` from it) meets the layer, as fs_march decides.
+fn blocked(texel: vec2i, clip: vec2f, mu: f32, starts: f32) -> bool {
+    let full = vec2i(textureDimensions(depth_tex));
+    let footprint = i32(clouds.march.x);
+    let corner = texel * footprint;
+    var farthest = 1.0;
+    for (var y = 0; y < footprint; y++) {
+        for (var x = 0; x < footprint; x++) {
+            farthest = min(farthest, textureLoad(depth_tex, clamp(corner + vec2i(x, y), vec2i(0), full - 1), 0));
+        }
+    }
+    if (farthest <= 0.0) {
+        return false;
+    }
+    let surface = view.inv_view_proj * vec4f(clip, farthest, 1.0);
+    let terrain = shell(clouds.layer.z, mu);
+    return length(surface.xyz / surface.w) <= starts || (terrain.x > 0.0 && terrain.x <= starts);
+}
+
+/// The reduced march's cloud at this full-size pixel: filtered as the sampler does, except that a
+/// texel the march left empty for a nearer surface takes no share. Filtering one in left the sky
+/// pixels beside a silhouette, or along an odd row's horizon, with a quarter of their cloud
+/// missing: a rim of the clear sky behind it, bright towards a low sun. Only where some of the
+/// four texels are empty and some aren't does it look further than the sampler.
+fn reduced_cloud(position: vec2f, clip: vec2f, mu: f32, starts: f32) -> vec4f {
+    let uv = position * view.viewport.zw;
+    let filtered = textureSampleLevel(march_tex, march_sampler, uv, 0.0);
+    let alphas = textureGather(3, march_tex, march_sampler, uv);
+    let empty = alphas <= vec4f(0.0);
+    if (all(empty) || !any(empty)) {
+        return filtered;
+    }
+    let size = vec2i(textureDimensions(march_tex));
+    let at = uv * vec2f(size) - 0.5;
+    let first = vec2i(floor(at));
+    let f = at - floor(at);
+    var sum = vec4f(0.0);
+    var weights = 0.0;
+    for (var i = 0; i < 4; i++) {
+        let step = vec2i(i & 1, i >> 1u);
+        let texel = clamp(first + step, vec2i(0), size - 1);
+        let cloud = textureLoad(march_tex, texel, 0);
+        if (cloud.a <= 0.0 && blocked(texel, clip, mu, starts)) {
+            continue;
+        }
+        let w = select(1.0 - f.x, f.x, step.x == 1) * select(1.0 - f.y, f.y, step.y == 1);
+        sum += cloud * w;
+        weights += w;
+    }
+    return select(filtered, sum / weights, weights > 0.0);
 }
 
 /// Lays the marched clouds over the frame, except in front of nearer surfaces: the reduced march
-/// already stops at the nearest surface of its footprint, and this keeps a cloud from bleeding
+/// goes on past a surface where any of its footprint is sky, and this keeps a cloud from bleeding
 /// over an edge in front of it.
 @fragment
 fn fs_composite(in: Varyings) -> @location(0) vec4f {
     let coord = vec2i(in.position.xy);
     let depth = textureLoad(depth_tex, coord, 0);
+    let near = view.inv_view_proj * vec4f(in.clip, 1.0, 1.0);
+    let mu = dot(normalize(near.xyz / near.w), clouds.up.xyz);
+    let starts = entry(mu);
     if (depth > 0.0) {
-        let near = view.inv_view_proj * vec4f(in.clip, 1.0, 1.0);
-        let ray = normalize(near.xyz / near.w);
         let surface = view.inv_view_proj * vec4f(in.clip, depth, 1.0);
-        let starts = entry(dot(ray, clouds.up.xyz));
         if (starts < 0.0 || length(surface.xyz / surface.w) < starts) {
             return vec4f(0.0);
         }
     }
-    let cloud = textureSampleLevel(march_tex, march_sampler, in.position.xy * view.viewport.zw, 0.0);
+    let cloud = reduced_cloud(in.position.xy, in.clip, mu, starts);
     if (view.fog.x <= 0.0) {
         return cloud;
     }
@@ -257,9 +343,8 @@ fn fs_composite(in: Varyings) -> @location(0) vec4f {
     // haze's light, not the clear sky's behind the deck. Above the layer the haze lies beyond it.
     let far = view.inv_view_proj * vec4f(in.clip, 1.0, 1.0);
     let ray = normalize(far.xyz / far.w);
-    let starts = entry(dot(ray, clouds.up.xyz));
     let through = fog_through(ray * select(1.0e6, starts, starts >= 0.0));
-    return vec4f(cloud.rgb * through + cloud.a * (1.0 - through) * fog_light(ray), cloud.a);
+    return vec4f(cloud.rgb * through + cloud.a * (1.0 - through) * fog_light(ray) * view.eye.y, cloud.a);
 }
 
 /// The cloud shadow map: for each texel, on the layer's base under it, how much sunlight gets

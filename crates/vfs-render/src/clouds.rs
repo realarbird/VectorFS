@@ -5,9 +5,11 @@
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Vec3};
 
+use crate::Uplight;
 use crate::atmosphere::{ATMOSPHERE, Atmosphere, texture_entry, uniform_entry};
 use crate::cloud_noise::{self, NOISE_SIZE};
 use crate::frame::{FOG_WGSL, Targets, VIEW_WGSL};
+use crate::glow::{GLOW_REACH_M, Glow, glow_level, glow_texture};
 use crate::gpu::Gpu;
 use crate::hot::{Hot, Reloads, Shader};
 use crate::renderer::HDR_FORMAT;
@@ -92,6 +94,7 @@ struct ShadowUniform {
     north: [f32; 4],
     up: [f32; 4],
     layer: [f32; 4],
+    glow: [f32; 4],
 }
 
 /// The cloud layer's shadow: how much sunlight gets through the layer, on its base around the
@@ -101,6 +104,9 @@ pub(crate) struct CloudShadowMap {
     pub view: wgpu::TextureView,
     pub sampler: wgpu::Sampler,
     pub uniform: wgpu::Buffer,
+    /// The light the lamps below send up onto the layer's base (glow.rs), and a view of it.
+    pub glow: wgpu::Texture,
+    pub glow_view: wgpu::TextureView,
 }
 
 impl CloudShadowMap {
@@ -118,10 +124,12 @@ impl CloudShadowMap {
                 view_formats: &[],
             })
             .create_view(&wgpu::TextureViewDescriptor::default());
+        // Between levels too, for the glow map's.
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("cloud shadow"),
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
             ..Default::default()
         });
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
@@ -131,7 +139,8 @@ impl CloudShadowMap {
             // New buffers start zeroed: no layer until a frame says otherwise.
             mapped_at_creation: false,
         });
-        Self { view, sampler, uniform }
+        let (glow, glow_view) = glow_texture(gpu);
+        Self { view, sampler, uniform, glow, glow_view }
     }
 }
 
@@ -165,6 +174,8 @@ impl ShadowPlane {
 pub(crate) struct Clouds {
     pub layer: Option<CloudLayer>,
     shadow_plane: Option<ShadowPlane>,
+    /// The lamps' light going up, onto the layer's base.
+    glow: Glow,
     /// How far the wind has carried the layer so far, metres in ECEF axes, wrapped at each
     /// noise scale.
     drift: [DVec3; 3],
@@ -285,6 +296,8 @@ impl Clouds {
                     count: None,
                 },
                 uniform_entry(10, fragment),
+                sampler_entry(12),
+                texture_entry(13, fragment),
             ],
         });
         let composite_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -310,6 +323,7 @@ impl Clouds {
                 uniform_entry(10, fragment),
                 texture_entry(11, fragment),
                 sampler_entry(12),
+                texture_entry(13, fragment),
             ],
         });
         let layouts = (march_layout.clone(), composite_layout.clone());
@@ -391,6 +405,7 @@ impl Clouds {
         Self {
             layer: None,
             shadow_plane: None,
+            glow: Glow::default(),
             drift: [DVec3::ZERO; 3],
             frame: 0,
             uniform,
@@ -449,10 +464,17 @@ impl Clouds {
         );
     }
 
+    /// Takes the passes' lamps' light going up ([`crate::GeometryPass::uplight`]), all of it.
+    pub fn set_uplight(&mut self, sources: std::sync::Arc<[Uplight]>) {
+        self.glow.set(sources);
+    }
+
     /// Carries the layer on by the wind and writes this frame's uniforms, the shadow map's
     /// included: zero reach with no layer, so the resolve leaves the sun alone. `eye_ecef` is the
-    /// eye, `up` its up in ECEF axes and `height` its height above the ellipsoid, metres. Comes
-    /// before [`Clouds::shadow`] and [`Clouds::run`].
+    /// eye, `up` its up in ECEF axes and `height` its height above the ellipsoid, metres; `sun`
+    /// is towards the sun, for which lamps are lit. Draws the glow map again where it changed.
+    /// Comes before [`Clouds::shadow`] and [`Clouds::run`].
+    #[allow(clippy::too_many_arguments)]
     pub fn prepare(
         &mut self,
         gpu: &Gpu,
@@ -460,23 +482,49 @@ impl Clouds {
         eye_ecef: DVec3,
         up: Vec3,
         height: f64,
+        sun: DVec3,
         dt: f32,
     ) {
-        let Some(layer) = self.layer else {
-            gpu.queue.write_buffer(&shadow.uniform, 0, bytemuck::bytes_of(&ShadowUniform::zeroed()));
-            return;
-        };
         if self.shadow_plane.is_none_or(|p| p.origin.distance(eye_ecef) > SHADOW_PLANE_REACH_M) {
             self.shadow_plane = Some(ShadowPlane::at(eye_ecef));
         }
         let plane = self.shadow_plane.unwrap_or_else(|| ShadowPlane::at(eye_ecef));
         let [east, north] = plane.eye_offset(eye_ecef);
+        // The glow map lies on the same plane, centred on its origin; nothing when no lamp is lit.
+        // It lights the haze round a town with no layer too.
+        let lit = self.glow.update(gpu, &shadow.glow, plane.origin, [plane.east, plane.north], sun);
+        let from_origin = eye_ecef - plane.origin;
+        let glow = |level: f32| {
+            if lit {
+                [
+                    from_origin.dot(plane.east) as f32,
+                    from_origin.dot(plane.north) as f32,
+                    GLOW_REACH_M as f32,
+                    level,
+                ]
+            } else {
+                [0.0; 4]
+            }
+        };
+        let Some(layer) = self.layer else {
+            // No layer: zero reach, so the resolve leaves the sun and sky alone.
+            let frame = ShadowUniform {
+                east: plane.east.as_vec3().extend(east as f32).to_array(),
+                north: plane.north.as_vec3().extend(north as f32).to_array(),
+                up: up.extend(height as f32).to_array(),
+                layer: [0.0; 4],
+                glow: glow(0.0),
+            };
+            gpu.queue.write_buffer(&shadow.uniform, 0, bytemuck::bytes_of(&frame));
+            return;
+        };
         let top = layer.top_m.max(layer.base_m + 1.0);
         let frame = ShadowUniform {
             east: plane.east.as_vec3().extend(east as f32).to_array(),
             north: plane.north.as_vec3().extend(north as f32).to_array(),
             up: up.extend(height as f32).to_array(),
             layer: [layer.base_m, top, SHADOW_REACH_M as f32, layer.coverage.clamp(0.0, 1.0)],
+            glow: glow(glow_level(f64::from(layer.base_m - layer.ground_m))),
         };
         gpu.queue.write_buffer(&shadow.uniform, 0, bytemuck::bytes_of(&frame));
         advance(&mut self.drift, layer.wind_ecef, dt);
@@ -603,7 +651,8 @@ fn march_resources<'a>(
     ]
 }
 
-/// The march group: `resources` at bindings 0 to 7 and the shadow map's uniform at 10.
+/// The march group: `resources` at bindings 0 to 7, the shadow map's uniform at 10 and the glow
+/// map at 13 with the shadow map's sampler at 12.
 fn march_group(
     gpu: &Gpu,
     layout: &wgpu::BindGroupLayout,
@@ -616,6 +665,14 @@ fn march_group(
         .map(|(binding, resource)| wgpu::BindGroupEntry { binding: binding as u32, resource })
         .collect();
     entries.push(wgpu::BindGroupEntry { binding: 10, resource: shadow.uniform.as_entire_binding() });
+    entries.push(wgpu::BindGroupEntry {
+        binding: 12,
+        resource: wgpu::BindingResource::Sampler(&shadow.sampler),
+    });
+    entries.push(wgpu::BindGroupEntry {
+        binding: 13,
+        resource: wgpu::BindingResource::TextureView(&shadow.glow_view),
+    });
     gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("cloud march"),
         layout,
@@ -657,6 +714,7 @@ fn composite(
             wgpu::BindGroupEntry { binding: 10, resource: shadow.uniform.as_entire_binding() },
             wgpu::BindGroupEntry { binding: 11, resource: view(&shadow.view) },
             wgpu::BindGroupEntry { binding: 12, resource: wgpu::BindingResource::Sampler(&shadow.sampler) },
+            wgpu::BindGroupEntry { binding: 13, resource: view(&shadow.glow_view) },
         ],
     })
 }

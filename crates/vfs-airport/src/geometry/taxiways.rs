@@ -5,11 +5,16 @@
 //! Runway holding position markings, taxilanes and stands' lead-in lines come from a separate
 //! OpenStreetMap extract (`markings.rs`), since the bake does not include them.
 
+use glam::DVec3;
+use vfs_core::geodesy::to_ecef;
 use vfs_core::types::TerrainSampler;
 use vfs_world::airports::{Airport, metres_per_radian};
 use vfs_world::pavement::PavementLayout;
 
-use super::{Geometry, Light, LightKind, PAINT_LIFT, PAINT_SPACING, Paint, on_surface, strips};
+use super::{
+    Geometry, Light, LightKind, PAINT_LIFT, PAINT_SPACING, Paint, TAXIWAY_ASPHALT_LIFT, ground_height,
+    on_surface, strips,
+};
 
 /// FAA taxiway centreline marking: a continuous 6 in (15 cm) yellow line (AC 150/5340-1).
 const CENTRELINE_WIDTH: f64 = 0.15;
@@ -40,6 +45,44 @@ const EDGE_LIFT: f64 = 0.35;
 const EDGE_LAMP: (f32, f32) = (0.2, 400.0);
 /// Aviation blue: the fraction of the lamp's light the filter passes in each channel.
 pub const BLUE: [f32; 3] = [0.1, 0.3, 1.0];
+/// Apron floodlight masts stand about this far apart along the aprons' edges, just off the
+/// pavement, and this tall: about 100 m apart, 25 m up, as for a general aviation or regional
+/// apron lit to ICAO's 20 lux. A mast stays out of the runways' transitional surfaces (7:1 from
+/// the primary surface, 76 m either side of a runway's centreline, so 25 m up stands 250 m out)
+/// and out of the taxiways' object free areas (about 40 m either side of a centreline). So they
+/// line the aprons' landside edges.
+pub const MAST_SPACING: f64 = 100.0;
+pub const MAST_HEIGHT: f64 = 25.0;
+/// Taxiway and apron asphalt is laid in triangles no longer than this on a side, so it follows
+/// the ground, and each taxiway bend is a round joint in this many pieces.
+const PAVEMENT_EDGE: f64 = 12.0;
+const JOINT_PIECES: u32 = 12;
+/// A mast stands this far off the apron's edge, or, where a building stands there, this far in.
+const MAST_SETBACK: f64 = 3.0;
+const MAST_RUNWAY_CLEARANCE: f64 = 250.0;
+const MAST_TAXIWAY_CLEARANCE: f64 = 45.0;
+/// Nor does a mast stand within this of one of the building kit's structures.
+const MAST_STRUCTURE_CLEARANCE: f64 = 5.0;
+/// A mast's head gives off this much light below the horizontal: about four 1 kW metal halide
+/// floodlights, which puts some 50 lux on the apron under it and ICAO's 20 lux on average between
+/// masts 100 m apart. An estimate.
+pub const MAST_LUMENS: f64 = 400_000.0;
+/// Floodlights on the building kit's larger structures (a footprint of 1 000 m² or more), on the
+/// face towards the runway, as a terminal or hangar lights the apron in front of it: every 45 m
+/// along it, 12 m up and 1.5 m out from the wall, each 100 000 lm. Estimates.
+const FACADE_MIN_M2: f64 = 1_000.0;
+const FACADE_SPACING: f64 = 45.0;
+pub const FACADE_HEIGHT: f64 = 12.0;
+const FACADE_OUT: f64 = 1.5;
+pub const FACADE_LUMENS: f64 = 100_000.0;
+/// The rotating beacon's head on the building kit's tower and fire station: model x and z, and
+/// the height over the structure's base (build_kjac.py's `beacon_pos`). Its white and green lenses
+/// are this wide (the model's) and this intense, about an L-801's (estimates).
+const BEACON_MODEL: [f64; 2] = [2.0, 13.0];
+const BEACON_HEIGHT: f64 = 17.05;
+const BEACON_LENS: f32 = 0.44;
+const BEACON_WHITE_CD: f32 = 75_000.0;
+const BEACON_GREEN_CD: f32 = 15_000.0;
 
 type Point = [f64; 2];
 
@@ -184,6 +227,130 @@ fn edge_candidates(segments: &[Segment], side: f64, offset: f64) -> Vec<Point> {
     out
 }
 
+/// `t` split along its longest side until none is longer than [`PAVEMENT_EDGE`], into `out`.
+fn subdivide(t: [Point; 3], out: &mut Vec<[Point; 3]>, depth: u32) {
+    let (i, longest) = (0..3)
+        .map(|i| (i, length(sub(t[(i + 1) % 3], t[i]))))
+        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .unwrap_or((0, 0.0));
+    if longest <= PAVEMENT_EDGE || depth >= 20 {
+        out.push(t);
+        return;
+    }
+    let (a, b, c) = (t[i], t[(i + 1) % 3], t[(i + 2) % 3]);
+    let m = along(a, sub(b, a), 0.5);
+    subdivide([a, m, c], out, depth + 1);
+    subdivide([m, b, c], out, depth + 1);
+}
+
+/// The asphalt of a taxiway through `points`, `width` across: a strip along each segment and a
+/// round joint at each point, in the local plane.
+fn taxiway_pavement(points: &[Point], width: f64, out: &mut Vec<[Point; 3]>) {
+    let half = width / 2.0;
+    for w in points.windows(2) {
+        let (p, q) = (w[0], w[1]);
+        let d = sub(q, p);
+        let l = length(d);
+        if l <= 0.0 {
+            continue;
+        }
+        let n = left(d.map(|v| v / l)).map(|v| v * half);
+        let (pl, pr, ql, qr) = (along(p, n, 1.0), along(p, n, -1.0), along(q, n, 1.0), along(q, n, -1.0));
+        subdivide([pl, pr, qr], out, 0);
+        subdivide([pl, qr, ql], out, 0);
+    }
+    for &p in points {
+        for i in 0..JOINT_PIECES {
+            let angle = |k: u32| std::f64::consts::TAU * f64::from(k) / f64::from(JOINT_PIECES);
+            let at = |k: u32| along(p, [angle(k).cos(), angle(k).sin()], half);
+            subdivide([p, at(i), at(i + 1)], out, 0);
+        }
+    }
+}
+
+/// The asphalt of an apron with `rings` (the outer ring, then holes, each closed by repeating its
+/// first point), triangulated, in the local plane; none where it doesn't triangulate.
+fn apron_pavement(rings: &[Vec<Point>], out: &mut Vec<[Point; 3]>) {
+    let mut flat: Vec<f64> = Vec::new();
+    let mut holes = Vec::new();
+    let mut points: Vec<Point> = Vec::new();
+    for (i, ring) in rings.iter().enumerate() {
+        let open =
+            if ring.len() > 1 && ring.first() == ring.last() { &ring[..ring.len() - 1] } else { &ring[..] };
+        if i > 0 {
+            holes.push(points.len());
+        }
+        for p in open {
+            flat.extend(p);
+            points.push(*p);
+        }
+    }
+    let Ok(triangles) = earcutr::earcut(&flat, &holes, 2) else { return };
+    for t in triangles.as_chunks::<3>().0 {
+        subdivide(t.map(|i| points[i]), out, 0);
+    }
+}
+
+/// The building kit's structures at `airport`, each a quad in the local plane, `margin` wider all
+/// round; none at an airport without a kit.
+fn structures(airport: &Airport, local: &Local, margin: f64) -> Vec<[Point; 4]> {
+    if !airport.icao.eq_ignore_ascii_case("KJAC") {
+        return Vec::new();
+    }
+    crate::kit::Layout::kjac()
+        .and_then(|layout| layout.structure_footprints(airport, margin))
+        .map(|footprints| footprints.iter().map(|f| f.corners.map(|(lat, lon)| local.to(lat, lon))).collect())
+        .unwrap_or_default()
+}
+
+/// The building kit's tower and fire station at `airport`, in the local plane: its beacon head
+/// and its footprint's corners.
+fn tower(airport: &Airport, local: &Local) -> Option<(Point, [Point; 4])> {
+    const ID: &str = "kjac_tower_arff";
+    if !airport.icao.eq_ignore_ascii_case("KJAC") {
+        return None;
+    }
+    let layout = crate::kit::Layout::kjac().ok()?;
+    let spec = layout.structures.iter().find(|s| s.id == ID)?;
+    let footprints = layout.structure_footprints(airport, 0.0).ok()?;
+    let quad = footprints.iter().find(|f| f.id == ID)?.corners.map(|(lat, lon)| local.to(lat, lon));
+    // The corners are the model's (-x, -z), (x, -z), (x, z) and (-x, z).
+    let centre = quad.iter().fold([0.0, 0.0], |c, p| [c[0] + p[0] / 4.0, c[1] + p[1] / 4.0]);
+    let along = |to: Point, from: Point, across: f64, m: f64| {
+        [(to[0] - from[0]) / across * m, (to[1] - from[1]) / across * m]
+    };
+    let x = along(quad[1], quad[0], spec.footprint_x_m, BEACON_MODEL[0]);
+    let z = along(quad[3], quad[0], spec.footprint_z_m, BEACON_MODEL[1]);
+    Some(([centre[0] + x[0] + z[0], centre[1] + x[1] + z[1]], quad))
+}
+
+/// Whether `p` lies in the convex `quad`, whichever way it winds.
+fn in_quad(p: Point, quad: &[Point; 4]) -> bool {
+    let sides = (0..4).map(|i| {
+        let (a, b) = (quad[i], quad[(i + 1) % 4]);
+        (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+    });
+    let sides: Vec<f64> = sides.collect();
+    sides.iter().all(|&s| s >= 0.0) || sides.iter().all(|&s| s <= 0.0)
+}
+
+/// Points every `spacing` metres along `segments`, straight or curved alike, `offset` to the
+/// `side`.
+fn spaced(segments: &[Segment], side: f64, offset: f64, spacing: f64) -> Vec<Point> {
+    let mut out = Vec::new();
+    let mut s0 = 0.0;
+    let mut next = 0.0;
+    for segment in segments {
+        let n = left(segment.direction);
+        while next <= s0 + segment.length {
+            out.push(along(along(segment.start, segment.direction, next - s0), n, side * offset));
+            next += spacing;
+        }
+        s0 += segment.length;
+    }
+    out
+}
+
 /// Twice the signed area of a closed ring: positive when it winds anticlockwise (east to north).
 fn signed_area(ring: &[Point]) -> f64 {
     ring.windows(2).map(|w| w[0][0] * w[1][1] - w[1][0] * w[0][1]).sum()
@@ -203,12 +370,35 @@ pub struct TaxiwayPlan {
     holds: Vec<([(f64, f64); 4], bool)>,
     /// Each taxilane and lead-in line quad, as `quads`.
     guides: Vec<[(f64, f64); 4]>,
+    /// Each apron floodlight mast's foot, as `lights`.
+    masts: Vec<(f64, f64)>,
+    /// Each floodlight on a building's face, the ground under it, as `lights`.
+    facades: Vec<(f64, f64)>,
+    /// The taxiways' and aprons' asphalt, each triangle's corners as `lights`.
+    pavement: Vec<[(f64, f64); 3]>,
+    /// The rotating beacon, where the airport's kit has a tower.
+    beacon: Option<Beacon>,
+}
+
+/// Where the rotating beacon's head is, as `TaxiwayPlan::lights`, and the ground its tower stands
+/// on: the footprint's corners and middle, its base the lowest of them.
+#[derive(Debug)]
+struct Beacon {
+    head: (f64, f64),
+    ground: [(f64, f64); 5],
 }
 
 impl TaxiwayPlan {
     /// Whether there is nothing to draw.
     pub fn is_empty(&self) -> bool {
-        self.quads.is_empty() && self.lights.is_empty() && self.holds.is_empty() && self.guides.is_empty()
+        self.quads.is_empty()
+            && self.lights.is_empty()
+            && self.holds.is_empty()
+            && self.guides.is_empty()
+            && self.masts.is_empty()
+            && self.facades.is_empty()
+            && self.pavement.is_empty()
+            && self.beacon.is_none()
     }
 
     /// The plan for `airport`'s pavement bake; an airport without one has none. A bake that does
@@ -282,16 +472,118 @@ impl TaxiwayPlan {
                 }
             }
         }
+        // The asphalt under it all: each taxiway's strip, each apron's area.
+        let mut pavement = Vec::new();
+        for taxiway in layout.taxiways() {
+            let points: Vec<Point> = taxiway.points.iter().map(|p| local.to(p[0], p[1])).collect();
+            taxiway_pavement(&points, taxiway.width_m, &mut pavement);
+        }
+        for apron in layout.aprons() {
+            let rings: Vec<Vec<Point>> =
+                apron.rings.iter().map(|r| r.iter().map(|p| local.to(p[0], p[1])).collect()).collect();
+            apron_pavement(&rings, &mut pavement);
+        }
+        plan.pavement = pavement.into_iter().map(|t| t.map(|p| local.geodetic(p))).collect();
         // Apron edges: each ring's off-pavement side is outside an outer ring and inside a hole,
-        // which its winding gives.
+        // which its winding gives. Floodlight masts stand along them too, where clear of the
+        // runways and taxiways.
+        let centrelines: Vec<Vec<Point>> = layout
+            .taxiways()
+            .iter()
+            .map(|t| t.points.iter().map(|p| local.to(p[0], p[1])).collect())
+            .collect();
+        let off_taxiways = |p: Point| {
+            centrelines
+                .iter()
+                .flat_map(|line| line.windows(2))
+                .map(|w| segment_distance(p, w[0], w[1]))
+                .fold(f64::INFINITY, f64::min)
+        };
+        let kept_clear = structures(airport, &local, MAST_STRUCTURE_CLEARANCE);
+        let mut masts: Vec<Point> = Vec::new();
         for apron in layout.aprons() {
             for (index, ring) in apron.rings.iter().enumerate() {
                 let points: Vec<Point> = ring.iter().map(|p| local.to(p[0], p[1])).collect();
                 let anticlockwise = signed_area(&points) > 0.0;
                 let side = if (index == 0) == anticlockwise { -1.0 } else { 1.0 };
-                for p in edge_candidates(&segments(&points), side, EDGE_SETBACK) {
+                let segments = segments(&points);
+                for p in edge_candidates(&segments, side, EDGE_SETBACK) {
                     edge_light(p, &mut plan);
                 }
+                // Each place off the pavement, or where a building stands there, the same place on the
+                // pavement just inside its edge, at the building's face, as terminals have theirs.
+                let outside = spaced(&segments, side, MAST_SETBACK, MAST_SPACING);
+                let inside = spaced(&segments, -side, MAST_SETBACK, MAST_SPACING);
+                for (out, on) in outside.into_iter().zip(inside) {
+                    let clear = |p: Point, paved: bool| {
+                        let (lat, lon) = local.geodetic(p);
+                        layout.paved(lat, lon) == paved
+                            && runways.distance(p) >= MAST_RUNWAY_CLEARANCE
+                            && off_taxiways(p) >= MAST_TAXIWAY_CLEARANCE
+                            && !kept_clear.iter().any(|quad| in_quad(p, quad))
+                            && !masts.iter().any(|&q| length(sub(p, q)) < 0.6 * MAST_SPACING)
+                    };
+                    let built = kept_clear.iter().any(|quad| in_quad(out, quad));
+                    let Some(p) = [(out, false), (on, true)]
+                        .into_iter()
+                        .find(|&(p, paved)| (paved == built) && clear(p, paved))
+                        .map(|(p, _)| p)
+                    else {
+                        continue;
+                    };
+                    masts.push(p);
+                    plan.masts.push(local.geodetic(p));
+                }
+            }
+        }
+        // The rotating beacon, on the kit's tower.
+        plan.beacon = tower(airport, &local).map(|(head, quad)| {
+            let middle = quad.iter().fold([0.0, 0.0], |c, p| [c[0] + p[0] / 4.0, c[1] + p[1] / 4.0]);
+            let ground = [quad[0], quad[1], quad[2], quad[3], middle].map(|p| local.geodetic(p));
+            Beacon { head: local.geodetic(head), ground }
+        });
+        // Floodlights on the kit's larger buildings, along the face that looks most towards the
+        // nearest runway.
+        for quad in structures(airport, &local, 0.0) {
+            let centre = quad.iter().fold([0.0, 0.0], |c, p| [c[0] + p[0] / 4.0, c[1] + p[1] / 4.0]);
+            let area = 0.5
+                * (0..4)
+                    .map(|i| quad[i][0] * quad[(i + 1) % 4][1] - quad[(i + 1) % 4][0] * quad[i][1])
+                    .sum::<f64>()
+                    .abs();
+            if area < FACADE_MIN_M2 {
+                continue;
+            }
+            let towards = runways
+                .0
+                .iter()
+                .map(|&(a, b, _)| {
+                    let ab = sub(b, a);
+                    let t = (((centre[0] - a[0]) * ab[0] + (centre[1] - a[1]) * ab[1])
+                        / (ab[0] * ab[0] + ab[1] * ab[1]).max(1e-9))
+                    .clamp(0.0, 1.0);
+                    sub(along(a, ab, t), centre)
+                })
+                .min_by(|p, q| length(*p).total_cmp(&length(*q)));
+            let Some(towards) = towards else { continue };
+            let towards = towards.map(|v| v / length(towards).max(1e-9));
+            let face = (0..4).map(|i| (quad[i], quad[(i + 1) % 4])).max_by(|&(a, b), &(c, d)| {
+                let out = |a: Point, b: Point| {
+                    let mid = along(a, sub(b, a), 0.5);
+                    let o = sub(mid, centre);
+                    (o[0] * towards[0] + o[1] * towards[1]) / length(o).max(1e-9)
+                };
+                out(a, b).total_cmp(&out(c, d))
+            });
+            let Some((a, b)) = face else { continue };
+            let mid = along(a, sub(b, a), 0.5);
+            let out = sub(mid, centre).map(|v| v / length(sub(mid, centre)).max(1e-9));
+            let width = length(sub(b, a));
+            let lamps = (width / FACADE_SPACING).floor().max(1.0);
+            for i in 0..lamps as u32 {
+                let t = (f64::from(i) + 0.5) / lamps;
+                let p = along(along(a, sub(b, a), t), out, FACADE_OUT);
+                plan.facades.push(local.geodetic(p));
             }
         }
         match super::markings::markings(&airport.icao) {
@@ -386,6 +678,14 @@ impl Geometry {
     /// Lays `plan`'s paint and lights on `surface`, at `elevation` over the geoid where it has no
     /// height yet.
     pub(super) fn lay_taxiways(&mut self, plan: &TaxiwayPlan, surface: &dyn TerrainSampler, elevation: f64) {
+        for triangle in &plan.pavement {
+            let [a, b, c] =
+                triangle.map(|(lat, lon)| on_surface(surface, lat, lon, TAXIWAY_ASPHALT_LIFT, elevation));
+            let base = self.vertex(a, Paint::None);
+            self.vertex(b, Paint::None);
+            self.vertex(c, Paint::None);
+            self.indices.extend([base, base + 1, base + 2]);
+        }
         for quad in &plan.quads {
             let [a, b, c, d] = quad.map(|(lat, lon)| on_surface(surface, lat, lon, PAINT_LIFT, elevation));
             let base = self.vertex(a, Paint::Yellow);
@@ -402,6 +702,35 @@ impl Geometry {
             self.vertex(d, Paint::Yellow);
             self.indices.extend([base, base + 1, base + 2, base + 1, base + 3, base + 2]);
         }
+        for &(lat, lon) in &plan.masts {
+            let (foot, _) = on_surface(surface, lat, lon, 0.0, elevation);
+            self.floods.push(super::FloodMast { foot, height: MAST_HEIGHT, lumens: MAST_LUMENS });
+        }
+        if let Some(Beacon { head: (lat, lon), ground }) = plan.beacon {
+            // As the kit stands its structures: on the lowest ground under them.
+            let base = ground
+                .iter()
+                .map(|&(lat, lon)| ground_height(surface, lat, lon, elevation))
+                .fold(f64::INFINITY, f64::min);
+            let ecef = DVec3::from(to_ecef(lat, lon, base + BEACON_HEIGHT));
+            for (green, colour, intensity_cd) in
+                [(false, super::WHITE, BEACON_WHITE_CD), (true, super::GREEN, BEACON_GREEN_CD)]
+            {
+                self.lights.push(Light {
+                    ecef,
+                    colour,
+                    size: BEACON_LENS,
+                    intensity_cd,
+                    kind: LightKind::Beacon(green),
+                    aim: None,
+                    strip: None,
+                });
+            }
+        }
+        for &(lat, lon) in &plan.facades {
+            let (foot, _) = on_surface(surface, lat, lon, 0.0, elevation);
+            self.floods.push(super::FloodMast { foot, height: FACADE_HEIGHT, lumens: FACADE_LUMENS });
+        }
         let (size, intensity_cd) = EDGE_LAMP;
         for &(lat, lon) in &plan.lights {
             let (ecef, _) = on_surface(surface, lat, lon, EDGE_LIFT, elevation);
@@ -412,6 +741,7 @@ impl Geometry {
                 intensity_cd,
                 kind: LightKind::TaxiwayEdge,
                 aim: None,
+                strip: None,
             });
         }
     }
@@ -525,6 +855,165 @@ mod tests {
                 .map(|&(a, b, half)| segment_distance(p, a, b) - half)
                 .fold(f64::INFINITY, f64::min)
         }
+    }
+
+    /// Floodlight masts line the aprons' edges off the pavement, out of the runways' transitional
+    /// surfaces and the taxiways' object free areas, about a spacing apart.
+    #[test]
+    fn floodlight_masts_line_the_aprons_clear_of_the_runway_and_taxiways() {
+        let k = kjac();
+        let masts: Vec<Point> =
+            k.geometry.floods.iter().filter(|m| m.lumens == MAST_LUMENS).map(|m| k.at(m.foot)).collect();
+        eprintln!("{} floodlight masts at KJAC", masts.len());
+        assert!(masts.len() >= 4, "{} masts", masts.len());
+        for &p in &masts {
+            assert!(k.runways.distance(p) >= MAST_RUNWAY_CLEARANCE, "{p:?} by a runway");
+            assert!(k.off_centreline(p) >= MAST_TAXIWAY_CLEARANCE, "{p:?} by a taxiway");
+            assert!(k.off_apron_edge(p) <= MAST_SETBACK + 0.5, "{p:?} away from the aprons' edges");
+        }
+        for (i, &p) in masts.iter().enumerate() {
+            for &q in &masts[i + 1..] {
+                assert!(length(sub(p, q)) >= 0.6 * MAST_SPACING, "masts {p:?} and {q:?} too close");
+            }
+        }
+        assert!(
+            k.geometry.floods.iter().filter(|m| m.lumens == MAST_LUMENS).all(|m| m.height == MAST_HEIGHT)
+        );
+        // None stands in or within 5 m of one of the building kit's structures, which a mast 3 m
+        // off the apron by the terminal did. Off the pavement, but where a building stands there:
+        // then just inside the pavement, at its face, as the terminal's do.
+        let airport = find_airport("KJAC").unwrap();
+        let footprints = crate::kit::Layout::kjac().unwrap().structure_footprints(&airport, 5.0).unwrap();
+        assert!(footprints.len() > 3);
+        let quads: Vec<[Point; 4]> =
+            footprints.iter().map(|f| f.corners.map(|(lat, lon)| k.local.to(lat, lon))).collect();
+        let off_structures = |p: Point| {
+            quads
+                .iter()
+                .flat_map(|q| (0..4).map(move |i| segment_distance(p, q[i], q[(i + 1) % 4])))
+                .fold(f64::INFINITY, f64::min)
+        };
+        for &p in &masts {
+            for (quad, f) in quads.iter().zip(&footprints) {
+                assert!(!in_quad(p, quad), "mast {p:?} stands in {}", f.id);
+            }
+            if k.paved(p) {
+                assert!(off_structures(p) < 15.0, "mast {p:?} on the pavement away from a building");
+            }
+        }
+        assert!(masts.iter().any(|&p| k.paved(p)), "none at the terminal's face");
+    }
+
+    /// Asphalt lies under every taxiway's centreline and fills every apron, in triangles no longer
+    /// than PAVEMENT_EDGE on a side, so it follows the ground.
+    #[test]
+    fn asphalt_covers_the_taxiways_and_fills_the_aprons() {
+        let k = kjac();
+        let airport = find_airport("KJAC").unwrap();
+        let plan = TaxiwayPlan::for_airport(&airport);
+        let triangles: Vec<[Point; 3]> =
+            plan.pavement.iter().map(|t| t.map(|(lat, lon)| k.local.to(lat, lon))).collect();
+        assert!(triangles.len() > 1000, "{} triangles", triangles.len());
+        let edge = triangles
+            .iter()
+            .flat_map(|t| (0..3).map(move |i| length(sub(t[(i + 1) % 3], t[i]))))
+            .fold(0.0_f64, f64::max);
+        assert!(edge <= PAVEMENT_EDGE + 1e-6, "an edge {edge:.1} m long");
+        let inside = |p: Point| {
+            triangles.iter().any(|t| {
+                let side = |a: Point, b: Point| (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+                let s = [side(t[0], t[1]), side(t[1], t[2]), side(t[2], t[0])];
+                s.iter().all(|&v| v >= -1e-9) || s.iter().all(|&v| v <= 1e-9)
+            })
+        };
+        let mut checked = 0;
+        for (points, _) in &k.centrelines {
+            for w in points.windows(2) {
+                for t in [0.0, 0.25, 0.5, 0.75] {
+                    assert!(inside(along(w[0], sub(w[1], w[0]), t)), "a centreline point off the asphalt");
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked > 100);
+        // Each apron's triangles add up to its area, its holes left out.
+        let area = |t: &[Point; 3]| {
+            0.5 * ((t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[2][0] - t[0][0]) * (t[1][1] - t[0][1]))
+                .abs()
+        };
+        for apron in k.layout.aprons() {
+            let rings: Vec<Vec<Point>> =
+                apron.rings.iter().map(|r| r.iter().map(|p| k.local.to(p[0], p[1])).collect()).collect();
+            let expected = 0.5 * signed_area(&rings[0]).abs()
+                - rings[1..].iter().map(|r| 0.5 * signed_area(r).abs()).sum::<f64>();
+            let mut own = Vec::new();
+            apron_pavement(&rings, &mut own);
+            let got: f64 = own.iter().map(area).sum();
+            assert!((got - expected).abs() < 0.001 * expected, "{got:.0} m² against {expected:.0} m²");
+        }
+    }
+
+    /// The rotating beacon's white and green lenses are on the kit's tower and fire station, at its
+    /// model's beacon head: 17.05 m up, 2 m along its x and 13 m along its z from its middle.
+    #[test]
+    fn the_beacon_is_on_the_towers_head() {
+        let k = kjac();
+        let airport = find_airport("KJAC").unwrap();
+        let beacons: Vec<&Light> =
+            k.geometry.lights.iter().filter(|l| matches!(l.kind, LightKind::Beacon(_))).collect();
+        assert_eq!(beacons.len(), 2);
+        assert!(beacons[0].ecef == beacons[1].ecef);
+        let quad = crate::kit::Layout::kjac()
+            .unwrap()
+            .structure_footprints(&airport, 0.0)
+            .unwrap()
+            .into_iter()
+            .find(|f| f.id == "kjac_tower_arff")
+            .unwrap()
+            .corners
+            .map(|(lat, lon)| k.local.to(lat, lon));
+        let head = k.at(beacons[0].ecef);
+        assert!(in_quad(head, &quad));
+        let distance = |a: Point, b: Point| (a[0] - b[0]).hypot(a[1] - b[1]);
+        let middle = quad.iter().fold([0.0, 0.0], |c, p| [c[0] + p[0] / 4.0, c[1] + p[1] / 4.0]);
+        let off = distance(head, middle);
+        assert!((off - 2f64.hypot(13.0)).abs() < 0.05, "{off}");
+        // Nearer the footprint's +z end (corners 2 and 3) than its -z end.
+        assert!(distance(head, quad[3]) < distance(head, quad[0]));
+        assert!(distance(head, quad[2]) < distance(head, quad[3]), "on the +x side");
+        let height = vfs_core::geodesy::from_ecef(beacons[0].ecef.to_array()).altitude;
+        assert!((height - (1_950.0 + BEACON_HEIGHT)).abs() < 0.01, "{height}");
+    }
+
+    /// The kit's larger buildings carry floodlights on the face towards the runway: three along
+    /// the terminal's 136 m, each 1.5 m off its wall and nearer the runway than its middle.
+    #[test]
+    fn the_terminal_and_hangars_light_the_apron_in_front_of_them() {
+        let k = kjac();
+        let airport = find_airport("KJAC").unwrap();
+        let facades: Vec<Point> = k
+            .geometry
+            .floods
+            .iter()
+            .filter(|f| f.height == FACADE_HEIGHT && f.lumens == FACADE_LUMENS)
+            .map(|f| k.at(f.foot))
+            .collect();
+        let footprints = crate::kit::Layout::kjac().unwrap().structure_footprints(&airport, 0.0).unwrap();
+        let terminal = footprints.iter().find(|f| f.id == "kjac_terminal").unwrap();
+        let quad = terminal.corners.map(|(lat, lon)| k.local.to(lat, lon));
+        let centre = quad.iter().fold([0.0, 0.0], |c, p| [c[0] + p[0] / 4.0, c[1] + p[1] / 4.0]);
+        let off_wall = |p: Point| {
+            (0..4).map(|i| segment_distance(p, quad[i], quad[(i + 1) % 4])).fold(f64::INFINITY, f64::min)
+        };
+        let at_terminal: Vec<Point> = facades.iter().copied().filter(|&p| off_wall(p) < 3.0).collect();
+        eprintln!("{} facade floodlights, {} on the terminal", facades.len(), at_terminal.len());
+        assert_eq!(at_terminal.len(), 3, "{at_terminal:?}");
+        for p in at_terminal {
+            assert!((off_wall(p) - 1.5).abs() < 0.05, "{p:?} {} m off the wall", off_wall(p));
+            assert!(!in_quad(p, &quad));
+            assert!(k.runways.distance(p) < k.runways.distance(centre), "{p:?} on the terminal's far side");
+        }
+        assert!(facades.len() > 3);
     }
 
     /// Blue lights stand just outside every taxiway's edge, never on pavement or by a runway, and

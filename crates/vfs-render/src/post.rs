@@ -138,7 +138,8 @@ impl Post {
         let fragment = wgpu::ShaderStages::FRAGMENT;
         let bloom_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("bloom"),
-            entries: &[texture_entry(0, fragment), sampler_entry(1, fragment)],
+            // The exposure settings, for the frame's pre-exposure.
+            entries: &[texture_entry(0, fragment), sampler_entry(1, fragment), uniform_entry(2, fragment)],
         });
         let bloom_pipeline_layout = pipeline_layout(gpu, "bloom", &[&bloom_layout]);
         let bloom = Hot::new(gpu, "bloom", vec![BLOOM.into()], move |gpu, source| {
@@ -266,6 +267,7 @@ impl Post {
                     &[
                         wgpu::BindingResource::TextureView(view),
                         wgpu::BindingResource::Sampler(&self.sampler),
+                        self.settings.as_entire_binding(),
                     ],
                 )
             })
@@ -277,6 +279,7 @@ impl Post {
         gpu: &Gpu,
         encoder: &mut wgpu::CommandEncoder,
         exposure: Exposure,
+        pre_exposure: f32,
         dt: f32,
         timer: &mut Timer,
     ) {
@@ -287,7 +290,7 @@ impl Post {
         let adapt = 1.0 - (-dt.max(0.0) * ADAPTATION_RATE).exp();
         let settings = ExposureSettings {
             range: [HISTOGRAM_MIN_EV, HISTOGRAM_SPAN_EV, compensation, adapt],
-            limits: [fixed, DARKEST_ADAPTED_EV, BRIGHTEST_ADAPTED_EV, 0.0],
+            limits: [fixed, DARKEST_ADAPTED_EV, BRIGHTEST_ADAPTED_EV, pre_exposure],
         };
         gpu.queue.write_buffer(&self.settings, 0, bytemuck::bytes_of(&settings));
         {

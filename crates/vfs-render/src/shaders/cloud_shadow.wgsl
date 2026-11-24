@@ -12,8 +12,15 @@ struct CloudShadow {
     // x: the layer's base and y: its top, metres above the ellipsoid; z: the map's reach from its
     // centre to an edge, metres, 0 when there is no layer; w: the layer's coverage, 0 to 1.
     layer: vec4f,
+    // The glow map (glow.rs), on the same plane, centred on its origin. xy: the eye's place along
+    // its east and north from that centre, metres; z: its reach to an edge, metres, 0 when no lamp
+    // is lit or there is no layer; w: the level whose texels are as wide as the light's spread on
+    // the layer's base.
+    glow: vec4f,
 }
 
 // Of the light on a thick cloud layer's top, the share that leaves its base as diffuse light:
 // an estimate of the right order for a kilometre or more of cumulus or stratus.
 const CLOUD_DIFFUSE: f32 = 0.3;
+// The glow map holds lux; the frame's unit of irradiance is NITS_PER_UNIT lux.
+const GLOW_UNIT: f32 = 1.0 / 128000.0;
