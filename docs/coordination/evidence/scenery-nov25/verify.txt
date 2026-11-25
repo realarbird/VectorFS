@@ -1,0 +1,1054 @@
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+    Checking vfs-core v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-core)
+   Compiling ring v0.17.14
+    Checking xtask v0.2.0 (/workspace/VectorFS-scenery-proof/xtask)
+    Checking vfs-render v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-render)
+    Checking vfs-sim v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-sim)
+    Checking vfs-audio v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-audio)
+    Checking vfs-input v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-input)
+    Checking vfs-ui v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-ui)
+    Checking vfs-avionics v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-avionics)
+    Checking vfs-model v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-model)
+   Compiling rustls v0.23.46
+    Checking rustls-webpki v0.103.16
+    Checking rustls-platform-verifier v0.7.1
+    Checking ureq v3.4.2
+    Checking vfs-world v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-world)
+    Checking vfs-airport v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-airport)
+    Checking vfs-bake v0.2.0 (/workspace/VectorFS-scenery-proof/tools/vfs-bake)
+    Checking vfs-scenery v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-scenery)
+    Checking vfs-terrain v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-terrain)
+    Checking vfs-app v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-app)
+    Finished `dev` profile [optimized] target(s) in 20.14s
+cargo test --workspace --locked
+   Compiling vfs-core v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-core)
+   Compiling ring v0.17.14
+   Compiling xtask v0.2.0 (/workspace/VectorFS-scenery-proof/xtask)
+   Compiling rustls-webpki v0.103.16
+   Compiling rustls v0.23.46
+   Compiling vfs-render v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-render)
+   Compiling vfs-sim v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-sim)
+   Compiling vfs-audio v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-audio)
+   Compiling vfs-ui v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-ui)
+   Compiling rustls-platform-verifier v0.7.1
+   Compiling ureq v3.4.2
+   Compiling vfs-world v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-world)
+   Compiling vfs-airport v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-airport)
+   Compiling vfs-bake v0.2.0 (/workspace/VectorFS-scenery-proof/tools/vfs-bake)
+   Compiling vfs-scenery v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-scenery)
+   Compiling vfs-terrain v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-terrain)
+   Compiling vfs-avionics v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-avionics)
+   Compiling vfs-model v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-model)
+   Compiling vfs-input v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-input)
+   Compiling vfs-app v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-app)
+    Finished `test` profile [optimized] target(s) in 2m 22s
+     Running unittests src/lib.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/vfs_airport-ffff0e2230f48cee)
+
+running 35 tests
+test geometry::markings::tests::kjac_has_its_holding_positions_taxilanes_and_lead_in_lines_and_others_none ... ok
+test geometry::taxiways::tests::an_airport_without_a_bake_has_no_taxiways ... ok
+test geometry::taxiways::tests::apron_taxilanes_and_lead_in_lines_are_painted_on_the_pavement ... ok
+test geometry::taxiways::tests::blue_edge_lights_also_line_the_apron_edges ... ok
+test geometry::taxiways::tests::asphalt_covers_the_taxiways_and_fills_the_aprons ... ok
+test geometry::taxiways::tests::blue_edge_lights_line_each_taxiway_off_the_pavement_and_clear_of_the_runway ... ok
+test geometry::taxiways::tests::floodlight_masts_line_the_aprons_clear_of_the_runway_and_taxiways ... ok
+test geometry::taxiways::tests::runway_holding_positions_are_marked_dashed_side_towards_the_runway ... ok
+test geometry::taxiways::tests::the_beacon_is_on_the_towers_head ... ok
+test geometry::taxiways::tests::the_terminal_and_hangars_light_the_apron_in_front_of_them ... ok
+test geometry::tests::a_one_way_lamp_shows_only_inside_its_beam ... ok
+test geometry::tests::a_runway_listed_from_both_ends_is_built_once ... ok
+test geometry::tests::designators_match_with_or_without_a_leading_zero_and_distinct_runways_stay_apart ... ok
+test geometry::tests::every_runway_is_paved_painted_and_lit_and_the_approach_end_has_its_aids ... ok
+test geometry::taxiways::tests::yellow_centrelines_follow_each_taxiway_and_stop_short_of_the_runway ... ok
+test geometry::tests::kjac_centreline_lights_turn_red_towards_the_end_being_landed_towards ... ok
+test geometry::tests::kjac_lands_on_its_charted_mals_and_an_uncharted_field_on_malsr ... ok
+test geometry::tests::reciprocals_swap_the_heading_and_the_side ... ok
+test geometry::tests::the_papi_shows_two_white_two_red_on_the_glide_path ... ok
+test geometry::tests::kjacs_papi_and_approach_lights_aim_down_the_approach ... ok
+test geometry::tests::the_papi_stands_on_the_charted_side_of_each_approach ... ok
+test kit::tests::footprints_stay_clear_of_runway_strip_and_osm_pavement_and_each_other ... ok
+test kit::tests::every_footprint_sits_at_lowest_surface_height_so_nothing_floats ... ok
+test kit::tests::kit_glb_bounds_fit_within_declared_footprints_when_baked_assets_are_present ... ok
+test kit::tests::kjac_layout_reconciles_with_catalogue_runway_and_round_trips_within_one_cm ... ok
+test kit::tests::runway_frame_cross_sign_matches_near_and_far_across_convention_and_omits_kit_papi ... ok
+test kit::tests::structure_footprints_match_placed_corners_and_expand_by_margin ... ok
+test tests::a_flasher_shows_only_on_its_turn_and_inside_its_beam ... ok
+test tests::a_light_gives_off_its_intensity_at_every_distance_down_to_the_sprite_floor ... ok
+test tests::hot_reload_finds_the_shader_it_was_built_from ... ok
+test tests::the_approach_flash_keeps_time_at_any_frame_rate ... ok
+test tests::the_beacon_flashes_white_then_green_every_five_seconds ... ok
+test tests::the_shader_takes_its_sprite_profile_from_rust ... ok
+test tests::the_taxiway_plan_is_kept_until_the_airport_changes ... ok
+test kit::tests::stale_terrain_returns_not_ready_without_fallback_and_parent_quality_is_reported ... ok
+
+test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.63s
+
+     Running tests/beacon.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/beacon-124bbf4ccb1a0c9d)
+
+running 1 test
+test the_beacon_flashes_white_then_green_towards_an_eye_east_of_it ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.01s
+
+     Running tests/floodlights.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/floodlights-120d5d459c6d9137)
+
+running 1 test
+test floodlights_light_the_apron_at_night_most_under_each_mast ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.84s
+
+     Running tests/fog.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/fog-9795897664922f65)
+
+running 1 test
+test haze_dims_the_lamps_on_a_night_final ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.50s
+
+     Running tests/reflections.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/reflections-611001842ce09ccf)
+
+running 2 tests
+test close_lamps_mirror_and_their_reflections_fade_out ... ok
+test a_wet_runway_mirrors_its_lights_below_them ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.18s
+
+     Running tests/taxiway_paint.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/taxiway_paint-86926d2d3d08b317)
+
+running 4 tests
+test centreline_lights_show_over_the_asphalt_and_behind_a_wall_they_disappear ... ok
+test taxiway_paint_is_yellow_and_runway_paint_white ... ok
+test taxiways_are_asphalt_beside_their_paint ... ok
+test touchdown_zones_carry_rubber_along_the_gear_tracks ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.70s
+
+     Running tests/upscaled_lights.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/upscaled_lights-c2e262e2df2e3ddc)
+
+running 1 test
+test upscaled_lights_show_as_at_full_size_and_settle_as_still ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.93s
+
+     Running tests/wet.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/wet-37e4635ea89a0680)
+
+running 1 test
+test wet_asphalt_is_darker_from_above_and_glares_towards_a_low_sun ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.54s
+
+     Running unittests src/main.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/vectorfs-f2f521c626e7e5ad)
+
+running 49 tests
+test cockpit::tests::from_inside_the_exterior_hides_its_cabin_and_glass_and_the_cockpit_shows ... ok
+test cockpit::tests::dragging_moves_levers_the_way_the_hand_would_and_detents_catch_the_flaps ... ok
+test cockpit::tests::the_key_selector_and_switches_set_the_engine_s_controls_and_pose_its_parts ... ok
+test cockpit::tests::lights_dimmers_breakers_heat_and_the_parking_brake_work_by_the_aircraft_s_ids ... ok
+test cockpit::tests::the_tooltip_says_where_levers_knobs_and_switches_are ... ok
+test cockpit::tests::the_view_and_its_rays_turn_with_the_look ... ok
+test cockpit::tests::the_wheel_steps_levers_through_their_detents_and_wheels_by_their_step ... ok
+test crash::tests::a_report_names_the_thread_message_and_place ... ok
+test crash::tests::panic_payloads_read_as_text ... ok
+test crash::tests::reports_are_written_and_only_the_newest_are_kept ... ok
+test crash::tests::simultaneous_reports_from_the_same_thread_name_are_all_kept ... ok
+test dev::tests::a_metar_for_the_airport_flown_from_is_kept_for_it ... ok
+test dev::tests::a_metar_for_the_airport_left_behind_is_dropped ... ok
+test dev::tests::a_report_shows_its_ceiling_not_its_lowest_scud ... ok
+test cockpit::tests::the_throttle_is_named_where_it_is_drawn_and_follows_its_control ... ok
+test dev::tests::live_weather_eases_the_shorter_way_round ... ok
+test dev::tests::live_weather_fetches_on_time_and_steps_once_a_second ... ok
+test dev::tests::live_weather_jumps_to_the_first_report_after_a_restart ... ok
+test dev::tests::rain_and_drizzle_at_the_station_wet_the_pavement ... ok
+test dev::tests::rain_and_drizzle_falling_at_the_station_fall_around_the_eye ... ok
+test dev::tests::snow_falling_at_the_station_falls_around_the_eye ... ok
+test dev::tests::csv_rows_match_the_header ... ok
+test flight::tests::a_frozen_flight_never_sees_the_world_move_and_replays_after_it_moves_back ... ok
+test flight::tests::a_recording_s_missing_systems_commands_are_the_running_ones ... ok
+test flight::tests::a_runway_start_stands_its_wheels_on_the_surface_contact_resolves_at_every_runway ... ok
+test flight::tests::a_flight_that_turns_its_lights_on_replays_exactly ... ok
+test flight::tests::replay_completion_is_not_advertised_before_its_snapshot_is_published ... ok
+test kit::tests::dusk_factor_and_emissions_stay_dark_in_daylight_and_light_at_night ... ok
+test kit::tests::kjac_kit_exclusion_polygons_suppress_terminal_osm_building_and_clear_away_from_kjac ... ok
+test kit::tests::reviewed_kjac_kit_glbs_load_place_and_render_when_present ... ok
+test kit::tests::stale_terrain_keeps_kit_hidden_then_parent_refines_to_dem_and_finer_dem_and_non_kjac_hides ... ok
+test kit::tests::structure_body_transform_recovers_exact_model_to_ecef ... ok
+test kit::tests::windsock_swivel_points_model_plus_x_downwind ... ok
+test lights::tests::cold_and_dark_is_dark_and_switches_light_what_they_name ... ok
+test lights::tests::the_beacon_and_strobes_flash ... ok
+test lights::tests::the_landing_and_taxi_beams_leave_the_lens_forward_and_down_when_switched_on ... ok
+test lights::tests::the_legacy_aircraft_flies_with_its_lights_on_and_an_unlit_panel ... ok
+test model::tests::a_glb_imports_when_the_built_exterior_is_missing_or_does_not_load ... ok
+test propeller_tests::the_propeller_blurs_between_a_fast_idle_and_a_run_up ... ok
+test scenery::tests::nearer_tiles_come_first_across_the_dateline ... ok
+test sun::tests::june_solstice_noon_at_greenwich_is_overhead_the_tropic ... ok
+test sun::tests::sidereal_time_at_the_j2000_epoch ... ok
+test sun::tests::the_moon_covers_the_sun_in_the_april_2024_eclipse ... ok
+test sun::tests::the_moon_is_opposite_the_sun_in_the_march_2025_eclipse ... ok
+test tests::a_render_height_is_a_fraction_of_the_output_height ... ok
+test tests::leaving_the_cockpit_with_c_lets_go_of_a_held_control ... ok
+test tests::letting_go_recentres_the_yoke_and_stops_looking ... ok
+test tests::ten_statute_miles_is_clear_air ... ok
+test flight::tests::parked_cold_and_dark_the_cockpit_s_controls_start_the_engine_and_it_idles ... ok
+
+test result: ok. 49 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.53s
+
+     Running unittests src/lib.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/vfs_audio-ee4ca412f4d70f13)
+
+running 4 tests
+test dsp::tests::filters_survive_nonsense_input ... ok
+test dsp::tests::noise_is_uniform_and_repeatable ... ok
+test wav::tests::header_matches_the_data ... ok
+test dsp::tests::band_limited_noise_is_normalized_to_about_unit_rms ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/cue.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/cue-fca26cd0f2f99e85)
+
+running 5 tests
+test a_running_aircraft_is_combusting_under_load ... ok
+test master_on_powers_the_gyro_and_start_engages_the_starter ... ok
+test the_aux_pump_is_heard_only_while_its_circuit_feeds_it_and_it_works ... ok
+test the_legacy_aircraft_runs_on_throttle_alone ... ok
+test cold_and_dark_reads_as_nothing_running ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.35s
+
+     Running tests/synth.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/synth-4c69d6db6318004b)
+
+running 13 tests
+test cold_and_dark_is_silent ... ok
+test a_touchdown_thumps_once ... ok
+test full_power_is_much_louder_than_idle ... ok
+test output_stays_finite_and_bounded_whatever_it_is_fed ... ok
+test cranking_needs_the_starter ... ok
+test outside_hears_more_propeller_than_the_cabin ... ok
+test render_fills_mono_stereo_and_surround_buffers ... ok
+test pausing_fades_everything_out ... ok
+test switches_click_when_they_change_and_not_otherwise ... ok
+test the_engine_note_is_the_firing_rate_twice_a_revolution ... ok
+test the_stall_horn_needs_airflow ... ok
+test wind_grows_with_dynamic_pressure_and_sideslip ... ok
+test the_gyro_spins_up_audibly_inside_only ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.48s
+
+     Running unittests src/lib.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/vfs_avionics-f6f462bea1d95bf3)
+
+running 9 tests
+test atlas::mip_tests::every_instrument_edge_lies_on_the_coarsest_mip_texel_grid ... ok
+test tests::all_19_cockpit_gauge_and_display_meshes_have_disjoint_uv_rects ... ok
+test atlas::mip_tests::each_mip_level_is_the_linear_light_mean_of_the_one_above ... ok
+test tests::each_panel_device_has_power_only_while_its_own_circuit_does ... ok
+test tests::cockpit_atlas_skips_redraw_when_readings_are_unchanged ... ok
+test tests::kollsman_qnh_and_vsi_capsule_lag_behave_physically ... ok
+test tests::engine_gauges_switches_and_annunciators_read_the_aircraft_s_systems ... ok
+test tests::readings_from_sensors_drive_six_pack_and_engine_needle_angles_deterministically ... ok
+test tests::offscreen_capture_renders_cockpit_atlas_and_detached_displays ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.13s
+
+     Running unittests src/lib.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/vfs_bake-4d1af25533857091)
+
+running 2 tests
+test pavement::tests::bad_config_or_incomplete_source_fails_instead_of_guessing ... ok
+test pavement::tests::kjac_bake_is_deterministic_and_retains_all_ways_and_inference ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/main.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/vfs_bake-9b05e0d34269cb1a)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/cli.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/cli-6e049f121842dfbc)
+
+running 1 test
+test cli_bakes_png_and_preserves_glb_bytes_and_refuses_invalid_contract_output ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/glb.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/glb-3a989a2ce16f0825)
+
+running 5 tests
+test canonical_97_control_map_and_unknown_source_metadata_are_preserved ... ok
+test external_image_dependencies_are_rejected_before_copying ... ok
+test malformed_binary_lengths_cycles_and_bad_child_indices_are_rejected ... ok
+test missing_duplicate_metadata_and_mechanical_hierarchy_fail ... ok
+test source_tolerances_spring_membership_si_units_and_follower_sign_are_enforced ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/texture.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/texture-200f455f7cb79bf5)
+
+running 4 tests
+test colour_mips_use_linear_light_alpha_weighting_and_all_odd_edge_texels ... ok
+test malformed_images_are_rejected_before_compression ... ok
+test normal_mips_average_directions_renormalize_and_never_apply_srgb ... ok
+test native_ktx2_mips_have_valid_dfd_sizes_alignment_and_cpu_decodable_blocks ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/vfs_core-4ce6184971bf29b5)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/fdlibm_edges.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/fdlibm_edges-ccbce3b186adf570)
+
+running 2 tests
+test explicit_oracle_trig_matches_recorded_node ... ok
+test math_matches_independent_portable_reference ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/flight_model.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/flight_model-94749a6e85fd11dc)
+
+running 4 tests
+test extension_payloads_refuse_unknown_fields_and_variants ... ok
+test absent_flight_models_keep_all_legacy_json_bytes ... ok
+test material_query_is_optional_for_existing_samplers ... ok
+test installed_definition_complete_memory_and_derived_frame_roundtrip ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/framework.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/framework-1940a469816682ff)
+
+running 6 tests
+test gravity_and_coriolis_defining_values ... ok
+test linear_algebra_handles_pivoting_and_rejects_bad_dimensions ... ok
+test scaled_hypot_avoids_overflow_underflow_and_honors_infinity ... ok
+test quaternion_frames_preserve_vectors_and_matrix_basis ... ok
+test snapshots_are_plain_thread_safe_payloads ... ok
+test wgs84_poles_dateline_and_altitude_roundtrip ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/math_corpus.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/math_corpus-26fa0ab9551a4da7)
+
+running 1 test
+test libm_and_v8_math_corpus ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/oracle_world_math.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/oracle_world_math-9bc4604812b2ec4c)
+
+running 1 test
+test world_oracle_kernels_match_node_and_portable_pow_policy ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/systems.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/systems-52fca346ccfa75bc)
+
+running 7 tests
+test absent_systems_preserve_the_old_json_bytes_and_decoding_behavior ... ok
+test electrical_load_variants_have_typed_camel_case_payloads ... ok
+test magneto_detents_initial_modes_and_command_polarities_are_explicit ... ok
+test new_contracts_reject_misspelled_fields_and_unknown_discrete_commands ... ok
+test system_payloads_remain_plain_thread_safe_and_controls_remain_copy ... ok
+test all_four_optional_payloads_roundtrip_with_systems_present ... ok
+test unavailable_later_groups_are_distinct_from_healthy_or_zero_readings ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/vfs_input-47fd86d661f923aa)
+
+running 7 tests
+test tests::curve_removes_dead_zone_and_keeps_sign ... ok
+test tests::cockpit_controls_held_with_the_mouse_persist_or_spring_back ... ok
+test tests::flaps_cycle_in_thirds_and_wrap ... ok
+test tests::keys_deflect_around_trimmed_controls ... ok
+test tests::lights_dimmers_breakers_heat_and_the_parking_brake_set_their_bits ... ok
+test tests::pad_triggers_brake_and_axes_add_to_keys ... ok
+test tests::systems_switches_and_knobs_set_the_simulator_s_values ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/vfs_model-c60f2dc2f4cd3d9b)
+
+running 36 tests
+test interaction::tests::a_ray_between_behind_or_through_something_else_picks_nothing ... ok
+test interaction::tests::a_posed_part_moves_and_is_picked_where_it_moved_to ... ok
+test interaction::tests::a_ray_picks_the_nearer_of_two_controls_and_resolves_a_mesh_to_its_control ... ok
+test interaction::tests::flight_controls_pose_their_parts_across_their_travel ... ok
+test interaction::tests::knobs_turn_to_their_named_detents_and_switches_across_their_travel ... ok
+test interaction::tests::the_pilots_and_copilots_yokes_turn_alike_in_the_built_cockpit ... ok
+test interaction::tests::the_trainer180_map_parses_and_every_control_is_in_the_built_cockpit ... ok
+test pass::emission_tests::faces_are_found_like_panel_rects_and_converted_to_frame_units ... ok
+test pass::emission_tests::hot_reload_finds_the_shader_it_was_built_from ... ok
+test pass::emission_tests::the_longest_lamp_prefix_wins_and_unnamed_lamps_take_the_rest ... ok
+test interaction::tests::from_the_pilots_eye_rays_at_controls_pick_controls ... ok
+test tests::a_lens_centre_follows_the_shown_asset_through_a_swap ... ok
+test tests::a_minified_panel_never_samples_its_neighbour_at_any_mip_level ... ok
+test tests::a_named_part_is_centred_where_it_is_drawn ... ok
+test tests::a_primitive_of_disconnected_panes_regroups_into_one_run_per_pane ... ok
+test tests::ambient_occlusion_darkens_a_crease_and_leaves_open_ground_alone ... ok
+test tests::applies_khr_texture_transform_to_primitive_uvs ... ok
+test tests::a_fully_blurred_propeller_still_shows_its_opaque_spinner ... ok
+test tests::cockpit_glb_instrument_faces_map_to_live_panel_rects_and_omit_baked_atlas ... ok
+test tests::captures_trainer180_on_reference_ground_at_kjac ... ok
+test tests::glass_blends_farthest_first_whatever_the_asset_order ... ok
+test tests::joint_names_and_model_to_body_transform_are_consistent ... ok
+test tests::emissive_texture_parses_and_modulates_emitted_radiance ... ok
+test tests::loads_trainer180_glb_and_drives_all_16_joints ... ok
+test tests::live_panel_atlas_binding_and_backlight_render_each_face_strictly_within_its_rect ... ok
+test tests::model_controller_rejects_invalid_and_oversized_files_and_reports_missing_joints ... ok
+test tests::panes_of_one_glass_primitive_blend_farthest_first_whatever_their_index_order ... ok
+test tests::runtime_aircraft_model_swap_preserves_pose_joints_and_recovers_from_failures ... ok
+test tests::temporal_antialiasing_smooths_a_slanted_silhouette ... ok
+test tests::overlapping_glass_looks_the_same_in_either_asset_order ... ok
+test tests::temporal_history_follows_a_moving_camera_without_ghosting ... ok
+test tests::the_blurred_disc_replaces_the_blades_but_keeps_the_spinner ... ok
+test tests::the_propeller_disc_spans_its_blades_around_the_spin_axis ... ok
+test tests::visibility_hides_named_parts_with_everything_under_them_and_glass ... ok
+test tests::worker_retirement_window_does_not_strand_concurrent_load ... ok
+test tests::the_aircraft_shadows_the_ground_beneath_it_only_when_a_shadow_focus_is_set ... ok
+
+test result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.32s
+
+     Running unittests src/lib.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/vfs_render-f2deeb2412ee6ebb)
+
+running 33 tests
+test cloud_noise::tests::the_noise_tiles_seamlessly ... ok
+test clouds::tests::offsets_stay_precise_far_from_the_ecef_origin ... ok
+test clouds::tests::the_layer_stays_put_as_the_eye_flies ... ok
+test clouds::tests::the_wind_carries_cloud_downwind ... ok
+test frame::tests::the_view_shader_wraps_the_clock_as_the_renderer_does ... ok
+test glow::tests::half_floats_keep_the_glows_range ... ok
+test glow::tests::the_level_read_spreads_the_light_by_the_bases_height ... ok
+test glow::tests::the_map_holds_each_lamps_light_per_square_metre ... ok
+test glow::tests::the_shaders_glow_unit_is_the_frames ... ok
+test gpu::tests::finding_no_adapter_is_a_typed_error_through_added_context ... ok
+test gpu::tests::other_setup_failures_are_not_a_missing_adapter ... ok
+test lamp_pools::tests::a_lamp_sends_up_a_seventh_of_its_light ... ok
+test lamp_pools::tests::a_lamps_light_goes_down_and_its_lumens_are_kept ... ok
+test lamp_pools::tests::hot_reload_finds_the_shader_it_was_built_from ... ok
+test lamps::tests::illuminance_falls_with_the_square_of_distance_and_the_cosine_of_incidence ... ok
+test lamps::tests::the_cone_is_full_inside_its_inner_angle_and_dark_outside_its_outer_one ... ok
+test lamps::tests::the_uniform_keeps_usable_lamps_relative_to_the_eye_up_to_the_limit ... ok
+test precipitation::tests::streaks_follow_the_fall_and_the_eye ... ok
+test precipitation::tests::the_fall_wraps_to_the_box ... ok
+test precipitation::tests::the_wind_carries_snow_more_than_rain ... ok
+test renderer::tests::the_pre_exposure_is_one_by_day_and_128_by_night ... ok
+test shadow::tests::a_cascade_moves_in_whole_texels_as_the_eye_flies ... ok
+test shadow::tests::every_cascade_holds_its_slice_and_the_casters_sunward_of_it ... ok
+test shadow::tests::the_cascade_picked_by_view_depth_always_holds_the_receiver ... ok
+test shadow::tests::the_focus_lands_mid_map_and_points_along_the_sun_ray_share_a_texel ... ok
+test shadow::tests::the_map_moves_in_whole_texels ... ok
+test stand_in::tests::rounds_move_towards_the_target_by_at_most_a_step ... ok
+test stars::tests::colour_follows_b_minus_v ... ok
+test stars::tests::the_catalogue_reads_with_sirius_first ... ok
+test taa::tests::the_jitter_covers_the_pixel_evenly_and_repeats_every_eight_frames ... ok
+test timing::tests::an_end_before_its_begin_counts_as_nothing ... ok
+test timing::tests::spans_of_one_name_add_up_in_first_seen_order ... ok
+test cloud_noise::tests::the_noise_is_repeatable_and_spans_its_range ... ok
+
+test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.80s
+
+     Running tests/city_glow.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/city_glow-cfaf5efe07c47d28)
+
+running 2 tests
+test a_towns_lamps_light_the_haze_over_it ... ok
+test a_towns_lamps_light_an_overcasts_base_and_the_ground_under_it ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.86s
+
+     Running tests/clouds.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/clouds-81f16fdb1fd37162)
+
+running 8 tests
+test a_cloud_layer_shows_above_and_a_clear_sky_stays_clear ... ok
+test a_cloud_layer_dims_the_haze_beneath_it ... ok
+test a_low_sun_does_not_shine_through_an_overcast ... ok
+test an_overcast_is_grey_from_below_in_clear_air_and_through_haze ... ok
+test an_overcast_runs_on_to_the_horizon ... ok
+test clouds_shade_the_ground_below_them ... ok
+test no_rim_of_clear_sky_runs_along_a_tilted_horizon ... ok
+test moving_the_eye_matches_the_wind_carrying_the_layer_the_other_way ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.75s
+
+     Running tests/fog.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/fog-7089a4c5e640a89d)
+
+running 2 tests
+test curved_layer_counts_only_the_part_of_the_ray_below_its_top ... ok
+test haze_washes_out_the_distance_and_clear_air_leaves_the_frame_alone ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.13s
+
+     Running tests/hot_reload.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/hot_reload-9748b2d4c784cea8)
+
+running 2 tests
+test the_renderers_shaders_read_back_from_the_source_tree_as_embedded ... ok
+test a_changed_file_rebuilds_its_pipeline_and_a_broken_one_keeps_the_last ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.83s
+
+     Running tests/lamps.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/lamps-2678fa9305c4e3bb)
+
+running 2 tests
+test a_lamp_lights_nothing_behind_it_or_facing_away ... ok
+test a_lamp_lights_the_ground_by_the_inverse_square_and_only_inside_its_cone ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.97s
+
+     Running tests/moon.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/moon-9cea46cb45fb9613)
+
+running 2 tests
+test the_moon_is_lit_on_the_suns_side ... ok
+test the_moon_lights_the_ground_by_its_phase ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.11s
+
+     Running tests/precipitation.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/precipitation-39edcc282fefdfd8)
+
+running 4 tests
+test backlit_snow_and_rain_do_not_darken_sunlit_haze ... ok
+test heavy_snow_shows_and_none_after_it_is_the_dry_frame ... ok
+test heavy_rain_streaks_the_view_and_dry_air_leaves_it_alone ... ok
+test the_ground_hides_the_drops_beneath_it ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.30s
+
+     Running tests/specular.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/specular-d8d8a0152da8143c)
+
+running 1 test
+test a_surface_asking_for_specular_glints_towards_a_low_sun_and_mirrors_sky_away_from_it ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.46s
+
+     Running tests/stars.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/stars-f3422591809d1546)
+
+running 2 tests
+test sirius_shows_at_a_windows_pixel_size ... ok
+test sirius_stands_where_the_catalogue_and_the_sidereal_angle_put_it ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.82s
+
+     Running tests/temporal.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/temporal-e102d26efa1c261c)
+
+running 1 test
+test temporal_antialiasing_settles_on_a_still_view ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.55s
+
+     Running tests/timing.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/timing-f8e304287723bc94)
+
+running 4 tests
+test every_pass_is_timed_under_its_name ... ok
+test finished_frames_are_taken_without_waiting ... ok
+test timing_changes_nothing_in_the_frame ... ok
+test the_stand_in_load_settles_on_its_target_and_changes_nothing_drawn ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.70s
+
+     Running tests/upscale.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/upscale-79bb315f4308fe5e)
+
+running 4 tests
+test an_upscaled_still_view_settles ... ok
+test half_size_upscaled_over_frames_comes_closer_to_full_size_than_one_frame_can ... ok
+test the_render_scale_is_clamped_and_sets_the_render_size ... ok
+test sharpening_restores_detail_to_an_upscaled_frame_without_moving_it_from_full_size ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.16s
+
+     Running unittests src/lib.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/vfs_scenery-39a3b3141afbf854)
+
+running 52 tests
+test pass::shader_tests::neighbouring_tiles_place_their_shared_edge_alike_on_the_ripple_plane ... ok
+test pass::shader_tests::hot_reload_finds_the_shader_it_was_built_from ... ok
+test tests::a_fine_neighbour_does_not_mask_changes_to_its_bilinear_coarse_raster ... ok
+test tests::a_bridges_lamps_depend_on_the_ground_at_its_ends ... ok
+test tests::adding_demand_does_not_strand_an_unchanged_queued_result ... ok
+test tests::attribute_heights_defaults_hide_and_colour_are_bounded ... ok
+test tests::broadleaves_line_the_water_in_a_mountain_wood ... ok
+test tests::buffered_meshes_clip_to_their_tile_without_clamping_footprint_topology ... ok
+test tests::build_buildings_with_exclusions_suppresses_overlapping_buildings_and_keeps_neighbours_and_water ... ok
+test tests::buildings_cast_sun_shadows_on_the_ground ... ok
+test tests::compact_indices_preserve_order_choose_width_and_pad_uploads ... ok
+test tests::conifers_take_over_with_height ... ok
+test tests::coplanar_boundary_walls_have_one_owner_across_buffered_tiles ... ok
+test tests::courtyard_roofs_and_floors_leave_holes_open ... ok
+test tests::dependency_keys_wrap_x_and_omit_polar_y_rows ... ok
+test tests::draw_a_street_of_houses ... ignored, writes a frame for look review
+test tests::exclusion_decision_agrees_across_adjacent_tile_seams ... ok
+test tests::exclusion_polygon_validates_inputs_and_handles_all_overlap_cases ... ok
+test tests::footprint_vertices_removed_for_triangulation_still_anchor_the_base ... ok
+test tests::hardware_gbuffer_pass_uploads_worker_mesh_and_draws_it ... ok
+test tests::a_woods_trees_stand_on_screen ... ok
+test tests::houses_give_off_less_window_light_than_towers ... ok
+test tests::invalid_topology_and_size_limits_skip_only_the_bad_polygon ... ok
+test tests::kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement ... ok
+test tests::measure_the_trees_gpu_cost ... ignored
+test tests::missing_elevation_is_deferred_and_actual_raster_changes_invalidate ... ok
+test tests::nearest_admission_is_atomic_and_cannot_evict_a_nearer_tile ... ok
+test tests::neighbouring_tiles_light_a_street_across_their_seam_evenly ... ok
+test tests::no_tree_stands_inside_an_exclusion_mask ... ok
+test tests::only_lit_road_classes_get_lamps_and_tunnels_stay_dark ... ok
+test tests::rivers_follow_the_ground_where_lakes_lie_flat ... ok
+test tests::hardware_gbuffer_residency_evicts_farthest_and_rebuilds_after_focus_moves ... ok
+test tests::simple_extrusion_has_closed_walls_outward_normals_and_lowest_foundation ... ok
+test tests::small_houses_take_pitched_roofs_and_others_stay_flat ... ok
+test tests::scenery_link_set_exclusions_rebuilds_resident_tile_and_clears_when_removed ... ok
+test tests::streetlamps_line_built_up_streets_and_leave_rural_roads_dark ... ok
+test tests::streetlamps_wait_for_the_ground_under_them ... ok
+test tests::surf_lines_the_seas_shore_but_not_its_cut_edges_or_a_lake ... ok
+test tests::streetlamps_light_their_street_at_night_and_are_off_by_day ... ok
+test tests::the_pass_sends_up_its_resident_streetlamps_light ... ok
+test tests::surf_whitens_the_seas_edge ... ok
+test tests::tile_exclusion_prefilter_skips_far_masks_and_keeps_buffer_and_antimeridian_overlaps ... ok
+test tests::tree_shapes_are_unit_trees ... ok
+test tests::trees_agree_across_a_tile_seam ... ok
+test tests::trees_fill_a_wood_clear_of_its_road ... ok
+test tests::water_follows_the_buildings_flat_at_its_level ... ok
+test tests::the_wind_raises_whitecaps_on_open_water ... ok
+test tests::wind_ripples_water_and_calm_leaves_it_a_mirror ... ok
+test tests::worker_builds_nearest_the_explicit_focus_before_key_order ... ok
+test tests::worker_coalesces_demand_and_rebuilds_when_elevation_refines ... ok
+test tests::worker_rejects_mixed_generations_and_shuts_down_with_a_full_result_queue ... ok
+test tests::windows_light_up_at_night ... ok
+
+test result: ok. 50 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 7.79s
+
+     Running unittests src/lib.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/vfs_sim-b241348f7b043552)
+
+running 47 tests
+test ground::assembly::tests::a_trailing_caster_has_the_aligning_reaction_and_scaled_stop ... ok
+test ground::assembly::tests::absent_surface_needs_no_tangent_frame_and_cannot_supply_a_tyre_impulse ... ok
+test ground::assembly::tests::airborne_braking_and_caster_stops_keep_the_opposite_body_reaction ... ok
+test ground::assembly::tests::assembled_three_wheel_solve_preserves_full_energy_accounting ... ok
+test ground::assembly::tests::authored_caster_mass_uses_the_bound_wheel_and_rejects_impossible_inertia ... ok
+test ground::assembly::tests::authored_wheels_keep_geometry_mass_and_surface_bound_to_the_same_id ... ok
+test ground::assembly::tests::caster_binding_and_rows_follow_the_supplied_wheel_order ... ok
+test ground::assembly::tests::every_row_matches_finite_motion_of_the_marked_tread_point ... ok
+test ground::assembly::tests::forward_rolling_and_brake_signs_match_contact_speed_units ... ok
+test ground::assembly::tests::incomplete_installations_and_surface_errors_reject_the_authored_assembly ... ok
+test ground::assembly::tests::jacobian_transpose_is_virtual_work_and_the_physical_contact_wrench ... ok
+test ground::assembly::tests::malformed_geometry_and_uninstalled_coordinates_fail_closed ... ok
+test ground::assembly::tests::tilted_tread_uses_one_circular_geometry_and_tangent_frame ... ok
+test ground::integrate::tests::a_caster_stop_constrains_trapezoidal_angle_and_keeps_the_body_reaction ... ok
+test ground::integrate::tests::a_loaded_stationary_tyre_opposes_caster_recentering ... ok
+test ground::integrate::tests::constant_airborne_rates_advance_all_poses_by_one_tick ... ok
+test ground::integrate::tests::airborne_braking_remains_active_but_contact_mode_memory_clears ... ok
+test ground::integrate::tests::held_linkage_dissipates_damper_work_and_limits_the_spring_torque ... ok
+test ground::integrate::tests::loss_and_release_clear_modes_and_fast_lateral_slip_cannot_recapture ... ok
+test ground::integrate::tests::overload_slips_without_freezing_and_static_recapture_needs_low_old_speed ... ok
+test ground::integrate::tests::pedal_slews_the_linkage_and_the_airborne_caster_reacts_through_the_body ... ok
+test ground::integrate::tests::rejected_steering_input_cannot_advance_linkage_or_caster ... ok
+test ground::integrate::tests::rejection_of_a_late_substep_advances_nothing_and_retry_is_identical ... ok
+test ground::integrate::tests::the_authored_trainer_can_steer_with_the_nose_gear_in_any_slot ... ok
+test ground::mass::tests::impulse_work_equals_the_full_body_plus_rotor_kinetic_energy_change ... ok
+test ground::mass::tests::internal_wheel_and_caster_impulses_preserve_total_body_angular_momentum ... ok
+test ground::mass::tests::invalid_mass_axes_and_uninstalled_caster_coordinates_are_rejected ... ok
+test ground::mass::tests::the_contact_operator_is_exactly_symmetric_and_keeps_rotor_body_coupling ... ok
+test ground::mass::tests::the_schur_inverse_reconstructs_every_generalized_impulse ... ok
+test ground::material::tests::cross_material_overrides_do_not_inherit_or_scale_the_other_surfaces_friction ... ok
+test ground::material::tests::explicit_concrete_and_dirt_carry_their_own_identity_and_override_once ... ok
+test ground::material::tests::explicit_materials_inherit_friction_only_from_the_same_canonical_class ... ok
+test ground::material::tests::inference_keeps_the_canonical_coefficient_instead_of_multiplying_it_twice ... ok
+test ground::material::tests::missing_identities_and_ambiguous_profiles_fail_closed ... ok
+test ground::integrate::tests::feasible_rest_uses_solved_velocities_for_pose_and_keeps_the_static_branch ... ok
+test ground::roughness::tests::a_taxi_trace_is_positional_seeded_and_does_not_repeat_at_the_old_period ... ok
+test ground::roughness::tests::the_material_gradient_is_the_derivative_of_the_same_height ... ok
+test ground::roughness::tests::unsupported_coordinates_and_spectra_fail_closed ... ok
+test ground::solver::tests::a_caster_stop_only_opposes_outward_motion_and_accounts_for_its_work ... ok
+test ground::solver::tests::an_unconverged_system_returns_a_failed_solve_after_the_frozen_budget ... ok
+test ground::solver::tests::contacts_share_body_momentum_without_adding_wheel_or_brake_capacity ... ok
+test ground::solver::tests::malformed_systems_fail_closed ... ok
+test ground::solver::tests::released_brakes_and_airborne_tyres_supply_no_uncommanded_impulse ... ok
+test ground::solver::tests::saturation_allows_sliding_but_never_exceeds_the_shared_friction_circle ... ok
+test ground::solver::tests::the_active_set_minimum_beats_an_independent_dense_feasible_grid ... ok
+test ground::solver::tests::the_coupled_brake_block_holds_the_feasible_full_power_example ... ok
+test ground::roughness::tests::achieved_rms_and_continuous_caps_cover_every_approved_material ... ok
+
+test result: ok. 47 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/acceptance.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/acceptance-fc202f8340dc5b25)
+
+running 12 tests
+test atmosphere_isa_and_wgs84_gravity ... ok
+test contact_landing_drop_energy_and_parking ... ok
+test dynamics_modes_propulsion_integration_rotating_earth_and_energy ... ok
+test contact_convergence_480_vs_960_hz ... ok
+test envelope_cruise_poh_fig_5_8 ... ok
+test envelope_landing_poh_short_field_table ... ok
+test envelope_climb_poh_fig_5_6 has been running for over 60 seconds
+test envelope_takeoff_poh_fig_5_4 has been running for over 60 seconds
+test envelope_takeoff_poh_fig_5_4 ... ok
+test envelope_climb_poh_fig_5_6 ... ok
+test field_takeoff_landing_static_runup_and_ground_handling ... ok
+test mass_aero_geometry_fuel_ground_effect_and_wind has been running for over 60 seconds
+test performance_climb_cruise_8000ft_and_glide has been running for over 60 seconds
+test mass_aero_geometry_fuel_ground_effect_and_wind ... ok
+test performance_climb_cruise_8000ft_and_glide ... ok
+test stall_one_g_speeds_and_stall_entry_behavior ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 314.20s
+
+     Running tests/flight_model_contract.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/flight_model_contract-b8caf690bf468634)
+
+running 2 tests
+test definitions_and_state_cannot_run_on_legacy_equations ... ok
+test existing_recording_versions_refuse_new_flight_model_memory ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/golden.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/golden-210b99908c38a159)
+
+running 13 tests
+test analytic_clean_stall_trace ... ok
+test analytic_cruise_2500_trace ... ok
+test analytic_cruise_2700_trace ... ok
+test analytic_derivatives_and_accepted_steps_match_frozen_typescript ... ok
+test analytic_flapped_stall_trace ... ok
+test analytic_glide_trace ... ok
+test analytic_high_altitude_climb_trace ... ok
+test analytic_landing_trace ... ok
+test analytic_sea_level_climb_trace ... ok
+test analytic_takeoff_trace ... ok
+test input_validation_pid_and_rk4_match_source_cases ... ok
+test source_trim_initialization_matches_frozen_autopilot_start ... ok
+test analytic_autopilot_trace ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 32.74s
+
+     Running tests/lifecycle.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/lifecycle-b79b3591695d6e0f)
+
+running 9 tests
+test changed_capture_inputs_cannot_claim_exact_replay ... ok
+test known_parent_pauses_near_contact_but_cruise_continues_and_marks_recording ... ok
+test malformed_or_incompatible_recordings_do_not_replace_running_state ... ok
+test outer_timestep_rejection_preserves_state ... ok
+test physics_model_identifier_is_checked_before_replacing_state ... ok
+test recording_requires_a_stable_complete_content_identity ... ok
+test replay_rejects_changed_raster_content_under_the_same_source_tuple ... ok
+test replay_waits_without_consuming_inputs_or_ticks_and_resumes ... ok
+test native_recording_roundtrips_bits_and_replays_exactly ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.26s
+
+     Running tests/systems_contract.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/systems_contract-3310dfde9464a3bd)
+
+running 3 tests
+test legacy_trainer_factory_bytes_and_recording_hashes_are_unchanged ... ok
+test systems_parameters_and_revision_are_part_of_the_aircraft_identity ... ok
+test v2_cannot_accept_systems_through_any_new_payload ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/systems_stage_a.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/systems_stage_a-8a5a5b07a809c606)
+
+running 20 tests
+test battery_and_regulator_limits_do_not_create_charge_or_bootstrap_dead_sources ... ok
+test battery_load_sag_alternator_charge_and_main_bus_obey_current_balance ... ok
+test cold_start_release_and_master_off_keep_magnetos_independent ... ok
+test all_supported_tank_counts_keep_selected_and_derived_bounds ... ok
+test cold_start_then_closed_throttle_holds_warm_ground_idle_for_thirty_seconds ... ok
+test fuel_selection_conserves_mass_and_cannot_drain_an_unselected_tank ... ok
+test generated_full_and_near_empty_partitions_work_without_relaxing_imported_bounds ... ok
+test mixture_changes_burn_and_egt_but_cutoff_stops_actual_fuel_flow ... ok
+test nominal_systems_match_every_legacy_flight_and_sensor_bit ... ok
+test pre_recalibration_systems_models_are_rejected_before_replay_or_state_replacement ... ok
+test pump_supply_pressure_and_engine_pump_fault_are_deterministic ... ok
+test running_and_cold_spawn_have_explicit_complete_memory ... ok
+test selected_tank_exhaustion_stops_at_zero_and_state_replacement_rejects_bad_implicit_tank ... ok
+test single_magnetos_drop_power_and_faults_do_not_ground_the_other_mag ... ok
+test start_requires_mixture_ignition_fuel_and_loaded_voltage ... ok
+test egt_reads_like_a_piston_engine_from_idle_to_full_power has been running for over 60 seconds
+test stopped_engine_map_returns_to_field_pressure_and_zero_shaft_oil_decays_to_zero ... ok
+test systems_recording_v3_replays_full_memory_and_rejects_incompatible_headers_atomically ... ok
+test terrain_wait_and_failed_tick_never_advance_system_memory ... ok
+test unsupported_groups_bad_definitions_and_commands_fail_before_publication ... ok
+test egt_reads_like_a_piston_engine_from_idle_to_full_power ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 97.60s
+
+     Running tests/systems_stage_b.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/systems_stage_b-3bad6d58194a1bc4)
+
+running 18 tests
+test an_ap_breaker_tripping_inside_a_tick_disconnects_at_that_boundary_and_replays ... ok
+test avionics_feed_and_master_isolate_children_without_stopping_main_bus ... ok
+test deepest_legal_parent_chain_and_bit_63_work_and_remain_fail_closed ... ok
+test autopilot_disconnects_before_guidance_on_breaker_master_and_brownout ... ok
+test every_branch_gates_its_actual_consumer_and_conditions_survive_lamp_power_loss ... ok
+test flap_current_tapers_at_the_selected_angle_and_nominal_motion_keeps_the_old_law ... ok
+test installed_map_matches_cockpit_ids_and_both_spawn_presets ... ok
+test lighting_reports_actual_power_and_voltage_scaled_dimmers ... ok
+test loaded_sources_and_shorts_still_satisfy_kcl_and_bounded_charge ... ok
+test malformed_circuit_topology_commands_and_memory_are_rejected_atomically ... ok
+test opening_field_breaker_stops_alternator_without_killing_ignition ... ok
+test overload_trips_latches_cools_and_requires_a_new_close_edge ... ok
+test parking_is_exactly_both_pedals_and_releases_without_rewriting_pedals ... ok
+test flaps_hold_exact_angle_without_power_and_resume_from_requested_handle ... ok
+test protection_and_charge_memory_do_not_advance_on_reads_pauses_or_failed_ticks ... ok
+test powered_auxiliary_pump_is_removed_by_its_breaker_and_feed_starves ... ok
+test short_current_heats_parent_trips_and_cannot_be_reset_while_faulted ... ok
+test v3_replays_switches_breaker_heat_flap_hold_and_power_disconnect_exactly ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.11s
+
+     Running tests/systems_stage_c.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/systems_stage_c-44af7d69d7913fab)
+
+running 9 tests
+test a_blocked_static_port_freezes_the_altimeter_until_the_alternate_source_opens ... ok
+test a_blocked_pitot_reads_zero_with_its_drain_open_and_holds_trapped_pressure_with_it_shut ... ok
+test a_vacuum_failure_decays_suction_lights_the_lamp_and_drops_the_autopilot ... ok
+test faults_and_instruments_an_aircraft_lacks_are_refused ... ok
+test faults_take_effect_on_their_recorded_tick_and_replay_exactly ... ok
+test installed_lines_and_vacuum_read_the_air_the_aircraft_flies_in ... ok
+test pending_faults_wait_out_a_pause_and_direct_fault_edits_are_refused ... ok
+test cold_vacuum_is_empty_and_spins_up_with_the_engine ... ok
+test the_pitot_heater_warms_only_while_its_circuit_has_power ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 24.12s
+
+     Running unittests src/lib.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/vfs_terrain-d804ae47f5ed6375)
+
+running 12 tests
+test mesh::tests::any_neighbour_gaining_elevation_outdates_the_mesh ... ok
+test mesh::tests::grid_corners_are_the_tile_corners ... ok
+test mesh::tests::mesh_spans_its_tile_with_skirts_below_the_edges ... ok
+test mesh::tests::neighbouring_nodes_agree_on_their_shared_edge_normals ... ok
+test mesh::tests::the_grid_comes_first_and_the_skirts_after_it ... ok
+test tests::a_nodes_detail_is_its_wrapped_centre_and_its_texels ... ok
+test tests::hot_reload_finds_the_shader_it_was_built_from ... ok
+test tests::only_current_meshes_on_real_elevation_cull_on_their_own_heights ... ok
+test imagery::tests::a_tile_waiting_to_upload_is_neither_asked_for_again_nor_queued_twice ... ok
+test tests::the_shader_wraps_the_detail_as_the_nodes_are ... ok
+test tests::unseen_sunward_ground_casts_into_the_cascades ... ok
+test tests::the_ground_has_grain_close_up_and_none_from_high_up ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 26.37s
+
+     Running unittests src/lib.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/vfs_ui-31666978297eff78)
+
+running 17 tests
+test controls_calibration::tests::axis_calibration_curve_is_monotonic_and_respects_deadzone ... ok
+test credits::tests::credits_sit_in_the_bottom_left_and_scale_with_the_display ... ok
+test fonts::tests::thin_space_grouping_matches_ui_spec ... ok
+test fonts::tests::vendored_fonts_register_and_shape_nonempty_glyphs ... ok
+test hangar_home::tests::hangar_home_layout_and_navigation_work_across_viewports ... ok
+test in_flight::tests::toolbar_auto_hides_after_idle_timeout_unless_kneeboard_is_open ... ok
+test in_flight::tests::toolbar_buttons_and_kneeboard_checklist_items_hit_test_and_toggle ... ok
+test overlay::tests::all_product_screens_encode_without_a_gpu ... ok
+test overlay::tests::offscreen_capture_renders_in_flight_hangar_world_map_and_controls ... ok
+test credits::tests::credits_draw_over_the_world_with_no_other_screen_open ... ok
+test overlay::tests::pause_menu_scene_encodes_without_a_gpu_across_resolutions ... ok
+test pause_menu::tests::hit_testing_keyboard_navigation_and_retina_scaling_work ... ok
+test pause_menu::tests::taffy_layout_positions_sheet_and_seven_buttons_across_resolutions ... ok
+test tooltip::tests::the_handle_sets_what_is_shown ... ok
+test tooltip::tests::the_label_sits_beside_the_pointer_inside_the_window_and_scales ... ok
+test world_map::tests::world_map_layout_and_segmented_controls_work_across_viewports ... ok
+test overlay::tests::offscreen_capture_renders_pause_menu_overlay ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.30s
+
+     Running unittests src/lib.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/vfs_world-7522aff375aa946f)
+
+running 60 tests
+test metar::client::tests::fresh_cache_stale_fallback_backoff_and_success_reset_are_offline ... ok
+test metar::client::tests::original_native_station_and_upstream_cases ... ok
+test metar::client::tests::persisted_cache_survives_restart_and_clear_preserves_unrelated_files ... ok
+test metar::client::tests::upstream_rejects_controls_oversized_and_mismatched_reports ... ok
+test metar::client::tests::corrupt_disk_cache_is_ignored_and_old_observation_keeps_its_age ... ok
+test pavement::tests::actual_kjac_taxiway_and_apron_flatten_with_paved_friction_beside_grass ... ok
+test pavement::tests::airport_replacement_is_atomic_clears_pavement_and_keeps_pinned_readers ... ok
+test pavement::tests::existing_runway_samples_keep_their_exact_height_normal_and_friction ... ok
+test pavement::tests::round_caps_and_joins_have_no_rectangular_grass_gaps_and_holes_remain_open ... ok
+test pavement::tests::geometry_configuration_and_replay_identities_include_pavement ... ok
+test pavement::tests::the_real_apron_hole_is_not_classified_as_pavement ... ok
+test stream::cache::tests::default_override_and_invalid_limits_are_bounded ... ok
+test stream::cache::tests::eviction_does_not_follow_symlinks_out_of_the_cache ... ok
+test stream::cache::tests::evicts_oldest_mtime_first_and_protects_partial_files ... ok
+test stream::cache::tests::oversized_tile_is_evicted_but_active_partial_can_temporarily_exceed_cap ... ok
+test stream::cache::tests::worker_sweeps_at_startup_and_after_completed_writes ... ok
+test stream::tests::airport_switch_preserves_tiles_stream_and_pinned_readers ... ok
+test stream::tests::empty_airport_clears_patches_and_preserves_held_data ... ok
+test stream::tests::invalid_airport_leaves_working_and_published_surface_unchanged ... ok
+test stream::tests::tile_arrival_after_switch_cannot_restore_previous_airport_patches ... ok
+test vector::cache::tests::full_airport_region_stays_on_disk_and_survives_restart ... ok
+test vector::cache::tests::local_pack_is_hash_pinned_read_only_and_cannot_escape_root ... ok
+test vector::cache::tests::measure_full_cache_inventory_walk ... ignored, manual external-drive 8192-entry inventory measurement
+test vector::cache::tests::native_cache_startup_primitives ... ok
+test vector::cache::tests::no_store_removes_previous_entry_and_parallel_writers_share_accounting ... ok
+test vector::cache::tests::parent_paths_and_non_file_locks_fail_closed ... ok
+test pavement::tests::the_drawn_layout_is_paved_exactly_where_the_surface_has_paved_friction ... ok
+test vector::cache::tests::startup_trims_old_tiles_and_only_removes_owned_abandoned_partials ... ok
+test vector::cache::tests::strict_byte_count_replacement_partials_and_corrupt_envelopes ... ok
+test vector::cache::tests::symlinks_in_cache_and_pack_are_rejected ... ok
+test vector::client::tests::a_gzip_body_is_charged_its_compressed_size_and_decoded ... ok
+test vector::client::tests::cold_warm_etag_304_and_offline_cache_have_no_live_http ... ok
+test vector::client::tests::explicit_offline_mode_still_honors_required_http_validation ... ok
+test vector::cache::tests::quota_reservations_settlements_failures_and_restart_never_reset_allowance ... ok
+test vector::client::tests::fixed_host_and_headers_exclude_unapproved_endpoints ... ok
+test vector::client::tests::explicit_rediscovery_uses_new_generation_and_keeps_the_same_region_ledger ... ok
+test vector::client::tests::metadata_freshness_is_capped_at_an_hour_and_rediscovery_resets_it ... ok
+test vector::client::tests::no_store_and_validation_policy_do_not_become_fresh_disk_data ... ok
+test vector::client::tests::host_gate_concurrency_cooldown_backoff_and_retry_after_are_clock_driven ... ok
+test vector::client::tests::source_rollover_does_not_cache_latest_under_old_generation ... ok
+test vector::client::tests::split_cache_control_field_orders_keep_freshness_and_restrictions ... ok
+test vector::client::tests::redirects_failed_attempts_unknown_lengths_and_expansion_are_bounded ... ok
+test vector::client::tests::zero_age_metadata_resumes_after_rate_deferral_without_refetching_forever ... ok
+test vector::decode::tests::a_zero_area_building_drops_only_itself_and_keeps_the_valid_neighbour ... ok
+test vector::decode::tests::adversarial_empty_children_memory_probe ... ok
+test vector::decode::tests::feature_drops_never_hide_structural_failures_or_refund_coordinate_budget ... ok
+test vector::client::tests::ten_tile_misses_share_one_generation_check_until_metadata_expires ... ok
+test vector::decode::tests::invalid_command_order_overflow_and_resource_amplification ... ok
+test vector::decode::tests::polygon_holes_multiple_exteriors_nondefault_extent_and_buffered_coords ... ok
+test vector::decode::tests::real_kbos_counts_hash_geometry_and_retained_attributes ... ok
+test vector::decode::tests::scalar_variants_missing_id_and_unknown_fields ... ok
+test vector::decode::tests::structural_limits_are_preflighted_before_allocation ... ok
+test vector::decode::tests::unknown_geometries_and_layer_schema_drift_drop_features_not_tiles ... ok
+test vector::worker::tests::expired_memory_tiles_reenter_worker_validation_instead_of_bypassing_http_policy ... ok
+test vector::worker::tests::local_worker_decodes_without_network_and_shutdown_handles_unpolled_results ... ok
+test vector::worker::tests::region_fingerprint_wrap_poles_invalid_keys_and_zoom_ancestors ... ok
+test vector::worker::tests::replacement_demand_coalesces_and_old_region_results_cannot_publish ... ok
+test vector::worker::tests::resident_tile_and_byte_budgets_do_not_count_consumer_pins_as_freed ... ok
+test vector::worker::tests::terminal_errors_are_not_requeued_by_per_frame_demand ... ok
+test vector::decode::tests::malformed_protobuf_and_sampled_truncations_never_panic ... ok
+
+test result: ok. 59 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.78s
+
+     Running tests/engine_terrain.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/engine_terrain-533f6088c50bc044)
+
+running 2 tests
+test resident_ancestor_permits_cruise_but_still_pauses_near_contact ... ok
+test empty_high_elevation_surface_pauses_without_advancing_and_loaded_tile_allows_resume ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/metar_golden.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/metar_golden-ed396b3b30d41284)
+
+running 2 tests
+test individual_cloud_layers_and_dewpoint_remain_observation_metadata ... ok
+test every_parser_numeric_field_matches_original_typescript_exactly ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/surface_golden.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/surface_golden-02af1c7f3e6c2154)
+
+running 7 tests
+test grid_vertex_samples_share_the_contact_surface ... ok
+test every_png_and_decoded_height_hash_matches_frozen_manifest ... ok
+test kbos_surface_matches_frozen_source ... ok
+test malformed_grids_and_tiles_are_rejected_before_publication ... ok
+test kjac_surface_matches_frozen_source ... ok
+test replay_identity_covers_neighbor_rasters_and_requires_complete_finest_coverage ... ok
+test sampling_has_no_query_history_and_pinned_publications_do_not_change ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
+
+     Running tests/world_physics.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/world_physics-52f5de9ac0175cbe)
+
+running 22 tests
+test kbos_climb_0 ... ok
+test kbos_climb_8000 ... ok
+test kbos_cruise_2500 ... ok
+test kbos_cruise_2700 ... ok
+test kbos_derivatives_match_frozen_source ... ok
+test kbos_autopilot_trace ... ok
+test kbos_glide ... ok
+test kbos_stall_clean ... ok
+test kbos_stall_flaps ... ok
+test kbos_landing ... ok
+test kbos_takeoff ... ok
+test kjac_climb_0 ... ok
+test kjac_climb_8000 ... ok
+test kjac_cruise_2500 ... ok
+test kjac_autopilot_trace ... ok
+test kjac_derivatives_match_frozen_source ... ok
+test kjac_cruise_2700 ... ok
+test kjac_landing ... ok
+test kjac_glide ... ok
+test kjac_stall_clean ... ok
+test kjac_stall_flaps ... ok
+test kjac_takeoff ... ok
+
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 122.92s
+
+     Running unittests src/main.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/xtask-ba136d6c5870cdd1)
+
+running 2 tests
+test tests::detects_hex_color_literals ... ok
+test tests::enforces_only_on_non_token_vfs_ui_sources ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests vfs_airport
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests vfs_audio
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests vfs_avionics
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests vfs_bake
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests vfs_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests vfs_input
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests vfs_model
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests vfs_render
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests vfs_scenery
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests vfs_sim
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests vfs_terrain
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests vfs_ui
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests vfs_world
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

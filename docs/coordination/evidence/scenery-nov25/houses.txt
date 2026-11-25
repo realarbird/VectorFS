@@ -1,0 +1,23 @@
+   Compiling naga v30.0.1
+   Compiling ring v0.17.14
+   Compiling vfs-core v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-core)
+   Compiling rustls-webpki v0.103.16
+   Compiling rustls v0.23.46
+   Compiling rustls-platform-verifier v0.7.1
+   Compiling ureq v3.4.2
+   Compiling wgpu-naga-bridge v30.0.1
+   Compiling wgpu-hal v30.0.1
+   Compiling wgpu-core-deps-windows-linux-android v30.0.1
+   Compiling wgpu-core v30.0.1
+   Compiling vfs-world v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-world)
+   Compiling wgpu v30.0.1
+   Compiling vfs-render v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-render)
+   Compiling vfs-scenery v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-scenery)
+    Finished `test` profile [optimized] target(s) in 1m 31s
+     Running unittests src/lib.rs (/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/deps/vfs_scenery-e5dc4c2e4016320a)
+
+running 1 test
+test tests::draw_a_street_of_houses ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 51 filtered out; finished in 1.37s
+

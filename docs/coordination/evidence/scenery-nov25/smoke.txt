@@ -1,0 +1,5 @@
+   Compiling vfs-app v0.2.0 (/workspace/VectorFS-scenery-proof/crates/vfs-app)
+    Finished `dev` profile [optimized] target(s) in 9.06s
+     Running `/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/vectorfs --smoke`
+Smoke frames rendered on llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu)
+Sky colours correct on llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu)

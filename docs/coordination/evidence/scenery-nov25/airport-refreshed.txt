@@ -1,0 +1,11 @@
+Capturing on llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu); building kit loaded
+01-threshold-19: not settled after 92 s
+/workspace/VectorFS-scenery-proof/.cache/verification/KJAC-refreshed/01-threshold-19-day.png
+/workspace/VectorFS-scenery-proof/.cache/verification/KJAC-refreshed/01-threshold-19-night.png
+02-apron: not settled after 91 s
+/workspace/VectorFS-scenery-proof/.cache/verification/KJAC-refreshed/02-apron-day.png
+/workspace/VectorFS-scenery-proof/.cache/verification/KJAC-refreshed/02-apron-night.png
+03-taxiway-a: not settled after 91 s
+/workspace/VectorFS-scenery-proof/.cache/verification/KJAC-refreshed/03-taxiway-a-day.png
+/workspace/VectorFS-scenery-proof/.cache/verification/KJAC-refreshed/03-taxiway-a-night.png
+Buildings: 81 of 81 tiles loaded, 60 drawn in 9.3 MiB, 291 streetlamps, 205653 trees. © OpenStreetMap contributors; OpenMapTiles; tiles by OpenFreeMap

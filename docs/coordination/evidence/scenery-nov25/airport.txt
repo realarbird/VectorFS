@@ -1,0 +1,13 @@
+    Finished `dev` profile [optimized] target(s) in 0.15s
+     Running `/workspace/VectorFS/.cache/runtime/target/codex-review-nov12/debug/vectorfs --capture-airport /workspace/VectorFS-scenery-proof/.cache/verification/KJAC`
+Capturing on llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu); building kit loaded
+01-threshold-19: not settled after 92 s
+/workspace/VectorFS-scenery-proof/.cache/verification/KJAC/01-threshold-19-day.png
+/workspace/VectorFS-scenery-proof/.cache/verification/KJAC/01-threshold-19-night.png
+02-apron: not settled after 91 s
+/workspace/VectorFS-scenery-proof/.cache/verification/KJAC/02-apron-day.png
+/workspace/VectorFS-scenery-proof/.cache/verification/KJAC/02-apron-night.png
+03-taxiway-a: not settled after 91 s
+/workspace/VectorFS-scenery-proof/.cache/verification/KJAC/03-taxiway-a-day.png
+/workspace/VectorFS-scenery-proof/.cache/verification/KJAC/03-taxiway-a-night.png
+Buildings: 78 of 81 tiles loaded, 57 drawn in 8.7 MiB, 277 streetlamps, 200685 trees. source generation changed. © OpenStreetMap contributors; OpenMapTiles; tiles by OpenFreeMap
