@@ -1,7 +1,7 @@
 # Terrain-anchored buildings
 
 `vfs-scenery` converts the immutable z14 `VectorTile` buildings from `vfs-world` into
-opaque flat-roofed buildings. It changes no DEM, runway contact, collision or physics data.
+opaque buildings, flat-roofed but for small houses, which take pitched roofs. It changes no DEM, runway contact, collision or physics data.
 The application supplies already decoded tiles; this crate has no network or cache client.
 
 ## Integration
@@ -62,6 +62,20 @@ Nonnegative finite `render_min_height` offsets the wall/floor bottom; a bottom a
 rejects the polygon. Missing/unusable roof height uses `clamp(3 + 0.18*sqrt(area_m2), 4, 24)`,
 raised to at least three metres above a nonzero minimum. `hide_3d=true` skips the feature.
 
+Pitched roofs (`pitched_roof` in mesh.rs). The tiles carry no roof shapes or building types,
+so a part with four corners each within 15 degrees of square, no holes, no raised base, at most
+400 m² and 10 m tall (two and a half storeys; taller, a small building is more often a
+flat-roofed three-decker), and no more than four times as long as wide is taken for a house or a shed.
+It gets a gable roof, or a hip roof for 30% of them (hashed by feature), the ridge along the
+longer sides at the building's height, the pitch hashed between 22 and 40 degrees, and the walls
+to the eaves, the roof's rise below. The eaves stand at least 2.4 m up, flattening the pitch
+where the height is too low, and under 0.8 m of rise the roof stays flat. A hip's ends slope as
+its sides do; on a square it is a pyramid. Roofing is one of six greys, browns, red-brown, slate
+and green metal. A house with no mapped colour is sided: its walls take a house palette of white,
+cream, pale yellow, light grey, grey-blue, sage and barn red (albedos 0.1 to 0.62), lighter than
+the masonry palette other buildings take. `MeshStats::pitched` counts them: 97 of the 188 parts of the KBOS fixture tile.
+These are estimates, not data.
+
 Roofs and floors are triangulated around holes; courtyard walls face into the courtyard.
 Ground-level bottoms (`render_min_height=0`) omit floors because they are buried in the surface;
 only their base perimeter is open. Raised bottoms retain floor caps and form closed solids. Every triangle is clipped against the owning tile's
@@ -70,8 +84,8 @@ with that boundary at its minimum X/Y, avoiding duplicated buffered faces (the f
 row keeps its outer wall). No artificial
 wall is added along the tile boundary: neighbouring tiles continue a crossing building. Their
 independently sampled foundations/heights can still differ; cross-tile feature stitching is future
-work. Roof shapes, facade textures/windows, trim, night emission, vegetation, impostors and LODs
-are outside this pass.
+work. Roof shapes beyond the houses' (above), facade textures, trim, impostors and LODs are
+outside this pass.
 
 Vertices occupy 20 bytes: f32x3 position, snorm8x4 normal and linear unorm8x4 colour.
 The shader normalizes the decoded normal and uses constant roughness 0.9. Exact packed vertex
@@ -128,16 +142,21 @@ polygons of class wood (subclass wood or forest). A tree stands at each point of
 the point falls inside a wood and inside the tile, so the tiles either side of a seam agree on
 them and none is placed twice. It stays clear of roads (half their class's width plus 2 m), of
 aeroways (60 m from a runway's or taxiway's line, and out of their areas), of buildings (4 m
-round their bounds) and of water.
+round their bounds), of water, and of a loaded airport kit's structures (their exclusion masks,
+which replace OSM's buildings there).
 It stands on the sampled ground, waits for it as a lamp does (`TreeStats::missing_surface`),
 and the tile's surface stamp covers its ground.
 - **Kind:** a tree is a conifer or a broadleaf. The share of conifers is 0.3 at sea level, rising
   smoothly to all of them from 1 500 m. The woods by the sea in New England are mostly broadleaf,
-  KJAC's valley mostly lodgepole pine, spruce and fir.
+  KJAC's valley mostly lodgepole pine, spruce and fir. Within 100 m of water's edge a wood is a
+  riparian one, at most 0.55 conifers, as cottonwoods, aspens and willows line the Snake River's
+  banks (`TreeStats::riparian`). A tile knows only the water in its buffer, so near a seam water
+  further off on the next tile doesn't count.
 - **Size:** conifers stand 14 to 26 m, their crowns a fifth as wide as they are tall;
   broadleaves stand 10 to 20 m, a third as wide. Both stand lower toward the tree line, down to
   half their height between 2 700 and 3 300 m. Each has its own shade of green and its own turn.
-- **Budget:** a tile keeps at most 32 768 trees, conifers first. A tree is 32 bytes in the tile's
+- **Budget:** a tile keeps at most 32 768 trees, conifers first; past that its remaining woods
+  are left bare. A tree is 32 bytes in the tile's
   GPU budget.
 
 The numbers are estimates.

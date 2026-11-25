@@ -77,6 +77,16 @@ impl ExclusionPolygon {
         true
     }
 
+    /// Whether the point at `lat`, `lon` (radians) lies inside this polygon.
+    pub(crate) fn contains(&self, lat: f64, lon: f64) -> bool {
+        if !self.may_overlap_bounds(lat, lat, lon, lon) {
+            return false;
+        }
+        let (ref_lat, ref_lon) = self.ring[0];
+        let ring = project_ring(&self.ring, ref_lat, ref_lon);
+        ray_cast_inside(project_ring(&[(lat, lon)], ref_lat, ref_lon)[0], &ring)
+    }
+
     /// Returns `true` when this exclusion polygon overlaps the solid area or boundary of a
     /// building polygon defined by `exterior` and optional courtyard `holes` (all `(lat_rad, lon_rad)`).
     pub(crate) fn intersects_polygon(&self, exterior: &[(f64, f64)], holes: &[Vec<(f64, f64)>]) -> bool {

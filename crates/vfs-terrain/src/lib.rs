@@ -47,6 +47,13 @@ const CASTER_SPLIT_TEXELS: f64 = 32.0;
 const CASTER_COARSEST: f64 = 4.0;
 /// Build priority of nodes only shadows want: behind everything the camera wants.
 const CASTER_PRIORITY: f64 = 0.5;
+/// The period the ground's detail repeats with in ECEF, metres, each way (terrain.wgsl's
+/// DETAIL_PERIOD_M): a multiple of every octave's cell, so that a node's centre taken modulo it,
+/// in double precision here, carries the pattern on unbroken from node to node.
+const DETAIL_PERIOD_M: f64 = 4096.0;
+/// A node with no imagery yet draws the neutral ground, with nothing finer to keep: its texels,
+/// metres, as large as the coarsest detail and more.
+const NEUTRAL_TEXEL_M: f64 = 1.0e4;
 
 /// What the terrain shares with whoever streams elevation: the published surface it reads, and
 /// the elevation tiles it would like next.
@@ -79,6 +86,24 @@ impl TerrainLink {
 struct DrawUniform {
     origin: [f32; 4],
     imagery: [f32; 4],
+    /// xyz: the node's centre, ECEF modulo `DETAIL_PERIOD_M`; w: its imagery's texel, metres.
+    detail: [f32; 4],
+}
+
+/// The detail part of a node's draw uniform: its centre wrapped, and the size of the texels of the
+/// imagery tile `source` it draws, metres, on the ground at the node.
+fn detail(centre: DVec3, source: Option<TileKey>) -> [f32; 4] {
+    let wrapped = DVec3::new(
+        centre.x.rem_euclid(DETAIL_PERIOD_M),
+        centre.y.rem_euclid(DETAIL_PERIOD_M),
+        centre.z.rem_euclid(DETAIL_PERIOD_M),
+    );
+    let texel = source.map_or(NEUTRAL_TEXEL_M, |source| {
+        let lat = (centre.z / centre.length()).asin();
+        std::f64::consts::TAU * vfs_core::geodesy::WGS84_A * lat.cos()
+            / (f64::from(1_u32 << source.z) * f64::from(imagery::SIZE))
+    });
+    wrapped.as_vec3().extend(texel as f32).to_array()
 }
 
 struct Mesh {
@@ -134,8 +159,16 @@ pub struct Terrain {
 
 impl Terrain {
     pub fn new(gpu: &Gpu, view_layout: &wgpu::BindGroupLayout, link: Arc<TerrainLink>) -> Self {
+        Self::with(gpu, view_layout, link, imagery::Imagery::new(gpu))
+    }
+
+    fn with(
+        gpu: &Gpu,
+        view_layout: &wgpu::BindGroupLayout,
+        link: Arc<TerrainLink>,
+        imagery: imagery::Imagery,
+    ) -> Self {
         let device = &gpu.device;
-        let imagery = imagery::Imagery::new(gpu);
         let draw_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("terrain draw"),
             entries: &[wgpu::BindGroupLayoutEntry {
@@ -320,6 +353,7 @@ impl Terrain {
                         let uniform = DrawUniform {
                             origin: (mesh.centre - view.eye_ecef).as_vec3().extend(0.0).to_array(),
                             imagery: [1.0, 1.0, 0.0, 0.0],
+                            detail: detail(mesh.centre, None),
                         };
                         uniforms.resize(uniforms.len() + DRAW_STRIDE as usize, 0);
                         let at = slot * DRAW_STRIDE as usize;
@@ -632,6 +666,7 @@ impl GeometryPass for Terrain {
             let uniform = DrawUniform {
                 origin: origin.extend(0.0).to_array(),
                 imagery: best.map_or([1.0, 1.0, 0.0, 0.0], |(_, transform)| transform),
+                detail: detail(mesh.centre, best.map(|(source, _)| source)),
             };
             let at = slot * DRAW_STRIDE as usize;
             uniforms[at..at + size_of::<DrawUniform>()].copy_from_slice(bytemuck::bytes_of(&uniform));
@@ -839,6 +874,96 @@ mod tests {
         assert!(!wants.is_empty());
         assert!(casters.iter().all(|k| *k == receiver
             || mesh::spacing(*k) / f64::from(texel) <= CASTER_SPLIT_TEXELS * CASTER_COARSEST));
+    }
+
+    /// The shader's detail period is the one node centres are wrapped by.
+    #[test]
+    fn the_shader_wraps_the_detail_as_the_nodes_are() {
+        let period = format!("const DETAIL_PERIOD_M: f32 = {DETAIL_PERIOD_M:.1};");
+        assert!(SHADER.text.contains(&period), "{period}");
+    }
+
+    /// A node's detail uniform: its centre wrapped into the period, and its imagery's texels,
+    /// about 0.43 m at zoom 18 at KJAC's latitude.
+    #[test]
+    fn a_nodes_detail_is_its_wrapped_centre_and_its_texels() {
+        use vfs_core::geodesy::to_ecef;
+        use vfs_core::math::DEG;
+        let centre = DVec3::from(to_ecef(43.6 * DEG, -110.74 * DEG, 2_000.0));
+        let [x, y, z, texel] = detail(centre, Some(TileKey::at(43.6 * DEG, -110.74 * DEG, 18).unwrap()));
+        for (wrapped, full) in [x, y, z].into_iter().zip(centre.to_array()) {
+            assert!((0.0..DETAIL_PERIOD_M as f32).contains(&wrapped));
+            let back = (full - f64::from(wrapped)) / DETAIL_PERIOD_M;
+            assert!((back - back.round()).abs() < 1e-6, "{full} wrapped to {wrapped}");
+        }
+        assert!((texel - 0.432).abs() < 0.002, "{texel}");
+        assert_eq!(detail(centre, None)[3], NEUTRAL_TEXEL_M as f32);
+    }
+
+    /// Close to the ground the neutral ground, all one colour, shows a grain of its own; from
+    /// 1 500 m up, where a pixel spans more than the coarsest grain, it is plain again.
+    #[test]
+    fn the_ground_has_grain_close_up_and_none_from_high_up() {
+        use vfs_core::geodesy::{ned_basis, to_ecef};
+        use vfs_core::math::DEG;
+        use vfs_core::types::TerrainSampler;
+        use vfs_render::{Capture, Exposure, FrameInputs};
+        use vfs_world::geoid::Geoid;
+        use vfs_world::tiles::{TILE_SIZE, TerrainTile};
+        const SIZE: (u32, u32) = (160, 120);
+        let Some(mut capture) = Capture::for_test(SIZE.0, SIZE.1) else { return };
+        let geoid = Geoid::parse_pgm(
+            &std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm"))
+                .unwrap(),
+        )
+        .unwrap();
+        let mut surface = SurfaceSnapshot::new(Arc::new(geoid));
+        let flat =
+            TerrainTile::from_heights(TileKey::new(0, 0, 0).unwrap(), vec![2_000.0; TILE_SIZE * TILE_SIZE]);
+        surface.insert_tile(Arc::new(flat.unwrap())).unwrap();
+        let (lat, lon) = (43.6 * DEG, -110.74 * DEG);
+        let ground = surface.sample(lat, lon).height_ellipsoid;
+        let link = TerrainLink::new(Arc::new(WorldTerrain::new(surface)));
+        capture.add_pass_with(|gpu, layout| {
+            Box::new(Terrain::with(gpu, layout, link, imagery::Imagery::offline(gpu)))
+        });
+        let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let up = -down;
+        // The mean and spread of the luma in the bottom 40% of the frame, from `height` metres up
+        // looking `pitch` degrees down to the north.
+        let mut grain = |height: f64, pitch: f64| {
+            let pitch = pitch.to_radians();
+            let forward = north * pitch.cos() - up * pitch.sin();
+            let inputs = FrameInputs {
+                eye_ecef: DVec3::from(to_ecef(lat, lon, ground + height)),
+                forward: forward.as_vec3(),
+                up: (up - forward * forward.dot(up)).normalize().as_vec3(),
+                fov_y: 40f32.to_radians(),
+                sun: (up * 0.8 + east * 0.6).normalize().as_vec3(),
+                exposure: Exposure::Manual(8.0),
+                dt: 1.0 / 60.0,
+            };
+            // Long enough for the nodes under the eye to be built down to the finest.
+            let mut pixels = Vec::new();
+            for _ in 0..120 {
+                pixels = capture.frame(&inputs).expect("frame");
+            }
+            let start = (SIZE.0 * SIZE.1 * 6 / 10 * 4) as usize;
+            let luma: Vec<f64> = pixels[start..]
+                .chunks(4)
+                .map(|p| (f64::from(p[0]) + f64::from(p[1]) + f64::from(p[2])) / 3.0)
+                .collect();
+            let mean = luma.iter().sum::<f64>() / luma.len() as f64;
+            let spread = (luma.iter().map(|l| (l - mean).powi(2)).sum::<f64>() / luma.len() as f64).sqrt();
+            (mean, spread)
+        };
+        let close = grain(2.0, 30.0);
+        let high = grain(1_500.0, 60.0);
+        eprintln!("luma mean and spread: {close:.2?} from 2 m up, {high:.2?} from 1 500 m");
+        assert!(close.1 > 4.0, "the ground close up is plain: {close:.2?}");
+        assert!(high.1 < 1.5, "the ground from 1 500 m is grainy: {high:.2?}");
+        // The grain neither darkens nor lightens the ground on the whole.
+        assert!((close.0 - high.0).abs() < 4.0, "{close:.2?} against {high:.2?}");
     }
 
     #[test]

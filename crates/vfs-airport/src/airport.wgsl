@@ -138,7 +138,7 @@ struct LightIn {
     @location(7) strip_end: vec3f,
 }
 
-// SPRITE_PROFILE, the integral of the sprite profile `smoothstep(1, 0, r)^2` over its square
+// SPRITE_PROFILE, the integral of the sprite profile `(1 - smoothstep(0, 1, r))^2` over its square
 // (6 pi / 35), is written in ahead of this file from lib.rs.
 
 struct LightOut {
@@ -180,7 +180,7 @@ fn vs_light(@builtin(vertex_index) index: u32, light: LightIn) -> LightOut {
 @fragment
 fn fs_light(in: LightOut) -> @location(0) vec4f {
     let r = length(in.corner);
-    let core = smoothstep(1.0, 0.0, r);
+    let core = 1.0 - smoothstep(0.0, 1.0, r);
     // Additive: light, and nothing taken from behind. Pre-exposed, as the frame (view.eye.y).
     return vec4f(in.colour * core * core * view.eye.y, 0.0);
 }

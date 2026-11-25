@@ -44,10 +44,10 @@ const LAMP_NOWHERE: vec4f = vec4f(2.0, 2.0, 2.0, 1.0);
 // share of its peak: lamp_pools.rs's lamp_spread.
 fn lamp_spread(c: f32) -> f32 {
     if (c >= 0.0) {
-        let rise = mix(LAMP_NADIR, 1.0, smoothstep(1.0, cos(radians(LAMP_PEAK_DEG)), c));
-        return rise * mix(1.0, LAMP_EDGE, smoothstep(cos(radians(LAMP_FALL_DEG)), 0.0, c));
+        let rise = mix(LAMP_NADIR, 1.0, 1.0 - smoothstep(cos(radians(LAMP_PEAK_DEG)), 1.0, c));
+        return rise * mix(1.0, LAMP_EDGE, 1.0 - smoothstep(0.0, cos(radians(LAMP_FALL_DEG)), c));
     }
-    return LAMP_EDGE * mix(1.0, LAMP_UP, smoothstep(0.0, -sin(radians(LAMP_UP_DEG)), c));
+    return LAMP_EDGE * mix(1.0, LAMP_UP, 1.0 - smoothstep(-sin(radians(LAMP_UP_DEG)), 0.0, c));
 }
 
 fn lamp_lit(lamp: LampIn) -> bool {
@@ -90,7 +90,7 @@ fn lamp_sprite(index: u32, lamp: LampIn, foot: vec3f, up: vec3f, per_pixel: f32)
 }
 
 @fragment fn fs_lamp(in: LampOut) -> @location(0) vec4f {
-    let core = smoothstep(1.0, 0.0, length(in.corner));
+    let core = 1.0 - smoothstep(0.0, 1.0, length(in.corner));
     // Additive: light, and nothing taken from behind.
     return vec4f(in.colour * core * core * view.eye.y, 0.0);
 }

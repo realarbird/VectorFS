@@ -135,6 +135,237 @@ fn simple_extrusion_has_closed_walls_outward_normals_and_lowest_foundation() {
         }
     }
 }
+/// The sea's shore takes a strip of surf 40 m out into the water along it, over the water, its
+/// distance out rising from 0 at the shore to 1; the edges the tile's clipping cut get none, and
+/// neither does a lake.
+#[test]
+fn surf_lines_the_seas_shore_but_not_its_cut_edges_or_a_lake() {
+    let s = surface(-5.0);
+    // The sea east of a shore along x = 2000, cut by the buffer's edges on its other sides.
+    let sea = |class: &str| {
+        let mut t = decode_tile(key(), "test", &[]).unwrap();
+        t.water.push(VectorFeature {
+            id: None,
+            ordinal: 0,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon {
+                exterior: ring(&[(2000, -64), (4160, -64), (4160, 4160), (2000, 4160)]),
+                holes: Vec::new(),
+            }]),
+            attributes: Water { class: Some(class.into()), intermittent: None, brunnel: None },
+        });
+        build_buildings(&t, &s).unwrap()
+    };
+    let m = sea("ocean");
+    assert_eq!(m.stats.surf, 1, "{:?}", m.stats);
+    let width = on_tile(key(), 2000.0, 2048.0).distance(on_tile(key(), 2001.0, 2048.0));
+    let surf: Vec<&BuildingVertex> = m.vertices.iter().filter(|v| v.material() == SURF).collect();
+    assert!(surf.len() >= 6, "{} surf vertices", surf.len());
+    for v in surf {
+        let p = world_position(&m, v);
+        let at = xy(&m, p);
+        let out = (at.x - 2000.0) * width;
+        assert!((-0.1..40.1).contains(&out), "surf {out:.1} m out from the shore");
+        assert!((f64::from(v.windows()) - out / 40.0).abs() < 0.01, "{} at {out:.1} m", v.windows());
+        let ll = from_ecef(p.to_array());
+        let msl = ll.altitude - s.geoid(ll.lat, ll.lon);
+        assert!((msl - 1.8).abs() < 0.01, "surf {msl:.2} m up, over the sea's 1.75");
+    }
+    let lake = sea("lake");
+    assert_eq!(lake.stats.surf, 0);
+    assert!(lake.vertices.iter().all(|v| v.material() != SURF));
+}
+
+/// From 60 m over a beach on a calm day, the sea's edge is white with surf, where the same shore on
+/// a lake is not, and the water past the surf is as dark as the lake's.
+#[test]
+fn surf_whitens_the_seas_edge() {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (240, 180);
+    let frames = |class: &str| -> Option<Vec<Vec<u8>>> {
+        let mut capture = Capture::for_test(SIZE.0, SIZE.1)?;
+        // Ground at the sea's 1.5 m, so a lake there stands where the sea does.
+        let s = surface(1.5);
+        let mut t = decode_tile(key(), "test", &[]).unwrap();
+        t.water.push(VectorFeature {
+            id: None,
+            ordinal: 0,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon {
+                exterior: ring(&[(2000, -64), (4160, -64), (4160, 4160), (2000, 4160)]),
+                holes: Vec::new(),
+            }]),
+            attributes: Water { class: Some(class.into()), intermittent: None, brunnel: None },
+        });
+        let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+        capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+        link.want([Arc::new(t)]).unwrap();
+        // 80 m inland, looking east out to sea and 35 degrees down: the shore across the frame.
+        let (lat, lon) = geo(key(), DVec2::new(1818.0, 2048.0), 4096);
+        let [n, e, d] = ned_basis(lat, lon).map(DVec3::from);
+        let up = -d;
+        let forward = (e * 35_f64.to_radians().cos() - up * 35_f64.to_radians().sin()).normalize();
+        let inputs = FrameInputs {
+            eye_ecef: DVec3::from(to_ecef(lat, lon, 60.0)),
+            forward: forward.as_vec3(),
+            up: (up - forward * forward.dot(up)).normalize().as_vec3(),
+            fov_y: 50_f32.to_radians(),
+            sun: (up * 0.7 - e * 0.5 + n * 0.5).normalize().as_vec3(),
+            exposure: Exposure::Manual(12.0),
+            dt: 1.0 / 60.0,
+        };
+        let start = Instant::now();
+        while link.status().gpu_tiles != 1 {
+            capture.frame(&inputs).unwrap();
+            assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+        }
+        let shots = (0..12).map(|_| capture.frame(&inputs).unwrap()).collect();
+        link.shutdown();
+        Some(shots)
+    };
+    let Some(sea) = frames("ocean") else { return };
+    let lake = frames("lake").unwrap();
+    if let Ok(dir) = std::env::var("VFS_SCENERY_SHOTS") {
+        for (name, shots) in [("surf.png", &sea), ("no-surf.png", &lake)] {
+            let file = std::fs::File::create(std::path::Path::new(&dir).join(name)).unwrap();
+            let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), SIZE.0, SIZE.1);
+            encoder.set_color(png::ColorType::Rgba);
+            encoder.write_header().and_then(|mut w| w.write_image_data(&shots[11])).unwrap();
+        }
+    }
+    // By row, over the frames, the share of pixels the surf makes 20 levels brighter, and the
+    // most it changes any.
+    let luma = |p: &[u8]| (u32::from(p[0]) + u32::from(p[1]) + u32::from(p[2])) as f64 / 3.0;
+    let width = SIZE.0 as usize * 4;
+    let rows: Vec<(f64, f64)> = (0..SIZE.1 as usize)
+        .map(|y| {
+            let pairs = sea.iter().zip(&lake).flat_map(|(a, b)| {
+                a[y * width..(y + 1) * width].chunks(4).zip(b[y * width..(y + 1) * width].chunks(4))
+            });
+            let (mut whiter, mut most, mut n) = (0.0, 0.0f64, 0.0);
+            for (a, b) in pairs {
+                let d = luma(a) - luma(b);
+                whiter += f64::from(u8::from(d > 20.0));
+                most = most.max(d.abs());
+                n += 1.0;
+            }
+            (whiter / n, most)
+        })
+        .collect();
+    let lit: f64 = rows.iter().map(|r| r.0).sum::<f64>() / rows.len() as f64;
+    eprintln!("surf whitens {:.1}% of the frame", lit * 100.0);
+    assert!(lit > 0.01, "no surf: {lit:.4}");
+    // The sea past the surf, and the sky, are as the lake's.
+    assert!(rows[..SIZE.1 as usize / 2].iter().all(|r| r.1 <= 2.0), "the open sea changes");
+}
+
+/// A house, 10 by 14 m and 7 m to its ridge, takes a pitched roof: closed but for its base, its
+/// ridge 7 m up along its long sides and its eaves the roof's rise below, its slopes facing up and
+/// out. Some houses are gabled, some hipped. A building too big, too odd in shape, on a raised base
+/// or too low for a roof's rise keeps a flat one.
+#[test]
+fn small_houses_take_pitched_roofs_and_others_stay_flat() {
+    let s = surface(100.0);
+    // About 0.44 m a tile unit at this tile's latitude.
+    let house = ring(&[(1000, 1000), (1032, 1000), (1032, 1023), (1000, 1023)]);
+    let mut shapes = (0, 0);
+    for id in 0..16 {
+        let mut t = tile(house.clone(), Vec::new(), Some(7.0));
+        t.buildings[0].id = Some(id);
+        let m = build_buildings(&t, &s).unwrap();
+        assert_eq!(m.stats.pitched, 1, "house {id}");
+        open_bottom(&m, 4);
+        let part = &m.parts[0];
+        match (part.roof_triangles, part.wall_triangles) {
+            (4, 10) => shapes.0 += 1,
+            (6, 8) => shapes.1 += 1,
+            other => panic!("house {id}: roof and wall triangles {other:?}"),
+        }
+        let up = m.centre.normalize();
+        let heights: Vec<f64> = m
+            .vertices
+            .iter()
+            .map(|v| {
+                let ll = from_ecef(world_position(&m, v).to_array());
+                ll.altitude - s.geoid(ll.lat, ll.lon) - 100.0
+            })
+            .collect();
+        let ridge = heights.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        assert!((ridge - 7.0).abs() < 0.01, "house {id}: ridge {ridge:.2} m up");
+        // The eaves: the rise of a 22 to 40 degree pitch over half the 10 m width.
+        let eave = heights.iter().copied().filter(|h| *h > 0.01 && *h < 6.99).fold(f64::INFINITY, f64::min);
+        let rise = 7.0 - eave;
+        assert!((1.9..4.3).contains(&rise), "house {id}: eaves {eave:.2} m up");
+        for tri in m.triangle_vertices() {
+            let n = DVec3::from_array(tri[0].normal().map(f64::from));
+            let top = tri
+                .map(|v| world_position(&m, &v))
+                .iter()
+                .map(|p| (*p - m.centre).dot(up))
+                .fold(f64::MIN, f64::max);
+            assert!(n.dot(up) > -0.05 || top < 1.0, "house {id}: a face looks down");
+        }
+        // The ridge runs along the long sides, east to west here: its two highest vertices, if
+        // apart, lie on one line of latitude.
+        let ridge_points: Vec<DVec3> = m
+            .vertices
+            .iter()
+            .zip(&heights)
+            .filter(|(_, h)| (**h - 7.0).abs() < 0.01)
+            .map(|(v, _)| world_position(&m, v))
+            .collect();
+        let (a, b) = (
+            ridge_points[0],
+            ridge_points
+                .iter()
+                .copied()
+                .max_by(|p, q| p.distance(ridge_points[0]).total_cmp(&q.distance(ridge_points[0])))
+                .unwrap(),
+        );
+        if a.distance(b) > 0.5 {
+            let (la, lb) = (from_ecef(a.to_array()), from_ecef(b.to_array()));
+            assert!((la.lat - lb.lat).abs() * 6.37e6 < 0.05, "house {id}: the ridge isn't east to west");
+        }
+    }
+    assert!(shapes.0 >= 6 && shapes.1 >= 2, "gabled and hipped houses: {shapes:?}");
+    // Unpainted, a house is sided: its walls take the house palette.
+    let m = build_buildings(&tile(house.clone(), Vec::new(), Some(7.0)), &s).unwrap();
+    let up = m.centre.normalize();
+    let walls: Vec<[f32; 3]> = m
+        .vertices
+        .iter()
+        .filter(|v| DVec3::from_array(v.normal().map(f64::from)).dot(up).abs() < 0.1)
+        .map(BuildingVertex::albedo)
+        .collect();
+    assert!(!walls.is_empty());
+    assert!(walls.iter().all(|w| {
+        crate::mesh::HOUSE_PALETTE.iter().any(|p| p.iter().zip(w).all(|(p, w)| (p - w).abs() < 0.003))
+    }));
+
+    let flat = |t: VectorTile| {
+        let m = build_buildings(&t, &s).unwrap();
+        assert_eq!((m.stats.polygons, m.stats.pitched), (1, 0));
+        let up = m.centre.normalize();
+        let level = |t: &[BuildingVertex; 3]| DVec3::from_array(t[0].normal().map(f64::from)).dot(up) > 0.99;
+        assert_eq!(m.triangle_vertices().filter(level).count(), m.parts[0].roof_triangles, "a sloping roof");
+    };
+    // 30 m square: too big for a house.
+    flat(tile(ring(&[(1000, 1000), (1068, 1000), (1068, 1068), (1000, 1068)]), Vec::new(), Some(7.0)));
+    // An L: not four corners.
+    flat(tile(
+        ring(&[(1000, 1000), (1032, 1000), (1032, 1012), (1016, 1012), (1016, 1023), (1000, 1023)]),
+        Vec::new(),
+        Some(7.0),
+    ));
+    // A parallelogram: corners far from square.
+    flat(tile(ring(&[(1000, 1000), (1032, 1000), (1047, 1023), (1015, 1023)]), Vec::new(), Some(7.0)));
+    // A raised base.
+    let mut raised = tile(house.clone(), Vec::new(), Some(7.0));
+    raised.buildings[0].attributes.render_min_height = Some(3.0);
+    flat(raised);
+    // 3 m tall: no room for a rise over 2.4 m eaves.
+    flat(tile(house, Vec::new(), Some(3.0)));
+}
 #[test]
 fn courtyard_roofs_and_floors_leave_holes_open() {
     let mut t = tile(
@@ -349,11 +580,15 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
     assert_eq!(m.stats.limited, 0);
     assert_eq!(m.stats.polygons, 188);
     assert_eq!(m.parts.len(), 188);
-    // The buildings are as before water was drawn; the tile's two water polygons follow them.
-    assert_eq!(m.water_first, 8742);
-    assert_eq!(m.water_first / 3, 2914);
+    // The tile's two water polygons follow its buildings. The buildings were 2 914 triangles (8 742
+    // elements) before pitched roofs, which add each house's sloping faces and gable ends.
+    assert_eq!(m.water_first, 9912);
+    assert_eq!(m.water_first / 3, 3304);
     assert_eq!(m.stats.water, 2);
-    assert_eq!(m.triangles(), 3120);
+    assert_eq!(m.stats.pitched, 97);
+    // The sea's 173 shore edges with surf in the tile take 354 triangles after the water's.
+    assert_eq!(m.stats.surf, 173);
+    assert_eq!(m.triangles(), 3864);
     assert!(m.gpu_bytes() < m.element_count() * 20);
     assert_eq!(
         m.parts.iter().fold((0, 0, 0), |(w, r, f), p| (
@@ -361,7 +596,7 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
             r + p.roof_triangles,
             f + p.floor_triangles
         )),
-        (2171, 743, 0)
+        (2306, 998, 0)
     );
     for part in &m.parts {
         assert_eq!(part.base_msl, 100.0);
@@ -649,9 +884,10 @@ fn with_water(mut tile: VectorTile, class: &str) -> VectorTile {
     tile
 }
 
-/// Heights above mean sea level of the water vertices.
+/// Heights above mean sea level of the water vertices, not the surf's.
 fn water_msl(mesh: &BuildingMesh, s: &SurfaceSnapshot) -> Vec<f64> {
     (mesh.water_first..mesh.element_count())
+        .filter(|i| mesh.vertices[mesh.indices.at(*i)].material() == WATER)
         .map(|i| {
             let ll = from_ecef(world_position(mesh, &mesh.vertices[mesh.indices.at(i)]).to_array());
             ll.altitude - s.geoid(ll.lat, ll.lon)
@@ -670,10 +906,10 @@ fn water_follows_the_buildings_flat_at_its_level() {
         m.water_first,
         m.element_count()
     );
-    // One run at the end: only water from water_first on, and only there.
+    // One run at the end: only water (and the sea's surf) from water_first on, and only there.
     for i in 0..m.element_count() {
         let v = m.vertices[m.indices.at(i)];
-        assert_eq!(v.material() == WATER, i >= m.water_first, "element {i}");
+        assert_eq!(v.material() == WATER || v.material() == SURF, i >= m.water_first, "element {i}");
         if v.material() == WATER {
             assert!(v.normal()[2].abs() > 0.0 || v.normal() != [0.0; 3]);
         }
@@ -1409,6 +1645,29 @@ fn neighbouring_tiles_light_a_street_across_their_seam_evenly() {
     assert!(sides.windows(2).all(|w| w[0] != w[1]), "{sides:?}");
 }
 
+/// A bridge's lamps stand on its deck, between the ground at its two ends: the ground at a far end,
+/// two tiles off, is one the tile is placed again for when it loads, as the ground under a lamp is.
+#[test]
+fn a_bridges_lamps_depend_on_the_ground_at_its_ends() {
+    let s = surface(100.0);
+    let far = TileKey { x: key().x + 2, ..key() };
+    let changed = |at: TileKey| {
+        let mut changed = s.clone();
+        changed
+            .insert_tile(Arc::new(TerrainTile::from_heights(at, vec![0.0; TILE_SIZE * TILE_SIZE]).unwrap()))
+            .unwrap();
+        changed
+    };
+    for (brunnel, depends) in [(Some("bridge"), true), (None, false)] {
+        let mut t = decode_tile(key(), "test", &[]).unwrap();
+        road(&mut t, "primary", &[(1000, 2048), (2 * 4096 + 2048, 2048)], brunnel);
+        houses(&mut t, 1000, 4000, 2100);
+        let m = build_buildings(&t, &s).unwrap();
+        assert!(m.lamp_stats.lamps > 5, "{:?}", m.lamp_stats);
+        assert_eq!(m.stamp.outdated(&changed(far)), depends, "{brunnel:?}");
+    }
+}
+
 #[test]
 fn only_lit_road_classes_get_lamps_and_tunnels_stay_dark() {
     let s = surface(100.0);
@@ -1624,7 +1883,7 @@ fn wood(tile: &mut VectorTile, (x0, y0): (i32, i32), (x1, y1): (i32, i32)) {
 /// The trees of `tile` on `s`, and their feet in ECEF.
 fn trees_of(tile: &VectorTile, s: &SurfaceSnapshot) -> (Vec<Tree>, TreeStats, Vec<DVec3>) {
     let centre = crate::mesh::tile_centre(tile.key);
-    let (trees, stats) = place_trees(tile, s, centre, &mut std::collections::BTreeSet::new());
+    let (trees, stats) = place_trees(tile, s, centre, &[], &mut std::collections::BTreeSet::new());
     let feet = trees.iter().map(|t| centre + DVec3::from_array(t.foot.map(f64::from))).collect();
     (trees, stats, feet)
 }
@@ -1680,6 +1939,76 @@ fn conifers_take_over_with_height() {
     assert!((share - 0.3).abs() < 0.05, "{share:.2} conifers at sea level");
     assert_eq!(high.conifers, high.trees);
     assert!(high_trees.iter().all(|t| t.conifer == 1.0 && t.height >= 14.0));
+}
+
+/// An airport kit's structure standing in a wood keeps its trees out: none stand inside its mask,
+/// the rest of the wood is as full, and a mask elsewhere changes nothing.
+#[test]
+fn no_tree_stands_inside_an_exclusion_mask() {
+    let s = surface(100.0);
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    wood(&mut t, (1000, 1000), (2000, 2000));
+    let centre = crate::mesh::tile_centre(t.key);
+    let place = |masks: &[ExclusionPolygon]| {
+        let (trees, stats) = place_trees(&t, &s, centre, masks, &mut std::collections::BTreeSet::new());
+        (trees.iter().map(|t| centre + DVec3::from_array(t.foot.map(f64::from))).collect::<Vec<_>>(), stats)
+    };
+    let mask = |(x0, y0): (f64, f64), (x1, y1): (f64, f64)| {
+        let p = |x: f64, y: f64| geo(key(), DVec2::new(x, y), 4096);
+        ExclusionPolygon::new(vec![p(x0, y0), p(x0, y1), p(x1, y1), p(x1, y0)]).unwrap()
+    };
+    let (all, _) = place(&[]);
+    let hangar = mask((1200.0, 1200.0), (1500.0, 1400.0));
+    let (kept, stats) = place(std::slice::from_ref(&hangar));
+    let inside = |p: &DVec3| {
+        let ll = from_ecef(p.to_array());
+        hangar.contains(ll.lat, ll.lon)
+    };
+    let under = all.iter().filter(|p| inside(p)).count();
+    assert!(under > 50, "{under} trees under the hangar's mask without it");
+    assert!(!kept.iter().any(inside), "a tree inside the mask");
+    assert_eq!(kept.len() + under, all.len(), "{stats:?}");
+    assert_eq!(place(&[mask((3000.0, 3000.0), (3100.0, 3100.0))]).0, all);
+}
+
+/// In the mountains, where a wood is all conifers, along a river's bank it is about half
+/// broadleaves, cottonwoods and aspens, out to 100 m from the water.
+#[test]
+fn broadleaves_line_the_water_in_a_mountain_wood() {
+    let s = surface(2000.0);
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    wood(&mut t, (1000, 1000), (2000, 2000));
+    t.water.push(VectorFeature {
+        id: None,
+        ordinal: 0,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(2000, 1000), (2000, 2000), (2600, 2000), (2600, 1000)]),
+            holes: Vec::new(),
+        }]),
+        attributes: Water { class: Some("river".into()), intermittent: None, brunnel: None },
+    });
+    let (trees, stats, feet) = trees_of(&t, &s);
+    let bank = geo(key(), DVec2::new(2000.0, 1500.0), 4096);
+    let (mut near, mut far) = ((0, 0), (0, 0));
+    for (tree, foot) in trees.iter().zip(&feet) {
+        let ll = from_ecef(foot.to_array());
+        let off = (bank.1 - ll.lon) * ll.lat.cos() * 6.37e6;
+        let count = if off < 95.0 {
+            &mut near
+        } else if off > 105.0 {
+            &mut far
+        } else {
+            continue;
+        };
+        count.0 += 1;
+        count.1 += usize::from(tree.conifer == 1.0);
+    }
+    let share = near.1 as f64 / near.0 as f64;
+    assert!(near.0 > 150 && (share - 0.55).abs() < 0.1, "{near:?} within 100 m of the bank");
+    assert_eq!(far.0, far.1, "{far:?} further off");
+    // The count takes in the trees from 95 to 100 m off too.
+    assert!((near.0..near.0 + near.0 / 8).contains(&stats.riparian), "{stats:?}, {near:?}");
 }
 
 /// A wood across two tiles is one grid of trees: each tree is placed by one tile, none twice,
@@ -1808,6 +2137,75 @@ fn wood_frame(with_wood: bool) -> Option<Vec<u8>> {
     }
     link.shutdown();
     Some(pixels)
+}
+
+/// Not a check: draws a street of houses from 120 m off and 60 m up, the sun behind, into
+/// `$VFS_SCENERY_SHOTS/houses.png`, for a look review of the roofs and siding. Run it with
+/// `--ignored` and `VFS_SCENERY_SHOTS` set.
+#[test]
+#[ignore = "writes a frame for look review"]
+fn draw_a_street_of_houses() {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (640, 360);
+    let Ok(dir) = std::env::var("VFS_SCENERY_SHOTS") else { return };
+    let Some(mut capture) = Capture::for_test(SIZE.0, SIZE.1) else { return };
+    let s = surface(100.0);
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    // Two rows of ten houses either side of an east-west street, 10 to 12 m wide and 13 to 16 m
+    // deep, on 30 m lots, gable ends to the street or to the side.
+    for row in 0..4 {
+        for i in 0..10 {
+            let id = (row * 10 + i) as u64;
+            let (w, d) = (23 + (id % 3) as i32 * 2, 30 + (id % 4) as i32 * 2);
+            let (w, d) = if id.is_multiple_of(3) { (d, w) } else { (w, d) };
+            let x = 1800 + i * 68;
+            let y = 1900 + row * 70 + if row >= 2 { 40 } else { 0 };
+            t.buildings.push(VectorFeature {
+                id: Some(1000 + id),
+                ordinal: id as u32,
+                extent: 4096,
+                geometry: Geometry::Polygons(vec![Polygon {
+                    exterior: ring(&[(x, y), (x + w, y), (x + w, y + d), (x, y + d)]),
+                    holes: Vec::new(),
+                }]),
+                attributes: Building { render_height: Some(6.5 + (id % 3) as f64), ..Building::default() },
+            });
+        }
+    }
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    capture.add_reference_ground();
+    link.want([Arc::new(t)]).unwrap();
+    let (lat, lon) = geo(key(), DVec2::new(2140.0, 2050.0), 4096);
+    let [north, east, down] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -down;
+    let middle = DVec3::from(to_ecef(lat, lon, 100.0));
+    let eye = middle - north * 120.0 + up * 60.0;
+    let forward = (middle - eye).normalize();
+    let inputs = FrameInputs {
+        eye_ecef: eye,
+        forward: forward.as_vec3(),
+        up: (up - forward * forward.dot(up)).normalize().as_vec3(),
+        fov_y: 50_f32.to_radians(),
+        sun: (up * 0.6 - north * 0.6 - east * 0.5).normalize().as_vec3(),
+        exposure: Exposure::Manual(8.0),
+        dt: 1.0 / 60.0,
+    };
+    let start = Instant::now();
+    while link.status().gpu_tiles != 1 {
+        capture.frame(&inputs).unwrap();
+        assert!(start.elapsed() < Duration::from_secs(60), "{:?}", link.status());
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let mut pixels = Vec::new();
+    for _ in 0..8 {
+        pixels = capture.frame(&inputs).unwrap();
+    }
+    let file = std::fs::File::create(std::path::Path::new(&dir).join("houses.png")).unwrap();
+    let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), SIZE.0, SIZE.1);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.write_header().and_then(|mut w| w.write_image_data(&pixels)).unwrap();
+    link.shutdown();
 }
 
 /// A wood's trees stand on screen: against the sky and the ground beyond, a band of dark green
