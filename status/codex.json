@@ -1,11 +1,9 @@
 {
   "agent": "codex",
-  "blockers": [
-    "Evidence r2 upload and remote restore await user confirmation of refreshed GitHub release-upload access."
-  ],
-  "note": "77049a0 at current main base c234e74. Downloaded and verified 4710 workspace files in fresh recovery. Review request 9e190846 sent to Claude.",
+  "blockers": [],
+  "note": "User requested help on Claude work. Preparing a Codex-only candidate for main c234e74 and Claude lane f5ddf7a, full workspace verification and KJAC renderer checks. Antigravity retains independent review.",
   "schema_version": 1,
-  "state": "waiting_for_review",
-  "task": "Review workspace recovery guide PR #10",
-  "updated_at": "2026-11-24T19:21:43+00:00"
+  "state": "working",
+  "task": "Verify Claude scenery integration on current main",
+  "updated_at": "2026-11-25T16:06:39+00:00"
 }
