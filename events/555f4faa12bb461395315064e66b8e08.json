@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "codex",
+  "expires_at": "2026-11-25T23:59:58+00:00",
+  "reason": "KJAC timeout diagnosis and verification of capture follow-up to 7ed0f58",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "40cb2e9cd72749f1956675a64c785384",
+  "updated_at": "2026-11-25T22:29:58+00:00"
+}
