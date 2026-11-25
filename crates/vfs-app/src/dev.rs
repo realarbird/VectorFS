@@ -316,7 +316,8 @@ impl DevOverlay {
     }
 
     /// Starts afresh after a new flight: its autopilot is off and its history is new. Live weather
-    /// stops easing and fetches the new airport's report at once.
+    /// stops easing and fetches the new airport's report at once, and it replaces the weather at
+    /// once, even at the same airport.
     pub fn restarted(&mut self) {
         self.autopilot = AutopilotCommand::default();
         self.autopilot_sent = 0;
@@ -324,6 +325,7 @@ impl DevOverlay {
         self.last_sequence = None;
         self.live.ease = None;
         self.live.next_fetch = None;
+        self.live.jump = true;
     }
 
     /// Keeps one telemetry row for every simulated frame, whether or not the overlay is open.
@@ -435,7 +437,7 @@ impl DevOverlay {
                     rain: rain_from_metar(&observation.raw),
                     snow: snow_from_metar(&observation.raw),
                 };
-                if self.live.on && had_report {
+                if self.live.eases(had_report) {
                     // A newer report while live: ease into it, rather than jump.
                     self.message =
                         format!("Easing into the METAR observed {}{stale}", observation.observed_at);
@@ -637,19 +639,24 @@ impl DevOverlay {
                 value(ui, "Cloud base", &mut w.cloud_base, FOOT, 0.0..=20_000.0, " ft", 0);
                 value(ui, "Cloud cover", &mut w.cloud_coverage, 0.01, 0.0..=1.0, "%", 0);
             });
+            // A hand edit stops any easing into a newer report, which would overwrite it.
             if self.weather != before {
+                self.live.ease = None;
                 requests.push(Request::Sim(Command::Weather(self.weather)));
             }
             let slider = egui::Slider::new(&mut self.wetness, 0.0..=1.0).text("wet pavement (look only)");
             if ui.add(slider).changed() {
+                self.live.ease = None;
                 requests.push(Request::Wetness(self.wetness));
             }
             let slider = egui::Slider::new(&mut self.rain, 0.0..=1.0).text("falling rain (look only)");
             if ui.add(slider).changed() {
+                self.live.ease = None;
                 requests.push(Request::Rain(self.rain));
             }
             let slider = egui::Slider::new(&mut self.snow, 0.0..=1.0).text("falling snow (look only)");
             if ui.add(slider).changed() {
+                self.live.ease = None;
                 requests.push(Request::Snow(self.snow));
             }
         });
@@ -958,12 +965,14 @@ fn falling(report: &Report) -> f32 {
 /// The weather a METAR shows: its simulation weather, with the cloud layer the renderer draws, one
 /// of the report's layers ([`shown_cloud`]). The simulation's own mapping takes the most cover of
 /// any layer at the lowest base of any, capped at 3 000 m, so `FEW005 OVC100` drew as an overcast
-/// at 500 ft. The flight only checks the cloud fields' ranges, so this changes only what is seen.
+/// at 500 ft. The flight only checks the cloud fields' ranges, so this changes only what is seen;
+/// a base past the range's 20 000 m (a three-digit height, `FEW700`) stands at its top.
 pub fn weather_from_metar(observation: &MetarObservation) -> Weather {
+    const HIGHEST_BASE_M: f64 = 20_000.0;
     let mut weather = observation.weather;
     if let Some((coverage, base_agl)) = shown_cloud(&observation.cloud_layers) {
         weather.cloud_coverage = coverage;
-        weather.cloud_base = base_agl;
+        weather.cloud_base = base_agl.min(HIGHEST_BASE_M);
     }
     weather
 }
@@ -1090,16 +1099,25 @@ struct Ease {
 }
 
 /// Live weather's state: whether it is on, when the METAR is fetched next, and the easing under
-/// way.
+/// way; and whether the next report replaces the weather at once, as the first after a restart
+/// does.
 #[derive(Default)]
 struct Live {
     on: bool,
     next_fetch: Option<Instant>,
     ease: Option<Ease>,
     last_step: Option<Instant>,
+    jump: bool,
 }
 
 impl Live {
+    /// Whether a report just in eases in, rather than replacing the weather at once: it does when
+    /// live and replacing an earlier report, unless it is the first since a restart.
+    fn eases(&mut self, had_report: bool) -> bool {
+        let jump = std::mem::take(&mut self.jump);
+        self.on && had_report && !jump
+    }
+
     /// Whether the METAR should be fetched again now, with none already on its way; if so, the
     /// next fetch is due a refresh from now.
     fn fetch_due(&mut self, now: Instant, fetching: bool) -> bool {
@@ -1255,6 +1273,10 @@ mod tests {
         // A clear report shows clear.
         let (cloud, look, _) = shown("SKC");
         assert_eq!((cloud, look.cloud_coverage), (None, 0.0));
+        // A base past the flight's range stands at its top, and the flight takes the weather.
+        let (_, look, _) = shown("BKN700");
+        assert_eq!(look.cloud_base, 20_000.0);
+        assert!(vfs_sim::validation::checked_weather(&look).is_ok());
     }
 
     #[test]
@@ -1421,6 +1443,20 @@ mod tests {
         assert!(reply.send(observation("KJAC")).is_err(), "the late report has nowhere to go");
         assert!(metar.poll("KBOS").is_none());
         assert!(metar.raw("KBOS").is_none());
+    }
+
+    /// Live, a newer report eases in; the first after a restart, even at the same airport, and
+    /// the first of all replace the weather at once.
+    #[test]
+    fn live_weather_jumps_to_the_first_report_after_a_restart() {
+        let mut live = Live { on: true, ..Live::default() };
+        assert!(!live.eases(false), "the first report");
+        assert!(live.eases(true));
+        live.jump = true;
+        assert!(!live.eases(true), "the first report after a restart");
+        assert!(live.eases(true), "and the next eases in again");
+        live.on = false;
+        assert!(!live.eases(true));
     }
 
     #[test]

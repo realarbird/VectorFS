@@ -84,7 +84,7 @@ fn density(p: vec3f, detailed: bool) -> f32 {
     let base = clouds.layer.x;
     let top = clouds.layer.y;
     let fraction = clamp((altitude_at(p) - base) / (top - base), 0.0, 1.0);
-    let profile = smoothstep(0.0, 0.1, fraction) * smoothstep(1.0, 0.45, fraction);
+    let profile = smoothstep(0.0, 0.1, fraction) * (1.0 - smoothstep(0.45, 1.0, fraction));
     let cover = textureSampleLevel(noise, noise_sampler, (p + clouds.cover_offset.xyz) / COVERAGE_SCALE, 0.0).r;
     let amount = clamp(clouds.layer.w * 1.3 + (cover - 0.5) * 0.8, 0.0, 1.0);
     let shape = textureSampleLevel(noise, noise_sampler, (p + clouds.shape_offset.xyz) / SHAPE_SCALE, 0.0).rg;

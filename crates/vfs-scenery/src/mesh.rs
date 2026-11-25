@@ -16,6 +16,11 @@ use vfs_world::{
 /// What a vertex's surface is, in the fourth component of its normal.
 pub const BUILDING: i8 = 0;
 pub const WATER: i8 = 127;
+/// Surf: a strip of the sea along its shore, drawn with the water (the shader's `surf`).
+pub const SURF: i8 = 126;
+/// How far out from the shore the surf reaches, metres, and how far over the sea it lies. Estimates.
+const SURF_WIDTH_M: f64 = 40.0;
+const SURF_LIFT_M: f64 = 0.05;
 /// Deep water's colour, linear: dark, as water absorbs most of the light that enters it. What it
 /// shows is mostly what it reflects.
 const WATER_ALBEDO: [f32; 3] = [0.02, 0.035, 0.045];
@@ -45,6 +50,120 @@ fn window_share(height: f64, footprint_m2: f64) -> f32 {
     let t = ((height - HOUSE_HEIGHT_M) / (TOWER_HEIGHT_M - HOUSE_HEIGHT_M)).clamp(0.0, 1.0) as f32;
     HOUSE_WINDOWS + (1.0 - HOUSE_WINDOWS) * t
 }
+/// Pitched roofs. The tiles carry no roof shapes or building types, so a small building with four
+/// near-square corners, no courtyard and no raised base is taken for a house or a shed and gets a
+/// gable roof, or a hip roof for `HIP_SHARE` of them, its ridge along the longer sides, its pitch
+/// between `ROOF_PITCH_DEG`'s ends. The building's height is the ridge's, and the eaves stand the
+/// roof's rise below it, never under `EAVE_LEAST_M`: where the height is too low for the pitch, the
+/// roof is flatter, and under `RISE_LEAST_M` of rise it stays flat. Up to `ROOF_MAX_HEIGHT_M`, two
+/// and a half storeys: taller, a small building is more often a flat-roofed three-decker or block.
+/// Roofing from `ROOF_PALETTE`: asphalt shingle greys and browns, red-brown, slate and painted
+/// metal. Estimates.
+const ROOF_MAX_AREA_M2: f64 = 400.0;
+const ROOF_MAX_HEIGHT_M: f64 = 10.0;
+const ROOF_PITCH_DEG: (f64, f64) = (22.0, 40.0);
+const HIP_SHARE: f64 = 0.3;
+const EAVE_LEAST_M: f64 = 2.4;
+const RISE_LEAST_M: f64 = 0.8;
+/// Each corner within 15 degrees of square (the cosine of 75 degrees), and no longer than four
+/// times as wide.
+const ROOF_SQUARE_COS: f64 = 0.259;
+const ROOF_LONGEST: f64 = 4.0;
+const ROOF_PALETTE: [[f32; 3]; 6] = [
+    [0.09, 0.09, 0.09],
+    [0.14, 0.13, 0.12],
+    [0.16, 0.11, 0.08],
+    [0.22, 0.10, 0.07],
+    [0.09, 0.10, 0.12],
+    [0.10, 0.14, 0.10],
+];
+
+/// A house's walls, where the map gives no colour: painted clapboard and vinyl siding, white,
+/// cream, pale yellow, light grey, grey-blue, sage and barn red, linear albedos. Estimates.
+pub(crate) const HOUSE_PALETTE: [[f32; 3]; 7] = [
+    [0.62, 0.62, 0.60],
+    [0.55, 0.50, 0.40],
+    [0.58, 0.52, 0.32],
+    [0.45, 0.45, 0.44],
+    [0.36, 0.41, 0.47],
+    [0.38, 0.43, 0.33],
+    [0.33, 0.10, 0.07],
+];
+
+/// A house's pitched roof.
+struct Pitched {
+    /// The eaves' and the ridge's heights above the foundation, metres.
+    eave: f64,
+    ridge: f64,
+    /// The footprint's corners, in order, the first two along one long side.
+    corners: [Point; 4],
+    /// The ridge's ends over the first and the second short side, in the tile's units: one point
+    /// for a hip roof on a square.
+    ends: [DVec2; 2],
+    colour: [f32; 3],
+}
+
+/// A stable hash of `seed` and `salt`, 0 to 1: SplitMix64's step and finalizer.
+fn unit_hash(seed: u64, salt: u64) -> f64 {
+    let mut h = seed.wrapping_add((salt + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15));
+    h = (h ^ (h >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    h = (h ^ (h >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    h ^= h >> 31;
+    (h >> 11) as f64 / (1_u64 << 53) as f64
+}
+
+/// The pitched roof of the building with footprint `rings` (tile units, `scale` metres each) of
+/// `area_m2`, its base `minimum` and its top `height` metres up, if it takes one.
+fn pitched_roof(
+    rings: &[Vec<Point>],
+    scale: f64,
+    area_m2: f64,
+    minimum: f64,
+    height: f64,
+    seed: u64,
+) -> Option<Pitched> {
+    if rings.len() != 1 || rings[0].len() != 4 || minimum > 0.0 {
+        return None;
+    }
+    if area_m2 > ROOF_MAX_AREA_M2 || height > ROOF_MAX_HEIGHT_M {
+        return None;
+    }
+    let at = |i: usize| DVec2::new(rings[0][i % 4].x.into(), rings[0][i % 4].y.into());
+    for i in 0..4 {
+        let (a, b) = ((at(i + 3) - at(i)).normalize(), (at(i + 1) - at(i)).normalize());
+        if !a.is_finite() || !b.is_finite() || a.dot(b).abs() > ROOF_SQUARE_COS {
+            return None;
+        }
+    }
+    let long = |i: usize| at(i).distance(at(i + 1)) + at(i + 2).distance(at(i + 3));
+    let k = if long(0) >= long(1) { 0 } else { 1 };
+    let corners = [0, 1, 2, 3].map(|i| rings[0][(i + k) % 4]);
+    let c = [0, 1, 2, 3].map(|i| at(i + k));
+    let length = (c[0].distance(c[1]) + c[2].distance(c[3])) / 2.0;
+    let width = (c[1].distance(c[2]) + c[3].distance(c[0])) / 2.0;
+    if length > ROOF_LONGEST * width {
+        return None;
+    }
+    let pitch = (ROOF_PITCH_DEG.0 + (ROOF_PITCH_DEG.1 - ROOF_PITCH_DEG.0) * unit_hash(seed, 1)).to_radians();
+    let rise = (width * scale / 2.0 * pitch.tan()).min(height - EAVE_LEAST_M);
+    if rise < RISE_LEAST_M {
+        return None;
+    }
+    let (mut first, mut second) = ((c[3] + c[0]) / 2.0, (c[1] + c[2]) / 2.0);
+    if unit_hash(seed, 2) < HIP_SHARE {
+        // Each end slopes as the sides do: in by half the width.
+        if first.distance(second) <= width {
+            first = (first + second) / 2.0;
+            second = first;
+        } else {
+            let along = (second - first).normalize() * width / 2.0;
+            (first, second) = (first + along, second - along);
+        }
+    }
+    let colour = ROOF_PALETTE[(unit_hash(seed, 3) * ROOF_PALETTE.len() as f64) as usize % ROOF_PALETTE.len()];
+    Some(Pitched { eave: height - rise, ridge: height, corners, ends: [first, second], colour })
+}
+
 /// How far around each vertex of a river the ground is searched for its surface: a couple of
 /// elevation posts at the contact zoom, and about as far as a mapped shore strays from the real one.
 const RIVER_REACH_M: f64 = 15.0;
@@ -102,6 +221,10 @@ pub struct MeshStats {
     pub missing_surface: usize,
     /// Water polygons drawn.
     pub water: usize,
+    /// Shore edges of the sea given surf.
+    pub surf: usize,
+    /// Building polygons given a pitched roof.
+    pub pitched: usize,
 }
 #[derive(Debug)]
 pub struct BuildingMesh {
@@ -467,6 +590,9 @@ fn albedo(b: &Building, seed: u64) -> [f32; 3] {
 struct ClipVertex {
     xy: DVec2,
     world: DVec3,
+    /// The albedo's fourth channel at this vertex, where it isn't the triangle's (surf's distance
+    /// from the shore).
+    shade: Option<f32>,
 }
 fn emit(
     mesh: &mut BuildingMesh,
@@ -489,7 +615,11 @@ fn emit(
             }
             if ia != ib {
                 let t = (edge - a.xy[axis]) / (b.xy[axis] - a.xy[axis]);
-                output.push(ClipVertex { xy: a.xy.lerp(b.xy, t), world: a.world.lerp(b.world, t) });
+                output.push(ClipVertex {
+                    xy: a.xy.lerp(b.xy, t),
+                    world: a.world.lerp(b.world, t),
+                    shade: a.shade.zip(b.shade).map(|(x, y)| x + (y - x) * t as f32),
+                });
             }
         }
         polygon = output;
@@ -531,12 +661,71 @@ fn emit(
                     (normal.z * 127.0).round().clamp(-127.0, 127.0) as i8,
                     material,
                 ],
-                albedo: colour.map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8),
+                albedo: [colour[0], colour[1], colour[2], v.shade.unwrap_or(colour[3])]
+                    .map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8),
             });
         }
         count += 1;
     }
     Ok(count)
+}
+/// A water polygon's points, by their tile coordinates: where they are (latitude and longitude),
+/// the geoid's height there over the ellipsoid, and the water's own level there.
+type WaterSamples = BTreeMap<(i32, i32), ((f64, f64), f64, f64)>;
+
+/// The surf along the shore of the sea `polygon` (its points' samples in `samples`, its surface
+/// `level` metres above mean sea level): along each edge of its rings, a strip `SURF_WIDTH_M` into
+/// the water, `SURF_LIFT_M` over it, its fourth albedo channel the distance out as a share of the
+/// width. Edges the tile's clipping made, along or past its sides, are not shores and get none.
+/// The water lies on the side of each edge its exterior's winding says, for holes too, which wind
+/// the other way.
+fn surf(
+    mesh: &mut BuildingMesh,
+    key: TileKey,
+    polygon: &Polygon,
+    extent: u32,
+    samples: &WaterSamples,
+    level: f64,
+) -> Result<()> {
+    let e = f64::from(extent);
+    let (lat, _) = geo(key, DVec2::splat(e / 2.0), extent);
+    let unit_m = 40_075_016.686 * lat.cos() / (f64::from(1_u32 << key.z) * e);
+    let width = SURF_WIDTH_M / unit_m;
+    let fill = (area(&polygon.exterior) as f64).signum();
+    let up = {
+        let (lat, lon) = geo(key, DVec2::splat(e / 2.0), extent);
+        DVec3::new(lat.cos() * lon.cos(), lat.cos() * lon.sin(), lat.sin())
+    };
+    let cut = |u: i32, v: i32| u == v && (u <= 0 || f64::from(u) >= e);
+    let at = |xy: DVec2, geoid: f64, distance: f32| {
+        let (lat, lon) = geo(key, xy, extent);
+        ClipVertex {
+            xy,
+            world: ecef(lat, lon, level + WATER_LIFT_M + SURF_LIFT_M + geoid),
+            shade: Some(distance),
+        }
+    };
+    let [r, g, b] = WATER_ALBEDO;
+    for ring in std::iter::once(&polygon.exterior).chain(&polygon.holes) {
+        for (k, &p) in ring.iter().enumerate() {
+            let q = ring[(k + 1) % ring.len()];
+            if cut(p.x, q.x) || cut(p.y, q.y) {
+                continue;
+            }
+            let (a, b2) = (DVec2::new(p.x.into(), p.y.into()), DVec2::new(q.x.into(), q.y.into()));
+            let along = b2 - a;
+            if along.length_squared() == 0.0 {
+                continue;
+            }
+            let inward = DVec2::new(-along.y, along.x).normalize() * width * fill;
+            let (gp, gq) = (samples[&(p.x, p.y)].1, samples[&(q.x, q.y)].1);
+            let quad = [at(a, gp, 0.0), at(b2, gq, 0.0), at(b2 + inward, gq, 1.0), at(a + inward, gp, 1.0)];
+            let drawn = emit(mesh, [quad[0], quad[1], quad[2]], up, [r, g, b, 0.0], extent, SURF)?
+                + emit(mesh, [quad[0], quad[2], quad[3]], up, [r, g, b, 0.0], extent, SURF)?;
+            mesh.stats.surf += usize::from(drawn > 0);
+        }
+    }
+    Ok(())
 }
 /// Synchronous CPU routine for the dedicated scenery worker (or deterministic offline tests).
 /// No GPU work, network, or terrain publication occurs here. Invalid polygons are counted/skipped.
@@ -723,8 +912,19 @@ pub fn build_buildings_with_exclusions(
                 if minimum >= height {
                     return Err(SceneryError::Invalid("minimum height above roof"));
                 }
-                let colour = albedo(&feature.attributes, feature.id.unwrap_or(u64::from(feature.ordinal)));
+                let seed = feature.id.unwrap_or(u64::from(feature.ordinal)) ^ ((part as u64) << 48);
                 let windows = window_share(height - minimum, area_m2);
+                let pitched = pitched_roof(&rings, scale, area_m2, minimum, height, seed);
+                // A house with no mapped colour is sided, lighter than the masonry palette.
+                let colour = match (&pitched, &feature.attributes.colour) {
+                    (Some(_), None) => {
+                        HOUSE_PALETTE
+                            [(unit_hash(seed, 4) * HOUSE_PALETTE.len() as f64) as usize % HOUSE_PALETTE.len()]
+                    }
+                    _ => albedo(&feature.attributes, feature.id.unwrap_or(u64::from(feature.ordinal))),
+                };
+                // The walls stand to the eaves under a pitched roof.
+                let top = pitched.as_ref().map_or(height, |p| p.eave);
                 let shade = |k: f32| [colour[0] * k, colour[1] * k, colour[2] * k, windows];
                 let first = mesh.vertices.len();
                 let vertex = |p: Point, h: f64| {
@@ -732,13 +932,59 @@ pub fn build_buildings_with_exclusions(
                     ClipVertex {
                         xy: DVec2::new(p.x.into(), p.y.into()),
                         world: ecef(ll.0, ll.1, foundation + h + geoid),
+                        shade: None,
                     }
                 };
                 let mut roof = 0;
                 let mut floor = 0;
                 let mut walls = 0;
                 let emitted = (|| -> Result<()> {
-                    for t in triangles.as_chunks::<3>().0 {
+                    if let Some(pitched) = &pitched {
+                        let [c0, c1, c2, c3] = pitched.corners.map(|p| vertex(p, pitched.eave));
+                        let (_, geoid) = samples[&(pitched.corners[0].x, pitched.corners[0].y)];
+                        let [r0, r1] = pitched.ends.map(|xy| {
+                            let (lat, lon) = geo(tile.key, xy, feature.extent);
+                            ClipVertex {
+                                xy,
+                                world: ecef(lat, lon, foundation + pitched.ridge + geoid),
+                                shade: None,
+                            }
+                        });
+                        let inside = [c0, c1, c2, c3].iter().map(|v| v.world).sum::<DVec3>() / 4.0;
+                        let [r, g, b] = pitched.colour;
+                        // Each face, flat shaded: the long sides' slopes and the ends, sloping on a
+                        // hip roof and upright gables on a gable one, all facing out of the house.
+                        let faces = [
+                            [c0, c1, r1],
+                            [c0, r1, r0],
+                            [c2, c3, r0],
+                            [c2, r0, r1],
+                            [c3, c0, r0],
+                            [c1, c2, r1],
+                        ];
+                        for (i, face) in faces.into_iter().enumerate() {
+                            let [p, q, o] = face.map(|v| v.world);
+                            let mut n = (q - p).cross(o - p);
+                            if n.length_squared() < 1e-12 {
+                                continue;
+                            }
+                            n = n.normalize();
+                            if ((p + q + o) / 3.0 - inside).dot(n) < 0.0 {
+                                n = -n;
+                            }
+                            let gable = i >= 4 && n.dot(normal).abs() < 0.1;
+                            let paint = if gable { shade(1.0) } else { [r, g, b, windows] };
+                            let count = emit(&mut mesh, face, n, paint, feature.extent, BUILDING)?;
+                            if gable {
+                                walls += count;
+                            } else {
+                                roof += count;
+                            }
+                        }
+                    }
+                    // A flat roof, and a floor under a raised base.
+                    let flat = if pitched.is_some() { &[][..] } else { triangles.as_chunks::<3>().0 };
+                    for t in flat {
                         let p = t.map(|i| points[i]);
                         roof += emit(
                             &mut mesh,
@@ -761,12 +1007,8 @@ pub fn build_buildings_with_exclusions(
                     }
                     for ring in &rings {
                         for (a, b) in ring.iter().zip(ring.iter().cycle().skip(1)).take(ring.len()) {
-                            let (ba, bb, ta, tb) = (
-                                vertex(*a, minimum),
-                                vertex(*b, minimum),
-                                vertex(*a, height),
-                                vertex(*b, height),
-                            );
+                            let (ba, bb, ta, tb) =
+                                (vertex(*a, minimum), vertex(*b, minimum), vertex(*a, top), vertex(*b, top));
                             let wall = normal.cross(bb.world - ba.world).normalize();
                             walls +=
                                 emit(&mut mesh, [ba, ta, bb], wall, shade(1.0), feature.extent, BUILDING)?;
@@ -794,6 +1036,7 @@ pub fn build_buildings_with_exclusions(
                         wall_triangles: walls,
                     });
                     mesh.stats.polygons += 1;
+                    mesh.stats.pitched += usize::from(pitched.is_some());
                 }
                 Ok(())
             })();
@@ -887,6 +1130,7 @@ pub fn build_buildings_with_exclusions(
                     ClipVertex {
                         xy: DVec2::new(p.x.into(), p.y.into()),
                         world: ecef(ll.0, ll.1, height + WATER_LIFT_M + geoid),
+                        shade: None,
                     }
                 };
                 let emitted = (|| -> Result<()> {
@@ -894,6 +1138,9 @@ pub fn build_buildings_with_exclusions(
                         let p = t.map(|i| points[i]);
                         let [r, g, b] = WATER_ALBEDO;
                         emit(&mut mesh, p.map(vertex), normal, [r, g, b, fetch], feature.extent, WATER)?;
+                    }
+                    if sea {
+                        surf(&mut mesh, tile.key, polygon, feature.extent, &samples, level)?;
                     }
                     Ok(())
                 })();
@@ -915,7 +1162,7 @@ pub fn build_buildings_with_exclusions(
     }
     mesh.indices = crate::indices::compact(&mut mesh.vertices);
     (mesh.lamps, mesh.lamp_stats) = place_lamps(tile, surface, centre, &mut targets);
-    (mesh.trees, mesh.tree_stats) = place_trees(tile, surface, centre, &mut targets);
+    (mesh.trees, mesh.tree_stats) = place_trees(tile, surface, centre, exclusions, &mut targets);
     if !mesh.vertices.is_empty() || !mesh.lamps.is_empty() || !mesh.trees.is_empty() {
         let mut low = DVec3::splat(f64::INFINITY);
         let mut high = DVec3::splat(f64::NEG_INFINITY);

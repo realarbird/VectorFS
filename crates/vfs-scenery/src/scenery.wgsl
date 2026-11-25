@@ -33,8 +33,11 @@ struct Varyings {
     // Its height along the plane's up, metres, for the storeys of the night windows.
     @location(7) height: f32,
     // The share of the night windows' full light its building gives off (mesh.rs), by height;
-    // for water, how far the wind runs over it, as a share of the open sea's (its whitecaps).
+    // for water, how far the wind runs over it, as a share of the open sea's (its whitecaps); for
+    // surf, how far out from the shore, as a share of its width.
     @location(8) windows: f32,
+    // 1 for surf (mesh.rs's SURF, 126 of 127 in the normal's fourth component), else 0.
+    @location(9) surf: f32,
 }
 struct GBuffer {
     @location(0) albedo: vec4f,
@@ -51,6 +54,7 @@ struct GBuffer {
     out.normal = vertex.normal.xyz;
     out.albedo = vertex.albedo.rgb;
     out.water = select(0.0, 1.0, vertex.normal.w > 0.5);
+    out.surf = select(0.0, 1.0, vertex.normal.w > 0.5 && vertex.normal.w < 0.996);
     out.roughness = select(0.9, WATER_ROUGHNESS, vertex.normal.w > 0.5);
     out.plane = vec2f(
         dot(draw.east.xyz, vertex.position) + draw.east.w,
@@ -235,12 +239,55 @@ fn windows(plane: vec2f, height: f32, normal: vec3f, dx: vec2f, dy: vec2f, dhx: 
     return WINDOW_COLOUR * (WINDOW_NITS / NITS_PER_UNIT) * shown;
 }
 
+// Surf where the sea meets the shore, on mesh.rs's strips along it (`distance` 0 at the shore to
+// 1 SURF_WIDTH_M out). Swell breaks as it reaches shallow water, so every SURF_PERIOD_S a line of
+// foam comes in from the strip's inner part to the shore, leaving foam behind it that fades over
+// SURF_TRAIL of the width; the swash keeps the water's edge white. The waves arrive unevenly
+// along the shore and the foam lies in patches. There is surf in a calm, from the swell, and more
+// under the wind. Where a pixel spans more than a couple of metres, the strip takes the foam's
+// mean instead, so it doesn't shimmer. The strip shades as the sea does, its foam mixed in, so
+// where there is none it is the sea under it. Estimates.
+const SURF_PERIOD_S: f32 = 9.0;
+const SURF_TRAIL: f32 = 0.2;
+const SURF_SWASH: f32 = 0.2;
+// The integral over [a, b] of the swash's ramp, 1 at the shore falling to 0 at SURF_SWASH (an
+// approximation of its smoothstep's fall), outside the strip nothing.
+fn swash_integral(a: f32, b: f32) -> f32 {
+    let lo = clamp(a, 0.0, SURF_SWASH);
+    let hi = clamp(b, 0.0, SURF_SWASH);
+    return (hi - hi * hi / (2.0 * SURF_SWASH)) - (lo - lo * lo / (2.0 * SURF_SWASH));
+}
+
+fn surf(distance: f32, across: f32, plane: vec2f, wind: vec2f, dx: vec2f, dy: vec2f) -> f32 {
+    let phase = fract(view.environment.w / SURF_PERIOD_S + value_noise(plane / 60.0));
+    let crest = 1.0 - phase;
+    let behind = distance - crest;
+    let breaking = 1.0 - smoothstep(0.6, 0.9, crest);
+    let front = breaking * smoothstep(-0.03, 0.0, behind) * exp(-max(behind, 0.0) / SURF_TRAIL);
+    let swash = 1.0 - smoothstep(0.0, SURF_SWASH, distance);
+    let patches = mix(0.6, 1.0, smoothstep(0.3, 0.7, value_noise(plane / 4.0)));
+    let strength = 0.8 + 0.2 * smoothstep(2.0, 10.0, length(wind));
+    let foam = clamp((front + swash) * patches * strength, 0.0, 1.0);
+    // The pattern's mean over its waves and patches (0.8) and over the pixel, `across` of the
+    // strip's width wide about it: the swash, and about 0.15 behind the breakers out to where
+    // they start, 0.8 of the width. Where the pixel spans water or land past the strip, no foam.
+    let a = distance - 0.5 * across;
+    let b = distance + 0.5 * across;
+    let breakers = max(min(b, 0.8) - max(a, 0.0), 0.0);
+    let mean = min((swash_integral(a, b) + 0.15 * breakers) / max(b - a, 1e-4), 1.0) * 0.8 * strength;
+    // Nothing at the strip's outer edge, where the open sea takes over.
+    let edge = 1.0 - smoothstep(0.8, 1.0, distance);
+    return mix(edge * foam, mean, smoothstep(1.0, 3.0, max(length(dx), length(dy))));
+}
+
 @fragment fn fs_main(in: Varyings) -> GBuffer {
     // Before any branch, as derivatives need every pixel: metres of the ripple plane per pixel.
     let dx = dpdx(in.plane);
     let dy = dpdy(in.plane);
     let dhx = dpdx(in.height);
     let dhy = dpdy(in.height);
+    // How much of the surf's width a pixel spans.
+    let across = fwidth(in.windows);
     var normal = normalize(in.normal);
     var roughness = in.roughness;
     let wind = vec2f(dot(view.environment.xyz, draw.east.xyz), dot(view.environment.xyz, draw.north.xyz));
@@ -254,7 +301,12 @@ fn windows(plane: vec2f, height: f32, normal: vec3f, dx: vec2f, dy: vec2f, dhx: 
     // Foam on open water under the wind: diffuse and bright, no mirror.
     var foam = 0.0;
     if (in.water > 0.5) {
-        foam = whitecaps(in.plane, wind, in.windows, dx, dy);
+        // The surf's strip is the sea too, drawn over it: the open sea's whitecaps, and its surf.
+        let fetch = select(in.windows, 1.0, in.surf > 0.5);
+        foam = whitecaps(in.plane, wind, fetch, dx, dy);
+        if (in.surf > 0.5) {
+            foam = max(foam, surf(in.windows, across, in.plane, wind, dx, dy));
+        }
     }
     var out: GBuffer;
     out.albedo = vec4f(mix(in.albedo, vec3f(FOAM_ALBEDO), foam), 1.0);
@@ -263,7 +315,7 @@ fn windows(plane: vec2f, height: f32, normal: vec3f, dx: vec2f, dy: vec2f, dhx: 
     // Water reflects as a dielectric does (the resolve's specular); buildings don't ask for it.
     out.emissive = vec4f(0.0, 0.0, 0.0, in.water * (1.0 - foam));
     // Windows light up as the sun goes down, fully once it is 6 degrees under the horizon.
-    let dusk = smoothstep(0.0, -0.1, normalize(view.sun_local.xyz).z);
+    let dusk = 1.0 - smoothstep(-0.1, 0.0, normalize(view.sun_local.xyz).z);
     if (in.water < 0.5 && dusk > 0.0) {
         out.emissive = vec4f(windows(in.plane, in.height, normal, dx, dy, dhx, dhy) * in.windows * dusk, 0.0);
     }

@@ -12,7 +12,8 @@ use vfs_world::tiles::TileKey;
 /// Esri World Imagery. Its terms for storing tiles are unconfirmed, so it stays in memory.
 pub const ATTRIBUTION: &str = "Imagery: Esri, Vantor, Earthstar Geographics, and the GIS User Community";
 pub const MAX_ZOOM: u8 = 18;
-const SIZE: u32 = 256;
+/// Pixels across a tile.
+pub(crate) const SIZE: u32 = 256;
 /// Textures kept resident; least recently drawn go first.
 const BUDGET: usize = 1400;
 /// Uploads per frame, to bound the hitch when many arrive at once.
@@ -105,7 +106,8 @@ struct Resident {
 }
 
 pub struct Imagery {
-    fetcher: Fetcher<Decoded>,
+    /// None in tests, which draw only the neutral ground.
+    fetcher: Option<Fetcher<Decoded>>,
     /// Decoded tiles waiting for their turn to upload, at most one per tile.
     arrived: Vec<(TileKey, Result<Decoded, WorldError>)>,
     /// The tiles in `arrived`, which are not asked for again while they wait.
@@ -120,6 +122,16 @@ pub struct Imagery {
 
 impl Imagery {
     pub fn new(gpu: &Gpu) -> Self {
+        Self::with(gpu, Some(Fetcher::new(esri(), 6, decode)))
+    }
+
+    /// Imagery that never fetches a tile: every node draws the neutral ground.
+    #[cfg(test)]
+    pub(crate) fn offline(gpu: &Gpu) -> Self {
+        Self::with(gpu, None)
+    }
+
+    fn with(gpu: &Gpu, fetcher: Option<Fetcher<Decoded>>) -> Self {
         let fragment = wgpu::ShaderStages::FRAGMENT;
         let layout = gpu.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("terrain imagery"),
@@ -155,7 +167,7 @@ impl Imagery {
         let neutral_texture = create_texture(gpu, 1, &[vec![92, 96, 78, 255]]);
         let neutral = group(gpu, &layout, &sampler, &neutral_texture);
         Self {
-            fetcher: Fetcher::new(esri(), 6, decode),
+            fetcher,
             arrived: Vec::new(),
             queued: HashSet::new(),
             textures: HashMap::new(),
@@ -206,7 +218,9 @@ impl Imagery {
     }
 
     pub fn want(&self, keys: Vec<(TileKey, f32)>) {
-        self.fetcher.want(keys);
+        if let Some(fetcher) = &self.fetcher {
+            fetcher.want(keys);
+        }
     }
 
     /// Decoded tiles still queued for upload.
@@ -233,7 +247,7 @@ impl Imagery {
     }
 
     pub fn pump(&mut self, gpu: &Gpu, frame: u64) {
-        let results = self.fetcher.poll();
+        let results = self.fetcher.as_ref().map(Fetcher::poll).unwrap_or_default();
         self.receive(results);
         let count = self.arrived.len().min(UPLOADS_PER_FRAME);
         for (key, result) in self.arrived.drain(..count) {
