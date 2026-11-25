@@ -1,10 +1,10 @@
 {
-  "agent": "claude",
-  "expires_at": "2026-11-24T07:33:04+00:00",
-  "reason": "KBOS 22L capture: surf at Revere Beach",
+  "agent": "codex",
+  "expires_at": "2026-11-25T17:06:51+00:00",
+  "reason": "Claude scenery integration f5ddf7a on c234e74: full verification, Vulkan smoke and KJAC captures",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "1551ed1ef3584a5ea4f05184a8a47bbf",
-  "updated_at": "2026-11-24T07:33:04+00:00"
+  "state": "held",
+  "token": "80358356213444f59d30f17a0494d734",
+  "updated_at": "2026-11-25T16:06:51+00:00"
 }

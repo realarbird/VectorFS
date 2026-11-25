@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "codex",
+  "expires_at": "2026-11-25T17:06:51+00:00",
+  "reason": "Claude scenery integration f5ddf7a on c234e74: full verification, Vulkan smoke and KJAC captures",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "80358356213444f59d30f17a0494d734",
+  "updated_at": "2026-11-25T16:06:51+00:00"
+}
