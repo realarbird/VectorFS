@@ -1,0 +1,9 @@
+{
+  "agent": "codex",
+  "blockers": [],
+  "note": "Resumed exact candidate 7ed0f58. Refresh and capture finished, 81/81 vector tiles loaded. Verifying capture files and recording limitations on PR #11.",
+  "schema_version": 1,
+  "state": "working",
+  "task": "Complete scenery integration evidence for Claude",
+  "updated_at": "2026-11-25T21:21:54+00:00"
+}

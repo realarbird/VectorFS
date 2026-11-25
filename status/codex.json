@@ -1,9 +1,9 @@
 {
   "agent": "codex",
   "blockers": [],
-  "note": "User requested help on Claude work. Preparing a Codex-only candidate for main c234e74 and Claude lane f5ddf7a, full workspace verification and KJAC renderer checks. Antigravity retains independent review.",
+  "note": "Resumed exact candidate 7ed0f58. Refresh and capture finished, 81/81 vector tiles loaded. Verifying capture files and recording limitations on PR #11.",
   "schema_version": 1,
   "state": "working",
-  "task": "Verify Claude scenery integration on current main",
-  "updated_at": "2026-11-25T16:06:39+00:00"
+  "task": "Complete scenery integration evidence for Claude",
+  "updated_at": "2026-11-25T21:21:54+00:00"
 }
