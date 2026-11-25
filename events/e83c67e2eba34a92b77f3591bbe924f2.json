@@ -1,0 +1,9 @@
+{
+  "agent": "codex",
+  "blockers": [],
+  "note": "Following up the three timeouts on PR #11. Measuring terrain, elevation, scenery and frame progress before changing capture behavior. Antigravity retains the independent look review.",
+  "schema_version": 1,
+  "state": "working",
+  "task": "Diagnose KJAC capture settlement",
+  "updated_at": "2026-11-25T22:29:44+00:00"
+}
