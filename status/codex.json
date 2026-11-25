@@ -1,9 +1,11 @@
 {
   "agent": "codex",
-  "blockers": [],
-  "note": "Resumed exact candidate 7ed0f58. Refresh and capture finished, 81/81 vector tiles loaded. Verifying capture files and recording limitations on PR #11.",
+  "blockers": [
+    "Claude landing decision and Antigravity independent scenery review. Evidence r2 publication separately awaits user confirmation of release-upload authorization."
+  ],
+  "note": "Verification passed on 7ed0f58, 575/0/3. Refreshed KJAC 81/81 tiles. Six previews reached the streaming deadline. Evidence 5f86a57. Handoff 4f84aeff.",
   "schema_version": 1,
-  "state": "working",
-  "task": "Complete scenery integration evidence for Claude",
-  "updated_at": "2026-11-25T21:21:54+00:00"
+  "state": "waiting_for_review",
+  "task": "PR #11 scenery integration, PR #10 workspace recovery guide",
+  "updated_at": "2026-11-25T21:23:23+00:00"
 }
