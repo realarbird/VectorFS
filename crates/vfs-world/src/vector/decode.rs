@@ -419,6 +419,7 @@ pub fn decode_tile(key: TileKey, generation: &str, bytes: &[u8]) -> Result<Vecto
                     transportation,
                     Transportation {
                         class: attrs.text("class"),
+                        subclass: attrs.text("subclass"),
                         brunnel: attrs.text("brunnel"),
                         service: attrs.text("service"),
                         oneway: attrs.number("oneway").map_or(0, |n| n.signum() as i8),
@@ -465,7 +466,7 @@ fn payload_size(t: &VectorTile) -> usize {
         + features(&t.landcover, |a| text(&a.class) + text(&a.subclass))
         + features(&t.aeroways, |a| text(&a.class) + text(&a.reference))
         + features(&t.transportation, |a| {
-            text(&a.class) + text(&a.brunnel) + text(&a.service) + text(&a.surface)
+            text(&a.class) + text(&a.subclass) + text(&a.brunnel) + text(&a.service) + text(&a.surface)
         })
 }
 #[cfg(test)]

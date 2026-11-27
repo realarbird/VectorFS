@@ -460,10 +460,13 @@ fn tree_world(tree: TreeIn) -> vec3f {
 // glass do). It fades out over ROAD_FADE_M, past which the photograph's own roads carry it, and
 // where it spans under a few pixels. Estimates.
 const ROAD_FADE_M: vec2f = vec2f(1500.0, 2500.0);
-// Linear albedos by class rank (roads.rs): tracks, service drives and alleys (lighter, patched),
-// residential streets (weathered), then tertiary to motorway (darker, newer surfacing); dirt for
-// unpaved ways; the markings' yellow and white paint.
-const ROAD_ASPHALT = array<vec3f, 8>(
+// Linear albedos. Asphalt by class rank (roads.rs): cycleways, paved tracks, service drives and
+// alleys (lighter, patched), residential streets (weathered), then tertiary to motorway (darker,
+// newer surfacing), and a tramway's street. Footways' concrete, pedestrian paving, a railway's
+// ballast, its sleepers and its rails; dirt for unpaved ways; the markings' yellow and white
+// paint.
+const ROAD_ASPHALT = array<vec3f, 10>(
+    vec3f(0.10, 0.10, 0.095),
     vec3f(0.12, 0.115, 0.11),
     vec3f(0.12, 0.12, 0.115),
     vec3f(0.10, 0.10, 0.095),
@@ -472,7 +475,13 @@ const ROAD_ASPHALT = array<vec3f, 8>(
     vec3f(0.075, 0.075, 0.073),
     vec3f(0.07, 0.07, 0.068),
     vec3f(0.07, 0.07, 0.068),
+    vec3f(0.10, 0.10, 0.095),
 );
+const ROAD_CONCRETE: vec3f = vec3f(0.26, 0.25, 0.23);
+const ROAD_PAVING: vec3f = vec3f(0.22, 0.20, 0.18);
+const ROAD_BALLAST: vec3f = vec3f(0.19, 0.17, 0.15);
+const ROAD_SLEEPER: vec3f = vec3f(0.11, 0.10, 0.09);
+const ROAD_RAIL: vec3f = vec3f(0.30, 0.30, 0.31);
 const ROAD_DIRT: vec3f = vec3f(0.17, 0.14, 0.10);
 // Wet from rain (the view's wetness, as the airport's pavement takes it): asphalt and dirt give
 // back about half the light, sealed paint a little less. They don't turn to a mirror here: the
@@ -487,6 +496,11 @@ const ROAD_WHITE: vec3f = vec3f(0.60, 0.60, 0.58);
 const ROAD_LINE_M: f32 = 0.12;
 const ROAD_LANE_M: f32 = 3.3;
 const ROAD_DASH: vec2f = vec2f(3.0, 12.0);
+// Standard gauge, 1.435 m between the rails' inner faces, their heads 0.07 m wide; sleepers
+// 2.6 m long and 0.25 m wide, every 0.6 m.
+const RAIL_GAUGE_M: f32 = 1.435;
+const RAIL_HEAD_M: f32 = 0.07;
+const RAIL_SLEEPER: vec3f = vec3f(2.6, 0.25, 0.6);
 
 @group(2) @binding(0) var decal_emissive: texture_2d<f32>;
 @group(2) @binding(1) var decal_normal: texture_2d<f32>;
@@ -539,15 +553,28 @@ fn road_line(v: f32, dv: f32, centre: f32) -> f32 {
     return band(v, dv, centre - 0.5 * ROAD_LINE_M, centre + 0.5 * ROAD_LINE_M);
 }
 
-// Dashes along the road at `along`; where a dash spans under a couple of pixels, their mean.
-fn road_dashes(along: f32, du: f32) -> f32 {
-    let f = fract(along / ROAD_DASH.y) * ROAD_DASH.y;
-    var on = 0.0;
+// Stripes `on` long every `period` along the road at `along`; where one spans under a couple of
+// pixels, their mean.
+fn road_stripes(along: f32, du: f32, on: f32, period: f32) -> f32 {
+    let f = fract(along / period) * period;
+    var covered = 0.0;
     for (var k = -1; k <= 1; k++) {
-        let a = f32(k) * ROAD_DASH.y;
-        on += band(f, du, a, a + ROAD_DASH.x);
+        let a = f32(k) * period;
+        covered += band(f, du, a, a + on);
     }
-    return mix(min(on, 1.0), ROAD_DASH.x / ROAD_DASH.y, smoothstep(0.25, 0.5, du / ROAD_DASH.x));
+    return mix(min(covered, 1.0), on / period, smoothstep(0.25, 0.5, du / on));
+}
+
+// The road's dashed lines.
+fn road_dashes(along: f32, du: f32) -> f32 {
+    return road_stripes(along, du, ROAD_DASH.x, ROAD_DASH.y);
+}
+
+// A railway's two rails across it, by their heads.
+fn rails(v: f32, dv: f32) -> f32 {
+    let c = 0.5 * (RAIL_GAUGE_M + RAIL_HEAD_M);
+    let h = 0.5 * RAIL_HEAD_M;
+    return band(v, dv, -c - h, -c + h) + band(v, dv, c - h, c + h);
 }
 
 @fragment fn fs_road(in: RoadOut) -> @location(0) vec4f {
@@ -585,6 +612,7 @@ fn road_dashes(along: f32, du: f32) -> f32 {
     let rank = in.kind & 15u;
     let markings = (in.kind >> 4u) & 15u;
     let unpaved = ((in.kind >> 8u) & 1u) == 1u;
+    let material = (in.kind >> 10u) & 3u;
     // Grain anchored to the ground: patches over a metre and a half and stones over 0.4 m, each
     // fading where a pixel spans it.
     let at = point - draw.origin.xyz;
@@ -592,9 +620,20 @@ fn road_dashes(along: f32, du: f32) -> f32 {
     let pixel = max(du, dv);
     let grain = (value_noise(plane / 1.5) - 0.5) * (1.0 - smoothstep(0.4, 1.5, pixel))
         + (value_noise(plane / 0.4) - 0.5) * (1.0 - smoothstep(0.1, 0.4, pixel));
-    var colour = select(ROAD_ASPHALT[rank], ROAD_DIRT, unpaved) * (1.0 + grain * select(0.3, 0.6, unpaved));
-    // Markings, measured across from the line (left of the way it runs positive) and along it.
-    let along = in.along + clamp(u, 0.0, run);
+    var base = ROAD_ASPHALT[min(rank, 9u)];
+    if (material == 1u) {
+        base = ROAD_CONCRETE;
+    } else if (material == 2u) {
+        base = ROAD_PAVING;
+    } else if (material == 3u) {
+        base = ROAD_BALLAST;
+    }
+    let coarse = unpaved || material == 3u;
+    var colour = select(base, ROAD_DIRT, unpaved) * (1.0 + grain * select(0.3, 0.6, coarse));
+    // Markings, measured across from the line (left of the way it runs positive) and along it,
+    // on past its ends, so where the next segment's cap covers this one's end its dashes and
+    // sleepers run on in step.
+    let along = in.along + u;
     let edge = in.half - 0.4;
     var yellow = 0.0;
     var white = 0.0;
@@ -616,11 +655,26 @@ fn road_dashes(along: f32, du: f32) -> f32 {
     }
     colour = mix(colour, ROAD_YELLOW, min(yellow, 1.0));
     colour = mix(colour, ROAD_WHITE, min(white, 1.0));
+    // A railway's sleepers on its ballast and its rails on them; a tramway's rails alone.
+    var steel = 0.0;
+    if (markings == 4u) {
+        let sleepers = band(v, dv, -0.5 * RAIL_SLEEPER.x, 0.5 * RAIL_SLEEPER.x)
+            * road_stripes(along, du, RAIL_SLEEPER.y, RAIL_SLEEPER.z);
+        colour = mix(colour, ROAD_SLEEPER, sleepers);
+        steel = rails(v, dv);
+    } else if (markings == 5u) {
+        steel = rails(v, dv);
+    }
+    colour = mix(colour, ROAD_RAIL, min(steel, 1.0));
     let paint = min(yellow + white, 1.0);
     let wet = clamp(view.detail.y, 0.0, 1.0);
     colour *= mix(1.0, mix(ROAD_WET_DARKENING, ROAD_WET_PAINT_DARKENING, paint), wet);
     // Soft over a pixel at its edge, fading out with distance and where it spans few pixels.
-    let cover = clamp((in.half - reach) / max(dv, 0.02), 0.0, 1.0);
+    var cover = clamp((in.half - reach) / max(dv, 0.02), 0.0, 1.0);
+    // A tramway shows only its rails, set in the street.
+    if (markings == 5u) {
+        cover *= min(steel, 1.0);
+    }
     let far = 1.0 - smoothstep(ROAD_FADE_M.x, ROAD_FADE_M.y, length(point));
     let seen = smoothstep(1.0, 3.0, 2.0 * in.half / max(dv, 1e-3));
     return vec4f(colour, cover * far * seen);

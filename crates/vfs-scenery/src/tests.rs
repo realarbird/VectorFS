@@ -1856,11 +1856,14 @@ fn streetlamps_wait_for_the_ground_under_them() {
 /// primary road across the tile, cut at its edges into pieces of at most `ROAD_STEP_M` that join
 /// end to end along it, on the ground, their dashes measured from where the road starts off the
 /// tile; a one-way tertiary road against its line's way, lanes marked; a track and an unpaved
-/// street as dirt. Bridges, tunnels, paths and railways get none, and nor do the pieces of a road
-/// inside an airport's exclusion mask. Minor roads come first.
+/// street as dirt; a trail as a strip of earth and a footway of concrete, drawn first; a railway on
+/// its ballast with sleepers and rails, drawn last. Bridges, tunnels and steps get none, and nor do
+/// the pieces of a road inside an airport's exclusion mask.
 #[test]
 fn roads_lie_on_the_ground_by_class() {
-    use crate::roads::{MARKINGS_DOUBLE, MARKINGS_LANES, MARKINGS_NONE};
+    use crate::roads::{
+        MARKINGS_DOUBLE, MARKINGS_LANES, MARKINGS_NONE, MARKINGS_RAIL, MATERIAL_BALLAST, MATERIAL_CONCRETE,
+    };
     let s = surface(100.0);
     let mut t = decode_tile(key(), "test", &[]).unwrap();
     road(&mut t, "primary", &[(-500, 2048), (4600, 2048)], None);
@@ -1879,11 +1882,21 @@ fn roads_lie_on_the_ground_by_class() {
     road(&mut t, "secondary", &[(1000, 3200), (2000, 3200)], Some("tunnel"));
     road(&mut t, "path", &[(1000, 3400), (2000, 3400)], None);
     road(&mut t, "rail", &[(1000, 3600), (2000, 3600)], None);
+    let path = |t: &mut VectorTile, subclass: &str, y: i32| {
+        let attributes = Transportation {
+            class: Some("path".into()),
+            subclass: Some(subclass.into()),
+            ..Default::default()
+        };
+        line(t, attributes, &[(1000, y), (2000, y)]);
+    };
+    path(&mut t, "footway", 3800);
+    path(&mut t, "steps", 3900);
     let m = build_buildings(&t, &s).unwrap();
     assert_eq!((m.road_stats.brunnels, m.road_stats.excluded, m.road_stats.missing_surface), (2, 0, 0));
     assert!(m.roads.windows(2).all(|w| w[0].rank() <= w[1].rank()), "minor roads first");
     let world = |p: [f32; 3]| m.centre + DVec3::from_array(p.map(f64::from));
-    let primary: Vec<&RoadSegment> = m.roads.iter().filter(|r| r.rank() == 5).collect();
+    let primary: Vec<&RoadSegment> = m.roads.iter().filter(|r| r.rank() == 6).collect();
     let unit_m = primary.iter().map(|r| world(r.start).distance(world(r.end))).sum::<f64>() / 4096.0;
     assert!((0.40..0.48).contains(&unit_m), "{unit_m} m a unit");
     assert_eq!(primary.len(), (4096.0 * unit_m / crate::ROAD_STEP_M).ceil() as usize);
@@ -1903,20 +1916,34 @@ fn roads_lie_on_the_ground_by_class() {
             assert!((ll.altitude - s.geoid(ll.lat, ll.lon) - 100.0).abs() < 0.01);
         }
     }
-    let tertiary: Vec<&RoadSegment> = m.roads.iter().filter(|r| r.rank() == 3).collect();
+    let tertiary: Vec<&RoadSegment> = m.roads.iter().filter(|r| r.rank() == 4).collect();
     assert!(!tertiary.is_empty());
     assert!(tertiary.iter().all(|r| r.half == 3.0 && r.markings() == MARKINGS_LANES && r.reversed()));
-    for rank in [0, 2] {
-        let dirt: Vec<&RoadSegment> = m.roads.iter().filter(|r| r.rank() == rank).collect();
+    // The track, the unpaved street and the trail.
+    for (rank, half) in [(1, 1.5), (3, 3.75), (0, 0.75)] {
+        let dirt: Vec<&RoadSegment> = m.roads.iter().filter(|r| r.rank() == rank && r.unpaved()).collect();
         assert!(!dirt.is_empty());
-        assert!(dirt.iter().all(|r| r.unpaved() && r.markings() == MARKINGS_NONE), "rank {rank}");
+        assert!(dirt.iter().all(|r| r.half == half && r.markings() == MARKINGS_NONE), "rank {rank}");
     }
+    let footway: Vec<&RoadSegment> = m.roads.iter().filter(|r| r.material() == MATERIAL_CONCRETE).collect();
+    assert!(!footway.is_empty() && footway.iter().all(|r| r.rank() == 0 && r.half == 1.0 && !r.unpaved()));
+    let rail: Vec<&RoadSegment> = m.roads.iter().filter(|r| r.rank() == 9).collect();
+    assert!(!rail.is_empty());
+    assert!(
+        rail.iter()
+            .all(|r| r.half == 1.7 && r.markings() == MARKINGS_RAIL && r.material() == MATERIAL_BALLAST)
+    );
+    assert!(m.roads.iter().rev().take(rail.len()).all(|r| r.rank() == 9), "rail last");
     assert_eq!(m.road_stats.segments, m.roads.len());
-    // The tunnel's secondary road, the path and the railway lie nowhere.
-    assert_eq!(m.roads.iter().filter(|r| r.rank() == 4).count(), 0);
+    // The tunnel's secondary road and the steps lie nowhere.
+    assert_eq!(m.roads.iter().filter(|r| r.rank() == 5).count(), 0);
     assert_eq!(
         m.roads.len(),
-        primary.len() + tertiary.len() + m.roads.iter().filter(|r| r.unpaved()).count()
+        primary.len()
+            + tertiary.len()
+            + m.roads.iter().filter(|r| r.unpaved()).count()
+            + footway.len()
+            + rail.len()
     );
     // A mask over part of the primary road leaves the pieces inside it out, and only those.
     let p = |x: f64, y: f64| geo(key(), DVec2::new(x, y), 4096);
@@ -1928,7 +1955,7 @@ fn roads_lie_on_the_ground_by_class() {
     ])
     .unwrap();
     let masked = build_buildings_with_exclusions(&t, &s, std::slice::from_ref(&mask)).unwrap();
-    let kept = masked.roads.iter().filter(|r| r.rank() == 5).count();
+    let kept = masked.roads.iter().filter(|r| r.rank() == 6).count();
     assert!(masked.road_stats.excluded > 10 && kept + masked.road_stats.excluded == primary.len());
     for r in masked.roads.iter() {
         let middle = (world(r.start) + world(r.end)) / 2.0;
@@ -1940,7 +1967,8 @@ fn roads_lie_on_the_ground_by_class() {
 /// A road lies on the ground the terrain draws as a decal: a two-way secondary road over the
 /// reference ground, from 20 m up and 35 m off, changes the ground under it to asphalt with yellow
 /// centre lines, while a pond it crosses (water asks for a mirror) and the ground beside it stay
-/// as they were without it. In the rain the asphalt darkens.
+/// as they were without it; a railway beside it lies on its ballast. In the rain the asphalt
+/// darkens.
 #[test]
 fn roads_lie_on_the_ground_as_asphalt_with_markings_but_not_on_water() {
     use vfs_render::{Capture, Exposure, FrameInputs};
@@ -1967,6 +1995,7 @@ fn roads_lie_on_the_ground_as_asphalt_with_markings_but_not_on_water() {
         });
         if road_too {
             road(&mut t, "secondary", &[(1500, 2048), (2600, 2048)], None);
+            road(&mut t, "rail", &[(1500, 2020), (2140, 2020)], None);
         }
         Arc::new(t)
     };
@@ -2047,8 +2076,12 @@ fn roads_lie_on_the_ground_as_asphalt_with_markings_but_not_on_water() {
     // On the road beside the pond, the ground has changed; on the pond, on the road's line, and
     // on the ground 14 m off the road, it hasn't.
     let (asphalt, pond, beside) = (change(2135.0, 2056.0), change(2170.0, 2048.0), change(2140.0, 2080.0));
-    eprintln!("road: asphalt changed {asphalt:.1} levels, pond {pond:.1}, beside {beside:.1}");
-    assert!(asphalt > 5.0 && pond <= 1.0 && beside <= 1.0);
+    // And a railway's ballast 12 m north of it.
+    let ballast = change(2110.0, 2020.0);
+    eprintln!(
+        "road: asphalt changed {asphalt:.1} levels, ballast {ballast:.1}, pond {pond:.1}, beside {beside:.1}"
+    );
+    assert!(asphalt > 5.0 && ballast > 3.0 && pond <= 1.0 && beside <= 1.0);
     // Yellow centre lines: pixels 20 levels yellower (red over blue) with the road than without.
     let yellow = |pixels: &[u8], p| {
         let [r, _, b] = rgb(pixels, p);

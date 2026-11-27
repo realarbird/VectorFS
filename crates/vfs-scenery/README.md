@@ -226,6 +226,12 @@ ground as decals by vfs-render's decal stage (`vs_road` and `fs_road` in scenery
 | busway, raceway | 7 / 4 m, 10 m | none |
 | service | driveway 3.5, parking aisle 6, alley 4.5, else 5 m | none |
 | track | 3 m, unpaved unless mapped paved | none |
+| path: footway, sidewalk, crossing | 2 m of concrete | none |
+| path: cycleway | 2.5 m of asphalt | none |
+| path: path, bridleway, none given | 1.5 m, unpaved unless mapped paved | none |
+| path: pedestrian | 4 m of paving | none |
+| rail, transit (not tram) | 3.4 m of ballast | sleepers 2.6 by 0.25 m every 0.6 m, rails at 1.435 m gauge |
+| transit: tram | 2 m | its rails alone, over the street |
 
 - One-way roadways (`oneway` 1 along the line, -1 against it) take 3.3 m lanes centred on the
   line, as many as fit in the width less 0.6 m, white dashed lines between them, a yellow edge
@@ -234,10 +240,13 @@ ground as decals by vfs-render's decal stage (`vs_road` and `fs_road` in scenery
 - Unpaved ways (`surface` unpaved, or a track not mapped paved) are dirt, unmarked.
 - In rain (the view's wetness) asphalt and dirt darken to 0.55 of their albedo, paint to 0.85,
   as the airport's pavement does; with only the albedo written, they don't mirror the sky.
-- Bridges and tunnels are left to the photograph (`RoadStats::brunnels`); paths, railways,
-  ferries and piers aren't roads. Segments inside an airport kit's exclusion masks are left out
+- Bridges and tunnels are left to the photograph (`RoadStats::brunnels`); steps, platforms,
+  indoor corridors, ferries and piers aren't on the ground. Segments inside an airport kit's exclusion masks are left out
   (`RoadStats::excluded`).
-- Minor roads come first in the buffer, so a main road's markings run on through a junction.
+- Paths come first in the buffer, then roads from minor to motorway, so a main road's markings
+  run on through a junction, then railways, so a level crossing's rails cross the asphalt.
+- Dashes and sleepers are measured along the line past a segment's ends, so where the next
+  segment's cap covers one's end they run on in step.
 - Segments per tile are capped at 60 000; past that the tile's remaining roads keep the
   photograph (`RoadStats::limited`).
 - Roads are drawn from tiles within 2.5 km of the eye and fade out from 1.5 km, and where a road

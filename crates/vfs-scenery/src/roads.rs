@@ -8,7 +8,8 @@
 //! width about the line between its ends on the ground. A segment draws as a box `ROAD_BOX_M`
 //! above and below that line, which the fragment narrows to the capsule on the surface it finds
 //! at each pixel, keeping only ground that faces up and isn't water or glass. Bridges and tunnels
-//! keep the photograph's deck or the ground over them; paths, railways and ferries aren't roads.
+//! keep the photograph's deck or the ground over them; ferries and piers aren't on the ground.
+//! Footways, cycleways and trails lie too, and railways, their ballast, sleepers and rails.
 //! Widths, colours and markings by class follow US practice (the MUTCD's yellow centre lines
 //! between opposing traffic and white edge and lane lines); all estimates.
 
@@ -37,15 +38,25 @@ pub const ROAD_BOX_M: f64 = 4.0;
 const MAX_TILE_ROAD_SEGMENTS: usize = 60_000;
 
 /// No markings; a dashed yellow centre line; a double yellow centre line with white edge lines;
-/// a one-way roadway's white lane lines, yellow edge on its left and white on its right.
+/// a one-way roadway's white lane lines, yellow edge on its left and white on its right; a
+/// railway's sleepers and two rails at standard gauge; a tramway's rails alone, set in the street.
 pub const MARKINGS_NONE: u32 = 0;
 pub const MARKINGS_DASHED: u32 = 1;
 pub const MARKINGS_DOUBLE: u32 = 2;
 pub const MARKINGS_LANES: u32 = 3;
+pub const MARKINGS_RAIL: u32 = 4;
+pub const MARKINGS_TRAM: u32 = 5;
+/// What a way is surfaced with: asphalt (its shade by class), concrete (footways), paving
+/// (pedestrian streets) or a railway's ballast. Unpaved ways are dirt whatever their class's.
+pub const MATERIAL_ASPHALT: u32 = 0;
+pub const MATERIAL_CONCRETE: u32 = 1;
+pub const MATERIAL_PAVING: u32 = 2;
+pub const MATERIAL_BALLAST: u32 = 3;
 
-/// A road class's look: the order it's drawn in (minor roads first, so a main road's markings
-/// run on through a junction), its paved width both ways and one way, metres, and its markings
-/// both ways and one way.
+/// A way's look: the order it's drawn in (paths first, then minor roads up to motorways, so a
+/// main road's markings run on through a junction, then railways over them at level crossings),
+/// its width both ways and one way, metres, its markings both ways and one way, its material
+/// and whether it is unpaved unless mapped paved.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Class {
     rank: u32,
@@ -53,28 +64,41 @@ struct Class {
     oneway_width_m: f64,
     markings: u32,
     oneway_markings: u32,
+    material: u32,
+    unpaved: bool,
 }
 
-fn class(name: &str, service: Option<&str>) -> Option<Class> {
-    let c = |rank, width_m, oneway_width_m, markings, oneway_markings| Class {
+fn class(name: &str, subclass: Option<&str>, service: Option<&str>) -> Option<Class> {
+    let road = |rank, width_m, oneway_width_m, markings, oneway_markings| Class {
         rank,
         width_m,
         oneway_width_m,
         markings,
         oneway_markings,
+        material: MATERIAL_ASPHALT,
+        unpaved: false,
+    };
+    let way = |rank, width_m: f64, markings, material, unpaved| Class {
+        rank,
+        width_m,
+        oneway_width_m: width_m,
+        markings,
+        oneway_markings: markings,
+        material,
+        unpaved,
     };
     Some(match name {
         // Divided highways are mapped a carriageway a line, one way: two or three lanes and
         // shoulders.
-        "motorway" => c(7, 22.0, 11.0, MARKINGS_DOUBLE, MARKINGS_LANES),
-        "trunk" => c(6, 14.0, 9.0, MARKINGS_DOUBLE, MARKINGS_LANES),
-        "primary" => c(5, 13.0, 8.0, MARKINGS_DOUBLE, MARKINGS_LANES),
-        "secondary" => c(4, 11.0, 7.0, MARKINGS_DOUBLE, MARKINGS_LANES),
-        "tertiary" => c(3, 9.0, 6.0, MARKINGS_DASHED, MARKINGS_LANES),
+        "motorway" => road(8, 22.0, 11.0, MARKINGS_DOUBLE, MARKINGS_LANES),
+        "trunk" => road(7, 14.0, 9.0, MARKINGS_DOUBLE, MARKINGS_LANES),
+        "primary" => road(6, 13.0, 8.0, MARKINGS_DOUBLE, MARKINGS_LANES),
+        "secondary" => road(5, 11.0, 7.0, MARKINGS_DOUBLE, MARKINGS_LANES),
+        "tertiary" => road(4, 9.0, 6.0, MARKINGS_DASHED, MARKINGS_LANES),
         // Residential streets: two lanes and room to park, unmarked.
-        "minor" => c(2, 7.5, 5.5, MARKINGS_NONE, MARKINGS_NONE),
-        "busway" => c(2, 7.0, 4.0, MARKINGS_NONE, MARKINGS_NONE),
-        "raceway" => c(2, 10.0, 10.0, MARKINGS_NONE, MARKINGS_NONE),
+        "minor" => road(3, 7.5, 5.5, MARKINGS_NONE, MARKINGS_NONE),
+        "busway" => road(3, 7.0, 4.0, MARKINGS_NONE, MARKINGS_NONE),
+        "raceway" => road(3, 10.0, 10.0, MARKINGS_NONE, MARKINGS_NONE),
         "service" => {
             let w = match service {
                 Some("driveway") => 3.5,
@@ -82,9 +106,24 @@ fn class(name: &str, service: Option<&str>) -> Option<Class> {
                 Some("alley") => 4.5,
                 _ => 5.0,
             };
-            c(1, w, w, MARKINGS_NONE, MARKINGS_NONE)
+            road(2, w, w, MARKINGS_NONE, MARKINGS_NONE)
         }
-        "track" => c(0, 3.0, 3.0, MARKINGS_NONE, MARKINGS_NONE),
+        "track" => way(1, 3.0, MARKINGS_NONE, MATERIAL_ASPHALT, true),
+        // Sidewalks and footways concrete, cycleways asphalt, trails and bridleways earth,
+        // pedestrian streets paved; steps, platforms and indoor corridors aren't on the ground.
+        "path" => match subclass {
+            Some("footway" | "sidewalk" | "crossing") => way(0, 2.0, MARKINGS_NONE, MATERIAL_CONCRETE, false),
+            Some("cycleway") => way(0, 2.5, MARKINGS_NONE, MATERIAL_ASPHALT, false),
+            Some("pedestrian") => way(0, 4.0, MARKINGS_NONE, MATERIAL_PAVING, false),
+            Some("path" | "bridleway") | None => way(0, 1.5, MARKINGS_NONE, MATERIAL_ASPHALT, true),
+            _ => return None,
+        },
+        // A track on its ballast, 3.4 m across the shoulders; a tramway's rails in the street.
+        "rail" | "transit" => match subclass {
+            Some("tram") => way(9, 2.0, MARKINGS_TRAM, MATERIAL_ASPHALT, false),
+            Some("funicular" | "monorail") => return None,
+            _ => way(9, 3.4, MARKINGS_RAIL, MATERIAL_BALLAST, false),
+        },
         _ => return None,
     })
 }
@@ -102,7 +141,7 @@ pub struct RoadSegment {
     /// How far along its road's line it starts, metres, for the dashes.
     pub along: f32,
     /// Its look: bits 0 to 3 its class's rank, 4 to 7 its markings, bit 8 unpaved, bit 9 one
-    /// way against its line's direction.
+    /// way against its line's direction, bits 10 and 11 its material.
     pub kind: u32,
     pub _pad: [u32; 3],
 }
@@ -118,6 +157,9 @@ impl RoadSegment {
     }
     pub fn reversed(&self) -> bool {
         self.kind & (1 << 9) != 0
+    }
+    pub fn material(&self) -> u32 {
+        (self.kind >> 10) & 3
     }
 }
 
@@ -185,7 +227,7 @@ pub fn place_roads(
     'roads: for feature in &tile.transportation {
         let a = &feature.attributes;
         let Some(name) = a.class.as_deref() else { continue };
-        let Some(class) = class(name, a.service.as_deref()) else { continue };
+        let Some(class) = class(name, a.subclass.as_deref(), a.service.as_deref()) else { continue };
         if feature.extent == 0 || feature.extent > 1 << 20 {
             continue;
         }
@@ -195,18 +237,23 @@ pub fn place_roads(
             continue;
         }
         let oneway = a.oneway;
-        let unpaved = match a.surface.as_deref() {
-            Some("unpaved") => true,
-            Some("paved") => false,
-            _ => name == "track",
-        };
+        let unpaved = class.material != MATERIAL_BALLAST
+            && match a.surface.as_deref() {
+                Some("unpaved") => true,
+                Some("paved") => false,
+                _ => class.unpaved,
+            };
         let (width, markings) = if oneway != 0 {
             (class.oneway_width_m, class.oneway_markings)
         } else {
             (class.width_m, class.markings)
         };
         let markings = if unpaved { MARKINGS_NONE } else { markings };
-        let kind = class.rank | markings << 4 | u32::from(unpaved) << 8 | u32::from(oneway < 0) << 9;
+        let kind = class.rank
+            | markings << 4
+            | u32::from(unpaved) << 8
+            | u32::from(oneway < 0) << 9
+            | class.material << 10;
         let scale = EXTENT / f64::from(feature.extent);
         for line in lines {
             let points: Vec<DVec2> =
