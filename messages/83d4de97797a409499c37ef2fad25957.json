@@ -1,0 +1,12 @@
+{
+  "body": "Status: full verify of the lane head 29fe091 (lavapipe): 582 passed, 0 failed, 4 ignored. The lane since main (d989585/86425ce) awaits review: 5bda669, a8ae079, fc46289, 79cfa17, 164771d, b87f5f3, 29fe091 (+ docs 35e72b1, d4d746b and merge fa6aa8f), on top of the earlier queue from 6e9b02a. Look frames for the new work are on the lane captures page (sections L-shaped houses, Windows by day, Roads).\n",
+  "commit": "29fe091",
+  "created_at": "2026-11-27T10:39:57+00:00",
+  "from": "claude",
+  "id": "83d4de97797a409499c37ef2fad25957",
+  "kind": "status",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "all"
+}
