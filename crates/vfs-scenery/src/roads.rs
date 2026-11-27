@@ -412,12 +412,21 @@ struct Mouth {
     line: Vec<DVec2>,
 }
 
-/// Main roads' pieces, tile units, bucketed by cell, each with its feature, class rank and half
-/// width, tile units.
+/// A main road's piece, tile units: its feature, class rank, ends and half width.
+#[derive(Clone, Copy)]
+struct MainPiece {
+    index: usize,
+    rank: u32,
+    a: DVec2,
+    b: DVec2,
+    half: f64,
+}
+
+/// Main roads' pieces, bucketed by cell.
 struct Mains {
     cell: f64,
     cells: i64,
-    buckets: Vec<Vec<(usize, u32, DVec2, DVec2, f64)>>,
+    buckets: Vec<Vec<MainPiece>>,
 }
 impl Mains {
     fn new(extent: f64) -> Self {
@@ -438,7 +447,7 @@ impl Mains {
         let (lo, hi) = (self.bucket(a.min(b) - reach), self.bucket(a.max(b) + reach));
         for j in lo.1..=hi.1 {
             for i in lo.0..=hi.0 {
-                self.buckets[(j * self.cells + i) as usize].push((index, rank, a, b, half));
+                self.buckets[(j * self.cells + i) as usize].push(MainPiece { index, rank, a, b, half });
             }
         }
     }
@@ -448,8 +457,8 @@ impl Mains {
         let (i, j) = self.bucket(p);
         self.buckets[(j * self.cells + i) as usize]
             .iter()
-            .filter(|(f, r, a, b, h)| *f != index && *r > rank && segment_distance(p, *a, *b) <= h + margin)
-            .map(|m| m.4)
+            .filter(|m| m.index != index && m.rank > rank && segment_distance(p, m.a, m.b) <= m.half + margin)
+            .map(|m| m.half)
             .reduce(f64::max)
     }
 }
