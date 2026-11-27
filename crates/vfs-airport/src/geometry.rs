@@ -542,38 +542,77 @@ impl Geometry {
         self.designator(frame, &runway.id, from + 44.0, 1.0);
     }
 
-    /// Runway numbers and their side letter, as blocks on a 3-wide, 5-tall grid, read by an
-    /// aircraft landing in the `sign` direction. 18 m tall, as FAA designators are.
+    /// Runway numbers and their side letter, read by an aircraft landing in the `sign` direction,
+    /// the bottom of each `along` from the runway's start: FAA numerals, 60 ft long and 20 ft
+    /// wide in 5 ft strokes ([`glyph`]), 1.5 m apart; the side letter 24 m further down.
     fn designator(&mut self, frame: &Frame, text: &str, along: f64, sign: f64) {
         let (number, side): (String, String) = text.chars().partition(char::is_ascii_digit);
-        let cell_along = 18.0 / 5.0;
-        let cell_across = 1.5;
-        let glyph = 3.0 * cell_across;
         let gap = 1.5;
         let draw = |frame: &Frame, geometry: &mut Self, ch: char, start: f64, centre: f64| {
-            for (row, bits) in font(ch).iter().enumerate() {
-                for col in 0..3 {
-                    if bits & (0b100 >> col) == 0 {
-                        continue;
-                    }
-                    // Rows run from the top of the glyph, which faces the far end of the runway.
-                    let a0 = start + sign * (18.0 - (row as f64 + 1.0) * cell_along);
-                    let a1 = a0 + sign * cell_along;
-                    let c0 = sign * (centre - glyph / 2.0 + col as f64 * cell_across);
-                    let c1 = c0 + sign * cell_across;
-                    geometry.quad(frame, a0.min(a1), a0.max(a1), c0.min(c1), c0.max(c1));
-                }
+            for stroke in glyph(ch) {
+                // The glyph's y runs up it, towards the far end of the runway; its x to the right.
+                let points: Vec<(f64, f64)> = stroke
+                    .iter()
+                    .map(|&(x, y)| (start + sign * y * FOOT, sign * (centre - GLYPH_WIDTH / 2.0 + x * FOOT)))
+                    .collect();
+                geometry.stroke(frame, &points, GLYPH_STROKE);
             }
         };
         let digits: Vec<char> = number.chars().collect();
-        let width = digits.len() as f64 * glyph + (digits.len().saturating_sub(1)) as f64 * gap;
+        let width = digits.len() as f64 * GLYPH_WIDTH + (digits.len().saturating_sub(1)) as f64 * gap;
         for (i, ch) in digits.iter().enumerate() {
-            let centre = -width / 2.0 + glyph / 2.0 + i as f64 * (glyph + gap);
+            let centre = -width / 2.0 + GLYPH_WIDTH / 2.0 + i as f64 * (GLYPH_WIDTH + gap);
             draw(frame, self, *ch, along, centre);
         }
         // The side letter goes beyond the numbers, further down the runway.
         if let Some(letter) = side.chars().next() {
             draw(frame, self, letter, along + sign * 24.0, 0.0);
+        }
+    }
+
+    /// A painted triangle at three (along, across) points on `frame`'s runway, wound as the
+    /// painted rectangles are.
+    fn paint_triangle(&mut self, frame: &Frame, mut t: [(f64, f64); 3]) {
+        let turn = (t[1].0 - t[0].0) * (t[2].1 - t[0].1) - (t[1].1 - t[0].1) * (t[2].0 - t[0].0);
+        if turn.abs() < 1e-9 {
+            return;
+        }
+        // The rectangles' triangles turn the other way from (along, across) to (along, across).
+        if turn > 0.0 {
+            t.swap(1, 2);
+        }
+        let base = self.vertices.len() as u32;
+        for (along, across) in t {
+            self.runway_vertex(frame, along, across, PAINT_LIFT, Paint::White);
+        }
+        self.indices.extend([base, base + 1, base + 2]);
+    }
+
+    /// Paint `width` wide along the polyline through `points`, (along, across) on `frame`'s
+    /// runway: a quad along each segment and a round fill at each point, so corners close.
+    fn stroke(&mut self, frame: &Frame, points: &[(f64, f64)], width: f64) {
+        let half = width / 2.0;
+        for w in points.windows(2) {
+            let ((a0, c0), (a1, c1)) = (w[0], w[1]);
+            let (da, dc) = (a1 - a0, c1 - c0);
+            let length = (da * da + dc * dc).sqrt();
+            if length < 1e-9 {
+                continue;
+            }
+            let (na, nc) = (-dc / length * half, da / length * half);
+            let corners = [(a0 + na, c0 + nc), (a0 - na, c0 - nc), (a1 - na, c1 - nc), (a1 + na, c1 + nc)];
+            self.paint_triangle(frame, [corners[0], corners[1], corners[2]]);
+            self.paint_triangle(frame, [corners[0], corners[2], corners[3]]);
+        }
+        for &(a, c) in points {
+            const PIECES: u32 = 10;
+            let at = |k: u32| {
+                let angle = std::f64::consts::TAU * f64::from(k) / f64::from(PIECES);
+                (a + half * angle.cos(), c + half * angle.sin())
+            };
+            for k in 0..PIECES {
+                self.paint_triangle(frame, [(a, c), at(k), at(k + 1)]);
+            }
         }
     }
 
@@ -766,24 +805,91 @@ pub fn papi_colour(unit: DVec3, eye: DVec3, index: usize) -> [f32; 3] {
     [1.0, (0.1 + 0.85 * white).clamp(0.0, 1.0), (0.06 + 0.76 * white).clamp(0.0, 1.0)]
 }
 
-/// Block glyphs, three columns of bits per row, top row first.
-fn font(ch: char) -> [u8; 5] {
-    match ch {
-        '0' => [0b111, 0b101, 0b101, 0b101, 0b111],
-        '1' => [0b010, 0b110, 0b010, 0b010, 0b111],
-        '2' => [0b111, 0b001, 0b111, 0b100, 0b111],
-        '3' => [0b111, 0b001, 0b011, 0b001, 0b111],
-        '4' => [0b101, 0b101, 0b111, 0b001, 0b001],
-        '5' => [0b111, 0b100, 0b111, 0b001, 0b111],
-        '6' => [0b111, 0b100, 0b111, 0b101, 0b111],
-        '7' => [0b111, 0b001, 0b010, 0b010, 0b010],
-        '8' => [0b111, 0b101, 0b111, 0b101, 0b111],
-        '9' => [0b111, 0b101, 0b111, 0b001, 0b111],
-        'L' => [0b100, 0b100, 0b100, 0b100, 0b111],
-        'R' => [0b110, 0b101, 0b110, 0b101, 0b101],
-        'C' => [0b111, 0b100, 0b100, 0b100, 0b111],
-        _ => [0; 5],
+/// Feet, in metres: the FAA draws runway numerals in feet.
+const FOOT: f64 = 0.3048;
+/// A numeral's width and its strokes', metres: 20 ft and 5 ft (FAA AC 150/5340-1, its 60 by 20
+/// ft numerals).
+const GLYPH_WIDTH: f64 = 20.0 * FOOT;
+const GLYPH_STROKE: f64 = 5.0 * FOOT;
+/// The radius corners are rounded to, feet, along the strokes' centrelines.
+const GLYPH_CORNER_FT: f64 = 5.0;
+
+/// The strokes of a runway numeral or side letter: polylines along the strokes' centrelines, in
+/// feet in a 20 by 60 ft box, x to the right and y up it (towards the far end of the runway), the
+/// corners rounded. After the FAA's numerals: square-shouldered, with diagonals in the 2, 4 and 7
+/// and the R's leg. A first or last point equal to the other closes the stroke.
+fn glyph(ch: char) -> Vec<Vec<(f64, f64)>> {
+    let (l, r, m, b, t, mid) = (2.5, 17.5, 10.0, 2.5, 57.5, 30.0);
+    let strokes: Vec<Vec<(f64, f64)>> = match ch {
+        '0' => vec![vec![(l, b), (r, b), (r, t), (l, t), (l, b)]],
+        '1' => vec![vec![(m - 5.0, t - 5.0), (m, t), (m, b)]],
+        '2' => vec![vec![(l, t - 8.0), (l, t), (r, t), (r, 38.0), (l, 12.0), (l, b), (r, b)]],
+        '3' => vec![vec![(l, t), (r, t), (r, b), (l, b)], vec![(m - 3.0, mid), (r, mid)]],
+        '4' => vec![vec![(12.5, b), (12.5, t), (l, 20.0), (r, 20.0)]],
+        '5' => vec![vec![(r, t), (l, t), (l, mid + 2.0), (r, mid + 2.0), (r, b), (l, b)]],
+        '6' => vec![vec![(r, t), (l, t), (l, b), (r, b), (r, mid), (l, mid)]],
+        '7' => vec![vec![(l, t), (r, t), (m - 3.0, b)]],
+        '8' => vec![vec![(l, b), (r, b), (r, t), (l, t), (l, b)], vec![(l, mid), (r, mid)]],
+        '9' => vec![vec![(l, b), (r, b), (r, t), (l, t), (l, mid), (r, mid)]],
+        'L' => vec![vec![(l, t), (l, b), (r, b)]],
+        'R' => vec![vec![(l, b), (l, t), (r, t), (r, mid), (l, mid)], vec![(8.0, mid), (r, b)]],
+        'C' => vec![vec![(r, t), (l, t), (l, b), (r, b)]],
+        _ => Vec::new(),
+    };
+    strokes.into_iter().map(|s| rounded(&s, GLYPH_CORNER_FT)).collect()
+}
+
+/// `points` with each corner replaced by an arc of `radius` tangent to its two segments, or a
+/// smaller one where a segment is too short to hold it; a closed polyline's closing corner too.
+fn rounded(points: &[(f64, f64)], radius: f64) -> Vec<(f64, f64)> {
+    let closed = points.len() > 3 && points.first() == points.last();
+    let corners: Vec<(f64, f64)> = if closed { points[..points.len() - 1].to_vec() } else { points.to_vec() };
+    let n = corners.len();
+    let mut out = Vec::new();
+    for i in 0..n {
+        let p = corners[i];
+        let ends = !closed && (i == 0 || i == n - 1);
+        if ends {
+            out.push(p);
+            continue;
+        }
+        let (a, c) = (corners[(i + n - 1) % n], corners[(i + 1) % n]);
+        let (u, v) = ((a.0 - p.0, a.1 - p.1), (c.0 - p.0, c.1 - p.1));
+        let (lu, lv) = ((u.0 * u.0 + u.1 * u.1).sqrt(), (v.0 * v.0 + v.1 * v.1).sqrt());
+        let (u, v) = ((u.0 / lu, u.1 / lu), (v.0 / lv, v.1 / lv));
+        // The angle between the two segments at the corner, and how far from it the arc starts.
+        let angle = (u.0 * v.0 + u.1 * v.1).clamp(-1.0, 1.0).acos();
+        // Straight on, nothing to round; sharper than about 55 degrees (the 4's top, the 1's
+        // flag), an arc would pull far back along both strokes, so the corner stays sharp.
+        if !(0.95..=3.0).contains(&angle) {
+            out.push(p);
+            continue;
+        }
+        let reach = (radius / (angle / 2.0).tan()).min(0.45 * lu.min(lv));
+        let r = reach * (angle / 2.0).tan();
+        let (s, e) = ((p.0 + u.0 * reach, p.1 + u.1 * reach), (p.0 + v.0 * reach, p.1 + v.1 * reach));
+        // The arc's centre lies along the corner's bisector.
+        let bisector = ((u.0 + v.0) / 2.0, (u.1 + v.1) / 2.0);
+        let lb = (bisector.0 * bisector.0 + bisector.1 * bisector.1).sqrt();
+        let centre_distance = r / (angle / 2.0).sin();
+        let centre = (p.0 + bisector.0 / lb * centre_distance, p.1 + bisector.1 / lb * centre_distance);
+        let (a0, a1) = ((s.1 - centre.1).atan2(s.0 - centre.0), (e.1 - centre.1).atan2(e.0 - centre.0));
+        let mut sweep = a1 - a0;
+        if sweep > std::f64::consts::PI {
+            sweep -= std::f64::consts::TAU;
+        } else if sweep < -std::f64::consts::PI {
+            sweep += std::f64::consts::TAU;
+        }
+        const PIECES: u32 = 6;
+        for k in 0..=PIECES {
+            let angle = a0 + sweep * f64::from(k) / f64::from(PIECES);
+            out.push((centre.0 + r * angle.cos(), centre.1 + r * angle.sin()));
+        }
     }
+    if closed {
+        out.push(out[0]);
+    }
+    out
 }
 
 #[cfg(test)]
@@ -1118,6 +1224,34 @@ mod tests {
         let idle = Geometry::build(&both, None, &Flat);
         assert!(idle.lights.iter().all(|l| l.colour != RED && l.colour != AMBER));
         assert_eq!(idle.lights.iter().filter(|l| l.kind == LightKind::Threshold).count(), 2 * 16);
+    }
+
+    /// Every numeral and side letter has strokes, their centrelines inside the 20 by 60 ft box
+    /// with half a stroke to spare, so the painted numeral is 20 by 60 ft at most; and a corner's
+    /// rounding stays between its strokes' ends.
+    #[test]
+    fn numerals_fill_the_faa_box_and_no_more() {
+        for ch in "0123456789LRC".chars() {
+            let strokes = glyph(ch);
+            assert!(!strokes.is_empty(), "{ch}");
+            let points: Vec<(f64, f64)> = strokes.iter().flatten().copied().collect();
+            for &(x, y) in &points {
+                assert!(
+                    (2.5 - 1e-9..=17.5 + 1e-9).contains(&x) && (2.5 - 1e-9..=57.5 + 1e-9).contains(&y),
+                    "{ch}: {x}, {y}"
+                );
+            }
+            let (low, high) =
+                points.iter().fold((f64::MAX, f64::MIN), |(lo, hi), p| (lo.min(p.1), hi.max(p.1)));
+            assert!(low < 3.0 && high > 57.0, "{ch} doesn't span the box's height: {low}..{high}");
+        }
+        // A square corner of 5 ft radius starts and ends 5 ft from the corner, and its middle
+        // lies 5 ft from the arc's centre.
+        let corner = rounded(&[(0.0, 20.0), (0.0, 0.0), (20.0, 0.0)], 5.0);
+        assert_eq!(corner.first(), Some(&(0.0, 20.0)));
+        let arc = &corner[1..corner.len() - 1];
+        assert!((arc[0].1 - 5.0).abs() < 1e-9 && (arc[arc.len() - 1].0 - 5.0).abs() < 1e-9, "{arc:?}");
+        assert!(arc.iter().all(|p| ((p.0 - 5.0).hypot(p.1 - 5.0) - 5.0).abs() < 1e-9));
     }
 
     #[test]
