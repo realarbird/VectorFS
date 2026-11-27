@@ -451,3 +451,169 @@ fn tree_world(tree: TreeIn) -> vec3f {
     out.emissive = vec4f(0.0);
     return out;
 }
+
+// Roads (roads.rs), laid as decals by the renderer's decal stage. Each segment is a capsule
+// `half` wide about the line from `start` to `end` on the ground, drawn as the back of a box
+// ROAD_BOX_M (roads.rs's) above and below that line, from `half` before its start to `half` past
+// its end. At each pixel the road finds the surface the G-buffer holds there (group 2) and lies
+// on it if it is in the capsule, within the box, faces up and asks for no mirror (water and
+// glass do). It fades out over ROAD_FADE_M, past which the photograph's own roads carry it, and
+// where it spans under a few pixels. Estimates.
+const ROAD_FADE_M: vec2f = vec2f(1500.0, 2500.0);
+// Linear albedos by class rank (roads.rs): tracks, service drives and alleys (lighter, patched),
+// residential streets (weathered), then tertiary to motorway (darker, newer surfacing); dirt for
+// unpaved ways; the markings' yellow and white paint.
+const ROAD_ASPHALT = array<vec3f, 8>(
+    vec3f(0.12, 0.115, 0.11),
+    vec3f(0.12, 0.12, 0.115),
+    vec3f(0.10, 0.10, 0.095),
+    vec3f(0.085, 0.085, 0.083),
+    vec3f(0.08, 0.08, 0.078),
+    vec3f(0.075, 0.075, 0.073),
+    vec3f(0.07, 0.07, 0.068),
+    vec3f(0.07, 0.07, 0.068),
+);
+const ROAD_DIRT: vec3f = vec3f(0.17, 0.14, 0.10);
+const ROAD_YELLOW: vec3f = vec3f(0.45, 0.30, 0.04);
+const ROAD_WHITE: vec3f = vec3f(0.60, 0.60, 0.58);
+// Lines 0.12 m wide (4 to 6 inches); a double centre line's two 0.3 m apart; edge lines 0.4 m in
+// from the paved edge, or at a one-way roadway's travelled way; lanes 3.3 m; dashes 3 m in every
+// 12 (10 feet in 40).
+const ROAD_LINE_M: f32 = 0.12;
+const ROAD_LANE_M: f32 = 3.3;
+const ROAD_DASH: vec2f = vec2f(3.0, 12.0);
+
+@group(2) @binding(0) var decal_emissive: texture_2d<f32>;
+@group(2) @binding(1) var decal_normal: texture_2d<f32>;
+@group(2) @binding(2) var decal_depth: texture_depth_2d;
+
+struct RoadIn {
+    @location(0) start: vec3f,
+    @location(1) half: f32,
+    @location(2) end: vec3f,
+    @location(3) along: f32,
+    @location(4) kind: u32,
+}
+struct RoadOut {
+    @builtin(position) clip: vec4f,
+    @location(0) @interpolate(flat) start: vec3f,
+    @location(1) @interpolate(flat) half: f32,
+    @location(2) @interpolate(flat) end: vec3f,
+    @location(3) @interpolate(flat) along: f32,
+    @location(4) @interpolate(flat) kind: u32,
+}
+
+// A box corner, bit 0 its end, bit 1 its side, bit 2 above or below the line.
+@vertex fn vs_road(@builtin(vertex_index) corner: u32, road: RoadIn) -> RoadOut {
+    let up = draw.lamp.xyz;
+    let start = draw.origin.xyz + road.start;
+    let end = draw.origin.xyz + road.end;
+    let d = end - start;
+    let dir = normalize(d - up * dot(d, up));
+    let side = cross(up, dir);
+    let c = vec3f(f32(corner & 1u), f32((corner >> 1u) & 1u), f32((corner >> 2u) & 1u)) * 2.0 - 1.0;
+    let base = select(start - dir * road.half, end + dir * road.half, c.x > 0.0);
+    var out: RoadOut;
+    out.clip = view.view_proj * vec4f(base + side * (c.y * road.half) + up * (c.z * ROAD_BOX_M), 1.0);
+    out.start = start;
+    out.end = end;
+    out.half = road.half;
+    out.along = road.along;
+    out.kind = road.kind;
+    return out;
+}
+
+// The share of a pixel `pixel` wide about `at` that the band from `a` to `b` covers.
+fn band(at: f32, pixel: f32, a: f32, b: f32) -> f32 {
+    let p = max(pixel, 1e-4);
+    return max(min(at + 0.5 * p, b) - max(at - 0.5 * p, a), 0.0) / p;
+}
+
+// A line ROAD_LINE_M wide across the road at `centre`.
+fn road_line(v: f32, dv: f32, centre: f32) -> f32 {
+    return band(v, dv, centre - 0.5 * ROAD_LINE_M, centre + 0.5 * ROAD_LINE_M);
+}
+
+// Dashes along the road at `along`; where a dash spans under a couple of pixels, their mean.
+fn road_dashes(along: f32, du: f32) -> f32 {
+    let f = fract(along / ROAD_DASH.y) * ROAD_DASH.y;
+    var on = 0.0;
+    for (var k = -1; k <= 1; k++) {
+        let a = f32(k) * ROAD_DASH.y;
+        on += band(f, du, a, a + ROAD_DASH.x);
+    }
+    return mix(min(on, 1.0), ROAD_DASH.x / ROAD_DASH.y, smoothstep(0.25, 0.5, du / ROAD_DASH.x));
+}
+
+@fragment fn fs_road(in: RoadOut) -> @location(0) vec4f {
+    let coord = vec2i(in.clip.xy);
+    let depth = textureLoad(decal_depth, coord, 0);
+    let size = vec2f(textureDimensions(decal_depth));
+    let ndc = vec2f(in.clip.x / size.x * 2.0 - 1.0, 1.0 - in.clip.y / size.y * 2.0);
+    let w = view.inv_view_proj * vec4f(ndc, depth, 1.0);
+    let point = w.xyz / w.w;
+    let up = draw.lamp.xyz;
+    let d = in.end - in.start;
+    let level = d - up * dot(d, up);
+    let run = length(level);
+    let dir = level / run;
+    let side = cross(up, dir);
+    let rel = point - in.start;
+    let u = dot(rel, dir);
+    let v = dot(rel, side);
+    let rise = dot(rel, up) - clamp(u / run, 0.0, 1.0) * dot(d, up);
+    // How far the surface's place along and across the road moves from one pixel to the next,
+    // before any pixel is left out.
+    let du = fwidth(u);
+    let dv = fwidth(v);
+    if (depth <= 0.0) {
+        discard;
+    }
+    let reach = length(vec2f(u - clamp(u, 0.0, run), v));
+    if (reach > in.half || abs(rise) > ROAD_BOX_M) {
+        discard;
+    }
+    let normal = normalize(textureLoad(decal_normal, coord, 0).xyz);
+    if (dot(normal, up) < 0.7 || textureLoad(decal_emissive, coord, 0).a > 0.0) {
+        discard;
+    }
+    let rank = in.kind & 15u;
+    let markings = (in.kind >> 4u) & 15u;
+    let unpaved = ((in.kind >> 8u) & 1u) == 1u;
+    // Grain anchored to the ground: patches over a metre and a half and stones over 0.4 m, each
+    // fading where a pixel spans it.
+    let at = point - draw.origin.xyz;
+    let plane = vec2f(dot(draw.east.xyz, at) + draw.east.w, dot(draw.north.xyz, at) + draw.north.w);
+    let pixel = max(du, dv);
+    let grain = (value_noise(plane / 1.5) - 0.5) * (1.0 - smoothstep(0.4, 1.5, pixel))
+        + (value_noise(plane / 0.4) - 0.5) * (1.0 - smoothstep(0.1, 0.4, pixel));
+    var colour = select(ROAD_ASPHALT[rank], ROAD_DIRT, unpaved) * (1.0 + grain * select(0.3, 0.6, unpaved));
+    // Markings, measured across from the line (left of the way it runs positive) and along it.
+    let along = in.along + clamp(u, 0.0, run);
+    let edge = in.half - 0.4;
+    var yellow = 0.0;
+    var white = 0.0;
+    if (markings == 1u) {
+        yellow = road_line(v, dv, 0.0) * road_dashes(along, du);
+    } else if (markings == 2u) {
+        yellow = road_line(v, dv, -0.15) + road_line(v, dv, 0.15);
+        white = road_line(v, dv, -edge) + road_line(v, dv, edge);
+    } else if (markings == 3u) {
+        // One way: the travelled way's lanes centred on the line, the yellow edge on its left.
+        let lanes = max(floor((2.0 * in.half - 0.6) / ROAD_LANE_M), 1.0);
+        let way = 0.5 * lanes * ROAD_LANE_M;
+        let left = select(1.0, -1.0, ((in.kind >> 9u) & 1u) == 1u);
+        yellow = road_line(v, dv, left * way);
+        white = road_line(v, dv, -left * way);
+        for (var k = 1.0; k < lanes; k += 1.0) {
+            white += road_line(v, dv, -way + k * ROAD_LANE_M) * road_dashes(along, du);
+        }
+    }
+    colour = mix(colour, ROAD_YELLOW, min(yellow, 1.0));
+    colour = mix(colour, ROAD_WHITE, min(white, 1.0));
+    // Soft over a pixel at its edge, fading out with distance and where it spans few pixels.
+    let cover = clamp((in.half - reach) / max(dv, 0.02), 0.0, 1.0);
+    let far = 1.0 - smoothstep(ROAD_FADE_M.x, ROAD_FADE_M.y, length(point));
+    let seen = smoothstep(1.0, 3.0, 2.0 * in.half / max(dv, 1e-3));
+    return vec4f(colour, cover * far * seen);
+}

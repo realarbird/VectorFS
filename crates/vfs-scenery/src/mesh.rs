@@ -397,6 +397,9 @@ pub struct BuildingMesh {
     /// Trees in the tile's woods, conifers first, their feet relative to `centre`.
     pub trees: Vec<Tree>,
     pub tree_stats: TreeStats,
+    /// Road surfaces, laid as decals on the ground, minor roads first.
+    pub roads: Vec<RoadSegment>,
+    pub road_stats: RoadStats,
     pub stamp: SurfaceStamp,
     pub build_micros: u64,
 }
@@ -415,6 +418,7 @@ impl BuildingMesh {
             + self.indices.as_bytes().len()
             + self.lamps.len() * size_of::<StreetLamp>()
             + self.trees.len() * size_of::<Tree>()
+            + self.roads.len() * size_of::<RoadSegment>()
     }
     pub fn bytes(&self) -> usize {
         self.vertices.capacity() * size_of::<BuildingVertex>()
@@ -422,6 +426,7 @@ impl BuildingMesh {
             + self.parts.capacity() * size_of::<BuildingPart>()
             + self.lamps.capacity() * size_of::<StreetLamp>()
             + self.trees.capacity() * size_of::<Tree>()
+            + self.roads.capacity() * size_of::<RoadSegment>()
             + self.stamp.bytes()
             + self.generation.capacity()
             + self.content_hash.capacity()
@@ -967,6 +972,8 @@ pub fn build_buildings_with_exclusions(
         lamp_stats: LampStats::default(),
         trees: Vec::new(),
         tree_stats: TreeStats::default(),
+        roads: Vec::new(),
+        road_stats: RoadStats::default(),
         stamp: SurfaceStamp::new(surface, BTreeSet::new()),
         build_micros: 0,
     };
@@ -1314,7 +1321,9 @@ pub fn build_buildings_with_exclusions(
     mesh.indices = crate::indices::compact(&mut mesh.vertices);
     (mesh.lamps, mesh.lamp_stats) = place_lamps(tile, surface, centre, &mut targets);
     (mesh.trees, mesh.tree_stats) = place_trees(tile, surface, centre, exclusions, &mut targets);
-    if !mesh.vertices.is_empty() || !mesh.lamps.is_empty() || !mesh.trees.is_empty() {
+    (mesh.roads, mesh.road_stats) = place_roads(tile, surface, centre, exclusions, &mut targets);
+    if !mesh.vertices.is_empty() || !mesh.lamps.is_empty() || !mesh.trees.is_empty() || !mesh.roads.is_empty()
+    {
         let mut low = DVec3::splat(f64::INFINITY);
         let mut high = DVec3::splat(f64::NEG_INFINITY);
         let lamp_tops = mesh.lamps.iter().map(|l| {
@@ -1331,6 +1340,11 @@ pub fn build_buildings_with_exclusions(
                 let foot = DVec3::from_array(t.foot.map(f64::from));
                 [foot, foot + normal * f64::from(t.height)]
             }))
+            .chain(mesh.roads.iter().flat_map(|r| {
+                [r.start, r.end].map(|p| DVec3::from_array(p.map(f64::from))).into_iter().flat_map(|p| {
+                    [p - normal * crate::roads::ROAD_BOX_M, p + normal * crate::roads::ROAD_BOX_M]
+                })
+            }))
         {
             low = low.min(p);
             high = high.max(p);
@@ -1341,7 +1355,9 @@ pub fn build_buildings_with_exclusions(
             mesh.lamps.iter().map(|l| vfs_render::POOL_REACH * f64::from(l.height)).fold(0.0, f64::max);
         // And a tree's crown spreads round its trunk.
         let crowns = mesh.trees.iter().map(|t| f64::from(t.radius)).fold(0.0, f64::max);
-        mesh.bounds = (mesh.centre + centre, centre.distance(high) + pools.max(crowns));
+        // And a road's capsule its half width round its line.
+        let roads = mesh.roads.iter().map(|r| f64::from(r.half)).fold(0.0, f64::max);
+        mesh.bounds = (mesh.centre + centre, centre.distance(high) + pools.max(crowns).max(roads));
     }
     mesh.stamp = SurfaceStamp::new(surface, targets);
     mesh.build_micros = started.elapsed().as_micros().min(u128::from(u64::MAX)) as u64;

@@ -195,6 +195,52 @@ from two unit shapes (`tree_shapes`), into the G-buffer and the sun's cascades:
 - Trees draw out to 4 km from the eye. Over the last quarter they dissolve in a per-pixel dither,
   which the temporal pass smooths. Past that, the photograph's canopy carries the wood.
 
+## Roads
+
+`place_roads` (roads.rs) turns a tile's transportation lines into road segments, laid on the
+ground as decals by vfs-render's decal stage (`vs_road` and `fs_road` in scenery.wgsl).
+
+- Each line is clipped to the tile (each tile owns its part of a road) and cut into segments of
+  at most `ROAD_STEP_M` (25 m), whose ends stand on the ground (`TerrainSampler::sample`);
+  every elevation tile under them is a dependency, as for buildings. A segment whose ground
+  isn't loaded is left out and counted (`RoadStats::missing_surface`).
+- Each segment is an instance: its ends relative to the tile's centre, its paved half width,
+  how far along its road it starts (for dashes) and its look (`RoadSegment::kind`: rank,
+  markings, unpaved, one way against its line).
+- The shader draws each as a box `ROAD_BOX_M` (4 m) above and below its line, from half its
+  width before its start to half past its end, by its back faces. At each pixel it finds the
+  G-buffer's surface and lays the road there if it lies within the capsule of the half width
+  about the line and within the box, faces up (normal within about 45 degrees of the tile's up)
+  and asks for no mirror (the emissive alpha water and glass set). So roads follow whatever the
+  terrain draws, at any level of detail, and never cover a pond, a roof or a wall.
+- Classes, with paved width both ways and one way, and markings (US practice; estimates):
+
+| Class | Width (two-way / one-way) | Markings two-way / one-way |
+| --- | --- | --- |
+| motorway | 22 / 11 m | double yellow, white edges / lanes |
+| trunk | 14 / 9 m | double yellow, white edges / lanes |
+| primary | 13 / 8 m | double yellow, white edges / lanes |
+| secondary | 11 / 7 m | double yellow, white edges / lanes |
+| tertiary | 9 / 6 m | dashed yellow / lanes |
+| minor | 7.5 / 5.5 m | none |
+| busway, raceway | 7 / 4 m, 10 m | none |
+| service | driveway 3.5, parking aisle 6, alley 4.5, else 5 m | none |
+| track | 3 m, unpaved unless mapped paved | none |
+
+- One-way roadways (`oneway` 1 along the line, -1 against it) take 3.3 m lanes centred on the
+  line, as many as fit in the width less 0.6 m, white dashed lines between them, a yellow edge
+  on the left and a white one on the right. Lines are 0.12 m wide, a double centre line's two
+  0.3 m apart, edge lines 0.4 m in from a two-way road's paved edge; dashes are 3 m in every 12.
+- Unpaved ways (`surface` unpaved, or a track not mapped paved) are dirt, unmarked.
+- Bridges and tunnels are left to the photograph (`RoadStats::brunnels`); paths, railways,
+  ferries and piers aren't roads. Segments inside an airport kit's exclusion masks are left out
+  (`RoadStats::excluded`).
+- Minor roads come first in the buffer, so a main road's markings run on through a junction.
+- Segments per tile are capped at 60 000; past that the tile's remaining roads keep the
+  photograph (`RoadStats::limited`).
+- Roads are drawn from tiles within 2.5 km of the eye and fade out from 1.5 km, and where a road
+  spans under a few pixels.
+
 ## Bounds
 
 | Resource | Ceiling / behavior |

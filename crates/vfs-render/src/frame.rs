@@ -77,6 +77,57 @@ pub fn lamp_light_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     })
 }
 
+/// The G-buffer as a decal reads it: emissive, normal and depth.
+pub fn decal_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+    let texture = |binding, sample_type| wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Texture {
+            sample_type,
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        },
+        count: None,
+    };
+    let float = wgpu::TextureSampleType::Float { filterable: true };
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("decals"),
+        entries: &[texture(0, float), texture(1, float), texture(2, wgpu::TextureSampleType::Depth)],
+    })
+}
+
+/// The colour target of a decal: its albedo over the G-buffer's by its alpha, the occlusion kept.
+pub fn decal_target() -> wgpu::ColorTargetState {
+    wgpu::ColorTargetState {
+        format: GBUFFER_ALBEDO,
+        blend: Some(wgpu::BlendState {
+            color: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::SrcAlpha,
+                dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+                operation: wgpu::BlendOperation::Add,
+            },
+            alpha: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::Zero,
+                dst_factor: wgpu::BlendFactor::One,
+                operation: wgpu::BlendOperation::Add,
+            },
+        }),
+        write_mask: wgpu::ColorWrites::COLOR,
+    }
+}
+
+/// The depth state of a decal: drawn by its volume's back faces (cull the front ones) wherever
+/// they lie at or behind the surface, writing nothing.
+pub fn decal_depth_state() -> wgpu::DepthStencilState {
+    wgpu::DepthStencilState {
+        format: DEPTH_FORMAT,
+        depth_write_enabled: Some(false),
+        depth_compare: Some(wgpu::CompareFunction::LessEqual),
+        stencil: wgpu::StencilState::default(),
+        bias: wgpu::DepthBiasState::default(),
+    }
+}
+
 /// The colour target of the lamp light: its light added to the lit frame.
 pub fn lamp_light_target() -> wgpu::ColorTargetState {
     wgpu::ColorTargetState {
@@ -228,6 +279,14 @@ pub trait GeometryPass {
     /// [`forward_layout`]); use [`transparent_target`] and [`transparent_depth_state`]. Output is
     /// premultiplied: radiance the surface adds, and how much of what's behind it it hides.
     fn draw_transparent(&self, _pass: &mut wgpu::RenderPass<'_>) {}
+    /// Lays decals on the surfaces the G-buffer holds, once every pass has drawn into it and
+    /// before anything reads it: blended over its albedo (colour only: its alpha, the baked
+    /// occlusion, stays), with its depth attached read-only. Group 0 holds the view and group 2
+    /// the G-buffer's emissive, normal and depth ([`decal_layout`]), from which a decal finds the
+    /// surface at each pixel. Use [`decal_target`] and [`decal_depth_state`], which draws a
+    /// decal's volume by its back faces wherever they lie at or behind the surface. Passes
+    /// without decals leave the default.
+    fn draw_decals(&self, _pass: &mut wgpu::RenderPass<'_>) {}
     /// Lights the frame's surfaces with the pass's lamps, after the resolve and before the
     /// clouds: additive into the lit frame, with no depth attachment. Group 0 holds the view and
     /// group 2 the G-buffer's albedo, normal and depth ([`lamp_light_layout`]), which the light

@@ -65,6 +65,7 @@ fn every_pass_is_timed_under_its_name() {
             "sky irradiance",
             "terrain shadow",
             "gbuffer",
+            "decals",
             "occlusion",
             "cloud shadow",
             "lighting",

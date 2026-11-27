@@ -161,12 +161,15 @@ pub struct Aeroway {
 }
 /// A road, path, railway or ferry line: OpenMapTiles' `class` (motorway, trunk, primary,
 /// secondary, tertiary, minor, service, track, path, rail and others), `brunnel` (bridge, tunnel
-/// or ford) and, for a service road, `service` (driveway, parking_aisle, alley and others).
+/// or ford), for a service road, `service` (driveway, parking_aisle, alley and others), `oneway`
+/// (1 one way along the line, -1 against it, 0 both ways) and `surface` (paved or unpaved).
 #[derive(Debug, Default)]
 pub struct Transportation {
     pub class: Option<String>,
     pub brunnel: Option<String>,
     pub service: Option<String>,
+    pub oneway: i8,
+    pub surface: Option<String>,
 }
 #[derive(Debug)]
 pub struct VectorTile {

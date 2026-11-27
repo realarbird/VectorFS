@@ -91,6 +91,12 @@ fn real_kbos_counts_hash_geometry_and_retained_attributes() {
         t.transportation.iter().filter(|f| f.attributes.service.as_deref() == Some("driveway")).count(),
         1
     );
+    // Five one way along their lines, four paved and three unpaved.
+    let oneway: Vec<i8> = t.transportation.iter().map(|f| f.attributes.oneway).filter(|o| *o != 0).collect();
+    assert_eq!(oneway, [1; 5]);
+    let surface =
+        |s: &str| t.transportation.iter().filter(|f| f.attributes.surface.as_deref() == Some(s)).count();
+    assert_eq!((surface("paved"), surface("unpaved")), (4, 3));
     eprintln!(
         "KBOS decode: {} PBF bytes, {} accounted decoded bytes, {:?}",
         FIXTURE.len(),

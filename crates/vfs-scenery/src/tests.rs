@@ -1852,6 +1852,212 @@ fn streetlamps_wait_for_the_ground_under_them() {
     }
 }
 
+/// Roads lie on the ground as segments of their paved width and markings by class: a two-way
+/// primary road across the tile, cut at its edges into pieces of at most `ROAD_STEP_M` that join
+/// end to end along it, on the ground, their dashes measured from where the road starts off the
+/// tile; a one-way tertiary road against its line's way, lanes marked; a track and an unpaved
+/// street as dirt. Bridges, tunnels, paths and railways get none, and nor do the pieces of a road
+/// inside an airport's exclusion mask. Minor roads come first.
+#[test]
+fn roads_lie_on_the_ground_by_class() {
+    use crate::roads::{MARKINGS_DOUBLE, MARKINGS_LANES, MARKINGS_NONE};
+    let s = surface(100.0);
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    road(&mut t, "primary", &[(-500, 2048), (4600, 2048)], None);
+    line(
+        &mut t,
+        Transportation { class: Some("tertiary".into()), oneway: -1, ..Default::default() },
+        &[(1000, 1000), (1000, 1600)],
+    );
+    road(&mut t, "track", &[(2000, 1000), (2400, 1000)], None);
+    line(
+        &mut t,
+        Transportation { class: Some("minor".into()), surface: Some("unpaved".into()), ..Default::default() },
+        &[(3000, 1000), (3400, 1000)],
+    );
+    road(&mut t, "primary", &[(1000, 3000), (2000, 3000)], Some("bridge"));
+    road(&mut t, "secondary", &[(1000, 3200), (2000, 3200)], Some("tunnel"));
+    road(&mut t, "path", &[(1000, 3400), (2000, 3400)], None);
+    road(&mut t, "rail", &[(1000, 3600), (2000, 3600)], None);
+    let m = build_buildings(&t, &s).unwrap();
+    assert_eq!((m.road_stats.brunnels, m.road_stats.excluded, m.road_stats.missing_surface), (2, 0, 0));
+    assert!(m.roads.windows(2).all(|w| w[0].rank() <= w[1].rank()), "minor roads first");
+    let world = |p: [f32; 3]| m.centre + DVec3::from_array(p.map(f64::from));
+    let primary: Vec<&RoadSegment> = m.roads.iter().filter(|r| r.rank() == 5).collect();
+    let unit_m = primary.iter().map(|r| world(r.start).distance(world(r.end))).sum::<f64>() / 4096.0;
+    assert!((0.40..0.48).contains(&unit_m), "{unit_m} m a unit");
+    assert_eq!(primary.len(), (4096.0 * unit_m / crate::ROAD_STEP_M).ceil() as usize);
+    assert!(primary.iter().all(|r| r.half == 6.5 && r.markings() == MARKINGS_DOUBLE && !r.unpaved()));
+    assert!((xy(&m, world(primary[0].start)) - DVec2::new(0.0, 2048.0)).length() < 0.05);
+    assert!((xy(&m, world(primary.last().unwrap().end)) - DVec2::new(4096.0, 2048.0)).length() < 0.05);
+    assert!((f64::from(primary[0].along) - 500.0 * unit_m).abs() < 0.5, "{}", primary[0].along);
+    for w in primary.windows(2) {
+        assert_eq!(w[0].end, w[1].start);
+        let step = world(w[0].start).distance(world(w[0].end));
+        assert!(step <= crate::ROAD_STEP_M + 1e-6);
+        assert!((f64::from(w[1].along - w[0].along) - step).abs() < 0.05);
+    }
+    for r in &primary {
+        for p in [r.start, r.end] {
+            let ll = from_ecef(world(p).to_array());
+            assert!((ll.altitude - s.geoid(ll.lat, ll.lon) - 100.0).abs() < 0.01);
+        }
+    }
+    let tertiary: Vec<&RoadSegment> = m.roads.iter().filter(|r| r.rank() == 3).collect();
+    assert!(!tertiary.is_empty());
+    assert!(tertiary.iter().all(|r| r.half == 3.0 && r.markings() == MARKINGS_LANES && r.reversed()));
+    for rank in [0, 2] {
+        let dirt: Vec<&RoadSegment> = m.roads.iter().filter(|r| r.rank() == rank).collect();
+        assert!(!dirt.is_empty());
+        assert!(dirt.iter().all(|r| r.unpaved() && r.markings() == MARKINGS_NONE), "rank {rank}");
+    }
+    assert_eq!(m.road_stats.segments, m.roads.len());
+    // The tunnel's secondary road, the path and the railway lie nowhere.
+    assert_eq!(m.roads.iter().filter(|r| r.rank() == 4).count(), 0);
+    assert_eq!(
+        m.roads.len(),
+        primary.len() + tertiary.len() + m.roads.iter().filter(|r| r.unpaved()).count()
+    );
+    // A mask over part of the primary road leaves the pieces inside it out, and only those.
+    let p = |x: f64, y: f64| geo(key(), DVec2::new(x, y), 4096);
+    let mask = ExclusionPolygon::new(vec![
+        p(1500.0, 1900.0),
+        p(2500.0, 1900.0),
+        p(2500.0, 2200.0),
+        p(1500.0, 2200.0),
+    ])
+    .unwrap();
+    let masked = build_buildings_with_exclusions(&t, &s, std::slice::from_ref(&mask)).unwrap();
+    let kept = masked.roads.iter().filter(|r| r.rank() == 5).count();
+    assert!(masked.road_stats.excluded > 10 && kept + masked.road_stats.excluded == primary.len());
+    for r in masked.roads.iter() {
+        let middle = (world(r.start) + world(r.end)) / 2.0;
+        let ll = from_ecef(middle.to_array());
+        assert!(!mask.contains(ll.lat, ll.lon));
+    }
+}
+
+/// A road lies on the ground the terrain draws as a decal: a two-way secondary road over the
+/// reference ground, from 20 m up and 35 m off, changes the ground under it to asphalt with yellow
+/// centre lines, while a pond it crosses (water asks for a mirror) and the ground beside it stay
+/// as they were without it.
+#[test]
+fn roads_lie_on_the_ground_as_asphalt_with_markings_but_not_on_water() {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (320, 240);
+    let Some(mut capture) = Capture::for_test(SIZE.0, SIZE.1) else {
+        return;
+    };
+    capture.add_reference_ground();
+    let (lat, lon) = geo(key(), DVec2::new(2150.0, 2048.0), 4096);
+    let s = surface(-surface(0.0).geoid(lat, lon) as f32);
+    // The pond, and the road across it or none: different generations, so each replaces the
+    // other at once.
+    let scene = |generation: &str, road_too: bool| {
+        let mut t = decode_tile(key(), generation, &[]).unwrap();
+        t.water.push(VectorFeature {
+            id: None,
+            ordinal: 0,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon {
+                exterior: ring(&[(2150, 1990), (2350, 1990), (2350, 2110), (2150, 2110)]),
+                holes: Vec::new(),
+            }]),
+            attributes: Water { class: Some("lake".into()), intermittent: None, brunnel: None },
+        });
+        if road_too {
+            road(&mut t, "secondary", &[(1500, 2048), (2600, 2048)], None);
+        }
+        Arc::new(t)
+    };
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    let [n, e, d] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -d;
+    let target = DVec3::from(to_ecef(lat, lon, 0.0));
+    let eye = target - n * 35.0 + up * 20.0;
+    let forward = (target - eye).normalize();
+    let inputs = FrameInputs {
+        eye_ecef: eye,
+        forward: forward.as_vec3(),
+        up: up.as_vec3(),
+        fov_y: 50_f32.to_radians(),
+        sun: (up + e * 0.5).normalize().as_vec3(),
+        exposure: Exposure::Manual(8.0),
+        dt: 1.0 / 60.0,
+    };
+    let show = |capture: &mut Capture, tile: Arc<VectorTile>| {
+        link.want([tile]).unwrap();
+        let start = Instant::now();
+        loop {
+            let pixels = capture.frame(&inputs).unwrap();
+            if link.status().gpu_tiles == 1 {
+                capture.frame(&inputs).unwrap();
+                return capture.frame(&inputs).unwrap();
+            }
+            assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+            drop(pixels);
+        }
+    };
+    let with = show(&mut capture, scene("road", true));
+    let without = show(&mut capture, scene("pond", false));
+    if let Some(out) = std::env::var_os("VFS_ASSETS_OUT") {
+        let dir = std::path::Path::new(&out).join("scenery-captures");
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, pixels) in [("road.png", &with), ("road-none.png", &without)] {
+            let file = std::fs::File::create(dir.join(name)).unwrap();
+            let mut enc = png::Encoder::new(file, SIZE.0, SIZE.1);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            enc.write_header().unwrap().write_image_data(pixels).unwrap();
+        }
+    }
+    // Where a ground point at tile units `x`, `y` falls in the frame.
+    let right = forward.cross(up).normalize();
+    let above = right.cross(forward);
+    let focal = f64::from(SIZE.1) / 2.0 / (25_f64.to_radians()).tan();
+    let pixel = |x: f64, y: f64| {
+        let (lat, lon) = geo(key(), DVec2::new(x, y), 4096);
+        let rel = DVec3::from(to_ecef(lat, lon, 0.0)) - eye;
+        let z = rel.dot(forward);
+        let (px, py) = (
+            f64::from(SIZE.0) / 2.0 + rel.dot(right) / z * focal,
+            f64::from(SIZE.1) / 2.0 - rel.dot(above) / z * focal,
+        );
+        assert!((2.0..f64::from(SIZE.0) - 3.0).contains(&px) && (2.0..f64::from(SIZE.1) - 3.0).contains(&py));
+        (px.round() as u32, py.round() as u32)
+    };
+    let rgb = |pixels: &[u8], (x, y): (u32, u32)| {
+        let i = ((y * SIZE.0 + x) * 4) as usize;
+        [0, 1, 2].map(|c| f64::from(pixels[i + c]))
+    };
+    let luma = |c: [f64; 3]| c.iter().sum::<f64>() / 3.0;
+    // Around a point, the largest change between the frames.
+    let change = |x: f64, y: f64| {
+        let (px, py) = pixel(x, y);
+        (py - 2..=py + 2)
+            .flat_map(|y| (px - 2..=px + 2).map(move |x| (x, y)))
+            .map(|p| (luma(rgb(&with, p)) - luma(rgb(&without, p))).abs())
+            .fold(0.0, f64::max)
+    };
+    // On the road beside the pond, the ground has changed; on the pond, on the road's line, and
+    // on the ground 14 m off the road, it hasn't.
+    let (asphalt, pond, beside) = (change(2135.0, 2056.0), change(2170.0, 2048.0), change(2140.0, 2080.0));
+    eprintln!("road: asphalt changed {asphalt:.1} levels, pond {pond:.1}, beside {beside:.1}");
+    assert!(asphalt > 5.0 && pond <= 1.0 && beside <= 1.0);
+    // Yellow centre lines: pixels 20 levels yellower (red over blue) with the road than without.
+    let yellow = |pixels: &[u8], p| {
+        let [r, _, b] = rgb(pixels, p);
+        r - b
+    };
+    let lines = (0..SIZE.1)
+        .flat_map(|y| (0..SIZE.0).map(move |x| (x, y)))
+        .filter(|p| yellow(&with, *p) > yellow(&without, *p) + 20.0)
+        .count();
+    eprintln!("road: {lines} yellow pixels");
+    assert!(lines > 50, "{lines} yellow pixels");
+}
+
 #[test]
 fn streetlamps_light_their_street_at_night_and_are_off_by_day() {
     use vfs_render::{Capture, Exposure, FrameInputs};
@@ -1874,7 +2080,10 @@ fn streetlamps_light_their_street_at_night_and_are_off_by_day() {
         Arc::new(t)
     };
     let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
-    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    // The street's lamps alone: its asphalt would change the frame by day.
+    capture.add_pass_with(|gpu, layout| {
+        Box::new(Buildings::new(gpu, layout, Arc::clone(&link)).test_without_roads())
+    });
     let [n, e, d] = ned_basis(lat, lon).map(DVec3::from);
     let up = -d;
     let target = DVec3::from(to_ecef(lat, lon, 0.0));

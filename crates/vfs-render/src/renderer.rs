@@ -92,6 +92,9 @@ pub struct Renderer {
     /// The G-buffer as the passes' lamp light reads it (`lamp_light_layout`).
     lamp_light_layout: wgpu::BindGroupLayout,
     lamp_light_group: wgpu::BindGroup,
+    /// The G-buffer as the passes' decals read it (`decal_layout`).
+    decal_layout: wgpu::BindGroupLayout,
+    decal_group: wgpu::BindGroup,
     post: Post,
     tonemap_uniform: wgpu::Buffer,
     tonemap_sampler: wgpu::Sampler,
@@ -287,6 +290,8 @@ impl Renderer {
         );
         let lamp_light_layout = crate::frame::lamp_light_layout(device);
         let lamp_light_group = lamp_light_group(gpu, &lamp_light_layout, &targets);
+        let decal_layout = crate::frame::decal_layout(device);
+        let decal_group = decal_group(gpu, &decal_layout, &targets);
         let lighting_pipeline = fullscreen_hot(
             gpu,
             "lighting",
@@ -362,6 +367,8 @@ impl Renderer {
             lighting_targets,
             lamp_light_layout,
             lamp_light_group,
+            decal_layout,
+            decal_group,
             post,
             tonemap_uniform,
             tonemap_sampler,
@@ -653,6 +660,7 @@ impl Renderer {
             &self.cloud_shadow,
         );
         self.lamp_light_group = lamp_light_group(gpu, &self.lamp_light_layout, &self.targets);
+        self.decal_group = decal_group(gpu, &self.decal_layout, &self.targets);
         let post_input = self.upscaled_view.as_ref().unwrap_or(&self.targets.hdr);
         self.post.resize(gpu, post_input, width, height);
         self.temporal.resize(gpu, &self.targets, self.output, &self.view_buffer, &self.post.exposure);
@@ -886,6 +894,30 @@ impl Renderer {
                 geometry.draw(&mut pass);
             }
         }
+        // The passes' decals over the surfaces the G-buffer now holds, before anything reads it.
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("decals"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &self.targets.albedo,
+                    resolve_target: None,
+                    depth_slice: None,
+                    ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store },
+                })],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &self.targets.depth,
+                    depth_ops: None,
+                    stencil_ops: None,
+                }),
+                timestamp_writes: timer.render("decals"),
+                ..Default::default()
+            });
+            pass.set_bind_group(0, &self.view_group, &[]);
+            pass.set_bind_group(2, &self.decal_group, &[]);
+            for geometry in &self.passes {
+                geometry.draw_decals(&mut pass);
+            }
+        }
         // The pattern turns every frame only when the temporal pass is there to average it.
         let frame = if self.temporal.enabled { self.frame } else { 0 };
         let camera = OcclusionView { forward: inputs.forward, up: inputs.up, fov_y: inputs.fov_y, frame };
@@ -1113,6 +1145,24 @@ pub(crate) fn fullscreen_pipeline(
 }
 
 /// The G-buffer's albedo, normal and depth for the lamp light.
+fn decal_group(gpu: &Gpu, layout: &wgpu::BindGroupLayout, targets: &Targets) -> wgpu::BindGroup {
+    gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("decals"),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&targets.emissive),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::TextureView(&targets.normal),
+            },
+            wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&targets.depth) },
+        ],
+    })
+}
+
 fn lamp_light_group(gpu: &Gpu, layout: &wgpu::BindGroupLayout, targets: &Targets) -> wgpu::BindGroup {
     gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("lamp light"),

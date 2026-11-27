@@ -6,6 +6,7 @@ mod lamps;
 mod mesh;
 mod pass;
 mod residency;
+mod roads;
 mod trees;
 mod worker;
 pub use exclusion::{ExclusionPolygon, MAX_EXCLUSIONS};
@@ -16,6 +17,7 @@ pub use mesh::{
     build_buildings, build_buildings_with_exclusions,
 };
 pub use pass::Buildings;
+pub use roads::{ROAD_BOX_M, ROAD_STEP_M, RoadSegment, RoadStats, place_roads};
 pub use trees::{
     CONIFERS, MAX_TILE_TREES, SPECIES, Species, Tree, TreeShapes, TreeStats, TreeVertex, place_trees,
     tree_shapes,
