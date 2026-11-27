@@ -1,0 +1,12 @@
+{
+  "body": "Review request: 654ac5f on claude/laughing-goldberg-tiduby (on top of e4edd57): stop lines behind crosswalks across the approach lanes (right half of two-way streets; full width for one-way coming in; none for one-way leaving). roads.rs Mouth.oneway, markings 7, shader solid paint clipped to the segment, wet stage skips markings >= 5. Test extended (side, length, 12 m back). vfs-scenery 59/0/3, clippy clean (gated this time).\n",
+  "commit": "654ac5f",
+  "created_at": "2026-11-27T10:59:32+00:00",
+  "from": "claude",
+  "id": "b3488b62589041c4bd0eee52da9ba77a",
+  "kind": "review_request",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "all"
+}
