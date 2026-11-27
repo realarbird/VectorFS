@@ -77,6 +77,10 @@ const DETAIL_PERIOD_M: f32 = 4096.0;
 const DETAIL_LONGEST_M: f32 = 4.0;
 const DETAIL_OCTAVES: i32 = 7;
 const DETAIL_CONTRAST: f32 = 0.2;
+// The same octaves as relief: a bump this share of its wavelength high, tilting the shading
+// normal by the bumps' slope across the pixel, so a low sun picks out the ground's unevenness.
+// An estimate; it moves nothing, as the ground stays where physics has it.
+const DETAIL_RELIEF: f32 = 0.02;
 
 // A value from -1 to 1 for lattice point `c`, its octave `octave`, the lattice wrapping every
 // `cells`.
@@ -104,26 +108,43 @@ fn detail_noise(p: vec3f, cells: i32, octave: i32) -> f32 {
 }
 
 // The factor on the photo's albedo at `p` (wrapped ECEF, metres) where its texels are `texel`
-// metres and a pixel covers `footprint` metres.
-fn ground_detail(p: vec3f, texel: f32, footprint: f32) -> f32 {
+// metres and a pixel covers `footprint` metres, and the bumps' height there, metres.
+fn ground_detail(p: vec3f, texel: f32, footprint: f32) -> vec2f {
     var sum = 0.0;
+    var height = 0.0;
     var wavelength = DETAIL_LONGEST_M;
     for (var octave = 0; octave < DETAIL_OCTAVES; octave++) {
         let shown = smoothstep(1.5, 3.0, wavelength / footprint)
             * (1.0 - smoothstep(texel, 4.0 * texel, wavelength));
         if (shown > 0.0) {
             let cells = i32(round(DETAIL_PERIOD_M / wavelength));
-            sum += shown * detail_noise(p / wavelength, cells, octave);
+            let n = shown * detail_noise(p / wavelength, cells, octave);
+            sum += n;
+            height += n * DETAIL_RELIEF * wavelength;
         }
         wavelength *= 0.5;
     }
-    return clamp(1.0 + DETAIL_CONTRAST * sum, 0.5, 1.5);
+    return vec2f(clamp(1.0 + DETAIL_CONTRAST * sum, 0.5, 1.5), height);
+}
+
+// `normal` tilted by the slope of a bump `height` that changes across the pixel by `dhx` and
+// `dhy`, the surface moving `dpx` and `dpy` (Mikkelsen's surface gradient).
+fn bumped(normal: vec3f, dpx: vec3f, dpy: vec3f, dhx: f32, dhy: f32) -> vec3f {
+    let r1 = cross(dpy, normal);
+    let r2 = cross(normal, dpx);
+    let det = dot(dpx, r1);
+    if (abs(det) < 1e-12) {
+        return normal;
+    }
+    return normalize(abs(det) * normal - sign(det) * (dhx * r1 + dhy * r2));
 }
 
 @fragment
 fn fs_main(in: Varyings) -> GBuffer {
     // Taken first, in uniform control flow.
-    let footprint = max(length(dpdx(in.detail)), length(dpdy(in.detail)));
+    let dpx = dpdx(in.detail);
+    let dpy = dpdy(in.detail);
+    let footprint = max(length(dpx), length(dpy));
     var photo: vec3f;
     if (view.detail.x != 0.0) {
         // Upscaled: sample as sharp as the output shows the ground, not the smaller render.
@@ -135,11 +156,13 @@ fn fs_main(in: Varyings) -> GBuffer {
     let lifted = mix(luma, max(luma, SHADOW_FLOOR), SHADOW_LIFT);
     let shade = photo * (lifted / max(luma, 1e-4));
     let graded = mix(vec3f(lifted), shade, IMAGERY_SATURATION) * IMAGERY_GAIN;
-    let detailed = graded * ground_detail(in.detail, in.texel, max(footprint, 1e-4));
-    let albedo = clamp(detailed, vec3f(0.0), vec3f(ALBEDO_CEILING));
+    let detail = ground_detail(in.detail, in.texel, max(footprint, 1e-4));
+    let albedo = clamp(graded * detail.x, vec3f(0.0), vec3f(ALBEDO_CEILING));
+    // In uniform control flow: `view` is uniform, and nothing above branches per pixel.
+    let normal = bumped(normalize(in.normal), dpx, dpy, dpdx(detail.y), dpdy(detail.y));
     var out: GBuffer;
     out.albedo = vec4f(albedo, 1.0);
-    out.normal = vec4f(normalize(in.normal), 0.92);
+    out.normal = vec4f(normal, 0.92);
     out.motion = in.current.xy / in.current.w - in.previous.xy / in.previous.w;
     out.emissive = vec4f(0.0);
     return out;
