@@ -239,10 +239,10 @@ pub fn place_roads(
     let last = EXTENT as i32 - 1;
     let rounded =
         |p: DVec2| Point { x: (p.x.round() as i32).clamp(0, last), y: (p.y.round() as i32).clamp(0, last) };
-    // For the crosswalks: each main road's pieces with half their width, tile units, and each
-    // street's ends, with the way into the street and its half width, tile units.
-    let mut mains: Vec<(usize, DVec2, DVec2, f64)> = Vec::new();
-    let mut mouths: Vec<(usize, DVec2, DVec2, f64)> = Vec::new();
+    // For the crosswalks: each main road's pieces, bucketed, and each street's ends, with its
+    // line from there in, its class and half width, tile units.
+    let mut mains = Mains::new(EXTENT);
+    let mut mouths: Vec<Mouth> = Vec::new();
     'roads: for (index, feature) in tile.transportation.iter().enumerate() {
         let a = &feature.attributes;
         let Some(name) = a.class.as_deref() else { continue };
@@ -278,18 +278,20 @@ pub fn place_roads(
         for line in lines {
             let points: Vec<DVec2> =
                 line.iter().map(|p| DVec2::new(p.x.into(), p.y.into()) * scale).collect();
-            if !unpaved && class.material == MATERIAL_ASPHALT && (3..=8).contains(&class.rank) {
+            if !unpaved
+                && class.material == MATERIAL_ASPHALT
+                && (3..=8).contains(&class.rank)
+                && points.len() > 1
+            {
                 if class.rank >= 4 {
-                    mains.extend(points.windows(2).map(|w| (index, w[0], w[1], half_units)));
+                    for w in points.windows(2) {
+                        mains.add(index, class.rank, w[0], w[1], half_units);
+                    }
                 }
-                if let (Some(&a), Some(&b)) = (points.first(), points.get(1)) {
-                    mouths.push((index, a, b, half_units));
-                }
-                if let (Some(&a), Some(&b)) =
-                    (points.last(), points.len().checked_sub(2).and_then(|i| points.get(i)))
-                {
-                    mouths.push((index, a, b, half_units));
-                }
+                let mut inward = points.clone();
+                mouths.push(Mouth { index, rank: class.rank, half: half_units, line: points.clone() });
+                inward.reverse();
+                mouths.push(Mouth { index, rank: class.rank, half: half_units, line: inward });
             }
             let mut along = 0.0;
             for w in points.windows(2) {
@@ -345,31 +347,27 @@ pub fn place_roads(
     // Crosswalks across the streets' mouths on main roads in built-up places.
     let buildings = crate::lamps::Buildings::new(tile, EXTENT, 64.0);
     let reach = crate::lamps::BUILT_UP_REACH_M / unit_m;
-    for &(index, end, next, half) in &mouths {
+    for mouth in &mouths {
+        let end = mouth.line[0];
         if stats.limited || !(0.0..EXTENT).contains(&end.x) || !(0.0..EXTENT).contains(&end.y) {
             continue;
         }
-        // The main road it ends on, other than itself: within its half width and 2 m.
-        let Some(main_half) = mains
-            .iter()
-            .filter(|(i, a, b, h)| *i != index && segment_distance(end, *a, *b) <= h + 2.0 / unit_m)
-            .map(|m| m.3)
-            .reduce(f64::max)
-        else {
+        // The main road it ends on, of a higher class (a road of the same class ending on
+        // another is more often one way of it continuing into the next): within its half width
+        // and 2 m of its line.
+        let Some(main_half) = mains.ending_on(end, 2.0 / unit_m, mouth.index, mouth.rank) else {
             continue;
         };
-        let into = next - end;
         let back = main_half + (CROSSWALK_SETBACK_M + CROSSWALK_M / 2.0) / unit_m;
-        if into.length() <= back + CROSSWALK_M / 2.0 / unit_m {
+        // Back along the street's own line, however it bends.
+        let Some((middle, into)) = point_along(&mouth.line, back) else {
             continue;
-        }
+        };
         if buildings.around(end, reach, EXTENT) < crate::lamps::BUILT_UP_BUILDINGS {
             stats.rural_junctions += 1;
             continue;
         }
-        let into = into.normalize();
-        let middle = end + into * back;
-        let across = into.perp() * half;
+        let across = into.perp() * mouth.half;
         let mut ground = |at: DVec2| {
             dependency_keys(key, rounded(at), EXTENT as u32, targets);
             let (lat, lon) = geo(key, at, EXTENT as u32);
@@ -403,6 +401,72 @@ pub fn place_roads(
     segments.sort_by_key(RoadSegment::rank);
     stats.segments = segments.len();
     (segments, stats)
+}
+
+/// A street's end, for a crosswalk: its feature, class rank and half width, tile units, and its
+/// line from that end in.
+struct Mouth {
+    index: usize,
+    rank: u32,
+    half: f64,
+    line: Vec<DVec2>,
+}
+
+/// Main roads' pieces, tile units, bucketed by cell, each with its feature, class rank and half
+/// width, tile units.
+struct Mains {
+    cell: f64,
+    cells: i64,
+    buckets: Vec<Vec<(usize, u32, DVec2, DVec2, f64)>>,
+}
+impl Mains {
+    fn new(extent: f64) -> Self {
+        let cell = 128.0;
+        let cells = (extent / cell).ceil() as i64;
+        Self { cell, cells, buckets: vec![Vec::new(); (cells * cells) as usize] }
+    }
+    fn bucket(&self, p: DVec2) -> (i64, i64) {
+        (
+            ((p.x / self.cell).floor() as i64).clamp(0, self.cells - 1),
+            ((p.y / self.cell).floor() as i64).clamp(0, self.cells - 1),
+        )
+    }
+    /// Adds a piece to every cell its bounds, widened by its half width and a margin past the
+    /// 2 m `ending_on` allows (8 units, some 3.5 m at the equator), touch.
+    fn add(&mut self, index: usize, rank: u32, a: DVec2, b: DVec2, half: f64) {
+        let reach = half + 8.0;
+        let (lo, hi) = (self.bucket(a.min(b) - reach), self.bucket(a.max(b) + reach));
+        for j in lo.1..=hi.1 {
+            for i in lo.0..=hi.0 {
+                self.buckets[(j * self.cells + i) as usize].push((index, rank, a, b, half));
+            }
+        }
+    }
+    /// The half width of the widest road of a class above `rank`, other than feature `index`,
+    /// that `p` lies within its half width and `margin` of.
+    fn ending_on(&self, p: DVec2, margin: f64, index: usize, rank: u32) -> Option<f64> {
+        let (i, j) = self.bucket(p);
+        self.buckets[(j * self.cells + i) as usize]
+            .iter()
+            .filter(|(f, r, a, b, h)| *f != index && *r > rank && segment_distance(p, *a, *b) <= h + margin)
+            .map(|m| m.4)
+            .reduce(f64::max)
+    }
+}
+
+/// The point `distance` along `line` from its start, and the way the line runs there, if it is
+/// that long.
+fn point_along(line: &[DVec2], distance: f64) -> Option<(DVec2, DVec2)> {
+    let mut left = distance;
+    for w in line.windows(2) {
+        let length = w[0].distance(w[1]);
+        if length > 0.0 && left <= length {
+            let way = (w[1] - w[0]) / length;
+            return Some((w[0] + way * left, way));
+        }
+        left -= length;
+    }
+    None
 }
 
 /// The distance from `p` to the segment `a`-`b`.

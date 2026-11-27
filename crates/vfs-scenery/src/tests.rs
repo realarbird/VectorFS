@@ -2221,6 +2221,24 @@ fn crosswalks_cross_a_streets_mouth_on_a_main_road_in_town() {
     let back = (2048.0 - (a.y + b.y) / 2.0) * unit_m;
     assert!((back - (6.5 + CROSSWALK_SETBACK_M + CROSSWALK_M / 2.0)).abs() < 0.05, "{back:.2} m back");
     assert!(((a.x + b.x) / 2.0 - 2000.0).abs() < 0.01);
+
+    // A main road mapped in two ways, one ending where the next begins, isn't a junction; a
+    // street whose first piece is short and bends gets its crosswalk on its own line.
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    road(&mut t, "primary", &[(1000, 2048), (2000, 2048)], None);
+    road(&mut t, "primary", &[(2000, 2048), (3000, 2048)], None);
+    road(&mut t, "minor", &[(2400, 2048), (2400, 2040), (2420, 2000), (2420, 1500)], None);
+    houses(&mut t, 1700, 2600, 1900);
+    houses(&mut t, 1700, 2600, 2100);
+    let m = build_buildings(&t, &s).unwrap();
+    assert_eq!(m.road_stats.crosswalks, 1, "{:?}", m.road_stats);
+    let walk = m.roads.last().unwrap();
+    let world = |p: [f32; 3]| m.centre + DVec3::from_array(p.map(f64::from));
+    let middle = (xy(&m, world(walk.start)) + xy(&m, world(walk.end))) / 2.0;
+    // 9 m (20.4 units) along the street from its end: past its 8-unit first piece, on its second.
+    let second = (DVec2::new(2420.0, 2000.0) - DVec2::new(2400.0, 2040.0)).normalize();
+    let expected = DVec2::new(2400.0, 2040.0) + second * (9.0 / unit_m - 8.0);
+    assert!(middle.distance(expected) < 0.1, "{middle} against {expected}");
 }
 
 /// A crosswalk shows: a side street meeting a main road among houses, seen from 15 m over its
