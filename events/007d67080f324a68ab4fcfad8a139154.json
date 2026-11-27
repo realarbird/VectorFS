@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-27T03:44:19+00:00",
+  "reason": "full verify of lane head fc46289",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "8fb7413608604808b07b2787f060ca12",
+  "updated_at": "2026-11-27T03:44:19+00:00"
+}
