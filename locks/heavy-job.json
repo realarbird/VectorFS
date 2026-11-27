@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-27T02:31:01+00:00",
-  "reason": "KJAC --capture-airport: what keeps each view from settling",
+  "expires_at": "2026-11-27T03:33:03+00:00",
+  "reason": "KJAC capture: runway asphalt grain look check",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "affa21438ca74626b84d0954b97c46cc",
-  "updated_at": "2026-11-27T02:31:01+00:00"
+  "state": "held",
+  "token": "345fdc9c7740422f87b0eddc28519ea1",
+  "updated_at": "2026-11-27T02:33:03+00:00"
 }
