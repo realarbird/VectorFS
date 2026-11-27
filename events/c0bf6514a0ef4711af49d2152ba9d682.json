@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-11-27T11:01:44+00:00",
+  "reason": "KBOS capture flight for road decals look",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "cb2ba87558fe4d9f99ab4e18c69c515b",
+  "updated_at": "2026-11-27T10:01:44+00:00"
+}
