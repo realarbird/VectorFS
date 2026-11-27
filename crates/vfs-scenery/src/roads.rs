@@ -46,8 +46,15 @@ pub const MARKINGS_DOUBLE: u32 = 2;
 pub const MARKINGS_LANES: u32 = 3;
 pub const MARKINGS_RAIL: u32 = 4;
 pub const MARKINGS_TRAM: u32 = 5;
-/// A continental crosswalk: white bars along the traffic, across a road's mouth.
+/// A continental crosswalk: white bars along the traffic, across a road's mouth; and a stop line,
+/// solid white across the lanes coming to the junction.
 pub const MARKINGS_CROSSWALK: u32 = 6;
+pub const MARKINGS_STOP: u32 = 7;
+/// A stop line, `STOP_LINE_M` wide, `STOP_GAP_M` before the crosswalk, across the lanes coming
+/// to the junction: the right half of a two-way street (traffic keeps right), all of a one-way
+/// street coming to it, none of one leaving it. Estimates after the MUTCD's 12 to 24 inches.
+pub const STOP_LINE_M: f64 = 0.6;
+pub const STOP_GAP_M: f64 = 1.2;
 /// Crosswalks: where a street (minor or larger) ends on a main road (tertiary or larger) in a
 /// built-up place (the streetlamps' test), a crosswalk `CROSSWALK_M` wide lies across the street's
 /// mouth, `CROSSWALK_SETBACK_M` back from the main road's edge, its bars `CROSSWALK_BAR_M` wide
@@ -188,6 +195,8 @@ pub struct RoadStats {
     /// stand near.
     pub crosswalks: usize,
     pub rural_junctions: usize,
+    /// Stop lines laid before the crosswalks.
+    pub stop_lines: usize,
 }
 
 /// The part of `p`-`q` inside the tile, `[0, extent]` on both axes, as the share of the way along
@@ -289,9 +298,10 @@ pub fn place_roads(
                     }
                 }
                 let mut inward = points.clone();
-                mouths.push(Mouth { index, rank: class.rank, half: half_units, line: points.clone() });
+                let (half, rank) = (half_units, class.rank);
+                mouths.push(Mouth { index, rank, half, line: points.clone(), oneway });
                 inward.reverse();
-                mouths.push(Mouth { index, rank: class.rank, half: half_units, line: inward });
+                mouths.push(Mouth { index, rank, half, line: inward, oneway: -oneway });
             }
             let mut along = 0.0;
             for w in points.windows(2) {
@@ -397,6 +407,33 @@ pub fn place_roads(
             _pad: [0; 3],
         });
         stats.crosswalks += 1;
+        // The stop line before it, across the lanes coming to the junction: those on the
+        // right of traffic heading out along the line (in tile units, y runs south, so the
+        // right of a way `w` is `-w.perp()`).
+        if mouth.oneway > 0 {
+            continue;
+        }
+        let stop = back + (CROSSWALK_M / 2.0 + STOP_GAP_M + STOP_LINE_M / 2.0) / unit_m;
+        let Some((at, way)) = point_along(&mouth.line, stop) else { continue };
+        let right = -way.perp() * mouth.half;
+        let (from, to) = if mouth.oneway < 0 { (at - right, at + right) } else { (at, at + right) };
+        let (Some(s), Some(e)) = (ground(from), ground(to)) else {
+            stats.missing_surface += 1;
+            continue;
+        };
+        if segments.len() >= MAX_TILE_ROAD_SEGMENTS {
+            stats.limited = true;
+            break;
+        }
+        segments.push(RoadSegment {
+            start: s.as_vec3().to_array(),
+            half: (STOP_LINE_M / 2.0) as f32,
+            end: e.as_vec3().to_array(),
+            along: 0.0,
+            kind: CROSSWALK_RANK | MARKINGS_STOP << 4,
+            _pad: [0; 3],
+        });
+        stats.stop_lines += 1;
     }
     segments.sort_by_key(RoadSegment::rank);
     stats.segments = segments.len();
@@ -410,6 +447,9 @@ struct Mouth {
     rank: u32,
     half: f64,
     line: Vec<DVec2>,
+    /// Its traffic: 1 one way in from the end (leaving the junction), -1 one way out (coming to
+    /// it), 0 both ways.
+    oneway: i8,
 }
 
 /// A main road's piece, tile units: its feature, class rank, ends and half width.

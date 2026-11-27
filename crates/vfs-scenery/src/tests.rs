@@ -2191,10 +2191,13 @@ fn wet_roads_mirror_the_sky_at_a_grazing_view() {
 
 /// A street ending on a main road in a built-up place gets a crosswalk across its mouth: one,
 /// across the street, as long as it is wide, set back from the main road's edge by a metre and
-/// half its own width, drawn last. Without the houses around, none; a dead end, none.
+/// half its own width, drawn last, and a stop line before it across the lane coming to the
+/// junction. Without the houses around, none; a dead end, none.
 #[test]
 fn crosswalks_cross_a_streets_mouth_on_a_main_road_in_town() {
-    use crate::roads::{CROSSWALK_M, CROSSWALK_SETBACK_M, MARKINGS_CROSSWALK};
+    use crate::roads::{
+        CROSSWALK_M, CROSSWALK_SETBACK_M, MARKINGS_CROSSWALK, MARKINGS_STOP, STOP_GAP_M, STOP_LINE_M,
+    };
     let s = surface(100.0);
     let junction = |built_up: bool| {
         let mut t = decode_tile(key(), "test", &[]).unwrap();
@@ -2207,10 +2210,13 @@ fn crosswalks_cross_a_streets_mouth_on_a_main_road_in_town() {
         build_buildings(&t, &s).unwrap()
     };
     let rural = junction(false);
-    assert_eq!((rural.road_stats.crosswalks, rural.road_stats.rural_junctions), (0, 1));
+    assert_eq!(
+        (rural.road_stats.crosswalks, rural.road_stats.rural_junctions, rural.road_stats.stop_lines),
+        (0, 1, 0)
+    );
     let m = junction(true);
-    assert_eq!(m.road_stats.crosswalks, 1, "{:?}", m.road_stats);
-    let walk = m.roads.last().unwrap();
+    assert_eq!((m.road_stats.crosswalks, m.road_stats.stop_lines), (1, 1), "{:?}", m.road_stats);
+    let walk = m.roads.iter().find(|r| r.markings() == MARKINGS_CROSSWALK).unwrap();
     assert_eq!((walk.markings(), walk.half), (MARKINGS_CROSSWALK, (CROSSWALK_M / 2.0) as f32));
     let world = |p: [f32; 3]| m.centre + DVec3::from_array(p.map(f64::from));
     let (a, b) = (xy(&m, world(walk.start)), xy(&m, world(walk.end)));
@@ -2221,6 +2227,16 @@ fn crosswalks_cross_a_streets_mouth_on_a_main_road_in_town() {
     let back = (2048.0 - (a.y + b.y) / 2.0) * unit_m;
     assert!((back - (6.5 + CROSSWALK_SETBACK_M + CROSSWALK_M / 2.0)).abs() < 0.05, "{back:.2} m back");
     assert!(((a.x + b.x) / 2.0 - 2000.0).abs() < 0.01);
+    // The stop line: across the street's west half, the lane coming south to the junction
+    // (traffic keeps right), 1.2 m before the crosswalk.
+    let stop = m.roads.iter().find(|r| r.markings() == MARKINGS_STOP).unwrap();
+    assert_eq!(stop.half, (STOP_LINE_M / 2.0) as f32);
+    let (c, d) = (xy(&m, world(stop.start)), xy(&m, world(stop.end)));
+    let (west, east) = (c.x.min(d.x), c.x.max(d.x));
+    assert!((east - 2000.0).abs() < 0.01 && ((2000.0 - west) * unit_m - 3.75).abs() < 0.05, "{c} {d}");
+    let behind = (2048.0 - (c.y + d.y) / 2.0) * unit_m;
+    let expected = 6.5 + CROSSWALK_SETBACK_M + CROSSWALK_M + STOP_GAP_M + STOP_LINE_M / 2.0;
+    assert!((behind - expected).abs() < 0.05, "{behind:.2} m back");
 
     // A main road mapped in two ways, one ending where the next begins, isn't a junction; a
     // street whose first piece is short and bends gets its crosswalk on its own line.
@@ -2232,7 +2248,7 @@ fn crosswalks_cross_a_streets_mouth_on_a_main_road_in_town() {
     houses(&mut t, 1700, 2600, 2100);
     let m = build_buildings(&t, &s).unwrap();
     assert_eq!(m.road_stats.crosswalks, 1, "{:?}", m.road_stats);
-    let walk = m.roads.last().unwrap();
+    let walk = m.roads.iter().find(|r| r.markings() == MARKINGS_CROSSWALK).unwrap();
     let world = |p: [f32; 3]| m.centre + DVec3::from_array(p.map(f64::from));
     let middle = (xy(&m, world(walk.start)) + xy(&m, world(walk.end))) / 2.0;
     // 9 m (20.4 units) along the street from its end: past its 8-unit first piece, on its second.

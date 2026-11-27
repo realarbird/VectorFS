@@ -256,6 +256,9 @@ ground as decals by vfs-render's decal stage (`vs_road` and `fs_road` in scenery
   road's edge along the street's own line, however it bends, as long as the street is wide; the
   main roads' pieces are bucketed by 128-unit cell for the search: white bars `CROSSWALK_BAR_M` (0.6 m) wide every 1.2 m, from kerb to kerb, the
   asphalt between untouched (`RoadStats::crosswalks`, and `rural_junctions` left without).
+  Behind it, `STOP_GAP_M` (1.2 m) further up the street, a stop line `STOP_LINE_M` (0.6 m) wide
+  crosses the lanes coming to the junction: the right half of a two-way street (traffic keeps
+  right), all of a one-way street coming to it, none of one leaving it (`RoadStats::stop_lines`).
 - Dashes and sleepers are measured along the line past a segment's ends, so where the next
   segment's cap covers one's end they run on in step.
 - Segments per tile are capped at 60 000; past that the tile's remaining roads keep the

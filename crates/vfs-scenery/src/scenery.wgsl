@@ -686,6 +686,9 @@ fn road_cover(in: RoadOut, p: RoadPlace, dv: f32) -> f32 {
     } else if (markings == 6u) {
         // A crosswalk, its line across the street: bars along the traffic from kerb to kerb.
         white = road_stripes(along, du, CROSSWALK_BAR_M, 2.0 * CROSSWALK_BAR_M) * band(u, du, 0.0, run);
+    } else if (markings == 7u) {
+        // A stop line, its line across the lanes it stops: solid from end to end.
+        white = band(u, du, 0.0, run);
     }
     colour = mix(colour, ROAD_YELLOW, min(yellow, 1.0));
     colour = mix(colour, ROAD_WHITE, min(white, 1.0));
@@ -704,10 +707,11 @@ fn road_cover(in: RoadOut, p: RoadPlace, dv: f32) -> f32 {
     let wet = clamp(view.detail.y, 0.0, 1.0);
     colour *= mix(1.0, mix(ROAD_WET_DARKENING, ROAD_WET_PAINT_DARKENING, paint), wet);
     var cover = road_cover(in, place, dv);
-    // A tramway shows only its rails, set in the street, and a crosswalk only its bars.
+    // A tramway shows only its rails, set in the street, and a crosswalk and a stop line only
+    // their paint.
     if (markings == 5u) {
         cover *= min(steel, 1.0);
-    } else if (markings == 6u) {
+    } else if (markings == 6u || markings == 7u) {
         cover *= min(white, 1.0);
     }
     return vec4f(colour, cover);
@@ -732,9 +736,9 @@ struct WetFinish {
     if (depth <= 0.0 || place.reach > in.half || abs(place.rise) > ROAD_BOX_M || facing < 0.7) {
         discard;
     }
-    // A tramway's rails and a crosswalk's bars are the street's, wet with it.
+    // A tramway's rails and a crosswalk's or stop line's paint are the street's, wet with it.
     let markings = (in.kind >> 4u) & 15u;
-    if (markings == 5u || markings == 6u) {
+    if (markings >= 5u) {
         discard;
     }
     let wet = clamp(view.detail.y, 0.0, 1.0) * road_cover(in, place, dv);
