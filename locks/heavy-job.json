@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-27T11:55:28+00:00",
+  "expires_at": "2026-11-27T10:58:28+00:00",
   "reason": "KBOS 04R night wet capture: lamp reflections",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "509db74fe00d4d8ea140f5bcc9b61d85",
-  "updated_at": "2026-11-27T10:55:28+00:00"
+  "updated_at": "2026-11-27T10:58:28+00:00"
 }
