@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-11-27T11:16:48+00:00",
+  "reason": "KJAC airport capture: road decals from 3 m",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "2de180d8b80e4a92bc22895f33db367e",
+  "updated_at": "2026-11-27T10:16:48+00:00"
+}
