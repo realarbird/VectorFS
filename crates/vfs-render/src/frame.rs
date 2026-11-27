@@ -73,7 +73,12 @@ pub fn lamp_light_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     let float = wgpu::TextureSampleType::Float { filterable: true };
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("lamp light"),
-        entries: &[texture(0, float), texture(1, float), texture(2, wgpu::TextureSampleType::Depth)],
+        entries: &[
+            texture(0, float),
+            texture(1, float),
+            texture(2, wgpu::TextureSampleType::Depth),
+            texture(3, float),
+        ],
     })
 }
 
@@ -332,8 +337,9 @@ pub trait GeometryPass {
     fn draw_wet_decals(&self, _pass: &mut wgpu::RenderPass<'_>) {}
     /// Lights the frame's surfaces with the pass's lamps, after the resolve and before the
     /// clouds: additive into the lit frame, with no depth attachment. Group 0 holds the view and
-    /// group 2 the G-buffer's albedo, normal and depth ([`lamp_light_layout`]), which the light
-    /// reads to find and light each pixel's surface. Passes without lamps leave the default.
+    /// group 2 the G-buffer's albedo, normal, depth and emissive ([`lamp_light_layout`]), which
+    /// the light reads to find and light each pixel's surface, diffusely and, where it asks for
+    /// a mirror, in reflection. Passes without lamps leave the default.
     fn draw_lamp_light(&self, _pass: &mut wgpu::RenderPass<'_>) {}
     /// The light the pass's lamps send up ([`crate::Uplight`]), which lights a cloud layer's base
     /// at night and, off it, the ground round about: the set, with a serial that changes whenever

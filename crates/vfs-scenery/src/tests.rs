@@ -2305,6 +2305,81 @@ fn crosswalks_show_as_white_bars() {
     assert_eq!(darker, 0);
 }
 
+/// Wet streets mirror their lamps at night: from 1.7 m up on a lit secondary street, looking
+/// along it, the rain brings out the lamps' reflections on the road, streaks brighter than any of
+/// the dry street's pixels there, where the dry road only shows their pools.
+#[test]
+fn wet_streets_mirror_their_lamps_at_night() {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (320, 240);
+    let Some(mut capture) = Capture::for_test(SIZE.0, SIZE.1) else {
+        return;
+    };
+    capture.add_reference_ground();
+    let at = |x: f64, y: f64, h: f64| {
+        let (lat, lon) = geo(key(), DVec2::new(x, y), 4096);
+        DVec3::from(to_ecef(lat, lon, h))
+    };
+    let (lat, lon) = geo(key(), DVec2::new(1500.0, 2048.0), 4096);
+    let s = surface(-surface(0.0).geoid(lat, lon) as f32);
+    let mut t = decode_tile(key(), "street", &[]).unwrap();
+    road(&mut t, "secondary", &[(1200, 2048), (2900, 2048)], None);
+    houses(&mut t, 1200, 2900, 2100);
+    houses(&mut t, 1200, 2900, 1960);
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    link.want([Arc::new(t)]).unwrap();
+    let [n, _, d] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -d;
+    let eye = at(1500.0, 2052.0, 1.7);
+    let forward = (at(1700.0, 2052.0, 0.0) - eye).normalize();
+    let inputs = FrameInputs {
+        eye_ecef: eye,
+        forward: forward.as_vec3(),
+        up: up.as_vec3(),
+        fov_y: 40_f32.to_radians(),
+        sun: (-up * 0.5 + n).normalize().as_vec3(),
+        exposure: Exposure::Manual(0.18 * 131_072.0),
+        dt: 1.0 / 60.0,
+    };
+    let start = Instant::now();
+    while link.status().gpu_tiles != 1 {
+        capture.frame(&inputs).unwrap();
+        assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+    }
+    capture.frame(&inputs).unwrap();
+    let dry = capture.frame(&inputs).unwrap();
+    capture.renderer_mut().set_wetness(1.0);
+    capture.frame(&inputs).unwrap();
+    let wet = capture.frame(&inputs).unwrap();
+    capture.renderer_mut().set_wetness(0.0);
+    if let Some(out) = std::env::var_os("VFS_ASSETS_OUT") {
+        let dir = std::path::Path::new(&out).join("scenery-captures");
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, pixels) in [("street-night-dry.png", &dry), ("street-night-wet.png", &wet)] {
+            let file = std::fs::File::create(dir.join(name)).unwrap();
+            let mut enc = png::Encoder::new(file, SIZE.0, SIZE.1);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            enc.write_header().unwrap().write_image_data(pixels).unwrap();
+        }
+    }
+    // The road ahead: the frame's lower half, between the lines its edges run along.
+    let luma = |pixels: &[u8], x: u32, y: u32| {
+        let i = ((y * SIZE.0 + x) * 4) as usize;
+        pixels[i..i + 3].iter().map(|&c| f64::from(c)).sum::<f64>() / 3.0
+    };
+    let road: Vec<(u32, u32)> = (SIZE.1 / 2 + 4..SIZE.1)
+        .flat_map(|y| (SIZE.0 * 3 / 8..SIZE.0 * 5 / 8).map(move |x| (x, y)))
+        .collect();
+    let brightest_dry = road.iter().map(|&(x, y)| luma(&dry, x, y)).fold(0.0, f64::max);
+    let streaks = road.iter().filter(|&&(x, y)| luma(&wet, x, y) > brightest_dry + 10.0).count();
+    eprintln!(
+        "wet street: {streaks} road pixels brighter than the dry road's brightest ({brightest_dry:.0})"
+    );
+    assert!(streaks > 30, "{streaks} reflection pixels");
+}
+
 #[test]
 fn streetlamps_light_their_street_at_night_and_are_off_by_day() {
     use vfs_render::{Capture, Exposure, FrameInputs};

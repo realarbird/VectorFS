@@ -1223,6 +1223,10 @@ fn lamp_light_group(gpu: &Gpu, layout: &wgpu::BindGroupLayout, targets: &Targets
                 resource: wgpu::BindingResource::TextureView(&targets.normal),
             },
             wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&targets.depth) },
+            wgpu::BindGroupEntry {
+                binding: 3,
+                resource: wgpu::BindingResource::TextureView(&targets.emissive),
+            },
         ],
     })
 }

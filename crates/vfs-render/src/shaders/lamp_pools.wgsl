@@ -35,6 +35,7 @@ struct LampLightOut {
 @group(2) @binding(0) var lamp_albedo: texture_2d<f32>;
 @group(2) @binding(1) var lamp_normal: texture_2d<f32>;
 @group(2) @binding(2) var lamp_depth: texture_depth_2d;
+@group(2) @binding(3) var lamp_emissive: texture_2d<f32>;
 
 const LAMP_PI: f32 = 3.14159265;
 // A primitive drawn here makes no fragments.
@@ -127,9 +128,34 @@ fn lamp_light_volume(index: u32, lamp: LampIn, foot: vec3f, up: vec3f) -> LampLi
     return out;
 }
 
+// Where the surface asks for a mirror (the emissive alpha: wet pavement, water, glass), the
+// lamp shows in it too, as the sun does in the resolve: a GGX lobe at the surface's roughness
+// (the normal's alpha), height-correlated Smith visibility and Schlick's Fresnel from a
+// dielectric's 0.04, times the lamp's illuminance. At a grazing view the lobe stretches into the
+// streaks a wet street shows. The lobe is held under LAMP_LOBE_MAX so a lamp mirrored at a
+// grazing angle stays inside the frame's half floats.
+const LAMP_F0: f32 = 0.04;
+const LAMP_LOBE_MAX: f32 = 400.0;
+fn lamp_mirror(normal: vec3f, l: vec3f, v: vec3f, roughness: f32) -> f32 {
+    let r = clamp(roughness, 0.045, 1.0);
+    let a2 = r * r * r * r;
+    let h = normalize(l + v);
+    let n_dot_l = max(dot(normal, l), 0.0);
+    let n_dot_v = max(dot(normal, v), 1e-4);
+    let n_dot_h = max(dot(normal, h), 0.0);
+    let d = n_dot_h * n_dot_h * (a2 - 1.0) + 1.0;
+    let ggx = a2 / (LAMP_PI * d * d);
+    let along_v = n_dot_l * sqrt(n_dot_v * n_dot_v * (1.0 - a2) + a2);
+    let along_l = n_dot_v * sqrt(n_dot_l * n_dot_l * (1.0 - a2) + a2);
+    let visibility = 0.5 / max(along_v + along_l, 1e-5);
+    let fresnel = LAMP_F0 + (1.0 - LAMP_F0) * pow(1.0 - clamp(dot(v, h), 0.0, 1.0), 5.0);
+    return min(ggx * visibility * fresnel, LAMP_LOBE_MAX);
+}
+
 // The light the surface at this pixel gives back from the lamp: as a diffuse surface of its own
 // albedo, ρ/π of the illuminance I(c) cos i / d², where c is the cosine of the direction from the
-// lamp from straight down. It fades out over the last two fifths of its reach from the foot.
+// lamp from straight down, and where it asks for a mirror, its reflection (`lamp_mirror`). It
+// fades out over the last two fifths of its reach from the foot.
 @fragment fn fs_lamp_light(in: LampLightOut) -> @location(0) vec4f {
     let coord = vec2i(in.clip.xy);
     let depth = textureLoad(lamp_depth, coord, 0);
@@ -150,8 +176,14 @@ fn lamp_light_volume(index: u32, lamp: LampIn, foot: vec3f, up: vec3f) -> LampLi
     if (fade <= 0.0) {
         discard;
     }
-    let normal = normalize(textureLoad(lamp_normal, coord, 0).xyz);
+    let surface = textureLoad(lamp_normal, coord, 0);
+    let normal = normalize(surface.xyz);
     let albedo = textureLoad(lamp_albedo, coord, 0).rgb;
     let illuminance = lamp_spread(dot(l, in.up)) * max(dot(normal, l), 0.0) / d2;
-    return vec4f(in.light * albedo / LAMP_PI * illuminance * fade * view.eye.y, 0.0);
+    let mirror = clamp(textureLoad(lamp_emissive, coord, 0).a, 0.0, 1.0);
+    var reflected = 0.0;
+    if (mirror > 0.0) {
+        reflected = mirror * lamp_mirror(normal, l, normalize(-point), surface.w);
+    }
+    return vec4f(in.light * (albedo / LAMP_PI + reflected) * illuminance * fade * view.eye.y, 0.0);
 }
