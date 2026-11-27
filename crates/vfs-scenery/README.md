@@ -232,6 +232,8 @@ ground as decals by vfs-render's decal stage (`vs_road` and `fs_road` in scenery
   on the left and a white one on the right. Lines are 0.12 m wide, a double centre line's two
   0.3 m apart, edge lines 0.4 m in from a two-way road's paved edge; dashes are 3 m in every 12.
 - Unpaved ways (`surface` unpaved, or a track not mapped paved) are dirt, unmarked.
+- In rain (the view's wetness) asphalt and dirt darken to 0.55 of their albedo, paint to 0.85,
+  as the airport's pavement does; with only the albedo written, they don't mirror the sky.
 - Bridges and tunnels are left to the photograph (`RoadStats::brunnels`); paths, railways,
   ferries and piers aren't roads. Segments inside an airport kit's exclusion masks are left out
   (`RoadStats::excluded`).
