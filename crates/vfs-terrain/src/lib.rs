@@ -62,11 +62,19 @@ pub struct TerrainLink {
     wanted: Mutex<Vec<(TileKey, f32)>>,
     /// Nodes waiting for a mesh plus imagery tiles still to arrive, as of the last frame.
     pending: AtomicUsize,
+    /// The same, in its parts: nodes left unbuilt, imagery tiles asked for, and imagery tiles
+    /// waiting to upload.
+    parts: Mutex<[usize; 3]>,
 }
 
 impl TerrainLink {
     pub fn new(world: Arc<WorldTerrain>) -> Arc<Self> {
-        Arc::new(Self { world, wanted: Mutex::new(Vec::new()), pending: AtomicUsize::new(usize::MAX) })
+        Arc::new(Self {
+            world,
+            wanted: Mutex::new(Vec::new()),
+            pending: AtomicUsize::new(usize::MAX),
+            parts: Mutex::new([0; 3]),
+        })
     }
 
     /// Elevation tiles the renderer asked for last frame, with priorities.
@@ -78,6 +86,12 @@ impl TerrainLink {
     /// view has settled, apart from tiles that failed and are waiting to be retried.
     pub fn pending(&self) -> usize {
         self.pending.load(Ordering::Relaxed)
+    }
+
+    /// [`pending`](Self::pending) in its parts, for a log: unbuilt nodes, imagery tiles asked
+    /// for and imagery tiles waiting to upload.
+    pub fn pending_parts(&self) -> [usize; 3] {
+        *self.parts.lock().unwrap_or_else(|p| p.into_inner())
     }
 }
 
@@ -645,7 +659,9 @@ impl GeometryPass for Terrain {
             }
             same
         });
-        self.link.pending.store(unbuilt + imagery_wanted.len() + self.imagery.uploading(), Ordering::Relaxed);
+        let parts = [unbuilt, imagery_wanted.len(), self.imagery.uploading()];
+        *self.link.parts.lock().unwrap_or_else(|p| p.into_inner()) = parts;
+        self.link.pending.store(parts.iter().sum(), Ordering::Relaxed);
         self.imagery.want(imagery_wanted);
         *self.link.wanted.lock().unwrap_or_else(|p| p.into_inner()) = elevation;
 

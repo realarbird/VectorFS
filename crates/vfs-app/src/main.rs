@@ -830,11 +830,12 @@ fn capture_airport(dir: &std::path::Path) -> Result<()> {
         }
         if quiet_frames < 20 {
             let scenery = scenery.as_ref().map_or(String::new(), |s| format!(", {}", s.pending()));
+            let [unbuilt, imagery, uploading] = world.link.pending_parts();
             println!(
-                "{name}: not settled after {:.0} s ({} elevation, {} terrain pending{scenery})",
+                "{name}: not settled after {:.0} s ({} elevation; terrain: {unbuilt} nodes unbuilt, \
+                 {imagery} imagery tiles asked for, {uploading} uploading{scenery})",
                 started.elapsed().as_secs_f32(),
                 world.elevation_pending,
-                world.link.pending()
             );
         }
         for (time, sun_elevation) in [("day", 35.0), ("night", -20.0)] {
