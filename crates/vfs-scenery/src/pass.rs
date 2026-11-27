@@ -30,7 +30,8 @@ struct Draw {
     /// xyz: the plane's up, which tells walls from roofs; w: the tile centre's height along it,
     /// metres.
     up: [f32; 4],
-    /// xyz: the tile centre's own up, for its streetlamps; w: radians of the view to a pixel.
+    /// xyz: the tile centre's own up, for its streetlamps, its buildings' storeys and its roads;
+    /// w: radians of the view to a pixel.
     lamp: [f32; 4],
 }
 /// The plane water's ripples are laid out on: tangent at `origin`, with its east and north.

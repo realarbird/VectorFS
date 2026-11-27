@@ -474,6 +474,11 @@ const ROAD_ASPHALT = array<vec3f, 8>(
     vec3f(0.07, 0.07, 0.068),
 );
 const ROAD_DIRT: vec3f = vec3f(0.17, 0.14, 0.10);
+// Wet from rain (the view's wetness, as the airport's pavement takes it): asphalt and dirt give
+// back about half the light, sealed paint a little less. They don't turn to a mirror here: the
+// decal writes only albedo.
+const ROAD_WET_DARKENING: f32 = 0.55;
+const ROAD_WET_PAINT_DARKENING: f32 = 0.85;
 const ROAD_YELLOW: vec3f = vec3f(0.45, 0.30, 0.04);
 const ROAD_WHITE: vec3f = vec3f(0.60, 0.60, 0.58);
 // Lines 0.12 m wide (4 to 6 inches); a double centre line's two 0.3 m apart; edge lines 0.4 m in
@@ -611,6 +616,9 @@ fn road_dashes(along: f32, du: f32) -> f32 {
     }
     colour = mix(colour, ROAD_YELLOW, min(yellow, 1.0));
     colour = mix(colour, ROAD_WHITE, min(white, 1.0));
+    let paint = min(yellow + white, 1.0);
+    let wet = clamp(view.detail.y, 0.0, 1.0);
+    colour *= mix(1.0, mix(ROAD_WET_DARKENING, ROAD_WET_PAINT_DARKENING, paint), wet);
     // Soft over a pixel at its edge, fading out with distance and where it spans few pixels.
     let cover = clamp((in.half - reach) / max(dv, 0.02), 0.0, 1.0);
     let far = 1.0 - smoothstep(ROAD_FADE_M.x, ROAD_FADE_M.y, length(point));

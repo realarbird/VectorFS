@@ -1940,7 +1940,7 @@ fn roads_lie_on_the_ground_by_class() {
 /// A road lies on the ground the terrain draws as a decal: a two-way secondary road over the
 /// reference ground, from 20 m up and 35 m off, changes the ground under it to asphalt with yellow
 /// centre lines, while a pond it crosses (water asks for a mirror) and the ground beside it stay
-/// as they were without it.
+/// as they were without it. In the rain the asphalt darkens.
 #[test]
 fn roads_lie_on_the_ground_as_asphalt_with_markings_but_not_on_water() {
     use vfs_render::{Capture, Exposure, FrameInputs};
@@ -2000,6 +2000,10 @@ fn roads_lie_on_the_ground_as_asphalt_with_markings_but_not_on_water() {
         }
     };
     let with = show(&mut capture, scene("road", true));
+    // And in the rain.
+    capture.renderer_mut().set_wetness(1.0);
+    let wet = show(&mut capture, scene("road", true));
+    capture.renderer_mut().set_wetness(0.0);
     let without = show(&mut capture, scene("pond", false));
     if let Some(out) = std::env::var_os("VFS_ASSETS_OUT") {
         let dir = std::path::Path::new(&out).join("scenery-captures");
@@ -2056,6 +2060,12 @@ fn roads_lie_on_the_ground_as_asphalt_with_markings_but_not_on_water() {
         .count();
     eprintln!("road: {lines} yellow pixels");
     assert!(lines > 50, "{lines} yellow pixels");
+    // Wet, the asphalt is darker and the ground beside it isn't.
+    let at = |pixels: &[u8], x: f64, y: f64| luma(rgb(pixels, pixel(x, y)));
+    let (dry, rained) = (at(&with, 2135.0, 2056.0), at(&wet, 2135.0, 2056.0));
+    eprintln!("road: asphalt {dry:.1} dry, {rained:.1} wet");
+    assert!(rained < dry - 5.0);
+    assert!((at(&wet, 2140.0, 2080.0) - at(&with, 2140.0, 2080.0)).abs() <= 1.0);
 }
 
 #[test]
