@@ -100,6 +100,18 @@ impl Scenery {
         line + "\n" + vfs_world::vector::ATTRIBUTION
     }
 
+    /// What keeps it from settling, for a capture's log: tiles queued or on their way, and tiles
+    /// waiting to be meshed.
+    pub fn pending(&self) -> String {
+        let stream = self.stream.status();
+        format!(
+            "{} vector tiles queued{}, {} meshing",
+            stream.queued,
+            if stream.in_flight { " and one on its way" } else { "" },
+            self.link.status().pending
+        )
+    }
+
     /// Whether every tile of the region has arrived or failed, and the mesher has nothing left.
     pub fn settled(&self) -> bool {
         let stream = self.stream.status();

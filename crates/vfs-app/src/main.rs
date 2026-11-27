@@ -829,7 +829,13 @@ fn capture_airport(dir: &std::path::Path) -> Result<()> {
             std::thread::sleep(Duration::from_millis(30));
         }
         if quiet_frames < 20 {
-            println!("{name}: not settled after {:.0} s", started.elapsed().as_secs_f32());
+            let scenery = scenery.as_ref().map_or(String::new(), |s| format!(", {}", s.pending()));
+            println!(
+                "{name}: not settled after {:.0} s ({} elevation, {} terrain pending{scenery})",
+                started.elapsed().as_secs_f32(),
+                world.elevation_pending,
+                world.link.pending()
+            );
         }
         for (time, sun_elevation) in [("day", 35.0), ("night", -20.0)] {
             let mut inputs = look(eye(&world), sun_elevation).inputs();
