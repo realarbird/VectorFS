@@ -2254,6 +2254,64 @@ fn draw_a_street_of_houses() {
     link.shutdown();
 }
 
+/// Not a check: draws a wood at 1 500 m beside a river from 150 m off and 60 m up, the sun
+/// behind, into `$VFS_SCENERY_SHOTS/wood.png`, for a look review of the species. Run it with
+/// `--ignored` and `VFS_SCENERY_SHOTS` set.
+#[test]
+#[ignore = "writes a frame for look review"]
+fn draw_a_riverside_wood() {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (640, 360);
+    let Ok(dir) = std::env::var("VFS_SCENERY_SHOTS") else { return };
+    let Some(mut capture) = Capture::for_test(SIZE.0, SIZE.1) else { return };
+    let s = surface(1500.0);
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    wood(&mut t, (1500, 1700), (2600, 2600));
+    t.water.push(VectorFeature {
+        id: None,
+        ordinal: 0,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(1500, 2600), (2600, 2600), (2600, 2700), (1500, 2700)]),
+            holes: Vec::new(),
+        }]),
+        attributes: Water { class: Some("river".into()), intermittent: None, brunnel: None },
+    });
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    link.want([Arc::new(t)]).unwrap();
+    let (lat, lon) = geo(key(), DVec2::new(2050.0, 2300.0), 4096);
+    let [north, east, down] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -down;
+    let middle = DVec3::from(to_ecef(lat, lon, 1500.0));
+    let eye = middle + north * 150.0 + up * 60.0;
+    let forward = (middle - eye).normalize();
+    let inputs = FrameInputs {
+        eye_ecef: eye,
+        forward: forward.as_vec3(),
+        up: (up - forward * forward.dot(up)).normalize().as_vec3(),
+        fov_y: 55_f32.to_radians(),
+        sun: (up * 0.7 + north * 0.5 + east * 0.3).normalize().as_vec3(),
+        exposure: Exposure::Manual(9.0),
+        dt: 1.0 / 60.0,
+    };
+    let start = Instant::now();
+    while link.status().gpu_tiles != 1 {
+        capture.frame(&inputs).unwrap();
+        assert!(start.elapsed() < Duration::from_secs(60), "{:?}", link.status());
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let mut pixels = Vec::new();
+    for _ in 0..8 {
+        pixels = capture.frame(&inputs).unwrap();
+    }
+    let file = std::fs::File::create(std::path::Path::new(&dir).join("wood.png")).unwrap();
+    let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), SIZE.0, SIZE.1);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.write_header().and_then(|mut w| w.write_image_data(&pixels)).unwrap();
+    link.shutdown();
+}
+
 /// A wood's trees stand on screen: against the sky and the ground beyond, a band of dark green
 /// where the frame without them shows sky.
 #[test]
