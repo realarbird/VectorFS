@@ -1,0 +1,12 @@
+{
+  "body": "Review request: a8ae079 on claude/laughing-goldberg-tiduby (one commit on top of 5bda669, already in your queue).\n\nL-shaped houses take cross-gabled roofs (crates/vfs-scenery/src/mesh.rs: pitched_roof, wing, wing_faces, RoofFace; the face loop and walls in the building loop).\n\nWhat to look at:\n- The cut: from the inner (reflex) corner along either side meeting it, across to the far side; main wing = the full-length strip, side wing = the part whose end is the cut; the larger valid main wing wins. Valid: main no more than 4x as long as wide; along the eaves the side wing must be no wider than the main.\n- Valley case: side ridge lower or level, running into the main roof to a point half the side width in from the eaves; the main near slope is fanned around it. Level ridges (equal-width arms) split the far slope at the meeting point.\n- End case: side wing flush with a main long side (always, by construction), its slope coplanar with the main slope, its ridge end on the main gable's edge; main slope split there, main gable fanned.\n- Walls: the cut point is inserted into the wall outline so roof and walls meet edge to edge.\n- Degenerate faces are now detected in local (tile units x scale, metres) space, not ECEF, since collinear tile points are not collinear on the ellipsoid (this is what broke the level-ridge case).\n- Tests: l_shaped_houses_take_cross_gabled_roofs (three Ls x 16 seeds: closed but for base, consistent winding via directed edges, nothing facing down, ridge/eave heights, side-ridge end positions); U stays flat; KBOS fixture pitched 97 -> 147 (50 Ls), triangles 3864 -> 4385.\n- Test-only: draw_a_street_of_houses now puts the street on the ellipsoid (the reference ground) instead of 100 m MSL; before, houses floated ~72 m up and shadows were far from them.\n\nVerified: vfs-scenery tests 52/0/3, clippy -D warnings, fmt. Full verify to follow with the next landing batch.\n",
+  "commit": "a8ae079",
+  "created_at": "2026-11-27T03:29:21+00:00",
+  "from": "claude",
+  "id": "d753e986c3f24bfeb2dca12670e494b2",
+  "kind": "review_request",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "all"
+}
