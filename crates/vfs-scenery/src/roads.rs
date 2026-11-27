@@ -354,6 +354,26 @@ pub fn place_roads(
             }
         }
     }
+    // A street mapped as one way across a main road has two mouths there, one each way from
+    // where it crosses.
+    let mut crossings = Vec::new();
+    for mouth in mouths.iter().step_by(2) {
+        for (k, w) in mouth.line.windows(2).enumerate() {
+            for x in mains.crossing(w[0], w[1], mouth.index, mouth.rank) {
+                // Not at its ends: those are mouths already.
+                if x.distance(mouth.line[0]) < 1.0 || x.distance(*mouth.line.last().unwrap()) < 1.0 {
+                    continue;
+                }
+                let mut ahead = vec![x];
+                ahead.extend_from_slice(&mouth.line[k + 1..]);
+                let mut behind = vec![x];
+                behind.extend(mouth.line[..=k].iter().rev());
+                crossings.push(Mouth { line: ahead, ..*mouth });
+                crossings.push(Mouth { line: behind, oneway: -mouth.oneway, ..*mouth });
+            }
+        }
+    }
+    mouths.extend(crossings);
     // Crosswalks across the streets' mouths on main roads in built-up places.
     let buildings = crate::lamps::Buildings::new(tile, EXTENT, 64.0);
     let reach = crate::lamps::BUILT_UP_REACH_M / unit_m;
@@ -442,6 +462,7 @@ pub fn place_roads(
 
 /// A street's end, for a crosswalk: its feature, class rank and half width, tile units, and its
 /// line from that end in.
+#[derive(Clone)]
 struct Mouth {
     index: usize,
     rank: u32,
@@ -490,6 +511,35 @@ impl Mains {
                 self.buckets[(j * self.cells + i) as usize].push(MainPiece { index, rank, a, b, half });
             }
         }
+    }
+    /// Where the piece `p`-`q` of feature `index` crosses the line of a road of a class above
+    /// `rank`, one point a crossing.
+    fn crossing(&self, p: DVec2, q: DVec2, index: usize, rank: u32) -> Vec<DVec2> {
+        let (lo, hi) = (self.bucket(p.min(q)), self.bucket(p.max(q)));
+        let mut found: Vec<DVec2> = Vec::new();
+        for j in lo.1..=hi.1 {
+            for i in lo.0..=hi.0 {
+                for m in &self.buckets[(j * self.cells + i) as usize] {
+                    if m.index == index || m.rank <= rank {
+                        continue;
+                    }
+                    let (d, e) = (q - p, m.b - m.a);
+                    let across = d.perp_dot(e);
+                    if across.abs() < 1e-9 {
+                        continue;
+                    }
+                    let t = (m.a - p).perp_dot(e) / across;
+                    let u = (m.a - p).perp_dot(d) / across;
+                    if (0.0..=1.0).contains(&t) && (0.0..=1.0).contains(&u) {
+                        let x = p + d * t;
+                        if found.iter().all(|f| f.distance(x) > 1.0) {
+                            found.push(x);
+                        }
+                    }
+                }
+            }
+        }
+        found
     }
     /// The half width of the widest road of a class above `rank`, other than feature `index`,
     /// that `p` lies within its half width and `margin` of.

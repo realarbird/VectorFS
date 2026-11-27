@@ -259,6 +259,9 @@ ground as decals by vfs-render's decal stage (`vs_road` and `fs_road` in scenery
   Behind it, `STOP_GAP_M` (1.2 m) further up the street, a stop line `STOP_LINE_M` (0.6 m) wide
   crosses the lanes coming to the junction: the right half of a two-way street (traffic keeps
   right), all of a one-way street coming to it, none of one leaving it (`RoadStats::stop_lines`).
+  A street mapped as one way right across a main road has a mouth each side of the crossing.
+- On the KBOS fixture tile `place_roads` lays 702 segments, 4 crosswalks and 4 stop lines in
+  about 9 ms of the tile's 28 ms build, on the mesher's thread.
 - Dashes and sleepers are measured along the line past a segment's ends, so where the next
   segment's cap covers one's end they run on in step.
 - Segments per tile are capped at 60 000; past that the tile's remaining roads keep the

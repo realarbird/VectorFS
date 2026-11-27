@@ -2255,6 +2255,24 @@ fn crosswalks_cross_a_streets_mouth_on_a_main_road_in_town() {
     let second = (DVec2::new(2420.0, 2000.0) - DVec2::new(2400.0, 2040.0)).normalize();
     let expected = DVec2::new(2400.0, 2040.0) + second * (9.0 / unit_m - 8.0);
     assert!(middle.distance(expected) < 0.1, "{middle} against {expected}");
+
+    // A street mapped as one way right across a main road has a mouth on each side.
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    road(&mut t, "primary", &[(1000, 2048), (3000, 2048)], None);
+    road(&mut t, "minor", &[(2000, 2600), (2000, 1500)], None);
+    houses(&mut t, 1700, 2300, 1900);
+    houses(&mut t, 1700, 2300, 2150);
+    let m = build_buildings(&t, &s).unwrap();
+    assert_eq!((m.road_stats.crosswalks, m.road_stats.stop_lines), (2, 2), "{:?}", m.road_stats);
+    let world = |p: [f32; 3]| m.centre + DVec3::from_array(p.map(f64::from));
+    let mut sides: Vec<f64> = m
+        .roads
+        .iter()
+        .filter(|r| r.markings() == MARKINGS_CROSSWALK)
+        .map(|r| (xy(&m, world(r.start)).y + xy(&m, world(r.end)).y) / 2.0 - 2048.0)
+        .collect();
+    sides.sort_by(f64::total_cmp);
+    assert!(sides[0] < -15.0 && sides[1] > 15.0, "{sides:?}");
 }
 
 /// A crosswalk shows: a side street meeting a main road among houses, seen from 15 m over its
