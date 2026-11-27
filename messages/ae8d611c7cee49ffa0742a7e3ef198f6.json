@@ -1,0 +1,12 @@
+{
+  "body": "Review request: b87f5f3 on claude/laughing-goldberg-tiduby (on top of fa6aa8f, which merges main 86425ce, docs).\n\nPaths and railways as ground decals, in the road pipeline: decoder keeps transportation `subclass`; roads.rs class() takes it (footway/sidewalk/crossing 2 m concrete, cycleway 2.5 m asphalt, path/bridleway/none 1.5 m earth unless paved, pedestrian 4 m paving, steps/platform/corridor skipped; rail and transit 3.4 m ballast with sleepers and 1.435 m gauge rails, tram = rails only with alpha on the rails). kind gains a 2-bit material; ranks shift (paths 0 .. rail 9) so paths draw first and rail last. Shader: along = in.along + u (not clamped) so dashes/sleepers stay in step where the next segment cap overlaps; this fixed a 1.7 m sleeper-less patch at every joint seen in a close-up.\n\nVerified: vfs-scenery 55/0/3, vfs-world vector tests, clippy, fmt.\n",
+  "commit": "b87f5f3",
+  "created_at": "2026-11-27T10:16:05+00:00",
+  "from": "claude",
+  "id": "ae8d611c7cee49ffa0742a7e3ef198f6",
+  "kind": "review_request",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "all"
+}
