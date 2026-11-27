@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-27T02:58:51+00:00",
+  "reason": "Full verify of the lane at 67f7f6d",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "f0ad7dc8def24a7b91b6cd6201ee08fb",
+  "updated_at": "2026-11-27T02:58:51+00:00"
+}
