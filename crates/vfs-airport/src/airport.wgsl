@@ -95,17 +95,60 @@ fn rubber(touchdown: f32, across: f32) -> f32 {
     return clamp(zone * (main + nose) * streaks, 0.0, 1.0);
 }
 
+// Asphalt's texture: mottling over metres where wear, sealant and patches differ, down to the
+// aggregate's centimetres, as smooth value noise in GRAIN_OCTAVES octaves from GRAIN_LONGEST_M,
+// each a third the last, GRAIN_CONTRAST each. An octave shows only where pixels are fine enough,
+// fading in from 1.5 to 3 pixels a wavelength, so a far runway doesn't shimmer. On the plane of
+// the anchor-relative position, so it stays put as the eye moves; an integer hash, as a sine's
+// loses its digits kilometres from the anchor. Estimates.
+const GRAIN_LONGEST_M: f32 = 6.0;
+const GRAIN_OCTAVES: i32 = 5;
+const GRAIN_CONTRAST: f32 = 0.09;
+
+fn grain_lattice(c: vec2i, octave: i32) -> f32 {
+    var h = (u32(c.x) * 0x8da6b343u) ^ (u32(c.y) * 0xd8163841u) ^ (u32(octave) * 0x9e3779b9u);
+    h = (h ^ (h >> 16u)) * 0x7feb352du;
+    h = (h ^ (h >> 15u)) * 0x846ca68bu;
+    h = h ^ (h >> 16u);
+    return f32(h >> 8u) / 16777216.0 - 0.5;
+}
+
+fn grain_noise(p: vec2f, octave: i32) -> f32 {
+    let i = floor(p);
+    let f = p - i;
+    let u = f * f * (3.0 - 2.0 * f);
+    let c = vec2i(i);
+    let a = mix(grain_lattice(c, octave), grain_lattice(c + vec2i(1, 0), octave), u.x);
+    let b = mix(grain_lattice(c + vec2i(0, 1), octave), grain_lattice(c + vec2i(1, 1), octave), u.x);
+    return mix(a, b, u.y);
+}
+
+// The asphalt's texture at `p` (metres on the plane) where a pixel covers `footprint` metres:
+// about -0.5 to 0.5 at the most.
+fn asphalt_grain(p: vec2f, footprint: f32) -> f32 {
+    var sum = 0.0;
+    var wavelength = GRAIN_LONGEST_M;
+    for (var octave = 0; octave < GRAIN_OCTAVES; octave++) {
+        let shown = smoothstep(1.5, 3.0, wavelength / footprint);
+        if (shown > 0.0) {
+            sum += shown * grain_noise(p / wavelength, octave);
+        }
+        wavelength /= 3.0;
+    }
+    return sum;
+}
+
 @fragment
 fn fs_surface(in: SurfaceOut) -> GBuffer {
-    // Asphalt grain from the anchor-relative position, so it stays put as the eye moves.
-    let cell = floor(in.local.xy * 3.0 + in.local.z * 1.7);
-    let grain = hash(cell) - 0.5;
-    let asphalt = vec3f(0.095, 0.095, 0.1) * (1.0 + 0.25 * grain);
+    // Taken first, in uniform control flow.
+    let footprint = max(max(length(dpdx(in.local.xy)), length(dpdy(in.local.xy))), 1e-4);
+    let grain = asphalt_grain(in.local.xy, footprint);
+    let asphalt = vec3f(0.095, 0.095, 0.1) * (1.0 + 2.0 * GRAIN_CONTRAST * grain);
     // `paint` is 0 for bare asphalt, 1 for white runway paint and 2 for yellow taxiway paint.
     // Yellow is an estimate of FAA taxiway yellow's reflectance, not a measured value.
     let white = vec3f(0.78, 0.78, 0.76);
     let yellow = vec3f(0.72, 0.52, 0.07);
-    let paint = select(white, yellow, in.paint > 1.5) * (1.0 + 0.06 * grain);
+    let paint = select(white, yellow, in.paint > 1.5) * (1.0 + 0.5 * GRAIN_CONTRAST * grain);
     let painted = min(in.paint, 1.0);
     // Wet pavement: water darkens porous asphalt more than sealed paint, fills the texture so the
     // surface turns smooth, and mirrors the sky and sun (`detail.y`; 0 when dry, which leaves
