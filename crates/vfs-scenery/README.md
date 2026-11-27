@@ -261,7 +261,9 @@ ground as decals by vfs-render's decal stage (`vs_road` and `fs_road` in scenery
   right), all of a one-way street coming to it, none of one leaving it (`RoadStats::stop_lines`).
   A street mapped as one way right across a main road has a mouth each side of the crossing.
 - On the KBOS fixture tile `place_roads` lays 702 segments, 4 crosswalks and 4 stop lines in
-  about 9 ms of the tile's 28 ms build, on the mesher's thread.
+  about 6.6 ms, on the mesher's thread. Nearly all of it is the ground's samples, some 10 µs
+  each (`SurfaceSnapshot::sample` also works out a normal and clones two strings); a line's
+  pieces share the sample at the point between them, which took it from 9.2 ms.
 - Dashes and sleepers are measured along the line past a segment's ends, so where the next
   segment's cap covers one's end they run on in step.
 - Segments per tile are capped at 60 000; past that the tile's remaining roads keep the

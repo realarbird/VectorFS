@@ -304,6 +304,10 @@ pub fn place_roads(
                 mouths.push(Mouth { index, rank, half, line: inward, oneway: -oneway });
             }
             let mut along = 0.0;
+            // The ground under the last point sampled, which the next piece of the line starts
+            // from: a sample is the dearest part of laying a road.
+            type Ground = Option<(DVec3, (f64, f64))>;
+            let mut shared: Option<(DVec2, Ground)> = None;
             for w in points.windows(2) {
                 let (p, q) = (w[0], w[1]);
                 let length = p.distance(q);
@@ -313,13 +317,20 @@ pub fn place_roads(
                 if let Some((t0, t1)) = clip(p, q, EXTENT) {
                     let (first, last) = (p.lerp(q, t0), p.lerp(q, t1));
                     let pieces = ((first.distance(last) / step).ceil() as usize).max(1);
-                    let mut ground = |t: f64| {
+                    let mut ground = |t: f64| -> Ground {
                         let at = first.lerp(last, t);
+                        if let Some((point, sampled)) = shared
+                            && point == at
+                        {
+                            return sampled;
+                        }
                         dependency_keys(key, rounded(at), EXTENT as u32, targets);
                         let (lat, lon) = geo(key, at, EXTENT as u32);
                         let sample = surface.sample(lat, lon);
-                        (sample.quality != TerrainQuality::Stale)
-                            .then(|| (ecef(lat, lon, sample.height_ellipsoid) - centre, (lat, lon)))
+                        let sampled = (sample.quality != TerrainQuality::Stale)
+                            .then(|| (ecef(lat, lon, sample.height_ellipsoid) - centre, (lat, lon)));
+                        shared = Some((at, sampled));
+                        sampled
                     };
                     let mut from = ground(0.0);
                     for i in 0..pieces {
