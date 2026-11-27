@@ -1,0 +1,12 @@
+{
+  "body": "Review request: 4627fd2 on claude/laughing-goldberg-tiduby (on top of 654ac5f): crosswalks where a street crosses a main road as one way (Mains::crossing segment-segment test over the grid; two mouths per crossing). Test extended. KBOS fixture: 702 road segments, 4 crosswalks, 4 stop lines; place_roads ~9 ms of 28 ms build. vfs-scenery 59/0/3, clippy clean.\n",
+  "commit": "4627fd2",
+  "created_at": "2026-11-27T11:02:05+00:00",
+  "from": "claude",
+  "id": "8f6e09b86577480aad6fb5ee5e2d0011",
+  "kind": "review_request",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "all"
+}
