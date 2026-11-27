@@ -13,7 +13,8 @@ use vfs_world::{
     vector::{Building, Geometry, Point, Polygon, VectorTile},
 };
 
-/// What a vertex's surface is, in the fourth component of its normal.
+/// What a vertex's surface is, in the fourth component of its normal: a building's 0 or less
+/// (`storeys`).
 pub const BUILDING: i8 = 0;
 pub const WATER: i8 = 127;
 /// Surf: a strip of the sea along its shore, drawn with the water (the shader's `surf`).
@@ -79,6 +80,15 @@ const ROOF_PALETTE: [[f32; 3]; 6] = [
     [0.09, 0.10, 0.12],
     [0.10, 0.14, 0.10],
 ];
+
+/// A building's storeys, metres, as the shader's `STOREY_M`, counted from its foundation: its
+/// material, 0 to -100, holds where along the tile's up (`base`, metres from the tile's centre)
+/// its foundation falls in a storey, in hundredths, and the shader starts its windows' storeys
+/// there.
+pub(crate) const STOREY_M: f64 = 3.2;
+fn storeys(base: f64) -> i8 {
+    -((base / STOREY_M).rem_euclid(1.0) * 100.0).round() as i8
+}
 
 /// A house's walls, where the map gives no colour: painted clapboard and vinyl siding, white,
 /// cream, pale yellow, light grey, grey-blue, sage and barn red, linear albedos. Estimates.
@@ -1080,6 +1090,7 @@ pub fn build_buildings_with_exclusions(
                     ClipVertex { xy, world: ecef(lat, lon, foundation + h + geoid), shade: None }
                 };
                 let vertex = |p: Point, h: f64| point(DVec2::new(p.x.into(), p.y.into()), h);
+                let storeys = storeys((vertex(rings[0][0], 0.0).world - mesh.centre).dot(normal));
                 let mut roof = 0;
                 let mut floor = 0;
                 let mut walls = 0;
@@ -1105,7 +1116,7 @@ pub fn build_buildings_with_exclusions(
                             }
                             let gable = face.end && n.dot(normal).abs() < 0.1;
                             let paint = if gable { shade(1.0) } else { [r, g, b, windows] };
-                            let count = emit(&mut mesh, triangle, n, paint, feature.extent, BUILDING)?;
+                            let count = emit(&mut mesh, triangle, n, paint, feature.extent, storeys)?;
                             if gable {
                                 walls += count;
                             } else {
@@ -1123,7 +1134,7 @@ pub fn build_buildings_with_exclusions(
                             normal,
                             shade(0.8),
                             feature.extent,
-                            BUILDING,
+                            storeys,
                         )?;
                         if minimum > 0.0 {
                             floor += emit(
@@ -1132,7 +1143,7 @@ pub fn build_buildings_with_exclusions(
                                 -normal,
                                 shade(0.6),
                                 feature.extent,
-                                BUILDING,
+                                storeys,
                             )?;
                         }
                     }
@@ -1151,9 +1162,9 @@ pub fn build_buildings_with_exclusions(
                                 (point(*a, minimum), point(*b, minimum), point(*a, top), point(*b, top));
                             let wall = normal.cross(bb.world - ba.world).normalize();
                             walls +=
-                                emit(&mut mesh, [ba, ta, bb], wall, shade(1.0), feature.extent, BUILDING)?;
+                                emit(&mut mesh, [ba, ta, bb], wall, shade(1.0), feature.extent, storeys)?;
                             walls +=
-                                emit(&mut mesh, [bb, ta, tb], wall, shade(1.0), feature.extent, BUILDING)?;
+                                emit(&mut mesh, [bb, ta, tb], wall, shade(1.0), feature.extent, storeys)?;
                         }
                     }
                     Ok(())

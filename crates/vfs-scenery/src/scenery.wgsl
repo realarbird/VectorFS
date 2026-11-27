@@ -30,7 +30,8 @@ struct Varyings {
     @location(5) water: f32,
     // Where the point lies on the ripple plane, east and north, metres.
     @location(6) plane: vec2f,
-    // Its height along the plane's up, metres, for the storeys of the night windows.
+    // Its height along its tile's up over its building's storeys' datum, metres, for the storeys
+    // of the windows: where its foundation falls in a storey (mesh.rs's `storeys`).
     @location(7) height: f32,
     // The share of the night windows' full light its building gives off (mesh.rs), by height;
     // for water, how far the wind runs over it, as a share of the open sea's (its whitecaps); for
@@ -60,7 +61,8 @@ struct GBuffer {
         dot(draw.east.xyz, vertex.position) + draw.east.w,
         dot(draw.north.xyz, vertex.position) + draw.north.w,
     );
-    out.height = dot(draw.up.xyz, vertex.position) + draw.up.w;
+    let storey = select(0.0, round(-vertex.normal.w * 127.0) / 100.0, vertex.normal.w < 0.0);
+    out.height = dot(draw.lamp.xyz, vertex.position) - storey * STOREY_M;
     out.windows = vertex.albedo.a;
     return out;
 }
@@ -206,23 +208,30 @@ fn whitecaps(plane: vec2f, wind: vec2f, fetch: f32, dx: vec2f, dy: vec2f) -> f32
     return mix(foam, cover, smoothstep(0.1, 0.25, cells_per_pixel));
 }
 
-// Night windows: every wall a grid of bays BAY_M wide and storeys STOREY_M high, counted from a
-// datum on the plane, each with a pane in its middle. LIT_SHARE of them are lit, picked by a hash
+// Night windows: every wall a grid of bays BAY_M wide along the plane and storeys STOREY_M high
+// (mesh.rs's) counted from its building's foundation, each with a pane in its middle. LIT_SHARE of them are lit, picked by a hash
 // of the cell so the pattern stays put. Window light is warm interior light through glass, of the
 // order of 40 nits from an office or a block of flats; an estimate. A house's walls give off a
 // share of it (the vertex's `windows`, mesh.rs).
 const BAY_M: f32 = 3.0;
-const STOREY_M: f32 = 3.2;
 const LIT_SHARE: f32 = 0.35;
 const PANE: vec4f = vec4f(0.25, 0.75, 0.3, 0.75);
 const WINDOW_NITS: f32 = 40.0;
 const WINDOW_COLOUR: vec3f = vec3f(1.0, 0.72, 0.42);
 
-// The light a wall with outward `normal` gives off at night where it lies at `plane` and
-// `height`. `dx`, `dy`, `dhx` and `dhy` are the plane's and the height's change from one pixel to
-// the next. Where a bay spans under about four pixels the panes would shimmer, so the wall gives
-// off their average instead. Roofs and floors give off nothing.
-fn windows(plane: vec2f, height: f32, normal: vec3f, dx: vec2f, dy: vec2f, dhx: f32, dhy: f32) -> vec3f {
+// Daytime glass: every pane of the grid is glazed, dark, as the rooms behind give little light
+// back by day, and smooth, mirroring the sky and the sun as glass does (the resolve's specular,
+// whose dielectric 0.04 at normal incidence is glass's). Estimates.
+const GLASS_ALBEDO: vec3f = vec3f(0.03, 0.035, 0.04);
+const GLASS_ROUGHNESS: f32 = 0.08;
+const PANE_SHARE: f32 = (PANE.y - PANE.x) * (PANE.w - PANE.z);
+
+// The window grid where a wall with outward `normal` lies at `plane` and `height`: whether the
+// point is on a pane (x) and the pane lit at night (y), and how far the grid gives way to its
+// average (z), where a bay spans under about four pixels and the panes would shimmer. `dx`, `dy`,
+// `dhx` and `dhy` are the plane's and the height's change from one pixel to the next. Roofs and
+// floors have no panes.
+fn panes(plane: vec2f, height: f32, normal: vec3f, dx: vec2f, dy: vec2f, dhx: f32, dhy: f32) -> vec3f {
     if (abs(dot(normal, draw.up.xyz)) > 0.3) {
         return vec3f(0.0);
     }
@@ -232,11 +241,21 @@ fn windows(plane: vec2f, height: f32, normal: vec3f, dx: vec2f, dy: vec2f, dhx: 
     let f = fract(cell);
     let lit = select(0.0, 1.0, lattice(vec2i(floor(cell))) < LIT_SHARE);
     let pane = step(PANE.x, f.x) * step(f.x, PANE.y) * step(PANE.z, f.y) * step(f.y, PANE.w);
-    let average = LIT_SHARE * (PANE.y - PANE.x) * (PANE.w - PANE.z);
     let cells_per_pixel =
         max(max(abs(dot(dx, along)), abs(dot(dy, along))) / BAY_M, max(abs(dhx), abs(dhy)) / STOREY_M);
-    let shown = mix(lit * pane, average, smoothstep(0.15, 0.3, cells_per_pixel));
+    return vec3f(pane, lit, smoothstep(0.15, 0.3, cells_per_pixel));
+}
+
+// The light a wall gives off at night from its grid `p` (`panes`): its lit panes, or their
+// average.
+fn windows(p: vec3f, wall: f32) -> vec3f {
+    let shown = mix(p.y * p.x, LIT_SHARE * PANE_SHARE, p.z) * wall;
     return WINDOW_COLOUR * (WINDOW_NITS / NITS_PER_UNIT) * shown;
+}
+
+// How much of a wall is glass by day at its grid `p`: a pane, or the panes' share.
+fn glazing(p: vec3f, wall: f32) -> f32 {
+    return mix(p.x, PANE_SHARE, p.z) * wall;
 }
 
 // Surf where the sea meets the shore, on mesh.rs's strips along it (`distance` 0 at the shore to
@@ -308,16 +327,21 @@ fn surf(distance: f32, across: f32, plane: vec2f, wind: vec2f, dx: vec2f, dy: ve
             foam = max(foam, surf(in.windows, across, in.plane, wind, dx, dy));
         }
     }
+    // A building's walls, their window grid: glass by day, some panes lit at night.
+    let wall = 1.0 - in.water;
+    let grid = panes(in.plane, in.height, normal, dx, dy, dhx, dhy);
+    let glass = glazing(grid, wall);
     var out: GBuffer;
-    out.albedo = vec4f(mix(in.albedo, vec3f(FOAM_ALBEDO), foam), 1.0);
-    out.normal = vec4f(normal, mix(roughness, 1.0, foam));
+    out.albedo = vec4f(mix(mix(in.albedo, vec3f(FOAM_ALBEDO), foam), GLASS_ALBEDO, glass), 1.0);
+    out.normal = vec4f(normal, mix(mix(roughness, 1.0, foam), GLASS_ROUGHNESS, glass));
     out.motion = in.current.xy / in.current.w - in.previous.xy / in.previous.w;
-    // Water reflects as a dielectric does (the resolve's specular); buildings don't ask for it.
-    out.emissive = vec4f(0.0, 0.0, 0.0, in.water * (1.0 - foam));
+    // Water and glass reflect as dielectrics do (the resolve's specular); walls and roofs don't
+    // ask for it.
+    out.emissive = vec4f(0.0, 0.0, 0.0, in.water * (1.0 - foam) + glass);
     // Windows light up as the sun goes down, fully once it is 6 degrees under the horizon.
     let dusk = 1.0 - smoothstep(-0.1, 0.0, normalize(view.sun_local.xyz).z);
-    if (in.water < 0.5 && dusk > 0.0) {
-        out.emissive = vec4f(windows(in.plane, in.height, normal, dx, dy, dhx, dhy) * in.windows * dusk, 0.0);
+    if (dusk > 0.0) {
+        out.emissive = vec4f(windows(grid, wall) * in.windows * dusk, out.emissive.a);
     }
     return out;
 }

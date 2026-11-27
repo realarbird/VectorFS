@@ -184,8 +184,10 @@ impl Buildings {
             bind_group_layouts: &[Some(view_layout), Some(&draw_layout), Some(&lamp_light)],
             immediate_size: 0,
         });
-        // The frame's unit of radiance, for the night windows' light, and the streetlamps' light.
+        // The frame's unit of radiance, for the night windows' light, the windows' storeys as
+        // mesh.rs counts them, and the streetlamps' light.
         let constants = format!("const NITS_PER_UNIT: f32 = {:?};\n", vfs_render::NITS_PER_UNIT)
+            + &format!("const STOREY_M: f32 = {:?};\n", crate::mesh::STOREY_M as f32)
             + &lamp_pool_constants()
             + &crate::trees::tree_constants();
         let sources =
@@ -615,7 +617,7 @@ impl GeometryPass for Buildings {
     }
 }
 /// The ellipsoid's normal at `point`.
-fn zenith(point: DVec3) -> glam::Vec3 {
+pub(crate) fn zenith(point: DVec3) -> glam::Vec3 {
     let g = vfs_core::geodesy::from_ecef(point.to_array());
     let (lat, lon) = (g.lat, g.lon);
     glam::Vec3::new((lat.cos() * lon.cos()) as f32, (lat.cos() * lon.sin()) as f32, lat.sin() as f32)

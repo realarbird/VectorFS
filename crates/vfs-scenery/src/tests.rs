@@ -259,6 +259,35 @@ fn surf_whitens_the_seas_edge() {
     assert!(rows[..SIZE.1 as usize / 2].iter().all(|r| r.1 <= 2.0), "the open sea changes");
 }
 
+/// A building's windows count their storeys from its own foundation: every vertex of a building
+/// carries one phase in its material, and the shader's height over the datum it gives (along the
+/// tile's up, less the phase's storeys) is a whole number of storeys at the foundation, on ground
+/// of any height.
+#[test]
+fn windows_count_storeys_from_the_foundation() {
+    for ground in [0.0, 1.0, 37.3, 101.6] {
+        let s = surface(ground);
+        let m = build_buildings(&square(), &s).unwrap();
+        let materials: std::collections::BTreeSet<i8> =
+            m.vertices.iter().map(BuildingVertex::material).collect();
+        assert_eq!(materials.len(), 1, "{materials:?}");
+        let material = *materials.first().unwrap();
+        assert!((-100..=0).contains(&material), "{material}");
+        let up = DVec3::from_array(crate::pass::zenith(m.centre).to_array().map(f64::from));
+        // As the shader decodes it, from the vertex's snorm normal.
+        let storey = (f64::from(material) / 127.0 * -127.0).round() / 100.0;
+        let foundation = m
+            .vertices
+            .iter()
+            .map(|v| DVec3::from_array(v.position.map(f64::from)).dot(up))
+            .fold(f64::INFINITY, f64::min);
+        let datum = (foundation - storey * crate::mesh::STOREY_M) / crate::mesh::STOREY_M;
+        assert!(
+            (datum - datum.round()).abs() < 0.02,
+            "ground {ground}: the foundation {datum:.3} storeys up"
+        );
+    }
+}
 /// A house, 10 by 14 m and 7 m to its ridge, takes a pitched roof: closed but for its base, its
 /// ridge 7 m up along its long sides and its eaves the roof's rise below, its slopes facing up and
 /// out. Some houses are gabled, some hipped. A building too big, too odd in shape, on a raised base
@@ -1244,8 +1273,8 @@ fn wind_ripples_water_and_calm_leaves_it_a_mirror() {
 }
 
 /// Windows light up at night. A 60 m tower seen from 250 m off its east face, at the exposure an
-/// eye adapted to the dark reaches: by night its lit panes stand out from the wall; by day, with
-/// the sun up, the wall is plain.
+/// eye adapted to the dark reaches: by night its lit panes stand out brighter than the wall; by
+/// day, with the sun up, none does, and its glass shows darker than the sunlit wall.
 #[test]
 fn windows_light_up_at_night() {
     use vfs_render::{Capture, Exposure, FrameInputs};
@@ -1301,28 +1330,26 @@ fn windows_light_up_at_night() {
             enc.write_header().unwrap().write_image_data(pixels).unwrap();
         }
     }
-    // Panes show as sharp steps along the wall: the share of the wall's middle whose brightness
-    // jumps by more than 40 levels to the next pixel.
+    // Panes against the wall: the shares of the wall's middle more than 40 levels brighter and
+    // more than 40 darker than its median.
     let panes = |pixels: &[u8]| {
-        let luma = |x: u32, y: u32| {
-            let i = ((y * SIZE.0 + x) * 4) as usize;
-            pixels[i..i + 3].iter().map(|&c| f64::from(c)).sum::<f64>() / 3.0
-        };
-        let (mut steps, mut all) = (0, 0);
-        for y in SIZE.1 * 2 / 5..SIZE.1 * 3 / 5 {
-            for x in SIZE.0 * 3 / 8..SIZE.0 * 5 / 8 {
-                all += 1;
-                if (luma(x + 1, y) - luma(x, y)).abs() > 40.0 {
-                    steps += 1;
-                }
-            }
-        }
-        f64::from(steps) / f64::from(all)
+        let mut luma: Vec<f64> = (SIZE.1 * 2 / 5..SIZE.1 * 3 / 5)
+            .flat_map(|y| (SIZE.0 * 3 / 8..SIZE.0 * 5 / 8).map(move |x| ((y * SIZE.0 + x) * 4) as usize))
+            .map(|i| pixels[i..i + 3].iter().map(|&c| f64::from(c)).sum::<f64>() / 3.0)
+            .collect();
+        luma.sort_by(f64::total_cmp);
+        let median = luma[luma.len() / 2];
+        let share =
+            |pick: &dyn Fn(f64) -> bool| luma.iter().filter(|l| pick(**l)).count() as f64 / luma.len() as f64;
+        (share(&|l| l > median + 40.0), share(&|l| l < median - 40.0))
     };
-    let (night_steps, day_steps) = (panes(&dark), panes(&day));
-    eprintln!("pane edges: {night_steps:.3} of the wall by night, {day_steps:.3} by day");
-    assert!(night_steps > 0.02, "{night_steps:.3} of the wall steps at night: no lit panes");
-    assert!(day_steps < 0.005, "{day_steps:.3} of the wall steps by day");
+    let ((night_lit, _), (day_lit, day_glass)) = (panes(&dark), panes(&day));
+    eprintln!(
+        "lit panes: {night_lit:.3} of the wall by night, {day_lit:.3} by day; glass by day {day_glass:.3}"
+    );
+    assert!(night_lit > 0.02, "{night_lit:.3} of the wall lit at night: no lit panes");
+    assert!(day_lit < 0.005, "{day_lit:.3} of the wall lit by day");
+    assert!(day_glass > 0.1, "{day_glass:.3} of the wall dark glass by day");
 }
 
 #[test]
