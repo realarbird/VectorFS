@@ -96,6 +96,41 @@ pub fn decal_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     })
 }
 
+/// The G-buffer as a wet decal reads it: depth alone.
+pub fn wet_decal_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("wet decals"),
+        entries: &[wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Texture {
+                sample_type: wgpu::TextureSampleType::Depth,
+                view_dimension: wgpu::TextureViewDimension::D2,
+                multisampled: false,
+            },
+            count: None,
+        }],
+    })
+}
+
+/// The colour targets of a wet decal: the G-buffer's normal, its alpha (roughness) the lower of
+/// the two, and emissive, its alpha (the mirror's share) the higher; their colours untouched.
+pub fn wet_decal_targets() -> [Option<wgpu::ColorTargetState>; 2] {
+    let keep = |format, operation| {
+        let component = wgpu::BlendComponent {
+            src_factor: wgpu::BlendFactor::One,
+            dst_factor: wgpu::BlendFactor::One,
+            operation,
+        };
+        Some(wgpu::ColorTargetState {
+            format,
+            blend: Some(wgpu::BlendState { color: component, alpha: component }),
+            write_mask: wgpu::ColorWrites::ALPHA,
+        })
+    };
+    [keep(GBUFFER_NORMAL, wgpu::BlendOperation::Min), keep(GBUFFER_EMISSIVE, wgpu::BlendOperation::Max)]
+}
+
 /// The colour target of a decal: its albedo over the G-buffer's by its alpha, the occlusion kept.
 pub fn decal_target() -> wgpu::ColorTargetState {
     wgpu::ColorTargetState {
@@ -287,6 +322,14 @@ pub trait GeometryPass {
     /// decal's volume by its back faces wherever they lie at or behind the surface. Passes
     /// without decals leave the default.
     fn draw_decals(&self, _pass: &mut wgpu::RenderPass<'_>) {}
+    /// Lays the wet finish of the pass's decals, after [`GeometryPass::draw_decals`] and only
+    /// while the frame is wet ([`crate::Renderer::set_wetness`]): their roughness into the
+    /// G-buffer normal's alpha, the lower kept, and the share of mirror reflection they ask for
+    /// into the emissive alpha, the higher kept, so water and glass stay as they are. Group 2
+    /// holds only the depth ([`wet_decal_layout`]), as the normal and emissive are written; a
+    /// decal tells the ground's facing from the depth. Use [`wet_decal_targets`] and
+    /// [`decal_depth_state`]. Passes without decals leave the default.
+    fn draw_wet_decals(&self, _pass: &mut wgpu::RenderPass<'_>) {}
     /// Lights the frame's surfaces with the pass's lamps, after the resolve and before the
     /// clouds: additive into the lit frame, with no depth attachment. Group 0 holds the view and
     /// group 2 the G-buffer's albedo, normal and depth ([`lamp_light_layout`]), which the light

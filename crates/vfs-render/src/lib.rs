@@ -27,7 +27,8 @@ pub use frame::{
     CascadeViews, DEPTH_COMPARE, DEPTH_FORMAT, FOG_WGSL, FORWARD_WGSL, FrameView, GBUFFER_ALBEDO,
     GBUFFER_EMISSIVE, GBUFFER_MOTION, GBUFFER_NORMAL, GeometryPass, NITS_PER_UNIT, OverlayPass, VIEW_WGSL,
     decal_depth_state, decal_layout, decal_target, depth_state, forward_layout, gbuffer_targets,
-    lamp_light_layout, lamp_light_target, transparent_depth_state, transparent_target,
+    lamp_light_layout, lamp_light_target, transparent_depth_state, transparent_target, wet_decal_layout,
+    wet_decal_targets,
 };
 pub use glam;
 pub use gpu::{Gpu, NoAdapter, Presenter, smoke_test};

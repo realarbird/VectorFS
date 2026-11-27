@@ -239,7 +239,9 @@ ground as decals by vfs-render's decal stage (`vs_road` and `fs_road` in scenery
   0.3 m apart, edge lines 0.4 m in from a two-way road's paved edge; dashes are 3 m in every 12.
 - Unpaved ways (`surface` unpaved, or a track not mapped paved) are dirt, unmarked.
 - In rain (the view's wetness) asphalt and dirt darken to 0.55 of their albedo, paint to 0.85,
-  as the airport's pavement does; with only the albedo written, they don't mirror the sky.
+  as the airport's pavement does, and the renderer's wet decal stage (`fs_road_wet`) makes them
+  smooth (roughness 0.2) and mirroring, keeping the lower roughness and the higher mirror share
+  of what is there, so water and glass stay as they are. A tramway's rails are the street's.
 - Bridges and tunnels are left to the photograph (`RoadStats::brunnels`); steps, platforms,
   indoor corridors, ferries and piers aren't on the ground. Segments inside an airport kit's exclusion masks are left out
   (`RoadStats::excluded`).

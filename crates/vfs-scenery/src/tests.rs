@@ -2101,6 +2101,94 @@ fn roads_lie_on_the_ground_as_asphalt_with_markings_but_not_on_water() {
     assert!((at(&wet, 2140.0, 2080.0) - at(&with, 2140.0, 2080.0)).abs() <= 1.0);
 }
 
+/// A wet road mirrors the sky: from 1.5 m up, looking along a secondary road, the road 30 to 60 m
+/// ahead is brighter in the rain than dry, its darker albedo outshone by the sky it reflects at a
+/// grazing angle, while the ground beside it is the same but for the bloom.
+#[test]
+fn wet_roads_mirror_the_sky_at_a_grazing_view() {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (320, 240);
+    let Some(mut capture) = Capture::for_test(SIZE.0, SIZE.1) else {
+        return;
+    };
+    capture.add_reference_ground();
+    let at = |x: f64, y: f64, h: f64| {
+        let (lat, lon) = geo(key(), DVec2::new(x, y), 4096);
+        DVec3::from(to_ecef(lat, lon, h))
+    };
+    let (lat, lon) = geo(key(), DVec2::new(1560.0, 2048.0), 4096);
+    let s = surface(-surface(0.0).geoid(lat, lon) as f32);
+    let mut t = decode_tile(key(), "wet", &[]).unwrap();
+    road(&mut t, "secondary", &[(1500, 2048), (2600, 2048)], None);
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    link.want([Arc::new(t)]).unwrap();
+    let [_, e, d] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -d;
+    let eye = at(1560.0, 2052.0, 1.5);
+    let forward = (at(1760.0, 2052.0, 0.0) - eye).normalize();
+    let inputs = FrameInputs {
+        eye_ecef: eye,
+        forward: forward.as_vec3(),
+        up: up.as_vec3(),
+        fov_y: 40_f32.to_radians(),
+        sun: (up * 0.7 - e * 0.7).normalize().as_vec3(),
+        exposure: Exposure::Manual(8.0),
+        dt: 1.0 / 60.0,
+    };
+    let start = Instant::now();
+    while link.status().gpu_tiles != 1 {
+        capture.frame(&inputs).unwrap();
+        assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+    }
+    capture.frame(&inputs).unwrap();
+    let dry = capture.frame(&inputs).unwrap();
+    capture.renderer_mut().set_wetness(1.0);
+    capture.frame(&inputs).unwrap();
+    let wet = capture.frame(&inputs).unwrap();
+    if let Some(out) = std::env::var_os("VFS_ASSETS_OUT") {
+        let dir = std::path::Path::new(&out).join("scenery-captures");
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, pixels) in [("road-dry.png", &dry), ("road-wet.png", &wet)] {
+            let file = std::fs::File::create(dir.join(name)).unwrap();
+            let mut enc = png::Encoder::new(file, SIZE.0, SIZE.1);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            enc.write_header().unwrap().write_image_data(pixels).unwrap();
+        }
+    }
+    // The mean brightness over a few pixels about where a ground point falls in the frame.
+    let right = forward.cross(up).normalize();
+    let above = right.cross(forward);
+    let focal = f64::from(SIZE.1) / 2.0 / (20_f64.to_radians()).tan();
+    let mean = |pixels: &[u8], x: f64, y: f64| {
+        let rel = at(x, y, 0.0) - eye;
+        let z = rel.dot(forward);
+        let (px, py) = (
+            (f64::from(SIZE.0) / 2.0 + rel.dot(right) / z * focal).round() as i64,
+            (f64::from(SIZE.1) / 2.0 - rel.dot(above) / z * focal).round() as i64,
+        );
+        assert!((1..i64::from(SIZE.0) - 1).contains(&px) && (1..i64::from(SIZE.1) - 1).contains(&py));
+        let mut sum = 0.0;
+        for (x, y) in [(px, py), (px - 1, py), (px + 1, py)] {
+            let i = ((y * i64::from(SIZE.0) + x) * 4) as usize;
+            sum += pixels[i..i + 3].iter().map(|&c| f64::from(c)).sum::<f64>() / 3.0;
+        }
+        sum / 3.0
+    };
+    // 30 to 60 m ahead on the road's line (0.44 m a unit), and beside it, 7 m off.
+    for ahead in [70.0, 100.0, 135.0] {
+        let (dry_road, wet_road) = (mean(&dry, 1560.0 + ahead, 2048.0), mean(&wet, 1560.0 + ahead, 2048.0));
+        let (dry_grass, wet_grass) = (mean(&dry, 1560.0 + ahead, 2032.0), mean(&wet, 1560.0 + ahead, 2032.0));
+        eprintln!(
+            "wet road {ahead} units ahead: {dry_road:.1} dry, {wet_road:.1} wet; beside {dry_grass:.1}, {wet_grass:.1}"
+        );
+        assert!(wet_road > dry_road + 5.0, "{ahead}: {dry_road:.1} dry, {wet_road:.1} wet");
+        // Within the glow the brighter road blooms onto it.
+        assert!((wet_grass - dry_grass).abs() <= 2.0);
+    }
+}
+
 #[test]
 fn streetlamps_light_their_street_at_night_and_are_off_by_day() {
     use vfs_render::{Capture, Exposure, FrameInputs};

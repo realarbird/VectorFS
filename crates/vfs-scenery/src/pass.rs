@@ -5,7 +5,7 @@ use std::{collections::BTreeMap, num::NonZeroU64, sync::Arc};
 use vfs_render::{
     FOG_WGSL, FrameView, GeometryPass, Gpu, Hot, LAMP_POOLS_WGSL, Reloads, SHADOW_FORMAT, Shader,
     ShadowTarget, Uplight, VIEW_WGSL, decal_depth_state, decal_target, depth_state, gbuffer_targets,
-    lamp_pipelines, lamp_pool_constants,
+    lamp_pipelines, lamp_pool_constants, wet_decal_targets,
 };
 use vfs_world::{tiles::TileKey, vector::VectorTile};
 const SHADER: Shader = vfs_render::shader!("scenery.wgsl");
@@ -67,6 +67,7 @@ struct Pipelines {
     trees: wgpu::RenderPipeline,
     tree_shadow: wgpu::RenderPipeline,
     roads: wgpu::RenderPipeline,
+    wet_roads: wgpu::RenderPipeline,
 }
 /// Roads are laid from tiles reaching within this of the eye: where their decals have faded out
 /// (scenery.wgsl's ROAD_FADE_M).
@@ -209,6 +210,13 @@ impl Buildings {
             bind_group_layouts: &[Some(view_layout), Some(&draw_layout), Some(&decals)],
             immediate_size: 0,
         });
+        // And their wet finish reads only the depth there.
+        let wet_decals = vfs_render::wet_decal_layout(d);
+        let wet_road_layout = d.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("scenery wet roads"),
+            bind_group_layouts: &[Some(view_layout), Some(&draw_layout), Some(&wet_decals)],
+            immediate_size: 0,
+        });
         // The frame's unit of radiance, for the night windows' light, the windows' storeys as
         // mesh.rs counts them, the roads' boxes as roads.rs places them, and the streetlamps'
         // light.
@@ -298,35 +306,45 @@ impl Buildings {
                     cache: None,
                 })
             };
-            // Roads: a box a segment, by its back faces, over the G-buffer's albedo.
+            // Roads: a box a segment, by its back faces, over the G-buffer's albedo, and in the
+            // rain its wet finish over the normal's and emissive's alphas.
             let road_target = [Some(decal_target())];
-            let roads = d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some("scenery roads"),
-                layout: Some(&road_layout),
-                vertex: wgpu::VertexState {
-                    module: &module,
-                    entry_point: Some("vs_road"),
-                    compilation_options: Default::default(),
-                    buffers: &[Some(wgpu::VertexBufferLayout {
-                        array_stride: size_of::<RoadSegment>() as u64,
-                        step_mode: wgpu::VertexStepMode::Instance,
-                        attributes: &wgpu::vertex_attr_array![
-                            0=>Float32x3,1=>Float32,2=>Float32x3,3=>Float32,4=>Uint32
-                        ],
-                    })],
-                },
-                fragment: Some(wgpu::FragmentState {
-                    module: &module,
-                    entry_point: Some("fs_road"),
-                    compilation_options: Default::default(),
-                    targets: &road_target,
-                }),
-                primitive: wgpu::PrimitiveState { cull_mode: Some(wgpu::Face::Front), ..Default::default() },
-                depth_stencil: Some(decal_depth_state()),
-                multisample: wgpu::MultisampleState::default(),
-                multiview_mask: None,
-                cache: None,
-            });
+            let wet_targets = wet_decal_targets();
+            let road_pipeline = |label, layout, entry, targets| {
+                d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some(label),
+                    layout: Some(layout),
+                    vertex: wgpu::VertexState {
+                        module: &module,
+                        entry_point: Some("vs_road"),
+                        compilation_options: Default::default(),
+                        buffers: &[Some(wgpu::VertexBufferLayout {
+                            array_stride: size_of::<RoadSegment>() as u64,
+                            step_mode: wgpu::VertexStepMode::Instance,
+                            attributes: &wgpu::vertex_attr_array![
+                                0=>Float32x3,1=>Float32,2=>Float32x3,3=>Float32,4=>Uint32
+                            ],
+                        })],
+                    },
+                    fragment: Some(wgpu::FragmentState {
+                        module: &module,
+                        entry_point: Some(entry),
+                        compilation_options: Default::default(),
+                        targets,
+                    }),
+                    primitive: wgpu::PrimitiveState {
+                        cull_mode: Some(wgpu::Face::Front),
+                        ..Default::default()
+                    },
+                    depth_stencil: Some(decal_depth_state()),
+                    multisample: wgpu::MultisampleState::default(),
+                    multiview_mask: None,
+                    cache: None,
+                })
+            };
+            let roads = road_pipeline("scenery roads", &road_layout, "fs_road", &road_target[..]);
+            let wet_roads =
+                road_pipeline("scenery wet roads", &wet_road_layout, "fs_road_wet", &wet_targets[..]);
             let shadow_depth = wgpu::DepthStencilState {
                 format: SHADOW_FORMAT,
                 depth_write_enabled: Some(true),
@@ -336,6 +354,7 @@ impl Buildings {
             };
             Pipelines {
                 roads,
+                wet_roads,
                 lamps,
                 light,
                 trees: tree_pipeline("scenery trees", "vs_tree", true, depth_state()),
@@ -676,18 +695,10 @@ impl GeometryPass for Buildings {
         self.draw_trees(pass, &self.pipelines.trees, &self.tree_draws);
     }
     fn draw_decals(&self, pass: &mut wgpu::RenderPass<'_>) {
-        // The roads of tiles near enough, a box a segment, minor roads first.
-        if self.road_draws.is_empty() {
-            return;
-        }
-        pass.set_pipeline(&self.pipelines.roads);
-        pass.set_index_buffer(self.road_box.slice(..), wgpu::IndexFormat::Uint16);
-        for &(key, slot) in &self.road_draws {
-            let Some((buffer, count)) = &self.resident[&key].roads else { continue };
-            pass.set_bind_group(1, &self.draw_group, &[(u64::from(slot) * self.stride) as u32]);
-            pass.set_vertex_buffer(0, buffer.slice(..));
-            pass.draw_indexed(0..ROAD_BOX.len() as u32, 0, 0..*count);
-        }
+        self.draw_roads(pass, &self.pipelines.roads);
+    }
+    fn draw_wet_decals(&self, pass: &mut wgpu::RenderPass<'_>) {
+        self.draw_roads(pass, &self.pipelines.wet_roads);
     }
     fn draw_lamp_light(&self, pass: &mut wgpu::RenderPass<'_>) {
         // Every visible tile's streetlamps' light on the surfaces it reaches.
@@ -790,6 +801,20 @@ impl Buildings {
             if count > conifers {
                 pass.draw_indexed(broadleaf, 0, *conifers..*count);
             }
+        }
+    }
+    /// Draws the roads of tiles near enough with `pipeline`, a box a segment, paths first.
+    fn draw_roads(&self, pass: &mut wgpu::RenderPass<'_>, pipeline: &wgpu::RenderPipeline) {
+        if self.road_draws.is_empty() {
+            return;
+        }
+        pass.set_pipeline(pipeline);
+        pass.set_index_buffer(self.road_box.slice(..), wgpu::IndexFormat::Uint16);
+        for &(key, slot) in &self.road_draws {
+            let Some((buffer, count)) = &self.resident[&key].roads else { continue };
+            pass.set_bind_group(1, &self.draw_group, &[(u64::from(slot) * self.stride) as u32]);
+            pass.set_vertex_buffer(0, buffer.slice(..));
+            pass.draw_indexed(0..ROAD_BOX.len() as u32, 0, 0..*count);
         }
     }
     /// Draws every visible tile's streetlamps with `pipeline`, one instance each.

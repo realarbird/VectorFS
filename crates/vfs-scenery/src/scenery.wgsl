@@ -484,8 +484,8 @@ const ROAD_SLEEPER: vec3f = vec3f(0.11, 0.10, 0.09);
 const ROAD_RAIL: vec3f = vec3f(0.30, 0.30, 0.31);
 const ROAD_DIRT: vec3f = vec3f(0.17, 0.14, 0.10);
 // Wet from rain (the view's wetness, as the airport's pavement takes it): asphalt and dirt give
-// back about half the light, sealed paint a little less. They don't turn to a mirror here: the
-// decal writes only albedo.
+// back about half the light, sealed paint a little less; `fs_road_wet` makes them smooth and
+// mirroring.
 const ROAD_WET_DARKENING: f32 = 0.55;
 const ROAD_WET_PAINT_DARKENING: f32 = 0.85;
 const ROAD_YELLOW: vec3f = vec3f(0.45, 0.30, 0.04);
@@ -577,23 +577,55 @@ fn rails(v: f32, dv: f32) -> f32 {
     return band(v, dv, -c - h, -c + h) + band(v, dv, c - h, c + h);
 }
 
-@fragment fn fs_road(in: RoadOut) -> @location(0) vec4f {
-    let coord = vec2i(in.clip.xy);
-    let depth = textureLoad(decal_depth, coord, 0);
-    let size = vec2f(textureDimensions(decal_depth));
+// Where the surface at a pixel lies against a road segment: the surface's eye-relative point, how
+// far along the segment's line (from its start) and across it (left positive), how far over the
+// line, the line's level length, and how far out of the segment's capsule's spine.
+struct RoadPlace {
+    point: vec3f,
+    u: f32,
+    v: f32,
+    rise: f32,
+    run: f32,
+    reach: f32,
+}
+
+fn road_place(in: RoadOut, depth: f32, size: vec2f) -> RoadPlace {
     let ndc = vec2f(in.clip.x / size.x * 2.0 - 1.0, 1.0 - in.clip.y / size.y * 2.0);
     let w = view.inv_view_proj * vec4f(ndc, depth, 1.0);
-    let point = w.xyz / w.w;
+    var p: RoadPlace;
+    p.point = w.xyz / w.w;
     let up = draw.lamp.xyz;
     let d = in.end - in.start;
     let level = d - up * dot(d, up);
-    let run = length(level);
-    let dir = level / run;
-    let side = cross(up, dir);
-    let rel = point - in.start;
-    let u = dot(rel, dir);
-    let v = dot(rel, side);
-    let rise = dot(rel, up) - clamp(u / run, 0.0, 1.0) * dot(d, up);
+    p.run = length(level);
+    let dir = level / p.run;
+    let rel = p.point - in.start;
+    p.u = dot(rel, dir);
+    p.v = dot(rel, cross(up, dir));
+    p.rise = dot(rel, up) - clamp(p.u / p.run, 0.0, 1.0) * dot(d, up);
+    p.reach = length(vec2f(p.u - clamp(p.u, 0.0, p.run), p.v));
+    return p;
+}
+
+// How much of the pixel the road covers, soft over a pixel at its edge, fading out with distance
+// and where it spans few pixels.
+fn road_cover(in: RoadOut, p: RoadPlace, dv: f32) -> f32 {
+    let edge = clamp((in.half - p.reach) / max(dv, 0.02), 0.0, 1.0);
+    let far = 1.0 - smoothstep(ROAD_FADE_M.x, ROAD_FADE_M.y, length(p.point));
+    let seen = smoothstep(1.0, 3.0, 2.0 * in.half / max(dv, 1e-3));
+    return edge * far * seen;
+}
+
+@fragment fn fs_road(in: RoadOut) -> @location(0) vec4f {
+    let coord = vec2i(in.clip.xy);
+    let depth = textureLoad(decal_depth, coord, 0);
+    let place = road_place(in, depth, vec2f(textureDimensions(decal_depth)));
+    let point = place.point;
+    let u = place.u;
+    let v = place.v;
+    let run = place.run;
+    let reach = place.reach;
+    let up = draw.lamp.xyz;
     // How far the surface's place along and across the road moves from one pixel to the next,
     // before any pixel is left out.
     let du = fwidth(u);
@@ -601,8 +633,7 @@ fn rails(v: f32, dv: f32) -> f32 {
     if (depth <= 0.0) {
         discard;
     }
-    let reach = length(vec2f(u - clamp(u, 0.0, run), v));
-    if (reach > in.half || abs(rise) > ROAD_BOX_M) {
+    if (reach > in.half || abs(place.rise) > ROAD_BOX_M) {
         discard;
     }
     let normal = normalize(textureLoad(decal_normal, coord, 0).xyz);
@@ -669,13 +700,39 @@ fn rails(v: f32, dv: f32) -> f32 {
     let paint = min(yellow + white, 1.0);
     let wet = clamp(view.detail.y, 0.0, 1.0);
     colour *= mix(1.0, mix(ROAD_WET_DARKENING, ROAD_WET_PAINT_DARKENING, paint), wet);
-    // Soft over a pixel at its edge, fading out with distance and where it spans few pixels.
-    var cover = clamp((in.half - reach) / max(dv, 0.02), 0.0, 1.0);
+    var cover = road_cover(in, place, dv);
     // A tramway shows only its rails, set in the street.
     if (markings == 5u) {
         cover *= min(steel, 1.0);
     }
-    let far = 1.0 - smoothstep(ROAD_FADE_M.x, ROAD_FADE_M.y, length(point));
-    let seen = smoothstep(1.0, 3.0, 2.0 * in.half / max(dv, 1e-3));
-    return vec4f(colour, cover * far * seen);
+    return vec4f(colour, cover);
+}
+
+// A road's wet finish in the rain (the renderer's wet decal stage, which binds only the depth
+// at group 2): smooth, at the airport's wet roughness, and asking for the mirror's reflection
+// as wet pavement does, where the ground faces up (told from the depth, as the normal is being
+// written). A tramway's rails are the street's.
+const ROAD_WET_ROUGHNESS: f32 = 0.2;
+@group(2) @binding(0) var wet_depth: texture_depth_2d;
+struct WetFinish {
+    @location(0) normal: vec4f,
+    @location(1) emissive: vec4f,
+}
+@fragment fn fs_road_wet(in: RoadOut) -> WetFinish {
+    let coord = vec2i(in.clip.xy);
+    let depth = textureLoad(wet_depth, coord, 0);
+    let place = road_place(in, depth, vec2f(textureDimensions(wet_depth)));
+    let dv = fwidth(place.v);
+    let facing = abs(dot(normalize(cross(dpdx(place.point), dpdy(place.point))), draw.lamp.xyz));
+    if (depth <= 0.0 || place.reach > in.half || abs(place.rise) > ROAD_BOX_M || facing < 0.7) {
+        discard;
+    }
+    if (((in.kind >> 4u) & 15u) == 5u) {
+        discard;
+    }
+    let wet = clamp(view.detail.y, 0.0, 1.0) * road_cover(in, place, dv);
+    var out: WetFinish;
+    out.normal = vec4f(0.0, 0.0, 0.0, mix(1.0, ROAD_WET_ROUGHNESS, wet));
+    out.emissive = vec4f(0.0, 0.0, 0.0, wet);
+    return out;
 }
