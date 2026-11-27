@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-11-27T12:04:00+00:00",
+  "reason": "KBOS 04R day capture: roofs, roads, glass",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "4a491063897541e5b4e345e6248df0d4",
+  "updated_at": "2026-11-27T11:04:00+00:00"
+}
