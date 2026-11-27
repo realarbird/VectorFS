@@ -57,7 +57,9 @@ fn window_share(height: f64, footprint_m2: f64) -> f32 {
 /// roof's rise below it, never under `EAVE_LEAST_M`: where the height is too low for the pitch, the
 /// roof is flatter, and under `RISE_LEAST_M` of rise it stays flat. Up to `ROOF_MAX_HEIGHT_M`, two
 /// and a half storeys: taller, a small building is more often a flat-roofed three-decker or block.
-/// Roofing from `ROOF_PALETTE`: asphalt shingle greys and browns, red-brown, slate and painted
+/// An L, six such corners, takes a cross-gabled roof: a main wing gabled as a house is and a side
+/// wing at its pitch, its ridge lower, meeting the main roof in valleys (`pitched_roof` has the
+/// cut). Roofing from `ROOF_PALETTE`: asphalt shingle greys and browns, red-brown, slate and painted
 /// metal. Estimates.
 const ROOF_MAX_AREA_M2: f64 = 400.0;
 const ROOF_MAX_HEIGHT_M: f64 = 10.0;
@@ -90,16 +92,22 @@ pub(crate) const HOUSE_PALETTE: [[f32; 3]; 7] = [
     [0.33, 0.10, 0.07],
 ];
 
-/// A house's pitched roof.
+/// One face of a pitched roof: three points in the tile's units with their heights above the
+/// foundation, metres, and a point on the eaves' level inside the wing it covers, which it faces
+/// away from. An end face closes a wing's end, an upright gable on a gable roof.
+struct RoofFace {
+    points: [(DVec2, f64); 3],
+    inside: DVec2,
+    end: bool,
+}
+
+/// A house's pitched roof: the eaves' height above the foundation, metres, its faces, its outline
+/// for the walls (the footprint, in the tile's units, with any face corner on its sides) and its
+/// roofing.
 struct Pitched {
-    /// The eaves' and the ridge's heights above the foundation, metres.
     eave: f64,
-    ridge: f64,
-    /// The footprint's corners, in order, the first two along one long side.
-    corners: [Point; 4],
-    /// The ridge's ends over the first and the second short side, in the tile's units: one point
-    /// for a hip roof on a square.
-    ends: [DVec2; 2],
+    faces: Vec<RoofFace>,
+    outline: Vec<DVec2>,
     colour: [f32; 3],
 }
 
@@ -112,6 +120,34 @@ fn unit_hash(seed: u64, salt: u64) -> f64 {
     (h >> 11) as f64 / (1_u64 << 53) as f64
 }
 
+/// A four-cornered wing turned to start along a long side, with its length and width.
+fn wing(c: [DVec2; 4]) -> ([DVec2; 4], f64, f64) {
+    let long = |i: usize| c[i].distance(c[(i + 1) % 4]) + c[(i + 2) % 4].distance(c[(i + 3) % 4]);
+    let k = if long(0) >= long(1) { 0 } else { 1 };
+    let c = [0, 1, 2, 3].map(|i| c[(i + k) % 4]);
+    let length = (c[0].distance(c[1]) + c[2].distance(c[3])) / 2.0;
+    let width = (c[1].distance(c[2]) + c[3].distance(c[0])) / 2.0;
+    (c, length, width)
+}
+
+/// The faces of a wing `c` (starting along a long side) roofed from its eaves up to a ridge
+/// between `ends`, over the first and the second short side: the long sides' slopes and the ends.
+fn wing_faces(faces: &mut Vec<RoofFace>, c: [DVec2; 4], eave: f64, ridge: f64, ends: [DVec2; 2]) {
+    let inside = c.iter().sum::<DVec2>() / 4.0;
+    let [e0, e1, e2, e3] = c.map(|p| (p, eave));
+    let [r0, r1] = ends.map(|p| (p, ridge));
+    for (points, end) in [
+        ([e0, e1, r1], false),
+        ([e0, r1, r0], false),
+        ([e2, e3, r0], false),
+        ([e2, r0, r1], false),
+        ([e3, e0, r0], true),
+        ([e1, e2, r1], true),
+    ] {
+        faces.push(RoofFace { points, inside, end });
+    }
+}
+
 /// The pitched roof of the building with footprint `rings` (tile units, `scale` metres each) of
 /// `area_m2`, its base `minimum` and its top `height` metres up, if it takes one.
 fn pitched_roof(
@@ -122,46 +158,151 @@ fn pitched_roof(
     height: f64,
     seed: u64,
 ) -> Option<Pitched> {
-    if rings.len() != 1 || rings[0].len() != 4 || minimum > 0.0 {
+    if rings.len() != 1 || minimum > 0.0 {
         return None;
     }
     if area_m2 > ROOF_MAX_AREA_M2 || height > ROOF_MAX_HEIGHT_M {
         return None;
     }
-    let at = |i: usize| DVec2::new(rings[0][i % 4].x.into(), rings[0][i % 4].y.into());
-    for i in 0..4 {
-        let (a, b) = ((at(i + 3) - at(i)).normalize(), (at(i + 1) - at(i)).normalize());
+    let ring: Vec<DVec2> = rings[0].iter().map(|p| DVec2::new(p.x.into(), p.y.into())).collect();
+    let n = ring.len();
+    if n != 4 && n != 6 {
+        return None;
+    }
+    let at = |i: usize| ring[i % n];
+    for i in 0..n {
+        let (a, b) = ((at(i + n - 1) - at(i)).normalize(), (at(i + 1) - at(i)).normalize());
         if !a.is_finite() || !b.is_finite() || a.dot(b).abs() > ROOF_SQUARE_COS {
             return None;
         }
     }
-    let long = |i: usize| at(i).distance(at(i + 1)) + at(i + 2).distance(at(i + 3));
-    let k = if long(0) >= long(1) { 0 } else { 1 };
-    let corners = [0, 1, 2, 3].map(|i| rings[0][(i + k) % 4]);
-    let c = [0, 1, 2, 3].map(|i| at(i + k));
-    let length = (c[0].distance(c[1]) + c[2].distance(c[3])) / 2.0;
-    let width = (c[1].distance(c[2]) + c[3].distance(c[0])) / 2.0;
-    if length > ROOF_LONGEST * width {
-        return None;
-    }
     let pitch = (ROOF_PITCH_DEG.0 + (ROOF_PITCH_DEG.1 - ROOF_PITCH_DEG.0) * unit_hash(seed, 1)).to_radians();
-    let rise = (width * scale / 2.0 * pitch.tan()).min(height - EAVE_LEAST_M);
-    if rise < RISE_LEAST_M {
-        return None;
-    }
-    let (mut first, mut second) = ((c[3] + c[0]) / 2.0, (c[1] + c[2]) / 2.0);
-    if unit_hash(seed, 2) < HIP_SHARE {
-        // Each end slopes as the sides do: in by half the width.
-        if first.distance(second) <= width {
-            first = (first + second) / 2.0;
-            second = first;
-        } else {
-            let along = (second - first).normalize() * width / 2.0;
-            (first, second) = (first + along, second - along);
-        }
-    }
+    // The rise over a wing `width` tile units across, flatter where the height leaves no room.
+    let rise = |width: f64| (width * scale / 2.0 * pitch.tan()).min(height - EAVE_LEAST_M);
     let colour = ROOF_PALETTE[(unit_hash(seed, 3) * ROOF_PALETTE.len() as f64) as usize % ROOF_PALETTE.len()];
-    Some(Pitched { eave: height - rise, ridge: height, corners, ends: [first, second], colour })
+    if n == 4 {
+        let (c, length, width) = wing([0, 1, 2, 3].map(at));
+        if length > ROOF_LONGEST * width || rise(width) < RISE_LEAST_M {
+            return None;
+        }
+        let (mut first, mut second) = ((c[3] + c[0]) / 2.0, (c[1] + c[2]) / 2.0);
+        if unit_hash(seed, 2) < HIP_SHARE {
+            // Each end slopes as the sides do: in by half the width.
+            if first.distance(second) <= width {
+                first = (first + second) / 2.0;
+                second = first;
+            } else {
+                let along = (second - first).normalize() * width / 2.0;
+                (first, second) = (first + along, second - along);
+            }
+        }
+        let eave = height - rise(width);
+        let mut faces = Vec::with_capacity(6);
+        wing_faces(&mut faces, c, eave, height, [first, second]);
+        return Some(Pitched { eave, faces, outline: ring, colour });
+    }
+    // An L: five corners turning with the ring and one, the inner corner, against it.
+    let winding: f64 = (0..n).map(|i| at(i).perp_dot(at(i + 1))).sum();
+    let inner: Vec<usize> =
+        (0..n).filter(|&i| (at(i) - at(i + n - 1)).perp_dot(at(i + 1) - at(i)) * winding < 0.0).collect();
+    let [r] = inner[..] else {
+        return None;
+    };
+    // A cut from the inner corner along either side that meets it, on across to the far side,
+    // leaves the main wing, a strip the L's whole length, and the side wing, its end the cut. The
+    // main wing, the larger of the two cuts', is roofed as a house is, with gables; the side wing's
+    // ridge runs from the gable over its far end to the cut. Where the cut is along the main wing's
+    // eaves, the side wing, never the wider, has the lower ridge, which runs on into the main roof
+    // until its slopes meet the main roof's in two valleys; across the main wing's end, it abuts it.
+    let mut best: Option<(f64, Pitched)> = None;
+    for reversed in [false, true] {
+        let w = |i: usize| if reversed { at(r + n - i) } else { at(r + i) };
+        let (d, e) = (w(0) - w(5), w(3) - w(2));
+        let across = d.perp_dot(e);
+        if across.abs() < 1e-9 {
+            continue;
+        }
+        let (t, u) = ((w(2) - w(0)).perp_dot(e) / across, (w(2) - w(0)).perp_dot(d) / across);
+        if t <= 0.0 || u <= 0.0 || u >= 1.0 {
+            continue;
+        }
+        let cut = w(2) + e * u;
+        let main = [cut, w(3), w(4), w(5)];
+        let (c, length, width) = wing(main);
+        // The cut lies along the main wing's last side, from its last corner to its first: one of
+        // its long sides if the turned wing starts on its second side.
+        let along_eaves = c[0] == main[1];
+        let side = w(0).distance(cut);
+        if length > ROOF_LONGEST * width || (along_eaves && side > width) || rise(width) < RISE_LEAST_M {
+            continue;
+        }
+        let area =
+            main.iter().zip(main.iter().cycle().skip(1)).map(|(a, b)| a.perp_dot(*b)).sum::<f64>().abs();
+        if best.as_ref().is_some_and(|(a, _)| *a >= area) {
+            continue;
+        }
+        let eave = height - rise(width);
+        let (r0, r1) = ((c[3] + c[0]) / 2.0, (c[1] + c[2]) / 2.0);
+        let mut faces = Vec::with_capacity(16);
+        wing_faces(&mut faces, c, eave, height, [r0, r1]);
+        // The side wing at the main one's pitch: its ridge stands as far above the eaves as the
+        // main roof does that far in from them.
+        let ridge = eave + rise(width) * side / width;
+        let (far, near) = ((w(1) + w(2)) / 2.0, (w(0) + cut) / 2.0);
+        let mut into = (cut - w(0)).perp().normalize();
+        if into.dot(main.iter().sum::<DVec2>() / 4.0 - near) < 0.0 {
+            into = -into;
+        }
+        let k = (if along_eaves { near + into * side / 2.0 } else { near }, ridge);
+        // The main roof's face over the cut, a slope or the end, is open where the side wing's
+        // roof meets it: a fan from the side wing's ridge's end around the face's corners from
+        // the cut's far end to the inner corner.
+        let [e0, _, e2, e3] = c.map(|p| (p, eave));
+        let (r0, r1) = ((r0, height), (r1, height));
+        let main_inside = faces[0].inside;
+        let around = if along_eaves {
+            faces.drain(2..4);
+            // As wide as the main wing, the side wing's ridge meets the main one, splitting the
+            // far slope's triangle there, and the fan's triangle along the ridge has no area.
+            if side >= width * (1.0 - 1e-9) {
+                let split = [[e0, r1, k], [e0, k, r0]].map(|points| RoofFace {
+                    points,
+                    inside: main_inside,
+                    end: false,
+                });
+                faces.splice(1..2, split);
+            }
+            vec![e3, r0, r1, e2, (w(0), eave)]
+        } else {
+            // Off the end, the side wing is flush with a long side, from the cut's far end, and
+            // its slope there runs on from the main one, the same eaves at the same pitch: its
+            // ridge ends on the main gable's edge, where the main slope's triangle splits.
+            faces.remove(4);
+            let split =
+                [[e0, r1, k], [k, r1, r0]].map(|points| RoofFace { points, inside: main_inside, end: false });
+            faces.splice(1..2, split);
+            vec![r0, e3, (w(0), eave)]
+        };
+        for pair in around.windows(2) {
+            faces.push(RoofFace { points: [k, pair[0], pair[1]], inside: main_inside, end: !along_eaves });
+        }
+        let inside = (w(0) + w(1) + w(2) + cut) / 4.0;
+        let (a, b, f) = ((w(1), eave), (w(2), eave), (far, ridge));
+        for (points, end) in [
+            ([a, (w(0), eave), k], false),
+            ([a, k, f], false),
+            ([(cut, eave), b, f], false),
+            ([(cut, eave), f, k], false),
+            ([a, b, f], true),
+        ] {
+            faces.push(RoofFace { points, inside, end });
+        }
+        // The cut's far end splits the wall it meets, between `w(2)` and `w(3)`.
+        let mut outline = ring.clone();
+        outline.insert(if reversed { (r + n - 3) % n } else { (r + 2) % n } + 1, cut);
+        best = Some((area, Pitched { eave, faces, outline, colour }));
+    }
+    best.map(|(_, pitched)| pitched)
 }
 
 /// How far around each vertex of a river the ground is searched for its surface: a couple of
@@ -927,54 +1068,44 @@ pub fn build_buildings_with_exclusions(
                 let top = pitched.as_ref().map_or(height, |p| p.eave);
                 let shade = |k: f32| [colour[0] * k, colour[1] * k, colour[2] * k, windows];
                 let first = mesh.vertices.len();
-                let vertex = |p: Point, h: f64| {
-                    let (ll, geoid) = samples[&(p.x, p.y)];
-                    ClipVertex {
-                        xy: DVec2::new(p.x.into(), p.y.into()),
-                        world: ecef(ll.0, ll.1, foundation + h + geoid),
-                        shade: None,
-                    }
+                // A point `h` up from the foundation: a footprint corner's on its sampled ground,
+                // so walls and roofs meet; a roof's point between corners on the first corner's.
+                let (_, geoid) = samples[&(rings[0][0].x, rings[0][0].y)];
+                let point = |xy: DVec2, h: f64| {
+                    let corner = (xy.x as i32, xy.y as i32);
+                    let ((lat, lon), geoid) = match samples.get(&corner) {
+                        Some(&sample) if xy == DVec2::new(corner.0.into(), corner.1.into()) => sample,
+                        _ => (geo(tile.key, xy, feature.extent), geoid),
+                    };
+                    ClipVertex { xy, world: ecef(lat, lon, foundation + h + geoid), shade: None }
                 };
+                let vertex = |p: Point, h: f64| point(DVec2::new(p.x.into(), p.y.into()), h);
                 let mut roof = 0;
                 let mut floor = 0;
                 let mut walls = 0;
                 let emitted = (|| -> Result<()> {
                     if let Some(pitched) = &pitched {
-                        let [c0, c1, c2, c3] = pitched.corners.map(|p| vertex(p, pitched.eave));
-                        let (_, geoid) = samples[&(pitched.corners[0].x, pitched.corners[0].y)];
-                        let [r0, r1] = pitched.ends.map(|xy| {
-                            let (lat, lon) = geo(tile.key, xy, feature.extent);
-                            ClipVertex {
-                                xy,
-                                world: ecef(lat, lon, foundation + pitched.ridge + geoid),
-                                shade: None,
-                            }
-                        });
-                        let inside = [c0, c1, c2, c3].iter().map(|v| v.world).sum::<DVec3>() / 4.0;
                         let [r, g, b] = pitched.colour;
-                        // Each face, flat shaded: the long sides' slopes and the ends, sloping on a
-                        // hip roof and upright gables on a gable one, all facing out of the house.
-                        let faces = [
-                            [c0, c1, r1],
-                            [c0, r1, r0],
-                            [c2, c3, r0],
-                            [c2, r0, r1],
-                            [c3, c0, r0],
-                            [c1, c2, r1],
-                        ];
-                        for (i, face) in faces.into_iter().enumerate() {
-                            let [p, q, o] = face.map(|v| v.world);
-                            let mut n = (q - p).cross(o - p);
-                            if n.length_squared() < 1e-12 {
+                        // Each face, flat shaded: the slopes and the ends, sloping on a hip roof
+                        // and upright gables on a gable one, all facing out of their wing.
+                        for face in &pitched.faces {
+                            // A face of no area, a hip roof's on a square or where a side wing's
+                            // ridge meets the main one, is so on the house's own level ground,
+                            // not quite on the curved Earth's.
+                            let [p, q, o] =
+                                face.points.map(|(xy, h)| DVec3::new(xy.x * scale, xy.y * scale, h));
+                            if (q - p).cross(o - p).length_squared() < 1e-12 {
                                 continue;
                             }
-                            n = n.normalize();
-                            if ((p + q + o) / 3.0 - inside).dot(n) < 0.0 {
+                            let triangle = face.points.map(|(xy, h)| point(xy, h));
+                            let [p, q, o] = triangle.map(|v| v.world);
+                            let mut n = (q - p).cross(o - p).normalize();
+                            if ((p + q + o) / 3.0 - point(face.inside, pitched.eave).world).dot(n) < 0.0 {
                                 n = -n;
                             }
-                            let gable = i >= 4 && n.dot(normal).abs() < 0.1;
+                            let gable = face.end && n.dot(normal).abs() < 0.1;
                             let paint = if gable { shade(1.0) } else { [r, g, b, windows] };
-                            let count = emit(&mut mesh, face, n, paint, feature.extent, BUILDING)?;
+                            let count = emit(&mut mesh, triangle, n, paint, feature.extent, BUILDING)?;
                             if gable {
                                 walls += count;
                             } else {
@@ -1005,10 +1136,19 @@ pub fn build_buildings_with_exclusions(
                             )?;
                         }
                     }
-                    for ring in &rings {
+                    // The walls, around a pitched roof's outline: its footprint with any corner of
+                    // its faces on the footprint's sides, so each wall meets the roof edge to edge.
+                    let outlines: Vec<Vec<DVec2>> = match &pitched {
+                        Some(pitched) => vec![pitched.outline.clone()],
+                        None => rings
+                            .iter()
+                            .map(|ring| ring.iter().map(|p| DVec2::new(p.x.into(), p.y.into())).collect())
+                            .collect(),
+                    };
+                    for ring in &outlines {
                         for (a, b) in ring.iter().zip(ring.iter().cycle().skip(1)).take(ring.len()) {
                             let (ba, bb, ta, tb) =
-                                (vertex(*a, minimum), vertex(*b, minimum), vertex(*a, top), vertex(*b, top));
+                                (point(*a, minimum), point(*b, minimum), point(*a, top), point(*b, top));
                             let wall = normal.cross(bb.world - ba.world).normalize();
                             walls +=
                                 emit(&mut mesh, [ba, ta, bb], wall, shade(1.0), feature.extent, BUILDING)?;

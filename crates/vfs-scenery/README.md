@@ -73,8 +73,22 @@ where the height is too low, and under 0.8 m of rise the roof stays flat. A hip'
 its sides do; on a square it is a pyramid. Roofing is one of six greys, browns, red-brown, slate
 and green metal. A house with no mapped colour is sided: its walls take a house palette of white,
 cream, pale yellow, light grey, grey-blue, sage and barn red (albedos 0.1 to 0.62), lighter than
-the masonry palette other buildings take. `MeshStats::pitched` counts them: 97 of the 188 parts of the KBOS fixture tile.
-These are estimates, not data.
+the masonry palette other buildings take.
+
+An L, six such corners, takes a cross-gabled roof. A cut from its inner corner along either side
+meeting it, on across the footprint, leaves a main wing, a strip the L's whole length, and a side
+wing whose end is the cut; of the two cuts, the one leaving the larger main wing that's no more
+than four times as long as wide is taken. The main wing is gabled as a house is. The side wing
+takes the main roof's pitch, its ridge running from a gable over its far end to the cut, standing
+as far above the eaves as the main roof does that far in from them. Where the cut lies along the
+main wing's eaves, the side wing is never the wider: its ridge, lower or level, runs on into the
+main roof until its slopes meet the main one in two valleys, half the side wing's width in from
+the eaves. Where the cut lies across the main wing's end, the side wing is flush with one of its
+long sides, its slope there running on from the main one, and its roof abuts the main gable. The
+main roof's face over the cut is open where the side wing's roof meets it, and the wall the cut
+reaches is split there, so the roof and walls stay closed edge to edge. `MeshStats::pitched`
+counts both shapes: 147 of the 188 parts of the KBOS fixture tile, 50 of them Ls. These are
+estimates, not data.
 
 Roofs and floors are triangulated around holes; courtyard walls face into the courtyard.
 Ground-level bottoms (`render_min_height=0`) omit floors because they are buried in the surface;

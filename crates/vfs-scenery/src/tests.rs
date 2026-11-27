@@ -351,9 +351,18 @@ fn small_houses_take_pitched_roofs_and_others_stay_flat() {
     };
     // 30 m square: too big for a house.
     flat(tile(ring(&[(1000, 1000), (1068, 1000), (1068, 1068), (1000, 1068)]), Vec::new(), Some(7.0)));
-    // An L: not four corners.
+    // A U: eight corners.
     flat(tile(
-        ring(&[(1000, 1000), (1032, 1000), (1032, 1012), (1016, 1012), (1016, 1023), (1000, 1023)]),
+        ring(&[
+            (1000, 1000),
+            (1032, 1000),
+            (1032, 1023),
+            (1024, 1023),
+            (1024, 1010),
+            (1008, 1010),
+            (1008, 1023),
+            (1000, 1023),
+        ]),
         Vec::new(),
         Some(7.0),
     ));
@@ -365,6 +374,84 @@ fn small_houses_take_pitched_roofs_and_others_stay_flat() {
     flat(raised);
     // 3 m tall: no room for a rise over 2.4 m eaves.
     flat(tile(house, Vec::new(), Some(3.0)));
+}
+/// L-shaped houses, 7 m to the ridge, take cross-gabled roofs, closed but for their bases and wound
+/// outward throughout. A 14 by 10 m main wing with a 7 m wide side wing off one of its long sides:
+/// the main ridge at the house's height and the side wing's lower, at the same pitch, half its
+/// width over the eaves, running on into the main roof to the valleys' meeting, half its width in
+/// from the eaves. Two 7 m wide arms: the ridges meet. A 5 m wide side wing off the main wing's end
+/// abuts its gable.
+#[test]
+fn l_shaped_houses_take_cross_gabled_roofs() {
+    let s = surface(100.0);
+    // Each L's corners, about 0.44 m a tile unit here, with its main wing's width and its side
+    // wing's, both in tile units, its roof and wall triangles, its main roof's rise at 22 to 40
+    // degrees and the tile points where the side wing's ridge ends, against the main roof and over
+    // the far gable.
+    let valley = ring(&[(1000, 1000), (1032, 1000), (1032, 1023), (1016, 1023), (1016, 1035), (1000, 1035)]);
+    let arms = ring(&[(1000, 1000), (1032, 1000), (1032, 1016), (1016, 1016), (1016, 1035), (1000, 1035)]);
+    let abutting =
+        ring(&[(1000, 1000), (1044, 1000), (1044, 1012), (1032, 1012), (1032, 1023), (1000, 1023)]);
+    for (footprint, width, side, triangles, rises, inner, far) in [
+        // The main wing's far slope, its two gables and its near slope in four, around the
+        // valleys; the side wing's four slopes and its gable; seven walls, the cut splitting one.
+        (valley, 23.0, 16.0, (10, 17), 1.9..4.3, DVec2::new(1008.0, 1015.0), DVec2::new(1008.0, 1035.0)),
+        // The main wing, the longer arm, 16 by 35, its far slope in three, split where the
+        // ridges meet, and its near slope in three, around the valleys.
+        (arms, 16.0, 16.0, (10, 17), 1.3..3.0, DVec2::new(1008.0, 1008.0), DVec2::new(1032.0, 1008.0)),
+        // The main wing's far slope, its near slope in three, split where the side wing's runs on
+        // from it, its far gable and its near gable in two, around the side wing's end; the side
+        // wing's slopes and gable.
+        (abutting, 23.0, 12.0, (9, 18), 1.9..4.3, DVec2::new(1032.0, 1006.0), DVec2::new(1044.0, 1006.0)),
+    ] {
+        for id in 0..16 {
+            let mut t = tile(footprint.clone(), Vec::new(), Some(7.0));
+            t.buildings[0].id = Some(id);
+            let m = build_buildings(&t, &s).unwrap();
+            assert_eq!(m.stats.pitched, 1, "house {id}");
+            open_bottom(&m, 7);
+            let part = &m.parts[0];
+            assert_eq!((part.roof_triangles, part.wall_triangles), triangles, "house {id}");
+            // Wound alike: no edge runs the same way in two triangles.
+            let mut directed = std::collections::BTreeSet::new();
+            for tri in m.triangle_vertices() {
+                let p = tri.map(|v| v.position.map(|n| (f64::from(n) * 1000.0).round() as i64));
+                for (a, b) in [(0, 1), (1, 2), (2, 0)] {
+                    assert!(directed.insert((p[a], p[b])), "house {id}: faces wound against each other");
+                }
+            }
+            let up = m.centre.normalize();
+            for tri in m.triangle_vertices() {
+                let n = DVec3::from_array(tri[0].normal().map(f64::from));
+                let top = tri
+                    .map(|v| world_position(&m, &v))
+                    .iter()
+                    .map(|p| (*p - m.centre).dot(up))
+                    .fold(f64::MIN, f64::max);
+                assert!(n.dot(up) > -0.05 || top < 1.0, "house {id}: a face looks down");
+            }
+            let points: Vec<(DVec2, f64)> = m
+                .vertices
+                .iter()
+                .map(|v| {
+                    let p = world_position(&m, v);
+                    let ll = from_ecef(p.to_array());
+                    (xy(&m, p), ll.altitude - s.geoid(ll.lat, ll.lon) - 100.0)
+                })
+                .collect();
+            let ridge = points.iter().map(|p| p.1).fold(f64::NEG_INFINITY, f64::max);
+            assert!((ridge - 7.0).abs() < 0.01, "house {id}: ridge {ridge:.2} m up");
+            let eave = points.iter().map(|p| p.1).filter(|h| *h > 0.01).fold(f64::INFINITY, f64::min);
+            assert!(rises.contains(&(7.0 - eave)), "house {id}: eaves {eave:.2} m up");
+            let lower = eave + (7.0 - eave) * side / width;
+            for end in [inner, far] {
+                assert!(
+                    points.iter().any(|(p, h)| p.distance(end) < 0.05 && (h - lower).abs() < 0.01),
+                    "house {id}: no ridge end {lower:.2} m up at {end}"
+                );
+            }
+        }
+    }
 }
 #[test]
 fn courtyard_roofs_and_floors_leave_holes_open() {
@@ -581,14 +668,15 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
     assert_eq!(m.stats.polygons, 188);
     assert_eq!(m.parts.len(), 188);
     // The tile's two water polygons follow its buildings. The buildings were 2 914 triangles (8 742
-    // elements) before pitched roofs, which add each house's sloping faces and gable ends.
-    assert_eq!(m.water_first, 9912);
-    assert_eq!(m.water_first / 3, 3304);
+    // elements) before pitched roofs, which add each house's sloping faces and gable ends: 3 304
+    // with the 97 four-cornered houses', and 521 more with the 50 L-shaped houses' cross gables.
+    assert_eq!(m.water_first, 11475);
+    assert_eq!(m.water_first / 3, 3825);
     assert_eq!(m.stats.water, 2);
-    assert_eq!(m.stats.pitched, 97);
+    assert_eq!(m.stats.pitched, 147);
     // The sea's 173 shore edges with surf in the tile take 354 triangles after the water's.
     assert_eq!(m.stats.surf, 173);
-    assert_eq!(m.triangles(), 3864);
+    assert_eq!(m.triangles(), 4385);
     assert!(m.gpu_bytes() < m.element_count() * 20);
     assert_eq!(
         m.parts.iter().fold((0, 0, 0), |(w, r, f), p| (
@@ -596,7 +684,7 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
             r + p.roof_triangles,
             f + p.floor_triangles
         )),
-        (2306, 998, 0)
+        (2562, 1263, 0)
     );
     for part in &m.parts {
         assert_eq!(part.base_msl, 100.0);
@@ -2195,10 +2283,14 @@ fn draw_a_street_of_houses() {
     const SIZE: (u32, u32) = (640, 360);
     let Ok(dir) = std::env::var("VFS_SCENERY_SHOTS") else { return };
     let Some(mut capture) = Capture::for_test(SIZE.0, SIZE.1) else { return };
-    let s = surface(100.0);
+    // The street on the reference ground, the ellipsoid, so the houses stand on their shadows:
+    // sea level as deep below it as the geoid.
+    let (lat, lon) = geo(key(), DVec2::new(2140.0, 2050.0), 4096);
+    let s = surface(-surface(0.0).geoid(lat, lon) as f32);
     let mut t = decode_tile(key(), "test", &[]).unwrap();
     // Two rows of ten houses either side of an east-west street, 10 to 12 m wide and 13 to 16 m
-    // deep, on 30 m lots, gable ends to the street or to the side.
+    // deep, on 30 m lots, gable ends to the street or to the side; every third an L, a corner of
+    // half its width and half its depth cut out, or a wing half its width 4 m off its end.
     for row in 0..4 {
         for i in 0..10 {
             let id = (row * 10 + i) as u64;
@@ -2206,14 +2298,31 @@ fn draw_a_street_of_houses() {
             let (w, d) = if id.is_multiple_of(3) { (d, w) } else { (w, d) };
             let x = 1800 + i * 68;
             let y = 1900 + row * 70 + if row >= 2 { 40 } else { 0 };
+            let (m, n, wing) = (w / 2, d / 2, 10);
+            let exterior = match id % 6 {
+                1 => ring(&[
+                    (x, y),
+                    (x + w, y),
+                    (x + w, y + n),
+                    (x + w - m, y + n),
+                    (x + w - m, y + d),
+                    (x, y + d),
+                ]),
+                4 => ring(&[
+                    (x, y),
+                    (x + w, y),
+                    (x + w, y + d + wing),
+                    (x + w - m, y + d + wing),
+                    (x + w - m, y + d),
+                    (x, y + d),
+                ]),
+                _ => ring(&[(x, y), (x + w, y), (x + w, y + d), (x, y + d)]),
+            };
             t.buildings.push(VectorFeature {
                 id: Some(1000 + id),
                 ordinal: id as u32,
                 extent: 4096,
-                geometry: Geometry::Polygons(vec![Polygon {
-                    exterior: ring(&[(x, y), (x + w, y), (x + w, y + d), (x, y + d)]),
-                    holes: Vec::new(),
-                }]),
+                geometry: Geometry::Polygons(vec![Polygon { exterior, holes: Vec::new() }]),
                 attributes: Building { render_height: Some(6.5 + (id % 3) as f64), ..Building::default() },
             });
         }
@@ -2222,10 +2331,9 @@ fn draw_a_street_of_houses() {
     capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
     capture.add_reference_ground();
     link.want([Arc::new(t)]).unwrap();
-    let (lat, lon) = geo(key(), DVec2::new(2140.0, 2050.0), 4096);
     let [north, east, down] = ned_basis(lat, lon).map(DVec3::from);
     let up = -down;
-    let middle = DVec3::from(to_ecef(lat, lon, 100.0));
+    let middle = DVec3::from(to_ecef(lat, lon, 0.0));
     let eye = middle - north * 120.0 + up * 60.0;
     let forward = (middle - eye).normalize();
     let inputs = FrameInputs {
