@@ -1,10 +1,10 @@
 {
-  "agent": "codex",
-  "expires_at": "2026-11-25T23:59:58+00:00",
-  "reason": "KJAC timeout diagnosis and verification of capture follow-up to 7ed0f58",
+  "agent": "claude",
+  "expires_at": "2026-11-27T03:07:34+00:00",
+  "reason": "KJAC --capture-airport: what keeps each view from settling",
   "resource": "heavy-job",
   "schema_version": 1,
   "state": "held",
-  "token": "40cb2e9cd72749f1956675a64c785384",
-  "updated_at": "2026-11-25T22:29:58+00:00"
+  "token": "affa21438ca74626b84d0954b97c46cc",
+  "updated_at": "2026-11-27T02:07:34+00:00"
 }
