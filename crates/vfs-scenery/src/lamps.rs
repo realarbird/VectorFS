@@ -27,8 +27,8 @@ pub const MAX_TILE_LAMPS: usize = 16_384;
 /// A road counts as built up where at least this many buildings stand within
 /// `BUILT_UP_REACH_M` of it: a few houses each side along a suburban street; a farmstead's
 /// house and sheds fall short. An estimate.
-const BUILT_UP_REACH_M: f64 = 100.0;
-const BUILT_UP_BUILDINGS: f64 = 6.0;
+pub(crate) const BUILT_UP_REACH_M: f64 = 100.0;
+pub(crate) const BUILT_UP_BUILDINGS: f64 = 6.0;
 
 /// High-pressure sodium's orange and an LED's warm white, as a fraction of the intensity per
 /// channel; a street has one or the other. Both estimates, against the airport's incandescent
@@ -92,14 +92,14 @@ fn hash(parts: &[u64]) -> f64 {
 }
 
 /// The buildings' centres, tile units, bucketed for the built-up test.
-struct Buildings {
+pub(crate) struct Buildings {
     cell: f64,
     cells: usize,
     buckets: Vec<Vec<DVec2>>,
 }
 
 impl Buildings {
-    fn new(tile: &VectorTile, extent: f64, cell: f64) -> Self {
+    pub(crate) fn new(tile: &VectorTile, extent: f64, cell: f64) -> Self {
         let cells = (extent / cell).ceil().max(1.0) as usize;
         let mut buckets = vec![Vec::new(); cells * cells];
         for feature in &tile.buildings {
@@ -125,7 +125,7 @@ impl Buildings {
 
     /// The buildings a disc of `radius` around `p` would hold, from those within the tile, scaled
     /// up by how little of the disc the tile covers.
-    fn around(&self, p: DVec2, radius: f64, extent: f64) -> f64 {
+    pub(crate) fn around(&self, p: DVec2, radius: f64, extent: f64) -> f64 {
         let lo = ((p - radius) / self.cell).floor().max(DVec2::ZERO);
         let hi = ((p + radius) / self.cell).floor().min(DVec2::splat(self.cells as f64 - 1.0));
         let mut count = 0.0;

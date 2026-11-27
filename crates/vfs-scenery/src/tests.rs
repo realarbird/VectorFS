@@ -2189,6 +2189,122 @@ fn wet_roads_mirror_the_sky_at_a_grazing_view() {
     }
 }
 
+/// A street ending on a main road in a built-up place gets a crosswalk across its mouth: one,
+/// across the street, as long as it is wide, set back from the main road's edge by a metre and
+/// half its own width, drawn last. Without the houses around, none; a dead end, none.
+#[test]
+fn crosswalks_cross_a_streets_mouth_on_a_main_road_in_town() {
+    use crate::roads::{CROSSWALK_M, CROSSWALK_SETBACK_M, MARKINGS_CROSSWALK};
+    let s = surface(100.0);
+    let junction = |built_up: bool| {
+        let mut t = decode_tile(key(), "test", &[]).unwrap();
+        road(&mut t, "primary", &[(1000, 2048), (3000, 2048)], None);
+        road(&mut t, "minor", &[(2000, 2048), (2000, 1500)], None);
+        if built_up {
+            houses(&mut t, 1700, 2300, 1900);
+            houses(&mut t, 1700, 2300, 2100);
+        }
+        build_buildings(&t, &s).unwrap()
+    };
+    let rural = junction(false);
+    assert_eq!((rural.road_stats.crosswalks, rural.road_stats.rural_junctions), (0, 1));
+    let m = junction(true);
+    assert_eq!(m.road_stats.crosswalks, 1, "{:?}", m.road_stats);
+    let walk = m.roads.last().unwrap();
+    assert_eq!((walk.markings(), walk.half), (MARKINGS_CROSSWALK, (CROSSWALK_M / 2.0) as f32));
+    let world = |p: [f32; 3]| m.centre + DVec3::from_array(p.map(f64::from));
+    let (a, b) = (xy(&m, world(walk.start)), xy(&m, world(walk.end)));
+    let unit_m = world(walk.start).distance(world(walk.end)) / a.distance(b);
+    // Across the street (north-south), its width long, 6.5 m + 1 m + 1.5 m north of the junction.
+    assert!((a.y - b.y).abs() < 0.01, "{a} {b}");
+    assert!((a.distance(b) * unit_m - 7.5).abs() < 0.05);
+    let back = (2048.0 - (a.y + b.y) / 2.0) * unit_m;
+    assert!((back - (6.5 + CROSSWALK_SETBACK_M + CROSSWALK_M / 2.0)).abs() < 0.05, "{back:.2} m back");
+    assert!(((a.x + b.x) / 2.0 - 2000.0).abs() < 0.01);
+}
+
+/// A crosswalk shows: a side street meeting a main road among houses, seen from 15 m over its
+/// mouth, has white bars across it that the same junction with no houses around (so no
+/// crosswalk) lacks.
+#[test]
+fn crosswalks_show_as_white_bars() {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (320, 240);
+    let Some(mut capture) = Capture::for_test(SIZE.0, SIZE.1) else {
+        return;
+    };
+    capture.add_reference_ground();
+    let (lat, lon) = geo(key(), DVec2::new(2000.0, 2028.0), 4096);
+    let s = surface(-surface(0.0).geoid(lat, lon) as f32);
+    // The houses stand off the junction, out of the view, so only the crosswalk differs.
+    let scene = |generation: &str, built_up: bool| {
+        let mut t = decode_tile(key(), generation, &[]).unwrap();
+        road(&mut t, "primary", &[(1000, 2048), (3000, 2048)], None);
+        road(&mut t, "minor", &[(2000, 2048), (2000, 1500)], None);
+        if built_up {
+            houses(&mut t, 1800, 2200, 1900);
+            houses(&mut t, 1800, 2200, 2150);
+        }
+        Arc::new(t)
+    };
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    let [n, e, d] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -d;
+    let target = DVec3::from(to_ecef(lat, lon, 0.0));
+    let eye = target + up * 15.0 - n * 2.0;
+    let inputs = FrameInputs {
+        eye_ecef: eye,
+        forward: (target - eye).normalize().as_vec3(),
+        up: n.as_vec3(),
+        fov_y: 50_f32.to_radians(),
+        sun: (up + e * 0.3).normalize().as_vec3(),
+        exposure: Exposure::Manual(8.0),
+        dt: 1.0 / 60.0,
+    };
+    let show = |capture: &mut Capture, tile: Arc<VectorTile>| {
+        link.want([tile]).unwrap();
+        let start = Instant::now();
+        loop {
+            capture.frame(&inputs).unwrap();
+            if link.status().gpu_tiles == 1 {
+                capture.frame(&inputs).unwrap();
+                return capture.frame(&inputs).unwrap();
+            }
+            assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+        }
+    };
+    let town = show(&mut capture, scene("town", true));
+    let country = show(&mut capture, scene("country", false));
+    if let Some(out) = std::env::var_os("VFS_ASSETS_OUT") {
+        let dir = std::path::Path::new(&out).join("scenery-captures");
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = std::fs::File::create(dir.join("crosswalk.png")).unwrap();
+        let mut enc = png::Encoder::new(file, SIZE.0, SIZE.1);
+        enc.set_color(png::ColorType::Rgba);
+        enc.set_depth(png::BitDepth::Eight);
+        enc.write_header().unwrap().write_image_data(&town).unwrap();
+    }
+    let luma = |p: &[u8]| p[..3].iter().map(|&c| f64::from(c)).sum::<f64>() / 3.0;
+    let whiter = town
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(country.as_chunks::<4>().0)
+        .filter(|(a, b)| luma(*a) > luma(*b) + 30.0)
+        .count();
+    let darker = town
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(country.as_chunks::<4>().0)
+        .filter(|(a, b)| luma(*a) + 3.0 < luma(*b))
+        .count();
+    eprintln!("crosswalk: {whiter} pixels whiter, {darker} darker");
+    assert!(whiter > 1000, "{whiter} pixels whiter");
+    assert_eq!(darker, 0);
+}
+
 #[test]
 fn streetlamps_light_their_street_at_night_and_are_off_by_day() {
     use vfs_render::{Capture, Exposure, FrameInputs};
@@ -2641,8 +2757,8 @@ fn wood_frame(with_wood: bool) -> Option<Vec<u8>> {
 }
 
 /// Not a check: draws a street of houses from 120 m off and 60 m up, the sun behind, into
-/// `$VFS_SCENERY_SHOTS/houses.png`, for a look review of the roofs and siding. Run it with
-/// `--ignored` and `VFS_SCENERY_SHOTS` set.
+/// `$VFS_SCENERY_SHOTS/houses.png`, for a look review of the roofs, siding, windows, the street
+/// and its crosswalks. Run it with `--ignored` and `VFS_SCENERY_SHOTS` set.
 #[test]
 #[ignore = "writes a frame for look review"]
 fn draw_a_street_of_houses() {
@@ -2694,6 +2810,10 @@ fn draw_a_street_of_houses() {
             });
         }
     }
+    // A secondary road between the middle rows, a side street off it each way.
+    road(&mut t, "secondary", &[(1750, 2040), (2550, 2040)], None);
+    road(&mut t, "minor", &[(2190, 2040), (2190, 1860)], None);
+    road(&mut t, "minor", &[(2190, 2040), (2190, 2220)], None);
     let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
     capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
     capture.add_reference_ground();

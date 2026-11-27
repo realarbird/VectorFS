@@ -46,6 +46,17 @@ pub const MARKINGS_DOUBLE: u32 = 2;
 pub const MARKINGS_LANES: u32 = 3;
 pub const MARKINGS_RAIL: u32 = 4;
 pub const MARKINGS_TRAM: u32 = 5;
+/// A continental crosswalk: white bars along the traffic, across a road's mouth.
+pub const MARKINGS_CROSSWALK: u32 = 6;
+/// Crosswalks: where a street (minor or larger) ends on a main road (tertiary or larger) in a
+/// built-up place (the streetlamps' test), a crosswalk `CROSSWALK_M` wide lies across the street's
+/// mouth, `CROSSWALK_SETBACK_M` back from the main road's edge, its bars `CROSSWALK_BAR_M` wide
+/// every twice that (MUTCD's high-visibility pattern). Drawn after everything else. Estimates.
+pub const CROSSWALK_M: f64 = 3.0;
+pub const CROSSWALK_SETBACK_M: f64 = 1.0;
+pub const CROSSWALK_BAR_M: f64 = 0.6;
+/// A crosswalk's draw order, after the railways'.
+const CROSSWALK_RANK: u32 = 10;
 /// What a way is surfaced with: asphalt (its shade by class), concrete (footways), paving
 /// (pedestrian streets) or a railway's ballast. Unpaved ways are dirt whatever their class's.
 pub const MATERIAL_ASPHALT: u32 = 0;
@@ -173,6 +184,10 @@ pub struct RoadStats {
     /// Segments with ground not yet loaded under an end.
     pub missing_surface: usize,
     pub limited: bool,
+    /// Crosswalks laid, and streets' mouths on main roads left without one as too few buildings
+    /// stand near.
+    pub crosswalks: usize,
+    pub rural_junctions: usize,
 }
 
 /// The part of `p`-`q` inside the tile, `[0, extent]` on both axes, as the share of the way along
@@ -224,7 +239,11 @@ pub fn place_roads(
     let last = EXTENT as i32 - 1;
     let rounded =
         |p: DVec2| Point { x: (p.x.round() as i32).clamp(0, last), y: (p.y.round() as i32).clamp(0, last) };
-    'roads: for feature in &tile.transportation {
+    // For the crosswalks: each main road's pieces with half their width, tile units, and each
+    // street's ends, with the way into the street and its half width, tile units.
+    let mut mains: Vec<(usize, DVec2, DVec2, f64)> = Vec::new();
+    let mut mouths: Vec<(usize, DVec2, DVec2, f64)> = Vec::new();
+    'roads: for (index, feature) in tile.transportation.iter().enumerate() {
         let a = &feature.attributes;
         let Some(name) = a.class.as_deref() else { continue };
         let Some(class) = class(name, a.subclass.as_deref(), a.service.as_deref()) else { continue };
@@ -255,9 +274,23 @@ pub fn place_roads(
             | u32::from(oneway < 0) << 9
             | class.material << 10;
         let scale = EXTENT / f64::from(feature.extent);
+        let half_units = width / 2.0 / unit_m;
         for line in lines {
             let points: Vec<DVec2> =
                 line.iter().map(|p| DVec2::new(p.x.into(), p.y.into()) * scale).collect();
+            if !unpaved && class.material == MATERIAL_ASPHALT && (3..=8).contains(&class.rank) {
+                if class.rank >= 4 {
+                    mains.extend(points.windows(2).map(|w| (index, w[0], w[1], half_units)));
+                }
+                if let (Some(&a), Some(&b)) = (points.first(), points.get(1)) {
+                    mouths.push((index, a, b, half_units));
+                }
+                if let (Some(&a), Some(&b)) =
+                    (points.last(), points.len().checked_sub(2).and_then(|i| points.get(i)))
+                {
+                    mouths.push((index, a, b, half_units));
+                }
+            }
             let mut along = 0.0;
             for w in points.windows(2) {
                 let (p, q) = (w[0], w[1]);
@@ -309,7 +342,73 @@ pub fn place_roads(
             }
         }
     }
+    // Crosswalks across the streets' mouths on main roads in built-up places.
+    let buildings = crate::lamps::Buildings::new(tile, EXTENT, 64.0);
+    let reach = crate::lamps::BUILT_UP_REACH_M / unit_m;
+    for &(index, end, next, half) in &mouths {
+        if stats.limited || !(0.0..EXTENT).contains(&end.x) || !(0.0..EXTENT).contains(&end.y) {
+            continue;
+        }
+        // The main road it ends on, other than itself: within its half width and 2 m.
+        let Some(main_half) = mains
+            .iter()
+            .filter(|(i, a, b, h)| *i != index && segment_distance(end, *a, *b) <= h + 2.0 / unit_m)
+            .map(|m| m.3)
+            .reduce(f64::max)
+        else {
+            continue;
+        };
+        let into = next - end;
+        let back = main_half + (CROSSWALK_SETBACK_M + CROSSWALK_M / 2.0) / unit_m;
+        if into.length() <= back + CROSSWALK_M / 2.0 / unit_m {
+            continue;
+        }
+        if buildings.around(end, reach, EXTENT) < crate::lamps::BUILT_UP_BUILDINGS {
+            stats.rural_junctions += 1;
+            continue;
+        }
+        let into = into.normalize();
+        let middle = end + into * back;
+        let across = into.perp() * half;
+        let mut ground = |at: DVec2| {
+            dependency_keys(key, rounded(at), EXTENT as u32, targets);
+            let (lat, lon) = geo(key, at, EXTENT as u32);
+            let sample = surface.sample(lat, lon);
+            (sample.quality != TerrainQuality::Stale)
+                .then(|| ecef(lat, lon, sample.height_ellipsoid) - centre)
+        };
+        let (Some(s), Some(e)) = (ground(middle - across), ground(middle + across)) else {
+            stats.missing_surface += 1;
+            continue;
+        };
+        let (lat, lon) = geo(key, middle, EXTENT as u32);
+        if exclusions.iter().any(|mask| mask.contains(lat, lon)) {
+            stats.excluded += 1;
+            continue;
+        }
+        if segments.len() >= MAX_TILE_ROAD_SEGMENTS {
+            stats.limited = true;
+            break;
+        }
+        segments.push(RoadSegment {
+            start: s.as_vec3().to_array(),
+            half: (CROSSWALK_M / 2.0) as f32,
+            end: e.as_vec3().to_array(),
+            along: 0.0,
+            kind: CROSSWALK_RANK | MARKINGS_CROSSWALK << 4,
+            _pad: [0; 3],
+        });
+        stats.crosswalks += 1;
+    }
     segments.sort_by_key(RoadSegment::rank);
     stats.segments = segments.len();
     (segments, stats)
+}
+
+/// The distance from `p` to the segment `a`-`b`.
+fn segment_distance(p: DVec2, a: DVec2, b: DVec2) -> f64 {
+    let d = b - a;
+    let t =
+        if d.length_squared() > 0.0 { ((p - a).dot(d) / d.length_squared()).clamp(0.0, 1.0) } else { 0.0 };
+    (a + d * t).distance(p)
 }

@@ -223,6 +223,7 @@ impl Buildings {
         let constants = format!("const NITS_PER_UNIT: f32 = {:?};\n", vfs_render::NITS_PER_UNIT)
             + &format!("const STOREY_M: f32 = {:?};\n", crate::mesh::STOREY_M as f32)
             + &format!("const ROAD_BOX_M: f32 = {:?};\n", crate::roads::ROAD_BOX_M as f32)
+            + &format!("const CROSSWALK_BAR_M: f32 = {:?};\n", crate::roads::CROSSWALK_BAR_M as f32)
             + &lamp_pool_constants()
             + &crate::trees::tree_constants();
         let sources =

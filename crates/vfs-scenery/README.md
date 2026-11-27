@@ -246,7 +246,14 @@ ground as decals by vfs-render's decal stage (`vs_road` and `fs_road` in scenery
   indoor corridors, ferries and piers aren't on the ground. Segments inside an airport kit's exclusion masks are left out
   (`RoadStats::excluded`).
 - Paths come first in the buffer, then roads from minor to motorway, so a main road's markings
-  run on through a junction, then railways, so a level crossing's rails cross the asphalt.
+  run on through a junction, then railways, so a level crossing's rails cross the asphalt, then
+  crosswalks.
+- Crosswalks: where a paved street (minor or larger) ends within a main road's (tertiary or
+  larger) half width and 2 m of its line, in a built-up place (the streetlamps' test, six
+  buildings within 100 m), a crosswalk `CROSSWALK_M` (3 m) wide lies across the street's mouth,
+  `CROSSWALK_SETBACK_M` (1 m) and its half width back from the main road's edge, as long as the
+  street is wide: white bars `CROSSWALK_BAR_M` (0.6 m) wide every 1.2 m, from kerb to kerb, the
+  asphalt between untouched (`RoadStats::crosswalks`, and `rural_junctions` left without).
 - Dashes and sleepers are measured along the line past a segment's ends, so where the next
   segment's cap covers one's end they run on in step.
 - Segments per tile are capped at 60 000; past that the tile's remaining roads keep the
