@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-27T03:45:42+00:00",
+  "expires_at": "2026-11-27T02:49:50+00:00",
   "reason": "KJAC capture: runway designator look check",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "8dbcbc9490f04a1f953967a0141e6be8",
-  "updated_at": "2026-11-27T02:45:42+00:00"
+  "updated_at": "2026-11-27T02:49:50+00:00"
 }
