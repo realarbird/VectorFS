@@ -10,7 +10,7 @@ mod mesh;
 
 use std::collections::{HashMap, HashSet};
 use std::num::NonZeroU64;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -33,7 +33,10 @@ const SPLIT_PIXELS: f64 = 7.0;
 const MAX_DRAWS: usize = 3072;
 /// Uniform slots must sit on this alignment for dynamic offsets.
 const DRAW_STRIDE: u64 = 256;
-const BUILD_TIME: Duration = Duration::from_millis(6);
+/// How long a frame spends building terrain nodes, by default: about a third of a 60 Hz frame
+/// over a second's frames. A capture waiting for the ground to settle can allow more
+/// ([`TerrainLink::set_build_time`]), as its frames come a second apart on a software renderer.
+pub const BUILD_TIME: Duration = Duration::from_millis(6);
 const MESH_BUDGET: usize = 4000;
 /// Polar radius: the horizon test uses the smallest sphere inside the ellipsoid.
 const OCCLUDER_RADIUS: f64 = 6_356_752.0;
@@ -65,6 +68,8 @@ pub struct TerrainLink {
     /// The same, in its parts: nodes left unbuilt, imagery tiles asked for, and imagery tiles
     /// waiting to upload.
     parts: Mutex<[usize; 3]>,
+    /// How long a frame may spend building nodes, microseconds.
+    build_time: AtomicU64,
 }
 
 impl TerrainLink {
@@ -74,6 +79,7 @@ impl TerrainLink {
             wanted: Mutex::new(Vec::new()),
             pending: AtomicUsize::new(usize::MAX),
             parts: Mutex::new([0; 3]),
+            build_time: AtomicU64::new(BUILD_TIME.as_micros() as u64),
         })
     }
 
@@ -86,6 +92,11 @@ impl TerrainLink {
     /// view has settled, apart from tiles that failed and are waiting to be retried.
     pub fn pending(&self) -> usize {
         self.pending.load(Ordering::Relaxed)
+    }
+
+    /// Lets each frame spend `time` building nodes ([`BUILD_TIME`] by default).
+    pub fn set_build_time(&self, time: Duration) {
+        self.build_time.store(time.as_micros() as u64, Ordering::Relaxed);
     }
 
     /// [`pending`](Self::pending) in its parts, for a log: unbuilt nodes, imagery tiles asked
@@ -630,9 +641,10 @@ impl GeometryPass for Terrain {
             caster_builds.iter().filter(|k| !queued.contains(k)).map(|k| (*k, CASTER_PRIORITY)).collect();
         work.extend_from_slice(&caster_work);
         let started = Instant::now();
+        let budget = Duration::from_micros(self.link.build_time.load(Ordering::Relaxed));
         let mut unbuilt = 0;
         for (key, _) in &work {
-            if started.elapsed() > BUILD_TIME {
+            if started.elapsed() > budget {
                 unbuilt += 1;
                 continue;
             }

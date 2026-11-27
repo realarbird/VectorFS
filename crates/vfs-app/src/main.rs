@@ -82,6 +82,10 @@ const LOADING_LIMIT: Duration = Duration::from_secs(15);
 /// The longest the bench waits for terrain under the held view to stop streaming. Meshes build
 /// within a few milliseconds a frame, so a software adapter at a frame a second needs minutes.
 const BENCH_SETTLE_LIMIT: Duration = Duration::from_secs(180);
+/// How long each frame may spend building terrain while a capture waits for a view to settle: on
+/// a software renderer its frames come about a second apart, and the default (6 ms a frame) built
+/// some 15 nodes a second where a view from the ground wants hundreds.
+const SETTLE_BUILD_TIME: Duration = Duration::from_millis(250);
 
 /// Whether a held flight may start: terrain under the aircraft is resident and the view has
 /// finished streaming, or loading has taken long enough.
@@ -698,6 +702,8 @@ fn capture_terrain(dir: &std::path::Path) -> Result<()> {
         .inputs();
         let started = Instant::now();
         let mut quiet_frames = 0;
+        // Frames come seconds apart on a software renderer: let each build more ground.
+        world.link.set_build_time(SETTLE_BUILD_TIME);
         let mut pixels = capture.frame(&inputs)?;
         while quiet_frames < 20 && started.elapsed() < SETTLE_LIMIT {
             world.update(None);
@@ -705,6 +711,7 @@ fn capture_terrain(dir: &std::path::Path) -> Result<()> {
             quiet_frames = if world.settled() { quiet_frames + 1 } else { 0 };
             std::thread::sleep(Duration::from_millis(30));
         }
+        world.link.set_build_time(vfs_terrain::BUILD_TIME);
         if quiet_frames < 20 {
             println!(
                 "{name}: not settled after {:.0} s ({} elevation, {} terrain pending)",
@@ -811,6 +818,7 @@ fn capture_airport(dir: &std::path::Path) -> Result<()> {
             sun_azimuth: 220_f32.to_radians(),
             sun_elevation: sun_elevation.to_radians(),
         };
+        world.link.set_build_time(SETTLE_BUILD_TIME);
         while quiet_frames < 20 && started.elapsed() < SETTLE_LIMIT {
             world.update(Some([lat, lon, heading, 0.0]));
             if let Some(scenery) = &mut scenery {
@@ -828,6 +836,7 @@ fn capture_airport(dir: &std::path::Path) -> Result<()> {
             quiet_frames = if world.settled() && buildings { quiet_frames + 1 } else { 0 };
             std::thread::sleep(Duration::from_millis(30));
         }
+        world.link.set_build_time(vfs_terrain::BUILD_TIME);
         if quiet_frames < 20 {
             let scenery = scenery.as_ref().map_or(String::new(), |s| format!(", {}", s.pending()));
             let [unbuilt, imagery, uploading] = world.link.pending_parts();
