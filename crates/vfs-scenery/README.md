@@ -152,8 +152,14 @@ and the tile's surface stamp covers its ground.
   riparian one, at most 0.55 conifers, as cottonwoods, aspens and willows line the Snake River's
   banks (`TreeStats::riparian`). A tile knows only the water in its buffer, so near a seam water
   further off on the next tile doesn't count.
-- **Size:** conifers stand 14 to 26 m, their crowns a fifth as wide as they are tall;
-  broadleaves stand 10 to 20 m, a third as wide. Both stand lower toward the tree line, down to
+- **Species** (`SPECIES`, `Tree::species`): spruce and fir, pine, Douglas fir and hemlock among
+  conifers; aspen and birch, cottonwood and willow, maple and oak among broadleaves. Each sets the
+  crown's radius as a share of the height (0.17 to 0.38) and the foliage's green. Spruce and fir
+  lead the conifers towards the tree line (0.35 rising to 0.75 from 1 800 to 2 800 m), pines and
+  Douglas fir lower down; by water six in ten broadleaves are cottonwoods, the rest aspen;
+  elsewhere aspen and birch rise from 0.3 to 0.8 of the broadleaves from 1 000 to 1 800 m, and
+  maples and oaks take the rest.
+- **Size:** conifers stand 14 to 26 m and broadleaves 10 to 20 m, as wide as their species. Both stand lower toward the tree line, down to
   half their height between 2 700 and 3 300 m. Each has its own shade of green and its own turn.
 - **Budget:** a tile keeps at most 32 768 trees, conifers first; past that its remaining woods
   are left bare. A tree is 32 bytes in the tile's

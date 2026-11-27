@@ -44,6 +44,63 @@ const TIMBERLINE_M: (f64, f64) = (2700.0, 3300.0);
 const RIPARIAN_M: f64 = 100.0;
 const RIPARIAN_CONIFER: f64 = 0.55;
 
+/// A species, standing for trees that look alike from the air: its crown's radius as a share of
+/// its height and its foliage's green, linear albedo (scenery.wgsl's `TREE_GREENS`, written in
+/// from here). The first [`CONIFERS`] are conifers. Estimates.
+pub struct Species {
+    pub name: &'static str,
+    pub spread: f64,
+    pub green: [f32; 3],
+}
+pub const SPECIES: [Species; 6] = [
+    Species { name: "spruce and fir", spread: 0.17, green: [0.035, 0.068, 0.045] },
+    Species { name: "pine", spread: 0.24, green: [0.052, 0.078, 0.035] },
+    Species { name: "Douglas fir and hemlock", spread: 0.21, green: [0.042, 0.072, 0.038] },
+    Species { name: "aspen and birch", spread: 0.26, green: [0.088, 0.128, 0.05] },
+    Species { name: "cottonwood and willow", spread: 0.38, green: [0.072, 0.11, 0.05] },
+    Species { name: "maple and oak", spread: 0.34, green: [0.07, 0.106, 0.042] },
+];
+/// How many of [`SPECIES`] lead the list as conifers.
+pub const CONIFERS: u32 = 3;
+
+/// The species of a tree, a conifer or not as `conifer`, at `msl` metres above sea level, in a
+/// riparian wood or not, by `pick`, 0 to 1. Among conifers spruce and fir take over towards the
+/// tree line, pines and Douglas fir lower down; by water broadleaves are mostly cottonwoods and
+/// willows; elsewhere aspen and birch take over in the mountains, maples and oaks lower down.
+fn species(conifer: bool, msl: f64, riparian: bool, pick: f64) -> u32 {
+    if conifer {
+        let high = smoothstep(1800.0, 2800.0, msl);
+        let (spruce, pine) = (0.35 + 0.4 * high, 0.4 - 0.15 * high);
+        if pick < spruce {
+            0
+        } else if pick < spruce + pine {
+            1
+        } else {
+            2
+        }
+    } else if riparian {
+        if pick < 0.6 { 4 } else { 3 }
+    } else if pick < 0.3 + 0.5 * smoothstep(1000.0, 1800.0, msl) {
+        3
+    } else {
+        5
+    }
+}
+
+/// The species' greens as WGSL, for the shader.
+pub fn tree_constants() -> String {
+    let greens: Vec<String> = SPECIES
+        .iter()
+        .map(|s| format!("vec3f({:?}, {:?}, {:?})", s.green[0], s.green[1], s.green[2]))
+        .collect();
+    format!(
+        "const TREE_SPECIES: u32 = {}u;\nconst TREE_GREENS = array<vec3f, {}>({});\n",
+        SPECIES.len(),
+        SPECIES.len(),
+        greens.join(", ")
+    )
+}
+
 /// One tree as the shader reads it, an instance: its foot relative to the tile's centre.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
@@ -55,10 +112,17 @@ pub struct Tree {
     pub radius: f32,
     /// Its foliage's brightness, about 1.
     pub tint: f32,
-    /// 1 for a conifer, 0 for a broadleaf.
-    pub conifer: f32,
+    /// Its species, an index into [`SPECIES`].
+    pub species: u32,
     /// Its turn about its trunk, radians, so the shapes don't all line up.
     pub turn: f32,
+}
+
+impl Tree {
+    /// Whether it is a conifer, drawn as one.
+    pub fn conifer(&self) -> bool {
+        self.species < CONIFERS
+    }
 }
 
 /// What placing a tile's trees found.
@@ -361,23 +425,25 @@ pub fn place_trees(
                     let msl = sample.height_msl;
                     let mut share = CONIFER_FLOOR
                         + (1.0 - CONIFER_FLOOR) * smoothstep(CONIFER_HEIGHTS_M.0, CONIFER_HEIGHTS_M.1, msl);
-                    if blockers.riparian(p) {
+                    let riparian = blockers.riparian(p);
+                    if riparian {
                         share = share.min(RIPARIAN_CONIFER);
                         stats.riparian += 1;
                     }
                     let conifer = hash(&[cell[0], cell[1], 3]) < share;
                     let size = hash(&[cell[0], cell[1], 4]);
                     let stature = 1.0 - 0.5 * smoothstep(TIMBERLINE_M.0, TIMBERLINE_M.1, msl);
-                    // Conifers 14 to 26 m, narrow; broadleaves 10 to 20 m, round. Estimates.
-                    let (height, spread) =
-                        if conifer { (14.0 + 12.0 * size, 0.2) } else { (10.0 + 10.0 * size, 0.33) };
+                    let kind = species(conifer, msl, riparian, hash(&[cell[0], cell[1], 8]));
+                    // Conifers 14 to 26 m; broadleaves 10 to 20 m. Estimates.
+                    let height = if conifer { 14.0 + 12.0 * size } else { 10.0 + 10.0 * size };
+                    let spread = SPECIES[kind as usize].spread;
                     let height = height * stature;
                     let tree = Tree {
                         foot: (ecef(lat, lon, sample.height_ellipsoid) - centre).as_vec3().to_array(),
                         height: height as f32,
                         radius: (height * spread * (0.85 + 0.3 * hash(&[cell[0], cell[1], 5]))) as f32,
                         tint: (0.8 + 0.4 * hash(&[cell[0], cell[1], 6])) as f32,
-                        conifer: if conifer { 1.0 } else { 0.0 },
+                        species: kind,
                         turn: (std::f64::consts::TAU * hash(&[cell[0], cell[1], 7])) as f32,
                     };
                     if conifer { conifers.push(tree) } else { broadleaves.push(tree) }

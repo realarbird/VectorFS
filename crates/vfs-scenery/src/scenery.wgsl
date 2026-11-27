@@ -343,7 +343,8 @@ struct TreeIn {
     @location(4) height: f32,
     @location(5) radius: f32,
     @location(6) tint: f32,
-    @location(7) conifer: f32,
+    // An index into TREE_GREENS (trees.rs's SPECIES, written in ahead of this file).
+    @location(7) species: u32,
     @location(8) turn: f32,
 }
 struct TreeOut {
@@ -358,8 +359,6 @@ struct TreeOut {
 }
 const TREE_RANGE_M: f32 = 4000.0;
 // Foliage and bark albedos: a conifer's dark needles, a broadleaf's lighter leaves. Estimates.
-const CONIFER_GREEN: vec3f = vec3f(0.045, 0.075, 0.04);
-const BROADLEAF_GREEN: vec3f = vec3f(0.075, 0.115, 0.045);
 const BARK: vec3f = vec3f(0.11, 0.085, 0.06);
 const TREE_NOWHERE: vec4f = vec4f(2.0, 2.0, 2.0, 1.0);
 
@@ -400,7 +399,8 @@ fn tree_world(tree: TreeIn) -> vec3f {
     let axes = tree_axes(tree);
     let n = normalize(axes * (tree.normal / vec3f(tree.radius, tree.radius, tree.height)));
     out.normal = normalize(mix(n, axes[2], 0.3 * tree.crown));
-    let green = mix(BROADLEAF_GREEN, CONIFER_GREEN, tree.conifer) * tree.tint;
+    var greens = TREE_GREENS;
+    let green = greens[min(tree.species, TREE_SPECIES - 1u)] * tree.tint;
     out.albedo = mix(BARK, green, tree.crown);
     // Inner and lower foliage is shaded by the rest: less light reaches it.
     out.occlusion = mix(0.5, mix(0.55, 1.0, tree.position.z), tree.crown);

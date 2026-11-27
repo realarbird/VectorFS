@@ -1924,7 +1924,7 @@ fn trees_fill_a_wood_clear_of_its_road() {
         assert!((10.0..=26.0).contains(&tree.height) && tree.radius > 2.0 && tree.radius < 10.0, "{tree:?}");
     }
     // Conifers first.
-    assert!(trees.windows(2).all(|w| w[0].conifer >= w[1].conifer));
+    assert!(trees.windows(2).all(|w| w[0].conifer() >= w[1].conifer()));
     assert_eq!(trees, trees_of(&t, &s).0);
 }
 
@@ -1938,7 +1938,7 @@ fn conifers_take_over_with_height() {
     let share = low.conifers as f64 / low.trees as f64;
     assert!((share - 0.3).abs() < 0.05, "{share:.2} conifers at sea level");
     assert_eq!(high.conifers, high.trees);
-    assert!(high_trees.iter().all(|t| t.conifer == 1.0 && t.height >= 14.0));
+    assert!(high_trees.iter().all(|t| t.conifer() && t.height >= 14.0));
 }
 
 /// An airport kit's structure standing in a wood keeps its trees out: none stand inside its mask,
@@ -2002,13 +2002,59 @@ fn broadleaves_line_the_water_in_a_mountain_wood() {
             continue;
         };
         count.0 += 1;
-        count.1 += usize::from(tree.conifer == 1.0);
+        count.1 += usize::from(tree.conifer());
     }
     let share = near.1 as f64 / near.0 as f64;
     assert!(near.0 > 150 && (share - 0.55).abs() < 0.1, "{near:?} within 100 m of the bank");
     assert_eq!(far.0, far.1, "{far:?} further off");
     // The count takes in the trees from 95 to 100 m off too.
     assert!((near.0..near.0 + near.0 / 8).contains(&stats.riparian), "{stats:?}, {near:?}");
+}
+
+/// Woods hold several species: in the mountains spruce and fir lead the conifers and pines are
+/// fewer; by the sea pines and Douglas fir lead, and maples and oaks the broadleaves; by a river
+/// the broadleaves are mostly cottonwoods. Each conifer is a conifer species and each broadleaf
+/// a broadleaf one, its crown as wide as its species is.
+#[test]
+fn woods_hold_species_by_height_and_by_water() {
+    let mix = |t: &VectorTile, s: &SurfaceSnapshot| {
+        let (trees, _, _) = trees_of(t, s);
+        let mut counts = [0usize; 6];
+        for tree in &trees {
+            assert_eq!(tree.conifer(), tree.species < CONIFERS, "{tree:?}");
+            let spread =
+                f64::from(tree.radius) / f64::from(tree.height) / SPECIES[tree.species as usize].spread;
+            assert!((0.84..1.16).contains(&spread), "{tree:?}");
+            counts[tree.species as usize] += 1;
+        }
+        counts.map(|n| n as f64 / trees.len() as f64)
+    };
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    wood(&mut t, (1000, 1000), (2000, 2000));
+    let high = mix(&t, &surface(2500.0));
+    let low = mix(&t, &surface(10.0));
+    eprintln!("species at 2 500 m {high:.2?}, by the sea {low:.2?}");
+    // At 2 500 m all conifers, about 0.63 spruce and fir and 0.29 pines.
+    assert!(high[0] > 0.55 && high[1] < 0.35 && high[3..].iter().sum::<f64>() == 0.0, "{high:?}");
+    // By the sea 0.3 conifers, most of them pines and Douglas fir; the broadleaves mostly maple.
+    assert!(low[1] + low[2] > low[0] && low[5] > low[3] && low[4] == 0.0, "{low:?}");
+    // By a river at 2 000 m: the broadleaves near the bank mostly cottonwood.
+    t.water.push(VectorFeature {
+        id: None,
+        ordinal: 0,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(2000, 1000), (2000, 2000), (2600, 2000), (2600, 1000)]),
+            holes: Vec::new(),
+        }]),
+        attributes: Water { class: Some("river".into()), intermittent: None, brunnel: None },
+    });
+    let river = mix(&t, &surface(2000.0));
+    assert!(river[4] > river[3] && river[5] == 0.0, "{river:?}");
+    // The shader reads the same greens.
+    let constants = crate::trees::tree_constants();
+    assert!(constants.contains("const TREE_SPECIES: u32 = 6u;"), "{constants}");
+    assert!(constants.contains(&format!("vec3f({:?}, ", SPECIES[3].green[0])), "{constants}");
 }
 
 /// A wood across two tiles is one grid of trees: each tree is placed by one tile, none twice,

@@ -185,8 +185,9 @@ impl Buildings {
             immediate_size: 0,
         });
         // The frame's unit of radiance, for the night windows' light, and the streetlamps' light.
-        let constants =
-            format!("const NITS_PER_UNIT: f32 = {:?};\n", vfs_render::NITS_PER_UNIT) + &lamp_pool_constants();
+        let constants = format!("const NITS_PER_UNIT: f32 = {:?};\n", vfs_render::NITS_PER_UNIT)
+            + &lamp_pool_constants()
+            + &crate::trees::tree_constants();
         let sources =
             vec![VIEW_WGSL.into(), FOG_WGSL.into(), constants.into(), LAMP_POOLS_WGSL.into(), SHADER.into()];
         let pipelines = Hot::new(gpu, "scenery buildings", sources, move |gpu, source| {
@@ -241,7 +242,7 @@ impl Buildings {
                     array_stride: size_of::<Tree>() as u64,
                     step_mode: wgpu::VertexStepMode::Instance,
                     attributes: &wgpu::vertex_attr_array![
-                        3=>Float32x3,4=>Float32,5=>Float32,6=>Float32,7=>Float32,8=>Float32
+                        3=>Float32x3,4=>Float32,5=>Float32,6=>Float32,7=>Uint32,8=>Float32
                     ],
                 }),
             ];
