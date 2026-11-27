@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-27T03:20:48+00:00",
+  "expires_at": "2026-11-27T03:26:48+00:00",
   "reason": "KJAC --capture-airport: what keeps each view from settling",
   "resource": "heavy-job",
   "schema_version": 1,
   "state": "held",
   "token": "affa21438ca74626b84d0954b97c46cc",
-  "updated_at": "2026-11-27T02:20:48+00:00"
+  "updated_at": "2026-11-27T02:26:48+00:00"
 }
