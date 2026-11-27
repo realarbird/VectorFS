@@ -90,6 +90,20 @@ fn storeys(base: f64) -> i8 {
     -((base / STOREY_M).rem_euclid(1.0) * 100.0).round() as i8
 }
 
+/// A flat roof's roofing, hashed by building: white and light grey single-ply membranes (TPO,
+/// PVC, weathered white), gravel ballast, mid grey, black rubber (EPDM) and tar and gravel,
+/// linear albedos. A flat roof had been its walls' colour, a little darker, so a brick block
+/// wore a brick-red roof; from the air, where a town is mostly roofs, it read as painted.
+/// Estimates.
+pub(crate) const FLAT_ROOF_PALETTE: [[f32; 3]; 6] = [
+    [0.62, 0.62, 0.60],
+    [0.42, 0.42, 0.40],
+    [0.28, 0.27, 0.25],
+    [0.18, 0.18, 0.17],
+    [0.07, 0.07, 0.07],
+    [0.09, 0.085, 0.08],
+];
+
 /// A house's walls, where the map gives no colour: painted clapboard and vinyl siding, white,
 /// cream, pale yellow, light grey, grey-blue, sage and barn red, linear albedos. Estimates.
 pub(crate) const HOUSE_PALETTE: [[f32; 3]; 7] = [
@@ -1133,13 +1147,16 @@ pub fn build_buildings_with_exclusions(
                     }
                     // A flat roof, and a floor under a raised base.
                     let flat = if pitched.is_some() { &[][..] } else { triangles.as_chunks::<3>().0 };
+                    let [r, g, b] = FLAT_ROOF_PALETTE[(unit_hash(seed, 5) * FLAT_ROOF_PALETTE.len() as f64)
+                        as usize
+                        % FLAT_ROOF_PALETTE.len()];
                     for t in flat {
                         let p = t.map(|i| points[i]);
                         roof += emit(
                             &mut mesh,
                             p.map(|p| vertex(p, height)),
                             normal,
-                            shade(0.8),
+                            [r, g, b, windows],
                             feature.extent,
                             storeys,
                         )?;

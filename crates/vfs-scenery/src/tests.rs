@@ -288,6 +288,39 @@ fn windows_count_storeys_from_the_foundation() {
         );
     }
 }
+/// A flat roof is roofing, not its walls' colour: over a few dozen buildings, each roof's colour is
+/// one of the flat roofs' palette, and they don't all take the same one.
+#[test]
+fn flat_roofs_take_roofing_colours() {
+    let s = surface(100.0);
+    let up_facing = |m: &BuildingMesh| -> Vec<[f32; 3]> {
+        let up = m.centre.normalize();
+        m.vertices
+            .iter()
+            .filter(|v| DVec3::from_array(v.normal().map(f64::from)).dot(up) > 0.99)
+            .map(BuildingVertex::albedo)
+            .collect()
+    };
+    let mut seen = std::collections::BTreeSet::new();
+    for id in 0..24 {
+        let mut t =
+            tile(ring(&[(1000, 1000), (1200, 1000), (1200, 1200), (1000, 1200)]), Vec::new(), Some(20.0));
+        t.buildings[0].id = Some(id);
+        t.buildings[0].attributes.colour = Some("#a0522d".into());
+        let m = build_buildings(&t, &s).unwrap();
+        let roofs = up_facing(&m);
+        assert!(!roofs.is_empty());
+        for c in &roofs {
+            let k = crate::mesh::FLAT_ROOF_PALETTE
+                .iter()
+                .position(|p| p.iter().zip(c).all(|(p, c)| (p - c).abs() < 0.003))
+                .unwrap_or_else(|| panic!("building {id}: roof {c:?} isn't roofing"));
+            seen.insert(k);
+        }
+    }
+    assert!(seen.len() >= 4, "{seen:?}");
+}
+
 /// A house, 10 by 14 m and 7 m to its ridge, takes a pitched roof: closed but for its base, its
 /// ridge 7 m up along its long sides and its eaves the roof's rise below, its slopes facing up and
 /// out. Some houses are gabled, some hipped. A building too big, too odd in shape, on a raised base
