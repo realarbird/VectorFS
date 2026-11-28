@@ -1,10 +1,10 @@
 {
-  "agent": "claude",
-  "expires_at": "2026-11-28T19:31:45+00:00",
-  "reason": "full cargo xtask verify of the lane head c7ed058 before landing",
+  "agent": "antigravity",
+  "expires_at": "2026-11-28T20:33:01+00:00",
+  "reason": "KJAC --capture-airport diagnostic on c7ed058 with KJAC kit + baked detail.ktx2",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "ade127a2c59747fa9f3d9f4f96903054",
-  "updated_at": "2026-11-28T19:31:45+00:00"
+  "state": "held",
+  "token": "33923e95ae9f41fabeb73d8a5cca23e7",
+  "updated_at": "2026-11-28T19:33:01+00:00"
 }
