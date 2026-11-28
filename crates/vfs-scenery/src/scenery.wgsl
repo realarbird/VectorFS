@@ -747,3 +747,91 @@ struct WetFinish {
     out.emissive = vec4f(0.0, 0.0, 0.0, wet);
     return out;
 }
+
+// Traffic at night (roads.rs's segments, in the transparent pass): on each road from residential
+// streets to motorways, the cars in each segment, each a headlight and a taillight drawn as the
+// streetlamps' fixtures are (fs_lamp). Cars stand along the road at a spacing by its class with
+// gaps, measured on the road's own distance along its line, which runs on from segment to
+// segment, and move with the clock at its speed: on the right of a two-way road each way, or
+// all one way on a one-way road, across its lanes. The pattern repeats every `TRAFFIC_CYCLE`
+// cars and the speed is set so the clock's cycle moves it a whole number of them, so it runs on
+// when the clock wraps. Lights come on as the streetlamps' do. Densities, speeds and candela are
+// estimates: a car's two low beams some 2 000 cd towards the road ahead, its tail lamps 30.
+const TRAFFIC_CARS: u32 = 3u;
+// Mean spacing, metres, and speed, m/s, by class rank (residential to motorway).
+const TRAFFIC_SPACING = array<f32, 9>(1.0, 1.0, 1.0, 400.0, 180.0, 110.0, 80.0, 60.0, 45.0);
+const TRAFFIC_SPEED = array<f32, 9>(1.0, 1.0, 1.0, 10.0, 13.0, 15.0, 17.0, 22.0, 28.0);
+const TRAFFIC_HEAD_CD: f32 = 2000.0;
+const TRAFFIC_TAIL_CD: f32 = 30.0;
+const TRAFFIC_HEAD: vec3f = vec3f(1.0, 0.93, 0.8);
+const TRAFFIC_TAIL: vec3f = vec3f(1.0, 0.04, 0.02);
+// The lights' height over the road, how far ahead and behind the car's middle, and their lens.
+const TRAFFIC_LAMP_M: vec3f = vec3f(0.7, 2.0, 0.25);
+
+// A light's intensity towards the eye as a share of its peak, by the cosine `c` between the way
+// it shines and the way to the eye: a beam ahead, a little light to the side and none behind.
+fn traffic_lobe(c: f32) -> f32 {
+    return 0.03 + 0.97 * pow(max(c, 0.0), 4.0);
+}
+
+@vertex fn vs_traffic(@builtin(vertex_index) index: u32, road: RoadIn) -> LampOut {
+    var out: LampOut;
+    out.corner = lamp_corner(index % 6u);
+    out.colour = vec3f(0.0);
+    out.clip = LAMP_NOWHERE;
+    let rank = road.kind & 15u;
+    let unpaved = ((road.kind >> 8u) & 1u) == 1u;
+    let oneway = ((road.kind >> 12u) & 1u) == 1u;
+    let tail = ((index / 6u) & 1u) == 1u;
+    let car = (index / 12u) % TRAFFIC_CARS;
+    let back = index / (12u * TRAFFIC_CARS) == 1u;
+    let dusk = 1.0 - smoothstep(-0.07, -0.035, normalize(view.sun_local.xyz).z);
+    if (rank < 3u || rank > 8u || unpaved || dusk <= 0.0 || (oneway && back)) {
+        return out;
+    }
+    let up = draw.lamp.xyz;
+    let start = draw.origin.xyz + road.start;
+    let d = draw.origin.xyz + road.end - start;
+    let level = d - up * dot(d, up);
+    let run = length(level);
+    let dir = level / run;
+    // Which way this stream runs along the line: the second stream of a two-way road, or a
+    // one-way road's against its line, runs back.
+    let reversed = ((road.kind >> 9u) & 1u) == 1u;
+    let way = select(1.0, -1.0, back || (oneway && reversed));
+    let spacing = TRAFFIC_SPACING[rank];
+    let cycle = max(round(CLOCK_WRAP_S * TRAFFIC_SPEED[rank] / spacing), 1.0);
+    let shift = view.environment.w * cycle * spacing / CLOCK_WRAP_S * way;
+    // The cars of the stream in this segment, by their index along the road.
+    let n = i32(floor((road.along - shift) / spacing)) + i32(car);
+    let key = vec2i(((n % i32(cycle)) + i32(cycle)) % i32(cycle), select(17, 29, back));
+    if (lattice(key) > 0.7) {
+        return out;
+    }
+    let s = f32(n) * spacing + shift + 0.6 * spacing * lattice(key + vec2i(0, 101));
+    if (s < road.along || s >= road.along + run) {
+        return out;
+    }
+    // On the right of the way it runs (the segment's side is its left), or anywhere across a
+    // one-way road's lanes.
+    let side = cross(up, dir);
+    let lane = select(-way * 0.5 * road.half, (lattice(key + vec2i(0, 211)) - 0.5) * max(2.0 * road.half - 3.0, 0.0), oneway);
+    let heading = dir * way;
+    let middle = start + dir * (s - road.along) + side * lane + up * TRAFFIC_LAMP_M.x;
+    let shines = select(heading, -heading, tail);
+    let at = middle + shines * TRAFFIC_LAMP_M.y;
+    let distance = max(length(at), 1.0);
+    let per_pixel = draw.lamp.w;
+    let shown = clamp(TRAFFIC_LAMP_M.z / (distance * per_pixel), 2.0, 24.0);
+    let half = 0.5 * shown * distance * per_pixel;
+    let towards = at / distance;
+    let across = normalize(cross(towards, select(vec3f(0.0, 0.0, 1.0), vec3f(1.0, 0.0, 0.0), abs(towards.z) > 0.9)));
+    let top = cross(across, towards);
+    out.clip = view.view_proj * vec4f(at + (across * out.corner.x + top * out.corner.y) * half, 1.0);
+    let candela = select(TRAFFIC_HEAD_CD, TRAFFIC_TAIL_CD, tail);
+    let colour = select(TRAFFIC_HEAD, TRAFFIC_TAIL, tail);
+    let spread = max(half, 0.5 * TRAFFIC_LAMP_M.z);
+    let intensity = candela / NITS_PER_UNIT * traffic_lobe(dot(shines, -towards)) * dusk;
+    out.colour = colour * intensity * fog_through(at) / (SPRITE_PROFILE * spread * spread);
+    return out;
+}

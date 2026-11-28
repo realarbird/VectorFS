@@ -159,7 +159,7 @@ pub struct RoadSegment {
     /// How far along its road's line it starts, metres, for the dashes.
     pub along: f32,
     /// Its look: bits 0 to 3 its class's rank, 4 to 7 its markings, bit 8 unpaved, bit 9 one
-    /// way against its line's direction, bits 10 and 11 its material.
+    /// way against its line's direction, bits 10 and 11 its material, bit 12 one way at all.
     pub kind: u32,
     pub _pad: [u32; 3],
 }
@@ -178,6 +178,9 @@ impl RoadSegment {
     }
     pub fn material(&self) -> u32 {
         (self.kind >> 10) & 3
+    }
+    pub fn oneway(&self) -> bool {
+        self.kind & (1 << 12) != 0
     }
 }
 
@@ -281,7 +284,8 @@ pub fn place_roads(
             | markings << 4
             | u32::from(unpaved) << 8
             | u32::from(oneway < 0) << 9
-            | class.material << 10;
+            | class.material << 10
+            | u32::from(oneway != 0) << 12;
         let scale = EXTENT / f64::from(feature.extent);
         let half_units = width / 2.0 / unit_m;
         for line in lines {

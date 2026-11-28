@@ -5,7 +5,7 @@ use std::{collections::BTreeMap, num::NonZeroU64, sync::Arc};
 use vfs_render::{
     FOG_WGSL, FrameView, GeometryPass, Gpu, Hot, LAMP_POOLS_WGSL, Reloads, SHADOW_FORMAT, Shader,
     ShadowTarget, Uplight, VIEW_WGSL, decal_depth_state, decal_target, depth_state, gbuffer_targets,
-    lamp_pipelines, lamp_pool_constants, wet_decal_targets,
+    lamp_pipelines, lamp_pool_constants, transparent_depth_state, transparent_target, wet_decal_targets,
 };
 use vfs_world::{tiles::TileKey, vector::VectorTile};
 const SHADER: Shader = vfs_render::shader!("scenery.wgsl");
@@ -68,7 +68,13 @@ struct Pipelines {
     tree_shadow: wgpu::RenderPipeline,
     roads: wgpu::RenderPipeline,
     wet_roads: wgpu::RenderPipeline,
+    traffic: wgpu::RenderPipeline,
 }
+/// Traffic at night (scenery.wgsl's `vs_traffic`): residential streets' from tiles reaching within
+/// the roads' range, main roads' from those within `TRAFFIC_RANGE_M`. Each segment draws
+/// `TRAFFIC_CARS` cars each way, a headlight and a taillight each, six vertices a light.
+const TRAFFIC_RANGE_M: f64 = 8000.0;
+const TRAFFIC_VERTICES: u32 = 2 * 3 * 2 * 6;
 /// Roads are laid from tiles reaching within this of the eye: where their decals have faded out
 /// (scenery.wgsl's ROAD_FADE_M).
 const ROAD_RANGE_M: f64 = 2500.0;
@@ -102,8 +108,10 @@ struct Resident {
     trees: Option<(wgpu::Buffer, u32, u32)>,
     /// Whether its trees are far enough to draw in their simple shapes, as of this frame.
     trees_far: bool,
-    /// The tile's road segments, one instance each, minor roads first.
+    /// The tile's road segments, one instance each, paths first, and the ranges of them carrying
+    /// traffic: residential streets', then main roads'.
     roads: Option<(wgpu::Buffer, u32)>,
+    traffic: [std::ops::Range<u32>; 2],
     /// Which upload of a mesh this is, so a tile meshed again is told from the one before.
     upload: u64,
     /// The ellipsoid's normal at the tile's centre, the way its streetlamps stand.
@@ -131,9 +139,13 @@ pub struct Buildings {
     /// Of those, the ones with trees near enough to draw, and with roads.
     tree_draws: Vec<(TileKey, u32)>,
     road_draws: Vec<(TileKey, u32)>,
+    /// Tiles whose traffic shows, with their slots and whether their residential streets' does,
+    /// at night only.
+    traffic_draws: Vec<(TileKey, u32, bool)>,
     /// The road segments' box indices, and whether roads are laid (tests leave them out).
     road_box: wgpu::Buffer,
     roads: bool,
+    traffic: bool,
     /// Tiles whose trees cast into each of the sun's cascades, with their slots.
     tree_casters: [Vec<(TileKey, u32)>; 3],
     /// The tree shapes' vertices and indices (trees.rs), and where each shape lies in them.
@@ -344,6 +356,35 @@ impl Buildings {
                 })
             };
             let roads = road_pipeline("scenery roads", &road_layout, "fs_road", &road_target[..]);
+            // Traffic's lights, over the lit frame as the streetlamps' fixtures are.
+            let traffic_target = [Some(transparent_target())];
+            let traffic = d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("scenery traffic"),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some("vs_traffic"),
+                    compilation_options: Default::default(),
+                    buffers: &[Some(wgpu::VertexBufferLayout {
+                        array_stride: size_of::<RoadSegment>() as u64,
+                        step_mode: wgpu::VertexStepMode::Instance,
+                        attributes: &wgpu::vertex_attr_array![
+                            0=>Float32x3,1=>Float32,2=>Float32x3,3=>Float32,4=>Uint32
+                        ],
+                    })],
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some("fs_lamp"),
+                    compilation_options: Default::default(),
+                    targets: &traffic_target,
+                }),
+                primitive: wgpu::PrimitiveState { cull_mode: None, ..Default::default() },
+                depth_stencil: Some(transparent_depth_state()),
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache: None,
+            });
             let wet_roads =
                 road_pipeline("scenery wet roads", &wet_road_layout, "fs_road_wet", &wet_targets[..]);
             let shadow_depth = wgpu::DepthStencilState {
@@ -356,6 +397,7 @@ impl Buildings {
             Pipelines {
                 roads,
                 wet_roads,
+                traffic,
                 lamps,
                 light,
                 trees: tree_pipeline("scenery trees", "vs_tree", true, depth_state()),
@@ -425,8 +467,10 @@ impl Buildings {
             draws: Vec::new(),
             tree_draws: Vec::new(),
             road_draws: Vec::new(),
+            traffic_draws: Vec::new(),
             road_box,
             roads: true,
+            traffic: true,
             tree_casters: Default::default(),
             tree_shapes,
             casters: Default::default(),
@@ -445,6 +489,12 @@ impl Buildings {
     #[cfg(test)]
     pub(crate) fn test_without_roads(mut self) -> Self {
         self.roads = false;
+        self
+    }
+    /// Leaves the traffic out, for tests of the roads' own light at night.
+    #[cfg(test)]
+    pub(crate) fn test_without_traffic(mut self) -> Self {
+        self.traffic = false;
         self
     }
     #[cfg(test)]
@@ -568,6 +618,7 @@ impl GeometryPass for Buildings {
                                 trees: tree_buffer(gpu, &mesh.trees, mesh.tree_stats.conifers),
                                 trees_far: true,
                                 roads: road_buffer(gpu, &mesh.roads),
+                                traffic: traffic_ranges(&mesh.roads),
                                 uplight: mesh.lamps.iter().map(|lamp| lamp.uplight(mesh.centre)).collect(),
                                 upload: self.uploads,
                                 zenith: zenith(mesh.centre),
@@ -610,6 +661,9 @@ impl GeometryPass for Buildings {
         self.draws.clear();
         self.tree_draws.clear();
         self.road_draws.clear();
+        self.traffic_draws.clear();
+        // Traffic shows once the sun is down, as the streetlamps come on.
+        let night = view.sun_ecef.as_dvec3().dot(view.eye_ecef.normalize()) < (-1.0_f64).to_radians().sin();
         self.tree_casters.iter_mut().for_each(Vec::clear);
         self.casters.iter_mut().for_each(Vec::clear);
         let planes = planes(view);
@@ -640,9 +694,12 @@ impl GeometryPass for Buildings {
                 if r.trees.is_some() && f64::from(relative.length()) - r.bounds.1 < TREE_RANGE_M {
                     self.tree_draws.push((key, slot));
                 }
-                if self.roads && r.roads.is_some() && f64::from(relative.length()) - r.bounds.1 < ROAD_RANGE_M
-                {
+                let reach = f64::from(relative.length()) - r.bounds.1;
+                if self.roads && r.roads.is_some() && reach < ROAD_RANGE_M {
                     self.road_draws.push((key, slot));
+                }
+                if night && self.roads && self.traffic && r.roads.is_some() && reach < TRAFFIC_RANGE_M {
+                    self.traffic_draws.push((key, slot, reach < ROAD_RANGE_M));
                 }
             }
             // Buildings cast; water doesn't. Trees cast into the finer cascades, whether or not
@@ -708,6 +765,21 @@ impl GeometryPass for Buildings {
     fn draw_transparent(&self, pass: &mut wgpu::RenderPass<'_>) {
         // And the fixtures.
         self.draw_lamps(pass, &self.pipelines.lamps);
+        // And at night the traffic's lights.
+        if !self.traffic_draws.is_empty() {
+            pass.set_pipeline(&self.pipelines.traffic);
+            for &(key, slot, near) in &self.traffic_draws {
+                let r = &self.resident[&key];
+                let Some((buffer, _)) = &r.roads else { continue };
+                pass.set_bind_group(1, &self.draw_group, &[(u64::from(slot) * self.stride) as u32]);
+                pass.set_vertex_buffer(0, buffer.slice(..));
+                for (i, range) in r.traffic.iter().enumerate() {
+                    if (i == 1 || near) && !range.is_empty() {
+                        pass.draw(0..TRAFFIC_VERTICES, range.clone());
+                    }
+                }
+            }
+        }
     }
     fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>, target: ShadowTarget) {
         let ShadowTarget::Terrain(index) = target else { return };
@@ -741,6 +813,12 @@ fn tree_buffer(gpu: &Gpu, trees: &[Tree], conifers: usize) -> Option<(wgpu::Buff
     });
     gpu.queue.write_buffer(&buffer, 0, bytemuck::cast_slice(trees));
     Some((buffer, conifers as u32, trees.len() as u32))
+}
+/// The ranges of a tile's road segments (ordered by rank) carrying traffic: its residential
+/// streets' (rank 3), then its main roads' (tertiary to motorway, ranks 4 to 8).
+fn traffic_ranges(roads: &[RoadSegment]) -> [std::ops::Range<u32>; 2] {
+    let first = |rank: u32| roads.partition_point(|r| r.rank() < rank) as u32;
+    [first(3)..first(4), first(4)..first(9)]
 }
 /// A tile's road segments as an instance buffer, or none.
 fn road_buffer(gpu: &Gpu, roads: &[RoadSegment]) -> Option<(wgpu::Buffer, u32)> {

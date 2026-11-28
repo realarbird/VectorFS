@@ -2412,7 +2412,10 @@ fn wet_streets_mirror_their_lamps_at_night() {
     houses(&mut t, 1200, 2900, 2100);
     houses(&mut t, 1200, 2900, 1960);
     let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
-    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    // The lamps' reflections alone: the traffic's headlights would outshine them.
+    capture.add_pass_with(|gpu, layout| {
+        Box::new(Buildings::new(gpu, layout, Arc::clone(&link)).test_without_traffic())
+    });
     link.want([Arc::new(t)]).unwrap();
     let [n, _, d] = ned_basis(lat, lon).map(DVec3::from);
     let up = -d;
@@ -2463,6 +2466,95 @@ fn wet_streets_mirror_their_lamps_at_night() {
         "wet street: {streaks} road pixels brighter than the dry road's brightest ({brightest_dry:.0})"
     );
     assert!(streaks > 30, "{streaks} reflection pixels");
+}
+
+/// Traffic moves along the roads at night: from 30 m up at the east end of a primary road in open
+/// country (no streetlamps), looking west along it, cars coming show white headlights and cars
+/// going red taillights, and two seconds later they have moved; by day nothing moves.
+#[test]
+fn traffic_moves_along_the_roads_at_night() {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (320, 240);
+    let Some(mut capture) = Capture::for_test(SIZE.0, SIZE.1) else {
+        return;
+    };
+    capture.add_reference_ground();
+    let at = |x: f64, y: f64, h: f64| {
+        let (lat, lon) = geo(key(), DVec2::new(x, y), 4096);
+        DVec3::from(to_ecef(lat, lon, h))
+    };
+    let (lat, lon) = geo(key(), DVec2::new(2400.0, 2048.0), 4096);
+    let s = surface(-surface(0.0).geoid(lat, lon) as f32);
+    let mut t = decode_tile(key(), "traffic", &[]).unwrap();
+    road(&mut t, "primary", &[(1200, 2048), (2900, 2048)], None);
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    link.want([Arc::new(t)]).unwrap();
+    let [n, _, d] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -d;
+    let eye = at(2950.0, 2056.0, 30.0);
+    let frame = |capture: &mut Capture, sun: DVec3, exposure: Exposure, dt: f32| {
+        let inputs = FrameInputs {
+            eye_ecef: eye,
+            forward: (at(2300.0, 2048.0, 0.0) - eye).normalize().as_vec3(),
+            up: up.as_vec3(),
+            fov_y: 40_f32.to_radians(),
+            sun: sun.normalize().as_vec3(),
+            exposure,
+            dt,
+        };
+        capture.frame(&inputs).unwrap()
+    };
+    let (night_sun, night) = (-up * 0.5 + n, Exposure::Manual(0.18 * 131_072.0));
+    let start = Instant::now();
+    while link.status().gpu_tiles != 1 {
+        frame(&mut capture, night_sun, night, 1.0 / 60.0);
+        assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+    }
+    // The clock moves on after each frame by its time step: a frame's `dt` shows in the next.
+    let first = frame(&mut capture, night_sun, night, 2.0);
+    let later = frame(&mut capture, night_sun, night, 1.0 / 60.0);
+    let (day_sun, day) = (up + n * 0.3, Exposure::Manual(8.0));
+    let day_first = frame(&mut capture, day_sun, day, 2.0);
+    let day_later = frame(&mut capture, day_sun, day, 1.0 / 60.0);
+    if let Some(out) = std::env::var_os("VFS_ASSETS_OUT") {
+        let dir = std::path::Path::new(&out).join("scenery-captures");
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, pixels) in [("traffic-night.png", &first), ("traffic-night-2s.png", &later)] {
+            let file = std::fs::File::create(dir.join(name)).unwrap();
+            let mut enc = png::Encoder::new(file, SIZE.0, SIZE.1);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            enc.write_header().unwrap().write_image_data(pixels).unwrap();
+        }
+    }
+    let px = |p: &[u8]| [p[0], p[1], p[2]].map(i32::from);
+    let white = first.as_chunks::<4>().0.iter().filter(|p| px(*p).iter().all(|&c| c > 120)).count();
+    // Tail lamps are faint, 30 cd against the headlights' 2 000.
+    let red = first
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|p| {
+            let [r, g, _] = px(*p);
+            r > 40 && r > 2 * g
+        })
+        .count();
+    let moved = |a: &[u8], b: &[u8]| {
+        a.as_chunks::<4>()
+            .0
+            .iter()
+            .zip(b.as_chunks::<4>().0)
+            .filter(|(a, b)| px(*a).iter().zip(px(*b)).any(|(x, y)| (x - y).abs() > 30))
+            .count()
+    };
+    let (night_moved, day_moved) = (moved(&first, &later), moved(&day_first, &day_later));
+    eprintln!(
+        "traffic: {white} white and {red} red pixels at night, {night_moved} moved in 2 s; {day_moved} by day"
+    );
+    assert!(white > 4 && red >= 2, "{white} white, {red} red");
+    assert!(night_moved > 20, "{night_moved} pixels moved");
+    assert_eq!(day_moved, 0);
 }
 
 #[test]

@@ -260,6 +260,12 @@ ground as decals by vfs-render's decal stage (`vs_road` and `fs_road` in scenery
   crosses the lanes coming to the junction: the right half of a two-way street (traffic keeps
   right), all of a one-way street coming to it, none of one leaving it (`RoadStats::stop_lines`).
   A street mapped as one way right across a main road has a mouth each side of the crossing.
+- At night the segments carry traffic (`vs_traffic` in scenery.wgsl): on residential streets and
+  main roads, cars at a spacing and speed by class, measured on the road's distance along its
+  line so streams run on across segments, on the right each way or all one way across the lanes
+  of a one-way road (`RoadSegment::oneway`), each a headlight and a tail light drawn as the
+  streetlamps' fixtures are. Residential streets' from tiles within 2.5 km, main roads' within
+  8 km (instance ranges by rank, `traffic_ranges` in pass.rs).
 - On the KBOS fixture tile `place_roads` lays 702 segments, 4 crosswalks and 4 stop lines in
   about 6.6 ms, on the mesher's thread. Nearly all of it is the ground's samples, some 10 µs
   each (`SurfaceSnapshot::sample` also works out a normal and clones two strings); a line's
