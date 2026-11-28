@@ -3569,3 +3569,63 @@ fn the_worker_builds_the_far_sea_round_its_near_region() {
     }
     link.shutdown();
 }
+
+/// Sea over the west of tile `key` to a zigzag shore of `n` vertices near x = 2 004, with an island
+/// that touches the shore at its vertex (2 000, 2 048).
+fn coast(key: TileKey, n: i32) -> VectorTile {
+    let mut shore: Vec<(i32, i32)> = vec![(-64, -64)];
+    shore.extend((0..n).map(|i| (if i % 2 == 0 { 2000 } else { 2008 }, -64 + 4224 * i / n)));
+    shore.push((2000, 4160));
+    shore.push((-64, 4160));
+    let island = ring(&[(2000, 2048), (1900, 1990), (1800, 2048), (1900, 2100)]);
+    let mut t = all_water(key, "ocean");
+    t.water[0].geometry = Geometry::Polygons(vec![Polygon { exterior: ring(&shore), holes: vec![island] }]);
+    t
+}
+
+/// A far tile's coast runs to thousands of vertices round a bay, and simplified, its islands touch
+/// the shore at a vertex here and there (24 times round KBOS's two coastal far tiles): the far sea
+/// takes both and draws the sea round the island, where a near tile stays strict.
+#[test]
+fn a_far_coast_may_be_long_and_its_islands_may_touch_it() {
+    let s = surface(-20.0);
+    for n in [200, 3000] {
+        let m = build_far_sea(&coast(far_key(), n), &s, &Default::default()).unwrap();
+        assert_eq!((m.stats.water, m.stats.limited, m.stats.invalid), (1, 0, 0), "{n} vertices");
+        let mut area = 0.0;
+        for t in m.triangle_vertices() {
+            let [a, b, c] = t.map(|v| xy(&m, world_position(&m, &v)));
+            area += 0.5 * (b - a).perp_dot(c - a).abs();
+            let middle = (a + b + c) / 3.0;
+            assert!(middle.x < 2008.0, "sea past the shore at {middle}");
+            let island = (middle.x - 1900.0).abs() / 100.0 + (middle.y - 2045.0).abs() / 55.0;
+            assert!(island > 0.9, "sea over the island at {middle}");
+        }
+        // The tile's west to the shore, 2 004 on average, less the island's 11 000.
+        let expected = 2004.0 * 4096.0 - 11_000.0;
+        assert!((area / expected - 1.0).abs() < 0.005, "{area:.0} of {expected:.0}");
+    }
+    // A near tile's water keeps the strict rules: the touching island is refused, the long coast
+    // is over its limit.
+    assert_eq!(build_buildings(&coast(key(), 200), &s).unwrap().stats.invalid, 1);
+    assert_eq!(build_buildings(&coast(key(), 3000), &s).unwrap().stats.limited, 1);
+}
+
+/// The far sea takes room on the GPU ahead of every building tile, however far off it lies: its
+/// nine tiles are a few hundred kilobytes, and Boston's buildings fill the budget.
+#[test]
+fn the_far_sea_stands_ahead_of_every_building_for_room() {
+    let focus = crate::mesh::tile_centre(key());
+    let far = far_key();
+    let near_d = crate::pass::standing(key(), focus + DVec3::X * 1000.0, focus);
+    let far_d = crate::pass::standing(far, crate::mesh::tile_centre(far), focus);
+    assert!(far_d < near_d);
+    let other = TileKey { x: key().x + 1, ..key() };
+    // With the budget full, the far sea's tile displaces a building tile 1 km off, and the building
+    // tile can't displace it back.
+    assert_eq!(
+        crate::residency::make_room(100, 100, far, 10, far_d, [(other, 100, near_d)]),
+        Some(vec![other])
+    );
+    assert_eq!(crate::residency::make_room(100, 100, other, 10, near_d, [(far, 100, far_d)]), None);
+}

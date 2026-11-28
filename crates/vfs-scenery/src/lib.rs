@@ -39,5 +39,8 @@ pub const MAX_TILE_TRIANGLES: usize = 131_072;
 pub const MAX_POLYGON_VERTICES: usize = 2048;
 pub const MAX_TILE_FOOTPRINT_VERTICES: usize = 65_536;
 pub const MAX_TOPOLOGY_TESTS: usize = 8_000_000;
+/// A far-sea tile's limits (`build_far_sea`): its coast is one polygon round a whole bay.
+pub const FAR_SEA_POLYGON_VERTICES: usize = 8192;
+pub const FAR_SEA_TOPOLOGY_TESTS: usize = 160_000_000;
 #[cfg(test)]
 mod tests;

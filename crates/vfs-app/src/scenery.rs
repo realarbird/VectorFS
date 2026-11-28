@@ -10,7 +10,7 @@ use vfs_scenery::{ExclusionPolygon, SceneryLink};
 use vfs_world::WorldTerrain;
 use vfs_world::airports::Airport;
 use vfs_world::tiles::TileKey;
-use vfs_world::vector::{FAR_SEA_ZOOM, VECTOR_ZOOM, VectorConfig, VectorRegion, VectorStream};
+use vfs_world::vector::{FAR_SEA_ZOOM, VECTOR_ZOOM, VectorConfig, VectorError, VectorRegion, VectorStream};
 
 /// The vector tile stream for the airport's region and the mesher it feeds. The stream fetches,
 /// caches and decodes on its own worker; the mesher builds on another.
@@ -20,6 +20,8 @@ pub struct Scenery {
     region: VectorRegion,
     /// The last error handing tiles to the mesher, so it is logged once rather than every frame.
     refused: Option<String>,
+    /// Whether this region has taken OpenFreeMap's newer planet, which it does once (`update`).
+    refreshed: bool,
 }
 
 impl Scenery {
@@ -35,7 +37,7 @@ impl Scenery {
         log::info!("buildings: {}", vfs_world::vector::ATTRIBUTION);
         let link = SceneryLink::new(terrain)?;
         link.set_near(near(&region))?;
-        Ok(Some(Self { stream, link, region, refused: None }))
+        Ok(Some(Self { stream, link, region, refused: None, refreshed: false }))
     }
 
     /// Moves the region to `airport`. The old region's buildings go at once.
@@ -44,6 +46,7 @@ impl Scenery {
         self.stream.set_region(self.region.clone());
         self.link.want([])?;
         self.link.set_near(near(&self.region))?;
+        self.refreshed = false;
         Ok(())
     }
 
@@ -65,9 +68,20 @@ impl Scenery {
         let here = TileKey::at(lat, lon, VECTOR_ZOOM).ok();
         self.stream.want(keys.iter().map(|&key| (key, here.map_or(0.0, |here| -tiles_apart(here, key)))));
         for arrival in self.stream.poll() {
-            if let Err(error) = arrival.result {
-                log::warn!("vector tile {}/{}/{}: {error}", arrival.key.z, arrival.key.x, arrival.key.y);
+            let Err(error) = arrival.result else {
+                continue;
+            };
+            // The cache's planet has been replaced on OpenFreeMap, and a tile it lacks can't be
+            // filled from it: a new airport's, or the far sea's. Take the newer planet for the
+            // whole region, once, so its tiles stay of one planet; the region's ledger counts the
+            // download again.
+            if matches!(error, VectorError::SourceGenerationChanged) && !self.refreshed {
+                log::info!("buildings: OpenFreeMap has a newer planet; loading the region from it");
+                self.refreshed = true;
+                self.stream.refresh_source();
+                break;
             }
+            log::warn!("vector tile {}/{}/{}: {error}", arrival.key.z, arrival.key.x, arrival.key.y);
         }
         let tiles: Vec<_> = keys.iter().filter_map(|&key| self.stream.tile(key)).collect();
         match self.link.want(tiles) {

@@ -40,9 +40,26 @@ from their middle.
   and reflections, at the open sea's fetch. No surf: z10 shores are simplified, and surf belongs to
   the near shore.
 - **Precision and budgets.** Each z10 tile meshes relative to its own centre, as z14 tiles do, and
-  triangulates with earcutr under the same polygon vertex, topology and triangle budgets. A
-  coastline over a budget (say a fjord's, over 2 048 vertices in one polygon) is left out, and the
-  photograph shows there, as before.
+  triangulates with earcutr under the same triangle budget. A z10 coast is one polygon round a
+  whole bay: round KBOS 2 201 vertices with 24 islands, and 3 013 with 16 over Massachusetts Bay,
+  over a near tile's 2 048. So a far polygon may have up to 8 192 vertices
+  (`FAR_SEA_POLYGON_VERTICES`) and its tile 160 million ring tests (`FAR_SEA_TOPOLOGY_TESTS`, the
+  checks costing the square of the vertices); those two took 65 and 37 ms to mesh. Simplified,
+  their islands touch the shore or one another at a shared vertex (twelve times), which a
+  building's footprint may not do: in the far sea rings may touch at a vertex but not cross, and
+  as earcut merges the shared vertices, the triangulation is held to the polygon by its area and
+  its triangles' places, not by its count. A coast over these is left out and counted limited, and
+  the photograph shows there, as before.
+- **Room on the GPU.** The scenery's GPU budget (96 MiB) gives way farthest first, and Boston's
+  buildings fill it (14 tiles waiting at KBOS), so the far sea, the farthest, would never be drawn.
+  Far-sea tiles stand ahead of every building tile for room instead (`standing` in pass.rs): KBOS's
+  six with sea hold about 360 KB.
+- **A newer planet.** OpenFreeMap publishes a new planet now and then. The stream keeps serving a
+  cache's tiles from the planet it was filled from, but by design never fills a missing tile from
+  it once a newer one is out, and the app never took the newer one: a cache filled before then
+  gave no tiles at all for anything new, the far sea's here or a new airport's. The app now takes
+  the newer planet for the whole region the first time a tile can't be had for that reason, once
+  per region, so its tiles stay of one planet; the region's ledger counts the download again.
 
 ## Requests
 
@@ -59,6 +76,14 @@ The stream asks for tiles by how far their middles lie from the aircraft, in z14
 the far tiles come after the near ones at the airport, and the sea under an aircraft out over it
 comes first.
 
+## At KBOS
+
+`measure_region KBOS far` (release, idle): the six far tiles with sea mesh 17 044 triangles in
+0.14 s, 360 KB on the GPU; the whole 90-tile region meshes in 2.7 s. A calm 04R approach on
+lavapipe, given time to settle, shows the bay, the harbour's islands and Massachusetts Bay to the
+horizon, where the M5 sign-off frame had a straight edge. That frame was taken 45 s in, with 11 of
+the 81 tiles drawn: much of its edge was the mesher's progress rather than the region's.
+
 ## Tests
 
 - Clipping: an all-sea far tile covers every cell outside the near region once and no cell inside
@@ -66,6 +91,9 @@ comes first.
 - Level and curvature: every far vertex lies at the near sea's 1.75 m; no edge is wider than a
   cell's diagonal, and no triangle's middle sags more than 15 cm; at the near region's corners the
   far and near sea meet within 2 cm in height.
+- A coast of 3 000 vertices and an island touching the shore at a vertex mesh in the far sea,
+  round the island, and are refused in a near tile (`a_far_coast_may_be_long_and_its_islands_may_touch_it`);
+  far tiles stand ahead of buildings for GPU room (`the_far_sea_stands_ahead_of_every_building_for_room`).
 - A far tile's lakes, rivers, ponds and intermittent ocean mesh nothing; a z14 tile is no far tile
   (`a_far_sea_tile_draws_only_its_ocean`); the worker builds a far tile round the near region it
   was given (`the_worker_builds_the_far_sea_round_its_near_region`).

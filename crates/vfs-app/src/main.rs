@@ -959,10 +959,14 @@ fn capture_flight(
     let night = time == CaptureTime::Night;
     // The flight itself flies the default weather.
     let weather = Weather::default();
-    const SETTLE_LIMIT: Duration = Duration::from_secs(60);
+    // The buildings get up to three minutes to settle before the flight starts: on a software
+    // renderer KBOS's 90 tiles took 116 to 150 s on this cloud machine (the mesher rebuilding
+    // tiles as finer ground arrives, 213 builds), and at the old 45 s a frame showed 11 to 25 of
+    // them built. The start waits for them, so its own limit is past theirs.
+    const SETTLE_LIMIT: Duration = Duration::from_secs(200);
     const FLIGHT: Duration = Duration::from_secs(30);
     const POWER_REDUCTION: Duration = Duration::from_secs(10);
-    const BUILDINGS_LIMIT: Duration = Duration::from_secs(45);
+    const BUILDINGS_LIMIT: Duration = Duration::from_secs(180);
     std::fs::create_dir_all(dir)?;
     let (mut world, runway) = start.world()?;
     // What it shows: `--metar`'s report, read as the window reads a fetched one, or the default
@@ -1106,6 +1110,7 @@ fn capture_flight(
             println!("terrain ready after {:.1} s", started.elapsed().as_secs_f32());
             if let Some(scenery) = &scenery {
                 println!("{}", scenery.summary().replace('\n', ". "));
+                println!("buildings: {}", scenery.pending());
             }
             flight.release();
             released = Some(Instant::now());

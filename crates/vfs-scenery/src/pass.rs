@@ -7,7 +7,10 @@ use vfs_render::{
     ShadowTarget, Uplight, VIEW_WGSL, decal_depth_state, decal_target, depth_state, gbuffer_targets,
     lamp_pipelines, lamp_pool_constants, transparent_depth_state, transparent_target, wet_decal_targets,
 };
-use vfs_world::{tiles::TileKey, vector::VectorTile};
+use vfs_world::{
+    tiles::TileKey,
+    vector::{FAR_SEA_ZOOM, VectorTile},
+};
 const SHADER: Shader = vfs_render::shader!("scenery.wgsl");
 /// Buildings cast only into sun cascades whose texels are at most this size: about a house's
 /// height, so a house's shadow spans a texel or more. In coarser cascades (the far one, about
@@ -521,11 +524,11 @@ impl Buildings {
             self.budget,
             key,
             bytes,
-            centre.distance_squared(focus),
+            standing(key, centre, focus),
             self.resident
                 .iter()
                 .filter(|(k, _)| **k != key)
-                .map(|(k, r)| (*k, r.bytes, r.centre.distance_squared(focus))),
+                .map(|(k, r)| (*k, r.bytes, standing(*k, r.centre, focus))),
         )
     }
     pub fn resident_tiles(&self) -> usize {
@@ -534,6 +537,13 @@ impl Buildings {
     pub fn triangles(&self) -> usize {
         self.resident.values().map(|r| r.count as usize / 3).sum()
     }
+}
+/// How a tile stands for room on the GPU: by its squared distance from the focus, nearest first,
+/// but a far-sea tile ahead of them all. Its nine tiles hold a few hundred kilobytes and the sea to
+/// the horizon, where Boston's buildings fill the budget and would otherwise always push the far
+/// sea, the farthest, out.
+pub(crate) fn standing(key: TileKey, centre: DVec3, focus: DVec3) -> f64 {
+    if key.z == FAR_SEA_ZOOM { 0.0 } else { centre.distance_squared(focus) }
 }
 fn planes(view: &FrameView) -> [Vec4; 4] {
     let m = view.view_proj;
@@ -659,10 +669,7 @@ impl GeometryPass for Buildings {
                 .iter()
                 .filter(|(k, d)| self.room(**k, d.bytes, d.centre, focus).is_some())
                 .min_by(|(a, x), (b, y)| {
-                    x.centre
-                        .distance_squared(focus)
-                        .total_cmp(&y.centre.distance_squared(focus))
-                        .then(a.cmp(b))
+                    standing(**a, x.centre, focus).total_cmp(&standing(**b, y.centre, focus)).then(a.cmp(b))
                 })
                 .map(|(k, _)| *k);
             if let Some(key) = next {

@@ -572,8 +572,8 @@ fn area(r: &[Point]) -> i128 {
         .map(|(a, b)| i128::from(a.x) * i128::from(b.y) - i128::from(b.x) * i128::from(a.y))
         .sum()
 }
-fn clean(r: &[Point], positive: bool) -> Result<Vec<Point>> {
-    if r.len() < 3 || r.len() > MAX_POLYGON_VERTICES {
+fn clean(r: &[Point], positive: bool, most: usize) -> Result<Vec<Point>> {
+    if r.len() < 3 || r.len() > most {
         return Err(SceneryError::Limit("ring vertices"));
     }
     let mut out = Vec::with_capacity(r.len());
@@ -632,6 +632,25 @@ fn intersects(a: Point, b: Point, c: Point, d: Point) -> bool {
         && a.y.min(b.y) <= c.y.max(d.y)
         && c.y.min(d.y) <= a.y.max(b.y)
 }
+/// Whether segments `a`-`b` and `c`-`d`, of different rings, meet only at an end they share: a hole
+/// touching the exterior or another hole at one vertex, as a simplified coast's islands do.
+fn touch_at_end(a: Point, b: Point, c: Point, d: Point) -> bool {
+    let (p, u, v) = if a == c {
+        (a, b, d)
+    } else if a == d {
+        (a, b, c)
+    } else if b == c {
+        (b, a, d)
+    } else if b == d {
+        (b, a, c)
+    } else {
+        return false;
+    };
+    let (ux, uy) = (i64::from(u.x) - i64::from(p.x), i64::from(u.y) - i64::from(p.y));
+    let (vx, vy) = (i64::from(v.x) - i64::from(p.x), i64::from(v.y) - i64::from(p.y));
+    // Not along one line, or along it but away from each other: they share the end alone.
+    ux * vy - uy * vx != 0 || ux * vx + uy * vy < 0
+}
 fn contains(r: &[Point], p: DVec2) -> bool {
     let mut inside = false;
     for (a, b) in r.iter().zip(r.iter().cycle().skip(1)).take(r.len()) {
@@ -645,8 +664,21 @@ fn contains(r: &[Point], p: DVec2) -> bool {
 struct Budget {
     vertices: usize,
     tests: usize,
+    /// The most vertices one polygon may have, its holes' too.
+    polygon: usize,
+    /// Whether rings may touch one another at a vertex they share (`touch_at_end`).
+    touching: bool,
 }
 impl Budget {
+    /// A z14 tile's.
+    fn tile() -> Self {
+        Self {
+            vertices: MAX_TILE_FOOTPRINT_VERTICES,
+            tests: MAX_TOPOLOGY_TESTS,
+            polygon: MAX_POLYGON_VERTICES,
+            touching: false,
+        }
+    }
     fn test(&mut self, n: usize) -> Result<()> {
         self.tests = self.tests.checked_sub(n).ok_or(SceneryError::Limit("topology work"))?;
         Ok(())
@@ -663,13 +695,13 @@ fn topology(p: &Polygon, budget: &mut Budget) -> Result<Topology> {
         .len()
         .checked_add(p.holes.iter().map(Vec::len).sum())
         .ok_or(SceneryError::Limit("footprint"))?;
-    if n > MAX_POLYGON_VERTICES {
+    if n > budget.polygon {
         return Err(SceneryError::Limit("polygon vertices"));
     }
     budget.vertices = budget.vertices.checked_sub(n).ok_or(SceneryError::Limit("tile footprint vertices"))?;
-    let mut rings = vec![clean(&p.exterior, true)?];
+    let mut rings = vec![clean(&p.exterior, true, budget.polygon)?];
     for hole in &p.holes {
-        rings.push(clean(hole, false)?);
+        rings.push(clean(hole, false, budget.polygon)?);
     }
     let mut segments = Vec::new();
     for (r, ring) in rings.iter().enumerate() {
@@ -683,14 +715,25 @@ fn topology(p: &Polygon, budget: &mut Budget) -> Result<Topology> {
                 continue;
             }
             budget.test(1)?;
-            if intersects(a, b, c, d) {
+            if intersects(a, b, c, d) && !(budget.touching && r != s && touch_at_end(a, b, c, d)) {
                 return Err(SceneryError::Invalid("intersecting rings"));
             }
         }
     }
     for h in 1..rings.len() {
         budget.test(rings[0].len())?;
-        let p = rings[h][0];
+        // A vertex of the hole's own, not one it shares where it touches another ring, whose
+        // place inside or out would be on the line.
+        let p = if budget.touching {
+            budget.test(rings.iter().map(Vec::len).sum())?;
+            rings[h]
+                .iter()
+                .copied()
+                .find(|p| !rings.iter().enumerate().any(|(other, r)| other != h && r.contains(p)))
+                .ok_or(SceneryError::Invalid("hole without a vertex of its own"))?
+        } else {
+            rings[h][0]
+        };
         if !contains(&rings[0], DVec2::new(p.x.into(), p.y.into())) {
             return Err(SceneryError::Invalid("hole outside exterior"));
         }
@@ -713,7 +756,11 @@ fn topology(p: &Polygon, budget: &mut Budget) -> Result<Topology> {
     }
     let flat: Vec<f64> = points.iter().flat_map(|p| [f64::from(p.x), f64::from(p.y)]).collect();
     let triangles = earcutr::earcut(&flat, &holes, 2).map_err(|_| SceneryError::Invalid("triangulation"))?;
-    if triangles.len() % 3 != 0 || triangles.len() / 3 != points.len() + 2 * holes.len() - 2 {
+    // Rings that touch share a vertex earcut merges, and the count is fewer; the area and the
+    // triangles' places below still hold them to the polygon.
+    if triangles.len() % 3 != 0
+        || (!budget.touching && triangles.len() / 3 != points.len() + 2 * holes.len() - 2)
+    {
         return Err(SceneryError::Invalid("triangulation count"));
     }
     let expected = area(&rings[0]) - rings.iter().skip(1).map(|r| area(r).abs()).sum::<i128>();
@@ -1024,7 +1071,7 @@ pub fn build_buildings_with_exclusions(
     } else {
         Vec::new()
     };
-    let mut budget = Budget { vertices: MAX_TILE_FOOTPRINT_VERTICES, tests: MAX_TOPOLOGY_TESTS };
+    let mut budget = Budget::tile();
     let mut targets = Dependencies::default();
     for feature in &tile.buildings {
         if feature.attributes.hide_3d == Some(true) {
@@ -1457,7 +1504,16 @@ pub fn build_far_sea(
     let open = |cx: u32, cy: u32| {
         !near.contains(&TileKey { z: VECTOR_ZOOM, x: tile.key.x * cells + cx, y: tile.key.y * cells + cy })
     };
-    let mut budget = Budget { vertices: MAX_TILE_FOOTPRINT_VERTICES, tests: MAX_TOPOLOGY_TESTS };
+    // A z10 tile's coast is one polygon round a whole bay: 2 201 vertices with 24 islands round
+    // Boston, 3 013 with 16 over Massachusetts Bay. Checking its rings costs the square of that.
+    let mut budget = Budget {
+        vertices: MAX_TILE_FOOTPRINT_VERTICES,
+        tests: FAR_SEA_TOPOLOGY_TESTS,
+        polygon: FAR_SEA_POLYGON_VERTICES,
+        // Its islands touch the shore or each other at a vertex here and there (12 times round
+        // those two), as simplification leaves them.
+        touching: true,
+    };
     let [r, g, b] = WATER_ALBEDO;
     for feature in &tile.water {
         let a = &feature.attributes;
