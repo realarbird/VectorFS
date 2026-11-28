@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-28T15:55:30+00:00",
+  "reason": "KJAC --capture-airport settlement check on 1def520 (paced streaming)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "e6a471923c414f42be02490f08022db5",
+  "updated_at": "2026-11-28T15:55:30+00:00"
+}
