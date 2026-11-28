@@ -229,3 +229,17 @@ fn jackson_hole_is_grass_with_its_airport_built_up() {
     assert!(count(class::BUILT) > 0 && count(class::TREE) > 0);
     assert_eq!(count(class::NO_DATA), 0);
 }
+
+/// Open sea, where WorldCover has no map: a tile of no data, the square remembered as absent so
+/// it is not asked for again. Needs the network; run by hand.
+#[test]
+#[ignore = "needs the network"]
+fn the_open_sea_has_no_map() {
+    let cache = std::env::temp_dir().join(format!("vfs-landcover-{}", std::process::id()));
+    let source = WorldCover::new(Some(cache.clone()));
+    let key = TileKey::at(40.0_f64.to_radians(), (-60.0_f64).to_radians(), CLASS_ZOOM).unwrap();
+    let tile = build_tile(key, &source).unwrap();
+    assert!(tile.classes.iter().all(|&c| c == class::NO_DATA));
+    assert!(cache.join("worldcover/v200/N39W060/absent").exists());
+    std::fs::remove_dir_all(cache).unwrap();
+}

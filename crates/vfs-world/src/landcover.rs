@@ -305,8 +305,10 @@ impl WorldCover {
         let range = format!("bytes={start}-{}", start + length - 1);
         let mut response = match self.agent.get(&url).header("Range", &range).call() {
             Ok(response) => response,
-            // No map for the square: open sea, which WorldCover leaves out.
-            Err(ureq::Error::StatusCode(404 | 403)) => return Ok(None),
+            // No map for the square: open sea, which WorldCover leaves out (S3 answers 404 for
+            // it, the bucket being listable). Any other refusal, a 403 from a proxy included, is a
+            // failure to retry, never remembered as absent.
+            Err(ureq::Error::StatusCode(404)) => return Ok(None),
             Err(e) => return Err(WorldError::Fetch(e.to_string())),
         };
         let bytes = response

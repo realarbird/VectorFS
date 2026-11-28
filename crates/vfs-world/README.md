@@ -90,7 +90,7 @@ removed. Unit tests use temporary directories, explicit mtimes and no network.
 byte range: its first 64 KB for the layout (`Cog::parse`, which asks for more when the block
 table runs past them), then only the 1024-pixel Deflate blocks a tile needs, each some 20 to
 150 KB. The header and blocks are cached as they came under `VFS_CACHE/worldcover/v200/<square>/`,
-and a square with no map (open sea) as an empty `absent` file. `build_tile` makes a Web Mercator
+and a square with no map (open sea, which S3 answers with 404) as an empty `absent` file; any other refusal, a 403 included, is a failure retried with backoff, never remembered. `build_tile` makes a Web Mercator
 tile at `CLASS_ZOOM` 13, `CLASS_SIZE` 256 pixels across (some 14 m a pixel at Jackson Hole), each
 pixel the class at its centre, across squares where a tile straddles them; `fetcher` runs it on
 `Fetcher` workers (`Fetcher::with_loader`). Only 8-bit Deflate little-endian TIFFs georeferenced by
