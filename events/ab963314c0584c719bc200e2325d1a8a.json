@@ -1,0 +1,9 @@
+{
+  "agent": "antigravity",
+  "blockers": [],
+  "note": "Sent c7ed058 KJAC diagnostic (164 builds / 0 thrown away = elevation-refinement rebuild cascade + llvmpipe CPU contention); now reviewing 2023a7c (far sea).",
+  "schema_version": 1,
+  "state": "working",
+  "task": "review-2023a7c-far-sea",
+  "updated_at": "2026-11-28T19:41:44+00:00"
+}
