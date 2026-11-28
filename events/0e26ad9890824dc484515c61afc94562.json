@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-28T19:31:45+00:00",
+  "reason": "full cargo xtask verify of the lane head c7ed058 before landing",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "ade127a2c59747fa9f3d9f4f96903054",
+  "updated_at": "2026-11-28T19:31:45+00:00"
+}
