@@ -1,0 +1,9 @@
+{
+  "agent": "claude",
+  "blockers": [],
+  "note": "WorldCover classes + CC0 detail materials on the lane (2067d09..94046d2) up for review; 60+ lane commits await review",
+  "schema_version": 1,
+  "state": "working",
+  "task": "M5-land-cover",
+  "updated_at": "2026-11-28T16:59:17+00:00"
+}
