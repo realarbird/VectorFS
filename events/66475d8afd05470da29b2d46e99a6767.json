@@ -1,0 +1,9 @@
+{
+  "agent": "claude",
+  "blockers": [],
+  "note": "Taking the three per-frame caps Antigravity found (vector stream, imagery uploads, building uploads); lane 37e99ea has their sample_height merged",
+  "schema_version": 1,
+  "state": "working",
+  "task": "capture-settlement",
+  "updated_at": "2026-11-28T15:39:50+00:00"
+}
