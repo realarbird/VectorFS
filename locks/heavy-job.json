@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-28T16:59:58+00:00",
+  "expires_at": "2026-11-28T16:25:18+00:00",
   "reason": "KJAC --capture-airport with WorldCover land cover (d5e6e14)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "0edd9160a7444f72bf2a3ee317d94f9f",
-  "updated_at": "2026-11-28T16:19:58+00:00"
+  "updated_at": "2026-11-28T16:25:18+00:00"
 }
