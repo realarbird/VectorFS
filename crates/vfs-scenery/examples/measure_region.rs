@@ -1,4 +1,6 @@
 //! Offline-only geometry measurement over an already cached airport region. Never downloads tiles.
+//! `measure_region KBOS far` measures the region with its far sea (`around_with_far_sea`), its z10
+//! tiles meshed by `build_far_sea` round the near tiles.
 use std::{
     collections::BTreeSet,
     error::Error,
@@ -7,7 +9,7 @@ use std::{
     sync::Arc,
     time::{Duration, Instant},
 };
-use vfs_scenery::build_buildings;
+use vfs_scenery::{build_buildings, build_far_sea};
 use vfs_world::{
     SurfaceSnapshot,
     airports::find_airport,
@@ -20,14 +22,17 @@ fn main() -> Result<(), Box<dyn Error>> {
     let icao = std::env::args().nth(1).unwrap_or_else(|| "KBOS".into());
     let airport = find_airport(&icao).ok_or("unknown airport")?;
     let root = PathBuf::from(std::env::var_os("VFS_CACHE").ok_or("set VFS_CACHE")?);
-    let region = VectorRegion::around(TileKey::at(airport.lat, airport.lon, 14)?)?;
+    let centre = TileKey::at(airport.lat, airport.lon, 14)?;
+    let far = std::env::args().nth(2).as_deref() == Some("far");
+    let region = if far { VectorRegion::around_with_far_sea(centre)? } else { VectorRegion::around(centre)? };
+    let near: BTreeSet<TileKey> = region.keys().iter().copied().filter(|k| k.z == 14).collect();
     let geoid = Arc::new(Geoid::parse_pgm(&std::fs::read(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../public/assets/geoid-egm96-15.pgm"
     ))?)?);
     let mut cached = SurfaceSnapshot::new(Arc::clone(&geoid));
     let mut keys = BTreeSet::new();
-    for key in region.keys() {
+    for key in &near {
         for dy in -1..=1 {
             for dx in -1..=1 {
                 let y = i64::from(key.y) + dy;
@@ -84,7 +89,11 @@ fn main() -> Result<(), Box<dyn Error>> {
             for (index, (label, surface)) in
                 [("cached", &cached), ("controlled", &controlled)].into_iter().enumerate()
             {
-                let mesh = build_buildings(&tile, surface)?;
+                let mesh = if tile.key.z == 14 {
+                    build_buildings(&tile, surface)?
+                } else {
+                    build_far_sea(&tile, surface, &near)?
+                };
                 // What the build made, so two builds with one toolchain can be shown to make the
                 // same scenery (std's hasher is fixed within a Rust release, not across them).
                 let content = {

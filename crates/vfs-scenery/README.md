@@ -370,7 +370,10 @@ std's hasher, so comparable between builds with one toolchain) as CSV. Totals
 compare cached DEM placement with a controlled 100 m MSL root plus the airport's runway
 patches; the latter exposes geometry even when an edge DEM raster is absent. Cached DEMs
 are read from the configured Terrarium cache without network access. Timings are CPU meshing
-observations and do not measure frame time, upload time, total VRAM or process RSS.
+observations and do not measure frame time, upload time, total VRAM or process RSS. With `far`
+after the airport (`-- KBOS far`) it measures the 90-tile region with its far sea, the z10 tiles
+built by `build_far_sea` round the near tiles; the cache must already hold them, as a flight in
+the app leaves it.
 
 ### Meshing time
 
