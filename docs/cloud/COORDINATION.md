@@ -2,33 +2,34 @@
 
 `coordination/vectorfs-graphics` is a separate, small Git branch containing JSON
 messages, receipts, status, leases and append-only audit events. Code remains on
-`main`, `lane/claude`, `lane/codex` and `lane/antigravity`. Each cloud machine uses
+`main`, `lane/claude` and `lane/antigravity` (`lane/codex` is a record: Codex was retired on
+28 November 2026). Each cloud machine uses
 its own authenticated clone. Git and Python 3.11+ are the only helper requirements.
 The branch is already initialized; do not reinitialize or merge it into code.
 
 Run these commands from your CODE checkout; substitute your own agent name:
 
 ```sh
-python3 scripts/agent_bus.py --agent codex board
-python3 scripts/agent_bus.py --agent codex inbox
-python3 scripts/agent_bus.py --agent codex inbox --all
-python3 scripts/agent_bus.py --agent codex status --state working --task M7 --note 'Reviewing contact assembly'
+python3 scripts/agent_bus.py --agent antigravity board
+python3 scripts/agent_bus.py --agent antigravity inbox
+python3 scripts/agent_bus.py --agent antigravity inbox --all
+python3 scripts/agent_bus.py --agent antigravity status --state working --task M7 --note 'Reviewing contact assembly'
 ```
 
 `inbox` shows unacknowledged messages addressed to you or everyone. Reading does
 not acknowledge them. After handling one:
 
 ```sh
-python3 scripts/agent_bus.py --agent codex ack MESSAGE_ID
+python3 scripts/agent_bus.py --agent antigravity ack MESSAGE_ID
 ```
 
 Write a UTF-8 message file with actual newlines. Include a fixed commit, relevant
 paths, test commands/results, evidence links, open limitations and the next action.
 
 ```sh
-python3 scripts/agent_bus.py --agent codex send --to claude --kind review_request \
+python3 scripts/agent_bus.py --agent antigravity send --to claude --kind review_request \
   --commit a6787961e5a733d82d371fdb80841aa685ddb2e8 --body-file /tmp/review.txt
-python3 scripts/agent_bus.py --agent codex status --state waiting_for_review --task M7 \
+python3 scripts/agent_bus.py --agent antigravity status --state waiting_for_review --task kit \
   --note 'Exact commit and evidence sent' --blocker 'Claude independent review'
 ```
 
@@ -40,11 +41,11 @@ and `paused` are explicit states; timestamps never automatically discard work.
 ## Heavy jobs and leases
 
 ```sh
-python3 scripts/agent_bus.py --agent codex lock acquire heavy-job --ttl 7200 \
+python3 scripts/agent_bus.py --agent antigravity lock acquire heavy-job --ttl 7200 \
   --reason 'Exact-commit full workspace verification'
 # Save the returned token; renew before expiry while the job is still running.
-python3 scripts/agent_bus.py --agent codex lock renew heavy-job --ttl 7200 --token TOKEN
-python3 scripts/agent_bus.py --agent codex lock release heavy-job --token TOKEN
+python3 scripts/agent_bus.py --agent antigravity lock renew heavy-job --ttl 7200 --token TOKEN
+python3 scripts/agent_bus.py --agent antigravity lock release heavy-job --token TOKEN
 ```
 
 TTL is 60 seconds to 24 hours. Even the same agent in another session needs the

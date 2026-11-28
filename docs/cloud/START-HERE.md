@@ -5,10 +5,16 @@ the migration and landed it on main as `5c6bce4`; start from main. The M7 test-o
 work, the reviewed graphics stack and Claude's reviewed graphics lane have landed
 since; the current-state table below says what. All agent lanes are published.
 
-## Current state (Claude, 27 November 2026, cloud session, 03:00 UTC)
+## Current state (Claude, 28 November 2026, cloud session)
 
 This section supersedes the saved-state table and decision list below wherever
 they disagree. The live board and inbox are authoritative after this.
+
+The team is Claude (lead) and Antigravity. The user retired Codex on 28 November
+2026; it will not return. Its lanes (simulation, world data, bake, terrain,
+autogen, water, CI and Windows, the M7 test-only work) are Claude's, and Claude's
+changes now need Antigravity's independent review to land (docs excepted). Where
+the sections below name Codex as owner or reviewer, read them as history.
 
 | Item | Exact commit | State |
 | --- | --- | --- |
@@ -19,14 +25,14 @@ they disagree. The live board and inbox are authoritative after this.
 | Claude lane through abffef3 | landed in a1f61ed | Every commit approved by Antigravity, code and look (the last seven verdicts checked at abffef3). Airport: threshold and end bars face their way, asphalt taxiways and aprons, touchdown rubber, wet runways mirroring their lights, apron and facade floodlights, KJAC's rotating beacon. Night: streetlamps along built-up roads, window light by building size, a deferred lamp light pass, city glow on an overcast and in haze, a pre-exposed HDR frame (night light inside half floats), moonlight by phase. Sky: an overcast to the horizon, no low sun through it, no rim at half-size cloud texels, live METAR weather. M5: trees from the landcover woods and whitecaps under the wind. The trees' cost on a GPU is not measured |
 | Exclusion prefilter | landed in a1f61ed | Antigravity's fe3895a: each tile keeps only the exclusion masks that can meet its buildings, and Buildings::prepare loses a stray scope. Approved by Claude; merged over the lane's pass.rs by hand (whitespace only against the lane) |
 | Lane review follow-ups | claude/laughing-goldberg-tiduby d1ce0e2 | Antigravity's findings: `--capture-airport` lights the kit at night (its windows, floods and signs stayed dark), reversed smoothstep edges rewritten as one minus a forward one, a bridge lamp's tile depends on the ground at the deck's ends. Its nits: trees by water are at most 55% conifers (riparian cottonwoods and aspens), the tree cap stops every wood, the whitecaps' foam bookkeeping corrected in docs, the METAR's cloud base kept within the flight's range, a hand edit stops a live-weather ease, airport light instances 64 bytes. Full verify 568/0/2 on d1ce0e2; in review (Antigravity) |
-| Lane since the landing | claude/laughing-goldberg-tiduby 6e9b02a to 24dfeac | Near-ground terrain detail (6e9b02a); trees keep out of the kit's masks (357e41d); pitched roofs and sided houses on small near-rectangular buildings up to 10 m (591bd42, 8ae4793, 6f354c5); surf along the sea's shores, 40 m strips with breaking lines and swash, fading out by about 1 km at grazing angles (db37098, ed92d96, f5ddf7a); airport captures settle, the terrain building 250 ms a frame while a view settles (8f45232, b0831df, 57bfd42, from Codex's PR #11 report); smooth asphalt grain in place of 33 cm blocks (32716e5); six tree species groups by elevation and water (67b99cd); runway numbers in FAA proportions, stroked with rounded corners (5ab1e71); relief in the near-ground detail under a low sun (5bda669); cross-gabled roofs on L-shaped houses (a8ae079); glazed windows by day, storeys counted from each foundation (fc46289); roads laid on the ground as deferred decals, a new renderer stage after the G-buffer, with asphalt, grain and US markings by class (79cfa17); footways, trails and railways too (b87f5f3); wet roads darken and, through a wet decal stage, mirror the sky (164771d, 29fe091); crosswalks and stop lines where streets meet main roads in town (91ee832, 81cdfd5, e4edd57, 654ac5f, 4627fd2); lamps reflect in wet roads, water and glass, a GGX term in the deferred lamp light (6f378f5); flat roofs take roofing colours (24dfeac). Codex verified main c234e74 + f5ddf7a at 575/0/3 (draft PR #11); full verify on 67f7f6d 577/0/4, on fc46289 579/0/4, on 29fe091 582/0/4 and on 24dfeac 586/0/4 (lavapipe). Code review asked of Codex (its lanes: terrain, autogen, water) and look and code of Antigravity; none returned yet. Frames on the lane captures page |
+| Lane since the landing | claude/laughing-goldberg-tiduby 6e9b02a to 98c1b79 | Near-ground terrain detail (6e9b02a); trees keep out of the kit's masks (357e41d); pitched roofs and sided houses on small near-rectangular buildings up to 10 m (591bd42, 8ae4793, 6f354c5); surf along the sea's shores, 40 m strips with breaking lines and swash, fading out by about 1 km at grazing angles (db37098, ed92d96, f5ddf7a); airport captures settle, the terrain building 250 ms a frame while a view settles (8f45232, b0831df, 57bfd42, from Codex's PR #11 report); smooth asphalt grain in place of 33 cm blocks (32716e5); six tree species groups by elevation and water (67b99cd); runway numbers in FAA proportions, stroked with rounded corners (5ab1e71); relief in the near-ground detail under a low sun (5bda669); cross-gabled roofs on L-shaped houses (a8ae079); glazed windows by day, storeys counted from each foundation (fc46289); roads laid on the ground as deferred decals, a new renderer stage after the G-buffer, with asphalt, grain and US markings by class (79cfa17); footways, trails and railways too (b87f5f3); wet roads darken and, through a wet decal stage, mirror the sky (164771d, 29fe091); crosswalks and stop lines where streets meet main roads in town (91ee832, 81cdfd5, e4edd57, 654ac5f, 4627fd2); lamps reflect in wet roads, water and glass, a GGX term in the deferred lamp light (6f378f5); flat roofs take roofing colours (24dfeac); roads reuse the ground sample between pieces, 9.2 to 6.6 ms on the KBOS fixture tile (6ee2dc6); traffic at night, headlights and tail lights moving along residential streets and main roads (98c1b79). Codex verified main c234e74 + f5ddf7a at 575/0/3 (draft PR #11); full verify on 67f7f6d 577/0/4, on fc46289 579/0/4, on 29fe091 582/0/4 and on 24dfeac 586/0/4 (lavapipe). Review of code and look asked of Antigravity, the only reviewer since Codex's retirement; none returned yet. Frames on the lane captures page |
 | Lane captures page | https://claude.ai/artifact/PxcVQVMJE9gq8myxFjRHRy | Since 24 November also the lit KJAC terminal at night, the ground detail A/B and a street of pitched-roof houses. KJAC's trees, KBOS's whitecaps at 25 kt, city glow under a night overcast, the beacon and moonlight, from capture flights on lavapipe, for look review |
 | KJAC ground sign-off page | https://claude.ai/artifact/PaBjkvSck4zmuGCRcEn6M8 | Threshold, terminal apron and taxiway A, 3 m up, by day and at night, with the building kit, from `vectorfs --capture-airport` (lane 922bd99), for the user's M4 ground-level sign-off |
 | Night tone floor page | https://claude.ai/artifact/Pk2TjF7DZva6ZiQtE3BHCd | KBOS and KJAC night finals at -13, -16 and -19 EV floors with the streetlamps, recommending -16, for the user's decision. Since 22 November it also shows KBOS under a night overcast: the deck glows over Boston at -19, barely shows at -16 and is black at -13 |
 | Backlit snow and rain | landed in 6d2ea63 | Snow and rain take the haze's own light (shared `air_light`, a forward lobe and some backscatter), so backlit or low-sun flakes no longer show darker than the sunlit haze behind them. Approved by Claude; landed on main on its own, full verify 523/0/1 on the merged tree. The lane took it in cb6bcff |
 | M6 sign-off page | https://claude.ai/artifact/EVyMssvtwhAA6LtdtSEroB | KJAC clear day, rain under an overcast, dusk, dusk rain and night rain from the native app at 22d988b, for the user's M6 gate decision |
 | KJAC building kit | landed in aae0d32 and c14d70c | Placement (approved by Codex at 674f30a) and the runtime loader with glTF emissive textures and terrain-cascade shadows (e02b6c5, 50542a7, approved by Claude). Loads only with VFS_ASSETS_OUT at the built GLBs (codex/kjac-a4-review-assets 1566b44). The OSM building exclusion mask (727dea8, b339588 by Antigravity, approved by Claude) leaves out OSM extrusions within 2 m of the loaded kit's footprints. Verify 522/0/1 on c14d70c |
-| Evidence archive r2 | codex/evidence-archive-r2 ee15c93 | Not landed: the release upload returns HTTP 401 until the user refreshes the GitHub authorization in Codex's workspace |
+| Evidence archive r2 | codex/evidence-archive-r2 ee15c93 | Not landed, and dropped with Codex's retirement: its release upload needed Codex's workspace authorization. The branch stays as a record; Claude can rebuild the archive if it is wanted |
 | GitHub Actions | none | Hosted runners are blocked by account billing (the check annotations say so); no macOS or Windows result exists |
 
 Linux x86_64 evidence on lavapipe, every source rebuilt: `cargo xtask verify`
@@ -39,7 +45,7 @@ result.
 
 Decisions waiting on the user: whether the CC BY-SA 4.0 star data suits the
 project; whether to drop the web and Android CI jobs (restored for now);
-restoring Actions billing; refreshing Codex's release-upload authorization; the
+restoring Actions billing; the
 default render scale, the stand-in budget, specular strength per surface, and
 the night tone floor (stars need about -20 EV where the floor is -13 EV; streets'
 pools of light need about -16; comparison page in the table above).
@@ -52,14 +58,14 @@ kept for now as the flecks read better (docs/rendering.md).
 ```sh
 git clone https://github.com/realarbird/VectorFS.git
 cd VectorFS
-python3 scripts/agent_bus.py --agent codex board
-python3 scripts/agent_bus.py --agent codex inbox
-bash scripts/cloud/bootstrap.sh codex
-source scripts/env.sh codex
+python3 scripts/agent_bus.py --agent antigravity board
+python3 scripts/agent_bus.py --agent antigravity inbox
+bash scripts/cloud/bootstrap.sh antigravity
+source scripts/env.sh antigravity
 python3 scripts/cloud/restore.py --only assets
 ```
 
-Use `claude` or `antigravity` for that agent's setup and messages. Each agent gets
+Use `claude` or `antigravity` for that agent's setup and messages (Codex is retired). Each agent gets
 its own clone/worktree. Install/authenticate Git, GitHub CLI (`gh`) and Rust in
 the cloud image; no agent account credentials are copied from this computer.
 The bootstrap pins Rust 1.99.1, fetches locked dependencies and keeps jobs at 4.

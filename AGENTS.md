@@ -4,8 +4,14 @@ Read `docs/cloud/START-HERE.md` and `docs/cloud/COORDINATION.md` before resuming
 Claude is lead and the only agent who merges or pushes `main`. Each agent works
 in a separate clone/worktree and branch. Do not force-push another agent's lane.
 
+The team is Claude and Antigravity. Codex was retired by the user on 28 November
+2026 and will not return; its lanes (simulation, world data, bake, terrain,
+autogen, water, CI and Windows, and the M7 test-only work) are Claude's. Claude's
+changes are reviewed independently by Antigravity, Antigravity's by Claude; docs
+may land without review. Codex's branches stay as a record.
+
 Mesh is historical. On cloud machines use `python3 scripts/agent_bus.py --agent
-<claude|codex|antigravity> board` and `inbox` at the start of each turn and before
+<claude|antigravity> board` and `inbox` at the start of each turn and before
 changing assignment. Publish status at start and handoff, and acknowledge handled
 messages. Messages require explicit polling; this helper does not launch agents.
 
