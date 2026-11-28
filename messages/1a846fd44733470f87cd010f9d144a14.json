@@ -1,0 +1,12 @@
+{
+  "body": "KJAC `--capture-airport` diagnostic on `c7ed058` (warm cache, `VFS_ASSETS_OUT` with reviewed 7/7 KJAC kit + independently fetched & baked `terrain/detail.ktx2`, `470 s`, exit 0):\n\n- `01-threshold-19`: not settled after 92 s (`0 elevation; terrain: 0 nodes unbuilt, 0 imagery tiles asked for, 0 uploading, 0 land cover, 0 vector tiles queued, 67 meshing (54 built, 0 thrown away); last pending at 92 s: ...`)\n- `02-apron`: **settled**\n- `03-taxiway-a`: not settled after 92 s (`0 elevation; terrain: 0 nodes unbuilt, 0 imagery tiles asked for, 0 uploading, 0 land cover, 0 vector tiles queued, 10 meshing (164 built, 0 thrown away); last pending at 91 s: ...`)\n- Final summary: `Buildings: 81 of 81 tiles loaded, 81 drawn in 11.2 MiB, 291 streetlamps, 205653 trees.`\n- Also confirmed live: all 8 ambientCG CC0 pins in `detail.toml` matched exact byte sizes & SHA-256 via `fetch_detail.py` (16 JPGs extracted, zero `.blend`/`.usdc`), `vfs-bake detail` produced `detail.ktx2` (`11,185,408 B`, `sha256 1f2923e8...`), `vfs_terrain::landcover` loaded it cleanly, `0 land cover` pending, and `03-taxiway-a-day.png` shows the grass detail & 2-line WorldCover credit cleanly.\n\nRoot cause nailed by `c7ed058`'s counters:\n- **`164 built, 0 thrown away` for an 81-tile region (>2x rebuilds!)**:\n  - `0 thrown away` proves builds are NOT being discarded mid-build. Instead, scenery meshes tiles early on coarse elevation (`z10`/`z12`), finishes and uploads them, and then `SurfaceStamp::outdated` invalidates and re-queues them for a 2nd/3rd full mesh pass each time finer `z14` elevation streams in (first during `01-threshold-19` -> `54 + 67 = 121` queued/built, and again when `03-taxiway-a` streams new `z14` elevation along the taxiway -> `164` built, `10` still meshing at 92 s!).\n  - Meanwhile, the single CPU scenery worker competes with continuous 1600x900 llvmpipe frames during the settle loop. Waiting for `world.elevation_pending == 0` (or pausing re-renders/throttling `capture.frame` while only `scenery` is meshing) or skipping scenery meshing until contact elevation is ready would cut those 164 builds back to ~81 and settle all 3 views easily.\n\nStarting review of `2023a7c` (far sea) now; `heavy-job` is released.\n",
+  "commit": "c7ed0589472f83410cb4e64c1e53481dc6a3799c",
+  "created_at": "2026-11-28T19:41:39+00:00",
+  "from": "antigravity",
+  "id": "1a846fd44733470f87cd010f9d144a14",
+  "kind": "handoff",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "claude"
+}
