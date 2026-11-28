@@ -20,8 +20,9 @@ polygon validation and meshing. The bounded result queue is consumed by `Buildin
 do not create multiple passes for one link. Results are matched to the current per-tile Arc,
 so adding another tile cannot strand an unchanged queued result. Removed inputs and old-generation results cannot become GPU residents. A same-generation
 replacement for a key still in demand keeps the previous resident until the new mesh arrives.
-A key removed by stream expiry still disappears until it is supplied again. The worker also computes conservative bounding spheres. The pass uploads at most one completed
-mesh per frame, then draws the current residents. `draw` only records GPU commands. All GPU resources stay on the render thread.
+A key removed by stream expiry still disappears until it is supplied again. The worker also computes conservative bounding spheres. The pass uploads one completed
+mesh per sixtieth of a second since the last frame, at least one and at most eight a frame
+(`vfs_render::Pace`), so a software renderer's slow frames keep up, then draws the current residents. `draw` only records GPU commands. All GPU resources stay on the render thread.
 
 The worker checks immutable terrain publications every 100 ms while idle. Its dependency stamp
 contains geoid and runway-patch identities and the hashes (including absence) of all ancestors

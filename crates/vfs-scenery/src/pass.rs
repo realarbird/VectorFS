@@ -3,7 +3,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Vec4};
 use std::{collections::BTreeMap, num::NonZeroU64, sync::Arc};
 use vfs_render::{
-    FOG_WGSL, FrameView, GeometryPass, Gpu, Hot, LAMP_POOLS_WGSL, Reloads, SHADOW_FORMAT, Shader,
+    FOG_WGSL, FrameView, GeometryPass, Gpu, Hot, LAMP_POOLS_WGSL, Pace, Reloads, SHADOW_FORMAT, Shader,
     ShadowTarget, Uplight, VIEW_WGSL, decal_depth_state, decal_target, depth_state, gbuffer_targets,
     lamp_pipelines, lamp_pool_constants, transparent_depth_state, transparent_target, wet_decal_targets,
 };
@@ -18,6 +18,11 @@ const SHADOW_TEXEL_M: f32 = 10.0;
 /// across tile seams. The point moves, and the pattern jumps, only once the eye is this far from
 /// it: the scenery region reaches some 8 km from its airport, so its water is out of sight by then.
 const RIPPLE_FRAME_REACH_M: f64 = 50_000.0;
+/// Finished tiles uploaded a frame at 60 frames a second, and at most in one frame however long
+/// since the last: uploads are paced by time ([`vfs_render::allowance`]), so a software
+/// renderer's frames of seconds take the tiles that were meshed meanwhile, not one each.
+const TILE_UPLOADS_PER_FRAME: usize = 1;
+const MAX_TILE_UPLOADS: usize = 8;
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Draw {
@@ -160,6 +165,8 @@ pub struct Buildings {
     error: Option<String>,
     /// Meshes uploaded so far.
     uploads: u64,
+    /// Paces uploads by the time between frames.
+    pace: Pace,
     /// Every resident tile's streetlamps' light going up, with its serial, and the tiles and
     /// uploads it was gathered from.
     uplight: (u64, Arc<[Uplight]>),
@@ -481,6 +488,7 @@ impl Buildings {
             serial: 0,
             error: None,
             uploads: 0,
+            pace: Pace::default(),
             uplight: (0, Arc::from([])),
             uplight_from: Vec::new(),
         }
@@ -549,9 +557,13 @@ impl GeometryPass for Buildings {
             self.serial = serial;
             self.error = None;
         }
-        // At most one bounded CPU result is uploaded in a frame. Sampling/meshing never occurs here.
-        // Stale results from superseded exclusion masks or unwant'd tiles are drained immediately.
-        while let Some(ready) = self.link.poll() {
+        // A paced number of bounded CPU results is uploaded in a frame, one at 60 frames a second.
+        // Sampling/meshing never occurs here. Stale results from superseded exclusion masks or
+        // unwant'd tiles are drained immediately and don't count.
+        let mut allowance = self.pace.next(TILE_UPLOADS_PER_FRAME, MAX_TILE_UPLOADS);
+        while allowance > 0
+            && let Some(ready) = self.link.poll()
+        {
             let key = ready.tile.key;
             if ready.exclusion_serial != exclusion_serial
                 || !wanted.get(&key).is_some_and(|t| Arc::ptr_eq(t, &ready.tile))
@@ -638,7 +650,7 @@ impl GeometryPass for Buildings {
                     }
                 }
             }
-            break;
+            allowance -= 1;
         }
         // One retry in flight: unchanged focus/demand cannot cause a rebuild/eviction loop.
         if !self.deferred.values().any(|d| d.requested) {

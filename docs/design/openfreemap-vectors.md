@@ -250,8 +250,8 @@ facts above rely on upstream sources, not those examples' licensing or performan
 
 ## Implementation boundary
 
-`VectorStream` owns one IO/decode worker, a result channel capped at two, and nonblocking
-`want`/`poll` operations. There is one active request per stream and at most two across public
+`VectorStream` owns one IO/decode worker, a result channel capped at eight (the worker loads on
+while results wait there), and nonblocking `want`/`poll` operations. There is one active request per stream and at most two across public
 streams. `VectorRegion::around` selects up to 81 z14 tiles, wrapping X and omitting polar Y rows.
 The public configuration uses the existing `VFS_CACHE` directory supplied by its caller; local
 packs use manifest-listed uncompressed PBFs and never construct a network client.

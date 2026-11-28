@@ -88,8 +88,10 @@ removed. Unit tests use temporary directories, explicit mtimes and no network.
 all three aeroway geometry kinds. `VectorConfig::public(cache_root, region)` reads
 `VFS_VECTOR_CACHE_MB` (MiB); its default is 200,000,000 bytes and 8,192 disk entries. An explicit
 `VectorRegion::around(center)` contains up to 81 keys; `want` replaces/coalesces demand within it,
-and `poll` nonblockingly returns at most two arrivals. Decode, HTTP, cache IO and eviction happen
-on one worker. Resident payload is capped at 128 tiles /64 MiB; consumer-pinned Arcs and temporary
+and `poll` nonblockingly returns at most eight arrivals. Decode, HTTP, cache IO and eviction happen
+on one worker, which loads the next tile as soon as it has handed one to the result channel (up
+to eight wait there), not once a poll takes it, so a slow frame doesn't hold scenery to a tile a
+frame. Resident payload is capped at 128 tiles /64 MiB; consumer-pinned Arcs and temporary
 decode storage are additional memory. `status()` reports queue/residency and the last error.
 
 ```rust,ignore

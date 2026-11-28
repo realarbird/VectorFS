@@ -37,12 +37,18 @@ impl VectorConfig {
         Ok(Self::Public { cache_directory, region, offline: false, limits: CacheLimits::from_env()? })
     }
 }
+/// Results the channel holds at most, and `poll` takes at most at once.
+const RESULTS: usize = 8;
 struct Queue {
     region: VectorRegion,
     epoch: u64,
     wanted: Vec<(TileKey, f32)>,
     resident: HashSet<TileKey>,
+    /// The tile the worker is loading, until it hands the result to the channel.
     inflight: Option<(u64, TileKey)>,
+    /// Results in the channel `poll` has yet to take, so the worker loads the next tile meanwhile
+    /// rather than one tile a poll, and never loads one of these again.
+    delivered: HashSet<(u64, TileKey)>,
     shutdown: bool,
     last_error: Option<String>,
     failed: HashSet<TileKey>,
@@ -83,6 +89,7 @@ impl VectorStream {
                 wanted: Vec::new(),
                 resident: HashSet::new(),
                 inflight: None,
+                delivered: HashSet::new(),
                 shutdown: false,
                 last_error: None,
                 failed: HashSet::new(),
@@ -90,7 +97,7 @@ impl VectorStream {
             }),
             ready: Condvar::new(),
         });
-        let (send, results) = mpsc::sync_channel(2);
+        let (send, results) = mpsc::sync_channel(RESULTS);
         let work = Arc::clone(&shared);
         let thread =
             thread::Builder::new().name("vector-scenery".into()).spawn(move || run(work, send, config))?;
@@ -137,6 +144,7 @@ impl VectorStream {
         let mut q = self.shared.queue.lock().unwrap();
         q.epoch = q.epoch.wrapping_add(1);
         q.region = region;
+        q.delivered.clear();
         q.wanted.clear();
         q.resident.clear();
         q.last_error = None;
@@ -150,6 +158,7 @@ impl VectorStream {
         let mut q = self.shared.queue.lock().unwrap();
         q.epoch = q.epoch.wrapping_add(1);
         q.refresh_source = true;
+        q.delivered.clear();
         q.wanted.clear();
         q.failed.clear();
         q.resident.clear();
@@ -173,10 +182,10 @@ impl VectorStream {
             last_error: q.last_error.clone(),
         }
     }
-    /// Takes at most two results. No IO or decode is performed by this nonblocking call.
+    /// Takes at most eight results. No IO or decode is performed by this nonblocking call.
     pub fn poll(&mut self) -> Vec<VectorArrival> {
         let mut out = Vec::new();
-        for _ in 0..2 {
+        for _ in 0..RESULTS {
             let Ok(done) = self.results.try_recv() else {
                 break;
             };
@@ -184,6 +193,7 @@ impl VectorStream {
             if q.inflight == Some((done.epoch, done.arrival.key)) {
                 q.inflight = None;
             }
+            q.delivered.remove(&(done.epoch, done.arrival.key));
             if done.epoch != q.epoch || !q.region.keys.contains(&done.arrival.key) {
                 self.shared.ready.notify_all();
                 continue;
@@ -262,6 +272,7 @@ fn run(shared: Arc<Shared>, send: SyncSender<Completed>, config: VectorConfig) {
                 if q.inflight.is_none()
                     && let Some((key, _)) = q.wanted.iter().find(|(k, _)| {
                         !q.resident.contains(k)
+                            && !q.delivered.contains(&(q.epoch, *k))
                             && retries.get(&(q.epoch, *k)).is_none_or(|(_, until)| *until <= now)
                     })
                 {
@@ -317,24 +328,28 @@ fn run(shared: Arc<Shared>, send: SyncSender<Completed>, config: VectorConfig) {
         };
         let mut completed = Completed { epoch, arrival };
         loop {
-            {
-                let mut q = shared.queue.lock().unwrap();
-                if q.shutdown {
-                    return;
+            let mut q = shared.queue.lock().unwrap();
+            if q.shutdown {
+                return;
+            }
+            if q.epoch != epoch || !q.wanted.iter().any(|(k, _)| *k == key) {
+                if q.inflight == Some((epoch, key)) {
+                    q.inflight = None;
                 }
-                if q.epoch != epoch || !q.wanted.iter().any(|(k, _)| *k == key) {
+                break;
+            }
+            // Sent under the lock, so `poll` cannot take the result before it is marked delivered.
+            match send.try_send(completed) {
+                Ok(()) => {
                     if q.inflight == Some((epoch, key)) {
                         q.inflight = None;
                     }
+                    q.delivered.insert((epoch, key));
                     break;
                 }
-            }
-            match send.try_send(completed) {
-                Ok(()) => break,
                 Err(TrySendError::Disconnected(_)) => return,
                 Err(TrySendError::Full(c)) => {
                     completed = c;
-                    let q = shared.queue.lock().unwrap();
                     let _ = shared.ready.wait_timeout(q, Duration::from_millis(25)).unwrap();
                 }
             }

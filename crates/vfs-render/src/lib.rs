@@ -12,6 +12,7 @@ mod hot;
 mod lamp_pools;
 mod lamps;
 mod occlusion;
+mod pace;
 mod post;
 mod precipitation;
 mod renderer;
@@ -39,6 +40,7 @@ pub use lamp_pools::{
     lamp_spread, peak_candela,
 };
 pub use lamps::{Lamp, MAX_LAMPS, SPRITE_PROFILE};
+pub use pace::{Pace, allowance};
 pub use post::Exposure;
 pub use renderer::{CLOCK_WRAP_S, FrameInputs, HDR_FORMAT, MIN_RENDER_SCALE, Renderer};
 pub use shadow::{

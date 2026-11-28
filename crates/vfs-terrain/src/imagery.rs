@@ -4,7 +4,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
-use vfs_render::Gpu;
+use vfs_render::{Gpu, Pace};
 use vfs_world::error::WorldError;
 use vfs_world::stream::{Backoff, Fetcher, TileSource, ancestor};
 use vfs_world::tiles::TileKey;
@@ -16,8 +16,12 @@ pub const MAX_ZOOM: u8 = 18;
 pub(crate) const SIZE: u32 = 256;
 /// Textures kept resident; least recently drawn go first.
 const BUDGET: usize = 1400;
-/// Uploads per frame, to bound the hitch when many arrive at once.
+/// Uploads per frame at 60 frames a second, to bound the hitch when many arrive at once.
 const UPLOADS_PER_FRAME: usize = 24;
+/// The most uploads one pump makes however long since the last, ten frames' worth: the pump
+/// paces uploads by time ([`vfs_render::allowance`]), so a software renderer's frames of seconds
+/// take the hundreds that arrive meanwhile rather than 24 each.
+const MAX_UPLOADS_PER_PUMP: usize = 10 * UPLOADS_PER_FRAME;
 
 fn esri() -> TileSource {
     TileSource {
@@ -114,6 +118,8 @@ pub struct Imagery {
     queued: HashSet<TileKey>,
     textures: HashMap<TileKey, Resident>,
     backoff: Backoff,
+    /// Paces uploads by the time between pumps.
+    pace: Pace,
     layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     /// Shown before any imagery has arrived: a muted mid-latitude ground colour.
@@ -172,6 +178,7 @@ impl Imagery {
             queued: HashSet::new(),
             textures: HashMap::new(),
             backoff: Backoff::default(),
+            pace: Pace::default(),
             layout,
             sampler,
             neutral,
@@ -249,7 +256,7 @@ impl Imagery {
     pub fn pump(&mut self, gpu: &Gpu, frame: u64) {
         let results = self.fetcher.as_ref().map(Fetcher::poll).unwrap_or_default();
         self.receive(results);
-        let count = self.arrived.len().min(UPLOADS_PER_FRAME);
+        let count = self.arrived.len().min(self.pace.next(UPLOADS_PER_FRAME, MAX_UPLOADS_PER_PUMP));
         for (key, result) in self.arrived.drain(..count) {
             self.queued.remove(&key);
             match result {

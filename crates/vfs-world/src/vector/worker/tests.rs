@@ -8,6 +8,7 @@ fn stream(region: VectorRegion) -> (VectorStream, SyncSender<Completed>) {
             wanted: Vec::new(),
             resident: HashSet::new(),
             inflight: None,
+            delivered: HashSet::new(),
             shutdown: false,
             last_error: None,
             failed: HashSet::new(),
@@ -15,7 +16,7 @@ fn stream(region: VectorRegion) -> (VectorStream, SyncSender<Completed>) {
         }),
         ready: Condvar::new(),
     });
-    let (send, results) = mpsc::sync_channel(2);
+    let (send, results) = mpsc::sync_channel(RESULTS);
     (VectorStream { shared, results, thread: None, tiles: HashMap::new(), clock: 0 }, send)
 }
 fn complete(send: &SyncSender<Completed>, epoch: u64, k: TileKey, bytes: usize) {
@@ -90,6 +91,49 @@ fn local_worker_decodes_without_network_and_shutdown_handles_unpolled_results() 
         assert!(start.elapsed() < Duration::from_secs(10));
         thread::yield_now();
     }
+    s.shutdown();
+}
+/// The worker loads the next tile as soon as it has handed one over, not once a poll takes it, so
+/// a slow frame does not hold scenery to one tile a frame; nor does it load a waiting one again.
+#[test]
+fn the_worker_loads_on_while_results_wait_to_be_polled() {
+    let dir = Scratch::new();
+    let keys = [key(), TileKey { x: key().x + 1, ..key() }, TileKey { y: key().y + 1, ..key() }];
+    let mut listed = Vec::new();
+    for k in keys {
+        std::fs::create_dir_all(dir.0.join(format!("14/{}", k.x))).unwrap();
+        std::fs::write(dir.0.join(format!("14/{}/{}.pbf", k.x, k.y)), FIXTURE).unwrap();
+        listed.push(serde_json::json!({"key": k, "sha256": hash(FIXTURE)}));
+    }
+    std::fs::write(
+        dir.0.join("manifest.json"),
+        serde_json::to_vec(
+            &serde_json::json!({"generation":"fixture","attribution":ATTRIBUTION,"tiles":listed}),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let mut s = VectorStream::new(VectorConfig::Local {
+        directory: dir.0.clone(),
+        region: VectorRegion::around(key()).unwrap(),
+    })
+    .unwrap();
+    assert_eq!(s.want(keys.map(|k| (k, 1.0))), 3);
+    let start = std::time::Instant::now();
+    while s.shared.queue.lock().unwrap().delivered.len() < 3 {
+        assert!(start.elapsed() < Duration::from_secs(10), "{:?}", s.status());
+        // Demand goes on each frame meanwhile, as the app's does.
+        s.want(keys.map(|k| (k, 1.0)));
+        thread::sleep(Duration::from_millis(1));
+    }
+    assert!(!s.status().in_flight);
+    assert_eq!(s.status().queued, 3, "still wanted until polled");
+    let arrived = s.poll();
+    assert_eq!(arrived.len(), 3);
+    assert!(arrived.iter().all(|a| a.result.is_ok()));
+    assert!(s.shared.queue.lock().unwrap().delivered.is_empty());
+    assert_eq!((s.status().resident_tiles, s.status().queued), (3, 0));
+    assert_eq!(s.want(keys.map(|k| (k, 1.0))), 0);
     s.shutdown();
 }
 #[test]
