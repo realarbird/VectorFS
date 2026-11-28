@@ -76,10 +76,16 @@ fn cog_file(
     file
 }
 
-/// Squares held in memory, counting the blocks read.
+/// Squares held in memory, counting the blocks read and forgotten.
 struct Memory {
     files: HashMap<Square, Vec<u8>>,
     reads: AtomicUsize,
+    forgotten: AtomicUsize,
+}
+impl Memory {
+    fn new(files: HashMap<Square, Vec<u8>>) -> Self {
+        Self { files, reads: AtomicUsize::new(0), forgotten: AtomicUsize::new(0) }
+    }
 }
 
 impl Blocks for Memory {
@@ -94,6 +100,9 @@ impl Blocks for Memory {
         self.reads.fetch_add(1, Ordering::Relaxed);
         let (start, length) = (cog.offsets[block] as usize, cog.lengths[block] as usize);
         Ok(self.files[&square][start..start + length].to_vec())
+    }
+    fn forget(&self, _square: Square, _block: usize) {
+        self.forgotten.fetch_add(1, Ordering::Relaxed);
     }
 }
 
@@ -169,8 +178,7 @@ fn an_impossibly_large_image_is_refused() {
 #[test]
 fn a_tile_takes_each_pixel_s_class_at_its_centre() {
     let square = Square { south: 42, west: -111 };
-    let source =
-        Memory { files: HashMap::from([(square, square_file(square, pattern))]), reads: AtomicUsize::new(0) };
+    let source = Memory::new(HashMap::from([(square, square_file(square, pattern))]));
     let tile = build_tile(kjac(), &source).unwrap();
     let mut seen = std::collections::BTreeSet::new();
     for row in 0..CLASS_SIZE {
@@ -192,13 +200,10 @@ fn a_tile_across_squares_reads_each_and_leaves_the_sea_without_data() {
     let key = TileKey { z: CLASS_ZOOM, x: 1570, y: kjac().y };
     let west = Square { south: 42, west: -114 };
     let east = Square { south: 42, west: -111 };
-    let source = Memory {
-        files: HashMap::from([
-            (west, square_file(west, |_, _| class::TREE)),
-            (east, square_file(east, |_, _| class::SNOW)),
-        ]),
-        reads: AtomicUsize::new(0),
-    };
+    let source = Memory::new(HashMap::from([
+        (west, square_file(west, |_, _| class::TREE)),
+        (east, square_file(east, |_, _| class::SNOW)),
+    ]));
     let tile = build_tile(key, &source).unwrap();
     for column in 0..CLASS_SIZE {
         let (_, lon) = centre(key, column, 0);
@@ -207,10 +212,7 @@ fn a_tile_across_squares_reads_each_and_leaves_the_sea_without_data() {
     }
     assert!(tile.classes.contains(&class::TREE) && tile.classes.contains(&class::SNOW));
     // With no map for the east square, its side has no data.
-    let source = Memory {
-        files: HashMap::from([(west, square_file(west, |_, _| class::TREE))]),
-        reads: AtomicUsize::new(0),
-    };
+    let source = Memory::new(HashMap::from([(west, square_file(west, |_, _| class::TREE))]));
     let tile = build_tile(key, &source).unwrap();
     assert!(tile.classes.contains(&class::TREE) && tile.classes.contains(&class::NO_DATA));
     assert!(build_tile(TileKey { z: 12, x: 785, y: 1500 }, &source).is_err(), "only zoom 13");
@@ -225,8 +227,36 @@ fn a_damaged_block_is_an_error_not_a_tile() {
     let start = cog.offsets[block] as usize;
     file[start + 2] ^= 0xff;
     file[start + 3] ^= 0xff;
-    let source = Memory { files: HashMap::from([(square, file)]), reads: AtomicUsize::new(0) };
+    let source = Memory::new(HashMap::from([(square, file)]));
     assert!(build_tile(kjac(), &source).is_err());
+    // It is dropped from wherever it was kept, so the next try fetches it again.
+    assert_eq!(source.forgotten.load(Ordering::Relaxed), 1);
+}
+
+/// Georeferencing that isn't finite, an integer field given as a float, and a field pointing far
+/// past the bytes are refused or asked about, never panicked on or read as a map.
+#[test]
+fn a_header_s_numbers_are_checked() {
+    let square = Square { south: 42, west: -111 };
+    for pixel in [f64::INFINITY, f64::NAN] {
+        let file = cog_file(300, 300, 64, -111.0, 45.0, pixel, pattern);
+        assert!(Cog::parse(&file).is_err(), "pixel {pixel}");
+    }
+    let file = cog_file(300, 300, 64, f64::NAN, 45.0, PIXEL, pattern);
+    assert!(Cog::parse(&file).is_err(), "west NaN");
+    // The width (first entry) as a FLOAT, type 11, still four bytes inline.
+    let mut float_width = square_file(square, pattern);
+    float_width[8 + 2 + 2..8 + 2 + 4].copy_from_slice(&11_u16.to_le_bytes());
+    assert!(Cog::parse(&float_width).is_err());
+    // The block offsets (ninth entry) said to lie at the end of the address space.
+    let mut far = square_file(square, pattern);
+    let entry = 8 + 2 + 8 * 12;
+    assert_eq!(&far[entry..entry + 2], &324_u16.to_le_bytes());
+    far[entry + 8..entry + 12].copy_from_slice(&u32::MAX.to_le_bytes());
+    match Cog::parse(&far) {
+        Ok(Header::Short(needed)) => assert!(needed > MAX_HEADER_BYTES),
+        other => panic!("{other:?}"),
+    }
 }
 
 /// The real map at Jackson Hole: the airport built up in a valley of grass (sagebrush). Needs the
@@ -234,12 +264,25 @@ fn a_damaged_block_is_an_error_not_a_tile() {
 #[test]
 #[ignore = "needs the network"]
 fn jackson_hole_is_grass_with_its_airport_built_up() {
-    let source = WorldCover::new(None);
-    let tile = build_tile(kjac(), &source).unwrap();
+    let cache = std::env::temp_dir().join(format!("vfs-landcover-kjac-{}", std::process::id()));
+    let tile = build_tile(kjac(), &WorldCover::new(Some(cache.clone()))).unwrap();
     let count = |c: u8| tile.classes.iter().filter(|&&x| x == c).count();
     assert!(count(class::GRASS) > tile.classes.len() / 2, "grass {}", count(class::GRASS));
     assert!(count(class::BUILT) > 0 && count(class::TREE) > 0);
     assert_eq!(count(class::NO_DATA), 0);
+    // Kept on disk, header and blocks, with no temporary files left; a fresh reader builds the
+    // same tile from them.
+    let square = cache.join("worldcover/v200/N42W111");
+    assert!(square.join("header").exists());
+    let leftovers = std::fs::read_dir(square.join("blocks"))
+        .unwrap()
+        .chain(std::fs::read_dir(&square).unwrap())
+        .filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().ends_with(".partial"))
+        .count();
+    assert_eq!(leftovers, 0);
+    let again = build_tile(kjac(), &WorldCover::new(Some(cache.clone()))).unwrap();
+    assert_eq!(again.classes, tile.classes);
+    std::fs::remove_dir_all(cache).unwrap();
 }
 
 /// Open sea, where WorldCover has no map: a tile of no data, the square remembered as absent so

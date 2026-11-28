@@ -315,3 +315,9 @@ fn feature_drops_never_hide_structural_failures_or_refund_coordinate_budget() {
     assert_eq!(n, MAX_COORDINATES);
     assert!(matches!(geometry(1, &[9, 0, 0], 4096, &mut n), Err(VectorError::Limit("geometry coordinates"))));
 }
+
+/// A two-way road mapped with an explicit `oneway = 0` stays two-way.
+#[test]
+fn an_explicit_oneway_of_zero_is_both_ways() {
+    assert_eq!([Some(1.0), Some(-1.0), Some(0.0), Some(-0.0), None].map(oneway), [1, -1, 0, 0, 0]);
+}

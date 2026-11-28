@@ -14,6 +14,7 @@ use crate::tiles::{TileKey, inverse_mercator_v};
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// WorldCover's terms (CC BY 4.0) ask for this wherever it is shown.
@@ -117,11 +118,18 @@ impl Cog {
         if bytes.len() < 8 || &bytes[..4] != b"II*\0" {
             return Err(bad("land cover: not a little-endian TIFF"));
         }
-        let u16_at = |at: usize| bytes.get(at..at + 2).map(|b| u16::from_le_bytes([b[0], b[1]]));
-        let u32_at = |at: usize| bytes.get(at..at + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+        // Every offset and count comes off the network, so all arithmetic on them is checked.
+        let add = |a: usize, b: usize| a.checked_add(b).ok_or(bad("land cover: offsets overflow"));
+        let u16_at = |at: usize| bytes.get(at..at.checked_add(2)?).map(|b| u16::from_le_bytes([b[0], b[1]]));
+        let u32_at = |at: usize| {
+            bytes.get(at..at.checked_add(4)?).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+        };
+        let u64_at = |at: usize| {
+            bytes.get(at..at.checked_add(8)?).map(|b| u64::from_le_bytes(b.try_into().expect("eight bytes")))
+        };
         let ifd = u32_at(4).ok_or(bad("land cover: header"))? as usize;
-        let Some(count) = u16_at(ifd) else { return Ok(Header::Short(ifd + 2)) };
-        let end = ifd + 2 + usize::from(count) * 12 + 4;
+        let Some(count) = u16_at(ifd) else { return Ok(Header::Short(add(ifd, 2)?)) };
+        let end = add(add(ifd, 2)?, usize::from(count) * 12 + 4)?;
         if bytes.len() < end {
             return Ok(Header::Short(end));
         }
@@ -141,59 +149,65 @@ impl Cog {
             };
             let total = n.checked_mul(size).ok_or(bad("land cover: field size"))?;
             let place = if total <= 4 { at + 8 } else { u32_at(at + 8).unwrap() as usize };
-            needed = needed.max(place + total);
+            needed = needed.max(add(place, total)?);
             fields.insert(tag, (kind, n, place));
         }
         if bytes.len() < needed {
             return Ok(Header::Short(needed));
         }
-        let values = |tag: u16| -> Result<Vec<f64>, WorldError> {
+        // Integer fields as integers (SHORT, LONG or LONG8), the georeference as DOUBLEs: nothing
+        // else is taken for either, so no integer goes through a float.
+        let integers = |tag: u16| -> Result<Vec<u64>, WorldError> {
             let &(kind, n, place) = fields.get(&tag).ok_or(bad("land cover: missing field"))?;
             (0..n)
-                .map(|i| {
-                    Ok(match kind {
-                        3 => f64::from(u16_at(place + 2 * i).unwrap()),
-                        4 => f64::from(u32_at(place + 4 * i).unwrap()),
-                        12 => f64::from_le_bytes(bytes[place + 8 * i..place + 8 * i + 8].try_into().unwrap()),
-                        16 => u64::from_le_bytes(bytes[place + 8 * i..place + 8 * i + 8].try_into().unwrap())
-                            as f64,
-                        _ => return Err(bad("land cover: field type")),
-                    })
+                .map(|i| match kind {
+                    3 => u16_at(place + 2 * i).map(u64::from),
+                    4 => u32_at(place + 4 * i).map(u64::from),
+                    16 => u64_at(place + 8 * i),
+                    _ => None,
                 })
-                .collect()
+                .collect::<Option<_>>()
+                .ok_or(bad("land cover: field type"))
         };
-        let one = |tag: u16| -> Result<f64, WorldError> {
-            values(tag)?.first().copied().ok_or(bad("land cover: empty field"))
+        let doubles = |tag: u16| -> Result<Vec<f64>, WorldError> {
+            let &(kind, n, place) = fields.get(&tag).ok_or(bad("land cover: missing field"))?;
+            if kind != 12 {
+                return Err(bad("land cover: field type"));
+            }
+            (0..n)
+                .map(|i| u64_at(place + 8 * i).map(f64::from_bits))
+                .collect::<Option<_>>()
+                .ok_or(bad("land cover: field type"))
+        };
+        let one = |tag: u16| -> Result<u64, WorldError> {
+            integers(tag)?.first().copied().ok_or(bad("land cover: empty field"))
         };
         // Bits, compression (Deflate), samples, predictor (none if absent).
-        if one(258)? != 8.0
-            || one(259)? != 8.0
-            || one(277)? != 1.0
-            || fields.contains_key(&317) && one(317)? != 1.0
-        {
+        if one(258)? != 8 || one(259)? != 8 || one(277)? != 1 || fields.contains_key(&317) && one(317)? != 1 {
             return Err(bad("land cover: not 8-bit Deflate"));
         }
-        let (width, height) = (one(256)? as u32, one(257)? as u32);
-        let (block_width, block_height) = (one(322)? as u32, one(323)? as u32);
         // WorldCover's squares are 36 000 pixels across; far larger is not a map but a bad header.
-        if !(1..=MAX_SIDE).contains(&width)
-            || !(1..=MAX_SIDE).contains(&height)
-            || !(1..=4096).contains(&block_width)
-            || !(1..=4096).contains(&block_height)
-        {
-            return Err(bad("land cover: image size"));
-        }
+        let side = |tag: u16, most: u32| -> Result<u32, WorldError> {
+            u32::try_from(one(tag)?)
+                .ok()
+                .filter(|v| (1..=most).contains(v))
+                .ok_or(bad("land cover: image size"))
+        };
+        let (width, height) = (side(256, MAX_SIDE)?, side(257, MAX_SIDE)?);
+        let (block_width, block_height) = (side(322, 4096)?, side(323, 4096)?);
         let blocks =
             (u64::from(width.div_ceil(block_width)) * u64::from(height.div_ceil(block_height))) as usize;
-        let as_u64 = |v: Vec<f64>| v.into_iter().map(|x| x as u64).collect::<Vec<_>>();
-        let (offsets, lengths) = (as_u64(values(324)?), as_u64(values(325)?));
+        let (offsets, lengths) = (integers(324)?, integers(325)?);
         if offsets.len() != blocks || lengths.len() != blocks {
             return Err(bad("land cover: block table"));
         }
-        let scale = values(33550)?;
-        let tie = values(33922)?;
+        let scale = doubles(33550)?;
+        let tie = doubles(33922)?;
+        let finite = |v: &[f64]| v.iter().all(|x| x.is_finite());
         if scale.len() < 2
             || tie.len() < 6
+            || !finite(&scale[..2])
+            || !finite(&tie[..6])
             || tie[0] != 0.0
             || tie[1] != 0.0
             || !(scale[0] > 0.0 && scale[1] > 0.0)
@@ -249,6 +263,8 @@ pub trait Blocks: Send + Sync {
     fn cog(&self, square: Square) -> Result<Option<Arc<Cog>>, WorldError>;
     /// A block's compressed bytes.
     fn block(&self, square: Square, cog: &Cog, block: usize) -> Result<Vec<u8>, WorldError>;
+    /// Drops a block that would not decode, wherever it was kept, so the next try fetches it again.
+    fn forget(&self, _square: Square, _block: usize) {}
 }
 
 /// The land-cover tile `key` (at [`CLASS_ZOOM`]), each pixel the class at its centre.
@@ -280,7 +296,10 @@ pub fn build_tile(key: TileKey, source: &dyn Blocks) -> Result<LandCoverTile, Wo
             let decoded = match blocks.entry((square, block)) {
                 std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
                 std::collections::hash_map::Entry::Vacant(e) => {
-                    e.insert(cog.decode(&source.block(square, &cog, block)?)?)
+                    let decoded = cog.decode(&source.block(square, &cog, block)?).inspect_err(|_| {
+                        source.forget(square, block);
+                    })?;
+                    e.insert(decoded)
                 }
             };
             classes[row * CLASS_SIZE + column] = decoded[within];
@@ -305,7 +324,12 @@ impl WorldCover {
 
     fn range(&self, square: Square, start: u64, length: u64) -> Result<Option<Vec<u8>>, WorldError> {
         let url = URL.replace("{grid}", &square.name());
-        let range = format!("bytes={start}-{}", start + length - 1);
+        let last = start
+            .checked_add(length)
+            .and_then(|end| end.checked_sub(1))
+            .filter(|_| length > 0)
+            .ok_or(WorldError::Tile("land cover: block range"))?;
+        let range = format!("bytes={start}-{last}");
         let mut response = match self.agent.get(&url).header("Range", &range).call() {
             Ok(response) => response,
             // No map for the square: open sea, which WorldCover leaves out (S3 answers 404 for
@@ -337,11 +361,24 @@ impl WorldCover {
         if let Some(folder) = path.parent()
             && std::fs::create_dir_all(folder).is_ok()
         {
-            // Write then rename, so a reader never sees half of it.
-            let partial = path.with_extension("partial");
-            if std::fs::write(&partial, bytes).is_ok() {
-                let _ = std::fs::rename(&partial, &path);
+            // Write then rename, so a reader never sees half of it; each write under its own name,
+            // as two workers can fetch one square's header or block at once.
+            static NEXT: AtomicU64 = AtomicU64::new(0);
+            let partial = path.with_extension(format!(
+                "{}-{}.partial",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
+            if std::fs::write(&partial, bytes).is_ok() && std::fs::rename(&partial, &path).is_err() {
+                let _ = std::fs::remove_file(&partial);
             }
+        }
+    }
+
+    /// Drops a cached file found damaged, so the next try fetches it again.
+    fn forget_file(&self, square: Square, name: &str) {
+        if let Some(cache) = &self.cache {
+            let _ = std::fs::remove_file(cache.join(square.name()).join(name));
         }
     }
 
@@ -349,15 +386,19 @@ impl WorldCover {
         if self.cached(square, "absent").is_some() {
             return Ok(None);
         }
-        let mut header = match self.cached(square, "header") {
+        // A cached header is used as it is, or dropped if it doesn't read whole.
+        if let Some(header) = self.cached(square, "header") {
+            match Cog::parse(&header) {
+                Ok(Header::Cog(cog)) => return Ok(Some(cog)),
+                _ => self.forget_file(square, "header"),
+            }
+        }
+        let mut header = match self.range(square, 0, HEADER_BYTES as u64)? {
             Some(bytes) => bytes,
-            None => match self.range(square, 0, HEADER_BYTES as u64)? {
-                Some(bytes) => bytes,
-                None => {
-                    self.keep(square, "absent", &[]);
-                    return Ok(None);
-                }
-            },
+            None => {
+                self.keep(square, "absent", &[]);
+                return Ok(None);
+            }
         };
         loop {
             match Cog::parse(&header)? {
@@ -400,6 +441,10 @@ impl Blocks for WorldCover {
             .ok_or(WorldError::Fetch("land cover: block went missing".into()))?;
         self.keep(square, &name, &bytes);
         Ok(bytes)
+    }
+
+    fn forget(&self, square: Square, block: usize) {
+        self.forget_file(square, &format!("blocks/{block}"));
     }
 }
 

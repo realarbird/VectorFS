@@ -422,7 +422,7 @@ pub fn decode_tile(key: TileKey, generation: &str, bytes: &[u8]) -> Result<Vecto
                         subclass: attrs.text("subclass"),
                         brunnel: attrs.text("brunnel"),
                         service: attrs.text("service"),
-                        oneway: attrs.number("oneway").map_or(0, |n| n.signum() as i8),
+                        oneway: oneway(attrs.number("oneway")),
                         surface: attrs.text("surface"),
                     }
                 ),
@@ -469,5 +469,15 @@ fn payload_size(t: &VectorTile) -> usize {
             text(&a.class) + text(&a.subclass) + text(&a.brunnel) + text(&a.service) + text(&a.surface)
         })
 }
+/// OpenMapTiles' `oneway`: 1 along the line, -1 against it, 0 (or absent) both ways. Not
+/// `signum`, which makes 0 one way: `0.0_f64.signum()` is 1.
+fn oneway(value: Option<f64>) -> i8 {
+    match value {
+        Some(n) if n > 0.0 => 1,
+        Some(n) if n < 0.0 => -1,
+        _ => 0,
+    }
+}
+
 #[cfg(test)]
 mod tests;
