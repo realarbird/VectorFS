@@ -1,10 +1,10 @@
 {
-  "agent": "claude",
-  "expires_at": "2026-11-28T18:55:52+00:00",
-  "reason": "M5 gate capture flights at KBOS 04R and KJAC 19 with land cover and materials",
+  "agent": "antigravity",
+  "expires_at": "2026-11-28T19:57:07+00:00",
+  "reason": "Cold and warm KJAC --capture-airport settlement verification on 9665988 (PR #11)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "02537590d60742668cd84fb0a441bca3",
-  "updated_at": "2026-11-28T18:55:52+00:00"
+  "state": "held",
+  "token": "41e04a7e4dad4a99840a2ae338464774",
+  "updated_at": "2026-11-28T18:57:07+00:00"
 }

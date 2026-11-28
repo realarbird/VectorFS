@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "antigravity",
+  "expires_at": "2026-11-28T19:57:07+00:00",
+  "reason": "Cold and warm KJAC --capture-airport settlement verification on 9665988 (PR #11)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "41e04a7e4dad4a99840a2ae338464774",
+  "updated_at": "2026-11-28T18:57:07+00:00"
+}
