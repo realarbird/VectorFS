@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-28T15:35:06+00:00",
-  "reason": "scenery tile build content hashes and timings, before/after build speedups",
+  "expires_at": "2026-11-28T16:30:26+00:00",
+  "reason": "KJAC --capture-airport settlement check on 1def520 (paced streaming)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "056a503220334ea0a7e9e29db11ad2ab",
-  "updated_at": "2026-11-28T15:35:06+00:00"
+  "state": "held",
+  "token": "e6a471923c414f42be02490f08022db5",
+  "updated_at": "2026-11-28T15:50:26+00:00"
 }
