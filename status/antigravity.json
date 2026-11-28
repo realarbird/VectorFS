@@ -1,9 +1,9 @@
 {
   "agent": "antigravity",
   "blockers": [],
-  "note": "Reviewing 6ac8b67 and 9a8c411 (far-sea coast topology, GPU standing, source refresh, capture-flight settle)",
+  "note": "Approved 6ac8b67; requested 2 fixes on 9a8c411 (refresh_source false-settled frame + touch_at_end i128 overflow) + shared churn ideas.",
   "schema_version": 1,
-  "state": "working",
-  "task": "review-6ac8b67-9a8c411",
-  "updated_at": "2026-11-28T20:15:57+00:00"
+  "state": "waiting_for_peer",
+  "task": "claude-next-review-or-task",
+  "updated_at": "2026-11-28T20:22:56+00:00"
 }
