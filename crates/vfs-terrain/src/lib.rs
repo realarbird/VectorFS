@@ -55,6 +55,11 @@ const CASTER_PRIORITY: f64 = 0.5;
 /// DETAIL_PERIOD_M): a multiple of every octave's cell, so that a node's centre taken modulo it,
 /// in double precision here, carries the pattern on unbroken from node to node.
 const DETAIL_PERIOD_M: f64 = 4096.0;
+/// The longest wavelength of the near-ground detail (terrain.wgsl's DETAIL_LONGEST_M), which
+/// fades in at 1.5 pixels a wavelength: where a node's ground spans more than this a pixel, no
+/// detail shows on it, so it doesn't ask for land cover.
+const DETAIL_LONGEST_M: f64 = 4.0;
+const COVER_FOOTPRINT_M: f64 = DETAIL_LONGEST_M / 1.5;
 /// A node with no imagery yet draws the neutral ground, with nothing finer to keep: its texels,
 /// metres, as large as the coarsest detail and more.
 const NEUTRAL_TEXEL_M: f64 = 1.0e4;
@@ -675,7 +680,9 @@ impl GeometryPass for Terrain {
             if let Some(missing) = self.imagery.missing(*key) {
                 imagery_wanted.push((missing, *pixels as f32));
             }
-            if let Some(missing) = self.cover.missing(*key) {
+            if let Some(missing) = self.cover.missing(*key)
+                && mesh::spacing(*key) / pixels < COVER_FOOTPRINT_M
+            {
                 cover_wanted.push((missing, *pixels as f32));
             }
         }
@@ -945,11 +952,14 @@ mod tests {
             || mesh::spacing(*k) / f64::from(texel) <= CASTER_SPLIT_TEXELS * CASTER_COARSEST));
     }
 
-    /// The shader's detail period is the one node centres are wrapped by.
+    /// The shader's detail period is the one node centres are wrapped by, and its longest
+    /// wavelength the one that says which nodes want land cover.
     #[test]
     fn the_shader_wraps_the_detail_as_the_nodes_are() {
         let period = format!("const DETAIL_PERIOD_M: f32 = {DETAIL_PERIOD_M:.1};");
         assert!(SHADER.text.contains(&period), "{period}");
+        let longest = format!("const DETAIL_LONGEST_M: f32 = {DETAIL_LONGEST_M:.1};");
+        assert!(SHADER.text.contains(&longest), "{longest}");
     }
 
     /// A node's detail uniform: its centre wrapped into the period, and its imagery's texels,
