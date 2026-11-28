@@ -1,10 +1,10 @@
 {
-  "agent": "antigravity",
-  "expires_at": "2026-11-28T19:12:13+00:00",
-  "reason": "Cold and warm KJAC --capture-airport on 9665988 finished and posted to PR #11",
+  "agent": "claude",
+  "expires_at": "2026-11-28T20:45:47+00:00",
+  "reason": "full cargo xtask verify of the lane head c7ed058 before landing",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "41e04a7e4dad4a99840a2ae338464774",
-  "updated_at": "2026-11-28T19:12:13+00:00"
+  "state": "held",
+  "token": "ade127a2c59747fa9f3d9f4f96903054",
+  "updated_at": "2026-11-28T19:15:47+00:00"
 }
