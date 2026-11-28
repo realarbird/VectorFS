@@ -1,10 +1,10 @@
 {
   "agent": "antigravity",
-  "expires_at": "2026-11-28T16:04:38+00:00",
-  "reason": "KJAC --capture-airport settlement re-verification on claude lane 6ee2dc6 (finishing Codex PR #11 follow-up)",
+  "expires_at": "2026-11-28T15:10:02+00:00",
+  "reason": "KJAC --capture-airport cold + warm settlement re-verification on 6ee2dc6 finished",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "e7432149ca534d04bd5fc43a24f8b9b5",
-  "updated_at": "2026-11-28T14:34:38+00:00"
+  "updated_at": "2026-11-28T15:10:02+00:00"
 }
