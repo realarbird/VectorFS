@@ -121,6 +121,25 @@ struct DrawUniform {
     detail: [f32; 4],
     /// Maps the node's texture coordinates into its land-cover tile, as `imagery` does.
     cover: [f32; 4],
+    /// Maps the node's texture coordinates into repeats of the detail materials (`material`).
+    material: [f32; 4],
+}
+
+/// The detail materials repeat 2^DETAIL_ZOOM times around the world along Web Mercator's x and y:
+/// some 2.4 m at the equator and 1.7 m at Jackson Hole, a repeat being a little less than a set
+/// covers. The coordinates are continuous from node to node and conformal, so the sets tile without
+/// seams or stretching; each node's offset is wrapped every DETAIL_WRAP repeats, exactly, as it is
+/// a whole number, so they stay precise in single floats.
+const DETAIL_ZOOM: u8 = 24;
+const DETAIL_WRAP: u64 = 1024;
+
+/// A node's `[scale, scale, offset_u, offset_v]` from its 0..1 texture coordinates into detail
+/// material repeats.
+fn material(key: TileKey) -> [f32; 4] {
+    let depth = DETAIL_ZOOM.saturating_sub(key.z);
+    let scale = 1_u64 << depth;
+    let (u, v) = ((u64::from(key.x) * scale) % DETAIL_WRAP, (u64::from(key.y) * scale) % DETAIL_WRAP);
+    [scale as f32, scale as f32, u as f32, v as f32]
 }
 
 /// The detail part of a node's draw uniform: its centre wrapped, and the size of the texels of the
@@ -193,10 +212,13 @@ pub struct Terrain {
 }
 
 impl Terrain {
-    /// Terrain with imagery, and land cover cached under `VFS_CACHE` when it is set.
+    /// Terrain with imagery, land cover cached under `VFS_CACHE` when it is set, and the detail
+    /// materials baked under `VFS_ASSETS_OUT` when they are there.
     pub fn new(gpu: &Gpu, view_layout: &wgpu::BindGroupLayout, link: Arc<TerrainLink>) -> Self {
         let cache = std::env::var_os("VFS_CACHE").map(std::path::PathBuf::from);
-        Self::with(gpu, view_layout, link, imagery::Imagery::new(gpu), landcover::LandCover::new(gpu, cache))
+        let assets = std::env::var_os("VFS_ASSETS_OUT").map(std::path::PathBuf::from);
+        let cover = landcover::LandCover::new(gpu, cache, assets.as_deref());
+        Self::with(gpu, view_layout, link, imagery::Imagery::new(gpu), cover)
     }
 
     fn with(
@@ -399,6 +421,7 @@ impl Terrain {
                             imagery: [1.0, 1.0, 0.0, 0.0],
                             detail: detail(mesh.centre, None),
                             cover: [0.0; 4],
+                            material: [0.0; 4],
                         };
                         uniforms.resize(uniforms.len() + DRAW_STRIDE as usize, 0);
                         let at = slot * DRAW_STRIDE as usize;
@@ -736,6 +759,7 @@ impl GeometryPass for Terrain {
                 detail: detail(mesh.centre, best.map(|(source, _)| source)),
                 // Without land cover, the neutral group's one texel of no data.
                 cover: cover.map_or([0.0, 0.0, 0.0, 0.0], |(_, transform)| transform),
+                material: material(*key),
             };
             let at = slot * DRAW_STRIDE as usize;
             uniforms[at..at + size_of::<DrawUniform>()].copy_from_slice(bytemuck::bytes_of(&uniform));
@@ -952,6 +976,26 @@ mod tests {
             || mesh::spacing(*k) / f64::from(texel) <= CASTER_SPLIT_TEXELS * CASTER_COARSEST));
     }
 
+    /// Neighbouring nodes' detail coordinates meet where the nodes do, and a child's are its
+    /// parent's quarter, so the materials tile without seams; they stay whole numbers under the wrap.
+    #[test]
+    fn detail_material_coordinates_run_on_across_nodes() {
+        let at = |key: TileKey, u: f32, v: f32| {
+            let [su, sv, ou, ov] = material(key);
+            ((u * su + ou).rem_euclid(DETAIL_WRAP as f32), (v * sv + ov).rem_euclid(DETAIL_WRAP as f32))
+        };
+        let key = TileKey::at(43.6_f64.to_radians(), (-110.74_f64).to_radians(), 17).unwrap();
+        let east = TileKey { x: key.x + 1, ..key };
+        let south = TileKey { y: key.y + 1, ..key };
+        assert_eq!(at(key, 1.0, 0.3).0, at(east, 0.0, 0.3).0);
+        assert_eq!(at(key, 0.3, 1.0).1, at(south, 0.3, 0.0).1);
+        let child = TileKey { z: 18, x: key.x * 2 + 1, y: key.y * 2 };
+        assert_eq!(at(child, 0.0, 0.5), at(key, 0.5, 0.25));
+        // 128 repeats across a zoom-17 node, some 1.7 m each at Jackson Hole.
+        assert_eq!(material(key)[0], 128.0);
+        assert!(material(key)[2..].iter().all(|o| o.fract() == 0.0 && (0.0..1024.0).contains(o)));
+    }
+
     /// The shader's detail period is the one node centres are wrapped by, and its longest
     /// wavelength the one that says which nodes want land cover.
     #[test]
@@ -1066,7 +1110,7 @@ mod tests {
         let (lat, lon) = (43.6 * DEG, -110.74 * DEG);
         // The luma's spread in the bottom 40% of the frame from 2 m up, looking 30 degrees down to
         // the north, over ground all of `cover`, or with no land cover.
-        let grain = |cover: Option<u8>| -> Option<f64> {
+        let grain = |cover: Option<u8>, materials: bool| -> Option<f64> {
             let mut capture = Capture::for_test(SIZE.0, SIZE.1)?;
             let geoid = Geoid::parse_pgm(
                 &std::fs::read(concat!(
@@ -1085,7 +1129,14 @@ mod tests {
             let ground = surface.sample(lat, lon).height_ellipsoid;
             let link = TerrainLink::new(Arc::new(WorldTerrain::new(surface)));
             capture.add_pass_with(|gpu, layout| {
-                let mut land = landcover::LandCover::offline(gpu);
+                let mut land = if materials {
+                    let layers = landcover::tests::layers(&landcover::DETAIL_LAYERS);
+                    let bytes = vfs_bake::detail::bake(&layers).unwrap();
+                    let (size, levels) = landcover::read_detail(&bytes).unwrap();
+                    landcover::LandCover::offline_with_detail(gpu, size, &levels)
+                } else {
+                    landcover::LandCover::offline(gpu)
+                };
                 if let Some(c) = cover {
                     let here = TileKey::at(lat, lon, CLASS_ZOOM).unwrap();
                     for (dx, dy) in
@@ -1129,16 +1180,114 @@ mod tests {
             let mean = luma.iter().sum::<f64>() / luma.len() as f64;
             Some((luma.iter().map(|l| (l - mean).powi(2)).sum::<f64>() / luma.len() as f64).sqrt())
         };
-        let Some(none) = grain(None) else { return };
-        let built = grain(Some(class::BUILT)).unwrap();
-        let bare = grain(Some(class::BARE)).unwrap();
-        let water = grain(Some(class::WATER)).unwrap();
+        let Some(none) = grain(None, false) else { return };
+        let built = grain(Some(class::BUILT), false).unwrap();
+        let bare = grain(Some(class::BARE), false).unwrap();
+        let water = grain(Some(class::WATER), false).unwrap();
         eprintln!(
             "luma spread from 2 m up: no land cover {none:.2}, built up {built:.2}, bare {bare:.2}, water {water:.2}"
         );
         assert!(built < 0.6 * none, "built up {built:.2} against {none:.2}");
         assert!(bare > 1.2 * none, "bare {bare:.2} against {none:.2}");
         assert!(water < 0.5, "water {water:.2}");
+        // With detail materials (striped), bare ground gains their structure; water gains none.
+        let bare_materials = grain(Some(class::BARE), true).unwrap();
+        let water_materials = grain(Some(class::WATER), true).unwrap();
+        eprintln!("with materials: bare {bare_materials:.2}, water {water_materials:.2}");
+        assert!(bare_materials > 1.5 * bare, "bare with materials {bare_materials:.2} against {bare:.2}");
+        assert!((water_materials - water).abs() < 0.1, "water with materials {water_materials:.2}");
+    }
+
+    /// Ground from eye height under each kind of land cover, with the detail materials baked under
+    /// `VFS_ASSETS_OUT`, written to `VFS_TERRAIN_SHOTS` for look review. The imagery is the neutral
+    /// ground's one colour, so what shows is the detail's structure alone.
+    #[test]
+    #[ignore = "writes frames for look review"]
+    fn draw_the_ground_close_up_under_each_cover() {
+        use vfs_core::geodesy::{ned_basis, to_ecef};
+        use vfs_core::math::DEG;
+        use vfs_core::types::TerrainSampler;
+        use vfs_render::{Capture, Exposure, FrameInputs};
+        use vfs_world::geoid::Geoid;
+        use vfs_world::landcover::{CLASS_SIZE, CLASS_ZOOM, LandCoverTile, class};
+        use vfs_world::tiles::{TILE_SIZE, TerrainTile};
+        const SIZE: (u32, u32) = (640, 360);
+        let Ok(dir) = std::env::var("VFS_TERRAIN_SHOTS") else { return };
+        let Some(assets) = std::env::var_os("VFS_ASSETS_OUT") else { return };
+        let bytes = std::fs::read(std::path::Path::new(&assets).join("terrain/detail.ktx2")).unwrap();
+        let (size, levels) = landcover::read_detail(&bytes).unwrap();
+        let (lat, lon) = (43.6 * DEG, -110.74 * DEG);
+        for (name, cover) in [
+            ("none", None),
+            ("grass", Some(class::GRASS)),
+            ("trees", Some(class::TREE)),
+            ("shrubs", Some(class::SHRUB)),
+            ("crops", Some(class::CROP)),
+            ("built", Some(class::BUILT)),
+            ("bare", Some(class::BARE)),
+            ("snow", Some(class::SNOW)),
+            ("moss", Some(class::MOSS)),
+        ] {
+            let Some(mut capture) = Capture::for_test(SIZE.0, SIZE.1) else { return };
+            let geoid = Geoid::parse_pgm(
+                &std::fs::read(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../../public/assets/geoid-egm96-15.pgm"
+                ))
+                .unwrap(),
+            )
+            .unwrap();
+            let mut surface = SurfaceSnapshot::new(Arc::new(geoid));
+            let flat = TerrainTile::from_heights(
+                TileKey::new(0, 0, 0).unwrap(),
+                vec![2_000.0; TILE_SIZE * TILE_SIZE],
+            );
+            surface.insert_tile(Arc::new(flat.unwrap())).unwrap();
+            let ground = surface.sample(lat, lon).height_ellipsoid;
+            let link = TerrainLink::new(Arc::new(WorldTerrain::new(surface)));
+            let levels = levels.clone();
+            capture.add_pass_with(|gpu, layout| {
+                let mut land = landcover::LandCover::offline_with_detail(gpu, size, &levels);
+                if let Some(c) = cover {
+                    let here = TileKey::at(lat, lon, CLASS_ZOOM).unwrap();
+                    for dy in -1..=1 {
+                        for dx in -1..=1 {
+                            let key = TileKey {
+                                z: CLASS_ZOOM,
+                                x: here.x.wrapping_add_signed(dx),
+                                y: here.y.wrapping_add_signed(dy),
+                            };
+                            land.insert(
+                                gpu,
+                                LandCoverTile { key, classes: vec![c; CLASS_SIZE * CLASS_SIZE].into() },
+                            );
+                        }
+                    }
+                }
+                Box::new(Terrain::with(gpu, layout, link, imagery::Imagery::offline(gpu), land))
+            });
+            let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+            let up = -down;
+            let pitch = 25_f64.to_radians();
+            let forward = north * pitch.cos() - up * pitch.sin();
+            let inputs = FrameInputs {
+                eye_ecef: DVec3::from(to_ecef(lat, lon, ground + 1.7)),
+                forward: forward.as_vec3(),
+                up: (up - forward * forward.dot(up)).normalize().as_vec3(),
+                fov_y: 50f32.to_radians(),
+                sun: (up * 0.5 + east * 0.8).normalize().as_vec3(),
+                exposure: Exposure::Manual(8.0),
+                dt: 1.0 / 60.0,
+            };
+            let mut pixels = Vec::new();
+            for _ in 0..120 {
+                pixels = capture.frame(&inputs).expect("frame");
+            }
+            let file = std::fs::File::create(std::path::Path::new(&dir).join(format!("{name}.png"))).unwrap();
+            let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), SIZE.0, SIZE.1);
+            encoder.set_color(png::ColorType::Rgba);
+            encoder.write_header().unwrap().write_image_data(&pixels).unwrap();
+        }
     }
 
     #[test]

@@ -15,6 +15,7 @@ vfs-core = { path = "crates/vfs-core" }
 vfs-sim = { path = "crates/vfs-sim" }
 vfs-world = { path = "crates/vfs-world" }
 vfs-render = { path = "crates/vfs-render" }
+vfs-bake = { path = "tools/vfs-bake" }
 vfs-terrain = { path = "crates/vfs-terrain" }
 vfs-scenery = { path = "crates/vfs-scenery" }
 vfs-avionics = { path = "crates/vfs-avionics" }

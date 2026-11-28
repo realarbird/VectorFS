@@ -12,12 +12,18 @@ struct Draw {
     detail: vec4f,
     // Maps node texture coordinates into the land-cover tile (landcover.rs), as `imagery` does.
     cover: vec4f,
+    // Maps node texture coordinates into repeats of the detail materials (lib.rs's `material`).
+    material: vec4f,
 }
 @group(1) @binding(0) var<uniform> draw: Draw;
 @group(2) @binding(0) var imagery: texture_2d<f32>;
 @group(2) @binding(1) var imagery_sampler: sampler;
 // ESA WorldCover's classes, rows from the north; one texel of no data where there are none.
 @group(3) @binding(0) var cover: texture_2d<u32>;
+// The detail materials (landcover.rs's DETAIL_LAYERS): a set's luminance over its mean in red, its
+// normal's east and north in green and blue, 128 meaning no change.
+@group(3) @binding(1) var detail_materials: texture_2d_array<f32>;
+@group(3) @binding(2) var detail_sampler: sampler;
 
 struct Vertex {
     @location(0) position: vec3f,
@@ -36,6 +42,8 @@ struct Varyings {
     @location(5) @interpolate(flat) texel: f32,
     // The point's place in the land-cover tile.
     @location(6) cover: vec2f,
+    // The point in detail material repeats.
+    @location(7) material: vec2f,
 }
 
 struct GBuffer {
@@ -57,6 +65,7 @@ fn vs_main(vertex: Vertex) -> Varyings {
     out.detail = draw.detail.xyz + vertex.position;
     out.texel = draw.detail.w;
     out.cover = vertex.uv * draw.cover.xy + draw.cover.zw;
+    out.material = vertex.uv * draw.material.xy + draw.material.zw;
     return out;
 }
 
@@ -151,6 +160,67 @@ fn cover_detail(uv: vec2f) -> vec3f {
     return mix(top, bottom, f.y);
 }
 
+// The detail material for a class (landcover.rs's DETAIL_LAYERS, in order: grass, forest floor,
+// dirt and stones, dry soil, fine gravel, stony ground, snow, moss), and none for water and no data.
+fn cover_layer(kind: u32) -> i32 {
+    switch kind {
+        case 30u: { return 0; }
+        case 10u, 95u: { return 1; }
+        case 20u: { return 2; }
+        case 40u: { return 3; }
+        case 50u: { return 4; }
+        case 60u: { return 5; }
+        case 70u: { return 6; }
+        case 90u, 100u: { return 7; }
+        default: { return -1; }
+    }
+}
+// How strongly each layer's structure shows on the photo: paved built-up ground least. Estimates.
+const MATERIAL_STRENGTH = array<f32, 8>(0.5, 0.5, 0.5, 0.4, 0.25, 0.45, 0.6, 0.45);
+// How far the material's normals tilt the shading normal. An estimate.
+const MATERIAL_TILT: f32 = 0.6;
+// A second sampling of each material, at 0.37 times the scale and turned 0.6 radians, averaged
+// with the first so a repeat does not read as a pattern.
+const MATERIAL_SECOND: mat2x2f = mat2x2f(0.3054, 0.2089, -0.2089, 0.3054);
+
+// The detail materials at `t` (repeats, moving `dtx` and `dty` a pixel), as the classes of the four
+// land-cover pixels nearest `cover_uv` blend: x the change in albedo (the structure's luminance
+// ratio less one, by its strength), yz the tilt east and north. Corners of one class sample once.
+fn materials(cover_uv: vec2f, t: vec2f, dtx: vec2f, dty: vec2f) -> vec3f {
+    let size = vec2i(textureDimensions(cover));
+    let p = cover_uv * vec2f(size) - 0.5;
+    let i = vec2i(floor(p));
+    let f = p - floor(p);
+    var layers = array<i32, 4>(
+        cover_layer(textureLoad(cover, clamp(i, vec2i(0), size - 1), 0).r),
+        cover_layer(textureLoad(cover, clamp(i + vec2i(1, 0), vec2i(0), size - 1), 0).r),
+        cover_layer(textureLoad(cover, clamp(i + vec2i(0, 1), vec2i(0), size - 1), 0).r),
+        cover_layer(textureLoad(cover, clamp(i + vec2i(1, 1), vec2i(0), size - 1), 0).r),
+    );
+    var weights = array<f32, 4>((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+    for (var k = 1; k < 4; k++) {
+        for (var j = 0; j < k; j++) {
+            if (layers[j] == layers[k] && weights[j] > 0.0) {
+                weights[j] += weights[k];
+                weights[k] = 0.0;
+                break;
+            }
+        }
+    }
+    let t2 = MATERIAL_SECOND * t;
+    var out = vec3f(0.0);
+    for (var k = 0; k < 4; k++) {
+        let layer = layers[k];
+        if (weights[k] <= 0.0 || layer < 0) {
+            continue;
+        }
+        let a = textureSampleGrad(detail_materials, detail_sampler, t, layer, dtx, dty).rgb;
+        let b = textureSampleGrad(detail_materials, detail_sampler, t2, layer, MATERIAL_SECOND * dtx, MATERIAL_SECOND * dty).rgb;
+        out += weights[k] * MATERIAL_STRENGTH[layer] * ((a + b) * 0.5 * (255.0 / 128.0) - vec3f(1.0));
+    }
+    return out;
+}
+
 // The factor on the photo's albedo at `p` (wrapped ECEF, metres) where its texels are `texel`
 // metres and a pixel covers `footprint` metres, and the bumps' height there, metres; `profile`
 // is the ground's (`cover_profile`).
@@ -190,6 +260,10 @@ fn fs_main(in: Varyings) -> GBuffer {
     let dpx = dpdx(in.detail);
     let dpy = dpdy(in.detail);
     let footprint = max(length(dpx), length(dpy));
+    // Upscaled, the materials as sharp as the output shows the ground, as the imagery is.
+    let sharpen = exp2(view.detail.x);
+    let dtx = dpdx(in.material) * sharpen;
+    let dty = dpdy(in.material) * sharpen;
     var photo: vec3f;
     if (view.detail.x != 0.0) {
         // Upscaled: sample as sharp as the output shows the ground, not the smaller render.
@@ -202,9 +276,14 @@ fn fs_main(in: Varyings) -> GBuffer {
     let shade = photo * (lifted / max(luma, 1e-4));
     let graded = mix(vec3f(lifted), shade, IMAGERY_SATURATION) * IMAGERY_GAIN;
     let detail = ground_detail(in.detail, in.texel, max(footprint, 1e-4), cover_detail(in.cover));
-    let albedo = clamp(graded * detail.x, vec3f(0.0), vec3f(ALBEDO_CEILING));
+    let material = materials(in.cover, in.material, dtx, dty);
+    let albedo = clamp(graded * detail.x * (1.0 + material.x), vec3f(0.0), vec3f(ALBEDO_CEILING));
     // In uniform control flow: `view` is uniform, and nothing above branches per pixel.
-    let normal = bumped(normalize(in.normal), dpx, dpy, dpdx(detail.y), dpdy(detail.y));
+    let bumps = bumped(normalize(in.normal), dpx, dpy, dpdx(detail.y), dpdy(detail.y));
+    // The materials' tilt, east and north on the ground (the texture's right and up).
+    let east = normalize(cross(vec3f(0.0, 0.0, 1.0), bumps) + vec3f(1e-6, 0.0, 0.0));
+    let north = cross(bumps, east);
+    let normal = normalize(bumps + MATERIAL_TILT * (material.y * east + material.z * north));
     var out: GBuffer;
     out.albedo = vec4f(albedo, 1.0);
     out.normal = vec4f(normal, 0.92);
