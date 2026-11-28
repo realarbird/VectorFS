@@ -8,13 +8,12 @@
 //! Lamps stand where a road crosses a global grid, so neighbouring tiles agree on them whatever
 //! their pieces of the road are, and each is kept only by the tile its place on the road lies in.
 
-use crate::mesh::{dependency_keys, ecef, geo};
+use crate::mesh::{Dependencies, dependency_keys, ecef, geo};
 use glam::{DVec2, DVec3};
-use std::collections::BTreeSet;
 use vfs_core::{geodesy::WGS84_A, types::TerrainQuality};
 use vfs_world::{
     SurfaceSnapshot,
-    tiles::{TileKey, inverse_mercator_v},
+    tiles::inverse_mercator_v,
     vector::{Geometry, Point, VectorTile},
 };
 
@@ -169,11 +168,11 @@ pub struct LampStats {
 /// The streetlamps of `tile`, their feet relative to `centre`, standing on `surface`. Every
 /// elevation tile they stand on goes into `targets`, so the tile is placed again when the ground
 /// under it changes.
-pub fn place_lamps(
+pub(crate) fn place_lamps(
     tile: &VectorTile,
     surface: &SurfaceSnapshot,
     centre: DVec3,
-    targets: &mut BTreeSet<TileKey>,
+    targets: &mut Dependencies,
 ) -> (Vec<StreetLamp>, LampStats) {
     let key = tile.key;
     let mut lamps = Vec::new();

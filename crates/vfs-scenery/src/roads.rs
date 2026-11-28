@@ -14,14 +14,12 @@
 //! between opposing traffic and white edge and lane lines); all estimates.
 
 use crate::exclusion::ExclusionPolygon;
-use crate::mesh::{dependency_keys, ecef, geo};
+use crate::mesh::{Dependencies, dependency_keys, ecef, geo};
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec2, DVec3};
-use std::collections::BTreeSet;
 use vfs_core::{geodesy::WGS84_A, types::TerrainQuality};
 use vfs_world::{
     SurfaceSnapshot,
-    tiles::TileKey,
     vector::{Geometry, Point, VectorTile},
 };
 
@@ -227,12 +225,12 @@ fn clip(p: DVec2, q: DVec2, extent: f64) -> Option<(f64, f64)> {
 /// The road segments of `tile`, relative to `centre`, on `surface`, leaving out those inside
 /// `exclusions`, drawn minor roads first. Every elevation tile they lie on goes into `targets`, so
 /// the tile is placed again when the ground under it changes.
-pub fn place_roads(
+pub(crate) fn place_roads(
     tile: &VectorTile,
     surface: &SurfaceSnapshot,
     centre: DVec3,
     exclusions: &[ExclusionPolygon],
-    targets: &mut BTreeSet<TileKey>,
+    targets: &mut Dependencies,
 ) -> (Vec<RoadSegment>, RoadStats) {
     const EXTENT: f64 = 4096.0;
     let key = tile.key;

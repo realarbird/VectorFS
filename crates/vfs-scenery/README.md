@@ -271,9 +271,7 @@ ground as decals by vfs-render's decal stage (`vs_road` and `fs_road` in scenery
   about 1 to 1.8 ms, on the mesher's thread. It was 6.6 ms when it sampled the ground with
   `SurfaceSnapshot::sample`, some 10 µs a point for the normal and the two names it also works
   out, before `sample_height`, and 9.2 ms before a line's pieces shared the sample at the point
-  between them. Height-only samples took the whole fixture tile from 26 to 36 ms to about 9 ms,
-  and the 81 cached tiles around KBOS (`examples/measure_region.rs`) from 13.6 s to about 5 s
-  of building, with the same meshes.
+  between them. For the whole tile's build, see [Meshing time](#meshing-time).
 - Dashes and sleepers are measured along the line past a segment's ends, so where the next
   segment's cap covers one's end they run on in step.
 - Segments per tile are capped at 60 000; past that the tile's remaining roads keep the
@@ -320,6 +318,17 @@ repair of invalid input: our bounded topology checks and independent output chec
 Sources: https://crates.io/api/v1/crates/earcutr/0.5.0 ,
 https://docs.rs/crate/earcutr/0.5.0/source/README.md and https://github.com/mapbox/earcut .
 
+## Vertex hashing dependency
+
+`foldhash =0.2.0`, Zlib, published 2025-08-23 19:14:01 UTC, checked against crates.io on
+2026-11-28. It exceeds the agreed 14-day minimum and is not yanked. Its archive SHA-256 is
+`77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb`, as already locked: hashbrown
+and glifo depended on it, so the lockfile gains no package, only this crate's use of it.
+`indices::compact` and the mesher's point positions hash with `foldhash::fast::RandomState`,
+seeded per process as std's is, and nothing built depends on its order. Licence text is preserved
+in `foldhash-Zlib.txt` alongside this file. Source: https://crates.io/api/v1/crates/foldhash/0.2.0
+and https://github.com/orlp/foldhash .
+
 ## Verification
 
 Source the lane environment, then run `cargo test --locked -p vfs-scenery -- --nocapture`.
@@ -347,11 +356,41 @@ cargo run --locked -p vfs-scenery --example measure_region -- KBOS
 
 This explicitly offline command reads the existing 81-tile cache. A missing tile or a cache
 entry requiring online validation fails instead of fetching. It prints per-tile hashes,
-triangles, unique vertices, padded index bytes, GPU payload and skip counts as CSV. Totals
+triangles, unique vertices, padded index bytes, GPU payload, skip counts, build time and a hash of
+everything built (`content`: vertices, indices, lamps, trees, road segments and the stats, by
+std's hasher, so comparable between builds with one toolchain) as CSV. Totals
 compare cached DEM placement with a controlled 100 m MSL root plus the airport's runway
 patches; the latter exposes geometry even when an edge DEM raster is absent. Cached DEMs
 are read from the configured Terrarium cache without network access. Timings are CPU meshing
 observations and do not measure frame time, upload time, total VRAM or process RSS.
+
+### Meshing time
+
+Measured 28 November 2026 on the shared cloud machine (dev profile, which is optimised), each
+tile built on one thread, in two sittings whose load differed, so compare within each:
+
+- Sampling the ground with `sample_height` rather than `sample` (2c63292): the KBOS fixture tile
+  from 26 to 36 ms to 9 to 12 ms, the 81 cached KBOS tiles from 13.6 s to 4.8 to 5.7 s (three
+  runs each).
+- The changes below, after that: the fixture tile from 8.4 to 6.5 ms, the 81 tiles from 4.4 to
+  3.4 s (best of five each).
+
+On the fixture the build went from 38.1 to 22.5 million instructions (callgrind) for the same
+meshes; `content` is unchanged on all 162 builds of the region (two surfaces). What changed:
+
+- `indices::compact`, a third of the build, hashed every vertex with SipHash into a table that
+  grew as it went: it is now sized up front and hashed with foldhash.
+- `dependency_keys` inserted a point's elevation tile and its eight neighbours for every point
+  sampled; it now keeps the tiles whose neighbourhoods are in (`Dependencies`), and takes a point
+  a unit or more inside a contact-zoom tile to be on it without the trigonometry
+  (`contact_tile`, `points_inside_a_tile_are_on_its_contact_tile`).
+- A building's corner and roof points are each converted to ECEF once (walls took every corner
+  top and bottom twice), kept by their exact inputs.
+- `peak_candela` (vfs-render) integrated the fixture's spread over 512 steps for every lamp; the
+  integral is worked out once.
+
+What is left is mostly the ground's samples (`resolve` and the geoid, some 1 500 instructions
+each), the deterministic trigonometry of `to_ecef`, and triangulation.
 
 ### Measured KBOS payload (M4, 4 November 2026)
 

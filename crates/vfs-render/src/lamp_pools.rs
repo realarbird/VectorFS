@@ -141,12 +141,16 @@ pub fn lamp_spread(c: f64) -> f64 {
 }
 
 /// The peak intensity, candela, of a fixture giving off `lumens` below the horizontal with
-/// [`lamp_spread`]'s shape: the flux is `2π ∫ I(θ) sin θ dθ`, which is `2π ∫ I(c) dc` from 0 to
-/// 1. The little it sends up is left out.
+/// [`lamp_spread`]'s shape: the flux is `2π ∫ I(θ) sin θ dθ`, which is `2π ∫ I(c) dc` from
+/// 0 to 1. The little it sends up is left out. The integral is worked out once: scenery places
+/// thousands of lamps a tile.
 pub fn peak_candela(lumens: f64) -> f64 {
     const STEPS: u32 = 512;
-    let integral: f64 = (0..STEPS).map(|i| lamp_spread((f64::from(i) + 0.5) / f64::from(STEPS))).sum::<f64>()
-        / f64::from(STEPS);
+    static INTEGRAL: OnceLock<f64> = OnceLock::new();
+    let integral = *INTEGRAL.get_or_init(|| {
+        (0..STEPS).map(|i| lamp_spread((f64::from(i) + 0.5) / f64::from(STEPS))).sum::<f64>()
+            / f64::from(STEPS)
+    });
     lumens / (std::f64::consts::TAU * integral)
 }
 

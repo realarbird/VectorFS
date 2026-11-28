@@ -3578,6 +3578,7 @@ version = "0.2.0"
 dependencies = [
  "bytemuck",
  "earcutr",
+ "foldhash",
  "glam",
  "png",
  "thiserror 2.0.21",

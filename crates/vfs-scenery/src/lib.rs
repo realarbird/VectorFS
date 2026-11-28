@@ -11,16 +11,15 @@ mod trees;
 mod worker;
 pub use exclusion::{ExclusionPolygon, MAX_EXCLUSIONS};
 pub use indices::BuildingIndices;
-pub use lamps::{LampStats, MAX_TILE_LAMPS, StreetLamp, place_lamps};
+pub use lamps::{LampStats, MAX_TILE_LAMPS, StreetLamp};
 pub use mesh::{
     BUILDING, BuildingMesh, BuildingPart, BuildingVertex, MeshStats, SURF, SurfaceStamp, WATER,
     build_buildings, build_buildings_with_exclusions,
 };
 pub use pass::Buildings;
-pub use roads::{ROAD_BOX_M, ROAD_STEP_M, RoadSegment, RoadStats, place_roads};
+pub use roads::{ROAD_BOX_M, ROAD_STEP_M, RoadSegment, RoadStats};
 pub use trees::{
-    CONIFERS, MAX_TILE_TREES, SPECIES, Species, Tree, TreeShapes, TreeStats, TreeVertex, place_trees,
-    tree_shapes,
+    CONIFERS, MAX_TILE_TREES, SPECIES, Species, Tree, TreeShapes, TreeStats, TreeVertex, tree_shapes,
 };
 pub use worker::{SceneryLink, SceneryStatus};
 

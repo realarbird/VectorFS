@@ -1,7 +1,9 @@
 use crate::*;
+use crate::{lamps::place_lamps, roads::place_roads, trees::place_trees};
 use bytemuck::{Pod, Zeroable};
+use foldhash::fast::RandomState;
 use glam::{DVec2, DVec3};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use vfs_core::{
     geodesy::{WGS84_A, to_ecef},
     types::TerrainQuality,
@@ -456,12 +458,12 @@ pub struct SurfaceStamp {
     sources: Vec<(TileKey, Option<String>)>,
 }
 impl SurfaceStamp {
-    fn new(surface: &SurfaceSnapshot, targets: BTreeSet<TileKey>) -> Self {
+    fn new(surface: &SurfaceSnapshot, targets: Dependencies) -> Self {
         // Include every ancestor, including absent ones. A fine raster in a neighbour does not
         // hide its coarse raster: the latter can still supply a bilinear border texel when the
         // footprint's own raster is coarse. Keeping only each target's finest source misses that.
         let keys: BTreeSet<_> =
-            targets.into_iter().flat_map(|k| (0..=k.z).map(move |z| ancestor(k, z))).collect();
+            targets.keys.into_iter().flat_map(|k| (0..=k.z).map(move |z| ancestor(k, z))).collect();
         Self {
             geoid: surface.geoid_hash().into(),
             patches: surface.patch_hash().into(),
@@ -505,9 +507,31 @@ fn up(lat: f64, lon: f64) -> DVec3 {
 pub(crate) fn ecef(lat: f64, lon: f64, h: f64) -> DVec3 {
     DVec3::from(to_ecef(lat, lon, h))
 }
-pub(crate) fn dependency_keys(key: TileKey, p: Point, extent: u32, targets: &mut BTreeSet<TileKey>) {
+/// The contact-zoom elevation tile under point `p` of tile `key`. A point a unit or more inside a
+/// contact-zoom tile is on that tile (the round trip through latitude and longitude errs by some
+/// 1e-15 of a tile's 1/4096 unit; `points_inside_a_tile_are_on_its_contact_tile`), so only points
+/// near or past its edges take the trigonometry.
+pub(crate) fn contact_tile(key: TileKey, p: Point, extent: u32) -> Option<TileKey> {
+    let inside = |c: i32| c >= 1 && i64::from(c) < i64::from(extent) - 1;
+    if key.z == CONTACT_ZOOM && inside(p.x) && inside(p.y) {
+        return Some(key);
+    }
     let (lat, lon) = geo(key, DVec2::new(f64::from(p.x), f64::from(p.y)), extent);
-    if let Ok(k) = TileKey::at(lat, lon, CONTACT_ZOOM) {
+    TileKey::at(lat, lon, CONTACT_ZOOM).ok()
+}
+/// The elevation tiles a tile's scenery stands on: each contact-zoom tile under a sampled point and
+/// its eight neighbours (`keys`). `centres` holds the tiles whose neighbourhoods are in, so a
+/// point on one already in (nearly every point) costs one lookup rather than nine inserts.
+#[derive(Debug, Default)]
+pub(crate) struct Dependencies {
+    keys: BTreeSet<TileKey>,
+    centres: BTreeSet<TileKey>,
+}
+pub(crate) fn dependency_keys(key: TileKey, p: Point, extent: u32, targets: &mut Dependencies) {
+    if let Some(k) = contact_tile(key, p, extent) {
+        if !targets.centres.insert(k) {
+            return;
+        }
         let n = 1_i64 << CONTACT_ZOOM;
         for dy in -1..=1 {
             let y = i64::from(k.y) + dy;
@@ -515,7 +539,7 @@ pub(crate) fn dependency_keys(key: TileKey, p: Point, extent: u32, targets: &mut
                 continue;
             }
             for dx in -1..=1 {
-                targets.insert(TileKey {
+                targets.keys.insert(TileKey {
                     z: CONTACT_ZOOM,
                     x: (i64::from(k.x) + dx).rem_euclid(n) as u32,
                     y: y as u32,
@@ -988,7 +1012,7 @@ pub fn build_buildings_with_exclusions(
         tree_stats: TreeStats::default(),
         roads: Vec::new(),
         road_stats: RoadStats::default(),
-        stamp: SurfaceStamp::new(surface, BTreeSet::new()),
+        stamp: SurfaceStamp::new(surface, Dependencies::default()),
         build_micros: 0,
     };
     let active_exclusions: Vec<&ExclusionPolygon> = if exclusions.is_empty() {
@@ -999,7 +1023,7 @@ pub fn build_buildings_with_exclusions(
         Vec::new()
     };
     let mut budget = Budget { vertices: MAX_TILE_FOOTPRINT_VERTICES, tests: MAX_TOPOLOGY_TESTS };
-    let mut targets = BTreeSet::new();
+    let mut targets = Dependencies::default();
     for feature in &tile.buildings {
         if feature.attributes.hide_3d == Some(true) {
             mesh.stats.hidden += 1;
@@ -1102,13 +1126,20 @@ pub fn build_buildings_with_exclusions(
                 // A point `h` up from the foundation: a footprint corner's on its sampled ground,
                 // so walls and roofs meet; a roof's point between corners on the first corner's.
                 let (_, geoid) = samples[&(rings[0][0].x, rings[0][0].y)];
+                // Walls take each corner top and bottom twice and roofs share their corners, so
+                // each point's position is kept (by its exact inputs, so it is the same position).
+                let placed = std::cell::RefCell::new(HashMap::with_hasher(RandomState::default()));
                 let point = |xy: DVec2, h: f64| {
-                    let corner = (xy.x as i32, xy.y as i32);
-                    let ((lat, lon), geoid) = match samples.get(&corner) {
-                        Some(&sample) if xy == DVec2::new(corner.0.into(), corner.1.into()) => sample,
-                        _ => (geo(tile.key, xy, feature.extent), geoid),
-                    };
-                    ClipVertex { xy, world: ecef(lat, lon, foundation + h + geoid), shade: None }
+                    let world =
+                        *placed.borrow_mut().entry([xy.x, xy.y, h].map(f64::to_bits)).or_insert_with(|| {
+                            let corner = (xy.x as i32, xy.y as i32);
+                            let ((lat, lon), geoid) = match samples.get(&corner) {
+                                Some(&sample) if xy == DVec2::new(corner.0.into(), corner.1.into()) => sample,
+                                _ => (geo(tile.key, xy, feature.extent), geoid),
+                            };
+                            ecef(lat, lon, foundation + h + geoid)
+                        });
+                    ClipVertex { xy, world, shade: None }
                 };
                 let vertex = |p: Point, h: f64| point(DVec2::new(p.x.into(), p.y.into()), h);
                 let storeys = storeys((vertex(rings[0][0], 0.0).world - mesh.centre).dot(normal));

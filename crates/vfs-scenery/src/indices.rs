@@ -1,4 +1,5 @@
 use crate::BuildingVertex;
+use foldhash::fast::RandomState;
 use std::collections::HashMap;
 
 /// GPU-ready indices. Small meshes use u16; indexing is omitted when it would increase payload.
@@ -46,11 +47,14 @@ impl BuildingIndices {
     }
 }
 /// Index exact packed vertex bytes, retaining hard edges/material boundaries. Positions remain f32.
-/// Output order follows the input, independent of the hash table's random seed.
+/// Output order follows the input, independent of the hash table's random seed. The table is sized
+/// for every vertex up front and hashes with foldhash (seeded per process, as std's is): growing it
+/// and SipHash were most of the time this took, a third of a tile's build.
 pub(crate) fn compact(vertices: &mut Vec<BuildingVertex>) -> BuildingIndices {
     let mut unique = Vec::new();
     let mut indices = Vec::with_capacity(vertices.len());
-    let mut table: HashMap<[u32; 5], u32> = HashMap::new();
+    let mut table: HashMap<[u32; 5], u32, RandomState> =
+        HashMap::with_capacity_and_hasher(vertices.len(), RandomState::default());
     for &vertex in vertices.iter() {
         let key = bytemuck::cast(vertex);
         let index = *table.entry(key).or_insert_with(|| {

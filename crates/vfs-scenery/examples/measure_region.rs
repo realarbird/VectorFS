@@ -2,6 +2,7 @@
 use std::{
     collections::BTreeSet,
     error::Error,
+    hash::{Hash, Hasher},
     path::PathBuf,
     sync::Arc,
     time::{Duration, Instant},
@@ -72,7 +73,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut totals = [(0_usize, 0_usize, 0_usize, 0_usize, 0_usize, 0_usize); 2];
     let start = Instant::now();
     println!(
-        "surface,z,x,y,generation,hash,parts,triangles,vertices,index_bytes,gpu_bytes,invalid,limited,missing_surface,build_us"
+        "surface,z,x,y,generation,hash,parts,triangles,vertices,index_bytes,gpu_bytes,invalid,limited,missing_surface,build_us,content"
     );
     while seen.len() < region.keys().len() {
         for arrival in stream.poll() {
@@ -84,8 +85,24 @@ fn main() -> Result<(), Box<dyn Error>> {
                 [("cached", &cached), ("controlled", &controlled)].into_iter().enumerate()
             {
                 let mesh = build_buildings(&tile, surface)?;
+                // What the build made, so two builds with one toolchain can be shown to make the
+                // same scenery (std's hasher is fixed within a Rust release, not across them).
+                let content = {
+                    let mut h = std::hash::DefaultHasher::new();
+                    bytemuck::cast_slice::<_, u8>(&mesh.vertices).hash(&mut h);
+                    mesh.indices.as_bytes().hash(&mut h);
+                    bytemuck::cast_slice::<_, u8>(&mesh.lamps).hash(&mut h);
+                    bytemuck::cast_slice::<_, u8>(&mesh.trees).hash(&mut h);
+                    bytemuck::cast_slice::<_, u8>(&mesh.roads).hash(&mut h);
+                    format!(
+                        "{:?}{:?}{:?}{:?}",
+                        mesh.stats, mesh.lamp_stats, mesh.tree_stats, mesh.road_stats
+                    )
+                    .hash(&mut h);
+                    h.finish()
+                };
                 println!(
-                    "{label},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+                    "{label},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{content:016x}",
                     tile.key.z,
                     tile.key.x,
                     tile.key.y,

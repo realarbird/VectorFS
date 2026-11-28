@@ -8,14 +8,14 @@
 //! mostly broadleaf, the Rockies' mostly pine, spruce and fir.
 
 use crate::ExclusionPolygon;
-use crate::mesh::{dependency_keys, ecef, geo};
+use crate::mesh::{Dependencies, dependency_keys, ecef, geo};
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec2, DVec3};
 use std::collections::BTreeSet;
 use vfs_core::{geodesy::WGS84_A, types::TerrainQuality};
 use vfs_world::{
     SurfaceSnapshot,
-    tiles::{TileKey, inverse_mercator_v},
+    tiles::inverse_mercator_v,
     vector::{Geometry, Point, Polygon, VectorTile},
 };
 
@@ -329,12 +329,12 @@ fn point(p: Point) -> DVec2 {
 /// first, none inside the `exclusions` (an airport kit's structures, which replace OSM's). Every
 /// elevation tile they stand on goes into `targets`, so the tile is placed again when the ground
 /// under it changes.
-pub fn place_trees(
+pub(crate) fn place_trees(
     tile: &VectorTile,
     surface: &SurfaceSnapshot,
     centre: DVec3,
     exclusions: &[ExclusionPolygon],
-    targets: &mut BTreeSet<TileKey>,
+    targets: &mut Dependencies,
 ) -> (Vec<Tree>, TreeStats) {
     let key = tile.key;
     let mut stats = TreeStats::default();

@@ -1,5 +1,6 @@
 use super::*;
 use crate::mesh::geo;
+use crate::trees::place_trees;
 use glam::{DVec2, DVec3};
 use std::{
     collections::BTreeMap,
@@ -701,6 +702,38 @@ fn dependency_keys_wrap_x_and_omit_polar_y_rows() {
         assert!(m.stamp.outdated(&changed));
         assert!(m.vertices.iter().all(|v| v.position.iter().chain(v.normal().iter()).all(|f| f.is_finite())));
     }
+}
+/// The mesher takes a point a unit or more inside its tile to be on that elevation tile without
+/// working it out; it is, at any latitude and either side of the antimeridian, for any extent.
+#[test]
+fn points_inside_a_tile_are_on_its_contact_tile() {
+    let n = 1_u32 << 14;
+    let mut checked = 0;
+    for (x, y) in
+        [(4960, 6059), (3072, 5940), (0, 8191), (n - 1, 8192), (8192, 0), (100, n - 1), (12000, 3000)]
+    {
+        let key = TileKey::new(14, x, y).unwrap();
+        for extent in [4096_u32, 512, 8192] {
+            let e = extent as i32;
+            let mut coords: Vec<i32> = (1..e - 1).step_by(37).collect();
+            coords.extend([1, 2, e / 2, e - 3, e - 2]);
+            for &px in &coords {
+                for &py in &coords {
+                    let p = Point { x: px, y: py };
+                    let (lat, lon) = geo(key, DVec2::new(px.into(), py.into()), extent);
+                    assert_eq!(TileKey::at(lat, lon, 14).ok(), Some(key), "{key:?} {extent} {px},{py}");
+                    assert_eq!(crate::mesh::contact_tile(key, p, extent), Some(key));
+                    checked += 1;
+                }
+            }
+            // Points on and past the edges are worked out.
+            for p in [Point { x: 0, y: e / 2 }, Point { x: e, y: e / 2 }, Point { x: e / 2, y: -5 }] {
+                let (lat, lon) = geo(key, DVec2::new(p.x.into(), p.y.into()), extent);
+                assert_eq!(crate::mesh::contact_tile(key, p, extent), TileKey::at(lat, lon, 14).ok());
+            }
+        }
+    }
+    assert!(checked > 100_000, "{checked}");
 }
 #[test]
 fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
@@ -2706,7 +2739,7 @@ fn wood(tile: &mut VectorTile, (x0, y0): (i32, i32), (x1, y1): (i32, i32)) {
 /// The trees of `tile` on `s`, and their feet in ECEF.
 fn trees_of(tile: &VectorTile, s: &SurfaceSnapshot) -> (Vec<Tree>, TreeStats, Vec<DVec3>) {
     let centre = crate::mesh::tile_centre(tile.key);
-    let (trees, stats) = place_trees(tile, s, centre, &[], &mut std::collections::BTreeSet::new());
+    let (trees, stats) = place_trees(tile, s, centre, &[], &mut crate::mesh::Dependencies::default());
     let feet = trees.iter().map(|t| centre + DVec3::from_array(t.foot.map(f64::from))).collect();
     (trees, stats, feet)
 }
@@ -2773,7 +2806,7 @@ fn no_tree_stands_inside_an_exclusion_mask() {
     wood(&mut t, (1000, 1000), (2000, 2000));
     let centre = crate::mesh::tile_centre(t.key);
     let place = |masks: &[ExclusionPolygon]| {
-        let (trees, stats) = place_trees(&t, &s, centre, masks, &mut std::collections::BTreeSet::new());
+        let (trees, stats) = place_trees(&t, &s, centre, masks, &mut crate::mesh::Dependencies::default());
         (trees.iter().map(|t| centre + DVec3::from_array(t.foot.map(f64::from))).collect::<Vec<_>>(), stats)
     };
     let mask = |(x0, y0): (f64, f64), (x1, y1): (f64, f64)| {
