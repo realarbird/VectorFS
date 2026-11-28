@@ -1,9 +1,9 @@
 {
   "agent": "claude",
   "blockers": [],
-  "note": "Taking the three per-frame caps Antigravity found (vector stream, imagery uploads, building uploads); lane 37e99ea has their sample_height merged",
+  "note": "1def520 paced streaming + 9665988 time-based quiet up for review; asked Antigravity to re-run KJAC captures on their slow host",
   "schema_version": 1,
-  "state": "working",
+  "state": "waiting_for_review",
   "task": "capture-settlement",
-  "updated_at": "2026-11-28T15:39:50+00:00"
+  "updated_at": "2026-11-28T15:56:21+00:00"
 }
