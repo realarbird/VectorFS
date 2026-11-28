@@ -228,3 +228,63 @@ fn malformed_grids_and_tiles_are_rejected_before_publication() {
     assert!(TileKey::at(f64::NAN, 0.0, 14).is_err());
     assert!(TileKey::at(0.0, 0.0, 255).is_err());
 }
+#[test]
+fn sample_height_matches_sample_bit_for_bit_in_every_mode() {
+    let mut seen = std::collections::BTreeSet::new();
+    let mut count = 0;
+    for icao in ["KJAC", "KBOS"] {
+        let airport = find_airport(icao).expect("airport");
+        for mode in ["resident", "parent", "missing"] {
+            let runways = surface(icao, mode);
+            let mut paved = runways.clone();
+            paved.set_airport(&airport).expect("pavement");
+            for base in [runways, paved] {
+                let mut held = base.clone();
+                held.set_fallback(Some(HeldSurface { height_msl: 1234.5, tile_key: "held".into() }))
+                    .expect("held");
+                for surface in [base, held] {
+                    // The golden rows, then a 2 km square sweep over each runway's ends and middle
+                    // that crosses the patch blend, the DEM and, in missing mode, no data at all.
+                    let mut points: Vec<(f64, f64)> = rows(icao)
+                        .iter()
+                        .filter(|r| r["kind"] == "terrain" && r["mode"] == mode)
+                        .map(|r| (number(&r["lat"]), number(&r["lon"])))
+                        .collect();
+                    for r in &airport.runways {
+                        for (lat, lon) in [
+                            (r.lat, r.lon),
+                            (r.end_lat, r.end_lon),
+                            ((r.lat + r.end_lat) / 2.0, (r.lon + r.end_lon) / 2.0),
+                        ] {
+                            for j in -10..=10 {
+                                for i in -10..=10 {
+                                    points.push((lat + f64::from(j) * 1.6e-5, lon + f64::from(i) * 2.2e-5));
+                                }
+                            }
+                        }
+                    }
+                    for (lat, lon) in points {
+                        let full = surface.sample(lat, lon);
+                        let fast = surface.sample_height(lat, lon);
+                        let id = format!("{icao} {mode} {lat} {lon}");
+                        assert_eq!(
+                            fast.height_ellipsoid.to_bits(),
+                            full.height_ellipsoid.to_bits(),
+                            "{id} ellipsoid"
+                        );
+                        assert_eq!(fast.height_msl.to_bits(), full.height_msl.to_bits(), "{id} msl");
+                        assert_eq!(fast.quality, full.quality, "{id} quality");
+                        seen.insert((format!("{:?}", fast.quality), full.tile_key == "patch"));
+                        count += 1;
+                    }
+                }
+            }
+        }
+    }
+    assert!(count > 20_000, "{count} points");
+    for quality in ["Patched", "Dem", "Parent", "Stale"] {
+        assert!(seen.iter().any(|(q, _)| q == quality), "no {quality} case in {seen:?}");
+    }
+    // A finite runway height with no tile under it and a blend weight below 1 is stale.
+    assert!(seen.contains(&("Stale".to_owned(), true)), "no tile-less blended case in {seen:?}");
+}
