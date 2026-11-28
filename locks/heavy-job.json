@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-28T19:37:14+00:00",
+  "expires_at": "2026-11-28T18:55:52+00:00",
   "reason": "M5 gate capture flights at KBOS 04R and KJAC 19 with land cover and materials",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "02537590d60742668cd84fb0a441bca3",
-  "updated_at": "2026-11-28T18:37:14+00:00"
+  "updated_at": "2026-11-28T18:55:52+00:00"
 }
