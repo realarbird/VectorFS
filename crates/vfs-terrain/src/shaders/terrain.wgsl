@@ -180,8 +180,11 @@ const MATERIAL_STRENGTH = array<f32, 8>(0.5, 0.5, 0.5, 0.4, 0.25, 0.45, 0.6, 0.4
 // How far the material's normals tilt the shading normal. An estimate.
 const MATERIAL_TILT: f32 = 0.6;
 // A second sampling of each material, at 0.37 times the scale and turned 0.6 radians, averaged
-// with the first so a repeat does not read as a pattern.
-const MATERIAL_SECOND: mat2x2f = mat2x2f(0.3054, 0.2089, -0.2089, 0.3054);
+// with the first so a repeat does not read as a pattern: 313 and 214 over 1024, so the 1024
+// repeats each node's offset wraps by move it a whole number of repeats too, with no seam. Its
+// normal turns back by MATERIAL_TURN, the same turn, into the ground's east and north.
+const MATERIAL_SECOND: mat2x2f = mat2x2f(0.3056640625, 0.208984375, -0.208984375, 0.3056640625);
+const MATERIAL_TURN: mat2x2f = mat2x2f(0.8255013, 0.5644002, -0.5644002, 0.8255013);
 
 // The detail materials at `t` (repeats, moving `dtx` and `dty` a pixel), as the classes of the four
 // land-cover pixels nearest `cover_uv` blend: x the change in albedo (the structure's luminance
@@ -214,9 +217,11 @@ fn materials(cover_uv: vec2f, t: vec2f, dtx: vec2f, dty: vec2f) -> vec3f {
         if (weights[k] <= 0.0 || layer < 0) {
             continue;
         }
-        let a = textureSampleGrad(detail_materials, detail_sampler, t, layer, dtx, dty).rgb;
-        let b = textureSampleGrad(detail_materials, detail_sampler, t2, layer, MATERIAL_SECOND * dtx, MATERIAL_SECOND * dty).rgb;
-        out += weights[k] * MATERIAL_STRENGTH[layer] * ((a + b) * 0.5 * (255.0 / 128.0) - vec3f(1.0));
+        let a = textureSampleGrad(detail_materials, detail_sampler, t, layer, dtx, dty).rgb * (255.0 / 128.0) - 1.0;
+        let b = textureSampleGrad(detail_materials, detail_sampler, t2, layer, MATERIAL_SECOND * dtx, MATERIAL_SECOND * dty).rgb * (255.0 / 128.0) - 1.0;
+        // Each as no change at zero: the ratio less one, and the tilt, the second's turned back.
+        let mean = 0.5 * (a + vec3f(b.x, MATERIAL_TURN * b.yz));
+        out += weights[k] * MATERIAL_STRENGTH[layer] * mean;
     }
     return out;
 }

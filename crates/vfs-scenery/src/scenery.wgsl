@@ -528,7 +528,8 @@ struct RoadOut {
     let start = draw.origin.xyz + road.start;
     let end = draw.origin.xyz + road.end;
     let d = end - start;
-    let dir = normalize(d - up * dot(d, up));
+    let flat = d - up * dot(d, up);
+    let dir = flat / max(length(flat), 1e-4);
     let side = cross(up, dir);
     let c = vec3f(f32(corner & 1u), f32((corner >> 1u) & 1u), f32((corner >> 2u) & 1u)) * 2.0 - 1.0;
     let base = select(start - dir * road.half, end + dir * road.half, c.x > 0.0);
@@ -597,7 +598,8 @@ fn road_place(in: RoadOut, depth: f32, size: vec2f) -> RoadPlace {
     let up = draw.lamp.xyz;
     let d = in.end - in.start;
     let level = d - up * dot(d, up);
-    p.run = length(level);
+    // Never zero, even for a piece whose ends round to one point in single floats.
+    p.run = max(length(level), 1e-4);
     let dir = level / p.run;
     let rel = p.point - in.start;
     p.u = dot(rel, dir);
@@ -733,12 +735,16 @@ struct WetFinish {
     let place = road_place(in, depth, vec2f(textureDimensions(wet_depth)));
     let dv = fwidth(place.v);
     let facing = abs(dot(normalize(cross(dpdx(place.point), dpdy(place.point))), draw.lamp.xyz));
-    if (depth <= 0.0 || place.reach > in.half || abs(place.rise) > ROAD_BOX_M || facing < 0.7) {
+    // Written so a NaN facing (a quad straddling the sky, its point at infinity) is discarded too.
+    if (depth <= 0.0 || place.reach > in.half || abs(place.rise) > ROAD_BOX_M || !(facing >= 0.7)) {
         discard;
     }
-    // A tramway's rails and a crosswalk's or stop line's paint are the street's, wet with it.
+    // A tramway's rails and a crosswalk's or stop line's paint are the street's, wet with it; a
+    // dirt track and a railway's ballast darken in the rain but don't take wet asphalt's mirror.
     let markings = (in.kind >> 4u) & 15u;
-    if (markings >= 5u) {
+    let unpaved = ((in.kind >> 8u) & 1u) == 1u;
+    let material = (in.kind >> 10u) & 3u;
+    if (markings >= 5u || unpaved || material == 3u) {
         discard;
     }
     let wet = clamp(view.detail.y, 0.0, 1.0) * road_cover(in, place, dv);
@@ -793,7 +799,7 @@ fn traffic_lobe(c: f32) -> f32 {
     let start = draw.origin.xyz + road.start;
     let d = draw.origin.xyz + road.end - start;
     let level = d - up * dot(d, up);
-    let run = length(level);
+    let run = max(length(level), 1e-4);
     let dir = level / run;
     // Which way this stream runs along the line: the second stream of a two-way road, or a
     // one-way road's against its line, runs back.

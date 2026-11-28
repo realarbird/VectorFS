@@ -25,18 +25,21 @@ IMAGES = ("Color", "NormalGL")
 def fetch(layer, sources):
     asset = layer["asset"]
     archive = sources / f"{asset}.zip"
-    if not archive.exists():
+    if archive.exists():
+        data = archive.read_bytes()
+    else:
         request = urllib.request.Request(URL.format(asset=asset), headers={"User-Agent": "VectorFS asset fetch"})
         with urllib.request.urlopen(request, timeout=120) as response:
             data = response.read(layer["bytes"] + 1)
+    digest = hashlib.sha256(data).hexdigest()
+    if len(data) != layer["bytes"] or digest != layer["sha256"]:
+        archive.unlink(missing_ok=True)
+        sys.exit(f"{asset}: {len(data)} bytes, sha256 {digest}; expected {layer['bytes']}, {layer['sha256']}")
+    # Only a zip that matches its pin is kept under its own name.
+    if not archive.exists():
         partial = archive.with_suffix(".partial")
         partial.write_bytes(data)
         partial.rename(archive)
-    data = archive.read_bytes()
-    digest = hashlib.sha256(data).hexdigest()
-    if len(data) != layer["bytes"] or digest != layer["sha256"]:
-        archive.unlink()
-        sys.exit(f"{asset}: {len(data)} bytes, sha256 {digest}; expected {layer['bytes']}, {layer['sha256']}")
     out = sources / asset
     out.mkdir(exist_ok=True)
     with zipfile.ZipFile(archive) as z:
