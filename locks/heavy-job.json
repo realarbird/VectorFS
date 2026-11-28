@@ -1,10 +1,10 @@
 {
   "agent": "antigravity",
-  "expires_at": "2026-11-28T20:33:01+00:00",
-  "reason": "KJAC --capture-airport diagnostic on c7ed058 with KJAC kit + baked detail.ktx2",
+  "expires_at": "2026-11-28T19:41:15+00:00",
+  "reason": "c7ed058 KJAC --capture-airport diagnostic finished (164 builds / 0 thrown away)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "33923e95ae9f41fabeb73d8a5cca23e7",
-  "updated_at": "2026-11-28T19:33:01+00:00"
+  "updated_at": "2026-11-28T19:41:15+00:00"
 }
