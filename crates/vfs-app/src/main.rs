@@ -92,6 +92,17 @@ const SETTLE_BUILD_TIME: Duration = Duration::from_millis(250);
 const QUIET_FOR: Duration = Duration::from_millis(800);
 const QUIET_FRAMES: usize = 3;
 
+/// What is pending in the world and the scenery, for a capture's log.
+fn pending_line(world: &world::World, scenery: Option<&scenery::Scenery>) -> String {
+    let [unbuilt, imagery, uploading, cover] = world.link.pending_parts();
+    let scenery = scenery.map_or(String::new(), |s| format!(", {}", s.pending()));
+    format!(
+        "{} elevation; terrain: {unbuilt} nodes unbuilt, {imagery} imagery tiles asked for, {uploading} uploading, \
+         {cover} land cover{scenery}",
+        world.elevation_pending
+    )
+}
+
 /// The frames, and the time since the first of them, that nothing has been pending.
 #[derive(Debug, Default)]
 struct Quiet {
@@ -840,6 +851,8 @@ fn capture_airport(dir: &std::path::Path) -> Result<()> {
         let at = vfs_core::geodesy::Geodetic { lat, lon, altitude: airport.elevation };
         let started = Instant::now();
         let mut quiet = Quiet::default();
+        // The last frame something was pending, and what, for the log if the view doesn't settle.
+        let mut last_busy: Option<(f32, String)> = None;
         let eye = |world: &world::World| world.terrain().snapshot().sample(lat, lon).height_ellipsoid + EYE_M;
         let look = |altitude: f64, sun_elevation: f32| Look {
             lat,
@@ -865,18 +878,21 @@ fn capture_airport(dir: &std::path::Path) -> Result<()> {
             }
             capture.frame(&inputs)?;
             let buildings = scenery.as_ref().is_none_or(scenery::Scenery::settled);
-            quiet.frame(world.settled() && buildings, Instant::now());
+            let settled = world.settled() && buildings;
+            quiet.frame(settled, Instant::now());
+            if !settled {
+                last_busy = Some((started.elapsed().as_secs_f32(), pending_line(&world, scenery.as_ref())));
+            }
             std::thread::sleep(Duration::from_millis(30));
         }
         world.link.set_build_time(vfs_terrain::BUILD_TIME);
         if !quiet.done(Instant::now()) {
-            let scenery = scenery.as_ref().map_or(String::new(), |s| format!(", {}", s.pending()));
-            let [unbuilt, imagery, uploading, cover] = world.link.pending_parts();
+            let busy =
+                last_busy.map_or(String::new(), |(at, what)| format!("; last pending at {at:.0} s: {what}"));
             println!(
-                "{name}: not settled after {:.0} s ({} elevation; terrain: {unbuilt} nodes unbuilt, \
-                 {imagery} imagery tiles asked for, {uploading} uploading, {cover} land cover{scenery})",
+                "{name}: not settled after {:.0} s ({}{busy})",
                 started.elapsed().as_secs_f32(),
-                world.elevation_pending,
+                pending_line(&world, scenery.as_ref()),
             );
         }
         for (time, sun_elevation) in [("day", 35.0), ("night", -20.0)] {

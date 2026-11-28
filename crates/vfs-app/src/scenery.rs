@@ -100,15 +100,18 @@ impl Scenery {
         line + "\n" + vfs_world::vector::ATTRIBUTION
     }
 
-    /// What keeps it from settling, for a capture's log: tiles queued or on their way, and tiles
-    /// waiting to be meshed.
+    /// What keeps it from settling, for a capture's log: tiles queued or on their way, tiles
+    /// waiting to be meshed, and how many builds the mesher has made and thrown away (the ground
+    /// changing under them).
     pub fn pending(&self) -> String {
-        let stream = self.stream.status();
+        let (stream, built) = (self.stream.status(), self.link.status());
         format!(
-            "{} vector tiles queued{}, {} meshing",
+            "{} vector tiles queued{}, {} meshing ({} built, {} thrown away)",
             stream.queued,
             if stream.in_flight { " and one on its way" } else { "" },
-            self.link.status().pending
+            built.pending,
+            built.builds,
+            built.discarded
         )
     }
 

@@ -25,6 +25,10 @@ pub struct SceneryStatus {
     /// Trees in the resident tiles.
     pub trees: usize,
     pub last_build_micros: u64,
+    /// Tiles built since the mesher started, and builds thrown away because the ground changed
+    /// under them before they were handed over (each is built again on the new ground).
+    pub builds: u64,
+    pub discarded: u64,
     pub last_mesh: MeshStats,
     pub cpu_error: Option<String>,
     pub gpu_error: Option<String>,
@@ -227,10 +231,14 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>) {
         let result = build_buildings_with_exclusions(&tile, &surface, &exclusions);
         let stamp = result.as_ref().ok().map(|m| m.stamp.clone());
         if stamp.as_ref().is_some_and(|s| s.outdated(&world.snapshot())) {
+            let mut s = shared.state.lock().unwrap();
+            s.status.builds += 1;
+            s.status.discarded += 1;
             continue;
         }
         {
             let mut s = shared.state.lock().unwrap();
+            s.status.builds += 1;
             if s.exclusion_serial != exclusion_serial {
                 continue;
             }
