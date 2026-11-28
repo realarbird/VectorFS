@@ -3516,10 +3516,12 @@ dependencies = [
  "block_compression",
  "ktx2",
  "png",
+ "serde",
  "serde_json",
  "sha2",
  "toml",
  "vfs-world",
+ "zune-jpeg",
 ]
 
 [[package]]

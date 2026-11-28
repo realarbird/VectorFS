@@ -6,10 +6,10 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 use vfs_bake::{
-    glb, pavement,
+    detail, glb, pavement,
     texture::{self, TextureKind},
 };
-const HELP: &str = "vfs-bake texture --kind color|normal <source.png> <output.ktx2>\nvfs-bake gltf --interaction-map <map.toml> <source.glb> <output.glb>\nvfs-bake pavement --source <osm.json> --config <airport.json> <output.json>";
+const HELP: &str = "vfs-bake texture --kind color|normal <source.png> <output.ktx2>\nvfs-bake gltf --interaction-map <map.toml> <source.glb> <output.glb>\nvfs-bake pavement --source <osm.json> --config <airport.json> <output.json>\nvfs-bake detail --config <detail.toml> --sources <dir> <output.ktx2>";
 fn read(path: &Path) -> Result<Vec<u8>> {
     let file = fs::File::open(path).with_context(|| format!("open {}", path.display()))?;
     ensure!(file.metadata()?.len() <= 256 * 1024 * 1024, "input exceeds 256 MiB");
@@ -68,6 +68,22 @@ fn run() -> Result<()> {
             let baked = pavement::bake(&source, &config)?;
             write(Path::new(&args[5]), &baked)?;
             println!("{}: {} bytes of offline pavement data", args[5], baked.len());
+        }
+        "detail" => {
+            ensure!(args.len() == 6 && args[1] == "--config" && args[3] == "--sources", "{HELP}");
+            let config = detail::Config::parse(std::str::from_utf8(&read(Path::new(&args[2]))?)?)?;
+            let sources = Path::new(&args[4]);
+            let mut layers = Vec::new();
+            for layer in &config.layer {
+                let image = |kind: &str| -> Result<detail::Rgb> {
+                    let path = sources.join(&layer.asset).join(format!("{}_1K-JPG_{kind}.jpg", layer.asset));
+                    detail::decode_jpeg(&read(&path)?).with_context(|| format!("{}", path.display()))
+                };
+                layers.push((layer.name.clone(), detail::layer(&image("Color")?, &image("NormalGL")?)?));
+            }
+            let baked = detail::bake(&layers)?;
+            write(Path::new(&args[5]), &baked)?;
+            println!("{}: {} layers of {} px, {} bytes", args[5], layers.len(), detail::SIZE, baked.len());
         }
         "gltf" => {
             ensure!(args.len() == 5 && args[1] == "--interaction-map", "{HELP}");

@@ -1,0 +1,63 @@
+# CC0 material sets from ambientCG for the terrain's near-ground detail (vfs-terrain), one layer
+# of the detail texture each, in this order: the order is a contract with vfs-terrain's
+# DETAIL_LAYERS and terrain.wgsl's cover_layer. Each is the 1K JPG set, pinned by the size and
+# SHA-256 of its zip as downloaded on 2026-11-28. Only its Color and NormalGL images are used, and
+# both must be square (vfs-bake's detail command refuses others: Ground078 was 2 to 1).
+# `classes` names the ESA WorldCover classes it stands for (vfs-world's landcover::class).
+# Licence: CC0 1.0 (https://docs.ambientcg.com/license/), no attribution required.
+
+[[layer]]
+name = "grass"
+asset = "Grass004"
+bytes = 11003149
+sha256 = "4b63495f459db8481f4d5144e4e9069345c81cf898cc71f2216f5dd3bb344469"
+classes = [30]
+
+[[layer]]
+name = "forest floor"
+asset = "Ground077"
+bytes = 10361535
+sha256 = "1edd866848ad581446ba97f99026127bdbbf56bccf36f419766ea7ceef2508e4"
+classes = [10, 95]
+
+[[layer]]
+name = "dirt and stones"
+asset = "Ground085"
+bytes = 10359404
+sha256 = "7231c8f00f706a125bdf02d76ddaa56a3d5c27ccd2a8f41e9b7e3682b6cf0a97"
+classes = [20]
+
+[[layer]]
+name = "dry soil"
+asset = "Ground109"
+bytes = 9101131
+sha256 = "be2cdb97845d895bddcf75f3d7a307301e1cb22dee2c41c47b9af0b64ee0db3d"
+classes = [40]
+
+[[layer]]
+name = "fine gravel"
+asset = "Gravel043"
+bytes = 10405844
+sha256 = "bca54835c7c71bea4b4b9f27fbef127d666fa1cf7de16f2b04f0ceb4294e784c"
+classes = [50]
+
+[[layer]]
+name = "stony ground"
+asset = "Ground110"
+bytes = 10415140
+sha256 = "5c4ba182af130afbf297bc167205c2640f3ea9e0df921fbe0c423ac68004f356"
+classes = [60]
+
+[[layer]]
+name = "snow"
+asset = "Snow010A"
+bytes = 6581401
+sha256 = "06852017cc69c885b4ee375f4dc8cf16184456b7f6f02de821fb7d2f3cbe8768"
+classes = [70]
+
+[[layer]]
+name = "moss"
+asset = "Ground037"
+bytes = 10574958
+sha256 = "4e69db2b7251b1736fa70fe6fe4ab80d64bd220117dd5dd4c7caaead51c2574e"
+classes = [90, 100]

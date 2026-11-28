@@ -9,8 +9,19 @@ they define deterministic contact and replay behavior; their OSM license stays w
 source scripts/env.sh codex
 cargo run -p vfs-bake -- texture --kind color source.png "$VFS_ASSETS_OUT/material/color.ktx2"
 cargo run -p vfs-bake -- texture --kind normal normal.png "$VFS_ASSETS_OUT/material/normal.ktx2"
+cargo run -p vfs-bake -- detail --config assets-src/terrain/detail.toml --sources "$VFS_ASSETS_OUT/sources/ambientcg" "$VFS_ASSETS_OUT/terrain/detail.ktx2"
 cargo run -p vfs-bake -- gltf --interaction-map assets-src/aircraft/trainer180/interaction_map.toml source.glb "$VFS_ASSETS_OUT/trainer180/cockpit.glb"
 ```
+
+`detail` bakes the terrain's near-ground detail texture from the CC0 material sets
+`assets-src/terrain/detail.toml` lists (see `assets-src/terrain/README.md`), reading each set's
+`<asset>/<asset>_1K-JPG_Color.jpg` and `_NormalGL.jpg` under `--sources`. Both must be square and a
+whole multiple of 512 across. Each becomes a 512-pixel layer of an uncompressed `R8G8B8A8_UNORM`
+KTX2 array with every mip, in the list's order: red is the colour's linear luminance over its mean
+(the set's structure, not its colour), green and blue the normal's x and y (east and north, the
+image's right and up), all stored so that 128 means no change (a byte over 128 is the ratio, that
+less one the normal component). Source normals decode with 128 as zero. Mips average the ratios
+and the normals, made unit again. `vfs.layers` in the metadata names the layers.
 
 `texture` reads one PNG frame (expanded grayscale, RGB, RGBA or indexed data;
 16-bit samples are reduced to 8-bit). Colour pixels are interpreted as sRGB with
