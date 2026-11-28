@@ -132,6 +132,8 @@ fn credits(buildings: bool) -> Vec<String> {
     } else {
         lines.push(vfs_world::pavement::ATTRIBUTION.to_owned());
     }
+    // WorldCover's credit, CC BY 4.0, on two lines: it is long.
+    lines.extend(vfs_world::landcover::ATTRIBUTION.split(" / ").map(str::to_owned));
     lines.push("Stars adapted from AT-HYG v3.2 · David Nash · CC BY-SA 4.0".to_owned());
     lines
 }
@@ -869,10 +871,10 @@ fn capture_airport(dir: &std::path::Path) -> Result<()> {
         world.link.set_build_time(vfs_terrain::BUILD_TIME);
         if !quiet.done(Instant::now()) {
             let scenery = scenery.as_ref().map_or(String::new(), |s| format!(", {}", s.pending()));
-            let [unbuilt, imagery, uploading] = world.link.pending_parts();
+            let [unbuilt, imagery, uploading, cover] = world.link.pending_parts();
             println!(
                 "{name}: not settled after {:.0} s ({} elevation; terrain: {unbuilt} nodes unbuilt, \
-                 {imagery} imagery tiles asked for, {uploading} uploading{scenery})",
+                 {imagery} imagery tiles asked for, {uploading} uploading, {cover} land cover{scenery})",
                 started.elapsed().as_secs_f32(),
                 world.elevation_pending,
             );
@@ -2085,6 +2087,17 @@ impl ApplicationHandler for Shell {
 
 #[cfg(test)]
 mod tests {
+
+    /// The credits name every data source drawn, WorldCover's land cover among them, its line in
+    /// two as its terms word it.
+    #[test]
+    fn the_credits_name_the_land_cover() {
+        for buildings in [true, false] {
+            let lines = credits(buildings);
+            assert!(lines.iter().any(|l| l == "Land cover: © ESA WorldCover project 2021"), "{lines:?}");
+            assert!(lines.iter().any(|l| l.starts_with("Contains modified Copernicus Sentinel data (2021)")));
+        }
+    }
 
     /// A capture takes a view after some twenty fast frames with nothing pending, as before, or
     /// three slow ones; anything pending starts the count again.

@@ -6,6 +6,7 @@
 //! the ground never shows holes while tiles stream in.
 
 mod imagery;
+mod landcover;
 mod mesh;
 
 use std::collections::{HashMap, HashSet};
@@ -65,9 +66,9 @@ pub struct TerrainLink {
     wanted: Mutex<Vec<(TileKey, f32)>>,
     /// Nodes waiting for a mesh plus imagery tiles still to arrive, as of the last frame.
     pending: AtomicUsize,
-    /// The same, in its parts: nodes left unbuilt, imagery tiles asked for, and imagery tiles
-    /// waiting to upload.
-    parts: Mutex<[usize; 3]>,
+    /// The same, in its parts: nodes left unbuilt, imagery tiles asked for, imagery tiles waiting
+    /// to upload, and land-cover tiles asked for or waiting to upload.
+    parts: Mutex<[usize; 4]>,
     /// How long a frame may spend building nodes, microseconds.
     build_time: AtomicU64,
 }
@@ -78,7 +79,7 @@ impl TerrainLink {
             world,
             wanted: Mutex::new(Vec::new()),
             pending: AtomicUsize::new(usize::MAX),
-            parts: Mutex::new([0; 3]),
+            parts: Mutex::new([0; 4]),
             build_time: AtomicU64::new(BUILD_TIME.as_micros() as u64),
         })
     }
@@ -100,8 +101,8 @@ impl TerrainLink {
     }
 
     /// [`pending`](Self::pending) in its parts, for a log: unbuilt nodes, imagery tiles asked
-    /// for and imagery tiles waiting to upload.
-    pub fn pending_parts(&self) -> [usize; 3] {
+    /// for, imagery tiles waiting to upload, and land-cover tiles asked for or waiting to upload.
+    pub fn pending_parts(&self) -> [usize; 4] {
         *self.parts.lock().unwrap_or_else(|p| p.into_inner())
     }
 }
@@ -113,6 +114,8 @@ struct DrawUniform {
     imagery: [f32; 4],
     /// xyz: the node's centre, ECEF modulo `DETAIL_PERIOD_M`; w: its imagery's texel, metres.
     detail: [f32; 4],
+    /// Maps the node's texture coordinates into its land-cover tile, as `imagery` does.
+    cover: [f32; 4],
 }
 
 /// The detail part of a node's draw uniform: its centre wrapped, and the size of the texels of the
@@ -143,6 +146,7 @@ struct Mesh {
 struct DrawItem {
     mesh: TileKey,
     imagery: Option<TileKey>,
+    cover: Option<TileKey>,
 }
 
 /// One frame's traversal results.
@@ -167,6 +171,7 @@ pub struct Terrain {
     draw_buffer: wgpu::Buffer,
     draw_group: wgpu::BindGroup,
     imagery: imagery::Imagery,
+    cover: landcover::LandCover,
     meshes: HashMap<TileKey, Mesh>,
     /// Meshes built before deeper elevation arrived. They are rebuilt when next drawn.
     stale: HashSet<TileKey>,
@@ -183,8 +188,10 @@ pub struct Terrain {
 }
 
 impl Terrain {
+    /// Terrain with imagery, and land cover cached under `VFS_CACHE` when it is set.
     pub fn new(gpu: &Gpu, view_layout: &wgpu::BindGroupLayout, link: Arc<TerrainLink>) -> Self {
-        Self::with(gpu, view_layout, link, imagery::Imagery::new(gpu))
+        let cache = std::env::var_os("VFS_CACHE").map(std::path::PathBuf::from);
+        Self::with(gpu, view_layout, link, imagery::Imagery::new(gpu), landcover::LandCover::new(gpu, cache))
     }
 
     fn with(
@@ -192,6 +199,7 @@ impl Terrain {
         view_layout: &wgpu::BindGroupLayout,
         link: Arc<TerrainLink>,
         imagery: imagery::Imagery,
+        cover: landcover::LandCover,
     ) -> Self {
         let device = &gpu.device;
         let draw_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -227,7 +235,12 @@ impl Terrain {
         });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("terrain"),
-            bind_group_layouts: &[Some(view_layout), Some(&draw_layout), Some(imagery.layout())],
+            bind_group_layouts: &[
+                Some(view_layout),
+                Some(&draw_layout),
+                Some(imagery.layout()),
+                Some(cover.layout()),
+            ],
             immediate_size: 0,
         });
         let pipelines =
@@ -251,6 +264,7 @@ impl Terrain {
             draw_buffer,
             draw_group,
             imagery,
+            cover,
             meshes: HashMap::new(),
             stale: HashSet::new(),
             draws: Vec::new(),
@@ -379,6 +393,7 @@ impl Terrain {
                             origin: (mesh.centre - view.eye_ecef).as_vec3().extend(0.0).to_array(),
                             imagery: [1.0, 1.0, 0.0, 0.0],
                             detail: detail(mesh.centre, None),
+                            cover: [0.0; 4],
                         };
                         uniforms.resize(uniforms.len() + DRAW_STRIDE as usize, 0);
                         let at = slot * DRAW_STRIDE as usize;
@@ -609,6 +624,7 @@ impl GeometryPass for Terrain {
             }
         }
         self.imagery.pump(gpu, self.frame);
+        self.cover.pump(gpu, self.frame);
 
         let eye = view.eye_ecef;
         let horizon = (eye.length() > OCCLUDER_RADIUS)
@@ -653,28 +669,40 @@ impl GeometryPass for Terrain {
 
         let mut elevation = Vec::new();
         let mut imagery_wanted = Vec::new();
+        let mut cover_wanted = Vec::new();
         for (key, pixels) in visit.draws.iter().chain(&visit.builds) {
             elevation.push((mesh::elevation_key(*key), *pixels as f32));
             if let Some(missing) = self.imagery.missing(*key) {
                 imagery_wanted.push((missing, *pixels as f32));
+            }
+            if let Some(missing) = self.cover.missing(*key) {
+                cover_wanted.push((missing, *pixels as f32));
             }
         }
         // Shadow-only nodes need heights but never imagery.
         for (key, priority) in &caster_work {
             elevation.push((mesh::elevation_key(*key), *priority as f32));
         }
-        imagery_wanted.sort_by_key(|w| w.0);
-        imagery_wanted.dedup_by(|a, b| {
-            let same = a.0 == b.0;
-            if same {
-                b.1 = b.1.max(a.1);
-            }
-            same
-        });
-        let parts = [unbuilt, imagery_wanted.len(), self.imagery.uploading()];
+        for wanted in [&mut imagery_wanted, &mut cover_wanted] {
+            wanted.sort_by_key(|w| w.0);
+            wanted.dedup_by(|a, b| {
+                let same = a.0 == b.0;
+                if same {
+                    b.1 = b.1.max(a.1);
+                }
+                same
+            });
+        }
+        let parts = [
+            unbuilt,
+            imagery_wanted.len(),
+            self.imagery.uploading(),
+            cover_wanted.len() + self.cover.uploading(),
+        ];
         *self.link.parts.lock().unwrap_or_else(|p| p.into_inner()) = parts;
         self.link.pending.store(parts.iter().sum(), Ordering::Relaxed);
         self.imagery.want(imagery_wanted);
+        self.cover.want(cover_wanted);
         *self.link.wanted.lock().unwrap_or_else(|p| p.into_inner()) = elevation;
 
         if visit.draws.len() > MAX_DRAWS {
@@ -691,14 +719,24 @@ impl GeometryPass for Terrain {
             if let Some((source, _)) = best {
                 self.imagery.touch(source, self.frame);
             }
+            let cover = self.cover.window(*key);
+            if let Some((source, _)) = cover {
+                self.cover.touch(source, self.frame);
+            }
             let uniform = DrawUniform {
                 origin: origin.extend(0.0).to_array(),
                 imagery: best.map_or([1.0, 1.0, 0.0, 0.0], |(_, transform)| transform),
                 detail: detail(mesh.centre, best.map(|(source, _)| source)),
+                // Without land cover, the neutral group's one texel of no data.
+                cover: cover.map_or([0.0, 0.0, 0.0, 0.0], |(_, transform)| transform),
             };
             let at = slot * DRAW_STRIDE as usize;
             uniforms[at..at + size_of::<DrawUniform>()].copy_from_slice(bytemuck::bytes_of(&uniform));
-            self.draws.push(DrawItem { mesh: *key, imagery: best.map(|(source, _)| source) });
+            self.draws.push(DrawItem {
+                mesh: *key,
+                imagery: best.map(|(source, _)| source),
+                cover: cover.map(|(source, _)| source),
+            });
         }
         self.select_casters(view, &visit.draws, &mut uniforms);
         if !uniforms.is_empty() {
@@ -729,6 +767,7 @@ impl GeometryPass for Terrain {
             let Some(mesh) = self.meshes.get(key) else { continue };
             pass.set_bind_group(1, &self.draw_group, &[(u64::from(*slot) * DRAW_STRIDE) as u32]);
             pass.set_bind_group(2, &self.imagery.neutral, &[]);
+            pass.set_bind_group(3, &self.cover.neutral, &[]);
             pass.set_vertex_buffer(0, mesh.buffer.slice(..));
             // The grid alone: a skirt standing above a coarser neighbour would cast a line of
             // shadow along the seam, many times longer than the crack it hides.
@@ -744,7 +783,9 @@ impl GeometryPass for Terrain {
             let imagery =
                 item.imagery.and_then(|key| self.imagery.group(key)).unwrap_or(&self.imagery.neutral);
             pass.set_bind_group(1, &self.draw_group, &[(slot as u64 * DRAW_STRIDE) as u32]);
+            let cover = item.cover.and_then(|key| self.cover.group(key)).unwrap_or(&self.cover.neutral);
             pass.set_bind_group(2, imagery, &[]);
+            pass.set_bind_group(3, cover, &[]);
             pass.set_vertex_buffer(0, mesh.buffer.slice(..));
             pass.draw_indexed(0..self.index_count, 0, 0..1);
         }
@@ -953,7 +994,13 @@ mod tests {
         let ground = surface.sample(lat, lon).height_ellipsoid;
         let link = TerrainLink::new(Arc::new(WorldTerrain::new(surface)));
         capture.add_pass_with(|gpu, layout| {
-            Box::new(Terrain::with(gpu, layout, link, imagery::Imagery::offline(gpu)))
+            Box::new(Terrain::with(
+                gpu,
+                layout,
+                link,
+                imagery::Imagery::offline(gpu),
+                landcover::LandCover::offline(gpu),
+            ))
         });
         let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
         let up = -down;
@@ -992,6 +1039,96 @@ mod tests {
         assert!(high.1 < 1.5, "the ground from 1 500 m is grainy: {high:.2?}");
         // The grain neither darkens nor lightens the ground on the whole.
         assert!((close.0 - high.0).abs() < 4.0, "{close:.2?} against {high:.2?}");
+    }
+
+    /// The grain close up follows what covers the ground: paved built-up ground is smoother than
+    /// ground with no land cover, gravel and stones rougher, and water shows none.
+    #[test]
+    fn the_grain_follows_what_covers_the_ground() {
+        use vfs_core::geodesy::{ned_basis, to_ecef};
+        use vfs_core::math::DEG;
+        use vfs_core::types::TerrainSampler;
+        use vfs_render::{Capture, Exposure, FrameInputs};
+        use vfs_world::geoid::Geoid;
+        use vfs_world::landcover::{CLASS_SIZE, CLASS_ZOOM, LandCoverTile, class};
+        use vfs_world::tiles::{TILE_SIZE, TerrainTile};
+        const SIZE: (u32, u32) = (160, 120);
+        let (lat, lon) = (43.6 * DEG, -110.74 * DEG);
+        // The luma's spread in the bottom 40% of the frame from 2 m up, looking 30 degrees down to
+        // the north, over ground all of `cover`, or with no land cover.
+        let grain = |cover: Option<u8>| -> Option<f64> {
+            let mut capture = Capture::for_test(SIZE.0, SIZE.1)?;
+            let geoid = Geoid::parse_pgm(
+                &std::fs::read(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../../public/assets/geoid-egm96-15.pgm"
+                ))
+                .unwrap(),
+            )
+            .unwrap();
+            let mut surface = SurfaceSnapshot::new(Arc::new(geoid));
+            let flat = TerrainTile::from_heights(
+                TileKey::new(0, 0, 0).unwrap(),
+                vec![2_000.0; TILE_SIZE * TILE_SIZE],
+            );
+            surface.insert_tile(Arc::new(flat.unwrap())).unwrap();
+            let ground = surface.sample(lat, lon).height_ellipsoid;
+            let link = TerrainLink::new(Arc::new(WorldTerrain::new(surface)));
+            capture.add_pass_with(|gpu, layout| {
+                let mut land = landcover::LandCover::offline(gpu);
+                if let Some(c) = cover {
+                    let here = TileKey::at(lat, lon, CLASS_ZOOM).unwrap();
+                    for (dx, dy) in
+                        [(-1, -1), (0, -1), (1, -1), (-1, 0), (0, 0), (1, 0), (-1, 1), (0, 1), (1, 1)]
+                    {
+                        let key = TileKey {
+                            z: CLASS_ZOOM,
+                            x: here.x.wrapping_add_signed(dx),
+                            y: here.y.wrapping_add_signed(dy),
+                        };
+                        land.insert(
+                            gpu,
+                            LandCoverTile { key, classes: vec![c; CLASS_SIZE * CLASS_SIZE].into() },
+                        );
+                    }
+                }
+                Box::new(Terrain::with(gpu, layout, link, imagery::Imagery::offline(gpu), land))
+            });
+            let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+            let up = -down;
+            let pitch = 30_f64.to_radians();
+            let forward = north * pitch.cos() - up * pitch.sin();
+            let inputs = FrameInputs {
+                eye_ecef: DVec3::from(to_ecef(lat, lon, ground + 2.0)),
+                forward: forward.as_vec3(),
+                up: (up - forward * forward.dot(up)).normalize().as_vec3(),
+                fov_y: 40f32.to_radians(),
+                sun: (up * 0.8 + east * 0.6).normalize().as_vec3(),
+                exposure: Exposure::Manual(8.0),
+                dt: 1.0 / 60.0,
+            };
+            let mut pixels = Vec::new();
+            for _ in 0..120 {
+                pixels = capture.frame(&inputs).expect("frame");
+            }
+            let start = (SIZE.0 * SIZE.1 * 6 / 10 * 4) as usize;
+            let luma: Vec<f64> = pixels[start..]
+                .chunks(4)
+                .map(|p| (f64::from(p[0]) + f64::from(p[1]) + f64::from(p[2])) / 3.0)
+                .collect();
+            let mean = luma.iter().sum::<f64>() / luma.len() as f64;
+            Some((luma.iter().map(|l| (l - mean).powi(2)).sum::<f64>() / luma.len() as f64).sqrt())
+        };
+        let Some(none) = grain(None) else { return };
+        let built = grain(Some(class::BUILT)).unwrap();
+        let bare = grain(Some(class::BARE)).unwrap();
+        let water = grain(Some(class::WATER)).unwrap();
+        eprintln!(
+            "luma spread from 2 m up: no land cover {none:.2}, built up {built:.2}, bare {bare:.2}, water {water:.2}"
+        );
+        assert!(built < 0.6 * none, "built up {built:.2} against {none:.2}");
+        assert!(bare > 1.2 * none, "bare {bare:.2} against {none:.2}");
+        assert!(water < 0.5, "water {water:.2}");
     }
 
     #[test]
