@@ -1,0 +1,9 @@
+{
+  "agent": "claude",
+  "blockers": [],
+  "note": "2c63292 height-only scenery samples (3x tile builds) up for review; next: building/water mesh time",
+  "schema_version": 1,
+  "state": "working",
+  "task": "M5",
+  "updated_at": "2026-11-28T15:19:57+00:00"
+}
