@@ -9,7 +9,11 @@ use std::{
     thread::{self, JoinHandle},
     time::Duration,
 };
-use vfs_world::{WorldTerrain, tiles::TileKey, vector::VectorTile};
+use vfs_world::{
+    WorldTerrain,
+    tiles::TileKey,
+    vector::{FAR_SEA_ZOOM, VECTOR_ZOOM, VectorTile},
+};
 #[derive(Clone, Debug, Default)]
 pub struct SceneryStatus {
     pub wanted: usize,
@@ -35,8 +39,12 @@ pub struct SceneryStatus {
 }
 struct State {
     serial: u64,
+    /// Bumped when the exclusion masks or the near region change, so every tile is built again
+    /// and results built before are dropped.
     exclusion_serial: u64,
     exclusions: Arc<[ExclusionPolygon]>,
+    /// The near region's z14 tiles, whose sea the far-sea tiles leave to them.
+    near: Arc<BTreeSet<TileKey>>,
     inputs: BTreeMap<TileKey, Arc<VectorTile>>,
     focus: Option<DVec3>,
     camera: Option<DVec3>,
@@ -67,6 +75,7 @@ impl SceneryLink {
                 serial: 0,
                 exclusion_serial: 0,
                 exclusions: Arc::from([]),
+                near: Arc::default(),
                 inputs: BTreeMap::new(),
                 focus: None,
                 camera: None,
@@ -99,11 +108,38 @@ impl SceneryLink {
         self.shared.ready.notify_all();
         Ok(())
     }
+    /// Sets the near region's z14 tiles (`VectorRegion::around`), whose sea the far-sea tiles leave
+    /// to them. Passing an equal set is a no-op; otherwise wanted tiles are rebuilt, as for a new
+    /// exclusion mask.
+    pub fn set_near(&self, near: impl IntoIterator<Item = TileKey>) -> Result<()> {
+        let mut keys = BTreeSet::new();
+        for key in near {
+            if key.z != VECTOR_ZOOM || TileKey::new(key.z, key.x, key.y).is_err() {
+                return Err(SceneryError::Invalid("near key"));
+            }
+            keys.insert(key);
+            if keys.len() > MAX_TILES {
+                return Err(SceneryError::Limit("near tiles"));
+            }
+        }
+        let mut s = self.shared.state.lock().unwrap();
+        if *s.near == keys {
+            return Ok(());
+        }
+        s.near = Arc::new(keys);
+        s.exclusion_serial = s.exclusion_serial.wrapping_add(1);
+        s.serial = s.serial.wrapping_add(1);
+        s.status.pending = s.inputs.len();
+        self.shared.ready.notify_all();
+        Ok(())
+    }
     pub fn want(&self, tiles: impl IntoIterator<Item = Arc<VectorTile>>) -> Result<()> {
         let mut inputs = BTreeMap::new();
         let mut generation = None;
         for tile in tiles {
-            if tile.key.z != 14 || TileKey::new(tile.key.z, tile.key.x, tile.key.y).is_err() {
+            if !matches!(tile.key.z, VECTOR_ZOOM | FAR_SEA_ZOOM)
+                || TileKey::new(tile.key.z, tile.key.x, tile.key.y).is_err()
+            {
                 return Err(SceneryError::Invalid("wanted key"));
             }
             if generation.as_ref().is_some_and(|g| g != &tile.generation) {
@@ -182,7 +218,7 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>) {
     let mut last_surface = world.snapshot();
     let mut last_exclusion_serial = 0_u64;
     loop {
-        let (inputs, focus, exclusions, exclusion_serial) = {
+        let (inputs, focus, exclusions, near, exclusion_serial) = {
             let mut s = shared.state.lock().unwrap();
             if s.stop {
                 return;
@@ -190,7 +226,13 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>) {
             for key in std::mem::take(&mut s.retry) {
                 built.remove(&key);
             }
-            (s.inputs.clone(), s.focus.or(s.camera), Arc::clone(&s.exclusions), s.exclusion_serial)
+            (
+                s.inputs.clone(),
+                s.focus.or(s.camera),
+                Arc::clone(&s.exclusions),
+                Arc::clone(&s.near),
+                s.exclusion_serial,
+            )
         };
         if exclusion_serial != last_exclusion_serial {
             built.clear();
@@ -228,7 +270,11 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>) {
             let _ = shared.ready.wait_timeout(s, Duration::from_millis(100)).unwrap();
             continue;
         };
-        let result = build_buildings_with_exclusions(&tile, &surface, &exclusions);
+        let result = if tile.key.z == FAR_SEA_ZOOM {
+            build_far_sea(&tile, &surface, &near)
+        } else {
+            build_buildings_with_exclusions(&tile, &surface, &exclusions)
+        };
         let stamp = result.as_ref().ok().map(|m| m.stamp.clone());
         if stamp.as_ref().is_some_and(|s| s.outdated(&world.snapshot())) {
             let mut s = shared.state.lock().unwrap();

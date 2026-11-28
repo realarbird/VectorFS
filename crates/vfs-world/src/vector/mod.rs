@@ -12,6 +12,9 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 pub use worker::{TileOrigin, VectorArrival, VectorConfig, VectorStatus, VectorStream};
 pub const VECTOR_ZOOM: u8 = 14;
+/// The open sea's zoom, round a region's z14 tiles (`VectorRegion::around_with_far_sea`,
+/// docs/design/far-ocean.md). Only these tiles' water is decoded.
+pub const FAR_SEA_ZOOM: u8 = 10;
 pub const MAX_PBF_BYTES: usize = 4 * 1024 * 1024;
 pub const MAX_INPUT_BYTES: u64 = 2 * 1024 * 1024;
 pub const MAX_METADATA_BYTES: u64 = 64 * 1024;
@@ -58,6 +61,22 @@ pub(crate) fn key14(key: TileKey) -> Result<TileKey> {
     }
     Ok(crate::stream::ancestor(key, VECTOR_ZOOM))
 }
+/// The tile a key's scenery comes from: a far-sea tile as it is, any other its z14 ancestor.
+pub(crate) fn vector_key(key: TileKey) -> Result<TileKey> {
+    if key.z == FAR_SEA_ZOOM {
+        return TileKey::new(key.z, key.x, key.y).map_err(|_| VectorError::Invalid("XYZ"));
+    }
+    key14(key)
+}
+/// A tile path's zoom directory, and whether `x` and `y` are inside that zoom's world.
+pub(crate) fn path_zoom(z: &str, x: u32, y: u32) -> bool {
+    let z = match z {
+        "14" => VECTOR_ZOOM,
+        "10" => FAR_SEA_ZOOM,
+        _ => return false,
+    };
+    x < 1 << z && y < 1 << z
+}
 /// An explicit finite download. The stable fingerprint identifies a persistent quota ledger;
 /// reopening it or changing source generations never resets that ledger.
 #[derive(Clone, Debug)]
@@ -69,7 +88,7 @@ impl VectorRegion {
     pub fn new(keys: impl IntoIterator<Item = TileKey>) -> Result<Self> {
         let mut set = BTreeSet::new();
         for key in keys {
-            set.insert(key14(key)?);
+            set.insert(vector_key(key)?);
             if set.len() > 3000 {
                 return Err(VectorError::RegionBudgetExceeded);
             }
@@ -92,6 +111,29 @@ impl VectorRegion {
                 keys.push(TileKey {
                     z: VECTOR_ZOOM,
                     x: (i64::from(center.x) + dx).rem_euclid(1 << VECTOR_ZOOM) as u32,
+                    y: y as u32,
+                });
+            }
+        }
+        Self::new(keys)
+    }
+    /// `around`'s 9 by 9 tiles and the 3 by 3 far-sea tiles round them, some 90 km across at
+    /// Boston, for the open sea past the 9 by 9 (docs/design/far-ocean.md). Ninety tiles, one
+    /// download.
+    pub fn around_with_far_sea(center: TileKey) -> Result<Self> {
+        let near = Self::around(center)?;
+        let middle = crate::stream::ancestor(key14(center)?, FAR_SEA_ZOOM);
+        let n = 1_i64 << FAR_SEA_ZOOM;
+        let mut keys: Vec<TileKey> = near.keys.into_iter().collect();
+        for dy in -1..=1 {
+            let y = i64::from(middle.y) + dy;
+            if !(0..n).contains(&y) {
+                continue;
+            }
+            for dx in -1..=1 {
+                keys.push(TileKey {
+                    z: FAR_SEA_ZOOM,
+                    x: (i64::from(middle.x) + dx).rem_euclid(n) as u32,
                     y: y as u32,
                 });
             }

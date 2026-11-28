@@ -10,7 +10,7 @@ use vfs_scenery::{ExclusionPolygon, SceneryLink};
 use vfs_world::WorldTerrain;
 use vfs_world::airports::Airport;
 use vfs_world::tiles::TileKey;
-use vfs_world::vector::{VECTOR_ZOOM, VectorConfig, VectorRegion, VectorStream};
+use vfs_world::vector::{FAR_SEA_ZOOM, VECTOR_ZOOM, VectorConfig, VectorRegion, VectorStream};
 
 /// The vector tile stream for the airport's region and the mesher it feeds. The stream fetches,
 /// caches and decodes on its own worker; the mesher builds on another.
@@ -33,7 +33,9 @@ impl Scenery {
         let region = region(airport)?;
         let stream = VectorStream::new(VectorConfig::public(cache, region.clone())?)?;
         log::info!("buildings: {}", vfs_world::vector::ATTRIBUTION);
-        Ok(Some(Self { stream, link: SceneryLink::new(terrain)?, region, refused: None }))
+        let link = SceneryLink::new(terrain)?;
+        link.set_near(near(&region))?;
+        Ok(Some(Self { stream, link, region, refused: None }))
     }
 
     /// Moves the region to `airport`. The old region's buildings go at once.
@@ -41,6 +43,7 @@ impl Scenery {
         self.region = region(airport)?;
         self.stream.set_region(self.region.clone());
         self.link.want([])?;
+        self.link.set_near(near(&self.region))?;
         Ok(())
     }
 
@@ -122,18 +125,29 @@ impl Scenery {
     }
 }
 
-/// The nine by nine vector tiles around the airport, about 16 km across at Jackson Hole.
+/// The nine by nine vector tiles around the airport, about 16 km across at Jackson Hole, and the
+/// three by three far-sea tiles round them for the open sea beyond (docs/design/far-ocean.md).
 fn region(airport: &Airport) -> Result<VectorRegion> {
-    Ok(VectorRegion::around(TileKey::at(airport.lat, airport.lon, VECTOR_ZOOM)?)?)
+    Ok(VectorRegion::around_with_far_sea(TileKey::at(airport.lat, airport.lon, VECTOR_ZOOM)?)?)
 }
 
-/// Distance between two tiles of one zoom in tile widths, with X wrapping at the dateline.
+/// The region's own z14 tiles, whose sea the far-sea tiles leave to them.
+fn near(region: &VectorRegion) -> impl Iterator<Item = TileKey> + '_ {
+    region.keys().iter().copied().filter(|k| k.z == VECTOR_ZOOM)
+}
+
+/// Distance between two tiles' middles in z14 tile widths, with X wrapping at the dateline: a
+/// far-sea tile is as near as its middle, so the open sea under an aircraft out over it comes
+/// before the far side of the airport.
 fn tiles_apart(a: TileKey, b: TileKey) -> f32 {
-    let n = 1_i64 << a.z;
-    let dx = (i64::from(a.x) - i64::from(b.x)).rem_euclid(n);
-    let dx = dx.min(n - dx) as f32;
-    let dy = (i64::from(a.y) - i64::from(b.y)) as f32;
-    dx.hypot(dy)
+    debug_assert!(a.z <= VECTOR_ZOOM && b.z <= VECTOR_ZOOM && b.z.min(a.z) >= FAR_SEA_ZOOM);
+    let middle = |k: TileKey| {
+        let n = f64::from(1_u32 << k.z);
+        ((f64::from(k.x) + 0.5) / n, (f64::from(k.y) + 0.5) / n)
+    };
+    let ((ax, ay), (bx, by)) = (middle(a), middle(b));
+    let dx = (ax - bx).rem_euclid(1.0);
+    (dx.min(1.0 - dx).hypot(ay - by) * f64::from(1_u32 << VECTOR_ZOOM)) as f32
 }
 
 #[cfg(test)]
@@ -147,5 +161,9 @@ mod tests {
         assert_eq!(tiles_apart(key(0, 10), key(0, 10)), 0.0);
         assert_eq!(tiles_apart(key(0, 10), key(last, 10)), 1.0);
         assert_eq!(tiles_apart(key(3, 10), key(0, 14)), 5.0);
+        // A far-sea tile's middle is the corner of z14 tiles eight in from its own corner.
+        let far = TileKey { z: FAR_SEA_ZOOM, x: 0, y: 1 };
+        assert!((tiles_apart(key(8, 24), far) - 0.5_f32.hypot(0.5)).abs() < 1e-6);
+        assert!((tiles_apart(key(last, 23), far) - 8.5_f32.hypot(0.5)).abs() < 1e-4);
     }
 }

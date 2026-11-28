@@ -32,6 +32,13 @@ Parent-only changes can conservatively rebuild a mesh that already has fine data
 never gates builds or dependency invalidation. Rebuilds replace the previous resident atomically;
 an already queued older surface may be presented briefly while its replacement is prepared.
 
+Far-sea tiles (zoom 10, `vfs_world::vector::FAR_SEA_ZOOM`) are wanted with the z14 tiles. The worker
+builds them with `build_far_sea`: their `ocean` water alone, cut along the z14 grid and leaving out
+the cells of the near region set with `link.set_near(...)` (the region's z14 keys; changing it
+rebuilds every tile, as a new exclusion mask does), so the two seas never overlap
+(docs/design/far-ocean.md). A far tile's mesh is all water, needs only the geoid, and is never
+rebuilt as the elevation refines.
+
 Read `link.status()` for pending/prepared counts, resident GPU bytes/buildings, last build time,
 polygon skip counts and errors. Shutdown joins the worker even when its result queue is full;
 call `link.shutdown()` before tearing down the application (Drop also joins). Public `build_buildings`

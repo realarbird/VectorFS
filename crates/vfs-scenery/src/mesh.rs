@@ -6,13 +6,13 @@ use glam::{DVec2, DVec3};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use vfs_core::{
     geodesy::{WGS84_A, to_ecef},
-    types::TerrainQuality,
+    types::{TerrainQuality, TerrainSampler},
 };
 use vfs_world::{
     SurfaceSnapshot,
     stream::ancestor,
     tiles::{CONTACT_ZOOM, TileKey, inverse_mercator_v},
-    vector::{Building, Geometry, Point, Polygon, VectorTile},
+    vector::{Building, FAR_SEA_ZOOM, Geometry, Point, Polygon, VECTOR_ZOOM, VectorTile},
 };
 
 /// What a vertex's surface is, in the fourth component of its normal: a building's 0 or less
@@ -849,19 +849,21 @@ fn emit(
             }
             mesh.vertices.push(BuildingVertex {
                 position: position.to_array(),
-                normal: [
-                    (normal.x * 127.0).round().clamp(-127.0, 127.0) as i8,
-                    (normal.y * 127.0).round().clamp(-127.0, 127.0) as i8,
-                    (normal.z * 127.0).round().clamp(-127.0, 127.0) as i8,
-                    material,
-                ],
-                albedo: [colour[0], colour[1], colour[2], v.shade.unwrap_or(colour[3])]
-                    .map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8),
+                normal: packed_normal(normal, material),
+                albedo: packed_albedo([colour[0], colour[1], colour[2], v.shade.unwrap_or(colour[3])]),
             });
         }
         count += 1;
     }
     Ok(count)
+}
+/// A vertex's normal in 127ths, with its surface's `material` after it.
+fn packed_normal(normal: DVec3, material: i8) -> [i8; 4] {
+    let n = normal.to_array().map(|c| (c * 127.0).round().clamp(-127.0, 127.0) as i8);
+    [n[0], n[1], n[2], material]
+}
+fn packed_albedo(colour: [f32; 4]) -> [u8; 4] {
+    colour.map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8)
 }
 /// A water polygon's points, by their tile coordinates: where they are (latitude and longitude),
 /// the geoid's height there over the ellipsoid, and the water's own level there.
@@ -1410,4 +1412,196 @@ pub fn build_buildings_with_exclusions(
     mesh.stamp = SurfaceStamp::new(surface, targets);
     mesh.build_micros = started.elapsed().as_micros().min(u128::from(u64::MAX)) as u64;
     Ok(mesh)
+}
+
+/// The open sea past the near region (docs/design/far-ocean.md), from a far-sea tile: its water of
+/// class `ocean`, flat at high water as the near tiles' sea is, without surf. It is cut along the
+/// z14 grid, each cell a z14 tile's square, so no piece is wider than a z14 tile; set on the
+/// ellipsoid at every vertex, it sags under its level between them by a near tile's few centimetres
+/// at most, where a whole far triangle, up to 29 km across, would sag 16 m. The cells of `near`, the
+/// near region's z14 tiles, are left out: their sea is the near tiles' own, with its exact shore
+/// and surf, and the two meet along the cells' edges at one level.
+pub fn build_far_sea(
+    tile: &VectorTile,
+    surface: &SurfaceSnapshot,
+    near: &BTreeSet<TileKey>,
+) -> Result<BuildingMesh> {
+    if tile.key.z != FAR_SEA_ZOOM || TileKey::new(tile.key.z, tile.key.x, tile.key.y).is_err() {
+        return Err(SceneryError::Invalid("far sea tile key"));
+    }
+    let started = std::time::Instant::now();
+    let (lat, lon) = geo(tile.key, DVec2::splat(0.5), 1);
+    let centre = ecef(lat, lon, 0.0);
+    let mut mesh = BuildingMesh {
+        key: tile.key,
+        generation: tile.generation.clone(),
+        content_hash: tile.content_hash.clone(),
+        centre,
+        bounds: (centre, 0.0),
+        vertices: Vec::new(),
+        indices: BuildingIndices::None,
+        water_first: 0,
+        parts: Vec::new(),
+        stats: MeshStats::default(),
+        lamps: Vec::new(),
+        lamp_stats: LampStats::default(),
+        trees: Vec::new(),
+        tree_stats: TreeStats::default(),
+        roads: Vec::new(),
+        road_stats: RoadStats::default(),
+        // The sea's level needs the geoid alone, no elevation.
+        stamp: SurfaceStamp::new(surface, Dependencies::default()),
+        build_micros: 0,
+    };
+    let cells = 1_u32 << (VECTOR_ZOOM - FAR_SEA_ZOOM);
+    let open = |cx: u32, cy: u32| {
+        !near.contains(&TileKey { z: VECTOR_ZOOM, x: tile.key.x * cells + cx, y: tile.key.y * cells + cy })
+    };
+    let mut budget = Budget { vertices: MAX_TILE_FOOTPRINT_VERTICES, tests: MAX_TOPOLOGY_TESTS };
+    let [r, g, b] = WATER_ALBEDO;
+    for feature in &tile.water {
+        let a = &feature.attributes;
+        if a.class.as_deref() != Some("ocean")
+            || a.intermittent == Some(true)
+            || a.brunnel.as_deref() == Some("tunnel")
+        {
+            continue;
+        }
+        if feature.extent == 0 || feature.extent > 1 << 20 {
+            mesh.stats.invalid += 1;
+            continue;
+        }
+        let Geometry::Polygons(polygons) = &feature.geometry else {
+            mesh.stats.invalid += 1;
+            continue;
+        };
+        let size = f64::from(feature.extent) / f64::from(cells);
+        // The cells a span of the tile's coordinates crosses, inside the tile.
+        let span = |low: f64, high: f64| {
+            let n = f64::from(cells);
+            ((low / size).floor().clamp(0.0, n) as u32)..((high / size).ceil().clamp(0.0, n) as u32)
+        };
+        for polygon in polygons {
+            let result = (|| -> Result<()> {
+                let Topology { points, triangles, .. } = topology(polygon, &mut budget)?;
+                let bound = i64::from(feature.extent) * 16;
+                if points.iter().any(|p| i64::from(p.x).abs() > bound || i64::from(p.y).abs() > bound) {
+                    return Err(SceneryError::Limit("water coordinates"));
+                }
+                let first = mesh.vertices.len();
+                let emitted = (|| -> Result<()> {
+                    for t in triangles.as_chunks::<3>().0 {
+                        let p = t.map(|i| DVec2::new(points[i].x.into(), points[i].y.into()));
+                        let (low, high) = (p[0].min(p[1]).min(p[2]), p[0].max(p[1]).max(p[2]));
+                        for cy in span(low.y, high.y) {
+                            for cx in span(low.x, high.x) {
+                                if !open(cx, cy) {
+                                    continue;
+                                }
+                                let corner = DVec2::new(f64::from(cx), f64::from(cy)) * size;
+                                let piece = clip_to(&p, corner, corner + size);
+                                sea_piece(&mut mesh, &piece, feature.extent, surface, [r, g, b, 1.0])?;
+                            }
+                        }
+                    }
+                    Ok(())
+                })();
+                if let Err(e) = emitted {
+                    mesh.vertices.truncate(first);
+                    return Err(e);
+                }
+                if mesh.vertices.len() > first {
+                    mesh.stats.water += 1;
+                }
+                Ok(())
+            })();
+            match result {
+                Ok(()) => (),
+                Err(SceneryError::Limit(_)) => mesh.stats.limited += 1,
+                Err(_) => mesh.stats.invalid += 1,
+            }
+        }
+    }
+    mesh.indices = crate::indices::compact(&mut mesh.vertices);
+    if !mesh.vertices.is_empty() {
+        let (low, high) = mesh
+            .vertices
+            .iter()
+            .map(|v| DVec3::from_array(v.position.map(f64::from)))
+            .fold((DVec3::splat(f64::INFINITY), DVec3::splat(f64::NEG_INFINITY)), |(low, high), p| {
+                (low.min(p), high.max(p))
+            });
+        let middle = (low + high) * 0.5;
+        mesh.bounds = (mesh.centre + middle, middle.distance(high));
+    }
+    mesh.build_micros = started.elapsed().as_micros().min(u128::from(u64::MAX)) as u64;
+    Ok(mesh)
+}
+/// The convex `polygon` cut to the rectangle from `low` to `high`. A point made on a cut lies
+/// exactly on it.
+fn clip_to(polygon: &[DVec2], low: DVec2, high: DVec2) -> Vec<DVec2> {
+    let mut out = polygon.to_vec();
+    for (axis, edge, keep_greater) in
+        [(0, low.x, true), (0, high.x, false), (1, low.y, true), (1, high.y, false)]
+    {
+        let input = std::mem::take(&mut out);
+        let inside = |v: DVec2| if keep_greater { v[axis] >= edge } else { v[axis] <= edge };
+        for (i, &a) in input.iter().enumerate() {
+            let b = input[(i + 1) % input.len()];
+            if inside(a) {
+                out.push(a);
+            }
+            if inside(a) != inside(b) {
+                let mut v = a.lerp(b, (edge - a[axis]) / (b[axis] - a[axis]));
+                v[axis] = edge;
+                out.push(v);
+            }
+        }
+        if out.len() < 3 {
+            return Vec::new();
+        }
+    }
+    out
+}
+/// Lays the convex `piece` of a far-sea tile's sea (in its coordinates, of `extent`) on the
+/// ellipsoid at high water, each vertex at its own height over it and facing its own up.
+fn sea_piece(
+    mesh: &mut BuildingMesh,
+    piece: &[DVec2],
+    extent: u32,
+    surface: &SurfaceSnapshot,
+    colour: [f32; 4],
+) -> Result<()> {
+    let at: Vec<(DVec3, DVec3)> = piece
+        .iter()
+        .map(|&p| {
+            let (lat, lon) = geo(mesh.key, p, extent);
+            (ecef(lat, lon, SEA_LEVEL_M + WATER_LIFT_M + surface.geoid(lat, lon)), up(lat, lon))
+        })
+        .collect();
+    for i in 1..at.len().saturating_sub(1) {
+        let mut t = [at[0], at[i], at[i + 1]];
+        let geometric = (t[1].0 - t[0].0).cross(t[2].0 - t[0].0);
+        if geometric.length_squared() < 1e-14 {
+            continue;
+        }
+        if geometric.dot(t[0].1) < 0.0 {
+            t.swap(1, 2);
+        }
+        if mesh.vertices.len() / 3 >= MAX_TILE_TRIANGLES {
+            return Err(SceneryError::Limit("tile triangles"));
+        }
+        for (world, normal) in t {
+            let position = (world - mesh.centre).as_vec3();
+            if !position.is_finite() || !normal.is_finite() {
+                return Err(SceneryError::Invalid("nonfinite mesh"));
+            }
+            mesh.vertices.push(BuildingVertex {
+                position: position.to_array(),
+                normal: packed_normal(normal, WATER),
+                albedo: packed_albedo(colour),
+            });
+        }
+    }
+    Ok(())
 }

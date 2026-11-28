@@ -3429,3 +3429,143 @@ fn tile_exclusion_prefilter_skips_far_masks_and_keeps_buffer_and_antimeridian_ov
     let built = build_buildings_with_exclusions(&anti, &s, &[east_side_mask]).unwrap();
     assert_eq!((built.stats.buildings, built.stats.excluded), (0, 1));
 }
+
+/// The far-sea tile over `key()`, and the near region round `key()`.
+fn far_key() -> TileKey {
+    TileKey { z: vfs_world::vector::FAR_SEA_ZOOM, x: key().x >> 4, y: key().y >> 4 }
+}
+fn near_region() -> std::collections::BTreeSet<TileKey> {
+    vfs_world::vector::VectorRegion::around(key()).unwrap().keys().clone()
+}
+/// Tile `key` all sea of `class`, its square and the buffer round it.
+fn all_water(key: TileKey, class: &str) -> VectorTile {
+    let mut t = decode_tile(key, "test", &[]).unwrap();
+    t.water.push(VectorFeature {
+        id: None,
+        ordinal: 0,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(-64, -64), (4160, -64), (4160, 4160), (-64, 4160)]),
+            holes: Vec::new(),
+        }]),
+        attributes: Water { class: Some(class.into()), intermittent: None, brunnel: None },
+    });
+    t
+}
+/// The height over mean sea level of a point, and the z14 tile it lies on.
+fn sea_at(s: &SurfaceSnapshot, p: DVec3) -> (f64, TileKey) {
+    let ll = from_ecef(p.to_array());
+    (ll.altitude - s.geoid(ll.lat, ll.lon), TileKey::at(ll.lat, ll.lon, 14).unwrap())
+}
+
+/// The open sea past the near region covers its far tile but for the near tiles' cells, at the near
+/// sea's level, in pieces no wider than a near tile so it sags no more than the near sea does.
+#[test]
+fn the_far_sea_rings_the_near_tiles_at_their_level() {
+    let s = surface(-20.0);
+    let near = near_region();
+    let far = build_far_sea(&all_water(far_key(), "ocean"), &s, &near).unwrap();
+    assert_eq!((far.stats.water, far.water_first, far.stats.invalid, far.stats.limited), (1, 0, 0, 0));
+    assert!(far.vertices.iter().all(|v| v.material() == WATER));
+    let heights = water_msl(&far, &s);
+    assert!(heights.iter().all(|h| (h - 1.75).abs() < 0.01), "{heights:?}");
+    for v in &far.vertices {
+        assert!(world_position(&far, v).distance(far.bounds.0) <= far.bounds.1 + 1e-3);
+        // Each vertex faces its own up, so the sea's normal turns with the Earth across the tile.
+        let (ll, n) = (from_ecef(world_position(&far, v).to_array()), DVec3::from(v.normal().map(f64::from)));
+        let up = DVec3::new(ll.lat.cos() * ll.lon.cos(), ll.lat.cos() * ll.lon.sin(), ll.lat.sin());
+        assert!(n.normalize().dot(up) > 0.9999, "{n} against {up}");
+    }
+
+    // Each cell outside the near region is covered once, and no near cell at all.
+    let cell = |cx: u32, cy: u32| {
+        let corner = |dx: u32, dy: u32| {
+            let (lat, lon) =
+                geo(far_key(), DVec2::new(f64::from(cx + dx) * 256.0, f64::from(cy + dy) * 256.0), 4096);
+            DVec3::from(to_ecef(lat, lon, 1.75 + s.geoid(lat, lon)))
+        };
+        let (a, b, c, d) = (corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1));
+        0.5 * (c - a).cross(d - b).length()
+    };
+    let open: f64 = (0..16)
+        .flat_map(|cy| (0..16).map(move |cx| (cx, cy)))
+        .filter(|&(cx, cy)| {
+            !near.contains(&TileKey { z: 14, x: far_key().x * 16 + cx, y: far_key().y * 16 + cy })
+        })
+        .map(|(cx, cy)| cell(cx, cy))
+        .sum();
+    let mut drawn = 0.0;
+    for t in far.triangle_vertices() {
+        let [a, b, c] = t.map(|v| world_position(&far, &v));
+        drawn += 0.5 * (b - a).cross(c - a).length();
+        let (middle_msl, under) = sea_at(&s, (a + b + c) / 3.0);
+        assert!(!near.contains(&under), "far sea over the near tile {under:?}");
+        assert_eq!(vfs_world::stream::ancestor(under, far_key().z), far_key());
+        // No wider than a z14 cell's diagonal, about 2.6 km here, so the chord between its vertices
+        // sags some 13 cm at most, where the far tile's own 29 km would sag 16 m.
+        for (p, q) in [(a, b), (b, c), (c, a)] {
+            assert!(p.distance(q) < 2_600.0, "{:.0} m edge", p.distance(q));
+        }
+        assert!(middle_msl > 1.75 - 0.15, "the sea sags to {middle_msl:.2} m");
+    }
+    assert!((drawn / open - 1.0).abs() < 1e-4, "{drawn:.0} m² of {open:.0} m² of open cells");
+
+    // Where the near region's east edge meets the far sea, the two meet at its corners at one level.
+    let edge = TileKey { z: 14, x: 4964, y: key().y };
+    assert!(near.contains(&edge) && !near.contains(&TileKey { x: 4965, ..edge }));
+    let near_sea = build_buildings(&all_water(edge, "ocean"), &s).unwrap();
+    for (x, y) in [(4096.0, 0.0), (4096.0, 4096.0)] {
+        // The corner where the sea lies there, so nearness is along the ground, not the radius.
+        let (lat, lon) = geo(edge, DVec2::new(x, y), 4096);
+        let corner = DVec3::from(to_ecef(lat, lon, 1.75 + s.geoid(lat, lon)));
+        let closest = |m: &BuildingMesh| {
+            m.vertices
+                .iter()
+                .filter(|v| v.material() == WATER)
+                .map(|v| world_position(m, v))
+                .min_by(|p, q| p.distance(corner).total_cmp(&q.distance(corner)))
+                .unwrap()
+        };
+        let (mine, theirs) = (closest(&near_sea), closest(&far));
+        let (d_near, d_far) = (mine.distance(corner), theirs.distance(corner));
+        assert!(d_near < 0.05 && d_far < 0.05, "{d_near:.3} and {d_far:.3} m from the corner");
+        let (h_near, h_far) = (sea_at(&s, mine).0, sea_at(&s, theirs).0);
+        assert!((h_near - h_far).abs() < 0.02, "{h_near:.3} m against {h_far:.3} m");
+    }
+}
+
+/// A far-sea tile draws its ocean alone: not its lakes or rivers, which stand on the ground, nor a
+/// tidal ocean marked intermittent; and only a far-sea tile is one.
+#[test]
+fn a_far_sea_tile_draws_only_its_ocean() {
+    let s = surface(-20.0);
+    let near = near_region();
+    for class in ["lake", "river", "pond"] {
+        let m = build_far_sea(&all_water(far_key(), class), &s, &near).unwrap();
+        assert!(m.vertices.is_empty() && m.stats.water == 0, "{class}");
+    }
+    let mut tidal = all_water(far_key(), "ocean");
+    tidal.water[0].attributes.intermittent = Some(true);
+    assert!(build_far_sea(&tidal, &s, &near).unwrap().vertices.is_empty());
+    // Without a near region the whole tile is sea.
+    let whole = build_far_sea(&all_water(far_key(), "ocean"), &s, &Default::default()).unwrap();
+    let ring = build_far_sea(&all_water(far_key(), "ocean"), &s, &near).unwrap();
+    assert!(whole.triangles() > ring.triangles());
+    assert!(build_far_sea(&all_water(key(), "ocean"), &s, &near).is_err());
+}
+
+/// The worker builds a far-sea tile round its near region, and the near region is z14 tiles alone.
+#[test]
+fn the_worker_builds_the_far_sea_round_its_near_region() {
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(surface(-20.0)))).unwrap();
+    assert!(link.set_near([far_key()]).is_err());
+    link.set_near(near_region()).unwrap();
+    link.want([Arc::new(all_water(far_key(), "ocean")), Arc::new(all_water(key(), "ocean"))]).unwrap();
+    let far = await_mesh(&link, |m| m.key == far_key());
+    let s = surface(-20.0);
+    for t in far.triangle_vertices() {
+        let middle = t.map(|v| world_position(&far, &v)).iter().sum::<DVec3>() / 3.0;
+        assert!(!near_region().contains(&sea_at(&s, middle).1));
+    }
+    link.shutdown();
+}

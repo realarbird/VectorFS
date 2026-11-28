@@ -321,3 +321,19 @@ fn feature_drops_never_hide_structural_failures_or_refund_coordinate_budget() {
 fn an_explicit_oneway_of_zero_is_both_ways() {
     assert_eq!([Some(1.0), Some(-1.0), Some(0.0), Some(-0.0), None].map(oneway), [1, -1, 0, 0, 0]);
 }
+
+#[test]
+fn a_far_sea_tile_keeps_its_water_alone() {
+    let mut b = tile(&selected("water", 3, square()));
+    b.extend(tile(&selected("building", 3, square())));
+    b.extend(tile(&selected("landcover", 3, square())));
+    let far = TileKey { z: FAR_SEA_ZOOM, x: key().x >> 4, y: key().y >> 4 };
+    let sea = decode_tile(far, "fixture", &b).unwrap();
+    assert_eq!(sea.key, far);
+    assert_eq!((sea.water.len(), sea.buildings.len(), sea.landcover.len()), (1, 0, 0));
+    let near = decode(&b).unwrap();
+    assert_eq!((near.water.len(), near.buildings.len(), near.landcover.len()), (1, 1, 1));
+    for z in [9, 11, 12, 13] {
+        assert!(decode_tile(TileKey { z, x: 0, y: 0 }, "fixture", &b).is_err(), "z{z}");
+    }
+}

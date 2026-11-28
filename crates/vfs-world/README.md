@@ -102,7 +102,11 @@ a tie point and pixel scale are accepted. The tests build such files in memory; 
 `vfs_world::vector` provides a separate OpenFreeMap z14 client for buildings, water, landuse and
 all three aeroway geometry kinds. `VectorConfig::public(cache_root, region)` reads
 `VFS_VECTOR_CACHE_MB` (MiB); its default is 200,000,000 bytes and 8,192 disk entries. An explicit
-`VectorRegion::around(center)` contains up to 81 keys; `want` replaces/coalesces demand within it,
+`VectorRegion::around(center)` contains up to 81 keys. `VectorRegion::around_with_far_sea(center)`
+adds the 3 by 3 z10 tiles round them (`FAR_SEA_ZOOM`), whose water layer alone is decoded, for the
+open sea past them (docs/design/far-ocean.md): 90 keys, one download with its own ledger. Zoom 10
+is the only other zoom a region, the cache, a local pack or an approved tile URL takes; any finer
+key stands for its z14 ancestor. `want` replaces/coalesces demand within it,
 and `poll` nonblockingly returns at most eight arrivals. Decode, HTTP, cache IO and eviction happen
 on one worker, which loads the next tile as soon as it has handed one to the result channel (up
 to eight wait there), not once a poll takes it, so a slow frame doesn't hold scenery to a tile a

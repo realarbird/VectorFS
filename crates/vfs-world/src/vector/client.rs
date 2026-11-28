@@ -177,12 +177,12 @@ fn approved_url(url: &str) -> bool {
     if parts.len() == 1 {
         return true;
     }
-    if parts.len() != 4 || parts[1] != "14" {
+    if parts.len() != 4 {
         return false;
     }
     let x = parts[2].parse::<u32>();
     let y = parts[3].strip_suffix(".pbf").and_then(|s| s.parse::<u32>().ok());
-    matches!((x,y),(Ok(x),Some(y)) if x<(1<<14) && y<(1<<14))
+    matches!((x, y), (Ok(x), Some(y)) if path_zoom(parts[1], x, y))
 }
 #[derive(Default)]
 pub(super) struct Gate {

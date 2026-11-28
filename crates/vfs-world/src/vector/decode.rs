@@ -93,7 +93,10 @@ fn packed(f: Field<'_>, count: &mut usize, max: usize) -> Result<()> {
     }
     Ok(())
 }
-fn layer(raw: &[u8]) -> Result<Option<Layer>> {
+/// The layers scenery reads; a far-sea tile's water alone.
+const LAYERS: [&str; 6] = ["building", "water", "landuse", "landcover", "aeroway", "transportation"];
+const FAR_SEA_LAYERS: [&str; 1] = ["water"];
+fn layer(raw: &[u8], selected: &[&str]) -> Result<Option<Layer>> {
     let (mut name, mut version, mut extent) = (None, None, None);
     fields(raw, |f| {
         match f.tag {
@@ -106,7 +109,7 @@ fn layer(raw: &[u8]) -> Result<Option<Layer>> {
         Ok(())
     })?;
     let name = name.ok_or(VectorError::Invalid("missing layer name"))?;
-    if !["building", "water", "landuse", "landcover", "aeroway", "transportation"].contains(&name) {
+    if !selected.contains(&name) {
         return Ok(None);
     }
     if version != Some(2) {
@@ -303,10 +306,12 @@ fn geometry(kind: u32, commands: &[u32], extent: u32, emitted: &mut usize) -> Re
     Ok((!zero_area).then_some(Geometry::Polygons(polygons)))
 }
 
-/// Decode the five scenery layers. Structural/limit violations fail the tile. Unknown geometry,
-/// zero-area rings and schema geometry mismatches skip only that feature and increment its counter.
+/// Decode the six scenery layers, or a far-sea tile's water alone. Structural/limit violations fail
+/// the tile. Unknown geometry, zero-area rings and schema geometry mismatches skip only that feature
+/// and increment its counter.
 pub fn decode_tile(key: TileKey, generation: &str, bytes: &[u8]) -> Result<VectorTile> {
-    let key = key14(key)?;
+    let key = vector_key(key)?;
+    let selected: &[&str] = if key.z == FAR_SEA_ZOOM { &FAR_SEA_LAYERS } else { &LAYERS };
     if generation.len() > 256 {
         return Err(VectorError::Limit("generation label"));
     }
@@ -337,7 +342,7 @@ pub fn decode_tile(key: TileKey, generation: &str, bytes: &[u8]) -> Result<Vecto
             return Err(VectorError::Invalid("layer wire type"));
         }
         bump(&mut layers, 64, "layers")?;
-        let Some(l) = layer(f.data)? else {
+        let Some(l) = layer(f.data, selected)? else {
             return Ok(());
         };
         let name = l.name.as_deref().unwrap();

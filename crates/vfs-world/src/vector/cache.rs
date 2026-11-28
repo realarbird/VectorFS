@@ -149,10 +149,15 @@ impl Disk {
         Ok(f)
     }
     fn path(&self, g: &Generation, key: TileKey) -> Result<PathBuf> {
-        if !valid_hash(&g.fingerprint) || key14(key)? != key {
+        if !valid_hash(&g.fingerprint) || vector_key(key)? != key {
             return Err(VectorError::Invalid("cache identity"));
         }
-        Ok(self.root.join(&g.fingerprint).join("14").join(key.x.to_string()).join(format!("{}.vft", key.y)))
+        Ok(self
+            .root
+            .join(&g.fingerprint)
+            .join(key.z.to_string())
+            .join(key.x.to_string())
+            .join(format!("{}.vft", key.y)))
     }
     pub fn read(&self, g: &Generation, key: TileKey) -> Result<Option<Stored>> {
         let _lock = self.lock()?;
@@ -411,16 +416,14 @@ fn owned_tile_path(root: &Path, path: &Path) -> bool {
         return false;
     };
     let parts: Vec<_> = relative.iter().filter_map(|s| s.to_str()).collect();
-    if parts.len() != 4
-        || !valid_hash(parts[0])
-        || parts[1] != "14"
-        || !parts[2].parse::<u32>().is_ok_and(|x| x < 16384)
-    {
+    if parts.len() != 4 || !valid_hash(parts[0]) {
         return false;
     }
     let name: Vec<_> = parts[3].split('.').collect();
-    let valid_y = name[0].parse::<u32>().is_ok_and(|y| y < 16384);
-    valid_y
+    let (Ok(x), Ok(y)) = (parts[2].parse::<u32>(), name[0].parse::<u32>()) else {
+        return false;
+    };
+    path_zoom(parts[1], x, y)
         && ((name.len() == 2 && name[1] == "vft")
             || (name.len() == 3
                 && name[2] == "partial"
@@ -511,7 +514,7 @@ impl LocalPack {
         }
         let mut hashes = BTreeMap::new();
         for entry in m.tiles {
-            if key14(entry.key)? != entry.key
+            if vector_key(entry.key)? != entry.key
                 || !valid_hash(&entry.sha256)
                 || hashes.insert(entry.key, entry.sha256).is_some()
             {
@@ -523,7 +526,7 @@ impl LocalPack {
     pub(crate) fn read(&self, key: TileKey) -> Result<Vec<u8>> {
         let expected = self.hashes.get(&key).ok_or(VectorError::Invalid("tile absent from local pack"))?;
         let b = read_bounded(
-            &self.root.join("14").join(key.x.to_string()).join(format!("{}.pbf", key.y)),
+            &self.root.join(key.z.to_string()).join(key.x.to_string()).join(format!("{}.pbf", key.y)),
             MAX_PBF_BYTES,
         )?;
         if hash(&b) != *expected {

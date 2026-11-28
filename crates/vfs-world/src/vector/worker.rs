@@ -111,7 +111,7 @@ impl VectorStream {
             if !priority.is_finite() {
                 continue;
             }
-            let Ok(key) = key14(key) else {
+            let Ok(key) = vector_key(key) else {
                 continue;
             };
             if !q.region.keys.contains(&key) || q.failed.contains(&key) {
@@ -168,7 +168,7 @@ impl VectorStream {
     }
     pub fn tile(&self, key: TileKey) -> Option<Arc<VectorTile>> {
         self.tiles
-            .get(&key14(key).ok()?)
+            .get(&vector_key(key).ok()?)
             .filter(|(t, _)| t.reusable_until.is_none_or(|until| until > WallClock.now()))
             .map(|(tile, _)| Arc::clone(tile))
     }

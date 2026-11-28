@@ -147,6 +147,31 @@ fn region_fingerprint_wrap_poles_invalid_keys_and_zoom_ancestors() {
     assert_eq!(key14(TileKey { x: key().x * 2, y: key().y * 2, z: 15 }).unwrap(), key());
     assert!(VectorRegion::new((0..3001).map(|x| TileKey { x, y: 0, z: 14 })).is_err());
 }
+#[test]
+fn the_far_sea_rings_the_region_in_one_download() {
+    let r = VectorRegion::around_with_far_sea(key()).unwrap();
+    let near = VectorRegion::around(key()).unwrap();
+    let far: Vec<_> = r.keys.iter().filter(|k| k.z == FAR_SEA_ZOOM).copied().collect();
+    assert_eq!((r.keys.len(), far.len()), (90, 9));
+    assert!(near.keys.is_subset(&r.keys));
+    assert_ne!(r.id, near.id, "its own ledger");
+    // The ring holds every near tile: the 9 by 9 reaches 4.5 z14 tiles from its middle, under a
+    // third of a far tile.
+    assert!(near.keys.iter().all(|k| far.contains(&crate::stream::ancestor(*k, FAR_SEA_ZOOM))));
+    // Across the dateline and at the pole the ring wraps and stops as the near tiles do.
+    let pole = VectorRegion::around_with_far_sea(TileKey { x: 0, y: 0, z: 14 }).unwrap();
+    assert_eq!(pole.keys.iter().filter(|k| k.z == FAR_SEA_ZOOM).count(), 6);
+    assert!(pole.keys.contains(&TileKey { x: 1023, y: 0, z: FAR_SEA_ZOOM }));
+    // The far sea's zoom is the one other zoom a region holds; the zooms between are refused.
+    for z in [9, 11, 12, 13] {
+        assert!(VectorRegion::new([TileKey { x: 0, y: 0, z }]).is_err(), "z{z}");
+    }
+    assert!(VectorRegion::around(TileKey { x: 0, y: 0, z: FAR_SEA_ZOOM }).is_err());
+    // A far tile is wanted as itself, not as a z14 ancestor.
+    let (mut s, _send) = stream(r);
+    assert_eq!(s.want(far.iter().map(|&k| (k, 1.0))), 9);
+    s.shutdown();
+}
 
 #[test]
 fn terminal_errors_are_not_requeued_by_per_frame_demand() {

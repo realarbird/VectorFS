@@ -197,10 +197,14 @@ fn fixed_host_and_headers_exclude_unapproved_endpoints() {
         "https://tiles.openfreemap.org/planet/x/../../x",
         "https://tiles.openfreemap.org/planet/x/14/0/16384.pbf",
         "https://tiles.openfreemap.org/planet/x/14/0/0.pbf?token=x",
+        "https://tiles.openfreemap.org/planet/x/10/1024/0.pbf",
+        "https://tiles.openfreemap.org/planet/x/12/0/0.pbf",
     ] {
         assert!(!approved_url(u));
     }
     assert!(approved_url(&generation().tile_url(key())));
+    // The far sea's zoom, and only inside its world.
+    assert!(approved_url(&generation().tile_url(TileKey { z: FAR_SEA_ZOOM, x: 1023, y: 0 })));
     assert_eq!(UA, "VectorFS/0.2.0");
     // The real agent has redirects disabled, a global 15s timeout and only app-version UA.
     let http = Http::new();
