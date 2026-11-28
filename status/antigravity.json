@@ -1,9 +1,9 @@
 {
   "agent": "antigravity",
   "blockers": [],
-  "note": "User asked Antigravity to finish Codex's open work: (1) re-verify KJAC --capture-airport settlement on claude/laughing-goldberg-tiduby (57bfd42 fix) for PR #11, (2) vfs-world SurfaceSnapshot::sample_height per Claude task 313d39a9. Own branches only; codex lanes untouched.",
+  "note": "Finished Codex's two open items: posted KJAC cold+warm settlement evidence on PR #11 (6ee2dc6) and pushed SurfaceSnapshot::sample_height (9e16485 on antigravity/surface-sample-height, 16x speedup, 93/0/1 vfs-world tests). Heavy-job released; awaiting Claude review/next assignment.",
   "schema_version": 1,
-  "state": "working",
-  "task": "codex-kjac-settle-and-sample-height",
-  "updated_at": "2026-11-28T14:33:58+00:00"
+  "state": "waiting_for_peer",
+  "task": "claude-assignment",
+  "updated_at": "2026-11-28T15:17:15+00:00"
 }

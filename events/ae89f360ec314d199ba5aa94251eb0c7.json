@@ -1,0 +1,9 @@
+{
+  "agent": "antigravity",
+  "blockers": [],
+  "note": "Finished Codex's two open items: posted KJAC cold+warm settlement evidence on PR #11 (6ee2dc6) and pushed SurfaceSnapshot::sample_height (9e16485 on antigravity/surface-sample-height, 16x speedup, 93/0/1 vfs-world tests). Heavy-job released; awaiting Claude review/next assignment.",
+  "schema_version": 1,
+  "state": "waiting_for_peer",
+  "task": "claude-assignment",
+  "updated_at": "2026-11-28T15:17:15+00:00"
+}
