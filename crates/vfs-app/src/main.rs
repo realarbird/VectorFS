@@ -86,6 +86,36 @@ const BENCH_SETTLE_LIMIT: Duration = Duration::from_secs(180);
 /// a software renderer its frames come about a second apart, and the default (6 ms a frame) built
 /// some 15 nodes a second where a view from the ground wants hundreds.
 const SETTLE_BUILD_TIME: Duration = Duration::from_millis(250);
+/// A capture takes a view once nothing has been pending for this long and this many frames in a
+/// row: some twenty frames on a hardware adapter, as it was, where twenty of a software
+/// renderer's frames of seconds would take longer than a view may wait.
+const QUIET_FOR: Duration = Duration::from_millis(800);
+const QUIET_FRAMES: usize = 3;
+
+/// The frames, and the time since the first of them, that nothing has been pending.
+#[derive(Debug, Default)]
+struct Quiet {
+    frames: usize,
+    since: Option<Instant>,
+}
+
+impl Quiet {
+    /// Counts a frame at `now`, `settled` whether nothing was pending in it; whether the view has
+    /// been quiet long enough to take.
+    fn frame(&mut self, settled: bool, now: Instant) -> bool {
+        if settled {
+            self.frames += 1;
+            self.since.get_or_insert(now);
+        } else {
+            *self = Self::default();
+        }
+        self.done(now)
+    }
+
+    fn done(&self, now: Instant) -> bool {
+        self.frames >= QUIET_FRAMES && self.since.is_some_and(|since| now - since >= QUIET_FOR)
+    }
+}
 
 /// Whether a held flight may start: terrain under the aircraft is resident and the view has
 /// finished streaming, or loading has taken long enough.
@@ -701,18 +731,18 @@ fn capture_terrain(dir: &std::path::Path) -> Result<()> {
         }
         .inputs();
         let started = Instant::now();
-        let mut quiet_frames = 0;
+        let mut quiet = Quiet::default();
         // Frames come seconds apart on a software renderer: let each build more ground.
         world.link.set_build_time(SETTLE_BUILD_TIME);
         let mut pixels = capture.frame(&inputs)?;
-        while quiet_frames < 20 && started.elapsed() < SETTLE_LIMIT {
+        while !quiet.done(Instant::now()) && started.elapsed() < SETTLE_LIMIT {
             world.update(None);
             pixels = capture.frame(&inputs)?;
-            quiet_frames = if world.settled() { quiet_frames + 1 } else { 0 };
+            quiet.frame(world.settled(), Instant::now());
             std::thread::sleep(Duration::from_millis(30));
         }
         world.link.set_build_time(vfs_terrain::BUILD_TIME);
-        if quiet_frames < 20 {
+        if !quiet.done(Instant::now()) {
             println!(
                 "{name}: not settled after {:.0} s ({} elevation, {} terrain pending)",
                 started.elapsed().as_secs_f32(),
@@ -807,7 +837,7 @@ fn capture_airport(dir: &std::path::Path) -> Result<()> {
     for (name, [lat, lon], heading) in views {
         let at = vfs_core::geodesy::Geodetic { lat, lon, altitude: airport.elevation };
         let started = Instant::now();
-        let mut quiet_frames = 0;
+        let mut quiet = Quiet::default();
         let eye = |world: &world::World| world.terrain().snapshot().sample(lat, lon).height_ellipsoid + EYE_M;
         let look = |altitude: f64, sun_elevation: f32| Look {
             lat,
@@ -819,7 +849,7 @@ fn capture_airport(dir: &std::path::Path) -> Result<()> {
             sun_elevation: sun_elevation.to_radians(),
         };
         world.link.set_build_time(SETTLE_BUILD_TIME);
-        while quiet_frames < 20 && started.elapsed() < SETTLE_LIMIT {
+        while !quiet.done(Instant::now()) && started.elapsed() < SETTLE_LIMIT {
             world.update(Some([lat, lon, heading, 0.0]));
             if let Some(scenery) = &mut scenery {
                 scenery.update(at);
@@ -829,15 +859,15 @@ fn capture_airport(dir: &std::path::Path) -> Result<()> {
             let inputs = look(eye(&world), 35.0).inputs();
             if let Some(kit) = &mut airport_kit {
                 let sun = inputs.sun.as_dvec3().to_array();
-                kit.update(&airport, surface, sun, 0.0, started.elapsed().as_secs_f64(), quiet_frames == 0);
+                kit.update(&airport, surface, sun, 0.0, started.elapsed().as_secs_f64(), quiet.frames == 0);
             }
             capture.frame(&inputs)?;
             let buildings = scenery.as_ref().is_none_or(scenery::Scenery::settled);
-            quiet_frames = if world.settled() && buildings { quiet_frames + 1 } else { 0 };
+            quiet.frame(world.settled() && buildings, Instant::now());
             std::thread::sleep(Duration::from_millis(30));
         }
         world.link.set_build_time(vfs_terrain::BUILD_TIME);
-        if quiet_frames < 20 {
+        if !quiet.done(Instant::now()) {
             let scenery = scenery.as_ref().map_or(String::new(), |s| format!(", {}", s.pending()));
             let [unbuilt, imagery, uploading] = world.link.pending_parts();
             println!(
@@ -2055,6 +2085,26 @@ impl ApplicationHandler for Shell {
 
 #[cfg(test)]
 mod tests {
+
+    /// A capture takes a view after some twenty fast frames with nothing pending, as before, or
+    /// three slow ones; anything pending starts the count again.
+    #[test]
+    fn a_view_is_quiet_after_a_time_and_a_few_frames() {
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        let mut fast = Quiet::default();
+        let frames = (0..40).map(|i| fast.frame(true, at(i * 40))).position(|done| done);
+        assert_eq!(frames, Some(20), "the twentieth 40 ms frame after the first");
+        let mut slow = Quiet::default();
+        assert!(!slow.frame(true, at(0)) && !slow.frame(true, at(3000)));
+        assert!(slow.frame(true, at(6000)), "the third frame of seconds");
+        let mut broken = Quiet::default();
+        assert!(!broken.frame(true, at(0)) && !broken.frame(true, at(3000)));
+        assert!(!broken.frame(false, at(6000)));
+        assert!(!broken.frame(true, at(9000)) && !broken.frame(true, at(12000)));
+        assert!(broken.frame(true, at(15000)));
+        assert_eq!(broken.frames, 3);
+    }
 
     /// A US report of 10 statute miles is clear air; 3 miles hazes; the layer stops at a low cloud
     /// base.
