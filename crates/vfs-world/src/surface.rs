@@ -43,6 +43,14 @@ pub struct HeldSurface {
     pub height_msl: f64,
     pub tile_key: String,
 }
+/// The heights and quality of [`TerrainSampler::sample`], without its normal, friction,
+/// surface class or identity strings. See [`SurfaceSnapshot::sample_height`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SurfaceHeight {
+    pub height_ellipsoid: f64,
+    pub height_msl: f64,
+    pub quality: TerrainQuality,
+}
 #[derive(Debug, Clone)]
 pub struct SurfaceSnapshot {
     pub revision: u64,
@@ -330,6 +338,34 @@ impl SurfaceSnapshot {
     pub fn surface_ellipsoid(&self, lat: f64, lon: f64, zoom: u8) -> Option<f64> {
         self.resolved_msl(lat, lon, zoom).map(|h| h + self.geoid.sample(lat, lon))
     }
+    /// [`TerrainSampler::sample`]'s heights and quality, bit for bit, by the same resolve and
+    /// rules: held fallback data where nothing resolves, and `Stale` for a finite height with
+    /// no tile under a patch weight below 1. Skips the surface normal (four more resolves) and
+    /// the tile and patch identity strings, for visual placement that samples many points.
+    /// Physics and anything recorded keep `sample`.
+    pub fn sample_height(&self, lat: f64, lon: f64) -> SurfaceHeight {
+        let undulation = self.geoid.sample(lat, lon);
+        let r = self.resolve(lat, lon, CONTACT_ZOOM);
+        let (height_msl, quality) = if r.height.is_nan() {
+            (self.fallback.as_ref().map_or(0.0, |h| h.height_msl), TerrainQuality::Stale)
+        } else {
+            (r.height, Self::quality(&r))
+        };
+        SurfaceHeight { height_ellipsoid: height_msl + undulation, height_msl, quality }
+    }
+    /// Quality of a resolved (non-NaN) surface, shared by `sample` and `sample_height`.
+    fn quality(r: &Resolved<'_>) -> TerrainQuality {
+        if r.weight >= 1.0 {
+            TerrainQuality::Patched
+        } else {
+            match r.tile {
+                None => TerrainQuality::Stale,
+                Some(_) if r.weight > 0.0 => TerrainQuality::Patched,
+                Some(t) if t.key.z >= 12 => TerrainQuality::Dem,
+                Some(_) => TerrainQuality::Parent,
+            }
+        }
+    }
     fn local_up(lat: f64, lon: f64) -> [f64; 3] {
         let c = math::cos(lat);
         [c * math::cos(lon), c * math::sin(lon), math::sin(lat)]
@@ -490,50 +526,6 @@ impl TerrainSampler for SurfaceSnapshot {
             quality,
             tile_key: r.tile.map_or_else(|| "patch".to_owned(), |t| t.name.clone()),
             patch_hash: self.patch_hash.clone(),
-        }
-    }
-}
-/// A surface point's heights and quality alone ([`SurfaceSnapshot::sample_height`]).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SurfaceHeight {
-    pub height_ellipsoid: f64,
-    pub height_msl: f64,
-    pub quality: TerrainQuality,
-}
-impl SurfaceSnapshot {
-    /// A resolved point's quality, as [`TerrainSampler::sample`] reports it.
-    fn quality(r: &Resolved<'_>) -> TerrainQuality {
-        if r.weight >= 1.0 {
-            TerrainQuality::Patched
-        } else {
-            match r.tile {
-                None => TerrainQuality::Stale,
-                Some(_) if r.weight > 0.0 => TerrainQuality::Patched,
-                Some(t) if t.key.z >= 12 => TerrainQuality::Dem,
-                Some(_) => TerrainQuality::Parent,
-            }
-        }
-    }
-    /// The heights and quality [`TerrainSampler::sample`] gives at a point, by the same resolve
-    /// and rules (the held fallback and its stale quality where nothing resolves), without the
-    /// surface normal (four more resolves) or the tile and patch names (two strings) it also
-    /// works out: for meshing scenery, which samples every footprint corner, lamp, tree and road
-    /// point and needs neither. Physics keeps `sample`.
-    pub fn sample_height(&self, lat: f64, lon: f64) -> SurfaceHeight {
-        let undulation = self.geoid.sample(lat, lon);
-        let r = self.resolve(lat, lon, CONTACT_ZOOM);
-        if r.height.is_nan() {
-            let height = self.fallback.as_ref().map_or(0.0, |h| h.height_msl);
-            return SurfaceHeight {
-                height_ellipsoid: height + undulation,
-                height_msl: height,
-                quality: TerrainQuality::Stale,
-            };
-        }
-        SurfaceHeight {
-            height_ellipsoid: r.height + undulation,
-            height_msl: r.height,
-            quality: Self::quality(&r),
         }
     }
 }

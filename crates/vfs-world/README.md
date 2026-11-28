@@ -9,8 +9,9 @@ METAR IO belong on workers; the simulation thread only receives completed snapsh
 point, by the same resolve, rules and held fallback, without the surface normal (four more
 resolves) or the tile and patch names (two strings). Scenery meshing samples every footprint
 corner, lamp, tree and road point and uses it; physics keeps `sample`.
-`height_only_samples_match_the_full_sample` (tests/surface_golden.rs) checks the two agree bit for
-bit over the frozen terrain cases and grids around KJAC's and KBOS's runways, in every quality.
+`sample_height_matches_sample_bit_for_bit_in_every_mode` (tests/surface_golden.rs) checks the two
+agree bit for bit over the frozen terrain cases and sweeps over KJAC's and KBOS's runways, with
+runway-only and pavement patches, with and without a held fallback, in every quality.
 
 ## Airport switching
 
