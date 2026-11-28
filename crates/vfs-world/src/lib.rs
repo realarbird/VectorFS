@@ -4,6 +4,7 @@ mod airport_data;
 pub mod airports;
 pub mod error;
 pub mod geoid;
+pub mod landcover;
 pub mod pavement;
 pub mod tiles;
 

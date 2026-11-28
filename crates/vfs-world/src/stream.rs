@@ -43,7 +43,7 @@ pub fn terrarium(cache_root: Option<PathBuf>) -> TileSource {
     }
 }
 
-type Decode<T> = dyn Fn(TileKey, &[u8]) -> Result<T, WorldError> + Send + Sync;
+type Load<T> = dyn Fn(TileKey) -> Result<T, WorldError> + Send + Sync;
 
 struct Queue {
     /// Highest priority last, so workers pop from the end.
@@ -70,36 +70,32 @@ impl<T: Send + 'static> Fetcher<T> {
         workers: usize,
         decode: impl Fn(TileKey, &[u8]) -> Result<T, WorldError> + Send + Sync + 'static,
     ) -> Self {
-        let shared = Arc::new(Shared {
-            queue: Mutex::new(Queue { wanted: Vec::new(), in_flight: HashSet::new(), shutdown: false }),
-            ready: Condvar::new(),
-        });
-        let (send, results) = channel();
-        let decode: Arc<Decode<T>> = Arc::new(decode);
-        let agent: ureq::Agent = ureq::Agent::config_builder()
-            .tls_config(crate::tls_config())
-            .timeout_global(Some(REQUEST_TIMEOUT))
-            .user_agent(USER_AGENT)
-            .build()
-            .into();
+        let agent = agent();
         let cache_budget = source
             .cache
             .as_ref()
             .filter(|_| source.name == "terrarium")
             .map(|root| CacheBudget::for_root(root.clone(), cache::limit_from_env()));
-        let source = Arc::new(source);
+        Self::with_loader(workers, move |key| {
+            fetch(&agent, &source, key, cache_budget.as_deref()).and_then(|bytes| decode(key, &bytes))
+        })
+    }
+
+    /// Workers that each take the most wanted tile and `load` it, however it is had: for sources
+    /// that are not one URL a tile.
+    pub fn with_loader(
+        workers: usize,
+        load: impl Fn(TileKey) -> Result<T, WorldError> + Send + Sync + 'static,
+    ) -> Self {
+        let shared = Arc::new(Shared {
+            queue: Mutex::new(Queue { wanted: Vec::new(), in_flight: HashSet::new(), shutdown: false }),
+            ready: Condvar::new(),
+        });
+        let (send, results) = channel();
+        let load: Arc<Load<T>> = Arc::new(load);
         for _ in 0..workers.max(1) {
-            let (shared, send, decode, agent, source, cache_budget) = (
-                shared.clone(),
-                send.clone(),
-                decode.clone(),
-                agent.clone(),
-                source.clone(),
-                cache_budget.clone(),
-            );
-            std::thread::spawn(move || {
-                work(&shared, &send, &*decode, &agent, &source, cache_budget.as_deref())
-            });
+            let (shared, send, load) = (shared.clone(), send.clone(), load.clone());
+            std::thread::spawn(move || work(&shared, &send, &*load));
         }
         Self { shared, results }
     }
@@ -130,14 +126,17 @@ impl<T> Drop for Fetcher<T> {
     }
 }
 
-fn work<T>(
-    shared: &Shared,
-    send: &Sender<(TileKey, Result<T, WorldError>)>,
-    decode: &Decode<T>,
-    agent: &ureq::Agent,
-    source: &TileSource,
-    cache_budget: Option<&CacheBudget>,
-) {
+/// An HTTPS client for world data: the platform's certificates, a timeout and our user agent.
+pub(crate) fn agent() -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .tls_config(crate::tls_config())
+        .timeout_global(Some(REQUEST_TIMEOUT))
+        .user_agent(USER_AGENT)
+        .build()
+        .into()
+}
+
+fn work<T>(shared: &Shared, send: &Sender<(TileKey, Result<T, WorldError>)>, load: &Load<T>) {
     loop {
         let key = {
             let mut queue = shared.queue.lock().unwrap_or_else(|p| p.into_inner());
@@ -158,7 +157,7 @@ fn work<T>(
                 queue = shared.ready.wait(queue).unwrap_or_else(|p| p.into_inner());
             }
         };
-        let result = fetch(agent, source, key, cache_budget).and_then(|bytes| decode(key, &bytes));
+        let result = load(key);
         let delivered = send.send((key, result)).is_ok();
         shared.queue.lock().unwrap_or_else(|p| p.into_inner()).in_flight.remove(&key);
         if !delivered {

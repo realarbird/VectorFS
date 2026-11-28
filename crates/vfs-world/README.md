@@ -82,6 +82,21 @@ render/sim/fetch callers. `*.partial` bytes count toward usage but the eviction 
 those files; active writes can temporarily keep usage above the cap. Symlinks are not traversed or
 removed. Unit tests use temporary directories, explicit mtimes and no network.
 
+## Land cover (M5)
+
+`vfs_world::landcover` reads ESA WorldCover 2021 v200 (10 m, worldwide, CC BY 4.0: show
+`landcover::ATTRIBUTION` wherever it is used) for the near-ground detail the imagery lacks. Each
+3 by 3 degree square is a cloud-optimised GeoTIFF on AWS open data (some 100 MB), read by HTTP
+byte range: its first 64 KB for the layout (`Cog::parse`, which asks for more when the block
+table runs past them), then only the 1024-pixel Deflate blocks a tile needs, each some 20 to
+150 KB. The header and blocks are cached as they came under `VFS_CACHE/worldcover/v200/<square>/`,
+and a square with no map (open sea) as an empty `absent` file. `build_tile` makes a Web Mercator
+tile at `CLASS_ZOOM` 13, `CLASS_SIZE` 256 pixels across (some 14 m a pixel at Jackson Hole), each
+pixel the class at its centre, across squares where a tile straddles them; `fetcher` runs it on
+`Fetcher` workers (`Fetcher::with_loader`). Only 8-bit Deflate little-endian TIFFs georeferenced by
+a tie point and pixel scale are accepted. The tests build such files in memory; the ignored
+`jackson_hole_is_grass_with_its_airport_built_up` reads the real one (under a second).
+
 ## CPU vector scenery (M5)
 
 `vfs_world::vector` provides a separate OpenFreeMap z14 client for buildings, water, landuse and

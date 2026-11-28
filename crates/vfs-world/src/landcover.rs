@@ -1,0 +1,409 @@
+//! Land cover from ESA WorldCover 2021 v200: what covers the ground, 10 m a pixel, worldwide, as
+//! classes (tree cover, grassland, built-up, bare ground, snow, water and so on). It chooses the
+//! near-ground detail the imagery lacks. The map is a cloud-optimised GeoTIFF for each 3 by 3
+//! degree square on AWS open data: blocks of 1024 pixels, each Deflate-compressed, whose offsets
+//! sit in the file's first few kilobytes, so a square is read a block at a time by byte range and
+//! never whole (one is some 100 MB). Blocks are cached on disk as they came.
+//!
+//! The terrain asks for land cover by Web Mercator tile at [`CLASS_ZOOM`], [`CLASS_SIZE`] pixels
+//! across (some 14 m a pixel at Jackson Hole), each pixel the class at its centre.
+
+use crate::error::WorldError;
+use crate::stream::{Fetcher, agent};
+use crate::tiles::{TileKey, inverse_mercator_v};
+use std::collections::HashMap;
+use std::io::Read;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+/// WorldCover's terms (CC BY 4.0) ask for this wherever it is shown.
+pub const ATTRIBUTION: &str = "Land cover: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium";
+/// The zoom of the land-cover tiles the terrain asks for, and their pixels across.
+pub const CLASS_ZOOM: u8 = 13;
+pub const CLASS_SIZE: usize = 256;
+
+/// WorldCover's classes, as its map stores them; 0 is no data (outside its coverage).
+pub mod class {
+    pub const NO_DATA: u8 = 0;
+    pub const TREE: u8 = 10;
+    pub const SHRUB: u8 = 20;
+    pub const GRASS: u8 = 30;
+    pub const CROP: u8 = 40;
+    pub const BUILT: u8 = 50;
+    pub const BARE: u8 = 60;
+    pub const SNOW: u8 = 70;
+    pub const WATER: u8 = 80;
+    pub const WETLAND: u8 = 90;
+    pub const MANGROVE: u8 = 95;
+    pub const MOSS: u8 = 100;
+}
+
+const URL: &str = "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_{grid}_Map.tif";
+/// The first read of a square's file, which holds its layout; read again longer if it doesn't.
+const HEADER_BYTES: usize = 64 * 1024;
+const MAX_HEADER_BYTES: usize = 1024 * 1024;
+const MAX_BLOCK_BYTES: u64 = 4 * 1024 * 1024;
+
+/// One land-cover tile: [`CLASS_SIZE`] squared classes, rows from the north.
+#[derive(Debug, Clone)]
+pub struct LandCoverTile {
+    pub key: TileKey,
+    pub classes: Box<[u8]>,
+}
+
+impl LandCoverTile {
+    /// The class of the pixel at `(column, row)`.
+    pub fn at(&self, column: usize, row: usize) -> u8 {
+        self.classes[row * CLASS_SIZE + column]
+    }
+}
+
+/// One of WorldCover's 3 by 3 degree squares, by its south-west corner in whole degrees.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Square {
+    pub south: i32,
+    pub west: i32,
+}
+
+impl Square {
+    /// The square holding a point, in degrees.
+    pub fn at(lat: f64, lon: f64) -> Self {
+        Self { south: (lat / 3.0).floor() as i32 * 3, west: (lon / 3.0).floor() as i32 * 3 }
+    }
+
+    /// Its name in WorldCover's file names, such as N42W111.
+    pub fn name(self) -> String {
+        format!(
+            "{}{:02}{}{:03}",
+            if self.south < 0 { 'S' } else { 'N' },
+            self.south.abs(),
+            if self.west < 0 { 'W' } else { 'E' },
+            self.west.abs()
+        )
+    }
+}
+
+/// A square's map as its header lays it out: the full-resolution image only.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Cog {
+    pub width: u32,
+    pub height: u32,
+    pub block_width: u32,
+    pub block_height: u32,
+    /// Each block's byte offset and length in the file, rows of blocks from the north.
+    pub offsets: Vec<u64>,
+    pub lengths: Vec<u64>,
+    /// The north-west corner, degrees, and a pixel's size, degrees.
+    pub west: f64,
+    pub north: f64,
+    pub pixel: (f64, f64),
+}
+
+/// What reading a header found: the layout, or that the file's first so many bytes are needed.
+#[derive(Debug, PartialEq)]
+pub enum Header {
+    Cog(Cog),
+    Short(usize),
+}
+
+impl Cog {
+    /// Reads the layout from a file's first bytes: a little-endian classic TIFF whose first image
+    /// is tiled, 8-bit, one sample, Deflate without a predictor, georeferenced by a tie point and
+    /// pixel scale, as WorldCover's maps are. Anything else is refused.
+    pub fn parse(bytes: &[u8]) -> Result<Header, WorldError> {
+        let bad = |what| WorldError::Tile(what);
+        if bytes.len() < 8 || &bytes[..4] != b"II*\0" {
+            return Err(bad("land cover: not a little-endian TIFF"));
+        }
+        let u16_at = |at: usize| bytes.get(at..at + 2).map(|b| u16::from_le_bytes([b[0], b[1]]));
+        let u32_at = |at: usize| bytes.get(at..at + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+        let ifd = u32_at(4).ok_or(bad("land cover: header"))? as usize;
+        let Some(count) = u16_at(ifd) else { return Ok(Header::Short(ifd + 2)) };
+        let end = ifd + 2 + usize::from(count) * 12 + 4;
+        if bytes.len() < end {
+            return Ok(Header::Short(end));
+        }
+        // Each field's values: inline in its entry when they fit in four bytes, else at an offset.
+        let mut fields: HashMap<u16, (u16, usize, usize)> = HashMap::new();
+        let mut needed = end;
+        for i in 0..usize::from(count) {
+            let at = ifd + 2 + i * 12;
+            let (tag, kind, n) =
+                (u16_at(at).unwrap(), u16_at(at + 2).unwrap(), u32_at(at + 4).unwrap() as usize);
+            let size = match kind {
+                1 | 2 | 6 | 7 => 1,
+                3 | 8 => 2,
+                4 | 9 | 11 => 4,
+                5 | 10 | 12 | 16 => 8,
+                _ => return Err(bad("land cover: field type")),
+            };
+            let total = n.checked_mul(size).ok_or(bad("land cover: field size"))?;
+            let place = if total <= 4 { at + 8 } else { u32_at(at + 8).unwrap() as usize };
+            needed = needed.max(place + total);
+            fields.insert(tag, (kind, n, place));
+        }
+        if bytes.len() < needed {
+            return Ok(Header::Short(needed));
+        }
+        let values = |tag: u16| -> Result<Vec<f64>, WorldError> {
+            let &(kind, n, place) = fields.get(&tag).ok_or(bad("land cover: missing field"))?;
+            (0..n)
+                .map(|i| {
+                    Ok(match kind {
+                        3 => f64::from(u16_at(place + 2 * i).unwrap()),
+                        4 => f64::from(u32_at(place + 4 * i).unwrap()),
+                        12 => f64::from_le_bytes(bytes[place + 8 * i..place + 8 * i + 8].try_into().unwrap()),
+                        16 => u64::from_le_bytes(bytes[place + 8 * i..place + 8 * i + 8].try_into().unwrap())
+                            as f64,
+                        _ => return Err(bad("land cover: field type")),
+                    })
+                })
+                .collect()
+        };
+        let one = |tag: u16| -> Result<f64, WorldError> {
+            values(tag)?.first().copied().ok_or(bad("land cover: empty field"))
+        };
+        // Bits, compression (Deflate), samples, predictor (none if absent).
+        if one(258)? != 8.0
+            || one(259)? != 8.0
+            || one(277)? != 1.0
+            || fields.contains_key(&317) && one(317)? != 1.0
+        {
+            return Err(bad("land cover: not 8-bit Deflate"));
+        }
+        let (width, height) = (one(256)? as u32, one(257)? as u32);
+        let (block_width, block_height) = (one(322)? as u32, one(323)? as u32);
+        if width == 0
+            || height == 0
+            || block_width == 0
+            || block_height == 0
+            || block_width > 4096
+            || block_height > 4096
+        {
+            return Err(bad("land cover: image size"));
+        }
+        let blocks = (width.div_ceil(block_width) * height.div_ceil(block_height)) as usize;
+        let as_u64 = |v: Vec<f64>| v.into_iter().map(|x| x as u64).collect::<Vec<_>>();
+        let (offsets, lengths) = (as_u64(values(324)?), as_u64(values(325)?));
+        if offsets.len() != blocks || lengths.len() != blocks {
+            return Err(bad("land cover: block table"));
+        }
+        let scale = values(33550)?;
+        let tie = values(33922)?;
+        if scale.len() < 2
+            || tie.len() < 6
+            || tie[0] != 0.0
+            || tie[1] != 0.0
+            || !(scale[0] > 0.0 && scale[1] > 0.0)
+        {
+            return Err(bad("land cover: georeference"));
+        }
+        Ok(Header::Cog(Cog {
+            width,
+            height,
+            block_width,
+            block_height,
+            offsets,
+            lengths,
+            west: tie[3],
+            north: tie[4],
+            pixel: (scale[0], scale[1]),
+        }))
+    }
+
+    /// The block holding a point, degrees, and the pixel's place in it; `None` outside the image.
+    pub fn locate(&self, lat: f64, lon: f64) -> Option<(usize, usize)> {
+        let x = ((lon - self.west) / self.pixel.0).floor();
+        let y = ((self.north - lat) / self.pixel.1).floor();
+        if !(0.0..f64::from(self.width)).contains(&x) || !(0.0..f64::from(self.height)).contains(&y) {
+            return None;
+        }
+        let (x, y) = (x as u32, y as u32);
+        let across = self.width.div_ceil(self.block_width);
+        let block = (y / self.block_height * across + x / self.block_width) as usize;
+        let within = ((y % self.block_height) * self.block_width + x % self.block_width) as usize;
+        Some((block, within))
+    }
+
+    /// A block's classes from its compressed bytes.
+    pub fn decode(&self, compressed: &[u8]) -> Result<Vec<u8>, WorldError> {
+        let size = (self.block_width * self.block_height) as usize;
+        let mut out = Vec::with_capacity(size);
+        flate2::read::ZlibDecoder::new(compressed)
+            .take(size as u64 + 1)
+            .read_to_end(&mut out)
+            .map_err(|_| WorldError::Tile("land cover: block does not inflate"))?;
+        if out.len() != size {
+            return Err(WorldError::Tile("land cover: block size"));
+        }
+        Ok(out)
+    }
+}
+
+/// Where a square's layout and blocks come from: the network and a disk cache, or a test's.
+pub trait Blocks: Send + Sync {
+    /// The square's layout, `None` where WorldCover has no map (open sea).
+    fn cog(&self, square: Square) -> Result<Option<Arc<Cog>>, WorldError>;
+    /// A block's compressed bytes.
+    fn block(&self, square: Square, cog: &Cog, block: usize) -> Result<Vec<u8>, WorldError>;
+}
+
+/// The land-cover tile `key` (at [`CLASS_ZOOM`]), each pixel the class at its centre.
+pub fn build_tile(key: TileKey, source: &dyn Blocks) -> Result<LandCoverTile, WorldError> {
+    if key.z != CLASS_ZOOM {
+        return Err(WorldError::Tile("land cover: tile zoom"));
+    }
+    let n = f64::from(1_u32 << key.z);
+    let mut classes = vec![class::NO_DATA; CLASS_SIZE * CLASS_SIZE].into_boxed_slice();
+    let mut cogs: HashMap<Square, Option<Arc<Cog>>> = HashMap::new();
+    let mut blocks: HashMap<(Square, usize), Vec<u8>> = HashMap::new();
+    for row in 0..CLASS_SIZE {
+        let v = (f64::from(key.y) + (row as f64 + 0.5) / CLASS_SIZE as f64) / n;
+        let lat = inverse_mercator_v(v).to_degrees();
+        for column in 0..CLASS_SIZE {
+            let u = (f64::from(key.x) + (column as f64 + 0.5) / CLASS_SIZE as f64) / n;
+            let lon = u * 360.0 - 180.0;
+            let square = Square::at(lat, lon);
+            let cog = match cogs.get(&square) {
+                Some(cog) => cog.clone(),
+                None => {
+                    let cog = source.cog(square)?;
+                    cogs.insert(square, cog.clone());
+                    cog
+                }
+            };
+            let Some(cog) = cog else { continue };
+            let Some((block, within)) = cog.locate(lat, lon) else { continue };
+            let decoded = match blocks.entry((square, block)) {
+                std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
+                std::collections::hash_map::Entry::Vacant(e) => {
+                    e.insert(cog.decode(&source.block(square, &cog, block)?)?)
+                }
+            };
+            classes[row * CLASS_SIZE + column] = decoded[within];
+        }
+    }
+    Ok(LandCoverTile { key, classes })
+}
+
+/// WorldCover over HTTPS by byte range, each square's header and blocks kept under
+/// `cache_root/worldcover/v200/<square>/` as they came (a square with no map as an empty
+/// `absent` file), so a region is fetched once.
+pub struct WorldCover {
+    agent: ureq::Agent,
+    cache: Option<PathBuf>,
+    cogs: Mutex<HashMap<Square, Option<Arc<Cog>>>>,
+}
+
+impl WorldCover {
+    pub fn new(cache_root: Option<PathBuf>) -> Self {
+        Self { agent: agent(), cache: cache_root.map(|r| r.join("worldcover/v200")), cogs: Mutex::default() }
+    }
+
+    fn range(&self, square: Square, start: u64, length: u64) -> Result<Option<Vec<u8>>, WorldError> {
+        let url = URL.replace("{grid}", &square.name());
+        let range = format!("bytes={start}-{}", start + length - 1);
+        let mut response = match self.agent.get(&url).header("Range", &range).call() {
+            Ok(response) => response,
+            // No map for the square: open sea, which WorldCover leaves out.
+            Err(ureq::Error::StatusCode(404 | 403)) => return Ok(None),
+            Err(e) => return Err(WorldError::Fetch(e.to_string())),
+        };
+        let bytes = response
+            .body_mut()
+            .with_config()
+            .limit(length + 1)
+            .read_to_vec()
+            .map_err(|e| WorldError::Fetch(e.to_string()))?;
+        // A server that ignored the range sends the whole file, which the limit refuses.
+        if bytes.len() as u64 != length {
+            return Err(WorldError::Fetch("land cover: short range".into()));
+        }
+        Ok(Some(bytes))
+    }
+
+    fn cached(&self, square: Square, name: &str) -> Option<Vec<u8>> {
+        std::fs::read(self.cache.as_ref()?.join(square.name()).join(name)).ok()
+    }
+
+    fn keep(&self, square: Square, name: &str, bytes: &[u8]) {
+        let Some(cache) = &self.cache else { return };
+        let path = cache.join(square.name()).join(name);
+        if let Some(folder) = path.parent()
+            && std::fs::create_dir_all(folder).is_ok()
+        {
+            // Write then rename, so a reader never sees half of it.
+            let partial = path.with_extension("partial");
+            if std::fs::write(&partial, bytes).is_ok() {
+                let _ = std::fs::rename(&partial, &path);
+            }
+        }
+    }
+
+    fn read_cog(&self, square: Square) -> Result<Option<Cog>, WorldError> {
+        if self.cached(square, "absent").is_some() {
+            return Ok(None);
+        }
+        let mut header = match self.cached(square, "header") {
+            Some(bytes) => bytes,
+            None => match self.range(square, 0, HEADER_BYTES as u64)? {
+                Some(bytes) => bytes,
+                None => {
+                    self.keep(square, "absent", &[]);
+                    return Ok(None);
+                }
+            },
+        };
+        loop {
+            match Cog::parse(&header)? {
+                Header::Cog(cog) => {
+                    self.keep(square, "header", &header);
+                    return Ok(Some(cog));
+                }
+                Header::Short(needed) if needed <= MAX_HEADER_BYTES && needed > header.len() => {
+                    header = self
+                        .range(square, 0, needed as u64)?
+                        .ok_or(WorldError::Fetch("land cover: header went missing".into()))?;
+                }
+                Header::Short(_) => return Err(WorldError::Tile("land cover: header too long")),
+            }
+        }
+    }
+}
+
+impl Blocks for WorldCover {
+    fn cog(&self, square: Square) -> Result<Option<Arc<Cog>>, WorldError> {
+        if let Some(cog) = self.cogs.lock().unwrap_or_else(|p| p.into_inner()).get(&square) {
+            return Ok(cog.clone());
+        }
+        let cog = self.read_cog(square)?.map(Arc::new);
+        self.cogs.lock().unwrap_or_else(|p| p.into_inner()).insert(square, cog.clone());
+        Ok(cog)
+    }
+
+    fn block(&self, square: Square, cog: &Cog, block: usize) -> Result<Vec<u8>, WorldError> {
+        let name = format!("blocks/{block}");
+        if let Some(bytes) = self.cached(square, &name) {
+            return Ok(bytes);
+        }
+        let (start, length) = (cog.offsets[block], cog.lengths[block]);
+        if length == 0 || length > MAX_BLOCK_BYTES {
+            return Err(WorldError::Tile("land cover: block length"));
+        }
+        let bytes = self
+            .range(square, start, length)?
+            .ok_or(WorldError::Fetch("land cover: block went missing".into()))?;
+        self.keep(square, &name, &bytes);
+        Ok(bytes)
+    }
+}
+
+/// Land-cover tiles fetched and built on `workers` threads, from WorldCover over HTTPS, cached
+/// under `cache_root` when there is one.
+pub fn fetcher(cache_root: Option<PathBuf>, workers: usize) -> Fetcher<LandCoverTile> {
+    let source = Arc::new(WorldCover::new(cache_root));
+    Fetcher::with_loader(workers, move |key| build_tile(key, &*source))
+}
+
+#[cfg(test)]
+mod tests;
