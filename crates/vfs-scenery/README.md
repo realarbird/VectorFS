@@ -50,7 +50,8 @@ triangle area, the Euler triangle count, exact total polygon area and centroids 
 Other valid polygons in the same feature/tile remain usable when one polygon is rejected.
 
 Every original footprint vertex, including collinear vertices removed for triangulation, samples
-`SurfaceSnapshot::sample`. The lowest MSL height becomes that polygon's foundation. Each corner
+the surface (`SurfaceSnapshot::sample_height`, as every scenery placement does: the heights and
+quality `sample` gives, without the normal and names it also works out). The lowest MSL height becomes that polygon's foundation. Each corner
 converts the common MSL foundation plus its building height back to ellipsoid height with its
 sampled geoid separation before conversion to ECEF. A missing/stale surface defers that polygon;
 held/display fallback never anchors a building. Finer or replacement terrain triggers a rebuild.
@@ -201,7 +202,7 @@ from two unit shapes (`tree_shapes`), into the G-buffer and the sun's cascades:
 ground as decals by vfs-render's decal stage (`vs_road` and `fs_road` in scenery.wgsl).
 
 - Each line is clipped to the tile (each tile owns its part of a road) and cut into segments of
-  at most `ROAD_STEP_M` (25 m), whose ends stand on the ground (`TerrainSampler::sample`);
+  at most `ROAD_STEP_M` (25 m), whose ends stand on the ground (`SurfaceSnapshot::sample_height`);
   every elevation tile under them is a dependency, as for buildings. A segment whose ground
   isn't loaded is left out and counted (`RoadStats::missing_surface`).
 - Each segment is an instance: its ends relative to the tile's centre, its paved half width,
@@ -267,9 +268,12 @@ ground as decals by vfs-render's decal stage (`vs_road` and `fs_road` in scenery
   streetlamps' fixtures are. Residential streets' from tiles within 2.5 km, main roads' within
   8 km (instance ranges by rank, `traffic_ranges` in pass.rs).
 - On the KBOS fixture tile `place_roads` lays 702 segments, 4 crosswalks and 4 stop lines in
-  about 6.6 ms, on the mesher's thread. Nearly all of it is the ground's samples, some 10 µs
-  each (`SurfaceSnapshot::sample` also works out a normal and clones two strings); a line's
-  pieces share the sample at the point between them, which took it from 9.2 ms.
+  about 1 to 1.8 ms, on the mesher's thread. It was 6.6 ms when it sampled the ground with
+  `SurfaceSnapshot::sample`, some 10 µs a point for the normal and the two names it also works
+  out, before `sample_height`, and 9.2 ms before a line's pieces shared the sample at the point
+  between them. Height-only samples took the whole fixture tile from 26 to 36 ms to about 9 ms,
+  and the 81 cached tiles around KBOS (`examples/measure_region.rs`) from 13.6 s to about 5 s
+  of building, with the same meshes.
 - Dashes and sleepers are measured along the line past a segment's ends, so where the next
   segment's cap covers one's end they run on in step.
 - Segments per tile are capped at 60 000; past that the tile's remaining roads keep the

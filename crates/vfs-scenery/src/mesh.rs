@@ -4,7 +4,7 @@ use glam::{DVec2, DVec3};
 use std::collections::{BTreeMap, BTreeSet};
 use vfs_core::{
     geodesy::{WGS84_A, to_ecef},
-    types::{TerrainQuality, TerrainSampler},
+    types::TerrainQuality,
 };
 use vfs_world::{
     SurfaceSnapshot,
@@ -532,7 +532,7 @@ fn lowest_near(surface: &SurfaceSnapshot, (lat, lon): (f64, f64), here: f64, mis
     let dlon = dlat / lat.cos().max(1e-6);
     (0..8).fold(here, |low, i| {
         let (s, c) = (f64::from(i) * std::f64::consts::FRAC_PI_4).sin_cos();
-        let sample = surface.sample(lat + dlat * s, lon + dlon * c);
+        let sample = surface.sample_height(lat + dlat * s, lon + dlon * c);
         *missing |= sample.quality == TerrainQuality::Stale;
         low.min(sample.height_msl)
     })
@@ -1050,7 +1050,7 @@ pub fn build_buildings_with_exclusions(
                 for &p in polygon.exterior.iter().chain(polygon.holes.iter().flatten()) {
                     dependency_keys(tile.key, p, feature.extent, &mut targets);
                     let ll = geo(tile.key, DVec2::new(p.x.into(), p.y.into()), feature.extent);
-                    let sample = surface.sample(ll.0, ll.1);
+                    let sample = surface.sample_height(ll.0, ll.1);
                     missing |= sample.quality == TerrainQuality::Stale;
                     foundation = foundation.min(sample.height_msl);
                     samples.insert((p.x, p.y), (ll, sample.height_ellipsoid - sample.height_msl));
@@ -1279,7 +1279,7 @@ pub fn build_buildings_with_exclusions(
                 {
                     dependency_keys(tile.key, p, feature.extent, &mut targets);
                     let ll = geo(tile.key, DVec2::new(p.x.into(), p.y.into()), feature.extent);
-                    let sample = surface.sample(ll.0, ll.1);
+                    let sample = surface.sample_height(ll.0, ll.1);
                     missing |= sample.quality == TerrainQuality::Stale;
                     let own = if river {
                         lowest_near(surface, ll, sample.height_msl, &mut missing)

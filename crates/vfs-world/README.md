@@ -3,6 +3,15 @@
 `SurfaceSnapshot` is the immutable, pure surface shared by terrain geometry and physics. Tile IO and
 METAR IO belong on workers; the simulation thread only receives completed snapshots and `Weather`.
 
+## Height-only samples
+
+`SurfaceSnapshot::sample_height` gives the heights and quality `TerrainSampler::sample` gives at a
+point, by the same resolve, rules and held fallback, without the surface normal (four more
+resolves) or the tile and patch names (two strings). Scenery meshing samples every footprint
+corner, lamp, tree and road point and uses it; physics keeps `sample`.
+`height_only_samples_match_the_full_sample` (tests/surface_golden.rs) checks the two agree bit for
+bit over the frozen terrain cases and grids around KJAC's and KBOS's runways, in every quality.
+
 ## Airport switching
 
 `ElevationStream::set_airport(&airport)` replaces the active runway and offline pavement patches on the existing stream

@@ -480,16 +480,7 @@ impl TerrainSampler for SurfaceSnapshot {
             TerrainSurface::Grass => 0.42,
             TerrainSurface::Water => 0.08,
         };
-        let quality = if r.weight >= 1.0 {
-            TerrainQuality::Patched
-        } else {
-            match r.tile {
-                None => TerrainQuality::Stale,
-                Some(_) if r.weight > 0.0 => TerrainQuality::Patched,
-                Some(t) if t.key.z >= 12 => TerrainQuality::Dem,
-                Some(_) => TerrainQuality::Parent,
-            }
-        };
+        let quality = Self::quality(&r);
         TerrainSample {
             height_ellipsoid: r.height + undulation,
             height_msl: r.height,
@@ -499,6 +490,50 @@ impl TerrainSampler for SurfaceSnapshot {
             quality,
             tile_key: r.tile.map_or_else(|| "patch".to_owned(), |t| t.name.clone()),
             patch_hash: self.patch_hash.clone(),
+        }
+    }
+}
+/// A surface point's heights and quality alone ([`SurfaceSnapshot::sample_height`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SurfaceHeight {
+    pub height_ellipsoid: f64,
+    pub height_msl: f64,
+    pub quality: TerrainQuality,
+}
+impl SurfaceSnapshot {
+    /// A resolved point's quality, as [`TerrainSampler::sample`] reports it.
+    fn quality(r: &Resolved<'_>) -> TerrainQuality {
+        if r.weight >= 1.0 {
+            TerrainQuality::Patched
+        } else {
+            match r.tile {
+                None => TerrainQuality::Stale,
+                Some(_) if r.weight > 0.0 => TerrainQuality::Patched,
+                Some(t) if t.key.z >= 12 => TerrainQuality::Dem,
+                Some(_) => TerrainQuality::Parent,
+            }
+        }
+    }
+    /// The heights and quality [`TerrainSampler::sample`] gives at a point, by the same resolve
+    /// and rules (the held fallback and its stale quality where nothing resolves), without the
+    /// surface normal (four more resolves) or the tile and patch names (two strings) it also
+    /// works out: for meshing scenery, which samples every footprint corner, lamp, tree and road
+    /// point and needs neither. Physics keeps `sample`.
+    pub fn sample_height(&self, lat: f64, lon: f64) -> SurfaceHeight {
+        let undulation = self.geoid.sample(lat, lon);
+        let r = self.resolve(lat, lon, CONTACT_ZOOM);
+        if r.height.is_nan() {
+            let height = self.fallback.as_ref().map_or(0.0, |h| h.height_msl);
+            return SurfaceHeight {
+                height_ellipsoid: height + undulation,
+                height_msl: height,
+                quality: TerrainQuality::Stale,
+            };
+        }
+        SurfaceHeight {
+            height_ellipsoid: r.height + undulation,
+            height_msl: r.height,
+            quality: Self::quality(&r),
         }
     }
 }

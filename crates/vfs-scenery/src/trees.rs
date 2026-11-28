@@ -12,10 +12,7 @@ use crate::mesh::{dependency_keys, ecef, geo};
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec2, DVec3};
 use std::collections::BTreeSet;
-use vfs_core::{
-    geodesy::WGS84_A,
-    types::{TerrainQuality, TerrainSampler},
-};
+use vfs_core::{geodesy::WGS84_A, types::TerrainQuality};
 use vfs_world::{
     SurfaceSnapshot,
     tiles::{TileKey, inverse_mercator_v},
@@ -417,7 +414,7 @@ pub fn place_trees(
                     }
                     let rounded = Point { x: p.x.round() as i32, y: p.y.round() as i32 };
                     dependency_keys(key, rounded, EXTENT as u32, targets);
-                    let sample = surface.sample(lat, lon);
+                    let sample = surface.sample_height(lat, lon);
                     if sample.quality == TerrainQuality::Stale {
                         stats.missing_surface += 1;
                         continue;

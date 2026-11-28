@@ -18,10 +18,7 @@ use crate::mesh::{dependency_keys, ecef, geo};
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec2, DVec3};
 use std::collections::BTreeSet;
-use vfs_core::{
-    geodesy::WGS84_A,
-    types::{TerrainQuality, TerrainSampler},
-};
+use vfs_core::{geodesy::WGS84_A, types::TerrainQuality};
 use vfs_world::{
     SurfaceSnapshot,
     tiles::TileKey,
@@ -330,7 +327,7 @@ pub fn place_roads(
                         }
                         dependency_keys(key, rounded(at), EXTENT as u32, targets);
                         let (lat, lon) = geo(key, at, EXTENT as u32);
-                        let sample = surface.sample(lat, lon);
+                        let sample = surface.sample_height(lat, lon);
                         let sampled = (sample.quality != TerrainQuality::Stale)
                             .then(|| (ecef(lat, lon, sample.height_ellipsoid) - centre, (lat, lon)));
                         shared = Some((at, sampled));
@@ -416,7 +413,7 @@ pub fn place_roads(
         let mut ground = |at: DVec2| {
             dependency_keys(key, rounded(at), EXTENT as u32, targets);
             let (lat, lon) = geo(key, at, EXTENT as u32);
-            let sample = surface.sample(lat, lon);
+            let sample = surface.sample_height(lat, lon);
             (sample.quality != TerrainQuality::Stale)
                 .then(|| ecef(lat, lon, sample.height_ellipsoid) - centre)
         };

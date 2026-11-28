@@ -11,10 +11,7 @@
 use crate::mesh::{dependency_keys, ecef, geo};
 use glam::{DVec2, DVec3};
 use std::collections::BTreeSet;
-use vfs_core::{
-    geodesy::WGS84_A,
-    types::{TerrainQuality, TerrainSampler},
-};
+use vfs_core::{geodesy::WGS84_A, types::TerrainQuality};
 use vfs_world::{
     SurfaceSnapshot,
     tiles::{TileKey, inverse_mercator_v},
@@ -223,7 +220,7 @@ pub fn place_lamps(
             let ends = bridge.then(|| {
                 let at = |p: DVec2| {
                     let ll = geo(key, p, EXTENT as u32);
-                    surface.sample(ll.0, ll.1)
+                    surface.sample_height(ll.0, ll.1)
                 };
                 let (first, last) = (at(points[0]), at(*points.last().unwrap()));
                 let length: f64 = points.windows(2).map(|w| w[0].distance(w[1])).sum();
@@ -275,7 +272,7 @@ pub fn place_lamps(
                         }
                     }
                     let (lat, lon) = geo(key, at, EXTENT as u32);
-                    let sample = surface.sample(lat, lon);
+                    let sample = surface.sample_height(lat, lon);
                     let mut ground = sample.height_ellipsoid;
                     let mut missing = sample.quality == TerrainQuality::Stale;
                     if let Some((start, end, total)) = &ends {

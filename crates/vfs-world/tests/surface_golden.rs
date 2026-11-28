@@ -114,6 +114,56 @@ fn compare(icao: &str) {
     assert_eq!(count, 24);
     println!("{icao}: all24 resident/parent/missing surface cases match frozen source");
 }
+/// The scenery's height-only sample gives exactly the heights and quality the full sample does,
+/// over the frozen cases (resident, parent and missing tiles, runway patches and the held
+/// fallback) and a grid across each airport's runways and beyond.
+#[test]
+fn height_only_samples_match_the_full_sample() {
+    let mut count = 0;
+    let mut seen = Vec::new();
+    for icao in ["KJAC", "KBOS"] {
+        let rows = rows(icao);
+        let airport = find_airport(icao).expect("airport");
+        for mode in ["resident", "parent", "missing"] {
+            let mut surface = surface(icao, mode);
+            let mut check = |surface: &SurfaceSnapshot, lat: f64, lon: f64| {
+                let (full, height) = (surface.sample(lat, lon), surface.sample_height(lat, lon));
+                assert_eq!(
+                    height.height_ellipsoid.to_bits(),
+                    full.height_ellipsoid.to_bits(),
+                    "{icao} {mode}"
+                );
+                assert_eq!(height.height_msl.to_bits(), full.height_msl.to_bits(), "{icao} {mode}");
+                assert_eq!(height.quality, full.quality, "{icao} {mode}");
+                if !seen.contains(&height.quality) {
+                    seen.push(height.quality);
+                }
+                count += 1;
+            };
+            for row in rows.iter().filter(|r| r["kind"] == "terrain" && r["mode"] == mode) {
+                let (lat, lon) = (number(&row["lat"]), number(&row["lon"]));
+                check(&surface, lat, lon);
+                if let Some(height_msl) = surface.resolved_msl(lat, lon, 14) {
+                    let tile_key = surface.sample(lat, lon).tile_key;
+                    surface.set_fallback(Some(HeldSurface { height_msl, tile_key })).expect("held input");
+                }
+            }
+            for runway in &airport.runways {
+                for i in -12..=12 {
+                    for j in -12..=12 {
+                        // Steps of about 130 m and 1.3 km (the runways' ends are in radians).
+                        for step in [2e-5, 2e-4] {
+                            let (i, j) = (f64::from(i) * step, f64::from(j) * step);
+                            check(&surface, runway.lat + i, runway.lon + j);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(count > 5000, "{count}");
+    assert_eq!(seen.len(), 4, "every quality met: {seen:?}");
+}
 #[test]
 fn kjac_surface_matches_frozen_source() {
     compare("KJAC");
