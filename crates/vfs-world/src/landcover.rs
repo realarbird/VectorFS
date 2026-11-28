@@ -43,6 +43,8 @@ const URL: &str = "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/202
 const HEADER_BYTES: usize = 64 * 1024;
 const MAX_HEADER_BYTES: usize = 1024 * 1024;
 const MAX_BLOCK_BYTES: u64 = 4 * 1024 * 1024;
+/// The most pixels across a square's map that is accepted.
+const MAX_SIDE: u32 = 1 << 18;
 
 /// One land-cover tile: [`CLASS_SIZE`] squared classes, rows from the north.
 #[derive(Debug, Clone)]
@@ -173,16 +175,16 @@ impl Cog {
         }
         let (width, height) = (one(256)? as u32, one(257)? as u32);
         let (block_width, block_height) = (one(322)? as u32, one(323)? as u32);
-        if width == 0
-            || height == 0
-            || block_width == 0
-            || block_height == 0
-            || block_width > 4096
-            || block_height > 4096
+        // WorldCover's squares are 36 000 pixels across; far larger is not a map but a bad header.
+        if !(1..=MAX_SIDE).contains(&width)
+            || !(1..=MAX_SIDE).contains(&height)
+            || !(1..=4096).contains(&block_width)
+            || !(1..=4096).contains(&block_height)
         {
             return Err(bad("land cover: image size"));
         }
-        let blocks = (width.div_ceil(block_width) * height.div_ceil(block_height)) as usize;
+        let blocks =
+            (u64::from(width.div_ceil(block_width)) * u64::from(height.div_ceil(block_height))) as usize;
         let as_u64 = |v: Vec<f64>| v.into_iter().map(|x| x as u64).collect::<Vec<_>>();
         let (offsets, lengths) = (as_u64(values(324)?), as_u64(values(325)?));
         if offsets.len() != blocks || lengths.len() != blocks {
@@ -218,10 +220,11 @@ impl Cog {
         if !(0.0..f64::from(self.width)).contains(&x) || !(0.0..f64::from(self.height)).contains(&y) {
             return None;
         }
-        let (x, y) = (x as u32, y as u32);
-        let across = self.width.div_ceil(self.block_width);
-        let block = (y / self.block_height * across + x / self.block_width) as usize;
-        let within = ((y % self.block_height) * self.block_width + x % self.block_width) as usize;
+        let (x, y) = (x as usize, y as usize);
+        let (block_width, block_height) = (self.block_width as usize, self.block_height as usize);
+        let across = (self.width as usize).div_ceil(block_width);
+        let block = y / block_height * across + x / block_width;
+        let within = (y % block_height) * block_width + x % block_width;
         Some((block, within))
     }
 

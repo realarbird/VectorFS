@@ -154,6 +154,18 @@ fn a_header_gives_the_layout_or_asks_for_more() {
     assert!(Cog::parse(&uncompressed).is_err());
 }
 
+/// A header claiming an image too big to be a map is refused, not multiplied out.
+#[test]
+fn an_impossibly_large_image_is_refused() {
+    let mut file = square_file(Square { south: 42, west: -111 }, pattern);
+    // Width is the first entry and the block width the seventh: four billion pixels in blocks of one.
+    file[8 + 2 + 8..8 + 2 + 12].copy_from_slice(&u32::MAX.to_le_bytes());
+    let entry = 8 + 2 + 6 * 12;
+    assert_eq!(&file[entry..entry + 2], &322_u16.to_le_bytes());
+    file[entry + 8..entry + 10].copy_from_slice(&1_u16.to_le_bytes());
+    assert!(Cog::parse(&file).is_err());
+}
+
 #[test]
 fn a_tile_takes_each_pixel_s_class_at_its_centre() {
     let square = Square { south: 42, west: -111 };
