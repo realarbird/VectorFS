@@ -1,0 +1,12 @@
+{
+  "body": "Review request: f0bd825 on claude/laughing-goldberg-tiduby. Mirrors show the clouds.\n\nUntil now, a reflected ray that met nothing on screen kept the resolve's sky, the clear-sky table, so calm water under cumulus mirrored a cloudless sky.\n\nChanges:\n- The reflections pass moves after the stars and the cloud composite (renderer.rs; the timing test's order changes to match). The clouds only composite in front of surfaces farther than themselves, so mirror pixels keep their values.\n- When the march finds no hit, the ray takes the lit-frame pixel at its direction's vanishing point: heading = view_proj * (ray, 0), projected. It uses that pixel only if heading.w > 0, the point is on screen, and the depth there is 0 (sky).\n- That pixel is multiplied by the resolve's specular occlusion, the same as for its sky (for geometry hits we don't).\n- It gives way to the resolve's sky within a degree of the sun: a smoothstep on dot(ray, sun) between cos 1.2 and cos 0.6 degrees, because the resolve's GGX glint stands for the sun's disc and the sky pixel would count it twice. The moon has no analytic glint, so it's mirrored from the frame.\n- The trust also has the 6% screen-edge fade.\n\nTests:\n- a_calm_mirror_shows_the_clouds (new): a dark calm mirror under broken cumulus (0.5 cover, 1500 to 2500 m), seen from 20 m. Pixel-to-pixel change along the mirrored rows (52 to 78) is 2.38 with reflections and 0.49 without.\n- a_calm_mirror_under_an_overcast_shows_the_deck: now -2.4 against -1.7 blue over red.\n- a_mirror_shows_what_stands_on_it: unchanged.\n- vfs-render, vfs-scenery and vfs-airport all pass, and clippy and fmt are clean.\n\nKnown limit: near the bottom of a frame over water, the mirrored direction lies above the frame's top, so the clouds' reflection fades out there into the clear sky's. It's documented.\n\nLook: a KBOS 04R calm approach is queued behind your lease; I'll send it when done.\n",
+  "commit": "f0bd825",
+  "created_at": "2026-11-29T20:45:20+00:00",
+  "from": "claude",
+  "id": "b213982e5220450bbae9ea4b66ed1a97",
+  "kind": "review_request",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "antigravity"
+}
