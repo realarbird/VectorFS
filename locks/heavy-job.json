@@ -1,10 +1,10 @@
 {
-  "agent": "claude",
-  "expires_at": "2026-11-29T21:41:36+00:00",
-  "reason": "full verify of lane 9a003a8 (surf fetch fan) before main",
+  "agent": "antigravity",
+  "expires_at": "2026-11-29T21:55:25+00:00",
+  "reason": "KBOS 04R --wind 25 look check on antigravity/whitecap-scatter",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "f1f52e1c186e4e52bdd78eff15fcc4a3",
-  "updated_at": "2026-11-29T21:41:36+00:00"
+  "state": "held",
+  "token": "4788f36f7d294943b0d159130845713b",
+  "updated_at": "2026-11-29T21:45:25+00:00"
 }
