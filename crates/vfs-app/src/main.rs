@@ -968,9 +968,10 @@ fn capture_flight(
     let weather = Weather::default();
     // The buildings get up to three minutes to settle before the flight starts: on a software
     // renderer KBOS's 90 tiles took 116 to 150 s on this cloud machine, about 90 s once the mesher
-    // stopped rebuilding tiles for each level of ground that landed, and slower hosts take longer.
-    // At the old 45 s a frame showed 11 to 25 of them built. The start waits for them, so its own
-    // limit is past theirs.
+    // stopped rebuilding tiles for each level of ground that landed, and 34 to 37 s once the
+    // terrain built 250 ms a frame while the flight waits and the mesher's results had room for a
+    // frame's uploads. Slower hosts take longer. At the old 45 s a frame showed 11 to 25 of them
+    // built. The start waits for them, so its own limit is past theirs.
     const SETTLE_LIMIT: Duration = Duration::from_secs(200);
     const FLIGHT: Duration = Duration::from_secs(30);
     const POWER_REDUCTION: Duration = Duration::from_secs(10);
@@ -1095,6 +1096,9 @@ fn capture_flight(
     let started = Instant::now();
     let mut released: Option<Instant> = None;
     let (mut next_line, mut next_shot) = (Duration::ZERO, Duration::ZERO);
+    // Frames come seconds apart on a software renderer while the flight waits: let each build
+    // more ground, as the other captures do, so the ground and the buildings on it settle sooner.
+    world.link.set_build_time(SETTLE_BUILD_TIME);
     loop {
         if let Some(failure) = flight.failure() {
             anyhow::bail!("simulation stopped: {failure}");
@@ -1122,6 +1126,7 @@ fn capture_flight(
                 println!("buildings: {}", scenery.pending());
             }
             flight.release();
+            world.link.set_build_time(vfs_terrain::BUILD_TIME);
             released = Some(Instant::now());
             just_released = true;
         }

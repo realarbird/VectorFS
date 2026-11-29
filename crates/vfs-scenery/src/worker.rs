@@ -103,7 +103,11 @@ impl SceneryLink {
             }),
             ready: Condvar::new(),
         });
-        let (send, results) = mpsc::sync_channel(2);
+        // As many finished meshes as the pass may upload in a frame wait for it, so the mesher
+        // builds on while a slow frame renders. With room for two, a software renderer's frames,
+        // a second or so apart, held the mesher to two builds a frame, about 1.4 a second, where
+        // it builds a KBOS tile in 30 ms idle.
+        let (send, results) = mpsc::sync_channel(crate::pass::MAX_TILE_UPLOADS);
         let work = Arc::clone(&shared);
         let thread =
             thread::Builder::new().name("building-mesher".into()).spawn(move || run(work, world, send))?;

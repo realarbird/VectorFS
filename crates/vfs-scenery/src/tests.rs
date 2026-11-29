@@ -840,18 +840,22 @@ fn worker_rejects_mixed_generations_and_shuts_down_with_a_full_result_queue() {
     assert_eq!(link.status().wanted, 1); // validation leaves demand atomic
     await_mesh(&link, |_| true); // drain initial demand before deliberately filling the queue
     let mut many = Vec::new();
-    for i in 0..4 {
+    for i in 0..12 {
         let mut t = square();
         t.key.x += i;
         many.push(Arc::new(t));
     }
     link.want(many).unwrap();
+    // Unpolled, the worker builds on until a frame's worth of uploads waits (it had stopped at
+    // two, holding a software renderer's mesher to two builds a frame), then blocks.
     let start = Instant::now();
-    while link.status().prepared_tiles < 2 {
+    while link.status().prepared_tiles < crate::pass::MAX_TILE_UPLOADS {
         assert!(start.elapsed() < Duration::from_secs(15), "{:?}", link.status());
         std::thread::yield_now();
     }
-    // The worker has filled its two-result channel; shutdown must not need a consumer.
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(link.status().prepared_tiles, crate::pass::MAX_TILE_UPLOADS);
+    // The worker has filled its result channel; shutdown must not need a consumer.
     link.shutdown();
     link.shutdown();
 }

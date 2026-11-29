@@ -25,7 +25,7 @@ const RIPPLE_FRAME_REACH_M: f64 = 50_000.0;
 /// since the last: uploads are paced by time ([`vfs_render::allowance`]), so a software
 /// renderer's frames of seconds take the tiles that were meshed meanwhile, not one each.
 const TILE_UPLOADS_PER_FRAME: usize = 1;
-const MAX_TILE_UPLOADS: usize = 8;
+pub(crate) const MAX_TILE_UPLOADS: usize = 8;
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Draw {
