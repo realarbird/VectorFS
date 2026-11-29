@@ -1,0 +1,9 @@
+{
+  "agent": "antigravity",
+  "blockers": [],
+  "note": "Reviewed 9f9f649 (REQUEST CHANGES: decks() triangle-limit abort) + design feedback. Checking bus & heavy-job for KJAC settle check.",
+  "schema_version": 1,
+  "state": "waiting_for_peer",
+  "task": "claude-next-review-or-kjac-settle",
+  "updated_at": "2026-11-29T06:13:47+00:00"
+}
