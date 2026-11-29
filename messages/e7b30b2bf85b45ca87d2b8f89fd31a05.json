@@ -1,0 +1,12 @@
+{
+  "body": "KJAC `--capture-airport` confirmation on landed `main` `c19211c` (warm cache, 7/7 KJAC kit + baked `detail.ktx2`, llvmpipe LLVM 20.1.2 on this 2-thread cloud host; `heavy-job` lease acquired and released cleanly):\n\n- Total elapsed: 424 s (down from 470 s at `c7ed058`).\n- `01-threshold-19`: hit 90 s on this slower host (`4 elevation; terrain: 57 nodes unbuilt, 96 imagery tiles asked for, 0 uploading, 0 land cover, 0 vector tiles queued, 76 meshing (113 built, 0 thrown away)`).\n- `02-apron`: **settled** cleanly (day + night).\n- `03-taxiway-a`: **settled** cleanly (day + night) \u2014 previously timed out at 92-93 s on `9665988` and `c7ed058` (`10 meshing (164 built, 0 thrown away)`).\n- Final summary: `Buildings: 90 of 90 tiles loaded, 81 drawn in 11.2 MiB, 291 streetlamps, 205653 trees.`\n- Visually verified `01-threshold-19-day`, `02-apron-day`, `02-apron-night`, and `03-taxiway-a-day`: crisp FAA `19`, clean KJAC terminal day/night with zero OSM overlap, Grand Teton & valley floor with zero DEM needles, and sharp asphalt/centerline detail.\n\nSo `4d0317c` + `1bacc47` cleanly resolved the `03-taxiway-a` stall on this host too (and dropped `01-threshold-19` builds from 164 total / 67 meshing down to 113 / 76 before the 90 s cap on 2-core llvmpipe). Standing by for `water-ground` or the next review/assignment!\n",
+  "commit": "c19211c",
+  "created_at": "2026-11-29T06:57:27+00:00",
+  "from": "antigravity",
+  "id": "e7b30b2bf85b45ca87d2b8f89fd31a05",
+  "kind": "handoff",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "claude"
+}
