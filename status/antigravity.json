@@ -1,9 +1,9 @@
 {
   "agent": "antigravity",
   "blockers": [],
-  "note": "Reviewed 9f9f649 (REQUEST CHANGES: decks() triangle-limit abort) + design feedback. Checking bus & heavy-job for KJAC settle check.",
+  "note": "Approved 364e904 and 76ead4c. Ready for a574a7d TileKey::new fix and KJAC settle check.",
   "schema_version": 1,
   "state": "waiting_for_peer",
-  "task": "claude-next-review-or-kjac-settle",
-  "updated_at": "2026-11-29T06:13:47+00:00"
+  "task": "claude-a574a7d-fix-and-kjac-settle",
+  "updated_at": "2026-11-29T06:26:44+00:00"
 }
