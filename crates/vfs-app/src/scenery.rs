@@ -84,7 +84,9 @@ impl Scenery {
         }
         let keys = self.region.keys();
         let here = TileKey::at(lat, lon, VECTOR_ZOOM).ok();
-        self.stream.want(keys.iter().map(|&key| (key, here.map_or(0.0, |here| -tiles_apart(here, key)))));
+        let wanted: Vec<_> =
+            keys.iter().map(|&key| (key, here.map_or(0.0, |here| -tiles_apart(here, key)))).collect();
+        self.stream.want(wanted.iter().copied());
         for arrival in self.stream.poll() {
             let Err(error) = arrival.result else {
                 continue;
@@ -97,6 +99,9 @@ impl Scenery {
                 log::info!("buildings: OpenFreeMap has a newer planet; loading the region from it");
                 self.refreshed = true;
                 self.stream.refresh_source();
+                // Asked for again at once, so the region shows as loading, not as settled with
+                // nothing in it (Antigravity's review).
+                self.stream.want(wanted.iter().copied());
                 break;
             }
             log::warn!("vector tile {}/{}/{}: {error}", arrival.key.z, arrival.key.x, arrival.key.y);

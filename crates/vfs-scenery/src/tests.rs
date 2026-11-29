@@ -3738,3 +3738,23 @@ fn a_built_tile_is_built_again_once_the_ground_settles() {
     assert_eq!(await_mesh(&link, |_| true).parts[0].base_msl, 300.0);
     link.shutdown();
 }
+
+/// Where rings may touch, a hole could leave its exterior through one vertex they share and come
+/// back through another, unseen by the segment test: every vertex of the hole's own is placed, so
+/// such a polygon is refused rather than drawn past its shore (Antigravity's review). And the test
+/// for touching takes coordinates anywhere in their range.
+#[test]
+fn a_far_hole_crossing_out_through_shared_vertices_is_refused() {
+    let s = surface(-20.0);
+    let mut t = all_water(far_key(), "ocean");
+    let square = ring(&[(0, 0), (4000, 0), (4000, 4000), (0, 4000)]);
+    // Out through the exterior's corner (0, 0), under its south side, back in at (4000, 0).
+    let crossing = ring(&[(0, 0), (2000, 2000), (4000, 0), (2000, -500)]);
+    t.water[0].geometry = Geometry::Polygons(vec![Polygon { exterior: square, holes: vec![crossing] }]);
+    let m = build_far_sea(&t, &s, &Default::default()).unwrap();
+    assert_eq!((m.stats.invalid, m.stats.water), (1, 0));
+    assert!(m.vertices.is_empty());
+    let (lo, hi) = (Point { x: i32::MIN, y: i32::MIN }, Point { x: i32::MAX, y: i32::MAX });
+    assert!(crate::mesh::touch_at_end(lo, hi, lo, Point { x: i32::MAX, y: i32::MIN }));
+    assert!(!crate::mesh::touch_at_end(lo, hi, lo, hi));
+}

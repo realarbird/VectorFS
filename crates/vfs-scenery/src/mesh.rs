@@ -652,7 +652,7 @@ fn intersects(a: Point, b: Point, c: Point, d: Point) -> bool {
 }
 /// Whether segments `a`-`b` and `c`-`d`, of different rings, meet only at an end they share: a hole
 /// touching the exterior or another hole at one vertex, as a simplified coast's islands do.
-fn touch_at_end(a: Point, b: Point, c: Point, d: Point) -> bool {
+pub(crate) fn touch_at_end(a: Point, b: Point, c: Point, d: Point) -> bool {
     let (p, u, v) = if a == c {
         (a, b, d)
     } else if a == d {
@@ -664,8 +664,9 @@ fn touch_at_end(a: Point, b: Point, c: Point, d: Point) -> bool {
     } else {
         return false;
     };
-    let (ux, uy) = (i64::from(u.x) - i64::from(p.x), i64::from(u.y) - i64::from(p.y));
-    let (vx, vy) = (i64::from(v.x) - i64::from(p.x), i64::from(v.y) - i64::from(p.y));
+    // In i128, as `cross` is: the differences reach 2^32, their products 2^64.
+    let (ux, uy) = (i128::from(u.x) - i128::from(p.x), i128::from(u.y) - i128::from(p.y));
+    let (vx, vy) = (i128::from(v.x) - i128::from(p.x), i128::from(v.y) - i128::from(p.y));
     // Not along one line, or along it but away from each other: they share the end alone.
     ux * vy - uy * vx != 0 || ux * vx + uy * vy < 0
 }
@@ -738,28 +739,42 @@ fn topology(p: &Polygon, budget: &mut Budget) -> Result<Topology> {
             }
         }
     }
-    for h in 1..rings.len() {
-        budget.test(rings[0].len())?;
-        // A vertex of the hole's own, not one it shares where it touches another ring, whose
-        // place inside or out would be on the line.
-        let p = if budget.touching {
-            budget.test(rings.iter().map(Vec::len).sum())?;
-            rings[h]
-                .iter()
-                .copied()
-                .find(|p| !rings.iter().enumerate().any(|(other, r)| other != h && r.contains(p)))
-                .ok_or(SceneryError::Invalid("hole without a vertex of its own"))?
-        } else {
-            rings[h][0]
-        };
-        if !contains(&rings[0], DVec2::new(p.x.into(), p.y.into())) {
-            return Err(SceneryError::Invalid("hole outside exterior"));
+    // Which rings each vertex is on, where rings may touch: a vertex two share lies on both, so
+    // its place inside or out is on the line and says nothing.
+    let mut on_rings: BTreeMap<(i32, i32), usize> = BTreeMap::new();
+    if budget.touching {
+        let n: usize = rings.iter().map(Vec::len).sum();
+        budget.test(n)?;
+        for ring in &rings {
+            for p in ring.iter().map(|p| (p.x, p.y)).collect::<BTreeSet<_>>() {
+                *on_rings.entry(p).or_default() += 1;
+            }
         }
-        for (other, ring) in rings.iter().enumerate().skip(1) {
-            if other != h {
-                budget.test(ring.len())?;
-                if contains(ring, DVec2::new(p.x.into(), p.y.into())) {
-                    return Err(SceneryError::Invalid("nested holes"));
+    }
+    for h in 1..rings.len() {
+        // Rings that don't touch can't cross either, so one vertex places the whole hole. Rings
+        // that touch could cross through a vertex they share, which the segment test can't see,
+        // so every vertex of the hole's own is placed.
+        let own: Vec<Point> = if budget.touching {
+            rings[h].iter().copied().filter(|p| on_rings.get(&(p.x, p.y)) == Some(&1)).collect()
+        } else {
+            vec![rings[h][0]]
+        };
+        if own.is_empty() {
+            return Err(SceneryError::Invalid("hole without a vertex of its own"));
+        }
+        for p in own {
+            let p = DVec2::new(p.x.into(), p.y.into());
+            budget.test(rings[0].len())?;
+            if !contains(&rings[0], p) {
+                return Err(SceneryError::Invalid("hole outside exterior"));
+            }
+            for (other, ring) in rings.iter().enumerate().skip(1) {
+                if other != h {
+                    budget.test(ring.len())?;
+                    if contains(ring, p) {
+                        return Err(SceneryError::Invalid("nested holes"));
+                    }
                 }
             }
         }
