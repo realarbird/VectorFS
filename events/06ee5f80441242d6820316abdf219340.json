@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-29T21:19:47+00:00",
+  "reason": "Full verify of lane e83714a (cloud reflections) for landing",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "e92e5e458f124c8b96736ad660781fff",
+  "updated_at": "2026-11-29T21:19:47+00:00"
+}
