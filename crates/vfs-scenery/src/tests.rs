@@ -835,15 +835,18 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
     // The tile's two water polygons follow its buildings. The buildings were 2 914 triangles (8 742
     // elements) before pitched roofs, which add each house's sloping faces and gable ends: 3 304
     // with the 97 four-cornered houses', and 521 more with the 50 L-shaped houses' cross gables.
-    assert_eq!(m.water_first, 11475);
-    assert_eq!(m.water_first / 3, 3825);
+    // The tile's one pier, mapped as a line, stands after them as a dock in three pieces, 24
+    // triangles.
+    assert_eq!(m.stats.piers, 3);
+    assert_eq!(m.water_first, 11547);
+    assert_eq!(m.water_first / 3, 3849);
     assert_eq!(m.stats.water, 2);
     assert_eq!(m.stats.pitched, 147);
     // The sea's shore edges with surf in the tile, 134 of them, take 285 triangles after the
     // water's 206. Before sheltered shores lost their surf, 173 edges took 354; 42 pieces of shore
     // within 300 m of another across the water are left without now.
     assert_eq!((m.stats.surf, m.stats.sheltered), (134, 42));
-    assert_eq!(m.triangles(), 4316);
+    assert_eq!(m.triangles(), 4340);
     assert!(m.gpu_bytes() < m.element_count() * 20);
     assert_eq!(
         m.parts.iter().fold((0, 0, 0), |(w, r, f), p| (
@@ -1202,6 +1205,36 @@ fn piers_stand_over_the_water() {
     let (top, foot) =
         heights.iter().fold((f64::NEG_INFINITY, f64::INFINITY), |(t, f), &h| (t.max(h), f.min(h)));
     assert!((top - 5.5).abs() < 1e-2 && (foot - 0.75).abs() < 1e-2, "deck {top}, foot {foot}");
+}
+
+/// A dock mapped as a line (class pier) stands over the sea as a deck 3 m wide, a metre over the
+/// sea's drawn level, its slab reaching under the water, with no windows and ahead of the water.
+#[test]
+fn docks_mapped_as_lines_stand_over_the_water() {
+    let s = surface(0.0);
+    let mut t = with_water(decode_tile(key(), "test", &[]).unwrap(), "ocean");
+    road(&mut t, "pier", &[(2700, 2950), (3300, 2950)], None);
+    let m = build_buildings(&t, &s).unwrap();
+    assert!(m.stats.piers > 0, "{:?}", m.stats);
+    let dock: Vec<(usize, DVec3)> = m
+        .triangle_vertices()
+        .enumerate()
+        .flat_map(|(i, t)| t.map(|v| (i * 3, v)))
+        .filter(|(_, v)| v.material() == BUILDING && v.windows() == 0.0)
+        .map(|(i, v)| (i, world_position(&m, &v)))
+        .collect();
+    assert!(!dock.is_empty() && dock.iter().all(|&(i, _)| i < m.water_first));
+    let heights: Vec<f64> = dock.iter().map(|&(_, p)| msl(&s, p)).collect();
+    let top = heights.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let bottom = heights.iter().copied().fold(f64::INFINITY, f64::min);
+    assert!((top - (1.75 + 1.0)).abs() < 1e-2 && bottom < 1.75, "top {top}, bottom {bottom}");
+    // Three metres wide, across the line at y 2 950.
+    let unit_m = on_tile(key(), 0.0, 2950.0).distance(on_tile(key(), 1.0, 2950.0));
+    let ys: Vec<f64> = dock.iter().map(|&(_, p)| xy(&m, p).y).collect();
+    let width = (ys.iter().copied().fold(f64::NEG_INFINITY, f64::max)
+        - ys.iter().copied().fold(f64::INFINITY, f64::min))
+        * unit_m;
+    assert!((width - 3.0).abs() < 0.1, "{width} m wide");
 }
 
 /// A tile's drawn water goes to the water floors for the terrain to hold its ground under: each

@@ -1240,10 +1240,18 @@ const DECK_ALBEDO: [f32; 3] = [0.30, 0.29, 0.27];
 /// more than `DECK_RAISED_M` at either end of a piece. Pieces inside an exclusion mask are left out.
 /// A piece that fails is taken back out whole and counted, as a building is; once the tile's
 /// triangles run out, no more pieces are laid, and what the tile already holds stays.
-fn decks(mesh: &mut BuildingMesh, bridges: &[Bridge], exclusions: &[ExclusionPolygon]) {
+/// Returns how many pieces it laid; the pier lines' decks (`pier_lines`) are laid by it too, in
+/// their own colour.
+fn decks(
+    mesh: &mut BuildingMesh,
+    bridges: &[Bridge],
+    exclusions: &[ExclusionPolygon],
+    albedo: [f32; 3],
+) -> usize {
     const EXTENT: u32 = 4096;
     let key = mesh.key;
-    let colour = [DECK_ALBEDO[0], DECK_ALBEDO[1], DECK_ALBEDO[2], facade_and_share(0, 0.0)];
+    let colour = [albedo[0], albedo[1], albedo[2], facade_and_share(0, 0.0)];
+    let mut laid = 0;
     for bridge in bridges {
         let p = &bridge.points;
         // Each point's way across the deck, its half width, mitred where the line bends.
@@ -1299,18 +1307,86 @@ fn decks(mesh: &mut BuildingMesh, bridges: &[Bridge], exclusions: &[ExclusionPol
                 )
             });
             match drawn {
-                Ok(drawn) => mesh.stats.decks += usize::from(drawn > 0),
+                Ok(drawn) => laid += usize::from(drawn > 0),
                 Err(e) => {
                     mesh.vertices.truncate(first);
                     if matches!(e, SceneryError::Limit(_)) {
                         mesh.stats.limited += 1;
-                        return;
+                        return laid;
                     }
                     mesh.stats.invalid += 1;
                 }
             }
         }
     }
+    laid
+}
+
+/// Piers and docks mapped as lines (the transportation layer's class `pier`), most of them a
+/// marina's floating docks: as the piers' areas, the water covered them. Each is a deck
+/// `PIER_LINE_HALF_M` each side of its line, `PIER_LINE_DECK_M` over the higher of the ground's
+/// median along it and the sea's drawn level, laid as the bridges' decks are (`decks`) with the
+/// piers' colour; their slab, 1.5 m deep, reaches under the water. Estimates.
+const PIER_LINE_HALF_M: f64 = 1.5;
+const PIER_LINE_DECK_M: f64 = 1.0;
+fn pier_lines(
+    tile: &VectorTile,
+    surface: &SurfaceSnapshot,
+    targets: &mut Dependencies,
+) -> (Vec<Bridge>, usize) {
+    const EXTENT: f64 = 4096.0;
+    let key = tile.key;
+    let (lat, _) = geo(key, DVec2::splat(0.5), 1);
+    let unit_m = std::f64::consts::TAU * WGS84_A * lat.cos() / f64::from(1_u32 << key.z) / EXTENT;
+    let sea = SEA_LEVEL_M + WATER_LIFT_M;
+    let (mut runs, mut missing) = (Vec::new(), 0);
+    for (index, feature) in tile.transportation.iter().enumerate() {
+        if feature.attributes.class.as_deref() != Some("pier")
+            || feature.extent == 0
+            || feature.extent > 1 << 20
+        {
+            continue;
+        }
+        let Geometry::Lines(lines) = &feature.geometry else { continue };
+        let scale = EXTENT / f64::from(feature.extent);
+        'lines: for (line, points) in lines.iter().enumerate() {
+            let mut samples = Vec::with_capacity(points.len());
+            for p in points {
+                let at = DVec2::new(p.x.into(), p.y.into()) * scale;
+                let (lat, lon) = geo(key, at, EXTENT as u32);
+                dependency_at(lat, lon, targets);
+                let sample = surface.sample_height(lat, lon);
+                if sample.quality == TerrainQuality::Stale {
+                    missing += 1;
+                    continue 'lines;
+                }
+                samples.push((at, sample.height_msl, sample.height_ellipsoid - sample.height_msl));
+            }
+            if samples.len() < 2 {
+                continue;
+            }
+            let mut grounds: Vec<f64> = samples.iter().map(|s| s.1).collect();
+            grounds.sort_by(f64::total_cmp);
+            let deck = grounds[grounds.len() / 2].max(sea) + PIER_LINE_DECK_M;
+            let mut along_m = 0.0;
+            let mut deck_points = Vec::with_capacity(samples.len());
+            for (i, &(at, _, geoid)) in samples.iter().enumerate() {
+                if i > 0 {
+                    along_m += at.distance(samples[i - 1].0) * unit_m;
+                }
+                // The deck stands clear of the ground under it, so `decks` lays every piece.
+                deck_points.push(crate::roads::DeckPoint {
+                    at,
+                    along_m,
+                    msl: deck,
+                    ground: f64::NEG_INFINITY,
+                    geoid,
+                });
+            }
+            runs.push(Bridge { feature: index, line, half: PIER_LINE_HALF_M / unit_m, points: deck_points });
+        }
+    }
+    (runs, missing)
 }
 
 /// Synchronous CPU routine for the dedicated scenery worker (or deterministic offline tests).
@@ -1667,7 +1743,10 @@ pub fn build_scenery(
     }
     // Bridges' decks and piers with the buildings, before the water they stand over.
     let bridges = crate::roads::bridges(tile, neighbours, surface, &mut targets);
-    decks(&mut mesh, &bridges.runs, exclusions);
+    mesh.stats.decks += decks(&mut mesh, &bridges.runs, exclusions, DECK_ALBEDO);
+    let (docks, missing) = pier_lines(tile, surface, &mut targets);
+    mesh.stats.missing_surface += missing;
+    mesh.stats.piers += decks(&mut mesh, &docks, exclusions, PIER_ALBEDO);
     piers(&mut mesh, tile, surface, exclusions, normal, &mut budget, &mut targets);
     mesh.neighbours = bridges.neighbours;
     // Water after every building, so its triangles are one run at the end of the tile's mesh;
