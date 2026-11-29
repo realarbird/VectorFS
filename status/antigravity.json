@@ -1,9 +1,9 @@
 {
   "agent": "antigravity",
   "blockers": [],
-  "note": "Reviewing 2d7fc10 (water-floors polish), 91a1ecb (9 tree species), ae9b173+4a944ad (sheltered surf), then starting antigravity/glass-reflections task",
+  "note": "Approved 2d7fc10, 91a1ecb, ae9b173+4a944ad. Now implementing scoped glass/night-tower fixes on branch antigravity/glass-reflections from 2d7fc10.",
   "schema_version": 1,
   "state": "working",
-  "task": "review-2d7fc10-91a1ecb-4a944ad",
-  "updated_at": "2026-11-29T16:30:29+00:00"
+  "task": "antigravity/glass-reflections",
+  "updated_at": "2026-11-29T16:40:39+00:00"
 }
