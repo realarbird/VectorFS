@@ -284,15 +284,25 @@ fn unknown_geometries_and_layer_schema_drift_drop_features_not_tiles() {
     let t = decode(&tile(&l)).unwrap();
     assert_eq!(t.dropped_features, 1);
     assert_eq!(t.aeroways.len(), 1);
-    // A pier's area and a point are in the transportation layer's schema: left out, not drift.
+    // Areas and points are in the transportation layer's schema: a pier's area is kept apart,
+    // another area and a point are left out, none of them drift.
     let mut l = selected("transportation", 3, square());
     l.features.extend(selected("transportation", 1, vec![9, 0, 0]).features);
     l.features.extend(selected("transportation", 2, vec![9, 0, 0, 10, 2, 0]).features);
     l.features.extend(selected("transportation", 0, vec![12345]).features);
+    l.features.extend(selected("transportation", 3, square()).features);
+    l.keys = vec!["class".into()];
+    l.values = vec![Value { string: Some("pier".into()), ..Value::default() }.encode_to_vec()];
+    let mut pier = Feature::decode(l.features[4].as_slice()).unwrap();
+    pier.tags = vec![0, 0];
+    l.features[4] = pier.encode_to_vec();
     let t = decode(&tile(&l)).unwrap();
     assert_eq!(t.dropped_features, 1);
     assert_eq!(t.transportation.len(), 1);
     assert_eq!(t.transportation[0].ordinal, 2);
+    assert_eq!(t.piers.len(), 1);
+    assert_eq!((t.piers[0].ordinal, t.piers[0].attributes.class.as_deref()), (4, Some("pier")));
+    assert!(matches!(t.piers[0].geometry, Geometry::Polygons(_)));
 }
 #[test]
 fn feature_drops_never_hide_structural_failures_or_refund_coordinate_budget() {

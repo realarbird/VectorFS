@@ -226,8 +226,11 @@ pub struct VectorTile {
     pub landuse: Vec<VectorFeature<Landuse>>,
     pub landcover: Vec<VectorFeature<Landcover>>,
     pub aeroways: Vec<VectorFeature<Aeroway>>,
-    /// Lines only: the layer's pier and bridge areas aren't kept.
+    /// Lines only: the layer's areas are in `piers`, or not kept.
     pub transportation: Vec<VectorFeature<Transportation>>,
+    /// The transportation layer's areas of class `pier`: piers and wharves built out over the
+    /// water, which the water's polygons don't leave out.
+    pub piers: Vec<VectorFeature<Transportation>>,
     /// Features skipped for unknown types, zero-area rings, or a layer geometry mismatch.
     pub dropped_features: usize,
     /// Owned payload including vector capacities and strings; excludes allocator metadata,

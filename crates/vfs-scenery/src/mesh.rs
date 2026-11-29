@@ -439,6 +439,8 @@ pub struct MeshStats {
     pub pitched: usize,
     /// Pieces of bridges' decks laid (roads.rs's `bridges`).
     pub decks: usize,
+    /// Piers and wharves laid over the water (`piers`).
+    pub piers: usize,
 }
 #[derive(Debug)]
 pub struct BuildingMesh {
@@ -1073,6 +1075,102 @@ fn surf(
     }
     Ok(())
 }
+/// Piers and wharves (the vector tiles' pier areas, vfs-world's `VectorTile::piers`): built out
+/// over the water, whose polygons don't leave them out, so the scenery's water covered them as it
+/// did the bridges. Each is a flat deck `PIER_DECK_M` over the higher of the ground's median
+/// round its outline and the sea's drawn level (the elevation under a pier is mostly the water's,
+/// flattened), its sides down to `PIER_FOOT_M` under that ground, into the water: weathered
+/// timber and concrete, with no windows. Estimates.
+const PIER_DECK_M: f64 = 1.5;
+const PIER_FOOT_M: f64 = 1.0;
+const PIER_ALBEDO: [f32; 3] = [0.22, 0.20, 0.18];
+fn piers(
+    mesh: &mut BuildingMesh,
+    tile: &VectorTile,
+    surface: &SurfaceSnapshot,
+    exclusions: &[ExclusionPolygon],
+    normal: DVec3,
+    budget: &mut Budget,
+    targets: &mut Dependencies,
+) {
+    let colour = [PIER_ALBEDO[0], PIER_ALBEDO[1], PIER_ALBEDO[2], facade_and_share(0, 0.0)];
+    for feature in &tile.piers {
+        if feature.extent == 0 || feature.extent > 1 << 20 {
+            mesh.stats.invalid += 1;
+            continue;
+        }
+        let Geometry::Polygons(polygons) = &feature.geometry else { continue };
+        for polygon in polygons {
+            let first = mesh.vertices.len();
+            let result = (|| -> Result<()> {
+                let Topology { rings, points, triangles } = topology(polygon, budget)?;
+                let bound = i64::from(feature.extent) * 16;
+                if points.iter().any(|p| i64::from(p.x).abs() > bound || i64::from(p.y).abs() > bound) {
+                    return Err(SceneryError::Limit("pier coordinates"));
+                }
+                let mut samples = BTreeMap::new();
+                let mut grounds = Vec::with_capacity(points.len());
+                let mut missing = false;
+                for &p in &points {
+                    dependency_keys(tile.key, p, feature.extent, targets);
+                    let ll = geo(tile.key, DVec2::new(p.x.into(), p.y.into()), feature.extent);
+                    let sample = surface.sample_height(ll.0, ll.1);
+                    missing |= sample.quality == TerrainQuality::Stale;
+                    samples.insert((p.x, p.y), (ll, sample.height_ellipsoid - sample.height_msl));
+                    grounds.push(sample.height_msl);
+                }
+                if missing {
+                    mesh.stats.missing_surface += 1;
+                    return Ok(());
+                }
+                if samples.values().any(|(ll, _)| exclusions.iter().any(|mask| mask.contains(ll.0, ll.1))) {
+                    return Ok(());
+                }
+                grounds.sort_by(f64::total_cmp);
+                let middle = grounds[grounds.len() / 2];
+                let sea = SEA_LEVEL_M + WATER_LIFT_M;
+                let (deck, foot) = (middle.max(sea) + PIER_DECK_M, middle - PIER_FOOT_M);
+                let vertex = |p: Point, h: f64| {
+                    let (ll, geoid) = samples[&(p.x, p.y)];
+                    ClipVertex {
+                        xy: DVec2::new(p.x.into(), p.y.into()),
+                        world: ecef(ll.0, ll.1, h + geoid),
+                        shade: None,
+                    }
+                };
+                for t in triangles.as_chunks::<3>().0 {
+                    let p = t.map(|i| points[i]);
+                    emit(mesh, p.map(|p| vertex(p, deck)), normal, colour, feature.extent, BUILDING)?;
+                }
+                for ring in &rings {
+                    for (a, b) in ring.iter().zip(ring.iter().cycle().skip(1)).take(ring.len()) {
+                        let (ba, bb, ta, tb) =
+                            (vertex(*a, foot), vertex(*b, foot), vertex(*a, deck), vertex(*b, deck));
+                        let side = normal.cross(bb.world - ba.world).normalize_or_zero();
+                        emit(mesh, [ba, ta, bb], side, colour, feature.extent, BUILDING)?;
+                        emit(mesh, [bb, ta, tb], side, colour, feature.extent, BUILDING)?;
+                    }
+                }
+                Ok(())
+            })();
+            match result {
+                Ok(()) => mesh.stats.piers += usize::from(mesh.vertices.len() > first),
+                Err(e) => {
+                    mesh.vertices.truncate(first);
+                    if matches!(e, SceneryError::Limit(_)) {
+                        mesh.stats.limited += 1;
+                        if matches!(e, SceneryError::Limit("tile triangles")) {
+                            return;
+                        }
+                    } else {
+                        mesh.stats.invalid += 1;
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// A bridge deck's concrete, linear, and its window share: none, so no panes (scenery.wgsl).
 const DECK_ALBEDO: [f32; 3] = [0.30, 0.29, 0.27];
 /// Bridges' decks (roads.rs's `bridges`): along each run, a slab under its top, its half width
@@ -1505,9 +1603,10 @@ pub fn build_scenery(
             mesh.stats.buildings += 1;
         }
     }
-    // Bridges' decks with the buildings, before the water they stand over.
+    // Bridges' decks and piers with the buildings, before the water they stand over.
     let bridges = crate::roads::bridges(tile, neighbours, surface, &mut targets);
     decks(&mut mesh, &bridges.runs, exclusions);
+    piers(&mut mesh, tile, surface, exclusions, normal, &mut budget, &mut targets);
     mesh.neighbours = bridges.neighbours;
     // Water after every building, so its triangles are one run at the end of the tile's mesh;
     // compacting keeps their order.

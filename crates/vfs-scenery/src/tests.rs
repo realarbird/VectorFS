@@ -1097,6 +1097,42 @@ fn with_water(mut tile: VectorTile, class: &str) -> VectorTile {
     tile
 }
 
+/// A pier stands over the water it is built out into: a flat deck 1.5 m over the sea's drawn level
+/// (or, inland, over the ground round it), its sides down a metre under the ground there, into the
+/// water (not, inland, to the sea's level), with the buildings ahead of the water and no windows.
+#[test]
+fn piers_stand_over_the_water() {
+    for (class, ground, deck) in [("ocean", 0.0, 1.5 + 0.25 + 1.5), ("lake", 100.0, 101.5)] {
+        let s = surface(ground as f32);
+        let mut t = with_water(decode_tile(key(), "test", &[]).unwrap(), class);
+        t.piers.push(VectorFeature {
+            id: Some(7),
+            ordinal: 0,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon {
+                exterior: ring(&[(2700, 2900), (2700, 3000), (3300, 3000), (3300, 2900)]),
+                holes: Vec::new(),
+            }]),
+            attributes: Transportation { class: Some("pier".into()), ..Default::default() },
+        });
+        let m = build_buildings(&t, &s).unwrap();
+        assert_eq!(m.stats.piers, 1, "{class}: {:?}", m.stats);
+        let heights: Vec<(usize, f64)> = m
+            .triangle_vertices()
+            .enumerate()
+            .flat_map(|(i, t)| t.map(|v| (i * 3, v)))
+            .filter(|(_, v)| v.material() == BUILDING && v.windows() == 0.0)
+            .map(|(i, v)| (i, msl(&s, world_position(&m, &v))))
+            .collect();
+        assert!(!heights.is_empty() && heights.iter().all(|&(i, _)| i < m.water_first));
+        let top = heights.iter().map(|h| h.1).fold(f64::NEG_INFINITY, f64::max);
+        let foot = heights.iter().map(|h| h.1).fold(f64::INFINITY, f64::min);
+        assert!((top - deck).abs() < 1e-2, "{class}: deck at {top} for {deck}");
+        assert!((foot - (ground - 1.0)).abs() < 1e-2, "{class}: foot at {foot}");
+        assert!(m.stats.water >= 1);
+    }
+}
+
 /// A tile's drawn water goes to the water floors for the terrain to hold its ground under: each
 /// triangle drawn, at the water's own surface, the sea marked as the sea and its surf left out.
 /// The worker hands a built tile's water over as its mesh goes to the pass, and drops it when the

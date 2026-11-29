@@ -328,6 +328,7 @@ pub fn decode_tile(key: TileKey, generation: &str, bytes: &[u8]) -> Result<Vecto
         landcover: Vec::new(),
         aeroways: Vec::new(),
         transportation: Vec::new(),
+        piers: Vec::new(),
         dropped_features: 0,
         decoded_bytes: 0,
         reusable_until: None,
@@ -373,8 +374,11 @@ pub fn decode_tile(key: TileKey, generation: &str, bytes: &[u8]) -> Result<Vecto
                 continue;
             };
             // The transportation layer's areas (piers, bridge decks) and points are in its schema
-            // but aren't lines; they are left out, not counted as drift.
-            if name == "transportation" && !matches!(geometry, Geometry::Lines(_)) {
+            // but aren't lines: piers are kept apart, the rest left out, none counted as drift.
+            let pier = name == "transportation"
+                && matches!(geometry, Geometry::Polygons(_))
+                && attrs.text("class").as_deref() == Some("pier");
+            if name == "transportation" && !pier && !matches!(geometry, Geometry::Lines(_)) {
                 continue;
             }
             if !["aeroway", "transportation"].contains(&name) && !matches!(geometry, Geometry::Polygons(_)) {
@@ -420,6 +424,17 @@ pub fn decode_tile(key: TileKey, generation: &str, bytes: &[u8]) -> Result<Vecto
                 "aeroway" => {
                     push!(aeroways, Aeroway { class: attrs.text("class"), reference: attrs.text("ref") })
                 }
+                "transportation" if pier => push!(
+                    piers,
+                    Transportation {
+                        class: attrs.text("class"),
+                        subclass: attrs.text("subclass"),
+                        brunnel: attrs.text("brunnel"),
+                        service: attrs.text("service"),
+                        oneway: 0,
+                        surface: attrs.text("surface"),
+                    }
+                ),
                 "transportation" => push!(
                     transportation,
                     Transportation {
@@ -471,6 +486,9 @@ fn payload_size(t: &VectorTile) -> usize {
         + features(&t.landcover, |a| text(&a.class) + text(&a.subclass))
         + features(&t.aeroways, |a| text(&a.class) + text(&a.reference))
         + features(&t.transportation, |a| {
+            text(&a.class) + text(&a.subclass) + text(&a.brunnel) + text(&a.service) + text(&a.surface)
+        })
+        + features(&t.piers, |a| {
             text(&a.class) + text(&a.subclass) + text(&a.brunnel) + text(&a.service) + text(&a.surface)
         })
 }
