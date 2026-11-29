@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-11-29T22:00:50+00:00",
+  "reason": "KBOS 04R 25 kt: whitecap fade before/after",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "6c0dd80ded294554934b878ad8f76133",
+  "updated_at": "2026-11-29T21:20:50+00:00"
+}
