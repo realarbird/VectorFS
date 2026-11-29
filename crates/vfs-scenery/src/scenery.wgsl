@@ -177,11 +177,15 @@ const WHITECAP_LEAST_WIND: f32 = 3.0;
 const FOAM_ALBEDO: f32 = 0.85;
 // A crest's half lengths in its cell, along the wind and across it, at its mean size (each is
 // 0.7 to 1.1 of it), and the cover a grid of cells gives when every one holds a crest: the
-// ellipse's area under its soft edge, 0.0402 of the cell over the sizes, by its strength's mean
-// over its life, exp(-4 age), 0.2454. Past that, more grids lie over it, offset, up to
-// WHITECAP_GRIDS; the cover stops at 6%, about 18 m/s.
+// ellipse's area under its soft edge, 0.0402 of the cell over the sizes. Past that, more grids lie
+// over it, offset, up to WHITECAP_GRIDS; the cover stops at 6%, about 18 m/s. So the crests touch
+// Monahan's cover, and their foam, its strength's mean over its life 0.2454, gives back Koepke's
+// effective reflectance over it. Until 29 November the fill took that mean too, so four times as
+// many crests touched four times the cover: chosen as the flecks read better, on a sea that the
+// resolve's planet shadow (negative geoid, as at Boston) had left without direct sun. Sunlit,
+// they read four times too bright.
 const WHITECAP_ELLIPSE: vec2f = vec2f(0.1, 0.24);
-const WHITECAP_FILL: f32 = 0.0402 * 0.2454;
+const WHITECAP_FILL: f32 = 0.0402;
 const WHITECAP_MOST: f32 = 0.06;
 const WHITECAP_GRIDS: i32 = 5;
 

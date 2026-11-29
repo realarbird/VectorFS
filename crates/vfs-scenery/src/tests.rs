@@ -3691,7 +3691,9 @@ fn the_wind_raises_whitecaps_on_open_water() {
     // Monahan's 3.9% at 15 m/s. The pixels counted are those 40 levels over the calm sea: a crest's
     // soft rim as well as its middle, through most of its life, so not the cover itself.
     assert!((0.005..0.08).contains(&sea[2]), "{:.3} of the sea under foam at 15 m/s", sea[2]);
-    assert!(river[0] < 0.001, "a river's whitecaps: {river:?}");
+    // A sunlit river's ripples sparkle where the sun glints in them, a few pixels; foam would be
+    // as much as the sea's.
+    assert!(river[0] < 0.1 * sea[2], "a river's whitecaps: {river:?} against the sea's {:.3}", sea[2]);
 }
 
 /// The GPU milliseconds of the G-buffer and the sun's cascades, averaged over eight frames, for
