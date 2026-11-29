@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-11-29T21:39:20+00:00",
+  "reason": "KBOS 04R calm approach: clouds in mirrors (look check)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "d8f3e4dd93cd4d1788f7f8d0b2274f0e",
+  "updated_at": "2026-11-29T20:59:20+00:00"
+}
