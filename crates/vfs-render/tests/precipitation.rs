@@ -86,6 +86,8 @@ fn heavy_rain_streaks_the_view_and_dry_air_leaves_it_alone() {
         coverage: 1.0,
         visibility_m: 20_000.0,
         wind_ecef: glam::Vec3::ZERO,
+        cirrus: 0.0,
+        cirrus_m: 0.0,
     }));
     let dry = shot(&mut capture, &inputs, 0.0, 2);
     let wet = shot(&mut capture, &inputs, 1.0, 2);
@@ -183,6 +185,8 @@ fn heavy_snow_shows_and_none_after_it_is_the_dry_frame() {
         coverage: 1.0,
         visibility_m: 20_000.0,
         wind_ecef: glam::Vec3::ZERO,
+        cirrus: 0.0,
+        cirrus_m: 0.0,
     }));
     // Carried by a 5 m/s wind from the west.
     capture.renderer_mut().set_surface_wind((east * 5.0).as_vec3());
@@ -325,6 +329,8 @@ fn backlit_snow_and_rain_do_not_darken_sunlit_haze() {
         coverage: 1.0,
         visibility_m: 20_000.0,
         wind_ecef: glam::Vec3::ZERO,
+        cirrus: 0.0,
+        cirrus_m: 0.0,
     };
     let (ovc_dry, ovc_wet) = capture_pair(&mut capture, &backlit_sun, 5_000.0, Some(ovc), 1.0, 0.0);
     let ovc_mean: f64 =

@@ -527,13 +527,17 @@ fn shadow_focus(snapshot: &SimulationSnapshot) -> vfs_render::ShadowFocus {
 }
 
 /// The weather's one cloud layer, 1 500 m deep from its base above the airport, drifting with
-/// the wind; `None` for a clear sky.
+/// the wind, and `cirrus` above it; `None` for a clear sky. Cirrus stands at its base over the
+/// airport, between `CIRRUS_LOWEST_M` and `CIRRUS_HIGHEST_M` (a report's `FEW700` is 21 km).
 fn cloud_layer(
     weather: &Weather,
     airport_elevation: f64,
     at: vfs_core::geodesy::Geodetic,
+    cirrus: dev::Cirrus,
 ) -> Option<vfs_render::CloudLayer> {
-    if weather.cloud_coverage <= 0.0 {
+    const CIRRUS_LOWEST_M: f64 = 6_000.0;
+    const CIRRUS_HIGHEST_M: f64 = 12_000.0;
+    if weather.cloud_coverage <= 0.0 && cirrus.cover <= 0.0 {
         return None;
     }
     let wind = wind_ecef(weather.wind_direction, weather.wind_speed, at);
@@ -542,9 +546,12 @@ fn cloud_layer(
         base_m: base,
         top_m: base + 1_500.0,
         ground_m: airport_elevation as f32,
-        coverage: weather.cloud_coverage as f32,
+        coverage: weather.cloud_coverage.max(0.0) as f32,
         visibility_m: weather.visibility as f32,
         wind_ecef: wind.as_vec3(),
+        cirrus: cirrus.cover.clamp(0.0, 1.0),
+        cirrus_m: (airport_elevation + f64::from(cirrus.base_agl)).clamp(CIRRUS_LOWEST_M, CIRRUS_HIGHEST_M)
+            as f32,
     })
 }
 
@@ -985,6 +992,7 @@ fn capture_flight(
         .transpose()
         .context("--metar takes a METAR report")?;
     let look = observed.as_ref().map_or(weather, dev::weather_from_metar);
+    let cirrus = observed.as_ref().map_or(dev::Cirrus::default(), dev::cirrus_from_metar);
     let reported = |read: fn(&str) -> f32| observed.as_ref().map(|observation| read(&observation.raw));
     let wet = wet.or_else(|| reported(dev::wetness_from_metar));
     let rain = rain.or_else(|| reported(dev::rain_from_metar));
@@ -1151,7 +1159,7 @@ fn capture_flight(
             }
         }
         capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
-        let layer = cloud_layer(&look, world.airport.elevation, snapshot.sensors.location);
+        let layer = cloud_layer(&look, world.airport.elevation, snapshot.sensors.location, cirrus);
         capture.renderer_mut().set_clouds(layer);
         capture.renderer_mut().set_sidereal_angle(sun::sidereal_angle(snapshot.sensors.utc));
         capture.renderer_mut().set_moon(Some(DVec3::from(sun::moon_ecef(snapshot.sensors.utc))));
@@ -1206,7 +1214,7 @@ fn capture_flight(
     capture.renderer_mut().set_lamps(&lamps);
     capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
     if bench {
-        let layer = cloud_layer(&look, world.airport.elevation, snapshot.sensors.location);
+        let layer = cloud_layer(&look, world.airport.elevation, snapshot.sensors.location, cirrus);
         let inputs = chase.inputs(&snapshot, 1.0 / 60.0);
         let s = &snapshot.sensors;
         let aircraft = [s.location.lat, s.location.lon, s.track * DEG, s.ground_speed];
@@ -1443,6 +1451,8 @@ struct Shell {
     /// water: what it was started with, then whatever the developer overlay sets (a fetched
     /// METAR, live weather easing in, a hand edit).
     weather: Weather,
+    /// Cirrus above the cloud layer, as the developer overlay last set it (look only).
+    cirrus: dev::Cirrus,
     /// The start airport's runways, and when they were last laid on the surface.
     runways: Option<vfs_airport::AirportController>,
     runways_laid: Option<Instant>,
@@ -1648,6 +1658,7 @@ impl Shell {
                     renderer.set_snow(snow);
                 }
             }
+            dev::Request::Cirrus(cirrus) => self.cirrus = cirrus,
             dev::Request::Sharpen(on) => {
                 if let Some(renderer) = &mut self.renderer {
                     renderer.set_upscale_sharpening(on);
@@ -1805,7 +1816,7 @@ impl Shell {
                 model.centre_of(lights::LANDING_LENS),
                 model.centre_of(lights::TAXI_LENS),
             ));
-            renderer.set_clouds(cloud_layer(&self.weather, world.airport.elevation, s.location));
+            renderer.set_clouds(cloud_layer(&self.weather, world.airport.elevation, s.location, self.cirrus));
             renderer.set_sidereal_angle(sun::sidereal_angle(s.utc));
             renderer.set_moon(Some(DVec3::from(sun::moon_ecef(s.utc))));
             let (seen, top) = haze(&self.weather, self.weather.visibility, world.airport.elevation);

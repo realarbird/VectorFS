@@ -37,6 +37,16 @@ const SHAPE_SCALE: f64 = 5200.0;
 const DETAIL_SCALE: f64 = 610.0;
 const COVERAGE_SCALE: f64 = 46_000.0;
 const SCALES: [f64; 3] = [SHAPE_SCALE, DETAIL_SCALE, COVERAGE_SCALE];
+/// High thin cloud, cirrus, a sheet of ice streaks above the cumulus (`CloudLayer::cirrus`): the
+/// noise volume spans `CIRRUS_SCALE` metres of it across the streaks and `CIRRUS_STRETCH` times
+/// that along them. Its streaks lie along the winds aloft, not the ones at the ground, and those
+/// blow mostly from the west at mid-latitudes, so they run east and west, drifting east at
+/// `CIRRUS_WIND_MPS`. The direction is fixed where the sheet is first drawn, so the pattern never
+/// swims; it moves on only after a long way (`CIRRUS_ANCHOR_REACH_M`). Estimates.
+const CIRRUS_SCALE: f64 = 24_000.0;
+const CIRRUS_STRETCH: f64 = 4.0;
+const CIRRUS_WIND_MPS: f64 = 30.0;
+const CIRRUS_ANCHOR_REACH_M: f64 = 2_000_000.0;
 
 /// Carries each noise scale's drift `dt` seconds further along `wind`, wrapped at its scale.
 fn advance(drift: &mut [DVec3; 3], wind: Vec3, dt: f32) {
@@ -67,6 +77,10 @@ pub struct CloudLayer {
     pub visibility_m: f32,
     /// What the layer drifts with, m/s in ECEF axes.
     pub wind_ecef: Vec3,
+    /// Cirrus above it, its cover 0 to 1 (none at 0), and its height above the ellipsoid. With
+    /// cirrus but no cumulus cover the layer draws the cirrus alone.
+    pub cirrus: f32,
+    pub cirrus_m: f32,
 }
 
 #[repr(C)]
@@ -78,6 +92,40 @@ struct Uniform {
     detail_offset: [f32; 4],
     cover_offset: [f32; 4],
     march: [f32; 4],
+    /// xyz: where the eye's point falls in the cirrus noise, wrapped at the volume's period; w:
+    /// the cirrus cover.
+    cirrus_offset: [f32; 4],
+    /// The rows of the matrix taking an eye-relative point, metres, into the cirrus noise; the
+    /// first's w: the sheet's height above the ellipsoid.
+    cirrus_x: [f32; 4],
+    cirrus_y: [f32; 4],
+    cirrus_z: [f32; 4],
+}
+
+/// Where the cirrus pattern is fixed: a point near where it was first drawn, and the matrix that
+/// takes a point's offset from it into the noise, compressing it along the local east so the
+/// noise's features draw out that way.
+#[derive(Clone, Copy, Debug)]
+struct CirrusAnchor {
+    origin: DVec3,
+    to_noise: glam::DMat3,
+    /// How far the winds aloft have carried the sheet, metres.
+    drift: DVec3,
+}
+
+impl CirrusAnchor {
+    fn at(origin: DVec3) -> Self {
+        let up = origin.normalize();
+        let east = DVec3::Z.cross(up).try_normalize().unwrap_or(DVec3::X);
+        let squeeze = glam::DMat3::IDENTITY
+            - (1.0 - 1.0 / CIRRUS_STRETCH)
+                * glam::DMat3::from_cols(east * east.x, east * east.y, east * east.z);
+        Self { origin, to_noise: squeeze * (1.0 / CIRRUS_SCALE), drift: DVec3::ZERO }
+    }
+    /// Where `eye` falls in the noise, wrapped at its period of one, formed in f64.
+    fn offset(&self, eye: DVec3) -> Vec3 {
+        (self.to_noise * (eye - self.origin - self.drift)).map(|c| c.rem_euclid(1.0)).as_vec3()
+    }
 }
 
 struct CloudPipelines {
@@ -179,6 +227,7 @@ pub(crate) struct Clouds {
     /// How far the wind has carried the layer so far, metres in ECEF axes, wrapped at each
     /// noise scale.
     drift: [DVec3; 3],
+    cirrus: Option<CirrusAnchor>,
     frame: u32,
     uniform: wgpu::Buffer,
     _noise: wgpu::Texture,
@@ -305,6 +354,18 @@ impl Clouds {
             entries: &[
                 uniform_entry(0, fragment),
                 uniform_entry(1, fragment),
+                // The noise, for the cirrus sheet drawn here.
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: fragment,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D3,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                sampler_entry(3),
                 depth_entry(4),
                 texture_entry(5, fragment),
                 sampler_entry(6),
@@ -398,7 +459,15 @@ impl Clouds {
         let composite_group = composite(
             gpu,
             &composite_layout,
-            CompositeResources { view, uniform: &uniform, targets, march: &march, clamp: &clamp_sampler },
+            CompositeResources {
+                view,
+                uniform: &uniform,
+                targets,
+                march: &march,
+                clamp: &clamp_sampler,
+                noise: &noise_view,
+                noise_sampler: &noise_sampler,
+            },
             atmosphere,
             shadow,
         );
@@ -407,6 +476,7 @@ impl Clouds {
             shadow_plane: None,
             glow: Glow::default(),
             drift: [DVec3::ZERO; 3],
+            cirrus: None,
             frame: 0,
             uniform,
             _noise: noise,
@@ -458,6 +528,8 @@ impl Clouds {
                 targets,
                 march: &self.march,
                 clamp: &self.clamp_sampler,
+                noise: &self.noise_view,
+                noise_sampler: &self.noise_sampler,
             },
             atmosphere,
             shadow,
@@ -519,16 +591,30 @@ impl Clouds {
             return;
         };
         let top = layer.top_m.max(layer.base_m + 1.0);
+        // Cirrus alone casts no shadow worth drawing, nor dims the sky's light: the resolve
+        // treats it as no layer.
+        let cumulus = layer.coverage > 0.0;
         let frame = ShadowUniform {
             east: plane.east.as_vec3().extend(east as f32).to_array(),
             north: plane.north.as_vec3().extend(north as f32).to_array(),
             up: up.extend(height as f32).to_array(),
-            layer: [layer.base_m, top, SHADOW_REACH_M as f32, layer.coverage.clamp(0.0, 1.0)],
-            glow: glow(glow_level(f64::from(layer.base_m - layer.ground_m))),
+            layer: if cumulus {
+                [layer.base_m, top, SHADOW_REACH_M as f32, layer.coverage.clamp(0.0, 1.0)]
+            } else {
+                [0.0; 4]
+            },
+            glow: glow(if cumulus { glow_level(f64::from(layer.base_m - layer.ground_m)) } else { 0.0 }),
         };
         gpu.queue.write_buffer(&shadow.uniform, 0, bytemuck::bytes_of(&frame));
         advance(&mut self.drift, layer.wind_ecef, dt);
         let [shape, detail, cover] = noise_offsets(eye_ecef, &self.drift);
+        if self.cirrus.is_none_or(|a| a.origin.distance(eye_ecef) > CIRRUS_ANCHOR_REACH_M) {
+            self.cirrus = Some(CirrusAnchor::at(eye_ecef));
+        }
+        let anchor = self.cirrus.as_mut().expect("set above");
+        let east = DVec3::Z.cross(anchor.origin.normalize()).try_normalize().unwrap_or(DVec3::X);
+        anchor.drift += east * CIRRUS_WIND_MPS * f64::from(dt.clamp(0.0, 1.0));
+        let rows = anchor.to_noise.transpose();
         let uniform = Uniform {
             up: up.extend(height as f32).to_array(),
             layer: [
@@ -541,6 +627,10 @@ impl Clouds {
             detail_offset: detail.extend(self.frame as f32).to_array(),
             cover_offset: cover.extend(STEPS).to_array(),
             march: [MARCH_SCALE as f32, 0.0, 0.0, 0.0],
+            cirrus_offset: anchor.offset(eye_ecef).extend(layer.cirrus.clamp(0.0, 1.0)).to_array(),
+            cirrus_x: rows.x_axis.as_vec3().extend(layer.cirrus_m).to_array(),
+            cirrus_y: rows.y_axis.as_vec3().extend(0.0).to_array(),
+            cirrus_z: rows.z_axis.as_vec3().extend(0.0).to_array(),
         };
         self.frame = (self.frame + 1) % 1024;
         gpu.queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&uniform));
@@ -548,7 +638,7 @@ impl Clouds {
 
     /// Draws the shadow map the resolve reads, when there is a layer.
     pub fn shadow(&self, encoder: &mut wgpu::CommandEncoder, shadow: &CloudShadowMap, timer: &mut Timer) {
-        if self.layer.is_none() {
+        if self.layer.is_none_or(|l| l.coverage <= 0.0) {
             return;
         }
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -687,6 +777,8 @@ struct CompositeResources<'a> {
     targets: &'a Targets,
     march: &'a wgpu::TextureView,
     clamp: &'a wgpu::Sampler,
+    noise: &'a wgpu::TextureView,
+    noise_sampler: &'a wgpu::Sampler,
 }
 
 /// The composite group: the march's result over the frame, and what the haze's light needs of
@@ -705,6 +797,8 @@ fn composite(
         entries: &[
             wgpu::BindGroupEntry { binding: 0, resource: own.view.as_entire_binding() },
             wgpu::BindGroupEntry { binding: 1, resource: own.uniform.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 2, resource: view(own.noise) },
+            wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::Sampler(own.noise_sampler) },
             wgpu::BindGroupEntry { binding: 4, resource: view(&own.targets.depth) },
             wgpu::BindGroupEntry { binding: 5, resource: view(&atmosphere.transmittance) },
             wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::Sampler(own.clamp) },

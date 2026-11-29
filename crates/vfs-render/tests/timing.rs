@@ -36,6 +36,8 @@ fn scene() -> Option<Capture> {
         coverage: 0.5,
         visibility_m: 30_000.0,
         wind_ecef: glam::Vec3::ZERO,
+        cirrus: 0.0,
+        cirrus_m: 0.0,
     }));
     renderer.set_occlusion(true);
     renderer.set_temporal(true);

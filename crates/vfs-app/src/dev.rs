@@ -55,6 +55,16 @@ pub enum Request {
     Rain(f32),
     /// How hard snow falls around the eye, 0 to 1.
     Snow(f32),
+    /// Cirrus: its cover, 0 to 1, and its base over the station, metres.
+    Cirrus(Cirrus),
+}
+
+/// High thin cloud the renderer draws as a sheet above the cumulus: its cover, 0 (none) to 1,
+/// and its base over the station, metres.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Cirrus {
+    pub cover: f32,
+    pub base_agl: f32,
 }
 
 /// How the renderer is drawing, for the performance readouts.
@@ -202,6 +212,8 @@ pub struct DevOverlay {
     live: Live,
     /// How hard snow falls: from the last METAR, or set by hand.
     snow: f32,
+    /// Cirrus: from the last METAR's high layers, or set by hand.
+    cirrus: Cirrus,
 }
 
 impl DevOverlay {
@@ -280,6 +292,7 @@ impl DevOverlay {
             wetness: 0.0,
             rain: 0.0,
             snow: 0.0,
+            cirrus: Cirrus::default(),
             live: Live::default(),
         };
         (overlay, DevPass { renderer, painted })
@@ -389,7 +402,13 @@ impl DevOverlay {
 
     /// The weather and its look as they stand.
     fn shown(&self) -> Shown {
-        Shown { weather: self.weather, wetness: self.wetness, rain: self.rain, snow: self.snow }
+        Shown {
+            weather: self.weather,
+            wetness: self.wetness,
+            rain: self.rain,
+            snow: self.snow,
+            cirrus: self.cirrus,
+        }
     }
 
     /// Sets the weather and its look, and asks the simulation and renderer for them.
@@ -402,6 +421,8 @@ impl DevOverlay {
         requests.push(Request::Rain(self.rain));
         self.snow = shown.snow;
         requests.push(Request::Snow(self.snow));
+        self.cirrus = shown.cirrus;
+        requests.push(Request::Cirrus(self.cirrus));
     }
 
     /// Live weather: fetches the airport's METAR again when it is due, and steps any easing
@@ -436,6 +457,7 @@ impl DevOverlay {
                     wetness: wetness_from_metar(&observation.raw),
                     rain: rain_from_metar(&observation.raw),
                     snow: snow_from_metar(&observation.raw),
+                    cirrus: cirrus_from_metar(&observation),
                 };
                 if self.live.eases(had_report) {
                     // A newer report while live: ease into it, rather than jump.
@@ -658,6 +680,14 @@ impl DevOverlay {
             if ui.add(slider).changed() {
                 self.live.ease = None;
                 requests.push(Request::Snow(self.snow));
+            }
+            let slider = egui::Slider::new(&mut self.cirrus.cover, 0.0..=1.0).text("cirrus (look only)");
+            if ui.add(slider).changed() {
+                self.live.ease = None;
+                if self.cirrus.base_agl <= 0.0 {
+                    self.cirrus.base_agl = 8_000.0;
+                }
+                requests.push(Request::Cirrus(self.cirrus));
             }
         });
     }
@@ -970,11 +1000,31 @@ fn falling(report: &Report) -> f32 {
 pub fn weather_from_metar(observation: &MetarObservation) -> Weather {
     const HIGHEST_BASE_M: f64 = 20_000.0;
     let mut weather = observation.weather;
-    if let Some((coverage, base_agl)) = shown_cloud(&observation.cloud_layers) {
-        weather.cloud_coverage = coverage;
-        weather.cloud_base = base_agl.min(HIGHEST_BASE_M);
+    match shown_cloud(&observation.cloud_layers) {
+        Some((coverage, base_agl)) => {
+            weather.cloud_coverage = coverage;
+            weather.cloud_base = base_agl.min(HIGHEST_BASE_M);
+        }
+        // Only high cloud: no cumulus. The simulation's mapping would put it at its 3 000 m cap.
+        None if !observation.cloud_layers.is_empty() => weather.cloud_coverage = 0.0,
+        None => (),
     }
     weather
+}
+
+/// Cloud based this high over the station or higher is high cloud, drawn as cirrus
+/// ([`cirrus_from_metar`]) rather than as the cumulus layer: 6 000 m, about 20 000 ft, where
+/// the high clouds' range begins at mid-latitudes.
+pub const HIGH_CLOUD_AGL_M: f64 = 6_000.0;
+
+/// A report's cirrus: its most covered high layer, the lowest of those; none without one.
+pub fn cirrus_from_metar(observation: &MetarObservation) -> Cirrus {
+    observation
+        .cloud_layers
+        .iter()
+        .filter(|l| l.base_agl >= HIGH_CLOUD_AGL_M)
+        .max_by(|a, b| a.coverage.total_cmp(&b.coverage).then(b.base_agl.total_cmp(&a.base_agl)))
+        .map_or(Cirrus::default(), |l| Cirrus { cover: l.coverage as f32, base_agl: l.base_agl as f32 })
 }
 
 /// The one cloud layer drawn for a report's `layers`, as its cover and its base over the station:
@@ -984,6 +1034,8 @@ pub fn weather_from_metar(observation: &MetarObservation) -> Weather {
 /// out: the renderer draws one.
 pub fn shown_cloud(layers: &[CloudLayer]) -> Option<(f64, f64)> {
     const BROKEN: f64 = 0.75;
+    // High cloud is cirrus, drawn apart.
+    let layers: Vec<&CloudLayer> = layers.iter().filter(|l| l.base_agl < HIGH_CLOUD_AGL_M).collect();
     if let Some(ceiling) =
         layers.iter().filter(|l| l.coverage >= BROKEN).min_by(|a, b| a.base_agl.total_cmp(&b.base_agl))
     {
@@ -1088,6 +1140,7 @@ struct Shown {
     wetness: f32,
     rain: f32,
     snow: f32,
+    cirrus: Cirrus,
 }
 
 /// Easing from one report's weather to a newer one's, from `start`.
@@ -1168,6 +1221,17 @@ fn ease_shown(from: &Shown, to: &Shown, t: f64) -> Shown {
         wetness: blend(from.wetness, to.wetness),
         rain: blend(from.rain, to.rain),
         snow: blend(from.snow, to.snow),
+        // Cirrus coming or going fades at the height it has; the ends are the reports' own.
+        cirrus: Cirrus {
+            cover: blend(from.cirrus.cover, to.cirrus.cover),
+            base_agl: match (from.cirrus.cover > 0.0, to.cirrus.cover > 0.0) {
+                _ if t <= 0.0 => from.cirrus.base_agl,
+                _ if t >= 1.0 => to.cirrus.base_agl,
+                (true, true) => blend(from.cirrus.base_agl, to.cirrus.base_agl),
+                (false, _) => to.cirrus.base_agl,
+                (true, false) => from.cirrus.base_agl,
+            },
+        },
     }
 }
 
@@ -1273,10 +1337,21 @@ mod tests {
         // A clear report shows clear.
         let (cloud, look, _) = shown("SKC");
         assert_eq!((cloud, look.cloud_coverage), (None, 0.0));
-        // A base past the flight's range stands at its top, and the flight takes the weather.
-        let (_, look, _) = shown("BKN700");
-        assert_eq!(look.cloud_base, 20_000.0);
+        // High cloud, based 6 000 m over the station or higher, is cirrus, not cumulus: the
+        // most covered high layer, the lowest of those. The flight takes the weather.
+        let cirrus = |clouds: &str| {
+            let raw = format!("KJAC 211853Z 19010KT 10SM {clouds} 05/03 A2992");
+            let observation =
+                vfs_world::metar::parse_metar(&raw, Weather::default(), 1_795_283_600_000, 1964.0).unwrap();
+            cirrus_from_metar(&observation)
+        };
+        let (cloud, look, _) = shown("BKN700");
+        assert_eq!((cloud, look.cloud_coverage), (None, 0.0));
         assert!(vfs_sim::validation::checked_weather(&look).is_ok());
+        assert_eq!(cirrus("BKN700").cover, 0.75);
+        assert_eq!(shown("SCT040 FEW250").0, Some((0.45, ft(40.0))));
+        assert_eq!(cirrus("SCT040 FEW250"), Cirrus { cover: 0.2, base_agl: ft(250.0) as f32 });
+        assert_eq!(cirrus("SCT040 BKN120"), Cirrus::default());
     }
 
     #[test]
@@ -1351,10 +1426,22 @@ mod tests {
     /// shorter way (from 350 to 010 through north), and the middle is halfway for everything else.
     #[test]
     fn live_weather_eases_the_shorter_way_round() {
-        let mut a = Shown { weather: Weather::default(), wetness: 0.0, rain: 0.0, snow: 0.0 };
+        let mut a = Shown {
+            weather: Weather::default(),
+            wetness: 0.0,
+            rain: 0.0,
+            snow: 0.0,
+            cirrus: Cirrus::default(),
+        };
         a.weather.wind_direction = 350.0;
         a.weather.qnh = 1000.0;
-        let mut b = Shown { weather: Weather::default(), wetness: 0.8, rain: 0.7, snow: 0.0 };
+        let mut b = Shown {
+            weather: Weather::default(),
+            wetness: 0.8,
+            rain: 0.7,
+            snow: 0.0,
+            cirrus: Cirrus { cover: 0.4, base_agl: 8_000.0 },
+        };
         b.weather.wind_direction = 10.0;
         b.weather.qnh = 1020.0;
         assert_eq!(ease_shown(&a, &b, 0.0), a);
@@ -1383,7 +1470,13 @@ mod tests {
         assert!(!live.fetch_due(at(600), true), "not while a fetch is on its way");
         assert!(live.fetch_due(at(600), false));
 
-        let mut a = Shown { weather: Weather::default(), wetness: 0.0, rain: 0.0, snow: 0.0 };
+        let mut a = Shown {
+            weather: Weather::default(),
+            wetness: 0.0,
+            rain: 0.0,
+            snow: 0.0,
+            cirrus: Cirrus::default(),
+        };
         a.weather.qnh = 1000.0;
         let mut b = a;
         b.weather.qnh = 1020.0;

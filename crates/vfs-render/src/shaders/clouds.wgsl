@@ -17,6 +17,13 @@ struct Clouds {
     cover_offset: vec4f,
     // x: full-size pixels across one march pixel.
     march: vec4f,
+    // xyz: where the eye's point falls in the cirrus noise; w: the cirrus cover, 0 to 1.
+    cirrus_offset: vec4f,
+    // Rows of the matrix taking an eye-relative point into the cirrus noise; the first's w: the
+    // sheet's height above the ellipsoid, metres.
+    cirrus_x: vec4f,
+    cirrus_y: vec4f,
+    cirrus_z: vec4f,
 }
 
 @group(0) @binding(0) var<uniform> view: View;
@@ -146,6 +153,10 @@ fn entry(mu: f32) -> f32 {
 
 @fragment
 fn fs_march(in: Varyings) -> @location(0) vec4f {
+    // Cirrus alone: no cumulus to march.
+    if (clouds.layer.w <= 0.0) {
+        return vec4f(0.0);
+    }
     let near = view.inv_view_proj * vec4f(in.clip, 1.0, 1.0);
     let ray = normalize(near.xyz / near.w);
     let up = clouds.up.xyz;
@@ -317,6 +328,65 @@ fn reduced_cloud(position: vec2f, clip: vec2f, mu: f32, starts: f32) -> vec4f {
     return select(filtered, sum / weights, weights > 0.0);
 }
 
+// Cirrus: a thin sheet of ice streaks (clouds.rs's CirrusAnchor has their direction and drift).
+// The densest streaks have an optical depth of CIRRUS_DEPTH straight up, a veil the blue shows
+// through, and more along a slant, up to CIRRUS_SLANT times as much towards the horizon (at 0.3 a
+// broken sheet whitened the whole sky, cumulus and all). Their ice
+// scatters mostly forward, so they brighten towards the sun, but at every angle too, and light
+// scatters many times among the crystals: CIRRUS_SCATTER of the sun's light goes into the
+// forward lobe, the rest evenly, and CIRRUS_BOUNCES stands for the light scattered more than once.
+// Without them a sheet away from the sun showed darker than the sky behind it. They fade into the
+// sky's haze over CIRRUS_FADE_M towards the horizon, some hundreds of kilometres off. Estimates.
+const CIRRUS_DEPTH: f32 = 0.12;
+const CIRRUS_SLANT: f32 = 4.0;
+const CIRRUS_SCATTER: f32 = 0.5;
+const CIRRUS_BOUNCES: f32 = 1.5;
+const CIRRUS_FADE_M: f32 = 100000.0;
+
+/// The cirrus sheet along view `ray`, premultiplied and pre-exposed, as the march is: none where
+/// the ray never meets it, nor where there is none.
+fn cirrus(ray: vec3f) -> vec4f {
+    let cover = clouds.cirrus_offset.w;
+    if (cover <= 0.0) {
+        return vec4f(0.0);
+    }
+    let height = clouds.cirrus_x.w;
+    let mu = dot(ray, clouds.up.xyz);
+    let d = mu * mu - 2.0 * (clouds.up.w - height) / EARTH_RADIUS;
+    if (d < 0.0) {
+        return vec4f(0.0);
+    }
+    // Where the ray meets it, from below or above, and the ray's up-component there.
+    let root = sqrt(d);
+    let crossings = EARTH_RADIUS * vec2f(-mu - root, -mu + root);
+    let t = select(crossings.y, crossings.x, crossings.x > 0.0);
+    if (t <= 0.0) {
+        return vec4f(0.0);
+    }
+    let p = ray * t;
+    let q = clouds.cirrus_offset.xyz + vec3f(dot(clouds.cirrus_x.xyz, p), dot(clouds.cirrus_y.xyz, p), dot(clouds.cirrus_z.xyz, p));
+    // Bent by a coarser lookup, so the streaks hook and comb out as cirrus fibres do rather
+    // than lie in straight banks.
+    let bend = textureSampleLevel(noise, noise_sampler, q * 0.5 + vec3f(0.37, 0.11, 0.73), 0.0).rgb - 0.5;
+    let warped = q + bend * 0.35;
+    let coarse = textureSampleLevel(noise, noise_sampler, warped, 0.0);
+    let fine = textureSampleLevel(noise, noise_sampler, warped * 2.0 + bend.zxy * 0.2, 0.0).r;
+    let streaks = coarse.g * 0.65 + coarse.r * 0.2 + fine * 0.15;
+    let density = smoothstep(1.0 - cover, 1.0 - cover + 0.3, streaks);
+    if (density <= 0.0) {
+        return vec4f(0.0);
+    }
+    // It fades with distance as the cumulus does (`fs_march`), so it never shows more plainly
+    // through a distant cumulus than that cumulus does: faded, a cumulus lets what lies behind
+    // show, and the streaks had shown through it as dark lines.
+    let fade = exp(-t / min(CIRRUS_FADE_M, max(clouds.shape_offset.w * 2.2, 500.0)));
+    let opacity = (1.0 - exp(-CIRRUS_DEPTH * density * min(1.0 / max(root, 1e-3), CIRRUS_SLANT))) * fade;
+    let sun = normalize(view.sun_ecef.xyz);
+    let scatter = mix(phase(dot(ray, sun), 0.0), phase(dot(ray, sun), 0.8), CIRRUS_SCATTER) * CIRRUS_BOUNCES;
+    let light = sunlight(height, dot(sun, clouds.up.xyz)) * scatter + sky_irradiance.rgb / 3.14159265;
+    return vec4f(light * opacity * view.eye.y, opacity);
+}
+
 /// Lays the marched clouds over the frame, except in front of nearer surfaces: the reduced march
 /// goes on past a surface where any of its footprint is sky, and this keeps a cloud from bleeding
 /// over an edge in front of it.
@@ -334,9 +404,17 @@ fn fs_composite(in: Varyings) -> @location(0) vec4f {
         }
     }
     let cloud = reduced_cloud(in.position.xy, in.clip, mu, starts);
-    if (view.fog.x <= 0.0) {
-        return cloud;
+    // Over the sky, the cumulus lies in front of the cirrus above it.
+    var high = vec4f(0.0);
+    if (depth <= 0.0) {
+        high = cirrus(normalize(near.xyz / near.w));
     }
+    if (view.fog.x <= 0.0) {
+        return cloud + (1.0 - cloud.a) * high;
+    }
+    // Cirrus lies above the haze, beyond it as the sky is: the haze along the whole ray dims it as
+    // it dims the sky behind (lighting.wgsl), whose own light the haze already added.
+    high *= fog_through(normalize(near.xyz / near.w) * 1.0e6);
     // The layer lies above any low-visibility haze. What of the haze lies between the eye and
     // where the ray meets the layer hides the cloud, and the haze's own light takes the place of
     // what it hides, as in front of the sky (lighting.wgsl): a deck seen through haze is the
@@ -344,7 +422,8 @@ fn fs_composite(in: Varyings) -> @location(0) vec4f {
     let far = view.inv_view_proj * vec4f(in.clip, 1.0, 1.0);
     let ray = normalize(far.xyz / far.w);
     let through = fog_through(ray * select(1.0e6, starts, starts >= 0.0));
-    return vec4f(cloud.rgb * through + cloud.a * (1.0 - through) * fog_light(ray) * view.eye.y, cloud.a);
+    let low = vec4f(cloud.rgb * through + cloud.a * (1.0 - through) * fog_light(ray) * view.eye.y, cloud.a);
+    return low + (1.0 - low.a) * high;
 }
 
 /// The cloud shadow map: for each texel, on the layer's base under it, how much sunlight gets

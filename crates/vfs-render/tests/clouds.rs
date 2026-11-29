@@ -55,6 +55,8 @@ fn a_cloud_layer_shows_above_and_a_clear_sky_stays_clear() {
         coverage: 0.55,
         visibility_m: 50_000.0,
         wind_ecef: glam::Vec3::ZERO,
+        cirrus: 0.0,
+        cirrus_m: 0.0,
     };
     let cloudy = shot(&mut capture, Some(layer));
     // The top half looks into the layer; the bottom half sees mostly ground below it.
@@ -105,6 +107,8 @@ fn anchored_shot(eye_offset: DVec3, wind: glam::Vec3, frames: u32, dt: f32) -> O
         coverage: 0.55,
         visibility_m: 50_000.0,
         wind_ecef: wind,
+        cirrus: 0.0,
+        cirrus_m: 0.0,
     }));
     let mut pixels = Vec::new();
     for _ in 0..frames {
@@ -180,6 +184,8 @@ fn clouds_shade_the_ground_below_them() {
         coverage,
         visibility_m: 50_000.0,
         wind_ecef: glam::Vec3::ZERO,
+        cirrus: 0.0,
+        cirrus_m: 0.0,
     };
     let mut shot = |layer: Option<CloudLayer>, name: &str| {
         capture.renderer_mut().set_clouds(layer);
@@ -264,6 +270,8 @@ fn a_cloud_layer_dims_the_haze_beneath_it() {
         coverage: 1.0,
         visibility_m: 50_000.0,
         wind_ecef: glam::Vec3::ZERO,
+        cirrus: 0.0,
+        cirrus_m: 0.0,
     }));
     let mean = |pixels: &[u8]| {
         pixels.chunks(4).map(|p| p[..3].iter().map(|&c| f64::from(c)).sum::<f64>()).sum::<f64>()
@@ -288,6 +296,8 @@ fn deck_tint(capture: &mut Capture, pitch: f64, haze: Option<(f32, f32)>) -> f64
         coverage: 1.0,
         visibility_m: 20_000.0,
         wind_ecef: glam::Vec3::ZERO,
+        cirrus: 0.0,
+        cirrus_m: 0.0,
     }));
     let (visibility, top) = haze.unwrap_or((50_000.0, 0.0));
     renderer.set_visibility(visibility, top);
@@ -338,6 +348,8 @@ fn horizon_profile(capture: &mut Capture, coverage: f32) -> Vec<f64> {
         coverage,
         visibility_m: 6_437.0,
         wind_ecef: glam::Vec3::ZERO,
+        cirrus: 0.0,
+        cirrus_m: 0.0,
     }));
     capture.renderer_mut().set_visibility(50_000.0, 0.0);
     let inputs = FrameInputs {
@@ -397,6 +409,8 @@ fn low_sun_frame(capture: &mut Capture, roll: f64, name: &str) -> Vec<u8> {
         coverage: 1.0,
         visibility_m: 20_000.0,
         wind_ecef: glam::Vec3::ZERO,
+        cirrus: 0.0,
+        cirrus_m: 0.0,
     }));
     capture.renderer_mut().set_visibility(50_000.0, 0.0);
     let sun_up = 8.0f64.to_radians();
@@ -494,4 +508,96 @@ fn no_rim_of_clear_sky_runs_along_a_tilted_horizon() {
     eprintln!("over {columns} columns, the sky just above the horizon at most {worst:.3} of the deck above");
     assert!(columns > WIDTH / 2, "the horizon shows in only {columns} columns");
     assert!(worst < 1.12, "a rim of clear sky along the horizon: {worst:.3} of the deck");
+}
+
+/// Cirrus: a thin sheet of ice streaks at 9 km. Looking up into a clear sky it breaks the sky's
+/// smooth gradient into streaks; with no cumulus cover the layer draws it alone, and the ground
+/// stays as under a clear sky, with no shadow nor dimmed sky light.
+#[test]
+fn cirrus_streaks_a_clear_sky_and_leaves_the_ground_alone() {
+    let Some(mut capture) = Capture::for_test(WIDTH, HEIGHT) else {
+        return;
+    };
+    capture.add_reference_ground();
+    let cirrus = CloudLayer {
+        base_m: 2_900.0,
+        top_m: 4_400.0,
+        ground_m: 0.0,
+        coverage: 0.0,
+        visibility_m: 50_000.0,
+        wind_ecef: glam::Vec3::ZERO,
+        cirrus: 0.6,
+        cirrus_m: 9_000.0,
+    };
+    let (lat, lon) = (43.6 * DEG, -110.7 * DEG);
+    let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+    let up = -down;
+    let mut look_up = |layer: Option<CloudLayer>, sun: DVec3, name: &str| {
+        let inputs = FrameInputs {
+            eye_ecef: DVec3::from(to_ecef(lat, lon, 2_000.0)),
+            forward: (north * 0.8 + up * 0.6).normalize().as_vec3(),
+            up: (up * 0.8 - north * 0.6).normalize().as_vec3(),
+            fov_y: 60.0f32.to_radians(),
+            sun: sun.normalize().as_vec3(),
+            exposure: Exposure::Manual(8.0),
+            dt: 1.0 / 60.0,
+        };
+        capture.renderer_mut().set_clouds(layer);
+        let _ = capture.frame(&inputs).expect("warm-up");
+        let pixels = capture.frame(&inputs).expect("frame");
+        if let Ok(dir) = std::env::var("VFS_CLOUD_SHOTS") {
+            let file = std::fs::File::create(std::path::Path::new(&dir).join(name)).expect("png");
+            let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), WIDTH, HEIGHT);
+            encoder.set_color(png::ColorType::Rgba);
+            encoder.write_header().and_then(|mut w| w.write_image_data(&pixels)).expect("write png");
+        }
+        pixels
+    };
+    let ahead = up * 0.5 + east * 0.3 + north * 0.8;
+    let clear = look_up(None, ahead, "cirrus-none.png");
+    let streaked = look_up(Some(cirrus), ahead, "cirrus.png");
+    // How much neighbouring pixels differ, along rows and down columns: a clear sky's gradient
+    // barely changes from one to the next.
+    let texture = |p: &[u8]| {
+        let luma = |x: u32, y: u32| {
+            let i = ((y * WIDTH + x) * 4) as usize;
+            (0..3).map(|c| f64::from(p[i + c])).sum::<f64>() / 3.0
+        };
+        let mut sum = 0.0;
+        for y in 0..HEIGHT - 1 {
+            for x in 0..WIDTH - 1 {
+                sum += (luma(x + 1, y) - luma(x, y)).abs() + (luma(x, y + 1) - luma(x, y)).abs();
+            }
+        }
+        sum / f64::from((WIDTH - 1) * (HEIGHT - 1))
+    };
+    let (smooth, streaks) = (texture(&clear), texture(&streaked));
+    eprintln!("neighbouring pixels differ by {smooth:.2} under a clear sky, {streaks:.2} under cirrus");
+    assert!(streaks > 2.0 * smooth + 0.3, "{streaks:.2} against {smooth:.2}");
+    assert!(mean_difference(&clear, &streaked) > 2.0);
+    // With the sun behind, the sheet is no darker than the blue sky it covers: ice scatters at
+    // every angle and many times over.
+    let behind = up * 0.5 - north * 0.8;
+    let mean = |p: &[u8]| {
+        p.chunks(4).map(|q| (0..3).map(|c| f64::from(q[c])).sum::<f64>() / 3.0).sum::<f64>()
+            / f64::from(WIDTH * HEIGHT)
+    };
+    let (blue, veiled) = (
+        mean(&look_up(None, behind, "cirrus-none-away.png")),
+        mean(&look_up(Some(cirrus), behind, "cirrus-away.png")),
+    );
+    eprintln!("away from the sun: clear sky {blue:.1}, under cirrus {veiled:.1}");
+    assert!(veiled >= blue, "{veiled:.1} against {blue:.1}");
+    // Looking out with ground in view: the sky above changes, the ground under it not at all.
+    let plain = shot(&mut capture, None);
+    let high = shot(&mut capture, Some(cirrus));
+    let rows = |p: &[u8], rows: std::ops::Range<u32>| -> Vec<u8> {
+        p[(rows.start * WIDTH * 4) as usize..(rows.end * WIDTH * 4) as usize].to_vec()
+    };
+    let ground = rows(&plain, HEIGHT * 3 / 4..HEIGHT)
+        .iter()
+        .zip(rows(&high, HEIGHT * 3 / 4..HEIGHT))
+        .all(|(a, b)| a.abs_diff(b) <= 1);
+    assert!(ground, "cirrus alone changed the ground");
+    assert!(mean_difference(&rows(&plain, 0..HEIGHT / 4), &rows(&high, 0..HEIGHT / 4)) > 1.0);
 }

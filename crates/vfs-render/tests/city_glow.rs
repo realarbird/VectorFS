@@ -60,6 +60,8 @@ fn shot(capture: &mut Capture, deck: bool, down: bool, sun_deg: f64) -> ([f64; 3
         coverage: 1.0,
         visibility_m: 20_000.0,
         wind_ecef: glam::Vec3::ZERO,
+        cirrus: 0.0,
+        cirrus_m: 0.0,
     }));
     let pitch = if down { -30f64 } else { 20.0 }.to_radians();
     let forward = north * pitch.cos() + up * pitch.sin();
