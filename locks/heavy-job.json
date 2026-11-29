@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-29T20:05:45+00:00",
-  "reason": "KBOS marina plan view to find a curved water sheet",
+  "expires_at": "2026-11-29T20:47:10+00:00",
+  "reason": "Debug: terrain tinted magenta to locate the marina water sheet (local only)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "5eca4193c25c4e839a0797c010589578",
-  "updated_at": "2026-11-29T20:05:45+00:00"
+  "state": "held",
+  "token": "7295d81e8dbc402abadbb3ad6518112a",
+  "updated_at": "2026-11-29T20:07:10+00:00"
 }
