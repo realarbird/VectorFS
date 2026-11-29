@@ -1,10 +1,10 @@
 {
   "agent": "antigravity",
-  "expires_at": "2026-11-29T20:54:55+00:00",
-  "reason": "Independent sunlit KBOS look check on main aef9117: windy sea whitecaps (Koepke) + marina/longfellow/fortpoint SSR",
+  "expires_at": "2026-11-29T21:02:07+00:00",
+  "reason": "Continuing sunlit KBOS 04R --wind 25 whitecaps capture on aef9117",
   "resource": "heavy-job",
   "schema_version": 1,
   "state": "held",
   "token": "94ed1e54cf2a4bc69d54b80b89e57669",
-  "updated_at": "2026-11-29T20:39:55+00:00"
+  "updated_at": "2026-11-29T20:52:07+00:00"
 }

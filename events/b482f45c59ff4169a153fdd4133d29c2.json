@@ -1,0 +1,11 @@
+{
+  "action": "renew",
+  "agent": "antigravity",
+  "expires_at": "2026-11-29T21:02:07+00:00",
+  "reason": "Continuing sunlit KBOS 04R --wind 25 whitecaps capture on aef9117",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "94ed1e54cf2a4bc69d54b80b89e57669",
+  "updated_at": "2026-11-29T20:52:07+00:00"
+}
