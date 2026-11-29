@@ -1,10 +1,10 @@
 {
-  "agent": "claude",
-  "expires_at": "2026-11-29T16:53:33+00:00",
-  "reason": "full verify of lane 4979596 before landing",
+  "agent": "antigravity",
+  "expires_at": "2026-11-29T17:27:22+00:00",
+  "reason": "KBOS before/after look captures (longfellow-near + fortpoint) for antigravity/glass-reflections",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "fb8c1b96c56649439a4737f8f821c13a",
-  "updated_at": "2026-11-29T16:53:33+00:00"
+  "state": "held",
+  "token": "a1b8ce355bd0415ba26bea6cad071295",
+  "updated_at": "2026-11-29T16:57:22+00:00"
 }
