@@ -264,7 +264,7 @@ impl ElevationStream {
     pub fn new(initial: SurfaceSnapshot, cache_root: Option<PathBuf>) -> Self {
         let terrain = Arc::new(WorldTerrain::new(initial.clone()));
         Self {
-            fetcher: Fetcher::new(terrarium(cache_root), 4, TerrainTile::from_png),
+            fetcher: Fetcher::new(terrarium(cache_root), 4, TerrainTile::from_png_mended),
             working: initial,
             terrain,
             backoff: Backoff::default(),

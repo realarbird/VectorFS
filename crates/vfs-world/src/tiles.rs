@@ -83,33 +83,223 @@ impl TerrainTile {
             heights: heights.into_boxed_slice(),
         })
     }
+    /// A Terrarium PNG's heights as they are, bit for bit: the fixtures pin these.
     pub fn from_png(key: TileKey, bytes: &[u8]) -> Result<Self, WorldError> {
-        if bytes.len() > 1024 * 1024 {
-            return Err(WorldError::Tile("encoded tile exceeds 1MiB"));
+        let mut tile = Self::from_heights(key, decode_png(bytes)?)?;
+        tile.source_hash = Some(format!("{:x}", Sha256::digest(bytes)));
+        Ok(tile)
+    }
+    /// What the elevation stream loads: [`Self::from_png`]'s heights mended ([`mend`]), so a pixel
+    /// no ground has, or a needle, neither stands in the terrain drawn nor in the ground flown
+    /// over. A tile without either is [`Self::from_png`]'s, its hash too.
+    pub fn from_png_mended(key: TileKey, bytes: &[u8]) -> Result<Self, WorldError> {
+        let mut heights = decode_png(bytes)?;
+        let mended = mend(key, &mut heights)?;
+        if mended > 0 {
+            log::debug!("elevation {}: {mended} pixels mended", key.name());
         }
-        let mut decoder = png::Decoder::new(Cursor::new(bytes));
-        decoder.set_transformations(png::Transformations::EXPAND);
-        let mut reader = decoder.read_info()?;
-        if reader.info().width != 256
-            || reader.info().height != 256
-            || reader.info().bit_depth != png::BitDepth::Eight
-        {
-            return Err(WorldError::Tile("expected 256x256 8-bit Terrarium PNG"));
-        }
-        let mut buffer =
-            vec![0; reader.output_buffer_size().ok_or(WorldError::Tile("invalid PNG output size"))?];
-        let info = reader.next_frame(&mut buffer)?;
-        let channels = match info.color_type {
-            png::ColorType::Rgb => 3,
-            png::ColorType::Rgba => 4,
-            _ => return Err(WorldError::Tile("expected RGB/RGBA or expanded indexed PNG")),
-        };
-        let heights = buffer[..info.buffer_size()]
-            .chunks_exact(channels)
-            .map(|p| (f64::from(p[0]) * 256.0 + f64::from(p[1]) + f64::from(p[2]) / 256.0 - 32768.0) as f32)
-            .collect();
         let mut tile = Self::from_heights(key, heights)?;
         tile.source_hash = Some(format!("{:x}", Sha256::digest(bytes)));
         Ok(tile)
+    }
+}
+/// A Terrarium PNG's heights, row by row.
+fn decode_png(bytes: &[u8]) -> Result<Vec<f32>, WorldError> {
+    if bytes.len() > 1024 * 1024 {
+        return Err(WorldError::Tile("encoded tile exceeds 1MiB"));
+    }
+    let mut decoder = png::Decoder::new(Cursor::new(bytes));
+    decoder.set_transformations(png::Transformations::EXPAND);
+    let mut reader = decoder.read_info()?;
+    if reader.info().width != 256
+        || reader.info().height != 256
+        || reader.info().bit_depth != png::BitDepth::Eight
+    {
+        return Err(WorldError::Tile("expected 256x256 8-bit Terrarium PNG"));
+    }
+    let mut buffer = vec![0; reader.output_buffer_size().ok_or(WorldError::Tile("invalid PNG output size"))?];
+    let info = reader.next_frame(&mut buffer)?;
+    let channels = match info.color_type {
+        png::ColorType::Rgb => 3,
+        png::ColorType::Rgba => 4,
+        _ => return Err(WorldError::Tile("expected RGB/RGBA or expanded indexed PNG")),
+    };
+    Ok(buffer[..info.buffer_size()]
+        .chunks_exact(channels)
+        .map(|p| (f64::from(p[0]) * 256.0 + f64::from(p[1]) + f64::from(p[2]) / 256.0 - 32768.0) as f32)
+        .collect())
+}
+
+/// Heights no ground has: under the deepest sea floor or over the highest peak, Terrarium's black
+/// and white pixels (-32 768 and 32 767 m) among them. A zoom-12 tile near 43.05 N, 71.13 W came
+/// with its top row alternating between the two, which stood a 32 km column on KBOS's horizon.
+pub const LOWEST_M: f32 = -11_500.0;
+pub const HIGHEST_M: f32 = 9_000.0;
+/// A needle: a pixel further from the median of its neighbours than `NEEDLE_M`, or `NEEDLE_SLOPE`
+/// times the pixel's width where that is more. No ground rises so steeply on every side of a
+/// pixel; zoom-10 tiles round Boston hold one- and two-pixel needles of 600 to 1 700 m over
+/// ground some 260 m up, and the fixtures' zoom-8 tiles three, one of 6 512 m in Wyoming, whose
+/// highest peak is 4 209 m. Where a pixel is a few kilometres wide, from zoom 6 or so, a mountain
+/// fits in it and nothing is taken for a needle.
+pub const NEEDLE_M: f64 = 300.0;
+pub const NEEDLE_SLOPE: f64 = 3.0;
+
+/// Mends `heights`, a tile's pixels row by row: heights no ground has and needles are dropped,
+/// and each dropped pixel takes the mean of its kept neighbours, ring by ring from the kept ground
+/// in. A pixel is judged against the median of its kept neighbours, or where fewer than three are
+/// kept, of the kept pixels two or three away: so a cluster of bad pixels (a zoom-14 tile in
+/// Boston Harbor holds pits of 5 500 to 10 850 m in a few rows) is peeled from its edges in, pass
+/// by pass, until no more drop. Returns how many it mended; a tile with no ground left is an error.
+pub fn mend(key: TileKey, heights: &mut [f32]) -> Result<usize, WorldError> {
+    const N: usize = TILE_SIZE;
+    if heights.len() != N * N {
+        return Err(WorldError::Tile("invalid decoded heights"));
+    }
+    let rows = f64::from(1_u32 << key.z);
+    let lat = inverse_mercator_v((f64::from(key.y) + 0.5) / rows);
+    let pixel_m = std::f64::consts::TAU * 6_378_137.0 * math::cos(lat) / rows / N as f64;
+    let needle = NEEDLE_M.max(NEEDLE_SLOPE * pixel_m);
+    // The pixels up to `r` away from pixel `i`, inside the tile, `i` not among them.
+    let around = |i: usize, r: isize| {
+        let (x, y) = ((i % N) as isize, (i / N) as isize);
+        (-r..=r)
+            .flat_map(move |dy| (-r..=r).map(move |dx| (x + dx, y + dy)))
+            .filter(move |&(nx, ny)| {
+                (nx, ny) != (x, y) && (0..N as isize).contains(&nx) && (0..N as isize).contains(&ny)
+            })
+            .map(|(nx, ny)| ny as usize * N + nx as usize)
+    };
+    let mut dropped: Vec<bool> = heights.iter().map(|h| !(LOWEST_M..=HIGHEST_M).contains(h)).collect();
+    // Needles, pass by pass, each pass against the pixels kept as it began, so the order within a
+    // pass doesn't matter; after the first, only pixels near one just dropped are judged again.
+    let mut judge: Vec<usize> = (0..N * N).collect();
+    for _ in 0..N {
+        let needles: Vec<usize> = judge
+            .iter()
+            .copied()
+            .filter(|&i| {
+                if dropped[i] {
+                    return false;
+                }
+                // Most pixels lie within a needle's height of all their neighbours, so of their median.
+                let (x, y) = (i % N, i / N);
+                if (1..N - 1).contains(&x) && (1..N - 1).contains(&y) {
+                    let (mut low, mut high, mut kept) = (f32::INFINITY, f32::NEG_INFINITY, true);
+                    for j in [i - N - 1, i - N, i - N + 1, i - 1, i + 1, i + N - 1, i + N, i + N + 1] {
+                        kept &= !dropped[j];
+                        low = low.min(heights[j]);
+                        high = high.max(heights[j]);
+                    }
+                    let h = heights[i];
+                    if kept && f64::from((h - low).abs()) <= needle && f64::from((high - h).abs()) <= needle {
+                        return false;
+                    }
+                }
+                // The kept pixels one away, or two or three where fewer than three are, in place.
+                let mut kept = [0.0_f32; 48];
+                let mut k = 0;
+                for r in 1..=3 {
+                    k = 0;
+                    for j in around(i, r).filter(|&j| !dropped[j]) {
+                        kept[k] = heights[j];
+                        k += 1;
+                    }
+                    if k >= 3 {
+                        break;
+                    }
+                }
+                if k < 3 {
+                    return false;
+                }
+                let kept = &mut kept[..k];
+                kept.sort_unstable_by(f32::total_cmp);
+                let median = if k % 2 == 1 {
+                    f64::from(kept[k / 2])
+                } else {
+                    (f64::from(kept[k / 2 - 1]) + f64::from(kept[k / 2])) / 2.0
+                };
+                (f64::from(heights[i]) - median).abs() > needle
+            })
+            .collect();
+        if needles.is_empty() {
+            break;
+        }
+        for &i in &needles {
+            dropped[i] = true;
+        }
+        let mut next: Vec<usize> =
+            needles.iter().flat_map(|&i| around(i, 3)).filter(|&j| !dropped[j]).collect();
+        next.sort_unstable();
+        next.dedup();
+        judge = next;
+    }
+    let mut left: Vec<usize> = (0..N * N).filter(|&i| dropped[i]).collect();
+    let mended = left.len();
+    if mended == N * N {
+        return Err(WorldError::Tile("no ground in the tile"));
+    }
+    while !left.is_empty() {
+        let filled: Vec<(usize, f32)> = left
+            .iter()
+            .filter_map(|&i| {
+                let (sum, count) = around(i, 1)
+                    .filter(|&j| !dropped[j])
+                    .fold((0.0_f64, 0_u32), |(s, c), j| (s + f64::from(heights[j]), c + 1));
+                (count > 0).then(|| (i, (sum / f64::from(count)) as f32))
+            })
+            .collect();
+        for &(i, h) in &filled {
+            heights[i] = h;
+            dropped[i] = false;
+        }
+        left.retain(|&i| dropped[i]);
+    }
+    Ok(mended)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A row of Terrarium's black and white pixels takes the ground beside it, and a needle its
+    /// neighbours' height; a cliff, a peak and a tile with nothing wrong stay as they are.
+    #[test]
+    fn mending_drops_heights_no_ground_has_and_needles_only() {
+        let key = TileKey { z: 10, x: 309, y: 378 };
+        let ground = |x: usize, y: usize| 200.0 + x as f32 * 0.5 + y as f32 * 0.25;
+        let mut heights: Vec<f32> =
+            (0..TILE_SIZE * TILE_SIZE).map(|i| ground(i % TILE_SIZE, i / TILE_SIZE)).collect();
+        let clean = heights.clone();
+        assert_eq!(mend(key, &mut heights).unwrap(), 0);
+        assert_eq!(heights, clean);
+        for (x, h) in heights[..TILE_SIZE].iter_mut().enumerate() {
+            *h = if x % 2 == 0 { -32768.0 } else { 32767.0 };
+        }
+        heights[100 * TILE_SIZE + 50] = 1987.0;
+        heights[99 * TILE_SIZE + 50] = 1947.0;
+        assert_eq!(mend(key, &mut heights).unwrap(), TILE_SIZE + 2);
+        for (i, (h, c)) in heights.iter().zip(&clean).enumerate() {
+            assert!((h - c).abs() < 1.0, "pixel {i}: {h} for {c}");
+        }
+        // A pit three pixels square, 10 km deep, in ground at sea level.
+        let mut heights = vec![1.0; TILE_SIZE * TILE_SIZE];
+        for y in 40..43 {
+            for x in 60..63 {
+                heights[y * TILE_SIZE + x] = -10_000.0;
+            }
+        }
+        assert_eq!(mend(key, &mut heights).unwrap(), 9);
+        assert!(heights.iter().all(|&h| (h - 1.0).abs() < 1e-6), "the pit is filled");
+        // A cliff 1 000 m high between two pixels, and a peak 250 m over its neighbours, at zoom 14.
+        let key = TileKey { z: 14, x: 4960, y: 6059 };
+        let mut heights: Vec<f32> =
+            (0..TILE_SIZE * TILE_SIZE).map(|i| if i % TILE_SIZE < 128 { 0.0 } else { 1000.0 }).collect();
+        heights[10 * TILE_SIZE + 10] = 250.0;
+        let kept = heights.clone();
+        assert_eq!(mend(key, &mut heights).unwrap(), 0);
+        assert_eq!(heights, kept);
+        // No ground at all.
+        let mut heights = vec![32767.0; TILE_SIZE * TILE_SIZE];
+        assert!(mend(key, &mut heights).is_err());
     }
 }

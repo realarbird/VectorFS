@@ -71,6 +71,24 @@ backoff tests use fixture transports and never access the network.
 
 AWC endpoint and request guidance: <https://aviationweather.gov/data/api/>.
 
+## Mended elevation
+
+`TerrainTile::from_png` decodes a Terrarium PNG bit for bit; the fixtures' manifest pins its
+heights. The elevation stream loads with `TerrainTile::from_png_mended`, which mends them first
+(`tiles::mend`): a height no ground has (under -11 500 m or over 9 000 m, so Terrarium's black and
+white pixels, -32 768 and 32 767 m) and a needle (further from the median of its kept neighbours
+than 300 m, or three pixel widths where that is more, so nothing from zoom 6 or so down) are
+dropped, and each dropped pixel takes the mean of its kept neighbours, ring by ring inwards. A
+pixel with fewer than three kept neighbours is judged against the kept pixels two or three away,
+and the passes repeat until nothing more drops, so a cluster is peeled from its edges in. A
+zoom-12 tile 77 km north of KBOS came with a block of black and white pixels, 27 by 29, whose
+32 km column stood on KBOS's horizon in every capture; zoom-10 tiles round Boston hold needles of
+600 to 1 700 m, and a zoom-14 tile in Boston Harbor pits 5 to 11 km deep. Of the 4 903 tiles
+cached round KBOS and KJAC, 212 are mended (1 831 pixels, most of them in that block), at about
+1.1 ms a tile against some 1.3 ms to decode it. Of the fixtures' 104 tiles, exactly three pixels
+change, one in each of three zoom-8 tiles, all of them needles of 1 300 to 4 700 m (one of 6 512 m
+in Wyoming, whose highest peak is 4 209 m); the Tetons' peaks don't.
+
 ## Terrarium disk budget
 
 `stream::terrarium` keeps completed elevation tiles under `$VFS_CACHE/terrarium`. The default budget

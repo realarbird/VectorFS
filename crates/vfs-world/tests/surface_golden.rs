@@ -149,6 +149,38 @@ fn every_png_and_decoded_height_hash_matches_frozen_manifest() {
     }
     assert_eq!(count, 104);
 }
+/// The elevation stream's decoder mends the fixtures' three needles, a pixel each of three zoom-8
+/// tiles standing 1 300 to 4 700 m off the ground round it (6 512 m in Wyoming, whose highest peak
+/// is 4 209 m), and leaves every other pixel of the 104 tiles as `from_png` decodes it.
+#[test]
+fn the_stream_mends_the_fixtures_needles_and_nothing_else() {
+    let m = manifest();
+    let mut changed = Vec::new();
+    for row in m["tiles"].as_array().expect("tiles") {
+        let key = TileKey::new(
+            row["z"].as_u64().expect("z") as u8,
+            row["x"].as_u64().expect("x") as u32,
+            row["y"].as_u64().expect("y") as u32,
+        )
+        .expect("key");
+        let bytes =
+            fs::read(root().join("tests/fixtures").join(row["file"].as_str().expect("file"))).expect("PNG");
+        let (raw, mended) =
+            (TerrainTile::from_png(key, &bytes).unwrap(), TerrainTile::from_png_mended(key, &bytes).unwrap());
+        assert_eq!(raw.source_hash(), mended.source_hash());
+        for (i, (a, b)) in raw.heights().iter().zip(mended.heights()).enumerate() {
+            if a.to_bits() != b.to_bits() {
+                changed.push(((key.z, key.x, key.y), (i % 256, i / 256), *a, *b));
+            }
+        }
+    }
+    changed.sort_by_key(|c| (c.0, c.1));
+    let at: Vec<_> = changed.iter().map(|c| (c.0, c.1)).collect();
+    assert_eq!(at, [((8, 50, 93), (102, 225)), ((8, 76, 95), (169, 210)), ((8, 78, 93), (22, 103))]);
+    for (_, _, raw, mended) in changed {
+        assert!((raw - mended).abs() > 1000.0, "{raw} m mended to {mended} m");
+    }
+}
 #[test]
 fn sampling_has_no_query_history_and_pinned_publications_do_not_change() {
     let a = surface("KJAC", "resident");
