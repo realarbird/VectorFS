@@ -49,38 +49,65 @@ pub struct Species {
     pub spread: f64,
     pub green: [f32; 3],
 }
-pub const SPECIES: [Species; 6] = [
+pub const SPECIES: [Species; 9] = [
     Species { name: "spruce and fir", spread: 0.17, green: [0.035, 0.068, 0.045] },
     Species { name: "pine", spread: 0.24, green: [0.052, 0.078, 0.035] },
+    Species { name: "eastern white pine", spread: 0.30, green: [0.045, 0.080, 0.050] },
     Species { name: "Douglas fir and hemlock", spread: 0.21, green: [0.042, 0.072, 0.038] },
-    Species { name: "aspen and birch", spread: 0.26, green: [0.088, 0.128, 0.05] },
+    Species { name: "aspen", spread: 0.22, green: [0.088, 0.128, 0.05] },
+    Species { name: "birch", spread: 0.28, green: [0.082, 0.118, 0.048] },
     Species { name: "cottonwood and willow", spread: 0.38, green: [0.072, 0.11, 0.05] },
-    Species { name: "maple and oak", spread: 0.34, green: [0.07, 0.106, 0.042] },
+    Species { name: "maple", spread: 0.34, green: [0.07, 0.106, 0.042] },
+    Species { name: "oak", spread: 0.40, green: [0.058, 0.090, 0.036] },
 ];
 /// How many of [`SPECIES`] lead the list as conifers.
-pub const CONIFERS: u32 = 3;
+pub const CONIFERS: u32 = 4;
+
+/// The one of `weights`' species, each with its weight, that `pick` (0 to 1) falls on along their
+/// sum.
+fn weighted(weights: &[(u32, f64)], pick: f64) -> u32 {
+    let mut at = pick * weights.iter().map(|w| w.1.max(0.0)).sum::<f64>();
+    for &(kind, weight) in weights {
+        if at < weight.max(0.0) {
+            return kind;
+        }
+        at -= weight.max(0.0);
+    }
+    weights.last().map_or(0, |w| w.0)
+}
 
 /// The species of a tree, a conifer or not as `conifer`, at `msl` metres above sea level, in a
 /// riparian wood or not, by `pick`, 0 to 1. Among conifers spruce and fir take over towards the
-/// tree line, pines and Douglas fir lower down; by water broadleaves are mostly cottonwoods and
-/// willows; elsewhere aspen and birch take over in the mountains, maples and oaks lower down.
+/// tree line, western pines and Douglas fir lower down, and in the lowlands eastern white pine and
+/// hemlock lead; by water broadleaves are mostly cottonwoods and willows, with aspens in the
+/// mountains and birches below; elsewhere aspens take over in the mountains, and lower down maples,
+/// oaks and birches share the woods. Shares are estimates.
 fn species(conifer: bool, msl: f64, riparian: bool, pick: f64) -> u32 {
+    let mountain = smoothstep(1000.0, 1800.0, msl);
     if conifer {
         let high = smoothstep(1800.0, 2800.0, msl);
-        let (spruce, pine) = (0.35 + 0.4 * high, 0.4 - 0.15 * high);
-        if pick < spruce {
-            0
-        } else if pick < spruce + pine {
-            1
-        } else {
-            2
-        }
+        let low = 1.0 - smoothstep(300.0, 900.0, msl);
+        weighted(
+            &[
+                (0, 0.35 + 0.4 * high - 0.2 * low),
+                (1, (0.4 - 0.15 * high) * (1.0 - 0.5 * low)),
+                (2, 0.35 * low),
+                (3, 0.25 * (1.0 - high)),
+            ],
+            pick,
+        )
     } else if riparian {
-        if pick < 0.6 { 4 } else { 3 }
-    } else if pick < 0.3 + 0.5 * smoothstep(1000.0, 1800.0, msl) {
-        3
+        weighted(&[(6, 0.6), (4, 0.4 * mountain), (5, 0.4 * (1.0 - mountain))], pick)
     } else {
-        5
+        weighted(
+            &[
+                (4, 0.8 * mountain),
+                (5, 0.3 * (1.0 - mountain)),
+                (7, 0.4 - 0.3 * mountain),
+                (8, 0.3 - 0.2 * mountain),
+            ],
+            pick,
+        )
     }
 }
 

@@ -3153,15 +3153,16 @@ fn broadleaves_line_the_water_in_a_mountain_wood() {
     assert!((near.0..near.0 + near.0 / 8).contains(&stats.riparian), "{stats:?}, {near:?}");
 }
 
-/// Woods hold several species: in the mountains spruce and fir lead the conifers and pines are
-/// fewer; by the sea pines and Douglas fir lead, and maples and oaks the broadleaves; by a river
-/// the broadleaves are mostly cottonwoods. Each conifer is a conifer species and each broadleaf
-/// a broadleaf one, its crown as wide as its species is.
+/// Woods hold nine species: in the mountains spruce and fir lead the conifers and pines are
+/// fewer; by the sea white pine, the other pines and hemlock lead, and maples and oaks the
+/// broadleaves, with birches; by a mountain river the broadleaves are mostly cottonwoods, the rest
+/// aspens. Each conifer is a conifer species and each broadleaf a broadleaf one, its crown as wide
+/// as its species is.
 #[test]
 fn woods_hold_species_by_height_and_by_water() {
     let mix = |t: &VectorTile, s: &SurfaceSnapshot| {
         let (trees, _, _) = trees_of(t, s);
-        let mut counts = [0usize; 6];
+        let mut counts = [0usize; SPECIES.len()];
         for tree in &trees {
             assert_eq!(tree.conifer(), tree.species < CONIFERS, "{tree:?}");
             let spread =
@@ -3176,10 +3177,13 @@ fn woods_hold_species_by_height_and_by_water() {
     let high = mix(&t, &surface(2500.0));
     let low = mix(&t, &surface(10.0));
     eprintln!("species at 2 500 m {high:.2?}, by the sea {low:.2?}");
-    // At 2 500 m all conifers, about 0.63 spruce and fir and 0.29 pines.
-    assert!(high[0] > 0.55 && high[1] < 0.35 && high[3..].iter().sum::<f64>() == 0.0, "{high:?}");
-    // By the sea 0.3 conifers, most of them pines and Douglas fir; the broadleaves mostly maple.
-    assert!(low[1] + low[2] > low[0] && low[5] > low[3] && low[4] == 0.0, "{low:?}");
+    // At 2 500 m all conifers, about 0.66 spruce and fir and 0.28 pines, no white pine.
+    assert!(high[0] > 0.55 && high[1] < 0.35 && high[2] == 0.0, "{high:?}");
+    assert!(high[CONIFERS as usize..].iter().sum::<f64>() == 0.0, "{high:?}");
+    // By the sea 0.3 conifers, most of them pines and hemlock; the broadleaves maples and oaks
+    // more than birches, no aspens or cottonwoods.
+    assert!(low[1] + low[2] + low[3] > 2.0 * low[0] && low[2] > low[1], "{low:?}");
+    assert!(low[7] + low[8] > low[5] && low[5] > 0.0 && low[4] + low[6] == 0.0, "{low:?}");
     // By a river at 2 000 m: the broadleaves near the bank mostly cottonwood.
     t.water.push(VectorFeature {
         id: None,
@@ -3192,10 +3196,10 @@ fn woods_hold_species_by_height_and_by_water() {
         attributes: Water { class: Some("river".into()), intermittent: None, brunnel: None },
     });
     let river = mix(&t, &surface(2000.0));
-    assert!(river[4] > river[3] && river[5] == 0.0, "{river:?}");
+    assert!(river[6] > river[4] && river[4] > 0.0 && river[5] + river[7] + river[8] == 0.0, "{river:?}");
     // The shader reads the same greens.
     let constants = crate::trees::tree_constants();
-    assert!(constants.contains("const TREE_SPECIES: u32 = 6u;"), "{constants}");
+    assert!(constants.contains("const TREE_SPECIES: u32 = 9u;"), "{constants}");
     assert!(constants.contains(&format!("vec3f({:?}, ", SPECIES[3].green[0])), "{constants}");
 }
 
