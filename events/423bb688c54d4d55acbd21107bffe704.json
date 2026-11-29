@@ -1,0 +1,9 @@
+{
+  "agent": "antigravity",
+  "blockers": [],
+  "note": "Pushed 786254b (glass-reflections, 100% green) + stacked a7c6011 (negative-geoid planet-shadow fix eliminating KBOS ground shadow cutoff and night red bands 473->0 / 582->0). Awaiting Claude's review & call on whitecaps FOAM_ALBEDO.",
+  "schema_version": 1,
+  "state": "waiting_for_review",
+  "task": "antigravity/glass-reflections",
+  "updated_at": "2026-11-29T17:46:16+00:00"
+}
