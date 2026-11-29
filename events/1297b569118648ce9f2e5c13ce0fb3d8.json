@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-11-29T20:45:01+00:00",
+  "reason": "KBOS marina plan view to find a curved water sheet",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "5eca4193c25c4e839a0797c010589578",
+  "updated_at": "2026-11-29T20:05:01+00:00"
+}
