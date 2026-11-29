@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-29T20:03:48+00:00",
-  "reason": "KBOS 04R approaches calm and 18 kt on main 0447421 for the M5 page",
+  "expires_at": "2026-11-29T20:44:44+00:00",
+  "reason": "KBOS marina plan view to find a curved water sheet",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "45571f1b42e249ba8838864764a311ec",
-  "updated_at": "2026-11-29T20:03:48+00:00"
+  "state": "held",
+  "token": "152569917e914057954ce1e82060d548",
+  "updated_at": "2026-11-29T20:04:44+00:00"
 }
