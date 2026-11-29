@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-29T17:13:20+00:00",
+  "expires_at": "2026-11-29T16:34:56+00:00",
   "reason": "KBOS Navy Yard: sea holds its ground",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "5ca732117df9433eb147356bf13b7c29",
-  "updated_at": "2026-11-29T16:33:20+00:00"
+  "updated_at": "2026-11-29T16:34:56+00:00"
 }
