@@ -1,0 +1,9 @@
+{
+  "agent": "claude",
+  "blockers": [],
+  "note": "Main at aef9117 (code 951dba8, verify 650/0/8): reflections on screen, overcast mirror, gust drift, Koepke whitecaps, rivers at sea level, surf only on open shores (join + cross-tile shelter), and Antigravity's glass horizon + planet shadow fixes. M5 page v7 published for the user.",
+  "schema_version": 1,
+  "state": "idle",
+  "task": "landed main aef9117",
+  "updated_at": "2026-11-29T20:39:32+00:00"
+}
