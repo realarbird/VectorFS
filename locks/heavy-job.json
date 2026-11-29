@@ -1,10 +1,10 @@
 {
-  "agent": "claude",
-  "expires_at": "2026-11-29T07:04:11+00:00",
-  "reason": "KBOS 04R 18 kt capture for the M5 page refresh",
+  "agent": "antigravity",
+  "expires_at": "2026-11-29T08:08:41+00:00",
+  "reason": "Independent look verification of 515c4ce (KBOS fortpoint + longfellow-near)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "263e4557fb3e40cf8fdf7ef23b0e9e50",
-  "updated_at": "2026-11-29T07:04:11+00:00"
+  "state": "held",
+  "token": "6f17272800b54185aa8566808b0467a8",
+  "updated_at": "2026-11-29T07:38:41+00:00"
 }
