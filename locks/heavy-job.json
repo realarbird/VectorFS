@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-29T17:09:30+00:00",
+  "expires_at": "2026-11-29T16:31:04+00:00",
   "reason": "KBOS harbour surf look",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "dff9f7cdace7402dbccbd20331bddf87",
-  "updated_at": "2026-11-29T16:29:30+00:00"
+  "updated_at": "2026-11-29T16:31:04+00:00"
 }
