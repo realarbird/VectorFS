@@ -738,6 +738,25 @@ fn points_inside_a_tile_are_on_its_contact_tile() {
                 let (lat, lon) = geo(key, DVec2::new(p.x.into(), p.y.into()), extent);
                 assert_eq!(crate::mesh::contact_tile(key, p, extent), TileKey::at(lat, lon, 14).ok());
             }
+            // So are points off the grid, which rounding could carry over an edge: half a unit
+            // inside the east edge rounds onto the next tile, but lies on this one.
+            let f = f64::from(extent);
+            for at in [
+                DVec2::new(f - 0.4, f / 2.0),
+                DVec2::new(0.3, 17.25),
+                DVec2::new(f / 2.0 + 0.37, f - 1.0 - 1e-9),
+                DVec2::new(1.0, 1.0),
+                DVec2::new(f + 0.2, f / 3.0),
+                DVec2::new(-0.2, -0.2),
+            ] {
+                let (lat, lon) = geo(key, at, extent);
+                assert_eq!(
+                    crate::mesh::contact_tile_near(key, at, extent),
+                    TileKey::at(lat, lon, 14).ok(),
+                    "{at}"
+                );
+            }
+            assert_eq!(crate::mesh::contact_tile_near(key, DVec2::new(f - 0.4, f / 2.0), extent), Some(key));
         }
     }
     assert!(checked > 100_000, "{checked}");

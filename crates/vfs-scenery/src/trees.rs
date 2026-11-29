@@ -8,7 +8,7 @@
 //! mostly broadleaf, the Rockies' mostly pine, spruce and fir.
 
 use crate::ExclusionPolygon;
-use crate::mesh::{Dependencies, dependency_keys, ecef, geo};
+use crate::mesh::{Dependencies, dependency_near, ecef, geo};
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec2, DVec3};
 use std::collections::BTreeSet;
@@ -412,8 +412,7 @@ pub(crate) fn place_trees(
                         stats.cleared += 1;
                         continue;
                     }
-                    let rounded = Point { x: p.x.round() as i32, y: p.y.round() as i32 };
-                    dependency_keys(key, rounded, EXTENT as u32, targets);
+                    dependency_near(key, p, EXTENT as u32, targets);
                     let sample = surface.sample_height(lat, lon);
                     if sample.quality == TerrainQuality::Stale {
                         stats.missing_surface += 1;

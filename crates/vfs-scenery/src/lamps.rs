@@ -8,13 +8,13 @@
 //! Lamps stand where a road crosses a global grid, so neighbouring tiles agree on them whatever
 //! their pieces of the road are, and each is kept only by the tile its place on the road lies in.
 
-use crate::mesh::{Dependencies, dependency_keys, ecef, geo};
+use crate::mesh::{Dependencies, dependency_near, ecef, geo};
 use glam::{DVec2, DVec3};
 use vfs_core::{geodesy::WGS84_A, types::TerrainQuality};
 use vfs_world::{
     SurfaceSnapshot,
     tiles::inverse_mercator_v,
-    vector::{Geometry, Point, VectorTile},
+    vector::{Geometry, VectorTile},
 };
 
 /// Lamps kept for one tile at most; past this the tile's remaining roads stay dark.
@@ -255,8 +255,7 @@ pub(crate) fn place_lamps(
                     }
                     let sided = if fixture.staggered { if k % 2 == 0 { 1.0 } else { -1.0 } } else { side };
                     let at = on_road + normal * setback * sided;
-                    let rounded = |p: DVec2| Point { x: p.x.round() as i32, y: p.y.round() as i32 };
-                    dependency_keys(key, rounded(at), EXTENT as u32, targets);
+                    dependency_near(key, at, EXTENT as u32, targets);
                     let (lat, lon) = geo(key, at, EXTENT as u32);
                     let sample = surface.sample_height(lat, lon);
                     let mut ground = sample.height_ellipsoid;

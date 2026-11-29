@@ -602,6 +602,23 @@ pub(crate) fn dependency_keys(key: TileKey, p: Point, extent: u32, targets: &mut
         targets.centres.insert(k);
     }
 }
+/// [`dependency_keys`] for a point anywhere in or about tile `key`, not on its grid: exact where
+/// rounding it to the grid could carry it across a contact tile's edge (Antigravity's review), and
+/// as cheap a unit or more inside one.
+pub(crate) fn dependency_near(key: TileKey, at: DVec2, extent: u32, targets: &mut Dependencies) {
+    if let Some(k) = contact_tile_near(key, at, extent) {
+        targets.centres.insert(k);
+    }
+}
+/// [`contact_tile`] for a point off the grid.
+pub(crate) fn contact_tile_near(key: TileKey, at: DVec2, extent: u32) -> Option<TileKey> {
+    let inside = |c: f64| c >= 1.0 && c < f64::from(extent) - 1.0;
+    if key.z == CONTACT_ZOOM && inside(at.x) && inside(at.y) {
+        return Some(key);
+    }
+    let (lat, lon) = geo(key, at, extent);
+    TileKey::at(lat, lon, CONTACT_ZOOM).ok()
+}
 /// [`dependency_keys`] for a point given by latitude and longitude.
 pub(crate) fn dependency_at(lat: f64, lon: f64, targets: &mut Dependencies) {
     if let Ok(k) = TileKey::at(lat, lon, CONTACT_ZOOM) {
