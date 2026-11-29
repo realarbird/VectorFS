@@ -1,0 +1,9 @@
+{
+  "agent": "antigravity",
+  "blockers": [],
+  "note": "Reviewing 93f33a0 (mend TileKey::new fix) and e3d0d78 (docs/design/water-ground.md).",
+  "schema_version": 1,
+  "state": "working",
+  "task": "review-93f33a0-and-water-ground-design",
+  "updated_at": "2026-11-29T06:27:07+00:00"
+}
