@@ -1366,6 +1366,14 @@ fn rivers_follow_the_ground_where_lakes_lie_flat() {
     }
     // 3000 of the tile's 4096 units: some 94 m of fall.
     assert!(high - low > 90.0, "the river falls only {:.1} m", high - low);
+
+    // Over the sea floor (the elevation's bathymetry, 10 m down), as where a river meets a
+    // harbour, it stands at the sea's level, as the sea does, not sagging to the floor.
+    let floor = surface(-10.0);
+    let mouth =
+        build_buildings(&with_water(decode_tile(key(), "test", &[]).unwrap(), "river"), &floor).unwrap();
+    let heights = water_msl(&mouth, &floor);
+    assert!(!heights.is_empty() && heights.iter().all(|h| (h - 1.75).abs() < 0.01), "{heights:?}");
 }
 
 /// A building shades the ground on the side away from the sun. Seen from straight above, a 60 m

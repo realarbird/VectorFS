@@ -325,7 +325,8 @@ ground as decals by vfs-render's decal stage (`vs_road` and `fs_road` in scenery
   each water polygon but intermittent ones and tunnels, triangulated, and every class a quarter
   metre over its level so the terrain's drape stays under it: the sea flat on a level of 1.5 m over
   mean sea level (about a mid-latitude high water), drawn at 1.75 m; a lake flat on its lowest
-  shore; a river at each vertex on the lowest ground within 15 m, so it falls along its course.
+  shore; a river at each vertex on the lowest ground within 15 m, so it falls along its course, but never
+  under the sea's level (near the sea that ground is often the sea floor).
 - **Surf** along the sea's shores, a strip 40 m into the water, on edges that are shores (not ones
   the tile's clipping made) and not sheltered: a shore is judged in pieces of at most 100 m, and a
   piece whose water meets another shore of the polygon or a pier within 300 m straight out gets

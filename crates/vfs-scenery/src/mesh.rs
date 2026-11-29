@@ -638,8 +638,13 @@ pub(crate) fn dependency_at(lat: f64, lon: f64, targets: &mut Dependencies) {
     }
 }
 /// The lowest ground at `ll` (where it is `here` metres above mean sea level) and at eight points
-/// [`RIVER_REACH_M`] around it. The points are placed by latitude and longitude, so neighbouring
-/// tiles find the same height for a vertex they share.
+/// [`RIVER_REACH_M`] around it, but never under the sea's level: a river can't lie below the sea it
+/// runs into, and one that low by a coast is tidal, at the sea's level. Near the sea the lowest
+/// ground found is often the sea floor (the elevation's bathymetry), metres down, and a river's
+/// surface sagged to it where it met the harbour, the Charles below its dam showing as a sheet
+/// bending down under the sea's level into the photograph. (Rivers in polders, under the sea's
+/// level inland, would stand too high; none lie in the regions here.) The points are placed by
+/// latitude and longitude, so neighbouring tiles find the same height for a vertex they share.
 fn lowest_near(
     surface: &SurfaceSnapshot,
     (lat, lon): (f64, f64),
@@ -649,14 +654,16 @@ fn lowest_near(
 ) -> f64 {
     let dlat = RIVER_REACH_M / WGS84_A;
     let dlon = dlat / lat.cos().max(1e-6);
-    (0..8).fold(here, |low, i| {
-        let (s, c) = (f64::from(i) * std::f64::consts::FRAC_PI_4).sin_cos();
-        let (lat, lon) = (lat + dlat * s, lon + dlon * c);
-        dependency_at(lat, lon, targets);
-        let sample = surface.sample_height(lat, lon);
-        *missing |= sample.quality == TerrainQuality::Stale;
-        low.min(sample.height_msl)
-    })
+    (0..8)
+        .fold(here, |low, i| {
+            let (s, c) = (f64::from(i) * std::f64::consts::FRAC_PI_4).sin_cos();
+            let (lat, lon) = (lat + dlat * s, lon + dlon * c);
+            dependency_at(lat, lon, targets);
+            let sample = surface.sample_height(lat, lon);
+            *missing |= sample.quality == TerrainQuality::Stale;
+            low.min(sample.height_msl)
+        })
+        .max(SEA_LEVEL_M)
 }
 fn cross(a: Point, b: Point, c: Point) -> i128 {
     (i128::from(b.x) - i128::from(a.x)) * (i128::from(c.y) - i128::from(a.y))
