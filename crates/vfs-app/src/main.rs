@@ -883,7 +883,10 @@ fn kjac_views(airport: &vfs_world::airports::Airport) -> Result<Vec<View>> {
 /// Saves views of `icao` by day and night once the ground and scenery under each have settled:
 /// `views`, or KJAC's own without them. KJAC's building kit stands at KJAC alone.
 fn capture_airport(dir: &std::path::Path, icao: &str, views: Vec<View>) -> Result<()> {
-    const SETTLE_LIMIT: Duration = Duration::from_secs(90);
+    // A view waits up to as long as `--capture-flight` waits for its buildings: on Antigravity's
+    // two-thread llvmpipe host KJAC's threshold view ran out its 90 s with 113 tile builds done and
+    // 76 tiles still to mesh, where the other two views settled.
+    const SETTLE_LIMIT: Duration = Duration::from_secs(180);
     std::fs::create_dir_all(dir)?;
     let mut world = world::World::new(world::airport(icao)?)?;
     let airport = world.airport.clone();
