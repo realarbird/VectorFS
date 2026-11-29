@@ -152,6 +152,8 @@ pub const NEEDLE_SLOPE: f64 = 3.0;
 /// by pass, until no more drop. Returns how many it mended; a tile with no ground left is an error.
 pub fn mend(key: TileKey, heights: &mut [f32]) -> Result<usize, WorldError> {
     const N: usize = TILE_SIZE;
+    // Its fields are public: a key past zoom 22 would overflow the shift below (Antigravity).
+    TileKey::new(key.z, key.x, key.y)?;
     if heights.len() != N * N {
         return Err(WorldError::Tile("invalid decoded heights"));
     }
@@ -301,5 +303,9 @@ mod tests {
         // No ground at all.
         let mut heights = vec![32767.0; TILE_SIZE * TILE_SIZE];
         assert!(mend(key, &mut heights).is_err());
+        // A key no tile has, refused before anything is shifted by its zoom.
+        let mut heights = vec![0.0; TILE_SIZE * TILE_SIZE];
+        assert!(mend(TileKey { z: 40, x: 0, y: 0 }, &mut heights).is_err());
+        assert!(TerrainTile::from_png_mended(TileKey { z: 40, x: 0, y: 0 }, b"not PNG").is_err());
     }
 }
