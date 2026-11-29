@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "antigravity",
+  "expires_at": "2026-11-29T16:28:40+00:00",
+  "reason": "Finished KBOS navyyard capture on b19577d",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "b0c504efdf55412eb6eb8615392eef75",
+  "updated_at": "2026-11-29T16:28:40+00:00"
+}
