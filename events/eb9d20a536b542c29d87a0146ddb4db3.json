@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-29T07:04:11+00:00",
+  "reason": "KBOS 04R 18 kt capture for the M5 page refresh",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "263e4557fb3e40cf8fdf7ef23b0e9e50",
+  "updated_at": "2026-11-29T07:04:11+00:00"
+}
