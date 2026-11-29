@@ -15,6 +15,7 @@ mod occlusion;
 mod pace;
 mod post;
 mod precipitation;
+mod reflections;
 mod renderer;
 mod shadow;
 mod stand_in;

@@ -49,6 +49,8 @@ pub enum Request {
     GpuTiming(bool),
     /// Turns sharpening of an upscaled frame on or off.
     Sharpen(bool),
+    /// Turns screen-space reflections on or off.
+    Reflections(bool),
     /// How wet paved surfaces look, 0 to 1.
     Wetness(f32),
     /// How hard rain falls around the eye, 0 to 1.
@@ -75,6 +77,8 @@ pub struct Render<'a> {
     pub output: (u32, u32),
     /// Whether an upscaled frame is sharpened.
     pub sharpen: bool,
+    /// Whether mirrors show what their reflected rays meet on screen.
+    pub reflections: bool,
     /// Whether pass times are being taken, and their running averages, milliseconds, once any
     /// frame has come back.
     pub timing: bool,
@@ -833,6 +837,10 @@ fn performance(
         let mut sharpen = render.sharpen;
         if ui.checkbox(&mut sharpen, "Sharpen the upscaled frame").changed() {
             requests.push(Request::Sharpen(sharpen));
+        }
+        let mut reflections = render.reflections;
+        if ui.checkbox(&mut reflections, "Reflections of what is on screen").changed() {
+            requests.push(Request::Reflections(reflections));
         }
         let mut timing = render.timing;
         if ui.checkbox(&mut timing, "GPU time per pass").changed() {

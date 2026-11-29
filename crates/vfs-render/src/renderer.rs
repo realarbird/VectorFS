@@ -19,6 +19,7 @@ use crate::lamps::{Lamp, LampsUniform};
 use crate::occlusion::{AmbientOcclusion, OcclusionView};
 use crate::post::{Exposure, Post};
 use crate::precipitation::{Precipitation, PrecipitationView};
+use crate::reflections::Reflections;
 use crate::shadow::{AircraftShadow, CASCADE_SPLITS, CascadeShadow, ShadowFocus, ShadowTarget, cascade};
 use crate::stand_in::StandIn;
 use crate::stars::Stars;
@@ -49,7 +50,7 @@ pub(crate) fn pre_exposure(sun_rise: f32) -> f32 {
     let t = (-sun_rise / PRE_EXPOSURE_NIGHT_DEG.to_radians().sin()).clamp(0.0, 1.0);
     (PRE_EXPOSURE_STOPS * t * t * (3.0 - 2.0 * t)).exp2()
 }
-const NEAR_PLANE_M: f32 = 0.05;
+pub(crate) const NEAR_PLANE_M: f32 = 0.05;
 /// The smallest render scale: below half the output's size, eight jitter positions leave output
 /// pixels sampled too rarely to stay sharp.
 pub const MIN_RENDER_SCALE: f32 = 0.5;
@@ -115,6 +116,7 @@ pub struct Renderer {
     /// How much sunlight gets through the cloud layer, drawn by the clouds before the resolve.
     cloud_shadow: CloudShadowMap,
     occlusion: AmbientOcclusion,
+    reflections: Reflections,
     temporal: Temporal,
     clouds: Clouds,
     stars: Stars,
@@ -300,16 +302,15 @@ impl Renderer {
         let lighting_pipeline = fullscreen_hot(
             gpu,
             "lighting",
-            vec![
-                ATMOSPHERE.into(),
-                VIEW_WGSL.into(),
-                FOG_WGSL.into(),
-                CLOUD_SHADOW.into(),
-                HAZE_LIGHT.into(),
-                LIGHTING.into(),
-            ],
+            resolve_sources(),
             &[&lighting_inputs_layout, &lighting_targets_layout],
             HDR_FORMAT,
+        );
+        let reflections = Reflections::new(
+            gpu,
+            &targets,
+            resolve_sources(),
+            [&lighting_inputs_layout, &lighting_targets_layout],
         );
 
         let tonemap_uniform = device.create_buffer(&wgpu::BufferDescriptor {
@@ -390,6 +391,7 @@ impl Renderer {
             cascades,
             cloud_shadow,
             occlusion,
+            reflections,
             temporal,
             clouds,
             stars,
@@ -441,6 +443,17 @@ impl Renderer {
             self.temporal.reset = true;
         }
         self.temporal.enabled = on;
+    }
+
+    /// Screen-space reflections: surfaces that ask for a mirror show what their reflected rays
+    /// meet on screen in place of the sky or ground the resolve gave them (reflections.rs). On by
+    /// default; off, the frame is the resolve's.
+    pub fn set_reflections(&mut self, on: bool) {
+        self.reflections.enabled = on;
+    }
+
+    pub fn reflections(&self) -> bool {
+        self.reflections.enabled
     }
 
     /// Screen-space ambient occlusion of sky light. Off by default, as the temporal pass is; the
@@ -509,6 +522,7 @@ impl Renderer {
         self.tonemap_pipeline.refresh(gpu, &mut reloads);
         self.post.reload(gpu, &mut reloads);
         self.occlusion.reload(gpu, &mut reloads);
+        self.reflections.reload(gpu, &mut reloads);
         self.temporal.reload(gpu, &mut reloads);
         self.clouds.reload(gpu, &mut reloads);
         self.stars.reload(gpu, &mut reloads);
@@ -657,6 +671,7 @@ impl Renderer {
             .as_ref()
             .map(|texture| texture.create_view(&wgpu::TextureViewDescriptor::default()));
         self.occlusion.resize(gpu, &self.targets, &self.view_buffer);
+        self.reflections.resize(gpu, &self.targets);
         self.lighting_targets = lighting_targets_group(
             gpu,
             &self.lighting_targets_layout,
@@ -1004,6 +1019,14 @@ impl Renderer {
                 geometry.draw_lamp_light(&mut pass);
             }
         }
+        // Mirrors show what their reflected rays meet on screen, lamp light and all.
+        self.reflections.run(
+            &mut encoder,
+            &self.targets,
+            &self.lighting_inputs,
+            &self.lighting_targets,
+            timer,
+        );
         // Stars where the sky shows, before the clouds lie over them.
         let per_pixel = 2.0 * (inputs.fov_y * 0.5).tan() / self.targets.height as f32;
         let falling = PrecipitationView {
@@ -1099,6 +1122,18 @@ impl Renderer {
             self.clock = (self.clock + inputs.dt).rem_euclid(CLOCK_WRAP_S);
         }
     }
+}
+
+/// The resolve's sources, in order: the reflections pass appends its own to them.
+fn resolve_sources() -> Vec<Source> {
+    vec![
+        ATMOSPHERE.into(),
+        VIEW_WGSL.into(),
+        FOG_WGSL.into(),
+        CLOUD_SHADOW.into(),
+        HAZE_LIGHT.into(),
+        LIGHTING.into(),
+    ]
 }
 
 pub(crate) fn draw_fullscreen(

@@ -243,7 +243,8 @@ fn main() -> Result<()> {
             .filter(|(_, arg)| *arg == "--view")
             .map(|(i, _)| View::parse(args.get(i + 1).map_or("", |v| v)))
             .collect::<Result<Vec<_>>>()?;
-        return capture_airport(std::path::Path::new(dir), airport, views);
+        let reflections = !args.iter().any(|arg| arg == "--no-reflections");
+        return capture_airport(std::path::Path::new(dir), airport, views, reflections);
     }
     if let Some(dir) = args.iter().position(|arg| arg == "--capture-flight").and_then(|i| args.get(i + 1)) {
         let bench = args.iter().any(|arg| arg == "--bench");
@@ -881,8 +882,10 @@ fn kjac_views(airport: &vfs_world::airports::Airport) -> Result<Vec<View>> {
 }
 
 /// Saves views of `icao` by day and night once the ground and scenery under each have settled:
-/// `views`, or KJAC's own without them. KJAC's building kit stands at KJAC alone.
-fn capture_airport(dir: &std::path::Path, icao: &str, views: Vec<View>) -> Result<()> {
+/// `views`, or KJAC's own without them. KJAC's building kit stands at KJAC alone. Without
+/// `reflections` (`--no-reflections`), mirrors show only the sky and ground the resolve gives them,
+/// for comparison.
+fn capture_airport(dir: &std::path::Path, icao: &str, views: Vec<View>, reflections: bool) -> Result<()> {
     // A view waits up to as long as `--capture-flight` waits for its buildings: on Antigravity's
     // two-thread llvmpipe host KJAC's threshold view ran out its 90 s with 113 tile builds done and
     // 76 tiles still to mesh, where the other two views settled.
@@ -900,6 +903,7 @@ fn capture_airport(dir: &std::path::Path, icao: &str, views: Vec<View>) -> Resul
     let mut capture = vfs_render::Capture::new(1600, 900)?;
     capture.renderer_mut().set_temporal(true);
     capture.renderer_mut().set_occlusion(true);
+    capture.renderer_mut().set_reflections(reflections);
     let link = world.link.clone();
     capture.add_pass_with(|gpu, layout| Box::new(Terrain::new(gpu, layout, link)));
     let mut runways = None;
@@ -1333,6 +1337,7 @@ fn capture_flight(
             size: capture.renderer_mut().render_size(),
             output: capture.size(),
             sharpen: capture.renderer_mut().upscale_sharpening(),
+            reflections: capture.renderer_mut().reflections(),
             timing,
             times: &times,
         },
@@ -1747,6 +1752,11 @@ impl Shell {
                     renderer.set_upscale_sharpening(on);
                 }
             }
+            dev::Request::Reflections(on) => {
+                if let Some(renderer) = &mut self.renderer {
+                    renderer.set_reflections(on);
+                }
+            }
             dev::Request::GpuTiming(on) => {
                 if let (Some(gpu), Some(renderer)) = (&self.gpu, &mut self.renderer) {
                     self.gpu_timing = renderer.set_gpu_timing(gpu, on);
@@ -1992,6 +2002,7 @@ impl Shell {
                         size: renderer.render_size(),
                         output: presenter.size(),
                         sharpen: renderer.upscale_sharpening(),
+                        reflections: renderer.reflections(),
                         timing: self.gpu_timing,
                         times: &self.gpu_times,
                     },

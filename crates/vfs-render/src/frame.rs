@@ -392,7 +392,8 @@ pub(crate) struct Targets {
     pub width: u32,
     pub height: u32,
     pub hdr: wgpu::TextureView,
-    /// The texture behind `hdr`, which the temporal pass copies its result into.
+    /// The texture behind `hdr`, which the temporal pass copies its result into and the
+    /// reflections copy the lit frame from.
     pub hdr_texture: wgpu::Texture,
     pub albedo: wgpu::TextureView,
     pub normal: wgpu::TextureView,
@@ -427,7 +428,8 @@ impl Targets {
             format: crate::renderer::HDR_FORMAT,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT
                 | wgpu::TextureUsages::TEXTURE_BINDING
-                | wgpu::TextureUsages::COPY_DST,
+                | wgpu::TextureUsages::COPY_DST
+                | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         });
         Self {
