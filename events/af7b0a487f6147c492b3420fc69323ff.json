@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "antigravity",
+  "expires_at": "2026-11-29T21:51:22+00:00",
+  "reason": "Finished KBOS 04R --wind 25 look capture on antigravity/whitecap-scatter (a9abdd4)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "4788f36f7d294943b0d159130845713b",
+  "updated_at": "2026-11-29T21:51:22+00:00"
+}
