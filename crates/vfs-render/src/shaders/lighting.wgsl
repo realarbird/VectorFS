@@ -305,10 +305,15 @@ fn resolved(in: Varyings) -> vec4f {
     let emissive = textureLoad(emissive_tex, coord, 0);
 
 
-    // Direct sun, attenuated by the atmosphere between the surface and the sun.
-    let lifted = position + up * 0.001;
-    let shadowed = ray_sphere(lifted, sun, BOTTOM) > 0.0;
-    let to_sun = select(transmittance(r, dot(sun, up)), vec3f(0.0), shadowed)
+    // Direct sun, attenuated by the atmosphere between the surface and the sun. Clamp surface
+    // altitude at BOTTOM so negative-geoid ground (e.g. Boston at -28 m ellipsoidal) is never
+    // treated as underground, and compare against the exact horizon dip without f32 cancellation
+    // or a 0.0 > 0.0 night leak right at r == BOTTOM.
+    let mu_sun = dot(sun, up);
+    let h_above = max(r - BOTTOM, 0.0);
+    let horizon_dip = sqrt(h_above * (2.0 * BOTTOM + h_above)) / (BOTTOM + h_above);
+    let shadowed = mu_sun <= -horizon_dip;
+    let to_sun = select(transmittance(r, mu_sun), vec3f(0.0), shadowed)
         * min(sun_visibility(world.xyz / world.w, normal_ecef), terrain_visibility(world.xyz / world.w, normal_ecef))
         * cloud_light(world.xyz / world.w);
     var direct = albedo / PI * to_sun * max(dot(normal, sun), 0.0) * view.sun_ecef.w

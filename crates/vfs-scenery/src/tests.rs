@@ -4336,3 +4336,91 @@ fn distant_curtain_towers_vary_at_night_around_their_mean() {
     // Every tower stays bounded around the skyline average (symmetric variation around LIT_SHARE).
     assert!(lo > mean * 0.35 && hi < mean * 1.65, "extreme outlier in {tower_lumas:.1?}");
 }
+
+/// Over negative-geoid ground (such as Boston at -28 m ellipsoidal), surfaces below ellipsoid zero
+/// must stay lit by a +35 deg sun by day rather than falling into planet shadow, and must never
+/// leak crimson direct sunlight across the `r == BOTTOM` contour at -20 deg night.
+#[test]
+fn negative_geoid_walls_stay_lit_by_day_without_a_red_night_band() {
+    use crate::mesh::{RIBBON, facade};
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (320, 240);
+    let Some(mut capture) = Capture::for_test(SIZE.0, SIZE.1) else {
+        return;
+    };
+    let (lat, lon) = geo(key(), DVec2::new(2150.0, 2048.0), 4096);
+    // Ground at -28 m ellipsoidal (Boston's EGM96 geoid); 60 m wall spans -28 m..+32 m ellipsoidal,
+    // crossing the atmosphere's `BOTTOM` sphere near mid-height.
+    let s = surface((-surface(0.0).geoid(lat, lon) - 28.0) as f32);
+    let mut t = tile(ring(&[(1850, 1750), (2150, 1750), (2150, 2350), (1850, 2350)]), Vec::new(), Some(60.0));
+    t.buildings[0].id = Some((0..).find(|&id| facade(60.0, 1.0, false, id) == RIBBON).unwrap());
+    t.buildings[0].attributes.colour = Some("#c0b8b0".into());
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    link.want([Arc::new(t)]).unwrap();
+    let [_, e, d] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -d;
+    let target = DVec3::from(to_ecef(lat, lon, 2.0));
+    let eye = DVec3::from(to_ecef(lat, lon, 10.0)) + e * 120.0;
+    let mut render = |sun: DVec3, exposure: Exposure| {
+        let inputs = FrameInputs {
+            eye_ecef: eye,
+            forward: (target - eye).normalize().as_vec3(),
+            up: up.as_vec3(),
+            fov_y: 40_f32.to_radians(),
+            sun: sun.normalize().as_vec3(),
+            exposure,
+            dt: 1.0 / 60.0,
+        };
+        let start = Instant::now();
+        while link.status().gpu_tiles != 1 {
+            capture.frame(&inputs).unwrap();
+            assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+        }
+        capture.frame(&inputs).unwrap();
+        capture.frame(&inputs).unwrap()
+    };
+    let day_elev = 35_f64.to_radians();
+    let day = render(e * day_elev.cos() + up * day_elev.sin(), Exposure::Manual(8.0));
+    let row_luma = |y: u32| {
+        let cols = 120..200;
+        let sum: f64 = cols
+            .clone()
+            .map(|x| {
+                let i = ((y * SIZE.0 + x) * 4) as usize;
+                (f64::from(day[i]) + f64::from(day[i + 1]) + f64::from(day[i + 2])) / 3.0
+            })
+            .sum();
+        sum / cols.len() as f64
+    };
+    // Upper rows lie above ellipsoid zero (+15 m); lower rows lie below (-12 m, inside `BOTTOM`).
+    let upper = (75..95).map(row_luma).sum::<f64>() / 20.0;
+    let lower = (145..165).map(row_luma).sum::<f64>() / 20.0;
+    eprintln!("negative-geoid wall day: upper (+15 m) {upper:.1}, lower (-12 m) {lower:.1}");
+    assert!(
+        lower > 0.85 * upper && lower > 100.0,
+        "negative-geoid lower wall fell into false planet shadow: lower {lower:.1} vs upper {upper:.1}"
+    );
+
+    let night_elev = (-20_f64).to_radians();
+    let night = render(e * night_elev.cos() + up * night_elev.sin(), Exposure::Manual(0.18 * 8192.0));
+    // Warm amber night windows keep G >= 0.75 * R (R - G <= ~40 in sRGB); a crimson direct-sun
+    // leak across the `r == BOTTOM` contour produces bright red pixels with R - G > 60.
+    let mut red_pixels = 0usize;
+    let mut max_red_excess = 0i32;
+    for y in 75..170 {
+        for x in 120..200 {
+            let i = ((y * SIZE.0 + x) * 4) as usize;
+            let (r, g) = (i32::from(night[i]), i32::from(night[i + 1]));
+            let excess = r - g;
+            max_red_excess = max_red_excess.max(excess);
+            if r > 80 && excess > 60 {
+                red_pixels += 1;
+            }
+        }
+    }
+    eprintln!(
+        "negative-geoid wall night (-20 deg): red leak pixels {red_pixels}, max pixel R-G {max_red_excess}"
+    );
+    assert_eq!(red_pixels, 0, "red direct-sun leak at r == BOTTOM contour: {red_pixels} pixels");
+}
