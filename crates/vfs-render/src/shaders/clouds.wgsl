@@ -404,23 +404,27 @@ fn fs_composite(in: Varyings) -> @location(0) vec4f {
         }
     }
     let cloud = reduced_cloud(in.position.xy, in.clip, mu, starts);
+    let ray = normalize(near.xyz / near.w);
     // Over the sky, the cumulus lies in front of the cirrus above it.
     var high = vec4f(0.0);
     if (depth <= 0.0) {
-        high = cirrus(normalize(near.xyz / near.w));
+        high = cirrus(ray);
     }
     if (view.fog.x <= 0.0) {
         return cloud + (1.0 - cloud.a) * high;
     }
-    // Cirrus lies above the haze, beyond it as the sky is: the haze along the whole ray dims it as
-    // it dims the sky behind (lighting.wgsl), whose own light the haze already added.
-    high *= fog_through(normalize(near.xyz / near.w) * 1.0e6);
+    // Cirrus lies above the haze, beyond it as the sky is: what of the haze lies along the whole
+    // ray hides it, and the haze's own light takes the place of what it hides, as the low layer's
+    // below. Its alpha stays, as it hides the sky behind it whatever the haze: the frame behind
+    // already holds that sky through the haze and the haze's light, so the sum is the haze over
+    // the cirrus over the sky (scaling the alpha too dimmed the haze's light behind the cirrus
+    // and let the sky show through it; Antigravity's review).
+    let beyond = fog_through(ray * 1.0e6);
+    high = vec4f(high.rgb * beyond + high.a * (1.0 - beyond) * fog_light(ray) * view.eye.y, high.a);
     // The layer lies above any low-visibility haze. What of the haze lies between the eye and
     // where the ray meets the layer hides the cloud, and the haze's own light takes the place of
     // what it hides, as in front of the sky (lighting.wgsl): a deck seen through haze is the
     // haze's light, not the clear sky's behind the deck. Above the layer the haze lies beyond it.
-    let far = view.inv_view_proj * vec4f(in.clip, 1.0, 1.0);
-    let ray = normalize(far.xyz / far.w);
     let through = fog_through(ray * select(1.0e6, starts, starts >= 0.0));
     let low = vec4f(cloud.rgb * through + cloud.a * (1.0 - through) * fog_light(ray) * view.eye.y, cloud.a);
     return low + (1.0 - low.a) * high;

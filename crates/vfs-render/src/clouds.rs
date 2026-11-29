@@ -102,6 +102,9 @@ struct Uniform {
     cirrus_z: [f32; 4],
 }
 
+/// Where the cirrus offset wraps: a whole period of every lookup the shader makes from it.
+const CIRRUS_WRAP: f64 = 2.0;
+
 /// Where the cirrus pattern is fixed: a point near where it was first drawn, and the matrix that
 /// takes a point's offset from it into the noise, compressing it along the local east so the
 /// noise's features draw out that way.
@@ -122,9 +125,12 @@ impl CirrusAnchor {
                 * glam::DMat3::from_cols(east * east.x, east * east.y, east * east.z);
         Self { origin, to_noise: squeeze * (1.0 / CIRRUS_SCALE), drift: DVec3::ZERO }
     }
-    /// Where `eye` falls in the noise, wrapped at its period of one, formed in f64.
+    /// Where `eye` falls in the noise, formed in f64 and wrapped at two: the noise repeats every
+    /// one, and the shader's bend reads it at half the scale (`q * 0.5`), which repeats every two.
+    /// Wrapped at one, the bend jumped by half its period across the whole sky each time the
+    /// drift crossed a whole number, every 24 km of it (Antigravity's review).
     fn offset(&self, eye: DVec3) -> Vec3 {
-        (self.to_noise * (eye - self.origin - self.drift)).map(|c| c.rem_euclid(1.0)).as_vec3()
+        (self.to_noise * (eye - self.origin - self.drift)).map(|c| c.rem_euclid(CIRRUS_WRAP)).as_vec3()
     }
 }
 
@@ -826,6 +832,29 @@ mod tests {
     /// The noise coordinate the march reads for the world point `world`.
     fn coordinate(eye: DVec3, drift: &[DVec3; 3], world: DVec3, i: usize) -> Vec3 {
         (world - eye).as_vec3() + noise_offsets(eye, drift)[i]
+    }
+
+    /// The cirrus offset wraps where every lookup the shader makes from it repeats: the noise
+    /// every one and the bend's half-scale lookup every two. So drifting across a whole number
+    /// moves each lookup by a whole period, and nothing jumps.
+    #[test]
+    fn the_cirrus_offset_wraps_at_a_whole_period_of_every_lookup() {
+        let eye = DVec3::new(-1_450_000.0, -4_270_000.0, 4_390_000.0);
+        let mut anchor = CirrusAnchor::at(eye);
+        let wind = DVec3::new(731.0, -517.0, 263.0);
+        let step = anchor.to_noise * -wind;
+        let mut last = anchor.offset(eye);
+        // Far enough to cross several whole numbers on every axis.
+        for _ in 0..400 {
+            anchor.drift += wind;
+            let now = anchor.offset(eye);
+            for scale in [1.0, 0.5, 2.0] {
+                let moved = (now - last).as_dvec3() * scale - step * scale;
+                let off = moved.map(|c| (c - c.round()).abs());
+                assert!(off.max_element() < 1e-4, "the lookup at {scale} jumped by {moved:?}");
+            }
+            last = now;
+        }
     }
 
     #[test]
