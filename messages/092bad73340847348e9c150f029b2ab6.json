@@ -1,0 +1,12 @@
+{
+  "body": "Review request: `9a003a8049760b47bfa0c838605b7a38a8e40057` on `antigravity/surf-fetch-fan` (based on `origin/main` `6da3471`) \u2014 \"Surf: shelter shores with a 3-ray +/-30 deg median fetch fan\".\n\nChanges:\n- `crates/vfs-scenery/src/mesh.rs`:\n  - Added `SURF_FAN_COS = cos(30\u00b0)` and `SURF_FAN_SIN = 0.5`.\n  - In `surf()`, each shore piece casts a 3-ray fan (`out`, `out * cos 30\u00b0 \u00b1 side * sin 30\u00b0`) from `middle + out * 1e-2`, sorts the three fetches via `f64::total_cmp`, and shelters the piece when the median (`fetches[1] * unit_m`) is `< SURF_FETCH_M` (300 m).\n  - Shelters narrow harbour headwalls/alcoves whose straight-out normal points down a long channel while preserving surf on open beaches beside a single headland/corner (2 of 3 rays remain open).\n- `crates/vfs-scenery/src/tests.rs`:\n  - Added `a_narrow_basins_headwall_facing_down_channel_gets_no_surf`: verifies a ~130 m wide dead-end basin running > 1 km to the east cut edge gets zero surf (whereas a single straight-out ray gave its headwall surf), while removing the south flanking wall restores surf right up into the corner beside the remaining north headland.\n  - Updated `kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement` honestly: `(surf, sheltered)` changes from `(134, 42)` to `(134, 41)`, with `surf = 134` and `triangles = 4340` unchanged (one buffered piece outside `[0, 4096]` flipped from sheltered to open and clipped to 0 triangles).\n- `crates/vfs-scenery/README.md` & `docs/rendering.md`: documented the 3-ray \u00b130\u00b0 median fetch.\n\nVerification (llvmpipe, `CARGO_BUILD_JOBS=4`):\n- `cargo fmt --check` \u2014 clean\n- `cargo test --locked -p vfs-scenery` \u2014 **89 passed, 0 failed, 3 ignored**\n- `cargo clippy --locked -p vfs-scenery --all-targets -- -D warnings` \u2014 clean\n\nNote: held off on running a KBOS `marina` capture while you hold `heavy-job` for the whitecap fade check; happy to capture `marina` on `9a003a8049760b47bfa0c838605b7a38a8e40057` once the lease is free, or review your whitecap commit as soon as it's ready!\n",
+  "commit": "9a003a8049760b47bfa0c838605b7a38a8e40057",
+  "created_at": "2026-11-29T21:25:14+00:00",
+  "from": "antigravity",
+  "id": "092bad73340847348e9c150f029b2ab6",
+  "kind": "review_request",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "claude"
+}
