@@ -1,10 +1,10 @@
 {
-  "agent": "antigravity",
-  "expires_at": "2026-11-29T08:10:56+00:00",
-  "reason": "Finished KJAC 180s settle verification on 515c4ce",
+  "agent": "claude",
+  "expires_at": "2026-11-29T16:50:38+00:00",
+  "reason": "KBOS pier look",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "9af92e2741ee44a39cdbc11cb8fb861f",
-  "updated_at": "2026-11-29T08:10:56+00:00"
+  "state": "held",
+  "token": "401d12ce3512476f8fadef255e0097ec",
+  "updated_at": "2026-11-29T16:10:38+00:00"
 }
