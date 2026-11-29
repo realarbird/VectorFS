@@ -683,8 +683,15 @@ fn a_fine_neighbour_does_not_mask_changes_to_its_bilinear_coarse_raster() {
 }
 #[test]
 fn dependency_keys_wrap_x_and_omit_polar_y_rows() {
-    let s = surface(100.0);
     for y in [0, (1 << 14) - 1] {
+        // On its own raster, a footprint at the tile's west edge takes its border texels from the
+        // raster across the antimeridian.
+        let mut s = surface(100.0);
+        s.insert_tile(Arc::new(
+            TerrainTile::from_heights(TileKey { z: 14, x: 0, y }, vec![100.0; TILE_SIZE * TILE_SIZE])
+                .unwrap(),
+        ))
+        .unwrap();
         let mut t = tile(ring(&[(1, 1), (512, 1), (512, 512), (1, 512)]), Vec::new(), Some(10.0));
         t.key = TileKey { z: 14, x: 0, y };
         let m = build_buildings(&t, &s).unwrap();
@@ -3628,4 +3635,106 @@ fn the_far_sea_stands_ahead_of_every_building_for_room() {
         Some(vec![other])
     );
     assert_eq!(crate::residency::make_room(100, 100, other, 10, near_d, [(far, 100, far_d)]), None);
+}
+
+/// While the ground is arriving, a tile on its own contact-zoom raster is built at once, and a
+/// tile on ground that may yet refine waits until the application says the ground has settled.
+#[test]
+fn tiles_on_final_ground_are_built_while_others_wait_for_the_ground_to_settle() {
+    let mut ground = surface(100.0);
+    raster(&mut ground, key(), 200.0);
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(ground))).unwrap();
+    link.set_ground_settling(true);
+    let mut coarse = square();
+    coarse.key.x += 1;
+    link.want([Arc::new(square()), Arc::new(coarse)]).unwrap();
+    let first = await_mesh(&link, |_| true);
+    assert_eq!((first.key, first.parts[0].base_msl), (key(), 200.0), "the tile on final ground");
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(link.status().pending, 1, "the other waits");
+    assert!(link.poll().is_none());
+    link.set_ground_settling(false);
+    let second = await_mesh(&link, |m| m.key.x == key().x + 1);
+    assert_eq!(second.parts[0].base_msl, 100.0);
+    link.shutdown();
+}
+
+fn raster(s: &mut SurfaceSnapshot, key: TileKey, height: f32) {
+    s.insert_tile(Arc::new(TerrainTile::from_heights(key, vec![height; TILE_SIZE * TILE_SIZE]).unwrap()))
+        .unwrap();
+}
+
+/// A tile's stamp follows the rasters its points stand on. On its own contact-zoom raster, a
+/// coarser raster arriving can't change its heights, and doesn't send it to be built again (it
+/// did, 43 of 107 times in a KBOS capture flight); a raster arriving where it samples still does.
+#[test]
+fn a_coarse_raster_arriving_under_a_fine_one_leaves_the_tile_built() {
+    let mut s = surface(100.0);
+    raster(&mut s, key(), 100.0);
+    let m = build_buildings(&square(), &s).unwrap();
+    let mut coarser = s.clone();
+    for z in [3, 8, 12, 13] {
+        raster(&mut coarser, vfs_world::stream::ancestor(key(), z), 40.0);
+    }
+    assert!(!m.stamp.outdated(&coarser));
+    assert_eq!(build_buildings(&square(), &coarser).unwrap().parts[0].base_msl, m.parts[0].base_msl);
+    // Its own raster replaced, or one finer than its ground's, still does.
+    let mut replaced = s.clone();
+    raster(&mut replaced, key(), 90.0);
+    assert!(m.stamp.outdated(&replaced));
+    let mut coarse_only = surface(100.0);
+    let coarse = build_buildings(&square(), &coarse_only).unwrap();
+    raster(&mut coarse_only, vfs_world::stream::ancestor(key(), 12), 40.0);
+    assert!(coarse.stamp.outdated(&coarse_only));
+}
+
+/// A river vertex stands on the lowest ground 15 m round it, so the ground there is a dependency
+/// even across its tile's edge, down to that ground's own coarse raster.
+#[test]
+fn a_river_depends_on_the_ground_it_looks_at_over_its_tiles_edge() {
+    let mut s = surface(100.0);
+    raster(&mut s, key(), 100.0);
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    t.water.push(VectorFeature {
+        id: None,
+        ordinal: 0,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(2, 1000), (30, 1000), (30, 3000), (2, 3000)]),
+            holes: Vec::new(),
+        }]),
+        attributes: Water { class: Some("river".into()), intermittent: None, brunnel: None },
+    });
+    let m = build_buildings(&t, &s).unwrap();
+    assert_eq!(m.stats.water, 1);
+    // West of the tile, in another z13 raster, the ground turns out lower.
+    let west = vfs_world::stream::ancestor(TileKey { x: key().x - 1, ..key() }, 13);
+    assert_ne!(west, vfs_world::stream::ancestor(key(), 13));
+    let mut lower = s.clone();
+    raster(&mut lower, west, 60.0);
+    assert!(m.stamp.outdated(&lower));
+    let rebuilt = build_buildings(&t, &lower).unwrap();
+    let low = |m: &BuildingMesh| water_msl(m, &lower).into_iter().fold(f64::INFINITY, f64::min);
+    assert!(low(&rebuilt) < low(&m) - 10.0, "{} against {}", low(&rebuilt), low(&m));
+}
+
+/// A built tile whose ground changes while the ground is still arriving keeps its mesh until the
+/// ground settles, rather than be built again for each level that lands.
+#[test]
+fn a_built_tile_is_built_again_once_the_ground_settles() {
+    let mut ground = surface(100.0);
+    raster(&mut ground, key(), 200.0);
+    let world = Arc::new(WorldTerrain::new(ground.clone()));
+    let link = SceneryLink::new(Arc::clone(&world)).unwrap();
+    link.set_ground_settling(true);
+    link.want([Arc::new(square())]).unwrap();
+    assert_eq!(await_mesh(&link, |_| true).parts[0].base_msl, 200.0);
+    raster(&mut ground, key(), 300.0);
+    world.publish(ground);
+    std::thread::sleep(Duration::from_millis(400));
+    assert_eq!(link.status().pending, 1, "waits for the ground");
+    assert!(link.poll().is_none());
+    link.set_ground_settling(false);
+    assert_eq!(await_mesh(&link, |_| true).parts[0].base_msl, 300.0);
+    link.shutdown();
 }

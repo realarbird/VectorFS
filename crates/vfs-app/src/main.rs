@@ -867,7 +867,7 @@ fn capture_airport(dir: &std::path::Path) -> Result<()> {
         while !quiet.done(Instant::now()) && started.elapsed() < SETTLE_LIMIT {
             world.update(Some([lat, lon, heading, 0.0]));
             if let Some(scenery) = &mut scenery {
-                scenery.update(at);
+                scenery.update(at, !world.settled());
             }
             let surface = world.terrain().snapshot();
             runways.set_surface(Arc::clone(&surface) as Arc<dyn TerrainSampler>);
@@ -960,9 +960,10 @@ fn capture_flight(
     // The flight itself flies the default weather.
     let weather = Weather::default();
     // The buildings get up to three minutes to settle before the flight starts: on a software
-    // renderer KBOS's 90 tiles took 116 to 150 s on this cloud machine (the mesher rebuilding
-    // tiles as finer ground arrives, 213 builds), and at the old 45 s a frame showed 11 to 25 of
-    // them built. The start waits for them, so its own limit is past theirs.
+    // renderer KBOS's 90 tiles took 116 to 150 s on this cloud machine, about 90 s once the mesher
+    // stopped rebuilding tiles for each level of ground that landed, and slower hosts take longer.
+    // At the old 45 s a frame showed 11 to 25 of them built. The start waits for them, so its own
+    // limit is past theirs.
     const SETTLE_LIMIT: Duration = Duration::from_secs(200);
     const FLIGHT: Duration = Duration::from_secs(30);
     const POWER_REDUCTION: Duration = Duration::from_secs(10);
@@ -1100,7 +1101,7 @@ fn capture_flight(
         let s = &snapshot.sensors;
         world.update(Some([s.location.lat, s.location.lon, s.track * DEG, s.ground_speed]));
         if let Some(scenery) = &mut scenery {
-            scenery.update(s.location);
+            scenery.update(s.location, !world.settled());
         }
         // Shots should show the buildings, but a slow or missing tile server must not stop the run.
         let buildings_ready =
@@ -1774,7 +1775,7 @@ impl Shell {
         let s = &snapshot.sensors;
         world.update(Some([s.location.lat, s.location.lon, s.track * DEG, s.ground_speed]));
         if let Some(scenery) = &mut self.scenery {
-            scenery.update(s.location);
+            scenery.update(s.location, !world.settled());
         }
         let loading = self.opened.map_or(Duration::ZERO, |at| at.elapsed());
         let mut just_released = false;

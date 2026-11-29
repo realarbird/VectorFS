@@ -459,11 +459,33 @@ pub struct SurfaceStamp {
 }
 impl SurfaceStamp {
     fn new(surface: &SurfaceSnapshot, targets: Dependencies) -> Self {
-        // Include every ancestor, including absent ones. A fine raster in a neighbour does not
-        // hide its coarse raster: the latter can still supply a bilinear border texel when the
-        // footprint's own raster is coarse. Keeping only each target's finest source misses that.
-        let keys: BTreeSet<_> =
-            targets.keys.into_iter().flat_map(|k| (0..=k.z).map(move |z| ancestor(k, z))).collect();
+        // A point's height is the finest raster present over it, sampled bilinearly, its texels
+        // past that raster's edges taken from its neighbours at its zoom where they are present
+        // (`SurfaceSnapshot::dem_height`). So each contact tile under a sampled point depends on
+        // its rasters from its own down to the first present, absent ones included as a finer one
+        // arriving takes over, and on that raster's eight neighbours. Coarser rasters can't change
+        // it while that one stands. Recording every ancestor of every tile round each point, as
+        // this did, rebuilt tiles on their own final ground each time a coarse raster arrived.
+        let mut keys = BTreeSet::new();
+        for c in targets.centres {
+            let anchor =
+                (0..=c.z).rev().find(|&z| surface.tiles().contains_key(&ancestor(c, z))).unwrap_or(0);
+            keys.extend((anchor..=c.z).map(|z| ancestor(c, z)));
+            let (a, n) = (ancestor(c, anchor), 1_i64 << anchor);
+            for dy in -1..=1 {
+                let y = i64::from(a.y) + dy;
+                if !(0..n).contains(&y) {
+                    continue;
+                }
+                for dx in -1..=1 {
+                    keys.insert(TileKey {
+                        z: anchor,
+                        x: (i64::from(a.x) + dx).rem_euclid(n) as u32,
+                        y: y as u32,
+                    });
+                }
+            }
+        }
         Self {
             geoid: surface.geoid_hash().into(),
             patches: surface.patch_hash().into(),
@@ -519,44 +541,40 @@ pub(crate) fn contact_tile(key: TileKey, p: Point, extent: u32) -> Option<TileKe
     let (lat, lon) = geo(key, DVec2::new(f64::from(p.x), f64::from(p.y)), extent);
     TileKey::at(lat, lon, CONTACT_ZOOM).ok()
 }
-/// The elevation tiles a tile's scenery stands on: each contact-zoom tile under a sampled point and
-/// its eight neighbours (`keys`). `centres` holds the tiles whose neighbourhoods are in, so a
-/// point on one already in (nearly every point) costs one lookup rather than nine inserts.
+/// The contact-zoom tiles under the points a tile's scenery samples the ground at
+/// (`SurfaceStamp::new` works out which rasters they stand on).
 #[derive(Debug, Default)]
 pub(crate) struct Dependencies {
-    keys: BTreeSet<TileKey>,
     centres: BTreeSet<TileKey>,
 }
 pub(crate) fn dependency_keys(key: TileKey, p: Point, extent: u32, targets: &mut Dependencies) {
     if let Some(k) = contact_tile(key, p, extent) {
-        if !targets.centres.insert(k) {
-            return;
-        }
-        let n = 1_i64 << CONTACT_ZOOM;
-        for dy in -1..=1 {
-            let y = i64::from(k.y) + dy;
-            if !(0..n).contains(&y) {
-                continue;
-            }
-            for dx in -1..=1 {
-                targets.keys.insert(TileKey {
-                    z: CONTACT_ZOOM,
-                    x: (i64::from(k.x) + dx).rem_euclid(n) as u32,
-                    y: y as u32,
-                });
-            }
-        }
+        targets.centres.insert(k);
+    }
+}
+/// [`dependency_keys`] for a point given by latitude and longitude.
+fn dependency_at(lat: f64, lon: f64, targets: &mut Dependencies) {
+    if let Ok(k) = TileKey::at(lat, lon, CONTACT_ZOOM) {
+        targets.centres.insert(k);
     }
 }
 /// The lowest ground at `ll` (where it is `here` metres above mean sea level) and at eight points
 /// [`RIVER_REACH_M`] around it. The points are placed by latitude and longitude, so neighbouring
 /// tiles find the same height for a vertex they share.
-fn lowest_near(surface: &SurfaceSnapshot, (lat, lon): (f64, f64), here: f64, missing: &mut bool) -> f64 {
+fn lowest_near(
+    surface: &SurfaceSnapshot,
+    (lat, lon): (f64, f64),
+    here: f64,
+    missing: &mut bool,
+    targets: &mut Dependencies,
+) -> f64 {
     let dlat = RIVER_REACH_M / WGS84_A;
     let dlon = dlat / lat.cos().max(1e-6);
     (0..8).fold(here, |low, i| {
         let (s, c) = (f64::from(i) * std::f64::consts::FRAC_PI_4).sin_cos();
-        let sample = surface.sample_height(lat + dlat * s, lon + dlon * c);
+        let (lat, lon) = (lat + dlat * s, lon + dlon * c);
+        dependency_at(lat, lon, targets);
+        let sample = surface.sample_height(lat, lon);
         *missing |= sample.quality == TerrainQuality::Stale;
         low.min(sample.height_msl)
     })
@@ -1362,7 +1380,7 @@ pub fn build_buildings_with_exclusions(
                     let sample = surface.sample_height(ll.0, ll.1);
                     missing |= sample.quality == TerrainQuality::Stale;
                     let own = if river {
-                        lowest_near(surface, ll, sample.height_msl, &mut missing)
+                        lowest_near(surface, ll, sample.height_msl, &mut missing, &mut targets)
                     } else {
                         sample.height_msl
                     };

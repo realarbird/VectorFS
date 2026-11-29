@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use anyhow::Result;
 use vfs_core::geodesy::{Geodetic, to_ecef};
@@ -22,7 +23,14 @@ pub struct Scenery {
     refused: Option<String>,
     /// Whether this region has taken OpenFreeMap's newer planet, which it does once (`update`).
     refreshed: bool,
+    /// The updates in a row, and since when, that no ground has been arriving.
+    ground_idle: (usize, Option<Instant>),
 }
+
+/// The ground has settled once nothing has arrived for three updates and 0.8 s, the captures' own
+/// rule, so a frame's gap between one level of elevation and the next doesn't count.
+const GROUND_IDLE_UPDATES: usize = 3;
+const GROUND_IDLE_FOR: Duration = Duration::from_millis(800);
 
 impl Scenery {
     /// The buildings around `airport`, or `None` when `VFS_CACHE` is unset: OpenFreeMap tiles are
@@ -37,7 +45,7 @@ impl Scenery {
         log::info!("buildings: {}", vfs_world::vector::ATTRIBUTION);
         let link = SceneryLink::new(terrain)?;
         link.set_near(near(&region))?;
-        Ok(Some(Self { stream, link, region, refused: None, refreshed: false }))
+        Ok(Some(Self { stream, link, region, refused: None, refreshed: false, ground_idle: (0, None) }))
     }
 
     /// Moves the region to `airport`. The old region's buildings go at once.
@@ -58,8 +66,18 @@ impl Scenery {
 
     /// Asks for the region's tiles nearest the aircraft first, and hands the mesher every tile that
     /// has arrived. The mesher builds nearest the aircraft first, and when its GPU budget is full the
-    /// buildings pass drops the farthest tiles to make room for nearer ones.
-    pub fn update(&mut self, aircraft: Geodetic) {
+    /// buildings pass drops the farthest tiles to make room for nearer ones. `ground_arriving`:
+    /// whether the world is still fetching or building ground, so the mesher waits to build tiles
+    /// on ground that may yet refine.
+    pub fn update(&mut self, aircraft: Geodetic, ground_arriving: bool) {
+        self.ground_idle = if ground_arriving {
+            (0, None)
+        } else {
+            (self.ground_idle.0 + 1, Some(self.ground_idle.1.unwrap_or_else(Instant::now)))
+        };
+        let settled = self.ground_idle.0 >= GROUND_IDLE_UPDATES
+            && self.ground_idle.1.is_some_and(|since| since.elapsed() >= GROUND_IDLE_FOR);
+        self.link.set_ground_settling(!settled);
         let Geodetic { lat, lon, altitude } = aircraft;
         if let Err(error) = self.link.set_focus(DVec3::from(to_ecef(lat, lon, altitude))) {
             log::warn!("buildings: {error}");

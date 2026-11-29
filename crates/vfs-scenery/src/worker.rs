@@ -7,13 +7,28 @@ use std::{
         mpsc::{self, Receiver, SyncSender, TrySendError},
     },
     thread::{self, JoinHandle},
-    time::Duration,
+    time::{Duration, Instant},
 };
 use vfs_world::{
-    WorldTerrain,
-    tiles::TileKey,
+    SurfaceSnapshot, WorldTerrain,
+    stream::ancestor,
+    tiles::{CONTACT_ZOOM, TileKey},
     vector::{FAR_SEA_ZOOM, VECTOR_ZOOM, VectorTile},
 };
+/// How long a tile waits at most while the ground is still arriving
+/// (`SceneryLink::set_ground_settling`): one on ground that may yet refine for its first build,
+/// and a built one whose ground changed to be built again, its old mesh drawn meanwhile. Built as
+/// each level of the ground lands, KBOS's 90 tiles took 213 builds in a capture flight, some near
+/// the start 14 times (Antigravity's KJAC diagnosis found the same). The wait bounds how long a
+/// flight that never stops fetching ground keeps a tile from being built; in a capture flight the
+/// ground never settled, and 30 s took longer than 10. An estimate.
+const GROUND_PATIENCE: Duration = Duration::from_secs(10);
+/// Whether a tile stands on ground that won't refine: a far-sea tile on none, a z14 tile on its own
+/// contact-zoom elevation tile (the two zooms are one).
+fn final_ground(surface: &SurfaceSnapshot, key: TileKey) -> bool {
+    key.z == FAR_SEA_ZOOM
+        || (key.z >= CONTACT_ZOOM && surface.tiles().contains_key(&ancestor(key, CONTACT_ZOOM)))
+}
 #[derive(Clone, Debug, Default)]
 pub struct SceneryStatus {
     pub wanted: usize,
@@ -45,6 +60,8 @@ struct State {
     exclusions: Arc<[ExclusionPolygon]>,
     /// The near region's z14 tiles, whose sea the far-sea tiles leave to them.
     near: Arc<BTreeSet<TileKey>>,
+    /// Whether the ground is still arriving, as the application last said.
+    ground_settling: bool,
     inputs: BTreeMap<TileKey, Arc<VectorTile>>,
     focus: Option<DVec3>,
     camera: Option<DVec3>,
@@ -76,6 +93,7 @@ impl SceneryLink {
                 exclusion_serial: 0,
                 exclusions: Arc::from([]),
                 near: Arc::default(),
+                ground_settling: false,
                 inputs: BTreeMap::new(),
                 focus: None,
                 camera: None,
@@ -132,6 +150,16 @@ impl SceneryLink {
         s.status.pending = s.inputs.len();
         self.shared.ready.notify_all();
         Ok(())
+    }
+    /// Whether elevation is still arriving. While it is, a tile on ground that may yet refine
+    /// waits, up to `GROUND_PATIENCE`, rather than be built once for each level that lands; a tile
+    /// on its own contact-zoom raster, or on none (the far sea), is built at once.
+    pub fn set_ground_settling(&self, settling: bool) {
+        let mut s = self.shared.state.lock().unwrap();
+        if s.ground_settling != settling {
+            s.ground_settling = settling;
+            self.shared.ready.notify_all();
+        }
     }
     pub fn want(&self, tiles: impl IntoIterator<Item = Arc<VectorTile>>) -> Result<()> {
         let mut inputs = BTreeMap::new();
@@ -217,8 +245,12 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>) {
     let mut built: BTreeMap<TileKey, Built> = BTreeMap::new();
     let mut last_surface = world.snapshot();
     let mut last_exclusion_serial = 0_u64;
+    // Since when each tile waiting for its ground to settle has waited, and the tiles to build again
+    // because their ground changed.
+    let mut waiting: BTreeMap<TileKey, Instant> = BTreeMap::new();
+    let mut stale: BTreeSet<TileKey> = BTreeSet::new();
     loop {
-        let (inputs, focus, exclusions, near, exclusion_serial) = {
+        let (inputs, focus, exclusions, near, exclusion_serial, settling) = {
             let mut s = shared.state.lock().unwrap();
             if s.stop {
                 return;
@@ -232,18 +264,29 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>) {
                 Arc::clone(&s.exclusions),
                 Arc::clone(&s.near),
                 s.exclusion_serial,
+                s.ground_settling,
             )
         };
         if exclusion_serial != last_exclusion_serial {
             built.clear();
+            stale.clear();
             last_exclusion_serial = exclusion_serial;
         }
         built.retain(|k, b| inputs.get(k).is_some_and(|t| Arc::ptr_eq(t, &b.tile)));
         let surface = world.snapshot();
         if !Arc::ptr_eq(&surface, &last_surface) {
-            built.retain(|_, b| b.stamp.as_ref().is_none_or(|stamp| !stamp.outdated(&surface)));
+            built.retain(|k, b| {
+                let current = b.stamp.as_ref().is_none_or(|stamp| !stamp.outdated(&surface));
+                if !current {
+                    stale.insert(*k);
+                }
+                current
+            });
             last_surface = Arc::clone(&surface);
         }
+        let now = Instant::now();
+        waiting.retain(|k, _| inputs.contains_key(k) && !built.contains_key(k));
+        stale.retain(|k| inputs.contains_key(k) && !built.contains_key(k));
         {
             let mut s = shared.state.lock().unwrap();
             if s.exclusion_serial == exclusion_serial {
@@ -251,9 +294,18 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>) {
                 s.status.pending = inputs.len() - built.len();
             }
         }
+        // While the ground arrives, a tile's first build on final ground goes at once. A tile on
+        // ground that may yet refine, and one to build again because its ground changed (the old
+        // mesh stays drawn meanwhile), waits until the ground has settled, or GROUND_PATIENCE: a
+        // tile at KBOS's south-west corner was built 14 times as the ground past its edges, under
+        // its buildings' and roads' ends, came in level by level.
         let Some(tile) = inputs
             .iter()
             .filter(|(k, _)| !built.contains_key(k))
+            .filter(|(k, _)| {
+                let waits = settling && (stale.contains(*k) || !final_ground(&surface, **k));
+                !waits || now.duration_since(*waiting.entry(**k).or_insert(now)) >= GROUND_PATIENCE
+            })
             .min_by(|(a, _), (b, _)| {
                 let distance = |k| focus.map_or(0.0, |f| crate::mesh::tile_centre(k).distance_squared(f));
                 distance(**a).total_cmp(&distance(**b)).then(a.cmp(b))

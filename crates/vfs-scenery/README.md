@@ -25,12 +25,25 @@ mesh per sixtieth of a second since the last frame, at least one and at most eig
 (`vfs_render::Pace`), so a software renderer's slow frames keep up, then draws the current residents. `draw` only records GPU commands. All GPU resources stay on the render thread.
 
 The worker checks immutable terrain publications every 100 ms while idle. Its dependency stamp
-contains geoid and runway-patch identities and the hashes (including absence) of all ancestors
-of each footprint vertex's finest tile and its eight neighbours. This includes buffered vertices,
-bilinear border texels, coarse neighbours masked by fine tiles, replacement and tile removal.
-Parent-only changes can conservatively rebuild a mesh that already has fine data. Frustum culling
-never gates builds or dependency invalidation. Rebuilds replace the previous resident atomically;
-an already queued older surface may be presented briefly while its replacement is prepared.
+contains geoid and runway-patch identities and, for the contact-zoom tile under every point it
+sampled (buffered vertices, and a river vertex's search 15 m round it, included), the hashes
+(including absence) of that tile's rasters from its own down to the first present, and of that
+raster's eight neighbours at its zoom: the rasters the sampler reads, its bilinear border texels
+included (`SurfaceSnapshot::dem_height`). A finer raster arriving, a replacement or a removal
+invalidates; a coarser raster under a present one doesn't, where recording every ancestor of every
+neighbour rebuilt tiles on their own final ground each time one arrived. Frustum culling never
+gates builds or dependency invalidation. Rebuilds replace the previous resident atomically; an
+already queued older surface may be presented briefly while its replacement is prepared.
+
+While the application says the ground is still arriving (`link.set_ground_settling(true)`; the
+app does while the world's elevation or terrain has anything pending, until three updates and
+0.8 s pass without), a tile's first build goes at once only if it stands on its own contact-zoom
+raster (or is a far-sea tile, on none). One on ground that may yet refine, and a built tile whose
+ground changed (its old mesh stays drawn), waits until the ground settles or 10 s
+(`GROUND_PATIENCE`). In a KBOS capture flight on lavapipe this took the builds for 90 tiles from
+213 to about 153 and the wait for them to settle from up to 150 s to about 90; the rest is the
+mesher sharing four cores with a software renderer (a build 0.5 s, against 30 ms idle) and ground
+that never settles while the capture waits.
 
 Far-sea tiles (zoom 10, `vfs_world::vector::FAR_SEA_ZOOM`) are wanted with the z14 tiles. The worker
 builds them with `build_far_sea`: their `ocean` water alone, cut along the z14 grid and leaving out
