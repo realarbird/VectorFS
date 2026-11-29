@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-29T20:47:10+00:00",
+  "expires_at": "2026-11-29T20:09:03+00:00",
   "reason": "Debug: terrain tinted magenta to locate the marina water sheet (local only)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "7295d81e8dbc402abadbb3ad6518112a",
-  "updated_at": "2026-11-29T20:07:10+00:00"
+  "updated_at": "2026-11-29T20:09:03+00:00"
 }
