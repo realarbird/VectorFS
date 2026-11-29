@@ -1042,13 +1042,6 @@ fn packed_albedo(colour: [f32; 4]) -> [u8; 4] {
 /// the geoid's height there over the ellipsoid, and the water's own level there.
 type WaterSamples = BTreeMap<(i32, i32), ((f64, f64), f64, f64)>;
 
-/// The surf along the shore of the sea `polygon` (its points' samples in `samples`, its surface
-/// `level` metres above mean sea level): along each edge of its rings, a strip `SURF_WIDTH_M` into
-/// the water, `SURF_LIFT_M` over it, its fourth albedo channel the distance out as a share of the
-/// width. Edges the tile's clipping made, along or past its sides, are not shores and get none.
-/// The water lies on the side of each edge its exterior's winding says, for holes too, which wind
-/// the other way. Sheltered shores get none (`SURF_FETCH_M`): the polygon's own shores and
-/// `piers`' outlines, in 4 096 units, are what shelter them.
 /// What shelters the sea's shores in `tile` from the waves, in its 4 096 units: every water
 /// polygon's shores (its edges not cut by its tile's edge, which are open water) and every pier's
 /// outline, in the tile and in each of its eight neighbours that the surf's fetch from the tile's
@@ -1098,9 +1091,8 @@ fn shelter_walls(
             }
         }
     };
-    let mut walls = Vec::new();
-    walls_of(tile, DVec2::ZERO, &mut walls);
-    // The tile's sea, and how far the waves' fetch reaches past it.
+    // The tile's sea, and how far the waves' fetch reaches past it. A tile without sea needs no
+    // walls.
     let mut sea = (DVec2::splat(f64::INFINITY), DVec2::splat(f64::NEG_INFINITY));
     for feature in tile.water.iter().filter(usable).filter(|f| f.attributes.class.as_deref() == Some("ocean"))
     {
@@ -1111,9 +1103,11 @@ fn shelter_walls(
             sea = (sea.0.min(at), sea.1.max(at));
         }
     }
+    let mut walls = Vec::new();
     if sea.0.x > sea.1.x {
         return walls;
     }
+    walls_of(tile, DVec2::ZERO, &mut walls);
     let reach = SURF_FETCH_M / crate::roads::unit_m(tile.key);
     let (low, high) = (sea.0 - DVec2::splat(reach), sea.1 + DVec2::splat(reach));
     let n = 1_i64 << tile.key.z;
@@ -1147,6 +1141,14 @@ struct Surroundings<'a> {
     walls: &'a [(DVec2, DVec2)],
     water: &'a crate::roads::WaterRings,
 }
+/// The surf along the shore of the sea `polygon` (its points' samples in `samples`, its surface
+/// `level` metres above mean sea level): along each edge of its rings, a strip `SURF_WIDTH_M` into
+/// the water, `SURF_LIFT_M` over it, its fourth albedo channel the distance out as a share of the
+/// width. Edges the tile's clipping made, along or past its sides, are not shores and get none.
+/// The water lies on the side of each edge its exterior's winding says, for holes too, which wind
+/// the other way. Sheltered shores get none (`SURF_FETCH_M`): `around`'s walls, the tile's and its
+/// neighbours' shores and piers ([`shelter_walls`]), are what shelter them. Nor does a piece with
+/// other water just past it (`SURF_JOIN_M`), where the sea meets a river or a basin.
 fn surf(
     mesh: &mut BuildingMesh,
     key: TileKey,
