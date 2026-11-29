@@ -839,9 +839,11 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
     assert_eq!(m.water_first / 3, 3825);
     assert_eq!(m.stats.water, 2);
     assert_eq!(m.stats.pitched, 147);
-    // The sea's 173 shore edges with surf in the tile take 354 triangles after the water's.
-    assert_eq!(m.stats.surf, 173);
-    assert_eq!(m.triangles(), 4385);
+    // The sea's shore edges with surf in the tile, 134 of them, take 285 triangles after the
+    // water's 206. Before sheltered shores lost their surf, 173 edges took 354; 42 pieces of shore
+    // within 300 m of another across the water are left without now.
+    assert_eq!((m.stats.surf, m.stats.sheltered), (134, 42));
+    assert_eq!(m.triangles(), 4316);
     assert!(m.gpu_bytes() < m.element_count() * 20);
     assert_eq!(
         m.parts.iter().fold((0, 0, 0), |(w, r, f), p| (
