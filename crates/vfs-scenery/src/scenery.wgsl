@@ -780,7 +780,10 @@ struct WetFinish {
     let depth = textureLoad(wet_depth, coord, 0);
     let place = road_place(in, depth, vec2f(textureDimensions(wet_depth)));
     let dv = fwidth(place.v);
-    let facing = abs(dot(normalize(cross(dpdx(place.point), dpdy(place.point))), draw.lamp.xyz));
+    // The surface's normal turned towards the eye, at the origin, so a bridge deck's underside,
+    // seen from below within the road's box, faces down and stays dry (Antigravity's review).
+    let n = normalize(cross(dpdx(place.point), dpdy(place.point)));
+    let facing = dot(select(n, -n, dot(n, place.point) > 0.0), draw.lamp.xyz);
     // Written so a NaN facing (a quad straddling the sky, its point at infinity) is discarded too.
     if (depth <= 0.0 || place.reach > in.half || abs(place.rise) > ROAD_BOX_M || !(facing >= 0.7)) {
         discard;

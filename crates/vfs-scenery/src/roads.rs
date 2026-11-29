@@ -15,7 +15,7 @@
 //! between opposing traffic and white edge and lane lines); all estimates.
 
 use crate::exclusion::ExclusionPolygon;
-use crate::mesh::{Dependencies, dependency_keys, ecef, geo};
+use crate::mesh::{Dependencies, dependency_at, dependency_keys, ecef, geo};
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec2, DVec3};
 use std::collections::BTreeMap;
@@ -409,14 +409,11 @@ pub(crate) fn bridges(
     if own.is_empty() {
         return out;
     }
-    let last = EXTENT as i32 - 1;
     // What a point's deck would stand at on its own, over the ground or water there: `at` in
-    // `from`'s units, the tile it lies in.
+    // `from`'s units, the tile it lies in. Its ground is a dependency where it is read.
     let mut sample = |from: &VectorTile, water: &WaterRings, at: DVec2| {
-        let rounded =
-            Point { x: (at.x.round() as i32).clamp(0, last), y: (at.y.round() as i32).clamp(0, last) };
-        dependency_keys(from.key, rounded, EXTENT as u32, targets);
         let (lat, lon) = geo(from.key, at, EXTENT as u32);
+        dependency_at(lat, lon, targets);
         let s = surface.sample_height(lat, lon);
         let target = if in_water(water, at) {
             s.height_msl.max(0.0) + BRIDGE_CLEARANCE_M

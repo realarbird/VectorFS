@@ -603,7 +603,7 @@ pub(crate) fn dependency_keys(key: TileKey, p: Point, extent: u32, targets: &mut
     }
 }
 /// [`dependency_keys`] for a point given by latitude and longitude.
-fn dependency_at(lat: f64, lon: f64, targets: &mut Dependencies) {
+pub(crate) fn dependency_at(lat: f64, lon: f64, targets: &mut Dependencies) {
     if let Ok(k) = TileKey::at(lat, lon, CONTACT_ZOOM) {
         targets.centres.insert(k);
     }
@@ -1058,7 +1058,9 @@ const DECK_ALBEDO: [f32; 3] = [0.30, 0.29, 0.27];
 /// Bridges' decks (roads.rs's `bridges`): along each run, a slab under its top, its half width
 /// each side of the line, mitred at bends, `DECK_DEPTH_M` deep, where it stands over the ground by
 /// more than `DECK_RAISED_M` at either end of a piece. Pieces inside an exclusion mask are left out.
-fn decks(mesh: &mut BuildingMesh, bridges: &[Bridge], exclusions: &[ExclusionPolygon]) -> Result<()> {
+/// A piece that fails is taken back out whole and counted, as a building is; once the tile's
+/// triangles run out, no more pieces are laid, and what the tile already holds stays.
+fn decks(mesh: &mut BuildingMesh, bridges: &[Bridge], exclusions: &[ExclusionPolygon]) {
     const EXTENT: u32 = 4096;
     let key = mesh.key;
     let colour = [DECK_ALBEDO[0], DECK_ALBEDO[1], DECK_ALBEDO[2], facade_and_share(0, 0.0)];
@@ -1108,15 +1110,27 @@ fn decks(mesh: &mut BuildingMesh, bridges: &[Bridge], exclusions: &[ExclusionPol
                 ([top[0], top[1], bottom[1], bottom[0]], side),
                 ([top[3], top[2], bottom[2], bottom[3]], -side),
             ];
-            let mut drawn = 0;
-            for (q, normal) in faces {
-                drawn += emit(mesh, [q[0], q[1], q[2]], normal, colour, EXTENT, BUILDING)?
-                    + emit(mesh, [q[0], q[2], q[3]], normal, colour, EXTENT, BUILDING)?;
+            let first = mesh.vertices.len();
+            let drawn = faces.iter().try_fold(0, |drawn, (q, normal)| {
+                Ok::<_, SceneryError>(
+                    drawn
+                        + emit(mesh, [q[0], q[1], q[2]], *normal, colour, EXTENT, BUILDING)?
+                        + emit(mesh, [q[0], q[2], q[3]], *normal, colour, EXTENT, BUILDING)?,
+                )
+            });
+            match drawn {
+                Ok(drawn) => mesh.stats.decks += usize::from(drawn > 0),
+                Err(e) => {
+                    mesh.vertices.truncate(first);
+                    if matches!(e, SceneryError::Limit(_)) {
+                        mesh.stats.limited += 1;
+                        return;
+                    }
+                    mesh.stats.invalid += 1;
+                }
             }
-            mesh.stats.decks += usize::from(drawn > 0);
         }
     }
-    Ok(())
 }
 
 /// Synchronous CPU routine for the dedicated scenery worker (or deterministic offline tests).
@@ -1472,7 +1486,7 @@ pub fn build_scenery(
     }
     // Bridges' decks with the buildings, before the water they stand over.
     let bridges = crate::roads::bridges(tile, neighbours, surface, &mut targets);
-    decks(&mut mesh, &bridges.runs, exclusions)?;
+    decks(&mut mesh, &bridges.runs, exclusions);
     mesh.neighbours = bridges.neighbours;
     // Water after every building, so its triangles are one run at the end of the tile's mesh;
     // compacting keeps their order.

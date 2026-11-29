@@ -1919,10 +1919,52 @@ fn a_bridge_stands_clear_of_the_river_it_crosses() {
     assert!(!on_deck.is_empty() && on_deck.iter().all(|&h| h >= top - 1e-3), "{feet:?}");
 }
 
+/// A tile whose buildings leave room for only part of its bridge's deck keeps all it built: the
+/// deck stops where the triangles run out, counted as limited, and the buildings and the bridge's
+/// road stay (Antigravity's review: the first version let the limit fail the whole tile).
+#[test]
+fn a_deck_past_the_tiles_triangles_stops_without_losing_the_tile() {
+    let s = surface(10.0);
+    let tower = |t: &mut VectorTile| {
+        let exterior = (0..34)
+            .map(|i| {
+                let a = f64::from(i) * std::f64::consts::TAU / 34.0;
+                Point { x: 500 + (20.0 * a.cos()).round() as i32, y: 500 - (20.0 * a.sin()).round() as i32 }
+            })
+            .collect();
+        t.buildings.push(VectorFeature {
+            id: None,
+            ordinal: t.buildings.len() as u32,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon { exterior, holes: Vec::new() }]),
+            attributes: Building { render_height: Some(30.0), ..Building::default() },
+        });
+    };
+    let mut one = decode_tile(key(), "test", &[]).unwrap();
+    tower(&mut one);
+    let each = build_buildings(&one, &s).unwrap().triangles();
+    let towers = (MAX_TILE_TRIANGLES - 60) / each;
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    for _ in 0..towers {
+        tower(&mut t);
+    }
+    // A river 2 000 units wide, some 900 m: its deck takes some 400 triangles.
+    river(&mut t, (-64, 1000), (4160, 3000));
+    road(&mut t, "primary", &[(2048, 200), (2048, 3900)], Some("bridge"));
+    let m = build_buildings(&t, &s).unwrap();
+    assert!(MAX_TILE_TRIANGLES - towers * each < 60 + each, "{each} triangles a tower");
+    assert_eq!(m.stats.buildings, towers);
+    assert!(m.stats.decks > 0 && m.stats.limited >= 1, "{:?}", m.stats);
+    assert!(m.triangles() <= MAX_TILE_TRIANGLES);
+    assert_eq!(m.road_stats.bridges, 1, "{:?}", m.road_stats);
+    assert!(m.roads.iter().any(|r| r.bridge()));
+}
+
 /// A bridge crossing from one tile into the next, its river past the first's 64 units of buffer,
 /// rises in the first tile towards the river in the second; each tile works its deck out from both
 /// tiles' bridges, so the two meet at one height on the edge between them. The first depends on
-/// the ground under the second's bridge, and names the second as the neighbour it looked to.
+/// the ground under the second's bridge (as on its own, by the edge its samples end on), and names
+/// the second as the neighbour it looked to.
 #[test]
 fn two_tiles_find_one_deck_where_a_bridge_crosses_between_them() {
     let s = surface(10.0);
@@ -1952,7 +1994,7 @@ fn two_tiles_find_one_deck_where_a_bridge_crosses_between_them() {
             .unwrap();
         changed
     };
-    assert!(west.stamp.outdated(&changed) && !alone.stamp.outdated(&changed));
+    assert!(west.stamp.outdated(&changed));
 }
 
 /// A tile whose bridge reaches towards a neighbour not there yet is built again when it arrives,
