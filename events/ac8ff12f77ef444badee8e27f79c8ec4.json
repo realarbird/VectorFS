@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-29T06:15:04+00:00",
+  "reason": "KBOS capture: bridge decks look and settle time",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "9e65e2baee0840268b140171ed182306",
+  "updated_at": "2026-11-29T06:15:04+00:00"
+}
