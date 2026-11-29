@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-29T20:15:24+00:00",
+  "expires_at": "2026-11-29T20:16:11+00:00",
   "reason": "Full verify of lane ef6fef9 for landing on main, then KBOS marina recapture",
   "resource": "heavy-job",
   "schema_version": 1,
   "state": "held",
   "token": "29150af3bc5d49cdacb40bcc2a5fbc4e",
-  "updated_at": "2026-11-29T19:35:24+00:00"
+  "updated_at": "2026-11-29T19:36:11+00:00"
 }
