@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-11-29T07:56:44+00:00",
+  "reason": "full verify of the lane tip before landing",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "b0f4c6a925284dfabf4e85b61f2de970",
+  "updated_at": "2026-11-29T06:26:44+00:00"
+}
