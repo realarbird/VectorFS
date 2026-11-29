@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-11-29T20:39:40+00:00",
+  "reason": "KBOS 04R approaches calm and 18 kt on main 0447421 for the M5 page",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "45571f1b42e249ba8838864764a311ec",
+  "updated_at": "2026-11-29T19:59:40+00:00"
+}
