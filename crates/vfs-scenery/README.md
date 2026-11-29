@@ -322,17 +322,18 @@ ground as decals by vfs-render's decal stage (`vs_road` and `fs_road` in scenery
 ## Water, piers and floors
 
 - **Water** (`mesh.rs`, after every building in the tile's mesh, `BuildingMesh::water_first`):
-  each water polygon but intermittent ones and tunnels, triangulated: the sea flat at 1.5 m over
-  mean sea level (about high water) and lakes at their lowest shore, a quarter metre up; a river at
-  each vertex a quarter metre over the lowest ground within 15 m, so it falls along its course.
+  each water polygon but intermittent ones and tunnels, triangulated, and every class a quarter
+  metre over its level so the terrain's drape stays under it: the sea flat on a level of 1.5 m over
+  mean sea level (about a mid-latitude high water), drawn at 1.75 m; a lake flat on its lowest
+  shore; a river at each vertex on the lowest ground within 15 m, so it falls along its course.
 - **Surf** along the sea's shores, a strip 40 m into the water, on edges that are shores (not ones
   the tile's clipping made) and not sheltered: a shore is judged in pieces of at most 100 m, and a
   piece whose water meets another shore of the polygon or a pier within 300 m straight out gets
   none (`MeshStats::surf`, `MeshStats::sheltered`).
 - **Piers** (`piers`, from the vector tiles' pier areas, `VectorTile::piers`): the water's polygons
   don't leave them out, so each is a flat deck 1.5 m over the higher of the ground's median round
-  its outline and the sea's level, its sides a metre under the lowest ground there (by the coast,
-  under the sea), with no windows. **Docks** mapped as lines (`pier_lines`, class `pier`) are decks
+  its outline and the sea's drawn surface, its sides a metre under the lowest ground there (by the
+  coast, under the sea), with no windows. **Docks** mapped as lines (`pier_lines`, class `pier`) are decks
   3 m wide a metre over the same, laid by the bridges' deck code (`decks`) in the piers' colour.
   Both are counted in `MeshStats::piers`.
 - **Floors** (`BuildingMesh::floors`, vfs-world's `WaterFloors`): every water triangle drawn, surf
