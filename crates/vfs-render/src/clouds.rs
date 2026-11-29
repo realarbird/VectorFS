@@ -440,14 +440,20 @@ impl Clouds {
                     cache: None,
                 })
             };
-            // Premultiplied: the cloud's light plus what shows through it.
+            // Premultiplied: the cloud's light plus what shows through it. The frame's alpha, 1
+            // from the resolve, keeps what shows through, so the reflections pass after it only
+            // changes what the cloud leaves showing (no later pass reads the alpha).
             let over = wgpu::BlendState {
                 color: wgpu::BlendComponent {
                     src_factor: wgpu::BlendFactor::One,
                     dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
                     operation: wgpu::BlendOperation::Add,
                 },
-                alpha: wgpu::BlendComponent::OVER,
+                alpha: wgpu::BlendComponent {
+                    src_factor: wgpu::BlendFactor::Zero,
+                    dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+                    operation: wgpu::BlendOperation::Add,
+                },
             };
             CloudPipelines {
                 march: pipeline("cloud march", &layouts.0, "fs_march", HDR_FORMAT, None),

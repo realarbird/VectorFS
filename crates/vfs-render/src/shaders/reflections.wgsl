@@ -65,7 +65,10 @@ fn fs_reflections(in: Varyings) -> @location(0) vec4f {
     let depth = textureLoad(depth_tex, coord, 0);
     let emissive = textureLoad(emissive_tex, coord, 0);
     let strength = clamp(emissive.a, 0.0, 1.0);
-    if (depth <= 0.0 || strength <= 0.0) {
+    // The lit frame's alpha is what shows of the pixel past any cloud in front of it (the cloud
+    // composite keeps it): from above a deck, the water under it shows none.
+    let lit = textureLoad(lit_tex, coord, 0);
+    if (depth <= 0.0 || strength <= 0.0 || lit.a <= 0.0) {
         discard;
     }
     let normal_rough = textureLoad(normal_tex, coord, 0);
@@ -182,7 +185,7 @@ fn fs_reflections(in: Varyings) -> @location(0) vec4f {
             (0.5 - heading.y / heading.w * 0.5) * view.viewport.y,
         );
         let uv = sky_at * view.viewport.zw;
-        if (any(uv < vec2f(0.0)) || any(uv >= vec2f(1.0)) || textureLoad(depth_tex, vec2i(sky_at), 0) > 0.0) {
+        if (any(sky_at < vec2f(0.0)) || any(sky_at >= view.viewport.xy) || textureLoad(depth_tex, vec2i(sky_at), 0) > 0.0) {
             discard;
         }
         let sun = 1.0 - smoothstep(REFLECTION_SUN_COS.x, REFLECTION_SUN_COS.y, dot(ray, view.sun_ecef.xyz));
@@ -250,7 +253,6 @@ fn fs_reflections(in: Varyings) -> @location(0) vec4f {
     // the resolve's sky not yet. Nearby geometry's occlusion of the sky doesn't dim what it shows;
     // the sky it does, as it does the resolve's.
     let met = textureLoad(lit_tex, met_coord, 0).rgb * select(1.0, occlusion, sky);
-    let lit = textureLoad(lit_tex, coord, 0);
-    let change = environment * through * trust * (met - resolved_mirror * view.eye.y);
+    let change = environment * through * trust * lit.a * (met - resolved_mirror * view.eye.y);
     return vec4f(max(lit.rgb + change, vec3f(0.0)), lit.a);
 }

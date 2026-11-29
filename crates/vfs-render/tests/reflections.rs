@@ -361,6 +361,58 @@ fn a_calm_mirror_shows_the_clouds() {
     assert!(clouded > 3.0 * smooth + 0.3, "{clouded:.2} with the reflections against {smooth:.2}");
 }
 
+/// From above a cloud deck, water under it shows nothing of its reflections: the cloud composite
+/// keeps in the frame's alpha what shows past it, and the reflections change only that. A calm
+/// mirror 40 km a side seen from 3 km, 10 degrees down, over a full deck from 600 to 2 000 m: the
+/// sky the hidden water would mirror is on screen, clear blue over the deck where the resolve's
+/// mirror under it is the deck's grey, so a reflection let through would show. The frame is the
+/// same with the reflections as without, to a level.
+#[test]
+fn water_under_a_deck_shows_no_reflections_from_above() {
+    let shot = |reflections: bool| -> Option<Vec<u8>> {
+        let mut capture = Capture::for_test(WIDTH, HEIGHT)?;
+        let (lat, lon) = (43.6 * DEG, -110.7 * DEG);
+        let centre = DVec3::from(to_ecef(lat, lon, 0.0));
+        let s = 20_000.0;
+        let plate = quad(
+            [[-s, -s, 0.0], [s, -s, 0.0], [s, s, 0.0], [-s, s, 0.0]],
+            [0.0, 0.0, 1.0],
+            [0.05, 0.05, 0.05],
+            [1.0, 0.05],
+        );
+        capture.add_pass_with(|gpu, layout| Box::new(Scene::new(gpu, layout, centre, plate)));
+        capture.renderer_mut().set_reflections(reflections);
+        capture.renderer_mut().set_clouds(Some(CloudLayer {
+            base_m: 600.0,
+            top_m: 2000.0,
+            ground_m: 0.0,
+            coverage: 1.0,
+            visibility_m: 50_000.0,
+            wind_ecef: glam::Vec3::ZERO,
+            cirrus: 0.0,
+            cirrus_m: 0.0,
+        }));
+        let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let pitch = 10.0 * DEG;
+        let sun = 40.0 * DEG;
+        let inputs = FrameInputs {
+            eye_ecef: DVec3::from(to_ecef(lat, lon, 3000.0)) - north * 15_000.0,
+            forward: (north * pitch.cos() + down * pitch.sin()).as_vec3(),
+            up: (-down * pitch.cos() + north * pitch.sin()).as_vec3(),
+            fov_y: 40.0f32.to_radians(),
+            sun: ((-north * 0.8 + east * 0.6) * sun.cos() - down * sun.sin()).normalize().as_vec3(),
+            exposure: Exposure::Manual(12.0),
+            dt: 1.0 / 60.0,
+        };
+        let _ = capture.frame(&inputs).expect("warm-up");
+        Some(capture.frame(&inputs).expect("over the deck"))
+    };
+    let Some(without) = shot(false) else { return };
+    let with = shot(true).unwrap();
+    let most = without.iter().zip(&with).map(|(a, b)| a.abs_diff(*b)).max().unwrap_or(0);
+    assert!(most <= 1, "the reflections changed the deck's top by {most} levels");
+}
+
 /// The pass's GPU time at 1600 by 900 with the lower half of the frame a mirror: ignored by
 /// default, as it times rather than tests. Run it with `--ignored --nocapture` on the GPU to
 /// measure; lavapipe's figures are a CPU's.
