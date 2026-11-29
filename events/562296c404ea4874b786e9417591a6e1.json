@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "antigravity",
+  "expires_at": "2026-11-29T20:58:19+00:00",
+  "reason": "Finished independent sunlit KBOS views + 04R --wind 25 look check on aef9117",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "94ed1e54cf2a4bc69d54b80b89e57669",
+  "updated_at": "2026-11-29T20:58:19+00:00"
+}
