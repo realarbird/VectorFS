@@ -177,6 +177,41 @@ fn surf_lines_the_seas_shore_but_not_its_cut_edges_or_a_lake() {
     assert!(lake.vertices.iter().all(|v| v.material() != SURF));
 }
 
+/// Where the sea meets other water mapped as its own polygon, such as a river at its mouth, the
+/// edge between them is no shore and gets no surf: a strip of the sea 460 m wide with land to its
+/// west and a river to its east has surf along its western shore alone, where on its own it had
+/// surf along both (in the KBOS marina view, a pale strip lay across open water where the
+/// harbour's polygon meets the Charles's).
+#[test]
+fn where_the_sea_meets_a_river_there_is_no_surf() {
+    let s = surface(-5.0);
+    let water = |exterior: &[(i32, i32)], class: &str| VectorFeature {
+        id: None,
+        ordinal: 0,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon { exterior: ring(exterior), holes: Vec::new() }]),
+        attributes: Water { class: Some(class.into()), intermittent: None, brunnel: None },
+    };
+    let build = |river: bool| {
+        let mut t = decode_tile(key(), "test", &[]).unwrap();
+        t.water.push(water(&[(1000, -64), (2048, -64), (2048, 4160), (1000, 4160)], "ocean"));
+        if river {
+            t.water.push(water(&[(2048, -64), (3000, -64), (3000, 4160), (2048, 4160)], "river"));
+        }
+        build_buildings(&t, &s).unwrap()
+    };
+    let surf_x = |m: &BuildingMesh| -> Vec<f64> {
+        m.vertices.iter().filter(|v| v.material() == SURF).map(|v| xy(m, world_position(m, v)).x).collect()
+    };
+    let alone = build(false);
+    let xs = surf_x(&alone);
+    assert!(xs.iter().any(|&x| x < 1100.0) && xs.iter().any(|&x| x > 1950.0), "{:?}", alone.stats);
+    let joined = build(true);
+    assert!(joined.stats.joined > 0, "{:?}", joined.stats);
+    let xs = surf_x(&joined);
+    assert!(!xs.is_empty() && xs.iter().all(|&x| x < 1100.0), "surf off the western shore: {xs:?}");
+}
+
 /// Surf breaks where waves come in over open water: a channel's banks 130 m apart get none, and a
 /// pier 45 m off a long shore shelters the pieces of it behind the pier, not the rest.
 #[test]

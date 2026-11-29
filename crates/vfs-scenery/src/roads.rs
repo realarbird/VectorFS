@@ -350,10 +350,10 @@ fn unit_m(key: TileKey) -> f64 {
 /// A sample of the bridges near a tile: its class rank, place in the tile's units and own deck
 /// height; and water's polygons, exterior and holes, in 4 096 units.
 type DeckSample = (u32, DVec2, f64);
-type WaterRings = Vec<(Vec<DVec2>, Vec<Vec<DVec2>>)>;
+pub(crate) type WaterRings = Vec<(Vec<DVec2>, Vec<Vec<DVec2>>)>;
 
 /// Whether `p` lies in water: in one of `water`'s exteriors and none of its holes.
-fn in_water(water: &WaterRings, p: DVec2) -> bool {
+pub(crate) fn in_water(water: &WaterRings, p: DVec2) -> bool {
     let inside = |ring: &[DVec2]| {
         let mut inside = false;
         for (a, b) in ring.iter().zip(ring.iter().cycle().skip(1)).take(ring.len()) {
@@ -366,7 +366,7 @@ fn in_water(water: &WaterRings, p: DVec2) -> bool {
     water.iter().any(|(exterior, holes)| inside(exterior) && !holes.iter().any(|h| inside(h)))
 }
 /// `tile`'s water the mesh draws, rings in 4 096 units.
-fn water_rings(tile: &VectorTile) -> WaterRings {
+pub(crate) fn water_rings(tile: &VectorTile) -> WaterRings {
     tile.water
         .iter()
         .filter(|f| {

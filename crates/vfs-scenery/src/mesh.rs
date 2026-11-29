@@ -34,6 +34,9 @@ const SURF_LIFT_M: f64 = 0.05;
 /// long, so a pier sheltering part of a long one leaves the rest its surf. Estimates.
 const SURF_FETCH_M: f64 = 300.0;
 const SURF_PIECE_M: f64 = 100.0;
+/// How far past a piece of the sea's edge other water must lie for the edge to be no shore: the
+/// sea's polygon and a river's or a basin's meet along a shared line, give or take the mapping.
+const SURF_JOIN_M: f64 = 4.0;
 /// Deep water's colour, linear: dark, as water absorbs most of the light that enters it. What it
 /// shows is mostly what it reflects.
 const WATER_ALBEDO: [f32; 3] = [0.02, 0.035, 0.045];
@@ -442,6 +445,9 @@ pub struct MeshStats {
     /// Shore edges of the sea given surf, and pieces of shore left without as sheltered.
     pub surf: usize,
     pub sheltered: usize,
+    /// Pieces of the sea's edge left without surf as other water carries on past them: where the
+    /// sea meets a river, a basin or a lake mapped as its own polygon, which is no shore.
+    pub joined: usize,
     /// Building polygons given a pitched roof.
     pub pitched: usize,
     /// Pieces of bridges' decks laid (roads.rs's `bridges`).
@@ -641,9 +647,8 @@ pub(crate) fn dependency_at(lat: f64, lon: f64, targets: &mut Dependencies) {
 /// [`RIVER_REACH_M`] around it, but never under the sea's level: a river can't lie below the sea it
 /// runs into, and one that low by a coast is tidal, at the sea's level. Near the sea the lowest
 /// ground found is often the sea floor (the elevation's bathymetry), metres down, and a river's
-/// surface sagged to it where it met the harbour, the Charles below its dam showing as a sheet
-/// bending down under the sea's level into the photograph. (Rivers in polders, under the sea's
-/// level inland, would stand too high; none lie in the regions here.) The points are placed by
+/// surface would sag to it where it meets the sea. (Rivers in polders, under the sea's level
+/// inland, would stand too high; none lie in the regions here.) The points are placed by
 /// latitude and longitude, so neighbouring tiles find the same height for a vertex they share.
 fn lowest_near(
     surface: &SurfaceSnapshot,
@@ -1042,6 +1047,12 @@ type WaterSamples = BTreeMap<(i32, i32), ((f64, f64), f64, f64)>;
 /// The water lies on the side of each edge its exterior's winding says, for holes too, which wind
 /// the other way. Sheltered shores get none (`SURF_FETCH_M`): the polygon's own shores and
 /// `piers`' outlines, in 4 096 units, are what shelter them.
+/// What lies round the sea in a tile, for its surf: the piers' outlines and all the water drawn,
+/// in 4 096 units.
+struct Surroundings<'a> {
+    piers: &'a [Vec<DVec2>],
+    water: &'a crate::roads::WaterRings,
+}
 fn surf(
     mesh: &mut BuildingMesh,
     key: TileKey,
@@ -1049,7 +1060,7 @@ fn surf(
     extent: u32,
     samples: &WaterSamples,
     level: f64,
-    piers: &[Vec<DVec2>],
+    around: &Surroundings,
 ) -> Result<()> {
     let e = f64::from(extent);
     let (lat, _) = geo(key, DVec2::splat(e / 2.0), extent);
@@ -1083,7 +1094,7 @@ fn surf(
         }
     }
     let to_feature = e / 4096.0;
-    for pier in piers {
+    for pier in around.piers {
         for (k, &p) in pier.iter().enumerate() {
             walls.push((p * to_feature, pier[(k + 1) % pier.len()] * to_feature));
         }
@@ -1120,6 +1131,13 @@ fn surf(
             for i in 0..pieces {
                 let (t0, t1) = (i as f64 / pieces as f64, (i + 1) as f64 / pieces as f64);
                 let middle = a + along * ((t0 + t1) / 2.0);
+                // No shore where other water carries on past the edge (the tile's water rings
+                // are in 4 096 units).
+                let beyond = (middle - out * (SURF_JOIN_M / unit_m)) * (4096.0 / e);
+                if crate::roads::in_water(around.water, beyond) {
+                    mesh.stats.joined += 1;
+                    continue;
+                }
                 if fetch(middle + out * 1e-2, out) * unit_m < SURF_FETCH_M {
                     mesh.stats.sheltered += 1;
                     continue;
@@ -1759,6 +1777,8 @@ pub fn build_scenery(
     // Water after every building, so its triangles are one run at the end of the tile's mesh;
     // compacting keeps their order.
     mesh.water_first = mesh.vertices.len();
+    // The tile's water drawn, in 4 096 units: where the sea's edge meets other water it is no shore.
+    let water_rings = crate::roads::water_rings(tile);
     // The piers' outlines, in 4 096 units, which shelter the sea's shores from surf.
     let pier_rings: Vec<Vec<DVec2>> = tile
         .piers
@@ -1877,7 +1897,15 @@ pub fn build_scenery(
                         }
                     }
                     if sea {
-                        surf(&mut mesh, tile.key, polygon, feature.extent, &samples, level, &pier_rings)?;
+                        surf(
+                            &mut mesh,
+                            tile.key,
+                            polygon,
+                            feature.extent,
+                            &samples,
+                            level,
+                            &Surroundings { piers: &pier_rings, water: &water_rings },
+                        )?;
                     }
                     Ok(())
                 })();
