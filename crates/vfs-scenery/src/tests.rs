@@ -3268,6 +3268,9 @@ fn woods_hold_species_by_height_and_by_water() {
     });
     let river = mix(&t, &surface(2000.0));
     assert!(river[6] > river[4] && river[4] > 0.0 && river[5] + river[7] + river[8] == 0.0, "{river:?}");
+    // A pick at the very end of the weights falls on a species with weight, never on one with
+    // none (at the tree line Douglas fir's weight is 0, and it ends the conifers' list).
+    assert_eq!(crate::trees::species(true, 3000.0, false, 1.0), 1);
     // The shader reads the same greens.
     let constants = crate::trees::tree_constants();
     assert!(constants.contains("const TREE_SPECIES: u32 = 9u;"), "{constants}");

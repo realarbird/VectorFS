@@ -64,7 +64,7 @@ pub const SPECIES: [Species; 9] = [
 pub const CONIFERS: u32 = 4;
 
 /// The one of `weights`' species, each with its weight, that `pick` (0 to 1) falls on along their
-/// sum.
+/// sum; never one of no weight.
 fn weighted(weights: &[(u32, f64)], pick: f64) -> u32 {
     let mut at = pick * weights.iter().map(|w| w.1.max(0.0)).sum::<f64>();
     for &(kind, weight) in weights {
@@ -73,7 +73,8 @@ fn weighted(weights: &[(u32, f64)], pick: f64) -> u32 {
         }
         at -= weight.max(0.0);
     }
-    weights.last().map_or(0, |w| w.0)
+    // Only when rounding leaves the pick at the sum: the last species with any weight.
+    weights.iter().rev().find(|w| w.1 > 0.0).or(weights.last()).map_or(0, |w| w.0)
 }
 
 /// The species of a tree, a conifer or not as `conifer`, at `msl` metres above sea level, in a
@@ -82,7 +83,7 @@ fn weighted(weights: &[(u32, f64)], pick: f64) -> u32 {
 /// hemlock lead; by water broadleaves are mostly cottonwoods and willows, with aspens in the
 /// mountains and birches below; elsewhere aspens take over in the mountains, and lower down maples,
 /// oaks and birches share the woods. Shares are estimates.
-fn species(conifer: bool, msl: f64, riparian: bool, pick: f64) -> u32 {
+pub(crate) fn species(conifer: bool, msl: f64, riparian: bool, pick: f64) -> u32 {
     let mountain = smoothstep(1000.0, 1800.0, msl);
     if conifer {
         let high = smoothstep(1800.0, 2800.0, msl);
