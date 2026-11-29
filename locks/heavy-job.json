@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-29T19:43:16+00:00",
-  "reason": "Full verify of lane ef6fef9 for landing on main, then KBOS marina recapture",
+  "expires_at": "2026-11-29T20:28:22+00:00",
+  "reason": "Full verify of lane ef6fef9 for landing (rerun: stale test binaries from an old worktree removed)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "29150af3bc5d49cdacb40bcc2a5fbc4e",
-  "updated_at": "2026-11-29T19:43:16+00:00"
+  "state": "held",
+  "token": "b46de8a2551245b6864700874479e733",
+  "updated_at": "2026-11-29T19:48:22+00:00"
 }
