@@ -1,10 +1,10 @@
 {
   "agent": "antigravity",
-  "expires_at": "2026-11-29T17:38:13+00:00",
-  "reason": "KBOS after+before captures for antigravity/glass-reflections (with planet shadow fix)",
+  "expires_at": "2026-11-29T17:32:01+00:00",
+  "reason": "Finished KBOS before/after captures for antigravity/glass-reflections",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "a1b8ce355bd0415ba26bea6cad071295",
-  "updated_at": "2026-11-29T17:13:13+00:00"
+  "updated_at": "2026-11-29T17:32:01+00:00"
 }
