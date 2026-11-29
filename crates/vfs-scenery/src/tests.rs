@@ -294,6 +294,43 @@ fn sheltered_shores_get_no_surf() {
     }
 }
 
+/// A narrow harbour basin's headwall faces straight down a long channel into open water: a single
+/// straight-out ray finds fetch > 300 m, but the 3-ray ±30° fan's median hits the flanking walls
+/// within 300 m and leaves the headwall without surf. Meanwhile an open beach with a single
+/// perpendicular wall on one side keeps two open rays and therefore keeps its surf.
+#[test]
+fn a_narrow_basins_headwall_facing_down_channel_gets_no_surf() {
+    let s = surface(-5.0);
+    let sea = |exterior: &[(i32, i32)]| {
+        let mut t = decode_tile(key(), "test", &[]).unwrap();
+        t.water.push(VectorFeature {
+            id: None,
+            ordinal: 0,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon { exterior: ring(exterior), holes: Vec::new() }]),
+            attributes: Water { class: Some("ocean".into()), intermittent: None, brunnel: None },
+        });
+        build_buildings(&t, &s).unwrap()
+    };
+    // A dead-end harbour basin ~130 m wide (300 units in y) running > 1 km east to the tile's cut
+    // edge (x = 4160). Its western headwall (x = 1000) faces straight down the open channel.
+    let basin = sea(&[(1000, 1850), (4160, 1850), (4160, 2150), (1000, 2150)]);
+    assert_eq!(basin.stats.surf, 0, "narrow basin should have no surf: {:?}", basin.stats);
+    assert!(basin.stats.sheltered > 0 && basin.vertices.iter().all(|v| v.material() != SURF));
+
+    // Remove the south flanking wall so the beach opens to the sea south and east while keeping
+    // the north perpendicular headland (y = 1850): 2 of 3 rays stay open, so the west beach keeps
+    // its surf even within 150 m of the corner.
+    let corner_beach = sea(&[(1000, 1850), (4160, 1850), (4160, 4160), (1000, 4160)]);
+    let near_corner = corner_beach
+        .vertices
+        .iter()
+        .filter(|v| v.material() == SURF)
+        .map(|v| xy(&corner_beach, world_position(&corner_beach, v)))
+        .any(|p| p.x < 1050.0 && (1850.0..2150.0).contains(&p.y));
+    assert!(near_corner, "open beach beside a single headland lost its surf: {:?}", corner_beach.stats);
+}
+
 /// From 60 m over a beach on a calm day, the sea's edge is white with surf, where the same shore on
 /// a lake is not, and the water past the surf is as dark as the lake's.
 #[test]
@@ -916,9 +953,11 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
     assert_eq!(m.stats.water, 2);
     assert_eq!(m.stats.pitched, 147);
     // The sea's shore edges with surf in the tile, 134 of them, take 285 triangles after the
-    // water's 206. Before sheltered shores lost their surf, 173 edges took 354; 42 pieces of shore
-    // within 300 m of another across the water are left without now.
-    assert_eq!((m.stats.surf, m.stats.sheltered), (134, 42));
+    // water's 206. Before sheltered shores lost their surf, 173 edges took 354; with the 3-ray
+    // ±30° median fetch, 41 pieces of shore are sheltered (42 with the single straight-out ray,
+    // which sheltered one extra buffered piece outside [0, 4096] that emitted 0 clipped triangles,
+    // leaving surf edges and triangle count unchanged).
+    assert_eq!((m.stats.surf, m.stats.sheltered), (134, 41));
     assert_eq!(m.triangles(), 4340);
     assert!(m.gpu_bytes() < m.element_count() * 20);
     assert_eq!(

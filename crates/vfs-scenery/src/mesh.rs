@@ -30,12 +30,16 @@ pub const SURF: i8 = 126;
 /// How far out from the shore the surf reaches, metres, and how far over the sea it lies. Estimates.
 const SURF_WIDTH_M: f64 = 40.0;
 const SURF_LIFT_M: f64 = 0.05;
-/// Surf breaks where waves come in over open water. A shore whose water meets another shore, or a
-/// pier, within this of it, straight out, is sheltered: a harbour's walls and wharves, a narrow
-/// channel's banks. Its strip is left out. A shore is judged in pieces at most `SURF_PIECE_M`
-/// long, so a pier sheltering part of a long one leaves the rest its surf. Estimates.
+/// Surf breaks where waves come in over open water. A shore is judged in pieces at most
+/// `SURF_PIECE_M` long by a three-ray fan out into the water (straight out and ±30°): if the
+/// median of the three rays meets another shore or a pier within `SURF_FETCH_M`, the piece is
+/// sheltered and its strip is left out. The median shelters a narrow harbour's headwall or alcove
+/// whose straight-out normal points down a long channel, while leaving an open beach its surf when
+/// a single headland or pier lies off to one side. Estimates.
 const SURF_FETCH_M: f64 = 300.0;
 const SURF_PIECE_M: f64 = 100.0;
+const SURF_FAN_COS: f64 = 0.866_025_403_784_438_6;
+const SURF_FAN_SIN: f64 = 0.5;
 /// How far past a piece of the sea's edge other water must lie for the edge to be no shore: the
 /// sea's polygon and a river's or a basin's meet along a shared line, give or take the mapping.
 const SURF_JOIN_M: f64 = 4.0;
@@ -1207,6 +1211,9 @@ fn surf(
                 continue;
             }
             let out = DVec2::new(-along.y, along.x).normalize() * fill;
+            let side = DVec2::new(-out.y, out.x);
+            let fan =
+                [out, out * SURF_FAN_COS + side * SURF_FAN_SIN, out * SURF_FAN_COS - side * SURF_FAN_SIN];
             let inward = out * width;
             let (gp, gq) = (samples[&(p.x, p.y)].1, samples[&(q.x, q.y)].1);
             let pieces = ((along.length() * unit_m / SURF_PIECE_M).ceil() as usize).max(1);
@@ -1221,7 +1228,10 @@ fn surf(
                     mesh.stats.joined += 1;
                     continue;
                 }
-                if fetch(middle + out * 1e-2, out) * unit_m < SURF_FETCH_M {
+                let origin = middle + out * 1e-2;
+                let mut fetches = fan.map(|d| fetch(origin, d));
+                fetches.sort_by(f64::total_cmp);
+                if fetches[1] * unit_m < SURF_FETCH_M {
                     mesh.stats.sheltered += 1;
                     continue;
                 }
