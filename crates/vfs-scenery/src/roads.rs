@@ -342,7 +342,7 @@ fn bridge_runs(tile: &VectorTile, unit_m: f64) -> Vec<BridgeRun> {
 }
 
 /// Metres to one of a tile's 4 096 units, east and west at its middle.
-fn unit_m(key: TileKey) -> f64 {
+pub(crate) fn unit_m(key: TileKey) -> f64 {
     let (lat, _) = geo(key, DVec2::splat(0.5), 1);
     std::f64::consts::TAU * WGS84_A * lat.cos() / f64::from(1_u32 << key.z) / 4096.0
 }

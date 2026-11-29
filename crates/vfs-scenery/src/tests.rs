@@ -177,6 +177,44 @@ fn surf_lines_the_seas_shore_but_not_its_cut_edges_or_a_lake() {
     assert!(lake.vertices.iter().all(|v| v.material() != SURF));
 }
 
+/// A shore is sheltered by shores in the next tile too: a sliver of harbour at the tile's east
+/// edge, its west shore facing open water that runs on into the east neighbour, gets surf along
+/// that shore on its own, and none once the neighbour shows the harbour's far shore 220 m out.
+/// The tile records the neighbour it looked to, so it is built again when that one arrives.
+#[test]
+fn a_shore_is_sheltered_by_shores_in_the_next_tile() {
+    let s = surface(-5.0);
+    let sea = |key: TileKey, exterior: &[(i32, i32)]| {
+        let mut t = decode_tile(key, "test", &[]).unwrap();
+        t.water.push(VectorFeature {
+            id: None,
+            ordinal: 0,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon { exterior: ring(exterior), holes: Vec::new() }]),
+            attributes: Water { class: Some("ocean".into()), intermittent: None, brunnel: None },
+        });
+        t
+    };
+    let east_key = TileKey { x: key().x + 1, ..key() };
+    let sliver = sea(key(), &[(3800, 1000), (4160, 1000), (4160, 2000), (3800, 2000)]);
+    let rest = sea(east_key, &[(-64, 1000), (200, 1000), (200, 2000), (-64, 2000)]);
+    // Surf along the west shore's middle, clear of the corners.
+    let west_shore = |m: &BuildingMesh| {
+        m.vertices
+            .iter()
+            .filter(|v| v.material() == SURF)
+            .map(|v| xy(m, world_position(m, v)))
+            .filter(|p| p.x < 3900.0 && (1300.0..1700.0).contains(&p.y))
+            .count()
+    };
+    let alone = build_scenery(&sliver, &[], &s, &[]).unwrap();
+    assert!(west_shore(&alone) > 0, "{:?}", alone.stats);
+    assert!(alone.neighbours.contains(&east_key), "{:?}", alone.neighbours);
+    let beside = build_scenery(&sliver, &[&rest], &s, &[]).unwrap();
+    assert_eq!(west_shore(&beside), 0, "{:?}", beside.stats);
+    assert!(beside.stats.sheltered > alone.stats.sheltered, "{:?} against {:?}", beside.stats, alone.stats);
+}
+
 /// Where the sea meets other water mapped as its own polygon, such as a river at its mouth, the
 /// edge between them is no shore and gets no surf: a strip of the sea 460 m wide with land to its
 /// west and a river to its east has surf along its western shore alone, where on its own it had

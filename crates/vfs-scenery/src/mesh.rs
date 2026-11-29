@@ -16,7 +16,9 @@ use vfs_world::{
     SurfaceSnapshot,
     stream::ancestor,
     tiles::{CONTACT_ZOOM, TileKey, inverse_mercator_v},
-    vector::{Building, FAR_SEA_ZOOM, Geometry, Point, Polygon, VECTOR_ZOOM, VectorTile},
+    vector::{
+        Building, FAR_SEA_ZOOM, Geometry, Point, Polygon, VECTOR_ZOOM, VectorFeature, VectorTile, Water,
+    },
 };
 
 /// What a vertex's surface is, in the fourth component of its normal: a building's 0 or less
@@ -479,8 +481,8 @@ pub struct BuildingMesh {
     pub roads: Vec<RoadSegment>,
     pub road_stats: RoadStats,
     pub stamp: SurfaceStamp,
-    /// The neighbouring tiles its bridges' decks looked to, there or not: the tile is to be built
-    /// again when one of them arrives or changes.
+    /// The neighbouring tiles its bridges' decks and its sea's surf looked to, there or not: the
+    /// tile is to be built again when one of them arrives or changes.
     pub neighbours: Vec<TileKey>,
     /// Its drawn water, surf left out, for the terrain to hold its ground under
     /// (vfs-world's `water_floors`).
@@ -1047,10 +1049,102 @@ type WaterSamples = BTreeMap<(i32, i32), ((f64, f64), f64, f64)>;
 /// The water lies on the side of each edge its exterior's winding says, for holes too, which wind
 /// the other way. Sheltered shores get none (`SURF_FETCH_M`): the polygon's own shores and
 /// `piers`' outlines, in 4 096 units, are what shelter them.
-/// What lies round the sea in a tile, for its surf: the piers' outlines and all the water drawn,
-/// in 4 096 units.
+/// What shelters the sea's shores in `tile` from the waves, in its 4 096 units: every water
+/// polygon's shores (its edges not cut by its tile's edge, which are open water) and every pier's
+/// outline, in the tile and in each of its eight neighbours that the surf's fetch from the tile's
+/// sea reaches into. Until 29 November only the sea polygon's own shores and the tile's piers
+/// counted, so a sliver of a harbour at a tile's edge, whose far shores lie in the next tile, met
+/// nothing and was given surf all round, as in the KBOS marina view's sheet of foam. The
+/// neighbours looked to are added to `looked`, present or not, so the tile is built again when
+/// one arrives or changes.
+fn shelter_walls(
+    tile: &VectorTile,
+    neighbours: &[&VectorTile],
+    looked: &mut Vec<TileKey>,
+) -> Vec<(DVec2, DVec2)> {
+    const EXTENT: f64 = 4096.0;
+    let usable = |f: &&VectorFeature<Water>| {
+        f.extent > 0
+            && f.extent <= 1 << 20
+            && f.attributes.intermittent != Some(true)
+            && f.attributes.brunnel.as_deref() != Some("tunnel")
+    };
+    // One tile's walls, offset into `tile`'s units.
+    let walls_of = |from: &VectorTile, offset: DVec2, walls: &mut Vec<(DVec2, DVec2)>| {
+        for feature in from.water.iter().filter(usable) {
+            let e = i64::from(feature.extent);
+            let scale = EXTENT / feature.extent as f64;
+            let cut = |u: i32, v: i32| u == v && (u <= 0 || i64::from(u) >= e);
+            let Geometry::Polygons(polygons) = &feature.geometry else { continue };
+            for ring in polygons.iter().flat_map(|p| std::iter::once(&p.exterior).chain(&p.holes)) {
+                for (k, p) in ring.iter().enumerate() {
+                    let q = &ring[(k + 1) % ring.len()];
+                    if !(cut(p.x, q.x) || cut(p.y, q.y)) {
+                        let point = |p: &Point| DVec2::new(p.x.into(), p.y.into()) * scale + offset;
+                        walls.push((point(p), point(q)));
+                    }
+                }
+            }
+        }
+        for pier in from.piers.iter().filter(|f| f.extent > 0 && f.extent <= 1 << 20) {
+            let scale = EXTENT / f64::from(pier.extent);
+            let Geometry::Polygons(polygons) = &pier.geometry else { continue };
+            for ring in polygons.iter().map(|p| &p.exterior) {
+                for (k, p) in ring.iter().enumerate() {
+                    let q = &ring[(k + 1) % ring.len()];
+                    let point = |p: &Point| DVec2::new(p.x.into(), p.y.into()) * scale + offset;
+                    walls.push((point(p), point(q)));
+                }
+            }
+        }
+    };
+    let mut walls = Vec::new();
+    walls_of(tile, DVec2::ZERO, &mut walls);
+    // The tile's sea, and how far the waves' fetch reaches past it.
+    let mut sea = (DVec2::splat(f64::INFINITY), DVec2::splat(f64::NEG_INFINITY));
+    for feature in tile.water.iter().filter(usable).filter(|f| f.attributes.class.as_deref() == Some("ocean"))
+    {
+        let scale = EXTENT / feature.extent as f64;
+        let Geometry::Polygons(polygons) = &feature.geometry else { continue };
+        for p in polygons.iter().flat_map(|p| &p.exterior) {
+            let at = DVec2::new(p.x.into(), p.y.into()) * scale;
+            sea = (sea.0.min(at), sea.1.max(at));
+        }
+    }
+    if sea.0.x > sea.1.x {
+        return walls;
+    }
+    let reach = SURF_FETCH_M / crate::roads::unit_m(tile.key);
+    let (low, high) = (sea.0 - DVec2::splat(reach), sea.1 + DVec2::splat(reach));
+    let n = 1_i64 << tile.key.z;
+    for dy in -1_i64..=1 {
+        for dx in -1_i64..=1 {
+            let y = i64::from(tile.key.y) + dy;
+            if (dx, dy) == (0, 0) || !(0..n).contains(&y) {
+                continue;
+            }
+            let offset = DVec2::new(dx as f64, dy as f64) * EXTENT;
+            let (a, b) = (offset, offset + DVec2::splat(EXTENT));
+            if a.x > high.x || b.x < low.x || a.y > high.y || b.y < low.y {
+                continue;
+            }
+            let key =
+                TileKey { z: tile.key.z, x: (i64::from(tile.key.x) + dx).rem_euclid(n) as u32, y: y as u32 };
+            if !looked.contains(&key) {
+                looked.push(key);
+            }
+            if let Some(other) = neighbours.iter().find(|t| t.key == key) {
+                walls_of(other, offset, &mut walls);
+            }
+        }
+    }
+    walls
+}
+
+/// What lies round the sea in a tile, for its surf, in 4 096 units: what shelters its shores
+/// ([`shelter_walls`]) and all the water drawn.
 struct Surroundings<'a> {
-    piers: &'a [Vec<DVec2>],
+    walls: &'a [(DVec2, DVec2)],
     water: &'a crate::roads::WaterRings,
 }
 fn surf(
@@ -1081,24 +1175,11 @@ fn surf(
         }
     };
     let [r, g, b] = WATER_ALBEDO;
-    // What shelters a shore: the polygon's own shores (not the edges its clipping made, which are
-    // open water) and the piers' outlines, in this feature's units.
+    // What shelters a shore, in this feature's units.
     let point = |p: &Point| DVec2::new(p.x.into(), p.y.into());
-    let mut walls: Vec<(DVec2, DVec2)> = Vec::new();
-    for ring in std::iter::once(&polygon.exterior).chain(&polygon.holes) {
-        for (k, p) in ring.iter().enumerate() {
-            let q = &ring[(k + 1) % ring.len()];
-            if !(cut(p.x, q.x) || cut(p.y, q.y)) {
-                walls.push((point(p), point(q)));
-            }
-        }
-    }
     let to_feature = e / 4096.0;
-    for pier in around.piers {
-        for (k, &p) in pier.iter().enumerate() {
-            walls.push((p * to_feature, pier[(k + 1) % pier.len()] * to_feature));
-        }
-    }
+    let walls: Vec<(DVec2, DVec2)> =
+        around.walls.iter().map(|&(a, b)| (a * to_feature, b * to_feature)).collect();
     // How far straight out from `o` along unit `d` the water meets a wall, units.
     let fetch = |o: DVec2, d: DVec2| {
         walls.iter().fold(f64::INFINITY, |nearest, &(a, b)| {
@@ -1779,22 +1860,7 @@ pub fn build_scenery(
     mesh.water_first = mesh.vertices.len();
     // The tile's water drawn, in 4 096 units: where the sea's edge meets other water it is no shore.
     let water_rings = crate::roads::water_rings(tile);
-    // The piers' outlines, in 4 096 units, which shelter the sea's shores from surf.
-    let pier_rings: Vec<Vec<DVec2>> = tile
-        .piers
-        .iter()
-        .filter(|f| f.extent > 0 && f.extent <= 1 << 20)
-        .flat_map(|f| {
-            let scale = 4096.0 / f64::from(f.extent);
-            match &f.geometry {
-                Geometry::Polygons(polygons) => polygons
-                    .iter()
-                    .map(|p| p.exterior.iter().map(|q| DVec2::new(q.x.into(), q.y.into()) * scale).collect())
-                    .collect::<Vec<_>>(),
-                _ => Vec::new(),
-            }
-        })
-        .collect();
+    let walls = shelter_walls(tile, neighbours, &mut mesh.neighbours);
     for feature in &tile.water {
         let a = &feature.attributes;
         if a.intermittent == Some(true) || a.brunnel.as_deref() == Some("tunnel") {
@@ -1904,7 +1970,7 @@ pub fn build_scenery(
                             feature.extent,
                             &samples,
                             level,
-                            &Surroundings { piers: &pier_rings, water: &water_rings },
+                            &Surroundings { walls: &walls, water: &water_rings },
                         )?;
                     }
                     Ok(())

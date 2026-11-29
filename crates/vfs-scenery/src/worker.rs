@@ -257,7 +257,7 @@ impl Drop for SceneryLink {
 struct Built {
     tile: Arc<VectorTile>,
     stamp: Option<SurfaceStamp>,
-    /// The neighbours its bridges looked to, as they were when it was built.
+    /// The neighbours its bridges and its surf looked to, as they were when it was built.
     neighbours: Vec<(TileKey, Option<Arc<VectorTile>>)>,
 }
 /// The eight tiles round `key` at its zoom, across the antimeridian, none past the poles.
@@ -305,8 +305,8 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>, f
         }
         built.retain(|k, b| inputs.get(k).is_some_and(|t| Arc::ptr_eq(t, &b.tile)));
         floors.retain(|k| inputs.contains_key(k));
-        // A tile whose bridges looked to a neighbour that has since arrived or changed is built
-        // again, as one whose ground changed is.
+        // A tile whose bridges or surf looked to a neighbour that has since arrived or changed is
+        // built again, as one whose ground changed is.
         built.retain(|k, b| {
             let current = b.neighbours.iter().all(|(n, seen)| match (inputs.get(n), seen) {
                 (Some(now), Some(then)) => Arc::ptr_eq(now, then),

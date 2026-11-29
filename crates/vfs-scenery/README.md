@@ -329,8 +329,8 @@ ground as decals by vfs-render's decal stage (`vs_road` and `fs_road` in scenery
   under the sea's level (near the sea that ground is often the sea floor).
 - **Surf** along the sea's shores, a strip 40 m into the water, on edges that are shores (not ones
   the tile's clipping made) and not sheltered: a shore is judged in pieces of at most 100 m, and a
-  piece whose water meets another shore of the polygon or a pier within 300 m straight out gets
-  none (`MeshStats::surf`, `MeshStats::sheltered`), nor does one with other water mapped as its own
+  piece whose water meets a shore or a pier within 300 m straight out, in the tile or the
+  neighbours the fetch reaches into, gets none (`MeshStats::surf`, `MeshStats::sheltered`), nor does one with other water mapped as its own
   polygon just past it, where the sea meets a river or a basin (`MeshStats::joined`).
 - **Piers** (`piers`, from the vector tiles' pier areas, `VectorTile::piers`): the water's polygons
   don't leave them out, so each is a flat deck 1.5 m over the higher of the ground's median round
