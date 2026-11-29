@@ -21,6 +21,9 @@ const REFLECTION_BLURRED: f32 = 0.35;
 /// A ray more than this share of the distance (and a metre) behind the surface on screen, past
 /// what its own step covers, has gone behind it rather than met it.
 const REFLECTION_THICKNESS: f32 = 0.03;
+/// The cosines of 1.2 and 0.6 degrees from the sun, over which the sky's reflection gives way to
+/// the resolve's near the sun's disc, which the resolve's glint stands for.
+const REFLECTION_SUN_COS: vec2f = vec2f(0.99978068, 0.99994517);
 /// A hit within this share of the screen's edge fades out, so a reflection doesn't end in a line
 /// where what it shows leaves the screen.
 const REFLECTION_EDGE: f32 = 0.06;
@@ -162,37 +165,62 @@ fn fs_reflections(in: Varyings) -> @location(0) vec4f {
         }
         last = t;
     }
+    // What the mirror shows: the surface met, or where none is, the sky the frame shows in the
+    // ray's direction, clouds and stars and all.
+    var met_coord = vec2i(0);
+    var trust = 0.0;
+    var sky = false;
     if (hit < 0.0) {
-        discard;
-    }
-    // Halve the last step to where the ray crosses the surface, counting only where it meets
-    // it, so a nearer surface within the step can't take the crossing; the crossing found meets
-    // the surface, as each `far_t` does.
-    var near_t = last;
-    var far_t = hit;
-    let hit_span = abs(depth_m(mix(origin.z, finish.z, hit)) - depth_m(mix(origin.z, finish.z, last)));
-    for (var i = 0u; i < REFLECTION_HALVINGS; i++) {
-        let mid = 0.5 * (near_t + far_t);
-        if (meets(origin.xy + across * mid, mix(origin.z, finish.z, mid), hit_span)) {
-            far_t = mid;
-        } else {
-            near_t = mid;
+        // The sky towards the ray lies on screen where the ray's direction's vanishing point falls,
+        // if it is ahead of the eye. Where the frame shows something else there, or the sun's disc
+        // (the resolve draws the sun's glint itself), the resolve's sky stands.
+        if (heading.w <= 0.0) {
+            discard;
         }
-    }
-    let at = origin.xy + across * far_t;
-    let hit_coord = vec2i(at);
+        let sky_at = vec2f(
+            (heading.x / heading.w * 0.5 + 0.5) * view.viewport.x,
+            (0.5 - heading.y / heading.w * 0.5) * view.viewport.y,
+        );
+        let uv = sky_at * view.viewport.zw;
+        if (any(uv < vec2f(0.0)) || any(uv >= vec2f(1.0)) || textureLoad(depth_tex, vec2i(sky_at), 0) > 0.0) {
+            discard;
+        }
+        let sun = 1.0 - smoothstep(REFLECTION_SUN_COS.x, REFLECTION_SUN_COS.y, dot(ray, view.sun_ecef.xyz));
+        let edge = smoothstep(0.0, REFLECTION_EDGE, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
+        trust = sharpness * sun * edge;
+        met_coord = vec2i(sky_at);
+        sky = true;
+    } else {
+        // Halve the last step to where the ray crosses the surface, counting only where it meets
+        // it, so a nearer surface within the step can't take the crossing; the crossing found meets
+        // the surface, as each `far_t` does.
+        var near_t = last;
+        var far_t = hit;
+        let hit_span = abs(depth_m(mix(origin.z, finish.z, hit)) - depth_m(mix(origin.z, finish.z, last)));
+        for (var i = 0u; i < REFLECTION_HALVINGS; i++) {
+            let mid = 0.5 * (near_t + far_t);
+            if (meets(origin.xy + across * mid, mix(origin.z, finish.z, mid), hit_span)) {
+                far_t = mid;
+            } else {
+                near_t = mid;
+            }
+        }
+        let at = origin.xy + across * far_t;
+        let hit_coord = vec2i(at);
 
-    // How much to trust it: not where it shows a surface from behind (a ray meeting the side of a
-    // surface the screen doesn't see), and not at the screen's edges.
-    let hit_raw = textureLoad(normal_tex, hit_coord, 0).xyz;
-    if (dot(hit_raw, hit_raw) < 1e-8) {
-        discard;
+        // How much to trust it: not where it shows a surface from behind (a ray meeting the side of a
+        // surface the screen doesn't see), and not at the screen's edges.
+        let hit_raw = textureLoad(normal_tex, hit_coord, 0).xyz;
+        if (dot(hit_raw, hit_raw) < 1e-8) {
+            discard;
+        }
+        let hit_normal = normalize(hit_raw);
+        let facing = clamp(1.0 - 5.0 * dot(hit_normal, ray), 0.0, 1.0);
+        let uv = at * view.viewport.zw;
+        let edge = smoothstep(0.0, REFLECTION_EDGE, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
+        trust = sharpness * facing * edge;
+        met_coord = hit_coord;
     }
-    let hit_normal = normalize(hit_raw);
-    let facing = clamp(1.0 - 5.0 * dot(hit_normal, ray), 0.0, 1.0);
-    let uv = at * view.viewport.zw;
-    let edge = smoothstep(0.0, REFLECTION_EDGE, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
-    let trust = sharpness * facing * edge;
     if (trust <= 0.0) {
         discard;
     }
@@ -219,8 +247,9 @@ fn fs_reflections(in: Varyings) -> @location(0) vec4f {
     }
 
     // What the surface met, in place of what the resolve gave it: the lit frame is pre-exposed,
-    // the resolve's sky not yet. Nearby geometry's occlusion of the sky doesn't dim what it shows.
-    let met = textureLoad(lit_tex, hit_coord, 0).rgb;
+    // the resolve's sky not yet. Nearby geometry's occlusion of the sky doesn't dim what it shows;
+    // the sky it does, as it does the resolve's.
+    let met = textureLoad(lit_tex, met_coord, 0).rgb * select(1.0, occlusion, sky);
     let lit = textureLoad(lit_tex, coord, 0);
     let change = environment * through * trust * (met - resolved_mirror * view.eye.y);
     return vec4f(max(lit.rgb + change, vec3f(0.0)), lit.a);

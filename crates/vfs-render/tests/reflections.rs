@@ -285,6 +285,82 @@ fn a_calm_mirror_under_an_overcast_shows_the_deck() {
     assert!(mirror < deck + 12.0, "the mirror is {mirror:.1} bluer than red under a deck {deck:.1}");
 }
 
+/// A calm mirror shows the clouds over it: the sky a ray meets is the sky the frame shows in its
+/// direction, cumulus and all, where the resolve's mirror had only the clear sky's table. A dark
+/// mirror 4 km a side seen from 20 m, 2 degrees down, under broken cumulus from 1 500 to 2 500 m:
+/// with the reflections the mirror's brightness varies with the clouds over it, several times
+/// as much as the clear sky's smooth gradient did.
+#[test]
+fn a_calm_mirror_shows_the_clouds() {
+    let (w, h) = (160u32, 96u32);
+    let shot = |reflections: bool| -> Option<Vec<u8>> {
+        let mut capture = Capture::for_test(w, h)?;
+        let (lat, lon) = (43.6 * DEG, -110.7 * DEG);
+        let centre = DVec3::from(to_ecef(lat, lon, 0.0));
+        let s = 2000.0;
+        let plate = quad(
+            [[-s, -s, 0.0], [s, -s, 0.0], [s, s, 0.0], [-s, s, 0.0]],
+            [0.0, 0.0, 1.0],
+            [0.05, 0.05, 0.05],
+            [1.0, 0.05],
+        );
+        capture.add_pass_with(|gpu, layout| Box::new(Scene::new(gpu, layout, centre, plate)));
+        capture.renderer_mut().set_reflections(reflections);
+        capture.renderer_mut().set_clouds(Some(CloudLayer {
+            base_m: 1500.0,
+            top_m: 2500.0,
+            ground_m: 0.0,
+            coverage: 0.5,
+            visibility_m: 50_000.0,
+            wind_ecef: glam::Vec3::ZERO,
+            cirrus: 0.0,
+            cirrus_m: 0.0,
+        }));
+        let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let pitch = 2.0 * DEG;
+        let sun = 40.0 * DEG;
+        let inputs = FrameInputs {
+            eye_ecef: DVec3::from(to_ecef(lat, lon, 20.0)),
+            forward: (north * pitch.cos() + down * pitch.sin()).as_vec3(),
+            up: (-down * pitch.cos() + north * pitch.sin()).as_vec3(),
+            fov_y: 40.0f32.to_radians(),
+            sun: ((-north * 0.8 + east * 0.6) * sun.cos() - down * sun.sin()).normalize().as_vec3(),
+            exposure: Exposure::Manual(8.0),
+            dt: 1.0 / 60.0,
+        };
+        let _ = capture.frame(&inputs).expect("warm-up");
+        let pixels = capture.frame(&inputs).expect("the mirror under cumulus");
+        if let Ok(dir) = std::env::var("VFS_REFLECTION_SHOTS") {
+            let name = format!("clouds-{}.png", u8::from(reflections));
+            let file = std::fs::File::create(std::path::Path::new(&dir).join(name)).expect("png");
+            let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), w, h);
+            encoder.set_color(png::ColorType::Rgba);
+            encoder.write_header().and_then(|mut wr| wr.write_image_data(&pixels)).expect("write png");
+        }
+        Some(pixels)
+    };
+    let Some(without) = shot(false) else { return };
+    let with = shot(true).unwrap();
+    // How much the mirror's brightness strays from one pixel to the next across each row, below
+    // the horizon where the sky it mirrors is on screen: from just under the horizon (about row
+    // 43) to the rows mirroring the top of the frame, short of the screen edge's fade.
+    let roughness = |px: &[u8]| {
+        let luma = |x: u32, y: u32| {
+            let i = ((y * w + x) * 4) as usize;
+            0.2126 * f64::from(px[i]) + 0.7152 * f64::from(px[i + 1]) + 0.0722 * f64::from(px[i + 2])
+        };
+        let rows = h * 13 / 24..h * 13 / 16;
+        let n = f64::from(rows.len() as u32 * (w - 1));
+        rows.flat_map(|y| (1..w).map(move |x| (x, y)))
+            .map(|(x, y)| (luma(x, y) - luma(x - 1, y)).abs())
+            .sum::<f64>()
+            / n
+    };
+    let (smooth, clouded) = (roughness(&without), roughness(&with));
+    println!("mirror's change across a row: {smooth:.2} without the reflections, {clouded:.2} with");
+    assert!(clouded > 3.0 * smooth + 0.3, "{clouded:.2} with the reflections against {smooth:.2}");
+}
+
 /// The pass's GPU time at 1600 by 900 with the lower half of the frame a mirror: ignored by
 /// default, as it times rather than tests. Run it with `--ignored --nocapture` on the GPU to
 /// measure; lavapipe's figures are a CPU's.

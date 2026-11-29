@@ -1019,14 +1019,6 @@ impl Renderer {
                 geometry.draw_lamp_light(&mut pass);
             }
         }
-        // Mirrors show what their reflected rays meet on screen, lamp light and all.
-        self.reflections.run(
-            &mut encoder,
-            &self.targets,
-            &self.lighting_inputs,
-            &self.lighting_targets,
-            timer,
-        );
         // Stars where the sky shows, before the clouds lie over them.
         let per_pixel = 2.0 * (inputs.fov_y * 0.5).tan() / self.targets.height as f32;
         let falling = PrecipitationView {
@@ -1042,6 +1034,15 @@ impl Renderer {
         self.precipitation.prepare(gpu, &falling, &self.targets);
         self.stars.draw(gpu, &mut encoder, &self.targets, &self.view_group, self.sidereal, per_pixel, timer);
         self.clouds.run(&mut encoder, &self.targets, timer);
+        // Mirrors show what their reflected rays meet on screen, lamp light, stars and clouds and
+        // all: the sky they see is the sky the frame shows.
+        self.reflections.run(
+            &mut encoder,
+            &self.targets,
+            &self.lighting_inputs,
+            &self.lighting_targets,
+            timer,
+        );
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("transparent"),
