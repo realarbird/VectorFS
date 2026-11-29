@@ -1,10 +1,10 @@
 {
-  "agent": "claude",
-  "expires_at": "2026-11-29T16:16:03+00:00",
-  "reason": "KBOS pier look",
+  "agent": "antigravity",
+  "expires_at": "2026-11-29T16:46:39+00:00",
+  "reason": "Build and capture KBOS navyyard view on b19577d",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "401d12ce3512476f8fadef255e0097ec",
-  "updated_at": "2026-11-29T16:16:03+00:00"
+  "state": "held",
+  "token": "b0c504efdf55412eb6eb8615392eef75",
+  "updated_at": "2026-11-29T16:21:39+00:00"
 }
