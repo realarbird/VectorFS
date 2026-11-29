@@ -31,9 +31,13 @@ Snow cover (from a METAR's snow or a climatology) is a separate, later question.
 ## Proposal, if 1 or 2 is chosen
 
 - **Phenology.** For each broadleaf species group: leaf-out, full green, autumn colour and bare, as
-  dates at sea level at 42 degrees north, shifted about 4 days later per degree of latitude
-  poleward and 3 days earlier per 100 m of elevation in autumn (later in spring), and mirrored six
-  months in the southern hemisphere. Estimates to be checked against phenology records (the USA
+  dates at sea level at 42 degrees north. Poleward and uphill the growing season is shorter
+  (Hopkins' bioclimatic law): about 4 days later per degree of latitude and per 100 m of
+  elevation in spring, and about 4 days per degree and 3 days per 100 m earlier in autumn. The
+  first version had the latitude shift the wrong way round in autumn (Antigravity's review).
+  Mirrored six months in the southern hemisphere, and fading out towards the tropics (the
+  seasonal swing scaled down between about 32 and 20 degrees), so broadleaves near the equator
+  stay green rather than going bare on an extrapolated winter. Estimates to be checked against phenology records (the USA
   National Phenology Network's maps are the obvious source). Conifers stay green; larch, if added
   as a species, turns gold and bare like a broadleaf.
 - **Autumn colour by species.** Maples red and orange, aspens and birches gold, cottonwoods yellow,
@@ -47,6 +51,27 @@ Snow cover (from a METAR's snow or a climatology) is a separate, later question.
 - **Tests.** A tree's colour on given dates at given latitudes and heights; a GPU test that a
   broadleaf wood in late November is darker and greyer than in July while a conifer wood is
   unchanged.
+
+## Implementation notes (Antigravity's review, 29 November 2026)
+
+Antigravity approved the proposal with revisions, ready to build once the questions below are
+answered:
+
+- **Per-tree elevation without rebuilds.** The scenery pass's draw uniform can carry the day of
+  the year, the latitude and the tile centre's height; each tree's height over the sea is then the
+  centre's plus its foot along the tile's up, so trees on KJAC's slopes turn at their own heights
+  with no change to the tree instances and no tile rebuilt when the date changes.
+- **Bare crowns in the G-buffer.** Trees are drawn opaque, thinned by a dithered discard that the
+  temporal pass smooths; a bare crown thins the same way, on crown fragments only, so trunks stay
+  solid. The shadow pass must thin or shrink bare crowns too, or they cast summer shadows.
+- **Maples and oaks.** The species table groups them as one; splitting oaks out lets them turn
+  later and hold their russet leaves longer, with no change to the instances.
+- **If the ground is tinted (option 2).** Tint only where WorldCover says grass, crops, trees,
+  shrubs or wetland, never built-up ground or water, and only by how green the photograph is
+  there, so imagery already photographed in winter or in a dry summer isn't browned twice. The
+  day of the year then belongs in the view uniform, so trees and ground keep one clock.
+- **Antigravity's preference:** option 2, with that cautious tint; option 1 as a first slice to
+  tune the trees before touching the ground.
 
 ## For the user
 
