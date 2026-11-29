@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-29T16:41:36+00:00",
-  "reason": "KJAC 19 flight for the M5 page",
+  "expires_at": "2026-11-29T17:23:03+00:00",
+  "reason": "full verify of lane 4979596 before landing",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "9b548d426a584502b5f9e17a2180b6d8",
-  "updated_at": "2026-11-29T16:41:36+00:00"
+  "state": "held",
+  "token": "fb8c1b96c56649439a4737f8f821c13a",
+  "updated_at": "2026-11-29T16:43:03+00:00"
 }
