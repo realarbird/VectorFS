@@ -1,9 +1,9 @@
 {
   "agent": "claude",
   "blockers": [],
-  "note": "M5 sign-off page published (https://claude.ai/artifact/WwKnMcVhVLUU2CD4zksAG6); lane 8702008 awaits Antigravity's review queue (frame graph, roads, traffic, buildings, land cover, materials, pacing)",
+  "note": "Landed lane through ef6fef9 on main (a18bbcb, verify 648/0/8; START-HERE 0447421): reflections on screen with Antigravity's fixes, overcast mirror, gust drift, Koepke whitecaps, river level floor, and Antigravity's 786254b + a7c6011. Next: KBOS 04R approaches on the sunlit build under the lease, then the marina's unexplained water sheet.",
   "schema_version": 1,
-  "state": "waiting_for_review",
-  "task": "M5-gate",
-  "updated_at": "2026-11-28T18:58:12+00:00"
+  "state": "working",
+  "task": "KBOS 04R recapture for M5 page; marina water sheet",
+  "updated_at": "2026-11-29T19:59:32+00:00"
 }
