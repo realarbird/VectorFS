@@ -3881,6 +3881,141 @@ fn the_wind_raises_whitecaps_on_open_water() {
     assert!(river[0] < 0.1 * sea[2], "a river's whitecaps: {river:?} against the sea's {:.3}", sea[2]);
 }
 
+/// Whitecaps keep the same mean brightness from resolved crests into the sub-pixel far field, and
+/// never turn into dark specks at a grazing view under overcast:
+/// - At the same 45° look angle, a 1800 m far view (`cells_per_pixel > 0.25`) blends to
+///   `cover * WHITECAP_MEAN_LIFE` instead of jumping ~3-4x to `cover` relative to a 150 m resolved
+///   view (`cells_per_pixel < 0.1`).
+/// - Under an overcast at a resolved grazing view, keeping water roughness intact on partial foam
+///   prevents aged crests from double-damping Fresnel reflection into spots darker than bare water.
+#[test]
+fn whitecaps_blend_into_distance_without_dark_specks() {
+    use vfs_render::{Capture, CloudLayer, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (256, 160);
+    let render = |class: &str, height_m: f64, pitch_deg: f64, overcast: bool| -> Option<Vec<u8>> {
+        let mut capture = Capture::for_test(SIZE.0, SIZE.1)?;
+        if overcast {
+            capture.renderer_mut().set_clouds(Some(CloudLayer {
+                base_m: 1200.0,
+                top_m: 2000.0,
+                ground_m: 0.0,
+                coverage: 1.0,
+                visibility_m: 50_000.0,
+                wind_ecef: glam::Vec3::ZERO,
+                cirrus: 0.0,
+                cirrus_m: 0.0,
+            }));
+        }
+        // Ground at SEA_LEVEL_M so ocean and river lie at the exact same 1.75 m height.
+        let s = surface(1.5);
+        let tile = |k: TileKey| {
+            let mut t = decode_tile(k, "test", &[]).unwrap();
+            t.water.push(VectorFeature {
+                id: None,
+                ordinal: 1,
+                extent: 4096,
+                geometry: Geometry::Polygons(vec![Polygon {
+                    exterior: ring(&[(0, 0), (4096, 0), (4096, 4096), (0, 4096)]),
+                    holes: Vec::new(),
+                }]),
+                attributes: Water { class: Some(class.into()), intermittent: None, brunnel: None },
+            });
+            Arc::new(t)
+        };
+        let tiles: Vec<_> = (-1..=1)
+            .flat_map(|dx| {
+                (-3..=0).map(move |dy| TileKey {
+                    x: (key().x as i32 + dx) as u32,
+                    y: (key().y as i32 + dy) as u32,
+                    ..key()
+                })
+            })
+            .collect();
+        let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+        capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+        link.want(tiles.iter().map(|&k| tile(k))).unwrap();
+        let (lat, lon) = geo(key(), DVec2::new(2048.0, 3800.0), 4096);
+        let [n, e, d] = ned_basis(lat, lon).map(DVec3::from);
+        let up = -d;
+        let pitch = pitch_deg.to_radians();
+        let forward = n * pitch.cos() - up * pitch.sin();
+        let inputs = FrameInputs {
+            eye_ecef: DVec3::from(to_ecef(lat, lon, height_m)),
+            forward: forward.as_vec3(),
+            up: (up * pitch.cos() + n * pitch.sin()).as_vec3(),
+            fov_y: 40_f32.to_radians(),
+            sun: (up * 0.6 - n * 0.6 + e * 0.5).normalize().as_vec3(),
+            exposure: Exposure::Manual(12.0),
+            dt: 1.0 / 60.0,
+        };
+        let start = Instant::now();
+        while link.status().gpu_tiles < tiles.len() {
+            capture.frame(&inputs).unwrap();
+            assert!(start.elapsed() < Duration::from_secs(60), "{:?}", link.status());
+        }
+        capture.renderer_mut().set_surface_wind((n * 15.0).as_vec3());
+        capture.frame(&inputs).unwrap();
+        let px = capture.frame(&inputs).unwrap();
+        link.shutdown();
+        Some(px)
+    };
+    let srgb_luma = |px: &[u8], x: u32, y: u32| -> f64 {
+        let i = ((y * SIZE.0 + x) * 4) as usize;
+        0.2126 * f64::from(px[i]) + 0.7152 * f64::from(px[i + 1]) + 0.0722 * f64::from(px[i + 2])
+    };
+    let linear_luma = |px: &[u8], x: u32, y: u32| -> f64 {
+        let i = ((y * SIZE.0 + x) * 4) as usize;
+        let to_lin = |c: u8| {
+            let s = f64::from(c) / 255.0;
+            if s <= 0.04045 { s / 12.92 } else { ((s + 0.055) / 1.055).powf(2.4) }
+        };
+        0.2126 * to_lin(px[i]) + 0.7152 * to_lin(px[i + 1]) + 0.0722 * to_lin(px[i + 2])
+    };
+    let mean_linear_lift = |sea: &[u8], river: &[u8], rows: std::ops::Range<u32>| {
+        let n = f64::from(rows.len() as u32 * SIZE.0);
+        rows.flat_map(|y| (0..SIZE.0).map(move |x| (x, y)))
+            .map(|(x, y)| linear_luma(sea, x, y) - linear_luma(river, x, y))
+            .sum::<f64>()
+            / n
+    };
+    // 1. Same 45 deg pitch: 150 m (resolved crests, cells_per_pixel ~0.04) vs 1800 m (far-field
+    // sub-pixel mean, cells_per_pixel ~0.50). Linear luminance lift should stay matched instead of
+    // jumping ~4x to `cover` without `WHITECAP_MEAN_LIFE`.
+    let Some(near_sea) = render("ocean", 150.0, 45.0, false) else { return };
+    let near_river = render("river", 150.0, 45.0, false).unwrap();
+    let far_sea = render("ocean", 1800.0, 45.0, false).unwrap();
+    let far_river = render("river", 1800.0, 45.0, false).unwrap();
+    let near_lift = mean_linear_lift(&near_sea, &near_river, 40..140);
+    let far_lift = mean_linear_lift(&far_sea, &far_river, 40..140);
+    eprintln!(
+        "whitecap linear lift at 45 deg: near(150m) {near_lift:.5}, far(1800m) {far_lift:.5} (ratio {:.2}x)",
+        far_lift / near_lift.max(1e-9)
+    );
+    assert!(
+        near_lift > 0.002 && far_lift > 0.002,
+        "expected positive lift: near {near_lift:.5}, far {far_lift:.5}"
+    );
+    assert!(
+        far_lift < near_lift * 1.8,
+        "far-field whitecaps jumped above near-field linear mean: far {far_lift:.5} vs near {near_lift:.5}"
+    );
+
+    // 2. Resolved grazing view under overcast (35 m up, 12 deg down): aged partial-foam crests
+    // must not render darker than identical foam-free rippled water.
+    let sea_ovc = render("ocean", 35.0, 12.0, true).unwrap();
+    let river_ovc = render("river", 35.0, 12.0, true).unwrap();
+    let dark_specks = (90..155)
+        .flat_map(|y| (0..SIZE.0).map(move |x| (x, y)))
+        .filter(|&(x, y)| srgb_luma(&river_ovc, x, y) - srgb_luma(&sea_ovc, x, y) > 2.0)
+        .count();
+    let max_drop = (90..155)
+        .flat_map(|y| (0..SIZE.0).map(move |x| (x, y)))
+        .map(|(x, y)| srgb_luma(&river_ovc, x, y) - srgb_luma(&sea_ovc, x, y))
+        .fold(0.0_f64, f64::max);
+    eprintln!("overcast grazing whitecaps (35m): dark_specks(>2)={dark_specks}, max_drop={max_drop:.2}");
+    assert_eq!(dark_specks, 0, "found {dark_specks} dark whitecap specks (max drop {max_drop:.2} levels)");
+}
+
 /// The GPU milliseconds of the G-buffer and the sun's cascades, averaged over eight frames, for
 /// a tile wholly wood (or bare) seen from `height` m over its middle looking north `pitch_deg`
 /// down, 640 by 360, the sun 40 degrees up; and how many trees the tile holds.

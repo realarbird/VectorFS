@@ -200,15 +200,15 @@ const WHITECAP_LEAST_WIND: f32 = 3.0;
 const FOAM_ALBEDO: f32 = 0.85;
 // A crest's half lengths in its cell, along the wind and across it, at its mean size (each is
 // 0.7 to 1.1 of it), and the cover a grid of cells gives when every one holds a crest: the
-// ellipse's area under its soft edge, 0.0402 of the cell over the sizes. Past that, more grids lie
-// over it, offset, up to WHITECAP_GRIDS; the cover stops at 6%, about 18 m/s. So the crests touch
-// Monahan's cover, and their foam, its strength's mean over its life 0.2454, gives back Koepke's
-// effective reflectance over it. Until 29 November the fill took that mean too, so four times as
-// many crests touched four times the cover: chosen as the flecks read better, on a sea that the
-// resolve's planet shadow (negative geoid, as at Boston) had left without direct sun. Sunlit,
-// they read four times too bright.
+// noise-warped ellipse's area under its soft edge, 0.0410 of the cell over the sizes. At least
+// two rotated grids lie over the sea, up to WHITECAP_GRIDS (the cover stops at 6%, about 18 m/s),
+// with full [0, 1)^2 cell placement and a 2x2 neighbour check so crests scatter across cell borders
+// without forming mid-range rows. Each crest's mean strength over its life is WHITECAP_MEAN_LIFE
+// = (1 - exp(-4)) / 4 = 0.2454, so the crests touch Monahan's cover and their foam averages
+// Koepke's effective reflectance (0.21) both near and in the sub-pixel far-field mean.
 const WHITECAP_ELLIPSE: vec2f = vec2f(0.1, 0.24);
-const WHITECAP_FILL: f32 = 0.0402;
+const WHITECAP_FILL: f32 = 0.0410;
+const WHITECAP_MEAN_LIFE: f32 = 0.2454;
 const WHITECAP_MOST: f32 = 0.06;
 const WHITECAP_GRIDS: i32 = 5;
 
@@ -222,24 +222,65 @@ fn whitecaps(plane: vec2f, wind: vec2f, fetch: f32, dx: vec2f, dy: vec2f) -> f32
     }
     let cover = min(3.84e-6 * pow(speed, 3.41), WHITECAP_MOST) * fetch;
     let wanted = cover / WHITECAP_FILL;
-    let grids = clamp(i32(ceil(wanted)), 1, WHITECAP_GRIDS);
+    let grids = clamp(i32(ceil(wanted)), 2, WHITECAP_GRIDS);
+    let share = wanted / f32(grids);
     let heading = wind / speed;
-    let along = vec2f(dot(plane, heading), dot(plane, vec2f(-heading.y, heading.x))) / WHITECAP_CELL_M;
+    let across = vec2f(-heading.y, heading.x);
+    let along = vec2f(dot(plane, heading), dot(plane, across)) / WHITECAP_CELL_M;
     var foam = 0.0;
+    var warp = 0.0;
+    var have_warp = false;
     for (var k = 0; k < grids; k++) {
-        let q = along + vec2f(0.37, 0.61) * f32(k);
-        let cell = vec2i(floor(q)) + vec2i(101 * k, -53 * k);
+        // Rotate each lattice by 0.65 rad (~37 deg) so no grid rows align across layers, while
+        // keeping every crest's ellipse aligned across the wind (+/-12 deg).
+        let angle = f32(k) * 0.65;
+        let gc = cos(angle);
+        let gs = sin(angle);
+        let q = vec2f(along.x * gc - along.y * gs, along.x * gs + along.y * gc)
+            + vec2f(0.37, 0.61) * f32(k);
+        let base = vec2i(floor(q));
         let f = fract(q);
-        let centre = vec2f(lattice(cell + vec2i(17, 31)), lattice(cell + vec2i(5, -9))) * vec2f(0.7, 0.46)
-            + vec2f(0.15, 0.27);
-        let size = 0.7 + 0.4 * lattice(cell + vec2i(-7, 41));
-        let reach = length((f - centre) / (WHITECAP_ELLIPSE * size));
-        let age = fract(view.environment.w / WHITECAP_LIFE_S + lattice(cell + vec2i(-23, 11)));
-        let present = select(0.0, 1.0, lattice(cell) < wanted / f32(grids));
-        foam = max(foam, present * (1.0 - smoothstep(0.6, 1.0, reach)) * exp(-4.0 * age));
+        // Max warped crest radius is 0.24 * 1.1 * 1.275 = 0.337 < 0.5, so only the nearest
+        // 2x2 cells around `f` can ever reach this pixel.
+        let ox = select(1, -1, f.x < 0.5);
+        let oy = select(1, -1, f.y < 0.5);
+        for (var ix = 0; ix < 2; ix++) {
+            for (var iy = 0; iy < 2; iy++) {
+                let off = vec2i(select(0, ox, ix == 1), select(0, oy, iy == 1));
+                let cell = base + off + vec2i(101 * k, -53 * k);
+                if (lattice(cell) >= share) {
+                    continue;
+                }
+                let centre = vec2f(lattice(cell + vec2i(17, 31)), lattice(cell + vec2i(5, -9)));
+                let delta_grid = f - (vec2f(off) + centre);
+                if (dot(delta_grid, delta_grid) > 0.12) {
+                    continue;
+                }
+                let yaw = (lattice(cell + vec2i(29, -17)) - 0.5) * 0.42;
+                let a = -angle + yaw;
+                let ca = cos(a);
+                let sa = sin(a);
+                let local = vec2f(
+                    delta_grid.x * ca - delta_grid.y * sa,
+                    delta_grid.x * sa + delta_grid.y * ca,
+                );
+                let size = 0.7 + 0.4 * lattice(cell + vec2i(-7, 41));
+                let reach = length(local / (WHITECAP_ELLIPSE * size));
+                if (reach >= 1.3) {
+                    continue;
+                }
+                if (!have_warp) {
+                    warp = (0.65 * value_noise(plane / 3.5) + 0.35 * value_noise(plane / 1.4 + 13.7) - 0.5)
+                        * 0.55;
+                    have_warp = true;
+                }
+                let age = fract(view.environment.w / WHITECAP_LIFE_S + lattice(cell + vec2i(-23, 11)));
+                foam = max(foam, (1.0 - smoothstep(0.6, 1.0, reach + warp)) * exp(-4.0 * age));
+            }
+        }
     }
     let cells_per_pixel = max(length(dx), length(dy)) / WHITECAP_CELL_M;
-    return mix(foam, cover, smoothstep(0.1, 0.25, cells_per_pixel));
+    return mix(foam, cover * WHITECAP_MEAN_LIFE, smoothstep(0.1, 0.25, cells_per_pixel));
 }
 
 // Night windows: every wall a grid of bays along the plane and storeys STOREY_M high (mesh.rs's)
@@ -422,7 +463,10 @@ fn surf(distance: f32, across: f32, plane: vec2f, wind: vec2f, dx: vec2f, dy: ve
     let surface = in.albedo * mix(1.0, CURTAIN_FRAME, framed);
     var out: GBuffer;
     out.albedo = vec4f(mix(mix(surface, vec3f(FOAM_ALBEDO), foam), GLASS_ALBEDO, glass), 1.0);
-    out.normal = vec4f(normal, mix(mix(roughness, 1.0, foam), GLASS_ROUGHNESS, glass));
+    // Keep water's roughness intact on partial foam: `emissive.a` already scales the exposed
+    // `(1 - foam)` water mirror linearly to 0 at full foam, so pushing roughness toward 1.0 too
+    // double-damped the remaining water's grazing Fresnel reflection into dark specks.
+    out.normal = vec4f(normal, mix(roughness, GLASS_ROUGHNESS, glass));
     out.motion = in.current.xy / in.current.w - in.previous.xy / in.previous.w;
     // Water and glass reflect as dielectrics do (the resolve's specular); walls and roofs don't
     // ask for it.
