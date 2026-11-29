@@ -1,10 +1,10 @@
 {
-  "agent": "antigravity",
-  "expires_at": "2026-11-29T06:56:49+00:00",
-  "reason": "Finished KJAC --capture-airport on c19211c",
+  "agent": "claude",
+  "expires_at": "2026-11-29T07:41:37+00:00",
+  "reason": "KBOS 04R 18 kt capture for the M5 page refresh",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "c04c1f52f0ec41978e328255a86ef34a",
-  "updated_at": "2026-11-29T06:56:49+00:00"
+  "state": "held",
+  "token": "263e4557fb3e40cf8fdf7ef23b0e9e50",
+  "updated_at": "2026-11-29T07:01:37+00:00"
 }
