@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-29T20:04:09+00:00",
+  "expires_at": "2026-11-29T19:34:33+00:00",
   "reason": "KBOS sunlit recapture: reflections on/off after planet-shadow merge (marina, longfellow, navyyard, fortpoint)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "e1d3c6bf3c6846cc92bfba551f7cc964",
-  "updated_at": "2026-11-29T19:24:09+00:00"
+  "updated_at": "2026-11-29T19:34:33+00:00"
 }
