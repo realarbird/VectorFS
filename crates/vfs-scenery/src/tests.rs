@@ -177,6 +177,50 @@ fn surf_lines_the_seas_shore_but_not_its_cut_edges_or_a_lake() {
     assert!(lake.vertices.iter().all(|v| v.material() != SURF));
 }
 
+/// Surf breaks where waves come in over open water: a channel's banks 130 m apart get none, and a
+/// pier 45 m off a long shore shelters the pieces of it behind the pier, not the rest.
+#[test]
+fn sheltered_shores_get_no_surf() {
+    let s = surface(-5.0);
+    let sea = |exterior: &[(i32, i32)], pier: Option<&[(i32, i32)]>| {
+        let mut t = decode_tile(key(), "test", &[]).unwrap();
+        t.water.push(VectorFeature {
+            id: None,
+            ordinal: 0,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon { exterior: ring(exterior), holes: Vec::new() }]),
+            attributes: Water { class: Some("ocean".into()), intermittent: None, brunnel: None },
+        });
+        if let Some(pier) = pier {
+            t.piers.push(VectorFeature {
+                id: None,
+                ordinal: 0,
+                extent: 4096,
+                geometry: Geometry::Polygons(vec![Polygon { exterior: ring(pier), holes: Vec::new() }]),
+                attributes: Transportation { class: Some("pier".into()), ..Default::default() },
+            });
+        }
+        build_buildings(&t, &s).unwrap()
+    };
+    // A channel 300 units, some 130 m, wide, its ends cut by the buffer.
+    let channel = sea(&[(2000, -64), (2300, -64), (2300, 4160), (2000, 4160)], None);
+    assert_eq!(channel.stats.surf, 0, "{:?}", channel.stats);
+    assert!(channel.stats.sheltered > 0 && channel.vertices.iter().all(|v| v.material() != SURF));
+    // The open sea east of a shore, with a pier 100 units off it along a sixth of it.
+    let open = [(2000, -64), (4160, -64), (4160, 4160), (2000, 4160)];
+    let pier = [(2100, 1500), (2100, 2200), (2140, 2200), (2140, 1500)];
+    let (bare, sheltered) = (sea(&open, None), sea(&open, Some(&pier)));
+    assert_eq!((bare.stats.surf, bare.stats.sheltered), (1, 0), "{:?}", bare.stats);
+    assert!(sheltered.stats.surf == 1 && sheltered.stats.sheltered > 0, "{:?}", sheltered.stats);
+    let strip = |m: &BuildingMesh| m.vertices.iter().filter(|v| v.material() == SURF).count();
+    assert!(strip(&sheltered) < strip(&bare) && strip(&sheltered) > strip(&bare) / 2);
+    // None of the surf left lies behind the pier.
+    for v in sheltered.vertices.iter().filter(|v| v.material() == SURF) {
+        let y = xy(&sheltered, world_position(&sheltered, v)).y;
+        assert!(!(1600.0..2100.0).contains(&y), "surf at y {y} behind the pier");
+    }
+}
+
 /// From 60 m over a beach on a calm day, the sea's edge is white with surf, where the same shore on
 /// a lake is not, and the water past the surf is as dark as the lake's.
 #[test]
