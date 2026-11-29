@@ -39,6 +39,8 @@ struct Varyings {
     @location(8) windows: f32,
     // 1 for surf (mesh.rs's SURF, 126 of 127 in the normal's fourth component), else 0.
     @location(9) surf: f32,
+    // A building's facade (mesh.rs's `facade`), an index into FACADE_BAY and FACADE_PANE.
+    @location(10) @interpolate(flat) facade: u32,
 }
 struct GBuffer {
     @location(0) albedo: vec4f,
@@ -63,7 +65,12 @@ struct GBuffer {
     );
     let storey = select(0.0, round(-vertex.normal.w * 127.0) / 100.0, vertex.normal.w < 0.0);
     out.height = dot(draw.lamp.xyz, vertex.position) - storey * STOREY_M;
-    out.windows = vertex.albedo.a;
+    // A building's fourth albedo channel holds its facade in its top two bits and its windows'
+    // share in the six below (mesh.rs's `facade_and_share`); water's is all its own.
+    let packed = round(vertex.albedo.a * 255.0);
+    let building = vertex.normal.w <= 0.0;
+    out.windows = select(vertex.albedo.a, (packed % 64.0) / 63.0, building);
+    out.facade = select(0u, min(u32(packed / 64.0), 3u), building);
     return out;
 }
 
@@ -208,14 +215,27 @@ fn whitecaps(plane: vec2f, wind: vec2f, fetch: f32, dx: vec2f, dy: vec2f) -> f32
     return mix(foam, cover, smoothstep(0.1, 0.25, cells_per_pixel));
 }
 
-// Night windows: every wall a grid of bays BAY_M wide along the plane and storeys STOREY_M high
-// (mesh.rs's) counted from its building's foundation, each with a pane in its middle. LIT_SHARE of them are lit, picked by a hash
-// of the cell so the pattern stays put. Window light is warm interior light through glass, of the
-// order of 40 nits from an office or a block of flats; an estimate. A house's walls give off a
+// Night windows: every wall a grid of bays along the plane and storeys STOREY_M high (mesh.rs's)
+// counted from its building's foundation, each with a pane. LIT_SHARE of them are lit, picked by a
+// hash of the cell so the pattern stays put. Window light is warm interior light through glass, of
+// the order of 40 nits from an office or a block of flats; an estimate. A house's walls give off a
 // share of it (the vertex's `windows`, mesh.rs).
-const BAY_M: f32 = 3.0;
 const LIT_SHARE: f32 = 0.35;
-const PANE: vec4f = vec4f(0.25, 0.75, 0.3, 0.75);
+// The facades (mesh.rs's `facade`): a bay's width along the wall, metres, and its pane's place in
+// it, as shares of the bay across (x to y) and of the storey up (z to w). Punched windows in a
+// masonry wall; ribbon windows, a band of glass along each storey broken by mullions; a curtain
+// wall, all glass but its mullions and a spandrel at each slab; and a house's or a big box's
+// sparse windows. Estimates.
+const FACADE_BAY = array<f32, 4>(3.0, 1.5, 1.5, 4.0);
+const FACADE_PANE = array<vec4f, 4>(
+    vec4f(0.25, 0.75, 0.3, 0.75),
+    vec4f(0.04, 0.96, 0.38, 0.82),
+    vec4f(0.04, 0.96, 0.12, 0.96),
+    vec4f(0.3, 0.7, 0.35, 0.72),
+);
+// A curtain wall's frame, its mullions and spandrels, is anodised aluminium and opaque glass: the
+// building's colour darkened to this share of it. An estimate.
+const CURTAIN_FRAME: f32 = 0.35;
 const WINDOW_NITS: f32 = 40.0;
 const WINDOW_COLOUR: vec3f = vec3f(1.0, 0.72, 0.42);
 
@@ -224,38 +244,61 @@ const WINDOW_COLOUR: vec3f = vec3f(1.0, 0.72, 0.42);
 // whose dielectric 0.04 at normal incidence is glass's). Estimates.
 const GLASS_ALBEDO: vec3f = vec3f(0.03, 0.035, 0.04);
 const GLASS_ROUGHNESS: f32 = 0.08;
-const PANE_SHARE: f32 = (PANE.y - PANE.x) * (PANE.w - PANE.z);
 
-// The window grid where a wall with outward `normal` lies at `plane` and `height`: whether the
-// point is on a pane (x) and the pane lit at night (y), and how far the grid gives way to its
-// average (z), where a bay spans under about four pixels and the panes would shimmer. `dx`, `dy`,
-// `dhx` and `dhy` are the plane's and the height's change from one pixel to the next. Roofs and
-// floors have no panes.
-fn panes(plane: vec2f, height: f32, normal: vec3f, dx: vec2f, dy: vec2f, dhx: f32, dhy: f32) -> vec3f {
+// How much of the span `w` wide about `x` lies in [a, b] of each unit cell: the window grid box-
+// filtered over a pixel's footprint, so a pane's edge is smooth and a mullion under a pixel blends
+// in by its width rather than shimmer. Worked about the cell `x` is in, so it keeps its precision
+// tens of kilometres from the tile's centre.
+fn box_share(x: f32, w: f32, a: f32, b: f32) -> f32 {
+    let half = 0.5 * max(w, 1e-4);
+    let t = x - floor(x);
+    return (cells_in(t + half, a, b) - cells_in(t - half, a, b)) / (2.0 * half);
+}
+// How much of [0, t] lies in [a, b] of each unit cell.
+fn cells_in(t: f32, a: f32, b: f32) -> f32 {
+    return floor(t) * (b - a) + clamp(fract(t), a, b) - a;
+}
+
+// The window grid of `facade` where a wall with outward `normal` lies at `plane` and `height`:
+// how much of the pixel at the point is pane (x), whether the pane is lit at night (y), and how far
+// the lit panes give way to their average (z), where a bay or a storey spans under about four
+// pixels and they would shimmer. `dx`, `dy`, `dhx` and `dhy` are the plane's and the height's
+// change from one pixel to the next. Roofs and floors have no panes.
+fn panes(
+    plane: vec2f,
+    height: f32,
+    normal: vec3f,
+    facade: u32,
+    dx: vec2f,
+    dy: vec2f,
+    dhx: f32,
+    dhy: f32,
+) -> vec3f {
     if (abs(dot(normal, draw.up.xyz)) > 0.3) {
         return vec3f(0.0);
     }
+    let bay = FACADE_BAY[facade];
+    let opening = FACADE_PANE[facade];
     let outward = normalize(vec2f(dot(normal, draw.east.xyz), dot(normal, draw.north.xyz)));
     let along = vec2f(-outward.y, outward.x);
-    let cell = vec2f(dot(plane, along) / BAY_M, height / STOREY_M);
-    let f = fract(cell);
+    let cell = vec2f(dot(plane, along) / bay, height / STOREY_M);
+    // Cells to a pixel, along the wall and up it.
+    let w = vec2f(max(abs(dot(dx, along)), abs(dot(dy, along))) / bay, max(abs(dhx), abs(dhy)) / STOREY_M);
+    let pane = box_share(cell.x, w.x, opening.x, opening.y) * box_share(cell.y, w.y, opening.z, opening.w);
     let lit = select(0.0, 1.0, lattice(vec2i(floor(cell))) < LIT_SHARE);
-    let pane = step(PANE.x, f.x) * step(f.x, PANE.y) * step(PANE.z, f.y) * step(f.y, PANE.w);
-    let cells_per_pixel =
-        max(max(abs(dot(dx, along)), abs(dot(dy, along))) / BAY_M, max(abs(dhx), abs(dhy)) / STOREY_M);
-    return vec3f(pane, lit, smoothstep(0.15, 0.3, cells_per_pixel));
+    return vec3f(pane, lit, smoothstep(0.15, 0.3, max(w.x, w.y)));
 }
 
-// The light a wall gives off at night from its grid `p` (`panes`): its lit panes, or their
-// average.
+// The light a wall gives off at night from its grid `p` (`panes`): its lit panes, or where its
+// cells give way, its panes lit LIT_SHARE.
 fn windows(p: vec3f, wall: f32) -> vec3f {
-    let shown = mix(p.y * p.x, LIT_SHARE * PANE_SHARE, p.z) * wall;
+    let shown = mix(p.y, LIT_SHARE, p.z) * p.x * wall;
     return WINDOW_COLOUR * (WINDOW_NITS / NITS_PER_UNIT) * shown;
 }
 
-// How much of a wall is glass by day at its grid `p`: a pane, or the panes' share.
+// How much of a wall is glass by day at its grid `p`.
 fn glazing(p: vec3f, wall: f32) -> f32 {
-    return mix(p.x, PANE_SHARE, p.z) * wall;
+    return p.x * wall;
 }
 
 // Surf where the sea meets the shore, on mesh.rs's strips along it (`distance` 0 at the shore to
@@ -329,10 +372,12 @@ fn surf(distance: f32, across: f32, plane: vec2f, wind: vec2f, dx: vec2f, dy: ve
     }
     // A building's walls, their window grid: glass by day, some panes lit at night.
     let wall = 1.0 - in.water;
-    let grid = panes(in.plane, in.height, normal, dx, dy, dhx, dhy);
+    let grid = panes(in.plane, in.height, normal, in.facade, dx, dy, dhx, dhy);
     let glass = glazing(grid, wall);
+    let framed = wall * select(0.0, 1.0, in.facade == 2u && abs(dot(normal, draw.up.xyz)) <= 0.3);
+    let surface = in.albedo * mix(1.0, CURTAIN_FRAME, framed);
     var out: GBuffer;
-    out.albedo = vec4f(mix(mix(in.albedo, vec3f(FOAM_ALBEDO), foam), GLASS_ALBEDO, glass), 1.0);
+    out.albedo = vec4f(mix(mix(surface, vec3f(FOAM_ALBEDO), foam), GLASS_ALBEDO, glass), 1.0);
     out.normal = vec4f(normal, mix(mix(roughness, 1.0, foam), GLASS_ROUGHNESS, glass));
     out.motion = in.current.xy / in.current.w - in.previous.xy / in.previous.w;
     // Water and glass reflect as dielectrics do (the resolve's specular); walls and roofs don't

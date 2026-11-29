@@ -1345,9 +1345,9 @@ fn wind_ripples_water_and_calm_leaves_it_a_mirror() {
     assert!(rippled > 4.0 * still + 0.5, "{rippled:.2} a pixel under wind against {still:.2} calm");
 }
 
-/// Windows light up at night. A 60 m tower seen from 250 m off its east face, at the exposure an
-/// eye adapted to the dark reaches: by night its lit panes stand out brighter than the wall; by
-/// day, with the sun up, none does, and its glass shows darker than the sunlit wall.
+/// Windows light up at night. A 16 m block of punched windows seen from 100 m off its east face, at
+/// the exposure an eye adapted to the dark reaches: by night its lit panes stand out brighter than
+/// the wall; by day, with the sun up, none does, and its glass shows darker than the sunlit wall.
 #[test]
 fn windows_light_up_at_night() {
     use vfs_render::{Capture, Exposure, FrameInputs};
@@ -1361,16 +1361,16 @@ fn windows_light_up_at_night() {
     let t = Arc::new(tile(
         ring(&[(1950, 1950), (2150, 1950), (2150, 2150), (1950, 2150)]),
         Vec::new(),
-        Some(60.0),
+        Some(16.0),
     ));
     let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
     capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
     link.want([t]).unwrap();
     let [n, e, d] = ned_basis(lat, lon).map(DVec3::from);
     let up = -d;
-    let target = DVec3::from(to_ecef(lat, lon, 30.0));
+    let target = DVec3::from(to_ecef(lat, lon, 8.0));
     let frame = |capture: &mut Capture, sun: DVec3, exposure: Exposure| {
-        let eye = target + e * 250.0;
+        let eye = target + e * 100.0;
         let inputs = FrameInputs {
             eye_ecef: eye,
             forward: (target - eye).normalize().as_vec3(),
@@ -2701,9 +2701,9 @@ fn houses_give_off_less_window_light_than_towers() {
         shares[0]
     };
     // A house a fifth of the full light, a block of flats or an office all of it, and between them
-    // a blend.
-    assert!((share(5.0) - 0.2).abs() < 0.003);
-    assert!((share(40.0) - 1.0).abs() < 0.003);
+    // a blend, kept to a 63rd beside the facade (`facade_and_share`).
+    assert!((share(5.0) - 0.2).abs() < 0.008);
+    assert!((share(40.0) - 1.0).abs() < 0.008);
     let middle = share(10.5);
     assert!((middle - 0.6).abs() < 0.01, "{middle}");
     // A big low building, about 190 m square here, is a warehouse or a hall: a house's share,
@@ -2713,8 +2713,8 @@ fn houses_give_off_less_window_light_than_towers() {
         let m = build_buildings(&tile(big.clone(), Vec::new(), Some(height)), &s).unwrap();
         m.vertices[0].windows()
     };
-    assert!((box_share(18.0) - 0.2).abs() < 0.003);
-    assert!((box_share(60.0) - 1.0).abs() < 0.003);
+    assert!((box_share(18.0) - 0.2).abs() < 0.008);
+    assert!((box_share(60.0) - 1.0).abs() < 0.008);
     // Water's channel holds its fetch instead, for its whitecaps: a lake 0.8 of the open sea's,
     // a river none. The shader lights no windows on water.
     let fetch = |class: &str| {
@@ -3757,4 +3757,96 @@ fn a_far_hole_crossing_out_through_shared_vertices_is_refused() {
     let (lo, hi) = (Point { x: i32::MIN, y: i32::MIN }, Point { x: i32::MAX, y: i32::MAX });
     assert!(crate::mesh::touch_at_end(lo, hi, lo, Point { x: i32::MAX, y: i32::MIN }));
     assert!(!crate::mesh::touch_at_end(lo, hi, lo, hi));
+}
+
+/// Facades go by height: houses, sheds and big boxes have sparse windows, blocks punched windows
+/// or (offices, sometimes) ribbon windows, towers mostly curtain walls. The facade rides in the
+/// window share's channel and leaves the share as it was.
+#[test]
+fn facades_go_by_height() {
+    use crate::mesh::{CURTAIN, PUNCHED, RIBBON, SPARSE, facade};
+    assert_eq!(facade(5.0, 100.0, false, 1), SPARSE);
+    assert_eq!(facade(9.0, 100.0, true, 1), SPARSE);
+    assert_eq!(facade(18.0, 10_000.0, false, 1), SPARSE);
+    assert_eq!(facade(12.0, 400.0, false, 1), PUNCHED);
+    let share = |height: f64, kind: u8| {
+        (0..2000).filter(|&seed| facade(height, 400.0, false, seed) == kind).count() as f64 / 2000.0
+    };
+    assert!((share(120.0, CURTAIN) - 0.8).abs() < 0.04, "{}", share(120.0, CURTAIN));
+    assert!((share(120.0, RIBBON) - 0.2).abs() < 0.04);
+    assert!((share(30.0, RIBBON) - 0.3).abs() < 0.04);
+    assert_eq!((share(30.0, CURTAIN), share(12.0, RIBBON)), (0.0, 0.0));
+    let s = surface(100.0);
+    let mut t =
+        tile(ring(&[(1000, 1000), (1100, 1000), (1100, 1100), (1000, 1100)]), Vec::new(), Some(120.0));
+    let id = (0..).find(|&id| facade(120.0, 1.0, false, id) == CURTAIN).unwrap();
+    t.buildings[0].id = Some(id);
+    let m = build_buildings(&t, &s).unwrap();
+    assert!(m.vertices.iter().all(|v| v.facade() == CURTAIN && (v.windows() - 1.0).abs() < 0.008));
+}
+
+/// By day a tower's curtain wall is mostly dark glass, where a block's punched windows leave most
+/// of its wall masonry: seen from 100 m off their east faces, in one colour, the tower's wall is
+/// far darker.
+#[test]
+fn a_curtain_wall_is_mostly_glass_by_day() {
+    use crate::mesh::{CURTAIN, PUNCHED, facade};
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (320, 240);
+    let Some(mut capture) = Capture::for_test(SIZE.0, SIZE.1) else {
+        return;
+    };
+    capture.add_reference_ground();
+    let (lat, lon) = geo(key(), DVec2::splat(2048.0), 4096);
+    let s = surface(-surface(0.0).geoid(lat, lon) as f32);
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    let [_, e, d] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -d;
+    let target = DVec3::from(to_ecef(lat, lon, 8.0));
+    let mut wall_luma = |height: f64, kind: u8| {
+        let mut t =
+            tile(ring(&[(1950, 1950), (2150, 1950), (2150, 2150), (1950, 2150)]), Vec::new(), Some(height));
+        t.buildings[0].id = Some((0..).find(|&id| facade(height, 1.0, false, id) == kind).unwrap());
+        t.buildings[0].attributes.colour = Some("#9a8f80".into());
+        let t = Arc::new(t);
+        link.want([Arc::clone(&t)]).unwrap();
+        let eye = target + e * 100.0;
+        let inputs = FrameInputs {
+            eye_ecef: eye,
+            forward: (target - eye).normalize().as_vec3(),
+            up: up.as_vec3(),
+            fov_y: 40_f32.to_radians(),
+            sun: (up + e).normalize().as_vec3(),
+            exposure: Exposure::Manual(8.0),
+            dt: 1.0 / 60.0,
+        };
+        let start = Instant::now();
+        loop {
+            capture.frame(&inputs).unwrap();
+            if link.status().gpu_tiles == 1 && start.elapsed() > Duration::from_millis(300) {
+                break;
+            }
+            assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+        }
+        let pixels = capture.frame(&inputs).unwrap();
+        if let Some(out) = std::env::var_os("VFS_ASSETS_OUT") {
+            let dir = std::path::Path::new(&out).join("scenery-captures");
+            std::fs::create_dir_all(&dir).unwrap();
+            let file = std::fs::File::create(dir.join(format!("facade-{kind}-day.png"))).unwrap();
+            let mut enc = png::Encoder::new(file, SIZE.0, SIZE.1);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            enc.write_header().unwrap().write_image_data(&pixels).unwrap();
+        }
+        let luma: Vec<f64> = (SIZE.1 * 2 / 5..SIZE.1 * 3 / 5)
+            .flat_map(|y| (SIZE.0 * 3 / 8..SIZE.0 * 5 / 8).map(move |x| ((y * SIZE.0 + x) * 4) as usize))
+            .map(|i| pixels[i..i + 3].iter().map(|&c| f64::from(c)).sum::<f64>() / 3.0)
+            .collect();
+        luma.iter().sum::<f64>() / luma.len() as f64
+    };
+    let block = wall_luma(16.0, PUNCHED);
+    let tower = wall_luma(120.0, CURTAIN);
+    eprintln!("wall by day: punched block {block:.1}, curtain-walled tower {tower:.1}");
+    assert!(tower < 0.6 * block, "{tower:.1} against {block:.1}");
 }

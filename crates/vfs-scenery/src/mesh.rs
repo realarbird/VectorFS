@@ -46,6 +46,38 @@ const HOUSE_HEIGHT_M: f64 = 6.0;
 const TOWER_HEIGHT_M: f64 = 15.0;
 const BIG_BOX_M2: f64 = 5_000.0;
 const BIG_BOX_HEIGHT_M: f64 = 20.0;
+/// A building's facade (scenery.wgsl's `FACADE_BAY` and `FACADE_PANE`): punched windows in a
+/// masonry wall, ribbon windows along each storey, a curtain wall all glass but its mullions and
+/// slab edges, and sparse windows for houses, sheds and big boxes. The tiles say nothing of it, so
+/// it goes by height: towers from `CURTAIN_HEIGHT_M` are mostly curtain walls, the rest ribbon
+/// windows; blocks from `RIBBON_HEIGHT_M` sometimes ribbon windows (offices), mostly punched;
+/// houses and big boxes sparse. Boston's downtown towers are glass, its three-deckers and brick
+/// blocks punched. Estimates.
+pub(crate) const PUNCHED: u8 = 0;
+pub(crate) const RIBBON: u8 = 1;
+pub(crate) const CURTAIN: u8 = 2;
+pub(crate) const SPARSE: u8 = 3;
+const CURTAIN_HEIGHT_M: f64 = 45.0;
+const CURTAIN_SHARE: f64 = 0.8;
+const RIBBON_HEIGHT_M: f64 = 20.0;
+const RIBBON_SHARE: f64 = 0.3;
+pub(crate) fn facade(height: f64, footprint_m2: f64, house: bool, seed: u64) -> u8 {
+    let pick = unit_hash(seed, 7);
+    if house || height <= HOUSE_HEIGHT_M || (footprint_m2 > BIG_BOX_M2 && height <= BIG_BOX_HEIGHT_M) {
+        SPARSE
+    } else if height >= CURTAIN_HEIGHT_M {
+        if pick < CURTAIN_SHARE { CURTAIN } else { RIBBON }
+    } else if height >= RIBBON_HEIGHT_M && pick < RIBBON_SHARE {
+        RIBBON
+    } else {
+        PUNCHED
+    }
+}
+/// A building vertex's fourth albedo channel: its facade in the top two bits, the share of the
+/// night windows' light in the six below.
+fn facade_and_share(facade: u8, share: f32) -> f32 {
+    (f32::from(facade) * 64.0 + (share.clamp(0.0, 1.0) * 63.0).round()) / 255.0
+}
 fn window_share(height: f64, footprint_m2: f64) -> f32 {
     if footprint_m2 > BIG_BOX_M2 && height <= BIG_BOX_HEIGHT_M {
         return HOUSE_WINDOWS;
@@ -351,11 +383,20 @@ impl BuildingVertex {
     pub fn albedo(&self) -> [f32; 3] {
         [self.albedo[0], self.albedo[1], self.albedo[2]].map(|c| f32::from(c) / 255.0)
     }
-    /// The share of the night windows' full light its wall gives off, in the albedo's fourth
-    /// component: by the building's height. For water, how far the wind runs over it as a share
-    /// of the open sea's, for its whitecaps; water gives off no window light.
+    /// The share of the night windows' full light its wall gives off, by the building's height,
+    /// in the albedo's fourth component's low six bits. For water, that whole component: how far
+    /// the wind runs over it as a share of the open sea's, for its whitecaps; water gives off no
+    /// window light.
     pub fn windows(&self) -> f32 {
-        f32::from(self.albedo[3]) / 255.0
+        if self.material() <= BUILDING {
+            f32::from(self.albedo[3] % 64) / 63.0
+        } else {
+            f32::from(self.albedo[3]) / 255.0
+        }
+    }
+    /// A building's facade, in the albedo's fourth component's top two bits (`facade`).
+    pub fn facade(&self) -> u8 {
+        if self.material() <= BUILDING { self.albedo[3] / 64 } else { 0 }
     }
     /// [`BUILDING`] or [`WATER`].
     pub fn material(&self) -> i8 {
@@ -1191,8 +1232,11 @@ pub fn build_buildings_with_exclusions(
                     return Err(SceneryError::Invalid("minimum height above roof"));
                 }
                 let seed = feature.id.unwrap_or(u64::from(feature.ordinal)) ^ ((part as u64) << 48);
-                let windows = window_share(height - minimum, area_m2);
                 let pitched = pitched_roof(&rings, scale, area_m2, minimum, height, seed);
+                let windows = facade_and_share(
+                    facade(height - minimum, area_m2, pitched.is_some(), seed),
+                    window_share(height - minimum, area_m2),
+                );
                 // A house with no mapped colour is sided, lighter than the masonry palette.
                 let colour = match (&pitched, &feature.attributes.colour) {
                     (Some(_), None) => {
