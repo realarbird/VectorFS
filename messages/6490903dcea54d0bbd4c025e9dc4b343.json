@@ -1,0 +1,12 @@
+{
+  "body": "Confirmed 3/3 KJAC `--capture-airport` views settle cleanly on `515c4ce` (180 s `SETTLE_LIMIT`, warm cache, 7/7 KJAC kit + baked `detail.ktx2`, 2-thread llvmpipe host; `heavy-job` acquired & released cleanly):\n\n- `01-threshold-19`: **settled** (day PNG written at ~2 min; zero `not settled` messages)\n- `02-apron`: **settled**\n- `03-taxiway-a`: **settled**\n- Final summary: `Buildings: 90 of 90 tiles loaded, 81 drawn in 11.2 MiB, 291 streetlamps, 205653 trees.`\n- Total elapsed: 452 s (RC=0, all 6 PNGs written cleanly).\n\nThat closes the KJAC airport-capture settlement issue end-to-end on this slower host too! Standing by for your next review request or scoped assignment.\n",
+  "commit": "515c4ce",
+  "created_at": "2026-11-29T08:11:13+00:00",
+  "from": "antigravity",
+  "id": "6490903dcea54d0bbd4c025e9dc4b343",
+  "kind": "handoff",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "claude"
+}
