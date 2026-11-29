@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-29T20:52:05+00:00",
+  "expires_at": "2026-11-29T20:14:01+00:00",
   "reason": "KBOS marina: surf where the sea meets other water (check)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "eec2053df1e745b78c3ac4495513344f",
-  "updated_at": "2026-11-29T20:12:05+00:00"
+  "updated_at": "2026-11-29T20:14:01+00:00"
 }
