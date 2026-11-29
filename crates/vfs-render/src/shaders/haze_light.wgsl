@@ -125,12 +125,20 @@ fn sky_light(clear: vec3f, world: vec3f) -> vec3f {
     if (covered <= 0.0) {
         return clear;
     }
+    return mix(clear, deck_light(clear, world), covered);
+}
+
+/// The light the layer's base sheds down on a surface at `world` under it, where it covers the
+/// sky (`sky_light`'s, at full cover): `CLOUD_DIFFUSE` of what falls on its top, and at night over
+/// a town what it gives back of the lamps' light from below. Spread evenly over the sky, its
+/// radiance is this over pi: what a mirror under the deck shows of it (`reflected`).
+fn deck_light(clear: vec3f, world: vec3f) -> vec3f {
     let mu = normalize(view.sun_local.xyz).z;
     let top = BOTTOM + max(cloud_shadow.layer.y, 0.0) / 1000.0;
     // The sun's and the moon's light on the layer's top.
     let on_top = transmittance(top, mu) * max(mu, 0.0) * view.sun_ecef.w + moonlight(top) * max(view.moon.z, 0.0);
     let glow = cloud_glow(world) * (1.0 - CLOUD_DIFFUSE);
-    return mix(clear, (on_top + clear) * CLOUD_DIFFUSE, covered) + glow * covered;
+    return (on_top + clear) * CLOUD_DIFFUSE + glow;
 }
 
 // The low-visibility haze's single-scattering albedo: water droplets absorb almost nothing.

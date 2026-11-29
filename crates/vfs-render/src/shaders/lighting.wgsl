@@ -123,21 +123,25 @@ fn environment_brdf(f0: vec3f, roughness: f32, n_dot_v: f32) -> vec3f {
 /// both, which is the irradiance. Horizontal surfaces (water, wet pavement) only see the upper
 /// hemisphere and keep a crisp horizon; vertical and tilted ones (building glass, curved fuselages)
 /// blend across the horizon over a width that grows with roughness so eye-level glass has no hard
-/// dark/bright seam and clears the grazing twilight rim at astronomical night.
-fn reflected(r: vec3f, normal_up: f32, height: f32, roughness: f32, sky_e: vec3f) -> vec3f {
+/// dark/bright seam and clears the grazing twilight rim at astronomical night. Under the cloud
+/// layer, at `world` (eye-relative ECEF), the sky gives way by its cover to the deck's base, so a
+/// calm mirror under an overcast shows grey, not the clear sky's blue.
+fn reflected(r: vec3f, normal_up: f32, height: f32, roughness: f32, sky_e: vec3f, world: vec3f) -> vec3f {
     // A metre above the ground sphere: from on or inside it every ray would meet it.
     let above = max(height, BOTTOM) + 0.001;
     let ground_colour = sky_e * GROUND_BOUNCE_ALBEDO / PI;
+    let covered = overcast(world);
+    var deck = vec3f(0.0);
+    if (covered > 0.0) {
+        deck = deck_light(sky_irradiance.rgb, world) / PI;
+    }
     let vertical = 1.0 - smoothstep(0.5, 0.85, normal_up);
     let band = vertical * clamp(roughness * 1.1, 0.05, 0.5);
     var sharp: vec3f;
     if (band <= 0.0) {
         let ground = ray_sphere(vec3f(0.0, 0.0, above), r, BOTTOM) >= 0.0;
-        sharp = select(
-            textureSampleLevel(sky_view_lut, sky_view_sampler, sky_view_uv(r, above), 0.0).rgb,
-            ground_colour,
-            ground,
-        );
+        let sky_colour = textureSampleLevel(sky_view_lut, sky_view_sampler, sky_view_uv(r, above), 0.0).rgb;
+        sharp = select(mix(sky_colour, deck, covered), ground_colour, ground);
     } else {
         let horizon_z = -sqrt(max(0.0, above * above - BOTTOM * BOTTOM)) / above;
         let above_horizon = r.z - horizon_z;
@@ -150,7 +154,8 @@ fn reflected(r: vec3f, normal_up: f32, height: f32, roughness: f32, sky_e: vec3f
         let xy_len = length(r.xy);
         let xy_scale = sqrt(max(0.0, 1.0 - sky_z * sky_z)) / max(xy_len, 1e-6);
         let r_sky = select(vec3f(0.0, 0.0, sign(sky_z)), vec3f(r.xy * xy_scale, sky_z), xy_len > 1e-6);
-        let sky_colour = textureSampleLevel(sky_view_lut, sky_view_sampler, sky_view_uv(r_sky, above), 0.0).rgb;
+        let clear_colour = textureSampleLevel(sky_view_lut, sky_view_sampler, sky_view_uv(r_sky, above), 0.0).rgb;
+        let sky_colour = mix(clear_colour, deck, covered);
         let sky_share = smoothstep(-band, band, above_horizon);
         sharp = mix(ground_colour, sky_colour, sky_share);
     }
@@ -345,7 +350,7 @@ fn resolved(in: Varyings) -> vec4f {
         let environment = strength * environment_brdf(f0, roughness, n_dot_v);
         ambient *= 1.0 - environment;
         specular = lobe * fresnel * sunlight
-            + occlusion * environment * reflected(reflect(-to_eye, normal), dot(normal, up), r, roughness, sky_e);
+            + occlusion * environment * reflected(reflect(-to_eye, normal), dot(normal, up), r, roughness, sky_e, world.xyz / world.w);
     }
 
     // Aerial perspective between the eye and the surface.

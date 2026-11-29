@@ -38,10 +38,22 @@ fn reflection_noise(coord: vec2i) -> f32 {
     return fract(52.9829189 * fract(dot(p, vec2f(0.06711056, 0.00583715))) + view.eye.z * 0.618034);
 }
 
-/// Whether the ray at depth `ray` is behind the surface the depth buffer holds at `pixel`.
-fn behind(pixel: vec2f, ray: f32) -> bool {
+/// Whether the ray at depth `ray` has met the surface the depth buffer holds at `pixel`: behind
+/// it, by no more than `span` metres (the depths the ray's step covered) and the slack. Deeper,
+/// it went behind something nearer, such as a foreground roof, rather than meeting it.
+fn meets(pixel: vec2f, ray: f32, span: f32) -> bool {
     let scene = textureLoad(depth_tex, vec2i(pixel), 0);
-    return scene > 0.0 && ray < scene;
+    if (scene <= 0.0 || ray >= scene) {
+        return false;
+    }
+    let ray_m = REFLECTION_NEAR_M / ray;
+    let scene_m = REFLECTION_NEAR_M / scene;
+    return ray_m - scene_m < span + scene_m * REFLECTION_THICKNESS + 1.0;
+}
+
+/// The ray's distance along the view axis where its depth is `depth`.
+fn depth_m(depth: f32) -> f32 {
+    return REFLECTION_NEAR_M / max(depth, 1e-30);
 }
 
 @fragment
@@ -73,6 +85,10 @@ fn fs_reflections(in: Varyings) -> @location(0) vec4f {
     if (heading.w < 0.0) {
         reach = min(reach, 0.9 * (start.w - REFLECTION_NEAR_M) / -heading.w);
     }
+    // At the near plane rounding could leave none, and the ray would run backwards.
+    if (reach <= 0.0) {
+        discard;
+    }
     let origin = on_screen(world);
     let finish = on_screen(world + ray * reach);
     let across = finish.xy - origin.xy;
@@ -87,7 +103,8 @@ fn fs_reflections(in: Varyings) -> @location(0) vec4f {
     }
 
     // March: the depth along the ray is linear on screen, so each step's is exact. Steps lie
-    // closer near the surface, where contact needs them, and at least a pixel and a half apart.
+    // closer near the surface, where contact needs them, and at least a pixel and a half apart;
+    // the last lies at the end, whatever the jitter.
     let steps = min(REFLECTION_STEPS, u32(pixels));
     let jitter = reflection_noise(coord);
     // The last sample, and whether it was in front of the surface there (not behind it, nor sky).
@@ -95,21 +112,20 @@ fn fs_reflections(in: Varyings) -> @location(0) vec4f {
     var in_front = true;
     var hit = -1.0;
     for (var i = 0u; i < steps; i++) {
-        let s = (f32(i) + jitter + 1.0) / f32(steps);
-        let t = end * max(s * s, (1.5 * f32(i + 1u)) / pixels);
+        let s = (f32(i) + jitter) / f32(steps - 1u);
+        let t = end * max(min(s * s, 1.0), (1.5 * f32(i + 1u)) / pixels);
         if (t > end) {
             break;
         }
         let pixel = origin.xy + across * t;
         let ray_depth = mix(origin.z, finish.z, t);
         let scene = textureLoad(depth_tex, vec2i(pixel), 0);
+        // The depths this step's ray covered.
+        let span = abs(depth_m(ray_depth) - depth_m(mix(origin.z, finish.z, last)));
         if (scene > 0.0 && ray_depth < scene) {
-            // Behind the surface: met it if the surface lies within the depths this step's ray
-            // covered, and a little more.
-            let ray_m = REFLECTION_NEAR_M / ray_depth;
-            let scene_m = REFLECTION_NEAR_M / scene;
-            let step_m = abs(ray_m - REFLECTION_NEAR_M / mix(origin.z, finish.z, last));
-            if (ray_m - scene_m < step_m + scene_m * REFLECTION_THICKNESS + 1.0) {
+            // Behind the surface: met it if the surface lies within those depths, and a little
+            // more.
+            if (meets(pixel, ray_depth, span)) {
                 hit = t;
                 break;
             }
@@ -117,15 +133,20 @@ fn fs_reflections(in: Varyings) -> @location(0) vec4f {
         } else if (scene <= 0.0 && in_front) {
             // From in front of a surface to the sky in one step: the ray may have gone behind the
             // surface's edge between, as it does meeting a wall just under its top.
+            // Behind something there that it didn't meet (a nearer roof), it has met nothing.
             var lo = last;
             var hi = t;
             for (var k = 0u; k < REFLECTION_HALVINGS; k++) {
                 let mid = 0.5 * (lo + hi);
-                let edge = textureLoad(depth_tex, vec2i(origin.xy + across * mid), 0);
+                let at_mid = origin.xy + across * mid;
+                let depth_mid = mix(origin.z, finish.z, mid);
+                let edge = textureLoad(depth_tex, vec2i(at_mid), 0);
                 if (edge <= 0.0) {
                     hi = mid;
-                } else if (mix(origin.z, finish.z, mid) < edge) {
-                    hit = mid;
+                } else if (depth_mid < edge) {
+                    if (meets(at_mid, depth_mid, span)) {
+                        hit = mid;
+                    }
                     break;
                 } else {
                     lo = mid;
@@ -144,12 +165,15 @@ fn fs_reflections(in: Varyings) -> @location(0) vec4f {
     if (hit < 0.0) {
         discard;
     }
-    // Halve the last step to where the ray crosses the surface.
+    // Halve the last step to where the ray crosses the surface, counting only where it meets
+    // it, so a nearer surface within the step can't take the crossing; the crossing found meets
+    // the surface, as each `far_t` does.
     var near_t = last;
     var far_t = hit;
+    let hit_span = abs(depth_m(mix(origin.z, finish.z, hit)) - depth_m(mix(origin.z, finish.z, last)));
     for (var i = 0u; i < REFLECTION_HALVINGS; i++) {
         let mid = 0.5 * (near_t + far_t);
-        if (behind(origin.xy + across * mid, mix(origin.z, finish.z, mid))) {
+        if (meets(origin.xy + across * mid, mix(origin.z, finish.z, mid), hit_span)) {
             far_t = mid;
         } else {
             near_t = mid;
@@ -160,7 +184,11 @@ fn fs_reflections(in: Varyings) -> @location(0) vec4f {
 
     // How much to trust it: not where it shows a surface from behind (a ray meeting the side of a
     // surface the screen doesn't see), and not at the screen's edges.
-    let hit_normal = normalize(textureLoad(normal_tex, hit_coord, 0).xyz);
+    let hit_raw = textureLoad(normal_tex, hit_coord, 0).xyz;
+    if (dot(hit_raw, hit_raw) < 1e-8) {
+        discard;
+    }
+    let hit_normal = normalize(hit_raw);
     let facing = clamp(1.0 - 5.0 * dot(hit_normal, ray), 0.0, 1.0);
     let uv = at * view.viewport.zw;
     let edge = smoothstep(0.0, REFLECTION_EDGE, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
@@ -174,13 +202,14 @@ fn fs_reflections(in: Varyings) -> @location(0) vec4f {
     let offset_km = local_direction(world) / 1000.0;
     let position = vec3f(0.0, 0.0, height) + offset_km;
     let r = length(position);
+    let up = position / r;
     let normal = normalize(local_direction(normal_ecef));
     let to_eye = normalize(local_direction(-world));
     let n_dot_v = max(dot(normal, to_eye), 1e-4);
     let environment = strength * environment_brdf(vec3f(DIELECTRIC_F0), roughness, n_dot_v);
     let occlusion = textureLoad(albedo_tex, coord, 0).a * textureLoad(occlusion_tex, coord, 0).r;
     let sky_e = sky_light(sky_irradiance.rgb, world);
-    let resolved_mirror = occlusion * reflected(reflect(-to_eye, normal), r, roughness, sky_e);
+    let resolved_mirror = occlusion * reflected(reflect(-to_eye, normal), dot(normal, up), r, roughness, sky_e, world);
     let w = sqrt(clamp(length(offset_km) / AERIAL_MAX_KM, 0.0, 1.0));
     let aerial = textureSampleLevel(aerial_lut, lut_sampler, vec3f(in.position.xy * view.viewport.zw, w), 0.0);
     let near_fade = clamp(w * f32(textureDimensions(aerial_lut).z) * 2.0, 0.0, 1.0);

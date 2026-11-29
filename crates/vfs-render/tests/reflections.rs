@@ -8,7 +8,8 @@ use glam::DVec3;
 use vfs_core::geodesy::{ned_basis, to_ecef};
 use vfs_core::math::DEG;
 use vfs_render::{
-    Capture, Exposure, FrameInputs, FrameView, GeometryPass, VIEW_WGSL, depth_state, gbuffer_targets,
+    Capture, CloudLayer, Exposure, FrameInputs, FrameView, GeometryPass, VIEW_WGSL, depth_state,
+    gbuffer_targets,
 };
 
 const WIDTH: u32 = 160;
@@ -226,6 +227,62 @@ fn a_mirror_shows_what_stands_on_it() {
     // With nothing asking for a mirror, the pass changes nothing.
     let matte = [0.0, 0.05];
     assert_eq!(frame(matte, true).unwrap(), frame(matte, false).unwrap(), "a matte frame changed");
+}
+
+/// Under an overcast a calm mirror shows the deck's grey, as the sky above it is: the resolve's
+/// mirror (`reflected`) gave the clear sky's blue under a full deck, as its sky came from the
+/// clear sky's table alone. A dark grey mirror 4 km a side seen from 20 m, 2 degrees down, under a
+/// full deck from 600 to 1 500 m: the mirror below the horizon is about as neutral as the deck
+/// above it, where it had been 53 levels bluer than red against the deck's 2.
+#[test]
+fn a_calm_mirror_under_an_overcast_shows_the_deck() {
+    let (w, h) = (160u32, 96u32);
+    let Some(mut capture) = Capture::for_test(w, h) else { return };
+    let (lat, lon) = (43.6 * DEG, -110.7 * DEG);
+    let centre = DVec3::from(to_ecef(lat, lon, 0.0));
+    let s = 2000.0;
+    let plate = quad(
+        [[-s, -s, 0.0], [s, -s, 0.0], [s, s, 0.0], [-s, s, 0.0]],
+        [0.0, 0.0, 1.0],
+        [0.05, 0.05, 0.05],
+        [1.0, 0.05],
+    );
+    capture.add_pass_with(|gpu, layout| Box::new(Scene::new(gpu, layout, centre, plate)));
+    capture.renderer_mut().set_clouds(Some(CloudLayer {
+        base_m: 600.0,
+        top_m: 1500.0,
+        ground_m: 0.0,
+        coverage: 1.0,
+        visibility_m: 50_000.0,
+        wind_ecef: glam::Vec3::ZERO,
+        cirrus: 0.0,
+        cirrus_m: 0.0,
+    }));
+    let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+    let pitch = 2.0 * DEG;
+    let sun = 40.0 * DEG;
+    let inputs = FrameInputs {
+        eye_ecef: DVec3::from(to_ecef(lat, lon, 20.0)),
+        forward: (north * pitch.cos() + down * pitch.sin()).as_vec3(),
+        up: (-down * pitch.cos() + north * pitch.sin()).as_vec3(),
+        fov_y: 40.0f32.to_radians(),
+        sun: ((-north * 0.8 + east * 0.6) * sun.cos() - down * sun.sin()).normalize().as_vec3(),
+        exposure: Exposure::Manual(8.0),
+        dt: 1.0 / 60.0,
+    };
+    let _ = capture.frame(&inputs).expect("warm-up");
+    let px = capture.frame(&inputs).expect("the mirror under the deck");
+    // Blue over red, averaged over rows.
+    let blue_over_red = |rows: std::ops::Range<u32>| {
+        let n = f64::from(rows.len() as u32 * w);
+        rows.flat_map(|y| (0..w).map(move |x| ((y * w + x) * 4) as usize))
+            .map(|i| f64::from(px[i + 2]) - f64::from(px[i]))
+            .sum::<f64>()
+            / n
+    };
+    let (deck, mirror) = (blue_over_red(0..h / 3), blue_over_red(h * 2 / 3..h));
+    println!("blue over red: deck {deck:.1}, mirror {mirror:.1}");
+    assert!(mirror < deck + 12.0, "the mirror is {mirror:.1} bluer than red under a deck {deck:.1}");
 }
 
 /// The pass's GPU time at 1600 by 900 with the lower half of the frame a mirror: ignored by
