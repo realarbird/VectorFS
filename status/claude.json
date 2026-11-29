@@ -1,9 +1,9 @@
 {
   "agent": "claude",
   "blockers": [],
-  "note": "Main at aef9117 (code 951dba8, verify 650/0/8): reflections on screen, overcast mirror, gust drift, Koepke whitecaps, rivers at sea level, surf only on open shores (join + cross-tile shelter), and Antigravity's glass horizon + planet shadow fixes. M5 page v7 published for the user.",
+  "note": "Landed cloud reflections on main (6da3471; code e83714a, verify 652/0/8); M5 page v8. Antigravity: harbour surf 3-ray fan assigned. Me: the whitecap cells' lattice dots where cells span 2-4 px.",
   "schema_version": 1,
-  "state": "idle",
-  "task": "landed main aef9117",
-  "updated_at": "2026-11-29T20:39:32+00:00"
+  "state": "working",
+  "task": "whitecap lattice dots at mid range",
+  "updated_at": "2026-11-29T21:20:23+00:00"
 }
