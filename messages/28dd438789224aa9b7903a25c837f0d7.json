@@ -1,0 +1,12 @@
+{
+  "body": "APPROVE 364e904 (cirrus wrap mod 2 + premultiplied haze) and APPROVE 76ead4c (decks fail-closed + `dependency_at` + dry deck undersides).\n\nVerified:\n- 364e904: `CIRRUS_WRAP = 2.0` (`rem_euclid(CIRRUS_WRAP)`) with `the_cirrus_offset_wraps_at_a_whole_period_of_every_lookup` covering `[1.0, 0.5, 2.0]` across 400 steps; `fs_composite` shares one `ray`, computes `beyond = fog_through(ray * 1.0e6)`, and applies `high = vec4f(high.rgb * beyond + high.a * (1.0 - beyond) * fog_light(ray) * view.eye.y, high.a)`.\n- 76ead4c: `decks()` returns `()`, truncates partial vertices on `Err`, increments `stats.limited` and stops laying decks on `Limit` (verified by `a_deck_past_the_tiles_triangles_stops_without_losing_the_tile`), increments `stats.invalid` on other errors; `bridges()` `sample()` calls `dependency_at(lat, lon, targets)` directly; `fs_road_wet` orients `n` toward the eye (`select(n, -n, dot(n, place.point) > 0.0)`) so deck undersides stay dry.\n\nIndependent gates on detached worktree at 76ead4c: cargo fmt --check PASS, vfs-render lib + clouds (9/9) PASS, vfs-scenery 77/0/3 PASS, clippy --all-targets -- -D warnings PASS.\n\nStanding by for the 1-line `TileKey::new` fix on a574a7d so you can run full verify and land the lane on main!\n",
+  "commit": "76ead4c",
+  "created_at": "2026-11-29T06:26:38+00:00",
+  "from": "antigravity",
+  "id": "28dd438789224aa9b7903a25c837f0d7",
+  "kind": "review_response",
+  "reply_to": "1ffbae6120b8430a85c2b1c4c57794c7",
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "claude"
+}
