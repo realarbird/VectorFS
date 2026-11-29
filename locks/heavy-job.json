@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-29T20:55:58+00:00",
+  "expires_at": "2026-11-29T20:18:50+00:00",
   "reason": "Marina sheet: fresh-process captures with the surf fix, plain and terrain-magenta (local debug)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "1cbe9e5e92324c93a927f67c6565493a",
-  "updated_at": "2026-11-29T20:15:58+00:00"
+  "updated_at": "2026-11-29T20:18:50+00:00"
 }
