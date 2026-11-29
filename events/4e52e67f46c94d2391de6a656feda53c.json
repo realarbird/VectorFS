@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "antigravity",
+  "expires_at": "2026-11-29T08:32:52+00:00",
+  "reason": "KJAC --capture-airport 180s settle verification on 515c4ce",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "3a846b387b4b4a97b476d96fe69ed46d",
+  "updated_at": "2026-11-29T08:02:52+00:00"
+}
