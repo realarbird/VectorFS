@@ -8,10 +8,10 @@ use anyhow::Result;
 use vfs_core::geodesy::{Geodetic, to_ecef};
 use vfs_render::glam::DVec3;
 use vfs_scenery::{ExclusionPolygon, SceneryLink};
-use vfs_world::WorldTerrain;
 use vfs_world::airports::Airport;
 use vfs_world::tiles::TileKey;
 use vfs_world::vector::{FAR_SEA_ZOOM, VECTOR_ZOOM, VectorConfig, VectorError, VectorRegion, VectorStream};
+use vfs_world::{WaterFloors, WorldTerrain};
 
 /// The vector tile stream for the airport's region and the mesher it feeds. The stream fetches,
 /// caches and decodes on its own worker; the mesher builds on another.
@@ -35,7 +35,12 @@ const GROUND_IDLE_FOR: Duration = Duration::from_millis(800);
 impl Scenery {
     /// The buildings around `airport`, or `None` when `VFS_CACHE` is unset: OpenFreeMap tiles are
     /// only fetched where they can be cached.
-    pub fn new(terrain: Arc<WorldTerrain>, airport: &Airport) -> Result<Option<Self>> {
+    /// Its drawn water goes to `floors`, which the terrain holds its ground under.
+    pub fn new(
+        terrain: Arc<WorldTerrain>,
+        floors: Arc<WaterFloors>,
+        airport: &Airport,
+    ) -> Result<Option<Self>> {
         let Some(cache) = std::env::var_os("VFS_CACHE").map(PathBuf::from) else {
             log::warn!("no buildings: set VFS_CACHE so OpenFreeMap tiles can be cached");
             return Ok(None);
@@ -43,7 +48,7 @@ impl Scenery {
         let region = region(airport)?;
         let stream = VectorStream::new(VectorConfig::public(cache, region.clone())?)?;
         log::info!("buildings: {}", vfs_world::vector::ATTRIBUTION);
-        let link = SceneryLink::new(terrain)?;
+        let link = SceneryLink::with_floors(terrain, floors)?;
         link.set_near(near(&region))?;
         Ok(Some(Self { stream, link, region, refused: None, refreshed: false, ground_idle: (0, None) }))
     }

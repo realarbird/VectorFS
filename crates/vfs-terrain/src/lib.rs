@@ -21,7 +21,7 @@ use vfs_render::{
     FrameView, GeometryPass, Gpu, Hot, Reloads, Shader, VIEW_WGSL, depth_state, gbuffer_targets,
 };
 use vfs_world::tiles::TileKey;
-use vfs_world::{SurfaceSnapshot, WorldTerrain};
+use vfs_world::{SurfaceSnapshot, WaterFloors, WorldTerrain};
 
 pub use imagery::ATTRIBUTION;
 
@@ -76,6 +76,9 @@ pub struct TerrainLink {
     parts: Mutex<[usize; 4]>,
     /// How long a frame may spend building nodes, microseconds.
     build_time: AtomicU64,
+    /// The scenery's drawn water, which the nodes hold their ground under (vfs-world's
+    /// `water_floors`; docs/design/water-ground.md).
+    floors: Arc<WaterFloors>,
 }
 
 impl TerrainLink {
@@ -86,7 +89,13 @@ impl TerrainLink {
             pending: AtomicUsize::new(usize::MAX),
             parts: Mutex::new([0; 4]),
             build_time: AtomicU64::new(BUILD_TIME.as_micros() as u64),
+            floors: WaterFloors::new(),
         })
+    }
+
+    /// The water floors the nodes read, for the scenery to write.
+    pub fn floors(&self) -> Arc<WaterFloors> {
+        Arc::clone(&self.floors)
     }
 
     /// Elevation tiles the renderer asked for last frame, with priorities.
@@ -164,6 +173,8 @@ struct Mesh {
     min_height: f32,
     max_height: f32,
     sources: mesh::Sources,
+    /// The water floors it read, with their hashes.
+    floors: Vec<(TileKey, Option<u64>)>,
     last_used: u64,
 }
 
@@ -208,6 +219,8 @@ pub struct Terrain {
     /// Runway patches the meshes were built with. Changing airport changes heights without
     /// changing any elevation tile, so every mesh is rebuilt.
     patch_hash: String,
+    /// The water floors' revision when the nodes were last checked against them.
+    floors_revision: u64,
     frame: u64,
 }
 
@@ -299,6 +312,7 @@ impl Terrain {
             caster_builds: Vec::new(),
             surface_revision: None,
             patch_hash: String::new(),
+            floors_revision: 0,
             frame: 0,
         };
         // The roots must always be able to draw, so the ground is never missing.
@@ -310,7 +324,7 @@ impl Terrain {
     }
 
     fn build(&mut self, gpu: &Gpu, surface: &SurfaceSnapshot, key: TileKey) {
-        let built = match mesh::build(surface, key) {
+        let built = match mesh::build(surface, &self.link.floors, key) {
             Ok(built) => built,
             Err(error) => {
                 log::warn!("terrain node {} failed to build: {error}", key.name());
@@ -333,6 +347,7 @@ impl Terrain {
                 min_height: built.min_height,
                 max_height: built.max_height,
                 sources: built.sources,
+                floors: built.floors,
                 last_used: self.frame,
             },
         );
@@ -647,6 +662,16 @@ impl GeometryPass for Terrain {
             }
             for (key, mesh) in &self.meshes {
                 if repatched || mesh::outdated(&surface, *key, &mesh.sources) {
+                    self.stale.insert(*key);
+                }
+            }
+        }
+        // A node whose water floors changed is built again; others aren't.
+        let floors = self.link.floors.revision();
+        if self.floors_revision != floors {
+            self.floors_revision = floors;
+            for (key, mesh) in &self.meshes {
+                if mesh.floors.iter().any(|&(k, hash)| self.link.floors.hash(k) != hash) {
                     self.stale.insert(*key);
                 }
             }

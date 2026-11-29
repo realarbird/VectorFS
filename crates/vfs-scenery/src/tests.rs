@@ -1097,6 +1097,42 @@ fn with_water(mut tile: VectorTile, class: &str) -> VectorTile {
     tile
 }
 
+/// A tile's drawn water goes to the water floors for the terrain to hold its ground under: each
+/// triangle drawn, at the water's own surface, the sea marked as the sea and its surf left out.
+/// The worker hands a built tile's water over as its mesh goes to the pass, and drops it when the
+/// tile is no longer wanted.
+#[test]
+fn a_tiles_drawn_water_goes_to_the_terrains_floors() {
+    let s = surface(10.0);
+    for (class, level, ocean) in [("lake", 10.0 + 0.25, false), ("ocean", 1.5 + 0.25, true)] {
+        let m = build_buildings(&with_water(square(), class), &s).unwrap();
+        assert_eq!(m.floors.len(), 2, "{class}: {:?}", m.floors);
+        for f in &m.floors {
+            assert!(f.ocean == ocean && f.msl.iter().all(|&h| (f64::from(h) - level).abs() < 1e-4), "{f:?}");
+            assert!(f.xy.iter().flatten().all(|&c| (2500.0..=3500.0).contains(&c)));
+        }
+    }
+    let floors = vfs_world::WaterFloors::new();
+    let link = SceneryLink::with_floors(Arc::new(WorldTerrain::new(s)), Arc::clone(&floors)).unwrap();
+    link.want([Arc::new(with_water(square(), "lake"))]).unwrap();
+    let _ = await_mesh(&link, |m| !m.floors.is_empty());
+    let (u, v) =
+        ((f64::from(key().x) + 3000.0 / 4096.0) / 16384.0, (f64::from(key().y) + 3000.0 / 4096.0) / 16384.0);
+    let now = Instant::now();
+    while floors.hash(key()).is_none() {
+        assert!(now.elapsed() < Duration::from_secs(15));
+        std::thread::yield_now();
+    }
+    assert!((floors.hold(u, v, 12.0) - (10.25 - 0.1)).abs() < 1e-4);
+    link.want([]).unwrap();
+    let now = Instant::now();
+    while floors.hash(key()).is_some() {
+        assert!(now.elapsed() < Duration::from_secs(15));
+        std::thread::yield_now();
+    }
+    link.shutdown();
+}
+
 /// Heights above mean sea level of the water vertices, not the surf's.
 fn water_msl(mesh: &BuildingMesh, s: &SurfaceSnapshot) -> Vec<f64> {
     (mesh.water_first..mesh.element_count())

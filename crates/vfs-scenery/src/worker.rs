@@ -10,7 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 use vfs_world::{
-    SurfaceSnapshot, WorldTerrain,
+    SurfaceSnapshot, WaterFloors, WorldTerrain,
     stream::ancestor,
     tiles::{CONTACT_ZOOM, TileKey},
     vector::{FAR_SEA_ZOOM, VECTOR_ZOOM, VectorTile},
@@ -84,9 +84,16 @@ pub struct SceneryLink {
     shared: Arc<Shared>,
     results: Mutex<Receiver<Ready>>,
     thread: Mutex<Option<JoinHandle<()>>>,
+    floors: Arc<WaterFloors>,
 }
 impl SceneryLink {
     pub fn new(world: Arc<WorldTerrain>) -> Result<Arc<Self>> {
+        Self::with_floors(world, WaterFloors::new())
+    }
+    /// Like [`Self::new`], handing each near tile's drawn water to `floors` as its mesh goes to
+    /// the pass, and dropping the water of tiles no longer wanted, for the terrain to hold its
+    /// ground under (vfs-world's `water_floors`).
+    pub fn with_floors(world: Arc<WorldTerrain>, floors: Arc<WaterFloors>) -> Result<Arc<Self>> {
         let shared = Arc::new(Shared {
             state: Mutex::new(State {
                 serial: 0,
@@ -109,9 +116,15 @@ impl SceneryLink {
         // it builds a KBOS tile in 30 ms idle.
         let (send, results) = mpsc::sync_channel(crate::pass::MAX_TILE_UPLOADS);
         let work = Arc::clone(&shared);
-        let thread =
-            thread::Builder::new().name("building-mesher".into()).spawn(move || run(work, world, send))?;
-        Ok(Arc::new(Self { shared, results: Mutex::new(results), thread: Mutex::new(Some(thread)) }))
+        let water = Arc::clone(&floors);
+        let thread = thread::Builder::new()
+            .name("building-mesher".into())
+            .spawn(move || run(work, world, send, water))?;
+        Ok(Arc::new(Self { shared, results: Mutex::new(results), thread: Mutex::new(Some(thread)), floors }))
+    }
+    /// The drawn water of the tiles built, for the terrain.
+    pub fn floors(&self) -> Arc<WaterFloors> {
+        Arc::clone(&self.floors)
     }
     /// Replaces the active building exclusion footprints. Passing an equal list is a no-op;
     /// otherwise wanted tiles are rebuilt on the worker against the new mask.
@@ -259,7 +272,7 @@ fn neighbour_keys(key: TileKey) -> impl Iterator<Item = TileKey> {
         })
     })
 }
-fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>) {
+fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>, floors: Arc<WaterFloors>) {
     let mut built: BTreeMap<TileKey, Built> = BTreeMap::new();
     let mut last_surface = world.snapshot();
     let mut last_exclusion_serial = 0_u64;
@@ -291,6 +304,7 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>) {
             last_exclusion_serial = exclusion_serial;
         }
         built.retain(|k, b| inputs.get(k).is_some_and(|t| Arc::ptr_eq(t, &b.tile)));
+        floors.retain(|k| inputs.contains_key(k));
         // A tile whose bridges looked to a neighbour that has since arrived or changed is built
         // again, as one whose ground changed is.
         built.retain(|k, b| {
@@ -364,6 +378,7 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>) {
             .as_ref()
             .map(|m| m.neighbours.iter().map(|&k| (k, inputs.get(&k).cloned())).collect())
             .unwrap_or_default();
+        let water = result.as_ref().ok().map(|m| m.floors.clone());
         if stamp.as_ref().is_some_and(|s| s.outdated(&world.snapshot())) {
             let mut s = shared.state.lock().unwrap();
             s.status.builds += 1;
@@ -402,6 +417,9 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>) {
             }
             match send.try_send(ready) {
                 Ok(()) => {
+                    if let Some(water) = water {
+                        floors.set(tile.key, water);
+                    }
                     built.insert(tile.key, Built { tile, stamp, neighbours });
                     break;
                 }

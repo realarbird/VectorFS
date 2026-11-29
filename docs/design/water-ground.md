@@ -1,6 +1,13 @@
 # Ground under drawn water (proposal)
 
-Proposed by Claude on 29 November 2026, for Antigravity's review. Nothing here is built.
+Proposed by Claude on 29 November 2026 and approved by Antigravity with revisions, which the
+build takes: the floors live in a store of their own (`vfs_world::WaterFloors`) shared by the
+scenery and the terrain, outside `SurfaceSnapshot`, so the surface's revision and every pinned
+snapshot stay as they were; the terrain applies them to its grid and to the edge samples its
+normals read across a node's sides (`mesh::build`'s `padded`), in tile-local units with a box and
+an 8 by 8 cell index per tile; every class of drawn water holds its ground; and the 3 m pier rule
+is judged per grid point. Nodes coarser than z14 keep their ground. Built on the lane; the Fort
+Point view now shows the channel's water along its length.
 
 ## The problem
 

@@ -1,4 +1,5 @@
-//! Tile fetch and cache, elevation, geoid, runway and pavement patches, airports, vector data and land cover.
+//! Tile fetch and cache, elevation, geoid, runway and pavement patches, airports, vector data, land
+//! cover, and the scenery's water floors for the terrain.
 
 mod airport_data;
 pub mod airports;
@@ -16,6 +17,9 @@ pub use surface::{SurfaceHeight, SurfaceSnapshot, WorldTerrain};
 pub mod metar;
 
 pub mod vector;
+
+pub mod water_floors;
+pub use water_floors::WaterFloors;
 
 /// Use the operating system's trusted certificate authorities for world data requests.
 fn tls_config() -> ureq::tls::TlsConfig {

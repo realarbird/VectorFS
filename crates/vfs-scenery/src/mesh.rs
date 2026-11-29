@@ -467,6 +467,9 @@ pub struct BuildingMesh {
     /// The neighbouring tiles its bridges' decks looked to, there or not: the tile is to be built
     /// again when one of them arrives or changes.
     pub neighbours: Vec<TileKey>,
+    /// Its drawn water, surf left out, for the terrain to hold its ground under
+    /// (vfs-world's `water_floors`).
+    pub floors: Vec<vfs_world::water_floors::FloorTriangle>,
     pub build_micros: u64,
 }
 impl BuildingMesh {
@@ -1255,6 +1258,7 @@ pub fn build_scenery(
         road_stats: RoadStats::default(),
         stamp: SurfaceStamp::new(surface, Dependencies::default()),
         neighbours: Vec::new(),
+        floors: Vec::new(),
         build_micros: 0,
     };
     let active_exclusions: Vec<&ExclusionPolygon> = if exclusions.is_empty() {
@@ -1579,20 +1583,35 @@ pub fn build_scenery(
                     return Err(SceneryError::Invalid("water level"));
                 }
                 let first = mesh.vertices.len();
+                // The water's surface over mean sea level at a point.
+                let surface_msl = |p: Point| {
+                    let (_, _, own) = samples[&(p.x, p.y)];
+                    (if river { own } else { level }) + WATER_LIFT_M
+                };
                 let vertex = |p: Point| {
-                    let (ll, geoid, own) = samples[&(p.x, p.y)];
-                    let height = if river { own } else { level };
+                    let (ll, geoid, _) = samples[&(p.x, p.y)];
                     ClipVertex {
                         xy: DVec2::new(p.x.into(), p.y.into()),
-                        world: ecef(ll.0, ll.1, height + WATER_LIFT_M + geoid),
+                        world: ecef(ll.0, ll.1, surface_msl(p) + geoid),
                         shade: None,
                     }
                 };
+                // Each triangle drawn, for the terrain to hold its ground under.
+                let mut floors = Vec::new();
+                let scale = 4096.0 / feature.extent as f32;
                 let emitted = (|| -> Result<()> {
                     for t in triangles.as_chunks::<3>().0 {
                         let p = t.map(|i| points[i]);
                         let [r, g, b] = WATER_ALBEDO;
-                        emit(&mut mesh, p.map(vertex), normal, [r, g, b, fetch], feature.extent, WATER)?;
+                        if emit(&mut mesh, p.map(vertex), normal, [r, g, b, fetch], feature.extent, WATER)?
+                            > 0
+                        {
+                            floors.push(vfs_world::water_floors::FloorTriangle {
+                                xy: p.map(|q| [q.x as f32 * scale, q.y as f32 * scale]),
+                                msl: p.map(|q| surface_msl(q) as f32),
+                                ocean: sea,
+                            });
+                        }
                     }
                     if sea {
                         surf(&mut mesh, tile.key, polygon, feature.extent, &samples, level)?;
@@ -1606,6 +1625,7 @@ pub fn build_scenery(
                 if mesh.vertices.len() > first {
                     mesh.stats.water += 1;
                 }
+                mesh.floors.append(&mut floors);
                 Ok(())
             })();
             match result {
@@ -1701,6 +1721,7 @@ pub fn build_far_sea(
         // The sea's level needs the geoid alone, no elevation.
         stamp: SurfaceStamp::new(surface, Dependencies::default()),
         neighbours: Vec::new(),
+        floors: Vec::new(),
         build_micros: 0,
     };
     let cells = 1_u32 << (VECTOR_ZOOM - FAR_SEA_ZOOM);

@@ -907,7 +907,7 @@ fn capture_airport(dir: &std::path::Path, icao: &str, views: Vec<View>) -> Resul
     });
     let runways = runways.context("the runway pass was not built")?;
     runways.set_airport(Some(airport.clone()), runway);
-    let mut scenery = scenery::Scenery::new(world.terrain(), &airport)?;
+    let mut scenery = scenery::Scenery::new(world.terrain(), world.link.floors(), &airport)?;
     if let Some(scenery) = &scenery {
         let link = Arc::clone(&scenery.link);
         capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, link)));
@@ -1116,7 +1116,7 @@ fn capture_flight(
         Box::new(pass)
     });
     let (aircraft, model_missing) = built.context("the aircraft model pass was not built")?;
-    let mut scenery = scenery::Scenery::new(world.terrain(), &world.airport)?;
+    let mut scenery = scenery::Scenery::new(world.terrain(), world.link.floors(), &world.airport)?;
     if let Some(scenery) = &scenery {
         let link = Arc::clone(&scenery.link);
         capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, link)));
@@ -1595,7 +1595,7 @@ impl Shell {
         renderer.add_pass(Box::new(runways));
         let view_layout = renderer.view_layout().clone();
         self.kit = kit::AirportKit::new(&gpu, &view_layout, |pass| renderer.add_pass(pass))?;
-        self.scenery = scenery::Scenery::new(world.terrain(), &world.airport)?;
+        self.scenery = scenery::Scenery::new(world.terrain(), world.link.floors(), &world.airport)?;
         if let Some(scenery) = &self.scenery {
             let link = Arc::clone(&scenery.link);
             renderer.add_pass(Box::new(Buildings::new(&gpu, renderer.view_layout(), link)));

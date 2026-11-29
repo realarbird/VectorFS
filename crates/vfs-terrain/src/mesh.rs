@@ -5,10 +5,11 @@ use bytemuck::{Pod, Zeroable};
 use glam::DVec3;
 use vfs_core::geodesy::to_ecef;
 use vfs_core::types::TerrainSampler;
-use vfs_world::SurfaceSnapshot;
 use vfs_world::error::WorldError;
 use vfs_world::stream::ancestor;
 use vfs_world::tiles::{CONTACT_ZOOM, TileKey, inverse_mercator_v};
+use vfs_world::water_floors::FLOOR_ZOOM;
+use vfs_world::{SurfaceSnapshot, WaterFloors};
 
 /// Vertices along each edge. 32 cells, so each imagery texel row spans eight cells of 256 texels.
 pub const GRID: usize = 33;
@@ -29,6 +30,8 @@ pub struct Built {
     pub max_height: f32,
     /// The elevation this mesh was built from, to tell when it is out of date.
     pub sources: Sources,
+    /// The water floors it read, with their hashes (`floor_sources`).
+    pub floors: Vec<(TileKey, Option<u64>)>,
 }
 
 /// The source zoom of a node and its eight neighbours, row by row from the north-west, with
@@ -98,8 +101,53 @@ pub fn outdated(surface: &SurfaceSnapshot, key: TileKey, built: &Sources) -> boo
     sources(surface, key) != *built
 }
 
-pub fn build(surface: &SurfaceSnapshot, key: TileKey) -> Result<Built, WorldError> {
-    let heights = surface.height_grid(key, GRID)?;
+/// The water floors' tiles a node at `key` reads (vfs-world's `water_floors`), with their hashes
+/// as they are now: the tile under it and those its edge samples reach past its sides. None for a
+/// node coarser than the floors' tiles, which keeps its ground: its points lie tens of metres or
+/// more apart, and it is drawn far off.
+pub fn floor_sources(floors: &WaterFloors, key: TileKey) -> Vec<(TileKey, Option<u64>)> {
+    if key.z < FLOOR_ZOOM {
+        return Vec::new();
+    }
+    let n = f64::from(1_u32 << key.z);
+    let step = 1.0 / (GRID - 1) as f64;
+    let at =
+        |fx: f64, fy: f64| WaterFloors::tile_at((f64::from(key.x) + fx) / n, (f64::from(key.y) + fy) / n);
+    let mut keys =
+        vec![at(0.5, 0.5), at(-step, 0.5), at(1.0 + step, 0.5), at(0.5, -step), at(0.5, 1.0 + step)];
+    // The node's east and south edges lie on its neighbours' west and north ones, and where those
+    // are a floor tile's, the points there are that tile's.
+    keys.extend([at(1.0, 0.5), at(0.5, 1.0), at(1.0, 1.0)]);
+    keys.sort_unstable();
+    keys.dedup();
+    keys.into_iter().map(|k| (k, floors.hash(k))).collect()
+}
+
+pub fn build(surface: &SurfaceSnapshot, floors: &WaterFloors, key: TileKey) -> Result<Built, WorldError> {
+    // Before the heights, so water that changes while they are worked out builds the node again.
+    let floor_sources = floor_sources(floors, key);
+    let held = !floor_sources.is_empty();
+    let n = f64::from(1_u32 << key.z);
+    // A point's height, held under the scenery's drawn water over it (render only).
+    let hold = |fx: f64, fy: f64, lat: f64, lon: f64, height: f64| {
+        if !held {
+            return height;
+        }
+        let (u, v) = ((f64::from(key.x) + fx) / n, (f64::from(key.y) + fy) / n);
+        floors.hold_ellipsoid(u, v, height, || surface.geoid(lat, lon))
+    };
+    let mut heights = surface.height_grid(key, GRID)?;
+    if held {
+        let last = (GRID - 1) as f64;
+        for j in 0..GRID {
+            for i in 0..GRID {
+                let (fx, fy) = (i as f64 / last, j as f64 / last);
+                let (lat, lon) = grid_point(key, fx, fy);
+                let h = &mut heights[j * GRID + i];
+                *h = hold(fx, fy, lat, lon, f64::from(*h)) as f32;
+            }
+        }
+    }
     let (min_height, max_height) =
         heights.iter().fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), &h| (lo.min(h), hi.max(h)));
     let (centre_lat, centre_lon) = grid_point(key, 0.5, 0.5);
@@ -131,9 +179,10 @@ pub fn build(surface: &SurfaceSnapshot, key: TileKey) -> Result<Built, WorldErro
         }
         let sample = (i < 0 && west) || (i == side && east) || (j < 0 && north) || (j == side && south);
         if sample {
-            let (lat, lon) = grid_point(key, i as f64 / last, j as f64 / last);
+            let (fx, fy) = (i as f64 / last, j as f64 / last);
+            let (lat, lon) = grid_point(key, fx, fy);
             let height = surface.surface_ellipsoid(lat, lon, zoom).unwrap_or_else(|| surface.geoid(lat, lon));
-            return ecef(lat, lon, height);
+            return ecef(lat, lon, hold(fx, fy, lat, lon, height));
         }
         // Continue the slope across the edge: the edge point plus its step inward, reversed.
         let (ei, ej) = (i.clamp(0, side - 1) as usize, j.clamp(0, side - 1) as usize);
@@ -164,7 +213,7 @@ pub fn build(surface: &SurfaceSnapshot, key: TileKey) -> Result<Built, WorldErro
         vertex.position = (lowered - centre).as_vec3().to_array();
         vertices.push(vertex);
     }
-    Ok(Built { vertices, centre, min_height, max_height, sources })
+    Ok(Built { vertices, centre, min_height, max_height, sources, floors: floor_sources })
 }
 
 /// Grid indices of the four edges, each running in one direction, in skirt vertex order.
@@ -241,7 +290,7 @@ mod tests {
     #[test]
     fn mesh_spans_its_tile_with_skirts_below_the_edges() {
         let key = TileKey::at(43.6 * vfs_core::DEG, -110.7 * vfs_core::DEG, 14).expect("key");
-        let built = build(&empty_surface(), key).expect("mesh");
+        let built = build(&empty_surface(), &WaterFloors::default(), key).expect("mesh");
         assert_eq!(built.vertices.len(), GRID * GRID + 4 * GRID);
         assert_eq!(indices().iter().max().copied(), Some((built.vertices.len() - 1) as u32));
         let (lat, lon) = grid_point(key, 0.0, 0.0);
@@ -250,6 +299,65 @@ mod tests {
         let skirt = DVec3::from_array(built.vertices[GRID * GRID].position.map(f64::from)) + built.centre;
         assert!(skirt.length() < corner.length() - spacing(key));
         assert_eq!(built.sources[CENTRE], Some(None));
+    }
+
+    /// Where the scenery draws water, a node holds its ground a tenth of a metre under it, as the
+    /// water falls; elsewhere, and in a node coarser than the floors' tiles, the ground stands as
+    /// it is. The node lists the floors it read with their hashes, and the water changing changes
+    /// them.
+    #[test]
+    fn nodes_hold_their_ground_under_drawn_water() {
+        use vfs_world::tiles::{TILE_SIZE, TerrainTile};
+        use vfs_world::water_floors::FloorTriangle;
+        let tile = TileKey::at(42.35 * vfs_core::DEG, -71.05 * vfs_core::DEG, CONTACT_ZOOM).expect("key");
+        let mut surface = empty_surface();
+        surface
+            .insert_tile(Arc::new(
+                TerrainTile::from_heights(TileKey::new(0, 0, 0).unwrap(), vec![5.0; TILE_SIZE * TILE_SIZE])
+                    .expect("tile"),
+            ))
+            .expect("insert");
+        // A river over the tile's west half, its surface 2 m at the west edge and 3 m at the middle.
+        let corner = |x: f32, y: f32| ([x, y], 2.0 + x / 2048.0);
+        let quad = [corner(0.0, 0.0), corner(2048.0, 0.0), corner(2048.0, 4096.0), corner(0.0, 4096.0)];
+        let river: Vec<FloorTriangle> = [[0, 1, 2], [0, 2, 3]]
+            .map(|t| FloorTriangle { xy: t.map(|i| quad[i].0), msl: t.map(|i| quad[i].1), ocean: false })
+            .to_vec();
+        let floors = WaterFloors::default();
+        floors.set(tile, river.clone());
+        let node = TileKey { z: CONTACT_ZOOM + 1, x: tile.x * 2, y: tile.y * 2 };
+        let (dry, wet) = (
+            build(&surface, &WaterFloors::default(), node).expect("dry"),
+            build(&surface, &floors, node).expect("wet"),
+        );
+        // The node east of it, whose west edge is the river's east bank.
+        let bank = TileKey { x: node.x + 1, ..node };
+        let beside = build(&surface, &floors, bank).expect("bank");
+        let last = (GRID - 1) as f64;
+        let msl = |b: &Built, key: TileKey, i: usize, j: usize| {
+            let at = DVec3::from_array(b.vertices[j * GRID + i].position.map(f64::from)) + b.centre;
+            let (lat, lon) = grid_point(key, i as f64 / last, j as f64 / last);
+            at.length() - ecef(lat, lon, 0.0).length() - surface.geoid(lat, lon)
+        };
+        for j in 0..GRID {
+            for i in 0..GRID {
+                // The node is the tile's north-west quarter: its x runs over the river's 2 048 units,
+                // its east edge on the river's bank.
+                let water = 2.0 + i as f64 / last;
+                let (d, w, b) = (msl(&dry, node, i, j), msl(&wet, node, i, j), msl(&beside, bank, i, j));
+                assert!((d - 5.0).abs() < 0.02, "({i}, {j}) dry at {d}");
+                assert!((w - (water - 0.1)).abs() < 0.02, "({i}, {j}) at {w} under {water}");
+                let expected = if i == 0 { 2.9 } else { 5.0 };
+                assert!((b - expected).abs() < 0.02, "({i}, {j}) beside at {b} for {expected}");
+            }
+        }
+        assert!(wet.floors.contains(&(tile, floors.hash(tile))) && floors.hash(tile).is_some());
+        assert_eq!(dry.floors.iter().filter(|(_, h)| h.is_some()).count(), 0);
+        // The water changing changes what the node read; a coarse node reads none.
+        let before = floor_sources(&floors, node);
+        floors.set(tile, river[..1].to_vec());
+        assert_ne!(floor_sources(&floors, node), before);
+        assert!(floor_sources(&floors, TileKey { z: 13, x: tile.x / 2, y: tile.y / 2 }).is_empty());
     }
 
     #[test]
@@ -270,7 +378,10 @@ mod tests {
         let z = CONTACT_ZOOM + 1;
         let west = TileKey { z, x: tile.x * 2, y: tile.y * 2 };
         let east = TileKey { z, x: tile.x * 2 + 1, y: tile.y * 2 };
-        let (west, east) = (build(&surface, west).expect("west"), build(&surface, east).expect("east"));
+        let (west, east) = (
+            build(&surface, &WaterFloors::default(), west).expect("west"),
+            build(&surface, &WaterFloors::default(), east).expect("east"),
+        );
         for j in 0..GRID {
             let a = DVec3::from_array(west.vertices[j * GRID + GRID - 1].normal.map(f64::from));
             let b = DVec3::from_array(east.vertices[j * GRID].normal.map(f64::from));
@@ -304,7 +415,7 @@ mod tests {
             for key in resident {
                 surface.insert_tile(flat(key)).expect("resident");
             }
-            let built = build(&surface, node).expect("mesh");
+            let built = build(&surface, &WaterFloors::default(), node).expect("mesh");
             assert!(!outdated(&surface, node, &built.sources));
             surface.insert_tile(flat(arriving)).expect("arriving");
             assert_eq!(Some(source_zoom(&surface, node)), built.sources[CENTRE]);
