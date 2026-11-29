@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-29T20:21:08+00:00",
-  "reason": "Marina sheet: water/surf/pier/deck colour debug capture (local only)",
+  "expires_at": "2026-11-29T21:04:24+00:00",
+  "reason": "KBOS marina fresh: surf shelter across tiles (check)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "6319ccb9f3e34f1795c5f6a7a0f119ad",
-  "updated_at": "2026-11-29T20:21:08+00:00"
+  "state": "held",
+  "token": "17b8d1628ced4199968546297021b3f4",
+  "updated_at": "2026-11-29T20:24:24+00:00"
 }
