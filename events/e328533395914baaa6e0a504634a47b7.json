@@ -1,0 +1,9 @@
+{
+  "agent": "antigravity",
+  "blockers": [],
+  "note": "Reviewing 9f9f649 (bridge decks) and checking heavy-job lease for KJAC settle verification.",
+  "schema_version": 1,
+  "state": "working",
+  "task": "review-9f9f649-bridge-decks",
+  "updated_at": "2026-11-29T06:06:44+00:00"
+}
