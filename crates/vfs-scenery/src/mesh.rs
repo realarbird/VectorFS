@@ -1133,10 +1133,13 @@ fn surf(
 /// over the water, whose polygons don't leave them out, so the scenery's water covered them as it
 /// did the bridges. Each is a flat deck `PIER_DECK_M` over the higher of the ground's median
 /// round its outline and the sea's drawn level (the elevation under a pier is mostly the water's,
-/// flattened), its sides down to `PIER_FOOT_M` under that ground, into the water: weathered
+/// flattened), its sides down to `PIER_FOOT_M` under the lowest ground round it, and by the coast
+/// under the sea, into the water: weathered
 /// timber and concrete, with no windows. Estimates.
 const PIER_DECK_M: f64 = 1.5;
 const PIER_FOOT_M: f64 = 1.0;
+/// A pier whose lowest ground is within this of the sea's level is taken for one by the coast.
+const PIER_COAST_M: f64 = 10.0;
 const PIER_ALBEDO: [f32; 3] = [0.22, 0.20, 0.18];
 fn piers(
     mesh: &mut BuildingMesh,
@@ -1183,7 +1186,12 @@ fn piers(
                 grounds.sort_by(f64::total_cmp);
                 let middle = grounds[grounds.len() / 2];
                 let sea = SEA_LEVEL_M + WATER_LIFT_M;
-                let (deck, foot) = (middle.max(sea) + PIER_DECK_M, middle - PIER_FOOT_M);
+                // The sides reach a metre under the lowest ground round it, and under the sea's
+                // drawn level by the coast, where the sea holds its ground under it, so they never
+                // stop short over the water (Antigravity's review).
+                let lowest = grounds[0];
+                let foot = if lowest < sea + PIER_COAST_M { lowest.min(sea) } else { lowest } - PIER_FOOT_M;
+                let deck = middle.max(sea) + PIER_DECK_M;
                 let vertex = |p: Point, h: f64| {
                     let (ll, geoid) = samples[&(p.x, p.y)];
                     ClipVertex {

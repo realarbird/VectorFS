@@ -1144,8 +1144,9 @@ fn with_water(mut tile: VectorTile, class: &str) -> VectorTile {
 }
 
 /// A pier stands over the water it is built out into: a flat deck 1.5 m over the sea's drawn level
-/// (or, inland, over the ground round it), its sides down a metre under the ground there, into the
-/// water (not, inland, to the sea's level), with the buildings ahead of the water and no windows.
+/// (or, inland, over the ground round it), its sides down a metre under the lowest ground there,
+/// and by the coast under the sea's level too, into the water (not, inland, to the sea's level),
+/// with the buildings ahead of the water and no windows.
 #[test]
 fn piers_stand_over_the_water() {
     for (class, ground, deck) in [("ocean", 0.0, 1.5 + 0.25 + 1.5), ("lake", 100.0, 101.5)] {
@@ -1177,6 +1178,30 @@ fn piers_stand_over_the_water() {
         assert!((foot - (ground - 1.0)).abs() < 1e-2, "{class}: foot at {foot}");
         assert!(m.stats.water >= 1);
     }
+    // A sea pier over ground the elevation puts 4 m up, over its outline: its deck stands over
+    // that, and its sides still reach under the sea's drawn level.
+    let s = surface(4.0);
+    let mut t = with_water(decode_tile(key(), "test", &[]).unwrap(), "ocean");
+    t.piers.push(VectorFeature {
+        id: Some(7),
+        ordinal: 0,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(2700, 2900), (2700, 3000), (3300, 3000), (3300, 2900)]),
+            holes: Vec::new(),
+        }]),
+        attributes: Transportation { class: Some("pier".into()), ..Default::default() },
+    });
+    let m = build_buildings(&t, &s).unwrap();
+    let heights: Vec<f64> = m
+        .vertices
+        .iter()
+        .filter(|v| v.material() == BUILDING && v.windows() == 0.0)
+        .map(|v| msl(&s, world_position(&m, v)))
+        .collect();
+    let (top, foot) =
+        heights.iter().fold((f64::NEG_INFINITY, f64::INFINITY), |(t, f), &h| (t.max(h), f.min(h)));
+    assert!((top - 5.5).abs() < 1e-2 && (foot - 0.75).abs() < 1e-2, "deck {top}, foot {foot}");
 }
 
 /// A tile's drawn water goes to the water floors for the terrain to hold its ground under: each
