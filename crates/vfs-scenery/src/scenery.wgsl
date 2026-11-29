@@ -243,7 +243,7 @@ const WINDOW_COLOUR: vec3f = vec3f(1.0, 0.72, 0.42);
 // back by day, and smooth, mirroring the sky and the sun as glass does (the resolve's specular,
 // whose dielectric 0.04 at normal incidence is glass's). Estimates.
 const GLASS_ALBEDO: vec3f = vec3f(0.03, 0.035, 0.04);
-const GLASS_ROUGHNESS: f32 = 0.08;
+const GLASS_ROUGHNESS: f32 = 0.16;
 
 // How much of the span `w` wide about `x` lies in [a, b] of each unit cell: the window grid box-
 // filtered over a pixel's footprint, so a pane's edge is smooth and a mullion under a pixel blends
@@ -260,10 +260,12 @@ fn cells_in(t: f32, a: f32, b: f32) -> f32 {
 }
 
 // The window grid of `facade` where a wall with outward `normal` lies at `plane` and `height`:
-// how much of the pixel at the point is pane (x), whether the pane is lit at night (y), and how far
-// the lit panes give way to their average (z), where a bay or a storey spans under about four
-// pixels and they would shimmer. `dx`, `dy`, `dhx` and `dhy` are the plane's and the height's
-// change from one pixel to the next. Roofs and floors have no panes.
+// how much of the pixel at the point is pane (x), and the effective night lit share (y). Where a
+// bay or a storey spans under about four pixels, individual panes blend into band-limited
+// building-scale (~35 m) and tenant-floor (1 and 3 storeys) occupancy variation averaging
+// LIT_SHARE, so distant curtain-wall towers keep building and floor variation without shimmering.
+// `dx`, `dy`, `dhx` and `dhy` are the plane's and the height's change from one pixel to the next.
+// Roofs and floors have no panes.
 fn panes(
     plane: vec2f,
     height: f32,
@@ -273,31 +275,44 @@ fn panes(
     dy: vec2f,
     dhx: f32,
     dhy: f32,
-) -> vec3f {
+) -> vec2f {
     if (abs(dot(normal, draw.up.xyz)) > 0.3) {
-        return vec3f(0.0);
+        return vec2f(0.0);
     }
     let bay = FACADE_BAY[facade];
     let opening = FACADE_PANE[facade];
     let outward = normalize(vec2f(dot(normal, draw.east.xyz), dot(normal, draw.north.xyz)));
     let along = vec2f(-outward.y, outward.x);
-    let cell = vec2f(dot(plane, along) / bay, height / STOREY_M);
+    let along_m = dot(plane, along);
+    let across_m = dot(plane, outward);
+    let cell = vec2f(along_m / bay, height / STOREY_M);
     // Cells to a pixel, along the wall and up it.
     let w = vec2f(max(abs(dot(dx, along)), abs(dot(dy, along))) / bay, max(abs(dhx), abs(dhy)) / STOREY_M);
     let pane = box_share(cell.x, w.x, opening.x, opening.y) * box_share(cell.y, w.y, opening.z, opening.w);
     let lit = select(0.0, 1.0, lattice(vec2i(floor(cell))) < LIT_SHARE);
-    return vec3f(pane, lit, smoothstep(0.15, 0.3, max(w.x, w.y)));
+    let fade = smoothstep(0.15, 0.3, max(w.x, w.y));
+    let w_b = max(length(dx), length(dy)) / 35.0;
+    let b_keep = 1.0 - smoothstep(0.25, 0.6, w_b);
+    let b_noise = value_noise(plane / 35.0 + outward * 0.37) - 0.5;
+    let s1_keep = 1.0 - smoothstep(0.15, 0.35, w.y);
+    let s1_noise = value_noise(vec2f(along_m / 24.0 + across_m / 13.0, cell.y)) - 0.5;
+    let s3_keep = 1.0 - smoothstep(0.15, 0.35, w.y / 3.0);
+    let s3_noise = value_noise(vec2f(along_m / 40.0 + across_m / 19.0 + 7.1, cell.y / 3.0)) - 0.5;
+    let far_lit = LIT_SHARE * clamp(
+        1.0 + 1.5 * b_noise * b_keep + 0.9 * s1_noise * s1_keep + 0.8 * s3_noise * s3_keep,
+        0.35,
+        1.65,
+    );
+    return vec2f(pane, mix(lit, far_lit, fade));
 }
 
-// The light a wall gives off at night from its grid `p` (`panes`): its lit panes, or where its
-// cells give way, its panes lit LIT_SHARE.
-fn windows(p: vec3f, wall: f32) -> vec3f {
-    let shown = mix(p.y, LIT_SHARE, p.z) * p.x * wall;
-    return WINDOW_COLOUR * (WINDOW_NITS / NITS_PER_UNIT) * shown;
+// The light a wall gives off at night from its grid `p` (`panes`).
+fn windows(p: vec2f, wall: f32) -> vec3f {
+    return WINDOW_COLOUR * (WINDOW_NITS / NITS_PER_UNIT) * (p.y * p.x * wall);
 }
 
 // How much of a wall is glass by day at its grid `p`.
-fn glazing(p: vec3f, wall: f32) -> f32 {
+fn glazing(p: vec2f, wall: f32) -> f32 {
     return p.x * wall;
 }
 

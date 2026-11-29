@@ -4129,3 +4129,210 @@ fn a_curtain_wall_is_mostly_glass_by_day() {
     eprintln!("wall by day: punched block {block:.1}, curtain-walled tower {tower:.1}");
     assert!(tower < 0.6 * block, "{tower:.1} against {block:.1}");
 }
+
+/// A vertical curtain-wall glass facade viewed horizontally at eye height blends smoothly from sky
+/// reflection above the horizon to ground bounce below without a hard dark/bright seam by day, and
+/// shows no neon-red twilight stripe along the horizon when reflecting toward a -20 degree night
+/// sun.
+#[test]
+fn a_vertical_glass_wall_blends_across_the_horizon_without_a_red_night_band() {
+    use crate::mesh::{CURTAIN, facade};
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (320, 240);
+    let Some(mut capture) = Capture::for_test(SIZE.0, SIZE.1) else {
+        return;
+    };
+    capture.add_reference_ground();
+    let (lat, lon) = geo(key(), DVec2::new(2150.0, 2048.0), 4096);
+    let s = surface(-surface(0.0).geoid(lat, lon) as f32);
+    let mut t =
+        tile(ring(&[(1850, 1750), (2150, 1750), (2150, 2350), (1850, 2350)]), Vec::new(), Some(120.0));
+    t.buildings[0].id = Some((0..).find(|&id| facade(120.0, 1.0, false, id) == CURTAIN).unwrap());
+    t.buildings[0].attributes.colour = Some("#9a8f80".into());
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    link.want([Arc::new(t)]).unwrap();
+    let [n, e, d] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -d;
+    let target = DVec3::from(to_ecef(lat, lon, 55.0));
+    // View the east-facing curtain wall at ~60 deg off-normal so glass Fresnel reflection is bright,
+    // matching real oblique city tower views (e.g. KBOS longfellow-near / navyyard).
+    let eye = target + e * 110.0 - n * 190.0;
+    let to_eye_horiz = (e * 110.0 - n * 190.0).normalize();
+    // Mirror reflection of horizontal view ray off the +e wall points along (+e, +n).
+    let reflected_horiz = (e * to_eye_horiz.dot(e) - n * to_eye_horiz.dot(n)).normalize();
+    let mut render = |sun: DVec3, exposure: Exposure| {
+        let inputs = FrameInputs {
+            eye_ecef: eye,
+            forward: (target - eye).normalize().as_vec3(),
+            up: up.as_vec3(),
+            fov_y: 40_f32.to_radians(),
+            sun: sun.normalize().as_vec3(),
+            exposure,
+            dt: 1.0 / 60.0,
+        };
+        let start = Instant::now();
+        while link.status().gpu_tiles != 1 {
+            capture.frame(&inputs).unwrap();
+            assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+        }
+        capture.frame(&inputs).unwrap();
+        capture.frame(&inputs).unwrap()
+    };
+    // Day: sun high to the west (away from the reflection azimuth, no direct sun-disk glint).
+    let day = render(up * 0.65 - e * 0.76, Exposure::Manual(8.0));
+    let row_luma = |pixels: &[u8], y: u32| {
+        let cols = 135..185;
+        let sum: f64 = cols
+            .clone()
+            .map(|x| {
+                let i = ((y * SIZE.0 + x) * 4) as usize;
+                (f64::from(pixels[i]) + f64::from(pixels[i + 1]) + f64::from(pixels[i + 2])) / 3.0
+            })
+            .sum();
+        sum / cols.len() as f64
+    };
+    let rows: Vec<f64> = (0..SIZE.1).map(|y| row_luma(&day, y)).collect();
+    // Smooth over 5 rows (~1 storey at 220 m) so periodic spandrels don't mask a horizon cliff.
+    let smoothed = |y: usize| rows[y - 2..=y + 2].iter().sum::<f64>() / 5.0;
+    let upper = (65..85).map(|y| rows[y]).sum::<f64>() / 20.0;
+    let lower = (155..175).map(|y| rows[y]).sum::<f64>() / 20.0;
+    let max_step = (100..140).map(|y| (smoothed(y) - smoothed(y + 1)).abs()).fold(0.0_f64, f64::max);
+    let max_span = (105..135).map(|y| (smoothed(y) - smoothed(y + 5)).abs()).fold(0.0_f64, f64::max);
+    eprintln!(
+        "glass horizon day (oblique): upper {upper:.1}, lower {lower:.1}, max 1-row step {max_step:.2}, max 5-row span {max_span:.2}"
+    );
+    assert!(upper > lower + 10.0, "upper sky reflection {upper:.1} should exceed lower ground {lower:.1}");
+    assert!(max_step < 5.0, "hard step across horizon row: {max_step:.2} levels/row");
+    assert!(max_span < 15.0, "steep horizon jump over 5 rows: {max_span:.2} levels");
+
+    // Night: sun at -20 deg elevation directly along the reflection azimuth.
+    let elev = (-20_f64).to_radians();
+    let night = render(reflected_horiz * elev.cos() + up * elev.sin(), Exposure::Manual(0.18 * 8192.0));
+    let row_red_excess = |y: u32| {
+        let cols = 135..185;
+        let sum: f64 = cols
+            .clone()
+            .map(|x| {
+                let i = ((y * SIZE.0 + x) * 4) as usize;
+                f64::from(night[i]) - f64::from(night[i + 1])
+            })
+            .sum();
+        sum / cols.len() as f64
+    };
+    let baseline_red = (90..105).chain(135..150).map(row_red_excess).sum::<f64>() / 30.0;
+    let peak_horizon_red = (112..128).map(row_red_excess).fold(f64::NEG_INFINITY, f64::max);
+    eprintln!(
+        "glass horizon night (-20 deg oblique): baseline R-G {baseline_red:.1}, peak horizon R-G {peak_horizon_red:.1}"
+    );
+    assert!(
+        peak_horizon_red <= baseline_red + 10.0,
+        "red twilight band at night horizon: peak {peak_horizon_red:.1} vs baseline {baseline_red:.1}"
+    );
+}
+
+/// Distant curtain-wall towers at night (past individual-pane fade-out) keep building-to-building
+/// luminance variation instead of flattening into identical uniform blocks, while staying centred
+/// on the expected `LIT_SHARE * PANE_SHARE` average.
+#[test]
+fn distant_curtain_towers_vary_at_night_around_their_mean() {
+    use crate::mesh::{CURTAIN, facade};
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (320, 240);
+    let Some(mut capture) = Capture::for_test(SIZE.0, SIZE.1) else {
+        return;
+    };
+    capture.add_reference_ground();
+    let (lat, lon) = geo(key(), DVec2::new(1880.0, 2048.0), 4096);
+    let s = surface(-surface(0.0).geoid(lat, lon) as f32);
+    let mut t = decode_tile(key(), "distant-towers", &[]).unwrap();
+    let curtain_id = (0..).find(|&id| facade(100.0, 1.0, false, id) == CURTAIN).unwrap();
+    let centres_y: [i32; 8] = [1080, 1360, 1640, 1920, 2200, 2480, 2760, 3040];
+    for (idx, &cy) in centres_y.iter().enumerate() {
+        t.buildings.push(VectorFeature {
+            id: Some(curtain_id),
+            ordinal: idx as u32,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon {
+                exterior: ring(&[(1800, cy - 45), (1880, cy - 45), (1880, cy + 45), (1800, cy + 45)]),
+                holes: Vec::new(),
+            }]),
+            attributes: Building {
+                render_height: Some(100.0),
+                render_min_height: None,
+                colour: Some("#9a8f80".into()),
+                hide_3d: None,
+            },
+        });
+    }
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    link.want([Arc::new(t)]).unwrap();
+    let [n, e, d] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -d;
+    let target = DVec3::from(to_ecef(lat, lon, 50.0));
+    let eye = target + e * 1200.0;
+    let forward = (target - eye).normalize();
+    let right = forward.cross(up).normalize();
+    let cam_up = right.cross(forward).normalize();
+    let fov_y = 40_f64.to_radians();
+    let tan_half_y = (fov_y * 0.5).tan();
+    let aspect = f64::from(SIZE.0) / f64::from(SIZE.1);
+    let inputs = FrameInputs {
+        eye_ecef: eye,
+        forward: forward.as_vec3(),
+        up: up.as_vec3(),
+        fov_y: fov_y as f32,
+        sun: (-up * 0.5 + n).normalize().as_vec3(),
+        exposure: Exposure::Manual(0.18 * 8192.0),
+        dt: 1.0 / 60.0,
+    };
+    let start = Instant::now();
+    while link.status().gpu_tiles != 1 {
+        capture.frame(&inputs).unwrap();
+        assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+    }
+    capture.frame(&inputs).unwrap();
+    let pixels = capture.frame(&inputs).unwrap();
+
+    // Project each tower's east-wall centre into screen space and sample its interior pixels.
+    let mut tower_lumas = Vec::with_capacity(centres_y.len());
+    for &cy in &centres_y {
+        let (tlat, tlon) = geo(key(), DVec2::new(1880.0, f64::from(cy)), 4096);
+        let p = DVec3::from(to_ecef(tlat, tlon, 50.0)) - eye;
+        let z = p.dot(forward);
+        let sx = ((p.dot(right) / (z * tan_half_y * aspect)) * 0.5 + 0.5) * f64::from(SIZE.0);
+        let sy = (0.5 - (p.dot(cam_up) / (z * tan_half_y)) * 0.5) * f64::from(SIZE.1);
+        let cx = sx.round() as i32;
+        let cy_px = sy.round() as i32;
+        let mut sum = 0.0;
+        let mut count = 0usize;
+        for py in (cy_px - 8)..=(cy_px + 8) {
+            for px in (cx - 2)..=(cx + 2) {
+                if (0..SIZE.0 as i32).contains(&px) && (0..SIZE.1 as i32).contains(&py) {
+                    let i = ((py as u32 * SIZE.0 + px as u32) * 4) as usize;
+                    sum += (f64::from(pixels[i]) + f64::from(pixels[i + 1]) + f64::from(pixels[i + 2])) / 3.0;
+                    count += 1;
+                }
+            }
+        }
+        assert!(count > 0, "tower at cy={cy} projected outside frame ({sx:.1}, {sy:.1})");
+        tower_lumas.push(sum / count as f64);
+    }
+    let mean = tower_lumas.iter().sum::<f64>() / tower_lumas.len() as f64;
+    let lo = tower_lumas.iter().copied().fold(f64::INFINITY, f64::min);
+    let hi = tower_lumas.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let spread = (hi - lo) / mean.max(1e-6);
+    // Constant LIT_SHARE * PANE_SHARE renders at 70.0 sRGB for this exposure and distance.
+    const BASELINE_LUMA: f64 = 70.0;
+    eprintln!(
+        "distant towers night luma: {tower_lumas:.1?} (mean {mean:.1} vs {BASELINE_LUMA:.1}, spread {spread:.2})"
+    );
+    assert!(
+        (mean - BASELINE_LUMA).abs() <= 0.15 * BASELINE_LUMA,
+        "skyline mean {mean:.1} drifted from constant LIT_SHARE*PANE_SHARE baseline {BASELINE_LUMA:.1}"
+    );
+    assert!(spread > 0.25, "distant towers lack building-to-building variation: {tower_lumas:.1?}");
+    // Every tower stays bounded around the skyline average (symmetric variation around LIT_SHARE).
+    assert!(lo > mean * 0.35 && hi < mean * 1.65, "extreme outlier in {tower_lumas:.1?}");
+}
