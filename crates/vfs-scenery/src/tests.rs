@@ -1837,27 +1837,159 @@ fn neighbouring_tiles_light_a_street_across_their_seam_evenly() {
     assert!(sides.windows(2).all(|w| w[0] != w[1]), "{sides:?}");
 }
 
-/// A bridge's lamps stand on its deck, between the ground at its two ends: the ground at a far end,
-/// two tiles off, is one the tile is placed again for when it loads, as the ground under a lamp is.
+/// Adds a river from `(x0, y0)` to `(x1, y1)` to `tile`'s water.
+fn river(tile: &mut VectorTile, (x0, y0): (i32, i32), (x1, y1): (i32, i32)) {
+    tile.water.push(VectorFeature {
+        id: None,
+        ordinal: tile.water.len() as u32,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(x0, y0), (x0, y1), (x1, y1), (x1, y0)]),
+            holes: Vec::new(),
+        }]),
+        attributes: Water { class: Some("river".into()), intermittent: None, brunnel: None },
+    });
+}
+/// A point's height over mean sea level on `s`.
+fn msl(s: &SurfaceSnapshot, p: DVec3) -> f64 {
+    let ll = from_ecef(p.to_array());
+    ll.altitude - s.geoid(ll.lat, ll.lon)
+}
+
+/// A bridge over a river stands `BRIDGE_CLEARANCE_M` over it, ramps up to that from the ground at
+/// its ends no steeper than `BRIDGE_GRADE`, and has a deck under its road: a slab with the
+/// buildings, ahead of the water, with no windows. Its lamps stand on the deck.
 #[test]
-fn a_bridges_lamps_depend_on_the_ground_at_its_ends() {
-    let s = surface(100.0);
-    let far = TileKey { x: key().x + 2, ..key() };
-    let changed = |at: TileKey| {
+fn a_bridge_stands_clear_of_the_river_it_crosses() {
+    use crate::roads::{BRIDGE_CLEARANCE_M, BRIDGE_GRADE, DECK_DEPTH_M, DECK_LIFT_M};
+    let s = surface(10.0);
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    river(&mut t, (-64, 1900), (4160, 2200));
+    road(&mut t, "primary", &[(2048, 1000), (2048, 3100)], Some("bridge"));
+    houses(&mut t, 1800, 2300, 1870);
+    houses(&mut t, 1800, 2300, 2210);
+    let m = build_buildings(&t, &s).unwrap();
+    assert_eq!((m.road_stats.bridges, m.road_stats.missing_surface), (1, 0), "{:?}", m.road_stats);
+    assert!(m.stats.water >= 1 && m.stats.decks > 0, "{:?}", m.stats);
+    let world = |p: [f32; 3]| m.centre + DVec3::from_array(p.map(f64::from));
+    let deck: Vec<&RoadSegment> = m.roads.iter().filter(|r| r.bridge()).collect();
+    assert!(deck.len() > 10 && deck.iter().all(|r| r.rank() == 6 && r.half == 6.5));
+    for r in &deck {
+        let (a, b) = (world(r.start), world(r.end));
+        // The grade is reckoned in Web Mercator's metres, a few tenths of a percent off the
+        // ellipsoid's north and south.
+        let rise = (msl(&s, b) - msl(&s, a)).abs();
+        assert!(rise <= BRIDGE_GRADE * 1.01 * a.distance(b), "{rise} m over {} m", a.distance(b));
+        for p in [a, b] {
+            let y = xy(&m, p).y;
+            let h = msl(&s, p);
+            if (1900.0..=2200.0).contains(&y) {
+                assert!(h >= 10.0 + BRIDGE_CLEARANCE_M - 1e-3, "{h} m over the river at {y}");
+            }
+            assert!(h >= 10.0 + DECK_LIFT_M - 1e-3, "{h} m at {y}");
+        }
+    }
+    for end in [world(deck[0].start), world(deck.last().unwrap().end)] {
+        assert!((msl(&s, end) - 10.0 - DECK_LIFT_M).abs() < 1e-3, "an end at {} m", msl(&s, end));
+    }
+    // The deck: no windows, ahead of the water, its top under the road and its slab under that.
+    let slab: Vec<(usize, f64, f64)> = m
+        .triangle_vertices()
+        .enumerate()
+        .flat_map(|(i, t)| t.map(|v| (i * 3, v)))
+        .filter(|(_, v)| v.material() == BUILDING && v.windows() == 0.0)
+        .map(|(i, v)| {
+            let p = world_position(&m, &v);
+            (i, xy(&m, p).y, msl(&s, p))
+        })
+        .collect();
+    assert!(!slab.is_empty() && slab.iter().all(|&(i, ..)| i < m.water_first));
+    let over: Vec<f64> =
+        slab.iter().filter(|(_, y, _)| (1950.0..2150.0).contains(y)).map(|&(.., h)| h).collect();
+    let top = 10.0 + BRIDGE_CLEARANCE_M;
+    assert!(
+        over.iter().any(|&h| (h - top).abs() < 1e-2)
+            && over.iter().any(|&h| (h - top + DECK_DEPTH_M).abs() < 1e-2)
+    );
+    assert!(over.iter().all(|&h| h >= top - DECK_DEPTH_M - 1e-2), "{over:?}");
+    // The lamps over the river stand on the deck.
+    let feet: Vec<(f64, f64)> = lamp_feet(&m).into_iter().map(|f| (xy(&m, f).y, msl(&s, f))).collect();
+    let on_deck: Vec<f64> =
+        feet.iter().filter(|(y, _)| (1950.0..2150.0).contains(y)).map(|&(_, h)| h).collect();
+    assert!(!on_deck.is_empty() && on_deck.iter().all(|&h| h >= top - 1e-3), "{feet:?}");
+}
+
+/// A bridge crossing from one tile into the next, its river past the first's 64 units of buffer,
+/// rises in the first tile towards the river in the second; each tile works its deck out from both
+/// tiles' bridges, so the two meet at one height on the edge between them. The first depends on
+/// the ground under the second's bridge, and names the second as the neighbour it looked to.
+#[test]
+fn two_tiles_find_one_deck_where_a_bridge_crosses_between_them() {
+    let s = surface(10.0);
+    let east = TileKey { x: key().x + 1, ..key() };
+    let mut west_tile = decode_tile(key(), "test", &[]).unwrap();
+    road(&mut west_tile, "primary", &[(3500, 2048), (4160, 2048)], Some("bridge"));
+    let mut east_tile = decode_tile(east, "test", &[]).unwrap();
+    river(&mut east_tile, (300, -64), (800, 4160));
+    road(&mut east_tile, "primary", &[(-64, 2048), (1200, 2048)], Some("bridge"));
+    let west = build_scenery(&west_tile, &[&east_tile], &s, &[]).unwrap();
+    let alone = build_scenery(&west_tile, &[], &s, &[]).unwrap();
+    let east_mesh = build_scenery(&east_tile, &[&west_tile], &s, &[]).unwrap();
+    assert_eq!(west.neighbours, vec![east]);
+    let edge = |m: &BuildingMesh, x: f64| -> DVec3 {
+        let ends = m.roads.iter().flat_map(|r| [r.start, r.end]);
+        let p = ends.map(|p| m.centre + DVec3::from_array(p.map(f64::from)));
+        p.min_by(|a, b| (xy(m, *a).x - x).abs().total_cmp(&(xy(m, *b).x - x).abs())).unwrap()
+    };
+    let (w, e, a) = (edge(&west, 4096.0), edge(&east_mesh, 0.0), edge(&alone, 4096.0));
+    assert!(w.distance(e) < 0.01, "{} m apart", w.distance(e));
+    assert!((xy(&west, w).x - 4096.0).abs() < 1e-3);
+    assert!(msl(&s, w) > msl(&s, a) + 0.4, "{} m with its neighbour, {} m alone", msl(&s, w), msl(&s, a));
+    let changed = {
         let mut changed = s.clone();
         changed
-            .insert_tile(Arc::new(TerrainTile::from_heights(at, vec![0.0; TILE_SIZE * TILE_SIZE]).unwrap()))
+            .insert_tile(Arc::new(TerrainTile::from_heights(east, vec![0.0; TILE_SIZE * TILE_SIZE]).unwrap()))
             .unwrap();
         changed
     };
-    for (brunnel, depends) in [(Some("bridge"), true), (None, false)] {
-        let mut t = decode_tile(key(), "test", &[]).unwrap();
-        road(&mut t, "primary", &[(1000, 2048), (2 * 4096 + 2048, 2048)], brunnel);
-        houses(&mut t, 1000, 4000, 2100);
-        let m = build_buildings(&t, &s).unwrap();
-        assert!(m.lamp_stats.lamps > 5, "{:?}", m.lamp_stats);
-        assert_eq!(m.stamp.outdated(&changed(far)), depends, "{brunnel:?}");
+    assert!(west.stamp.outdated(&changed) && !alone.stamp.outdated(&changed));
+}
+
+/// A tile whose bridge reaches towards a neighbour not there yet is built again when it arrives,
+/// with its deck worked out from both; the neighbour, finding the tile there, is built once.
+#[test]
+fn a_tile_is_built_again_when_the_neighbour_its_bridge_reaches_arrives() {
+    let s = surface(10.0);
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s.clone()))).unwrap();
+    let east = TileKey { x: key().x + 1, ..key() };
+    let mut west_tile = decode_tile(key(), "test", &[]).unwrap();
+    road(&mut west_tile, "primary", &[(3500, 2048), (4160, 2048)], Some("bridge"));
+    let mut east_tile = decode_tile(east, "test", &[]).unwrap();
+    river(&mut east_tile, (300, -64), (800, 4160));
+    road(&mut east_tile, "primary", &[(-64, 2048), (1200, 2048)], Some("bridge"));
+    let (west_tile, east_tile) = (Arc::new(west_tile), Arc::new(east_tile));
+    let edge = |m: &BuildingMesh| {
+        let ends = m
+            .roads
+            .iter()
+            .flat_map(|r| [r.start, r.end])
+            .map(|p| m.centre + DVec3::from_array(p.map(f64::from)));
+        msl(&s, ends.max_by(|a, b| xy(m, *a).x.total_cmp(&xy(m, *b).x)).unwrap())
+    };
+    link.want([Arc::clone(&west_tile)]).unwrap();
+    let first = await_mesh(&link, |m| m.key == key());
+    assert!((edge(&first) - 10.2).abs() < 1e-3, "{}", edge(&first));
+    link.want([Arc::clone(&west_tile), Arc::clone(&east_tile)]).unwrap();
+    let again = await_mesh(&link, |m| m.key == key());
+    assert!(edge(&again) > 10.6, "{}", edge(&again));
+    let now = Instant::now();
+    while link.status().pending > 0 {
+        assert!(now.elapsed() < Duration::from_secs(15), "{:?}", link.status());
+        let _ = link.poll();
+        std::thread::yield_now();
     }
+    assert_eq!(link.status().builds, 3, "{:?}", link.status());
+    link.shutdown();
 }
 
 #[test]
@@ -1934,8 +2066,9 @@ fn streetlamps_wait_for_the_ground_under_them() {
 /// end to end along it, on the ground, their dashes measured from where the road starts off the
 /// tile; a one-way tertiary road against its line's way, lanes marked; a track and an unpaved
 /// street as dirt; a trail as a strip of earth and a footway of concrete, drawn first; a railway on
-/// its ballast with sleepers and rails, drawn last. Bridges, tunnels and steps get none, and nor do
-/// the pieces of a road inside an airport's exclusion mask.
+/// its ballast with sleepers and rails, drawn last. A bridge over dry ground lies just over it, on
+/// its deck, after the ground's roads of its class; tunnels and steps get none, and nor do the
+/// pieces of a road inside an airport's exclusion mask.
 #[test]
 fn roads_lie_on_the_ground_by_class() {
     use crate::roads::{
@@ -1970,10 +2103,18 @@ fn roads_lie_on_the_ground_by_class() {
     path(&mut t, "footway", 3800);
     path(&mut t, "steps", 3900);
     let m = build_buildings(&t, &s).unwrap();
-    assert_eq!((m.road_stats.brunnels, m.road_stats.excluded, m.road_stats.missing_surface), (2, 0, 0));
-    assert!(m.roads.windows(2).all(|w| w[0].rank() <= w[1].rank()), "minor roads first");
+    let stats = &m.road_stats;
+    assert_eq!((stats.brunnels, stats.bridges, stats.excluded, stats.missing_surface), (1, 1, 0, 0));
+    assert!(m.roads.windows(2).all(|w| (w[0].rank(), w[0].bridge()) <= (w[1].rank(), w[1].bridge())));
     let world = |p: [f32; 3]| m.centre + DVec3::from_array(p.map(f64::from));
-    let primary: Vec<&RoadSegment> = m.roads.iter().filter(|r| r.rank() == 6).collect();
+    let bridge: Vec<&RoadSegment> = m.roads.iter().filter(|r| r.bridge()).collect();
+    assert!(!bridge.is_empty() && bridge.iter().all(|r| r.rank() == 6));
+    for p in bridge.iter().flat_map(|r| [r.start, r.end]) {
+        let ll = from_ecef(world(p).to_array());
+        assert!((ll.altitude - s.geoid(ll.lat, ll.lon) - 100.0 - crate::roads::DECK_LIFT_M).abs() < 0.01);
+    }
+    assert_eq!(m.stats.decks, 0, "a deck on dry ground stays under it");
+    let primary: Vec<&RoadSegment> = m.roads.iter().filter(|r| r.rank() == 6 && !r.bridge()).collect();
     let unit_m = primary.iter().map(|r| world(r.start).distance(world(r.end))).sum::<f64>() / 4096.0;
     assert!((0.40..0.48).contains(&unit_m), "{unit_m} m a unit");
     assert_eq!(primary.len(), (4096.0 * unit_m / crate::ROAD_STEP_M).ceil() as usize);
@@ -2017,6 +2158,7 @@ fn roads_lie_on_the_ground_by_class() {
     assert_eq!(
         m.roads.len(),
         primary.len()
+            + bridge.len()
             + tertiary.len()
             + m.roads.iter().filter(|r| r.unpaved()).count()
             + footway.len()
@@ -2032,7 +2174,7 @@ fn roads_lie_on_the_ground_by_class() {
     ])
     .unwrap();
     let masked = build_buildings_with_exclusions(&t, &s, std::slice::from_ref(&mask)).unwrap();
-    let kept = masked.roads.iter().filter(|r| r.rank() == 6).count();
+    let kept = masked.roads.iter().filter(|r| r.rank() == 6 && !r.bridge()).count();
     assert!(masked.road_stats.excluded > 10 && kept + masked.road_stats.excluded == primary.len());
     for r in masked.roads.iter() {
         let middle = (world(r.start) + world(r.end)) / 2.0;

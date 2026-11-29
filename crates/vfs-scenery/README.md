@@ -150,8 +150,7 @@ degrees. A lamp stands where its road crosses a global grid of its spacing, on t
 runs more along, so the tiles either side of a seam agree on it whatever pieces of the road they
 hold, and only the tile its place on the road lies in keeps it. The building count around a place
 scales up by how little of the 100 m disc the tile covers, as a tile holds only its own buildings.
-A bridge's lamps stand on the straight line between the ground at its ends, never under the ground
-below. Lamps wait, counted in `LampStats::missing_surface`, until the elevation under them has
+A bridge's lamps stand on its deck (below), never under the ground there. Lamps wait, counted in `LampStats::missing_surface`, until the elevation under them has
 loaded, and the tile's surface stamp covers their ground. A lamp is 36 bytes in the tile's GPU
 budget.
 
@@ -264,8 +263,24 @@ ground as decals by vfs-render's decal stage (`vs_road` and `fs_road` in scenery
   as the airport's pavement does, and the renderer's wet decal stage (`fs_road_wet`) makes them
   smooth (roughness 0.2) and mirroring, keeping the lower roughness and the higher mirror share
   of what is there, so water and glass stay as they are. A tramway's rails are the street's.
-- Bridges and tunnels are left to the photograph (`RoadStats::brunnels`); steps, platforms,
-  indoor corridors, ferries and piers aren't on the ground. Segments inside an airport kit's exclusion masks are left out
+- A bridge's road lies on its deck (`roads::bridges`; `RoadStats::bridges`), drawn after the
+  ground's roads of its class. The scenery's water lies on the photograph and hid its bridges, so
+  a bridge has a deck of its own: 8 m over the water it crosses (the tile's water polygons the
+  mesh draws; the elevation flattens a river to its surface and the sea to its floor or 0, taken
+  as 0) and 0.2 m over the ground elsewhere, rising and falling at 5 % at most, so it ramps up
+  from its banks. Each point's deck is the highest of its own and every same-class bridge sample's
+  within 160 m less 5 % of the way between them. A tile carries its lines only 64 of its 4 096
+  units past its edges, some 30 m, so the samples come from the tile's own bridges and its eight
+  neighbours' (`build_scenery`'s `neighbours`), each tile's cut and sampled inside itself with its
+  own water: two tiles find one height where a bridge crosses between them, and the worker builds
+  a tile again when a neighbour its bridges looked to (`BuildingMesh::neighbours`) arrives or
+  changes. Where the deck stands more than 0.3 m over the ground a slab 1.5 m deep lies under it,
+  a metre wider than the road each side, mitred at bends, with the buildings ahead of the water
+  (`MeshStats::decks`): concrete, with no windows' share, which the shader takes for no panes. A
+  bridge over a road or a railway stays on the ground, as the photograph shows it; all estimates.
+  At KBOS 1 498 bridge lines lie on decks and 2 629 deck pieces stand raised, at no measurable
+  cost to the tiles' builds. Tunnels are left to the photograph (`RoadStats::brunnels`); steps,
+  platforms, indoor corridors, ferries and piers aren't on the ground. Segments inside an airport kit's exclusion masks are left out
   (`RoadStats::excluded`).
 - Paths come first in the buffer, then roads from minor to motorway, so a main road's markings
   run on through a junction, then railways, so a level crossing's rails cross the asphalt, then

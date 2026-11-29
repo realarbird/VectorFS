@@ -370,8 +370,9 @@ fn surf(distance: f32, across: f32, plane: vec2f, wind: vec2f, dx: vec2f, dy: ve
             foam = max(foam, surf(in.windows, across, in.plane, wind, dx, dy));
         }
     }
-    // A building's walls, their window grid: glass by day, some panes lit at night.
-    let wall = 1.0 - in.water;
+    // A building's walls, their window grid: glass by day, some panes lit at night. A surface
+    // with no windows' share has none: a bridge's deck (mesh.rs's `decks`).
+    let wall = (1.0 - in.water) * step(0.5 / 63.0, in.windows);
     let grid = panes(in.plane, in.height, normal, in.facade, dx, dy, dhx, dhy);
     let glass = glazing(grid, wall);
     let framed = wall * select(0.0, 1.0, in.facade == 2u && abs(dot(normal, draw.up.xyz)) <= 0.3);

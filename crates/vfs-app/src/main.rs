@@ -232,7 +232,18 @@ fn main() -> Result<()> {
         return capture_terrain(std::path::Path::new(dir));
     }
     if let Some(dir) = args.iter().position(|arg| arg == "--capture-airport").and_then(|i| args.get(i + 1)) {
-        return capture_airport(std::path::Path::new(dir));
+        let airport = args
+            .iter()
+            .position(|arg| arg == "--airport")
+            .and_then(|i| args.get(i + 1))
+            .map_or(START_AIRPORT, |a| a);
+        let views = args
+            .iter()
+            .enumerate()
+            .filter(|(_, arg)| *arg == "--view")
+            .map(|(i, _)| View::parse(args.get(i + 1).map_or("", |v| v)))
+            .collect::<Result<Vec<_>>>()?;
+        return capture_airport(std::path::Path::new(dir), airport, views);
     }
     if let Some(dir) = args.iter().position(|arg| arg == "--capture-flight").and_then(|i| args.get(i + 1)) {
         let bench = args.iter().any(|arg| arg == "--bench");
@@ -786,18 +797,56 @@ fn bearing(lat: f64, lon: f64, to_lat: f64, to_lon: f64) -> f64 {
 /// along it, each 3 m over the ground, under an afternoon sun and after dark. Waits for the
 /// terrain and buildings around each view, then lets exposure settle. Needs the network;
 /// buildings need `VFS_CACHE`, and the building kit `VFS_ASSETS_OUT`.
-fn capture_airport(dir: &std::path::Path) -> Result<()> {
-    const SETTLE_LIMIT: Duration = Duration::from_secs(90);
-    const EYE_M: f64 = 3.0;
-    std::fs::create_dir_all(dir)?;
-    let mut world = world::World::new(world::airport(START_AIRPORT)?)?;
-    let airport = world.airport.clone();
+/// A `--capture-airport` view: its name, where (radians), the bearing looked along (radians), the
+/// eye's height over the ground, metres, and how far it looks down (radians).
+struct View {
+    name: String,
+    at: [f64; 2],
+    heading: f64,
+    eye_m: f64,
+    pitch: f32,
+}
+impl View {
+    /// `name:lat,lon,heading,agl,pitch`, degrees and metres.
+    fn parse(text: &str) -> Result<Self> {
+        let usage = "--view takes name:lat,lon,heading,agl,pitch (degrees, metres)";
+        let (name, numbers) = text.split_once(':').context(usage)?;
+        let numbers: Vec<f64> =
+            numbers.split(',').map(|n| n.trim().parse::<f64>()).collect::<Result<_, _>>().context(usage)?;
+        let [lat, lon, heading, eye_m, pitch] = numbers[..] else { anyhow::bail!(usage) };
+        ensure!(
+            !name.is_empty()
+                && name.len() <= 64
+                && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'),
+            "a view's name is up to 64 letters, digits, - and _: it names its files"
+        );
+        ensure!(
+            (-85.0..=85.0).contains(&lat)
+                && (-180.0..=180.0).contains(&lon)
+                && heading.is_finite()
+                && (0.5..=20_000.0).contains(&eye_m)
+                && (-89.0..=89.0).contains(&pitch),
+            "{usage}: a latitude within 85, a longitude within 180, 0.5 to 20 000 m and a pitch within 89"
+        );
+        Ok(Self {
+            name: name.to_owned(),
+            at: [lat.to_radians(), lon.to_radians()],
+            heading: heading.to_radians(),
+            eye_m,
+            pitch: (pitch as f32).to_radians(),
+        })
+    }
+}
+
+/// KJAC's three views for `--capture-airport` without `--view`: runway 19's threshold, the apron
+/// and taxiway A, from 3 m.
+fn kjac_views(airport: &vfs_world::airports::Airport) -> Result<Vec<View>> {
     let runway = airport.runways.iter().find(|r| r.id == "19").context("KJAC has no runway 19")?.clone();
-    let layout = vfs_world::pavement::PavementLayout::for_airport(&airport)?.context("no pavement layout")?;
+    let layout = vfs_world::pavement::PavementLayout::for_airport(airport)?.context("no pavement layout")?;
     // The terminal's middle, from the building kit's layout, and a point 80 m from it towards the
     // runway's middle, on the apron.
     let terminal = vfs_airport::Layout::kjac()?
-        .structure_footprints(&airport, 0.0)?
+        .structure_footprints(airport, 0.0)?
         .into_iter()
         .find(|f| f.id == "kjac_terminal")
         .context("the kit has no terminal")?;
@@ -817,12 +866,34 @@ fn capture_airport(dir: &std::path::Path) -> Result<()> {
     let middle = taxiway.points.len() / 2;
     let (a, b) =
         (taxiway.points[middle.saturating_sub(1)], taxiway.points[middle.min(taxiway.points.len() - 1)]);
-    // Name, where, and the bearing looked along, radians.
-    let views = [
-        ("01-threshold-19", [runway.lat, runway.lon], runway.heading),
-        ("02-apron", apron_at, bearing(apron_at[0], apron_at[1], terminal_at[0], terminal_at[1])),
-        ("03-taxiway-a", a, bearing(a[0], a[1], b[0], b[1])),
-    ];
+    let view = |name: &str, at: [f64; 2], heading: f64| View {
+        name: name.to_owned(),
+        at,
+        heading,
+        eye_m: 3.0,
+        pitch: (-2_f32).to_radians(),
+    };
+    Ok(vec![
+        view("01-threshold-19", [runway.lat, runway.lon], runway.heading),
+        view("02-apron", apron_at, bearing(apron_at[0], apron_at[1], terminal_at[0], terminal_at[1])),
+        view("03-taxiway-a", a, bearing(a[0], a[1], b[0], b[1])),
+    ])
+}
+
+/// Saves views of `icao` by day and night once the ground and scenery under each have settled:
+/// `views`, or KJAC's own without them. KJAC's building kit stands at KJAC alone.
+fn capture_airport(dir: &std::path::Path, icao: &str, views: Vec<View>) -> Result<()> {
+    const SETTLE_LIMIT: Duration = Duration::from_secs(90);
+    std::fs::create_dir_all(dir)?;
+    let mut world = world::World::new(world::airport(icao)?)?;
+    let airport = world.airport.clone();
+    let kjac = airport.icao == START_AIRPORT;
+    let views = match (views.is_empty(), kjac) {
+        (false, _) => views,
+        (true, true) => kjac_views(&airport)?,
+        (true, false) => anyhow::bail!("--capture-airport at {icao} takes one --view or more"),
+    };
+    let runway = airport.runways.iter().find(|r| r.id == "19" || !kjac).map(|r| r.id.clone());
     let mut capture = vfs_render::Capture::new(1600, 900)?;
     capture.renderer_mut().set_temporal(true);
     capture.renderer_mut().set_occlusion(true);
@@ -835,7 +906,7 @@ fn capture_airport(dir: &std::path::Path) -> Result<()> {
         Box::new(pass)
     });
     let runways = runways.context("the runway pass was not built")?;
-    runways.set_airport(Some(airport.clone()), Some(runway.id.clone()));
+    runways.set_airport(Some(airport.clone()), runway);
     let mut scenery = scenery::Scenery::new(world.terrain(), &airport)?;
     if let Some(scenery) = &scenery {
         let link = Arc::clone(&scenery.link);
@@ -843,7 +914,11 @@ fn capture_airport(dir: &std::path::Path) -> Result<()> {
     }
     let view_layout = capture.renderer_mut().view_layout().clone();
     let mut kit_passes = Vec::new();
-    let mut airport_kit = kit::AirportKit::new(capture.gpu(), &view_layout, |pass| kit_passes.push(pass))?;
+    let mut airport_kit = if kjac {
+        kit::AirportKit::new(capture.gpu(), &view_layout, |pass| kit_passes.push(pass))?
+    } else {
+        None
+    };
     for pass in kit_passes {
         capture.renderer_mut().add_pass(pass);
     }
@@ -854,18 +929,18 @@ fn capture_airport(dir: &std::path::Path) -> Result<()> {
     capture.renderer_mut().add_overlay(Box::new(credits));
     let kit_state = if airport_kit.is_some() { "loaded" } else { "not built" };
     println!("Capturing on {}; building kit {kit_state}", capture.adapter());
-    for (name, [lat, lon], heading) in views {
+    for View { name, at: [lat, lon], heading, eye_m, pitch } in views {
         let at = vfs_core::geodesy::Geodetic { lat, lon, altitude: airport.elevation };
         let started = Instant::now();
         let mut quiet = Quiet::default();
         // The last frame something was pending, and what, for the log if the view doesn't settle.
         let mut last_busy: Option<(f32, String)> = None;
-        let eye = |world: &world::World| world.terrain().snapshot().sample(lat, lon).height_ellipsoid + EYE_M;
+        let eye = |world: &world::World| world.terrain().snapshot().sample(lat, lon).height_ellipsoid + eye_m;
         let look = |altitude: f64, sun_elevation: f32| Look {
             lat,
             lon,
             yaw: heading as f32,
-            pitch: (-2_f32).to_radians(),
+            pitch,
             altitude_m: altitude as f32,
             sun_azimuth: 220_f32.to_radians(),
             sun_elevation: sun_elevation.to_radians(),
@@ -2125,6 +2200,33 @@ impl ApplicationHandler for Shell {
 
 #[cfg(test)]
 mod tests {
+
+    /// `--capture-airport`'s `--view` reads a name and five numbers in degrees and metres, and
+    /// refuses a name that couldn't name a file and numbers out of range.
+    #[test]
+    fn a_view_reads_its_name_place_and_look() {
+        let v = super::View::parse("longfellow:42.3595,-71.0760,15,25,-4").unwrap();
+        assert_eq!(v.name, "longfellow");
+        assert!(
+            (v.at[0] - 42.3595_f64.to_radians()).abs() < 1e-12
+                && (v.at[1] + 71.076_f64.to_radians()).abs() < 1e-12
+        );
+        assert!((v.heading - 15_f64.to_radians()).abs() < 1e-12 && v.eye_m == 25.0);
+        assert!((v.pitch + 4_f32.to_radians()).abs() < 1e-6);
+        for bad in [
+            "",
+            "no-numbers",
+            "x:1,2,3,4",
+            "x:1,2,3,4,5,6",
+            "../up:42,-71,0,25,0",
+            "x:91,-71,0,25,0",
+            "x:42,-71,0,0,0",
+            "x:42,-71,NaN,25,0",
+            "x:42,-71,0,25,-95",
+        ] {
+            assert!(super::View::parse(bad).is_err(), "{bad}");
+        }
+    }
 
     /// The credits name every data source drawn, WorldCover's land cover among them, its line in
     /// two as its terms word it.

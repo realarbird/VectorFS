@@ -244,6 +244,20 @@ impl Drop for SceneryLink {
 struct Built {
     tile: Arc<VectorTile>,
     stamp: Option<SurfaceStamp>,
+    /// The neighbours its bridges looked to, as they were when it was built.
+    neighbours: Vec<(TileKey, Option<Arc<VectorTile>>)>,
+}
+/// The eight tiles round `key` at its zoom, across the antimeridian, none past the poles.
+fn neighbour_keys(key: TileKey) -> impl Iterator<Item = TileKey> {
+    let n = 1_i64 << key.z;
+    (-1_i64..=1).flat_map(move |dy| (-1_i64..=1).map(move |dx| (dx, dy))).filter_map(move |(dx, dy)| {
+        let y = i64::from(key.y) + dy;
+        ((dx, dy) != (0, 0) && (0..n).contains(&y)).then(|| TileKey {
+            z: key.z,
+            x: (i64::from(key.x) + dx).rem_euclid(n) as u32,
+            y: y as u32,
+        })
+    })
 }
 fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>) {
     let mut built: BTreeMap<TileKey, Built> = BTreeMap::new();
@@ -277,6 +291,18 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>) {
             last_exclusion_serial = exclusion_serial;
         }
         built.retain(|k, b| inputs.get(k).is_some_and(|t| Arc::ptr_eq(t, &b.tile)));
+        // A tile whose bridges looked to a neighbour that has since arrived or changed is built
+        // again, as one whose ground changed is.
+        built.retain(|k, b| {
+            let current = b.neighbours.iter().all(|(n, seen)| match (inputs.get(n), seen) {
+                (Some(now), Some(then)) => Arc::ptr_eq(now, then),
+                (now, then) => now.is_none() && then.is_none(),
+            });
+            if !current {
+                stale.insert(*k);
+            }
+            current
+        });
         let surface = world.snapshot();
         if !Arc::ptr_eq(&surface, &last_surface) {
             built.retain(|k, b| {
@@ -329,9 +355,15 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>) {
         let result = if tile.key.z == FAR_SEA_ZOOM {
             build_far_sea(&tile, &surface, &near)
         } else {
-            build_buildings_with_exclusions(&tile, &surface, &exclusions)
+            let around: Vec<&VectorTile> =
+                neighbour_keys(tile.key).filter_map(|k| inputs.get(&k).map(|t| t.as_ref())).collect();
+            build_scenery(&tile, &around, &surface, &exclusions)
         };
         let stamp = result.as_ref().ok().map(|m| m.stamp.clone());
+        let neighbours: Vec<(TileKey, Option<Arc<VectorTile>>)> = result
+            .as_ref()
+            .map(|m| m.neighbours.iter().map(|&k| (k, inputs.get(&k).cloned())).collect())
+            .unwrap_or_default();
         if stamp.as_ref().is_some_and(|s| s.outdated(&world.snapshot())) {
             let mut s = shared.state.lock().unwrap();
             s.status.builds += 1;
@@ -370,7 +402,7 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>) {
             }
             match send.try_send(ready) {
                 Ok(()) => {
-                    built.insert(tile.key, Built { tile, stamp });
+                    built.insert(tile.key, Built { tile, stamp, neighbours });
                     break;
                 }
                 Err(TrySendError::Disconnected(_)) => return,

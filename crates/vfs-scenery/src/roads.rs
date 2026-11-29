@@ -7,8 +7,9 @@
 //! Each road is cut into segments at most `ROAD_STEP_M` long, each a capsule of its paved half
 //! width about the line between its ends on the ground. A segment draws as a box `ROAD_BOX_M`
 //! above and below that line, which the fragment narrows to the capsule on the surface it finds
-//! at each pixel, keeping only ground that faces up and isn't water or glass. Bridges and tunnels
-//! keep the photograph's deck or the ground over them; ferries and piers aren't on the ground.
+//! at each pixel, keeping only ground that faces up and isn't water or glass. A bridge's road lies
+//! on its deck (`bridges`), which over water stands clear of it; tunnels keep the ground over them;
+//! ferries and piers aren't on the ground.
 //! Footways, cycleways and trails lie too, and railways, their ballast, sleepers and rails.
 //! Widths, colours and markings by class follow US practice (the MUTCD's yellow centre lines
 //! between opposing traffic and white edge and lane lines); all estimates.
@@ -17,9 +18,11 @@ use crate::exclusion::ExclusionPolygon;
 use crate::mesh::{Dependencies, dependency_keys, ecef, geo};
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec2, DVec3};
+use std::collections::BTreeMap;
 use vfs_core::{geodesy::WGS84_A, types::TerrainQuality};
 use vfs_world::{
     SurfaceSnapshot,
+    tiles::TileKey,
     vector::{Geometry, Point, VectorTile},
 };
 
@@ -154,7 +157,8 @@ pub struct RoadSegment {
     /// How far along its road's line it starts, metres, for the dashes.
     pub along: f32,
     /// Its look: bits 0 to 3 its class's rank, 4 to 7 its markings, bit 8 unpaved, bit 9 one
-    /// way against its line's direction, bits 10 and 11 its material, bit 12 one way at all.
+    /// way against its line's direction, bits 10 and 11 its material, bit 12 one way at all, bit
+    /// 13 on a bridge's deck.
     pub kind: u32,
     pub _pad: [u32; 3],
 }
@@ -177,13 +181,18 @@ impl RoadSegment {
     pub fn oneway(&self) -> bool {
         self.kind & (1 << 12) != 0
     }
+    pub fn bridge(&self) -> bool {
+        self.kind & (1 << 13) != 0
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct RoadStats {
     pub segments: usize,
-    /// Roads left to the photograph: bridges and tunnels.
+    /// Roads left to the photograph: tunnels.
     pub brunnels: usize,
+    /// Bridges laid on decks (`bridges`).
+    pub bridges: usize,
     /// Segments inside an airport kit's exclusion masks.
     pub excluded: usize,
     /// Segments with ground not yet loaded under an end.
@@ -195,6 +204,310 @@ pub struct RoadStats {
     pub rural_junctions: usize,
     /// Stop lines laid before the crosswalks.
     pub stop_lines: usize,
+}
+
+/// Bridges. The photograph shows a bridge's deck, but over water the scenery's water lies on the
+/// photograph and hides it, so a bridge has a deck of its own. It stands `BRIDGE_CLEARANCE_M` over
+/// the water it crosses (the tile's water polygons; the elevation models flatten water to its
+/// surface, and the sea to its floor or 0) and `DECK_LIFT_M` over the ground elsewhere, and rises
+/// and falls at `BRIDGE_GRADE` at most, so it ramps up from the bank to its span. The mesh lays a
+/// slab `DECK_DEPTH_M` deep under it where it stands over the ground by more than
+/// `DECK_RAISED_M`, `DECK_MARGIN_M` wider than the road on each side (its parapets and walks), and
+/// the road's decal and lamps lie on its top. A bridge over a road or a railway stays on the
+/// ground: the photograph shows it there. Estimates.
+pub(crate) const BRIDGE_CLEARANCE_M: f64 = 8.0;
+pub(crate) const BRIDGE_GRADE: f64 = 0.05;
+pub(crate) const DECK_LIFT_M: f64 = 0.2;
+pub(crate) const DECK_RAISED_M: f64 = 0.3;
+pub(crate) const DECK_DEPTH_M: f64 = 1.5;
+pub(crate) const DECK_MARGIN_M: f64 = 1.0;
+/// How far a deck's height reaches: its clearance's ramp at its grade. A tile carries its lines
+/// only 64 of its 4 096 units past its edges, some 30 m, so a ramp that starts in one tile and
+/// rises in the next is worked out from both tiles' lines: each tile's samples are its own lines'
+/// inside it, so two tiles find one height where a bridge crosses between them.
+pub(crate) const DECK_REACH_M: f64 = BRIDGE_CLEARANCE_M / BRIDGE_GRADE;
+
+/// A point of a bridge's deck: where, in its tile's 4 096 units; how far along its line, metres;
+/// the deck's top and the ground under it over mean sea level, and the geoid's height there over
+/// the ellipsoid.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct DeckPoint {
+    pub at: DVec2,
+    pub along_m: f64,
+    pub msl: f64,
+    pub ground: f64,
+    pub geoid: f64,
+}
+/// A run of one of a tile's bridge lines inside it (`tile.transportation[feature]`'s `line`th):
+/// its deck's points, at every bend and at most a road step apart, as its road's segments are,
+/// and the deck's half width, tile units.
+#[derive(Clone, Debug)]
+pub(crate) struct Bridge {
+    pub feature: usize,
+    pub line: usize,
+    pub half: f64,
+    pub points: Vec<DeckPoint>,
+}
+impl Bridge {
+    /// The deck's top and the geoid at `along_m` along its line, if this run reaches there.
+    pub(crate) fn at(&self, along_m: f64) -> Option<(f64, f64)> {
+        let (first, last) = (self.points.first()?, self.points.last()?);
+        if along_m < first.along_m - 1e-6 || along_m > last.along_m + 1e-6 || self.points.len() < 2 {
+            return None;
+        }
+        let i = self.points.partition_point(|p| p.along_m < along_m).clamp(1, self.points.len() - 1);
+        let (a, b) = (self.points[i - 1], self.points[i]);
+        let t = ((along_m - a.along_m) / (b.along_m - a.along_m).max(1e-9)).clamp(0.0, 1.0);
+        Some((a.msl + (b.msl - a.msl) * t, a.geoid + (b.geoid - a.geoid) * t))
+    }
+}
+/// A tile's bridges: their decks, how many runs wait for ground not yet loaded, and the
+/// neighbouring tiles whose bridges they looked to, there or not.
+#[derive(Debug, Default)]
+pub(crate) struct Bridges {
+    pub runs: Vec<Bridge>,
+    pub missing: usize,
+    pub neighbours: Vec<TileKey>,
+}
+
+/// A bridge line's run inside its tile: its feature, line, class rank and deck half width,
+/// metres, and its points, each with how far along the line it lies, metres.
+struct BridgeRun {
+    feature: usize,
+    line: usize,
+    rank: u32,
+    half_m: f64,
+    points: Vec<(DVec2, f64)>,
+}
+/// `tile`'s bridge lines that roads draw, cut into runs inside it, points as `place_roads` cuts
+/// its segments: at every bend and the tile's edges, and at most `step` units apart.
+fn bridge_runs(tile: &VectorTile, unit_m: f64) -> Vec<BridgeRun> {
+    const EXTENT: f64 = 4096.0;
+    let step = ROAD_STEP_M / unit_m;
+    let mut runs = Vec::new();
+    for (index, feature) in tile.transportation.iter().enumerate() {
+        let a = &feature.attributes;
+        if a.brunnel.as_deref() != Some("bridge") || feature.extent == 0 || feature.extent > 1 << 20 {
+            continue;
+        }
+        let Some(name) = a.class.as_deref() else { continue };
+        let Some(class) = class(name, a.subclass.as_deref(), a.service.as_deref()) else { continue };
+        let Geometry::Lines(lines) = &feature.geometry else { continue };
+        let width = if a.oneway != 0 { class.oneway_width_m } else { class.width_m };
+        let scale = EXTENT / f64::from(feature.extent);
+        for (line_index, line) in lines.iter().enumerate() {
+            let points: Vec<DVec2> =
+                line.iter().map(|p| DVec2::new(p.x.into(), p.y.into()) * scale).collect();
+            let mut along = 0.0;
+            let mut run: Vec<(DVec2, f64)> = Vec::new();
+            let mut finish = |run: &mut Vec<(DVec2, f64)>| {
+                if run.len() > 1 {
+                    runs.push(BridgeRun {
+                        feature: index,
+                        line: line_index,
+                        rank: class.rank,
+                        half_m: width / 2.0 + DECK_MARGIN_M,
+                        points: std::mem::take(run),
+                    });
+                }
+                run.clear();
+            };
+            for w in points.windows(2) {
+                let (p, q) = (w[0], w[1]);
+                let length = p.distance(q);
+                if length <= 0.0 {
+                    continue;
+                }
+                match clip(p, q, EXTENT) {
+                    Some((t0, t1)) => {
+                        let (first, last) = (p.lerp(q, t0), p.lerp(q, t1));
+                        if run.last().is_some_and(|&(end, _)| end.distance(first) > 1e-6) {
+                            finish(&mut run);
+                        }
+                        let pieces = ((first.distance(last) / step).ceil() as usize).max(1);
+                        for i in usize::from(!run.is_empty())..=pieces {
+                            let t = i as f64 / pieces as f64;
+                            let at = (along + length * (t0 + (t1 - t0) * t)) * unit_m;
+                            run.push((first.lerp(last, t), at));
+                        }
+                    }
+                    None => finish(&mut run),
+                }
+                along += length;
+            }
+            finish(&mut run);
+        }
+    }
+    runs
+}
+
+/// Metres to one of a tile's 4 096 units, east and west at its middle.
+fn unit_m(key: TileKey) -> f64 {
+    let (lat, _) = geo(key, DVec2::splat(0.5), 1);
+    std::f64::consts::TAU * WGS84_A * lat.cos() / f64::from(1_u32 << key.z) / 4096.0
+}
+
+/// A sample of the bridges near a tile: its class rank, place in the tile's units and own deck
+/// height; and water's polygons, exterior and holes, in 4 096 units.
+type DeckSample = (u32, DVec2, f64);
+type WaterRings = Vec<(Vec<DVec2>, Vec<Vec<DVec2>>)>;
+
+/// Whether `p` lies in water: in one of `water`'s exteriors and none of its holes.
+fn in_water(water: &WaterRings, p: DVec2) -> bool {
+    let inside = |ring: &[DVec2]| {
+        let mut inside = false;
+        for (a, b) in ring.iter().zip(ring.iter().cycle().skip(1)).take(ring.len()) {
+            if (a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x {
+                inside = !inside;
+            }
+        }
+        inside
+    };
+    water.iter().any(|(exterior, holes)| inside(exterior) && !holes.iter().any(|h| inside(h)))
+}
+/// `tile`'s water the mesh draws, rings in 4 096 units.
+fn water_rings(tile: &VectorTile) -> WaterRings {
+    tile.water
+        .iter()
+        .filter(|f| {
+            f.extent > 0
+                && f.extent <= 1 << 20
+                && f.attributes.intermittent != Some(true)
+                && f.attributes.brunnel.as_deref() != Some("tunnel")
+        })
+        .flat_map(|f| {
+            let scale = 4096.0 / f64::from(f.extent);
+            let ring = move |r: &Vec<Point>| -> Vec<DVec2> {
+                r.iter().map(|p| DVec2::new(p.x.into(), p.y.into()) * scale).collect()
+            };
+            match &f.geometry {
+                Geometry::Polygons(polygons) => {
+                    polygons.iter().map(|p| (ring(&p.exterior), p.holes.iter().map(ring).collect())).collect()
+                }
+                _ => Vec::new(),
+            }
+        })
+        .collect()
+}
+
+/// The decks of `tile`'s bridges on `surface`, their ramps worked out with the bridges of any of
+/// its eight `neighbours` within `DECK_REACH_M` (each sampled inside itself, with its own water).
+/// The ground under every sample goes into `targets`.
+pub(crate) fn bridges(
+    tile: &VectorTile,
+    neighbours: &[&VectorTile],
+    surface: &SurfaceSnapshot,
+    targets: &mut Dependencies,
+) -> Bridges {
+    const EXTENT: f64 = 4096.0;
+    let key = tile.key;
+    let n = 1_i64 << key.z;
+    let unit_m = unit_m(key);
+    let reach = DECK_REACH_M / unit_m;
+    let own = bridge_runs(tile, unit_m);
+    let mut out = Bridges::default();
+    if own.is_empty() {
+        return out;
+    }
+    let last = EXTENT as i32 - 1;
+    // What a point's deck would stand at on its own, over the ground or water there: `at` in
+    // `from`'s units, the tile it lies in.
+    let mut sample = |from: &VectorTile, water: &WaterRings, at: DVec2| {
+        let rounded =
+            Point { x: (at.x.round() as i32).clamp(0, last), y: (at.y.round() as i32).clamp(0, last) };
+        dependency_keys(from.key, rounded, EXTENT as u32, targets);
+        let (lat, lon) = geo(from.key, at, EXTENT as u32);
+        let s = surface.sample_height(lat, lon);
+        let target = if in_water(water, at) {
+            s.height_msl.max(0.0) + BRIDGE_CLEARANCE_M
+        } else {
+            s.height_msl + DECK_LIFT_M
+        };
+        (s.quality != TerrainQuality::Stale).then_some((
+            target,
+            s.height_msl,
+            s.height_ellipsoid - s.height_msl,
+        ))
+    };
+    // Every sample near the tile.
+    let mut samples: Vec<DeckSample> = Vec::new();
+    let water = water_rings(tile);
+    let mut decks: Vec<Option<Vec<DeckPoint>>> = Vec::with_capacity(own.len());
+    for run in &own {
+        let mut points = Some(Vec::with_capacity(run.points.len()));
+        for &(at, along_m) in &run.points {
+            match sample(tile, &water, at) {
+                Some((target, ground, geoid)) => {
+                    samples.push((run.rank, at, target));
+                    if let Some(points) = &mut points {
+                        points.push(DeckPoint { at, along_m, msl: target, ground, geoid });
+                    }
+                }
+                None => points = None,
+            }
+        }
+        out.missing += usize::from(points.is_none());
+        decks.push(points);
+    }
+    // The neighbours its samples come within reach of, and their samples within reach of it.
+    for dy in -1_i64..=1 {
+        for dx in -1_i64..=1 {
+            let y = i64::from(key.y) + dy;
+            if (dx, dy) == (0, 0) || !(0..n).contains(&y) {
+                continue;
+            }
+            let (low, high) = (
+                DVec2::new(dx as f64, dy as f64) * EXTENT,
+                DVec2::new(dx as f64 + 1.0, dy as f64 + 1.0) * EXTENT,
+            );
+            let near = |p: DVec2, low: DVec2, high: DVec2| p.clamp(low, high).distance(p) <= reach;
+            if !own.iter().flat_map(|r| &r.points).any(|&(p, _)| near(p, low, high)) {
+                continue;
+            }
+            let neighbour =
+                TileKey { z: key.z, x: (i64::from(key.x) + dx).rem_euclid(n) as u32, y: y as u32 };
+            out.neighbours.push(neighbour);
+            let Some(other) = neighbours.iter().find(|t| t.key == neighbour) else { continue };
+            let offset = low;
+            let water = water_rings(other);
+            // Cut as the neighbour cuts them for itself, so the two find the same samples.
+            for run in bridge_runs(other, self::unit_m(other.key)) {
+                for (at, _) in run.points {
+                    if !near(at + offset, DVec2::ZERO, DVec2::splat(EXTENT)) {
+                        continue;
+                    }
+                    if let Some((target, _, _)) = sample(other, &water, at) {
+                        samples.push((run.rank, at + offset, target));
+                    }
+                }
+            }
+        }
+    }
+    // Each point's deck: no lower than its own, nor than any sample's of its class less the grade
+    // over the way between them.
+    let cell = |p: DVec2| ((p.x / reach).floor() as i64, (p.y / reach).floor() as i64);
+    let mut grid: BTreeMap<(i64, i64), Vec<DeckSample>> = BTreeMap::new();
+    for &s in &samples {
+        grid.entry(cell(s.1)).or_default().push(s);
+    }
+    for (run, points) in own.iter().zip(decks) {
+        let Some(mut points) = points else { continue };
+        for point in &mut points {
+            let (cx, cy) = cell(point.at);
+            for gy in cy - 1..=cy + 1 {
+                for gx in cx - 1..=cx + 1 {
+                    for &(rank, at, target) in grid.get(&(gx, gy)).into_iter().flatten() {
+                        let way = at.distance(point.at) * unit_m;
+                        if rank == run.rank && way < DECK_REACH_M {
+                            point.msl = point.msl.max(target - BRIDGE_GRADE * way);
+                        }
+                    }
+                }
+            }
+        }
+        out.runs.push(Bridge { feature: run.feature, line: run.line, half: run.half_m / unit_m, points });
+    }
+    out
 }
 
 /// The part of `p`-`q` inside the tile, `[0, extent]` on both axes, as the share of the way along
@@ -230,6 +543,7 @@ pub(crate) fn place_roads(
     surface: &SurfaceSnapshot,
     centre: DVec3,
     exclusions: &[ExclusionPolygon],
+    bridges: &[Bridge],
     targets: &mut Dependencies,
 ) -> (Vec<RoadSegment>, RoadStats) {
     const EXTENT: f64 = 4096.0;
@@ -258,10 +572,11 @@ pub(crate) fn place_roads(
             continue;
         }
         let Geometry::Lines(lines) = &feature.geometry else { continue };
-        if matches!(a.brunnel.as_deref(), Some("bridge" | "tunnel")) {
+        if a.brunnel.as_deref() == Some("tunnel") {
             stats.brunnels += 1;
             continue;
         }
+        let bridge = a.brunnel.as_deref() == Some("bridge");
         let oneway = a.oneway;
         let unpaved = class.material != MATERIAL_BALLAST
             && match a.surface.as_deref() {
@@ -280,10 +595,44 @@ pub(crate) fn place_roads(
             | u32::from(unpaved) << 8
             | u32::from(oneway < 0) << 9
             | class.material << 10
-            | u32::from(oneway != 0) << 12;
+            | u32::from(oneway != 0) << 12
+            | u32::from(bridge) << 13;
         let scale = EXTENT / f64::from(feature.extent);
         let half_units = width / 2.0 / unit_m;
-        for line in lines {
+        for (line_index, line) in lines.iter().enumerate() {
+            // A bridge's road lies on its deck, between the deck's points; it ends no street's
+            // mouth and takes no crosswalk.
+            if bridge {
+                let mut laid = false;
+                for run in bridges.iter().filter(|b| (b.feature, b.line) == (index, line_index)) {
+                    for w in run.points.windows(2) {
+                        let [(s, sll), (e, ell)] = [w[0], w[1]].map(|p| {
+                            let (lat, lon) = geo(key, p.at, EXTENT as u32);
+                            (ecef(lat, lon, p.msl + p.geoid) - centre, (lat, lon))
+                        });
+                        let middle = ((sll.0 + ell.0) / 2.0, (sll.1 + ell.1) / 2.0);
+                        if exclusions.iter().any(|mask| mask.contains(middle.0, middle.1)) {
+                            stats.excluded += 1;
+                            continue;
+                        }
+                        if segments.len() >= MAX_TILE_ROAD_SEGMENTS {
+                            stats.limited = true;
+                            break 'roads;
+                        }
+                        segments.push(RoadSegment {
+                            start: s.as_vec3().to_array(),
+                            half: (width / 2.0) as f32,
+                            end: e.as_vec3().to_array(),
+                            along: w[0].along_m as f32,
+                            kind,
+                            _pad: [0; 3],
+                        });
+                        laid = true;
+                    }
+                }
+                stats.bridges += usize::from(laid);
+                continue;
+            }
             let points: Vec<DVec2> =
                 line.iter().map(|p| DVec2::new(p.x.into(), p.y.into()) * scale).collect();
             if !unpaved
@@ -465,7 +814,8 @@ pub(crate) fn place_roads(
         });
         stats.stop_lines += 1;
     }
-    segments.sort_by_key(RoadSegment::rank);
+    // By rank (the pass finds each tile's traffic by it), a bridge's after the ground's.
+    segments.sort_by_key(|r| (r.rank(), r.bridge()));
     stats.segments = segments.len();
     (segments, stats)
 }

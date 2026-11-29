@@ -165,13 +165,14 @@ pub struct LampStats {
     pub limited: bool,
 }
 
-/// The streetlamps of `tile`, their feet relative to `centre`, standing on `surface`. Every
-/// elevation tile they stand on goes into `targets`, so the tile is placed again when the ground
-/// under it changes.
+/// The streetlamps of `tile`, their feet relative to `centre`, standing on `surface`, or on its
+/// `bridges`' decks. Every elevation tile they stand on goes into `targets`, so the tile is placed
+/// again when the ground under it changes.
 pub(crate) fn place_lamps(
     tile: &VectorTile,
     surface: &SurfaceSnapshot,
     centre: DVec3,
+    bridges: &[crate::roads::Bridge],
     targets: &mut Dependencies,
 ) -> (Vec<StreetLamp>, LampStats) {
     let key = tile.key;
@@ -195,7 +196,7 @@ pub(crate) fn place_lamps(
     let buildings = Buildings::new(tile, EXTENT, 64.0);
     let reach = BUILT_UP_REACH_M / tile_m * EXTENT;
     let switch = |h: f64| SWITCH_DEG.0 + (SWITCH_DEG.1 - SWITCH_DEG.0) * h;
-    for feature in &tile.transportation {
+    for (feature_index, feature) in tile.transportation.iter().enumerate() {
         let a = &feature.attributes;
         let Some(class) = a.class.as_deref() else { continue };
         let Some(fixture) = fixture(class, a.service.as_deref()) else { continue };
@@ -215,16 +216,9 @@ pub(crate) fn place_lamps(
         for (part, line) in lines.iter().enumerate() {
             let points: Vec<DVec2> =
                 line.iter().map(|p| DVec2::new(p.x.into(), p.y.into()) * scale).collect();
-            // A bridge's deck runs between the ground at its ends, never under the ground below.
-            let ends = bridge.then(|| {
-                let at = |p: DVec2| {
-                    let ll = geo(key, p, EXTENT as u32);
-                    surface.sample_height(ll.0, ll.1)
-                };
-                let (first, last) = (at(points[0]), at(*points.last().unwrap()));
-                let length: f64 = points.windows(2).map(|w| w[0].distance(w[1])).sum();
-                (first, last, length)
-            });
+            // A bridge's lamps stand on its deck (roads.rs's `bridges`), its runs inside the tile.
+            let runs: Vec<&crate::roads::Bridge> =
+                bridges.iter().filter(|b| bridge && (b.feature, b.line) == (feature_index, part)).collect();
             let mut along = 0.0;
             for (index, w) in points.windows(2).enumerate() {
                 let (p, q) = (w[0], w[1]);
@@ -263,24 +257,18 @@ pub(crate) fn place_lamps(
                     let at = on_road + normal * setback * sided;
                     let rounded = |p: DVec2| Point { x: p.x.round() as i32, y: p.y.round() as i32 };
                     dependency_keys(key, rounded(at), EXTENT as u32, targets);
-                    // A bridge lamp stands on the deck between the ground at its ends, so the
-                    // ground there is a dependency too, however far off the tile.
-                    if ends.is_some() {
-                        for end in [points[0], *points.last().unwrap()] {
-                            dependency_keys(key, rounded(end), EXTENT as u32, targets);
-                        }
-                    }
                     let (lat, lon) = geo(key, at, EXTENT as u32);
                     let sample = surface.sample_height(lat, lon);
                     let mut ground = sample.height_ellipsoid;
                     let mut missing = sample.quality == TerrainQuality::Stale;
-                    if let Some((start, end, total)) = &ends {
-                        missing |=
-                            start.quality == TerrainQuality::Stale || end.quality == TerrainQuality::Stale;
-                        let share = ((along + length * t) / total.max(1e-9)).clamp(0.0, 1.0);
-                        let deck =
-                            start.height_ellipsoid + (end.height_ellipsoid - start.height_ellipsoid) * share;
-                        ground = ground.max(deck);
+                    if bridge {
+                        // The bridge's deck where the lamp stands along it; none where its ground
+                        // isn't loaded yet.
+                        let along_m = (along + length * t) * tile_m / EXTENT;
+                        match runs.iter().find_map(|b| b.at(along_m)) {
+                            Some((deck, geoid)) => ground = ground.max(deck + geoid),
+                            None => missing = true,
+                        }
                     }
                     if missing {
                         stats.missing_surface += 1;

@@ -1,5 +1,9 @@
 use crate::*;
-use crate::{lamps::place_lamps, roads::place_roads, trees::place_trees};
+use crate::{
+    lamps::place_lamps,
+    roads::{Bridge, DECK_DEPTH_M, DECK_LIFT_M, DECK_RAISED_M, place_roads},
+    trees::place_trees,
+};
 use bytemuck::{Pod, Zeroable};
 use foldhash::fast::RandomState;
 use glam::{DVec2, DVec3};
@@ -433,6 +437,8 @@ pub struct MeshStats {
     pub surf: usize,
     /// Building polygons given a pitched roof.
     pub pitched: usize,
+    /// Pieces of bridges' decks laid (roads.rs's `bridges`).
+    pub decks: usize,
 }
 #[derive(Debug)]
 pub struct BuildingMesh {
@@ -458,6 +464,9 @@ pub struct BuildingMesh {
     pub roads: Vec<RoadSegment>,
     pub road_stats: RoadStats,
     pub stamp: SurfaceStamp,
+    /// The neighbouring tiles its bridges' decks looked to, there or not: the tile is to be built
+    /// again when one of them arrives or changes.
+    pub neighbours: Vec<TileKey>,
     pub build_micros: u64,
 }
 impl BuildingMesh {
@@ -1044,6 +1053,72 @@ fn surf(
     }
     Ok(())
 }
+/// A bridge deck's concrete, linear, and its window share: none, so no panes (scenery.wgsl).
+const DECK_ALBEDO: [f32; 3] = [0.30, 0.29, 0.27];
+/// Bridges' decks (roads.rs's `bridges`): along each run, a slab under its top, its half width
+/// each side of the line, mitred at bends, `DECK_DEPTH_M` deep, where it stands over the ground by
+/// more than `DECK_RAISED_M` at either end of a piece. Pieces inside an exclusion mask are left out.
+fn decks(mesh: &mut BuildingMesh, bridges: &[Bridge], exclusions: &[ExclusionPolygon]) -> Result<()> {
+    const EXTENT: u32 = 4096;
+    let key = mesh.key;
+    let colour = [DECK_ALBEDO[0], DECK_ALBEDO[1], DECK_ALBEDO[2], facade_and_share(0, 0.0)];
+    for bridge in bridges {
+        let p = &bridge.points;
+        // Each point's way across the deck, its half width, mitred where the line bends.
+        let across: Vec<DVec2> = (0..p.len())
+            .map(|i| {
+                let way = |a: usize, b: usize| (p[b].at - p[a].at).normalize_or_zero();
+                let (before, after) =
+                    ((i > 0).then(|| way(i - 1, i)), (i + 1 < p.len()).then(|| way(i, i + 1)));
+                let along = match (before, after) {
+                    (Some(a), Some(b)) => (a + b).try_normalize().unwrap_or(b),
+                    (Some(d), None) | (None, Some(d)) => d,
+                    (None, None) => DVec2::X,
+                };
+                let mitre = after.or(before).map_or(1.0, |d| 1.0 / along.dot(d).max(0.5));
+                along.perp() * bridge.half * mitre
+            })
+            .collect();
+        for i in 1..p.len() {
+            let (a, b) = (p[i - 1], p[i]);
+            if (a.msl - a.ground).max(b.msl - b.ground) <= DECK_LIFT_M + DECK_RAISED_M {
+                continue;
+            }
+            let middle = geo(key, (a.at + b.at) / 2.0, EXTENT);
+            if exclusions.iter().any(|mask| mask.contains(middle.0, middle.1)) {
+                continue;
+            }
+            let corner = |point: &crate::roads::DeckPoint, side: DVec2, depth: f64| {
+                let xy = point.at + side;
+                let (lat, lon) = geo(key, xy, EXTENT);
+                ClipVertex { xy, world: ecef(lat, lon, point.msl + point.geoid - depth), shade: None }
+            };
+            // Its corners, one side then the other, on top and underneath.
+            let (wa, wb) = (across[i - 1], across[i]);
+            let ring = |depth: f64| {
+                [corner(&a, wa, depth), corner(&b, wb, depth), corner(&b, -wb, depth), corner(&a, -wa, depth)]
+            };
+            let (top, bottom) = (ring(0.0), ring(DECK_DEPTH_M));
+            let upward = up(middle.0, middle.1);
+            let side = ((top[0].world + top[1].world) - (top[2].world + top[3].world)).normalize_or_zero();
+            let side = (side - upward * side.dot(upward)).normalize_or_zero();
+            let faces = [
+                ([top[0], top[1], top[2], top[3]], upward),
+                ([bottom[0], bottom[1], bottom[2], bottom[3]], -upward),
+                ([top[0], top[1], bottom[1], bottom[0]], side),
+                ([top[3], top[2], bottom[2], bottom[3]], -side),
+            ];
+            let mut drawn = 0;
+            for (q, normal) in faces {
+                drawn += emit(mesh, [q[0], q[1], q[2]], normal, colour, EXTENT, BUILDING)?
+                    + emit(mesh, [q[0], q[2], q[3]], normal, colour, EXTENT, BUILDING)?;
+            }
+            mesh.stats.decks += usize::from(drawn > 0);
+        }
+    }
+    Ok(())
+}
+
 /// Synchronous CPU routine for the dedicated scenery worker (or deterministic offline tests).
 /// No GPU work, network, or terrain publication occurs here. Invalid polygons are counted/skipped.
 pub fn build_buildings(tile: &VectorTile, surface: &SurfaceSnapshot) -> Result<BuildingMesh> {
@@ -1111,6 +1186,18 @@ pub fn build_buildings_with_exclusions(
     surface: &SurfaceSnapshot,
     exclusions: &[ExclusionPolygon],
 ) -> Result<BuildingMesh> {
+    build_scenery(tile, &[], surface, exclusions)
+}
+
+/// Like [`build_buildings_with_exclusions`], with any of the eight tiles round `tile` at its zoom,
+/// whose bridges' ramps may reach into it (roads.rs's `bridges`); the others are ignored. The
+/// mesh's `neighbours` are those its bridges looked to.
+pub fn build_scenery(
+    tile: &VectorTile,
+    neighbours: &[&VectorTile],
+    surface: &SurfaceSnapshot,
+    exclusions: &[ExclusionPolygon],
+) -> Result<BuildingMesh> {
     if tile.key.z != 14 || TileKey::new(tile.key.z, tile.key.x, tile.key.y).is_err() {
         return Err(SceneryError::Invalid("vector tile key"));
     }
@@ -1136,6 +1223,7 @@ pub fn build_buildings_with_exclusions(
         roads: Vec::new(),
         road_stats: RoadStats::default(),
         stamp: SurfaceStamp::new(surface, Dependencies::default()),
+        neighbours: Vec::new(),
         build_micros: 0,
     };
     let active_exclusions: Vec<&ExclusionPolygon> = if exclusions.is_empty() {
@@ -1382,6 +1470,10 @@ pub fn build_buildings_with_exclusions(
             mesh.stats.buildings += 1;
         }
     }
+    // Bridges' decks with the buildings, before the water they stand over.
+    let bridges = crate::roads::bridges(tile, neighbours, surface, &mut targets);
+    decks(&mut mesh, &bridges.runs, exclusions)?;
+    mesh.neighbours = bridges.neighbours;
     // Water after every building, so its triangles are one run at the end of the tile's mesh;
     // compacting keeps their order.
     mesh.water_first = mesh.vertices.len();
@@ -1493,9 +1585,11 @@ pub fn build_buildings_with_exclusions(
         }
     }
     mesh.indices = crate::indices::compact(&mut mesh.vertices);
-    (mesh.lamps, mesh.lamp_stats) = place_lamps(tile, surface, centre, &mut targets);
+    (mesh.lamps, mesh.lamp_stats) = place_lamps(tile, surface, centre, &bridges.runs, &mut targets);
     (mesh.trees, mesh.tree_stats) = place_trees(tile, surface, centre, exclusions, &mut targets);
-    (mesh.roads, mesh.road_stats) = place_roads(tile, surface, centre, exclusions, &mut targets);
+    (mesh.roads, mesh.road_stats) =
+        place_roads(tile, surface, centre, exclusions, &bridges.runs, &mut targets);
+    mesh.road_stats.missing_surface += bridges.missing;
     if !mesh.vertices.is_empty() || !mesh.lamps.is_empty() || !mesh.trees.is_empty() || !mesh.roads.is_empty()
     {
         let mut low = DVec3::splat(f64::INFINITY);
@@ -1575,6 +1669,7 @@ pub fn build_far_sea(
         road_stats: RoadStats::default(),
         // The sea's level needs the geoid alone, no elevation.
         stamp: SurfaceStamp::new(surface, Dependencies::default()),
+        neighbours: Vec::new(),
         build_micros: 0,
     };
     let cells = 1_u32 << (VECTOR_ZOOM - FAR_SEA_ZOOM);
