@@ -1544,6 +1544,71 @@ fn wind_ripples_water_and_calm_leaves_it_a_mirror() {
     assert!(rippled > 4.0 * still + 0.5, "{rippled:.2} a pixel under wind against {still:.2} calm");
 }
 
+/// Gusts' rougher and calmer patches drift downwind. Four by four sea tiles seen from 2 km up,
+/// looking north 55 degrees down with the sun ahead 55 degrees up, so its glint lies at the
+/// view's middle, under a 2.5 m/s south wind: every ripple there is under a pixel, so it only roughens
+/// the water, and there are no whitecaps at that wind. So the frame changes over time only as the
+/// gusts' patches move, which they didn't: 20 s on, the glint's patches have moved.
+#[test]
+fn gust_patches_drift_downwind() {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (128, 96);
+    let Some(mut capture) = Capture::for_test(SIZE.0, SIZE.1) else {
+        return;
+    };
+    let sea = |key: TileKey| {
+        let mut tile = decode_tile(key, "test", &[]).unwrap();
+        tile.water.push(VectorFeature {
+            id: None,
+            ordinal: 1,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon {
+                exterior: ring(&[(0, 0), (4096, 0), (4096, 4096), (0, 4096)]),
+                holes: Vec::new(),
+            }]),
+            attributes: Water { class: Some("ocean".into()), intermittent: None, brunnel: None },
+        });
+        Arc::new(tile)
+    };
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(surface(-20.0)))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    // The eye over the block's south-west quarter, so the view north stays on it.
+    let tiles: Vec<_> = (0..4)
+        .flat_map(|dx| (0..4).map(move |dy| TileKey { x: key().x - 1 + dx, y: key().y - 2 + dy, ..key() }))
+        .collect();
+    link.want(tiles.iter().map(|&tile| sea(tile))).unwrap();
+    let (lat, lon) = geo(key(), DVec2::new(2048.0, 4096.0), 4096);
+    let [n, _, d] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -d;
+    let angle = 55_f64.to_radians();
+    let inputs = FrameInputs {
+        eye_ecef: DVec3::from(to_ecef(lat, lon, 2_000.0)),
+        forward: (n * angle.cos() - up * angle.sin()).as_vec3(),
+        up: (up * angle.cos() + n * angle.sin()).as_vec3(),
+        fov_y: 40_f32.to_radians(),
+        sun: (n * angle.cos() + up * angle.sin()).as_vec3(),
+        exposure: Exposure::Manual(14.0),
+        dt: 1.0 / 60.0,
+    };
+    let start = Instant::now();
+    loop {
+        capture.frame(&inputs).unwrap();
+        if link.status().gpu_tiles == tiles.len() {
+            break;
+        }
+        assert!(start.elapsed() < Duration::from_secs(60), "{:?}", link.status());
+    }
+    capture.renderer_mut().set_surface_wind((n * 2.5).as_vec3());
+    // A frame's time step shows in the next frame's clock.
+    let now = capture.frame(&FrameInputs { dt: 20.0, ..inputs }).unwrap();
+    let later = capture.frame(&inputs).unwrap();
+    let changed =
+        now.chunks(4).zip(later.chunks(4)).filter(|(a, b)| (0..3).any(|c| a[c].abs_diff(b[c]) > 2)).count();
+    let total = (SIZE.0 * SIZE.1) as usize;
+    eprintln!("{changed} of {total} pixels changed in 20 s");
+    assert!(changed * 20 > total, "{changed} of {total} pixels changed in 20 s");
+}
+
 /// Windows light up at night. A 16 m block of punched windows seen from 100 m off its east face, at
 /// the exposure an eye adapted to the dark reaches: by night its lit panes stand out brighter than
 /// the wall; by day, with the sun up, none does, and its glass shows darker than the sunlit wall.

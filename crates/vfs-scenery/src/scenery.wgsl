@@ -99,6 +99,11 @@ const BEND_A = vec2f(0.0948, 0.0824);
 const BEND_B = vec2f(-0.0344, 0.0675);
 const BEND: f32 = 2.0;
 const GUST_M = vec2f(180.0, 70.0);
+// Gusts' patches drift downwind at the wind's speed, as cat's paws do. The patches are drawn twice,
+// half GUST_DRIFT_S apart, each carried downwind over that time and then starting again where it
+// set out, while the other is at its fullest, so neither's restart shows. It divides the clock's
+// cycle, so the clock's wrap doesn't show either.
+const GUST_DRIFT_S: f32 = 60.0;
 
 // A hash of a lattice point to 0 to 1.
 fn lattice(c: vec2i) -> f32 {
@@ -119,6 +124,25 @@ fn value_noise(p: vec2f) -> f32 {
     return mix(bottom, top, u.y);
 }
 
+// One drawing of the gusts' patches: 0 to 1, about 0.5 on average.
+fn gust_patches(plane: vec2f) -> f32 {
+    return 0.7 * value_noise(plane / GUST_M.x) + 0.3 * value_noise(plane / GUST_M.y + 17.3);
+}
+
+// How rough the gusts leave the water at `plane` under `wind` (m/s on the plane), 0.5 to 1.5 and
+// 1 on average, drifting downwind with the clock.
+fn gusts(plane: vec2f, wind: vec2f) -> f32 {
+    let a = fract(view.environment.w / GUST_DRIFT_S);
+    let b = fract(a + 0.5);
+    // The second drawing's share: all of it as the first starts again, none as it does.
+    let w = abs(2.0 * a - 1.0);
+    let first = gust_patches(plane - wind * (a * GUST_DRIFT_S));
+    let second = gust_patches(plane - wind * (b * GUST_DRIFT_S) + vec2f(311.0, 173.0));
+    // Two drawings mixed lose contrast midway; it is scaled back about their mean.
+    let spread = inverseSqrt(w * w + (1.0 - w) * (1.0 - w));
+    return 0.5 + clamp(0.5 + (mix(first, second, w) - 0.5) * spread, 0.0, 1.0);
+}
+
 // The water's slope on the ripple plane (east and north) under `wind` (m/s on the plane, towards
 // where it blows), and the mean square slope of the ripples the pixel can't show, which roughen
 // it instead. `dx` and `dy` are the plane's metres per pixel across and down the screen.
@@ -127,8 +151,7 @@ fn ripples(plane: vec2f, wind: vec2f, dx: vec2f, dy: vec2f) -> vec3f {
     let heading = wind / speed;
     // Equal shares of the wind's slope variance, as equal steps of log length carry about equal
     // slope: a sinusoid of slope amplitude a carries a²/2. The gusts average 1, from 0.5 to 1.5.
-    let gusts = 0.5 + 0.7 * value_noise(plane / GUST_M.x) + 0.3 * value_noise(plane / GUST_M.y + 17.3);
-    let amplitude = gusts * sqrt(2.0 * SLOPE_VARIANCE_PER_WIND * speed / f32(RIPPLES));
+    let amplitude = gusts(plane, wind) * sqrt(2.0 * SLOPE_VARIANCE_PER_WIND * speed / f32(RIPPLES));
     let bend_a = vec2f(sin(dot(BEND_A, plane)), cos(dot(BEND_A, plane)));
     let bend_b = vec2f(sin(dot(BEND_B, plane)), cos(dot(BEND_B, plane)));
     var wavelengths = RIPPLE_WAVELENGTHS;
@@ -327,8 +350,9 @@ fn glazing(p: vec2f, wall: f32) -> f32 {
 // along the shore and the foam lies in patches. There is surf in a calm, from the swell, and more
 // under the wind. Where a pixel spans more than a couple of metres, the strip takes the foam's
 // mean instead, so it doesn't shimmer. The strip shades as the sea does, its foam mixed in, so
-// where there is none it is the sea under it. Estimates.
-const SURF_PERIOD_S: f32 = 9.0;
+// where there is none it is the sea under it. Estimates. The period divides the clock's cycle, so
+// the clock's wrap doesn't show (it was 9 s, two thirds of a wave short of a whole number).
+const SURF_PERIOD_S: f32 = 10.0;
 const SURF_TRAIL: f32 = 0.2;
 const SURF_SWASH: f32 = 0.2;
 // The integral over [a, b] of the swash's ramp, 1 at the shore falling to 0 at SURF_SWASH (an

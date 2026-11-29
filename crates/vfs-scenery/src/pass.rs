@@ -957,6 +957,20 @@ mod shader_tests {
         assert_eq!(std::fs::read_to_string(SHADER.path).unwrap(), SHADER.text);
     }
 
+    /// What the shader animates by the clock repeats a whole number of times in the clock's
+    /// cycle, so the clock's wrap doesn't show: the surf's waves, the whitecaps' lives and the
+    /// gusts' drift.
+    #[test]
+    fn the_waters_periods_divide_the_clocks_cycle() {
+        for name in ["SURF_PERIOD_S", "WHITECAP_LIFE_S", "GUST_DRIFT_S"] {
+            let start = format!("const {name}: f32 = ");
+            let line = SHADER.text.lines().find(|line| line.starts_with(&start)).expect(name);
+            let period: f32 = line[start.len()..].trim_end_matches(';').parse().expect(name);
+            let times = vfs_render::CLOCK_WRAP_S / period;
+            assert!((times - times.round()).abs() < 1e-4, "{name} {period} s: {times} times a cycle");
+        }
+    }
+
     /// A point on two tiles' shared edge lies at one place on the ripple plane whichever tile
     /// draws it, as the shader works it out from each tile's axes and its tile-relative position,
     /// so ripples run on across the seam. The plane here is laid out 20 km away.
