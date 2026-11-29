@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "antigravity",
+  "expires_at": "2026-11-29T06:56:49+00:00",
+  "reason": "Finished KJAC --capture-airport on c19211c",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "c04c1f52f0ec41978e328255a86ef34a",
+  "updated_at": "2026-11-29T06:56:49+00:00"
+}
