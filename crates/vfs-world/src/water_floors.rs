@@ -102,7 +102,8 @@ impl TileFloors {
             let l1 = ((c[1] - a[1]) * (px - c[0]) + (a[0] - c[0]) * (py - c[1])) / det;
             let l2 = 1.0 - l0 - l1;
             const EDGE: f64 = -1e-6;
-            if l0 < EDGE || l1 < EDGE || l2 < EDGE {
+            // Written so a point of NaN is never inside.
+            if !(l0 >= EDGE && l1 >= EDGE && l2 >= EDGE) {
                 continue;
             }
             let msl = l0 * f64::from(t.msl[0]) + l1 * f64::from(t.msl[1]) + l2 * f64::from(t.msl[2]);
@@ -242,6 +243,8 @@ mod tests {
         assert_eq!(floors.hold(u, v, -1.0), -1.0);
         let (u, v) = uv(key(), 900.0, 1500.0);
         assert_eq!(floors.hold(u, v, 5.0), 5.0);
+        // No water at a point of NaN.
+        assert_eq!(floors.water(f64::NAN, f64::NAN), None);
         // The next tile east, at the same place in it, has no water.
         let (u, v) = uv(TileKey { x: key().x + 1, ..key() }, 1500.0, 1500.0);
         assert_eq!(floors.hold(u, v, 5.0), 5.0);

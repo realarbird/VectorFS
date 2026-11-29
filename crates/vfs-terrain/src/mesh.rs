@@ -116,8 +116,11 @@ pub fn floor_sources(floors: &WaterFloors, key: TileKey) -> Vec<(TileKey, Option
     let mut keys =
         vec![at(0.5, 0.5), at(-step, 0.5), at(1.0 + step, 0.5), at(0.5, -step), at(0.5, 1.0 + step)];
     // The node's east and south edges lie on its neighbours' west and north ones, and where those
-    // are a floor tile's, the points there are that tile's.
+    // are a floor tile's, the points there are that tile's; and the edge samples at its corners
+    // reach the tiles diagonally beyond them (`padded(-1, last)`, `padded(last, -1)` and those
+    // past the south-east corner; Antigravity's review).
     keys.extend([at(1.0, 0.5), at(0.5, 1.0), at(1.0, 1.0)]);
+    keys.extend([at(-step, 1.0), at(1.0, -step), at(1.0 + step, 1.0), at(1.0, 1.0 + step)]);
     keys.sort_unstable();
     keys.dedup();
     keys.into_iter().map(|k| (k, floors.hash(k))).collect()
@@ -126,7 +129,9 @@ pub fn floor_sources(floors: &WaterFloors, key: TileKey) -> Vec<(TileKey, Option
 pub fn build(surface: &SurfaceSnapshot, floors: &WaterFloors, key: TileKey) -> Result<Built, WorldError> {
     // Before the heights, so water that changes while they are worked out builds the node again.
     let floor_sources = floor_sources(floors, key);
-    let held = !floor_sources.is_empty();
+    // A node none of whose floor tiles holds water reads none (a tile's water arriving changes
+    // its hash from none, so the node is built again then).
+    let held = floor_sources.iter().any(|(_, hash)| hash.is_some());
     let n = f64::from(1_u32 << key.z);
     // A point's height, held under the scenery's drawn water over it (render only).
     let hold = |fx: f64, fy: f64, lat: f64, lon: f64, height: f64| {
