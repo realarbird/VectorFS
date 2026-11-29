@@ -283,7 +283,8 @@ ground as decals by vfs-render's decal stage (`vs_road` and `fs_road` in scenery
   bridge over a road or a railway stays on the ground, as the photograph shows it; all estimates.
   At KBOS 1 498 bridge lines lie on decks and 2 629 deck pieces stand raised, at no measurable
   cost to the tiles' builds. Tunnels are left to the photograph (`RoadStats::brunnels`); steps,
-  platforms, indoor corridors, ferries and piers aren't on the ground. Segments inside an airport kit's exclusion masks are left out
+  platforms, indoor corridors and ferries aren't on the ground; piers stand on decks of their own
+  (Water, piers and floors, below). Segments inside an airport kit's exclusion masks are left out
   (`RoadStats::excluded`).
 - Paths come first in the buffer, then roads from minor to motorway, so a main road's markings
   run on through a junction, then railways, so a level crossing's rails cross the asphalt, then
@@ -317,6 +318,27 @@ ground as decals by vfs-render's decal stage (`vs_road` and `fs_road` in scenery
   photograph (`RoadStats::limited`).
 - Roads are drawn from tiles within 2.5 km of the eye and fade out from 1.5 km, and where a road
   spans under a few pixels.
+
+## Water, piers and floors
+
+- **Water** (`mesh.rs`, after every building in the tile's mesh, `BuildingMesh::water_first`):
+  each water polygon but intermittent ones and tunnels, triangulated: the sea flat at 1.5 m over
+  mean sea level (about high water) and lakes at their lowest shore, a quarter metre up; a river at
+  each vertex a quarter metre over the lowest ground within 15 m, so it falls along its course.
+- **Surf** along the sea's shores, a strip 40 m into the water, on edges that are shores (not ones
+  the tile's clipping made) and not sheltered: a shore is judged in pieces of at most 100 m, and a
+  piece whose water meets another shore of the polygon or a pier within 300 m straight out gets
+  none (`MeshStats::surf`, `MeshStats::sheltered`).
+- **Piers** (`piers`, from the vector tiles' pier areas, `VectorTile::piers`): the water's polygons
+  don't leave them out, so each is a flat deck 1.5 m over the higher of the ground's median round
+  its outline and the sea's level, its sides a metre under the lowest ground there (by the coast,
+  under the sea), with no windows. **Docks** mapped as lines (`pier_lines`, class `pier`) are decks
+  3 m wide a metre over the same, laid by the bridges' deck code (`decks`) in the piers' colour.
+  Both are counted in `MeshStats::piers`.
+- **Floors** (`BuildingMesh::floors`, vfs-world's `WaterFloors`): every water triangle drawn, surf
+  left out, with the water's surface at its corners, goes to the floors as the tile's mesh goes to
+  the pass (`SceneryLink::with_floors`), and its tile's floors go when the tile leaves; the terrain
+  holds its drawn ground a tenth of a metre under them (docs/design/water-ground.md).
 
 ## Bounds
 
