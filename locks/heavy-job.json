@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-29T05:07:50+00:00",
+  "expires_at": "2026-11-29T04:39:11+00:00",
   "reason": "KJAC capture-flight under a METAR with cirrus",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "6090f9c87b0f4dc0bde47975694e5230",
-  "updated_at": "2026-11-29T04:07:50+00:00"
+  "updated_at": "2026-11-29T04:39:11+00:00"
 }
