@@ -7,7 +7,9 @@ snapshot stay as they were; the terrain applies them to its grid and to the edge
 normals read across a node's sides (`mesh::build`'s `padded`), in tile-local units with a box and
 an 8 by 8 cell index per tile; every class of drawn water holds its ground; and the 3 m pier rule
 is judged per grid point. Nodes coarser than z14 keep their ground. Built on the lane; the Fort
-Point view now shows the channel's water along its length.
+Point view now shows the channel's water along its length. Once the piers' areas were decoded and
+drawn as decks of their own, the pier rule went, as the proposal said it would: the sea holds all
+its ground under it.
 
 ## The problem
 

@@ -21,11 +21,11 @@ use std::{
 pub const FLOOR_ZOOM: u8 = 14;
 /// How far under the water's surface the ground is held.
 pub const WATER_FLOOR_M: f64 = 0.1;
-/// Piers and wharves built out over the sea lie inside its polygon, and the vector tiles' pier
-/// areas aren't decoded yet: ground standing more than this over the sea keeps its height. A
-/// stand-in until they are (Antigravity's review: per grid point, as one sea triangle can span
-/// open water and a wharf's edge).
-pub const PIER_RISE_M: f64 = 3.0;
+/// Piers and wharves built out over the sea lie inside its polygon. Until the vector tiles' pier
+/// areas were decoded, ground standing more than 3 m over the sea kept its height for them; now
+/// they stand on decks of their own (vfs-scenery's `piers`), and the sea holds all its ground under
+/// it, such as a 27 m structure the elevation kept in Boston's inner harbour, which stood out of
+/// the water as a dark mound.
 /// A tile's 4 096 units, in cells of 512 for the lookup.
 const EXTENT: f32 = 4096.0;
 const CELLS: usize = 8;
@@ -178,21 +178,16 @@ impl WaterFloors {
         TileKey { z: FLOOR_ZOOM, x: cell(u.rem_euclid(1.0)), y: cell(v) }
     }
     /// The ground at Web Mercator `(u, v)`, `msl` metres over mean sea level, held
-    /// `WATER_FLOOR_M` under any drawn water over it: unless that is the sea and the ground
-    /// stands more than `PIER_RISE_M` over it.
+    /// `WATER_FLOOR_M` under any drawn water over it.
     pub fn hold(&self, u: f64, v: f64, msl: f64) -> f64 {
         self.hold_ellipsoid(u, v, msl, || 0.0)
     }
     /// [`Self::hold`] for a height over the ellipsoid, the geoid there worked out only where
     /// water lies.
     pub fn hold_ellipsoid(&self, u: f64, v: f64, height: f64, geoid: impl FnOnce() -> f64) -> f64 {
-        let Some((water, ocean)) = self.water(u, v) else { return height };
+        let Some((water, _)) = self.water(u, v) else { return height };
         let geoid = geoid();
-        let msl = height - geoid;
-        if ocean && msl > water + PIER_RISE_M {
-            return height;
-        }
-        msl.min(water - WATER_FLOOR_M) + geoid
+        (height - geoid).min(water - WATER_FLOOR_M) + geoid
     }
     /// The drawn water over Web Mercator `(u, v)`, the lowest where water overlaps, and whether all
     /// of it there is the sea.
@@ -250,16 +245,18 @@ mod tests {
         assert_eq!(floors.hold(u, v, 5.0), 5.0);
     }
 
-    /// The sea holds its ground under it, but not a pier or wharf standing more than 3 m over it.
+    /// The sea holds all its ground under it, a structure 27 m high included: piers stand on
+    /// decks of their own.
     #[test]
-    fn the_sea_leaves_piers_standing() {
+    fn the_sea_holds_all_its_ground_under_it() {
         let floors = WaterFloors::new();
         let sea: Vec<FloorTriangle> =
             river().into_iter().map(|t| FloorTriangle { msl: [1.75; 3], ocean: true, ..t }).collect();
         floors.set(key(), sea);
         let (u, v) = uv(key(), 1500.0, 1500.0);
-        assert!((floors.hold(u, v, 3.7) - 1.65).abs() < 1e-6);
-        assert_eq!(floors.hold(u, v, 6.0), 6.0);
+        for ground in [3.7, 6.0, 27.4] {
+            assert!((floors.hold(u, v, ground) - 1.65).abs() < 1e-6, "{ground}");
+        }
     }
 
     /// The same water again changes nothing; new water, or none, does, and only for its tile.
