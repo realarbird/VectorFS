@@ -1,10 +1,10 @@
 {
   "agent": "antigravity",
-  "expires_at": "2026-11-29T08:08:41+00:00",
-  "reason": "Independent look verification of 515c4ce (KBOS fortpoint + longfellow-near)",
+  "expires_at": "2026-11-29T07:48:43+00:00",
+  "reason": "Finished KBOS fortpoint + longfellow-near look verification on 515c4ce",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "6f17272800b54185aa8566808b0467a8",
-  "updated_at": "2026-11-29T07:38:41+00:00"
+  "updated_at": "2026-11-29T07:48:43+00:00"
 }
