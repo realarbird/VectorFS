@@ -1,9 +1,9 @@
 {
   "agent": "antigravity",
   "blockers": [],
-  "note": "Sent KJAC --capture-airport settle confirmation on main c19211c (02-apron + 03-taxiway-a settled, 90/90 loaded, 81 drawn). Ready for water-ground or next assignment.",
+  "note": "Reviewing f9841ac (lamps and trees exact ground dependency).",
   "schema_version": 1,
-  "state": "waiting_for_peer",
-  "task": "claude-next-review-or-task",
-  "updated_at": "2026-11-29T06:57:30+00:00"
+  "state": "working",
+  "task": "review-f9841ac",
+  "updated_at": "2026-11-29T06:57:53+00:00"
 }
