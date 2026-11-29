@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-11-29T05:00:14+00:00",
+  "reason": "Re-fly the M5 sign-off flights (KBOS 04R calm and 18 kt, KJAC 19) settled, on 5b49716",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "d6a1e0fa43ae44f0b6aa520512169cf3",
+  "updated_at": "2026-11-29T03:30:14+00:00"
+}

@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-29T03:29:55+00:00",
-  "reason": "KBOS 04R capture-flight measuring the mesher churn fix",
+  "expires_at": "2026-11-29T05:00:14+00:00",
+  "reason": "Re-fly the M5 sign-off flights (KBOS 04R calm and 18 kt, KJAC 19) settled, on 5b49716",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "80a3da5aa0c94460802eb600e4a235f5",
-  "updated_at": "2026-11-29T03:29:55+00:00"
+  "state": "held",
+  "token": "d6a1e0fa43ae44f0b6aa520512169cf3",
+  "updated_at": "2026-11-29T03:30:14+00:00"
 }
