@@ -48,6 +48,21 @@ fn surface(height: f32) -> SurfaceSnapshot {
 fn ring(points: &[(i32, i32)]) -> Vec<Point> {
     points.iter().map(|&(x, y)| Point { x, y }).collect()
 }
+/// Maps the whole tile, and its buffer, as beach: every shore of its sea is one waves break on
+/// (mesh.rs's `breaker_rings`).
+fn all_beach(t: &mut VectorTile) {
+    beach(t, &[(-64, -64), (4160, -64), (4160, 4160), (-64, 4160)]);
+}
+/// A beach mapped over `exterior`.
+fn beach(t: &mut VectorTile, exterior: &[(i32, i32)]) {
+    t.landcover.push(VectorFeature {
+        id: None,
+        ordinal: t.landcover.len() as u32,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon { exterior: ring(exterior), holes: Vec::new() }]),
+        attributes: Landcover { class: Some("sand".into()), subclass: Some("beach".into()) },
+    });
+}
 fn tile(exterior: Vec<Point>, holes: Vec<Vec<Point>>, height: Option<f64>) -> VectorTile {
     let mut tile = decode_tile(key(), "test", &[]).unwrap();
     tile.buildings.push(VectorFeature {
@@ -147,6 +162,7 @@ fn surf_lines_the_seas_shore_but_not_its_cut_edges_or_a_lake() {
     // The sea east of a shore along x = 2000, cut by the buffer's edges on its other sides.
     let sea = |class: &str| {
         let mut t = decode_tile(key(), "test", &[]).unwrap();
+        all_beach(&mut t);
         t.water.push(VectorFeature {
             id: None,
             ordinal: 0,
@@ -179,6 +195,47 @@ fn surf_lines_the_seas_shore_but_not_its_cut_edges_or_a_lake() {
     assert!(lake.vertices.iter().all(|v| v.material() != SURF));
 }
 
+/// Surf breaks where waves run up a beach or onto rock, not against a quay: a straight shore with
+/// a beach mapped along its northern half has surf there alone, its southern half counted as a
+/// quay's; with nothing mapped along it, none at all (the downtown wharves' faces had shown pale
+/// fans of surf on calm harbour water).
+#[test]
+fn quays_get_no_surf_where_beaches_do() {
+    let s = surface(-5.0);
+    let build = |beaches: &[&[(i32, i32)]]| {
+        let mut t = decode_tile(key(), "test", &[]).unwrap();
+        for b in beaches {
+            beach(&mut t, b);
+        }
+        t.water.push(VectorFeature {
+            id: None,
+            ordinal: 0,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon {
+                exterior: ring(&[(2000, -64), (4160, -64), (4160, 4160), (2000, 4160)]),
+                holes: Vec::new(),
+            }]),
+            attributes: Water { class: Some("ocean".into()), intermittent: None, brunnel: None },
+        });
+        build_buildings(&t, &s).unwrap()
+    };
+    let surf_y = |m: &BuildingMesh| -> Vec<f64> {
+        m.vertices.iter().filter(|v| v.material() == SURF).map(|v| xy(m, world_position(m, v)).y).collect()
+    };
+    // The beach on the land, 44 m deep, along the northern half.
+    let half = build(&[&[(1900, -64), (2000, -64), (2000, 2048), (1900, 2048)]]);
+    let ys = surf_y(&half);
+    // A piece is at most 100 m, some 230 units, so the last one north of the middle reaches past it.
+    assert!(!ys.is_empty() && ys.iter().all(|&y| y < 2048.0 + 230.0), "{:?}", half.stats);
+    assert!(ys.iter().any(|&y| y < 1000.0));
+    assert!(half.stats.quays > 0, "{:?}", half.stats);
+    // A beach mapped out over the water from the coastline, 13 m, counts too.
+    let seaward = build(&[&[(2000, -64), (2030, -64), (2030, 4160), (2000, 4160)]]);
+    assert!(!surf_y(&seaward).is_empty(), "{:?}", seaward.stats);
+    let quay = build(&[]);
+    assert!(surf_y(&quay).is_empty() && quay.stats.quays > 0, "{:?}", quay.stats);
+}
+
 /// A shore is sheltered by shores in the next tile too: a sliver of harbour at the tile's east
 /// edge, its west shore facing open water that runs on into the east neighbour, gets surf along
 /// that shore on its own, and none once the neighbour shows the harbour's far shore 220 m out.
@@ -188,6 +245,7 @@ fn a_shore_is_sheltered_by_shores_in_the_next_tile() {
     let s = surface(-5.0);
     let sea = |key: TileKey, exterior: &[(i32, i32)]| {
         let mut t = decode_tile(key, "test", &[]).unwrap();
+        all_beach(&mut t);
         t.water.push(VectorFeature {
             id: None,
             ordinal: 0,
@@ -234,6 +292,7 @@ fn where_the_sea_meets_a_river_there_is_no_surf() {
     };
     let build = |river: bool| {
         let mut t = decode_tile(key(), "test", &[]).unwrap();
+        all_beach(&mut t);
         t.water.push(water(&[(1000, -64), (2048, -64), (2048, 4160), (1000, 4160)], "ocean"));
         if river {
             t.water.push(water(&[(2048, -64), (3000, -64), (3000, 4160), (2048, 4160)], "river"));
@@ -259,6 +318,7 @@ fn sheltered_shores_get_no_surf() {
     let s = surface(-5.0);
     let sea = |exterior: &[(i32, i32)], pier: Option<&[(i32, i32)]>| {
         let mut t = decode_tile(key(), "test", &[]).unwrap();
+        all_beach(&mut t);
         t.water.push(VectorFeature {
             id: None,
             ordinal: 0,
@@ -305,6 +365,7 @@ fn a_narrow_basins_headwall_facing_down_channel_gets_no_surf() {
     let s = surface(-5.0);
     let sea = |exterior: &[(i32, i32)]| {
         let mut t = decode_tile(key(), "test", &[]).unwrap();
+        all_beach(&mut t);
         t.water.push(VectorFeature {
             id: None,
             ordinal: 0,
@@ -344,6 +405,7 @@ fn surf_whitens_the_seas_edge() {
         // Ground at the sea's 1.5 m, so a lake there stands where the sea does.
         let s = surface(1.5);
         let mut t = decode_tile(key(), "test", &[]).unwrap();
+        all_beach(&mut t);
         t.water.push(VectorFeature {
             id: None,
             ordinal: 0,
@@ -1117,13 +1179,14 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
     assert_eq!(m.water_first / 3, 4073);
     assert_eq!(m.stats.water, 2);
     assert_eq!(m.stats.pitched, 147);
-    // The sea's shore edges with surf in the tile, 134 of them, take 285 triangles after the
-    // water's 206. Before sheltered shores lost their surf, 173 edges took 354; with the 3-ray
-    // ±30° median fetch, 41 pieces of shore are sheltered (42 with the single straight-out ray,
-    // which sheltered one extra buffered piece outside [0, 4096] that emitted 0 clipped triangles,
-    // leaving surf edges and triangle count unchanged).
-    assert_eq!((m.stats.surf, m.stats.sheltered), (134, 41));
-    assert_eq!(m.triangles(), 4564);
+    // The sea's shore edges with surf in the tile, 33 of them, take 68 triangles after the
+    // water's 206: those with a beach, sand or rock mapped at the water's edge. 141 pieces of shore
+    // with none are a quay's or a seawall's and get no surf; until then 134 edges took 285. Before
+    // sheltered shores lost their surf, 173 edges took 354. Of the pieces with a beach, 13 are
+    // sheltered by the 3-ray ±30° median fetch (41 of all the pieces were, before the beaches
+    // were asked for).
+    assert_eq!((m.stats.surf, m.stats.sheltered, m.stats.quays), (33, 13, 141));
+    assert_eq!(m.triangles(), 4347);
     assert!(m.gpu_bytes() < m.element_count() * 20);
     assert_eq!(
         m.parts.iter().fold((0, 0, 0), |(w, r, f), p| (

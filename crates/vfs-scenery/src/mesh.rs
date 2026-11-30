@@ -43,6 +43,12 @@ const SURF_FAN_SIN: f64 = 0.5;
 /// How far past a piece of the sea's edge other water must lie for the edge to be no shore: the
 /// sea's polygon and a river's or a basin's meet along a shared line, give or take the mapping.
 const SURF_JOIN_M: f64 = 4.0;
+/// Where along a piece of the sea's edge, metres out from it (into the water) and in (onto the
+/// land), something for waves to break on must lie for it to have surf: a beach, sand or rock
+/// mapped there (`breaker_rings`). A quay, a seawall, a wharf's face or riprap mapped as nothing
+/// but the coastline gets none: the water meets a wall, and waves there come back off it. A beach
+/// polygon often stops short of the coastline, or crosses it, so either side counts. Estimates.
+const SURF_BREAKER_M: [f64; 4] = [5.0, -3.0, -12.0, -30.0];
 /// Deep water's colour, linear: dark, as water absorbs most of the light that enters it. What it
 /// shows is mostly what it reflects.
 const WATER_ALBEDO: [f32; 3] = [0.02, 0.035, 0.045];
@@ -507,6 +513,9 @@ pub struct MeshStats {
     /// Pieces of the sea's edge left without surf as other water carries on past them: where the
     /// sea meets a river, a basin or a lake mapped as its own polygon, which is no shore.
     pub joined: usize,
+    /// Pieces of the sea's shore left without surf as nothing is mapped at the water's edge for
+    /// waves to break on, no beach, sand or rock: a quay, a seawall or a wharf's face.
+    pub quays: usize,
     /// Building polygons given a pitched roof.
     pub pitched: usize,
     /// Pieces of bridges' decks laid (roads.rs's `bridges`).
@@ -1209,6 +1218,33 @@ fn shelter_walls(
 struct Surroundings<'a> {
     walls: &'a [(DVec2, DVec2)],
     water: &'a crate::roads::WaterRings,
+    /// The beaches, sand and rock that waves break on ([`breaker_rings`]).
+    breakers: &'a crate::roads::WaterRings,
+}
+
+/// `tile`'s beaches, sand and rock (the landcover layer's `sand` and `rock`), rings in 4 096 units,
+/// where waves break and surf can show (`SURF_BREAKER_M`).
+fn breaker_rings(tile: &VectorTile) -> crate::roads::WaterRings {
+    tile.landcover
+        .iter()
+        .filter(|f| {
+            f.extent > 0
+                && f.extent <= 1 << 20
+                && matches!(f.attributes.class.as_deref(), Some("sand") | Some("rock"))
+        })
+        .flat_map(|f| {
+            let scale = 4096.0 / f64::from(f.extent);
+            let ring = move |r: &Vec<Point>| -> Vec<DVec2> {
+                r.iter().map(|p| DVec2::new(p.x.into(), p.y.into()) * scale).collect()
+            };
+            match &f.geometry {
+                Geometry::Polygons(polygons) => {
+                    polygons.iter().map(|p| (ring(&p.exterior), p.holes.iter().map(ring).collect())).collect()
+                }
+                _ => Vec::new(),
+            }
+        })
+        .collect()
 }
 /// The surf along the shore of the sea `polygon` (its points' samples in `samples`, its surface
 /// `level` metres above mean sea level): along each edge of its rings, a strip `SURF_WIDTH_M` into
@@ -1217,7 +1253,8 @@ struct Surroundings<'a> {
 /// The water lies on the side of each edge its exterior's winding says, for holes too, which wind
 /// the other way. Sheltered shores get none (`SURF_FETCH_M`): `around`'s walls, the tile's and its
 /// neighbours' shores and piers ([`shelter_walls`]), are what shelter them. Nor does a piece with
-/// other water just past it (`SURF_JOIN_M`), where the sea meets a river or a basin.
+/// other water just past it (`SURF_JOIN_M`), where the sea meets a river or a basin, nor one with
+/// no beach, sand or rock at its edge for waves to break on (`SURF_BREAKER_M`), a quay's.
 fn surf(
     mesh: &mut BuildingMesh,
     key: TileKey,
@@ -1291,6 +1328,14 @@ fn surf(
                 let beyond = (middle - out * (SURF_JOIN_M / unit_m)) * (4096.0 / e);
                 if crate::roads::in_water(around.water, beyond) {
                     mesh.stats.joined += 1;
+                    continue;
+                }
+                // Nothing for waves to break on: a quay's, a seawall's.
+                let breaks = SURF_BREAKER_M.iter().any(|&m| {
+                    crate::roads::in_water(around.breakers, (middle + out * (m / unit_m)) * (4096.0 / e))
+                });
+                if !breaks {
+                    mesh.stats.quays += 1;
                     continue;
                 }
                 let origin = middle + out * 1e-2;
@@ -2215,6 +2260,7 @@ pub fn build_scenery(
     mesh.water_first = mesh.vertices.len();
     // The tile's water drawn, in 4 096 units: where the sea's edge meets other water it is no shore.
     let water_rings = crate::roads::water_rings(tile);
+    let breakers = breaker_rings(tile);
     let walls = shelter_walls(tile, neighbours, &mut mesh.neighbours);
     for feature in &tile.water {
         let a = &feature.attributes;
@@ -2325,7 +2371,7 @@ pub fn build_scenery(
                             feature.extent,
                             &samples,
                             level,
-                            &Surroundings { walls: &walls, water: &water_rings },
+                            &Surroundings { walls: &walls, water: &water_rings, breakers: &breakers },
                         )?;
                     }
                     Ok(())
