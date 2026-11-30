@@ -3886,8 +3886,9 @@ fn the_wind_raises_whitecaps_on_open_water() {
 /// - At the same 45° look angle, a 1800 m far view (`cells_per_pixel > 0.25`) blends to
 ///   `cover * WHITECAP_MEAN_LIFE` instead of jumping ~3-4x to `cover` relative to a 150 m resolved
 ///   view (`cells_per_pixel < 0.1`).
-/// - Under an overcast at a resolved grazing view, keeping water roughness intact on partial foam
-///   prevents aged crests from double-damping Fresnel reflection into spots darker than bare water.
+/// - Guards against dark specks at a resolved grazing view under overcast (a regression guard that
+///   the old foam roughness also passes, rather than a discriminator for the partial-foam
+///   roughness change).
 #[test]
 fn whitecaps_blend_into_distance_without_dark_specks() {
     use vfs_render::{Capture, CloudLayer, Exposure, FrameInputs};
@@ -4000,8 +4001,9 @@ fn whitecaps_blend_into_distance_without_dark_specks() {
         "far-field whitecaps jumped above near-field linear mean: far {far_lift:.5} vs near {near_lift:.5}"
     );
 
-    // 2. Resolved grazing view under overcast (35 m up, 12 deg down): aged partial-foam crests
-    // must not render darker than identical foam-free rippled water.
+    // 2. Resolved grazing view under overcast (35 m up, 12 deg down): regression guard against
+    // dark specks on whitecaps (the old foam roughness passes this check too; it does not isolate
+    // the partial-foam roughness change).
     let sea_ovc = render("ocean", 35.0, 12.0, true).unwrap();
     let river_ovc = render("river", 35.0, 12.0, true).unwrap();
     let dark_specks = (90..155)
