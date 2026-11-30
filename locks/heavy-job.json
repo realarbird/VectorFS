@@ -1,10 +1,10 @@
 {
   "agent": "antigravity",
-  "expires_at": "2026-11-30T20:05:41+00:00",
-  "reason": "KBOS look pass c60ace9: 04R 25kt --night flight",
+  "expires_at": "2026-11-30T19:52:32+00:00",
+  "reason": "Finished KBOS day/night airport + 04R 25kt look pass on main c60ace9",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "7c4d53002b8d4e2a849942682fe4030c",
-  "updated_at": "2026-11-30T19:45:41+00:00"
+  "updated_at": "2026-11-30T19:52:32+00:00"
 }
