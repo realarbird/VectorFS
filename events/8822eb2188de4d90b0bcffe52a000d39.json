@@ -1,0 +1,9 @@
+{
+  "agent": "claude",
+  "blockers": [],
+  "note": "Lane at edbf9e9: far detail (b0dee17) in review; KBOS 88/90 tiles drawn (65 far) in 84.7 MiB vs main 74 in 96. Full verify running.",
+  "schema_version": 1,
+  "state": "waiting_for_review",
+  "task": "vectorfs-graphics",
+  "updated_at": "2026-11-30T19:57:12+00:00"
+}
