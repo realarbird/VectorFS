@@ -455,8 +455,13 @@ fn panes(
     // The floors' shares averaged over the storeys the pixel spans; past FLOOR_FILTER of them,
     // their mean.
     let floor_keep = 1.0 - smoothstep(0.5 * f32(FLOOR_FILTER), f32(FLOOR_FILTER), w.y);
-    let far_lit = mix(LIT_SHARE, floors_over(cell.y, w.y, floors), floor_keep)
-        * clamp(1.0 + 1.5 * b_noise * b_keep, 0.35, 1.65);
+    // Averaged only where it shows: not where the panes are drawn one by one (`fade` 0), nor past
+    // FLOOR_FILTER storeys a pixel (Antigravity's note). No derivatives are taken in it.
+    var floors_seen = LIT_SHARE;
+    if (fade > 0.0 && floor_keep > 0.0) {
+        floors_seen = floors_over(cell.y, w.y, floors);
+    }
+    let far_lit = mix(LIT_SHARE, floors_seen, floor_keep) * clamp(1.0 + 1.5 * b_noise * b_keep, 0.35, 1.65);
     return vec3f(pane, mix(lit, select(far_lit, SHOP_LIT_SHARE, shop), fade), select(0.0, 1.0, shop));
 }
 
