@@ -5234,7 +5234,8 @@ fn a_vertical_glass_wall_blends_across_the_horizon_without_a_red_night_band() {
 #[test]
 fn a_tower_at_night_is_lit_floor_by_floor() {
     // Its eastern wall at the tile's centre, seen from the east.
-    let Some(px) = tower_at_night([(1950, 1950), (2048, 1950), (2048, 2150), (1950, 2150)], (2048, 2050), 1)
+    let Some(px) =
+        tower_at_night([(1950, 1950), (2048, 1950), (2048, 2150), (1950, 2150)], (2048, 2050), 1, 300.0)
     else {
         return;
     };
@@ -5253,7 +5254,8 @@ fn a_tower_at_night_is_lit_floor_by_floor() {
 /// triangles had taken two buildings' floors (Antigravity found it).
 #[test]
 fn a_towers_floors_run_across_its_wall_away_from_the_tiles_centre() {
-    let Some(px) = tower_at_night([(3600, 2000), (3800, 2000), (3800, 2100), (3600, 2100)], (3700, 2100), 2)
+    let Some(px) =
+        tower_at_night([(3600, 2000), (3800, 2000), (3800, 2100), (3600, 2100)], (3700, 2100), 2, 300.0)
     else {
         return;
     };
@@ -5273,11 +5275,30 @@ fn a_towers_floors_run_across_its_wall_away_from_the_tiles_centre() {
     assert!(correlation > 0.8, "the wall's floors split: {correlation:.2}");
 }
 
+/// A tower far off at night still shows its floors: from 2.5 km, where a storey spans some 1.3
+/// pixels, each row of the wall averages the storeys it spans, so the rows still vary up it (by
+/// 0.37 of their mean), where past a storey a pixel the floors had given way to their mean and
+/// the rows varied by the building-scale noise alone (0.03).
+#[test]
+fn a_tower_far_off_at_night_still_shows_its_floors() {
+    let Some(px) =
+        tower_at_night([(1950, 1950), (2048, 1950), (2048, 2150), (1950, 2150)], (2048, 2050), 1, 2500.0)
+    else {
+        return;
+    };
+    // The wall's rows 10 to 90 m up, about 4.2 m a row, over its middle columns.
+    let rows = tower_rows(&px, TOWER_FRAME.1 / 2 - 9..TOWER_FRAME.1 / 2 + 10, 0.47..0.53);
+    let mean = rows.iter().sum::<f64>() / rows.len() as f64;
+    let spread = (rows.iter().map(|r| (r - mean).powi(2)).sum::<f64>() / rows.len() as f64).sqrt() / mean;
+    eprintln!("a tower's rows at night from 2.5 km: mean {mean:.1}, spread {spread:.2} of the mean");
+    assert!(spread > 0.2, "floors gone: {spread:.2}");
+}
+
 const TOWER_FRAME: (u32, u32) = (240, 320);
 /// A curtain-wall tower 100 m tall over `footprint` at night, its wall at `wall` (tile units, on
-/// the ground) seen 50 m up from 300 m east (`side` 1) or south (2): the frame's pixels. None
-/// without a GPU.
-fn tower_at_night(footprint: [(i32, i32); 4], wall: (i32, i32), side: u8) -> Option<Vec<u8>> {
+/// the ground) seen 50 m up from `distance` m east (`side` 1) or south (2): the frame's pixels.
+/// None without a GPU.
+fn tower_at_night(footprint: [(i32, i32); 4], wall: (i32, i32), side: u8, distance: f64) -> Option<Vec<u8>> {
     use crate::mesh::{CURTAIN, facade};
     use vfs_render::{Capture, Exposure, FrameInputs};
     let mut capture = Capture::for_test(TOWER_FRAME.0, TOWER_FRAME.1)?;
@@ -5294,7 +5315,7 @@ fn tower_at_night(footprint: [(i32, i32); 4], wall: (i32, i32), side: u8) -> Opt
     let [n, e, d] = ned_basis(lat, lon).map(DVec3::from);
     let up = -d;
     let target = DVec3::from(to_ecef(lat, lon, 50.0));
-    let eye = target + if side == 1 { e } else { -n } * 300.0;
+    let eye = target + if side == 1 { e } else { -n } * distance;
     let inputs = FrameInputs {
         eye_ecef: eye,
         forward: (target - eye).normalize().as_vec3(),
@@ -5313,7 +5334,7 @@ fn tower_at_night(footprint: [(i32, i32); 4], wall: (i32, i32), side: u8) -> Opt
     let px = capture.frame(&inputs).unwrap();
     link.shutdown();
     if let Some(out) = std::env::var_os("VFS_ASSETS_OUT") {
-        let name = format!("tower-floors-{}-{}.png", wall.0, wall.1);
+        let name = format!("tower-floors-{}-{}-{distance}.png", wall.0, wall.1);
         let file = std::fs::File::create(std::path::Path::new(&out).join(name)).unwrap();
         let mut enc = png::Encoder::new(file, TOWER_FRAME.0, TOWER_FRAME.1);
         enc.set_color(png::ColorType::Rgba);
@@ -5365,10 +5386,12 @@ fn distant_curtain_towers_vary_at_night_around_their_mean() {
                 exterior: ring(&[(1800, cy - 45), (1880, cy - 45), (1880, cy + 45), (1800, cy + 45)]),
                 holes: Vec::new(),
             }]),
+            // Eight buildings, each its own: alike, they'd light alike floor by floor (their
+            // floors go by a hash of what their walls carry, colour among it).
             attributes: Building {
                 render_height: Some(100.0),
                 render_min_height: None,
-                colour: Some("#9a8f80".into()),
+                colour: Some(format!("#9a8f{:02x}", 0x80 + idx)),
                 hide_3d: None,
             },
         });

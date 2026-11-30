@@ -315,13 +315,38 @@ const LIT_SHARE: f32 = 0.35;
 // Floors: late in the evening an office or a block of flats is lit floor by floor, a floor where
 // people still are mostly lit and the rest mostly dark, not every floor alike. FLOOR_OCCUPIED of
 // each building's floors light 0.6 to 0.95 of their panes, the rest 0.05 to 0.3, so the mean stays
-// LIT_SHARE. A building is told by where its walls stand from (`base`, the same on every wall of
-// it to well under a centimetre), so a lit floor runs round it; by squares of the plane, floors had
-// broken off at the squares' edges. Seen from the harbour at night, downtown's towers had glowed
-// as even tan slabs. Estimates.
+// LIT_SHARE. A building is told by its hash (`vs_main`'s `floors`, of what its walls carry alike),
+// so a lit floor runs round it; by squares of the plane, floors had broken off at the squares'
+// edges. Seen from the harbour at night, downtown's towers had glowed as even tan slabs. Where a
+// pixel spans several storeys their shares are averaged over it (FLOOR_FILTER of them at most), so
+// a far tower still shows its floors, in bands as wide as a pixel, without shimmering; they had
+// given way to their mean past a storey a pixel, and from 3 km downtown's towers read alike.
+// Estimates.
 const FLOOR_OCCUPIED: f32 = 0.29;
 const LIT_FLOOR_SHARE: vec2f = vec2f(0.6, 0.95);
 const DARK_FLOOR_SHARE: vec2f = vec2f(0.05, 0.3);
+const FLOOR_FILTER: i32 = 8;
+
+// The share of lit panes on `storey` of the building with hash `floors`.
+fn floor_share(storey: i32, floors: i32) -> f32 {
+    let occupied = lattice(vec2i(storey, floors)) < FLOOR_OCCUPIED;
+    let range = select(DARK_FLOOR_SHARE, LIT_FLOOR_SHARE, occupied);
+    return mix(range.x, range.y, lattice(vec2i(storey + 7919, floors)));
+}
+// The floors' share box-filtered over the `w` storeys about `y` (storeys up the wall), at most
+// FLOOR_FILTER of them: past that the span's middle ones stand for it.
+fn floors_over(y: f32, w: f32, floors: i32) -> f32 {
+    let half = 0.5 * clamp(w, 1e-4, f32(FLOOR_FILTER));
+    let lo = y - half;
+    let hi = y + half;
+    let first = i32(floor(lo));
+    let last = min(i32(floor(hi)), first + FLOOR_FILTER);
+    var sum = 0.0;
+    for (var s = first; s <= last; s++) {
+        sum += floor_share(s, floors) * max(min(hi, f32(s + 1)) - max(lo, f32(s)), 0.0);
+    }
+    return sum / (hi - lo);
+}
 // The facades (mesh.rs's `facade`): a bay's width along the wall, metres, and its pane's place in
 // it, as shares of the bay across (x to y) and of the storey up (z to w). Punched windows in a
 // masonry wall; ribbon windows, a band of glass along each storey broken by mullions; a curtain
@@ -377,9 +402,10 @@ fn cells_in(t: f32, a: f32, b: f32) -> f32 {
 // `rise` metres up the wall from its foot, its street storey a shop's if `street` allows, its
 // floors lit by its building's hash `floors`: how much of the pixel at the point is pane (x), the
 // effective night lit share (y), and 1 in a shopfront (z). Where a bay or a storey spans under
-// about four pixels, individual panes blend into their floor's share, and where a storey spans
-// under about two, the floors into their mean, varied by building (~35 m), averaging LIT_SHARE,
-// so distant curtain-wall towers keep building and floor variation without shimmering.
+// about four pixels, individual panes blend into their floor's share, averaged over the storeys
+// the pixel spans (`floors_over`) and past eight storeys a pixel their mean, varied by building
+// (~35 m), averaging LIT_SHARE, so distant curtain-wall towers keep building and floor variation
+// without shimmering.
 // `dx`, `dy`, `dhx` and `dhy` are the plane's and the height's change from one pixel to the next.
 // Roofs and floors have no panes.
 fn panes(
@@ -414,19 +440,17 @@ fn panes(
     let w = vec2f(max(abs(dot(dx, along)), abs(dot(dy, along))) / bay, max(abs(dhx), abs(dhy)) / STOREY_M);
     let pane = box_share(cell.x, w.x, opening.x, opening.y) * box_share(cell.y, w.y, opening.z, opening.w);
     // This floor's share of lit panes, by its building (`floors`, its hash) and its storey.
-    let storey = i32(floor(cell.y));
-    let occupied = lattice(vec2i(storey, floors)) < FLOOR_OCCUPIED;
-    let range = select(DARK_FLOOR_SHARE, LIT_FLOOR_SHARE, occupied);
-    let floor_share = mix(range.x, range.y, lattice(vec2i(storey + 7919, floors)));
-    let lit = select(0.0, 1.0, lattice(vec2i(floor(cell))) < select(floor_share, SHOP_LIT_SHARE, shop));
+    let share = floor_share(i32(floor(cell.y)), floors);
+    let lit = select(0.0, 1.0, lattice(vec2i(floor(cell))) < select(share, SHOP_LIT_SHARE, shop));
     let fade = smoothstep(0.15, 0.3, max(w.x, w.y));
     let w_b = max(length(dx), length(dy)) / 35.0;
     let b_keep = 1.0 - smoothstep(0.25, 0.6, w_b);
     let b_noise = value_noise(plane / 35.0 + outward * 0.37) - 0.5;
-    // Each floor its own share while a pixel spans under about half a storey; past that, their
-    // mean.
-    let floor_keep = 1.0 - smoothstep(0.3, 0.8, w.y);
-    let far_lit = mix(LIT_SHARE, floor_share, floor_keep) * clamp(1.0 + 1.5 * b_noise * b_keep, 0.35, 1.65);
+    // The floors' shares averaged over the storeys the pixel spans; past FLOOR_FILTER of them,
+    // their mean.
+    let floor_keep = 1.0 - smoothstep(0.5 * f32(FLOOR_FILTER), f32(FLOOR_FILTER), w.y);
+    let far_lit = mix(LIT_SHARE, floors_over(cell.y, w.y, floors), floor_keep)
+        * clamp(1.0 + 1.5 * b_noise * b_keep, 0.35, 1.65);
     return vec3f(pane, mix(lit, select(far_lit, SHOP_LIT_SHARE, shop), fade), select(0.0, 1.0, shop));
 }
 
