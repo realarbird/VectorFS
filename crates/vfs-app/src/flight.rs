@@ -148,6 +148,31 @@ pub fn night_utc() -> f64 {
     afternoon_utc() - 15.0 * 3_600_000.0
 }
 
+/// The sun this far under the horizon at dusk (`--dusk`): civil twilight, the western sky still
+/// bright, the street lights on (they come on between 2 and 4.5 degrees under). An estimate.
+pub const DUSK_SUN_DEG: f64 = 4.0;
+
+/// Today's dusk at `airport`: the first minute after its local noon (by longitude) that the sun
+/// stands `DUSK_SUN_DEG` under its horizon, in milliseconds since 1970. The fixed capture times
+/// suit the Mountain West: 23:00 UTC, `--evening`, is a low sun at KJAC but an hour and three
+/// quarters past sunset at KBOS in late November.
+pub fn dusk_utc(airport: &Airport) -> f64 {
+    const DAY_MS: f64 = 86_400_000.0;
+    const MINUTE_MS: f64 = 60_000.0;
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_millis() as f64);
+    let noon = (now / DAY_MS).floor() * DAY_MS + (12.0 - airport.lon.to_degrees() / 15.0) * 3_600_000.0;
+    let [_, _, down] = vfs_core::geodesy::ned_basis(airport.lat, airport.lon);
+    let under = (-DUSK_SUN_DEG).to_radians().sin();
+    let elevation = |t: f64| {
+        let sun = crate::sun::direction_ecef(t);
+        -(sun[0] * down[0] + sun[1] * down[1] + sun[2] * down[2])
+    };
+    (0..=24 * 60)
+        .map(|m| noon + f64::from(m) * MINUTE_MS)
+        .find(|&t| elevation(t) < under)
+        .unwrap_or(noon + 6.0 * 3_600_000.0)
+}
+
 /// Today at 20:00 UTC, early afternoon in the mountain west, in milliseconds since 1970.
 pub fn afternoon_utc() -> f64 {
     const DAY_MS: f64 = 86_400_000.0;
@@ -664,6 +689,34 @@ mod tests {
                 final_bits,
                 "replays_exactly can observe held=true and compare tick N-1 before fly publishes tick N"
             );
+        }
+    }
+
+    /// Dusk at KBOS and KJAC today: the sun 4 degrees under each one's horizon, a few hours after
+    /// its local noon, and over 4 degrees under only from then.
+    #[test]
+    fn dusk_finds_the_sun_four_degrees_under_the_horizon() {
+        for (icao, lat, lon) in [("KBOS", 42.3656, -71.0096), ("KJAC", 43.6073, -110.7377)] {
+            let airport = Airport {
+                icao: icao.into(),
+                name: icao.into(),
+                lat: lat * DEG,
+                lon: lon * DEG,
+                elevation: 0.0,
+                runways: Vec::new(),
+            };
+            let at = dusk_utc(&airport);
+            let [_, _, down] = vfs_core::geodesy::ned_basis(airport.lat, airport.lon);
+            let elevation = |t: f64| {
+                let sun = crate::sun::direction_ecef(t);
+                (-(sun[0] * down[0] + sun[1] * down[1] + sun[2] * down[2])).asin().to_degrees()
+            };
+            let (now, before) = (elevation(at), elevation(at - 60_000.0));
+            assert!(now < -DUSK_SUN_DEG && now > -DUSK_SUN_DEG - 0.3, "{icao}: {now:.2}");
+            assert!(before >= -DUSK_SUN_DEG, "{icao}: a minute before, {before:.2}");
+            // Local solar time, by longitude: dusk falls in the evening.
+            let local_h = ((at / 3_600_000.0 + lon / 15.0) % 24.0 + 24.0) % 24.0;
+            assert!((16.0..21.5).contains(&local_h), "{icao}: {local_h:.2} h local");
         }
     }
 }

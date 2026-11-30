@@ -10,7 +10,8 @@
 //! the same way as in the web build. Backquote shows the developer overlay, which has every control the web
 //! build had. The engine, wind and cockpit are heard through the default output device unless
 //! `--mute` is given. `--capture-flight <dir>` adds `--bench` to time frames, `--evening` to fly
-//! the same final with the sun low, and `--night` to fly it after dark with the lights on.
+//! the same final with the sun low, `--dusk` at the airport's dusk today (the sun 4 degrees under
+//! its horizon), and `--night` to fly it after dark with the lights on.
 //! `--wet 0.8` shows paved surfaces that wet (0 to 1; a METAR with rain sets it too), and
 //! `--rain 0.7` and `--snow 0.7` show rain or snow falling that hard around the eye (likewise).
 //! `--metar "KJAC 101853Z 19012KT 3SM RA BR OVC008 04/03 A2992"` shows a capture flight in that
@@ -250,6 +251,8 @@ fn main() -> Result<()> {
         let bench = args.iter().any(|arg| arg == "--bench");
         let time = if args.iter().any(|arg| arg == "--night") {
             CaptureTime::Night
+        } else if args.iter().any(|arg| arg == "--dusk") {
+            CaptureTime::Dusk
         } else if args.iter().any(|arg| arg == "--evening") {
             CaptureTime::Evening
         } else {
@@ -1031,6 +1034,8 @@ enum CaptureTime {
     Afternoon,
     /// The sun low, for long shadows: `--evening`.
     Evening,
+    /// Dusk at the airport, the sun 4 degrees under its horizon, the lights on: `--dusk`.
+    Dusk,
     /// After dark with the lights on: `--night`.
     Night,
 }
@@ -1045,7 +1050,8 @@ fn capture_flight(
     shown: ShownWeather,
 ) -> Result<()> {
     let ShownWeather { wet, rain, snow, wind, visibility, metar } = shown;
-    let night = time == CaptureTime::Night;
+    // The aircraft's lights and panel are on from sunset, as a pilot has them.
+    let night = matches!(time, CaptureTime::Night | CaptureTime::Dusk);
     // The flight itself flies the default weather.
     let weather = Weather::default();
     // The buildings get up to three minutes to settle before the flight starts: on a software
@@ -1167,6 +1173,7 @@ fn capture_flight(
         match time {
             CaptureTime::Afternoon => flight::afternoon_utc(),
             CaptureTime::Evening => flight::evening_utc(),
+            CaptureTime::Dusk => flight::dusk_utc(&world.airport),
             CaptureTime::Night => flight::night_utc(),
         },
     )?;
