@@ -285,6 +285,66 @@ fn a_calm_mirror_under_an_overcast_shows_the_deck() {
     assert!(mirror < deck + 12.0, "the mirror is {mirror:.1} bluer than red under a deck {deck:.1}");
 }
 
+/// A wave's face tilted away from the eye sends its reflection under the horizon, and on the sea
+/// that ray meets the next wave and goes on to the sky over the horizon: the resolve shades it
+/// with the sky there, not the ground. A mirror plate seen from 20 m, 4 degrees down: in the lower
+/// third of the frame, 11 to 24 degrees under the eye, the plate level mirrors the sky; its normal
+/// tilted 15 degrees north, away from the eye, it mirrors the eye's rays 6 to 19 degrees under the
+/// horizon, and, met more grazingly, is brighter (161 levels against 80). Shaded as the ground it
+/// was half as bright (50): such faces left a rough sea at a grazing view strewn with dark
+/// pixels, which the temporal pass smeared into rows of specks (KBOS 04R in a 25 kt wind; with 5
+/// degrees of tilt, the lower third still mirrors the sky, and the two agree). Reflections on
+/// screen are off, so the resolve alone shades the mirror.
+#[test]
+fn a_face_tilted_away_mirrors_the_sky_over_the_horizon() {
+    let (w, h) = (160u32, 96u32);
+    let (lat, lon) = (43.6 * DEG, -110.7 * DEG);
+    let centre = DVec3::from(to_ecef(lat, lon, 0.0));
+    let render = |tilt_deg: f32| -> Option<f64> {
+        let mut capture = Capture::for_test(w, h)?;
+        let s = 2000.0;
+        let t = tilt_deg.to_radians();
+        let plate = quad(
+            [[-s, -s, 0.0], [s, -s, 0.0], [s, s, 0.0], [-s, s, 0.0]],
+            [0.0, t.sin(), t.cos()],
+            [0.02, 0.03, 0.04],
+            [1.0, 0.05],
+        );
+        capture.add_pass_with(|gpu, layout| Box::new(Scene::new(gpu, layout, centre, plate)));
+        capture.renderer_mut().set_reflections(false);
+        let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let pitch = 4.0 * DEG;
+        let sun = 40.0 * DEG;
+        let inputs = FrameInputs {
+            eye_ecef: DVec3::from(to_ecef(lat, lon, 20.0)),
+            forward: (north * pitch.cos() + down * pitch.sin()).as_vec3(),
+            up: (-down * pitch.cos() + north * pitch.sin()).as_vec3(),
+            fov_y: 40.0f32.to_radians(),
+            sun: ((-north * 0.8 + east * 0.6) * sun.cos() - down * sun.sin()).normalize().as_vec3(),
+            exposure: Exposure::Manual(8.0),
+            dt: 1.0 / 60.0,
+        };
+        let _ = capture.frame(&inputs).expect("warm-up");
+        let px = capture.frame(&inputs).expect("the tilted mirror");
+        // The mirror's lower third, mean brightness.
+        let rows = h * 2 / 3..h;
+        let n = f64::from(rows.len() as u32 * w);
+        Some(
+            rows.flat_map(|y| (0..w).map(move |x| ((y * w + x) * 4) as usize))
+                .map(|i| px[i..i + 3].iter().map(|&c| f64::from(c)).sum::<f64>() / 3.0)
+                .sum::<f64>()
+                / n,
+        )
+    };
+    let Some(level) = render(0.0) else { return };
+    let tilted = render(15.0).unwrap();
+    println!("mirror brightness: level {level:.1}, its face tilted away 15 degrees {tilted:.1}");
+    assert!(
+        tilted > 0.8 * level,
+        "a face tilted away shows {tilted:.1} where the level mirror shows {level:.1}"
+    );
+}
+
 /// A calm mirror shows the clouds over it: the sky a ray meets is the sky the frame shows in its
 /// direction, cumulus and all, where the resolve's mirror had only the clear sky's table. A dark
 /// mirror 4 km a side seen from 20 m, 2 degrees down, under broken cumulus from 1 500 to 2 500 m:

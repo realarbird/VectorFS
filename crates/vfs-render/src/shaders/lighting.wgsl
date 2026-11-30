@@ -139,9 +139,21 @@ fn reflected(r: vec3f, normal_up: f32, height: f32, roughness: f32, sky_e: vec3f
     let band = vertical * clamp(roughness * 1.1, 0.05, 0.5);
     var sharp: vec3f;
     if (band <= 0.0) {
-        let ground = ray_sphere(vec3f(0.0, 0.0, above), r, BOTTOM) >= 0.0;
-        let sky_colour = textureSampleLevel(sky_view_lut, sky_view_sampler, sky_view_uv(r, above), 0.0).rgb;
-        sharp = select(mix(sky_colour, deck, covered), ground_colour, ground);
+        // Off a level surface only a wave's face, tilted away, sends a ray under the horizon, and
+        // that ray meets the next wave and goes on to the sky over the horizon: so it takes the
+        // sky there, not the ground. As ground, a rough sea at a grazing view was strewn with
+        // single dark pixels, which the temporal pass smeared into rows of specks (KBOS 04R in a
+        // 25 kt wind; Antigravity found them). A flat surface's rays never dip under it.
+        let horizon_z = -sqrt(max(0.0, above * above - BOTTOM * BOTTOM)) / above;
+        let z = max(r.z, horizon_z + 0.002);
+        let xy_len = length(r.xy);
+        let r_sky = select(
+            vec3f(0.0, 0.0, 1.0),
+            vec3f(r.xy * (sqrt(max(0.0, 1.0 - z * z)) / max(xy_len, 1e-6)), z),
+            xy_len > 1e-6,
+        );
+        let sky_colour = textureSampleLevel(sky_view_lut, sky_view_sampler, sky_view_uv(r_sky, above), 0.0).rgb;
+        sharp = mix(sky_colour, deck, covered);
     } else {
         let horizon_z = -sqrt(max(0.0, above * above - BOTTOM * BOTTOM)) / above;
         let above_horizon = r.z - horizon_z;
