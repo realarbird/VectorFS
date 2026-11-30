@@ -34,15 +34,12 @@ pub fn path() -> Option<PathBuf> {
     path.exists().then_some(path)
 }
 
-/// What of the exterior is drawn. From inside, its cabin parts would sit in the cockpit model, and
-/// its glass would tint the view a second time over the cockpit's own.
+/// What of the exterior is drawn. From inside, its cabin parts would sit in the cockpit model;
+/// its canopy glass stays on, as the cockpit model carries only instrument lenses and visors, not
+/// the windshield or side windows.
 pub fn exterior_visibility(from_cockpit: bool) -> Visibility {
     if from_cockpit {
-        Visibility {
-            glass: false,
-            hidden_prefixes: EXTERIOR_CABIN.map(str::to_owned).to_vec(),
-            ..Visibility::default()
-        }
+        Visibility { hidden_prefixes: EXTERIOR_CABIN.map(str::to_owned).to_vec(), ..Visibility::default() }
     } else {
         Visibility::default()
     }
@@ -896,10 +893,10 @@ mod tests {
     }
 
     #[test]
-    fn from_inside_the_exterior_hides_its_cabin_and_glass_and_the_cockpit_shows() {
+    fn from_inside_the_exterior_hides_its_cabin_and_keeps_its_glass_and_the_cockpit_shows() {
         assert_eq!(exterior_visibility(false), Visibility::default());
         let inside = exterior_visibility(true);
-        assert!(inside.drawn && !inside.glass);
+        assert!(inside.drawn && inside.glass);
         assert!(inside.hidden_prefixes.iter().any(|p| "seat_front_left_back".starts_with(p.as_str())));
         assert!(!cockpit_visibility(false).drawn);
         assert!(cockpit_visibility(true).drawn && cockpit_visibility(true).glass);

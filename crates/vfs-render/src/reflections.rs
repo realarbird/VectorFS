@@ -20,8 +20,6 @@ const NAME: &str = "reflections";
 pub(crate) struct Reflections {
     pub enabled: bool,
     layout: wgpu::BindGroupLayout,
-    /// The lit frame as the lamp light left it, which the pass reads while it writes the frame.
-    lit: wgpu::Texture,
     group: wgpu::BindGroup,
     pipeline: Hot<wgpu::RenderPipeline>,
 }
@@ -45,9 +43,8 @@ impl Reflections {
         let pipeline = Hot::new(gpu, NAME, resolve, move |gpu, source| {
             pipeline(gpu, source, &layouts.iter().collect::<Vec<_>>())
         });
-        let lit = lit_texture(gpu, targets);
-        let group = group(gpu, &layout, &lit);
-        Self { enabled: true, layout, lit, group, pipeline }
+        let group = group(gpu, &layout, &targets.lit);
+        Self { enabled: true, layout, group, pipeline }
     }
 
     pub fn reload(&mut self, gpu: &Gpu, reloads: &mut Reloads) {
@@ -55,8 +52,7 @@ impl Reflections {
     }
 
     pub fn resize(&mut self, gpu: &Gpu, targets: &Targets) {
-        self.lit = lit_texture(gpu, targets);
-        self.group = group(gpu, &self.layout, &self.lit);
+        self.group = group(gpu, &self.layout, &targets.lit);
     }
 
     /// Copies the lit frame and writes the frame again where a mirror's reflection changes.
@@ -74,7 +70,7 @@ impl Reflections {
         }
         encoder.copy_texture_to_texture(
             targets.hdr_texture.as_image_copy(),
-            self.lit.as_image_copy(),
+            targets.lit_texture.as_image_copy(),
             wgpu::Extent3d { width: targets.width, height: targets.height, depth_or_array_layers: 1 },
         );
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -125,22 +121,8 @@ fn pipeline(gpu: &Gpu, source: &str, groups: &[&wgpu::BindGroupLayout]) -> wgpu:
     })
 }
 
-fn lit_texture(gpu: &Gpu, targets: &Targets) -> wgpu::Texture {
-    gpu.device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("reflections lit frame"),
-        size: wgpu::Extent3d { width: targets.width, height: targets.height, depth_or_array_layers: 1 },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: HDR_FORMAT,
-        usage: wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING,
-        view_formats: &[],
-    })
-}
-
-fn group(gpu: &Gpu, layout: &wgpu::BindGroupLayout, lit: &wgpu::Texture) -> wgpu::BindGroup {
-    let view = lit.create_view(&wgpu::TextureViewDescriptor::default());
-    bind_group(gpu, layout, &[wgpu::BindingResource::TextureView(&view)])
+fn group(gpu: &Gpu, layout: &wgpu::BindGroupLayout, lit: &wgpu::TextureView) -> wgpu::BindGroup {
+    bind_group(gpu, layout, &[wgpu::BindingResource::TextureView(lit)])
 }
 
 #[cfg(test)]

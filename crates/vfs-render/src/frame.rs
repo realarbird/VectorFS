@@ -44,16 +44,34 @@ pub const FORWARD_WGSL: Shader = crate::shader!("shaders/forward.wgsl");
 pub fn forward_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("forward light"),
-        entries: &[wgpu::BindGroupLayoutEntry {
-            binding: 0,
-            visibility: wgpu::ShaderStages::FRAGMENT,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Storage { read_only: true },
-                has_dynamic_offset: false,
-                min_binding_size: None,
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
             },
-            count: None,
-        }],
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 2,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
+            },
+        ],
     })
 }
 
@@ -229,7 +247,7 @@ pub(crate) struct ViewUniform {
     /// xyz: each cascade's texel size, metres.
     pub cascade_texels: [f32; 4],
     /// x: mip bias for surface textures, log2 of the render scale (0 at full size). y: how wet
-    /// paved surfaces are, 0 to 1.
+    /// paved surfaces are, 0 to 1. z: how hard it rains, 0 to 1.
     pub detail: [f32; 4],
     /// xyz: the surface wind's velocity in ECEF axes, m/s, towards where it blows. w: the
     /// animation clock, seconds, wrapping every [`crate::CLOCK_WRAP_S`].
@@ -393,8 +411,13 @@ pub(crate) struct Targets {
     pub height: u32,
     pub hdr: wgpu::TextureView,
     /// The texture behind `hdr`, which the temporal pass copies its result into and the
-    /// reflections copy the lit frame from.
+    /// reflections and rainy transparent pass copy the lit frame from.
     pub hdr_texture: wgpu::Texture,
+    /// Scratch copy of the lit HDR frame, shared between screen-space reflections (before the
+    /// reflections pass) and refractive transparent surfaces (before the transparent pass when
+    /// raining). Zero extra VRAM over reflections alone.
+    pub lit_texture: wgpu::Texture,
+    pub lit: wgpu::TextureView,
     pub albedo: wgpu::TextureView,
     pub normal: wgpu::TextureView,
     pub motion: wgpu::TextureView,
@@ -432,11 +455,23 @@ impl Targets {
                 | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         });
+        let lit_texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("lit frame copy"),
+            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: crate::renderer::HDR_FORMAT,
+            usage: wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
         Self {
             width,
             height,
             hdr: hdr_texture.create_view(&wgpu::TextureViewDescriptor::default()),
             hdr_texture,
+            lit: lit_texture.create_view(&wgpu::TextureViewDescriptor::default()),
+            lit_texture,
             albedo: target("gbuffer albedo", GBUFFER_ALBEDO),
             normal: target("gbuffer normal", GBUFFER_NORMAL),
             motion: target("gbuffer motion", GBUFFER_MOTION),

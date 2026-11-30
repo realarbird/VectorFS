@@ -496,6 +496,19 @@ fn propeller_blur(rpm: f64) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// Airflow over the exterior canopy's glass: indicated airspeed across every pane plus propeller
+/// slipstream over forward-facing panes (~0 at idle up to ~14 m/s at full power). From inside the
+/// cockpit (`drops_only`), dry areas emit nothing so no sky reflection or tint lies over the view.
+fn windshield_rain(ias_mps: f64, rpm: f64, drops_only: bool) -> vfs_model::WindshieldRain {
+    let slipstream = (((rpm - 600.0) / 2_100.0).clamp(0.0, 1.0) * 14.0) as f32;
+    vfs_model::WindshieldRain {
+        enabled: true,
+        drops_only,
+        airspeed_mps: if ias_mps.is_finite() { ias_mps.max(0.0) as f32 } else { 0.0 },
+        slipstream_mps: slipstream,
+    }
+}
+
 #[cfg(test)]
 mod propeller_tests {
     #[test]
@@ -506,6 +519,16 @@ mod propeller_tests {
         assert_eq!(super::propeller_blur(2_700.0), 1.0);
         let steps: Vec<f32> = (0..=40).map(|i| super::propeller_blur(200.0 + 20.0 * f64::from(i))).collect();
         assert!(steps.windows(2).all(|w| w[1] >= w[0]));
+    }
+
+    #[test]
+    fn windshield_rain_carries_ias_and_prop_slipstream() {
+        let idle = super::windshield_rain(0.0, 600.0, false);
+        assert!(idle.enabled && !idle.drops_only && idle.airspeed_mps == 0.0 && idle.slipstream_mps == 0.0);
+        let cruise = super::windshield_rain(45.0, 2_700.0, true);
+        assert!(cruise.enabled && cruise.drops_only);
+        assert!((cruise.airspeed_mps - 45.0).abs() < 1e-6);
+        assert!((cruise.slipstream_mps - 14.0).abs() < 1e-6);
     }
 }
 
@@ -1229,6 +1252,7 @@ fn capture_flight(
         let pose = BodyTransform::from_snapshot(&snapshot);
         aircraft.set_pose(pose);
         aircraft.set_propeller_blur(propeller_blur(snapshot.sensors.rpm));
+        aircraft.set_windshield_rain(windshield_rain(snapshot.sensors.ias, snapshot.sensors.rpm, false));
         let lamps = lights::beams(
             &snapshot,
             &flight.aircraft,
@@ -1367,6 +1391,7 @@ fn capture_flight(
     };
     dev.open = false;
     aircraft.set_visibility(cockpit::exterior_visibility(true));
+    aircraft.set_windshield_rain(windshield_rain(snapshot.sensors.ias, snapshot.sensors.rpm, true));
     let (width, height) = capture.size();
     let size = (f64::from(width), f64::from(height));
     for (name, look) in COCKPIT_SHOTS {
@@ -1944,6 +1969,11 @@ impl Shell {
             model.set_visibility(cockpit::exterior_visibility(self.in_cockpit));
             model.set_emission(lights::exterior(&snapshot, &flight.aircraft));
             model.set_propeller_blur(propeller_blur(snapshot.sensors.rpm));
+            model.set_windshield_rain(windshield_rain(
+                snapshot.sensors.ias,
+                snapshot.sensors.rpm,
+                self.in_cockpit,
+            ));
         }
         if let Some(cockpit) = &mut self.cockpit {
             cockpit.update(gpu, &snapshot, &flight.aircraft, &self.joints, dt, self.in_cockpit);

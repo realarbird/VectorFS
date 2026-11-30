@@ -131,6 +131,7 @@ pub struct Renderer {
     fog: (f32, f32),
     /// The transparent passes' light, under the cloud layer (forward_light.rs).
     forward_light: ForwardLight,
+    forward_layout: wgpu::BindGroupLayout,
     forward_group: wgpu::BindGroup,
     /// The sub-pixel shift, NDC, last frame's projection had.
     jitter: glam::Vec2,
@@ -351,15 +352,10 @@ impl Renderer {
         let precipitation = Precipitation::new(gpu, &view_layout, &targets, &atmosphere, &cloud_shadow);
         let stand_in = StandIn::new(gpu, &targets);
         let forward_light = ForwardLight::new(gpu, &view_layout, &atmosphere, &cloud_shadow);
-        let forward_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("forward light"),
-            layout: &crate::frame::forward_layout(&gpu.device),
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: forward_light.buffer.as_entire_binding(),
-            }],
-        });
         let tonemap_sampler = linear_sampler(gpu, wgpu::AddressMode::ClampToEdge);
+        let forward_layout = crate::frame::forward_layout(&gpu.device);
+        let forward_group =
+            forward_group(gpu, &forward_layout, &forward_light.buffer, &targets.lit, &tonemap_sampler);
         let tonemap_group =
             tonemap_group(gpu, &tonemap_layout, &tonemap_uniform, &tonemap_sampler, &targets.hdr, &post);
 
@@ -404,6 +400,7 @@ impl Renderer {
             moon: None,
             fog: (0.0, 0.0),
             forward_light,
+            forward_layout,
             forward_group,
             jitter: glam::Vec2::ZERO,
             fov_y: 0.0,
@@ -696,6 +693,13 @@ impl Renderer {
         self.clouds.resize(gpu, &self.targets, &self.view_buffer, &self.atmosphere, &self.cloud_shadow);
         self.stand_in.resize(gpu, &self.targets);
         self.precipitation.resize(gpu, &self.targets);
+        self.forward_group = forward_group(
+            gpu,
+            &self.forward_layout,
+            &self.forward_light.buffer,
+            &self.targets.lit,
+            &self.tonemap_sampler,
+        );
         self.tonemap_group = tonemap_group(
             gpu,
             &self.tonemap_layout,
@@ -785,7 +789,7 @@ impl Renderer {
                 f32::from(u8::from(fitted.is_some())),
             ],
             cascade_texels: fitted.map_or([0.0; 4], |c| [c[0].1, c[1].1, c[2].1, 0.0]),
-            detail: [self.mip_bias(), self.wetness, 0.0, 0.0],
+            detail: [self.mip_bias(), self.wetness, self.precipitation.rain(), 0.0],
             environment: self.surface_wind.extend(self.clock).to_array(),
             moon: self.moon.map_or([0.0; 4], |centre| {
                 let towards = centre - inputs.eye_ecef;
@@ -1050,6 +1054,19 @@ impl Renderer {
             &self.lighting_targets,
             timer,
         );
+        // Copy the post-reflection lit frame only while it is raining, so windshield raindrops
+        // can refract what lies behind the glass with zero copy cost when dry.
+        if self.precipitation.rain() > 0.0 {
+            encoder.copy_texture_to_texture(
+                self.targets.hdr_texture.as_image_copy(),
+                self.targets.lit_texture.as_image_copy(),
+                wgpu::Extent3d {
+                    width: self.targets.width,
+                    height: self.targets.height,
+                    depth_or_array_layers: 1,
+                },
+            );
+        }
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("transparent"),
@@ -1299,6 +1316,24 @@ fn lighting_targets_group(
             wgpu::BindingResource::TextureView(&clouds.view),
             wgpu::BindingResource::Sampler(&clouds.sampler),
             wgpu::BindingResource::TextureView(&clouds.glow_view),
+        ],
+    )
+}
+
+fn forward_group(
+    gpu: &Gpu,
+    layout: &wgpu::BindGroupLayout,
+    irradiance: &wgpu::Buffer,
+    lit: &wgpu::TextureView,
+    sampler: &wgpu::Sampler,
+) -> wgpu::BindGroup {
+    bind_group(
+        gpu,
+        layout,
+        &[
+            irradiance.as_entire_binding(),
+            wgpu::BindingResource::TextureView(lit),
+            wgpu::BindingResource::Sampler(sampler),
         ],
     )
 }

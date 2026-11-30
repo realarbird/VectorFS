@@ -157,6 +157,35 @@ impl Emission {
     }
 }
 
+/// Airflow and opt-in state for rain beads and streaks on an exterior canopy's glass.
+///
+/// Off by default so cockpit instrument lenses, visors, and airport kit buildings stay dry.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct WindshieldRain {
+    /// Whether this model's glass panes collect and streak rain when the renderer's rain > 0.
+    pub enabled: bool,
+    /// When true (from inside the cockpit), dry areas of the glass emit nothing (`discard`),
+    /// avoiding outdoor sky reflection and tint over the cabin view so dry cockpit frames remain
+    /// byte-for-byte unchanged.
+    pub drops_only: bool,
+    /// Indicated airspeed along the aircraft's nose, m/s (drives aerodynamic shear on all panes).
+    pub airspeed_mps: f32,
+    /// Additional propeller slipstream over forward-facing panes, m/s.
+    pub slipstream_mps: f32,
+}
+
+impl WindshieldRain {
+    fn sanitized(self) -> Self {
+        let clean = |v: f32| if v.is_finite() { v.max(0.0) } else { 0.0 };
+        Self {
+            enabled: self.enabled,
+            drops_only: self.drops_only,
+            airspeed_mps: clean(self.airspeed_mps),
+            slipstream_mps: clean(self.slipstream_mps),
+        }
+    }
+}
+
 #[derive(Debug, Default)]
 struct ModelState {
     pose: BodyTransform,
@@ -172,6 +201,7 @@ struct ModelState {
     emission: Emission,
     emission_generation: u64,
     propeller_blur: f32,
+    windshield_rain: WindshieldRain,
     visibility: Visibility,
     visibility_generation: u64,
     /// The asset the pass draws now, once one has been uploaded.
@@ -308,6 +338,16 @@ impl ModelController {
 
     pub fn propeller_blur(&self) -> f32 {
         lock_state(&self.inner.0).propeller_blur
+    }
+
+    /// Sets whether this model's glass panes collect rain and the airflow (IAS + prop slipstream)
+    /// sweeping drops across them. Disabled by default.
+    pub fn set_windshield_rain(&self, rain: WindshieldRain) {
+        lock_state(&self.inner.0).windshield_rain = rain.sanitized();
+    }
+
+    pub fn windshield_rain(&self) -> WindshieldRain {
+        lock_state(&self.inner.0).windshield_rain
     }
 
     fn emission_snapshot(&self) -> (u64, Emission) {
@@ -502,9 +542,20 @@ struct DrawUniform {
     curr_world: [[f32; 4]; 4],
     prev_world: [[f32; 4]; 4],
     normal_matrix: [[f32; 4]; 4],
-    /// x: radiance per unit emissive factor; y: radiance of white on a panel face.
+    /// x: radiance per unit emissive factor; y: radiance of white on a panel face; z: propeller
+    /// blur; w: rain mode (0 = off, 1 = exterior glass + drops, 2 = drops only from inside).
     emission: [f32; 4],
-    _pad: [[f32; 4]; 3],
+    /// xyz: pane fixed unit tangent `e1` in node-local axes; w: flow velocity along `e1` (m/s).
+    rain_e1: [f32; 4],
+    /// xyz: pane fixed unit tangent `e2` in node-local axes; w: flow velocity along `e2` (m/s).
+    rain_e2: [f32; 4],
+    /// xy: pane integrated 2D flow offset in `(e1, e2)` (metres, mod 64); z: lifecycle clock
+    /// (seconds, mod 600); w: per-pane hash seed.
+    rain_state: [f32; 4],
+    /// Curved-pane arc-length unwrap derived from the pane's own vertex bounds (0 radius = flat):
+    /// x: mean wrap radius (m), y: min vertex projection onto pane normal (m), z: centre projection
+    /// onto `e2` (m), w: unused.
+    rain_wrap: [f32; 4],
 }
 
 struct GpuDrawItem {
@@ -630,12 +681,125 @@ pub(crate) fn back_to_front<T: Copy + Ord>(items: impl IntoIterator<Item = (T, V
     items.into_iter().map(|(i, _)| i).collect()
 }
 
-/// One connected piece of a primitive: a contiguous run of its indices, and the middle of its
-/// vertices' bounds in the node's frame.
+/// One connected piece of a primitive: a contiguous run of its indices, the middle of its
+/// vertices' bounds in the node's frame, and its normal-derived fixed tangent frame for rain.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Pane {
     pub indices: std::ops::Range<u32>,
     pub centre: Vec3,
+    /// Area-weighted mean outward normal in node-local axes (unit vector).
+    pub normal: Vec3,
+    /// Fixed unit tangent along projected aft airflow (`f_t`, or gravity if `f_t` vanishes).
+    pub e1: Vec3,
+    /// Fixed unit tangent `normal.cross(e1)` completing the right-handed pane frame.
+    pub e2: Vec3,
+    /// Integrated 2D raindrop flow offset in `(e1, e2)` metres (mod 64), advanced in `prepare`.
+    pub rain_disp: [f32; 2],
+    /// Curved-pane arc-length unwrap `[wrap_radius, min_n_proj, centre_e2, 0.0]`; `wrap_radius == 0`
+    /// for flat panes.
+    pub wrap: [f32; 4],
+    /// Dynamic draw-uniform slot for this pane when drawn in `draw_transparent`.
+    pub uniform_slot: u32,
+}
+
+impl Pane {
+    pub(crate) fn from_bounds(indices: std::ops::Range<u32>, centre: Vec3, normal: Vec3) -> Self {
+        let normal = normal.normalize_or(Vec3::X);
+        let (e1, e2) = pane_basis(normal);
+        Self { indices, centre, normal, e1, e2, rain_disp: [0.0; 2], wrap: [0.0; 4], uniform_slot: 0 }
+    }
+
+    fn from_mesh(
+        indices: std::ops::Range<u32>,
+        centre: Vec3,
+        vertices: &[ModelVertex],
+        tri_indices: &[u32],
+    ) -> Self {
+        let normal = mean_pane_normal(vertices, tri_indices);
+        let mut pane = Self::from_bounds(indices, centre, normal);
+        let (mut min_n, mut max_n) = (f32::INFINITY, f32::NEG_INFINITY);
+        let (mut min_e2, mut max_e2) = (f32::INFINITY, f32::NEG_INFINITY);
+        for &i in tri_indices {
+            if let Some(v) = vertices.get(i as usize) {
+                let p = Vec3::from(v.position);
+                let pn = p.dot(pane.normal);
+                let pe2 = p.dot(pane.e2);
+                min_n = min_n.min(pn);
+                max_n = max_n.max(pn);
+                min_e2 = min_e2.min(pe2);
+                max_e2 = max_e2.max(pe2);
+            }
+        }
+        if min_n.is_finite() && max_n.is_finite() && min_e2.is_finite() && max_e2.is_finite() {
+            let depth_n = max_n - min_n;
+            let half_e2 = 0.5 * (max_e2 - min_e2);
+            // Curved wrap-around pane (e.g. wrap windshield): unwrap arc length around (e2, normal)
+            // so drops stay round instead of stretching across the curved side corners.
+            if depth_n > 0.05 && half_e2 > 0.05 && depth_n > 0.12 * half_e2 {
+                let radius = 0.5 * (half_e2 + depth_n);
+                let centre_e2 = 0.5 * (min_e2 + max_e2);
+                pane.wrap = [radius, min_n, centre_e2, 0.0];
+            }
+        }
+        pane
+    }
+
+    /// Projected gravity and airflow velocity on this pane in `(e1, e2)` m/s.
+    pub(crate) fn rain_velocity(&self, rain: WindshieldRain) -> [f32; 2] {
+        // Model axes: +X forward, +Y up, +Z right.
+        let down = Vec3::NEG_Y;
+        let aft = Vec3::NEG_X;
+        let n = self.normal;
+        let g_t = down - n * n.dot(down);
+        let f_t = aft - n * n.dot(aft);
+        // Forward-facing panes receive propeller slipstream; side panes receive free-stream IAS.
+        let slip_weight = (n.x / 0.35).clamp(0.0, 1.0);
+        let v_air = rain.airspeed_mps + rain.slipstream_mps * slip_weight;
+        let air_speed = 0.042 * v_air * (v_air / (v_air + 10.0));
+        let grav_speed = 0.22;
+        let w = g_t * grav_speed + f_t * air_speed;
+        [w.dot(self.e1), w.dot(self.e2)]
+    }
+}
+
+/// Fixed orthonormal tangent basis `(e1, e2)` on a pane with outward normal `n`: `e1` lies along
+/// projected aft airflow `f_t` (falling back to projected gravity `g_t`), never rotating with speed.
+fn pane_basis(n: Vec3) -> (Vec3, Vec3) {
+    let aft = Vec3::NEG_X;
+    let down = Vec3::NEG_Y;
+    let f_t = aft - n * n.dot(aft);
+    let g_t = down - n * n.dot(down);
+    let e1 = if f_t.length_squared() > 1e-6 {
+        f_t.normalize()
+    } else if g_t.length_squared() > 1e-6 {
+        g_t.normalize()
+    } else {
+        n.any_orthonormal_vector()
+    };
+    let e2 = n.cross(e1).normalize_or(n.any_orthonormal_vector());
+    (e1, e2)
+}
+
+fn mean_pane_normal(vertices: &[ModelVertex], indices: &[u32]) -> Vec3 {
+    let mut sum = Vec3::ZERO;
+    for tri in indices.as_chunks::<3>().0 {
+        let (Some(v0), Some(v1), Some(v2)) =
+            (vertices.get(tri[0] as usize), vertices.get(tri[1] as usize), vertices.get(tri[2] as usize))
+        else {
+            continue;
+        };
+        let p0 = Vec3::from(v0.position);
+        let p1 = Vec3::from(v1.position);
+        let p2 = Vec3::from(v2.position);
+        let area = (p1 - p0).cross(p2 - p0).length().max(1e-6);
+        let n = Vec3::from(v0.normal) + Vec3::from(v1.normal) + Vec3::from(v2.normal);
+        sum += n.normalize_or_zero() * area;
+    }
+    if sum.length_squared() > 1e-8 {
+        sum.normalize()
+    } else {
+        vertices.iter().map(|v| Vec3::from(v.normal)).fold(Vec3::ZERO, |a, b| a + b).normalize_or(Vec3::X)
+    }
 }
 
 /// Regroups a primitive's triangles by connected piece, in order of each piece's first triangle,
@@ -645,7 +809,7 @@ pub(crate) struct Pane {
 pub(crate) fn panes(vertices: &[ModelVertex], indices: &[u32]) -> (Vec<u32>, Vec<Pane>) {
     let whole = |indices: &[u32]| {
         let centre = bounds_centre(vertices);
-        (indices.to_vec(), vec![Pane { indices: 0..indices.len() as u32, centre }])
+        (indices.to_vec(), vec![Pane::from_mesh(0..indices.len() as u32, centre, vertices, indices)])
     };
     if !indices.len().is_multiple_of(3) || indices.iter().any(|&i| i as usize >= vertices.len()) {
         return whole(indices);
@@ -693,7 +857,7 @@ pub(crate) fn panes(vertices: &[ModelVertex], indices: &[u32]) -> (Vec<u32>, Vec
         });
         let start = regrouped.len() as u32;
         regrouped.extend_from_slice(&list);
-        out.push(Pane { indices: start..regrouped.len() as u32, centre: (min + max) * 0.5 });
+        out.push(Pane::from_mesh(start..regrouped.len() as u32, (min + max) * 0.5, vertices, &list));
     }
     (regrouped, out)
 }
@@ -894,16 +1058,6 @@ impl GpuModelResources {
             }
         }
 
-        // One slot more than there are draws, for the propeller disc.
-        let capacity = (draw_count as u64 + 1).saturating_mul(draw_stride as u64);
-        if capacity > max_buf_size || usize::try_from(capacity).is_err() {
-            return Err(ModelError::BufferTooLarge {
-                label: "vfs-model draw uniforms".to_owned(),
-                size: capacity,
-                max_size: max_buf_size,
-            });
-        }
-
         let mut srgb_views: Vec<Option<wgpu::TextureView>> = (0..asset.images.len()).map(|_| None).collect();
         let mut linear_views: Vec<Option<wgpu::TextureView>> =
             (0..asset.images.len()).map(|_| None).collect();
@@ -948,7 +1102,8 @@ impl GpuModelResources {
                 });
                 gpu.queue.write_buffer(&vertex_buffer, 0, v_bytes);
 
-                // See-through primitives are regrouped by pane, so each pane sorts on its own.
+                // See-through primitives are regrouped by pane, so each pane sorts and streaks
+                // rain on its own normal-derived tangent basis.
                 let blend = materials_slice
                     .get(prim.material_index)
                     .is_some_and(|m| m.alpha_mode == AlphaMode::Blend);
@@ -956,7 +1111,10 @@ impl GpuModelResources {
                     panes(&prim.vertices, &prim.indices)
                 } else {
                     let all = 0..prim.indices.len() as u32;
-                    (prim.indices.clone(), vec![Pane { indices: all, centre: bounds_centre(&prim.vertices) }])
+                    (
+                        prim.indices.clone(),
+                        vec![Pane::from_bounds(all, bounds_centre(&prim.vertices), Vec3::X)],
+                    )
                 };
                 let i_bytes = bytemuck::cast_slice(&indices);
                 let index_buffer = device.create_buffer(&wgpu::BufferDescriptor {
@@ -984,6 +1142,28 @@ impl GpuModelResources {
                     index_count: prim.indices.len() as u32,
                 });
             }
+        }
+
+        // Slots 0..draws.len() hold each draw (and its first pane); slot draws.len() holds the
+        // propeller blur disc; any additional panes of multi-pane glass primitives follow.
+        let mut next_slot = (draws.len() + 1) as u32;
+        for (idx, item) in draws.iter_mut().enumerate() {
+            for (pane_idx, pane) in item.panes.iter_mut().enumerate() {
+                if pane_idx == 0 {
+                    pane.uniform_slot = idx as u32;
+                } else {
+                    pane.uniform_slot = next_slot;
+                    next_slot = next_slot.saturating_add(1);
+                }
+            }
+        }
+        let capacity = u64::from(next_slot).saturating_mul(draw_stride as u64);
+        if capacity > max_buf_size || usize::try_from(capacity).is_err() {
+            return Err(ModelError::BufferTooLarge {
+                label: "vfs-model draw uniforms".to_owned(),
+                size: capacity,
+                max_size: max_buf_size,
+            });
         }
 
         let draw_uniform_buffer = device.create_buffer(&wgpu::BufferDescriptor {
@@ -1058,6 +1238,8 @@ pub struct AircraftModelPass {
     glass_order: Vec<(usize, usize)>,
     /// How far the propeller has blurred into its disc, this frame.
     blur: f32,
+    /// Droplet lifecycle clock in seconds (mod 600), advanced with `FrameView::dt`.
+    rain_clock: f32,
     material_layout: wgpu::BindGroupLayout,
     draw_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
@@ -1268,6 +1450,7 @@ impl AircraftModelPass {
                 disc: resources.disc,
                 glass_order: Vec::new(),
                 blur: 0.0,
+                rain_clock: 0.0,
                 material_layout,
                 draw_layout,
                 sampler,
@@ -1704,25 +1887,80 @@ impl GeometryPass for AircraftModelPass {
         let curr_model_to_cam = curr_pose.model_to_camera_ecef(view.eye_ecef);
         let prev_model_to_cam = prev_pose.model_to_camera_ecef(view.eye_ecef);
 
+        let rain = self.controller.windshield_rain();
+        let dt = if view.dt.is_finite() { view.dt.clamp(0.0, 0.25) } else { 0.0 };
+        if rain.enabled {
+            self.rain_clock = (self.rain_clock + dt).rem_euclid(600.0);
+        }
+        let rain_mode = if !rain.enabled {
+            0.0
+        } else if rain.drops_only {
+            2.0
+        } else {
+            1.0
+        };
+
         let stride = self.draw_stride as usize;
         let elem_len = size_of::<DrawUniform>();
-        for (idx, item) in self.draws.iter().enumerate() {
+        for (idx, item) in self.draws.iter_mut().enumerate() {
             let curr_world = curr_model_to_cam * curr_nodes[item.node_index];
             let prev_world = prev_model_to_cam * prev_nodes[item.node_index];
             let upper3 = Mat3::from_mat4(curr_world);
             let normal_mat3 =
                 if upper3.determinant().abs() > 1e-8 { upper3.inverse().transpose() } else { upper3 };
             let normal_matrix = Mat4::from_mat3(normal_mat3);
-            let uniform = DrawUniform {
-                curr_world: curr_world.to_cols_array_2d(),
-                prev_world: prev_world.to_cols_array_2d(),
-                normal_matrix: normal_matrix.to_cols_array_2d(),
-                emission: self.draw_emission.get(idx).copied().unwrap_or([0.0; 4]),
-                _pad: [[0.0; 4]; 3],
-            };
-            let byte_offset = idx * stride;
-            self.upload_scratch[byte_offset..byte_offset + elem_len]
-                .copy_from_slice(bytemuck::bytes_of(&uniform));
+            let is_glass = self
+                .asset
+                .materials
+                .get(item.base_material_index)
+                .is_some_and(|m| m.alpha_mode == AlphaMode::Blend);
+            let base_emission = self.draw_emission.get(idx).copied().unwrap_or([0.0; 4]);
+            if is_glass {
+                for (pane_idx, pane) in item.panes.iter_mut().enumerate() {
+                    let vel = if rain.enabled { pane.rain_velocity(rain) } else { [0.0; 2] };
+                    if rain.enabled {
+                        // Wrap modulo 64 m (exact integer multiple of 16, 24, 48 cells/m) so wraps
+                        // never pop.
+                        pane.rain_disp[0] = (pane.rain_disp[0] + vel[0] * dt).rem_euclid(64.0);
+                        pane.rain_disp[1] = (pane.rain_disp[1] + vel[1] * dt).rem_euclid(64.0);
+                    }
+                    let mut emission = base_emission;
+                    emission[3] = rain_mode;
+                    let uniform = DrawUniform {
+                        curr_world: curr_world.to_cols_array_2d(),
+                        prev_world: prev_world.to_cols_array_2d(),
+                        normal_matrix: normal_matrix.to_cols_array_2d(),
+                        emission,
+                        rain_e1: [pane.e1.x, pane.e1.y, pane.e1.z, vel[0]],
+                        rain_e2: [pane.e2.x, pane.e2.y, pane.e2.z, vel[1]],
+                        rain_state: [
+                            pane.rain_disp[0],
+                            pane.rain_disp[1],
+                            self.rain_clock,
+                            ((idx * 13 + pane_idx * 7) % 97) as f32 * 0.0103,
+                        ],
+                        rain_wrap: pane.wrap,
+                    };
+                    let byte_offset = (pane.uniform_slot as usize) * stride;
+                    if let Some(slot) = self.upload_scratch.get_mut(byte_offset..byte_offset + elem_len) {
+                        slot.copy_from_slice(bytemuck::bytes_of(&uniform));
+                    }
+                }
+            } else {
+                let uniform = DrawUniform {
+                    curr_world: curr_world.to_cols_array_2d(),
+                    prev_world: prev_world.to_cols_array_2d(),
+                    normal_matrix: normal_matrix.to_cols_array_2d(),
+                    emission: base_emission,
+                    rain_e1: [0.0; 4],
+                    rain_e2: [0.0; 4],
+                    rain_state: [0.0; 4],
+                    rain_wrap: [0.0; 4],
+                };
+                let byte_offset = idx * stride;
+                self.upload_scratch[byte_offset..byte_offset + elem_len]
+                    .copy_from_slice(bytemuck::bytes_of(&uniform));
+            }
         }
 
         let glass: Vec<((usize, usize), Vec3)> = self
@@ -1751,7 +1989,10 @@ impl GeometryPass for AircraftModelPass {
                 prev_world: (prev_model_to_cam * prev_nodes[disc.node]).to_cols_array_2d(),
                 normal_matrix: Mat4::from_mat3(normal).to_cols_array_2d(),
                 emission: [0.0, 0.0, self.blur, 0.0],
-                _pad: [[0.0; 4]; 3],
+                rain_e1: [0.0; 4],
+                rain_e2: [0.0; 4],
+                rain_state: [0.0; 4],
+                rain_wrap: [0.0; 4],
             };
             if let Some(slot) = self.upload_scratch.get_mut(byte_offset..byte_offset + elem_len) {
                 slot.copy_from_slice(bytemuck::bytes_of(&uniform));
@@ -1835,11 +2076,11 @@ impl GeometryPass for AircraftModelPass {
             }
             if bound != Some(idx) {
                 pass.set_bind_group(1, &self.material_groups[item.material_index], &[]);
-                pass.set_bind_group(2, &self.draw_bind_group, &[(idx as u32) * self.draw_stride]);
                 pass.set_vertex_buffer(0, item.vertex_buffer.slice(..));
                 pass.set_index_buffer(item.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
                 bound = Some(idx);
             }
+            pass.set_bind_group(2, &self.draw_bind_group, &[pane.uniform_slot * self.draw_stride]);
             pass.draw_indexed(pane.indices.clone(), 0, 0..1);
         }
         // The blur disc, wherever the blades it stands in for are shown.

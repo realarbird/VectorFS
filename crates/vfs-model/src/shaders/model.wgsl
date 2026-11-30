@@ -32,8 +32,19 @@ struct DrawUniform {
     curr_world: mat4x4f,
     prev_world: mat4x4f,
     normal_matrix: mat4x4f,
-    // x: emitted radiance per unit emissive factor, y: emitted radiance of white on a panel face.
+    // x: emitted radiance per unit emissive factor, y: emitted radiance of white on a panel face,
+    // z: propeller blur, w: rain mode (0 = off, 1 = glass + drops, 2 = drops only from inside).
     emission: vec4f,
+    // xyz: pane fixed unit tangent e1 in node-local axes; w: flow velocity along e1 (m/s).
+    rain_e1: vec4f,
+    // xyz: pane fixed unit tangent e2 in node-local axes; w: flow velocity along e2 (m/s).
+    rain_e2: vec4f,
+    // xy: pane integrated 2D flow offset in (e1, e2) (metres, mod 64); z: lifecycle clock (s,
+    // mod 600); w: per-pane hash seed.
+    rain_state: vec4f,
+    // Curved-pane arc-length unwrap (0 radius = flat): x: mean wrap radius (m), y: min vertex
+    // projection onto pane normal (m), z: centre projection onto e2 (m).
+    rain_wrap: vec4f,
 }
 
 @group(2) @binding(0) var<uniform> draw: DrawUniform;
@@ -54,6 +65,7 @@ struct Varyings {
     @location(4) uv: vec2f,
     @location(5) current: vec4f,
     @location(6) previous: vec4f,
+    @location(7) local_pos: vec3f,
 }
 
 struct GBuffer {
@@ -76,6 +88,7 @@ fn vs_main(vertex: Vertex) -> Varyings {
     out.uv = vertex.uv;
     out.current = out.clip;
     out.previous = view.prev_view_proj * vec4f(world_prev, 1.0);
+    out.local_pos = vertex.position;
     return out;
 }
 
@@ -179,11 +192,156 @@ fn fs_main(in: Varyings, @builtin(front_facing) front_facing: bool) -> GBuffer {
     return out;
 }
 
+fn rain_hash3(cell: vec2f, seed: f32) -> vec3f {
+    var p = fract(vec3f(cell.x, cell.y, cell.x + cell.y) * vec3f(0.1031, 0.1030, 0.0973) + seed);
+    p += dot(p, p.yzx + 33.33);
+    return fract((p.xxy + p.yzz) * p.zyx);
+}
+
+// Evaluates a single sliding raindrop / aerodynamic streak layer in metric pane space.
+// Returns (dome_u, dome_v, bead_cov, trail_cov) where (dome_u, dome_v) is the local hemispherical
+// dome slope in (e1, e2) coordinates (|dome| <= ~0.95 inside a bead).
+fn eval_sliding_drops(
+    pane_uv: vec2f,
+    disp: vec2f,
+    flow_dir: vec2f,
+    flow_perp: vec2f,
+    cells_per_m: f32,
+    seed: f32,
+    rain_amount: f32,
+    stretch: f32,
+    time_s: f32,
+    m_per_px: f32,
+) -> vec4f {
+    let grid = (pane_uv - disp) * cells_per_m;
+    let base_cell = floor(grid);
+    let local = fract(grid);
+
+    let spawn_prob = mix(0.24, 0.92, rain_amount);
+    let aa_base = m_per_px * cells_per_m * 1.5;
+
+    var best_dome = vec2f(0.0);
+    var best_cov = 0.0;
+    var best_trail = 0.0;
+
+    for (var ox = -1; ox <= 1; ox = ox + 1) {
+        for (var oy = -1; oy <= 1; oy = oy + 1) {
+            let offset = vec2f(f32(ox), f32(oy));
+            let id = base_cell + offset;
+            let h = rain_hash3(id, seed);
+            if (h.z > spawn_prob) {
+                continue;
+            }
+            // Organic center jitter plus gentle cross-flow meander as drops slide.
+            let wobble = sin(time_s * 1.2 + h.x * 19.7 + dot(id, vec2f(1.3, 2.1))) * 0.06;
+            let center = vec2f(0.5) + (h.xy - 0.5) * 0.62 + flow_perp * wobble;
+            let d = (local - offset) - center;
+            let d_along = dot(d, flow_dir);
+            let d_perp = dot(d, flow_perp);
+
+            let r_cell = mix(0.058, 0.116, h.x) * mix(0.85, 1.15, rain_amount);
+            // Volume-conserving aerodynamic flattening/stretching with airspeed.
+            let rx = r_cell / sqrt(stretch);
+            let ry_front = r_cell * (1.0 + 0.35 * (stretch - 1.0));
+            let ry_back = r_cell * stretch;
+            let ry_eff = select(ry_back, ry_front, d_along >= 0.0);
+            let taper = select(
+                clamp(1.0 + 0.38 * (d_along / max(ry_back, 1e-4)), 0.42, 1.0),
+                1.0,
+                d_along >= 0.0,
+            );
+            let nx = d_perp / max(rx * taper, 1e-4);
+            let ny = d_along / max(ry_eff, 1e-4);
+            let dist = sqrt(nx * nx + ny * ny);
+            let aa = clamp(aa_base / max(rx, 1e-4), 0.04, 0.38);
+            let cov = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, dist);
+
+            if (cov > best_cov) {
+                // Contact-angle ~72 deg hemisphere slope (sin 72 deg ≈ 0.95).
+                let g_perp = nx * 0.95;
+                let g_along = ny * 0.82;
+                best_dome = flow_perp * g_perp + flow_dir * g_along;
+                best_cov = cov;
+            }
+
+            // Thin damp wake trailing behind moving drops (d_along < 0).
+            let trail_len = ry_back * (1.4 + 0.9 * stretch);
+            if (d_along < 0.0 && d_along > -trail_len) {
+                let t = clamp(-d_along / max(trail_len, 1e-4), 0.0, 1.0);
+                let trail_half_w = rx * mix(0.48, 0.18, t);
+                let tw = abs(d_perp) / max(trail_half_w, 1e-4);
+                let trail_aa = clamp(aa_base / max(trail_half_w, 1e-4), 0.08, 0.5);
+                let trail_profile = (1.0 - smoothstep(1.0 - trail_aa, 1.0 + trail_aa, tw)) * (1.0 - t) * (1.0 - t);
+                if (trail_profile > best_trail) {
+                    best_trail = trail_profile;
+                    if (best_cov < 0.15) {
+                        let g_trail = (d_perp / max(trail_half_w, 1e-4)) * 0.42 * trail_profile;
+                        best_dome = mix(best_dome, flow_perp * g_trail, trail_profile);
+                    }
+                }
+            }
+        }
+    }
+
+    return vec4f(best_dome, best_cov, best_trail);
+}
+
+// Fine stationary/clinging micro-beads held on the glass by surface tension.
+fn eval_micro_drops(
+    pane_uv: vec2f,
+    cells_per_m: f32,
+    seed: f32,
+    rain_amount: f32,
+    speed_clear: f32,
+    time_s: f32,
+    m_per_px: f32,
+) -> vec3f {
+    let grid = pane_uv * cells_per_m;
+    let id = floor(grid);
+    let local = fract(grid);
+    let h = rain_hash3(id, seed);
+    let spawn_prob = mix(0.14, 0.45, rain_amount) * speed_clear;
+    if (h.z > spawn_prob) {
+        return vec3f(0.0);
+    }
+    // Smooth droplet splash-and-evaporate lifecycle (exact integer cycles per 600 s).
+    let life = fract(time_s * (30.0 / 600.0) + h.z * 7.13);
+    let pulse = pow(sin(life * 3.14159265), 0.45);
+    let center = vec2f(0.5) + (h.xy - 0.5) * 0.52;
+    let d = local - center;
+    let r = mix(0.05, 0.11, h.x) * pulse * mix(0.8, 1.05, rain_amount);
+    if (r < 0.015) {
+        return vec3f(0.0);
+    }
+    let aa = clamp((m_per_px * cells_per_m * 1.5) / max(r, 1e-4), 0.06, 0.42);
+    let dist = length(d) / r;
+    let cov = (1.0 - smoothstep(1.0 - aa, 1.0 + aa, dist)) * pulse * 0.75;
+    let dome = (d / r) * 0.65;
+    return vec3f(dome, cov);
+}
+
 /// Glass over the lit frame, premultiplied. The pane reflects the sky by Schlick's Fresnel and
 /// glints where it mirrors the sun; its tint dims what's behind it and scatters a little light.
+/// When exterior windshield rain is enabled and precipitation is active, drops and airflow-driven
+/// streaks refract `forward_lit` with curved-dome Fresnel and sun specular highlights. In interior
+/// drops-only mode (`draw.emission.w > 1.5`), dry areas emit nothing so cockpit views add no sky
+/// reflection or tint.
 @fragment
 fn fs_glass(in: Varyings, @builtin(front_facing) front_facing: bool) -> @location(0) vec4f {
+    // Compute metric pixel footprint in uniform control flow before any rain early-out.
+    let m_per_px = max(length(dpdx(in.local_pos)), length(dpdy(in.local_pos)));
+
     let base_color = material.base_color_factor * textureSample(base_color_tex, mat_sampler, in.uv);
+    let rain_mode = draw.emission.w;
+    let drops_only = rain_mode > 1.5;
+    let rain = clamp(view.detail.z, 0.0, 1.0);
+    let eye_dist = length(in.world_pos);
+    let dist_fade = 1.0 - smoothstep(4.5, 10.0, eye_dist);
+
+    if (drops_only && (rain <= 1e-4 || dist_fade <= 1e-4)) {
+        discard;
+    }
+
     var n = normalize(in.normal);
     if (!front_facing) {
         n = -n;
@@ -200,8 +358,139 @@ fn fs_glass(in: Varyings, @builtin(front_facing) front_facing: bool) -> @locatio
     let alpha = clamp(tint + fresnel, 0.0, 1.0);
     // Behind low-visibility haze the pane fades into it: what's behind is already hazed.
     // Pre-exposed, as the frame it lies over (view.wgsl's eye.y).
-    let pane = vec4f(fresnel * sky + glint * sun + scattered, alpha) * fog_through(in.world_pos);
-    return vec4f(pane.rgb * view.eye.y, pane.a);
+    let fog = fog_through(in.world_pos);
+    let pane = vec4f(fresnel * sky + glint * sun + scattered, alpha) * fog;
+    let dry_out = select(vec4f(pane.rgb * view.eye.y, pane.a), vec4f(0.0), drops_only);
+
+    if (rain_mode < 0.5 || rain <= 1e-4 || dist_fade <= 1e-4) {
+        return dry_out;
+    }
+
+    // Per-pane fixed orthonormal tangent frame (e1, e2) derived from the pane's own local normal,
+    // plus its CPU-integrated 2D displacement so speed changes never rotate or jump the pattern.
+    // Curved wrap-around panes (draw.rain_wrap.x > 0) unwrap arc length around (e2, pane_n) so
+    // drops stay round across curved side corners with no hard-coded constants.
+    let e1 = draw.rain_e1.xyz;
+    let e2 = draw.rain_e2.xyz;
+    let wrap_r = draw.rain_wrap.x;
+    var pane_v = dot(in.local_pos, e2);
+    if (wrap_r > 1e-4) {
+        let pane_n = cross(e1, e2);
+        let dn = max(dot(in.local_pos, pane_n) - draw.rain_wrap.y, 0.02);
+        let de2 = pane_v - draw.rain_wrap.z;
+        pane_v = atan2(de2, dn) * wrap_r + draw.rain_wrap.z;
+    }
+    let pane_uv = vec2f(dot(in.local_pos, e1), pane_v);
+    let vel = vec2f(draw.rain_e1.w, draw.rain_e2.w);
+    let disp = draw.rain_state.xy;
+    let time_s = draw.rain_state.z;
+    let pane_seed = draw.rain_state.w;
+
+    let speed = length(vel);
+    let flow_dir = select(vec2f(1.0, 0.0), vel / speed, speed > 1e-4);
+    let flow_perp = vec2f(-flow_dir.y, flow_dir.x);
+    let stretch = 1.0 + clamp(speed * 2.2, 0.0, 3.6);
+
+    // Layer 1: primary sliding beads / cruise streaks (16 cells/m = 6.25 cm pitch).
+    let l1 = eval_sliding_drops(
+        pane_uv,
+        disp,
+        flow_dir,
+        flow_perp,
+        16.0,
+        0.17 + pane_seed,
+        rain,
+        stretch,
+        time_s,
+        m_per_px,
+    );
+    // Layer 2: secondary smaller beads moving at 0.75x speed (24 cells/m = 4.17 cm pitch).
+    let l2 = eval_sliding_drops(
+        pane_uv + vec2f(0.31, 0.47),
+        disp * 0.75,
+        flow_dir,
+        flow_perp,
+        24.0,
+        0.63 + pane_seed,
+        rain,
+        1.0 + (stretch - 1.0) * 0.75,
+        time_s,
+        m_per_px,
+    );
+    // Layer 3: fine surface-tension micro-beads (48 cells/m = 2.08 cm pitch), thinning at high speed.
+    let speed_clear = mix(1.0, 0.50, clamp((speed - 0.25) / 1.0, 0.0, 1.0));
+    let l3 = eval_micro_drops(
+        pane_uv + vec2f(0.19, 0.73),
+        48.0,
+        0.89 + pane_seed,
+        rain,
+        speed_clear,
+        time_s,
+        m_per_px,
+    );
+
+    // Combine layers smoothly without doubling slopes where drops overlap.
+    var dome = l1.xy;
+    var bead_cov = l1.z;
+    if (l2.z > bead_cov) {
+        dome = mix(dome, l2.xy, l2.z);
+        bead_cov = l2.z;
+    }
+    if (l3.z > bead_cov) {
+        dome = mix(dome, l3.xy, l3.z);
+        bead_cov = l3.z;
+    }
+    let trail_cov = max(l1.w, l2.w * 0.85);
+    let rain_alpha_scale = dist_fade * smoothstep(0.0, 0.06, rain);
+    let drop_cov = clamp(bead_cov + trail_cov * 0.38, 0.0, 1.0) * rain_alpha_scale;
+
+    if (drop_cov <= 1e-4) {
+        if (drops_only) {
+            discard;
+        }
+        return dry_out;
+    }
+
+    // Build an orthonormal tangent frame at the pixel's true normal (stays unit-length even at
+    // 90-degree wrap-around corners) and construct the curved hemisphere normal of the water bead.
+    let raw_u = (draw.curr_world * vec4f(e1, 0.0)).xyz;
+    let proj_u = raw_u - n * dot(n, raw_u);
+    let world_u = select(normalize(raw_u), normalize(proj_u), length(proj_u) > 1e-4);
+    let outward_n = select(-n, n, front_facing);
+    let world_v = normalize(cross(outward_n, world_u));
+    let dome_r2 = min(dot(dome, dome), 0.94);
+    let dome_z = sqrt(max(1.0 - dome_r2, 0.06));
+    let tangent_delta = world_u * dome.x + world_v * dome.y;
+    let n_drop = normalize(n * dome_z + tangent_delta);
+
+    // Converging water lens refraction of the pre-exposed lit HDR frame behind the glass.
+    let base_uv = in.clip.xy * view.viewport.zw;
+    let refract_dist = select(0.012, 0.036, bead_cov > 0.15);
+    let shifted_clip = view.view_proj * vec4f(in.world_pos - tangent_delta * refract_dist, 1.0);
+    let shifted_w = max(shifted_clip.w, 1e-4);
+    let shifted_uv = vec2f(
+        shifted_clip.x / shifted_w * 0.5 + 0.5,
+        0.5 - shifted_clip.y / shifted_w * 0.5,
+    );
+    let uv_delta = clamp(shifted_uv - base_uv, vec2f(-0.045), vec2f(0.045));
+    let sample_uv = clamp(base_uv + uv_delta, vec2f(0.002), vec2f(0.998));
+    let refracted_hdr = textureSampleLevel(forward_lit, forward_sampler, sample_uv, 0.0).rgb;
+
+    // Water Fresnel (F0 = 0.02), hemisphere sky reflection, internal meniscus rim darkening,
+    // and crisp sun specular highlight.
+    let drop_ndotv = clamp(abs(dot(n_drop, to_eye)), 0.0, 1.0);
+    let drop_fresnel = 0.02 + 0.98 * pow(1.0 - drop_ndotv, 5.0);
+    let up_ecef = vec3f(view.ecef_to_local[0].z, view.ecef_to_local[1].z, view.ecef_to_local[2].z);
+    let sky_hemi = mix(0.10, 1.0, clamp(dot(n_drop, up_ecef) * 0.5 + 0.5, 0.0, 1.0));
+    let drop_glint = pow(max(dot(n_drop, half_way), 0.0), 180.0) * 16.0 * drop_fresnel;
+    let meniscus_rim = smoothstep(0.55, 0.96, sqrt(dome_r2)) * bead_cov;
+    let pane_tint = select(tint, 0.0, drops_only);
+    let drop_trans = (1.0 - drop_fresnel) * (1.0 - pane_tint) * mix(1.0, 0.62, meniscus_rim);
+    let drop_spec = (drop_fresnel * sky * sky_hemi + drop_glint * sun) * fog * view.eye.y;
+    let drop_rgb = refracted_hdr * drop_trans + drop_spec;
+
+    // Exact premultiplied blend between dry glass (transparent 0 in drops_only mode) and drop.
+    return vec4f(mix(dry_out.rgb, drop_rgb, drop_cov), mix(dry_out.a, 1.0, drop_cov));
 }
 
 /// A spinning two-blade propeller as the disc it sweeps, premultiplied. At radius r a blade's

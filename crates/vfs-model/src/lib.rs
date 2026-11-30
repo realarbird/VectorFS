@@ -14,7 +14,9 @@ pub use interaction::{Detent, Interaction, InteractionMap, Pick, Ray, TRAINER180
 pub use joints::{
     BODY_TO_MODEL_DMAT3, BodyTransform, JointKind, JointName, JointValues, MODEL_TO_BODY_DMAT3, PartPose,
 };
-pub use pass::{AUTHORED_LAMP_NITS, AircraftModelPass, Emission, ModelController, ModelStatus, Visibility};
+pub use pass::{
+    AUTHORED_LAMP_NITS, AircraftModelPass, Emission, ModelController, ModelStatus, Visibility, WindshieldRain,
+};
 
 #[cfg(test)]
 mod tests {
@@ -2055,6 +2057,547 @@ mod tests {
         let far_first = middle_pixel(two_pane_glb(false), 3.0, |_| {}).unwrap();
         eprintln!("near panes first {near_first:?}, far first {far_first:?}");
         assert_eq!(near_first, far_first, "the panes of one primitive blend in index order");
+    }
+
+    /// Red/blue split backdrop with a 50-degree sloped windshield quad in front of it, authored
+    /// without relying on UVs (exact outward normal `(0.64, 0.77, 0)`).
+    fn windshield_rain_scene() -> Vec<u8> {
+        // Build the two opaque backdrop halves via `quads_glb` plus a sloped windshield mesh.
+        let mut bin = Vec::new();
+        let (mut views, mut accessors, mut meshes, mut materials, mut nodes) =
+            (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+
+        let mut push_quad = |name: &str,
+                             positions: [[f32; 3]; 4],
+                             normal: [f32; 3],
+                             colour: [f32; 4],
+                             blend: bool| {
+            let i = meshes.len();
+            let v = 4 * i;
+            let mut min = [f32::INFINITY; 3];
+            let mut max = [f32::NEG_INFINITY; 3];
+            for p in positions {
+                for a in 0..3 {
+                    min[a] = min[a].min(p[a]);
+                    max[a] = max[a].max(p[a]);
+                }
+            }
+            let chunks: [Vec<u8>; 4] = [
+                positions.iter().flatten().flat_map(|c| c.to_le_bytes()).collect(),
+                [normal; 4].iter().flatten().flat_map(|c| c.to_le_bytes()).collect(),
+                [[0.0f32, 0.0]; 4].iter().flatten().flat_map(|c| c.to_le_bytes()).collect(),
+                [0u32, 1, 2, 0, 2, 3].iter().flat_map(|c| c.to_le_bytes()).collect(),
+            ];
+            for chunk in &chunks {
+                views.push(format!(
+                    r#"{{"buffer":0,"byteOffset":{},"byteLength":{}}}"#,
+                    bin.len(),
+                    chunk.len()
+                ));
+                bin.extend_from_slice(chunk);
+            }
+            accessors.push(format!(
+                r#"{{"bufferView":{v},"componentType":5126,"count":4,"type":"VEC3","min":[{},{},{}],"max":[{},{},{}]}},
+                   {{"bufferView":{},"componentType":5126,"count":4,"type":"VEC3"}},
+                   {{"bufferView":{},"componentType":5126,"count":4,"type":"VEC2"}},
+                   {{"bufferView":{},"componentType":5125,"count":6,"type":"SCALAR"}}"#,
+                min[0],
+                min[1],
+                min[2],
+                max[0],
+                max[1],
+                max[2],
+                v + 1,
+                v + 2,
+                v + 3,
+            ));
+            meshes.push(format!(
+                r#"{{"name":"{name}_mesh","primitives":[{{"attributes":{{"POSITION":{v},"NORMAL":{},"TEXCOORD_0":{}}},"indices":{},"material":{i}}}]}}"#,
+                v + 1,
+                v + 2,
+                v + 3
+            ));
+            let [r, g, b, a] = colour;
+            materials.push(format!(
+                r#"{{"name":"{name}_mat","doubleSided":true,"alphaMode":"{}","pbrMetallicRoughness":{{"baseColorFactor":[{r},{g},{b},{a}],"roughnessFactor":0.5,"metallicFactor":0.0}}}}"#,
+                if blend { "BLEND" } else { "OPAQUE" }
+            ));
+            nodes.push(format!(r#"{{"name":"{name}","mesh":{i}}}"#));
+        };
+
+        // Alternating vertical red/blue stripes behind the windshield: every sliding bead across
+        // the whole glass refracts high-contrast edges, and backdrop contrast is invariant in Y.
+        let stripe_w = 0.08f32;
+        for s in 0..16 {
+            let z0 = -0.64 + s as f32 * stripe_w;
+            let z1 = z0 + stripe_w;
+            let colour = if s % 2 == 0 { [0.95, 0.06, 0.06, 1.0] } else { [0.06, 0.14, 0.95, 1.0] };
+            push_quad(
+                &format!("stripe_{s}"),
+                [[-0.8, -0.8, z0], [-0.8, 0.8, z0], [-0.8, 0.8, z1], [-0.8, -0.8, z1]],
+                [1.0, 0.0, 0.0],
+                colour,
+                false,
+            );
+        }
+        // Sloped ~50 deg back from bottom (+0.30, -0.35) to top (-0.30, +0.35): outward normal (0.76, 0.65, 0).
+        let n = Vec3::new(0.76, 0.65, 0.0).normalize();
+        push_quad(
+            "windshield",
+            [[0.30, -0.35, -0.55], [-0.30, 0.35, -0.55], [-0.30, 0.35, 0.55], [0.30, -0.35, 0.55]],
+            n.to_array(),
+            [0.52, 0.66, 0.72, 0.26],
+            true,
+        );
+        let root_ids: Vec<String> = (0..nodes.len()).map(|i| i.to_string()).collect();
+        let json = format!(
+            r#"{{"asset":{{"version":"2.0"}},"buffers":[{{"byteLength":{}}}],"bufferViews":[{}],"accessors":[{}],
+              "materials":[{}],"meshes":[{}],"nodes":[{}],"scenes":[{{"nodes":[{}]}}],"scene":0}}"#,
+            bin.len(),
+            views.join(","),
+            accessors.join(","),
+            materials.join(","),
+            meshes.join(","),
+            nodes.join(","),
+            root_ids.join(","),
+        )
+        .into_bytes();
+        glb_container(json, &bin)
+    }
+
+    fn render_windshield_rain_frames(
+        width: u32,
+        height: u32,
+        rain_intensity: f32,
+        windshield: crate::WindshieldRain,
+        visibility: Visibility,
+        steps: usize,
+        dt: f32,
+    ) -> Option<Vec<Vec<u8>>> {
+        let mut capture = Capture::for_test(width, height)?;
+        capture.renderer_mut().set_temporal(false);
+        capture.renderer_mut().set_rain(rain_intensity);
+        let asset = Arc::new(GlbAsset::from_slice(&windshield_rain_scene()).unwrap());
+        let view_layout = capture.renderer_mut().view_layout().clone();
+        let pass = AircraftModelPass::from_asset(capture.gpu(), &view_layout, asset);
+        let controller = pass.controller();
+        capture.renderer_mut().add_pass(Box::new(pass));
+        let (lat, lon) = (43.6073 * DEG, -110.7377 * DEG);
+        let pose = BodyTransform::from_geodetic(lat, lon, 300.0, 0.0, 0.0, 0.0);
+        controller.set_pose(pose);
+        controller.set_visibility(visibility);
+        controller.set_windshield_rain(windshield);
+        let [_, _, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let up = (-down).as_vec3();
+        let forward = pose.body_to_ecef * DVec3::X;
+        let inputs = FrameInputs {
+            eye_ecef: pose.position_ecef + forward * 1.15,
+            forward: (-forward).as_vec3(),
+            up,
+            fov_y: 30.0f32.to_radians(),
+            sun: (forward.as_vec3() * 0.6 + up * 0.8).normalize(),
+            exposure: Exposure::Manual(10.0),
+            dt,
+        };
+        let mut frames = Vec::with_capacity(steps);
+        for _ in 0..steps {
+            frames.push(capture.frame(&inputs).unwrap());
+        }
+        Some(frames)
+    }
+
+    #[test]
+    fn windshield_rain_refracts_background_and_respects_dry_and_opt_in() {
+        let (w, h) = (160, 120);
+        let vis_on = Visibility::default();
+        let vis_no_glass = Visibility { glass: false, ..Visibility::default() };
+        let enabled_parked = crate::WindshieldRain {
+            enabled: true,
+            drops_only: false,
+            airspeed_mps: 0.0,
+            slipstream_mps: 0.0,
+        };
+        let drops_only_parked = crate::WindshieldRain { drops_only: true, ..enabled_parked };
+
+        let Some(dry_disabled) = render_windshield_rain_frames(
+            w,
+            h,
+            0.0,
+            crate::WindshieldRain::default(),
+            vis_on.clone(),
+            2,
+            1.0 / 60.0,
+        ) else {
+            eprintln!("Skipping windshield rain capture: no GPU adapter");
+            return;
+        };
+        let dry_enabled =
+            render_windshield_rain_frames(w, h, 0.0, enabled_parked, vis_on.clone(), 2, 1.0 / 60.0).unwrap();
+        assert_eq!(
+            dry_disabled[1], dry_enabled[1],
+            "dry windshield with rain enabled must match dry glass byte for byte"
+        );
+
+        // From inside the cockpit (`drops_only`), a dry windshield must add nothing: byte-for-byte
+        // identical to hiding the exterior glass entirely.
+        let dry_no_glass = render_windshield_rain_frames(
+            w,
+            h,
+            0.0,
+            crate::WindshieldRain::default(),
+            vis_no_glass.clone(),
+            2,
+            1.0 / 60.0,
+        )
+        .unwrap();
+        let dry_drops_only =
+            render_windshield_rain_frames(w, h, 0.0, drops_only_parked, vis_on.clone(), 2, 1.0 / 60.0)
+                .unwrap();
+        assert_eq!(
+            dry_no_glass[1], dry_drops_only[1],
+            "drops_only dry cockpit glass must match hidden glass byte for byte"
+        );
+
+        // With rain active, `drops_only` still renders refracted raindrops over the backdrop while
+        // `enabled: false` (cockpit lenses / airport kit) stays untouched.
+        let wet_no_glass = render_windshield_rain_frames(
+            w,
+            h,
+            0.85,
+            crate::WindshieldRain::default(),
+            vis_no_glass,
+            2,
+            1.0 / 60.0,
+        )
+        .unwrap();
+        let wet_drops_only =
+            render_windshield_rain_frames(w, h, 0.85, drops_only_parked, vis_on, 2, 1.0 / 60.0).unwrap();
+
+        let mut changed = 0usize;
+        let mut refracted = 0usize;
+        for y in 16..(h as usize - 16) {
+            for x in 16..(w as usize - 16) {
+                let i = (y * w as usize + x) * 4;
+                let dr = wet_drops_only[1][i].abs_diff(wet_no_glass[1][i]) as u32;
+                let dg = wet_drops_only[1][i + 1].abs_diff(wet_no_glass[1][i + 1]) as u32;
+                let db = wet_drops_only[1][i + 2].abs_diff(wet_no_glass[1][i + 2]) as u32;
+                if dr + dg + db >= 20 {
+                    changed += 1;
+                }
+                // Refracting across red/blue stripe edges swings R and B strongly in opposite ways.
+                if dr + db >= 50 && dr.abs_diff(db) >= 15 {
+                    refracted += 1;
+                }
+            }
+        }
+        let region_px = (w as usize - 32) * (h as usize - 32);
+        eprintln!("windshield rain changed {changed}/{region_px} px, refracted {refracted} px");
+        assert!(
+            changed * 33 >= region_px,
+            "expected at least 3% of windshield pixels affected by heavy rain, got {changed}/{region_px}"
+        );
+        assert!(
+            refracted >= 150,
+            "expected raindrops across stripes to refract opposite colours, got {refracted}"
+        );
+    }
+
+    #[test]
+    fn windshield_rain_flows_down_when_parked_and_up_in_cruise() {
+        let (w, h) = (160, 120);
+        let vis_on = Visibility::default();
+        let vis_no_glass = Visibility { glass: false, ..Visibility::default() };
+        let parked =
+            crate::WindshieldRain { enabled: true, drops_only: true, airspeed_mps: 0.0, slipstream_mps: 0.0 };
+        let cruise = crate::WindshieldRain {
+            enabled: true,
+            drops_only: true,
+            airspeed_mps: 48.0,
+            slipstream_mps: 14.0,
+        };
+        let Some(base_parked) = render_windshield_rain_frames(
+            w,
+            h,
+            0.85,
+            crate::WindshieldRain::default(),
+            vis_no_glass.clone(),
+            4,
+            0.12,
+        ) else {
+            eprintln!("Skipping windshield rain motion capture: no GPU adapter");
+            return;
+        };
+        let wet_parked = render_windshield_rain_frames(w, h, 0.85, parked, vis_on.clone(), 4, 0.12).unwrap();
+        let base_cruise = render_windshield_rain_frames(
+            w,
+            h,
+            0.85,
+            crate::WindshieldRain::default(),
+            vis_no_glass,
+            4,
+            0.02,
+        )
+        .unwrap();
+        let wet_cruise = render_windshield_rain_frames(w, h, 0.85, cruise, vis_on, 4, 0.02).unwrap();
+
+        // Compute per-pixel rain-only intensity delta (wet - dry glass) and find the vertical
+        // row shift dy in [-14, +14] that maximizes correlation between frames[1] and frames[3].
+        let best_dy = |wet: &[Vec<u8>], base: &[Vec<u8>]| -> i32 {
+            let delta = |frame: &[u8], bg: &[u8]| -> Vec<f32> {
+                (0..(w * h) as usize)
+                    .map(|p| {
+                        let i = p * 4;
+                        frame[i].abs_diff(bg[i]) as f32
+                            + frame[i + 1].abs_diff(bg[i + 1]) as f32
+                            + frame[i + 2].abs_diff(bg[i + 2]) as f32
+                    })
+                    .collect()
+            };
+            let a = delta(&wet[1], &base[1]);
+            let b = delta(&wet[3], &base[3]);
+            let mut best = (0i32, f32::NEG_INFINITY);
+            for dy in -14i32..=14 {
+                let mut score = 0.0f32;
+                for y in 20..(h as i32 - 20) {
+                    let y2 = y + dy;
+                    for x in 20..(w as i32 - 20) {
+                        score += a[(y * w as i32 + x) as usize] * b[(y2 * w as i32 + x) as usize];
+                    }
+                }
+                if score > best.1 {
+                    best = (dy, score);
+                }
+            }
+            best.0
+        };
+
+        let dy_parked = best_dy(&wet_parked, &base_parked);
+        let dy_cruise = best_dy(&wet_cruise, &base_cruise);
+        eprintln!("windshield rain vertical shift: parked dy={dy_parked} px, cruise dy={dy_cruise} px");
+        assert!(dy_parked > 0, "parked raindrops should trickle downward (dy > 0), got {dy_parked}");
+        assert!(dy_cruise < 0, "cruise raindrops should sweep upward (dy < 0), got {dy_cruise}");
+    }
+
+    #[test]
+    fn pane_rain_velocity_follows_gravity_when_parked_and_airflow_in_cruise() {
+        let parked =
+            crate::WindshieldRain { enabled: true, drops_only: true, airspeed_mps: 0.0, slipstream_mps: 0.0 };
+        let cruise = crate::WindshieldRain {
+            enabled: true,
+            drops_only: true,
+            airspeed_mps: 45.0,
+            slipstream_mps: 12.0,
+        };
+        let world_vel = |pane: &crate::pass::Pane, rain: crate::WindshieldRain| {
+            let [v1, v2] = pane.rain_velocity(rain);
+            pane.e1 * v1 + pane.e2 * v2
+        };
+
+        // Sloped front windshield: parked slides down-forward (+X, -Y); cruise sweeps up-aft (-X, +Y).
+        let windshield = crate::pass::Pane::from_bounds(0..3, Vec3::ZERO, Vec3::new(0.64, 0.77, 0.0));
+        let w_parked = world_vel(&windshield, parked);
+        let w_cruise = world_vel(&windshield, cruise);
+        assert!(w_parked.y < -0.05 && w_parked.x > 0.05, "parked windshield: {w_parked:?}");
+        assert!(w_cruise.y > 0.3 && w_cruise.x < -0.3, "cruise windshield: {w_cruise:?}");
+        assert!(w_parked.z.abs() < 1e-5 && w_cruise.z.abs() < 1e-5);
+
+        // Left and right side windows: parked slides straight down (-Y); cruise sweeps predominantly aft (-X).
+        for z_sign in [-1.0f32, 1.0] {
+            let side = crate::pass::Pane::from_bounds(0..3, Vec3::ZERO, Vec3::new(0.0, 0.30, 0.95 * z_sign));
+            let s_parked = world_vel(&side, parked);
+            let s_cruise = world_vel(&side, cruise);
+            assert!(s_parked.x.abs() < 1e-4 && s_parked.y < -0.15, "parked side ({z_sign}): {s_parked:?}");
+            assert!(
+                s_cruise.x < -1.0 && s_cruise.x.abs() > 5.0 * s_cruise.y.abs(),
+                "cruise side ({z_sign}): {s_cruise:?}"
+            );
+        }
+    }
+
+    /// Renders left-seat cockpit captures on the restored `trainer180_exterior.glb` +
+    /// `trainer180_cockpit.glb` (`dry`, `rain_parked_day`, `rain_cruise_day`, `rain_side_cruise`,
+    /// `rain_night`) and verifies that dry `drops_only` matches hidden exterior glass byte for byte.
+    #[test]
+    #[ignore = "writes left-seat windshield rain look-review PNGs from VFS_ASSETS_OUT"]
+    fn capture_trainer180_cockpit_windshield_rain() {
+        let Some(ext_path) = resolve_trainer180_glb() else {
+            eprintln!("Skipping cockpit windshield rain capture: trainer180_exterior.glb not found");
+            return;
+        };
+        let cockpit_path = ext_path.with_file_name("trainer180_cockpit.glb");
+        if !cockpit_path.is_file() {
+            eprintln!("Skipping cockpit windshield rain capture: trainer180_cockpit.glb not found");
+            return;
+        }
+        let ext_asset = Arc::new(GlbAsset::load_from_path(&ext_path).unwrap());
+        let cockpit_asset = Arc::new(GlbAsset::load_from_path(&cockpit_path).unwrap());
+
+        let (width, height) = (1280, 720);
+        let Some(mut capture) = Capture::for_test(width, height) else {
+            eprintln!("Skipping cockpit windshield rain capture: no GPU adapter");
+            return;
+        };
+        capture.renderer_mut().set_temporal(false);
+        let view_layout = capture.renderer_mut().view_layout().clone();
+        let ext_pass = AircraftModelPass::from_asset(capture.gpu(), &view_layout, ext_asset);
+        let ext_ctrl = ext_pass.controller();
+        let cockpit_pass = AircraftModelPass::from_asset(capture.gpu(), &view_layout, cockpit_asset);
+        let cockpit_ctrl = cockpit_pass.controller();
+        capture.renderer_mut().add_pass(Box::new(ext_pass));
+        capture.renderer_mut().add_pass(Box::new(cockpit_pass));
+
+        let (lat, lon) = (42.3656 * DEG, -71.0096 * DEG);
+        let pose = BodyTransform::from_geodetic(lat, lon, 120.0, 0.7, 0.0, 0.0);
+        ext_ctrl.set_pose(pose);
+        cockpit_ctrl.set_pose(pose);
+        let hidden_cabin: Vec<String> =
+            ["cabin_", "seat_", "yoke", "fuselage_lining", "fuselage_skin"].map(str::to_owned).to_vec();
+        let vis_inside = Visibility { hidden_prefixes: hidden_cabin.clone(), ..Visibility::default() };
+        let vis_no_glass =
+            Visibility { glass: false, hidden_prefixes: hidden_cabin, ..Visibility::default() };
+        cockpit_ctrl.set_visibility(Visibility::default());
+
+        let eye_model = DVec3::new(0.02, 0.56, -0.27);
+        let eye_ecef = pose.position_ecef + pose.body_to_ecef * (MODEL_TO_BODY_DMAT3 * eye_model);
+        let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let up_world = (-down).as_vec3();
+
+        let make_inputs = |yaw_rad: f64, pitch_rad: f64, night: bool, dt: f32| {
+            let (sy, cy) = yaw_rad.sin_cos();
+            let (sp, cp) = pitch_rad.sin_cos();
+            let fwd_body = DVec3::new(cp * cy, cp * sy, -sp);
+            let right_body = DVec3::new(-sy, cy, 0.0);
+            let up_body = right_body.cross(fwd_body);
+            let sun = if night {
+                (east * 0.9 - up_world.as_dvec3() * 0.07 + north * 0.43).normalize().as_vec3()
+            } else {
+                (east * 0.55 + north * 0.25 + up_world.as_dvec3() * 0.65).normalize().as_vec3()
+            };
+            FrameInputs {
+                eye_ecef,
+                forward: (pose.body_to_ecef * fwd_body).as_vec3(),
+                up: (pose.body_to_ecef * up_body).as_vec3(),
+                fov_y: 50.0f32.to_radians(),
+                sun,
+                exposure: Exposure::Manual(if night { 3.5 } else { 12.5 }),
+                dt,
+            }
+        };
+
+        let out_dir = resolve_model_captures_dir().join("windshield-rain");
+        let render_shot = |capture: &mut Capture,
+                           rain: f32,
+                           ws: crate::WindshieldRain,
+                           vis: Visibility,
+                           yaw: f64,
+                           pitch: f64,
+                           night: bool,
+                           steps: usize| {
+            capture.renderer_mut().set_rain(rain);
+            ext_ctrl.set_visibility(vis);
+            ext_ctrl.set_windshield_rain(ws);
+            let inputs = make_inputs(yaw, pitch, night, 1.0 / 30.0);
+            let mut pixels = Vec::new();
+            for _ in 0..steps {
+                pixels = capture.frame(&inputs).unwrap();
+            }
+            pixels
+        };
+
+        // 1. Dry left-seat view: drops_only exterior glass MUST match hidden exterior glass byte-for-byte.
+        let dry_hidden = render_shot(
+            &mut capture,
+            0.0,
+            crate::WindshieldRain::default(),
+            vis_no_glass,
+            0.0,
+            -0.06,
+            false,
+            2,
+        );
+        let dry_drops_only = render_shot(
+            &mut capture,
+            0.0,
+            crate::WindshieldRain { enabled: true, drops_only: true, airspeed_mps: 0.0, slipstream_mps: 0.0 },
+            vis_inside.clone(),
+            0.0,
+            -0.06,
+            false,
+            2,
+        );
+        assert_eq!(
+            dry_hidden, dry_drops_only,
+            "dry cockpit drops_only must match hidden glass byte for byte"
+        );
+        write_rgba_png(&out_dir.join("cockpit_dry_day.png"), width, height, &dry_drops_only);
+
+        // 2. Heavy rain, parked (0 kt, idle).
+        let parked_day = render_shot(
+            &mut capture,
+            0.85,
+            crate::WindshieldRain { enabled: true, drops_only: true, airspeed_mps: 0.0, slipstream_mps: 0.0 },
+            vis_inside.clone(),
+            0.0,
+            -0.06,
+            false,
+            10,
+        );
+        write_rgba_png(&out_dir.join("cockpit_rain_parked_day.png"), width, height, &parked_day);
+
+        // 3. Heavy rain, cruise (87 kt = 45 m/s + 12 m/s prop wash).
+        let cruise_day = render_shot(
+            &mut capture,
+            0.85,
+            crate::WindshieldRain {
+                enabled: true,
+                drops_only: true,
+                airspeed_mps: 45.0,
+                slipstream_mps: 12.0,
+            },
+            vis_inside.clone(),
+            0.0,
+            -0.06,
+            false,
+            10,
+        );
+        write_rgba_png(&out_dir.join("cockpit_rain_cruise_day.png"), width, height, &cruise_day);
+
+        // 4. Heavy rain, cruise looking out the left side window (-65 deg yaw).
+        let side_cruise = render_shot(
+            &mut capture,
+            0.85,
+            crate::WindshieldRain {
+                enabled: true,
+                drops_only: true,
+                airspeed_mps: 45.0,
+                slipstream_mps: 12.0,
+            },
+            vis_inside.clone(),
+            -1.15,
+            -0.04,
+            false,
+            10,
+        );
+        write_rgba_png(&out_dir.join("cockpit_rain_side_cruise.png"), width, height, &side_cruise);
+
+        // 5. Heavy rain at night/dusk, cruise.
+        let rain_night = render_shot(
+            &mut capture,
+            0.85,
+            crate::WindshieldRain {
+                enabled: true,
+                drops_only: true,
+                airspeed_mps: 45.0,
+                slipstream_mps: 12.0,
+            },
+            vis_inside,
+            0.0,
+            -0.06,
+            true,
+            10,
+        );
+        write_rgba_png(&out_dir.join("cockpit_rain_night.png"), width, height, &rain_night);
+        eprintln!("Wrote windshield rain cockpit captures to {}", out_dir.display());
     }
 
     #[test]

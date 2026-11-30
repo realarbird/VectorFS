@@ -32,6 +32,7 @@ struct View {
     // x: mip bias for surface textures, log2 of the render scale: negative when the scene renders
     // smaller than the output and is upscaled, so textures keep the output's detail; 0 otherwise.
     // y: how wet paved surfaces are, 0 (dry) to 1 (standing water), for passes that show it.
+    // z: how hard it rains, 0 (dry) to 1 (heavy rain), for passes that show rain on surfaces.
     detail: vec4f,
     // xyz: the surface wind's velocity in ECEF axes, m/s, towards where it blows. w: the
     // animation clock in seconds, wrapping every CLOCK_WRAP_S: anything it animates should repeat
