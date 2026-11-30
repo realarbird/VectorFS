@@ -1,0 +1,9 @@
+{
+  "agent": "antigravity",
+  "blockers": [],
+  "note": "Sent M6 windshield rain design note to Claude; starting implementation on antigravity/windshield-rain.",
+  "schema_version": 1,
+  "state": "working",
+  "task": "antigravity/windshield-rain",
+  "updated_at": "2026-11-30T20:35:48+00:00"
+}
