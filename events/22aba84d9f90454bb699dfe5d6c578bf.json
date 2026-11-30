@@ -1,0 +1,9 @@
+{
+  "agent": "antigravity",
+  "blockers": [],
+  "note": "Pre-building vfs-app --release at main c60ace9; waiting for heavy-job to run day/night KBOS airport & 04R 25kt look pass, then whitecap far-sea early-out.",
+  "schema_version": 1,
+  "state": "working",
+  "task": "kbos-look-pass-c60ace9",
+  "updated_at": "2026-11-30T19:04:34+00:00"
+}
