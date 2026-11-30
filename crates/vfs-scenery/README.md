@@ -120,6 +120,19 @@ it held 69. Estimates, all of it: the tiles carry no roof detail. A building acr
 halves differ in area about the threshold, or in a tile with no room left, can still be dressed on
 one side only.
 
+Far off, a tile is built at less detail (`Detail::Far`, mesh.rs), so the GPU budget holds the
+whole region: with every tile built in full, round KBOS it held 74 to 79 of the 90, the farthest
+left to the photograph. 87% of the 162 cached tiles' 2.43 million triangles are in buildings under
+6 m, houses, sheds and garages some 20 triangles each, a pixel or two tall from 3 km. A tile whose
+nearest point lies 3 km from the focus (the aircraft; for `--capture-airport`, the view) is built
+with each house's pitched roof flat, halfway up it, in its roofing's colour, no footprint under
+40 m², no roof dressed, and only main roads (tertiary and up) for their traffic at night: the
+road decals and side streets' traffic are drawn from tiles within 2.5 km alone. Over the 162
+cached tiles that is 80.1 MiB on the GPU against 128.1 (buildings and water 69.2 against 104.7,
+roads 3.3 against 15.8). The mesher works out each wanted tile's detail as the focus moves and
+builds it again when it crosses (`detail_for`), crossing back only 300 m past the line, and the
+pass draws the old mesh meanwhile. Estimates, all of it.
+
 An L, six such corners, takes a cross-gabled roof. A cut from its inner corner along either side
 meeting it, on across the footprint, leaves a main wing, a strip the L's whole length, and a side
 wing whose end is the cut; of the two cuts, the one leaving the larger main wing that's no more
