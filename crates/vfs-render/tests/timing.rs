@@ -70,6 +70,7 @@ fn every_pass_is_timed_under_its_name() {
             "decals",
             "occlusion",
             "cloud shadow",
+            "forward light",
             "lighting",
             "lamp light",
             "stars",
