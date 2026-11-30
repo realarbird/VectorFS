@@ -4,6 +4,7 @@ mod atmosphere;
 mod capture;
 mod cloud_noise;
 mod clouds;
+mod forward_light;
 mod frame;
 mod glow;
 mod gpu;

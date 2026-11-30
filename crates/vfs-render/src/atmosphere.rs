@@ -85,7 +85,8 @@ impl Atmosphere {
         let irradiance = gpu.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("sky irradiance"),
             size: 32,
-            usage: wgpu::BufferUsages::STORAGE,
+            // Copied out by a test to compare with the forward light.
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
             mapped_at_creation: false,
         });
         let lut_sampler = linear_sampler(gpu, wgpu::AddressMode::ClampToEdge);

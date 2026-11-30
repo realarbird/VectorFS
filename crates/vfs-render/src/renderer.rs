@@ -10,6 +10,7 @@ use crate::atmosphere::{
     texture_entry_dim, uniform_entry,
 };
 use crate::clouds::{CLOUD_SHADOW, CloudLayer, CloudShadowMap, Clouds, HAZE_LIGHT};
+use crate::forward_light::ForwardLight;
 use crate::frame::{
     CascadeViews, FOG_WGSL, FrameView, GeometryPass, OverlayPass, Targets, VIEW_WGSL, ViewUniform,
 };
@@ -128,6 +129,8 @@ pub struct Renderer {
     /// The low-visibility haze: extinction per metre past the clear atmosphere's, and its
     /// layer's top, metres above the ellipsoid.
     fog: (f32, f32),
+    /// The transparent passes' light, under the cloud layer (forward_light.rs).
+    forward_light: ForwardLight,
     forward_group: wgpu::BindGroup,
     /// The sub-pixel shift, NDC, last frame's projection had.
     jitter: glam::Vec2,
@@ -347,12 +350,13 @@ impl Renderer {
         let stars = Stars::new(gpu, &view_layout, &atmosphere);
         let precipitation = Precipitation::new(gpu, &view_layout, &targets, &atmosphere, &cloud_shadow);
         let stand_in = StandIn::new(gpu, &targets);
+        let forward_light = ForwardLight::new(gpu, &view_layout, &atmosphere, &cloud_shadow);
         let forward_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("forward light"),
             layout: &crate::frame::forward_layout(&gpu.device),
             entries: &[wgpu::BindGroupEntry {
                 binding: 0,
-                resource: atmosphere.irradiance.as_entire_binding(),
+                resource: forward_light.buffer.as_entire_binding(),
             }],
         });
         let tonemap_sampler = linear_sampler(gpu, wgpu::AddressMode::ClampToEdge);
@@ -399,6 +403,7 @@ impl Renderer {
             sidereal: 0.0,
             moon: None,
             fog: (0.0, 0.0),
+            forward_light,
             forward_group,
             jitter: glam::Vec2::ZERO,
             fov_y: 0.0,
@@ -527,6 +532,7 @@ impl Renderer {
         self.clouds.reload(gpu, &mut reloads);
         self.stars.reload(gpu, &mut reloads);
         self.precipitation.reload(gpu, &mut reloads);
+        self.forward_light.reload(gpu, &mut reloads);
         self.stand_in.reload(gpu, &mut reloads);
         for pass in &mut self.passes {
             pass.reload(gpu, &mut reloads);
@@ -992,6 +998,7 @@ impl Renderer {
             inputs.dt,
         );
         self.clouds.shadow(&mut encoder, &self.cloud_shadow, timer);
+        self.forward_light.run(&mut encoder, &self.view_group, timer);
         draw_fullscreen(
             &mut encoder,
             "lighting",
@@ -1337,6 +1344,73 @@ fn upscaled_target(gpu: &Gpu, (width, height): (u32, u32)) -> wgpu::Texture {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The forward light's two vec4s, and the atmosphere's clear ones, after a frame.
+    fn forward_and_clear(capture: &mut crate::Capture) -> ([[f32; 4]; 2], [[f32; 4]; 2]) {
+        let (device, queue) = (capture.gpu().device.clone(), capture.gpu().queue.clone());
+        let renderer = capture.renderer_mut();
+        let readback = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("forward light readback"),
+            size: 64,
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        encoder.copy_buffer_to_buffer(&renderer.forward_light.buffer, 0, &readback, 0, 32);
+        encoder.copy_buffer_to_buffer(&renderer.atmosphere.irradiance, 0, &readback, 32, 32);
+        queue.submit([encoder.finish()]);
+        readback.slice(..).map_async(wgpu::MapMode::Read, |result| result.unwrap());
+        device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+        let values: Vec<f32> = bytemuck::cast_slice(&readback.slice(..).get_mapped_range().unwrap()).to_vec();
+        let vec4 = |i: usize| [values[i], values[i + 1], values[i + 2], values[i + 3]];
+        ([vec4(0), vec4(4)], [vec4(8), vec4(12)])
+    }
+
+    /// Transparent surfaces (glass, a propeller disc) take the light under the cloud layer, as
+    /// the resolve's surfaces do. With a clear sky it is the atmosphere's, to the bit; under a full
+    /// deck 300 m over the eye the sun is gone and the sky's light is the deck's, near grey. The
+    /// atmosphere's clear values had stood in for it under any sky, and in an overcast a propeller
+    /// disc's painted tips showed as a bright ring and glass glinted with the hidden sun.
+    #[test]
+    fn the_forward_light_is_the_light_under_the_cloud_layer() {
+        let Some(mut capture) = crate::Capture::for_test(64, 64) else { return };
+        let (lat, lon) = (42.36_f64.to_radians(), -71.01_f64.to_radians());
+        let [north, _, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let sun = 40_f64.to_radians();
+        let inputs = FrameInputs {
+            eye_ecef: DVec3::from(vfs_core::geodesy::to_ecef(lat, lon, 300.0)),
+            forward: north.as_vec3(),
+            up: (-down).as_vec3(),
+            fov_y: 40_f32.to_radians(),
+            sun: (north * sun.cos() - down * sun.sin()).normalize().as_vec3(),
+            exposure: Exposure::Manual(12.0),
+            dt: 1.0 / 60.0,
+        };
+        capture.frame(&inputs).unwrap();
+        let (open, clear) = forward_and_clear(&mut capture);
+        assert_eq!(open, clear);
+        capture.renderer_mut().set_clouds(Some(CloudLayer {
+            base_m: 600.0,
+            top_m: 1400.0,
+            ground_m: 0.0,
+            coverage: 1.0,
+            visibility_m: 50_000.0,
+            wind_ecef: Vec3::ZERO,
+            cirrus: 0.0,
+            cirrus_m: 0.0,
+        }));
+        capture.frame(&inputs).unwrap();
+        let ([sky, sun_light], [clear_sky, clear_sun]) = forward_and_clear(&mut capture);
+        let length = |v: [f32; 4]| (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+        println!(
+            "forward light under a full deck: sky {sky:?} against {clear_sky:?}, sun {:.3} of the clear {:.3}",
+            length(sun_light),
+            length(clear_sun)
+        );
+        assert!(length(sun_light) < 0.05 * length(clear_sun), "{sun_light:?} under the deck");
+        let blue = |v: [f32; 4]| v[2] / v[0];
+        assert!(blue(sky) < 0.8 * blue(clear_sky), "{sky:?} against the clear sky's {clear_sky:?}");
+    }
 
     /// By day the frame is written as it was; after dusk the pre-exposure rises smoothly to 128,
     /// at most a tenth of a stop for each tenth of a degree the sun sinks (some 24 s), and stays
