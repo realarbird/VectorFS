@@ -260,6 +260,16 @@ fn whitecaps(plane: vec2f, wind: vec2f, fetch: f32, dx: vec2f, dy: vec2f) -> f32
 // the order of 40 nits from an office or a block of flats; an estimate. A house's walls give off a
 // share of it (the vertex's `windows`, mesh.rs).
 const LIT_SHARE: f32 = 0.35;
+// Floors: late in the evening an office or a block of flats is lit floor by floor, a floor where
+// people still are mostly lit and the rest mostly dark, not every floor alike. FLOOR_OCCUPIED of
+// each building's floors light 0.6 to 0.95 of their panes, the rest 0.05 to 0.3, so the mean stays
+// LIT_SHARE. A building is told by where its walls stand from (`base`, the same on every wall of
+// it to well under a centimetre), so a lit floor runs round it; by squares of the plane, floors had
+// broken off at the squares' edges. Seen from the harbour at night, downtown's towers had glowed
+// as even tan slabs. Estimates.
+const FLOOR_OCCUPIED: f32 = 0.29;
+const LIT_FLOOR_SHARE: vec2f = vec2f(0.6, 0.95);
+const DARK_FLOOR_SHARE: vec2f = vec2f(0.05, 0.3);
 // The facades (mesh.rs's `facade`): a bay's width along the wall, metres, and its pane's place in
 // it, as shares of the bay across (x to y) and of the storey up (z to w). Punched windows in a
 // masonry wall; ribbon windows, a band of glass along each storey broken by mullions; a curtain
@@ -324,6 +334,7 @@ fn panes(
     plane: vec2f,
     height: f32,
     rise: f32,
+    base: f32,
     normal: vec3f,
     facade: u32,
     street: bool,
@@ -350,20 +361,22 @@ fn panes(
     // Cells to a pixel, along the wall and up it.
     let w = vec2f(max(abs(dot(dx, along)), abs(dot(dy, along))) / bay, max(abs(dhx), abs(dhy)) / STOREY_M);
     let pane = box_share(cell.x, w.x, opening.x, opening.y) * box_share(cell.y, w.y, opening.z, opening.w);
-    let lit = select(0.0, 1.0, lattice(vec2i(floor(cell))) < select(LIT_SHARE, SHOP_LIT_SHARE, shop));
+    // This floor's share of lit panes, by its building (where its walls stand from, to the
+    // centimetre) and its storey.
+    let floor_seed = i32(lattice(vec2i(i32(round(base * 100.0)), 4241)) * 65536.0);
+    let storey = i32(floor(cell.y));
+    let occupied = lattice(vec2i(storey, floor_seed)) < FLOOR_OCCUPIED;
+    let range = select(DARK_FLOOR_SHARE, LIT_FLOOR_SHARE, occupied);
+    let floor_share = mix(range.x, range.y, lattice(vec2i(storey + 7919, floor_seed)));
+    let lit = select(0.0, 1.0, lattice(vec2i(floor(cell))) < select(floor_share, SHOP_LIT_SHARE, shop));
     let fade = smoothstep(0.15, 0.3, max(w.x, w.y));
     let w_b = max(length(dx), length(dy)) / 35.0;
     let b_keep = 1.0 - smoothstep(0.25, 0.6, w_b);
     let b_noise = value_noise(plane / 35.0 + outward * 0.37) - 0.5;
-    let s1_keep = 1.0 - smoothstep(0.15, 0.35, w.y);
-    let s1_noise = value_noise(vec2f(along_m / 24.0 + across_m / 13.0, cell.y)) - 0.5;
-    let s3_keep = 1.0 - smoothstep(0.15, 0.35, w.y / 3.0);
-    let s3_noise = value_noise(vec2f(along_m / 40.0 + across_m / 19.0 + 7.1, cell.y / 3.0)) - 0.5;
-    let far_lit = LIT_SHARE * clamp(
-        1.0 + 1.5 * b_noise * b_keep + 0.9 * s1_noise * s1_keep + 0.8 * s3_noise * s3_keep,
-        0.35,
-        1.65,
-    );
+    // Each floor its own share while a pixel spans under about half a storey; past that, their
+    // mean.
+    let floor_keep = 1.0 - smoothstep(0.3, 0.8, w.y);
+    let far_lit = mix(LIT_SHARE, floor_share, floor_keep) * clamp(1.0 + 1.5 * b_noise * b_keep, 0.35, 1.65);
     return vec3f(pane, mix(lit, select(far_lit, SHOP_LIT_SHARE, shop), fade), select(0.0, 1.0, shop));
 }
 
@@ -525,7 +538,7 @@ fn surf(distance: f32, across: f32, plane: vec2f, wind: vec2f, dx: vec2f, dy: ve
     let wall = (1.0 - in.water) * step(0.5 / 63.0, in.windows);
     let facade = in.facade & 3u;
     let street = (in.facade & 4u) == 0u;
-    let grid = panes(in.plane, in.height, in.level - in.base, normal, facade, street, dx, dy, dhx, dhy);
+    let grid = panes(in.plane, in.height, in.level - in.base, in.base, normal, facade, street, dx, dy, dhx, dhy);
     let glass = glazing(grid, wall);
     let framed = wall * select(0.0, 1.0, facade == 2u && abs(dot(normal, draw.up.xyz)) <= 0.3);
     let clad = select(in.albedo, cladding(in.albedo, in.plane, in.height, normal, facade, dx, dy, dhx, dhy), wall > 0.0);

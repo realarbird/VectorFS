@@ -2237,8 +2237,8 @@ fn brick_and_clapboard_show_close_up() {
 /// along some of its stretches, dark glass by day and lit displays at night, and the storey over it
 /// keeps its windows. Seen from 250 m off the long south face of a 309 m block, 12 m tall, against
 /// the same block on a raised base of 5 cm (a part over a podium, which takes none): by day some
-/// stretches of its street storey are darker than the raised block's, at night brighter, and the
-/// storey above is the same in both.
+/// stretches of its street storey are darker than the raised block's, at night brighter, and by day
+/// the storey above is the same in both.
 #[test]
 fn street_storeys_take_shopfronts() {
     use vfs_render::{Capture, Exposure, FrameInputs};
@@ -2334,8 +2334,10 @@ fn street_storeys_take_shopfronts() {
     // Some stretches are shops and some not, about half; the storey over them is the same.
     assert!((0.15..0.85).contains(&darker), "{darker:.2} of the street storey darker by day");
     assert!((0.15..0.85).contains(&brighter), "{brighter:.2} of the street storey brighter at night");
-    // At night the lit shops' bloom reaches a level or two up into it (2.9 at most here).
-    assert!(unchanged(&day_over) <= 2.0 && unchanged(&night_over) <= 4.0);
+    // By day; at night the raised block, its walls standing 5 cm higher, is another building to
+    // the floors' lighting (the shader's floors go by where a building's walls stand from), and its
+    // floors light otherwise.
+    assert!(unchanged(&day_over) <= 2.0);
 }
 
 #[test]
@@ -5062,6 +5064,76 @@ fn a_vertical_glass_wall_blends_across_the_horizon_without_a_red_night_band() {
         peak_horizon_red <= baseline_red + 10.0,
         "red twilight band at night horizon: peak {peak_horizon_red:.1} vs baseline {baseline_red:.1}"
     );
+}
+
+/// A tower at night is lit floor by floor: from 300 m, where each storey spans about three
+/// pixels and the panes have given way to their mean, some of its floors stand out bright and the
+/// rest dim, each lit floor running across the wall, so its rows vary up the tower (0.65 of
+/// their mean) where a spread of shares about one mean had left them 0.36. Over many buildings
+/// the share stays LIT_SHARE: from 1.2 km, where floors fall under a pixel, the distant towers
+/// test reads as it did.
+#[test]
+fn a_tower_at_night_is_lit_floor_by_floor() {
+    use crate::mesh::{CURTAIN, facade};
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (240, 320);
+    let Some(mut capture) = Capture::for_test(SIZE.0, SIZE.1) else {
+        return;
+    };
+    capture.add_reference_ground();
+    let (lat, lon) = geo(key(), DVec2::new(2048.0, 2048.0), 4096);
+    let s = surface(-surface(0.0).geoid(lat, lon) as f32);
+    let mut t =
+        tile(ring(&[(1950, 1950), (2048, 1950), (2048, 2150), (1950, 2150)]), Vec::new(), Some(100.0));
+    t.buildings[0].id = Some((0..).find(|&id| facade(100.0, 1.0, false, id) == CURTAIN).unwrap());
+    t.buildings[0].attributes.colour = Some("#9a8f80".into());
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+    link.want([Arc::new(t)]).unwrap();
+    let [n, e, d] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -d;
+    let target = DVec3::from(to_ecef(lat, lon, 50.0));
+    let eye = target + e * 300.0;
+    let inputs = FrameInputs {
+        eye_ecef: eye,
+        forward: (target - eye).normalize().as_vec3(),
+        up: up.as_vec3(),
+        fov_y: 30_f32.to_radians(),
+        sun: (-up * 0.5 + n).normalize().as_vec3(),
+        exposure: Exposure::Manual(0.18 * 8192.0),
+        dt: 1.0 / 60.0,
+    };
+    let start = Instant::now();
+    while link.status().gpu_tiles != 1 {
+        capture.frame(&inputs).unwrap();
+        assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+    }
+    capture.frame(&inputs).unwrap();
+    let px = capture.frame(&inputs).unwrap();
+    link.shutdown();
+    if let Some(out) = std::env::var_os("VFS_ASSETS_OUT") {
+        let file = std::fs::File::create(std::path::Path::new(&out).join("tower-floors.png")).unwrap();
+        let mut enc = png::Encoder::new(file, SIZE.0, SIZE.1);
+        enc.set_color(png::ColorType::Rgba);
+        enc.set_depth(png::BitDepth::Eight);
+        enc.write_header().unwrap().write_image_data(&px).unwrap();
+    }
+    // The wall's rows through the frame's middle, each averaged over the middle columns.
+    let rows: Vec<f64> = (SIZE.1 / 5..SIZE.1 * 4 / 5)
+        .map(|y| {
+            (SIZE.0 * 2 / 5..SIZE.0 * 3 / 5)
+                .map(|x| {
+                    let i = ((y * SIZE.0 + x) * 4) as usize;
+                    px[i..i + 3].iter().map(|&c| f64::from(c)).sum::<f64>() / 3.0
+                })
+                .sum::<f64>()
+                / f64::from(SIZE.0 / 5)
+        })
+        .collect();
+    let mean = rows.iter().sum::<f64>() / rows.len() as f64;
+    let spread = (rows.iter().map(|r| (r - mean).powi(2)).sum::<f64>() / rows.len() as f64).sqrt() / mean;
+    eprintln!("a tower's rows at night from 300 m: mean {mean:.1}, spread {spread:.2} of the mean");
+    assert!(spread > 0.5, "floors alike: {spread:.2}");
 }
 
 /// Distant curtain-wall towers at night (past individual-pane fade-out) keep building-to-building
