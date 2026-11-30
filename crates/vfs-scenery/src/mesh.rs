@@ -1072,7 +1072,9 @@ fn emit(
         return Ok(0);
     }
     // The shader takes a triangle's first vertex as where its wall stands from (`base`), and a
-    // wall's triangles start at its foot; where clipping reshaped one, its lowest point leads.
+    // wall's triangles start at its foot (a wall is cut to the tile before it is split, so its
+    // triangles keep their foot corners); where clipping reshaped one, a gable's, its lowest point
+    // leads.
     if polygon.len() != 3 || polygon.iter().zip(&tri).any(|(a, b)| a.xy != b.xy) {
         let up = mesh.centre.normalize();
         let lowest = (0..polygon.len())
@@ -2120,8 +2122,14 @@ pub fn build_scenery(
                     };
                     for ring in &outlines {
                         for (a, b) in ring.iter().zip(ring.iter().cycle().skip(1)).take(ring.len()) {
+                            // Cut to the tile before it is split in two, so both its triangles
+                            // start at its foot: cut after, the one that lost its foot corner
+                            // started up the wall, and its street storey's shops with it.
+                            let Some((a, b)) = clip_segment(*a, *b, f64::from(feature.extent)) else {
+                                continue;
+                            };
                             let (ba, bb, ta, tb) =
-                                (point(*a, minimum), point(*b, minimum), point(*a, top), point(*b, top));
+                                (point(a, minimum), point(b, minimum), point(a, top), point(b, top));
                             let wall = normal.cross(bb.world - ba.world).normalize();
                             walls +=
                                 emit(&mut mesh, [ba, ta, bb], wall, shade(1.0), feature.extent, storeys)?;
@@ -2574,6 +2582,44 @@ pub fn build_far_sea(
     }
     mesh.build_micros = started.elapsed().as_micros().min(u128::from(u64::MAX)) as u64;
     Ok(mesh)
+}
+/// The part of the segment from `a` to `b` in the square from 0 to `e`: an end inside is kept as
+/// it is, one made by a cut lies exactly on it. None where the segment misses the square or only
+/// touches it at a point.
+fn clip_segment(a: DVec2, b: DVec2, e: f64) -> Option<(DVec2, DVec2)> {
+    let d = b - a;
+    // Where the segment enters and leaves, and the cut each is made by (axis, edge).
+    let (mut enter, mut leave) = ((0.0, None), (1.0, None));
+    for axis in 0..2 {
+        for (edge, keep_greater) in [(0.0, true), (e, false)] {
+            if d[axis] == 0.0 {
+                if (keep_greater && a[axis] < edge) || (!keep_greater && a[axis] > edge) {
+                    return None;
+                }
+                continue;
+            }
+            let t = (edge - a[axis]) / d[axis];
+            if (d[axis] > 0.0) == keep_greater {
+                if t > enter.0 {
+                    enter = (t, Some((axis, edge)));
+                }
+            } else if t < leave.0 {
+                leave = (t, Some((axis, edge)));
+            }
+        }
+    }
+    if enter.0 >= leave.0 {
+        return None;
+    }
+    let at = |(t, cut): (f64, Option<(usize, f64)>), end: DVec2| match cut {
+        None => end,
+        Some((axis, edge)) => {
+            let mut v = a + d * t;
+            v[axis] = edge;
+            v.clamp(DVec2::ZERO, DVec2::splat(e))
+        }
+    };
+    Some((at(enter, a), at(leave, b)))
 }
 /// The convex `polygon` cut to the rectangle from `low` to `high`. A point made on a cut lies
 /// exactly on it.

@@ -951,29 +951,45 @@ fn buffered_meshes_clip_to_their_tile_without_clamping_footprint_topology() {
     }
 }
 /// The shader takes a wall triangle's first vertex as the wall's foot (`base`, for its street
-/// storey's shopfronts): every wall triangle starts at its lowest point, including those the tile's
-/// edge clipped, and a raised part says so in its material.
+/// storey's shopfronts and its floors at night): every wall triangle starts at the foot, including
+/// those of walls the tile's edge cut, and a raised part says so in its material. Cut after it was
+/// split in two, a wall's triangle that lost its foot corner started up the wall: 2.7 m up on the
+/// first building's southern wall, 24 m on the second's, which lies mostly in the next tile
+/// (Antigravity found it).
 #[test]
 fn wall_triangles_start_at_their_foot() {
     let s = surface(0.0);
-    let mut t = tile(ring(&[(-100, 1000), (1000, 1000), (1000, 1300), (-100, 1300)]), Vec::new(), Some(30.0));
-    let m = build_buildings(&t, &s).unwrap();
-    let up = m.centre.normalize();
-    let mut walls = 0;
-    for tri in m.triangle_vertices() {
-        let n = DVec3::from_array(tri[0].normal().map(f64::from));
-        if n.dot(up).abs() < 0.1 && tri[0].windows() > 0.0 {
-            walls += 1;
-            let h = tri.map(|v| world_position(&m, &v).dot(up));
-            assert!(h[0] <= h[1] + 1e-3 && h[0] <= h[2] + 1e-3, "{h:?}");
+    // Each with the walls it has in the tile: the first's eastern one and its cut northern and
+    // southern ones, the second's the same, the third's, over the tile's corner, its eastern and
+    // northern ones, cut.
+    for (footprint, in_tile) in [
+        ([(-100, 1000), (1000, 1000), (1000, 1300), (-100, 1300)], 3),
+        ([(-200, 1000), (50, 1000), (50, 1300), (-200, 1300)], 3),
+        ([(-200, -150), (60, -150), (60, 120), (-200, 120)], 2),
+    ] {
+        let mut t = tile(ring(&footprint), Vec::new(), Some(30.0));
+        let m = build_buildings(&t, &s).unwrap();
+        let up = m.centre.normalize();
+        let msl = |v: &BuildingVertex| {
+            let ll = from_ecef(world_position(&m, v).to_array());
+            ll.altitude - s.geoid(ll.lat, ll.lon)
+        };
+        let mut walls = 0;
+        for tri in m.triangle_vertices() {
+            let n = DVec3::from_array(tri[0].normal().map(f64::from));
+            if n.dot(up).abs() < 0.1 && tri[0].windows() > 0.0 {
+                walls += 1;
+                let h = tri.map(|v| msl(&v));
+                assert!(h[0].abs() < 0.05, "{footprint:?}: {h:?}");
+            }
+            assert!(!tri[0].storey_phase().1);
         }
-        assert!(!tri[0].storey_phase().1);
+        // Two triangles a wall, cut or not.
+        assert_eq!(walls, 2 * in_tile, "{footprint:?}");
+        t.buildings[0].attributes.render_min_height = Some(4.0);
+        let m = build_buildings(&t, &s).unwrap();
+        assert!(m.vertices.iter().all(|v| v.storey_phase().1));
     }
-    // The four walls, the western one cut at the tile's edge, and the cut ones' pieces.
-    assert!(walls >= 6, "{walls}");
-    t.buildings[0].attributes.render_min_height = Some(4.0);
-    let m = build_buildings(&t, &s).unwrap();
-    assert!(m.vertices.iter().all(|v| v.storey_phase().1));
 }
 #[test]
 fn coplanar_boundary_walls_have_one_owner_across_buffered_tiles() {
@@ -1171,12 +1187,13 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
     // with the 97 four-cornered houses', and 521 more with the 50 L-shaped houses' cross gables.
     // The tile's one pier, mapped as a line, stands after them as a dock in three pieces, 24
     // triangles. Two flat roofs of 1 000 m² or more lie behind parapets, 164 triangles of their
-    // inner faces, and five boxes of plant stand on them, 60.
+    // inner faces, and five boxes of plant stand on them, 60. A wall the tile's edge cuts is cut
+    // before it is split in two, so it takes two triangles: the 51 cut ones had taken three.
     assert_eq!(m.stats.piers, 3);
     assert_eq!((m.stats.parapets, m.stats.plant), (2, 5));
     assert_eq!(m.parts.iter().map(|p| p.plant_triangles).sum::<usize>(), 60);
-    assert_eq!(m.water_first, 12219);
-    assert_eq!(m.water_first / 3, 4073);
+    assert_eq!(m.water_first, 12066);
+    assert_eq!(m.water_first / 3, 4022);
     assert_eq!(m.stats.water, 2);
     assert_eq!(m.stats.pitched, 147);
     // The sea's shore edges with surf in the tile, 33 of them, take 68 triangles after the
@@ -1186,7 +1203,7 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
     // sheltered by the 3-ray ±30° median fetch (41 of all the pieces were, before the beaches
     // were asked for).
     assert_eq!((m.stats.surf, m.stats.sheltered, m.stats.quays), (33, 13, 141));
-    assert_eq!(m.triangles(), 4347);
+    assert_eq!(m.triangles(), 4296);
     assert!(m.gpu_bytes() < m.element_count() * 20);
     assert_eq!(
         m.parts.iter().fold((0, 0, 0), |(w, r, f), p| (
@@ -1194,7 +1211,7 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
             r + p.roof_triangles,
             f + p.floor_triangles
         )),
-        (2726, 1263, 0)
+        (2675, 1263, 0)
     );
     for part in &m.parts {
         assert_eq!(part.base_msl, 100.0);

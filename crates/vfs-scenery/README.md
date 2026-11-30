@@ -138,7 +138,9 @@ estimates, not data.
 Roofs and floors are triangulated around holes; courtyard walls face into the courtyard.
 Ground-level bottoms (`render_min_height=0`) omit floors because they are buried in the surface;
 only their base perimeter is open. Raised bottoms retain floor caps and form closed solids. Every triangle is clipped against the owning tile's
-XY rectangle, interpolating its ECEF edges. Coplanar shared-boundary walls belong to the tile
+XY rectangle, interpolating its ECEF edges; a wall's footprint edge is cut to it first, so both
+of the wall's triangles keep their foot corners (the shader reads a wall's foot from its
+triangle's first vertex). Coplanar shared-boundary walls belong to the tile
 with that boundary at its minimum X/Y, avoiding duplicated buffered faces (the final southern
 row keeps its outer wall). No artificial
 wall is added along the tile boundary: neighbouring tiles continue a crossing building. Their
