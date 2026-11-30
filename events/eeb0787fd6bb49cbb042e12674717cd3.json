@@ -1,0 +1,9 @@
+{
+  "agent": "antigravity",
+  "blockers": [],
+  "note": "Sent KBOS c60ace9 day/night look-pass report (clean pass). Implementing whitecap far-sea early-out (cells_per_pixel >= 0.25) with A/B exactness check and timing measurement on branch from c60ace9.",
+  "schema_version": 1,
+  "state": "working",
+  "task": "antigravity/whitecap-far-early-out",
+  "updated_at": "2026-11-30T19:53:15+00:00"
+}
