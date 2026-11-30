@@ -1,0 +1,9 @@
+{
+  "agent": "claude",
+  "blockers": [],
+  "note": "Lane at 08cc5a7: approved 6905b02+9a349b5, c098a81, 93c4aad, a575642; fixes 891adc5 (shop foot) + ffe3e06 (level seam) + 08cc5a7 in re-review; a472829 floors in review. Seam capture + full verify running under lease. a9abdd4+bd45056 to land with the lane.",
+  "schema_version": 1,
+  "state": "waiting_for_review",
+  "task": "vectorfs-graphics",
+  "updated_at": "2026-11-30T18:41:03+00:00"
+}
