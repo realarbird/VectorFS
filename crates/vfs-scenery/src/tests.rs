@@ -1354,7 +1354,7 @@ fn hardware_gbuffer_pass_uploads_worker_mesh_and_draws_it() {
 }
 
 #[test]
-fn compact_indices_preserve_order_choose_width_and_pad_uploads() {
+fn compact_indices_preserve_order_chunk_and_pad_uploads() {
     assert_eq!(size_of::<BuildingVertex>(), 20);
     let vertex = |i: u32| BuildingVertex {
         position: [i as f32, 0.0, 0.0],
@@ -1363,13 +1363,12 @@ fn compact_indices_preserve_order_choose_width_and_pad_uploads() {
     };
     let mut distinct = vec![vertex(0), vertex(1), vertex(2)];
     assert!(matches!(crate::indices::compact(&mut distinct), BuildingIndices::None));
-    for count in [3, 65536, 65538] {
+    // Each triangle of new vertices drawn twice in a row, as a mesh's neighbouring triangles share
+    // theirs: a chunk boundary separates only what lies far apart in the order.
+    for count in [3, 65535, 65538, 140_001] {
         let unique: Vec<_> = (0..count).map(vertex).collect();
-        let mut raw = unique.clone();
-        raw.extend_from_slice(&unique);
-        while raw.len() % 3 != 0 {
-            raw.push(vertex(0));
-        }
+        let mut raw: Vec<BuildingVertex> =
+            unique.chunks(3).flat_map(|t| t.iter().chain(t).copied()).collect();
         // Three vertices repeated three times deliberately yields an odd u16 index count.
         if count == 3 {
             raw.extend_from_slice(&unique);
@@ -1378,12 +1377,121 @@ fn compact_indices_preserve_order_choose_width_and_pad_uploads() {
         let indices = crate::indices::compact(&mut raw);
         assert_eq!(indices.len(), original.len());
         assert_eq!(indices.as_bytes().len() % 4, 0);
-        assert_eq!(raw.len(), count as usize);
-        assert_eq!(matches!(indices, BuildingIndices::U16 { .. }), count <= 65536);
+        assert!(matches!(indices, BuildingIndices::U16 { .. }));
+        let chunks = indices.chunks();
+        assert_eq!(chunks[0], (0, 0));
+        // Each chunk starts at a triangle and reaches at most 65 536 vertices; up to that, one.
+        for (k, &(first, base)) in chunks.iter().enumerate() {
+            assert_eq!(first % 3, 0);
+            let next = chunks.get(k + 1).map_or(raw.len() as u32, |c| c.1);
+            assert!(next - base <= 65536, "{count}: chunk {k} of {} vertices", next - base);
+        }
+        if count <= 65536 {
+            assert_eq!((raw.len(), chunks.len()), (count as usize, 1));
+        } else {
+            assert!(chunks.len() >= 2, "{count}: {chunks:?}");
+        }
         for (i, v) in original.iter().enumerate() {
             assert_eq!(bytemuck::bytes_of(v), bytemuck::bytes_of(&raw[indices.at(i)]));
         }
     }
+}
+
+/// A tile of more vertices than u16 indices reach is drawn in chunks, each from its own place in the
+/// vertex buffer: 625 towers, some 75 000 vertices and two chunks, against a tile of only its last
+/// 75, which lie in the first's second chunk and in the other's only one; seen from above, those
+/// towers' rows are the same in both.
+#[test]
+fn a_tile_drawn_in_chunks_draws_every_chunk_in_place() {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (320, 320);
+    // Each tower its place's id in both tiles, as its colours go by its id.
+    let tower = |t: &mut VectorTile, id: u64, cx: i32, cy: i32| {
+        let exterior = (0..34)
+            .map(|i| {
+                let a = f64::from(i) * std::f64::consts::TAU / 34.0;
+                Point { x: cx + (16.0 * a.cos()).round() as i32, y: cy - (16.0 * a.sin()).round() as i32 }
+            })
+            .collect();
+        t.buildings.push(VectorFeature {
+            id: Some(id),
+            ordinal: t.buildings.len() as u32,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon { exterior, holes: Vec::new() }]),
+            attributes: Building { render_height: Some(30.0), ..Building::default() },
+        });
+    };
+    let places: Vec<(u64, i32, i32)> = (0..25)
+        .flat_map(|row| (0..25).map(move |col| ((row * 25 + col) as u64, 300 + col * 140, 300 + row * 140)))
+        .collect();
+    let (lat, lon) = geo(key(), DVec2::splat(2048.0), 4096);
+    let render = |towers: &[(u64, i32, i32)]| -> Option<(Vec<u8>, usize)> {
+        let mut t = decode_tile(key(), "test", &[]).unwrap();
+        for &(id, x, y) in towers {
+            tower(&mut t, id, x, y);
+        }
+        let s = surface(-surface(0.0).geoid(lat, lon) as f32);
+        let chunks = build_buildings(&t, &s).unwrap().indices.chunks().len();
+        let mut capture = Capture::for_test(SIZE.0, SIZE.1)?;
+        capture.add_reference_ground();
+        let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+        capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+        link.want([Arc::new(t)]).unwrap();
+        let [n, _, d] = ned_basis(lat, lon).map(DVec3::from);
+        let up = -d;
+        let inputs = FrameInputs {
+            eye_ecef: DVec3::from(to_ecef(lat, lon, 3000.0)),
+            forward: (-up).as_vec3(),
+            up: n.as_vec3(),
+            fov_y: 40_f32.to_radians(),
+            sun: up.as_vec3(),
+            exposure: Exposure::Manual(8.0),
+            dt: 1.0 / 60.0,
+        };
+        let start = Instant::now();
+        while link.status().gpu_tiles != 1 {
+            capture.frame(&inputs).unwrap();
+            assert!(start.elapsed() < Duration::from_secs(60), "{:?}", link.status());
+        }
+        capture.frame(&inputs).unwrap();
+        let pixels = capture.frame(&inputs).unwrap();
+        link.shutdown();
+        Some((pixels, chunks))
+    };
+    let Some((all, chunks)) = render(&places) else { return };
+    let (last, alone) = render(&places[550..]).unwrap();
+    assert!(chunks >= 2 && alone == 1, "{chunks} and {alone} chunks");
+    // The last three rows' towers, the bottom of the frame looking down with north up: compare the
+    // frame from halfway between the 22nd row and the 23rd.
+    let row_y = |y: f64| {
+        let (lat_y, _) = geo(key(), DVec2::new(2048.0, y), 4096);
+        let metres = (lat - lat_y) * 6_371_000.0;
+        let half = 3000.0 * 20_f64.to_radians().tan();
+        ((0.5 + metres / (2.0 * half)) * f64::from(SIZE.1)) as u32
+    };
+    let from = row_y(300.0 + 22.0 * 140.0 - 70.0).min(SIZE.1 - 1);
+    let mut differ = 0;
+    for y in from..SIZE.1 {
+        for x in 0..SIZE.0 {
+            let i = ((y * SIZE.0 + x) * 4) as usize;
+            let d = (0..3).map(|c| (i32::from(all[i + c]) - i32::from(last[i + c])).abs()).max().unwrap();
+            differ += usize::from(d > 2);
+        }
+    }
+    eprintln!(
+        "chunks {chunks}: {differ} of the last rows' pixels differ from the tile of them alone (from row {from})"
+    );
+    if let Some(out) = std::env::var_os("VFS_ASSETS_OUT") {
+        for (name, px) in [("chunks-all.png", &all), ("chunks-last.png", &last)] {
+            let file = std::fs::File::create(std::path::Path::new(&out).join(name)).unwrap();
+            let mut enc = png::Encoder::new(file, SIZE.0, SIZE.1);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            enc.write_header().unwrap().write_image_data(px).unwrap();
+        }
+    }
+    assert!(from < SIZE.1 - 20, "{from}");
+    assert_eq!(differ, 0);
 }
 #[test]
 fn nearest_admission_is_atomic_and_cannot_evict_a_nearer_tile() {

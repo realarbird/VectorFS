@@ -103,7 +103,8 @@ const TREE_SHADOW_TEXEL_M: f32 = 2.0;
 struct Resident {
     tile: Arc<VectorTile>,
     buffer: wgpu::Buffer,
-    index: Option<(wgpu::Buffer, wgpu::IndexFormat)>,
+    /// The tile's u16 indices, and each chunk's first index and first vertex (`BuildingIndices`).
+    index: Option<(wgpu::Buffer, Vec<(u32, u32)>)>,
     count: u32,
     /// Elements from here on are water.
     water_first: u32,
@@ -620,12 +621,7 @@ impl GeometryPass for Buildings {
                                 mapped_at_creation: false,
                             });
                             gpu.queue.write_buffer(&index, 0, index_bytes);
-                            let format = match &mesh.indices {
-                                BuildingIndices::U16 { .. } => wgpu::IndexFormat::Uint16,
-                                BuildingIndices::U32(_) => wgpu::IndexFormat::Uint32,
-                                BuildingIndices::None => unreachable!(),
-                            };
-                            Some((index, format))
+                            Some((index, mesh.indices.chunks().to_vec()))
                         };
                         self.uploads += 1;
                         self.resident.insert(
@@ -937,11 +933,21 @@ impl Buildings {
             return;
         }
         pass.set_bind_group(1, &self.draw_group, &[(u64::from(slot) * self.stride) as u32]);
-        pass.set_vertex_buffer(0, r.buffer.slice(..));
-        if let Some((index, format)) = &r.index {
-            pass.set_index_buffer(index.slice(..), *format);
-            pass.draw_indexed(range, 0, 0..1);
+        if let Some((index, chunks)) = &r.index {
+            pass.set_index_buffer(index.slice(..), wgpu::IndexFormat::Uint16);
+            // Each chunk's part of the range, its indices counted from its first vertex: the
+            // vertex buffer is bound from there (a base vertex would do, but WebGL2 lacks it).
+            for (k, &(first, base)) in chunks.iter().enumerate() {
+                let end = chunks.get(k + 1).map_or(r.count, |next| next.0);
+                let (start, stop) = (range.start.max(first), range.end.min(end));
+                if start < stop {
+                    let offset = u64::from(base) * size_of::<BuildingVertex>() as u64;
+                    pass.set_vertex_buffer(0, r.buffer.slice(offset..));
+                    pass.draw_indexed(start..stop, 0, 0..1);
+                }
+            }
         } else {
+            pass.set_vertex_buffer(0, r.buffer.slice(..));
             pass.draw(range, 0..1);
         }
     }

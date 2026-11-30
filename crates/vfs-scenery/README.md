@@ -149,8 +149,14 @@ outside this pass.
 Vertices occupy 20 bytes: f32x3 position, snorm8x4 normal and linear unorm8x4 colour.
 The shader normalizes the decoded normal and uses constant roughness 0.9. Exact packed vertex
 bytes are indexed on the worker when vertex plus index bytes beat the unindexed payload.
-Up to 65,536 unique vertices use u16 indices; larger meshes use u32. An odd u16 draw count has
-one padding index for four-byte upload alignment, excluded from the draw count.
+Indices are u16, in chunks of at most 65,536 vertices each (`BuildingIndices::chunks`): a chunk's
+indices count from its first vertex, and each chunk's part of a draw binds the vertex buffer from
+there (not a base vertex, which WebGL2 lacks). A new chunk starts at a triangle whose new vertices
+would take its chunk past 65,536, and stores again any vertex it shares with the chunk before.
+Larger meshes had taken u32 indices: round KBOS and KJAC 31 dense tiles held 22.5 MiB of them, and
+chunking took the 162 cached tiles from 139.8 to 128.3 MiB on the GPU, under the 130.7 they held
+before the roof dressing. An odd u16 draw count has one padding index for four-byte upload
+alignment, excluded from the draw count.
 
 Vertex positions are f32 offsets from an f64 tile-centre ECEF origin. Per-frame origin minus eye
 is computed in f64 before upload. The G-buffer uses unit ECEF face normals, roughness 0.9,
@@ -428,7 +434,7 @@ single-owner boundary walls, invalid/large input, absent/refined/replaced/neighb
 atomic generations, demand coalescing and shutdown with queued results. KBOS asserts two building
 features, 188 polygon parts and 2,914 clipped roof/wall triangles; base is at/below all sampled vertices.
 Timings are printed observations, not hardware-independent thresholds. Index regressions cover
-u16/u32 width boundaries and padded uploads; worker/residency tests cover explicit focus, atomic
+chunk boundaries and padded uploads, and a GPU test draws a two-chunk tile's second chunk in place; worker/residency tests cover explicit focus, atomic
 eviction planning and GPU rebuilding after the focus moves.
 
 The hardware G-buffer test runs under the shared heavy-job lock, skips missing/software adapters,
