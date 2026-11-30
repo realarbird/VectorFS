@@ -97,6 +97,26 @@ and green metal. A house with no mapped colour is sided: its walls take a house 
 cream, pale yellow, light grey, grey-blue, sage and barn red (albedos 0.1 to 0.62), lighter than
 the masonry palette other buildings take.
 
+Flat roofs of 200 m² or more are dressed (`dressed_roofs` and `rooftop_plant` in mesh.rs): from
+the air a town is mostly roofs, and bare slabs read as cardboard. The roof lies 0.9 m under the
+building's height behind a parapet, the walls standing on to the height; the parapet has no
+thickness, its inner face facing the roof in the walls' colour a little darker, with no windows,
+culled from outside. A roof of 500 m² or more takes rooftop plant, one box for each 1 000 m² up to
+six, 2 to 5 m across and 1.2 to 2.5 m tall, grey, along the footprint's longest side and 2 m clear
+of its edges and of each other; a building 30 m tall or more has its lifts' overrun too, a 7 by 5
+by 3.5 m box in its walls' colour, tried first at the footprint's middle. A box is tried at six
+hashed places and kept at the first where it fits, and only wholly inside its tile, so a building
+across two tiles never shows half a box. Buildings under three parapets tall, 2.7 m, have neither.
+Dressing takes what room the tile has left under its triangle limit (`MAX_TILE_TRIANGLES`, less 8 192
+for the water, bridges and piers that follow): the tile's footprints are estimated at 3.5 triangles
+a vertex, then buildings across the tile's edges are dressed first, so the tiles either side agree,
+then the biggest roofs, each while it fits. Over the 162 cached z14 tiles round KBOS and KJAC it
+dresses 13 512 roofs with 11 226 boxes of plant and adds 18% to the tiles' triangles (2.26 to 2.67
+million); downtown Boston's densest tile, 104 000 triangles before, dresses its 169 biggest roofs and
+stops at 108 000. No tile loses a building to the limit. Estimates, all of it: the tiles carry no
+roof detail. A building across tiles whose halves differ in area about the threshold, or in a tile
+with no room left, can still be dressed on one side only.
+
 An L, six such corners, takes a cross-gabled roof. A cut from its inner corner along either side
 meeting it, on across the footprint, leaves a main wing, a strip the L's whole length, and a side
 wing whose end is the cut; of the two cuts, the one leaving the larger main wing that's no more

@@ -169,6 +169,43 @@ pub(crate) const HOUSE_PALETTE: [[f32; 3]; 7] = [
     [0.33, 0.10, 0.07],
 ];
 
+/// Roof dressing: a flat roof of `PARAPET_LEAST_M2` or more lies `PARAPET_M` under its building's
+/// height, behind a parapet, the walls standing on past it. The parapet has no thickness: its inner
+/// face, facing the roof in the walls' colour a little darker and with no windows, is culled from
+/// outside, where the outer wall shows. A parapet of 0.76 m is the least the US building codes ask
+/// where they ask for one; most stand nearer a metre. A building under three parapets tall has
+/// none. Estimates.
+const PARAPET_M: f64 = 0.9;
+const PARAPET_LEAST_M2: f64 = 200.0;
+const PARAPET_SHADE: f32 = 0.85;
+/// Rooftop plant on a dressed roof of `PLANT_LEAST_M2` or more, the air handlers, condensers and
+/// fans of a building's heating and cooling: one box for each `PLANT_EACH_M2` of roof, up to
+/// `PLANT_MOST`, each `PLANT_SIZE_M` across either way and `PLANT_HEIGHT_M` tall, along the
+/// footprint's longest side, `PLANT_MARGIN_M` inside its edges and from one another, galvanised or
+/// painted grey. A building from `OVERRUN_HEIGHT_M` up has its lifts' overrun and stair as well, a
+/// bigger box in its walls' colour. Plant stands only wholly inside its tile, so a building across
+/// two tiles never has half a box. Estimates.
+const PLANT_LEAST_M2: f64 = 500.0;
+const PLANT_EACH_M2: f64 = 1_000.0;
+const PLANT_MOST: usize = 6;
+const PLANT_SIZE_M: (f64, f64) = (2.0, 5.0);
+const PLANT_HEIGHT_M: (f64, f64) = (1.2, 2.5);
+const PLANT_MARGIN_M: f64 = 2.0;
+const PLANT_ALBEDO: [f32; 3] = [0.42, 0.43, 0.43];
+const OVERRUN_HEIGHT_M: f64 = 30.0;
+/// Along the footprint's longest side, across it, and up.
+const OVERRUN_SIZE_M: [f64; 3] = [7.0, 5.0, 3.5];
+/// Places tried for each box before it is given up.
+const PLANT_TRIES: u64 = 6;
+/// A box's triangles: its top, its four sides and its bottom, so it is closed.
+const BOX_TRIANGLES: usize = 12;
+/// What roof dressing may bring a tile to: its footprints' own triangles, estimated at 3.5 a
+/// vertex (two of wall, about one of roof and some to spare for pitched roofs), and then the
+/// biggest roofs' dressing while it fits, short of `MAX_TILE_TRIANGLES` by room for the water,
+/// bridges and piers that follow the buildings. Downtown Boston's densest tile is 104 000
+/// triangles before any dressing.
+const DRESSED_TRIANGLES: usize = MAX_TILE_TRIANGLES - 8_192;
+
 /// One face of a pitched roof: three points in the tile's units with their heights above the
 /// foundation, metres, and a point on the eaves' level inside the wing it covers, which it faces
 /// away from. An end face closes a wing's end, an upright gable on a gable roof.
@@ -435,6 +472,8 @@ pub struct BuildingPart {
     pub roof_triangles: usize,
     pub floor_triangles: usize,
     pub wall_triangles: usize,
+    /// Its rooftop plant's.
+    pub plant_triangles: usize,
 }
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MeshStats {
@@ -460,6 +499,9 @@ pub struct MeshStats {
     pub decks: usize,
     /// Piers and wharves laid over the water (`piers`).
     pub piers: usize,
+    /// Flat roofs dressed with a parapet, and the boxes of plant on them.
+    pub parapets: usize,
+    pub plant: usize,
 }
 #[derive(Debug)]
 pub struct BuildingMesh {
@@ -1509,6 +1551,190 @@ fn pier_lines(
 
 /// Synchronous CPU routine for the dedicated scenery worker (or deterministic offline tests).
 /// No GPU work, network, or terrain publication occurs here. Invalid polygons are counted/skipped.
+/// A footprint's area, m²: its exterior's less its holes', from its rings in the feature's units,
+/// `scale` metres a unit.
+fn footprint_m2(exterior: &[Point], holes: &[Vec<Point>], scale: f64) -> f64 {
+    (area(exterior).abs() - holes.iter().map(|h| area(h).abs()).sum::<i128>()) as f64 * 0.5 * scale * scale
+}
+
+/// How many boxes of plant a dressed roof of `area_m2` takes, its lift overrun aside.
+fn plant_count(area_m2: f64) -> usize {
+    if area_m2 < PLANT_LEAST_M2 {
+        0
+    } else {
+        ((area_m2 / PLANT_EACH_M2).round() as usize).clamp(1, PLANT_MOST)
+    }
+}
+
+/// Which building parts' flat roofs are dressed with a parapet and plant, as (feature, part) in
+/// `tile.buildings`: those big enough, while the tile stays under `DRESSED_TRIANGLES` with its
+/// footprints' estimated triangles. Parts that cross the tile's edges come first, so the tiles
+/// either side agree unless one has no room at all; then the biggest roofs. Whether a part's roof
+/// is flat is known only as it is built, so a part that gets a pitched roof keeps the room it was
+/// given.
+pub(crate) fn dressed_roofs(tile: &VectorTile) -> BTreeSet<(usize, usize)> {
+    let mut base = 0_usize;
+    let mut candidates = Vec::new();
+    for (index, feature) in tile.buildings.iter().enumerate() {
+        if feature.attributes.hide_3d == Some(true) || feature.extent == 0 || feature.extent > 1 << 20 {
+            continue;
+        }
+        let Geometry::Polygons(polygons) = &feature.geometry else {
+            continue;
+        };
+        let e = i64::from(feature.extent);
+        let (lat, _) = geo(tile.key, DVec2::splat(f64::from(feature.extent) / 2.0), feature.extent);
+        let scale = 40_075_016.686 * lat.cos() / (16384.0 * f64::from(feature.extent));
+        for (part, polygon) in polygons.iter().enumerate() {
+            let points = || polygon.exterior.iter().chain(polygon.holes.iter().flatten());
+            let n = points().count();
+            base += n * 7 / 2;
+            let area_m2 = footprint_m2(&polygon.exterior, &polygon.holes, scale);
+            if area_m2 < PARAPET_LEAST_M2 {
+                continue;
+            }
+            let across = points().any(|p| {
+                let (x, y) = (i64::from(p.x), i64::from(p.y));
+                x <= 0 || y <= 0 || x >= e || y >= e
+            });
+            // Its parapet, two triangles an edge, and its plant with an overrun to spare.
+            let cost = 2 * n + BOX_TRIANGLES * (plant_count(area_m2) + 1);
+            candidates.push(Dressing { across, area_m2, part: (index, part), cost });
+        }
+    }
+    choose_dressing(candidates, DRESSED_TRIANGLES.saturating_sub(base))
+}
+
+/// A roof that may be dressed: whether its building crosses the tile's edges, its area, m², its
+/// (feature, part) and the triangles its dressing takes at most.
+pub(crate) struct Dressing {
+    pub across: bool,
+    pub area_m2: f64,
+    pub part: (usize, usize),
+    pub cost: usize,
+}
+
+/// The roofs dressed in `room` triangles: those across the tile's edges first, then the biggest,
+/// each while it fits.
+pub(crate) fn choose_dressing(mut candidates: Vec<Dressing>, mut room: usize) -> BTreeSet<(usize, usize)> {
+    candidates.sort_by(|a, b| {
+        b.across.cmp(&a.across).then(b.area_m2.total_cmp(&a.area_m2)).then(a.part.cmp(&b.part))
+    });
+    let mut dressed = BTreeSet::new();
+    for c in candidates {
+        if c.cost <= room {
+            room -= c.cost;
+            dressed.insert(c.part);
+        }
+    }
+    dressed
+}
+
+/// A box of rooftop plant: its centre and half its size along the footprint's longest side and
+/// across it, in the feature's units, its height, metres, and whether it is a lift overrun.
+struct PlantBox {
+    centre: DVec2,
+    half: DVec2,
+    height: f64,
+    overrun: bool,
+}
+
+/// Whether the segments `a`-`b` and `c`-`d` cross, touching aside.
+fn segments_cross(a: DVec2, b: DVec2, c: DVec2, d: DVec2) -> bool {
+    let side = |p: DVec2, q: DVec2, r: DVec2| (q - p).perp_dot(r - p);
+    side(c, d, a) * side(c, d, b) < 0.0 && side(a, b, c) * side(a, b, d) < 0.0
+}
+
+/// The plant on a dressed roof over `rings` (in the feature's units, `scale` metres a unit, its
+/// tile `extent` units across), `area_m2` of it, with a lift overrun if the building is `tall`,
+/// placed by `seed`; and the direction along the footprint's longest side the boxes lie along.
+/// Each box is tried at `PLANT_TRIES` places and kept at the first where it stands wholly inside
+/// the tile and the footprint, `PLANT_MARGIN_M` from its edges and the other boxes.
+fn rooftop_plant(
+    rings: &[Vec<Point>],
+    scale: f64,
+    extent: u32,
+    area_m2: f64,
+    tall: bool,
+    seed: u64,
+) -> (DVec2, Vec<PlantBox>) {
+    let xy: Vec<Vec<DVec2>> =
+        rings.iter().map(|r| r.iter().map(|p| DVec2::new(p.x.into(), p.y.into())).collect()).collect();
+    let edges = || xy.iter().flat_map(|r| r.iter().zip(r.iter().cycle().skip(1)).take(r.len()));
+    let exterior = &xy[0];
+    let Some((a, b)) = exterior
+        .iter()
+        .zip(exterior.iter().cycle().skip(1))
+        .take(exterior.len())
+        .max_by(|x, y| x.0.distance_squared(*x.1).total_cmp(&y.0.distance_squared(*y.1)))
+    else {
+        return (DVec2::X, Vec::new());
+    };
+    let along = (*b - *a).normalize_or_zero();
+    if along == DVec2::ZERO {
+        return (DVec2::X, Vec::new());
+    }
+    let across = along.perp();
+    let (lo, hi) = exterior.iter().fold(
+        (DVec2::splat(f64::INFINITY), DVec2::splat(f64::NEG_INFINITY)),
+        |(lo, hi), p| {
+            let q = DVec2::new(p.dot(along), p.dot(across));
+            (lo.min(q), hi.max(q))
+        },
+    );
+    let margin = PLANT_MARGIN_M / scale;
+    let e = f64::from(extent);
+    let between = |range: (f64, f64), t: f64| range.0 + (range.1 - range.0) * t;
+    let mut boxes: Vec<PlantBox> = Vec::new();
+    for k in 0..usize::from(tall) + plant_count(area_m2) {
+        let overrun = tall && k == 0;
+        for attempt in 0..PLANT_TRIES {
+            let h = |i: u64| unit_hash(seed, 100 + k as u64 * 64 + attempt * 8 + i);
+            let (half, height) = if overrun {
+                (DVec2::new(OVERRUN_SIZE_M[0], OVERRUN_SIZE_M[1]) / (2.0 * scale), OVERRUN_SIZE_M[2])
+            } else {
+                (
+                    DVec2::new(between(PLANT_SIZE_M, h(2)), between(PLANT_SIZE_M, h(3))) / (2.0 * scale),
+                    between(PLANT_HEIGHT_M, h(4)),
+                )
+            };
+            // An overrun is tried first at the footprint's middle.
+            let s = if overrun && attempt == 0 { DVec2::splat(0.5) } else { DVec2::new(h(0), h(1)) };
+            let q = lo + (hi - lo) * s;
+            let centre = along * q.x + across * q.y;
+            let corners = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+                .map(|(i, j)| centre + along * (half.x * i) + across * (half.y * j));
+            // Its corners inside the tile and the footprint, clear of the footprint's edges; no
+            // corner of the footprint near it, and no edge through it (an edge through a box
+            // crosses a diagonal); and clear of the boxes already placed.
+            let inside = corners.iter().all(|&p| {
+                p.x >= 0.0
+                    && p.y >= 0.0
+                    && p.x <= e
+                    && p.y <= e
+                    && contains(&rings[0], p)
+                    && !rings[1..].iter().any(|hole| contains(hole, p))
+                    && edges().all(|(a, b)| crate::roads::segment_distance(p, *a, *b) >= margin)
+            });
+            let clear = xy.iter().flatten().all(|v| {
+                let d = *v - centre;
+                d.dot(along).abs() > half.x + margin || d.dot(across).abs() > half.y + margin
+            });
+            let uncut = edges().all(|(a, b)| {
+                !segments_cross(*a, *b, corners[0], corners[2])
+                    && !segments_cross(*a, *b, corners[1], corners[3])
+            });
+            let apart =
+                boxes.iter().all(|o| o.centre.distance(centre) >= o.half.length() + half.length() + margin);
+            if inside && clear && uncut && apart {
+                boxes.push(PlantBox { centre, half, height, overrun });
+                break;
+            }
+        }
+    }
+    (along, boxes)
+}
+
 pub fn build_buildings(tile: &VectorTile, surface: &SurfaceSnapshot) -> Result<BuildingMesh> {
     build_buildings_with_exclusions(tile, surface, &[])
 }
@@ -1624,7 +1850,8 @@ pub fn build_scenery(
     };
     let mut budget = Budget::tile();
     let mut targets = Dependencies::default();
-    for feature in &tile.buildings {
+    let dressed_roofs = dressed_roofs(tile);
+    for (index, feature) in tile.buildings.iter().enumerate() {
         if feature.attributes.hide_3d == Some(true) {
             mesh.stats.hidden += 1;
             continue;
@@ -1724,6 +1951,12 @@ pub fn build_scenery(
                 };
                 // The walls stand to the eaves under a pitched roof.
                 let top = pitched.as_ref().map_or(height, |p| p.eave);
+                // A dressed flat roof lies behind its parapet.
+                let dressed = pitched.is_none()
+                    && area_m2 >= PARAPET_LEAST_M2
+                    && height - minimum >= 3.0 * PARAPET_M
+                    && dressed_roofs.contains(&(index, part));
+                let roof_level = if dressed { height - PARAPET_M } else { height };
                 let shade = |k: f32| [colour[0] * k, colour[1] * k, colour[2] * k, windows];
                 let first = mesh.vertices.len();
                 // A point `h` up from the foundation: a footprint corner's on its sampled ground,
@@ -1749,6 +1982,8 @@ pub fn build_scenery(
                 let mut roof = 0;
                 let mut floor = 0;
                 let mut walls = 0;
+                let mut plant = 0;
+                let mut boxes = 0;
                 let emitted = (|| -> Result<()> {
                     if let Some(pitched) = &pitched {
                         let [r, g, b] = pitched.colour;
@@ -1788,7 +2023,7 @@ pub fn build_scenery(
                         let p = t.map(|i| points[i]);
                         roof += emit(
                             &mut mesh,
-                            p.map(|p| vertex(p, height)),
+                            p.map(|p| vertex(p, roof_level)),
                             normal,
                             [r, g, b, windows],
                             feature.extent,
@@ -1825,6 +2060,87 @@ pub fn build_scenery(
                                 emit(&mut mesh, [bb, ta, tb], wall, shade(1.0), feature.extent, storeys)?;
                         }
                     }
+                    if dressed {
+                        // The parapet's inner face, no windows on it.
+                        let [r, g, b] = colour.map(|c| c * PARAPET_SHADE);
+                        for ring in &outlines {
+                            for (a, b2) in ring.iter().zip(ring.iter().cycle().skip(1)).take(ring.len()) {
+                                let (ra, rb, ta, tb) = (
+                                    point(*a, roof_level),
+                                    point(*b2, roof_level),
+                                    point(*a, height),
+                                    point(*b2, height),
+                                );
+                                let inward = -normal.cross(rb.world - ra.world).normalize();
+                                walls += emit(
+                                    &mut mesh,
+                                    [ra, rb, ta],
+                                    inward,
+                                    [r, g, b, 0.0],
+                                    feature.extent,
+                                    storeys,
+                                )?;
+                                walls += emit(
+                                    &mut mesh,
+                                    [rb, tb, ta],
+                                    inward,
+                                    [r, g, b, 0.0],
+                                    feature.extent,
+                                    storeys,
+                                )?;
+                            }
+                        }
+                        let (along, placed_boxes) = rooftop_plant(
+                            &rings,
+                            scale,
+                            feature.extent,
+                            area_m2,
+                            height - minimum >= OVERRUN_HEIGHT_M,
+                            seed,
+                        );
+                        let across = along.perp();
+                        for (k, b) in placed_boxes.iter().enumerate() {
+                            let paint = if b.overrun {
+                                let [r, g, b] = colour.map(|c| c * PARAPET_SHADE);
+                                [r, g, b, 0.0]
+                            } else {
+                                let v = 0.85 + 0.3 * unit_hash(seed, 60 + k as u64) as f32;
+                                [PLANT_ALBEDO[0] * v, PLANT_ALBEDO[1] * v, PLANT_ALBEDO[2] * v, 0.0]
+                            };
+                            let corners = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+                                .map(|(i, j)| b.centre + along * (b.half.x * i) + across * (b.half.y * j));
+                            let low = corners.map(|xy| point(xy, roof_level));
+                            let high = corners.map(|xy| point(xy, roof_level + b.height));
+                            let extent = feature.extent;
+                            for (tri, n) in [
+                                ([high[0], high[1], high[2]], normal),
+                                ([high[0], high[2], high[3]], normal),
+                                ([low[0], low[1], low[2]], -normal),
+                                ([low[0], low[2], low[3]], -normal),
+                            ] {
+                                plant += emit(&mut mesh, tri, n, paint, extent, storeys)?;
+                            }
+                            let middle = point(b.centre, roof_level).world;
+                            for i in 0..4 {
+                                let j = (i + 1) % 4;
+                                let mut side = normal.cross(low[j].world - low[i].world).normalize();
+                                if side.dot(low[i].world - middle) < 0.0 {
+                                    side = -side;
+                                }
+                                plant +=
+                                    emit(&mut mesh, [low[i], low[j], high[i]], side, paint, extent, storeys)?;
+                                plant += emit(
+                                    &mut mesh,
+                                    [low[j], high[j], high[i]],
+                                    side,
+                                    paint,
+                                    extent,
+                                    storeys,
+                                )?;
+                            }
+                        }
+                        boxes = placed_boxes.len();
+                    }
                     Ok(())
                 })();
                 if let Err(e) = emitted {
@@ -1843,7 +2159,10 @@ pub fn build_scenery(
                         roof_triangles: roof,
                         floor_triangles: floor,
                         wall_triangles: walls,
+                        plant_triangles: plant,
                     });
+                    mesh.stats.parapets += usize::from(dressed);
+                    mesh.stats.plant += boxes;
                     mesh.stats.polygons += 1;
                     mesh.stats.pitched += usize::from(pitched.is_some());
                 }

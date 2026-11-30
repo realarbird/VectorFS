@@ -109,7 +109,9 @@ fn open_bottom(mesh: &BuildingMesh, expected: usize) {
 #[test]
 fn simple_extrusion_has_closed_walls_outward_normals_and_lowest_foundation() {
     let s = surface(100.0);
-    let m = build_buildings(&square(), &s).unwrap();
+    // 30 units square, some 13 m: too small for a parapet, and at 12 m too tall for a pitched roof.
+    let small = tile(ring(&[(1000, 1000), (1030, 1000), (1030, 1030), (1000, 1030)]), Vec::new(), Some(12.0));
+    let m = build_buildings(&small, &s).unwrap();
     assert_eq!(m.stats.buildings, 1);
     assert_eq!(m.parts.len(), 1);
     assert_eq!(m.triangles(), 10);
@@ -132,7 +134,7 @@ fn simple_extrusion_has_closed_walls_outward_normals_and_lowest_foundation() {
             );
             let ll = from_ecef(world_position(&m, &v).to_array());
             let h = ll.altitude - s.geoid(ll.lat, ll.lon);
-            assert!((h - 100.0).abs() < 0.01 || (h - 110.0).abs() < 0.01);
+            assert!((h - 100.0).abs() < 0.01 || (h - 112.0).abs() < 0.01);
         }
     }
 }
@@ -448,13 +450,17 @@ fn windows_count_storeys_from_the_foundation() {
 #[test]
 fn flat_roofs_take_roofing_colours() {
     let s = surface(100.0);
+    // The roof's, not the plant's on it: the lowest of what faces up.
     let up_facing = |m: &BuildingMesh| -> Vec<[f32; 3]> {
         let up = m.centre.normalize();
-        m.vertices
+        let level = |v: &BuildingVertex| from_ecef(world_position(m, v).to_array()).altitude;
+        let facing: Vec<&BuildingVertex> = m
+            .vertices
             .iter()
             .filter(|v| DVec3::from_array(v.normal().map(f64::from)).dot(up) > 0.99)
-            .map(BuildingVertex::albedo)
-            .collect()
+            .collect();
+        let lowest = facing.iter().map(|v| level(v)).fold(f64::INFINITY, f64::min);
+        facing.into_iter().filter(|v| level(v) < lowest + 0.01).map(BuildingVertex::albedo).collect()
     };
     let mut seen = std::collections::BTreeSet::new();
     for id in 0..24 {
@@ -564,7 +570,12 @@ fn small_houses_take_pitched_roofs_and_others_stay_flat() {
         assert_eq!((m.stats.polygons, m.stats.pitched), (1, 0));
         let up = m.centre.normalize();
         let level = |t: &[BuildingVertex; 3]| DVec3::from_array(t[0].normal().map(f64::from)).dot(up) > 0.99;
-        assert_eq!(m.triangle_vertices().filter(level).count(), m.parts[0].roof_triangles, "a sloping roof");
+        // Its roof, and the top of each box of plant on it.
+        assert_eq!(
+            m.triangle_vertices().filter(level).count(),
+            m.parts[0].roof_triangles + 2 * m.stats.plant,
+            "a sloping roof"
+        );
     };
     // 30 m square: too big for a house.
     flat(tile(ring(&[(1000, 1000), (1068, 1000), (1068, 1068), (1000, 1068)]), Vec::new(), Some(7.0)));
@@ -679,10 +690,16 @@ fn courtyard_roofs_and_floors_leave_holes_open() {
     );
     t.buildings[0].attributes.render_min_height = Some(2.0);
     let m = build_buildings(&t, &surface(0.0)).unwrap();
-    assert_eq!(m.triangles(), 32);
+    // Behind a parapet round the courtyard as well as outside (16 triangles), with six boxes of
+    // plant (72).
+    assert_eq!(m.triangles(), 120);
     closed(&m);
     let part = &m.parts[0];
-    assert_eq!((part.roof_triangles, part.floor_triangles, part.wall_triangles), (8, 8, 16));
+    assert_eq!(
+        (part.roof_triangles, part.floor_triangles, part.wall_triangles, part.plant_triangles),
+        (8, 8, 32, 72)
+    );
+    assert_eq!((m.stats.parapets, m.stats.plant), (1, 6));
     let up = m.centre.normalize();
     let mut roofs = 0;
     for tri in m.triangle_vertices() {
@@ -697,7 +714,7 @@ fn courtyard_roofs_and_floors_leave_holes_open() {
             );
         }
     }
-    assert_eq!(roofs, 8);
+    assert_eq!(roofs, 8 + 2 * m.stats.plant);
 }
 #[test]
 fn footprint_vertices_removed_for_triangulation_still_anchor_the_base() {
@@ -718,9 +735,125 @@ fn footprint_vertices_removed_for_triangulation_still_anchor_the_base() {
         let (lat, lon) = geo(t.key, DVec2::new(p.x.into(), p.y.into()), 4096);
         assert!(m.parts[0].base_msl <= s.sample(lat, lon).height_msl);
     }
-    assert_eq!(m.triangles(), 10);
+    // Its parapet takes as many triangles as its walls, and six boxes of plant 72.
+    let part = &m.parts[0];
+    assert_eq!((part.roof_triangles, part.wall_triangles, part.plant_triangles), (2, 16, 72));
+    assert_eq!(m.triangles(), 90);
     open_bottom(&m, 4);
 }
+/// A big flat roof lies behind a parapet, with plant on it. An 88 m square block 40 m tall: its
+/// roof 0.9 m under its height, the walls standing on to it, windowed; the parapet's inner face
+/// facing the roof, with no windows; seven boxes of plant, six and a lift overrun, standing on the
+/// roof 2 m clear of its edges, with no windows; and the whole closed but for its base. A small
+/// roof, or a building under three parapets tall, has neither.
+#[test]
+fn big_flat_roofs_lie_behind_parapets_with_plant() {
+    let s = surface(100.0);
+    let block = ring(&[(1000, 1000), (1200, 1000), (1200, 1200), (1000, 1200)]);
+    let m = build_buildings(&tile(block.clone(), Vec::new(), Some(40.0)), &s).unwrap();
+    assert_eq!((m.stats.parapets, m.stats.plant), (1, 7));
+    let part = &m.parts[0];
+    assert_eq!((part.roof_triangles, part.wall_triangles, part.plant_triangles), (2, 16, 84));
+    open_bottom(&m, 4);
+    let up = m.centre.normalize();
+    let height = |v: &BuildingVertex| {
+        let ll = from_ecef(world_position(&m, v).to_array());
+        ll.altitude - s.geoid(ll.lat, ll.lon) - 100.0
+    };
+    let roof = 40.0 - 0.9;
+    // 2 m in tile units at this latitude, about 0.44 m a unit.
+    let margin = 2.0 / 0.4416;
+    let (mut roofs, mut walls, mut parapets, mut plant) = (0, 0, 0, 0);
+    for tri in m.triangle_vertices() {
+        let n = DVec3::from_array(tri[0].normal().map(f64::from));
+        let h = tri.map(|v| height(&v));
+        let centroid = tri.map(|v| world_position(&m, &v)).into_iter().sum::<DVec3>() / 3.0;
+        let p = xy(&m, centroid);
+        let middle = DVec2::splat(1100.0) - p;
+        // How the face's normal runs across the tile's grid: east is x, north is minus y.
+        let ll = from_ecef(centroid.to_array());
+        let [north, east, _] = ned_basis(ll.lat, ll.lon).map(DVec3::from);
+        let across = DVec2::new(n.dot(east), -n.dot(north));
+        let level = |a: f64| h.iter().all(|h| (h - a).abs() < 0.01);
+        if n.dot(up) > 0.99 && level(roof) {
+            roofs += 1;
+        } else if n.dot(up).abs() < 0.01 && tri[0].windows() > 0.0 {
+            walls += 1;
+            assert!(h.iter().all(|h| h.abs() < 0.01 || (h - 40.0).abs() < 0.01), "{h:?}");
+            assert!(across.dot(middle) < 0.0, "a wall facing in");
+        } else if n.dot(up).abs() < 0.01 && h.iter().all(|h| (roof - 0.01..40.01).contains(h)) {
+            parapets += 1;
+            assert_eq!(tri[0].windows(), 0.0);
+            assert!(h.iter().any(|h| (h - 40.0).abs() < 0.01), "{h:?}");
+            assert!(across.dot(middle) > 0.0, "a parapet facing out");
+        } else {
+            plant += 1;
+            assert_eq!(tri[0].windows(), 0.0);
+            assert!(h.iter().all(|h| *h > roof - 0.01 && *h < roof + 3.51), "{h:?}");
+            for v in tri {
+                let q = xy(&m, world_position(&m, &v));
+                assert!(
+                    q.min_element() > 1000.0 + margin - 0.5 && q.max_element() < 1200.0 - margin + 0.5,
+                    "{q:?}"
+                );
+            }
+        }
+    }
+    assert_eq!((roofs, walls, parapets, plant), (2, 8, 8, 84));
+    // Too small, and too low.
+    let small = ring(&[(1000, 1000), (1030, 1000), (1030, 1030), (1000, 1030)]);
+    let m = build_buildings(&tile(small, Vec::new(), Some(12.0)), &s).unwrap();
+    assert_eq!((m.stats.parapets, m.stats.plant, m.triangles()), (0, 0, 10));
+    let m = build_buildings(&tile(block, Vec::new(), Some(2.5)), &s).unwrap();
+    assert_eq!((m.stats.parapets, m.stats.plant, m.triangles()), (0, 0, 10));
+}
+
+/// Roof dressing takes the room a tile has left: buildings across its edges first, so the tiles
+/// either side agree, then the biggest roofs, each while it fits. A tile whose footprints fill it
+/// dresses none; one with room dresses every big enough flat roof.
+#[test]
+fn roof_dressing_goes_to_the_biggest_roofs_while_it_fits() {
+    use crate::mesh::{Dressing, choose_dressing, dressed_roofs};
+    let roof = |across, area_m2, index, cost| Dressing { across, area_m2, part: (index, 0), cost };
+    let candidates = || {
+        vec![
+            roof(false, 500.0, 0, 50),
+            roof(false, 2_000.0, 1, 80),
+            roof(true, 300.0, 2, 40),
+            roof(false, 900.0, 3, 30),
+        ]
+    };
+    let chosen = |room| choose_dressing(candidates(), room).into_iter().map(|(i, _)| i).collect::<Vec<_>>();
+    assert_eq!(chosen(1_000), [0, 1, 2, 3]);
+    // The building across the edge, then the biggest roof; the next doesn't fit, a smaller one does.
+    assert_eq!(chosen(150), [1, 2, 3]);
+    assert_eq!(chosen(120), [1, 2]);
+    // With a triangle less, the biggest no longer fits after the building across the edge.
+    assert_eq!(chosen(119), [2, 3]);
+    assert_eq!(chosen(39), [3]);
+    assert_eq!(chosen(29), Vec::<usize>::new());
+
+    let mut t = tile(ring(&[(1000, 1000), (1200, 1000), (1200, 1200), (1000, 1200)]), Vec::new(), Some(20.0));
+    assert_eq!(dressed_roofs(&t), [(0, 0)].into());
+    // Footprints enough to fill the tile alone, each too small to dress.
+    let filler: Vec<Point> = (0..32)
+        .map(|i| {
+            let a = f64::from(i) * std::f64::consts::TAU / 32.0;
+            Point { x: 2500 + (10.0 * a.cos()).round() as i32, y: 2500 - (10.0 * a.sin()).round() as i32 }
+        })
+        .collect();
+    for _ in 0..MAX_TILE_TRIANGLES / 100 {
+        t.buildings.push(VectorFeature {
+            id: None,
+            ordinal: t.buildings.len() as u32,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon { exterior: filler.clone(), holes: Vec::new() }]),
+            attributes: Building { render_height: Some(10.0), ..Building::default() },
+        });
+    }
+    assert!(dressed_roofs(&t).is_empty());
+}
+
 #[test]
 fn attribute_heights_defaults_hide_and_colour_are_bounded() {
     let s = surface(0.0);
@@ -762,9 +895,12 @@ fn coplanar_boundary_walls_have_one_owner_across_buffered_tiles() {
     b.key.x += 1;
     let a = build_buildings(&a, &s).unwrap();
     let b = build_buildings(&b, &s).unwrap();
-    assert_eq!(a.parts[0].wall_triangles, 6);
-    assert_eq!(b.parts[0].wall_triangles, 2);
-    assert_eq!(a.triangles() + b.triangles(), 10);
+    // The parapet's inner face on the boundary has one owner too, and its plant stands in the tile
+    // it lies in.
+    assert_eq!(a.parts[0].wall_triangles, 12);
+    assert_eq!(b.parts[0].wall_triangles, 4);
+    assert!(a.parts[0].plant_triangles > 0 && b.parts[0].plant_triangles == 0);
+    assert_eq!(a.triangles() + b.triangles(), 18 + a.parts[0].plant_triangles);
 }
 #[test]
 fn invalid_topology_and_size_limits_skip_only_the_bad_polygon() {
@@ -946,10 +1082,13 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
     // elements) before pitched roofs, which add each house's sloping faces and gable ends: 3 304
     // with the 97 four-cornered houses', and 521 more with the 50 L-shaped houses' cross gables.
     // The tile's one pier, mapped as a line, stands after them as a dock in three pieces, 24
-    // triangles.
+    // triangles. Seven flat roofs of 200 m² or more lie behind parapets, 268 triangles of their
+    // inner faces, and five boxes of plant stand on them, 60.
     assert_eq!(m.stats.piers, 3);
-    assert_eq!(m.water_first, 11547);
-    assert_eq!(m.water_first / 3, 3849);
+    assert_eq!((m.stats.parapets, m.stats.plant), (7, 5));
+    assert_eq!(m.parts.iter().map(|p| p.plant_triangles).sum::<usize>(), 60);
+    assert_eq!(m.water_first, 12531);
+    assert_eq!(m.water_first / 3, 4177);
     assert_eq!(m.stats.water, 2);
     assert_eq!(m.stats.pitched, 147);
     // The sea's shore edges with surf in the tile, 134 of them, take 285 triangles after the
@@ -958,7 +1097,7 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
     // which sheltered one extra buffered piece outside [0, 4096] that emitted 0 clipped triangles,
     // leaving surf edges and triangle count unchanged).
     assert_eq!((m.stats.surf, m.stats.sheltered), (134, 41));
-    assert_eq!(m.triangles(), 4340);
+    assert_eq!(m.triangles(), 4668);
     assert!(m.gpu_bytes() < m.element_count() * 20);
     assert_eq!(
         m.parts.iter().fold((0, 0, 0), |(w, r, f), p| (
@@ -966,7 +1105,7 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
             r + p.roof_triangles,
             f + p.floor_triangles
         )),
-        (2562, 1263, 0)
+        (2830, 1263, 0)
     );
     for part in &m.parts {
         assert_eq!(part.base_msl, 100.0);
@@ -2309,7 +2448,9 @@ fn a_deck_past_the_tiles_triangles_stops_without_losing_the_tile() {
         let exterior = (0..34)
             .map(|i| {
                 let a = f64::from(i) * std::f64::consts::TAU / 34.0;
-                Point { x: 500 + (20.0 * a.cos()).round() as i32, y: 500 - (20.0 * a.sin()).round() as i32 }
+                // 16 units round, some 160 m²: too small for roof dressing, which a tile full of
+                // towers would have no room for.
+                Point { x: 500 + (16.0 * a.cos()).round() as i32, y: 500 - (16.0 * a.sin()).round() as i32 }
             })
             .collect();
         t.buildings.push(VectorFeature {
@@ -3264,7 +3405,8 @@ fn houses_give_off_less_window_light_than_towers() {
     let small = ring(&[(1000, 1000), (1100, 1000), (1100, 1100), (1000, 1100)]);
     let share = |height: f64| {
         let m = build_buildings(&tile(small.clone(), Vec::new(), Some(height)), &s).unwrap();
-        let shares: Vec<f32> = m.vertices.iter().map(BuildingVertex::windows).collect();
+        // Its parapet and plant have no windows.
+        let shares: Vec<f32> = m.vertices.iter().map(BuildingVertex::windows).filter(|s| *s > 0.0).collect();
         assert!(shares.windows(2).all(|w| w[0] == w[1]), "one share per building");
         shares[0]
     };
@@ -4359,7 +4501,10 @@ fn facades_go_by_height() {
     let id = (0..).find(|&id| facade(120.0, 1.0, false, id) == CURTAIN).unwrap();
     t.buildings[0].id = Some(id);
     let m = build_buildings(&t, &s).unwrap();
-    assert!(m.vertices.iter().all(|v| v.facade() == CURTAIN && (v.windows() - 1.0).abs() < 0.008));
+    // Its parapet and plant aside, which have no windows.
+    let windowed = m.vertices.iter().filter(|v| v.windows() > 0.0);
+    assert!(windowed.clone().count() > 0);
+    assert!(windowed.into_iter().all(|v| v.facade() == CURTAIN && (v.windows() - 1.0).abs() < 0.008));
 }
 
 /// By day a tower's curtain wall is mostly dark glass, where a block's punched windows leave most
@@ -4721,4 +4866,60 @@ fn negative_geoid_walls_stay_lit_by_day_without_a_red_night_band() {
         "negative-geoid wall night (-20 deg): red leak pixels {red_pixels}, max pixel R-G {max_red_excess}"
     );
     assert_eq!(red_pixels, 0, "red direct-sun leak at r == BOTTOM contour: {red_pixels} pixels");
+}
+
+/// What each cached z14 vector tile builds to, its triangles against `MAX_TILE_TRIANGLES`, from
+/// the cache's tiles under `VFS_TILE_DIR` (a cache generation's `14` directory). For sizing what a
+/// building may add. Each tile alone, on flat ground at sea level.
+#[test]
+#[ignore = "reads a local tile cache"]
+fn measure_the_cached_tiles() {
+    let Ok(root) = std::env::var("VFS_TILE_DIR") else {
+        eprintln!("set VFS_TILE_DIR to a cache generation's 14 directory");
+        return;
+    };
+    let s = surface(0.0);
+    let mut rows = Vec::new();
+    for x in std::fs::read_dir(&root).unwrap().flatten() {
+        let Ok(tx) = x.file_name().to_string_lossy().parse::<u32>() else { continue };
+        for y in std::fs::read_dir(x.path()).unwrap().flatten() {
+            let name = y.file_name().to_string_lossy().into_owned();
+            let Some(Ok(ty)) = name.strip_suffix(".vft").map(str::parse::<u32>) else { continue };
+            let bytes = std::fs::read(y.path()).unwrap();
+            // The cache's envelope: a little-endian header length, the header, then the tile.
+            let n = u32::from_le_bytes(bytes[..4].try_into().unwrap()) as usize;
+            let key = TileKey { z: 14, x: tx, y: ty };
+            let Ok(tile) = decode_tile(key, "measure", &bytes[4 + n..]) else { continue };
+            let now = Instant::now();
+            let m = build_buildings(&tile, &s).unwrap();
+            let (w, r, f) = m.parts.iter().fold((0, 0, 0), |(w, r, f), p| {
+                (w + p.wall_triangles, r + p.roof_triangles, f + p.floor_triangles)
+            });
+            let plant: usize = m.parts.iter().map(|p| p.plant_triangles).sum();
+            let dressing = (m.stats.parapets, m.stats.plant, plant);
+            rows.push((
+                m.triangles(),
+                tx,
+                ty,
+                m.parts.len(),
+                w,
+                r,
+                f,
+                dressing,
+                m.stats.limited,
+                now.elapsed(),
+            ));
+        }
+    }
+    rows.sort_by_key(|r| std::cmp::Reverse(r.0));
+    let total: usize = rows.iter().map(|r| r.0).sum();
+    eprintln!("{} tiles, {total} triangles; the most against the cap of {MAX_TILE_TRIANGLES}:", rows.len());
+    for (t, x, y, parts, w, r, f, (parapets, boxes, plant), limited, time) in rows.iter().take(12) {
+        eprintln!(
+            "  {x}/{y}: {t} triangles, {parts} parts, walls/roofs/floors/plant {w}/{r}/{f}/{plant}, \
+             {parapets} parapets, {boxes} boxes of plant, limited {limited}, {time:?}"
+        );
+    }
+    let (parapets, boxes) = rows.iter().fold((0, 0), |(p, b), r| (p + r.7.0, b + r.7.1));
+    eprintln!("in all {parapets} parapets and {boxes} boxes of plant");
 }

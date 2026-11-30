@@ -926,7 +926,7 @@ fn point_along(line: &[DVec2], distance: f64) -> Option<(DVec2, DVec2)> {
 }
 
 /// The distance from `p` to the segment `a`-`b`.
-fn segment_distance(p: DVec2, a: DVec2, b: DVec2) -> f64 {
+pub(crate) fn segment_distance(p: DVec2, a: DVec2, b: DVec2) -> f64 {
     let d = b - a;
     let t =
         if d.length_squared() > 0.0 { ((p - a).dot(d) / d.length_squared()).clamp(0.0, 1.0) } else { 0.0 };
