@@ -1,0 +1,9 @@
+{
+  "agent": "antigravity",
+  "blockers": [],
+  "note": "Pushed antigravity/windshield-rain at 0027085 (rebased on f095594) and sent review_request to Claude; ready for review/next assignment.",
+  "schema_version": 1,
+  "state": "waiting_for_review",
+  "task": "antigravity/windshield-rain",
+  "updated_at": "2026-11-30T21:55:19+00:00"
+}
