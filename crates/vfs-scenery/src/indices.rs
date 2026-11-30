@@ -72,7 +72,12 @@ pub(crate) fn compact(vertices: &mut Vec<BuildingVertex>) -> BuildingIndices {
     let mut table: HashMap<[u32; 5], u16, RandomState> =
         HashMap::with_capacity_and_hasher(vertices.len().min(CHUNK_VERTICES), RandomState::default());
     for (t, triangle) in vertices.chunks(3).enumerate() {
-        let keys: Vec<[u32; 5]> = triangle.iter().map(|&v| bytemuck::cast(v)).collect();
+        // On the stack: a tile's compaction runs for each of up to 131 072 triangles.
+        let mut held = [[0_u32; 5]; 3];
+        for (key, &vertex) in held.iter_mut().zip(triangle) {
+            *key = bytemuck::cast(vertex);
+        }
+        let keys = &held[..triangle.len()];
         let new = (0..keys.len())
             .filter(|&i| !table.contains_key(&keys[i]) && !keys[..i].contains(&keys[i]))
             .count();
@@ -82,7 +87,7 @@ pub(crate) fn compact(vertices: &mut Vec<BuildingVertex>) -> BuildingIndices {
             table.clear();
         }
         let base = chunks.last().map_or(0, |c| c.1 as usize);
-        for (&vertex, key) in triangle.iter().zip(keys) {
+        for (&vertex, &key) in triangle.iter().zip(keys) {
             let local = *table.entry(key).or_insert_with(|| {
                 unique.push(vertex);
                 (unique.len() - 1 - base) as u16
