@@ -1980,7 +1980,9 @@ pub fn build_scenery_at(
     };
     let mut budget = Budget::tile();
     let mut targets = Dependencies::default();
-    let dressed_roofs = dressed_roofs(tile);
+    // No roof is dressed far off, so its scan of the tile's footprints is skipped (Antigravity's
+    // note).
+    let dressed_roofs = if far { BTreeSet::new() } else { dressed_roofs(tile) };
     for (index, feature) in tile.buildings.iter().enumerate() {
         if feature.attributes.hide_3d == Some(true) {
             mesh.stats.hidden += 1;
