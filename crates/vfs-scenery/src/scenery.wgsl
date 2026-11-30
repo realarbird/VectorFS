@@ -367,6 +367,77 @@ fn panes(
     return vec3f(pane, mix(lit, select(far_lit, SHOP_LIT_SHARE, shop), fade), select(0.0, 1.0, shop));
 }
 
+// Cladding, a wall's own texture between its windows, for the near views: brick in running bond
+// on a block of punched windows whose colour is a brick's (its red well over its green and blue),
+// US modular brick, a course every 67.7 mm and a brick every 203 mm with 9.5 mm mortar joints, the
+// mortar the wall's colour half greyed and a third lighter (a light grey would leave the bricks,
+// keeping the wall's mean, a saturated red); and clapboard on a house's or a big box's walls, boards 150 mm high, each
+// darker towards its top, in the shadow of the lip of the board above. Box-filtered over the pixel, as
+// the window grid is, and set so a wall's mean over them is its mapped colour: from a few pixels a
+// course on, the wall is its colour as before. Estimates.
+const BRICK_COURSE_M: f32 = 0.0677;
+const BRICK_LENGTH_M: f32 = 0.2032;
+const MORTAR_M: f32 = 0.0095;
+const MORTAR_LIGHTER: f32 = 1.35;
+const BOARD_M: f32 = 0.15;
+const BOARD_SHADE: f32 = 0.35;
+// The mean of the sawtooth fract(x) over [x - w/2, x + w/2].
+fn mean_fract(x: f32, w: f32) -> f32 {
+    let half = 0.5 * max(w, 1e-4);
+    let t = x - floor(x);
+    let a = t - half;
+    let b = t + half;
+    let integral_a = floor(a) * 0.5 + 0.5 * fract(a) * fract(a);
+    let integral_b = floor(b) * 0.5 + 0.5 * fract(b) * fract(b);
+    return (integral_b - integral_a) / (2.0 * half);
+}
+// A wall's albedo `albedo` with its cladding, at `plane` and `height` (the storeys' datum, as
+// `panes` takes it), facing `normal`, of `facade`; `dx`, `dy`, `dhx` and `dhy` as for `panes`.
+fn cladding(
+    albedo: vec3f,
+    plane: vec2f,
+    height: f32,
+    normal: vec3f,
+    facade: u32,
+    dx: vec2f,
+    dy: vec2f,
+    dhx: f32,
+    dhy: f32,
+) -> vec3f {
+    if (abs(dot(normal, draw.up.xyz)) > 0.3) {
+        return albedo;
+    }
+    let outward = normalize(vec2f(dot(normal, draw.east.xyz), dot(normal, draw.north.xyz)));
+    let along_m = dot(plane, vec2f(-outward.y, outward.x));
+    let w_along = max(abs(dot(dx, vec2f(-outward.y, outward.x))), abs(dot(dy, vec2f(-outward.y, outward.x))));
+    let w_up = max(abs(dhx), abs(dhy));
+    if (facade == 3u) {
+        let shade = 1.0 - BOARD_SHADE * (mean_fract(height / BOARD_M, w_up / BOARD_M) - 0.5);
+        return albedo * shade;
+    }
+    let brick = facade == 0u && albedo.r > 1.3 * albedo.g && albedo.r > 1.3 * albedo.b;
+    if (!brick) {
+        return albedo;
+    }
+    let course = height / BRICK_COURSE_M;
+    let w_course = w_up / BRICK_COURSE_M;
+    let bed_share = MORTAR_M / BRICK_COURSE_M;
+    let head_share = MORTAR_M / BRICK_LENGTH_M;
+    let bed = box_share(course, w_course, 0.0, bed_share);
+    // Each course's head joints half a brick on from the last's; once a pixel spans a course
+    // or so, their mean.
+    let offset = 0.5 * f32(i32(floor(course)) & 1);
+    let exact = box_share(along_m / BRICK_LENGTH_M + offset, w_along / BRICK_LENGTH_M, 0.0, head_share);
+    let head = mix(exact, head_share, smoothstep(0.3, 0.6, w_course));
+    let mortar = bed + (1.0 - bed) * head;
+    let mean = bed_share + (1.0 - bed_share) * head_share;
+    let grey = vec3f(dot(albedo, vec3f(0.2126, 0.7152, 0.0722)));
+    let mortar_albedo = min(mix(albedo, grey, 0.5) * MORTAR_LIGHTER, vec3f(0.8));
+    // The brick's own colour, so that with the mortar the wall's mean is its mapped colour.
+    let bricks = max((albedo - mean * mortar_albedo) / (1.0 - mean), vec3f(0.0));
+    return mix(bricks, mortar_albedo, mortar);
+}
+
 // The light a wall gives off at night from its grid `p` (`panes`): a shop's its own, the rooms'
 // over it by its building's `share` of the full light.
 fn windows(p: vec3f, wall: f32, share: f32) -> vec3f {
@@ -457,7 +528,8 @@ fn surf(distance: f32, across: f32, plane: vec2f, wind: vec2f, dx: vec2f, dy: ve
     let grid = panes(in.plane, in.height, in.level - in.base, normal, facade, street, dx, dy, dhx, dhy);
     let glass = glazing(grid, wall);
     let framed = wall * select(0.0, 1.0, facade == 2u && abs(dot(normal, draw.up.xyz)) <= 0.3);
-    let surface = in.albedo * mix(1.0, CURTAIN_FRAME, framed);
+    let clad = select(in.albedo, cladding(in.albedo, in.plane, in.height, normal, facade, dx, dy, dhx, dhy), wall > 0.0);
+    let surface = clad * mix(1.0, CURTAIN_FRAME, framed);
     var out: GBuffer;
     out.albedo = vec4f(mix(mix(surface, vec3f(FOAM_ALBEDO), foam), GLASS_ALBEDO, glass), 1.0);
     out.normal = vec4f(normal, mix(mix(roughness, 1.0, foam), GLASS_ROUGHNESS, glass));

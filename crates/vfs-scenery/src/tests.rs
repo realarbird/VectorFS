@@ -2145,6 +2145,94 @@ fn windows_light_up_at_night() {
     assert!(day_glass > 0.1, "{day_glass:.3} of the wall dark glass by day");
 }
 
+/// Brick: a block of punched windows in a brick's colour is laid in courses, a bed joint every
+/// 67.7 mm, where one in grey is plain masonry. From 12 m off its face, 5 m up, a course spans
+/// about three pixels: up the wall the sienna block's masonry changes from row to row several
+/// times as much as the grey one's. A house's clapboard, a board every six pixels, about twice.
+#[test]
+fn brick_and_clapboard_show_close_up() {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (320, 360);
+    let (lat, lon) = geo(key(), DVec2::new(1100.0, 1060.0 + 27.0), 4096);
+    let render = |colour: &str, height: f64, half: i32| -> Option<Vec<u8>> {
+        let mut capture = Capture::for_test(SIZE.0, SIZE.1)?;
+        capture.add_reference_ground();
+        let s = surface(-surface(0.0).geoid(lat, lon) as f32);
+        let mut t = tile(
+            ring(&[
+                (1100 - half, 1060 - 2 * half),
+                (1100 + half, 1060 - 2 * half),
+                (1100 + half, 1060),
+                (1100 - half, 1060),
+            ]),
+            Vec::new(),
+            Some(height),
+        );
+        t.buildings[0].attributes.colour = Some(colour.into());
+        let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+        capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+        link.want([Arc::new(t)]).unwrap();
+        let [n, e, d] = ned_basis(lat, lon).map(DVec3::from);
+        let up = -d;
+        let inputs = FrameInputs {
+            eye_ecef: DVec3::from(to_ecef(lat, lon, 2.5)),
+            forward: n.as_vec3(),
+            up: up.as_vec3(),
+            fov_y: 40_f32.to_radians(),
+            sun: (up * 0.5 - n * 0.6 + e * 0.4).normalize().as_vec3(),
+            exposure: Exposure::Manual(8.0),
+            dt: 1.0 / 60.0,
+        };
+        let start = Instant::now();
+        while link.status().gpu_tiles != 1 {
+            capture.frame(&inputs).unwrap();
+            assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+        }
+        capture.frame(&inputs).unwrap();
+        let px = capture.frame(&inputs).unwrap();
+        link.shutdown();
+        if let Some(out) = std::env::var_os("VFS_ASSETS_OUT") {
+            let dir = std::path::Path::new(&out).join("scenery-captures");
+            std::fs::create_dir_all(&dir).unwrap();
+            let file = std::fs::File::create(dir.join(format!("cladding-{}.png", &colour[1..]))).unwrap();
+            let mut enc = png::Encoder::new(file, SIZE.0, SIZE.1);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            enc.write_header().unwrap().write_image_data(&px).unwrap();
+        }
+        Some(px)
+    };
+    // How much the wall changes from one row to the next, over the frame's middle, where the
+    // ground floor's masonry is.
+    let rows_change = |px: &[u8]| {
+        let luma = |x: u32, y: u32| {
+            let i = ((y * SIZE.0 + x) * 4) as usize;
+            px[i..i + 3].iter().map(|&c| f64::from(c)).sum::<f64>() / 3.0
+        };
+        let (mut sum, mut n) = (0.0, 0.0);
+        for y in SIZE.1 * 2 / 5..SIZE.1 * 3 / 5 {
+            for x in SIZE.0 / 4..SIZE.0 * 3 / 4 {
+                sum += (luma(x, y + 1) - luma(x, y)).abs();
+                n += 1.0;
+            }
+        }
+        sum / n
+    };
+    // A block 12 m tall, some 53 m wide: punched windows.
+    let Some(sienna) = render("#a0522d", 12.0, 60) else { return };
+    let grey = render("#8c8c8c", 12.0, 60).unwrap();
+    let (brick, plain) = (rows_change(&sienna), rows_change(&grey));
+    // A house 7 m to its ridge, 18 by 9 m: sided.
+    let house = render("#9a9a90", 7.0, 20).unwrap();
+    let boards = rows_change(&house);
+    eprintln!(
+        "change up the wall from 12 m: sienna block {brick:.2}, grey block {plain:.2}, house {boards:.2}"
+    );
+    assert!(brick > 2.0 * plain, "no courses: {brick:.2} against {plain:.2}");
+    // Without the cladding: sienna 1.00, grey 1.34, the house 1.45; with it 5.4 and 2.4.
+    assert!(boards > 1.5 * plain, "no boards: {boards:.2} against {plain:.2}");
+}
+
 /// Shopfronts: the street storey of a block of punched windows is glazed from pavement to fascia
 /// along some of its stretches, dark glass by day and lit displays at night, and the storey over it
 /// keeps its windows. Seen from 250 m off the long south face of a 309 m block, 12 m tall, against
