@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-11-30T17:51:14+00:00",
+  "expires_at": "2026-11-30T17:15:20+00:00",
   "reason": "KBOS 04R wind 25 with the horizon fix (temporal on)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "7aaeb86f8d604585b3c6d115531f7a63",
-  "updated_at": "2026-11-30T17:11:14+00:00"
+  "updated_at": "2026-11-30T17:15:20+00:00"
 }
