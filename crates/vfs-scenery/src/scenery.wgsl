@@ -40,7 +40,8 @@ struct Varyings {
     // 1 for surf (mesh.rs's SURF, 126 of 127 in the normal's fourth component), else 0.
     @location(9) surf: f32,
     // A building's facade (mesh.rs's `facade`), an index into FACADE_BAY and FACADE_PANE, and 4
-    // more where the part stands on a raised base (mesh.rs's `storeys`), with no street storey.
+    // more where the part stands on a raised base (mesh.rs's `storeys`), with no street storey;
+    // over the low byte, the building's hash for its floors at night (`vs_main`).
     @location(10) @interpolate(flat) facade: u32,
     // Where its wall stands from along its tile's up, metres: its triangle's first vertex, which
     // mesh.rs makes the wall's foot (`emit`); with `level`, the point's own, how far up its wall
@@ -82,7 +83,17 @@ struct GBuffer {
     let packed = round(vertex.albedo.a * 255.0);
     let building = vertex.normal.w <= 0.0;
     out.windows = select(vertex.albedo.a, (packed % 64.0) / 63.0, building);
-    out.facade = select(0u, min(u32(packed / 64.0), 3u) | select(0u, 4u, raised), building);
+    // The building's floors at night go by a hash of what every one of its wall vertices carries
+    // alike: its colour, its facade and windows' share, and where its foundation falls in a storey
+    // (raised or not). Not by where its walls stand from (`base`), which is along the tile
+    // centre's up and so falls away with the Earth's curve: 0.7 cm along a 60 m wall 700 m out,
+    // and keyed to the centimetre, a wall's two triangles could take two buildings' floors and
+    // split them corner to corner (Antigravity found it).
+    let rgb = vec3u(round(vertex.albedo.rgb * 255.0));
+    let unraised = u32(max(phase - select(0.0, 50.0, raised), 0.0));
+    let colour = rgb.r | (rgb.g << 8u) | (rgb.b << 16u) | (u32(packed) << 24u);
+    let floors = u32(lattice(vec2i(bitcast<i32>(colour), i32(unraised) + 4241)) * 16777215.0);
+    out.facade = select(0u, min(u32(packed / 64.0), 3u) | select(0u, 4u, raised) | (floors << 8u), building);
     return out;
 }
 
@@ -322,19 +333,19 @@ fn cells_in(t: f32, a: f32, b: f32) -> f32 {
 }
 
 // The window grid of `facade` where a wall with outward `normal` lies at `plane` and `height`,
-// `rise` metres up the wall from its foot, its street storey a shop's if `street` allows: how
-// much of the pixel at the point is pane (x), the effective night lit share (y), and 1 in a
-// shopfront (z). Where a
-// bay or a storey spans under about four pixels, individual panes blend into band-limited
-// building-scale (~35 m) and tenant-floor (1 and 3 storeys) occupancy variation averaging
-// LIT_SHARE, so distant curtain-wall towers keep building and floor variation without shimmering.
+// `rise` metres up the wall from its foot, its street storey a shop's if `street` allows, its
+// floors lit by its building's hash `floors`: how much of the pixel at the point is pane (x), the
+// effective night lit share (y), and 1 in a shopfront (z). Where a bay or a storey spans under
+// about four pixels, individual panes blend into their floor's share, and where a storey spans
+// under about two, the floors into their mean, varied by building (~35 m), averaging LIT_SHARE,
+// so distant curtain-wall towers keep building and floor variation without shimmering.
 // `dx`, `dy`, `dhx` and `dhy` are the plane's and the height's change from one pixel to the next.
 // Roofs and floors have no panes.
 fn panes(
     plane: vec2f,
     height: f32,
     rise: f32,
-    base: f32,
+    floors: i32,
     normal: vec3f,
     facade: u32,
     street: bool,
@@ -361,13 +372,11 @@ fn panes(
     // Cells to a pixel, along the wall and up it.
     let w = vec2f(max(abs(dot(dx, along)), abs(dot(dy, along))) / bay, max(abs(dhx), abs(dhy)) / STOREY_M);
     let pane = box_share(cell.x, w.x, opening.x, opening.y) * box_share(cell.y, w.y, opening.z, opening.w);
-    // This floor's share of lit panes, by its building (where its walls stand from, to the
-    // centimetre) and its storey.
-    let floor_seed = i32(lattice(vec2i(i32(round(base * 100.0)), 4241)) * 65536.0);
+    // This floor's share of lit panes, by its building (`floors`, its hash) and its storey.
     let storey = i32(floor(cell.y));
-    let occupied = lattice(vec2i(storey, floor_seed)) < FLOOR_OCCUPIED;
+    let occupied = lattice(vec2i(storey, floors)) < FLOOR_OCCUPIED;
     let range = select(DARK_FLOOR_SHARE, LIT_FLOOR_SHARE, occupied);
-    let floor_share = mix(range.x, range.y, lattice(vec2i(storey + 7919, floor_seed)));
+    let floor_share = mix(range.x, range.y, lattice(vec2i(storey + 7919, floors)));
     let lit = select(0.0, 1.0, lattice(vec2i(floor(cell))) < select(floor_share, SHOP_LIT_SHARE, shop));
     let fade = smoothstep(0.15, 0.3, max(w.x, w.y));
     let w_b = max(length(dx), length(dy)) / 35.0;
@@ -538,7 +547,8 @@ fn surf(distance: f32, across: f32, plane: vec2f, wind: vec2f, dx: vec2f, dy: ve
     let wall = (1.0 - in.water) * step(0.5 / 63.0, in.windows);
     let facade = in.facade & 3u;
     let street = (in.facade & 4u) == 0u;
-    let grid = panes(in.plane, in.height, in.level - in.base, in.base, normal, facade, street, dx, dy, dhx, dhy);
+    let floors = i32(in.facade >> 8u);
+    let grid = panes(in.plane, in.height, in.level - in.base, floors, normal, facade, street, dx, dy, dhx, dhy);
     let glass = glazing(grid, wall);
     let framed = wall * select(0.0, 1.0, facade == 2u && abs(dot(normal, draw.up.xyz)) <= 0.3);
     let clad = select(in.albedo, cladding(in.albedo, in.plane, in.height, normal, facade, dx, dy, dhx, dhy), wall > 0.0);

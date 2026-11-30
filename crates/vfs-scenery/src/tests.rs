@@ -2254,8 +2254,8 @@ fn brick_and_clapboard_show_close_up() {
 /// along some of its stretches, dark glass by day and lit displays at night, and the storey over it
 /// keeps its windows. Seen from 250 m off the long south face of a 309 m block, 12 m tall, against
 /// the same block on a raised base of 5 cm (a part over a podium, which takes none): by day some
-/// stretches of its street storey are darker than the raised block's, at night brighter, and by day
-/// the storey above is the same in both.
+/// stretches of its street storey are darker than the raised block's, at night brighter, and the
+/// storey above is the same in both.
 #[test]
 fn street_storeys_take_shopfronts() {
     use vfs_render::{Capture, Exposure, FrameInputs};
@@ -2351,10 +2351,10 @@ fn street_storeys_take_shopfronts() {
     // Some stretches are shops and some not, about half; the storey over them is the same.
     assert!((0.15..0.85).contains(&darker), "{darker:.2} of the street storey darker by day");
     assert!((0.15..0.85).contains(&brighter), "{brighter:.2} of the street storey brighter at night");
-    // By day; at night the raised block, its walls standing 5 cm higher, is another building to
-    // the floors' lighting (the shader's floors go by where a building's walls stand from), and its
-    // floors light otherwise.
-    assert!(unchanged(&day_over) <= 2.0);
+    // At night the lit shops' bloom reaches a level or two up into it. The raised block's floors
+    // light as the other's: a building's floors go by its hash, which leaves out whether it is
+    // raised.
+    assert!(unchanged(&day_over) <= 2.0 && unchanged(&night_over) <= 4.0);
 }
 
 #[test]
@@ -5091,26 +5091,68 @@ fn a_vertical_glass_wall_blends_across_the_horizon_without_a_red_night_band() {
 /// test reads as it did.
 #[test]
 fn a_tower_at_night_is_lit_floor_by_floor() {
-    use crate::mesh::{CURTAIN, facade};
-    use vfs_render::{Capture, Exposure, FrameInputs};
-    const SIZE: (u32, u32) = (240, 320);
-    let Some(mut capture) = Capture::for_test(SIZE.0, SIZE.1) else {
+    // Its eastern wall at the tile's centre, seen from the east.
+    let Some(px) = tower_at_night([(1950, 1950), (2048, 1950), (2048, 2150), (1950, 2150)], (2048, 2050), 1)
+    else {
         return;
     };
+    let rows = tower_rows(&px, TOWER_FRAME.1 / 5..TOWER_FRAME.1 * 4 / 5, 2.0 / 5.0..3.0 / 5.0);
+    let mean = rows.iter().sum::<f64>() / rows.len() as f64;
+    let spread = (rows.iter().map(|r| (r - mean).powi(2)).sum::<f64>() / rows.len() as f64).sqrt() / mean;
+    eprintln!("a tower's rows at night from 300 m: mean {mean:.1}, spread {spread:.2} of the mean");
+    assert!(spread > 0.5, "floors alike: {spread:.2}");
+}
+
+/// A tower's lit floors run across its wall away from the tile's centre too. A tower 100 m tall
+/// 700 to 790 m east of it, its southern wall 89 m along the tile's east, seen from 300 m south:
+/// the wall's two triangles meet on its diagonal, so in its middle rows its left third lies in one
+/// and its right third in the other, and their rows are alike, floor by floor. Keyed by where the
+/// wall stands from, along the tile centre's up, which falls away with the Earth's curve, the two
+/// triangles had taken two buildings' floors (Antigravity found it).
+#[test]
+fn a_towers_floors_run_across_its_wall_away_from_the_tiles_centre() {
+    let Some(px) = tower_at_night([(3600, 2000), (3800, 2000), (3800, 2100), (3600, 2100)], (3700, 2100), 2)
+    else {
+        return;
+    };
+    // The wall's middle rows, 30 to 70 m up.
+    let rows = TOWER_FRAME.1 * 3 / 8..TOWER_FRAME.1 * 5 / 8;
+    let left = tower_rows(&px, rows.clone(), 0.18..0.38);
+    let right = tower_rows(&px, rows, 0.62..0.82);
+    let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
+    let (ml, mr) = (mean(&left), mean(&right));
+    let covariance = left.iter().zip(&right).map(|(l, r)| (l - ml) * (r - mr)).sum::<f64>();
+    let deviation = |v: &[f64], m: f64| v.iter().map(|x| (x - m).powi(2)).sum::<f64>().sqrt();
+    let correlation = covariance / (deviation(&left, ml) * deviation(&right, mr));
+    eprintln!(
+        "a tower 700 m out at night: its wall's left and right rows, means {ml:.1} and {mr:.1}, \
+         correlated {correlation:.2}"
+    );
+    assert!(correlation > 0.8, "the wall's floors split: {correlation:.2}");
+}
+
+const TOWER_FRAME: (u32, u32) = (240, 320);
+/// A curtain-wall tower 100 m tall over `footprint` at night, its wall at `wall` (tile units, on
+/// the ground) seen 50 m up from 300 m east (`side` 1) or south (2): the frame's pixels. None
+/// without a GPU.
+fn tower_at_night(footprint: [(i32, i32); 4], wall: (i32, i32), side: u8) -> Option<Vec<u8>> {
+    use crate::mesh::{CURTAIN, facade};
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    let mut capture = Capture::for_test(TOWER_FRAME.0, TOWER_FRAME.1)?;
     capture.add_reference_ground();
     let (lat, lon) = geo(key(), DVec2::new(2048.0, 2048.0), 4096);
     let s = surface(-surface(0.0).geoid(lat, lon) as f32);
-    let mut t =
-        tile(ring(&[(1950, 1950), (2048, 1950), (2048, 2150), (1950, 2150)]), Vec::new(), Some(100.0));
+    let mut t = tile(ring(&footprint), Vec::new(), Some(100.0));
     t.buildings[0].id = Some((0..).find(|&id| facade(100.0, 1.0, false, id) == CURTAIN).unwrap());
     t.buildings[0].attributes.colour = Some("#9a8f80".into());
     let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
     capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
     link.want([Arc::new(t)]).unwrap();
+    let (lat, lon) = geo(key(), DVec2::new(f64::from(wall.0), f64::from(wall.1)), 4096);
     let [n, e, d] = ned_basis(lat, lon).map(DVec3::from);
     let up = -d;
     let target = DVec3::from(to_ecef(lat, lon, 50.0));
-    let eye = target + e * 300.0;
+    let eye = target + if side == 1 { e } else { -n } * 300.0;
     let inputs = FrameInputs {
         eye_ecef: eye,
         forward: (target - eye).normalize().as_vec3(),
@@ -5129,28 +5171,30 @@ fn a_tower_at_night_is_lit_floor_by_floor() {
     let px = capture.frame(&inputs).unwrap();
     link.shutdown();
     if let Some(out) = std::env::var_os("VFS_ASSETS_OUT") {
-        let file = std::fs::File::create(std::path::Path::new(&out).join("tower-floors.png")).unwrap();
-        let mut enc = png::Encoder::new(file, SIZE.0, SIZE.1);
+        let name = format!("tower-floors-{}-{}.png", wall.0, wall.1);
+        let file = std::fs::File::create(std::path::Path::new(&out).join(name)).unwrap();
+        let mut enc = png::Encoder::new(file, TOWER_FRAME.0, TOWER_FRAME.1);
         enc.set_color(png::ColorType::Rgba);
         enc.set_depth(png::BitDepth::Eight);
         enc.write_header().unwrap().write_image_data(&px).unwrap();
     }
-    // The wall's rows through the frame's middle, each averaged over the middle columns.
-    let rows: Vec<f64> = (SIZE.1 / 5..SIZE.1 * 4 / 5)
-        .map(|y| {
-            (SIZE.0 * 2 / 5..SIZE.0 * 3 / 5)
-                .map(|x| {
-                    let i = ((y * SIZE.0 + x) * 4) as usize;
-                    px[i..i + 3].iter().map(|&c| f64::from(c)).sum::<f64>() / 3.0
-                })
-                .sum::<f64>()
-                / f64::from(SIZE.0 / 5)
-        })
-        .collect();
-    let mean = rows.iter().sum::<f64>() / rows.len() as f64;
-    let spread = (rows.iter().map(|r| (r - mean).powi(2)).sum::<f64>() / rows.len() as f64).sqrt() / mean;
-    eprintln!("a tower's rows at night from 300 m: mean {mean:.1}, spread {spread:.2} of the mean");
-    assert!(spread > 0.5, "floors alike: {spread:.2}");
+    Some(px)
+}
+/// The mean brightness of each of `rows` of a tower frame over its `columns` (shares of its
+/// width).
+fn tower_rows(px: &[u8], rows: std::ops::Range<u32>, columns: std::ops::Range<f64>) -> Vec<f64> {
+    let w = TOWER_FRAME.0;
+    let (from, to) = ((columns.start * f64::from(w)) as u32, (columns.end * f64::from(w)) as u32);
+    rows.map(|y| {
+        (from..to)
+            .map(|x| {
+                let i = ((y * w + x) * 4) as usize;
+                px[i..i + 3].iter().map(|&c| f64::from(c)).sum::<f64>() / 3.0
+            })
+            .sum::<f64>()
+            / f64::from(to - from)
+    })
+    .collect()
 }
 
 /// Distant curtain-wall towers at night (past individual-pane fade-out) keep building-to-building
