@@ -244,6 +244,13 @@ fn whitecaps(plane: vec2f, wind: vec2f, fetch: f32, dx: vec2f, dy: vec2f) -> f32
         return 0.0;
     }
     let cover = min(3.84e-6 * pow(speed, 3.41), WHITECAP_MOST) * fetch;
+    let far_mean = cover * WHITECAP_MEAN_LIFE;
+    let cells_per_pixel = max(length(dx), length(dy)) / WHITECAP_CELL_M;
+    // Past the fade band smoothstep(0.1, 0.25, cells_per_pixel) == 1.0, so skip the rotated
+    // lattice loops entirely on the far sea. No derivatives run inside whitecaps().
+    if (cells_per_pixel >= 0.25) {
+        return far_mean;
+    }
     let wanted = cover / WHITECAP_FILL;
     let grids = clamp(i32(ceil(wanted)), 2, WHITECAP_GRIDS);
     let share = wanted / f32(grids);
@@ -302,8 +309,7 @@ fn whitecaps(plane: vec2f, wind: vec2f, fetch: f32, dx: vec2f, dy: vec2f) -> f32
             }
         }
     }
-    let cells_per_pixel = max(length(dx), length(dy)) / WHITECAP_CELL_M;
-    return mix(foam, cover * WHITECAP_MEAN_LIFE, smoothstep(0.1, 0.25, cells_per_pixel));
+    return mix(foam, far_mean, smoothstep(0.1, 0.25, cells_per_pixel));
 }
 
 // Night windows: every wall a grid of bays along the plane and storeys STOREY_M high (mesh.rs's)
