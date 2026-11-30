@@ -1,0 +1,9 @@
+{
+  "agent": "antigravity",
+  "blockers": [],
+  "note": "Researching vfs-render transparent pass/lit-frame copy, vfs-model fs_glass, and vfs-app cockpit glass visibility for M6 windshield rain design note.",
+  "schema_version": 1,
+  "state": "working",
+  "task": "antigravity/windshield-rain",
+  "updated_at": "2026-11-30T20:28:42+00:00"
+}
