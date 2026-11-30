@@ -169,23 +169,24 @@ pub(crate) const HOUSE_PALETTE: [[f32; 3]; 7] = [
     [0.33, 0.10, 0.07],
 ];
 
-/// Roof dressing: a flat roof of `PARAPET_LEAST_M2` or more lies `PARAPET_M` under its building's
+/// Roof dressing: a flat roof of `DRESSED_LEAST_M2` or more lies `PARAPET_M` under its building's
 /// height, behind a parapet, the walls standing on past it. The parapet has no thickness: its inner
 /// face, facing the roof in the walls' colour a little darker and with no windows, is culled from
 /// outside, where the outer wall shows. A parapet of 0.76 m is the least the US building codes ask
 /// where they ask for one; most stand nearer a metre. A building under three parapets tall has
-/// none. Estimates.
+/// none. Smaller roofs, which show less from the air, are left bare: a parapet takes two triangles
+/// for every edge of the footprint, however small, and from 200 m² it had cost the scenery's GPU
+/// budget (`MAX_RESIDENT_BYTES`) eight of the 77 tiles round KBOS it held. Estimates.
 const PARAPET_M: f64 = 0.9;
-const PARAPET_LEAST_M2: f64 = 200.0;
+const DRESSED_LEAST_M2: f64 = 1_000.0;
 const PARAPET_SHADE: f32 = 0.85;
-/// Rooftop plant on a dressed roof of `PLANT_LEAST_M2` or more, the air handlers, condensers and
+/// Rooftop plant on every dressed roof, the air handlers, condensers and
 /// fans of a building's heating and cooling: one box for each `PLANT_EACH_M2` of roof, up to
 /// `PLANT_MOST`, each `PLANT_SIZE_M` across either way and `PLANT_HEIGHT_M` tall, along the
 /// footprint's longest side, `PLANT_MARGIN_M` inside its edges and from one another, galvanised or
 /// painted grey. A building from `OVERRUN_HEIGHT_M` up has its lifts' overrun and stair as well, a
 /// bigger box in its walls' colour. Plant stands only wholly inside its tile, so a building across
 /// two tiles never has half a box. Estimates.
-const PLANT_LEAST_M2: f64 = 500.0;
 const PLANT_EACH_M2: f64 = 1_000.0;
 const PLANT_MOST: usize = 6;
 const PLANT_SIZE_M: (f64, f64) = (2.0, 5.0);
@@ -1559,7 +1560,7 @@ fn footprint_m2(exterior: &[Point], holes: &[Vec<Point>], scale: f64) -> f64 {
 
 /// How many boxes of plant a dressed roof of `area_m2` takes, its lift overrun aside.
 fn plant_count(area_m2: f64) -> usize {
-    if area_m2 < PLANT_LEAST_M2 {
+    if area_m2 < DRESSED_LEAST_M2 {
         0
     } else {
         ((area_m2 / PLANT_EACH_M2).round() as usize).clamp(1, PLANT_MOST)
@@ -1590,7 +1591,7 @@ pub(crate) fn dressed_roofs(tile: &VectorTile) -> BTreeSet<(usize, usize)> {
             let n = points().count();
             base += n * 7 / 2;
             let area_m2 = footprint_m2(&polygon.exterior, &polygon.holes, scale);
-            if area_m2 < PARAPET_LEAST_M2 {
+            if area_m2 < DRESSED_LEAST_M2 {
                 continue;
             }
             let across = points().any(|p| {
@@ -1953,7 +1954,7 @@ pub fn build_scenery(
                 let top = pitched.as_ref().map_or(height, |p| p.eave);
                 // A dressed flat roof lies behind its parapet.
                 let dressed = pitched.is_none()
-                    && area_m2 >= PARAPET_LEAST_M2
+                    && area_m2 >= DRESSED_LEAST_M2
                     && height - minimum >= 3.0 * PARAPET_M
                     && dressed_roofs.contains(&(index, part));
                 let roof_level = if dressed { height - PARAPET_M } else { height };

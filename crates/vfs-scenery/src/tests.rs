@@ -744,8 +744,8 @@ fn footprint_vertices_removed_for_triangulation_still_anchor_the_base() {
 /// A big flat roof lies behind a parapet, with plant on it. An 88 m square block 40 m tall: its
 /// roof 0.9 m under its height, the walls standing on to it, windowed; the parapet's inner face
 /// facing the roof, with no windows; seven boxes of plant, six and a lift overrun, standing on the
-/// roof 2 m clear of its edges, with no windows; and the whole closed but for its base. A small
-/// roof, or a building under three parapets tall, has neither.
+/// roof 2 m clear of its edges, with no windows; and the whole closed but for its base. A roof
+/// under 1 000 m², or a building under three parapets tall, has neither.
 #[test]
 fn big_flat_roofs_lie_behind_parapets_with_plant() {
     let s = surface(100.0);
@@ -800,8 +800,8 @@ fn big_flat_roofs_lie_behind_parapets_with_plant() {
         }
     }
     assert_eq!((roofs, walls, parapets, plant), (2, 8, 8, 84));
-    // Too small, and too low.
-    let small = ring(&[(1000, 1000), (1030, 1000), (1030, 1030), (1000, 1030)]);
+    // Too small, some 700 m², and too low.
+    let small = ring(&[(1000, 1000), (1060, 1000), (1060, 1060), (1000, 1060)]);
     let m = build_buildings(&tile(small, Vec::new(), Some(12.0)), &s).unwrap();
     assert_eq!((m.stats.parapets, m.stats.plant, m.triangles()), (0, 0, 10));
     let m = build_buildings(&tile(block, Vec::new(), Some(2.5)), &s).unwrap();
@@ -1082,13 +1082,13 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
     // elements) before pitched roofs, which add each house's sloping faces and gable ends: 3 304
     // with the 97 four-cornered houses', and 521 more with the 50 L-shaped houses' cross gables.
     // The tile's one pier, mapped as a line, stands after them as a dock in three pieces, 24
-    // triangles. Seven flat roofs of 200 m² or more lie behind parapets, 268 triangles of their
+    // triangles. Two flat roofs of 1 000 m² or more lie behind parapets, 164 triangles of their
     // inner faces, and five boxes of plant stand on them, 60.
     assert_eq!(m.stats.piers, 3);
-    assert_eq!((m.stats.parapets, m.stats.plant), (7, 5));
+    assert_eq!((m.stats.parapets, m.stats.plant), (2, 5));
     assert_eq!(m.parts.iter().map(|p| p.plant_triangles).sum::<usize>(), 60);
-    assert_eq!(m.water_first, 12531);
-    assert_eq!(m.water_first / 3, 4177);
+    assert_eq!(m.water_first, 12219);
+    assert_eq!(m.water_first / 3, 4073);
     assert_eq!(m.stats.water, 2);
     assert_eq!(m.stats.pitched, 147);
     // The sea's shore edges with surf in the tile, 134 of them, take 285 triangles after the
@@ -1097,7 +1097,7 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
     // which sheltered one extra buffered piece outside [0, 4096] that emitted 0 clipped triangles,
     // leaving surf edges and triangle count unchanged).
     assert_eq!((m.stats.surf, m.stats.sheltered), (134, 41));
-    assert_eq!(m.triangles(), 4668);
+    assert_eq!(m.triangles(), 4564);
     assert!(m.gpu_bytes() < m.element_count() * 20);
     assert_eq!(
         m.parts.iter().fold((0, 0, 0), |(w, r, f), p| (
@@ -1105,7 +1105,7 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
             r + p.roof_triangles,
             f + p.floor_triangles
         )),
-        (2830, 1263, 0)
+        (2726, 1263, 0)
     );
     for part in &m.parts {
         assert_eq!(part.base_msl, 100.0);
@@ -4880,6 +4880,7 @@ fn measure_the_cached_tiles() {
     };
     let s = surface(0.0);
     let mut rows = Vec::new();
+    let mut gpu_bytes = 0;
     for x in std::fs::read_dir(&root).unwrap().flatten() {
         let Ok(tx) = x.file_name().to_string_lossy().parse::<u32>() else { continue };
         for y in std::fs::read_dir(x.path()).unwrap().flatten() {
@@ -4897,6 +4898,7 @@ fn measure_the_cached_tiles() {
             });
             let plant: usize = m.parts.iter().map(|p| p.plant_triangles).sum();
             let dressing = (m.stats.parapets, m.stats.plant, plant);
+            gpu_bytes += m.gpu_bytes();
             rows.push((
                 m.triangles(),
                 tx,
@@ -4921,5 +4923,8 @@ fn measure_the_cached_tiles() {
         );
     }
     let (parapets, boxes) = rows.iter().fold((0, 0), |(p, b), r| (p + r.7.0, b + r.7.1));
-    eprintln!("in all {parapets} parapets and {boxes} boxes of plant");
+    eprintln!(
+        "in all {parapets} parapets and {boxes} boxes of plant; {:.1} MiB for the GPU",
+        gpu_bytes as f64 / (1024.0 * 1024.0)
+    );
 }
