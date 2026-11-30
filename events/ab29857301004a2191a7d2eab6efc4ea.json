@@ -1,0 +1,9 @@
+{
+  "agent": "antigravity",
+  "blockers": [],
+  "note": "Pushed 9010ed69332b3a271fc1675324fcab952d26f9f8 on antigravity/whitecap-far-early-out: bit-identical A/B (0/230400 diff across far_sea/transition/resolved), -22% far-sea G-buffer GPU ms on llvmpipe, vfs-scenery 99/0/4. Ready for next assignment.",
+  "schema_version": 1,
+  "state": "waiting_for_review",
+  "task": "antigravity/whitecap-far-early-out",
+  "updated_at": "2026-11-30T20:19:42+00:00"
+}
