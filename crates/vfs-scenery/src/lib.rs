@@ -13,8 +13,8 @@ pub use exclusion::{ExclusionPolygon, MAX_EXCLUSIONS};
 pub use indices::BuildingIndices;
 pub use lamps::{LampStats, MAX_TILE_LAMPS, StreetLamp};
 pub use mesh::{
-    BUILDING, BuildingMesh, BuildingPart, BuildingVertex, MeshStats, SURF, SurfaceStamp, WATER,
-    build_buildings, build_buildings_with_exclusions, build_far_sea, build_scenery,
+    BUILDING, BuildingMesh, BuildingPart, BuildingVertex, Detail, MeshStats, SURF, SurfaceStamp, WATER,
+    build_buildings, build_buildings_with_exclusions, build_far_sea, build_scenery, build_scenery_at,
 };
 pub use pass::Buildings;
 pub use roads::{ROAD_BOX_M, ROAD_STEP_M, RoadSegment, RoadStats};

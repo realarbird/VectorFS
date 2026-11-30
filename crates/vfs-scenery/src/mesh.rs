@@ -188,6 +188,49 @@ pub(crate) const HOUSE_PALETTE: [[f32; 3]; 7] = [
 /// budget (`MAX_RESIDENT_BYTES`) eight of the 77 tiles round KBOS it held. Estimates.
 const PARAPET_M: f64 = 0.9;
 const DRESSED_LEAST_M2: f64 = 1_000.0;
+
+/// How much of a tile is built. Near the eye, all of it; past `FAR_DETAIL_M` (the pass chooses),
+/// less of what a pixel can't show there, so the scenery's GPU budget holds the whole region:
+/// round KBOS 87% of the triangles were in buildings under 6 m, houses, sheds and garages some
+/// 20 triangles each, a pixel or two tall from 3 km. Far off, a house's pitched roof is a flat
+/// one halfway up it, in its roofing's colour; a footprint under `FAR_LEAST_M2` isn't built; no
+/// roof is dressed; and only main roads are kept, for their traffic at night, as the road decals
+/// and side streets' traffic are drawn from tiles within 2.5 km alone (pass.rs's `ROAD_RANGE_M`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Detail {
+    #[default]
+    Near,
+    Far,
+}
+/// The smallest footprint built far off: a garage or a shed, some 6 by 7 m. An estimate.
+pub(crate) const FAR_LEAST_M2: f64 = 40.0;
+/// Main roads, from tertiary up (roads.rs's ranks), are kept far off for their traffic.
+const FAR_ROAD_RANK: u32 = 4;
+/// A tile is built far off once its nearest point lies this far from the focus, give or take
+/// `DETAIL_HYSTERESIS_M` either way of its detail now, so one on the line isn't built again and
+/// again. Past the road decals' 2.5 km, so the side streets dropped aren't missed. Estimates.
+pub(crate) const FAR_DETAIL_M: f64 = 3000.0;
+const DETAIL_HYSTERESIS_M: f64 = 300.0;
+/// The detail to build the tile at `key` at for a focus at `focus` (ECEF), from `now`, its detail
+/// as last built, if any: far once its nearest point lies past `FAR_DETAIL_M`, crossing back only
+/// `DETAIL_HYSTERESIS_M` past it. A far-sea tile has a builder of its own and no detail.
+pub(crate) fn detail_for(key: TileKey, focus: DVec3, now: Option<Detail>) -> Detail {
+    if key.z != 14 {
+        return Detail::Near;
+    }
+    let centre = tile_centre(key);
+    let corner = {
+        let (lat, lon) = geo(key, DVec2::ZERO, 1);
+        ecef(lat, lon, 0.0)
+    };
+    let nearest = centre.distance(focus) - centre.distance(corner);
+    let line = match now {
+        Some(Detail::Far) => FAR_DETAIL_M - DETAIL_HYSTERESIS_M,
+        Some(Detail::Near) => FAR_DETAIL_M + DETAIL_HYSTERESIS_M,
+        None => FAR_DETAIL_M,
+    };
+    if nearest > line { Detail::Far } else { Detail::Near }
+}
 const PARAPET_SHADE: f32 = 0.85;
 /// Rooftop plant on every dressed roof, the air handlers, condensers and
 /// fans of a building's heating and cooling: one box for each `PLANT_EACH_M2` of roof, up to
@@ -525,10 +568,14 @@ pub struct MeshStats {
     /// Flat roofs dressed with a parapet, and the boxes of plant on them.
     pub parapets: usize,
     pub plant: usize,
+    /// Building polygons too small to build far off (`Detail::Far`).
+    pub far_skipped: usize,
 }
 #[derive(Debug)]
 pub struct BuildingMesh {
     pub key: TileKey,
+    /// How much of the tile was built.
+    pub detail: Detail,
     pub generation: String,
     pub content_hash: String,
     pub centre: DVec3,
@@ -1882,6 +1929,18 @@ pub fn build_scenery(
     surface: &SurfaceSnapshot,
     exclusions: &[ExclusionPolygon],
 ) -> Result<BuildingMesh> {
+    build_scenery_at(tile, neighbours, surface, exclusions, Detail::Near)
+}
+
+/// Like [`build_scenery`], at `detail`.
+pub fn build_scenery_at(
+    tile: &VectorTile,
+    neighbours: &[&VectorTile],
+    surface: &SurfaceSnapshot,
+    exclusions: &[ExclusionPolygon],
+    detail: Detail,
+) -> Result<BuildingMesh> {
+    let far = detail == Detail::Far;
     if tile.key.z != 14 || TileKey::new(tile.key.z, tile.key.x, tile.key.y).is_err() {
         return Err(SceneryError::Invalid("vector tile key"));
     }
@@ -1891,6 +1950,7 @@ pub fn build_scenery(
     let normal = up(lat, lon);
     let mut mesh = BuildingMesh {
         key: tile.key,
+        detail,
         generation: tile.generation.clone(),
         content_hash: tile.content_hash.clone(),
         centre,
@@ -2005,28 +2065,39 @@ pub fn build_scenery(
                 if minimum >= height {
                     return Err(SceneryError::Invalid("minimum height above roof"));
                 }
+                if far && area_m2 < FAR_LEAST_M2 {
+                    mesh.stats.far_skipped += 1;
+                    return Ok(());
+                }
                 let seed = feature.id.unwrap_or(u64::from(feature.ordinal)) ^ ((part as u64) << 48);
                 let pitched = pitched_roof(&rings, scale, area_m2, minimum, height, seed);
+                let house = pitched.is_some();
+                // Far off, a house's roof is flat, halfway up its pitched one, in its roofing's
+                // colour.
+                let far_roof = pitched.as_ref().filter(|_| far).map(|p| ((p.eave + height) / 2.0, p.colour));
+                let pitched = pitched.filter(|_| !far);
+                let height_drawn = far_roof.map_or(height, |r| r.0);
                 let windows = facade_and_share(
-                    facade(height - minimum, area_m2, pitched.is_some(), seed),
+                    facade(height - minimum, area_m2, house, seed),
                     window_share(height - minimum, area_m2),
                 );
                 // A house with no mapped colour is sided, lighter than the masonry palette.
-                let colour = match (&pitched, &feature.attributes.colour) {
-                    (Some(_), None) => {
+                let colour = match (house, &feature.attributes.colour) {
+                    (true, None) => {
                         HOUSE_PALETTE
                             [(unit_hash(seed, 4) * HOUSE_PALETTE.len() as f64) as usize % HOUSE_PALETTE.len()]
                     }
                     _ => albedo(&feature.attributes, feature.id.unwrap_or(u64::from(feature.ordinal))),
                 };
                 // The walls stand to the eaves under a pitched roof.
-                let top = pitched.as_ref().map_or(height, |p| p.eave);
+                let top = pitched.as_ref().map_or(height_drawn, |p| p.eave);
                 // A dressed flat roof lies behind its parapet.
                 let dressed = pitched.is_none()
+                    && !far
                     && area_m2 >= DRESSED_LEAST_M2
                     && height - minimum >= 3.0 * PARAPET_M
                     && dressed_roofs.contains(&(index, part));
-                let roof_level = if dressed { height - PARAPET_M } else { height };
+                let roof_level = if dressed { height - PARAPET_M } else { height_drawn };
                 let shade = |k: f32| [colour[0] * k, colour[1] * k, colour[2] * k, windows];
                 let first = mesh.vertices.len();
                 // A point `h` up from the foundation: a footprint corner's on its sampled ground,
@@ -2087,9 +2158,11 @@ pub fn build_scenery(
                     }
                     // A flat roof, and a floor under a raised base.
                     let flat = if pitched.is_some() { &[][..] } else { triangles.as_chunks::<3>().0 };
-                    let [r, g, b] = FLAT_ROOF_PALETTE[(unit_hash(seed, 5) * FLAT_ROOF_PALETTE.len() as f64)
-                        as usize
-                        % FLAT_ROOF_PALETTE.len()];
+                    let [r, g, b] = far_roof.map_or(
+                        FLAT_ROOF_PALETTE[(unit_hash(seed, 5) * FLAT_ROOF_PALETTE.len() as f64) as usize
+                            % FLAT_ROOF_PALETTE.len()],
+                        |r| r.1,
+                    );
                     for t in flat {
                         let p = t.map(|i| points[i]);
                         roof += emit(
@@ -2406,6 +2479,9 @@ pub fn build_scenery(
     (mesh.trees, mesh.tree_stats) = place_trees(tile, surface, centre, exclusions, &mut targets);
     (mesh.roads, mesh.road_stats) =
         place_roads(tile, surface, centre, exclusions, &bridges.runs, &mut targets);
+    if far {
+        mesh.roads.retain(|r| r.rank() >= FAR_ROAD_RANK);
+    }
     mesh.road_stats.missing_surface += bridges.missing;
     if !mesh.vertices.is_empty() || !mesh.lamps.is_empty() || !mesh.trees.is_empty() || !mesh.roads.is_empty()
     {
@@ -2469,6 +2545,7 @@ pub fn build_far_sea(
     let centre = ecef(lat, lon, 0.0);
     let mut mesh = BuildingMesh {
         key: tile.key,
+        detail: Detail::Near,
         generation: tile.generation.clone(),
         content_hash: tile.content_hash.clone(),
         centre,

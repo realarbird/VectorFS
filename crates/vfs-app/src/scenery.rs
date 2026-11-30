@@ -128,10 +128,11 @@ impl Scenery {
     pub fn summary(&self) -> String {
         let (stream, built) = (self.stream.status(), self.link.status());
         let mut line = format!(
-            "Buildings: {} of {} tiles loaded, {} drawn in {:.1} MiB, {} streetlamps, {} trees",
+            "Buildings: {} of {} tiles loaded, {} drawn ({} far off) in {:.1} MiB, {} streetlamps, {} trees",
             stream.resident_tiles,
             self.region.keys().len(),
             built.gpu_tiles,
+            built.far_tiles,
             built.gpu_bytes as f64 / f64::from(1 << 20),
             built.lamps,
             built.trees,

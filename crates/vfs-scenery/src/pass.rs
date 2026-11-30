@@ -102,6 +102,8 @@ const TREE_DETAIL_M: f64 = 1500.0;
 const TREE_SHADOW_TEXEL_M: f32 = 2.0;
 struct Resident {
     tile: Arc<VectorTile>,
+    /// How much of the tile was built (mesh.rs's `Detail`).
+    detail: Detail,
     buffer: wgpu::Buffer,
     /// The tile's u16 indices, and each chunk's first index and first vertex (`BuildingIndices`).
     index: Option<(wgpu::Buffer, Vec<(u32, u32)>)>,
@@ -628,6 +630,7 @@ impl GeometryPass for Buildings {
                             key,
                             Resident {
                                 tile: ready.tile,
+                                detail: mesh.detail,
                                 buffer,
                                 index,
                                 count: mesh.element_count() as u32,
@@ -745,6 +748,7 @@ impl GeometryPass for Buildings {
         }
         self.link.gpu_status(|s| {
             s.gpu_tiles = self.resident.len();
+            s.far_tiles = self.resident.values().filter(|r| r.detail == Detail::Far).count();
             s.gpu_bytes = self.resident.values().map(|r| r.bytes).sum();
             s.buildings = self.resident.values().map(|r| r.buildings).sum();
             s.lamps = self.resident.values().filter_map(|r| r.lamps.as_ref()).map(|(_, n)| *n as usize).sum();

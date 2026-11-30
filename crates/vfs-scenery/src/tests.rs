@@ -4485,8 +4485,13 @@ fn whitecaps_blend_into_distance_without_dark_specks() {
             .collect();
         let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
         capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
-        link.want(tiles.iter().map(|&k| tile(k))).unwrap();
         let (lat, lon) = geo(key(), DVec2::new(2048.0, 3800.0), 4096);
+        // The focus first, as the application sets it: without one the worker builds every tile
+        // near and, once the first frame gives it the camera, the far ones again (mesh.rs's
+        // `detail_for`), and the sea and river runs took different numbers of frames to settle,
+        // so their ripples stood at different times.
+        link.set_focus(DVec3::from(to_ecef(lat, lon, height_m))).unwrap();
+        link.want(tiles.iter().map(|&k| tile(k))).unwrap();
         let [n, e, d] = ned_basis(lat, lon).map(DVec3::from);
         let up = -d;
         let pitch = pitch_deg.to_radians();
@@ -5543,6 +5548,8 @@ fn measure_the_cached_tiles() {
     let mut gpu_bytes = 0;
     // The GPU bytes of the buildings and water (vertices and indices), lamps, trees and roads.
     let mut parts = [0_usize; 4];
+    // The same at far detail, and the polygons too small to build there.
+    let (mut far_bytes, mut far_parts, mut far_skipped) = (0, [0_usize; 4], 0);
     for x in std::fs::read_dir(&root).unwrap().flatten() {
         let Ok(tx) = x.file_name().to_string_lossy().parse::<u32>() else { continue };
         for y in std::fs::read_dir(x.path()).unwrap().flatten() {
@@ -5559,6 +5566,13 @@ fn measure_the_cached_tiles() {
                 (w + p.wall_triangles, r + p.roof_triangles, f + p.floor_triangles)
             });
             let plant: usize = m.parts.iter().map(|p| p.plant_triangles).sum();
+            let far = crate::mesh::build_scenery_at(&tile, &[], &s, &[], crate::mesh::Detail::Far).unwrap();
+            far_bytes += far.gpu_bytes();
+            far_skipped += far.stats.far_skipped;
+            far_parts[0] += far.vertices.len() * size_of::<BuildingVertex>() + far.indices.as_bytes().len();
+            far_parts[1] += far.lamps.len() * size_of::<StreetLamp>();
+            far_parts[2] += far.trees.len() * size_of::<Tree>();
+            far_parts[3] += far.roads.len() * size_of::<RoadSegment>();
             let dressing = (m.stats.parapets, m.stats.plant, plant);
             gpu_bytes += m.gpu_bytes();
             let mesh = m.vertices.len() * size_of::<BuildingVertex>() + m.indices.as_bytes().len();
@@ -5598,4 +5612,129 @@ fn measure_the_cached_tiles() {
     eprintln!(
         "of it, MiB: buildings and water {mesh:.1}, lamps {lamps:.1}, trees {trees:.1}, roads {roads:.1}"
     );
+    let [mesh, lamps, trees, roads] = far_parts.map(|b| b as f64 / (1024.0 * 1024.0));
+    eprintln!(
+        "far off: {:.1} MiB, buildings and water {mesh:.1}, lamps {lamps:.1}, trees {trees:.1}, roads {roads:.1}; \
+         {far_skipped} polygons too small to build",
+        far_bytes as f64 / (1024.0 * 1024.0)
+    );
+}
+
+/// Far off a tile is built with less of what a pixel can't show there (mesh.rs's `Detail::Far`):
+/// a house's pitched roof is flat, halfway up it, in its roofing's colour; a shed under 40 m²
+/// isn't built; a big flat roof isn't dressed; and only main roads are kept, for their traffic.
+#[test]
+fn far_off_a_tile_is_built_with_less() {
+    use crate::mesh::{Detail, build_scenery_at};
+    let s = surface(100.0);
+    let mut t = tile(ring(&[(1000, 1000), (1200, 1000), (1200, 1200), (1000, 1200)]), Vec::new(), Some(40.0));
+    houses(&mut t, 1500, 1580, 1500);
+    // A shed some 5 m square.
+    t.buildings.push(VectorFeature {
+        id: None,
+        ordinal: t.buildings.len() as u32,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(1700, 1700), (1700, 1712), (1712, 1712), (1712, 1700)]),
+            holes: Vec::new(),
+        }]),
+        attributes: Building { render_height: Some(3.0), ..Building::default() },
+    });
+    road(&mut t, "minor", &[(500, 2500), (3500, 2500)], None);
+    road(&mut t, "primary", &[(500, 3000), (3500, 3000)], None);
+    let near = build_scenery_at(&t, &[], &s, &[], Detail::Near).unwrap();
+    let far = build_scenery_at(&t, &[], &s, &[], Detail::Far).unwrap();
+    assert_eq!((near.detail, far.detail), (Detail::Near, Detail::Far));
+    // The block, three houses and the shed near; far off, all but the shed.
+    assert_eq!((near.parts.len(), far.parts.len(), far.stats.far_skipped), (5, 4, 1));
+    assert_eq!((near.stats.pitched, far.stats.pitched), (3, 0));
+    assert_eq!((near.stats.parapets, far.stats.parapets, far.stats.plant), (1, 0, 0));
+    assert!(near.stats.plant > 0);
+    assert!(far.triangles() < near.triangles(), "{} against {}", far.triangles(), near.triangles());
+    let ranks =
+        |m: &BuildingMesh| m.roads.iter().map(RoadSegment::rank).collect::<std::collections::BTreeSet<_>>();
+    assert!(ranks(&near).iter().any(|&r| r < 4), "{:?}", ranks(&near));
+    assert!(!far.roads.is_empty() && ranks(&far).iter().all(|&r| r >= 4), "{:?}", ranks(&far));
+    // The houses' triangles, by where they lie, with their heights over the ground.
+    let up = near.centre.normalize();
+    let house = |m: &BuildingMesh| -> Vec<([f64; 3], [u8; 4], bool)> {
+        m.triangle_vertices()
+            .filter(|tri| {
+                let c = xy(m, tri.map(|v| world_position(m, &v)).into_iter().sum::<DVec3>() / 3.0);
+                (1495.0..1605.0).contains(&c.x) && (1495.0..1525.0).contains(&c.y)
+            })
+            .map(|tri| {
+                let h = tri.map(|v| {
+                    let ll = from_ecef(world_position(m, &v).to_array());
+                    ll.altitude - s.geoid(ll.lat, ll.lon) - 100.0
+                });
+                let n = DVec3::from_array(tri[0].normal().map(f64::from));
+                (h, tri[0].albedo, n.dot(up) > 0.99)
+            })
+            .collect()
+    };
+    let (near_house, far_house) = (house(&near), house(&far));
+    let top = |t: &[([f64; 3], [u8; 4], bool)]| t.iter().flat_map(|x| x.0).fold(0.0_f64, f64::max);
+    // Near, the ridge at 6 m and sloping faces; far off, a flat roof a little under it.
+    assert!((top(&near_house) - 6.0).abs() < 0.05, "{}", top(&near_house));
+    assert!(near_house.iter().all(|x| !x.2 || x.0.iter().all(|h| *h < 0.05)));
+    // Each house's flat roof is level, under the ridge and over its eaves (each house's own).
+    let flat: Vec<_> = far_house.iter().filter(|x| x.2).collect();
+    assert_eq!(flat.len(), 6);
+    for x in &flat {
+        assert!(x.0.iter().all(|h| (h - x.0[0]).abs() < 0.05 && *h > 3.0 && *h < 5.9), "{:?}", x.0);
+    }
+    assert!(top(&far_house) < 5.9);
+    // In the pitched roofs' colours.
+    let sloped: Vec<[u8; 3]> = near_house
+        .iter()
+        .filter(|x| !x.2 && x.0.iter().any(|h| *h > 5.9))
+        .map(|x| [x.1[0], x.1[1], x.1[2]])
+        .collect();
+    assert!(flat.iter().all(|x| sloped.contains(&[x.1[0], x.1[1], x.1[2]])), "{sloped:?}");
+}
+
+/// A tile is built far off once its nearest point lies 3 km from the focus, and crosses back
+/// only 300 m past that either way, so a tile on the line isn't built again and again.
+#[test]
+fn a_tiles_detail_turns_far_at_3_km_with_300_m_either_way() {
+    use crate::mesh::{Detail, detail_for, tile_centre};
+    let k = key();
+    let centre = tile_centre(k);
+    let (lat, lon) = geo(k, DVec2::ZERO, 1);
+    let corner = DVec3::from(to_ecef(lat, lon, 0.0));
+    let [_, east, _] = ned_basis(lat, lon).map(DVec3::from_array);
+    let at = |nearest: f64| centre + east * (centre.distance(corner) + nearest);
+    assert_eq!(detail_for(k, centre, None), Detail::Near);
+    for (nearest, first, from_near, from_far) in [
+        (2500.0, Detail::Near, Detail::Near, Detail::Near),
+        (2850.0, Detail::Near, Detail::Near, Detail::Far),
+        (3150.0, Detail::Far, Detail::Near, Detail::Far),
+        (3500.0, Detail::Far, Detail::Far, Detail::Far),
+    ] {
+        assert_eq!(detail_for(k, at(nearest), None), first, "{nearest}");
+        assert_eq!(detail_for(k, at(nearest), Some(Detail::Near)), from_near, "{nearest}");
+        assert_eq!(detail_for(k, at(nearest), Some(Detail::Far)), from_far, "{nearest}");
+    }
+    // A far-sea tile has a builder of its own.
+    let sea = TileKey { z: vfs_world::vector::FAR_SEA_ZOOM, x: k.x >> 4, y: k.y >> 4 };
+    assert_eq!(detail_for(sea, at(50_000.0), None), Detail::Near);
+}
+
+/// The worker builds a tile far off at far detail and, as the focus nears it, builds it again at
+/// near detail.
+#[test]
+fn the_worker_builds_a_tile_again_as_the_focus_crosses_its_detail() {
+    use crate::mesh::{Detail, tile_centre};
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(surface(100.0)))).unwrap();
+    let centre = tile_centre(key());
+    let (lat, lon) = geo(key(), DVec2::splat(0.5), 1);
+    let [north, _, _] = ned_basis(lat, lon).map(DVec3::from_array);
+    link.set_focus(centre + north * 20_000.0).unwrap();
+    link.want([Arc::new(square())]).unwrap();
+    let far = await_mesh(&link, |m| m.detail == Detail::Far);
+    link.set_focus(centre).unwrap();
+    let near = await_mesh(&link, |m| m.detail == Detail::Near);
+    assert_eq!((far.parts.len(), near.parts.len()), (1, 1));
+    link.shutdown();
 }

@@ -35,6 +35,8 @@ pub struct SceneryStatus {
     pub pending: usize,
     pub prepared_tiles: usize,
     pub gpu_tiles: usize,
+    /// Of them, those built far off (mesh.rs's `Detail::Far`).
+    pub far_tiles: usize,
     pub gpu_bytes: usize,
     pub deferred_tiles: usize,
     pub evictions: u64,
@@ -256,6 +258,7 @@ impl Drop for SceneryLink {
 }
 struct Built {
     tile: Arc<VectorTile>,
+    detail: Detail,
     stamp: Option<SurfaceStamp>,
     /// The neighbours its bridges and its surf looked to, as they were when it was built.
     neighbours: Vec<(TileKey, Option<Arc<VectorTile>>)>,
@@ -280,6 +283,9 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>, f
     // because their ground changed.
     let mut waiting: BTreeMap<TileKey, Instant> = BTreeMap::new();
     let mut stale: BTreeSet<TileKey> = BTreeSet::new();
+    // The detail each wanted tile is to be built at, by its distance from the focus (mesh.rs's
+    // `detail_for`).
+    let mut details: BTreeMap<TileKey, Detail> = BTreeMap::new();
     loop {
         let (inputs, focus, exclusions, near, exclusion_serial, settling) = {
             let mut s = shared.state.lock().unwrap();
@@ -328,6 +334,16 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>, f
             });
             last_surface = Arc::clone(&surface);
         }
+        // A tile whose detail the focus has moved across is built again at the other; its old mesh
+        // is drawn meanwhile.
+        details.retain(|k, _| inputs.contains_key(k));
+        if let Some(focus) = focus {
+            for &key in inputs.keys() {
+                let detail = crate::mesh::detail_for(key, focus, details.get(&key).copied());
+                details.insert(key, detail);
+            }
+        }
+        built.retain(|k, b| details.get(k).is_none_or(|d| *d == b.detail));
         let now = Instant::now();
         waiting.retain(|k, _| inputs.contains_key(k) && !built.contains_key(k));
         stale.retain(|k| inputs.contains_key(k) && !built.contains_key(k));
@@ -366,12 +382,13 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>, f
             let _ = shared.ready.wait_timeout(s, Duration::from_millis(100)).unwrap();
             continue;
         };
+        let detail = details.get(&tile.key).copied().unwrap_or_default();
         let result = if tile.key.z == FAR_SEA_ZOOM {
             build_far_sea(&tile, &surface, &near)
         } else {
             let around: Vec<&VectorTile> =
                 neighbour_keys(tile.key).filter_map(|k| inputs.get(&k).map(|t| t.as_ref())).collect();
-            build_scenery(&tile, &around, &surface, &exclusions)
+            build_scenery_at(&tile, &around, &surface, &exclusions, detail)
         };
         let stamp = result.as_ref().ok().map(|m| m.stamp.clone());
         let neighbours: Vec<(TileKey, Option<Arc<VectorTile>>)> = result
@@ -420,7 +437,7 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>, f
                     if let Some(water) = water {
                         floors.set(tile.key, water);
                     }
-                    built.insert(tile.key, Built { tile, stamp, neighbours });
+                    built.insert(tile.key, Built { tile, detail, stamp, neighbours });
                     break;
                 }
                 Err(TrySendError::Disconnected(_)) => return,
