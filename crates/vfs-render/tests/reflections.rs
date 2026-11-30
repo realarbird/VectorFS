@@ -297,52 +297,73 @@ fn a_calm_mirror_under_an_overcast_shows_the_deck() {
 /// screen are off, so the resolve alone shades the mirror.
 #[test]
 fn a_face_tilted_away_mirrors_the_sky_over_the_horizon() {
-    let (w, h) = (160u32, 96u32);
-    let (lat, lon) = (43.6 * DEG, -110.7 * DEG);
-    let centre = DVec3::from(to_ecef(lat, lon, 0.0));
-    let render = |tilt_deg: f32| -> Option<f64> {
-        let mut capture = Capture::for_test(w, h)?;
-        let s = 2000.0;
-        let t = tilt_deg.to_radians();
-        let plate = quad(
-            [[-s, -s, 0.0], [s, -s, 0.0], [s, s, 0.0], [-s, s, 0.0]],
-            [0.0, t.sin(), t.cos()],
-            [0.02, 0.03, 0.04],
-            [1.0, 0.05],
-        );
-        capture.add_pass_with(|gpu, layout| Box::new(Scene::new(gpu, layout, centre, plate)));
-        capture.renderer_mut().set_reflections(false);
-        let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
-        let pitch = 4.0 * DEG;
-        let sun = 40.0 * DEG;
-        let inputs = FrameInputs {
-            eye_ecef: DVec3::from(to_ecef(lat, lon, 20.0)),
-            forward: (north * pitch.cos() + down * pitch.sin()).as_vec3(),
-            up: (-down * pitch.cos() + north * pitch.sin()).as_vec3(),
-            fov_y: 40.0f32.to_radians(),
-            sun: ((-north * 0.8 + east * 0.6) * sun.cos() - down * sun.sin()).normalize().as_vec3(),
-            exposure: Exposure::Manual(8.0),
-            dt: 1.0 / 60.0,
-        };
-        let _ = capture.frame(&inputs).expect("warm-up");
-        let px = capture.frame(&inputs).expect("the tilted mirror");
-        // The mirror's lower third, mean brightness.
-        let rows = h * 2 / 3..h;
-        let n = f64::from(rows.len() as u32 * w);
-        Some(
-            rows.flat_map(|y| (0..w).map(move |x| ((y * w + x) * 4) as usize))
-                .map(|i| px[i..i + 3].iter().map(|&c| f64::from(c)).sum::<f64>() / 3.0)
-                .sum::<f64>()
-                / n,
-        )
-    };
-    let Some(level) = render(0.0) else { return };
-    let tilted = render(15.0).unwrap();
+    let Some(level) = tilted_mirror(0.0) else { return };
+    let tilted = tilted_mirror(15.0).unwrap();
     println!("mirror brightness: level {level:.1}, its face tilted away 15 degrees {tilted:.1}");
     assert!(
         tilted > 0.8 * level,
         "a face tilted away shows {tilted:.1} where the level mirror shows {level:.1}"
     );
+}
+
+/// A face shades as level from where its normal is 0.85 up, some 32 degrees off it: tilted more,
+/// as tilted (a glass wall, a curved fuselage), its reflection blending across the horizon over a
+/// band that widens with the tilt. Turning level, that band closes, and its rays under the horizon
+/// go on to the sky over it as a level face's do, so a curved glossy face has no seam where it
+/// turns level. The mirror plate tilted 31 and 32.6 degrees shows much the same; before, the more
+/// tilted one shaded its rays under the horizon as the ground's and showed it much darker
+/// (Antigravity found it).
+#[test]
+fn a_face_turning_level_has_no_seam() {
+    let Some(level) = tilted_mirror(31.0) else { return };
+    let tilted = tilted_mirror(32.6).unwrap();
+    println!("mirror brightness: tilted 31 degrees (level) {level:.1}, 32.6 degrees (tilted) {tilted:.1}");
+    assert!(
+        (tilted - level).abs() < 0.1 * level,
+        "tilted past level the mirror shows {tilted:.1} where on the level side it shows {level:.1}"
+    );
+}
+
+/// The mean brightness of the lower third of a frame of a mirror plate 4 km a side, its normal
+/// tilted `tilt_deg` north (away from the eye), seen from 20 m, 4 degrees down. None without a
+/// GPU.
+fn tilted_mirror(tilt_deg: f32) -> Option<f64> {
+    let (w, h) = (160u32, 96u32);
+    let (lat, lon) = (43.6 * DEG, -110.7 * DEG);
+    let centre = DVec3::from(to_ecef(lat, lon, 0.0));
+    let mut capture = Capture::for_test(w, h)?;
+    let s = 2000.0;
+    let t = tilt_deg.to_radians();
+    let plate = quad(
+        [[-s, -s, 0.0], [s, -s, 0.0], [s, s, 0.0], [-s, s, 0.0]],
+        [0.0, t.sin(), t.cos()],
+        [0.02, 0.03, 0.04],
+        [1.0, 0.05],
+    );
+    capture.add_pass_with(|gpu, layout| Box::new(Scene::new(gpu, layout, centre, plate)));
+    capture.renderer_mut().set_reflections(false);
+    let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+    let pitch = 4.0 * DEG;
+    let sun = 40.0 * DEG;
+    let inputs = FrameInputs {
+        eye_ecef: DVec3::from(to_ecef(lat, lon, 20.0)),
+        forward: (north * pitch.cos() + down * pitch.sin()).as_vec3(),
+        up: (-down * pitch.cos() + north * pitch.sin()).as_vec3(),
+        fov_y: 40.0f32.to_radians(),
+        sun: ((-north * 0.8 + east * 0.6) * sun.cos() - down * sun.sin()).normalize().as_vec3(),
+        exposure: Exposure::Manual(8.0),
+        dt: 1.0 / 60.0,
+    };
+    let _ = capture.frame(&inputs).expect("warm-up");
+    let px = capture.frame(&inputs).expect("the tilted mirror");
+    let rows = h * 2 / 3..h;
+    let n = f64::from(rows.len() as u32 * w);
+    Some(
+        rows.flat_map(|y| (0..w).map(move |x| ((y * w + x) * 4) as usize))
+            .map(|i| px[i..i + 3].iter().map(|&c| f64::from(c)).sum::<f64>() / 3.0)
+            .sum::<f64>()
+            / n,
+    )
 }
 
 /// A calm mirror shows the clouds over it: the sky a ray meets is the sky the frame shows in its

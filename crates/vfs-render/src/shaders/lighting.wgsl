@@ -157,7 +157,8 @@ fn reflected(r: vec3f, normal_up: f32, height: f32, roughness: f32, sky_e: vec3f
     } else {
         let horizon_z = -sqrt(max(0.0, above * above - BOTTOM * BOTTOM)) / above;
         let above_horizon = r.z - horizon_z;
-        let lift = band * 0.45;
+        // Kept off zero for the lift's exponent, as the tilt nears level and the band closes.
+        let lift = max(band * 0.45, 0.002);
         let a = max(above_horizon, 0.0);
         // Smoothly lift the sky lookup above the geometric horizon (C^1 at a = 0), keeping the
         // sky sample continuous across the blend and clearing the thin grazing twilight band at
@@ -168,7 +169,10 @@ fn reflected(r: vec3f, normal_up: f32, height: f32, roughness: f32, sky_e: vec3f
         let r_sky = select(vec3f(0.0, 0.0, sign(sky_z)), vec3f(r.xy * xy_scale, sky_z), xy_len > 1e-6);
         let clear_colour = textureSampleLevel(sky_view_lut, sky_view_sampler, sky_view_uv(r_sky, above), 0.0).rgb;
         let sky_colour = mix(clear_colour, deck, covered);
-        let sky_share = smoothstep(-band, band, above_horizon);
+        // Nearing level, a ray under the horizon goes on to the sky as off a level surface, so
+        // the sky's share runs to it smoothly and a curved glossy face (a fuselage, a cowling)
+        // has no seam where it turns level (Antigravity found it).
+        let sky_share = mix(1.0, smoothstep(-band, band, above_horizon), vertical);
         sharp = mix(ground_colour, sky_colour, sky_share);
     }
     return mix(sharp, sky_e / PI, roughness * roughness);
