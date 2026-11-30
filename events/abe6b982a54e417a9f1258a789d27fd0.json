@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-11-30T12:54:24+00:00",
+  "reason": "lane cc0433e: KBOS shopfront captures",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "36cda275fcea4dc49aaea534bce3d6e3",
+  "updated_at": "2026-11-30T12:54:24+00:00"
+}
