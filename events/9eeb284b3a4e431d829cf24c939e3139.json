@@ -1,0 +1,11 @@
+{
+  "action": "renew",
+  "agent": "antigravity",
+  "expires_at": "2026-11-30T20:14:47+00:00",
+  "reason": "A/B whitecap far-sea early-out after-run",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "9b32b5dc3ef44c2c899c04e7242c243f",
+  "updated_at": "2026-11-30T20:09:47+00:00"
+}
