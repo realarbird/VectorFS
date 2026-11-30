@@ -1,10 +1,10 @@
 {
   "agent": "antigravity",
-  "expires_at": "2026-11-30T22:03:32+00:00",
+  "expires_at": "2026-11-30T21:54:30+00:00",
   "reason": "antigravity: final left-seat windshield rain captures at 0027085 (curved-pane unwrap + forward_light)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "5110caf2f4ec42339158cba3efeff5da",
-  "updated_at": "2026-11-30T21:53:32+00:00"
+  "updated_at": "2026-11-30T21:54:30+00:00"
 }
