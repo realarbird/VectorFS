@@ -135,12 +135,15 @@ const ROOF_PALETTE: [[f32; 3]; 6] = [
 ];
 
 /// A building's storeys, metres, as the shader's `STOREY_M`, counted from its foundation: its
-/// material, 0 to -100, holds where along the tile's up (`base`, metres from the tile's centre)
-/// its foundation falls in a storey, in hundredths, and the shader starts its windows' storeys
-/// there.
+/// material, 0 to -99, holds where along the tile's up (`base`, metres from the tile's centre)
+/// its foundation falls in a storey, in 49ths, and the shader starts its windows' storeys there.
+/// From -50 down it also says the part stands on a raised base (`render_min_height`, a tower over
+/// its podium, a bridge between buildings), whose lowest storey meets no street: it takes no
+/// shopfronts (the shader's `panes`).
 pub(crate) const STOREY_M: f64 = 3.2;
-fn storeys(base: f64) -> i8 {
-    -((base / STOREY_M).rem_euclid(1.0) * 100.0).round() as i8
+fn storeys(base: f64, raised: bool) -> i8 {
+    let phase = ((base / STOREY_M).rem_euclid(1.0) * 49.0).round() as i8;
+    -(phase + if raised { 50 } else { 0 })
 }
 
 /// A flat roof's roofing, hashed by building: white and light grey single-ply membranes (TPO,
@@ -450,6 +453,16 @@ impl BuildingVertex {
         } else {
             f32::from(self.albedo[3]) / 255.0
         }
+    }
+    /// Where a building's foundation falls in a storey, 0 to 1, and whether the part stands on a
+    /// raised base, from its material as the shader decodes it (`storeys`); for water, none.
+    pub fn storey_phase(&self) -> (f64, bool) {
+        if self.material() > BUILDING {
+            return (0.0, false);
+        }
+        let v = (f64::from(self.material()) / 127.0 * -127.0).round();
+        let raised = v >= 49.5;
+        ((v - if raised { 50.0 } else { 0.0 }) / 49.0, raised)
     }
     /// A building's facade, in the albedo's fourth component's top two bits (`facade`).
     pub fn facade(&self) -> u8 {
@@ -1048,6 +1061,15 @@ fn emit(
         || (mesh.key.y + 1 < 1 << mesh.key.z && polygon.iter().all(|v| v.xy.y == e))
     {
         return Ok(0);
+    }
+    // The shader takes a triangle's first vertex as where its wall stands from (`base`), and a
+    // wall's triangles start at its foot; where clipping reshaped one, its lowest point leads.
+    if polygon.len() != 3 || polygon.iter().zip(&tri).any(|(a, b)| a.xy != b.xy) {
+        let up = mesh.centre.normalize();
+        let lowest = (0..polygon.len())
+            .min_by(|&a, &b| polygon[a].world.dot(up).total_cmp(&polygon[b].world.dot(up)))
+            .unwrap_or(0);
+        polygon.rotate_left(lowest);
     }
     let mut count = 0;
     for i in 1..polygon.len() - 1 {
@@ -1979,7 +2001,8 @@ pub fn build_scenery(
                     ClipVertex { xy, world, shade: None }
                 };
                 let vertex = |p: Point, h: f64| point(DVec2::new(p.x.into(), p.y.into()), h);
-                let storeys = storeys((vertex(rings[0][0], 0.0).world - mesh.centre).dot(normal));
+                let storeys =
+                    storeys((vertex(rings[0][0], 0.0).world - mesh.centre).dot(normal), minimum > 0.0);
                 let mut roof = 0;
                 let mut floor = 0;
                 let mut walls = 0;

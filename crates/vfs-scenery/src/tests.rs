@@ -429,10 +429,11 @@ fn windows_count_storeys_from_the_foundation() {
             m.vertices.iter().map(BuildingVertex::material).collect();
         assert_eq!(materials.len(), 1, "{materials:?}");
         let material = *materials.first().unwrap();
-        assert!((-100..=0).contains(&material), "{material}");
+        assert!((-49..=0).contains(&material), "{material}");
         let up = DVec3::from_array(crate::pass::zenith(m.centre).to_array().map(f64::from));
         // As the shader decodes it, from the vertex's snorm normal.
-        let storey = (f64::from(material) / 127.0 * -127.0).round() / 100.0;
+        let (storey, raised) = m.vertices[0].storey_phase();
+        assert!(!raised);
         let foundation = m
             .vertices
             .iter()
@@ -886,6 +887,31 @@ fn buffered_meshes_clip_to_their_tile_without_clamping_footprint_topology() {
         let p = xy(&m, world_position(&m, v));
         assert!(p.x >= -0.01 && p.x <= 4096.01 && p.y >= -0.01 && p.y <= 4096.01, "{p:?}");
     }
+}
+/// The shader takes a wall triangle's first vertex as the wall's foot (`base`, for its street
+/// storey's shopfronts): every wall triangle starts at its lowest point, including those the tile's
+/// edge clipped, and a raised part says so in its material.
+#[test]
+fn wall_triangles_start_at_their_foot() {
+    let s = surface(0.0);
+    let mut t = tile(ring(&[(-100, 1000), (1000, 1000), (1000, 1300), (-100, 1300)]), Vec::new(), Some(30.0));
+    let m = build_buildings(&t, &s).unwrap();
+    let up = m.centre.normalize();
+    let mut walls = 0;
+    for tri in m.triangle_vertices() {
+        let n = DVec3::from_array(tri[0].normal().map(f64::from));
+        if n.dot(up).abs() < 0.1 && tri[0].windows() > 0.0 {
+            walls += 1;
+            let h = tri.map(|v| world_position(&m, &v).dot(up));
+            assert!(h[0] <= h[1] + 1e-3 && h[0] <= h[2] + 1e-3, "{h:?}");
+        }
+        assert!(!tri[0].storey_phase().1);
+    }
+    // The four walls, the western one cut at the tile's edge, and the cut ones' pieces.
+    assert!(walls >= 6, "{walls}");
+    t.buildings[0].attributes.render_min_height = Some(4.0);
+    let m = build_buildings(&t, &s).unwrap();
+    assert!(m.vertices.iter().all(|v| v.storey_phase().1));
 }
 #[test]
 fn coplanar_boundary_walls_have_one_owner_across_buffered_tiles() {
@@ -1946,6 +1972,111 @@ fn windows_light_up_at_night() {
     assert!(night_lit > 0.02, "{night_lit:.3} of the wall lit at night: no lit panes");
     assert!(day_lit < 0.005, "{day_lit:.3} of the wall lit by day");
     assert!(day_glass > 0.1, "{day_glass:.3} of the wall dark glass by day");
+}
+
+/// Shopfronts: the street storey of a block of punched windows is glazed from pavement to fascia
+/// along some of its stretches, dark glass by day and lit displays at night, and the storey over it
+/// keeps its windows. Seen from 250 m off the long south face of a 309 m block, 12 m tall, against
+/// the same block on a raised base of 5 cm (a part over a podium, which takes none): by day some
+/// stretches of its street storey are darker than the raised block's, at night brighter, and the
+/// storey above is the same in both.
+#[test]
+fn street_storeys_take_shopfronts() {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (960, 360);
+    // Tile units are some 0.44 m here: the block runs 309 m east and west, 8.8 m deep.
+    let (lat, lon) = geo(key(), DVec2::new(2050.0, 2060.0 + 566.0), 4096);
+    let render = |raised: bool| -> Option<(Vec<u8>, Vec<u8>)> {
+        let mut capture = Capture::for_test(SIZE.0, SIZE.1)?;
+        capture.add_reference_ground();
+        let s = surface(-surface(0.0).geoid(lat, lon) as f32);
+        let mut t =
+            tile(ring(&[(1700, 2040), (2400, 2040), (2400, 2060), (1700, 2060)]), Vec::new(), Some(12.0));
+        t.buildings[0].attributes.colour = Some("#9a8f80".into());
+        if raised {
+            t.buildings[0].attributes.render_min_height = Some(0.05);
+        }
+        let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+        capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+        link.want([Arc::new(t)]).unwrap();
+        let [n, _, d] = ned_basis(lat, lon).map(DVec3::from);
+        let up = -d;
+        let eye = DVec3::from(to_ecef(lat, lon, 3.5));
+        let frame = |capture: &mut Capture, sun: DVec3, exposure: Exposure| {
+            let inputs = FrameInputs {
+                eye_ecef: eye,
+                forward: n.as_vec3(),
+                up: up.as_vec3(),
+                fov_y: 16_f32.to_radians(),
+                sun: sun.normalize().as_vec3(),
+                exposure,
+                dt: 1.0 / 60.0,
+            };
+            capture.frame(&inputs).unwrap();
+            capture.frame(&inputs).unwrap()
+        };
+        let (day_sun, night_sun) = (up - n, -up * 0.5 + n);
+        let night = Exposure::Manual(0.18 * 8192.0);
+        let start = Instant::now();
+        while link.status().gpu_tiles != 1 {
+            frame(&mut capture, night_sun, night);
+            assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+        }
+        let day = frame(&mut capture, day_sun, Exposure::Manual(8.0));
+        let dark = frame(&mut capture, night_sun, night);
+        link.shutdown();
+        if let Some(out) = std::env::var_os("VFS_ASSETS_OUT") {
+            let dir = std::path::Path::new(&out).join("scenery-captures");
+            std::fs::create_dir_all(&dir).unwrap();
+            for (name, pixels) in [("day", &day), ("night", &dark)] {
+                let file = std::fs::File::create(dir.join(format!("shops-{raised}-{name}.png"))).unwrap();
+                let mut enc = png::Encoder::new(file, SIZE.0, SIZE.1);
+                enc.set_color(png::ColorType::Rgba);
+                enc.set_depth(png::BitDepth::Eight);
+                enc.write_header().unwrap().write_image_data(pixels).unwrap();
+            }
+        }
+        Some((day, dark))
+    };
+    let Some((day, night)) = render(false) else { return };
+    let (raised_day, raised_night) = render(true).unwrap();
+    // Rows by height on the wall, 250 m off at 3.5 m up: some 5.1 pixels a metre, the eye's level
+    // at the middle row. The street storey's glass 0.6 to 2.3 m up; the storey over it 3.5 to 6.2.
+    let middle = SIZE.1 / 2;
+    let (street, over) = (middle + 6..middle + 15, middle - 14..middle);
+    let band = |pixels: &[u8], x: u32, rows: std::ops::Range<u32>| {
+        let n = f64::from(rows.len() as u32);
+        rows.map(|y| {
+            let i = ((y * SIZE.0 + x) * 4) as usize;
+            pixels[i..i + 3].iter().map(|&c| f64::from(c)).sum::<f64>() / 3.0
+        })
+        .sum::<f64>()
+            / n
+    };
+    let columns = |a: &[u8], b: &[u8], rows: std::ops::Range<u32>| -> Vec<f64> {
+        (0..SIZE.0).map(|x| band(a, x, rows.clone()) - band(b, x, rows.clone())).collect()
+    };
+    let share = |d: &[f64], pick: &dyn Fn(f64) -> bool| {
+        d.iter().filter(|v| pick(**v)).count() as f64 / d.len() as f64
+    };
+    let (day_street, day_over) =
+        (columns(&day, &raised_day, street.clone()), columns(&day, &raised_day, over.clone()));
+    let (night_street, night_over) =
+        (columns(&night, &raised_night, street), columns(&night, &raised_night, over));
+    let darker = share(&day_street, &|v| v < -10.0);
+    let brighter = share(&night_street, &|v| v > 10.0);
+    let unchanged = |d: &[f64]| d.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
+    eprintln!(
+        "shopfronts: {darker:.2} of the street storey darker by day, {brighter:.2} brighter at night; \
+         the storey over changes by {:.1} and {:.1} at most",
+        unchanged(&day_over),
+        unchanged(&night_over)
+    );
+    // Some stretches are shops and some not, about half; the storey over them is the same.
+    assert!((0.15..0.85).contains(&darker), "{darker:.2} of the street storey darker by day");
+    assert!((0.15..0.85).contains(&brighter), "{brighter:.2} of the street storey brighter at night");
+    // At night the lit shops' bloom reaches a level or two up into it (2.9 at most here).
+    assert!(unchanged(&day_over) <= 2.0 && unchanged(&night_over) <= 4.0);
 }
 
 #[test]
@@ -4881,6 +5012,8 @@ fn measure_the_cached_tiles() {
     let s = surface(0.0);
     let mut rows = Vec::new();
     let mut gpu_bytes = 0;
+    // The GPU bytes of the buildings and water (vertices and indices), lamps, trees and roads.
+    let mut parts = [0_usize; 4];
     for x in std::fs::read_dir(&root).unwrap().flatten() {
         let Ok(tx) = x.file_name().to_string_lossy().parse::<u32>() else { continue };
         for y in std::fs::read_dir(x.path()).unwrap().flatten() {
@@ -4899,6 +5032,11 @@ fn measure_the_cached_tiles() {
             let plant: usize = m.parts.iter().map(|p| p.plant_triangles).sum();
             let dressing = (m.stats.parapets, m.stats.plant, plant);
             gpu_bytes += m.gpu_bytes();
+            let mesh = m.vertices.len() * size_of::<BuildingVertex>() + m.indices.as_bytes().len();
+            parts[0] += mesh;
+            parts[1] += m.lamps.len() * size_of::<StreetLamp>();
+            parts[2] += m.trees.len() * size_of::<Tree>();
+            parts[3] += m.roads.len() * size_of::<RoadSegment>();
             rows.push((
                 m.triangles(),
                 tx,
@@ -4926,5 +5064,9 @@ fn measure_the_cached_tiles() {
     eprintln!(
         "in all {parapets} parapets and {boxes} boxes of plant; {:.1} MiB for the GPU",
         gpu_bytes as f64 / (1024.0 * 1024.0)
+    );
+    let [mesh, lamps, trees, roads] = parts.map(|b| b as f64 / (1024.0 * 1024.0));
+    eprintln!(
+        "of it, MiB: buildings and water {mesh:.1}, lamps {lamps:.1}, trees {trees:.1}, roads {roads:.1}"
     );
 }

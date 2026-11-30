@@ -39,8 +39,14 @@ struct Varyings {
     @location(8) windows: f32,
     // 1 for surf (mesh.rs's SURF, 126 of 127 in the normal's fourth component), else 0.
     @location(9) surf: f32,
-    // A building's facade (mesh.rs's `facade`), an index into FACADE_BAY and FACADE_PANE.
+    // A building's facade (mesh.rs's `facade`), an index into FACADE_BAY and FACADE_PANE, and 4
+    // more where the part stands on a raised base (mesh.rs's `storeys`), with no street storey.
     @location(10) @interpolate(flat) facade: u32,
+    // Where its wall stands from along its tile's up, metres: its triangle's first vertex, which
+    // mesh.rs makes the wall's foot (`emit`); with `level`, the point's own, how far up its wall
+    // it is.
+    @location(11) @interpolate(flat) base: f32,
+    @location(12) level: f32,
 }
 struct GBuffer {
     @location(0) albedo: vec4f,
@@ -63,14 +69,20 @@ struct GBuffer {
         dot(draw.east.xyz, vertex.position) + draw.east.w,
         dot(draw.north.xyz, vertex.position) + draw.north.w,
     );
-    let storey = select(0.0, round(-vertex.normal.w * 127.0) / 100.0, vertex.normal.w < 0.0);
-    out.height = dot(draw.lamp.xyz, vertex.position) - storey * STOREY_M;
+    // Where the foundation falls in a storey, in 49ths, and from 50 a raised base (mesh.rs's
+    // `storeys`).
+    let phase = round(-vertex.normal.w * 127.0);
+    let raised = vertex.normal.w < 0.0 && phase >= 49.5;
+    let storey = select(0.0, (phase - select(0.0, 50.0, raised)) / 49.0, vertex.normal.w < 0.0);
+    out.level = dot(draw.lamp.xyz, vertex.position);
+    out.base = out.level;
+    out.height = out.level - storey * STOREY_M;
     // A building's fourth albedo channel holds its facade in its top two bits and its windows'
     // share in the six below (mesh.rs's `facade_and_share`); water's is all its own.
     let packed = round(vertex.albedo.a * 255.0);
     let building = vertex.normal.w <= 0.0;
     out.windows = select(vertex.albedo.a, (packed % 64.0) / 63.0, building);
-    out.facade = select(0u, min(u32(packed / 64.0), 3u), building);
+    out.facade = select(0u, min(u32(packed / 64.0), 3u) | select(0u, 4u, raised), building);
     return out;
 }
 
@@ -265,6 +277,19 @@ const FACADE_PANE = array<vec4f, 4>(
 const CURTAIN_FRAME: f32 = 0.35;
 const WINDOW_NITS: f32 = 40.0;
 const WINDOW_COLOUR: vec3f = vec3f(1.0, 0.72, 0.42);
+// Shopfronts: the street storey of a block with punched or ribbon windows is a shop's along
+// SHOP_SHARE of its walls, picked by hash in SHOP_RUN_M stretches, glazed nearly from pavement
+// to fascia in SHOP_BAY_M bays. At night most are lit, by their displays, brighter and whiter than
+// the rooms over them (some 150 nits). Not on a part standing on a raised base, whose lowest storey
+// meets no street, nor on houses, big boxes or curtain walls (glazed to the ground already).
+// Estimates.
+const SHOP_RUN_M: f32 = 24.0;
+const SHOP_SHARE: f32 = 0.5;
+const SHOP_BAY_M: f32 = 4.0;
+const SHOP_PANE: vec4f = vec4f(0.05, 0.95, 0.05, 0.85);
+const SHOP_LIT_SHARE: f32 = 0.85;
+const SHOP_NITS: f32 = 150.0;
+const SHOP_COLOUR: vec3f = vec3f(1.0, 0.86, 0.7);
 
 // Daytime glass: every pane of the grid is glazed, dark, as the rooms behind give little light
 // back by day, and smooth, mirroring the sky and the sun as glass does (the resolve's specular,
@@ -286,8 +311,10 @@ fn cells_in(t: f32, a: f32, b: f32) -> f32 {
     return floor(t) * (b - a) + clamp(fract(t), a, b) - a;
 }
 
-// The window grid of `facade` where a wall with outward `normal` lies at `plane` and `height`:
-// how much of the pixel at the point is pane (x), and the effective night lit share (y). Where a
+// The window grid of `facade` where a wall with outward `normal` lies at `plane` and `height`,
+// `rise` metres up the wall from its foot, its street storey a shop's if `street` allows: how
+// much of the pixel at the point is pane (x), the effective night lit share (y), and 1 in a
+// shopfront (z). Where a
 // bay or a storey spans under about four pixels, individual panes blend into band-limited
 // building-scale (~35 m) and tenant-floor (1 and 3 storeys) occupancy variation averaging
 // LIT_SHARE, so distant curtain-wall towers keep building and floor variation without shimmering.
@@ -296,27 +323,34 @@ fn cells_in(t: f32, a: f32, b: f32) -> f32 {
 fn panes(
     plane: vec2f,
     height: f32,
+    rise: f32,
     normal: vec3f,
     facade: u32,
+    street: bool,
     dx: vec2f,
     dy: vec2f,
     dhx: f32,
     dhy: f32,
-) -> vec2f {
+) -> vec3f {
     if (abs(dot(normal, draw.up.xyz)) > 0.3) {
-        return vec2f(0.0);
+        return vec3f(0.0);
     }
-    let bay = FACADE_BAY[facade];
-    let opening = FACADE_PANE[facade];
     let outward = normalize(vec2f(dot(normal, draw.east.xyz), dot(normal, draw.north.xyz)));
     let along = vec2f(-outward.y, outward.x);
     let along_m = dot(plane, along);
     let across_m = dot(plane, outward);
+    // A shop's stretch of the street storey, by the wall's line (its offset along its normal) and
+    // the stretch along it.
+    let stretch = vec2i(i32(floor(along_m / SHOP_RUN_M)), i32(round(across_m)) + 7919);
+    let shop = street && (facade == 0u || facade == 1u) && rise >= 0.0 && rise < STOREY_M
+        && lattice(stretch) < SHOP_SHARE;
+    let bay = select(FACADE_BAY[facade], SHOP_BAY_M, shop);
+    let opening = select(FACADE_PANE[facade], SHOP_PANE, shop);
     let cell = vec2f(along_m / bay, height / STOREY_M);
     // Cells to a pixel, along the wall and up it.
     let w = vec2f(max(abs(dot(dx, along)), abs(dot(dy, along))) / bay, max(abs(dhx), abs(dhy)) / STOREY_M);
     let pane = box_share(cell.x, w.x, opening.x, opening.y) * box_share(cell.y, w.y, opening.z, opening.w);
-    let lit = select(0.0, 1.0, lattice(vec2i(floor(cell))) < LIT_SHARE);
+    let lit = select(0.0, 1.0, lattice(vec2i(floor(cell))) < select(LIT_SHARE, SHOP_LIT_SHARE, shop));
     let fade = smoothstep(0.15, 0.3, max(w.x, w.y));
     let w_b = max(length(dx), length(dy)) / 35.0;
     let b_keep = 1.0 - smoothstep(0.25, 0.6, w_b);
@@ -330,16 +364,18 @@ fn panes(
         0.35,
         1.65,
     );
-    return vec2f(pane, mix(lit, far_lit, fade));
+    return vec3f(pane, mix(lit, select(far_lit, SHOP_LIT_SHARE, shop), fade), select(0.0, 1.0, shop));
 }
 
-// The light a wall gives off at night from its grid `p` (`panes`).
-fn windows(p: vec2f, wall: f32) -> vec3f {
-    return WINDOW_COLOUR * (WINDOW_NITS / NITS_PER_UNIT) * (p.y * p.x * wall);
+// The light a wall gives off at night from its grid `p` (`panes`): a shop's its own, the rooms'
+// over it by its building's `share` of the full light.
+fn windows(p: vec3f, wall: f32, share: f32) -> vec3f {
+    let light = mix(WINDOW_COLOUR * WINDOW_NITS * share, SHOP_COLOUR * SHOP_NITS, p.z);
+    return light / NITS_PER_UNIT * (p.y * p.x * wall);
 }
 
 // How much of a wall is glass by day at its grid `p`.
-fn glazing(p: vec2f, wall: f32) -> f32 {
+fn glazing(p: vec3f, wall: f32) -> f32 {
     return p.x * wall;
 }
 
@@ -416,9 +452,11 @@ fn surf(distance: f32, across: f32, plane: vec2f, wind: vec2f, dx: vec2f, dy: ve
     // A building's walls, their window grid: glass by day, some panes lit at night. A surface
     // with no windows' share has none: a bridge's deck (mesh.rs's `decks`).
     let wall = (1.0 - in.water) * step(0.5 / 63.0, in.windows);
-    let grid = panes(in.plane, in.height, normal, in.facade, dx, dy, dhx, dhy);
+    let facade = in.facade & 3u;
+    let street = (in.facade & 4u) == 0u;
+    let grid = panes(in.plane, in.height, in.level - in.base, normal, facade, street, dx, dy, dhx, dhy);
     let glass = glazing(grid, wall);
-    let framed = wall * select(0.0, 1.0, in.facade == 2u && abs(dot(normal, draw.up.xyz)) <= 0.3);
+    let framed = wall * select(0.0, 1.0, facade == 2u && abs(dot(normal, draw.up.xyz)) <= 0.3);
     let surface = in.albedo * mix(1.0, CURTAIN_FRAME, framed);
     var out: GBuffer;
     out.albedo = vec4f(mix(mix(surface, vec3f(FOAM_ALBEDO), foam), GLASS_ALBEDO, glass), 1.0);
@@ -430,7 +468,7 @@ fn surf(distance: f32, across: f32, plane: vec2f, wind: vec2f, dx: vec2f, dy: ve
     // Windows light up as the sun goes down, fully once it is 6 degrees under the horizon.
     let dusk = 1.0 - smoothstep(-0.1, 0.0, normalize(view.sun_local.xyz).z);
     if (dusk > 0.0) {
-        out.emissive = vec4f(windows(grid, wall) * in.windows * dusk, out.emissive.a);
+        out.emissive = vec4f(windows(grid, wall, in.windows) * dusk, out.emissive.a);
     }
     return out;
 }
