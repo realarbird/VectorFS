@@ -178,19 +178,23 @@ fn ripples(plane: vec2f, wind: vec2f, dx: vec2f, dy: vec2f) -> vec3f {
         let k = TAU / wavelengths[i];
         // Deep water's ω² = g k, rounded to whole cycles of the clock so its wrap doesn't show.
         let omega = round(sqrt(GRAVITY * k) * CLOCK_WRAP_S / TAU) * TAU / CLOCK_WRAP_S;
-        // How far its phase turns from one pixel to the next, the way it runs on screen: drawn
-        // while four pixels or more span a wavelength, gone at two.
-        let turn = k * max(abs(dot(along, dx)), abs(dot(along, dy)));
-        let kept = 1.0 - smoothstep(0.25 * TAU, 0.5 * TAU, turn);
         // Each ripple bends its own way.
         let wa = BEND * sin(f32(i) * 1.7);
         let wb = BEND * cos(f32(i) * 2.3);
         let bend = wa * bend_a.x + wb * bend_b.x;
         let bend_gradient = wa * bend_a.y * BEND_A + wb * bend_b.y * BEND_B;
+        // How far its phase turns from one pixel to the next, the way it runs on screen, by the
+        // phase's whole gradient, the bend's too: drawn while four pixels or more span a
+        // wavelength, gone at two. By its wavenumber alone, the bend adding up to 0.15 rad/m to the
+        // longest ripple's 0.39, it was drawn on past two pixels and aliased into a plaid where it
+        // gives way (Antigravity found the specks it left at 1 to 1.5 km).
+        let gradient = k * along + bend_gradient;
+        let turn = max(abs(dot(gradient, dx)), abs(dot(gradient, dy)));
+        let kept = 1.0 - smoothstep(0.25 * TAU, 0.5 * TAU, turn);
         let phase = k * dot(along, plane) + bend - omega * view.environment.w + phases[i];
         // The height is (a / k) sin(phase), so its slope is (a / k) cos(phase) times the phase's
         // gradient: k along the ripple, plus the bend's.
-        slope += (amplitude * kept / k) * cos(phase) * (k * along + bend_gradient);
+        slope += (amplitude * kept / k) * cos(phase) * gradient;
         unresolved += (1.0 - kept * kept) * 0.5 * amplitude * amplitude;
     }
     return vec3f(slope, unresolved);
