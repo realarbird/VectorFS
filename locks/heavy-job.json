@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-01T12:45:28+00:00",
-  "reason": "wet ground A/B builds and KJAC captures",
+  "expires_at": "2026-12-01T13:26:25+00:00",
+  "reason": "full verify of lane 3867a26",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "d63a997710294875a4a1fa3247a595a5",
-  "updated_at": "2026-12-01T12:45:28+00:00"
+  "state": "held",
+  "token": "70612645206b403eaefb917d543e00ca",
+  "updated_at": "2026-12-01T12:46:25+00:00"
 }
