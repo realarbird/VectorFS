@@ -391,6 +391,30 @@ mod tests {
         Ok(())
     }
 
+    /// In a right-rudder skid the side force pushes the airframe right (`slip` positive, as the
+    /// trainer flies it), so the turn coordinator's ball, and the fuel left in the wing tanks
+    /// without the systems model, go left, the outside of the skid; level, both stay centred.
+    #[test]
+    fn the_ball_and_the_fuel_go_against_the_side_force() -> Result<()> {
+        let mut snap = sample_trimmed_snapshot()?;
+        snap.sensors.fuel = 26.5 * KG_PER_US_GAL_100LL;
+        snap.sensors.slip = 0.0;
+        let level = InstrumentReadings::from_sensors(&snap.sensors);
+        assert_eq!(level.slip_ball, 0.0);
+        snap.sensors.slip = 0.06;
+        let skid = InstrumentReadings::from_sensors(&snap.sensors);
+        assert!((skid.slip_ball + 0.5).abs() < 1e-9, "the ball goes left: {}", skid.slip_ball);
+        assert!(
+            skid.fuel_left_gal > skid.fuel_right_gal,
+            "the fuel goes left: {} against {}",
+            skid.fuel_left_gal,
+            skid.fuel_right_gal
+        );
+        snap.sensors.slip = -0.06;
+        assert!((InstrumentReadings::from_sensors(&snap.sensors).slip_ball - 0.5).abs() < 1e-9);
+        Ok(())
+    }
+
     #[test]
     fn readings_from_sensors_drive_six_pack_and_engine_needle_angles_deterministically() -> Result<()> {
         let mut snap = sample_trimmed_snapshot()?;

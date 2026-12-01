@@ -85,8 +85,9 @@ impl HeadMotion {
         self.step_with(snapshot.sensors.load_factor, snapshot.sensors.slip, dt)
     }
 
-    /// [`Self::step`] under `load_factor` (g along the aircraft's up) and `slip` (the ball's
-    /// angle, radians, towards the right).
+    /// [`Self::step`] under `load_factor` (g along the aircraft's up) and `slip` (the side force's
+    /// angle from the aircraft's up, radians, positive pushing the airframe to the right, as right
+    /// rudder does). The head lags against it, as the slip ball does: to the left.
     fn step_with(&mut self, load_factor: f64, slip: f64, dt: f64) -> DVec3 {
         let g = if load_factor.is_finite() { load_factor } else { 1.0 };
         let side = if slip.is_finite() { slip.tan() * g } else { 0.0 };

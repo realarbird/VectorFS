@@ -516,6 +516,16 @@ impl Default for InstrumentReadings {
     }
 }
 
+/// Which way a loose mass, the slip ball or the fuel in a tank, goes across the aircraft for the
+/// sensors' `slip`, radians towards the right. `slip` is the side force's angle from the aircraft's
+/// up, positive where the airframe is pushed to the right, as full right rudder in level flight
+/// does (+0.04 in the trainer); a loose mass lags against that push, to the left, the outside of
+/// the skid, as the pilot steps on the ball. The web build drew the ball with the side force, on
+/// the wrong side.
+pub(crate) fn ball_against(slip: f64) -> f64 {
+    -slip
+}
+
 fn low_pass(current: f64, target: f64, dt: f64, tau: f64) -> f64 {
     if dt <= 0.0 || tau <= 0.0 {
         return target;
@@ -732,8 +742,9 @@ impl InstrumentReadings {
         } else {
             let total_fuel_gal = (s.fuel / KG_PER_US_GAL_100LL).max(0.0);
             let half_gal = (total_fuel_gal * 0.5).min(26.5);
-            // Slight slip-induced fuel unporting in the wing tanks
-            let slosh = clamp(s.slip * 4.5, -1.8, 1.8);
+            // Slight slip-induced fuel unporting in the wing tanks: the fuel runs against the side
+            // force, as the ball does (`ball_against`), so a right-rudder skid sends it left.
+            let slosh = clamp(ball_against(s.slip) * 4.5, -1.8, 1.8);
             self.fuel_left_gal =
                 low_pass(self.fuel_left_gal, clamp(half_gal - slosh, 0.0, 26.5), eff_dt, 1.2);
             self.fuel_right_gal =
@@ -809,7 +820,7 @@ impl InstrumentReadings {
         self.turn_rate_deg_per_sec =
             low_pass(self.turn_rate_deg_per_sec, clamp(raw_turn_deg_s, -6.5, 6.5), eff_dt, 0.25);
 
-        let target_slip = clamp(s.slip / 0.12, -1.5, 1.5);
+        let target_slip = clamp(ball_against(s.slip) / 0.12, -1.5, 1.5);
         self.slip_ball = low_pass(self.slip_ball, target_slip, eff_dt, 0.18);
 
         // Wet magnetic compass with northerly turning dip error

@@ -291,6 +291,9 @@ pub struct SensorFrame {
     pub yaw_rate: f64,
     pub alpha: f64,
     pub beta: f64,
+    /// The side force's angle from the aircraft's up, radians: positive where the airframe is
+    /// pushed to the right, as right rudder in level flight pushes it. The slip ball, a loose mass,
+    /// goes the other way.
     pub slip: f64,
     pub load_factor: f64,
     pub rpm: f64,

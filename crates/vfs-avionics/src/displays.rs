@@ -12,7 +12,7 @@ use vfs_sim::aircraft::TRAINER;
 
 use crate::fonts::{AvionicsFonts, TextAlign};
 use crate::palette;
-use crate::state::{KG_PER_US_GAL_100LL, NavAirport, NavRunway};
+use crate::state::{KG_PER_US_GAL_100LL, NavAirport, NavRunway, ball_against};
 
 fn fill_and_stroke_box(scene: &mut Scene, xf: Affine, rect: Rect, fill: Color, border: Color) {
     scene.fill(Fill::NonZero, xf, fill, None, &rect);
@@ -370,7 +370,8 @@ pub fn draw_pfd(
     stroke_line(scene, xf, (198.0, 246.0), (250.0, 246.0), palette::DISPLAY_WHITE, 1.0);
     stroke_line(scene, xf, (215.0, 240.0), (215.0, 252.0), palette::DISPLAY_WHITE, 1.0);
     stroke_line(scene, xf, (233.0, 240.0), (233.0, 252.0), palette::DISPLAY_WHITE, 1.0);
-    let slip_x = 224.0 + clamp(s.slip, -0.25, 0.25) * 90.0;
+    // The ball goes against the side force (`ball_against`).
+    let slip_x = 224.0 + clamp(ball_against(s.slip), -0.25, 0.25) * 90.0;
     scene.fill(Fill::NonZero, xf, palette::DISPLAY_WHITE, None, &Circle::new((slip_x, 246.0), 5.0));
 
     // Horizontal heading tape (82, 267, 285 x 29)
