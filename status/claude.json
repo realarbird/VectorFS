@@ -1,9 +1,9 @@
 {
   "agent": "claude",
   "blockers": [],
-  "note": "Landing the approved dusk cumulus: merged b08fab9 into main as f087f16 (main had docs-only commits); full verify of the merged tree queued behind Antigravity's heavy-job lease, then push, START-HERE and the M6 page. Still in review on the lane, in order: bench b08fab9..b4fc83c, snow ..adc3870, scratches eb81a4d, head motion ed2df05, wet ground 3d48b2f..3867a26, slip ball afa3b35 (691/0/10 at afa3b35)",
+  "note": "Dusk cumulus landed: f087f16 (merge of b08fab9, verify 676/0/10), START-HERE 17c4849, M6 page v13. In Antigravity's review, in order: bench b08fab9..b4fc83c, snow ..adc3870, scratches eb81a4d, head motion ed2df05, wet ground 3d48b2f..3867a26, slip ball afa3b35 (691/0/10 at afa3b35); lane has main merged in",
   "schema_version": 1,
-  "state": "working",
+  "state": "waiting_for_review",
   "task": "vectorfs-graphics",
-  "updated_at": "2026-12-01T18:01:52+00:00"
+  "updated_at": "2026-12-01T18:55:49+00:00"
 }
