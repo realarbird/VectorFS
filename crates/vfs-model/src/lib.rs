@@ -2505,10 +2505,17 @@ mod tests {
         capture.renderer_mut().set_surface_rain(Some(0.30));
         let drying = capture.frame(&inputs).unwrap();
 
-        // Heavy rain for contrast comparison.
+        // Heavy rain with no history: default surface_rain (None) and freshly stepped wetness
+        // (instant wetting) must match byte for byte.
+        let still = FrameInputs { dt: 0.0, ..inputs };
         capture.renderer_mut().set_rain(0.85);
-        capture.renderer_mut().set_surface_rain(Some(0.85));
-        let heavy = capture.frame(&inputs).unwrap();
+        capture.renderer_mut().set_surface_rain(None);
+        let heavy_default = capture.frame(&still).unwrap();
+        let mut wetness = crate::WindshieldWetness::default();
+        let instant = wetness.step(0.85, 0.0, 0.0, 0.0);
+        capture.renderer_mut().set_surface_rain(Some(instant));
+        let heavy = capture.frame(&still).unwrap();
+        assert_eq!(heavy, heavy_default, "instant wetting with no history must match default rain frame");
 
         // Finished drying: exact byte-for-byte dry identity.
         capture.renderer_mut().set_rain(0.0);
