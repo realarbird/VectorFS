@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-01T12:38:05+00:00",
+  "expires_at": "2026-12-01T12:24:03+00:00",
   "reason": "bench suite: wet ground A/B",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "9ab16ad9dd2941c495b876906c066c52",
-  "updated_at": "2026-12-01T11:58:05+00:00"
+  "updated_at": "2026-12-01T12:24:03+00:00"
 }
