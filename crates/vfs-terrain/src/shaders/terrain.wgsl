@@ -144,20 +144,35 @@ fn cover_profile(kind: u32) -> vec3f {
     }
 }
 
-fn cover_texel(i: vec2i, size: vec2i) -> vec3f {
-    return cover_profile(textureLoad(cover, clamp(i, vec2i(0), size - 1), 0).r);
+// The four nearest pixels of the land-cover tile at `uv` and their bilinear fraction, loaded once
+// per fragment and reused by `cover_detail`, `materials` and `weather_at`.
+struct CoverSample {
+    kinds: vec4u,
+    f: vec2f,
 }
 
-// The detail profile at `uv` in the land-cover tile, blended between its four nearest pixels so
-// a change of class some 14 m a pixel shows as a change, not as the pixels' edges.
-fn cover_detail(uv: vec2f) -> vec3f {
+fn sample_cover(uv: vec2f) -> CoverSample {
     let size = vec2i(textureDimensions(cover));
     let p = uv * vec2f(size) - 0.5;
-    let i = vec2i(floor(p));
-    let f = p - floor(p);
-    let top = mix(cover_texel(i, size), cover_texel(i + vec2i(1, 0), size), f.x);
-    let bottom = mix(cover_texel(i + vec2i(0, 1), size), cover_texel(i + vec2i(1, 1), size), f.x);
-    return mix(top, bottom, f.y);
+    let fl = floor(p);
+    let i = vec2i(fl);
+    let f = p - fl;
+    let max_i = size - 1;
+    let kinds = vec4u(
+        textureLoad(cover, clamp(i, vec2i(0), max_i), 0).r,
+        textureLoad(cover, clamp(i + vec2i(1, 0), vec2i(0), max_i), 0).r,
+        textureLoad(cover, clamp(i + vec2i(0, 1), vec2i(0), max_i), 0).r,
+        textureLoad(cover, clamp(i + vec2i(1, 1), vec2i(0), max_i), 0).r,
+    );
+    return CoverSample(kinds, f);
+}
+
+// The detail profile for `cs`, blended between its four nearest pixels so a change of class some
+// 14 m a pixel shows as a change, not as the pixels' edges.
+fn cover_detail(cs: CoverSample) -> vec3f {
+    let top = mix(cover_profile(cs.kinds.x), cover_profile(cs.kinds.y), cs.f.x);
+    let bottom = mix(cover_profile(cs.kinds.z), cover_profile(cs.kinds.w), cs.f.x);
+    return mix(top, bottom, cs.f.y);
 }
 
 // Snow on the ground (`view.detail.w`, the renderer's snow cover; view.wgsl's SNOW_ALBEDO,
@@ -186,30 +201,29 @@ fn cover_weather(kind: u32) -> vec2f {
     }
 }
 
-fn weather_texel(i: vec2i, size: vec2i) -> vec2f {
-    return cover_weather(textureLoad(cover, clamp(i, vec2i(0), size - 1), 0).r);
-}
-
-// The ground's weather at `uv` in the land-cover tile (`cover_weather`), blended between its four
-// nearest pixels as `cover_detail` is.
-fn weather_at(uv: vec2f) -> vec2f {
-    let size = vec2i(textureDimensions(cover));
-    let p = uv * vec2f(size) - 0.5;
-    let i = vec2i(floor(p));
-    let f = p - floor(p);
-    let top = mix(weather_texel(i, size), weather_texel(i + vec2i(1, 0), size), f.x);
-    let bottom = mix(weather_texel(i + vec2i(0, 1), size), weather_texel(i + vec2i(1, 1), size), f.x);
-    return mix(top, bottom, f.y);
+// The ground's weather for `cs` (`cover_weather`), blended between its four nearest pixels as
+// `cover_detail` is.
+fn weather_at(cs: CoverSample) -> vec2f {
+    let top = mix(cover_weather(cs.kinds.x), cover_weather(cs.kinds.y), cs.f.x);
+    let bottom = mix(cover_weather(cs.kinds.z), cover_weather(cs.kinds.w), cs.f.x);
+    return mix(top, bottom, cs.f.y);
 }
 
 // How much snow covers the ground at `p` (wrapped ECEF, metres), 0 to 1, with `normal` the ground's
 // own (not its bumps') and `holding` what its land cover shows (`weather_at`'s x), under the
 // renderer's `cover`: at full cover all the open, flat ground; at half, patches of half of it.
 fn snow_on(cover: f32, normal: vec3f, holding: f32, p: vec3f) -> f32 {
+    if (holding <= 0.0) {
+        return 0.0;
+    }
     let up = vec3f(view.ecef_to_local[0].z, view.ecef_to_local[1].z, view.ecef_to_local[2].z);
+    let holds = snow_holds(dot(normal, up));
+    if (holds <= 0.0) {
+        return 0.0;
+    }
     // From 0 to 1, varying over 64 m and 16 m.
     let patches = 0.5 + 0.3 * detail_noise(p / 64.0, 64, 11) + 0.2 * detail_noise(p / 16.0, 256, 12);
-    return snow_lying(cover, patches) * snow_holds(dot(normal, up)) * holding;
+    return snow_lying(cover, patches) * holds * holding;
 }
 
 // The detail material for a class (landcover.rs's DETAIL_LAYERS, in order: grass, forest floor,
@@ -239,19 +253,30 @@ const MATERIAL_SECOND: mat2x2f = mat2x2f(0.3056640625, 0.208984375, -0.208984375
 const MATERIAL_TURN: mat2x2f = mat2x2f(0.8255013, 0.5644002, -0.5644002, 0.8255013);
 
 // The detail materials at `t` (repeats, moving `dtx` and `dty` a pixel), as the classes of the four
-// land-cover pixels nearest `cover_uv` blend: x the change in albedo (the structure's luminance
-// ratio less one, by its strength), yz the tilt east and north. Corners of one class sample once.
-fn materials(cover_uv: vec2f, t: vec2f, dtx: vec2f, dty: vec2f) -> vec3f {
-    let size = vec2i(textureDimensions(cover));
-    let p = cover_uv * vec2f(size) - 0.5;
-    let i = vec2i(floor(p));
-    let f = p - floor(p);
+// land-cover pixels in `cs` blend: x the change in albedo (the structure's luminance ratio less
+// one, by its strength), yz the tilt east and north. Corners of one class sample once.
+fn materials(cs: CoverSample, t: vec2f, dtx: vec2f, dty: vec2f) -> vec3f {
+    let k0 = cs.kinds.x;
+    if (k0 == cs.kinds.y && k0 == cs.kinds.z && k0 == cs.kinds.w) {
+        let layer = cover_layer(k0);
+        if (layer < 0) {
+            return vec3f(0.0);
+        }
+        let t2 = MATERIAL_SECOND * t;
+        let a = textureSampleGrad(detail_materials, detail_sampler, t, layer, dtx, dty).rgb * (255.0 / 128.0) - 1.0;
+        let b = textureSampleGrad(detail_materials, detail_sampler, t2, layer, MATERIAL_SECOND * dtx, MATERIAL_SECOND * dty).rgb * (255.0 / 128.0) - 1.0;
+        let mean = 0.5 * (a + vec3f(b.x, MATERIAL_TURN * b.yz));
+        let f = cs.f;
+        let w = (((1.0 - f.x) * (1.0 - f.y) + f.x * (1.0 - f.y)) + (1.0 - f.x) * f.y) + f.x * f.y;
+        return w * MATERIAL_STRENGTH[layer] * mean;
+    }
     var layers = array<i32, 4>(
-        cover_layer(textureLoad(cover, clamp(i, vec2i(0), size - 1), 0).r),
-        cover_layer(textureLoad(cover, clamp(i + vec2i(1, 0), vec2i(0), size - 1), 0).r),
-        cover_layer(textureLoad(cover, clamp(i + vec2i(0, 1), vec2i(0), size - 1), 0).r),
-        cover_layer(textureLoad(cover, clamp(i + vec2i(1, 1), vec2i(0), size - 1), 0).r),
+        cover_layer(k0),
+        cover_layer(cs.kinds.y),
+        cover_layer(cs.kinds.z),
+        cover_layer(cs.kinds.w),
     );
+    let f = cs.f;
     var weights = array<f32, 4>((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
     for (var k = 1; k < 4; k++) {
         for (var j = 0; j < k; j++) {
@@ -286,7 +311,11 @@ fn ground_detail(p: vec3f, texel: f32, footprint: f32, profile: vec3f) -> vec2f 
     var height = 0.0;
     var wavelength = DETAIL_LONGEST_M;
     for (var octave = 0; octave < DETAIL_OCTAVES; octave++) {
-        let shown = smoothstep(1.5, 3.0, wavelength / footprint)
+        let ratio = wavelength / footprint;
+        if (ratio <= 1.5) {
+            break;
+        }
+        let shown = smoothstep(1.5, 3.0, ratio)
             * (1.0 - smoothstep(texel, 4.0 * texel, wavelength));
         if (shown > 0.0) {
             let cells = i32(round(DETAIL_PERIOD_M / wavelength));
@@ -332,11 +361,17 @@ fn fs_main(in: Varyings) -> GBuffer {
     let lifted = mix(luma, max(luma, SHADOW_FLOOR), SHADOW_LIFT);
     let shade = photo * (lifted / max(luma, 1e-4));
     let graded = mix(vec3f(lifted), shade, IMAGERY_SATURATION) * IMAGERY_GAIN;
-    let detail = ground_detail(in.detail, in.texel, max(footprint, 1e-4), cover_detail(in.cover));
-    let material = materials(in.cover, in.material, dtx, dty);
+    let cs = sample_cover(in.cover);
+    let foot = max(footprint, 1e-4);
+    var detail = vec2f(1.0, 0.0);
+    if (DETAIL_LONGEST_M / foot > 1.5) {
+        detail = ground_detail(in.detail, in.texel, foot, cover_detail(cs));
+    }
+    let material = materials(cs, in.material, dtx, dty);
     var albedo = clamp(graded * detail.x * (1.0 + material.x), vec3f(0.0), vec3f(ALBEDO_CEILING));
-    // In uniform control flow: `view` is uniform, and nothing above branches per pixel.
-    let bumps = bumped(normalize(in.normal), dpx, dpy, dpdx(detail.y), dpdy(detail.y));
+    // Derivatives stay in uniform control flow (`detail.y` is computed before this line).
+    let n0 = normalize(in.normal);
+    let bumps = bumped(n0, dpx, dpy, dpdx(detail.y), dpdy(detail.y));
     // The materials' tilt, east and north on the ground (the texture's right and up).
     let east = normalize(cross(vec3f(0.0, 0.0, 1.0), bumps) + vec3f(1e-6, 0.0, 0.0));
     let north = cross(bumps, east);
@@ -346,12 +381,12 @@ fn fs_main(in: Varyings) -> GBuffer {
     // covers the photo and the materials' grass and stones, keeping a little of the grain and the
     // ground's bumps under it. In dry weather with no snow, nothing here runs.
     if (view.detail.y > 0.0 || view.detail.w > 0.0) {
-        let weather = weather_at(in.cover);
+        let weather = weather_at(cs);
         let wet = clamp(view.detail.y, 0.0, 1.0) * weather.y;
         albedo = wet_albedo(albedo, wet);
         roughness = wet_roughness(roughness, wet);
         if (view.detail.w > 0.0) {
-            let snow = snow_on(view.detail.w, normalize(in.normal), weather.x, in.detail);
+            let snow = snow_on(view.detail.w, n0, weather.x, in.detail);
             albedo = mix(albedo, SNOW_ALBEDO * mix(1.0, detail.x, 0.25), snow);
             normal = normalize(mix(normal, bumps, snow));
             roughness = mix(roughness, SNOW_ROUGHNESS, snow);
