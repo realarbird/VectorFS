@@ -2656,31 +2656,30 @@ mod tests {
             pixels
         };
 
-        // 1. Dry left-seat view: drops_only exterior glass MUST match hidden exterior glass byte-for-byte.
-        let dry_hidden = render_shot(
+        // 1. Dry left-seat view. Where no scratch is lit, drops_only exterior glass MUST match
+        // hidden exterior glass byte-for-byte: checked at night. By day this shot's sun is ahead
+        // and up, so the windshield's scratches catch it (`windshield_scratches`) and the dry
+        // frame differs where they are lit; that one is written for the look only.
+        let dry_drops =
+            crate::WindshieldRain { enabled: true, drops_only: true, airspeed_mps: 0.0, slipstream_mps: 0.0 };
+        let night_hidden = render_shot(
             &mut capture,
             0.0,
             crate::WindshieldRain::default(),
             vis_no_glass,
             0.0,
             -0.06,
-            false,
+            true,
             2,
         );
-        let dry_drops_only = render_shot(
-            &mut capture,
-            0.0,
-            crate::WindshieldRain { enabled: true, drops_only: true, airspeed_mps: 0.0, slipstream_mps: 0.0 },
-            vis_inside.clone(),
-            0.0,
-            -0.06,
-            false,
-            2,
-        );
+        let night_drops_only =
+            render_shot(&mut capture, 0.0, dry_drops, vis_inside.clone(), 0.0, -0.06, true, 2);
         assert_eq!(
-            dry_hidden, dry_drops_only,
-            "dry cockpit drops_only must match hidden glass byte for byte"
+            night_hidden, night_drops_only,
+            "dry cockpit drops_only with no scratch lit must match hidden glass byte for byte"
         );
+        let dry_drops_only =
+            render_shot(&mut capture, 0.0, dry_drops, vis_inside.clone(), 0.0, -0.06, false, 2);
         write_rgba_png(&out_dir.join("cockpit_dry_day.png"), width, height, &dry_drops_only);
 
         // 2. Heavy rain, parked (0 kt, idle).
