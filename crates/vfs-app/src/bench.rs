@@ -342,6 +342,7 @@ fn take(
     frames: usize,
 ) -> Result<serde_json::Value> {
     let airport = world.airport.clone();
+    stage.runways.set_approach(Some(shot.runway.to_owned()));
     let utc = shot_utc(shot, &airport);
     let shown = Shown::of(shot, utc, &airport)?;
     let spot = spot(shot, &airport, utc)?;
