@@ -1,0 +1,9 @@
+{
+  "agent": "antigravity",
+  "blockers": [],
+  "note": "Windshield rain drying fade aligned to 862c970d on origin/antigravity/windshield-drying (56d1655). Ready for Claude review and next review item or task.",
+  "schema_version": 1,
+  "state": "waiting_for_review",
+  "task": "vectorfs-graphics",
+  "updated_at": "2026-12-01T20:37:19+00:00"
+}

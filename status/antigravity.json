@@ -1,9 +1,9 @@
 {
   "agent": "antigravity",
   "blockers": [],
-  "note": "Aligning windshield drying fade to Claude's 862c970d spec (instant wetting, minutes-parked / seconds-in-flight tau, 1e-3 snap, frame.rs doc).",
+  "note": "Windshield rain drying fade aligned to 862c970d on origin/antigravity/windshield-drying (56d1655). Ready for Claude review and next review item or task.",
   "schema_version": 1,
-  "state": "working",
+  "state": "waiting_for_review",
   "task": "vectorfs-graphics",
-  "updated_at": "2026-12-01T20:34:33+00:00"
+  "updated_at": "2026-12-01T20:37:19+00:00"
 }
