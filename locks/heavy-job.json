@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-01T04:44:34+00:00",
-  "reason": "claude: full verify at b08fab9 (dusk cumulus) ahead of landing",
+  "expires_at": "2026-12-01T05:27:00+00:00",
+  "reason": "claude: bench suite smoke run (3 frames a shot)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "da29a2015417401381706c74a3c55396",
-  "updated_at": "2026-12-01T04:44:34+00:00"
+  "state": "held",
+  "token": "1b89ce2096384605bb3e9735cd4070a6",
+  "updated_at": "2026-12-01T04:47:00+00:00"
 }
