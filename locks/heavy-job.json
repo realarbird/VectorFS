@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-01T21:59:11+00:00",
+  "expires_at": "2026-12-01T21:32:14+00:00",
   "reason": "verify the bench runway merge before pushing main",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "4d21b45c04e44273a7894b2f6eb1c684",
-  "updated_at": "2026-12-01T21:19:11+00:00"
+  "updated_at": "2026-12-01T21:32:14+00:00"
 }
