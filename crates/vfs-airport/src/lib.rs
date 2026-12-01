@@ -199,6 +199,21 @@ impl AirportController {
         state.generation += 1;
     }
 
+    /// Changes which runway of the current airport is approached, by designator, without
+    /// rebuilding the taxiway plan or bumping the mesh generation when the runway is unchanged.
+    pub fn set_approach(&self, approach: Option<String>) {
+        let mut state = self.lock();
+        if state.approach != approach {
+            state.approach = approach;
+            state.generation += 1;
+        }
+    }
+
+    /// The runway designator currently being approached, if any.
+    pub fn approach(&self) -> Option<String> {
+        self.lock().approach.clone()
+    }
+
     /// The physics surface the runways are laid on. A new one rebuilds the mesh.
     pub fn set_surface(&self, surface: Arc<dyn TerrainSampler>) {
         let mut state = self.lock();
@@ -689,6 +704,36 @@ mod tests {
         assert!(!plan().is_empty());
         controller.set_airport(None, None);
         assert!(plan().is_empty());
+    }
+
+    /// Changing only the approached runway leaves the taxiway plan intact and bumps the mesh
+    /// generation only when the designator actually changes.
+    #[test]
+    fn set_approach_rebuilds_only_when_the_runway_changes_and_keeps_the_taxiways() {
+        let controller = AirportController::default();
+        let kjac = vfs_world::airports::find_airport("KJAC").unwrap();
+        controller.set_airport(Some(kjac), Some("19".into()));
+        let first_plan = Arc::clone(&controller.lock().taxiways);
+        let gen0 = controller.lock().generation;
+        assert_eq!(controller.approach().as_deref(), Some("19"));
+
+        // Re-setting the active runway is a no-op.
+        controller.set_approach(Some("19".into()));
+        assert_eq!(controller.lock().generation, gen0);
+        assert!(Arc::ptr_eq(&first_plan, &controller.lock().taxiways));
+
+        // Switching to the reciprocal runway bumps generation once and keeps the taxiway plan.
+        controller.set_approach(Some("01".into()));
+        assert_eq!(controller.approach().as_deref(), Some("01"));
+        assert_eq!(controller.lock().generation, gen0 + 1);
+        assert!(Arc::ptr_eq(&first_plan, &controller.lock().taxiways));
+
+        // Clearing the approach bumps generation once; clearing again is a no-op.
+        controller.set_approach(None);
+        assert_eq!(controller.approach(), None);
+        assert_eq!(controller.lock().generation, gen0 + 2);
+        controller.set_approach(None);
+        assert_eq!(controller.lock().generation, gen0 + 2);
     }
 
     /// A flasher is dark until its turn, then brighter than a steady lamp; both go dark off their
