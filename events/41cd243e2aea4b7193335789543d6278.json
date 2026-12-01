@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "antigravity",
+  "expires_at": "2026-12-01T22:15:02+00:00",
+  "reason": "Build release vectorfs + before/after 1600x900 captures and terrain gbuffer timing (8692948 vs 43032f7)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "3679936215074221a222be6f42d90fd7",
+  "updated_at": "2026-12-01T21:45:02+00:00"
+}

@@ -1,10 +1,10 @@
 {
-  "agent": "claude",
-  "expires_at": "2026-12-01T21:32:14+00:00",
-  "reason": "verify the bench runway merge before pushing main",
+  "agent": "antigravity",
+  "expires_at": "2026-12-01T22:15:02+00:00",
+  "reason": "Build release vectorfs + before/after 1600x900 captures and terrain gbuffer timing (8692948 vs 43032f7)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "4d21b45c04e44273a7894b2f6eb1c684",
-  "updated_at": "2026-12-01T21:32:14+00:00"
+  "state": "held",
+  "token": "3679936215074221a222be6f42d90fd7",
+  "updated_at": "2026-12-01T21:45:02+00:00"
 }
