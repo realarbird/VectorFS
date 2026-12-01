@@ -300,7 +300,8 @@ fn eval_sliding_drops(
             let offset = vec2f(f32(ox), f32(oy));
             let id = base_cell + offset;
             let h = rain_hash3(id, seed);
-            if (h.z > spawn_prob) {
+            let drop_fade = smoothstep(0.0, 0.12, spawn_prob - h.z);
+            if (drop_fade <= 1e-4) {
                 continue;
             }
             // Organic center jitter plus gentle cross-flow meander as drops slide.
@@ -310,7 +311,7 @@ fn eval_sliding_drops(
             let d_along = dot(d, flow_dir);
             let d_perp = dot(d, flow_perp);
 
-            let r_cell = mix(0.058, 0.116, h.x) * mix(0.85, 1.15, rain_amount);
+            let r_cell = mix(0.058, 0.116, h.x) * mix(0.85, 1.15, rain_amount) * mix(0.35, 1.0, drop_fade);
             // Volume-conserving aerodynamic flattening/stretching with airspeed.
             let rx = r_cell / sqrt(stretch);
             let ry_front = r_cell * (1.0 + 0.35 * (stretch - 1.0));
@@ -325,7 +326,7 @@ fn eval_sliding_drops(
             let ny = d_along / max(ry_eff, 1e-4);
             let dist = sqrt(nx * nx + ny * ny);
             let aa = clamp(aa_base / max(rx, 1e-4), 0.04, 0.38);
-            let cov = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, dist);
+            let cov = (1.0 - smoothstep(1.0 - aa, 1.0 + aa, dist)) * drop_fade;
 
             if (cov > best_cov) {
                 // Contact-angle ~72 deg hemisphere slope (sin 72 deg ≈ 0.95).
@@ -342,7 +343,7 @@ fn eval_sliding_drops(
                 let trail_half_w = rx * mix(0.48, 0.18, t);
                 let tw = abs(d_perp) / max(trail_half_w, 1e-4);
                 let trail_aa = clamp(aa_base / max(trail_half_w, 1e-4), 0.08, 0.5);
-                let trail_profile = (1.0 - smoothstep(1.0 - trail_aa, 1.0 + trail_aa, tw)) * (1.0 - t) * (1.0 - t);
+                let trail_profile = (1.0 - smoothstep(1.0 - trail_aa, 1.0 + trail_aa, tw)) * (1.0 - t) * (1.0 - t) * drop_fade;
                 if (trail_profile > best_trail) {
                     best_trail = trail_profile;
                     if (best_cov < 0.15) {
@@ -372,7 +373,8 @@ fn eval_micro_drops(
     let local = fract(grid);
     let h = rain_hash3(id, seed);
     let spawn_prob = mix(0.14, 0.45, rain_amount) * speed_clear;
-    if (h.z > spawn_prob) {
+    let drop_fade = smoothstep(0.0, 0.10, spawn_prob - h.z);
+    if (drop_fade <= 1e-4) {
         return vec3f(0.0);
     }
     // Smooth droplet splash-and-evaporate lifecycle (exact integer cycles per 600 s).
@@ -380,13 +382,13 @@ fn eval_micro_drops(
     let pulse = pow(sin(life * 3.14159265), 0.45);
     let center = vec2f(0.5) + (h.xy - 0.5) * 0.52;
     let d = local - center;
-    let r = mix(0.05, 0.11, h.x) * pulse * mix(0.8, 1.05, rain_amount);
+    let r = mix(0.05, 0.11, h.x) * pulse * mix(0.8, 1.05, rain_amount) * mix(0.35, 1.0, drop_fade);
     if (r < 0.015) {
         return vec3f(0.0);
     }
     let aa = clamp((m_per_px * cells_per_m * 1.5) / max(r, 1e-4), 0.06, 0.42);
     let dist = length(d) / r;
-    let cov = (1.0 - smoothstep(1.0 - aa, 1.0 + aa, dist)) * pulse * 0.75;
+    let cov = (1.0 - smoothstep(1.0 - aa, 1.0 + aa, dist)) * pulse * 0.75 * drop_fade;
     let dome = (d / r) * 0.65;
     return vec3f(dome, cov);
 }
@@ -522,7 +524,7 @@ fn fs_glass(in: Varyings, @builtin(front_facing) front_facing: bool) -> @locatio
         bead_cov = l3.z;
     }
     let trail_cov = max(l1.w, l2.w * 0.85);
-    let rain_alpha_scale = dist_fade * smoothstep(0.0, 0.06, rain);
+    let rain_alpha_scale = dist_fade * smoothstep(0.0, 0.14, rain);
     let drop_cov = clamp(bead_cov + trail_cov * 0.38, 0.0, 1.0) * rain_alpha_scale;
 
     if (drop_cov <= 1e-4) {

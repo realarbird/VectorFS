@@ -186,6 +186,65 @@ impl WindshieldRain {
     }
 }
 
+/// Smooth wetness state (`0.0` dry to `1.0` soaked) for exterior windshield rain beads.
+///
+/// Wets up rapidly when entering rain (~1.5 s) and dries smoothly once falling rain eases or stops
+/// instead of vanishing on a single frame. Airflow (`airspeed_mps + slipstream_mps`) accelerates
+/// blow-off and evaporation: ~5 s to dry completely in cruise (~55 m/s) versus ~16 s parked in
+/// calm air, reaching exact `0.0` in finite time so dry frames do zero lit-frame copy and discard
+/// cleanly.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct WindshieldWetness {
+    level: f32,
+}
+
+impl WindshieldWetness {
+    /// Current surface rain intensity, `0.0` (dry) to `1.0` (soaked).
+    pub fn level(&self) -> f32 {
+        self.level
+    }
+
+    /// Sets the surface wetness directly (clamped to `0.0..=1.0`, NaN-safe), e.g. when starting a
+    /// session already in rain.
+    pub fn set_level(&mut self, level: f32) {
+        self.level = if level.is_finite() { level.clamp(0.0, 1.0) } else { 0.0 };
+    }
+
+    /// Advances surface wetness over `dt` seconds toward `falling_rain` (`0.0..=1.0`) under
+    /// `airspeed_mps` and `slipstream_mps`, returning the updated intensity.
+    pub fn step(&mut self, falling_rain: f32, airspeed_mps: f32, slipstream_mps: f32, dt: f32) -> f32 {
+        let target = if falling_rain.is_finite() { falling_rain.clamp(0.0, 1.0) } else { 0.0 };
+        let dt = if dt.is_finite() { dt.clamp(0.0, 0.25) } else { 0.0 };
+        if dt <= 0.0 {
+            return self.level;
+        }
+        if target > self.level {
+            const TAU_WET_S: f32 = 1.2;
+            const MIN_WET_RATE: f32 = 0.15;
+            let alpha = 1.0 - (-dt / TAU_WET_S).exp();
+            let exp_step = (target - self.level) * alpha;
+            let step = exp_step.max(MIN_WET_RATE * dt);
+            self.level = (self.level + step).min(target);
+        } else if target < self.level {
+            let clean = |v: f32| if v.is_finite() { v.max(0.0) } else { 0.0 };
+            let airflow = clean(airspeed_mps) + clean(slipstream_mps);
+            let speed_factor = (airflow / 55.0).clamp(0.0, 1.5);
+            // 14 s time constant parked -> 3.5 s in ~55 m/s cruise airflow; linear evaporation floor
+            // ensures exact convergence to `target` in finite time (~5 s cruise, ~16 s parked).
+            let tau_dry_s = 14.0 / (1.0 + 3.0 * speed_factor);
+            let min_dry_rate = 0.035 * (1.0 + 2.5 * speed_factor);
+            let alpha = 1.0 - (-dt / tau_dry_s).exp();
+            let exp_step = (self.level - target) * alpha;
+            let step = exp_step.max(min_dry_rate * dt);
+            self.level = (self.level - step).max(target);
+            if (self.level - target) <= 1e-4 {
+                self.level = target;
+            }
+        }
+        self.level
+    }
+}
+
 #[derive(Debug, Default)]
 struct ModelState {
     pose: BodyTransform,
@@ -2321,5 +2380,55 @@ mod emission_tests {
             Emission::default().of("yoke", "yoke_mesh", "mat_yoke")[0],
             AUTHORED_LAMP_NITS / NITS_PER_UNIT
         );
+    }
+
+    /// Entering rain wets the windshield smoothly; once rain stops it stays visibly wet at first,
+    /// dries markedly faster in cruise airflow than parked, reaches exact zero in finite time, and
+    /// stays finite under non-finite inputs.
+    #[test]
+    fn windshield_wetness_wets_up_dries_faster_in_cruise_and_reaches_exact_zero() {
+        let mut dry = WindshieldWetness::default();
+        assert_eq!(dry.level(), 0.0);
+        for _ in 0..60 {
+            assert_eq!(dry.step(0.0, 45.0, 12.0, 1.0 / 60.0), 0.0);
+        }
+
+        // Entering 0.85 rain ramps smoothly up to soaked within 3 s.
+        let mut wet = WindshieldWetness::default();
+        let after_half_s = (0..30).map(|_| wet.step(0.85, 45.0, 12.0, 1.0 / 60.0)).last().unwrap();
+        assert!(after_half_s > 0.2 && after_half_s < 0.75, "smooth wet-up at 0.5 s: {after_half_s}");
+        for _ in 0..180 {
+            wet.step(0.85, 45.0, 12.0, 1.0 / 60.0);
+        }
+        assert!((wet.level() - 0.85).abs() < 1e-4, "soaked at 3.5 s: {}", wet.level());
+
+        // Rain stops: compare parked (0 airflow) vs cruise (45 + 12 m/s airflow).
+        let (mut parked, mut cruise) = (wet, wet);
+        let parked_1s = (0..60).map(|_| parked.step(0.0, 0.0, 0.0, 1.0 / 60.0)).last().unwrap();
+        let cruise_1s = (0..60).map(|_| cruise.step(0.0, 45.0, 12.0, 1.0 / 60.0)).last().unwrap();
+        assert!(parked_1s > 0.7, "parked beads don't vanish at 1 s: {parked_1s}");
+        assert!(
+            cruise_1s > 0.5 && cruise_1s < parked_1s - 0.08,
+            "cruise dries faster: {cruise_1s} vs {parked_1s}"
+        );
+
+        // Cruise dries to exact 0 within 8 s; parked is still damp at 8 s and exact 0 within 22 s.
+        for _ in 0..(7 * 60) {
+            cruise.step(0.0, 45.0, 12.0, 1.0 / 60.0);
+            parked.step(0.0, 0.0, 0.0, 1.0 / 60.0);
+        }
+        assert_eq!(cruise.level(), 0.0, "cruise dried to exact zero by 8 s");
+        assert!(parked.level() > 0.25, "parked still drying at 8 s: {}", parked.level());
+        for _ in 0..(14 * 60) {
+            parked.step(0.0, 0.0, 0.0, 1.0 / 60.0);
+        }
+        assert_eq!(parked.level(), 0.0, "parked dried to exact zero by 22 s");
+
+        // NaN / negative / huge dt safety.
+        let mut wild = WindshieldWetness::default();
+        wild.set_level(f32::NAN);
+        assert_eq!(wild.level(), 0.0);
+        assert!(wild.step(f32::NAN, f32::INFINITY, -5.0, f32::NAN).is_finite());
+        assert!((0.0..=1.0).contains(&wild.step(5.0, 100.0, 20.0, 10.0)));
     }
 }

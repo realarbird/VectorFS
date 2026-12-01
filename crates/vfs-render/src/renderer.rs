@@ -151,6 +151,9 @@ pub struct Renderer {
     sharpen: bool,
     /// How wet paved surfaces are, 0 to 1, for the passes that show it.
     wetness: f32,
+    /// Optional rain intensity on transparent surfaces (windshield glass), 0 to 1; when `None`,
+    /// follows `precipitation.rain()` directly.
+    surface_rain: Option<f32>,
     /// How much snow lies on the ground, 0 to 1, for the passes that show it.
     snow_cover: f32,
     /// The surface wind, ECEF axes, m/s, towards where it blows.
@@ -416,6 +419,7 @@ impl Renderer {
             upscaled_view: None,
             sharpen: true,
             wetness: 0.0,
+            surface_rain: None,
             snow_cover: 0.0,
             surface_wind: Vec3::ZERO,
             clock: 0.0,
@@ -633,6 +637,19 @@ impl Renderer {
         self.precipitation.rain()
     }
 
+    /// Overrides how much rain lies on transparent surfaces (`view.detail.z`, windshield glass)
+    /// independently of falling precipitation, so beads can dry smoothly after rain stops while
+    /// keeping `forward_lit` fresh each frame. Passing `None` (the default) follows [`Self::rain`].
+    pub fn set_surface_rain(&mut self, intensity: Option<f32>) {
+        self.surface_rain = intensity.map(|r| if r.is_finite() { r.clamp(0.0, 1.0) } else { 0.0 });
+    }
+
+    /// Effective rain on transparent surfaces (`view.detail.z`): the [`Self::set_surface_rain`]
+    /// override when set, otherwise [`Self::rain`].
+    pub fn surface_rain(&self) -> f32 {
+        self.surface_rain.unwrap_or_else(|| self.precipitation.rain())
+    }
+
     /// How hard it snows from the next frame on, 0 (none, the default) to 1 (heavy): flakes
     /// drifting down around the eye on the surface wind. Only the look changes.
     pub fn set_snow(&mut self, intensity: f32) {
@@ -805,7 +822,7 @@ impl Renderer {
                 f32::from(u8::from(fitted.is_some())),
             ],
             cascade_texels: fitted.map_or([0.0; 4], |c| [c[0].1, c[1].1, c[2].1, 0.0]),
-            detail: [self.mip_bias(), self.wetness, self.precipitation.rain(), self.snow_cover],
+            detail: [self.mip_bias(), self.wetness, self.surface_rain(), self.snow_cover],
             environment: self.surface_wind.extend(self.clock).to_array(),
             moon: self.moon.map_or([0.0; 4], |centre| {
                 let towards = centre - inputs.eye_ecef;
@@ -1070,9 +1087,10 @@ impl Renderer {
             &self.lighting_targets,
             timer,
         );
-        // Copy the post-reflection lit frame only while it is raining, so windshield raindrops
-        // can refract what lies behind the glass with zero copy cost when dry.
-        if self.precipitation.rain() > 0.0 {
+        // Copy the post-reflection lit frame only while rain is present on surfaces (falling or
+        // still drying), so windshield raindrops always refract the current frame with zero copy
+        // cost when dry.
+        if self.surface_rain.unwrap_or_else(|| self.precipitation.rain()) > 0.0 {
             encoder.copy_texture_to_texture(
                 self.targets.hdr_texture.as_image_copy(),
                 self.targets.lit_texture.as_image_copy(),
@@ -1590,5 +1608,27 @@ mod tests {
             assert!(p >= last && p / last < 1.07, "{p} after {last} at -{} degrees", 0.1 * tenth as f32);
             last = p;
         }
+    }
+
+    #[test]
+    fn surface_rain_follows_precipitation_until_overridden() {
+        let Some(mut capture) = crate::Capture::for_test(32, 32) else { return };
+        let r = capture.renderer_mut();
+        assert_eq!(r.surface_rain(), 0.0);
+        r.set_rain(0.75);
+        assert_eq!(r.surface_rain(), 0.75);
+        r.set_rain(0.0);
+        assert_eq!(r.surface_rain(), 0.0);
+        // Drying override keeps surface_rain active even after falling rain hits 0.
+        r.set_surface_rain(Some(0.4));
+        assert_eq!(r.rain(), 0.0);
+        assert_eq!(r.surface_rain(), 0.4);
+        r.set_surface_rain(Some(f32::NAN));
+        assert_eq!(r.surface_rain(), 0.0);
+        r.set_surface_rain(Some(2.0));
+        assert_eq!(r.surface_rain(), 1.0);
+        r.set_rain(0.6);
+        r.set_surface_rain(None);
+        assert_eq!(r.surface_rain(), 0.6);
     }
 }
