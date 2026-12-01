@@ -88,9 +88,14 @@ impl HeadMotion {
     /// [`Self::step`] under `load_factor` (g along the aircraft's up) and `slip` (the side force's
     /// angle from the aircraft's up, radians, positive pushing the airframe to the right, as right
     /// rudder does). The head lags against it, as the slip ball does: to the left.
+    ///
+    /// The sensors give slip as `atan2(F_y, max(1 N, -F_z))`, so its tangent times the load factor
+    /// is the side force in g while the load factor is positive. Pushed past zero g the divisor is
+    /// held at a newton and that product means nothing (its sign turns over with the load factor),
+    /// so the head then takes no sway from it.
     fn step_with(&mut self, load_factor: f64, slip: f64, dt: f64) -> DVec3 {
         let g = if load_factor.is_finite() { load_factor } else { 1.0 };
-        let side = if slip.is_finite() { slip.tan() * g } else { 0.0 };
+        let side = if slip.is_finite() { slip.tan() * g.max(0.0) } else { 0.0 };
         // Model axes are forward, up and right.
         let held = (DVec3::new(0.0, -(g - 1.0), -side) * HEAD_PER_G).clamp_length_max(HEAD_TRAVEL_M);
         let omega = std::f64::consts::TAU * HEAD_HZ;
@@ -961,8 +966,9 @@ mod head_tests {
     use super::*;
 
     /// Level flight leaves the head at the design eye; a 2 g pull sinks it 2.5 cm within about a
-    /// second, without overshooting far; a push to the right leaves it to the left; and nothing it
-    /// reads moves it past 5 cm.
+    /// second, without overshooting far; a push to the right leaves it to the left, and under
+    /// negative g, where slip no longer measures the side force, not at all; and nothing it reads
+    /// moves it past 5 cm.
     #[test]
     fn the_head_sinks_under_g_sways_from_side_forces_and_settles() {
         let mut head = HeadMotion::default();
@@ -983,6 +989,9 @@ mod head_tests {
         let mut side = HeadMotion::default();
         let at = (0..120).map(|_| side.step_with(1.0, 0.2, 1.0 / 60.0)).last().unwrap();
         assert!(at.z < -0.004 && at.y.abs() < 1e-9, "pushed right, it stays left: {at}");
+        let mut over = HeadMotion::default();
+        let at = (0..120).map(|_| over.step_with(-1.0, 0.2, 1.0 / 60.0)).last().unwrap();
+        assert!(at.z == 0.0 && at.y > 0.04, "at -1 g it rises, with no sway from the slip: {at}");
         let mut wild = HeadMotion::default();
         for _ in 0..600 {
             let at = wild.step_with(9.0, 1.4, 0.25);
