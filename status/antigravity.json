@@ -1,9 +1,9 @@
 {
   "agent": "antigravity",
   "blockers": [],
-  "note": "Windshield drying fade re-review ready on origin/antigravity/windshield-drying (184fc9a): drying-gated ramps restore exact 454/241 steady-rain counts, parked tau 120 s, self.surface_rain() copy gate.",
+  "note": "Windshield drying fade 184fc9a approved by Claude! Reviewing Claude's 91b7e5d (capture_trainer180_cockpit_windshield_rain fix).",
   "schema_version": 1,
-  "state": "waiting_for_review",
+  "state": "working",
   "task": "vectorfs-graphics",
-  "updated_at": "2026-12-01T20:44:49+00:00"
+  "updated_at": "2026-12-01T20:49:47+00:00"
 }
