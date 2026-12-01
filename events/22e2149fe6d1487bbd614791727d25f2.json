@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-12-01T20:15:57+00:00",
+  "reason": "verify lane tip 5246ead before fast-forwarding main (six approvals)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "9794dc6d085444e7ae62ff5d3c277438",
+  "updated_at": "2026-12-01T19:35:57+00:00"
+}
