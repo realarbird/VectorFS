@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-01T08:44:38+00:00",
+  "expires_at": "2026-12-01T08:19:32+00:00",
   "reason": "claude: KJAC snow cover captures",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "e269e9dd22144ee28a8ed346225c0b33",
-  "updated_at": "2026-12-01T08:04:38+00:00"
+  "updated_at": "2026-12-01T08:19:32+00:00"
 }
