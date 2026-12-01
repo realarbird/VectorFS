@@ -14,9 +14,9 @@
 //! its horizon), and `--night` to fly it after dark with the lights on. `--bench-suite <dir>` takes
 //! the plan's twelve fixed shots and times each (see `bench.rs`); `--frames 60` times that many
 //! frames a shot rather than 240.
-//! `--wet 0.8` shows paved surfaces that wet (0 to 1; a METAR with rain sets it too), and
-//! `--rain 0.7` and `--snow 0.7` show rain or snow falling that hard around the eye (likewise), and
-//! `--snow-cover 1` snow lying on the ground (0 to 1; a METAR with snow sets it too).
+//! `--wet 0.8` shows pavement, ground and roofs that wet (0 to 1; a METAR with rain sets it too),
+//! and `--rain 0.7` and `--snow 0.7` show rain or snow falling that hard around the eye (likewise),
+//! and `--snow-cover 1` snow lying on the ground (0 to 1; a METAR with snow sets it too).
 //! `--metar "KJAC 101853Z 19012KT 3SM RA BR OVC008 04/03 A2992"` shows a capture flight in that
 //! report's cloud, visibility, wind, rain, snow and wet pavement, read as the window reads a
 //! fetched one; the flags above override it. `--wind 15`
@@ -251,7 +251,7 @@ fn main() -> Result<()> {
             .map(|(i, _)| View::parse(args.get(i + 1).map_or("", |v| v)))
             .collect::<Result<Vec<_>>>()?;
         let reflections = !args.iter().any(|arg| arg == "--no-reflections");
-        return capture_airport(std::path::Path::new(dir), airport, views, reflections, snow_cover);
+        return capture_airport(std::path::Path::new(dir), airport, views, reflections, snow_cover, wet);
     }
     if let Some(dir) = args.iter().position(|arg| arg == "--bench-suite").and_then(|i| args.get(i + 1)) {
         let frames = number(&args, "--frames", "a number of frames")?.map_or(Ok(bench::FRAMES), |n| {
@@ -936,13 +936,15 @@ fn kjac_apron(airport: &vfs_world::airports::Airport) -> Result<([f64; 2], f64)>
 /// Saves views of `icao` by day and night once the ground and scenery under each have settled:
 /// `views`, or KJAC's own without them. KJAC's building kit stands at KJAC alone. Without
 /// `reflections` (`--no-reflections`), mirrors show only the sky and ground the resolve gives them,
-/// for comparison. `snow_cover` (`--snow-cover`) lays that much snow on the ground.
+/// for comparison. `snow_cover` (`--snow-cover`) lays that much snow on the ground, and `wet`
+/// (`--wet`) wets the pavement, ground and roofs that much, under the views' clear sky.
 fn capture_airport(
     dir: &std::path::Path,
     icao: &str,
     views: Vec<View>,
     reflections: bool,
     snow_cover: Option<f32>,
+    wet: Option<f32>,
 ) -> Result<()> {
     // A view waits up to as long as `--capture-flight` waits for its buildings: on Antigravity's
     // two-thread llvmpipe host KJAC's threshold view ran out its 90 s with 113 tile builds done and
@@ -963,6 +965,7 @@ fn capture_airport(
     capture.renderer_mut().set_occlusion(true);
     capture.renderer_mut().set_reflections(reflections);
     capture.renderer_mut().set_snow_cover(snow_cover.unwrap_or(0.0));
+    capture.renderer_mut().set_wetness(wet.unwrap_or(0.0));
     let link = world.link.clone();
     capture.add_pass_with(|gpu, layout| Box::new(Terrain::new(gpu, layout, link)));
     let mut runways = None;
@@ -1584,7 +1587,7 @@ struct Shell {
     render_scale: Option<f32>,
     render_height: Option<f32>,
     stand_in: Option<f32>,
-    /// `--wet`: how wet paved surfaces look until a METAR or the overlay says otherwise.
+    /// `--wet`: how wet surfaces look until a METAR or the overlay says otherwise.
     wet: Option<f32>,
     /// `--rain`: how hard rain falls until a METAR or the overlay says otherwise.
     rain: Option<f32>,
