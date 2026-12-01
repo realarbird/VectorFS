@@ -186,6 +186,78 @@ impl WindshieldRain {
     }
 }
 
+/// Surface wetness state (`0.0` dry to `1.0` soaked) for exterior windshield rain beads.
+///
+/// Wetting is instant when falling rain is at or above the current wetness so frames starting in
+/// rain match falling rain immediately. Once falling rain eases or stops, beads shed and evaporate
+/// smoothly with `dt` (clamped to 0.25 s, matching `HeadMotion`, for deterministic replay): airflow
+/// (`airspeed_mps + slipstream_mps`) drives shedding in a few seconds at approach/cruise speed
+/// (`tau` ~1–2.3 s), while parked in still air beads linger for minutes (`tau` = 120 s). Below
+/// `1e-3` from target the value snaps cleanly to `target` (exact `0.0` when dry) so dry frames do
+/// zero lit-frame copy and discard cleanly.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct WindshieldWetness {
+    level: f32,
+}
+
+impl WindshieldWetness {
+    const DRY_SNAP: f32 = 1e-3;
+    const TAU_REST_S: f32 = 120.0;
+    const TAU_MIN_S: f32 = 1.0;
+    const REF_AIRFLOW_MPS: f32 = 5.5;
+
+    /// Current surface wetness, `0.0` (dry) to `1.0` (soaked).
+    pub fn level(&self) -> f32 {
+        self.level
+    }
+
+    /// Sets the surface wetness directly (clamped to `0.0..=1.0`, NaN-safe).
+    pub fn set_level(&mut self, level: f32) {
+        self.level = if level.is_finite() { level.clamp(0.0, 1.0) } else { 0.0 };
+    }
+
+    /// Drying time constant in seconds for the given airflow (`airspeed_mps + slipstream_mps`):
+    /// 120 s at rest (minutes to evaporate), ~20 s under full static prop wash, ~2.3 s on approach
+    /// (~39 m/s), and ~1.0–1.1 s in cruise (~55–65 m/s).
+    pub fn tau_seconds(airspeed_mps: f32, slipstream_mps: f32) -> f32 {
+        let clean = |v: f32| if v.is_finite() { v.max(0.0) } else { 0.0 };
+        let airflow = clean(airspeed_mps) + clean(slipstream_mps);
+        let q = airflow / Self::REF_AIRFLOW_MPS;
+        (Self::TAU_REST_S / (1.0 + q * q)).max(Self::TAU_MIN_S)
+    }
+
+    /// Advances surface wetness over `dt` seconds toward `falling_rain` (`0.0..=1.0`) under
+    /// `airspeed_mps` and `slipstream_mps`, returning the updated intensity.
+    pub fn step(&mut self, falling_rain: f32, airspeed_mps: f32, slipstream_mps: f32, dt: f32) -> f32 {
+        let target = if falling_rain.is_finite() { falling_rain.clamp(0.0, 1.0) } else { 0.0 };
+        // Wetting is instant: whenever rain meets or exceeds current glass wetness, take it
+        // directly so a frame with rain set and no prior history renders identically to rain().
+        if target >= self.level {
+            self.level = target;
+            return self.level;
+        }
+        let dt = if dt.is_finite() { dt.clamp(0.0, 0.25) } else { 0.0 };
+        if dt <= 0.0 {
+            return self.level;
+        }
+        let tau = Self::tau_seconds(airspeed_mps, slipstream_mps);
+        let next = target + (self.level - target) * (-dt / tau).exp();
+        self.level = if next - target < Self::DRY_SNAP { target } else { next };
+        self.level
+    }
+
+    /// Fraction (`0.0..=1.0`) by which glass wetness currently exceeds falling rain, used to gate
+    /// smooth per-drop evaporation ramps so steady rain remains bit-for-bit unchanged.
+    pub fn drying(&self, falling_rain: f32) -> f32 {
+        let falling = if falling_rain.is_finite() { falling_rain.clamp(0.0, 1.0) } else { 0.0 };
+        if self.level <= falling || self.level <= 1e-4 {
+            0.0
+        } else {
+            ((self.level - falling) / self.level).clamp(0.0, 1.0)
+        }
+    }
+}
+
 #[derive(Debug, Default)]
 struct ModelState {
     pose: BodyTransform,
@@ -202,6 +274,7 @@ struct ModelState {
     emission_generation: u64,
     propeller_blur: f32,
     windshield_rain: WindshieldRain,
+    windshield_drying: f32,
     visibility: Visibility,
     visibility_generation: u64,
     /// The asset the pass draws now, once one has been uploaded.
@@ -348,6 +421,17 @@ impl ModelController {
 
     pub fn windshield_rain(&self) -> WindshieldRain {
         lock_state(&self.inner.0).windshield_rain
+    }
+
+    /// Sets the drying fraction (`0.0..=1.0`, default `0.0`) for windshield rain evaporation ramps
+    /// so steady rain stays unchanged to the bit and beads shrink smoothly only while drying.
+    pub fn set_windshield_drying(&self, drying: f32) {
+        lock_state(&self.inner.0).windshield_drying =
+            if drying.is_finite() { drying.clamp(0.0, 1.0) } else { 0.0 };
+    }
+
+    pub fn windshield_drying(&self) -> f32 {
+        lock_state(&self.inner.0).windshield_drying
     }
 
     fn emission_snapshot(&self) -> (u64, Emission) {
@@ -554,8 +638,9 @@ struct DrawUniform {
     rain_state: [f32; 4],
     /// Curved-pane arc-length unwrap derived from the pane's own vertex bounds (0 radius = flat):
     /// x: mean wrap radius (m), y: min vertex projection onto pane normal (m), z: centre projection
-    /// onto `e2` (m). w: 1 where the model stands out in the weather
-    /// ([`AircraftModelPass::set_outdoors`]), on its opaque draws.
+    /// onto `e2` (m). w: on opaque draws, 1 where the model stands out in the weather
+    /// ([`AircraftModelPass::set_outdoors`]); on glass draws, drying fraction 0..1 (0 in steady
+    /// rain, >0 while drying).
     rain_wrap: [f32; 4],
 }
 
@@ -1902,6 +1987,7 @@ impl GeometryPass for AircraftModelPass {
         let prev_model_to_cam = prev_pose.model_to_camera_ecef(view.eye_ecef);
 
         let rain = self.controller.windshield_rain();
+        let rain_drying = self.controller.windshield_drying();
         let dt = if view.dt.is_finite() { view.dt.clamp(0.0, 0.25) } else { 0.0 };
         if rain.enabled {
             self.rain_clock = (self.rain_clock + dt).rem_euclid(600.0);
@@ -1953,7 +2039,7 @@ impl GeometryPass for AircraftModelPass {
                             self.rain_clock,
                             ((idx * 13 + pane_idx * 7) % 97) as f32 * 0.0103,
                         ],
-                        rain_wrap: pane.wrap,
+                        rain_wrap: [pane.wrap[0], pane.wrap[1], pane.wrap[2], rain_drying],
                     };
                     let byte_offset = (pane.uniform_slot as usize) * stride;
                     if let Some(slot) = self.upload_scratch.get_mut(byte_offset..byte_offset + elem_len) {
@@ -2321,5 +2407,87 @@ mod emission_tests {
             Emission::default().of("yoke", "yoke_mesh", "mat_yoke")[0],
             AUTHORED_LAMP_NITS / NITS_PER_UNIT
         );
+    }
+
+    /// Wetting is instant; once rain stops wetness falls monotonically, sheds in seconds at
+    /// approach/cruise speed while lingering for minutes parked, responds to prop slipstream,
+    /// reaches exact zero in finite time, and stays finite under non-finite inputs.
+    #[test]
+    fn windshield_wetness_wets_instantly_dries_faster_in_flight_and_reaches_exact_zero() {
+        let mut dry = WindshieldWetness::default();
+        assert_eq!(dry.level(), 0.0);
+        for _ in 0..60 {
+            assert_eq!(dry.step(0.0, 45.0, 12.0, 1.0 / 60.0), 0.0);
+        }
+
+        // Instant wetting even on a zero-dt first frame (no history).
+        let mut wet = WindshieldWetness::default();
+        assert_eq!(wet.step(0.85, 0.0, 0.0, 0.0), 0.85);
+        assert_eq!(wet.level(), 0.85);
+        assert_eq!(wet.drying(0.85), 0.0, "steady rain must report drying == 0");
+        assert_eq!(wet.drying(1.0), 0.0, "heavier rain must report drying == 0");
+        assert_eq!(wet.drying(0.0), 1.0, "stopped rain reports drying == 1");
+        let partial = wet.drying(0.425);
+        assert!((partial - 0.5).abs() < 1e-5, "half easing reports drying ~0.5: {partial}");
+
+        // Time constants: minutes parked, intermediate under prop wash, seconds in flight.
+        let tau_parked = WindshieldWetness::tau_seconds(0.0, 0.0);
+        let tau_prop = WindshieldWetness::tau_seconds(0.0, 12.0);
+        let tau_approach = WindshieldWetness::tau_seconds(33.4, 6.0);
+        let tau_cruise = WindshieldWetness::tau_seconds(50.0, 12.0);
+        assert!(tau_parked >= 120.0, "parked tau should be minutes: {tau_parked}");
+        assert!(tau_prop > 10.0 && tau_prop < tau_parked * 0.5, "prop wash tau: {tau_prop}");
+        assert!(tau_approach > 1.0 && tau_approach < 4.0, "approach tau: {tau_approach}");
+        assert!(tau_cruise <= tau_approach && tau_cruise >= 1.0, "cruise tau: {tau_cruise}");
+
+        // Rain stops (0.85 -> 0.0): strictly monotonic decay across parked, prop-wash, approach, cruise.
+        let (mut parked, mut prop, mut approach, mut cruise) = (wet, wet, wet, wet);
+        let mut prev_cruise = cruise.level();
+        for _ in 0..(12 * 60) {
+            let next_cruise = cruise.step(0.0, 50.0, 12.0, 1.0 / 60.0);
+            assert!(next_cruise <= prev_cruise, "cruise wetness must fall monotonically");
+            if prev_cruise > 0.0 {
+                assert!(next_cruise < prev_cruise, "cruise wetness must keep decreasing while > 0");
+            }
+            prev_cruise = next_cruise;
+            approach.step(0.0, 33.4, 6.0, 1.0 / 60.0);
+            prop.step(0.0, 0.0, 12.0, 1.0 / 60.0);
+            parked.step(0.0, 0.0, 0.0, 1.0 / 60.0);
+        }
+        // By 12 s: cruise is exact 0; approach is nearly clear; prop wash is still wet; parked is barely changed.
+        assert_eq!(cruise.level(), 0.0, "cruise dried to exact zero by 12 s");
+        assert_eq!(cruise.drying(0.0), 0.0, "fully dry glass reports drying == 0");
+        assert!(approach.level() < 0.02, "approach nearly clear by 12 s: {}", approach.level());
+        assert!(
+            prop.level() > 0.3 && prop.level() < parked.level() - 0.15,
+            "prop wash dries faster than parked: prop={} parked={}",
+            prop.level(),
+            parked.level()
+        );
+        assert!(parked.level() > 0.7, "parked stays wet at 12 s: {}", parked.level());
+
+        // Approach reaches exact 0 within 20 s.
+        for _ in 0..(8 * 60) {
+            approach.step(0.0, 33.4, 6.0, 1.0 / 60.0);
+        }
+        assert_eq!(approach.level(), 0.0, "approach dried to exact zero by 20 s");
+
+        // Parked stays visibly wet past 2 minutes, and reaches exact 0 in finite time.
+        for _ in 0..(108 * 4) {
+            parked.step(0.0, 0.0, 0.0, 0.25);
+        }
+        assert!(parked.level() > 0.25, "parked still visibly wet at 2 min: {}", parked.level());
+        for _ in 0..(900 * 4) {
+            parked.step(0.0, 0.0, 0.0, 0.25);
+        }
+        assert_eq!(parked.level(), 0.0, "parked dried to exact zero in finite time");
+
+        // NaN / negative / huge dt safety.
+        let mut wild = WindshieldWetness::default();
+        wild.set_level(f32::NAN);
+        assert_eq!(wild.level(), 0.0);
+        assert!(wild.step(f32::NAN, f32::INFINITY, -5.0, f32::NAN).is_finite());
+        assert!((0.0..=1.0).contains(&wild.step(5.0, 100.0, 20.0, 10.0)));
+        assert_eq!(wild.drying(f32::NAN), 1.0);
     }
 }

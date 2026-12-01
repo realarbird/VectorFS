@@ -33,7 +33,8 @@ struct View {
     // smaller than the output and is upscaled, so textures keep the output's detail; 0 otherwise.
     // y: how wet surfaces out in the rain are, 0 (dry) to 1 (soaked; standing water on pavement),
     // for passes that show it.
-    // z: how hard it rains, 0 (dry) to 1 (heavy rain), for passes that show rain on surfaces.
+    // z: how wet transparent glass is, 0 (dry) to 1 (soaked), following falling rain unless
+    // overridden by a drying fade (`Renderer::set_surface_rain`).
     // w: how much snow lies on the ground, 0 (none) to 1, for passes that hold snow.
     detail: vec4f,
     // xyz: the surface wind's velocity in ECEF axes, m/s, towards where it blows. w: the

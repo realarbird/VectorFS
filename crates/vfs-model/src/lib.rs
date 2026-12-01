@@ -15,7 +15,8 @@ pub use joints::{
     BODY_TO_MODEL_DMAT3, BodyTransform, JointKind, JointName, JointValues, MODEL_TO_BODY_DMAT3, PartPose,
 };
 pub use pass::{
-    AUTHORED_LAMP_NITS, AircraftModelPass, Emission, ModelController, ModelStatus, Visibility, WindshieldRain,
+    AUTHORED_LAMP_NITS, AircraftModelPass, Emission, ModelController, ModelStatus, Visibility,
+    WindshieldRain, WindshieldWetness,
 };
 
 #[cfg(test)]
@@ -2451,6 +2452,110 @@ mod tests {
         assert!(
             refracted >= 150,
             "expected raindrops across stripes to refract opposite colours, got {refracted}"
+        );
+    }
+
+    /// Once falling rain stops (`set_rain(0.0)`), a drying windshield (`set_surface_rain(Some(w))`)
+    /// keeps refracting a fresh lit frame while smoothly shedding beads, then returns to
+    /// byte-for-byte dry identity once `w == 0.0`.
+    #[test]
+    fn windshield_rain_fades_smoothly_while_drying_with_fresh_refraction() {
+        let (w, h) = (160, 120);
+        let Some(mut capture) = Capture::for_test(w, h) else {
+            eprintln!("Skipping windshield drying capture: no GPU adapter");
+            return;
+        };
+        capture.renderer_mut().set_temporal(false);
+        let asset = Arc::new(GlbAsset::from_slice(&windshield_rain_scene()).unwrap());
+        let view_layout = capture.renderer_mut().view_layout().clone();
+        let pass = AircraftModelPass::from_asset(capture.gpu(), &view_layout, asset);
+        let controller = pass.controller();
+        capture.renderer_mut().add_pass(Box::new(pass));
+
+        let (lat, lon) = (43.6073 * DEG, -110.7377 * DEG);
+        let pose = BodyTransform::from_geodetic(lat, lon, 300.0, 0.0, 0.0, 0.0);
+        controller.set_pose(pose);
+        let [_, _, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let up = (-down).as_vec3();
+        let forward = pose.body_to_ecef * DVec3::X;
+        let look = (-forward).as_vec3();
+        let inputs = FrameInputs {
+            eye_ecef: pose.position_ecef + forward * 1.15,
+            forward: look,
+            up,
+            fov_y: 30.0f32.to_radians(),
+            sun: (forward.as_vec3() * 0.55 + up * 0.83).normalize(),
+            exposure: Exposure::Manual(10.0),
+            dt: 1.0 / 60.0,
+        };
+        let ws =
+            crate::WindshieldRain { enabled: true, drops_only: true, airspeed_mps: 0.0, slipstream_mps: 0.0 };
+        controller.set_windshield_rain(ws);
+
+        // Baseline dry frame with glass hidden.
+        controller.set_visibility(Visibility { glass: false, ..Visibility::default() });
+        capture.renderer_mut().set_rain(0.0);
+        capture.renderer_mut().set_surface_rain(Some(0.0));
+        let dry_hidden = capture.frame(&inputs).unwrap();
+
+        // Render the drying state (`rain == 0.0`, `surface_rain == 0.30`, `drying == 1.0`) BEFORE
+        // any falling rain has ever run, proving `forward_lit` is freshly copied from
+        // `surface_rain > 0` alone and drying ramps apply while drying.
+        controller.set_visibility(Visibility::default());
+        capture.renderer_mut().set_rain(0.0);
+        capture.renderer_mut().set_surface_rain(Some(0.30));
+        controller.set_windshield_drying(1.0);
+        let drying = capture.frame(&inputs).unwrap();
+
+        // Heavy rain with no history: default surface_rain (None) and freshly stepped wetness
+        // (instant wetting, drying == 0.0) must match byte for byte.
+        let still = FrameInputs { dt: 0.0, ..inputs };
+        capture.renderer_mut().set_rain(0.85);
+        capture.renderer_mut().set_surface_rain(None);
+        controller.set_windshield_drying(0.0);
+        let heavy_default = capture.frame(&still).unwrap();
+        let mut wetness = crate::WindshieldWetness::default();
+        let instant = wetness.step(0.85, 0.0, 0.0, 0.0);
+        capture.renderer_mut().set_surface_rain(Some(instant));
+        controller.set_windshield_drying(wetness.drying(0.85));
+        let heavy = capture.frame(&still).unwrap();
+        assert_eq!(heavy, heavy_default, "instant wetting with no history must match default rain frame");
+
+        // Finished drying: exact byte-for-byte dry identity.
+        capture.renderer_mut().set_rain(0.0);
+        capture.renderer_mut().set_surface_rain(Some(0.0));
+        controller.set_windshield_drying(0.0);
+        let dried = capture.frame(&inputs).unwrap();
+        assert_eq!(dried, dry_hidden, "fully dried windshield must match hidden glass byte for byte");
+
+        let count_diff = |frame: &[u8]| -> (usize, usize) {
+            let (mut changed, mut refracted) = (0usize, 0usize);
+            for y in 16..(h as usize - 16) {
+                for x in 16..(w as usize - 16) {
+                    let i = (y * w as usize + x) * 4;
+                    let dr = frame[i].abs_diff(dry_hidden[i]) as u32;
+                    let dg = frame[i + 1].abs_diff(dry_hidden[i + 1]) as u32;
+                    let db = frame[i + 2].abs_diff(dry_hidden[i + 2]) as u32;
+                    if dr + dg + db >= 20 {
+                        changed += 1;
+                    }
+                    if dr + db >= 50 && dr.abs_diff(db) >= 15 {
+                        refracted += 1;
+                    }
+                }
+            }
+            (changed, refracted)
+        };
+        let (heavy_px, heavy_ref) = count_diff(&heavy);
+        let (drying_px, drying_ref) = count_diff(&drying);
+        eprintln!(
+            "windshield drying: heavy {heavy_px} px ({heavy_ref} refracted) -> drying {drying_px} px ({drying_ref} refracted) -> dried 0 px"
+        );
+        assert!(drying_px >= 60, "drying windshield should still show beads, got {drying_px}");
+        assert!(drying_ref >= 30, "drying beads should still refract fresh lit frame, got {drying_ref}");
+        assert!(
+            drying_px < heavy_px,
+            "drying windshield ({drying_px}) should show fewer beads than heavy rain ({heavy_px})"
         );
     }
 

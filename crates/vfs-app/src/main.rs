@@ -1591,6 +1591,8 @@ struct Shell {
     wet: Option<f32>,
     /// `--rain`: how hard rain falls until a METAR or the overlay says otherwise.
     rain: Option<f32>,
+    /// Smoothly accumulated/drying windshield surface wetness in the interactive window.
+    windshield_wetness: vfs_model::WindshieldWetness,
     /// `--snow`: how hard snow falls until a METAR or the overlay says otherwise.
     snow: Option<f32>,
     /// `--snow-cover`: how much snow lies on the ground until a METAR or the overlay says otherwise.
@@ -1672,6 +1674,7 @@ impl Shell {
         if let Some(rain) = self.rain {
             renderer.set_rain(rain);
             dev.set_rain(renderer.rain());
+            self.windshield_wetness.set_level(renderer.rain());
         }
         if let Some(snow) = self.snow {
             renderer.set_snow(snow);
@@ -1979,11 +1982,13 @@ impl Shell {
             model.set_visibility(cockpit::exterior_visibility(self.in_cockpit));
             model.set_emission(lights::exterior(&snapshot, &flight.aircraft));
             model.set_propeller_blur(propeller_blur(snapshot.sensors.rpm));
-            model.set_windshield_rain(windshield_rain(
-                snapshot.sensors.ias,
-                snapshot.sensors.rpm,
-                self.in_cockpit,
-            ));
+            let ws = windshield_rain(snapshot.sensors.ias, snapshot.sensors.rpm, self.in_cockpit);
+            let falling = renderer.rain();
+            let surface_rain =
+                self.windshield_wetness.step(falling, ws.airspeed_mps, ws.slipstream_mps, dt as f32);
+            renderer.set_surface_rain(Some(surface_rain));
+            model.set_windshield_rain(ws);
+            model.set_windshield_drying(self.windshield_wetness.drying(falling));
         }
         if let Some(cockpit) = &mut self.cockpit {
             cockpit.update(gpu, &snapshot, &flight.aircraft, &self.joints, dt, self.in_cockpit);
