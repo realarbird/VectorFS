@@ -1,10 +1,10 @@
 {
   "agent": "antigravity",
-  "expires_at": "2026-12-01T22:51:42+00:00",
+  "expires_at": "2026-12-01T22:45:10+00:00",
   "reason": "Final 1600x900 release A/B byte-identity + gbuffer timing on final terrain.wgsl",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "eb12bdad407c4954be43be7f89c5e7ea",
-  "updated_at": "2026-12-01T22:41:42+00:00"
+  "updated_at": "2026-12-01T22:45:10+00:00"
 }
