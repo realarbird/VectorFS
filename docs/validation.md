@@ -44,7 +44,7 @@ Measured 2026-11-06 on the Apple M4 (Metal), with a release build and the machin
 | Temporal anti-aliasing off | 7.41 ms | 7.40 ms | 7.81 ms | 7.96 ms |
 
 So the cloud layer costs about 1.5 ms and temporal anti-aliasing about 0.8 ms; the aircraft shadow is within the run-to-run spread.
-- This is one held view, not the plan's 12-shot bench. Overcast, a low view through the layer, and 1080p will cost more.
+- This is one held view, not the plan's 12-shot bench (now `--bench-suite`, below). Overcast, a low view through the layer, and 1080p will cost more.
 - Windows is not measured.
 
 ### GPU time per pass
@@ -76,6 +76,31 @@ The frame's wall time in the same run was 882 ms with everything on, 824 ms with
 The bench also times everything on with the scene rendered at two thirds of the size and upscaled (`two_thirds_scale`; see the temporal pass in `docs/rendering.md`). In a later lavapipe run that settled the same way, it took 769 ms a frame against 895 ms at full size, 14 % less. Little for 44 % fewer pixels, because on lavapipe the frame is dominated by terrain geometry in the G-buffer and the cascades, which upscaling does not reduce: level of detail follows the output's size. A GPU limited by pixels rather than vertices should gain more; that needs a hardware run.
 
 With `--stand-in <ms>` the bench first calibrates a stand-in load for passes not written yet (see `docs/rendering.md`). On lavapipe after the same flight, a 100 ms target measured 104 ms after 24 frames of calibration. The M2 gate run on the M4 needs the stand-in budget decided first.
+
+### The twelve-shot suite
+
+`vectorfs --bench-suite <dir>` takes the plan's twelve fixed shots (`crates/vfs-app/src/bench.rs`), saves each as a PNG and writes `suite.json`: for each shot, its time and sun, where the aircraft stood, how long the view took to settle, the frame time with everything on over 240 frames after 30 untimed (`--frames N` for N), and each pass's GPU time. `--render-scale`, `--render-height` and `--stand-in` apply to every shot. Buildings need `VFS_CACHE` and KJAC's building kit `VFS_ASSETS_OUT`, as for the captures; `suite.json` records whether each airport had them.
+
+Every shot is on 15 October 2026, the first minute after local noon that the sun comes down to the shot's elevation over the airport, so a run on any day takes the same shots. The weather is the default's few cumulus at 1 800 m unless a fixed report is shown.
+
+| Shot | Where | Sun | Weather | Camera |
+| --- | --- | ---: | --- | --- |
+| 01-kjac-final | KJAC 19, 3 nm final | 30° | Default | Chase |
+| 02-kjac-short-final | KJAC 19, half a mile out | 30° | Default | Chase |
+| 03-kjac-evening | KJAC 19, 3 nm final | 8° | Default | Chase |
+| 04-kjac-dusk | KJAC 19, 3 nm final | −4° | Default | Chase |
+| 05-kjac-night | KJAC 19, 3 nm final | −20° | Default | Chase |
+| 06-kjac-rain-final | KJAC 19, 3 nm final | 30° | `3SM RA BR OVC012` | Chase |
+| 07-kjac-rain-takeoff | KJAC 19, lined up, full power | 30° | `3SM RA BR OVC012` | Chase |
+| 08-kjac-apron | KJAC apron, 80 m from the terminal | 30° | Default | Chase |
+| 09-kjac-cockpit-day | KJAC 19, 3 nm final | 30° | Default | Left seat |
+| 10-kjac-cockpit-night | KJAC 19, 3 nm final | −20° | Default | Left seat |
+| 11-kbos-final | KBOS 04R, 3 nm final | 30° | Default | Chase |
+| 12-kbos-sunset-over-deck | Over KBOS, 400 m over the deck's top, towards the sun | 1° | `10SM OVC020` | Chase |
+
+Each shot's aircraft starts there (on the slope at 85 knots, or standing on the ground), flies one second in the default weather with its lights switched on when the sun is down, and is held; the same start over the same ground gives the same state bit for bit (a test flies one twice). The view is then rendered with the world streaming until nothing is pending for three frames and 0.8 s (at most 180 s), so the timed frames neither build ground nor upload imagery, and neither the network nor the disk is in the times. For the same ground from run to run, keep the caches.
+
+The first run, on lavapipe in this cloud container on 1 December (release build, 3 timed frames a shot, so its times are a check that it runs, not a measurement), took 21 minutes with every shot settled (in 3 to 55 s) and every shot's passes timed: 0.85 to 1.64 s a frame, KBOS's city the slowest, the dusk and night shots the quickest. At night the frames are black but for the lights, held at the −13 EV tone floor (the open night-tone decision). The M4 run, at 240 frames a shot, is the user's.
 
 ## Standard-condition flight report
 
