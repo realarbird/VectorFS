@@ -251,7 +251,7 @@ fn main() -> Result<()> {
             .map(|(i, _)| View::parse(args.get(i + 1).map_or("", |v| v)))
             .collect::<Result<Vec<_>>>()?;
         let reflections = !args.iter().any(|arg| arg == "--no-reflections");
-        return capture_airport(std::path::Path::new(dir), airport, views, reflections);
+        return capture_airport(std::path::Path::new(dir), airport, views, reflections, snow_cover);
     }
     if let Some(dir) = args.iter().position(|arg| arg == "--bench-suite").and_then(|i| args.get(i + 1)) {
         let frames = number(&args, "--frames", "a number of frames")?.map_or(Ok(bench::FRAMES), |n| {
@@ -936,8 +936,14 @@ fn kjac_apron(airport: &vfs_world::airports::Airport) -> Result<([f64; 2], f64)>
 /// Saves views of `icao` by day and night once the ground and scenery under each have settled:
 /// `views`, or KJAC's own without them. KJAC's building kit stands at KJAC alone. Without
 /// `reflections` (`--no-reflections`), mirrors show only the sky and ground the resolve gives them,
-/// for comparison.
-fn capture_airport(dir: &std::path::Path, icao: &str, views: Vec<View>, reflections: bool) -> Result<()> {
+/// for comparison. `snow_cover` (`--snow-cover`) lays that much snow on the ground.
+fn capture_airport(
+    dir: &std::path::Path,
+    icao: &str,
+    views: Vec<View>,
+    reflections: bool,
+    snow_cover: Option<f32>,
+) -> Result<()> {
     // A view waits up to as long as `--capture-flight` waits for its buildings: on Antigravity's
     // two-thread llvmpipe host KJAC's threshold view ran out its 90 s with 113 tile builds done and
     // 76 tiles still to mesh, where the other two views settled.
@@ -956,6 +962,7 @@ fn capture_airport(dir: &std::path::Path, icao: &str, views: Vec<View>, reflecti
     capture.renderer_mut().set_temporal(true);
     capture.renderer_mut().set_occlusion(true);
     capture.renderer_mut().set_reflections(reflections);
+    capture.renderer_mut().set_snow_cover(snow_cover.unwrap_or(0.0));
     let link = world.link.clone();
     capture.add_pass_with(|gpu, layout| Box::new(Terrain::new(gpu, layout, link)));
     let mut runways = None;
