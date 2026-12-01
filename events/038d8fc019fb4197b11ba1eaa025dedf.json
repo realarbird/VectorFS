@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-12-01T20:27:54+00:00",
+  "reason": "verify lane tip ad82a83 (sway fix approved) before fast-forwarding main",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "0f3dc6c5d7b44b9b9c49be0676c8361a",
+  "updated_at": "2026-12-01T20:27:54+00:00"
+}
