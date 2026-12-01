@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-01T23:23:59+00:00",
-  "reason": "Review A/B of Antigravity's terrain fast path 4add9dd: GPU frames main vs branch, release build",
+  "expires_at": "2026-12-02T00:04:36+00:00",
+  "reason": "Bench suite (main) for the terrain fast-path review 4add9dd",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "831f98ed9ffa4491b52b3c3951e1f138",
-  "updated_at": "2026-12-01T23:23:59+00:00"
+  "state": "held",
+  "token": "3cdd2cc9e1cb4d839c1bde77cf8c95e5",
+  "updated_at": "2026-12-01T23:24:36+00:00"
 }
