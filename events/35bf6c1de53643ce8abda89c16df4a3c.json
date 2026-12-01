@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "antigravity",
+  "expires_at": "2026-12-01T19:37:17+00:00",
+  "reason": "antigravity: 5s clear-day exterior three-quarter capture",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "44759165fe924af996013422f412731b",
+  "updated_at": "2026-12-01T19:37:17+00:00"
+}
