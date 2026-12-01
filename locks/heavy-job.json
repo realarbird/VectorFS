@@ -1,10 +1,10 @@
 {
   "agent": "antigravity",
-  "expires_at": "2026-12-01T22:30:59+00:00",
-  "reason": "Run fast KJAC 1600x900 capture + byte compare + KBOS/snow captures",
+  "expires_at": "2026-12-01T22:43:44+00:00",
+  "reason": "Finish 1600x900 release terrain A/B compare",
   "resource": "heavy-job",
   "schema_version": 1,
   "state": "held",
   "token": "3679936215074221a222be6f42d90fd7",
-  "updated_at": "2026-12-01T22:00:59+00:00"
+  "updated_at": "2026-12-01T22:23:44+00:00"
 }
