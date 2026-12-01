@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-01T21:43:58+00:00",
+  "expires_at": "2026-12-01T21:17:55+00:00",
   "reason": "verify lane tip 675192c (helper fix approved) before fast-forwarding main",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "553c48046fb84fad8941ddc4014c54cb",
-  "updated_at": "2026-12-01T21:03:58+00:00"
+  "updated_at": "2026-12-01T21:17:55+00:00"
 }
