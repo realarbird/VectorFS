@@ -151,6 +151,8 @@ pub struct Renderer {
     sharpen: bool,
     /// How wet paved surfaces are, 0 to 1, for the passes that show it.
     wetness: f32,
+    /// How much snow lies on the ground, 0 to 1, for the passes that show it.
+    snow_cover: f32,
     /// The surface wind, ECEF axes, m/s, towards where it blows.
     surface_wind: Vec3,
     /// Seconds of frame time, wrapped every [`CLOCK_WRAP_S`].
@@ -414,6 +416,7 @@ impl Renderer {
             upscaled_view: None,
             sharpen: true,
             wetness: 0.0,
+            snow_cover: 0.0,
             surface_wind: Vec3::ZERO,
             clock: 0.0,
             stand_in,
@@ -582,6 +585,17 @@ impl Renderer {
 
     pub fn wetness(&self) -> f32 {
         self.wetness
+    }
+
+    /// How much snow lies on the ground from the next frame on, 0 (none, the default) to 1 (all of
+    /// the open, flat ground): passes that hold snow read it from the view uniform (`detail.w`).
+    /// The terrain shows it; the runways, as cleared, and the aircraft don't. Only the look changes.
+    pub fn set_snow_cover(&mut self, cover: f32) {
+        self.snow_cover = if cover.is_finite() { cover.clamp(0.0, 1.0) } else { 0.0 };
+    }
+
+    pub fn snow_cover(&self) -> f32 {
+        self.snow_cover
     }
 
     /// The wind at the surface from the next frame on, in ECEF axes, m/s, towards where it blows:
@@ -789,7 +803,7 @@ impl Renderer {
                 f32::from(u8::from(fitted.is_some())),
             ],
             cascade_texels: fitted.map_or([0.0; 4], |c| [c[0].1, c[1].1, c[2].1, 0.0]),
-            detail: [self.mip_bias(), self.wetness, self.precipitation.rain(), 0.0],
+            detail: [self.mip_bias(), self.wetness, self.precipitation.rain(), self.snow_cover],
             environment: self.surface_wind.extend(self.clock).to_array(),
             moon: self.moon.map_or([0.0; 4], |centre| {
                 let towards = centre - inputs.eye_ecef;

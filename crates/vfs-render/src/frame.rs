@@ -247,7 +247,8 @@ pub(crate) struct ViewUniform {
     /// xyz: each cascade's texel size, metres.
     pub cascade_texels: [f32; 4],
     /// x: mip bias for surface textures, log2 of the render scale (0 at full size). y: how wet
-    /// paved surfaces are, 0 to 1. z: how hard it rains, 0 to 1.
+    /// paved surfaces are, 0 to 1. z: how hard it rains, 0 to 1. w: how much snow lies on the
+    /// ground, 0 to 1.
     pub detail: [f32; 4],
     /// xyz: the surface wind's velocity in ECEF axes, m/s, towards where it blows. w: the
     /// animation clock, seconds, wrapping every [`crate::CLOCK_WRAP_S`].

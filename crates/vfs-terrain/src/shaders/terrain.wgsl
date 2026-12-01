@@ -160,6 +160,60 @@ fn cover_detail(uv: vec2f) -> vec3f {
     return mix(top, bottom, f.y);
 }
 
+// Snow on the ground (`view.detail.w`, the renderer's snow cover): fresh snow's albedo, under the
+// photos' ceiling, and its roughness. It lies on ground flatter than SNOW_STEEPEST from vertical
+// and wholly from SNOW_SETTLES, so cliffs and steep gullies stay dark. Thin cover lies in patches
+// some tens of metres across, filling in as the cover grows. Estimates.
+const SNOW_ALBEDO: vec3f = vec3f(0.78, 0.8, 0.84);
+const SNOW_ROUGHNESS: f32 = 0.75;
+const SNOW_STEEPEST: f32 = 0.57; // cos 55 degrees
+const SNOW_SETTLES: f32 = 0.87; // cos 30 degrees
+const SNOW_PATCH_EDGE: f32 = 0.15;
+
+// How much of a class's ground snow shows on from above: under trees the canopy hides most of it,
+// built-up ground is part cleared and part roofs and walls, and water has none (its surface draws
+// over it). No data holds snow as open ground does. Estimates.
+fn snow_holding(kind: u32) -> f32 {
+    switch kind {
+        case 10u, 95u: { return 0.45; }
+        case 20u: { return 0.8; }
+        case 50u: { return 0.6; }
+        case 80u: { return 0.0; }
+        default: { return 1.0; }
+    }
+}
+
+fn holding_texel(i: vec2i, size: vec2i) -> f32 {
+    return snow_holding(textureLoad(cover, clamp(i, vec2i(0), size - 1), 0).r);
+}
+
+// The share of the ground at `uv` in the land-cover tile snow can show on, blended between its
+// four nearest pixels as `cover_detail` is.
+fn snow_holding_at(uv: vec2f) -> f32 {
+    let size = vec2i(textureDimensions(cover));
+    let p = uv * vec2f(size) - 0.5;
+    let i = vec2i(floor(p));
+    let f = p - floor(p);
+    let top = mix(holding_texel(i, size), holding_texel(i + vec2i(1, 0), size), f.x);
+    let bottom = mix(holding_texel(i + vec2i(0, 1), size), holding_texel(i + vec2i(1, 1), size), f.x);
+    return mix(top, bottom, f.y);
+}
+
+// How much snow covers the ground at `p` (wrapped ECEF, metres), 0 to 1, with `normal` the ground's
+// own (not its bumps') and `holding` what its land cover shows (`snow_holding_at`), under the
+// renderer's `cover`: at full cover all the open, flat ground; at half, patches of half of it.
+fn snow_on(cover: f32, normal: vec3f, holding: f32, p: vec3f) -> f32 {
+    let up = vec3f(view.ecef_to_local[0].z, view.ecef_to_local[1].z, view.ecef_to_local[2].z);
+    let flat = smoothstep(SNOW_STEEPEST, SNOW_SETTLES, dot(normal, up));
+    // From 0 to 1, varying over 64 m and 16 m.
+    let patches = 0.5 + 0.3 * detail_noise(p / 64.0, 64, 11) + 0.2 * detail_noise(p / 16.0, 256, 12);
+    // The patches' threshold falls from past their highest with no cover to under their lowest at
+    // full cover.
+    let threshold = 1.2 - 1.4 * cover;
+    let lying = smoothstep(threshold - SNOW_PATCH_EDGE, threshold + SNOW_PATCH_EDGE, patches);
+    return lying * flat * holding;
+}
+
 // The detail material for a class (landcover.rs's DETAIL_LAYERS, in order: grass, forest floor,
 // dirt and stones, dry soil, fine gravel, stony ground, snow, moss), and none for water and no data.
 fn cover_layer(kind: u32) -> i32 {
@@ -282,16 +336,25 @@ fn fs_main(in: Varyings) -> GBuffer {
     let graded = mix(vec3f(lifted), shade, IMAGERY_SATURATION) * IMAGERY_GAIN;
     let detail = ground_detail(in.detail, in.texel, max(footprint, 1e-4), cover_detail(in.cover));
     let material = materials(in.cover, in.material, dtx, dty);
-    let albedo = clamp(graded * detail.x * (1.0 + material.x), vec3f(0.0), vec3f(ALBEDO_CEILING));
+    var albedo = clamp(graded * detail.x * (1.0 + material.x), vec3f(0.0), vec3f(ALBEDO_CEILING));
     // In uniform control flow: `view` is uniform, and nothing above branches per pixel.
     let bumps = bumped(normalize(in.normal), dpx, dpy, dpdx(detail.y), dpdy(detail.y));
     // The materials' tilt, east and north on the ground (the texture's right and up).
     let east = normalize(cross(vec3f(0.0, 0.0, 1.0), bumps) + vec3f(1e-6, 0.0, 0.0));
     let north = cross(bumps, east);
-    let normal = normalize(bumps + MATERIAL_TILT * (material.y * east + material.z * north));
+    var normal = normalize(bumps + MATERIAL_TILT * (material.y * east + material.z * north));
+    var roughness = 0.92;
+    // Snow covers the photo and the materials' grass and stones, keeping a little of the grain and
+    // the ground's bumps under it. Without snow, nothing here runs.
+    if (view.detail.w > 0.0) {
+        let snow = snow_on(view.detail.w, normalize(in.normal), snow_holding_at(in.cover), in.detail);
+        albedo = mix(albedo, SNOW_ALBEDO * mix(1.0, detail.x, 0.25), snow);
+        normal = normalize(mix(normal, bumps, snow));
+        roughness = mix(roughness, SNOW_ROUGHNESS, snow);
+    }
     var out: GBuffer;
     out.albedo = vec4f(albedo, 1.0);
-    out.normal = vec4f(normal, 0.92);
+    out.normal = vec4f(normal, roughness);
     out.motion = in.current.xy / in.current.w - in.previous.xy / in.previous.w;
     out.emissive = vec4f(0.0);
     return out;

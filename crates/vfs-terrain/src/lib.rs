@@ -1315,6 +1315,134 @@ mod tests {
         }
     }
 
+    /// Snow lies on open, flat ground at the renderer's snow cover: none changes nothing, full
+    /// cover whitens grass and less of a forest (its canopy), water none and a 55 degree slope
+    /// little; half cover lies in patches.
+    #[test]
+    fn snow_lies_on_open_flat_ground_by_its_cover() {
+        use vfs_core::geodesy::{ned_basis, to_ecef};
+        use vfs_core::math::DEG;
+        use vfs_core::types::TerrainSampler;
+        use vfs_render::{Capture, Exposure, FrameInputs};
+        use vfs_world::geoid::Geoid;
+        use vfs_world::landcover::{CLASS_SIZE, CLASS_ZOOM, LandCoverTile, class};
+        use vfs_world::tiles::{TILE_SIZE, TerrainTile};
+        const SIZE: (u32, u32) = (160, 120);
+        let (lat, lon) = (43.6 * DEG, -110.74 * DEG);
+        // The frame from 60 m over ground all of `cover` (flat, or rising 40 m a texel to the east
+        // under the eye: 55 degrees and more, and lit from the west, so its face is in the sun),
+        // looking 50 degrees down to the north, with `snow` set, or never set.
+        let frame = |cover: u8, steep: bool, snow: Option<f32>| -> Option<Vec<u8>> {
+            let mut capture = Capture::for_test(SIZE.0, SIZE.1)?;
+            let geoid = Geoid::parse_pgm(
+                &std::fs::read(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../../public/assets/geoid-egm96-15.pgm"
+                ))
+                .unwrap(),
+            )
+            .unwrap();
+            let mut surface = SurfaceSnapshot::new(Arc::new(geoid));
+            let flat = TerrainTile::from_heights(
+                TileKey::new(0, 0, 0).unwrap(),
+                vec![2_000.0; TILE_SIZE * TILE_SIZE],
+            );
+            surface.insert_tile(Arc::new(flat.unwrap())).unwrap();
+            if steep {
+                let heights = (0..TILE_SIZE * TILE_SIZE).map(|i| 2_000.0 + 40.0 * (i % TILE_SIZE) as f32);
+                let ramp = TerrainTile::from_heights(TileKey::at(lat, lon, 12).unwrap(), heights.collect());
+                surface.insert_tile(Arc::new(ramp.unwrap())).unwrap();
+            }
+            let ground = surface.sample(lat, lon).height_ellipsoid;
+            let link = TerrainLink::new(Arc::new(WorldTerrain::new(surface)));
+            capture.add_pass_with(|gpu, layout| {
+                let mut land = landcover::LandCover::offline(gpu);
+                let here = TileKey::at(lat, lon, CLASS_ZOOM).unwrap();
+                for (dx, dy) in (-2..=2).flat_map(|dx| (-2..=2).map(move |dy| (dx, dy))) {
+                    let key = TileKey {
+                        z: CLASS_ZOOM,
+                        x: here.x.wrapping_add_signed(dx),
+                        y: here.y.wrapping_add_signed(dy),
+                    };
+                    land.insert(
+                        gpu,
+                        LandCoverTile { key, classes: vec![cover; CLASS_SIZE * CLASS_SIZE].into() },
+                    );
+                }
+                Box::new(Terrain::with(gpu, layout, link, imagery::Imagery::offline(gpu), land))
+            });
+            if let Some(snow) = snow {
+                capture.renderer_mut().set_snow_cover(snow);
+            }
+            let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+            let up = -down;
+            let pitch = 50_f64.to_radians();
+            let forward = north * pitch.cos() - up * pitch.sin();
+            let inputs = FrameInputs {
+                eye_ecef: DVec3::from(to_ecef(lat, lon, ground + 60.0)),
+                forward: forward.as_vec3(),
+                up: (up - forward * forward.dot(up)).normalize().as_vec3(),
+                fov_y: 40f32.to_radians(),
+                sun: (up * 0.8 + east * if steep { -0.6 } else { 0.6 }).normalize().as_vec3(),
+                exposure: Exposure::Manual(8.0),
+                dt: 1.0 / 60.0,
+            };
+            let mut pixels = Vec::new();
+            for _ in 0..120 {
+                pixels = capture.frame(&inputs).expect("frame");
+            }
+            Some(pixels)
+        };
+        // The luma's mean and spread in the bottom 40% of the frame.
+        let stats = |pixels: &[u8]| {
+            let start = (SIZE.0 * SIZE.1 * 6 / 10 * 4) as usize;
+            let luma: Vec<f64> = pixels[start..]
+                .chunks(4)
+                .map(|p| (f64::from(p[0]) + f64::from(p[1]) + f64::from(p[2])) / 3.0)
+                .collect();
+            let mean = luma.iter().sum::<f64>() / luma.len() as f64;
+            (mean, (luma.iter().map(|l| (l - mean).powi(2)).sum::<f64>() / luma.len() as f64).sqrt())
+        };
+        let Some(bare) = frame(class::GRASS, false, None) else { return };
+        assert_eq!(frame(class::GRASS, false, Some(0.0)).unwrap(), bare, "no snow, no change");
+        let grass = stats(&bare);
+        let white = stats(&frame(class::GRASS, false, Some(1.0)).unwrap());
+        let patches = stats(&frame(class::GRASS, false, Some(0.5)).unwrap());
+        let forest = (
+            stats(&frame(class::TREE, false, None).unwrap()),
+            stats(&frame(class::TREE, false, Some(1.0)).unwrap()),
+        );
+        let water = (
+            stats(&frame(class::WATER, false, None).unwrap()),
+            stats(&frame(class::WATER, false, Some(1.0)).unwrap()),
+        );
+        let slope = (
+            stats(&frame(class::GRASS, true, None).unwrap()),
+            stats(&frame(class::GRASS, true, Some(1.0)).unwrap()),
+        );
+        eprintln!(
+            "luma (mean, spread): grass {grass:.1?}, snowed {white:.1?}, half {patches:.1?}; forest {forest:.1?}; \
+             water {water:.1?}; 55 degree slope {slope:.1?}"
+        );
+        let gain = |(before, after): ((f64, f64), (f64, f64))| after.0 - before.0;
+        let open = white.0 - grass.0;
+        assert!(open > 40.0, "snow on grass brightens it {open:.1} levels");
+        assert!(
+            patches.0 > grass.0 + 0.2 * open && patches.0 < white.0 - 0.2 * open,
+            "half cover {patches:.1?}"
+        );
+        assert!(
+            patches.1 > white.1 + 5.0,
+            "half cover lies in patches: spread {patches:.1?} against {white:.1?}"
+        );
+        let trees = gain(forest);
+        // Under the canopy 45% of the snow shows, more of the gain on screen as the tone map
+        // compresses the brightest levels.
+        assert!(trees > 0.2 * open && trees < 0.85 * open, "under trees {trees:.1} against {open:.1}");
+        assert!(gain(water).abs() < 0.5, "water {water:.1?}");
+        assert!(gain(slope) < 0.15 * open, "a 55 degree slope {slope:.1?} against {open:.1}");
+    }
+
     #[test]
     fn only_current_meshes_on_real_elevation_cull_on_their_own_heights() {
         assert!(heights_current(Some(&sources(Some(12))), false));

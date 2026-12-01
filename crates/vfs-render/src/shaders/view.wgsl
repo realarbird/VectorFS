@@ -33,6 +33,7 @@ struct View {
     // smaller than the output and is upscaled, so textures keep the output's detail; 0 otherwise.
     // y: how wet paved surfaces are, 0 (dry) to 1 (standing water), for passes that show it.
     // z: how hard it rains, 0 (dry) to 1 (heavy rain), for passes that show rain on surfaces.
+    // w: how much snow lies on the ground, 0 (none) to 1, for passes that hold snow.
     detail: vec4f,
     // xyz: the surface wind's velocity in ECEF axes, m/s, towards where it blows. w: the
     // animation clock in seconds, wrapping every CLOCK_WRAP_S: anything it animates should repeat
