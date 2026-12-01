@@ -222,10 +222,20 @@ fn fs_march(in: Varyings) -> @location(0) vec4f {
     let sun = normalize(view.sun_ecef.xyz);
     let cosine = dot(ray, sun);
     let scatter = mix(phase(cosine, 0.72), phase(cosine, -0.2), 0.32);
-    // Sky light inside a cloud has scattered many times, which whitens and brightens it; a
-    // single-scattering sky term alone leaves cloud bases a dark blue.
+    // Light inside a cloud has scattered many times, which whitens and brightens it; the sky's
+    // light alone leaves cloud bases a dark blue. Raised 2.4 times and whitened, the sky term
+    // stands in for the sunlight scattered so, so it goes with the sun: in proportion to the
+    // sunlight reaching the layer's top, face on (a cumulus takes the sun on its sides too, so
+    // a sunset still lights it), until that matches the sky's light, past that in full. Only as
+    // the sun sets at the layer does it fade, and in the Earth's shadow the sky alone lights the
+    // cloud: kept, the boost left dusk cumulus pale grey-white against the pink sky.
+    let luma = vec3f(0.2126, 0.7152, 0.0722);
     let sky_radiance = sky_irradiance.rgb / 3.14159265;
-    let sky = mix(sky_radiance, vec3f(dot(sky_radiance, vec3f(0.2126, 0.7152, 0.0722))), 0.6) * 2.4;
+    let sun_at_top = sunlight(top, dot(sun, up));
+    let scattered = clamp(dot(sun_at_top, luma) / max(dot(sky_irradiance.rgb, luma), 1e-12), 0.0, 1.0);
+    let boosted = mix(sky_radiance, vec3f(dot(sky_radiance, luma)), 0.6) * 2.4;
+    // Taken whole in full sun, so daylit cloud is drawn as before, to the bit.
+    let sky = select(mix(sky_radiance, boosted, scattered), boosted, scattered >= 1.0);
     // Low in a covering layer the light has come down through it: the light it lets out of its
     // base, CLOUD_DIFFUSE of the sun and sky on its top, the light the resolve gives the ground
     // under it (sky_light), so a deck seen from below is as bright as the light it sheds, and grey.

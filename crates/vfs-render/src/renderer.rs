@@ -1447,6 +1447,117 @@ mod tests {
         assert!(blue(sky) < 0.8 * blue(clear_sky), "{sky:?} against the clear sky's {clear_sky:?}");
     }
 
+    /// The frame's pre-tonemap pixels after a frame, as linear RGB (pre-exposed, as drawn).
+    fn hdr_pixels(capture: &mut crate::Capture) -> Vec<[f32; 3]> {
+        let (device, queue) = (capture.gpu().device.clone(), capture.gpu().queue.clone());
+        let renderer = capture.renderer_mut();
+        let (width, height) = (renderer.targets.width, renderer.targets.height);
+        let row = (width * 8).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+        let readback = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("hdr readback"),
+            size: u64::from(row * height),
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        encoder.copy_texture_to_buffer(
+            renderer.targets.hdr_texture.as_image_copy(),
+            wgpu::TexelCopyBufferInfo {
+                buffer: &readback,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(row),
+                    rows_per_image: None,
+                },
+            },
+            wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+        );
+        queue.submit([encoder.finish()]);
+        readback.slice(..).map_async(wgpu::MapMode::Read, |result| result.unwrap());
+        device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+        let bytes = readback.slice(..).get_mapped_range().unwrap().to_vec();
+        // Half floats, decoded by hand: normal and subnormal values (the frame holds no others).
+        let half = |bits: u16| {
+            let sign = if bits & 0x8000 != 0 { -1.0 } else { 1.0 };
+            let exponent = i32::from((bits >> 10) & 0x1f);
+            let fraction = f32::from(bits & 0x3ff);
+            sign * if exponent == 0 {
+                fraction * 2f32.powi(-24)
+            } else {
+                (1.0 + fraction / 1024.0) * 2f32.powi(exponent - 15)
+            }
+        };
+        (0..height)
+            .flat_map(|y| (0..width).map(move |x| (y * row + x * 8) as usize))
+            .map(|at| {
+                let channel = |c: usize| half(u16::from_le_bytes([bytes[at + 2 * c], bytes[at + 2 * c + 1]]));
+                [channel(0), channel(1), channel(2)]
+            })
+            .collect()
+    }
+
+    /// At dusk, with the sun 4 degrees down, a cumulus 1 200 to 2 600 m up lies in the Earth's
+    /// shadow (the sun leaves it below 3 degrees down at 2 600 m, some 15 km up at 4) and the
+    /// twilight sky alone lights it, so it is no brighter than a white surface under that sky:
+    /// over the sky behind it, each pixel at most the brighter of that sky and the sky's
+    /// irradiance over pi. The sky light that lights a cloud by day was raised 2.4 times and
+    /// whitened, standing in for the sunlight scattered many times inside it; with no sun that
+    /// had left dusk cumulus pale grey-white against the pink sky (the M6 KBOS dusk captures).
+    #[test]
+    fn a_cloud_in_the_earths_shadow_is_no_brighter_than_the_sky_lighting_it() {
+        let Some(mut capture) = crate::Capture::for_test(96, 64) else { return };
+        let (lat, lon) = (42.36_f64.to_radians(), -71.01_f64.to_radians());
+        let [_, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let up = -down;
+        let sun = (-4_f64).to_radians();
+        // Looking east and 20 degrees up, away from the sunset in the west.
+        let look = 20_f64.to_radians();
+        let inputs = FrameInputs {
+            eye_ecef: DVec3::from(vfs_core::geodesy::to_ecef(lat, lon, 300.0)),
+            forward: (east * look.cos() + up * look.sin()).as_vec3(),
+            up: (up * look.cos() - east * look.sin()).as_vec3(),
+            fov_y: 50_f32.to_radians(),
+            sun: (-east * sun.cos() + up * sun.sin()).normalize().as_vec3(),
+            exposure: Exposure::Manual(12.0),
+            dt: 1.0 / 60.0,
+        };
+        let frames = |capture: &mut crate::Capture| {
+            for _ in 0..8 {
+                capture.frame(&inputs).unwrap();
+            }
+            hdr_pixels(capture)
+        };
+        let clear = frames(&mut capture);
+        let (_, [sky_irradiance, _]) = forward_and_clear(&mut capture);
+        capture.renderer_mut().set_clouds(Some(CloudLayer {
+            base_m: 1200.0,
+            top_m: 2600.0,
+            ground_m: 0.0,
+            coverage: 0.6,
+            visibility_m: 50_000.0,
+            wind_ecef: Vec3::ZERO,
+            cirrus: 0.0,
+            cirrus_m: 0.0,
+        }));
+        let cloudy = frames(&mut capture);
+        let lum = |v: [f32; 3]| 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+        let white = lum([sky_irradiance[0], sky_irradiance[1], sky_irradiance[2]]) / std::f32::consts::PI
+            * pre_exposure(sun.sin() as f32);
+        let (mut worst, mut covered) = (0.0f32, 0usize);
+        for (c, s) in cloudy.iter().zip(&clear) {
+            worst = worst.max(lum(*c) / lum(*s).max(white));
+            if (lum(*c) - lum(*s)).abs() > 0.1 * lum(*s) {
+                covered += 1;
+            }
+        }
+        println!(
+            "dusk cumulus: brightest {worst:.3} of the brighter of the sky and a white surface under it; {covered} of {} pixels cloud",
+            cloudy.len()
+        );
+        assert!(covered > cloudy.len() / 10, "only {covered} pixels show cloud");
+        assert!(worst < 1.05, "a cloud in the Earth's shadow {worst:.3} times what the sky lights it with");
+    }
+
     /// By day the frame is written as it was; after dusk the pre-exposure rises smoothly to 128,
     /// at most a tenth of a stop for each tenth of a degree the sun sinks (some 24 s), and stays
     /// there through the night.
