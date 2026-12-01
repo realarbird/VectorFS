@@ -1983,10 +1983,12 @@ impl Shell {
             model.set_emission(lights::exterior(&snapshot, &flight.aircraft));
             model.set_propeller_blur(propeller_blur(snapshot.sensors.rpm));
             let ws = windshield_rain(snapshot.sensors.ias, snapshot.sensors.rpm, self.in_cockpit);
+            let falling = renderer.rain();
             let surface_rain =
-                self.windshield_wetness.step(renderer.rain(), ws.airspeed_mps, ws.slipstream_mps, dt as f32);
+                self.windshield_wetness.step(falling, ws.airspeed_mps, ws.slipstream_mps, dt as f32);
             renderer.set_surface_rain(Some(surface_rain));
             model.set_windshield_rain(ws);
+            model.set_windshield_drying(self.windshield_wetness.drying(falling));
         }
         if let Some(cockpit) = &mut self.cockpit {
             cockpit.update(gpu, &snapshot, &flight.aircraft, &self.joints, dt, self.in_cockpit);

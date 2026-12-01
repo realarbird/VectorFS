@@ -245,6 +245,17 @@ impl WindshieldWetness {
         self.level = if next - target < Self::DRY_SNAP { target } else { next };
         self.level
     }
+
+    /// Fraction (`0.0..=1.0`) by which glass wetness currently exceeds falling rain, used to gate
+    /// smooth per-drop evaporation ramps so steady rain remains bit-for-bit unchanged.
+    pub fn drying(&self, falling_rain: f32) -> f32 {
+        let falling = if falling_rain.is_finite() { falling_rain.clamp(0.0, 1.0) } else { 0.0 };
+        if self.level <= falling || self.level <= 1e-4 {
+            0.0
+        } else {
+            ((self.level - falling) / self.level).clamp(0.0, 1.0)
+        }
+    }
 }
 
 #[derive(Debug, Default)]
@@ -263,6 +274,7 @@ struct ModelState {
     emission_generation: u64,
     propeller_blur: f32,
     windshield_rain: WindshieldRain,
+    windshield_drying: f32,
     visibility: Visibility,
     visibility_generation: u64,
     /// The asset the pass draws now, once one has been uploaded.
@@ -409,6 +421,17 @@ impl ModelController {
 
     pub fn windshield_rain(&self) -> WindshieldRain {
         lock_state(&self.inner.0).windshield_rain
+    }
+
+    /// Sets the drying fraction (`0.0..=1.0`, default `0.0`) for windshield rain evaporation ramps
+    /// so steady rain stays unchanged to the bit and beads shrink smoothly only while drying.
+    pub fn set_windshield_drying(&self, drying: f32) {
+        lock_state(&self.inner.0).windshield_drying =
+            if drying.is_finite() { drying.clamp(0.0, 1.0) } else { 0.0 };
+    }
+
+    pub fn windshield_drying(&self) -> f32 {
+        lock_state(&self.inner.0).windshield_drying
     }
 
     fn emission_snapshot(&self) -> (u64, Emission) {
@@ -615,8 +638,9 @@ struct DrawUniform {
     rain_state: [f32; 4],
     /// Curved-pane arc-length unwrap derived from the pane's own vertex bounds (0 radius = flat):
     /// x: mean wrap radius (m), y: min vertex projection onto pane normal (m), z: centre projection
-    /// onto `e2` (m). w: 1 where the model stands out in the weather
-    /// ([`AircraftModelPass::set_outdoors`]), on its opaque draws.
+    /// onto `e2` (m). w: on opaque draws, 1 where the model stands out in the weather
+    /// ([`AircraftModelPass::set_outdoors`]); on glass draws, drying fraction 0..1 (0 in steady
+    /// rain, >0 while drying).
     rain_wrap: [f32; 4],
 }
 
@@ -1963,6 +1987,7 @@ impl GeometryPass for AircraftModelPass {
         let prev_model_to_cam = prev_pose.model_to_camera_ecef(view.eye_ecef);
 
         let rain = self.controller.windshield_rain();
+        let rain_drying = self.controller.windshield_drying();
         let dt = if view.dt.is_finite() { view.dt.clamp(0.0, 0.25) } else { 0.0 };
         if rain.enabled {
             self.rain_clock = (self.rain_clock + dt).rem_euclid(600.0);
@@ -2014,7 +2039,7 @@ impl GeometryPass for AircraftModelPass {
                             self.rain_clock,
                             ((idx * 13 + pane_idx * 7) % 97) as f32 * 0.0103,
                         ],
-                        rain_wrap: pane.wrap,
+                        rain_wrap: [pane.wrap[0], pane.wrap[1], pane.wrap[2], rain_drying],
                     };
                     let byte_offset = (pane.uniform_slot as usize) * stride;
                     if let Some(slot) = self.upload_scratch.get_mut(byte_offset..byte_offset + elem_len) {
@@ -2399,6 +2424,11 @@ mod emission_tests {
         let mut wet = WindshieldWetness::default();
         assert_eq!(wet.step(0.85, 0.0, 0.0, 0.0), 0.85);
         assert_eq!(wet.level(), 0.85);
+        assert_eq!(wet.drying(0.85), 0.0, "steady rain must report drying == 0");
+        assert_eq!(wet.drying(1.0), 0.0, "heavier rain must report drying == 0");
+        assert_eq!(wet.drying(0.0), 1.0, "stopped rain reports drying == 1");
+        let partial = wet.drying(0.425);
+        assert!((partial - 0.5).abs() < 1e-5, "half easing reports drying ~0.5: {partial}");
 
         // Time constants: minutes parked, intermediate under prop wash, seconds in flight.
         let tau_parked = WindshieldWetness::tau_seconds(0.0, 0.0);
@@ -2426,6 +2456,7 @@ mod emission_tests {
         }
         // By 12 s: cruise is exact 0; approach is nearly clear; prop wash is still wet; parked is barely changed.
         assert_eq!(cruise.level(), 0.0, "cruise dried to exact zero by 12 s");
+        assert_eq!(cruise.drying(0.0), 0.0, "fully dry glass reports drying == 0");
         assert!(approach.level() < 0.02, "approach nearly clear by 12 s: {}", approach.level());
         assert!(
             prop.level() > 0.3 && prop.level() < parked.level() - 0.15,
@@ -2457,5 +2488,6 @@ mod emission_tests {
         assert_eq!(wild.level(), 0.0);
         assert!(wild.step(f32::NAN, f32::INFINITY, -5.0, f32::NAN).is_finite());
         assert!((0.0..=1.0).contains(&wild.step(5.0, 100.0, 20.0, 10.0)));
+        assert_eq!(wild.drying(f32::NAN), 1.0);
     }
 }

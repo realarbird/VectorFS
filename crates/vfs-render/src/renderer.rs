@@ -797,6 +797,7 @@ impl Renderer {
                 cascade(inputs.eye_ecef, inputs.forward, sun, near, CASCADE_SPLITS[i], half_diagonal)
             })
         });
+        let surface_rain = self.surface_rain();
         let uniform = ViewUniform {
             view_proj: view_proj.to_cols_array_2d(),
             inv_view_proj: view_proj.inverse().to_cols_array_2d(),
@@ -822,7 +823,7 @@ impl Renderer {
                 f32::from(u8::from(fitted.is_some())),
             ],
             cascade_texels: fitted.map_or([0.0; 4], |c| [c[0].1, c[1].1, c[2].1, 0.0]),
-            detail: [self.mip_bias(), self.wetness, self.surface_rain(), self.snow_cover],
+            detail: [self.mip_bias(), self.wetness, surface_rain, self.snow_cover],
             environment: self.surface_wind.extend(self.clock).to_array(),
             moon: self.moon.map_or([0.0; 4], |centre| {
                 let towards = centre - inputs.eye_ecef;
@@ -1090,7 +1091,7 @@ impl Renderer {
         // Copy the post-reflection lit frame only while rain is present on surfaces (falling or
         // still drying), so windshield raindrops always refract the current frame with zero copy
         // cost when dry.
-        if self.surface_rain.unwrap_or_else(|| self.precipitation.rain()) > 0.0 {
+        if surface_rain > 0.0 {
             encoder.copy_texture_to_texture(
                 self.targets.hdr_texture.as_image_copy(),
                 self.targets.lit_texture.as_image_copy(),

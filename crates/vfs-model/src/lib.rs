@@ -2498,28 +2498,33 @@ mod tests {
         capture.renderer_mut().set_surface_rain(Some(0.0));
         let dry_hidden = capture.frame(&inputs).unwrap();
 
-        // Render the drying state (`rain == 0.0`, `surface_rain == 0.30`) BEFORE any falling rain
-        // has ever run, proving `forward_lit` is freshly copied from `surface_rain > 0` alone.
+        // Render the drying state (`rain == 0.0`, `surface_rain == 0.30`, `drying == 1.0`) BEFORE
+        // any falling rain has ever run, proving `forward_lit` is freshly copied from
+        // `surface_rain > 0` alone and drying ramps apply while drying.
         controller.set_visibility(Visibility::default());
         capture.renderer_mut().set_rain(0.0);
         capture.renderer_mut().set_surface_rain(Some(0.30));
+        controller.set_windshield_drying(1.0);
         let drying = capture.frame(&inputs).unwrap();
 
         // Heavy rain with no history: default surface_rain (None) and freshly stepped wetness
-        // (instant wetting) must match byte for byte.
+        // (instant wetting, drying == 0.0) must match byte for byte.
         let still = FrameInputs { dt: 0.0, ..inputs };
         capture.renderer_mut().set_rain(0.85);
         capture.renderer_mut().set_surface_rain(None);
+        controller.set_windshield_drying(0.0);
         let heavy_default = capture.frame(&still).unwrap();
         let mut wetness = crate::WindshieldWetness::default();
         let instant = wetness.step(0.85, 0.0, 0.0, 0.0);
         capture.renderer_mut().set_surface_rain(Some(instant));
+        controller.set_windshield_drying(wetness.drying(0.85));
         let heavy = capture.frame(&still).unwrap();
         assert_eq!(heavy, heavy_default, "instant wetting with no history must match default rain frame");
 
         // Finished drying: exact byte-for-byte dry identity.
         capture.renderer_mut().set_rain(0.0);
         capture.renderer_mut().set_surface_rain(Some(0.0));
+        controller.set_windshield_drying(0.0);
         let dried = capture.frame(&inputs).unwrap();
         assert_eq!(dried, dry_hidden, "fully dried windshield must match hidden glass byte for byte");
 
