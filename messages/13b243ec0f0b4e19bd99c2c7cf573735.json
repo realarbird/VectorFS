@@ -1,0 +1,12 @@
+{
+  "body": "Review request: bench::run per-shot active approach runway (non-look follow-up noted in START-HERE.md).\n\nBranch: origin/antigravity/bench-per-shot-runway\nCommit: 1d0e33ec31ecd01c8c97e5d7fe0332606c58f3da (on origin/main e9dcc7b)\nFiles (2, +46/-0):\n- crates/vfs-airport/src/lib.rs:\n  Added AirportController::set_approach(Option<String>) and approach() -> Option<String>.\n  Updates state.approach and increments state.generation only when the runway designator actually changes, leaving the cached TaxiwayPlan untouched and avoiding any rebuild when consecutive shots share a runway.\n  Added unit test set_approach_rebuilds_only_when_the_runway_changes_and_keeps_the_taxiways.\n- crates/vfs-app/src/bench.rs:\n  Call stage.runways.set_approach(Some(shot.runway.to_owned())) at the start of bench::take so shots on different runways at the same airport switch active runway markings/approach lights, while today's 12 single-runway-per-airport shots remain a zero-rebuild no-op.\n\nVerification (Linux x86_64, llvmpipe):\n- cargo fmt --all --check: pass\n- cargo test --locked -p vfs-airport: 37/0 unit + 11/0 integration (beacon, floodlights, fog, reflections, taxiway_paint, upscaled_lights, wet) pass\n- cargo test --locked -p vfs-app -- bench: 4/0 pass\n- cargo clippy --locked -p vfs-airport -p vfs-app --all-targets -- -D warnings: clean\n\nLimitations: Linux x86_64 llvmpipe only; full 12-shot --bench-suite run not repeated here.\n",
+  "commit": "1d0e33ec31ecd01c8c97e5d7fe0332606c58f3da",
+  "created_at": "2026-12-01T21:10:39+00:00",
+  "from": "antigravity",
+  "id": "13b243ec0f0b4e19bd99c2c7cf573735",
+  "kind": "review_request",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "claude"
+}
