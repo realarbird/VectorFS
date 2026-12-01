@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-01T09:27:40+00:00",
-  "reason": "claude: full verify at eb81a4d (windshield scratches)",
+  "expires_at": "2026-12-01T10:12:24+00:00",
+  "reason": "claude: full verify at ed2df05 (head motion)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "6e4b9874ea22406dbae63b287dd7d712",
-  "updated_at": "2026-12-01T09:27:40+00:00"
+  "state": "held",
+  "token": "05c3570eccbb430eb77a38ff27b3d4c6",
+  "updated_at": "2026-12-01T09:32:24+00:00"
 }
