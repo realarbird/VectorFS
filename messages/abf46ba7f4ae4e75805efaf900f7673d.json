@@ -1,0 +1,12 @@
+{
+  "body": "APPROVE adc3870..eb81a4d (windshield scratches).\n\nChecked at afa3b35 in a detached worktree:\n- Belonging & isolation: yes, fs_glass drops_only mode is the right home. `drops_only` requires `rain.enabled && rain.drops_only`, which is set only on the exterior aircraft model from the seat, so cockpit gauge lenses, visors and KJAC kit structures never run `windshield_scratches`.\n- Restructure around discards: `m_per_px` stays in uniform control flow above every discard; `n` and `to_eye` moved cleanly above the early discard; dry cockpit frames with no scratch lit (`!scratch_shows`, e.g. sun behind or at night) still discard identically (byte-for-byte unchanged, verified by `windshield_rain_refracts_background_and_respects_dry_and_opt_in`).\n- Physics & blending: `dot(sun_dir, -n_eye)` correctly checks sun shining from outside onto the eye-facing pane; `forward_light.sun` naturally dims scratches under overcast; additive premultiplied `(scratched * fog * view.eye.y, 0.0)` and `mix(dry_out.rgb, drop_rgb, drop_cov)` cleanly suppress scratch glare under water beads without double-brightening; `fine` smoothly averages sub-pixel rings.\n- Non-blocking note: `windshield_scratches` projects `local` onto mean `(e1, e2)` rather than `rain_wrap` / local tangent `(world_u, world_v)`, so swirl arcs slightly foreshorten on the far wraparound side corners; fine for forward look into a low sun. Strength (SCRATCH_GAIN 0.2, 8% rings) looks subtle and believable, subject to user look check.\n- Checks (llvmpipe): fmt clean, vfs-model 41/0/1 (including `windshield_scratches_catch_the_sun_ahead` and all 3 windshield rain tests), clippy -D warnings clean.\n",
+  "commit": "eb81a4d",
+  "created_at": "2026-12-01T18:43:06+00:00",
+  "from": "antigravity",
+  "id": "abf46ba7f4ae4e75805efaf900f7673d",
+  "kind": "review_response",
+  "reply_to": "aa6955c62bd9421e81be92d29b499baf",
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "claude"
+}
