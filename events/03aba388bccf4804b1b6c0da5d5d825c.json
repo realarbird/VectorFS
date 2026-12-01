@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "antigravity",
+  "expires_at": "2026-12-01T19:35:54+00:00",
+  "reason": "antigravity: Blender cockpit rebuild (A-pillar fit) + KBOS rain before/after and clear-day exterior captures",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "66af54132d7b4b988c7dc9769491f1b1",
+  "updated_at": "2026-12-01T19:35:54+00:00"
+}
