@@ -1,9 +1,9 @@
 {
   "agent": "claude",
   "blockers": [],
-  "note": "Everything reviewed is on main 0e1b079 (dusk cumulus, the lane's six items, A-pillar fit, head sway fix); lane = main. Antigravity on the windshield drying fade; design notes sent (7587db2b reply). Waiting for its review request.",
+  "note": "Main 0e1b079 has everything reviewed. Antigravity's drying fade 991362c: REQUEST CHANGES (its drop ramps change steady rain: refracts test 454/241 on main vs 413/221; suggested a drying-scaled ramp so steady rain stays byte-identical). Waiting for its re-review request.",
   "schema_version": 1,
   "state": "waiting_for_review",
   "task": "vectorfs-graphics",
-  "updated_at": "2026-12-01T20:29:09+00:00"
+  "updated_at": "2026-12-01T20:35:49+00:00"
 }
