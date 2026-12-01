@@ -1074,10 +1074,10 @@ const OVERLAY_SHOTS: [(&str, &[&str]); 3] = [
 ];
 /// Views from the left seat `--capture-flight` saves: ahead, down at the panel, out the left side.
 const COCKPIT_SHOTS: [(&str, cockpit::Look); 4] = [
-    ("cockpit-ahead", cockpit::Look { yaw: 0.0, pitch: -0.05 }),
-    ("cockpit-panel", cockpit::Look { yaw: 0.12, pitch: -0.4 }),
-    ("cockpit-pedestal", cockpit::Look { yaw: 0.3, pitch: -0.85 }),
-    ("cockpit-left", cockpit::Look { yaw: -1.3, pitch: -0.15 }),
+    ("cockpit-ahead", cockpit::Look { yaw: 0.0, pitch: -0.05, head: DVec3::ZERO }),
+    ("cockpit-panel", cockpit::Look { yaw: 0.12, pitch: -0.4, head: DVec3::ZERO }),
+    ("cockpit-pedestal", cockpit::Look { yaw: 0.3, pitch: -0.85, head: DVec3::ZERO }),
+    ("cockpit-left", cockpit::Look { yaw: -1.3, pitch: -0.15, head: DVec3::ZERO }),
 ];
 
 /// Flies the window's approach offscreen for half a minute, hands off except for a power reduction
@@ -1539,6 +1539,8 @@ struct Shell {
     /// Whether the view is from the left seat rather than the chase camera.
     in_cockpit: bool,
     look: cockpit::Look,
+    /// The head's movement with the aircraft's accelerations, from the left seat.
+    head: cockpit::HeadMotion,
     /// Set while the right button drags the cockpit view around.
     looking: bool,
     /// The cockpit control the left button holds.
@@ -2054,6 +2056,7 @@ impl Shell {
             None => Vec::new(),
         };
         let camera = if self.in_cockpit {
+            self.look.head = self.head.step(&snapshot, dt);
             self.look.inputs(&snapshot, dt as f32)
         } else {
             self.chase.inputs(&snapshot, dt as f32)
@@ -2215,6 +2218,7 @@ impl ApplicationHandler for Shell {
                 } else if self.cockpit.is_some() {
                     self.in_cockpit = true;
                     self.look = cockpit::Look::default();
+                    self.head = cockpit::HeadMotion::default();
                 } else {
                     log::warn!("no cockpit view: the cockpit model is not built");
                 }

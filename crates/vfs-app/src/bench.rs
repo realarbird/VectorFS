@@ -118,7 +118,7 @@ pub const SHOTS: [Shot; 12] = [
 ];
 
 /// The left seat's view ahead, as `--capture-flight`'s `cockpit-ahead`.
-const SEAT: cockpit::Look = cockpit::Look { yaw: 0.0, pitch: -0.05 };
+const SEAT: cockpit::Look = cockpit::Look { yaw: 0.0, pitch: -0.05, head: DVec3::ZERO };
 
 /// How a suite runs: the frames timed per shot, the render scale and the stand-in load.
 #[derive(Clone, Copy, Debug)]

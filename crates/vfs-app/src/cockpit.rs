@@ -58,9 +58,60 @@ pub struct Look {
     pub yaw: f64,
     /// Above the nose.
     pub pitch: f64,
+    /// Where the head has moved from the design eye point, model metres ([`HeadMotion`]).
+    pub head: DVec3,
+}
+
+/// The pilot's head moving with the aircraft's accelerations: a damped spring on the seat, so a
+/// pull-up's g sinks the head HEAD_PER_G for each g past one, and a push to one side leaves it to
+/// the other, settling in about a second, at most HEAD_TRAVEL_M from the design eye. Only the
+/// vertical and side forces the sensors give (load factor and the slip ball); none fore and aft.
+/// Estimates, for the feel of it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct HeadMotion {
+    offset: DVec3,
+    rate: DVec3,
+}
+
+const HEAD_PER_G: f64 = 0.025;
+const HEAD_TRAVEL_M: f64 = 0.05;
+const HEAD_HZ: f64 = 1.6;
+const HEAD_DAMPING: f64 = 0.6;
+
+impl HeadMotion {
+    /// Steps the head `dt` seconds (at most a quarter of a second) towards where `snapshot`'s
+    /// accelerations hold it, and returns where it is from the design eye, model metres.
+    pub fn step(&mut self, snapshot: &SimulationSnapshot, dt: f64) -> DVec3 {
+        self.step_with(snapshot.sensors.load_factor, snapshot.sensors.slip, dt)
+    }
+
+    /// [`Self::step`] under `load_factor` (g along the aircraft's up) and `slip` (the ball's
+    /// angle, radians, towards the right).
+    fn step_with(&mut self, load_factor: f64, slip: f64, dt: f64) -> DVec3 {
+        let g = if load_factor.is_finite() { load_factor } else { 1.0 };
+        let side = if slip.is_finite() { slip.tan() * g } else { 0.0 };
+        // Model axes are forward, up and right.
+        let held = (DVec3::new(0.0, -(g - 1.0), -side) * HEAD_PER_G).clamp_length_max(HEAD_TRAVEL_M);
+        let omega = std::f64::consts::TAU * HEAD_HZ;
+        let mut left = if dt.is_finite() { dt.clamp(0.0, 0.25) } else { 0.0 };
+        while left > 0.0 {
+            let h = left.min(1.0 / 240.0);
+            let pull = (held - self.offset) * omega * omega - self.rate * 2.0 * HEAD_DAMPING * omega;
+            self.rate += pull * h;
+            self.offset += self.rate * h;
+            left -= h;
+        }
+        self.offset = self.offset.clamp_length_max(HEAD_TRAVEL_M);
+        self.offset
+    }
 }
 
 impl Look {
+    /// Where the eye is, model metres.
+    fn eye(self) -> DVec3 {
+        EYE + self.head
+    }
+
     /// The view's forward, right and up in body axes (forward, right, down).
     fn axes(self) -> (DVec3, DVec3, DVec3) {
         let (sin_yaw, cos_yaw) = self.yaw.sin_cos();
@@ -81,7 +132,7 @@ impl Look {
         let pose = BodyTransform::from_snapshot(snapshot);
         let (forward, _, up) = self.axes();
         FrameInputs {
-            eye_ecef: pose.position_ecef + pose.body_to_ecef * (MODEL_TO_BODY_DMAT3 * EYE),
+            eye_ecef: pose.position_ecef + pose.body_to_ecef * (MODEL_TO_BODY_DMAT3 * self.eye()),
             forward: (pose.body_to_ecef * forward).as_vec3(),
             up: (pose.body_to_ecef * up).as_vec3(),
             fov_y: FOV_DEG.to_radians(),
@@ -99,13 +150,13 @@ impl Look {
         let across = (2.0 * x / width - 1.0) * tan * width / height;
         let along = (1.0 - 2.0 * y / height) * tan;
         let body = (forward + right * across + up * along).normalize();
-        Ray { origin: EYE.as_vec3(), direction: (BODY_TO_MODEL_DMAT3 * body).as_vec3() }
+        Ray { origin: self.eye().as_vec3(), direction: (BODY_TO_MODEL_DMAT3 * body).as_vec3() }
     }
 
     /// Where model-space `point` appears in a `width` × `height` view, or `None` behind the eye.
     pub fn pixel(self, point: DVec3, (width, height): (f64, f64)) -> Option<(f64, f64)> {
         let (forward, right, up) = self.axes();
-        let body = MODEL_TO_BODY_DMAT3 * (point - EYE);
+        let body = MODEL_TO_BODY_DMAT3 * (point - self.eye());
         let depth = body.dot(forward);
         if depth <= 0.0 {
             return None;
@@ -559,7 +610,8 @@ mod tests {
         let close = |a: DVec3, b: DVec3| (a - b).length() < 1e-9;
         let ahead = Look::default().axes();
         assert!(close(ahead.0, DVec3::X) && close(ahead.1, DVec3::Y) && close(ahead.2, -DVec3::Z));
-        let left_and_down = Look { yaw: -90_f64.to_radians(), pitch: -30_f64.to_radians() }.axes();
+        let left_and_down =
+            Look { yaw: -90_f64.to_radians(), pitch: -30_f64.to_radians(), ..Look::default() }.axes();
         assert!(close(left_and_down.0, DVec3::new(0.0, -0.75_f64.sqrt(), 0.5)), "{left_and_down:?}");
         assert!((left_and_down.2.dot(left_and_down.0)).abs() < 1e-12 && left_and_down.2.z < 0.0);
 
@@ -576,10 +628,10 @@ mod tests {
 
         let mut look = Look::default();
         look.turn(1e6, -1e6);
-        assert_eq!(look, Look { yaw: 2.6, pitch: 1.2 });
+        assert_eq!(look, Look { yaw: 2.6, pitch: 1.2, ..Look::default() });
 
         // A point's pixel and the ray through that pixel agree.
-        let look = Look { yaw: 0.3, pitch: -0.4 };
+        let look = Look { yaw: 0.3, pitch: -0.4, ..Look::default() };
         let point = DVec3::new(0.9, 0.2, 0.1);
         let pixel = look.pixel(point, size).unwrap();
         let ray = look.ray(pixel, size).direction.as_dvec3();
@@ -597,7 +649,7 @@ mod tests {
         let (map, size) = (InteractionMap::trainer180(), (1600.0, 900.0));
         let full = Controls { throttle: 1.0, ..Controls::default() };
         let joints = posed(&map, &JointValues::default(), &full, Wiring::default());
-        let look = Look { yaw: 0.12, pitch: -0.4 };
+        let look = Look { yaw: 0.12, pitch: -0.4, ..Look::default() };
         let pixel = look.pixel(THROTTLE_KNOB, size).unwrap();
         let (_, control) =
             map.pick(&asset, &joints, look.ray(pixel, size)).expect("nothing under the throttle");
@@ -900,5 +952,53 @@ mod tests {
         assert!(inside.hidden_prefixes.iter().any(|p| "seat_front_left_back".starts_with(p.as_str())));
         assert!(!cockpit_visibility(false).drawn);
         assert!(cockpit_visibility(true).drawn && cockpit_visibility(true).glass);
+    }
+}
+
+#[cfg(test)]
+mod head_tests {
+    use super::*;
+
+    /// Level flight leaves the head at the design eye; a 2 g pull sinks it 2.5 cm within about a
+    /// second, without overshooting far; a push to the right leaves it to the left; and nothing it
+    /// reads moves it past 5 cm.
+    #[test]
+    fn the_head_sinks_under_g_sways_from_side_forces_and_settles() {
+        let mut head = HeadMotion::default();
+        for _ in 0..60 {
+            assert_eq!(head.step_with(1.0, 0.0, 1.0 / 60.0), DVec3::ZERO);
+        }
+        let (mut lowest, mut at_a_second) = (0.0_f64, DVec3::ZERO);
+        for frame in 0..180 {
+            let at = head.step_with(2.0, 0.0, 1.0 / 60.0);
+            lowest = lowest.min(at.y);
+            if frame == 59 {
+                at_a_second = at;
+            }
+        }
+        assert!((at_a_second.y + 0.025).abs() < 0.004, "a second into 2 g: {at_a_second}");
+        assert!(lowest > -0.025 * 1.2, "it overshoots to {lowest}");
+        assert!(at_a_second.x == 0.0 && at_a_second.z.abs() < 1e-12);
+        let mut side = HeadMotion::default();
+        let at = (0..120).map(|_| side.step_with(1.0, 0.2, 1.0 / 60.0)).last().unwrap();
+        assert!(at.z < -0.004 && at.y.abs() < 1e-9, "pushed right, it stays left: {at}");
+        let mut wild = HeadMotion::default();
+        for _ in 0..600 {
+            let at = wild.step_with(9.0, 1.4, 0.25);
+            assert!(at.length() <= HEAD_TRAVEL_M + 1e-12, "{at}");
+        }
+        assert!(wild.step_with(f64::NAN, f64::NAN, f64::NAN).is_finite());
+    }
+
+    /// The view, the pick ray and the pixel of a point all move with the head together.
+    #[test]
+    fn the_head_moves_the_eye_the_ray_and_the_pixels_alike() {
+        let still = Look::default();
+        let moved = Look { head: DVec3::new(0.0, -0.03, 0.01), ..still };
+        assert_eq!(moved.ray((800.0, 450.0), (1600.0, 900.0)).origin, (EYE + moved.head).as_vec3());
+        let ahead = EYE + DVec3::new(1.0, 0.0, 0.0);
+        let (x, y) = moved.pixel(ahead + moved.head, (1600.0, 900.0)).unwrap();
+        let (sx, sy) = still.pixel(ahead, (1600.0, 900.0)).unwrap();
+        assert!((x - sx).abs() < 1e-9 && (y - sy).abs() < 1e-9);
     }
 }
