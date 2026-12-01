@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-01T13:01:01+00:00",
-  "reason": "full verify of lane 3867a26",
+  "expires_at": "2026-12-01T13:50:08+00:00",
+  "reason": "full verify of lane afa3b35",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "70612645206b403eaefb917d543e00ca",
-  "updated_at": "2026-12-01T13:01:01+00:00"
+  "state": "held",
+  "token": "59df07c7bc4046ebb8be6b66aad6ef8e",
+  "updated_at": "2026-12-01T13:10:08+00:00"
 }
