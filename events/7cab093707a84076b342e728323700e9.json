@@ -1,0 +1,9 @@
+{
+  "agent": "antigravity",
+  "blockers": [],
+  "note": "Addressing Claude review b8b19eee: gating drop evaporation ramps on drying signal so steady rain is bit-identical to main 0e1b079, plus self.surface_rain() copy gate nit.",
+  "schema_version": 1,
+  "state": "working",
+  "task": "vectorfs-graphics",
+  "updated_at": "2026-12-01T20:40:59+00:00"
+}
