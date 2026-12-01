@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-01T19:23:25+00:00",
+  "expires_at": "2026-12-01T18:54:55+00:00",
   "reason": "verify the dusk cumulus merge f087f16 before pushing main",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "fc537a4ff85448bb8cada78c9a97dfd3",
-  "updated_at": "2026-12-01T18:43:25+00:00"
+  "updated_at": "2026-12-01T18:54:55+00:00"
 }
