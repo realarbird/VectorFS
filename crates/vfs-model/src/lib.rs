@@ -567,6 +567,63 @@ mod tests {
         write_rgba_png(&rear_path, width, height, &rear_pixels);
     }
 
+    /// Snow lies on a model only where its pass holds it (an airport's structures): a triangle
+    /// whose normal faces up (the loader's model-space up, as the synthetic triangle has none of its
+    /// own), seen from 2.5 m to its side, whitens under full snow cover when it holds snow; when it
+    /// doesn't (the aircraft) the frame is the same byte for byte as with no snow at all.
+    #[test]
+    fn snow_lies_only_on_a_model_that_holds_it() {
+        let glb = build_synthetic_glb(
+            r#"{"name": "roof", "doubleSided": true,
+                "pbrMetallicRoughness": {"baseColorFactor": [0.25, 0.18, 0.12, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.9}}"#,
+        );
+        let asset = Arc::new(GlbAsset::from_slice(&glb).expect("synthetic roof"));
+        let (lat, lon) = (43.6073 * DEG, -110.7377 * DEG);
+        let [north, _east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let up = -down;
+        let pose = BodyTransform::from_geodetic(lat, lon, 1.0, 0.0, 0.0, 0.0);
+        assert!((pose.body_to_ecef * (MODEL_TO_BODY_DMAT3 * DVec3::Y)).dot(up) > 0.99, "model up is up");
+        // The triangle stands in the model's x-y plane, facing the model's z, the aircraft's right.
+        let middle =
+            pose.position_ecef + pose.body_to_ecef * (MODEL_TO_BODY_DMAT3 * DVec3::new(0.33, 0.33, 0.0));
+        let right = pose.body_to_ecef * DVec3::Y;
+        let inputs = FrameInputs {
+            eye_ecef: middle + right * 2.5,
+            forward: (-right).as_vec3(),
+            up: up.as_vec3(),
+            fov_y: 20.0f32.to_radians(),
+            sun: (up * 0.8 + north * 0.6).normalize().as_vec3(),
+            exposure: Exposure::Manual(10.0),
+            dt: 1.0 / 60.0,
+        };
+        let (width, height) = (64, 48);
+        let frame = |holds: bool, snow: Option<f32>| -> Option<Vec<u8>> {
+            let mut capture = Capture::for_test(width, height)?;
+            capture.add_reference_ground();
+            let view_layout = capture.renderer_mut().view_layout().clone();
+            let mut pass = AircraftModelPass::from_asset(capture.gpu(), &view_layout, Arc::clone(&asset));
+            pass.set_holds_snow(holds);
+            pass.controller().set_pose(pose);
+            capture.renderer_mut().add_pass(Box::new(pass));
+            if let Some(snow) = snow {
+                capture.renderer_mut().set_snow_cover(snow);
+            }
+            let mut pixels = Vec::new();
+            for _ in 0..6 {
+                pixels = capture.frame(&inputs).expect("frame");
+            }
+            Some(pixels)
+        };
+        let Some(bare) = frame(false, None) else { return };
+        assert_eq!(frame(false, Some(1.0)).unwrap(), bare, "the aircraft holds no snow");
+        assert_eq!(frame(true, None).unwrap(), bare, "no snow, no change");
+        let snowed = frame(true, Some(1.0)).unwrap();
+        let luma = |p: &[u8]| (f64::from(p[0]) + f64::from(p[1]) + f64::from(p[2])) / 3.0;
+        let lighter = bare.chunks(4).zip(snowed.chunks(4)).filter(|(a, b)| luma(b) > luma(a) + 30.0).count();
+        eprintln!("{lighter} of {} pixels whiter under snow", width * height);
+        assert!(lighter > (width * height / 20) as usize, "only {lighter} pixels whitened");
+    }
+
     fn resolve_trainer180_cockpit_glb() -> Option<PathBuf> {
         if let Ok(assets_out) = std::env::var("VFS_ASSETS_OUT") {
             let candidate = Path::new(&assets_out).join("trainer180").join("trainer180_cockpit.glb");

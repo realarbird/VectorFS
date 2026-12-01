@@ -43,7 +43,8 @@ struct DrawUniform {
     // mod 600); w: per-pane hash seed.
     rain_state: vec4f,
     // Curved-pane arc-length unwrap (0 radius = flat): x: mean wrap radius (m), y: min vertex
-    // projection onto pane normal (m), z: centre projection onto e2 (m).
+    // projection onto pane normal (m), z: centre projection onto e2 (m). w: 1 where the model
+    // holds snow (an airport's structures; never the aircraft or its cockpit).
     rain_wrap: vec4f,
 }
 
@@ -133,7 +134,7 @@ fn fs_main(in: Varyings, @builtin(front_facing) front_facing: bool) -> GBuffer {
 
     let mr_sample = textureSample(mr_tex, mat_sampler, sample_uv);
     let metallic = clamp(material.emissive_metallic.w * mr_sample.b, 0.0, 1.0);
-    let roughness = clamp(material.roughness_normal_occ_cutoff.x * mr_sample.g, 0.04, 1.0);
+    var roughness = clamp(material.roughness_normal_occ_cutoff.x * mr_sample.g, 0.04, 1.0);
 
     let occ_sample = textureSample(occlusion_tex, mat_sampler, sample_uv).r;
     let occ_strength = material.roughness_normal_occ_cutoff.z;
@@ -182,6 +183,16 @@ fn fs_main(in: Varyings, @builtin(front_facing) front_facing: bool) -> GBuffer {
     var emitted = material.emissive_metallic.xyz * emissive_sample * draw.emission.x;
     if (is_panel_atlas) {
         emitted += base_color.rgb * base_color.rgb * draw.emission.y;
+    }
+
+    // Snow on a structure that holds it (`draw.rain_wrap.w`), as on the ground (view.wgsl): by the
+    // face's slope, so walls stay bare and roofs whiten, evenly rather than in the ground's
+    // patches, and never on glass. Without snow, or on the aircraft, nothing here runs.
+    if (view.detail.w > 0.0 && draw.rain_wrap.w > 0.5 && alpha_mode != 2u) {
+        let up = vec3f(view.ecef_to_local[0].z, view.ecef_to_local[1].z, view.ecef_to_local[2].z);
+        let snow = snow_lying(view.detail.w, 0.5) * snow_holds(dot(n, up));
+        final_albedo = mix(final_albedo, SNOW_ALBEDO, snow);
+        roughness = mix(roughness, SNOW_ROUGHNESS, snow);
     }
 
     var out: GBuffer;
