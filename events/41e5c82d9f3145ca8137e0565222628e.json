@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-12-01T05:21:21+00:00",
+  "reason": "claude: bench suite smoke run at b6d04db (3 frames a shot)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "ed065bbfff134d0088709035339731fd",
+  "updated_at": "2026-12-01T05:21:21+00:00"
+}
