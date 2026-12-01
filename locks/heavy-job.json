@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-01T09:24:37+00:00",
+  "expires_at": "2026-12-01T08:47:06+00:00",
   "reason": "claude: KJAC terminal under snow from above",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "764d5778566041c081758f046c94187a",
-  "updated_at": "2026-12-01T08:44:37+00:00"
+  "updated_at": "2026-12-01T08:47:06+00:00"
 }
