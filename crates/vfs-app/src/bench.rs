@@ -135,6 +135,7 @@ struct Shown {
     wet: f32,
     rain: f32,
     snow: f32,
+    snow_cover: f32,
 }
 
 impl Shown {
@@ -146,6 +147,7 @@ impl Shown {
                 wet: 0.0,
                 rain: 0.0,
                 snow: 0.0,
+                snow_cover: 0.0,
             });
         };
         let observed = vfs_world::metar::parse_metar(raw, Weather::default(), utc as i64, airport.elevation)
@@ -156,6 +158,7 @@ impl Shown {
             wet: dev::wetness_from_metar(raw),
             rain: dev::rain_from_metar(raw),
             snow: dev::snow_from_metar(raw),
+            snow_cover: dev::snow_cover_from_metar(raw),
         })
     }
 }
@@ -326,6 +329,7 @@ fn dress(stage: &mut Stage, world: &world::World, held: &Held, shown: &Shown, se
     renderer.set_wetness(shown.wet);
     renderer.set_rain(shown.rain);
     renderer.set_snow(shown.snow);
+    renderer.set_snow_cover(shown.snow_cover);
 }
 
 /// Takes `shot`: places and flies the aircraft, waits for the view to settle, saves the frame and

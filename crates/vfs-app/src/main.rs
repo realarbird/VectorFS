@@ -15,7 +15,8 @@
 //! the plan's twelve fixed shots and times each (see `bench.rs`); `--frames 60` times that many
 //! frames a shot rather than 240.
 //! `--wet 0.8` shows paved surfaces that wet (0 to 1; a METAR with rain sets it too), and
-//! `--rain 0.7` and `--snow 0.7` show rain or snow falling that hard around the eye (likewise).
+//! `--rain 0.7` and `--snow 0.7` show rain or snow falling that hard around the eye (likewise), and
+//! `--snow-cover 1` snow lying on the ground (0 to 1; a METAR with snow sets it too).
 //! `--metar "KJAC 101853Z 19012KT 3SM RA BR OVC008 04/03 A2992"` shows a capture flight in that
 //! report's cloud, visibility, wind, rain, snow and wet pavement, read as the window reads a
 //! fetched one; the flags above override it. `--wind 15`
@@ -222,6 +223,7 @@ fn main() -> Result<()> {
     let wet = number(&args, "--wet", "a wetness from 0 to 1")?;
     let rain = number(&args, "--rain", "a rain intensity from 0 to 1")?;
     let snow = number(&args, "--snow", "a snow intensity from 0 to 1")?;
+    let snow_cover = number(&args, "--snow-cover", "a snow cover from 0 to 1")?;
     let wind = number(&args, "--wind", "a wind speed in knots")?;
     let visibility = number(&args, "--visibility", "a visibility in metres")?;
     let metar = args.iter().position(|arg| arg == "--metar").and_then(|i| args.get(i + 1)).cloned();
@@ -278,7 +280,7 @@ fn main() -> Result<()> {
             time,
             render_scale,
             stand_in,
-            ShownWeather { wet, rain, snow, wind, visibility, metar },
+            ShownWeather { wet, rain, snow, snow_cover, wind, visibility, metar },
         );
     }
     let event_loop = EventLoop::new()?;
@@ -293,6 +295,7 @@ fn main() -> Result<()> {
         wet,
         rain,
         snow,
+        snow_cover,
         ..Shell::default()
     };
     event_loop.run_app(&mut shell)?;
@@ -608,8 +611,8 @@ fn cloud_layer(
     })
 }
 
-/// Weather a capture flight shows without flying in it: `--wet`, `--rain`, `--snow`, `--wind`,
-/// `--visibility` and `--metar`.
+/// Weather a capture flight shows without flying in it: `--wet`, `--rain`, `--snow`,
+/// `--snow-cover`, `--wind`, `--visibility` and `--metar`.
 #[derive(Clone, Debug, Default)]
 struct ShownWeather {
     /// How wet paved surfaces look, 0 to 1.
@@ -618,6 +621,8 @@ struct ShownWeather {
     rain: Option<f32>,
     /// How hard snow falls around the eye, 0 to 1.
     snow: Option<f32>,
+    /// How much snow lies on the ground, 0 to 1.
+    snow_cover: Option<f32>,
     /// The wind water ripples under, in knots from the west.
     wind: Option<f32>,
     /// How far one sees, metres.
@@ -1093,7 +1098,7 @@ fn capture_flight(
     stand_in: Option<f32>,
     shown: ShownWeather,
 ) -> Result<()> {
-    let ShownWeather { wet, rain, snow, wind, visibility, metar } = shown;
+    let ShownWeather { wet, rain, snow, snow_cover, wind, visibility, metar } = shown;
     // The aircraft's lights and panel are on from sunset, as a pilot has them.
     let night = matches!(time, CaptureTime::Night | CaptureTime::Dusk);
     // The flight itself flies the default weather.
@@ -1130,9 +1135,11 @@ fn capture_flight(
     let wet = wet.or_else(|| reported(dev::wetness_from_metar));
     let rain = rain.or_else(|| reported(dev::rain_from_metar));
     let snow = snow.or_else(|| reported(dev::snow_from_metar));
+    let snow_cover = snow_cover.or_else(|| reported(dev::snow_cover_from_metar));
     if let Some(observation) = &observed {
         println!(
-            "showing {}: cloud {:.2} at {:.0} m, visibility {:.0} m, rain {:.2}, snow {:.2}, wet {:.2}",
+            "showing {}: cloud {:.2} at {:.0} m, visibility {:.0} m, rain {:.2}, snow {:.2}, wet {:.2}, \
+             snow cover {:.2}",
             observation.raw,
             look.cloud_coverage,
             look.cloud_base,
@@ -1140,6 +1147,7 @@ fn capture_flight(
             rain.unwrap_or(0.0),
             snow.unwrap_or(0.0),
             wet.unwrap_or(0.0),
+            snow_cover.unwrap_or(0.0),
         );
     }
     let look_wind = wind.map_or((look.wind_direction, look.wind_speed), |kt| (270.0, f64::from(kt) * KNOT));
@@ -1155,6 +1163,7 @@ fn capture_flight(
     capture.renderer_mut().set_wetness(wet.unwrap_or(0.0));
     capture.renderer_mut().set_rain(rain.unwrap_or(0.0));
     capture.renderer_mut().set_snow(snow.unwrap_or(0.0));
+    capture.renderer_mut().set_snow_cover(snow_cover.unwrap_or(0.0));
     let (tooltip, pointer) = vfs_ui::Tooltip::new(capture.gpu(), CAPTURE_FORMAT)?;
     capture.renderer_mut().add_overlay(Box::new(tooltip));
     let (mut dev, pass) = dev::DevOverlay::offscreen(
@@ -1572,6 +1581,8 @@ struct Shell {
     rain: Option<f32>,
     /// `--snow`: how hard snow falls until a METAR or the overlay says otherwise.
     snow: Option<f32>,
+    /// `--snow-cover`: how much snow lies on the ground until a METAR or the overlay says otherwise.
+    snow_cover: Option<f32>,
     /// Whether the developer overlay asked for pass times and the GPU can give them, and their
     /// running averages.
     gpu_timing: bool,
@@ -1653,6 +1664,10 @@ impl Shell {
         if let Some(snow) = self.snow {
             renderer.set_snow(snow);
             dev.set_snow(renderer.snow());
+        }
+        if let Some(cover) = self.snow_cover {
+            renderer.set_snow_cover(cover);
+            dev.set_snow_cover(renderer.snow_cover());
         }
         self.dev = Some(dev);
         self.world = Some(world);
@@ -1754,6 +1769,11 @@ impl Shell {
             dev::Request::Snow(snow) => {
                 if let Some(renderer) = &mut self.renderer {
                     renderer.set_snow(snow);
+                }
+            }
+            dev::Request::SnowCover(cover) => {
+                if let Some(renderer) = &mut self.renderer {
+                    renderer.set_snow_cover(cover);
                 }
             }
             dev::Request::Cirrus(cirrus) => self.cirrus = cirrus,

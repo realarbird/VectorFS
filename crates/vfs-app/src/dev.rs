@@ -57,6 +57,8 @@ pub enum Request {
     Rain(f32),
     /// How hard snow falls around the eye, 0 to 1.
     Snow(f32),
+    /// How much snow lies on the ground, 0 to 1.
+    SnowCover(f32),
     /// Cirrus: its cover, 0 to 1, and its base over the station, metres.
     Cirrus(Cirrus),
 }
@@ -216,6 +218,8 @@ pub struct DevOverlay {
     live: Live,
     /// How hard snow falls: from the last METAR, or set by hand.
     snow: f32,
+    /// How much snow lies on the ground: from the last METAR, or set by hand.
+    snow_cover: f32,
     /// Cirrus: from the last METAR's high layers, or set by hand.
     cirrus: Cirrus,
 }
@@ -296,6 +300,7 @@ impl DevOverlay {
             wetness: 0.0,
             rain: 0.0,
             snow: 0.0,
+            snow_cover: 0.0,
             cirrus: Cirrus::default(),
             live: Live::default(),
         };
@@ -325,6 +330,11 @@ impl DevOverlay {
     /// Shows `snow` on the falling snow slider, as set from outside.
     pub fn set_snow(&mut self, snow: f32) {
         self.snow = snow;
+    }
+
+    /// Shows `cover` on the snow on the ground slider, as set from outside.
+    pub fn set_snow_cover(&mut self, cover: f32) {
+        self.snow_cover = cover;
     }
 
     /// Shows a message from the window, such as why a request failed.
@@ -411,6 +421,7 @@ impl DevOverlay {
             wetness: self.wetness,
             rain: self.rain,
             snow: self.snow,
+            snow_cover: self.snow_cover,
             cirrus: self.cirrus,
         }
     }
@@ -425,6 +436,8 @@ impl DevOverlay {
         requests.push(Request::Rain(self.rain));
         self.snow = shown.snow;
         requests.push(Request::Snow(self.snow));
+        self.snow_cover = shown.snow_cover;
+        requests.push(Request::SnowCover(self.snow_cover));
         self.cirrus = shown.cirrus;
         requests.push(Request::Cirrus(self.cirrus));
     }
@@ -461,6 +474,7 @@ impl DevOverlay {
                     wetness: wetness_from_metar(&observation.raw),
                     rain: rain_from_metar(&observation.raw),
                     snow: snow_from_metar(&observation.raw),
+                    snow_cover: snow_cover_from_metar(&observation.raw),
                     cirrus: cirrus_from_metar(&observation),
                 };
                 if self.live.eases(had_report) {
@@ -684,6 +698,12 @@ impl DevOverlay {
             if ui.add(slider).changed() {
                 self.live.ease = None;
                 requests.push(Request::Snow(self.snow));
+            }
+            let slider =
+                egui::Slider::new(&mut self.snow_cover, 0.0..=1.0).text("snow on the ground (look only)");
+            if ui.add(slider).changed() {
+                self.live.ease = None;
+                requests.push(Request::SnowCover(self.snow_cover));
             }
             let slider = egui::Slider::new(&mut self.cirrus.cover, 0.0..=1.0).text("cirrus (look only)");
             if ui.add(slider).changed() {
@@ -1098,6 +1118,52 @@ pub fn snow_from_metar(raw: &str) -> f32 {
     })
 }
 
+/// How much snow a METAR says lies on the ground, 0 to 1 (`Renderer::set_snow_cover`): all the
+/// open ground under snow falling (`SN`, `+SN`), 0.7 under light snow, 0.5 under snow grains
+/// alone and 0.8 just after snow (`RESN`); all of it with a snow depth of an inch or more (the
+/// US remark `4/sss`, in inches), falling or not. At 1 or 2 degrees it is half that, wet snow
+/// lying thin, and over 2 degrees none lies. A report says nothing of snow lying from days
+/// before: without any, none is shown. Estimates.
+pub fn snow_cover_from_metar(raw: &str) -> f32 {
+    let falling =
+        reports(raw).iter().filter(|report| report.snow || report.grains).fold(0.0, |cover: f32, report| {
+            let this = match (report.recent, report.snow, report.intensity) {
+                (true, _, _) => 0.8,
+                (false, false, _) => 0.5,
+                (false, true, Intensity::Light) => 0.7,
+                (false, true, Intensity::Moderate | Intensity::Heavy) => 1.0,
+            };
+            cover.max(this)
+        });
+    let deep = raw
+        .split_whitespace()
+        .skip_while(|token| *token != "RMK")
+        .filter_map(|token| token.strip_prefix("4/"))
+        .any(|inches| inches.len() == 3 && inches.parse::<u32>().is_ok_and(|inches| inches >= 1));
+    let cover = if deep { 1.0 } else { falling };
+    match reported_temperature(raw) {
+        Some(celsius) if celsius > 2 => 0.0,
+        Some(celsius) if celsius > 0 => 0.5 * cover,
+        _ => cover,
+    }
+}
+
+/// The temperature a METAR reports, whole degrees Celsius (`M05/M07` is -5): the first
+/// temperature and dewpoint group before any remarks or trend.
+fn reported_temperature(raw: &str) -> Option<i32> {
+    let observed = |token: &&str| !matches!(*token, "RMK" | "TEMPO" | "BECMG" | "NOSIG");
+    raw.split_whitespace().take_while(observed).find_map(|token| {
+        let (temperature, dewpoint) = token.split_once('/')?;
+        let degrees = |text: &str| -> Option<i32> {
+            let (sign, digits) = text.strip_prefix('M').map_or((1, text), |rest| (-1, rest));
+            (digits.len() == 2 && digits.bytes().all(|b| b.is_ascii_digit()))
+                .then(|| sign * digits.parse::<i32>().unwrap_or(0))
+        };
+        (dewpoint == "//" || degrees(dewpoint).is_some()).then_some(())?;
+        degrees(temperature)
+    })
+}
+
 fn csv_row(snapshot: &SimulationSnapshot) -> String {
     let s = &snapshot.sensors;
     let utc = chrono::DateTime::from_timestamp_millis(s.utc as i64)
@@ -1148,6 +1214,7 @@ struct Shown {
     wetness: f32,
     rain: f32,
     snow: f32,
+    snow_cover: f32,
     cirrus: Cirrus,
 }
 
@@ -1229,6 +1296,7 @@ fn ease_shown(from: &Shown, to: &Shown, t: f64) -> Shown {
         wetness: blend(from.wetness, to.wetness),
         rain: blend(from.rain, to.rain),
         snow: blend(from.snow, to.snow),
+        snow_cover: blend(from.snow_cover, to.snow_cover),
         // Cirrus coming or going fades at the height it has; the ends are the reports' own.
         cirrus: Cirrus {
             cover: blend(from.cirrus.cover, to.cirrus.cover),
@@ -1430,6 +1498,33 @@ mod tests {
         assert_eq!((rain_from_metar(snowing), wetness_from_metar(snowing)), (0.0, 0.0));
     }
 
+    /// Snow lies under snow falling at the station, or with a snow depth reported, unless it is too
+    /// warm for it to lie; rain, and snow only nearby or forecast, lay none.
+    #[test]
+    fn snow_lies_where_the_station_reports_it_falling_or_deep() {
+        let cover = |weather: &str, temperature: &str| {
+            snow_cover_from_metar(&format!("KJAC 101853Z 19010KT 1SM {weather} OVC012 {temperature} A2992"))
+        };
+        assert_eq!(cover("SN", "M05/M07"), 1.0);
+        assert_eq!(cover("+SN BLSN", "M10/M12"), 1.0);
+        assert_eq!(cover("-SN", "M02/M04"), 0.7);
+        assert_eq!(cover("SG", "M02/M04"), 0.5);
+        assert_eq!(cover("RESN", "M02/M04"), 0.8);
+        assert_eq!(cover("-SN", "01/M01"), 0.35, "wet snow at 1 degree lies thin");
+        assert_eq!(cover("SN", "03/01"), 0.0, "too warm to lie");
+        assert_eq!(cover("RA", "M01/M03"), 0.0);
+        assert_eq!(cover("VCSH", "M05/M07"), 0.0);
+        assert_eq!(cover("-SN", "//"), 0.7, "no temperature: as reported");
+        let deep = "KJAC 101856Z 19010KT 10SM FEW040 M08/M12 A3001 RMK AO2 4/012";
+        assert_eq!(snow_cover_from_metar(deep), 1.0, "a foot on the ground, none falling");
+        let none = "KJAC 101856Z 19010KT 10SM FEW040 M08/M12 A3001 RMK AO2 4/000";
+        assert_eq!(snow_cover_from_metar(none), 0.0);
+        let forecast = "EGLL 101850Z 24012KT 9999 FEW030 M01/M03 Q1012 TEMPO 4000 SN";
+        assert_eq!(snow_cover_from_metar(forecast), 0.0);
+        assert_eq!(reported_temperature("KJAC 101853Z 19010KT 1 1/2SM -SN OVC012 M05/M07 A2992"), Some(-5));
+        assert_eq!(reported_temperature("KJAC 101853Z 19010KT 10SM CLR 12/// A2992"), Some(12));
+    }
+
     /// Live weather eases between reports: the ends are the reports themselves, the wind turns the
     /// shorter way (from 350 to 010 through north), and the middle is halfway for everything else.
     #[test]
@@ -1439,6 +1534,7 @@ mod tests {
             wetness: 0.0,
             rain: 0.0,
             snow: 0.0,
+            snow_cover: 0.0,
             cirrus: Cirrus::default(),
         };
         a.weather.wind_direction = 350.0;
@@ -1448,6 +1544,7 @@ mod tests {
             wetness: 0.8,
             rain: 0.7,
             snow: 0.0,
+            snow_cover: 0.6,
             cirrus: Cirrus { cover: 0.4, base_agl: 8_000.0 },
         };
         b.weather.wind_direction = 10.0;
@@ -1458,7 +1555,7 @@ mod tests {
         let half = ease_shown(&a, &b, 0.5);
         assert!(half.weather.wind_direction.min(360.0 - half.weather.wind_direction) < 1e-9, "{half:?}");
         assert_eq!(half.weather.qnh, 1010.0);
-        assert_eq!((half.wetness, half.rain), (0.4, 0.35));
+        assert_eq!((half.wetness, half.rain, half.snow_cover), (0.4, 0.35, 0.3));
         // Eased in: a tenth of the way in time is under a tenth of the way.
         assert!(ease_shown(&a, &b, 0.1).weather.qnh < 1002.0);
         assert_eq!(ease_shown(&a, &b, 7.0), ease_shown(&a, &b, 1.0));
@@ -1483,6 +1580,7 @@ mod tests {
             wetness: 0.0,
             rain: 0.0,
             snow: 0.0,
+            snow_cover: 0.0,
             cirrus: Cirrus::default(),
         };
         a.weather.qnh = 1000.0;
