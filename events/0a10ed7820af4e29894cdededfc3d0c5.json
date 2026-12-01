@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-12-01T09:28:42+00:00",
+  "reason": "claude: full verify at adc3870 (bench suite, snow)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "e07a1e5d291e4ae99329e9f3f007beda",
+  "updated_at": "2026-12-01T08:48:42+00:00"
+}
