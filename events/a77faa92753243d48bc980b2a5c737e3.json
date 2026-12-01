@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "antigravity",
+  "expires_at": "2026-12-01T22:40:56+00:00",
+  "reason": "Finish 1600x900 release terrain A/B compare",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "3679936215074221a222be6f42d90fd7",
+  "updated_at": "2026-12-01T22:40:56+00:00"
+}
