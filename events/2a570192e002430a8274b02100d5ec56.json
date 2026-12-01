@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-12-01T23:30:49+00:00",
+  "reason": "Review A/B of Antigravity's terrain fast path 4add9dd: GPU frames main vs branch, release build",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "831f98ed9ffa4491b52b3c3951e1f138",
+  "updated_at": "2026-12-01T22:50:49+00:00"
+}

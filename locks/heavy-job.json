@@ -1,10 +1,10 @@
 {
-  "agent": "antigravity",
-  "expires_at": "2026-12-01T22:45:10+00:00",
-  "reason": "Final 1600x900 release A/B byte-identity + gbuffer timing on final terrain.wgsl",
+  "agent": "claude",
+  "expires_at": "2026-12-01T23:30:49+00:00",
+  "reason": "Review A/B of Antigravity's terrain fast path 4add9dd: GPU frames main vs branch, release build",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "eb12bdad407c4954be43be7f89c5e7ea",
-  "updated_at": "2026-12-01T22:45:10+00:00"
+  "state": "held",
+  "token": "831f98ed9ffa4491b52b3c3951e1f138",
+  "updated_at": "2026-12-01T22:50:49+00:00"
 }
