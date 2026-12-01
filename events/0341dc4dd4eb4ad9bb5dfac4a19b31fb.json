@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-12-01T08:43:54+00:00",
+  "reason": "claude: KJAC airport views under snow",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "a0ac73dc5feb41d0ab608d63cecbb127",
+  "updated_at": "2026-12-01T08:43:54+00:00"
+}
