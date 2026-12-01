@@ -164,9 +164,9 @@ impl Emission {
 pub struct WindshieldRain {
     /// Whether this model's glass panes collect and streak rain when the renderer's rain > 0.
     pub enabled: bool,
-    /// When true (from inside the cockpit), dry areas of the glass emit nothing (`discard`),
-    /// avoiding outdoor sky reflection and tint over the cabin view so dry cockpit frames remain
-    /// byte-for-byte unchanged.
+    /// When true (from inside the cockpit), dry areas of the glass emit nothing (`discard`) but
+    /// the light of scratches the sun ahead catches, avoiding outdoor sky reflection and tint over
+    /// the cabin view, so dry cockpit frames with no scratch lit remain byte-for-byte unchanged.
     pub drops_only: bool,
     /// Indicated airspeed along the aircraft's nose, m/s (drives aerodynamic shear on all panes).
     pub airspeed_mps: f32,

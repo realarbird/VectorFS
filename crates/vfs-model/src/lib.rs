@@ -2263,6 +2263,69 @@ mod tests {
         Some(frames)
     }
 
+    /// From the seat (`drops_only`), a dry windshield's scratches catch the sun ahead: looking
+    /// through the pane towards a sun 24 degrees up, the frame is brighter than with the glass
+    /// hidden in part of it, most near the sun; with the sun behind the eye it is the same byte for
+    /// byte (as `windshield_rain_refracts_background_and_respects_dry_and_opt_in` checks).
+    #[test]
+    fn windshield_scratches_catch_the_sun_ahead() {
+        let (w, h) = (160, 120);
+        let frame = |glass: bool| -> Option<Vec<u8>> {
+            let mut capture = Capture::for_test(w, h)?;
+            capture.renderer_mut().set_temporal(false);
+            let asset = Arc::new(GlbAsset::from_slice(&windshield_rain_scene()).unwrap());
+            let view_layout = capture.renderer_mut().view_layout().clone();
+            let pass = AircraftModelPass::from_asset(capture.gpu(), &view_layout, asset);
+            let controller = pass.controller();
+            capture.renderer_mut().add_pass(Box::new(pass));
+            let (lat, lon) = (43.6073 * DEG, -110.7377 * DEG);
+            let pose = BodyTransform::from_geodetic(lat, lon, 300.0, 0.0, 0.0, 0.0);
+            controller.set_pose(pose);
+            controller.set_visibility(Visibility { glass, ..Visibility::default() });
+            controller.set_windshield_rain(crate::WindshieldRain {
+                enabled: true,
+                drops_only: true,
+                airspeed_mps: 0.0,
+                slipstream_mps: 0.0,
+            });
+            let [_, _, down] = ned_basis(lat, lon).map(DVec3::from_array);
+            let up = (-down).as_vec3();
+            let forward = pose.body_to_ecef * DVec3::X;
+            // Looking aft through the pane, the sun ahead of the eye and a little to its side.
+            let ahead = (-forward).as_vec3();
+            let inputs = FrameInputs {
+                eye_ecef: pose.position_ecef + forward * 1.15,
+                forward: ahead,
+                up,
+                fov_y: 30.0f32.to_radians(),
+                sun: (ahead * 0.9 + up * 0.4).normalize(),
+                exposure: Exposure::Manual(10.0),
+                dt: 1.0 / 60.0,
+            };
+            let mut pixels = Vec::new();
+            for _ in 0..2 {
+                pixels = capture.frame(&inputs).unwrap();
+            }
+            Some(pixels)
+        };
+        let Some(hidden) = frame(false) else { return };
+        let scratched = frame(true).unwrap();
+        let luma = |p: &[u8]| (f64::from(p[0]) + f64::from(p[1]) + f64::from(p[2])) / 3.0;
+        let brighter: Vec<usize> = hidden
+            .chunks(4)
+            .zip(scratched.chunks(4))
+            .enumerate()
+            .filter(|(_, (a, b))| luma(b) > luma(a) + 2.0)
+            .map(|(i, _)| i)
+            .collect();
+        let darker =
+            hidden.chunks(4).zip(scratched.chunks(4)).filter(|(a, b)| luma(b) + 0.5 < luma(a)).count();
+        eprintln!("{} of {} pixels brighter, {darker} darker", brighter.len(), w * h);
+        assert!(brighter.len() > 40, "the scratches catch the sun: {} pixels", brighter.len());
+        assert!(brighter.len() < (w * h / 3) as usize, "only where scratches line up: {}", brighter.len());
+        assert_eq!(darker, 0, "scratches only add light");
+    }
+
     #[test]
     fn windshield_rain_refracts_background_and_respects_dry_and_opt_in() {
         let (w, h) = (160, 120);

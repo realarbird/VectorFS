@@ -209,6 +209,60 @@ fn rain_hash3(cell: vec2f, seed: f32) -> vec3f {
     return fract((p.xxy + p.yzz) * p.zyx);
 }
 
+// Fine scratches in the windshield from wiping it in circles: swirls about centres scattered
+// SCRATCH_SWIRL_M apart, each reaching 0.6 to 1.2 of that, its rings SCRATCH_RING_M apart and
+// SCRATCH_SHARE of them scratched. A scratch is a thin groove: it scatters the sun's light into a
+// cone round itself, so it lights where the eye's ray makes the same angle with it as the sun's
+// does, within SCRATCH_LOBE (in the cosines), most near the sun's direction (SCRATCH_CONE). Swirls
+// so draw arcs about the sun. SCRATCH_GAIN scales the sunlight they pass on. Estimates.
+const SCRATCH_SWIRL_M: f32 = 0.18;
+const SCRATCH_RING_M: f32 = 0.0015;
+const SCRATCH_SHARE: f32 = 0.08;
+const SCRATCH_LOBE: f32 = 0.02;
+const SCRATCH_CONE: f32 = 0.35;
+const SCRATCH_GAIN: f32 = 0.2;
+
+// The share of the sun's irradiance the pane's scratches send to the eye at the node-local point
+// `local`, the pane's normal `n_eye` facing the eye, `to_eye` towards it; a pixel spans `m_per_px`
+// of the pane. None unless the sun shines on the pane from outside, nearly ahead of the eye.
+fn windshield_scratches(local: vec3f, n_eye: vec3f, to_eye: vec3f, m_per_px: f32) -> f32 {
+    let sun_dir = normalize(view.sun_ecef.xyz);
+    let ray = -to_eye;
+    let through = max(dot(sun_dir, -n_eye), 0.0);
+    let off_sun = acos(clamp(dot(ray, sun_dir), -1.0, 1.0)) / SCRATCH_CONE;
+    let forward = exp(-0.5 * off_sun * off_sun);
+    if (through * forward < 1e-3) {
+        return 0.0;
+    }
+    let e1w = normalize((draw.curr_world * vec4f(draw.rain_e1.xyz, 0.0)).xyz);
+    let e2w = normalize((draw.curr_world * vec4f(draw.rain_e2.xyz, 0.0)).xyz);
+    let p = vec2f(dot(local, draw.rain_e1.xyz), dot(local, draw.rain_e2.xyz)) / SCRATCH_SWIRL_M;
+    let cell = floor(p);
+    // Once a pixel spans several rings, their mean.
+    let fine = smoothstep(0.5, 2.0, m_per_px / SCRATCH_RING_M);
+    var glare = 0.0;
+    for (var dy = -1; dy <= 1; dy++) {
+        for (var dx = -1; dx <= 1; dx++) {
+            let c = cell + vec2f(f32(dx), f32(dy));
+            let h = rain_hash3(c, 0.41 + draw.rain_state.w);
+            let d = (p - c - h.xy) * SCRATCH_SWIRL_M;
+            let r = length(d);
+            let reach = SCRATCH_SWIRL_M * (0.6 + 0.6 * h.z);
+            if (r < 1e-4 || r > reach) {
+                continue;
+            }
+            let t2 = vec2f(-d.y, d.x) / r;
+            let t = e1w * t2.x + e2w * t2.y;
+            let miss = (dot(ray, t) - dot(sun_dir, t)) / SCRATCH_LOBE;
+            let ring = floor(r / SCRATCH_RING_M);
+            let crisp = select(0.0, 1.0, rain_hash3(vec2f(ring, c.x * 31.0 + c.y), 0.77).x < SCRATCH_SHARE);
+            let rings = mix(crisp, SCRATCH_SHARE, fine);
+            glare += exp(-miss * miss) * rings * (1.0 - smoothstep(0.7 * reach, reach, r));
+        }
+    }
+    return glare * through * forward * SCRATCH_GAIN;
+}
+
 // Evaluates a single sliding raindrop / aerodynamic streak layer in metric pane space.
 // Returns (dome_u, dome_v, bead_cov, trail_cov) where (dome_u, dome_v) is the local hemispherical
 // dome slope in (e1, e2) coordinates (|dome| <= ~0.95 inside a bead).
@@ -335,8 +389,9 @@ fn eval_micro_drops(
 /// glints where it mirrors the sun; its tint dims what's behind it and scatters a little light.
 /// When exterior windshield rain is enabled and precipitation is active, drops and airflow-driven
 /// streaks refract `forward_lit` with curved-dome Fresnel and sun specular highlights. In interior
-/// drops-only mode (`draw.emission.w > 1.5`), dry areas emit nothing so cockpit views add no sky
-/// reflection or tint.
+/// drops-only mode (`draw.emission.w > 1.5`), dry areas add only the light of scratches the sun
+/// catches (`windshield_scratches`), and none elsewhere, so cockpit views take no sky reflection or
+/// tint.
 @fragment
 fn fs_glass(in: Varyings, @builtin(front_facing) front_facing: bool) -> @location(0) vec4f {
     // Compute metric pixel footprint in uniform control flow before any rain early-out.
@@ -349,15 +404,24 @@ fn fs_glass(in: Varyings, @builtin(front_facing) front_facing: bool) -> @locatio
     let eye_dist = length(in.world_pos);
     let dist_fade = 1.0 - smoothstep(4.5, 10.0, eye_dist);
 
-    if (drops_only && (rain <= 1e-4 || dist_fade <= 1e-4)) {
-        discard;
-    }
-
     var n = normalize(in.normal);
     if (!front_facing) {
         n = -n;
     }
     let to_eye = normalize(-in.world_pos);
+    // From the seat, the windshield's scratches catch the sun ahead (`windshield_scratches`),
+    // added to the frame; with none lit the pane is as before, nothing at all.
+    var scratched = vec3f(0.0);
+    if (drops_only) {
+        scratched = windshield_scratches(in.local_pos, n, to_eye, m_per_px) * forward_light.sun.rgb;
+    }
+    let scratch_shows = max(scratched.r, max(scratched.g, scratched.b)) > 0.0;
+    if (drops_only && (rain <= 1e-4 || dist_fade <= 1e-4)) {
+        if (!scratch_shows) {
+            discard;
+        }
+        return vec4f(scratched * fog_through(in.world_pos) * view.eye.y, 0.0);
+    }
     let ndotv = clamp(abs(dot(n, to_eye)), 0.0, 1.0);
     let fresnel = 0.04 + 0.96 * pow(1.0 - ndotv, 5.0);
     let sky = forward_light.sky.rgb / 3.14159265;
@@ -371,7 +435,7 @@ fn fs_glass(in: Varyings, @builtin(front_facing) front_facing: bool) -> @locatio
     // Pre-exposed, as the frame it lies over (view.wgsl's eye.y).
     let fog = fog_through(in.world_pos);
     let pane = vec4f(fresnel * sky + glint * sun + scattered, alpha) * fog;
-    let dry_out = select(vec4f(pane.rgb * view.eye.y, pane.a), vec4f(0.0), drops_only);
+    let dry_out = select(vec4f(pane.rgb * view.eye.y, pane.a), vec4f(scratched * fog * view.eye.y, 0.0), drops_only);
 
     if (rain_mode < 0.5 || rain <= 1e-4 || dist_fade <= 1e-4) {
         return dry_out;
@@ -456,7 +520,7 @@ fn fs_glass(in: Varyings, @builtin(front_facing) front_facing: bool) -> @locatio
     let drop_cov = clamp(bead_cov + trail_cov * 0.38, 0.0, 1.0) * rain_alpha_scale;
 
     if (drop_cov <= 1e-4) {
-        if (drops_only) {
+        if (drops_only && !scratch_shows) {
             discard;
         }
         return dry_out;
