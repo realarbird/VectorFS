@@ -317,7 +317,7 @@ impl DevOverlay {
         self.open && self.ctx.egui_wants_pointer_input()
     }
 
-    /// Shows `wetness` on the wet pavement slider, as set from outside.
+    /// Shows `wetness` on the wet ground slider, as set from outside.
     pub fn set_wetness(&mut self, wetness: f32) {
         self.wetness = wetness;
     }
@@ -684,7 +684,7 @@ impl DevOverlay {
                 self.live.ease = None;
                 requests.push(Request::Sim(Command::Weather(self.weather)));
             }
-            let slider = egui::Slider::new(&mut self.wetness, 0.0..=1.0).text("wet pavement (look only)");
+            let slider = egui::Slider::new(&mut self.wetness, 0.0..=1.0).text("wet ground (look only)");
             if ui.add(slider).changed() {
                 self.live.ease = None;
                 requests.push(Request::Wetness(self.wetness));
@@ -1080,7 +1080,7 @@ pub fn shown_cloud(layers: &[CloudLayer]) -> Option<(f64, f64)> {
         .map(|l| (l.coverage, l.base_agl))
 }
 
-/// How wet a METAR says paved surfaces are, 0 to 1: rain or drizzle falling at the station, wetter
+/// How wet a METAR says surfaces out in the weather are, 0 to 1: rain or drizzle falling at the station, wetter
 /// the heavier (0.6 light, 0.85 moderate, 1 heavy), or 0.5 for rain that has just stopped (`RE`).
 /// Snow, ice pellets and hail count as dry, since their look isn't drawn.
 pub fn wetness_from_metar(raw: &str) -> f32 {

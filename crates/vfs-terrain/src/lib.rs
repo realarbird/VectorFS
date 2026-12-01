@@ -1315,94 +1315,96 @@ mod tests {
         }
     }
 
-    /// Snow lies on open, flat ground at the renderer's snow cover: none changes nothing, full
-    /// cover whitens grass and less of a forest (its canopy), water none and a 55 degree slope
-    /// little; half cover lies in patches.
-    #[test]
-    fn snow_lies_on_open_flat_ground_by_its_cover() {
+    /// A frame of the weather on the ground, `SIZE`, for the snow and rain tests: from 60 m over
+    /// ground all of `cover` (flat, or rising 40 m a texel to the east under the eye: 55 degrees
+    /// and more, and lit from the west, so its face is in the sun), looking 50 degrees down to the
+    /// north, with the renderer's snow cover and wetness set, or never set.
+    fn weather_frame(cover: u8, steep: bool, snow: Option<f32>, wet: Option<f32>) -> Option<Vec<u8>> {
         use vfs_core::geodesy::{ned_basis, to_ecef};
         use vfs_core::math::DEG;
         use vfs_core::types::TerrainSampler;
         use vfs_render::{Capture, Exposure, FrameInputs};
         use vfs_world::geoid::Geoid;
-        use vfs_world::landcover::{CLASS_SIZE, CLASS_ZOOM, LandCoverTile, class};
+        use vfs_world::landcover::{CLASS_SIZE, CLASS_ZOOM, LandCoverTile};
         use vfs_world::tiles::{TILE_SIZE, TerrainTile};
-        const SIZE: (u32, u32) = (160, 120);
         let (lat, lon) = (43.6 * DEG, -110.74 * DEG);
-        // The frame from 60 m over ground all of `cover` (flat, or rising 40 m a texel to the east
-        // under the eye: 55 degrees and more, and lit from the west, so its face is in the sun),
-        // looking 50 degrees down to the north, with `snow` set, or never set.
-        let frame = |cover: u8, steep: bool, snow: Option<f32>| -> Option<Vec<u8>> {
-            let mut capture = Capture::for_test(SIZE.0, SIZE.1)?;
-            let geoid = Geoid::parse_pgm(
-                &std::fs::read(concat!(
-                    env!("CARGO_MANIFEST_DIR"),
-                    "/../../public/assets/geoid-egm96-15.pgm"
-                ))
+        let mut capture = Capture::for_test(WEATHER_SIZE.0, WEATHER_SIZE.1)?;
+        let geoid = Geoid::parse_pgm(
+            &std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm"))
                 .unwrap(),
-            )
-            .unwrap();
-            let mut surface = SurfaceSnapshot::new(Arc::new(geoid));
-            let flat = TerrainTile::from_heights(
-                TileKey::new(0, 0, 0).unwrap(),
-                vec![2_000.0; TILE_SIZE * TILE_SIZE],
-            );
-            surface.insert_tile(Arc::new(flat.unwrap())).unwrap();
-            if steep {
-                let heights = (0..TILE_SIZE * TILE_SIZE).map(|i| 2_000.0 + 40.0 * (i % TILE_SIZE) as f32);
-                let ramp = TerrainTile::from_heights(TileKey::at(lat, lon, 12).unwrap(), heights.collect());
-                surface.insert_tile(Arc::new(ramp.unwrap())).unwrap();
+        )
+        .unwrap();
+        let mut surface = SurfaceSnapshot::new(Arc::new(geoid));
+        let flat =
+            TerrainTile::from_heights(TileKey::new(0, 0, 0).unwrap(), vec![2_000.0; TILE_SIZE * TILE_SIZE]);
+        surface.insert_tile(Arc::new(flat.unwrap())).unwrap();
+        if steep {
+            let heights = (0..TILE_SIZE * TILE_SIZE).map(|i| 2_000.0 + 40.0 * (i % TILE_SIZE) as f32);
+            let ramp = TerrainTile::from_heights(TileKey::at(lat, lon, 12).unwrap(), heights.collect());
+            surface.insert_tile(Arc::new(ramp.unwrap())).unwrap();
+        }
+        let ground = surface.sample(lat, lon).height_ellipsoid;
+        let link = TerrainLink::new(Arc::new(WorldTerrain::new(surface)));
+        capture.add_pass_with(|gpu, layout| {
+            let mut land = landcover::LandCover::offline(gpu);
+            let here = TileKey::at(lat, lon, CLASS_ZOOM).unwrap();
+            for (dx, dy) in (-2..=2).flat_map(|dx| (-2..=2).map(move |dy| (dx, dy))) {
+                let key = TileKey {
+                    z: CLASS_ZOOM,
+                    x: here.x.wrapping_add_signed(dx),
+                    y: here.y.wrapping_add_signed(dy),
+                };
+                land.insert(gpu, LandCoverTile { key, classes: vec![cover; CLASS_SIZE * CLASS_SIZE].into() });
             }
-            let ground = surface.sample(lat, lon).height_ellipsoid;
-            let link = TerrainLink::new(Arc::new(WorldTerrain::new(surface)));
-            capture.add_pass_with(|gpu, layout| {
-                let mut land = landcover::LandCover::offline(gpu);
-                let here = TileKey::at(lat, lon, CLASS_ZOOM).unwrap();
-                for (dx, dy) in (-2..=2).flat_map(|dx| (-2..=2).map(move |dy| (dx, dy))) {
-                    let key = TileKey {
-                        z: CLASS_ZOOM,
-                        x: here.x.wrapping_add_signed(dx),
-                        y: here.y.wrapping_add_signed(dy),
-                    };
-                    land.insert(
-                        gpu,
-                        LandCoverTile { key, classes: vec![cover; CLASS_SIZE * CLASS_SIZE].into() },
-                    );
-                }
-                Box::new(Terrain::with(gpu, layout, link, imagery::Imagery::offline(gpu), land))
-            });
-            if let Some(snow) = snow {
-                capture.renderer_mut().set_snow_cover(snow);
-            }
-            let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
-            let up = -down;
-            let pitch = 50_f64.to_radians();
-            let forward = north * pitch.cos() - up * pitch.sin();
-            let inputs = FrameInputs {
-                eye_ecef: DVec3::from(to_ecef(lat, lon, ground + 60.0)),
-                forward: forward.as_vec3(),
-                up: (up - forward * forward.dot(up)).normalize().as_vec3(),
-                fov_y: 40f32.to_radians(),
-                sun: (up * 0.8 + east * if steep { -0.6 } else { 0.6 }).normalize().as_vec3(),
-                exposure: Exposure::Manual(8.0),
-                dt: 1.0 / 60.0,
-            };
-            let mut pixels = Vec::new();
-            for _ in 0..120 {
-                pixels = capture.frame(&inputs).expect("frame");
-            }
-            Some(pixels)
+            Box::new(Terrain::with(gpu, layout, link, imagery::Imagery::offline(gpu), land))
+        });
+        if let Some(snow) = snow {
+            capture.renderer_mut().set_snow_cover(snow);
+        }
+        if let Some(wet) = wet {
+            capture.renderer_mut().set_wetness(wet);
+        }
+        let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let up = -down;
+        let pitch = 50_f64.to_radians();
+        let forward = north * pitch.cos() - up * pitch.sin();
+        let inputs = FrameInputs {
+            eye_ecef: DVec3::from(to_ecef(lat, lon, ground + 60.0)),
+            forward: forward.as_vec3(),
+            up: (up - forward * forward.dot(up)).normalize().as_vec3(),
+            fov_y: 40f32.to_radians(),
+            sun: (up * 0.8 + east * if steep { -0.6 } else { 0.6 }).normalize().as_vec3(),
+            exposure: Exposure::Manual(8.0),
+            dt: 1.0 / 60.0,
         };
-        // The luma's mean and spread in the bottom 40% of the frame.
-        let stats = |pixels: &[u8]| {
-            let start = (SIZE.0 * SIZE.1 * 6 / 10 * 4) as usize;
-            let luma: Vec<f64> = pixels[start..]
-                .chunks(4)
-                .map(|p| (f64::from(p[0]) + f64::from(p[1]) + f64::from(p[2])) / 3.0)
-                .collect();
-            let mean = luma.iter().sum::<f64>() / luma.len() as f64;
-            (mean, (luma.iter().map(|l| (l - mean).powi(2)).sum::<f64>() / luma.len() as f64).sqrt())
-        };
+        let mut pixels = Vec::new();
+        for _ in 0..120 {
+            pixels = capture.frame(&inputs).expect("frame");
+        }
+        Some(pixels)
+    }
+
+    const WEATHER_SIZE: (u32, u32) = (160, 120);
+
+    /// The luma's mean and spread in the bottom 40% of a `weather_frame`.
+    fn weather_stats(pixels: &[u8]) -> (f64, f64) {
+        let start = (WEATHER_SIZE.0 * WEATHER_SIZE.1 * 6 / 10 * 4) as usize;
+        let luma: Vec<f64> = pixels[start..]
+            .chunks(4)
+            .map(|p| (f64::from(p[0]) + f64::from(p[1]) + f64::from(p[2])) / 3.0)
+            .collect();
+        let mean = luma.iter().sum::<f64>() / luma.len() as f64;
+        (mean, (luma.iter().map(|l| (l - mean).powi(2)).sum::<f64>() / luma.len() as f64).sqrt())
+    }
+
+    /// Snow lies on open, flat ground at the renderer's snow cover: none changes nothing, full
+    /// cover whitens grass and less of a forest (its canopy), water none and a 55 degree slope
+    /// little; half cover lies in patches.
+    #[test]
+    fn snow_lies_on_open_flat_ground_by_its_cover() {
+        use vfs_world::landcover::class;
+        let frame = |cover: u8, steep: bool, snow: Option<f32>| weather_frame(cover, steep, snow, None);
+        let stats = weather_stats;
         let Some(bare) = frame(class::GRASS, false, None) else { return };
         assert_eq!(frame(class::GRASS, false, Some(0.0)).unwrap(), bare, "no snow, no change");
         let grass = stats(&bare);
@@ -1441,6 +1443,28 @@ mod tests {
         assert!(trees > 0.2 * open && trees < 0.85 * open, "under trees {trees:.1} against {open:.1}");
         assert!(gain(water).abs() < 0.5, "water {water:.1?}");
         assert!(gain(slope) < 0.15 * open, "a 55 degree slope {slope:.1?} against {open:.1}");
+    }
+
+    /// Rain darkens the ground by what covers it: none changes nothing; soaked, bare ground keeps
+    /// about two thirds of its luma on screen, grass and forest, whose blades and leaves shed most
+    /// of it, less of a loss, and water none.
+    #[test]
+    fn rain_darkens_the_ground_by_what_covers_it() {
+        use vfs_world::landcover::class;
+        let Some(dry) = weather_frame(class::BARE, false, None, None) else { return };
+        assert_eq!(weather_frame(class::BARE, false, None, Some(0.0)).unwrap(), dry, "dry, no change");
+        // The share of its luma each cover keeps soaked.
+        let kept = |cover: u8| {
+            let dry = weather_stats(&weather_frame(cover, false, None, None).unwrap()).0;
+            weather_stats(&weather_frame(cover, false, None, Some(1.0)).unwrap()).0 / dry
+        };
+        let (bare, grass, forest, water) =
+            (kept(class::BARE), kept(class::GRASS), kept(class::TREE), kept(class::WATER));
+        eprintln!("luma kept soaked: bare {bare:.3}, grass {grass:.3}, forest {forest:.3}, water {water:.3}");
+        assert!(bare > 0.55 && bare < 0.9, "bare ground keeps {bare:.3}");
+        assert!(grass > bare + 0.03 && grass < 0.97, "grass keeps {grass:.3} against bare's {bare:.3}");
+        assert!(forest > bare + 0.03 && forest < 0.97, "forest keeps {forest:.3} against bare's {bare:.3}");
+        assert!((water - 1.0).abs() < 0.005, "water keeps {water:.3}");
     }
 
     #[test]

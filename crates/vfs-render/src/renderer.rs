@@ -576,9 +576,11 @@ impl Renderer {
         self.sharpen
     }
 
-    /// How wet paved surfaces look from the next frame on, 0 (dry, the default) to 1 (standing
-    /// water): passes read it from the view uniform (`detail.y`). Only the look changes; the
-    /// simulation's surface is its own.
+    /// How wet surfaces out in the rain look from the next frame on, 0 (dry, the default) to 1
+    /// (soaked, with standing water on pavement): passes read it from the view uniform
+    /// (`detail.y`). Pavement darkens and mirrors; the ground, roofs, trees and an airport's
+    /// structures darken by how much of them soaks it up; the aircraft doesn't. Only the look
+    /// changes; the simulation's surface is its own.
     pub fn set_wetness(&mut self, wetness: f32) {
         self.wetness = if wetness.is_finite() { wetness.clamp(0.0, 1.0) } else { 0.0 };
     }

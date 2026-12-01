@@ -554,8 +554,8 @@ struct DrawUniform {
     rain_state: [f32; 4],
     /// Curved-pane arc-length unwrap derived from the pane's own vertex bounds (0 radius = flat):
     /// x: mean wrap radius (m), y: min vertex projection onto pane normal (m), z: centre projection
-    /// onto `e2` (m). w: 1 where the model holds snow ([`AircraftModelPass::set_holds_snow`]), on
-    /// its opaque draws.
+    /// onto `e2` (m). w: 1 where the model stands out in the weather
+    /// ([`AircraftModelPass::set_outdoors`]), on its opaque draws.
     rain_wrap: [f32; 4],
 }
 
@@ -1267,8 +1267,9 @@ pub struct AircraftModelPass {
     prev_node_matrices: Option<Vec<Mat4>>,
     /// When true, casts into the terrain sun-shadow cascades instead of the local aircraft map.
     terrain_shadows: bool,
-    /// When true, the renderer's snow cover lies on its faces by their slope.
-    holds_snow: bool,
+    /// When true, it stands out in the weather: the renderer's wetness and snow cover show on its
+    /// faces by their slope.
+    outdoors: bool,
 }
 
 impl AircraftModelPass {
@@ -1477,7 +1478,7 @@ impl AircraftModelPass {
                 prev_pose: None,
                 prev_node_matrices: None,
                 terrain_shadows: false,
-                holds_snow: false,
+                outdoors: false,
             },
             init_err,
         )
@@ -1489,11 +1490,13 @@ impl AircraftModelPass {
         self.terrain_shadows = cast;
     }
 
-    /// Selects whether the renderer's snow cover lies on this model's faces as it lies on the
-    /// ground, by their slope (`true`, for an airport's structures), or not at all (`false`, the
-    /// default, for the aircraft and its cockpit).
-    pub fn set_holds_snow(&mut self, holds: bool) {
-        self.holds_snow = holds;
+    /// Selects whether this model stands out in the weather (`true`, for an airport's
+    /// structures): the renderer's wetness darkens its faces as it does the scenery's roofs and
+    /// walls, and its snow cover lies on them as on the ground, by their slope. Or not at all
+    /// (`false`, the default, for the aircraft and its cockpit, whose sealed paint rain doesn't
+    /// darken).
+    pub fn set_outdoors(&mut self, outdoors: bool) {
+        self.outdoors = outdoors;
     }
 
     /// Returns a thread-safe [`ModelController`] handle that can update pose, joint values, and
@@ -1966,7 +1969,7 @@ impl GeometryPass for AircraftModelPass {
                     rain_e1: [0.0; 4],
                     rain_e2: [0.0; 4],
                     rain_state: [0.0; 4],
-                    rain_wrap: [0.0, 0.0, 0.0, if self.holds_snow { 1.0 } else { 0.0 }],
+                    rain_wrap: [0.0, 0.0, 0.0, if self.outdoors { 1.0 } else { 0.0 }],
                 };
                 let byte_offset = idx * stride;
                 self.upload_scratch[byte_offset..byte_offset + elem_len]

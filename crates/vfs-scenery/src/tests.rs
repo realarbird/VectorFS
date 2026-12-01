@@ -1926,11 +1926,12 @@ fn buildings_cast_sun_shadows_on_the_ground() {
     }
 }
 
-/// Snow lies on roofs, not walls: a tower 200 m square and 60 m high seen from 800 m overhead
-/// shows its roof whiter under full snow cover, and from the side its wall the same; with no snow
-/// the frames are unchanged byte for byte.
+/// Snow lies on roofs, not walls, and rain soaks roofs more than walls: a tower 200 m square and
+/// 60 m high seen from 800 m overhead shows its roof whiter under full snow cover, and from the
+/// side its wall the same; soaked, its roof darkens and its wall, wet in streaks, by less; with no
+/// snow and dry the frames are unchanged byte for byte.
 #[test]
-fn snow_lies_on_roofs_and_not_on_walls() {
+fn snow_lies_on_roofs_and_rain_soaks_them_more_than_walls() {
     use vfs_render::{Capture, Exposure, FrameInputs};
     const SIZE: (u32, u32) = (160, 120);
     let (lat, lon) = geo(key(), DVec2::splat(2048.0), 4096);
@@ -1954,8 +1955,8 @@ fn snow_lies_on_roofs_and_not_on_walls() {
         up: up.as_vec3(),
         ..overhead
     };
-    // The frames from each view under `snow`, or with it never set.
-    let frames = |snow: Option<f32>| -> Option<[Vec<u8>; 2]> {
+    // The frames from each view under `snow` and `wet`, or with them never set.
+    let frames = |snow: Option<f32>, wet: Option<f32>| -> Option<[Vec<u8>; 2]> {
         let mut capture = Capture::for_test(SIZE.0, SIZE.1)?;
         capture.add_reference_ground();
         let s = surface(-surface(0.0).geoid(lat, lon) as f32);
@@ -1968,6 +1969,9 @@ fn snow_lies_on_roofs_and_not_on_walls() {
         capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
         if let Some(snow) = snow {
             capture.renderer_mut().set_snow_cover(snow);
+        }
+        if let Some(wet) = wet {
+            capture.renderer_mut().set_wetness(wet);
         }
         link.want([t]).unwrap();
         let start = Instant::now();
@@ -1994,13 +1998,18 @@ fn snow_lies_on_roofs_and_not_on_walls() {
         }
         sum / 1200.0
     };
-    let Some(bare) = frames(None) else { return };
-    assert_eq!(frames(Some(0.0)).unwrap(), bare, "no snow, no change");
-    let snowed = frames(Some(1.0)).unwrap();
+    let Some(bare) = frames(None, None) else { return };
+    assert_eq!(frames(Some(0.0), Some(0.0)).unwrap(), bare, "no snow and dry, no change");
+    let snowed = frames(Some(1.0), None).unwrap();
     let (roof, wall) = ((middle(&bare[0]), middle(&snowed[0])), (middle(&bare[1]), middle(&snowed[1])));
     eprintln!("roof {roof:.1?}, wall {wall:.1?} (bare, snowed)");
     assert!(roof.1 > roof.0 + 30.0, "the roof under snow {roof:.1?}");
     assert!((wall.1 - wall.0).abs() < 1.0, "the wall under snow {wall:.1?}");
+    let soaked = frames(None, Some(1.0)).unwrap();
+    let kept = (middle(&soaked[0]) / roof.0, middle(&soaked[1]) / wall.0);
+    eprintln!("luma kept soaked: roof {:.3}, wall {:.3}", kept.0, kept.1);
+    assert!(kept.0 > 0.55 && kept.0 < 0.9, "the roof soaked keeps {:.3}", kept.0);
+    assert!(kept.1 > kept.0 + 0.05 && kept.1 < 0.99, "the wall soaked keeps {:.3}", kept.1);
 }
 
 /// Wind ripples water; calm leaves it a mirror. Two sea tiles side by side, seen from 150 m over

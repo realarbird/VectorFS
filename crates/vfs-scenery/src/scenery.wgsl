@@ -629,6 +629,13 @@ fn surf(distance: f32, across: f32, plane: vec2f, wind: vec2f, dx: vec2f, dy: ve
     let framed = wall * select(0.0, 1.0, facade == 2u && abs(dot(normal, draw.up.xyz)) <= 0.3);
     let clad = select(in.albedo, cladding(in.albedo, in.plane, in.height, normal, facade, dx, dy, dhx, dhy), wall > 0.0);
     var surface = clad * mix(1.0, CURTAIN_FRAME, framed);
+    // Rain darkens and smooths roofs, decks and piers, and walls in streaks (view.wgsl's
+    // `wet_albedo`, `wet_share`); glass and water have their own. Dry, nothing here runs.
+    if (view.detail.y > 0.0 && in.water < 0.5) {
+        let wet = clamp(view.detail.y, 0.0, 1.0) * wet_share(dot(normalize(in.normal), draw.up.xyz));
+        surface = wet_albedo(surface, wet);
+        roughness = wet_roughness(roughness, wet);
+    }
     // Snow on roofs, decks and piers as on the ground (view.wgsl's `snow_holds`, `snow_lying`): by
     // their slope, so walls stay bare and steep roofs shed it, and while thin in patches. None on
     // water. Without snow, nothing here runs.
@@ -697,6 +704,9 @@ const BARK: vec3f = vec3f(0.11, 0.085, 0.06);
 // The most of the snow lying around a tree its crown's upper side shows, with full cover: boughs
 // hold some, the rest falls through or slides off. An estimate.
 const TREE_SNOW: f32 = 0.5;
+// How much of the rain's wetness darkens a crown: the terrain's forest's (terrain.wgsl's
+// `cover_weather`).
+const TREE_WET: f32 = 0.4;
 const TREE_NOWHERE: vec4f = vec4f(2.0, 2.0, 2.0, 1.0);
 
 // The tree's east and north round its trunk, turned by its own turn, and its up: the ripple
@@ -759,16 +769,25 @@ fn tree_world(tree: TreeIn) -> vec3f {
     }
     var out: GBuffer;
     let normal = normalize(in.normal);
-    out.albedo = vec4f(in.albedo, in.occlusion);
-    out.normal = vec4f(normal, 0.9);
+    var albedo = in.albedo;
+    var roughness = 0.9;
+    // Wet crowns, darkened as the terrain's forest is (TREE_WET of the rain's wetness: leaves shed
+    // most of it).
+    if (view.detail.y > 0.0) {
+        let wet = TREE_WET * clamp(view.detail.y, 0.0, 1.0);
+        albedo = wet_albedo(albedo, wet);
+        roughness = wet_roughness(roughness, wet);
+    }
     // Snow on the crowns' upper sides, where boughs hold it: TREE_SNOW of the snow at most, the
     // rest falls through or off, under a cover that grows with the renderer's.
     if (view.detail.w > 0.0) {
         let up = vec3f(view.ecef_to_local[0].z, view.ecef_to_local[1].z, view.ecef_to_local[2].z);
         let snow = TREE_SNOW * view.detail.w * smoothstep(0.3, 0.9, dot(normal, up));
-        out.albedo = vec4f(mix(in.albedo, SNOW_ALBEDO, snow), in.occlusion);
-        out.normal = vec4f(normal, mix(0.9, SNOW_ROUGHNESS, snow));
+        albedo = mix(albedo, SNOW_ALBEDO, snow);
+        roughness = mix(roughness, SNOW_ROUGHNESS, snow);
     }
+    out.albedo = vec4f(albedo, in.occlusion);
+    out.normal = vec4f(normal, roughness);
     out.motion = in.current.xy / in.current.w - in.previous.xy / in.previous.w;
     out.emissive = vec4f(0.0);
     return out;

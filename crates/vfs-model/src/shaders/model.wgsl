@@ -44,7 +44,8 @@ struct DrawUniform {
     rain_state: vec4f,
     // Curved-pane arc-length unwrap (0 radius = flat): x: mean wrap radius (m), y: min vertex
     // projection onto pane normal (m), z: centre projection onto e2 (m). w: 1 where the model
-    // holds snow (an airport's structures; never the aircraft or its cockpit).
+    // stands out in the weather, getting wet and holding snow (an airport's structures; never the
+    // aircraft or its cockpit).
     rain_wrap: vec4f,
 }
 
@@ -185,11 +186,16 @@ fn fs_main(in: Varyings, @builtin(front_facing) front_facing: bool) -> GBuffer {
         emitted += base_color.rgb * base_color.rgb * draw.emission.y;
     }
 
-    // Snow on a structure that holds it (`draw.rain_wrap.w`), as on the ground (view.wgsl): by the
-    // face's slope, so walls stay bare and roofs whiten, evenly rather than in the ground's
-    // patches, and never on glass. Without snow, or on the aircraft, nothing here runs.
-    if (view.detail.w > 0.0 && draw.rain_wrap.w > 0.5 && alpha_mode != 2u) {
+    // The weather on a structure out in it (`draw.rain_wrap.w`), never on glass. Rain darkens and
+    // smooths it as it does the scenery's roofs and walls (view.wgsl's `wet_albedo`, `wet_share`),
+    // but not bare metal, which takes no water in. Snow lies on it as on the ground: by the face's
+    // slope, so walls stay bare and roofs whiten, evenly rather than in the ground's patches. Dry
+    // with no snow, or on the aircraft, nothing here runs.
+    if ((view.detail.y > 0.0 || view.detail.w > 0.0) && draw.rain_wrap.w > 0.5 && alpha_mode != 2u) {
         let up = vec3f(view.ecef_to_local[0].z, view.ecef_to_local[1].z, view.ecef_to_local[2].z);
+        let wet = clamp(view.detail.y, 0.0, 1.0) * wet_share(dot(n, up));
+        final_albedo = wet_albedo(final_albedo, wet * (1.0 - metallic));
+        roughness = wet_roughness(roughness, wet);
         let snow = snow_lying(view.detail.w, 0.5) * snow_holds(dot(n, up));
         final_albedo = mix(final_albedo, SNOW_ALBEDO, snow);
         roughness = mix(roughness, SNOW_ROUGHNESS, snow);

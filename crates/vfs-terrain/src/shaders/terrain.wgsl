@@ -164,37 +164,46 @@ fn cover_detail(uv: vec2f) -> vec3f {
 // `snow_holds` and `snow_lying`): on ground flat enough, so cliffs and steep gullies stay dark, and
 // while thin in patches some tens of metres across, filling in as the cover grows.
 
-// How much of a class's ground snow shows on from above: under trees the canopy hides most of it,
-// built-up ground is part cleared and part roofs and walls, and water has none (its surface draws
-// over it). No data holds snow as open ground does. Estimates.
-fn snow_holding(kind: u32) -> f32 {
+// The weather on a class's ground: x, how much of its snow shows from above (under trees the
+// canopy hides most of it, built-up ground is part cleared and part roofs and walls, and water has
+// none, its surface drawing over it); y, how much of it rain wets as view.wgsl's `wet_albedo`
+// darkens it: bare ground and paving soak through, crops are part soil, grass blades and leaves
+// shed most of it, moss soaks, and water and snow don't darken. No data holds snow as open ground
+// does and wets as grass and soil between. Estimates.
+fn cover_weather(kind: u32) -> vec2f {
     switch kind {
-        case 10u, 95u: { return 0.45; }
-        case 20u: { return 0.8; }
-        case 50u: { return 0.6; }
-        case 80u: { return 0.0; }
-        default: { return 1.0; }
+        case 10u, 95u: { return vec2f(0.45, 0.4); }
+        case 20u: { return vec2f(0.8, 0.6); }
+        case 30u: { return vec2f(1.0, 0.5); }
+        case 40u: { return vec2f(1.0, 0.8); }
+        case 50u: { return vec2f(0.6, 0.9); }
+        case 60u: { return vec2f(1.0, 1.0); }
+        case 70u: { return vec2f(1.0, 0.0); }
+        case 80u: { return vec2f(0.0, 0.0); }
+        case 90u: { return vec2f(1.0, 0.5); }
+        case 100u: { return vec2f(1.0, 0.8); }
+        default: { return vec2f(1.0, 0.7); }
     }
 }
 
-fn holding_texel(i: vec2i, size: vec2i) -> f32 {
-    return snow_holding(textureLoad(cover, clamp(i, vec2i(0), size - 1), 0).r);
+fn weather_texel(i: vec2i, size: vec2i) -> vec2f {
+    return cover_weather(textureLoad(cover, clamp(i, vec2i(0), size - 1), 0).r);
 }
 
-// The share of the ground at `uv` in the land-cover tile snow can show on, blended between its
-// four nearest pixels as `cover_detail` is.
-fn snow_holding_at(uv: vec2f) -> f32 {
+// The ground's weather at `uv` in the land-cover tile (`cover_weather`), blended between its four
+// nearest pixels as `cover_detail` is.
+fn weather_at(uv: vec2f) -> vec2f {
     let size = vec2i(textureDimensions(cover));
     let p = uv * vec2f(size) - 0.5;
     let i = vec2i(floor(p));
     let f = p - floor(p);
-    let top = mix(holding_texel(i, size), holding_texel(i + vec2i(1, 0), size), f.x);
-    let bottom = mix(holding_texel(i + vec2i(0, 1), size), holding_texel(i + vec2i(1, 1), size), f.x);
+    let top = mix(weather_texel(i, size), weather_texel(i + vec2i(1, 0), size), f.x);
+    let bottom = mix(weather_texel(i + vec2i(0, 1), size), weather_texel(i + vec2i(1, 1), size), f.x);
     return mix(top, bottom, f.y);
 }
 
 // How much snow covers the ground at `p` (wrapped ECEF, metres), 0 to 1, with `normal` the ground's
-// own (not its bumps') and `holding` what its land cover shows (`snow_holding_at`), under the
+// own (not its bumps') and `holding` what its land cover shows (`weather_at`'s x), under the
 // renderer's `cover`: at full cover all the open, flat ground; at half, patches of half of it.
 fn snow_on(cover: f32, normal: vec3f, holding: f32, p: vec3f) -> f32 {
     let up = vec3f(view.ecef_to_local[0].z, view.ecef_to_local[1].z, view.ecef_to_local[2].z);
@@ -333,13 +342,20 @@ fn fs_main(in: Varyings) -> GBuffer {
     let north = cross(bumps, east);
     var normal = normalize(bumps + MATERIAL_TILT * (material.y * east + material.z * north));
     var roughness = 0.92;
-    // Snow covers the photo and the materials' grass and stones, keeping a little of the grain and
-    // the ground's bumps under it. Without snow, nothing here runs.
-    if (view.detail.w > 0.0) {
-        let snow = snow_on(view.detail.w, normalize(in.normal), snow_holding_at(in.cover), in.detail);
-        albedo = mix(albedo, SNOW_ALBEDO * mix(1.0, detail.x, 0.25), snow);
-        normal = normalize(mix(normal, bumps, snow));
-        roughness = mix(roughness, SNOW_ROUGHNESS, snow);
+    // Rain darkens and smooths the ground by what covers it (view.wgsl's `wet_albedo`); snow
+    // covers the photo and the materials' grass and stones, keeping a little of the grain and the
+    // ground's bumps under it. In dry weather with no snow, nothing here runs.
+    if (view.detail.y > 0.0 || view.detail.w > 0.0) {
+        let weather = weather_at(in.cover);
+        let wet = clamp(view.detail.y, 0.0, 1.0) * weather.y;
+        albedo = wet_albedo(albedo, wet);
+        roughness = wet_roughness(roughness, wet);
+        if (view.detail.w > 0.0) {
+            let snow = snow_on(view.detail.w, normalize(in.normal), weather.x, in.detail);
+            albedo = mix(albedo, SNOW_ALBEDO * mix(1.0, detail.x, 0.25), snow);
+            normal = normalize(mix(normal, bumps, snow));
+            roughness = mix(roughness, SNOW_ROUGHNESS, snow);
+        }
     }
     var out: GBuffer;
     out.albedo = vec4f(albedo, 1.0);

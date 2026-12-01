@@ -567,17 +567,21 @@ mod tests {
         write_rgba_png(&rear_path, width, height, &rear_pixels);
     }
 
-    /// Snow lies on a model only where its pass holds it (an airport's structures): a triangle
-    /// whose normal faces up (the loader's model-space up, as the synthetic triangle has none of its
-    /// own), seen from 2.5 m to its side, whitens under full snow cover when it holds snow; when it
-    /// doesn't (the aircraft) the frame is the same byte for byte as with no snow at all.
+    /// The weather shows on a model only where its pass stands out in it (an airport's
+    /// structures): a triangle whose normal faces up (the loader's model-space up, as the synthetic
+    /// triangle has none of its own), seen from 2.5 m to its side, whitens under full snow cover
+    /// and darkens in the rain, a bare metal one less; on a model that isn't outdoors (the
+    /// aircraft) the frame is the same byte for byte as in dry weather with no snow.
     #[test]
-    fn snow_lies_only_on_a_model_that_holds_it() {
-        let glb = build_synthetic_glb(
-            r#"{"name": "roof", "doubleSided": true,
-                "pbrMetallicRoughness": {"baseColorFactor": [0.25, 0.18, 0.12, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.9}}"#,
-        );
-        let asset = Arc::new(GlbAsset::from_slice(&glb).expect("synthetic roof"));
+    fn weather_shows_only_on_a_model_out_in_it() {
+        let roof = |metal: f32| {
+            let glb = build_synthetic_glb(&format!(
+                r#"{{"name": "roof", "doubleSided": true,
+                    "pbrMetallicRoughness": {{"baseColorFactor": [0.25, 0.18, 0.12, 1.0], "metallicFactor": {metal}, "roughnessFactor": 0.9}}}}"#
+            ));
+            Arc::new(GlbAsset::from_slice(&glb).expect("synthetic roof"))
+        };
+        let (painted, metal) = (roof(0.0), roof(1.0));
         let (lat, lon) = (43.6073 * DEG, -110.7377 * DEG);
         let [north, _east, down] = ned_basis(lat, lon).map(DVec3::from_array);
         let up = -down;
@@ -597,31 +601,59 @@ mod tests {
             dt: 1.0 / 60.0,
         };
         let (width, height) = (64, 48);
-        let frame = |holds: bool, snow: Option<f32>| -> Option<Vec<u8>> {
-            let mut capture = Capture::for_test(width, height)?;
-            capture.add_reference_ground();
-            let view_layout = capture.renderer_mut().view_layout().clone();
-            let mut pass = AircraftModelPass::from_asset(capture.gpu(), &view_layout, Arc::clone(&asset));
-            pass.set_holds_snow(holds);
-            pass.controller().set_pose(pose);
-            capture.renderer_mut().add_pass(Box::new(pass));
-            if let Some(snow) = snow {
-                capture.renderer_mut().set_snow_cover(snow);
-            }
-            let mut pixels = Vec::new();
-            for _ in 0..6 {
-                pixels = capture.frame(&inputs).expect("frame");
-            }
-            Some(pixels)
-        };
-        let Some(bare) = frame(false, None) else { return };
-        assert_eq!(frame(false, Some(1.0)).unwrap(), bare, "the aircraft holds no snow");
-        assert_eq!(frame(true, None).unwrap(), bare, "no snow, no change");
-        let snowed = frame(true, Some(1.0)).unwrap();
+        let frame =
+            |asset: &Arc<GlbAsset>, outdoors: bool, snow: Option<f32>, wet: Option<f32>| -> Option<Vec<u8>> {
+                let mut capture = Capture::for_test(width, height)?;
+                capture.add_reference_ground();
+                let view_layout = capture.renderer_mut().view_layout().clone();
+                let mut pass = AircraftModelPass::from_asset(capture.gpu(), &view_layout, Arc::clone(asset));
+                pass.set_outdoors(outdoors);
+                pass.controller().set_pose(pose);
+                capture.renderer_mut().add_pass(Box::new(pass));
+                if let Some(snow) = snow {
+                    capture.renderer_mut().set_snow_cover(snow);
+                }
+                if let Some(wet) = wet {
+                    capture.renderer_mut().set_wetness(wet);
+                }
+                let mut pixels = Vec::new();
+                for _ in 0..6 {
+                    pixels = capture.frame(&inputs).expect("frame");
+                }
+                Some(pixels)
+            };
+        let Some(bare) = frame(&painted, false, None, None) else { return };
+        assert_eq!(
+            frame(&painted, false, Some(1.0), Some(1.0)).unwrap(),
+            bare,
+            "the aircraft isn't out in it"
+        );
+        assert_eq!(frame(&painted, true, Some(0.0), Some(0.0)).unwrap(), bare, "no weather, no change");
         let luma = |p: &[u8]| (f64::from(p[0]) + f64::from(p[1]) + f64::from(p[2])) / 3.0;
-        let lighter = bare.chunks(4).zip(snowed.chunks(4)).filter(|(a, b)| luma(b) > luma(a) + 30.0).count();
+        let snowed = frame(&painted, true, Some(1.0), None).unwrap();
+        // The roof's pixels, as the snow shows them.
+        let roof: Vec<bool> =
+            bare.chunks(4).zip(snowed.chunks(4)).map(|(a, b)| luma(b) > luma(a) + 30.0).collect();
+        let lighter = roof.iter().filter(|&&on| on).count();
         eprintln!("{lighter} of {} pixels whiter under snow", width * height);
         assert!(lighter > (width * height / 20) as usize, "only {lighter} pixels whitened");
+        // The roof's mean luma.
+        let mean = |pixels: &[u8]| {
+            let on = pixels.chunks(4).zip(&roof).filter(|(_, on)| **on);
+            on.map(|(p, _)| luma(p)).sum::<f64>() / lighter as f64
+        };
+        let soaked = frame(&painted, true, None, Some(1.0)).unwrap();
+        let (dry, wet) = (mean(&bare), mean(&soaked));
+        let (dry_metal, wet_metal) = (
+            mean(&frame(&metal, true, None, None).unwrap()),
+            mean(&frame(&metal, true, None, Some(1.0)).unwrap()),
+        );
+        eprintln!("roof luma dry {dry:.1}, wet {wet:.1}; bare metal dry {dry_metal:.1}, wet {wet_metal:.1}");
+        assert!(wet < 0.9 * dry, "rain darkens a painted roof: {dry:.1} to {wet:.1}");
+        assert!(
+            (wet_metal - dry_metal).abs() < 0.5 * (dry - wet),
+            "bare metal takes no water in: {dry_metal:.1} to {wet_metal:.1}"
+        );
     }
 
     fn resolve_trainer180_cockpit_glb() -> Option<PathBuf> {

@@ -31,7 +31,8 @@ struct View {
     cascade_texels: vec4f,
     // x: mip bias for surface textures, log2 of the render scale: negative when the scene renders
     // smaller than the output and is upscaled, so textures keep the output's detail; 0 otherwise.
-    // y: how wet paved surfaces are, 0 (dry) to 1 (standing water), for passes that show it.
+    // y: how wet surfaces out in the rain are, 0 (dry) to 1 (soaked; standing water on pavement),
+    // for passes that show it.
     // z: how hard it rains, 0 (dry) to 1 (heavy rain), for passes that show rain on surfaces.
     // w: how much snow lies on the ground, 0 (none) to 1, for passes that hold snow.
     detail: vec4f,
@@ -49,6 +50,39 @@ struct View {
 
 // The animation clock's cycle, seconds. Matches `CLOCK_WRAP_S` in renderer.rs.
 const CLOCK_WRAP_S: f32 = 600.0;
+
+// Wet from rain (`detail.y`), for the passes out in it that aren't pavement (the terrain, roofs,
+// trees, an airport's structures), which have water standing on them of their own. A film of
+// water on a rough face turns back down the share of the light the face scatters up into it that
+// its surface reflects, total internal reflection past 49 degrees and Fresnel, and the face takes
+// that light again (Lekner and Dorf 1988, "Why some things are darker when wet"): an albedo A goes
+// to (1 - r) A / (1 - r A), r the internal reflectance, 1 - (1 - 0.066) / 1.333² for diffuse light
+// in water. So dark ground keeps about 55% of its light, as wet asphalt does (the airport's 0.55),
+// bright ground 70%, and colours deepen, as each channel loses most where it is darkest. The
+// light off the water itself is the resolve's specular.
+const WET_INTERNAL_REFLECTANCE: f32 = 0.474;
+// How smooth the film leaves a soaked face: it fills the finest roughness, though not to standing
+// water's (the pavement's 0.2). An estimate.
+const WET_FILM_ROUGHNESS: f32 = 0.55;
+
+// An albedo `wet` from 0 (dry) to 1 (soaked), by the film's darkening.
+fn wet_albedo(albedo: vec3f, wet: f32) -> vec3f {
+    let r = WET_INTERNAL_REFLECTANCE;
+    return mix(albedo, (1.0 - r) * albedo / (1.0 - r * albedo), wet);
+}
+
+// A roughness `wet` from 0 to 1: no rougher than it was, and towards WET_FILM_ROUGHNESS.
+fn wet_roughness(roughness: f32, wet: f32) -> f32 {
+    return mix(roughness, min(roughness, WET_FILM_ROUGHNESS), wet);
+}
+
+// How much of a face out in the rain gets wet, from `up_cos`, its normal's cosine with up: all of
+// a face up to 66 degrees from level, as a roof is, and WALL_WET of a wall from 84 degrees, wet in
+// streaks and dry under its eaves and on its lee. An estimate.
+const WALL_WET: f32 = 0.35;
+fn wet_share(up_cos: f32) -> f32 {
+    return mix(WALL_WET, 1.0, smoothstep(0.1, 0.4, up_cos));
+}
 
 // Snow lying on surfaces (`detail.w`), for the passes that hold it (the terrain, roofs, trees):
 // fresh snow's albedo, under the photos' ceiling, and its roughness. Estimates.

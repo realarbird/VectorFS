@@ -197,7 +197,7 @@ impl AirportKit {
             match AircraftModelPass::load_from_path(gpu, view_layout, &glb_path) {
                 Ok(mut pass) => {
                     pass.set_casts_terrain_shadows(true);
-                    pass.set_holds_snow(true);
+                    pass.set_outdoors(true);
                     let controller = pass.controller();
                     // Fail closed: remain hidden until valid non-Stale terrain placement succeeds.
                     controller.set_visibility(Visibility { drawn: false, ..Visibility::default() });
