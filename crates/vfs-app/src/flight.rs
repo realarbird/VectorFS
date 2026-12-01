@@ -212,8 +212,10 @@ pub fn afternoon_utc() -> f64 {
 
 /// A still flight, for the bench: the trainer started at `start` over `surface` in `weather` at
 /// `utc`, its engine running, flown `seconds` under the controls `controls` makes of the trim it
-/// settles on, then stopped. The same start over the same surface gives the same state, bit for
-/// bit. Fails if the flight paused for ground that had not arrived.
+/// settles on, then stopped. A start without airspeed is on the ground, where there is no trim to
+/// find: it starts running as it stands, its controls neutral. The same start over the same
+/// surface gives the same state, bit for bit. Fails if the flight paused for ground that had not
+/// arrived.
 pub fn flown(
     surface: Arc<SurfaceSnapshot>,
     start: &InitialCondition,
@@ -225,12 +227,14 @@ pub fn flown(
     let environment =
         EnvironmentSnapshot { terrain: surface, weather, utc, turbulence_seed: TURBULENCE_SEED };
     let aircraft = trainer_with_systems();
-    let mut engine = SimulationEngine::new_with_systems(
-        environment,
-        start,
-        aircraft.clone(),
-        SystemsInitialCondition::Running,
-    )?;
+    let running = SystemsInitialCondition::Running;
+    let mut engine = if start.airspeed > 0.0 {
+        SimulationEngine::new_with_systems(environment, start, aircraft.clone(), running)?
+    } else {
+        let (state, neutral) =
+            vfs_sim::trim::create_state_with_systems(&aircraft, &environment, start, 0.0, running)?;
+        SimulationEngine::from_state(environment, state, neutral, aircraft.clone())?
+    };
     engine.paused = false;
     engine.set_controls(controls(engine.controls, &aircraft))?;
     let mut snapshot = engine.snapshot()?;
@@ -809,6 +813,17 @@ mod tests {
         assert_eq!(landing(&day), 0.0);
         assert!(landing(&night) > 0.0, "the landing light is on once switched");
         let parked = parked_at(LAT, LON, 1.0, &level(2000.0), &aircraft).expect("parked");
+        let (rolling, _) = flown(surface.clone(), &parked, Weather::default(), UTC, 1.0, |neutral, _| {
+            Controls { throttle: 1.0, ..neutral }
+        })
+        .expect("a ground start at full power");
+        let s = &rolling.sensors;
+        assert!(
+            s.rpm > 1_500.0 && s.ground_speed > 0.5 && s.agl < 2.0,
+            "rolling: {} rpm, {} m/s",
+            s.rpm,
+            s.ground_speed
+        );
         let wheels = aircraft.gear.iter().map(|g| g.position[2] + g.radius).fold(0.0, f64::max);
         assert!((parked.altitude_msl - wheels - 2000.0).abs() < 1e-6 && parked.heading == 1.0);
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
