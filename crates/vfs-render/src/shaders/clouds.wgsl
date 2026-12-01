@@ -222,8 +222,6 @@ fn fs_march(in: Varyings) -> @location(0) vec4f {
     let sun = normalize(view.sun_ecef.xyz);
     let cosine = dot(ray, sun);
     let scatter = mix(phase(cosine, 0.72), phase(cosine, -0.2), 0.32);
-    let rise = max(dot(sun, up), 0.0);
-    let sun_on_top = sunlight(top, rise) * rise;
     // Light inside a cloud has scattered many times, which whitens and brightens it; the sky's
     // light alone leaves cloud bases a dark blue. Raised 2.4 times and whitened, the sky term
     // stands in for the sunlight scattered so, so it goes with the sun: in proportion to the
@@ -241,9 +239,10 @@ fn fs_march(in: Varyings) -> @location(0) vec4f {
     // Low in a covering layer the light has come down through it: the light it lets out of its
     // base, CLOUD_DIFFUSE of the sun and sky on its top, the light the resolve gives the ground
     // under it (sky_light), so a deck seen from below is as bright as the light it sheds, and grey.
+    let rise = max(dot(sun, up), 0.0);
     // At night the moon's light on its top too (haze_light.wgsl's moonlight).
     let moon_on_top = moonlight(BOTTOM + top / 1000.0) * max(view.moon.z, 0.0);
-    let shed = (sun_on_top + sky_irradiance.rgb + moon_on_top) * CLOUD_DIFFUSE / 3.14159265;
+    let shed = (sunlight(top, rise) * rise + sky_irradiance.rgb + moon_on_top) * CLOUD_DIFFUSE / 3.14159265;
     let low = mix(sky * 0.45, shed, clouds.layer.w);
     var light = vec3f(0.0);
     for (var i = 0; i < i32(steps); i++) {
