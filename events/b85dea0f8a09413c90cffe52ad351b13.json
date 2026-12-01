@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "antigravity",
+  "expires_at": "2026-12-01T18:42:36+00:00",
+  "reason": "antigravity: review tests for Claude's queue at afa3b35 (vfs-app, vfs-model, vfs-avionics, vfs-terrain, vfs-scenery)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "ba127d093ed54a8898f30fb4393b869c",
+  "updated_at": "2026-12-01T18:42:36+00:00"
+}
