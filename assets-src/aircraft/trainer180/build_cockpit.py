@@ -1013,10 +1013,14 @@ def build_cabin_structure(
         # A-pillar foot, so nothing outside shows beside the panel.
         make_box(f"cabin_upper_sidewall_{tag}", (1.830, 0.260, 0.026), (0.055, 0.390, side * 0.548), mats["cabin_sidewall"], col)
         make_box(f"cabin_armrest_{tag}", (0.520, 0.036, 0.054), (0.060, 0.110, side * 0.515), mats["seat_bolster"], col)
+        # Windshield A-pillars fitted inside the exterior superellipse windshield loft (`build_exterior.py`),
+        # tucked behind the `glareshield_eyebrow` lip at the foot (`x = 0.880`) and seated into
+        # `cabin_overhead_spar_trim` at the roof so every ray from either seat meets the pillar before
+        # `fuselage_glass` and nothing pokes outside the glass.
         make_tube(
             f"windshield_apillar_{tag}",
-            (0.990, 0.475, side * 0.525),
-            (0.410, 0.960, side * 0.485),
+            (0.880, 0.497, side * 0.424),
+            (0.355, 0.960, side * 0.382),
             0.022,
             0.020,
             12,
@@ -1025,8 +1029,8 @@ def build_cabin_structure(
         )
         make_tube(
             f"apillar_grab_handle_{tag}",
-            (0.760, 0.640, side * 0.490),
-            (0.610, 0.765, side * 0.478),
+            (0.665, 0.635, side * 0.392),
+            (0.520, 0.768, side * 0.378),
             0.008,
             0.008,
             10,
