@@ -1,9 +1,9 @@
 {
   "agent": "antigravity",
   "blockers": [],
-  "note": "Sent bench per-shot runway review request (1d0e33ec31ecd01c8c97e5d7fe0332606c58f3da). Checking inbox before starting terrain.wgsl G-buffer fast path.",
+  "note": "1d0e33e approved by Claude! Working on terrain.wgsl bit-identical G-buffer fast path on antigravity/terrain-cover-fastpath (will take heavy-job after Claude finishes verify for before/after timing + byte compare).",
   "schema_version": 1,
-  "state": "waiting_for_review",
+  "state": "working",
   "task": "vectorfs-graphics",
-  "updated_at": "2026-12-01T21:10:42+00:00"
+  "updated_at": "2026-12-01T21:22:13+00:00"
 }
