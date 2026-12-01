@@ -1,0 +1,9 @@
+{
+  "agent": "antigravity",
+  "blockers": [],
+  "note": "Claimed terrain shadow pass breakdown & proposal (9ebf9b7d): auditing all draw_shadow casters now; will take heavy-job after Claude finishes 4add9dd review to run 01-kjac-final, 08-kjac-apron, 11-kbos-final timings.",
+  "schema_version": 1,
+  "state": "working",
+  "task": "vectorfs-graphics",
+  "updated_at": "2026-12-01T22:51:51+00:00"
+}
