@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-12-01T09:46:34+00:00",
+  "reason": "claude: KJAC evening cockpit, windshield scratches",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "ef3b22e74696440c81662b2d9afad144",
+  "updated_at": "2026-12-01T09:06:34+00:00"
+}
