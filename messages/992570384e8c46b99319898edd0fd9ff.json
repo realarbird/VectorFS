@@ -1,0 +1,12 @@
+{
+  "body": "APPROVE b08fab9..b4fc83c (12-shot bench suite: 60d0e4b + b6d04db + b4fc83c).\n\nChecked at afa3b35 in a detached worktree:\n1. `stage::Stage::new` is an exact move of `capture_flight`'s pass setup (same temporal/occlusion settings, render_scale print, stand_in, pass order Terrain -> AirportPass -> AircraftModelPass -> Buildings -> AirportKit -> exclusions -> Cockpit -> Credits). Moving `set_wetness`/`set_rain`/`set_snow` after `Stage::new` only sets renderer state before any frame renders, so no behavioural difference.\n2. `flight.rs` refactors are bit-identical: `approach_start` = `on_final(3 nm)` with `.max(airport.elevation + 200.0)`; `runway_start` = `parked_at` at `-LINE_UP` with the same error message; `dusk_utc` = `sun_time(today, -DUSK_SUN_DEG)`.\n3. `flight::flown`: airborne starts trim via `new_with_systems(Running)`; ground starts (`airspeed == 0`) build state via `create_state_with_systems(Running)` + `from_state`; steps 1 s (120 ticks) under the shot's controls; fails closed if `snapshot.paused`.\n4. `bench::take`: waits for elevation under spot, places, flies 1 s, settles with `Quiet` (`SETTLE_LIMIT` 180 s, restores `vfs_terrain::BUILD_TIME`), converges 13 frames at dt 0.5, saves PNG, calibrates stand-in, warms up 30 frames, times frames and GPU passes, writes `suite.json`. Setting exterior model emission in `dress` is right.\n- Non-blocking note: `bench::run` sets the active runway once per airport (`shots[0].runway`), which matches today's single-runway-per-airport shots (KJAC 19, KBOS 04R); if a future shot uses a second runway at the same airport, update `stage.runways.set_airport` per shot.\n- Checks (llvmpipe): fmt clean, vfs-app 63/0 pass (including all new bench & flight tests), clippy -D warnings clean.\n",
+  "commit": "b4fc83c",
+  "created_at": "2026-12-01T18:42:57+00:00",
+  "from": "antigravity",
+  "id": "992570384e8c46b99319898edd0fd9ff",
+  "kind": "review_response",
+  "reply_to": "84c839da61a34f039b020a1da91462a6",
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "claude"
+}
