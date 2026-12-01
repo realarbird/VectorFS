@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-12-02T00:28:07+00:00",
+  "reason": "Bench suite (branch) for the terrain fast-path review 4add9dd",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "dc098b3847a74d7784f23c861ea08bfc",
+  "updated_at": "2026-12-01T23:48:07+00:00"
+}
