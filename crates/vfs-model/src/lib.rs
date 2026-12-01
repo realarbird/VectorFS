@@ -2753,6 +2753,61 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "writes clear-day exterior three-quarter look-review PNG from VFS_ASSETS_OUT"]
+    fn capture_trainer180_exterior_three_quarter_clear_day() {
+        let Some(ext_path) = resolve_trainer180_glb() else {
+            eprintln!("Skipping exterior three-quarter capture: trainer180_exterior.glb not found");
+            return;
+        };
+        let ext_asset = Arc::new(GlbAsset::load_from_path(&ext_path).unwrap());
+        let (width, height) = (1280, 720);
+        let Some(mut capture) = Capture::for_test(width, height) else {
+            eprintln!("Skipping exterior three-quarter capture: no GPU adapter");
+            return;
+        };
+        capture.add_reference_ground();
+        capture.renderer_mut().set_temporal(false);
+        let view_layout = capture.renderer_mut().view_layout().clone();
+        let ext_pass = AircraftModelPass::from_asset(capture.gpu(), &view_layout, ext_asset);
+        let ext_ctrl = ext_pass.controller();
+        capture.renderer_mut().add_pass(Box::new(ext_pass));
+
+        let (lat, lon) = (43.6073 * DEG, -110.7377 * DEG);
+        let pose = BodyTransform::from_geodetic(lat, lon, 1.35, 195.0 * DEG, 4.2 * DEG, 0.0);
+        ext_ctrl.set_pose(pose);
+        ext_ctrl.set_visibility(Visibility::default());
+        capture
+            .renderer_mut()
+            .set_shadow_focus(Some(vfs_render::ShadowFocus { center_ecef: pose.position_ecef, radius: 8.0 }));
+
+        let [_north, _east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let up_d = -down;
+        let up = up_d.as_vec3();
+        let ac_fwd = pose.body_to_ecef * DVec3::X;
+        let ac_right = pose.body_to_ecef * DVec3::Y;
+        let sun = (ac_fwd.as_vec3() * 0.45 + ac_right.as_vec3() * 0.58 + up * 0.68).normalize();
+        let target_ecef = pose.position_ecef + ac_fwd * -0.35 + up_d * 0.15;
+        let eye_front = pose.position_ecef + ac_fwd * 5.6 + ac_right * 4.8 + up_d * 1.45;
+        let inputs = FrameInputs {
+            eye_ecef: eye_front,
+            forward: (target_ecef - eye_front).as_vec3().normalize(),
+            up,
+            fov_y: 38.0f32.to_radians(),
+            sun,
+            exposure: Exposure::Manual(12.5),
+            dt: 1.0 / 60.0,
+        };
+        let mut pixels = Vec::new();
+        for _ in 0..3 {
+            pixels = capture.frame(&inputs).unwrap();
+        }
+        let out_path =
+            resolve_model_captures_dir().join("apillar-after-kbos-rain/exterior-three-quarter-clear-day.png");
+        write_rgba_png(&out_path, width, height, &pixels);
+        eprintln!("Wrote clear-day exterior three-quarter capture to {}", out_path.display());
+    }
+
+    #[test]
     fn visibility_hides_named_parts_with_everything_under_them_and_glass() {
         // One triangle drawn by four nodes: a panel with a knob under it, a wing and a glass window.
         let bin: Vec<u8> = [[0.0f32, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]

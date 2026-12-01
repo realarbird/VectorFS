@@ -571,8 +571,124 @@ mod tests {
         assert!(error < 1e-3, "the yokes disagree by {error} degrees at full roll");
     }
 
+    /// From both the left and right design eye points, every ray through the cockpit's windshield
+    /// A-pillars, grab handles, and center post must meet that part strictly before the exterior's
+    /// `fuselage_glass` so exterior raindrops and glint never win the depth test over the framing.
+    #[test]
+    fn windshield_pillars_and_center_post_sit_inside_exterior_glass_from_both_seats() {
+        let (Some(cockpit_path), Some(exterior_path)) = (cockpit(), exterior()) else {
+            eprintln!("Skipping windshield pillar check: built trainer180 GLBs not found");
+            return;
+        };
+        let cockpit_asset = GlbAsset::load_from_path(&cockpit_path).unwrap();
+        let exterior_asset = GlbAsset::load_from_path(&exterior_path).unwrap();
+        let rest = JointValues::default();
+        let node_tris = |asset: &GlbAsset, name: &str| -> Vec<[Vec3; 3]> {
+            let matrices = asset.evaluate_node_matrices(&rest);
+            let mut tris = Vec::new();
+            for (index, node) in asset.nodes.iter().enumerate() {
+                if node.name != name {
+                    continue;
+                }
+                let Some(mesh) = node.mesh_index.and_then(|m| asset.meshes.get(m)) else {
+                    continue;
+                };
+                for primitive in &mesh.primitives {
+                    let corner = |i: u32| {
+                        primitive
+                            .vertices
+                            .get(i as usize)
+                            .map(|v| matrices[index].transform_point3(Vec3::from(v.position)))
+                    };
+                    for &[i, j, k] in primitive.indices.as_chunks::<3>().0 {
+                        if let (Some(a), Some(b), Some(c)) = (corner(i), corner(j), corner(k)) {
+                            tris.push([a, b, c]);
+                        }
+                    }
+                }
+            }
+            assert!(!tris.is_empty(), "node '{name}' has no triangles");
+            tris
+        };
+        let closest_hit = |ray: Ray, tris: &[[Vec3; 3]]| -> Option<f32> {
+            tris.iter().filter_map(|&tri| hit(ray, tri)).reduce(f32::min)
+        };
+
+        let glass = node_tris(&exterior_asset, "fuselage_glass");
+        let eyes = [("left", Vec3::new(0.02, 0.56, -0.27)), ("right", Vec3::new(0.02, 0.56, 0.27))];
+        let parts = [
+            "windshield_apillar_left",
+            "windshield_apillar_right",
+            "apillar_grab_handle_left",
+            "apillar_grab_handle_right",
+            "windshield_center_post",
+        ];
+
+        let mut failures = Vec::new();
+        for (seat, eye) in eyes {
+            for part_name in parts {
+                let tris = node_tris(&cockpit_asset, part_name);
+                let mut total = 0usize;
+                let mut bad = 0usize;
+                let mut min_margin_m = f32::INFINITY;
+                for &[a, b, c] in &tris {
+                    let centroid = (a + b + c) / 3.0;
+                    // Sample centroid, inset vertices, and inset edge midpoints so boundary grazing
+                    // rays still hit strictly inside each triangle.
+                    let samples = [
+                        centroid,
+                        a.lerp(centroid, 1e-3),
+                        b.lerp(centroid, 1e-3),
+                        c.lerp(centroid, 1e-3),
+                        a.midpoint(b).lerp(centroid, 1e-3),
+                        b.midpoint(c).lerp(centroid, 1e-3),
+                        c.midpoint(a).lerp(centroid, 1e-3),
+                    ];
+                    for sample in samples {
+                        let delta = sample - eye;
+                        let dist = delta.length();
+                        if dist <= 1e-5 {
+                            continue;
+                        }
+                        let ray = Ray { origin: eye, direction: delta / dist };
+                        let Some(t_part) = closest_hit(ray, &tris) else { continue };
+                        total += 1;
+                        if let Some(t_glass) = closest_hit(ray, &glass) {
+                            let margin = t_glass - t_part;
+                            min_margin_m = min_margin_m.min(margin);
+                            if margin <= 0.0 {
+                                bad += 1;
+                            }
+                        }
+                    }
+                }
+                assert!(total > 0, "{seat} eye cast no rays onto {part_name}");
+                eprintln!(
+                    "windshield fit [{seat:5} eye] {part_name:26}: {bad}/{total} behind glass, min margin {:+.1} mm",
+                    min_margin_m * 1000.0
+                );
+                if bad > 0 {
+                    failures.push(format!(
+                        "{seat} eye -> {part_name}: {bad}/{total} rays hit exterior glass before part (worst {:+.1} mm)",
+                        min_margin_m * 1000.0
+                    ));
+                }
+            }
+        }
+        assert!(
+            failures.is_empty(),
+            "exterior windshield glass sits in front of cockpit framing:\n{}",
+            failures.join("\n")
+        );
+    }
+
     fn cockpit() -> Option<std::path::PathBuf> {
         let dir = std::env::var_os("VFS_ASSETS_OUT").map(std::path::PathBuf::from)?;
         Some(dir.join("trainer180").join("trainer180_cockpit.glb")).filter(|path| path.is_file())
+    }
+
+    fn exterior() -> Option<std::path::PathBuf> {
+        let dir = std::env::var_os("VFS_ASSETS_OUT").map(std::path::PathBuf::from)?;
+        Some(dir.join("trainer180").join("trainer180_exterior.glb")).filter(|path| path.is_file())
     }
 }
