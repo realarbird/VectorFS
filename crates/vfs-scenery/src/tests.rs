@@ -1926,6 +1926,83 @@ fn buildings_cast_sun_shadows_on_the_ground() {
     }
 }
 
+/// Snow lies on roofs, not walls: a tower 200 m square and 60 m high seen from 800 m overhead
+/// shows its roof whiter under full snow cover, and from the side its wall the same; with no snow
+/// the frames are unchanged byte for byte.
+#[test]
+fn snow_lies_on_roofs_and_not_on_walls() {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const SIZE: (u32, u32) = (160, 120);
+    let (lat, lon) = geo(key(), DVec2::splat(2048.0), 4096);
+    let [n, e, d] = ned_basis(lat, lon).map(DVec3::from);
+    let up = -d;
+    let ground = DVec3::from(to_ecef(lat, lon, 0.0));
+    let sun = (up * 0.7 + e * 0.5 + n * 0.5).normalize().as_vec3();
+    // Overhead, and from 400 m east, 30 m up, looking west at the tower's east wall.
+    let overhead = FrameInputs {
+        eye_ecef: ground + up * 800.0,
+        forward: (-up).as_vec3(),
+        up: n.as_vec3(),
+        fov_y: 30_f32.to_radians(),
+        sun,
+        exposure: Exposure::Manual(12.0),
+        dt: 1.0 / 60.0,
+    };
+    let beside = FrameInputs {
+        eye_ecef: ground + e * 400.0 + up * 30.0,
+        forward: (-e).as_vec3(),
+        up: up.as_vec3(),
+        ..overhead
+    };
+    // The frames from each view under `snow`, or with it never set.
+    let frames = |snow: Option<f32>| -> Option<[Vec<u8>; 2]> {
+        let mut capture = Capture::for_test(SIZE.0, SIZE.1)?;
+        capture.add_reference_ground();
+        let s = surface(-surface(0.0).geoid(lat, lon) as f32);
+        let t = Arc::new(tile(
+            ring(&[(1950, 1950), (2150, 1950), (2150, 2150), (1950, 2150)]),
+            Vec::new(),
+            Some(60.0),
+        ));
+        let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+        capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+        if let Some(snow) = snow {
+            capture.renderer_mut().set_snow_cover(snow);
+        }
+        link.want([t]).unwrap();
+        let start = Instant::now();
+        while link.status().gpu_tiles != 1 {
+            capture.frame(&overhead).unwrap();
+            assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+        }
+        let mut taken = [Vec::new(), Vec::new()];
+        for (i, inputs) in [overhead, beside].iter().enumerate() {
+            for _ in 0..8 {
+                taken[i] = capture.frame(inputs).unwrap();
+            }
+        }
+        Some(taken)
+    };
+    // The mean of the middle 40 by 30 pixels: the roof from overhead, the wall from the side.
+    let middle = |pixels: &[u8]| {
+        let mut sum = 0.0;
+        for y in SIZE.1 / 2 - 15..SIZE.1 / 2 + 15 {
+            for x in SIZE.0 / 2 - 20..SIZE.0 / 2 + 20 {
+                let i = ((y * SIZE.0 + x) * 4) as usize;
+                sum += pixels[i..i + 3].iter().map(|&c| f64::from(c)).sum::<f64>() / 3.0;
+            }
+        }
+        sum / 1200.0
+    };
+    let Some(bare) = frames(None) else { return };
+    assert_eq!(frames(Some(0.0)).unwrap(), bare, "no snow, no change");
+    let snowed = frames(Some(1.0)).unwrap();
+    let (roof, wall) = ((middle(&bare[0]), middle(&snowed[0])), (middle(&bare[1]), middle(&snowed[1])));
+    eprintln!("roof {roof:.1?}, wall {wall:.1?} (bare, snowed)");
+    assert!(roof.1 > roof.0 + 30.0, "the roof under snow {roof:.1?}");
+    assert!((wall.1 - wall.0).abs() < 1.0, "the wall under snow {wall:.1?}");
+}
+
 /// Wind ripples water; calm leaves it a mirror. Two sea tiles side by side, seen from 150 m over
 /// their seam looking north: calm, the sea's reflection of the sky barely changes from one pixel to
 /// the next; under an 8 m/s wind it changes several times as much. Calm again, the frame is the

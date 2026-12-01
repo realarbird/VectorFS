@@ -49,3 +49,23 @@ struct View {
 
 // The animation clock's cycle, seconds. Matches `CLOCK_WRAP_S` in renderer.rs.
 const CLOCK_WRAP_S: f32 = 600.0;
+
+// Snow lying on surfaces (`detail.w`), for the passes that hold it (the terrain, roofs, trees):
+// fresh snow's albedo, under the photos' ceiling, and its roughness. Estimates.
+const SNOW_ALBEDO: vec3f = vec3f(0.78, 0.8, 0.84);
+const SNOW_ROUGHNESS: f32 = 0.75;
+
+// How much of the snow a surface holds by its slope, from `up_cos`, its normal's cosine with up:
+// none steeper than 55 degrees from level, all of it from 30, so cliffs and walls stay bare.
+fn snow_holds(up_cos: f32) -> f32 {
+    return smoothstep(0.57, 0.87, up_cos);
+}
+
+// Whether snow lies at a point whose `patches`, a noise from 0 to 1 over some tens of metres, are
+// where they are, under a `cover` from 0 to 1: at full cover everywhere, at half cover about half
+// the points, in patches; at none, nowhere. Its threshold falls from past the patches' highest to
+// under their lowest, with an edge 0.15 wide.
+fn snow_lying(cover: f32, patches: f32) -> f32 {
+    let threshold = 1.2 - 1.4 * cover;
+    return smoothstep(threshold - 0.15, threshold + 0.15, patches);
+}

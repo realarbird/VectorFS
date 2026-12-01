@@ -628,7 +628,16 @@ fn surf(distance: f32, across: f32, plane: vec2f, wind: vec2f, dx: vec2f, dy: ve
     let glass = glazing(grid, wall);
     let framed = wall * select(0.0, 1.0, facade == 2u && abs(dot(normal, draw.up.xyz)) <= 0.3);
     let clad = select(in.albedo, cladding(in.albedo, in.plane, in.height, normal, facade, dx, dy, dhx, dhy), wall > 0.0);
-    let surface = clad * mix(1.0, CURTAIN_FRAME, framed);
+    var surface = clad * mix(1.0, CURTAIN_FRAME, framed);
+    // Snow on roofs, decks and piers as on the ground (view.wgsl's `snow_holds`, `snow_lying`): by
+    // their slope, so walls stay bare and steep roofs shed it, and while thin in patches. None on
+    // water. Without snow, nothing here runs.
+    if (view.detail.w > 0.0 && in.water < 0.5) {
+        let patches = 0.5 * value_noise(in.plane / 64.0) + 0.5 * value_noise(in.plane / 16.0);
+        let snow = snow_lying(view.detail.w, patches) * snow_holds(dot(normalize(in.normal), draw.up.xyz));
+        surface = mix(surface, SNOW_ALBEDO, snow);
+        roughness = mix(roughness, SNOW_ROUGHNESS, snow);
+    }
     var out: GBuffer;
     out.albedo = vec4f(mix(mix(surface, vec3f(FOAM_ALBEDO), foam), GLASS_ALBEDO, glass), 1.0);
     // Keep water's roughness intact on partial foam: `emissive.a` already scales the exposed
@@ -685,6 +694,9 @@ struct TreeOut {
 const TREE_RANGE_M: f32 = 4000.0;
 // Foliage and bark albedos: a conifer's dark needles, a broadleaf's lighter leaves. Estimates.
 const BARK: vec3f = vec3f(0.11, 0.085, 0.06);
+// The most of the snow lying around a tree its crown's upper side shows, with full cover: boughs
+// hold some, the rest falls through or slides off. An estimate.
+const TREE_SNOW: f32 = 0.5;
 const TREE_NOWHERE: vec4f = vec4f(2.0, 2.0, 2.0, 1.0);
 
 // The tree's east and north round its trunk, turned by its own turn, and its up: the ripple
@@ -746,8 +758,17 @@ fn tree_world(tree: TreeIn) -> vec3f {
         discard;
     }
     var out: GBuffer;
+    let normal = normalize(in.normal);
     out.albedo = vec4f(in.albedo, in.occlusion);
-    out.normal = vec4f(normalize(in.normal), 0.9);
+    out.normal = vec4f(normal, 0.9);
+    // Snow on the crowns' upper sides, where boughs hold it: TREE_SNOW of the snow at most, the
+    // rest falls through or off, under a cover that grows with the renderer's.
+    if (view.detail.w > 0.0) {
+        let up = vec3f(view.ecef_to_local[0].z, view.ecef_to_local[1].z, view.ecef_to_local[2].z);
+        let snow = TREE_SNOW * view.detail.w * smoothstep(0.3, 0.9, dot(normal, up));
+        out.albedo = vec4f(mix(in.albedo, SNOW_ALBEDO, snow), in.occlusion);
+        out.normal = vec4f(normal, mix(0.9, SNOW_ROUGHNESS, snow));
+    }
     out.motion = in.current.xy / in.current.w - in.previous.xy / in.previous.w;
     out.emissive = vec4f(0.0);
     return out;
