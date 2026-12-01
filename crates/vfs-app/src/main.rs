@@ -11,7 +11,9 @@
 //! build had. The engine, wind and cockpit are heard through the default output device unless
 //! `--mute` is given. `--capture-flight <dir>` adds `--bench` to time frames, `--evening` to fly
 //! the same final with the sun low, `--dusk` at the airport's dusk today (the sun 4 degrees under
-//! its horizon), and `--night` to fly it after dark with the lights on.
+//! its horizon), and `--night` to fly it after dark with the lights on. `--bench-suite <dir>` takes
+//! the plan's twelve fixed shots and times each (see `bench.rs`); `--frames 60` times that many
+//! frames a shot rather than 240.
 //! `--wet 0.8` shows paved surfaces that wet (0 to 1; a METAR with rain sets it too), and
 //! `--rain 0.7` and `--snow 0.7` show rain or snow falling that hard around the eye (likewise).
 //! `--metar "KJAC 101853Z 19012KT 3SM RA BR OVC008 04/03 A2992"` shows a capture flight in that
@@ -30,6 +32,7 @@
 //! (see `crash.rs`), and one on the simulation thread stops the flight with its message rather
 //! than freezing it.
 
+mod bench;
 mod cockpit;
 mod crash;
 mod dev;
@@ -38,6 +41,7 @@ mod kit;
 mod lights;
 mod model;
 mod scenery;
+mod stage;
 mod sun;
 mod world;
 
@@ -246,6 +250,14 @@ fn main() -> Result<()> {
             .collect::<Result<Vec<_>>>()?;
         let reflections = !args.iter().any(|arg| arg == "--no-reflections");
         return capture_airport(std::path::Path::new(dir), airport, views, reflections);
+    }
+    if let Some(dir) = args.iter().position(|arg| arg == "--bench-suite").and_then(|i| args.get(i + 1)) {
+        let frames = number(&args, "--frames", "a number of frames")?.map_or(Ok(bench::FRAMES), |n| {
+            ensure!(n >= 1.0 && n.fract() == 0.0, "--frames takes a whole number of frames");
+            Ok(n as usize)
+        })?;
+        let render_scale = render_scale.or(render_height.map(|height| scale_for_height(height, 900)));
+        return bench::run(std::path::Path::new(dir), bench::Options { frames, render_scale, stand_in });
     }
     if let Some(dir) = args.iter().position(|arg| arg == "--capture-flight").and_then(|i| args.get(i + 1)) {
         let bench = args.iter().any(|arg| arg == "--bench");
@@ -564,7 +576,10 @@ fn shadow_focus(snapshot: &SimulationSnapshot) -> vfs_render::ShadowFocus {
     }
 }
 
-/// The weather's one cloud layer, 1 500 m deep from its base above the airport, drifting with
+/// How deep the weather's cloud layer is, metres.
+const CLOUD_DEPTH_M: f64 = 1_500.0;
+
+/// The weather's one cloud layer, `CLOUD_DEPTH_M` deep from its base above the airport, drifting with
 /// the wind, and `cirrus` above it; `None` for a clear sky. Cirrus stands at its base over the
 /// airport, between `CIRRUS_LOWEST_M` and `CIRRUS_HIGHEST_M` (a report's `FEW700` is 21 km).
 fn cloud_layer(
@@ -582,7 +597,7 @@ fn cloud_layer(
     let base = (airport_elevation + weather.cloud_base) as f32;
     Some(vfs_render::CloudLayer {
         base_m: base,
-        top_m: base + 1_500.0,
+        top_m: base + CLOUD_DEPTH_M as f32,
         ground_m: airport_elevation as f32,
         coverage: weather.cloud_coverage.max(0.0) as f32,
         visibility_m: weather.visibility as f32,
@@ -870,20 +885,7 @@ impl View {
 fn kjac_views(airport: &vfs_world::airports::Airport) -> Result<Vec<View>> {
     let runway = airport.runways.iter().find(|r| r.id == "19").context("KJAC has no runway 19")?.clone();
     let layout = vfs_world::pavement::PavementLayout::for_airport(airport)?.context("no pavement layout")?;
-    // The terminal's middle, from the building kit's layout, and a point 80 m from it towards the
-    // runway's middle, on the apron.
-    let terminal = vfs_airport::Layout::kjac()?
-        .structure_footprints(airport, 0.0)?
-        .into_iter()
-        .find(|f| f.id == "kjac_terminal")
-        .context("the kit has no terminal")?;
-    let n = terminal.corners.len() as f64;
-    let terminal_at = terminal.corners.iter().fold([0.0, 0.0], |s, p| [s[0] + p.0 / n, s[1] + p.1 / n]);
-    let runway_middle = [0.5 * (runway.lat + runway.end_lat), 0.5 * (runway.lon + runway.end_lon)];
-    let out = bearing(terminal_at[0], terminal_at[1], runway_middle[0], runway_middle[1]);
-    let metres = vfs_world::airports::metres_per_radian(terminal_at[0]);
-    let apron_at =
-        [terminal_at[0] + 80.0 * out.cos() / metres[0], terminal_at[1] + 80.0 * out.sin() / metres[1]];
+    let (apron_at, to_terminal) = kjac_apron(airport)?;
     let taxiway = layout
         .taxiways()
         .iter()
@@ -902,9 +904,28 @@ fn kjac_views(airport: &vfs_world::airports::Airport) -> Result<Vec<View>> {
     };
     Ok(vec![
         view("01-threshold-19", [runway.lat, runway.lon], runway.heading),
-        view("02-apron", apron_at, bearing(apron_at[0], apron_at[1], terminal_at[0], terminal_at[1])),
+        view("02-apron", apron_at, to_terminal),
         view("03-taxiway-a", a, bearing(a[0], a[1], b[0], b[1])),
     ])
+}
+
+/// A point on KJAC's apron 80 m out from the terminal's middle (from the building kit's layout)
+/// towards runway 19's middle, and the bearing from it back to the terminal, radians.
+fn kjac_apron(airport: &vfs_world::airports::Airport) -> Result<([f64; 2], f64)> {
+    let runway = airport.runways.iter().find(|r| r.id == "19").context("KJAC has no runway 19")?;
+    let terminal = vfs_airport::Layout::kjac()?
+        .structure_footprints(airport, 0.0)?
+        .into_iter()
+        .find(|f| f.id == "kjac_terminal")
+        .context("the kit has no terminal")?;
+    let n = terminal.corners.len() as f64;
+    let terminal_at = terminal.corners.iter().fold([0.0, 0.0], |s, p| [s[0] + p.0 / n, s[1] + p.1 / n]);
+    let runway_middle = [0.5 * (runway.lat + runway.end_lat), 0.5 * (runway.lon + runway.end_lon)];
+    let out = bearing(terminal_at[0], terminal_at[1], runway_middle[0], runway_middle[1]);
+    let metres = vfs_world::airports::metres_per_radian(terminal_at[0]);
+    let apron_at =
+        [terminal_at[0] + 80.0 * out.cos() / metres[0], terminal_at[1] + 80.0 * out.sin() / metres[1]];
+    Ok((apron_at, bearing(apron_at[0], apron_at[1], terminal_at[0], terminal_at[1])))
 }
 
 /// Saves views of `icao` by day and night once the ground and scenery under each have settled:
@@ -1122,61 +1143,18 @@ fn capture_flight(
         );
     }
     let look_wind = wind.map_or((look.wind_direction, look.wind_speed), |kt| (270.0, f64::from(kt) * KNOT));
-    let mut capture = vfs_render::Capture::new(1600, 900)?;
-    // The flight runs frame after frame like the window, so it is shown the same way.
-    capture.renderer_mut().set_temporal(true);
-    capture.renderer_mut().set_occlusion(true);
-    if let Some(scale) = render_scale {
-        capture.set_render_scale(scale);
-        let (width, height) = capture.renderer_mut().render_size();
-        println!("rendering at {width} by {height}, upscaled to 1600 by 900");
-    }
-    capture.renderer_mut().set_stand_in_load(stand_in);
+    let stage::Stage {
+        mut capture,
+        runways,
+        aircraft,
+        model_missing,
+        mut scenery,
+        kit: mut airport_kit,
+        mut cockpit,
+    } = stage::Stage::new(&world, &runway, render_scale, stand_in)?;
     capture.renderer_mut().set_wetness(wet.unwrap_or(0.0));
     capture.renderer_mut().set_rain(rain.unwrap_or(0.0));
     capture.renderer_mut().set_snow(snow.unwrap_or(0.0));
-    let link = world.link.clone();
-    capture.add_pass_with(|gpu, layout| Box::new(Terrain::new(gpu, layout, link)));
-    let mut runways = None;
-    capture.add_pass_with(|gpu, layout| {
-        let pass = vfs_airport::AirportPass::new(gpu, layout);
-        runways = Some(pass.controller());
-        Box::new(pass)
-    });
-    let runways = runways.context("the runway pass was not built")?;
-    runways.set_airport(Some(world.airport.clone()), Some(runway.clone()));
-    let mut built = None;
-    capture.add_pass_with(|gpu, layout| {
-        let (pass, missing) = model::pass(gpu, layout, model::exterior());
-        built = Some((pass.controller(), missing));
-        Box::new(pass)
-    });
-    let (aircraft, model_missing) = built.context("the aircraft model pass was not built")?;
-    let mut scenery = scenery::Scenery::new(world.terrain(), world.link.floors(), &world.airport)?;
-    if let Some(scenery) = &scenery {
-        let link = Arc::clone(&scenery.link);
-        capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, link)));
-    }
-    let layout = capture.renderer_mut().view_layout().clone();
-    let mut airport_kit = if world.airport.icao.eq_ignore_ascii_case("KJAC") {
-        let mut kit_passes = Vec::new();
-        let kit = kit::AirportKit::new(capture.gpu(), &layout, |pass| kit_passes.push(pass))?;
-        for pass in kit_passes {
-            capture.renderer_mut().add_pass(pass);
-        }
-        kit
-    } else {
-        None
-    };
-    if let (Some(scenery), Some(kit)) = (&scenery, &airport_kit) {
-        scenery.set_exclusions(kit.exclusion_polygons(&world.airport))?;
-    }
-    let mut cockpit = cockpit::Cockpit::new(capture.gpu(), &layout)?.map(|(cockpit, pass)| {
-        capture.renderer_mut().add_pass(Box::new(pass));
-        cockpit
-    });
-    let credits = vfs_ui::Credits::new(capture.gpu(), CAPTURE_FORMAT, credits(scenery.is_some()))?;
-    capture.renderer_mut().add_overlay(Box::new(credits));
     let (tooltip, pointer) = vfs_ui::Tooltip::new(capture.gpu(), CAPTURE_FORMAT)?;
     capture.renderer_mut().add_overlay(Box::new(tooltip));
     let (mut dev, pass) = dev::DevOverlay::offscreen(

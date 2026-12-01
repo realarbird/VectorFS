@@ -37,17 +37,29 @@ pub fn approach_start(
     runway_id: &str,
     surface: &SurfaceSnapshot,
 ) -> Result<InitialCondition> {
+    let mut start = on_final(airport, runway_id, surface, 3.0 * 1852.0)?;
+    start.altitude_msl = start.altitude_msl.max(airport.elevation + 200.0);
+    Ok(start)
+}
+
+/// On `runway_id`'s approach slope `distance` metres before its threshold, the web build's spawn
+/// height over the slope, at its 85 knots.
+pub fn on_final(
+    airport: &Airport,
+    runway_id: &str,
+    surface: &SurfaceSnapshot,
+    distance: f64,
+) -> Result<InitialCondition> {
     let runway = airport
         .runways
         .iter()
         .find(|r| r.id == runway_id)
         .with_context(|| format!("{} has no runway {runway_id}", airport.icao))?;
-    let point = approach_point(runway, 3.0 * 1852.0);
-    let altitude = point.altitude - surface.geoid(point.lat, point.lon) + SPAWN_CROSSING_HEIGHT;
+    let point = approach_point(runway, distance);
     Ok(InitialCondition {
         lat: point.lat,
         lon: point.lon,
-        altitude_msl: altitude.max(airport.elevation + 200.0),
+        altitude_msl: point.altitude - surface.geoid(point.lat, point.lon) + SPAWN_CROSSING_HEIGHT,
         heading: runway.heading,
         airspeed: 85.0 * KNOT,
         fuel: None,
@@ -73,18 +85,29 @@ pub fn runway_start(
         .find(|r| r.id == runway_id)
         .with_context(|| format!("{} has no runway {runway_id}", airport.icao))?;
     let parked = approach_point(runway, -LINE_UP);
-    let ground = surface.sample(parked.lat, parked.lon);
-    ensure!(
-        ground.quality != TerrainQuality::Stale && ground.height_msl.is_finite(),
-        "no surface resolves under {} runway {runway_id}",
-        airport.icao
-    );
+    parked_at(parked.lat, parked.lon, runway.heading, surface, aircraft)
+        .with_context(|| format!("no surface resolves under {} runway {runway_id}", airport.icao))
+}
+
+/// Stopped at `lat`, `lon` facing `heading` (radians), with `aircraft`'s wheels just touching the
+/// surface contact resolves there; `None` where none resolves yet.
+pub fn parked_at(
+    lat: f64,
+    lon: f64,
+    heading: f64,
+    surface: &SurfaceSnapshot,
+    aircraft: &AircraftDefinition,
+) -> Option<InitialCondition> {
+    let ground = surface.sample(lat, lon);
+    if ground.quality == TerrainQuality::Stale || !ground.height_msl.is_finite() {
+        return None;
+    }
     let wheels = aircraft.gear.iter().map(|g| g.position[2] + g.radius).fold(0.0, f64::max);
-    Ok(InitialCondition {
-        lat: parked.lat,
-        lon: parked.lon,
+    Some(InitialCondition {
+        lat,
+        lon,
         altitude_msl: ground.height_msl + wheels,
-        heading: runway.heading,
+        heading,
         airspeed: 0.0,
         fuel: None,
         flight_path: None,
@@ -158,11 +181,18 @@ pub const DUSK_SUN_DEG: f64 = 4.0;
 /// quarters past sunset at KBOS in late November.
 pub fn dusk_utc(airport: &Airport) -> f64 {
     const DAY_MS: f64 = 86_400_000.0;
-    const MINUTE_MS: f64 = 60_000.0;
     let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_millis() as f64);
-    let noon = (now / DAY_MS).floor() * DAY_MS + (12.0 - airport.lon.to_degrees() / 15.0) * 3_600_000.0;
-    let [_, _, down] = vfs_core::geodesy::ned_basis(airport.lat, airport.lon);
-    let under = (-DUSK_SUN_DEG).to_radians().sin();
+    sun_time(airport.lat, airport.lon, (now / DAY_MS).floor() * DAY_MS, -DUSK_SUN_DEG)
+}
+
+/// The first minute after local noon at `lat`, `lon` (by longitude) on the day starting at
+/// `day_ms` that the sun stands under `elevation_deg`, in milliseconds since 1970; six hours after
+/// noon if it never does.
+pub fn sun_time(lat: f64, lon: f64, day_ms: f64, elevation_deg: f64) -> f64 {
+    const MINUTE_MS: f64 = 60_000.0;
+    let noon = day_ms + (12.0 - lon.to_degrees() / 15.0) * 3_600_000.0;
+    let [_, _, down] = vfs_core::geodesy::ned_basis(lat, lon);
+    let under = elevation_deg.to_radians().sin();
     let elevation = |t: f64| {
         let sun = crate::sun::direction_ecef(t);
         -(sun[0] * down[0] + sun[1] * down[1] + sun[2] * down[2])
@@ -178,6 +208,37 @@ pub fn afternoon_utc() -> f64 {
     const DAY_MS: f64 = 86_400_000.0;
     let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_millis() as f64);
     (now / DAY_MS).floor() * DAY_MS + 20.0 * 3_600_000.0
+}
+
+/// A still flight, for the bench: the trainer started at `start` over `surface` in `weather` at
+/// `utc`, its engine running, flown `seconds` under the controls `controls` makes of the trim it
+/// settles on, then stopped. The same start over the same surface gives the same state, bit for
+/// bit. Fails if the flight paused for ground that had not arrived.
+pub fn flown(
+    surface: Arc<SurfaceSnapshot>,
+    start: &InitialCondition,
+    weather: Weather,
+    utc: f64,
+    seconds: f64,
+    controls: impl FnOnce(Controls, &AircraftDefinition) -> Controls,
+) -> Result<(SimulationSnapshot, AircraftDefinition)> {
+    let environment =
+        EnvironmentSnapshot { terrain: surface, weather, utc, turbulence_seed: TURBULENCE_SEED };
+    let aircraft = trainer_with_systems();
+    let mut engine = SimulationEngine::new_with_systems(
+        environment,
+        start,
+        aircraft.clone(),
+        SystemsInitialCondition::Running,
+    )?;
+    engine.paused = false;
+    engine.set_controls(controls(engine.controls, &aircraft))?;
+    let mut snapshot = engine.snapshot()?;
+    for _ in 0..(seconds / PHYSICS_DT).round() as u32 {
+        snapshot = engine.step()?;
+    }
+    ensure!(!snapshot.paused, "the flight stopped: {:?}", engine.pause_reason);
+    Ok((snapshot, aircraft))
 }
 
 pub struct Flight {
@@ -718,5 +779,54 @@ mod tests {
             let local_h = ((at / 3_600_000.0 + lon / 15.0) % 24.0 + 24.0) % 24.0;
             assert!((16.0..21.5).contains(&local_h), "{icao}: {local_h:.2} h local");
         }
+    }
+
+    #[test]
+    fn a_still_flight_is_the_same_each_time_and_its_lights_come_on_when_switched() {
+        let surface = Arc::new(level(2000.0));
+        let start = InitialCondition {
+            lat: LAT,
+            lon: LON,
+            altitude_msl: 2300.0,
+            airspeed: 85.0 * KNOT,
+            ..InitialCondition::default()
+        };
+        let fly = |lit: bool| {
+            flown(surface.clone(), &start, Weather::default(), UTC, 1.0, |trim, aircraft| {
+                if lit { crate::lit(trim, aircraft) } else { trim }
+            })
+            .expect("flown")
+        };
+        let (day, aircraft) = fly(false);
+        let (again, _) = fly(false);
+        assert_eq!(format!("{:?}", day.state), format!("{:?}", again.state), "flown twice, bit for bit");
+        assert!((day.sensors.time - 1.0).abs() < 1e-9, "one second flown: {}", day.sensors.time);
+        assert!(!day.paused && day.sensors.ias > 80.0 * KNOT, "flying: {} m/s", day.sensors.ias);
+        let landing = |snapshot: &SimulationSnapshot| {
+            crate::lights::exterior(snapshot, &aircraft).lamps[crate::lights::LANDING_LENS]
+        };
+        let (night, _) = fly(true);
+        assert_eq!(landing(&day), 0.0);
+        assert!(landing(&night) > 0.0, "the landing light is on once switched");
+        let parked = parked_at(LAT, LON, 1.0, &level(2000.0), &aircraft).expect("parked");
+        let wheels = aircraft.gear.iter().map(|g| g.position[2] + g.radius).fold(0.0, f64::max);
+        assert!((parked.altitude_msl - wheels - 2000.0).abs() < 1e-6 && parked.heading == 1.0);
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
+        let geoid = Geoid::parse_pgm(&std::fs::read(path).expect("geoid file")).expect("geoid");
+        assert!(parked_at(LAT, LON, 1.0, &SurfaceSnapshot::new(Arc::new(geoid)), &aircraft).is_none());
+    }
+
+    #[test]
+    fn a_final_closer_in_is_lower_on_the_same_slope_and_the_spawn_keeps_its_floor() {
+        let airport = vfs_world::airports::airports().into_iter().find(|a| a.icao == "KJAC").expect("KJAC");
+        let surface = level(0.0);
+        let three = on_final(&airport, "19", &surface, 3.0 * 1852.0).expect("3 nm");
+        let half = on_final(&airport, "19", &surface, 0.5 * 1852.0).expect("half");
+        let drop = three.altitude_msl - half.altitude_msl;
+        let slope = (2.5 * 1852.0 * 3_f64.to_radians().tan() - drop).abs();
+        assert!(slope < 1.0, "{drop} m lower 2.5 nm closer");
+        let spawn = approach_start(&airport, "19", &surface).expect("spawn");
+        assert_eq!(spawn.altitude_msl, three.altitude_msl.max(airport.elevation + 200.0));
+        assert_eq!((spawn.lat, spawn.lon, spawn.heading), (three.lat, three.lon, three.heading));
     }
 }
