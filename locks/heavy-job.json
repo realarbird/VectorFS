@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-02T02:42:11+00:00",
+  "expires_at": "2026-12-02T02:20:24+00:00",
   "reason": "Bench suite A (ad2fbe2, lane) for the reproducibility check",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "549cd103386544af9fe6106f0631519f",
-  "updated_at": "2026-12-02T02:02:11+00:00"
+  "updated_at": "2026-12-02T02:20:24+00:00"
 }
