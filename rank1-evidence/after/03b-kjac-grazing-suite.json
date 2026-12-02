@@ -1,0 +1,197 @@
+{
+  "day_utc_ms": 1792022400000.0,
+  "frames": 5,
+  "mean_of_means_ms": 3084.4580113999996,
+  "note": "Twelve fixed shots on 15 October 2026. Each frame is CPU encoding and GPU work in series, waited for; timed once the shot's ground and buildings stopped streaming.",
+  "setup": {
+    "KJAC_buildings": true,
+    "KJAC_kit": true,
+    "adapter": "llvmpipe (LLVM 20.1.2, 256 bits) (Vulkan, Cpu)",
+    "height": 900,
+    "model_missing": null,
+    "render_scale": 1.0,
+    "width": 1600
+  },
+  "shots": [
+    {
+      "aircraft": {
+        "altitude_msl_m": 2272.504495075593,
+        "heading_deg": 199.61764140382914,
+        "ias_kt": 84.99992821856314,
+        "lat_deg": 43.662192021324984,
+        "lon_deg": -110.71109844742266
+      },
+      "airport": "KJAC",
+      "camera": "Chase",
+      "frame": {
+        "mean_ms": 3084.4580113999996,
+        "p50_ms": 3110.422105,
+        "p95_ms": 3149.505872,
+        "p99_ms": 3149.505872
+      },
+      "gpu_passes": {
+        "passes": [
+          {
+            "mean_ms": 12.568923600000002,
+            "p50_ms": 12.000799,
+            "p95_ms": 12.263185,
+            "p99_ms": 12.263185,
+            "pass": "sky view"
+          },
+          {
+            "mean_ms": 17.7391294,
+            "p50_ms": 17.590227,
+            "p95_ms": 17.700602,
+            "p99_ms": 17.700602,
+            "pass": "aerial perspective"
+          },
+          {
+            "mean_ms": 0.2109892,
+            "p50_ms": 0.226939,
+            "p95_ms": 0.282543,
+            "p99_ms": 0.282543,
+            "pass": "sky irradiance"
+          },
+          {
+            "mean_ms": 21.74219,
+            "p50_ms": 22.740819,
+            "p95_ms": 24.589933,
+            "p99_ms": 24.589933,
+            "pass": "aircraft shadow"
+          },
+          {
+            "mean_ms": 607.4073023999999,
+            "p50_ms": 611.173412,
+            "p95_ms": 614.407148,
+            "p99_ms": 614.407148,
+            "pass": "terrain shadow"
+          },
+          {
+            "mean_ms": 1436.2017618,
+            "p50_ms": 1427.300439,
+            "p95_ms": 1461.369069,
+            "p99_ms": 1461.369069,
+            "pass": "gbuffer"
+          },
+          {
+            "mean_ms": 20.417954199999997,
+            "p50_ms": 20.880026,
+            "p95_ms": 21.308723,
+            "p99_ms": 21.308723,
+            "pass": "decals"
+          },
+          {
+            "mean_ms": 222.68415199999998,
+            "p50_ms": 221.420546,
+            "p95_ms": 223.072762,
+            "p99_ms": 223.072762,
+            "pass": "occlusion"
+          },
+          {
+            "mean_ms": 74.2885902,
+            "p50_ms": 71.490461,
+            "p95_ms": 71.850796,
+            "p99_ms": 71.850796,
+            "pass": "cloud shadow"
+          },
+          {
+            "mean_ms": 0.205912,
+            "p50_ms": 0.159784,
+            "p95_ms": 0.165564,
+            "p99_ms": 0.165564,
+            "pass": "forward light"
+          },
+          {
+            "mean_ms": 130.94688419999997,
+            "p50_ms": 127.804259,
+            "p95_ms": 132.410675,
+            "p99_ms": 132.410675,
+            "pass": "lighting"
+          },
+          {
+            "mean_ms": 1.4000270000000001,
+            "p50_ms": 0.90332,
+            "p95_ms": 0.942775,
+            "p99_ms": 0.942775,
+            "pass": "lamp light"
+          },
+          {
+            "mean_ms": 4.950223599999999,
+            "p50_ms": 4.058035,
+            "p95_ms": 5.294049,
+            "p99_ms": 5.294049,
+            "pass": "stars"
+          },
+          {
+            "mean_ms": 193.7343422,
+            "p50_ms": 194.07159099999998,
+            "p95_ms": 195.373926,
+            "p99_ms": 195.373926,
+            "pass": "clouds"
+          },
+          {
+            "mean_ms": 47.9742624,
+            "p50_ms": 47.946603,
+            "p95_ms": 49.414868,
+            "p99_ms": 49.414868,
+            "pass": "reflections"
+          },
+          {
+            "mean_ms": 6.8878972,
+            "p50_ms": 7.062973,
+            "p95_ms": 8.682946,
+            "p99_ms": 8.682946,
+            "pass": "transparent"
+          },
+          {
+            "mean_ms": 162.384047,
+            "p50_ms": 162.557882,
+            "p95_ms": 162.83124,
+            "p99_ms": 162.83124,
+            "pass": "temporal"
+          },
+          {
+            "mean_ms": 9.501172799999999,
+            "p50_ms": 8.834911,
+            "p95_ms": 9.651895,
+            "p99_ms": 9.651895,
+            "pass": "exposure"
+          },
+          {
+            "mean_ms": 72.6955558,
+            "p50_ms": 75.04522499999999,
+            "p95_ms": 96.25510799999999,
+            "p99_ms": 96.25510799999999,
+            "pass": "bloom"
+          },
+          {
+            "mean_ms": 52.384426,
+            "p50_ms": 51.032101,
+            "p95_ms": 54.499023,
+            "p99_ms": 54.499023,
+            "pass": "tonemap"
+          }
+        ],
+        "total": {
+          "mean_ms": 3096.325743,
+          "p50_ms": 3086.0753609999997,
+          "p95_ms": 3125.819122,
+          "p99_ms": 3125.819122
+        }
+      },
+      "metar": null,
+      "name": "03b-kjac-grazing",
+      "pending": null,
+      "place": "Final(3.0)",
+      "runway": "19",
+      "settle_s": 133.388831265,
+      "settled": true,
+      "stand_in": null,
+      "sun_deg": 1.8472759344108487,
+      "utc": "2026-10-16T00:23:57.119+00:00",
+      "utc_ms": 1792110237119.76
+    }
+  ],
+  "warm_up": 30,
+  "worst_p95_ms": 3149.505872
+}
