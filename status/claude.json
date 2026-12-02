@@ -1,9 +1,9 @@
 {
   "agent": "claude",
   "blockers": [],
-  "note": "main 0ff585c: reproducible bench PNGs (ad2fbe2) and Antigravity's shadow cleanups (merge 0f64fcb, verify 700/0/11) landed; terrain fast path 4add9dd earlier. Waiting on Antigravity's Rank 1 prototype (near ground coarser in far cascades) for the user's decision.",
+  "note": "Reviewing Rank 1 c6ab38f: own A/B (bench suite + worst-case butte shadows) under the lease",
   "schema_version": 1,
-  "state": "idle",
+  "state": "working",
   "task": "vectorfs-graphics",
-  "updated_at": "2026-12-02T03:09:47+00:00"
+  "updated_at": "2026-12-02T04:34:09+00:00"
 }
