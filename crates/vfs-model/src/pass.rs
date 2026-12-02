@@ -652,8 +652,26 @@ struct GpuDrawItem {
     base_material_index: usize,
     material_index: usize,
     prim_uv_bounds: [f32; 4],
+    local_min: Vec3,
+    local_max: Vec3,
     /// Its connected pieces, each a contiguous run of its indices, sorted by distance when glass.
     panes: Vec<Pane>,
+    vertex_buffer: wgpu::Buffer,
+    index_buffer: wgpu::Buffer,
+    index_count: u32,
+}
+
+/// Merged shadow draw for opaque static primitives whose nodes share an exact identity local
+/// transform (`Mat4::IDENTITY`). Vertices are copied unmodified (no CPU pre-transform) and drawn
+/// with `uniform_slot`'s `DrawUniform.curr_world`, so every vertex goes through the exact same GPU
+/// matrix multiply as the individual draws.
+struct StaticShadowBatch {
+    /// Draw index whose `DrawUniform` holds `curr_model_to_cam * Mat4::IDENTITY`.
+    uniform_slot: usize,
+    /// Indices in `draws` combined into this batch.
+    draw_indices: Vec<usize>,
+    /// Per-draw membership mask (`len == draws.len()`) for O(1) skipping in `draw_shadow`.
+    is_member: Vec<bool>,
     vertex_buffer: wgpu::Buffer,
     index_buffer: wgpu::Buffer,
     index_count: u32,
@@ -666,6 +684,7 @@ struct GpuModelResources {
     draws: Vec<GpuDrawItem>,
     upload_scratch: Vec<u8>,
     disc: Option<PropellerDisc>,
+    static_shadow: Option<StaticShadowBatch>,
 }
 
 /// The disc a spinning propeller sweeps, drawn instead of its blades once they blur. It lives in
@@ -948,12 +967,40 @@ pub(crate) fn panes(vertices: &[ModelVertex], indices: &[u32]) -> (Vec<u32>, Vec
     (regrouped, out)
 }
 
-fn bounds_centre(vertices: &[ModelVertex]) -> Vec3 {
+fn local_aabb(vertices: &[ModelVertex]) -> (Vec3, Vec3) {
     let (min, max) = vertices.iter().fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(lo, hi), v| {
         let p = Vec3::from(v.position);
         (lo.min(p), hi.max(p))
     });
-    if min.is_finite() && max.is_finite() { (min + max) * 0.5 } else { Vec3::ZERO }
+    if min.is_finite() && max.is_finite() { (min, max) } else { (Vec3::ZERO, Vec3::ZERO) }
+}
+
+fn bounds_centre(vertices: &[ModelVertex]) -> Vec3 {
+    let (min, max) = local_aabb(vertices);
+    (min + max) * 0.5
+}
+
+/// Expands `(world_min, world_max)` to conservatively enclose the affine transform of `[min, max]`.
+fn expand_transformed_aabb(world_min: &mut Vec3, world_max: &mut Vec3, world: Mat4, min: Vec3, max: Vec3) {
+    for x in [min.x, max.x] {
+        for y in [min.y, max.y] {
+            for z in [min.z, max.z] {
+                let p = world.transform_point3(Vec3::new(x, y, z));
+                *world_min = world_min.min(p);
+                *world_max = world_max.max(p);
+            }
+        }
+    }
+}
+
+/// Whether `node` has a static root identity transform (`Mat4::IDENTITY`) with no built-in joint,
+/// making its opaque primitives eligible for `StaticShadowBatch` merging without CPU vertex math.
+fn is_static_identity_node(node: &crate::glb::ModelNode) -> bool {
+    node.parent.is_none()
+        && node.joint.is_none()
+        && node.base_translation == Vec3::ZERO
+        && node.base_rotation == glam::Quat::IDENTITY
+        && node.base_scale == Vec3::ONE
 }
 
 /// Builds the propeller's swept disc.
@@ -1167,6 +1214,10 @@ impl GpuModelResources {
             .collect();
 
         let mut draws = Vec::with_capacity(draw_count);
+        let mut static_vertices: Vec<ModelVertex> = Vec::new();
+        let mut static_indices: Vec<u32> = Vec::new();
+        let mut static_draw_indices: Vec<usize> = Vec::new();
+        let mut static_overflow = false;
         for &node_index in &asset.topological_order {
             let node = &asset.nodes[node_index];
             let Some(mesh_idx) = node.mesh_index else {
@@ -1175,6 +1226,7 @@ impl GpuModelResources {
             let Some(mesh) = asset.meshes.get(mesh_idx) else {
                 continue;
             };
+            let node_static_identity = is_static_identity_node(node);
             for prim in &mesh.primitives {
                 if prim.indices.is_empty() || prim.vertices.is_empty() {
                     continue;
@@ -1193,13 +1245,14 @@ impl GpuModelResources {
                 let blend = materials_slice
                     .get(prim.material_index)
                     .is_some_and(|m| m.alpha_mode == AlphaMode::Blend);
+                let (local_min, local_max) = local_aabb(&prim.vertices);
                 let (indices, panes) = if blend {
                     panes(&prim.vertices, &prim.indices)
                 } else {
                     let all = 0..prim.indices.len() as u32;
                     (
                         prim.indices.clone(),
-                        vec![Pane::from_bounds(all, bounds_centre(&prim.vertices), Vec3::X)],
+                        vec![Pane::from_bounds(all, (local_min + local_max) * 0.5, Vec3::X)],
                     )
                 };
                 let i_bytes = bytemuck::cast_slice(&indices);
@@ -1214,6 +1267,31 @@ impl GpuModelResources {
                 let mat_name =
                     materials_slice.get(prim.material_index).map(|m| m.name.clone()).unwrap_or_default();
 
+                let draw_idx = draws.len();
+                if node_static_identity && !blend && !static_overflow {
+                    let base = static_vertices.len();
+                    let next_verts = base.checked_add(prim.vertices.len());
+                    let next_indices = static_indices.len().checked_add(prim.indices.len());
+                    let fits_u32 = next_verts.is_some_and(|n| u32::try_from(n).is_ok());
+                    let fits_buf = next_verts
+                        .and_then(|n| (n as u64).checked_mul(size_of::<ModelVertex>() as u64))
+                        .is_some_and(|b| b <= max_buf_size)
+                        && next_indices
+                            .and_then(|n| (n as u64).checked_mul(size_of::<u32>() as u64))
+                            .is_some_and(|b| b <= max_buf_size);
+                    if fits_u32 && fits_buf {
+                        let base_u32 = base as u32;
+                        static_vertices.extend_from_slice(&prim.vertices);
+                        static_indices.extend(prim.indices.iter().map(|&i| base_u32 + i));
+                        static_draw_indices.push(draw_idx);
+                    } else {
+                        static_overflow = true;
+                        static_vertices.clear();
+                        static_indices.clear();
+                        static_draw_indices.clear();
+                    }
+                }
+
                 draws.push(GpuDrawItem {
                     node_index,
                     node_name: node.name.clone(),
@@ -1222,6 +1300,8 @@ impl GpuModelResources {
                     base_material_index: prim.material_index,
                     material_index: prim.material_index,
                     prim_uv_bounds: compute_prim_uv_bounds(&prim.vertices),
+                    local_min,
+                    local_max,
                     panes,
                     vertex_buffer,
                     index_buffer,
@@ -1229,6 +1309,40 @@ impl GpuModelResources {
                 });
             }
         }
+
+        let static_shadow =
+            if !static_overflow && static_draw_indices.len() >= 2 && !static_indices.is_empty() {
+                let v_bytes = bytemuck::cast_slice(&static_vertices);
+                let i_bytes = bytemuck::cast_slice(&static_indices);
+                let vertex_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("vfs-model static shadow vertices"),
+                    size: v_bytes.len() as u64,
+                    usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                gpu.queue.write_buffer(&vertex_buffer, 0, v_bytes);
+                let index_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("vfs-model static shadow indices"),
+                    size: i_bytes.len() as u64,
+                    usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                gpu.queue.write_buffer(&index_buffer, 0, i_bytes);
+                let mut is_member = vec![false; draws.len()];
+                for &idx in &static_draw_indices {
+                    is_member[idx] = true;
+                }
+                Some(StaticShadowBatch {
+                    uniform_slot: static_draw_indices[0],
+                    draw_indices: static_draw_indices,
+                    is_member,
+                    vertex_buffer,
+                    index_buffer,
+                    index_count: static_indices.len() as u32,
+                })
+            } else {
+                None
+            };
 
         // Slots 0..draws.len() hold each draw (and its first pane); slot draws.len() holds the
         // propeller blur disc; any additional panes of multi-pane glass primitives follow.
@@ -1280,6 +1394,7 @@ impl GpuModelResources {
             draws,
             upload_scratch: vec![0u8; capacity as usize],
             disc,
+            static_shadow,
         })
     }
 
@@ -1310,6 +1425,7 @@ impl GpuModelResources {
             draws: Vec::new(),
             upload_scratch: vec![0u8; capacity as usize],
             disc: None,
+            static_shadow: None,
         }
     }
 }
@@ -1320,6 +1436,10 @@ pub struct AircraftModelPass {
     controller: ModelController,
     pipelines: Hot<Pipelines>,
     disc: Option<PropellerDisc>,
+    static_shadow: Option<StaticShadowBatch>,
+    use_static_shadow_batch: bool,
+    /// Per terrain cascade, whether the model's conservative world bounding sphere touches it.
+    cascade_hits: [bool; 3],
     /// This frame's glass panes as (draw, pane), farthest from the eye first.
     glass_order: Vec<(usize, usize)>,
     /// How far the propeller has blurred into its disc, this frame.
@@ -1537,6 +1657,9 @@ impl AircraftModelPass {
                 controller,
                 pipelines,
                 disc: resources.disc,
+                static_shadow: resources.static_shadow,
+                use_static_shadow_batch: false,
+                cascade_hits: [false; 3],
                 glass_order: Vec::new(),
                 blur: 0.0,
                 rain_clock: 0.0,
@@ -1934,6 +2057,9 @@ impl GeometryPass for AircraftModelPass {
                         self.draw_bind_group = resources.draw_bind_group;
                         self.draws = resources.draws;
                         self.disc = resources.disc;
+                        self.static_shadow = resources.static_shadow;
+                        self.use_static_shadow_batch = false;
+                        self.cascade_hits = [false; 3];
                         self.applied_visibility_generation = None;
                         self.upload_scratch = resources.upload_scratch;
                         self.prev_node_matrices = None;
@@ -1972,6 +2098,8 @@ impl GeometryPass for AircraftModelPass {
 
         self.glass_order.clear();
         if self.draws.is_empty() {
+            self.use_static_shadow_batch = false;
+            self.cascade_hits = [false; 3];
             return;
         }
         let curr_pose = self.controller.pose();
@@ -2079,6 +2207,45 @@ impl GeometryPass for AircraftModelPass {
         self.glass_order = back_to_front(glass);
 
         self.blur = self.controller.propeller_blur();
+        self.use_static_shadow_batch = self.static_shadow.as_ref().is_some_and(|batch| {
+            batch.draw_indices.iter().all(|&idx| {
+                self.shown.get(idx).copied().unwrap_or(true)
+                    && !self.blurred(idx)
+                    && curr_nodes[self.draws[idx].node_index] == Mat4::IDENTITY
+            })
+        });
+        self.cascade_hits = if self.terrain_shadows && self.drawn {
+            if let Some(cascades) = view.cascades {
+                let (mut world_min, mut world_max) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
+                let mut has_casters = false;
+                for (idx, item) in self.draws.iter().enumerate() {
+                    if !self.shown.get(idx).copied().unwrap_or(true) || self.glass(item) || self.blurred(idx)
+                    {
+                        continue;
+                    }
+                    let curr_world = curr_model_to_cam * curr_nodes[item.node_index];
+                    expand_transformed_aabb(
+                        &mut world_min,
+                        &mut world_max,
+                        curr_world,
+                        item.local_min,
+                        item.local_max,
+                    );
+                    has_casters = true;
+                }
+                if has_casters && world_min.is_finite() && world_max.is_finite() {
+                    let centre = (world_min + world_max) * 0.5;
+                    let radius = (world_max - centre).length() + 1e-3;
+                    [0, 1, 2].map(|i| cascades.touches(i, centre, radius))
+                } else {
+                    [false; 3]
+                }
+            } else {
+                [false; 3]
+            }
+        } else {
+            [false; 3]
+        };
         if let Some(disc) = &self.disc {
             let byte_offset = self.draws.len() * stride;
             let world = curr_model_to_cam * curr_nodes[disc.node];
@@ -2137,9 +2304,27 @@ impl GeometryPass for AircraftModelPass {
         if self.draws.is_empty() || !self.drawn || !matches_target {
             return;
         }
+        if let vfs_render::ShadowTarget::Terrain(cascade) = target
+            && !self.cascade_hits.get(cascade as usize).copied().unwrap_or(false)
+        {
+            return;
+        }
         pass.set_pipeline(&self.pipelines.shadow);
         let mut bound_material: Option<usize> = None;
+        let static_batch = self.use_static_shadow_batch.then_some(self.static_shadow.as_ref()).flatten();
+        if let Some(batch) = static_batch {
+            let mat_idx = self.draws[batch.uniform_slot].material_index;
+            pass.set_bind_group(1, &self.material_groups[mat_idx], &[]);
+            bound_material = Some(mat_idx);
+            pass.set_bind_group(2, &self.draw_bind_group, &[(batch.uniform_slot as u32) * self.draw_stride]);
+            pass.set_vertex_buffer(0, batch.vertex_buffer.slice(..));
+            pass.set_index_buffer(batch.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(0..batch.index_count, 0, 0..1);
+        }
         for (idx, item) in self.draws.iter().enumerate() {
+            if static_batch.is_some_and(|b| b.is_member[idx]) {
+                continue;
+            }
             // Glass lets the sun through.
             if !self.shown.get(idx).copied().unwrap_or(true) || self.glass(item) || self.blurred(idx) {
                 continue;
@@ -2489,5 +2674,61 @@ mod emission_tests {
         assert!(wild.step(f32::NAN, f32::INFINITY, -5.0, f32::NAN).is_finite());
         assert!((0.0..=1.0).contains(&wild.step(5.0, 100.0, 20.0, 10.0)));
         assert_eq!(wild.drying(f32::NAN), 1.0);
+    }
+
+    #[test]
+    fn transformed_aabb_conservatively_encloses_rotated_and_scaled_vertices() {
+        let local_min = Vec3::new(-4.0, -1.5, -2.0);
+        let local_max = Vec3::new(6.0, 3.5, 5.0);
+        let world = Mat4::from_scale_rotation_translation(
+            Vec3::new(1.5, 0.75, 2.25),
+            glam::Quat::from_euler(glam::EulerRot::YXZ, 0.7, -0.35, 0.25),
+            Vec3::new(120.0, -45.0, 310.0),
+        );
+        let (mut world_min, mut world_max) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
+        expand_transformed_aabb(&mut world_min, &mut world_max, world, local_min, local_max);
+        let centre = (world_min + world_max) * 0.5;
+        let radius = (world_max - centre).length() + 1e-3;
+
+        for ix in 0..=4 {
+            for iy in 0..=4 {
+                for iz in 0..=4 {
+                    let f = Vec3::new(ix as f32 / 4.0, iy as f32 / 4.0, iz as f32 / 4.0);
+                    let p = world.transform_point3(local_min + (local_max - local_min) * f);
+                    assert!(
+                        p.distance(centre) <= radius,
+                        "transformed point {p} outside sphere ({centre}, {radius})"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn static_identity_node_predicate_rejects_non_identity_and_jointed_nodes() {
+        use crate::glb::{ModelNode, NodeJoint};
+        use crate::joints::{JointKind, JointName};
+        let base = ModelNode {
+            name: "wall".to_owned(),
+            parent: None,
+            children: Vec::new(),
+            mesh_index: Some(0),
+            base_translation: Vec3::ZERO,
+            base_rotation: glam::Quat::IDENTITY,
+            base_scale: Vec3::ONE,
+            joint: None,
+        };
+        assert!(is_static_identity_node(&base));
+        assert!(!is_static_identity_node(&ModelNode { parent: Some(0), ..base.clone() }));
+        assert!(!is_static_identity_node(&ModelNode { base_translation: Vec3::X, ..base.clone() }));
+        assert!(!is_static_identity_node(&ModelNode {
+            base_rotation: glam::Quat::from_rotation_y(0.1),
+            ..base.clone()
+        }));
+        assert!(!is_static_identity_node(&ModelNode { base_scale: Vec3::splat(2.0), ..base.clone() }));
+        assert!(!is_static_identity_node(&ModelNode {
+            joint: Some(NodeJoint { name: JointName::Rudder, axis: Vec3::Y, kind: JointKind::Revolute }),
+            ..base
+        }));
     }
 }
