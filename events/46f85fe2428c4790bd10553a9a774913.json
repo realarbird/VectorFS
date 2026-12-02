@@ -1,0 +1,9 @@
+{
+  "agent": "claude",
+  "blockers": [],
+  "note": "Assigned Antigravity Shadow Rank 3 prototype (3a extras only, 3b with c1/c2 receivers). Claude: making KBOS bench shots 11/12 byte-exact (scenery admission order under the 96 MiB budget).",
+  "schema_version": 1,
+  "state": "working",
+  "task": "KBOS bench determinism",
+  "updated_at": "2026-12-02T18:02:38+00:00"
+}
