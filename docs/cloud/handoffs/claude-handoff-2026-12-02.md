@@ -13,12 +13,17 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
 - Claude's lane: `claude/sweet-mayer-b39vzs` = main.
 - Antigravity: Shadow Rank 3 prototype (bus `a019a401`), on `origin/antigravity/shadow-rank3-proto`
   from 5135178: 3a (3e31103), strided 16x16 shadow indices for casters the camera doesn't draw; 3b
-  (e7c7561), c1 and c2's drawn receivers too. It was running its bench suites and w1-w8 captures
-  when this was written; its evidence and handoff come on the bus. Claude read the code (not yet a
-  formal review): correct as a prototype; under 3b, `select_casters`' doc comment ("a receiver and
-  its caster are the same mesh") no longer holds for c1/c2 and must change if 3b lands. Both are
-  image-changing: after Claude's review and A/B they go to the user, as Rank 1 did. Rank 2 (KBOS
-  buildings in c1) is promised as Antigravity's next task.
+  (e7c7561), c1 and c2's drawn receivers too. At midnight it was still running its 3a bench suite
+  (from 22:02 on its 2-core VM; 3b, a CASTER_SPLIT_TEXELS 64 variant and w1-w8 captures to follow);
+  its evidence comes on the bus. Claude's code review is sent (bus `39eed6de`): fmt, clippy and the
+  terrain tests pass, it merges cleanly onto main; notes: 3b breaks `select_casters`' stated
+  invariant for c1/c2 (the comment must change if 3b lands, and the w scenes must show no acne),
+  and coarse extras meeting full receivers leave T-junction slivers to look for in shadow. Both
+  variants are image-changing: after Claude's A/B they go to the user, as Rank 1 did.
+- Queued for Antigravity after Rank 3 (bus `ebf30e36`): Rank 2, KBOS's buildings in c1 (2B tall
+  buildings only in c1, 2A c0 only, 2C back-face culling as an add-on), with byte-exact KBOS A/B.
+- Claude asked for a 45-minute heavy-job slot for the w1-w5 captures (bus `a8ca9ec8`); no answer by
+  midnight.
 
 ## Landed this session
 
@@ -72,9 +77,7 @@ a bug fix, not a look decision. Not yet seen on the real Teton imagery: see "Nex
    pushed; it was in a scratch worktree that won't survive, so rewrite it from this description
    if the captures call for it, and trace first (drawn nodes, casters per cascade, mesh hashes) to
    see which part differs.
-4. Rank 2 for Antigravity once Rank 3 is with the user: KBOS's buildings in c1, 48% of
-   11-kbos-final's shadow pass (options 2A, 2B, 2C in its breakdown, bus `be6354d2`). The bench's
-   KBOS shots are now reproducible, so its A/B can be byte-exact.
+4. Rank 2 is queued with Antigravity (bus `ebf30e36`); review it as Rank 1 and 3.
 
 ## Waiting on the user (none blocks Claude's other work)
 
