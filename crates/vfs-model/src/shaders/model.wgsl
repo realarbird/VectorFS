@@ -77,12 +77,17 @@ struct GBuffer {
     @location(3) emissive: vec4f,
 }
 
+fn model_clip(position: vec3f) -> vec4f {
+    let world_curr = (draw.curr_world * vec4f(position, 1.0)).xyz;
+    return view.view_proj * vec4f(world_curr, 1.0);
+}
+
 @vertex
 fn vs_main(vertex: Vertex) -> Varyings {
     var out: Varyings;
     let world_curr = (draw.curr_world * vec4f(vertex.position, 1.0)).xyz;
     let world_prev = (draw.prev_world * vec4f(vertex.position, 1.0)).xyz;
-    out.clip = view.view_proj * vec4f(world_curr, 1.0);
+    out.clip = model_clip(vertex.position);
     out.world_pos = world_curr;
     out.normal = (draw.normal_matrix * vec4f(vertex.normal, 0.0)).xyz;
     out.tangent = (draw.normal_matrix * vec4f(vertex.tangent.xyz, 0.0)).xyz;
@@ -92,6 +97,11 @@ fn vs_main(vertex: Vertex) -> Varyings {
     out.previous = view.prev_view_proj * vec4f(world_prev, 1.0);
     out.local_pos = vertex.position;
     return out;
+}
+
+@vertex
+fn vs_shadow(@location(0) position: vec3f) -> @builtin(position) vec4f {
+    return model_clip(position);
 }
 
 fn srgb_to_linear(c: vec3f) -> vec3f {

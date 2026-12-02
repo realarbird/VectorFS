@@ -261,18 +261,20 @@ impl Buildings {
             });
             let targets = gbuffer_targets();
             // The G-buffer's pipelines cull back faces; the shadow's draws both, depth only.
+            let gbuffer_attrs = wgpu::vertex_attr_array![0=>Float32x3,1=>Snorm8x4,2=>Unorm8x4];
+            let shadow_attrs = wgpu::vertex_attr_array![0=>Float32x3];
             let pipeline = |label, gbuffer: bool, depth| {
                 d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                     label: Some(label),
                     layout: Some(&layout),
                     vertex: wgpu::VertexState {
                         module: &module,
-                        entry_point: Some("vs_main"),
+                        entry_point: Some(if gbuffer { "vs_main" } else { "vs_shadow" }),
                         compilation_options: Default::default(),
                         buffers: &[Some(wgpu::VertexBufferLayout {
                             array_stride: size_of::<BuildingVertex>() as u64,
                             step_mode: wgpu::VertexStepMode::Vertex,
-                            attributes: &wgpu::vertex_attr_array![0=>Float32x3,1=>Snorm8x4,2=>Unorm8x4],
+                            attributes: if gbuffer { &gbuffer_attrs } else { &shadow_attrs },
                         })],
                     },
                     fragment: gbuffer.then(|| wgpu::FragmentState {

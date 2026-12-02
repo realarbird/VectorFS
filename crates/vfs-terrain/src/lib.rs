@@ -283,9 +283,14 @@ impl Terrain {
             ],
             immediate_size: 0,
         });
+        let shadow_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("terrain shadow"),
+            bind_group_layouts: &[Some(view_layout), Some(&draw_layout)],
+            immediate_size: 0,
+        });
         let pipelines =
             Hot::new(gpu, "terrain", vec![VIEW_WGSL.into(), SHADER.into()], move |gpu, source| {
-                pipelines(&gpu.device, &layout, source)
+                pipelines(&gpu.device, &layout, &shadow_layout, source)
             });
         let indices = mesh::indices();
         let index_buffer = device.create_buffer(&wgpu::BufferDescriptor {
@@ -822,8 +827,6 @@ impl GeometryPass for Terrain {
         for (key, slot) in casters {
             let Some(mesh) = self.meshes.get(key) else { continue };
             pass.set_bind_group(1, &self.draw_group, &[(u64::from(*slot) * DRAW_STRIDE) as u32]);
-            pass.set_bind_group(2, &self.imagery.neutral, &[]);
-            pass.set_bind_group(3, &self.cover.neutral, &[]);
             pass.set_vertex_buffer(0, mesh.buffer.slice(..));
             // The grid alone: a skirt standing above a coarser neighbour would cast a line of
             // shadow along the seam, many times longer than the crack it hides.
@@ -853,7 +856,12 @@ struct Pipelines {
     shadow: wgpu::RenderPipeline,
 }
 
-fn pipelines(device: &wgpu::Device, layout: &wgpu::PipelineLayout, source: &str) -> Pipelines {
+fn pipelines(
+    device: &wgpu::Device,
+    layout: &wgpu::PipelineLayout,
+    shadow_layout: &wgpu::PipelineLayout,
+    source: &str,
+) -> Pipelines {
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("terrain"),
         source: wgpu::ShaderSource::Wgsl(source.into()),
@@ -887,15 +895,15 @@ fn pipelines(device: &wgpu::Device, layout: &wgpu::PipelineLayout, source: &str)
     // doesn't shadow itself.
     let shadow = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("terrain shadow"),
-        layout: Some(layout),
+        layout: Some(shadow_layout),
         vertex: wgpu::VertexState {
             module: &module,
-            entry_point: Some("vs_main"),
+            entry_point: Some("vs_shadow"),
             compilation_options: Default::default(),
             buffers: &[Some(wgpu::VertexBufferLayout {
                 array_stride: size_of::<mesh::Vertex>() as u64,
                 step_mode: wgpu::VertexStepMode::Vertex,
-                attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2],
+                attributes: &wgpu::vertex_attr_array![0 => Float32x3],
             })],
         },
         fragment: None,

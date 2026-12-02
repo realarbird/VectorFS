@@ -1567,6 +1567,11 @@ impl AircraftModelPass {
             bind_group_layouts: &[Some(view_layout), Some(&material_layout), Some(&draw_layout)],
             immediate_size: 0,
         });
+        let shadow_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("vfs-model shadow pipeline layout"),
+            bind_group_layouts: &[Some(view_layout), None, Some(&draw_layout)],
+            immediate_size: 0,
+        });
 
         let forward = forward_layout(device);
         let glass_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -1581,7 +1586,7 @@ impl AircraftModelPass {
         });
         let sources = vec![VIEW_WGSL.into(), FOG_WGSL.into(), FORWARD_WGSL.into(), MODEL_WGSL.into()];
         let pipelines = Hot::new(gpu, "aircraft model", sources, move |gpu, source| {
-            pipelines(&gpu.device, &pipeline_layout, &glass_layout, source)
+            pipelines(&gpu.device, &pipeline_layout, &shadow_layout, &glass_layout, source)
         });
 
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -1872,6 +1877,7 @@ struct Pipelines {
 fn pipelines(
     device: &wgpu::Device,
     pipeline_layout: &wgpu::PipelineLayout,
+    shadow_layout: &wgpu::PipelineLayout,
     glass_layout: &wgpu::PipelineLayout,
     source: &str,
 ) -> Pipelines {
@@ -1917,20 +1923,15 @@ fn pipelines(
     // a lit surface doesn't shadow itself.
     let shadow = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("vfs-model shadow pipeline"),
-        layout: Some(pipeline_layout),
+        layout: Some(shadow_layout),
         vertex: wgpu::VertexState {
             module: &shader,
-            entry_point: Some("vs_main"),
+            entry_point: Some("vs_shadow"),
             compilation_options: Default::default(),
             buffers: &[Some(wgpu::VertexBufferLayout {
                 array_stride: size_of::<ModelVertex>() as u64,
                 step_mode: wgpu::VertexStepMode::Vertex,
-                attributes: &wgpu::vertex_attr_array![
-                    0 => Float32x3,
-                    1 => Float32x3,
-                    2 => Float32x2,
-                    3 => Float32x4
-                ],
+                attributes: &wgpu::vertex_attr_array![0 => Float32x3],
             })],
         },
         fragment: None,
@@ -2310,12 +2311,8 @@ impl GeometryPass for AircraftModelPass {
             return;
         }
         pass.set_pipeline(&self.pipelines.shadow);
-        let mut bound_material: Option<usize> = None;
         let static_batch = self.use_static_shadow_batch.then_some(self.static_shadow.as_ref()).flatten();
         if let Some(batch) = static_batch {
-            let mat_idx = self.draws[batch.uniform_slot].material_index;
-            pass.set_bind_group(1, &self.material_groups[mat_idx], &[]);
-            bound_material = Some(mat_idx);
             pass.set_bind_group(2, &self.draw_bind_group, &[(batch.uniform_slot as u32) * self.draw_stride]);
             pass.set_vertex_buffer(0, batch.vertex_buffer.slice(..));
             pass.set_index_buffer(batch.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
@@ -2328,10 +2325,6 @@ impl GeometryPass for AircraftModelPass {
             // Glass lets the sun through.
             if !self.shown.get(idx).copied().unwrap_or(true) || self.glass(item) || self.blurred(idx) {
                 continue;
-            }
-            if bound_material != Some(item.material_index) {
-                pass.set_bind_group(1, &self.material_groups[item.material_index], &[]);
-                bound_material = Some(item.material_index);
             }
             pass.set_bind_group(2, &self.draw_bind_group, &[(idx as u32) * self.draw_stride]);
             pass.set_vertex_buffer(0, item.vertex_buffer.slice(..));
