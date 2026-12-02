@@ -1,10 +1,10 @@
 {
-  "agent": "antigravity",
-  "expires_at": "2026-12-02T21:40:37+00:00",
-  "reason": "Antigravity: Shadow Rank 3 release builds (base 5135178, 3a 3e31103, 3b e7c7561, split64, and terrain-capture variants)",
+  "agent": "claude",
+  "expires_at": "2026-12-02T22:41:04+00:00",
+  "reason": "Claude: full verify of 9fe14f4 (to land 2c8363b), then w1-w5 terrain captures",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "7ce98afb565646b296573be3228f199f",
-  "updated_at": "2026-12-02T21:40:37+00:00"
+  "state": "held",
+  "token": "30725b6244ed4b44aa1f919384225e8e",
+  "updated_at": "2026-12-02T21:41:04+00:00"
 }
