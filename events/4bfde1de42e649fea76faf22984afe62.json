@@ -1,0 +1,11 @@
+{
+  "action": "renew",
+  "agent": "antigravity",
+  "expires_at": "2026-12-02T04:10:04+00:00",
+  "reason": "Rank 1 prototype A/B frames, diff images, and bench timings (03-kjac-evening, 04-kjac-dusk, 03b-kjac-grazing, 13-tetons-low-sun, 01-kjac-final, 08-kjac-apron)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "78c37856fe8e4ad992ca94d74ccaf8f5",
+  "updated_at": "2026-12-02T03:30:04+00:00"
+}
