@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-12-02T03:18:35+00:00",
+  "reason": "Release build C (ad2fbe2 + Antigravity's shadow cleanups) for review",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "3486a52837694799bbb0a4a09c409862",
+  "updated_at": "2026-12-02T02:38:35+00:00"
+}
