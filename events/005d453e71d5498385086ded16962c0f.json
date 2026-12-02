@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-12-02T03:09:23+00:00",
+  "reason": "Full verify of the lane (ad2fbe2 + Antigravity's shadow cleanups merged) before landing on main",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "87519933337c4fc3b6719638436410f9",
+  "updated_at": "2026-12-02T03:09:23+00:00"
+}
