@@ -1,10 +1,10 @@
 {
-  "agent": "antigravity",
-  "expires_at": "2026-12-02T00:23:59+00:00",
-  "reason": "Shadow pass profiling breakdown (01-kjac-final, 08-kjac-apron, 11-kbos-final) for 9ebf9b7d",
+  "agent": "claude",
+  "expires_at": "2026-12-02T01:05:00+00:00",
+  "reason": "Bench suite (main again, run-to-run control) for the terrain fast-path review",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "75dbcd93c5dd49878de30c1c38b8afe2",
-  "updated_at": "2026-12-02T00:23:59+00:00"
+  "state": "held",
+  "token": "598e0414ef864dbdaf6c91e1af523817",
+  "updated_at": "2026-12-02T00:25:00+00:00"
 }
