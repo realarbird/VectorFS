@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-02T04:42:12+00:00",
-  "reason": "Rank 1 A/B: terrain scenes a2",
+  "expires_at": "2026-12-02T05:22:15+00:00",
+  "reason": "Rank 1 A/B: bench suite a",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "03cacd13eeba40e69b10f6d1099afe92",
-  "updated_at": "2026-12-02T04:42:12+00:00"
+  "state": "held",
+  "token": "53d61f73f30e44efa3072e7c4387f53a",
+  "updated_at": "2026-12-02T04:42:15+00:00"
 }
