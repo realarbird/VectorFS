@@ -1277,6 +1277,86 @@ mod tests {
         assert!((close.0 - high.0).abs() < 4.0, "{close:.2?} against {high:.2?}");
     }
 
+    /// A near-black photo texel lifts towards the shadow floor as grey: its JPEG noise, here a
+    /// little red and blue with no green, stays as small as it was rather than being multiplied
+    /// into a magenta speck (as Teton rock in shadow showed). A bright photo keeps its colour.
+    #[test]
+    fn near_black_photos_lift_to_grey_not_to_colour() {
+        use vfs_core::geodesy::{ned_basis, to_ecef};
+        use vfs_core::math::DEG;
+        use vfs_core::types::TerrainSampler;
+        use vfs_render::{Capture, Exposure, FrameInputs};
+        use vfs_world::geoid::Geoid;
+        use vfs_world::tiles::{TILE_SIZE, TerrainTile};
+        const SIZE: (u32, u32) = (96, 64);
+        // The mean colour of the bottom half of the frame over ground whose photo is `rgba`.
+        let ground = |rgba: [u8; 4], ev: f32| -> Option<[f64; 3]> {
+            let mut capture = Capture::for_test(SIZE.0, SIZE.1)?;
+            let geoid = Geoid::parse_pgm(
+                &std::fs::read(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../../public/assets/geoid-egm96-15.pgm"
+                ))
+                .unwrap(),
+            )
+            .unwrap();
+            let mut surface = SurfaceSnapshot::new(Arc::new(geoid));
+            let flat = TerrainTile::from_heights(
+                TileKey::new(0, 0, 0).unwrap(),
+                vec![2_000.0; TILE_SIZE * TILE_SIZE],
+            );
+            surface.insert_tile(Arc::new(flat.unwrap())).unwrap();
+            let (lat, lon) = (43.6 * DEG, -110.74 * DEG);
+            let height = surface.sample(lat, lon).height_ellipsoid;
+            let link = TerrainLink::new(Arc::new(WorldTerrain::new(surface)));
+            capture.add_pass_with(|gpu, layout| {
+                Box::new(Terrain::with(
+                    gpu,
+                    layout,
+                    link,
+                    imagery::Imagery::offline_coloured(gpu, rgba),
+                    landcover::LandCover::offline(gpu),
+                ))
+            });
+            let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+            let up = -down;
+            let forward = (north * 0.5 - up * 0.866).normalize();
+            let inputs = FrameInputs {
+                eye_ecef: DVec3::from(to_ecef(lat, lon, height + 300.0)),
+                forward: forward.as_vec3(),
+                up: (up - forward * forward.dot(up)).normalize().as_vec3(),
+                fov_y: 40f32.to_radians(),
+                sun: (up * 0.8 + east * 0.6).normalize().as_vec3(),
+                exposure: Exposure::Manual(ev),
+                dt: 1.0 / 60.0,
+            };
+            let mut pixels = Vec::new();
+            for _ in 0..40 {
+                pixels = capture.frame(&inputs).expect("frame");
+            }
+            let half = (SIZE.0 * SIZE.1 / 2 * 4) as usize;
+            let n = (pixels.len() - half) as f64 / 4.0;
+            Some(std::array::from_fn(|c| {
+                pixels[half..].iter().skip(c).step_by(4).map(|&v| f64::from(v)).sum::<f64>() / n
+            }))
+        };
+        let Some(speck) = ground([2, 0, 3, 255], 5.0) else { return };
+        let Some(grey) = ground([1, 1, 1, 255], 5.0) else { return };
+        eprintln!("near-black photos (2, 0, 3) as {speck:.1?}, (1, 1, 1) as {grey:.1?}");
+        assert!(grey[1] > 15.0, "the lifted ground is too dark to judge: {grey:.1?}");
+        // Lit alike, the two near-black photos are the same ground; scaled, the speck was
+        // (72, 0, 95) where the grey was (20, 20, 30).
+        for c in 0..3 {
+            assert!(
+                (speck[c] - grey[c]).abs() < 2.0,
+                "a near-black photo lifts to a colour: {speck:.1?}, grey {grey:.1?}"
+            );
+        }
+        let Some(red) = ground([200, 60, 40, 255], 8.0) else { return };
+        eprintln!("red photo (200, 60, 40) as {red:.1?}");
+        assert!(red[0] > 2.0 * red[1].max(red[2]), "a red photo isn't red: {red:.1?}");
+    }
+
     /// The grain close up follows what covers the ground: paved built-up ground is smoother than
     /// ground with no land cover, gravel and stones rougher, and water shows none.
     #[test]

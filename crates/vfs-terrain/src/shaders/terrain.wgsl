@@ -85,7 +85,8 @@ fn vs_shadow(@location(0) position: vec3f) -> @builtin(position) vec4f {
 const IMAGERY_GAIN: f32 = 1.03;
 const IMAGERY_SATURATION: f32 = 1.06;
 // Photos already hold the shadows of the day they were taken, and the sun darkens shaded slopes
-// again. The darkest texels move part of the way up to a floor (linear), keeping their hue.
+// again. The darkest texels move part of the way up to a floor (linear), the same added to each
+// channel, so their colour's differences stay as they were rather than grow.
 const SHADOW_FLOOR: f32 = 0.03;
 const SHADOW_LIFT: f32 = 0.5;
 // Clouds baked into the photos would otherwise light up like snowfields.
@@ -369,7 +370,11 @@ fn fs_main(in: Varyings) -> GBuffer {
     }
     let luma = dot(photo, vec3f(0.2126, 0.7152, 0.0722));
     let lifted = mix(luma, max(luma, SHADOW_FLOOR), SHADOW_LIFT);
-    let shade = photo * (lifted / max(luma, 1e-4));
+    // Added, not scaled by lifted / luma: scaling kept a near-black texel's hue by multiplying its
+    // JPEG noise, by tens where green, which luma weighs most, was the channel near zero, into
+    // magenta and purple specks across the photos' shadowed rock. From the floor up nothing is
+    // added and the photo is as it was, to the bit.
+    let shade = photo + vec3f(lifted - luma);
     let graded = mix(vec3f(lifted), shade, IMAGERY_SATURATION) * IMAGERY_GAIN;
     let cs = sample_cover(in.cover);
     let foot = max(footprint, 1e-4);

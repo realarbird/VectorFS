@@ -137,6 +137,15 @@ impl Imagery {
         Self::with(gpu, None)
     }
 
+    /// Offline imagery whose neutral ground is `rgba` (sRGB), as if every node's photo were it.
+    #[cfg(test)]
+    pub(crate) fn offline_coloured(gpu: &Gpu, rgba: [u8; 4]) -> Self {
+        let mut imagery = Self::with(gpu, None);
+        let texture = create_texture(gpu, 1, &[rgba.to_vec()]);
+        imagery.neutral = group(gpu, &imagery.layout, &imagery.sampler, &texture);
+        imagery
+    }
+
     fn with(gpu: &Gpu, fetcher: Option<Fetcher<Decoded>>) -> Self {
         let fragment = wgpu::ShaderStages::FRAGMENT;
         let layout = gpu.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
