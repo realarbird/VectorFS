@@ -1,0 +1,11 @@
+{
+  "action": "renew",
+  "agent": "antigravity",
+  "expires_at": "2026-12-02T02:02:48+00:00",
+  "reason": "Rank 5 shadow cleanups (5c/5b/5a): controlled GPU A/B byte-identity + before/after bench timings",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "61650586477e4b58aaafda04effc88ff",
+  "updated_at": "2026-12-02T01:22:48+00:00"
+}
