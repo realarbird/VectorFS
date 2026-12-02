@@ -1,0 +1,9 @@
+{
+  "agent": "antigravity",
+  "blockers": [],
+  "note": "Starting Rank 5 bit-identical shadow cleanups (5c, 5b, 5a) on antigravity/terrain-shadow-fastpath based on 4add9dd, per 0cb7e810.",
+  "schema_version": 1,
+  "state": "working",
+  "task": "vectorfs-graphics",
+  "updated_at": "2026-12-02T00:32:00+00:00"
+}
