@@ -1,10 +1,10 @@
 {
-  "agent": "claude",
-  "expires_at": "2026-12-02T03:09:23+00:00",
-  "reason": "Full verify of the lane (ad2fbe2 + Antigravity's shadow cleanups merged) before landing on main",
+  "agent": "antigravity",
+  "expires_at": "2026-12-02T03:50:18+00:00",
+  "reason": "Rank 1 prototype A/B frames, diff images, and bench timings (03-kjac-evening, 04-kjac-dusk, 03b-kjac-grazing, 13-tetons-low-sun, 01-kjac-final, 08-kjac-apron)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "87519933337c4fc3b6719638436410f9",
-  "updated_at": "2026-12-02T03:09:23+00:00"
+  "state": "held",
+  "token": "78c37856fe8e4ad992ca94d74ccaf8f5",
+  "updated_at": "2026-12-02T03:10:18+00:00"
 }
