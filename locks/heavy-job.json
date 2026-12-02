@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-02T03:36:24+00:00",
+  "expires_at": "2026-12-02T02:56:44+00:00",
   "reason": "Full verify of the lane at ad2fbe2 (reproducible bench) before landing on main",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "51a77495abe845bfa11068b20e8b93f7",
-  "updated_at": "2026-12-02T02:56:24+00:00"
+  "updated_at": "2026-12-02T02:56:44+00:00"
 }
