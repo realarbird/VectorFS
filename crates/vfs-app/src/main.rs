@@ -428,7 +428,7 @@ fn settle(
     let started = Instant::now();
     let (mut frames, mut quiet) = (0_usize, 0);
     while quiet < QUIET_FRAMES && started.elapsed() < limit {
-        world.update(Some(aircraft));
+        world.update(Some(aircraft), &[]);
         capture.time_frame(inputs)?;
         frames += 1;
         quiet = if world.settled() { quiet + 1 } else { 0 };
@@ -814,7 +814,7 @@ fn capture_terrain(dir: &std::path::Path) -> Result<()> {
         world.link.set_build_time(SETTLE_BUILD_TIME);
         let mut pixels = capture.frame(&inputs)?;
         while !quiet.done(Instant::now()) && started.elapsed() < SETTLE_LIMIT {
-            world.update(None);
+            world.update(None, &[]);
             pixels = capture.frame(&inputs)?;
             quiet.frame(world.settled(), Instant::now());
             std::thread::sleep(Duration::from_millis(30));
@@ -1016,7 +1016,10 @@ fn capture_airport(
         };
         world.link.set_build_time(SETTLE_BUILD_TIME);
         while !quiet.done(Instant::now()) && started.elapsed() < SETTLE_LIMIT {
-            world.update(Some([lat, lon, heading, 0.0]));
+            world.update(
+                Some([lat, lon, heading, 0.0]),
+                scenery.as_ref().map_or(&[], scenery::Scenery::ground),
+            );
             if let Some(scenery) = &mut scenery {
                 scenery.update(at, !world.settled());
             }
@@ -1220,7 +1223,10 @@ fn capture_flight(
         flight.set_controls(controls);
         let snapshot = flight.snapshot().context("no snapshot")?;
         let s = &snapshot.sensors;
-        world.update(Some([s.location.lat, s.location.lon, s.track * DEG, s.ground_speed]));
+        world.update(
+            Some([s.location.lat, s.location.lon, s.track * DEG, s.ground_speed]),
+            scenery.as_ref().map_or(&[], scenery::Scenery::ground),
+        );
         if let Some(scenery) = &mut scenery {
             scenery.update(s.location, !world.settled());
         }
@@ -1922,7 +1928,10 @@ impl Shell {
         flight.set_controls(self.input.poll(dt, pad.as_ref()));
         let Some(snapshot) = flight.snapshot() else { return Ok(Vec::new()) };
         let s = &snapshot.sensors;
-        world.update(Some([s.location.lat, s.location.lon, s.track * DEG, s.ground_speed]));
+        world.update(
+            Some([s.location.lat, s.location.lon, s.track * DEG, s.ground_speed]),
+            self.scenery.as_ref().map_or(&[], scenery::Scenery::ground),
+        );
         if let Some(scenery) = &mut self.scenery {
             scenery.update(s.location, !world.settled());
         }

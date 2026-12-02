@@ -64,10 +64,11 @@ impl World {
     }
 
     /// Passes the renderer's elevation requests to the stream, ahead of them the contact tiles
-    /// around `aircraft` (latitude, longitude, track, all radians, and ground speed in m/s), and
-    /// publishes what arrived.
-    pub fn update(&mut self, aircraft: Option<[f64; 4]>) {
+    /// around `aircraft` (latitude, longitude, track, all radians, and ground speed in m/s), with
+    /// `ground` besides (the buildings', `Scenery::ground`), and publishes what arrived.
+    pub fn update(&mut self, aircraft: Option<[f64; 4]>, ground: &[(TileKey, f32)]) {
         let mut wanted = self.link.take_wanted();
+        wanted.extend_from_slice(ground);
         if let Some([lat, lon, track, ground_speed]) = aircraft {
             let [ahead_lat, ahead_lon] = destination(lat, lon, track, ground_speed * LOOKAHEAD_SECONDS);
             wanted.extend(contact_tiles(lat, lon).chain(contact_tiles(ahead_lat, ahead_lon)));

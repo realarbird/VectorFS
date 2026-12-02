@@ -276,7 +276,7 @@ fn wait_for_ground(world: &mut world::World, [lat, lon, heading]: [f64; 3]) -> R
     let started = Instant::now();
     while !world.terrain().snapshot().ready(lat, lon) {
         ensure!(started.elapsed() < SETTLE_LIMIT, "the ground under the shot never arrived");
-        world.update(Some([lat, lon, heading, 0.0]));
+        world.update(Some([lat, lon, heading, 0.0]), &[]);
         std::thread::sleep(Duration::from_millis(30));
     }
     Ok(())
@@ -387,7 +387,7 @@ fn take(
     let mut quiet = Quiet::default();
     world.link.set_build_time(SETTLE_BUILD_TIME);
     while !quiet.done(Instant::now()) && started.elapsed() < SETTLE_LIMIT {
-        world.update(Some(moving));
+        world.update(Some(moving), stage.scenery.as_ref().map_or(&[], crate::scenery::Scenery::ground));
         if let Some(scenery) = &mut stage.scenery {
             scenery.update(s.location, !world.settled());
         }

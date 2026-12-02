@@ -263,18 +263,6 @@ struct Built {
     /// The neighbours its bridges and its surf looked to, as they were when it was built.
     neighbours: Vec<(TileKey, Option<Arc<VectorTile>>)>,
 }
-/// The eight tiles round `key` at its zoom, across the antimeridian, none past the poles.
-fn neighbour_keys(key: TileKey) -> impl Iterator<Item = TileKey> {
-    let n = 1_i64 << key.z;
-    (-1_i64..=1).flat_map(move |dy| (-1_i64..=1).map(move |dx| (dx, dy))).filter_map(move |(dx, dy)| {
-        let y = i64::from(key.y) + dy;
-        ((dx, dy) != (0, 0) && (0..n).contains(&y)).then(|| TileKey {
-            z: key.z,
-            x: (i64::from(key.x) + dx).rem_euclid(n) as u32,
-            y: y as u32,
-        })
-    })
-}
 fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>, floors: Arc<WaterFloors>) {
     let mut built: BTreeMap<TileKey, Built> = BTreeMap::new();
     let mut last_surface = world.snapshot();
@@ -387,7 +375,7 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>, f
             build_far_sea(&tile, &surface, &near)
         } else {
             let around: Vec<&VectorTile> =
-                neighbour_keys(tile.key).filter_map(|k| inputs.get(&k).map(|t| t.as_ref())).collect();
+                tile.key.neighbours().filter_map(|k| inputs.get(&k).map(|t| t.as_ref())).collect();
             build_scenery_at(&tile, &around, &surface, &exclusions, detail)
         };
         let stamp = result.as_ref().ok().map(|m| m.stamp.clone());

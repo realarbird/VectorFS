@@ -33,6 +33,27 @@ impl TileKey {
     pub fn name(self) -> String {
         format!("{}/{}/{}", self.z, self.x, self.y)
     }
+    /// The eight tiles round this one at its zoom, west to east and north to south, wrapping
+    /// across the antimeridian; none past the poles, and each once where a zoom is too coarse to
+    /// have three columns.
+    pub fn neighbours(self) -> impl Iterator<Item = TileKey> {
+        let n = 1_i64 << self.z;
+        let columns: &'static [i64] = match n {
+            1 => &[0],
+            2 => &[-1, 0],
+            _ => &[-1, 0, 1],
+        };
+        (-1_i64..=1).flat_map(move |dy| columns.iter().map(move |&dx| (dx, dy))).filter_map(
+            move |(dx, dy)| {
+                let y = i64::from(self.y) + dy;
+                ((dx, dy) != (0, 0) && (0..n).contains(&y)).then(|| TileKey {
+                    z: self.z,
+                    x: (i64::from(self.x) + dx).rem_euclid(n) as u32,
+                    y: y as u32,
+                })
+            },
+        )
+    }
 }
 pub fn mercator_u(lon: f64) -> f64 {
     ((((lon + std::f64::consts::PI) / (2.0 * std::f64::consts::PI)) % 1.0) + 1.0) % 1.0
@@ -262,6 +283,22 @@ pub fn mend(key: TileKey, heights: &mut [f32]) -> Result<usize, WorldError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tile_has_eight_neighbours_across_the_antimeridian_and_fewer_at_the_poles() {
+        let names = |key: TileKey| key.neighbours().map(TileKey::name).collect::<Vec<_>>();
+        assert_eq!(
+            names(TileKey { z: 3, x: 4, y: 4 }),
+            ["3/3/3", "3/4/3", "3/5/3", "3/3/4", "3/5/4", "3/3/5", "3/4/5", "3/5/5"]
+        );
+        assert_eq!(
+            names(TileKey { z: 3, x: 0, y: 4 }),
+            ["3/7/3", "3/0/3", "3/1/3", "3/7/4", "3/1/4", "3/7/5", "3/0/5", "3/1/5"]
+        );
+        assert_eq!(names(TileKey { z: 3, x: 7, y: 0 }), ["3/6/0", "3/0/0", "3/6/1", "3/7/1", "3/0/1"]);
+        assert_eq!(names(TileKey { z: 1, x: 0, y: 0 }), ["1/1/0", "1/1/1", "1/0/1"]);
+        assert!(names(TileKey { z: 0, x: 0, y: 0 }).is_empty());
+    }
 
     /// A row of Terrarium's black and white pixels takes the ground beside it, and a needle its
     /// neighbours' height; a cliff, a peak and a tile with nothing wrong stay as they are.

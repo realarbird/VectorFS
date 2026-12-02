@@ -1,5 +1,6 @@
 //! Buildings around the airport: OpenFreeMap tiles streamed into the scenery mesher.
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -9,7 +10,7 @@ use vfs_core::geodesy::{Geodetic, to_ecef};
 use vfs_render::glam::DVec3;
 use vfs_scenery::{ExclusionPolygon, SceneryLink};
 use vfs_world::airports::Airport;
-use vfs_world::tiles::TileKey;
+use vfs_world::tiles::{CONTACT_ZOOM, TileKey};
 use vfs_world::vector::{FAR_SEA_ZOOM, VECTOR_ZOOM, VectorConfig, VectorError, VectorRegion, VectorStream};
 use vfs_world::{WaterFloors, WorldTerrain};
 
@@ -25,12 +26,18 @@ pub struct Scenery {
     refreshed: bool,
     /// The updates in a row, and since when, that no ground has been arriving.
     ground_idle: (usize, Option<Instant>),
+    /// The elevation the region's buildings stand on ([`Scenery::ground`]).
+    ground: Vec<(TileKey, f32)>,
 }
 
 /// The ground has settled once nothing has arrived for three updates and 0.8 s, the captures' own
 /// rule, so a frame's gap between one level of elevation and the next doesn't count.
 const GROUND_IDLE_UPDATES: usize = 3;
 const GROUND_IDLE_FOR: Duration = Duration::from_millis(800);
+/// How much the elevation under the buildings is wanted: behind every node the camera draws, whose
+/// priority is its size in pixels (vfs-terrain's, 3.5 to 7 for a drawn node), and ahead of the
+/// ground only shadows want (0.5).
+const GROUND_PRIORITY: f32 = 1.0;
 
 impl Scenery {
     /// The buildings around `airport`, or `None` when `VFS_CACHE` is unset: OpenFreeMap tiles are
@@ -50,7 +57,16 @@ impl Scenery {
         log::info!("buildings: {}", vfs_world::vector::ATTRIBUTION);
         let link = SceneryLink::with_floors(terrain, floors)?;
         link.set_near(near(&region))?;
-        Ok(Some(Self { stream, link, region, refused: None, refreshed: false, ground_idle: (0, None) }))
+        let ground = ground_under(&region);
+        Ok(Some(Self {
+            stream,
+            link,
+            region,
+            refused: None,
+            refreshed: false,
+            ground_idle: (0, None),
+            ground,
+        }))
     }
 
     /// Moves the region to `airport`. The old region's buildings go at once.
@@ -59,8 +75,19 @@ impl Scenery {
         self.stream.set_region(self.region.clone());
         self.link.want([])?;
         self.link.set_near(near(&self.region))?;
+        self.ground = ground_under(&self.region);
         self.refreshed = false;
         Ok(())
+    }
+
+    /// The elevation the buildings stand on, to ask for with the terrain's (`World::update`): the
+    /// contact-zoom tile under each of the region's own tiles and those round them, as the mesher
+    /// samples the ground at the contact zoom and reads across a tile's edge into the next. Only
+    /// what the terrain asked for used to arrive, so the tiles it drew coarser, a few kilometres
+    /// off, stood on whatever finer ground earlier frames had happened to ask for, which differed
+    /// run to run, and a tile waiting for its own ground waited for ground no one had asked for.
+    pub fn ground(&self) -> &[(TileKey, f32)] {
+        &self.ground
     }
 
     /// Replaces the active OSM building exclusion footprints on the scenery mesher.
@@ -174,6 +201,14 @@ fn region(airport: &Airport) -> Result<VectorRegion> {
     Ok(VectorRegion::around_with_far_sea(TileKey::at(airport.lat, airport.lon, VECTOR_ZOOM)?)?)
 }
 
+/// The contact-zoom elevation tiles under the region's own tiles and the ring round them, once each.
+fn ground_under(region: &VectorRegion) -> Vec<(TileKey, f32)> {
+    debug_assert_eq!(VECTOR_ZOOM, CONTACT_ZOOM);
+    let keys: BTreeSet<TileKey> =
+        near(region).flat_map(|key| std::iter::once(key).chain(key.neighbours())).collect();
+    keys.into_iter().map(|key| (key, GROUND_PRIORITY)).collect()
+}
+
 /// The region's own z14 tiles, whose sea the far-sea tiles leave to them.
 fn near(region: &VectorRegion) -> impl Iterator<Item = TileKey> + '_ {
     region.keys().iter().copied().filter(|k| k.z == VECTOR_ZOOM)
@@ -196,6 +231,19 @@ fn tiles_apart(a: TileKey, b: TileKey) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The buildings' ground is the contact-zoom tiles under the nine by nine region and the ring
+    /// round it, eleven by eleven, and none of the far sea's.
+    #[test]
+    fn the_buildings_ask_for_the_ground_under_their_region_and_round_it() {
+        let centre = TileKey { z: VECTOR_ZOOM, x: 4955, y: 6060 };
+        let region = VectorRegion::around_with_far_sea(centre).unwrap();
+        let ground = ground_under(&region);
+        assert_eq!(ground.len(), 121);
+        assert!(ground.iter().all(|&(k, p)| k.z == CONTACT_ZOOM && p == GROUND_PRIORITY));
+        assert!(ground.iter().all(|(k, _)| k.x.abs_diff(centre.x) <= 5 && k.y.abs_diff(centre.y) <= 5));
+        assert!(ground.iter().any(|(k, _)| (k.x, k.y) == (centre.x - 5, centre.y + 5)));
+    }
 
     #[test]
     fn nearer_tiles_come_first_across_the_dateline() {

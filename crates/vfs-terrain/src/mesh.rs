@@ -394,6 +394,46 @@ mod tests {
         }
     }
 
+    /// Once a node's own elevation and its eight neighbours' are resident (what `elevation_wants`
+    /// asks for), no other tile arriving changes its mesh: not a finer one under it, a coarser one
+    /// over it, nor one further out. So the ground a view settles on doesn't depend on what else
+    /// earlier frames happened to ask for.
+    #[test]
+    fn a_node_with_its_own_and_its_neighbours_elevation_reads_no_other() {
+        use vfs_world::tiles::{TILE_SIZE, TerrainTile};
+        // Ground that differs from tile to tile, so a read from any other tile would show.
+        let rolling = |key: TileKey| {
+            let seed = (key.z as f32) * 31.0 + (key.x % 97) as f32 * 7.0 + (key.y % 89) as f32 * 3.0;
+            let heights = (0..TILE_SIZE * TILE_SIZE)
+                .map(|n| {
+                    let (x, y) = ((n % TILE_SIZE) as f32, (n / TILE_SIZE) as f32);
+                    1500.0 + seed + 60.0 * ((x + seed) / 11.0).sin() + 35.0 * ((y - seed) / 13.0).cos()
+                })
+                .collect();
+            Arc::new(TerrainTile::from_heights(key, heights).expect("tile"))
+        };
+        for z in [11, CONTACT_ZOOM] {
+            let node = TileKey::at(43.6 * vfs_core::DEG, -110.7 * vfs_core::DEG, z).expect("key");
+            let mut surface = empty_surface();
+            for key in std::iter::once(node).chain(node.neighbours()) {
+                surface.insert_tile(rolling(key)).expect("resident");
+            }
+            let before = build(&surface, &WaterFloors::default(), node).expect("mesh");
+            let parent = TileKey { z: z - 1, x: node.x / 2, y: node.y / 2 };
+            let child = TileKey { z: z + 1, x: node.x * 2 + 1, y: node.y * 2 };
+            let beyond = TileKey { x: node.x + 2, y: node.y - 2, ..node };
+            for key in [parent, child, beyond] {
+                surface.insert_tile(rolling(key)).expect("arriving");
+            }
+            let after = build(&surface, &WaterFloors::default(), node).expect("mesh");
+            assert!(!outdated(&surface, node, &before.sources), "z{z}");
+            assert_eq!(
+                bytemuck::cast_slice::<_, u8>(&before.vertices),
+                bytemuck::cast_slice::<_, u8>(&after.vertices)
+            );
+        }
+    }
+
     #[test]
     fn any_neighbour_gaining_elevation_outdates_the_mesh() {
         use vfs_world::tiles::{TILE_SIZE, TerrainTile};

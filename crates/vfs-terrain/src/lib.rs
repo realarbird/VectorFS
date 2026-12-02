@@ -55,6 +55,8 @@ const CASTER_COARSEST: f64 = 4.0;
 const CASTER_SPLIT_MARGIN: f64 = 0.9;
 /// Build priority of nodes only shadows want: behind everything the camera wants.
 const CASTER_PRIORITY: f64 = 0.5;
+/// The fraction of a node's priority its neighbours' elevation is asked for at ([`elevation_wants`]).
+const NEIGHBOUR_PRIORITY: f32 = 0.5;
 /// The period the ground's detail repeats with in ECEF, metres, each way (terrain.wgsl's
 /// DETAIL_PERIOD_M): a multiple of every octave's cell, so that a node's centre taken modulo it,
 /// in double precision here, carries the pattern on unbroken from node to node.
@@ -556,6 +558,19 @@ impl CasterVolume {
     }
 }
 
+/// The elevation a node's mesh reads, each with how much it is wanted: its own tile at its
+/// elevation zoom ([`mesh::elevation_key`]) at `priority`, and the eight tiles round that one at
+/// [`NEIGHBOUR_PRIORITY`] of it, whose heights its edges and corners sample wherever they are
+/// resident (the surface's bilinear taps across a tile's edge, and the edge normals). With its own
+/// tile alone asked for, a neighbour's heights were read only if some earlier frame had happened
+/// to ask for them, so the ground a view settled on depended on the order its elevation arrived
+/// in: the bench's KBOS shots differed between runs along the far skyline. Asking for all nine
+/// makes a node's mesh the same however its view was reached.
+fn elevation_wants(key: TileKey, priority: f32) -> impl Iterator<Item = (TileKey, f32)> {
+    let own = mesh::elevation_key(key);
+    std::iter::once((own, priority)).chain(own.neighbours().map(move |k| (k, priority * NEIGHBOUR_PRIORITY)))
+}
+
 fn ancestors_of(drawn: &HashMap<TileKey, u32>) -> HashSet<TileKey> {
     let mut ancestors = HashSet::new();
     for &key in drawn.keys() {
@@ -766,7 +781,7 @@ impl GeometryPass for Terrain {
         let mut imagery_wanted = Vec::new();
         let mut cover_wanted = Vec::new();
         for (key, pixels) in visit.draws.iter().chain(&visit.builds) {
-            elevation.push((mesh::elevation_key(*key), *pixels as f32));
+            elevation.extend(elevation_wants(*key, *pixels as f32));
             if let Some(missing) = self.imagery.missing(*key) {
                 imagery_wanted.push((missing, *pixels as f32));
             }
@@ -778,7 +793,7 @@ impl GeometryPass for Terrain {
         }
         // Shadow-only nodes need heights but never imagery.
         for (key, priority) in &caster_work {
-            elevation.push((mesh::elevation_key(*key), *priority as f32));
+            elevation.extend(elevation_wants(*key, *priority as f32));
         }
         for wanted in [&mut imagery_wanted, &mut cover_wanted] {
             wanted.sort_by_key(|w| w.0);
@@ -967,6 +982,23 @@ mod tests {
     #[test]
     fn hot_reload_finds_the_shader_it_was_built_from() {
         assert_eq!(std::fs::read_to_string(SHADER.path).unwrap(), SHADER.text);
+    }
+
+    /// A node asks for its own elevation and, at half as much, the eight tiles round it at its
+    /// elevation zoom; a node finer than the contact zoom asks for its contact-zoom ancestor's.
+    #[test]
+    fn a_node_asks_for_the_elevation_round_its_own() {
+        let wants = |key| elevation_wants(key, 6.0).map(|(k, p)| (k.name(), p)).collect::<Vec<_>>();
+        let node = TileKey { z: 12, x: 1240, y: 1500 };
+        let expected: Vec<(String, f32)> = std::iter::once(("12/1240/1500".to_owned(), 6.0))
+            .chain(node.neighbours().map(|k| (k.name(), 3.0)))
+            .collect();
+        assert_eq!(wants(node), expected);
+        assert_eq!(expected.len(), 9);
+        let fine = TileKey { z: 17, x: 1240 * 32 + 9, y: 1500 * 32 + 31 };
+        let contact = TileKey { z: 14, x: 1240 * 4 + 1, y: 1500 * 4 + 3 };
+        assert_eq!(wants(fine)[0], (contact.name(), 6.0));
+        assert!(wants(fine)[1..].iter().map(|(k, _)| k.clone()).eq(contact.neighbours().map(TileKey::name)));
     }
 
     /// Sources with real elevation all around and `centre` at the node itself.
