@@ -9,13 +9,15 @@ down are from November and are history.
 ## Where things stand
 
 - `main` = Claude's lane `claude/laughing-goldberg-tiduby` = this commit (docs only on
-  top of `0ff585c`). Everything reviewed has landed. Last full verify: 700 passed,
-  0 failed, 11 ignored on `0f64fcb` (`cargo xtask verify`, the lease held).
+  top of `d91493c`, the merge of Rank 1 below). Everything reviewed has landed. Last full
+  verify: 701 passed, 0 failed, 11 ignored on `d91493c` (`cargo xtask verify`, the lease held).
 - Nothing of Claude's is unlanded. Claude's bus status is `paused`.
 - Antigravity's last handoff (bus message `21d3afab`, acknowledged): the Rank 1 shadow
-  prototype, below. It is waiting on Claude's verdict and the user's decision.
+  prototype, below. Claude approved the code, the user approved the image change, and it
+  landed in `d91493c`. Claude's review is bus message `1b309418`; Antigravity was told
+  it landed.
 
-## In flight: Rank 1, far shadow cascades skip near ground (waiting on the user)
+## Landed: Rank 1, far shadow cascades skip near ground (`d91493c`)
 
 **Change.** `c6ab38f` on `origin/antigravity/shadow-rank1-proto` (one commit on
 `0ff585c`, `crates/vfs-terrain/src/lib.rs` only). For the far terrain shadow cascades
@@ -57,11 +59,8 @@ No changes are requested.
 The long shadows of the Tetons across Jackson Hole do not move. The change is real but
 tiny, and is only seen by flipping between frames. Claude's recommendation: land it.
 
-**What the user decides.** Whether to land an image-changing speed-up (the standing rule:
-perf changes that alter the image go to the user). If yes: merge `c6ab38f` into main
-in the main worktree, run the full verify under the lease, push main, fast-forward the
-lane, add a START-HERE row, tell Antigravity on the bus. If no: tell Antigravity, and
-leave the branch as a record.
+**Decision.** The user approved landing it on 2 December 2026 (perf changes that alter
+the image go to the user). Merged as `d91493c`, verify 701/0/11, START-HERE row added.
 
 **Bench suite result.** All 12 PNGs byte-identical between `0ff585c` and `c6ab38f`
 (KBOS included this time). Terrain shadow, summed over the nine shots with sun: 1 843 to
@@ -79,7 +78,6 @@ with `inputs.dt = 0.0`, then after the settle loop set `inputs.dt = 0.5`, call
 
 ## Waiting on the user (none blocks Claude's other work)
 
-- Rank 1, above.
 - Milestone gates: M2 (shots beat baseline; the M4 Balanced target needs the bench on
   the user's Mac), M4 KJAC ground sign-off, M5 and M6 sign-off pages (links in
   START-HERE's table).
@@ -93,7 +91,7 @@ with `inputs.dt = 0.0`, then after the settle loop set `inputs.dt = 0.5`, call
 
 ## Claude's next work, in order
 
-1. Read the bus. Act on Antigravity's reply, if any, and on the user's Rank 1 decision.
+1. Read the bus and act on Antigravity's reply, if any. Rank 1 is done.
 2. Give Antigravity its next task if it has none (it asked for one): Shadow Rank 2 or 3
    as a prototype with A/B frames, the same way as Rank 1, or the KBOS item below.
 3. Optional, self-chosen: make the KBOS bench shots byte-exact. Shots 11 and 12 differ
