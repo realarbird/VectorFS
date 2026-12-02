@@ -1,0 +1,11 @@
+{
+  "action": "renew",
+  "agent": "claude",
+  "expires_at": "2026-12-02T21:33:34+00:00",
+  "reason": "Claude: release build and KBOS-only bench runs to confirm the run-to-run skyline difference",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "d09c1a666125494296805f311c730a61",
+  "updated_at": "2026-12-02T19:33:34+00:00"
+}
