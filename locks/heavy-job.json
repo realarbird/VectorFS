@@ -1,10 +1,10 @@
 {
   "agent": "antigravity",
-  "expires_at": "2026-12-02T21:53:42+00:00",
+  "expires_at": "2026-12-02T21:40:37+00:00",
   "reason": "Antigravity: Shadow Rank 3 release builds (base 5135178, 3a 3e31103, 3b e7c7561, split64, and terrain-capture variants)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "7ce98afb565646b296573be3228f199f",
-  "updated_at": "2026-12-02T20:53:42+00:00"
+  "updated_at": "2026-12-02T21:40:37+00:00"
 }
