@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-02T05:14:21+00:00",
-  "reason": "Rank 1 A/B: bench suite b",
+  "expires_at": "2026-12-02T06:29:41+00:00",
+  "reason": "Full verify of main merge d91493c (Rank 1)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "2390c797179c468fb2cf0ac8bec5fb43",
-  "updated_at": "2026-12-02T05:14:21+00:00"
+  "state": "held",
+  "token": "4c205db1df2549bcbad34c2ac265aba5",
+  "updated_at": "2026-12-02T05:49:41+00:00"
 }
