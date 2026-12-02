@@ -8,6 +8,9 @@
 //! state, bit for bit. Its frames are timed only once the ground, imagery and buildings around it
 //! have stopped streaming, so neither the network nor the disk is in the times; for the same
 //! ground run after run, keep `VFS_CACHE` (the buildings) and the elevation and imagery caches.
+//! The streaming frames take no time step and the renderer restarts after them, so a shot's PNG
+//! is the same picture whatever the speed of the build that took it: a change meant to leave the
+//! image alone can be checked against the suite's PNGs byte for byte.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -307,7 +310,9 @@ fn dress(stage: &mut Stage, world: &world::World, held: &Held, shown: &Shown, se
         model.centre_of(lights::TAXI_LENS),
     );
     if let Some(cockpit) = &mut stage.cockpit {
-        cockpit.update(stage.capture.gpu(), snapshot, aircraft, joints, 1.0 / 30.0, seat);
+        // No time step: each needle reads exactly what the held aircraft measures, however many
+        // times the shot dresses it.
+        cockpit.update(stage.capture.gpu(), snapshot, aircraft, joints, 0.0, seat);
     }
     let surface = world.terrain().snapshot();
     stage.runways.set_surface(Arc::clone(&surface) as Arc<dyn TerrainSampler>);
@@ -387,7 +392,8 @@ fn take(
             scenery.update(s.location, !world.settled());
         }
         dress(stage, world, &held, &shown, seat, quiet.frames == 0);
-        stage.capture.frame(&inputs(1.0 / 30.0))?;
+        // No time passes in these frames, however many the build takes: nothing moves in them.
+        stage.capture.frame(&inputs(0.0))?;
         let settled = world.settled() && stage.scenery.as_ref().is_none_or(crate::scenery::Scenery::settled);
         quiet.frame(settled, Instant::now());
         std::thread::sleep(Duration::from_millis(30));
@@ -401,9 +407,12 @@ fn take(
         Some(what) => println!("{}: not settled after {settle_s:.0} s ({what})", shot.name),
     }
     dress(stage, world, &held, &shown, seat, true);
-    // Long frames, so the exposure adapts in a few of them and the temporal pass converges.
+    // From the first jitter offset and no history, so the shot doesn't depend on how many settle
+    // frames came before it; then long frames, so the exposure adapts in a few of them, and two
+    // turns of the eight jitter offsets, so the temporal pass converges.
+    stage.capture.renderer_mut().restart();
     let mut pixels = Vec::new();
-    for _ in 0..13 {
+    for _ in 0..16 {
         pixels = stage.capture.frame(&inputs(0.5))?;
     }
     save_png(&dir.join(format!("{}.png", shot.name)), stage.capture.size(), &pixels)?;

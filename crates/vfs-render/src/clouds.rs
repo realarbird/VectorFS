@@ -553,6 +553,13 @@ impl Clouds {
         self.glow.set(sources);
     }
 
+    /// Starts the march's per-frame dither over, as on the first frame ([`Renderer::restart`]).
+    ///
+    /// [`Renderer::restart`]: crate::Renderer::restart
+    pub(crate) fn restart(&mut self) {
+        self.frame = 0;
+    }
+
     /// Carries the layer on by the wind and writes this frame's uniforms, the shadow map's
     /// included: zero reach with no layer, so the resolve leaves the sun alone. `eye_ecef` is the
     /// eye, `up` its up in ECEF axes and `height` its height above the ellipsoid, metres; `sun`

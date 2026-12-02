@@ -454,6 +454,19 @@ impl Renderer {
         self.temporal.enabled = on;
     }
 
+    /// Starts the frame sequence over as a new renderer's first frame does: the first jitter
+    /// offset, the first frame's dither in every pass and the clouds' march, and no temporal
+    /// history. The frames after it then depend on how many frames came before only through what
+    /// moved in them, and frames drawn with no `dt` move nothing (the clock, the clouds' drift,
+    /// the rain, the airport's lamps, exposure). The bench restarts each shot after its settle
+    /// frames, whose number depends on how fast the build renders, so a shot is the same picture
+    /// whatever build took it.
+    pub fn restart(&mut self) {
+        self.frame = 0;
+        self.temporal.reset = true;
+        self.clouds.restart();
+    }
+
     /// Screen-space reflections: surfaces that ask for a mirror show what their reflected rays
     /// meet on screen in place of the sky or ground the resolve gave them (reflections.rs). On by
     /// default; off, the frame is the resolve's.

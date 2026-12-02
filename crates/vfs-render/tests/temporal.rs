@@ -78,3 +78,44 @@ fn temporal_antialiasing_settles_on_a_still_view() {
         last.iter().zip(&next).map(|(a, b)| f32::from(a.abs_diff(*b))).sum::<f32>() / last.len() as f32;
     assert!(change < 1.5, "a still view keeps changing by {change} per channel");
 }
+
+/// After [`vfs_render::Renderer::restart`], frames don't depend on how many frames with no time
+/// step came before it: not the jitter phase, the temporal history, the clouds' march or drift, or
+/// the exposure. The bench restarts each shot after its streaming frames, whose number depends on
+/// how fast the build renders. Without the restart, the same frames differ.
+#[test]
+fn a_restart_forgets_how_many_still_frames_came_before() {
+    use vfs_render::CloudLayer;
+    let shot = |still: usize, restart: bool| -> Option<Vec<u8>> {
+        let mut capture = Capture::for_test(WIDTH, HEIGHT)?;
+        capture.add_reference_ground();
+        let renderer = capture.renderer_mut();
+        renderer.set_temporal(true);
+        renderer.set_clouds(Some(CloudLayer {
+            base_m: 1_500.0,
+            top_m: 3_000.0,
+            ground_m: 0.0,
+            coverage: 0.55,
+            visibility_m: 50_000.0,
+            wind_ecef: glam::Vec3::new(8.0, 3.0, 0.0),
+            cirrus: 0.0,
+            cirrus_m: 0.0,
+        }));
+        let moving = FrameInputs { exposure: Exposure::Auto { compensation_ev: 0.0 }, dt: 0.5, ..view() };
+        let still_inputs = FrameInputs { dt: 0.0, ..moving };
+        for _ in 0..still {
+            capture.frame(&still_inputs).expect("still frame");
+        }
+        if restart {
+            capture.renderer_mut().restart();
+        }
+        let mut last = Vec::new();
+        for _ in 0..4 {
+            last = capture.frame(&moving).expect("frame");
+        }
+        Some(last)
+    };
+    let Some(after_three) = shot(3, true) else { return };
+    assert!(shot(6, true).unwrap() == after_three, "restarted after 3 and after 6 still frames");
+    assert!(shot(3, false).unwrap() != shot(6, false).unwrap(), "without a restart, the frames differ");
+}
