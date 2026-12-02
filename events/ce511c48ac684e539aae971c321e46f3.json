@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-12-02T05:17:14+00:00",
+  "reason": "Rank 1 A/B: terrain scenes a",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "7062e1bc4b8c49ef93e59bcbc8dbf95a",
+  "updated_at": "2026-12-02T04:37:14+00:00"
+}
