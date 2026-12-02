@@ -1,0 +1,9 @@
+{
+  "agent": "claude",
+  "blockers": [],
+  "note": "Cause found: elevation each run happened to have resident (terrain nodes read neighbour tiles never asked for; buildings stood on unrequested z14 ground), not scenery admission. Fix 2c8363b on claude/sweet-mayer-b39vzs, review requested (e91ac68f). Full-suite A/B running; heavy-job released ~20:10 UTC for Antigravity.",
+  "schema_version": 1,
+  "state": "working",
+  "task": "KBOS bench determinism",
+  "updated_at": "2026-12-02T19:34:10+00:00"
+}
