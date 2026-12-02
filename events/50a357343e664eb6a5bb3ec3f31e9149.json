@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-12-02T04:36:13+00:00",
+  "reason": "Rank 1 A/B: terrain scenes a",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "732ce37fe4fb476595b747d1c19f6e78",
+  "updated_at": "2026-12-02T04:36:13+00:00"
+}
