@@ -422,13 +422,14 @@ fn settle(
     world: &mut world::World,
     inputs: &FrameInputs,
     aircraft: [f64; 4],
+    ground: &[(vfs_world::tiles::TileKey, f32)],
     limit: Duration,
 ) -> Result<serde_json::Value> {
     const QUIET_FRAMES: usize = 3;
     let started = Instant::now();
     let (mut frames, mut quiet) = (0_usize, 0);
     while quiet < QUIET_FRAMES && started.elapsed() < limit {
-        world.update(Some(aircraft), &[]);
+        world.update(Some(aircraft), ground);
         capture.time_frame(inputs)?;
         frames += 1;
         quiet = if world.settled() { quiet + 1 } else { 0 };
@@ -1339,7 +1340,8 @@ fn capture_flight(
         let inputs = chase.inputs(&snapshot, 1.0 / 60.0);
         let s = &snapshot.sensors;
         let aircraft = [s.location.lat, s.location.lon, s.track * DEG, s.ground_speed];
-        let terrain = settle(&mut capture, &mut world, &inputs, aircraft, BENCH_SETTLE_LIMIT)?;
+        let ground = scenery.as_ref().map_or(&[][..], scenery::Scenery::ground);
+        let terrain = settle(&mut capture, &mut world, &inputs, aircraft, ground, BENCH_SETTLE_LIMIT)?;
         frame_times(&mut capture, &inputs, layer, Some(shadow_focus(&snapshot)), terrain, dir)?;
     }
     // The performance readouts show the held view's pass times, when the GPU can take them.

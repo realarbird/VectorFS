@@ -9,7 +9,7 @@ mod imagery;
 mod landcover;
 mod mesh;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::num::NonZeroU64;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -571,6 +571,18 @@ fn elevation_wants(key: TileKey, priority: f32) -> impl Iterator<Item = (TileKey
     std::iter::once((own, priority)).chain(own.neighbours().map(move |k| (k, priority * NEIGHBOUR_PRIORITY)))
 }
 
+/// The elevation `nodes` read ([`elevation_wants`]), each tile once at the most any of them wants
+/// it: nodes past the contact zoom share their contact-zoom ancestor's tile, so it and the tiles
+/// round it are listed once for all of them rather than once each.
+fn elevation_for(nodes: impl IntoIterator<Item = (TileKey, f32)>) -> Vec<(TileKey, f32)> {
+    let mut own: BTreeMap<TileKey, f32> = BTreeMap::new();
+    for (key, priority) in nodes {
+        let wanted = own.entry(mesh::elevation_key(key)).or_insert(priority);
+        *wanted = wanted.max(priority);
+    }
+    own.into_iter().flat_map(|(key, priority)| elevation_wants(key, priority)).collect()
+}
+
 fn ancestors_of(drawn: &HashMap<TileKey, u32>) -> HashSet<TileKey> {
     let mut ancestors = HashSet::new();
     for &key in drawn.keys() {
@@ -777,11 +789,9 @@ impl GeometryPass for Terrain {
             self.build(gpu, &surface, *key);
         }
 
-        let mut elevation = Vec::new();
         let mut imagery_wanted = Vec::new();
         let mut cover_wanted = Vec::new();
         for (key, pixels) in visit.draws.iter().chain(&visit.builds) {
-            elevation.extend(elevation_wants(*key, *pixels as f32));
             if let Some(missing) = self.imagery.missing(*key) {
                 imagery_wanted.push((missing, *pixels as f32));
             }
@@ -792,9 +802,14 @@ impl GeometryPass for Terrain {
             }
         }
         // Shadow-only nodes need heights but never imagery.
-        for (key, priority) in &caster_work {
-            elevation.extend(elevation_wants(*key, *priority as f32));
-        }
+        let elevation = elevation_for(
+            visit
+                .draws
+                .iter()
+                .chain(&visit.builds)
+                .chain(&caster_work)
+                .map(|(key, priority)| (*key, *priority as f32)),
+        );
         for wanted in [&mut imagery_wanted, &mut cover_wanted] {
             wanted.sort_by_key(|w| w.0);
             wanted.dedup_by(|a, b| {
@@ -999,6 +1014,35 @@ mod tests {
         let contact = TileKey { z: 14, x: 1240 * 4 + 1, y: 1500 * 4 + 3 };
         assert_eq!(wants(fine)[0], (contact.name(), 6.0));
         assert!(wants(fine)[1..].iter().map(|(k, _)| k.clone()).eq(contact.neighbours().map(TileKey::name)));
+    }
+
+    /// Nodes sharing an elevation tile list it and the tiles round it once, at the most any of them
+    /// wants it; taking each tile's most, as the stream does, gives what each asking for its own
+    /// would have.
+    #[test]
+    fn nodes_sharing_an_elevation_tile_list_it_once() {
+        let contact = TileKey { z: 14, x: 4960, y: 6000 };
+        let child = |dx, dy| TileKey { z: 16, x: contact.x * 4 + dx, y: contact.y * 4 + dy };
+        let east = TileKey { x: contact.x + 1, ..contact };
+        let nodes = [(child(0, 0), 2.0), (child(3, 1), 6.0), (east, 4.0)];
+        let listed = elevation_for(nodes);
+        // Two elevation tiles, each with its eight, where the three nodes one by one list 27.
+        assert_eq!(listed.len(), 18);
+        let most = |list: &[(TileKey, f32)]| {
+            let mut most: BTreeMap<TileKey, f32> = BTreeMap::new();
+            for &(k, p) in list {
+                let m = most.entry(k).or_insert(p);
+                *m = m.max(p);
+            }
+            most
+        };
+        let one_by_one: Vec<(TileKey, f32)> =
+            nodes.iter().flat_map(|&(k, p)| elevation_wants(k, p)).collect();
+        assert_eq!(most(&listed), most(&one_by_one));
+        assert_eq!(most(&listed)[&contact], 6.0);
+        // East is wanted for itself (4) more than as the contact tile's neighbour (3).
+        assert_eq!(most(&listed)[&east], 4.0);
+        assert_eq!(most(&listed)[&TileKey { x: contact.x - 1, ..contact }], 3.0);
     }
 
     /// Sources with real elevation all around and `centre` at the node itself.
