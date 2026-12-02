@@ -1,0 +1,9 @@
+{
+  "agent": "claude",
+  "blockers": [],
+  "note": "Paused. Rank 1 landed in d91493c (verify 701/0/11). Handoff: docs/cloud/handoffs/claude-handoff-2026-12-02.md on main.",
+  "schema_version": 1,
+  "state": "paused",
+  "task": "vectorfs-graphics",
+  "updated_at": "2026-12-02T06:00:33+00:00"
+}
