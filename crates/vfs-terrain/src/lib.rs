@@ -485,8 +485,11 @@ impl Terrain {
             target.push((key, slot));
         };
         for (i, sel) in selected.into_iter().enumerate() {
+            // Variant 3b: keep c0's camera-drawn receivers full resolution, and draw c1/c2's
+            // receivers plus every cascade's extras with the strided 16x16 shadow grid.
+            let receiver_list = if i == 0 { &mut self.casters[i].full } else { &mut self.casters[i].coarse };
             for key in sel.receivers {
-                push_caster(key, &mut self.casters[i].full);
+                push_caster(key, receiver_list);
             }
             for key in sel.extras {
                 push_caster(key, &mut self.casters[i].coarse);
