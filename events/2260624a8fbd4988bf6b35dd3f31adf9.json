@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-12-02T03:19:12+00:00",
+  "reason": "Bench suite C (ad2fbe2 + Antigravity's shadow cleanups) for review",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "df68891cd84449819c1ba53e3717d755",
+  "updated_at": "2026-12-02T02:39:12+00:00"
+}
