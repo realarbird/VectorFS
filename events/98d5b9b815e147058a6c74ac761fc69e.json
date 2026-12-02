@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-12-02T05:16:25+00:00",
+  "reason": "Rank 1 A/B: release builds of 0ff585c and c6ab38f",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "31d9378c0c7d4c0d85801c69ed84f462",
+  "updated_at": "2026-12-02T04:36:25+00:00"
+}
