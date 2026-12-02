@@ -1,10 +1,10 @@
 {
-  "agent": "claude",
-  "expires_at": "2026-12-02T20:19:20+00:00",
-  "reason": "Claude: release build and KBOS-only bench runs to confirm the run-to-run skyline difference",
+  "agent": "antigravity",
+  "expires_at": "2026-12-02T21:19:45+00:00",
+  "reason": "Antigravity: Shadow Rank 3 release builds (base 5135178, 3a 3e31103, 3b e7c7561, split64, and terrain-capture variants)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "d09c1a666125494296805f311c730a61",
-  "updated_at": "2026-12-02T20:19:20+00:00"
+  "state": "held",
+  "token": "7ce98afb565646b296573be3228f199f",
+  "updated_at": "2026-12-02T20:19:45+00:00"
 }
