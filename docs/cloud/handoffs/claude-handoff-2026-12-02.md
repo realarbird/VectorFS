@@ -1,119 +1,125 @@
-# Claude's handoff, 2 December 2026
+# Claude's handoff, 2 December 2026 (evening)
 
 For the next Claude chat. Read this after `AGENTS.md`, then run
 `python3 scripts/agent_bus.py --agent claude board` and `inbox`; the bus is newer than
 this file wherever they disagree. `START-HERE.md`'s current-state table is the record of
-what has landed; its "Exact saved state" and "Claude's next decisions" sections further
-down are from November and are history.
+what has landed. The morning's version of this file (Rank 1's review and A/B) is at 5135178.
 
 ## Where things stand
 
-- `main` = Claude's lane `claude/laughing-goldberg-tiduby` = this commit (docs only on
-  top of `d91493c`, the merge of Rank 1 below). Everything reviewed has landed. Last full
-  verify: 701 passed, 0 failed, 11 ignored on `d91493c` (`cargo xtask verify`, the lease held).
-- Nothing of Claude's is unlanded. Claude's bus status is `paused`.
-- Antigravity's last handoff (bus message `21d3afab`, acknowledged): the Rank 1 shadow
-  prototype, below. Claude approved the code, the user approved the image change, and it
-  landed in `d91493c`. Claude's review is bus message `1b309418`; Antigravity was told
-  it landed.
+- `main` = 5a29f77: this session's four reviewed commits fast-forwarded (2c8363b, 9fe14f4,
+  8f3a29c, 16cf315) and a START-HERE commit. Full verify 707 passed, 0 failed, 11 ignored on
+  16cf315 (`cargo xtask verify`, its own worktree and target dir, the lease held).
+- Claude's lane: `claude/sweet-mayer-b39vzs` = main.
+- Antigravity: Shadow Rank 3 prototype (bus `a019a401`), on `origin/antigravity/shadow-rank3-proto`
+  from 5135178: 3a (3e31103), strided 16x16 shadow indices for casters the camera doesn't draw; 3b
+  (e7c7561), c1 and c2's drawn receivers too. It was running its bench suites and w1-w8 captures
+  when this was written; its evidence and handoff come on the bus. Claude read the code (not yet a
+  formal review): correct as a prototype; under 3b, `select_casters`' doc comment ("a receiver and
+  its caster are the same mesh") no longer holds for c1/c2 and must change if 3b lands. Both are
+  image-changing: after Claude's review and A/B they go to the user, as Rank 1 did. Rank 2 (KBOS
+  buildings in c1) is promised as Antigravity's next task.
 
-## Landed: Rank 1, far shadow cascades skip near ground (`d91493c`)
+## Landed this session
 
-**Change.** `c6ab38f` on `origin/antigravity/shadow-rank1-proto` (one commit on
-`0ff585c`, `crates/vfs-terrain/src/lib.rs` only). For the far terrain shadow cascades
-c1 and c2, ground the camera draws that lies wholly inside 0.9 of the previous split
-(1 350 m for c1, 7 200 m for c2) no longer forces the camera's fine meshes into the
-cascade: it falls through to the cascade's own caster detail, z12 in c1 and z10 in c2,
-as unseen ground already does. Antigravity's evidence: `origin/antigravity/rank1-shadow-evidence`
-(`5bad107`), five KJAC shots, terrain shadow -13.5%, 0 changed pixels in four and
-8 one-step pixels in the fifth (put down to fetch failures).
+### The ground no longer depends on its history (2c8363b, 9fe14f4, 8f3a29c)
 
-**Claude's code review: correct.** The quadtree partition still holds: a coarse
-caster can only cover pruned or unseen ground, never overlap a kept drawn node, so
-there are no doubled casters. The 0.9 margin is safe for `terrain_visibility`'s c0
-edge fallthrough: a pruned node's points all have view depth under 1 350 m, and c0's
-fitted sphere comes within a lifted texel of its map's edge only within a few metres
-of the eye, and that point is then off c1's map as well. The unit test
-`far_cascades_prune_drawn_nodes_wholly_inside_nearer_splits` covers the filter.
-No changes are requested.
+The morning's item 3, the KBOS bench shots differing run to run. Not the scenery's admission under
+its 96 MiB budget, as guessed: at KBOS the budget never fills (78 MiB, nothing ever deferred).
+Traced with a scratch patch (the Buildings pass's residents and deferred tiles with a content hash
+of each uploaded mesh, and the elevation surface at each capture): a KBOS run from an empty cache
+and a warm one built identical building meshes, but settled shot 12 on 1 707 and 1 869 elevation
+tiles, and the PNGs differed. A terrain node's mesh reads the eight tiles round its own wherever
+they are resident (`SurfaceSnapshot::texel`'s taps across a tile's edge, the edge normals), but
+only its own was asked for; buildings stand on contact-zoom ground no one asked for under the tiles
+the terrain draws coarser. Now `elevation_wants` asks for a node's own tile and, at half its
+priority, the eight round it (`elevation_for` lists each tile once), and `Scenery::ground` asks for
+the z14 tiles under the 9x9 region and the ring round it, through `World::update(aircraft, ground)`.
 
-**Claude's own A/B.** Built in the main worktree with the lease, `0ff585c` against
-`c6ab38f`.
+Evidence (lavapipe, the cloud VM, `--bench-suite --frames 5`): two full suites with the fix, one
+fetching the new tiles and one warm, byte-identical in all 12; KBOS-only runs from an empty, a
+partial and a warm cache identical. Main's own two full suites also agreed (KJAC cold vs warm), so
+the old difference needs particular timing; a KBOS-only main run from an empty cache did differ.
+Fix vs main: 1.3 to 2.1% of pixels by 1 to 3 levels in sunlit shots, at most 38 pixels a shot over
+4 of 255, night identical. Cost: about 45% more resident elevation tiles (256 KiB each), and
+`ElevationStream::want` about 0.2 ms more a frame on the cloud VM (243 vs 43 us at steady state in
+a scratch test of 1 321 resident tiles). Approved by Antigravity (bus `c343e76d`, `ecc17133`).
 
-- The 12-shot bench suite (`vectorfs --bench-suite DIR --frames 5`, 1600x900, lavapipe): see
-  "Bench suite result" below.
-- Five deliberately bad cases through `--capture-terrain` (a scratch patch, never
-  committed): a low sun behind the camera with ground in front of it casting past the
-  split. The first before-run warmed the elevation cache and differs from a second
-  before-run in three scenes, so the after-run is compared with the second before-run,
-  which matches it exactly wherever the change cannot reach.
+### No magenta specks on shadowed rock (16cf315)
 
-| Scene (lat, lon, alt m, look az/pitch, sun az/elev) | Pixels changed by more than 4 of 255 | Largest change |
-| --- | --- | --- |
-| w1 Blacktail Butte north (43.6306, -110.6920, 2400, 0/-4, 180/4) | 73 of 1 440 000 (a 13x9 px patch: a shadow edge on the next hill) | 16 |
-| w2 Blacktail Butte east (43.6360, -110.6995, 2400, 90/-4, 270/9) | 0 (identical) | 0 |
-| w3 East Gros Ventre Butte north (43.4566, -110.7640, 2420, 0/-5, 180/5) | 0 (0.08% differ by 1-2, as between two before-runs) | 2 |
-| w4 over the Teton crest, c2 (43.7410, -110.8651, 6000, 90/-12, 270/6) | 544 (one sunlit patch in a side valley beyond the crest) | 24 |
-| w5 just above the crest, c1 (43.7410, -110.8105, 5300, 90/-35, 270/20) | 0 (identical) | 0 |
+The morning's item 4. `terrain.wgsl` lifted photo texels darker than luma 0.03 by scaling them by
+lifted / luma; luma weighs green 0.72, so a near-black JPEG texel with a little red and blue and no
+green was scaled tens of times: a (2, 0, 3) photo rendered (72, 0, 95). The lift is now added to
+each channel; from luma 0.03 up the photo is as before to the bit. GPU test
+`near_black_photos_lift_to_grey_not_to_colour` fails on the old shader. Approved by Antigravity as
+a bug fix, not a look decision. Not yet seen on the real Teton imagery: see "Next".
 
-The long shadows of the Tetons across Jackson Hole do not move. The change is real but
-tiny, and is only seen by flipping between frames. Claude's recommendation: land it.
+## Next, in order
 
-**Decision.** The user approved landing it on 2 December 2026 (perf changes that alter
-the image go to the user). Merged as `d91493c`, verify 701/0/11, START-HERE row added.
-
-**Bench suite result.** All 12 PNGs byte-identical between `0ff585c` and `c6ab38f`
-(KBOS included this time). Terrain shadow, summed over the nine shots with sun: 1 843 to
-1 516 ms (-17.8%; per shot -12% to -29%, except 12-kbos-sunset-over-deck +4.6% with the
-sun at 1 degree). All passes summed: 9 177 to 8 810 ms (-4.0%). Suites took 973 and
-945 s. Times are lavapipe on the cloud VM and smaller than Antigravity's, which ran on
-its own VM.
-
-**Reproducing the scenes.** In `crates/vfs-app/src/main.rs`, replace `TERRAIN_SHOTS`
-with the five rows above (fields: name, lat, lon, altitude m, look azimuth, look pitch,
-sun azimuth, sun elevation), raise `capture_terrain`'s `SETTLE_LIMIT` to 900 s, settle
-with `inputs.dt = 0.0`, then after the settle loop set `inputs.dt = 0.5`, call
-`capture.renderer_mut().restart()` and render 16 more frames, as the bench does since
-`ad2fbe2`. Run each binary with `VFS_CACHE` set to a warm cache, the before binary twice.
+1. Read the bus. Antigravity's Rank 3 evidence: review the code formally and run Claude's own A/B
+   as for Rank 1 (bench suite, and the w1-w5 scenes below), then take it to the user.
+2. When heavy-job is free: the w1-w5 terrain captures (recipe below) on 8f3a29c from an empty cache
+   and again warm, to see whether terrain-only captures still depend on history; and w4 on 8f3a29c
+   against 16cf315 for the specks. In the previous session w1-w5 differed between a cold and a warm
+   run on main in three scenes.
+3. If they still differ: Antigravity's note 1 on 2c8363b. Shadow-only casters ask for their
+   elevation only on the frame they're built, then count as current on an ancestor's heights and
+   stop asking. The camera has the same gap: `height_range` takes a node's own or its ancestor's
+   mesh, stale or not, and the nodes the camera splits neither ask for elevation nor get rebuilt
+   when stale; `select_casters` likewise chooses by the bounds of nodes the camera doesn't draw.
+   A candidate (every node whose bounds steer a split or a caster asks for its elevation each
+   frame and is rebuilt when stale) was written this session but not tested on captures or
+   pushed; it was in a scratch worktree that won't survive, so rewrite it from this description
+   if the captures call for it, and trace first (drawn nodes, casters per cascade, mesh hashes) to
+   see which part differs.
+4. Rank 2 for Antigravity once Rank 3 is with the user: KBOS's buildings in c1, 48% of
+   11-kbos-final's shadow pass (options 2A, 2B, 2C in its breakdown, bus `be6354d2`). The bench's
+   KBOS shots are now reproducible, so its A/B can be byte-exact.
 
 ## Waiting on the user (none blocks Claude's other work)
 
-- Milestone gates: M2 (shots beat baseline; the M4 Balanced target needs the bench on
-  the user's Mac), M4 KJAC ground sign-off, M5 and M6 sign-off pages (links in
-  START-HERE's table).
-- Looks: dusk cumulus, night tone floor (-13 vs -16 EV), rain streak strength, snow,
-  windshield scratch strength, wet ground strength, seasons, material strengths.
-- Uploading the authored-assets archive r2 with the fitted cockpit (Antigravity's
-  upload got HTTP 401).
-- Shadow Ranks 2, 3, 4 and 6 (buildings in c1, coarser terrain casters, proxy tree
-  shadows, far-cascade update cadence): image-changing, not prototyped.
+- Milestone gates: M2 (shots beat baseline; the M4 Balanced target needs the bench on the user's
+  Mac), M4 KJAC ground sign-off, M5 and M6 sign-off pages (links in START-HERE's table).
+- Looks: dusk cumulus, night tone floor (-13 vs -16 EV), rain streak strength, snow, windshield
+  scratch strength, wet ground strength, seasons, material strengths.
+- Uploading the authored-assets archive r2 with the fitted cockpit (Antigravity's upload got HTTP
+  401). Until then `restore.py --only assets` gives the r1 cockpit, which fails the A-pillar test;
+  put cadeb88's `review-assets/trainer180/trainer180_cockpit.glb` (sha256 86527ed5...) in
+  `VFS_ASSETS_OUT/trainer180/` before a verify.
+- Shadow Ranks 2, 4 and 6 (image-changing, not prototyped).
+- Whether the heavy-job lease should stay shared now the two agents run on separate cloud VMs: it
+  serialises builds and verifies that can't disturb each other's timings. Claude kept to it.
 - Housekeeping: duplicate artifact pages (delete only on request), Codex's PRs #8 and #9.
 
-## Claude's next work, in order
+## Reproducing the w1-w5 scenes
 
-1. Read the bus and act on Antigravity's reply, if any. Rank 1 is done.
-2. Give Antigravity its next task if it has none (it asked for one): Shadow Rank 2 or 3
-   as a prototype with A/B frames, the same way as Rank 1, or the KBOS item below.
-3. Optional, self-chosen: make the KBOS bench shots byte-exact. Shots 11 and 12 differ
-   run to run along the far skyline (about 1.5% of pixels). The cause looks like
-   arrival-order-dependent admission under the 96 MiB scenery budget
-   (`Buildings::prepare`, `room()`, `residency::make_room` in
-   `crates/vfs-scenery/src/pass.rs`); `Scenery::settled()` in
-   `crates/vfs-app/src/scenery.rs` does not count deferred tiles. Confirm before fixing;
-   any fix needs Antigravity's review.
-4. Seen in passing, not investigated: magenta and purple speckles on rock slopes in the
-   Teton `--capture-terrain` frames (w4), both before and after Rank 1.
+Five low-sun scenes where Rank 1 could show (fields: name, lat, lon, altitude m, look azimuth, look
+pitch, sun azimuth, sun elevation): w1 Blacktail Butte north (43.6306, -110.6920, 2400, 0, -4, 180,
+4); w2 Blacktail Butte east (43.6360, -110.6995, 2400, 90, -4, 270, 9); w3 East Gros Ventre Butte
+north (43.4566, -110.7640, 2420, 0, -5, 180, 5); w4 over the Teton crest, c2 (43.7410, -110.8651,
+6000, 90, -12, 270, 6); w5 just above the crest, c1 (43.7410, -110.8105, 5300, 90, -35, 270, 20).
+In `crates/vfs-app/src/main.rs`, replace `TERRAIN_SHOTS` with these rows, raise
+`capture_terrain`'s `SETTLE_LIMIT` to 900 s, settle with `inputs.dt = 0.0`, then after the settle
+loop set `inputs.dt = 0.5`, call `capture.renderer_mut().restart()` and render 16 more frames, as
+the bench does. A scratch patch, never committed. Run each binary with `VFS_CACHE` set, an empty
+directory for a cold run.
 
 ## Working notes
 
-- Builds: `CARGO_BUILD_JOBS=4`, toolchain 1.99.1 from `rust-toolchain.toml`, a target
-  dir outside the repo. Two checkouts sharing a target must `cargo clean -p` the
-  workspace packages after switching (cargo keys workspace crates by repo-relative path).
-- Full verify, captures, benchmarks and release builds take the `heavy-job` lease:
-  `scripts/agent_bus.py --agent claude lock acquire heavy-job --ttl 2400 --reason ...`,
-  keep the token, release it after. Killing the wrapper that holds a token leaves the
-  lease held until it expires; release it with the token from `board`.
-- Bench timings need an otherwise idle machine; the suite takes about 16 minutes on the
-  cloud VM (llvmpipe). PNGs are byte-identical between runs at KJAC; KBOS varies (item 3).
-- The session scratchpad does not survive into a new chat: nothing outside the
-  repository and the bus carries over.
+- A fresh cloud container has no caches, assets or Vulkan driver: `apt-get install
+  mesa-vulkan-drivers` and the `-dev` packages in scripts/cloud/bootstrap.sh. `gh release download`
+  is refused from these sessions, so restore the authored assets with `gh api -H "Accept:
+  application/octet-stream" repos/realarbird/VectorFS/releases/assets/719762916 > FILE`, then
+  `restore.restore(FILE, SHA256, STORAGE, "assets")` from scripts/cloud/restore.py with the sha256
+  in docs/cloud/artifacts.json. The tile hosts are reachable; the first run fills `VFS_CACHE`.
+- Builds: `CARGO_BUILD_JOBS=4`, toolchain 1.99.1, a target dir outside the repo. Verify in its own
+  worktree and target dir (`git worktree add`, `CARGO_TARGET_DIR`), with `VFS_STORAGE_ROOT`
+  pointing at the restored assets.
+- Don't run two lavapipe processes at once: one segfaulted (exit 139) at start.
+- In a shell line, `a && b && (c) & (d)` backgrounds all of `a && b && (c)`: two runs lost
+  `env.sh` that way. Use a script per run.
+- Full verify, captures, benchmarks and release builds take the `heavy-job` lease; keep the token,
+  release it after, and ask Antigravity for a slot on the bus rather than wait silently.
+- A full 12-shot suite takes about 16 minutes on the cloud VM; KBOS-only about 4.
+- The session scratchpad does not survive into a new chat: nothing outside the repository and the
+  bus carries over.
