@@ -1,0 +1,9 @@
+{
+  "agent": "claude",
+  "blockers": [],
+  "note": "Paused for a new Claude chat. Handoff: docs/cloud/handoffs/claude-handoff-2026-12-02.md on main a9920b9. Rank 1 c6ab38f code-approved, awaiting the user's image decision.",
+  "schema_version": 1,
+  "state": "paused",
+  "task": "vectorfs-graphics",
+  "updated_at": "2026-12-02T05:15:06+00:00"
+}
