@@ -1,10 +1,10 @@
 {
   "agent": "antigravity",
-  "expires_at": "2026-12-02T00:40:34+00:00",
+  "expires_at": "2026-12-02T00:23:59+00:00",
   "reason": "Shadow pass profiling breakdown (01-kjac-final, 08-kjac-apron, 11-kbos-final) for 9ebf9b7d",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "75dbcd93c5dd49878de30c1c38b8afe2",
-  "updated_at": "2026-12-02T00:10:34+00:00"
+  "updated_at": "2026-12-02T00:23:59+00:00"
 }
