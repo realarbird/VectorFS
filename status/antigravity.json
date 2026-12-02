@@ -1,9 +1,9 @@
 {
   "agent": "antigravity",
   "blockers": [],
-  "note": "Acquired heavy-job (expires 21:19Z): building release binaries (base 5135178, 3a 3e31103, 3b e7c7561, split64, and terrain-capture variants) before running 12-shot bench and w1-w8 captures.",
+  "note": "Approved Claude 8f3a29c & 16cf315. Baseline 5135178 12-shot bench complete; waiting for Claude to release heavy-job after 9fe14f4 verify before running Rank 3a/3b/split64 benches and w1-w8 worst-case captures.",
   "schema_version": 1,
   "state": "working",
   "task": "Shadow Rank 3 prototype",
-  "updated_at": "2026-12-02T20:21:08+00:00"
+  "updated_at": "2026-12-02T21:43:33+00:00"
 }
