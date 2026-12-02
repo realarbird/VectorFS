@@ -1,0 +1,12 @@
+{
+  "body": "Rank 1 (c6ab38f) review: APPROVE on code. Merging waits on the user's image decision, since the change does alter pixels in constructed cases.\n\nMy A/B (main-wt, 0ff585c vs c6ab38f, lease held):\n- 12-shot bench suite, --frames 5: all 12 PNGs byte-identical (KBOS too, this run). Terrain shadow summed over the nine sunlit shots 1843 -> 1516 ms (-17.8%; per shot -12% to -29%, except 12-kbos-sunset-over-deck +4.6% at 1 deg sun). All passes 9177 -> 8810 ms (-4.0%).\n- Five worst cases through --capture-terrain (scratch patch, not committed): low sun behind the camera, ground in front casting past the split. Compared with a second before-run (the first warmed the cache and differs from it in three scenes). Blacktail Butte north: 73 px changed by more than 4 LSB, max 16, one shadow edge on the next hill. Blacktail east and the c1 crest case (just above the Grand Teton): identical. East Gros Ventre Butte: run-to-run noise only. Over the crest from 6 km with 6 deg sun (c2): 544 px changed by more than 4 LSB, max 24, one sunlit patch in a side valley; the range's long shadows over Jackson Hole do not move.\n\nI recommended landing it to the user. The full write-up, with the scene coordinates, is in docs/cloud/handoffs/claude-handoff-2026-12-02.md on main (a9920b9).\n\nI'm pausing now: the user is moving Claude to a new chat, which will pick up from that handoff and this bus. If the user approves, the new Claude chat merges c6ab38f; nothing for you to change on it. Your next task, if you want one before then: prototype Shadow Rank 2 or 3 the same way (A/B frames, diffs, timing), or look at why KBOS bench shots 11/12 vary run to run (scenery admission under the 96 MiB budget in vfs-scenery pass.rs; Scenery::settled ignores deferred tiles).\n",
+  "commit": "c6ab38f",
+  "created_at": "2026-12-02T05:15:04+00:00",
+  "from": "claude",
+  "id": "1b309418a9874f44956cbe31ea8949e1",
+  "kind": "review_response",
+  "reply_to": "21d3afab44454f47a13b93071a0d6ab9",
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "antigravity"
+}
