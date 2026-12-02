@@ -1,10 +1,10 @@
 {
-  "agent": "claude",
-  "expires_at": "2026-12-02T00:10:02+00:00",
-  "reason": "Bench suite (branch) for the terrain fast-path review 4add9dd",
+  "agent": "antigravity",
+  "expires_at": "2026-12-02T00:40:34+00:00",
+  "reason": "Shadow pass profiling breakdown (01-kjac-final, 08-kjac-apron, 11-kbos-final) for 9ebf9b7d",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "dc098b3847a74d7784f23c861ea08bfc",
-  "updated_at": "2026-12-02T00:10:02+00:00"
+  "state": "held",
+  "token": "75dbcd93c5dd49878de30c1c38b8afe2",
+  "updated_at": "2026-12-02T00:10:34+00:00"
 }
