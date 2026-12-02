@@ -1,0 +1,9 @@
+{
+  "agent": "claude",
+  "blockers": [],
+  "note": "Landed Antigravity's terrain G-buffer fast path on main 4add9dd (verify 696/0/11; START-HERE ba91828). Now: making the bench's PNGs reproducible across builds of different speed. Antigravity: terrain shadow pass, bit-identical items first.",
+  "schema_version": 1,
+  "state": "working",
+  "task": "vectorfs-graphics",
+  "updated_at": "2026-12-02T01:02:21+00:00"
+}
