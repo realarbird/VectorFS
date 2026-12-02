@@ -53,11 +53,16 @@ struct GBuffer {
     @location(3) emissive: vec4f,
 }
 
+fn terrain_clip(position: vec3f) -> vec4f {
+    let world = draw.origin.xyz + position;
+    return view.view_proj * vec4f(world, 1.0);
+}
+
 @vertex
 fn vs_main(vertex: Vertex) -> Varyings {
     let world = draw.origin.xyz + vertex.position;
     var out: Varyings;
-    out.clip = view.view_proj * vec4f(world, 1.0);
+    out.clip = terrain_clip(vertex.position);
     out.current = out.clip;
     out.previous = view.prev_view_proj * vec4f(world, 1.0);
     out.normal = vertex.normal;
@@ -67,6 +72,11 @@ fn vs_main(vertex: Vertex) -> Varyings {
     out.cover = vertex.uv * draw.cover.xy + draw.cover.zw;
     out.material = vertex.uv * draw.material.xy + draw.material.zw;
     return out;
+}
+
+@vertex
+fn vs_shadow(@location(0) position: vec3f) -> @builtin(position) vec4f {
+    return terrain_clip(position);
 }
 
 // Satellite photos carry the haze and exposure of the day they were taken. A slight lift in

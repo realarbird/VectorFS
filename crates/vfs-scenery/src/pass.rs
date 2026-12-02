@@ -261,18 +261,20 @@ impl Buildings {
             });
             let targets = gbuffer_targets();
             // The G-buffer's pipelines cull back faces; the shadow's draws both, depth only.
+            let gbuffer_attrs = wgpu::vertex_attr_array![0=>Float32x3,1=>Snorm8x4,2=>Unorm8x4];
+            let shadow_attrs = wgpu::vertex_attr_array![0=>Float32x3];
             let pipeline = |label, gbuffer: bool, depth| {
                 d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                     label: Some(label),
                     layout: Some(&layout),
                     vertex: wgpu::VertexState {
                         module: &module,
-                        entry_point: Some("vs_main"),
+                        entry_point: Some(if gbuffer { "vs_main" } else { "vs_shadow" }),
                         compilation_options: Default::default(),
                         buffers: &[Some(wgpu::VertexBufferLayout {
                             array_stride: size_of::<BuildingVertex>() as u64,
                             step_mode: wgpu::VertexStepMode::Vertex,
-                            attributes: &wgpu::vertex_attr_array![0=>Float32x3,1=>Snorm8x4,2=>Unorm8x4],
+                            attributes: if gbuffer { &gbuffer_attrs } else { &shadow_attrs },
                         })],
                     },
                     fragment: gbuffer.then(|| wgpu::FragmentState {
@@ -707,12 +709,12 @@ impl GeometryPass for Buildings {
             let slot = slot as u32;
             let relative = (r.bounds.0 - view.eye_ecef).as_vec3();
             let radius = r.bounds.1 as f32;
+            let reach = f64::from(relative.length()) - r.bounds.1;
             if !planes.iter().any(|p| p.truncate().dot(relative) + p.w < -radius) {
                 self.draws.push((key, slot));
-                if r.trees.is_some() && f64::from(relative.length()) - r.bounds.1 < TREE_RANGE_M {
+                if r.trees.is_some() && reach < TREE_RANGE_M {
                     self.tree_draws.push((key, slot));
                 }
-                let reach = f64::from(relative.length()) - r.bounds.1;
                 if self.roads && r.roads.is_some() && reach < ROAD_RANGE_M {
                     self.road_draws.push((key, slot));
                 }
@@ -720,8 +722,9 @@ impl GeometryPass for Buildings {
                     self.traffic_draws.push((key, slot, reach < ROAD_RANGE_M));
                 }
             }
-            // Buildings cast; water doesn't. Trees cast into the finer cascades, whether or not
-            // the tile holds any buildings.
+            // Buildings cast; water doesn't. Trees cast into the finer cascades within
+            // TREE_RANGE_M (matching vs_tree_shadow's per-vertex cutoff), whether or not the tile
+            // holds any buildings.
             if let Some(cascades) = view.cascades {
                 for i in 0..3 {
                     if !cascades.touches(i, relative, radius) {
@@ -730,7 +733,8 @@ impl GeometryPass for Buildings {
                     if r.water_first > 0 && cascades.texels[i] <= SHADOW_TEXEL_M {
                         self.casters[i].push((key, slot));
                     }
-                    if r.trees.is_some() && cascades.texels[i] <= TREE_SHADOW_TEXEL_M {
+                    if r.trees.is_some() && reach < TREE_RANGE_M && cascades.texels[i] <= TREE_SHADOW_TEXEL_M
+                    {
                         self.tree_casters[i].push((key, slot));
                     }
                 }
@@ -1000,5 +1004,15 @@ mod shader_tests {
         };
         let (a, b) = (place(west), place(east));
         assert!((a[0] - b[0]).abs() < 0.005 && (a[1] - b[1]).abs() < 0.005, "{a:?} against {b:?}");
+    }
+
+    /// CPU range culling for tree draws and shadow casters must agree with `scenery.wgsl`.
+    #[test]
+    fn cpu_tree_range_matches_shader() {
+        let prefix = "const TREE_RANGE_M: f32 = ";
+        let line = SHADER.text.lines().find(|line| line.starts_with(prefix)).expect("TREE_RANGE_M in shader");
+        let shader_range: f64 =
+            line[prefix.len()..].trim_end_matches(';').parse().expect("parse TREE_RANGE_M");
+        assert!((shader_range - TREE_RANGE_M).abs() < 1e-6, "shader {shader_range} vs cpu {TREE_RANGE_M}");
     }
 }

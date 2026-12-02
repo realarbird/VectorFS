@@ -55,10 +55,15 @@ struct GBuffer {
     @location(2) motion: vec2f,
     @location(3) emissive: vec4f,
 }
+fn building_clip(position: vec3f) -> vec4f {
+    let world = draw.origin.xyz + position;
+    return view.view_proj * vec4f(world, 1.0);
+}
+
 @vertex fn vs_main(vertex: Vertex) -> Varyings {
     let world = draw.origin.xyz + vertex.position;
     var out: Varyings;
-    out.clip = view.view_proj * vec4f(world, 1.0);
+    out.clip = building_clip(vertex.position);
     out.current = out.clip;
     out.previous = view.prev_view_proj * vec4f(world, 1.0);
     out.normal = vertex.normal.xyz;
@@ -95,6 +100,10 @@ struct GBuffer {
     let floors = u32(lattice(vec2i(bitcast<i32>(colour), i32(unraised) + 4241)) * 16777215.0);
     out.facade = select(0u, min(u32(packed / 64.0), 3u) | select(0u, 4u, raised) | (floors << 8u), building);
     return out;
+}
+
+@vertex fn vs_shadow(@location(0) position: vec3f) -> @builtin(position) vec4f {
+    return building_clip(position);
 }
 
 const TAU: f32 = 6.2831853;
