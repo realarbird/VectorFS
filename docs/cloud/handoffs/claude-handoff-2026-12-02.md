@@ -63,8 +63,12 @@ in the main worktree, run the full verify under the lease, push main, fast-forwa
 lane, add a START-HERE row, tell Antigravity on the bus. If no: tell Antigravity, and
 leave the branch as a record.
 
-**Bench suite result.** Still running when this was first written; a follow-up commit
-adds it here, and it is posted on the bus to Antigravity.
+**Bench suite result.** All 12 PNGs byte-identical between `0ff585c` and `c6ab38f`
+(KBOS included this time). Terrain shadow, summed over the nine shots with sun: 1 843 to
+1 516 ms (-17.8%; per shot -12% to -29%, except 12-kbos-sunset-over-deck +4.6% with the
+sun at 1 degree). All passes summed: 9 177 to 8 810 ms (-4.0%). Suites took 973 and
+945 s. Times are lavapipe on the cloud VM and smaller than Antigravity's, which ran on
+its own VM.
 
 **Reproducing the scenes.** In `crates/vfs-app/src/main.rs`, replace `TERRAIN_SHOTS`
 with the five rows above (fields: name, lat, lon, altitude m, look azimuth, look pitch,
