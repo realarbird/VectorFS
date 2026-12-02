@@ -49,6 +49,10 @@ const CASTER_SPLIT_TEXELS: f64 = 32.0;
 /// Coarser than this many times its split size, an unseen node would cast its own approximation
 /// of the ground over a large area, so it waits for its children instead.
 const CASTER_COARSEST: f64 = 4.0;
+/// Fraction of the previous cascade's split inside which a drawn node never samples this cascade
+/// (radial distance is a conservative stand-in for view-axis depth, with 10% margin for lifted
+/// edge fallthrough).
+const CASTER_SPLIT_MARGIN: f64 = 0.9;
 /// Build priority of nodes only shadows want: behind everything the camera wants.
 const CASTER_PRIORITY: f64 = 0.5;
 /// The period the ground's detail repeats with in ECEF, metres, each way (terrain.wgsl's
@@ -396,16 +400,6 @@ impl Terrain {
         let Some(cascades) = view.cascades else { return };
         let drawn: HashMap<TileKey, u32> =
             camera.iter().enumerate().map(|(slot, (key, _))| (*key, slot as u32)).collect();
-        let mut ancestors = HashSet::new();
-        for key in drawn.keys() {
-            let mut key = *key;
-            while let Some(up) = parent(key) {
-                if !ancestors.insert(up) {
-                    break;
-                }
-                key = up;
-            }
-        }
         let node = |key: TileKey| {
             let current =
                 heights_current(self.meshes.get(&key).map(|m| &m.sources), self.stale.contains(&key));
@@ -420,7 +414,15 @@ impl Terrain {
                     matrix: cascades.matrices[i],
                     texel: f64::from(cascades.texels[i]),
                 };
-                select_casters(&volume, &drawn, &ancestors, &node)
+                if i == 0 {
+                    let ancestors = ancestors_of(&drawn);
+                    select_casters(&volume, &drawn, &ancestors, &node)
+                } else {
+                    let near_cutoff = CASTER_SPLIT_MARGIN * f64::from(vfs_render::CASCADE_SPLITS[i - 1]);
+                    let (cascade_drawn, cascade_ancestors) =
+                        cascade_receivers(view.eye_ecef, near_cutoff, &drawn, &node);
+                    select_casters(&volume, &cascade_drawn, &cascade_ancestors, &node)
+                }
             })
             .collect();
         let mut extra: HashMap<TileKey, u32> = HashMap::new();
@@ -552,6 +554,41 @@ impl CasterVolume {
             && z.dot(p) >= -reach(z)
             && z.dot(p) <= 1.0 + reach(z)
     }
+}
+
+fn ancestors_of(drawn: &HashMap<TileKey, u32>) -> HashSet<TileKey> {
+    let mut ancestors = HashSet::new();
+    for &key in drawn.keys() {
+        let mut key = key;
+        while let Some(up) = parent(key) {
+            if !ancestors.insert(up) {
+                break;
+            }
+            key = up;
+        }
+    }
+    ancestors
+}
+
+/// Drawn nodes whose farthest point from `eye` reaches at least `near_cutoff` (so they may sample
+/// this cascade), together with their ancestors. Nodes wholly nearer fall through to the cascade's
+/// own `CASTER_SPLIT_TEXELS` detail instead of forcing fine camera splits into coarse cascades.
+fn cascade_receivers(
+    eye: DVec3,
+    near_cutoff: f64,
+    drawn: &HashMap<TileKey, u32>,
+    node: &dyn Fn(TileKey) -> CasterNode,
+) -> (HashMap<TileKey, u32>, HashSet<TileKey>) {
+    let filtered: HashMap<TileKey, u32> = drawn
+        .iter()
+        .filter(|&(&key, _)| {
+            let n = node(key);
+            n.centre.distance(eye) + n.radius >= near_cutoff
+        })
+        .map(|(&k, &slot)| (k, slot))
+        .collect();
+    let ancestors = ancestors_of(&filtered);
+    (filtered, ancestors)
 }
 
 /// The nodes to draw into one cascade, and nodes it wants built. Ground the camera draws casts as
@@ -1007,6 +1044,42 @@ mod tests {
         assert!(!wants.is_empty());
         assert!(casters.iter().all(|k| *k == receiver
             || mesh::spacing(*k) / f64::from(texel) <= CASTER_SPLIT_TEXELS * CASTER_COARSEST));
+    }
+
+    #[test]
+    fn far_cascades_prune_drawn_nodes_wholly_inside_nearer_splits() {
+        let lat = 43.6_f64.to_radians();
+        let lon = (-110.74_f64).to_radians();
+        let eye = mesh::ecef(lat, lon, 2_100.0);
+        let north_step = |metres: f64| lat + metres / 6_378_137.0;
+        let near = TileKey::at(north_step(400.0), lon, 18).unwrap();
+        let mid = TileKey::at(north_step(3_000.0), lon, 15).unwrap();
+        let far = TileKey::at(north_step(12_000.0), lon, 12).unwrap();
+        let drawn = HashMap::from([(near, 0), (mid, 1), (far, 2)]);
+        let node = |key: TileKey| {
+            let (centre, radius) = Terrain::bounds_between(key, (1_900.0, 2_100.0));
+            CasterNode { current: true, centre, radius }
+        };
+
+        let c1_cutoff = CASTER_SPLIT_MARGIN * f64::from(vfs_render::CASCADE_SPLITS[0]);
+        let (c1_drawn, c1_ancestors) = cascade_receivers(eye, c1_cutoff, &drawn, &node);
+        assert!(!c1_drawn.contains_key(&near), "near z18 node is wholly inside c0");
+        assert!(c1_drawn.contains_key(&mid), "mid node receives c1");
+        assert!(c1_drawn.contains_key(&far), "far node stays beyond c0");
+        assert!(
+            !c1_ancestors.contains(&parent(near).unwrap()),
+            "near node's z17 parent should not force c1 splits"
+        );
+
+        let c2_cutoff = CASTER_SPLIT_MARGIN * f64::from(vfs_render::CASCADE_SPLITS[1]);
+        let (c2_drawn, c2_ancestors) = cascade_receivers(eye, c2_cutoff, &drawn, &node);
+        assert!(!c2_drawn.contains_key(&near), "near node is wholly inside c1");
+        assert!(!c2_drawn.contains_key(&mid), "mid node is wholly inside c1");
+        assert!(c2_drawn.contains_key(&far), "far node receives c2");
+        assert!(
+            !c2_ancestors.contains(&parent(mid).unwrap()),
+            "mid node's parent should not force c2 splits"
+        );
     }
 
     /// Neighbouring nodes' detail coordinates meet where the nodes do, and a child's are its
