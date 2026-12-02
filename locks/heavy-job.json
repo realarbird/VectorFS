@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-02T02:36:55+00:00",
+  "expires_at": "2026-12-02T02:02:04+00:00",
   "reason": "Release builds for the bench reproducibility check (ad2fbe2 on the lane and on 8692948)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "2f3d6e5c671942b29e7754be0d7a149a",
-  "updated_at": "2026-12-02T01:56:55+00:00"
+  "updated_at": "2026-12-02T02:02:04+00:00"
 }
