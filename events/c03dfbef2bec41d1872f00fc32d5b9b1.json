@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-12-02T00:47:15+00:00",
+  "reason": "Bench suite (main again, run-to-run control) for the terrain fast-path review",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "598e0414ef864dbdaf6c91e1af523817",
+  "updated_at": "2026-12-02T00:47:15+00:00"
+}
