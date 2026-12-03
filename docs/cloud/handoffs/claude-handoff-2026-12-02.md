@@ -122,7 +122,8 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
   401). Until then `restore.py --only assets` gives the r1 cockpit, which fails the A-pillar test;
   put cadeb88's `review-assets/trainer180/trainer180_cockpit.glb` (sha256 86527ed5...) in
   `VFS_ASSETS_OUT/trainer180/` before a verify.
-- Shadow Ranks 2, 4 and 6 (image-changing, not prototyped).
+- Shadow Ranks 2 and 3: the two decision pages under "Where things stand". Rank 4 was tried and
+  stopped; Rank 6 is not prototyped (it waits for the M4 bench).
 - Whether the heavy-job lease should stay shared now the two agents run on separate cloud VMs: it
   serialises builds and verifies that can't disturb each other's timings. Claude kept to it.
 - Housekeeping: duplicate artifact pages (delete only on request), Codex's PRs #8 and #9.
