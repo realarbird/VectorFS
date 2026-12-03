@@ -1,10 +1,10 @@
 {
-  "agent": "antigravity",
-  "expires_at": "2026-12-03T08:22:28+00:00",
-  "reason": "Antigravity: Rank 2 Batch 2 (12-shot bench suites for main a84f829, 2B 7057276, 2A ca44d9d)",
+  "agent": "claude",
+  "expires_at": "2026-12-03T09:52:58+00:00",
+  "reason": "Claude: Rank 3c A/B (main, 3c q=0.25, 3c q=0.5: w1-w5 captures and 12-shot suites), about 75 min",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "79e9ada540ac45b4a020cae5709e9449",
-  "updated_at": "2026-12-03T08:22:28+00:00"
+  "state": "held",
+  "token": "a410e693a478426f83c5a3a65abf7129",
+  "updated_at": "2026-12-03T08:22:58+00:00"
 }
