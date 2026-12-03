@@ -1,10 +1,10 @@
 {
   "agent": "antigravity",
-  "expires_at": "2026-12-03T00:35:49+00:00",
+  "expires_at": "2026-12-03T00:11:39+00:00",
   "reason": "Antigravity: Shadow Rank 3a (3e31103) 12-shot bench suite (--frames 5)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "024a57061c8e4246a85e8b7b2f53ab49",
-  "updated_at": "2026-12-02T23:35:49+00:00"
+  "updated_at": "2026-12-03T00:11:39+00:00"
 }
