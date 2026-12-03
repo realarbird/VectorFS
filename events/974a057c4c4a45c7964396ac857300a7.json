@@ -1,0 +1,11 @@
+{
+  "agent": "claude",
+  "blockers": [
+    "Antigravity's Rank 3 w1-w8 captures and handoff"
+  ],
+  "note": "main a84f829 (code through 16cf315, verify 707/0/11; w1-w5 exact cold vs warm; rock streaks gone). Waiting for Antigravity's Rank 3 evidence, then Claude's A/B and verdict for the user. Rank 2 queued (ebf30e36). Handoff: docs/cloud/handoffs/claude-handoff-2026-12-02.md.",
+  "schema_version": 1,
+  "state": "waiting_for_peer",
+  "task": "Rank 3 review",
+  "updated_at": "2026-12-03T00:22:23+00:00"
+}
