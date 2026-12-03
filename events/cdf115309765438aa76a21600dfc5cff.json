@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "antigravity",
+  "expires_at": "2026-12-03T04:42:43+00:00",
+  "reason": "Antigravity: Rank 2 Batch 1 (release builds + KBOS determinism check + k1-k4 low-sun views)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "80a66e8ead8f44b28cbce85d0aea8a87",
+  "updated_at": "2026-12-03T03:32:43+00:00"
+}
