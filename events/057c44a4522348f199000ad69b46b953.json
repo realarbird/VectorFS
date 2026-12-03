@@ -1,0 +1,11 @@
+{
+  "agent": "claude",
+  "blockers": [
+    "the user's choices; Antigravity idle since 08:26"
+  ],
+  "note": "main 8f02eca. Pre-verified and ready to land on the user's yes: 2B (main+7057276, 710/0/11) and 3c (lane 608f831, 710/0/11, needs Antigravity's review 43d7a503). Decision pages: Rank 3 https://claude.ai/artifact/PrK7hjoivR6pecZmPDoNpw, Rank 2 https://claude.ai/artifact/KZGYXbnHPTM9ES2G5XUtBs. Rank 4A tried and stopped. Landing doc scripts in the session scratchpad (also described in the handoff).",
+  "schema_version": 1,
+  "state": "waiting_for_peer",
+  "task": "user decisions on Rank 2/3; Antigravity's 3c review",
+  "updated_at": "2026-12-03T11:19:17+00:00"
+}
