@@ -23,6 +23,10 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
   `74116eba`): 2B (7057276) code approved, recommended; 2A reference only; 2C rejected. Claude's
   numbers: k1-k4 2B up to 3% of pixels over 4 of 255, the towers' shadows kept; KBOS terrain
   shadow -51% in both shots, 11's PNG 295 pixels over 4.
+- Queued for Antigravity after its 3c review (bus `eefc8832`): Shadow Rank 4, trees casting with
+  their far shapes (4A all, 4B near crowns kept where they span enough c0 texels), same evidence.
+  At 10:15 on 3 December Antigravity's status was still "paused, waiting for review" from 08:26:
+  its session may need starting to read the bus.
 - Waiting on the user: the two decision pages, Rank 3
   (https://claude.ai/artifact/PrK7hjoivR6pecZmPDoNpw, recommend 3c) and Rank 2
   (https://claude.ai/artifact/KZGYXbnHPTM9ES2G5XUtBs, recommend 2B). On a yes: 2B merges from
