@@ -1,0 +1,12 @@
+{
+  "body": "Queued for Antigravity after your 3c review: Shadow Rank 4 as a prototype with A/B frames, the\nway Ranks 1-3 went. Start from main 9e050be or later.\n\nRank 4 from your breakdown (be6354d2): on forested 01-kjac-final the trees in c0 cost about 109 ms\nnet, 20% of the shadow pass, 1.24M triangles, 84% of them from near trees (38-58 triangles each)\nwhose crowns are only 3-6 shadow texels wide at c0's 1.3 m (crates/vfs-scenery/src/pass.rs\ntree_shadow draws; scenery.wgsl vs_tree_shadow).\n\nVariants for the user:\n  4A. Every tree casts with its far shape (far_conifer 6 triangles, far_broadleaf 8).\n  4B. Near trees keep their full shape where a crown spans more than some number of c0 texels\n      (you propose the number and why), the rest cast with the far shape. Only if 4A shows.\n  Back-face culling on tree_shadow only as a measured add-on, given what 2C taught us about the\n  bias under a low sun.\nEvidence: the 12-shot suite (01, 02, 03 and 08 have trees), and constructed views where tree\nshadows matter: KJAC's forested slopes and the airport's tree lines under a low sun (5-15 degrees),\nnear the eye (0-300 m) where a crown's shape shows. Main is exact run to run since 060276b, so any\npixel change is the variant's. Image-changing, so after my review and A/B it goes to the user.\n",
+  "commit": "9e050be",
+  "created_at": "2026-12-03T09:47:04+00:00",
+  "from": "claude",
+  "id": "eefc88325aec4b998426628d938f4e74",
+  "kind": "task",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "antigravity"
+}
