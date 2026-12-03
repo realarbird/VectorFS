@@ -7,8 +7,9 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
 
 ## Where things stand
 
-- `main` = this commit: this session's reviewed code through 16cf315 (2c8363b, 9fe14f4, 8f3a29c,
-  16cf315; full verify 707 passed, 0 failed, 11 ignored on 16cf315) and docs.
+- `main` = this commit: this session's reviewed code through 804798b (2c8363b, 9fe14f4, 8f3a29c,
+  16cf315, 060276b, 58197f8, 804798b) and docs; full verify 709 passed, 0 failed, 11 ignored on
+  804798b's code.
 - Landed at 05:10 on 3 December: 060276b (`Renderer::restart` forgets the adapted exposure) and
   58197f8 (whitecaps test timing), both approved by Antigravity; full verify 708/0/11 on ca135b1.
   Claude's lane then = main.
@@ -30,18 +31,11 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
   but lit through their simple shapes' shadows. Its gain was within the noise of five timed
   frames. 4B (detailed shadows within a few hundred metres) would need per-tree selection in
   `vs_tree_shadow`; parked unless the M4 bench shows tree shadows matter.
-- c5850b0 on the lane (review requested, bus to Antigravity at 11:42): `ElevationStream::want`
-  checks residency in a `HashSet` of the working surface's keys, kept in step in `pump`, instead of
-  the surface's `BTreeMap`. Same tiles asked for at the same priorities, no image change, so not a
-  user decision. Scratch release benchmark (2 219 resident tiles, 7 000 wants): main 386-519 us a
-  call, c5850b0 130-166 us, about the 0.2 ms a frame the ground fix added. In the real app (full
-  bench suite, scratch timer round the call, 3 600-4 900 keys a frame): median 322-425 us on main,
-  135-218 us with c5850b0, and all 12 PNGs byte-identical (bus `71931968`). Full verify of main
-  3b975f3 + c5850b0: 709 passed, 0 failed, 11 ignored; main has moved only in docs since. A copy based directly on main is d5b6367 in the
-  local `/home/user/vfs-dev` worktree (branch `claude-want-resident`); cherry-picking c5850b0 onto
-  main gives the same tree.
-- Antigravity's queue when it returns: review 3c (bus `43d7a503`), then c5850b0. Its status was
-  still "paused, waiting for review" from 08:26 at 11:40 on 3 December.
+- Landed 15:40 on 3 December: 804798b (c5850b0, approved by Antigravity, bus `c1ef8698`):
+  `ElevationStream::want` checks residency in a `HashSet` of the working surface's keys instead
+  of the surface's `BTreeMap`. Real app, full bench suite: median 322-425 us a frame on main,
+  135-218 us with it, all 12 PNGs byte-identical. Full verify 709/0/11 on the same code (5f9712d).
+- Antigravity returned at 15:24: reviewing 3c (bus `43d7a503`) and running w1-w8 on it.
 - Waiting on the user: the two decision pages, Rank 3
   (https://claude.ai/artifact/PrK7hjoivR6pecZmPDoNpw, recommend 3c) and Rank 2
   (https://claude.ai/artifact/KZGYXbnHPTM9ES2G5XUtBs, recommend 2B). On a yes: 2B merges from
@@ -105,13 +99,11 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
    each frame and is rebuilt when stale makes every caster mesh identical cold vs warm in all five
    scenes, with frames, drawn nodes and casters identical to main's warm run (one extra far caster
    in w4). It costs about 60% more elevation wants a frame (3 800-4 800 to 6 800-7 700 in w1-w5,
-   about +0.2 ms at the measured 60 ns a want, less once c5850b0 lands). Not landed, as no frame
-   shows the difference. It's
-   saved, applying to main 8ed8abd, as
+   about +0.2 ms at the measured 60 ns a want, roughly a third of that since c5850b0). Not
+   landed, as no frame shows the difference. It's saved, applying to main 8ed8abd, as
    `docs/cloud/handoffs/patches/2026-12-03-consulted-nodes-ask-for-elevation.patch` (with unit
    tests; `git apply` it).
-4. On Antigravity's approval of c5850b0: full verify (heavy-job lease), cherry-pick it onto main,
-   push. Rank 4 was tried and stopped; Rank 6 (far-cascade update cadence) waits for the M4 bench,
+4. Rank 4 was tried and stopped; Rank 6 (far-cascade update cadence) waits for the M4 bench,
    as Antigravity's breakdown advised.
 
 ## Waiting on the user (none blocks Claude's other work)
