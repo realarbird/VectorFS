@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "antigravity",
+  "expires_at": "2026-12-03T15:59:32+00:00",
+  "reason": "Antigravity: release builds + w1-w8 terrain captures for Rank 3c (a7c6f58) vs main (a47445c)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "f16453c887d6481aa6e317f9b46223e0",
+  "updated_at": "2026-12-03T15:59:32+00:00"
+}
