@@ -32,6 +32,9 @@ pub struct Built {
     pub sources: Sources,
     /// The water floors it read, with their hashes (`floor_sources`).
     pub floors: Vec<(TileKey, Option<u64>)>,
+    /// How far, metres, any of its grid's points lies from the strided grid's surface
+    /// ([`coarse_surface_indices`]): what drawing it coarse into a shadow map would move it by.
+    pub coarse_error: f32,
 }
 
 /// The source zoom of a node and its eight neighbours, row by row from the north-west, with
@@ -218,7 +221,8 @@ pub fn build(surface: &SurfaceSnapshot, floors: &WaterFloors, key: TileKey) -> R
         vertex.position = (lowered - centre).as_vec3().to_array();
         vertices.push(vertex);
     }
-    Ok(Built { vertices, centre, min_height, max_height, sources, floors: floor_sources })
+    let coarse_error = coarse_error(&points) as f32;
+    Ok(Built { vertices, centre, min_height, max_height, sources, floors: floor_sources, coarse_error })
 }
 
 /// Grid indices of the four edges, each running in one direction, in skirt vertex order.
@@ -242,6 +246,34 @@ const _: () = assert!((GRID - 1).is_multiple_of(COARSE_STRIDE));
 /// How many indices [`coarse_surface_indices`] returns: 16x16 cells, no skirts.
 pub const COARSE_SURFACE_INDICES: u32 =
     (((GRID - 1) / COARSE_STRIDE) * ((GRID - 1) / COARSE_STRIDE) * 6) as u32;
+
+/// The largest distance from a point of the `GRID` x `GRID` grid `points` (row by row) to the
+/// surface of the strided grid over it, as [`coarse_surface_indices`] triangulates it: each 2 x 2
+/// cell as the triangles (a, c, b) and (b, c, d), a its north-west corner, b north-east, c
+/// south-west, d south-east. The points on the strided grid lie on it; the others are measured
+/// from the triangle under them, by their place in the cell.
+pub fn coarse_error(points: &[DVec3]) -> f64 {
+    debug_assert_eq!(points.len(), GRID * GRID);
+    let at = |i: usize, j: usize| points[j * GRID + i];
+    let mut worst: f64 = 0.0;
+    for j in (0..GRID - 1).step_by(COARSE_STRIDE) {
+        for i in (0..GRID - 1).step_by(COARSE_STRIDE) {
+            let (a, b, c, d) = (at(i, j), at(i + 2, j), at(i, j + 2), at(i + 2, j + 2));
+            for dj in 0..=COARSE_STRIDE {
+                for di in 0..=COARSE_STRIDE {
+                    let (u, v) = (di as f64 / 2.0, dj as f64 / 2.0);
+                    let under = if u + v <= 1.0 {
+                        a + (b - a) * u + (c - a) * v
+                    } else {
+                        d + (c - d) * (1.0 - u) + (b - d) * (1.0 - v)
+                    };
+                    worst = worst.max(at(i + di, j + dj).distance(under));
+                }
+            }
+        }
+    }
+    worst
+}
 
 /// Triangles shared by every node: the grid, then a strip from each edge down to its skirt.
 pub fn indices() -> Vec<u32> {
@@ -378,6 +410,33 @@ mod tests {
         assert_eq!(coarse_area, full_area);
         assert_eq!((min_col, max_col, min_row, max_row), (0, n - 1, 0, n - 1));
         assert!(cell_triangles.iter().all(|&count| count == 2));
+    }
+
+    /// A grid on a plane, tilted or not, lies on its strided surface; one point raised 7 m off it
+    /// lies 7 m off, wherever it is in its cell; a point on the strided grid itself moves its
+    /// triangles but stays on them.
+    #[test]
+    fn the_coarse_error_is_how_far_the_grid_strays_from_the_strided_surface() {
+        let plane = |tilt: f64| -> Vec<DVec3> {
+            (0..GRID * GRID)
+                .map(|n| {
+                    let (i, j) = ((n % GRID) as f64, (n / GRID) as f64);
+                    DVec3::new(i * 50.0, j * 50.0, 1_000.0 + tilt * (3.0 * i - 2.0 * j))
+                })
+                .collect()
+        };
+        for tilt in [0.0, 1.0, 40.0] {
+            assert!(coarse_error(&plane(tilt)) < 1e-6, "a plane tilted {tilt} strays");
+        }
+        for (i, j) in [(1, 0), (0, 1), (1, 1), (5, 7), (32, 31), (31, 32)] {
+            let mut points = plane(1.0);
+            points[j * GRID + i].z += 7.0;
+            assert!((coarse_error(&points) - 7.0).abs() < 1e-6, "({i}, {j}): {}", coarse_error(&points));
+        }
+        // An even point raised: its cells' odd points now lie off the triangles it lifted, by half.
+        let mut points = plane(0.0);
+        points[2 * GRID + 2].z += 8.0;
+        assert!((coarse_error(&points) - 4.0).abs() < 1e-6, "{}", coarse_error(&points));
     }
 
     #[test]

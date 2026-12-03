@@ -55,6 +55,12 @@ const CASTER_COARSEST: f64 = 4.0;
 const CASTER_SPLIT_MARGIN: f64 = 0.9;
 /// Build priority of nodes only shadows want: behind everything the camera wants.
 const CASTER_PRIORITY: f64 = 0.5;
+/// A terrain caster is drawn into a shadow map with the strided grid ([`mesh::coarse_surface_indices`])
+/// only where that moves its surface by at most this many of the map's texels
+/// ([`mesh::coarse_error`]): flat ground then casts with a quarter of the triangles, while ridges and
+/// steep ground keep their shape, so lit ground can't shadow itself by more than the bias allows
+/// and a far ridge's shadow keeps its edge. An estimate, for the prototype's A/B.
+const COARSE_ERROR_TEXELS: f32 = 0.25;
 /// The fraction of a node's priority its neighbours' elevation is asked for at ([`elevation_wants`]).
 const NEIGHBOUR_PRIORITY: f32 = 0.5;
 /// The period the ground's detail repeats with in ECEF, metres, each way (terrain.wgsl's
@@ -182,6 +188,9 @@ struct Mesh {
     /// The water floors it read, with their hashes.
     floors: Vec<(TileKey, Option<u64>)>,
     last_used: u64,
+    /// How far drawing it coarse into a shadow map would move its surface, metres
+    /// (`mesh::coarse_error`).
+    coarse_error: f32,
 }
 
 struct DrawItem {
@@ -386,6 +395,7 @@ impl Terrain {
                 sources: built.sources,
                 floors: built.floors,
                 last_used: self.frame,
+                coarse_error: built.coarse_error,
             },
         );
     }
@@ -455,6 +465,21 @@ impl Terrain {
             .collect();
         let mut extra: HashMap<TileKey, u32> = HashMap::new();
         let mut dropped = 0;
+        // Variant 3c: any caster, drawn by the camera or not, goes in coarse where that moves its
+        // surface by no more than COARSE_ERROR_TEXELS of the cascade's texels.
+        let coarse: Vec<HashSet<TileKey>> = selected
+            .iter()
+            .enumerate()
+            .map(|(i, sel)| {
+                let most = COARSE_ERROR_TEXELS * cascades.texels[i];
+                sel.receivers
+                    .iter()
+                    .chain(&sel.extras)
+                    .filter(|key| self.meshes.get(key).is_some_and(|m| m.coarse_error <= most))
+                    .copied()
+                    .collect()
+            })
+            .collect();
         let meshes = &mut self.meshes;
         let frame = self.frame;
         let mut push_caster = |key: TileKey, target: &mut Vec<(TileKey, u32)>| {
@@ -487,14 +512,12 @@ impl Terrain {
             target.push((key, slot));
         };
         for (i, sel) in selected.into_iter().enumerate() {
-            // Variant 3b: keep c0's camera-drawn receivers full resolution, and draw c1/c2's
-            // receivers plus every cascade's extras with the strided 16x16 shadow grid.
-            let receiver_list = if i == 0 { &mut self.casters[i].full } else { &mut self.casters[i].coarse };
-            for key in sel.receivers {
-                push_caster(key, receiver_list);
-            }
-            for key in sel.extras {
-                push_caster(key, &mut self.casters[i].coarse);
+            for key in sel.receivers.into_iter().chain(sel.extras) {
+                if coarse[i].contains(&key) {
+                    push_caster(key, &mut self.casters[i].coarse);
+                } else {
+                    push_caster(key, &mut self.casters[i].full);
+                }
             }
             self.caster_builds.extend(sel.wants);
         }
