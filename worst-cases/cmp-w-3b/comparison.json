@@ -1,0 +1,146 @@
+{
+  "w1-blacktail-north": {
+    "byte_identical": false,
+    "total_px": 1440000,
+    "changed_any": 149306,
+    "changed_gt4": 4677,
+    "max_delta": 71,
+    "mean_abs_delta": 0.15015,
+    "bbox_gt4": [
+      0,
+      289,
+      1575,
+      673
+    ],
+    "peak_xy": [
+      102,
+      308
+    ]
+  },
+  "w2-blacktail-east": {
+    "byte_identical": false,
+    "total_px": 1440000,
+    "changed_any": 2582,
+    "changed_gt4": 1,
+    "max_delta": 5,
+    "mean_abs_delta": 0.0018569444444444445,
+    "bbox_gt4": [
+      1154,
+      448,
+      1154,
+      448
+    ],
+    "peak_xy": [
+      1154,
+      448
+    ]
+  },
+  "w3-gros-ventre-north": {
+    "byte_identical": false,
+    "total_px": 1440000,
+    "changed_any": 1311788,
+    "changed_gt4": 31100,
+    "max_delta": 152,
+    "mean_abs_delta": 1.6950375,
+    "bbox_gt4": [
+      0,
+      330,
+      1599,
+      872
+    ],
+    "peak_xy": [
+      395,
+      805
+    ]
+  },
+  "w4-teton-crest-c2": {
+    "byte_identical": false,
+    "total_px": 1440000,
+    "changed_any": 817241,
+    "changed_gt4": 23896,
+    "max_delta": 163,
+    "mean_abs_delta": 0.9813590277777777,
+    "bbox_gt4": [
+      0,
+      341,
+      1599,
+      899
+    ],
+    "peak_xy": [
+      526,
+      864
+    ]
+  },
+  "w5-teton-crest-c1": {
+    "byte_identical": false,
+    "total_px": 1440000,
+    "changed_any": 638111,
+    "changed_gt4": 27887,
+    "max_delta": 153,
+    "mean_abs_delta": 0.7526243055555556,
+    "bbox_gt4": [
+      0,
+      282,
+      1599,
+      899
+    ],
+    "peak_xy": [
+      1218,
+      773
+    ]
+  },
+  "w6-teton-front-morning-c1": {
+    "byte_identical": false,
+    "total_px": 1440000,
+    "changed_any": 223102,
+    "changed_gt4": 5486,
+    "max_delta": 132,
+    "mean_abs_delta": 0.24764791666666666,
+    "bbox_gt4": [
+      0,
+      334,
+      1599,
+      696
+    ],
+    "peak_xy": [
+      1474,
+      401
+    ]
+  },
+  "w7-gros-ventre-evening-c1": {
+    "byte_identical": false,
+    "total_px": 1440000,
+    "changed_any": 13074,
+    "changed_gt4": 334,
+    "max_delta": 33,
+    "mean_abs_delta": 0.01119861111111111,
+    "bbox_gt4": [
+      43,
+      458,
+      1155,
+      600
+    ],
+    "peak_xy": [
+      61,
+      510
+    ]
+  },
+  "w8-teton-front-morning-c2": {
+    "byte_identical": false,
+    "total_px": 1440000,
+    "changed_any": 217893,
+    "changed_gt4": 8504,
+    "max_delta": 54,
+    "mean_abs_delta": 0.21726319444444445,
+    "bbox_gt4": [
+      20,
+      408,
+      1599,
+      896
+    ],
+    "peak_xy": [
+      1408,
+      418
+    ]
+  }
+}

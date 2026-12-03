@@ -1,0 +1,98 @@
+{
+  "w1-blacktail-north": {
+    "byte_identical": true,
+    "total_px": 1440000,
+    "changed_any": 0,
+    "changed_gt4": 0,
+    "max_delta": 0,
+    "mean_abs_delta": 0.0,
+    "bbox_gt4": null,
+    "peak_xy": null
+  },
+  "w2-blacktail-east": {
+    "byte_identical": true,
+    "total_px": 1440000,
+    "changed_any": 0,
+    "changed_gt4": 0,
+    "max_delta": 0,
+    "mean_abs_delta": 0.0,
+    "bbox_gt4": null,
+    "peak_xy": null
+  },
+  "w3-gros-ventre-north": {
+    "byte_identical": false,
+    "total_px": 1440000,
+    "changed_any": 1284850,
+    "changed_gt4": 25967,
+    "max_delta": 152,
+    "mean_abs_delta": 1.6249305555555555,
+    "bbox_gt4": [
+      160,
+      709,
+      1341,
+      872
+    ],
+    "peak_xy": [
+      395,
+      805
+    ]
+  },
+  "w4-teton-crest-c2": {
+    "byte_identical": true,
+    "total_px": 1440000,
+    "changed_any": 0,
+    "changed_gt4": 0,
+    "max_delta": 0,
+    "mean_abs_delta": 0.0,
+    "bbox_gt4": null,
+    "peak_xy": null
+  },
+  "w5-teton-crest-c1": {
+    "byte_identical": true,
+    "total_px": 1440000,
+    "changed_any": 0,
+    "changed_gt4": 0,
+    "max_delta": 0,
+    "mean_abs_delta": 0.0,
+    "bbox_gt4": null,
+    "peak_xy": null
+  },
+  "w6-teton-front-morning-c1": {
+    "byte_identical": true,
+    "total_px": 1440000,
+    "changed_any": 0,
+    "changed_gt4": 0,
+    "max_delta": 0,
+    "mean_abs_delta": 0.0,
+    "bbox_gt4": null,
+    "peak_xy": null
+  },
+  "w7-gros-ventre-evening-c1": {
+    "byte_identical": true,
+    "total_px": 1440000,
+    "changed_any": 0,
+    "changed_gt4": 0,
+    "max_delta": 0,
+    "mean_abs_delta": 0.0,
+    "bbox_gt4": null,
+    "peak_xy": null
+  },
+  "w8-teton-front-morning-c2": {
+    "byte_identical": false,
+    "total_px": 1440000,
+    "changed_any": 3630,
+    "changed_gt4": 400,
+    "max_delta": 17,
+    "mean_abs_delta": 0.0047395833333333335,
+    "bbox_gt4": [
+      1306,
+      667,
+      1490,
+      757
+    ],
+    "peak_xy": [
+      1464,
+      670
+    ]
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "w1-blacktail-north": {
+    "byte_identical": true,
+    "total_px": 1440000,
+    "changed_any": 0,
+    "changed_gt4": 0,
+    "max_delta": 0,
+    "mean_abs_delta": 0.0,
+    "bbox_gt4": null,
+    "peak_xy": null
+  },
+  "w2-blacktail-east": {
+    "byte_identical": true,
+    "total_px": 1440000,
+    "changed_any": 0,
+    "changed_gt4": 0,
+    "max_delta": 0,
+    "mean_abs_delta": 0.0,
+    "bbox_gt4": null,
+    "peak_xy": null
+  },
+  "w3-gros-ventre-north": {
+    "byte_identical": true,
+    "total_px": 1440000,
+    "changed_any": 0,
+    "changed_gt4": 0,
+    "max_delta": 0,
+    "mean_abs_delta": 0.0,
+    "bbox_gt4": null,
+    "peak_xy": null
+  },
+  "w4-teton-crest-c2": {
+    "byte_identical": true,
+    "total_px": 1440000,
+    "changed_any": 0,
+    "changed_gt4": 0,
+    "max_delta": 0,
+    "mean_abs_delta": 0.0,
+    "bbox_gt4": null,
+    "peak_xy": null
+  },
+  "w5-teton-crest-c1": {
+    "byte_identical": true,
+    "total_px": 1440000,
+    "changed_any": 0,
+    "changed_gt4": 0,
+    "max_delta": 0,
+    "mean_abs_delta": 0.0,
+    "bbox_gt4": null,
+    "peak_xy": null
+  },
+  "w6-teton-front-morning-c1": {
+    "byte_identical": true,
+    "total_px": 1440000,
+    "changed_any": 0,
+    "changed_gt4": 0,
+    "max_delta": 0,
+    "mean_abs_delta": 0.0,
+    "bbox_gt4": null,
+    "peak_xy": null
+  },
+  "w7-gros-ventre-evening-c1": {
+    "byte_identical": true,
+    "total_px": 1440000,
+    "changed_any": 0,
+    "changed_gt4": 0,
+    "max_delta": 0,
+    "mean_abs_delta": 0.0,
+    "bbox_gt4": null,
+    "peak_xy": null
+  },
+  "w8-teton-front-morning-c2": {
+    "byte_identical": true,
+    "total_px": 1440000,
+    "changed_any": 0,
+    "changed_gt4": 0,
+    "max_delta": 0,
+    "mean_abs_delta": 0.0,
+    "bbox_gt4": null,
+    "peak_xy": null
+  }
+}
