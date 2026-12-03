@@ -59,7 +59,7 @@ const CASTER_PRIORITY: f64 = 0.5;
 /// only where that moves its surface by at most this many of the map's texels
 /// ([`mesh::coarse_error`]): flat ground then casts with a quarter of the triangles, while ridges and
 /// steep ground keep their shape, so lit ground can't shadow itself by more than the bias allows
-/// and a far ridge's shadow keeps its edge. An estimate, for the prototype's A/B.
+/// and a far ridge's shadow keeps its edge. 0.5 was no faster and showed in low-sun views.
 const COARSE_ERROR_TEXELS: f32 = 0.25;
 /// The fraction of a node's priority its neighbours' elevation is asked for at ([`elevation_wants`]).
 const NEIGHBOUR_PRIORITY: f32 = 0.5;
@@ -465,24 +465,10 @@ impl Terrain {
             .collect();
         let mut extra: HashMap<TileKey, u32> = HashMap::new();
         let mut dropped = 0;
-        // Variant 3c: any caster, drawn by the camera or not, goes in coarse where that moves its
-        // surface by no more than COARSE_ERROR_TEXELS of the cascade's texels.
-        let coarse: Vec<HashSet<TileKey>> = selected
-            .iter()
-            .enumerate()
-            .map(|(i, sel)| {
-                let most = COARSE_ERROR_TEXELS * cascades.texels[i];
-                sel.receivers
-                    .iter()
-                    .chain(&sel.extras)
-                    .filter(|key| self.meshes.get(key).is_some_and(|m| m.coarse_error <= most))
-                    .copied()
-                    .collect()
-            })
-            .collect();
         let meshes = &mut self.meshes;
+        let casters = &mut self.casters;
         let frame = self.frame;
-        let mut push_caster = |key: TileKey, target: &mut Vec<(TileKey, u32)>| {
+        let mut push_caster = |key: TileKey, cascade: usize| {
             let slot = match (drawn.get(&key), extra.get(&key)) {
                 (Some(slot), _) | (None, Some(slot)) => *slot,
                 (None, None) => {
@@ -506,18 +492,19 @@ impl Terrain {
                     slot as u32
                 }
             };
+            // Any caster, drawn by the camera or not, goes in coarse where that moves its surface by
+            // no more than COARSE_ERROR_TEXELS of the cascade's texels.
+            let mut coarse = false;
             if let Some(mesh) = meshes.get_mut(&key) {
                 mesh.last_used = frame;
+                coarse = mesh.coarse_error <= COARSE_ERROR_TEXELS * cascades.texels[cascade];
             }
-            target.push((key, slot));
+            let list = &mut casters[cascade];
+            if coarse { list.coarse.push((key, slot)) } else { list.full.push((key, slot)) }
         };
         for (i, sel) in selected.into_iter().enumerate() {
             for key in sel.receivers.into_iter().chain(sel.extras) {
-                if coarse[i].contains(&key) {
-                    push_caster(key, &mut self.casters[i].coarse);
-                } else {
-                    push_caster(key, &mut self.casters[i].full);
-                }
+                push_caster(key, i);
             }
             self.caster_builds.extend(sel.wants);
         }
@@ -688,9 +675,10 @@ struct SelectedCasters {
     wants: Vec<TileKey>,
 }
 
-/// The nodes to draw into one cascade, and nodes it wants built. Ground the camera draws casts as
-/// drawn, so a receiver and its caster are the same mesh and lit ground can't shadow itself.
-/// Ground it doesn't draw, sunward or beside the view, casts at the cascade's own detail from
+/// The nodes to draw into one cascade, and nodes it wants built. Ground the camera draws casts from
+/// the node it is drawn with, so a receiver's caster is its own mesh, or that mesh's strided grid
+/// only where `Terrain::select_casters` finds it within `COARSE_ERROR_TEXELS`: lit ground can't
+/// shadow itself. Ground it doesn't draw, sunward or beside the view, casts at the cascade's own detail from
 /// built nodes on current heights. Selection never depends on the camera's frustum.
 fn select_casters(
     volume: &CasterVolume,

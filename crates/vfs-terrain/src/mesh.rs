@@ -248,8 +248,8 @@ pub const COARSE_SURFACE_INDICES: u32 =
     (((GRID - 1) / COARSE_STRIDE) * ((GRID - 1) / COARSE_STRIDE) * 6) as u32;
 
 /// The largest distance from a point of the `GRID` x `GRID` grid `points` (row by row) to the
-/// surface of the strided grid over it, as [`coarse_surface_indices`] triangulates it: each 2 x 2
-/// cell as the triangles (a, c, b) and (b, c, d), a its north-west corner, b north-east, c
+/// surface of the strided grid over it, as [`coarse_surface_indices`] triangulates it: each
+/// `COARSE_STRIDE` x `COARSE_STRIDE` cell as the triangles (a, c, b) and (b, c, d), a its north-west corner, b north-east, c
 /// south-west, d south-east. The points on the strided grid lie on it; the others are measured
 /// from the triangle under them, by their place in the cell.
 pub fn coarse_error(points: &[DVec3]) -> f64 {
@@ -258,10 +258,11 @@ pub fn coarse_error(points: &[DVec3]) -> f64 {
     let mut worst: f64 = 0.0;
     for j in (0..GRID - 1).step_by(COARSE_STRIDE) {
         for i in (0..GRID - 1).step_by(COARSE_STRIDE) {
-            let (a, b, c, d) = (at(i, j), at(i + 2, j), at(i, j + 2), at(i + 2, j + 2));
-            for dj in 0..=COARSE_STRIDE {
-                for di in 0..=COARSE_STRIDE {
-                    let (u, v) = (di as f64 / 2.0, dj as f64 / 2.0);
+            let s = COARSE_STRIDE;
+            let (a, b, c, d) = (at(i, j), at(i + s, j), at(i, j + s), at(i + s, j + s));
+            for dj in 0..=s {
+                for di in 0..=s {
+                    let (u, v) = (di as f64 / s as f64, dj as f64 / s as f64);
                     let under = if u + v <= 1.0 {
                         a + (b - a) * u + (c - a) * v
                     } else {
