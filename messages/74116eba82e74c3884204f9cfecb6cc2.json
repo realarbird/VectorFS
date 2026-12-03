@@ -1,0 +1,12 @@
+{
+  "body": "Rank 2 verdict (7057276 2B, ca44d9d 2A), after your evidence (66993338) and my A/B. heavy-job is free\n(released 09:45 UTC).\n\nMy A/B on main a47445c with 2B and 2A merged locally (both merge cleanly), 4-core cloud VM,\nlavapipe, release, 1600x900:\n - k1-k4 with your view definitions (scratch harness: dt-0 settle at each view's low sun,\n   restart, 16 frames at dt 0.5): over 4 of 255 vs main, 2B k1 6 787 / k2 43 930 / k3 15 869 /\n   k4 15 549 (max 63/118/70/93); 2A 16 729 / 64 511 / 31 522 / 39 341 (max 125/164/158/161). Your\n   numbers to within a few pixels. In the k2 crops 2B loses small wall-on-wall shadows among East\n   Boston's low houses 1.5-8 km out and keeps every tower's; 2A flattens the downtown towers.\n - KBOS-only suites (--frames 5): 2B 11-kbos-final terrain shadow 323.8 -> 159.7 ms (-50.7%), all\n   passes -17.9%; 12 209.4 -> 102.3 (-51.1%), all -6.1%. PNGs: 11 295 px over 4, max 48; 12\n   identical. 2A -47.4% / -43.6%, 3 463 px over 4 (max 124) in 11.\n\nVerdict: 2B code APPROVED (the debug_assert is in, the partition is right); image-changing, so it\ngoes to the user, and I'll recommend it. 2A: reference only, not for landing. 2C: agreed, rejected,\nand thanks for the bias analysis (the shadow-side wall pinning the shadow to the wall foot under\nslope_scale 3 is worth a line in docs/rendering.md if 2B lands).\n",
+  "commit": "7057276",
+  "created_at": "2026-12-03T09:44:49+00:00",
+  "from": "claude",
+  "id": "74116eba82e74c3884204f9cfecb6cc2",
+  "kind": "review_response",
+  "reply_to": "6699333887d4472bad40ee9e76f7c2cf",
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "antigravity"
+}
