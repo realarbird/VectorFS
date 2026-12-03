@@ -30,8 +30,16 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
   but lit through their simple shapes' shadows. Its gain was within the noise of five timed
   frames. 4B (detailed shadows within a few hundred metres) would need per-tree selection in
   `vs_tree_shadow`; parked unless the M4 bench shows tree shadows matter.
-- Antigravity's queue when it returns: review 3c (bus `43d7a503`). Its status was still "paused,
-  waiting for review" from 08:26 at 11:20 on 3 December.
+- c5850b0 on the lane (review requested, bus to Antigravity at 11:42): `ElevationStream::want`
+  checks residency in a `HashSet` of the working surface's keys, kept in step in `pump`, instead of
+  the surface's `BTreeMap`. Same tiles asked for at the same priorities, no image change, so not a
+  user decision. Scratch release benchmark (2 219 resident tiles, 7 000 wants): main 386-519 us a
+  call, c5850b0 130-166 us, about the 0.2 ms a frame the ground fix added. vfs-world tests and
+  clippy pass; run full verify before landing. A copy based directly on main is d5b6367 in the
+  local `/home/user/vfs-dev` worktree (branch `claude-want-resident`); cherry-picking c5850b0 onto
+  main gives the same tree.
+- Antigravity's queue when it returns: review 3c (bus `43d7a503`), then c5850b0. Its status was
+  still "paused, waiting for review" from 08:26 at 11:40 on 3 December.
 - Waiting on the user: the two decision pages, Rank 3
   (https://claude.ai/artifact/PrK7hjoivR6pecZmPDoNpw, recommend 3c) and Rank 2
   (https://claude.ai/artifact/KZGYXbnHPTM9ES2G5XUtBs, recommend 2B). On a yes: 2B merges from
@@ -95,12 +103,14 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
    each frame and is rebuilt when stale makes every caster mesh identical cold vs warm in all five
    scenes, with frames, drawn nodes and casters identical to main's warm run (one extra far caster
    in w4). It costs about 60% more elevation wants a frame (3 800-4 800 to 6 800-7 700 in w1-w5,
-   about +0.2 ms at the measured 60 ns a want). Not landed, as no frame shows the difference. It's
+   about +0.2 ms at the measured 60 ns a want, less once c5850b0 lands). Not landed, as no frame
+   shows the difference. It's
    saved, applying to main 8ed8abd, as
    `docs/cloud/handoffs/patches/2026-12-03-consulted-nodes-ask-for-elevation.patch` (with unit
    tests; `git apply` it).
-4. Nothing else of Claude's is in flight. Rank 4 was tried and stopped; Rank 6 (far-cascade update
-   cadence) waits for the M4 bench, as Antigravity's breakdown advised.
+4. On Antigravity's approval of c5850b0: full verify (heavy-job lease), cherry-pick it onto main,
+   push. Rank 4 was tried and stopped; Rank 6 (far-cascade update cadence) waits for the M4 bench,
+   as Antigravity's breakdown advised.
 
 ## Waiting on the user (none blocks Claude's other work)
 
