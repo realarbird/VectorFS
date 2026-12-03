@@ -15,28 +15,20 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
 - Rank 3c, Claude's prototype (Antigravity told, bus `f44b7d13`), on the lane at a7c6f58: on
   Antigravity's 3b merged onto main, each node keeps `mesh::coarse_error` (how far its 33 x 33
   points lie from the strided surface) and a cascade draws a caster coarse only where that is at
-  most `COARSE_ERROR_TEXELS` (0.25) of its texels. Unit-tested; its A/B (main vs 0.25 vs 0.5:
-  w1-w5 with per-cascade coarse/full counts, then the 12-shot suite) waits for heavy-job, with
-  scripts `ab3c-build.sh`/`ab3c-run.sh` in the session scratchpad (they won't survive; the
-  recipe is the w1-w5 one below plus the bench). The lane is NOT landable as a whole while it
-  carries 3c: land reviewed commits only.
-- Shadow Rank 3 (Antigravity's prototype, `origin/antigravity/shadow-rank3-proto`; evidence
-  `origin/antigravity/rank3-shadow-evidence` a74ac79, bus `bcd37f18`): Claude's A/B on main
-  (3a and 3b merged locally) agrees with Antigravity's to within a few percent. 3a (3e31103):
-  12/12 bench PNGs identical, terrain shadow -13.8% here (-6.9% on Antigravity's 2-core VM);
-  in grazing-sun worst cases long shadow edges from unseen ridges move (w3: 15-20 px), no
-  artifacts. 3b (e7c7561): -34.9% (-30.8%), but sunlit ridges shadow themselves (w4, w6, w8).
-  Verdict sent (bus `6f286c88`): 3b REQUEST CHANGES; 3a code approved, image-changing. Claude
-  recommends a "3c" before landing either: strided indices per node only where the half-resolution
-  surface's error is under a fraction of the cascade's texel. The user's decision page:
-  https://claude.ai/artifact/PrK7hjoivR6pecZmPDoNpw (options: wait for 3c, land 3a, land 3b).
-- Antigravity is on Rank 2 (bus `ebf30e36`): code on `origin/antigravity/shadow-rank2-proto`
-  9df51f8 (2B: each tile's buildings reordered tall-first; c1 draws only buildings from 20 m, or
-  12 m with 5 000 m2 of footprint) and `origin/antigravity/shadow-rank2a-ref` ca44d9d (2A: buildings
-  in c0 only). Claude's code notes sent (bus `473cd6c6`): correct; asked for a debug_assert that
-  the building spans tile the vertex buffer before the reorder. Its evidence (KBOS determinism
-  check, k1-k4 low-sun Boston views, suites) was running at 03:30; then Claude's A/B and the user.
-  3c would follow Rank 2.
+  most `COARSE_ERROR_TEXELS` (0.25) of its texels. Claude's A/B: w1-w5 no pixel over 4 of 255;
+  bench terrain shadow -13.2%, all passes -3.7%, no bench pixel over 4; 0.5 was no faster and
+  showed in w1. Review requested (bus `43d7a503`). The lane is NOT landable as a whole while it
+  carries 3c (and Antigravity's 3a/3b under it): land reviewed commits only.
+- Rank 2: Antigravity's evidence (bus `66993338`) and Claude's A/B agree; verdict sent (bus
+  `74116eba`): 2B (7057276) code approved, recommended; 2A reference only; 2C rejected. Claude's
+  numbers: k1-k4 2B up to 3% of pixels over 4 of 255, the towers' shadows kept; KBOS terrain
+  shadow -51% in both shots, 11's PNG 295 pixels over 4.
+- Waiting on the user: the two decision pages, Rank 3
+  (https://claude.ai/artifact/PrK7hjoivR6pecZmPDoNpw, recommend 3c) and Rank 2
+  (https://claude.ai/artifact/KZGYXbnHPTM9ES2G5XUtBs, recommend 2B). On a yes: 2B merges from
+  `origin/antigravity/shadow-rank2-proto` (based on a84f829; merges cleanly onto main); 3c is the
+  lane's a7c6f58 with 3a/3b under it, to land as one merge after Antigravity's review, with a full
+  verify each and the docs (rendering.md's shadow section) updated.
 
 ## Landed this session
 
