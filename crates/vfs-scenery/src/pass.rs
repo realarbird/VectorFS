@@ -12,11 +12,10 @@ use vfs_world::{
     vector::{FAR_SEA_ZOOM, VectorTile},
 };
 const SHADER: Shader = vfs_render::shader!("scenery.wgsl");
-/// Buildings cast only into sun cascades whose texels are at most this size: about a house's
-/// height, so a house's shadow spans a texel or more. In coarser cascades (the far one, about
-/// 23 m a texel at a 30 degree field of view) it would be smaller than a texel, a smudge on the
-/// ground that costs as much to draw.
-const SHADOW_TEXEL_M: f32 = 10.0;
+/// Buildings cast only into sun cascades whose texels are at most this size (the nearest cascade
+/// `c0`, ~1.2 m a texel, matching trees). Coarser cascades (`c1` at ~7 m, `c2` at ~23 m) omit
+/// building shadows (Rank 2A reference).
+const SHADOW_TEXEL_M: f32 = TREE_SHADOW_TEXEL_M;
 /// Water's ripples are one pattern on a plane tangent at a point near the eye, so they run on
 /// across tile seams. The point moves, and the pattern jumps, only once the eye is this far from
 /// it: the scenery region reaches some 8 km from its airport, so its water is out of sight by then.
