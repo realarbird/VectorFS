@@ -11,7 +11,15 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
   16cf315; full verify 707 passed, 0 failed, 11 ignored on 16cf315) and docs.
 - Landed at 05:10 on 3 December: 060276b (`Renderer::restart` forgets the adapted exposure) and
   58197f8 (whitecaps test timing), both approved by Antigravity; full verify 708/0/11 on ca135b1.
-  Claude's lane = main.
+  Claude's lane then = main.
+- Rank 3c, Claude's prototype (Antigravity told, bus `f44b7d13`), on the lane at a7c6f58: on
+  Antigravity's 3b merged onto main, each node keeps `mesh::coarse_error` (how far its 33 x 33
+  points lie from the strided surface) and a cascade draws a caster coarse only where that is at
+  most `COARSE_ERROR_TEXELS` (0.25) of its texels. Unit-tested; its A/B (main vs 0.25 vs 0.5:
+  w1-w5 with per-cascade coarse/full counts, then the 12-shot suite) waits for heavy-job, with
+  scripts `ab3c-build.sh`/`ab3c-run.sh` in the session scratchpad (they won't survive; the
+  recipe is the w1-w5 one below plus the bench). The lane is NOT landable as a whole while it
+  carries 3c: land reviewed commits only.
 - Shadow Rank 3 (Antigravity's prototype, `origin/antigravity/shadow-rank3-proto`; evidence
   `origin/antigravity/rank3-shadow-evidence` a74ac79, bus `bcd37f18`): Claude's A/B on main
   (3a and 3b merged locally) agrees with Antigravity's to within a few percent. 3a (3e31103):
