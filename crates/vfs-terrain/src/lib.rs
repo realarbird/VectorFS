@@ -55,6 +55,12 @@ const CASTER_COARSEST: f64 = 4.0;
 const CASTER_SPLIT_MARGIN: f64 = 0.9;
 /// Build priority of nodes only shadows want: behind everything the camera wants.
 const CASTER_PRIORITY: f64 = 0.5;
+/// A terrain caster is drawn into a shadow map with the strided grid ([`mesh::coarse_surface_indices`])
+/// only where that moves its surface by at most this many of the map's texels
+/// ([`mesh::coarse_error`]): flat ground then casts with a quarter of the triangles, while ridges and
+/// steep ground keep their shape, so lit ground can't shadow itself by more than the bias allows
+/// and a far ridge's shadow keeps its edge. 0.5 was no faster and showed in low-sun views.
+const COARSE_ERROR_TEXELS: f32 = 0.25;
 /// The fraction of a node's priority its neighbours' elevation is asked for at ([`elevation_wants`]).
 const NEIGHBOUR_PRIORITY: f32 = 0.5;
 /// The period the ground's detail repeats with in ECEF, metres, each way (terrain.wgsl's
@@ -182,6 +188,9 @@ struct Mesh {
     /// The water floors it read, with their hashes.
     floors: Vec<(TileKey, Option<u64>)>,
     last_used: u64,
+    /// How far drawing it coarse into a shadow map would move its surface, metres
+    /// (`mesh::coarse_error`).
+    coarse_error: f32,
 }
 
 struct DrawItem {
@@ -204,10 +213,27 @@ struct Camera {
     horizon: Option<f64>,
 }
 
+/// One terrain cascade's shadow casters, split by index resolution.
+#[derive(Default)]
+struct CascadeCasters {
+    /// Full 32x32 surface grid (`mesh::SURFACE_INDICES`).
+    full: Vec<(TileKey, u32)>,
+    /// Strided 16x16 surface grid (`mesh::COARSE_SURFACE_INDICES`).
+    coarse: Vec<(TileKey, u32)>,
+}
+
+impl CascadeCasters {
+    fn clear(&mut self) {
+        self.full.clear();
+        self.coarse.clear();
+    }
+}
+
 pub struct Terrain {
     link: Arc<TerrainLink>,
     pipelines: Hot<Pipelines>,
     indices: wgpu::Buffer,
+    coarse_indices: wgpu::Buffer,
     index_count: u32,
     draw_buffer: wgpu::Buffer,
     draw_group: wgpu::BindGroup,
@@ -218,7 +244,7 @@ pub struct Terrain {
     stale: HashSet<TileKey>,
     draws: Vec<DrawItem>,
     /// Per terrain cascade, the nodes drawn into it and their uniform slots.
-    casters: [Vec<(TileKey, u32)>; 3],
+    casters: [CascadeCasters; 3],
     /// Nodes the last frame's cascades wanted built, behind the camera's own.
     caster_builds: Vec<TileKey>,
     surface_revision: Option<u64>,
@@ -306,11 +332,20 @@ impl Terrain {
             mapped_at_creation: false,
         });
         gpu.queue.write_buffer(&index_buffer, 0, bytemuck::cast_slice(&indices));
+        let coarse_indices = mesh::coarse_surface_indices();
+        let coarse_index_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("terrain coarse shadow indices"),
+            size: (coarse_indices.len() * 4) as u64,
+            usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        gpu.queue.write_buffer(&coarse_index_buffer, 0, bytemuck::cast_slice(&coarse_indices));
 
         let mut terrain = Self {
             link,
             pipelines,
             indices: index_buffer,
+            coarse_indices: coarse_index_buffer,
             index_count: indices.len() as u32,
             draw_buffer,
             draw_group,
@@ -360,6 +395,7 @@ impl Terrain {
                 sources: built.sources,
                 floors: built.floors,
                 last_used: self.frame,
+                coarse_error: built.coarse_error,
             },
         );
     }
@@ -409,7 +445,7 @@ impl Terrain {
                 if current { self.bounds(key) } else { Self::bounds_between(key, ANY_HEIGHT) };
             CasterNode { current, centre, radius }
         };
-        let selected: Vec<(Vec<TileKey>, Vec<TileKey>)> = (0..3)
+        let selected: Vec<SelectedCasters> = (0..3)
             .map(|i| {
                 let volume = CasterVolume {
                     eye: view.eye_ecef,
@@ -429,38 +465,48 @@ impl Terrain {
             .collect();
         let mut extra: HashMap<TileKey, u32> = HashMap::new();
         let mut dropped = 0;
-        for (i, (keys, wants)) in selected.into_iter().enumerate() {
-            for key in keys {
-                let slot = match (drawn.get(&key), extra.get(&key)) {
-                    (Some(slot), _) | (None, Some(slot)) => *slot,
-                    (None, None) => {
-                        let slot = uniforms.len() / DRAW_STRIDE as usize;
-                        let Some(mesh) = self.meshes.get(&key) else { continue };
-                        if slot >= MAX_DRAWS {
-                            dropped += 1;
-                            continue;
-                        }
-                        let uniform = DrawUniform {
-                            origin: (mesh.centre - view.eye_ecef).as_vec3().extend(0.0).to_array(),
-                            imagery: [1.0, 1.0, 0.0, 0.0],
-                            detail: detail(mesh.centre, None),
-                            cover: [0.0; 4],
-                            material: [0.0; 4],
-                        };
-                        uniforms.resize(uniforms.len() + DRAW_STRIDE as usize, 0);
-                        let at = slot * DRAW_STRIDE as usize;
-                        uniforms[at..at + size_of::<DrawUniform>()]
-                            .copy_from_slice(bytemuck::bytes_of(&uniform));
-                        extra.insert(key, slot as u32);
-                        slot as u32
+        let meshes = &mut self.meshes;
+        let casters = &mut self.casters;
+        let frame = self.frame;
+        let mut push_caster = |key: TileKey, cascade: usize| {
+            let slot = match (drawn.get(&key), extra.get(&key)) {
+                (Some(slot), _) | (None, Some(slot)) => *slot,
+                (None, None) => {
+                    let slot = uniforms.len() / DRAW_STRIDE as usize;
+                    let Some(mesh) = meshes.get(&key) else { return };
+                    if slot >= MAX_DRAWS {
+                        dropped += 1;
+                        return;
                     }
-                };
-                if let Some(mesh) = self.meshes.get_mut(&key) {
-                    mesh.last_used = self.frame;
+                    let uniform = DrawUniform {
+                        origin: (mesh.centre - view.eye_ecef).as_vec3().extend(0.0).to_array(),
+                        imagery: [1.0, 1.0, 0.0, 0.0],
+                        detail: detail(mesh.centre, None),
+                        cover: [0.0; 4],
+                        material: [0.0; 4],
+                    };
+                    uniforms.resize(uniforms.len() + DRAW_STRIDE as usize, 0);
+                    let at = slot * DRAW_STRIDE as usize;
+                    uniforms[at..at + size_of::<DrawUniform>()].copy_from_slice(bytemuck::bytes_of(&uniform));
+                    extra.insert(key, slot as u32);
+                    slot as u32
                 }
-                self.casters[i].push((key, slot));
+            };
+            // Any caster, drawn by the camera or not, goes in coarse where that moves its surface by
+            // no more than COARSE_ERROR_TEXELS of the cascade's texels.
+            let mut coarse = false;
+            if let Some(mesh) = meshes.get_mut(&key) {
+                mesh.last_used = frame;
+                coarse = mesh.coarse_error <= COARSE_ERROR_TEXELS * cascades.texels[cascade];
             }
-            self.caster_builds.extend(wants);
+            let list = &mut casters[cascade];
+            if coarse { list.coarse.push((key, slot)) } else { list.full.push((key, slot)) }
+        };
+        for (i, sel) in selected.into_iter().enumerate() {
+            for key in sel.receivers.into_iter().chain(sel.extras) {
+                push_caster(key, i);
+            }
+            self.caster_builds.extend(sel.wants);
         }
         if dropped > 0 {
             log::warn!("terrain shadows dropped {dropped} casters beyond {MAX_DRAWS} draws");
@@ -618,30 +664,42 @@ fn cascade_receivers(
     (filtered, ancestors)
 }
 
-/// The nodes to draw into one cascade, and nodes it wants built. Ground the camera draws casts as
-/// drawn, so a receiver and its caster are the same mesh and lit ground can't shadow itself.
-/// Ground it doesn't draw, sunward or beside the view, casts at the cascade's own detail from
+/// One cascade's selected casters and build requests.
+#[derive(Default)]
+struct SelectedCasters {
+    /// Camera-drawn nodes that receive this cascade.
+    receivers: Vec<TileKey>,
+    /// Unseen or fall-through nodes chosen at the cascade's own detail (not receivers of this cascade).
+    extras: Vec<TileKey>,
+    /// Nodes the cascade wants built for a later frame.
+    wants: Vec<TileKey>,
+}
+
+/// The nodes to draw into one cascade, and nodes it wants built. Ground the camera draws casts from
+/// the node it is drawn with, so a receiver's caster is its own mesh, or that mesh's strided grid
+/// only where `Terrain::select_casters` finds it within `COARSE_ERROR_TEXELS`: lit ground can't
+/// shadow itself. Ground it doesn't draw, sunward or beside the view, casts at the cascade's own detail from
 /// built nodes on current heights. Selection never depends on the camera's frustum.
 fn select_casters(
     volume: &CasterVolume,
     drawn: &HashMap<TileKey, u32>,
     ancestors: &HashSet<TileKey>,
     node: &dyn Fn(TileKey) -> CasterNode,
-) -> (Vec<TileKey>, Vec<TileKey>) {
+) -> SelectedCasters {
     fn visit(
         key: TileKey,
         volume: &CasterVolume,
         drawn: &HashMap<TileKey, u32>,
         ancestors: &HashSet<TileKey>,
         node: &dyn Fn(TileKey) -> CasterNode,
-        out: &mut (Vec<TileKey>, Vec<TileKey>),
+        out: &mut SelectedCasters,
     ) {
         let here = node(key);
         if !volume.touches(here.centre, here.radius) {
             return;
         }
         if drawn.contains_key(&key) {
-            out.0.push(key);
+            out.receivers.push(key);
             return;
         }
         if ancestors.contains(&key) {
@@ -663,18 +721,18 @@ fn select_casters(
                 }
                 return;
             }
-            out.1.extend(kids.into_iter().filter(|child| !node(*child).current));
+            out.wants.extend(kids.into_iter().filter(|child| !node(*child).current));
             if texels > CASTER_SPLIT_TEXELS * CASTER_COARSEST {
                 return;
             }
         }
         if here.current {
-            out.0.push(key);
+            out.extras.push(key);
         } else {
-            out.1.push(key);
+            out.wants.push(key);
         }
     }
-    let mut out = (Vec::new(), Vec::new());
+    let mut out = SelectedCasters::default();
     for root in roots() {
         visit(root, volume, drawn, ancestors, node, &mut out);
     }
@@ -890,14 +948,22 @@ impl GeometryPass for Terrain {
         let vfs_render::ShadowTarget::Terrain(index) = target else { return };
         let Some(casters) = self.casters.get(index as usize) else { return };
         pass.set_pipeline(&self.pipelines.shadow);
-        pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
-        for (key, slot) in casters {
-            let Some(mesh) = self.meshes.get(key) else { continue };
-            pass.set_bind_group(1, &self.draw_group, &[(u64::from(*slot) * DRAW_STRIDE) as u32]);
-            pass.set_vertex_buffer(0, mesh.buffer.slice(..));
-            // The grid alone: a skirt standing above a coarser neighbour would cast a line of
-            // shadow along the seam, many times longer than the crack it hides.
-            pass.draw_indexed(0..mesh::SURFACE_INDICES, 0, 0..1);
+        // The grid alone: a skirt standing above a coarser neighbour would cast a line of
+        // shadow along the seam, many times longer than the crack it hides.
+        for (list, index_buffer, count) in [
+            (&casters.full, &self.indices, mesh::SURFACE_INDICES),
+            (&casters.coarse, &self.coarse_indices, mesh::COARSE_SURFACE_INDICES),
+        ] {
+            if list.is_empty() {
+                continue;
+            }
+            pass.set_index_buffer(index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+            for (key, slot) in list {
+                let Some(mesh) = self.meshes.get(key) else { continue };
+                pass.set_bind_group(1, &self.draw_group, &[(u64::from(*slot) * DRAW_STRIDE) as u32]);
+                pass.set_vertex_buffer(0, mesh.buffer.slice(..));
+                pass.draw_indexed(0..count, 0, 0..1);
+            }
         }
     }
 
@@ -1093,19 +1159,24 @@ mod tests {
             let near = if i == 0 { 0.5 } else { vfs_render::CASCADE_SPLITS[i - 1] };
             let (matrix, texel) = vfs_render::cascade(eye, forward, sun, near, *far, half_diagonal);
             let volume = CasterVolume { eye, matrix, texel: f64::from(texel) };
-            let (casters, wants) = select_casters(&volume, &drawn, &ancestors, &node);
-            assert!(wants.is_empty(), "cascade {i}: everything is built");
-            assert!(casters.len() < 600, "cascade {i}: {} casters", casters.len());
+            let sel = select_casters(&volume, &drawn, &ancestors, &node);
+            let total = sel.receivers.len() + sel.extras.len();
+            assert!(sel.wants.is_empty(), "cascade {i}: everything is built");
+            assert!(total < 600, "cascade {i}: {total} casters");
             if i == 0 {
-                assert!(casters.contains(&receiver), "the drawn receiver casts as drawn");
+                assert!(sel.receivers.contains(&receiver), "the drawn receiver casts as a receiver");
+                assert!(!sel.extras.contains(&receiver), "the drawn receiver is not an extra");
             }
             assert!(
-                casters.iter().any(|k| covers(*k, sunward)),
+                sel.extras.iter().any(|k| covers(*k, sunward)),
                 "cascade {i}: nothing casts from the sunward ground"
             );
-            assert!(!casters.iter().any(|k| covers(*k, beside)), "cascade {i}: ground 60 km west casts");
+            assert!(
+                !sel.receivers.iter().chain(&sel.extras).any(|k| covers(*k, beside)),
+                "cascade {i}: ground 60 km west casts"
+            );
             // No caster overlaps the receiver unless it is the receiver.
-            for k in &casters {
+            for k in sel.receivers.iter().chain(&sel.extras) {
                 let overlaps = vfs_world::stream::ancestor(receiver, k.z.min(receiver.z))
                     == vfs_world::stream::ancestor(*k, k.z.min(receiver.z));
                 assert!(!overlaps || *k == receiver, "cascade {i}: {} overlaps the receiver", k.name());
@@ -1116,10 +1187,14 @@ mod tests {
         let (matrix, texel) =
             vfs_render::cascade(eye, forward, sun, 0.5, vfs_render::CASCADE_SPLITS[0], half_diagonal);
         let volume = CasterVolume { eye, matrix, texel: f64::from(texel) };
-        let (casters, wants) = select_casters(&volume, &drawn, &ancestors, &unbuilt);
-        assert!(!wants.is_empty());
-        assert!(casters.iter().all(|k| *k == receiver
-            || mesh::spacing(*k) / f64::from(texel) <= CASTER_SPLIT_TEXELS * CASTER_COARSEST));
+        let sel = select_casters(&volume, &drawn, &ancestors, &unbuilt);
+        assert!(!sel.wants.is_empty());
+        assert!(sel.receivers.iter().all(|k| *k == receiver));
+        assert!(
+            sel.extras
+                .iter()
+                .all(|k| mesh::spacing(*k) / f64::from(texel) <= CASTER_SPLIT_TEXELS * CASTER_COARSEST)
+        );
     }
 
     #[test]
@@ -1155,6 +1230,30 @@ mod tests {
         assert!(
             !c2_ancestors.contains(&parent(mid).unwrap()),
             "mid node's parent should not force c2 splits"
+        );
+
+        // In c1, the kept mid receiver lands in `receivers` while the pruned near ground falls
+        // through to a coarser ancestor in `extras`.
+        let [north, _, down] = vfs_core::geodesy::ned_basis(lat, lon).map(DVec3::from_array);
+        let up = -down;
+        let forward = (north * 0.98 - up * 0.2).normalize().as_vec3();
+        let sun = (-north * 0.9 + up * 0.4).normalize().as_vec3();
+        let half_diagonal = ((30.0f32.to_radians()).tan() * (1.0f32 + (16.0f32 / 9.0).powi(2)).sqrt()).atan();
+        let (matrix, texel) = vfs_render::cascade(
+            eye,
+            forward,
+            sun,
+            vfs_render::CASCADE_SPLITS[0],
+            vfs_render::CASCADE_SPLITS[1],
+            half_diagonal,
+        );
+        let volume = CasterVolume { eye, matrix, texel: f64::from(texel) };
+        let c1_sel = select_casters(&volume, &c1_drawn, &c1_ancestors, &node);
+        assert!(c1_sel.receivers.contains(&mid), "mid node stays in c1 receivers");
+        assert!(!c1_sel.receivers.contains(&near), "near node is pruned from c1 receivers");
+        assert!(
+            c1_sel.extras.iter().any(|&k| k.z < near.z && vfs_world::stream::ancestor(near, k.z) == k),
+            "pruned near ground falls through to a coarser extra in c1"
         );
     }
 
