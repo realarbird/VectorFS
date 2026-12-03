@@ -91,7 +91,11 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
    only if main has moved in code), add the appendix's rendering.md text, START-HERE row. 3c
    (Rank 3): approved by Antigravity; it's the lane's a7c6f58 and 8860c70 with Antigravity's 3a/3b
    under them, merged as one commit once 8860c70's review is in (verified 711/0/11 on 8860c70,
-   lane head merged with main c68a966).
+   lane head merged with main c68a966). Pre-verified on main 0066672 at 19:30 on 3 December:
+   main + 2B (merge ffab2fc, local branch `land-2b`) 711/0/11, and main + 2B + the lane's 3c
+   (6a5402d, local `land-2b3c`) 713/0/11; both merges were clean. If main has moved only in
+   docs, either lands as it is; the local branches don't survive the container, so redo the
+   merges if they're gone.
 2. Done after midnight: the w1-w5 captures. On 8f3a29c an empty cache and a warm one gave the same
    five PNGs byte for byte (drawn nodes and meshes identical by a terrain trace), so terrain-only
    A/Bs are exact on main from 5a29f77. 16cf315 on the real imagery: the magenta and green streaks
