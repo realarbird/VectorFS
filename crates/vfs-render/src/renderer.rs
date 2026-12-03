@@ -109,6 +109,8 @@ pub struct Renderer {
     passes: Vec<Box<dyn GeometryPass>>,
     /// Last frame's pre-exposure ([`pre_exposure`]).
     pre_exposure: f32,
+    /// Whether the next frame starts the adapted exposure over ([`Renderer::restart`]).
+    restart_exposure: bool,
     /// The serial of each pass's lamps' light going up, as the clouds last took it.
     uplight_serials: Vec<Option<u64>>,
     shadow: AircraftShadow,
@@ -390,6 +392,7 @@ impl Renderer {
             tonemap_group,
             passes: Vec::new(),
             pre_exposure: 1.0,
+            restart_exposure: false,
             uplight_serials: Vec::new(),
             shadow,
             shadow_focus: None,
@@ -455,16 +458,20 @@ impl Renderer {
     }
 
     /// Starts the frame sequence over as a new renderer's first frame does: the first jitter
-    /// offset, the first frame's dither in every pass and the clouds' march, and no temporal
-    /// history. The frames after it then depend on how many frames came before only through what
-    /// moved in them, and frames drawn with no `dt` move nothing (the clock, the clouds' drift,
-    /// the rain, the airport's lamps, exposure). The bench restarts each shot after its settle
-    /// frames, whose number depends on how fast the build renders, so a shot is the same picture
-    /// whatever build took it.
+    /// offset, the first frame's dither in every pass and the clouds' march, no temporal history,
+    /// and no adapted exposure, so the next frame's sets it from its own light. The frames after
+    /// it then depend on how many frames came before only through what moved in them, and frames
+    /// drawn with no `dt` move nothing (the clock, the clouds' drift, the rain, the airport's
+    /// lamps). The bench restarts each shot after its settle frames, whose number depends on how
+    /// fast the build renders, so a shot is the same picture whatever build took it; and with the
+    /// exposure forgotten, whatever shot came before it (Antigravity's notes on ad2fbe2 and on
+    /// Rank 3: a shot's exposure eased from the one before, and a change to one shot showed by a
+    /// level in the next).
     pub fn restart(&mut self) {
         self.frame = 0;
         self.temporal.reset = true;
         self.clouds.restart();
+        self.restart_exposure = true;
     }
 
     /// Screen-space reflections: surfaces that ask for a mirror show what their reflected rays
@@ -757,6 +764,11 @@ impl Renderer {
     }
 
     pub fn render(&mut self, gpu: &Gpu, output: &wgpu::TextureView, inputs: &FrameInputs) {
+        if std::mem::take(&mut self.restart_exposure) {
+            // A new buffer's zeros: not yet adapted, which the temporal pass reads as an exposure
+            // of 1 and the exposure pass as no exposure to ease from.
+            gpu.queue.write_buffer(&self.post.exposure, 0, &[0; 16]);
+        }
         let (width, height) = (self.targets.width as f32, self.targets.height as f32);
         // The output's shape, which a smaller render size only approximates after rounding.
         let aspect = self.output.0 as f32 / self.output.1 as f32;

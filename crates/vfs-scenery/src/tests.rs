@@ -4591,12 +4591,18 @@ fn whitecaps_blend_into_distance_without_dark_specks() {
             exposure: Exposure::Manual(12.0),
             dt: 1.0 / 60.0,
         };
+        // Loading takes as many frames as the uploads, paced by the wall clock, need; with no time
+        // step they don't move the water's clock, so every render's ripples and foam stand at the
+        // same time after the restart, however busy the machine (a loaded parallel run had left
+        // the sea and the river at different phases, which read as dark specks).
+        let still = FrameInputs { dt: 0.0, ..inputs };
         let start = Instant::now();
         while link.status().gpu_tiles < tiles.len() {
-            capture.frame(&inputs).unwrap();
+            capture.frame(&still).unwrap();
             assert!(start.elapsed() < Duration::from_secs(60), "{:?}", link.status());
         }
         capture.renderer_mut().set_surface_wind((n * 15.0).as_vec3());
+        capture.renderer_mut().restart();
         capture.frame(&inputs).unwrap();
         let px = capture.frame(&inputs).unwrap();
         link.shutdown();

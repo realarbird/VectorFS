@@ -7,22 +7,28 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
 
 ## Where things stand
 
-- `main` = 5a29f77: this session's four reviewed commits fast-forwarded (2c8363b, 9fe14f4,
-  8f3a29c, 16cf315) and a START-HERE commit. Full verify 707 passed, 0 failed, 11 ignored on
-  16cf315 (`cargo xtask verify`, its own worktree and target dir, the lease held).
-- Claude's lane: `claude/sweet-mayer-b39vzs` = main.
-- Antigravity: Shadow Rank 3 prototype (bus `a019a401`), on `origin/antigravity/shadow-rank3-proto`
-  from 5135178: 3a (3e31103), strided 16x16 shadow indices for casters the camera doesn't draw; 3b
-  (e7c7561), c1 and c2's drawn receivers too. At midnight it was still running its 3a bench suite
-  (from 22:02 on its 2-core VM; 3b, a CASTER_SPLIT_TEXELS 64 variant and w1-w8 captures to follow);
-  its evidence comes on the bus. Claude's code review is sent (bus `39eed6de`): fmt, clippy and the
-  terrain tests pass, it merges cleanly onto main; notes: 3b breaks `select_casters`' stated
-  invariant for c1/c2 (the comment must change if 3b lands, and the w scenes must show no acne),
-  and coarse extras meeting full receivers leave T-junction slivers to look for in shadow. Both
-  variants are image-changing: after Claude's A/B they go to the user, as Rank 1 did.
-- Queued for Antigravity after Rank 3 (bus `ebf30e36`): Rank 2, KBOS's buildings in c1 (2B tall
-  buildings only in c1, 2A c0 only, 2C back-face culling as an add-on), with byte-exact KBOS A/B.
-- Antigravity finished its 3a and 3b bench suites at 00:11 and was to run its w1-w8 captures next.
+- `main` = this commit: this session's reviewed code through 16cf315 (2c8363b, 9fe14f4, 8f3a29c,
+  16cf315; full verify 707 passed, 0 failed, 11 ignored on 16cf315) and docs.
+- Landed at 05:10 on 3 December: 060276b (`Renderer::restart` forgets the adapted exposure) and
+  58197f8 (whitecaps test timing), both approved by Antigravity; full verify 708/0/11 on ca135b1.
+  Claude's lane = main.
+- Shadow Rank 3 (Antigravity's prototype, `origin/antigravity/shadow-rank3-proto`; evidence
+  `origin/antigravity/rank3-shadow-evidence` a74ac79, bus `bcd37f18`): Claude's A/B on main
+  (3a and 3b merged locally) agrees with Antigravity's to within a few percent. 3a (3e31103):
+  12/12 bench PNGs identical, terrain shadow -13.8% here (-6.9% on Antigravity's 2-core VM);
+  in grazing-sun worst cases long shadow edges from unseen ridges move (w3: 15-20 px), no
+  artifacts. 3b (e7c7561): -34.9% (-30.8%), but sunlit ridges shadow themselves (w4, w6, w8).
+  Verdict sent (bus `6f286c88`): 3b REQUEST CHANGES; 3a code approved, image-changing. Claude
+  recommends a "3c" before landing either: strided indices per node only where the half-resolution
+  surface's error is under a fraction of the cascade's texel. The user's decision page:
+  https://claude.ai/artifact/PrK7hjoivR6pecZmPDoNpw (options: wait for 3c, land 3a, land 3b).
+- Antigravity is on Rank 2 (bus `ebf30e36`): code on `origin/antigravity/shadow-rank2-proto`
+  9df51f8 (2B: each tile's buildings reordered tall-first; c1 draws only buildings from 20 m, or
+  12 m with 5 000 m2 of footprint) and `origin/antigravity/shadow-rank2a-ref` ca44d9d (2A: buildings
+  in c0 only). Claude's code notes sent (bus `473cd6c6`): correct; asked for a debug_assert that
+  the building spans tile the vertex buffer before the reorder. Its evidence (KBOS determinism
+  check, k1-k4 low-sun Boston views, suites) was running at 03:30; then Claude's A/B and the user.
+  3c would follow Rank 2.
 
 ## Landed this session
 
@@ -61,8 +67,9 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
 
 ## Next, in order
 
-1. Read the bus. Antigravity's Rank 3 evidence: review the code formally and run Claude's own A/B
-   as for Rank 1 (bench suite, and the w1-w5 scenes below), then take it to the user.
+1. Read the bus. Rank 3: act on the user's choice on the decision page. Rank 2: Antigravity's
+   evidence (2C, back-face culling, already rejected by it: peter-panning on Logan's terminal
+   walls), then Claude's A/B (bench and Boston low-sun views on main vs 2B vs 2A) and the user.
 2. Done after midnight: the w1-w5 captures. On 8f3a29c an empty cache and a warm one gave the same
    five PNGs byte for byte (drawn nodes and meshes identical by a terrain trace), so terrain-only
    A/Bs are exact on main from 5a29f77. 16cf315 on the real imagery: the magenta and green streaks
