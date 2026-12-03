@@ -1,0 +1,74 @@
+{
+  "k1-boston-west-evening-day": {
+    "byte_identical": false,
+    "total_px": 1440000,
+    "changed_any": 577485,
+    "changed_gt4": 17416,
+    "max_delta": 63,
+    "mean_abs_delta": 0.5734756944444445,
+    "bbox_gt4": [
+      0,
+      410,
+      1599,
+      853
+    ],
+    "peak_xy": [
+      277,
+      513
+    ]
+  },
+  "k2-boston-morning-backbay-day": {
+    "byte_identical": false,
+    "total_px": 1440000,
+    "changed_any": 1193795,
+    "changed_gt4": 55927,
+    "max_delta": 118,
+    "mean_abs_delta": 1.3072833333333334,
+    "bbox_gt4": [
+      0,
+      404,
+      1599,
+      899
+    ],
+    "peak_xy": [
+      1052,
+      530
+    ]
+  },
+  "k3-southie-seaport-low-day": {
+    "byte_identical": false,
+    "total_px": 1440000,
+    "changed_any": 779530,
+    "changed_gt4": 27945,
+    "max_delta": 114,
+    "mean_abs_delta": 0.7882972222222222,
+    "bbox_gt4": [
+      0,
+      399,
+      1598,
+      667
+    ],
+    "peak_xy": [
+      1332,
+      660
+    ]
+  },
+  "k4-charlestown-downtown-low-day": {
+    "byte_identical": false,
+    "total_px": 1440000,
+    "changed_any": 897260,
+    "changed_gt4": 32676,
+    "max_delta": 111,
+    "mean_abs_delta": 0.9345145833333334,
+    "bbox_gt4": [
+      0,
+      412,
+      1599,
+      899
+    ],
+    "peak_xy": [
+      411,
+      615
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "11-kbos-final": {
+    "byte_identical": true,
+    "total_px": 1440000,
+    "changed_any": 0,
+    "changed_gt4": 0,
+    "max_delta": 0,
+    "mean_abs_delta": 0.0,
+    "bbox_gt4": null,
+    "peak_xy": null
+  },
+  "12-kbos-sunset-over-deck": {
+    "byte_identical": true,
+    "total_px": 1440000,
+    "changed_any": 0,
+    "changed_gt4": 0,
+    "max_delta": 0,
+    "mean_abs_delta": 0.0,
+    "bbox_gt4": null,
+    "peak_xy": null
+  }
+}

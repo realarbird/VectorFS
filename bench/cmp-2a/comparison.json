@@ -1,0 +1,295 @@
+{
+  "shots": [
+    {
+      "name": "01-kjac-final",
+      "terrain_shadow_before_ms": 476.30358820000004,
+      "terrain_shadow_after_ms": 481.12140819999996,
+      "terrain_shadow_pct": 1.0115019326658783,
+      "all_passes_before_ms": 3194.6683296,
+      "all_passes_after_ms": 3269.4927175999997,
+      "all_passes_pct": 2.342164515380794,
+      "settled_before": true,
+      "settled_after": true,
+      "png": {
+        "byte_identical": false,
+        "total_px": 1440000,
+        "changed_any": 16,
+        "changed_gt4": 0,
+        "max_delta": 1,
+        "mean_abs_delta": 1.1111111111111112e-05,
+        "bbox_gt4": null,
+        "peak_xy": [
+          986,
+          452
+        ]
+      }
+    },
+    {
+      "name": "02-kjac-short-final",
+      "terrain_shadow_before_ms": 397.1578866,
+      "terrain_shadow_after_ms": 414.2114272,
+      "terrain_shadow_pct": 4.293894487653873,
+      "all_passes_before_ms": 2778.0223636,
+      "all_passes_after_ms": 2952.9150864,
+      "all_passes_pct": 6.295583689015332,
+      "settled_before": true,
+      "settled_after": true,
+      "png": {
+        "byte_identical": false,
+        "total_px": 1440000,
+        "changed_any": 16410,
+        "changed_gt4": 7,
+        "max_delta": 27,
+        "mean_abs_delta": 0.011472222222222222,
+        "bbox_gt4": [
+          496,
+          289,
+          1563,
+          615
+        ],
+        "peak_xy": [
+          886,
+          615
+        ]
+      }
+    },
+    {
+      "name": "03-kjac-evening",
+      "terrain_shadow_before_ms": 578.5063722000001,
+      "terrain_shadow_after_ms": 533.2219742,
+      "terrain_shadow_pct": -7.82781317132052,
+      "all_passes_before_ms": 3279.9561212,
+      "all_passes_after_ms": 3254.6085219999995,
+      "all_passes_pct": -0.7728029968500523,
+      "settled_before": true,
+      "settled_after": true,
+      "png": {
+        "byte_identical": false,
+        "total_px": 1440000,
+        "changed_any": 22445,
+        "changed_gt4": 9,
+        "max_delta": 10,
+        "mean_abs_delta": 0.015986805555555556,
+        "bbox_gt4": [
+          818,
+          153,
+          1570,
+          503
+        ],
+        "peak_xy": [
+          1462,
+          174
+        ]
+      }
+    },
+    {
+      "name": "04-kjac-dusk",
+      "terrain_shadow_before_ms": null,
+      "terrain_shadow_after_ms": null,
+      "terrain_shadow_pct": null,
+      "all_passes_before_ms": 2665.4247708000003,
+      "all_passes_after_ms": 2769.0604206,
+      "all_passes_pct": 3.8881476204220298,
+      "settled_before": true,
+      "settled_after": true,
+      "png": {
+        "byte_identical": false,
+        "total_px": 1440000,
+        "changed_any": 4456,
+        "changed_gt4": 0,
+        "max_delta": 1,
+        "mean_abs_delta": 0.0030944444444444444,
+        "bbox_gt4": null,
+        "peak_xy": [
+          72,
+          0
+        ]
+      }
+    },
+    {
+      "name": "05-kjac-night",
+      "terrain_shadow_before_ms": null,
+      "terrain_shadow_after_ms": null,
+      "terrain_shadow_pct": null,
+      "all_passes_before_ms": 2698.4445226,
+      "all_passes_after_ms": 2805.0492030000005,
+      "all_passes_pct": 3.9505974463127065,
+      "settled_before": true,
+      "settled_after": true,
+      "png": {
+        "byte_identical": true,
+        "total_px": 1440000,
+        "changed_any": 0,
+        "changed_gt4": 0,
+        "max_delta": 0,
+        "mean_abs_delta": 0.0,
+        "bbox_gt4": null,
+        "peak_xy": null
+      }
+    },
+    {
+      "name": "06-kjac-rain-final",
+      "terrain_shadow_before_ms": 469.57187480000005,
+      "terrain_shadow_after_ms": 457.4217804,
+      "terrain_shadow_pct": -2.587483418842967,
+      "all_passes_before_ms": 3266.2362105999996,
+      "all_passes_after_ms": 3347.6787242,
+      "all_passes_pct": 2.493466741189537,
+      "settled_before": true,
+      "settled_after": true,
+      "png": {
+        "byte_identical": true,
+        "total_px": 1440000,
+        "changed_any": 0,
+        "changed_gt4": 0,
+        "max_delta": 0,
+        "mean_abs_delta": 0.0,
+        "bbox_gt4": null,
+        "peak_xy": null
+      }
+    },
+    {
+      "name": "07-kjac-rain-takeoff",
+      "terrain_shadow_before_ms": 405.0736352,
+      "terrain_shadow_after_ms": 398.357265,
+      "terrain_shadow_pct": -1.6580615513729757,
+      "all_passes_before_ms": 3297.6935992,
+      "all_passes_after_ms": 3331.0171901999993,
+      "all_passes_pct": 1.0105120441778912,
+      "settled_before": true,
+      "settled_after": true,
+      "png": {
+        "byte_identical": true,
+        "total_px": 1440000,
+        "changed_any": 0,
+        "changed_gt4": 0,
+        "max_delta": 0,
+        "mean_abs_delta": 0.0,
+        "bbox_gt4": null,
+        "peak_xy": null
+      }
+    },
+    {
+      "name": "08-kjac-apron",
+      "terrain_shadow_before_ms": 407.7104622,
+      "terrain_shadow_after_ms": 488.3775012,
+      "terrain_shadow_pct": 19.785373807854175,
+      "all_passes_before_ms": 2678.0442771999997,
+      "all_passes_after_ms": 3144.4700496,
+      "all_passes_pct": 17.416656489625588,
+      "settled_before": true,
+      "settled_after": true,
+      "png": {
+        "byte_identical": true,
+        "total_px": 1440000,
+        "changed_any": 0,
+        "changed_gt4": 0,
+        "max_delta": 0,
+        "mean_abs_delta": 0.0,
+        "bbox_gt4": null,
+        "peak_xy": null
+      }
+    },
+    {
+      "name": "09-kjac-cockpit-day",
+      "terrain_shadow_before_ms": 444.45005900000007,
+      "terrain_shadow_after_ms": 442.8675896,
+      "terrain_shadow_pct": -0.35605111709527143,
+      "all_passes_before_ms": 3235.2336842,
+      "all_passes_after_ms": 3240.6897392,
+      "all_passes_pct": 0.16864485018952394,
+      "settled_before": true,
+      "settled_after": true,
+      "png": {
+        "byte_identical": true,
+        "total_px": 1440000,
+        "changed_any": 0,
+        "changed_gt4": 0,
+        "max_delta": 0,
+        "mean_abs_delta": 0.0,
+        "bbox_gt4": null,
+        "peak_xy": null
+      }
+    },
+    {
+      "name": "10-kjac-cockpit-night",
+      "terrain_shadow_before_ms": null,
+      "terrain_shadow_after_ms": null,
+      "terrain_shadow_pct": null,
+      "all_passes_before_ms": 2722.3989294,
+      "all_passes_after_ms": 2791.489619600001,
+      "all_passes_pct": 2.5378606145436673,
+      "settled_before": true,
+      "settled_after": true,
+      "png": {
+        "byte_identical": true,
+        "total_px": 1440000,
+        "changed_any": 0,
+        "changed_gt4": 0,
+        "max_delta": 0,
+        "mean_abs_delta": 0.0,
+        "bbox_gt4": null,
+        "peak_xy": null
+      }
+    },
+    {
+      "name": "11-kbos-final",
+      "terrain_shadow_before_ms": 714.1259717999999,
+      "terrain_shadow_after_ms": 386.6099594,
+      "terrain_shadow_pct": -45.86249840129396,
+      "all_passes_before_ms": 4761.73416,
+      "all_passes_after_ms": 4454.0857766,
+      "all_passes_pct": -6.460847520307603,
+      "settled_before": true,
+      "settled_after": true,
+      "png": {
+        "byte_identical": false,
+        "total_px": 1440000,
+        "changed_any": 273017,
+        "changed_gt4": 3463,
+        "max_delta": 124,
+        "mean_abs_delta": 0.26073263888888887,
+        "bbox_gt4": [
+          0,
+          412,
+          1572,
+          546
+        ],
+        "peak_xy": [
+          40,
+          515
+        ]
+      }
+    },
+    {
+      "name": "12-kbos-sunset-over-deck",
+      "terrain_shadow_before_ms": 462.40661880000005,
+      "terrain_shadow_after_ms": 254.1182696,
+      "terrain_shadow_pct": -45.04441345163549,
+      "all_passes_before_ms": 3612.420588,
+      "all_passes_after_ms": 3543.0623939999996,
+      "all_passes_pct": -1.9199922132655158,
+      "settled_before": true,
+      "settled_after": true,
+      "png": {
+        "byte_identical": false,
+        "total_px": 1440000,
+        "changed_any": 24426,
+        "changed_gt4": 0,
+        "max_delta": 1,
+        "mean_abs_delta": 0.0169625,
+        "bbox_gt4": null,
+        "peak_xy": [
+          43,
+          0
+        ]
+      }
+    }
+  ],
+  "sum_terrain_shadow_before_ms": 4355.3064688,
+  "sum_terrain_shadow_after_ms": 3856.3071747999998,
+  "sum_terrain_shadow_pct": -11.457271665603082,
+  "sum_all_passes_before_ms": 38190.2775564,
+  "sum_all_passes_after_ms": 38903.619443,
+  "sum_all_passes_pct": 1.8678625352919527
+}
