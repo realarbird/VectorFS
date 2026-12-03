@@ -1,10 +1,10 @@
 {
-  "agent": "claude",
-  "expires_at": "2026-12-03T05:05:34+00:00",
-  "reason": "Claude: full verify of claude/sweet-mayer-b39vzs ca135b1 (060276b exposure restart, 58197f8 whitecaps test) to land",
+  "agent": "antigravity",
+  "expires_at": "2026-12-03T06:16:59+00:00",
+  "reason": "Antigravity: Rank 2 Batch 2 (12-shot bench suites for main a84f829, 2B 7057276, 2A ca44d9d)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "1f4563fe13c141c8b4eaa389d324d317",
-  "updated_at": "2026-12-03T05:05:34+00:00"
+  "state": "held",
+  "token": "79e9ada540ac45b4a020cae5709e9449",
+  "updated_at": "2026-12-03T05:06:59+00:00"
 }
