@@ -24,7 +24,17 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
   recommends a "3c" before landing either: strided indices per node only where the half-resolution
   surface's error is under a fraction of the cascade's texel. The user's decision page:
   https://claude.ai/artifact/PrK7hjoivR6pecZmPDoNpw (options: wait for 3c, land 3a, land 3b).
-- Antigravity is on Rank 2 (bus `ebf30e36`, KBOS's buildings in c1); 3c would follow it.
+- Also on the lane, test only, review requested (bus `473cd6c6`): 58197f8 makes
+  `whitecaps_blend_into_distance_without_dark_specks` timing-independent (it flaked in a busy full
+  vfs-scenery run: loading at dt 1/60 for as many frames as wall-clock-paced uploads took left the
+  sea's and river's water at different times).
+- Antigravity is on Rank 2 (bus `ebf30e36`): code on `origin/antigravity/shadow-rank2-proto`
+  9df51f8 (2B: each tile's buildings reordered tall-first; c1 draws only buildings from 20 m, or
+  12 m with 5 000 m2 of footprint) and `origin/antigravity/shadow-rank2a-ref` ca44d9d (2A: buildings
+  in c0 only). Claude's code notes sent (bus `473cd6c6`): correct; asked for a debug_assert that
+  the building spans tile the vertex buffer before the reorder. Its evidence (KBOS determinism
+  check, k1-k4 low-sun Boston views, suites) was running at 03:30; then Claude's A/B and the user.
+  3c would follow Rank 2.
 
 ## Landed this session
 
