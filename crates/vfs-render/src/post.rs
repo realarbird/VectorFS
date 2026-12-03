@@ -110,7 +110,8 @@ impl Post {
             })
         };
         let histogram = buffer("exposure histogram", 64 * 4, wgpu::BufferUsages::STORAGE);
-        let exposure = buffer("exposure", 16, wgpu::BufferUsages::STORAGE);
+        // Written by `Renderer::restart`, which starts the adapted exposure over.
+        let exposure = buffer("exposure", 16, wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST);
         let settings = buffer(
             "exposure settings",
             size_of::<ExposureSettings>() as u64,

@@ -119,3 +119,31 @@ fn a_restart_forgets_how_many_still_frames_came_before() {
     assert!(shot(6, true).unwrap() == after_three, "restarted after 3 and after 6 still frames");
     assert!(shot(3, false).unwrap() != shot(6, false).unwrap(), "without a restart, the frames differ");
 }
+
+/// After a restart a view's frames don't depend on the view drawn before it: the exposure adapts
+/// from the restarted view's own light, as a new renderer's does, rather than easing from the last
+/// view's. The bench takes its shots one after another in one renderer, and a change to one shot
+/// had shown, by a level, in the next.
+#[test]
+fn a_restart_forgets_the_exposure_of_the_view_before() {
+    let target = FrameInputs { exposure: Exposure::Auto { compensation_ev: 0.0 }, dt: 0.5, ..view() };
+    // The same place at dusk: a far darker frame for the exposure to adapt to first.
+    let dusk = FrameInputs { sun: (target.sun - target.up * 1.2).normalize(), ..target };
+    let shot = |before: Option<&FrameInputs>| -> Option<Vec<u8>> {
+        let mut capture = Capture::for_test(WIDTH, HEIGHT)?;
+        capture.add_reference_ground();
+        if let Some(before) = before {
+            for _ in 0..8 {
+                capture.frame(before).expect("frame before");
+            }
+        }
+        capture.renderer_mut().restart();
+        let mut last = Vec::new();
+        for _ in 0..4 {
+            last = capture.frame(&target).expect("frame");
+        }
+        Some(last)
+    };
+    let Some(fresh) = shot(None) else { return };
+    assert!(shot(Some(&dusk)).unwrap() == fresh, "the exposure remembered the darker view");
+}
