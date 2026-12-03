@@ -31,8 +31,10 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
   (https://claude.ai/artifact/PrK7hjoivR6pecZmPDoNpw, recommend 3c) and Rank 2
   (https://claude.ai/artifact/KZGYXbnHPTM9ES2G5XUtBs, recommend 2B). On a yes: 2B merges from
   `origin/antigravity/shadow-rank2-proto` (based on a84f829; merges cleanly onto main); 3c is the
-  lane's a7c6f58 with 3a/3b under it, to land as one merge after Antigravity's review, with a full
-  verify each and the docs (rendering.md's shadow section) updated.
+  lane's a7c6f58 with 3a/3b under it, to land as one merge after Antigravity's review, with the
+  docs (rendering.md's terrain and building caster paragraphs) updated. Both trees are already
+  verified: main 9fb997e + 2B merged (bba0d72, local) and the lane head with 3c (608f831), each
+  710 passed, 0 failed, 11 ignored. If main has moved only in docs since, they land as they are.
 
 ## Landed this session
 
