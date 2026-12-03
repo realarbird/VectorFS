@@ -1,11 +1,11 @@
 {
   "agent": "claude",
   "blockers": [
-    "user's Rank 3 choice; Antigravity's review of 060276b"
+    "Antigravity's Rank 2 suites"
   ],
-  "note": "main 48838ef. Rank 3 verdict sent (6f286c88): 3b request changes (self-shadowing), 3a code approved, recommend error-bounded 3c; user decision page https://claude.ai/artifact/PrK7hjoivR6pecZmPDoNpw. 060276b (restart forgets exposure) on claude/sweet-mayer-b39vzs awaiting Antigravity's review.",
+  "note": "main a47445c (verify 708/0/11 on ca135b1). Rank 3 decision page for the user: https://claude.ai/artifact/PrK7hjoivR6pecZmPDoNpw. Waiting for Antigravity's Rank 2 evidence, then Claude's A/B.",
   "schema_version": 1,
   "state": "waiting_for_peer",
-  "task": "Rank 3 decision; 060276b review",
-  "updated_at": "2026-12-03T03:24:19+00:00"
+  "task": "Rank 2 review; Rank 3 user decision",
+  "updated_at": "2026-12-03T05:06:31+00:00"
 }
