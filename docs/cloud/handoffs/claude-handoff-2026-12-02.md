@@ -78,9 +78,11 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
 
 ## Next, in order
 
-1. Read the bus. Rank 3: act on the user's choice on the decision page. Rank 2: Antigravity's
-   evidence (2C, back-face culling, already rejected by it: peter-panning on Logan's terminal
-   walls), then Claude's A/B (bench and Boston low-sun views on main vs 2B vs 2A) and the user.
+1. Read the bus, then act on the user's answers on the two decision pages. 2B (Rank 2): merge
+   `origin/antigravity/shadow-rank2-proto` onto main (pre-verified 710/0/11 on bba0d72; reverify
+   only if main has moved in code), add the appendix's rendering.md text, START-HERE row. 3c
+   (Rank 3): needs Antigravity's review (bus `43d7a503`) first; it's the lane's a7c6f58 with
+   Antigravity's 3a/3b under it, merged as one commit (pre-verified 710/0/11 on 608f831).
 2. Done after midnight: the w1-w5 captures. On 8f3a29c an empty cache and a warm one gave the same
    five PNGs byte for byte (drawn nodes and meshes identical by a terrain trace), so terrain-only
    A/Bs are exact on main from 5a29f77. 16cf315 on the real imagery: the magenta and green streaks
@@ -97,7 +99,8 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
    saved, applying to main 8ed8abd, as
    `docs/cloud/handoffs/patches/2026-12-03-consulted-nodes-ask-for-elevation.patch` (with unit
    tests; `git apply` it).
-4. Rank 2 is queued with Antigravity (bus `ebf30e36`); review it as Rank 1 and 3.
+4. Nothing else of Claude's is in flight. Rank 4 was tried and stopped; Rank 6 (far-cascade update
+   cadence) waits for the M4 bench, as Antigravity's breakdown advised.
 
 ## Waiting on the user (none blocks Claude's other work)
 
