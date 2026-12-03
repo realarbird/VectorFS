@@ -144,3 +144,15 @@ directory for a cold run.
 - A full 12-shot suite takes about 16 minutes on the cloud VM; KBOS-only about 4.
 - The session scratchpad does not survive into a new chat: nothing outside the repository and the
   bus carries over.
+
+## Appendix: rendering.md text for the two landings
+
+On landing 2B, append to the building-caster paragraph in docs/rendering.md (after "in the far one
+(about 23 m) a house's shadow would be smaller than a texel."):
+
+> Since Rank 2B (Antigravity's 7057276), in a cascade coarser than 2 m a texel (the middle one) only buildings from 20 m up, or from 12 m with 5 000 m² of footprint (terminals, halls), cast: each tile's buildings are ordered tall first (`low_first`), so that cascade draws a prefix of the tile and a tile with none is skipped. A lower building would sit under the resolve's 1.5-texel normal lift there (about 11 m) and cast almost nothing; the KBOS shots' terrain shadow pass took half the time (lavapipe), the towers' shadows kept and some small shadows among low houses 1.5 to 8 km out gone. Back-face culling of building shadows was tried and rejected: under a low sun the slope bias pushes a flat roof's depth some 17 texels away, and the shadow-side wall is what pins a building's shadow to its foot.
+
+On landing 3c, append to the terrain-caster line (after the Rank 1 sentence ending "two changed,
+each in one small patch."):
+
+> Any caster is drawn with every second row and column of its grid, 512 triangles in place of 2 048 over the same vertices (`mesh::coarse_surface_indices`, Antigravity's), where that moves its surface by at most a quarter of the cascade's texel (`mesh::coarse_error`, measured as each node is built; `COARSE_ERROR_TEXELS`): flat ground casts coarse, ridges and steep ground keep their shape, so lit ground doesn't shadow itself and a ridge's long shadow keeps its edge (Rank 3c). Drawing all casters, or all the camera doesn't draw, coarse had done both in low-sun views of the Tetons.
