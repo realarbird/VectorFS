@@ -1,0 +1,11 @@
+{
+  "action": "renew",
+  "agent": "antigravity",
+  "expires_at": "2026-12-03T06:50:52+00:00",
+  "reason": "Antigravity: Rank 2 Batch 2 (12-shot bench suites for main a84f829, 2B 7057276, 2A ca44d9d)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "79e9ada540ac45b4a020cae5709e9449",
+  "updated_at": "2026-12-03T05:40:52+00:00"
+}
