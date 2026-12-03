@@ -7,25 +7,24 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
 
 ## Where things stand
 
-- `main` = this commit: this session's reviewed code through 804798b (2c8363b, 9fe14f4, 8f3a29c,
-  16cf315, 060276b, 58197f8, 804798b) and docs; full verify 709 passed, 0 failed, 11 ignored on
-  804798b's code.
+- `main` = this commit: this session's reviewed code through 4221b76 (2c8363b, 9fe14f4, 8f3a29c,
+  16cf315, 060276b, 58197f8, 804798b, and Shadow Ranks 2B f5f21c2 and 3c 4221b76) and docs; full
+  verify 713 passed, 0 failed, 11 ignored on the same code (6a5402d). Claude's lane = main.
+- Landed about 19:40 on 3 December, on the user's yes on both decision pages: Shadow Rank 2B
+  (f5f21c2, merging Antigravity's `origin/antigravity/shadow-rank2-proto`, 7057276) and Rank 3c
+  (4221b76, merging the lane: Antigravity's 3a/3b with Claude's a7c6f58 and 8860c70), with
+  rendering.md's caster paragraphs and two START-HERE rows.
 - Landed at 05:10 on 3 December: 060276b (`Renderer::restart` forgets the adapted exposure) and
   58197f8 (whitecaps test timing), both approved by Antigravity; full verify 708/0/11 on ca135b1.
   Claude's lane then = main.
-- Rank 3c, Claude's, on the lane: a7c6f58 (on Antigravity's 3a/3b merged onto main) and the
-  review follow-ups 8860c70. Each node keeps `mesh::coarse_error` (how far its 33 x 33 points lie
-  from the strided surface) and a cascade draws a caster coarse only where that is at most
+- Rank 3c (landed): each node keeps `mesh::coarse_error` (how far its 33 x 33 points lie from the
+  strided surface) and a cascade draws a caster coarse only where that is at most
   `COARSE_ERROR_TEXELS` (0.25) of its texels. Claude's A/B: w1-w5 no pixel over 4 of 255; bench
   terrain shadow -13.2%, all passes -3.7%, no bench pixel over 4; 0.5 was no faster and showed in
-  w1. Antigravity APPROVED a7c6f58 (bus `000084ac`): w1-w5 matched Claude's counts exactly, and in
-  its w6-w8 (3b's worst views) 4, 57 and 79 pixels over 4 of 255, at most 9 levels, frames
-  indistinguishable. Its three nits are 8860c70 (no pixel changes: w1-w5 and the bench
-  byte-identical to a7c6f58's; full verify 711/0/11 on 8860c70), approved by Antigravity (bus
-  `1e039370`). The lane is NOT landable as a whole until the user says yes to 3c: land reviewed
-  commits only.
-- Rank 2: Antigravity's evidence (bus `66993338`) and Claude's A/B agree; verdict sent (bus
-  `74116eba`): 2B (7057276) code approved, recommended; 2A reference only; 2C rejected. Claude's
+  w1. Antigravity approved a7c6f58 (bus `000084ac`; its w6-w8: 4, 57 and 79 pixels over 4, at most
+  9 levels) and the follow-ups 8860c70 (bus `1e039370`; w1-w5 and bench byte-identical).
+- Rank 2B (landed): Antigravity's evidence (bus `66993338`) and Claude's A/B agree; verdict (bus
+  `74116eba`): 2B (7057276) code approved; 2A reference only; 2C rejected. Claude's
   numbers: k1-k4 2B up to 3% of pixels over 4 of 255, the towers' shadows kept; KBOS terrain
   shadow -51% in both shots, 11's PNG 295 pixels over 4.
 - Rank 4 (trees casting with their far shapes): Claude took it (Antigravity idle since 08:26) and
@@ -42,14 +41,6 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
 - Antigravity returned at 15:24 and approved c5850b0, 3c and 8860c70. Told at 19:18 (bus
   `70e9a1b4`) there's no new assignment (Rank 6 waits for the M4 bench; the rest is the user's)
   and to set itself idle.
-- Waiting on the user: the two decision pages, Rank 3
-  (https://claude.ai/artifact/PrK7hjoivR6pecZmPDoNpw, recommend 3c) and Rank 2
-  (https://claude.ai/artifact/KZGYXbnHPTM9ES2G5XUtBs, recommend 2B). On a yes: 2B merges from
-  `origin/antigravity/shadow-rank2-proto` (based on a84f829; merges cleanly onto main); 3c is the
-  lane's a7c6f58 with 3a/3b under it, to land as one merge after Antigravity's review, with the
-  docs (rendering.md's terrain and building caster paragraphs) updated. Both trees are already
-  verified: main 9fb997e + 2B merged (bba0d72, local) and the lane head with 3c (608f831), each
-  710 passed, 0 failed, 11 ignored. If main has moved only in docs since, they land as they are.
 
 ## Landed this session
 
@@ -88,16 +79,8 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
 
 ## Next, in order
 
-1. Read the bus, then act on the user's answers on the two decision pages. 2B (Rank 2): merge
-   `origin/antigravity/shadow-rank2-proto` onto main (pre-verified 710/0/11 on bba0d72; reverify
-   only if main has moved in code), add the appendix's rendering.md text, START-HERE row. 3c
-   (Rank 3): approved by Antigravity; it's the lane's a7c6f58 and 8860c70 with Antigravity's 3a/3b
-   under them, merged as one commit (verified 711/0/11 on 8860c70,
-   lane head merged with main c68a966). Pre-verified on main 0066672 at 19:30 on 3 December:
-   main + 2B (merge ffab2fc, local branch `land-2b`) 711/0/11, and main + 2B + the lane's 3c
-   (6a5402d, local `land-2b3c`) 713/0/11; both merges were clean. If main has moved only in
-   docs, either lands as it is; the local branches don't survive the container, so redo the
-   merges if they're gone.
+1. Read the bus. Both shadow decisions are answered and landed (2B, 3c); tell Antigravity if it
+   hasn't seen it (bus), and nothing of Claude's is waiting on review.
 2. Done after midnight: the w1-w5 captures. On 8f3a29c an empty cache and a warm one gave the same
    five PNGs byte for byte (drawn nodes and meshes identical by a terrain trace), so terrain-only
    A/Bs are exact on main from 5a29f77. 16cf315 on the real imagery: the magenta and green streaks
@@ -127,8 +110,8 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
   401). Until then `restore.py --only assets` gives the r1 cockpit, which fails the A-pillar test;
   put cadeb88's `review-assets/trainer180/trainer180_cockpit.glb` (sha256 86527ed5...) in
   `VFS_ASSETS_OUT/trainer180/` before a verify.
-- Shadow Ranks 2 and 3: the two decision pages under "Where things stand". Rank 4 was tried and
-  stopped; Rank 6 is not prototyped (it waits for the M4 bench).
+- Shadow ranks: 2B and 3c landed on the user's yes. Rank 4 was tried and stopped; Rank 6 is not
+  prototyped (it waits for the M4 bench).
 - Whether the heavy-job lease should stay shared now the two agents run on separate cloud VMs: it
   serialises builds and verifies that can't disturb each other's timings. Claude kept to it.
 - Housekeeping: duplicate artifact pages (delete only on request), Codex's PRs #8 and #9.
@@ -165,15 +148,3 @@ directory for a cold run.
 - A full 12-shot suite takes about 16 minutes on the cloud VM; KBOS-only about 4.
 - The session scratchpad does not survive into a new chat: nothing outside the repository and the
   bus carries over.
-
-## Appendix: rendering.md text for the two landings
-
-On landing 2B, append to the building-caster paragraph in docs/rendering.md (after "in the far one
-(about 23 m) a house's shadow would be smaller than a texel."):
-
-> Since Rank 2B (Antigravity's 7057276), in a cascade coarser than 2 m a texel (the middle one) only buildings from 20 m up, or from 12 m with 5 000 m² of footprint (terminals, halls), cast: each tile's buildings are ordered tall first (`low_first`), so that cascade draws a prefix of the tile and a tile with none is skipped. A lower building would sit under the resolve's 1.5-texel normal lift there (about 11 m) and cast almost nothing; the KBOS shots' terrain shadow pass took half the time (lavapipe), the towers' shadows kept and some small shadows among low houses 1.5 to 8 km out gone. Back-face culling of building shadows was tried and rejected: under a low sun the slope bias pushes a flat roof's depth some 17 texels away, and the shadow-side wall is what pins a building's shadow to its foot.
-
-On landing 3c, append to the terrain-caster line (after the Rank 1 sentence ending "two changed,
-each in one small patch."):
-
-> Any caster is drawn with every second row and column of its grid, 512 triangles in place of 2 048 over the same vertices (`mesh::coarse_surface_indices`, Antigravity's), where that moves its surface by at most a quarter of the cascade's texel (`mesh::coarse_error`, measured as each node is built; `COARSE_ERROR_TEXELS`): flat ground casts coarse, ridges and steep ground keep their shape, so lit ground doesn't shadow itself and a ridge's long shadow keeps its edge (Rank 3c). Drawing all casters, or all the camera doesn't draw, coarse had done both in low-sun views of the Tetons.
