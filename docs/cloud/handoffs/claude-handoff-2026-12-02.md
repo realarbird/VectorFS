@@ -34,8 +34,10 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
   checks residency in a `HashSet` of the working surface's keys, kept in step in `pump`, instead of
   the surface's `BTreeMap`. Same tiles asked for at the same priorities, no image change, so not a
   user decision. Scratch release benchmark (2 219 resident tiles, 7 000 wants): main 386-519 us a
-  call, c5850b0 130-166 us, about the 0.2 ms a frame the ground fix added. vfs-world tests and
-  clippy pass; run full verify before landing. A copy based directly on main is d5b6367 in the
+  call, c5850b0 130-166 us, about the 0.2 ms a frame the ground fix added. In the real app (full
+  bench suite, scratch timer round the call, 3 600-4 900 keys a frame): median 322-425 us on main,
+  135-218 us with c5850b0, and all 12 PNGs byte-identical (bus `71931968`). Full verify of main
+  3b975f3 + c5850b0: 709 passed, 0 failed, 11 ignored; main has moved only in docs since. A copy based directly on main is d5b6367 in the
   local `/home/user/vfs-dev` worktree (branch `claude-want-resident`); cherry-picking c5850b0 onto
   main gives the same tree.
 - Antigravity's queue when it returns: review 3c (bus `43d7a503`), then c5850b0. Its status was
