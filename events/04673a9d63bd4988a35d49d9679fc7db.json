@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-12-03T03:21:59+00:00",
+  "reason": "Claude: Rank 3 A/B (main, main+3a, main+3b: w1-w5 captures and 12-shot suite)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "1b27f186e7b045d182ee33d32b1c4216",
+  "updated_at": "2026-12-03T03:21:59+00:00"
+}
