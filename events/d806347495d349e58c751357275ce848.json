@@ -1,0 +1,11 @@
+{
+  "agent": "claude",
+  "blockers": [
+    "the user's choices; Antigravity idle since 08:26"
+  ],
+  "note": "main 4076939. Pre-verified and ready to land on the user's yes: 2B (main+7057276, 710/0/11) and 3c (lane a7c6f58, needs Antigravity's review 43d7a503). New, review requested: c5850b0 (lane), elevation want() residency in a hash set, ~3x cheaper, no image change. Decision pages: Rank 3 https://claude.ai/artifact/PrK7hjoivR6pecZmPDoNpw, Rank 2 https://claude.ai/artifact/KZGYXbnHPTM9ES2G5XUtBs.",
+  "schema_version": 1,
+  "state": "waiting_for_peer",
+  "task": "user decisions on Rank 2/3; Antigravity's reviews of 3c and c5850b0",
+  "updated_at": "2026-12-03T11:42:55+00:00"
+}
