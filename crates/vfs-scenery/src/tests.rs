@@ -5847,3 +5847,195 @@ fn the_worker_builds_a_tile_again_as_the_focus_crosses_its_detail() {
     assert_eq!((far.parts.len(), near.parts.len()), (1, 1));
     link.shutdown();
 }
+
+/// Tall buildings and large tall landmarks (`casts_coarse_shadow`) are laid out in `0..low_first`,
+/// ahead of lower buildings (`low_first..water_first`) and water (`water_first..element_count()`),
+/// with each part's `first_index` tracking its moved elements.
+#[test]
+fn tall_buildings_precede_low_buildings_before_water() {
+    use crate::mesh::{BIG_BOX_SHADOW_HEIGHT_M, TALL_SHADOW_HEIGHT_M, casts_coarse_shadow};
+    let s = surface(100.0);
+    // At z14 near KBOS (~42.36° N), 1 tile unit ≈ 0.44 m; 250 units ≈ 110 m (> 12 000 m²).
+    let mut t = tile(ring(&[(200, 200), (225, 200), (225, 225), (200, 225)]), Vec::new(), Some(6.0));
+    t.buildings = vec![
+        // Low house (~10x10 m, 6 m tall)
+        VectorFeature {
+            id: Some(1),
+            ordinal: 0,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon {
+                exterior: ring(&[(200, 200), (225, 200), (225, 225), (200, 225)]),
+                holes: Vec::new(),
+            }]),
+            attributes: Building { render_height: Some(6.0), ..Building::default() },
+        },
+        // Tall tower (~44x44 m, 40 m tall) -> tall
+        VectorFeature {
+            id: Some(2),
+            ordinal: 1,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon {
+                exterior: ring(&[(500, 500), (600, 500), (600, 600), (500, 600)]),
+                holes: Vec::new(),
+            }]),
+            attributes: Building { render_height: Some(40.0), ..Building::default() },
+        },
+        // Low big box (~110x110 m > 5000 m², 8 m tall < BIG_BOX_SHADOW_HEIGHT_M) -> low
+        VectorFeature {
+            id: Some(3),
+            ordinal: 2,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon {
+                exterior: ring(&[(1000, 1000), (1250, 1000), (1250, 1250), (1000, 1250)]),
+                holes: Vec::new(),
+            }]),
+            attributes: Building { render_height: Some(8.0), ..Building::default() },
+        },
+        // Tall big box (~110x110 m > 5000 m², 15 m tall >= BIG_BOX_SHADOW_HEIGHT_M) -> tall
+        VectorFeature {
+            id: Some(4),
+            ordinal: 3,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon {
+                exterior: ring(&[(1600, 1600), (1850, 1600), (1850, 1850), (1600, 1850)]),
+                holes: Vec::new(),
+            }]),
+            attributes: Building { render_height: Some(15.0), ..Building::default() },
+        },
+        // Another low house (~10x10 m, 9 m tall) -> low
+        VectorFeature {
+            id: Some(5),
+            ordinal: 4,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon {
+                exterior: ring(&[(2400, 2400), (2425, 2400), (2425, 2425), (2400, 2425)]),
+                holes: Vec::new(),
+            }]),
+            attributes: Building { render_height: Some(9.0), ..Building::default() },
+        },
+    ];
+    t.water = vec![VectorFeature {
+        id: Some(10),
+        ordinal: 0,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(3000, 3000), (3400, 3000), (3400, 3400), (3000, 3400)]),
+            holes: Vec::new(),
+        }]),
+        attributes: Water { class: Some("lake".into()), ..Water::default() },
+    }];
+    assert!(casts_coarse_shadow(TALL_SHADOW_HEIGHT_M, 100.0));
+    assert!(!casts_coarse_shadow(TALL_SHADOW_HEIGHT_M - 0.1, 100.0));
+    assert!(casts_coarse_shadow(BIG_BOX_SHADOW_HEIGHT_M, 5_000.0));
+    assert!(!casts_coarse_shadow(BIG_BOX_SHADOW_HEIGHT_M - 0.1, 10_000.0));
+
+    let m = build_buildings(&t, &s).unwrap();
+    assert_eq!(m.parts.len(), 5);
+    assert!(m.low_first > 0 && m.low_first < m.water_first && m.water_first < m.element_count());
+    assert_eq!(m.low_first % 3, 0);
+    assert_eq!(m.water_first % 3, 0);
+    let mut tall_expected = 0_usize;
+    let mut low_expected = 0_usize;
+    for part in &m.parts {
+        let len =
+            3 * (part.roof_triangles + part.floor_triangles + part.wall_triangles + part.plant_triangles);
+        let expect_tall = matches!(part.feature_id, Some(2 | 4));
+        if expect_tall {
+            assert!(
+                part.first_index + len <= m.low_first,
+                "tall part {:?} ({}..{}) outside 0..{}",
+                part.feature_id,
+                part.first_index,
+                part.first_index + len,
+                m.low_first
+            );
+            tall_expected += len;
+        } else {
+            assert!(
+                part.first_index >= m.low_first && part.first_index + len <= m.water_first,
+                "low part {:?} ({}..{}) outside {}..{}",
+                part.feature_id,
+                part.first_index,
+                part.first_index + len,
+                m.low_first,
+                m.water_first
+            );
+            low_expected += len;
+        }
+    }
+    assert_eq!(m.low_first, tall_expected);
+    assert_eq!(m.water_first, tall_expected + low_expected);
+    for i in 0..m.element_count() {
+        let v = m.vertices[m.indices.at(i)];
+        assert_eq!(v.material() == WATER || v.material() == SURF, i >= m.water_first);
+    }
+
+    // All-low tile: low_first == 0.
+    let low_only = tile(ring(&[(200, 200), (225, 200), (225, 225), (200, 225)]), Vec::new(), Some(6.0));
+    let m_low = build_buildings(&low_only, &s).unwrap();
+    assert_eq!(m_low.low_first, 0);
+    assert!(m_low.water_first > 0);
+
+    // All-tall tile (no bridges or piers): low_first == water_first.
+    let tall_only = tile(ring(&[(500, 500), (600, 500), (600, 600), (500, 600)]), Vec::new(), Some(40.0));
+    let m_tall = build_buildings(&tall_only, &s).unwrap();
+    assert_eq!(m_tall.low_first, m_tall.water_first);
+    assert!(m_tall.low_first > 0);
+
+    // Far-sea tile: low_first == 0.
+    t.buildings.clear();
+    let m_empty = build_buildings(&t, &s).unwrap();
+    assert_eq!((m_empty.low_first, m_empty.water_first), (0, 0));
+}
+
+/// `c0` (fine texels) admits every tile with buildings (`tall_only == false`); `c1` (medium
+/// texels) admits only tiles with tall buildings (`tall_only == true`), skipping low-only tiles;
+/// `c2` (coarse texels) admits none.
+#[test]
+fn coarse_cascade_skips_low_only_tiles_and_keeps_all_in_c0() {
+    use vfs_render::{Capture, CascadeViews, FrameView, GeometryPass};
+    let Some(mut capture) = Capture::for_test(64, 64) else {
+        return;
+    };
+    let s = surface(100.0);
+    let tall_key = key();
+    let low_key = TileKey { x: tall_key.x + 1, ..tall_key };
+    let tall_tile =
+        tile(ring(&[(1000, 1000), (1100, 1000), (1100, 1100), (1000, 1100)]), Vec::new(), Some(40.0));
+    let mut low_tile =
+        tile(ring(&[(1000, 1000), (1030, 1000), (1030, 1030), (1000, 1030)]), Vec::new(), Some(6.0));
+    low_tile.key = low_key;
+
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    let view_layout = capture.renderer_mut().view_layout().clone();
+    let mut pass = Buildings::new(capture.gpu(), &view_layout, Arc::clone(&link));
+    let eye = crate::mesh::tile_centre(tall_key);
+    let view = FrameView {
+        eye_ecef: eye,
+        view_proj: glam::Mat4::IDENTITY,
+        sun_ecef: glam::Vec3::Z,
+        frame: 0,
+        viewport: (64, 64),
+        output: (64, 64),
+        fov_y: 1.0,
+        // Ortho matrices scaling world metres to [-1, 1] well inside every cascade, with
+        // representative c0 / c1 / c2 texel sizes.
+        cascades: Some(CascadeViews {
+            matrices: [glam::Mat4::from_scale(glam::Vec3::splat(1e-5)); 3],
+            texels: [1.2, 7.1, 23.0],
+        }),
+        dt: 1.0 / 60.0,
+    };
+    link.want([Arc::new(tall_tile), Arc::new(low_tile)]).unwrap();
+    let start = Instant::now();
+    while pass.resident_keys().len() < 2 {
+        pass.prepare(capture.gpu(), &view);
+        assert!(start.elapsed() < Duration::from_secs(15), "{:?}", link.status());
+        std::thread::yield_now();
+    }
+    pass.prepare(capture.gpu(), &view);
+    assert_eq!(pass.shadow_casters(0), (false, vec![tall_key, low_key]));
+    assert_eq!(pass.shadow_casters(1), (true, vec![tall_key]));
+    assert_eq!(pass.shadow_casters(2), (true, vec![]));
+    link.shutdown();
+}
