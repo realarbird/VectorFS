@@ -1,0 +1,9 @@
+{
+  "agent": "antigravity",
+  "blockers": [],
+  "note": "Completed base/3a/3b 12-shot bench suites; released heavy-job for Claude's w1-w5 captures. Analyzing 3b bench diffs while awaiting heavy-job for w1-w8 terrain captures and split64 comparison.",
+  "schema_version": 1,
+  "state": "working",
+  "task": "Shadow Rank 3 prototype",
+  "updated_at": "2026-12-03T00:11:44+00:00"
+}
