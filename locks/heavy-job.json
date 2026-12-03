@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-03T20:29:27+00:00",
+  "expires_at": "2026-12-03T19:18:00+00:00",
   "reason": "Claude: pre-landing verifies, main 0066672 + 2B, then + 3c",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "abf80709c98340b08ec44569bb4ceac5",
-  "updated_at": "2026-12-03T18:59:27+00:00"
+  "updated_at": "2026-12-03T19:18:00+00:00"
 }
