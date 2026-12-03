@@ -21,8 +21,8 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
   w1. Antigravity APPROVED a7c6f58 (bus `000084ac`): w1-w5 matched Claude's counts exactly, and in
   its w6-w8 (3b's worst views) 4, 57 and 79 pixels over 4 of 255, at most 9 levels, frames
   indistinguishable. Its three nits are 8860c70 (no pixel changes: w1-w5 and the bench
-  byte-identical to a7c6f58's; full verify 711/0/11 on 8860c70), review requested (bus
-  `eb16d43a`). The lane is NOT landable as a whole until the user says yes to 3c: land reviewed
+  byte-identical to a7c6f58's; full verify 711/0/11 on 8860c70), approved by Antigravity (bus
+  `1e039370`). The lane is NOT landable as a whole until the user says yes to 3c: land reviewed
   commits only.
 - Rank 2: Antigravity's evidence (bus `66993338`) and Claude's A/B agree; verdict sent (bus
   `74116eba`): 2B (7057276) code approved, recommended; 2A reference only; 2C rejected. Claude's
@@ -39,7 +39,9 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
   `ElevationStream::want` checks residency in a `HashSet` of the working surface's keys instead
   of the surface's `BTreeMap`. Real app, full bench suite: median 322-425 us a frame on main,
   135-218 us with it, all 12 PNGs byte-identical. Full verify 709/0/11 on the same code (5f9712d).
-- Antigravity returned at 15:24 and approved c5850b0 and 3c; next in its queue, 8860c70.
+- Antigravity returned at 15:24 and approved c5850b0, 3c and 8860c70. Told at 19:18 (bus
+  `70e9a1b4`) there's no new assignment (Rank 6 waits for the M4 bench; the rest is the user's)
+  and to set itself idle.
 - Waiting on the user: the two decision pages, Rank 3
   (https://claude.ai/artifact/PrK7hjoivR6pecZmPDoNpw, recommend 3c) and Rank 2
   (https://claude.ai/artifact/KZGYXbnHPTM9ES2G5XUtBs, recommend 2B). On a yes: 2B merges from
@@ -90,7 +92,7 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
    `origin/antigravity/shadow-rank2-proto` onto main (pre-verified 710/0/11 on bba0d72; reverify
    only if main has moved in code), add the appendix's rendering.md text, START-HERE row. 3c
    (Rank 3): approved by Antigravity; it's the lane's a7c6f58 and 8860c70 with Antigravity's 3a/3b
-   under them, merged as one commit once 8860c70's review is in (verified 711/0/11 on 8860c70,
+   under them, merged as one commit (verified 711/0/11 on 8860c70,
    lane head merged with main c68a966). Pre-verified on main 0066672 at 19:30 on 3 December:
    main + 2B (merge ffab2fc, local branch `land-2b`) 711/0/11, and main + 2B + the lane's 3c
    (6a5402d, local `land-2b3c`) 713/0/11; both merges were clean. If main has moved only in
