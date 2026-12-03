@@ -1,10 +1,10 @@
 {
-  "agent": "antigravity",
-  "expires_at": "2026-12-03T15:59:32+00:00",
-  "reason": "Antigravity: release builds + w1-w8 terrain captures for Rank 3c (a7c6f58) vs main (a47445c)",
+  "agent": "claude",
+  "expires_at": "2026-12-03T17:37:08+00:00",
+  "reason": "Claude: 3c review follow-up 8860c70, w1-w5 + bench before/after (expect byte-identical)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "f16453c887d6481aa6e317f9b46223e0",
-  "updated_at": "2026-12-03T15:59:32+00:00"
+  "state": "held",
+  "token": "8b2d3ab407ce4543b95d5ce8bfef8f78",
+  "updated_at": "2026-12-03T16:07:08+00:00"
 }
