@@ -234,6 +234,15 @@ fn edge_indices() -> impl Iterator<Item = u32> {
 /// How many of [`indices`] draw the grid itself; the skirts follow.
 pub const SURFACE_INDICES: u32 = ((GRID - 1) * (GRID - 1) * 6) as u32;
 
+/// Vertex stride for the coarse shadow surface: every second vertex along both axes (16x16 cells,
+/// 512 triangles) over the same [`GRID`]x[`GRID`] vertex buffer.
+pub const COARSE_STRIDE: usize = 2;
+const _: () = assert!((GRID - 1).is_multiple_of(COARSE_STRIDE));
+
+/// How many indices [`coarse_surface_indices`] returns: 16x16 cells, no skirts.
+pub const COARSE_SURFACE_INDICES: u32 =
+    (((GRID - 1) / COARSE_STRIDE) * ((GRID - 1) / COARSE_STRIDE) * 6) as u32;
+
 /// Triangles shared by every node: the grid, then a strip from each edge down to its skirt.
 pub fn indices() -> Vec<u32> {
     let n = GRID as u32;
@@ -252,6 +261,22 @@ pub fn indices() -> Vec<u32> {
             let e = side * n + k;
             let (a, b) = (edges[e as usize], edges[e as usize + 1]);
             let (c, d) = (skirt_base + e, skirt_base + e + 1);
+            out.extend_from_slice(&[a, c, b, b, c, d]);
+        }
+    }
+    out
+}
+
+/// Strided surface triangles over the same [`GRID`]x[`GRID`] vertices, using only even rows and
+/// columns, wound identically to [`indices`] and omitting skirts.
+pub fn coarse_surface_indices() -> Vec<u32> {
+    let n = GRID as u32;
+    let step = COARSE_STRIDE as u32;
+    let mut out = Vec::with_capacity(COARSE_SURFACE_INDICES as usize);
+    for j in (0..n - 1).step_by(COARSE_STRIDE) {
+        for i in (0..n - 1).step_by(COARSE_STRIDE) {
+            let a = j * n + i;
+            let (b, c, d) = (a + step, a + step * n, a + step * n + step);
             out.extend_from_slice(&[a, c, b, b, c, d]);
         }
     }
@@ -290,6 +315,69 @@ mod tests {
         assert!(surface.iter().all(|&i| i < grid));
         assert!(skirts.chunks(3).all(|triangle| triangle.iter().any(|&i| i >= grid)));
         assert_eq!(skirts.len(), 4 * (GRID - 1) * 6);
+    }
+
+    #[test]
+    fn coarse_surface_covers_the_same_square_on_even_vertices_with_same_winding() {
+        let n = GRID as u32;
+        let grid = n * n;
+        let full_all = indices();
+        let full = &full_all[..SURFACE_INDICES as usize];
+        let coarse = coarse_surface_indices();
+        assert_eq!(coarse.len(), COARSE_SURFACE_INDICES as usize);
+        assert_eq!(COARSE_SURFACE_INDICES, 16 * 16 * 6);
+
+        // No skirt indices; every referenced vertex lies on an even column and an even row.
+        for &idx in &coarse {
+            assert!(idx < grid, "coarse index {idx} reaches past surface vertices");
+            let (col, row) = (idx % n, idx / n);
+            assert_eq!(col % 2, 0, "column {col} is odd");
+            assert_eq!(row % 2, 0, "row {row} is odd");
+        }
+
+        let signed_area_2 = |tri: &[u32; 3]| -> i64 {
+            let xy = |idx: u32| ((idx % n) as i64, (idx / n) as i64);
+            let ((ax, ay), (bx, by), (cx, cy)) = (xy(tri[0]), xy(tri[1]), xy(tri[2]));
+            (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+        };
+        let (full_tris, full_rem) = full.as_chunks::<3>();
+        assert!(full_rem.is_empty());
+        let (coarse_tris, coarse_rem) = coarse.as_chunks::<3>();
+        assert!(coarse_rem.is_empty());
+        let full_sign = signed_area_2(&full_tris[0]).signum();
+        assert_ne!(full_sign, 0);
+        let full_area: i64 = full_tris.iter().map(signed_area_2).sum();
+
+        let cells_per_side = (GRID - 1) / COARSE_STRIDE;
+        let mut cell_triangles = vec![0usize; cells_per_side * cells_per_side];
+        let mut min_col = u32::MAX;
+        let mut max_col = 0;
+        let mut min_row = u32::MAX;
+        let mut max_row = 0;
+        let mut coarse_area = 0i64;
+        for tri in coarse_tris {
+            let area = signed_area_2(tri);
+            assert_eq!(area.signum(), full_sign, "triangle {tri:?} has reversed winding");
+            assert_eq!(area.abs(), (COARSE_STRIDE * COARSE_STRIDE) as i64);
+            coarse_area += area;
+            let cols = [tri[0] % n, tri[1] % n, tri[2] % n];
+            let rows = [tri[0] / n, tri[1] / n, tri[2] / n];
+            let c0 = *cols.iter().min().unwrap();
+            let c1 = *cols.iter().max().unwrap();
+            let r0 = *rows.iter().min().unwrap();
+            let r1 = *rows.iter().max().unwrap();
+            assert_eq!(c1 - c0, COARSE_STRIDE as u32);
+            assert_eq!(r1 - r0, COARSE_STRIDE as u32);
+            min_col = min_col.min(c0);
+            max_col = max_col.max(c1);
+            min_row = min_row.min(r0);
+            max_row = max_row.max(r1);
+            let cell = (r0 as usize / COARSE_STRIDE) * cells_per_side + (c0 as usize / COARSE_STRIDE);
+            cell_triangles[cell] += 1;
+        }
+        assert_eq!(coarse_area, full_area);
+        assert_eq!((min_col, max_col, min_row, max_row), (0, n - 1, 0, n - 1));
+        assert!(cell_triangles.iter().all(|&count| count == 2));
     }
 
     #[test]
