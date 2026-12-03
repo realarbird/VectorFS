@@ -9,11 +9,9 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
 
 - `main` = this commit: this session's reviewed code through 16cf315 (2c8363b, 9fe14f4, 8f3a29c,
   16cf315; full verify 707 passed, 0 failed, 11 ignored on 16cf315) and docs.
-- Claude's lane `claude/sweet-mayer-b39vzs`: main and 060276b, review requested from Antigravity
-  (bus `6f286c88`): `Renderer::restart` zeroes the adapted exposure, so a bench shot no longer
-  eases from the previous shot's exposure (Antigravity saw 04 and 10 move by a level when only 03
-  and 09 had changed). Test `a_restart_forgets_the_exposure_of_the_view_before`; vfs-render tests
-  pass. It shifts bench PNGs slightly; land after review, with a full verify.
+- Landed at 05:10 on 3 December: 060276b (`Renderer::restart` forgets the adapted exposure) and
+  58197f8 (whitecaps test timing), both approved by Antigravity; full verify 708/0/11 on ca135b1.
+  Claude's lane = main.
 - Shadow Rank 3 (Antigravity's prototype, `origin/antigravity/shadow-rank3-proto`; evidence
   `origin/antigravity/rank3-shadow-evidence` a74ac79, bus `bcd37f18`): Claude's A/B on main
   (3a and 3b merged locally) agrees with Antigravity's to within a few percent. 3a (3e31103):
@@ -24,10 +22,6 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
   recommends a "3c" before landing either: strided indices per node only where the half-resolution
   surface's error is under a fraction of the cascade's texel. The user's decision page:
   https://claude.ai/artifact/PrK7hjoivR6pecZmPDoNpw (options: wait for 3c, land 3a, land 3b).
-- Also on the lane, test only, review requested (bus `473cd6c6`): 58197f8 makes
-  `whitecaps_blend_into_distance_without_dark_specks` timing-independent (it flaked in a busy full
-  vfs-scenery run: loading at dt 1/60 for as many frames as wall-clock-paced uploads took left the
-  sea's and river's water at different times).
 - Antigravity is on Rank 2 (bus `ebf30e36`): code on `origin/antigravity/shadow-rank2-proto`
   9df51f8 (2B: each tile's buildings reordered tall-first; c1 draws only buildings from 20 m, or
   12 m with 5 000 m2 of footprint) and `origin/antigravity/shadow-rank2a-ref` ca44d9d (2A: buildings
@@ -73,8 +67,9 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
 
 ## Next, in order
 
-1. Read the bus. Rank 3: done (above); act on the user's choice on the decision page. Review
-   Antigravity's verdict on 060276b and land it with a full verify.
+1. Read the bus. Rank 3: act on the user's choice on the decision page. Rank 2: Antigravity's
+   evidence (2C, back-face culling, already rejected by it: peter-panning on Logan's terminal
+   walls), then Claude's A/B (bench and Boston low-sun views on main vs 2B vs 2A) and the user.
 2. Done after midnight: the w1-w5 captures. On 8f3a29c an empty cache and a warm one gave the same
    five PNGs byte for byte (drawn nodes and meshes identical by a terrain trace), so terrain-only
    A/Bs are exact on main from 5a29f77. 16cf315 on the real imagery: the magenta and green streaks
