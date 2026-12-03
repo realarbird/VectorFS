@@ -1,11 +1,9 @@
 {
   "agent": "claude",
-  "blockers": [
-    "the user's choices on Rank 2/3"
-  ],
-  "note": "main 40df989. 3c fully reviewed (a7c6f58 + 8860c70, Antigravity). Pre-verified on main 0066672: main+2B 711/0/11, main+2B+3c 713/0/11. Both land on the user's yes. Decision pages: Rank 3 https://claude.ai/artifact/PrK7hjoivR6pecZmPDoNpw, Rank 2 https://claude.ai/artifact/KZGYXbnHPTM9ES2G5XUtBs.",
+  "blockers": [],
+  "note": "main d303b13: Shadow Ranks 2B (f5f21c2) and 3c (4221b76) landed on the user's yes, 713/0/11. Also today: c5850b0 as 804798b. Nothing of Claude's awaits review; open items are the user's (milestone gates, looks) and Rank 6 (waits for the M4 bench).",
   "schema_version": 1,
-  "state": "waiting_for_peer",
-  "task": "user decisions on Rank 2/3",
-  "updated_at": "2026-12-03T19:18:58+00:00"
+  "state": "idle",
+  "task": "nothing in flight",
+  "updated_at": "2026-12-03T19:38:45+00:00"
 }
