@@ -256,6 +256,9 @@ impl<K: Eq + Hash> Backoff<K> {
 pub struct ElevationStream {
     fetcher: Fetcher<TerrainTile>,
     working: SurfaceSnapshot,
+    /// The keys of `working`'s tiles, for `want`'s check per wanted tile: a hash lookup is a few
+    /// times cheaper than the sorted map's. `working` gains tiles only in `pump`.
+    resident: HashSet<TileKey>,
     terrain: Arc<WorldTerrain>,
     backoff: Backoff,
 }
@@ -265,6 +268,7 @@ impl ElevationStream {
         let terrain = Arc::new(WorldTerrain::new(initial.clone()));
         Self {
             fetcher: Fetcher::new(terrarium(cache_root), 4, TerrainTile::from_png_mended),
+            resident: initial.tiles().keys().copied().collect(),
             working: initial,
             terrain,
             backoff: Backoff::default(),
@@ -289,9 +293,10 @@ impl ElevationStream {
     /// tiles are skipped.
     pub fn want(&mut self, keys: impl IntoIterator<Item = (TileKey, f32)>) -> usize {
         let mut best: HashMap<TileKey, f32> = HashMap::new();
+        let now = Instant::now();
         for (key, priority) in keys {
             let key = ancestor(key, CONTACT_ZOOM);
-            if self.working.tiles().contains_key(&key) || !self.backoff.may_ask(key) {
+            if self.resident.contains(&key) || !self.backoff.may_ask_at(key, now) {
                 continue;
             }
             let entry = best.entry(key).or_insert(priority);
@@ -306,8 +311,13 @@ impl ElevationStream {
     pub fn pump(&mut self) -> bool {
         let mut changed = false;
         for (key, result) in self.fetcher.poll() {
-            match result.and_then(|tile| self.working.insert_tile(Arc::new(tile))) {
-                Ok(()) => {
+            let inserted = result.and_then(|tile| {
+                let resident = tile.key;
+                self.working.insert_tile(Arc::new(tile)).map(|()| resident)
+            });
+            match inserted {
+                Ok(resident) => {
+                    self.resident.insert(resident);
                     self.backoff.succeeded(key);
                     changed = true;
                 }
@@ -317,6 +327,7 @@ impl ElevationStream {
                 }
             }
         }
+        debug_assert_eq!(self.resident.len(), self.working.tiles().len());
         if changed {
             self.terrain.publish(self.working.clone());
         }
@@ -373,6 +384,7 @@ mod tests {
         (
             ElevationStream {
                 fetcher: Fetcher { shared, results },
+                resident: initial.tiles().keys().copied().collect(),
                 working: initial,
                 terrain,
                 backoff: Backoff::default(),
@@ -466,6 +478,23 @@ mod tests {
             assert_eq!(after.sample(runway.lat, runway.lon).tile_key, "held");
             assert!(before.resolved_msl(runway.lat, runway.lon, CONTACT_ZOOM).is_some());
         }
+    }
+
+    #[test]
+    fn resident_tiles_are_not_asked_for_whether_they_started_resident_or_arrived() {
+        let (mut stream, send) = stream(surface());
+        let root = TileKey::new(0, 0, 0).unwrap();
+        let key = TileKey::at(43.6f64.to_radians(), (-110.7f64).to_radians(), CONTACT_ZOOM).unwrap();
+        let deeper = TileKey { z: CONTACT_ZOOM + 2, x: key.x << 2, y: key.y << 2 };
+        assert_eq!(
+            stream.want([(root, 1.0), (key, 1.0), (deeper, 0.5)]),
+            1,
+            "only the contact tile is missing"
+        );
+        send.send((key, Ok(tile(key, 50.0)))).unwrap();
+        assert!(stream.pump());
+        assert_eq!(stream.want([(root, 1.0), (key, 1.0), (deeper, 0.5)]), 0);
+        assert!(stream.fetcher.shared.queue.lock().unwrap().wanted.is_empty());
     }
 
     #[test]
