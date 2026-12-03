@@ -1,10 +1,10 @@
 {
-  "agent": "antigravity",
-  "expires_at": "2026-12-03T00:11:39+00:00",
-  "reason": "Antigravity: Shadow Rank 3a (3e31103) 12-shot bench suite (--frames 5)",
+  "agent": "claude",
+  "expires_at": "2026-12-03T01:12:04+00:00",
+  "reason": "Claude: w1-w5 terrain captures (w4 specks for 16cf315; cold vs warm on 8f3a29c)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "024a57061c8e4246a85e8b7b2f53ab49",
-  "updated_at": "2026-12-03T00:11:39+00:00"
+  "state": "held",
+  "token": "1c86517807ef46028987c46a60df9d37",
+  "updated_at": "2026-12-03T00:12:04+00:00"
 }
