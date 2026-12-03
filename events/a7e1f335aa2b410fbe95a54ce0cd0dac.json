@@ -1,0 +1,11 @@
+{
+  "action": "renew",
+  "agent": "antigravity",
+  "expires_at": "2026-12-03T02:14:25+00:00",
+  "reason": "Antigravity: Shadow Rank 3 w1-w8 worst-case terrain captures (before x2, 3a, 3b) + split64 comparison",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "136d8a66f972475ca38e432174dccc18",
+  "updated_at": "2026-12-03T01:14:25+00:00"
+}
