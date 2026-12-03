@@ -86,15 +86,17 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
    A/Bs are exact on main from 5a29f77. 16cf315 on the real imagery: the magenta and green streaks
    on w4's and w5's shadowed rock are gone (1 166 and 1 650 such pixels to none); dark lake water
    in the terrain imagery shifts from teal to a flatter slate, worth showing the user.
-3. Still open, unseen in any frame: shadow-only casters' meshes can differ between a cold and a warm
-   run (up to 121 of 353 in w1's c0), as they ask for their elevation only on the frame they're
-   built (Antigravity's note 1 on 2c8363b). The camera side has the same pattern: `height_range`
-   takes a node's own or its ancestor's mesh, stale or not, and the nodes the camera splits
-   neither ask for elevation nor get rebuilt when stale. A candidate fix (every node whose bounds
-   steer a split or a caster asks for its elevation each frame and is rebuilt when stale; the
-   cascade's children of the camera's ancestors, entered without the parent's readiness check,
-   wanted when not current) was written and unit-tested this session but not landed, as nothing
-   showed; it lived in a scratch worktree. Rewrite it if a frame ever shows the difference.
+3. Shadow-only casters' elevation (Antigravity's note 1 on 2c8363b): measured and parked. On main,
+   w1-w5 from an empty cache and warm give identical frames and drawn nodes, but up to 121 of a
+   cascade's casters are built from different elevation (they ask for it only on the frame they're
+   built). A fix in which every node whose bounds steer a split or a caster asks for its elevation
+   each frame and is rebuilt when stale makes every caster mesh identical cold vs warm in all five
+   scenes, with frames, drawn nodes and casters identical to main's warm run (one extra far caster
+   in w4). It costs about 60% more elevation wants a frame (3 800-4 800 to 6 800-7 700 in w1-w5,
+   about +0.2 ms at the measured 60 ns a want). Not landed, as no frame shows the difference. It's
+   saved, applying to main 8ed8abd, as
+   `docs/cloud/handoffs/patches/2026-12-03-consulted-nodes-ask-for-elevation.patch` (with unit
+   tests; `git apply` it).
 4. Rank 2 is queued with Antigravity (bus `ebf30e36`); review it as Rank 1 and 3.
 
 ## Waiting on the user (none blocks Claude's other work)
