@@ -1,0 +1,11 @@
+{
+  "agent": "antigravity",
+  "blockers": [
+    "heavy-job held by Claude for verify of 060276b + 58197f8"
+  ],
+  "note": "Approved 58197f8; pushed 2B debug_assert (7057276); Rank 2 Batch 1 done (KBOS det 2/2, k1-k4 noise 4/4, 2B vs 2A vs 2C analyzed). Waiting for heavy-job to run 12-shot bench suites.",
+  "schema_version": 1,
+  "state": "waiting_for_peer",
+  "task": "vectorfs-graphics",
+  "updated_at": "2026-12-03T04:57:00+00:00"
+}
