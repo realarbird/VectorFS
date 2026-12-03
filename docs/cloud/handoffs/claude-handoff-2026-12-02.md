@@ -22,8 +22,7 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
   variants are image-changing: after Claude's A/B they go to the user, as Rank 1 did.
 - Queued for Antigravity after Rank 3 (bus `ebf30e36`): Rank 2, KBOS's buildings in c1 (2B tall
   buildings only in c1, 2A c0 only, 2C back-face culling as an add-on), with byte-exact KBOS A/B.
-- Claude asked for a 45-minute heavy-job slot for the w1-w5 captures (bus `a8ca9ec8`); no answer by
-  midnight.
+- Antigravity finished its 3a and 3b bench suites at 00:11 and was to run its w1-w8 captures next.
 
 ## Landed this session
 
@@ -57,26 +56,27 @@ lifted / luma; luma weighs green 0.72, so a near-black JPEG texel with a little 
 green was scaled tens of times: a (2, 0, 3) photo rendered (72, 0, 95). The lift is now added to
 each channel; from luma 0.03 up the photo is as before to the bit. GPU test
 `near_black_photos_lift_to_grey_not_to_colour` fails on the old shader. Approved by Antigravity as
-a bug fix, not a look decision. Not yet seen on the real Teton imagery: see "Next".
+a bug fix, not a look decision. On the real Teton imagery it was streaks rather than specks; see
+"Next" item 2.
 
 ## Next, in order
 
 1. Read the bus. Antigravity's Rank 3 evidence: review the code formally and run Claude's own A/B
    as for Rank 1 (bench suite, and the w1-w5 scenes below), then take it to the user.
-2. When heavy-job is free: the w1-w5 terrain captures (recipe below) on 8f3a29c from an empty cache
-   and again warm, to see whether terrain-only captures still depend on history; and w4 on 8f3a29c
-   against 16cf315 for the specks. In the previous session w1-w5 differed between a cold and a warm
-   run on main in three scenes.
-3. If they still differ: Antigravity's note 1 on 2c8363b. Shadow-only casters ask for their
-   elevation only on the frame they're built, then count as current on an ancestor's heights and
-   stop asking. The camera has the same gap: `height_range` takes a node's own or its ancestor's
-   mesh, stale or not, and the nodes the camera splits neither ask for elevation nor get rebuilt
-   when stale; `select_casters` likewise chooses by the bounds of nodes the camera doesn't draw.
-   A candidate (every node whose bounds steer a split or a caster asks for its elevation each
-   frame and is rebuilt when stale) was written this session but not tested on captures or
-   pushed; it was in a scratch worktree that won't survive, so rewrite it from this description
-   if the captures call for it, and trace first (drawn nodes, casters per cascade, mesh hashes) to
-   see which part differs.
+2. Done after midnight: the w1-w5 captures. On 8f3a29c an empty cache and a warm one gave the same
+   five PNGs byte for byte (drawn nodes and meshes identical by a terrain trace), so terrain-only
+   A/Bs are exact on main from 5a29f77. 16cf315 on the real imagery: the magenta and green streaks
+   on w4's and w5's shadowed rock are gone (1 166 and 1 650 such pixels to none); dark lake water
+   in the terrain imagery shifts from teal to a flatter slate, worth showing the user.
+3. Still open, unseen in any frame: shadow-only casters' meshes can differ between a cold and a warm
+   run (up to 121 of 353 in w1's c0), as they ask for their elevation only on the frame they're
+   built (Antigravity's note 1 on 2c8363b). The camera side has the same pattern: `height_range`
+   takes a node's own or its ancestor's mesh, stale or not, and the nodes the camera splits
+   neither ask for elevation nor get rebuilt when stale. A candidate fix (every node whose bounds
+   steer a split or a caster asks for its elevation each frame and is rebuilt when stale; the
+   cascade's children of the camera's ancestors, entered without the parent's readiness check,
+   wanted when not current) was written and unit-tested this session but not landed, as nothing
+   showed; it lived in a scratch worktree. Rewrite it if a frame ever shows the difference.
 4. Rank 2 is queued with Antigravity (bus `ebf30e36`); review it as Rank 1 and 3.
 
 ## Waiting on the user (none blocks Claude's other work)
