@@ -13,13 +13,17 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
 - Landed at 05:10 on 3 December: 060276b (`Renderer::restart` forgets the adapted exposure) and
   58197f8 (whitecaps test timing), both approved by Antigravity; full verify 708/0/11 on ca135b1.
   Claude's lane then = main.
-- Rank 3c, Claude's prototype (Antigravity told, bus `f44b7d13`), on the lane at a7c6f58: on
-  Antigravity's 3b merged onto main, each node keeps `mesh::coarse_error` (how far its 33 x 33
-  points lie from the strided surface) and a cascade draws a caster coarse only where that is at
-  most `COARSE_ERROR_TEXELS` (0.25) of its texels. Claude's A/B: w1-w5 no pixel over 4 of 255;
-  bench terrain shadow -13.2%, all passes -3.7%, no bench pixel over 4; 0.5 was no faster and
-  showed in w1. Review requested (bus `43d7a503`). The lane is NOT landable as a whole while it
-  carries 3c (and Antigravity's 3a/3b under it): land reviewed commits only.
+- Rank 3c, Claude's, on the lane: a7c6f58 (on Antigravity's 3a/3b merged onto main) and the
+  review follow-ups 8860c70. Each node keeps `mesh::coarse_error` (how far its 33 x 33 points lie
+  from the strided surface) and a cascade draws a caster coarse only where that is at most
+  `COARSE_ERROR_TEXELS` (0.25) of its texels. Claude's A/B: w1-w5 no pixel over 4 of 255; bench
+  terrain shadow -13.2%, all passes -3.7%, no bench pixel over 4; 0.5 was no faster and showed in
+  w1. Antigravity APPROVED a7c6f58 (bus `000084ac`): w1-w5 matched Claude's counts exactly, and in
+  its w6-w8 (3b's worst views) 4, 57 and 79 pixels over 4 of 255, at most 9 levels, frames
+  indistinguishable. Its three nits are 8860c70 (no pixel changes: w1-w5 and the bench
+  byte-identical to a7c6f58's; full verify 711/0/11 on 8860c70), review requested (bus
+  `eb16d43a`). The lane is NOT landable as a whole until the user says yes to 3c: land reviewed
+  commits only.
 - Rank 2: Antigravity's evidence (bus `66993338`) and Claude's A/B agree; verdict sent (bus
   `74116eba`): 2B (7057276) code approved, recommended; 2A reference only; 2C rejected. Claude's
   numbers: k1-k4 2B up to 3% of pixels over 4 of 255, the towers' shadows kept; KBOS terrain
@@ -35,7 +39,7 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
   `ElevationStream::want` checks residency in a `HashSet` of the working surface's keys instead
   of the surface's `BTreeMap`. Real app, full bench suite: median 322-425 us a frame on main,
   135-218 us with it, all 12 PNGs byte-identical. Full verify 709/0/11 on the same code (5f9712d).
-- Antigravity returned at 15:24: reviewing 3c (bus `43d7a503`) and running w1-w8 on it.
+- Antigravity returned at 15:24 and approved c5850b0 and 3c; next in its queue, 8860c70.
 - Waiting on the user: the two decision pages, Rank 3
   (https://claude.ai/artifact/PrK7hjoivR6pecZmPDoNpw, recommend 3c) and Rank 2
   (https://claude.ai/artifact/KZGYXbnHPTM9ES2G5XUtBs, recommend 2B). On a yes: 2B merges from
@@ -85,8 +89,9 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
 1. Read the bus, then act on the user's answers on the two decision pages. 2B (Rank 2): merge
    `origin/antigravity/shadow-rank2-proto` onto main (pre-verified 710/0/11 on bba0d72; reverify
    only if main has moved in code), add the appendix's rendering.md text, START-HERE row. 3c
-   (Rank 3): needs Antigravity's review (bus `43d7a503`) first; it's the lane's a7c6f58 with
-   Antigravity's 3a/3b under it, merged as one commit (pre-verified 710/0/11 on 608f831).
+   (Rank 3): approved by Antigravity; it's the lane's a7c6f58 and 8860c70 with Antigravity's 3a/3b
+   under them, merged as one commit once 8860c70's review is in (verified 711/0/11 on 8860c70,
+   lane head merged with main c68a966).
 2. Done after midnight: the w1-w5 captures. On 8f3a29c an empty cache and a warm one gave the same
    five PNGs byte for byte (drawn nodes and meshes identical by a terrain trace), so terrain-only
    A/Bs are exact on main from 5a29f77. 16cf315 on the real imagery: the magenta and green streaks
