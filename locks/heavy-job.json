@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-03T16:16:34+00:00",
+  "expires_at": "2026-12-03T15:25:25+00:00",
   "reason": "Claude: release builds + bench suite timing ElevationStream::want, main vs c5850b0",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "51d62bce0f594511877eb7a9d90e2b32",
-  "updated_at": "2026-12-03T14:46:34+00:00"
+  "updated_at": "2026-12-03T15:25:25+00:00"
 }
