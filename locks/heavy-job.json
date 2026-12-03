@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-03T12:21:22+00:00",
+  "expires_at": "2026-12-03T11:35:18+00:00",
   "reason": "Claude: caster-determinism candidate A/B (w1-w5 cold vs warm, main vs candidate)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "41693fddd3c14bfc88ca1ced3a7e2e7b",
-  "updated_at": "2026-12-03T11:21:22+00:00"
+  "updated_at": "2026-12-03T11:35:18+00:00"
 }
