@@ -12,10 +12,13 @@ use vfs_world::{
     vector::{FAR_SEA_ZOOM, VectorTile},
 };
 const SHADER: Shader = vfs_render::shader!("scenery.wgsl");
-/// Buildings cast only into sun cascades whose texels are at most this size: about a house's
-/// height, so a house's shadow spans a texel or more. In coarser cascades (the far one, about
-/// 23 m a texel at a 30 degree field of view) it would be smaller than a texel, a smudge on the
-/// ground that costs as much to draw.
+/// Every building, bridge and pier casts into sun cascades whose texels are at most
+/// `FULL_SHADOW_TEXEL_M` (the nearest cascade `c0`, ~1.2 m a texel). In coarser cascades up to
+/// `SHADOW_TEXEL_M` (`c1`, ~7 m a texel, where the resolve lifts receivers by `1.5 * texel` ≈ 11 m
+/// along their normal), only tall buildings and large tall landmarks (`0..low_first`) cast, keeping
+/// the skyline's shadows while dropping the low houses that cannot shadow flat ground there. In
+/// coarser cascades still (`c2`, ~23 m a texel) no building casts.
+const FULL_SHADOW_TEXEL_M: f32 = TREE_SHADOW_TEXEL_M;
 const SHADOW_TEXEL_M: f32 = 10.0;
 /// Water's ripples are one pattern on a plane tangent at a point near the eye, so they run on
 /// across tile seams. The point moves, and the pattern jumps, only once the eye is this far from
@@ -108,6 +111,9 @@ struct Resident {
     /// The tile's u16 indices, and each chunk's first index and first vertex (`BuildingIndices`).
     index: Option<(wgpu::Buffer, Vec<(u32, u32)>)>,
     count: u32,
+    /// Elements before this are tall buildings (cast into coarser cascades too); from it to
+    /// `water_first` are lower buildings, bridges and piers.
+    low_first: u32,
     /// Elements from here on are water.
     water_first: u32,
     /// The tile's streetlamps, one instance each.
@@ -163,6 +169,9 @@ pub struct Buildings {
     tree_shapes: (wgpu::Buffer, wgpu::Buffer, TreeShapes),
     /// Tiles with buildings that cast into each of the sun's cascades, with their slots.
     casters: [Vec<(TileKey, u32)>; 3],
+    /// Whether each sun cascade draws only tall buildings (`0..low_first`) instead of all
+    /// buildings (`0..water_first`).
+    caster_tall_only: [bool; 3],
     ripples: Option<RippleFrame>,
     deferred: BTreeMap<TileKey, Deferred>,
     budget: usize,
@@ -489,6 +498,7 @@ impl Buildings {
             tree_casters: Default::default(),
             tree_shapes,
             casters: Default::default(),
+            caster_tall_only: [false; 3],
             ripples: None,
             deferred: BTreeMap::new(),
             budget: MAX_RESIDENT_BYTES,
@@ -521,6 +531,10 @@ impl Buildings {
     #[cfg(test)]
     pub(crate) fn resident_keys(&self) -> Vec<TileKey> {
         self.resident.keys().copied().collect()
+    }
+    #[cfg(test)]
+    pub(crate) fn shadow_casters(&self, cascade: usize) -> (bool, Vec<TileKey>) {
+        (self.caster_tall_only[cascade], self.casters[cascade].iter().map(|&(k, _)| k).collect())
     }
     fn room(&self, key: TileKey, bytes: usize, centre: DVec3, focus: DVec3) -> Option<Vec<TileKey>> {
         let used = self.resident.iter().filter(|(k, _)| **k != key).map(|(_, r)| r.bytes).sum();
@@ -636,6 +650,7 @@ impl GeometryPass for Buildings {
                                 buffer,
                                 index,
                                 count: mesh.element_count() as u32,
+                                low_first: mesh.low_first as u32,
                                 water_first: mesh.water_first as u32,
                                 lamps: lamp_buffer(gpu, &mesh.lamps),
                                 trees: tree_buffer(gpu, &mesh.trees, mesh.tree_stats.conifers),
@@ -686,6 +701,8 @@ impl GeometryPass for Buildings {
         let night = view.sun_ecef.as_dvec3().dot(view.eye_ecef.normalize()) < (-1.0_f64).to_radians().sin();
         self.tree_casters.iter_mut().for_each(Vec::clear);
         self.casters.iter_mut().for_each(Vec::clear);
+        self.caster_tall_only =
+            view.cascades.map_or([false; 3], |c| c.texels.map(|t| t > FULL_SHADOW_TEXEL_M));
         let planes = planes(view);
         if self.ripples.is_none_or(|f| f.origin.distance(view.eye_ecef) > RIPPLE_FRAME_REACH_M) {
             self.ripples = Some(RippleFrame::at(view.eye_ecef));
@@ -730,7 +747,8 @@ impl GeometryPass for Buildings {
                     if !cascades.touches(i, relative, radius) {
                         continue;
                     }
-                    if r.water_first > 0 && cascades.texels[i] <= SHADOW_TEXEL_M {
+                    let end = if self.caster_tall_only[i] { r.low_first } else { r.water_first };
+                    if end > 0 && cascades.texels[i] <= SHADOW_TEXEL_M {
                         self.casters[i].push((key, slot));
                     }
                     if r.trees.is_some() && reach < TREE_RANGE_M && cascades.texels[i] <= TREE_SHADOW_TEXEL_M
@@ -807,10 +825,14 @@ impl GeometryPass for Buildings {
     fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>, target: ShadowTarget) {
         let ShadowTarget::Terrain(index) = target else { return };
         let Some(casters) = self.casters.get(index as usize) else { return };
-        pass.set_pipeline(&self.pipelines.shadow);
-        for &(key, slot) in casters {
-            let r = &self.resident[&key];
-            self.draw_range(pass, r, slot, 0..r.water_first);
+        let tall_only = self.caster_tall_only[index as usize];
+        if !casters.is_empty() {
+            pass.set_pipeline(&self.pipelines.shadow);
+            for &(key, slot) in casters {
+                let r = &self.resident[&key];
+                let end = if tall_only { r.low_first } else { r.water_first };
+                self.draw_range(pass, r, slot, 0..end);
+            }
         }
         // Trees cast too; the shader leaves out those past the range.
         self.draw_trees(pass, &self.pipelines.tree_shadow, &self.tree_casters[index as usize]);

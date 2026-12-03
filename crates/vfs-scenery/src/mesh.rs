@@ -71,6 +71,16 @@ const HOUSE_HEIGHT_M: f64 = 6.0;
 const TOWER_HEIGHT_M: f64 = 15.0;
 const BIG_BOX_M2: f64 = 5_000.0;
 const BIG_BOX_HEIGHT_M: f64 = 20.0;
+/// Buildings cast into coarser sun cascades (`c1`, ~7 m texels, where the resolve lifts receivers
+/// by `1.5 * texel` ≈ 11 m along their normal) only when they clear that lift by enough to leave a
+/// readable shadow: towers and mid-rise blocks from `TALL_SHADOW_HEIGHT_M` up, or wide landmarks
+/// (`BIG_BOX_M2`, 5 000 m² — airport terminals, convention halls, arenas) from
+/// `BIG_BOX_SHADOW_HEIGHT_M` up. Every building, bridge and pier still casts into `c0`.
+pub(crate) const TALL_SHADOW_HEIGHT_M: f64 = 20.0;
+pub(crate) const BIG_BOX_SHADOW_HEIGHT_M: f64 = 12.0;
+pub(crate) fn casts_coarse_shadow(height: f64, area_m2: f64) -> bool {
+    height >= TALL_SHADOW_HEIGHT_M || (height >= BIG_BOX_SHADOW_HEIGHT_M && area_m2 >= BIG_BOX_M2)
+}
 /// A building's facade (scenery.wgsl's `FACADE_BAY` and `FACADE_PANE`): punched windows in a
 /// masonry wall, ribbon windows along each storey, a curtain wall all glass but its mullions and
 /// slab edges, and sparse windows for houses, sheds and big boxes. The tiles say nothing of it, so
@@ -583,6 +593,9 @@ pub struct BuildingMesh {
     pub bounds: (DVec3, f64),
     pub vertices: Vec<BuildingVertex>,
     pub indices: BuildingIndices,
+    /// Elements before this are tall buildings (cast into coarser cascades too); from it to
+    /// `water_first` are lower buildings, bridges and piers.
+    pub low_first: usize,
     /// Elements before this are buildings, from it on water; the element count without water.
     pub water_first: usize,
     pub parts: Vec<BuildingPart>,
@@ -1957,6 +1970,7 @@ pub fn build_scenery_at(
         bounds: (centre, 0.0),
         vertices: Vec::new(),
         indices: BuildingIndices::None,
+        low_first: 0,
         water_first: 0,
         parts: Vec::new(),
         stats: MeshStats::default(),
@@ -1983,6 +1997,9 @@ pub fn build_scenery_at(
     // No roof is dressed far off, so its scan of the tile's footprints is skipped (Antigravity's
     // note).
     let dressed_roofs = if far { BTreeSet::new() } else { dressed_roofs(tile) };
+    // Each emitted building part's `(start, end, coarse_caster)` element range, for partitioning
+    // tall buildings ahead of low ones after the loop.
+    let mut building_spans: Vec<(usize, usize, bool)> = Vec::new();
     for (index, feature) in tile.buildings.iter().enumerate() {
         if feature.attributes.hide_3d == Some(true) {
             mesh.stats.hidden += 1;
@@ -2299,7 +2316,9 @@ pub fn build_scenery_at(
                     mesh.vertices.truncate(first);
                     return Err(e);
                 }
-                if mesh.vertices.len() > first {
+                let end = mesh.vertices.len();
+                if end > first {
+                    building_spans.push((first, end, casts_coarse_shadow(height, area_m2)));
                     mesh.parts.push(BuildingPart {
                         feature_id: feature.id,
                         ordinal: feature.ordinal,
@@ -2330,6 +2349,34 @@ pub fn build_scenery_at(
             mesh.stats.buildings += 1;
         }
     }
+    // Tall buildings first, then lower buildings (with bridges and piers following before
+    // `water_first`), so coarse shadow cascades draw `0..low_first` with zero extra GPU memory.
+    debug_assert_eq!(building_spans.len(), mesh.parts.len());
+    debug_assert_eq!(
+        building_spans
+            .iter()
+            .try_fold(0_usize, |cursor, &(start, end, _)| (start == cursor && end >= start).then_some(end)),
+        Some(mesh.vertices.len()),
+        "building_spans must tile 0..mesh.vertices.len() without gaps or overlaps"
+    );
+    let tall_elements: usize = building_spans.iter().filter(|s| s.2).map(|s| s.1 - s.0).sum();
+    if tall_elements > 0 && tall_elements < mesh.vertices.len() {
+        let mut tall = Vec::with_capacity(mesh.vertices.len());
+        let mut low = Vec::with_capacity(mesh.vertices.len() - tall_elements);
+        for (part, &(start, end, is_tall)) in mesh.parts.iter_mut().zip(&building_spans) {
+            let slice = &mesh.vertices[start..end];
+            if is_tall {
+                part.first_index = tall.len();
+                tall.extend_from_slice(slice);
+            } else {
+                part.first_index = tall_elements + low.len();
+                low.extend_from_slice(slice);
+            }
+        }
+        tall.extend_from_slice(&low);
+        mesh.vertices = tall;
+    }
+    mesh.low_first = tall_elements;
     // Bridges' decks and piers with the buildings, before the water they stand over.
     let bridges = crate::roads::bridges(tile, neighbours, surface, &mut targets);
     mesh.stats.decks += decks(&mut mesh, &bridges.runs, exclusions, DECK_ALBEDO);
@@ -2554,6 +2601,7 @@ pub fn build_far_sea(
         bounds: (centre, 0.0),
         vertices: Vec::new(),
         indices: BuildingIndices::None,
+        low_first: 0,
         water_first: 0,
         parts: Vec::new(),
         stats: MeshStats::default(),
