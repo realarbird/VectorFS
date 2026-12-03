@@ -2351,6 +2351,14 @@ pub fn build_scenery_at(
     }
     // Tall buildings first, then lower buildings (with bridges and piers following before
     // `water_first`), so coarse shadow cascades draw `0..low_first` with zero extra GPU memory.
+    debug_assert_eq!(building_spans.len(), mesh.parts.len());
+    debug_assert_eq!(
+        building_spans
+            .iter()
+            .try_fold(0_usize, |cursor, &(start, end, _)| (start == cursor && end >= start).then_some(end)),
+        Some(mesh.vertices.len()),
+        "building_spans must tile 0..mesh.vertices.len() without gaps or overlaps"
+    );
     let tall_elements: usize = building_spans.iter().filter(|s| s.2).map(|s| s.1 - s.0).sum();
     if tall_elements > 0 && tall_elements < mesh.vertices.len() {
         let mut tall = Vec::with_capacity(mesh.vertices.len());
