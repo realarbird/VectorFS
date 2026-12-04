@@ -115,8 +115,8 @@ fn sirius_stands_where_the_catalogue_and_the_sidereal_angle_put_it() {
 }
 
 /// A 10 degree view straight up at night, its pixels about a 1080p window's at 60 degrees, adapting
-/// as the window does: Sirius overhead shows, faintly. How bright a night sky's stars read waits on
-/// how dark the eye may adapt (`DARKEST_ADAPTED_EV`), a decision still open.
+/// as the window does: Sirius overhead shows, faintly. How bright a night sky's stars read hangs on
+/// how dark the eye may adapt (`DARKEST_ADAPTED_EV`, -16 EV since the user's choice).
 #[test]
 fn sirius_shows_at_a_windows_pixel_size() {
     let Some(mut capture) = Capture::for_test(SIZE, SIZE) else {
