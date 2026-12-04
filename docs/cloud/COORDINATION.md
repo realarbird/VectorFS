@@ -40,6 +40,12 @@ and `paused` are explicit states; timestamps never automatically discard work.
 
 ## Heavy jobs and leases
 
+Since 4 December 2026 the lease is per machine only, the user's decision. Claude and
+Antigravity run on separate cloud VMs, so builds, verifies, captures and benchmarks on one
+can't disturb the other's timings. Each agent runs heavy jobs freely on its own machine and
+takes `heavy-job` only for a job that shares a machine or a resource with another agent's,
+such as a bench on the user's Mac.
+
 ```sh
 python3 scripts/agent_bus.py --agent antigravity lock acquire heavy-job --ttl 7200 \
   --reason 'Exact-commit full workspace verification'

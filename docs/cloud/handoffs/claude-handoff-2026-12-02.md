@@ -7,6 +7,14 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
 
 ## Where things stand
 
+- 4 December: the user signed off M2 (shots; the M4 Balanced bench on the Mac still not run), M4 KJAC
+  ground, M5 and M6, and answered the look questions; START-HERE's "The user's decisions, 4
+  December" row has them all. In flight from them: the -16 EV night floor (079fd79 on Claude's
+  lane, not yet reviewed); darker dusk cumulus (Claude); the ground materials, which the user
+  finds too artificial (Claude, variants for the user); seasons slice 1 (trees, real date with
+  an override; sent to Antigravity as a bus task). Claude closed Codex's PRs #8 and #9 and
+  rebuilt the assets archive r2, which the user is to upload (the session can't). The heavy-job
+  lease is now per machine only.
 - `main` = this commit: this session's reviewed code through 4221b76 (2c8363b, 9fe14f4, 8f3a29c,
   16cf315, 060276b, 58197f8, 804798b, and Shadow Ranks 2B f5f21c2 and 3c 4221b76) and docs; full
   verify 713 passed, 0 failed, 11 ignored on the same code (6a5402d). Claude's lane = main.
@@ -102,19 +110,15 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
 
 ## Waiting on the user (none blocks Claude's other work)
 
-- Milestone gates: M2 (shots beat baseline; the M4 Balanced target needs the bench on the user's
-  Mac), M4 KJAC ground sign-off, M5 and M6 sign-off pages (links in START-HERE's table).
-- Looks: dusk cumulus, night tone floor (-13 vs -16 EV), rain streak strength, snow, windshield
-  scratch strength, wet ground strength, seasons, material strengths.
-- Uploading the authored-assets archive r2 with the fitted cockpit (Antigravity's upload got HTTP
-  401). Until then `restore.py --only assets` gives the r1 cockpit, which fails the A-pillar test;
-  put cadeb88's `review-assets/trainer180/trainer180_cockpit.glb` (sha256 86527ed5...) in
+- Uploading `vectorfs-authored-assets-r2.tar.gz` (sent to the user on 4 December; START-HERE's
+  decisions paragraph has its size and hash) to the `cloud-handoff-2026-11-07` release. Then point
+  `docs/cloud/artifacts.json` at it. Until then put cadeb88's
+  `review-assets/trainer180/trainer180_cockpit.glb` (sha256 86527ed5...) in
   `VFS_ASSETS_OUT/trainer180/` before a verify.
-- Shadow ranks: 2B and 3c landed on the user's yes. Rank 4 was tried and stopped; Rank 6 is not
-  prototyped (it waits for the M4 bench).
-- Whether the heavy-job lease should stay shared now the two agents run on separate cloud VMs: it
-  serialises builds and verifies that can't disturb each other's timings. Claude kept to it.
-- Housekeeping: duplicate artifact pages (delete only on request), Codex's PRs #8 and #9.
+- The M4 bench on the user's Mac (M2's Balanced target, M5's budget); Rank 6 waits for it.
+- Looks to come back to the user: dusk cumulus darker, ground materials less artificial,
+  seasons' trees.
+- Housekeeping: duplicate artifact pages (delete only on request).
 
 ## Reproducing the w1-w5 scenes
 

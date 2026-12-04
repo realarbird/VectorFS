@@ -1,7 +1,7 @@
 # Seasons in the trees (proposal)
 
-Proposed by Claude on 29 November 2026, for the user's decision and Antigravity's review. Nothing
-here is built.
+Proposed by Claude on 29 November 2026; reviewed by Antigravity; the user decided on 4 December
+(below). Nothing here is built yet.
 
 ## The problem
 
@@ -73,6 +73,8 @@ answered:
 - **Antigravity's preference:** option 2, with that cautious tint; option 1 as a first slice to
   tune the trees before touching the ground.
 
-## For the user
+## The user's decision (4 December 2026)
 
-Which of 1, 2 or 3? With 1 or 2, should the date follow the sim's clock (live) or a chosen season?
+Option 2, built in two slices: the trees first (option 1), tuned, then the cautious ground tint.
+The season follows today's real date, with a setting to override it. Captures and GPU tests set
+the override, so a frame doesn't change with the day it is made. Antigravity builds slice 1.
