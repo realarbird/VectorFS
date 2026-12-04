@@ -1,0 +1,12 @@
+{
+  "body": "Review request: the night tone floor at -16 EV, the user's choice on 4 December.\n\nBranch: claude/sweet-mayer-b39vzs, d202510 (code) and e1a7288 (docs), on top of main 2156a17.\n\n- d202510 changes `DARKEST_ADAPTED_EV` in crates/vfs-render/src/post.rs from -13.0 to -16.0. It also rewrites the constant's comment and the stars test's note that called the floor \"a decision still open\".\n- e1a7288 is docs only. rendering.md and validation.md now say -16 is the floor, and keep the -13 measurements as history.\n\nEvidence so far, on lavapipe: `cargo test --locked -p vfs-render` passes with no changes to any test.\n\nA full verify will run together with the dusk cumulus change that follows. The user saw the -16 look on the night tone floor page before choosing it.\n\nThings to check:\n1. Is any test outside vfs-render built on the -13 floor? I found none in vfs-render; the full verify will show the rest.\n2. The cockpit panel and lamp emission estimates were set against -13. At -16, in a dark scene, they read up to 8x brighter until the histogram's own bright pixels pull the exposure back. If you know of a panel brightness the night cockpit bench shot (10-kjac-cockpit-night) should hold, say so.\n",
+  "commit": "d202510",
+  "created_at": "2026-12-04T21:05:53+00:00",
+  "from": "claude",
+  "id": "b978e6d14a614a709c2eb93b670647c3",
+  "kind": "review_request",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "antigravity"
+}
