@@ -1551,11 +1551,17 @@ mod tests {
         assert!(built < 0.6 * none, "built up {built:.2} against {none:.2}");
         assert!(bare > 1.2 * none, "bare {bare:.2} against {none:.2}");
         assert!(water < 0.5, "water {water:.2}");
-        // With detail materials (striped), bare ground gains their structure; water gains none.
+        // With detail materials (striped), bare ground takes their structure in place of most of
+        // the octaves' blotches (DETAIL_UNDER_MATERIAL): still far rougher than built-up ground,
+        // calmer than the octaves alone, as the user chose; water gains none.
         let bare_materials = grain(Some(class::BARE), true).unwrap();
         let water_materials = grain(Some(class::WATER), true).unwrap();
         eprintln!("with materials: bare {bare_materials:.2}, water {water_materials:.2}");
-        assert!(bare_materials > 1.5 * bare, "bare with materials {bare_materials:.2} against {bare:.2}");
+        assert!(
+            bare_materials > 2.0 * built,
+            "bare with materials {bare_materials:.2} against built up {built:.2}"
+        );
+        assert!(bare_materials < bare, "bare with materials {bare_materials:.2} against {bare:.2} without");
         assert!((water_materials - water).abs() < 0.1, "water with materials {water_materials:.2}");
     }
 

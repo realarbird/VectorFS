@@ -9,11 +9,11 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
 
 - 4 December: the user signed off M2 (shots; the M4 Balanced bench on the Mac still not run), M4 KJAC
   ground, M5 and M6, and answered the look questions; START-HERE's "The user's decisions, 4
-  December" row has them all. On Claude's lane, waiting on Antigravity's review and a full
-  verify: the -16 EV night floor (d202510, docs e1a7288; review asked, bus `b978e6d1`), dusk
-  cumulus at 0.6 of the sky's light (a26ce5f) and the ground materials softer and patchy
-  (b18d145), both the user's picks from https://claude.ai/artifact/X3qzTtpsXciXrsfggJu39T, and
-  the web and Android CI jobs dropped (fc550e6). Seasons slice 1 (trees, real date with an
+  December" row has them all. Landed on main on 5 December (75976f2), approved by Antigravity
+  (bus `e1b2a2e0`, `3c2adb7f`): the -16 EV night floor (d202510, docs e1a7288), dusk cumulus at
+  0.6 of the sky's light (a26ce5f) and the ground materials softer and patchy (b18d145,
+  3ab9e52), both the user's picks from https://claude.ai/artifact/X3qzTtpsXciXrsfggJu39T, the
+  web and Android CI jobs dropped (fc550e6), and restore.py's REST download (713f998). Seasons slice 1 (trees, real date with an
   override) is Antigravity's (bus task). The detail materials are now baked in this VM's
   `VFS_ASSETS_OUT` (`assets-src/terrain/README.md`). Claude closed Codex's PRs #8 and #9 and
   rebuilt the assets archive r2, which the user uploaded on 5 December (the session can't);
@@ -23,11 +23,16 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
   REST (713f998); both were posted to Antigravity (bus `a837667`). The night cockpit at -16 EV is
   checked (KBOS `--night` cockpit-panel, against -13; bus `ad502d58`). Every gauge reads, 4.2% of
   the lit pixels clip (the cores of the brightest whites), and at -13 the annunciators barely
-  show, so the floor needs no change. The panel body is black at night with no flood or post
-  light, a possible follow-up for the user.
-- `main` = this commit: this session's reviewed code through 4221b76 (2c8363b, 9fe14f4, 8f3a29c,
-  16cf315, 060276b, 58197f8, 804798b, and Shadow Ranks 2B f5f21c2 and 3c 4221b76) and docs; full
-  verify 713 passed, 0 failed, 11 ignored on the same code (6a5402d). Claude's lane = main.
+  show, so the floor needs no change. The panel body was black at night: the glareshield
+  dimmer was simulated but nothing drew it. Claude's lane now has the glareshield flood (f188c99,
+  7c0a837, docs 4d761c6: four warm spots along the cockpit's LED strip, the strip's mesh left
+  unlit). The user approved the look as shown on 5 December, and the full verify of 4d761c6
+  passed 714/0/11. It lands on main once Antigravity approves (bus `4f988d0d`).
+- `main` = this commit: the 5 December landing 75976f2 (the commits above) over this session's
+  reviewed code through 4221b76 (2c8363b, 9fe14f4, 8f3a29c, 16cf315, 060276b, 58197f8, 804798b,
+  and Shadow Ranks 2B f5f21c2 and 3c 4221b76) and docs; full verify 713 passed, 0 failed, 11
+  ignored on the same code (3ab9e52; before the landing, 713/0/11 on 6a5402d). Claude's lane =
+  main.
 - Landed about 19:40 on 3 December, on the user's yes on both decision pages: Shadow Rank 2B
   (f5f21c2, merging Antigravity's `origin/antigravity/shadow-rank2-proto`, 7057276) and Rank 3c
   (4221b76, merging the lane: Antigravity's 3a/3b with Claude's a7c6f58 and 8860c70), with
