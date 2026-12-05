@@ -9,10 +9,13 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
 
 - 4 December: the user signed off M2 (shots; the M4 Balanced bench on the Mac still not run), M4 KJAC
   ground, M5 and M6, and answered the look questions; START-HERE's "The user's decisions, 4
-  December" row has them all. In flight from them: the -16 EV night floor (079fd79 on Claude's
-  lane, not yet reviewed); darker dusk cumulus (Claude); the ground materials, which the user
-  finds too artificial (Claude, variants for the user); seasons slice 1 (trees, real date with
-  an override; sent to Antigravity as a bus task). Claude closed Codex's PRs #8 and #9 and
+  December" row has them all. On Claude's lane, waiting on Antigravity's review and a full
+  verify: the -16 EV night floor (d202510, docs e1a7288; review asked, bus `b978e6d1`), dusk
+  cumulus at 0.6 of the sky's light (a26ce5f) and the ground materials softer and patchy
+  (b18d145), both the user's picks from https://claude.ai/artifact/X3qzTtpsXciXrsfggJu39T, and
+  the web and Android CI jobs dropped (fc550e6). Seasons slice 1 (trees, real date with an
+  override) is Antigravity's (bus task). The detail materials are now baked in this VM's
+  `VFS_ASSETS_OUT` (`assets-src/terrain/README.md`). Claude closed Codex's PRs #8 and #9 and
   rebuilt the assets archive r2, which the user is to upload (the session can't). The heavy-job
   lease is now per machine only.
 - `main` = this commit: this session's reviewed code through 4221b76 (2c8363b, 9fe14f4, 8f3a29c,
@@ -116,8 +119,8 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
   `review-assets/trainer180/trainer180_cockpit.glb` (sha256 86527ed5...) in
   `VFS_ASSETS_OUT/trainer180/` before a verify.
 - The M4 bench on the user's Mac (M2's Balanced target, M5's budget); Rank 6 waits for it.
-- Looks to come back to the user: dusk cumulus darker, ground materials less artificial,
-  seasons' trees.
+- Looks to come back to the user: seasons' trees. The default render scale waits for the M4
+  bench.
 - Housekeeping: duplicate artifact pages (delete only on request).
 
 ## Reproducing the w1-w5 scenes
