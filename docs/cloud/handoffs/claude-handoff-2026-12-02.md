@@ -40,6 +40,15 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
   black): a surface ahead of the panel's plane, which the panel shades. Elsewhere 35 pixels move
   by a level or two, beside that band and at the lower right; the gauges, bezels and the lit
   side wall are as approved.
+- 5 December, later: the user asked for dual work while Antigravity fixes Seasons slice 1, so
+  Claude built slice 2, the cautious ground tint, on the lane (964f9a8, docs d847831; told
+  Antigravity the seam in bus `b347ce7f`). The view uniform gains `season` (day of year, none by
+  default) and the terrain turns the photos' greens towards straw and grey-brown by WorldCover
+  class, dormancy and how green the photo is (rendering.md's "The seasons on the ground").
+  Terrain tests 33/0/1 with a GPU test; clippy clean. Being checked: the default build's bench
+  against main's (expect 12 of 12 byte-identical, as nothing sets the day), and evidence frames
+  from a scratch build that sets it (KJAC and KBOS on 15 January, 14 April, 24 October,
+  14 November and 14 July). The app wiring waits for slice 1's season setting.
 - `main` = this commit: the glareshield flood with its hood, landed in fa83663 (f188c99,
   7c0a837, 4d761c6, 586f406 and docs), over the 5 December landing 75976f2 (the commits above)
   and this session's reviewed code through 4221b76 (2c8363b, 9fe14f4, 8f3a29c, 16cf315,
@@ -115,8 +124,10 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
 
 ## Next, in order
 
-1. Read the bus. Nothing of Claude's is waiting on review (the glareshield flood and its hood
-   landed in fa83663). Antigravity is fixing Seasons slice 1 after the changes requested in
+1. Read the bus. Seasons slice 2 (964f9a8) goes to Antigravity for review once its bench A/B
+   is in (scratch: slice2/ in the session scratchpad; `run.sh` there patches bench.rs for
+   `VFS_SCRATCH_SEASON` and `VFS_SCRATCH_SHOTS` and restores it). Antigravity is fixing Seasons
+   slice 1 after the changes requested in
    `8868b9c1`. When its new commit comes: merge it with main locally and run the bench
    (`--bench-suite DIR --frames 1`) against main's for the July A/B; look at its November and
    October frames at 1:1 and two frames in motion for the dither; check its pass timings
