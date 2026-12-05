@@ -7,8 +7,8 @@
 use vfs_core::systems::SystemsFrame;
 use vfs_core::types::{AircraftDefinition, SimulationSnapshot};
 use vfs_model::{BodyTransform, Emission, MODEL_TO_BODY_DMAT3};
-use vfs_render::Lamp;
 use vfs_render::glam::{DVec3, Vec3};
+use vfs_render::{Hood, Lamp};
 
 /// Per unit authored emissive factor. The trainer's lenses author factors of 6 to 8.
 const NAV_NITS: f32 = 2_500.0;
@@ -48,12 +48,16 @@ const HALOGEN: [f32; 3] = [1.0, 0.8, 0.6];
 /// about 35 lux and the bottom row about 6, the fall-off a strip that close to the panel gives.
 /// The strip's mesh stays unlit: its emissive material covers every face of a 1 cm box, and from
 /// the seat one sees its aft face, which on a real strip is its housing. Lit, it showed as a
-/// glaring line along the foot of the windshield.
+/// glaring line along the foot of the windshield. Its light stops at the panel's back,
+/// `GLARESHIELD_HOOD` metres ahead of the strip ([`Hood`]): lamps cast no shadows, and without
+/// one the flood went on through the panel to the rudder pedals and firewall, and through the
+/// firewall to the nose gear, exhaust and cowl, which glowed faintly from outside at night.
 pub const GLARESHIELD_STRIP: &str = "glareshield_led_strip";
 const GLARESHIELD_SPOTS: [f32; 4] = [-0.285, -0.095, 0.095, 0.285];
 const GLARESHIELD_CD: f32 = 0.75;
 const GLARESHIELD_BEAM: [f32; 2] = [30.0, 80.0];
 const GLARESHIELD_TILT: f64 = 70.0;
+const GLARESHIELD_HOOD: f32 = 0.085;
 /// The strip's warm LED white, linear, as its material authors it.
 const LED_WARM: [f32; 3] = [1.0, 0.74, 0.34];
 
@@ -174,6 +178,7 @@ pub fn beams(
             colour,
             inner: inner.to_radians(),
             outer: outer.to_radians(),
+            hood: None,
         }
     };
     let mut lamps = Vec::new();
@@ -191,10 +196,12 @@ pub fn beams(
     if glareshield > 0.0
         && let Some(strip) = glareshield_strip
     {
+        let forward = (pose.body_to_ecef * DVec3::X).as_vec3();
+        let hood = Some(Hood { normal_ecef: forward, distance: GLARESHIELD_HOOD });
         for right in GLARESHIELD_SPOTS {
             let spot = strip + Vec3::new(0.0, 0.0, right);
             let cd = GLARESHIELD_CD * glareshield;
-            lamps.push(beam(spot, GLARESHIELD_TILT, cd, GLARESHIELD_BEAM, LED_WARM));
+            lamps.push(Lamp { hood, ..beam(spot, GLARESHIELD_TILT, cd, GLARESHIELD_BEAM, LED_WARM) });
         }
     }
     lamps
@@ -315,9 +322,9 @@ mod tests {
         assert!((own[1].position_ecef - at).length() < 1e-6);
     }
 
-    /// The glareshield's strip floods the panel below it on its dimmer, brighter at the top; with
-    /// the dimmer at its stop or no strip in the model, it gives off nothing. The strip's mesh
-    /// itself stays unlit.
+    /// The glareshield's strip floods the panel below it on its dimmer, brighter at the top, and
+    /// nothing past the panel's back; with the dimmer at its stop or no strip in the model, it
+    /// gives off nothing. The strip's mesh itself stays unlit.
     #[test]
     fn the_glareshield_strip_floods_the_panel_on_its_dimmer() {
         use vfs_render::glam::DMat3;
@@ -375,6 +382,20 @@ mod tests {
         let half = dimmed(&mut e, 0.5);
         let ratio = lux(&beams(&half, &e.aircraft, &pose, None, None, Some(strip)), 0.40) / (top * dimmer);
         assert!((ratio - 0.5).abs() < 0.02, "{ratio}");
+
+        // Past the panel's back (0.98 m forward), nothing, though each of these faces the strip
+        // inside its beam: a rudder pedal and the firewall in the footwell, and outside the
+        // firewall the nose strut. Without the hood each takes from a lux to several.
+        let open: Vec<Lamp> = lamps.iter().map(|lamp| Lamp { hood: None, ..*lamp }).collect();
+        for beyond in [Vec3::new(1.05, -0.2, -0.27), Vec3::new(1.12, 0.0, 0.2), Vec3::new(1.36, -0.99, 0.0)] {
+            let at = to_ecef(beyond);
+            let towards = (to_ecef(strip) - at).normalize().as_vec3();
+            let lux = |lamps: &[Lamp]| {
+                lamps.iter().map(|lamp| lamp.irradiance(at, towards)[0]).sum::<f32>()
+                    * vfs_render::NITS_PER_UNIT
+            };
+            assert!(lux(&open) > 0.5 && lux(&lamps) == 0.0, "{beyond}: {} lux unhooded", lux(&open));
+        }
     }
 
     #[test]

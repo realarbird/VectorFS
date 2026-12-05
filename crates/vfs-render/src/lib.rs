@@ -41,7 +41,7 @@ pub use lamp_pools::{
     GROUND_REFLECTANCE, LAMP_POOLS_WGSL, POOL_REACH, PoolLamp, Uplight, lamp_pipelines, lamp_pool_constants,
     lamp_spread, peak_candela,
 };
-pub use lamps::{Lamp, MAX_LAMPS, SPRITE_PROFILE};
+pub use lamps::{Hood, Lamp, MAX_LAMPS, SPRITE_PROFILE};
 pub use pace::{Pace, allowance};
 pub use post::Exposure;
 pub use renderer::{CLOCK_WRAP_S, FrameInputs, HDR_FORMAT, MIN_RENDER_SCALE, Renderer};

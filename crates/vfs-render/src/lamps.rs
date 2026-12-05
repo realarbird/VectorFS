@@ -2,7 +2,8 @@
 //!
 //! Each is a spot with a peak luminous intensity in candela and a cone. The lighting resolve adds
 //! the illuminance each gives a surface, `I · cone · cos θ / d²`, to the sun's, in frame units of
-//! irradiance (`NITS_PER_UNIT` lux). Lamps cast no shadows.
+//! irradiance (`NITS_PER_UNIT` lux). Lamps cast no shadows; a lamp behind something it cannot
+//! light through, such as a cockpit's flood behind the panel, carries a [`Hood`] instead.
 
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Vec3};
@@ -31,12 +32,32 @@ pub struct Lamp {
     /// Half-angles from the axis, radians: full intensity within `inner`, none beyond `outer`.
     pub inner: f32,
     pub outer: f32,
+    /// The plane its light stops at, if any.
+    pub hood: Option<Hood>,
+}
+
+/// A plane a lamp's light stops at: points more than `distance` metres from the lamp along
+/// `normal_ecef` get none of it, sharply, as the shadow of a thin edge. It stands in for the one
+/// shadow that matters for a lamp tucked behind something, which lamps otherwise do not cast: a
+/// cockpit's glareshield flood lights the panel under it, but not the footwell and nose beyond.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Hood {
+    /// Away from the lamp, ECEF; need not be unit length.
+    pub normal_ecef: Vec3,
+    /// From the lamp to the plane along the normal, metres.
+    pub distance: f32,
 }
 
 impl Lamp {
     /// The illuminance this lamp gives a surface at `point` facing `normal`, in frame units of
     /// irradiance per channel. The shader's `lamp_light` computes the same.
     pub fn irradiance(&self, point: DVec3, normal: Vec3) -> [f32; 3] {
+        if let Some(hood) = self.hood
+            && (point - self.position_ecef).as_vec3().dot(hood.normal_ecef.normalize_or_zero())
+                > hood.distance
+        {
+            return [0.0; 3];
+        }
         let to_lamp = (self.position_ecef - point).as_vec3();
         let d2 = to_lamp.length_squared().max(0.01);
         let l = to_lamp / d2.sqrt();
@@ -62,6 +83,8 @@ pub(crate) struct LampGpu {
     direction: [f32; 4],
     /// rgb: colour; w: cosine of the inner half-angle.
     colour: [f32; 4],
+    /// xyz: unit normal of the hood's plane, or zero for none; w: its distance from the lamp.
+    hood: [f32; 4],
 }
 
 /// Matches `Lamps` in lighting.wgsl.
@@ -73,8 +96,8 @@ pub(crate) struct LampsUniform {
 }
 
 /// The lamps relative to `eye`, subtracted in f64 so a lamp keeps its position to the millimetre
-/// anywhere on the planet. Lamps with a non-finite field, no intensity or no axis are left out,
-/// and so is any beyond the first `MAX_LAMPS`.
+/// anywhere on the planet. Lamps with a non-finite field, no intensity, no axis or a hood with no
+/// normal are left out, and so is any beyond the first `MAX_LAMPS`.
 pub(crate) fn uniform(lamps: &[Lamp], eye: DVec3) -> LampsUniform {
     let mut out = LampsUniform { count: [0; 4], lamps: [LampGpu::default(); MAX_LAMPS] };
     let usable = lamps.iter().filter(|lamp| {
@@ -90,13 +113,22 @@ pub(crate) fn uniform(lamps: &[Lamp], eye: DVec3) -> LampsUniform {
             && 0.0 <= lamp.inner
             && lamp.inner < lamp.outer
             && lamp.outer < std::f32::consts::PI
+            && lamp.hood.is_none_or(|hood| {
+                hood.normal_ecef.is_finite()
+                    && hood.normal_ecef.length_squared() > 0.0
+                    && hood.distance.is_finite()
+            })
     });
     for (slot, lamp) in out.lamps.iter_mut().zip(usable) {
         let relative = (lamp.position_ecef - eye).as_vec3();
+        // No hood is a zero normal: no point is ever more than 0 m along it.
+        let hood =
+            lamp.hood.map_or([0.0; 4], |hood| hood.normal_ecef.normalize().extend(hood.distance).to_array());
         *slot = LampGpu {
             position: relative.extend(lamp.intensity_cd / NITS_PER_UNIT).to_array(),
             direction: lamp.direction_ecef.normalize().extend(lamp.outer.cos()).to_array(),
             colour: [lamp.colour[0], lamp.colour[1], lamp.colour[2], lamp.inner.cos()],
+            hood,
         };
         out.count[0] += 1;
     }
@@ -115,6 +147,7 @@ mod tests {
             colour: [1.0, 1.0, 1.0],
             inner: 10f32.to_radians(),
             outer: 20f32.to_radians(),
+            hood: None,
         }
     }
 
@@ -175,5 +208,37 @@ mod tests {
         assert_eq!(uniform(&bad, eye).count[0], 0);
         let many = [lamp; MAX_LAMPS + 3];
         assert_eq!(uniform(&many, eye).count[0], MAX_LAMPS as u32);
+    }
+
+    /// A hood leaves a point short of its plane exactly as lit as without it, and one past the
+    /// plane dark, inside the cone either way; it packs as a unit normal and its distance, and no
+    /// hood as zeros. A hood with no normal or no distance leaves its lamp out.
+    #[test]
+    fn a_hood_stops_the_light_at_its_plane() {
+        let open = down_lamp(10.0, 100_000.0);
+        let hooded =
+            Lamp { hood: Some(Hood { normal_ecef: Vec3::new(3.0, 0.0, 0.0), distance: 2.0 }), ..open };
+        // On the ground 10 m under the lamp, inside its 20 degree cone out to 3.6 m.
+        let at = |x: f64| DVec3::new(x, 0.0, 0.0);
+        for x in [-3.0, -1.5, 0.0, 1.9] {
+            assert!(open.irradiance(at(x), Vec3::Z)[0] > 0.0);
+            assert_eq!(hooded.irradiance(at(x), Vec3::Z), open.irradiance(at(x), Vec3::Z), "{x} m");
+        }
+        for x in [2.1, 3.0] {
+            assert!(open.irradiance(at(x), Vec3::Z)[0] > 0.0);
+            assert_eq!(hooded.irradiance(at(x), Vec3::Z), [0.0; 3], "{x} m");
+        }
+
+        let packed = uniform(&[hooded, open], DVec3::ZERO);
+        assert_eq!(packed.lamps[0].hood, [1.0, 0.0, 0.0, 2.0]);
+        assert_eq!(packed.lamps[1].hood, [0.0; 4]);
+        let bad = [
+            Hood { normal_ecef: Vec3::ZERO, distance: 1.0 },
+            Hood { normal_ecef: Vec3::splat(f32::INFINITY), distance: 1.0 },
+            Hood { normal_ecef: Vec3::X, distance: f32::NAN },
+        ];
+        for hood in bad {
+            assert_eq!(uniform(&[Lamp { hood: Some(hood), ..open }], DVec3::ZERO).count[0], 0, "{hood:?}");
+        }
     }
 }
