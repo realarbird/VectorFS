@@ -4199,6 +4199,73 @@ fn tree_shapes_are_unit_trees() {
     );
 }
 
+/// Every triangle in every tree shape has nonzero area and outward winding; both near and far
+/// broadleaf crowns are closed 2-manifolds with capped top and bottom poles.
+#[test]
+fn broadleaf_crowns_are_closed_and_every_tree_triangle_has_nonzero_area() {
+    let shapes = tree_shapes();
+    let all = [
+        ("conifer", &shapes.conifer),
+        ("broadleaf", &shapes.broadleaf),
+        ("far_conifer", &shapes.far_conifer),
+        ("far_broadleaf", &shapes.far_broadleaf),
+    ];
+    for (name, range) in all {
+        let idx = &shapes.indices[range.start as usize..range.end as usize];
+        for (tri_i, &tri) in idx.as_chunks::<3>().0.iter().enumerate() {
+            let [a, b, c] =
+                tri.map(|i| DVec3::from_array(shapes.vertices[i as usize].position.map(f64::from)));
+            let cross = (b - a).cross(c - a);
+            let area = 0.5 * cross.length();
+            assert!(area > 1e-4, "{name} triangle {tri_i} is degenerate (area {area}): {tri:?}");
+            // Outward winding agrees with each corner's outward normal.
+            for i in tri {
+                let vn = DVec3::from_array(shapes.vertices[i as usize].normal.map(f64::from));
+                assert!(
+                    cross.dot(vn) > 0.0,
+                    "{name} triangle {tri_i} faces inward against vertex normal {vn:?}"
+                );
+            }
+        }
+    }
+
+    // Both broadleaf crowns (excluding the near trunk) must be closed, consistently wound
+    // 2-manifolds whose north (z == 1.0) and south (z == 0.24) poles are capped by `sides` faces.
+    for (name, range, sides) in
+        [("broadleaf", &shapes.broadleaf, 8usize), ("far_broadleaf", &shapes.far_broadleaf, 4usize)]
+    {
+        let idx = &shapes.indices[range.start as usize..range.end as usize];
+        let mut directed = std::collections::BTreeMap::<(u16, u16), usize>::new();
+        let mut top_pole_tris = 0usize;
+        let mut bottom_pole_tris = 0usize;
+        for &tri in idx.as_chunks::<3>().0 {
+            if tri.iter().all(|&i| shapes.vertices[i as usize].crown < 0.5) {
+                continue;
+            }
+            let [i0, i1, i2] = tri;
+            for (u, v) in [(i0, i1), (i1, i2), (i2, i0)] {
+                *directed.entry((u, v)).or_default() += 1;
+            }
+            if tri.iter().any(|&i| (shapes.vertices[i as usize].position[2] - 1.0).abs() < 1e-5) {
+                top_pole_tris += 1;
+            }
+            if tri.iter().any(|&i| (shapes.vertices[i as usize].position[2] - 0.24).abs() < 1e-5) {
+                bottom_pole_tris += 1;
+            }
+        }
+        assert_eq!(top_pole_tris, sides, "{name} top cap triangles");
+        assert_eq!(bottom_pole_tris, sides, "{name} bottom cap triangles");
+        for (&(u, v), &count) in &directed {
+            assert_eq!(count, 1, "{name} directed edge ({u}, {v}) appears {count} times");
+            assert_eq!(
+                directed.get(&(v, u)).copied(),
+                Some(1),
+                "{name} open or flipped boundary edge ({u}, {v})"
+            );
+        }
+    }
+}
+
 /// The frame looking north across a tile from 400 m south of the middle of its wood (if any),
 /// 40 m up, by day, once the tile is resident.
 fn wood_frame(with_wood: bool) -> Option<Vec<u8>> {
