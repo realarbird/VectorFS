@@ -1,0 +1,22 @@
+{
+  "kbos_jul_vs_oct": {
+    "changed_gt4": 45051,
+    "pct_gt4": 3.129,
+    "max_delta": 142
+  },
+  "kbos_jul_vs_nov": {
+    "changed_gt4": 77743,
+    "pct_gt4": 5.399,
+    "max_delta": 177
+  },
+  "kjac_jul_vs_sep": {
+    "changed_gt4": 140252,
+    "pct_gt4": 9.74,
+    "max_delta": 178
+  },
+  "kjac_jul_vs_nov": {
+    "changed_gt4": 171913,
+    "pct_gt4": 11.938,
+    "max_delta": 184
+  }
+}
