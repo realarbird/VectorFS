@@ -44,6 +44,9 @@ struct Draw {
     /// xyz: the tile centre's own up, for its streetlamps, its buildings' storeys and its roads;
     /// w: radians of the view to a pixel.
     lamp: [f32; 4],
+    /// x: day of year (0 to 365, Jan 1 = 0); y: tile centre's latitude, degrees (-90 to 90);
+    /// z: tile centre's height above sea level, metres; w: unused.
+    season: [f32; 4],
 }
 /// The plane water's ripples are laid out on: tangent at `origin`, with its east and north.
 #[derive(Clone, Copy)]
@@ -76,7 +79,11 @@ struct Pipelines {
     lamps: wgpu::RenderPipeline,
     light: wgpu::RenderPipeline,
     trees: wgpu::RenderPipeline,
+    /// Depth-only tree shadow pipeline (no fragment stage, early-Z preserved) for conifers and
+    /// full-leaf broadleaves.
     tree_shadow: wgpu::RenderPipeline,
+    /// Discarding tree shadow pipeline for broadleaf draws on tiles where crowns can thin.
+    tree_shadow_thin: wgpu::RenderPipeline,
     roads: wgpu::RenderPipeline,
     wet_roads: wgpu::RenderPipeline,
     traffic: wgpu::RenderPipeline,
@@ -123,6 +130,10 @@ struct Resident {
     /// The tile's trees, one instance each, conifers first: the buffer, how many conifers, how
     /// many in all.
     trees: Option<(wgpu::Buffer, u32, u32)>,
+    /// Min and max MSL of broadleaf trees in this tile, metres, or `None` if it has no broadleaves.
+    broadleaf_msl: Option<(f32, f32)>,
+    /// Whether any broadleaf on this tile can have crown density under 1 on the current day.
+    broadleaves_thin: bool,
     /// Whether its trees are far enough to draw in their simple shapes, as of this frame.
     trees_far: bool,
     /// The tile's road segments, one instance each, paths first, and the ranges of them carrying
@@ -133,6 +144,10 @@ struct Resident {
     upload: u64,
     /// The ellipsoid's normal at the tile's centre, the way its streetlamps stand.
     zenith: glam::Vec3,
+    /// Latitude of the tile's centre, degrees (-90 to 90), for seasonal tree phenology.
+    lat_deg: f32,
+    /// Height of `centre` above mean sea level, metres, for per-tree elevation in the shader.
+    centre_msl: f32,
     centre: DVec3,
     bounds: (DVec3, f64),
     bytes: usize,
@@ -320,29 +335,30 @@ impl Buildings {
                     ],
                 }),
             ];
-            let tree_pipeline = |label, entry, gbuffer: bool, depth| {
-                d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                    label: Some(label),
-                    layout: Some(&layout),
-                    vertex: wgpu::VertexState {
-                        module: &module,
-                        entry_point: Some(entry),
-                        compilation_options: Default::default(),
-                        buffers: &tree_buffers,
-                    },
-                    fragment: gbuffer.then(|| wgpu::FragmentState {
-                        module: &module,
-                        entry_point: Some("fs_tree"),
-                        compilation_options: Default::default(),
-                        targets: &targets,
-                    }),
-                    primitive: wgpu::PrimitiveState::default(),
-                    depth_stencil: Some(depth),
-                    multisample: wgpu::MultisampleState::default(),
-                    multiview_mask: None,
-                    cache: None,
-                })
-            };
+            let tree_pipeline =
+                |label, entry, fragment: Option<(&str, &[Option<wgpu::ColorTargetState>])>, depth| {
+                    d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                        label: Some(label),
+                        layout: Some(&layout),
+                        vertex: wgpu::VertexState {
+                            module: &module,
+                            entry_point: Some(entry),
+                            compilation_options: Default::default(),
+                            buffers: &tree_buffers,
+                        },
+                        fragment: fragment.map(|(fs, targets)| wgpu::FragmentState {
+                            module: &module,
+                            entry_point: Some(fs),
+                            compilation_options: Default::default(),
+                            targets,
+                        }),
+                        primitive: wgpu::PrimitiveState::default(),
+                        depth_stencil: Some(depth),
+                        multisample: wgpu::MultisampleState::default(),
+                        multiview_mask: None,
+                        cache: None,
+                    })
+                };
             // Roads: a box a segment, by its back faces, over the G-buffer's albedo, and in the
             // rain its wet finish over the normal's and emissive's alphas.
             let road_target = [Some(decal_target())];
@@ -424,11 +440,17 @@ impl Buildings {
                 traffic,
                 lamps,
                 light,
-                trees: tree_pipeline("scenery trees", "vs_tree", true, depth_state()),
+                trees: tree_pipeline("scenery trees", "vs_tree", Some(("fs_tree", &targets)), depth_state()),
                 tree_shadow: tree_pipeline(
                     "scenery tree shadow",
+                    "vs_tree_shadow_solid",
+                    None,
+                    shadow_depth.clone(),
+                ),
+                tree_shadow_thin: tree_pipeline(
+                    "scenery tree shadow thin",
                     "vs_tree_shadow",
-                    false,
+                    Some(("fs_tree_shadow", &[])),
                     shadow_depth.clone(),
                 ),
                 buildings: pipeline("scenery buildings", true, depth_state()),
@@ -443,17 +465,7 @@ impl Buildings {
                 ),
                 // Buildings into the sun's cascades, biased by slope as the terrain is, so a
                 // lit wall or roof doesn't shadow itself.
-                shadow: pipeline(
-                    "scenery shadow",
-                    false,
-                    wgpu::DepthStencilState {
-                        format: SHADOW_FORMAT,
-                        depth_write_enabled: Some(true),
-                        depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                        stencil: wgpu::StencilState::default(),
-                        bias: wgpu::DepthBiasState { constant: 4, slope_scale: 3.0, clamp: 0.0 },
-                    },
-                ),
+                shadow: pipeline("scenery shadow", false, shadow_depth),
             }
         });
         let shapes = tree_shapes();
@@ -535,6 +547,10 @@ impl Buildings {
     #[cfg(test)]
     pub(crate) fn shadow_casters(&self, cascade: usize) -> (bool, Vec<TileKey>) {
         (self.caster_tall_only[cascade], self.casters[cascade].iter().map(|&(k, _)| k).collect())
+    }
+    #[cfg(test)]
+    pub(crate) fn broadleaves_thin(&self, key: TileKey) -> bool {
+        self.resident.get(&key).is_some_and(|r| r.broadleaves_thin)
     }
     fn room(&self, key: TileKey, bytes: usize, centre: DVec3, focus: DVec3) -> Option<Vec<TileKey>> {
         let used = self.resident.iter().filter(|(k, _)| **k != key).map(|(_, r)| r.bytes).sum();
@@ -642,6 +658,9 @@ impl GeometryPass for Buildings {
                             Some((index, mesh.indices.chunks().to_vec()))
                         };
                         self.uploads += 1;
+                        let z = zenith(mesh.centre);
+                        let broadleaf_msl =
+                            broadleaf_msl_range(&mesh.trees, mesh.tree_stats.conifers, mesh.centre_msl, z);
                         self.resident.insert(
                             key,
                             Resident {
@@ -654,12 +673,17 @@ impl GeometryPass for Buildings {
                                 water_first: mesh.water_first as u32,
                                 lamps: lamp_buffer(gpu, &mesh.lamps),
                                 trees: tree_buffer(gpu, &mesh.trees, mesh.tree_stats.conifers),
+                                broadleaf_msl,
+                                broadleaves_thin: false,
                                 trees_far: true,
                                 roads: road_buffer(gpu, &mesh.roads),
                                 traffic: traffic_ranges(&mesh.roads),
                                 uplight: mesh.lamps.iter().map(|lamp| lamp.uplight(mesh.centre)).collect(),
                                 upload: self.uploads,
-                                zenith: zenith(mesh.centre),
+                                zenith: z,
+                                lat_deg: vfs_core::geodesy::from_ecef(mesh.centre.to_array()).lat.to_degrees()
+                                    as f32,
+                                centre_msl: mesh.centre_msl,
                                 centre: mesh.centre,
                                 bounds: mesh.bounds,
                                 bytes,
@@ -711,16 +735,22 @@ impl GeometryPass for Buildings {
         // Every resident tile has a slot, as one the camera doesn't see can still cast into it.
         let mut uniforms = vec![0_u8; self.resident.len() * self.stride as usize];
         let per_pixel = view.fov_y / view.viewport.1.max(1) as f32;
+        let day_of_year = self.link.day_of_year();
         // Each tile's trees in their simple shapes once it lies farther than TREE_DETAIL_M, in the
-        // G-buffer and the cascades alike, so a tree's shadow is its own shape's.
+        // G-buffer and the cascades alike, so a tree's shadow is its own shape's; and whether any
+        // broadleaf on the tile can thin on `day_of_year` (so full-leaf tiles keep the depth-only
+        // shadow pipeline).
         for r in self.resident.values_mut() {
             r.trees_far = r.bounds.0.distance(view.eye_ecef) - r.bounds.1 > TREE_DETAIL_M;
+            r.broadleaves_thin =
+                r.broadleaf_msl.is_some_and(|(lo, hi)| broadleaves_can_thin(day_of_year, r.lat_deg, lo, hi));
         }
         for (slot, (&key, r)) in self.resident.iter().enumerate() {
             let origin = (r.centre - view.eye_ecef).as_vec3().extend(0.0).to_array();
             let [east, north, up] = ripples.axes(r.centre);
             let lamp = r.zenith.extend(per_pixel).to_array();
-            let draw = Draw { origin, east, north, up, lamp };
+            let season = [day_of_year, r.lat_deg, r.centre_msl, 0.0];
+            let draw = Draw { origin, east, north, up, lamp, season };
             let at = slot * self.stride as usize;
             uniforms[at..at + size_of::<Draw>()].copy_from_slice(bytemuck::bytes_of(&draw));
             let slot = slot as u32;
@@ -835,7 +865,7 @@ impl GeometryPass for Buildings {
             }
         }
         // Trees cast too; the shader leaves out those past the range.
-        self.draw_trees(pass, &self.pipelines.tree_shadow, &self.tree_casters[index as usize]);
+        self.draw_tree_shadows(pass, &self.tree_casters[index as usize]);
     }
 }
 /// The ellipsoid's normal at `point`.
@@ -843,6 +873,26 @@ pub(crate) fn zenith(point: DVec3) -> glam::Vec3 {
     let g = vfs_core::geodesy::from_ecef(point.to_array());
     let (lat, lon) = (g.lat, g.lon);
     glam::Vec3::new((lat.cos() * lon.cos()) as f32, (lat.cos() * lon.sin()) as f32, lat.sin() as f32)
+}
+/// Min and max MSL of the broadleaf trees (`trees[conifers..]`), using the same zenith projection
+/// as `scenery.wgsl`. Returns `None` if the tile has no broadleaves.
+fn broadleaf_msl_range(
+    trees: &[Tree],
+    conifers: usize,
+    centre_msl: f32,
+    z: glam::Vec3,
+) -> Option<(f32, f32)> {
+    let broadleaves = trees.get(conifers..)?;
+    if broadleaves.is_empty() {
+        return None;
+    }
+    let (mut lo, mut hi) = (f32::INFINITY, f32::NEG_INFINITY);
+    for t in broadleaves {
+        let msl = centre_msl + glam::Vec3::from(t.foot).dot(z);
+        lo = lo.min(msl);
+        hi = hi.max(msl);
+    }
+    Some((lo, hi))
 }
 /// A tile's trees as an instance buffer, with how many are conifers (first) and how many in all,
 /// or none.
@@ -925,6 +975,69 @@ impl Buildings {
             if count > conifers {
                 pass.draw_indexed(broadleaf, 0, *conifers..*count);
             }
+        }
+    }
+    /// Draws tree shadow casters for `tiles`: conifers and full-leaf broadleaves use the
+    /// depth-only `tree_shadow` pipeline (early-Z preserved); only tiles whose broadleaves can
+    /// thin on the current day draw their broadleaves with `tree_shadow_thin`.
+    fn draw_tree_shadows(&self, pass: &mut wgpu::RenderPass<'_>, tiles: &[(TileKey, u32)]) {
+        let (shapes, indices, ranges) = &self.tree_shapes;
+        let mut buffers_set = false;
+        let mut solid_set = false;
+        let mut any_thin = false;
+        for &(key, slot) in tiles {
+            let r = &self.resident[&key];
+            let Some((buffer, conifers, count)) = &r.trees else { continue };
+            let has_broadleaves = count > conifers;
+            let draw_solid_broadleaves = has_broadleaves && !r.broadleaves_thin;
+            if has_broadleaves && r.broadleaves_thin {
+                any_thin = true;
+            }
+            if *conifers == 0 && !draw_solid_broadleaves {
+                continue;
+            }
+            if !solid_set {
+                pass.set_pipeline(&self.pipelines.tree_shadow);
+                pass.set_vertex_buffer(0, shapes.slice(..));
+                pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint16);
+                buffers_set = true;
+                solid_set = true;
+            }
+            let (conifer, broadleaf) = if r.trees_far {
+                (ranges.far_conifer.clone(), ranges.far_broadleaf.clone())
+            } else {
+                (ranges.conifer.clone(), ranges.broadleaf.clone())
+            };
+            pass.set_bind_group(1, &self.draw_group, &[(u64::from(slot) * self.stride) as u32]);
+            pass.set_vertex_buffer(1, buffer.slice(..));
+            if *conifers > 0 {
+                pass.draw_indexed(conifer, 0, 0..*conifers);
+            }
+            if draw_solid_broadleaves {
+                pass.draw_indexed(broadleaf, 0, *conifers..*count);
+            }
+        }
+        if !any_thin {
+            return;
+        }
+        pass.set_pipeline(&self.pipelines.tree_shadow_thin);
+        if !buffers_set {
+            pass.set_vertex_buffer(0, shapes.slice(..));
+            pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint16);
+        }
+        for &(key, slot) in tiles {
+            let r = &self.resident[&key];
+            if !r.broadleaves_thin {
+                continue;
+            }
+            let Some((buffer, conifers, count)) = &r.trees else { continue };
+            if count <= conifers {
+                continue;
+            }
+            let broadleaf = if r.trees_far { ranges.far_broadleaf.clone() } else { ranges.broadleaf.clone() };
+            pass.set_bind_group(1, &self.draw_group, &[(u64::from(slot) * self.stride) as u32]);
+            pass.set_vertex_buffer(1, buffer.slice(..));
+            pass.draw_indexed(broadleaf, 0, *conifers..*count);
         }
     }
     /// Draws the roads of tiles near enough with `pipeline`, a box a segment, paths first.

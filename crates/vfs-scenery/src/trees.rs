@@ -41,27 +41,210 @@ const TIMBERLINE_M: (f64, f64) = (2700.0, 3300.0);
 const RIPARIAN_M: f64 = 100.0;
 const RIPARIAN_CONIFER: f64 = 0.55;
 
+/// Default day of the year (0-based, January 1 = 0): July 15. Used by default in GPU tests and
+/// captures unless overridden, so their frames stay deterministic regardless of the calendar day
+/// they run on. Note that broadleaves on high mountain slopes may still be finishing spring
+/// leaf-out on July 15.
+pub const SUMMER_DAY_OF_YEAR: f32 = 195.0;
+/// Linear albedo of a bare broadleaf twig crown: darker and much greyer than summer green.
+pub const BARE_TWIG: [f32; 3] = [0.064, 0.056, 0.048];
+/// Share of crown fragments kept when a broadleaf tree is completely bare (thinned via 3D
+/// tree-local cell discard in both G-buffer and shadow passes; trunks stay solid).
+pub const BARE_DENSITY: f32 = 0.45;
+
+/// Hopkins' bioclimatic law reference latitude (42°N, sea level, matching New England lowlands)
+/// and shift rates. Spring budburst is thermally driven (+4 d/° lat, +2 d/100 m elevation, placing
+/// KJAC's 1 966 m valley aspens at late-May leaf-out); autumn senescence is co-driven by
+/// photoperiod (-4 d/° lat, -1 d/100 m elevation, placing KJAC's valley aspens at late-September
+/// peak gold and upper slopes ~1 week earlier, while KBOS sea-level maples peak mid-October and
+/// oaks late October, all bare by late November). Beyond ±12° from 42° the latitude offset clamps
+/// so sub-arctic woods do not invert their growing season.
+const REF_LAT_DEG: f32 = 42.0;
+const TROPIC_LOW_DEG: f32 = 20.0;
+const TROPIC_HIGH_DEG: f32 = 32.0;
+const LAT_CLAMP_DEG: f32 = 12.0;
+const SPRING_DAYS_PER_DEG: f32 = 4.0;
+const AUTUMN_DAYS_PER_DEG: f32 = 4.0;
+const SPRING_DAYS_PER_100M: f32 = 2.0;
+const AUTUMN_DAYS_PER_100M: f32 = 1.0;
+/// Full width of per-tree phenology timing spread (±5 days), so a wood turns as a mosaic.
+const TREE_TIMING_JITTER_DAYS: f32 = 10.0;
+
 /// A species, standing for trees that look alike from the air: its crown's radius as a share of
-/// its height and its foliage's green, linear albedo (scenery.wgsl's `TREE_GREENS`, written in
-/// from here). The first [`CONIFERS`] are conifers. Estimates.
+/// its height, its summer foliage green, its autumn colour range (`autumn_a`..`autumn_b`, blended
+/// per tree), and its sea-level 42°N phenology milestones `[leaf_out, full_green, autumn_start,
+/// bare]` as 0-based days of the year (Jan 1 = 0). The first [`CONIFERS`] are conifers, which stay
+/// green and dense all year. Estimates.
 pub struct Species {
     pub name: &'static str,
     pub spread: f64,
     pub green: [f32; 3],
+    pub autumn_a: [f32; 3],
+    pub autumn_b: [f32; 3],
+    pub phenology: [f32; 4],
 }
 pub const SPECIES: [Species; 9] = [
-    Species { name: "spruce and fir", spread: 0.17, green: [0.035, 0.068, 0.045] },
-    Species { name: "pine", spread: 0.24, green: [0.052, 0.078, 0.035] },
-    Species { name: "eastern white pine", spread: 0.30, green: [0.045, 0.080, 0.050] },
-    Species { name: "Douglas fir and hemlock", spread: 0.21, green: [0.042, 0.072, 0.038] },
-    Species { name: "aspen", spread: 0.22, green: [0.088, 0.128, 0.05] },
-    Species { name: "birch", spread: 0.28, green: [0.082, 0.118, 0.048] },
-    Species { name: "cottonwood and willow", spread: 0.38, green: [0.072, 0.11, 0.05] },
-    Species { name: "maple", spread: 0.34, green: [0.07, 0.106, 0.042] },
-    Species { name: "oak", spread: 0.40, green: [0.058, 0.090, 0.036] },
+    Species {
+        name: "spruce and fir",
+        spread: 0.17,
+        green: [0.035, 0.068, 0.045],
+        autumn_a: [0.035, 0.068, 0.045],
+        autumn_b: [0.035, 0.068, 0.045],
+        phenology: [0.0; 4],
+    },
+    Species {
+        name: "pine",
+        spread: 0.24,
+        green: [0.052, 0.078, 0.035],
+        autumn_a: [0.052, 0.078, 0.035],
+        autumn_b: [0.052, 0.078, 0.035],
+        phenology: [0.0; 4],
+    },
+    Species {
+        name: "eastern white pine",
+        spread: 0.30,
+        green: [0.045, 0.080, 0.050],
+        autumn_a: [0.045, 0.080, 0.050],
+        autumn_b: [0.045, 0.080, 0.050],
+        phenology: [0.0; 4],
+    },
+    Species {
+        name: "Douglas fir and hemlock",
+        spread: 0.21,
+        green: [0.042, 0.072, 0.038],
+        autumn_a: [0.042, 0.072, 0.038],
+        autumn_b: [0.042, 0.072, 0.038],
+        phenology: [0.0; 4],
+    },
+    Species {
+        name: "aspen",
+        spread: 0.22,
+        green: [0.088, 0.128, 0.05],
+        autumn_a: [0.23, 0.17, 0.025],
+        autumn_b: [0.21, 0.125, 0.020],
+        phenology: [105.0, 125.0, 277.0, 309.0],
+    },
+    Species {
+        name: "birch",
+        spread: 0.28,
+        green: [0.082, 0.118, 0.048],
+        autumn_a: [0.22, 0.165, 0.030],
+        autumn_b: [0.24, 0.155, 0.024],
+        phenology: [108.0, 128.0, 271.0, 303.0],
+    },
+    Species {
+        name: "cottonwood and willow",
+        spread: 0.38,
+        green: [0.072, 0.11, 0.05],
+        autumn_a: [0.22, 0.185, 0.035],
+        autumn_b: [0.21, 0.150, 0.028],
+        phenology: [105.0, 125.0, 281.0, 313.0],
+    },
+    Species {
+        name: "maple",
+        spread: 0.34,
+        green: [0.07, 0.106, 0.042],
+        autumn_a: [0.195, 0.042, 0.020],
+        autumn_b: [0.235, 0.095, 0.022],
+        phenology: [110.0, 130.0, 273.0, 307.0],
+    },
+    Species {
+        name: "oak",
+        spread: 0.40,
+        green: [0.058, 0.090, 0.036],
+        autumn_a: [0.135, 0.062, 0.026],
+        autumn_b: [0.100, 0.052, 0.025],
+        phenology: [120.0, 140.0, 288.0, 324.0],
+    },
 ];
 /// How many of [`SPECIES`] lead the list as conifers.
 pub const CONIFERS: u32 = 4;
+
+fn smoothstep_f32(edge0: f32, edge1: f32, x: f32) -> f32 {
+    let t = ((x - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn mix3(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
+    [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+}
+
+/// Evaluates a tree crown's seasonal linear albedo and density (`BARE_DENSITY..=1.0`) for
+/// `species` on `day_of_year` (0-based, Jan 1 = 0) at `lat_deg` (-90..90) and `elevation_m` MSL,
+/// with per-tree `variation` and `hue` in 0..1. Mirrors `tree_foliage` in `scenery.wgsl` exactly.
+pub fn seasonal_foliage(
+    species: u32,
+    day_of_year: f32,
+    lat_deg: f32,
+    elevation_m: f32,
+    variation: f32,
+    hue: f32,
+) -> ([f32; 3], f32) {
+    let idx = (species as usize).min(SPECIES.len() - 1);
+    let sp = &SPECIES[idx];
+    if species < CONIFERS {
+        return (sp.green, 1.0);
+    }
+    let abs_lat = lat_deg.abs();
+    let swing = smoothstep_f32(TROPIC_LOW_DEG, TROPIC_HIGH_DEG, abs_lat);
+    if swing <= 0.0 {
+        return (sp.green, 1.0);
+    }
+    let mut doy = if lat_deg < 0.0 { day_of_year + 182.5 } else { day_of_year }.rem_euclid(365.0);
+    let d_lat = (abs_lat - REF_LAT_DEG).clamp(-LAT_CLAMP_DEG, LAT_CLAMP_DEG);
+    let elev_hm = elevation_m.max(0.0) / 100.0;
+    let jitter = (variation - 0.5) * TREE_TIMING_JITTER_DAYS;
+    let spring_shift = SPRING_DAYS_PER_DEG * d_lat + SPRING_DAYS_PER_100M * elev_hm + jitter;
+    let autumn_shift = -AUTUMN_DAYS_PER_DEG * d_lat - AUTUMN_DAYS_PER_100M * elev_hm + jitter;
+    let leaf_span = sp.phenology[1] - sp.phenology[0];
+    let autumn_span = sp.phenology[3] - sp.phenology[2];
+    let mut t_green = sp.phenology[1] + spring_shift;
+    let mut t_autumn = sp.phenology[2] + autumn_shift;
+    if t_green > t_autumn - 10.0 {
+        let mid = 0.5 * (t_green + t_autumn);
+        t_green = mid - 5.0;
+        t_autumn = mid + 5.0;
+    }
+    let t_leaf = t_green - leaf_span;
+    let t_bare = t_autumn + autumn_span;
+    let t_peak = t_autumn + 0.45 * autumn_span;
+    if doy < t_leaf {
+        doy += 365.0;
+    }
+    let spring_t = smoothstep_f32(t_leaf, t_green, doy);
+    let turn = smoothstep_f32(t_autumn, t_peak, doy);
+    let drop = smoothstep_f32(t_peak, t_bare, doy);
+    let spring_green = [sp.green[0] * 1.15, sp.green[1] * 1.12, sp.green[2] * 0.85];
+    let leaf_green = mix3(spring_green, sp.green, spring_t);
+    let autumn_col = mix3(sp.autumn_a, sp.autumn_b, hue.clamp(0.0, 1.0));
+    let foliage_col = mix3(leaf_green, autumn_col, turn);
+    let foliage = spring_t * (1.0 - drop);
+    let seasonal_albedo = mix3(BARE_TWIG, foliage_col, foliage);
+    let seasonal_density = BARE_DENSITY + (1.0 - BARE_DENSITY) * foliage;
+    (mix3(sp.green, seasonal_albedo, swing), 1.0 + (seasonal_density - 1.0) * swing)
+}
+
+/// Whether any broadleaf tree at `lat_deg` with elevation in `min_msl..=max_msl` can have crown
+/// density under 1 on `day_of_year` (across all broadleaf species and per-tree timing jitters).
+/// Used by the shadow pass to keep its fast depth-only pipeline whenever no broadleaf on a tile
+/// thins. Because `t_green` and `t_peak` are monotone in elevation and timing jitter, checking
+/// the four `(elevation, variation)` corners bounds the entire range conservatively.
+pub fn broadleaves_can_thin(day_of_year: f32, lat_deg: f32, min_msl: f32, max_msl: f32) -> bool {
+    if smoothstep_f32(TROPIC_LOW_DEG, TROPIC_HIGH_DEG, lat_deg.abs()) <= 0.0 {
+        return false;
+    }
+    let (lo, hi) = (min_msl.min(max_msl), min_msl.max(max_msl));
+    for sp in CONIFERS..SPECIES.len() as u32 {
+        for elev in [lo, hi] {
+            for var in [0.0, 1.0] {
+                if seasonal_foliage(sp, day_of_year, lat_deg, elev, var, 0.5).1 < 1.0 {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
 
 /// The one of `weights`' species, each with its weight, that `pick` (0 to 1) falls on along their
 /// sum; never one of no weight.
@@ -112,17 +295,53 @@ pub(crate) fn species(conifer: bool, msl: f64, riparian: bool, pick: f64) -> u32
     }
 }
 
-/// The species' greens as WGSL, for the shader.
+/// The species' foliage colours, phenology dates and seasonal constants as WGSL, for the shader.
 pub fn tree_constants() -> String {
-    let greens: Vec<String> = SPECIES
-        .iter()
-        .map(|s| format!("vec3f({:?}, {:?}, {:?})", s.green[0], s.green[1], s.green[2]))
-        .collect();
+    let vec3 = |c: [f32; 3]| format!("vec3f({:?}, {:?}, {:?})", c[0], c[1], c[2]);
+    let vec4 = |p: [f32; 4]| format!("vec4f({:?}, {:?}, {:?}, {:?})", p[0], p[1], p[2], p[3]);
+    let greens: Vec<String> = SPECIES.iter().map(|s| vec3(s.green)).collect();
+    let autumn_a: Vec<String> = SPECIES.iter().map(|s| vec3(s.autumn_a)).collect();
+    let autumn_b: Vec<String> = SPECIES.iter().map(|s| vec3(s.autumn_b)).collect();
+    let phenology: Vec<String> = SPECIES.iter().map(|s| vec4(s.phenology)).collect();
     format!(
-        "const TREE_SPECIES: u32 = {}u;\nconst TREE_GREENS = array<vec3f, {}>({});\n",
+        "const TREE_SPECIES: u32 = {}u;\n\
+         const TREE_CONIFERS: u32 = {}u;\n\
+         const TREE_GREENS = array<vec3f, {}>({});\n\
+         const TREE_AUTUMN_A = array<vec3f, {}>({});\n\
+         const TREE_AUTUMN_B = array<vec3f, {}>({});\n\
+         const TREE_PHENOLOGY = array<vec4f, {}>({});\n\
+         const TREE_BARE_TWIG: vec3f = {};\n\
+         const TREE_BARE_DENSITY: f32 = {:?};\n\
+         const TREE_REF_LAT_DEG: f32 = {:?};\n\
+         const TREE_TROPIC_LOW_DEG: f32 = {:?};\n\
+         const TREE_TROPIC_HIGH_DEG: f32 = {:?};\n\
+         const TREE_LAT_CLAMP_DEG: f32 = {:?};\n\
+         const TREE_SPRING_DAYS_PER_DEG: f32 = {:?};\n\
+         const TREE_AUTUMN_DAYS_PER_DEG: f32 = {:?};\n\
+         const TREE_SPRING_DAYS_PER_100M: f32 = {:?};\n\
+         const TREE_AUTUMN_DAYS_PER_100M: f32 = {:?};\n\
+         const TREE_TIMING_JITTER_DAYS: f32 = {:?};\n",
         SPECIES.len(),
+        CONIFERS,
         SPECIES.len(),
-        greens.join(", ")
+        greens.join(", "),
+        SPECIES.len(),
+        autumn_a.join(", "),
+        SPECIES.len(),
+        autumn_b.join(", "),
+        SPECIES.len(),
+        phenology.join(", "),
+        vec3(BARE_TWIG),
+        BARE_DENSITY,
+        REF_LAT_DEG,
+        TROPIC_LOW_DEG,
+        TROPIC_HIGH_DEG,
+        LAT_CLAMP_DEG,
+        SPRING_DAYS_PER_DEG,
+        AUTUMN_DAYS_PER_DEG,
+        SPRING_DAYS_PER_100M,
+        AUTUMN_DAYS_PER_100M,
+        TREE_TIMING_JITTER_DAYS,
     )
 }
 
