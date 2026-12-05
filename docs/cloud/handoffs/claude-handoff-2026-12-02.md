@@ -27,7 +27,16 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
   dimmer was simulated but nothing drew it. Claude's lane now has the glareshield flood (f188c99,
   7c0a837, docs 4d761c6: four warm spots along the cockpit's LED strip, the strip's mesh left
   unlit). The user approved the look as shown on 5 December, and the full verify of 4d761c6
-  passed 714/0/11. It lands on main once Antigravity approves (bus `4f988d0d`).
+  passed 714/0/11. Antigravity approved it (bus `df998abf`). The bench A/B before landing
+  (`--bench-suite --frames 1`, main against the lane) found shots 4 and 5 changed as well as 10:
+  the exterior model's own cabin, lit and seen through the windows from the chase camera, which is
+  right. It also found that, lamps casting no shadows, the flood went through the panel to the
+  pedals and firewall and through the firewall to the nose strut, exhaust, cowl and spinner,
+  about 1 lux at half dimmer, visible at night with the chase camera swung to the nose. Fixed with
+  a lamp hood (586f406: `vfs_render::Hood`, a plane each glareshield spot lights nothing past,
+  0.085 m ahead of the strip at the panel's back). That is renderer code, so it waits on
+  Antigravity's review before the flood lands; the panel itself is aft of the hood, so the
+  approved look should not move (bench pending).
 - `main` = this commit: the 5 December landing 75976f2 (the commits above) over this session's
   reviewed code through 4221b76 (2c8363b, 9fe14f4, 8f3a29c, 16cf315, 060276b, 58197f8, 804798b,
   and Shadow Ranks 2B f5f21c2 and 3c 4221b76) and docs; full verify 713 passed, 0 failed, 11
