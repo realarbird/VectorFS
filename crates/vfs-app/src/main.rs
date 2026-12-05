@@ -1263,6 +1263,7 @@ fn capture_flight(
             &pose,
             aircraft.centre_of(lights::LANDING_LENS),
             aircraft.centre_of(lights::TAXI_LENS),
+            cockpit.as_ref().and_then(cockpit::Cockpit::glareshield_strip),
         );
         capture.renderer_mut().set_lamps(&lamps);
         let surface = world.terrain().snapshot();
@@ -1332,6 +1333,7 @@ fn capture_flight(
         &pose,
         aircraft.centre_of(lights::LANDING_LENS),
         aircraft.centre_of(lights::TAXI_LENS),
+        cockpit.as_ref().and_then(cockpit::Cockpit::glareshield_strip),
     );
     capture.renderer_mut().set_lamps(&lamps);
     capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
@@ -1964,6 +1966,7 @@ impl Shell {
                 &pose,
                 model.centre_of(lights::LANDING_LENS),
                 model.centre_of(lights::TAXI_LENS),
+                self.cockpit.as_ref().and_then(cockpit::Cockpit::glareshield_strip),
             ));
             renderer.set_clouds(cloud_layer(&self.weather, world.airport.elevation, s.location, self.cirrus));
             renderer.set_sidereal_angle(sun::sidereal_angle(s.utc));

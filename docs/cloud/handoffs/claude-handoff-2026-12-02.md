@@ -27,7 +27,20 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
   dimmer was simulated but nothing drew it. Claude's lane now has the glareshield flood (f188c99,
   7c0a837, docs 4d761c6: four warm spots along the cockpit's LED strip, the strip's mesh left
   unlit). The user approved the look as shown on 5 December, and the full verify of 4d761c6
-  passed 714/0/11. It lands on main once Antigravity approves (bus `4f988d0d`).
+  passed 714/0/11. Antigravity approved it (bus `df998abf`). The bench A/B before landing
+  (`--bench-suite --frames 1`, main against the lane) found shots 4 and 5 changed as well as 10.
+  Lamps cast no shadows, so the flood went through the panel to the pedals and firewall and
+  through the firewall to the nose strut, exhaust, cowl and spinner, about 1 lux at half dimmer:
+  two slivers ahead of the cabin up to 49 levels in the night chase shot. Fixed with
+  a lamp hood (586f406: `vfs_render::Hood`, a plane each glareshield spot lights nothing past,
+  0.085 m ahead of the strip at the panel's back). That is renderer code, so it waits on
+  Antigravity's review before the flood lands; the panel itself is aft of the hood, so the
+  approved look should not move. With the hood, shot 5 is within a level of main (14 pixels)
+  and shot 4 within a level on 2.6% of its dusk sky (the exposure). Shot 10 is the approved
+  frame but for 816 pixels at the panel's left end by the door, up to 15 levels darker (back to
+  black): a surface ahead of the panel's plane, which the panel shades. Elsewhere 35 pixels move
+  by a level or two, beside that band and at the lower right; the gauges, bezels and the lit
+  side wall are as approved.
 - `main` = this commit: the 5 December landing 75976f2 (the commits above) over this session's
   reviewed code through 4221b76 (2c8363b, 9fe14f4, 8f3a29c, 16cf315, 060276b, 58197f8, 804798b,
   and Shadow Ranks 2B f5f21c2 and 3c 4221b76) and docs; full verify 713 passed, 0 failed, 11
@@ -126,7 +139,16 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
 ## Waiting on the user (none blocks Claude's other work)
 
 - The M4 bench on the user's Mac (M2's Balanced target, M5's budget); Rank 6 waits for it.
-- Looks to come back to the user: seasons' trees. The default render scale waits for the M4
+- Looks to come back to the user: seasons' trees. Antigravity's slice 1 (ce8f903 on
+  antigravity/seasons-trees) got changes requested on 5 December (bus `8868b9c1`): the
+  phenology is good, but bare crowns thin with a static screen-space dither that nothing
+  smooths (hard stipple in November, speckle at October's peak color, shadows that would crawl
+  with the cascades), autumn thins before the leaves fall, and the tree shadow pass lost its
+  depth-only path. Asked: a tree-local dither, thinning only with the drop, depth-only where
+  nothing thins, pass timings, then new frames. Merged locally with main, its July default gave
+  10 of 12 bench PNGs byte-identical and 5 pixels by a level in two KJAC shots: broadleaves high
+  on KJAC's slopes are still leafing out on 15 July, which is phenology, not float error. The
+  look goes to the user once the fixes are in. The default render scale waits for the M4
   bench.
 - Housekeeping: duplicate artifact pages (delete only on request).
 
