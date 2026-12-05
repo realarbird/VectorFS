@@ -314,6 +314,7 @@ fn dress(stage: &mut Stage, world: &world::World, held: &Held, shown: &Shown, se
         &pose,
         model.centre_of(lights::LANDING_LENS),
         model.centre_of(lights::TAXI_LENS),
+        stage.cockpit.as_ref().and_then(cockpit::Cockpit::glareshield_strip),
     );
     if let Some(cockpit) = &mut stage.cockpit {
         // No time step: each needle reads exactly what the held aircraft measures, however many

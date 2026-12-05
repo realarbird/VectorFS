@@ -17,6 +17,9 @@ struct Lamp {
     direction: vec4f,
     // rgb: colour; w: cosine of the inner half-angle.
     colour: vec4f,
+    // xyz: unit normal of the plane the light stops at, or zero for none; w: its distance from
+    // the lamp, metres.
+    hood: vec4f,
 }
 struct Lamps {
     count: vec4u,
@@ -279,6 +282,9 @@ fn lamp_light(world: vec3f, normal: vec3f) -> vec3f {
     for (var i = 0u; i < min(lamps.count.x, 8u); i++) {
         let lamp = lamps.lamps[i];
         let to_lamp = lamp.position.xyz - world;
+        if dot(-to_lamp, lamp.hood.xyz) > lamp.hood.w {
+            continue;
+        }
         let d2 = max(dot(to_lamp, to_lamp), 0.01);
         let l = to_lamp * inverseSqrt(d2);
         let cone = smoothstep(lamp.direction.w, lamp.colour.w, dot(-l, lamp.direction.xyz));

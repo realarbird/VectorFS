@@ -580,6 +580,11 @@ impl Cockpit {
             self.map.nodes.get("plunger_throttle").and_then(|throttle| throttle.pose(controls.throttle));
         THROTTLE_KNOB + slid.map_or(DVec3::ZERO, |pose| pose.axis.as_dvec3() * f64::from(pose.amount))
     }
+
+    /// The centre of the glareshield's LED strip, Model space, where the model has one.
+    pub fn glareshield_strip(&self) -> Option<vfs_render::glam::Vec3> {
+        self.controller.centre_of(crate::lights::GLARESHIELD_STRIP)
+    }
 }
 
 /// `joints` with every lever, wheel, pedal, knob and switch moved to where `controls` puts it on

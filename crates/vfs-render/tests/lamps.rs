@@ -1,10 +1,10 @@
 //! A lamp lights the ground under it at night, by the inverse square of its distance, and only
-//! within its cone.
+//! within its cone and short of its hood.
 
 use glam::DVec3;
 use vfs_core::geodesy::{ned_basis, to_ecef};
 use vfs_core::math::DEG;
-use vfs_render::{Capture, Exposure, FrameInputs, Lamp};
+use vfs_render::{Capture, Exposure, FrameInputs, Hood, Lamp};
 
 const SIZE: u32 = 96;
 
@@ -41,6 +41,7 @@ fn lamp(height: f64, intensity_cd: f32) -> Lamp {
         colour: [1.0, 0.95, 0.85],
         inner: 10f32.to_radians(),
         outer: 20f32.to_radians(),
+        hood: None,
     }
 }
 
@@ -91,5 +92,38 @@ fn a_lamp_lights_nothing_behind_it_or_facing_away() {
     for lamp in [pointing_up, below] {
         let lit = night_down(&[lamp]).unwrap();
         assert!((green(&lit, 0) - green(&dark, 0)).abs() <= 1.0, "{lamp:?} lit the ground");
+    }
+}
+
+/// A hood through the lamp, facing east and then west, leaves the ground on its side of the pool
+/// as dark as with no lamp and the other side as lit as with no hood.
+#[test]
+fn a_hood_stops_a_lamps_light_at_its_plane() {
+    let Some(dark) = night_down(&[]) else { return };
+    let open = lamp(10.0, 60_000.0);
+    let lit = night_down(&[open]).unwrap();
+    let east = DVec3::from_array(ned_basis(43.6 * DEG, -110.74 * DEG)[1]).as_vec3();
+    let hooded =
+        |normal_ecef| night_down(&[Lamp { hood: Some(Hood { normal_ecef, distance: 0.0 }), ..open }]);
+    let (east_hooded, west_hooded) = (hooded(east).unwrap(), hooded(-east).unwrap());
+    // 1.3 to 2.7 m either side of the lamp's foot, inside its cone (3.6 m out).
+    let side = 5;
+    for dx in [-side, side] {
+        assert!(green(&lit, dx) > green(&dark, dx) + 20.0, "the pool does not reach {dx} pixels");
+    }
+    // Which side of the frame is east is the camera's business: find it from the east hood.
+    let east_dx = if green(&east_hooded, side) < green(&east_hooded, -side) { side } else { -side };
+    for (frame, gone, kept) in [(&east_hooded, east_dx, -east_dx), (&west_hooded, -east_dx, east_dx)] {
+        let (gone_green, kept_green) = (green(frame, gone), green(frame, kept));
+        eprintln!(
+            "dark side {gone_green} (no lamp {}), lit side {kept_green} (no hood {})",
+            green(&dark, gone),
+            green(&lit, kept)
+        );
+        assert!((gone_green - green(&dark, gone)).abs() <= 1.0, "light past the hood: {gone_green}");
+        assert!(
+            (kept_green - green(&lit, kept)).abs() <= 1.0,
+            "the hood darkened its lamp's side: {kept_green}"
+        );
     }
 }
