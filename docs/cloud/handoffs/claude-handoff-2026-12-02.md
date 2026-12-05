@@ -67,6 +67,12 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
   bare crowns in motion. Its trees' look goes to the user with the ground's, from one build.
   Antigravity also found swapped pole-cap guards in trees.rs `crown()` (pre-existing): asked
   for a separate fix with a test and a bench A/B.
+- 5 December, night: slice 2 landed on main (44d47b0) after the lane's full verify of 6ad532d
+  passed 722/0/11; it changes no frame until the app sets the day. The lane now holds slice 1 v2
+  merged (56f54f6) and the one clock (6076c88: wherever the app sets the scenery's day it also
+  calls `Renderer::set_season` with it; check and clippy clean), review requested from
+  Antigravity (bus `4cb25db9`). The combined build's July bench and the dated captures (KBOS
+  woods, KJAC Snake River) are running; slice 1 and the wiring land together on the user's yes.
 - `main` = this commit: the glareshield flood with its hood, landed in fa83663 (f188c99,
   7c0a837, 4d761c6, 586f406 and docs), over the 5 December landing 75976f2 (the commits above)
   and this session's reviewed code through 4221b76 (2c8363b, 9fe14f4, 8f3a29c, 16cf315,
@@ -142,19 +148,18 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
 
 ## Next, in order
 
-1. Read the bus. Land Seasons slice 2 on main once the lane's full verify passes (it changes
-   no frame until the app sets the day). Then merge antigravity/seasons-trees (fa9b3d8) into the
-   lane and wire one clock: wherever vfs-app calls `scenery.set_day_of_year(day)`, also
-   `renderer.set_season(Some(day))`. A July A/B against main, then trees and ground together
-   through the year at KBOS and KJAC for the user's look; slice 1 lands with the wiring on
-   the user's yes. (Scratch: slice2/ in the session scratchpad; `run.sh` there patches bench.rs
-   for `VFS_SCRATCH_SEASON` and `VFS_SCRATCH_SHOTS` and restores it.) Earlier: Antigravity was
-   fixing Seasons slice 1 after the changes requested in
-   `8868b9c1`. When its new commit comes: merge it with main locally and run the bench
-   (`--bench-suite DIR --frames 1`) against main's for the July A/B; look at its November and
-   October frames at 1:1 and two frames in motion for the dither; check its pass timings
-   (`terrain shadow`, `gbuffer`); then build the look page for the user (July, October,
-   November at KBOS and KJAC).
+1. Read the bus. Seasons slice 2 is on main (44d47b0). The lane holds slice 1 v2 merged
+   (56f54f6) and the one clock (6076c88), review requested (bus `4cb25db9`). Compare the
+   combined build's July bench (`--bench-suite DIR --frames 1`) against main's: expect
+   Antigravity's KJAC tree pixels and the ground's tint on KJAC's slopes above about 3 200 m,
+   which the calendar has still greening on 15 July. Then the look page for the user: trees and
+   ground together at KBOS woods (`woods:42.3065,-71.0905,195,95,-16`) and KJAC's Snake River
+   (`snake:43.6350,-110.7420,205,110,-18`) by `--capture-airport ... --season MM-DD` on 15 July,
+   25 September, 15 October, 15 November, 16 January and 15 April. On the user's yes and
+   Antigravity's approval of the wiring, a full verify of the lane and land slice 1 with the
+   wiring. (Scratch: combined/run.sh in the session scratchpad runs the build, bench and
+   captures; slice2/ holds the ground's evidence.) Also waiting: Antigravity's fix of the
+   swapped pole-cap guards in trees.rs `crown()`.
 2. Done after midnight: the w1-w5 captures. On 8f3a29c an empty cache and a warm one gave the same
    five PNGs byte for byte (drawn nodes and meshes identical by a terrain trace), so terrain-only
    A/Bs are exact on main from 5a29f77. 16cf315 on the real imagery: the magenta and green streaks
@@ -177,17 +182,11 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
 ## Waiting on the user (none blocks Claude's other work)
 
 - The M4 bench on the user's Mac (M2's Balanced target, M5's budget); Rank 6 waits for it.
-- Looks to come back to the user: seasons' trees. Antigravity's slice 1 (ce8f903 on
-  antigravity/seasons-trees) got changes requested on 5 December (bus `8868b9c1`): the
-  phenology is good, but bare crowns thin with a static screen-space dither that nothing
-  smooths (hard stipple in November, speckle at October's peak color, shadows that would crawl
-  with the cascades), autumn thins before the leaves fall, and the tree shadow pass lost its
-  depth-only path. Asked: a tree-local dither, thinning only with the drop, depth-only where
-  nothing thins, pass timings, then new frames. Merged locally with main, its July default gave
-  10 of 12 bench PNGs byte-identical and 5 pixels by a level in two KJAC shots: broadleaves high
-  on KJAC's slopes are still leafing out on 15 July, which is phenology, not float error. The
-  look goes to the user once the fixes are in. The default render scale waits for the M4
-  bench.
+- Looks to come back to the user: seasons' trees, with the ground. Antigravity's slice 1 v2
+  (fa9b3d8) answered the changes requested in `8868b9c1` (a tree-local dither, thinning only
+  with the drop, depth-only shadows where nothing thins) and Claude approved the code; the look
+  goes to the user from the combined build (see "Next" item 1). The default render scale waits
+  for the M4 bench.
 - Housekeeping: duplicate artifact pages (delete only on request).
 
 ## Reproducing the w1-w5 scenes

@@ -79,7 +79,7 @@ Option 2, built in two slices: the trees first (option 1), tuned, then the cauti
 The season follows today's real date, with a setting to override it. Captures and GPU tests set
 the override, so a frame doesn't change with the day it is made. Antigravity builds slice 1.
 
-## Slice 2: the ground (Claude, built 5 December 2026)
+## Slice 2: the ground (Claude, landed on main 5 December 2026, 44d47b0)
 
 Built on claude/sweet-mayer-b39vzs (964f9a8) alongside Antigravity's slice 1 fixes, as the user
 asked for the two to go on at once. docs/rendering.md's "The seasons on the ground" has the
@@ -103,5 +103,5 @@ detail; in short:
 - The user chose the strength as shown, 0.8, on 5 December, from KJAC and KBOS on five dates
   against July and January at 0.6 against 0.8
   (https://claude.ai/artifact/9EH2LRwA6fNiNJoFbTm49T).
-- Still to do: the app wiring (the season setting's day into `set_season`, when slice 1 lands),
-  and tuning against winter imagery.
+- Still to do: the app wiring (the season setting's day into `set_season`; on Claude's lane as
+  6076c88, landing with slice 1), and tuning against winter imagery.
