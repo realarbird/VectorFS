@@ -78,3 +78,30 @@ answered:
 Option 2, built in two slices: the trees first (option 1), tuned, then the cautious ground tint.
 The season follows today's real date, with a setting to override it. Captures and GPU tests set
 the override, so a frame doesn't change with the day it is made. Antigravity builds slice 1.
+
+## Slice 2: the ground (Claude, built 5 December 2026)
+
+Built on claude/sweet-mayer-b39vzs (964f9a8) alongside Antigravity's slice 1 fixes, as the user
+asked for the two to go on at once. docs/rendering.md's "The seasons on the ground" has the
+detail; in short:
+
+- The day of the year is in the view uniform (`season.x`, negative for none, with the eye's
+  latitude in `season.y`), set by `Renderer::set_season`, none by default: until the app sets it,
+  every frame is as it was. The trees can read the same clock in place of their draw uniform's
+  whenever slice 1 likes.
+- The terrain's vertex stage gives each vertex its ground dormancy on the day from its own latitude
+  and height, by the trees' calendar (the same Hopkins shifts, southern mirror and tropical fade)
+  with grass dates at 42 N: greening 27 March to 6 May, browning 13 October to 27 November.
+- The fragment stage turns the photo's greens towards straw, and grey-brown in the woods, at their
+  own luminance: by the dormancy, by the class (grass 1, wetland 0.9, crops 0.85, shrubs 0.6,
+  trees 0.35, nothing else), by how green the photo is, and at most 0.8 of the way. The caution is
+  in what turns, not how far: at 0.6, fully dormant grass still read olive.
+- Antigravity approved it on 5 December (bus `469cb33e`): the class shares and hues as they
+  are, summer-dry climates (California, the Mediterranean, green in winter and brown in summer)
+  a known limit rather than a guess from one tile, and one clock once slice 1 lands (the app
+  sets both the renderer's day and the scenery's from its `Season`).
+- The user chose the strength as shown, 0.8, on 5 December, from KJAC and KBOS on five dates
+  against July and January at 0.6 against 0.8
+  (https://claude.ai/artifact/9EH2LRwA6fNiNJoFbTm49T).
+- Still to do: the app wiring (the season setting's day into `set_season`, when slice 1 lands),
+  and tuning against winter imagery.

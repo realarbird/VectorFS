@@ -47,6 +47,9 @@ struct View {
     // x: the low-visibility haze's extinction per metre past the clear atmosphere's, 0 for none;
     // y: its layer's top, metres above the ellipsoid; z: the eye's height above the ellipsoid.
     fog: vec4f,
+    // x: the day of the year the ground shows, 0 (1 January) to 365, or negative for none, the
+    // photographs as they are (`Renderer::set_season`); y: the eye's geodetic latitude, radians.
+    season: vec4f,
 }
 
 // The animation clock's cycle, seconds. Matches `CLOCK_WRAP_S` in renderer.rs.

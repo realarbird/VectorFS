@@ -44,6 +44,8 @@ struct Varyings {
     @location(6) cover: vec2f,
     // The point in detail material repeats.
     @location(7) material: vec2f,
+    // How far into its winter the ground is (`ground_dormancy`), 0 when the season is off.
+    @location(8) dormancy: f32,
 }
 
 struct GBuffer {
@@ -71,6 +73,15 @@ fn vs_main(vertex: Vertex) -> Varyings {
     out.texel = draw.detail.w;
     out.cover = vertex.uv * draw.cover.xy + draw.cover.zw;
     out.material = vertex.uv * draw.material.xy + draw.material.zw;
+    out.dormancy = 0.0;
+    if (view.season.x >= 0.0) {
+        // The vertex's latitude and height from the eye's, north and up of it and below it by the
+        // Earth's curve: a sphere's are close enough for a calendar that moves 4 days a degree.
+        let local = (view.ecef_to_local * vec4f(world, 0.0)).xyz;
+        let lat = view.season.y + local.y / SEASON_EARTH_RADIUS_M;
+        let height = view.fog.z + local.z + dot(local.xy, local.xy) / (2.0 * SEASON_EARTH_RADIUS_M);
+        out.dormancy = ground_dormancy(view.season.x, degrees(lat), height);
+    }
     return out;
 }
 
@@ -237,6 +248,105 @@ fn snow_on(cover: f32, normal: vec3f, holding: f32, p: vec3f) -> f32 {
     return snow_lying(cover, patches) * holds * holding;
 }
 
+// The seasons on the ground (`view.season`; docs/design/seasons.md, the user's option 2). The
+// photographs are mostly taken leaf-on in summer, so from late autumn to spring their greens turn,
+// gently, towards straw, and in the woods towards grey-brown: by land cover, and only by how green
+// the photograph is there, so imagery already taken in winter or in a dry summer isn't browned
+// twice. The calendar is the trees' (vfs-scenery's phenology, Hopkins' law) and season.rs mirrors
+// it: the grass greening and browning between GROUND_PHENOLOGY's days (0-based) at
+// SEASON_REF_LAT_DEG north at sea level, from 27 March to 6 May and from 13 October to 27 November;
+// later in spring and earlier in autumn poleward and uphill, by the days per degree and per 100 m,
+// the latitude's shift held within SEASON_LAT_CLAMP_DEG; six months apart south of the equator;
+// and the swing fading out between SEASON_TROPIC's latitudes, so the tropics stay green. Estimates.
+const GROUND_PHENOLOGY: vec4f = vec4f(85.0, 125.0, 285.0, 330.0);
+const SEASON_REF_LAT_DEG: f32 = 42.0;
+const SEASON_LAT_CLAMP_DEG: f32 = 12.0;
+const SEASON_TROPIC: vec2f = vec2f(20.0, 32.0);
+const SPRING_DAYS_PER_DEG: f32 = 4.0;
+const SPRING_DAYS_PER_100M: f32 = 2.0;
+const AUTUMN_DAYS_PER_DEG: f32 = 4.0;
+const AUTUMN_DAYS_PER_100M: f32 = 1.0;
+const SEASON_EARTH_RADIUS_M: f32 = 6371000.0;
+
+// How far into its winter the open ground is on `day` (0-based) at `lat_deg` and `height_m` above
+// the sea: 0 through the growing season, 1 when dormant. Mirrors season.rs's `ground_dormancy`.
+fn ground_dormancy(day: f32, lat_deg: f32, height_m: f32) -> f32 {
+    let abs_lat = abs(lat_deg);
+    let swing = smoothstep(SEASON_TROPIC.x, SEASON_TROPIC.y, abs_lat);
+    if (swing <= 0.0) {
+        return 0.0;
+    }
+    var doy = day;
+    if (lat_deg < 0.0) {
+        doy += 182.5;
+    }
+    doy -= 365.0 * floor(doy / 365.0);
+    let d_lat = clamp(abs_lat - SEASON_REF_LAT_DEG, -SEASON_LAT_CLAMP_DEG, SEASON_LAT_CLAMP_DEG);
+    let hm = max(height_m, 0.0) / 100.0;
+    var green_by = GROUND_PHENOLOGY.y + SPRING_DAYS_PER_DEG * d_lat + SPRING_DAYS_PER_100M * hm;
+    var brown_from = GROUND_PHENOLOGY.z - AUTUMN_DAYS_PER_DEG * d_lat - AUTUMN_DAYS_PER_100M * hm;
+    // Where the summer closes up entirely, high and far north: ten days of it.
+    if (green_by > brown_from - 10.0) {
+        let mid = 0.5 * (green_by + brown_from);
+        green_by = mid - 5.0;
+        brown_from = mid + 5.0;
+    }
+    let green_from = green_by - (GROUND_PHENOLOGY.y - GROUND_PHENOLOGY.x);
+    let brown_by = brown_from + (GROUND_PHENOLOGY.w - GROUND_PHENOLOGY.z);
+    if (doy < green_from) {
+        doy += 365.0;
+    }
+    let green = smoothstep(green_from, green_by, doy) * (1.0 - smoothstep(brown_from, brown_by, doy));
+    return (1.0 - green) * swing;
+}
+
+// How far a class's ground turns with the season (x), and how much of what it turns to is the
+// woods' grey-brown rather than straw (y). Grass and wetland most; cropland nearly as much (stubble
+// and soil in winter, though winter wheat stays green); shrubs some; the ground in the woods least,
+// as much of it is evergreen and the trees drawn over it carry the season there. Built-up ground,
+// bare ground, snow, water, mangroves, moss and no data not at all. Estimates.
+fn cover_season(kind: u32) -> vec2f {
+    switch kind {
+        case 10u: { return vec2f(0.35, 1.0); }
+        case 20u: { return vec2f(0.6, 0.5); }
+        case 30u: { return vec2f(1.0, 0.0); }
+        case 40u: { return vec2f(0.85, 0.0); }
+        case 90u: { return vec2f(0.9, 0.0); }
+        default: { return vec2f(0.0, 0.0); }
+    }
+}
+
+// The hues the ground's greens turn to, at the photograph's luminance times their own: dormant
+// grass a muted straw, a little lighter than it was green; the woods' floor and bare branches a
+// grey-brown. Estimates, to tune against winter imagery.
+const SEASON_STRAW: vec3f = vec3f(1.18, 0.985, 0.58) * 1.1;
+const SEASON_BARE_WOODS: vec3f = vec3f(1.14, 0.98, 0.78);
+// The most of the way to them the greenest ground goes, dormant: the photograph's own colour keeps
+// the rest. Enough that dormant grass reads as straw rather than olive; the caution is in what
+// turns (the land cover and the photograph's green), not in how far.
+const SEASON_STRENGTH: f32 = 0.8;
+// How far green leads red and blue, over the luminance, for a pixel to count as wholly green.
+const SEASON_GREEN: f32 = 0.25;
+
+// The photograph's `albedo` at `dormancy` (`ground_dormancy`) over the land cover `cs`.
+fn seasoned(albedo: vec3f, dormancy: f32, cs: CoverSample) -> vec3f {
+    let a = cover_season(cs.kinds.x);
+    let b = cover_season(cs.kinds.y);
+    let c = cover_season(cs.kinds.z);
+    let d = cover_season(cs.kinds.w);
+    // The woods' share weighted by how far each pixel turns, so a wood beside water turns as wood.
+    let top = mix(vec2f(a.x, a.x * a.y), vec2f(b.x, b.x * b.y), cs.f.x);
+    let bottom = mix(vec2f(c.x, c.x * c.y), vec2f(d.x, d.x * d.y), cs.f.x);
+    let turns = mix(top, bottom, cs.f.y);
+    if (turns.x <= 0.0) {
+        return albedo;
+    }
+    let luma = dot(albedo, vec3f(0.2126, 0.7152, 0.0722));
+    let green = smoothstep(0.0, SEASON_GREEN, (albedo.g - max(albedo.r, albedo.b)) / max(luma, 1e-4));
+    let dormant = luma * mix(SEASON_STRAW, SEASON_BARE_WOODS, turns.y / turns.x);
+    return mix(albedo, dormant, SEASON_STRENGTH * dormancy * turns.x * green);
+}
+
 // The detail material for a class (landcover.rs's DETAIL_LAYERS, in order: grass, forest floor,
 // dirt and stones, dry soil, fine gravel, stony ground, snow, moss), and none for water and no data.
 fn cover_layer(kind: u32) -> i32 {
@@ -387,8 +497,12 @@ fn fs_main(in: Varyings) -> GBuffer {
     // magenta and purple specks across the photos' shadowed rock. From the floor up nothing is
     // added and the photo is as it was, to the bit.
     let shade = photo + vec3f(lifted - luma);
-    let graded = mix(vec3f(lifted), shade, IMAGERY_SATURATION) * IMAGERY_GAIN;
+    var graded = mix(vec3f(lifted), shade, IMAGERY_SATURATION) * IMAGERY_GAIN;
     let cs = sample_cover(in.cover);
+    // Out of season (`seasoned`); in the growing season, and with the season off, nothing here runs.
+    if (in.dormancy > 0.0) {
+        graded = seasoned(graded, in.dormancy, cs);
+    }
     let foot = max(footprint, 1e-4);
     // Where a baked material lies, the octaves' albedo contrast down to DETAIL_UNDER_MATERIAL of
     // the profile's, blended as the classes are; their relief stays. Without the baked materials

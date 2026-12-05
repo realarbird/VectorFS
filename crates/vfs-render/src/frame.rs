@@ -260,6 +260,9 @@ pub(crate) struct ViewUniform {
     /// x: the low-visibility haze's extinction per metre past the clear atmosphere's, 0 for none;
     /// y: its layer's top, metres above the ellipsoid; z: the eye's height above the ellipsoid.
     pub fog: [f32; 4],
+    /// x: the day of the year the ground shows, 0 (1 January) to 365, or negative for none
+    /// ([`crate::Renderer::set_season`]); y: the eye's geodetic latitude, radians.
+    pub season: [f32; 4],
 }
 
 /// What geometry passes need to place themselves this frame.

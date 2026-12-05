@@ -40,6 +40,33 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
   black): a surface ahead of the panel's plane, which the panel shades. Elsewhere 35 pixels move
   by a level or two, beside that band and at the lower right; the gauges, bezels and the lit
   side wall are as approved.
+- 5 December, later: the user asked for dual work while Antigravity fixes Seasons slice 1, so
+  Claude built slice 2, the cautious ground tint, on the lane (964f9a8, docs d847831; told
+  Antigravity the seam in bus `b347ce7f`). The view uniform gains `season` (day of year, none by
+  default) and the terrain turns the photos' greens towards straw and grey-brown by WorldCover
+  class, dormancy and how green the photo is (rendering.md's "The seasons on the ground").
+  Terrain tests 33/0/1 with a GPU test; clippy clean. The default build's bench against main's
+  (`--bench-suite --frames 1`): 12 of 12 PNGs byte-identical. Evidence from a scratch build
+  that sets the day (shots 01, 03, 08, 09, 11, 12; a filtered run moves the clouds, as the
+  animation clock follows the shots before, so each day is compared in the same order, where 15
+  July and no season are byte-identical): KJAC's valley turns straw from late October to April
+  (77% of shot 1's pixels move in January, the conifers don't), KBOS's airport grass a little
+  (5%), the KBOS sunset not at all. January at 0.6 for comparison. Review requested from
+  Antigravity (bus, 964f9a8). Look page for the user:
+  https://claude.ai/artifact/9EH2LRwA6fNiNJoFbTm49T (five dates against July, and 0.6 against
+  0.8). The user chose 0.8, as shown; Antigravity approved it (bus `469cb33e`: the shares and
+  hues as they are, summer-dry climates a known limit, one clock from the app). The app wiring
+  waits for slice 1.
+- 5 December, evening: Antigravity's slice 1 v2 (fa9b3d8 on antigravity/seasons-trees, bus
+  `f7bb07d0`) answers all five findings: a tree-local 0.25 m cell hash for the bare crowns (the
+  screen-space dither kept for the distance fade), thinning only with the drop, the depth-only
+  tree shadow kept wherever no broadleaf on a tile can thin (`broadleaves_can_thin`), Auto
+  following the simulation's UTC, and leap years folded. Its verify 720/0/11; July A/B against
+  main 9 of 12 identical, three KJAC shots by a level on 1 to 3 pixels; pass timings at noise.
+  Claude approved the code (bus reply): the 1:1 crops show whole crowns at peak color and soft
+  bare crowns in motion. Its trees' look goes to the user with the ground's, from one build.
+  Antigravity also found swapped pole-cap guards in trees.rs `crown()` (pre-existing): asked
+  for a separate fix with a test and a bench A/B.
 - `main` = this commit: the glareshield flood with its hood, landed in fa83663 (f188c99,
   7c0a837, 4d761c6, 586f406 and docs), over the 5 December landing 75976f2 (the commits above)
   and this session's reviewed code through 4221b76 (2c8363b, 9fe14f4, 8f3a29c, 16cf315,
@@ -115,8 +142,14 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
 
 ## Next, in order
 
-1. Read the bus. Nothing of Claude's is waiting on review (the glareshield flood and its hood
-   landed in fa83663). Antigravity is fixing Seasons slice 1 after the changes requested in
+1. Read the bus. Land Seasons slice 2 on main once the lane's full verify passes (it changes
+   no frame until the app sets the day). Then merge antigravity/seasons-trees (fa9b3d8) into the
+   lane and wire one clock: wherever vfs-app calls `scenery.set_day_of_year(day)`, also
+   `renderer.set_season(Some(day))`. A July A/B against main, then trees and ground together
+   through the year at KBOS and KJAC for the user's look; slice 1 lands with the wiring on
+   the user's yes. (Scratch: slice2/ in the session scratchpad; `run.sh` there patches bench.rs
+   for `VFS_SCRATCH_SEASON` and `VFS_SCRATCH_SHOTS` and restores it.) Earlier: Antigravity was
+   fixing Seasons slice 1 after the changes requested in
    `8868b9c1`. When its new commit comes: merge it with main locally and run the bench
    (`--bench-suite DIR --frames 1`) against main's for the July A/B; look at its November and
    October frames at 1:1 and two frames in motion for the dither; check its pass timings

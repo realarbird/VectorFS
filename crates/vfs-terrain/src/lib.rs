@@ -8,6 +8,7 @@
 mod imagery;
 mod landcover;
 mod mesh;
+pub mod season;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::num::NonZeroU64;
@@ -1287,6 +1288,26 @@ mod tests {
         assert!(SHADER.text.contains(&longest), "{longest}");
     }
 
+    /// The shader's calendar for the ground is season.rs's.
+    #[test]
+    fn the_shader_keeps_the_grounds_calendar() {
+        use crate::season::*;
+        let [a, b, c, d] = GROUND_PHENOLOGY;
+        let lines = [
+            format!("const GROUND_PHENOLOGY: vec4f = vec4f({a:.1}, {b:.1}, {c:.1}, {d:.1});"),
+            format!("const SEASON_REF_LAT_DEG: f32 = {REF_LAT_DEG:.1};"),
+            format!("const SEASON_LAT_CLAMP_DEG: f32 = {LAT_CLAMP_DEG:.1};"),
+            format!("const SEASON_TROPIC: vec2f = vec2f({:.1}, {:.1});", TROPIC_DEG[0], TROPIC_DEG[1]),
+            format!("const SPRING_DAYS_PER_DEG: f32 = {SPRING_DAYS_PER_DEG:.1};"),
+            format!("const SPRING_DAYS_PER_100M: f32 = {SPRING_DAYS_PER_100M:.1};"),
+            format!("const AUTUMN_DAYS_PER_DEG: f32 = {AUTUMN_DAYS_PER_DEG:.1};"),
+            format!("const AUTUMN_DAYS_PER_100M: f32 = {AUTUMN_DAYS_PER_100M:.1};"),
+        ];
+        for line in lines {
+            assert!(SHADER.text.contains(&line), "{line} not in terrain.wgsl");
+        }
+    }
+
     /// A node's detail uniform: its centre wrapped into the period, and its imagery's texels,
     /// about 0.43 m at zoom 18 at KJAC's latitude.
     #[test]
@@ -1662,6 +1683,25 @@ mod tests {
     /// and more, and lit from the west, so its face is in the sun), looking 50 degrees down to the
     /// north, with the renderer's snow cover and wetness set, or never set.
     fn weather_frame(cover: u8, steep: bool, snow: Option<f32>, wet: Option<f32>) -> Option<Vec<u8>> {
+        ground_frame(cover, steep, 43.6, None, |renderer| {
+            if let Some(snow) = snow {
+                renderer.set_snow_cover(snow);
+            }
+            if let Some(wet) = wet {
+                renderer.set_wetness(wet);
+            }
+        })
+    }
+
+    /// `weather_frame`'s view at `lat_deg` (at -110.74 east), of the neutral ground or of a photo
+    /// all `photo` (sRGB), with `set` setting the renderer up before the frames.
+    fn ground_frame(
+        cover: u8,
+        steep: bool,
+        lat_deg: f64,
+        photo: Option<[u8; 4]>,
+        set: impl FnOnce(&mut vfs_render::Renderer),
+    ) -> Option<Vec<u8>> {
         use vfs_core::geodesy::{ned_basis, to_ecef};
         use vfs_core::math::DEG;
         use vfs_core::types::TerrainSampler;
@@ -1669,7 +1709,7 @@ mod tests {
         use vfs_world::geoid::Geoid;
         use vfs_world::landcover::{CLASS_SIZE, CLASS_ZOOM, LandCoverTile};
         use vfs_world::tiles::{TILE_SIZE, TerrainTile};
-        let (lat, lon) = (43.6 * DEG, -110.74 * DEG);
+        let (lat, lon) = (lat_deg * DEG, -110.74 * DEG);
         let mut capture = Capture::for_test(WEATHER_SIZE.0, WEATHER_SIZE.1)?;
         let geoid = Geoid::parse_pgm(
             &std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm"))
@@ -1698,14 +1738,13 @@ mod tests {
                 };
                 land.insert(gpu, LandCoverTile { key, classes: vec![cover; CLASS_SIZE * CLASS_SIZE].into() });
             }
-            Box::new(Terrain::with(gpu, layout, link, imagery::Imagery::offline(gpu), land))
+            let imagery = photo.map_or_else(
+                || imagery::Imagery::offline(gpu),
+                |rgba| imagery::Imagery::offline_coloured(gpu, rgba),
+            );
+            Box::new(Terrain::with(gpu, layout, link, imagery, land))
         });
-        if let Some(snow) = snow {
-            capture.renderer_mut().set_snow_cover(snow);
-        }
-        if let Some(wet) = wet {
-            capture.renderer_mut().set_wetness(wet);
-        }
+        set(capture.renderer_mut());
         let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
         let up = -down;
         let pitch = 50_f64.to_radians();
@@ -1785,6 +1824,69 @@ mod tests {
         assert!(trees > 0.2 * open && trees < 0.85 * open, "under trees {trees:.1} against {open:.1}");
         assert!(gain(water).abs() < 0.5, "water {water:.1?}");
         assert!(gain(slope) < 0.15 * open, "a 55 degree slope {slope:.1?} against {open:.1}");
+    }
+
+    /// Out of season the ground's greens turn towards straw, by its land cover and by how green
+    /// its photo is (docs/design/seasons.md): at Jackson Hole's latitude and height, a green
+    /// photo of grass in January keeps about its luma but loses its green to red; July and no
+    /// season leave it as it was, to the bit; the woods turn less than grass; and water, built-up
+    /// ground, a photo with no green in it, the southern summer and the tropics don't turn at all.
+    #[test]
+    fn the_ground_turns_with_the_season_by_its_cover_and_greenness() {
+        use vfs_world::landcover::class;
+        const GREEN: [u8; 4] = [78, 104, 52, 255];
+        const DRY: [u8; 4] = [128, 120, 100, 255];
+        // 15 January and 15 July, as 0-based days of the year.
+        const JANUARY: f32 = 14.0;
+        const JULY: f32 = 195.0;
+        let frame = |cover: u8, lat: f64, photo: [u8; 4], day: Option<f32>| {
+            ground_frame(cover, false, lat, Some(photo), |renderer| renderer.set_season(day))
+        };
+        // The bottom 40%'s mean red, green and blue.
+        let mean = |pixels: &[u8]| {
+            let start = (WEATHER_SIZE.0 * WEATHER_SIZE.1 * 6 / 10 * 4) as usize;
+            let mut sum = [0.0f64; 3];
+            for p in pixels[start..].chunks(4) {
+                for (s, &c) in sum.iter_mut().zip(p) {
+                    *s += f64::from(c);
+                }
+            }
+            sum.map(|s| s / (pixels.len() - start) as f64 * 4.0)
+        };
+        let Some(grass) = frame(class::GRASS, 43.6, GREEN, None) else { return };
+        assert_eq!(frame(class::GRASS, 43.6, GREEN, Some(JULY)).unwrap(), grass, "July, no change");
+        let winter = frame(class::GRASS, 43.6, GREEN, Some(JANUARY)).unwrap();
+        let (summer_rgb, winter_rgb) = (mean(&grass), mean(&winter));
+        let trees = (
+            mean(&frame(class::TREE, 43.6, GREEN, None).unwrap()),
+            mean(&frame(class::TREE, 43.6, GREEN, Some(JANUARY)).unwrap()),
+        );
+        eprintln!(
+            "grass {summer_rgb:.1?}, in January {winter_rgb:.1?}; trees {:.1?}, in January {:.1?}",
+            trees.0, trees.1
+        );
+        let browner = |(before, after): ([f64; 3], [f64; 3])| (after[0] - after[1]) - (before[0] - before[1]);
+        let luma = |rgb: [f64; 3]| 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+        let grass_turn = browner((summer_rgb, winter_rgb));
+        assert!(grass_turn > 15.0, "January grass {winter_rgb:.1?} against {summer_rgb:.1?}");
+        assert!(winter_rgb[0] > winter_rgb[1], "January grass still green: {winter_rgb:.1?}");
+        let kept = luma(winter_rgb) / luma(summer_rgb);
+        assert!(kept > 0.9 && kept < 1.2, "January grass keeps {kept:.3} of its luma");
+        let trees_turn = browner(trees);
+        assert!(
+            trees_turn > 2.0 && trees_turn < 0.6 * grass_turn,
+            "the woods turn {trees_turn:.1} against grass's {grass_turn:.1}"
+        );
+        for (what, cover, lat, photo) in [
+            ("water", class::WATER, 43.6, GREEN),
+            ("built-up ground", class::BUILT, 43.6, GREEN),
+            ("a photo with no green", class::GRASS, 43.6, DRY),
+            ("the southern summer", class::GRASS, -43.6, GREEN),
+            ("the tropics", class::GRASS, 12.0, GREEN),
+        ] {
+            let off = frame(cover, lat, photo, None).unwrap();
+            assert_eq!(frame(cover, lat, photo, Some(JANUARY)).unwrap(), off, "{what} turned in January");
+        }
     }
 
     /// Rain darkens the ground by what covers it: none changes nothing; soaked, bare ground keeps
