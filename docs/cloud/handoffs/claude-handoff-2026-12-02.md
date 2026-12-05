@@ -16,7 +16,8 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
   the web and Android CI jobs dropped (fc550e6). Seasons slice 1 (trees, real date with an
   override) is Antigravity's (bus task). The detail materials are now baked in this VM's
   `VFS_ASSETS_OUT` (`assets-src/terrain/README.md`). Claude closed Codex's PRs #8 and #9 and
-  rebuilt the assets archive r2, which the user is to upload (the session can't). The heavy-job
+  rebuilt the assets archive r2, which the user uploaded on 5 December (the session can't);
+  `artifacts.json` points at it. The heavy-job
   lease is now per machine only.
 - 5 December: the full verify of the lane (3ab9e52) passed 713/0/11, and restore.py fetches by
   REST (713f998); both were posted to Antigravity (bus `a837667`). The night cockpit at -16 EV is
@@ -119,11 +120,6 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
 
 ## Waiting on the user (none blocks Claude's other work)
 
-- Uploading `vectorfs-authored-assets-r2.tar.gz` (sent to the user on 4 December; START-HERE's
-  decisions paragraph has its size and hash) to the `cloud-handoff-2026-11-07` release. Then point
-  `docs/cloud/artifacts.json` at it. Until then put cadeb88's
-  `review-assets/trainer180/trainer180_cockpit.glb` (sha256 86527ed5...) in
-  `VFS_ASSETS_OUT/trainer180/` before a verify.
 - The M4 bench on the user's Mac (M2's Balanced target, M5's budget); Rank 6 waits for it.
 - Looks to come back to the user: seasons' trees. The default render scale waits for the M4
   bench.

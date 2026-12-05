@@ -4,11 +4,11 @@
   "release": "cloud-handoff-2026-11-07",
   "artifacts": [
     {
-      "name": "vectorfs-authored-assets.tar.gz",
-      "bytes": 72920967,
-      "sha256": "def9ca4a1c77eab269620a2d8e35d027f89a2ceb00fb27ef2b5e537b5d8990d0",
+      "name": "vectorfs-authored-assets-r2.tar.gz",
+      "bytes": 72813973,
+      "sha256": "1add82e11c56c19e7513b9ea55e6959f53d5cf0793a62f4d5a858a5645d6b732",
       "files": 86,
-      "uncompressed_bytes": 78204278,
+      "uncompressed_bytes": 83986407,
       "kind": "assets",
       "restore_default": true
     },
