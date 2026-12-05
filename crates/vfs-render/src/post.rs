@@ -17,9 +17,12 @@ const BLOOM: Shader = crate::shader!("shaders/bloom.wgsl");
 /// Histogram span in EV of scene luminance (the sun's illuminance scale is 1).
 const HISTOGRAM_MIN_EV: f32 = -20.0;
 const HISTOGRAM_SPAN_EV: f32 = 24.0;
-/// Adaptation stops here, so a dark landscape stays dark instead of being brightened to day, but
-/// low enough that an eye adapted to a night cockpit reads instruments lit at about 100 cd/m².
-const DARKEST_ADAPTED_EV: f32 = -13.0;
+/// Adaptation stops here, so a dark landscape stays dark instead of being brightened to day. At
+/// -16 EV (middle grey about 2 cd/m²) a lit street's pools of light show while a moonless
+/// landscape stays near black; a town's glow on an overcast needs about -19 and the stars about
+/// -20. The user chose -16 over -13, where the streets were all but black, and -19 (4 December
+/// 2026).
+const DARKEST_ADAPTED_EV: f32 = -16.0;
 const BRIGHTEST_ADAPTED_EV: f32 = 2.0;
 /// Fraction of the remaining difference the eye closes per second.
 const ADAPTATION_RATE: f32 = 1.5;

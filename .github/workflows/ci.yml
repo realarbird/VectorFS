@@ -3,7 +3,8 @@ name: Verify VectorFS
 # push used to run all of this, which spent the account's Actions minutes. Agent branches are
 # verified on Linux by the agents; this runs on main and when started by hand (Actions tab, or
 # `gh workflow run ci.yml --ref <branch>`). For a Windows run without Actions minutes, see
-# docs/cloud/windows-vm.md.
+# docs/cloud/windows-vm.md. The web and Android jobs were dropped on 5 December 2026, the user's
+# choice; `npm run verify` and the Android debug build run by hand where they are wanted.
 on:
   push:
     branches: [main]
@@ -39,25 +40,6 @@ jobs:
       # there it exercises the software adapter (WARP) end to end; macOS uses Metal.
       - name: Offscreen GPU smoke test
         run: cargo run --locked -p vfs-app -- --smoke
-  web:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci
-      - run: npm run verify
-      - run: npm audit --audit-level=moderate
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: web
-          path: dist/
-          retention-days: 7
   desktop:
     strategy:
       fail-fast: false
@@ -80,29 +62,3 @@ jobs:
       - run: npm run tauri -- build --no-bundle
         env:
           RUSTUP_TOOLCHAIN: '1.99.1'
-  android:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with:
-          node-version: '24'
-          cache: npm
-      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6
-        with:
-          distribution: temurin
-          java-version: '21'
-      - run: npm ci
-      - run: npm run android:sync
-      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"'
-      - run: chmod +x android/gradlew
-      - run: ./gradlew --no-daemon assembleDebug
-        working-directory: android
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: android-debug
-          path: android/app/build/outputs/apk/debug/*.apk
-          retention-days: 7

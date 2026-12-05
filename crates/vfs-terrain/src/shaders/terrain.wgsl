@@ -253,11 +253,22 @@ fn cover_layer(kind: u32) -> i32 {
     }
 }
 // How strongly each layer's structure shows on the photo: paved built-up ground least. Estimates.
+// The user found the ground up close too artificial at full strength (a fibrous carpet over soft
+// dark blotches) and chose, from four looks on 4 December, the materials softer and varying in
+// patches: MATERIAL_GAIN on these strengths, MATERIAL_TILT at 0.4 where it was 0.6, the
+// procedural octaves' albedo contrast at DETAIL_UNDER_MATERIAL of the profile's where a material
+// lies (it carries the fine structure), and MATERIAL_PATCHES. Estimates.
 const MATERIAL_STRENGTH = array<f32, 8>(0.5, 0.5, 0.5, 0.4, 0.25, 0.45, 0.6, 0.45);
-// How far the material's normals tilt the shading normal. An estimate.
-const MATERIAL_TILT: f32 = 0.6;
-// A second sampling of each material, at 0.37 times the scale and turned 0.6 radians, averaged
-// with the first so a repeat does not read as a pattern: 313 and 214 over 1024, so the 1024
+const MATERIAL_GAIN: f32 = 0.7;
+// How far the material's normals tilt the shading normal.
+const MATERIAL_TILT: f32 = 0.4;
+const DETAIL_UNDER_MATERIAL: f32 = 0.4;
+// How far each material's strength varies over the ground in patches 8 to 32 m across, up and
+// down by this share of it, so a field isn't one even carpet; its two samplings' blend varies
+// too, over 4 m (`fs_main`).
+const MATERIAL_PATCHES: f32 = 0.6;
+// A second sampling of each material, at 0.37 times the scale and turned 0.6 radians, blended
+// with the first (half and half, varied in patches) so a repeat does not read as a pattern: 313 and 214 over 1024, so the 1024
 // repeats each node's offset wraps by move it a whole number of repeats too, with no seam. Its
 // normal turns back by MATERIAL_TURN, the same turn, into the ground's east and north.
 const MATERIAL_SECOND: mat2x2f = mat2x2f(0.3056640625, 0.208984375, -0.208984375, 0.3056640625);
@@ -265,8 +276,9 @@ const MATERIAL_TURN: mat2x2f = mat2x2f(0.8255013, 0.5644002, -0.5644002, 0.82550
 
 // The detail materials at `t` (repeats, moving `dtx` and `dty` a pixel), as the classes of the four
 // land-cover pixels in `cs` blend: x the change in albedo (the structure's luminance ratio less
-// one, by its strength), yz the tilt east and north. Corners of one class sample once.
-fn materials(cs: CoverSample, t: vec2f, dtx: vec2f, dty: vec2f) -> vec3f {
+// one, by its strength), yz the tilt east and north. `blend` is the first sampling's share.
+// Corners of one class sample once.
+fn materials(cs: CoverSample, t: vec2f, dtx: vec2f, dty: vec2f, blend: f32) -> vec3f {
     let k0 = cs.kinds.x;
     if (k0 == cs.kinds.y && k0 == cs.kinds.z && k0 == cs.kinds.w) {
         let layer = cover_layer(k0);
@@ -276,10 +288,10 @@ fn materials(cs: CoverSample, t: vec2f, dtx: vec2f, dty: vec2f) -> vec3f {
         let t2 = MATERIAL_SECOND * t;
         let a = textureSampleGrad(detail_materials, detail_sampler, t, layer, dtx, dty).rgb * (255.0 / 128.0) - 1.0;
         let b = textureSampleGrad(detail_materials, detail_sampler, t2, layer, MATERIAL_SECOND * dtx, MATERIAL_SECOND * dty).rgb * (255.0 / 128.0) - 1.0;
-        let mean = 0.5 * (a + vec3f(b.x, MATERIAL_TURN * b.yz));
+        let mean = mix(vec3f(b.x, MATERIAL_TURN * b.yz), a, blend);
         let f = cs.f;
         let w = (((1.0 - f.x) * (1.0 - f.y) + f.x * (1.0 - f.y)) + (1.0 - f.x) * f.y) + f.x * f.y;
-        return w * MATERIAL_STRENGTH[layer] * mean;
+        return w * MATERIAL_GAIN * MATERIAL_STRENGTH[layer] * mean;
     }
     var layers = array<i32, 4>(
         cover_layer(k0),
@@ -308,8 +320,8 @@ fn materials(cs: CoverSample, t: vec2f, dtx: vec2f, dty: vec2f) -> vec3f {
         let a = textureSampleGrad(detail_materials, detail_sampler, t, layer, dtx, dty).rgb * (255.0 / 128.0) - 1.0;
         let b = textureSampleGrad(detail_materials, detail_sampler, t2, layer, MATERIAL_SECOND * dtx, MATERIAL_SECOND * dty).rgb * (255.0 / 128.0) - 1.0;
         // Each as no change at zero: the ratio less one, and the tilt, the second's turned back.
-        let mean = 0.5 * (a + vec3f(b.x, MATERIAL_TURN * b.yz));
-        out += weights[k] * MATERIAL_STRENGTH[layer] * mean;
+        let mean = mix(vec3f(b.x, MATERIAL_TURN * b.yz), a, blend);
+        out += weights[k] * MATERIAL_GAIN * MATERIAL_STRENGTH[layer] * mean;
     }
     return out;
 }
@@ -378,11 +390,37 @@ fn fs_main(in: Varyings) -> GBuffer {
     let graded = mix(vec3f(lifted), shade, IMAGERY_SATURATION) * IMAGERY_GAIN;
     let cs = sample_cover(in.cover);
     let foot = max(footprint, 1e-4);
+    // Where a baked material lies, the octaves' albedo contrast down to DETAIL_UNDER_MATERIAL of
+    // the profile's, blended as the classes are; their relief stays. Without the baked materials
+    // (one texel of no change) the octaves stand alone, as before.
+    var profile = cover_detail(cs);
+    if (textureDimensions(detail_materials).x > 1u) {
+        let f = cs.f;
+        let has = vec4f(
+            f32(cover_layer(cs.kinds.x) >= 0),
+            f32(cover_layer(cs.kinds.y) >= 0),
+            f32(cover_layer(cs.kinds.z) >= 0),
+            f32(cover_layer(cs.kinds.w) >= 0),
+        );
+        let covered = mix(mix(has.x, has.y, f.x), mix(has.z, has.w, f.x), f.y);
+        profile = vec3f(profile.xy * mix(1.0, DETAIL_UNDER_MATERIAL, covered), profile.z);
+    }
     var detail = vec2f(1.0, 0.0);
     if (DETAIL_LONGEST_M / foot > 1.5) {
-        detail = ground_detail(in.detail, in.texel, foot, cover_detail(cs));
+        detail = ground_detail(in.detail, in.texel, foot, profile);
     }
-    let material = materials(cs, in.material, dtx, dty);
+    // The materials' patches (MATERIAL_PATCHES): noise over 8 and 32 m for the strength and over
+    // 4 m for the two samplings' blend, faded out before a pixel spans 2 m, where the materials
+    // have mipped to no change anyway, so far ground costs nothing more.
+    var strength = 1.0;
+    var blend = 0.5;
+    if (foot < 2.0) {
+        let n = 0.65 * detail_noise(in.detail / 8.0, 512, 11) + 0.35 * detail_noise(in.detail / 32.0, 128, 12);
+        let fade = 1.0 - smoothstep(1.0, 2.0, foot);
+        strength = 1.0 + MATERIAL_PATCHES * fade * clamp(n * 1.6, -1.0, 1.0);
+        blend = 0.5 + 0.4 * fade * clamp(detail_noise(in.detail / 4.0, 1024, 13) * 1.5, -1.0, 1.0);
+    }
+    let material = materials(cs, in.material, dtx, dty, blend) * strength;
     var albedo = clamp(graded * detail.x * (1.0 + material.x), vec3f(0.0), vec3f(ALBEDO_CEILING));
     // Derivatives stay in uniform control flow (`detail.y` is computed before this line).
     let n0 = normalize(in.normal);
