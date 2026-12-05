@@ -4431,6 +4431,252 @@ fn a_woods_trees_stand_on_screen() {
     assert!(green * 10 > changed * 8, "the trees aren't green: {green} of {changed}");
 }
 
+/// Tree seasonal phenology across dates, latitudes, elevations, hemispheres and species.
+#[test]
+fn tree_seasons_follow_species_dates_latitudes_and_heights() {
+    let luma = |c: [f32; 3]| 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    let chroma = |c: [f32; 3]| c[0].max(c[1]).max(c[2]) - c[0].min(c[1]).min(c[2]);
+
+    // Conifers never change colour or crown density on any date, latitude or height.
+    for sp in 0..CONIFERS {
+        for &(day, lat, elev) in &[
+            (15.0, 42.0, 0.0),
+            (195.0, 42.0, 0.0),
+            (267.0, 43.6, 1966.0),
+            (329.0, 42.4, 10.0),
+            (195.0, -42.0, 500.0),
+        ] {
+            let (col, dens) = seasonal_foliage(sp, day, lat, elev, 0.5, 0.5);
+            assert_eq!(col, SPECIES[sp as usize].green, "conifer {sp} changed at day {day}");
+            assert_eq!(dens, 1.0, "conifer {sp} thinned at day {day}");
+        }
+    }
+
+    // KBOS (42.36°N, 6 m): July is full summer green; mid-October maples are red/orange while
+    // oaks turn later and hold russet past when maples are bare; late November all are bare.
+    let (maple_jul, dens_jul) = seasonal_foliage(7, SUMMER_DAY_OF_YEAR, 42.36, 6.0, 0.5, 0.5);
+    assert_eq!(maple_jul, SPECIES[7].green);
+    assert_eq!(dens_jul, 1.0);
+
+    let (maple_oct, dens_oct) = seasonal_foliage(7, 286.0, 42.36, 6.0, 0.5, 0.5);
+    assert!(maple_oct[0] > maple_oct[1] * 2.0, "October maple should be red/orange: {maple_oct:?}");
+    assert_eq!(dens_oct, 1.0, "peak-autumn crown should remain solid before leaf drop: {dens_oct}");
+
+    let (oak_nov1, oak_dens_nov1) = seasonal_foliage(8, 304.0, 42.36, 6.0, 0.5, 0.5);
+    let (maple_nov1, maple_dens_nov1) = seasonal_foliage(7, 304.0, 42.36, 6.0, 0.5, 0.5);
+    assert!(
+        oak_nov1[0] > oak_nov1[1] * 1.4 && oak_dens_nov1 > maple_dens_nov1 + 0.2,
+        "oak should still hold russet leaves when maple is nearly bare: oak {oak_nov1:?} ({oak_dens_nov1:.2}) vs maple {maple_nov1:?} ({maple_dens_nov1:.2})"
+    );
+
+    for sp in CONIFERS..SPECIES.len() as u32 {
+        let (bare_col, bare_dens) = seasonal_foliage(sp, 329.0, 42.36, 6.0, 0.5, 0.5);
+        let (sum_col, _) = seasonal_foliage(sp, SUMMER_DAY_OF_YEAR, 42.36, 6.0, 0.5, 0.5);
+        assert!(
+            luma(bare_col) < luma(sum_col) * 0.75,
+            "species {sp} should be darker in late Nov: {bare_col:?} vs {sum_col:?}"
+        );
+        assert!(
+            chroma(bare_col) < chroma(sum_col) * 0.4,
+            "species {sp} should be greyer in late Nov: {bare_col:?} vs {sum_col:?}"
+        );
+        assert!((bare_dens - BARE_DENSITY).abs() < 1e-4, "species {sp} bare density {bare_dens}");
+    }
+
+    // Hopkins' elevation shift: KJAC valley aspens (43.61°N, 1 966 m) peak gold in late September
+    // (Sep 25 = day 267) while sea-level aspens at 42°N are still green; higher slopes (2 600 m)
+    // are further along toward bare on the same date.
+    let (kjac_aspen, kjac_dens) = seasonal_foliage(4, 267.0, 43.61, 1966.0, 0.5, 0.5);
+    let (sea_aspen, sea_dens) = seasonal_foliage(4, 267.0, 42.0, 0.0, 0.5, 0.5);
+    let (_, slope_dens) = seasonal_foliage(4, 267.0, 43.61, 2600.0, 0.5, 0.5);
+    assert!(
+        kjac_aspen[0] > kjac_aspen[1] && kjac_aspen[1] > kjac_aspen[2] * 4.0,
+        "KJAC valley aspen on Sep 25 should be gold: {kjac_aspen:?}"
+    );
+    assert_eq!(sea_aspen, SPECIES[4].green, "sea-level 42°N aspen should still be green on Sep 25");
+    assert_eq!(sea_dens, 1.0);
+    assert!(
+        slope_dens < kjac_dens,
+        "2 600 m slope aspen ({slope_dens:.2}) should be thinning earlier than 1 966 m valley ({kjac_dens:.2})"
+    );
+
+    // Hopkins' latitude shift: 48°N turns earlier in autumn and leafs out later in spring than 40°N.
+    let (north_oct, _) = seasonal_foliage(7, 265.0, 48.0, 0.0, 0.5, 0.5);
+    let (south_oct, _) = seasonal_foliage(7, 265.0, 40.0, 0.0, 0.5, 0.5);
+    assert!(north_oct[0] > north_oct[1], "48°N maple already autumn on day 265: {north_oct:?}");
+    assert_eq!(south_oct, SPECIES[7].green, "40°N maple still green on day 265");
+
+    let (_, north_spring_dens) = seasonal_foliage(7, 118.0, 48.0, 0.0, 0.5, 0.5);
+    let (_, south_spring_dens) = seasonal_foliage(7, 118.0, 40.0, 0.0, 0.5, 0.5);
+    assert!(
+        north_spring_dens < south_spring_dens - 0.3,
+        "48°N should leaf out later than 40°N: {north_spring_dens:.2} vs {south_spring_dens:.2}"
+    );
+
+    // Southern hemisphere mirrors by 6 months: July 15 at -42°S is bare winter, Jan 15 is green.
+    let (sh_jul, sh_jul_dens) = seasonal_foliage(7, 195.0, -42.0, 0.0, 0.5, 0.5);
+    let (sh_jan, sh_jan_dens) = seasonal_foliage(7, 15.0, -42.0, 0.0, 0.5, 0.5);
+    assert!((sh_jul_dens - BARE_DENSITY).abs() < 1e-4, "SH July should be bare: {sh_jul:?} ({sh_jul_dens})");
+    assert_eq!(sh_jan, SPECIES[7].green, "SH January should be summer green");
+    assert_eq!(sh_jan_dens, 1.0);
+
+    // Tropics fade out smoothly between 32° and 20°: equatorial broadleaves stay green all year.
+    let (eq_jan, eq_dens) = seasonal_foliage(7, 15.0, 15.0, 0.0, 0.5, 0.5);
+    assert_eq!(eq_jan, SPECIES[7].green);
+    assert_eq!(eq_dens, 1.0);
+    let (_, subtrop_dens) = seasonal_foliage(7, 15.0, 26.0, 0.0, 0.5, 0.5);
+    assert!(subtrop_dens > BARE_DENSITY + 0.1 && subtrop_dens < 0.9, "26°N partial swing: {subtrop_dens}");
+
+    // Year-wrap continuity across Dec 31 -> Jan 1, including warm latitudes where oak drops late.
+    let (dec31, d31) = seasonal_foliage(8, 364.9, 33.0, 0.0, 0.9, 0.5);
+    let (jan1, d1) = seasonal_foliage(8, 0.1, 33.0, 0.0, 0.9, 0.5);
+    for c in 0..3 {
+        assert!((dec31[c] - jan1[c]).abs() < 0.01, "year-wrap colour jump: {dec31:?} vs {jan1:?}");
+    }
+    assert!((d31 - d1).abs() < 0.01, "year-wrap density jump: {d31} vs {d1}");
+
+    // Conservative shadow-pass fast path: depth-only whenever no broadleaf in the elevation band
+    // can thin, and discarding only when some species/jitter/height has density < 1.
+    assert!(!broadleaves_can_thin(SUMMER_DAY_OF_YEAR, 42.36, 0.0, 200.0));
+    assert!(!broadleaves_can_thin(15.0, 15.0, 0.0, 2000.0));
+    assert!(broadleaves_can_thin(329.0, 42.36, 0.0, 200.0));
+    assert!(broadleaves_can_thin(SUMMER_DAY_OF_YEAR, 43.61, 1900.0, 3000.0));
+    assert!(broadleaves_can_thin(267.0, 43.61, 1900.0, 2600.0));
+}
+
+/// GPU test: a broadleaf wood in late November is darker, greyer and thinner than in July, while a
+/// conifer wood is byte-for-byte unchanged, and switching the date triggers zero tile rebuilds.
+#[test]
+fn broadleaf_wood_is_darker_and_greyer_in_november_while_conifers_are_unchanged() {
+    use vfs_render::{Capture, Exposure, FrameInputs};
+    const JULY: f32 = SUMMER_DAY_OF_YEAR;
+    const LATE_NOV: f32 = 329.0;
+
+    let render_pair = |elevation_m: f64| -> Option<(Vec<u8>, Vec<u8>, Vec<u8>)> {
+        let mut capture = Capture::for_test(160, 120)?;
+        let s = surface(elevation_m as f32);
+        let make_tile = |with_wood: bool| {
+            let mut t = decode_tile(key(), "test", &[]).unwrap();
+            if with_wood {
+                wood(&mut t, (1500, 1500), (2600, 2600));
+            }
+            // A small corner building keeps the tile resident without interfering with the wood.
+            t.buildings.push(VectorFeature {
+                id: Some(9),
+                ordinal: 0,
+                extent: 4096,
+                geometry: Geometry::Polygons(vec![Polygon {
+                    exterior: ring(&[(100, 100), (100, 140), (140, 140), (140, 100)]),
+                    holes: Vec::new(),
+                }]),
+                attributes: Building { render_height: Some(6.0), ..Building::default() },
+            });
+            Arc::new(t)
+        };
+        let (lat, lon) = geo(key(), DVec2::new(2048.0, 2048.0), 4096);
+        let [north, _, down] = ned_basis(lat, lon).map(DVec3::from);
+        let up = -down;
+        let middle = DVec3::from(to_ecef(lat, lon, elevation_m - 30.0));
+        let eye = middle - north * 400.0 + up * 40.0;
+        let forward = (north - up * 0.05).normalize();
+        let inputs = FrameInputs {
+            eye_ecef: eye,
+            forward: forward.as_vec3(),
+            up: (up - forward * forward.dot(up)).normalize().as_vec3(),
+            fov_y: 50_f32.to_radians(),
+            sun: (up * 0.7 + north * 0.3).normalize().as_vec3(),
+            exposure: Exposure::Manual(8.0),
+            dt: 1.0 / 60.0,
+        };
+        let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+        capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
+
+        // First render empty tile (sky background) to mask exact tree pixels.
+        link.want([make_tile(false)]).unwrap();
+        let start = Instant::now();
+        while link.status().gpu_tiles != 1 {
+            capture.frame(&inputs).unwrap();
+            assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let bare = capture.frame(&inputs).unwrap();
+
+        // Now add the wood and wait for it to mesh and upload.
+        link.want([make_tile(true)]).unwrap();
+        let start = Instant::now();
+        while link.status().trees == 0 {
+            capture.frame(&inputs).unwrap();
+            assert!(start.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let builds_after_upload = link.status().builds;
+
+        link.set_day_of_year(JULY);
+        capture.frame(&inputs).unwrap();
+        let july = capture.frame(&inputs).unwrap();
+
+        link.set_day_of_year(LATE_NOV);
+        capture.frame(&inputs).unwrap();
+        let nov = capture.frame(&inputs).unwrap();
+
+        assert_eq!(
+            link.status().builds,
+            builds_after_upload,
+            "changing the day of year must not rebuild scenery tiles"
+        );
+        link.shutdown();
+        Some((bare, july, nov))
+    };
+
+    // 1. High-elevation wood (1 600 m, no water -> 100% conifers): July and late November are identical.
+    let Some((_, con_jul, con_nov)) = render_pair(1600.0) else { return };
+    assert_eq!(con_jul, con_nov, "a conifer wood must not change between July and late November");
+
+    // 2. Lowland wood (100 m at 42.36°N -> mostly broadleaves): late November is darker, greyer and thinner.
+    let (bare, bl_jul, bl_nov) = render_pair(100.0).unwrap();
+    let is_tree = |sky: &[u8], px: &[u8]| sky[..3].iter().zip(&px[..3]).any(|(a, b)| a.abs_diff(*b) > 12);
+    let mut jul_count = 0usize;
+    let mut nov_count = 0usize;
+    let (mut jul_luma, mut nov_luma) = (0.0f64, 0.0f64);
+    let (mut jul_green_excess, mut nov_green_excess) = (0.0f64, 0.0f64);
+    for ((sky, j), n) in bare.chunks(4).zip(bl_jul.chunks(4)).zip(bl_nov.chunks(4)) {
+        let jt = is_tree(sky, j);
+        let nt = is_tree(sky, n);
+        if jt {
+            jul_count += 1;
+            jul_luma += 0.2126 * f64::from(j[0]) + 0.7152 * f64::from(j[1]) + 0.0722 * f64::from(j[2]);
+            jul_green_excess += f64::from(j[1]) - 0.5 * (f64::from(j[0]) + f64::from(j[2]));
+        }
+        if nt {
+            nov_count += 1;
+            nov_luma += 0.2126 * f64::from(n[0]) + 0.7152 * f64::from(n[1]) + 0.0722 * f64::from(n[2]);
+            nov_green_excess += f64::from(n[1]) - 0.5 * (f64::from(n[0]) + f64::from(n[2]));
+        }
+    }
+    let jul_mean_luma = jul_luma / jul_count.max(1) as f64;
+    let nov_mean_luma = nov_luma / nov_count.max(1) as f64;
+    let jul_mean_green = jul_green_excess / jul_count.max(1) as f64;
+    let nov_mean_green = nov_green_excess / nov_count.max(1) as f64;
+    eprintln!(
+        "broadleaf wood: July {jul_count} px (luma {jul_mean_luma:.1}, green excess {jul_mean_green:.1}) \
+         vs Nov {nov_count} px (luma {nov_mean_luma:.1}, green excess {nov_mean_green:.1})"
+    );
+    assert!(jul_count > 500, "too few tree pixels in July: {jul_count}");
+    assert!(nov_count > 200, "too few tree pixels in November: {nov_count}");
+    assert!(
+        nov_count < jul_count,
+        "bare broadleaf crowns should thin in November: {nov_count} vs {jul_count}"
+    );
+    assert!(
+        nov_mean_luma < jul_mean_luma - 3.0,
+        "broadleaf wood should be darker in late November: {nov_mean_luma:.1} vs {jul_mean_luma:.1}"
+    );
+    assert!(
+        nov_mean_green < jul_mean_green * 0.55,
+        "broadleaf wood should be greyer in late November: {nov_mean_green:.1} vs {jul_mean_green:.1}"
+    );
+}
+
 /// The share of the frame's lower two thirds much brighter than the calm sea, looking north and
 /// down at water of `class` filling the tile from 200 m, with the sun behind the eye (so no
 /// glitter), under a wind of `wind` m/s from the south.
@@ -6044,4 +6290,52 @@ fn coarse_cascade_skips_low_only_tiles_and_keeps_all_in_c0() {
     assert_eq!(pass.shadow_casters(1), (true, vec![tall_key]));
     assert_eq!(pass.shadow_casters(2), (true, vec![]));
     link.shutdown();
+}
+
+/// Lowland broadleaf tiles keep the depth-only shadow pipeline in summer (`broadleaves_thin ==
+/// false`) and switch to the thinning shadow pipeline in November (`broadleaves_thin == true`);
+/// conifer-only tiles stay depth-only year-round.
+#[test]
+fn tree_shadow_keeps_depth_only_when_no_broadleaf_thins() {
+    use vfs_render::{Capture, FrameView, GeometryPass};
+    let Some(mut capture) = Capture::for_test(64, 64) else {
+        return;
+    };
+    let mut check = |elevation_m: f32| -> (bool, bool) {
+        let mut t = decode_tile(key(), "test", &[]).unwrap();
+        wood(&mut t, (1500, 1500), (2600, 2600));
+        let link = SceneryLink::new(Arc::new(WorldTerrain::new(surface(elevation_m)))).unwrap();
+        let view_layout = capture.renderer_mut().view_layout().clone();
+        let mut pass = Buildings::new(capture.gpu(), &view_layout, Arc::clone(&link));
+        let view = FrameView {
+            eye_ecef: crate::mesh::tile_centre(key()),
+            view_proj: glam::Mat4::IDENTITY,
+            sun_ecef: glam::Vec3::Z,
+            frame: 0,
+            viewport: (64, 64),
+            output: (64, 64),
+            fov_y: 1.0,
+            cascades: None,
+            dt: 1.0 / 60.0,
+        };
+        link.want([Arc::new(t)]).unwrap();
+        let start = Instant::now();
+        while pass.resident_keys().is_empty() {
+            pass.prepare(capture.gpu(), &view);
+            assert!(start.elapsed() < Duration::from_secs(15), "{:?}", link.status());
+            std::thread::yield_now();
+        }
+        link.set_day_of_year(SUMMER_DAY_OF_YEAR);
+        pass.prepare(capture.gpu(), &view);
+        let july = pass.broadleaves_thin(key());
+        link.set_day_of_year(329.0);
+        pass.prepare(capture.gpu(), &view);
+        let nov = pass.broadleaves_thin(key());
+        link.shutdown();
+        (july, nov)
+    };
+    // Lowland wood (100 m, 42.36°N): depth-only in July, thinning in late November.
+    assert_eq!(check(100.0), (false, true));
+    // High-elevation conifer-only wood (1 600 m, no water): depth-only in both July and November.
+    assert_eq!(check(1600.0), (false, false));
 }

@@ -96,6 +96,12 @@ impl Scenery {
         Ok(())
     }
 
+    /// Sets the calendar day of the year (0 to 365, Jan 1 = 0) for seasonal tree foliage.
+    /// Applies on the next frame without rebuilding any tiles.
+    pub fn set_day_of_year(&self, day: f32) {
+        self.link.set_day_of_year(day);
+    }
+
     /// Asks for the region's tiles nearest the aircraft first, and hands the mesher every tile that
     /// has arrived. The mesher builds nearest the aircraft first, and when its GPU budget is full the
     /// buildings pass drops the farthest tiles to make room for nearer ones. `ground_arriving`:
