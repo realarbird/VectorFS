@@ -36,7 +36,11 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
   0.085 m ahead of the strip at the panel's back). That is renderer code, so it waits on
   Antigravity's review before the flood lands; the panel itself is aft of the hood, so the
   approved look should not move. With the hood, shot 5 is within a level of main (14 pixels)
-  and shot 4 within a level on 2.6% of its dusk sky (the exposure); shot 10 pending.
+  and shot 4 within a level on 2.6% of its dusk sky (the exposure). Shot 10 is the approved
+  frame but for 816 pixels at the panel's left end by the door, up to 15 levels darker (back to
+  black): a surface ahead of the panel's plane, which the panel shades. Elsewhere 35 pixels move
+  by a level or two, beside that band and at the lower right; the gauges, bezels and the lit
+  side wall are as approved.
 - `main` = this commit: the 5 December landing 75976f2 (the commits above) over this session's
   reviewed code through 4221b76 (2c8363b, 9fe14f4, 8f3a29c, 16cf315, 060276b, 58197f8, 804798b,
   and Shadow Ranks 2B f5f21c2 and 3c 4221b76) and docs; full verify 713 passed, 0 failed, 11
