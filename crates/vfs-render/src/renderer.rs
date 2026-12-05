@@ -1603,19 +1603,28 @@ mod tests {
         let lum = |v: [f32; 3]| 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
         let white = lum([sky_irradiance[0], sky_irradiance[1], sky_irradiance[2]]) / std::f32::consts::PI
             * pre_exposure(sun.sin() as f32);
-        let (mut worst, mut covered) = (0.0f32, 0usize);
+        let (mut worst, mut covered, mut darker) = (0.0f32, 0usize, 0usize);
+        let mut ratios = Vec::new();
         for (c, s) in cloudy.iter().zip(&clear) {
             worst = worst.max(lum(*c) / lum(*s).max(white));
             if (lum(*c) - lum(*s)).abs() > 0.1 * lum(*s) {
                 covered += 1;
+                darker += usize::from(lum(*c) < lum(*s));
+                ratios.push(lum(*c) / white);
             }
         }
+        ratios.sort_by(f32::total_cmp);
+        let median = ratios.get(ratios.len() / 2).copied().unwrap_or(0.0);
         println!(
-            "dusk cumulus: brightest {worst:.3} of the brighter of the sky and a white surface under it; {covered} of {} pixels cloud",
+            "dusk cumulus: brightest {worst:.3} of the brighter of the sky and a white surface under it; {covered} of {} pixels cloud, {darker} darker than the sky behind, median {median:.3} of the white surface",
             cloudy.len()
         );
         assert!(covered > cloudy.len() / 10, "only {covered} pixels show cloud");
         assert!(worst < 1.05, "a cloud in the Earth's shadow {worst:.3} times what the sky lights it with");
+        // Lit by the sky alone it gives back SKY_ALONE (clouds.wgsl) of the sky's light, as the
+        // user chose: the median cloud pixel reads 0.335 of a white surface under the sky, where it
+        // read 0.442 at the full light, which left dusk cumulus pale against the sky.
+        assert!(median < 0.38, "the median cloud pixel {median:.3} of a white surface under the sky");
     }
 
     /// By day the frame is written as it was; after dusk the pre-exposure rises smoothly to 128,

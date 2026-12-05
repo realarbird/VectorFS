@@ -151,6 +151,9 @@ fn entry(mu: f32) -> f32 {
     return 0.0;
 }
 
+// How much of the sky's light a cloud in the Earth's shadow gives back (fs_march). An estimate.
+const SKY_ALONE: f32 = 0.6;
+
 @fragment
 fn fs_march(in: Varyings) -> @location(0) vec4f {
     // Cirrus alone: no cumulus to march.
@@ -234,8 +237,12 @@ fn fs_march(in: Varyings) -> @location(0) vec4f {
     let sun_at_top = sunlight(top, dot(sun, up));
     let scattered = clamp(dot(sun_at_top, luma) / max(dot(sky_irradiance.rgb, luma), 1e-12), 0.0, 1.0);
     let boosted = mix(sky_radiance, vec3f(dot(sky_radiance, luma)), 0.6) * 2.4;
+    // Lit by the sky alone, a cloud gives back less than a white surface under the whole sky: some
+    // of the light goes out through its far sides and base onto the dark ground, and the sides
+    // in view take only the half of the sky they face. SKY_ALONE of the sky's light, an estimate
+    // the user judged against the dusk frames (they read pale against the sky at the full light).
     // Taken whole in full sun, so daylit cloud is drawn as before, to the bit.
-    let sky = select(mix(sky_radiance, boosted, scattered), boosted, scattered >= 1.0);
+    let sky = select(mix(sky_radiance * SKY_ALONE, boosted, scattered), boosted, scattered >= 1.0);
     // Low in a covering layer the light has come down through it: the light it lets out of its
     // base, CLOUD_DIFFUSE of the sun and sky on its top, the light the resolve gives the ground
     // under it (sky_light), so a deck seen from below is as bright as the light it sheds, and grey.
