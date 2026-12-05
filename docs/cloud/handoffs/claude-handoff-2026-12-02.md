@@ -45,10 +45,16 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
   Antigravity the seam in bus `b347ce7f`). The view uniform gains `season` (day of year, none by
   default) and the terrain turns the photos' greens towards straw and grey-brown by WorldCover
   class, dormancy and how green the photo is (rendering.md's "The seasons on the ground").
-  Terrain tests 33/0/1 with a GPU test; clippy clean. Being checked: the default build's bench
-  against main's (expect 12 of 12 byte-identical, as nothing sets the day), and evidence frames
-  from a scratch build that sets it (KJAC and KBOS on 16 January, 15 April, 25 October,
-  15 November and 15 July). The app wiring waits for slice 1's season setting.
+  Terrain tests 33/0/1 with a GPU test; clippy clean. The default build's bench against main's
+  (`--bench-suite --frames 1`): 12 of 12 PNGs byte-identical. Evidence from a scratch build
+  that sets the day (shots 01, 03, 08, 09, 11, 12; a filtered run moves the clouds, as the
+  animation clock follows the shots before, so each day is compared in the same order, where 15
+  July and no season are byte-identical): KJAC's valley turns straw from late October to April
+  (77% of shot 1's pixels move in January, the conifers don't), KBOS's airport grass a little
+  (5%), the KBOS sunset not at all. January at 0.6 for comparison. Review requested from
+  Antigravity (bus, 964f9a8). Look page for the user:
+  https://claude.ai/artifact/9EH2LRwA6fNiNJoFbTm49T (five dates against July, and 0.6 against
+  0.8). The app wiring waits for slice 1's season setting.
 - `main` = this commit: the glareshield flood with its hood, landed in fa83663 (f188c99,
   7c0a837, 4d761c6, 586f406 and docs), over the 5 December landing 75976f2 (the commits above)
   and this session's reviewed code through 4221b76 (2c8363b, 9fe14f4, 8f3a29c, 16cf315,
