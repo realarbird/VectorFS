@@ -40,6 +40,23 @@ const TAXI_TILT: f64 = 8.0;
 /// A halogen lamp's warm white, linear.
 const HALOGEN: [f32; 3] = [1.0, 0.8, 0.6];
 
+/// The LED strip under the glareshield, which floods the panel on the glareshield dimmer. In the
+/// trainer's cockpit it runs 0.76 m across the cabin, 6 cm aft of the panel's face and level with
+/// its top. It is drawn as spots spaced along it (`GLARESHIELD_SPOTS`, metres to the right of its
+/// centre), aimed `GLARESHIELD_TILT` degrees down towards the panel, full within 30 degrees of
+/// that and gone by 80. Estimates, like the beams': at full dimmer the top row of gauges takes
+/// about 35 lux and the bottom row about 6, the fall-off a strip that close to the panel gives.
+/// The strip itself shines at the luminance its underside needs to give off those spots.
+pub const GLARESHIELD_STRIP: &str = "glareshield_led_strip";
+const GLARESHIELD_SPOTS: [f32; 4] = [-0.285, -0.095, 0.095, 0.285];
+const GLARESHIELD_CD: f32 = 0.75;
+const GLARESHIELD_BEAM: [f32; 2] = [30.0, 80.0];
+const GLARESHIELD_TILT: f64 = 70.0;
+/// Per unit authored emissive factor; the strip authors 2.2 of `LED_WARM`.
+const GLARESHIELD_NITS: f32 = 240.0;
+/// The strip's warm LED white, linear, as its material authors it.
+const LED_WARM: [f32; 3] = [1.0, 0.74, 0.34];
+
 /// The rotating beacon's flash: on for `BEACON_ON` seconds every `BEACON_PERIOD`.
 const BEACON_PERIOD: f64 = 1.4;
 const BEACON_ON: f64 = 0.15;
@@ -125,27 +142,36 @@ pub fn exterior(snapshot: &SimulationSnapshot, aircraft: &AircraftDefinition) ->
     emission
 }
 
-/// The lamps that light the world around the aircraft posed at `pose`: the landing beam and the
-/// taxi beam, each while its switch is lit, from the landing and taxi lenses in Model space. The
-/// taxi beam leaves the landing lens where there is no taxi lens. A beam whose lens the model
-/// does not have (no model at all, say) is not lit. Lens positions are the model at rest.
+/// The glareshield dimmer's setting, 0 to 1; 0 for the legacy aircraft, which has no panel
+/// lighting. The dimmers are panel, glareshield, radio and pedestal, in that order.
+fn glareshield_dimmer(snapshot: &SimulationSnapshot) -> f32 {
+    let lighting = snapshot.systems.as_ref().and_then(|frame| frame.lighting);
+    lighting.map_or(0.0, |lights| lights.effective_dimmers[1] as f32).clamp(0.0, 1.0)
+}
+
+/// The lamps that light the world around the aircraft posed at `pose`, and its cockpit: the
+/// landing beam and the taxi beam, each while its switch is lit, from the landing and taxi lenses
+/// in Model space, and the glareshield's flood on its dimmer from the cockpit's strip. The taxi
+/// beam leaves the landing lens where there is no taxi lens. A lamp whose lens or strip the model
+/// does not have (no model at all, say) is not lit. Positions are the models at rest.
 pub fn beams(
     snapshot: &SimulationSnapshot,
     aircraft: &AircraftDefinition,
     pose: &BodyTransform,
     landing_lens: Option<Vec3>,
     taxi_lens: Option<Vec3>,
+    glareshield_strip: Option<Vec3>,
 ) -> Vec<Lamp> {
     let lit = lit(snapshot.systems.as_ref(), aircraft);
     let ecef = |lens: Vec3| pose.position_ecef + pose.body_to_ecef * (MODEL_TO_BODY_DMAT3 * lens.as_dvec3());
-    let beam = |lens: Vec3, tilt: f64, intensity_cd: f32, [inner, outer]: [f32; 2]| {
+    let beam = |lens: Vec3, tilt: f64, intensity_cd: f32, [inner, outer]: [f32; 2], colour: [f32; 3]| {
         // Body axes are forward, right, down: a positive z tilts the beam down.
         let tilt = tilt.to_radians();
         Lamp {
             position_ecef: ecef(lens),
             direction_ecef: (pose.body_to_ecef * DVec3::new(tilt.cos(), 0.0, tilt.sin())).as_vec3(),
             intensity_cd,
-            colour: HALOGEN,
+            colour,
             inner: inner.to_radians(),
             outer: outer.to_radians(),
         }
@@ -154,12 +180,22 @@ pub fn beams(
     if lit.landing
         && let Some(lens) = landing_lens
     {
-        lamps.push(beam(lens, LANDING_TILT, LANDING_CD, LANDING_BEAM));
+        lamps.push(beam(lens, LANDING_TILT, LANDING_CD, LANDING_BEAM, HALOGEN));
     }
     if lit.taxi
         && let Some(lens) = taxi_lens.or(landing_lens)
     {
-        lamps.push(beam(lens, TAXI_TILT, TAXI_CD, TAXI_BEAM));
+        lamps.push(beam(lens, TAXI_TILT, TAXI_CD, TAXI_BEAM, HALOGEN));
+    }
+    let glareshield = glareshield_dimmer(snapshot);
+    if glareshield > 0.0
+        && let Some(strip) = glareshield_strip
+    {
+        for right in GLARESHIELD_SPOTS {
+            let spot = strip + Vec3::new(0.0, 0.0, right);
+            let cd = GLARESHIELD_CD * glareshield;
+            lamps.push(beam(spot, GLARESHIELD_TILT, cd, GLARESHIELD_BEAM, LED_WARM));
+        }
     }
     lamps
 }
@@ -189,6 +225,7 @@ pub fn cockpit(snapshot: &SimulationSnapshot) -> Emission {
         emission.faces.insert(face.to_owned(), display);
     }
     emission.faces.insert("display_face_annunciator".to_owned(), if lamps { LAMP_NITS } else { 0.0 });
+    emission.lamps.insert(GLARESHIELD_STRIP.to_owned(), GLARESHIELD_NITS * glareshield_dimmer(snapshot));
     emission
 }
 
@@ -241,7 +278,7 @@ mod tests {
         // The trainer's lens: 1.7 m out on the left wing (Model +z is right), a little up.
         let lens = Vec3::new(0.9, 0.4, -1.7);
         let snapshot = e.snapshot().expect("snapshot");
-        assert!(beams(&snapshot, &e.aircraft, &pose, Some(lens), None).is_empty(), "cold and dark");
+        assert!(beams(&snapshot, &e.aircraft, &pose, Some(lens), None, None).is_empty(), "cold and dark");
 
         let lighting = e.aircraft.systems.as_ref().and_then(|d| d.lighting.clone()).expect("lighting");
         let slot = |id: &str| lighting.switches.iter().find(|s| s.id == id).expect("switch").slot;
@@ -255,7 +292,7 @@ mod tests {
             e.step().expect("step");
         }
         let snapshot = e.snapshot().expect("snapshot");
-        let lamps = beams(&snapshot, &e.aircraft, &pose, Some(lens), None);
+        let lamps = beams(&snapshot, &e.aircraft, &pose, Some(lens), None, None);
         assert_eq!(lamps.len(), 2);
         // Model (0.9, 0.4, -1.7) is body (0.9, -1.7, -0.4): forward, left and up.
         let body = DVec3::new(0.9, -1.7, -0.4);
@@ -266,17 +303,79 @@ mod tests {
             assert!((down - tilt).abs() < 1e-4 && axis.y.abs() < 1e-6, "{axis}");
         }
         assert!(lamps[0].intensity_cd > lamps[1].intensity_cd && lamps[0].outer < lamps[1].outer);
-        assert!(beams(&snapshot, &e.aircraft, &pose, None, None).is_empty(), "no lens, no light");
+        assert!(beams(&snapshot, &e.aircraft, &pose, None, None, None).is_empty(), "no lens, no light");
         // A model with only a taxi lens lights only the taxi beam.
-        let only_taxi = beams(&snapshot, &e.aircraft, &pose, None, Some(lens));
+        let only_taxi = beams(&snapshot, &e.aircraft, &pose, None, Some(lens), None);
         assert_eq!(only_taxi.len(), 1);
         assert_eq!(only_taxi[0].intensity_cd, TAXI_CD);
         // A model with its own taxi lens sends the taxi beam from there.
         let taxi = Vec3::new(1.6, -0.3, 0.0);
-        let own = beams(&snapshot, &e.aircraft, &pose, Some(lens), Some(taxi));
+        let own = beams(&snapshot, &e.aircraft, &pose, Some(lens), Some(taxi), None);
         assert_eq!(own[0].position_ecef, lamps[0].position_ecef);
         let at = pose.position_ecef + pose.body_to_ecef * DVec3::new(1.6, 0.0, 0.3);
         assert!((own[1].position_ecef - at).length() < 1e-6);
+    }
+
+    /// The glareshield's strip floods the panel below it on its dimmer, brighter at the top, and
+    /// shines itself; with the dimmer at its stop or no strip in the model, it gives off nothing.
+    #[test]
+    fn the_glareshield_strip_floods_the_panel_on_its_dimmer() {
+        use vfs_render::glam::DMat3;
+
+        let mut e = parked(trainer_with_systems());
+        let pose = BodyTransform {
+            position_ecef: DVec3::new(-1_400_000.0, -4_300_000.0, 4_380_000.0),
+            body_to_ecef: DMat3::from_rotation_z(std::f64::consts::FRAC_PI_2),
+        };
+        // The trainer's strip, Model space: 0.905 m forward, 0.486 m up, 0.06 m left of centre.
+        let strip = Vec3::new(0.905, 0.486, -0.06);
+        fn dimmed(e: &mut SimulationEngine, glareshield: f64) -> SimulationSnapshot {
+            let mut controls = e.controls;
+            let mut systems = controls.systems.expect("systems");
+            systems.electrical.master_battery = true;
+            systems.lights.dimmers = [0.0, glareshield, 0.0, 0.0];
+            controls.systems = Some(systems);
+            e.set_controls(controls).expect("controls");
+            for _ in 0..12 {
+                e.step().expect("step");
+            }
+            e.snapshot().expect("snapshot")
+        }
+
+        let off = dimmed(&mut e, 0.0);
+        assert!(beams(&off, &e.aircraft, &pose, None, None, Some(strip)).is_empty(), "dimmer at its stop");
+        assert_eq!(cockpit(&off).lamps[GLARESHIELD_STRIP], 0.0);
+
+        let full = dimmed(&mut e, 1.0);
+        assert!(beams(&full, &e.aircraft, &pose, None, None, None).is_empty(), "no strip, no flood");
+        let lamps = beams(&full, &e.aircraft, &pose, None, None, Some(strip));
+        assert_eq!(lamps.len(), GLARESHIELD_SPOTS.len());
+        let dimmer = glareshield_dimmer(&full);
+        assert!(dimmer > 0.8, "the battery's voltage scales the dimmer a little: {dimmer}");
+        assert_eq!(cockpit(&full).lamps[GLARESHIELD_STRIP], GLARESHIELD_NITS * dimmer);
+        let to_ecef =
+            |model: Vec3| pose.position_ecef + pose.body_to_ecef * (MODEL_TO_BODY_DMAT3 * model.as_dvec3());
+        for (lamp, right) in lamps.iter().zip(GLARESHIELD_SPOTS) {
+            assert!((lamp.position_ecef - to_ecef(strip + Vec3::new(0.0, 0.0, right))).length() < 1e-6);
+            let axis = pose.body_to_ecef.transpose() * lamp.direction_ecef.as_dvec3();
+            assert!((axis.z.atan2(axis.x).to_degrees() - GLARESHIELD_TILT).abs() < 1e-4, "{axis}");
+            assert_eq!(lamp.intensity_cd, GLARESHIELD_CD * dimmer);
+            assert_eq!(lamp.colour, LED_WARM);
+        }
+
+        // The panel's face, 6 cm ahead of the strip, faces aft (Model -x). In front of the pilot,
+        // the top row of gauges takes about 35 lux at full dimmer and the bottom row about 6.
+        let normal = (pose.body_to_ecef * (MODEL_TO_BODY_DMAT3 * DVec3::NEG_X)).as_vec3();
+        let lux = |lamps: &[Lamp], y: f32| -> f32 {
+            let at = to_ecef(Vec3::new(0.968, y, -0.27));
+            lamps.iter().map(|lamp| lamp.irradiance(at, normal)[0]).sum::<f32>() * vfs_render::NITS_PER_UNIT
+        };
+        let (top, bottom) = (lux(&lamps, 0.40) / dimmer, lux(&lamps, 0.26) / dimmer);
+        assert!((25.0..45.0).contains(&top) && (4.0..9.0).contains(&bottom), "{top} lux, {bottom} lux");
+
+        let half = dimmed(&mut e, 0.5);
+        let ratio = lux(&beams(&half, &e.aircraft, &pose, None, None, Some(strip)), 0.40) / (top * dimmer);
+        assert!((ratio - 0.5).abs() < 0.02, "{ratio}");
     }
 
     #[test]
