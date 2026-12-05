@@ -179,9 +179,11 @@ pub fn run(dir: &Path, options: Options) -> Result<()> {
         let shots: Vec<&Shot> = SHOTS.iter().filter(|shot| shot.airport == icao).collect();
         let mut stage = Stage::new(&world, shots[0].runway, options.render_scale, options.stand_in)?;
         let day_of_year = options.season.day_of_year(DAY_MS);
+        // One clock for the trees and the ground.
         if let Some(scenery) = &stage.scenery {
             scenery.set_day_of_year(day_of_year);
         }
+        stage.capture.renderer_mut().set_season(Some(day_of_year));
         println!("bench suite at {icao} on {}", stage.capture.adapter());
         if setup.is_empty() {
             let (width, height) = stage.capture.size();

@@ -18,8 +18,9 @@
 //! and `--rain 0.7` and `--snow 0.7` show rain or snow falling that hard around the eye (likewise),
 //! and `--snow-cover 1` snow lying on the ground (0 to 1; a METAR with snow sets it too).
 //! `--season <auto|spring|summer|autumn|winter|MM-DD|YYYY-MM-DD|1..365>` sets the calendar date
-//! used for seasonal tree foliage (the window defaults to `auto`, following the simulation's UTC
-//! date; captures default to `summer` so frames stay deterministic).
+//! used for the seasons, the trees' foliage and the ground's tint (the window defaults to `auto`,
+//! following the simulation's UTC date; captures default to `summer` so frames stay
+//! deterministic).
 //! `--metar "KJAC 101853Z 19012KT 3SM RA BR OVC008 04/03 A2992"` shows a capture flight in that
 //! report's cloud, visibility, wind, rain, snow and wet pavement, read as the window reads a
 //! fetched one; the flags above override it. `--wind 15`
@@ -1014,8 +1015,11 @@ fn capture_airport(
     let runways = runways.context("the runway pass was not built")?;
     runways.set_airport(Some(airport.clone()), runway);
     let mut scenery = scenery::Scenery::new(world.terrain(), world.link.floors(), &airport)?;
+    // One clock for the trees and the ground.
+    let day = season.day_of_year_now();
+    capture.renderer_mut().set_season(Some(day));
     if let Some(scenery) = &scenery {
-        scenery.set_day_of_year(season.day_of_year_now());
+        scenery.set_day_of_year(day);
         let link = Arc::clone(&scenery.link);
         capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, link)));
     }
@@ -1217,6 +1221,8 @@ fn capture_flight(
         CaptureTime::Dusk => flight::dusk_utc(&world.airport),
         CaptureTime::Night => flight::night_utc(),
     };
+    // One clock for the trees and the ground.
+    capture.renderer_mut().set_season(Some(season.day_of_year(start_utc)));
     if let Some(scenery) = &scenery {
         scenery.set_day_of_year(season.day_of_year(start_utc));
     }
@@ -1264,6 +1270,9 @@ fn capture_flight(
             Some([s.location.lat, s.location.lon, s.track * DEG, s.ground_speed]),
             scenery.as_ref().map_or(&[], scenery::Scenery::ground),
         );
+        if season == dev::Season::Auto {
+            capture.renderer_mut().set_season(Some(season.day_of_year(s.utc)));
+        }
         if let Some(scenery) = &mut scenery {
             if season == dev::Season::Auto {
                 scenery.set_day_of_year(season.day_of_year(s.utc));
@@ -1690,6 +1699,8 @@ impl Shell {
         let view_layout = renderer.view_layout().clone();
         self.kit = kit::AirportKit::new(&gpu, &view_layout, |pass| renderer.add_pass(pass))?;
         self.scenery = scenery::Scenery::new(world.terrain(), world.link.floors(), &world.airport)?;
+        // One clock for the trees and the ground.
+        renderer.set_season(Some(self.season.day_of_year_now()));
         if let Some(scenery) = &self.scenery {
             scenery.set_day_of_year(self.season.day_of_year_now());
             let link = Arc::clone(&scenery.link);
@@ -1847,12 +1858,15 @@ impl Shell {
             dev::Request::Cirrus(cirrus) => self.cirrus = cirrus,
             dev::Request::Season(season) => {
                 self.season = season;
+                let day = match self.flight.as_ref().and_then(flight::Flight::snapshot) {
+                    Some(snapshot) => season.day_of_year(snapshot.sensors.utc),
+                    None => season.day_of_year_now(),
+                };
                 if let Some(scenery) = &self.scenery {
-                    let day = match self.flight.as_ref().and_then(flight::Flight::snapshot) {
-                        Some(snapshot) => season.day_of_year(snapshot.sensors.utc),
-                        None => season.day_of_year_now(),
-                    };
                     scenery.set_day_of_year(day);
+                }
+                if let Some(renderer) = &mut self.renderer {
+                    renderer.set_season(Some(day));
                 }
             }
             dev::Request::Sharpen(on) => {
@@ -1989,6 +2003,9 @@ impl Shell {
             Some([s.location.lat, s.location.lon, s.track * DEG, s.ground_speed]),
             self.scenery.as_ref().map_or(&[], scenery::Scenery::ground),
         );
+        if self.season == dev::Season::Auto {
+            renderer.set_season(Some(self.season.day_of_year(s.utc)));
+        }
         if let Some(scenery) = &mut self.scenery {
             if self.season == dev::Season::Auto {
                 scenery.set_day_of_year(self.season.day_of_year(s.utc));

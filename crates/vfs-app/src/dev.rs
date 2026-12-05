@@ -79,7 +79,8 @@ fn non_leap_day(month: u32, day: u32) -> Option<u16> {
     Some(MONTH_STARTS[idx] + clamped as u16)
 }
 
-/// What calendar date drives seasonal tree foliage (`--season` and the developer overlay).
+/// What calendar date drives the seasons: the trees' foliage and the ground's tint (`--season` and
+/// the developer overlay).
 /// In the interactive window this defaults to [`Season::Auto`] (the simulation's UTC date,
 /// `snapshot.sensors.utc`); captures pass an explicit override (defaulting to [`Season::Summer`])
 /// so their frames stay deterministic regardless of the day they are run.
