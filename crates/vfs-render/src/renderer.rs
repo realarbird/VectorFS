@@ -158,6 +158,8 @@ pub struct Renderer {
     surface_rain: Option<f32>,
     /// How much snow lies on the ground, 0 to 1, for the passes that show it.
     snow_cover: f32,
+    /// The day of the year the ground shows, 0 to 365, or none for the photographs as they are.
+    season: Option<f32>,
     /// The surface wind, ECEF axes, m/s, towards where it blows.
     surface_wind: Vec3,
     /// Seconds of frame time, wrapped every [`CLOCK_WRAP_S`].
@@ -424,6 +426,7 @@ impl Renderer {
             wetness: 0.0,
             surface_rain: None,
             snow_cover: 0.0,
+            season: None,
             surface_wind: Vec3::ZERO,
             clock: 0.0,
             stand_in,
@@ -622,6 +625,20 @@ impl Renderer {
 
     pub fn snow_cover(&self) -> f32 {
         self.snow_cover
+    }
+
+    /// The day of the year the ground shows from the next frame on, 0 (1 January) up to 365, or
+    /// none (the default) for the satellite photographs as they are: passes read it from the view
+    /// uniform (`season.x`, negative for none). The terrain turns its greens towards straw and
+    /// grey-brown from late autumn to spring (docs/design/seasons.md); the trees keep their own
+    /// day for now. A day outside the year wraps into it, and one that isn't finite is none. Only
+    /// the look changes.
+    pub fn set_season(&mut self, day_of_year: Option<f32>) {
+        self.season = day_of_year.filter(|day| day.is_finite()).map(|day| day.rem_euclid(365.0));
+    }
+
+    pub fn season(&self) -> Option<f32> {
+        self.season
     }
 
     /// The wind at the surface from the next frame on, in ECEF axes, m/s, towards where it blows:
@@ -859,6 +876,7 @@ impl Renderer {
                     .to_array()
             }),
             fog: [self.fog.0, self.fog.1, geodetic.altitude as f32, 0.0],
+            season: [self.season.unwrap_or(-1.0), geodetic.lat as f32, 0.0, 0.0],
         };
         gpu.queue.write_buffer(&self.view_buffer, 0, bytemuck::bytes_of(&uniform));
         let lamps = crate::lamps::uniform(&self.lamps, inputs.eye_ecef);
