@@ -139,7 +139,16 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
 ## Waiting on the user (none blocks Claude's other work)
 
 - The M4 bench on the user's Mac (M2's Balanced target, M5's budget); Rank 6 waits for it.
-- Looks to come back to the user: seasons' trees. The default render scale waits for the M4
+- Looks to come back to the user: seasons' trees. Antigravity's slice 1 (ce8f903 on
+  antigravity/seasons-trees) got changes requested on 5 December (bus `8868b9c1`): the
+  phenology is good, but bare crowns thin with a static screen-space dither that nothing
+  smooths (hard stipple in November, speckle at October's peak color, shadows that would crawl
+  with the cascades), autumn thins before the leaves fall, and the tree shadow pass lost its
+  depth-only path. Asked: a tree-local dither, thinning only with the drop, depth-only where
+  nothing thins, pass timings, then new frames. Merged locally with main, its July default gave
+  10 of 12 bench PNGs byte-identical and 5 pixels by a level in two KJAC shots: broadleaves high
+  on KJAC's slopes are still leafing out on 15 July, which is phenology, not float error. The
+  look goes to the user once the fixes are in. The default render scale waits for the M4
   bench.
 - Housekeeping: duplicate artifact pages (delete only on request).
 
