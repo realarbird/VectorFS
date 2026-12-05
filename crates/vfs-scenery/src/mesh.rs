@@ -589,6 +589,10 @@ pub struct BuildingMesh {
     pub generation: String,
     pub content_hash: String,
     pub centre: DVec3,
+    /// Height of `centre` above mean sea level, metres (`-geoid` at the tile centre, since
+    /// `centre` sits on the WGS84 ellipsoid at height 0). Adding a tree's foot along the tile
+    /// zenith recovers the tree's MSL height without tile rebuilds.
+    pub centre_msl: f32,
     /// Conservative ECEF bounding sphere, computed by the CPU worker.
     pub bounds: (DVec3, f64),
     pub vertices: Vec<BuildingVertex>,
@@ -1967,6 +1971,7 @@ pub fn build_scenery_at(
         generation: tile.generation.clone(),
         content_hash: tile.content_hash.clone(),
         centre,
+        centre_msl: -surface.geoid(lat, lon) as f32,
         bounds: (centre, 0.0),
         vertices: Vec::new(),
         indices: BuildingIndices::None,
@@ -2598,6 +2603,7 @@ pub fn build_far_sea(
         generation: tile.generation.clone(),
         content_hash: tile.content_hash.clone(),
         centre,
+        centre_msl: -surface.geoid(lat, lon) as f32,
         bounds: (centre, 0.0),
         vertices: Vec::new(),
         indices: BuildingIndices::None,

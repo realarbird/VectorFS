@@ -19,7 +19,8 @@ pub use mesh::{
 pub use pass::Buildings;
 pub use roads::{ROAD_BOX_M, ROAD_STEP_M, RoadSegment, RoadStats};
 pub use trees::{
-    CONIFERS, MAX_TILE_TREES, SPECIES, Species, Tree, TreeShapes, TreeStats, TreeVertex, tree_shapes,
+    BARE_DENSITY, BARE_TWIG, CONIFERS, MAX_TILE_TREES, SPECIES, SUMMER_DAY_OF_YEAR, Species, Tree,
+    TreeShapes, TreeStats, TreeVertex, broadleaves_can_thin, seasonal_foliage, tree_shapes,
 };
 pub use worker::{SceneryLink, SceneryStatus};
 

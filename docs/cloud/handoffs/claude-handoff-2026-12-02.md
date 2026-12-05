@@ -73,6 +73,14 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
   calls `Renderer::set_season` with it; check and clippy clean), review requested from
   Antigravity (bus `4cb25db9`). The combined build's July bench and the dated captures (KBOS
   woods, KJAC Snake River) are running; slice 1 and the wiring land together on the user's yes.
+- 5 December, afternoon: the combined July bench against main gave 10 of 12 PNGs byte-identical
+  (01-kjac-final and 04-kjac-dusk by a level on 2 and 3 pixels; the alpine tint didn't show, as
+  the photos above 3 200 m aren't green), pass timings at noise. Antigravity approved the wiring
+  (bus `bdfe6b04`). The look page (https://claude.ai/artifact/7Qd5coXMcY1zKiLvGNnuQF): KBOS
+  woods and KJAC Snake River on six dates, with year ribbons and 1:1 crops. The user approved
+  the trees as shown, and slice 1 with the wiring landed on main (0f6fad0) after the lane's full
+  verify of ed80b24 passed 726/0/11. The crops show holes in some crown tops, on main before
+  too: the swapped pole-cap guards Antigravity is fixing (bus, with the view to reproduce it).
 - `main` = this commit: the glareshield flood with its hood, landed in fa83663 (f188c99,
   7c0a837, 4d761c6, 586f406 and docs), over the 5 December landing 75976f2 (the commits above)
   and this session's reviewed code through 4221b76 (2c8363b, 9fe14f4, 8f3a29c, 16cf315,
@@ -148,18 +156,14 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
 
 ## Next, in order
 
-1. Read the bus. Seasons slice 2 is on main (44d47b0). The lane holds slice 1 v2 merged
-   (56f54f6) and the one clock (6076c88), review requested (bus `4cb25db9`). Compare the
-   combined build's July bench (`--bench-suite DIR --frames 1`) against main's: expect
-   Antigravity's KJAC tree pixels and the ground's tint on KJAC's slopes above about 3 200 m,
-   which the calendar has still greening on 15 July. Then the look page for the user: trees and
-   ground together at KBOS woods (`woods:42.3065,-71.0905,195,95,-16`) and KJAC's Snake River
-   (`snake:43.6350,-110.7420,205,110,-18`) by `--capture-airport ... --season MM-DD` on 15 July,
-   25 September, 15 October, 15 November, 16 January and 15 April. On the user's yes and
-   Antigravity's approval of the wiring, a full verify of the lane and land slice 1 with the
-   wiring. (Scratch: combined/run.sh in the session scratchpad runs the build, bench and
-   captures; slice2/ holds the ground's evidence.) Also waiting: Antigravity's fix of the
-   swapped pole-cap guards in trees.rs `crown()`.
+1. Read the bus. Seasons is on main: the ground (44d47b0) and the trees with one clock
+   (0f6fad0). Next from Antigravity: the crown pole-cap fix (`antigravity/tree-crown-caps`, from
+   606bc00). Review it with a bench A/B and the KJAC Snake River view
+   (`--capture-airport DIR --airport KJAC --view snake:43.6350,-110.7420,205,110,-18`, with
+   scripts/env.sh sourced): two crowns near (885-910, 735-765) and (1075-1095, 775-795) of
+   snake-day.png have holes in their top caps. It changes frames, so the user sees it. Open
+   seasons work: tuning the ground against winter imagery, and snow, which still comes only from
+   the weather.
 2. Done after midnight: the w1-w5 captures. On 8f3a29c an empty cache and a warm one gave the same
    five PNGs byte for byte (drawn nodes and meshes identical by a terrain trace), so terrain-only
    A/Bs are exact on main from 5a29f77. 16cf315 on the real imagery: the magenta and green streaks
@@ -182,11 +186,8 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
 ## Waiting on the user (none blocks Claude's other work)
 
 - The M4 bench on the user's Mac (M2's Balanced target, M5's budget); Rank 6 waits for it.
-- Looks to come back to the user: seasons' trees, with the ground. Antigravity's slice 1 v2
-  (fa9b3d8) answered the changes requested in `8868b9c1` (a tree-local dither, thinning only
-  with the drop, depth-only shadows where nothing thins) and Claude approved the code; the look
-  goes to the user from the combined build (see "Next" item 1). The default render scale waits
-  for the M4 bench.
+- Looks to come back to the user: the crown cap fix when it comes (see "Next" item 1). The
+  default render scale waits for the M4 bench.
 - Housekeeping: duplicate artifact pages (delete only on request).
 
 ## Reproducing the w1-w5 scenes

@@ -4,6 +4,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     sync::{
         Arc, Condvar, Mutex,
+        atomic::{AtomicU32, Ordering},
         mpsc::{self, Receiver, SyncSender, TrySendError},
     },
     thread::{self, JoinHandle},
@@ -87,6 +88,9 @@ pub struct SceneryLink {
     results: Mutex<Receiver<Ready>>,
     thread: Mutex<Option<JoinHandle<()>>>,
     floors: Arc<WaterFloors>,
+    /// Calendar day of the year (0 to 365, Jan 1 = 0) stored as `f32::to_bits()`, read into
+    /// each tile's draw uniform without rebuilding tiles.
+    day_of_year: AtomicU32,
 }
 impl SceneryLink {
     pub fn new(world: Arc<WorldTerrain>) -> Result<Arc<Self>> {
@@ -122,7 +126,23 @@ impl SceneryLink {
         let thread = thread::Builder::new()
             .name("building-mesher".into())
             .spawn(move || run(work, world, send, water))?;
-        Ok(Arc::new(Self { shared, results: Mutex::new(results), thread: Mutex::new(Some(thread)), floors }))
+        Ok(Arc::new(Self {
+            shared,
+            results: Mutex::new(results),
+            thread: Mutex::new(Some(thread)),
+            floors,
+            day_of_year: AtomicU32::new(SUMMER_DAY_OF_YEAR.to_bits()),
+        }))
+    }
+    /// Sets the calendar day of the year (0 to 365, Jan 1 = 0) used for seasonal tree foliage.
+    /// Applies on the next frame's draw uniform without rebuilding any tiles.
+    pub fn set_day_of_year(&self, day: f32) {
+        let wrapped = if day.is_finite() { day.rem_euclid(365.0) } else { SUMMER_DAY_OF_YEAR };
+        self.day_of_year.store(wrapped.to_bits(), Ordering::Relaxed);
+    }
+    /// Current calendar day of the year (0 to 365, Jan 1 = 0) for seasonal tree foliage.
+    pub fn day_of_year(&self) -> f32 {
+        f32::from_bits(self.day_of_year.load(Ordering::Relaxed))
     }
     /// The drawn water of the tiles built, for the terrain.
     pub fn floors(&self) -> Arc<WaterFloors> {
