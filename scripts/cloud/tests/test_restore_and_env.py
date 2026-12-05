@@ -35,6 +35,22 @@ class RestoreTests(unittest.TestCase):
             for info, body in extras: tar.addfile(info, io.BytesIO(body) if body is not None else None)
         return restore.sha256(self.archive)
 
+    def test_download_takes_the_named_asset_by_rest(self):
+        calls = []
+        def run(args, check, **kwargs):
+            calls.append(args)
+            if args[-1].endswith("/releases/tags/r1"):
+                assets = [{"name": "other.tar.gz", "id": 1}, {"name": "assets.tar.gz", "id": 7}]
+                return subprocess.CompletedProcess(args, 0, stdout=json.dumps({"assets": assets}))
+            kwargs["stdout"].write(b"archive bytes")
+            return subprocess.CompletedProcess(args, 0)
+        with mock.patch.object(restore.subprocess, "run", run):
+            target = restore.download("o/r", "r1", "assets.tar.gz", self.root)
+            self.assertEqual(target.read_bytes(), b"archive bytes")
+            self.assertEqual(calls[1][-1], "repos/o/r/releases/assets/7")
+            self.assertNotIn("release", calls[0][1:2])
+            with self.assertRaises(ValueError): restore.download("o/r", "r1", "missing.tar.gz", self.root)
+
     def test_verified_restore_is_idempotent(self):
         digest = self.make_archive()
         self.assertEqual(restore.restore(self.archive, digest, self.destination, "assets"), 1)

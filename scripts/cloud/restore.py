@@ -79,6 +79,20 @@ def restore(archive, expected_sha, destination, label):
     return len(records)
 
 
+def download(repository, release, name, directory):
+    """Fetch release asset `name` into `directory` through GitHub's REST API. `gh release download`
+    goes through GraphQL, which some environments refuse (Claude's cloud sessions among them)."""
+    listing = subprocess.run(["gh", "api", f"repos/{repository}/releases/tags/{release}"],
+                             check=True, capture_output=True, text=True).stdout
+    ids = [a["id"] for a in json.loads(listing).get("assets", []) if a.get("name") == name]
+    if len(ids) != 1: raise ValueError(f"Release {release} has no single asset named {name}")
+    target = Path(directory) / name
+    with target.open("wb") as output:
+        subprocess.run(["gh", "api", "-H", "Accept: application/octet-stream",
+                        f"repos/{repository}/releases/assets/{ids[0]}"], check=True, stdout=output)
+    return target
+
+
 def main():
     root = Path(__file__).resolve().parents[2]
     parser = argparse.ArgumentParser(description=__doc__)
@@ -91,9 +105,7 @@ def main():
         for entry in manifest["artifacts"]:
             if args.only and entry["kind"] not in args.only: continue
             if not args.only and not entry.get("restore_default", True): continue
-            subprocess.run(["gh", "release", "download", manifest["release"], "--repo", manifest["repository"],
-                            "--pattern", entry["name"], "--dir", temp], check=True)
-            archive = Path(temp) / entry["name"]
+            archive = download(manifest["repository"], manifest["release"], entry["name"], temp)
             if archive.stat().st_size != entry["bytes"]: raise ValueError("Archive length mismatch")
             destination = args.storage if entry["kind"] in ("assets", "cache") else args.recovery
             count = restore(archive, entry["sha256"], destination, entry["kind"])
