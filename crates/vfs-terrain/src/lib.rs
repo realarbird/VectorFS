@@ -1557,7 +1557,10 @@ mod tests {
         let bare_materials = grain(Some(class::BARE), true).unwrap();
         let water_materials = grain(Some(class::WATER), true).unwrap();
         eprintln!("with materials: bare {bare_materials:.2}, water {water_materials:.2}");
-        assert!(bare_materials > 2.0 * built, "bare with materials {bare_materials:.2} against built up {built:.2}");
+        assert!(
+            bare_materials > 2.0 * built,
+            "bare with materials {bare_materials:.2} against built up {built:.2}"
+        );
         assert!(bare_materials < bare, "bare with materials {bare_materials:.2} against {bare:.2} without");
         assert!((water_materials - water).abs() < 0.1, "water with materials {water_materials:.2}");
     }
