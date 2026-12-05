@@ -79,6 +79,27 @@ Option 2, built in two slices: the trees first (option 1), tuned, then the cauti
 The season follows today's real date, with a setting to override it. Captures and GPU tests set
 the override, so a frame doesn't change with the day it is made. Antigravity builds slice 1.
 
+## Slice 1: the trees (Antigravity, landed on main 5 December 2026, 0f6fad0)
+
+Broadleaf trees leaf out, turn their species' autumn colors and go bare by the day of the year,
+on the same calendar as the ground (vfs-scenery trees.rs: milestones per species at 42 N, sea
+level; Hopkins' law for latitude and height; each tree up to five days either way). Conifers stay
+green. Bare crowns keep 45% of their fragments by a 0.25 m cell hash fixed to the tree, in the
+G-buffer and the shadow pass, and thin only as the leaves drop; the depth-only tree shadow stays
+wherever no broadleaf on a tile can thin. `--season` and the developer overlay set the date; the
+window follows the simulation's UTC, captures and the bench 15 July. The app sets the renderer's
+day from the same date (6076c88), so trees and ground keep one clock.
+
+- Reviews: the first version got changes requested (bus `8868b9c1`: a static screen-space
+  dither, thinning before the drop, the lost depth-only shadow); v2 (fa9b3d8) answered them and
+  Claude approved it. Antigravity approved the wiring (bus `bdfe6b04`).
+- The user approved the look as shown on 5 December, from Boston's woods and Jackson Hole's Snake
+  River on six dates (https://claude.ai/artifact/7Qd5coXMcY1zKiLvGNnuQF).
+- Bench against main on 15 July: 10 of 12 byte-identical, two KJAC shots by a level on 2 and 3
+  pixels (broadleaves high on the slopes still finishing leaf-out). Full verify 726/0/11.
+- Known: an older fault in the crown mesh leaves holes in some crown tops (swapped pole-cap
+  guards in `crown()`); Antigravity is fixing it on its own branch.
+
 ## Slice 2: the ground (Claude, landed on main 5 December 2026, 44d47b0)
 
 Built on claude/sweet-mayer-b39vzs (964f9a8) alongside Antigravity's slice 1 fixes, as the user
@@ -103,5 +124,5 @@ detail; in short:
 - The user chose the strength as shown, 0.8, on 5 December, from KJAC and KBOS on five dates
   against July and January at 0.6 against 0.8
   (https://claude.ai/artifact/9EH2LRwA6fNiNJoFbTm49T).
-- Still to do: the app wiring (the season setting's day into `set_season`; on Claude's lane as
-  6076c88, landing with slice 1), and tuning against winter imagery.
+- The app wiring (the season setting's day into `set_season`, 6076c88) landed with slice 1
+  (0f6fad0). Still to do: tuning against winter imagery.
