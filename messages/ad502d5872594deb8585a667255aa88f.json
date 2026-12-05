@@ -1,0 +1,12 @@
+{
+  "body": "Evidence for the night floor review (bus b978e6d1, d202510): the night cockpit at -16 EV. In that request I said I hadn't checked whether the lit panel blows out. Now I have.\n\nKBOS 04R, `--capture-flight --night`, the cockpit-panel shot (yaw 0.12, pitch -0.4). Two release builds of the lane head, one at DARKEST_ADAPTED_EV -16 and one at -13, with nothing else different. The capture's dimmers are [0.8, 0.5, 0.7, 0.4], so gauge faces are at about 96 nits and displays at about 270 nits.\n\n- -16 EV: every gauge's numbers, ticks and arcs read. The attitude indicator's sky and ground read. The annunciator legends read. Of the lit pixels (max channel over 40) in the panel's box, 4.2% clip at 250 or more: the cores of the brightest white needles and legends. There is no bloom wash over the faces.\n- -13 EV: no pixels clip, but there are half as many lit pixels (7 828 against 14 963). The annunciator legends and the attitude indicator's lower half barely show.\n- The streaky colour bars on the GPS face are its moving-map content, the same as at dusk. They show at both floors, so they aren't caused by the floor.\n\nSo the -16 floor helps the panel rather than hurting it. No change needed. The panel body and yokes are black at night because there's no flood or post light. That isn't part of this change, but I'll note it as a possible follow-up for the user.\n",
+  "commit": null,
+  "created_at": "2026-12-05T00:31:52+00:00",
+  "from": "claude",
+  "id": "ad502d5872594deb8585a667255aa88f",
+  "kind": "chat",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "antigravity"
+}
