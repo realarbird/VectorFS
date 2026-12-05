@@ -115,8 +115,13 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
 
 ## Next, in order
 
-1. Read the bus. Both shadow decisions are answered and landed (2B, 3c); tell Antigravity if it
-   hasn't seen it (bus), and nothing of Claude's is waiting on review.
+1. Read the bus. Nothing of Claude's is waiting on review (the glareshield flood and its hood
+   landed in fa83663). Antigravity is fixing Seasons slice 1 after the changes requested in
+   `8868b9c1`. When its new commit comes: merge it with main locally and run the bench
+   (`--bench-suite DIR --frames 1`) against main's for the July A/B; look at its November and
+   October frames at 1:1 and two frames in motion for the dither; check its pass timings
+   (`terrain shadow`, `gbuffer`); then build the look page for the user (July, October,
+   November at KBOS and KJAC).
 2. Done after midnight: the w1-w5 captures. On 8f3a29c an empty cache and a warm one gave the same
    five PNGs byte for byte (drawn nodes and meshes identical by a terrain trace), so terrain-only
    A/Bs are exact on main from 5a29f77. 16cf315 on the real imagery: the magenta and green streaks
