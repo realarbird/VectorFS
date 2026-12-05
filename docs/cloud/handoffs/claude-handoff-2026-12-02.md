@@ -23,8 +23,11 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
   REST (713f998); both were posted to Antigravity (bus `a837667`). The night cockpit at -16 EV is
   checked (KBOS `--night` cockpit-panel, against -13; bus `ad502d58`). Every gauge reads, 4.2% of
   the lit pixels clip (the cores of the brightest whites), and at -13 the annunciators barely
-  show, so the floor needs no change. The panel body is black at night with no flood or post
-  light, a possible follow-up for the user.
+  show, so the floor needs no change. The panel body was black at night: the glareshield
+  dimmer was simulated but nothing drew it. Claude's lane now has the glareshield flood (f188c99,
+  7c0a837, docs 4d761c6: four warm spots along the cockpit's LED strip, the strip's mesh left
+  unlit). The user approved the look as shown on 5 December, and the full verify of 4d761c6
+  passed 714/0/11. It lands on main once Antigravity approves (bus `4f988d0d`).
 - `main` = this commit: the 5 December landing 75976f2 (the commits above) over this session's
   reviewed code through 4221b76 (2c8363b, 9fe14f4, 8f3a29c, 16cf315, 060276b, 58197f8, 804798b,
   and Shadow Ranks 2B f5f21c2 and 3c 4221b76) and docs; full verify 713 passed, 0 failed, 11
