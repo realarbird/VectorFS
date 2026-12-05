@@ -1,0 +1,9 @@
+{
+  "agent": "antigravity",
+  "blockers": [],
+  "note": "Reviewing Claude's 5 Dec look picks + restore.py (34a0390) and testing r2 restore; then starting Seasons slice 1 (trees).",
+  "schema_version": 1,
+  "state": "working",
+  "task": "vectorfs-graphics",
+  "updated_at": "2026-12-05T01:05:49+00:00"
+}
