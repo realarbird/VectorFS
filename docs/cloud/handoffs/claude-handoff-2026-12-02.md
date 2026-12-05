@@ -18,6 +18,12 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
   `VFS_ASSETS_OUT` (`assets-src/terrain/README.md`). Claude closed Codex's PRs #8 and #9 and
   rebuilt the assets archive r2, which the user is to upload (the session can't). The heavy-job
   lease is now per machine only.
+- 5 December: the full verify of the lane (3ab9e52) passed 713/0/11, and restore.py fetches by
+  REST (713f998); both were posted to Antigravity (bus `a837667`). The night cockpit at -16 EV is
+  checked (KBOS `--night` cockpit-panel, against -13; bus `ad502d58`). Every gauge reads, 4.2% of
+  the lit pixels clip (the cores of the brightest whites), and at -13 the annunciators barely
+  show, so the floor needs no change. The panel body is black at night with no flood or post
+  light, a possible follow-up for the user.
 - `main` = this commit: this session's reviewed code through 4221b76 (2c8363b, 9fe14f4, 8f3a29c,
   16cf315, 060276b, 58197f8, 804798b, and Shadow Ranks 2B f5f21c2 and 3c 4221b76) and docs; full
   verify 713 passed, 0 failed, 11 ignored on the same code (6a5402d). Claude's lane = main.
