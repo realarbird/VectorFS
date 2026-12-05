@@ -46,14 +46,14 @@ const HALOGEN: [f32; 3] = [1.0, 0.8, 0.6];
 /// centre), aimed `GLARESHIELD_TILT` degrees down towards the panel, full within 30 degrees of
 /// that and gone by 80. Estimates, like the beams': at full dimmer the top row of gauges takes
 /// about 35 lux and the bottom row about 6, the fall-off a strip that close to the panel gives.
-/// The strip itself shines at the luminance its underside needs to give off those spots.
+/// The strip's mesh stays unlit: its emissive material covers every face of a 1 cm box, and from
+/// the seat one sees its aft face, which on a real strip is its housing. Lit, it showed as a
+/// glaring line along the foot of the windshield.
 pub const GLARESHIELD_STRIP: &str = "glareshield_led_strip";
 const GLARESHIELD_SPOTS: [f32; 4] = [-0.285, -0.095, 0.095, 0.285];
 const GLARESHIELD_CD: f32 = 0.75;
 const GLARESHIELD_BEAM: [f32; 2] = [30.0, 80.0];
 const GLARESHIELD_TILT: f64 = 70.0;
-/// Per unit authored emissive factor; the strip authors 2.2 of `LED_WARM`.
-const GLARESHIELD_NITS: f32 = 240.0;
 /// The strip's warm LED white, linear, as its material authors it.
 const LED_WARM: [f32; 3] = [1.0, 0.74, 0.34];
 
@@ -225,7 +225,6 @@ pub fn cockpit(snapshot: &SimulationSnapshot) -> Emission {
         emission.faces.insert(face.to_owned(), display);
     }
     emission.faces.insert("display_face_annunciator".to_owned(), if lamps { LAMP_NITS } else { 0.0 });
-    emission.lamps.insert(GLARESHIELD_STRIP.to_owned(), GLARESHIELD_NITS * glareshield_dimmer(snapshot));
     emission
 }
 
@@ -316,8 +315,9 @@ mod tests {
         assert!((own[1].position_ecef - at).length() < 1e-6);
     }
 
-    /// The glareshield's strip floods the panel below it on its dimmer, brighter at the top, and
-    /// shines itself; with the dimmer at its stop or no strip in the model, it gives off nothing.
+    /// The glareshield's strip floods the panel below it on its dimmer, brighter at the top; with
+    /// the dimmer at its stop or no strip in the model, it gives off nothing. The strip's mesh
+    /// itself stays unlit.
     #[test]
     fn the_glareshield_strip_floods_the_panel_on_its_dimmer() {
         use vfs_render::glam::DMat3;
@@ -344,7 +344,6 @@ mod tests {
 
         let off = dimmed(&mut e, 0.0);
         assert!(beams(&off, &e.aircraft, &pose, None, None, Some(strip)).is_empty(), "dimmer at its stop");
-        assert_eq!(cockpit(&off).lamps[GLARESHIELD_STRIP], 0.0);
 
         let full = dimmed(&mut e, 1.0);
         assert!(beams(&full, &e.aircraft, &pose, None, None, None).is_empty(), "no strip, no flood");
@@ -352,7 +351,7 @@ mod tests {
         assert_eq!(lamps.len(), GLARESHIELD_SPOTS.len());
         let dimmer = glareshield_dimmer(&full);
         assert!(dimmer > 0.8, "the battery's voltage scales the dimmer a little: {dimmer}");
-        assert_eq!(cockpit(&full).lamps[GLARESHIELD_STRIP], GLARESHIELD_NITS * dimmer);
+        assert!(!cockpit(&full).lamps.contains_key(GLARESHIELD_STRIP) && cockpit(&full).other_lamps == 0.0);
         let to_ecef =
             |model: Vec3| pose.position_ecef + pose.body_to_ecef * (MODEL_TO_BODY_DMAT3 * model.as_dvec3());
         for (lamp, right) in lamps.iter().zip(GLARESHIELD_SPOTS) {
