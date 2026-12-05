@@ -12,6 +12,9 @@ struct Draw {
     up: vec4f,
     // xyz: the tile centre's own up, for its streetlamps; w: radians of the view to a pixel.
     lamp: vec4f,
+    // x: day of year (0 to 365, Jan 1 = 0); y: tile centre's latitude, degrees (-90 to 90);
+    // z: tile centre's height above sea level, metres; w: unused.
+    season: vec4f,
 }
 @group(1) @binding(0) var<uniform> draw: Draw;
 struct Vertex {
@@ -706,6 +709,14 @@ struct TreeOut {
     @location(4) previous: vec4f,
     @location(5) @interpolate(flat) fade: f32,
     @location(6) @interpolate(flat) seed: f32,
+    @location(7) crown: f32,
+    @location(8) @interpolate(flat) density: f32,
+}
+struct TreeShadowOut {
+    @builtin(position) clip: vec4f,
+    @location(0) crown: f32,
+    @location(1) @interpolate(flat) density: f32,
+    @location(2) @interpolate(flat) seed: f32,
 }
 const TREE_RANGE_M: f32 = 4000.0;
 // Foliage and bark albedos: a conifer's dark needles, a broadleaf's lighter leaves. Estimates.
@@ -717,6 +728,61 @@ const TREE_SNOW: f32 = 0.5;
 // `cover_weather`).
 const TREE_WET: f32 = 0.4;
 const TREE_NOWHERE: vec4f = vec4f(2.0, 2.0, 2.0, 1.0);
+
+// Seasonal foliage linear albedo (rgb) and crown density (a, TREE_BARE_DENSITY..=1.0) for
+// `species` on `day` (0-based, Jan 1 = 0) at `lat_deg` and `elevation_m` MSL. Mirrors
+// `trees::seasonal_foliage` in Rust using the constants generated from `trees.rs`.
+fn tree_foliage(species: u32, day: f32, lat_deg: f32, elevation_m: f32, variation: f32, hue: f32) -> vec4f {
+    let idx = min(species, TREE_SPECIES - 1u);
+    var greens = TREE_GREENS;
+    let green = greens[idx];
+    if (species < TREE_CONIFERS) {
+        return vec4f(green, 1.0);
+    }
+    let abs_lat = abs(lat_deg);
+    let swing = smoothstep(TREE_TROPIC_LOW_DEG, TREE_TROPIC_HIGH_DEG, abs_lat);
+    if (swing <= 0.0) {
+        return vec4f(green, 1.0);
+    }
+    let shifted = select(day, day + 182.5, lat_deg < 0.0);
+    var doy = shifted - 365.0 * floor(shifted / 365.0);
+    let d_lat = clamp(abs_lat - TREE_REF_LAT_DEG, -TREE_LAT_CLAMP_DEG, TREE_LAT_CLAMP_DEG);
+    let elev_hm = max(elevation_m, 0.0) / 100.0;
+    let jitter = (variation - 0.5) * TREE_TIMING_JITTER_DAYS;
+    let spring_shift = TREE_SPRING_DAYS_PER_DEG * d_lat + TREE_SPRING_DAYS_PER_100M * elev_hm + jitter;
+    let autumn_shift = -TREE_AUTUMN_DAYS_PER_DEG * d_lat - TREE_AUTUMN_DAYS_PER_100M * elev_hm + jitter;
+    var phenos = TREE_PHENOLOGY;
+    let ph = phenos[idx];
+    let leaf_span = ph.y - ph.x;
+    let autumn_span = ph.w - ph.z;
+    var t_green = ph.y + spring_shift;
+    var t_autumn = ph.z + autumn_shift;
+    if (t_green > t_autumn - 10.0) {
+        let mid = 0.5 * (t_green + t_autumn);
+        t_green = mid - 5.0;
+        t_autumn = mid + 5.0;
+    }
+    let t_leaf = t_green - leaf_span;
+    let t_bare = t_autumn + autumn_span;
+    let t_peak = t_autumn + 0.45 * autumn_span;
+    if (doy < t_leaf) {
+        doy += 365.0;
+    }
+    let spring_t = smoothstep(t_leaf, t_green, doy);
+    let turn = smoothstep(t_autumn, t_peak, doy);
+    let drop = smoothstep(t_peak, t_bare, doy);
+    let spring_green = green * vec3f(1.15, 1.12, 0.85);
+    let leaf_green = mix(spring_green, green, spring_t);
+    var aut_a = TREE_AUTUMN_A;
+    var aut_b = TREE_AUTUMN_B;
+    let autumn_col = mix(aut_a[idx], aut_b[idx], clamp(hue, 0.0, 1.0));
+    let foliage_col = mix(leaf_green, autumn_col, turn);
+    let foliage = spring_t * (1.0 - drop);
+    let seasonal_albedo = mix(TREE_BARE_TWIG, foliage_col, foliage);
+    let canopy = spring_t * (1.0 - 0.15 * turn) * (1.0 - drop);
+    let seasonal_density = mix(TREE_BARE_DENSITY, 1.0, canopy);
+    return vec4f(mix(green, seasonal_albedo, swing), mix(1.0, seasonal_density, swing));
+}
 
 // The tree's east and north round its trunk, turned by its own turn, and its up: the ripple
 // plane's. The plane moves once the eye is 50 km from where it was fixed, so a tree within its
@@ -743,6 +809,8 @@ fn tree_world(tree: TreeIn) -> vec3f {
     let foot = draw.origin.xyz + tree.foot;
     out.fade = 1.0 - smoothstep(0.75 * TREE_RANGE_M, TREE_RANGE_M, length(foot));
     out.seed = fract(tree.turn * 7.31);
+    out.crown = tree.crown;
+    out.density = 1.0;
     if (out.fade <= 0.0) {
         out.clip = TREE_NOWHERE;
         return out;
@@ -755,25 +823,62 @@ fn tree_world(tree: TreeIn) -> vec3f {
     let axes = tree_axes(tree);
     let n = normalize(axes * (tree.normal / vec3f(tree.radius, tree.radius, tree.height)));
     out.normal = normalize(mix(n, axes[2], 0.3 * tree.crown));
-    var greens = TREE_GREENS;
-    let green = greens[min(tree.species, TREE_SPECIES - 1u)] * tree.tint;
-    out.albedo = mix(BARK, green, tree.crown);
-    // Inner and lower foliage is shaded by the rest: less light reaches it.
-    out.occlusion = mix(0.5, mix(0.55, 1.0, tree.position.z), tree.crown);
+    let elevation_m = draw.season.z + dot(tree.foot, draw.lamp.xyz);
+    let foliage = tree_foliage(
+        tree.species,
+        draw.season.x,
+        draw.season.y,
+        elevation_m,
+        fract(tree.turn * 13.37),
+        fract(tree.turn * 23.17),
+    );
+    out.density = foliage.a;
+    out.albedo = mix(BARK, foliage.rgb * tree.tint, tree.crown);
+    // Inner and lower foliage is shaded by the rest; bare twig crowns let more sky light through.
+    let bare = clamp((1.0 - foliage.a) / max(1.0 - TREE_BARE_DENSITY, 1e-4), 0.0, 1.0);
+    out.occlusion = mix(0.5, mix(mix(0.55, 0.72, bare), 1.0, tree.position.z), tree.crown);
     return out;
 }
 
-// Into the sun's cascades: the same tree, depth only.
-@vertex fn vs_tree_shadow(tree: TreeIn) -> @builtin(position) vec4f {
+// Into the sun's cascades: the same tree, depth only, thinning bare broadleaf crowns by the same
+// dither as `fs_tree` while keeping trunks and conifers solid.
+@vertex fn vs_tree_shadow(tree: TreeIn) -> TreeShadowOut {
+    var out: TreeShadowOut;
+    out.crown = tree.crown;
+    out.density = 1.0;
+    out.seed = fract(tree.turn * 7.31);
     if (length(draw.origin.xyz + tree.foot) > TREE_RANGE_M) {
-        return TREE_NOWHERE;
+        out.clip = TREE_NOWHERE;
+        return out;
     }
-    return view.view_proj * vec4f(tree_world(tree), 1.0);
+    out.clip = view.view_proj * vec4f(tree_world(tree), 1.0);
+    if (tree.species >= TREE_CONIFERS) {
+        let elevation_m = draw.season.z + dot(tree.foot, draw.lamp.xyz);
+        out.density = tree_foliage(
+            tree.species,
+            draw.season.x,
+            draw.season.y,
+            elevation_m,
+            fract(tree.turn * 13.37),
+            fract(tree.turn * 23.17),
+        ).a;
+    }
+    return out;
+}
+
+@fragment fn fs_tree_shadow(in: TreeShadowOut) {
+    if (in.crown > 0.5 && in.density < 1.0
+        && lattice(vec2i(in.clip.xy) + vec2i(i32(in.seed * 977.0), 0)) > in.density)
+    {
+        discard;
+    }
 }
 
 @fragment fn fs_tree(in: TreeOut) -> GBuffer {
-    // Beyond three quarters of the range, a dither of the pixels: fewer of them the further.
-    if (in.fade < 1.0 && lattice(vec2i(in.clip.xy) + vec2i(i32(in.seed * 977.0), 0)) > in.fade) {
+    // Beyond three quarters of the range, and on bare broadleaf crowns (never trunks), a dither of
+    // the pixels that the temporal pass smooths.
+    let keep = in.fade * select(1.0, in.density, in.crown > 0.5);
+    if (keep < 1.0 && lattice(vec2i(in.clip.xy) + vec2i(i32(in.seed * 977.0), 0)) > keep) {
         discard;
     }
     var out: GBuffer;

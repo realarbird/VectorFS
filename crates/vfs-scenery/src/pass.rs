@@ -44,6 +44,9 @@ struct Draw {
     /// xyz: the tile centre's own up, for its streetlamps, its buildings' storeys and its roads;
     /// w: radians of the view to a pixel.
     lamp: [f32; 4],
+    /// x: day of year (0 to 365, Jan 1 = 0); y: tile centre's latitude, degrees (-90 to 90);
+    /// z: tile centre's height above sea level, metres; w: unused.
+    season: [f32; 4],
 }
 /// The plane water's ripples are laid out on: tangent at `origin`, with its east and north.
 #[derive(Clone, Copy)]
@@ -133,6 +136,10 @@ struct Resident {
     upload: u64,
     /// The ellipsoid's normal at the tile's centre, the way its streetlamps stand.
     zenith: glam::Vec3,
+    /// Latitude of the tile's centre, degrees (-90 to 90), for seasonal tree phenology.
+    lat_deg: f32,
+    /// Height of `centre` above mean sea level, metres, for per-tree elevation in the shader.
+    centre_msl: f32,
     centre: DVec3,
     bounds: (DVec3, f64),
     bytes: usize,
@@ -330,11 +337,11 @@ impl Buildings {
                         compilation_options: Default::default(),
                         buffers: &tree_buffers,
                     },
-                    fragment: gbuffer.then(|| wgpu::FragmentState {
+                    fragment: Some(wgpu::FragmentState {
                         module: &module,
-                        entry_point: Some("fs_tree"),
+                        entry_point: Some(if gbuffer { "fs_tree" } else { "fs_tree_shadow" }),
                         compilation_options: Default::default(),
-                        targets: &targets,
+                        targets: if gbuffer { &targets } else { &[] },
                     }),
                     primitive: wgpu::PrimitiveState::default(),
                     depth_stencil: Some(depth),
@@ -660,6 +667,9 @@ impl GeometryPass for Buildings {
                                 uplight: mesh.lamps.iter().map(|lamp| lamp.uplight(mesh.centre)).collect(),
                                 upload: self.uploads,
                                 zenith: zenith(mesh.centre),
+                                lat_deg: vfs_core::geodesy::from_ecef(mesh.centre.to_array()).lat.to_degrees()
+                                    as f32,
+                                centre_msl: mesh.centre_msl,
                                 centre: mesh.centre,
                                 bounds: mesh.bounds,
                                 bytes,
@@ -711,6 +721,7 @@ impl GeometryPass for Buildings {
         // Every resident tile has a slot, as one the camera doesn't see can still cast into it.
         let mut uniforms = vec![0_u8; self.resident.len() * self.stride as usize];
         let per_pixel = view.fov_y / view.viewport.1.max(1) as f32;
+        let day_of_year = self.link.day_of_year();
         // Each tile's trees in their simple shapes once it lies farther than TREE_DETAIL_M, in the
         // G-buffer and the cascades alike, so a tree's shadow is its own shape's.
         for r in self.resident.values_mut() {
@@ -720,7 +731,8 @@ impl GeometryPass for Buildings {
             let origin = (r.centre - view.eye_ecef).as_vec3().extend(0.0).to_array();
             let [east, north, up] = ripples.axes(r.centre);
             let lamp = r.zenith.extend(per_pixel).to_array();
-            let draw = Draw { origin, east, north, up, lamp };
+            let season = [day_of_year, r.lat_deg, r.centre_msl, 0.0];
+            let draw = Draw { origin, east, north, up, lamp, season };
             let at = slot * self.stride as usize;
             uniforms[at..at + size_of::<Draw>()].copy_from_slice(bytemuck::bytes_of(&draw));
             let slot = slot as u32;

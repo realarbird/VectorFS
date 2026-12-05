@@ -123,12 +123,13 @@ pub const SHOTS: [Shot; 12] = [
 /// The left seat's view ahead, as `--capture-flight`'s `cockpit-ahead`.
 const SEAT: cockpit::Look = cockpit::Look { yaw: 0.0, pitch: -0.05, head: DVec3::ZERO };
 
-/// How a suite runs: the frames timed per shot, the render scale and the stand-in load.
+/// How a suite runs: the frames timed per shot, the render scale, stand-in load and season.
 #[derive(Clone, Copy, Debug)]
 pub struct Options {
     pub frames: usize,
     pub render_scale: Option<f32>,
     pub stand_in: Option<f32>,
+    pub season: dev::Season,
 }
 
 /// The weather a shot shows.
@@ -177,6 +178,9 @@ pub fn run(dir: &Path, options: Options) -> Result<()> {
         let mut world = world::World::new(world::airport(icao)?)?;
         let shots: Vec<&Shot> = SHOTS.iter().filter(|shot| shot.airport == icao).collect();
         let mut stage = Stage::new(&world, shots[0].runway, options.render_scale, options.stand_in)?;
+        if let Some(scenery) = &stage.scenery {
+            scenery.set_day_of_year(options.season.day_of_year());
+        }
         println!("bench suite at {icao} on {}", stage.capture.adapter());
         if setup.is_empty() {
             let (width, height) = stage.capture.size();
@@ -184,6 +188,8 @@ pub fn run(dir: &Path, options: Options) -> Result<()> {
             setup.insert("width".into(), width.into());
             setup.insert("height".into(), height.into());
             setup.insert("render_scale".into(), stage.capture.renderer_mut().render_scale().into());
+            setup.insert("season".into(), options.season.label().into());
+            setup.insert("day_of_year".into(), options.season.day_of_year().into());
             setup.insert("model_missing".into(), stage.model_missing.clone().into());
         }
         setup.insert(format!("{icao}_buildings"), stage.scenery.is_some().into());

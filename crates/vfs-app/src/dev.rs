@@ -61,6 +61,98 @@ pub enum Request {
     SnowCover(f32),
     /// Cirrus: its cover, 0 to 1, and its base over the station, metres.
     Cirrus(Cirrus),
+    /// Seasonal foliage override (`auto`, a named season, or a specific day of the year).
+    Season(Season),
+}
+
+/// What calendar date drives seasonal tree foliage (`--season` and the developer overlay).
+/// In the interactive window this defaults to [`Season::Auto`] (today's real wall-clock UTC date);
+/// captures pass an explicit override (defaulting to [`Season::Summer`]) so their frames stay
+/// deterministic regardless of the day they are run.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Season {
+    /// Follow today's real wall-clock UTC date.
+    #[default]
+    Auto,
+    /// Mid-spring (May 1, day 121).
+    Spring,
+    /// Mid-summer (July 15, day 196).
+    Summer,
+    /// Mid-autumn (October 12, day 285).
+    Autumn,
+    /// Mid-winter (January 15, day 15).
+    Winter,
+    /// A specific 1-based day of the year (`1..=365`, January 1 = 1).
+    Day(u16),
+}
+
+impl Season {
+    /// Parses `auto`, `spring`, `summer`, `autumn`/`fall`, `winter`, a date (`MM-DD` or
+    /// `YYYY-MM-DD`), or a 1-based day number (`1..=365`).
+    pub fn parse(raw: &str) -> Result<Self, String> {
+        let trimmed = raw.trim();
+        let lower = trimmed.to_ascii_lowercase();
+        match lower.as_str() {
+            "auto" => return Ok(Self::Auto),
+            "spring" => return Ok(Self::Spring),
+            "summer" => return Ok(Self::Summer),
+            "autumn" | "fall" => return Ok(Self::Autumn),
+            "winter" => return Ok(Self::Winter),
+            _ => {}
+        }
+        if let Ok(day) = trimmed.parse::<u16>()
+            && (1..=365).contains(&day)
+        {
+            return Ok(Self::Day(day));
+        }
+        use chrono::Datelike;
+        if let Ok(date) = chrono::NaiveDate::parse_from_str(trimmed, "%Y-%m-%d") {
+            return Ok(Self::Day(date.ordinal().min(365) as u16));
+        }
+        if let Ok(date) = chrono::NaiveDate::parse_from_str(&format!("2026-{trimmed}"), "%Y-%m-%d") {
+            return Ok(Self::Day(date.ordinal().min(365) as u16));
+        }
+        Err(format!(
+            "invalid season '{raw}': use auto, spring, summer, autumn, winter, MM-DD, YYYY-MM-DD, or 1..365"
+        ))
+    }
+
+    /// Resolves to a 0-based day of the year (`0.0..365.0`, January 1 = 0).
+    pub fn day_of_year(self) -> f32 {
+        use chrono::Datelike;
+        match self {
+            Self::Auto => {
+                let secs = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_secs() as i64);
+                chrono::DateTime::from_timestamp(secs, 0)
+                    .map_or(vfs_scenery::SUMMER_DAY_OF_YEAR, |dt| dt.ordinal0().min(364) as f32)
+            }
+            Self::Spring => 120.0,
+            Self::Summer => vfs_scenery::SUMMER_DAY_OF_YEAR,
+            Self::Autumn => 284.0,
+            Self::Winter => 14.0,
+            Self::Day(day) => f32::from(day.clamp(1, 365) - 1),
+        }
+    }
+
+    /// Formats a 1-based day of the year (`1..=365`) as `"Mon DD"` (non-leap calendar).
+    pub fn format_day(day: u16) -> String {
+        let clamped = u32::from(day.clamp(1, 365));
+        chrono::NaiveDate::from_yo_opt(2026, clamped)
+            .map_or_else(|| format!("day {clamped}"), |d| d.format("%b %d").to_string())
+    }
+
+    pub fn label(self) -> String {
+        match self {
+            Self::Auto => "Auto (today)".to_owned(),
+            Self::Spring => "Spring (May 01)".to_owned(),
+            Self::Summer => "Summer (Jul 15)".to_owned(),
+            Self::Autumn => "Autumn (Oct 12)".to_owned(),
+            Self::Winter => "Winter (Jan 15)".to_owned(),
+            Self::Day(d) => format!("Date ({})", Self::format_day(d)),
+        }
+    }
 }
 
 /// High thin cloud the renderer draws as a sheet above the cumulus: its cover, 0 (none) to 1,
@@ -222,6 +314,8 @@ pub struct DevOverlay {
     snow_cover: f32,
     /// Cirrus: from the last METAR's high layers, or set by hand.
     cirrus: Cirrus,
+    /// Seasonal foliage override (`Auto` follows today's real UTC date).
+    season: Season,
 }
 
 impl DevOverlay {
@@ -302,6 +396,7 @@ impl DevOverlay {
             snow: 0.0,
             snow_cover: 0.0,
             cirrus: Cirrus::default(),
+            season: Season::Auto,
             live: Live::default(),
         };
         (overlay, DevPass { renderer, painted })
@@ -335,6 +430,11 @@ impl DevOverlay {
     /// Shows `cover` on the snow on the ground slider, as set from outside.
     pub fn set_snow_cover(&mut self, cover: f32) {
         self.snow_cover = cover;
+    }
+
+    /// Shows `season` on the season selector, as set from outside.
+    pub fn set_season(&mut self, season: Season) {
+        self.season = season;
     }
 
     /// Shows a message from the window, such as why a request failed.
@@ -712,6 +812,35 @@ impl DevOverlay {
                     self.cirrus.base_agl = 8_000.0;
                 }
                 requests.push(Request::Cirrus(self.cirrus));
+            }
+            let before_season = self.season;
+            egui::ComboBox::from_label("season (look only)").selected_text(self.season.label()).show_ui(
+                ui,
+                |ui| {
+                    ui.selectable_value(&mut self.season, Season::Auto, Season::Auto.label());
+                    ui.selectable_value(&mut self.season, Season::Spring, Season::Spring.label());
+                    ui.selectable_value(&mut self.season, Season::Summer, Season::Summer.label());
+                    ui.selectable_value(&mut self.season, Season::Autumn, Season::Autumn.label());
+                    ui.selectable_value(&mut self.season, Season::Winter, Season::Winter.label());
+                    let date_day = match self.season {
+                        Season::Day(d) => d,
+                        other => (other.day_of_year().round() as u16 + 1).clamp(1, 365),
+                    };
+                    if ui.selectable_label(matches!(self.season, Season::Day(_)), "Custom date…").clicked()
+                    {
+                        self.season = Season::Day(date_day);
+                    }
+                },
+            );
+            if let Season::Day(mut day) = self.season {
+                let label = format!("day of year ({})", Season::format_day(day));
+                let slider = egui::Slider::new(&mut day, 1..=365).text(label);
+                if ui.add(slider).changed() {
+                    self.season = Season::Day(day);
+                }
+            }
+            if self.season != before_season {
+                requests.push(Request::Season(self.season));
             }
         });
     }
@@ -1667,5 +1796,25 @@ mod tests {
         assert!(!metar.fetching());
         assert!(metar.raw("KBOS").is_some_and(|raw| raw.starts_with("KBOS ")));
         assert!(metar.raw("KJAC").is_none());
+    }
+
+    #[test]
+    fn season_parses_presets_dates_and_day_numbers() {
+        assert_eq!(Season::parse("auto").unwrap(), Season::Auto);
+        assert_eq!(Season::parse("Spring").unwrap(), Season::Spring);
+        assert_eq!(Season::parse("summer").unwrap(), Season::Summer);
+        assert_eq!(Season::parse("autumn").unwrap(), Season::Autumn);
+        assert_eq!(Season::parse("fall").unwrap(), Season::Autumn);
+        assert_eq!(Season::parse("WINTER").unwrap(), Season::Winter);
+        assert_eq!(Season::parse("09-25").unwrap(), Season::Day(268));
+        assert_eq!(Season::parse("2026-11-26").unwrap(), Season::Day(330));
+        assert_eq!(Season::parse("196").unwrap(), Season::Day(196));
+        assert_eq!(Season::Day(268).day_of_year(), 267.0);
+        assert_eq!(Season::Summer.day_of_year(), vfs_scenery::SUMMER_DAY_OF_YEAR);
+        assert_eq!(Season::format_day(268), "Sep 25");
+        assert!(Season::parse("0").is_err());
+        assert!(Season::parse("366").is_err());
+        assert!(Season::parse("13-40").is_err());
+        assert!(Season::parse("monsoon").is_err());
     }
 }
