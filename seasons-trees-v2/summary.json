@@ -1,0 +1,245 @@
+{
+  "code_commit": "fa9b3d8a85b3487fce6de0c7d47ec9bb18f61b9e",
+  "base_main_commit": "d7495a6",
+  "verify": "cargo xtask verify: 720 passed, 0 failed, 11 ignored",
+  "environment": {
+    "adapter": "llvmpipe (LLVM 20.1.2, 256 bits) (Vulkan, Cpu)",
+    "cpu_cores": 2,
+    "assets": ".cache/runtime/assets-out refreshed from r2 (86 files; terrain/detail.ktx2 absent from r2 -> procedural detail only)"
+  },
+  "findings_addressed": {
+    "a": "3D tree-local 0.25 m cell hash (`tree_cell_hash(in.local, in.seed)`) in fs_tree and fs_tree_shadow; screen-space dither kept only for distance fade",
+    "b": "Removed 0.15 * turn premature thinning; crown density = mix(0.45, 1.0, spring_t * (1 - drop)) so peak-autumn crowns stay solid before leaf drop",
+    "c": "Preserved depth-only tree_shadow pipeline (vs_tree_shadow_solid, fragment: None) for conifers and any tile where broadleaves_can_thin(...) is false; tree_shadow_thin runs only for broadleaf draws on thinning tiles",
+    "d": "Season::Auto follows simulation UTC (snapshot.sensors.utc), falling back to wall clock only before first snapshot or in --capture-airport",
+    "e": "Mapped (month, day) onto non-leap 365-day calendar (Feb 29 -> Feb 28) in Season::parse and Season::Auto"
+  },
+  "motion_recipe": "Scratch worktree on fa9b3d8 (deleted after capture): settled KBOS woods 42.3065,-71.0905,195,95,-16 on --season 11-26, then stepped smoothly at 85 kt (43.7 m/s) along heading 195 deg at 30 Hz (dt=1/30 s) with live TAA, saving frame 10 (t=0.0 s) and frame 25 (t=0.5 s, 21.85 m forward).",
+  "bench_ab": {
+    "main_commit": "d7495a6",
+    "seasons_commit": "fa9b3d8",
+    "frames": 5,
+    "adapter": "llvmpipe (LLVM 20.1.2, 256 bits) (Vulkan, Cpu)",
+    "main_mean_of_means_ms": 3127.17,
+    "july_mean_of_means_ms": 3136.19,
+    "terrain_shadow_sum_ms": {
+      "main": 3140.93,
+      "july": 3168.37
+    },
+    "gbuffer_sum_ms": {
+      "main": 19139.39,
+      "july": 19224.27
+    },
+    "kjac_nov26_01_final": {
+      "frame_mean_ms": 3205.09,
+      "terrain_shadow_ms": 408.46,
+      "gbuffer_ms": 1629.08
+    },
+    "shots": [
+      {
+        "name": "01-kjac-final",
+        "july_vs_main_px_diff": 1,
+        "july_vs_main_max_level": 1,
+        "terrain_shadow_ms": {
+          "main": 412.15,
+          "july": 412.83
+        },
+        "gbuffer_ms": {
+          "main": 1584.93,
+          "july": 1619.92
+        },
+        "frame_mean_ms": {
+          "main": 3150.54,
+          "july": 3192.59
+        }
+      },
+      {
+        "name": "02-kjac-short-final",
+        "july_vs_main_px_diff": 0,
+        "july_vs_main_max_level": 0,
+        "terrain_shadow_ms": {
+          "main": 307.03,
+          "july": 310.08
+        },
+        "gbuffer_ms": {
+          "main": 1317.74,
+          "july": 1335.27
+        },
+        "frame_mean_ms": {
+          "main": 2874.59,
+          "july": 2796.72
+        }
+      },
+      {
+        "name": "03-kjac-evening",
+        "july_vs_main_px_diff": 2,
+        "july_vs_main_max_level": 1,
+        "terrain_shadow_ms": {
+          "main": 476.18,
+          "july": 488.45
+        },
+        "gbuffer_ms": {
+          "main": 1571.15,
+          "july": 1604.09
+        },
+        "frame_mean_ms": {
+          "main": 3220.65,
+          "july": 3265.81
+        }
+      },
+      {
+        "name": "04-kjac-dusk",
+        "july_vs_main_px_diff": 3,
+        "july_vs_main_max_level": 1,
+        "terrain_shadow_ms": {
+          "main": null,
+          "july": null
+        },
+        "gbuffer_ms": {
+          "main": 1574.05,
+          "july": 1607.08
+        },
+        "frame_mean_ms": {
+          "main": 2727.84,
+          "july": 2754.61
+        }
+      },
+      {
+        "name": "05-kjac-night",
+        "july_vs_main_px_diff": 0,
+        "july_vs_main_max_level": 0,
+        "terrain_shadow_ms": {
+          "main": null,
+          "july": null
+        },
+        "gbuffer_ms": {
+          "main": 1576.72,
+          "july": 1596.32
+        },
+        "frame_mean_ms": {
+          "main": 2727.45,
+          "july": 2747.87
+        }
+      },
+      {
+        "name": "06-kjac-rain-final",
+        "july_vs_main_px_diff": 0,
+        "july_vs_main_max_level": 0,
+        "terrain_shadow_ms": {
+          "main": 398.06,
+          "july": 421.89
+        },
+        "gbuffer_ms": {
+          "main": 1618.54,
+          "july": 1714.35
+        },
+        "frame_mean_ms": {
+          "main": 3251.95,
+          "july": 3305.47
+        }
+      },
+      {
+        "name": "07-kjac-rain-takeoff",
+        "july_vs_main_px_diff": 0,
+        "july_vs_main_max_level": 0,
+        "terrain_shadow_ms": {
+          "main": 312.6,
+          "july": 305.69
+        },
+        "gbuffer_ms": {
+          "main": 1219.69,
+          "july": 1198.09
+        },
+        "frame_mean_ms": {
+          "main": 3243.1,
+          "july": 3255.4
+        }
+      },
+      {
+        "name": "08-kjac-apron",
+        "july_vs_main_px_diff": 0,
+        "july_vs_main_max_level": 0,
+        "terrain_shadow_ms": {
+          "main": 298.41,
+          "july": 306.44
+        },
+        "gbuffer_ms": {
+          "main": 982.91,
+          "july": 974.26
+        },
+        "frame_mean_ms": {
+          "main": 2611.71,
+          "july": 2547.34
+        }
+      },
+      {
+        "name": "09-kjac-cockpit-day",
+        "july_vs_main_px_diff": 0,
+        "july_vs_main_max_level": 0,
+        "terrain_shadow_ms": {
+          "main": 388.07,
+          "july": 379.76
+        },
+        "gbuffer_ms": {
+          "main": 1505.68,
+          "july": 1532.48
+        },
+        "frame_mean_ms": {
+          "main": 3145.71,
+          "july": 3242.54
+        }
+      },
+      {
+        "name": "10-kjac-cockpit-night",
+        "july_vs_main_px_diff": 0,
+        "july_vs_main_max_level": 0,
+        "terrain_shadow_ms": {
+          "main": null,
+          "july": null
+        },
+        "gbuffer_ms": {
+          "main": 1593.74,
+          "july": 1535.63
+        },
+        "frame_mean_ms": {
+          "main": 2761.59,
+          "july": 2777.5
+        }
+      },
+      {
+        "name": "11-kbos-final",
+        "july_vs_main_px_diff": 0,
+        "july_vs_main_max_level": 0,
+        "terrain_shadow_ms": {
+          "main": 316.01,
+          "july": 310.75
+        },
+        "gbuffer_ms": {
+          "main": 2644.22,
+          "july": 2577.66
+        },
+        "frame_mean_ms": {
+          "main": 4372.2,
+          "july": 4359.61
+        }
+      },
+      {
+        "name": "12-kbos-sunset-over-deck",
+        "july_vs_main_px_diff": 0,
+        "july_vs_main_max_level": 0,
+        "terrain_shadow_ms": {
+          "main": 232.42,
+          "july": 232.49
+        },
+        "gbuffer_ms": {
+          "main": 1950.04,
+          "july": 1929.12
+        },
+        "frame_mean_ms": {
+          "main": 3438.74,
+          "july": 3388.86
+        }
+      }
+    ]
+  }
+}
