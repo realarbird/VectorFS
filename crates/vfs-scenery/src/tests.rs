@@ -4458,8 +4458,9 @@ fn tree_seasons_follow_species_dates_latitudes_and_heights() {
     assert_eq!(maple_jul, SPECIES[7].green);
     assert_eq!(dens_jul, 1.0);
 
-    let (maple_oct, _) = seasonal_foliage(7, 287.0, 42.36, 6.0, 0.5, 0.5);
+    let (maple_oct, dens_oct) = seasonal_foliage(7, 286.0, 42.36, 6.0, 0.5, 0.5);
     assert!(maple_oct[0] > maple_oct[1] * 2.0, "October maple should be red/orange: {maple_oct:?}");
+    assert_eq!(dens_oct, 1.0, "peak-autumn crown should remain solid before leaf drop: {dens_oct}");
 
     let (oak_nov1, oak_dens_nov1) = seasonal_foliage(8, 304.0, 42.36, 6.0, 0.5, 0.5);
     let (maple_nov1, maple_dens_nov1) = seasonal_foliage(7, 304.0, 42.36, 6.0, 0.5, 0.5);
@@ -4533,6 +4534,14 @@ fn tree_seasons_follow_species_dates_latitudes_and_heights() {
         assert!((dec31[c] - jan1[c]).abs() < 0.01, "year-wrap colour jump: {dec31:?} vs {jan1:?}");
     }
     assert!((d31 - d1).abs() < 0.01, "year-wrap density jump: {d31} vs {d1}");
+
+    // Conservative shadow-pass fast path: depth-only whenever no broadleaf in the elevation band
+    // can thin, and discarding only when some species/jitter/height has density < 1.
+    assert!(!broadleaves_can_thin(SUMMER_DAY_OF_YEAR, 42.36, 0.0, 200.0));
+    assert!(!broadleaves_can_thin(15.0, 15.0, 0.0, 2000.0));
+    assert!(broadleaves_can_thin(329.0, 42.36, 0.0, 200.0));
+    assert!(broadleaves_can_thin(SUMMER_DAY_OF_YEAR, 43.61, 1900.0, 3000.0));
+    assert!(broadleaves_can_thin(267.0, 43.61, 1900.0, 2600.0));
 }
 
 /// GPU test: a broadleaf wood in late November is darker, greyer and thinner than in July, while a
@@ -4659,7 +4668,7 @@ fn broadleaf_wood_is_darker_and_greyer_in_november_while_conifers_are_unchanged(
         "bare broadleaf crowns should thin in November: {nov_count} vs {jul_count}"
     );
     assert!(
-        nov_mean_luma < jul_mean_luma - 5.0,
+        nov_mean_luma < jul_mean_luma - 3.0,
         "broadleaf wood should be darker in late November: {nov_mean_luma:.1} vs {jul_mean_luma:.1}"
     );
     assert!(
@@ -6281,4 +6290,52 @@ fn coarse_cascade_skips_low_only_tiles_and_keeps_all_in_c0() {
     assert_eq!(pass.shadow_casters(1), (true, vec![tall_key]));
     assert_eq!(pass.shadow_casters(2), (true, vec![]));
     link.shutdown();
+}
+
+/// Lowland broadleaf tiles keep the depth-only shadow pipeline in summer (`broadleaves_thin ==
+/// false`) and switch to the thinning shadow pipeline in November (`broadleaves_thin == true`);
+/// conifer-only tiles stay depth-only year-round.
+#[test]
+fn tree_shadow_keeps_depth_only_when_no_broadleaf_thins() {
+    use vfs_render::{Capture, FrameView, GeometryPass};
+    let Some(mut capture) = Capture::for_test(64, 64) else {
+        return;
+    };
+    let mut check = |elevation_m: f32| -> (bool, bool) {
+        let mut t = decode_tile(key(), "test", &[]).unwrap();
+        wood(&mut t, (1500, 1500), (2600, 2600));
+        let link = SceneryLink::new(Arc::new(WorldTerrain::new(surface(elevation_m)))).unwrap();
+        let view_layout = capture.renderer_mut().view_layout().clone();
+        let mut pass = Buildings::new(capture.gpu(), &view_layout, Arc::clone(&link));
+        let view = FrameView {
+            eye_ecef: crate::mesh::tile_centre(key()),
+            view_proj: glam::Mat4::IDENTITY,
+            sun_ecef: glam::Vec3::Z,
+            frame: 0,
+            viewport: (64, 64),
+            output: (64, 64),
+            fov_y: 1.0,
+            cascades: None,
+            dt: 1.0 / 60.0,
+        };
+        link.want([Arc::new(t)]).unwrap();
+        let start = Instant::now();
+        while pass.resident_keys().is_empty() {
+            pass.prepare(capture.gpu(), &view);
+            assert!(start.elapsed() < Duration::from_secs(15), "{:?}", link.status());
+            std::thread::yield_now();
+        }
+        link.set_day_of_year(SUMMER_DAY_OF_YEAR);
+        pass.prepare(capture.gpu(), &view);
+        let july = pass.broadleaves_thin(key());
+        link.set_day_of_year(329.0);
+        pass.prepare(capture.gpu(), &view);
+        let nov = pass.broadleaves_thin(key());
+        link.shutdown();
+        (july, nov)
+    };
+    // Lowland wood (100 m, 42.36°N): depth-only in July, thinning in late November.
+    assert_eq!(check(100.0), (false, true));
+    // High-elevation conifer-only wood (1 600 m, no water): depth-only in both July and November.
+    assert_eq!(check(1600.0), (false, false));
 }

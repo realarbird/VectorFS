@@ -711,14 +711,19 @@ struct TreeOut {
     @location(6) @interpolate(flat) seed: f32,
     @location(7) crown: f32,
     @location(8) @interpolate(flat) density: f32,
+    @location(9) local: vec3f,
 }
 struct TreeShadowOut {
     @builtin(position) clip: vec4f,
     @location(0) crown: f32,
     @location(1) @interpolate(flat) density: f32,
     @location(2) @interpolate(flat) seed: f32,
+    @location(3) local: vec3f,
 }
 const TREE_RANGE_M: f32 = 4000.0;
+// Size of the 3D tree-local cell hashed for bare-crown thinning, metres: holes stay anchored to
+// branches in motion and shadow cascades, and TAA averages cells smaller than a pixel.
+const TREE_THIN_CELL_M: f32 = 0.25;
 // Foliage and bark albedos: a conifer's dark needles, a broadleaf's lighter leaves. Estimates.
 const BARK: vec3f = vec3f(0.11, 0.085, 0.06);
 // The most of the snow lying around a tree its crown's upper side shows, with full cover: boughs
@@ -728,6 +733,20 @@ const TREE_SNOW: f32 = 0.5;
 // `cover_weather`).
 const TREE_WET: f32 = 0.4;
 const TREE_NOWHERE: vec4f = vec4f(2.0, 2.0, 2.0, 1.0);
+
+// Hash of a 3D tree-local cell and per-tree seed to [0, 1).
+fn tree_cell_hash(local: vec3f, seed: f32) -> f32 {
+    let c = vec3i(floor(local / TREE_THIN_CELL_M));
+    let s = bitcast<u32>(i32(seed * 4093.0));
+    var h = (bitcast<u32>(c.x) * 0x8da6b343u)
+        ^ (bitcast<u32>(c.y) * 0xd8163841u)
+        ^ (bitcast<u32>(c.z) * 0xcb1ab31fu)
+        ^ (s * 0x9e3779b9u);
+    h = (h ^ (h >> 16u)) * 0x7feb352du;
+    h = (h ^ (h >> 15u)) * 0x846ca68bu;
+    h = h ^ (h >> 16u);
+    return f32(h >> 8u) / 16777216.0;
+}
 
 // Seasonal foliage linear albedo (rgb) and crown density (a, TREE_BARE_DENSITY..=1.0) for
 // `species` on `day` (0-based, Jan 1 = 0) at `lat_deg` and `elevation_m` MSL. Mirrors
@@ -779,8 +798,7 @@ fn tree_foliage(species: u32, day: f32, lat_deg: f32, elevation_m: f32, variatio
     let foliage_col = mix(leaf_green, autumn_col, turn);
     let foliage = spring_t * (1.0 - drop);
     let seasonal_albedo = mix(TREE_BARE_TWIG, foliage_col, foliage);
-    let canopy = spring_t * (1.0 - 0.15 * turn) * (1.0 - drop);
-    let seasonal_density = mix(TREE_BARE_DENSITY, 1.0, canopy);
+    let seasonal_density = mix(TREE_BARE_DENSITY, 1.0, foliage);
     return vec4f(mix(green, seasonal_albedo, swing), mix(1.0, seasonal_density, swing));
 }
 
@@ -796,21 +814,27 @@ fn tree_axes(tree: TreeIn) -> mat3x3f {
     return mat3x3f(east * c + north * s, north * c - east * s, draw.up.xyz);
 }
 
+// The vertex relative to `tree.foot` in the tree's own metric axes.
+fn tree_local(tree: TreeIn) -> vec3f {
+    return vec3f(tree.position.xy * tree.radius, tree.position.z * tree.height);
+}
+
 // Where this vertex of the tree lies, eye-relative.
 fn tree_world(tree: TreeIn) -> vec3f {
-    let axes = tree_axes(tree);
-    let scaled = vec3f(tree.position.xy * tree.radius, tree.position.z * tree.height);
-    return draw.origin.xyz + tree.foot + axes * scaled;
+    return draw.origin.xyz + tree.foot + tree_axes(tree) * tree_local(tree);
 }
 
 @vertex fn vs_tree(tree: TreeIn) -> TreeOut {
     var out: TreeOut;
-    let world = tree_world(tree);
+    let local = tree_local(tree);
+    let axes = tree_axes(tree);
     let foot = draw.origin.xyz + tree.foot;
+    let world = foot + axes * local;
     out.fade = 1.0 - smoothstep(0.75 * TREE_RANGE_M, TREE_RANGE_M, length(foot));
     out.seed = fract(tree.turn * 7.31);
     out.crown = tree.crown;
     out.density = 1.0;
+    out.local = local;
     if (out.fade <= 0.0) {
         out.clip = TREE_NOWHERE;
         return out;
@@ -820,7 +844,6 @@ fn tree_world(tree: TreeIn) -> vec3f {
     out.previous = view.prev_view_proj * vec4f(world, 1.0);
     // The scaled shape's normal: by the inverse of its scale. Foliage lit as a soft mass, so its
     // normals lean towards the sky.
-    let axes = tree_axes(tree);
     let n = normalize(axes * (tree.normal / vec3f(tree.radius, tree.radius, tree.height)));
     out.normal = normalize(mix(n, axes[2], 0.3 * tree.crown));
     let elevation_m = draw.season.z + dot(tree.foot, draw.lamp.xyz);
@@ -840,13 +863,23 @@ fn tree_world(tree: TreeIn) -> vec3f {
     return out;
 }
 
-// Into the sun's cascades: the same tree, depth only, thinning bare broadleaf crowns by the same
-// dither as `fs_tree` while keeping trunks and conifers solid.
+// Into the sun's cascades, depth-only (no fragment stage): used for conifers and for broadleaf
+// draws where every tree on the tile is in full leaf, keeping early depth enabled.
+@vertex fn vs_tree_shadow_solid(tree: TreeIn) -> @builtin(position) vec4f {
+    if (length(draw.origin.xyz + tree.foot) > TREE_RANGE_M) {
+        return TREE_NOWHERE;
+    }
+    return view.view_proj * vec4f(tree_world(tree), 1.0);
+}
+
+// Into the sun's cascades when a tile's broadleaves can thin: discards bare crown cells with the
+// same tree-local hash as `fs_tree`, keeping trunks solid.
 @vertex fn vs_tree_shadow(tree: TreeIn) -> TreeShadowOut {
     var out: TreeShadowOut;
     out.crown = tree.crown;
     out.density = 1.0;
     out.seed = fract(tree.turn * 7.31);
+    out.local = tree_local(tree);
     if (length(draw.origin.xyz + tree.foot) > TREE_RANGE_M) {
         out.clip = TREE_NOWHERE;
         return out;
@@ -867,18 +900,18 @@ fn tree_world(tree: TreeIn) -> vec3f {
 }
 
 @fragment fn fs_tree_shadow(in: TreeShadowOut) {
-    if (in.crown > 0.5 && in.density < 1.0
-        && lattice(vec2i(in.clip.xy) + vec2i(i32(in.seed * 977.0), 0)) > in.density)
-    {
+    if (in.crown > 0.5 && in.density < 1.0 && tree_cell_hash(in.local, in.seed) > in.density) {
         discard;
     }
 }
 
 @fragment fn fs_tree(in: TreeOut) -> GBuffer {
-    // Beyond three quarters of the range, and on bare broadleaf crowns (never trunks), a dither of
-    // the pixels that the temporal pass smooths.
-    let keep = in.fade * select(1.0, in.density, in.crown > 0.5);
-    if (keep < 1.0 && lattice(vec2i(in.clip.xy) + vec2i(i32(in.seed * 977.0), 0)) > keep) {
+    // Beyond three quarters of the range, screen-space dither as before; on thinning broadleaf
+    // crowns (never trunks), 3D tree-local cell discard anchored to the branches.
+    if (in.fade < 1.0 && lattice(vec2i(in.clip.xy) + vec2i(i32(in.seed * 977.0), 0)) > in.fade) {
+        discard;
+    }
+    if (in.crown > 0.5 && in.density < 1.0 && tree_cell_hash(in.local, in.seed) > in.density) {
         discard;
     }
     var out: GBuffer;

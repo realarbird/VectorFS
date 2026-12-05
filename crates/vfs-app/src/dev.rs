@@ -65,13 +65,27 @@ pub enum Request {
     Season(Season),
 }
 
+/// Maps a calendar `(month, day)` onto the 1-based non-leap 365-day year (`1..=365`), folding
+/// February 29 onto February 28 (`59`) so dates after February never shift by a day in leap years.
+fn non_leap_day(month: u32, day: u32) -> Option<u16> {
+    const MONTH_STARTS: [u16; 12] = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+    const MONTH_LEN: [u32; 12] = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    let idx = usize::try_from(month.checked_sub(1)?).ok()?;
+    let max = *MONTH_LEN.get(idx)?;
+    if day == 0 || day > max {
+        return None;
+    }
+    let clamped = if month == 2 && day == 29 { 28 } else { day };
+    Some(MONTH_STARTS[idx] + clamped as u16)
+}
+
 /// What calendar date drives seasonal tree foliage (`--season` and the developer overlay).
-/// In the interactive window this defaults to [`Season::Auto`] (today's real wall-clock UTC date);
-/// captures pass an explicit override (defaulting to [`Season::Summer`]) so their frames stay
-/// deterministic regardless of the day they are run.
+/// In the interactive window this defaults to [`Season::Auto`] (the simulation's UTC date,
+/// `snapshot.sensors.utc`); captures pass an explicit override (defaulting to [`Season::Summer`])
+/// so their frames stay deterministic regardless of the day they are run.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Season {
-    /// Follow today's real wall-clock UTC date.
+    /// Follow the simulation's UTC date (`snapshot.sensors.utc`).
     #[default]
     Auto,
     /// Mid-spring (May 1, day 121).
@@ -88,7 +102,8 @@ pub enum Season {
 
 impl Season {
     /// Parses `auto`, `spring`, `summer`, `autumn`/`fall`, `winter`, a date (`MM-DD` or
-    /// `YYYY-MM-DD`), or a 1-based day number (`1..=365`).
+    /// `YYYY-MM-DD`, mapped onto the non-leap 365-day calendar with Feb 29 -> Feb 28), or a
+    /// 1-based day number (`1..=365`).
     pub fn parse(raw: &str) -> Result<Self, String> {
         let trimmed = raw.trim();
         let lower = trimmed.to_ascii_lowercase();
@@ -106,27 +121,31 @@ impl Season {
             return Ok(Self::Day(day));
         }
         use chrono::Datelike;
-        if let Ok(date) = chrono::NaiveDate::parse_from_str(trimmed, "%Y-%m-%d") {
-            return Ok(Self::Day(date.ordinal().min(365) as u16));
+        if let Ok(date) = chrono::NaiveDate::parse_from_str(trimmed, "%Y-%m-%d")
+            && let Some(day) = non_leap_day(date.month(), date.day())
+        {
+            return Ok(Self::Day(day));
         }
-        if let Ok(date) = chrono::NaiveDate::parse_from_str(&format!("2026-{trimmed}"), "%Y-%m-%d") {
-            return Ok(Self::Day(date.ordinal().min(365) as u16));
+        if let Ok(date) = chrono::NaiveDate::parse_from_str(&format!("2024-{trimmed}"), "%Y-%m-%d")
+            && let Some(day) = non_leap_day(date.month(), date.day())
+        {
+            return Ok(Self::Day(day));
         }
         Err(format!(
             "invalid season '{raw}': use auto, spring, summer, autumn, winter, MM-DD, YYYY-MM-DD, or 1..365"
         ))
     }
 
-    /// Resolves to a 0-based day of the year (`0.0..365.0`, January 1 = 0).
-    pub fn day_of_year(self) -> f32 {
+    /// Resolves to a 0-based day of the year (`0.0..365.0`, January 1 = 0). `Season::Auto`
+    /// follows `utc_ms` (milliseconds since the Unix epoch, typically `snapshot.sensors.utc`).
+    pub fn day_of_year(self, utc_ms: f64) -> f32 {
         use chrono::Datelike;
         match self {
             Self::Auto => {
-                let secs = std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map_or(0, |d| d.as_secs() as i64);
-                chrono::DateTime::from_timestamp(secs, 0)
-                    .map_or(vfs_scenery::SUMMER_DAY_OF_YEAR, |dt| dt.ordinal0().min(364) as f32)
+                let ms = if utc_ms.is_finite() { utc_ms.round() as i64 } else { now_ms() };
+                chrono::DateTime::from_timestamp_millis(ms)
+                    .and_then(|dt| non_leap_day(dt.month(), dt.day()))
+                    .map_or(vfs_scenery::SUMMER_DAY_OF_YEAR, |day| f32::from(day - 1))
             }
             Self::Spring => 120.0,
             Self::Summer => vfs_scenery::SUMMER_DAY_OF_YEAR,
@@ -134,6 +153,12 @@ impl Season {
             Self::Winter => 14.0,
             Self::Day(day) => f32::from(day.clamp(1, 365) - 1),
         }
+    }
+
+    /// Resolves against the current wall-clock UTC time (used only when no simulation timestamp
+    /// exists, such as `--capture-airport` or before the first flight snapshot arrives).
+    pub fn day_of_year_now(self) -> f32 {
+        self.day_of_year(now_ms() as f64)
     }
 
     /// Formats a 1-based day of the year (`1..=365`) as `"Mon DD"` (non-leap calendar).
@@ -145,7 +170,7 @@ impl Season {
 
     pub fn label(self) -> String {
         match self {
-            Self::Auto => "Auto (today)".to_owned(),
+            Self::Auto => "Auto (sim date)".to_owned(),
             Self::Spring => "Spring (May 01)".to_owned(),
             Self::Summer => "Summer (Jul 15)".to_owned(),
             Self::Autumn => "Autumn (Oct 12)".to_owned(),
@@ -314,7 +339,7 @@ pub struct DevOverlay {
     snow_cover: f32,
     /// Cirrus: from the last METAR's high layers, or set by hand.
     cirrus: Cirrus,
-    /// Seasonal foliage override (`Auto` follows today's real UTC date).
+    /// Seasonal foliage override (`Auto` follows the simulation's UTC date).
     season: Season,
 }
 
@@ -824,7 +849,9 @@ impl DevOverlay {
                     ui.selectable_value(&mut self.season, Season::Winter, Season::Winter.label());
                     let date_day = match self.season {
                         Season::Day(d) => d,
-                        other => (other.day_of_year().round() as u16 + 1).clamp(1, 365),
+                        other => {
+                            (other.day_of_year(view.snapshot.sensors.utc).round() as u16 + 1).clamp(1, 365)
+                        }
                     };
                     if ui.selectable_label(matches!(self.season, Season::Day(_)), "Custom date…").clicked()
                     {
@@ -1809,9 +1836,33 @@ mod tests {
         assert_eq!(Season::parse("09-25").unwrap(), Season::Day(268));
         assert_eq!(Season::parse("2026-11-26").unwrap(), Season::Day(330));
         assert_eq!(Season::parse("196").unwrap(), Season::Day(196));
-        assert_eq!(Season::Day(268).day_of_year(), 267.0);
-        assert_eq!(Season::Summer.day_of_year(), vfs_scenery::SUMMER_DAY_OF_YEAR);
+        assert_eq!(Season::Day(268).day_of_year(0.0), 267.0);
+        assert_eq!(Season::Summer.day_of_year(0.0), vfs_scenery::SUMMER_DAY_OF_YEAR);
         assert_eq!(Season::format_day(268), "Sep 25");
+
+        // Leap-year handling: 02-29 and leap-year YYYY-02-29 fold onto Feb 28 (day 59), and dates
+        // after February in leap years stay on the same non-leap day as in common years.
+        assert_eq!(Season::parse("02-29").unwrap(), Season::Day(59));
+        assert_eq!(Season::parse("2028-02-29").unwrap(), Season::Day(59));
+        assert_eq!(Season::parse("2028-03-01").unwrap(), Season::Day(60));
+        assert_eq!(Season::format_day(60), "Mar 01");
+        assert_eq!(Season::parse("2028-12-31").unwrap(), Season::Day(365));
+        assert!(Season::parse("2026-02-29").is_err(), "2026 is not a leap year");
+
+        // Season::Auto follows the simulation's UTC timestamp (snapshot.sensors.utc), including
+        // non-leap calendar mapping on leap-year timestamps.
+        let utc_ms = |y, m, d| {
+            chrono::NaiveDate::from_ymd_opt(y, m, d)
+                .unwrap()
+                .and_hms_opt(12, 0, 0)
+                .unwrap()
+                .and_utc()
+                .timestamp_millis() as f64
+        };
+        assert_eq!(Season::Auto.day_of_year(utc_ms(2026, 11, 26)), 329.0);
+        assert_eq!(Season::Auto.day_of_year(utc_ms(2028, 2, 29)), 58.0);
+        assert_eq!(Season::Auto.day_of_year(utc_ms(2028, 3, 1)), 59.0);
+
         assert!(Season::parse("0").is_err());
         assert!(Season::parse("366").is_err());
         assert!(Season::parse("13-40").is_err());

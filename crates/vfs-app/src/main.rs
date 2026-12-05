@@ -18,8 +18,8 @@
 //! and `--rain 0.7` and `--snow 0.7` show rain or snow falling that hard around the eye (likewise),
 //! and `--snow-cover 1` snow lying on the ground (0 to 1; a METAR with snow sets it too).
 //! `--season <auto|spring|summer|autumn|winter|MM-DD|YYYY-MM-DD|1..365>` sets the calendar date
-//! used for seasonal tree foliage (the window defaults to `auto`, today's real UTC date; captures
-//! default to `summer` so frames stay deterministic).
+//! used for seasonal tree foliage (the window defaults to `auto`, following the simulation's UTC
+//! date; captures default to `summer` so frames stay deterministic).
 //! `--metar "KJAC 101853Z 19012KT 3SM RA BR OVC008 04/03 A2992"` shows a capture flight in that
 //! report's cloud, visibility, wind, rain, snow and wet pavement, read as the window reads a
 //! fetched one; the flags above override it. `--wind 15`
@@ -1015,7 +1015,7 @@ fn capture_airport(
     runways.set_airport(Some(airport.clone()), runway);
     let mut scenery = scenery::Scenery::new(world.terrain(), world.link.floors(), &airport)?;
     if let Some(scenery) = &scenery {
-        scenery.set_day_of_year(season.day_of_year());
+        scenery.set_day_of_year(season.day_of_year_now());
         let link = Arc::clone(&scenery.link);
         capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, link)));
     }
@@ -1211,8 +1211,14 @@ fn capture_flight(
         kit: mut airport_kit,
         mut cockpit,
     } = stage::Stage::new(&world, &runway, render_scale, stand_in)?;
+    let start_utc = match time {
+        CaptureTime::Afternoon => flight::afternoon_utc(),
+        CaptureTime::Evening => flight::evening_utc(),
+        CaptureTime::Dusk => flight::dusk_utc(&world.airport),
+        CaptureTime::Night => flight::night_utc(),
+    };
     if let Some(scenery) = &scenery {
-        scenery.set_day_of_year(season.day_of_year());
+        scenery.set_day_of_year(season.day_of_year(start_utc));
     }
     capture.renderer_mut().set_wetness(wet.unwrap_or(0.0));
     capture.renderer_mut().set_rain(rain.unwrap_or(0.0));
@@ -1230,18 +1236,7 @@ fn capture_flight(
     dev.set_season(season);
     capture.renderer_mut().add_overlay(Box::new(pass));
     let initial = flight::approach_start(&world.airport, &runway, &world.terrain().snapshot())?;
-    let flight = flight::Flight::start(
-        world.terrain(),
-        &initial,
-        Running,
-        Weather::default(),
-        match time {
-            CaptureTime::Afternoon => flight::afternoon_utc(),
-            CaptureTime::Evening => flight::evening_utc(),
-            CaptureTime::Dusk => flight::dusk_utc(&world.airport),
-            CaptureTime::Night => flight::night_utc(),
-        },
-    )?;
+    let flight = flight::Flight::start(world.terrain(), &initial, Running, Weather::default(), start_utc)?;
     flight.set_held(true);
     // At night the lights are on and the panel lit, as a pilot would have them.
     let base = if night { lit(flight.trimmed, &flight.aircraft) } else { flight.trimmed };
@@ -1270,6 +1265,9 @@ fn capture_flight(
             scenery.as_ref().map_or(&[], scenery::Scenery::ground),
         );
         if let Some(scenery) = &mut scenery {
+            if season == dev::Season::Auto {
+                scenery.set_day_of_year(season.day_of_year(s.utc));
+            }
             scenery.update(s.location, !world.settled());
         }
         // Shots should show the buildings, but a slow or missing tile server must not stop the run.
@@ -1648,7 +1646,7 @@ struct Shell {
     snow: Option<f32>,
     /// `--snow-cover`: how much snow lies on the ground until a METAR or the overlay says otherwise.
     snow_cover: Option<f32>,
-    /// `--season`: seasonal foliage override (`Auto` follows today's real wall-clock UTC date).
+    /// `--season`: seasonal foliage override (`Auto` follows the simulation's UTC date).
     season: dev::Season,
     /// Whether the developer overlay asked for pass times and the GPU can give them, and their
     /// running averages.
@@ -1693,7 +1691,7 @@ impl Shell {
         self.kit = kit::AirportKit::new(&gpu, &view_layout, |pass| renderer.add_pass(pass))?;
         self.scenery = scenery::Scenery::new(world.terrain(), world.link.floors(), &world.airport)?;
         if let Some(scenery) = &self.scenery {
-            scenery.set_day_of_year(self.season.day_of_year());
+            scenery.set_day_of_year(self.season.day_of_year_now());
             let link = Arc::clone(&scenery.link);
             renderer.add_pass(Box::new(Buildings::new(&gpu, renderer.view_layout(), link)));
         }
@@ -1850,7 +1848,11 @@ impl Shell {
             dev::Request::Season(season) => {
                 self.season = season;
                 if let Some(scenery) = &self.scenery {
-                    scenery.set_day_of_year(season.day_of_year());
+                    let day = match self.flight.as_ref().and_then(flight::Flight::snapshot) {
+                        Some(snapshot) => season.day_of_year(snapshot.sensors.utc),
+                        None => season.day_of_year_now(),
+                    };
+                    scenery.set_day_of_year(day);
                 }
             }
             dev::Request::Sharpen(on) => {
@@ -1989,7 +1991,7 @@ impl Shell {
         );
         if let Some(scenery) = &mut self.scenery {
             if self.season == dev::Season::Auto {
-                scenery.set_day_of_year(self.season.day_of_year());
+                scenery.set_day_of_year(self.season.day_of_year(s.utc));
             }
             scenery.update(s.location, !world.settled());
         }

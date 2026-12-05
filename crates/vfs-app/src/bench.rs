@@ -178,8 +178,9 @@ pub fn run(dir: &Path, options: Options) -> Result<()> {
         let mut world = world::World::new(world::airport(icao)?)?;
         let shots: Vec<&Shot> = SHOTS.iter().filter(|shot| shot.airport == icao).collect();
         let mut stage = Stage::new(&world, shots[0].runway, options.render_scale, options.stand_in)?;
+        let day_of_year = options.season.day_of_year(DAY_MS);
         if let Some(scenery) = &stage.scenery {
-            scenery.set_day_of_year(options.season.day_of_year());
+            scenery.set_day_of_year(day_of_year);
         }
         println!("bench suite at {icao} on {}", stage.capture.adapter());
         if setup.is_empty() {
@@ -189,7 +190,7 @@ pub fn run(dir: &Path, options: Options) -> Result<()> {
             setup.insert("height".into(), height.into());
             setup.insert("render_scale".into(), stage.capture.renderer_mut().render_scale().into());
             setup.insert("season".into(), options.season.label().into());
-            setup.insert("day_of_year".into(), options.season.day_of_year().into());
+            setup.insert("day_of_year".into(), day_of_year.into());
             setup.insert("model_missing".into(), stage.model_missing.clone().into());
         }
         setup.insert(format!("{icao}_buildings"), stage.scenery.is_some().into());

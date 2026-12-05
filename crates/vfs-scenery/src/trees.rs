@@ -41,14 +41,15 @@ const TIMBERLINE_M: (f64, f64) = (2700.0, 3300.0);
 const RIPARIAN_M: f64 = 100.0;
 const RIPARIAN_CONIFER: f64 = 0.55;
 
-/// Default day of the year (0-based, January 1 = 0): July 15, full summer foliage across both
-/// northern mid-latitudes and high mountain woods. Used by default in tests and captures unless
-/// overridden, so their frames do not drift with the calendar day they run on.
+/// Default day of the year (0-based, January 1 = 0): July 15. Used by default in GPU tests and
+/// captures unless overridden, so their frames stay deterministic regardless of the calendar day
+/// they run on. Note that broadleaves on high mountain slopes may still be finishing spring
+/// leaf-out on July 15.
 pub const SUMMER_DAY_OF_YEAR: f32 = 195.0;
 /// Linear albedo of a bare broadleaf twig crown: darker and much greyer than summer green.
 pub const BARE_TWIG: [f32; 3] = [0.064, 0.056, 0.048];
-/// Share of crown fragments kept when a broadleaf tree is completely bare (thinned via dithered
-/// discard in both G-buffer and shadow passes; trunks stay solid).
+/// Share of crown fragments kept when a broadleaf tree is completely bare (thinned via 3D
+/// tree-local cell discard in both G-buffer and shadow passes; trunks stay solid).
 pub const BARE_DENSITY: f32 = 0.45;
 
 /// Hopkins' bioclimatic law reference latitude (42°N, sea level, matching New England lowlands)
@@ -219,9 +220,30 @@ pub fn seasonal_foliage(
     let foliage_col = mix3(leaf_green, autumn_col, turn);
     let foliage = spring_t * (1.0 - drop);
     let seasonal_albedo = mix3(BARE_TWIG, foliage_col, foliage);
-    let canopy = spring_t * (1.0 - 0.15 * turn) * (1.0 - drop);
-    let seasonal_density = BARE_DENSITY + (1.0 - BARE_DENSITY) * canopy;
+    let seasonal_density = BARE_DENSITY + (1.0 - BARE_DENSITY) * foliage;
     (mix3(sp.green, seasonal_albedo, swing), 1.0 + (seasonal_density - 1.0) * swing)
+}
+
+/// Whether any broadleaf tree at `lat_deg` with elevation in `min_msl..=max_msl` can have crown
+/// density under 1 on `day_of_year` (across all broadleaf species and per-tree timing jitters).
+/// Used by the shadow pass to keep its fast depth-only pipeline whenever no broadleaf on a tile
+/// thins. Because `t_green` and `t_peak` are monotone in elevation and timing jitter, checking
+/// the four `(elevation, variation)` corners bounds the entire range conservatively.
+pub fn broadleaves_can_thin(day_of_year: f32, lat_deg: f32, min_msl: f32, max_msl: f32) -> bool {
+    if smoothstep_f32(TROPIC_LOW_DEG, TROPIC_HIGH_DEG, lat_deg.abs()) <= 0.0 {
+        return false;
+    }
+    let (lo, hi) = (min_msl.min(max_msl), min_msl.max(max_msl));
+    for sp in CONIFERS..SPECIES.len() as u32 {
+        for elev in [lo, hi] {
+            for var in [0.0, 1.0] {
+                if seasonal_foliage(sp, day_of_year, lat_deg, elev, var, 0.5).1 < 1.0 {
+                    return true;
+                }
+            }
+        }
+    }
+    false
 }
 
 /// The one of `weights`' species, each with its weight, that `pick` (0 to 1) falls on along their
