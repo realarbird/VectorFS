@@ -47,8 +47,8 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
   class, dormancy and how green the photo is (rendering.md's "The seasons on the ground").
   Terrain tests 33/0/1 with a GPU test; clippy clean. Being checked: the default build's bench
   against main's (expect 12 of 12 byte-identical, as nothing sets the day), and evidence frames
-  from a scratch build that sets it (KJAC and KBOS on 15 January, 14 April, 24 October,
-  14 November and 14 July). The app wiring waits for slice 1's season setting.
+  from a scratch build that sets it (KJAC and KBOS on 16 January, 15 April, 25 October,
+  15 November and 15 July). The app wiring waits for slice 1's season setting.
 - `main` = this commit: the glareshield flood with its hood, landed in fa83663 (f188c99,
   7c0a837, 4d761c6, 586f406 and docs), over the 5 December landing 75976f2 (the commits above)
   and this session's reviewed code through 4221b76 (2c8363b, 9fe14f4, 8f3a29c, 16cf315,

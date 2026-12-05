@@ -1836,7 +1836,8 @@ mod tests {
         use vfs_world::landcover::class;
         const GREEN: [u8; 4] = [78, 104, 52, 255];
         const DRY: [u8; 4] = [128, 120, 100, 255];
-        const JANUARY: f32 = 15.0;
+        // 15 January and 15 July, as 0-based days of the year.
+        const JANUARY: f32 = 14.0;
         const JULY: f32 = 195.0;
         let frame = |cover: u8, lat: f64, photo: [u8; 4], day: Option<f32>| {
             ground_frame(cover, false, lat, Some(photo), |renderer| renderer.set_season(day))
