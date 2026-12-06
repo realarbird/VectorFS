@@ -81,6 +81,13 @@ what has landed. The morning's version of this file (Rank 1's review and A/B) is
   the trees as shown, and slice 1 with the wiring landed on main (0f6fad0) after the lane's full
   verify of ed80b24 passed 726/0/11. The crops show holes in some crown tops, on main before
   too: the swapped pole-cap guards Antigravity is fixing (bus, with the view to reproduce it).
+- 6 December: Antigravity's crown caps fix (d0396c3, bus `44d29069`) landed on main (6b2c35c)
+  on the user's yes. Every near broadleaf crown had been open over its top and bottom quarters,
+  and the far broadleaf shape was all degenerate, so no broadleaves drew past 1.5 km. Claude's
+  A/B: 6 of 12 bench PNGs byte-identical, the rest on broadleaf crowns plus a one-level exposure
+  shift, mean of means 738.9 to 739.9 ms; captures at KJAC and KBOS on 15 July and 15 October
+  (https://claude.ai/artifact/QrqRBfCuWBSuKNcznMFt3c). Full verify of d0396c3 727/0/11 (one
+  earlier run was cut off by a worker restart and rerun).
 - `main` = this commit: the glareshield flood with its hood, landed in fa83663 (f188c99,
   7c0a837, 4d761c6, 586f406 and docs), over the 5 December landing 75976f2 (the commits above)
   and this session's reviewed code through 4221b76 (2c8363b, 9fe14f4, 8f3a29c, 16cf315,
@@ -156,14 +163,12 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
 
 ## Next, in order
 
-1. Read the bus. Seasons is on main: the ground (44d47b0) and the trees with one clock
-   (0f6fad0). Next from Antigravity: the crown pole-cap fix (`antigravity/tree-crown-caps`, from
-   606bc00). Review it with a bench A/B and the KJAC Snake River view
-   (`--capture-airport DIR --airport KJAC --view snake:43.6350,-110.7420,205,110,-18`, with
-   scripts/env.sh sourced): two crowns near (885-910, 735-765) and (1075-1095, 775-795) of
-   snake-day.png have holes in their top caps. It changes frames, so the user sees it. Open
-   seasons work: tuning the ground against winter imagery, and snow, which still comes only from
-   the weather.
+1. Read the bus. Seasons is on main: the ground (44d47b0), the trees with one clock (0f6fad0)
+   and the crown caps fix (6b2c35c). Nothing is in flight from Antigravity. Open seasons work:
+   tuning the ground against winter imagery, and snow, which still comes only from the weather.
+   Views for tree looks (with scripts/env.sh sourced): `--capture-airport DIR --airport KJAC
+   --view snake:43.6350,-110.7420,205,110,-18` and `--airport KBOS --view
+   woods:42.3065,-71.0905,195,95,-16`, with `--season MM-DD`.
 2. Done after midnight: the w1-w5 captures. On 8f3a29c an empty cache and a warm one gave the same
    five PNGs byte for byte (drawn nodes and meshes identical by a terrain trace), so terrain-only
    A/Bs are exact on main from 5a29f77. 16cf315 on the real imagery: the magenta and green streaks
@@ -186,8 +191,7 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
 ## Waiting on the user (none blocks Claude's other work)
 
 - The M4 bench on the user's Mac (M2's Balanced target, M5's budget); Rank 6 waits for it.
-- Looks to come back to the user: the crown cap fix when it comes (see "Next" item 1). The
-  default render scale waits for the M4 bench.
+- The default render scale waits for the M4 bench.
 - Housekeeping: duplicate artifact pages (delete only on request).
 
 ## Reproducing the w1-w5 scenes

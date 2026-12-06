@@ -97,8 +97,10 @@ day from the same date (6076c88), so trees and ground keep one clock.
   River on six dates (https://claude.ai/artifact/7Qd5coXMcY1zKiLvGNnuQF).
 - Bench against main on 15 July: 10 of 12 byte-identical, two KJAC shots by a level on 2 and 3
   pixels (broadleaves high on the slopes still finishing leaf-out). Full verify 726/0/11.
-- Known: an older fault in the crown mesh leaves holes in some crown tops (swapped pole-cap
-  guards in `crown()`); Antigravity is fixing it on its own branch.
+- Fixed since: an older fault in the crown mesh (swapped pole-cap guards in `crown()`) left
+  every broadleaf crown's top open, and drew no far broadleaves past 1.5 km. Antigravity's fix
+  landed on main on 6 December (6b2c35c) with the user's approval of the look
+  (https://claude.ai/artifact/QrqRBfCuWBSuKNcznMFt3c).
 
 ## Slice 2: the ground (Claude, landed on main 5 December 2026, 44d47b0)
 
