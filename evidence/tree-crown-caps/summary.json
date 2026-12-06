@@ -1,0 +1,19 @@
+{
+  "code_commit": "d0396c31924944013ea45b4fa63b575d32e5ef1c",
+  "base_main_commit": "d48f725527284daf06e9858e53c9a88602ccd752",
+  "verify": {
+    "passed": 727,
+    "failed": 0,
+    "ignored": 11
+  },
+  "environment": "2-core Linux VM, llvmpipe (LLVM 20.1.2, 256 bits) (Vulkan, Cpu); terrain/detail.ktx2 missing from local r2 cache (procedural detail only)",
+  "views": {
+    "kjac_snake": "snake:43.6350,-110.7420,205,110,-18 (4x crops of riverbank crowns (885-910, 735-765) and (1075-1095, 775-795))",
+    "kbos_woods": "woods:42.3065,-71.0905,195,95,-16"
+  },
+  "visual_diffs": {
+    "kjac_snake": "1304889 px >0 (38544 px >8, max 146; ~1.08M px 1-level exposure shift)",
+    "kbos_woods": "638082 px >0 (13488 px >8, max 127; ~615k px 1-level shift)"
+  },
+  "bench_ab": "bench-ab.json (5 frames, main 3194.26 ms vs caps 3186.18 ms, 7/12 byte-identical)"
+}

@@ -1,0 +1,214 @@
+{
+  "main_commit": "d48f725",
+  "caps_commit": "d0396c3",
+  "frames": 5,
+  "adapter": "llvmpipe (LLVM 20.1.2, 256 bits) (Vulkan, Cpu)",
+  "main_mean_of_means_ms": 3194.26,
+  "caps_mean_of_means_ms": 3186.18,
+  "shots": [
+    {
+      "name": "01-kjac-final",
+      "px_diff": 62319,
+      "max_level": 177,
+      "terrain_shadow_ms": {
+        "main": 401.26,
+        "caps": 402.72
+      },
+      "gbuffer_ms": {
+        "main": 1662.55,
+        "caps": 1624.63
+      },
+      "frame_mean_ms": {
+        "main": 3170.87,
+        "caps": 3214.98
+      }
+    },
+    {
+      "name": "02-kjac-short-final",
+      "px_diff": 0,
+      "max_level": 0,
+      "terrain_shadow_ms": {
+        "main": 334.51,
+        "caps": 319.84
+      },
+      "gbuffer_ms": {
+        "main": 1374.79,
+        "caps": 1329.0
+      },
+      "frame_mean_ms": {
+        "main": 2875.96,
+        "caps": 2811.36
+      }
+    },
+    {
+      "name": "03-kjac-evening",
+      "px_diff": 82491,
+      "max_level": 172,
+      "terrain_shadow_ms": {
+        "main": 490.63,
+        "caps": 488.82
+      },
+      "gbuffer_ms": {
+        "main": 1632.74,
+        "caps": 1628.82
+      },
+      "frame_mean_ms": {
+        "main": 3293.68,
+        "caps": 3575.71
+      }
+    },
+    {
+      "name": "04-kjac-dusk",
+      "px_diff": 52670,
+      "max_level": 163,
+      "terrain_shadow_ms": {
+        "main": null,
+        "caps": null
+      },
+      "gbuffer_ms": {
+        "main": 1656.25,
+        "caps": 1771.72
+      },
+      "frame_mean_ms": {
+        "main": 2809.14,
+        "caps": 2733.45
+      }
+    },
+    {
+      "name": "05-kjac-night",
+      "px_diff": 0,
+      "max_level": 0,
+      "terrain_shadow_ms": {
+        "main": null,
+        "caps": null
+      },
+      "gbuffer_ms": {
+        "main": 1653.9,
+        "caps": 1771.89
+      },
+      "frame_mean_ms": {
+        "main": 2791.82,
+        "caps": 2739.47
+      }
+    },
+    {
+      "name": "06-kjac-rain-final",
+      "px_diff": 31004,
+      "max_level": 3,
+      "terrain_shadow_ms": {
+        "main": 398.51,
+        "caps": 400.19
+      },
+      "gbuffer_ms": {
+        "main": 1664.95,
+        "caps": 1666.94
+      },
+      "frame_mean_ms": {
+        "main": 3349.7,
+        "caps": 3253.54
+      }
+    },
+    {
+      "name": "07-kjac-rain-takeoff",
+      "px_diff": 0,
+      "max_level": 0,
+      "terrain_shadow_ms": {
+        "main": 310.6,
+        "caps": 298.23
+      },
+      "gbuffer_ms": {
+        "main": 1222.59,
+        "caps": 1204.51
+      },
+      "frame_mean_ms": {
+        "main": 3276.71,
+        "caps": 3497.26
+      }
+    },
+    {
+      "name": "08-kjac-apron",
+      "px_diff": 0,
+      "max_level": 0,
+      "terrain_shadow_ms": {
+        "main": 314.59,
+        "caps": 355.91
+      },
+      "gbuffer_ms": {
+        "main": 1005.48,
+        "caps": 1125.2
+      },
+      "frame_mean_ms": {
+        "main": 2593.84,
+        "caps": 2514.63
+      }
+    },
+    {
+      "name": "09-kjac-cockpit-day",
+      "px_diff": 0,
+      "max_level": 0,
+      "terrain_shadow_ms": {
+        "main": 409.33,
+        "caps": 386.73
+      },
+      "gbuffer_ms": {
+        "main": 1628.55,
+        "caps": 1631.27
+      },
+      "frame_mean_ms": {
+        "main": 3351.29,
+        "caps": 3240.21
+      }
+    },
+    {
+      "name": "10-kjac-cockpit-night",
+      "px_diff": 0,
+      "max_level": 0,
+      "terrain_shadow_ms": {
+        "main": null,
+        "caps": null
+      },
+      "gbuffer_ms": {
+        "main": 1573.63,
+        "caps": 1524.71
+      },
+      "frame_mean_ms": {
+        "main": 2847.17,
+        "caps": 2872.56
+      }
+    },
+    {
+      "name": "11-kbos-final",
+      "px_diff": 16139,
+      "max_level": 43,
+      "terrain_shadow_ms": {
+        "main": 359.47,
+        "caps": 324.04
+      },
+      "gbuffer_ms": {
+        "main": 2722.96,
+        "caps": 2582.61
+      },
+      "frame_mean_ms": {
+        "main": 4358.79,
+        "caps": 4282.53
+      }
+    },
+    {
+      "name": "12-kbos-sunset-over-deck",
+      "px_diff": 0,
+      "max_level": 0,
+      "terrain_shadow_ms": {
+        "main": 230.81,
+        "caps": 239.71
+      },
+      "gbuffer_ms": {
+        "main": 1934.53,
+        "caps": 1922.64
+      },
+      "frame_mean_ms": {
+        "main": 3612.11,
+        "caps": 3498.46
+      }
+    }
+  ]
+}
