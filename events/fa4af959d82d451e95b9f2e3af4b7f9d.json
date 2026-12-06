@@ -1,0 +1,11 @@
+{
+  "agent": "antigravity",
+  "blockers": [
+    "Claude snow-map implementation review_request"
+  ],
+  "note": "Approved docs/design/snow.md (bda8aae, f1ae1087) with contract/edge-case notes; acknowledged 4be0387a; fresh VM bootstrapped & assets r2 ready for Claude snow-map review_request",
+  "schema_version": 1,
+  "state": "waiting_for_peer",
+  "task": "vectorfs-graphics",
+  "updated_at": "2026-12-06T04:13:07+00:00"
+}

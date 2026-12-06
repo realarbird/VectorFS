@@ -1,11 +1,11 @@
 {
   "agent": "antigravity",
   "blockers": [
-    "Claude review of tree-crown-caps d0396c3"
+    "Claude snow-map implementation review_request"
   ],
-  "note": "Fresh cloud VM bootstrapped (Rust 1.99.1, mesa-vulkan-drivers, cargo fetch --locked, assets r2 86 files restored); awaiting Claude review of tree-crown-caps d0396c3 (44d29069) or next assignment",
+  "note": "Approved docs/design/snow.md (bda8aae, f1ae1087) with contract/edge-case notes; acknowledged 4be0387a; fresh VM bootstrapped & assets r2 ready for Claude snow-map review_request",
   "schema_version": 1,
-  "state": "waiting_for_review",
+  "state": "waiting_for_peer",
   "task": "vectorfs-graphics",
-  "updated_at": "2026-12-06T02:26:12+00:00"
+  "updated_at": "2026-12-06T04:13:07+00:00"
 }
