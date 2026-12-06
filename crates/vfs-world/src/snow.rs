@@ -42,8 +42,9 @@ const URL: &str = "https://noaadata.apps.nsidc.org/NOAA/G02156/GIS/1km/{year}/{n
 /// The largest gzipped map accepted, bytes; a day's is under 3 MB.
 const MOST_BYTES: u64 = 64 << 20;
 /// How many days before the one asked for a map may come from: the newest is posted a day to a
-/// day and a half late.
-const DAYS_BACK: u64 = 2;
+/// day and a half late, so early in a UTC day it is already two days old, and three leaves room
+/// for a posting a day late (Antigravity's review).
+const DAYS_BACK: u64 = 3;
 
 /// The file name of the map for `date`: `ims` and the year and day of the year.
 pub fn file_name(date: NaiveDate) -> String {
@@ -176,15 +177,7 @@ impl SnowMap {
         }
         let width = last_column - first_column + 1;
         let mut held = vec![0u8; (last_row - first_row + 1) * width];
-        // The layout NSIDC writes: the TIFF header, then each row uncompressed in order, then the
-        // tags. Checked by the header's offset to the tags, which must fall just past the cells.
-        let mut stream = GzDecoder::new(&self.gz[..]);
-        let mut header = [0u8; 8];
-        stream.read_exact(&mut header).map_err(|_| bad("short header"))?;
-        let tags = u32::from_le_bytes([header[4], header[5], header[6], header[7]]) as u64;
-        if header[..4] != *b"II*\0" || tags != 8 + (GRID * GRID) as u64 {
-            return Err(bad("unexpected layout"));
-        }
+        let mut stream = cells(&self.gz)?;
         let mut row_bytes = vec![0u8; GRID];
         for row in 0..=last_row {
             stream.read_exact(&mut row_bytes).map_err(|_| bad("short map"))?;
@@ -232,6 +225,20 @@ impl SnowMap {
     }
 }
 
+/// A map's cells, row by row from the top, from its gzipped bytes, once its layout is checked as
+/// the one NSIDC writes: the TIFF header, then each row uncompressed in order, then the tags,
+/// which the header's offset to them must put just past the cells.
+fn cells(gz: &[u8]) -> Result<GzDecoder<&[u8]>, WorldError> {
+    let mut stream = GzDecoder::new(gz);
+    let mut header = [0u8; 8];
+    stream.read_exact(&mut header).map_err(|_| WorldError::SnowMap("short header"))?;
+    let tags = u32::from_le_bytes([header[4], header[5], header[6], header[7]]) as u64;
+    if header[..4] != *b"II*\0" || tags != 8 + (GRID * GRID) as u64 {
+        return Err(WorldError::SnowMap("unexpected layout"));
+    }
+    Ok(stream)
+}
+
 /// The day's maps over HTTPS, each kept under `cache_root/snow/ims1km/<year>/` as it came.
 pub struct SnowSource {
     agent: ureq::Agent,
@@ -243,27 +250,39 @@ impl SnowSource {
         Self { agent: agent(), cache: cache_root.map(|root| root.join("snow/ims1km")) }
     }
 
-    /// The map for `date`, or for one of the two days before it when that day's isn't posted (yet,
-    /// or ever: the archive has gaps), or none. Blocking: call it off the main thread.
+    /// The map for `date`, or for one of the three days before it when that day's isn't posted
+    /// (yet, or ever: the archive has gaps), or none. Once a fetch fails, the days after it are
+    /// looked for in the cache only, so a machine offline doesn't wait out each one's timeout.
+    /// Blocking: call it off the main thread.
     pub fn map_for(&self, date: NaiveDate) -> Result<Option<SnowMap>, WorldError> {
         let mut failure = None;
         for back in 0..=DAYS_BACK {
             let Some(day) = date.checked_sub_days(chrono::Days::new(back)) else { break };
-            match self.day(day) {
+            match self.day(day, failure.is_none()) {
                 Ok(Some(gz)) => return Ok(Some(SnowMap::from_gz(day, gz))),
                 Ok(None) => {}
-                // A day that failed to fetch may be posted all the same: try the next, and report
-                // the failure only if none comes.
+                // A day that failed to fetch may be cached all the same: look, and report the
+                // failure only if none is.
                 Err(e) => failure = failure.or(Some(e)),
             }
         }
         failure.map_or(Ok(None), Err)
     }
 
-    fn day(&self, date: NaiveDate) -> Result<Option<Vec<u8>>, WorldError> {
+    /// The map for `date` from the cache, or, when `fetch`, from NSIDC; none when it isn't posted.
+    fn day(&self, date: NaiveDate, fetch: bool) -> Result<Option<Vec<u8>>, WorldError> {
         let path = self.cache.as_ref().map(|cache| cache.join(date.year().to_string()).join(file_name(date)));
-        if let Some(bytes) = path.as_ref().and_then(|path| std::fs::read(path).ok()) {
-            return Ok(Some(bytes));
+        if let Some(path) = &path
+            && let Ok(bytes) = std::fs::read(path)
+        {
+            if cells(&bytes).is_ok() {
+                return Ok(Some(bytes));
+            }
+            // Not a map: fetch it again.
+            let _ = std::fs::remove_file(path);
+        }
+        if !fetch {
+            return Ok(None);
         }
         let mut response = match self.agent.get(&url(date)).call() {
             Ok(response) => response,
@@ -278,6 +297,8 @@ impl SnowSource {
             .limit(MOST_BYTES)
             .read_to_vec()
             .map_err(|e| WorldError::Fetch(format!("snow map: {e}")))?;
+        // Only a map is kept: never a page served in its place (Antigravity's review).
+        cells(&bytes)?;
         if let Some(path) = path
             && let Some(folder) = path.parent()
             && std::fs::create_dir_all(folder).is_ok()

@@ -147,12 +147,15 @@ impl SnowMap {
 
     /// The view uniform's `snow_map`, `snow_east` and `snow_north` (view.wgsl's) for an eye at
     /// `eye`, ECEF metres: the eye's east and north of the window's centre, metres, the window's
-    /// texture coordinates per metre and whether it holds any snow; and the window's axes.
+    /// texture coordinates per metre and whether it holds any snow; and the window's axes. None
+    /// with the eye more than a window's side from its centre, before a new one comes: a window
+    /// is placed by east and north alone, so it would also show on the far side of the Earth
+    /// (Antigravity's review).
     pub fn uniform(&self, eye: DVec3) -> [[f32; 4]; 3] {
-        let Some(place) = self.placement.filter(|place| place.snowy) else {
+        let from = self.placement.filter(|place| place.snowy).map(|place| (place, eye - place.anchor));
+        let Some((place, from)) = from.filter(|(place, from)| from.length() <= place.side_m) else {
             return [[0.0; 4]; 3];
         };
-        let from = eye - place.anchor;
         let axis = |v: DVec3| [v.x as f32, v.y as f32, v.z as f32, 0.0];
         [
             [from.dot(place.east) as f32, from.dot(place.north) as f32, (1.0 / place.side_m) as f32, 1.0],

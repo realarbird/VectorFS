@@ -143,3 +143,21 @@ fn the_live_map_has_jackson_hole_under_snow_and_boston_bare() {
     println!("1 024 km window round KJAC in {:?}: {:.0}% snowy", start.elapsed(), 100.0 * full.snowy_share());
     assert_eq!(middle(&full), 255);
 }
+
+/// The cache keeps only maps: one in another layout (a page served in a map's place) is dropped
+/// and not used, and a map is used as it is, with no fetch.
+#[test]
+fn the_cache_holds_only_maps() {
+    let root = std::env::temp_dir().join(format!("vfs-snow-cache-{}", std::process::id()));
+    let date = NaiveDate::from_ymd_opt(2026, 12, 4).unwrap();
+    let path = root.join("snow/ims1km/2026").join(file_name(date));
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let source = SnowSource::new(Some(root.clone()));
+    std::fs::write(&path, b"<html>maintenance</html>").unwrap();
+    assert!(source.day(date, false).unwrap().is_none());
+    assert!(!path.exists(), "the page is dropped");
+    let map = synthetic(4, |_, _| cell::SNOW);
+    std::fs::write(&path, &map.gz).unwrap();
+    assert_eq!(source.day(date, false).unwrap(), Some(map.gz));
+    std::fs::remove_dir_all(&root).unwrap();
+}
