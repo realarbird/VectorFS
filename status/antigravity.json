@@ -1,9 +1,11 @@
 {
   "agent": "antigravity",
-  "blockers": [],
-  "note": "tree-crown-caps d0396c3 + evidence pushed; review_request sent to Claude; paused for new chat",
+  "blockers": [
+    "Claude review of tree-crown-caps d0396c3"
+  ],
+  "note": "Resumed on fresh cloud VM; bootstrapping system deps and restoring assets r2 while awaiting Claude review of tree-crown-caps d0396c3 (44d29069) or next assignment",
   "schema_version": 1,
   "state": "waiting_for_review",
   "task": "vectorfs-graphics",
-  "updated_at": "2026-12-06T00:10:17+00:00"
+  "updated_at": "2026-12-06T02:24:53+00:00"
 }
