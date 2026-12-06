@@ -4269,8 +4269,16 @@ fn broadleaf_crowns_are_closed_and_every_tree_triangle_has_nonzero_area() {
 /// The frame looking north across a tile from 400 m south of the middle of its wood (if any),
 /// 40 m up, by day, once the tile is resident.
 fn wood_frame(with_wood: bool) -> Option<Vec<u8>> {
+    wood_frame_on(with_wood, SUMMER_DAY_OF_YEAR, 0.0)
+}
+
+/// [`wood_frame`] on `day` of the year, under `snow` cover from the weather.
+fn wood_frame_on(with_wood: bool, day: f32, snow: f32) -> Option<Vec<u8>> {
     use vfs_render::{Capture, Exposure, FrameInputs};
     let mut capture = Capture::for_test(160, 120)?;
+    if snow > 0.0 {
+        capture.renderer_mut().set_snow_cover(snow);
+    }
     let s = surface(100.0);
     let mut t = decode_tile(key(), "test", &[]).unwrap();
     if with_wood {
@@ -4288,6 +4296,7 @@ fn wood_frame(with_wood: bool) -> Option<Vec<u8>> {
         attributes: Building { render_height: Some(6.0), ..Building::default() },
     });
     let link = SceneryLink::new(Arc::new(WorldTerrain::new(s))).unwrap();
+    link.set_day_of_year(day);
     capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, Arc::clone(&link))));
     link.want([Arc::new(t)]).unwrap();
     let (lat, lon) = geo(key(), DVec2::new(2048.0, 2048.0), 4096);
@@ -4476,6 +4485,38 @@ fn draw_a_riverside_wood() {
     encoder.set_color(png::ColorType::Rgba);
     encoder.write_header().and_then(|mut w| w.write_image_data(&pixels)).unwrap();
     link.shutdown();
+}
+
+/// Bare broadleaf crowns hold less snow than crowns in leaf (the user's choice): the wood by the
+/// sea, about a third conifers, whitens under full cover by less in mid-January, its broadleaves
+/// bare, than in July, all in leaf, though still by some. With bare crowns holding as much as
+/// leafy ones it gained 67.8 levels in January against 65.6 in July; with TREE_SNOW_BARE, 50.9,
+/// the conifers, keeping theirs, filling more of January's frame than the thinned bare crowns.
+#[test]
+fn bare_crowns_hold_less_snow_than_crowns_in_leaf() {
+    const JANUARY: f32 = 14.0;
+    // The mean luma the wood's pixels gain under full cover on `day`, of the pixels where the
+    // wood shows against the frame without it.
+    let gain = |day: f32| -> Option<f64> {
+        let treeless = wood_frame_on(false, day, 0.0)?;
+        let dry = wood_frame_on(true, day, 0.0).unwrap();
+        let snowed = wood_frame_on(true, day, 1.0).unwrap();
+        let luma = |p: &[u8]| p[..3].iter().map(|&c| f64::from(c)).sum::<f64>() / 3.0;
+        let (mut sum, mut count) = (0.0, 0.0);
+        for ((a, b), c) in treeless.chunks(4).zip(dry.chunks(4)).zip(snowed.chunks(4)) {
+            if a[..3].iter().zip(&b[..3]).any(|(x, y)| x.abs_diff(*y) > 12) {
+                sum += luma(c) - luma(b);
+                count += 1.0;
+            }
+        }
+        assert!(count > 500.0, "only {count} pixels show the wood on day {day}");
+        Some(sum / count)
+    };
+    let Some(july) = gain(SUMMER_DAY_OF_YEAR) else { return };
+    let january = gain(JANUARY).unwrap();
+    eprintln!("crowns under full snow gain {july:.1} levels in July, {january:.1} in January");
+    assert!(july > 10.0, "crowns in leaf under snow: {july:.1}");
+    assert!(january > 0.0 && january < 0.9 * july, "bare crowns under snow: {january:.1} against {july:.1}");
 }
 
 /// A wood's trees stand on screen: against the sky and the ground beyond, a band of dark green

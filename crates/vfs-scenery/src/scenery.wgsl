@@ -731,6 +731,11 @@ const BARK: vec3f = vec3f(0.11, 0.085, 0.06);
 // The most of the snow lying around a tree its crown's upper side shows, with full cover: boughs
 // hold some, the rest falls through or slides off. An estimate.
 const TREE_SNOW: f32 = 0.5;
+// The same for a bare broadleaf's crown, all twigs: a little lies along the bigger boughs, and
+// the rest is soon shaken off, where needles and leaves hold it (the user's choice, from
+// Antigravity's review of snow by date). Crowns between take a share by how bare they are
+// (`tree_bareness`); conifers, never bare, keep TREE_SNOW. An estimate.
+const TREE_SNOW_BARE: f32 = 0.15;
 // How much of the rain's wetness darkens a crown: the terrain's forest's (terrain.wgsl's
 // `cover_weather`).
 const TREE_WET: f32 = 0.4;
@@ -748,6 +753,12 @@ fn tree_cell_hash(local: vec3f, seed: f32) -> f32 {
     h = (h ^ (h >> 15u)) * 0x846ca68bu;
     h = h ^ (h >> 16u);
     return f32(h >> 8u) / 16777216.0;
+}
+
+// How bare a crown of `density` (`tree_foliage`'s) is: 0 in full leaf, as a conifer always is, to
+// 1 with its leaves all fallen.
+fn tree_bareness(density: f32) -> f32 {
+    return clamp((1.0 - density) / max(1.0 - TREE_BARE_DENSITY, 1e-4), 0.0, 1.0);
 }
 
 // Seasonal foliage linear albedo (rgb) and crown density (a, TREE_BARE_DENSITY..=1.0) for
@@ -860,7 +871,7 @@ fn tree_world(tree: TreeIn) -> vec3f {
     out.density = foliage.a;
     out.albedo = mix(BARK, foliage.rgb * tree.tint, tree.crown);
     // Inner and lower foliage is shaded by the rest; bare twig crowns let more sky light through.
-    let bare = clamp((1.0 - foliage.a) / max(1.0 - TREE_BARE_DENSITY, 1e-4), 0.0, 1.0);
+    let bare = tree_bareness(foliage.a);
     out.occlusion = mix(0.5, mix(mix(0.55, 0.72, bare), 1.0, tree.position.z), tree.crown);
     return out;
 }
@@ -927,13 +938,14 @@ fn tree_world(tree: TreeIn) -> vec3f {
         albedo = wet_albedo(albedo, wet);
         roughness = wet_roughness(roughness, wet);
     }
-    // Snow on the crowns' upper sides, where boughs hold it: TREE_SNOW of the snow at most, the
-    // rest falls through or off, under a cover that grows with the weather's or the day's map's
-    // (snow_map.wgsl).
+    // Snow on the crowns' upper sides, where boughs hold it: TREE_SNOW of the snow at most, less
+    // on bare twigs (TREE_SNOW_BARE), the rest falls through or off, under a cover that grows
+    // with the weather's or the day's map's (snow_map.wgsl).
     if (snow_possible()) {
         let up = vec3f(view.ecef_to_local[0].z, view.ecef_to_local[1].z, view.ecef_to_local[2].z);
         let cover = snow_cover_at(clip_world(in.current));
-        let snow = TREE_SNOW * cover * smoothstep(0.3, 0.9, dot(normal, up));
+        let hold = mix(TREE_SNOW, TREE_SNOW_BARE, tree_bareness(in.density));
+        let snow = hold * cover * smoothstep(0.3, 0.9, dot(normal, up));
         albedo = mix(albedo, SNOW_ALBEDO, snow);
         roughness = mix(roughness, SNOW_ROUGHNESS, snow);
     }
