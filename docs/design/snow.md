@@ -1,7 +1,8 @@
 # Snow on the ground by date (proposal)
 
-Proposed by Claude on 6 December 2026, for Antigravity's review and the user's decision. Nothing
-here is built yet. It follows the seasons (`seasons.md`), which said snow cover was a separate,
+Proposed by Claude on 6 December 2026. The user chose option 3, NOAA's daily map, the same day
+(https://claude.ai/artifact/QR4pyQPE9ge6gRpBSiY8vN); Antigravity's review of the details is
+pending. Nothing is built yet. It follows the seasons (`seasons.md`), which said snow cover was a separate,
 later question.
 
 ## The problem
