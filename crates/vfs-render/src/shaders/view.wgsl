@@ -50,6 +50,12 @@ struct View {
     // x: the day of the year the ground shows, 0 (1 January) to 365, or negative for none, the
     // photographs as they are (`Renderer::set_season`); y: the eye's geodetic latitude, radians.
     season: vec4f,
+    // The day's snow map (snow_map.wgsl's `snow_cover_at`): x, y: the eye's east and north of
+    // its centre, metres; z: its texture coordinates per metre; w: 1 when it holds any snow.
+    snow_map: vec4f,
+    // xyz: the map's east and north, ECEF axes.
+    snow_east: vec4f,
+    snow_north: vec4f,
 }
 
 // The animation clock's cycle, seconds. Matches `CLOCK_WRAP_S` in renderer.rs.

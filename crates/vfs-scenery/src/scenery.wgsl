@@ -648,12 +648,14 @@ fn surf(distance: f32, across: f32, plane: vec2f, wind: vec2f, dx: vec2f, dy: ve
         surface = wet_albedo(surface, wet);
         roughness = wet_roughness(roughness, wet);
     }
-    // Snow on roofs, decks and piers as on the ground (view.wgsl's `snow_holds`, `snow_lying`): by
-    // their slope, so walls stay bare and steep roofs shed it, and while thin in patches. None on
-    // water. Without snow, nothing here runs.
-    if (view.detail.w > 0.0 && in.water < 0.5) {
+    // Snow on roofs, decks and piers as on the ground (view.wgsl's `snow_holds`, `snow_lying`;
+    // the weather's or the day's map's, snow_map.wgsl): by their slope, so walls stay bare and
+    // steep roofs shed it, and while thin in patches. None on water. Without snow, nothing here
+    // runs.
+    if (snow_possible() && in.water < 0.5) {
+        let cover = snow_cover_at(clip_world(in.current));
         let patches = 0.5 * value_noise(in.plane / 64.0) + 0.5 * value_noise(in.plane / 16.0);
-        let snow = snow_lying(view.detail.w, patches) * snow_holds(dot(normalize(in.normal), draw.up.xyz));
+        let snow = snow_lying(cover, patches) * snow_holds(dot(normalize(in.normal), draw.up.xyz));
         surface = mix(surface, SNOW_ALBEDO, snow);
         roughness = mix(roughness, SNOW_ROUGHNESS, snow);
     }
@@ -926,10 +928,12 @@ fn tree_world(tree: TreeIn) -> vec3f {
         roughness = wet_roughness(roughness, wet);
     }
     // Snow on the crowns' upper sides, where boughs hold it: TREE_SNOW of the snow at most, the
-    // rest falls through or off, under a cover that grows with the renderer's.
-    if (view.detail.w > 0.0) {
+    // rest falls through or off, under a cover that grows with the weather's or the day's map's
+    // (snow_map.wgsl).
+    if (snow_possible()) {
         let up = vec3f(view.ecef_to_local[0].z, view.ecef_to_local[1].z, view.ecef_to_local[2].z);
-        let snow = TREE_SNOW * view.detail.w * smoothstep(0.3, 0.9, dot(normal, up));
+        let cover = snow_cover_at(clip_world(in.current));
+        let snow = TREE_SNOW * cover * smoothstep(0.3, 0.9, dot(normal, up));
         albedo = mix(albedo, SNOW_ALBEDO, snow);
         roughness = mix(roughness, SNOW_ROUGHNESS, snow);
     }

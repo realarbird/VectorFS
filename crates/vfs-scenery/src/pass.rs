@@ -3,9 +3,10 @@ use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Vec4};
 use std::{collections::BTreeMap, num::NonZeroU64, sync::Arc};
 use vfs_render::{
-    FOG_WGSL, FrameView, GeometryPass, Gpu, Hot, LAMP_POOLS_WGSL, Pace, Reloads, SHADOW_FORMAT, Shader,
-    ShadowTarget, Uplight, VIEW_WGSL, decal_depth_state, decal_target, depth_state, gbuffer_targets,
-    lamp_pipelines, lamp_pool_constants, transparent_depth_state, transparent_target, wet_decal_targets,
+    FOG_WGSL, FrameView, GeometryPass, Gpu, Hot, LAMP_POOLS_WGSL, Pace, Reloads, SHADOW_FORMAT,
+    SNOW_MAP_WGSL, Shader, ShadowTarget, Uplight, VIEW_WGSL, decal_depth_state, decal_target, depth_state,
+    gbuffer_targets, lamp_pipelines, lamp_pool_constants, transparent_depth_state, transparent_target,
+    wet_decal_targets,
 };
 use vfs_world::{
     tiles::TileKey,
@@ -275,8 +276,14 @@ impl Buildings {
             + &format!("const CROSSWALK_BAR_M: f32 = {:?};\n", crate::roads::CROSSWALK_BAR_M as f32)
             + &lamp_pool_constants()
             + &crate::trees::tree_constants();
-        let sources =
-            vec![VIEW_WGSL.into(), FOG_WGSL.into(), constants.into(), LAMP_POOLS_WGSL.into(), SHADER.into()];
+        let sources = vec![
+            VIEW_WGSL.into(),
+            SNOW_MAP_WGSL.into(),
+            FOG_WGSL.into(),
+            constants.into(),
+            LAMP_POOLS_WGSL.into(),
+            SHADER.into(),
+        ];
         let pipelines = Hot::new(gpu, "scenery buildings", sources, move |gpu, source| {
             let d = &gpu.device;
             let module = d.create_shader_module(wgpu::ShaderModuleDescriptor {
