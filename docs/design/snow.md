@@ -22,8 +22,9 @@ mountains and the valley below them can't differ.
 1. **Leave it.** Snow from the weather only, as now.
 2. **A climatology by date, latitude and height**, like the trees' calendar. Offline, any date,
    cheap. But how much snow lies depends on more than latitude and height. Denver (1 600 m, 40 N)
-   and Salt Lake City are cold enough in winter, yet their ground is white only some 25 to 30 days
-   a year; a model from temperature by height and latitude would whiten them all winter. It would
+   and Salt Lake City are cold enough in winter, yet their ground is bare on most winter days (both
+   bare on 4 December's map); a model from temperature by height and latitude would whiten them all
+   winter. It would
    need tuning region by region and would still be wrong on any given day.
 3. **The day's real snow map.** NOAA's daily Northern Hemisphere snow and ice analysis (IMS, from
    the US National Ice Center, distributed by NSIDC as G02156), fetched for the simulation's date
