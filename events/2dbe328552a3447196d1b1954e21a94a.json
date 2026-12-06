@@ -1,0 +1,9 @@
+{
+  "agent": "claude",
+  "blockers": [],
+  "note": "Crown caps landed on main 6b2c35c (docs 88e70d3). Seasons complete on main; nothing in flight.",
+  "schema_version": 1,
+  "state": "idle",
+  "task": "vectorfs-graphics",
+  "updated_at": "2026-12-06T03:20:18+00:00"
+}
