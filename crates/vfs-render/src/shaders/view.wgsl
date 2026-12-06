@@ -53,7 +53,7 @@ struct View {
     // The day's snow map (snow_map.wgsl's `snow_cover_at`): x, y: the eye's east and north of
     // its centre, metres; z: its texture coordinates per metre; w: 1 when it holds any snow.
     snow_map: vec4f,
-    // xyz: the map's east and north, ECEF axes.
+    // xyz: the map's east and north, ECEF axes; snow_east.w: a cell's side, metres.
     snow_east: vec4f,
     snow_north: vec4f,
 }

@@ -65,16 +65,54 @@ pub fn view_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     })
 }
 
+/// How high above the snow map's window an eye still sees it, metres: higher than anything
+/// flies, and a sliver of the 12 700 km to the far side of the Earth. The window's centre lies on
+/// the ellipsoid, so the eye over a small window (the tests') is mostly above it, not beside it.
+const REACH_M: f64 = 100_000.0;
+
 /// Where the snow map lies, for the view uniform.
 #[derive(Clone, Copy, Debug)]
 struct Placement {
     anchor: DVec3,
     east: DVec3,
     north: DVec3,
-    /// The window's side, metres.
+    /// The window's side, and each cell's, metres.
     side_m: f64,
+    cell_m: f64,
     /// Whether any cell holds snow: without, the passes skip their snow work.
     snowy: bool,
+}
+
+impl Placement {
+    fn of(grid: &SnowGrid) -> Self {
+        Self {
+            anchor: grid.anchor,
+            east: grid.east.normalize(),
+            north: grid.north.normalize(),
+            side_m: grid.cell_m * grid.size as f64,
+            cell_m: grid.cell_m,
+            snowy: grid.cells.iter().any(|&cell| cell > 0),
+        }
+    }
+
+    /// The view uniform's `snow_map`, `snow_east` and `snow_north` (view.wgsl's) for an eye at
+    /// `eye`, ECEF metres: the eye's east and north of the window's centre, metres, the window's
+    /// texture coordinates per metre and 1, for a map in place; and the window's axes, with a
+    /// cell's side, metres, after east. None with the eye farther from the window's centre than
+    /// its side and [`REACH_M`] above it, before a new one comes: a window is placed by east and
+    /// north alone, so it would also show on the far side of the Earth (Antigravity's review).
+    fn uniform(&self, eye: DVec3) -> Option<[[f32; 4]; 3]> {
+        let from = eye - self.anchor;
+        if from.length() > self.side_m + REACH_M {
+            return None;
+        }
+        let axis = |v: DVec3, w: f64| [v.x as f32, v.y as f32, v.z as f32, w as f32];
+        Some([
+            [from.dot(self.east) as f32, from.dot(self.north) as f32, (1.0 / self.side_m) as f32, 1.0],
+            axis(self.east, self.cell_m),
+            axis(self.north, 0.0),
+        ])
+    }
 }
 
 /// The snow map's texture and where it lies.
@@ -123,13 +161,7 @@ impl SnowMap {
             self.placement = None;
             return self.texture.take().is_some();
         };
-        self.placement = Some(Placement {
-            anchor: grid.anchor,
-            east: grid.east.normalize(),
-            north: grid.north.normalize(),
-            side_m: grid.cell_m * grid.size as f64,
-            snowy: grid.cells.iter().any(|&cell| cell > 0),
-        });
+        self.placement = Some(Placement::of(grid));
         let side = grid.size as u32;
         match &self.texture {
             Some((texture, _, held)) if *held == side => {
@@ -145,23 +177,10 @@ impl SnowMap {
         }
     }
 
-    /// The view uniform's `snow_map`, `snow_east` and `snow_north` (view.wgsl's) for an eye at
-    /// `eye`, ECEF metres: the eye's east and north of the window's centre, metres, the window's
-    /// texture coordinates per metre and whether it holds any snow; and the window's axes. None
-    /// with the eye more than a window's side from its centre, before a new one comes: a window
-    /// is placed by east and north alone, so it would also show on the far side of the Earth
-    /// (Antigravity's review).
+    /// The view uniform's `snow_map`, `snow_east` and `snow_north` for an eye at `eye`, ECEF
+    /// metres ([`Placement::uniform`]): none without a map, or one with no snow in it.
     pub fn uniform(&self, eye: DVec3) -> [[f32; 4]; 3] {
-        let from = self.placement.filter(|place| place.snowy).map(|place| (place, eye - place.anchor));
-        let Some((place, from)) = from.filter(|(place, from)| from.length() <= place.side_m) else {
-            return [[0.0; 4]; 3];
-        };
-        let axis = |v: DVec3| [v.x as f32, v.y as f32, v.z as f32, 0.0];
-        [
-            [from.dot(place.east) as f32, from.dot(place.north) as f32, (1.0 / place.side_m) as f32, 1.0],
-            axis(place.east),
-            axis(place.north),
-        ]
+        self.placement.filter(|place| place.snowy).and_then(|place| place.uniform(eye)).unwrap_or_default()
     }
 }
 
@@ -212,4 +231,43 @@ fn write(gpu: &Gpu, texture: &wgpu::Texture, side: u32, cells: &[u8]) {
         wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(side), rows_per_image: Some(side) },
         wgpu::Extent3d { width: side, height: side, depth_or_array_layers: 1 },
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Jackson Hole's window, 1 024 km of 1 km cells, with snow in one corner.
+    fn jackson() -> Placement {
+        let (lat, lon) = (43.6_f64.to_radians(), (-110.74_f64).to_radians());
+        let anchor = DVec3::from(vfs_core::geodesy::to_ecef(lat, lon, 0.0));
+        let east = DVec3::new(-lon.sin(), lon.cos(), 0.0);
+        let north = DVec3::new(-lat.sin() * lon.cos(), -lat.sin() * lon.sin(), lat.cos());
+        let mut cells = vec![0; 1_024 * 1_024];
+        cells[0] = 255;
+        Placement::of(&SnowGrid { anchor, east, north, cell_m: 1_000.0, size: 1_024, cells })
+    }
+
+    /// The eye's place in the window and the window's in the world reach the passes; an eye high
+    /// over the window still sees it, one on the far side of the Earth doesn't.
+    #[test]
+    fn the_window_shows_only_near_it() {
+        let place = jackson();
+        assert!(place.snowy);
+        let up = place.east.cross(place.north);
+        let eye = place.anchor + 300_000.0 * place.east - 20_000.0 * place.north + 12_000.0 * up;
+        let [at, east, north] = place.uniform(eye).expect("near the window");
+        assert!((at[0] - 300_000.0).abs() < 1.0 && (at[1] + 20_000.0).abs() < 1.0, "{at:?}");
+        assert_eq!(at[2..], [1.0 / 1_024_000.0, 1.0]);
+        assert_eq!(east[3], 1_000.0);
+        assert!((DVec3::new(east[0].into(), east[1].into(), east[2].into()) - place.east).length() < 1e-6);
+        assert!(
+            (DVec3::new(north[0].into(), north[1].into(), north[2].into()) - place.north).length() < 1e-6
+        );
+        // Straight up, higher than anything flies but within reach; and through the Earth.
+        assert!(place.uniform(place.anchor + 90_000.0 * up).is_some());
+        assert!(place.uniform(place.anchor - 12_700_000.0 * up).is_none());
+        // Far beside it, before the next window comes.
+        assert!(place.uniform(place.anchor + 1_200_000.0 * place.east).is_none());
+    }
 }
