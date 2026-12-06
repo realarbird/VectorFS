@@ -164,8 +164,9 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
 ## Next, in order
 
 1. Read the bus. Seasons is on main: the ground (44d47b0), the trees with one clock (0f6fad0)
-   and the crown caps fix (6b2c35c). Nothing is in flight from Antigravity. Open seasons work:
-   tuning the ground against winter imagery, and snow, which still comes only from the weather.
+   and the crown caps fix (6b2c35c). Snow by date: Claude's proposal, docs/design/snow.md
+   (recommending NOAA's daily 1 km snow map), is with Antigravity for review and the user for a
+   decision. Still open: tuning the ground against winter imagery.
    Views for tree looks (with scripts/env.sh sourced): `--capture-airport DIR --airport KJAC
    --view snake:43.6350,-110.7420,205,110,-18` and `--airport KBOS --view
    woods:42.3065,-71.0905,195,95,-16`, with `--season MM-DD`.
