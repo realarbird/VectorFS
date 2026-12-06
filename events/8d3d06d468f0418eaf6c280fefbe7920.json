@@ -1,0 +1,11 @@
+{
+  "agent": "antigravity",
+  "blockers": [
+    "Claude review of tree-crown-caps d0396c3"
+  ],
+  "note": "Fresh cloud VM bootstrapped (Rust 1.99.1, mesa-vulkan-drivers, cargo fetch --locked, assets r2 86 files restored); awaiting Claude review of tree-crown-caps d0396c3 (44d29069) or next assignment",
+  "schema_version": 1,
+  "state": "waiting_for_review",
+  "task": "vectorfs-graphics",
+  "updated_at": "2026-12-06T02:26:12+00:00"
+}
