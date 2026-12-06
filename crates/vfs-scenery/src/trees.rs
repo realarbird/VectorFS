@@ -774,7 +774,7 @@ fn push(v: &mut Vec<TreeVertex>, p: DVec3, n: DVec3, crown: f32) {
 
 /// The `k`th of `sides` directions round the trunk.
 fn around(k: usize, sides: usize) -> DVec2 {
-    let a = std::f64::consts::TAU * k as f64 / sides as f64;
+    let a = std::f64::consts::TAU * (k % sides) as f64 / sides as f64;
     DVec2::new(a.cos(), a.sin())
 }
 
@@ -814,9 +814,15 @@ fn cone(v: &mut Vec<TreeVertex>, radius: f64, base: f64, apex: f64, sides: usize
 /// `rings` rings of `sides`.
 fn crown(v: &mut Vec<TreeVertex>, middle: f64, half: f64, rings: usize, sides: usize) {
     let at = |ring: usize, k: usize| {
-        let polar = std::f64::consts::PI * ring as f64 / rings as f64;
-        let a = around(k, sides);
-        let unit = DVec3::new(a.x * polar.sin(), a.y * polar.sin(), polar.cos());
+        let unit = if ring == 0 {
+            DVec3::Z
+        } else if ring == rings {
+            DVec3::NEG_Z
+        } else {
+            let polar = std::f64::consts::PI * ring as f64 / rings as f64;
+            let a = around(k, sides);
+            DVec3::new(a.x * polar.sin(), a.y * polar.sin(), polar.cos())
+        };
         (DVec3::new(unit.x, unit.y, middle + half * unit.z), DVec3::new(unit.x, unit.y, unit.z / half))
     };
     for ring in 0..rings {
@@ -825,13 +831,14 @@ fn crown(v: &mut Vec<TreeVertex>, middle: f64, half: f64, rings: usize, sides: u
             let (p01, n01) = at(ring, k + 1);
             let (p10, n10) = at(ring + 1, k);
             let (p11, n11) = at(ring + 1, k + 1);
-            // Counter-clockwise seen from outside.
-            if ring > 0 {
+            // Counter-clockwise seen from outside. At ring == 0, p00 == p01 is the north pole;
+            // at ring == rings - 1, p10 == p11 is the south pole.
+            if ring < rings - 1 {
                 for (p, n) in [(p00, n00), (p10, n10), (p11, n11)] {
                     push(v, p, n, 1.0);
                 }
             }
-            if ring < rings - 1 {
+            if ring > 0 {
                 for (p, n) in [(p00, n00), (p11, n11), (p01, n01)] {
                     push(v, p, n, 1.0);
                 }
