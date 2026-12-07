@@ -1,10 +1,12 @@
-# M7 5 kt steering (slice 1)
+# M7 nosewheel steering and shimmy (slice 1)
 
-Claude, 7 December 2026. Test-only, like the rest of M7. This is the second of slice 1's
-ground gates (flight-model-m7.md, "Nose-wheel steering"): at 5 kt on smooth asphalt, full
-pedal each way turns the CG on 7 to 12 m without brakes and on 2 to 5 m with the inside
-brake, the brake taking at least a quarter off the radius. The windows were frozen in the
-design before any of this ran, and no input was changed after a result. Antigravity reviews it.
+Claude, 7 December 2026. Test-only, like the rest of M7. These are the second and third of
+slice 1's ground gates (flight-model-m7.md, "Nose-wheel steering"). At 5 kt on smooth
+asphalt, full pedal each way turns the CG on 7 to 12 m without brakes and on 2 to 5 m with
+the inside brake, the brake taking at least a quarter off the radius. At 0, 5, 15 and 30 kt a
+five degree kick to the nosewheel with the pedals neutral dies away without shimmy. The
+windows were frozen in the design before any of this ran, and no input was changed after a
+result. Antigravity reviews it.
 
 ## The measurement
 
@@ -58,8 +60,47 @@ inside brake.
 Two mutations are caught: the brakes swapped between the mains (the full "inside" brake on
 the outside wheel turns the aircraft against its pedal) and the linkage's sign flipped.
 
+## Shimmy
+
+`kick` in the same harness: straight at 5, 15 or 30 kt under the same throttle hold with the
+pedals neutral (at 0 kt parked on full brakes at idle), and after 30 s the caster set off
+where it had settled, then 10 s more. The gate: a five degree kick either way decays to 10% of
+itself within 5 s; the test also takes "no sustained or growing oscillation" as under 1% over
+the last 2.5 s. Each 0.5 s window's largest angle off the settled one, from the kick:
+
+| Speed | First 0.5 s | 0.5-1 s | 1-1.5 s | 1.5-2 s | 5-10 s |
+| --- | --- | --- | --- | --- | --- |
+| 5 kt | 4.31 deg | 0.003 | 0.001 | 0.000 | 0.001 |
+| 15 kt | 4.33 deg | 0.018 | 0.007 | 0.003 | under 0.001 |
+| 30 kt | 4.39 deg | 0.008 | 0.003 | 0.001 | under 0.001 |
+
+Each way alike to the thousandth of a degree; residuals 1e-10 to 3e-9 m/s. The kick is gone
+within half a second, which says more about the model than about shimmy: a tyre that
+holds (static friction, no slip angle) drags its castering wheel back into line within about
+a trail's length of rolling, a time of trail over speed (31 ms at 5 kt). Shimmy needs the
+tyre's lateral give, a relaxation length, which this contact doesn't have; so the gate shows
+the integrator and the linkage bring in no oscillation of their own, not a shimmy margin.
+A tyre model with lateral compliance would need this gate again.
+
+Each stop: kicked from 25 degrees towards it at 40 rad/s, at 5, 15 and 30 kt either way, the
+stop takes an impulse on the first tick, the caster never passes 30 degrees, and it is back
+within 0.001 degree by 5 s. The stop reflects the caster rather than stopping it dead: the
+trapezoidal step bounds the angle at the substep's end, so a caster arriving at w leaves at
+up to -w. Traced at 5 kt, it met the stop at 36 rad/s and left at -28, the substep's
+impulses doing -44 J of work. The design asks the stop to add no energy, and it doesn't;
+whether it should also absorb, as a rubber bumper does, is left for review.
+
+Parked, a five degree kick either way stays at five degrees (a stationary tyre may hold the
+wheel off centre; the design asks for no forced recentring), and a kick of 3 rad/s turns the
+caster about 0.65 degree before the tyre holds it; the aircraft never moves faster than
+0.9 mm/s and nothing grows.
+
+Mutations caught: the trail cut to a tenth (a stop kick fails to solve, and a rolling kick
+misses the 10% gate) and the stop removed (the caster passes its limit and the integrator
+refuses the state).
+
 ## Not covered
 
-Steering at 15 and 30 kt, the stop's contact (not reached here; the shimmy gate checks both
-stops), roughness, and anything on grass. These windows are engineering estimates pending
-independent handling review, not handbook rows.
+Steering at 15 and 30 kt, roughness, anything on grass, and shimmy with a compliant tyre.
+These windows are engineering estimates pending independent handling review, not handbook
+rows.

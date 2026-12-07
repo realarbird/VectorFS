@@ -48,7 +48,8 @@ Since 7 December slice 1's first ground gates run, test-only, through a taxi har
 the 480 Hz integrator with the frozen profile: a braked trainer holds still at idle,
 run-up and full power, level and on grades, and slides where its brakes can't hold
 ([static hold](m7-static-hold.md)); full pedal at 5 kt turns inside both steering
-windows ([taxi steering](m7-taxi-steering.md)). The paragraph below predates them.
+windows, and a kicked nosewheel settles without shimmy at 0 to 30 kt
+([steering and shimmy](m7-taxi-steering.md)). The paragraph below predates them.
 
 Remaining slice 1 work includes contact assembly, the accepted 480 Hz integrator
 and mode hysteresis, steering/linkage dynamics, continuous roughness and recorded

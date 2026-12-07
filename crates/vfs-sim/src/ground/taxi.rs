@@ -412,6 +412,141 @@ mod tests {
         }
     }
 
+    /// The nosewheel kicked and left to settle with neutral pedals.
+    struct Kicked {
+        /// The kick's angle off where the caster had settled, degrees, and each tick's after it.
+        start: f64,
+        angles: Vec<f64>,
+        /// The caster's largest angle either way, degrees.
+        widest: f64,
+        /// Ticks in which its stop took an impulse; the largest residual, m/s; the CG's fastest
+        /// speed over the ground after the kick, m/s.
+        stop_ticks: usize,
+        residual: f64,
+        fastest: f64,
+    }
+
+    impl Kicked {
+        /// The largest angle off where it had settled from `from` s after the kick to `to` s.
+        fn envelope(&self, from: f64, to: f64) -> f64 {
+            let ticks = &self.angles[(from * 120.0) as usize..(to * 120.0) as usize];
+            ticks.iter().fold(0.0, |m, a| a.abs().max(m))
+        }
+    }
+
+    /// On the level with full fuel, straight at `knots` with neutral pedals and a PI hold on the
+    /// throttle (at 0, parked on full brakes at idle); after 30 s the caster set `angle` degrees
+    /// off where it had settled, within its stops, turning at `rate` rad/s, and 10 s more.
+    fn kick(knots: f64, angle: f64, rate: f64) -> Kicked {
+        let mut taxi = Taxi::new(0.0, 144.0, [0.0; 2]).unwrap();
+        let mut controls = neutral_controls();
+        let target = knots * 1852.0 / 3600.0;
+        if knots == 0.0 {
+            (controls.brake_left, controls.brake_right) = (1.0, 1.0);
+        }
+        let limit = taxi.profile.steering.as_ref().unwrap().caster_limit_rad;
+        let mut integral = 0.0;
+        let mut settled = 0.0;
+        let mut kicked = Kicked {
+            start: 0.0,
+            angles: Vec::new(),
+            widest: 0.0,
+            stop_ticks: 0,
+            residual: 0.0,
+            fastest: 0.0,
+        };
+        for tick in 0..40 * 120 {
+            let throttle = TAXI + 0.4 * (target - taxi.ground_speed()) + 0.1 * integral;
+            controls.throttle = if knots == 0.0 { IDLE } else { throttle.clamp(IDLE, FULL) };
+            if controls.throttle == throttle {
+                integral += (target - taxi.ground_speed()) * PHYSICS_DT;
+            }
+            if tick == 30 * 120 {
+                settled = taxi.state.caster_angle;
+                taxi.state.caster_angle = (settled + angle * DEG).clamp(-limit, limit);
+                taxi.state.velocity[9] = rate;
+                kicked.start = (taxi.state.caster_angle - settled) / DEG;
+            }
+            let substeps = taxi.tick(&controls).unwrap();
+            if tick < 30 * 120 {
+                continue;
+            }
+            let s = &taxi.state;
+            kicked.angles.push((s.caster_angle - settled) / DEG);
+            kicked.widest = kicked.widest.max(s.caster_angle.abs() / DEG);
+            kicked.stop_ticks += substeps.iter().any(|(d, _)| d.impulses[9] != 0.0) as usize;
+            kicked.residual = substeps.iter().fold(kicked.residual, |r, (d, _)| r.max(d.residual_mps));
+            kicked.fastest = kicked.fastest.max(taxi.ground_speed());
+        }
+        kicked
+    }
+
+    /// flight-model-m7.md's shimmy gate, rolling: at 5, 15 and 30 kt a five degree kick either
+    /// way with neutral pedals decays to 10% of itself within 5 s, and to 1% over the last 2.5 s
+    /// of the 10 s after it (no sustained or growing oscillation), every substep inside the
+    /// residual gate.
+    #[test]
+    fn a_kicked_nosewheel_settles_without_shimmy() {
+        for knots in [5.0, 15.0, 30.0] {
+            for angle in [5.0, -5.0] {
+                let k = kick(knots, angle, 0.0);
+                let windows: Vec<String> = (0..20)
+                    .map(|w| format!("{:.3}", k.envelope(w as f64 * 0.5, (w + 1) as f64 * 0.5)))
+                    .collect();
+                eprintln!(
+                    "{knots} kt, kicked {:+.1} deg: residual {:.1e} m/s; envelope each 0.5 s {}",
+                    k.start,
+                    k.residual,
+                    windows.join(" ")
+                );
+                assert!((k.start - angle).abs() < 1e-9);
+                assert!(k.envelope(5.0, 10.0) <= 0.1 * angle.abs(), "{knots} kt {angle}");
+                assert!(k.envelope(7.5, 10.0) <= 0.01 * angle.abs(), "{knots} kt {angle}");
+                assert!(k.residual <= 1e-6);
+            }
+        }
+    }
+
+    /// The same gate's stops and rest: at 5, 15 and 30 kt the caster kicked from 25 degrees
+    /// towards each stop at 40 rad/s meets it, never passes it, and comes back to within 10%
+    /// of the kick inside 5 s. Parked, a kick either way of 5 degrees, and of nothing at 3
+    /// rad/s, stays bounded: the angle never grows past the kick (a stationary tyre may hold it
+    /// off centre) and the aircraft doesn't move.
+    #[test]
+    fn a_nosewheel_kicked_into_its_stops_or_parked_stays_bounded() {
+        let limit = 30.0 + 1e-9;
+        for knots in [5.0, 15.0, 30.0] {
+            for side in [1.0, -1.0] {
+                let k = kick(knots, 25.0 * side, 40.0 * side);
+                eprintln!(
+                    "{knots} kt, kicked {:+.1} deg at {:+} rad/s: stop {} ticks, widest {:.3} deg, envelope 5-10 s {:.4} deg, residual {:.1e} m/s",
+                    k.start,
+                    40.0 * side,
+                    k.stop_ticks,
+                    k.widest,
+                    k.envelope(5.0, 10.0),
+                    k.residual
+                );
+                assert!(k.stop_ticks > 0 && k.widest <= limit, "{knots} kt {side}");
+                assert!(k.envelope(5.0, 10.0) <= 0.1 * k.start.abs(), "{knots} kt {side}");
+                assert!(k.residual <= 1e-6);
+            }
+        }
+        for (angle, rate) in [(5.0, 0.0), (-5.0, 0.0), (0.0, 3.0), (0.0, -3.0)] {
+            let k = kick(0.0, angle, rate);
+            let bound = k.envelope(0.0, 1.0);
+            eprintln!(
+                "parked, kicked {:+.1} deg at {rate:+} rad/s: within {bound:.3} deg, {:.3} deg at the end, fastest {:.1e} m/s, residual {:.1e} m/s",
+                k.start,
+                k.angles.last().unwrap(),
+                k.fastest,
+                k.residual
+            );
+            assert!(k.envelope(1.0, 10.0) <= bound && bound <= angle.abs().max(1.0), "{angle} {rate}");
+            assert!(k.fastest <= 0.001 && k.residual <= 1e-6, "{angle} {rate}");
+        }
+    }
+
     /// Full brakes throughout, from rest: 5 s at idle, the throttle run up to `throttle` over 5 s
     /// and that transient left 5 s to settle. Returns the aircraft and the controls.
     fn run_up(heading: f64, fuel: f64, grade: [f64; 2], throttle: f64) -> (Taxi, Controls) {
