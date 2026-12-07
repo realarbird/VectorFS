@@ -66,7 +66,11 @@ surface under it enters contact mode, and it holds until 3 m (`dynamics::advance
 One change from the harness: it holds the engine, fuel and control surfaces over the whole
 1/120 s tick and advances them once afterwards. Per substep is M3's contract, so the adapter
 would advance them every 1/480 s. That's a different discretization of the same equations,
-so the harness's gates rerun through the adapter (section 10).
+so the harness's gates rerun through the adapter (section 10). The prototype reran them,
+and they print the harness's values (m7-adapter-prototype.md). It costs time. On the cloud
+VM the prototype's tick takes 0.56 to 0.79 ms at the median, against the harness's 0.24 to
+0.42 ms. That's still about half the legacy contact-mode tick it replaces, at 1.45 to 1.50 ms
+(m7-preliminary-timing.md).
 
 ### 4. State
 

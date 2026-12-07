@@ -2554,12 +2554,24 @@ mod tests {
                 at(1.0)
             )
         };
-        for (name, grass) in [("smooth asphalt", None), ("rough grass", Some(Grass::Everywhere))] {
+        // The harness's tick, then the adapter prototype's, which runs M3's systems and the
+        // engine every substep (docs/design/m7-adapter-prototype.md).
+        for (who, name, grass) in [
+            ("harness", "smooth asphalt", None),
+            ("harness", "rough grass", Some(Grass::Everywhere)),
+            ("prototype", "smooth asphalt", None),
+            ("prototype", "rough grass", Some(Grass::Everywhere)),
+        ] {
+            LIVE.set(who == "prototype");
             let mut taxi = coasting(15.0, 4, grass);
+            LIVE.set(false);
             // Coasting from 15 kt with the engine cut: the contact's work is the same.
-            let controls = Controls { throttle: 0.0, ..neutral_controls() };
+            let mut controls = Controls { throttle: 0.0, ..neutral_controls() };
+            if let Some(live) = &taxi.live {
+                controls = checked_controls(&Controls { systems: Some(live.running), ..controls }).unwrap();
+            }
             let h = 1.0 / 480.0;
-            let (mut ticks, mut prepares) = (Vec::new(), Vec::new());
+            let (mut ticks, mut prepares, mut rates) = (Vec::new(), Vec::new(), Vec::new());
             for _ in 0..10 * 120 {
                 let s = taxi.state;
                 let start = Instant::now();
@@ -2567,15 +2579,40 @@ mod tests {
                     std::hint::black_box(taxi.prepare(&s, &controls, h).unwrap());
                 }
                 prepares.push(start.elapsed().as_secs_f64() * 1e6);
+                // The legacy engine, fuel and surface rates at the state, four times: once a
+                // substep in the prototype, once a tick in the harness.
+                let probe = taxi.probe(&s);
+                let start = Instant::now();
+                for _ in 0..4 {
+                    std::hint::black_box(derivatives(&probe, &controls, &taxi.env, &taxi.smooth).unwrap());
+                }
+                rates.push(start.elapsed().as_secs_f64() * 1e6);
                 let start = Instant::now();
                 std::hint::black_box(taxi.tick(&controls).unwrap());
                 ticks.push(start.elapsed().as_secs_f64() * 1e6);
             }
             eprintln!(
-                "{name}, 15 kt: tick {}; its four prepares {}",
+                "{who}, {name}, 15 kt: tick {}; its four prepares {}; four engine rates {}",
                 percentiles(ticks),
-                percentiles(prepares)
+                percentiles(prepares),
+                percentiles(rates)
             );
+            // The baseline: the legacy model's own contact-mode tick on the systems trainer,
+            // coasting from the prototype's state (its contact is the legacy model's own).
+            if who == "prototype" && grass.is_none() {
+                let mut s = SimulationState { contact_mode: true, ..taxi.legacy.clone() };
+                let mut legacy = Vec::new();
+                for _ in 0..10 * 120 {
+                    let start = Instant::now();
+                    s = std::hint::black_box(
+                        advance_with_autopilot(&s, &controls, &taxi.env, &taxi.aircraft, PHYSICS_DT, false)
+                            .unwrap(),
+                    );
+                    legacy.push(start.elapsed().as_secs_f64() * 1e6);
+                }
+                assert!(s.contact_mode && !s.crashed);
+                eprintln!("legacy, smooth asphalt, coasting: tick {}", percentiles(legacy));
+            }
         }
     }
 }

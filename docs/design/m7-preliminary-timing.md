@@ -43,3 +43,34 @@ run, didn't recur in the other three; a VM scheduling pause is the likely cause,
 - Allocations aren't counted.
 - A cloud VM isn't the M4. The design's numbers come from the M4 in release, through the live
   adapter, with nothing else running.
+
+## The adapter prototype's tick
+
+Added later the same day. The adapter prototype (m7-adapter-prototype.md) runs M3's systems
+and advances the engine, fuel and surfaces every substep, where the harness does them once a
+tick. That's the proposal's second question, and this puts a cost on it. The same test now
+times the prototype's tick too, coasting the same way. The systems engine's mixture is cut
+so it can't relight. Each run also times the legacy engine, fuel and surface rates at the
+state four times, which the prototype evaluates once a substep and the harness once a tick.
+And it times the legacy model's own contact-mode tick on the systems trainer, coasting from
+the prototype's state: four RK4 substeps, each with M3's systems. That's the tick the
+adapter would replace.
+
+The VM was noisier than for the first runs: the harness's median moved by up to 40% between
+runs. Eight runs, ranges over them. The last six timed the engine rates, and the last two
+the legacy tick.
+
+| Tick, coasting at 15 kt | p50 | p95 | p99 |
+| --- | --- | --- | --- |
+| Harness, smooth asphalt | 241–305 us | 321–417 us | 365–630 us |
+| Harness, rough grass | 295–423 us | 344–542 us | 362–988 us |
+| Prototype, smooth asphalt | 557–785 us | 595–1 206 us | 621–1 261 us |
+| Prototype, rough grass | 619–735 us | 685–959 us | 752–1 032 us |
+| Legacy contact mode, smooth asphalt | 1 453–1 502 us | 1 621–1 896 us | 1 651–2 000 us |
+
+Four of the legacy engine, fuel and surface rates take 159–215 us at the median, about 50
+us each. So the prototype's tick costs about 0.3 to 0.45 ms more than the harness's. The
+three extra rates are 0.12 to 0.16 ms of that. The rest is the systems' prepare, allocate and
+finish every substep and the probes between them, which aren't timed separately. Even so, the
+prototype's tick takes about half the legacy contact-mode tick it would replace, which
+evaluates the full force model sixteen times a tick.
