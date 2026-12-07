@@ -66,8 +66,8 @@ Every check passes. The binder is `Chart` in `ground/roughness.rs`, with the che
    gradient goes through the chart's axes in ECEF rather than local east and north.
 2. Radius: every point's chart distance is at most its straight-line distance and at least
    0.999998 of it.
-3. The 180th meridian: points 1 km either side map to -1 002.508 and +1 002.508 m east, 2
-   005.015263 m apart in the chart and in space.
+3. The 180th meridian: points about 1 km either side map to -1 002.508 and +1 002.508 m
+   east, and they're 2 005.015263 m apart both in the chart and in space.
 4. The normal: within 5.4e-7 rad of the roughened 2% plane's, against the 1e-5 allowed.
 5. The fade: the gradient matches central differences within 9.9e-9 of the RMS per metre,
    and all 1 100 dirt samples from 23.9 to 25 km pass the field's caps. The first run failed
