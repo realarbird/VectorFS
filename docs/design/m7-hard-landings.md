@@ -83,4 +83,4 @@ contact places each wheel from the CG, which sits about 2 cm from that origin fo
 So the mains started 4.17 cm clear by the contact's own geometry rather than 2 cm (the nose
 outside the contact band), and each fall took a few milliseconds longer. The sink at first
 contact is measured directly, and it matches each case's within 0.2 m/s (0.96 m/s for 1 m/s,
-2.80 for the mains-first case, where the extra height is the nose-up rotation's).
+2.80 for the mains-first case; why that one lost the most wasn't investigated).
