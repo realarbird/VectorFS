@@ -108,6 +108,7 @@ The test-only 480 Hz integrator consumes the resulting mass and geometry.
 Checks on the authored trainer rotate the gear order through all three slots.
 Other fixtures distinguish left and right wheel inertias, radii and surface
 availability, and compare the steered centre and axle with an independent finite
-rotation. Live surface and normal-support binding, gyroscopic and transport
-prediction, dependency recording, v4 replay and the physical and performance
-gates remain open. [Contact integration](m7-contact-integrator.md)
+rotation. Gyroscopic, rotating-frame and steered-axle transport prediction is
+in `ground/predict.rs` (7 December). Live surface and normal-support binding,
+dependency recording, v4 replay and the physical and performance gates remain
+open. [Contact integration](m7-contact-integrator.md)

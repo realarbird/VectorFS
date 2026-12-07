@@ -114,6 +114,14 @@ fn check(state: &State, policy: Policy) -> Result<(), Failure> {
     Ok(())
 }
 
+/// `attitude` right-multiplied by the exponential of a body-axis rotation vector, then normalized.
+pub(super) fn turned(attitude: Quat, rotation: Vec3) -> Result<Quat, SimError> {
+    let angle = hypot(&rotation);
+    let factor = if angle == 0.0 { 0.5 } else { sin(0.5 * angle) / angle };
+    let increment = [cos(0.5 * angle), rotation[0] * factor, rotation[1] * factor, rotation[2] * factor];
+    qnormalize(qmul(attitude, increment)).map_err(SimError::from)
+}
+
 /// Returns a candidate, never writes the supplied accepted state. A tick's four substeps are
 /// committed together by the eventual engine adapter; a failed fourth substep publishes none.
 pub(super) fn tick<'a>(
@@ -248,11 +256,7 @@ fn substep(old: &State, policy: Policy, mut p: Prepared<'_>) -> Result<(State, D
             let position_ecef =
                 std::array::from_fn(|i| old.position_ecef[i] + 0.5 * H * (old.velocity[i] + velocity[i]));
             let rotation: Vec3 = std::array::from_fn(|i| 0.5 * H * (old.velocity[3 + i] + velocity[3 + i]));
-            let angle = hypot(&rotation);
-            let factor = if angle == 0.0 { 0.5 } else { sin(0.5 * angle) / angle };
-            let increment =
-                [cos(0.5 * angle), rotation[0] * factor, rotation[1] * factor, rotation[2] * factor];
-            let attitude = qnormalize(qmul(old.attitude, increment)).map_err(SimError::from)?;
+            let attitude = turned(old.attitude, rotation)?;
             let wheel_angle = std::array::from_fn(|i| {
                 old.wheel_angle[i] + 0.5 * H * (old.velocity[6 + i] + velocity[6 + i])
             });

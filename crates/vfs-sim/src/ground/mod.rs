@@ -3,6 +3,7 @@ mod assembly;
 mod integrate;
 mod mass;
 mod material;
+mod predict;
 mod roughness;
 mod solver;
 mod steering;
