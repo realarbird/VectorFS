@@ -2615,4 +2615,129 @@ mod tests {
             }
         }
     }
+
+    /// The take-off roll, decomposed (docs/design/m7-adapter-prototype.md): check 7's take-off on
+    /// the legacy model and through the prototype, from the brakes' release to lift-off, in 5 m/s
+    /// bands of ground speed along the runway. A measurement: nothing is gated.
+    #[test]
+    fn the_take_off_roll_decomposed() {
+        /// One tick of the roll: the public state before it, its controls, the state after.
+        type Tick = (SimulationState, Controls, SimulationState);
+        let mut taxi = Taxi::live(0.0, 144.0, [0.0; 2]).unwrap();
+        let start = pose(&taxi.legacy, &taxi.env).height;
+        let running = taxi.live.as_ref().unwrap().running;
+        let lifted = |s: &SimulationState, env: &EnvironmentSnapshot| pose(s, env).height - start > 0.3;
+        let mut legacy: Vec<Tick> = Vec::new();
+        let (mut s, mut pilot) = (taxi.legacy.clone(), Pilot::default());
+        for tick in 0..70 * 120 {
+            let t = tick as f64 / 120.0;
+            if lifted(&s, &taxi.env) {
+                break;
+            }
+            let controls = checked_controls(&Controls {
+                systems: Some(running),
+                ..pilot.take_off(&pose(&s, &taxi.env), t)
+            })
+            .unwrap();
+            let next =
+                advance_with_autopilot(&s, &controls, &taxi.env, &taxi.aircraft, PHYSICS_DT, false).unwrap();
+            legacy.push((s, controls, next.clone()));
+            s = next;
+        }
+        let mut prototype: Vec<Tick> = Vec::new();
+        let mut pilot = Pilot::default();
+        for tick in 0..70 * 120 {
+            let t = tick as f64 / 120.0;
+            if lifted(&taxi.legacy, &taxi.env) {
+                break;
+            }
+            let before = taxi.legacy.clone();
+            let controls = pilot.take_off(&pose(&before, &taxi.env), t);
+            taxi.tick(&controls).unwrap_or_else(|e| panic!("the tick at {t} s failed: {e:?}"));
+            let checked = checked_controls(&Controls { systems: Some(running), ..controls }).unwrap();
+            prototype.push((before, checked, taxi.legacy.clone()));
+        }
+        /// Per band: ticks, distance (m), the aerodynamic-and-propulsive and the ground's force
+        /// along the runway (N, summed), pitch (rad, summed) and propeller speed (rpm, summed).
+        /// Added after the first run: the support the ground must give, the weight less the
+        /// aerodynamic-and-propulsive force's upward share (N, summed).
+        #[derive(Clone, Copy, Default)]
+        struct Band {
+            ticks: usize,
+            distance: f64,
+            air: f64,
+            ground: f64,
+            pitch: f64,
+            rpm: f64,
+            support: f64,
+        }
+        let rotate_at = 51.0 * 1852.0 / 3600.0;
+        let decompose = |ticks: &[Tick]| -> ([Band; 8], Band) {
+            let mut bands = [Band::default(); 8];
+            let mut rotation = Band::default();
+            for (before, controls, after) in &ticks[10 * 120..] {
+                let at = from_ecef(before.position);
+                let [north, _, down] = ned_basis(at.lat, at.lon);
+                let speed = dot(before.velocity, north);
+                let acceleration = (dot(after.velocity, north) - speed) / PHYSICS_DT;
+                let mass = mass_properties(&taxi.aircraft, before.fuel).mass;
+                let air =
+                    crate::aerodynamics::evaluate_forces(before, controls, &taxi.env, &taxi.smooth).unwrap();
+                let air = rotate(before.attitude, air.force);
+                let support = mass * normal_gravity(at.lat, at.altitude) + dot(air, down);
+                let air = dot(air, north);
+                let tick = Band {
+                    ticks: 1,
+                    distance: dot(sub(after.position, before.position), north),
+                    air,
+                    ground: mass * acceleration - air,
+                    pitch: pose(before, &taxi.env).pitch,
+                    rpm: before.rpm,
+                    support,
+                };
+                let add = |b: &mut Band| {
+                    b.ticks += tick.ticks;
+                    b.distance += tick.distance;
+                    b.air += tick.air;
+                    b.ground += tick.ground;
+                    b.pitch += tick.pitch;
+                    b.rpm += tick.rpm;
+                    b.support += tick.support;
+                };
+                add(&mut bands[((speed / 5.0).floor().max(0.0) as usize).min(7)]);
+                if hypot(&before.velocity) >= rotate_at {
+                    add(&mut rotation);
+                }
+            }
+            (bands, rotation)
+        };
+        let show = |b: &Band| {
+            let n = b.ticks.max(1) as f64;
+            format!(
+                "{:5.2} s {:6.1} m, air {:+6.0} N, ground {:+6.0} N ({:.4} of {:5.0} N), pitch {:+5.2} deg, {:4.0} rpm",
+                b.ticks as f64 / 120.0,
+                b.distance,
+                b.air / n,
+                b.ground / n,
+                -b.ground / b.support,
+                b.support / n,
+                b.pitch / n / DEG,
+                b.rpm / n
+            )
+        };
+        let (old, old_rotation) = decompose(&legacy);
+        let (new, new_rotation) = decompose(&prototype);
+        for (i, (a, b)) in old.iter().zip(&new).enumerate() {
+            eprintln!("{:2}-{:2} m/s  legacy {}  |  prototype {}", 5 * i, 5 * i + 5, show(a), show(b));
+        }
+        eprintln!("rotation    legacy {}  |  prototype {}", show(&old_rotation), show(&new_rotation));
+        let total = |bands: &[Band; 8]| bands.iter().map(|b| b.distance).sum::<f64>();
+        eprintln!(
+            "the roll: legacy {:.1} m in {:.2} s, prototype {:.1} m in {:.2} s",
+            total(&old),
+            (legacy.len() - 10 * 120) as f64 / 120.0,
+            total(&new),
+            (prototype.len() - 10 * 120) as f64 / 120.0
+        );
+    }
 }

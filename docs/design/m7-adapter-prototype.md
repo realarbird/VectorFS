@@ -204,6 +204,41 @@ start from. Nothing in the profile or the pilot changes.
   attitude and the mean propeller speed. And the same from rotation (the pitch pilot's start,
   51 kt) to lift-off.
 
+Results (`the_take_off_roll_decomposed`, in `ground/taxi.rs`). After the first run one derived
+column was added to the printout, nothing else: the support the ground must give, the weight
+less the aerodynamic-and-propulsive force's upward share, so the ground's share can be read as
+a coefficient of it.
+
+| Ground speed | Legacy: time, distance | Prototype: time, distance | Air, both | Ground: legacy | Ground: prototype |
+| --- | --- | --- | --- | --- | --- |
+| 0-5 m/s | 3.29 s, 8.4 m | 3.85 s, 9.5 m | +1 746 N | -40 N (0.0035) | -239 N (0.0208) |
+| 5-10 m/s | 3.17 s, 23.8 m | 3.58 s, 26.8 m | +1 865 N | -46 N (0.0040) | -250 N (0.0216) |
+| 10-15 m/s | 3.07 s, 38.3 m | 3.43 s, 42.9 m | +1 942 N | -52 N (0.0044) | -257 N (0.0220) |
+| 15-20 m/s | 3.02 s, 52.8 m | 3.39 s, 59.4 m | +1 972 N | -57 N (0.0048) | -264 N (0.0224) |
+| 20-25 m/s | 3.06 s, 68.9 m | 3.43 s, 77.3 m | +1 951 N | -60 N (0.0051) | -268 N (0.0227) |
+| 25-30 m/s | 3.67 s, 101.7 m | 3.93 s, 108.6 m | +1 617 N | -43 N (0.0072) | -150 N (0.0247) |
+| 30-35 m/s | 4.67 s, 152.3 m | 4.72 s, 153.9 m | +1 259 N | -23 N | -36 N |
+| 35-40 m/s | 0.22 s, 7.6 m | 0.21 s, 7.3 m | +1 060 N | -1 N | 0 N |
+
+The ground's share is given with its coefficient of the support (11.5 to 11.8 kN on the roll,
+falling as the wing lifts after rotation). The aerodynamic-and-propulsive force agrees within
+5 N in every band, the pitch within 0.11 degrees and the propeller speed within 1 rpm. From
+rotation (51 kt) to lift-off the two take 7.79 s and 241.8 m against 7.99 s and 247.5 m. The
+whole difference is the ground's: about 200 N more resistance through the prototype before
+rotation, where 26.3 of the 32.0 m accumulate, and less after it as the wing takes the weight
+(5.7 m).
+
+The legacy model's tyre loses its rolling resistance. Its longitudinal force has the same
+0.018 rolling term, but that force also drives the wheel (`drive = -fx r - 0.02 omega`), so in
+free rolling the bristle and slip terms settle the force at what the wheel's spin-up and its
+bearing need. On the trainer's wheels (nose 0.4 kg m^2 at 0.23 m, mains 0.8 at 0.3) that's
+25.3 a N for spin-up and 0.82 v N for the bearings: 39 N at 0-5 m/s and 60 N at 20-25 m/s,
+against 40 N and 60 N measured. The prototype's 0.0208 to 0.0227 is the profile's 0.018 rolling
+coefficient, the same spin-up (about 0.003) and about 20 N more at speed, not yet located. So
+the prototype's longer roll is the profile's rolling resistance doing what the legacy model's
+can't. Slice 4 calibrates the roll against the handbook; this says which term to look at, and
+that the legacy roll isn't the reference to match.
+
 ## Question 1, measured: what the sensors would read
 
 The proposal's first question is which contact force `sensors::read_sensors` should take for an
