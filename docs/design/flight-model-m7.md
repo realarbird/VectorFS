@@ -12,7 +12,9 @@ requires an override when the resolved material differs from the canonical class
 The proposed achieved-RMS roughness spectrum and spring-based steering estimate
 are in [m7-profile-revision.md](m7-profile-revision.md), superseding the original
 grass/dirt roughness and unsupported linkage-stiffness estimates below. They
-remain pending independent approval; no M7 trajectory fitting is authorised.
+remained pending independent approval until 7 December 2026, when Claude approved
+them for slice 1's physical gates ([decision](m7-profile-revision.md#claudes-decision-7-december-2026)).
+Fitting coefficients to trajectories is still not authorised before slice 4.
 
 ## Implementation checkpoint (6 November 2026)
 
