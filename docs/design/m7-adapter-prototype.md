@@ -308,3 +308,39 @@ where today's cockpit shows it swinging. That would be wrong. The mean's cost is
 ground, at 120 Hz. A ball is a damped instrument, and how the cockpit's ball filters its input
 is the display's business. This changes the proposal's answer to its first question. The
 proposal now recommends the mean (m7-live-adapter.md, section 5).
+
+### What the cockpit shows of the jitter
+
+Measured afterwards, for the second half of question 1 (does the jitter need damping before the
+display?). Not a gate, and not committed: a scratch test dumped each tick's slip and load factor
+from both candidates on the prototype at 15 kt on rough grass (the last 10 s of 25, as above), at
+15 kt on smooth asphalt, and through check 8's touchdown (from 1 s before contact mode begins to
+5 s after), and a script ran them through the displays' own arithmetic at 120 and 60 frames a
+second.
+
+The native cockpit draws the slip ball in one place, the turn coordinator
+(`vfs-avionics`, `steam_gauges.rs`), from `InstrumentReadings::slip_ball`, which already follows
+the sensors' slip through a first-order lag of 0.18 s (`state.rs`), stepped each frame. The
+pilot's head sway (`vfs-app`, `cockpit.rs`, `HeadMotion`) takes the raw slip through its own
+1.6 Hz spring. The detached PFD (`displays.rs`) draws its ball from the raw slip, but only a
+test builds that panel; the app doesn't show it.
+
+| Rough grass, 15 kt | Smooth | Mean |
+| --- | --- | --- |
+| Slip, RMS about its mean | 0.19 deg | 2.35 deg |
+| Slip, RMS from tick to tick | 0.023 deg | 0.54 deg |
+| Turn coordinator's ball, RMS | 0.016 | 0.094 |
+| Its ball, RMS from frame to frame at 60 frames a second | 0.002 | 0.030 |
+| Head's side sway, RMS | 0.07 mm | 0.36 mm |
+
+The ball's unit is its scale on the dial: one is 0.18 of the dial's radius, two and a half
+times the ball's own radius. So through the mean the ball wanders about a quarter of its radius
+on rough grass, and the head about a third of a millimetre. At 120 frames a second the ball's
+RMS is the same. On smooth asphalt neither candidate moves anything (every RMS 0.001 or less). At
+touchdown the mean's 13.06 degree side load moves the ball 0.37 and the head 3.2 mm; the smooth
+candidate's 0.36 degrees, 0.027 and 0.1 mm.
+
+So the jitter needs no new damping in the cockpit: the instrument's existing lag takes out the
+tick-to-tick part, and what's left is the ball wandering with the ground's side loads. If the
+detached PFD is ever shown, its ball should read `slip_ball` too: on the raw slip it would
+wander 3.7 of its 5-unit radius.

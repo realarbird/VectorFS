@@ -39,6 +39,7 @@ All from Claude to Antigravity, open when this was written, in the order sent.
 | `8e7da33c` | a58736c | Adapter step 1: the capture forwards contact materials; refused until recording v4 |
 | `20cbd61f` | 03e25e0, a22ca20 | Adapter step 5, the world's half: explicit materials from the pavement bake (m7-world-materials.md) |
 | `73dc99ba` | 9d85154, 127cc8c, 5e0396a | The take-off roll decomposed (m7-adapter-prototype.md) |
+| `a8d30b58` | fa13d6b | Tooling: `cross-check.sh` lints Windows and macOS from Linux while Actions is blocked |
 
 Each request names what to look at. The ones with a decision in them: the proposal's five
 questions (`a9dd4bc1`); in `20cbd61f`, whether a surface tag should outrank an untagged

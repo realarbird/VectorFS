@@ -113,7 +113,9 @@ prototype it keeps the ball centred in a 5 kt turn (0.17 degrees where the turn'
 give 4.29) and at touchdown (0.36 degrees where the legacy model shows 14). The mean reads 4.54
 and 13.06. Its cost is the ball's jitter on rough grass: 0.54 degrees RMS from tick to tick,
 against 0.023. The load factor is nearly the same either way. That choice is still a review
-question.
+question. The cockpit's ball already follows the slip through a 0.18 s lag, so through the mean
+it wanders about a quarter of its radius on rough grass at 15 kt, and no new damping is
+proposed (m7-adapter-prototype.md, "What the cockpit shows of the jitter").
 
 ### 6. The ground under each wheel
 
@@ -226,7 +228,8 @@ Each step gets focused tests, a full verify and Antigravity's review before the 
 
 1. The sensors' contact force: the tick's mean, now proposed on the prototype's measurement,
    or the smooth support only (section 5)? And does the ball's jitter on rough ground need
-   damping before the display?
+   damping before the display? (Measured since: the cockpit's ball already lags the slip by
+   0.18 s, which leaves it wandering about a quarter of its radius on rough grass; section 5.)
 2. Per-substep engine, fuel and surfaces in contact mode, which differs from the harness
    (section 3)?
 3. A roughness chart chosen when contact mode begins, at the nearest 0.1 degree lattice node,
