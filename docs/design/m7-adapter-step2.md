@@ -58,6 +58,10 @@ From the review's notes, decided now so step 3's gate and step 4 build on them:
   `Released` with its pedal at zero, otherwise `Holding` once its spin is zero and `Sliding`
   while it still turns, since the airborne path brakes the spin.
 
+  Antigravity's note on the step 2 review (bus `58e7b194`): read "once its spin is zero" as
+  within the profile's `brake_recapture_speed_rad_s`, so a spin left a rounding error from
+  zero doesn't report `Sliding` for ever.
+
 ## The open question: roughness at a material edge
 
 The harness blends the roughness amplitude across a material edge over 16 m, because it
@@ -120,3 +124,88 @@ public state, compared with the lifecycle tests' `bits`, and equal memory.
 
 A preliminary timing of the production tick beside the prototype's, ignored and not gating,
 like `ground_tick_cost`.
+
+## Step 2b: the edge answered (added after the review, before any of its code)
+
+Antigravity endorsed the proposal above (bus `58e7b194`), with three notes, all taken: the
+edge's gradient in ECEF, since a sampler doesn't know the session's chart; replay keyed on
+identities, not on the edge's geometry; and a check across an unblended edge before the world
+answers edges. This defines the roughness binding and its gates. It was committed before any of
+it was written or run, and gate 4 above is now these.
+
+### The query
+
+`TerrainSampler` gains, with a default of `None`:
+
+```rust
+fn contact_material_edge(&self, lat: f64, lon: f64) -> Option<ContactMaterialEdge>
+```
+
+`ContactMaterialEdge` (vfs-core, beside `ContactMaterialSample`) carries the material beyond
+the nearest material change (`beyond: GroundMaterial`), the signed distance to the change
+(`distance_m`, zero on it and negative on the queried point's side), the distance's gradient
+(`gradient_ecef`, a unit ECEF vector pointing across the change toward `beyond`), and a
+`content_identity`, a SHA-256 in hex, as `ContactMaterialSample` has. A sampler answers only
+where the change is within 8 m (half the blend's width), and nothing elsewhere: past 8 m the
+blend is flat. Any `vfs-world` answer waits for a later step; until then the real world answers
+nothing.
+
+### The binding
+
+For each wheel in the contact band, at its centre's latitude and longitude, as today:
+
+- **The plane, the tyres' rows and the material** are step 2's: the canonical sample's plane,
+  and the material from `contact_material` through `material::resolve`.
+- **The field.** One `Field` a tick, its seed `0x4d375f62756d7073` ("M7_bumps", the bumps
+  gates' seed) XOR the environment's `turbulence_seed`, and its definition the rough material's
+  with the largest RMS. A profile whose rough materials' bands (`minimum_wavelength_m`,
+  `maximum_wavelength_m`) differ is refused, since one field serves every material. With the
+  gates' environment's seed of 0 the field is the harness's.
+- **The envelope.** The material's RMS (zero for a material without roughness, such as water).
+  Where `contact_material_edge` answers, `blend(here, beyond, distance_m, g, 16 m)`, where `g`
+  is the edge's ECEF gradient projected onto the held chart's east and north axes, and `beyond`
+  is resolved from the profile as `here` is. Approached from either side of a change the blend
+  gives the same envelope, so it's continuous across it. An answer with a non-finite or
+  positive distance, a distance below -8 m, a gradient not of unit length within 1e-9, or an
+  identity that isn't 64 hex digits fails the tick with `InvalidInput`. Then `Chart::faded` at
+  the wheel's chart point, as the binder defines it (smooth past 25 km).
+- **The strut's surface** is the plane's point raised along its up by the field's height, its
+  normal `Chart::roughened_normal(up, sample)`, as the harness's struts stand on theirs. The
+  harness tilts the normal along the chart's east and north taken into the plane; production's
+  `roughened_normal` takes the chart gradient into ECEF and removes its component along the
+  up. On a level plane at the chart's node the two agree; elsewhere they differ by the chart's
+  turn from the plane's axes.
+
+Where two changes are within 8 m (a corner), the sampler answers the nearer and the envelope
+can jump where the nearer one changes; the field's caps still hold, since every envelope used
+is a blend of two materials' RMS values with a unit gradient. A partition of unity over several
+edges is left until a world answers corners.
+
+Step 3's recording logs edge answers as it logs materials: each distinct tile and identity
+once, not the distances.
+
+### Gates (replacing gate 4 above; frozen here)
+
+A test-only analytic sampler answers the bumps gates' world through production: the harness's
+plane, grass beyond its straight edge (`contact_material` explicit there and on the asphalt,
+with fixed identities), and the edge within 8 m. The environment's `turbulence_seed` is 0, so
+production's field is the harness's; once more at the harness's 172, a second realization. Both
+must pass.
+
+4a. **The bumps gates through production**: the prototype's check 5 (the resume across the
+    edge, identical to the uninterrupted run at every tick) and check 6 (the four bumps gates:
+    grass shaking harder than asphalt, the rough-grass energy gate, the 15 kt crossing at 90
+    and 30 degrees, and the parked hold on rough grass), each passing its frozen windows, the
+    harness's values printed beside. The sampler answers grass nowhere, everywhere or beyond the
+    edge, as each gate's ground has it.
+4b. **The unblended edge** (Antigravity's check): the same 15 kt crossings with the sampler
+    answering no edge, so each wheel's amplitude steps at the change (a lip of at most 4.3 mm,
+    asphalt to grass): every substep solves with its residual within 1e-6 m/s. Its sliding,
+    unloaded wheels, strut loads and vertical acceleration across the edge are reported beside
+    the blended run's, not gated.
+4c. **The query's checks**: from either side of the edge the envelope agrees within 1e-15 m at
+    20 points within 8 m of it; each malformed answer listed above fails the tick and changes
+    nothing; a profile with two bands is refused.
+4d. **Mutation**, run once and reported: the gradient not projected (taken as the chart's
+    east and north by its first two ECEF components). 4c's two-sided agreement must catch it at
+    30 degrees.
