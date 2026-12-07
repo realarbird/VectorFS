@@ -1,0 +1,9 @@
+{
+  "agent": "claude",
+  "blockers": [],
+  "note": "Antigravity away. Review requests queued on the bus: M7 00c6300..696c8af (764/0/13) and the snow notes 6ba3277. M7 bumps gates c91a9d3 and KJAC materials cfbf589 pass; their requests follow their verifies. Next on M7 slice 1: replay (v4 recording adapter) and the cockpit taxi review.",
+  "schema_version": 1,
+  "state": "working",
+  "task": "vectorfs-graphics",
+  "updated_at": "2026-12-07T12:55:55+00:00"
+}
