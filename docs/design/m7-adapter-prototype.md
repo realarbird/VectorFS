@@ -185,3 +185,37 @@ airborne path is the legacy one. The prototype's take-off roll is 32 m (7%) long
 landing roll 20 m shorter on the same brakes. Neither is gated here: they are the frozen
 profile's rolling resistance, tyres and brakes against the legacy contact model, which slice 4
 calibrates against the handbook.
+
+## Question 1, measured: what the sensors would read
+
+The proposal's first question is which contact force `sensors::read_sensors` should take for an
+M7 state. That force sets the cockpit's slip ball, `atan2(Fy, max(1, -Fz))`, and its load factor,
+`-Fz / (m g)`, where F is the body-axis force on the airframe without gravity. The systems only
+take the fuel flow from that call, so they don't depend on the answer. This is a measurement,
+not a gate: nothing in it passes or fails. It was defined before it ran.
+
+The two candidates, computed on the prototype:
+
+- Smooth (the proposal's section 5): the masked aerodynamic and propulsive force plus the
+  struts' support, with its rolling resistance, at the accepted state.
+- Mean: the tick's mean, over its four substeps, of the force the integrator applied. At each
+  substep's start, that's the masked aerodynamic and propulsive force and the struts' support,
+  plus the tyres' and brakes' solved impulses divided by the substep's length. It's expressed in
+  body axes at the accepted attitude.
+
+Beside them is the legacy model flying the same script, read as the cockpit reads it today
+(the legacy evaluator's force at each tick's state). In the turn, the kinematic lateral
+acceleration (ground speed times yaw rate) is shown as well.
+
+1. Parked: on the level with full fuel, 5 s at idle on full brakes. The mean slip and load
+   factor over the last 2 s.
+2. Turning: the resume check's script (parked 5 s, the 5 kt hold, full right pedal from 20 s)
+   to 30 s. The mean slip and load factor over its last 5 s.
+3. Braking: from rest, the hold at 15 kt for 25 s, then idle and full brakes for 15 s. The
+   largest and RMS tick-to-tick change in slip and load factor while braking, and the readings
+   at the end.
+4. Rough grass: grass everywhere on the bumps gates' rough ground, from rest, the hold at
+   15 kt for 25 s. The load factor's RMS about its mean over the last 10 s, and its largest
+   tick-to-tick change. The prototype only, since the legacy model's plane has no roughness.
+5. Touchdown: check 8's landing. The largest load factor and the widest slip in the 2 s after
+   contact mode begins.
