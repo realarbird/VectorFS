@@ -82,6 +82,16 @@ Residuals are the largest of any substep, m/s. Neither model's crash check fired
   0.46 m/s of drift to the right; the tyres' side friction below the CG then rolls the aircraft
   right, which is consistent with it, though not separated from other causes.
 
+Case 10's attitude, as built (a note after the run, from Antigravity's review, bus `3dd77837`):
+the 10 degrees turn the trim about the body's own vertical axis, which the 13.7 degree pitch tilts,
+so the case is crabbed and slightly banked. Taken apart as heading, pitch and roll from the
+trim's, it's 10.3 degrees of heading, the pitch 13.5 degrees, and the right wing 2.4 degrees down
+(the body axes forward, right and down, as the trainer's gear positions give them). The review
+read the bank as left wing down, which would explain the left strut's deeper travel; with the
+right wing down it doesn't, and the left main's 0.85 against the right's 0.45 is consistent with
+the tyres' side friction from the crab rolling the aircraft left, though not separated from
+other causes.
+
 One difference from the definition, found after the run and left as it ran: the setup measured
 the wheels' clearance from the body's reference origin, as if the CG were there, but the
 contact places each wheel from the CG, which sits about 2 cm from that origin for this loading.
