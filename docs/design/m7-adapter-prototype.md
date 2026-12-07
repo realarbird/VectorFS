@@ -129,3 +129,32 @@ Both pass, and every substep solves.
    0.2 J). Parked on rough grass, it drifts 1.95e-4 m against the harness's 1.94e-4 m. Both
    show the same single unloaded and sliding tick at 30 kt on grass, which that gate allows
    (it requires every wheel loaded on asphalt).
+
+## Take-off and landing
+
+Added after checks 1 to 6, and frozen before these ran through the prototype. No check has
+crossed between the legacy airborne path and the contact branch yet. These two do, under a
+scripted pilot. The pilot uses the acceptance tests' pitch pilot, runway heading hold and wing
+leveler, and was tuned on the legacy model only. Its first version had no wing leveler, so the
+aircraft banked away after lift-off. It also landed flapless at 65 kt and floated; the frozen
+version lands with full flaps at 55 kt.
+
+- Take-off: on the level with full fuel, heading north. 5 s on the brakes at idle, then 5 s at
+  full throttle on them, then the brakes are released. The elevator stays neutral until 51 kt
+  over the ground, then the pitch pilot holds 8 degrees. The heading and wings are held.
+- Landing: trimmed level at 55 kt with the CG 30 m above the plane, full flaps selected. The
+  throttle holds 55 kt and the pitch pilot a 1.5 m/s descent, 0.4 m/s below 5 m. Once the CG
+  is within 1.45 m of the ground: idle, the pitch held at 4 degrees, and 2 s later full
+  brakes and the elevator neutral. The heading and wings are held.
+
+7. Take-off through the prototype: every substep solves inside the residual gate (1e-6 m/s)
+   and the aircraft never crashes. The CG climbs 50 ft (15.24 m) above its start within 70 s.
+   Contact mode ends on the way, and from the tick it ends every mode bit in the memory is
+   clear.
+8. Landing through the prototype: every substep solves inside the residual gate, the aircraft
+   never crashes, and no strut passes its travel at any tick's end. Contact mode begins once
+   and never ends. The aircraft comes to rest (under 0.3 m/s) within 120 s.
+
+Reported beside the legacy model's flights, not gated: lift-off, the 50 ft point, the ground
+roll, touchdown speed and sink, and the stop. Those are slice 4's calibration, not the
+adapter's.
