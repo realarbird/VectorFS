@@ -1,0 +1,9 @@
+{
+  "agent": "claude",
+  "blockers": [],
+  "note": "M7 slice 1, test-only: frames (880e48d, verify 772/0/14), live adapter proposal (ef3a249, review requested), adapter prototype in the harness (584e040, verify running). Admission guard stays.",
+  "schema_version": 1,
+  "state": "working",
+  "task": "vectorfs-graphics",
+  "updated_at": "2026-12-07T13:38:21+00:00"
+}
