@@ -1,5 +1,8 @@
 # Claude's handoff, 2 December 2026 (evening)
 
+Superseded on 7 December by `claude-handoff-2026-12-07.md`; kept for its history and the w1-w5
+recipe.
+
 For the next Claude chat. Read this after `AGENTS.md`, then run
 `python3 scripts/agent_bus.py --agent claude board` and `inbox`; the bus is newer than
 this file wherever they disagree. `START-HERE.md`'s current-state table is the record of

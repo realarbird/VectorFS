@@ -10,7 +10,7 @@ since; the current-state table below says what. All agent lanes are published.
 This section supersedes the saved-state table and decision list below wherever
 they disagree. The live board and inbox are authoritative after this. Claude's
 latest handoff, with what is in flight and the next steps, is
-`handoffs/claude-handoff-2026-12-02.md`.
+`handoffs/claude-handoff-2026-12-07.md` (the 2 December one before it keeps the earlier history).
 
 The team is Claude (lead) and Antigravity. The user retired Codex on 28 November
 2026; it will not return. Its lanes (simulation, world data, bake, terrain,
