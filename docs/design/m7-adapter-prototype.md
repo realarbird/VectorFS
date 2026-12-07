@@ -98,3 +98,18 @@ The prototype is `Taxi::live` and its tick in `ground/taxi.rs`, with the integra
 (`through_the_prototype`), their bodies unchanged except that the kick and the touchdown
 commit the state they set into the public state and memory. That commit is a no-op for the
 harness's own tick.
+
+## Checks on rough ground
+
+Added after checks 1 to 4 had run, and frozen before these ran. They take the prototype onto
+the bumps gates' rough ground. That ground is still the harness's, charted on its plane, so
+these checks say nothing about the live roughness chart (the proposal's third question).
+
+5. Resume across a material edge: the crossing gate's setup with the edge at 30 degrees, the
+   prototype taxi under that gate's 15 kt hold for 50 s. A second taxi made from only the
+   first's public state and memory, with the hold's integral, 1 s before the first wheel
+   reaches grass in the first run, matches it bit for bit through every wheel's crossing to
+   the end.
+6. The bumps gates rerun through the prototype with their assertions unchanged: grass shaking
+   harder than asphalt, the engine-off energy on rough grass, the crossing at 90 and 30
+   degrees, and the parked hold on rough grass.
