@@ -53,4 +53,26 @@ adapter's work, still open.
 
 ## Results
 
-Not yet run.
+Every query agrees with its source; none is stale and every one resolves.
+
+| Queries | Count | Material | Disagreements |
+| --- | --- | --- | --- |
+| Runway (01 and 19, the same strip each way) | 462 | asphalt, inferred, friction 0.78 | 0 |
+| Taxiway centrelines | 921 | asphalt, as the bake | 0 |
+| Aprons | 3 595 | asphalt, as the bake | 0 |
+| Taxiways on the runway | 8 | asphalt; height, normal, surface and friction those of the runways alone, bit for bit | 0 |
+| Outside the pavement | 5 231 | grass, inferred, friction 0.42 | 0 |
+
+Not gated: the 123 taxiway points on the two corridors with an OSM surface tag resolve as
+inferred asphalt, not explicit, as expected while the world leaves `contact_material` at its
+default. Their material agrees; their provenance waits for the live adapter, which must
+also carry the bake's material identity into the recording.
+
+The bake's materials are all asphalt (29 taxiways and 2 aprons inferred, 2 taxiways
+tagged), and the world's canonical surface has no concrete, so a concrete feature would
+resolve as inferred asphalt; the test reads each feature's material from the bake and would
+report that disagreement. A mutation is caught: the same queries on the world without its
+pavement find 916 of the 921 taxiway points and all 3 595 apron points grass.
+
+The test is `ground/kjac.rs`, in `vfs-sim` with `vfs-world` as a development dependency
+(`vfs-world` already takes `vfs-sim` the same way for its golden tests).

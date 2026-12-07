@@ -59,8 +59,9 @@ roughness field, grass shakes harder than asphalt at 5 to 30 kt, the contact add
 on rough grass, the surface and the aircraft cross a material edge continuously, and a
 braked trainer holds still on rough grass, after each strut was bound to its roughened
 surface and the tyres' rows to the plane under it
-([bumps and material edges](m7-bumps-and-materials.md)). The paragraph below predates
-them.
+([bumps and material edges](m7-bumps-and-materials.md)); and KJAC's runway, taxiway,
+apron and outside queries resolve to their sources' materials
+([KJAC materials](m7-kjac-materials.md)). The paragraph below predates them.
 
 Remaining slice 1 work includes contact assembly, the accepted 480 Hz integrator
 and mode hysteresis, steering/linkage dynamics, continuous roughness and recorded

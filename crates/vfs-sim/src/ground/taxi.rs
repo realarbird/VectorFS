@@ -47,7 +47,7 @@ const CONTACT_BAND_M: f64 = 0.5;
 /// not yet settled.
 const START_HEIGHT_M: f64 = 1.32;
 
-mod profile {
+pub(super) mod profile {
     include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/design/m7-ground-profile-revised.rs"));
 }
 

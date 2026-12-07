@@ -95,5 +95,6 @@ so does energy with the engine off at 0/5/15/30 kt ([energy](m7-ground-energy.md
 revision of the caster's stop that leaves the solves here unchanged, and halving the
 contact substep moves stopping distance and ground-roll time by a few millionths
 ([substep halving](m7-substep-halving.md)). Bumps and a material edge pass too, parked on
-rough grass included ([bumps and material edges](m7-bumps-and-materials.md)). Still to come:
-replay, material agreement with the world, and the cockpit taxi review.
+rough grass included ([bumps and material edges](m7-bumps-and-materials.md)), and KJAC's
+queries agree with their sources' materials ([KJAC materials](m7-kjac-materials.md)).
+Still to come: replay and the cockpit taxi review.
