@@ -206,6 +206,14 @@ accepted 480 Hz integration, mode hysteresis, roughness/material dependencies,
 v4 replay, pure frames, physical gates, release performance and cockpit review
 remain. No new M7 trajectory fitting before Claude approves the estimates.
 
+The paragraphs above are Codex's November checkpoint. Since 7 December, Claude's test-only
+taxi harness has the accepted 480 Hz integration, mode hysteresis, steering, roughness and
+material binding, the frames, every slice 1 ground gate but replay passing, and a prototype of the
+live tick (flight-model-m7.md's implementation checkpoint lists each note). The live adapter
+is proposed in `docs/design/m7-live-adapter.md` for review. The admission guard stays until
+that review decides, and v4 replay, the M4 release measurement and the cockpit review wait for
+the adapter.
+
 ## Files, assets and verification
 
 Large outputs live on the private `cloud-handoff-2026-11-07` GitHub release, with
