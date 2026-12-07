@@ -163,7 +163,9 @@ A substep whose solve misses the residual gate in 48 sweeps fails the tick. The 
 typed error (a new `SimError` variant carrying the substep and the residual), publishes
 nothing, keeps the previous accepted state and consumes no input event. That's the design's
 rule. The engine pauses with a reason, as it does for unavailable terrain, rather than
-retrying.
+retrying. Hard touchdowns don't reach it on the prototype: ten drops from 1 to 8 m/s, level,
+mains first, one wing down and crabbed, solve every tick, the largest residual 8.4e-8 m/s
+(m7-hard-landings.md).
 
 ### 8. Frames
 
