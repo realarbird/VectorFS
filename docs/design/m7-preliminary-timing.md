@@ -68,9 +68,10 @@ the legacy tick.
 | Prototype, rough grass | 619–735 us | 685–959 us | 752–1 032 us |
 | Legacy contact mode, smooth asphalt | 1 453–1 502 us | 1 621–1 896 us | 1 651–2 000 us |
 
-Four of the legacy engine, fuel and surface rates take 159–215 us at the median, about 50
-us each. So the prototype's tick costs about 0.3 to 0.45 ms more than the harness's. The
-three extra rates are 0.12 to 0.16 ms of that. The rest is the systems' prepare, allocate and
-finish every substep and the probes between them, which aren't timed separately. Even so, the
-prototype's tick takes about half the legacy contact-mode tick it would replace, which
-evaluates the full force model sixteen times a tick.
+Four of the legacy engine, fuel and surface rates take 159–242 us at the median, about 40
+to 60 us each (242 in the noisiest run). So the prototype's tick costs about 0.3 to 0.45 ms
+more than the harness's. The three extra rates are 0.12 to 0.18 ms of that. The rest is the
+systems' prepare, allocate and finish every substep and the probes between them, which
+aren't timed separately. Even so, the prototype's tick takes about half the legacy
+contact-mode tick it would replace. That tick evaluates the full force model 24 times: four
+RK4 stages and two friction relaxations in each of its four substeps.
