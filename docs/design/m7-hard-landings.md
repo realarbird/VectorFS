@@ -75,7 +75,12 @@ Residuals are the largest of any substep, m/s. Neither model's crash check fired
   should break the gear or count as a crash is outside slice 1, and noted here for later.
 - **From 3 m/s the aircraft bounces**: the lowest wheel leaves the ground again, by up to
   0.5 cm at 3 m/s and 20 cm at 8. The legacy model's bounce wasn't measured.
-- In the level cases the right main compresses more than the left; not investigated.
+- The trim's attitude is 13.7 degrees nose up (55 kt is 2 kt above the clean stall), so cases 1
+  to 7 are mains-first touchdowns with the wings level, and case 8 is at 17.7 degrees (the
+  trainer has no tail contact). In cases 1 to 7 the right main compresses more than the left. A
+  scratch run since (not committed) found the trim carrying 0.93 degrees of sideslip, about
+  0.46 m/s of drift to the right; the tyres' side friction below the CG then rolls the aircraft
+  right, which is consistent with it, though not separated from other causes.
 
 One difference from the definition, found after the run and left as it ran: the setup measured
 the wheels' clearance from the body's reference origin, as if the CG were there, but the
