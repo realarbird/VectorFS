@@ -53,3 +53,26 @@ A limit, not a check: the chart is horizontal, so on a sloping macro surface the
 are longer along the slope by 1/cos(atan(grade)). That stays within the 0.5% margin up to a
 10% grade (0.496%). Runways and taxiways are far flatter. An off-airport landing on a steeper
 slope would get bumps up to 4% longer at 30%, outside the approved band's margin.
+
+## Results
+
+Every check passes. The binder is `Chart` in `ground/roughness.rs`, with the checks beside it.
+
+1. Scale: at every node, both singular values stay within 7.8e-6 of 1 out to 25 km, against
+   the 0.005 margin (7.79e-6 at the equator, 7.63e-6 at the pole). The chart's axes turn from
+   the local east and north by up to 0.188 degrees at 40 N, 0.388 at 60 N and 1.269 at 80 N.
+   Near the pole local east and north swing round entirely, up to 180 degrees, as longitude
+   does. The binder uses the chart's own axes, so that's no error. It's why the field's
+   gradient goes through the chart's axes in ECEF rather than local east and north.
+2. Radius: every point's chart distance is at most its straight-line distance and at least
+   0.999998 of it.
+3. The 180th meridian: points 1 km either side map to -1 002.508 and +1 002.508 m east, 2
+   005.015263 m apart in the chart and in space.
+4. The normal: within 5.4e-7 rad of the roughened 2% plane's, against the 1e-5 allowed.
+5. The fade: the gradient matches central differences within 9.9e-9 of the RMS per metre,
+   and all 1 100 dirt samples from 23.9 to 25 km pass the field's caps. The first run failed
+   in the test's construction, not the binder. Its point "at 25 km" was 4e-12 m inside,
+   because cos and sin of 0.7 round, so it got an envelope of about 1e-49 rather than none. The
+   point is now exactly 25 km out (15 km east, 20 km north), with the assertion unchanged.
+6. Nodes: the farthest of the million points is 7 822.5 m from its node (4.35 N, 2.55 E), and
+   every node is its own node.

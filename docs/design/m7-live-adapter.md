@@ -136,7 +136,9 @@ canonical sample when that returns none.
   amplitude fades to zero over the chart's last 1 km, and beyond that the ground is smooth.
   No wheel can touch while out of contact mode (the CG is at least 2 m up), so the chart never
   changes under a wheel. A touchdown anywhere has at least 17 km of chart around it, and the
-  world needs no new answer.
+  world needs no new answer. The binder and its distortion bound are in m7-roughness-chart.md
+  (test-only): the chart's scale stays within 7.8e-6 of 1 out to 25 km at every latitude,
+  against the field's 0.5% margin.
 
   The first version of this proposal anchored each chart at the nearest airport. That's
   discontinuous. Two airports 10 km apart switch charts halfway between them, inside both
