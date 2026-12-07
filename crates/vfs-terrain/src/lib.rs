@@ -19,7 +19,8 @@ use std::time::{Duration, Instant};
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Mat4, Vec4};
 use vfs_render::{
-    FrameView, GeometryPass, Gpu, Hot, Reloads, Shader, VIEW_WGSL, depth_state, gbuffer_targets,
+    FrameView, GeometryPass, Gpu, Hot, Reloads, SNOW_MAP_WGSL, Shader, VIEW_WGSL, depth_state,
+    gbuffer_targets,
 };
 use vfs_world::tiles::TileKey;
 use vfs_world::{SurfaceSnapshot, WaterFloors, WorldTerrain};
@@ -321,10 +322,12 @@ impl Terrain {
             bind_group_layouts: &[Some(view_layout), Some(&draw_layout)],
             immediate_size: 0,
         });
-        let pipelines =
-            Hot::new(gpu, "terrain", vec![VIEW_WGSL.into(), SHADER.into()], move |gpu, source| {
-                pipelines(&gpu.device, &layout, &shadow_layout, source)
-            });
+        let pipelines = Hot::new(
+            gpu,
+            "terrain",
+            vec![VIEW_WGSL.into(), SNOW_MAP_WGSL.into(), SHADER.into()],
+            move |gpu, source| pipelines(&gpu.device, &layout, &shadow_layout, source),
+        );
         let indices = mesh::indices();
         let index_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("terrain indices"),
@@ -1824,6 +1827,75 @@ mod tests {
         assert!(trees > 0.2 * open && trees < 0.85 * open, "under trees {trees:.1} against {open:.1}");
         assert!(gain(water).abs() < 0.5, "water {water:.1?}");
         assert!(gain(slope) < 0.15 * open, "a 55 degree slope {slope:.1?} against {open:.1}");
+    }
+
+    /// The day's snow map (docs/design/snow.md) lies where its cells say: a map all under snow
+    /// shows as the weather's full cover, to the bit; one with none, or one far away, changes
+    /// nothing; and one under snow east of the eye only whitens the frame's right (the view looks
+    /// north) and leaves its left as it was.
+    #[test]
+    fn the_day_s_snow_map_lies_where_its_cells_say() {
+        use vfs_core::geodesy::{ned_basis, to_ecef};
+        use vfs_core::math::DEG;
+        use vfs_render::SnowGrid;
+        use vfs_world::landcover::class;
+        const SIZE: usize = 64;
+        // A window of 4 m cells round `lat_deg`, -110.74 east (`ground_frame`'s eye), each cell
+        // from `cell(column, row)`.
+        let grid = |lat_deg: f64, cell: &dyn Fn(usize, usize) -> u8| {
+            let (lat, lon) = (lat_deg * DEG, -110.74 * DEG);
+            let [north, east, _] = ned_basis(lat, lon).map(DVec3::from_array);
+            SnowGrid {
+                anchor: DVec3::from(to_ecef(lat, lon, 0.0)),
+                east,
+                north,
+                cell_m: 4.0,
+                size: SIZE,
+                cells: (0..SIZE * SIZE).map(|i| cell(i % SIZE, i / SIZE)).collect(),
+            }
+        };
+        let frame = |map: Option<SnowGrid>, weather: Option<f32>| {
+            ground_frame(class::GRASS, false, 43.6, None, |renderer| {
+                renderer.set_snow_map(map);
+                if let Some(cover) = weather {
+                    renderer.set_snow_cover(cover);
+                }
+            })
+        };
+        let Some(bare) = frame(None, None) else { return };
+        let snowed = frame(None, Some(1.0)).unwrap();
+        assert_eq!(frame(Some(grid(43.6, &|_, _| 255)), None).unwrap(), snowed, "all snow, as full cover");
+        assert_eq!(frame(Some(grid(43.6, &|_, _| 0)), None).unwrap(), bare, "no snow, no change");
+        assert_eq!(frame(Some(grid(44.6, &|_, _| 255)), None).unwrap(), bare, "a window 110 km away");
+        // East of the eye under snow, west bare.
+        let half =
+            frame(Some(grid(43.6, &|column, _| if column >= SIZE / 2 { 255 } else { 0 })), None).unwrap();
+        // The bottom 40%'s mean luma over the columns from `from` to `to` (fractions of the width).
+        let luma = |pixels: &[u8], from: f64, to: f64| {
+            let (width, height) = (WEATHER_SIZE.0 as usize, WEATHER_SIZE.1 as usize);
+            let columns = (from * width as f64) as usize..(to * width as f64) as usize;
+            let mut sum = 0.0;
+            let mut count = 0.0;
+            for row in height * 6 / 10..height {
+                for column in columns.clone() {
+                    let p = &pixels[(row * width + column) * 4..][..3];
+                    sum += p.iter().map(|&c| f64::from(c)).sum::<f64>() / 3.0;
+                    count += 1.0;
+                }
+            }
+            sum / count
+        };
+        let (left, right) = (luma(&half, 0.0, 0.3), luma(&half, 0.7, 1.0));
+        eprintln!(
+            "luma left, right: bare {:.1}, {:.1}; snowed {:.1}, {:.1}; half {left:.1}, {right:.1}",
+            luma(&bare, 0.0, 0.3),
+            luma(&bare, 0.7, 1.0),
+            luma(&snowed, 0.0, 0.3),
+            luma(&snowed, 0.7, 1.0)
+        );
+        assert!((left - luma(&bare, 0.0, 0.3)).abs() < 0.5, "the west stays bare: {left:.1}");
+        assert!((right - luma(&snowed, 0.7, 1.0)).abs() < 0.5, "the east is white: {right:.1}");
+        assert!(right > luma(&bare, 0.7, 1.0) + 40.0, "snow brightens the east: {right:.1}");
     }
 
     /// Out of season the ground's greens turn towards straw, by its land cover and by how green

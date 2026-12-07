@@ -8,6 +8,7 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use chrono::Datelike;
 use egui::{ClippedPrimitive, TexturesDelta};
 use egui_wgpu::{RendererOptions, ScreenDescriptor};
 use vfs_core::math::{DEG, FOOT, KNOT};
@@ -80,7 +81,7 @@ fn non_leap_day(month: u32, day: u32) -> Option<u16> {
 }
 
 /// What calendar date drives the seasons: the trees' foliage and the ground's tint (`--season` and
-/// the developer overlay).
+/// the developer overlay), and, for `Auto` and a `Date`, the day's snow map (`snow_date`).
 /// In the interactive window this defaults to [`Season::Auto`] (the simulation's UTC date,
 /// `snapshot.sensors.utc`); captures pass an explicit override (defaulting to [`Season::Summer`])
 /// so their frames stay deterministic regardless of the day they are run.
@@ -99,12 +100,14 @@ pub enum Season {
     Winter,
     /// A specific 1-based day of the year (`1..=365`, January 1 = 1).
     Day(u16),
+    /// A date with its year (`YYYY-MM-DD`): its day of the year, and the day's snow map.
+    Date(chrono::NaiveDate),
 }
 
 impl Season {
-    /// Parses `auto`, `spring`, `summer`, `autumn`/`fall`, `winter`, a date (`MM-DD` or
-    /// `YYYY-MM-DD`, mapped onto the non-leap 365-day calendar with Feb 29 -> Feb 28), or a
-    /// 1-based day number (`1..=365`).
+    /// Parses `auto`, `spring`, `summer`, `autumn`/`fall`, `winter`, a date (`MM-DD`, or
+    /// `YYYY-MM-DD`, which keeps its year for the day's snow map; mapped onto the non-leap 365-day
+    /// calendar with Feb 29 -> Feb 28), or a 1-based day number (`1..=365`).
     pub fn parse(raw: &str) -> Result<Self, String> {
         let trimmed = raw.trim();
         let lower = trimmed.to_ascii_lowercase();
@@ -121,11 +124,8 @@ impl Season {
         {
             return Ok(Self::Day(day));
         }
-        use chrono::Datelike;
-        if let Ok(date) = chrono::NaiveDate::parse_from_str(trimmed, "%Y-%m-%d")
-            && let Some(day) = non_leap_day(date.month(), date.day())
-        {
-            return Ok(Self::Day(day));
+        if let Ok(date) = chrono::NaiveDate::parse_from_str(trimmed, "%Y-%m-%d") {
+            return Ok(Self::Date(date));
         }
         if let Ok(date) = chrono::NaiveDate::parse_from_str(&format!("2024-{trimmed}"), "%Y-%m-%d")
             && let Some(day) = non_leap_day(date.month(), date.day())
@@ -140,7 +140,6 @@ impl Season {
     /// Resolves to a 0-based day of the year (`0.0..365.0`, January 1 = 0). `Season::Auto`
     /// follows `utc_ms` (milliseconds since the Unix epoch, typically `snapshot.sensors.utc`).
     pub fn day_of_year(self, utc_ms: f64) -> f32 {
-        use chrono::Datelike;
         match self {
             Self::Auto => {
                 let ms = if utc_ms.is_finite() { utc_ms.round() as i64 } else { now_ms() };
@@ -153,6 +152,22 @@ impl Season {
             Self::Autumn => 284.0,
             Self::Winter => 14.0,
             Self::Day(day) => f32::from(day.clamp(1, 365) - 1),
+            Self::Date(date) => non_leap_day(date.month(), date.day()).map_or(0.0, |day| f32::from(day - 1)),
+        }
+    }
+
+    /// The date whose snow map lies on the ground (docs/design/snow.md): the simulation's UTC
+    /// date for `Auto` (`utc_ms`, milliseconds since the Unix epoch, or now when it isn't
+    /// finite), a `Date`'s own, and none for a season or a day without a year, whose snow comes
+    /// from the weather alone.
+    pub fn snow_date(self, utc_ms: f64) -> Option<chrono::NaiveDate> {
+        match self {
+            Self::Auto => {
+                let ms = if utc_ms.is_finite() { utc_ms.round() as i64 } else { now_ms() };
+                chrono::DateTime::from_timestamp_millis(ms).map(|dt| dt.date_naive())
+            }
+            Self::Date(date) => Some(date),
+            _ => None,
         }
     }
 
@@ -177,6 +192,7 @@ impl Season {
             Self::Autumn => "Autumn (Oct 12)".to_owned(),
             Self::Winter => "Winter (Jan 15)".to_owned(),
             Self::Day(d) => format!("Date ({})", Self::format_day(d)),
+            Self::Date(date) => format!("Date ({})", date.format("%b %d %Y")),
         }
     }
 }
@@ -850,12 +866,13 @@ impl DevOverlay {
                     ui.selectable_value(&mut self.season, Season::Winter, Season::Winter.label());
                     let date_day = match self.season {
                         Season::Day(d) => d,
+                        Season::Date(date) => non_leap_day(date.month(), date.day()).unwrap_or(1),
                         other => {
                             (other.day_of_year(view.snapshot.sensors.utc).round() as u16 + 1).clamp(1, 365)
                         }
                     };
-                    if ui.selectable_label(matches!(self.season, Season::Day(_)), "Custom date…").clicked()
-                    {
+                    let custom = matches!(self.season, Season::Day(_) | Season::Date(_));
+                    if ui.selectable_label(custom, "Custom date…").clicked() {
                         self.season = Season::Day(date_day);
                     }
                 },
@@ -1835,7 +1852,9 @@ mod tests {
         assert_eq!(Season::parse("fall").unwrap(), Season::Autumn);
         assert_eq!(Season::parse("WINTER").unwrap(), Season::Winter);
         assert_eq!(Season::parse("09-25").unwrap(), Season::Day(268));
-        assert_eq!(Season::parse("2026-11-26").unwrap(), Season::Day(330));
+        let date = |y, m, d| chrono::NaiveDate::from_ymd_opt(y, m, d).unwrap();
+        assert_eq!(Season::parse("2026-11-26").unwrap(), Season::Date(date(2026, 11, 26)));
+        assert_eq!(Season::parse("2026-11-26").unwrap().day_of_year(0.0), 329.0);
         assert_eq!(Season::parse("196").unwrap(), Season::Day(196));
         assert_eq!(Season::Day(268).day_of_year(0.0), 267.0);
         assert_eq!(Season::Summer.day_of_year(0.0), vfs_scenery::SUMMER_DAY_OF_YEAR);
@@ -1844,10 +1863,10 @@ mod tests {
         // Leap-year handling: 02-29 and leap-year YYYY-02-29 fold onto Feb 28 (day 59), and dates
         // after February in leap years stay on the same non-leap day as in common years.
         assert_eq!(Season::parse("02-29").unwrap(), Season::Day(59));
-        assert_eq!(Season::parse("2028-02-29").unwrap(), Season::Day(59));
-        assert_eq!(Season::parse("2028-03-01").unwrap(), Season::Day(60));
+        assert_eq!(Season::parse("2028-02-29").unwrap().day_of_year(0.0), 58.0);
+        assert_eq!(Season::parse("2028-03-01").unwrap().day_of_year(0.0), 59.0);
         assert_eq!(Season::format_day(60), "Mar 01");
-        assert_eq!(Season::parse("2028-12-31").unwrap(), Season::Day(365));
+        assert_eq!(Season::parse("2028-12-31").unwrap().day_of_year(0.0), 364.0);
         assert!(Season::parse("2026-02-29").is_err(), "2026 is not a leap year");
 
         // Season::Auto follows the simulation's UTC timestamp (snapshot.sensors.utc), including
@@ -1861,6 +1880,12 @@ mod tests {
                 .timestamp_millis() as f64
         };
         assert_eq!(Season::Auto.day_of_year(utc_ms(2026, 11, 26)), 329.0);
+        // The snow map's date: the simulation's for Auto, a dated season's own, none otherwise.
+        assert_eq!(Season::Auto.snow_date(utc_ms(2026, 12, 4)), Some(date(2026, 12, 4)));
+        assert_eq!(Season::Date(date(2025, 1, 9)).snow_date(utc_ms(2026, 12, 4)), Some(date(2025, 1, 9)));
+        assert_eq!(Season::Winter.snow_date(utc_ms(2026, 12, 4)), None);
+        assert_eq!(Season::Day(338).snow_date(utc_ms(2026, 12, 4)), None);
+        assert_eq!(Season::Date(date(2026, 12, 4)).label(), "Date (Dec 04 2026)");
         assert_eq!(Season::Auto.day_of_year(utc_ms(2028, 2, 29)), 58.0);
         assert_eq!(Season::Auto.day_of_year(utc_ms(2028, 3, 1)), 59.0);
 

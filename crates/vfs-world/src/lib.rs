@@ -1,5 +1,5 @@
 //! Tile fetch and cache, elevation, geoid, runway and pavement patches, airports, vector data, land
-//! cover, and the scenery's water floors for the terrain.
+//! cover, the day's snow map, and the scenery's water floors for the terrain.
 
 mod airport_data;
 pub mod airports;
@@ -15,6 +15,8 @@ pub use stream::{ElevationStream, Fetcher, TileSource};
 pub use surface::{SurfaceHeight, SurfaceSnapshot, WorldTerrain};
 
 pub mod metar;
+
+pub mod snow;
 
 pub mod vector;
 

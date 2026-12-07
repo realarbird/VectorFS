@@ -19,6 +19,7 @@ mod precipitation;
 mod reflections;
 mod renderer;
 mod shadow;
+mod snow_map;
 mod stand_in;
 mod stars;
 mod taa;
@@ -48,3 +49,4 @@ pub use renderer::{CLOCK_WRAP_S, FrameInputs, HDR_FORMAT, MIN_RENDER_SCALE, Rend
 pub use shadow::{
     CASCADE_SIZE, CASCADE_SPLITS, SHADOW_FORMAT, SHADOW_SIZE, ShadowFocus, ShadowTarget, cascade,
 };
+pub use snow_map::{SNOW_MAP_WGSL, SnowGrid, view_layout};

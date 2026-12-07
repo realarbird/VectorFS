@@ -10,6 +10,7 @@ use glam::{DVec3, Mat4, Vec3};
 
 use crate::frame::ViewUniform;
 use crate::gpu::Gpu;
+use crate::snow_map::{SnowMap, view_group};
 
 pub const SHADOW_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 pub const SHADOW_SIZE: u32 = 2048;
@@ -30,7 +31,7 @@ pub(crate) struct AircraftShadow {
 }
 
 impl AircraftShadow {
-    pub fn new(gpu: &Gpu, view_layout: &wgpu::BindGroupLayout) -> Self {
+    pub fn new(gpu: &Gpu, view_layout: &wgpu::BindGroupLayout, snow: &SnowMap) -> Self {
         let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("aircraft shadow"),
             size: wgpu::Extent3d { width: SHADOW_SIZE, height: SHADOW_SIZE, depth_or_array_layers: 1 },
@@ -55,11 +56,8 @@ impl AircraftShadow {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let view_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("aircraft shadow view"),
-            layout: view_layout,
-            entries: &[wgpu::BindGroupEntry { binding: 0, resource: view_buffer.as_entire_binding() }],
-        });
+        // The shadow maps hold no snow.
+        let view_group = view_group(gpu, view_layout, &view_buffer, snow.blank(), snow.sampler());
         Self { view, sampler, view_buffer, view_group }
     }
 
@@ -135,7 +133,7 @@ pub(crate) struct CascadeShadow {
 }
 
 impl CascadeShadow {
-    pub fn new(gpu: &Gpu, view_layout: &wgpu::BindGroupLayout) -> Self {
+    pub fn new(gpu: &Gpu, view_layout: &wgpu::BindGroupLayout, snow: &SnowMap) -> Self {
         let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("terrain shadow cascades"),
             size: wgpu::Extent3d { width: CASCADE_SIZE, height: CASCADE_SIZE, depth_or_array_layers: 3 },
@@ -169,13 +167,9 @@ impl CascadeShadow {
             })
         };
         let view_buffers = [buffer(), buffer(), buffer()];
-        let group = |buffer: &wgpu::Buffer| {
-            gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("terrain shadow cascade view"),
-                layout: view_layout,
-                entries: &[wgpu::BindGroupEntry { binding: 0, resource: buffer.as_entire_binding() }],
-            })
-        };
+        // The shadow maps hold no snow.
+        let group =
+            |buffer: &wgpu::Buffer| view_group(gpu, view_layout, buffer, snow.blank(), snow.sampler());
         let view_groups = [group(&view_buffers[0]), group(&view_buffers[1]), group(&view_buffers[2])];
         Self { layers: [layer(0), layer(1), layer(2)], array, view_buffers, view_groups }
     }

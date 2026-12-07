@@ -7,8 +7,9 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat3, Mat4, Vec3};
 use vfs_render::{
-    FOG_WGSL, FORWARD_WGSL, FrameView, GeometryPass, Gpu, Hot, NITS_PER_UNIT, Reloads, SHADOW_FORMAT, Shader,
-    VIEW_WGSL, depth_state, forward_layout, gbuffer_targets, transparent_depth_state, transparent_target,
+    FOG_WGSL, FORWARD_WGSL, FrameView, GeometryPass, Gpu, Hot, NITS_PER_UNIT, Reloads, SHADOW_FORMAT,
+    SNOW_MAP_WGSL, Shader, VIEW_WGSL, depth_state, forward_layout, gbuffer_targets, transparent_depth_state,
+    transparent_target,
 };
 
 use crate::glb::{AlphaMode, DecodedImage, GlbAsset, ModelError, ModelMaterial, ModelVertex};
@@ -1584,7 +1585,13 @@ impl AircraftModelPass {
             ],
             immediate_size: 0,
         });
-        let sources = vec![VIEW_WGSL.into(), FOG_WGSL.into(), FORWARD_WGSL.into(), MODEL_WGSL.into()];
+        let sources = vec![
+            VIEW_WGSL.into(),
+            SNOW_MAP_WGSL.into(),
+            FOG_WGSL.into(),
+            FORWARD_WGSL.into(),
+            MODEL_WGSL.into(),
+        ];
         let pipelines = Hot::new(gpu, "aircraft model", sources, move |gpu, source| {
             pipelines(&gpu.device, &pipeline_layout, &shadow_layout, &glass_layout, source)
         });

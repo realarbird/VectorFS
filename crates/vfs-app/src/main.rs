@@ -20,7 +20,8 @@
 //! `--season <auto|spring|summer|autumn|winter|MM-DD|YYYY-MM-DD|1..365>` sets the calendar date
 //! used for the seasons, the trees' foliage and the ground's tint (the window defaults to `auto`,
 //! following the simulation's UTC date; captures default to `summer` so frames stay
-//! deterministic).
+//! deterministic). With `auto` or a `YYYY-MM-DD` date, snow lies where NOAA's daily snow map for
+//! that date has it (docs/design/snow.md; fetched, and cached under `VFS_CACHE`).
 //! `--metar "KJAC 101853Z 19012KT 3SM RA BR OVC008 04/03 A2992"` shows a capture flight in that
 //! report's cloud, visibility, wind, rain, snow and wet pavement, read as the window reads a
 //! fetched one; the flags above override it. `--wind 15`
@@ -46,6 +47,7 @@ mod kit;
 mod lights;
 mod model;
 mod scenery;
+mod snow;
 mod stage;
 mod sun;
 mod world;
@@ -145,8 +147,9 @@ fn may_start(world: &world::World, snapshot: &SimulationSnapshot, loading: Durat
     world.terrain().snapshot().ready(at.lat, at.lon) && (world.settled() || loading > LOADING_LIMIT)
 }
 
-/// Always credits imagery and bundled OSM pavement, including without a tile cache.
-fn credits(buildings: bool) -> Vec<String> {
+/// Always credits imagery and bundled OSM pavement, including without a tile cache; and the
+/// snow map when the season's date may show one (`Season::snow_date`).
+fn credits(buildings: bool, snow: bool) -> Vec<String> {
     let mut lines = vec![vfs_terrain::ATTRIBUTION.to_owned()];
     if buildings {
         lines.push(format!("{}; openstreetmap.org/copyright", vfs_world::vector::ATTRIBUTION));
@@ -156,7 +159,37 @@ fn credits(buildings: bool) -> Vec<String> {
     // WorldCover's credit, CC BY 4.0, on two lines: it is long.
     lines.extend(vfs_world::landcover::ATTRIBUTION.split(" / ").map(str::to_owned));
     lines.push("Stars adapted from AT-HYG v3.2 · David Nash · CC BY-SA 4.0".to_owned());
+    if snow {
+        lines.push(vfs_world::snow::ATTRIBUTION.to_owned());
+    }
     lines
+}
+
+/// The day's snow map round `lat`, `lon` (radians) for a capture, fetched and cut there and then:
+/// none for a season without a year (`Season::snow_date`, the captures' default), south of the
+/// equator, with no map posted for the date or the two before it, or when the fetch fails.
+fn capture_snow(season: dev::Season, utc_ms: f64, lat: f64, lon: f64) -> Option<vfs_render::SnowGrid> {
+    let date = season.snow_date(utc_ms)?;
+    let source =
+        vfs_world::snow::SnowSource::new(std::env::var_os("VFS_CACHE").map(std::path::PathBuf::from));
+    match snow::window(&source, &mut None, date, lat, lon) {
+        Ok(Some(window)) => {
+            println!(
+                "snow map for {date} (the map of {}): {:.0}% of the window under snow",
+                window.date,
+                100.0 * window.snowy_share()
+            );
+            Some(snow::grid(window))
+        }
+        Ok(None) => {
+            println!("no snow map for {date} here: snow from the weather alone");
+            None
+        }
+        Err(error) => {
+            println!("snow map for {date}: {error}; snow from the weather alone");
+            None
+        }
+    }
 }
 
 /// Where a flight starts: `--airport`, `--runway` and `--cold-and-dark` from the command line.
@@ -1018,6 +1051,9 @@ fn capture_airport(
     // One clock for the trees and the ground.
     let day = season.day_of_year_now();
     capture.renderer_mut().set_season(Some(day));
+    let snow_map = capture_snow(season, f64::NAN, airport.lat, airport.lon);
+    let snow_credit = snow_map.is_some();
+    capture.renderer_mut().set_snow_map(snow_map);
     if let Some(scenery) = &scenery {
         scenery.set_day_of_year(day);
         let link = Arc::clone(&scenery.link);
@@ -1036,7 +1072,8 @@ fn capture_airport(
     if let (Some(scenery), Some(kit)) = (&scenery, &airport_kit) {
         scenery.set_exclusions(kit.exclusion_polygons(&airport))?;
     }
-    let credits = vfs_ui::Credits::new(capture.gpu(), CAPTURE_FORMAT, credits(scenery.is_some()))?;
+    let credits =
+        vfs_ui::Credits::new(capture.gpu(), CAPTURE_FORMAT, credits(scenery.is_some(), snow_credit))?;
     capture.renderer_mut().add_overlay(Box::new(credits));
     let kit_state = if airport_kit.is_some() { "loaded" } else { "not built" };
     println!("Capturing on {}; building kit {kit_state}", capture.adapter());
@@ -1206,6 +1243,14 @@ fn capture_flight(
         );
     }
     let look_wind = wind.map_or((look.wind_direction, look.wind_speed), |kt| (270.0, f64::from(kt) * KNOT));
+    let start_utc = match time {
+        CaptureTime::Afternoon => flight::afternoon_utc(),
+        CaptureTime::Evening => flight::evening_utc(),
+        CaptureTime::Dusk => flight::dusk_utc(&world.airport),
+        CaptureTime::Night => flight::night_utc(),
+    };
+    // The flight stays within a few kilometres of the airport: one window round it serves.
+    let snow_map = capture_snow(season, start_utc, world.airport.lat, world.airport.lon);
     let stage::Stage {
         mut capture,
         runways,
@@ -1214,13 +1259,7 @@ fn capture_flight(
         mut scenery,
         kit: mut airport_kit,
         mut cockpit,
-    } = stage::Stage::new(&world, &runway, render_scale, stand_in)?;
-    let start_utc = match time {
-        CaptureTime::Afternoon => flight::afternoon_utc(),
-        CaptureTime::Evening => flight::evening_utc(),
-        CaptureTime::Dusk => flight::dusk_utc(&world.airport),
-        CaptureTime::Night => flight::night_utc(),
-    };
+    } = stage::Stage::new(&world, &runway, render_scale, stand_in, snow_map)?;
     // One clock for the trees and the ground.
     capture.renderer_mut().set_season(Some(season.day_of_year(start_utc)));
     if let Some(scenery) = &scenery {
@@ -1657,6 +1696,8 @@ struct Shell {
     snow_cover: Option<f32>,
     /// `--season`: seasonal foliage override (`Auto` follows the simulation's UTC date).
     season: dev::Season,
+    /// The day's snow map round the aircraft, for `Auto` and dated seasons.
+    snow_maps: Option<snow::SnowMaps>,
     /// Whether the developer overlay asked for pass times and the GPU can give them, and their
     /// running averages.
     gpu_timing: bool,
@@ -1720,7 +1761,9 @@ impl Shell {
             Err(error) => log::error!("no cockpit view: {error:#}"),
         }
         let chosen = (world.airport.icao.as_str(), runway.as_str());
-        let mut credits = vfs_ui::Credits::new(&gpu, presenter.format(), credits(self.scenery.is_some()))?;
+        let snow = self.season.snow_date(f64::NAN).is_some();
+        let mut credits =
+            vfs_ui::Credits::new(&gpu, presenter.format(), credits(self.scenery.is_some(), snow))?;
         credits.set_scale_factor(window.scale_factor());
         renderer.add_overlay(Box::new(credits));
         let (tooltip, handle) = vfs_ui::Tooltip::new(&gpu, presenter.format())?;
@@ -1749,6 +1792,8 @@ impl Shell {
         }
         dev.set_season(self.season);
         self.dev = Some(dev);
+        self.snow_maps =
+            Some(snow::SnowMaps::new(std::env::var_os("VFS_CACHE").map(std::path::PathBuf::from)));
         self.world = Some(world);
         self.fly_from(&runway, Weather::default())?;
         self.controllers = Some(Controllers::start());
@@ -2005,6 +2050,11 @@ impl Shell {
         );
         if self.season == dev::Season::Auto {
             renderer.set_season(Some(self.season.day_of_year(s.utc)));
+        }
+        if let Some(maps) = &mut self.snow_maps
+            && let Some(map) = maps.update(self.season.snow_date(s.utc), s.location.lat, s.location.lon)
+        {
+            renderer.set_snow_map(map);
         }
         if let Some(scenery) = &mut self.scenery {
             if self.season == dev::Season::Auto {
@@ -2388,10 +2438,16 @@ mod tests {
     #[test]
     fn the_credits_name_the_land_cover() {
         for buildings in [true, false] {
-            let lines = credits(buildings);
+            let lines = credits(buildings, false);
             assert!(lines.iter().any(|l| l == "Land cover: © ESA WorldCover project 2021"), "{lines:?}");
             assert!(lines.iter().any(|l| l.starts_with("Contains modified Copernicus Sentinel data (2021)")));
+            assert!(!lines.iter().any(|l| l.starts_with("Snow cover")), "no snow map, no credit: {lines:?}");
         }
+        let lines = credits(true, true);
+        assert_eq!(
+            lines.last().map(String::as_str),
+            Some("Snow cover: US National Ice Center (IMS), via NSIDC")
+        );
     }
 
     /// A capture takes a view after some twenty fast frames with nothing pending, as before, or

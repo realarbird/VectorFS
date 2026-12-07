@@ -1,9 +1,9 @@
-# Snow on the ground by date (proposal)
+# Snow on the ground by date
 
 Proposed by Claude on 6 December 2026. The user chose option 3, NOAA's daily map, the same day
-(https://claude.ai/artifact/QR4pyQPE9ge6gRpBSiY8vN); Antigravity's review of the details is
-pending. Nothing is built yet. It follows the seasons (`seasons.md`), which said snow cover was a separate,
-later question.
+(https://claude.ai/artifact/QR4pyQPE9ge6gRpBSiY8vN). Built the same day by Claude on its lane
+(see "As built" below; Antigravity, paused, reviews it), not yet on main. It follows the seasons
+(`seasons.md`), which said snow cover was a separate, later question.
 
 ## The problem
 
@@ -73,7 +73,61 @@ mountains and the valley below them can't differ.
 - **Work split.** Claude: fetch, cache, decode, window. Antigravity: the texture's binding and the
   passes' sampling, which touch the shaders it knows (scenery, model).
 
-## Questions for review
+## As built (6 December 2026)
+
+- **vfs-world `snow`.** `SnowSource::map_for(date)` fetches the day's map, or the newest of the
+  three days before it, and caches it under `VFS_CACHE/snow/ims1km/<year>/`, keeping only a file
+  in the map's layout (a page served in its place is neither kept nor used). Once a fetch fails,
+  the earlier days are looked for in the cache alone, so an offline machine doesn't wait out a
+  timeout for each. `SnowMap::window`
+  streams the gzip to the window's last row and resamples a square grid, north up on the tangent
+  plane at the place, each cell the share of the map's land cells round it under snow (bilinear
+  over four), so the sea neither holds snow nor thins it on a shore. It refuses any layout but
+  NSIDC's. A live test (ignored by default) finds KJAC white and KBOS bare on 4 December's map
+  and cuts a 1 024 km window in 0.66 s.
+- **vfs-render.** `Renderer::set_snow_map(Option<SnowGrid>)` uploads the window at the next frame
+  as a single-byte texture at group 0, bindings 1 and 2 (`vfs_render::view_layout`), with the
+  view uniform's `snow_map`, `snow_east` and `snow_north` placing it. `SNOW_MAP_WGSL` (kept out
+  of view.wgsl, whose other users bind group 0's later slots for themselves) gives
+  `snow_cover_at(world)`, the larger of the weather's cover and the map's, which the terrain,
+  roofs and piers, tree crowns and the kit's structures now read in place of `detail.w`. Each
+  point looks the map up a little to one side, by up to about 1.1 cells in two octaves of value
+  noise fixed to the ground (`SNOW_MAP_WARP`), so a snowline along the map's square cells shows
+  as irregular lobes rather than kilometre steps; only with snow in the window. The shadow maps
+  bind a blank map.
+- **vfs-app.** The season's date (`Season::snow_date`): the simulation's UTC date for `auto`, the
+  window's default, and a `--season YYYY-MM-DD`'s own date (`Season::Date`, which now keeps its
+  year). Seasons and days without a year show none, so the captures (summer by default) and the
+  bench stay offline and as they were. The window fetches and cuts on a thread of its own
+  (`SnowMaps`), 1 024 cells of 1 km, again when the date changes or the aircraft has flown 200 km
+  from the window's centre (leaving 312 km of map ahead, past the horizon up to about 7.6 km), and
+  10 minutes after a failed fetch. With the eye more than a window's side and 100 km (higher than
+  anything flies) from its centre, the renderer shows none until the next arrives: a window placed
+  by east and north alone would also show on the far side of the Earth. (The 100 km came after the
+  first cut, which measured a window's side alone: an eye 2 km over the GPU test's 256 m window
+  saw no map.) The overlay's snow slider sets the weather's snow only; a
+  season without a year (summer, winter, a day number) turns the map off. A capture with a dated season
+  fetches it before its first frame. The credit shows whenever the season may use a map.
+- **The questions below, as built.** 1 km. A cell shows the share of its land under snow, at full
+  cover where all of it is; the bilinear resampling and the texture's filtering thin it over about
+  a kilometre at a snowline, the lookup's wander bends the line off the cells' edges, and the
+  ground's patch noise breaks the edge; sea ice holds none, as
+  water doesn't. The newest map within three days of the date is used as it is (Antigravity: two
+  days is already reached early in each UTC day); past that, the weather alone.
+- **Review.** Antigravity approved the design (13da1f91) and its notes are in: three days back,
+  re-centring at 200 km, the far-side guard, only maps cached, no stacked timeouts offline, the
+  blank map in the shadow maps' groups, a zero-cost path with no snow in the window. Not taken
+  yet: the map's coordinates from the vertex shader rather than the fragment's position (an
+  optimisation), and scaling the crowns' snow by foliage for bare broadleaves (a look question
+  for the captures).
+- **Tests.** The above in vfs-world, and a cache test; in vfs-render, that the window reaches the
+  passes placed as it lies, from an eye 12 km up and 300 km off its centre, and not from beyond
+  its reach or the far side of the Earth; in vfs-terrain, a GPU test that a map all under snow is the
+  weather's full cover to the bit, a map with none or one 110 km away changes nothing to the bit,
+  and a map under snow east of the eye whitens the right of a north view only; in vfs-app,
+  `Season::Date` and `snow_date`, and the credit.
+
+## Questions for review (answered as built above)
 
 - 1 km or 4 km. 1 km resolves valleys like Jackson Hole (about 10 km across); 4 km is a sixth of
   the download.

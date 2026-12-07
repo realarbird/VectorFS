@@ -544,16 +544,18 @@ fn fs_main(in: Varyings) -> GBuffer {
     let north = cross(bumps, east);
     var normal = normalize(bumps + MATERIAL_TILT * (material.y * east + material.z * north));
     var roughness = 0.92;
-    // Rain darkens and smooths the ground by what covers it (view.wgsl's `wet_albedo`); snow
-    // covers the photo and the materials' grass and stones, keeping a little of the grain and the
-    // ground's bumps under it. In dry weather with no snow, nothing here runs.
-    if (view.detail.y > 0.0 || view.detail.w > 0.0) {
+    // Rain darkens and smooths the ground by what covers it (view.wgsl's `wet_albedo`); snow, the
+    // weather's or the day's map's (snow_map.wgsl), covers the photo and the materials' grass and
+    // stones, keeping a little of the grain and the ground's bumps under it. In dry weather with
+    // no snow, nothing here runs.
+    if (view.detail.y > 0.0 || snow_possible()) {
         let weather = weather_at(cs);
         let wet = clamp(view.detail.y, 0.0, 1.0) * weather.y;
         albedo = wet_albedo(albedo, wet);
         roughness = wet_roughness(roughness, wet);
-        if (view.detail.w > 0.0) {
-            let snow = snow_on(view.detail.w, n0, weather.x, in.detail);
+        let cover = snow_cover_at(clip_world(in.current));
+        if (cover > 0.0) {
+            let snow = snow_on(cover, n0, weather.x, in.detail);
             albedo = mix(albedo, SNOW_ALBEDO * mix(1.0, detail.x, 0.25), snow);
             normal = normalize(mix(normal, bumps, snow));
             roughness = mix(roughness, SNOW_ROUGHNESS, snow);

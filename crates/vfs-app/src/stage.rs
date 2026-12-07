@@ -29,14 +29,17 @@ impl Stage {
     /// The terrain, `runway` and the rest of `world.airport`'s runways, the aircraft, the
     /// buildings, KJAC's kit and the cockpit, drawn temporally with occlusion as the window draws
     /// them, at `render_scale` (the full size without one) with `stand_in` milliseconds of
-    /// stand-in load, under the imagery and data credits.
+    /// stand-in load, with `snow_map`'s snow on the ground, under the imagery and data credits.
     pub fn new(
         world: &world::World,
         runway: &str,
         render_scale: Option<f32>,
         stand_in: Option<f32>,
+        snow_map: Option<vfs_render::SnowGrid>,
     ) -> Result<Self> {
         let mut capture = Capture::new(1600, 900)?;
+        let snow = snow_map.is_some();
+        capture.renderer_mut().set_snow_map(snow_map);
         // The captures run frame after frame like the window, so they are shown the same way.
         capture.renderer_mut().set_temporal(true);
         capture.renderer_mut().set_occlusion(true);
@@ -86,7 +89,7 @@ impl Stage {
             capture.renderer_mut().add_pass(Box::new(pass));
             cockpit
         });
-        let credits = vfs_ui::Credits::new(capture.gpu(), CAPTURE_FORMAT, credits(scenery.is_some()))?;
+        let credits = vfs_ui::Credits::new(capture.gpu(), CAPTURE_FORMAT, credits(scenery.is_some(), snow))?;
         capture.renderer_mut().add_overlay(Box::new(credits));
         Ok(Self { capture, runways, aircraft, model_missing, scenery, kit, cockpit })
     }

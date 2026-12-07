@@ -22,6 +22,7 @@ use crate::post::{Exposure, Post};
 use crate::precipitation::{Precipitation, PrecipitationView};
 use crate::reflections::Reflections;
 use crate::shadow::{AircraftShadow, CASCADE_SPLITS, CascadeShadow, ShadowFocus, ShadowTarget, cascade};
+use crate::snow_map::{SnowGrid, SnowMap, view_group};
 use crate::stand_in::StandIn;
 use crate::stars::Stars;
 use crate::taa::{JUMP_M, Temporal, halton};
@@ -85,6 +86,10 @@ pub struct Renderer {
     view_buffer: wgpu::Buffer,
     view_layout: wgpu::BindGroupLayout,
     view_group: wgpu::BindGroup,
+    /// The day's snow map, bound beside the view uniform.
+    snow_map: SnowMap,
+    /// A snow map to put in place at the next frame (`set_snow_map`), or to take away.
+    snow_pending: Option<Option<SnowGrid>>,
     lighting_pipeline: Hot<wgpu::RenderPipeline>,
     lighting_inputs: wgpu::BindGroup,
     lamps_buffer: wgpu::Buffer,
@@ -187,12 +192,9 @@ impl Renderer {
             mapped_at_creation: false,
         });
         let atmosphere = Atmosphere::new(gpu, &view_buffer);
-        let all = wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT | wgpu::ShaderStages::COMPUTE;
-        let view_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("view"),
-            entries: &[uniform_entry(0, all)],
-        });
-        let view_group = bind_group(gpu, &view_layout, &[view_buffer.as_entire_binding()]);
+        let view_layout = crate::snow_map::view_layout(device);
+        let snow_map = SnowMap::new(gpu);
+        let view_group = view_group(gpu, &view_layout, &view_buffer, snow_map.view(), snow_map.sampler());
 
         let fragment = wgpu::ShaderStages::FRAGMENT;
         let lighting_inputs_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -293,8 +295,8 @@ impl Renderer {
                 texture_entry(11, fragment),
             ],
         });
-        let shadow = AircraftShadow::new(gpu, &view_layout);
-        let cascades = CascadeShadow::new(gpu, &view_layout);
+        let shadow = AircraftShadow::new(gpu, &view_layout, &snow_map);
+        let cascades = CascadeShadow::new(gpu, &view_layout, &snow_map);
         let cloud_shadow = CloudShadowMap::new(gpu);
         let occlusion = AmbientOcclusion::new(gpu, &targets, &view_buffer, NEAR_PLANE_M);
         let lighting_targets = lighting_targets_group(
@@ -374,6 +376,8 @@ impl Renderer {
             view_buffer,
             view_layout,
             view_group,
+            snow_map,
+            snow_pending: None,
             lighting_pipeline,
             lighting_inputs,
             lamps_buffer,
@@ -627,6 +631,16 @@ impl Renderer {
         self.snow_cover
     }
 
+    /// The day's snow map from the next frame on (docs/design/snow.md), or none (the default):
+    /// the passes that hold snow (the terrain, roofs, tree crowns, structures) show, at each
+    /// point, the larger of the map's cover there and the weather's ([`Self::set_snow_cover`]).
+    /// Outside the map's window, and with none, the weather's alone. A grid that isn't whole
+    /// (no cells, a count that doesn't make its side's square, larger than the GPU takes, or a
+    /// cell size that isn't positive) is none. Only the look changes.
+    pub fn set_snow_map(&mut self, grid: Option<SnowGrid>) {
+        self.snow_pending = Some(grid);
+    }
+
     /// The day of the year the ground shows from the next frame on, 0 (1 January) up to 365, or
     /// none (the default) for the satellite photographs as they are: passes read it from the view
     /// uniform (`season.x`, negative for none). The terrain turns its greens towards straw and
@@ -840,6 +854,18 @@ impl Renderer {
             })
         });
         let surface_rain = self.surface_rain();
+        if let Some(grid) = self.snow_pending.take()
+            && self.snow_map.set(gpu, grid.as_ref())
+        {
+            self.view_group = view_group(
+                gpu,
+                &self.view_layout,
+                &self.view_buffer,
+                self.snow_map.view(),
+                self.snow_map.sampler(),
+            );
+        }
+        let [snow_map, snow_east, snow_north] = self.snow_map.uniform(inputs.eye_ecef);
         let uniform = ViewUniform {
             view_proj: view_proj.to_cols_array_2d(),
             inv_view_proj: view_proj.inverse().to_cols_array_2d(),
@@ -877,6 +903,9 @@ impl Renderer {
             }),
             fog: [self.fog.0, self.fog.1, geodetic.altitude as f32, 0.0],
             season: [self.season.unwrap_or(-1.0), geodetic.lat as f32, 0.0, 0.0],
+            snow_map,
+            snow_east,
+            snow_north,
         };
         gpu.queue.write_buffer(&self.view_buffer, 0, bytemuck::bytes_of(&uniform));
         let lamps = crate::lamps::uniform(&self.lamps, inputs.eye_ecef);
@@ -886,6 +915,7 @@ impl Renderer {
                 view_proj: matrix.to_cols_array_2d(),
                 inv_view_proj: matrix.inverse().to_cols_array_2d(),
                 prev_view_proj: matrix.to_cols_array_2d(),
+                snow_map: [0.0; 4],
                 ..uniform
             };
             gpu.queue.write_buffer(&self.shadow.view_buffer, 0, bytemuck::bytes_of(&light_view));
@@ -896,6 +926,7 @@ impl Renderer {
                     view_proj: matrix.to_cols_array_2d(),
                     inv_view_proj: matrix.inverse().to_cols_array_2d(),
                     prev_view_proj: matrix.to_cols_array_2d(),
+                    snow_map: [0.0; 4],
                     ..uniform
                 };
                 gpu.queue.write_buffer(&self.cascades.view_buffers[i], 0, bytemuck::bytes_of(&cascade_view));

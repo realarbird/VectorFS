@@ -263,6 +263,13 @@ pub(crate) struct ViewUniform {
     /// x: the day of the year the ground shows, 0 (1 January) to 365, or negative for none
     /// ([`crate::Renderer::set_season`]); y: the eye's geodetic latitude, radians.
     pub season: [f32; 4],
+    /// The day's snow map ([`crate::Renderer::set_snow_map`]): x, y: the eye's east and north of
+    /// its centre, metres; z: its texture coordinates per metre; w: 1 when it holds any snow.
+    pub snow_map: [f32; 4],
+    /// xyz: the map's east, ECEF axes; w: a cell's side, metres.
+    pub snow_east: [f32; 4],
+    /// xyz: the map's north, ECEF axes.
+    pub snow_north: [f32; 4],
 }
 
 /// What geometry passes need to place themselves this frame.

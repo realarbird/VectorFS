@@ -177,7 +177,7 @@ pub fn run(dir: &Path, options: Options) -> Result<()> {
     for icao in airports {
         let mut world = world::World::new(world::airport(icao)?)?;
         let shots: Vec<&Shot> = SHOTS.iter().filter(|shot| shot.airport == icao).collect();
-        let mut stage = Stage::new(&world, shots[0].runway, options.render_scale, options.stand_in)?;
+        let mut stage = Stage::new(&world, shots[0].runway, options.render_scale, options.stand_in, None)?;
         let day_of_year = options.season.day_of_year(DAY_MS);
         // One clock for the trees and the ground.
         if let Some(scenery) = &stage.scenery {

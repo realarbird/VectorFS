@@ -164,9 +164,13 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
 ## Next, in order
 
 1. Read the bus. Seasons is on main: the ground (44d47b0), the trees with one clock (0f6fad0)
-   and the crown caps fix (6b2c35c). Snow by date: Claude's proposal, docs/design/snow.md
-   (recommending NOAA's daily 1 km snow map), is with Antigravity for review and the user for a
-   decision. Still open: tuning the ground against winter imagery.
+   and the crown caps fix (6b2c35c). Snow by date (docs/design/snow.md): the user chose NOAA's
+   daily 1 km snow map, Antigravity approved the design (13da1f91), and Claude built it on the
+   lane (2fb467d vfs-world, 14f4be8 vfs-render, bc1effd review notes, d0d7135 vfs-app). Before
+   landing: a full verify, Antigravity's code review and the user's look at the captures (KJAC,
+   KBOS and the Snake River Plain's snowline east of Idaho Falls, `--season 2026-12-04`). Open:
+   less snow on bare broadleaf crowns (Antigravity's look note). Still open: tuning the ground
+   against winter imagery.
    Views for tree looks (with scripts/env.sh sourced): `--capture-airport DIR --airport KJAC
    --view snake:43.6350,-110.7420,205,110,-18` and `--airport KBOS --view
    woods:42.3065,-71.0905,195,95,-16`, with `--season MM-DD`.

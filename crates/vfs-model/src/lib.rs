@@ -891,19 +891,7 @@ mod tests {
             return;
         }
 
-        let view_layout = gpu.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("test view layout"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            }],
-        });
+        let view_layout = vfs_render::view_layout(&gpu.device);
 
         let initial_asset =
             Arc::new(GlbAsset::load_from_path(&exterior_path).expect("load initial exterior GLB"));
