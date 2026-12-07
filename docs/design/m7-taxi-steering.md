@@ -83,12 +83,19 @@ the integrator and the linkage bring in no oscillation of their own, not a shimm
 A tyre model with lateral compliance would need this gate again.
 
 Each stop: kicked from 25 degrees towards it at 40 rad/s, at 5, 15 and 30 kt either way, the
-stop takes an impulse on the first tick, the caster never passes 30 degrees, and it is back
-within 0.001 degree by 5 s. The stop reflects the caster rather than stopping it dead: the
-trapezoidal step bounds the angle at the substep's end, so a caster arriving at w leaves at
-up to -w. Traced at 5 kt, it met the stop at 36 rad/s and left at -28, the substep's
-impulses doing -44 J of work. The design asks the stop to add no energy, and it doesn't;
-whether it should also absorb, as a rubber bumper does, is left for review.
+stop takes an impulse in the first tick, the caster never passes 30 degrees, and from 5 s on
+it stays within 0.002 degree of where it had settled (0.0016 at 5 kt, 0.0008 at 15, 0.0001
+at 30); residuals up to 3e-8 m/s. The stop stops the caster dead. Traced at 5 kt, the caster
+reaches it in the kick's second substep, that substep's contact work is -182 J, and by the
+tick's end the tyre's alignment is turning it back at 1.5 rad/s from 29.8 degrees.
+
+As first written the stop reflected the caster: the trapezoidal step bounds the angle at the
+substep's end, so a caster arriving at w left at up to -w (traced at 5 kt, met at 36 rad/s,
+left at -28, -44 J). The energy gate then found a caster held on its stop chattering off it,
+and the stop was revised to stop the caster and hold the angle at the stop
+([revision](m7-contact-integrator.md#caster-stop-revision-claude-7-december-2026)). The
+other results here are the same under both to the digits shown: no steering run reaches the
+stop, and solves without an active stop are unchanged bit for bit.
 
 Parked, a five degree kick either way stays at five degrees (a stationary tyre may hold the
 wheel off centre; the design asks for no forced recentring), and a kick of 3 rad/s turns the

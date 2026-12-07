@@ -90,6 +90,7 @@ propwash and downwash lag, replaces it.
 
 ## Remaining slice 1 gates
 
-The 5 kt steering and shimmy gates pass ([steering and shimmy](m7-taxi-steering.md)).
-Still to come: energy at 0/5/15/30 kt, halving the substep, material transitions
-and bumps, replay, and the cockpit taxi review.
+The 5 kt steering and shimmy gates pass ([steering and shimmy](m7-taxi-steering.md)), and
+so does energy with the engine off at 0/5/15/30 kt ([energy](m7-ground-energy.md)), after a
+revision of the caster's stop that leaves the solves here unchanged. Still to come: halving
+the substep, material transitions and bumps, replay, and the cockpit taxi review.

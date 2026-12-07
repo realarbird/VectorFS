@@ -723,6 +723,7 @@ mod tests {
                 limits[1].brake = 10.0;
             }
             let stop = caster_stop.then_some(solver::Stop {
+                wheel: 0,
                 target_mps: 0.0,
                 minimum_impulse: f64::NEG_INFINITY,
                 maximum_impulse: 0.0,

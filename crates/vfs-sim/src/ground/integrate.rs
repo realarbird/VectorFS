@@ -190,10 +190,11 @@ fn substep(old: &State, policy: Policy, mut p: Prepared<'_>) -> Result<(State, D
             {
                 return Err(invalid());
             }
+            let wheel = p.assembly.caster().map_or(0, |c| c.wheel);
             // Pose is trapezoidal: constrain the NEW rate so the accepted angle stays in travel.
             let upper = 2.0 * (limit - old.caster_angle) / H - old.velocity[9];
             let lower = 2.0 * (-limit - old.caster_angle) / H - old.velocity[9];
-            Some((lower, upper, lever))
+            Some((lower, upper, lever, wheel))
         }
     };
     let linkage_angle = match (p.linkage, p.caster) {
@@ -219,16 +220,21 @@ fn substep(old: &State, policy: Policy, mut p: Prepared<'_>) -> Result<(State, D
         let free_velocity = p.assembly.apply(&p.mass, p.predicted_velocity, free.impulses)?;
         // Tyre reactions themselves can push a caster into its stop, even when smooth
         // prediction did not. Select the active stop from the FREE COUPLED result.
-        let stop = stop_bounds.and_then(|(lower, upper, lever)| {
+        let stop = stop_bounds.and_then(|(lower, upper, lever, wheel)| {
+            // A stop never reflects the caster: where staying in travel would need its end rate
+            // turned back inwards, the stop takes the outward rate to zero instead, and the angle
+            // is held at the stop it reached within the substep (below).
             if free_velocity[9] > upper {
                 Some(solver::Stop {
-                    target_mps: upper * lever,
+                    wheel,
+                    target_mps: upper.max(0.0) * lever,
                     minimum_impulse: f64::NEG_INFINITY,
                     maximum_impulse: 0.0,
                 })
             } else if free_velocity[9] < lower {
                 Some(solver::Stop {
-                    target_mps: lower * lever,
+                    wheel,
+                    target_mps: lower.min(0.0) * lever,
                     minimum_impulse: 0.0,
                     maximum_impulse: f64::INFINITY,
                 })
@@ -260,7 +266,13 @@ fn substep(old: &State, policy: Policy, mut p: Prepared<'_>) -> Result<(State, D
             let wheel_angle = std::array::from_fn(|i| {
                 old.wheel_angle[i] + 0.5 * H * (old.velocity[6 + i] + velocity[6 + i])
             });
-            let caster_angle = old.caster_angle + 0.5 * H * (old.velocity[9] + velocity[9]);
+            let mut caster_angle = old.caster_angle + 0.5 * H * (old.velocity[9] + velocity[9]);
+            // With a stop acting the caster met it within the substep and stays at it: the
+            // trapezoid's overshoot is travel it didn't have. Its rate is the stop's, unchanged,
+            // so no kinetic energy is added.
+            if let (Some(_), Some((limit, _))) = (stop, p.caster) {
+                caster_angle = caster_angle.clamp(-limit, limit);
+            }
             if p.caster.is_some_and(|(limit, _)| caster_angle.abs() > limit + 1e-12) {
                 return Err(invalid());
             }
@@ -500,6 +512,17 @@ mod tests {
             assert!((next.caster_angle - sign * limit).abs() < 1e-14);
             assert!(next.velocity[9].abs() < 1e-12);
             assert!(sign * next.velocity[5] > 0.0, "opposite body reaction to the stopping impulse");
+            assert!(sign * d.impulses[9] < 0.0 && d.work_j < 0.0);
+
+            // Arriving fast, staying in travel would need the end rate turned back past zero:
+            // the stop doesn't reflect the caster but stops it, holding the angle at the stop.
+            let mut s = state();
+            s.caster_angle = sign * (limit - 0.05 * H);
+            s.velocity[9] = 4.0 * sign;
+            let p = caster_fixture(&s, limit, 0.06, None, 0.0);
+            let (next, d) = substep(&s, POLICY, p).unwrap();
+            assert_eq!(next.caster_angle, sign * limit);
+            assert!(next.velocity[9].abs() < 1e-12, "{}", next.velocity[9]);
             assert!(sign * d.impulses[9] < 0.0 && d.work_j < 0.0);
         }
     }

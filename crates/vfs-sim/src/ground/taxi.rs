@@ -50,6 +50,7 @@ mod profile {
     include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/design/m7-ground-profile-revised.rs"));
 }
 
+#[derive(Clone)]
 pub(super) struct Taxi {
     pub aircraft: AircraftDefinition,
     /// The same, its wheels too small to reach the ground: the legacy evaluator's aerodynamics
@@ -544,6 +545,104 @@ mod tests {
             );
             assert!(k.envelope(1.0, 10.0) <= bound && bound <= angle.abs().max(1.0), "{angle} {rate}");
             assert!(k.fastest <= 0.001 && k.residual <= 1e-6, "{angle} {rate}");
+        }
+    }
+
+    /// Straight on the level with full fuel at `knots` (0: settled at rest), the throttle's PI
+    /// hold having brought it there, then the engine cut: throttle closed and the shaft stopped.
+    fn coasting(knots: f64) -> Taxi {
+        let mut taxi = Taxi::new(0.0, 144.0, [0.0; 2]).unwrap();
+        let mut controls = neutral_controls();
+        let target = knots * 1852.0 / 3600.0;
+        let mut integral = 0.0;
+        for _ in 0..25 * 120 {
+            let throttle = TAXI + 0.4 * (target - taxi.ground_speed()) + 0.1 * integral;
+            controls.throttle = if knots == 0.0 { 0.0 } else { throttle.clamp(IDLE, FULL) };
+            if controls.throttle == throttle {
+                integral += (target - taxi.ground_speed()) * PHYSICS_DT;
+            }
+            taxi.tick(&controls).unwrap();
+        }
+        taxi.legacy.rpm = 0.0;
+        taxi
+    }
+
+    /// What [`work`] measured.
+    struct Work {
+        /// The largest share any substep's contact and brake work took of what the gate allows
+        /// it, 1e-6 of the aircraft's kinetic energy or 1e-6 J (its translational energy here,
+        /// a lower bound), and the work in all, J.
+        share: f64,
+        total: f64,
+        /// Ticks ending with a tyre sliding, and with a main's brake holding its wheel.
+        slides: usize,
+        holds: usize,
+    }
+
+    /// `seconds` with `controls` and the throttle closed.
+    fn work(taxi: &mut Taxi, controls: &Controls, seconds: f64) -> Work {
+        let controls = Controls { throttle: 0.0, ..*controls };
+        let mut work = Work { share: 0.0, total: 0.0, slides: 0, holds: 0 };
+        for _ in 0..(seconds * 120.0) as usize {
+            let mass = mass_properties(&taxi.aircraft, taxi.legacy.fuel).mass;
+            let allowed = 1e-6 * (0.5 * mass * taxi.ground_speed().powi(2)).max(1.0);
+            for (d, _) in taxi.tick(&controls).unwrap() {
+                work.share = work.share.max(d.work_j / allowed);
+                work.total += d.work_j;
+            }
+            work.slides += taxi.state.modes.tyre.contains(&false) as usize;
+            work.holds += taxi.state.modes.brake[1..].contains(&true) as usize;
+        }
+        work
+    }
+
+    /// flight-model-m7.md: with the engine off, contact and brake work is never positive past
+    /// 1e-6 of the step's energy (or 1e-6 J): touchdown, free rolling, full and differential
+    /// brakes, and steering, at 0, 5, 15 and 30 kt. The trainer's brakes can't lock a rolling
+    /// wheel on asphalt, so locked-wheel braking is a touchdown on full brakes, the wheels
+    /// stopped and the tyres skidding until they spin up. The solver refuses such a substep, so
+    /// each case must also run every substep through.
+    #[test]
+    fn with_the_engine_off_the_contact_never_adds_energy() {
+        let brakes = Controls { brake_left: 1.0, brake_right: 1.0, ..neutral_controls() };
+        let cases = [
+            ("rolling free", neutral_controls()),
+            ("full brakes", brakes),
+            ("left brake", Controls { brake_left: 1.0, ..neutral_controls() }),
+            ("full right pedal", Controls { rudder: 1.0, ..neutral_controls() }),
+            ("right pedal and brake", Controls { rudder: 1.0, brake_right: 1.0, ..neutral_controls() }),
+        ];
+        let report = |knots: f64, name: &str, w: &Work, taxi: &Taxi| {
+            eprintln!(
+                "{knots} kt, {name}: work at most {:.2e} of its allowance, {:.1} J in all; a tyre sliding {} and a brake holding {} of 600 ticks; {:.2} m/s after 5 s",
+                w.share,
+                w.total,
+                w.slides,
+                w.holds,
+                taxi.ground_speed()
+            );
+            assert!(w.share <= 1.0 && w.total <= 0.0, "{knots} kt {name}");
+        };
+        for knots in [0.0, 5.0, 15.0, 30.0] {
+            let start = coasting(knots);
+            for (name, controls) in &cases {
+                let mut taxi = start.clone();
+                let w = work(&mut taxi, controls, 5.0);
+                report(knots, name, &w, &taxi);
+            }
+            // Touchdown: 5 cm up, sinking at 0.5 m/s, the wheels stopped.
+            for (name, controls) in [("touchdown", neutral_controls()), ("touchdown on full brakes", brakes)]
+            {
+                let mut taxi = start.clone();
+                let up = taxi.up();
+                taxi.state.position_ecef = add(taxi.state.position_ecef, scale(up, 0.05));
+                for (i, sink) in scale(up, -0.5).iter().enumerate() {
+                    taxi.state.velocity[i] += sink;
+                }
+                taxi.state.velocity[6..9].fill(0.0);
+                let w = work(&mut taxi, &controls, 5.0);
+                report(knots, name, &w, &taxi);
+            }
         }
     }
 
