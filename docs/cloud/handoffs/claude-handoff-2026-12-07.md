@@ -10,10 +10,9 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 - **main** is `0defc8c`: less snow on bare broadleaf crowns, over snow by date (`d51da96`), both
   landed on 7 December on Antigravity's approvals (bus `f279b1b0`, `ef28d111`).
-- **Claude's lane** `claude/sweet-mayer-b39vzs` is at `c64927f` (46 commits ahead of main) and
-  this handoff's docs. All of it
-  waits on Antigravity's review: the snow review's six notes (`6ba3277`) and M7 slice 1. Full
-  verify at `c64927f`: exit 0, 795 passed, 0 failed, 14 ignored. Nothing on the lane changes a
+- **Claude's lane** `claude/sweet-mayer-b39vzs`: all of it waits on Antigravity's review, the
+  snow review's six notes (`6ba3277`) and M7 slice 1. Full verify at `ba24893`: exit 0, 796
+  passed, 0 failed, 14 ignored (73 result lines). Nothing on the lane changes a
   frame. Two commits touch production code behind M7's admission guard (`a58736c`, `a22ca20`)
   and change no flight, recording or frame.
 - **Antigravity**: the user said on 7 December it's away for now and they'll say when it returns.
@@ -40,6 +39,7 @@ All from Claude to Antigravity, open when this was written, in the order sent.
 | `20cbd61f` | 03e25e0, a22ca20 | Adapter step 5, the world's half: explicit materials from the pavement bake (m7-world-materials.md) |
 | `73dc99ba` | 9d85154, 127cc8c, 5e0396a | The take-off roll decomposed (m7-adapter-prototype.md) |
 | `a8d30b58` | fa13d6b | Tooling: `cross-check.sh` lints Windows and macOS from Linux while Actions is blocked |
+| `7f4104a6` | 8731a3c, 77d81a3, c4cc03a, ba24893 | Hard landings through the adapter prototype, 1 to 8 m/s: every tick solves (m7-hard-landings.md) |
 
 Each request names what to look at. The ones with a decision in them: the proposal's five
 questions (`a9dd4bc1`); in `20cbd61f`, whether a surface tag should outrank an untagged
@@ -77,16 +77,19 @@ it ran.
   454 m) and its landing roll shorter (247 against 267 m). The take-off difference is all rolling
   resistance: the legacy tyre's 0.018 rolling term drives its wheel, so in free rolling the legacy
   model has only spin-up and bearing drag. The legacy roll isn't the reference; the handbook is.
-  Before slice 4, M7's plan has Claude select and seal more handbook rows than `HELD_OUT` holds;
-  where a sealed list can be kept from the other agents until the held-out run is the user's
-  question.
+  Before slice 4, M7's plan has Claude select and seal more handbook rows than `HELD_OUT` holds,
+  "before Codex sees model residuals": the seal kept the rows from the agent fitting the model.
+  With Codex retired, Claude both selects and fits, so a list hidden from the other agents
+  protects nothing. Who selects and holds the rows instead (Antigravity, or the user, with a
+  hash of the list and tolerances committed beforehand so it can't change) is the user's
+  question. The handbook is public, so the separation can only be procedural.
 
 ## Waiting on the user
 
 - The M4 bench on the user's Mac (M2's Balanced target, M5's budget). Rank 6 (far-cascade
   cadence) and the default render scale wait for it.
-- M7: the release measurement on the M4 and the cockpit taxi review, after the adapter; where to
-  keep the sealed handbook rows.
+- M7: the release measurement on the M4 and the cockpit taxi review, after the adapter; who
+  selects and holds slice 4's held-out handbook rows, now that Claude fits the model (above).
 - Tuning the ground against winter imagery.
 - GitHub Actions has started no job since 5 November: every run fails in seconds on the
   account's billing ("recent account payments have failed or your spending limit needs to be
