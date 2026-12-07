@@ -13,9 +13,10 @@
 use super::{
     assembly::{Assembly, Surface},
     integrate::{Diagnostics, Failure, Modes, Policy, Prepared, State, WheelLimit, tick_with},
-    mass::DOFS,
+    mass::{DOFS, Mass},
     material,
     predict::{Loads, predict},
+    roughness::{Envelope, Field, blend},
     steering::Linkage,
     support::support,
 };
@@ -29,12 +30,12 @@ use crate::{
 };
 use std::sync::Arc;
 use vfs_core::{
-    flight_model::GroundHandlingDefinition,
+    flight_model::{GroundHandlingDefinition, GroundMaterial},
     geodesy::{EARTH_RATE, from_ecef, ned_basis, normal_gravity, to_ecef},
-    math::{DEG, Vec3, add, dot, rotate, scale, sub, unit, unrotate},
+    math::{DEG, Vec3, add, cross, dot, rotate, scale, sub, unit, unrotate},
     types::{
-        AircraftDefinition, Controls, EnvironmentSnapshot, GearDefinition, SimulationState, TerrainSampler,
-        Weather,
+        AircraftDefinition, Controls, EnvironmentSnapshot, GearDefinition, SimulationState, TerrainSample,
+        TerrainSampler, TerrainSurface, Weather,
     },
 };
 
@@ -48,6 +49,92 @@ const START_HEIGHT_M: f64 = 1.32;
 
 mod profile {
     include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/design/m7-ground-profile-revised.rs"));
+}
+
+/// The world's canonical grass friction (flight-model-m7.md, "Materials and taxi bumps").
+const GRASS_FRICTION: f64 = 0.42;
+
+/// The roughness amplitude's blend across a material edge, m (m7-roughness-field.md).
+const BLEND_WIDTH_M: f64 = 16.0;
+
+/// Where the ground is grass rather than the plane's asphalt.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Grass {
+    Nowhere,
+    Everywhere,
+    /// Beyond a straight edge through `point` (chart metres, east and north), on the side its
+    /// unit `normal` points to.
+    Beyond {
+        point: [f64; 2],
+        normal: [f64; 2],
+    },
+}
+
+/// A test-only rough ground for the bumps gates (m7-bumps-and-materials.md): the authored
+/// roughness field on the plane, its chart east and north metres from the plane's origin.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Ground {
+    field: Field,
+    grass: Grass,
+    asphalt_rms_m: f64,
+    grass_rms_m: f64,
+}
+
+/// The rough ground at a point.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Bound {
+    pub grass: bool,
+    pub height_m: f64,
+    /// The field's gradient along the chart's east and north.
+    pub gradient: [f64; 2],
+}
+
+/// What [`Taxi::bind`] finds under the wheels.
+struct Binding<'a> {
+    assembly: Assembly,
+    struts: Assembly,
+    mass: Mass,
+    materials: [Option<material::Properties<'a>>; 3],
+}
+
+impl Ground {
+    pub fn new(seed: u64, grass: Grass, profile: &GroundHandlingDefinition) -> Result<Self, SimError> {
+        let roughness = |material| {
+            profile
+                .surfaces
+                .iter()
+                .find(|s| s.material == material)
+                .and_then(|s| s.roughness)
+                .ok_or(SimError::InvalidInput("taxi ground roughness"))
+        };
+        let asphalt = roughness(GroundMaterial::Asphalt)?;
+        let grass_definition = roughness(GroundMaterial::Grass)?;
+        // The field's waves depend on the seed and band alone; its definition caps the RMS.
+        let widest = if matches!(grass, Grass::Nowhere) { asphalt } else { grass_definition };
+        Ok(Self {
+            field: Field::new(seed, widest)?,
+            grass,
+            asphalt_rms_m: asphalt.height_rms_m,
+            grass_rms_m: grass_definition.height_rms_m,
+        })
+    }
+
+    /// The ground at chart point `xy_m`.
+    pub fn at(&self, xy_m: [f64; 2]) -> Result<Bound, SimError> {
+        let (grass, envelope) = match self.grass {
+            Grass::Nowhere => (false, Envelope { rms_m: self.asphalt_rms_m, gradient: [0.0; 2] }),
+            Grass::Everywhere => (true, Envelope { rms_m: self.grass_rms_m, gradient: [0.0; 2] }),
+            Grass::Beyond { point, normal } => {
+                let distance = (xy_m[0] - point[0]) * normal[0] + (xy_m[1] - point[1]) * normal[1];
+                (
+                    distance > 0.0,
+                    blend(self.asphalt_rms_m, self.grass_rms_m, distance, normal, BLEND_WIDTH_M)?,
+                )
+            }
+        };
+        let sample = self.field.sample(xy_m, envelope)?;
+        Ok(Bound { grass, height_m: sample.height_m, gradient: sample.gradient })
+    }
 }
 
 #[derive(Clone)]
@@ -64,6 +151,8 @@ pub(super) struct Taxi {
     pub state: State,
     /// Contact substeps a tick: four (1/480 s), or eight for the step-halving gate.
     pub substeps: usize,
+    /// None: the smooth asphalt plane of the solver gates.
+    pub ground: Option<Ground>,
 }
 
 impl Taxi {
@@ -111,6 +200,7 @@ impl Taxi {
             legacy,
             state,
             substeps: 4,
+            ground: None,
         })
     }
 
@@ -135,12 +225,17 @@ impl Taxi {
         }
     }
 
-    fn prepare<'a>(&'a self, s: &State, controls: &Controls, h: f64) -> Result<Prepared<'a>, SimError> {
+    /// The surfaces under the wheels at `s`'s pose: the tyres' rows and mass, the struts'
+    /// contacts, and each wheel's material. Without a rough ground the struts' contacts are the
+    /// tyres'. With one, each strut stands on its roughened surface and the tyres' rows stay on
+    /// the plane under it (docs/design/m7-bumps-and-materials.md).
+    fn bind(&self, s: &State) -> Result<Binding<'_>, SimError> {
         let gear: &[GearDefinition; 3] =
             self.aircraft.gear.as_slice().try_into().map_err(|_| SimError::InvalidInput("taxi gear"))?;
         let steering = self.profile.steering.as_ref().ok_or(SimError::InvalidInput("taxi steering"))?;
         let body = mass_properties(&self.aircraft, self.legacy.fuel);
         let mut materials = [None; 3];
+        let mut strut_surfaces = [None; 3];
         let (assembly, mass) = Assembly::from_gear(
             s.attitude,
             &body,
@@ -152,19 +247,68 @@ impl Taxi {
                     gear.iter().position(|x| x.id == g.id).ok_or(SimError::InvalidInput("taxi gear"))?;
                 let centre_ecef = add(s.position_ecef, rotate(s.attitude, centre));
                 let at = from_ecef(centre_ecef);
-                let sample = self.terrain.sample(at.lat, at.lon);
-                let up_ecef = unit(sample.normal);
-                let ground = to_ecef(at.lat, at.lon, sample.height_ellipsoid);
+                let mut sample = self.terrain.sample(at.lat, at.lon);
+                let plane_up = unit(sample.normal);
+                let plane = to_ecef(at.lat, at.lon, sample.height_ellipsoid);
+                let mut up_ecef = plane_up;
+                let mut ground = plane;
+                if let Some(rough) = &self.ground {
+                    let (east, north) = self.chart_axes();
+                    let offset = sub(centre_ecef, self.terrain.origin);
+                    let bound = rough.at([dot(offset, east), dot(offset, north)])?;
+                    if bound.grass {
+                        sample = TerrainSample {
+                            surface: TerrainSurface::Grass,
+                            friction: GRASS_FRICTION,
+                            ..sample
+                        };
+                    }
+                    // The plane's point raised by the field, its normal tilted by the field's
+                    // gradient along the chart's axes taken into the plane.
+                    let along = unit(sub(east, scale(up_ecef, dot(east, up_ecef))));
+                    let across = cross(up_ecef, along);
+                    ground = add(ground, scale(up_ecef, bound.height_m));
+                    up_ecef = unit(sub(
+                        up_ecef,
+                        add(scale(along, bound.gradient[0]), scale(across, bound.gradient[1])),
+                    ));
+                }
                 let centre_height_m = dot(up_ecef, sub(centre_ecef, ground));
                 if centre_height_m - g.radius > CONTACT_BAND_M {
                     return Ok(None);
                 }
                 materials[index] = Some(material::resolve(&sample, None, &self.profile)?);
-                Ok(Some(Surface { up_ecef, centre_height_m }))
+                strut_surfaces[index] = Some(Surface { up_ecef, centre_height_m });
+                Ok(Some(Surface {
+                    up_ecef: plane_up,
+                    centre_height_m: dot(plane_up, sub(centre_ecef, plane)),
+                }))
             },
         )?;
+        let struts = match self.ground {
+            None => assembly,
+            Some(_) => {
+                Assembly::from_gear(
+                    s.attitude,
+                    &body,
+                    &self.aircraft.gear,
+                    Some(steering),
+                    s.caster_angle,
+                    |g, _| Ok(gear.iter().position(|x| x.id == g.id).and_then(|i| strut_surfaces[i])),
+                )?
+                .0
+            }
+        };
+        Ok(Binding { assembly, struts, mass, materials })
+    }
+
+    fn prepare<'a>(&'a self, s: &State, controls: &Controls, h: f64) -> Result<Prepared<'a>, SimError> {
+        let gear: &[GearDefinition; 3] =
+            self.aircraft.gear.as_slice().try_into().map_err(|_| SimError::InvalidInput("taxi gear"))?;
+        let steering = self.profile.steering.as_ref().ok_or(SimError::InvalidInput("taxi steering"))?;
+        let Binding { assembly, struts, mass, materials } = self.bind(s)?;
         let rolling = materials.map(|m| m.map_or(0.0, |m| m.rolling_resistance));
-        let held = support(s, &assembly, &mass, gear, rolling, self.profile.rolling_reference_speed_mps)?;
+        let held = support(s, &struts, &mass, gear, rolling, self.profile.rolling_reference_speed_mps)?;
         let forces = evaluate_forces_faded_downwash(&self.probe(s), controls, &self.env, &self.smooth)?;
         let at = from_ecef(s.position_ecef);
         let gravity = scale(ned_basis(at.lat, at.lon)[2], normal_gravity(at.lat, at.altitude));
@@ -237,6 +381,19 @@ impl Taxi {
         };
         let limits = limits.get();
         Ok(diagnostics.iter().zip(limits).map(|(d, l)| (*d, l)).collect())
+    }
+
+    /// The rough ground's chart axes, east and north at the plane's origin, ECEF.
+    pub fn chart_axes(&self) -> (Vec3, Vec3) {
+        let [north, east, _] = ned_basis(self.terrain.latitude, self.terrain.longitude);
+        (east, north)
+    }
+
+    /// The CG's chart position, m east and north of the plane's origin.
+    pub fn chart(&self) -> [f64; 2] {
+        let (east, north) = self.chart_axes();
+        let offset = sub(self.state.position_ecef, self.terrain.origin);
+        [dot(offset, east), dot(offset, north)]
     }
 
     /// The CG's speed over the ground, m/s.
@@ -571,11 +728,12 @@ mod tests {
     }
 
     /// Straight on the level with full fuel at `knots` (0: settled at rest), the throttle's PI
-    /// hold having brought it there over 25 s at `substeps` a tick, then the engine cut:
-    /// throttle closed and the shaft stopped.
-    fn coasting(knots: f64, substeps: usize) -> Taxi {
+    /// hold having brought it there over 25 s at `substeps` a tick (on the bumps gates' rough
+    /// ground with `grass`, if any), then the engine cut: throttle closed and the shaft stopped.
+    fn coasting(knots: f64, substeps: usize, grass: Option<Grass>) -> Taxi {
         let mut taxi = Taxi::new(0.0, 144.0, [0.0; 2]).unwrap();
         taxi.substeps = substeps;
+        taxi.ground = grass.map(|grass| rough(&taxi, grass));
         let mut controls = neutral_controls();
         let target = knots * 1852.0 / 3600.0;
         let mut integral = 0.0;
@@ -648,7 +806,7 @@ mod tests {
             assert!(w.share <= 1.0 && w.total <= 0.0, "{knots} kt {name}");
         };
         for knots in [0.0, 5.0, 15.0, 30.0] {
-            let start = coasting(knots, 4);
+            let start = coasting(knots, 4, None);
             for (name, controls) in &cases {
                 let mut taxi = start.clone();
                 let w = work(&mut taxi, controls, 5.0);
@@ -845,7 +1003,7 @@ mod tests {
     /// m7-substep-halving.md's stopping run: straight at 30 kt, the engine cut and both
     /// brakes full until the CG's ground speed first falls below 0.05 m/s.
     fn stopping(substeps: usize) -> Run {
-        let mut taxi = coasting(30.0, substeps);
+        let mut taxi = coasting(30.0, substeps, None);
         let controls = Controls { brake_left: 1.0, brake_right: 1.0, throttle: 0.0, ..neutral_controls() };
         run(&mut taxi, &controls, 0.05)
     }
@@ -893,5 +1051,281 @@ mod tests {
         assert!(change(stop8.distance, stop4.distance).abs() <= 0.02);
         assert!(change(roll8.time, roll4.time).abs() <= 0.02);
         assert!([&stop4, &stop8, &roll4, &roll8].iter().all(|r| r.residual <= 1e-6));
+    }
+
+    /// The bumps gates' roughness seed (m7-bumps-and-materials.md).
+    const SEED: u64 = 0x4d375f62756d7073;
+
+    fn rough(taxi: &Taxi, grass: Grass) -> Ground {
+        Ground::new(SEED, grass, &taxi.profile).unwrap()
+    }
+
+    /// One tick of a rough run.
+    #[derive(Clone, Copy, Debug)]
+    struct Ride {
+        /// The CG's chart position and ground speed, m/s, at the tick's end.
+        chart: [f64; 2],
+        speed: f64,
+        /// The CG's vertical acceleration over the tick, m/s².
+        accel: f64,
+        /// Each strut's least and most load over the substeps, N.
+        loads: [[f64; 2]; 3],
+        /// A wheel without load in a substep; a strut past its travel at the tick's end; a
+        /// tyre sliding at the tick's end.
+        unloaded: bool,
+        past_travel: bool,
+        sliding: bool,
+        residual: f64,
+        throttle: f64,
+        /// Each tyre's static friction coefficient in the last substep.
+        mu: [f64; 3],
+    }
+
+    /// Straight at `knots` with neutral pedals under the steering gate's throttle hold, from
+    /// wherever `taxi` is, for `seconds`; every substep must solve.
+    fn drive(taxi: &mut Taxi, knots: f64, seconds: f64) -> Vec<Ride> {
+        let target = knots * 1852.0 / 3600.0;
+        let mut controls = neutral_controls();
+        let up = taxi.up();
+        let h = 1.0 / (120.0 * taxi.substeps as f64);
+        let vertical = |t: &Taxi| dot([t.state.velocity[0], t.state.velocity[1], t.state.velocity[2]], up);
+        let mut before = vertical(taxi);
+        let mut integral = 0.0;
+        let mut rides = Vec::new();
+        for _ in 0..(seconds * 120.0) as usize {
+            let throttle = TAXI + 0.4 * (target - taxi.ground_speed()) + 0.1 * integral;
+            controls.throttle = throttle.clamp(IDLE, FULL);
+            if controls.throttle == throttle {
+                integral += (target - taxi.ground_speed()) * PHYSICS_DT;
+            }
+            let substeps = taxi.tick(&controls).unwrap();
+            let now = vertical(taxi);
+            let mut loads = [[f64::INFINITY, 0.0]; 3];
+            for (_, limits) in &substeps {
+                for (load, limit) in loads.iter_mut().zip(limits) {
+                    let n = limit.normal_impulse_ns / h;
+                    *load = [load[0].min(n), load[1].max(n)];
+                }
+            }
+            let struts = taxi.bind(&taxi.state).unwrap().struts;
+            let past_travel = (0..3)
+                .any(|i| struts.contacts[i].is_some_and(|c| c.depth_m > taxi.aircraft.gear[i].max_travel));
+            rides.push(Ride {
+                chart: taxi.chart(),
+                speed: taxi.ground_speed(),
+                accel: (now - before) / PHYSICS_DT,
+                loads,
+                unloaded: loads.iter().any(|l| l[0] == 0.0),
+                past_travel,
+                sliding: taxi.state.modes.tyre.contains(&false),
+                residual: substeps.iter().fold(0.0f64, |r, (d, _)| r.max(d.residual_mps)),
+                throttle: controls.throttle,
+                mu: substeps.last().unwrap().1.map(|l| l.static_mu),
+            });
+            before = now;
+        }
+        rides
+    }
+
+    /// Over `rides`: the vertical acceleration's RMS, the mean speed and throttle, ticks with
+    /// a wheel unloaded and with a tyre sliding, each strut's load range, whether a strut
+    /// passed its travel, and the largest residual.
+    struct Summary {
+        accel_rms: f64,
+        speed: f64,
+        throttle: f64,
+        unloaded: usize,
+        sliding: usize,
+        loads: [[f64; 2]; 3],
+        past_travel: bool,
+        residual: f64,
+    }
+
+    impl Summary {
+        fn line(&self) -> String {
+            format!(
+                "vertical {:.3} m/s² RMS at {:.3} m/s, throttle {:.3}; loads {:.0?} N; {} ticks unloaded, {} sliding; past travel {}; residual {:.1e} m/s",
+                self.accel_rms,
+                self.speed,
+                self.throttle,
+                self.loads,
+                self.unloaded,
+                self.sliding,
+                self.past_travel,
+                self.residual
+            )
+        }
+    }
+
+    fn summary(rides: &[Ride]) -> Summary {
+        let n = rides.len() as f64;
+        let mut loads = [[f64::INFINITY, 0.0]; 3];
+        for r in rides {
+            for (load, l) in loads.iter_mut().zip(r.loads) {
+                *load = [load[0].min(l[0]), load[1].max(l[1])];
+            }
+        }
+        Summary {
+            accel_rms: (rides.iter().map(|r| r.accel * r.accel).sum::<f64>() / n).sqrt(),
+            speed: rides.iter().map(|r| r.speed).sum::<f64>() / n,
+            throttle: rides.iter().map(|r| r.throttle).sum::<f64>() / n,
+            unloaded: rides.iter().filter(|r| r.unloaded).count(),
+            sliding: rides.iter().filter(|r| r.sliding).count(),
+            loads,
+            past_travel: rides.iter().any(|r| r.past_travel),
+            residual: rides.iter().fold(0.0f64, |m, r| m.max(r.residual)),
+        }
+    }
+
+    /// m7-bumps-and-materials.md, suspension response: straight at 5, 15 and 30 kt on rough
+    /// asphalt and rough grass, 20 s measured after 10 s: every substep solved within the
+    /// residual gate, no strut past its travel, no wheel unloaded on asphalt, and the CG's
+    /// vertical acceleration greater on grass than on asphalt at each speed.
+    #[test]
+    fn bumps_shake_grass_harder_than_asphalt_and_asphalt_keeps_every_wheel_loaded() {
+        for knots in [5.0, 15.0, 30.0] {
+            let mut rms = [0.0; 2];
+            for (k, grass) in [Grass::Nowhere, Grass::Everywhere].into_iter().enumerate() {
+                let mut taxi = Taxi::new(0.0, 144.0, [0.0; 2]).unwrap();
+                taxi.ground = Some(rough(&taxi, grass));
+                let rides = drive(&mut taxi, knots, 30.0);
+                let s = summary(&rides[10 * 120..]);
+                eprintln!("{knots} kt on {}: {}", if k == 0 { "asphalt" } else { "grass" }, s.line());
+                assert!(s.residual <= 1e-6 && !s.past_travel, "{knots} kt {grass:?}");
+                if k == 0 {
+                    assert_eq!(s.unloaded, 0, "{knots} kt on asphalt");
+                }
+                rms[k] = s.accel_rms;
+            }
+            assert!(rms[1] > rms[0], "{knots} kt: {rms:?}");
+        }
+    }
+
+    /// The energy gate's bound on rough grass, from 5, 15 and 30 kt with the engine cut: 5 s
+    /// rolling free and 5 s on full brakes.
+    #[test]
+    fn on_rough_grass_with_the_engine_off_the_contact_never_adds_energy() {
+        let brakes = Controls { brake_left: 1.0, brake_right: 1.0, ..neutral_controls() };
+        for knots in [5.0, 15.0, 30.0] {
+            let start = coasting(knots, 4, Some(Grass::Everywhere));
+            for (name, controls) in [("rolling free", neutral_controls()), ("full brakes", brakes)] {
+                let mut taxi = start.clone();
+                let w = work(&mut taxi, &controls, 5.0);
+                eprintln!(
+                    "rough grass, {knots} kt, {name}: work at most {:.2e} of its allowance, {:.1} J in all; a tyre sliding {} and a brake holding {} of 600 ticks; {:.2} m/s after 5 s",
+                    w.share,
+                    w.total,
+                    w.slides,
+                    w.holds,
+                    taxi.ground_speed()
+                );
+                assert!(w.share <= 1.0 && w.total <= 0.0, "{knots} kt {name}");
+            }
+        }
+    }
+
+    /// The edges of the crossing gates: through (0, 250) m, crossed by a path due north at 90
+    /// or 30 degrees to the edge.
+    fn edge(crossing_deg: f64) -> Grass {
+        let off = (90.0 - crossing_deg) * DEG;
+        Grass::Beyond { point: [0.0, 250.0], normal: [off.sin(), off.cos()] }
+    }
+
+    /// Boundary continuity, the surface: every centimetre over 40 m of a line due north
+    /// through the edge, at 90 and 30 degrees to it, the height steps by no more than the 0.04
+    /// grade over the spacing, the field's grade stays within 0.04 (the normal's tilt within
+    /// atan 0.04), and the material changes once.
+    #[test]
+    fn the_rough_surface_is_continuous_across_a_material_edge() {
+        let taxi = Taxi::new(0.0, 144.0, [0.0; 2]).unwrap();
+        for crossing in [90.0, 30.0] {
+            let ground = rough(&taxi, edge(crossing));
+            let bound: Vec<Bound> =
+                (0..=4000).map(|i| ground.at([0.0, 230.0 + 0.01 * i as f64]).unwrap()).collect();
+            let step = bound.windows(2).fold(0.0f64, |m, w| m.max((w[1].height_m - w[0].height_m).abs()));
+            let grade = bound.iter().fold(0.0f64, |m, b| m.max(hypot(&b.gradient)));
+            let changes = bound.windows(2).filter(|w| w[0].grass != w[1].grass).count();
+            eprintln!(
+                "crossing at {crossing} deg: largest height step {step:.3e} m over 1 cm, largest grade {grade:.4}, {changes} material change"
+            );
+            assert!(step <= 0.04 * 0.01 + 1e-12 && grade <= 0.04 && changes == 1, "{crossing}");
+            assert!(!bound[0].grass && bound[4000].grass);
+        }
+    }
+
+    /// Boundary continuity, the aircraft: straight at 15 kt on rough asphalt across the edge
+    /// onto rough grass, at 90 and 30 degrees to it, until the CG is 40 m past it: every
+    /// substep solved, no tyre sliding, no wheel unloaded. The run starts from rest 250 m short
+    /// of the edge and is judged from 20 s, at speed, before any wheel crosses (the user's
+    /// decision, 7 December 2026); the start, where the harness sets the aircraft down with its
+    /// nosewheel clear, is reported and must still solve.
+    #[test]
+    fn crossing_onto_rough_grass_at_fifteen_knots_keeps_hold_of_every_wheel() {
+        for crossing in [90.0, 30.0] {
+            let mut taxi = Taxi::new(0.0, 144.0, [0.0; 2]).unwrap();
+            let grass = edge(crossing);
+            taxi.ground = Some(rough(&taxi, grass));
+            let Grass::Beyond { point, normal } = grass else { unreachable!() };
+            let distance = |xy: [f64; 2]| (xy[0] - point[0]) * normal[0] + (xy[1] - point[1]) * normal[1];
+            let rides = drive(&mut taxi, 15.0, 50.0);
+            assert!(distance(rides.last().unwrap().chart) > 40.0);
+            let settled = &rides[20 * 120..];
+            let window = |from: f64, to: f64| -> Vec<Ride> {
+                settled.iter().copied().filter(|r| (from..to).contains(&distance(r.chart))).collect()
+            };
+            let crossings: Vec<f64> = (0..3)
+                .map(|i| {
+                    let tick = rides.iter().position(|r| r.mu[i] == GRASS_FRICTION).unwrap();
+                    tick as f64 / 120.0
+                })
+                .collect();
+            let (before, across, after) = (window(-30.0, -8.0), window(-8.0, 8.0), window(8.0, 40.0));
+            let (start, judged) = (summary(&rides[..20 * 120]), summary(settled));
+            eprintln!(
+                "crossing at {crossing} deg: each wheel onto grass at {crossings:.3?} s; drift east {:.2} m; \
+                 before {}; across {}; after {}; from 20 s: {} ticks sliding, {} unloaded, residual {:.1e} m/s; \
+                 the first 20 s: {} ticks sliding, {} unloaded, residual {:.1e} m/s",
+                rides.last().unwrap().chart[0],
+                summary(&before).line(),
+                summary(&across).line(),
+                summary(&after).line(),
+                judged.sliding,
+                judged.unloaded,
+                judged.residual,
+                start.sliding,
+                start.unloaded,
+                start.residual
+            );
+            assert!(crossings.iter().all(|&t| t > 20.0), "{crossing}");
+            assert!(judged.sliding == 0 && judged.unloaded == 0 && judged.residual <= 1e-6, "{crossing}");
+            assert!(start.residual <= 1e-6, "{crossing}");
+        }
+    }
+
+    /// Parked on rough grass: the static hold's gates at idle on full brakes, 5 s to settle
+    /// then 60 s held.
+    #[test]
+    fn parked_on_rough_grass_a_braked_trainer_holds_still() {
+        let mut taxi = Taxi::new(0.0, 144.0, [0.0; 2]).unwrap();
+        taxi.ground = Some(rough(&taxi, Grass::Everywhere));
+        let controls = Controls { brake_left: 1.0, brake_right: 1.0, throttle: IDLE, ..neutral_controls() };
+        for _ in 0..5 * 120 {
+            taxi.tick(&controls).unwrap();
+        }
+        let up = taxi.up();
+        let start = taxi.state.position_ecef;
+        let (mut fastest, mut residual, mut worst) = (0.0f64, 0.0f64, 0.0f64);
+        for _ in 0..60 * 120 {
+            let substeps = taxi.tick(&controls).unwrap();
+            residual = substeps.iter().fold(residual, |r, (d, _)| r.max(d.residual_mps));
+            worst = worst.max(share(&substeps, taxi.profile.brake_static_multiplier));
+            fastest = fastest.max(taxi.ground_speed());
+        }
+        let moved = sub(taxi.state.position_ecef, start);
+        let drift = hypot(&sub(moved, scale(up, dot(moved, up))));
+        eprintln!(
+            "parked on rough grass: drift {drift:.2e} m, fastest {fastest:.2e} m/s, residual {residual:.1e} m/s, impulses within {worst:.3} of their limits"
+        );
+        assert!(drift <= 0.02 && fastest <= 0.001 && residual <= 1e-6 && worst <= 1.0 + 1e-12);
     }
 }

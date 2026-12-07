@@ -53,9 +53,14 @@ windows, and a kicked nosewheel settles without shimmy at 0 to 30 kt
 energy at 0 to 30 kt ([energy](m7-ground-energy.md)), after the caster stop was revised to
 stop the caster rather than reflect it and to be solved with its wheel
 ([stop revision](m7-contact-integrator.md#caster-stop-revision-claude-7-december-2026));
-and halving the contact substep to 1/960 s moves stopping distance and ground-roll time by
-a few millionths, against 2% ([substep halving](m7-substep-halving.md)). The paragraph
-below predates them.
+halving the contact substep to 1/960 s moves stopping distance and ground-roll time by
+a few millionths, against 2% ([substep halving](m7-substep-halving.md)); and on the
+roughness field, grass shakes harder than asphalt at 5 to 30 kt, the contact adds no energy
+on rough grass, the surface and the aircraft cross a material edge continuously, and a
+braked trainer holds still on rough grass, after each strut was bound to its roughened
+surface and the tyres' rows to the plane under it
+([bumps and material edges](m7-bumps-and-materials.md)). The paragraph below predates
+them.
 
 Remaining slice 1 work includes contact assembly, the accepted 480 Hz integrator
 and mode hysteresis, steering/linkage dynamics, continuous roughness and recorded

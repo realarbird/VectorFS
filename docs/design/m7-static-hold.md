@@ -94,5 +94,6 @@ The 5 kt steering and shimmy gates pass ([steering and shimmy](m7-taxi-steering.
 so does energy with the engine off at 0/5/15/30 kt ([energy](m7-ground-energy.md)), after a
 revision of the caster's stop that leaves the solves here unchanged, and halving the
 contact substep moves stopping distance and ground-roll time by a few millionths
-([substep halving](m7-substep-halving.md)). Still to come: material transitions and bumps,
-replay, and the cockpit taxi review.
+([substep halving](m7-substep-halving.md)). Bumps and a material edge pass too, parked on
+rough grass included ([bumps and material edges](m7-bumps-and-materials.md)). Still to come:
+replay, material agreement with the world, and the cockpit taxi review.

@@ -182,8 +182,11 @@ eleven sign flips or omissions in the terms fails at least one test.
 Still open for slice 1: the live adapter that evaluates these loads from the
 aircraft (aerodynamics, the suspension's normal support, its bearing drag),
 binds the surface and records the dependencies; v4 replay; and the material, braking and
-performance gates. The static hold, 5 kt steering, shimmy, energy and substep-halving gates
-pass in the test-only taxi harness ([static hold](m7-static-hold.md),
+performance gates. The static hold, 5 kt steering, shimmy, energy, substep-halving and
+bumps gates pass in the test-only taxi harness ([static hold](m7-static-hold.md),
 [steering and shimmy](m7-taxi-steering.md), [energy](m7-ground-energy.md),
-[halving](m7-substep-halving.md)); for the last, `tick_with` runs a tick as any constant
-number of substeps, four being `tick`'s 480 Hz policy unchanged.
+[halving](m7-substep-halving.md), [bumps](m7-bumps-and-materials.md)); for halving,
+`tick_with` runs a tick as any constant number of substeps, four being `tick`'s 480 Hz
+policy unchanged. On rough ground the harness binds each strut to its roughened surface and
+the tyres' rows to the plane under it: per-wheel tilted planes left the mains' sideways rows
+nearly dependent, and their exact solve squeezed the mains against each other.
