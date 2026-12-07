@@ -12,12 +12,13 @@
 # workspace's dependencies is ring's; with no Windows or Apple headers here it builds in its
 # own cross-building mode (RING_CORE_NOSTDLIBINC) against the two stub headers below. Its objects
 # are never linked, so the stubs only need to declare what it uses.
-# Uses CARGO_TARGET_DIR if set, else .cache/cross-target, never the primary target directory.
+# Builds into VFS_CROSS_TARGET_DIR if set, else .cache/cross-target, never the primary target
+# directory. It ignores CARGO_TARGET_DIR, which scripts/env.sh sets to the primary one.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 llvm="${LLVM_BIN:-/usr/lib/llvm-18/bin}"
-export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/.cache/cross-target}"
+export CARGO_TARGET_DIR="${VFS_CROSS_TARGET_DIR:-$root/.cache/cross-target}"
 stubs="$CARGO_TARGET_DIR/cross-stubs"
 mkdir -p "$stubs/msvc" "$stubs/apple"
 # ring includes stdlib.h under MSVC only for _byteswap_ulong.

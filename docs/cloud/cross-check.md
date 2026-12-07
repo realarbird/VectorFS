@@ -5,7 +5,8 @@
 and `aarch64-apple-darwin` from a Linux host. It catches code that fails to compile, or that
 clippy denies, only on those platforms: `cfg(windows)` and `cfg(target_os = "macos")` code, and
 platform APIs of the dependencies. It links nothing and runs nothing, so it is not the CI result:
-no tests, no GPU smoke, no Tauri desktop build.
+no tests, no GPU smoke, no Tauri desktop build, and no check that native libraries and Apple
+frameworks the code links against (`#[link]`, `-framework`) are there.
 
 It exists because GitHub Actions has started no job for this repository since early November
 2026: the last successful run was on 4 November, and every failed run checked, from 5 November
@@ -30,9 +31,10 @@ bash scripts/cloud/cross-check.sh
 ```
 
 It needs LLVM 18's `clang`, `clang-cl`, `llvm-lib` and `llvm-ar` (`/usr/lib/llvm-18/bin` on the
-cloud image; `LLVM_BIN` overrides). It builds into `CARGO_TARGET_DIR`, or `.cache/cross-target`,
-never the primary target directory, so it can run beside a verify (it shares the CPU). A cold run
-takes about 15 minutes on the cloud VM; a warm one a minute or two.
+cloud image; `LLVM_BIN` overrides). It builds into `VFS_CROSS_TARGET_DIR`, or
+`.cache/cross-target`, never the primary target directory, so it can run beside a verify (it
+shares the CPU). It ignores `CARGO_TARGET_DIR`, which `scripts/env.sh` sets to the primary target
+directory. A cold run takes about 15 minutes on the cloud VM; a warm one a minute or two.
 
 The only C among the dependencies is ring's (rustls's). There are no Windows or Apple headers on
 Linux, so ring builds in its cross-building mode, `RING_CORE_NOSTDLIBINC`, with clang-cl or
