@@ -118,8 +118,9 @@ mountains and the valley below them can't differ.
   re-centring at 200 km, the far-side guard, only maps cached, no stacked timeouts offline, the
   blank map in the shadow maps' groups, a zero-cost path with no snow in the window. Not taken
   yet: the map's coordinates from the vertex shader rather than the fragment's position (an
-  optimisation), and scaling the crowns' snow by foliage for bare broadleaves (a look question
-  for the captures).
+  optimisation). Scaling the crowns' snow by foliage for bare broadleaves was a look question for
+  the captures: the user chose it, and it follows as its own change (`TREE_SNOW_BARE`,
+  docs/rendering.md).
 - **Tests.** The above in vfs-world, and a cache test; in vfs-render, that the window reaches the
   passes placed as it lies, from an eye 12 km up and 300 km off its centre, and not from beyond
   its reach or the far side of the Earth; in vfs-terrain, a GPU test that a map all under snow is the
