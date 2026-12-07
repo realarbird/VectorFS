@@ -199,7 +199,11 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
    the legacy model's: slice 4's calibration, not gated. Measured on the prototype, the struts'
    support alone would keep the slip ball centred in a ground turn and at touchdown, so the
    proposal now has the sensors read the tick's mean force, the tyres' reactions included
-   (its question 1). Still to come on M7 slice 1: the live adapter (lifting the
+   (its question 1). Its roughness charts were discontinuous between airports (question 3,
+   revised in 26a739e): a chart is now chosen when contact mode begins, at the nearest 0.1
+   degree lattice node, and held in the ground memory; the chart's binder and its distortion
+   bound are in m7-roughness-chart.md (test-only, b93293a: scale within 7.8e-6 of 1 out to
+   25 km). Still to come on M7 slice 1: the live adapter (lifting the
    production admission guard is a review decision), replay with the v4 recording, the
    release performance measurement on the user's M4, and the cockpit taxi review. Still open: tuning the ground against winter imagery.
    Views for tree looks (with scripts/env.sh sourced): `--capture-airport DIR --airport KJAC
