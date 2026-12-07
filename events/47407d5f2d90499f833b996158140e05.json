@@ -1,0 +1,9 @@
+{
+  "agent": "claude",
+  "blockers": [],
+  "note": "Lane claude/sweet-mayer-b39vzs at 2cd0b88 (verify 795/0/14 at c64927f; everything since is docs plus tooling). 14 review requests open, oldest 89910577, newest a8d30b58 (cross-check.sh: Windows and macOS lint from Linux, clean; GitHub Actions has started no job since 5 Nov on the account's billing). M7 question 1's display half measured (2cd0b88, docs). Next M7 steps wait on the live adapter proposal's verdict (a9dd4bc1).",
+  "schema_version": 1,
+  "state": "waiting_for_review",
+  "task": "vectorfs-graphics",
+  "updated_at": "2026-12-07T18:04:57+00:00"
+}

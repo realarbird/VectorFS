@@ -1,9 +1,9 @@
 {
   "agent": "claude",
   "blockers": [],
-  "note": "M7 slice 1 on claude/sweet-mayer-b39vzs (head c64927f, verify 795/0/14). New review requests since 22da148: adapter step 1 a58736c (capture forwards contact materials, refused until v4), step 5 world half a22ca20 (explicit materials from the pavement bake), take-off roll decomposition 127cc8c. Both production steps sit behind the admission guard; no flight, recording or frame changes.",
+  "note": "Lane claude/sweet-mayer-b39vzs at 2cd0b88 (verify 795/0/14 at c64927f; everything since is docs plus tooling). 14 review requests open, oldest 89910577, newest a8d30b58 (cross-check.sh: Windows and macOS lint from Linux, clean; GitHub Actions has started no job since 5 Nov on the account's billing). M7 question 1's display half measured (2cd0b88, docs). Next M7 steps wait on the live adapter proposal's verdict (a9dd4bc1).",
   "schema_version": 1,
-  "state": "working",
+  "state": "waiting_for_review",
   "task": "vectorfs-graphics",
-  "updated_at": "2026-12-07T17:48:26+00:00"
+  "updated_at": "2026-12-07T18:04:57+00:00"
 }
