@@ -67,8 +67,11 @@ live adapter, which the replay gate, the M4 measurement and the cockpit review w
 proposed for review in [m7-live-adapter.md](m7-live-adapter.md); the admission guard stays
 until that review decides. Its tick runs test-only in the harness on the systems trainer,
 flying the legacy airborne path bit for bit, resuming exactly from the public state and ground
-memory, and passing the static hold, steering, shimmy and energy gates
-([adapter prototype](m7-adapter-prototype.md)). The paragraph below predates them.
+memory, passing the static hold, steering, shimmy, energy and bumps gates, and taking off
+and landing across the airborne path and the contact branch
+([adapter prototype](m7-adapter-prototype.md)). The roughness field's geographic chart binder
+has its distortion bound ([roughness chart](m7-roughness-chart.md)). The paragraph below
+predates them.
 
 Remaining slice 1 work includes contact assembly, the accepted 480 Hz integrator
 and mode hysteresis, steering/linkage dynamics, continuous roughness and recorded
