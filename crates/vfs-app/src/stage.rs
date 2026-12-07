@@ -12,7 +12,10 @@ use vfs_terrain::Terrain;
 
 use crate::{cockpit, credits, kit, model, scenery, world};
 
-/// A 1600 by 900 offscreen renderer over `world`'s airport, with its passes in the window's order.
+/// The captures' output, width by height in pixels; the bench suite's unless `--size` says otherwise.
+pub const SIZE: (u32, u32) = (1600, 900);
+
+/// An offscreen renderer over `world`'s airport, with its passes in the window's order.
 pub struct Stage {
     pub capture: Capture,
     pub runways: AirportController,
@@ -28,16 +31,18 @@ pub struct Stage {
 impl Stage {
     /// The terrain, `runway` and the rest of `world.airport`'s runways, the aircraft, the
     /// buildings, KJAC's kit and the cockpit, drawn temporally with occlusion as the window draws
-    /// them, at `render_scale` (the full size without one) with `stand_in` milliseconds of
-    /// stand-in load, with `snow_map`'s snow on the ground, under the imagery and data credits.
+    /// them, `size` pixels wide and high, at `render_scale` (the full size without one) with
+    /// `stand_in` milliseconds of stand-in load, with `snow_map`'s snow on the ground, under the
+    /// imagery and data credits.
     pub fn new(
         world: &world::World,
         runway: &str,
+        (width, height): (u32, u32),
         render_scale: Option<f32>,
         stand_in: Option<f32>,
         snow_map: Option<vfs_render::SnowGrid>,
     ) -> Result<Self> {
-        let mut capture = Capture::new(1600, 900)?;
+        let mut capture = Capture::new(width, height)?;
         let snow = snow_map.is_some();
         capture.renderer_mut().set_snow_map(snow_map);
         // The captures run frame after frame like the window, so they are shown the same way.
@@ -45,8 +50,8 @@ impl Stage {
         capture.renderer_mut().set_occlusion(true);
         if let Some(scale) = render_scale {
             capture.set_render_scale(scale);
-            let (width, height) = capture.renderer_mut().render_size();
-            println!("rendering at {width} by {height}, upscaled to 1600 by 900");
+            let (inner_width, inner_height) = capture.renderer_mut().render_size();
+            println!("rendering at {inner_width} by {inner_height}, upscaled to {width} by {height}");
         }
         capture.renderer_mut().set_stand_in_load(stand_in);
         let link = world.link.clone();

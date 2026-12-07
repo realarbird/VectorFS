@@ -13,7 +13,8 @@
 //! the same final with the sun low, `--dusk` at the airport's dusk today (the sun 4 degrees under
 //! its horizon), and `--night` to fly it after dark with the lights on. `--bench-suite <dir>` takes
 //! the plan's twelve fixed shots and times each (see `bench.rs`); `--frames 60` times that many
-//! frames a shot rather than 240.
+//! frames a shot rather than 240, and `--size 2560x1440` renders them that size rather than 1600 by
+//! 900 (with `--render-height 1080`, the plan's Balanced preset upscaled to that display).
 //! `--wet 0.8` shows pavement, ground and roofs that wet (0 to 1; a METAR with rain sets it too),
 //! and `--rain 0.7` and `--snow 0.7` show rain or snow falling that hard around the eye (likewise),
 //! and `--snow-cover 1` snow lying on the ground (0 to 1; a METAR with snow sets it too).
@@ -236,6 +237,42 @@ fn scale_for_height(height: f32, output: u32) -> f32 {
     height / output.max(1) as f32
 }
 
+/// `--size 2560x1440`: the bench suite's output, width by height in pixels, if given.
+fn output_size(args: &[String]) -> Result<Option<(u32, u32)>> {
+    let Some(i) = args.iter().position(|arg| arg == "--size") else {
+        return Ok(None);
+    };
+    let parsed = args.get(i + 1).and_then(|value| {
+        let (width, height) = value.split_once('x')?;
+        Some((width.parse::<u32>().ok()?, height.parse::<u32>().ok()?))
+    });
+    match parsed {
+        Some((width, height)) if [width, height].iter().all(|side| (64..=8192).contains(side)) => {
+            Ok(Some((width, height)))
+        }
+        _ => anyhow::bail!("--size takes a width and a height from 64 to 8192 pixels, such as 2560x1440"),
+    }
+}
+
+/// The bench suite's render scale for an output `output` pixels high: `--render-scale`'s, or
+/// `--render-height`'s as a fraction of the output's. Unlike the window, the suite refuses one the
+/// renderer would clamp, so it never times another size than it was asked for.
+fn suite_scale(render_scale: Option<f32>, render_height: Option<f32>, output: u32) -> Result<Option<f32>> {
+    let range = vfs_render::MIN_RENDER_SCALE..=1.0;
+    if let Some(scale) = render_scale {
+        ensure!(range.contains(&scale), "--render-scale takes a number from 0.5 to 1");
+    }
+    if let Some(height) = render_height {
+        ensure!(
+            range.contains(&scale_for_height(height, output)),
+            "--render-height {height} is outside what a {output}-pixel-high output renders ({} to {output}); \
+             --size sets the output",
+            (output as f32 * vfs_render::MIN_RENDER_SCALE).ceil()
+        );
+    }
+    Ok(render_scale.or(render_height.map(|height| scale_for_height(height, output))))
+}
+
 /// The number after `flag`, if the flag is given; an error names what it should be.
 fn number(args: &[String], flag: &str, what: &str) -> Result<Option<f32>> {
     args.iter()
@@ -312,10 +349,17 @@ fn main() -> Result<()> {
             ensure!(n >= 1.0 && n.fract() == 0.0, "--frames takes a whole number of frames");
             Ok(n as usize)
         })?;
-        let render_scale = render_scale.or(render_height.map(|height| scale_for_height(height, 900)));
+        let size = output_size(&args)?.unwrap_or(stage::SIZE);
+        let render_scale = suite_scale(render_scale, render_height, size.1)?;
         return bench::run(
             std::path::Path::new(dir),
-            bench::Options { frames, render_scale, stand_in, season: season.unwrap_or(dev::Season::Summer) },
+            bench::Options {
+                frames,
+                size,
+                render_scale,
+                stand_in,
+                season: season.unwrap_or(dev::Season::Summer),
+            },
         );
     }
     if let Some(dir) = args.iter().position(|arg| arg == "--capture-flight").and_then(|i| args.get(i + 1)) {
@@ -329,7 +373,8 @@ fn main() -> Result<()> {
         } else {
             CaptureTime::Afternoon
         };
-        let render_scale = render_scale.or(render_height.map(|height| scale_for_height(height, 900)));
+        let render_scale =
+            render_scale.or(render_height.map(|height| scale_for_height(height, stage::SIZE.1)));
         return capture_flight(
             std::path::Path::new(dir),
             &start,
@@ -1259,7 +1304,7 @@ fn capture_flight(
         mut scenery,
         kit: mut airport_kit,
         mut cockpit,
-    } = stage::Stage::new(&world, &runway, render_scale, stand_in, snow_map)?;
+    } = stage::Stage::new(&world, &runway, stage::SIZE, render_scale, stand_in, snow_map)?;
     // One clock for the trees and the ground.
     capture.renderer_mut().set_season(Some(season.day_of_year(start_utc)));
     if let Some(scenery) = &scenery {
@@ -2489,6 +2534,29 @@ mod tests {
         // Over 1 at a small window; the renderer keeps it to full size.
         assert!(scale_for_height(1080.0, 900) > 1.0);
         assert!(scale_for_height(1080.0, 0).is_finite());
+    }
+
+    #[test]
+    fn the_bench_suite_takes_an_output_size_and_refuses_a_render_size_it_would_clamp() {
+        let args = |line: &str| line.split(' ').map(str::to_owned).collect::<Vec<_>>();
+        assert_eq!(output_size(&args("vectorfs --bench-suite out")).unwrap(), None);
+        assert_eq!(output_size(&args("vectorfs --size 2560x1440")).unwrap(), Some((2560, 1440)));
+        for wrong in
+            ["--size", "--size 2560", "--size 2560x", "--size 2560X1440", "--size 0x900", "--size 9000x900"]
+        {
+            assert!(output_size(&args(wrong)).is_err(), "{wrong}");
+        }
+        // Balanced, about 1080p inside, upscaled to a 1440p display; full size at 1080.
+        assert_eq!(suite_scale(None, Some(1080.0), 1440).unwrap(), Some(0.75));
+        assert_eq!(suite_scale(None, Some(1080.0), 1080).unwrap(), Some(1.0));
+        assert_eq!(suite_scale(Some(0.67), None, 900).unwrap(), Some(0.67));
+        assert_eq!(suite_scale(None, None, 900).unwrap(), None);
+        // The default output is 900 high, which the renderer would quietly keep to full size.
+        let taller = suite_scale(None, Some(1080.0), 900).unwrap_err().to_string();
+        assert!(taller.contains("--size"), "{taller}");
+        assert!(suite_scale(None, Some(400.0), 900).is_err());
+        assert!(suite_scale(Some(1.2), None, 900).is_err());
+        assert!(suite_scale(Some(f32::NAN), None, 900).is_err());
     }
 
     /// Holding the yoke with the left button, as from the cockpit.

@@ -86,7 +86,8 @@ it ran.
 
 ## Waiting on the user
 
-- The M4 bench on the user's Mac (M2's Balanced target, M5's budget). Rank 6 (far-cascade
+- The M4 bench on the user's Mac (M2's Balanced target, M5's budget), one command in
+  `docs/m4-bench.md` once the suite's `--size` lands (in review). Rank 6 (far-cascade
   cadence) and the default render scale wait for it.
 - M7: the release measurement on the M4 and the cockpit taxi review, after the adapter; who
   selects and holds slice 4's held-out handbook rows, now that Claude fits the model (above).
@@ -121,6 +122,11 @@ it ran.
   docs/cloud/artifacts.json.
 - Builds: `CARGO_BUILD_JOBS=4`, toolchain 1.99.1, a target directory outside the repo.
 - Don't run two lavapipe processes at once: one segfaulted (exit 139) at start.
+- The disk allowance is about 70 GB and filled on 7 December: the primary checkout's debug
+  target had grown to 27 GB (9 GB of it incremental), the `vfs-verify` worktree's to 13 GB, and
+  the cross-check's to several. Cleared then: both incremental directories, `vfs-verify`'s debug
+  target and `/home/user/vfs-cross-target`, so the next verify of main and the next cross-check
+  start cold. Check `df -h /` before a verify or a cold build.
 - Full verify, captures, benchmarks and release builds take the `heavy-job` lease, which is now
   per machine; never force-release a peer's.
 - A full 12-shot bench suite takes about 16 minutes on the cloud VM, KBOS only about 4; a full
