@@ -1529,4 +1529,47 @@ mod tests {
         assert!(frame.wheels[0].steering_angle_rad > 0.0 && turned > 0.0);
         assert!(frame.wheels[1..].iter().all(|w| w.steering_angle_rad == 0.0));
     }
+
+    /// A preliminary cost of the harness's ground tick on this machine, not the design's
+    /// measurement (a release flight on the M4 through the live adapter). Release only, on a
+    /// quiet machine: `cargo test --release -p vfs-sim ground_tick_cost -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "timing; run by hand in release on a quiet machine"]
+    fn ground_tick_cost() {
+        use std::time::Instant;
+        let percentiles = |mut v: Vec<f64>| {
+            v.sort_by(f64::total_cmp);
+            let at = |q: f64| v[((v.len() - 1) as f64 * q).round() as usize];
+            format!(
+                "p50 {:.1} us, p95 {:.1} us, p99 {:.1} us, max {:.1} us",
+                at(0.5),
+                at(0.95),
+                at(0.99),
+                at(1.0)
+            )
+        };
+        for (name, grass) in [("smooth asphalt", None), ("rough grass", Some(Grass::Everywhere))] {
+            let mut taxi = coasting(15.0, 4, grass);
+            // Coasting from 15 kt with the engine cut: the contact's work is the same.
+            let controls = Controls { throttle: 0.0, ..neutral_controls() };
+            let h = 1.0 / 480.0;
+            let (mut ticks, mut prepares) = (Vec::new(), Vec::new());
+            for _ in 0..10 * 120 {
+                let s = taxi.state;
+                let start = Instant::now();
+                for _ in 0..4 {
+                    std::hint::black_box(taxi.prepare(&s, &controls, h).unwrap());
+                }
+                prepares.push(start.elapsed().as_secs_f64() * 1e6);
+                let start = Instant::now();
+                std::hint::black_box(taxi.tick(&controls).unwrap());
+                ticks.push(start.elapsed().as_secs_f64() * 1e6);
+            }
+            eprintln!(
+                "{name}, 15 kt: tick {}; its four prepares {}",
+                percentiles(ticks),
+                percentiles(prepares)
+            );
+        }
+    }
 }
