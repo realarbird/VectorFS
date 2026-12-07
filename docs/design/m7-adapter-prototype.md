@@ -233,8 +233,11 @@ The legacy model's tyre loses its rolling resistance. Its longitudinal force has
 free rolling the bristle and slip terms settle the force at what the wheel's spin-up and its
 bearing need. On the trainer's wheels (nose 0.4 kg m^2 at 0.23 m, mains 0.8 at 0.3) that's
 25.3 a N for spin-up and 0.82 v N for the bearings: 39 N at 0-5 m/s and 60 N at 20-25 m/s,
-against 40 N and 60 N measured. The prototype's 0.0208 to 0.0227 is the profile's 0.018 rolling
-coefficient, the same spin-up (about 0.003) and about 20 N more at speed, not yet located. So
+against 40 N and 60 N measured. The prototype's wheels have the same spin-up and the same
+bearing drag (`support.rs`), and its rolling resistance is a torque on the wheel against its
+spin, which the tyre carries to the airframe: 0.018 of the support. At 20-25 m/s that's 212 N
+of rolling, 18.5 N of bearing drag and 37 N of spin-up, 268 N against 268 N measured (at
+0-5 m/s, 242 N against 239 N). So
 the prototype's longer roll is the profile's rolling resistance doing what the legacy model's
 can't. Slice 4 calibrates the roll against the handbook; this says which term to look at, and
 that the legacy roll isn't the reference to match.
