@@ -181,7 +181,7 @@ mod tests {
                 [0.0, -1.0, 0.0]
             },
             radius_m: [0.2, 0.3, 0.3][i],
-            up_ecef: None,
+            surface: None,
         });
         let caster = Caster {
             wheel: 0,
@@ -446,7 +446,7 @@ mod tests {
                 centre_body: [[1.4, 0.0, 1.02], [-0.25, -1.22, 1.08], [-0.25, 1.22, 1.08]][i],
                 spin_axis_body: [0.0, -1.0, 0.0],
                 radius_m: 0.3,
-                up_ecef: None,
+                surface: None,
             }),
             None,
         )

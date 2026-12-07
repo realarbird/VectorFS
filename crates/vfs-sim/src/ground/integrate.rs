@@ -285,7 +285,7 @@ fn substep(old: &State, policy: Policy, mut p: Prepared<'_>) -> Result<(State, D
 
 #[cfg(test)]
 mod tests {
-    use super::super::assembly::Wheel;
+    use super::super::assembly::{Surface, Wheel};
     use super::*;
     const POLICY: Policy =
         Policy { tyre_recapture_mps: 0.02, brake_recapture_rad_s: 0.1, brake_static_multiplier: 1.4 };
@@ -305,7 +305,7 @@ mod tests {
             centre_body: centre,
             spin_axis_body: [0.0, -1.0, 0.0],
             radius_m: 0.3,
-            up_ecef: contact.then_some([0.0, 0.0, -1.0]),
+            surface: contact.then_some(Surface { up_ecef: [0.0, 0.0, -1.0], centre_height_m: 0.3 }),
         };
         let a =
             Assembly::new(s.attitude, [w([1.0, 0.0, 1.0]), w([-1.0, -1.0, 1.0]), w([-1.0, 1.0, 1.0])], None)
@@ -449,13 +449,14 @@ mod tests {
             centre_body: [1.0, 0.0, 1.0],
             spin_axis_body: [0.0, -1.0, 0.0],
             radius_m: 0.3,
-            up_ecef: None,
+            surface: None,
         };
         let (sine, cosine) = (sin(s.caster_angle), cos(s.caster_angle));
         let nose = Wheel {
             centre_body: [1.08 - 0.08 * cosine, -0.08 * sine, 1.0],
             spin_axis_body: [sine, -cosine, 0.0],
-            up_ecef: (nose_load_ns > 0.0).then_some([0.0, 0.0, -1.0]),
+            surface: (nose_load_ns > 0.0)
+                .then_some(Surface { up_ecef: [0.0, 0.0, -1.0], centre_height_m: 0.3 }),
             ..wheel
         };
         let a = Assembly::new(

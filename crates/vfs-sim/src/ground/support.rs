@@ -3,9 +3,9 @@
 //! "the existing spring/damper form is the starting estimate, never a tensile ground force"),
 //! with the tyre's rolling resistance and the axle's bearing drag as wheel torques.
 //!
-//! The strut acts along the surface normal at the tread's lowest point (`assembly::Contact`),
-//! compressed by that point's depth under the surface plane and damped by its speed along the
-//! normal. The travel stop stiffens as the legacy evaluator's does, `12 k excess²` past
+//! The strut acts along the surface normal where the tread meets the surface
+//! (`assembly::Contact`), compressed by the wheel's lowest point's depth under the surface plane
+//! and damped by the tread's speed along the normal. The travel stop stiffens as the legacy evaluator's does, `12 k excess²` past
 //! `max_travel`. Its force is the normal support the predictor's loads carry and, times the
 //! substep, the normal impulse that bounds the tyre's friction.
 //!
@@ -26,13 +26,6 @@ use vfs_core::{
 /// The legacy evaluator's bearing drag on each wheel, N m s/rad.
 pub(super) const BEARING_NM_S: f64 = 0.02;
 
-/// The surface bound under one wheel: a point on it and its unit normal, ECEF.
-#[derive(Clone, Copy, Debug)]
-pub(super) struct Ground {
-    pub point_ecef: Vec3,
-    pub up_ecef: Vec3,
-}
-
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Support {
     /// Each strut's force along its surface normal, N; zero when clear.
@@ -44,16 +37,15 @@ pub(super) struct Support {
     pub loads: Loads,
 }
 
-/// The struts' support at `state`, with `assembly` and `mass` bound at its pose and `ground` the
-/// surface each wheel's contact was built against (None where the assembly has no contact).
-/// `rolling` is each tyre's rolling-resistance coefficient for its material, and `reference_mps`
-/// the profile's tread speed at which the resistance reaches tanh(1) of its full value.
+/// The struts' support at `state`, with `assembly` and `mass` bound at its pose against the
+/// surface under each wheel. `rolling` is each tyre's rolling-resistance coefficient for its
+/// material, and `reference_mps` the profile's tread speed at which the resistance reaches
+/// tanh(1) of its full value.
 pub(super) fn support(
     state: &State,
     assembly: &Assembly,
     mass: &Mass,
     gear: &[GearDefinition; 3],
-    ground: [Option<Ground>; 3],
     rolling: [f64; 3],
     reference_mps: f64,
 ) -> Result<Support, SimError> {
@@ -79,25 +71,16 @@ pub(super) fn support(
             return Err(SimError::InvalidInput("ground strut"));
         };
         out.loads.wheel_torque_nm[i] = -BEARING_NM_S * spin;
-        let (contact, ground) = match (assembly.contacts[i], ground[i]) {
-            (Some(contact), Some(ground)) => (contact, ground),
-            (None, None) => continue,
-            _ => return Err(SimError::InvalidInput("ground strut binding")),
-        };
-        let up = ground.up_ecef;
-        if !ground.point_ecef.iter().chain(&up).all(|v| v.is_finite()) || (hypot(&up) - 1.0).abs() > 1e-10 {
-            return Err(SimError::InvalidInput("ground strut surface"));
-        }
-        let point_ecef = add(state.position_ecef, rotate(state.attitude, contact.point_body));
-        let depth = dot(up, sub(ground.point_ecef, point_ecef));
+        let Some(contact) = assembly.contacts[i] else { continue };
+        let (up, depth, tread) = (contact.up_ecef, contact.depth_m, contact.surface_point_body);
         out.penetration_m[i] = depth;
         if depth <= 0.0 {
             continue;
         }
-        // The tread point's velocity: the airframe's, and the caster's swing for a steered wheel.
-        let mut moving = cross(omega, contact.point_body);
+        // The tread's velocity: the airframe's, and the caster's swing for a steered wheel.
+        let mut moving = cross(omega, tread);
         if let Some(c) = assembly.caster().filter(|c| c.wheel == i) {
-            moving = add(moving, scale(cross(c.axis_body, sub(contact.point_body, c.pivot_body)), u[9]));
+            moving = add(moving, scale(cross(c.axis_body, sub(tread, c.pivot_body)), u[9]));
         }
         let speed = dot(add(linear, rotate(state.attitude, moving)), up);
         let compression = depth.min(g.max_travel);
@@ -107,8 +90,7 @@ pub(super) fn support(
         out.normal_n[i] = load;
         let force = scale(up, load);
         out.loads.force_ecef = add(out.loads.force_ecef, force);
-        out.loads.moment_body =
-            add(out.loads.moment_body, cross(contact.point_body, unrotate(state.attitude, force)));
+        out.loads.moment_body = add(out.loads.moment_body, cross(tread, unrotate(state.attitude, force)));
         let radius = contact.support_radius_m;
         let resisting = -rolling[i] * load * radius * tanh(radius * spin / reference_mps);
         out.loads.wheel_torque_nm[i] += resisting;
@@ -129,7 +111,10 @@ pub(super) fn support(
 
 #[cfg(test)]
 mod tests {
-    use super::super::{assembly::Wheel, integrate::Modes};
+    use super::super::{
+        assembly::{Surface, Wheel},
+        integrate::Modes,
+    };
     use super::*;
     use crate::{
         aerodynamics::{evaluate_forces, mass_properties},
@@ -184,31 +169,22 @@ mod tests {
             s.wheels = [spin; 3];
             let legacy = evaluate_forces(&s, &neutral_controls(), &env, &a).unwrap().gear_loads;
             let body = mass_properties(&a, s.fuel);
-            let mut ground = [None; 3];
-            let (assembly, mass) = Assembly::from_gear(s.attitude, &body, &a.gear, None, 0.0, |g, centre| {
-                let at = from_ecef(add(s.position, rotate(s.attitude, centre)));
+            let (assembly, mass) = Assembly::from_gear(s.attitude, &body, &a.gear, None, 0.0, |_, centre| {
+                let centre_ecef = add(s.position, rotate(s.attitude, centre));
+                let at = from_ecef(centre_ecef);
                 let sample = terrain.sample(at.lat, at.lon);
-                let index = gear.iter().position(|x| x.id == g.id).unwrap();
                 let up_ecef = unit(sample.normal);
-                ground[index] =
-                    Some(Ground { point_ecef: to_ecef(at.lat, at.lon, sample.height_ellipsoid), up_ecef });
-                Ok(Some(up_ecef))
+                let ground = to_ecef(at.lat, at.lon, sample.height_ellipsoid);
+                Ok(Some(Surface { up_ecef, centre_height_m: dot(up_ecef, sub(centre_ecef, ground)) }))
             })
             .unwrap();
             let mut velocity = [0.0; super::super::mass::DOFS];
             velocity[..3].copy_from_slice(&s.velocity);
             velocity[3] = roll;
             velocity[6..9].copy_from_slice(&[spin; 3]);
-            let held = support(
-                &state(s.position, s.attitude, velocity),
-                &assembly,
-                &mass,
-                gear,
-                ground,
-                [0.018; 3],
-                0.2,
-            )
-            .unwrap();
+            let held =
+                support(&state(s.position, s.attitude, velocity), &assembly, &mass, gear, [0.018; 3], 0.2)
+                    .unwrap();
             for i in 0..3 {
                 assert!(legacy[i] > 500.0, "strut {i} is loaded: {}", legacy[i]);
                 assert!(
@@ -245,17 +221,15 @@ mod tests {
             centre_body: centres[i],
             spin_axis_body: [0.0, -1.0, 0.0],
             radius_m: 0.3,
-            up_ecef: (i == 1).then_some(up),
+            surface: (i == 1).then_some(Surface { up_ecef: up, centre_height_m: 0.3 - depth }),
         });
         let assembly = Assembly::new([1.0, 0.0, 0.0, 0.0], wheels, None).unwrap();
         let mass = assembly
             .mass(1000.0, [1000.0, 0.0, 0.0, 0.0, 1500.0, 0.0, 0.0, 0.0, 2000.0], [0.8; 3], None)
             .unwrap();
-        let tread = assembly.contacts[1].unwrap().point_body;
         let mut velocity = [0.0; super::super::mass::DOFS];
         velocity[..3].copy_from_slice(&scale(up, speed));
         velocity[7] = spin;
-        let ground = [None, Some(Ground { point_ecef: add(tread, scale(up, depth)), up_ecef: up }), None];
         let gears = [gear.clone(), gear.clone(), gear.clone()];
         (
             support(
@@ -263,7 +237,6 @@ mod tests {
                 &assembly,
                 &mass,
                 &gears,
-                ground,
                 [0.018; 3],
                 0.2,
             )
@@ -313,26 +286,36 @@ mod tests {
     }
 
     #[test]
-    fn a_contact_needs_its_surface_and_bad_struts_are_refused() {
+    fn bad_struts_and_coefficients_are_refused() {
         let centres = [[1.4, 0.0, 1.02], [-0.25, -1.22, 1.08], [-0.25, 1.22, 1.08]];
         let wheels = std::array::from_fn(|i| Wheel {
             centre_body: centres[i],
             spin_axis_body: [0.0, -1.0, 0.0],
             radius_m: 0.3,
-            up_ecef: Some([0.0, 0.0, -1.0]),
+            surface: Some(Surface { up_ecef: [0.0, 0.0, -1.0], centre_height_m: 0.25 }),
         });
         let assembly = Assembly::new([1.0, 0.0, 0.0, 0.0], wheels, None).unwrap();
         let mass = assembly
             .mass(1000.0, [1000.0, 0.0, 0.0, 0.0, 1500.0, 0.0, 0.0, 0.0, 2000.0], [0.8; 3], None)
             .unwrap();
         let gear = trainer().gear;
-        let gears: &[GearDefinition; 3] = gear.as_slice().try_into().unwrap();
         let s = state([0.0; 3], [1.0, 0.0, 0.0, 0.0], [0.0; super::super::mass::DOFS]);
-        let level = Some(Ground { point_ecef: [0.0, 0.0, 1.5], up_ecef: [0.0, 0.0, -1.0] });
-        assert!(support(&s, &assembly, &mass, gears, [level, level, level], [0.018; 3], 0.2).is_ok());
-        assert!(support(&s, &assembly, &mass, gears, [level, None, level], [0.018; 3], 0.2).is_err());
-        assert!(support(&s, &assembly, &mass, gears, [level; 3], [0.018, -0.1, 0.018], 0.2).is_err());
-        let tilted = Some(Ground { point_ecef: [0.0, 0.0, 1.5], up_ecef: [0.0, 0.0, -2.0] });
-        assert!(support(&s, &assembly, &mass, gears, [level, level, tilted], [0.018; 3], 0.2).is_err());
+        let gears: &[GearDefinition; 3] = gear.as_slice().try_into().unwrap();
+        assert!(support(&s, &assembly, &mass, gears, [0.018; 3], 0.2).is_ok());
+        assert!(support(&s, &assembly, &mass, gears, [0.018, -0.1, 0.018], 0.2).is_err());
+        assert!(support(&s, &assembly, &mass, gears, [0.018, f64::NAN, 0.018], 0.2).is_err());
+        for reference in [0.0, -0.2, f64::NAN, f64::INFINITY] {
+            assert!(support(&s, &assembly, &mass, gears, [0.018; 3], reference).is_err());
+        }
+        for (field, bad) in [(0, -1.0), (1, f64::NAN), (2, 0.0)] {
+            let mut broken = gear.clone();
+            match field {
+                0 => broken[1].stiffness = bad,
+                1 => broken[1].damping = bad,
+                _ => broken[1].max_travel = bad,
+            }
+            let broken: &[GearDefinition; 3] = broken.as_slice().try_into().unwrap();
+            assert!(support(&s, &assembly, &mass, broken, [0.018; 3], 0.2).is_err());
+        }
     }
 }
