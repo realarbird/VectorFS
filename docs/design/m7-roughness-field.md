@@ -56,3 +56,8 @@ Roughness height and derivative must be bound to the macro surface's coordinate
 Jacobian before constructing its final unit normal. The live caller must
 normalize that normal before `Assembly::new`. No aircraft suspension, material
 crossing replay, physical gate or native performance result is claimed here.
+
+In the harness the roughened unit normal moves the struts only: each wheel's strut is loaded
+along it, while the tyre rows of all three wheels stay on the macro plane, so rigid rows on
+nearly parallel tilted planes don't squeeze the mains against each other
+(m7-bumps-and-materials.md, `Taxi::bind`). Compliant tyre sidewalls would revisit that.

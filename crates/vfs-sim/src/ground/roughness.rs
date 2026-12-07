@@ -177,11 +177,21 @@ pub(super) struct Chart {
 
 impl Chart {
     /// The chart at the lattice node nearest `lat` and `lon`, rad, each rounded to the lattice.
+    /// Each place has one node: the 180th meridian is +180 degrees, a pole's node is at
+    /// longitude 0, and no angle is a negative zero, so the node's bits are the same however
+    /// the place was approached.
     pub fn nearest(lat: f64, lon: f64) -> Result<Self, SimError> {
         if !lat.is_finite() || !lon.is_finite() || lat.abs() > PI / 2.0 || lon.abs() > PI {
             return Err(SimError::InvalidInput("ground roughness chart position"));
         }
-        let node = [lat, lon].map(|v| (v / NODE_SPACING_RAD).round() * NODE_SPACING_RAD);
+        // Adding zero turns a negative zero into zero and leaves every other value alone.
+        let mut node = [lat, lon].map(|v| (v / NODE_SPACING_RAD).round() * NODE_SPACING_RAD + 0.0);
+        if node[1] == -PI {
+            node[1] = PI;
+        }
+        if node[0].abs() == PI / 2.0 {
+            node[1] = 0.0;
+        }
         let [north, east, _] = ned_basis(node[0], node[1]);
         Ok(Self { node, origin: to_ecef(node[0], node[1], 0.0), east, north })
     }
@@ -536,5 +546,29 @@ mod tests {
         }
         eprintln!("nodes: the farthest point is {farthest:.1} m from its node, at {at:.3?}");
         assert!(farthest <= 7_900.0);
+    }
+
+    /// A place has one node, its bits the same from whichever side it's approached, since the
+    /// node is held in the ground memory and recorded (Antigravity's review of the binder).
+    #[test]
+    fn a_place_has_one_node() {
+        let hair = 0.01 * DEG;
+        // Either side of the 180th meridian.
+        let [west, east] = [PI - hair, -PI + hair].map(|lon| Chart::nearest(40.0 * DEG, lon).unwrap());
+        assert_eq!(west, east);
+        assert_eq!(west.node[1].to_bits(), PI.to_bits());
+        // Near either pole, from any longitude.
+        for pole in [1.0, -1.0] {
+            let charts =
+                [-PI, -2.0, 0.0, 0.3, PI].map(|lon| Chart::nearest(pole * (PI / 2.0 - hair), lon).unwrap());
+            for chart in charts {
+                assert_eq!(chart, charts[0]);
+                assert_eq!(chart.node.map(f64::to_bits), [pole * PI / 2.0, 0.0].map(f64::to_bits));
+            }
+        }
+        // No negative zero on the equator or the prime meridian.
+        let chart = Chart::nearest(-1e-9, -1e-9).unwrap();
+        assert_eq!(chart.node.map(f64::to_bits), [0, 0]);
+        assert_eq!(chart, Chart::nearest(1e-9, 1e-9).unwrap());
     }
 }

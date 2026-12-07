@@ -10,6 +10,10 @@ below were frozen before any ran.
 
 - The chart: the node of a 0.1 degree latitude and longitude lattice nearest the CG at the
   tick contact mode begins. Each coordinate is rounded to the lattice separately, in radians.
+  A place has one node, its bits the same from either side: the 180th meridian is +180
+  degrees, a pole's node is at longitude 0, and no angle is a negative zero (added after
+  Antigravity's review, bus `0a6fa86f`, since the memory holds the node and a recording
+  carries it).
   Its origin is that node on the ellipsoid, and its axes are east and north there. Wherever
   roughness is wanted, the chart is the one the ground memory holds; picking and holding it is
   the adapter's work.
@@ -76,3 +80,9 @@ Every check passes. The binder is `Chart` in `ground/roughness.rs`, with the che
    point is now exactly 25 km out (15 km east, 20 km north), with the assertion unchanged.
 6. Nodes: the farthest of the million points is 7 822.5 m from its node (4.35 N, 2.55 E), and
    every node is its own node.
+
+Since, after the review: `a_place_has_one_node` takes 40 N either side of the 180th meridian,
+points 0.01 degrees from each pole at five longitudes, and both signs of a nanoradian at
+0 N 0 E; each set gets one node, bit for bit. Without the rule the meridian's two sides got
+nodes at +180 and -180 degrees, whose axes differ in the sign of a 1.2e-16 term. The binder's
+other checks pass unchanged.
