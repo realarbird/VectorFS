@@ -74,6 +74,11 @@ accepted state continue bit for bit.
   modes: `FlightModelState.ground`, committed only for an accepted tick.
 - The legacy bristle-friction words aren't used in the contact branch and are carried
   unchanged, so the 25 packed words stay finite and the legacy encoding is untouched.
+- The integrator's wheel rotation angles: nothing in slice 1 reads them (no force depends on
+  a wheel's angle), so they start each tick at zero and aren't stored.
+- Out of contact mode the caster and linkage hold their angles and every mode bit clears; on
+  entering contact mode at 2 m, the contact branch runs with the wheels clear, the linkage
+  following the pedals and driving the caster, until the wheels reach the ground.
 
 ### 5. Forces outside the contact
 
