@@ -231,7 +231,10 @@ impl Taxi {
 mod tests {
     use super::*;
     use std::f64::consts::PI;
-    use vfs_core::{math::hypot, types::neutral_controls};
+    use vfs_core::{
+        math::{cross, hypot},
+        types::neutral_controls,
+    };
 
     /// The systems-less trainer has no idle stop: with the throttle closed its engine makes no
     /// torque and stops. A tenth of full throttle idles it at about 690 rpm.
@@ -240,6 +243,174 @@ mod tests {
     const RUN_UP: f64 = 0.6;
     /// 2 344 rpm and about 1 690 N of thrust, as the M7 design's static audit has it.
     const FULL: f64 = 1.0;
+
+    /// 5 kt, m/s.
+    const FIVE_KT: f64 = 5.0 * 1852.0 / 3600.0;
+    /// The throttle of the straight 5 kt taxi's equilibrium (m7-profile-revision.md).
+    const TAXI: f64 = 0.124;
+
+    /// A steady turn, measured over its last 20 s.
+    #[derive(Debug)]
+    struct Turn {
+        /// The radius of the circle best fitting the CG's path over the ground, m, and the path's
+        /// RMS distance off it.
+        radius: f64,
+        off_circle: f64,
+        /// The CG's mean speed over the ground, m/s.
+        speed: f64,
+        /// Whether it turned right, clockwise seen from above.
+        right: bool,
+        /// The nosewheel's angle and the linkage's at the end, degrees, right-positive.
+        caster_deg: f64,
+        linkage_deg: f64,
+        /// Ticks in which the caster's stop took an impulse.
+        stop_ticks: usize,
+        /// The largest residual, m/s.
+        residual: f64,
+        /// Ticks in which a tyre slid, and in which the inside brake slipped.
+        skids: usize,
+        brake_slips: usize,
+    }
+
+    /// The radius of the circle through planar `points` by Kåsa's algebraic fit, and the points'
+    /// RMS distance off it.
+    fn circle(points: &[[f64; 2]]) -> (f64, f64) {
+        let n = points.len() as f64;
+        let mean = points.iter().fold([0.0; 2], |m, p| [m[0] + p[0] / n, m[1] + p[1] / n]);
+        let [mut uu, mut uv, mut vv, mut ru, mut rv] = [0.0; 5];
+        for p in points {
+            let (u, v) = (p[0] - mean[0], p[1] - mean[1]);
+            uu += u * u;
+            uv += u * v;
+            vv += v * v;
+            ru += 0.5 * u * (u * u + v * v);
+            rv += 0.5 * v * (u * u + v * v);
+        }
+        let det = uu * vv - uv * uv;
+        let centre = [(ru * vv - rv * uv) / det, (uu * rv - uv * ru) / det];
+        let radius = (centre[0] * centre[0] + centre[1] * centre[1] + (uu + vv) / n).sqrt();
+        let centre = [centre[0] + mean[0], centre[1] + mean[1]];
+        let off = points.iter().map(|p| (hypot(&[p[0] - centre[0], p[1] - centre[1]]) - radius).powi(2));
+        (radius, (off.sum::<f64>() / n).sqrt())
+    }
+
+    /// On the level with full fuel, from rest, a proportional-integral hold on the throttle
+    /// keeping the CG at 5 kt: 20 s straight, then full `pedal` (right-positive) with `brake` on
+    /// the inside main, 30 s to settle and 20 s measured.
+    fn turn(pedal: f64, brake: f64) -> Turn {
+        let mut taxi = Taxi::new(0.0, 144.0, [0.0; 2]).unwrap();
+        let mut controls = neutral_controls();
+        let up = taxi.up();
+        let [north, east, _] = ned_basis(40.0 * DEG, -75.0 * DEG);
+        let inside = if pedal > 0.0 { 2 } else { 1 };
+        let mut integral = 0.0;
+        let mut points = Vec::new();
+        let mut previous = None;
+        let (mut turning, mut speeds) = (0.0, 0.0);
+        let mut turn = Turn {
+            radius: 0.0,
+            off_circle: 0.0,
+            speed: 0.0,
+            right: false,
+            caster_deg: 0.0,
+            linkage_deg: 0.0,
+            stop_ticks: 0,
+            residual: 0.0,
+            skids: 0,
+            brake_slips: 0,
+        };
+        for tick in 0..70 * 120 {
+            if tick == 20 * 120 {
+                controls.rudder = pedal;
+                (controls.brake_left, controls.brake_right) =
+                    if inside == 1 { (brake, 0.0) } else { (0.0, brake) };
+            }
+            let error = FIVE_KT - taxi.ground_speed();
+            let throttle = TAXI + 0.4 * error + 0.1 * integral;
+            controls.throttle = throttle.clamp(IDLE, FULL);
+            if controls.throttle == throttle {
+                integral += error * PHYSICS_DT;
+            }
+            let substeps = taxi.tick(&controls).unwrap();
+            if tick < 50 * 120 {
+                continue;
+            }
+            let s = &taxi.state;
+            points.push([dot(s.position_ecef, east), dot(s.position_ecef, north)]);
+            turn.residual = substeps.iter().fold(turn.residual, |r, (d, _)| r.max(d.residual_mps));
+            turn.stop_ticks += substeps.iter().any(|(d, _)| d.impulses[9] != 0.0) as usize;
+            turn.skids += s.modes.tyre.contains(&false) as usize;
+            turn.brake_slips += (brake > 0.0 && !s.modes.brake[inside]) as usize;
+            let velocity = [s.velocity[0], s.velocity[1], s.velocity[2]];
+            if let Some(previous) = previous {
+                turning += dot(cross(previous, velocity), up);
+            }
+            previous = Some(velocity);
+            speeds += taxi.ground_speed();
+        }
+        (turn.radius, turn.off_circle) = circle(&points);
+        turn.speed = speeds / points.len() as f64;
+        turn.right = turning < 0.0;
+        turn.caster_deg = taxi.state.caster_angle / DEG;
+        turn.linkage_deg = taxi.state.linkage_angle / DEG;
+        turn
+    }
+
+    /// flight-model-m7.md's 5 kt steering gate on smooth asphalt (the analytic plane has no
+    /// roughness): full pedal each way turns the CG on 7 to 12 m without brakes and 2 to 5 m with
+    /// the inside brake full on, the brake taking at least a quarter off the radius; each turn
+    /// goes the pedal's way and every substep solves inside the residual gate.
+    #[test]
+    fn full_pedal_at_five_knots_turns_inside_its_windows() {
+        for pedal in [1.0, -1.0] {
+            let free = turn(pedal, 0.0);
+            let braked = turn(pedal, 1.0);
+            for (brake, t) in [(0.0, &free), (1.0, &braked)] {
+                eprintln!("pedal {pedal:+} inside brake {brake}: {t:?}");
+                assert_eq!(t.right, pedal > 0.0, "{t:?}");
+                assert!(t.caster_deg * pedal > 0.0 && t.linkage_deg * pedal > 0.0, "{t:?}");
+                assert!((t.speed - FIVE_KT).abs() < 0.01 * FIVE_KT && t.off_circle < 0.01, "{t:?}");
+                assert!(t.residual <= 1e-6, "{t:?}");
+            }
+            assert!((7.0..=12.0).contains(&free.radius), "{free:?}");
+            assert!((2.0..=5.0).contains(&braked.radius), "{braked:?}");
+            assert!(
+                braked.radius <= 0.75 * free.radius,
+                "{} m braked, {} m free",
+                braked.radius,
+                free.radius
+            );
+        }
+    }
+
+    /// The radius over a sweep of inside brake commands, each way, for the report
+    /// (m7-taxi-steering.md); about a minute. `cargo test -p vfs-sim --lib
+    /// five_knot_turns_over_the_inside_brake -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn five_knot_turns_over_the_inside_brake() {
+        for pedal in [1.0, -1.0] {
+            let mut last = f64::INFINITY;
+            for brake in [0.0, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0] {
+                let t = turn(pedal, brake);
+                eprintln!(
+                    "pedal {pedal:+} brake {brake:.2}: radius {:.3} m (off {:.1e} m), {:.4} m/s, caster {:.2} deg, \
+                     linkage {:.2} deg, stop {} ticks, residual {:.1e} m/s, skids {}, brake slipping {} of 2 400 ticks",
+                    t.radius,
+                    t.off_circle,
+                    t.speed,
+                    t.caster_deg,
+                    t.linkage_deg,
+                    t.stop_ticks,
+                    t.residual,
+                    t.skids,
+                    t.brake_slips
+                );
+                assert!(t.radius < last);
+                last = t.radius;
+            }
+        }
+    }
 
     /// Full brakes throughout, from rest: 5 s at idle, the throttle run up to `throttle` over 5 s
     /// and that transient left 5 s to settle. Returns the aircraft and the controls.

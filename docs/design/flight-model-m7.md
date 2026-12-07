@@ -44,6 +44,12 @@ Apple M4 Metal, including sky-colour checks. Those results do not include the
 separate instantaneous mass follow-up; its exact-commit verification is reported
 with that review request. There is no Windows execution result.
 
+Since 7 December slice 1's first ground gates run, test-only, through a taxi harness on
+the 480 Hz integrator with the frozen profile: a braked trainer holds still at idle,
+run-up and full power, level and on grades, and slides where its brakes can't hold
+([static hold](m7-static-hold.md)); full pedal at 5 kt turns inside both steering
+windows ([taxi steering](m7-taxi-steering.md)). The paragraph below predates them.
+
 Remaining slice 1 work includes contact assembly, the accepted 480 Hz integrator
 and mode hysteresis, steering/linkage dynamics, continuous roughness and recorded
 material dependencies, v4 recording identity, frame observations, the physical
