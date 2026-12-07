@@ -2020,6 +2020,319 @@ mod tests {
         ]);
     }
 
+    /// Where a public state is and how it moves over the plane: the CG's height above the
+    /// surface under it, m; pitch and heading, rad; the climb rate and ground speed, m/s; and the
+    /// body's pitch and yaw rates, rad/s.
+    #[derive(Clone, Copy, Debug)]
+    struct Pose {
+        height: f64,
+        pitch: f64,
+        /// Right wing down positive, rad, and the body's roll rate, rad/s.
+        roll: f64,
+        roll_rate: f64,
+        heading: f64,
+        climb: f64,
+        speed: f64,
+        pitch_rate: f64,
+        yaw_rate: f64,
+        /// The CG, ECEF.
+        position: Vec3,
+    }
+
+    fn pose(s: &SimulationState, env: &EnvironmentSnapshot) -> Pose {
+        let at = from_ecef(s.position);
+        let [north, east, down] = ned_basis(at.lat, at.lon);
+        let forward = rotate(s.attitude, [1.0, 0.0, 0.0]);
+        let right = rotate(s.attitude, [0.0, 1.0, 0.0]);
+        Pose {
+            height: at.altitude - env.terrain.sample(at.lat, at.lon).height_ellipsoid,
+            pitch: (-dot(forward, down)).clamp(-1.0, 1.0).asin(),
+            roll: dot(right, down).clamp(-1.0, 1.0).asin(),
+            roll_rate: s.omega[0],
+            heading: dot(forward, east).atan2(dot(forward, north)),
+            climb: -dot(s.velocity, down),
+            speed: hypot(&s.velocity),
+            pitch_rate: s.omega[1],
+            yaw_rate: s.omega[2],
+            position: s.position,
+        }
+    }
+
+    /// A scripted pilot for the take-off and the landing (checks 7 and 8), tuned on the legacy
+    /// model before either ran through the prototype. Its memory is its own; the aircraft's is
+    /// the public state's.
+    #[derive(Clone, Copy, Debug, Default)]
+    struct Pilot {
+        pitch_integral: f64,
+        speed_integral: f64,
+        /// When the landing's wheels reached the ground, s.
+        touchdown: Option<f64>,
+    }
+
+    impl Pilot {
+        /// The acceptance tests' pitch pilot: `target` pitch, rad.
+        fn elevator(&mut self, p: &Pose, target: f64, base: f64) -> f64 {
+            let error = target - p.pitch;
+            self.pitch_integral = (self.pitch_integral + error / 120.0).clamp(-0.5, 0.5);
+            (base + 3.0 * error + 1.2 * self.pitch_integral - 1.2 * p.pitch_rate).clamp(-1.0, 1.0)
+        }
+
+        /// The acceptance tests' runway heading hold, on heading 0.
+        fn rudder(p: &Pose) -> f64 {
+            (2.5 * -p.heading - 0.5 * p.yaw_rate).clamp(-1.0, 1.0)
+        }
+
+        /// The acceptance tests' wing leveler.
+        fn aileron(p: &Pose) -> f64 {
+            (-1.2 * p.roll - 0.35 * p.roll_rate).clamp(-1.0, 1.0)
+        }
+
+        /// Take-off: 5 s on the brakes at idle, 5 s at full throttle on them, then released;
+        /// the elevator neutral until 51 kt, then the pitch pilot holds 8 degrees.
+        fn take_off(&mut self, p: &Pose, t: f64) -> Controls {
+            let mut c = neutral_controls();
+            c.throttle = if t < 5.0 { IDLE } else { FULL };
+            if t < 10.0 {
+                (c.brake_left, c.brake_right) = (1.0, 1.0);
+            }
+            c.rudder = Self::rudder(p);
+            c.aileron = Self::aileron(p);
+            if p.speed >= 51.0 * 1852.0 / 3600.0 {
+                c.elevator = self.elevator(p, 8.0 * DEG, 0.1);
+            }
+            c
+        }
+
+        /// Landing from level flight with full flaps: the throttle holds 55 kt and the pitch
+        /// pilot a 1.5 m/s descent, 0.4 m/s below 5 m, until the CG is within 1.45 m of the
+        /// ground; then idle, the pitch held at 4 degrees, and after 2 s full brakes and the
+        /// elevator neutral; the heading and wings held throughout.
+        fn land(&mut self, p: &Pose, t: f64) -> Controls {
+            let mut c = neutral_controls();
+            c.flaps = 1.0;
+            c.rudder = Self::rudder(p);
+            c.aileron = Self::aileron(p);
+            if self.touchdown.is_none() && p.height <= 1.45 {
+                self.touchdown = Some(t);
+            }
+            match self.touchdown {
+                None => {
+                    let error = 55.0 * 1852.0 / 3600.0 - p.speed;
+                    self.speed_integral = (self.speed_integral + error / 120.0).clamp(-20.0, 20.0);
+                    c.throttle = (0.45 + 0.1 * error + 0.02 * self.speed_integral).clamp(0.0, 1.0);
+                    let descent = if p.height > 5.0 { -1.5 } else { -0.4 };
+                    let target = (2.0 * DEG + 0.05 * (descent - p.climb)).clamp(-0.15, 0.25);
+                    c.elevator = self.elevator(p, target, 0.0);
+                }
+                Some(at) if t < at + 2.0 => {
+                    c.throttle = 0.0;
+                    c.elevator = self.elevator(p, 4.0 * DEG, 0.0);
+                }
+                Some(_) => {
+                    c.throttle = 0.0;
+                    (c.brake_left, c.brake_right) = (1.0, 1.0);
+                }
+            }
+            c
+        }
+    }
+
+    /// What a flight under a script showed: each tick's pose after it, and whether the aircraft
+    /// crashed. Through the prototype also each tick's contact mode, whether the memory's mode
+    /// bits were all clear after it, the largest residual, m/s, and whether a strut passed its
+    /// travel at any tick's end.
+    #[derive(Debug, Default)]
+    struct Flight {
+        poses: Vec<Pose>,
+        crashed: bool,
+        contact: Vec<bool>,
+        clear: Vec<bool>,
+        residual: f64,
+        past_travel: bool,
+    }
+
+    impl Flight {
+        /// The first tick's index whose pose meets `test`.
+        fn first(&self, test: impl Fn(&Pose) -> bool) -> Option<usize> {
+            self.poses.iter().position(test)
+        }
+
+        /// The ground covered between two ticks, m.
+        fn between(&self, from: usize, to: usize) -> f64 {
+            hypot(&sub(self.poses[to].position, self.poses[from].position))
+        }
+
+        /// The take-off's lift-off (the CG 0.3 m above `start`), the 50 ft point and the
+        /// ground roll from the brakes' release, as the report prints them.
+        fn take_off(&self, start: f64) -> String {
+            let lift = self.first(|p| p.height - start > 0.3);
+            let top = self.first(|p| p.height - start >= 15.24);
+            match (lift, top) {
+                (Some(lift), Some(top)) => format!(
+                    "lift-off at {:.2} s and {:.1} m/s after a {:.0} m roll; 50 ft at {:.2} s; pitch {:.1} deg, heading {:+.2} deg there",
+                    (lift + 1) as f64 / 120.0,
+                    self.poses[lift].speed,
+                    self.between(10 * 120 - 1, lift),
+                    (top + 1) as f64 / 120.0,
+                    self.poses[top].pitch / DEG,
+                    self.poses[top].heading / DEG,
+                ),
+                _ => {
+                    format!("no 50 ft in {:.1} s; crashed {}", self.poses.len() as f64 / 120.0, self.crashed)
+                }
+            }
+        }
+
+        /// The landing's touchdown at `touchdown` s (the pilot's), its speed, the largest sink
+        /// from a tick before it to 0.5 s after, and the stop.
+        fn landing(&self, touchdown: Option<f64>) -> String {
+            let Some(down) = touchdown else {
+                return format!(
+                    "no touchdown in {:.1} s; crashed {}",
+                    self.poses.len() as f64 / 120.0,
+                    self.crashed
+                );
+            };
+            // The pose at `down` s is the one after the tick before it.
+            let at = ((down * 120.0).round() as usize).saturating_sub(1).min(self.poses.len() - 1);
+            let window = &self.poses[at.saturating_sub(1)..(at + 60).min(self.poses.len())];
+            let sink = window.iter().fold(0.0f64, |m, p| m.max(-p.climb));
+            let last = self.poses.len() - 1;
+            format!(
+                "touchdown at {down:.2} s, {:.1} m/s, sink up to {:.2} m/s, pitch {:.1} deg; {:.2} m/s after {:.2} s and a {:.0} m roll, heading {:+.2} deg; crashed {}",
+                self.poses[at].speed,
+                sink,
+                self.poses[at].pitch / DEG,
+                self.poses[last].speed,
+                self.poses.len() as f64 / 120.0,
+                self.between(at, last),
+                self.poses[last].heading / DEG,
+                self.crashed
+            )
+        }
+    }
+
+    /// The legacy model flying `script` from `s` for at most `seconds`, until `done`.
+    fn legacy_flight(
+        taxi: &Taxi,
+        mut s: SimulationState,
+        seconds: f64,
+        mut script: impl FnMut(&Pose, f64) -> Controls,
+        done: impl Fn(&Pose, f64) -> bool,
+    ) -> Flight {
+        let running = taxi.live.as_ref().unwrap().running;
+        let mut flight = Flight::default();
+        for tick in 0..(seconds * 120.0).round() as usize {
+            let t = tick as f64 / 120.0;
+            let p = pose(&s, &taxi.env);
+            if done(&p, t) || s.crashed {
+                break;
+            }
+            let controls = checked_controls(&Controls { systems: Some(running), ..script(&p, t) }).unwrap();
+            s = advance_with_autopilot(&s, &controls, &taxi.env, &taxi.aircraft, PHYSICS_DT, false).unwrap();
+            flight.crashed |= s.crashed;
+            flight.contact.push(s.contact_mode);
+            flight.poses.push(pose(&s, &taxi.env));
+        }
+        flight
+    }
+
+    /// The prototype flying `script` from its public state for at most `seconds`, until
+    /// `done`. Every tick must succeed.
+    fn prototype_flight(
+        taxi: &mut Taxi,
+        seconds: f64,
+        mut script: impl FnMut(&Pose, f64) -> Controls,
+        done: impl Fn(&Pose, f64) -> bool,
+    ) -> Flight {
+        let mut flight = Flight::default();
+        for tick in 0..(seconds * 120.0).round() as usize {
+            let t = tick as f64 / 120.0;
+            let p = pose(&taxi.legacy, &taxi.env);
+            if done(&p, t) || taxi.legacy.crashed {
+                break;
+            }
+            let substeps =
+                taxi.tick(&script(&p, t)).unwrap_or_else(|e| panic!("the tick at {t} s failed: {e:?}"));
+            flight.residual = substeps.iter().fold(flight.residual, |r, (d, _)| r.max(d.residual_mps));
+            let struts = taxi.bind(&taxi.state).unwrap().struts;
+            flight.past_travel |= (0..3)
+                .any(|i| struts.contacts[i].is_some_and(|c| c.depth_m > taxi.aircraft.gear[i].max_travel));
+            let memory = &taxi.live.as_ref().unwrap().memory;
+            flight.clear.push(memory.wheels.iter().all(|w| !w.tire_sticking && !w.brake_holding));
+            flight.crashed |= taxi.legacy.crashed;
+            flight.contact.push(taxi.legacy.contact_mode);
+            flight.poses.push(pose(&taxi.legacy, &taxi.env));
+        }
+        flight
+    }
+
+    /// Check 7 (docs/design/m7-adapter-prototype.md): the take-off through the prototype, with
+    /// the legacy model's flight of the same script beside it.
+    #[test]
+    fn the_prototype_takes_off() {
+        let mut taxi = Taxi::live(0.0, 144.0, [0.0; 2]).unwrap();
+        let start = pose(&taxi.legacy, &taxi.env).height;
+        let climbed = |p: &Pose, _: f64| p.height - start >= 15.24;
+        let mut pilot = Pilot::default();
+        let legacy = legacy_flight(&taxi, taxi.legacy.clone(), 70.0, |p, t| pilot.take_off(p, t), climbed);
+        let mut pilot = Pilot::default();
+        let flight = prototype_flight(&mut taxi, 70.0, |p, t| pilot.take_off(p, t), climbed);
+        let ends = flight.contact.windows(2).position(|w| w[0] && !w[1]).map(|i| i + 1);
+        eprintln!("legacy:    {}", legacy.take_off(start));
+        eprintln!(
+            "prototype: {}; contact mode ends at {:.2} s; residual {:.1e} m/s",
+            flight.take_off(start),
+            ends.map_or(f64::NAN, |i| (i + 1) as f64 / 120.0),
+            flight.residual
+        );
+        assert!(flight.residual <= 1e-6, "{}", flight.residual);
+        assert!(!flight.crashed);
+        assert!(flight.first(|p| p.height - start >= 15.24).is_some(), "no 50 ft within 70 s");
+        let ends = ends.expect("contact mode never ended");
+        assert!(flight.clear[ends..].iter().all(|&c| c), "a mode bit set after contact mode ended");
+    }
+
+    /// Check 8: the landing through the prototype, with the legacy model's flight of the same
+    /// script beside it.
+    #[test]
+    fn the_prototype_lands() {
+        let mut taxi = Taxi::live(0.0, 144.0, [0.0; 2]).unwrap();
+        let initial = InitialCondition {
+            lat: 40.0 * DEG,
+            lon: -75.0 * DEG,
+            altitude_msl: 30.0,
+            airspeed: 55.0 * 1852.0 / 3600.0,
+            fuel: Some(144.0),
+            ..Default::default()
+        };
+        let trim = crate::trim::trim_aircraft(&taxi.aircraft, &taxi.env, &initial).unwrap();
+        let at_rest = |p: &Pose, t: f64| t > 5.0 && p.speed < 0.3;
+        let mut pilot = Pilot::default();
+        let legacy = legacy_flight(&taxi, trim.state.clone(), 120.0, |p, t| pilot.land(p, t), at_rest);
+        let legacy_touchdown = pilot.touchdown;
+        // The taxi's memory at rest: no mode bits, the caster and linkage centred.
+        let memory = taxi.live.as_ref().unwrap().memory.clone();
+        taxi.resume(trim.state.clone(), memory).unwrap();
+        let mut pilot = Pilot::default();
+        let flight = prototype_flight(&mut taxi, 120.0, |p, t| pilot.land(p, t), at_rest);
+        let begins = flight.contact.iter().position(|&c| c);
+        eprintln!("legacy:    {}", legacy.landing(legacy_touchdown));
+        eprintln!(
+            "prototype: {}; contact mode from {:.2} s; residual {:.1e} m/s; past travel {}",
+            flight.landing(pilot.touchdown),
+            begins.map_or(f64::NAN, |i| (i + 1) as f64 / 120.0),
+            flight.residual,
+            flight.past_travel
+        );
+        assert!(flight.residual <= 1e-6, "{}", flight.residual);
+        assert!(!flight.crashed);
+        assert!(!flight.past_travel);
+        let begins = begins.expect("contact mode never began");
+        assert!(!flight.contact[..begins].iter().any(|&c| c) && flight.contact[begins..].iter().all(|&c| c));
+        assert!(flight.poses.last().is_some_and(|p| p.speed < 0.3), "not at rest within 120 s");
+    }
+
     /// A preliminary cost of the harness's ground tick on this machine, not the design's
     /// measurement (a release flight on the M4 through the live adapter). Release only, on a
     /// quiet machine: `cargo test --release -p vfs-sim ground_tick_cost -- --ignored --nocapture`.

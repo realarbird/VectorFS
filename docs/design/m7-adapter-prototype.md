@@ -158,3 +158,30 @@ version lands with full flaps at 55 kt.
 Reported beside the legacy model's flights, not gated: lift-off, the 50 ft point, the ground
 roll, touchdown speed and sink, and the stop. Those are slice 4's calibration, not the
 adapter's.
+
+### Results of the take-off and landing
+
+Both pass, and every substep solves.
+
+7. Take-off: the largest residual is 2.5e-9 m/s and nothing crashes. The CG is 50 ft up at
+   45.88 s. Contact mode ends at 38.49 s, and every mode bit in the memory stays clear from
+   then on.
+8. Landing: the largest residual is 1.7e-7 m/s, nothing crashes and no strut passes its
+   travel. Contact mode begins at 15.31 s and holds to the end. The aircraft is at rest (under
+   0.3 m/s) at 34.13 s.
+
+Beside the legacy model's flights of the same scripts:
+
+| | Legacy | Prototype |
+| --- | --- | --- |
+| Take-off: lift-off (the CG 0.3 m up) | 34.17 s, 35.2 m/s | 36.55 s, 35.2 m/s |
+| Take-off: ground roll from the brakes' release | 454 m | 486 m |
+| Take-off: 50 ft | 43.51 s, heading -1.53 degrees | 45.88 s, heading -1.55 degrees |
+| Landing: touchdown (the CG within 1.45 m) | 15.81 s, 27.2 m/s, sink up to 1.09 m/s | the same |
+| Landing: at rest | 36.07 s after a 267 m roll | 34.13 s after a 247 m roll |
+
+The landing is identical to the legacy model's until contact mode begins, at 2 m, since the
+airborne path is the legacy one. The prototype's take-off roll is 32 m (7%) longer, and its
+landing roll 20 m shorter on the same brakes. Neither is gated here: they are the frozen
+profile's rolling resistance, tyres and brakes against the legacy contact model, which slice 4
+calibrates against the handbook.

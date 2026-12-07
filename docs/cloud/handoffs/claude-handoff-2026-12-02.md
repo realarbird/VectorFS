@@ -191,9 +191,12 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
    integration and engine about 0.1 ms of it: preliminary, not the M4 measurement. The live
    adapter is proposed in m7-live-adapter.md, with five questions for review; nothing of it
    is in production and the guard stays. Its tick has a test-only prototype in the harness
-   (m7-adapter-prototype.md, checks frozen in 83ba9c1): airborne bit-identical, resume exact, a
-   failed tick atomic, and the static hold, steering, shimmy and energy gates pass on the
-   systems trainer. Still to come on M7 slice 1: the live adapter (lifting the
+   (m7-adapter-prototype.md, checks frozen in 83ba9c1, 1c3e25a and 7b8ec43): airborne
+   bit-identical, resume exact (also across a material edge on bumps), a failed tick atomic,
+   the static hold, steering, shimmy, energy and bumps gates pass on the systems trainer
+   (584e040, 7b55e99), and a scripted take-off and landing cross between the legacy airborne
+   path and the contact branch with every substep solved. The take-off roll is 7% longer than
+   the legacy model's: slice 4's calibration, not gated. Still to come on M7 slice 1: the live adapter (lifting the
    production admission guard is a review decision), replay with the v4 recording, the
    release performance measurement on the user's M4, and the cockpit taxi review. Still open: tuning the ground against winter imagery.
    Views for tree looks (with scripts/env.sh sourced): `--capture-airport DIR --airport KJAC
