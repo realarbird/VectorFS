@@ -1,0 +1,122 @@
+# M7 replay gate: recording v4 (adapter step 3)
+
+Claude, 7 December 2026. The live adapter proposal (m7-live-adapter.md) lists the replay gate
+in section 10 and makes it step 3, with recording v4 (section 9). This note defines that gate
+exactly, before any v4 code exists, so it's frozen before it runs, as every slice 1 gate has
+been. It refines section 10's "Replay" and "Legacy" points and changes nothing in the proposal.
+The proposal is still in review; if its verdict changes the design this gate assumes (the
+ground memory, the chart held in it, the materials list), the note is revised before anything
+runs, and says what changed and why.
+
+## What it assumes
+
+From the proposal, as written:
+
+- Step 2's contact branch in `advance_with_autopilot`, with admission refused in production
+  and a test-only constructor that admits the opted-in trainer (the systems trainer with the
+  frozen ground profile). The gate runs through that constructor and the engine's public API
+  (`step`, `reset`, `recording`, `begin_replay`, `advance`), as the v2 and v3 replay tests do.
+- Recording v4 (section 9): header version 4, physics model `vectorfs-native-m7-ground-v1`;
+  the body's `materials` list (step 1's `MaterialReference`s); the initial state carrying
+  `FlightModelState.ground`, with the roughness chart's origin in it.
+- Step 1's capture: the materials list is distinct by (tile key, content identity, material,
+  inferred), keeps the first probe's position, and stops adding at 65 537 entries so an
+  overflow shows.
+
+## The world
+
+The data terrain the lifecycle tests record over (identified tiles, so recordings can be
+made), wrapped as step 1's tests wrap it, to answer `contact_material` in three regions along
+the gate's taxi route: explicit asphalt in the first, explicit dirt in the second (a material
+whose roughness differs, so a crossing changes both), and nothing in the third, where the
+material is inferred from the canonical sample. Each explicit material has its own 64-digit
+identity. The roughness field is the profile's, bound through the chart.
+
+The route also crosses the midline between two 0.1 degree lattice nodes after contact mode
+begins, so a chart chosen again anywhere after entry would differ from the one held in the
+memory.
+
+## The flights
+
+Scripted, through the engine with the trainer's real controls (the harness's throttle hold
+and pedal and brake commands):
+
+- **Taxi**: from parked on the first region, the wheels stopped; run-up;
+  taxi at 10 kt across the asphalt-dirt edge and into the inferred region, with a full-pedal
+  turn and a differential-brake turn on the way; stop on full brakes. About 60 s.
+- **Circuit**: the prototype's check 7 and 8 shapes in one flight: from rest on the runway's
+  material, take off, leave contact mode, re-enter it on landing and roll to a stop. Contact
+  mode begins twice, so the chart is chosen twice and cleared once.
+
+## Checks
+
+Each passes only as stated; "identical" means equal `f64` bits for every field of
+`SimulationState`, its `FlightModelState` included, compared with the lifecycle tests' `bits`.
+
+1. **Round trip.** Each flight's recording is version 4 with the M7 physics model; its bytes
+   decode to an equal recording, and re-encode to the same bytes.
+2. **Exact replay.** Each recording replays twice, into two fresh engines, to the source's
+   state identical at every tick (a digest of each tick's bits, compared tick by tick) and at
+   the end. Every tick's derived `FlightModelFrame` is equal too.
+3. **Resume with the wheels turning.** The taxi is checkpointed at an accepted tick after the
+   lattice midline, while rolling on dirt with the caster deflected; a fresh engine is `reset`
+   to that state (public state and ground memory) and records from there. Its run is identical,
+   tick for tick, to the uninterrupted taxi from the checkpoint on, and its recording replays
+   exactly (check 2's terms). The circuit is checkpointed the same way while airborne between
+   the two contact phases.
+4. **A pause and unavailable terrain consume nothing.** During the taxi's recording, 120 calls
+   of `step` while paused; and during its replay, the terrain made unavailable for 120 calls of
+   `advance`,
+   as `replay_waits_without_consuming_inputs_or_ticks_and_resumes` does. Neither consumes a
+   tick or an input event: the replay's tick count, the engine's tick count, its state and its
+   ground memory are identical before and after, and the replay then completes identically.
+5. **A failed tick consumes nothing.** A test-only fault, as the prototype's check 3 injects,
+   at the third substep of a tick on dirt (step 2 exposes the hook only to tests, so this check
+   lives wherever the hook reaches): the step returns the typed error, the engine is paused with the
+   reason, and its state, ground memory, tick count and pending input are identical to before
+   the tick. Cleared and resumed, the flight continues identical to one never faulted, and its
+   recording (which holds no trace of the failed tick) replays exactly.
+6. **Changed dependencies fail closed.** Replaying the taxi's recording is refused, before any
+   state is replaced (the target's snapshot identical before and after), with a typed error
+   naming the cause, when:
+   1. the world answers a different material where one was recorded (dirt as concrete);
+   2. the world answers the recorded material with a different identity;
+   3. the world answers nothing where an explicit material was recorded, or an explicit one
+      where it was inferred;
+   4. a tile's content changes under the same key (as
+      `replay_rejects_changed_raster_content_under_the_same_source_tuple` does);
+   5. the aircraft's roughness parameters or a material's friction or rolling coefficient
+      change (the aircraft digest);
+   6. the recording's initial ground memory is edited (a chart origin off the lattice, a
+      caster angle, a mode bit) and only the body digest is left unrecomputed; and, with the
+      digest recomputed, a chart origin off the lattice is refused by validation.
+   The first three may be found during the replay rather than at its start, as unavailable
+   terrain is: then the replay stops at that tick, and the engine keeps its last accepted state.
+7. **Versions.** The v4 recording with its version edited to 1, 2, 3 or 5, or its physics model
+   to the systems trainer's, is refused atomically. A v3 recording (or v2) whose body carries
+   ground memory or materials is refused, as today. An engine without the admitted
+   installation refuses a v4 recording.
+8. **The materials list.** The taxi's recording lists exactly the distinct (tile, identity,
+   material, inferred) answers its flight got, compared with the test's own tally of the
+   wrapper's answers, each with the first probe that got it. A synthetic world answering a
+   new identity for every probe fills the log past 65 536 entries; the recording is then
+   refused with a typed error rather than truncated. (Step 1's request left these unobserved.)
+9. **Legacy.** Unchanged and still passing at the same commit: the 13 comparison tests' 8,715
+   checkpoints with the corpus's sorted SHA-256, the v2 and v3 replay tests, and the factory
+   bytes and recording hashes (`legacy_trainer_factory_bytes_and_recording_hashes_are_unchanged`).
+
+## Mutations it must catch
+
+Run once each against the step 3 code, and reported with the results:
+
+- Choosing the chart again at a resume rather than reading it from the memory (check 3).
+- Committing the ground memory before a tick is accepted (check 5).
+- Leaving the materials list out of the terrain set digest (check 6).
+- Truncating the materials list at the cap rather than failing (check 8).
+
+## Cost
+
+The flights total about two minutes of simulated time, run five or six times over. If that
+makes the gate the slowest test in a debug verify by a wide margin, the taxi may be shortened
+before it first runs, keeping every crossing, turn and checkpoint above; the change and the
+reason go in this note.

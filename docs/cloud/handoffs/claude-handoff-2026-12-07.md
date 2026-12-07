@@ -70,7 +70,7 @@ it ran.
 - **Next, once the proposal is approved**: step 2 (the contact branch inside
   `advance_with_autopilot` with admission still refused; it makes the ground module production
   code, so it waits for the proposal's verdict), step 3 (recording v4 with the materials list and
-  the chart in the memory, and the replay gate), step 4 (lifting the guard for the one
+  the chart in the memory, and the replay gate, already defined in m7-replay-gate.md), step 4 (lifting the guard for the one
   installation: the review's decision), step 6 (the development selector, the release
   measurement on the user's M4, the user's cockpit taxi review).
 - **For slice 4**: the prototype's take-off roll is 7% longer than the legacy model's (486 against

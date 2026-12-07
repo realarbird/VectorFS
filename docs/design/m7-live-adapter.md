@@ -214,7 +214,7 @@ Each step gets focused tests, a full verify and Antigravity's review before the 
 2. The contact branch inside `advance_with_autopilot` and the state mapping, with admission
    still refused in production and a test-only constructor for the airborne, harness-rerun
    and failed-tick gates.
-3. Recording v4 and the replay gate.
+3. Recording v4 and the replay gate, defined in full before any v4 code (m7-replay-gate.md).
 4. Lifting the guard for the one installation, the factory and the frames, once the gates
    above pass. This step is the decision.
 5. The world's explicit materials from the bake (`vfs-world`), and the roughness chart's
