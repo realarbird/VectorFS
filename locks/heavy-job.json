@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-07T19:45:03+00:00",
-  "reason": "bench suite --size 1920x1080 --render-height 720 --frames 3, a functional check of a new flag",
+  "expires_at": "2026-12-07T20:05:49+00:00",
+  "reason": "bench suite --size functional check (lavapipe), full verify of 22da148 for landing, M7 step 2 vfs-sim tests",
   "resource": "heavy-job",
   "schema_version": 1,
   "state": "held",
   "token": "fc3ac7148df6481a924f3aac72410127",
-  "updated_at": "2026-12-07T18:45:03+00:00"
+  "updated_at": "2026-12-07T19:05:49+00:00"
 }
