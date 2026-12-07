@@ -181,13 +181,16 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
    harness now binds each strut to its roughened surface and the tyres' rows to the plane
    under it. The crossing test is judged from 20 s at the user's decision (7 December): the
    harness's start from rest has 33 ticks with the nosewheel clear, the same on smooth
-   asphalt. Review requests are on the bus for 00c6300..696c8af and for the snow notes
-   (6ba3277); full verify at 696c8af passed 764/0/13. The bumps commit's request follows its
-   verify. KJAC's material queries agree with their sources (89e7a3a defined them before
+   asphalt. Review requests are on the bus for 00c6300..696c8af, the snow notes (6ba3277),
+   the bumps (c91a9d3, verify 769/0/13) and KJAC (cfbf589, verify 770/0/13). KJAC's material queries agree with their sources (89e7a3a defined them before
    running; m7-kjac-materials.md); the world still leaves `contact_material` at its default,
    so OSM-tagged taxiways resolve as inferred (the live adapter's work). The harness derives
    the per-wheel frame observations (5b1fcd1 defined them before running;
-   m7-frame-observations.md). Still to come on M7 slice 1: the live adapter (lifting the
+   m7-frame-observations.md), and an ignored release timing of its tick (880e48d,
+   m7-preliminary-timing.md) puts the tick at about 0.28 ms at p50 on the cloud VM, the solve,
+   integration and engine about 0.1 ms of it: preliminary, not the M4 measurement. The live
+   adapter is proposed in m7-live-adapter.md, with five questions for review; nothing of it
+   is implemented and the guard stays. Still to come on M7 slice 1: the live adapter (lifting the
    production admission guard is a review decision), replay with the v4 recording, the
    release performance measurement on the user's M4, and the cockpit taxi review. Still open: tuning the ground against winter imagery.
    Views for tree looks (with scripts/env.sh sourced): `--capture-airport DIR --airport KJAC
