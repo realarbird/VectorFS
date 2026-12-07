@@ -6,7 +6,10 @@ use crate::{
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
-use vfs_core::math::{DEG, clamp, hypot, smoothstep};
+use vfs_core::{
+    flight_model::GroundMaterial,
+    math::{DEG, clamp, hypot, smoothstep},
+};
 
 pub const ATTRIBUTION: &str =
     "Airport pavement: © OpenStreetMap contributors (ODbL); openstreetmap.org/copyright";
@@ -196,6 +199,8 @@ pub(crate) struct Pavement {
     metres: [f64; 2],
     bounds: Bounds,
     shapes: Vec<Shape>,
+    /// Each shape's material where its source's `surface` tag names it; None where inferred.
+    explicit: Vec<Option<GroundMaterial>>,
     plane: Plane,
 }
 pub(crate) struct Influence {
@@ -275,7 +280,7 @@ impl Pavement {
         }
         Self::parse(Self::KJAC, airport).map(Some)
     }
-    fn parse(bytes: &str, airport: &Airport) -> Result<Self> {
+    pub(crate) fn parse(bytes: &str, airport: &Airport) -> Result<Self> {
         Self::parse_layout(bytes, airport).map(|(pavement, _, _)| pavement)
     }
     /// Parses and validates a bake, also returning its taxiway centrelines and aprons for drawing.
@@ -323,6 +328,7 @@ impl Pavement {
             return Err(invalid());
         }
         let mut shapes = Vec::new();
+        let mut explicit = Vec::new();
         let mut taxiways = Vec::new();
         let mut aprons = Vec::new();
         let mut seen = BTreeSet::new();
@@ -349,6 +355,11 @@ impl Pavement {
             {
                 return Err(invalid());
             }
+            explicit.push(match (m.inferred, m.name.as_str()) {
+                (true, _) => None,
+                (false, "concrete") => Some(GroundMaterial::Concrete),
+                (false, _) => Some(GroundMaterial::Asphalt),
+            });
             let mut points = |input: Vec<Point>| -> Result<Vec<Point>> {
                 count += input.len();
                 if input.len() > 8192 || count > 65536 {
@@ -431,6 +442,7 @@ impl Pavement {
             metres,
             bounds,
             shapes,
+            explicit,
             plane,
         };
         Ok((pavement, taxiways, aprons))
@@ -461,6 +473,26 @@ impl Pavement {
             weight: 1.0 - smoothstep(0.0, BLEND, d.max(0.0)),
             paved: d <= 0.0,
         })
+    }
+    /// The material every feature paving the point names by its `surface` tag, where they all
+    /// carry one and agree; None where no feature paves it, or any paving feature is inferred,
+    /// or two disagree. Paving is `influence`'s test, a signed distance of at most zero.
+    pub(crate) fn explicit_material(&self, lat: f64, lon: f64) -> Option<GroundMaterial> {
+        let p = [(lon - self.origin[1]) * self.metres[1], (lat - self.origin[0]) * self.metres[0]];
+        if !self.bounds.contains(p) {
+            return None;
+        }
+        let mut answer = None;
+        for (shape, material) in self.shapes.iter().zip(&self.explicit) {
+            if shape.distance(p).is_some_and(|d| d <= 0.0) {
+                let material = (*material)?;
+                if answer.is_some_and(|a| a != material) {
+                    return None;
+                }
+                answer = Some(material);
+            }
+        }
+        answer
     }
 }
 

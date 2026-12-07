@@ -128,9 +128,10 @@ canonical sample when that returns none.
 - The world answers `contact_material` nowhere yet, so every material is inferred and the
   OSM-tagged taxiways lose their provenance (m7-kjac-materials.md). Proposed (`vfs-world`):
   `SurfaceSnapshot` answers it from the pavement bake where a feature carries an explicit
-  surface tag, with a content identity covering the feature and the bake, and leaves it
+  surface tag, with a content identity covering the bake and the runways, and leaves it
   inferred elsewhere. The runway patch keeps M4's priority, so no material changes on a
-  runway.
+  runway. Defined and built in m7-world-materials.md: explicit only where every feature
+  paving the point is tagged with one material, so 81 of KJAC's 123 tagged taxiway points.
 - Roughness needs a metre chart. Its phase comes from the recorded environment seed, as the
   definition says. The field is valid within 25 km of its chart's origin, and
   m7-roughness-field.md requires one immutable chart shared by the wheels and a resumed
@@ -215,7 +216,9 @@ Each step gets focused tests, a full verify and Antigravity's review before the 
 4. Lifting the guard for the one installation, the factory and the frames, once the gates
    above pass. This step is the decision.
 5. The world's explicit materials from the bake (`vfs-world`), and the roughness chart's
-   binder with its distortion proof (`vfs-sim`).
+   binder with its distortion proof (`vfs-sim`). Both are on the branch for review, ahead of
+   the steps before them, since neither changes a flight until the contact branch asks:
+   m7-world-materials.md and m7-roughness-chart.md.
 6. The app's development selector, then the M4 measurement and the user's cockpit taxi
    review.
 

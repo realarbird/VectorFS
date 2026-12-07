@@ -76,4 +76,37 @@ a helper `replay_identity` calls in the same order.
 
 ## Results
 
-Not yet run.
+Every check passes. The code is `SurfaceSnapshot::contact_material` (`vfs-world`,
+`surface.rs`) with `Pavement::explicit_material`; checks 2 and 3 are the tests at the foot of
+`surface.rs`, and checks 1 and 4 are `kjac_tagged_taxiways_answer_explicit_materials` in
+`vfs-sim`'s `ground/kjac.rs`. `Pavement::parse` becomes `pub(crate)` for the surface's tests.
+
+1. KJAC as baked: of the gate's 10 217 query points, 80 answer explicit asphalt, 9 753 answer
+   none, as expected, and 384 are skipped near an edge; no disagreements. Every explicit
+   answer carries one identity (`cdf00941...6053`). The gate passes unchanged, and its report
+   now has 81 of the 123 tagged taxiway points resolving explicit (one of them lies within
+   0.5 m of an edge, so check 1 skips it). The other 42 all lie where an untagged taxiway or
+   the apron also paves the point, none on a runway (a scratch count, not committed). That's
+   the rule as frozen: an untagged feature's inferred asphalt over a tagged one leaves the
+   point inferred. Whether a tag should outrank an inference there is a question for review;
+   the rule wasn't changed after the result.
+2. The rule's cases: a point of the concrete corridor alone answers concrete, explicit, where
+   the canonical surface is asphalt; the asphalt corridor alone answers asphalt; the corridor
+   with the untagged apron, with the disagreeing corridor, on the runway and 5 m beyond its
+   edge answer none; so do the runways without a bake, the bake cleared by `set_runways`,
+   and positions that aren't finite or are out of range. One difference in construction
+   from the frozen text, which edits one of KJAC's own corridors: the test keeps KJAC's
+   bake header and replaces its features with three laid out in the runway patch's own
+   frame (the concrete corridor across the runway's middle, the apron over one end of it,
+   the asphalt corridor parallel to the runway 100 m off it, crossing the other end), so
+   every case lies well clear of every edge. The cases and their expected answers are the frozen ones.
+3. The identity: 64 lowercase hex digits, one for concrete at six points and another for
+   asphalt at two; unchanged by a tile, a publication and a rebuild; changed by the
+   corridor's width and by a runway's elevation.
+4. The surface's digest over the gate's points is `d3ed5abe...8f53` both on the code before
+   this change and after. Before it, check 1 failed as it should: 80 points expected
+   explicit, none answered.
+
+Mutations caught: answering on a runway (check 2's runway case); letting an untagged feature
+make no claim (check 2's apron case, and check 1); and an identity without the runways
+(check 3's runway case).

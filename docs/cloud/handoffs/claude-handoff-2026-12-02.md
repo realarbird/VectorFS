@@ -203,7 +203,13 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
    revised in 26a739e): a chart is now chosen when contact mode begins, at the nearest 0.1
    degree lattice node, and held in the ground memory; the chart's binder and its distortion
    bound are in m7-roughness-chart.md (test-only, b93293a: scale within 7.8e-6 of 1 out to
-   25 km). Still to come on M7 slice 1: the live adapter (lifting the
+   25 km). Two of the adapter's production steps are on the branch for review, ahead of the
+   proposal's own review and behind the guard, so no flight, recording or frame changes:
+   step 1 (a58736c), the capture forwarding `contact_material` and a separate materials list
+   in the recording body, refused until v4; and step 5's world half (m7-world-materials.md),
+   the world answering explicit materials from the pavement bake where every feature paving
+   a point is tagged with one material and no runway paves it (81 of KJAC's 123 tagged
+   taxiway points; the rest overlap an untagged feature). Still to come on M7 slice 1: the live adapter (lifting the
    production admission guard is a review decision), replay with the v4 recording, the
    release performance measurement on the user's M4, and the cockpit taxi review. Still open: tuning the ground against winter imagery.
    Views for tree looks (with scripts/env.sh sourced): `--capture-airport DIR --airport KJAC
