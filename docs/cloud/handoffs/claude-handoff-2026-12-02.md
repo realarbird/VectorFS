@@ -172,10 +172,20 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
    (2bf9dc7), tyre rows at the tread (f4b9de6), the faded downwash (3937d2b) and the taxi harness
    with the static-hold gates (2c08285; docs/design/m7-static-hold.md).
    Claude approved the M7 ground profile revision on 7 December (m7-profile-revision.md,
-   "Claude's decision"), docs only, so slice 1's gates can run against frozen inputs. Next on
-   M7: the 5 kt steering gate, then shimmy, energy, halving the substep, material transitions
-   and replay (m7-static-hold.md, "Remaining slice 1 gates"). Still open: tuning the
-   ground against winter imagery.
+   "Claude's decision"), docs only, so slice 1's gates can run against frozen inputs.
+   Since then, all test-only and passing: the 5 kt steering gate (00c6300), shimmy
+   (7a63a66), energy with the engine off and the caster stop revision it forced (0eaa67e),
+   substep halving (e0f5413, 696c8af), and bumps and material edges (c91a9d3,
+   m7-bumps-and-materials.md). The bumps gates' first runs failed the residual gate; the
+   exact solve showed the mains squeezing each other on per-wheel tilted planes, so the
+   harness now binds each strut to its roughened surface and the tyres' rows to the plane
+   under it. The crossing test is judged from 20 s at the user's decision (7 December): the
+   harness's start from rest has 33 ticks with the nosewheel clear, the same on smooth
+   asphalt. Review requests are on the bus for 00c6300..696c8af and for the snow notes
+   (6ba3277); full verify at 696c8af passed 764/0/13. The bumps commit's request follows its
+   verify. Still to come on M7 slice 1: replay (needs the v4 recording adapter), material
+   agreement with the world (needs its contact_material query), and the cockpit taxi
+   review. Still open: tuning the ground against winter imagery.
    Views for tree looks (with scripts/env.sh sourced): `--capture-airport DIR --airport KJAC
    --view snake:43.6350,-110.7420,205,110,-18` and `--airport KBOS --view
    woods:42.3065,-71.0905,195,95,-16`, with `--season MM-DD`.
