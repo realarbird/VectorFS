@@ -87,6 +87,11 @@ it ran.
 - M7: the release measurement on the M4 and the cockpit taxi review, after the adapter; where to
   keep the sealed handbook rows.
 - Tuning the ground against winter imagery.
+- GitHub Actions has started no job since 5 November: every run fails in seconds on the
+  account's billing ("recent account payments have failed or your spending limit needs to be
+  increased"). Only the user can change that, under Billing & plans. Meanwhile
+  `scripts/cloud/cross-check.sh` lints Windows and macOS from Linux (docs/cloud/cross-check.md):
+  clean on the lane at `26c5f8b`.
 - PR #11 (Codex's draft of 25 November, "Verify Claude's scenery branch against current main")
   looks superseded: its work is on main. Close it only on the user's word.
 - Housekeeping: duplicate artifact pages (delete only on request).

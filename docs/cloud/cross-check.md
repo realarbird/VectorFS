@@ -1,0 +1,47 @@
+# Cross-checking Windows and macOS from Linux
+
+`scripts/cloud/cross-check.sh` runs the CI verify's lint step,
+`cargo clippy --workspace --all-targets --locked -- -D warnings`, for `x86_64-pc-windows-msvc`
+and `aarch64-apple-darwin` from a Linux host. It catches code that fails to compile, or that
+clippy denies, only on those platforms: `cfg(windows)` and `cfg(target_os = "macos")` code, and
+platform APIs of the dependencies. It links nothing and runs nothing, so it is not the CI result:
+no tests, no GPU smoke, no Tauri desktop build.
+
+It exists because GitHub Actions has started no job for this repository since early November
+2026: the last successful run was on 4 November, and every failed run checked, from 5 November
+to main's `0defc8c` on 7 December, failed in seconds with the annotation "The job was not
+started because recent account payments have failed or your spending limit needs to be
+increased" (the account's Billing & plans settings). Until that changes, this and the Windows
+VM recipe (`windows-vm.md`, untested) are the only checks of those platforms besides the user's
+Mac.
+
+## Running it
+
+Once per machine:
+
+```sh
+rustup target add x86_64-pc-windows-msvc aarch64-apple-darwin
+```
+
+Then, from the checkout (with `scripts/env.sh` sourced):
+
+```sh
+bash scripts/cloud/cross-check.sh
+```
+
+It needs LLVM 18's `clang`, `clang-cl`, `llvm-lib` and `llvm-ar` (`/usr/lib/llvm-18/bin` on the
+cloud image; `LLVM_BIN` overrides). It builds into `CARGO_TARGET_DIR`, or `.cache/cross-target`,
+never the primary target directory, so it can run beside a verify (it shares the CPU). A cold run
+takes about 15 minutes on the cloud VM; a warm one a minute or two.
+
+The only C among the dependencies is ring's (rustls's). There are no Windows or Apple headers on
+Linux, so ring builds in its cross-building mode, `RING_CORE_NOSTDLIBINC`, with clang-cl or
+clang, against two stub headers the script writes: `stdlib.h` declaring `_byteswap_ulong` for
+MSVC, and `TargetConditionals.h` for Apple. ring's objects are never linked.
+
+## Results
+
+- 7 December 2026, Claude's lane at `26c5f8b` (which contains main `0defc8c`): both targets
+  clean, all 14 crates with their tests. A `compile_error!` under `cfg(target_os = "windows")`
+  and an out-of-range literal under `cfg(target_os = "macos")` in `vfs-app` each failed their
+  target, and the script exited 1.
