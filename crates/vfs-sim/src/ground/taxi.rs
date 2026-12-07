@@ -163,6 +163,10 @@ pub(super) struct Taxi {
     /// The adapter prototype (docs/design/m7-adapter-prototype.md); None for the harness's own
     /// tick.
     pub live: Option<Live>,
+    /// The force without gravity that the last [`Taxi::prepare`] put on the airframe, ECEF, N:
+    /// the masked aerodynamic and propulsive force and the struts' support. Observed only, for
+    /// the sensors' measurement.
+    applied: std::cell::Cell<Vec3>,
 }
 
 /// What the adapter prototype keeps besides the public state, which is `Taxi::legacy` whole.
@@ -174,6 +178,10 @@ pub(super) struct Live {
     pub running: SystemsControls,
     /// Test-only: fail the substep with this index, to check that a failed tick changes nothing.
     pub fault_at_substep: Option<usize>,
+    /// The last tick's mean force without gravity on the airframe, ECEF, N: what the
+    /// integrator applied over its substeps, the tyres' and brakes' impulses included. None
+    /// after a tick out of contact mode. Observed only, for the sensors' measurement.
+    pub mean_force: Option<Vec3>,
 }
 
 impl Taxi {
@@ -223,6 +231,7 @@ impl Taxi {
             substeps: 4,
             ground: None,
             live: None,
+            applied: std::cell::Cell::new([0.0; 3]),
         })
     }
 
@@ -258,6 +267,7 @@ impl Taxi {
             memory: GroundHandlingState { wheels: Vec::new(), steering: None },
             running,
             fault_at_substep: None,
+            mean_force: None,
         });
         taxi.commit()?;
         Ok(taxi)
@@ -462,8 +472,9 @@ impl Taxi {
         let forces = evaluate_forces_faded_downwash(&self.probe(s), controls, &self.env, &self.smooth)?;
         let at = from_ecef(s.position_ecef);
         let gravity = scale(ned_basis(at.lat, at.lon)[2], normal_gravity(at.lat, at.altitude));
+        self.applied.set(add(rotate(s.attitude, forces.force), held.loads.force_ecef));
         let loads = Loads {
-            force_ecef: add(rotate(s.attitude, forces.force), held.loads.force_ecef),
+            force_ecef: self.applied.get(),
             gravity_ecef: gravity,
             moment_body: add(forces.moment, held.loads.moment_body),
             wheel_torque_nm: held.loads.wheel_torque_nm,
@@ -574,6 +585,9 @@ impl Taxi {
                 (wheel.tire_sticking, wheel.brake_holding) = (false, false);
             }
             self.resume(next, memory)?;
+            if let Some(live) = &mut self.live {
+                live.mean_force = None;
+            }
             return Ok(Vec::new());
         }
         self.legacy = SimulationState { contact_mode: true, ..public };
@@ -582,15 +596,18 @@ impl Taxi {
         check(&self.state, policy)?;
         let h = PHYSICS_DT / 4.0;
         let mut substeps = Vec::with_capacity(4);
+        let mut force = [0.0; 3];
         for i in 0..4 {
             crate::systems::prepare(&mut self.legacy, controls, &self.aircraft, h, false);
             if fault == Some(i) {
                 return Err(SimError::InvalidInput("taxi injected fault").into());
             }
             let prepared = self.prepare(&self.state, controls, h)?;
-            let limits = prepared.limits;
+            let (limits, assembly, applied) = (prepared.limits, prepared.assembly, self.applied.get());
             let (next, diagnostics) = substep(&self.state, policy, h, prepared)?;
             self.state = next;
+            let impulse = assembly.generalized_impulse(diagnostics.impulses)?;
+            force = add(force, add(applied, scale([impulse[0], impulse[1], impulse[2]], 1.0 / h)));
             // The engine, fuel and surfaces over the substep, from the legacy rates at the new
             // pose; then M3's systems, as after each of the legacy evaluator's substeps.
             let base = self.legacy.clone();
@@ -615,6 +632,7 @@ impl Taxi {
         let memory = self.memory_of(&self.state)?;
         if let Some(live) = &mut self.live {
             live.memory = memory;
+            live.mean_force = Some(scale(force, 1.0 / substeps.len() as f64));
         }
         Ok(substeps)
     }
@@ -635,6 +653,14 @@ impl Taxi {
     /// The CG's speed over the ground, m/s.
     pub fn ground_speed(&self) -> f64 {
         vfs_core::math::hypot(&[self.state.velocity[0], self.state.velocity[1], self.state.velocity[2]])
+    }
+
+    /// The force without gravity on the airframe at the accepted state under `controls`, ECEF,
+    /// N: the masked aerodynamic and propulsive force and the struts' support, without the
+    /// tyres' reactions. Observed only, for the sensors' measurement.
+    pub fn smooth_force(&self, controls: &Controls) -> Result<Vec3, SimError> {
+        self.prepare(&self.state, controls, PHYSICS_DT / 4.0)?;
+        Ok(self.applied.get())
     }
 
     /// The plane's unit normal, ECEF.
@@ -2149,6 +2175,9 @@ mod tests {
         clear: Vec<bool>,
         residual: f64,
         past_travel: bool,
+        /// Each tick's slip ball and load factor after it: through the prototype the smooth
+        /// and the mean candidates, for the legacy model its own reading in both.
+        readings: Vec<[Reading; 2]>,
     }
 
     impl Flight {
@@ -2230,6 +2259,9 @@ mod tests {
             }
             let controls = checked_controls(&Controls { systems: Some(running), ..script(&p, t) }).unwrap();
             s = advance_with_autopilot(&s, &controls, &taxi.env, &taxi.aircraft, PHYSICS_DT, false).unwrap();
+            let forces =
+                crate::aerodynamics::evaluate_forces(&s, &controls, &taxi.env, &taxi.aircraft).unwrap();
+            flight.readings.push([reading(forces.force, forces.mass, &s); 2]);
             flight.crashed |= s.crashed;
             flight.contact.push(s.contact_mode);
             flight.poses.push(pose(&s, &taxi.env));
@@ -2252,8 +2284,15 @@ mod tests {
             if done(&p, t) || taxi.legacy.crashed {
                 break;
             }
-            let substeps =
-                taxi.tick(&script(&p, t)).unwrap_or_else(|e| panic!("the tick at {t} s failed: {e:?}"));
+            let controls = script(&p, t);
+            let substeps = taxi.tick(&controls).unwrap_or_else(|e| panic!("the tick at {t} s failed: {e:?}"));
+            let live = taxi.live.as_ref().unwrap();
+            let controls = checked_controls(&Controls { systems: Some(live.running), ..controls }).unwrap();
+            let smooth = taxi.smooth_force(&controls).unwrap();
+            let mean = live.mean_force.unwrap_or(smooth);
+            let mass = mass_properties(&taxi.aircraft, taxi.legacy.fuel).mass;
+            let body = |f| unrotate(taxi.legacy.attitude, f);
+            flight.readings.push([smooth, mean].map(|f| reading(body(f), mass, &taxi.legacy)));
             flight.residual = substeps.iter().fold(flight.residual, |r, (d, _)| r.max(d.residual_mps));
             let struts = taxi.bind(&taxi.state).unwrap().struts;
             flight.past_travel |= (0..3)
@@ -2293,10 +2332,10 @@ mod tests {
         assert!(flight.clear[ends..].iter().all(|&c| c), "a mode bit set after contact mode ended");
     }
 
-    /// Check 8: the landing through the prototype, with the legacy model's flight of the same
-    /// script beside it.
-    #[test]
-    fn the_prototype_lands() {
+    /// The landing's start: the prototype's taxi resumed from the trim at 55 kt with the CG
+    /// 30 m above the plane, its memory the taxi's at rest (no mode bits, the caster and linkage
+    /// centred), and that trimmed public state for the legacy model.
+    fn landing() -> (Taxi, SimulationState) {
         let mut taxi = Taxi::live(0.0, 144.0, [0.0; 2]).unwrap();
         let initial = InitialCondition {
             lat: 40.0 * DEG,
@@ -2307,13 +2346,20 @@ mod tests {
             ..Default::default()
         };
         let trim = crate::trim::trim_aircraft(&taxi.aircraft, &taxi.env, &initial).unwrap();
-        let at_rest = |p: &Pose, t: f64| t > 5.0 && p.speed < 0.3;
-        let mut pilot = Pilot::default();
-        let legacy = legacy_flight(&taxi, trim.state.clone(), 120.0, |p, t| pilot.land(p, t), at_rest);
-        let legacy_touchdown = pilot.touchdown;
-        // The taxi's memory at rest: no mode bits, the caster and linkage centred.
         let memory = taxi.live.as_ref().unwrap().memory.clone();
         taxi.resume(trim.state.clone(), memory).unwrap();
+        (taxi, trim.state)
+    }
+
+    /// Check 8: the landing through the prototype, with the legacy model's flight of the same
+    /// script beside it.
+    #[test]
+    fn the_prototype_lands() {
+        let (mut taxi, start) = landing();
+        let at_rest = |p: &Pose, t: f64| t > 5.0 && p.speed < 0.3;
+        let mut pilot = Pilot::default();
+        let legacy = legacy_flight(&taxi, start, 120.0, |p, t| pilot.land(p, t), at_rest);
+        let legacy_touchdown = pilot.touchdown;
         let mut pilot = Pilot::default();
         let flight = prototype_flight(&mut taxi, 120.0, |p, t| pilot.land(p, t), at_rest);
         let begins = flight.contact.iter().position(|&c| c);
@@ -2331,6 +2377,163 @@ mod tests {
         let begins = begins.expect("contact mode never began");
         assert!(!flight.contact[..begins].iter().any(|&c| c) && flight.contact[begins..].iter().all(|&c| c));
         assert!(flight.poses.last().is_some_and(|p| p.speed < 0.3), "not at rest within 120 s");
+    }
+
+    /// What the slip ball, degrees, and the load factor read from a body-axis force without
+    /// gravity on the airframe, N, as `sensors::read_sensors` derives them.
+    #[derive(Clone, Copy, Debug, Default)]
+    struct Reading {
+        slip_deg: f64,
+        load_factor: f64,
+    }
+
+    fn reading(force: Vec3, mass: f64, s: &SimulationState) -> Reading {
+        let at = from_ecef(s.position);
+        Reading {
+            slip_deg: force[1].atan2((-force[2]).max(1.0)) / DEG,
+            load_factor: -force[2] / mass / normal_gravity(at.lat, at.altitude),
+        }
+    }
+
+    /// The steering gate's throttle hold at `knots`, from wherever the aircraft is.
+    fn hold(knots: f64) -> impl FnMut(&Pose, f64) -> Controls {
+        let (target, mut integral) = (knots * 1852.0 / 3600.0, 0.0);
+        move |p, _| {
+            let error = target - p.speed;
+            let throttle = TAXI + 0.4 * error + 0.1 * integral;
+            let mut controls = neutral_controls();
+            controls.throttle = throttle.clamp(IDLE, FULL);
+            if controls.throttle == throttle {
+                integral += error * PHYSICS_DT;
+            }
+            controls
+        }
+    }
+
+    /// A script for the sensors' measurement, which flies each twice.
+    type Script = Box<dyn FnMut(&Pose, f64) -> Controls>;
+
+    /// Idle on full brakes.
+    fn parked() -> Controls {
+        Controls { throttle: IDLE, brake_left: 1.0, brake_right: 1.0, ..neutral_controls() }
+    }
+
+    /// The question 1 measurement's summaries of `readings[k]`, candidate `k`: the mean slip
+    /// and load factor; and the largest and RMS tick-to-tick change of each.
+    fn sensed(readings: &[[Reading; 2]], k: usize) -> String {
+        let n = readings.len() as f64;
+        let slip = readings.iter().map(|r| r[k].slip_deg).sum::<f64>() / n;
+        let load = readings.iter().map(|r| r[k].load_factor).sum::<f64>() / n;
+        let steps = |f: fn(&Reading) -> f64| {
+            let d: Vec<f64> = readings.windows(2).map(|w| f(&w[1][k]) - f(&w[0][k])).collect();
+            let largest = d.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+            (largest, (d.iter().map(|v| v * v).sum::<f64>() / d.len().max(1) as f64).sqrt())
+        };
+        let (slip_step, slip_rms) = steps(|r| r.slip_deg);
+        let (load_step, load_rms) = steps(|r| r.load_factor);
+        format!(
+            "slip {slip:+.2} deg, load factor {load:.3}; a tick's change at most {slip_step:.2} deg \
+             (RMS {slip_rms:.3}) and {load_step:.3} (RMS {load_rms:.4})"
+        )
+    }
+
+    /// Question 1, measured (docs/design/m7-adapter-prototype.md): the slip ball and load
+    /// factor from the smooth and mean candidates on the prototype, beside the legacy model's
+    /// reading of the same script. Nothing is gated; every tick must solve.
+    #[test]
+    fn the_sensors_contact_force_measured() {
+        let print = |name: &str, legacy: Option<&[[Reading; 2]]>, prototype: &[[Reading; 2]]| {
+            eprintln!("{name}:");
+            if let Some(legacy) = legacy {
+                eprintln!("  legacy: {}", sensed(legacy, 0));
+            }
+            eprintln!("  smooth: {}", sensed(prototype, 0));
+            eprintln!("  mean:   {}", sensed(prototype, 1));
+        };
+        let both = |seconds: f64, script: &dyn Fn() -> Script| {
+            let mut taxi = Taxi::live(0.0, 144.0, [0.0; 2]).unwrap();
+            let legacy = legacy_flight(&taxi, taxi.legacy.clone(), seconds, script(), |_, _| false);
+            let prototype = prototype_flight(&mut taxi, seconds, script(), |_, _| false);
+            (legacy, prototype)
+        };
+        // 1. Parked: the last 2 s of 5.
+        let (legacy, prototype) = both(5.0, &|| Box::new(|_, _| parked()));
+        print("parked, the last 2 s", Some(&legacy.readings[360..]), &prototype.readings[360..]);
+        // 2. Turning: the resume check's script, its last 5 s of 30.
+        let turning = || -> Script {
+            let mut hold = hold(5.0);
+            Box::new(move |p, t| {
+                if t < 5.0 {
+                    return parked();
+                }
+                Controls { rudder: if t >= 20.0 { 1.0 } else { 0.0 }, ..hold(p, t) }
+            })
+        };
+        let (legacy, prototype) = both(30.0, &turning);
+        print(
+            "turning at 5 kt on full right pedal, the last 5 s",
+            Some(&legacy.readings[3000..]),
+            &prototype.readings[3000..],
+        );
+        for (name, flight) in [("legacy", &legacy), ("prototype", &prototype)] {
+            let lateral = flight.poses[3000..].iter().map(|p| p.speed * p.yaw_rate).sum::<f64>() / 600.0;
+            eprintln!(
+                "  {name}'s kinematic lateral acceleration {lateral:.3} m/s², a ball of {:+.2} deg",
+                lateral.atan2(9.80) / DEG
+            );
+        }
+        // 3. Braking: 25 s at 15 kt, then 15 s on full brakes at idle.
+        let braking = || -> Script {
+            let mut hold = hold(15.0);
+            Box::new(move |p, t| if t < 25.0 { hold(p, t) } else { parked() })
+        };
+        let (legacy, prototype) = both(40.0, &braking);
+        print("braking from 15 kt, 15 s", Some(&legacy.readings[3000..]), &prototype.readings[3000..]);
+        for (name, flight) in [("legacy", &legacy), ("prototype", &prototype)] {
+            let stop = flight.poses[3000..]
+                .iter()
+                .position(|p| p.speed < 0.05)
+                .map_or(f64::NAN, |i| (3001 + i) as f64 / 120.0 - 25.0);
+            let [smooth, mean] = flight.readings.last().unwrap();
+            eprintln!(
+                "  {name}: below 0.05 m/s after {stop:.2} s; at the end slip {:+.2} and {:+.2} deg, load factor {:.3} and {:.3}",
+                smooth.slip_deg, mean.slip_deg, smooth.load_factor, mean.load_factor
+            );
+        }
+        // 4. Rough grass at 15 kt: the last 10 s of 25, the prototype only.
+        let mut taxi = Taxi::live(0.0, 144.0, [0.0; 2]).unwrap();
+        taxi.ground = Some(rough(&taxi, Grass::Everywhere));
+        let prototype = prototype_flight(&mut taxi, 25.0, hold(15.0), |_, _| false);
+        print("rough grass at 15 kt, the last 10 s", None, &prototype.readings[1800..]);
+        for k in 0..2 {
+            let n = prototype.readings[1800..].len() as f64;
+            let mean = prototype.readings[1800..].iter().map(|r| r[k].load_factor).sum::<f64>() / n;
+            let rms =
+                (prototype.readings[1800..].iter().map(|r| (r[k].load_factor - mean).powi(2)).sum::<f64>()
+                    / n)
+                    .sqrt();
+            eprintln!("  {}: load factor RMS about its mean {rms:.4}", ["smooth", "mean"][k]);
+        }
+        // 5. Touchdown: check 8's landing, the 2 s after contact mode begins.
+        let (mut taxi, start) = landing();
+        let mut pilot = Pilot::default();
+        let legacy = legacy_flight(&taxi, start, 30.0, |p, t| pilot.land(p, t), |_, _| false);
+        let mut pilot = Pilot::default();
+        let prototype = prototype_flight(&mut taxi, 30.0, |p, t| pilot.land(p, t), |_, _| false);
+        eprintln!("touchdown, the 2 s after contact mode begins:");
+        for (name, flight, ks) in [("legacy", &legacy, &[0][..]), ("prototype", &prototype, &[0, 1][..])] {
+            let begins = flight.contact.iter().position(|&c| c).unwrap();
+            let window = &flight.readings[begins..(begins + 240).min(flight.readings.len())];
+            for &k in ks {
+                let load = window.iter().fold(0.0f64, |m, r| m.max(r[k].load_factor));
+                let slip = window.iter().fold(0.0f64, |m, r| m.max(r[k].slip_deg.abs()));
+                let label = if name == "legacy" { "legacy" } else { ["smooth", "mean"][k] };
+                eprintln!(
+                    "  {label}: from {:.2} s, load factor up to {load:.3}, slip up to {slip:.2} deg",
+                    (begins + 1) as f64 / 120.0
+                );
+            }
+        }
     }
 
     /// A preliminary cost of the harness's ground tick on this machine, not the design's

@@ -91,11 +91,17 @@ airspeed it multiplies by exactly 1.0, so airborne forces don't change; the airb
 checks that.
 
 `sensors::read_sensors` and `systems` also call `evaluate_forces`, which the guard refuses for
-an M7 state. Proposed: both get the M7 forces at the accepted state, meaning the masked
-aerodynamic and propulsive force plus the struts' support (`support`), without the tyres'
-impulsive reactions. The accelerometers then read the smooth part of the contact load. The
-alternative is the accepted substep's mean acceleration, which includes the tyre and brake
-reactions but is noisier in a skid. That choice is a review question.
+an M7 state. The systems take only the fuel flow from it. The sensors take the slip ball and
+load factor from its force. Proposed, revised after measuring both candidates on the prototype
+(m7-adapter-prototype.md, "Question 1, measured"): the tick's mean force on the airframe, which
+is what the integrator applied over the four substeps. That's the masked aerodynamic and
+propulsive force, the struts' support, and the tyres' and brakes' impulses divided by the
+substep. The first proposal was the struts' support alone, without the tyres' reactions. On the
+prototype it keeps the ball centred in a 5 kt turn (0.17 degrees where the turn's kinematics
+give 4.29) and at touchdown (0.36 degrees where the legacy model shows 14). The mean reads 4.54
+and 13.06. Its cost is the ball's jitter on rough grass: 0.54 degrees RMS from tick to tick,
+against 0.023. The load factor is nearly the same either way. That choice is still a review
+question.
 
 ### 6. The ground under each wheel
 
@@ -183,8 +189,9 @@ Each step gets focused tests, a full verify and Antigravity's review before the 
 
 ## Questions for review
 
-1. The sensors' and systems' contact force: the smooth support only, or the substep's mean
-   acceleration (section 5)?
+1. The sensors' contact force: the tick's mean, now proposed on the prototype's measurement,
+   or the smooth support only (section 5)? And does the ball's jitter on rough ground need
+   damping before the display?
 2. Per-substep engine, fuel and surfaces in contact mode, which differs from the harness
    (section 3)?
 3. Roughness charts anchored at airports with a fade at their edge, or a global lattice

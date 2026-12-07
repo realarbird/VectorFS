@@ -219,3 +219,36 @@ acceleration (ground speed times yaw rate) is shown as well.
    tick-to-tick change. The prototype only, since the legacy model's plane has no roughness.
 5. Touchdown: check 8's landing. The largest load factor and the widest slip in the 2 s after
    contact mode begins.
+
+### What it read
+
+Every tick solved. Slip is in degrees, positive right; L is the load factor.
+
+| Scenario | Legacy | Smooth | Mean |
+| --- | --- | --- | --- |
+| Parked, the last 2 s | +0.01, L 0.998 | +0.01, L 0.999 | +0.01, L 0.998 |
+| Turning, the last 5 s | +23.87, L 0.989 | +0.17, L 0.999 | +4.54, L 0.997 |
+| Braking: the largest tick-to-tick change in L | 0.008 | 0.002 | 0.005 |
+| Rough grass: tick-to-tick slip change, largest and RMS | (no roughness) | 0.06, 0.023 | 1.66, 0.540 |
+| Rough grass: L's RMS about its mean, largest tick change | (no roughness) | 0.0526, 0.036 | 0.0523, 0.037 |
+| Touchdown, 2 s: the largest L and the widest slip | 2.284, 14.06 | 2.232, 0.36 | 2.264, 13.06 |
+
+- Turning: the prototype's turn has a kinematic lateral acceleration of 0.735 m/s², a ball of
+  +4.29 degrees. The mean reads +4.54 degrees, and the smooth candidate +0.17, a centred ball
+  in a turn that pushes the airframe sideways at 0.075 g. The legacy model turns far tighter
+  on the same script (4.11 m/s², a ball of +22.75 degrees) and its reading follows its own
+  turn.
+- Braking: the slip doesn't move in either candidate, and neither is noisy in the load
+  factor. The prototype stops in 5.84 s, the legacy model in 9.29 s.
+- Rough grass: both carry the bumps' load factor the same way, since the struts carry them.
+  The mean's ball jitters with the tyres' lateral reactions, 0.54 degrees RMS from tick to
+  tick, against 0.023 for the smooth candidate.
+- Touchdown: both match the legacy model's load factor peak to within 0.05. The smooth
+  candidate misses the side load the legacy model shows, 0.36 degrees against 14.06. The mean
+  shows it at 13.06 degrees.
+
+So the smooth candidate would keep the ball centred in every ground turn and at touchdown,
+where today's cockpit shows it swinging. That would be wrong. The mean's cost is the ball's jitter on rough
+ground, at 120 Hz. A ball is a damped instrument, and how the cockpit's ball filters its input
+is the display's business. This changes the proposal's answer to its first question. The
+proposal now recommends the mean (m7-live-adapter.md, section 5).
