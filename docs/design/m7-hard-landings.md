@@ -44,3 +44,43 @@ not retried.
 
 A failed tick at any of these sinks is a finding against section 7's pause, and goes to the
 proposal's question 4 with this note.
+
+## Results
+
+`hard_landings_measured` in `ground/taxi.rs`, run once as defined.
+
+| Case | Sink at contact | Ticks | Residual | Strut travel: nose, left, right | Peak load factor | Lowest wheel after contact | Legacy peak load factor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 m/s | 0.96 m/s | all solved | 1.7e-9 | 0.22, 0.22, 0.22 | 2.44 | -0.029 m | 2.40 |
+| 2 m/s | 2.00 | all solved | 1.5e-9 | 0.21, 0.30, 0.39 | 3.86 | -0.024 | 3.87 |
+| 3 m/s | 3.01 | all solved | 1.4e-9 | 0.21, 0.48, 0.58 | 5.17 | +0.005 | 5.25 |
+| 4 m/s | 4.02 | all solved | 1.4e-9 | 0.21, 0.65, 0.76 | 6.34 | +0.043 | 6.50 |
+| 5 m/s | 5.00 | all solved | 1.4e-9 | 0.21, 0.82, 0.93 | 7.81 | +0.089 | 7.74 |
+| 6 m/s | 6.00 | all solved | 1.9e-9 | 0.20, 1.01, 1.13 | 9.38 | +0.142 | 9.00 |
+| 8 m/s | 8.00 | all solved | 8.1e-10 | 0.17, 1.32, 1.41 | 11.55 | +0.201 | 11.75 |
+| 3 m/s, nose 4 deg up | 2.80 | all solved | 1.3e-9 | 0.29, 0.45, 0.55 | 4.96 | -0.028 | 4.96 |
+| 3 m/s, right wing 5 deg down | 3.01 | all solved | 7.8e-9 | 0.21, 0.25, 0.72 | 4.13 | -0.028 | 4.10 |
+| 3 m/s, heading 10 deg right of track | 3.01 | all solved | 8.4e-8 | 0.25, 0.85, 0.45 | 4.94 | +0.003 | 4.76 |
+
+Residuals are the largest of any substep, m/s. Neither model's crash check fired in any case.
+
+- **Every tick of every case solved**, the largest residual 8.4e-8 m/s, the crabbed touchdown's,
+  twelve times inside the 1e-6 gate. So on the prototype a hard touchdown doesn't reach
+  section 7's pause, up to a drop at 8 m/s; nothing here changes question 4's answer.
+- **The load factors agree with the legacy model's** within 5% in every case (the largest
+  difference 6 m/s's, 9.38 against 9.00).
+- **Nothing breaks.** From 6 m/s the mains pass their travel (13% at 6 m/s, up to 41% at 8),
+  where the struts' stiff stop holds the CG well above the crash check's 0.4 m, so both models
+  call an 8 m/s drop at 11.6 g a landing. Neither has a damage model; whether such a landing
+  should break the gear or count as a crash is outside slice 1, and noted here for later.
+- **From 3 m/s the aircraft bounces**: the lowest wheel leaves the ground again, by up to
+  0.5 cm at 3 m/s and 20 cm at 8. The legacy model's bounce wasn't measured.
+- In the level cases the right main compresses more than the left; not investigated.
+
+One difference from the definition, found after the run and left as it ran: the setup measured
+the wheels' clearance from the body's reference origin, as if the CG were there, but the
+contact places each wheel from the CG, which sits about 2 cm from that origin for this loading.
+So the mains started 4.17 cm clear by the contact's own geometry rather than 2 cm (the nose
+outside the contact band), and each fall took a few milliseconds longer. The sink at first
+contact is measured directly, and it matches each case's within 0.2 m/s (0.96 m/s for 1 m/s,
+2.80 for the mains-first case, where the extra height is the nose-up rotation's).

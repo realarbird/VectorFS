@@ -2536,6 +2536,109 @@ mod tests {
         }
     }
 
+    /// docs/design/m7-hard-landings.md: ten touchdowns from check 8's start, through the
+    /// prototype and the legacy model. A measurement; nothing is gated, and a failed tick ends
+    /// a case's prototype flight and is reported.
+    #[test]
+    fn hard_landings_measured() {
+        use vfs_core::math::{q_euler, qmul};
+        let level = [0.0; 3];
+        let cases: [(&str, f64, [f64; 3]); 10] = [
+            ("1 m/s", 1.0, level),
+            ("2 m/s", 2.0, level),
+            ("3 m/s", 3.0, level),
+            ("4 m/s", 4.0, level),
+            ("5 m/s", 5.0, level),
+            ("6 m/s", 6.0, level),
+            ("8 m/s", 8.0, level),
+            ("3 m/s, nose 4 deg up", 3.0, [0.0, 4.0 * DEG, 0.0]),
+            ("3 m/s, right wing 5 deg down", 3.0, [5.0 * DEG, 0.0, 0.0]),
+            ("3 m/s, heading 10 deg right of track", 3.0, [0.0, 0.0, 10.0 * DEG]),
+        ];
+        // The lowest wheel's clearance above the plane, m: negative while a tyre is pressed in.
+        let lowest = |taxi: &Taxi| {
+            let (height, up) = (pose(&taxi.legacy, &taxi.env).height, taxi.up());
+            taxi.aircraft
+                .gear
+                .iter()
+                .map(|g| height + dot(rotate(taxi.legacy.attitude, g.position), up) - g.radius)
+                .fold(f64::INFINITY, f64::min)
+        };
+        for (name, sink, [roll, pitch, yaw]) in cases {
+            let (mut taxi, _) = landing();
+            let up = taxi.up();
+            taxi.state.attitude = qmul(taxi.state.attitude, q_euler(roll, pitch, yaw));
+            taxi.commit().unwrap();
+            let drop = lowest(&taxi) - 0.02;
+            taxi.state.position_ecef = add(taxi.state.position_ecef, scale(up, -drop));
+            for (i, v) in scale(up, -sink).iter().enumerate() {
+                taxi.state.velocity[i] += v;
+            }
+            taxi.state.velocity[6..9].fill(0.0);
+            taxi.state.modes.tyre = [false; 3];
+            taxi.state.modes.brake = [false; 3];
+            taxi.commit().unwrap();
+            let struts = taxi.bind(&taxi.state).unwrap().struts;
+            assert!(
+                (0..3).all(|i| struts.contacts[i].is_none_or(|c| c.depth_m <= 0.0)),
+                "{name}: a wheel starts in"
+            );
+            let start = taxi.legacy.clone();
+            let legacy = legacy_flight(&taxi, start, 4.0, |_, _| neutral_controls(), |_, _| false);
+            let legacy_g = legacy.readings.iter().fold(0.0f64, |m, r| m.max(r[0].load_factor));
+            let (mut contact, mut contact_sink, mut failed) = (None, f64::NAN, None);
+            let (mut residual, mut travel, mut peak_g, mut bounce) =
+                (0.0f64, [0.0f64; 3], 0.0f64, f64::NEG_INFINITY);
+            let mut climb = pose(&taxi.legacy, &taxi.env).climb;
+            for tick in 0..480 {
+                let t = (tick + 1) as f64 / 120.0;
+                if taxi.legacy.crashed {
+                    break;
+                }
+                match taxi.tick(&neutral_controls()) {
+                    Ok(substeps) => {
+                        residual = substeps.iter().fold(residual, |r, (d, _)| r.max(d.residual_mps))
+                    }
+                    Err(e) => {
+                        failed = Some(format!("at {t:.3} s: {e:?}"));
+                        break;
+                    }
+                }
+                let live = taxi.live.as_ref().unwrap();
+                let controls =
+                    checked_controls(&Controls { systems: Some(live.running), ..neutral_controls() })
+                        .unwrap();
+                let smooth = taxi.smooth_force(&controls).unwrap();
+                let mean = live.mean_force.unwrap_or(smooth);
+                let mass = mass_properties(&taxi.aircraft, taxi.legacy.fuel).mass;
+                peak_g =
+                    peak_g.max(reading(unrotate(taxi.legacy.attitude, mean), mass, &taxi.legacy).load_factor);
+                let struts = taxi.bind(&taxi.state).unwrap().struts;
+                let depth = |i: usize| struts.contacts[i].map_or(f64::NEG_INFINITY, |c| c.depth_m);
+                for (i, g) in taxi.aircraft.gear.iter().enumerate() {
+                    travel[i] = travel[i].max(depth(i) / g.max_travel);
+                }
+                if contact.is_none() && (0..3).any(|i| depth(i) > 0.0) {
+                    (contact, contact_sink) = (Some(t), -climb);
+                }
+                if contact.is_some() {
+                    bounce = bounce.max(lowest(&taxi));
+                }
+                climb = pose(&taxi.legacy, &taxi.env).climb;
+            }
+            eprintln!(
+                "{name}: contact at {} s sinking {contact_sink:.2} m/s; {}; residual {residual:.1e} m/s; crashed {}; travel {:.2} {:.2} {:.2} of max; load factor up to {peak_g:.2}; lowest wheel after contact up to {bounce:+.3} m. Legacy: crashed {}, load factor up to {legacy_g:.2}",
+                contact.map_or("never".into(), |t| format!("{t:.3}")),
+                failed.map_or("every tick solved".into(), |f| format!("FAILED {f}")),
+                taxi.legacy.crashed,
+                travel[0],
+                travel[1],
+                travel[2],
+                legacy.crashed,
+            );
+        }
+    }
+
     /// A preliminary cost of the harness's ground tick on this machine, not the design's
     /// measurement (a release flight on the M4 through the live adapter). Release only, on a
     /// quiet machine: `cargo test --release -p vfs-sim ground_tick_cost -- --ignored --nocapture`.
