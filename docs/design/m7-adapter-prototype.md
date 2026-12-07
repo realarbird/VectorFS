@@ -186,6 +186,24 @@ landing roll 20 m shorter on the same brakes. Neither is gated here: they are th
 profile's rolling resistance, tyres and brakes against the legacy contact model, which slice 4
 calibrates against the handbook.
 
+## The take-off roll, decomposed
+
+Defined before it ran. A measurement, not a gate: it locates the 32 m by which check 7's
+take-off roll through the prototype exceeds the legacy model's, for slice 4's calibration to
+start from. Nothing in the profile or the pilot changes.
+
+- The flights: check 7's script on the legacy model and through the prototype, from the
+  brakes' release at 10 s to lift-off (the CG 0.3 m up).
+- Each tick: the ground speed along the runway (north, the heading held), and the tick's
+  along-runway acceleration from its change. The aerodynamic and propulsive force: the legacy
+  evaluator on the gearless trainer (the prototype's own mask) at the tick's starting state
+  with its controls, along the runway. The ground's share: the mass times the acceleration,
+  less that force (the plane is level, so gravity has no share along it).
+- Reported in 5 m/s bands of ground speed, for each model: the time and distance in the band,
+  the mean aerodynamic-and-propulsive and ground forces along the runway, the mean pitch
+  attitude and the mean propeller speed. And the same from rotation (the pitch pilot's start,
+  51 kt) to lift-off.
+
 ## Question 1, measured: what the sensors would read
 
 The proposal's first question is which contact force `sensors::read_sensors` should take for an
