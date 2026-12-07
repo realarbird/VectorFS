@@ -1,6 +1,6 @@
 //! Rate-limited pedal linkage and spring/damper torque for the test-only contact predictor.
 use super::{
-    integrate::{H, State},
+    integrate::State,
     mass::{Mass, Velocity},
 };
 use crate::error::SimError;
@@ -23,10 +23,11 @@ impl Linkage<'_> {
         mass: &Mass,
         velocity: &mut Velocity,
         caster_limit: f64,
+        h: f64,
     ) -> Result<f64, SimError> {
         let d = self.definition;
         let travel = d.linkage_limit_rad;
-        let slew = d.linkage_rate_rad_s * H;
+        let slew = d.linkage_rate_rad_s * h;
         let stiffness = d.linkage_stiffness_nm_per_rad;
         let damping = d.damping_nm_s_per_rad;
         let cap = d.linkage_torque_limit_nm;
@@ -53,21 +54,21 @@ impl Linkage<'_> {
         unit_impulse[9] = 1.0;
         let response = mass.response(unit_impulse)?;
         // Midpoint caster rate w obeys w = w_free + a*(spring - damping*w),
-        // with midpoint angle q_old + H*w/2. Eliminating w gives the free
+        // with midpoint angle q_old + h*w/2. Eliminating w gives the free
         // deflection divided by the spring and inertial compliance. If this
         // torque crosses a cap, that cap is active in the monotone equation.
-        let a = 0.5 * H * response[9];
+        let a = 0.5 * h * response[9];
         let free_mid = 0.5 * (old.velocity[9] + velocity[9]);
         let deflection = mean_linkage - old.caster_angle;
         let damped = 1.0 + a * damping;
-        let compliance = 1.0 / stiffness + 0.5 * H * (a / damped);
-        let spring = (deflection - 0.5 * H * (free_mid / damped)) / compliance;
+        let compliance = 1.0 / stiffness + 0.5 * h * (a / damped);
+        let spring = (deflection - 0.5 * h * (free_mid / damped)) / compliance;
         if !spring.is_finite() || !damped.is_finite() {
             return Err(SimError::NonFinite("ground steering torque"));
         }
         let spring = spring.clamp(-cap, cap);
         let mid = (free_mid + a * spring) / damped;
-        let impulse = H * (spring - damping * mid);
+        let impulse = h * (spring - damping * mid);
         let corrected: Velocity = std::array::from_fn(|i| velocity[i] + response[i] * impulse);
         if !corrected.iter().all(|v| v.is_finite()) {
             return Err(SimError::NonFinite("ground steering prediction"));

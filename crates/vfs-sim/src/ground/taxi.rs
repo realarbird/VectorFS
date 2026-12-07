@@ -12,7 +12,7 @@
 //! stop impulses.
 use super::{
     assembly::{Assembly, Surface},
-    integrate::{Diagnostics, Failure, H, Modes, Policy, Prepared, State, WheelLimit, tick},
+    integrate::{Diagnostics, Failure, Modes, Policy, Prepared, State, WheelLimit, tick_with},
     mass::DOFS,
     material,
     predict::{Loads, predict},
@@ -62,6 +62,8 @@ pub(super) struct Taxi {
     /// The engine, fuel, control surfaces and clock; its pose follows `state`.
     pub legacy: SimulationState,
     pub state: State,
+    /// Contact substeps a tick: four (1/480 s), or eight for the step-halving gate.
+    pub substeps: usize,
 }
 
 impl Taxi {
@@ -100,7 +102,16 @@ impl Taxi {
             linkage_angle: 0.0,
             modes: Modes::default(),
         };
-        Ok(Self { aircraft, smooth, profile: profile::ground_profile(), env, terrain, legacy, state })
+        Ok(Self {
+            aircraft,
+            smooth,
+            profile: profile::ground_profile(),
+            env,
+            terrain,
+            legacy,
+            state,
+            substeps: 4,
+        })
     }
 
     fn policy(&self) -> Policy {
@@ -124,7 +135,7 @@ impl Taxi {
         }
     }
 
-    fn prepare<'a>(&'a self, s: &State, controls: &Controls) -> Result<Prepared<'a>, SimError> {
+    fn prepare<'a>(&'a self, s: &State, controls: &Controls, h: f64) -> Result<Prepared<'a>, SimError> {
         let gear: &[GearDefinition; 3] =
             self.aircraft.gear.as_slice().try_into().map_err(|_| SimError::InvalidInput("taxi gear"))?;
         let steering = self.profile.steering.as_ref().ok_or(SimError::InvalidInput("taxi steering"))?;
@@ -165,16 +176,16 @@ impl Taxi {
             caster_torque_nm: 0.0,
         };
         let nose = assembly.caster().map(|c| c.wheel);
-        let predicted_velocity = predict(s, &mass, nose, &loads, EARTH_RATE, H)?;
+        let predicted_velocity = predict(s, &mass, nose, &loads, EARTH_RATE, h)?;
         let brakes = [0.0, controls.brake_left, controls.brake_right];
         let limits = std::array::from_fn(|i| {
             let (static_mu, kinetic_mu) =
                 materials[i].map_or((0.0, 0.0), |m| (m.static_friction, m.kinetic_friction));
             WheelLimit {
-                normal_impulse_ns: held.normal_n[i] * H,
+                normal_impulse_ns: held.normal_n[i] * h,
                 static_mu,
                 kinetic_mu,
-                brake_impulse_ns: brakes[i].clamp(0.0, 1.0) * gear[i].brake_torque * H / gear[i].radius,
+                brake_impulse_ns: brakes[i].clamp(0.0, 1.0) * gear[i].brake_torque * h / gear[i].radius,
             }
         });
         Ok(Prepared {
@@ -187,16 +198,27 @@ impl Taxi {
         })
     }
 
-    /// One 1/120 s tick: four contact substeps, then the engine, fuel and surfaces advanced
-    /// from the legacy derivatives at the new pose. Each substep's diagnostics come with the
-    /// limits its impulses were bound by.
-    pub fn tick(&mut self, controls: &Controls) -> Result<[(Diagnostics, [WheelLimit; 3]); 4], Failure> {
+    /// One 1/120 s tick: its contact substeps ([`Taxi::substeps`]), then the engine, fuel and
+    /// surfaces advanced from the legacy derivatives at the new pose. Each substep's
+    /// diagnostics come with the limits its impulses were bound by.
+    pub fn tick(&mut self, controls: &Controls) -> Result<Vec<(Diagnostics, [WheelLimit; 3])>, Failure> {
+        match self.substeps {
+            4 => self.tick_with::<4>(controls),
+            8 => self.tick_with::<8>(controls),
+            _ => Err(SimError::InvalidInput("taxi substeps").into()),
+        }
+    }
+
+    fn tick_with<const N: usize>(
+        &mut self,
+        controls: &Controls,
+    ) -> Result<Vec<(Diagnostics, [WheelLimit; 3])>, Failure> {
         let none =
             WheelLimit { normal_impulse_ns: 0.0, static_mu: 0.0, kinetic_mu: 0.0, brake_impulse_ns: 0.0 };
-        let limits = std::cell::Cell::new([[none; 3]; 4]);
+        let limits = std::cell::Cell::new([[none; 3]; N]);
         let substep = std::cell::Cell::new(0);
-        let (next, diagnostics) = tick(&self.state, self.legacy.time, self.policy(), |_, s| {
-            let prepared = self.prepare(s, controls)?;
+        let (next, diagnostics) = tick_with::<N>(&self.state, self.legacy.time, self.policy(), |_, h, s| {
+            let prepared = self.prepare(s, controls, h)?;
             let mut all = limits.get();
             all[substep.get()] = prepared.limits;
             limits.set(all);
@@ -214,7 +236,7 @@ impl Taxi {
             ..probe
         };
         let limits = limits.get();
-        Ok(std::array::from_fn(|k| (diagnostics[k], limits[k])))
+        Ok(diagnostics.iter().zip(limits).map(|(d, l)| (*d, l)).collect())
     }
 
     /// The CG's speed over the ground, m/s.
@@ -549,9 +571,11 @@ mod tests {
     }
 
     /// Straight on the level with full fuel at `knots` (0: settled at rest), the throttle's PI
-    /// hold having brought it there, then the engine cut: throttle closed and the shaft stopped.
-    fn coasting(knots: f64) -> Taxi {
+    /// hold having brought it there over 25 s at `substeps` a tick, then the engine cut:
+    /// throttle closed and the shaft stopped.
+    fn coasting(knots: f64, substeps: usize) -> Taxi {
         let mut taxi = Taxi::new(0.0, 144.0, [0.0; 2]).unwrap();
+        taxi.substeps = substeps;
         let mut controls = neutral_controls();
         let target = knots * 1852.0 / 3600.0;
         let mut integral = 0.0;
@@ -624,7 +648,7 @@ mod tests {
             assert!(w.share <= 1.0 && w.total <= 0.0, "{knots} kt {name}");
         };
         for knots in [0.0, 5.0, 15.0, 30.0] {
-            let start = coasting(knots);
+            let start = coasting(knots, 4);
             for (name, controls) in &cases {
                 let mut taxi = start.clone();
                 let w = work(&mut taxi, controls, 5.0);
@@ -663,7 +687,7 @@ mod tests {
 
     /// The largest share of its declared limit any impulse took in a tick: each tyre's against
     /// its static disc, each brake's against its static capacity.
-    fn share(substeps: &[(Diagnostics, [WheelLimit; 3]); 4], multiplier: f64) -> f64 {
+    fn share(substeps: &[(Diagnostics, [WheelLimit; 3])], multiplier: f64) -> f64 {
         let mut worst = 0.0f64;
         for (d, limits) in substeps {
             for (i, l) in limits.iter().enumerate() {
@@ -757,5 +781,117 @@ mod tests {
         let across = hypot(&sub(sub(moved, scale(forward, ahead)), scale(up, dot(moved, up))));
         eprintln!("rolled {ahead:.2} m ahead, {across:.3} m across, at {:.2} m/s", taxi.ground_speed());
         assert!(ahead > 1.0 && across < 0.05 * ahead, "{ahead} m ahead, {across} m across");
+    }
+
+    /// What a run of the step-halving gate measured.
+    #[derive(Debug)]
+    struct Run {
+        /// The CG's path over the ground, m, and the time, s, to the end of the tick in which
+        /// its ground speed crossed the run's threshold.
+        distance: f64,
+        time: f64,
+        /// The same at the crossing itself, the last tick taken as linear in speed.
+        crossing_distance: f64,
+        crossing_time: f64,
+        /// How far the CG ended off the line it started along, m.
+        across: f64,
+        /// Whether any wheel left the ground; the largest residual, m/s.
+        airborne: bool,
+        residual: f64,
+    }
+
+    /// Ticks `taxi` with `controls` until its ground speed crosses `threshold` m/s, falling
+    /// below it if it starts above, else reaching it; measured from where it is.
+    fn run(taxi: &mut Taxi, controls: &Controls, threshold: f64) -> Run {
+        let up = taxi.up();
+        let forward_body = rotate(taxi.state.attitude, [1.0, 0.0, 0.0]);
+        let forward = unit(sub(forward_body, scale(up, dot(forward_body, up))));
+        let falling = taxi.ground_speed() >= threshold;
+        let done =
+            |t: &Taxi| if falling { t.ground_speed() < threshold } else { t.ground_speed() >= threshold };
+        let start = taxi.state.position_ecef;
+        let mut last = start;
+        let mut r = Run {
+            distance: 0.0,
+            time: 0.0,
+            crossing_distance: 0.0,
+            crossing_time: 0.0,
+            across: 0.0,
+            airborne: false,
+            residual: 0.0,
+        };
+        let (mut chord, mut before) = (0.0, taxi.ground_speed());
+        while !done(taxi) {
+            assert!(r.time < 120.0, "{r:?}");
+            before = taxi.ground_speed();
+            for (d, limits) in taxi.tick(controls).unwrap() {
+                r.residual = r.residual.max(d.residual_mps);
+                r.airborne |= limits.iter().any(|l| l.normal_impulse_ns == 0.0);
+            }
+            chord = hypot(&sub(taxi.state.position_ecef, last));
+            r.distance += chord;
+            last = taxi.state.position_ecef;
+            r.time += PHYSICS_DT;
+        }
+        let past = (taxi.ground_speed() - threshold) / (taxi.ground_speed() - before);
+        r.crossing_time = r.time - past * PHYSICS_DT;
+        r.crossing_distance = r.distance - past * chord;
+        let moved = sub(last, start);
+        let ahead = dot(moved, forward);
+        r.across = hypot(&sub(sub(moved, scale(forward, ahead)), scale(up, dot(moved, up))));
+        r
+    }
+
+    /// m7-substep-halving.md's stopping run: straight at 30 kt, the engine cut and both
+    /// brakes full until the CG's ground speed first falls below 0.05 m/s.
+    fn stopping(substeps: usize) -> Run {
+        let mut taxi = coasting(30.0, substeps);
+        let controls = Controls { brake_left: 1.0, brake_right: 1.0, throttle: 0.0, ..neutral_controls() };
+        run(&mut taxi, &controls, 0.05)
+    }
+
+    /// Its ground roll: braked from rest, 5 s at idle and 5 s at full throttle, then the brakes
+    /// released until the ground speed first reaches 51 kt.
+    fn ground_roll(substeps: usize) -> Run {
+        let mut taxi = Taxi::new(0.0, 144.0, [0.0; 2]).unwrap();
+        taxi.substeps = substeps;
+        let mut controls =
+            Controls { brake_left: 1.0, brake_right: 1.0, throttle: IDLE, ..neutral_controls() };
+        for tick in 0..10 * 120 {
+            controls.throttle = if tick < 5 * 120 { IDLE } else { FULL };
+            taxi.tick(&controls).unwrap();
+        }
+        (controls.brake_left, controls.brake_right) = (0.0, 0.0);
+        run(&mut taxi, &controls, 51.0 * 1852.0 / 3600.0)
+    }
+
+    /// flight-model-m7.md: halving the contact step from 1/480 to 1/960 s changes the stopping
+    /// distance and the ground-roll time by no more than 2%, every substep inside the residual
+    /// gate. The runs were defined before either was run (m7-substep-halving.md).
+    #[test]
+    fn halving_the_contact_step_changes_stopping_and_the_ground_roll_by_under_two_percent() {
+        let [stop4, stop8, roll4, roll8] = [stopping(4), stopping(8), ground_roll(4), ground_roll(8)];
+        for (name, r) in [("stop, 4", &stop4), ("stop, 8", &stop8), ("roll, 4", &roll4), ("roll, 8", &roll8)]
+        {
+            eprintln!(
+                "{name} substeps: {:.6} m in {:.4} s (crossing at {:.6} m, {:.6} s), {:.3} m across, a wheel off the ground {}, residual {:.1e} m/s",
+                r.distance, r.time, r.crossing_distance, r.crossing_time, r.across, r.airborne, r.residual
+            );
+        }
+        let change = |fine: f64, coarse: f64| fine / coarse - 1.0;
+        eprintln!(
+            "halved: stopping distance {:+.2e}, time {:+.2e}; ground roll time {:+.2e}, distance {:+.2e}; at the crossings {:+.2e}, {:+.2e}; {:+.2e}, {:+.2e}",
+            change(stop8.distance, stop4.distance),
+            change(stop8.time, stop4.time),
+            change(roll8.time, roll4.time),
+            change(roll8.distance, roll4.distance),
+            change(stop8.crossing_distance, stop4.crossing_distance),
+            change(stop8.crossing_time, stop4.crossing_time),
+            change(roll8.crossing_time, roll4.crossing_time),
+            change(roll8.crossing_distance, roll4.crossing_distance)
+        );
+        assert!(change(stop8.distance, stop4.distance).abs() <= 0.02);
+        assert!(change(roll8.time, roll4.time).abs() <= 0.02);
+        assert!([&stop4, &stop8, &roll4, &roll8].iter().all(|r| r.residual <= 1e-6));
     }
 }
