@@ -1499,7 +1499,7 @@ mod tests {
         for knots in [5.0, 15.0, 30.0] {
             let mut rms = [0.0; 2];
             for (k, grass) in [Grass::Nowhere, Grass::Everywhere].into_iter().enumerate() {
-                let mut taxi = Taxi::new(0.0, 144.0, [0.0; 2]).unwrap();
+                let mut taxi = gate_taxi(0.0, 144.0, [0.0; 2]);
                 taxi.ground = Some(rough(&taxi, grass));
                 let rides = drive(&mut taxi, knots, 30.0);
                 let s = summary(&rides[10 * 120..]);
@@ -1575,7 +1575,7 @@ mod tests {
     #[test]
     fn crossing_onto_rough_grass_at_fifteen_knots_keeps_hold_of_every_wheel() {
         for crossing in [90.0, 30.0] {
-            let mut taxi = Taxi::new(0.0, 144.0, [0.0; 2]).unwrap();
+            let mut taxi = gate_taxi(0.0, 144.0, [0.0; 2]);
             let grass = edge(crossing);
             taxi.ground = Some(rough(&taxi, grass));
             let Grass::Beyond { point, normal } = grass else { unreachable!() };
@@ -1619,7 +1619,7 @@ mod tests {
     /// then 60 s held.
     #[test]
     fn parked_on_rough_grass_a_braked_trainer_holds_still() {
-        let mut taxi = Taxi::new(0.0, 144.0, [0.0; 2]).unwrap();
+        let mut taxi = gate_taxi(0.0, 144.0, [0.0; 2]);
         taxi.ground = Some(rough(&taxi, Grass::Everywhere));
         let controls = Controls { brake_left: 1.0, brake_right: 1.0, throttle: IDLE, ..neutral_controls() };
         for _ in 0..5 * 120 {
@@ -1950,6 +1950,74 @@ mod tests {
     #[test]
     fn the_energy_gate_passes_through_the_prototype() {
         through_the_prototype(&[with_the_engine_off_the_contact_never_adds_energy]);
+    }
+
+    /// Check 5: on the crossing gate's rough ground, the edge at 30 degrees, under its 15 kt
+    /// hold for 50 s, a taxi made from only the first's public state and memory (and the hold's
+    /// integral) 1 s before the first wheel reaches grass matches it bit for bit through every
+    /// wheel's crossing to the end.
+    #[test]
+    fn the_prototype_resumes_across_a_material_edge_on_bumps() {
+        let start = || {
+            let mut taxi = Taxi::live(0.0, 144.0, [0.0; 2]).unwrap();
+            taxi.ground = Some(rough(&taxi, edge(30.0)));
+            taxi
+        };
+        // `drive`'s hold, a tick at a time.
+        let hold = |taxi: &Taxi, integral: &mut f64| {
+            let target = 15.0 * 1852.0 / 3600.0;
+            let throttle = TAXI + 0.4 * (target - taxi.ground_speed()) + 0.1 * *integral;
+            let mut controls = neutral_controls();
+            controls.throttle = throttle.clamp(IDLE, FULL);
+            if controls.throttle == throttle {
+                *integral += (target - taxi.ground_speed()) * PHYSICS_DT;
+            }
+            controls
+        };
+        let mut first = start();
+        let mut integral = 0.0;
+        let (mut before, mut after) = (Vec::new(), Vec::new());
+        let mut crossings = [None; 3];
+        let mut residual = 0.0f64;
+        for tick in 0..50 * 120 {
+            before.push((first.legacy.clone(), first.live.as_ref().unwrap().memory.clone(), integral));
+            let controls = hold(&first, &mut integral);
+            let substeps = first.tick(&controls).unwrap();
+            residual = substeps.iter().fold(residual, |r, (d, _)| r.max(d.residual_mps));
+            for (i, crossed) in crossings.iter_mut().enumerate() {
+                if crossed.is_none() && substeps.last().unwrap().1[i].static_mu == GRASS_FRICTION {
+                    *crossed = Some(tick);
+                }
+            }
+            after.push((bits(&first.legacy), memory(&first)));
+        }
+        let crossings = crossings.map(Option::unwrap);
+        let resume = crossings.iter().min().unwrap() - 120;
+        let (public, held, mut integral) = before[resume].clone();
+        let mut second = start();
+        second.resume(public, held).unwrap();
+        for (tick, expected) in after.iter().enumerate().skip(resume) {
+            let controls = hold(&second, &mut integral);
+            second.tick(&controls).unwrap();
+            assert_eq!(&(bits(&second.legacy), memory(&second)), expected, "tick {tick}");
+        }
+        eprintln!(
+            "resumed at {:.3} s; the wheels onto grass at {:?} s; identical to 50 s; residual {residual:.1e} m/s",
+            resume as f64 / 120.0,
+            crossings.map(|t| t as f64 / 120.0)
+        );
+        assert!(residual <= 1e-6);
+    }
+
+    /// Check 6: the bumps gates through the prototype, their assertions unchanged.
+    #[test]
+    fn the_bumps_gates_pass_through_the_prototype() {
+        through_the_prototype(&[
+            bumps_shake_grass_harder_than_asphalt_and_asphalt_keeps_every_wheel_loaded,
+            on_rough_grass_with_the_engine_off_the_contact_never_adds_energy,
+            crossing_onto_rough_grass_at_fifteen_knots_keeps_hold_of_every_wheel,
+            parked_on_rough_grass_a_braked_trainer_holds_still,
+        ]);
     }
 
     /// A preliminary cost of the harness's ground tick on this machine, not the design's

@@ -113,3 +113,19 @@ these checks say nothing about the live roughness chart (the proposal's third qu
 6. The bumps gates rerun through the prototype with their assertions unchanged: grass shaking
    harder than asphalt, the engine-off energy on rough grass, the crossing at 90 and 30
    degrees, and the parked hold on rough grass.
+
+### Results on rough ground
+
+Both pass, and every substep solves.
+
+5. Resume across the edge: the first wheel reaches grass at 36.067 s (the right main), then
+   the nose at 36.158 s and the left main at 36.683 s. The taxi resumed at 35.067 s matches
+   the first bit for bit through all three crossings to 50 s, with the largest residual
+   1.3e-7 m/s.
+6. The bumps gates through the prototype print the same values as the harness's own runs of
+   them at their printed precision. That covers the vertical shake at every speed on both
+   materials (0.050 to 1.026 m/s² RMS), each wheel's crossing time at 90 and 30 degrees, and
+   the engine-off work on rough grass (every case at most 0 of its allowance, the totals within
+   0.2 J). Parked on rough grass, it drifts 1.95e-4 m against the harness's 1.94e-4 m. Both
+   show the same single unloaded and sliding tick at 30 kt on grass, which that gate allows
+   (it requires every wheel loaded on asphalt).
