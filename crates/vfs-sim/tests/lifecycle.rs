@@ -2,7 +2,11 @@ use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
 };
-use vfs_core::{math::DEG, types::*};
+use vfs_core::{
+    flight_model::{ContactMaterialSample, GroundMaterial},
+    math::DEG,
+    types::*,
+};
 use vfs_sim::{
     aircraft::trainer,
     dynamics::pack,
@@ -291,4 +295,86 @@ fn physics_model_identifier_is_checked_before_replacing_state() {
     let before = bits(&target.state);
     assert!(target.begin_replay(record).is_err());
     assert_eq!(before, bits(&target.state));
+}
+
+/// A surface that also answers explicit contact materials: asphalt east of 75 W, concrete west.
+#[derive(Debug)]
+struct MaterialTerrain {
+    base: Arc<DataTerrain>,
+}
+impl TerrainSampler for MaterialTerrain {
+    fn sample(&self, lat: f64, lon: f64) -> TerrainSample {
+        self.base.sample(lat, lon)
+    }
+    fn ready(&self, lat: f64, lon: f64) -> bool {
+        self.base.ready(lat, lon)
+    }
+    fn geoid(&self, lat: f64, lon: f64) -> f64 {
+        self.base.geoid(lat, lon)
+    }
+    fn replay_identity(&self, lat: f64, lon: f64) -> Option<String> {
+        self.base.replay_identity(lat, lon)
+    }
+    fn contact_material(&self, _lat: f64, lon: f64) -> Option<ContactMaterialSample> {
+        Some(ContactMaterialSample {
+            material: if lon < -75.0 * DEG { GroundMaterial::Concrete } else { GroundMaterial::Asphalt },
+            inferred: false,
+            content_identity: "ab".repeat(32),
+        })
+    }
+}
+/// The live adapter's step 1 (docs/design/m7-live-adapter.md): the engine's capture forwards
+/// contact materials and logs them, and a recording refuses them until v4. A flight that asks
+/// for none records as before.
+#[test]
+fn the_capture_forwards_contact_materials_and_refuses_them_before_v4() {
+    let (mut source, _) = engine(1000.0);
+    source.publish_terrain_snapshot(Arc::new(MaterialTerrain { base: data_terrain(0, true) }));
+    source.step().expect("step");
+    let plain = source.recording().expect("no material was asked for");
+    assert!(plain.body.materials.is_empty());
+    let body = serde_json::to_value(&plain.body).expect("body");
+    assert!(body.get("materials").is_none(), "v2 and v3 bodies omit the list");
+    let terrain = source.environment.terrain.clone();
+    for lon in [-74.9, -74.95, -75.1] {
+        let answer = terrain.contact_material(40.0 * DEG, lon * DEG).expect("forwarded");
+        let expected = if lon < -75.0 { GroundMaterial::Concrete } else { GroundMaterial::Asphalt };
+        assert_eq!(answer.material, expected);
+    }
+    match source.recording() {
+        Err(SimError::InvalidRecording(reason)) => {
+            assert_eq!(reason, "contact materials require recording v4")
+        }
+        other => panic!("{other:?}"),
+    }
+}
+/// An explicit material without a complete identity can't promise exact replay.
+#[test]
+fn an_unidentified_contact_material_fails_the_recording() {
+    #[derive(Debug)]
+    struct Unidentified(MaterialTerrain);
+    impl TerrainSampler for Unidentified {
+        fn sample(&self, lat: f64, lon: f64) -> TerrainSample {
+            self.0.sample(lat, lon)
+        }
+        fn ready(&self, lat: f64, lon: f64) -> bool {
+            self.0.ready(lat, lon)
+        }
+        fn geoid(&self, lat: f64, lon: f64) -> f64 {
+            self.0.geoid(lat, lon)
+        }
+        fn replay_identity(&self, lat: f64, lon: f64) -> Option<String> {
+            self.0.replay_identity(lat, lon)
+        }
+        fn contact_material(&self, lat: f64, lon: f64) -> Option<ContactMaterialSample> {
+            self.0
+                .contact_material(lat, lon)
+                .map(|m| ContactMaterialSample { content_identity: String::new(), ..m })
+        }
+    }
+    let (mut source, _) = engine(1000.0);
+    source.publish_terrain_snapshot(Arc::new(Unidentified(MaterialTerrain { base: data_terrain(0, true) })));
+    source.step().expect("step");
+    source.environment.terrain.contact_material(40.0 * DEG, -75.0 * DEG).expect("forwarded");
+    assert!(matches!(source.recording(), Err(SimError::RecordingTerrainUnidentified { tick: 1, .. })));
 }

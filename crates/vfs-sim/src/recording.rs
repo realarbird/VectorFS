@@ -40,6 +40,29 @@ impl TerrainReference {
                 == Some(self.content_identity.as_str())
     }
 }
+/// A contact material the world answered during capture (docs/design/m7-live-adapter.md,
+/// section 6), kept at the first probe that got this answer in its tile. A tile can hold
+/// several materials, so these sit beside the terrain references rather than in them. Only a
+/// recording v4 will carry any; v2 and v3 bodies have none and omit the list.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MaterialReference {
+    pub tile_key: String,
+    pub sample: vfs_core::flight_model::ContactMaterialSample,
+    /// A deterministic lookup probe, not part of the distinct identity.
+    pub latitude: f64,
+    pub longitude: f64,
+}
+impl MaterialReference {
+    pub fn identity(&self) -> (String, String, String, bool) {
+        (
+            self.tile_key.clone(),
+            self.sample.content_identity.clone(),
+            format!("{:?}", self.sample.material),
+            self.sample.inferred,
+        )
+    }
+}
 fn quality_code(q: TerrainQuality) -> u8 {
     match q {
         TerrainQuality::Patched => 0,
@@ -68,6 +91,10 @@ pub struct RecordingBody {
     pub initial_weather: Weather,
     pub initial_autopilot: AutopilotCommand,
     pub terrain: Vec<TerrainReference>,
+    /// Contact materials the world answered, for recording v4 only. Absent when empty, so v2
+    /// and v3 bodies keep their exact encoding.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub materials: Vec<MaterialReference>,
     pub events: Vec<InputEvent>,
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -174,6 +201,10 @@ impl Recording {
                     .any(|event| event.controls.systems.is_some() || event.systems_faults.is_some()))
         {
             return Err(SimError::InvalidRecording("systems payloads require recording v3"));
+        }
+        // Recording v4 (the live adapter's step 3) is the first that may carry them.
+        if !self.body.materials.is_empty() {
+            return Err(SimError::InvalidRecording("contact materials require recording v4"));
         }
         let compatible = match h.version {
             2 => h.physics_model == PHYSICS_MODEL_ID && aircraft.systems.is_none(),

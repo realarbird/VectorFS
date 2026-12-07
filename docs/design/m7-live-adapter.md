@@ -175,9 +175,13 @@ their values.
   admitted installation. Versions 2 and 3 keep their validators and bytes.
 - The aircraft digest already covers the definition, so the profile, materials and roughness
   parameters are in it.
-- Terrain references gain an optional material identity (serde default, skipped when none,
-  so v2 and v3 bodies are byte-identical). The terrain set digest covers it, so a changed
-  material fails replay closed, like a changed tile.
+- The body gains a list of material references beside the terrain references: each distinct
+  answer `contact_material` gave in a tile, with its identity and the first probe that got
+  it. It's a separate list because a terrain reference stands for a whole tile, which can
+  hold several materials. Serde's default and skipped when empty, so v2 and v3 bodies are
+  byte-identical. The terrain set digest covers it, so a changed material fails replay closed,
+  like a changed tile. (The first version of this note put an optional material identity on
+  each terrain reference.)
 - The initial state carries the ground memory, the roughness chart's origin with it.
 
 ### 10. Gates before any live claim
@@ -200,9 +204,10 @@ Frozen before any run, like the harness's:
 
 Each step gets focused tests, a full verify and Antigravity's review before the next:
 
-1. The forwarding of `contact_material` through `RecordingTerrain`, and the optional
-   material identity in terrain references, with v2 and v3 bytes unchanged. Behind the guard,
-   so no flight changes.
+1. The forwarding of `contact_material` through `RecordingTerrain`, and the material
+   references in the body, with v2 and v3 bytes unchanged and any material refused until v4.
+   Behind the guard, so no flight changes. On the branch for review: nothing in production
+   asks for a material yet, so no recording changes.
 2. The contact branch inside `advance_with_autopilot` and the state mapping, with admission
    still refused in production and a test-only constructor for the airborne, harness-rerun
    and failed-tick gates.

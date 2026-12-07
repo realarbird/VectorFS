@@ -3,7 +3,9 @@ use crate::{
     autopilot::Autopilot,
     dynamics::PHYSICS_DT,
     error::SimError,
-    recording::{InputEvent, MAX_TICKS, Recording, RecordingBody, TerrainReference, from_bits},
+    recording::{
+        InputEvent, MAX_TICKS, MaterialReference, Recording, RecordingBody, TerrainReference, from_bits,
+    },
     sensors::read_sensors,
     trim::{InitialCondition, trim_aircraft},
     types::*,
@@ -14,6 +16,7 @@ use std::{
     sync::{Arc, Mutex, MutexGuard},
 };
 use vfs_core::{
+    flight_model::ContactMaterialSample,
     geodesy::{from_ecef, ned_basis},
     math::{dot, max, norm},
 };
@@ -32,6 +35,7 @@ pub struct UnavailableTerrain {
 struct CaptureLog {
     tick: u32,
     references: BTreeMap<(String, String, u8), TerrainReference>,
+    materials: BTreeMap<(String, String, String, bool), MaterialReference>,
     unavailable: Option<UnavailableTerrain>,
     unidentified: Option<UnavailableTerrain>,
     changed: Option<UnavailableTerrain>,
@@ -47,6 +51,29 @@ struct RecordingTerrain {
 impl TerrainSampler for RecordingTerrain {
     fn replay_identity(&self, lat: f64, lon: f64) -> Option<String> {
         self.source.replay_identity(lat, lon)
+    }
+    /// Forwarded, and logged for the recording: an explicit material without a complete
+    /// identity can't promise exact replay.
+    fn contact_material(&self, lat: f64, lon: f64) -> Option<ContactMaterialSample> {
+        let answer = self.source.contact_material(lat, lon);
+        if let Some(sample) = &answer {
+            let tile_key = self.source.sample(lat, lon).tile_key;
+            let mut log = guard(&self.log);
+            if log.tick <= MAX_TICKS {
+                let identified = sample.content_identity.len() == 64
+                    && sample.content_identity.bytes().all(|v| v.is_ascii_hexdigit());
+                if !sample.inferred && !identified && log.unidentified.is_none() {
+                    log.unidentified =
+                        Some(UnavailableTerrain { tick: log.tick, tile_key: tile_key.clone() });
+                }
+                let reference =
+                    MaterialReference { tile_key, sample: sample.clone(), latitude: lat, longitude: lon };
+                if log.materials.len() <= 65536 {
+                    log.materials.entry(reference.identity()).or_insert(reference);
+                }
+            }
+        }
+        answer
     }
     fn sample(&self, lat: f64, lon: f64) -> TerrainSample {
         let sample = self.source.sample(lat, lon);
@@ -462,6 +489,7 @@ impl SimulationEngine {
                 initial_weather: self.initial_weather,
                 initial_autopilot: self.initial_ap,
                 terrain: log.references.values().cloned().collect(),
+                materials: log.materials.values().cloned().collect(),
                 events,
             },
         )
