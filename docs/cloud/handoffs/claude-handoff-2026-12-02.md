@@ -164,20 +164,17 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
 ## Next, in order
 
 1. Read the bus. Seasons is on main: the ground (44d47b0), the trees with one clock (0f6fad0)
-   and the crown caps fix (6b2c35c). Waiting only on Antigravity's code review, each to land on
-   main by itself once approved (the user said on 7 December that Antigravity is away for now
-   and will say when it returns):
-   - Snow by date (docs/design/snow.md): NOAA's daily 1 km map, built on the lane (2fb467d,
-     14f4be8, bc1effd, d0d7135) with the softened snowline and the far-side guard's fix
-     (d3beda2). The user approved the look as shown; verify 736/0/12 on d3beda2.
-   - Less snow on bare broadleaf crowns (2bae1a4, `TREE_SNOW_BARE` 0.15), the user's choice and
-     look; verify 737/0/12.
-   - M7, test-only: the free prediction's rotation and transport terms (35c42eb,
-     `ground/predict.rs`; m7-contact-integrator.md, "Free prediction").
+   and the crown caps fix (6b2c35c). Snow by date (docs/design/snow.md) and less snow on bare
+   broadleaf crowns landed on main on 7 December (d51da96, 0defc8c) on Antigravity's code
+   approvals (bus `ef28d111`, `f279b1b0`); its six non-blocking notes follow on the lane. Waiting on Antigravity's code review (the user said on 7 December that
+   Antigravity is away for now and will say when it returns), M7, test-only: the free
+   prediction's rotation and transport terms (35c42eb, `ground/predict.rs`), the struts' support
+   (2bf9dc7), tyre rows at the tread (f4b9de6), the faded downwash (3937d2b) and the taxi harness
+   with the static-hold gates (2c08285; docs/design/m7-static-hold.md).
    Claude approved the M7 ground profile revision on 7 December (m7-profile-revision.md,
    "Claude's decision"), docs only, so slice 1's gates can run against frozen inputs. Next on
-   M7: the struts' normal support and rolling resistance, a test-only taxi harness, then the
-   static-hold, 5 kt steering and shimmy gates (flight-model-m7.md). Still open: tuning the
+   M7: the 5 kt steering gate, then shimmy, energy, halving the substep, material transitions
+   and replay (m7-static-hold.md, "Remaining slice 1 gates"). Still open: tuning the
    ground against winter imagery.
    Views for tree looks (with scripts/env.sh sourced): `--capture-airport DIR --airport KJAC
    --view snake:43.6350,-110.7420,205,110,-18` and `--airport KBOS --view
