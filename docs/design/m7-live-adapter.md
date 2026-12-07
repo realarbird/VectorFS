@@ -5,6 +5,11 @@ here is in production, and the admission guard stays in place. Lifting it is a r
 decision; this note proposes when and how. Step 2's tick has a test-only prototype in the
 harness, whose checks pass ([m7-adapter-prototype.md](m7-adapter-prototype.md)).
 
+Revised the same day, after review was requested on ef3a249. Section 5 now proposes the mean
+contact force for the sensors, on the prototype's measurement. Section 6 now holds the
+roughness chart through each contact session, because the first version's airport-anchored
+charts were discontinuous.
+
 Slice 1's physical gates have run, test-only, through the taxi harness (`ground/taxi.rs`):
 static hold, steering and shimmy, energy, substep halving, bumps and material edges, KJAC
 materials and the frame observations. The harness isn't the live path. It runs on its own
@@ -77,6 +82,9 @@ accepted state continue bit for bit.
   unchanged, so the 25 packed words stay finite and the legacy encoding is untouched.
 - The integrator's wheel rotation angles: nothing in slice 1 reads them (no force depends on
   a wheel's angle), so they start each tick at zero and aren't stored.
+- The roughness chart's origin (section 6): chosen when contact mode begins, held in the ground
+  memory through it, and cleared when it ends. `GroundHandlingState` gains that field, so a
+  resume from any accepted state uses the same chart.
 - Out of contact mode the caster and linkage hold their angles and every mode bit clears; on
   entering contact mode at 2 m, the contact branch runs with the wheels clear, the linkage
   following the pedals and driving the caster, until the wheels reach the ground.
@@ -120,13 +128,25 @@ canonical sample when that returns none.
   inferred elsewhere. The runway patch keeps M4's priority, so no material changes on a
   runway.
 - Roughness needs a metre chart. Its phase comes from the recorded environment seed, as the
-  definition says. The field is valid within 25 km of its chart's origin. Proposed: anchor
-  each chart at the nearest airport's reference point from the airport database, and fade the
-  amplitude to zero over the last 1 km of the chart, so it's continuous. Beyond every chart
-  the ground is smooth, meaning off-airport landings have no sub-grid roughness in slice 1.
-  The chart's origin goes into the recording. A global lattice of charts would cover
-  everywhere, but blending independent fields lowers their RMS between nodes. That's a review
-  question too.
+  definition says. The field is valid within 25 km of its chart's origin, and
+  m7-roughness-field.md requires one immutable chart shared by the wheels and a resumed
+  recording. Revised proposal: the chart is chosen when contact mode begins and held, in the
+  ground memory, until it ends. Its origin is the node of a 0.1 degree latitude and longitude
+  lattice nearest the CG at that tick, so the same cell always gets the same bumps. The
+  amplitude fades to zero over the chart's last 1 km, and beyond that the ground is smooth.
+  No wheel can touch while out of contact mode (the CG is at least 2 m up), so the chart never
+  changes under a wheel. A touchdown anywhere has at least 17 km of chart around it, and the
+  world needs no new answer.
+
+  The first version of this proposal anchored each chart at the nearest airport. That's
+  discontinuous. Two airports 10 km apart switch charts halfway between them, inside both
+  charts, and the bumps jump. A global lattice of blended charts avoids the jump but breaks
+  the field's caps. Blending independent unit fields with weights w gives an RMS of
+  sqrt(sum w²): 71% midway between two charts and 50% where four meet. Normalizing the blend
+  restores the RMS, but it raises the worst-case height bound by up to √2 between two charts
+  and 2 where four meet. That's 4.04 or 5.71 sigmas against the definition's cap of 3, and the
+  worst-case blended grade on dirt goes from 0.0306 to 0.0433, past its cap of 0.04
+  (m7-roughness-field.md).
 
 ### 7. A failed tick
 
@@ -152,7 +172,7 @@ their values.
 - Terrain references gain an optional material identity (serde default, skipped when none,
   so v2 and v3 bodies are byte-identical). The terrain set digest covers it, so a changed
   material fails replay closed, like a changed tile.
-- The initial state carries the ground memory. The roughness chart's origin goes in the body.
+- The initial state carries the ground memory, the roughness chart's origin with it.
 
 ### 10. Gates before any live claim
 
@@ -183,7 +203,8 @@ Each step gets focused tests, a full verify and Antigravity's review before the 
 3. Recording v4 and the replay gate.
 4. Lifting the guard for the one installation, the factory and the frames, once the gates
    above pass. This step is the decision.
-5. The world's explicit materials from the bake and the roughness charts (`vfs-world`).
+5. The world's explicit materials from the bake (`vfs-world`), and the roughness chart's
+   binder with its distortion proof (`vfs-sim`).
 6. The app's development selector, then the M4 measurement and the user's cockpit taxi
    review.
 
@@ -194,8 +215,9 @@ Each step gets focused tests, a full verify and Antigravity's review before the 
    damping before the display?
 2. Per-substep engine, fuel and surfaces in contact mode, which differs from the harness
    (section 3)?
-3. Roughness charts anchored at airports with a fade at their edge, or a global lattice
-   (section 6)?
+3. A roughness chart chosen when contact mode begins, at the nearest 0.1 degree lattice node,
+   and held in the ground memory (section 6, revised)? The airport-anchored version was
+   discontinuous, and a blended lattice breaks the height and grade caps.
 4. A failed solve pausing the engine with a reason, the same as unavailable terrain
    (section 7)?
 5. The order above, and the guard lifted only at step 4, after the gates pass?
