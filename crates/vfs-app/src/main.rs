@@ -167,7 +167,7 @@ fn credits(buildings: bool, snow: bool) -> Vec<String> {
 
 /// The day's snow map round `lat`, `lon` (radians) for a capture, fetched and cut there and then:
 /// none for a season without a year (`Season::snow_date`, the captures' default), south of the
-/// equator, with no map posted for the date or the two before it, or when the fetch fails.
+/// equator, with no map posted for the date or the three before it, or when the fetch fails.
 fn capture_snow(season: dev::Season, utc_ms: f64, lat: f64, lon: f64) -> Option<vfs_render::SnowGrid> {
     let date = season.snow_date(utc_ms)?;
     let source =

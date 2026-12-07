@@ -34,7 +34,7 @@ pub struct SnowGrid {
 
 impl SnowGrid {
     /// Whether the window is whole: a side of 1 to `max_side` cells, as many cells as that makes,
-    /// a positive cell size and a finite place.
+    /// a positive cell size, a finite place and axes of some length to normalize.
     fn fits(&self, max_side: u32) -> bool {
         self.size > 0
             && self.size <= max_side as usize
@@ -44,6 +44,8 @@ impl SnowGrid {
             && self.anchor.is_finite()
             && self.east.is_finite()
             && self.north.is_finite()
+            && self.east.length_squared() > 0.0
+            && self.north.length_squared() > 0.0
     }
 }
 
@@ -246,6 +248,23 @@ mod tests {
         let mut cells = vec![0; 1_024 * 1_024];
         cells[0] = 255;
         Placement::of(&SnowGrid { anchor, east, north, cell_m: 1_000.0, size: 1_024, cells })
+    }
+
+    /// A window is refused unless whole: one without an axis would normalize it to NaN.
+    #[test]
+    fn a_window_needs_its_axes() {
+        let grid = |east: DVec3, north: DVec3| SnowGrid {
+            anchor: DVec3::new(6_378_137.0, 0.0, 0.0),
+            east,
+            north,
+            cell_m: 1_000.0,
+            size: 2,
+            cells: vec![0; 4],
+        };
+        assert!(grid(DVec3::Y, DVec3::Z).fits(16));
+        assert!(!grid(DVec3::ZERO, DVec3::Z).fits(16));
+        assert!(!grid(DVec3::Y, DVec3::ZERO).fits(16));
+        assert!(!grid(DVec3::Y, DVec3::Z).fits(1));
     }
 
     /// The eye's place in the window and the window's in the world reach the passes; an eye high

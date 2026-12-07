@@ -654,10 +654,12 @@ fn surf(distance: f32, across: f32, plane: vec2f, wind: vec2f, dx: vec2f, dy: ve
     // runs.
     if (snow_possible() && in.water < 0.5) {
         let cover = snow_cover_at(clip_world(in.current));
-        let patches = 0.5 * value_noise(in.plane / 64.0) + 0.5 * value_noise(in.plane / 16.0);
-        let snow = snow_lying(cover, patches) * snow_holds(dot(normalize(in.normal), draw.up.xyz));
-        surface = mix(surface, SNOW_ALBEDO, snow);
-        roughness = mix(roughness, SNOW_ROUGHNESS, snow);
+        if (cover > 0.0) {
+            let patches = 0.5 * value_noise(in.plane / 64.0) + 0.5 * value_noise(in.plane / 16.0);
+            let snow = snow_lying(cover, patches) * snow_holds(dot(normalize(in.normal), draw.up.xyz));
+            surface = mix(surface, SNOW_ALBEDO, snow);
+            roughness = mix(roughness, SNOW_ROUGHNESS, snow);
+        }
     }
     var out: GBuffer;
     out.albedo = vec4f(mix(mix(surface, vec3f(FOAM_ALBEDO), foam), GLASS_ALBEDO, glass), 1.0);
