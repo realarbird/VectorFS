@@ -61,7 +61,9 @@ braked trainer holds still on rough grass, after each strut was bound to its rou
 surface and the tyres' rows to the plane under it
 ([bumps and material edges](m7-bumps-and-materials.md)); and KJAC's runway, taxiway,
 apron and outside queries resolve to their sources' materials
-([KJAC materials](m7-kjac-materials.md)). The paragraph below predates them.
+([KJAC materials](m7-kjac-materials.md)). The harness also derives each wheel's frame
+observation for sound and rendering ([frame observations](m7-frame-observations.md)). The
+paragraph below predates them.
 
 Remaining slice 1 work includes contact assembly, the accepted 480 Hz integrator
 and mode hysteresis, steering/linkage dynamics, continuous roughness and recorded

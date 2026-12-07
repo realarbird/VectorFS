@@ -30,7 +30,9 @@ use crate::{
 };
 use std::sync::Arc;
 use vfs_core::{
-    flight_model::{GroundHandlingDefinition, GroundMaterial},
+    flight_model::{
+        BrakeMode, GroundHandlingDefinition, GroundHandlingFrame, GroundMaterial, WheelContactFrame,
+    },
     geodesy::{EARTH_RATE, from_ecef, ned_basis, normal_gravity, to_ecef},
     math::{DEG, Vec3, add, cross, dot, rotate, scale, sub, unit, unrotate},
     types::{
@@ -404,6 +406,55 @@ impl Taxi {
     /// The plane's unit normal, ECEF.
     pub fn up(&self) -> Vec3 {
         unit(self.terrain.sample(self.terrain.latitude, self.terrain.longitude).normal)
+    }
+
+    /// Each wheel's frame observation at the accepted state, for the tick just run with
+    /// `controls` (docs/design/m7-frame-observations.md). Derived only: nothing here advances
+    /// physics.
+    pub fn observe(&self, controls: &Controls) -> Result<GroundHandlingFrame, SimError> {
+        let s = &self.state;
+        let gear: &[GearDefinition; 3] =
+            self.aircraft.gear.as_slice().try_into().map_err(|_| SimError::InvalidInput("taxi gear"))?;
+        let Binding { assembly, struts, mass, materials } = self.bind(s)?;
+        let rolling = materials.map(|m| m.map_or(0.0, |m| m.rolling_resistance));
+        let held = support(s, &struts, &mass, gear, rolling, self.profile.rolling_reference_speed_mps)?;
+        // The rows' speeds: ground-relative forward speed less the tread's spin speed, and
+        // right; with the spins taken out, the forward speed alone.
+        let slip = assembly.speeds(s.velocity)?;
+        let mut unspun = s.velocity;
+        unspun[6..9].fill(0.0);
+        let ground = assembly.speeds(unspun)?;
+        let brakes = [0.0, controls.brake_left, controls.brake_right];
+        let nose = assembly.caster().map(|c| c.wheel);
+        let reference = self.profile.slip_ratio_reference_speed_mps;
+        let wheels = (0..3)
+            .map(|i| {
+                let contact = assembly.contacts[i].is_some() && held.normal_n[i] > 0.0;
+                let (v, w) = (ground[3 * i], ground[3 * i] - slip[3 * i]);
+                WheelContactFrame {
+                    gear_id: gear[i].id.clone(),
+                    contact,
+                    material: materials[i].map(|m| m.material),
+                    material_inferred: materials[i].is_some_and(|m| m.inferred),
+                    normal_load_n: if contact { held.normal_n[i] } else { 0.0 },
+                    longitudinal_slip_ratio: if contact {
+                        (w - v) / v.abs().max(w.abs()).max(reference)
+                    } else {
+                        0.0
+                    },
+                    lateral_slip_speed_mps: if contact { slip[3 * i + 1] } else { 0.0 },
+                    brake_mode: if brakes[i] <= 0.0 || gear[i].brake_torque <= 0.0 {
+                        BrakeMode::Released
+                    } else if s.modes.brake[i] {
+                        BrakeMode::Holding
+                    } else {
+                        BrakeMode::Sliding
+                    },
+                    steering_angle_rad: if nose == Some(i) { s.caster_angle } else { 0.0 },
+                }
+            })
+            .collect();
+        Ok(GroundHandlingFrame { wheels })
     }
 }
 
@@ -1327,5 +1378,155 @@ mod tests {
             "parked on rough grass: drift {drift:.2e} m, fastest {fastest:.2e} m/s, residual {residual:.1e} m/s, impulses within {worst:.3} of their limits"
         );
         assert!(drift <= 0.02 && fastest <= 0.001 && residual <= 1e-6 && worst <= 1.0 + 1e-12);
+    }
+
+    /// The heading of the airframe's nose over the chart, radians clockwise from north.
+    fn heading(taxi: &Taxi) -> f64 {
+        let (east, north) = taxi.chart_axes();
+        let nose = rotate(taxi.state.attitude, [1.0, 0.0, 0.0]);
+        dot(nose, east).atan2(dot(nose, north))
+    }
+
+    /// Runs `ticks` with `controls`, every substep solving, and returns each tick's frame.
+    fn observed(taxi: &mut Taxi, controls: &Controls, ticks: usize) -> Vec<GroundHandlingFrame> {
+        (0..ticks)
+            .map(|_| {
+                taxi.tick(controls).unwrap();
+                taxi.observe(controls).unwrap()
+            })
+            .collect()
+    }
+
+    /// m7-frame-observations.md, checks 1, 2, 3 and 6: parked, rolling, braking from 15 kt,
+    /// and lifted clear.
+    #[test]
+    fn frames_report_contact_load_slip_and_brakes() {
+        // 1. Parked on full brakes at idle.
+        let brakes = Controls { brake_left: 1.0, brake_right: 1.0, throttle: IDLE, ..neutral_controls() };
+        let mut taxi = Taxi::new(0.0, 144.0, [0.0; 2]).unwrap();
+        let frame = observed(&mut taxi, &brakes, 5 * 120).pop().unwrap();
+        let weight = mass_properties(&taxi.aircraft, taxi.legacy.fuel).mass * 9.80665;
+        let load: f64 = frame.wheels.iter().map(|w| w.normal_load_n).sum();
+        eprintln!(
+            "parked: loads {:.0?} N against a weight of {weight:.0} N; {frame:?}",
+            frame.wheels.iter().map(|w| w.normal_load_n).collect::<Vec<_>>()
+        );
+        assert!((load / weight - 1.0).abs() <= 0.05);
+        for (i, w) in frame.wheels.iter().enumerate() {
+            assert!(w.contact && w.material == Some(GroundMaterial::Asphalt) && w.material_inferred, "{w:?}");
+            assert!(
+                w.longitudinal_slip_ratio.abs() <= 1e-3 && w.lateral_slip_speed_mps.abs() <= 1e-3,
+                "{w:?}"
+            );
+            assert!(w.steering_angle_rad.abs() <= 0.01, "{w:?}");
+            let braked = if i == 0 { BrakeMode::Released } else { BrakeMode::Holding };
+            assert_eq!(w.brake_mode, braked, "{w:?}");
+        }
+        // 2. Straight at 15 kt, then 3. the engine cut and full brakes.
+        let mut taxi = coasting(15.0, 4, None);
+        let rolling = taxi.observe(&neutral_controls()).unwrap();
+        eprintln!("rolling at 15 kt: {rolling:?}");
+        for w in &rolling.wheels {
+            assert!(w.contact && w.brake_mode == BrakeMode::Released, "{w:?}");
+            assert!(w.longitudinal_slip_ratio.abs() <= 1e-3, "{w:?}");
+        }
+        let full = Controls { brake_left: 1.0, brake_right: 1.0, ..neutral_controls() };
+        let (mut sliding, mut worst) = (0, 0.0f64);
+        for _ in 0..15 * 120 {
+            taxi.tick(&full).unwrap();
+            let frame = taxi.observe(&full).unwrap();
+            if taxi.ground_speed() > 1.0 {
+                for w in &frame.wheels[1..] {
+                    assert_eq!(w.brake_mode, BrakeMode::Sliding, "{w:?}");
+                    worst = worst.max(w.longitudinal_slip_ratio.abs());
+                }
+                sliding += 1;
+            }
+        }
+        let stopped = taxi.observe(&full).unwrap();
+        eprintln!(
+            "braking from 15 kt: {sliding} ticks above 1 m/s, the mains' brakes sliding and their slip ratio at most {worst:.1e}; stopped at {:.4} m/s: {:?}",
+            taxi.ground_speed(),
+            stopped.wheels.iter().map(|w| w.brake_mode).collect::<Vec<_>>()
+        );
+        assert!(sliding > 0 && worst <= 1e-3);
+        assert!(stopped.wheels[1..].iter().all(|w| w.brake_mode == BrakeMode::Holding));
+        // 6. Lifted 1 m.
+        let mut taxi = Taxi::new(0.0, 144.0, [0.0; 2]).unwrap();
+        let up = taxi.up();
+        taxi.state.position_ecef = add(taxi.state.position_ecef, scale(up, 1.0));
+        let clear = taxi.observe(&neutral_controls()).unwrap();
+        for w in &clear.wheels {
+            assert!(!w.contact && w.material.is_none() && w.normal_load_n == 0.0, "{w:?}");
+            assert!(w.longitudinal_slip_ratio == 0.0 && w.lateral_slip_speed_mps == 0.0, "{w:?}");
+        }
+    }
+
+    /// m7-frame-observations.md, checks 4 and 5: a touchdown's skid as the wheels spin up,
+    /// and full right pedal at 5 kt.
+    #[test]
+    fn frames_report_a_touchdown_skid_and_the_nosewheel_steering() {
+        let mut taxi = coasting(15.0, 4, None);
+        let up = taxi.up();
+        taxi.state.position_ecef = add(taxi.state.position_ecef, scale(up, 0.05));
+        for (i, sink) in scale(up, -0.5).iter().enumerate() {
+            taxi.state.velocity[i] += sink;
+        }
+        taxi.state.velocity[6..9].fill(0.0);
+        let controls = Controls { throttle: 0.0, ..neutral_controls() };
+        let frames = observed(&mut taxi, &controls, 2 * 120);
+        let first = frames.iter().position(|f| f.wheels.iter().any(|w| w.contact)).unwrap();
+        for f in &frames[..first] {
+            assert!(f.wheels.iter().all(|w| !w.contact && w.normal_load_n == 0.0));
+        }
+        let mut touching = [None; 3];
+        for (t, f) in frames.iter().enumerate() {
+            for (i, w) in f.wheels.iter().enumerate() {
+                if w.contact && touching[i].is_none() {
+                    touching[i] = Some((t, w.longitudinal_slip_ratio));
+                }
+            }
+        }
+        let settled =
+            frames.iter().rposition(|f| f.wheels.iter().any(|w| w.longitudinal_slip_ratio.abs() > 1e-3));
+        eprintln!(
+            "touchdown at 15 kt: first contact at tick {first}; each wheel's first tick and slip ratio {touching:.3?}; the last tick with a slip ratio past 1e-3 {settled:?}"
+        );
+        for main in &touching[1..] {
+            assert!(main.unwrap().1 < -0.5);
+        }
+        assert!(settled.is_none_or(|t| t < first + 120));
+        // Full right pedal at 5 kt, as the steering gate holds it: 20 s straight, then the
+        // pedal, the throttle holding 5 kt throughout.
+        let mut taxi = Taxi::new(0.0, 144.0, [0.0; 2]).unwrap();
+        let mut controls = neutral_controls();
+        let mut integral = 0.0;
+        let (mut turned, mut frame) = (0.0, None);
+        for tick in 0..30 * 120 {
+            if tick == 20 * 120 {
+                controls.rudder = 1.0;
+            }
+            let before = heading(&taxi);
+            let error = FIVE_KT - taxi.ground_speed();
+            let throttle = TAXI + 0.4 * error + 0.1 * integral;
+            controls.throttle = throttle.clamp(IDLE, FULL);
+            if controls.throttle == throttle {
+                integral += error * PHYSICS_DT;
+            }
+            taxi.tick(&controls).unwrap();
+            frame = Some(taxi.observe(&controls).unwrap());
+            if tick >= 20 * 120 {
+                // The change over the tick, wrapped into (-pi, pi].
+                let change = heading(&taxi) - before;
+                turned += change - 2.0 * PI * (change / (2.0 * PI)).round();
+            }
+        }
+        let frame = frame.unwrap();
+        eprintln!(
+            "full right pedal at 5 kt: nosewheel steering {:.4} rad, heading changed {turned:.3} rad in 10 s",
+            frame.wheels[0].steering_angle_rad
+        );
+        assert!(frame.wheels[0].steering_angle_rad > 0.0 && turned > 0.0);
+        assert!(frame.wheels[1..].iter().all(|w| w.steering_angle_rad == 0.0));
     }
 }

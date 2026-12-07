@@ -55,4 +55,26 @@ Every tick of every case must solve.
 
 ## Results
 
-Not yet run.
+All six pass, every substep solving.
+
+1. Parked: loads 2 236, 4 578 and 4 541 N (nose, left, right), 11 355 N against a weight of
+   11 346 N; asphalt, inferred, on every wheel; the mains holding, the nose released; slip
+   ratios within 7.5e-13 and lateral slip within 4.7e-15 m/s; the nosewheel at 0.0033 rad.
+2. Rolling at 15 kt: every brake released; slip ratios within 1.2e-10; lateral slip about
+   9e-6 m/s on each wheel.
+3. Braking from 15 kt: for the 552 ticks above 1 m/s both mains' brakes slide and their slip
+   ratios stay within 2.7e-7; stopped, both hold.
+4. Touchdown at 15 kt: the mains meet the ground in the first tick (5 cm is about the
+   static compression they lost) with slip ratio -1.000, the stopped wheel's value; the
+   nose meets it at the fourth tick at -1.004; every slip ratio is back within 1e-3 after the
+   sixth tick (0.05 s). With contact in the first tick, the check's "before the first
+   contact" is empty here; check 6 covers a wheel clear of the ground.
+5. Full right pedal at 5 kt: the nosewheel at 0.160 rad, right, and the heading 2.26 rad
+   further right after 10 s.
+6. Lifted 1 m: no contact, no material, zero loads and slips on every wheel.
+
+A mutation is caught: the slip ratio's sign reversed fails the touchdown check.
+
+`Taxi::observe` derives the frame from `bind` and `support` at the accepted state and the
+assembly's own row speeds (with and without the wheels' spins); it reads the state and the
+tick's controls and changes nothing.

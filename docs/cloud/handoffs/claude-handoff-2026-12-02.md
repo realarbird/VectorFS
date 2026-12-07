@@ -185,8 +185,11 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
    (6ba3277); full verify at 696c8af passed 764/0/13. The bumps commit's request follows its
    verify. KJAC's material queries agree with their sources (89e7a3a defined them before
    running; m7-kjac-materials.md); the world still leaves `contact_material` at its default,
-   so OSM-tagged taxiways resolve as inferred (the live adapter's work). Still to come on M7
-   slice 1: replay (needs the v4 recording adapter) and the cockpit taxi review. Still open: tuning the ground against winter imagery.
+   so OSM-tagged taxiways resolve as inferred (the live adapter's work). The harness derives
+   the per-wheel frame observations (5b1fcd1 defined them before running;
+   m7-frame-observations.md). Still to come on M7 slice 1: the live adapter (lifting the
+   production admission guard is a review decision), replay with the v4 recording, the
+   release performance measurement on the user's M4, and the cockpit taxi review. Still open: tuning the ground against winter imagery.
    Views for tree looks (with scripts/env.sh sourced): `--capture-airport DIR --airport KJAC
    --view snake:43.6350,-110.7420,205,110,-18` and `--airport KBOS --view
    woods:42.3065,-71.0905,195,95,-16`, with `--season MM-DD`.
