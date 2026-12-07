@@ -55,3 +55,46 @@ Not rerun: the grade that full power overpowers, since whether it does depends o
 engine's thrust. The halving gate is also not rerun, because the prototype has no eight-substep
 policy. Nor are the bumps, KJAC and frames, which wait for the roughness chart and the
 world's materials (the proposal's questions). Every tick of every case must solve.
+
+## Results
+
+Every check passes, and every substep of every case solves.
+
+1. Airborne: 60 s between 745 and 1 008 m, every tick's public state bit for bit the legacy
+   advance's, and the memory unchanged.
+2. Resume: the taxi resumed at 10 s matches the first at every tick to 30 s, bit for bit;
+   the largest residual is 5.3e-9 m/s.
+3. A failed tick: the fault at the third substep fails the tick, after two substeps and
+   their systems had run, and leaves the public state and memory as they were. The next tick
+   matches the twin's.
+4. The gates, beside the harness's own runs of them:
+
+| Gate | Harness | Prototype |
+| --- | --- | --- |
+| Static hold, level: drift at idle, run-up, full power (m) | 8.68e-6, 1.02e-5, 1.54e-5 | 8.54e-6, 1.02e-5, 1.54e-5 |
+| Static hold, no fuel: drift (m) | 2.24e-5 | 2.25e-5 |
+| Static hold, the four grades: drift (m) | 4.31e-6 to 2.26e-5 | 4.31e-6 to 2.26e-5 |
+| Engine at idle, run-up, full power (rpm) | 691, 1 810, 2 344 | 691, 1 810, 2 344 |
+| Steering at 5 kt, right then left, free and inside brake (m) | 10.268, 4.592; 10.228, 4.357 | 10.268, 4.592; 10.228, 4.357 |
+| Shimmy: kicked 5 degrees, the envelope 5 to 10 s after it | within 0.001 degrees at every speed | the same |
+| Energy with the engine off: the largest share of the allowance | 0 in every case | 0 in every case |
+
+The steering radii agree to 2e-7 m and the energy totals to 0.1%. The per-substep engine,
+fuel and surfaces (the proposal's second question) move nothing the gates measure by more
+than that.
+
+One difference shows in the energy gate's 0 kt cases. Before them, the gate's setup closes the
+throttle for 25 s at rest. The systems-less trainer's engine stops with the throttle closed. The
+systems trainer's idles, so its aircraft creeps, and those cases start at 0.149 m/s rather
+than at rest. They give up 0.5 to 7.9 J where the harness's give up 0.0 to 1.3 J, and still
+never add any. The gate still passes, but these cases aren't the "at rest" the gate means for
+the systems trainer. A gate written for the systems trainer would park it on its brakes first.
+
+Two mutations are caught. Skipping the restore after a failed tick fails check 3. Reading the
+caster's rate from the carried integrator state, rather than the memory, fails check 2.
+
+The prototype is `Taxi::live` and its tick in `ground/taxi.rs`, with the integrator's
+`check` and `substep` opened to the harness. The gates rerun through a per-test switch
+(`through_the_prototype`), their bodies unchanged except that the kick and the touchdown
+commit the state they set into the public state and memory. That commit is a no-op for the
+harness's own tick.

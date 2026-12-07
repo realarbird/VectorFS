@@ -65,7 +65,10 @@ apron and outside queries resolve to their sources' materials
 observation for sound and rendering ([frame observations](m7-frame-observations.md)). The
 live adapter, which the replay gate, the M4 measurement and the cockpit review wait for, is
 proposed for review in [m7-live-adapter.md](m7-live-adapter.md); the admission guard stays
-until that review decides. The paragraph below predates them.
+until that review decides. Its tick runs test-only in the harness on the systems trainer,
+flying the legacy airborne path bit for bit, resuming exactly from the public state and ground
+memory, and passing the static hold, steering, shimmy and energy gates
+([adapter prototype](m7-adapter-prototype.md)). The paragraph below predates them.
 
 Remaining slice 1 work includes contact assembly, the accepted 480 Hz integrator
 and mode hysteresis, steering/linkage dynamics, continuous roughness and recorded

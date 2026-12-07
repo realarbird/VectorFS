@@ -92,7 +92,7 @@ fn invalid() -> Failure {
     SimError::InvalidInput("ground contact integration").into()
 }
 
-fn check(state: &State, policy: Policy) -> Result<(), Failure> {
+pub(super) fn check(state: &State, policy: Policy) -> Result<(), Failure> {
     if !state
         .position_ecef
         .iter()
@@ -163,7 +163,7 @@ pub(super) fn tick_with<'a, const N: usize>(
     Ok((candidate, diagnostics))
 }
 
-fn substep(
+pub(super) fn substep(
     old: &State,
     policy: Policy,
     h: f64,

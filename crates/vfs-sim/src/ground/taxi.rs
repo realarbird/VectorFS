@@ -12,7 +12,9 @@
 //! stop impulses.
 use super::{
     assembly::{Assembly, Surface},
-    integrate::{Diagnostics, Failure, Modes, Policy, Prepared, State, WheelLimit, tick_with},
+    integrate::{
+        Diagnostics, Failure, Modes, Policy, Prepared, State, WheelLimit, check, substep, tick_with,
+    },
     mass::{DOFS, Mass},
     material,
     predict::{Loads, predict},
@@ -22,19 +24,22 @@ use super::{
 };
 use crate::{
     aerodynamics::{evaluate_forces_faded_downwash, mass_properties},
-    aircraft::trainer,
-    dynamics::PHYSICS_DT,
+    aircraft::{trainer, trainer_with_systems},
+    dynamics::{PHYSICS_DT, advance_with_autopilot, derivatives},
     error::SimError,
     terrain::AnalyticTerrain,
-    trim::{InitialCondition, create_state},
+    trim::{InitialCondition, create_state, create_state_with_systems},
+    validation::checked_controls,
 };
 use std::sync::Arc;
 use vfs_core::{
     flight_model::{
-        BrakeMode, GroundHandlingDefinition, GroundHandlingFrame, GroundMaterial, WheelContactFrame,
+        BrakeMode, GroundHandlingDefinition, GroundHandlingFrame, GroundHandlingState, GroundMaterial,
+        NoseSteeringState, WheelContactFrame, WheelGroundState,
     },
     geodesy::{EARTH_RATE, from_ecef, ned_basis, normal_gravity, to_ecef},
     math::{DEG, Vec3, add, cross, dot, rotate, scale, sub, unit, unrotate},
+    systems::{SystemsControls, SystemsInitialCondition},
     types::{
         AircraftDefinition, Controls, EnvironmentSnapshot, GearDefinition, SimulationState, TerrainSample,
         TerrainSampler, TerrainSurface, Weather,
@@ -155,6 +160,20 @@ pub(super) struct Taxi {
     pub substeps: usize,
     /// None: the smooth asphalt plane of the solver gates.
     pub ground: Option<Ground>,
+    /// The adapter prototype (docs/design/m7-adapter-prototype.md); None for the harness's own
+    /// tick.
+    pub live: Option<Live>,
+}
+
+/// What the adapter prototype keeps besides the public state, which is `Taxi::legacy` whole.
+#[derive(Clone, Debug)]
+pub(super) struct Live {
+    /// The ground memory: with the public state, all a tick reads.
+    pub memory: GroundHandlingState,
+    /// The systems command the taxi was initialized running with, for controls without one.
+    pub running: SystemsControls,
+    /// Test-only: fail the substep with this index, to check that a failed tick changes nothing.
+    pub fault_at_substep: Option<usize>,
 }
 
 impl Taxi {
@@ -203,7 +222,136 @@ impl Taxi {
             state,
             substeps: 4,
             ground: None,
+            live: None,
         })
+    }
+
+    /// [`Taxi::new`] on the systems trainer, its systems initialized running, ticking through
+    /// the adapter prototype.
+    pub fn live(heading: f64, fuel: f64, grade: [f64; 2]) -> Result<Self, SimError> {
+        let mut taxi = Self::new(heading, fuel, grade)?;
+        taxi.aircraft = trainer_with_systems();
+        taxi.smooth = taxi.aircraft.clone();
+        for gear in &mut taxi.smooth.gear {
+            gear.radius = 1e-9;
+        }
+        let condition = InitialCondition {
+            lat: 40.0 * DEG,
+            lon: -75.0 * DEG,
+            altitude_msl: START_HEIGHT_M,
+            heading,
+            fuel: Some(fuel),
+            ..Default::default()
+        };
+        let (mut legacy, controls) = create_state_with_systems(
+            &taxi.aircraft,
+            &taxi.env,
+            &condition,
+            0.0,
+            SystemsInitialCondition::Running,
+        )?;
+        legacy.velocity = [0.0; 3];
+        legacy.wheels = [0.0; 3];
+        let running = controls.systems.ok_or(SimError::InvalidInput("taxi systems"))?;
+        taxi.legacy = legacy;
+        taxi.live = Some(Live {
+            memory: GroundHandlingState { wheels: Vec::new(), steering: None },
+            running,
+            fault_at_substep: None,
+        });
+        taxi.commit()?;
+        Ok(taxi)
+    }
+
+    /// For the adapter prototype, `state` written into the public state and ground memory, which
+    /// are what its next tick reads: after a test sets up `state` directly. Nothing for the
+    /// harness's own tick.
+    pub fn commit(&mut self) -> Result<(), SimError> {
+        if self.live.is_none() {
+            return Ok(());
+        }
+        let legacy = self.probe(&self.state);
+        let memory = self.memory_of(&self.state)?;
+        self.legacy = legacy;
+        if let Some(live) = &mut self.live {
+            live.memory = memory;
+        }
+        Ok(())
+    }
+
+    /// For the adapter prototype, continue from `public` and `memory` alone.
+    pub fn resume(&mut self, public: SimulationState, memory: GroundHandlingState) -> Result<(), SimError> {
+        self.state = self.rebuild(&public, &memory)?;
+        self.legacy = public;
+        self.live.as_mut().ok_or(SimError::InvalidInput("taxi live"))?.memory = memory;
+        Ok(())
+    }
+
+    /// The ground memory `s` holds, in the gear's order.
+    fn memory_of(&self, s: &State) -> Result<GroundHandlingState, SimError> {
+        let steering = self.profile.steering.as_ref().ok_or(SimError::InvalidInput("taxi steering"))?;
+        Ok(GroundHandlingState {
+            wheels: self
+                .aircraft
+                .gear
+                .iter()
+                .enumerate()
+                .map(|(i, g)| WheelGroundState {
+                    gear_id: g.id.clone(),
+                    tire_sticking: s.modes.tyre[i],
+                    brake_holding: s.modes.brake[i],
+                })
+                .collect(),
+            steering: Some(NoseSteeringState {
+                gear_id: steering.gear_id.clone(),
+                linkage_angle_rad: s.linkage_angle,
+                caster_angle_rad: s.caster_angle,
+                caster_rate_rad_s: s.velocity[9],
+            }),
+        })
+    }
+
+    /// The integrator's state from the public state and the ground memory alone, its wheels'
+    /// rotation angles zero (nothing reads them).
+    fn rebuild(&self, public: &SimulationState, memory: &GroundHandlingState) -> Result<State, SimError> {
+        let steering = self.profile.steering.as_ref().ok_or(SimError::InvalidInput("taxi steering"))?;
+        let held = memory.steering.as_ref().ok_or(SimError::InvalidInput("taxi steering memory"))?;
+        if memory.wheels.len() != self.aircraft.gear.len()
+            || memory.wheels.iter().zip(&self.aircraft.gear).any(|(w, g)| w.gear_id != g.id)
+            || held.gear_id != steering.gear_id
+        {
+            return Err(SimError::InvalidInput("taxi ground memory"));
+        }
+        let relative = sub(public.omega, unrotate(public.attitude, EARTH_RATE));
+        let mut velocity = [0.0; DOFS];
+        velocity[..3].copy_from_slice(&public.velocity);
+        velocity[3..6].copy_from_slice(&relative);
+        velocity[6..9].copy_from_slice(&public.wheels);
+        velocity[9] = held.caster_rate_rad_s;
+        Ok(State {
+            position_ecef: public.position,
+            attitude: public.attitude,
+            velocity,
+            wheel_angle: [0.0; 3],
+            caster_angle: held.caster_angle_rad,
+            linkage_angle: held.linkage_angle_rad,
+            modes: Modes {
+                tyre: std::array::from_fn(|i| memory.wheels[i].tire_sticking),
+                brake: std::array::from_fn(|i| memory.wheels[i].brake_holding),
+            },
+        })
+    }
+
+    /// Each wheel's brake command, the nose's none: the pedals', and with M3's parking brake set,
+    /// at least 1 on the mains, as the legacy evaluator takes it.
+    fn brakes(&self, controls: &Controls) -> [f64; 3] {
+        let parked = self
+            .aircraft
+            .systems
+            .as_ref()
+            .is_some_and(|d| crate::systems::resolve(controls, d).parking_brake);
+        let main = |pedal: f64| if parked { pedal.max(1.0) } else { pedal };
+        [0.0, main(controls.brake_left), main(controls.brake_right)]
     }
 
     fn policy(&self) -> Policy {
@@ -323,7 +471,7 @@ impl Taxi {
         };
         let nose = assembly.caster().map(|c| c.wheel);
         let predicted_velocity = predict(s, &mass, nose, &loads, EARTH_RATE, h)?;
-        let brakes = [0.0, controls.brake_left, controls.brake_right];
+        let brakes = self.brakes(controls);
         let limits = std::array::from_fn(|i| {
             let (static_mu, kinetic_mu) =
                 materials[i].map_or((0.0, 0.0), |m| (m.static_friction, m.kinetic_friction));
@@ -348,6 +496,9 @@ impl Taxi {
     /// surfaces advanced from the legacy derivatives at the new pose. Each substep's
     /// diagnostics come with the limits its impulses were bound by.
     pub fn tick(&mut self, controls: &Controls) -> Result<Vec<(Diagnostics, [WheelLimit; 3])>, Failure> {
+        if self.live.is_some() {
+            return self.tick_live(controls);
+        }
         match self.substeps {
             4 => self.tick_with::<4>(controls),
             8 => self.tick_with::<8>(controls),
@@ -383,6 +534,89 @@ impl Taxi {
         };
         let limits = limits.get();
         Ok(diagnostics.iter().zip(limits).map(|(d, l)| (*d, l)).collect())
+    }
+
+    /// The adapter prototype's tick (docs/design/m7-adapter-prototype.md): from the public state
+    /// and the ground memory alone, the legacy contact-mode decision; out of it the legacy
+    /// airborne advance, in it four contact substeps with M3's systems and the engine, fuel and
+    /// surfaces advanced over each. A failed tick leaves both as they were.
+    fn tick_live(&mut self, controls: &Controls) -> Result<Vec<(Diagnostics, [WheelLimit; 3])>, Failure> {
+        let live = self.live.as_ref().ok_or(SimError::InvalidInput("taxi live"))?;
+        let controls =
+            checked_controls(&Controls { systems: controls.systems.or(Some(live.running)), ..*controls })?;
+        let accepted = (self.legacy.clone(), live.memory.clone(), self.state);
+        let result = self.advance_live(&controls);
+        if result.is_err() {
+            (self.legacy, self.state) = (accepted.0, accepted.2);
+            if let Some(live) = &mut self.live {
+                live.memory = accepted.1;
+            }
+        }
+        result
+    }
+
+    fn advance_live(&mut self, controls: &Controls) -> Result<Vec<(Diagnostics, [WheelLimit; 3])>, Failure> {
+        let live = self.live.as_ref().ok_or(SimError::InvalidInput("taxi live"))?;
+        let (fault, mut memory) = (live.fault_at_substep, live.memory.clone());
+        let public = self.legacy.clone();
+        if public.crashed {
+            return Ok(Vec::new());
+        }
+        crate::systems::checked_pair(&public, controls, &self.aircraft)?;
+        // dynamics::advance_with_autopilot's decision, unchanged.
+        let geo = from_ecef(public.position);
+        let agl = geo.altitude - self.env.terrain.sample(geo.lat, geo.lon).height_ellipsoid;
+        let contact_mode = if public.contact_mode { agl < 3.0 } else { agl < 2.0 };
+        if !contact_mode {
+            let next =
+                advance_with_autopilot(&public, controls, &self.env, &self.aircraft, PHYSICS_DT, false)?;
+            for wheel in &mut memory.wheels {
+                (wheel.tire_sticking, wheel.brake_holding) = (false, false);
+            }
+            self.resume(next, memory)?;
+            return Ok(Vec::new());
+        }
+        self.legacy = SimulationState { contact_mode: true, ..public };
+        self.state = self.rebuild(&self.legacy, &memory)?;
+        let policy = self.policy();
+        check(&self.state, policy)?;
+        let h = PHYSICS_DT / 4.0;
+        let mut substeps = Vec::with_capacity(4);
+        for i in 0..4 {
+            crate::systems::prepare(&mut self.legacy, controls, &self.aircraft, h, false);
+            if fault == Some(i) {
+                return Err(SimError::InvalidInput("taxi injected fault").into());
+            }
+            let prepared = self.prepare(&self.state, controls, h)?;
+            let limits = prepared.limits;
+            let (next, diagnostics) = substep(&self.state, policy, h, prepared)?;
+            self.state = next;
+            // The engine, fuel and surfaces over the substep, from the legacy rates at the new
+            // pose; then M3's systems, as after each of the legacy evaluator's substeps.
+            let base = self.legacy.clone();
+            let mut out = self.probe(&self.state);
+            let rates = derivatives(&out, controls, &self.env, &self.smooth)?;
+            out.time = base.time + h;
+            out.fuel = base.fuel + h * rates[13];
+            out.rpm = base.rpm + h * rates[14];
+            out.surfaces = std::array::from_fn(|k| base.surfaces[k] + h * rates[15 + k]);
+            crate::systems::allocate(&base, &mut out, controls, &self.aircraft)?;
+            out.fuel = out.fuel.max(0.0);
+            out.rpm = out.rpm.max(0.0);
+            crate::systems::finish(&base, &mut out, controls, &self.env, &self.aircraft, h, false)?;
+            self.legacy = out;
+            substeps.push((diagnostics, limits));
+            let here = from_ecef(self.legacy.position);
+            if here.altitude - self.env.terrain.sample(here.lat, here.lon).height_ellipsoid < 0.4 {
+                self.legacy.crashed = true;
+                break;
+            }
+        }
+        let memory = self.memory_of(&self.state)?;
+        if let Some(live) = &mut self.live {
+            live.memory = memory;
+        }
+        Ok(substeps)
     }
 
     /// The rough ground's chart axes, east and north at the plane's origin, ECEF.
@@ -424,7 +658,7 @@ impl Taxi {
         let mut unspun = s.velocity;
         unspun[6..9].fill(0.0);
         let ground = assembly.speeds(unspun)?;
-        let brakes = [0.0, controls.brake_left, controls.brake_right];
+        let brakes = self.brakes(controls);
         let nose = assembly.caster().map(|c| c.wheel);
         let reference = self.profile.slip_ratio_reference_speed_mps;
         let wheels = (0..3)
@@ -480,6 +714,28 @@ mod tests {
     /// The throttle of the straight 5 kt taxi's equilibrium (m7-profile-revision.md).
     const TAXI: f64 = 0.124;
 
+    thread_local! {
+        /// Whether this test's gates build their taxis on the adapter prototype. Each test runs
+        /// on its own thread.
+        static LIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+
+    /// The taxi a gate starts from: the harness's own, or the adapter prototype's while
+    /// [`through_the_prototype`] runs.
+    fn gate_taxi(heading: f64, fuel: f64, grade: [f64; 2]) -> Taxi {
+        if LIVE.get() { Taxi::live(heading, fuel, grade) } else { Taxi::new(heading, fuel, grade) }.unwrap()
+    }
+
+    /// Runs `gates`, their assertions unchanged, on the adapter prototype's taxi
+    /// (docs/design/m7-adapter-prototype.md, check 4).
+    fn through_the_prototype(gates: &[fn()]) {
+        LIVE.set(true);
+        for gate in gates {
+            gate();
+        }
+        LIVE.set(false);
+    }
+
     /// A steady turn, measured over its last 20 s.
     #[derive(Debug)]
     struct Turn {
@@ -529,7 +785,7 @@ mod tests {
     /// keeping the CG at 5 kt: 20 s straight, then full `pedal` (right-positive) with `brake` on
     /// the inside main, 30 s to settle and 20 s measured.
     fn turn(pedal: f64, brake: f64) -> Turn {
-        let mut taxi = Taxi::new(0.0, 144.0, [0.0; 2]).unwrap();
+        let mut taxi = gate_taxi(0.0, 144.0, [0.0; 2]);
         let mut controls = neutral_controls();
         let up = taxi.up();
         let [north, east, _] = ned_basis(40.0 * DEG, -75.0 * DEG);
@@ -669,7 +925,7 @@ mod tests {
     /// throttle (at 0, parked on full brakes at idle); after 30 s the caster set `angle` degrees
     /// off where it had settled, within its stops, turning at `rate` rad/s, and 10 s more.
     fn kick(knots: f64, angle: f64, rate: f64) -> Kicked {
-        let mut taxi = Taxi::new(0.0, 144.0, [0.0; 2]).unwrap();
+        let mut taxi = gate_taxi(0.0, 144.0, [0.0; 2]);
         let mut controls = neutral_controls();
         let target = knots * 1852.0 / 3600.0;
         if knots == 0.0 {
@@ -696,6 +952,7 @@ mod tests {
                 settled = taxi.state.caster_angle;
                 taxi.state.caster_angle = (settled + angle * DEG).clamp(-limit, limit);
                 taxi.state.velocity[9] = rate;
+                taxi.commit().unwrap();
                 kicked.start = (taxi.state.caster_angle - settled) / DEG;
             }
             let substeps = taxi.tick(&controls).unwrap();
@@ -782,7 +1039,7 @@ mod tests {
     /// hold having brought it there over 25 s at `substeps` a tick (on the bumps gates' rough
     /// ground with `grass`, if any), then the engine cut: throttle closed and the shaft stopped.
     fn coasting(knots: f64, substeps: usize, grass: Option<Grass>) -> Taxi {
-        let mut taxi = Taxi::new(0.0, 144.0, [0.0; 2]).unwrap();
+        let mut taxi = gate_taxi(0.0, 144.0, [0.0; 2]);
         taxi.substeps = substeps;
         taxi.ground = grass.map(|grass| rough(&taxi, grass));
         let mut controls = neutral_controls();
@@ -797,6 +1054,10 @@ mod tests {
             taxi.tick(&controls).unwrap();
         }
         taxi.legacy.rpm = 0.0;
+        // The adapter prototype's systems engine could relight; its mixture goes to cut-off.
+        if let Some(live) = &mut taxi.live {
+            live.running.engine.mixture = 0.0;
+        }
         taxi
     }
 
@@ -873,6 +1134,7 @@ mod tests {
                     taxi.state.velocity[i] += sink;
                 }
                 taxi.state.velocity[6..9].fill(0.0);
+                taxi.commit().unwrap();
                 let w = work(&mut taxi, &controls, 5.0);
                 report(knots, name, &w, &taxi);
             }
@@ -882,7 +1144,7 @@ mod tests {
     /// Full brakes throughout, from rest: 5 s at idle, the throttle run up to `throttle` over 5 s
     /// and that transient left 5 s to settle. Returns the aircraft and the controls.
     fn run_up(heading: f64, fuel: f64, grade: [f64; 2], throttle: f64) -> (Taxi, Controls) {
-        let mut taxi = Taxi::new(heading, fuel, grade).unwrap();
+        let mut taxi = gate_taxi(heading, fuel, grade);
         let mut controls = neutral_controls();
         controls.brake_left = 1.0;
         controls.brake_right = 1.0;
@@ -1528,6 +1790,166 @@ mod tests {
         );
         assert!(frame.wheels[0].steering_angle_rad > 0.0 && turned > 0.0);
         assert!(frame.wheels[1..].iter().all(|w| w.steering_angle_rad == 0.0));
+    }
+
+    /// Every bit of a public state the legacy evaluator advances: the 25 packed words, the
+    /// clock, the systems and flight-model state, and the contact and crash flags.
+    fn bits(s: &SimulationState) -> String {
+        let words: Vec<u64> = crate::dynamics::pack(s).iter().chain([&s.time]).map(|v| v.to_bits()).collect();
+        format!("{words:x?} {:?} {:?} {} {}", s.systems, s.flight_model, s.contact_mode, s.crashed)
+    }
+
+    fn memory(taxi: &Taxi) -> String {
+        format!("{:?}", taxi.live.as_ref().unwrap().memory)
+    }
+
+    /// docs/design/m7-adapter-prototype.md, check 1: trimmed at 1 000 m and 50 m/s, 60 s of
+    /// elevator, aileron, rudder and throttle inputs. Every tick is the legacy airborne
+    /// advance's, bit for bit, and the ground memory stays as it was.
+    #[test]
+    fn the_prototype_flies_the_legacy_airborne_path_bit_for_bit() {
+        let mut taxi = Taxi::live(0.0, 144.0, [0.0; 2]).unwrap();
+        let initial = InitialCondition {
+            lat: 40.0 * DEG,
+            lon: -75.0 * DEG,
+            altitude_msl: 1000.0,
+            airspeed: 50.0,
+            fuel: Some(144.0),
+            ..Default::default()
+        };
+        let trim = crate::trim::trim_aircraft(&taxi.aircraft, &taxi.env, &initial).unwrap();
+        let held = taxi.live.as_ref().unwrap().memory.clone();
+        taxi.resume(trim.state.clone(), held).unwrap();
+        let held = memory(&taxi);
+        let (mut lowest, mut highest) = (f64::INFINITY, 0.0f64);
+        for tick in 0..60 * 120 {
+            let t = tick as f64 / 120.0;
+            let c = trim.controls;
+            let controls = checked_controls(&Controls {
+                elevator: c.elevator + 0.05 * (0.5 * t).sin(),
+                aileron: c.aileron + 0.1 * (0.7 * t).sin(),
+                rudder: c.rudder + 0.1 * (0.3 * t).sin(),
+                throttle: (c.throttle + 0.1 * (0.2 * t).sin()).clamp(0.0, 1.0),
+                ..c
+            })
+            .unwrap();
+            let expected =
+                advance_with_autopilot(&taxi.legacy, &controls, &taxi.env, &taxi.aircraft, PHYSICS_DT, false)
+                    .unwrap();
+            assert!(taxi.tick(&controls).unwrap().is_empty(), "tick {tick} entered contact mode");
+            assert_eq!(bits(&taxi.legacy), bits(&expected), "tick {tick}");
+            assert_eq!(memory(&taxi), held, "tick {tick}");
+            let altitude = from_ecef(taxi.legacy.position).altitude;
+            (lowest, highest) = (lowest.min(altitude), highest.max(altitude));
+        }
+        eprintln!("airborne 60 s between {lowest:.1} and {highest:.1} m, every tick the legacy advance's");
+    }
+
+    /// Check 2's run: 5 s parked on full brakes at idle, then the brakes off and the steering
+    /// gate's 5 kt hold, full right pedal from 20 s. The controls for `tick`.
+    fn scripted(taxi: &Taxi, tick: usize, integral: &mut f64) -> Controls {
+        let mut controls = neutral_controls();
+        if tick < 5 * 120 {
+            controls.throttle = IDLE;
+            (controls.brake_left, controls.brake_right) = (1.0, 1.0);
+            return controls;
+        }
+        let error = FIVE_KT - taxi.ground_speed();
+        let throttle = TAXI + 0.4 * error + 0.1 * *integral;
+        controls.throttle = throttle.clamp(IDLE, FULL);
+        if controls.throttle == throttle {
+            *integral += error * PHYSICS_DT;
+        }
+        if tick >= 20 * 120 {
+            controls.rudder = 1.0;
+        }
+        controls
+    }
+
+    /// Check 2: a taxi made at 10 s from only the first's public state and ground memory (and
+    /// the hold's integral) matches it bit for bit at every tick to 30 s.
+    #[test]
+    fn the_prototype_resumes_from_the_public_state_and_memory_alone() {
+        let mut first = Taxi::live(0.0, 144.0, [0.0; 2]).unwrap();
+        let mut second: Option<Taxi> = None;
+        let (mut integral, mut copied) = (0.0, 0.0);
+        let mut residual = 0.0f64;
+        for tick in 0..30 * 120 {
+            if tick == 10 * 120 {
+                let mut taxi = Taxi::live(0.0, 144.0, [0.0; 2]).unwrap();
+                taxi.resume(first.legacy.clone(), first.live.as_ref().unwrap().memory.clone()).unwrap();
+                second = Some(taxi);
+                copied = integral;
+            }
+            let controls = scripted(&first, tick, &mut integral);
+            let substeps = first.tick(&controls).unwrap();
+            residual = substeps.iter().fold(residual, |r, (d, _)| r.max(d.residual_mps));
+            if let Some(taxi) = &mut second {
+                let controls = scripted(taxi, tick, &mut copied);
+                taxi.tick(&controls).unwrap();
+                assert_eq!(bits(&taxi.legacy), bits(&first.legacy), "tick {tick}");
+                assert_eq!(memory(taxi), memory(&first), "tick {tick}");
+            }
+        }
+        eprintln!(
+            "resumed at 10 s: identical to 30 s; {:.2} m/s at the end, caster {:.3} rad, {:.0} rpm, residual {residual:.1e} m/s",
+            first.ground_speed(),
+            first.state.caster_angle,
+            first.legacy.rpm
+        );
+        assert!(residual <= 1e-6);
+    }
+
+    /// Check 3: a fault injected at the third substep of the tick at 10 s fails it and leaves
+    /// the public state and memory as they were; the next tick then matches a twin's that never
+    /// tried it.
+    #[test]
+    fn a_failed_prototype_tick_changes_nothing() {
+        let mut taxi = Taxi::live(0.0, 144.0, [0.0; 2]).unwrap();
+        let mut integral = 0.0;
+        for tick in 0..10 * 120 {
+            let controls = scripted(&taxi, tick, &mut integral);
+            taxi.tick(&controls).unwrap();
+        }
+        let mut twin = taxi.clone();
+        let controls = scripted(&taxi, 10 * 120, &mut integral);
+        let before = (bits(&taxi.legacy), memory(&taxi));
+        taxi.live.as_mut().unwrap().fault_at_substep = Some(2);
+        assert!(taxi.tick(&controls).is_err());
+        assert_eq!((bits(&taxi.legacy), memory(&taxi)), before);
+        taxi.live.as_mut().unwrap().fault_at_substep = None;
+        taxi.tick(&controls).unwrap();
+        twin.tick(&controls).unwrap();
+        assert_eq!(bits(&taxi.legacy), bits(&twin.legacy));
+        assert_eq!(memory(&taxi), memory(&twin));
+    }
+
+    /// Check 4: the harness's gates through the prototype, their assertions unchanged.
+    #[test]
+    fn the_static_hold_gates_pass_through_the_prototype() {
+        through_the_prototype(&[
+            a_braked_trainer_holds_still_at_idle_and_with_no_fuel,
+            a_braked_trainer_holds_still_at_run_up_and_full_power,
+            a_braked_trainer_holds_still_on_grades,
+        ]);
+    }
+
+    #[test]
+    fn the_steering_gate_passes_through_the_prototype() {
+        through_the_prototype(&[full_pedal_at_five_knots_turns_inside_its_windows]);
+    }
+
+    #[test]
+    fn the_shimmy_gates_pass_through_the_prototype() {
+        through_the_prototype(&[
+            a_kicked_nosewheel_settles_without_shimmy,
+            a_nosewheel_kicked_into_its_stops_or_parked_stays_bounded,
+        ]);
+    }
+
+    #[test]
+    fn the_energy_gate_passes_through_the_prototype() {
+        through_the_prototype(&[with_the_engine_off_the_contact_never_adds_energy]);
     }
 
     /// A preliminary cost of the harness's ground tick on this machine, not the design's

@@ -190,7 +190,10 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
    m7-preliminary-timing.md) puts the tick at about 0.28 ms at p50 on the cloud VM, the solve,
    integration and engine about 0.1 ms of it: preliminary, not the M4 measurement. The live
    adapter is proposed in m7-live-adapter.md, with five questions for review; nothing of it
-   is implemented and the guard stays. Still to come on M7 slice 1: the live adapter (lifting the
+   is in production and the guard stays. Its tick has a test-only prototype in the harness
+   (m7-adapter-prototype.md, checks frozen in 83ba9c1): airborne bit-identical, resume exact, a
+   failed tick atomic, and the static hold, steering, shimmy and energy gates pass on the
+   systems trainer. Still to come on M7 slice 1: the live adapter (lifting the
    production admission guard is a review decision), replay with the v4 recording, the
    release performance measurement on the user's M4, and the cockpit taxi review. Still open: tuning the ground against winter imagery.
    Views for tree looks (with scripts/env.sh sourced): `--capture-airport DIR --airport KJAC

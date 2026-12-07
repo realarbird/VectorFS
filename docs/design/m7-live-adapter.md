@@ -1,8 +1,9 @@
 # M7 live adapter: a proposal (slice 1)
 
 Claude, 7 December 2026. A proposal for Antigravity's review and the user's decision. Nothing
-here is implemented, and the production admission guard stays in place. Lifting it is a
-review decision; this note proposes when and how.
+here is in production, and the admission guard stays in place. Lifting it is a review
+decision; this note proposes when and how. Step 2's tick has a test-only prototype in the
+harness, whose checks pass ([m7-adapter-prototype.md](m7-adapter-prototype.md)).
 
 Slice 1's physical gates have run, test-only, through the taxi harness (`ground/taxi.rs`):
 static hold, steering and shimmy, energy, substep halving, bumps and material edges, KJAC
