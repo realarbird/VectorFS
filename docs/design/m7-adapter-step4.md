@@ -76,7 +76,10 @@ is gone, so each changes as listed, and only so:
    included, through the factory's aircraft and initial state and without admission, with its
    mutations caught again.
 4. **Step 2's gates again** (1-3 and 5-8, and 2b's 4a-4c), through production without
-   admission, every trace identical to its last run.
+   admission, every trace identical to its last run. "Its last run" is on the tree step 4
+   starts from: if the solver finding's fix (m7-solver-convergence.md) has moved the contact
+   solve's bits and re-baselined these gates before step 4, the re-baselined traces are the
+   reference, and the fix's own review is where any change in them is judged, not here.
 5. **The factory's parked start.** From `create_state_with_systems` at rest on smooth level
    asphalt, through the engine, the static hold gate's level idle case with every criterion
    m7-static-hold.md sets for it (the hold's residual, the tyres and brakes stuck, every
