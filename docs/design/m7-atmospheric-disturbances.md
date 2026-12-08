@@ -9,6 +9,13 @@ needs deciding first. Slice 2's proposal (m7-strip-aerodynamics.md) is its neigh
 also only a proposal; the plan keeps the groups independent, so this one is written to work
 with either aerodynamic evaluator.
 
+Revised the same evening, before any review: the forms, the low-altitude scales and
+intensities, the 1,750 ft scales above 2,000 ft, W20's levels and the band between 1,000 and
+2,000 ft checked against MathWorks' statement of MIL-F-8785C (the Dryden block's
+documentation) and Wikipedia's. They agree. Two things the first version left open are now
+stated: the rotary gusts' signs, which this design's frozen field fixes (Dryden gusts), and how
+the band between the regimes is realized.
+
 ## What it replaces
 
 The legacy wind (`aerodynamics::wind_at`) is a pure function of the weather, the turbulence
@@ -74,13 +81,28 @@ For airspeed `V`, scale lengths `L_u`, `L_v`, `L_w`, intensities `σ_u`, `σ_v`,
 - `H_q(s) = ± (s / V) / (1 + (4 b / (π V)) s) · H_w(s)`, driven by `w`'s noise
 - `H_r(s) = ∓ (s / V) / (1 + (3 b / (π V)) s) · H_v(s)`, driven by `v`'s noise
 
-with the gradients `p_g = ∂w_g/∂y`, `q_g = ∂w_g/∂x` and `r_g = -∂v_g/∂x`, so that
-`J` has those three entries and no others. Step 2's first test transcribes each form and its
-signs against the source's statements, and a unit test pins each gradient's sign by its effect
-on one surface (a positive `p_g` alone gives the right wing half a downward gust, body z
-being down). MIL-HDBK-1797
-states the lateral and vertical forms with `2 L_v` and `2 L_w` and matching scale-length
-definitions; which convention is question 3.
+with the gradients `p_g = ∂w_g/∂y`, `q_g = ∂w_g/∂x` and `r_g = -∂v_g/∂x`: `J`'s only
+entries are `J_zy = p_g`, `J_zx = q_g` and `J_yx = -r_g` (a row per velocity component, a
+column per position component, body axes). MIL-HDBK-1797 states the lateral and vertical forms
+with `2 L_v` and `2 L_w` and matching scale-length definitions; which convention is question 3.
+
+**The rotary gusts' signs.** The sources leave `H_q`'s and `H_r`'s signs open: the forms carry
+± and ∓, and MathWorks' Dryden blocks offer three variants (+q −r, +q +r and −q +r), because
+rotary gusts are usually added to the body rates in stability derivatives, where conventions
+differ. Here they aren't added to anything: `J` is the field's own spatial gradient, read at
+each surface's point, so the signs follow from the frozen-turbulence picture rather than from
+a convention. A point a distance `x` ahead of the CG meets the air the CG meets `x / V` later,
+so `∂w_g/∂x = (1/V) dw_g/dt` and `∂v_g/∂x = (1/V) dv_g/dt`: `H_q` takes the upper sign,
+`+ (s / V)`, and `H_r`, through `r_g`'s minus, the upper sign too, `- (s / V)` (MathWorks'
+"+q −r"). The span filters `1 / (1 + (4 b / (π V)) s)` and `1 / (1 + (3 b / (π V)) s)` are the
+specification's. `p_g` has its own noise, and its sign is its definition's. Step 2's first test
+transcribes each form against the source's statements, and unit tests pin each sign by its
+effect at one point:
+
+- a positive `p_g` alone gives the right wing half a downward gust (body z down);
+- below `H_q`'s span-filter corner, the vertical gust at a point `l` behind the CG trails the
+  CG's by `l / V`: a ramp in `w_g` reaches the tail's point late, not early;
+- the same for the lateral gust at the fin's point, through `r_g`.
 
 **Scale lengths and intensities** follow the specification's regimes, by the CG's height above
 the terrain under it, `h`:
@@ -91,7 +113,10 @@ the terrain under it, `h`:
 - Medium and high altitude, from 2,000 ft: `L_u = L_v = L_w = 1,750 ft`, and the intensity read
   from the specification's probability-of-exceedance chart at the severity's level. The chart's
   rows, their reading uncertainty and their provenance are committed before step 2's tests.
-- Between 1,000 and 2,000 ft, each quantity interpolated linearly in `h`.
+- Between 1,000 and 2,000 ft, each quantity interpolated linearly in `h`: one set of filters
+  whose scale lengths and intensities move with height, not MathWorks' interpolation between
+  the two regimes' outputs, so the memory holds one set of states and the gusts stay one
+  process through the band.
 - Below 10 ft, held at 10 ft's values. That includes the ground: a parked aircraft's CG stands
   about 4 ft up, and in a gusty wind it rocks on its struts, which the cockpit taxi review will
   feel.
