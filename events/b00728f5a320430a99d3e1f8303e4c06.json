@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-12-08T04:06:13+00:00",
+  "reason": "full verify of the lane head 48fe17f (M7 step 2a) in vfs-verify",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "b76c3593ca6e43b587b2bc208763b842",
+  "updated_at": "2026-12-08T02:36:13+00:00"
+}
