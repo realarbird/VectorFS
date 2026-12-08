@@ -2,13 +2,19 @@
 //! surface, queried on its runway, taxiways, aprons and outside its pavement, resolved by the
 //! contact material resolver, against the sources' materials and M4's priorities.
 
-use super::{material, taxi::profile::ground_profile};
+use super::{
+    assembly::Assembly,
+    material,
+    taxi::{Taxi, profile::ground_profile, tests::IDLE},
+};
+use crate::{aerodynamics::mass_properties, terrain::AnalyticTerrain};
 use serde_json::Value;
 use std::{fs, path::PathBuf, sync::Arc};
 use vfs_core::{
     flight_model::{GroundHandlingDefinition, GroundMaterial},
-    math::DEG,
-    types::{TerrainQuality, TerrainSample, TerrainSampler, TerrainSurface},
+    geodesy::{from_ecef, ned_basis, to_ecef},
+    math::{DEG, Vec3, add, cross, dot, hypot, rotate, scale, sub, unit},
+    types::{TerrainQuality, TerrainSample, TerrainSampler, TerrainSurface, neutral_controls},
 };
 use vfs_world::{
     SurfaceSnapshot,
@@ -26,8 +32,7 @@ fn world() -> PathBuf {
 /// The world's KJAC surface over the surface golden test's fixture tiles: with the runways
 /// and the pavement bake, as the app builds it, or with the runways alone.
 fn surface(pavement: bool) -> SurfaceSnapshot {
-    let geoid = Geoid::parse_pgm(&fs::read(world().join("../../public/assets/geoid-egm96-15.pgm")).unwrap());
-    let mut out = SurfaceSnapshot::new(Arc::new(geoid.unwrap()));
+    let mut out = bare();
     let airport = find_airport("KJAC").unwrap();
     if pavement {
         out.set_airport(&airport).unwrap();
@@ -35,6 +40,17 @@ fn surface(pavement: bool) -> SurfaceSnapshot {
     } else {
         out.set_runways(&airport.runways).unwrap();
     }
+    tiles(out)
+}
+
+/// A surface with the geoid and nothing else.
+fn bare() -> SurfaceSnapshot {
+    let geoid = Geoid::parse_pgm(&fs::read(world().join("../../public/assets/geoid-egm96-15.pgm")).unwrap());
+    SurfaceSnapshot::new(Arc::new(geoid.unwrap()))
+}
+
+/// `out` with the fixture's KJAC tiles.
+fn tiles(mut out: SurfaceSnapshot) -> SurfaceSnapshot {
     let manifest: Value =
         serde_json::from_slice(&fs::read(world().join("tests/fixtures/manifest.json")).unwrap()).unwrap();
     let region = manifest["regions"].as_array().unwrap().iter().find(|r| r["icao"] == "KJAC").unwrap();
@@ -519,4 +535,405 @@ fn kjac_tagged_taxiways_answer_explicit_materials() {
     assert!(disagreements.is_empty());
     assert!(explicit > 0, "no tagged taxiway point answered");
     assert!(identities.values().all(|ids| ids.len() == 1) && all.len() == identities.len());
+}
+
+// The real-terrain measurement (m7-solver-convergence.md, "Real terrain under the gear"): what
+// the solver-convergence note's candidate (c), one canonical plane under the CG for every
+// tire's rows, costs on KJAC's surface, beside today's binding, which takes each wheel's rows
+// on the canonical plane under that wheel. A measurement, not a gate: it prints and asserts
+// only its own geometry.
+
+/// The trainer standing: its CG's height over the canonical plane under it, and each wheel
+/// center's offset from the CG (nose, left main, right main) along the plane's forward, right
+/// and down, the centers as the binding takes them.
+#[derive(Debug)]
+struct Stance {
+    cg_height: f64,
+    offsets: [Vec3; 3],
+}
+
+/// The stance after 15 s braked at idle with 144 kg of fuel on the harness's level plane: the
+/// static hold's run-up before its throttle ramps.
+fn stance() -> Stance {
+    let mut taxi = Taxi::new(0.0, 144.0, [0.0; 2]).unwrap();
+    let mut controls = neutral_controls();
+    controls.brake_left = 1.0;
+    controls.brake_right = 1.0;
+    controls.throttle = IDLE;
+    for _ in 0..15 * 120 {
+        taxi.tick(&controls).unwrap();
+    }
+    let s = taxi.state;
+    let at = from_ecef(s.position_ecef);
+    let sample = taxi.env.terrain.sample(at.lat, at.lon);
+    let n = unit(sample.normal);
+    let plane = to_ecef(at.lat, at.lon, sample.height_ellipsoid);
+    let nose = rotate(s.attitude, [1.0, 0.0, 0.0]);
+    let forward = unit(sub(nose, scale(n, dot(nose, n))));
+    let right = cross(scale(n, -1.0), forward);
+    let body = mass_properties(&taxi.aircraft, taxi.legacy.fuel);
+    let mut offsets = [[f64::NAN; 3]; 3];
+    Assembly::from_gear(
+        s.attitude,
+        &body,
+        &taxi.aircraft.gear,
+        taxi.profile.steering.as_ref(),
+        s.caster_angle,
+        |g, center| {
+            let i = taxi.aircraft.gear.iter().position(|x| x.id == g.id).unwrap();
+            let d = rotate(s.attitude, center);
+            offsets[i] = [dot(d, forward), dot(d, right), -dot(d, n)];
+            Ok(None)
+        },
+    )
+    .unwrap();
+    let stance = Stance { cg_height: dot(n, sub(s.position_ecef, plane)), offsets };
+    eprintln!(
+        "stance: CG {:.4} m over the plane, pitch {:.4} deg, roll {:.4} deg, caster {:.4} deg; wheel centers \
+         over the plane {:.4?} m, radii {:?} m; offsets (forward, right, down) {:.4?} m",
+        stance.cg_height,
+        dot(nose, n).asin() / DEG,
+        dot(rotate(s.attitude, [0.0, 1.0, 0.0]), n).asin() / DEG,
+        s.caster_angle / DEG,
+        stance.offsets.map(|o| stance.cg_height - o[2]),
+        taxi.aircraft.gear.iter().map(|g| g.radius).collect::<Vec<_>>(),
+        stance.offsets,
+    );
+    stance
+}
+
+/// What (c) and today's binding take under the stance at one placement and heading.
+#[derive(Clone, Copy, Debug)]
+struct Pose {
+    /// Each wheel's angle between the CG's canonical normal and its own, rad.
+    angle: [f64; 3],
+    /// Each wheel's height above the CG's plane, as (c) takes it, less its height above its
+    /// own plane, as today's binding takes it, m.
+    moved: [f64; 3],
+    /// Today's binding: the angle between the mains' own canonical normals, rad.
+    mains: f64,
+    /// No sample held fallback data.
+    resolved: bool,
+}
+
+fn between(a: Vec3, b: Vec3) -> f64 {
+    hypot(&cross(a, b)).atan2(dot(a, b))
+}
+
+/// The stance with its CG over `lat`, `lon` (on the ellipsoid's normal there, at the stance's
+/// height over the canonical plane sampled there), at each of 24 headings, every 15 degrees
+/// from true north.
+fn poses(terrain: &dyn TerrainSampler, stance: &Stance, lat: f64, lon: f64) -> [Pose; 24] {
+    let sample = terrain.sample(lat, lon);
+    let resolved = sample.quality != TerrainQuality::Stale;
+    let n = unit(sample.normal);
+    let plane = to_ecef(lat, lon, sample.height_ellipsoid);
+    let [north, _, down] = ned_basis(lat, lon);
+    let cg = sub(plane, scale(down, stance.cg_height / -dot(n, down)));
+    let cg_height = dot(n, sub(cg, plane));
+    let level = unit(sub(north, scale(n, dot(north, n))));
+    let beside = cross(scale(n, -1.0), level);
+    std::array::from_fn(|h| {
+        let (sin, cos) = (15.0 * h as f64 * DEG).sin_cos();
+        let forward = add(scale(level, cos), scale(beside, sin));
+        let right = cross(scale(n, -1.0), forward);
+        let mut pose = Pose { angle: [0.0; 3], moved: [0.0; 3], mains: 0.0, resolved };
+        let mut normals = [[0.0; 3]; 3];
+        for (i, o) in stance.offsets.iter().enumerate() {
+            let offset = add(add(scale(forward, o[0]), scale(right, o[1])), scale(n, -o[2]));
+            let center = add(cg, offset);
+            let at = from_ecef(center);
+            let own = terrain.sample(at.lat, at.lon);
+            pose.resolved &= own.quality != TerrainQuality::Stale;
+            let up = unit(own.normal);
+            let point = to_ecef(at.lat, at.lon, own.height_ellipsoid);
+            pose.angle[i] = between(n, up);
+            pose.moved[i] = cg_height + dot(n, offset) - dot(up, sub(center, point));
+            normals[i] = up;
+        }
+        pose.mains = between(normals[1], normals[2]);
+        pose
+    })
+}
+
+/// The stance, its geometry checked on the harness's own sloped world, whose normal is the
+/// origin's everywhere: every angle is zero, every wheel moves by the planes' offset alone
+/// (under a micrometer this close to the origin), and every wheel center stands within its
+/// tire's radius of the plane.
+fn checked_stance() -> Stance {
+    let stance = stance();
+    let radii = [0.23, 0.3, 0.3];
+    for (o, r) in stance.offsets.iter().zip(radii) {
+        let height = stance.cg_height - o[2];
+        assert!(height > r - 0.1 && height < r, "a wheel center {height} m over the plane");
+    }
+    let world = AnalyticTerrain::sloped(40.0 * DEG, -75.0 * DEG, 0.0, 0.03, -0.02);
+    for (lat, lon) in [(40.0, -75.0), (40.00001, -74.99998), (39.99997, -75.00002)] {
+        for pose in poses(&world, &stance, lat * DEG, lon * DEG) {
+            assert!(pose.resolved);
+            assert!(pose.angle.iter().chain([&pose.mains]).all(|&a| a < 1e-12), "{pose:?}");
+            assert!(pose.moved.iter().all(|m| m.abs() < 1e-6), "{pose:?}");
+        }
+    }
+    stance
+}
+
+/// The placements' categories.
+const CATEGORIES: [&str; 6] =
+    ["runway centerline", "runway edges", "taxiway centerlines", "aprons", "grass 10 m", "grass 30 m"];
+
+/// The distance from `p` to the nearest paved edge, the runways' and every feature's, negative
+/// on pavement.
+fn paved(features: &[Feature], strips: &[Strip], p: Point) -> f64 {
+    let runways = strips.iter().map(|r| {
+        let (s, across) = r.place(p);
+        let outside = (-s).max(s - r.length).max(0.0).hypot((across - r.half).max(0.0));
+        if outside > 0.0 { outside } else { -s.min(r.length - s).min(r.half - across) }
+    });
+    features.iter().map(|f| edge(f, p)).chain(runways).fold(f64::INFINITY, f64::min)
+}
+
+/// Every placement, with its category, every 5 m: the runway's centerline and 1 m inside its
+/// edges; the taxiways' centerlines off the runway; a 5 m grid more than 1 m inside each apron;
+/// and lines 10 and 30 m outside every paved edge, kept where the nearest paved edge is within
+/// 0.5 m of that, one to a square meter.
+fn placements(features: &[Feature], strips: &[Strip]) -> Vec<(usize, Point)> {
+    let mut out = Vec::new();
+    let mut beside = Vec::new();
+    for strip in strips {
+        let mut s = 0.0;
+        while s <= strip.length {
+            out.push((0, strip.at(s, 0.0)));
+            out.push((1, strip.at(s, strip.half - 1.0)));
+            out.push((1, strip.at(s, 1.0 - strip.half)));
+            for d in [10.0, 30.0] {
+                beside.push((d, strip.at(s, strip.half + d)));
+                beside.push((d, strip.at(s, -strip.half - d)));
+            }
+            s += 5.0;
+        }
+    }
+    let on_runway = |p: Point| {
+        strips.iter().any(|r| {
+            let (s, across) = r.place(p);
+            s > 1.0 && s < r.length - 1.0 && across < r.half - 1.0
+        })
+    };
+    for feature in features {
+        let mut edges = Vec::new();
+        if let Some((line, width)) = &feature.corridor {
+            out.extend(along(line, 5.0).into_iter().filter(|&p| !on_runway(p)).map(|p| (2, p)));
+            edges.extend(line.windows(2).map(|e| (e[0], e[1], width / 2.0)));
+        } else {
+            let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
+            for p in &feature.rings[0] {
+                for i in 0..2 {
+                    lo[i] = lo[i].min(p[i]);
+                    hi[i] = hi[i].max(p[i]);
+                }
+            }
+            let mut y = lo[1];
+            while y <= hi[1] {
+                let mut x = lo[0];
+                while x <= hi[0] {
+                    if edge(feature, [x, y]) < -1.0 {
+                        out.push((3, [x, y]));
+                    }
+                    x += 5.0;
+                }
+                y += 5.0;
+            }
+        }
+        edges.extend(feature.rings.iter().flat_map(|r| r.windows(2)).map(|e| (e[0], e[1], 0.0)));
+        for (a, b, half) in edges {
+            let length = (b[0] - a[0]).hypot(b[1] - a[1]);
+            if length == 0.0 {
+                continue;
+            }
+            let t = [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
+            let mut s = 0.0;
+            while s <= length {
+                for d in [10.0, 30.0] {
+                    for side in [1.0, -1.0] {
+                        let reach = side * (half + d);
+                        beside.push((d, [a[0] + t[0] * s + reach * t[1], a[1] + t[1] * s - reach * t[0]]));
+                    }
+                }
+                s += 5.0;
+            }
+        }
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    for (d, p) in beside {
+        if (paved(features, strips, p) - d).abs() <= 0.5
+            && seen.insert((d as i64, p[0].round() as i64, p[1].round() as i64))
+        {
+            out.push((if d == 10.0 { 4 } else { 5 }, p));
+        }
+    }
+    out
+}
+
+/// Every placement's poses on `terrain`, over the machine's threads.
+fn measure(
+    terrain: &SurfaceSnapshot,
+    chart: &Chart,
+    stance: &Stance,
+    at: &[(usize, Point)],
+) -> Vec<[Pose; 24]> {
+    let threads = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
+    std::thread::scope(|scope| {
+        let parts: Vec<_> = at
+            .chunks(at.len().div_ceil(threads).max(1))
+            .map(|part| {
+                scope.spawn(move || {
+                    part.iter()
+                        .map(|&(_, p)| {
+                            let [lat, lon] = chart.geodetic(p);
+                            poses(terrain, stance, lat, lon)
+                        })
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        parts.into_iter().flat_map(|part| part.join().unwrap()).collect()
+    })
+}
+
+/// A number read from a pose for a wheel.
+type Metric = dyn Fn(&Pose, usize) -> f64;
+
+/// One sample: its placement, heading and wheel (3 for the mains' pair), and its value.
+type Sampled = (usize, usize, usize, f64);
+
+/// The median, the 99th percentile (nearest rank) and the largest sample.
+fn spread(mut values: Vec<Sampled>) -> Option<(f64, f64, Sampled)> {
+    values.sort_by(|a, b| a.3.total_cmp(&b.3));
+    let rank = |q: f64| values[((q * values.len() as f64).ceil() as usize).max(1) - 1].3;
+    Some((rank(0.5), rank(0.99), *values.last()?))
+}
+
+#[test]
+#[ignore = "the real-terrain measurement's geometry, without KJAC; by hand"]
+fn under_the_gear_geometry_on_the_harness_world() {
+    checked_stance();
+}
+
+#[test]
+#[ignore = "the real-terrain measurement, run once; by hand, in release"]
+fn under_the_gear_on_kjac() {
+    let stance = checked_stance();
+    let mut chart = None;
+    let features = bake(&mut chart);
+    let chart = chart.unwrap();
+    let airport = find_airport("KJAC").unwrap();
+    let strips: Vec<Strip> = airport.runways.iter().map(|r| Strip::new(&chart, r)).collect();
+    let at = placements(&features, &strips);
+    let world = surface(true);
+    // The world as the app builds it; then, for attribution, the runway's patch without the
+    // pavement bake, and the DEM alone.
+    let layers = [&world, &surface(false), &tiles(bare())].map(|layer| measure(layer, &chart, &stance, &at));
+    let kept: Vec<bool> =
+        (0..at.len()).map(|i| layers.iter().all(|l| l[i].iter().all(|p| p.resolved))).collect();
+    let where_ = |(i, h, w, _): Sampled| {
+        let p = at[i].1;
+        let [lat, lon] = chart.geodetic(p);
+        let sample = world.sample(lat, lon);
+        let runway = strips.iter().map(|r| r.place(p)).map(|(s, a)| format!(" runway ({s:.1}, {a:.1})"));
+        format!(
+            "at ({:.1}, {:.1}) heading {} {}, {:.1} m from pavement,{} {:?} {}",
+            p[0],
+            p[1],
+            15 * h,
+            ["nose", "left", "right", "mains"][w],
+            paved(&features, &strips, p),
+            runway.collect::<String>(),
+            sample.quality,
+            sample.tile_key
+        )
+    };
+    let samples = |layer: usize, category: usize, wheels: &[usize], value: &Metric| {
+        let mut out = Vec::new();
+        for (i, poses) in layers[layer].iter().enumerate() {
+            if at[i].0 == category && kept[i] {
+                for (h, pose) in poses.iter().enumerate() {
+                    out.extend(wheels.iter().map(|&w| (i, h, w, value(pose, w))));
+                }
+            }
+        }
+        out
+    };
+    let angle = |p: &Pose, w: usize| p.angle[w];
+    let moved = |p: &Pose, w: usize| p.moved[w].abs();
+    let mains = |p: &Pose, _: usize| p.mains;
+    let relative = |p: &Pose, _: usize| (p.moved[1] - p.moved[2]).abs();
+    eprintln!(
+        "KJAC under the gear: {} placements, {} dropped for held fallback data, 24 headings",
+        at.len(),
+        kept.iter().filter(|&&k| !k).count()
+    );
+    for (category, name) in CATEGORIES.iter().enumerate() {
+        let count = (0..at.len()).filter(|&i| at[i].0 == category && kept[i]).count();
+        eprintln!("\n{name}: {count} placements");
+        let metrics: [(&str, &Metric, f64); 2] = [("angle (rad)", &angle, 0.04), ("|d| (m)", &moved, 0.010)];
+        for (label, value, mark) in metrics {
+            for (wheels, which) in [(&[0][..], "nose"), (&[1, 2][..], "mains")] {
+                let all = samples(0, category, wheels, value);
+                let over = all.iter().filter(|s| s.3 > mark).count();
+                if let Some((median, p99, max)) = spread(all) {
+                    eprintln!(
+                        "  {label} {which}: median {median:.3e}, p99 {p99:.3e}, max {:.3e} {}; over {mark}: {over}",
+                        max.3,
+                        where_(max)
+                    );
+                }
+            }
+            // Attribution: the samples over the mark, or, if none, the top 1%; each to the DEM's
+            // own relief where the DEM alone gives at least half the world's value, else to the
+            // runway's patch where the runway alone does, else to the pavement bake.
+            let all = samples(0, category, &[0, 1, 2], value);
+            let Some((_, p99, _)) = spread(all.clone()) else { continue };
+            let over = all.iter().any(|s| s.3 > mark);
+            let chosen: Vec<_> = all.iter().filter(|s| if over { s.3 > mark } else { s.3 >= p99 }).collect();
+            let mut shares = [0usize; 3];
+            for &&(i, h, w, v) in &chosen {
+                let runway = value(&layers[1][i][h], w);
+                let dem = value(&layers[2][i][h], w);
+                shares[if dem >= 0.5 * v {
+                    0
+                } else if runway >= 0.5 * v {
+                    1
+                } else {
+                    2
+                }] += 1;
+            }
+            eprintln!(
+                "  {label} attribution of {} samples {}: DEM {}, runway {}, pavement {}",
+                chosen.len(),
+                if over { "over the mark" } else { "at or above p99" },
+                shares[0],
+                shares[1],
+                shares[2]
+            );
+        }
+        let today: [(&str, &Metric); 2] = [
+            ("today: the mains' angle (rad)", &mains),
+            ("(c) against today: |d_left - d_right| (m)", &relative),
+        ];
+        for (label, value) in today {
+            if let Some((median, p99, max)) = spread(samples(0, category, &[3], value)) {
+                eprintln!("  {label}: median {median:.3e}, p99 {p99:.3e}, max {:.3e} {}", max.3, where_(max));
+            }
+        }
+        for (layer, surface) in [(1, "runway alone"), (2, "DEM alone")] {
+            let largest = |value: &Metric| {
+                samples(layer, category, &[0, 1, 2], value).into_iter().map(|s| s.3).fold(0.0, f64::max)
+            };
+            eprintln!(
+                "  {surface}: largest angle {:.3e} rad, largest |d| {:.3e} m",
+                largest(&angle),
+                largest(&moved)
+            );
+        }
+    }
 }

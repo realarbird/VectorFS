@@ -8,6 +8,9 @@ the trial's switch is off unless a test sets it. Every number from the trial is 
 run before the gates were written; the gates' own results come from one run of (c) as
 proposed, after this note's review.
 
+Revised 8 December 2026: [Real terrain under the gear](#real-terrain-under-the-gear), a
+measurement of (c) on KJAC's surface, defined and committed before it ran.
+
 ## The finding
 
 Through the engine, the replay gate's circuit (m7-replay-gate.md, step 3) can't take off or
@@ -386,9 +389,10 @@ where it acts today: lower, when its strut stands on a bump with the tread above
 (the trial's largest, 3.2 mm), or by the planes' offset (0.26 mm at most in the gates'
 world). Its moment about the CG changes by the force times that distance, under 0.25% of the
 friction's own moment, whose lever is the CG's height above the ground, about 1.3 m. The
-struts' loads, their points and so their moments don't change. On real terrain a wheel on another
-facet than the CG's slips in the CG's plane, so its friction leaves its own facet by the
-angle between the two, as on the bumps, where the bumps revision accepted 0.04 rad. And
+struts' loads, their points and so their moments don't change. On real terrain a wheel
+where the terrain's normal differs from the CG's slips in the CG's plane, so its friction
+leaves its own plane by the angle between the two, as on the bumps, where the bumps revision
+accepted 0.04 rad: measured on KJAC [below](#real-terrain-under-the-gear). And
 a skidding pair whose rows are now the same row hands its sideways load over slowly (below).
 
 ### The tests (c) changes by design
@@ -424,6 +428,134 @@ is weaker:
 
 No other test states the clear-wheel rule. `compressed_treads_slip_where_they_meet_the_surface`
 covers loaded treads, which (c) doesn't change, and passes under (c) unchanged.
+
+## Real terrain under the gear
+
+Revision of 8 December 2026, at the lead's request: written, committed and pushed before it
+ran, and run once.
+
+Every gate below flies `AnalyticTerrain`, whose normal is the origin's everywhere, so none of
+them measures what (c) costs where the terrain under the CG and under a wheel differ, which
+step 6's KJAC taxi review will meet. This section measures it on KJAC's surface, beside what
+today's binding does at the same places. It's a measurement, not a gate: nothing here passes
+or fails (c) unless the review makes it a gate. The code is test-only and ignored, run by hand
+in release: `kjac::under_the_gear_on_kjac`, and its geometry check on the harness's world,
+`kjac::under_the_gear_geometry_on_the_harness_world`.
+
+### The surface
+
+KJAC's world surface as the material gate (kjac.rs) builds it, as the app does: the surface
+golden test's fixture DEM tiles, the runway's patch and the pavement bake. A canonical sample
+there (vfs-world's `SurfaceSnapshot::sample`) takes:
+
+- its height bilinear in the DEM's texels at zoom 14, about 6.9 m at KJAC's latitude;
+- blended to the runway's patch: flat across, linear along from one threshold's elevation to
+  the other's, at full weight to 10 m beside the runway and 45 m beyond its ends, and fading
+  over 120 m more;
+- blended to the pavement's plane: the runway's grade along its axis, held flat beyond its
+  ends, at full weight on every paved feature, and fading over 10 m beside it;
+- its normal from central differences of those heights 8 m either side, east and north.
+
+So the contact surface has no triangles: the DEM's triangles are the render mesh's, not what a
+wheel samples. Its normal is continuous, a difference over 16 m, more than two texels, so a
+texel's edge bends it but can't step it. The surface's creases are the blends' edges and the
+pavement plane's two lines across the airport at the runway's ends. To say which of these the
+measurement finds, every placement is measured on two more surfaces: the runway's patch
+without the pavement bake (`surface(false)`, the material gate's other surface), and the DEM
+alone.
+
+### The stance
+
+The trainer, with the factory aircraft's gear (crates/vfs-sim/src/aircraft.rs) and 144 kg of
+fuel, standing after 15 s braked at idle on the harness's level plane (`Taxi::new` at heading
+0: the static hold's run-up before its throttle ramps). From it come the CG's height above the
+canonical plane under it and each wheel center's offset from the CG along the plane's forward,
+right and down, the centers as the binding takes them (`Assembly::from_gear`, the caster as it
+settled). The geometry check prints the stance: the CG 1.2969 m above the plane, pitched
+-3.96 deg; the wheel centers 0.200 m (the nose) and 0.254 m (the mains) above it.
+
+On KJAC the stance is carried to each placement and heading: the CG's canonical plane is
+sampled under the placement (`n`, `P`); the CG stands on the ellipsoid's normal through the
+placement, at the stance's height above that plane; the frame turns to the heading within the
+plane; and each wheel center stands at its offset. Every wheel is loaded in the stance, so
+every wheel counts as a loaded wheel. The geometry check runs the same code on the harness's
+sloped plane, where every angle must be zero and every move under a micrometer.
+
+### The placements
+
+In the pavement bake's local meters, every 5 m (the material gate's spacing on its taxiways
+and aprons; its runway's 25 m tightened to 5):
+
+- **runway centerline:** from threshold to threshold;
+- **runway edges:** 1 m inside each edge (the material gate's line), from threshold to
+  threshold;
+- **taxiway centerlines:** along each corridor's centerline, off the runway (the material
+  gate's test);
+- **aprons:** a 5 m grid over each polygon, more than 1 m inside it (the material gate's);
+- **grass 10 m and grass 30 m:** along lines 10 and 30 m outside every paved edge (the runway's
+  sides, each corridor's sides, each polygon's edges), kept where the nearest paved edge, the
+  runway's or any feature's, is within 0.5 m of 10 or 30 m, and one to a square meter.
+
+At each, 24 headings, every 15 degrees from true north. A placement where any of the three
+surfaces gives any sample held fallback data (quality `Stale`) is dropped and counted.
+
+### The numbers
+
+For each placement, heading and wheel, with `n_w` and `P_w` the canonical sample under the
+wheel's center, as today's binding takes it:
+
+- **the angle** between `n` and `n_w`: how far (c) turns the wheel's rows out of its own
+  plane;
+- **`d`**, `(h_cg + n.(R c)) - n_w.(x_c - P_w)`: the wheel center's height above the CG's
+  plane, as (c) takes it, less its height above its own plane, as today's binding takes it.
+  It's what (c) moves the wheel's rows by along the normal, before any roughness.
+
+And for each placement and heading, today's binding at the same place:
+
+- **the mains' angle**, between their own normals `n_left` and `n_right`: today the mains'
+  rows lie on planes this far apart, where (c) puts them on one;
+- **`|d_left - d_right|`:** what (c) changes in the mains' heights relative to each other.
+
+### Reported
+
+For each category, for the nose and for the mains together:
+
+- the median, the 99th percentile (nearest rank) and the largest of the angle and of `|d|`;
+  the largest with where it is: local meters, heading, wheel, its distance from the nearest
+  paved edge, its place along and across the runway, and the CG's sample's quality and tile;
+- how many samples are over the marks below;
+- the same three numbers for the mains' angle and for `|d_left - d_right|`;
+- the largest angle and `|d|` on each of the two other surfaces;
+- the attribution. Each sample over a mark (or, where none is, each at or above the
+  category's 99th percentile, all wheels together) goes to the DEM's own relief where the DEM
+  alone gives at least half the world's value at the same placement, heading and wheel; else
+  to the runway's patch, where the runway's surface gives at least half; else to the
+  pavement bake. A layer with more than half of them dominates.
+
+### What counts as concerning
+
+Decided before the run:
+
+1. **On pavement** (the runway's centerline and edges, the taxiways, the aprons): any wheel's
+   angle over 0.04 rad, the steepest tilt the bumps revision accepted for the rows
+   (m7-bumps-and-materials.md), or any `|d|` over 10 mm, the roughness field's largest height
+   under the profile, which gate 10 allows for the bumps.
+2. **Beside the pavement** (grass 10 m and 30 m): the same marks, reported the same way. Step
+   6's KJAC taxi stays on the pavement, so a mark there asks the review whether a gate leaves
+   it, not whether (c) holds on it.
+3. Today's mains' angle isn't marked: it's what (c) is compared with.
+
+If anything is concerning, the review has to decide:
+
+- whether (c) stands there as proposed, its angle and move accepted as the bumps revision
+  accepted the field's;
+- or whether the one plane should follow the gear rather than the CG: the plane through the
+  three wheels' canonical points, each sampled under its wheel whatever is in contact, so that
+  it doesn't switch either; or one plane for the mains alone, the nose on its own, since only
+  the mains' rows stall. Either is a new candidate, with its own trial and gates, as (c) had;
+- or whether what's found belongs to the world (a blend too short for the height it closes),
+  a finding for the surface rather than the binding;
+- and whether this measurement becomes a gate for step 6.
 
 ## Gates
 
