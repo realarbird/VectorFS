@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-08T19:55:07+00:00",
-  "reason": "full verify of lane head 5a03b978 (step 3 point 5)",
+  "expires_at": "2026-12-08T20:56:29+00:00",
+  "reason": "release timing: production_tick_cost (preliminary, cloud VM)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "3d1d8edc1cbf47ccb5ceaf6fa9ef943e",
-  "updated_at": "2026-12-08T19:55:07+00:00"
+  "state": "held",
+  "token": "e3b1b04c5fa84befb33726656f3cd3c6",
+  "updated_at": "2026-12-08T19:56:29+00:00"
 }
