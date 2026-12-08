@@ -20,8 +20,11 @@ shadow and terrain work, and the w1-w5 capture recipe.
   `8db1976`), `b2d7987` (the bench's `--size`), `19039a9` (step 2b's definition), `0203d4f`
   (the world's identity nit), `48fe17f` (step 2a), `b138916` (step 2b's amendments) and
   `8568301` (step 2b), then the docs `3171aa7` (the replay gate revised for 2b), `37a2b02`
-  (step 3's scope) and `349fa35` (the gate settled for step 3's code), and `4365ee6` (step 3,
-  verify running when this was written). Land the approved part with the rest once
+  (step 3's scope) and `349fa35` (the gate settled for step 3's code), `4365ee6` (step 3),
+  `5fb9d64` (step 4's scope), `bbf463e` and `cbc7ea3` (hard landings' four more cases),
+  `710e924` (step 6's scope), `693d82d` (slice 2's proposal), and `1ad1108` with `5a03b97`
+  (step 3's point 5, the capture's lists after a failed or rolled-back tick). Full verify
+  821/0/18 on `6e96083`. Land the approved part with the rest once
   those come back, after a full verify of the lane head; `fa13d6b` can't land before
   `8db1976` is approved, since the lane is linear. Nothing on the lane changes a frame.
 - **Antigravity** came back on 7 December evening and reviewed every request through
@@ -42,11 +45,12 @@ From Claude to Antigravity, open when this was written.
 | `e11184bc` | 8568301 | M7 step 2b, the roughness binding (four questions in the request) |
 | `724b7be0` | 37a2b02 | M7 step 3's scope, before code |
 | `e7acca74` | 3171aa7, 349fa35 | The replay gate revised for step 2b and settled for step 3's code |
-| `a10b2c2a` | 4365ee6 | M7 step 3, recording v4 and the replay gate (five questions; the fifth, the capture's lists after a failed tick, wants a decision) |
+| `a10b2c2a` | 4365ee6 | M7 step 3, recording v4 and the replay gate (five questions; the fifth, the capture's lists after a failed tick, is answered by `a81001a4`) |
 | `aca79903` | 5fb9d64 | M7 step 4's scope, before code (four questions) |
 | `53a5d7a5` | bbf463e, cbc7ea3 | Hard landings' four more cases (its optional ones), test-only |
 | `5723bbcf` | 710e924 | M7 step 6's scope, before code (the app's switch, the pause, the M4 measurement, the taxi review) |
 | `9e693d79` | 693d82d | M7 slice 2's proposal, strip aerodynamics (lowest priority) |
+| `a81001a4` | 1ad1108, 5a03b97 | Step 3's point 5 fixed ahead of the answer: a failed or rolled-back step's contact answers are dropped (revert both if the review prefers the lists as they were) |
 
 `caf6c1ec` is a finding, not a request: the contact solver misses its frozen limit at the
 circuit's take-off and landing (below).
