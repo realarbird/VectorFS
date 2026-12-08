@@ -937,3 +937,127 @@ fn under_the_gear_on_kjac() {
         }
     }
 }
+
+/// After the measurement's one run, its largest moves taken apart (not a second measurement):
+/// at each named placement, heading and wheel, the move `d` against the CG's plane's slope
+/// (its normal's, a central difference over 16 m) and the surface's own rise from the CG's
+/// ground point to the wheel's; the surface's slope over 1 m and the geoid's over 100 m; and
+/// the heights 4 and 8 m either side.
+#[test]
+#[ignore = "the real-terrain measurement's diagnosis, after its run; by hand, in release"]
+fn under_the_gear_diagnosis() {
+    let stance = checked_stance();
+    let mut chart = None;
+    let features = bake(&mut chart);
+    let chart = chart.unwrap();
+    let airport = find_airport("KJAC").unwrap();
+    let strips: Vec<Strip> = airport.runways.iter().map(|r| Strip::new(&chart, r)).collect();
+    let world = surface(true);
+    let shifted = |p: Point, axis: Point, k: f64| [p[0] + k * axis[0], p[1] + k * axis[1]];
+    let height = |p: Point| {
+        let [lat, lon] = chart.geodetic(p);
+        world.sample(lat, lon).height_ellipsoid
+    };
+    let geoid = |p: Point| {
+        let [lat, lon] = chart.geodetic(p);
+        world.geoid(lat, lon)
+    };
+    // The aprons' samples by the CG's depth inside its paved feature (`paved`: the depth inside
+    // the feature it is deepest in, so a lower bound on its distance from the grass): how many
+    // move over 10 mm, and the largest move.
+    let aprons: Vec<_> = placements(&features, &strips).into_iter().filter(|&(c, _)| c == 3).collect();
+    let bounds = [2.5, 5.0, 10.0, 20.0];
+    let mut bins = [(0usize, 0usize, 0.0f64); 5];
+    for (&(_, p), poses) in aprons.iter().zip(measure(&world, &chart, &stance, &aprons)) {
+        let depth = -paved(&features, &strips, p);
+        let bin = &mut bins[bounds.iter().take_while(|&&b| depth >= b).count()];
+        for m in poses.iter().flat_map(|pose| pose.moved) {
+            *bin = (bin.0 + 1, bin.1 + usize::from(m.abs() > 0.010), bin.2.max(m.abs()));
+        }
+    }
+    eprintln!(
+        "aprons by depth inside (under 2.5, 5, 10, 20 m, and beyond): (samples, over 10 mm, largest |d| m) {bins:.4?}"
+    );
+    // Today's offset between the mains along the runway's centerline: each placement's
+    // largest over the headings, every 100 m.
+    let centerline: Vec<_> = placements(&features, &strips).into_iter().filter(|&(c, _)| c == 0).collect();
+    let largest: Vec<(f64, f64)> = centerline
+        .iter()
+        .zip(measure(&world, &chart, &stance, &centerline))
+        .map(|(&(_, p), poses)| {
+            (
+                strips[0].place(p).0,
+                poses.iter().map(|pose| (pose.moved[1] - pose.moved[2]).abs()).fold(0.0, f64::max),
+            )
+        })
+        .collect();
+    let mut all: Vec<f64> = measure(&world, &chart, &stance, &centerline)
+        .iter()
+        .flat_map(|poses| poses.map(|pose| (pose.moved[1] - pose.moved[2]).abs()))
+        .collect();
+    all.sort_by(f64::total_cmp);
+    eprintln!(
+        "runway centerline: {} samples of today's |d_left - d_right|, the median {:.2} um, at ranks 25%, 50%, 75%: {:.2?} um",
+        all.len(),
+        all[all.len().div_ceil(2) - 1] * 1e6,
+        [0.25, 0.5, 0.75].map(|q| all[(q * all.len() as f64) as usize] * 1e6)
+    );
+    let [lat, lon] = chart.geodetic(strips[0].at(1000.0, 0.0));
+    eprintln!(
+        "runway centerline, 1000 m from the south threshold: d_left - d_right at headings 0, 15, .. 345 (um) {:.1?}",
+        poses(&world, &stance, lat, lon).map(|pose| (pose.moved[1] - pose.moved[2]) * 1e6)
+    );
+    let largest: Vec<_> = largest.into_iter().filter(|(s, _)| s.rem_euclid(100.0) < 2.5).collect();
+    eprintln!(
+        "runway centerline: (meters from the south threshold, today's largest |d_left - d_right| um) {:.1?}",
+        largest.iter().map(|&(s, d)| (s, d * 1e6)).collect::<Vec<_>>()
+    );
+    let midway = strips[0].at(strips[0].length / 2.0, 0.0);
+    let [lat, lon] = chart.geodetic(midway);
+    eprintln!(
+        "runway centerline, midway: d_left - d_right at headings 0, 15, .. 345 (um) {:.1?}",
+        poses(&world, &stance, lat, lon).map(|pose| (pose.moved[1] - pose.moved[2]) * 1e6)
+    );
+    for (name, p, heading, wheel) in [
+        ("aprons, the largest |d|", [-143.5, -890.5], 90, 0),
+        ("grass 10 m, the largest |d|", [-157.7, -896.7], 270, 0),
+        ("grass 30 m, the largest |d|", [144.0, -67.4], 270, 0),
+        ("runway centerline, midway", midway, 90, 0),
+        ("runway centerline, the largest angle", [297.7, 908.7], 15, 0),
+    ] {
+        let [lat, lon] = chart.geodetic(p);
+        let pose = poses(&world, &stance, lat, lon)[heading / 15];
+        let [north, east, down] = ned_basis(lat, lon);
+        let n = unit(world.sample(lat, lon).normal);
+        let tilt = [dot(n, east) / dot(n, down), dot(n, north) / dot(n, down)];
+        let axes = [[1.0, 0.0], [0.0, 1.0]];
+        let local = axes.map(|a| height(shifted(p, a, 0.5)) - height(shifted(p, a, -0.5)));
+        let tilt_geoid = axes.map(|a| (geoid(shifted(p, a, 50.0)) - geoid(shifted(p, a, -50.0))) / 100.0);
+        let (sin, cos) = (heading as f64 * DEG).sin_cos();
+        let o = stance.offsets[wheel];
+        let offset = [o[0] * sin + o[1] * cos, o[0] * cos - o[1] * sin];
+        let rise = height(shifted(p, offset, 1.0)) - height(p);
+        let predicted = rise - tilt[0] * offset[0] - tilt[1] * offset[1];
+        let profile = |a: Point| [-8.0, -4.0, 4.0, 8.0].map(|k| height(shifted(p, a, k)) - height(p));
+        eprintln!(
+            "{name}: ({:.1}, {:.1}), heading {heading}, wheel {wheel}, {:.1} m from pavement: d {:.4e} m, angle {:.3e} rad; \
+             the CG's plane's slope (east, north) {:.4?}, the surface's over 1 m {:.4?}, the geoid's {:.2e}, {:.2e}; \
+             the wheel's offset {:.3?} m, the surface's rise to it {:.4e} m, so d = rise - slope.offset = {:.4e} m; \
+             heights at -8, -4, 4, 8 m east {:.3?} m, north {:.3?} m",
+            p[0],
+            p[1],
+            paved(&features, &strips, p),
+            pose.moved[wheel],
+            pose.angle[wheel],
+            tilt,
+            local,
+            tilt_geoid[0],
+            tilt_geoid[1],
+            offset,
+            rise,
+            predicted,
+            profile(axes[0]),
+            profile(axes[1]),
+        );
+    }
+}

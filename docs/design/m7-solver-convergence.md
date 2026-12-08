@@ -9,7 +9,11 @@ run before the gates were written; the gates' own results come from one run of (
 proposed, after this note's review.
 
 Revised 8 December 2026: [Real terrain under the gear](#real-terrain-under-the-gear), a
-measurement of (c) on KJAC's surface, defined and committed before it ran.
+measurement of (c) on KJAC's surface, defined and committed before it ran, then run once.
+(c)'s cost is small on the runway and the taxiways, but up to 113 mm within 10 m of an
+apron's edge, which the definition counts as concerning, and up to 185 mm on the grass beside
+the pavement, which step 6's review crosses; the review decides
+([below](#what-the-review-has-to-decide)).
 
 ## The finding
 
@@ -556,6 +560,183 @@ If anything is concerning, the review has to decide:
 - or whether what's found belongs to the world (a blend too short for the height it closes),
   a finding for the surface rather than the binding;
 - and whether this measurement becomes a gate for step 6.
+
+### The run
+
+One run, on a91cc32 (the definition's commit), in release, in 7 s: 12,120 placements, none
+dropped, at 24 headings, 872,640 wheel samples. KJAC's airport lists its runway once per
+direction, so the runway's placements come once from each end; its 1,922.6 m isn't a
+multiple of 5 m, so the two sets interleave and the runway is placed about every 2.5 m. That
+is how the definition reads on this airport and is reported, not changed.
+
+The stance, as the geometry check printed it: the CG 1.2969 m above the plane, pitched
+-3.96 deg, rolled 0.009 deg, the caster at 0.19 deg; the wheel centers 0.2004 m (the nose)
+and 0.2542 and 0.2545 m (the mains) above the plane; their offsets from the CG (forward,
+right, down) (1.343, 0.000, 1.097), (-0.308, -1.220, 1.043) and (-0.308, 1.220, 1.042) m.
+
+**The angle** between the CG's normal and each wheel's, in rad:
+
+| Category | Placements | Nose: median, p99, max | Mains: median, p99, max | Over 0.04 rad |
+| --- | --- | --- | --- | --- |
+| Runway centerline | 770 | 2.115e-7, 2.120e-7, 7.148e-4 | 1.982e-7, 1.987e-7, 6.706e-4 | 0 |
+| Runway edges | 1,540 | 2.115e-7, 2.120e-7, 7.148e-4 | 1.982e-7, 1.987e-7, 6.706e-4 | 0 |
+| Taxiway centerlines | 921 | 2.115e-7, 3.370e-5, 5.062e-4 | 1.982e-7, 3.352e-5, 4.749e-4 | 0 |
+| Aprons | 3,595 | 2.116e-7, 1.425e-2, 2.875e-2 | 1.983e-7, 1.335e-2, 2.695e-2 | 0 |
+| Grass 10 m | 2,856 | 3.759e-4, 2.022e-2, 3.834e-2 | 3.507e-4, 1.899e-2, 3.605e-2 | 0 |
+| Grass 30 m | 2,438 | 4.928e-4, 7.223e-3, 1.396e-2 | 4.624e-4, 6.773e-3, 1.311e-2 | 0 |
+
+**The move `|d|`**, in mm:
+
+| Category | Nose: median, p99, max | Mains: median, p99, max | Over 10 mm |
+| --- | --- | --- | --- |
+| Runway centerline | 0.02998, 0.03924, 4.075 | 0.02776, 0.03682, 3.824 | 0 |
+| Runway edges | 0.02998, 0.03924, 4.075 | 0.02776, 0.03682, 3.824 | 0 |
+| Taxiway centerlines | 0.02999, 0.03923, 0.1394 | 0.02777, 0.03681, 0.1307 | 0 |
+| Aprons | 0.03186, 43.88, 113.3 | 0.02956, 41.09, 106.5 | 14,628 of 258,840 (5.7%) |
+| Grass 10 m | 0.9876, 76.58, 184.9 | 0.9287, 71.71, 172.0 | 60,954 of 205,632 (30%) |
+| Grass 30 m | 1.143, 45.13, 88.83 | 1.067, 42.33, 83.32 | 17,290 of 175,536 (9.9%) |
+
+**Today's binding** at the same places: the angle between the mains' own normals (rad), and
+`|d_left - d_right|` (mm), today's offset between the mains' planes, which (c) removes:
+
+| Category | Mains' angle: median, p99, max | `\|d_left - d_right\|`: median, p99, max |
+| --- | --- | --- |
+| Runway centerline | 3.836e-7, 5.942e-5, 1.295e-3 | 0.05455, 0.07125, 4.562 |
+| Runway edges | 3.836e-7, 5.941e-5, 1.295e-3 | 0.05455, 0.07125, 4.562 |
+| Taxiway centerlines | 3.836e-7, 2.645e-4, 5.551e-4 | 0.05456, 0.07124, 0.2526 |
+| Aprons | 3.839e-7, 2.549e-2, 5.061e-2 | 0.05494, 80.02, 193.1 |
+| Grass 10 m | 6.532e-4, 3.661e-2, 6.649e-2 | 1.701, 116.3, 273.4 |
+| Grass 30 m | 8.960e-4, 1.249e-2, 2.512e-2 | 1.966, 78.23, 162.0 |
+
+**Where the largest are.** On the runway, at its ends: the largest angle 2.6 m inside the
+north threshold, the largest move at the south threshold, today's largest at the north end.
+On the taxiways, 7.5 m short of the line through the runway's north end, 66 to 91 m beside
+it. On the aprons, the largest move at (-143.5, -890.5) (bake meters east and north of its
+origin), the nose at heading 90, 1.2 m inside an apron's edge, 188.5 m beside the runway and
+77 m along it from its south threshold; the largest angle at (16.5, -785.5), 2.5 m inside an
+apron's edge, 304 m beside the runway. On grass 10 m, the largest move at (-157.7, -896.7),
+the nose at heading 270, by the same apron; on grass 30 m at (144.0, -67.4), 183 m beside the
+runway's middle. At every largest value the
+CG's sample is `Patched` on the pavement and `Dem` on the grass, in tiles 14/3151/5982,
+14/3152/5981 and 14/3152/5982.
+
+**The other surfaces' largest** (angle rad, `|d|` mm). The runway alone, without the bake:
+7.148e-4 and 4.075 on the runway's centerline and edges, the same as the world's; 1.362e-2
+and 101.9 on the taxiways' placements; 1.837e-2 and 196.7 on the aprons'; 1.518e-2 and 82.90
+on grass 10 m; 1.396e-2 and 88.83 on grass 30 m, the same as the world's. The DEM alone:
+4.549e-3 and 30.34, 3.960e-3 and 22.61, 1.362e-2 and 101.9, 1.837e-2 and 196.7, 1.518e-2 and
+82.90, and 1.607e-2 and 97.59, in the same order.
+
+**The attribution**, as defined:
+
+| Category | Angle: samples, DEM / runway / pavement | `\|d\|`: samples, DEM / runway / pavement |
+| --- | --- | --- |
+| Runway centerline | 555 at or above p99: 539 / 16 / 0 | 555 at or above p99: 486 / 69 / 0 |
+| Runway edges | 1,109 at or above p99: 1,083 / 26 / 0 | 1,109 at or above p99: 934 / 175 / 0 |
+| Taxiway centerlines | 664 at or above p99: 650 / 14 / 0 | 664 at or above p99: 663 / 1 / 0 |
+| Aprons | 2,589 at or above p99: 91 / 0 / 2,498 | 14,628 over 10 mm: 1,913 / 1 / 12,714 |
+| Grass 10 m | 2,057 at or above p99: 69 / 0 / 1,988 | 60,954 over 10 mm: 11,792 / 8 / 49,154 |
+| Grass 30 m | 1,756 at or above p99: 1,756 / 0 / 0 | 17,290 over 10 mm: 17,290 / 0 / 0 |
+
+On the runway and the taxiways the rule doesn't say what it was meant to. Their top 1% sit at
+the floor (2.1e-7 rad, the ellipsoid's curvature over a wheel's 1.3 m; 0.039 mm, the geoid's
+slope, below), and the rule gives them to the DEM because the DEM alone is rougher at the
+same places, not because the DEM is what the world shows there. The rule was written for
+values above the floor and is reported as it ran. Their largest values are the runway
+patch's: the runway alone gives the same largest angle and move, at the runway's ends, where
+the patch holds the surface flat beyond each threshold.
+
+### What the run found
+
+Taken apart after the run (`kjac::under_the_gear_diagnosis`, test-only, ignored): diagnosis,
+not a second measurement, with the measurement's own code and nothing changed. At each case,
+at the run's printed position (to 0.1 m): `d`; the slope of the CG's plane (its normal's, east
+and north); the surface's own slope over 1 m; and the surface's rise from the CG's ground point
+to the wheel's, from which `rise - slope.offset` predicts `d`:
+
+| Case | `d` | CG's plane's slope | Surface's slope over 1 m | Predicted `d` | Heights 8 and 4 m west, 4 and 8 m east |
+| --- | --- | --- | --- | --- | --- |
+| Aprons, largest: nose, heading 90 | -114.5 mm | 0.0821, -0.0020 | 0.0020, 0.0057 | -107.5 mm | -1.298, -0.308, 0.008, 0.016 m |
+| Grass 10 m, largest: nose, heading 270 | 184.2 mm | 0.0606, -0.0216 | -0.0029, -0.0147 | 196.2 mm | 0.762, 0.387, 0.707, 1.731 m |
+| Grass 30 m, largest: nose, heading 270 | 89.0 mm | -0.0507, 0.0268 | -0.1145, 0.0237 | 85.7 mm | 0.545, 0.450, -0.330, -0.266 m |
+| Runway centerline, midway: nose, heading 90 | 0.025 mm | 0.0020, 0.0057 | 0.0020, 0.0057 | 0.026 mm | -0.016, -0.008, 0.008, 0.016 m |
+| Runway, the largest angle: nose, heading 15 | 2.4 mm | 0.0020, 0.0038 | 0.0020, 0.0057 | 2.4 mm | (north: 0.016 m at both 4 and 8 m) |
+
+1. **No angle reaches 0.04 rad,** on the pavement or beside it: the largest is 0.02875 on the
+   aprons and 0.03834 on grass 10 m. (c)'s largest angle to a wheel is 56 to 58% of today's
+   largest mains' angle in each category beside or on the aprons, as the CG lies between the
+   mains.
+2. **The move is concerning on the aprons,** as defined: 14,628 apron samples over 10 mm,
+   p99 44 mm at the nose, the largest 113 mm. All of them are within 10 m of an edge of their
+   apron: binned by the CG's depth inside its paved feature (a lower bound on its distance
+   from the grass), the samples over 10 mm are 6,514 of 10,944 under 2.5 m deep, 7,547 of
+   17,712 at 2.5 to 5 m, 567 of 33,552 at 5 to 10 m, and none of the 196,632 deeper, whose
+   largest move is 4.1 mm. On the runway and the taxiways (c)'s cost is small: at most
+   7.1e-4 rad and 4.1 mm, at the runway's ends, 0.14 mm on the taxiways. Beside the pavement,
+   30% of the grass-10-m samples and 10% of the grass-30-m samples move over 10 mm, up to
+   185 mm. The definition said a mark there asks only whether a step 6 gate leaves the
+   pavement, because step 6's KJAC taxi stays on it. That premise was wrong: the cockpit
+   taxi review (m7-adapter-step6.md) takes the trainer onto the grass beside the pavement and
+   back across the edge, its third item. So the grass marks matter to step 6 as much as the
+   aprons'. The definition stays as committed; this is its error, reported.
+3. **The cause is the canonical normal's reach, not the angle.** The world's normal is a
+   central difference of heights 8 m either side (vfs-world's `surface_normal`), so it's the
+   surface's slope over 16 m, not at the point. (c) takes a wheel's height above the plane
+   through the CG's ground point along that normal, so wherever the 16 m slope differs from
+   the slope across the 1.3 m to the wheel, the plane misses the wheel's ground by the
+   difference times 1.3 m. The predicted column follows that to within 7% in all five cases.
+   At the aprons' largest, the apron is flat (0.002), but 8 m west, inside the pavement's 10 m
+   blend, the surface lies 1.30 m below it, and the 16 m difference reads 0.082. The angle
+   between the CG's and the wheel's normals (0.024 rad there) misses it, because both
+   normals average much the same 16 m.
+4. **Do facets dominate?** There are no triangles in the contact surface. On the aprons and
+   10 m beside the pavement, the pavement bake's blend dominates (12,714 of 14,628 and 49,154
+   of 60,954 of the moves over 10 mm): a 10 m blend closing a height step of a meter or more
+   is a crease within the normal's reach. At 30 m, the DEM's own relief takes all of them: its
+   slope changes from one 6.9 m texel to the next (at grass 30 m's largest, the slope east
+   is -0.11 at the point and -0.02 and +0.02 four to eight meters either side), and in that
+   sense the DEM's facets, its texels, dominate there.
+5. **Today's binding at the same places.** Its heights are each wheel's own, so it has no such
+   move. Its directions are the same 16 m normals, though: at the aprons' largest, the CG's
+   normal is 0.080 rad off the apron's slope and the nose's own normal is within 0.024 rad
+   of the CG's, so today's nose rows lie at least 0.056 rad off the apron they roll on, beyond
+   the 0.04 rad the bumps revision accepted. Today's mains' planes are up to 0.051 rad apart
+   on the aprons, 0.066 rad on grass 10 m.
+6. **Today's mains' offset on KJAC's pavement.** On the runway and the taxiways,
+   `|d_left - d_right|` is the geoid's slope, about 3e-5 rad at KJAC, over the mains' 2.44 m:
+   the world's normal leaves the geoid out (it differences heights above mean sea level),
+   while its planes' points are ellipsoidal. Midway along the runway that predicts `d` to
+   within 4% (the table's runway row). The offset is a sinusoid in the heading, at most 71 um, the same all
+   along the runway (70.8 to 71.3 um every 100 m), and its pooled median, 0.05455 mm, sits
+   where half the headings fall below it and half above. Lined up with the runway, 19.6 deg
+   east of north, it's about 25 um (30.1 um at heading 15, 12.3 um at 30, printed by the
+   diagnosis). That's today's offset between the mains' planes on KJAC's runway: about twice
+   the 11.7 um that stalls the circuit's landing in the gates' world, so, scaled by the cause
+   (`dh x roll`) and not flown, today's landing stall would be about twice as large there at
+   the same roll rate. (c) removes the offset: its own move there is the geoid's slope over
+   one wheel's 1.3 m, 0.03 mm.
+
+### What the review has to decide
+
+The aprons' edges are concerning as defined, and the grass beside the pavement as much (item
+2), so, from the list written before the run:
+
+- **Whether (c) stands as proposed:** its cost is small on the runway and the taxiways, and
+  up to 113 mm within 10 m of an apron's edge and 185 mm 10 m beside the pavement, where
+  today's own rows already lie more than 0.04 rad off the ground at the aprons' largest;
+- **or whether the one plane should follow the gear:** the plane through the three wheels'
+  canonical ground points. Each wheel's ground point lies on it, so its `d` is zero to its
+  tilt's second order; its normal is the gear's own chord across 2.4 m, not a 16 m average;
+  and the mains' rows are still one row. My reading is that it answers both this finding and
+  item 6, but it's untried: a new candidate, needing its own trial and gates, and this
+  measurement rerun on it, defined first. One plane for the mains alone, the nose on its own,
+  is the other option listed; it leaves the nose's move but not the mains';
+- **or whether the world's normal is the finding:** its 16 m reach and the pavement's 10 m
+  blend put today's rows as far off the ground as (c)'s near an apron's edge, a finding for
+  the surface whichever binding lands;
+- **and whether this becomes a gate for step 6,** whose cockpit taxi review at KJAC taxis off
+  the runway onto a taxiway and crosses onto the grass beside the pavement and back, where
+  the moves are largest within 10 m of the edge.
 
 ## Gates
 
