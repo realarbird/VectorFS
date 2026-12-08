@@ -1,0 +1,11 @@
+{
+  "action": "renew",
+  "agent": "claude",
+  "expires_at": "2026-12-08T05:31:43+00:00",
+  "reason": "M7 step 3: the replay gate's dry runs and tests (side worktree)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "b76c3593ca6e43b587b2bc208763b842",
+  "updated_at": "2026-12-08T03:31:43+00:00"
+}
