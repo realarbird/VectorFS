@@ -1118,6 +1118,26 @@ fn replay_gate_changed_dependencies_fail_closed() {
         assert!(tick > 0 && target.ticks() == tick && target.paused, "{change:?}: at {tick}");
         let state: [u8; 32] = Sha256::digest(bits(&target.state)).into();
         assert_eq!(state, source.trace.states[tick as usize - 1], "{change:?}: not the last accepted state");
+        let kept = target.recording().unwrap();
+        let listed = |r: &Recording| {
+            (
+                r.body
+                    .materials
+                    .iter()
+                    .map(crate::recording::MaterialReference::identity)
+                    .collect::<std::collections::BTreeSet<_>>(),
+                r.body
+                    .edges
+                    .iter()
+                    .map(crate::recording::EdgeReference::identity)
+                    .collect::<std::collections::BTreeSet<_>>(),
+            )
+        };
+        let ((materials, edges), (all_materials, all_edges)) = (listed(&kept), listed(recording));
+        assert!(
+            materials.is_subset(&all_materials) && edges.is_subset(&all_edges),
+            "{change:?}: the rolled-back tick's answer stayed in the capture"
+        );
         eprintln!("{change:?}: stopped at tick {tick} with {error}");
     }
     // 6.4: a tile's content changed under the same key: the replay waits, consuming nothing,

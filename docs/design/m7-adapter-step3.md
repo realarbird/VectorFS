@@ -177,3 +177,56 @@ definition to the state's validation, which refuses it as before, admitted or no
 aircraft's clause stays: an aircraft with a flight model replays only v4, and it is the refusal
 check 7's relabelled recordings meet first. The contract test was not changed. Everything above then ran
 again on the fixed tree, with the same results as the first run.
+
+## Point 5: the capture keeps only accepted ticks' answers
+
+Raised in step 3's review request (`a10b2c2a`, point 5) and fixed since, ahead of the review's
+answer, so the review can judge the fix rather than the question; reverting it is one commit if
+the review prefers the lists as they were.
+
+**The defect.** The capture logged a material or edge as soon as the world answered it, as it
+logs terrain references. So a tick that failed, or that a replay rolled back, left its new
+answers in the lists: an answer the accepted history never asked for, or an earlier
+first-probe position than the accepted tick's. It can't break a replay (the world answers
+those probes the same at `begin_replay`), but the lists stop being "the answers the recorded
+flight asked for", and check 5's "no trace of the failed tick" held only where the failed tick
+probed nothing new.
+
+**The fix** (`engine.rs`): the capture notes what each step adds to the material and edge
+lists, and the unidentified flag if the step raised it, from the step's start. A step that
+fails before it commits its tick (an error from the sensors, the autopilot or the advance, or a
+`GroundSolveFailed` pause) drops its additions; a replay's rollback (`restore`, which follows
+exactly one step) drops that step's; anything else keeps them, including an accepted tick's if
+the snapshot after its commit fails. Terrain references keep their legacy behavior: v2 and v3
+bytes don't depend on this.
+
+**Two gaps in the first version** (1ad11086), found re-reading it before the review and closed
+in the commit after it:
+
+- Its tick began just before the advance, after the sensors. The sensors probe materials at the
+  first contact tick after an airborne one (every touchdown: the engine has no contact mean
+  yet). A replay whose world changed at the touchdown point would see the unlisted answer there
+  first, and the rollback would keep it. The gate can't reach this yet: the taxi's only such
+  tick is tick 0, where `begin_replay`'s probes catch any change first, and the circuit's
+  landing is blocked (`caf6c1ec`). So it's closed by construction: the step's start is the
+  tick's.
+- The unidentified flag is shared with terrain references, which are never dropped. Dropping a
+  step whose material raised the flag cleared it even if a terrain reference the step kept
+  lacked an identity too, and the recording would then not refuse. The capture now keeps the
+  first terrain issue on its own, and a drop returns the flag to it.
+
+**The evidence.** Check 6.3's during-replay cases gained an assertion (m7-replay-gate.md,
+"Revision for step 3's point 5"): after the stop, the target's own recording lists nothing the
+source's doesn't.
+
+- Without the fix it failed, as the defect predicts: the explicit grass answer that stopped the
+  replay at tick 5,010 stayed in the target's materials.
+- With the fix it passed, the replays stopping at the same ticks (5,010 and 4,833) with the
+  same causes.
+- With the fix, every other replay gate test passed unchanged, and so did the lifecycle,
+  systems contract and flight model contract tests.
+- For the flag, a unit test (`engine::capture_tests`): in one step an explicit material without
+  an identity, then terrain without one, and the step dropped. With the first version's drop it
+  failed (the flag cleared); with the fix it passed. Check 6.3's assertion and the tests above
+  ran again on the fix and passed: the replay gate's 8 (3 ignored, as before), lifecycle's
+  11, the systems contract's 3 and the flight model contract's 2, with clippy clean.

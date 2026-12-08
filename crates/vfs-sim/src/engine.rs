@@ -49,11 +49,45 @@ struct CaptureLog {
     edges: BTreeMap<(String, String, u8), EdgeReference>,
     unavailable: Option<UnavailableTerrain>,
     unidentified: Option<UnavailableTerrain>,
+    /// The first terrain reference without a complete identity: terrain references are never
+    /// dropped, so a dropped tick's unidentified contact answer leaves this in `unidentified`.
+    unidentified_terrain: Option<UnavailableTerrain>,
     changed: Option<UnavailableTerrain>,
     /// While a recording replays: the contact answers it lists, and the first answer during
     /// a tick that it doesn't.
     expected: Option<Expected>,
     diverged: Option<SimError>,
+    /// What the step in progress, or the last one, added: dropped if that step fails before it
+    /// commits its tick or a replay rolls it back, so the lists hold only the accepted ticks'
+    /// answers.
+    added: Vec<Added>,
+}
+/// One addition to the capture's contact lists by a tick.
+#[derive(Debug)]
+enum Added {
+    Material((String, String, u8, bool)),
+    Edge((String, String, u8)),
+    Unidentified,
+}
+impl CaptureLog {
+    /// A new step begins: what the last one added stays.
+    fn begin_tick(&mut self) {
+        self.added.clear();
+    }
+    /// The step in progress, or the last one, is undone: its additions go.
+    fn drop_tick(&mut self) {
+        for added in std::mem::take(&mut self.added) {
+            match added {
+                Added::Material(key) => {
+                    self.materials.remove(&key);
+                }
+                Added::Edge(key) => {
+                    self.edges.remove(&key);
+                }
+                Added::Unidentified => self.unidentified = self.unidentified_terrain.clone(),
+            }
+        }
+    }
 }
 /// The distinct contact answers a replaying recording lists.
 #[derive(Debug, Default)]
@@ -114,6 +148,7 @@ impl TerrainSampler for RecordingTerrain {
                 if !identified(&sample.content_identity) && log.unidentified.is_none() {
                     log.unidentified =
                         Some(UnavailableTerrain { tick: log.tick, tile_key: tile_key.clone() });
+                    log.added.push(Added::Unidentified);
                 }
                 let reference =
                     MaterialReference { tile_key, sample: sample.clone(), latitude: lat, longitude: lon };
@@ -126,8 +161,9 @@ impl TerrainSampler for RecordingTerrain {
                     let (tick, tile_key) = (log.tick, reference.tile_key.clone());
                     log.diverged = Some(SimError::ReplayContactChanged { tick, tile_key, cause });
                 }
-                if log.materials.len() <= MAX_REFERENCES {
-                    log.materials.entry(identity).or_insert(reference);
+                if log.materials.len() <= MAX_REFERENCES && !log.materials.contains_key(&identity) {
+                    log.added.push(Added::Material(identity.clone()));
+                    log.materials.insert(identity, reference);
                 }
             }
         }
@@ -143,6 +179,7 @@ impl TerrainSampler for RecordingTerrain {
                 if !identified(&edge.content_identity) && log.unidentified.is_none() {
                     log.unidentified =
                         Some(UnavailableTerrain { tick: log.tick, tile_key: tile_key.clone() });
+                    log.added.push(Added::Unidentified);
                 }
                 let reference = EdgeReference {
                     tile_key,
@@ -160,8 +197,9 @@ impl TerrainSampler for RecordingTerrain {
                     let (tick, tile_key) = (log.tick, reference.tile_key.clone());
                     log.diverged = Some(SimError::ReplayContactChanged { tick, tile_key, cause });
                 }
-                if log.edges.len() <= MAX_REFERENCES {
-                    log.edges.entry(identity).or_insert(reference);
+                if log.edges.len() <= MAX_REFERENCES && !log.edges.contains_key(&identity) {
+                    log.added.push(Added::Edge(identity.clone()));
+                    log.edges.insert(identity, reference);
                 }
             }
         }
@@ -177,9 +215,14 @@ impl TerrainSampler for RecordingTerrain {
                 log.unavailable =
                     Some(UnavailableTerrain { tick: log.tick, tile_key: sample.tile_key.clone() });
             }
-            if content_identity.is_none() && log.unidentified.is_none() {
-                log.unidentified =
-                    Some(UnavailableTerrain { tick: log.tick, tile_key: sample.tile_key.clone() });
+            if content_identity.is_none() {
+                let issue = UnavailableTerrain { tick: log.tick, tile_key: sample.tile_key.clone() };
+                if log.unidentified_terrain.is_none() {
+                    log.unidentified_terrain = Some(issue.clone());
+                }
+                if log.unidentified.is_none() {
+                    log.unidentified = Some(issue);
+                }
             }
             let reference = TerrainReference {
                 tile_key: sample.tile_key.clone(),
@@ -481,6 +524,9 @@ impl SimulationEngine {
         if dt.to_bits() != PHYSICS_DT.to_bits() {
             return Err(SimError::InvalidTimestep);
         }
+        // The step's contact answers are provisional until it commits its tick: a failure before
+        // then drops them, and so does a replay's rollback of the step (`restore`).
+        guard(&self.capture).begin_tick();
         if !self.paused && !self.state.crashed {
             let geo = from_ecef(self.state.position);
             if !self.terrain.ready(geo.lat, geo.lon) && self.contact_possible() {
@@ -512,12 +558,16 @@ impl SimulationEngine {
             {
                 command.enabled = false;
             }
-            let mut before = self.sensors(base, &controls, ground.as_ref())?;
+            let mut before = self
+                .sensors(base, &controls, ground.as_ref())
+                .inspect_err(|_| guard(&self.capture).drop_tick())?;
             if command.enabled {
                 crate::systems::guidance(&view, &controls, &self.environment, &aircraft, &mut before);
             }
             let mut controller = self.autopilot.clone();
-            let actual = controller.update(&mut command, &controls, &before, dt)?;
+            let actual = controller
+                .update(&mut command, &controls, &before, dt)
+                .inspect_err(|_| guard(&self.capture).drop_tick())?;
             let advanced = match &ground {
                 Some(profile) => crate::ground::live::advance_sensed(
                     base,
@@ -538,10 +588,13 @@ impl SimulationEngine {
                 )
                 .map(|state| (state, None)),
             };
+            if advanced.is_err() {
+                guard(&self.capture).drop_tick();
+            }
             let (state, ground_force) = match advanced {
                 Ok(advanced) => advanced,
-                // A failed contact solve commits nothing: no input, tick or state; the engine
-                // pauses with the failure, and resuming retries the tick.
+                // A failed contact solve commits nothing: no input, tick, state or contact
+                // answer; the engine pauses with the failure, and resuming retries the tick.
                 Err(SimError::GroundSolve { substep, reason }) if ground.is_some() => {
                     self.paused = true;
                     self.pause_reason =
@@ -727,7 +780,9 @@ impl SimulationEngine {
         self.last_actual = accepted.last_actual;
         self.ground_force = accepted.ground_force;
         self.events.truncate(accepted.events);
-        guard(&self.capture).tick = accepted.ticks;
+        let mut log = guard(&self.capture);
+        log.drop_tick();
+        log.tick = accepted.ticks;
     }
 }
 /// The engine's accepted state before a replayed tick, which the replay session holds for one
@@ -880,5 +935,65 @@ impl ReplaySession {
         } else {
             Ok(ReplayProgress::Advanced { tick: self.tick, snapshot: engine.snapshot()? })
         }
+    }
+}
+#[cfg(test)]
+mod capture_tests {
+    use super::*;
+    use crate::terrain::AnalyticTerrain;
+    use vfs_core::flight_model::GroundMaterial;
+
+    /// A plane whose terrain has no replay identity east of its origin, and whose ground west
+    /// of it answers an explicit material without one.
+    #[derive(Debug)]
+    struct Patchy(AnalyticTerrain);
+    impl TerrainSampler for Patchy {
+        fn sample(&self, lat: f64, lon: f64) -> TerrainSample {
+            self.0.sample(lat, lon)
+        }
+        fn geoid(&self, _lat: f64, _lon: f64) -> f64 {
+            0.0
+        }
+        fn ready(&self, _lat: f64, _lon: f64) -> bool {
+            true
+        }
+        fn replay_identity(&self, lat: f64, lon: f64) -> Option<String> {
+            (lon < 0.0).then(|| self.0.replay_identity(lat, lon)).flatten()
+        }
+        fn contact_material(&self, _lat: f64, lon: f64) -> Option<ContactMaterialSample> {
+            (lon < 0.0).then(|| ContactMaterialSample {
+                material: GroundMaterial::Grass,
+                inferred: false,
+                content_identity: String::new(),
+            })
+        }
+    }
+
+    /// Step 3's point 5: a dropped step takes its unidentified contact answer with it, but not
+    /// the issue of a terrain reference it kept.
+    #[test]
+    fn a_dropped_step_keeps_its_terrain_references_issue() {
+        let log = Arc::new(Mutex::new(CaptureLog::default()));
+        let terrain = RecordingTerrain {
+            source: Arc::new(Patchy(AnalyticTerrain::new(0.0, 0.0, 0.0))),
+            log: log.clone(),
+        };
+        // The material alone: dropping the step clears its issue.
+        guard(&log).begin_tick();
+        drop(terrain.contact_material(0.0, -0.001));
+        assert!(guard(&log).unidentified.is_some());
+        guard(&log).drop_tick();
+        assert!(guard(&log).materials.is_empty() && guard(&log).unidentified.is_none());
+        // The material, then terrain without an identity, in one step: the terrain reference
+        // stays, and so does its issue.
+        guard(&log).begin_tick();
+        drop(terrain.contact_material(0.0, -0.001));
+        drop(terrain.sample(0.0, 0.001));
+        guard(&log).drop_tick();
+        let log = guard(&log);
+        assert!(log.materials.is_empty(), "the dropped step's material stayed");
+        assert!(!log.references.is_empty(), "the terrain reference went");
+        assert!(log.unidentified.is_some(), "the kept terrain reference's issue went with the material's");
+        assert_eq!(log.unidentified, log.unidentified_terrain);
     }
 }
