@@ -25,25 +25,115 @@ use vfs_core::fdlibm::oracle::{cos, sin};
 use vfs_core::math::{Mat3, Quat, Vec3, add, cross, dot, hypot, qnormalize, rotate, scale, sub, unrotate};
 use vfs_core::{flight_model::NoseSteeringDefinition, types::GearDefinition};
 
+/// The solver-convergence trial (m7-solver-convergence.md): test-only, and off unless a test
+/// sets it on its thread or `VFS_TRIAL_COMMON_PLANE` names a mode for the whole test run.
 #[cfg(test)]
-thread_local! {
-    /// Test-only and off unless the solver-convergence trial sets it on its thread
-    /// (m7-solver-convergence.md): the binding puts every tyre's rows on one plane, and each
-    /// tread point is taken onto its surface along the normal even when the wheel is clear of it.
-    pub(crate) static COMMON_PLANE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+pub(crate) mod trial {
+    use std::cell::Cell;
+
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+    pub(crate) enum Mode {
+        #[default]
+        Off,
+        /// The proposal: every tyre's rows on the canonical plane under the CG, each wheel's
+        /// height above it from the CG's and the wheel's offset, and each tread point taken onto
+        /// it along the normal even when the wheel is clear of it.
+        Both,
+        /// The proposal without the signed depth: a clear tread keeps its rows at its lowest point.
+        PlaneOnly,
+        /// The proposal without the one plane: each wheel's rows on its own canonical plane.
+        SignedOnly,
+        /// The proposal with each wheel's height from its centre's and the plane's ECEF points, as
+        /// first flown.
+        EcefHeights,
+    }
+
+    thread_local! {
+        pub(crate) static MODE: Cell<Mode> = const { Cell::new(Mode::Off) };
+    }
+
+    pub(crate) fn mode() -> Mode {
+        match MODE.with(Cell::get) {
+            Mode::Off => match std::env::var("VFS_TRIAL_COMMON_PLANE").as_deref() {
+                Err(_) => Mode::Off,
+                Ok("plane") => Mode::PlaneOnly,
+                Ok("signed") => Mode::SignedOnly,
+                Ok("ecef") => Mode::EcefHeights,
+                Ok(_) => Mode::Both,
+            },
+            set => set,
+        }
+    }
 }
 
-/// Whether the trial's one plane is on (never outside the unit tests): set on the thread, or
-/// `VFS_TRIAL_COMMON_PLANE` set for the whole test run.
-pub(super) fn common_plane() -> bool {
+/// Whether the trial puts every tyre's rows on one plane (never outside the unit tests).
+pub(super) fn one_plane() -> bool {
     #[cfg(test)]
     {
-        COMMON_PLANE.with(std::cell::Cell::get) || std::env::var_os("VFS_TRIAL_COMMON_PLANE").is_some()
+        matches!(trial::mode(), trial::Mode::Both | trial::Mode::PlaneOnly | trial::Mode::EcefHeights)
     }
     #[cfg(not(test))]
     {
         false
     }
+}
+
+/// Whether the trial measures each wheel's height above the one plane from the CG's (never
+/// outside the unit tests).
+pub(super) fn heights_from_cg() -> bool {
+    #[cfg(test)]
+    {
+        matches!(trial::mode(), trial::Mode::Both | trial::Mode::PlaneOnly)
+    }
+    #[cfg(not(test))]
+    {
+        false
+    }
+}
+
+/// Whether the trial takes a clear tread's point onto its surface (never outside the unit tests).
+fn signed_depth() -> bool {
+    #[cfg(test)]
+    {
+        matches!(trial::mode(), trial::Mode::Both | trial::Mode::SignedOnly | trial::Mode::EcefHeights)
+    }
+    #[cfg(not(test))]
+    {
+        false
+    }
+}
+
+/// Whether any trial mode is on (never outside the unit tests): the bindings then build the
+/// struts' contacts apart from the rows', even without a rough ground.
+pub(super) fn trial_on() -> bool {
+    #[cfg(test)]
+    {
+        trial::mode() != trial::Mode::Off
+    }
+    #[cfg(not(test))]
+    {
+        false
+    }
+}
+
+/// Test-only: how far the trial moved a loaded wheel's rows, the largest over the wheels whose
+/// strut is compressed: from where the binding as it is puts the point they act at (on the
+/// wheel's own canonical plane, a clear tread at its lowest point; `as_is` is the assembly on
+/// those planes) to where the trial's `rows` put it, in metres.
+#[cfg(test)]
+pub(crate) fn rows_moved(attitude: Quat, as_is: &Assembly, rows: &Assembly, struts: &Assembly) -> f64 {
+    let attitude = qnormalize(attitude).unwrap();
+    (0..solver::WHEELS)
+        .filter_map(|i| {
+            let strut = struts.contacts[i]?;
+            let was = as_is.contacts[i]?;
+            let now = rows.contacts[i]?;
+            (strut.depth_m > 0.0).then(|| {
+                let up = unrotate(attitude, was.up_ecef);
+                hypot(&sub(now.surface_point_body, add(was.point_body, scale(up, was.depth_m.max(0.0)))))
+            })
+        })
+        .fold(0.0, f64::max)
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -244,11 +334,8 @@ impl Assembly {
             let point = add(wheel.centre_body, radial);
             let support_radius_m = wheel.radius_m * projected;
             let depth_m = support_radius_m - centre_height_m;
-            let surface_point = add(point, scale(up_body, if common_plane() { depth_m } else { depth_m.max(0.0) }));
-            #[cfg(test)]
-            if common_plane() {
-                solver::capture::moved(depth_m.min(0.0));
-            }
+            let surface_point =
+                add(point, scale(up_body, if signed_depth() { depth_m } else { depth_m.max(0.0) }));
             let forward_body = scale(cross(wheel.spin_axis_body, up_body), 1.0 / projected);
             let right_body = cross(forward_body, up_body);
             let forward = rotate(attitude, forward_body);

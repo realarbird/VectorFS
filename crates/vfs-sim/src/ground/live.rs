@@ -850,21 +850,27 @@ fn bind(tick: &Tick, legacy: &SimulationState, s: &State, rough: Option<Rough>) 
     let body = mass_properties(&tick.aircraft, legacy.fuel);
     let mut materials = [None; 3];
     let mut strut_surfaces = [None; 3];
+    #[cfg(test)]
+    let mut canonical_surfaces = [None; 3];
     let terrain = &tick.env.terrain;
     // The solver-convergence trial's one plane for every tyre's rows: the canonical surface
-    // under the CG (test-only, off unless the trial sets it).
-    let common = super::assembly::common_plane().then(|| {
+    // under the CG, and the CG's height above it (test-only, off unless the trial sets it).
+    let common = super::assembly::one_plane().then(|| {
         let at = from_ecef(s.position_ecef);
         let sample = terrain.sample(at.lat, at.lon);
-        (unit(sample.normal), to_ecef(at.lat, at.lon, sample.height_ellipsoid))
+        let up_ecef = unit(sample.normal);
+        let plane = to_ecef(at.lat, at.lon, sample.height_ellipsoid);
+        (up_ecef, plane, dot(up_ecef, sub(s.position_ecef, plane)))
     });
-    let rows_on = |canonical: Surface, centre_ecef: Vec3| match common {
-        Some((up_ecef, plane)) => {
-            let rows = Surface { up_ecef, centre_height_m: dot(up_ecef, sub(centre_ecef, plane)) };
-            #[cfg(test)]
-            super::solver::capture::moved(rows.centre_height_m - canonical.centre_height_m);
-            rows
-        }
+    let rows_on = |canonical: Surface, centre: Vec3, centre_ecef: Vec3| match common {
+        Some((up_ecef, plane, cg_height_m)) => Surface {
+            up_ecef,
+            centre_height_m: if super::assembly::heights_from_cg() {
+                cg_height_m + dot(up_ecef, rotate(s.attitude, centre))
+            } else {
+                dot(up_ecef, sub(centre_ecef, plane))
+            },
+        },
         None => canonical,
     };
     let (assembly, mass) = Assembly::from_gear(
@@ -897,7 +903,11 @@ fn bind(tick: &Tick, legacy: &SimulationState, s: &State, rough: Option<Rough>) 
                     rolling_resistance: resolved.rolling_resistance,
                 });
                 strut_surfaces[index] = Some(canonical);
-                return Ok(Some(rows_on(canonical, centre_ecef)));
+                #[cfg(test)]
+                {
+                    canonical_surfaces[index] = Some(canonical);
+                }
+                return Ok(Some(rows_on(canonical, centre, centre_ecef)));
             };
             let detail = terrain.contact_material(at.lat, at.lon);
             let resolved = material::resolve(&sample, detail.as_ref(), tick.profile)?;
@@ -924,23 +934,39 @@ fn bind(tick: &Tick, legacy: &SimulationState, s: &State, rough: Option<Rough>) 
                 rolling_resistance: resolved.rolling_resistance,
             });
             strut_surfaces[index] = Some(strut);
-            Ok(Some(rows_on(canonical, centre_ecef)))
+            #[cfg(test)]
+            {
+                canonical_surfaces[index] = Some(canonical);
+            }
+            Ok(Some(rows_on(canonical, centre, centre_ecef)))
         },
     )?;
-    let struts = match (rough, common) {
-        (None, None) => assembly,
-        _ => {
-            Assembly::from_gear(
-                s.attitude,
-                &body,
-                &tick.aircraft.gear,
-                Some(steering),
-                s.caster_angle,
-                |g, _| Ok(tick.gear.iter().position(|x| x.id == g.id).and_then(|i| strut_surfaces[i])),
-            )?
-            .0
-        }
+    let struts = if rough.is_none() && !super::assembly::trial_on() {
+        assembly
+    } else {
+        Assembly::from_gear(
+            s.attitude,
+            &body,
+            &tick.aircraft.gear,
+            Some(steering),
+            s.caster_angle,
+            |g, _| Ok(tick.gear.iter().position(|x| x.id == g.id).and_then(|i| strut_surfaces[i])),
+        )?
+        .0
     };
+    #[cfg(test)]
+    if super::assembly::trial_on() {
+        let as_is = Assembly::from_gear(
+            s.attitude,
+            &body,
+            &tick.aircraft.gear,
+            Some(steering),
+            s.caster_angle,
+            |g, _| Ok(tick.gear.iter().position(|x| x.id == g.id).and_then(|i| canonical_surfaces[i])),
+        )?
+        .0;
+        super::solver::capture::moved(super::assembly::rows_moved(s.attitude, &as_is, &assembly, &struts));
+    }
     Ok(Binding { assembly, struts, mass, materials })
 }
 

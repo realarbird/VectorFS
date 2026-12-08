@@ -392,6 +392,7 @@ pub(crate) mod capture {
 
     /// The integrator's context for the solves that follow, until it leaves another.
     pub(crate) fn note(note: Note) {
+        LAST_NOTE.with(|n| n.set(Some(note)));
         LOG.with(|log| {
             if let Some(log) = log.borrow_mut().as_mut() {
                 log.note = Some(note);
@@ -432,7 +433,22 @@ pub(crate) mod capture {
     ) {
         if let Some(dir) = std::env::var_os("VFS_SOLVER_STATS") {
             STATS.with(|stats| {
-                stats.borrow_mut().get_or_insert_with(|| Stats::new(dir)).add(a, velocity, limits, outcome)
+                let mut stats = stats.borrow_mut();
+                let stats = stats.get_or_insert_with(|| Stats::new(dir));
+                let (index, before) = (stats.solves, stats.largest_residual_mps);
+                stats.add(a, velocity, limits, stop.is_some(), outcome);
+                if residual(outcome).is_some_and(|r| r > before) {
+                    stats.largest_system = Some(Captured {
+                        index,
+                        a: *a,
+                        velocity,
+                        limits,
+                        stop,
+                        available_energy_j,
+                        outcome: *outcome,
+                        note: LAST_NOTE.with(std::cell::Cell::get),
+                    });
+                }
             });
         }
         LOG.with(|log| {
@@ -482,6 +498,11 @@ pub(crate) mod capture {
         inside_residual_decades: std::collections::BTreeMap<i32, usize>,
         /// The largest mismatches with both inside (or failed): (mismatch, residual, solve).
         worst: Vec<(f64, f64, usize)>,
+        /// The largest residuals: (residual, solve, kind), the kind 0 with no alike pair, 1 with
+        /// one not both inside, 2 with both inside, plus 10 with a stop row.
+        largest: Vec<(f64, usize, u8)>,
+        /// The solve with the largest residual, whole, for the replica.
+        largest_system: Option<Captured>,
     }
 
     fn decade(x: f64) -> i32 {
@@ -501,10 +522,19 @@ pub(crate) mod capture {
                 inside_decades: Default::default(),
                 inside_residual_decades: Default::default(),
                 worst: Vec::new(),
+                largest: Vec::new(),
+                largest_system: None,
             }
         }
 
-        fn add(&mut self, a: &Matrix, velocity: [f64; ROWS], limits: [Limits; WHEELS], outcome: &Result<Solution, Failure>) {
+        fn add(
+            &mut self,
+            a: &Matrix,
+            velocity: [f64; ROWS],
+            limits: [Limits; WHEELS],
+            stop: bool,
+            outcome: &Result<Solution, Failure>,
+        ) {
             let index = self.solves;
             self.solves += 1;
             self.failures += usize::from(outcome.is_err());
@@ -513,6 +543,24 @@ pub(crate) mod capture {
                 self.largest_residual_mps = self.largest_residual_mps.max(residual);
                 *self.decades.entry(decade(residual)).or_default() += 1;
             }
+            let kind = self.pair(a, velocity, limits, outcome, residual, index);
+            if residual.is_finite() {
+                self.largest.push((residual, index, kind + if stop { 10 } else { 0 }));
+                self.largest.sort_by(|x, y| y.0.total_cmp(&x.0));
+                self.largest.truncate(5);
+            }
+        }
+
+        /// Counts the solve's alike pair, if any; returns its kind (see `largest`).
+        fn pair(
+            &mut self,
+            a: &Matrix,
+            velocity: [f64; ROWS],
+            limits: [Limits; WHEELS],
+            outcome: &Result<Solution, Failure>,
+            residual: f64,
+            index: usize,
+        ) -> u8 {
             let mut pair = None;
             let mut alike = 1.0 - 1e-6;
             for i in 0..WHEELS {
@@ -526,14 +574,14 @@ pub(crate) mod capture {
                     }
                 }
             }
-            let Some((i, j)) = pair else { return };
+            let Some((i, j)) = pair else { return 0 };
             self.paired += 1;
             let inside = |w: usize| match outcome {
                 Ok(s) => super::hypot(&s.impulses[3 * w..3 * w + 2]) < limits[w].tire * (1.0 - 1e-9),
                 Err(_) => true,
             };
             if !(inside(i) && inside(j)) {
-                return;
+                return 1;
             }
             self.inside += 1;
             let mismatch = (velocity[3 * i + 1] - velocity[3 * j + 1]).abs();
@@ -544,6 +592,7 @@ pub(crate) mod capture {
             self.worst.push((mismatch, residual, index));
             self.worst.sort_by(|x, y| y.0.total_cmp(&x.0));
             self.worst.truncate(5);
+            2
         }
     }
 
@@ -556,7 +605,7 @@ pub(crate) mod capture {
             let thread = std::thread::current();
             let name = thread.name().unwrap_or("unnamed").replace([':', '/', ' '], "_");
             let json = format!(
-                "{{\"test\":{:?},\"solves\":{},\"failures\":{},\"largest_residual_mps\":{:?},\"decades\":{:?},\"paired\":{},\"inside\":{},\"inside_mismatch_decades\":{:?},\"inside_residual_decades\":{:?},\"worst\":{:?},\"largest_row_move_m\":{:?}}}\n",
+                "{{\"test\":{:?},\"solves\":{},\"failures\":{},\"largest_residual_mps\":{:?},\"decades\":{:?},\"paired\":{},\"inside\":{},\"inside_mismatch_decades\":{:?},\"inside_residual_decades\":{:?},\"worst\":{:?},\"largest\":{:?},\"largest_row_move_m\":{:?}}}\n",
                 thread.name().unwrap_or("unnamed"),
                 self.solves,
                 self.failures,
@@ -570,20 +619,26 @@ pub(crate) mod capture {
                     .iter()
                     .map(|(m, r, i)| [*m, if r.is_finite() { *r } else { -1.0 }, *i as f64])
                     .collect::<Vec<_>>(),
+                self.largest.iter().map(|(r, i, k)| [*r, *i as f64, f64::from(*k)]).collect::<Vec<_>>(),
                 MOVED.with(std::cell::Cell::get)
             );
             let path = std::path::Path::new(&self.dir).join(format!("{name}.json"));
             let _ = std::fs::create_dir_all(&self.dir);
             let _ = std::fs::write(path, json);
+            if let Some(system) = &self.largest_system {
+                let path = std::path::Path::new(&self.dir).join(format!("{name}.largest.json"));
+                let _ = std::fs::write(path, system.json());
+            }
         }
     }
 
     thread_local! {
         static STATS: RefCell<Option<Stats>> = const { RefCell::new(None) };
         static MOVED: std::cell::Cell<f64> = const { std::cell::Cell::new(0.0) };
+        static LAST_NOTE: std::cell::Cell<Option<Note>> = const { std::cell::Cell::new(None) };
     }
 
-    /// The trial's one plane moved a tyre row's application point this far along its normal, m;
+    /// The trial moved a loaded tyre's rows this far, m ([`crate::ground::assembly::rows_moved`]);
     /// the thread keeps the largest, and the stats report it.
     pub(crate) fn moved(metres: f64) {
         MOVED.with(|m| m.set(m.get().max(metres.abs())));
@@ -606,7 +661,9 @@ pub(crate) mod capture {
 
         /// The latest solves, oldest first.
         pub fn recent(&self) -> Vec<Captured> {
-            LOG.with(|log| log.borrow().as_ref().map_or_else(Vec::new, |log| log.recent.iter().cloned().collect()))
+            LOG.with(|log| {
+                log.borrow().as_ref().map_or_else(Vec::new, |log| log.recent.iter().cloned().collect())
+            })
         }
 
         /// The failures and the solves at or past the threshold, in order.
@@ -1422,19 +1479,144 @@ mod tests {
     #[test]
     fn the_mains_sideways_rows_stall_at_their_free_speeds_difference() {
         let a: Matrix = [
-            [0.13358340351217649, 5.8016912929313195e-6, -0.1321343205115271, 0.001380093779527252, 2.16398177745161e-5, 0.00015086968909724455, 0.0013706128216404959, 2.1639733866648766e-5, 0.00015086968909724455, -5.209289716031689e-7],
-            [5.8016912929313195e-6, 0.02811338475446106, -1.1188035063206714e-6, 0.000534581118026833, 0.0015589811168201198, -4.222470485989864e-6, -0.0005894014236209279, 0.001558974156856224, -4.222470485989864e-6, -0.022728831255534793],
-            [-0.1321343205115271, -1.1188035063206714e-6, 0.13227855352337758, 0.00012525086287808006, 2.4620977197780514e-6, 3.723993172036491e-5, 0.00012694255166885584, 2.462076862096257e-6, 3.723993172036491e-5, 3.5092599230711963e-9],
-            [0.001380093779527252, 0.000534581118026833, 0.00012525086287808006, 0.11435756066213318, -6.990540537639195e-5, -0.11233667742527441, 0.0009774370929629425, -6.990537252457594e-5, 0.00016332257472554591, -2.90923198871631e-5],
-            [2.16398177745161e-5, 0.0015589811168201198, 2.4620977197780514e-6, -6.990540537639195e-5, 0.0017667804388442378, 1.76872782191265e-7, 7.114135393925165e-5, 0.0017667724737400999, 1.7687278219125483e-7, 7.234990776026764e-6],
-            [0.00015086968909724455, -4.222470485989864e-6, 3.723993172036491e-5, -0.11233667742527441, 1.76872782191265e-7, 0.11254857929278167, 0.00016566242865649936, 1.7687277631926255e-7, 4.8579292781699936e-5, 9.879500224583913e-13],
-            [0.0013706128216404959, -0.0005894014236209279, 0.00012694255166885584, 0.0009774370929629425, 7.114135393925165e-5, 0.00016566242865649936, 0.11437388689140737, 7.114132102988459e-5, -0.11233433757134346, 2.9108067006600314e-5],
-            [2.1639733866648766e-5, 0.001558974156856224, 2.462076862096257e-6, -6.990537252457594e-5, 0.0017667724737400999, 1.7687277631926255e-7, 7.114132102988459e-5, 0.0017667645087070766, 1.768727763192727e-7, 7.234965265923493e-6],
-            [0.00015086968909724455, -4.222470485989864e-6, 3.723993172036491e-5, 0.00016332257472554591, 1.7687278219125483e-7, 4.8579292781699936e-5, -0.11233433757134346, 1.768727763192727e-7, 0.11254857929278167, 9.879500224583913e-13],
-            [-5.209289716031689e-7, -0.022728831255534793, 3.5092599230711963e-9, -2.90923198871631e-5, 7.234990776026764e-6, 9.879500224583913e-13, 2.9108067006600314e-5, 7.234965265923493e-6, 9.879500224583913e-13, 0.01992719463054363],
+            [
+                0.13358340351217649,
+                5.8016912929313195e-6,
+                -0.1321343205115271,
+                0.001380093779527252,
+                2.16398177745161e-5,
+                0.00015086968909724455,
+                0.0013706128216404959,
+                2.1639733866648766e-5,
+                0.00015086968909724455,
+                -5.209289716031689e-7,
+            ],
+            [
+                5.8016912929313195e-6,
+                0.02811338475446106,
+                -1.1188035063206714e-6,
+                0.000534581118026833,
+                0.0015589811168201198,
+                -4.222470485989864e-6,
+                -0.0005894014236209279,
+                0.001558974156856224,
+                -4.222470485989864e-6,
+                -0.022728831255534793,
+            ],
+            [
+                -0.1321343205115271,
+                -1.1188035063206714e-6,
+                0.13227855352337758,
+                0.00012525086287808006,
+                2.4620977197780514e-6,
+                3.723993172036491e-5,
+                0.00012694255166885584,
+                2.462076862096257e-6,
+                3.723993172036491e-5,
+                3.5092599230711963e-9,
+            ],
+            [
+                0.001380093779527252,
+                0.000534581118026833,
+                0.00012525086287808006,
+                0.11435756066213318,
+                -6.990540537639195e-5,
+                -0.11233667742527441,
+                0.0009774370929629425,
+                -6.990537252457594e-5,
+                0.00016332257472554591,
+                -2.90923198871631e-5,
+            ],
+            [
+                2.16398177745161e-5,
+                0.0015589811168201198,
+                2.4620977197780514e-6,
+                -6.990540537639195e-5,
+                0.0017667804388442378,
+                1.76872782191265e-7,
+                7.114135393925165e-5,
+                0.0017667724737400999,
+                1.7687278219125483e-7,
+                7.234990776026764e-6,
+            ],
+            [
+                0.00015086968909724455,
+                -4.222470485989864e-6,
+                3.723993172036491e-5,
+                -0.11233667742527441,
+                1.76872782191265e-7,
+                0.11254857929278167,
+                0.00016566242865649936,
+                1.7687277631926255e-7,
+                4.8579292781699936e-5,
+                9.879500224583913e-13,
+            ],
+            [
+                0.0013706128216404959,
+                -0.0005894014236209279,
+                0.00012694255166885584,
+                0.0009774370929629425,
+                7.114135393925165e-5,
+                0.00016566242865649936,
+                0.11437388689140737,
+                7.114132102988459e-5,
+                -0.11233433757134346,
+                2.9108067006600314e-5,
+            ],
+            [
+                2.1639733866648766e-5,
+                0.001558974156856224,
+                2.462076862096257e-6,
+                -6.990537252457594e-5,
+                0.0017667724737400999,
+                1.7687277631926255e-7,
+                7.114132102988459e-5,
+                0.0017667645087070766,
+                1.768727763192727e-7,
+                7.234965265923493e-6,
+            ],
+            [
+                0.00015086968909724455,
+                -4.222470485989864e-6,
+                3.723993172036491e-5,
+                0.00016332257472554591,
+                1.7687278219125483e-7,
+                4.8579292781699936e-5,
+                -0.11233433757134346,
+                1.768727763192727e-7,
+                0.11254857929278167,
+                9.879500224583913e-13,
+            ],
+            [
+                -5.209289716031689e-7,
+                -0.022728831255534793,
+                3.5092599230711963e-9,
+                -2.90923198871631e-5,
+                7.234990776026764e-6,
+                9.879500224583913e-13,
+                2.9108067006600314e-5,
+                7.234965265923493e-6,
+                9.879500224583913e-13,
+                0.01992719463054363,
+            ],
         ];
-        let velocity = [26.133700216111, -0.47170193368415414, 0.0891054268144498, 0.04055785454427152, -0.01608621815004129, 26.11158252126458, 0.03068029767272762, -0.01608813955704655, 26.17181371040186, 0.002960331153571156];
-        let limits = [Limits { tire: 0.0, brake: 0.0 }, Limits { tire: 15.501464908300719, brake: 0.0 }, Limits { tire: 11.838986298280702, brake: 0.0 }];
+        let velocity = [
+            26.133700216111,
+            -0.47170193368415414,
+            0.0891054268144498,
+            0.04055785454427152,
+            -0.01608621815004129,
+            26.11158252126458,
+            0.03068029767272762,
+            -0.01608813955704655,
+            26.17181371040186,
+            0.002960331153571156,
+        ];
+        let limits = [
+            Limits { tire: 0.0, brake: 0.0 },
+            Limits { tire: 15.501464908300719, brake: 0.0 },
+            Limits { tire: 11.838986298280702, brake: 0.0 },
+        ];
         let energy = 415573.3793984789;
         let residual = |budget: usize| {
             SWEEP_BUDGET.with(|b| b.set(budget));

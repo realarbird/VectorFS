@@ -2,6 +2,7 @@
 //! December): recording v4 through the engine's public API with the admitted installation.
 //! Test-only, since admission is a unit-test thread-local; each test holds its own `Admit`.
 use super::{
+    assembly::trial::Mode,
     live::{self, Admit},
     taxi::{
         START_HEIGHT_M, profile,
@@ -552,7 +553,7 @@ fn replay_gate_landing_diagnosis() {
             let out = out.clone();
             std::thread::Builder::new()
                 .name(format!("diagnosis-{name}"))
-                .spawn(move || diagnose(name, aircraft, seed, Flight::Circuit, false, out))
+                .spawn(move || diagnose(name, aircraft, seed, Flight::Circuit, Mode::Off, out))
                 .unwrap()
         })
         .collect();
@@ -562,10 +563,17 @@ fn replay_gate_landing_diagnosis() {
 }
 
 /// One tick's context for the capture: where the solves it made start, and the frame after it.
-fn tick_context(engine: &SimulationEngine, solves: (usize, usize), frame: Option<&str>) -> String {
+fn tick_context(
+    world: &World,
+    engine: &SimulationEngine,
+    solves: (usize, usize),
+    frame: Option<&str>,
+) -> String {
     let p = pose(&engine.state, &engine.environment);
+    let at = from_ecef(engine.state.position);
+    let east = dot(sub(to_ecef(at.lat, at.lon, 0.0), world.origin), ned_basis(START_LAT, START_LON)[1]);
     format!(
-        "{{\"tick\":{},\"time_s\":{:?},\"solves\":[{},{}],\"speed_mps\":{:?},\"height_m\":{:?},\"climb_mps\":{:?},\"pitch_rad\":{:?},\"pitch_rate\":{:?},\"contact_mode\":{},\"frame\":{}}}",
+        "{{\"tick\":{},\"time_s\":{:?},\"solves\":[{},{}],\"speed_mps\":{:?},\"height_m\":{:?},\"climb_mps\":{:?},\"pitch_rad\":{:?},\"pitch_rate\":{:?},\"north_m\":{:?},\"east_m\":{:?},\"heading_rad\":{:?},\"roll_rad\":{:?},\"roll_rate\":{:?},\"contact_mode\":{},\"frame\":{}}}",
         engine.ticks(),
         engine.state.time,
         solves.0,
@@ -575,16 +583,22 @@ fn tick_context(engine: &SimulationEngine, solves: (usize, usize), frame: Option
         p.climb,
         p.pitch,
         p.pitch_rate,
+        world.north_of(at.lat, at.lon),
+        east,
+        p.heading,
+        p.roll,
+        p.roll_rate,
         engine.state.contact_mode,
         frame.unwrap_or("null")
     )
 }
 
 /// Not the gate: the solver-convergence note's trial of one plane for every tyre's rows
-/// (m7-solver-convergence.md), off and on, over the taxi and the circuit at eight seeds with
-/// roughness and one without, each flight on its own thread. With `VFS_SOLVER_STATS` naming a
-/// directory each flight's solves are summarized there. By hand:
-/// `cargo test -p vfs-sim replay_gate_common_plane_trial -- --ignored --nocapture`.
+/// (m7-solver-convergence.md), off, on, each of its halves alone and as first flown, over the
+/// taxi and the circuit at eight seeds with roughness and one without, each flight on its own
+/// thread. With `VFS_SOLVER_STATS` naming a directory each flight's solves are summarized there;
+/// with `VFS_SOLVER_CAPTURE` naming one, each flight with the trial on writes its capture there.
+/// By hand: `cargo test -p vfs-sim replay_gate_common_plane_trial -- --ignored --nocapture`.
 #[test]
 #[ignore = "trial; by hand"]
 fn replay_gate_common_plane_trial() {
@@ -601,14 +615,23 @@ fn replay_gate_common_plane_trial() {
         cases.push((format!("circuit-rough-{seed}"), installation(), seed, Flight::Circuit));
     }
     cases.push(("circuit-smooth-172".to_owned(), smooth, 172, Flight::Circuit));
-    let runs: Vec<_> = [false, true]
+    let out = std::env::var_os("VFS_SOLVER_CAPTURE").map(std::path::PathBuf::from);
+    let modes = [
+        ("as-is", Mode::Off),
+        ("both", Mode::Both),
+        ("plane-only", Mode::PlaneOnly),
+        ("signed-only", Mode::SignedOnly),
+        ("ecef-heights", Mode::EcefHeights),
+    ];
+    let runs: Vec<_> = modes
         .into_iter()
-        .flat_map(|plane| cases.clone().into_iter().map(move |case| (plane, case)))
-        .map(|(plane, (name, aircraft, seed, flight))| {
-            let name = format!("{}-{name}", if plane { "plane" } else { "as-is" });
+        .flat_map(|mode| cases.clone().into_iter().map(move |case| (mode, case)))
+        .map(|((label, mode), (name, aircraft, seed, flight))| {
+            let name = format!("{label}-{name}");
+            let out = out.clone().filter(|_| mode != Mode::Off);
             std::thread::Builder::new()
                 .name(format!("trial-{name}"))
-                .spawn(move || diagnose(&name, aircraft, seed, flight, plane, None))
+                .spawn(move || diagnose(&name, aircraft, seed, flight, mode, out))
                 .unwrap()
         })
         .collect();
@@ -618,19 +641,19 @@ fn replay_gate_common_plane_trial() {
 }
 
 /// One case of [`replay_gate_landing_diagnosis`] or the trial: `flight` until its script ends
-/// or a tick pauses, with the trial's one plane when `plane`, and its capture written to `out`
-/// when given. Returns the case's line.
+/// or a tick pauses, with the trial in `mode`, and its capture written to `out` when given.
+/// Returns the case's line.
 fn diagnose(
     name: &str,
     aircraft: AircraftDefinition,
     seed: u32,
     flight: Flight,
-    plane: bool,
+    mode: Mode,
     out: Option<std::path::PathBuf>,
 ) -> String {
     use super::solver::capture::Capture;
     let _admit = Admit::new();
-    super::assembly::COMMON_PLANE.with(|c| c.set(plane));
+    super::assembly::trial::MODE.with(|c| c.set(mode));
     let capture = Capture::new(1e-7);
     let world = World::new(0, Change::None);
     let (mut engine, running) = engine_with(world.clone(), flight.start_m(), aircraft, seed);
@@ -648,7 +671,7 @@ fn diagnose(
         let snapshot = engine.step().unwrap();
         let frame = snapshot.flight_model.as_ref().and_then(|f| f.ground.as_ref());
         let frame_json = frame.map(|f| serde_json::to_string(f).unwrap());
-        let context = tick_context(&engine, (before, capture.solves()), frame_json.as_deref());
+        let context = tick_context(&world, &engine, (before, capture.solves()), frame_json.as_deref());
         let now_kept = capture.kept().len();
         if now_kept > kept {
             marked.push(context.clone());
@@ -687,8 +710,12 @@ fn diagnose(
         past(1e-6)
     );
     if let Some(dir) = out {
-        let failing: Vec<String> =
-            capture.recent().iter().filter(|c| paused.is_some_and(|p| c.index >= p)).map(|c| c.json()).collect();
+        let failing: Vec<String> = capture
+            .recent()
+            .iter()
+            .filter(|c| paused.is_some_and(|p| c.index >= p))
+            .map(|c| c.json())
+            .collect();
         let kept: Vec<String> = capture.kept().iter().map(|c| c.json()).collect();
         let json = format!(
             "{{\"case\":\"{name}\",\"seed\":{seed},\"outcome\":{:?},\"touchdown\":{:?},\"summary\":{:?},\"failing_tick\":[{}],\"kept\":[{}],\"marked\":[{}],\"last\":[{}],\"residuals\":[{}]}}",
@@ -699,12 +726,18 @@ fn diagnose(
             kept.join(","),
             marked.join(","),
             last.iter().cloned().collect::<Vec<_>>().join(","),
-            residuals.iter().map(|r| if r.is_finite() { format!("{r:?}") } else { "null".to_owned() }).collect::<Vec<_>>().join(",")
+            residuals
+                .iter()
+                .map(|r| if r.is_finite() { format!("{r:?}") } else { "null".to_owned() })
+                .collect::<Vec<_>>()
+                .join(",")
         );
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join(format!("{name}.json")), json).unwrap();
     }
-    format!("{name}: first wheel down after take-off at {touchdown:.3?} (s, speed, climb m/s); {outcome}; {summary}")
+    format!(
+        "{name}: first wheel down after take-off at {touchdown:.3?} (s, speed, climb m/s); {outcome}; {summary}"
+    )
 }
 
 /// Which flight (m7-replay-gate.md, "The flights").

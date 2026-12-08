@@ -513,12 +513,15 @@ impl Taxi {
         let body = mass_properties(&self.aircraft, self.legacy.fuel);
         let mut materials = [None; 3];
         let mut strut_surfaces = [None; 3];
+        let mut canonical_surfaces = [None; 3];
         // The solver-convergence trial's one plane for every tyre's rows, as production's binding
         // takes it (test-only, off unless the trial sets it).
-        let common = super::assembly::common_plane().then(|| {
+        let common = super::assembly::one_plane().then(|| {
             let at = from_ecef(s.position_ecef);
             let sample = self.terrain.sample(at.lat, at.lon);
-            (unit(sample.normal), to_ecef(at.lat, at.lon, sample.height_ellipsoid))
+            let up_ecef = unit(sample.normal);
+            let plane = to_ecef(at.lat, at.lon, sample.height_ellipsoid);
+            (up_ecef, plane, dot(up_ecef, sub(s.position_ecef, plane)))
         });
         let (assembly, mass) = Assembly::from_gear(
             s.attitude,
@@ -563,31 +566,49 @@ impl Taxi {
                 }
                 materials[index] = Some(material::resolve(&sample, None, &self.profile)?);
                 strut_surfaces[index] = Some(Surface { up_ecef, centre_height_m });
-                let canonical = Surface { up_ecef: plane_up, centre_height_m: dot(plane_up, sub(centre_ecef, plane)) };
+                let canonical =
+                    Surface { up_ecef: plane_up, centre_height_m: dot(plane_up, sub(centre_ecef, plane)) };
+                canonical_surfaces[index] = Some(canonical);
                 Ok(Some(match common {
-                    Some((up_ecef, plane)) => {
-                        let rows = Surface { up_ecef, centre_height_m: dot(up_ecef, sub(centre_ecef, plane)) };
-                        super::solver::capture::moved(rows.centre_height_m - canonical.centre_height_m);
-                        rows
-                    }
+                    Some((up_ecef, plane, cg_height_m)) => Surface {
+                        up_ecef,
+                        centre_height_m: if super::assembly::heights_from_cg() {
+                            cg_height_m + dot(up_ecef, rotate(s.attitude, centre))
+                        } else {
+                            dot(up_ecef, sub(centre_ecef, plane))
+                        },
+                    },
                     None => canonical,
                 }))
             },
         )?;
-        let struts = match (&self.ground, common) {
-            (None, None) => assembly,
-            _ => {
-                Assembly::from_gear(
-                    s.attitude,
-                    &body,
-                    &self.aircraft.gear,
-                    Some(steering),
-                    s.caster_angle,
-                    |g, _| Ok(gear.iter().position(|x| x.id == g.id).and_then(|i| strut_surfaces[i])),
-                )?
-                .0
-            }
+        let struts = if self.ground.is_none() && !super::assembly::trial_on() {
+            assembly
+        } else {
+            Assembly::from_gear(
+                s.attitude,
+                &body,
+                &self.aircraft.gear,
+                Some(steering),
+                s.caster_angle,
+                |g, _| Ok(gear.iter().position(|x| x.id == g.id).and_then(|i| strut_surfaces[i])),
+            )?
+            .0
         };
+        if super::assembly::trial_on() {
+            let as_is = Assembly::from_gear(
+                s.attitude,
+                &body,
+                &self.aircraft.gear,
+                Some(steering),
+                s.caster_angle,
+                |g, _| Ok(gear.iter().position(|x| x.id == g.id).and_then(|i| canonical_surfaces[i])),
+            )?
+            .0;
+            super::solver::capture::moved(super::assembly::rows_moved(
+                s.attitude, &as_is, &assembly, &struts,
+            ));
+        }
         Ok(Binding { assembly, struts, mass, materials })
     }
 
@@ -1269,6 +1290,29 @@ pub(super) mod tests {
             );
             assert!(k.envelope(1.0, 10.0) <= bound && bound <= angle.abs().max(1.0), "{angle} {rate}");
             assert!(k.fastest <= 0.001 && k.residual <= 1e-6, "{angle} {rate}");
+        }
+    }
+
+    /// Not a gate: the solver-convergence trial's look at the shimmy gate's parked kicks
+    /// (m7-solver-convergence.md), with the trial off and in each mode, every angle in full.
+    #[test]
+    #[ignore = "trial; by hand"]
+    fn trial_parked_kicks() {
+        use crate::ground::assembly::trial::{MODE, Mode};
+        for mode in [Mode::Off, Mode::Both, Mode::PlaneOnly, Mode::SignedOnly] {
+            MODE.with(|m| m.set(mode));
+            for (angle, rate) in [(5.0, 0.0), (-5.0, 0.0), (0.0, 3.0), (0.0, -3.0)] {
+                let k = kick(0.0, angle, rate);
+                let bound = k.envelope(0.0, 1.0);
+                eprintln!(
+                    "{mode:?}, parked, kicked {angle:+} deg at {rate:+} rad/s: start {:?}, first second {bound:?}, after {:?}, end {:?}, fastest {:e} m/s, residual {:e} m/s",
+                    k.start,
+                    k.envelope(1.0, 10.0),
+                    k.angles.last().unwrap(),
+                    k.fastest,
+                    k.residual
+                );
+            }
         }
     }
 
