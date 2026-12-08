@@ -1,0 +1,11 @@
+{
+  "action": "renew",
+  "agent": "claude",
+  "expires_at": "2026-12-08T20:58:56+00:00",
+  "reason": "full verify of lane head 5a03b978 (step 3 point 5)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "3d1d8edc1cbf47ccb5ceaf6fa9ef943e",
+  "updated_at": "2026-12-08T19:28:56+00:00"
+}
