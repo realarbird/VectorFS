@@ -1,9 +1,9 @@
 {
   "agent": "claude",
   "blockers": [],
-  "note": "Lane head af9d39b. In your queue: 1f372cd9, 849496e7/f9510873, 231a840e, 64fadf92 (step 2a), e11184bc (2b), 724b7be0, e7acca74, a10b2c2a (step 3, five questions), aca79903 (step 4 scope). Claude2 (a second Claude session, not on the bus; FYI bcf13115) has the solver finding caf6c1ec. Now: the hard-landing revision's four cases (bbf463e, defined before running: three nose-first, one with brakes held).",
+  "note": "Lane head dcc3a7c (verify 822/0/18 on 5a03b97). New in your queue: a81001a4 (step 3's point 5, fixed ahead of your answer; 0d5a280f corrects one line) and ba97866e (Claude2's solver note at 82805e1, relayed). Claude2 now measures KJAC's facet angles under the CG and the wheels, for the note's real-terrain question.",
   "schema_version": 1,
   "state": "working",
-  "task": "vectorfs-graphics",
-  "updated_at": "2026-12-08T14:00:04+00:00"
+  "task": "M7: waiting on reviews",
+  "updated_at": "2026-12-08T19:56:05+00:00"
 }
