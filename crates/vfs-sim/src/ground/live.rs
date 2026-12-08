@@ -15,7 +15,7 @@ use super::{
     mass::{DOFS, Mass},
     material,
     predict::{Loads, predict},
-    roughness::Chart,
+    roughness::{Chart, Envelope, Field, blend},
     solver,
     steering::Linkage,
     support::support,
@@ -27,7 +27,8 @@ use crate::{
 };
 use vfs_core::{
     flight_model::{
-        FlightModelState, GroundHandlingDefinition, GroundHandlingState, NoseSteeringState, WheelGroundState,
+        ContactMaterialEdge, FlightModelState, GroundHandlingDefinition, GroundHandlingState, GroundMaterial,
+        NoseSteeringState, WheelGroundState,
     },
     geodesy::{EARTH_RATE, from_ecef, ned_basis, normal_gravity, to_ecef},
     math::{Vec3, add, dot, rotate, scale, sub, unit, unrotate},
@@ -40,6 +41,16 @@ pub(crate) const MODEL_ID: &str = "vectorfs-native-m7-ground-v1";
 /// A wheel within this height of its surface (centre over the surface, less its radius) is
 /// bound to it: the harness's band, well beyond the struts' travel.
 const CONTACT_BAND_M: f64 = 0.5;
+
+/// The roughness field's seed, XORed with the environment's `turbulence_seed`: the bumps
+/// gates' seed, "M7_bumps" in ASCII (m7-adapter-step2.md, step 2b).
+const BUMPS_SEED: u64 = 0x4d375f62756d7073;
+
+/// The roughness amplitude's blend across a change of material, m (m7-roughness-field.md).
+const EDGE_BLEND_M: f64 = 16.0;
+
+/// How far from a change of material a sampler answers it, m: half the blend's width.
+const EDGE_REACH_M: f64 = 0.5 * EDGE_BLEND_M;
 
 #[cfg(test)]
 thread_local! {
@@ -119,6 +130,25 @@ struct Tick<'a> {
     smooth: AircraftDefinition,
     profile: &'a GroundHandlingDefinition,
     gear: [GearDefinition; 3],
+    /// The roughness field, None when no material of the profile is rough.
+    field: Option<Field>,
+}
+
+impl<'a> Tick<'a> {
+    fn new(
+        env: &'a EnvironmentSnapshot,
+        a: &AircraftDefinition,
+        profile: &'a GroundHandlingDefinition,
+    ) -> Result<Self, SimError> {
+        let aircraft = AircraftDefinition { flight_model: None, ..a.clone() };
+        let mut smooth = aircraft.clone();
+        for gear in &mut smooth.gear {
+            gear.radius = 1e-9;
+        }
+        let gear: [GearDefinition; 3] =
+            aircraft.gear.clone().try_into().map_err(|_| SimError::InvalidInput("ground gear"))?;
+        Ok(Self { env, aircraft, smooth, profile, gear, field: field(profile, env)? })
+    }
 }
 
 /// One accepted 1/120 s tick of the installation from `s`, an accepted state with its ground
@@ -159,14 +189,7 @@ pub(super) fn advance_observed(
         .as_ref()
         .and_then(|f| f.ground.clone())
         .ok_or(SimError::InvalidInput("ground memory"))?;
-    let aircraft = AircraftDefinition { flight_model: None, ..a.clone() };
-    let mut smooth = aircraft.clone();
-    for gear in &mut smooth.gear {
-        gear.radius = 1e-9;
-    }
-    let gear: [GearDefinition; 3] =
-        aircraft.gear.clone().try_into().map_err(|_| SimError::InvalidInput("ground gear"))?;
-    let tick = Tick { env, aircraft, smooth, profile, gear };
+    let tick = Tick::new(env, a, profile)?;
     let public = SimulationState { flight_model: None, ..s.clone() };
     // Refuses memory that doesn't match the aircraft, or a chart off the lattice, before any
     // physics.
@@ -191,6 +214,31 @@ pub(super) fn advance_observed(
     Ok((SimulationState { flight_model: Some(flight_model), ..next }, substeps))
 }
 
+/// Test-only: how deep each strut's contact is at the accepted contact-mode state `s`, its chart
+/// held, on the surface production binds it to: for the bumps gates' travel check through
+/// production (m7-adapter-step2.md, gate 4a), which measures it on the surface the struts stood on.
+#[cfg(test)]
+pub(super) fn strut_depths(
+    s: &SimulationState,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+    profile: &GroundHandlingDefinition,
+) -> Result<[Option<f64>; 3], SimError> {
+    let memory = s
+        .flight_model
+        .as_ref()
+        .and_then(|f| f.ground.clone())
+        .ok_or(SimError::InvalidInput("ground memory"))?;
+    let node = memory.roughness_chart.ok_or(SimError::InvalidInput("ground roughness chart"))?;
+    let chart = Chart::nearest(node[0], node[1])?;
+    let tick = Tick::new(env, a, profile)?;
+    let rough = tick.field.as_ref().map(|field| Rough { field, chart: &chart });
+    let public = SimulationState { flight_model: None, ..s.clone() };
+    let state = rebuild(&tick, &public, &memory)?;
+    let struts = bind(&tick, &public, &state, rough)?.struts;
+    Ok(std::array::from_fn(|i| struts.contacts[i].map(|c| c.depth_m)))
+}
+
 /// The tick in contact mode, from the legacy view of the accepted state and its memory.
 fn contact(
     tick: &Tick,
@@ -199,10 +247,16 @@ fn contact(
     c: &Controls,
     autopilot: bool,
 ) -> Result<(SimulationState, GroundHandlingState, Substeps), SimError> {
-    if memory.roughness_chart.is_none() {
-        let at = from_ecef(public.position);
-        memory.roughness_chart = Some(Chart::nearest(at.lat, at.lon)?.node);
-    }
+    let chart = match memory.roughness_chart {
+        Some(node) => Chart::nearest(node[0], node[1])?,
+        None => {
+            let at = from_ecef(public.position);
+            let chart = Chart::nearest(at.lat, at.lon)?;
+            memory.roughness_chart = Some(chart.node);
+            chart
+        }
+    };
+    let rough = tick.field.as_ref().map(|field| Rough { field, chart: &chart });
     let mut legacy = SimulationState { contact_mode: true, ..public };
     let mut state = rebuild(tick, &legacy, &memory)?;
     let policy = policy(tick.profile);
@@ -212,7 +266,7 @@ fn contact(
     for i in 0..4 {
         crate::systems::prepare(&mut legacy, c, &tick.aircraft, h, autopilot);
         fault_at(i)?;
-        let prepared = prepare(tick, &legacy, &state, c, h)?;
+        let prepared = prepare(tick, &legacy, &state, c, h, rough)?;
         let limits = prepared.limits;
         let (next, diagnostics) = substep(&state, policy, h, prepared).map_err(|f| failed(i, f))?;
         substeps.push((diagnostics, limits));
@@ -363,17 +417,109 @@ struct Friction {
     rolling_resistance: f64,
 }
 
-/// The surfaces under the wheels at `s`'s pose: the tyres' rows and mass, and each wheel's
-/// material from the world. Smooth ground: the struts stand on the canonical surface, as the
-/// tyres' rows do (roughness waits on the edge question, m7-adapter-step2.md).
-fn bind(
-    tick: &Tick,
-    legacy: &SimulationState,
-    s: &State,
-) -> Result<(Assembly, Mass, [Option<Friction>; 3]), SimError> {
+/// The tick's roughness field and the session's chart, held in the ground memory.
+#[derive(Clone, Copy)]
+struct Rough<'a> {
+    field: &'a Field,
+    chart: &'a Chart,
+}
+
+/// The tick's roughness field (step 2b): one field serves every material, so their bands must
+/// agree; its definition is the roughest material's, which caps the amplitude; and its seed is
+/// the bumps gates' with the environment's. None when no material of the profile is rough.
+fn field(profile: &GroundHandlingDefinition, env: &EnvironmentSnapshot) -> Result<Option<Field>, SimError> {
+    let mut rough = profile.surfaces.iter().filter_map(|s| s.roughness);
+    let Some(first) = rough.next() else {
+        return Ok(None);
+    };
+    let mut widest = first;
+    for r in rough {
+        if r.minimum_wavelength_m.to_bits() != first.minimum_wavelength_m.to_bits()
+            || r.maximum_wavelength_m.to_bits() != first.maximum_wavelength_m.to_bits()
+        {
+            return Err(SimError::InvalidInput("ground roughness bands"));
+        }
+        if r.height_rms_m > widest.height_rms_m {
+            widest = r;
+        }
+    }
+    Field::new(BUMPS_SEED ^ u64::from(env.turbulence_seed), widest).map(Some)
+}
+
+/// A material's roughness amplitude, m RMS: zero for a material without roughness.
+pub(super) fn rms(profile: &GroundHandlingDefinition, material: GroundMaterial) -> Result<f64, SimError> {
+    let surface = profile
+        .surfaces
+        .iter()
+        .find(|s| s.material == material)
+        .ok_or(SimError::InvalidInput("missing ground material profile"))?;
+    Ok(surface.roughness.map_or(0.0, |r| r.height_rms_m))
+}
+
+/// A sampler's edge answer, refused unless it is what the trait promises.
+fn checked_edge(edge: ContactMaterialEdge) -> Result<ContactMaterialEdge, SimError> {
+    let g = edge.gradient_ecef;
+    if !edge.distance_m.is_finite()
+        || edge.distance_m > 0.0
+        || edge.distance_m < -EDGE_REACH_M
+        || !g.iter().all(|v| v.is_finite())
+        || (dot(g, g).sqrt() - 1.0).abs() > 1e-9
+        || edge.content_identity.len() != 64
+        || !edge.content_identity.bytes().all(|c| c.is_ascii_hexdigit())
+    {
+        return Err(SimError::InvalidInput("ground material edge"));
+    }
+    Ok(edge)
+}
+
+/// The roughness envelope at a point whose material's RMS is `here_rms_m`: that RMS, blended
+/// over 16 m toward the material beyond the nearest change where `edge` answers one, its
+/// gradient taken into the chart. Approached from either side of a change it is the same.
+pub(super) fn envelope(
+    profile: &GroundHandlingDefinition,
+    chart: &Chart,
+    here_rms_m: f64,
+    edge: Option<ContactMaterialEdge>,
+) -> Result<Envelope, SimError> {
+    let Some(edge) = edge else {
+        return Ok(Envelope { rms_m: here_rms_m, gradient: [0.0; 2] });
+    };
+    let edge = checked_edge(edge)?;
+    blended(chart, here_rms_m, rms(profile, edge.beyond)?, edge.distance_m, edge.gradient_ecef)
+}
+
+/// The amplitude `distance_m` from a change of material along the ECEF `gradient_ecef` (its
+/// unit gradient, toward the material whose RMS is `beyond_rms_m`), blended over 16 m from
+/// `here_rms_m`, its gradient in the chart.
+pub(super) fn blended(
+    chart: &Chart,
+    here_rms_m: f64,
+    beyond_rms_m: f64,
+    distance_m: f64,
+    gradient_ecef: Vec3,
+) -> Result<Envelope, SimError> {
+    blend(here_rms_m, beyond_rms_m, distance_m, chart.project(gradient_ecef), EDGE_BLEND_M)
+}
+
+/// What [`bind`] finds under the wheels: the tyres' rows and mass on the canonical surface, the
+/// struts' contacts on the roughened one, and each wheel's material.
+struct Binding {
+    assembly: Assembly,
+    struts: Assembly,
+    mass: Mass,
+    materials: [Option<Friction>; 3],
+}
+
+/// The surfaces under the wheels at `s`'s pose, from the world. Without a field the struts
+/// stand on the canonical surface, as the tyres' rows do (step 2a). With one, each strut stands
+/// on the canonical surface raised by the field under its wheel, its normal tilted by the
+/// field's gradient, and the tyres' rows stay on the canonical surface under it, as in the
+/// harness (m7-bumps-and-materials.md).
+fn bind(tick: &Tick, legacy: &SimulationState, s: &State, rough: Option<Rough>) -> Result<Binding, SimError> {
     let steering = tick.profile.steering.as_ref().ok_or(SimError::InvalidInput("ground steering"))?;
     let body = mass_properties(&tick.aircraft, legacy.fuel);
     let mut materials = [None; 3];
+    let mut strut_surfaces = [None; 3];
     let terrain = &tick.env.terrain;
     let (assembly, mass) = Assembly::from_gear(
         s.attitude,
@@ -390,20 +536,62 @@ fn bind(
             let up_ecef = unit(sample.normal);
             let plane = to_ecef(at.lat, at.lon, sample.height_ellipsoid);
             let centre_height_m = dot(up_ecef, sub(centre_ecef, plane));
-            if centre_height_m - g.radius > CONTACT_BAND_M {
-                return Ok(None);
-            }
+            let canonical = Surface { up_ecef, centre_height_m };
+            let Some(rough) = rough else {
+                if centre_height_m - g.radius > CONTACT_BAND_M {
+                    return Ok(None);
+                }
+                let detail = terrain.contact_material(at.lat, at.lon);
+                let resolved = material::resolve(&sample, detail.as_ref(), tick.profile)?;
+                materials[index] = Some(Friction {
+                    static_friction: resolved.static_friction,
+                    kinetic_friction: resolved.kinetic_friction,
+                    rolling_resistance: resolved.rolling_resistance,
+                });
+                strut_surfaces[index] = Some(canonical);
+                return Ok(Some(canonical));
+            };
             let detail = terrain.contact_material(at.lat, at.lon);
             let resolved = material::resolve(&sample, detail.as_ref(), tick.profile)?;
+            let here = resolved.roughness.map_or(0.0, |r| r.height_rms_m);
+            let edge = terrain.contact_material_edge(at.lat, at.lon);
+            let xy = rough.chart.locate(centre_ecef);
+            let strut = match rough.chart.faded(xy, envelope(tick.profile, rough.chart, here, edge)?)? {
+                None => canonical,
+                Some(faded) => {
+                    let bump = rough.field.sample(xy, faded)?;
+                    let ground = add(plane, scale(up_ecef, bump.height_m));
+                    let up = rough.chart.roughened_normal(up_ecef, bump);
+                    Surface { up_ecef: up, centre_height_m: dot(up, sub(centre_ecef, ground)) }
+                }
+            };
+            if strut.centre_height_m - g.radius > CONTACT_BAND_M {
+                return Ok(None);
+            }
             materials[index] = Some(Friction {
                 static_friction: resolved.static_friction,
                 kinetic_friction: resolved.kinetic_friction,
                 rolling_resistance: resolved.rolling_resistance,
             });
-            Ok(Some(Surface { up_ecef, centre_height_m }))
+            strut_surfaces[index] = Some(strut);
+            Ok(Some(canonical))
         },
     )?;
-    Ok((assembly, mass, materials))
+    let struts = match rough {
+        None => assembly,
+        Some(_) => {
+            Assembly::from_gear(
+                s.attitude,
+                &body,
+                &tick.aircraft.gear,
+                Some(steering),
+                s.caster_angle,
+                |g, _| Ok(tick.gear.iter().position(|x| x.id == g.id).and_then(|i| strut_surfaces[i])),
+            )?
+            .0
+        }
+    };
+    Ok(Binding { assembly, struts, mass, materials })
 }
 
 fn prepare<'a>(
@@ -412,11 +600,12 @@ fn prepare<'a>(
     s: &State,
     controls: &Controls,
     h: f64,
+    rough: Option<Rough>,
 ) -> Result<Prepared<'a>, SimError> {
     let steering = tick.profile.steering.as_ref().ok_or(SimError::InvalidInput("ground steering"))?;
-    let (assembly, mass, materials) = bind(tick, legacy, s)?;
+    let Binding { assembly, struts, mass, materials } = bind(tick, legacy, s, rough)?;
     let rolling = materials.map(|m| m.map_or(0.0, |m| m.rolling_resistance));
-    let held = support(s, &assembly, &mass, &tick.gear, rolling, tick.profile.rolling_reference_speed_mps)?;
+    let held = support(s, &struts, &mass, &tick.gear, rolling, tick.profile.rolling_reference_speed_mps)?;
     let forces = evaluate_forces_faded_downwash(&probe(legacy, s), controls, tick.env, &tick.smooth)?;
     let at = from_ecef(s.position_ecef);
     let gravity = scale(ned_basis(at.lat, at.lon)[2], normal_gravity(at.lat, at.altitude));

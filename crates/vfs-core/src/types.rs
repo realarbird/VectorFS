@@ -1,5 +1,7 @@
 //! Plain simulation contracts. Snapshot payloads never contain IO services.
-use crate::flight_model::{ContactMaterialSample, FlightModelDefinition, FlightModelFrame, FlightModelState};
+use crate::flight_model::{
+    ContactMaterialEdge, ContactMaterialSample, FlightModelDefinition, FlightModelFrame, FlightModelState,
+};
 use crate::systems::{SystemsControls, SystemsDefinition, SystemsFrame, SystemsState};
 use crate::{
     geodesy::Geodetic,
@@ -186,6 +188,12 @@ pub trait TerrainSampler: std::fmt::Debug + Send + Sync {
     /// samplers retain their canonical TerrainSample and legacy replay identity unchanged.
     /// Explicit material selection requires its own complete replay identity.
     fn contact_material(&self, _lat: f64, _lon: f64) -> Option<ContactMaterialSample> {
+        None
+    }
+    /// Optional: the nearest change of contact material within 8 m, for the opt-in ground
+    /// model's roughness blend. None, the default, where there's none or the sampler doesn't
+    /// know: the roughness then steps where the material does.
+    fn contact_material_edge(&self, _lat: f64, _lon: f64) -> Option<ContactMaterialEdge> {
         None
     }
     /// Stable SHA-256 hex identity covering every datum that can influence this sample.

@@ -43,6 +43,22 @@ pub struct ContactMaterialSample {
     pub content_identity: String,
 }
 
+/// The nearest change of contact material from a queried point, for the opt-in ground model's
+/// roughness blend across it (docs/design/m7-adapter-step2.md, step 2b). A sampler answers only
+/// where the change is within 8 m, half the blend's width.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ContactMaterialEdge {
+    /// The material beyond the change.
+    pub beyond: GroundMaterial,
+    /// The signed distance to the change, m: zero on it, negative on the queried point's side.
+    pub distance_m: f64,
+    /// The distance's gradient: a unit ECEF vector pointing across the change, toward `beyond`.
+    pub gradient_ecef: [f64; 3],
+    /// SHA-256 covering the edge's source, as [`ContactMaterialSample::content_identity`].
+    pub content_identity: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct GroundHandlingDefinition {

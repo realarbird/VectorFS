@@ -281,3 +281,89 @@ the definition's review (bus `849496e7`).
   way from both sides, so the two sides still agree. 4c gains a check that can: at the same 20
   points, the envelope's gradient against a central difference of its RMS 1 mm either way along
   the chart's east and north, within 1e-9. 4d must fail it.
+
+## Step 2b's results
+
+The binding as defined above (`ground/live.rs`), with the query (`ContactMaterialEdge` in
+`vfs-core`, `TerrainSampler::contact_material_edge` answering `None` by default). Each gate ran
+as frozen, with the amendments.
+
+The gates' world is `taxi::GatesWorld`, test-only: the harness's plane; grass, as the
+harness's binding makes it (the canonical sample turned to grass at the world's grass
+friction), wherever the gate's ground has it; `contact_material` explicit everywhere, with
+fixed identities; and, within 8 m of the grass's straight edge, the edge (its identity fixed
+too). Production runs on it whenever the harness has a rough ground, and on the plane with
+every material's roughness removed when it hasn't. The taxi starts at the plane's origin,
+40° N 75° W, which is a lattice node to the bit, so production's chart is the harness's: at
+seed 0 production's field is the harness's on the same chart, and its values differ from the
+harness's only through the normal's convention (above) and where each finds a wheel's
+material (the harness at the wheel's centre, the world at its latitude and longitude on the
+plane).
+
+One measurement had to move for the gates to judge production: the bumps gates' "no strut past
+its travel" was read from the harness's own binding after each tick, so through production it
+would have judged the harness's surface. `drive` now reads it through `Taxi::strut_depths`,
+which through production asks a test-only `live::strut_depths` for the depths production binds
+(the same `bind`, at the accepted state, its chart held) and otherwise binds as before, so the
+harness's and the prototype's values are unchanged.
+
+4a. **The bumps gates through production**, at seeds 0 and 172, each after the harness's own
+    run (check 5's after the prototype's, which it builds itself). All pass their frozen
+    windows.
+
+    | Gate | Harness | Production, seed 0 | Production, seed 172 |
+    | --- | --- | --- | --- |
+    | Check 5: resumed 1 s before the first wheel's crossing, identical to 50 s | at 35.067 s | at 35.067 s | at 35.233 s |
+    | Suspension, vertical RMS asphalt / grass, m/s²: 5 kt | 0.050 / 0.085 | 0.050 / 0.085 | 0.050 / 0.084 |
+    | 15 kt | 0.241 / 0.523 | 0.241 / 0.523 | 0.242 / 0.535 |
+    | 30 kt | 0.476 / 1.026 | 0.476 / 1.026 | 0.481 / 1.036 |
+    | Rough-grass energy: largest share of the allowance, 18 runs | 0 | 0 | 0 |
+    | Crossing at 90°, from 20 s: sliding, unloaded ticks; residual | 0, 0; 1.8e-7 | 0, 0; 1.8e-7 | 0, 0; 1.7e-7 |
+    | Crossing at 30° | 0, 0; 1.3e-7 | 0, 0; 1.3e-7 | 0, 0; 1.2e-7 |
+    | Parked on rough grass: drift, m; impulses' share of their limits | 1.94e-4; 0.174 | 1.95e-4; 0.174 | 1.94e-4; 0.088 |
+
+    No strut passed its travel, and no wheel was unloaded on asphalt, in any run. Ungated
+    values as the harness has them: on grass at 30 kt the harness and seed 0 each had one tick
+    with the nosewheel unloaded and one with a tyre sliding (seed 172: none), and seed 172's
+    30 kt braking on rough grass had a tyre sliding in 4 of 600 ticks (the harness and seed 0:
+    none). The crossings' wheels reached grass at the harness's times at seed 0 (34.200,
+    34.425, 34.408 s at 90°; 36.158, 36.683, 36.067 s at 30°).
+4b. **The unblended edge**, production at both seeds with the world answering no edge: every
+    substep solved, residuals within 1.8e-7 m/s. Beside the blended run's, while the CG was
+    within 8 m of the edge (not gated):
+
+    | Seed, crossing | Vertical RMS, m/s², blended / unblended | Nosewheel load, N, blended / unblended | Sliding, unloaded from 20 s |
+    | --- | --- | --- | --- |
+    | 0, 90° | 0.368 / 0.385 | 1,508–3,077 / 1,618–3,072 | 0, 0 both |
+    | 0, 30° | 0.378 / 0.390 | 1,489–3,146 / 1,541–3,296 | 0, 0 both |
+    | 172, 90° | 0.382 / 0.393 | 1,527–2,898 / 1,482–3,015 | 0, 0 both |
+    | 172, 30° | 0.376 / 0.385 | 1,501–3,123 / 1,406–3,120 | 0, 0 both |
+
+    The step shakes the airframe a little more (2 to 5% in the vertical RMS) and loses hold of
+    nothing.
+4c. **The query's checks**, the edge at 30° and production's chart at the taxi's start: at 20
+    points within 8 m of the edge (signed distances -7.6 to 7.6 m, spread 40 m along it), the
+    envelope from the point's own side and the far side's account of it (the blend from the
+    material beyond, at the opposite distance and gradient, through the same `blended`) agree
+    within 2.2e-19 m; the envelope's gradient (at most 1.51e-4) agrees with the central
+    difference within 1.7e-10, each point of the difference queried from the world. With the
+    CG 3.89 m short of the edge, each of the five malformed answers (a positive distance, one
+    beyond 8 m, a NaN distance, a gradient a millionth too long, an identity that isn't hex)
+    failed its tick with `InvalidInput("ground material edge")`, the taxi's state and memory
+    unchanged, and the next tick matched a twin's; grass with a minimum or maximum wavelength
+    half as long again as asphalt's was refused with `InvalidInput("ground roughness bands")`.
+4d. **Mutation**, run once: `blended` taking the gradient's first two ECEF components as its
+    chart east and north. The two sides still agreed (2.2e-19 m), as the amendment expected,
+    and the central difference caught it: the gradient off by 2.0e-5, twenty thousand times
+    the bound.
+
+Gates 2, 3, 5 and 6 ran again after the binding, production with every material's roughness
+removed, and every trace was identical to the prototype's, all 235,203 live ticks of step 2a's
+table.
+
+Changes besides the binding: `live::Tick::new` builds the tick's views (the code moved
+unchanged out of `advance_observed`); `live::blended` is the blend from an ECEF gradient, which
+`envelope` calls after checking the answer, so the two-sided check runs the far side through
+the same code; `live::rms` is visible to the tests; `roughness::Chart::project` takes an ECEF
+vector into the chart. In the harness, `Taxi::production` builds what production runs on, for
+both the tick and the strut probe.

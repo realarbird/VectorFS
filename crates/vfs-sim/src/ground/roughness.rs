@@ -202,6 +202,12 @@ impl Chart {
         [dot(offset, self.east), dot(offset, self.north)]
     }
 
+    /// An ECEF vector's components along the chart's east and north: an ECEF gradient of a
+    /// function of position as its chart gradient, exact since the chart is linear in position.
+    pub fn project(&self, v: Vec3) -> [f64; 2] {
+        [dot(v, self.east), dot(v, self.north)]
+    }
+
     /// A chart gradient as the ECEF gradient of the same function of position: exact, since
     /// the chart is linear in position.
     pub fn gradient_ecef(&self, gradient: [f64; 2]) -> Vec3 {
