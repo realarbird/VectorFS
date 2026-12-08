@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-08T19:58:00+00:00",
-  "reason": "release timing: production_tick_cost (preliminary, cloud VM)",
+  "expires_at": "2026-12-08T21:07:42+00:00",
+  "reason": "Windows/macOS cross-check of lane head 044b29f",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "e3b1b04c5fa84befb33726656f3cd3c6",
-  "updated_at": "2026-12-08T19:58:00+00:00"
+  "state": "held",
+  "token": "54f8603d512a4bb495e3a1c44f86a882",
+  "updated_at": "2026-12-08T20:07:42+00:00"
 }
