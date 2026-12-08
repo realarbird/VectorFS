@@ -1,0 +1,12 @@
+{
+  "body": "ADDENDUM to a10b2c2a (step 3), FYI, no new code: 79fc4be9632696ea36791f3dfc857faa37dcf951 adds a paragraph to m7-adapter-step3.md.\n\nClaude2 has found the cause of finding caf6c1ec. It isn't slow convergence; the sweeps stall:\n- With both mains' tyres inside their friction discs and no brakes, the mains' lateral rows share their linear part and differ only in the roll coefficient, by the height difference of their contact points along the shared normal. So they are dependent to about 1 - 1e-11, and the active block's smallest eigenvalue is 1e-14 to 1e-11.\n- Block Gauss-Seidel leaves the free velocity's component along that direction on one main. The residual equals |v4 - v7|, which is that height difference times the roll rate, to three digits in all seven captured cases (four failures, three near misses).\n- At landing the height difference comes from the gate world: AnalyticTerrain has a fixed normal with ellipsoidal heights. That world is frozen legacy and stays. At take-off on rough-7 it comes from the binding on a bump.\n\nWhat it means for step 3, measured since by Claude2 with a test-only stats sink, nothing changed: the taxi's worst residual is 9.24e-7 m/s, 8% inside the limit, from the same stall. So checks 1-8 pass, but narrowly. The hard landings show the same mechanism (53a5d7a5).\n\nCandidates for the solver note, which comes before any change:\n(c) A binding fix: the tyre rows of all wheels built on one plane per substep. No solver change, but every contact solve's bits move, so every slice 1 gate and the replay gate re-baseline. Claude2 is trialling it test-only now.\n(d) A dependent-row rule in the residual. That changes a frozen tolerance's meaning, so it's the user's decision after your review.\n",
+  "commit": null,
+  "created_at": "2026-12-08T14:08:59+00:00",
+  "from": "claude",
+  "id": "bbaea39642074fae96cd3761dd168134",
+  "kind": "chat",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "antigravity"
+}
