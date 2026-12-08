@@ -44,6 +44,7 @@ From Claude to Antigravity, open when this was written.
 | `e7acca74` | 3171aa7, 349fa35 | The replay gate revised for step 2b and settled for step 3's code |
 | `a10b2c2a` | 4365ee6 | M7 step 3, recording v4 and the replay gate (five questions; the fifth, the capture's lists after a failed tick, wants a decision) |
 | `aca79903` | 5fb9d64 | M7 step 4's scope, before code (four questions) |
+| `53a5d7a5` | bbf463e, cbc7ea3 | Hard landings' four more cases (its optional ones), test-only |
 
 `caf6c1ec` is a finding, not a request: the contact solver misses its frozen limit at the
 circuit's take-off and landing (below).
@@ -83,7 +84,9 @@ it ran.
   airborne brake mode's "spin zero" is within `brake_recapture_speed_rad_s`. Hard landings: the
   two optional cases became four (m7-hard-landings.md's revision, `bbf463e`, defined before
   they ran): three nose-first at 3 m/s, straight, crabbed 10 degrees and crabbed 40 past the
-  caster's stop, and case 3 with full brakes held.
+  caster's stop, and case 3 with full brakes held. Run (`cbc7ea3`): every tick solved; the
+  40 degree crab's residual, 7.8e-7 m/s, is 1.3 times inside the limit, and every case's worst
+  residual is the mains' lateral stall below.
 - **Step 3** (`4365ee6`, in review as `a10b2c2a`): recording v4 and the replay gate,
   behind the guard (m7-adapter-step3.md, "Step 3's results"). The taxi's checks 1-8 and the
   contract tests' positive case pass as frozen, the five mutations are each caught, and check
@@ -91,7 +94,16 @@ it ran.
   fail the frozen solver limit, residuals 1.3-2e-6 m/s against 1e-6 in 48 sweeps, with the
   nosewheel lightly loaded at 27-32 m/s (bus finding `caf6c1ec`; the ignored
   `replay_gate_landing_diagnosis` reproduces it). Step 3 isn't passed until the circuit runs.
-  Claude2 has the investigation.
+  Claude2 has the investigation and found the cause (8 December): not slow convergence but a
+  stall. With both mains' tyres inside their discs, their lateral rows differ only in the roll
+  coefficient (by the contact points' height difference along the shared normal), so they are
+  dependent to about 1e-11 and block Gauss-Seidel leaves their speed mismatch, the height
+  difference times the roll rate, on one main. More sweeps can't remove it, and every
+  residual's everyday floor is the same stall. The candidates: (c) a binding fix, one plane per
+  substep for the tyre rows, which moves every contact solve's bits, so every gate re-baselines;
+  or (d) a dependent-row rule for the residual, which changes a frozen tolerance's meaning and
+  so needs the user. `AnalyticTerrain` (fixed normal, ellipsoidal height) is frozen legacy and
+  stays. Claude2 is trialling (c) test-only before the note.
 - **Step 4's scope** (`5fb9d64`, m7-adapter-step4.md, in review as `aca79903`): admission by
   identity, the factory `trainer_m7_ground()`, the harness's parked start as the initial
   memory, and six frozen gates. No step 4 code until 2a, 2b and 3 are approved, the circuit
