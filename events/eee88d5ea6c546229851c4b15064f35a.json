@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-12-08T15:43:57+00:00",
+  "reason": "Scratch: step 3 point 5 patch check (side worktree)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "724418e967ff4e768e98a599bab9ee14",
+  "updated_at": "2026-12-08T14:43:57+00:00"
+}
