@@ -99,3 +99,43 @@ So the mains started 4.17 cm clear by the contact's own geometry rather than 2 c
 outside the contact band), and each fall took a few milliseconds longer. The sink at first
 contact is measured directly, and it matches each case's within 0.2 m/s (0.96 m/s for 1 m/s,
 2.80 for the mains-first case; why that one lost the most wasn't investigated).
+
+## Revision: four more touchdowns (defined before they ran)
+
+Claude, 8 December 2026. Antigravity's review (bus `3dd77837`) suggested two optional cases: a
+flat, nose-first ("wheelbarrowing") touchdown that stresses the nosewheel caster's stops from
+first contact, and a firm touchdown with full brakes held. The nose-first touchdowns also
+probe the regime behind the solver finding `caf6c1ec` (the circuit's take-off and landing miss
+the 1e-6 m/s limit with the nosewheel lightly loaded at 27-32 m/s). The four cases below are
+added to the same test, defined here and committed before they ran. Cases 1 to 10 are unchanged
+and run again with them.
+
+The start and setup are as defined above: check 8's start, the attitude set for the case about
+the CG, the CG moved down along the local up until the lowest wheel is 2 cm above the plane (by
+the same measure as before, from the body's reference origin), the sink added along the local
+down, the wheels stopped, the caster and linkage as they were, every mode clear, the body rates
+as they were. Cases 11 to 13 set the attitude outright rather than turning the trim's: wings
+level, the pitch given below the horizon, the heading the trim's (within 1 degree of the track)
+plus the case's crab, the velocity the trim's. By the gear's positions and radii, at 6 degrees
+nose down the nosewheel's bottom is about 4 cm below the mains', so it touches first.
+
+11. Sinking at 3 m/s, the nose 6 degrees below the horizon (the trim's 13.7 up turned 19.7
+    down), wings level, heading the trim's: nose first.
+12. As 11, the heading 10 degrees right of the trim's: nose first and crabbed, the caster swung
+    by the crab inside its 30 degree stop.
+13. As 11, the heading 40 degrees right of the trim's: the track beyond the caster's 30 degree
+    stop, so the stop must take the nosewheel's side load from first contact.
+14. Case 3 (the trim's attitude, sinking at 3 m/s) with full brakes held (both brake inputs at 1)
+    from the start to the end of the 4 s, in both models.
+
+Each flies 4 s as before (idle, neutral controls apart from case 14's brakes), through the
+prototype and through the legacy model. Reported for every case, beside the columns above:
+
+- which wheel had depth first, and when each wheel first had depth;
+- the caster's largest angle either way, degrees, and the ticks in which its stop took an
+  impulse;
+- for cases 11 to 13, the attitude as built (heading off the trim's, pitch and roll, from the
+  pose), as a check of the setup.
+
+Nothing is gated. A failed tick in any case is a finding against section 7's pause, as above,
+and for cases 11 to 13 it also goes to the solver note.
