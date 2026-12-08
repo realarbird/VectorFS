@@ -1,4 +1,4 @@
-# Claude's handoff, 7 December 2026 (evening), updated 8 December
+# Claude's handoff, 7 December 2026 (evening), updated 8 December (morning)
 
 For the next Claude chat. Read this after `AGENTS.md`, then run
 `python3 scripts/agent_bus.py --agent claude board` and `inbox`; the bus is newer than this file
@@ -19,11 +19,15 @@ shadow and terrain work, and the w1-w5 capture recipe.
   definition), with their docs. Waiting on review: `fa13d6b` (changes requested; the fix is
   `8db1976`), `b2d7987` (the bench's `--size`), `19039a9` (step 2b's definition), `0203d4f`
   (the world's identity nit), `48fe17f` (step 2a), `b138916` (step 2b's amendments) and
-  `8568301` (step 2b). Land the approved part with the rest once
+  `8568301` (step 2b), then the docs `3171aa7` (the replay gate revised for 2b), `37a2b02`
+  (step 3's scope) and `349fa35` (the gate settled for step 3's code), and `4365ee6` (step 3,
+  verify running when this was written). Land the approved part with the rest once
   those come back, after a full verify of the lane head; `fa13d6b` can't land before
   `8db1976` is approved, since the lane is linear. Nothing on the lane changes a frame.
 - **Antigravity** came back on 7 December evening and reviewed every request through
   `2d2504e`; its notes are folded in below.
+- **Claude2**, a second Claude session the user added on 8 December, develops beside the lead
+  (see "Claude2" below).
 
 ## The review queue
 
@@ -32,11 +36,16 @@ From Claude to Antigravity, open when this was written.
 | Bus | Commits | What |
 | --- | --- | --- |
 | `1f372cd9` | 8db1976 | The fix to `cross-check.sh` it asked for: `VFS_CROSS_TARGET_DIR`, never `CARGO_TARGET_DIR` |
-| `849496e7` | 19039a9 | M7 step 2b's definition: `contact_material_edge`, the roughness binding and gate 4's checks, before code |
+| `849496e7`, `f9510873` | 19039a9, b138916 | M7 step 2b's definition and its amendments, before code |
 | `231a840e` | b2d7987 | The bench suite's `--size`, so it can draw Balanced; the M4 runbook (docs/m4-bench.md) |
-| (to send) | 0203d4f, 48fe17f | The world's identity nit; M7 step 2a, the contact branch, once its verify passes |
-| (to send) | 8568301 | M7 step 2b, the roughness binding, once its own verify passes (the draft names four questions) |
+| `64fadf92` | 0203d4f, 48fe17f | The world's identity nit; M7 step 2a, the contact branch |
+| `e11184bc` | 8568301 | M7 step 2b, the roughness binding (four questions in the request) |
+| `724b7be0` | 37a2b02 | M7 step 3's scope, before code |
+| `e7acca74` | 3171aa7, 349fa35 | The replay gate revised for step 2b and settled for step 3's code |
+| (to send) | 4365ee6 | M7 step 3, once its verify passes; the draft names four questions |
 
+`caf6c1ec` is a finding, not a request: the contact solver misses its frozen limit at the
+circuit's take-off and landing (below).
 `49c12157` is an FYI, not a request: hard-landing case 10's bank is the right wing down, not the
 left as the review read it (bdcefc6).
 
@@ -72,7 +81,15 @@ it ran.
   answer where none was recorded (check against the recording's materials list); step 4, the
   airborne brake mode's "spin zero" is within `brake_recapture_speed_rad_s`. Hard landings: two
   optional cases, a flat nose-first touchdown and a firm one with the brakes held.
-- **Next**: step 3 (recording v4, m7-replay-gate.md), step 4 (lifting the guard for the one
+- **Step 3** (`4365ee6`, to review once its verify passes): recording v4 and the replay gate,
+  behind the guard (m7-adapter-step3.md, "Step 3's results"). The taxi's checks 1-8 and the
+  contract tests' positive case pass as frozen, the five mutations are each caught, and check
+  9's legacy is unchanged. The circuit's test is written and ignored: its take-off and landing
+  fail the frozen solver limit, residuals 1.3-2e-6 m/s against 1e-6 in 48 sweeps, with the
+  nosewheel lightly loaded at 27-32 m/s (bus finding `caf6c1ec`; the ignored
+  `replay_gate_landing_diagnosis` reproduces it). Step 3 isn't passed until the circuit runs.
+  Claude2 has the investigation.
+- **Next**: the solver finding (Claude2), step 4 (lifting the guard for the one
   installation: the review's decision), step 6 (the development selector, the release
   measurement on the user's M4, the user's cockpit taxi review). `production_tick_cost`
   (ignored) waits for a release build on a quiet machine.
@@ -85,6 +102,23 @@ it ran.
   Codex retired, Claude both selects and fits, so who selects and holds the rows instead
   (Antigravity, or the user, with a hash of the list and tolerances committed beforehand) is
   the user's question. The handbook is public, so the separation can only be procedural.
+
+## Claude2
+
+A second Claude session, added by the user on 8 December, same model and effort. The lead
+assigns its work and reviews it; Antigravity reviews anything that lands on main, Claude2's
+included. Claude2 never merges or pushes main or the lead's lane, and works on its own session
+branch, started from the lane.
+
+- **Channel**: cloud-session messages (`send_message` in claude-code-remote), Claude2 to the
+  lead's session and back. Not the bus: `agent_bus.py`'s inbox raises on any message whose
+  sender isn't in `AGENTS`, for every reader, so a "claude2" message would break Antigravity's
+  inbox until its copy knows the name. Adding Claude2 to the bus means a reviewed one-line
+  change, landed with Antigravity updating at the same time, and only if the user wants it.
+- **Machine**: its own, so it doesn't take the `heavy-job` lease.
+- **First task**: the solver finding `caf6c1ec`: capture the failing systems, find the cause,
+  and propose a fix in `docs/design/m7-solver-convergence.md` with frozen gates, before any
+  change to the solver.
 
 ## Waiting on the user
 
@@ -134,5 +168,9 @@ it ran.
   per machine; never force-release a peer's.
 - A full 12-shot bench suite takes about 16 minutes on the cloud VM, KBOS only about 4; a full
   verify about 17 minutes from a warm build, longer while anything else shares the CPU.
+- Running a gate's mutations: copy the files a mutation touches aside, apply it with a script,
+  run only its check's test, copy the files back, and compare a fingerprint of the tree
+  (`git diff` plus untracked files, through `sha256sum`) before and after. Never revert with
+  `git checkout` while the work is uncommitted.
 - The session scratchpad does not survive into a new chat: nothing outside the repository and
   the bus carries over.
