@@ -851,6 +851,22 @@ fn bind(tick: &Tick, legacy: &SimulationState, s: &State, rough: Option<Rough>) 
     let mut materials = [None; 3];
     let mut strut_surfaces = [None; 3];
     let terrain = &tick.env.terrain;
+    // The solver-convergence trial's one plane for every tyre's rows: the canonical surface
+    // under the CG (test-only, off unless the trial sets it).
+    let common = super::assembly::common_plane().then(|| {
+        let at = from_ecef(s.position_ecef);
+        let sample = terrain.sample(at.lat, at.lon);
+        (unit(sample.normal), to_ecef(at.lat, at.lon, sample.height_ellipsoid))
+    });
+    let rows_on = |canonical: Surface, centre_ecef: Vec3| match common {
+        Some((up_ecef, plane)) => {
+            let rows = Surface { up_ecef, centre_height_m: dot(up_ecef, sub(centre_ecef, plane)) };
+            #[cfg(test)]
+            super::solver::capture::moved(rows.centre_height_m - canonical.centre_height_m);
+            rows
+        }
+        None => canonical,
+    };
     let (assembly, mass) = Assembly::from_gear(
         s.attitude,
         &body,
@@ -881,7 +897,7 @@ fn bind(tick: &Tick, legacy: &SimulationState, s: &State, rough: Option<Rough>) 
                     rolling_resistance: resolved.rolling_resistance,
                 });
                 strut_surfaces[index] = Some(canonical);
-                return Ok(Some(canonical));
+                return Ok(Some(rows_on(canonical, centre_ecef)));
             };
             let detail = terrain.contact_material(at.lat, at.lon);
             let resolved = material::resolve(&sample, detail.as_ref(), tick.profile)?;
@@ -908,12 +924,12 @@ fn bind(tick: &Tick, legacy: &SimulationState, s: &State, rough: Option<Rough>) 
                 rolling_resistance: resolved.rolling_resistance,
             });
             strut_surfaces[index] = Some(strut);
-            Ok(Some(canonical))
+            Ok(Some(rows_on(canonical, centre_ecef)))
         },
     )?;
-    let struts = match rough {
-        None => assembly,
-        Some(_) => {
+    let struts = match (rough, common) {
+        (None, None) => assembly,
+        _ => {
             Assembly::from_gear(
                 s.attitude,
                 &body,

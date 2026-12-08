@@ -523,12 +523,14 @@ fn replay_gate_route() {
 /// Not the gate: the dry run's circuit failed a contact solve just after its landing's nosewheel
 /// touched down on the rough asphalt. The same circuit on the frozen profile at two more seeds,
 /// and with every material's roughness removed (as step 2a's gates ran production), reporting
-/// where each landing first failed a solve, if it did. By hand:
+/// where each landing first failed a solve, if it did. Each case runs on its own thread with
+/// the solver's capture (m7-solver-convergence.md): with `VFS_SOLVER_CAPTURE` naming a
+/// directory, each case writes there the failing tick's solves, every solve whose residual
+/// reached 1e-7 m/s, and the ticks' context. By hand:
 /// `cargo test -p vfs-sim replay_gate_landing_diagnosis -- --ignored --nocapture`.
 #[test]
 #[ignore = "diagnosis; by hand"]
 fn replay_gate_landing_diagnosis() {
-    let _admit = Admit::new();
     let smooth = {
         let mut a = installation();
         let ground = a.flight_model.as_mut().unwrap().ground.as_mut().unwrap();
@@ -537,49 +539,172 @@ fn replay_gate_landing_diagnosis() {
         }
         a
     };
-    for (name, aircraft, seed) in [
-        ("rough, seed 172", installation(), 172),
-        ("rough, seed 0", installation(), 0),
-        ("rough, seed 7", installation(), 7),
-        ("smooth, seed 172", smooth, 172),
-    ] {
-        let world = World::new(0, Change::None);
-        let (mut engine, running) = engine_with(world.clone(), CIRCUIT_START_M, aircraft, seed);
-        let mut script = Script::Circuit(CircuitScript::default());
-        let mut touchdown = None;
-        let outcome = loop {
-            let Some(controls) = script.next(&engine, &running, &world) else { break "at rest".to_owned() };
-            engine.set_controls(controls).unwrap();
-            let snapshot = engine.step().unwrap();
-            let p = pose(&engine.state, &engine.environment);
-            if touchdown.is_none()
-                && snapshot
-                    .flight_model
-                    .as_ref()
-                    .unwrap()
-                    .ground
-                    .as_ref()
-                    .unwrap()
-                    .wheels
-                    .iter()
-                    .any(|w| w.contact)
-                && f64::from(engine.ticks()) / 120.0 > 45.0
-            {
-                touchdown = Some((f64::from(engine.ticks()) / 120.0, p.speed, p.climb));
-            }
-            if snapshot.paused {
-                break format!(
-                    "{:?} at {:.3} s, speed {:.2} m/s",
-                    engine.pause_reason,
-                    f64::from(engine.ticks()) / 120.0,
-                    p.speed
-                );
-            }
-        };
-        eprintln!(
-            "{name}: first wheel down after take-off at {touchdown:.3?} (s, speed, climb m/s); {outcome}"
-        );
+    let out = std::env::var_os("VFS_SOLVER_CAPTURE").map(std::path::PathBuf::from);
+    let cases = [
+        ("rough-172", installation(), 172),
+        ("rough-0", installation(), 0),
+        ("rough-7", installation(), 7),
+        ("smooth-172", smooth, 172),
+    ];
+    let runs: Vec<_> = cases
+        .into_iter()
+        .map(|(name, aircraft, seed)| {
+            let out = out.clone();
+            std::thread::Builder::new()
+                .name(format!("diagnosis-{name}"))
+                .spawn(move || diagnose(name, aircraft, seed, Flight::Circuit, false, out))
+                .unwrap()
+        })
+        .collect();
+    for run in runs {
+        eprintln!("{}", run.join().unwrap());
     }
+}
+
+/// One tick's context for the capture: where the solves it made start, and the frame after it.
+fn tick_context(engine: &SimulationEngine, solves: (usize, usize), frame: Option<&str>) -> String {
+    let p = pose(&engine.state, &engine.environment);
+    format!(
+        "{{\"tick\":{},\"time_s\":{:?},\"solves\":[{},{}],\"speed_mps\":{:?},\"height_m\":{:?},\"climb_mps\":{:?},\"pitch_rad\":{:?},\"pitch_rate\":{:?},\"contact_mode\":{},\"frame\":{}}}",
+        engine.ticks(),
+        engine.state.time,
+        solves.0,
+        solves.1,
+        p.speed,
+        p.height,
+        p.climb,
+        p.pitch,
+        p.pitch_rate,
+        engine.state.contact_mode,
+        frame.unwrap_or("null")
+    )
+}
+
+/// Not the gate: the solver-convergence note's trial of one plane for every tyre's rows
+/// (m7-solver-convergence.md), off and on, over the taxi and the circuit at eight seeds with
+/// roughness and one without, each flight on its own thread. With `VFS_SOLVER_STATS` naming a
+/// directory each flight's solves are summarized there. By hand:
+/// `cargo test -p vfs-sim replay_gate_common_plane_trial -- --ignored --nocapture`.
+#[test]
+#[ignore = "trial; by hand"]
+fn replay_gate_common_plane_trial() {
+    let smooth = {
+        let mut a = installation();
+        let ground = a.flight_model.as_mut().unwrap().ground.as_mut().unwrap();
+        for surface in &mut ground.surfaces {
+            surface.roughness = None;
+        }
+        a
+    };
+    let mut cases = vec![("taxi-rough-172".to_owned(), installation(), 172, Flight::Taxi)];
+    for seed in [172, 0, 7, 1, 2, 3, 4, 5] {
+        cases.push((format!("circuit-rough-{seed}"), installation(), seed, Flight::Circuit));
+    }
+    cases.push(("circuit-smooth-172".to_owned(), smooth, 172, Flight::Circuit));
+    let runs: Vec<_> = [false, true]
+        .into_iter()
+        .flat_map(|plane| cases.clone().into_iter().map(move |case| (plane, case)))
+        .map(|(plane, (name, aircraft, seed, flight))| {
+            let name = format!("{}-{name}", if plane { "plane" } else { "as-is" });
+            std::thread::Builder::new()
+                .name(format!("trial-{name}"))
+                .spawn(move || diagnose(&name, aircraft, seed, flight, plane, None))
+                .unwrap()
+        })
+        .collect();
+    for run in runs {
+        eprintln!("{}", run.join().unwrap());
+    }
+}
+
+/// One case of [`replay_gate_landing_diagnosis`] or the trial: `flight` until its script ends
+/// or a tick pauses, with the trial's one plane when `plane`, and its capture written to `out`
+/// when given. Returns the case's line.
+fn diagnose(
+    name: &str,
+    aircraft: AircraftDefinition,
+    seed: u32,
+    flight: Flight,
+    plane: bool,
+    out: Option<std::path::PathBuf>,
+) -> String {
+    use super::solver::capture::Capture;
+    let _admit = Admit::new();
+    super::assembly::COMMON_PLANE.with(|c| c.set(plane));
+    let capture = Capture::new(1e-7);
+    let world = World::new(0, Change::None);
+    let (mut engine, running) = engine_with(world.clone(), flight.start_m(), aircraft, seed);
+    let mut script = flight.script();
+    let mut touchdown = None;
+    // The last two seconds of ticks, and every tick that made a kept solve.
+    let mut last = std::collections::VecDeque::new();
+    let mut marked = Vec::new();
+    let mut kept = 0;
+    let mut paused = None;
+    let outcome = loop {
+        let Some(controls) = script.next(&engine, &running, &world) else { break "done".to_owned() };
+        engine.set_controls(controls).unwrap();
+        let before = capture.solves();
+        let snapshot = engine.step().unwrap();
+        let frame = snapshot.flight_model.as_ref().and_then(|f| f.ground.as_ref());
+        let frame_json = frame.map(|f| serde_json::to_string(f).unwrap());
+        let context = tick_context(&engine, (before, capture.solves()), frame_json.as_deref());
+        let now_kept = capture.kept().len();
+        if now_kept > kept {
+            marked.push(context.clone());
+            kept = now_kept;
+        }
+        if last.len() == 240 {
+            last.pop_front();
+        }
+        last.push_back(context);
+        let p = pose(&engine.state, &engine.environment);
+        if touchdown.is_none()
+            && frame.unwrap().wheels.iter().any(|w| w.contact)
+            && f64::from(engine.ticks()) / 120.0 > 45.0
+        {
+            touchdown = Some((f64::from(engine.ticks()) / 120.0, p.speed, p.climb));
+        }
+        if snapshot.paused {
+            paused = Some(before);
+            break format!(
+                "{:?} at {:.3} s, speed {:.2} m/s",
+                engine.pause_reason,
+                f64::from(engine.ticks()) / 120.0,
+                p.speed
+            );
+        }
+    };
+    let residuals = capture.residuals();
+    let solved: Vec<f64> = residuals.iter().copied().filter(|r| r.is_finite()).collect();
+    let past = |limit: f64| solved.iter().filter(|&&r| r > limit).count();
+    let summary = format!(
+        "{} solves; residual past 1e-7: {}, past 3e-7: {}, past 5e-7: {}, past 1e-6: {}",
+        residuals.len(),
+        past(1e-7),
+        past(3e-7),
+        past(5e-7),
+        past(1e-6)
+    );
+    if let Some(dir) = out {
+        let failing: Vec<String> =
+            capture.recent().iter().filter(|c| paused.is_some_and(|p| c.index >= p)).map(|c| c.json()).collect();
+        let kept: Vec<String> = capture.kept().iter().map(|c| c.json()).collect();
+        let json = format!(
+            "{{\"case\":\"{name}\",\"seed\":{seed},\"outcome\":{:?},\"touchdown\":{:?},\"summary\":{:?},\"failing_tick\":[{}],\"kept\":[{}],\"marked\":[{}],\"last\":[{}],\"residuals\":[{}]}}",
+            outcome,
+            format!("{touchdown:?}"),
+            summary,
+            failing.join(","),
+            kept.join(","),
+            marked.join(","),
+            last.iter().cloned().collect::<Vec<_>>().join(","),
+            residuals.iter().map(|r| if r.is_finite() { format!("{r:?}") } else { "null".to_owned() }).collect::<Vec<_>>().join(",")
+        );
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(format!("{name}.json")), json).unwrap();
+    }
+    format!("{name}: first wheel down after take-off at {touchdown:.3?} (s, speed, climb m/s); {outcome}; {summary}")
 }
 
 /// Which flight (m7-replay-gate.md, "The flights").

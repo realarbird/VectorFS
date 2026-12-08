@@ -25,6 +25,27 @@ use vfs_core::fdlibm::oracle::{cos, sin};
 use vfs_core::math::{Mat3, Quat, Vec3, add, cross, dot, hypot, qnormalize, rotate, scale, sub, unrotate};
 use vfs_core::{flight_model::NoseSteeringDefinition, types::GearDefinition};
 
+#[cfg(test)]
+thread_local! {
+    /// Test-only and off unless the solver-convergence trial sets it on its thread
+    /// (m7-solver-convergence.md): the binding puts every tyre's rows on one plane, and each
+    /// tread point is taken onto its surface along the normal even when the wheel is clear of it.
+    pub(crate) static COMMON_PLANE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether the trial's one plane is on (never outside the unit tests): set on the thread, or
+/// `VFS_TRIAL_COMMON_PLANE` set for the whole test run.
+pub(super) fn common_plane() -> bool {
+    #[cfg(test)]
+    {
+        COMMON_PLANE.with(std::cell::Cell::get) || std::env::var_os("VFS_TRIAL_COMMON_PLANE").is_some()
+    }
+    #[cfg(not(test))]
+    {
+        false
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Wheel {
     /// Wheel centre relative to the instantaneous body CG, in body axes.
@@ -223,7 +244,11 @@ impl Assembly {
             let point = add(wheel.centre_body, radial);
             let support_radius_m = wheel.radius_m * projected;
             let depth_m = support_radius_m - centre_height_m;
-            let surface_point = add(point, scale(up_body, depth_m.max(0.0)));
+            let surface_point = add(point, scale(up_body, if common_plane() { depth_m } else { depth_m.max(0.0) }));
+            #[cfg(test)]
+            if common_plane() {
+                solver::capture::moved(depth_m.min(0.0));
+            }
             let forward_body = scale(cross(wheel.spin_axis_body, up_body), 1.0 / projected);
             let right_body = cross(forward_body, up_body);
             let forward = rotate(attitude, forward_body);

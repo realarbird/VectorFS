@@ -513,6 +513,13 @@ impl Taxi {
         let body = mass_properties(&self.aircraft, self.legacy.fuel);
         let mut materials = [None; 3];
         let mut strut_surfaces = [None; 3];
+        // The solver-convergence trial's one plane for every tyre's rows, as production's binding
+        // takes it (test-only, off unless the trial sets it).
+        let common = super::assembly::common_plane().then(|| {
+            let at = from_ecef(s.position_ecef);
+            let sample = self.terrain.sample(at.lat, at.lon);
+            (unit(sample.normal), to_ecef(at.lat, at.lon, sample.height_ellipsoid))
+        });
         let (assembly, mass) = Assembly::from_gear(
             s.attitude,
             &body,
@@ -556,15 +563,20 @@ impl Taxi {
                 }
                 materials[index] = Some(material::resolve(&sample, None, &self.profile)?);
                 strut_surfaces[index] = Some(Surface { up_ecef, centre_height_m });
-                Ok(Some(Surface {
-                    up_ecef: plane_up,
-                    centre_height_m: dot(plane_up, sub(centre_ecef, plane)),
+                let canonical = Surface { up_ecef: plane_up, centre_height_m: dot(plane_up, sub(centre_ecef, plane)) };
+                Ok(Some(match common {
+                    Some((up_ecef, plane)) => {
+                        let rows = Surface { up_ecef, centre_height_m: dot(up_ecef, sub(centre_ecef, plane)) };
+                        super::solver::capture::moved(rows.centre_height_m - canonical.centre_height_m);
+                        rows
+                    }
+                    None => canonical,
                 }))
             },
         )?;
-        let struts = match self.ground {
-            None => assembly,
-            Some(_) => {
+        let struts = match (&self.ground, common) {
+            (None, None) => assembly,
+            _ => {
                 Assembly::from_gear(
                     s.attitude,
                     &body,
