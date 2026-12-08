@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-12-08T14:04:51+00:00",
+  "reason": "M7 hard landings: cases 11-14 (side worktree)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "d28d236a9f27424389f6da05c5112975",
+  "updated_at": "2026-12-08T14:04:51+00:00"
+}
