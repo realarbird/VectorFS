@@ -264,3 +264,20 @@ must pass.
 4d. **Mutation**, run once and reported: the gradient not projected (taken as the chart's
     east and north by its first two ECEF components). 4c's two-sided agreement must catch it at
     30 degrees.
+
+### Amendments before any of step 2b's code (8 December)
+
+Found while planning the code, before any of it was written or run; sent to Antigravity with
+the definition's review (bus `849496e7`).
+
+- **The smooth gates.** The frozen profile gives asphalt 1.5 mm RMS, so once the binding is in,
+  production roughens the harness's smooth plane, and gate 3 above (and 2, 5 and 6) would no
+  longer compare like with like: the harness's smooth plane is the profile with its roughness
+  unused. Through production those gates now run with every material's `roughness` removed
+  from the installation's profile, so no material is rough. With no rough material there's no
+  field, and the binding is step 2a's, bit for bit: gates 2, 3, 5 and 6 are rerun after step 2b
+  and must stay identical.
+- **4c's two-sided agreement can't catch 4d.** A gradient left unprojected is wrong the same
+  way from both sides, so the two sides still agree. 4c gains a check that can: at the same 20
+  points, the envelope's gradient against a central difference of its RMS 1 mm either way along
+  the chart's east and north, within 1e-9. 4d must fail it.
