@@ -481,9 +481,12 @@ impl TerrainSampler for SurfaceSnapshot {
         if self.resolve(lat, lon, CONTACT_ZOOM).runway_paved {
             return None;
         }
+        // The bake names only these two (pavement.rs); a material it names later needs its own
+        // identity, so until it has one it stays inferred rather than borrowing asphalt's.
         let identity = match material {
+            GroundMaterial::Asphalt => &identities[0],
             GroundMaterial::Concrete => &identities[1],
-            _ => &identities[0],
+            GroundMaterial::Grass | GroundMaterial::Dirt | GroundMaterial::Water => return None,
         };
         Some(ContactMaterialSample { material, inferred: false, content_identity: identity.clone() })
     }
