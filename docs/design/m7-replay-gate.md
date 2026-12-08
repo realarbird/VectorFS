@@ -149,3 +149,30 @@ from the reviews") that bear on this gate. Nothing else changes.
   taxi got, against the test's own tally of the wrapper's answers, and a world answering a new
   edge identity at every probe fills it past 65 536 entries, refused rather than truncated.
 - **Mutations** gain one: leaving the edges out of the terrain set digest (check 6).
+
+## Revision for step 3's code (8 December), before any of the gate's tests run
+
+Two points the text above leaves open, settled before the gate's tests are written or run.
+Nothing else changes.
+
+- **Check 5's "the step returns the typed error"** follows question 4's answer, recorded in
+  m7-adapter-step2.md after this note and taken into step 3's scope (m7-adapter-step3.md,
+  item 4): the step returns `Ok` with a paused snapshot whose reason carries the typed
+  failure, `PauseReason::GroundSolveFailed { tick, substep, reason }`. The test-only fault
+  therefore fails its substep as a failed solve (`SimError::GroundSolve`, reason
+  `InvalidInput`), so the engine takes that path; step 2's gates assert only that the tick
+  fails, which it still does. The rest of check 5 stands as written.
+- **How check 6 catches the two digest mutations.** Checks 6.1-6.6 change the world, the
+  aircraft or the initial memory; none edits the recorded lists, so leaving a list out of the
+  terrain set digest would only change which refusal a probe gives. Check 6 therefore also
+  refuses, before anything is replaced, the taxi's recording with one recorded material's
+  answer edited (and, separately, one recorded edge's), the body digest recomputed and the
+  terrain set digest left as recorded: a terrain-set digest mismatch.
+
+The refusals check 6 asserts are typed: `ReplayContactChanged { tick, tile_key, cause }`, its
+cause naming the answer ("material", "material identity", "material missing", "material
+unrecorded", and "edge material", "edge identity", "edge missing", "edge unrecorded"), for
+6.1-6.3 and the edges; for 6.4, as the test it names does today, the replay's wait at its
+first tick (`WaitingForTerrain`, naming the changed reference), consuming nothing; and
+`InvalidRecording` naming the digest or the state for 6.5, 6.6 and the edited lists. Check 8's
+refusal is `RecordingContactOverflow { list }`.
