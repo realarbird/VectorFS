@@ -1299,7 +1299,7 @@ pub(super) mod tests {
     #[ignore = "trial; by hand"]
     fn trial_parked_kicks() {
         use crate::ground::assembly::trial::{MODE, Mode};
-        for mode in [Mode::Off, Mode::Both, Mode::PlaneOnly, Mode::SignedOnly] {
+        for mode in [Mode::Off, Mode::Both, Mode::PlaneOnly, Mode::SignedOnly, Mode::EcefHeights] {
             MODE.with(|m| m.set(mode));
             for (angle, rate) in [(5.0, 0.0), (-5.0, 0.0), (0.0, 3.0), (0.0, -3.0)] {
                 let k = kick(0.0, angle, rate);

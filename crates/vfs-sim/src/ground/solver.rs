@@ -437,17 +437,21 @@ pub(crate) mod capture {
                 let stats = stats.get_or_insert_with(|| Stats::new(dir));
                 let (index, before) = (stats.solves, stats.largest_residual_mps);
                 stats.add(a, velocity, limits, stop.is_some(), outcome);
+                let captured = || Captured {
+                    index,
+                    a: *a,
+                    velocity,
+                    limits,
+                    stop,
+                    available_energy_j,
+                    outcome: *outcome,
+                    note: LAST_NOTE.with(std::cell::Cell::get),
+                };
                 if residual(outcome).is_some_and(|r| r > before) {
-                    stats.largest_system = Some(Captured {
-                        index,
-                        a: *a,
-                        velocity,
-                        limits,
-                        stop,
-                        available_energy_j,
-                        outcome: *outcome,
-                        note: LAST_NOTE.with(std::cell::Cell::get),
-                    });
+                    stats.largest_system = Some(captured());
+                }
+                if stats.at == Some(index) {
+                    stats.at_system = Some(captured());
                 }
             });
         }
@@ -503,6 +507,10 @@ pub(crate) mod capture {
         largest: Vec<(f64, usize, u8)>,
         /// The solve with the largest residual, whole, for the replica.
         largest_system: Option<Captured>,
+        /// `VFS_SOLVER_STATS_AT`: one solve's index on each thread, kept whatever its residual,
+        /// so a solve found in one run can be read back from another.
+        at: Option<usize>,
+        at_system: Option<Captured>,
     }
 
     fn decade(x: f64) -> i32 {
@@ -524,6 +532,8 @@ pub(crate) mod capture {
                 worst: Vec::new(),
                 largest: Vec::new(),
                 largest_system: None,
+                at: std::env::var("VFS_SOLVER_STATS_AT").ok().and_then(|v| v.parse().ok()),
+                at_system: None,
             }
         }
 
@@ -627,6 +637,10 @@ pub(crate) mod capture {
             let _ = std::fs::write(path, json);
             if let Some(system) = &self.largest_system {
                 let path = std::path::Path::new(&self.dir).join(format!("{name}.largest.json"));
+                let _ = std::fs::write(path, system.json());
+            }
+            if let Some(system) = &self.at_system {
+                let path = std::path::Path::new(&self.dir).join(format!("{name}.at.json"));
                 let _ = std::fs::write(path, system.json());
             }
         }
