@@ -47,3 +47,6 @@ MSVC, and `TargetConditionals.h` for Apple. ring's objects are never linked.
   clean, all 14 crates with their tests. A `compile_error!` under `cfg(target_os = "windows")`
   and an out-of-range literal under `cfg(target_os = "macos")` in `vfs-app` each failed their
   target, and the script exited 1.
+- 8 December 2026, Claude's lane at `044b29f` (M7 steps 2a, 2b and 3 with point 5's fix, on
+  main `5820ba2`): both targets clean, the whole workspace with its tests (Windows 2 min 40 s,
+  macOS 1 min 51 s, from a cold target directory), exit 0.
