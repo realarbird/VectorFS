@@ -177,3 +177,35 @@ definition to the state's validation, which refuses it as before, admitted or no
 aircraft's clause stays: an aircraft with a flight model replays only v4, and it is the refusal
 check 7's relabelled recordings meet first. The contract test was not changed. Everything above then ran
 again on the fixed tree, with the same results as the first run.
+
+## Point 5: the capture keeps only accepted ticks' answers
+
+Raised in step 3's review request (`a10b2c2a`, point 5) and fixed since, ahead of the review's
+answer, so the review can judge the fix rather than the question; reverting it is one commit if
+the review prefers the lists as they were.
+
+**The defect.** The capture logged a material or edge as soon as the world answered it, as it
+logs terrain references. So a tick that failed, or that a replay rolled back, left its new
+answers in the lists: an answer the accepted history never asked for, or an earlier
+first-probe position than the accepted tick's. It can't break a replay (the world answers
+those probes the same at `begin_replay`), but the lists stop being "the answers the recorded
+flight asked for", and check 5's "no trace of the failed tick" held only where the failed tick
+probed nothing new.
+
+**The fix** (`engine.rs`): the capture notes what each tick adds to the material and edge
+lists, and the unidentified flag if the tick raised it. A failed tick (a `GroundSolveFailed`
+pause or any error from the advance) drops its additions; a replay's rollback (`restore`)
+drops the additions of the tick it undoes; anything else keeps them. Terrain references keep
+their legacy behavior: v2 and v3 bytes don't depend on this. The sensors' probes of the
+accepted state, before the advance, stay outside the tick's additions.
+
+**The evidence.** Check 6.3's during-replay cases gained an assertion (m7-replay-gate.md,
+"Revision for step 3's point 5"): after the stop, the target's own recording lists nothing the
+source's doesn't.
+
+- Without the fix it failed, as the defect predicts: the explicit grass answer that stopped the
+  replay at tick 5,010 stayed in the target's materials.
+- With the fix it passed, the replays stopping at the same ticks (5,010 and 4,833) with the
+  same causes.
+- With the fix, every other replay gate test passed unchanged, and so did the lifecycle,
+  systems contract and flight model contract tests.

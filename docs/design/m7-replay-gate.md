@@ -176,3 +176,19 @@ unrecorded", and "edge material", "edge identity", "edge missing", "edge unrecor
 first tick (`WaitingForTerrain`, naming the changed reference), consuming nothing; and
 `InvalidRecording` naming the digest or the state for 6.5, 6.6 and the edited lists. Check 8's
 refusal is `RecordingContactOverflow { list }`.
+
+## Revision for step 3's point 5 (8 December), a regression assertion
+
+Step 3's review request (`a10b2c2a`, point 5) noted a gap this gate didn't exercise: the
+capture logged a material or edge the moment the world answered it, so an answer probed only
+by a tick that failed, or that a replay rolled back, stayed in the recording's lists. Check 5's
+"holds no trace of the failed tick" held only because its fault falls where nothing new is
+probed. Check 6.3's during-replay cases do probe something new: the unlisted answer that stops
+the replay belongs to the tick the session rolls back.
+
+Check 6.3, during, gains one assertion: after the stop, the target engine's own recording lists
+no material or edge that the source's recording doesn't. Unlike the rest of this gate, the
+assertion was written after the defect was found and run before this revision was committed:
+first on step 3's code as it stands, where it failed as the defect predicted ("ExplicitWhereInferred:
+the rolled-back tick's answer stayed in the capture"), and then with the fix (m7-adapter-step3.md,
+"Point 5"), where it passed. It wasn't changed between the two runs.

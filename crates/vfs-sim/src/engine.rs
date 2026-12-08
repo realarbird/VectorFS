@@ -54,6 +54,36 @@ struct CaptureLog {
     /// a tick that it doesn't.
     expected: Option<Expected>,
     diverged: Option<SimError>,
+    /// What the tick in progress, or the last accepted one, added: dropped if that tick fails
+    /// or a replay rolls it back, so the lists hold only the accepted ticks' answers.
+    added: Vec<Added>,
+}
+/// One addition to the capture's contact lists by a tick.
+#[derive(Debug)]
+enum Added {
+    Material((String, String, u8, bool)),
+    Edge((String, String, u8)),
+    Unidentified,
+}
+impl CaptureLog {
+    /// A new tick begins: what the last one added stays.
+    fn begin_tick(&mut self) {
+        self.added.clear();
+    }
+    /// The tick in progress, or the last accepted one, is undone: its additions go.
+    fn drop_tick(&mut self) {
+        for added in std::mem::take(&mut self.added) {
+            match added {
+                Added::Material(key) => {
+                    self.materials.remove(&key);
+                }
+                Added::Edge(key) => {
+                    self.edges.remove(&key);
+                }
+                Added::Unidentified => self.unidentified = None,
+            }
+        }
+    }
 }
 /// The distinct contact answers a replaying recording lists.
 #[derive(Debug, Default)]
@@ -114,6 +144,7 @@ impl TerrainSampler for RecordingTerrain {
                 if !identified(&sample.content_identity) && log.unidentified.is_none() {
                     log.unidentified =
                         Some(UnavailableTerrain { tick: log.tick, tile_key: tile_key.clone() });
+                    log.added.push(Added::Unidentified);
                 }
                 let reference =
                     MaterialReference { tile_key, sample: sample.clone(), latitude: lat, longitude: lon };
@@ -126,8 +157,9 @@ impl TerrainSampler for RecordingTerrain {
                     let (tick, tile_key) = (log.tick, reference.tile_key.clone());
                     log.diverged = Some(SimError::ReplayContactChanged { tick, tile_key, cause });
                 }
-                if log.materials.len() <= MAX_REFERENCES {
-                    log.materials.entry(identity).or_insert(reference);
+                if log.materials.len() <= MAX_REFERENCES && !log.materials.contains_key(&identity) {
+                    log.added.push(Added::Material(identity.clone()));
+                    log.materials.insert(identity, reference);
                 }
             }
         }
@@ -143,6 +175,7 @@ impl TerrainSampler for RecordingTerrain {
                 if !identified(&edge.content_identity) && log.unidentified.is_none() {
                     log.unidentified =
                         Some(UnavailableTerrain { tick: log.tick, tile_key: tile_key.clone() });
+                    log.added.push(Added::Unidentified);
                 }
                 let reference = EdgeReference {
                     tile_key,
@@ -160,8 +193,9 @@ impl TerrainSampler for RecordingTerrain {
                     let (tick, tile_key) = (log.tick, reference.tile_key.clone());
                     log.diverged = Some(SimError::ReplayContactChanged { tick, tile_key, cause });
                 }
-                if log.edges.len() <= MAX_REFERENCES {
-                    log.edges.entry(identity).or_insert(reference);
+                if log.edges.len() <= MAX_REFERENCES && !log.edges.contains_key(&identity) {
+                    log.added.push(Added::Edge(identity.clone()));
+                    log.edges.insert(identity, reference);
                 }
             }
         }
@@ -518,6 +552,7 @@ impl SimulationEngine {
             }
             let mut controller = self.autopilot.clone();
             let actual = controller.update(&mut command, &controls, &before, dt)?;
+            guard(&self.capture).begin_tick();
             let advanced = match &ground {
                 Some(profile) => crate::ground::live::advance_sensed(
                     base,
@@ -538,10 +573,13 @@ impl SimulationEngine {
                 )
                 .map(|state| (state, None)),
             };
+            if advanced.is_err() {
+                guard(&self.capture).drop_tick();
+            }
             let (state, ground_force) = match advanced {
                 Ok(advanced) => advanced,
-                // A failed contact solve commits nothing: no input, tick or state; the engine
-                // pauses with the failure, and resuming retries the tick.
+                // A failed contact solve commits nothing: no input, tick, state or contact
+                // answer; the engine pauses with the failure, and resuming retries the tick.
                 Err(SimError::GroundSolve { substep, reason }) if ground.is_some() => {
                     self.paused = true;
                     self.pause_reason =
@@ -727,7 +765,9 @@ impl SimulationEngine {
         self.last_actual = accepted.last_actual;
         self.ground_force = accepted.ground_force;
         self.events.truncate(accepted.events);
-        guard(&self.capture).tick = accepted.ticks;
+        let mut log = guard(&self.capture);
+        log.drop_tick();
+        log.tick = accepted.ticks;
     }
 }
 /// The engine's accepted state before a replayed tick, which the replay session holds for one
