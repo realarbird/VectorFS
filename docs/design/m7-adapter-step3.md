@@ -135,6 +135,13 @@ The eight tests took 224 s on four threads (the taxi's source run is shared).
 loaded at 27-32 m/s, with roughness and without). Its test is written and ignored with that
 reason; checks 1-3 for the circuit haven't run, and step 3 isn't passed until they do.
 
+**The taxi's margin**, measured since (8 December, by Claude2, with a test-only statistics sink
+over every vfs-sim unit test, nothing changed): the taxi's worst solve has a residual of
+9.24e-7 m/s, 8% inside the 1e-6 limit, so checks 1-8 pass, but narrowly, and every check
+that flies the taxi shares that solve. It is the same mechanism as the circuit's failures: the
+two mains' lateral rows nearly dependent, their speed mismatch (here 9.51e-7 m/s) left on one
+main. The solver note (m7-solver-convergence.md) takes it with the circuit's.
+
 Two points against the gate's wording, both settled in the test before it ran:
 
 - 6.6's chart edit is refused by the state's validation, which `begin_replay` runs before any
