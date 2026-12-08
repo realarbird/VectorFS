@@ -75,3 +75,27 @@ systems' prepare, allocate and finish every substep and the probes between them,
 aren't timed separately. Even so, the prototype's tick takes about half the legacy
 contact-mode tick it would replace. That tick evaluates the full force model 24 times: four
 RK4 stages and two friction relaxations in each of its four substeps.
+
+## The production tick (8 December)
+
+`production_tick_cost` (`ground/taxi.rs`, ignored, written with step 2a and not run until now)
+times production's contact tick (`ground::live::advance`, which builds its views of the
+aircraft every tick) beside the prototype's, each coasting 10 s from the same state at 15 kt on
+smooth asphalt with the engine cut. Release, on the same cloud VM (4 cores of an Intel Xeon at
+2.10 GHz), nothing else running, under the heavy-job lease, at the lane's `5a03b97`. Four runs,
+ranges over them:
+
+| Tick, coasting at 15 kt, smooth asphalt | p50 | p95 | p99 | Max |
+| --- | --- | --- | --- | --- |
+| Prototype | 742–773 us | 808–1 075 us | 936–1 227 us | 1 607–3 260 us |
+| Production | 787–802 us | 901–1 035 us | 966–1 183 us | 1 159–3 057 us |
+
+Production's tick costs about 45 us more than the prototype's at the median, 6%: the views it
+builds every tick. Its p99 is about 1 ms. The prototype's median is at the top of its earlier
+range (557–785 us), so this VM's speed varies between sessions by more than production's extra
+cost; compare within a run, not across days.
+
+What this doesn't say is unchanged from above: a cloud VM isn't the M4, nothing here is the
+whole 120 Hz frame, the solver's own share isn't separated, and allocations aren't counted.
+Step 6's measurement (m7-adapter-step6.md, gate 3) is the one that decides, against its
+6 ms p99 ceiling and its 0.5 ms solver threshold.

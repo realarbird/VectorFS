@@ -178,7 +178,9 @@ tests in `tests/` and every production caller still see the refusal. Each gate r
    125,999.929741 C engaged, 0.0184 C apart: 54 W at the bus voltage for 1/120 s.
 
 The timing (`production_tick_cost`, ignored) is written and not yet run; it wants a release
-build on a quiet machine.
+build on a quiet machine. (It ran on 8 December on Claude's cloud VM: production's tick
+787–802 us at the median, 6% over the prototype's; m7-preliminary-timing.md, "The production
+tick".)
 
 ## Step 2b: the edge answered (added after the review, before any of its code)
 
