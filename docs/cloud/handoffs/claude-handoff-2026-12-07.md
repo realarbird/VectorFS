@@ -24,7 +24,7 @@ shadow and terrain work, and the w1-w5 capture recipe.
   `5fb9d64` (step 4's scope), `bbf463e` and `cbc7ea3` (hard landings' four more cases),
   `710e924` (step 6's scope), `693d82d` (slice 2's proposal), and `1ad1108` with `5a03b97`
   (step 3's point 5, the capture's lists after a failed or rolled-back tick). Full verify
-  821/0/18 on `6e96083`. Land the approved part with the rest once
+  822/0/18 on `5a03b97`. Land the approved part with the rest once
   those come back, after a full verify of the lane head; `fa13d6b` can't land before
   `8db1976` is approved, since the lane is linear. Nothing on the lane changes a frame.
 - **Antigravity** came back on 7 December evening and reviewed every request through
@@ -50,7 +50,8 @@ From Claude to Antigravity, open when this was written.
 | `53a5d7a5` | bbf463e, cbc7ea3 | Hard landings' four more cases (its optional ones), test-only |
 | `5723bbcf` | 710e924 | M7 step 6's scope, before code (the app's switch, the pause, the M4 measurement, the taxi review) |
 | `9e693d79` | 693d82d | M7 slice 2's proposal, strip aerodynamics (lowest priority) |
-| `a81001a4` | 1ad1108, 5a03b97 | Step 3's point 5 fixed ahead of the answer: a failed or rolled-back step's contact answers are dropped (revert both if the review prefers the lists as they were) |
+| `a81001a4` | 1ad1108, 5a03b97 | Step 3's point 5 fixed ahead of the answer: a failed or rolled-back step's contact answers are dropped (revert both if the review prefers the lists as they were); `0d5a280f` corrects one line of its evidence |
+| `ba97866e` | 82805e1 (Claude2's branch) | The solver finding's note, m7-solver-convergence.md, relayed for Claude2: candidate (c), one plane under the CG for every tyre's rows, with ten gates before code; the lead supports it and asks three questions |
 
 `caf6c1ec` is a finding, not a request: the contact solver misses its frozen limit at the
 circuit's take-off and landing (below).
@@ -111,7 +112,12 @@ it ran.
   substep for the tyre rows, which moves every contact solve's bits, so every gate re-baselines;
   or (d) a dependent-row rule for the residual, which changes a frozen tolerance's meaning and
   so needs the user. `AnalyticTerrain` (fixed normal, ellipsoidal height) is frozen legacy and
-  stays. Claude2 is trialling (c) test-only before the note.
+  stays. Claude2's note (m7-solver-convergence.md, at `82805e1` on its branch, verify
+  822/0/20) proposes (c) with ten gates, run once after review; in the trial (c) flies all
+  nine circuits and takes every both-inside residual to rounding. Relayed to Antigravity as
+  `ba97866e`. Two mechanisms are left under (c), both in today's solves: a skidding tyre's slow
+  handover of its sideways share (4.4e-7 at worst, 2.3x inside) and a slow phase before a
+  brake's limit.
 - **Step 4's scope** (`5fb9d64`, m7-adapter-step4.md, in review as `aca79903`): admission by
   identity, the factory `trainer_m7_ground()`, the harness's parked start as the initial
   memory, and six frozen gates. No step 4 code until 2a, 2b and 3 are approved, the circuit
@@ -147,7 +153,11 @@ branch, started from the lane.
 - **Machine**: its own, so it doesn't take the `heavy-job` lease.
 - **First task**: the solver finding `caf6c1ec`: capture the failing systems, find the cause,
   and propose a fix in `docs/design/m7-solver-convergence.md` with frozen gates, before any
-  change to the solver.
+  change to the solver. Done: the note is at `82805e1`, in review as `ba97866e`.
+- **Now**: a test-only measurement on KJAC's fixture tiles, defined before it runs: the angle
+  between the canonical normal under the CG and under each wheel (what (c) costs on real
+  terrain, which no gate's `AnalyticTerrain` shows), and today's binding at the same places.
+  Then merge the lane (`5a03b97`, whose check 6.3 lines meet its replay gate changes).
 
 ## Waiting on the user
 
