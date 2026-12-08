@@ -27,12 +27,14 @@ use crate::{
 };
 use vfs_core::{
     flight_model::{
-        ContactMaterialEdge, FlightModelState, GroundHandlingDefinition, GroundHandlingState, GroundMaterial,
-        NoseSteeringState, WheelGroundState,
+        BrakeMode, ContactMaterialEdge, FlightModelState, GroundHandlingDefinition, GroundHandlingFrame,
+        GroundHandlingState, GroundMaterial, NoseSteeringState, WheelContactFrame, WheelGroundState,
     },
     geodesy::{EARTH_RATE, from_ecef, ned_basis, normal_gravity, to_ecef},
     math::{Vec3, add, dot, rotate, scale, sub, unit, unrotate},
-    types::{AircraftDefinition, Controls, EnvironmentSnapshot, GearDefinition, SimulationState},
+    types::{
+        AircraftDefinition, Controls, EnvironmentSnapshot, GearDefinition, SensorFrame, SimulationState,
+    },
 };
 
 /// The installation's flight model.
@@ -83,7 +85,8 @@ impl Admit {
         Self
     }
 
-    /// Fails the substep with this index of every contact tick, before its solve.
+    /// Fails the substep with this index of every contact tick before its solve, as a failed
+    /// solve (`SimError::GroundSolve`, its reason `InvalidInput`).
     pub fn fault_at_substep(&self, index: Option<usize>) {
         FAULT_AT_SUBSTEP.with(|f| f.set(index));
     }
@@ -100,24 +103,147 @@ impl Drop for Admit {
 fn fault_at(index: usize) -> Result<(), SimError> {
     #[cfg(test)]
     if FAULT_AT_SUBSTEP.with(std::cell::Cell::get) == Some(index) {
-        return Err(SimError::InvalidInput("injected ground fault"));
+        return Err(SimError::GroundSolve { substep: index, reason: GroundSolveFailure::InvalidInput });
     }
     let _ = index;
     Ok(())
 }
 
-/// The installation's ground definition, when `a` is the installation and `s` carries ground
-/// memory; None for every other aircraft and state, which take the legacy path unchanged.
+/// The installation's ground definition, when `a` is the installation (as
+/// [`checked_installation`] admits it) and `s` carries ground memory; None for every other
+/// aircraft and state, which take the legacy path, where a flight model is refused.
 pub(crate) fn installed<'a>(
     a: &'a AircraftDefinition,
     s: &SimulationState,
 ) -> Option<&'a GroundHandlingDefinition> {
-    let model = a.flight_model.as_ref()?;
     s.flight_model.as_ref()?.ground.as_ref()?;
-    if model.model_id != MODEL_ID {
-        return None;
+    checked_installation(a).ok()
+}
+
+/// Every material the profile must define, once each.
+const MATERIALS: [GroundMaterial; 5] = [
+    GroundMaterial::Asphalt,
+    GroundMaterial::Concrete,
+    GroundMaterial::Grass,
+    GroundMaterial::Dirt,
+    GroundMaterial::Water,
+];
+
+/// The installation's ground definition, refused unless `a` is exactly what this model admits
+/// (m7-adapter-step3.md, item 1; m7-live-adapter.md, section 1): schema version 1, this model
+/// at revision 1, M3 systems, three gears with distinct IDs, and a ground group within every
+/// bound the contact code enforces as it runs: one entry for each material, each material's
+/// coefficients and roughness (`material::checked_surface`), an override wherever the material
+/// can't come from the canonical sample, one roughness band, the policy's speeds and
+/// multiplier, and a steering group naming a steering gear, with its caster, linkage and
+/// inertia as the assembly and the linkage require them.
+pub(crate) fn checked_installation(a: &AircraftDefinition) -> Result<&GroundHandlingDefinition, SimError> {
+    let refused = |what| Err(SimError::InvalidInput(what));
+    let Some(model) = a.flight_model.as_ref() else {
+        return refused("ground installation");
+    };
+    let Some(profile) = model.ground.as_ref() else {
+        return refused("ground installation");
+    };
+    if model.schema_version != vfs_core::flight_model::FLIGHT_MODEL_SCHEMA_VERSION
+        || model.model_id != MODEL_ID
+        || model.revision != 1
+        || a.systems.is_none()
+        || a.gear.len() != 3
+        || a.gear.iter().enumerate().any(|(i, g)| g.id.is_empty() || a.gear[..i].iter().any(|e| e.id == g.id))
+    {
+        return refused("ground installation");
     }
-    model.ground.as_ref()
+    if profile.surfaces.len() != MATERIALS.len()
+        || MATERIALS.iter().any(|m| profile.surfaces.iter().filter(|s| s.material == *m).count() != 1)
+    {
+        return refused("ground material profiles");
+    }
+    for surface in &profile.surfaces {
+        let canonical = matches!(
+            surface.material,
+            GroundMaterial::Asphalt | GroundMaterial::Grass | GroundMaterial::Water
+        );
+        if !canonical && surface.static_friction_override.is_none() {
+            return refused("ground material profiles");
+        }
+        material::checked_surface(surface, surface.static_friction_override.unwrap_or(0.0))?;
+    }
+    let mut bands = profile.surfaces.iter().filter_map(|s| s.roughness);
+    if let Some(first) = bands.next()
+        && bands.any(|r| {
+            r.minimum_wavelength_m.to_bits() != first.minimum_wavelength_m.to_bits()
+                || r.maximum_wavelength_m.to_bits() != first.maximum_wavelength_m.to_bits()
+        })
+    {
+        return refused("ground roughness bands");
+    }
+    let positive = |v: f64| v.is_finite() && v > 0.0;
+    let at_least = |v: f64, floor: f64| v.is_finite() && v >= floor;
+    if !at_least(profile.tire_recapture_speed_mps, 0.0)
+        || !at_least(profile.brake_recapture_speed_rad_s, 0.0)
+        || !at_least(profile.brake_static_multiplier, 1.0)
+        || !positive(profile.slip_ratio_reference_speed_mps)
+        || !positive(profile.rolling_reference_speed_mps)
+    {
+        return refused("ground policy");
+    }
+    let Some(d) = profile.steering.as_ref() else {
+        return refused("ground steering");
+    };
+    let Some(wheel) = a.gear.iter().find(|g| g.id == d.gear_id && g.steering) else {
+        return refused("ground steering gear binding");
+    };
+    if !positive(d.trail_m)
+        || !positive(d.caster_limit_rad)
+        || !positive(d.linkage_limit_rad)
+        || d.linkage_limit_rad > d.caster_limit_rad
+        || !positive(d.linkage_rate_rad_s)
+        || !positive(d.linkage_stiffness_nm_per_rad)
+        || !at_least(d.damping_nm_s_per_rad, 0.0)
+        || !positive(d.linkage_torque_limit_nm)
+        || !at_least(d.inertia_kg_m2, 0.5 * wheel.wheel_inertia)
+    {
+        return refused("ground steering");
+    }
+    Ok(profile)
+}
+
+/// `s`'s ground memory against the installation's `profile`: one entry for each gear in the
+/// gear's order and IDs, steering memory for the steering gear, its numbers finite, the caster
+/// within its stops and the linkage within its travel (as the assembly and the linkage refuse
+/// them), and a chart only in contact mode, and then its own nearest node.
+pub(crate) fn checked_memory(
+    s: &SimulationState,
+    a: &AircraftDefinition,
+    profile: &GroundHandlingDefinition,
+) -> Result<(), SimError> {
+    let refused = Err(SimError::InvalidInput("ground memory"));
+    let Some(memory) = s.flight_model.as_ref().and_then(|f| f.ground.as_ref()) else {
+        return refused;
+    };
+    let (Some(d), Some(held)) = (profile.steering.as_ref(), memory.steering.as_ref()) else {
+        return refused;
+    };
+    if memory.wheels.len() != a.gear.len()
+        || memory.wheels.iter().zip(&a.gear).any(|(w, g)| w.gear_id != g.id)
+        || held.gear_id != d.gear_id
+        || ![held.linkage_angle_rad, held.caster_angle_rad, held.caster_rate_rad_s]
+            .iter()
+            .all(|v| v.is_finite())
+        || held.caster_angle_rad.abs() > d.caster_limit_rad + 1e-12
+        || held.linkage_angle_rad.abs() > d.linkage_limit_rad
+    {
+        return refused;
+    }
+    if let Some(node) = memory.roughness_chart {
+        let canonical =
+            Chart::nearest(node[0], node[1]).map_err(|_| SimError::InvalidInput("ground chart"))?;
+        if !s.contact_mode || canonical.node.map(f64::to_bits) != node.map(f64::to_bits) {
+            return Err(SimError::InvalidInput("ground chart"));
+        }
+    }
+    Ok(())
 }
 
 /// The world, the aircraft's two legacy views and its ground definition, for one tick.
@@ -181,6 +307,34 @@ pub(super) fn advance_observed(
     dt: f64,
     autopilot: bool,
 ) -> Result<(SimulationState, Substeps), SimError> {
+    advance_measured(s, c, env, a, profile, dt, autopilot).map(|(next, substeps, _)| (next, substeps))
+}
+
+/// [`advance`], with the contact tick's mean force without gravity on the airframe, ECEF, N
+/// (None out of contact mode): what the integrator applied over its substeps, which the engine
+/// keeps for the sensors (m7-adapter-step3.md, item 3).
+pub(crate) fn advance_sensed(
+    s: &SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+    profile: &GroundHandlingDefinition,
+    dt: f64,
+    autopilot: bool,
+) -> Result<(SimulationState, Option<Vec3>), SimError> {
+    advance_measured(s, c, env, a, profile, dt, autopilot).map(|(next, _, mean)| (next, mean))
+}
+
+/// [`advance_observed`] and [`advance_sensed`] together.
+pub(super) fn advance_measured(
+    s: &SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+    profile: &GroundHandlingDefinition,
+    dt: f64,
+    autopilot: bool,
+) -> Result<(SimulationState, Substeps, Option<Vec3>), SimError> {
     if dt.to_bits() != PHYSICS_DT.to_bits() {
         return Err(SimError::InvalidTimestep);
     }
@@ -199,8 +353,9 @@ pub(super) fn advance_observed(
     let geo = from_ecef(public.position);
     let agl = geo.altitude - env.terrain.sample(geo.lat, geo.lon).height_ellipsoid;
     let contact_mode = if public.contact_mode { agl < 3.0 } else { agl < 2.0 };
-    let (next, memory, substeps) = if contact_mode {
-        contact(&tick, public, memory, c, autopilot)?
+    let (next, memory, substeps, mean) = if contact_mode {
+        let (next, memory, substeps, mean) = contact(&tick, public, memory, c, autopilot)?;
+        (next, memory, substeps, Some(mean))
     } else {
         let next = advance_with_autopilot(&public, c, env, &tick.aircraft, dt, autopilot)?;
         let mut memory = memory;
@@ -208,10 +363,10 @@ pub(super) fn advance_observed(
             (wheel.tire_sticking, wheel.brake_holding) = (false, false);
         }
         memory.roughness_chart = None;
-        (next, memory, Vec::new())
+        (next, memory, Vec::new(), None)
     };
     let flight_model = FlightModelState { ground: Some(memory) };
-    Ok((SimulationState { flight_model: Some(flight_model), ..next }, substeps))
+    Ok((SimulationState { flight_model: Some(flight_model), ..next }, substeps, mean))
 }
 
 /// Test-only: how deep each strut's contact is at the accepted contact-mode state `s`, its chart
@@ -239,6 +394,173 @@ pub(super) fn strut_depths(
     Ok(std::array::from_fn(|i| struts.contacts[i].map(|c| c.depth_m)))
 }
 
+/// The accepted state `s` as a tick sees it: the tick's views, the legacy part of `s`, the
+/// integrator's state, and the chart: the one held, or the CG's nearest node where none is (out
+/// of contact mode, or before the first contact tick).
+fn accepted<'a>(
+    s: &SimulationState,
+    env: &'a EnvironmentSnapshot,
+    a: &AircraftDefinition,
+    profile: &'a GroundHandlingDefinition,
+) -> Result<(Tick<'a>, SimulationState, State, Chart), SimError> {
+    let memory = s
+        .flight_model
+        .as_ref()
+        .and_then(|f| f.ground.as_ref())
+        .ok_or(SimError::InvalidInput("ground memory"))?;
+    let tick = Tick::new(env, a, profile)?;
+    let public = SimulationState { flight_model: None, ..s.clone() };
+    let state = rebuild(&tick, &public, memory)?;
+    let chart = match memory.roughness_chart {
+        Some(node) => Chart::nearest(node[0], node[1])?,
+        None => {
+            let at = from_ecef(public.position);
+            Chart::nearest(at.lat, at.lon)?
+        }
+    };
+    Ok((tick, public, state, chart))
+}
+
+/// The force without gravity on the airframe at the accepted state `s`, read with `controls`,
+/// without the tyres' reactions, ECEF, N: the masked aerodynamic and propulsive force and the
+/// struts' support, as a substep at `s` applies them (m7-adapter-step3.md, item 3).
+pub(crate) fn sensed_force(
+    s: &SimulationState,
+    controls: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+    profile: &GroundHandlingDefinition,
+) -> Result<Vec3, SimError> {
+    let (tick, public, state, chart) = accepted(s, env, a, profile)?;
+    let rough = tick.field.as_ref().map(|field| Rough { field, chart: &chart });
+    Ok(prepare(&tick, &public, &state, controls, PHYSICS_DT / 4.0, rough)?.1)
+}
+
+/// The sensors at the accepted state `s`, read with `controls` (m7-adapter-step3.md, item 3):
+/// the legacy frame on the legacy views, its slip and load factor from the force without
+/// gravity on the airframe. That force is `mean`, the last accepted contact tick's mean, where
+/// the engine holds one; otherwise, in contact mode, [`sensed_force`]; out of contact mode the
+/// legacy force, so airborne the frame is the legacy one.
+pub(crate) fn read_sensors(
+    s: &SimulationState,
+    controls: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+    profile: &GroundHandlingDefinition,
+    mean: Option<Vec3>,
+) -> Result<SensorFrame, SimError> {
+    let public = SimulationState { flight_model: None, ..s.clone() };
+    let aircraft = AircraftDefinition { flight_model: None, ..a.clone() };
+    let force = match mean {
+        Some(force) => Some(force),
+        None if public.contact_mode => Some(sensed_force(s, controls, env, a, profile)?),
+        None => None,
+    };
+    let body = force.map(|f| unrotate(public.attitude, f));
+    crate::sensors::read_sensors_with_force(&public, controls, env, &aircraft, body)
+}
+
+/// Each wheel's frame observation at the accepted state `s`, for the tick just run with
+/// `controls` (m7-frame-observations.md): in contact mode [`observed`] from production's
+/// binding at `s`, its chart held. Out of contact mode no wheel is in contact and none is queried, and a
+/// wheel's brake reports `Released` with its pedal at zero, otherwise `Holding` once its spin
+/// is within the brake's recapture speed and `Sliding` while it still turns, since the airborne
+/// path brakes the spin (m7-adapter-step2.md).
+pub(crate) fn frame(
+    s: &SimulationState,
+    controls: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+    profile: &GroundHandlingDefinition,
+) -> Result<GroundHandlingFrame, SimError> {
+    let (tick, public, state, chart) = accepted(s, env, a, profile)?;
+    let brakes = brakes(&tick, controls);
+    if !public.contact_mode {
+        let steering = profile.steering.as_ref().ok_or(SimError::InvalidInput("ground steering"))?;
+        let wheels = (0..3)
+            .map(|i| WheelContactFrame {
+                gear_id: tick.gear[i].id.clone(),
+                contact: false,
+                material: None,
+                material_inferred: false,
+                normal_load_n: 0.0,
+                longitudinal_slip_ratio: 0.0,
+                lateral_slip_speed_mps: 0.0,
+                brake_mode: if brakes[i] <= 0.0 || tick.gear[i].brake_torque <= 0.0 {
+                    BrakeMode::Released
+                } else if public.wheels[i].abs() <= profile.brake_recapture_speed_rad_s {
+                    BrakeMode::Holding
+                } else {
+                    BrakeMode::Sliding
+                },
+                steering_angle_rad: if tick.gear[i].id == steering.gear_id {
+                    state.caster_angle
+                } else {
+                    0.0
+                },
+            })
+            .collect();
+        return Ok(GroundHandlingFrame { wheels });
+    }
+    let rough = tick.field.as_ref().map(|field| Rough { field, chart: &chart });
+    let Binding { assembly, struts, mass, materials } = bind(&tick, &public, &state, rough)?;
+    let rolling = materials.map(|m| m.map_or(0.0, |m| m.rolling_resistance));
+    let held = support(&state, &struts, &mass, &tick.gear, rolling, profile.rolling_reference_speed_mps)?;
+    let found = materials.map(|m| m.map(|m| (m.material, m.inferred)));
+    observed(&state, &assembly, held.normal_n, found, &tick.gear, profile, brakes)
+}
+
+/// The frame observation of each wheel (m7-frame-observations.md) at `s` in contact mode, from
+/// its binding: the tyres' rows, each wheel's support and material (and whether it was
+/// inferred), and the tick's brake commands. The harness's `Taxi::observe` calls it with its own
+/// binding.
+pub(super) fn observed(
+    s: &State,
+    assembly: &Assembly,
+    normal_n: [f64; 3],
+    materials: [Option<(GroundMaterial, bool)>; 3],
+    gear: &[GearDefinition; 3],
+    profile: &GroundHandlingDefinition,
+    brakes: [f64; 3],
+) -> Result<GroundHandlingFrame, SimError> {
+    // The rows' speeds: ground-relative forward speed less the tread's spin speed, and right;
+    // with the spins taken out, the forward speed alone.
+    let slip = assembly.speeds(s.velocity)?;
+    let mut unspun = s.velocity;
+    unspun[6..9].fill(0.0);
+    let ground = assembly.speeds(unspun)?;
+    let nose = assembly.caster().map(|c| c.wheel);
+    let reference = profile.slip_ratio_reference_speed_mps;
+    let wheels = (0..3)
+        .map(|i| {
+            let contact = assembly.contacts[i].is_some() && normal_n[i] > 0.0;
+            let (v, w) = (ground[3 * i], ground[3 * i] - slip[3 * i]);
+            WheelContactFrame {
+                gear_id: gear[i].id.clone(),
+                contact,
+                material: materials[i].map(|m| m.0),
+                material_inferred: materials[i].is_some_and(|m| m.1),
+                normal_load_n: if contact { normal_n[i] } else { 0.0 },
+                longitudinal_slip_ratio: if contact {
+                    (w - v) / v.abs().max(w.abs()).max(reference)
+                } else {
+                    0.0
+                },
+                lateral_slip_speed_mps: if contact { slip[3 * i + 1] } else { 0.0 },
+                brake_mode: if brakes[i] <= 0.0 || gear[i].brake_torque <= 0.0 {
+                    BrakeMode::Released
+                } else if s.modes.brake[i] {
+                    BrakeMode::Holding
+                } else {
+                    BrakeMode::Sliding
+                },
+                steering_angle_rad: if nose == Some(i) { s.caster_angle } else { 0.0 },
+            }
+        })
+        .collect();
+    Ok(GroundHandlingFrame { wheels })
+}
+
 /// The tick in contact mode, from the legacy view of the accepted state and its memory.
 fn contact(
     tick: &Tick,
@@ -246,7 +568,7 @@ fn contact(
     mut memory: GroundHandlingState,
     c: &Controls,
     autopilot: bool,
-) -> Result<(SimulationState, GroundHandlingState, Substeps), SimError> {
+) -> Result<(SimulationState, GroundHandlingState, Substeps, Vec3), SimError> {
     let chart = match memory.roughness_chart {
         Some(node) => Chart::nearest(node[0], node[1])?,
         None => {
@@ -263,12 +585,17 @@ fn contact(
     check(&state, policy).map_err(|f| failed(0, f))?;
     let h = PHYSICS_DT / 4.0;
     let mut substeps = Vec::with_capacity(4);
+    let mut force = [0.0; 3];
     for i in 0..4 {
         crate::systems::prepare(&mut legacy, c, &tick.aircraft, h, autopilot);
         fault_at(i)?;
-        let prepared = prepare(tick, &legacy, &state, c, h, rough)?;
-        let limits = prepared.limits;
+        let (prepared, applied) = prepare(tick, &legacy, &state, c, h, rough)?;
+        let (limits, assembly) = (prepared.limits, prepared.assembly);
         let (next, diagnostics) = substep(&state, policy, h, prepared).map_err(|f| failed(i, f))?;
+        // What the integrator applied over the substep without gravity: the masked forces, the
+        // struts' support, and the tyres' and brakes' impulses over the substep.
+        let impulse = assembly.generalized_impulse(diagnostics.impulses)?;
+        force = add(force, add(applied, scale([impulse[0], impulse[1], impulse[2]], 1.0 / h)));
         substeps.push((diagnostics, limits));
         state = next;
         // The engine, fuel and surfaces over the substep, from the legacy rates at the new
@@ -292,7 +619,8 @@ fn contact(
         }
     }
     let memory = memory_of(tick, &state, memory.roughness_chart)?;
-    Ok((legacy, memory, substeps))
+    let mean = scale(force, 1.0 / substeps.len() as f64);
+    Ok((legacy, memory, substeps, mean))
 }
 
 /// A failed substep as the typed error.
@@ -412,6 +740,8 @@ fn brakes(tick: &Tick, controls: &Controls) -> [f64; 3] {
 /// A wheel's material, as much of it as the tick uses.
 #[derive(Clone, Copy)]
 struct Friction {
+    material: GroundMaterial,
+    inferred: bool,
     static_friction: f64,
     kinetic_friction: f64,
     rolling_resistance: f64,
@@ -544,6 +874,8 @@ fn bind(tick: &Tick, legacy: &SimulationState, s: &State, rough: Option<Rough>) 
                 let detail = terrain.contact_material(at.lat, at.lon);
                 let resolved = material::resolve(&sample, detail.as_ref(), tick.profile)?;
                 materials[index] = Some(Friction {
+                    material: resolved.material,
+                    inferred: resolved.inferred,
                     static_friction: resolved.static_friction,
                     kinetic_friction: resolved.kinetic_friction,
                     rolling_resistance: resolved.rolling_resistance,
@@ -569,6 +901,8 @@ fn bind(tick: &Tick, legacy: &SimulationState, s: &State, rough: Option<Rough>) 
                 return Ok(None);
             }
             materials[index] = Some(Friction {
+                material: resolved.material,
+                inferred: resolved.inferred,
                 static_friction: resolved.static_friction,
                 kinetic_friction: resolved.kinetic_friction,
                 rolling_resistance: resolved.rolling_resistance,
@@ -601,7 +935,7 @@ fn prepare<'a>(
     controls: &Controls,
     h: f64,
     rough: Option<Rough>,
-) -> Result<Prepared<'a>, SimError> {
+) -> Result<(Prepared<'a>, Vec3), SimError> {
     let steering = tick.profile.steering.as_ref().ok_or(SimError::InvalidInput("ground steering"))?;
     let Binding { assembly, struts, mass, materials } = bind(tick, legacy, s, rough)?;
     let rolling = materials.map(|m| m.map_or(0.0, |m| m.rolling_resistance));
@@ -630,12 +964,13 @@ fn prepare<'a>(
             brake_impulse_ns: brakes[i].clamp(0.0, 1.0) * tick.gear[i].brake_torque * h / tick.gear[i].radius,
         }
     });
-    Ok(Prepared {
+    let prepared = Prepared {
         assembly,
         mass,
         predicted_velocity,
         limits,
         caster: Some((steering.caster_limit_rad, steering.trail_m)),
         linkage: Some(Linkage { definition: steering, pedal: controls.rudder.clamp(-1.0, 1.0) }),
-    })
+    };
+    Ok((prepared, applied))
 }

@@ -1,4 +1,5 @@
-//! Native recording v2: inspectable JSON header and a bounded exact-bit body.
+//! Native recording v2, v3 (M3's systems) and v4 (M7's ground model): an inspectable JSON
+//! header and a bounded exact-bit body.
 //! Digests identify compatibility and corruption; they do not authenticate a recording.
 use crate::{dynamics::PHYSICS_DT, error::SimError, types::*, validation::*};
 use serde::{Deserialize, Serialize};
@@ -8,7 +9,11 @@ use std::collections::BTreeMap;
 
 pub const PHYSICS_MODEL_ID: &str = "vectorfs-native-m1-rk4-bristle-v1";
 pub const SYSTEMS_PHYSICS_MODEL_ID: &str = crate::systems::MODEL_ID;
+/// Recording v4's physics model: M7's ground model on M3's systems trainer.
+pub const GROUND_PHYSICS_MODEL_ID: &str = crate::ground::live::MODEL_ID;
 pub const MAX_TICKS: u32 = 120 * 3600;
+/// The most distinct entries in each of a recording's terrain, material and edge lists.
+pub const MAX_REFERENCES: usize = 65536;
 const MAX_BODY: usize = 64 * 1024 * 1024;
 const MAX_HEADER: usize = 16 * 1024;
 const MAGIC: &[u8] = b"VECTORFS-RECORDING\n";
@@ -43,7 +48,7 @@ impl TerrainReference {
 /// A contact material the world answered during capture (docs/design/m7-live-adapter.md,
 /// section 6), kept at the first probe that got this answer in its tile. A tile can hold
 /// several materials, so these sit beside the terrain references rather than in them. Only a
-/// recording v4 will carry any; v2 and v3 bodies have none and omit the list.
+/// recording v4 carries any; v2 and v3 bodies have none and omit the list.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct MaterialReference {
@@ -54,13 +59,47 @@ pub struct MaterialReference {
     pub longitude: f64,
 }
 impl MaterialReference {
-    pub fn identity(&self) -> (String, String, String, bool) {
+    /// The distinct answer: tile, identity, material (by its stable code) and whether the world
+    /// inferred it.
+    pub fn identity(&self) -> (String, String, u8, bool) {
         (
             self.tile_key.clone(),
             self.sample.content_identity.clone(),
-            format!("{:?}", self.sample.material),
+            material_code(self.sample.material),
             self.sample.inferred,
         )
+    }
+}
+/// A change of contact material the world answered during capture (m7-replay-gate.md, revision
+/// for step 2b), kept at the first probe that got this answer in its tile, without the
+/// distance or gradient, which the world's content fixes. Only a recording v4 carries any.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct EdgeReference {
+    pub tile_key: String,
+    pub content_identity: String,
+    /// The material beyond the change.
+    pub beyond: vfs_core::flight_model::GroundMaterial,
+    /// A deterministic lookup probe, not part of the distinct identity.
+    pub latitude: f64,
+    pub longitude: f64,
+}
+impl EdgeReference {
+    /// The distinct answer: tile, identity and the material beyond, by its stable code.
+    pub fn identity(&self) -> (String, String, u8) {
+        (self.tile_key.clone(), self.content_identity.clone(), material_code(self.beyond))
+    }
+}
+/// A fixed number for each contact material, for identities and digests that mustn't follow
+/// its `Debug` text.
+pub fn material_code(material: vfs_core::flight_model::GroundMaterial) -> u8 {
+    use vfs_core::flight_model::GroundMaterial;
+    match material {
+        GroundMaterial::Asphalt => 0,
+        GroundMaterial::Concrete => 1,
+        GroundMaterial::Grass => 2,
+        GroundMaterial::Dirt => 3,
+        GroundMaterial::Water => 4,
     }
 }
 fn quality_code(q: TerrainQuality) -> u8 {
@@ -95,6 +134,10 @@ pub struct RecordingBody {
     /// and v3 bodies keep their exact encoding.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub materials: Vec<MaterialReference>,
+    /// Changes of contact material the world answered, for recording v4 only. Absent when
+    /// empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub edges: Vec<EdgeReference>,
     pub events: Vec<InputEvent>,
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -143,9 +186,29 @@ fn canonical_digest(value: &impl Serialize) -> Result<String, SimError> {
     encode(&serde_json::to_value(value)?, &mut bytes)?;
     Ok(digest(&bytes))
 }
-fn terrain_digest(references: &[TerrainReference]) -> Result<String, SimError> {
-    let identities: Vec<_> = references.iter().map(|r| (r.identity(), r.content_identity.as_str())).collect();
-    canonical_digest(&identities)
+/// The terrain set digest: v2 and v3 over the terrain references alone, as they always have
+/// been; v4 over the terrain references, the materials and the edges.
+fn terrain_digest(version: u32, body: &RecordingBody) -> Result<String, SimError> {
+    let identities: Vec<_> =
+        body.terrain.iter().map(|r| (r.identity(), r.content_identity.as_str())).collect();
+    if version != 4 {
+        return canonical_digest(&identities);
+    }
+    let materials: Vec<_> = body.materials.iter().map(MaterialReference::identity).collect();
+    let edges: Vec<_> = body.edges.iter().map(EdgeReference::identity).collect();
+    canonical_digest(&(identities, materials, edges))
+}
+/// A probe's latitude and longitude, radians, and its tile key, as a reference may hold them.
+fn checked_probe(tile_key: &str, latitude: f64, longitude: f64) -> bool {
+    latitude.is_finite()
+        && longitude.is_finite()
+        && latitude.abs() <= std::f64::consts::FRAC_PI_2
+        && longitude.abs() <= std::f64::consts::PI
+        && !tile_key.is_empty()
+        && tile_key.len() <= 512
+}
+fn identified(identity: &str) -> bool {
+    identity.len() == 64 && identity.bytes().all(|v| v.is_ascii_hexdigit())
 }
 impl Recording {
     pub fn new(
@@ -157,19 +220,21 @@ impl Recording {
     ) -> Result<Self, SimError> {
         let mut bytes = Vec::new();
         encode(&serde_json::to_value(&body)?, &mut bytes)?;
+        let (version, physics_model) = if aircraft.flight_model.is_some() {
+            (4, GROUND_PHYSICS_MODEL_ID)
+        } else if aircraft.systems.is_some() {
+            (3, SYSTEMS_PHYSICS_MODEL_ID)
+        } else {
+            (2, PHYSICS_MODEL_ID)
+        };
         let recording = Self {
             header: RecordingHeader {
-                version: if aircraft.systems.is_some() { 3 } else { 2 },
-                physics_model: if aircraft.systems.is_some() {
-                    SYSTEMS_PHYSICS_MODEL_ID
-                } else {
-                    PHYSICS_MODEL_ID
-                }
-                .to_owned(),
+                version,
+                physics_model: physics_model.to_owned(),
                 tick_rate: 120,
                 physics_dt_bits: bits(PHYSICS_DT),
                 aircraft_digest: definition_hash(aircraft)?,
-                terrain_set_digest: terrain_digest(&body.terrain)?,
+                terrain_set_digest: terrain_digest(version, &body)?,
                 body_digest: digest(&bytes),
                 utc_bits: bits(utc),
                 seed,
@@ -203,8 +268,13 @@ impl Recording {
             return Err(SimError::InvalidRecording("systems payloads require recording v3"));
         }
         // Recording v4 (the live adapter's step 3) is the first that may carry them.
-        if !self.body.materials.is_empty() {
+        if h.version != 4 && !self.body.materials.is_empty() {
             return Err(SimError::InvalidRecording("contact materials require recording v4"));
+        }
+        // An initial state with ground memory but an aircraft without a flight model is left to
+        // the state's validation, which refuses it as it always has.
+        if h.version != 4 && (!self.body.edges.is_empty() || aircraft.flight_model.is_some()) {
+            return Err(SimError::InvalidRecording("material edges and flight models require recording v4"));
         }
         let compatible = match h.version {
             2 => h.physics_model == PHYSICS_MODEL_ID && aircraft.systems.is_none(),
@@ -212,6 +282,15 @@ impl Recording {
                 h.physics_model == SYSTEMS_PHYSICS_MODEL_ID
                     && aircraft.systems.is_some()
                     && self.body.initial.systems.is_some()
+            }
+            // Only while M7's ground model is admitted (unit tests until adapter step 4), and
+            // only for its installation, from a state carrying ground memory.
+            4 => {
+                h.physics_model == GROUND_PHYSICS_MODEL_ID
+                    && crate::ground::live::admitted()
+                    && crate::ground::live::checked_installation(aircraft).is_ok()
+                    && self.body.initial.systems.is_some()
+                    && self.body.initial.flight_model.as_ref().is_some_and(|f| f.ground.is_some())
             }
             _ => false,
         };
@@ -231,20 +310,43 @@ impl Recording {
         crate::systems::checked_pair(&self.body.initial, &self.body.initial_controls, aircraft)?;
         checked_weather(&self.body.initial_weather)?;
         checked_autopilot(&self.body.initial_autopilot)?;
-        if self.body.terrain.is_empty() || self.body.terrain.len() > 65536 {
+        if self.body.terrain.is_empty() || self.body.terrain.len() > MAX_REFERENCES {
             return Err(SimError::InvalidRecording("terrain set is empty or oversized"));
+        }
+        if self.body.materials.len() > MAX_REFERENCES || self.body.edges.len() > MAX_REFERENCES {
+            return Err(SimError::InvalidRecording("contact material set is oversized"));
+        }
+        let mut last_identity = None;
+        for reference in &self.body.materials {
+            if !checked_probe(&reference.tile_key, reference.latitude, reference.longitude)
+                || !identified(&reference.sample.content_identity)
+            {
+                return Err(SimError::InvalidRecording("invalid contact material reference"));
+            }
+            let identity = reference.identity();
+            if last_identity.as_ref().is_some_and(|last| last >= &identity) {
+                return Err(SimError::InvalidRecording("material identities must be distinct and sorted"));
+            }
+            last_identity = Some(identity);
+        }
+        let mut last_identity = None;
+        for reference in &self.body.edges {
+            if !checked_probe(&reference.tile_key, reference.latitude, reference.longitude)
+                || !identified(&reference.content_identity)
+            {
+                return Err(SimError::InvalidRecording("invalid contact material edge reference"));
+            }
+            let identity = reference.identity();
+            if last_identity.as_ref().is_some_and(|last| last >= &identity) {
+                return Err(SimError::InvalidRecording("edge identities must be distinct and sorted"));
+            }
+            last_identity = Some(identity);
         }
         let mut last_identity = None;
         for reference in &self.body.terrain {
-            if !reference.latitude.is_finite()
-                || !reference.longitude.is_finite()
-                || reference.latitude.abs() > std::f64::consts::FRAC_PI_2
-                || reference.longitude.abs() > std::f64::consts::PI
-                || reference.tile_key.is_empty()
-                || reference.tile_key.len() > 512
+            if !checked_probe(&reference.tile_key, reference.latitude, reference.longitude)
                 || reference.patch_hash.len() > 512
-                || reference.content_identity.len() != 64
-                || !reference.content_identity.bytes().all(|v| v.is_ascii_hexdigit())
+                || !identified(&reference.content_identity)
                 || reference.quality == TerrainQuality::Stale
             {
                 return Err(SimError::InvalidRecording("unavailable or invalid terrain reference"));
@@ -281,7 +383,7 @@ impl Recording {
             checked_autopilot(&event.autopilot)?;
             last_tick = Some(event.tick);
         }
-        if h.terrain_set_digest != terrain_digest(&self.body.terrain)? {
+        if h.terrain_set_digest != terrain_digest(h.version, &self.body)? {
             return Err(SimError::InvalidRecording("terrain-set digest mismatch"));
         }
         let mut bytes = Vec::new();
@@ -327,6 +429,20 @@ impl Recording {
         let recording = Self { header, body: serde_json::from_value(value)? };
         recording.validate(aircraft)?;
         Ok(recording)
+    }
+}
+#[cfg(test)]
+impl Recording {
+    /// Test-only: the body digest recomputed after an edit, and the terrain set digest too when
+    /// `terrain`, without validating, so a gate can present an edited recording.
+    pub(crate) fn redigest(&mut self, terrain: bool) -> Result<(), SimError> {
+        if terrain {
+            self.header.terrain_set_digest = terrain_digest(self.header.version, &self.body)?;
+        }
+        let mut bytes = Vec::new();
+        encode(&serde_json::to_value(&self.body)?, &mut bytes)?;
+        self.header.body_digest = digest(&bytes);
+        Ok(())
     }
 }
 fn length(n: usize, out: &mut Vec<u8>) -> Result<(), SimError> {

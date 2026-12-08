@@ -73,8 +73,24 @@ pub(crate) fn checked_flight_model(
     }
     Ok(())
 }
+/// A state's flight model: none on either, as `checked_flight_model` requires, or, only while
+/// the ground model is admitted (unit tests until adapter step 4), its one installation with
+/// ground memory that matches it (m7-adapter-step3.md, item 1). Anything else is refused with
+/// the same error as before.
+fn checked_state_flight_model(s: &SimulationState, a: &AircraftDefinition) -> Result<(), SimError> {
+    if a.flight_model.is_none() && s.flight_model.is_none() {
+        return Ok(());
+    }
+    if crate::ground::live::admitted()
+        && let Ok(profile) = crate::ground::live::checked_installation(a)
+        && crate::ground::live::checked_memory(s, a, profile).is_ok()
+    {
+        return Ok(());
+    }
+    Err(SimError::InvalidInput("flight model evaluator unavailable"))
+}
 pub fn checked_state(s: &SimulationState, a: &AircraftDefinition) -> Result<(), SimError> {
-    checked_flight_model(Some(s), a)?;
+    checked_state_flight_model(s, a)?;
     if !crate::dynamics::pack(s).iter().chain([s.time].iter()).all(|v| v.is_finite()) {
         return Err(SimError::InvalidInput("state numbers"));
     }

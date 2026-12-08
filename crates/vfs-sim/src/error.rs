@@ -26,6 +26,19 @@ pub enum SimError {
     RecordingTerrainUnidentified { tick: u32, tile_key: String },
     #[error("recording is not replayable: terrain {tile_key} changed content at tick {tick}")]
     RecordingTerrainChanged { tick: u32, tile_key: String },
+    /// More distinct contact answers of one kind (`list`: "material" or "edge") than a
+    /// recording holds; the recording is refused rather than truncated.
+    #[error("recording is not replayable: more than 65,536 distinct contact {list} answers")]
+    RecordingContactOverflow { list: &'static str },
+    /// The world's contact answer differs from the recording's: at a recorded probe when the
+    /// replay starts ("material", "material identity", "material missing", "edge material",
+    /// "edge identity", "edge missing"), or during it an answer the recording doesn't list
+    /// (a listed identity with another material: "material" or "edge material"; otherwise
+    /// "material unrecorded" or "edge unrecorded").
+    #[error(
+        "replay refused: the contact {cause} in terrain {tile_key} differs from the recording at tick {tick}"
+    )]
+    ReplayContactChanged { tick: u32, tile_key: String, cause: &'static str },
     #[error(transparent)]
     Json(#[from] serde_json::Error),
     /// An M7 contact substep's solve failed; the tick committed nothing.

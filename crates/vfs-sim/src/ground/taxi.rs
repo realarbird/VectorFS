@@ -36,8 +36,7 @@ use vfs_core::{
     flight_model::{
         BrakeMode, ContactMaterialEdge, ContactMaterialSample, FLIGHT_MODEL_SCHEMA_VERSION,
         FlightModelDefinition, FlightModelState, GroundHandlingDefinition, GroundHandlingFrame,
-        GroundHandlingState, GroundMaterial, GroundSurfaceDefinition, NoseSteeringState, WheelContactFrame,
-        WheelGroundState,
+        GroundHandlingState, GroundMaterial, GroundSurfaceDefinition, NoseSteeringState, WheelGroundState,
     },
     geodesy::{EARTH_RATE, from_ecef, ned_basis, normal_gravity, to_ecef},
     math::{DEG, Vec3, add, cross, dot, rotate, scale, sub, unit, unrotate},
@@ -169,7 +168,7 @@ const CONTACT_BAND_M: f64 = 0.5;
 
 /// The CG's starting height over the plane under it, m: the wheels just touching, the struts
 /// not yet settled.
-const START_HEIGHT_M: f64 = 1.32;
+pub(super) const START_HEIGHT_M: f64 = 1.32;
 
 pub(super) mod profile {
     include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/design/m7-ground-profile-revised.rs"));
@@ -913,48 +912,13 @@ impl Taxi {
         let Binding { assembly, struts, mass, materials } = self.bind(s)?;
         let rolling = materials.map(|m| m.map_or(0.0, |m| m.rolling_resistance));
         let held = support(s, &struts, &mass, gear, rolling, self.profile.rolling_reference_speed_mps)?;
-        // The rows' speeds: ground-relative forward speed less the tread's spin speed, and
-        // right; with the spins taken out, the forward speed alone.
-        let slip = assembly.speeds(s.velocity)?;
-        let mut unspun = s.velocity;
-        unspun[6..9].fill(0.0);
-        let ground = assembly.speeds(unspun)?;
-        let brakes = self.brakes(controls);
-        let nose = assembly.caster().map(|c| c.wheel);
-        let reference = self.profile.slip_ratio_reference_speed_mps;
-        let wheels = (0..3)
-            .map(|i| {
-                let contact = assembly.contacts[i].is_some() && held.normal_n[i] > 0.0;
-                let (v, w) = (ground[3 * i], ground[3 * i] - slip[3 * i]);
-                WheelContactFrame {
-                    gear_id: gear[i].id.clone(),
-                    contact,
-                    material: materials[i].map(|m| m.material),
-                    material_inferred: materials[i].is_some_and(|m| m.inferred),
-                    normal_load_n: if contact { held.normal_n[i] } else { 0.0 },
-                    longitudinal_slip_ratio: if contact {
-                        (w - v) / v.abs().max(w.abs()).max(reference)
-                    } else {
-                        0.0
-                    },
-                    lateral_slip_speed_mps: if contact { slip[3 * i + 1] } else { 0.0 },
-                    brake_mode: if brakes[i] <= 0.0 || gear[i].brake_torque <= 0.0 {
-                        BrakeMode::Released
-                    } else if s.modes.brake[i] {
-                        BrakeMode::Holding
-                    } else {
-                        BrakeMode::Sliding
-                    },
-                    steering_angle_rad: if nose == Some(i) { s.caster_angle } else { 0.0 },
-                }
-            })
-            .collect();
-        Ok(GroundHandlingFrame { wheels })
+        let found = materials.map(|m| m.map(|m| (m.material, m.inferred)));
+        super::live::observed(s, &assembly, held.normal_n, found, gear, &self.profile, self.brakes(controls))
     }
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use std::f64::consts::PI;
     use vfs_core::{
@@ -964,16 +928,16 @@ mod tests {
 
     /// The systems-less trainer has no idle stop: with the throttle closed its engine makes no
     /// torque and stops. A tenth of full throttle idles it at about 690 rpm.
-    const IDLE: f64 = 0.1;
+    pub(in crate::ground) const IDLE: f64 = 0.1;
     /// About 1 810 rpm, a run-up.
-    const RUN_UP: f64 = 0.6;
+    pub(in crate::ground) const RUN_UP: f64 = 0.6;
     /// 2 344 rpm and about 1 690 N of thrust, as the M7 design's static audit has it.
-    const FULL: f64 = 1.0;
+    pub(in crate::ground) const FULL: f64 = 1.0;
 
     /// 5 kt, m/s.
     const FIVE_KT: f64 = 5.0 * 1852.0 / 3600.0;
     /// The throttle of the straight 5 kt taxi's equilibrium (m7-profile-revision.md).
-    const TAXI: f64 = 0.124;
+    pub(in crate::ground) const TAXI: f64 = 0.124;
 
     thread_local! {
         /// Whether this test's gates build their taxis on the adapter prototype. Each test runs
@@ -2284,22 +2248,22 @@ mod tests {
     /// surface under it, m; pitch and heading, rad; the climb rate and ground speed, m/s; and the
     /// body's pitch and yaw rates, rad/s.
     #[derive(Clone, Copy, Debug)]
-    struct Pose {
-        height: f64,
-        pitch: f64,
+    pub(in crate::ground) struct Pose {
+        pub(in crate::ground) height: f64,
+        pub(in crate::ground) pitch: f64,
         /// Right wing down positive, rad, and the body's roll rate, rad/s.
-        roll: f64,
-        roll_rate: f64,
-        heading: f64,
-        climb: f64,
-        speed: f64,
-        pitch_rate: f64,
-        yaw_rate: f64,
+        pub(in crate::ground) roll: f64,
+        pub(in crate::ground) roll_rate: f64,
+        pub(in crate::ground) heading: f64,
+        pub(in crate::ground) climb: f64,
+        pub(in crate::ground) speed: f64,
+        pub(in crate::ground) pitch_rate: f64,
+        pub(in crate::ground) yaw_rate: f64,
         /// The CG, ECEF.
-        position: Vec3,
+        pub(in crate::ground) position: Vec3,
     }
 
-    fn pose(s: &SimulationState, env: &EnvironmentSnapshot) -> Pose {
+    pub(in crate::ground) fn pose(s: &SimulationState, env: &EnvironmentSnapshot) -> Pose {
         let at = from_ecef(s.position);
         let [north, east, down] = ned_basis(at.lat, at.lon);
         let forward = rotate(s.attitude, [1.0, 0.0, 0.0]);
@@ -2322,11 +2286,11 @@ mod tests {
     /// model before either ran through the prototype. Its memory is its own; the aircraft's is
     /// the public state's.
     #[derive(Clone, Copy, Debug, Default)]
-    struct Pilot {
+    pub(in crate::ground) struct Pilot {
         pitch_integral: f64,
         speed_integral: f64,
         /// When the landing's wheels reached the ground, s.
-        touchdown: Option<f64>,
+        pub(in crate::ground) touchdown: Option<f64>,
     }
 
     impl Pilot {
@@ -2349,7 +2313,7 @@ mod tests {
 
         /// Take-off: 5 s on the brakes at idle, 5 s at full throttle on them, then released;
         /// the elevator neutral until 51 kt, then the pitch pilot holds 8 degrees.
-        fn take_off(&mut self, p: &Pose, t: f64) -> Controls {
+        pub(in crate::ground) fn take_off(&mut self, p: &Pose, t: f64) -> Controls {
             let mut c = neutral_controls();
             c.throttle = if t < 5.0 { IDLE } else { FULL };
             if t < 10.0 {
@@ -2367,7 +2331,7 @@ mod tests {
         /// pilot a 1.5 m/s descent, 0.4 m/s below 5 m, until the CG is within 1.45 m of the
         /// ground; then idle, the pitch held at 4 degrees, and after 2 s full brakes and the
         /// elevator neutral; the heading and wings held throughout.
-        fn land(&mut self, p: &Pose, t: f64) -> Controls {
+        pub(in crate::ground) fn land(&mut self, p: &Pose, t: f64) -> Controls {
             let mut c = neutral_controls();
             c.flaps = 1.0;
             c.rudder = Self::rudder(p);

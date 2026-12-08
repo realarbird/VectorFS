@@ -10,6 +10,8 @@ pub(crate) mod live;
 mod mass;
 mod material;
 mod predict;
+#[cfg(test)]
+mod replay_gate;
 mod roughness;
 mod solver;
 mod steering;

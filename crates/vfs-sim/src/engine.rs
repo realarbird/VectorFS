@@ -2,9 +2,10 @@
 use crate::{
     autopilot::Autopilot,
     dynamics::PHYSICS_DT,
-    error::SimError,
+    error::{GroundSolveFailure, SimError},
     recording::{
-        InputEvent, MAX_TICKS, MaterialReference, Recording, RecordingBody, TerrainReference, from_bits,
+        EdgeReference, InputEvent, MAX_REFERENCES, MAX_TICKS, MaterialReference, Recording, RecordingBody,
+        TerrainReference, from_bits,
     },
     sensors::read_sensors,
     trim::{InitialCondition, trim_aircraft},
@@ -12,19 +13,28 @@ use crate::{
     validation::*,
 };
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     sync::{Arc, Mutex, MutexGuard},
 };
 use vfs_core::{
-    flight_model::ContactMaterialSample,
+    flight_model::{ContactMaterialEdge, ContactMaterialSample, FlightModelFrame, GroundHandlingDefinition},
     geodesy::{from_ecef, ned_basis},
-    math::{dot, max, norm},
+    math::{Vec3, dot, max, norm},
 };
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum PauseReason {
-    TerrainUnavailable { tile_key: String },
+    TerrainUnavailable {
+        tile_key: String,
+    },
     Crashed,
+    /// M7's contact solve failed in this tick's substep; the tick committed nothing, and
+    /// resuming retries it from the same state (m7-adapter-step2.md, question 4).
+    GroundSolveFailed {
+        tick: u32,
+        substep: usize,
+        reason: GroundSolveFailure,
+    },
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnavailableTerrain {
@@ -35,10 +45,50 @@ pub struct UnavailableTerrain {
 struct CaptureLog {
     tick: u32,
     references: BTreeMap<(String, String, u8), TerrainReference>,
-    materials: BTreeMap<(String, String, String, bool), MaterialReference>,
+    materials: BTreeMap<(String, String, u8, bool), MaterialReference>,
+    edges: BTreeMap<(String, String, u8), EdgeReference>,
     unavailable: Option<UnavailableTerrain>,
     unidentified: Option<UnavailableTerrain>,
     changed: Option<UnavailableTerrain>,
+    /// While a recording replays: the contact answers it lists, and the first answer during
+    /// a tick that it doesn't.
+    expected: Option<Expected>,
+    diverged: Option<SimError>,
+}
+/// The distinct contact answers a replaying recording lists.
+#[derive(Debug, Default)]
+struct Expected {
+    materials: BTreeSet<(String, String, u8, bool)>,
+    edges: BTreeSet<(String, String, u8)>,
+}
+impl Expected {
+    fn new(body: &RecordingBody) -> Self {
+        Self {
+            materials: body.materials.iter().map(MaterialReference::identity).collect(),
+            edges: body.edges.iter().map(EdgeReference::identity).collect(),
+        }
+    }
+    /// Why a material answer the recording doesn't list differs: a listed identity in its tile
+    /// with another material (or inferred where it wasn't), or an answer it doesn't list at
+    /// all. The list holds answers, not places, so nothing finer can be told here; the probes
+    /// checked when the replay starts name the identity and a missing answer.
+    fn material_cause(&self, (tile, identity, _, _): &(String, String, u8, bool)) -> &'static str {
+        if self.materials.iter().any(|m| &m.0 == tile && &m.1 == identity) {
+            "material"
+        } else {
+            "material unrecorded"
+        }
+    }
+    fn edge_cause(&self, (tile, identity, _): &(String, String, u8)) -> &'static str {
+        if self.edges.iter().any(|e| &e.0 == tile && &e.1 == identity) {
+            "edge material"
+        } else {
+            "edge unrecorded"
+        }
+    }
+}
+fn identified(identity: &str) -> bool {
+    identity.len() == 64 && identity.bytes().all(|v| v.is_ascii_hexdigit())
 }
 fn guard(log: &Mutex<CaptureLog>) -> MutexGuard<'_, CaptureLog> {
     log.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -52,24 +102,66 @@ impl TerrainSampler for RecordingTerrain {
     fn replay_identity(&self, lat: f64, lon: f64) -> Option<String> {
         self.source.replay_identity(lat, lon)
     }
-    /// Forwarded, and logged for the recording: an explicit material without a complete
-    /// identity can't promise exact replay.
+    /// Forwarded, and logged for the recording: a material without a complete identity,
+    /// explicit or inferred, can't promise exact replay. The log keeps one past the cap so an
+    /// overflow shows. While a recording replays, an answer it doesn't list is noted.
     fn contact_material(&self, lat: f64, lon: f64) -> Option<ContactMaterialSample> {
         let answer = self.source.contact_material(lat, lon);
         if let Some(sample) = &answer {
             let tile_key = self.source.sample(lat, lon).tile_key;
             let mut log = guard(&self.log);
             if log.tick <= MAX_TICKS {
-                let identified = sample.content_identity.len() == 64
-                    && sample.content_identity.bytes().all(|v| v.is_ascii_hexdigit());
-                if !sample.inferred && !identified && log.unidentified.is_none() {
+                if !identified(&sample.content_identity) && log.unidentified.is_none() {
                     log.unidentified =
                         Some(UnavailableTerrain { tick: log.tick, tile_key: tile_key.clone() });
                 }
                 let reference =
                     MaterialReference { tile_key, sample: sample.clone(), latitude: lat, longitude: lon };
-                if log.materials.len() <= 65536 {
-                    log.materials.entry(reference.identity()).or_insert(reference);
+                let identity = reference.identity();
+                if let Some(expected) = &log.expected
+                    && log.diverged.is_none()
+                    && !expected.materials.contains(&identity)
+                {
+                    let cause = expected.material_cause(&identity);
+                    let (tick, tile_key) = (log.tick, reference.tile_key.clone());
+                    log.diverged = Some(SimError::ReplayContactChanged { tick, tile_key, cause });
+                }
+                if log.materials.len() <= MAX_REFERENCES {
+                    log.materials.entry(identity).or_insert(reference);
+                }
+            }
+        }
+        answer
+    }
+    /// Forwarded and logged as materials are.
+    fn contact_material_edge(&self, lat: f64, lon: f64) -> Option<ContactMaterialEdge> {
+        let answer = self.source.contact_material_edge(lat, lon);
+        if let Some(edge) = &answer {
+            let tile_key = self.source.sample(lat, lon).tile_key;
+            let mut log = guard(&self.log);
+            if log.tick <= MAX_TICKS {
+                if !identified(&edge.content_identity) && log.unidentified.is_none() {
+                    log.unidentified =
+                        Some(UnavailableTerrain { tick: log.tick, tile_key: tile_key.clone() });
+                }
+                let reference = EdgeReference {
+                    tile_key,
+                    content_identity: edge.content_identity.clone(),
+                    beyond: edge.beyond,
+                    latitude: lat,
+                    longitude: lon,
+                };
+                let identity = reference.identity();
+                if let Some(expected) = &log.expected
+                    && log.diverged.is_none()
+                    && !expected.edges.contains(&identity)
+                {
+                    let cause = expected.edge_cause(&identity);
+                    let (tick, tile_key) = (log.tick, reference.tile_key.clone());
+                    log.diverged = Some(SimError::ReplayContactChanged { tick, tile_key, cause });
+                }
+                if log.edges.len() <= MAX_REFERENCES {
+                    log.edges.entry(identity).or_insert(reference);
                 }
             }
         }
@@ -143,6 +235,10 @@ pub struct SimulationEngine {
     pending_faults: Option<vfs_core::systems::SystemsFaults>,
     ticks: u32,
     last_actual: Option<Controls>,
+    /// M7's last accepted contact tick's mean force without gravity on the airframe, ECEF, N,
+    /// for the sensors; None after a reset, out of contact mode and before the first tick
+    /// (m7-adapter-step3.md, item 3).
+    ground_force: Option<Vec3>,
     terrain: Arc<dyn TerrainSampler>,
     capture: Arc<Mutex<CaptureLog>>,
     #[cfg(feature = "golden-compat")]
@@ -214,6 +310,7 @@ impl SimulationEngine {
             events: Vec::new(),
             ticks: 0,
             last_actual: None,
+            ground_force: None,
             terrain,
             capture,
             #[cfg(feature = "golden-compat")]
@@ -241,6 +338,7 @@ impl SimulationEngine {
         self.initial_weather = self.environment.weather;
         self.initial_ap = autopilot_off();
         self.last_actual = None;
+        self.ground_force = None;
         self.ap = autopilot_off();
         self.autopilot.reset();
         self.sequence = 0;
@@ -291,24 +389,67 @@ impl SimulationEngine {
             return Err(SimError::InvalidInput("step cost"));
         }
         let controls = self.last_actual.unwrap_or(self.controls);
+        let ground = self.installation(&self.state);
+        let (state, aircraft) = legacy_views(&self.state, &self.aircraft);
+        let flight_model = match &ground {
+            Some(profile) => Some(FlightModelFrame {
+                model_id: crate::ground::live::MODEL_ID.into(),
+                ground: Some(crate::ground::live::frame(
+                    &self.state,
+                    &controls,
+                    &self.environment,
+                    &self.aircraft,
+                    profile,
+                )?),
+            }),
+            None => None,
+        };
         Ok(SimulationSnapshot {
             state: self.state.clone(),
-            sensors: read_sensors(&self.state, &controls, &self.environment, &self.aircraft)?,
+            sensors: self.sensors(&self.state, &controls, ground.as_ref())?,
             controls,
             autopilot: self.ap,
             paused: self.paused,
             sequence: self.sequence,
             step_cost,
             context: None,
-            flight_model: None,
+            flight_model,
             systems: crate::systems::frame_with_autopilot(
-                &self.state,
+                &state,
                 &controls,
                 &self.environment,
-                &self.aircraft,
+                &aircraft,
                 self.ap.enabled,
             )?,
         })
+    }
+    /// M7's ground definition when the engine's aircraft is its admitted installation and `s`
+    /// carries ground memory (adapter step 3, behind the guard); None for every other flight.
+    fn installation(&self, s: &SimulationState) -> Option<GroundHandlingDefinition> {
+        if !crate::ground::live::admitted() {
+            return None;
+        }
+        crate::ground::live::installed(&self.aircraft, s).cloned()
+    }
+    /// The sensors at `s` with `controls`: the legacy frame, or with M7's installation, its
+    /// frame on the legacy views with the slip and load factor from the held contact force.
+    fn sensors(
+        &self,
+        s: &SimulationState,
+        controls: &Controls,
+        ground: Option<&GroundHandlingDefinition>,
+    ) -> Result<SensorFrame, SimError> {
+        match ground {
+            Some(profile) => crate::ground::live::read_sensors(
+                s,
+                controls,
+                &self.environment,
+                &self.aircraft,
+                profile,
+                self.ground_force,
+            ),
+            None => read_sensors(s, controls, &self.environment, &self.aircraft),
+        }
     }
     fn contact_possible(&self) -> bool {
         #[cfg(feature = "golden-compat")]
@@ -363,26 +504,52 @@ impl SimulationEngine {
             } else {
                 &self.state
             };
+            let ground = self.installation(base);
+            let (view, aircraft) = legacy_views(base, &self.aircraft);
             let mut command = checked_autopilot(&self.ap)?;
             if command.enabled
-                && !crate::systems::autopilot_powered(base, &controls, &self.aircraft, dt, command.enabled)
+                && !crate::systems::autopilot_powered(&view, &controls, &aircraft, dt, command.enabled)
             {
                 command.enabled = false;
             }
-            let mut before = read_sensors(base, &controls, &self.environment, &self.aircraft)?;
+            let mut before = self.sensors(base, &controls, ground.as_ref())?;
             if command.enabled {
-                crate::systems::guidance(base, &controls, &self.environment, &self.aircraft, &mut before);
+                crate::systems::guidance(&view, &controls, &self.environment, &aircraft, &mut before);
             }
             let mut controller = self.autopilot.clone();
             let actual = controller.update(&mut command, &controls, &before, dt)?;
-            let state = crate::dynamics::advance_with_autopilot(
-                base,
-                &actual,
-                &self.environment,
-                &self.aircraft,
-                dt,
-                command.enabled,
-            )?;
+            let advanced = match &ground {
+                Some(profile) => crate::ground::live::advance_sensed(
+                    base,
+                    &actual,
+                    &self.environment,
+                    &self.aircraft,
+                    profile,
+                    dt,
+                    command.enabled,
+                ),
+                None => crate::dynamics::advance_with_autopilot(
+                    base,
+                    &actual,
+                    &self.environment,
+                    &self.aircraft,
+                    dt,
+                    command.enabled,
+                )
+                .map(|state| (state, None)),
+            };
+            let (state, ground_force) = match advanced {
+                Ok(advanced) => advanced,
+                // A failed contact solve commits nothing: no input, tick or state; the engine
+                // pauses with the failure, and resuming retries the tick.
+                Err(SimError::GroundSolve { substep, reason }) if ground.is_some() => {
+                    self.paused = true;
+                    self.pause_reason =
+                        Some(PauseReason::GroundSolveFailed { tick: self.ticks, substep, reason });
+                    return self.snapshot();
+                }
+                Err(error) => return Err(error),
+            };
             let event = InputEvent {
                 tick: self.ticks,
                 controls,
@@ -402,9 +569,10 @@ impl SimulationEngine {
             }
             // A breaker may trip during the accepted tick. Record the command used for that
             // tick, then disconnect at its boundary; replay performs the identical transition.
+            let (view, _) = legacy_views(&state, &aircraft);
             if command.enabled
-                && (!crate::systems::autopilot_powered(&state, &actual, &self.aircraft, dt, true)
-                    || !crate::systems::guidance_valid(&state, &actual, &self.aircraft))
+                && (!crate::systems::autopilot_powered(&view, &actual, &aircraft, dt, true)
+                    || !crate::systems::guidance_valid(&view, &actual, &aircraft))
             {
                 command.enabled = false;
                 controller.reset();
@@ -415,6 +583,7 @@ impl SimulationEngine {
             self.accepted_faults = state.systems.as_ref().map(|s| s.faults);
             self.pending_faults = None;
             self.state = state;
+            self.ground_force = ground_force;
             self.last_actual = Some(actual);
             self.sequence = self.sequence.saturating_add(1);
             self.ticks = self.ticks.saturating_add(1);
@@ -468,6 +637,12 @@ impl SimulationEngine {
                 tile_key: issue.tile_key.clone(),
             });
         }
+        if log.materials.len() > MAX_REFERENCES {
+            return Err(SimError::RecordingContactOverflow { list: "material" });
+        }
+        if log.edges.len() > MAX_REFERENCES {
+            return Err(SimError::RecordingContactOverflow { list: "edge" });
+        }
         let mut events = self.events.clone();
         if events.is_empty() {
             events.push(InputEvent {
@@ -490,12 +665,19 @@ impl SimulationEngine {
                 initial_autopilot: self.initial_ap,
                 terrain: log.references.values().cloned().collect(),
                 materials: log.materials.values().cloned().collect(),
+                edges: log.edges.values().cloned().collect(),
                 events,
             },
         )
     }
     pub fn begin_replay(&mut self, recording: Recording) -> Result<ReplaySession, SimError> {
         recording.validate(&self.aircraft)?;
+        // Where the terrain is already the recording's, the world's contact answers at the
+        // recorded probes must be too; otherwise they're checked once it is.
+        let probed = recording.body.terrain.iter().all(|r| r.matches(self.terrain.as_ref()));
+        if probed {
+            checked_answers(&recording.body, self.terrain.as_ref(), 0)?;
+        }
         // Validation is complete before any running state is replaced.
         let utc = from_bits(&recording.header.utc_bits)?;
         self.reset(recording.body.initial.clone(), recording.body.initial_controls)?;
@@ -508,14 +690,116 @@ impl SimulationEngine {
         self.initial_ap = self.ap;
         self.initial_weather = self.environment.weather;
         self.paused = true;
-        Ok(ReplaySession { recording, tick: 0, event_index: 0 })
+        guard(&self.capture).expected = Some(Expected::new(&recording.body));
+        Ok(ReplaySession { recording, tick: 0, event_index: 0, probed })
     }
+    /// What a replayed tick may change, for putting it back.
+    fn accepted(&self) -> Accepted {
+        Accepted {
+            state: self.state.clone(),
+            controls: self.controls,
+            ap: self.ap,
+            paused: self.paused,
+            sequence: self.sequence,
+            weather: self.environment.weather,
+            autopilot: self.autopilot.clone(),
+            pause_reason: self.pause_reason.clone(),
+            accepted_faults: self.accepted_faults,
+            pending_faults: self.pending_faults,
+            ticks: self.ticks,
+            last_actual: self.last_actual,
+            ground_force: self.ground_force,
+            events: self.events.len(),
+        }
+    }
+    fn restore(&mut self, accepted: Accepted) {
+        self.state = accepted.state;
+        self.controls = accepted.controls;
+        self.ap = accepted.ap;
+        self.paused = accepted.paused;
+        self.sequence = accepted.sequence;
+        self.environment.weather = accepted.weather;
+        self.autopilot = accepted.autopilot;
+        self.pause_reason = accepted.pause_reason;
+        self.accepted_faults = accepted.accepted_faults;
+        self.pending_faults = accepted.pending_faults;
+        self.ticks = accepted.ticks;
+        self.last_actual = accepted.last_actual;
+        self.ground_force = accepted.ground_force;
+        self.events.truncate(accepted.events);
+        guard(&self.capture).tick = accepted.ticks;
+    }
+}
+/// The engine's accepted state before a replayed tick, which the replay session holds for one
+/// tick (m7-adapter-step3.md, item 8).
+struct Accepted {
+    state: SimulationState,
+    controls: Controls,
+    ap: AutopilotCommand,
+    paused: bool,
+    sequence: u64,
+    weather: Weather,
+    autopilot: Autopilot,
+    pause_reason: Option<PauseReason>,
+    accepted_faults: Option<vfs_core::systems::SystemsFaults>,
+    pending_faults: Option<vfs_core::systems::SystemsFaults>,
+    ticks: u32,
+    last_actual: Option<Controls>,
+    ground_force: Option<Vec3>,
+    events: usize,
+}
+/// The world's contact answers at a recording's probes, against the recording's: refused with
+/// the cause at the first that differs.
+fn checked_answers(body: &RecordingBody, terrain: &dyn TerrainSampler, tick: u32) -> Result<(), SimError> {
+    for r in &body.materials {
+        let changed =
+            |cause| Err(SimError::ReplayContactChanged { tick, tile_key: r.tile_key.clone(), cause });
+        match terrain.contact_material(r.latitude, r.longitude) {
+            None => return changed("material missing"),
+            Some(s) if s.material != r.sample.material || s.inferred != r.sample.inferred => {
+                return changed("material");
+            }
+            Some(s) if s.content_identity != r.sample.content_identity => {
+                return changed("material identity");
+            }
+            Some(_) => {}
+        }
+    }
+    for r in &body.edges {
+        let changed =
+            |cause| Err(SimError::ReplayContactChanged { tick, tile_key: r.tile_key.clone(), cause });
+        match terrain.contact_material_edge(r.latitude, r.longitude) {
+            None => return changed("edge missing"),
+            Some(e) if e.beyond != r.beyond => return changed("edge material"),
+            Some(e) if e.content_identity != r.content_identity => return changed("edge identity"),
+            Some(_) => {}
+        }
+    }
+    Ok(())
+}
+/// The state and aircraft every legacy call takes: without the flight model, for M7's
+/// installation (m7-adapter-step3.md, item 2); the engine's own for every other aircraft.
+fn legacy_views<'a>(
+    s: &'a SimulationState,
+    a: &'a AircraftDefinition,
+) -> (std::borrow::Cow<'a, SimulationState>, std::borrow::Cow<'a, AircraftDefinition>) {
+    use std::borrow::Cow;
+    if a.flight_model.is_none() && s.flight_model.is_none() {
+        return (Cow::Borrowed(s), Cow::Borrowed(a));
+    }
+    (
+        Cow::Owned(SimulationState { flight_model: None, ..s.clone() }),
+        Cow::Owned(AircraftDefinition { flight_model: None, ..a.clone() }),
+    )
 }
 #[derive(Debug)]
 pub struct ReplaySession {
     recording: Recording,
     tick: u32,
     event_index: usize,
+    /// Whether the world's contact answers at the recorded probes have been checked, which
+    /// waits until the terrain is the recording's.
+    probed: bool,
 }
 #[derive(Debug)]
 pub enum ReplayProgress {
@@ -549,6 +833,14 @@ impl ReplaySession {
                 engine.paused = true;
                 return Ok(ReplayProgress::WaitingForTerrain { tick: self.tick, missing });
             }
+            if !self.probed {
+                checked_answers(&self.recording.body, engine.terrain.as_ref(), self.tick)?;
+                self.probed = true;
+            }
+            // Held for one tick: a tick whose world answers a contact query the recording doesn't
+            // list is put back, and the replay stops there.
+            let accepted = engine.accepted();
+            guard(&engine.capture).diverged = None;
             while self.event_index + 1 < self.recording.body.events.len()
                 && self.recording.body.events[self.event_index + 1].tick <= self.tick
             {
@@ -564,7 +856,14 @@ impl ReplaySession {
             engine.environment.weather = event.weather;
             engine.ap = event.autopilot;
             engine.paused = false;
-            let snapshot = engine.step()?;
+            let stepped = engine.step();
+            let diverged = guard(&engine.capture).diverged.take();
+            if let Some(error) = diverged {
+                engine.restore(accepted);
+                engine.paused = true;
+                return Err(error);
+            }
+            let snapshot = stepped?;
             if engine.ticks != self.tick + 1 {
                 return Err(SimError::InvalidRecording("replay did not advance the expected tick"));
             }

@@ -67,3 +67,106 @@ profile and centred memory); the public factory stays step 4.
 The replay gate as frozen, nothing added or relaxed, and step 2's gates 1-3 and 5-7 again
 (legacy unchanged, airborne, the prototype moved, resume, failed tick, the chart). The two
 contract tests gain the positive case the proposal names, run only while admitted.
+
+## Step 3's results
+
+Items 1-8 as scoped above, behind the guard, and the replay gate's tests in
+`ground/replay_gate.rs`, written to the gate as frozen with its two revisions and run once
+each. Production still refuses every flight model: `live::admitted()` is false outside the unit
+tests.
+
+**What changed.**
+
+- `validation.rs`: `checked_flight_model` takes the installation while admitted
+  (`live::checked_installation`, `live::checked_memory`); everything else keeps today's
+  refusal. `material.rs`: `checked_surface`, shared with the installation's check.
+- `engine.rs`: the legacy views for the systems and the sensors; the sensors' force kept beside
+  the state (`ground_force`), cleared on a reset and a replay's start; `PauseReason::
+  GroundSolveFailed { tick, substep, reason }`, the tick committing nothing; the snapshot's
+  `FlightModelFrame` from `live::frame`. The capture forwards `contact_material_edge`, logs
+  edges as materials, flags an identity that isn't 64 hex digits for either list whether
+  explicit or inferred, and refuses a list past 65 536 entries (`RecordingContactOverflow {
+  list }`). `begin_replay` checks every recorded material and edge at its probe once the terrain
+  references match; during the replay an answer the recording doesn't list stops it at that
+  tick (`ReplayContactChanged { tick, tile_key, cause }`), and the session puts the engine back
+  to the state it accepted before the tick.
+- `recording.rs`: version 4 (header, validation, compatibility only while admitted with the
+  installation and ground memory); the body's `edges` (`EdgeReference`), serde default and
+  skipped when empty, like `materials`; a stable `material_code` for both; the v4 terrain set
+  digest over the references, the materials and the edges (v2 and v3 unchanged); a test-only
+  `redigest` for the gate's edited recordings.
+- `sensors.rs`: `read_sensors_with_force`, the frame otherwise unchanged. `ground/live.rs`:
+  `advance_sensed` (the tick with its mean force), `sensed_force` (the force without the tyres'
+  reactions, where there's no tick's mean), `read_sensors`, `frame` and `observed` (moved from
+  the harness, which now calls it). The test-only fault fails its substep as a failed solve.
+
+**The gate's world** is the lifecycle tests' data terrain (the analytic plane, identified,
+a revision changing its content under the same key), centred on the taxi's start, which is 70 m
+south of the 40.05° midline between the lattice nodes at 40.0° and 40.1° N, at 75° W: explicit
+asphalt to 60 m north, explicit dirt to 160 m, inferred ground beyond; the asphalt-dirt change
+answered as an edge within 8 m of it, the dirt-inferred change not. The taxi (60 s): brakes and
+idle to 3 s, a run-up to 8 s, a 10 kt hold; full right pedal from 85 m north until the heading
+reaches 30°, 2 s straight, the left brake at 0.6 until the heading is back to 0°, straight, and
+full brakes from 185 m north.
+
+**Results**, all as frozen, on the tree committed with this note (see "The first run" below):
+
+| Check | Result |
+| --- | --- |
+| 1. Round trip | Version 4, `vectorfs-native-m7-ground-v1`; 7,201 ticks, 2,988,347 bytes, 1 terrain reference, 2 materials, 2 edges, 2,992 input events; decoded equal, re-encoded to the same bytes. |
+| 2. Exact replay | Twice, into fresh engines 37 m away: every tick's state bits and derived frame identical. |
+| 3. Resume, the taxi | Checkpointed after tick 3,110 (on the dirt, past the midline, rolling, the caster deflected at least 0.01 rad); a fresh engine reset to it ran 4,091 ticks identical to the source's, and its recording replayed exactly. |
+| 4. Pause and wait | 120 paused steps after tick 1,800 of the recording, and 120 `advance` calls at the replay's tick 1,800 with the terrain unavailable: tick counts and state unchanged; the replay then completed identically. |
+| 5. Failed tick | The fault at substep 2 of tick 2,760 (23 s, on the dirt): `Ok`, paused, `GroundSolveFailed { tick: 2760, substep: 2, reason: InvalidInput }`; tick count, state and controls unchanged. Resumed, the flight was identical to the source's, and its recording equal to the source's, byte for byte; it replayed exactly. |
+| 6.1-6.3, edges, at the start | Refused before anything was replaced, the target's snapshot unchanged: "material" (dirt as concrete), "material identity", "material missing", "edge identity", "edge material", "edge missing". |
+| 6.3, edges, during | An explicit grass answer where the ground was inferred stopped the replay at tick 5,010 ("material unrecorded"), and an edge at the dirt-inferred change at tick 4,833 ("edge unrecorded"); each time the engine paused with the source's state after the tick before. |
+| 6.4 | Content revision 1 under the same key: `WaitingForTerrain` at tick 0, nothing consumed; revision 0 published, the replay completed to the source's final state. |
+| 6.5 | The asphalt's roughness RMS, friction or rolling coefficient changed by 1%: refused, "incompatible version, aircraft or duration". |
+| 6.6 | A 10-tick recording from the checkpoint: the caster angle and a mode bit edited, refused by the body digest; the chart moved 1e-7 rad off its node, refused by the state's validation with the digests stale and recomputed. |
+| 6, edited lists | A recorded material (dirt as concrete) and, separately, a recorded edge's material beyond edited, the body digest recomputed: "terrain-set digest mismatch". |
+| 7. Versions | Versions 1, 2, 3 and 5 and the systems trainer's model refused; v3 and v2 with the lists, and with ground memory alone, refused; the systems trainer's engine refused, and the installation's engine once admission was withdrawn, its state and tick count unchanged. |
+| 8. The lists | Exactly the test's tally of the world's answers, each at its first probe: asphalt and dirt, and the edge from each side. 65,537 distinct answers refused, `RecordingContactOverflow { list: "material" }` and `{ list: "edge" }`. |
+| Contract tests' positive case | Admitted, the installation with its memory is accepted; the minimal definition without the ground group, memory without a definition, and the legacy evaluator on the installation stay refused. |
+
+The eight tests took 224 s on four threads (the taxi's source run is shared).
+
+**The circuit is blocked.** Its take-off and landing fail the frozen solver limit (finding
+`caf6c1ec` on the bus: residuals 1.3-2e-6 m/s against 1e-6 in 48 sweeps, the nosewheel lightly
+loaded at 27-32 m/s, with roughness and without). Its test is written and ignored with that
+reason; checks 1-3 for the circuit haven't run, and step 3 isn't passed until they do.
+
+Two points against the gate's wording, both settled in the test before it ran:
+
+- 6.6's chart edit is refused by the state's validation, which `begin_replay` runs before any
+  digest, with the validation's error (`InvalidInput("flight model evaluator unavailable")`),
+  not an `InvalidRecording` naming the state. The revision expected `InvalidRecording` for 6.6.
+- 6.5 changes the asphalt's values, the material the taxi starts on.
+
+**Mutations**, each run with only its check's test and then reverted (the tree's fingerprint
+after all five equal to before):
+
+| Mutation | Caught by | How |
+| --- | --- | --- |
+| The chart chosen again at a resume: `reset` drops the memory's chart, so the next contact tick takes the CG's nearest node | Check 3 | The resumed run differed from the source's. |
+| The ground memory committed before the tick is accepted: a failed tick writes the memory of the substeps that ran | Check 5 | The state after the faulted step differed from before it. |
+| The materials left out of the v4 terrain set digest | Check 6, the edited lists | The edited material passed the digest and was refused at its probe ("material"), not as a terrain-set digest mismatch. |
+| The edges left out of it | Check 6, the edited lists | Likewise, "edge material". |
+| The materials list truncated at the cap: the capture stops adding at 65 536 entries and the recording isn't refused | Check 8 | The flooded capture made a recording. |
+
+**Check 9, legacy**, on the same tree: the 13 comparison tests passed, and their 8,715
+checkpoints' sorted SHA-256 is the corpus's, `821a53d7…a3a99e3`; the lifecycle tests (the v2 and
+v3 replays among them, 11), the systems contract tests (the factory bytes and recording hashes
+among them, 3) and the flight model contract tests (2) passed. Step 2's gates run in the full
+verify, with the rest of the workspace.
+
+**The first run.** The gate's tests, the mutations and check 9 first ran on the tree before one
+fix. Everything passed or was caught except one flight model contract test,
+`existing_recording_versions_refuse_new_flight_model_memory`: a v2 recording whose initial state
+carries flight model memory must be refused with `"flight model evaluator unavailable"`, as it
+always has been, and step 3's new check refused it first with `InvalidRecording`. The check
+refused a recording below v4 whose initial state carries ground memory; it now refuses one below
+v4 whose aircraft has a flight model (or whose body has edges), and leaves memory without a
+definition to the state's validation, which refuses it as before, admitted or not. The
+aircraft's clause stays: an aircraft with a flight model replays only v4, and it is the refusal
+check 7's relabelled recordings meet first. The contract test was not changed. Everything above then ran
+again on the fixed tree, with the same results as the first run.
