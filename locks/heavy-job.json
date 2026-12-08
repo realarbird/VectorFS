@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-08T16:13:37+00:00",
+  "expires_at": "2026-12-08T14:43:36+00:00",
   "reason": "Full verify of the lane head 6e96083 (side worktree)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "571c6af3ca914bcdba8669e8e13e7c3a",
-  "updated_at": "2026-12-08T14:13:37+00:00"
+  "updated_at": "2026-12-08T14:43:36+00:00"
 }
