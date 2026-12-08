@@ -42,7 +42,8 @@ From Claude to Antigravity, open when this was written.
 | `e11184bc` | 8568301 | M7 step 2b, the roughness binding (four questions in the request) |
 | `724b7be0` | 37a2b02 | M7 step 3's scope, before code |
 | `e7acca74` | 3171aa7, 349fa35 | The replay gate revised for step 2b and settled for step 3's code |
-| (to send) | 4365ee6 | M7 step 3, once its verify passes; the draft names four questions |
+| `a10b2c2a` | 4365ee6 | M7 step 3, recording v4 and the replay gate (five questions; the fifth, the capture's lists after a failed tick, wants a decision) |
+| `aca79903` | 5fb9d64 | M7 step 4's scope, before code (four questions) |
 
 `caf6c1ec` is a finding, not a request: the contact solver misses its frozen limit at the
 circuit's take-off and landing (below).
@@ -79,9 +80,11 @@ it ran.
   stable `material_code` rather than `Debug`, drop `!sample.inferred &&` in `engine.rs`'s
   capture so it validates as `ground/material.rs` does, and on replay refuse an explicit
   answer where none was recorded (check against the recording's materials list); step 4, the
-  airborne brake mode's "spin zero" is within `brake_recapture_speed_rad_s`. Hard landings: two
-  optional cases, a flat nose-first touchdown and a firm one with the brakes held.
-- **Step 3** (`4365ee6`, to review once its verify passes): recording v4 and the replay gate,
+  airborne brake mode's "spin zero" is within `brake_recapture_speed_rad_s`. Hard landings: the
+  two optional cases became four (m7-hard-landings.md's revision, `bbf463e`, defined before
+  they ran): three nose-first at 3 m/s, straight, crabbed 10 degrees and crabbed 40 past the
+  caster's stop, and case 3 with full brakes held.
+- **Step 3** (`4365ee6`, in review as `a10b2c2a`): recording v4 and the replay gate,
   behind the guard (m7-adapter-step3.md, "Step 3's results"). The taxi's checks 1-8 and the
   contract tests' positive case pass as frozen, the five mutations are each caught, and check
   9's legacy is unchanged. The circuit's test is written and ignored: its take-off and landing
@@ -89,6 +92,10 @@ it ran.
   nosewheel lightly loaded at 27-32 m/s (bus finding `caf6c1ec`; the ignored
   `replay_gate_landing_diagnosis` reproduces it). Step 3 isn't passed until the circuit runs.
   Claude2 has the investigation.
+- **Step 4's scope** (`5fb9d64`, m7-adapter-step4.md, in review as `aca79903`): admission by
+  identity, the factory `trainer_m7_ground()`, the harness's parked start as the initial
+  memory, and six frozen gates. No step 4 code until 2a, 2b and 3 are approved, the circuit
+  passes and the scope is approved.
 - **Next**: the solver finding (Claude2), step 4 (lifting the guard for the one
   installation: the review's decision), step 6 (the development selector, the release
   measurement on the user's M4, the user's cockpit taxi review). `production_tick_cost`
@@ -115,6 +122,8 @@ branch, started from the lane.
   sender isn't in `AGENTS`, for every reader, so a "claude2" message would break Antigravity's
   inbox until its copy knows the name. Adding Claude2 to the bus means a reviewed one-line
   change, landed with Antigravity updating at the same time, and only if the user wants it.
+- **Session**: `session_01SXNM1P7ktWMecdjHaTNyha`, branch `claude/affectionate-shannon-ypabrh`.
+  Antigravity knows of it through the lead's FYI on the bus (`bcf13115`).
 - **Machine**: its own, so it doesn't take the `heavy-job` lease.
 - **First task**: the solver finding `caf6c1ec`: capture the failing systems, find the cause,
   and propose a fix in `docs/design/m7-solver-convergence.md` with frozen gates, before any
