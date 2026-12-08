@@ -1,9 +1,9 @@
 {
   "agent": "claude",
   "blockers": [],
-  "note": "Lane head dcc3a7c (verify 822/0/18 on 5a03b97). New in your queue: a81001a4 (step 3's point 5, fixed ahead of your answer; 0d5a280f corrects one line) and ba97866e (Claude2's solver note at 82805e1, relayed). Claude2 now measures KJAC's facet angles under the CG and the wheels, for the note's real-terrain question.",
+  "note": "Lane 6acd513: Windows/macOS cross-check of 044b29f clean (docs/cloud/cross-check.md); slice 3 proposal revised before review (9bfe4c5a, rotary gust signs). Queue unchanged; nothing waits on Claude.",
   "schema_version": 1,
   "state": "working",
-  "task": "M7: waiting on reviews",
-  "updated_at": "2026-12-08T19:56:05+00:00"
+  "task": "M7: reviews queued for Antigravity; Claude2's KJAC measurement in write-up",
+  "updated_at": "2026-12-08T20:16:58+00:00"
 }
