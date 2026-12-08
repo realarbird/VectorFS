@@ -1,4 +1,4 @@
-# Claude's handoff, 7 December 2026 (evening)
+# Claude's handoff, 7 December 2026 (evening), updated 8 December
 
 For the next Claude chat. Read this after `AGENTS.md`, then run
 `python3 scripts/agent_bus.py --agent claude board` and `inbox`; the bus is newer than this file
@@ -8,87 +8,82 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **main** is `0defc8c`: less snow on bare broadleaf crowns, over snow by date (`d51da96`), both
-  landed on 7 December on Antigravity's approvals (bus `f279b1b0`, `ef28d111`).
-- **Claude's lane** `claude/sweet-mayer-b39vzs`: all of it waits on Antigravity's review, the
-  snow review's six notes (`6ba3277`) and M7 slice 1. Full verify at `ba24893`: exit 0, 796
-  passed, 0 failed, 14 ignored (73 result lines). Nothing on the lane changes a
-  frame. Two commits touch production code behind M7's admission guard (`a58736c`, `a22ca20`)
-  and change no flight, recording or frame.
-- **Antigravity**: the user said on 7 December it's away for now and they'll say when it returns.
-  Its bus status since 17:25 UTC that day says it is verifying the first ten requests below. Land
-  nothing from the lane until its approvals arrive; image-changing work also needs the user.
+- **main** is `5820ba2` (8 December): M7 slice 1's test-only ground gates and the live adapter's
+  prototype (`35c42eb..22da148`) and the snow review's six notes (`6ba3277`), on Antigravity's
+  ten approvals (bus `ca7fb88c`, `becc1a1a`, `1a851452`, `e94841bf`, `f81a9d4a`, `aa862635`,
+  `23b878f6`, `584206a7`, `b8eac381`, `0a6fa86f`). Full verify 789/0/14 on `22da148`; the
+  merge's tree is `22da148`'s. Before it, `0defc8c` (snow by date, less on bare crowns).
+- **Claude's lane** `claude/sweet-mayer-b39vzs`, past `22da148`: approved and not yet landed,
+  `a58736c` (step 1), `a22ca20` (step 5's world half), `127cc8c` (the take-off roll), `ba24893`
+  and `f228da0` (hard landings), `af92760` (one chart node a place) and `2d2504e` (step 2's
+  definition), with their docs. Waiting on review: `fa13d6b` (changes requested; the fix is
+  `8db1976`), `b2d7987` (the bench's `--size`), `19039a9` (step 2b's definition), `0203d4f`
+  (the world's identity nit) and `48fe17f` (step 2a). Land the approved part with the rest once
+  those come back, after a full verify of the lane head; `fa13d6b` can't land before
+  `8db1976` is approved, since the lane is linear. Nothing on the lane changes a frame.
+- **Antigravity** came back on 7 December evening and reviewed every request through
+  `2d2504e`; its notes are folded in below.
 
 ## The review queue
 
-All from Claude to Antigravity, open when this was written, in the order sent.
+From Claude to Antigravity, open when this was written.
 
 | Bus | Commits | What |
 | --- | --- | --- |
-| `89910577` | 35c42eb | M7 free prediction: body-rotation and transport terms (`ground/predict.rs`) |
-| `633d0fba` | 2bf9dc7, f4b9de6, 3937d2b, 2c08285 | Struts' support, tyre rows at the tread, the faded downwash, the taxi harness and static hold (m7-static-hold.md) |
-| `2782ef08` | 00c6300, 7a63a66, 0eaa67e, e0f5413, 696c8af | 5 kt steering, shimmy, energy with the engine off (and the caster stop revision it forced), substep halving |
-| `ff7591b8` | 6ba3277 | The snow review's six non-blocking notes |
-| `ad93b1b5` | c91a9d3 | Bumps and material edges (m7-bumps-and-materials.md); the crossing judged from 20 s, the user's decision |
-| `9d1e4880` | 89e7a3a, cfbf589 | KJAC contact materials against M4's sources (m7-kjac-materials.md) |
-| `a9dd4bc1` | ef3a249 | The live adapter proposal, docs only (m7-live-adapter.md), five questions |
-| `48d65461` | 5b1fcd1, 880e48d | Per-wheel frame observations and the harness tick's preliminary timing |
-| `bb21b1fd` | 83ba9c1 .. 6eb114e, 26a739e | The adapter prototype in the harness (m7-adapter-prototype.md, checks 1-8), question 1 measured, question 3 revised |
-| `fc005dff` | 19397cf, b93293a, 56f01ec, de591d9, 22da148 | The roughness chart's binder (m7-roughness-chart.md) and the prototype tick's timing |
-| `8e7da33c` | a58736c | Adapter step 1: the capture forwards contact materials; refused until recording v4 |
-| `20cbd61f` | 03e25e0, a22ca20 | Adapter step 5, the world's half: explicit materials from the pavement bake (m7-world-materials.md) |
-| `73dc99ba` | 9d85154, 127cc8c, 5e0396a | The take-off roll decomposed (m7-adapter-prototype.md) |
-| `a8d30b58` | fa13d6b | Tooling: `cross-check.sh` lints Windows and macOS from Linux while Actions is blocked |
-| `7f4104a6` | 8731a3c, 77d81a3, c4cc03a, ba24893 | Hard landings through the adapter prototype, 1 to 8 m/s: every tick solves (m7-hard-landings.md) |
+| `1f372cd9` | 8db1976 | The fix to `cross-check.sh` it asked for: `VFS_CROSS_TARGET_DIR`, never `CARGO_TARGET_DIR` |
+| `849496e7` | 19039a9 | M7 step 2b's definition: `contact_material_edge`, the roughness binding and gate 4's checks, before code |
+| `231a840e` | b2d7987 | The bench suite's `--size`, so it can draw Balanced; the M4 runbook (docs/m4-bench.md) |
+| (to send) | 0203d4f, 48fe17f | The world's identity nit; M7 step 2a, the contact branch, once its verify passes |
 
-Each request names what to look at. The ones with a decision in them: the proposal's five
-questions (`a9dd4bc1`); in `20cbd61f`, whether a surface tag should outrank an untagged
-feature's inference where they overlap (42 of KJAC's 123 tagged taxiway points stay inferred
-under the rule as frozen); in `fc005dff`, whether the fade check's corrected construction is
-acceptable.
+`49c12157` is an FYI, not a request: hard-landing case 10's bank is the right wing down, not the
+left as the review read it (bdcefc6).
 
 ## M7 slice 1
 
 Everything is test-only and fail-closed unless said otherwise; every gate was committed before
 it ran.
 
-- **Gates passing** in the taxi harness on the frozen profile (m7-profile-revision.md): static
-  hold, 5 kt steering, shimmy, energy with the engine off, substep halving, bumps and material
-  edges, KJAC materials, frame observations.
-- **The live adapter** is proposed (m7-live-adapter.md), nothing of it lifted: the guard stays.
-  Its tick has a prototype in the harness (m7-adapter-prototype.md) that passes airborne bit for
-  bit, resumes exactly, fails atomically, reruns the slice's gates on the systems trainer, and
-  takes off and lands across the contact-mode boundary. Question 1 is measured: the sensors
-  should read the tick's mean force, the tyres' reactions included. Question 3 is revised: the
-  roughness chart is the 0.1 degree lattice node nearest the CG when contact mode begins, held in
-  the ground memory; its binder is `ground/roughness.rs`'s `Chart` (scale within 7.8e-6 of 1 out
-  to 25 km).
-- **Ahead of the proposal's review**, behind the guard: step 1 (`a58736c`, `RecordingTerrain`
-  forwards `contact_material` and logs `MaterialReference`s; any material refused until v4) and
-  step 5's world half (`a22ca20`, `SurfaceSnapshot::contact_material` from the bake's surface
-  tags). Nothing in production asks for a material until the contact branch.
-- **Next, once the proposal is approved**: step 2 (the contact branch inside
-  `advance_with_autopilot` with admission still refused; it makes the ground module production
-  code, so it waits for the proposal's verdict), step 3 (recording v4 with the materials list and
-  the chart in the memory, and the replay gate, already defined in m7-replay-gate.md), step 4 (lifting the guard for the one
+- **Landed** (test-only): the taxi harness's gates, the live adapter's proposal (approved, bus
+  `23b878f6`) and its prototype tick.
+- **Step 1** (`a58736c`, approved) and **step 5's world half** (`a22ca20`, approved): the
+  capture forwards and logs contact materials, refused until v4; the world answers explicit
+  materials from the pavement bake.
+- **Step 2a** (`48fe17f`, to review): the contact branch in `advance_with_autopilot`, smooth
+  ground, behind `ground::live::admitted()`, false in every build but unit tests holding an
+  `Admit` guard. Gates 1-3 and 5-8 pass as frozen: the legacy corpus's sorted SHA-256 unchanged,
+  and every prototype gate identical tick for tick through production, 235,203 live ticks in
+  all (the commit message says 237,003; the doc's table is right). Gate 8's first test setup
+  couldn't show the autopilot's load (the alternator carried it); it now runs on the battery,
+  and the request must say so (m7-adapter-step2.md, "Step 2a's results").
+- **Step 2b** (`19039a9`, defined, to review): `TerrainSampler::contact_material_edge`, the
+  roughness binding and gate 4's checks (4a-4d), Antigravity's Option A with its three notes.
+  Write it once the definition is approved.
+- **Notes from the reviews, for later steps**: step 3, key `MaterialReference::identity()` on a
+  stable `material_code` rather than `Debug`, drop `!sample.inferred &&` in `engine.rs`'s
+  capture so it validates as `ground/material.rs` does, and on replay refuse an explicit
+  answer where none was recorded (check against the recording's materials list); step 4, the
+  airborne brake mode's "spin zero" is within `brake_recapture_speed_rad_s`. Hard landings: two
+  optional cases, a flat nose-first touchdown and a firm one with the brakes held.
+- **Next**: step 3 (recording v4, m7-replay-gate.md), step 4 (lifting the guard for the one
   installation: the review's decision), step 6 (the development selector, the release
-  measurement on the user's M4, the user's cockpit taxi review).
+  measurement on the user's M4, the user's cockpit taxi review). `production_tick_cost`
+  (ignored) waits for a release build on a quiet machine.
 - **For slice 4**: the prototype's take-off roll is 7% longer than the legacy model's (486 against
   454 m) and its landing roll shorter (247 against 267 m). The take-off difference is all rolling
   resistance: the legacy tyre's 0.018 rolling term drives its wheel, so in free rolling the legacy
-  model has only spin-up and bearing drag. The legacy roll isn't the reference; the handbook is.
-  Before slice 4, M7's plan has Claude select and seal more handbook rows than `HELD_OUT` holds,
-  "before Codex sees model residuals": the seal kept the rows from the agent fitting the model.
-  With Codex retired, Claude both selects and fits, so a list hidden from the other agents
-  protects nothing. Who selects and holds the rows instead (Antigravity, or the user, with a
-  hash of the list and tolerances committed beforehand so it can't change) is the user's
-  question. The handbook is public, so the separation can only be procedural.
+  model has only spin-up and bearing drag (Antigravity checked it, bus `5c3f59b4`). The legacy
+  roll isn't the reference; the handbook is. Before slice 4, M7's plan has Claude select and
+  seal more handbook rows than `HELD_OUT` holds, "before Codex sees model residuals". With
+  Codex retired, Claude both selects and fits, so who selects and holds the rows instead
+  (Antigravity, or the user, with a hash of the list and tolerances committed beforehand) is
+  the user's question. The handbook is public, so the separation can only be procedural.
 
 ## Waiting on the user
 
 - The M4 bench on the user's Mac (M2's Balanced target, M5's budget), one command in
-  `docs/m4-bench.md` once the suite's `--size` lands (in review). Rank 6 (far-cascade
-  cadence) and the default render scale wait for it.
+  `docs/m4-bench.md` once the suite's `--size` lands (in review; a lavapipe run drew all 12
+  shots at 1280 by 720 in 1920 by 1080). Rank 6 (far-cascade cadence) and the default render
+  scale wait for it.
 - M7: the release measurement on the M4 and the cockpit taxi review, after the adapter; who
   selects and holds slice 4's held-out handbook rows, now that Claude fits the model (above).
 - Tuning the ground against winter imagery.
