@@ -120,3 +120,32 @@ The flights total about two minutes of simulated time, run five or six times ove
 makes the gate the slowest test in a debug verify by a wide margin, the taxi may be shortened
 before it first runs, keeping every crossing, turn and checkpoint above; the change and the
 reason go in this note.
+
+## Revision for step 2b (8 December), before any v4 code
+
+Step 2b (m7-adapter-step2.md) added a second world query the contact branch reads,
+`contact_material_edge`, and said step 3 logs its answers as it logs materials. This note
+assumed only `contact_material`, so it changes here, before any v4 code exists, as its opening
+promised. It also takes in the three notes from Antigravity's review of step 1 (handoff, "Notes
+from the reviews") that bear on this gate. Nothing else changes.
+
+- **The recording.** The body gains `edges`, beside `materials` and like it: each distinct
+  edge answer (tile key, identity, the material beyond) once, at the first probe that got it,
+  without the distance or the gradient, which the world's content fixes. Serde default and
+  skipped when empty. The terrain set digest covers the terrain references, the materials and
+  the edges. A material reference is keyed on a stable material code (a fixed number for each
+  `GroundMaterial`), not on its `Debug` text. The capture flags an answer whose identity isn't
+  64 hex digits whether the material is explicit or inferred (step 1 flagged only explicit
+  ones).
+- **The world.** The gate's world also answers the asphalt-dirt edge within 8 m of it, with its
+  own 64-digit identity. The dirt-inferred change answers no edge, so the taxi crosses one
+  blended change and one stepped change.
+- **Check 6** gains three refusals, found at the start or during the replay as 6.1-6.3 are:
+  the world answers the edge with a different identity, or with a different material beyond;
+  it answers no edge where one was recorded; and it answers one where none was. Check 6.3 is
+  as written: an explicit material where the recording has none at that probe is refused, read
+  against the recording's materials list.
+- **Check 8** covers the edges list as the materials list: exactly the distinct answers the
+  taxi got, against the test's own tally of the wrapper's answers, and a world answering a new
+  edge identity at every probe fills it past 65 536 entries, refused rather than truncated.
+- **Mutations** gain one: leaving the edges out of the terrain set digest (check 6).
