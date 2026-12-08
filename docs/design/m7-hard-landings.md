@@ -139,3 +139,45 @@ prototype and through the legacy model. Reported for every case, beside the colu
 
 Nothing is gated. A failed tick in any case is a finding against section 7's pause, as above,
 and for cases 11 to 13 it also goes to the solver note.
+
+## The revision's results
+
+`hard_landings_measured` with the four cases, run once as defined, on the test committed with
+this. Cases 1 to 10 gave the table above again, every column to the digits shown.
+
+| Case | Sink at contact | Ticks | Residual | Strut travel: nose, left, right | Peak load factor | Lowest wheel after contact | Legacy peak load factor | First depth, s: nose, left, right | Caster, deg | Stop's ticks |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 11. Nose 6 deg below the horizon | 3.07 m/s | all solved | 1.5e-9 | 0.64, 0.45, 0.53 | 5.28 | -0.031 m | 5.14 | 0.017, 0.033, 0.033 | -0.37 to +0.98 | 0 |
+| 12. Nose first, heading 10 deg right | 3.07 | all solved | 8.5e-8 | 0.64, 0.71, 0.42 | 5.29 | -0.031 | 5.22 | 0.017, 0.033, 0.033 | -10.84 to +2.70 | 0 |
+| 13. Nose first, heading 40 deg right | 3.06 | all solved | 7.8e-7 | 0.57, 0.86, 0.39 | 5.43 | -0.030 | 5.27 | 0.017, 0.033, 0.033 | -30.00 to +8.61 | 18 |
+| 14. 3 m/s, full brakes held | 3.01 | all solved | 1.2e-9 | 0.39, 0.48, 0.58 | 5.17 | -0.015 | 5.25 | 0.625, 0.017, 0.017 | -0.10 to +0.04 | 0 |
+
+The attitudes as built: heading +0.000, +10.000 and +40.000 degrees off the trim's, the pitch
+-6.000 degrees and the roll +0.000 in all three. In cases 1 to 10 the mains first had depth at
+the contact time in the table above (case 9's left main at 0.100 s, case 10's at 0.050 s), and
+the nose at 0.49 to 1.00 s; the caster stayed within 0.1 degree of centre (case 10's +0.45)
+and never reached its stop.
+
+- **Every tick of the four solved.** Nose first, the nosewheel touched 0.017 s before the mains
+  and its strut reached 0.64 of its travel, three times the mains-first cases' 0.21. The load
+  factors are within 3% of the legacy model's (the largest difference case 13's, 5.43 against
+  5.27).
+- **The caster's stop.** At 40 degrees of crab the nosewheel swung left toward the track until
+  it reached its stop (-30.00 degrees) and the stop took an impulse in 18 ticks, every one
+  solved; at 10 degrees it swung 10.84 degrees and stayed off the stop.
+- **Case 13's residual, 7.8e-7 m/s, is inside the 1e-6 limit by only 1.3 times.** It isn't the
+  stop (below).
+- **Brakes held**: the nose came down at 0.625 s instead of case 3's 0.908 and its strut went to
+  0.39 of its travel instead of 0.21; the peak load factor, at the impact, is case 3's.
+
+A scratch run since (not committed: the same flights with a print at each case's worst substep,
+then removed) found the same mechanism in every one of the fourteen cases. The largest residual is
+the left main's lateral row's speed left after the solve, equal to the difference between the
+two mains' lateral speeds to three digits, with the right main's at rounding. That is the stall
+Claude2 found behind the circuit's failures (finding `caf6c1ec`; m7-solver-convergence.md, in
+preparation): the two mains' lateral rows are nearly dependent, so block Gauss-Seidel can't
+remove their speed mismatch and leaves it on one main, and the mismatch grows with the roll
+rate. Case 13's worst substep is at 2.108 s, in the roll-out, with the stop taking no impulse;
+the crabbed cases (10, 12, 13) roll more and have the largest residuals. So the hard landings'
+margin is set by that stall, not by the touchdown or the caster's stop, and it goes to the solver
+note with the circuit's.

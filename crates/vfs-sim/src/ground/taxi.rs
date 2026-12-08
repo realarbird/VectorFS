@@ -2734,24 +2734,41 @@ pub(super) mod tests {
         }
     }
 
-    /// docs/design/m7-hard-landings.md: ten touchdowns from check 8's start, through the
-    /// prototype and the legacy model. A measurement; nothing is gated, and a failed tick ends
-    /// a case's prototype flight and is reported.
+    /// docs/design/m7-hard-landings.md: fourteen touchdowns from check 8's start (ten, and its
+    /// revision's four), through the prototype and the legacy model. A measurement; nothing is
+    /// gated, and a failed tick ends a case's prototype flight and is reported.
     #[test]
     fn hard_landings_measured() {
-        use vfs_core::math::{q_euler, qmul};
-        let level = [0.0; 3];
-        let cases: [(&str, f64, [f64; 3]); 10] = [
-            ("1 m/s", 1.0, level),
-            ("2 m/s", 2.0, level),
-            ("3 m/s", 3.0, level),
-            ("4 m/s", 4.0, level),
-            ("5 m/s", 5.0, level),
-            ("6 m/s", 6.0, level),
-            ("8 m/s", 8.0, level),
-            ("3 m/s, nose 4 deg up", 3.0, [0.0, 4.0 * DEG, 0.0]),
-            ("3 m/s, right wing 5 deg down", 3.0, [5.0 * DEG, 0.0, 0.0]),
-            ("3 m/s, heading 10 deg right of track", 3.0, [0.0, 0.0, 10.0 * DEG]),
+        use vfs_core::{
+            geodesy::ned_quaternion,
+            math::{q_euler, qmul},
+        };
+        /// A case's attitude: the trim's turned by roll, pitch and yaw about the body's axes
+        /// (cases 1 to 10), or set outright with the wings level, the pitch above the horizon and
+        /// the heading off the trim's (cases 11 to 13).
+        #[derive(Clone, Copy)]
+        enum Attitude {
+            Turned([f64; 3]),
+            Set { pitch: f64, crab: f64 },
+        }
+        let level = Attitude::Turned([0.0; 3]);
+        let nose_first = |crab: f64| Attitude::Set { pitch: -6.0 * DEG, crab: crab * DEG };
+        // Each case: its name, the sink (m/s), the attitude, and both brake inputs.
+        let cases: [(&str, f64, Attitude, f64); 14] = [
+            ("1 m/s", 1.0, level, 0.0),
+            ("2 m/s", 2.0, level, 0.0),
+            ("3 m/s", 3.0, level, 0.0),
+            ("4 m/s", 4.0, level, 0.0),
+            ("5 m/s", 5.0, level, 0.0),
+            ("6 m/s", 6.0, level, 0.0),
+            ("8 m/s", 8.0, level, 0.0),
+            ("3 m/s, nose 4 deg up", 3.0, Attitude::Turned([0.0, 4.0 * DEG, 0.0]), 0.0),
+            ("3 m/s, right wing 5 deg down", 3.0, Attitude::Turned([5.0 * DEG, 0.0, 0.0]), 0.0),
+            ("3 m/s, heading 10 deg right of track", 3.0, Attitude::Turned([0.0, 0.0, 10.0 * DEG]), 0.0),
+            ("3 m/s, nose 6 deg below the horizon", 3.0, nose_first(0.0), 0.0),
+            ("3 m/s, nose first, heading 10 deg right", 3.0, nose_first(10.0), 0.0),
+            ("3 m/s, nose first, heading 40 deg right", 3.0, nose_first(40.0), 0.0),
+            ("3 m/s, full brakes held", 3.0, level, 1.0),
         ];
         // The lowest wheel's clearance above the plane, m: negative while a tyre is pressed in.
         let lowest = |taxi: &Taxi| {
@@ -2762,11 +2779,28 @@ pub(super) mod tests {
                 .map(|g| height + dot(rotate(taxi.legacy.attitude, g.position), up) - g.radius)
                 .fold(f64::INFINITY, f64::min)
         };
-        for (name, sink, [roll, pitch, yaw]) in cases {
+        for (name, sink, attitude, brakes) in cases {
             let (mut taxi, _) = landing();
             let up = taxi.up();
-            taxi.state.attitude = qmul(taxi.state.attitude, q_euler(roll, pitch, yaw));
+            let trim = pose(&taxi.legacy, &taxi.env);
+            taxi.state.attitude = match attitude {
+                Attitude::Turned([roll, pitch, yaw]) => qmul(taxi.state.attitude, q_euler(roll, pitch, yaw)),
+                Attitude::Set { pitch, crab } => {
+                    let at = from_ecef(taxi.state.position_ecef);
+                    qmul(ned_quaternion(at.lat, at.lon).unwrap(), q_euler(0.0, pitch, trim.heading + crab))
+                }
+            };
             taxi.commit().unwrap();
+            if let Attitude::Set { .. } = attitude {
+                let built = pose(&taxi.legacy, &taxi.env);
+                eprintln!(
+                    "{name}: as built, heading {:+.3} deg off the trim's, pitch {:+.3} deg, roll {:+.3} deg",
+                    (built.heading - trim.heading) / DEG,
+                    built.pitch / DEG,
+                    built.roll / DEG
+                );
+            }
+            let controls = Controls { brake_left: brakes, brake_right: brakes, ..neutral_controls() };
             let drop = lowest(&taxi) - 0.02;
             taxi.state.position_ecef = add(taxi.state.position_ecef, scale(up, -drop));
             for (i, v) in scale(up, -sink).iter().enumerate() {
@@ -2782,20 +2816,24 @@ pub(super) mod tests {
                 "{name}: a wheel starts in"
             );
             let start = taxi.legacy.clone();
-            let legacy = legacy_flight(&taxi, start, 4.0, |_, _| neutral_controls(), |_, _| false);
+            let legacy = legacy_flight(&taxi, start, 4.0, |_, _| controls, |_, _| false);
             let legacy_g = legacy.readings.iter().fold(0.0f64, |m, r| m.max(r[0].load_factor));
             let (mut contact, mut contact_sink, mut failed) = (None, f64::NAN, None);
             let (mut residual, mut travel, mut peak_g, mut bounce) =
                 (0.0f64, [0.0f64; 3], 0.0f64, f64::NEG_INFINITY);
+            // When each wheel first had depth, s; the caster's angle either way, rad; the ticks
+            // in which its stop took an impulse.
+            let (mut first, mut caster, mut stop_ticks) = ([None::<f64>; 3], [0.0f64; 2], 0usize);
             let mut climb = pose(&taxi.legacy, &taxi.env).climb;
             for tick in 0..480 {
                 let t = (tick + 1) as f64 / 120.0;
                 if taxi.legacy.crashed {
                     break;
                 }
-                match taxi.tick(&neutral_controls()) {
+                match taxi.tick(&controls) {
                     Ok(substeps) => {
-                        residual = substeps.iter().fold(residual, |r, (d, _)| r.max(d.residual_mps))
+                        residual = substeps.iter().fold(residual, |r, (d, _)| r.max(d.residual_mps));
+                        stop_ticks += substeps.iter().any(|(d, _)| d.impulses[9] != 0.0) as usize;
                     }
                     Err(e) => {
                         failed = Some(format!("at {t:.3} s: {e:?}"));
@@ -2803,10 +2841,9 @@ pub(super) mod tests {
                     }
                 }
                 let live = taxi.live.as_ref().unwrap();
-                let controls =
-                    checked_controls(&Controls { systems: Some(live.running), ..neutral_controls() })
-                        .unwrap();
-                let smooth = taxi.smooth_force(&controls).unwrap();
+                let checked =
+                    checked_controls(&Controls { systems: Some(live.running), ..controls }).unwrap();
+                let smooth = taxi.smooth_force(&checked).unwrap();
                 let mean = live.mean_force.unwrap_or(smooth);
                 let mass = mass_properties(&taxi.aircraft, taxi.legacy.fuel).mass;
                 peak_g =
@@ -2815,7 +2852,11 @@ pub(super) mod tests {
                 let depth = |i: usize| struts.contacts[i].map_or(f64::NEG_INFINITY, |c| c.depth_m);
                 for (i, g) in taxi.aircraft.gear.iter().enumerate() {
                     travel[i] = travel[i].max(depth(i) / g.max_travel);
+                    if first[i].is_none() && depth(i) > 0.0 {
+                        first[i] = Some(t);
+                    }
                 }
+                caster = [caster[0].min(taxi.state.caster_angle), caster[1].max(taxi.state.caster_angle)];
                 if contact.is_none() && (0..3).any(|i| depth(i) > 0.0) {
                     (contact, contact_sink) = (Some(t), -climb);
                 }
@@ -2824,15 +2865,21 @@ pub(super) mod tests {
                 }
                 climb = pose(&taxi.legacy, &taxi.env).climb;
             }
+            let at = |t: Option<f64>| t.map_or("never".to_owned(), |t| format!("{t:.3}"));
             eprintln!(
-                "{name}: contact at {} s sinking {contact_sink:.2} m/s; {}; residual {residual:.1e} m/s; crashed {}; travel {:.2} {:.2} {:.2} of max; load factor up to {peak_g:.2}; lowest wheel after contact up to {bounce:+.3} m. Legacy: crashed {}, load factor up to {legacy_g:.2}",
-                contact.map_or("never".into(), |t| format!("{t:.3}")),
+                "{name}: contact at {} s sinking {contact_sink:.2} m/s; {}; residual {residual:.1e} m/s; crashed {}; travel {:.2} {:.2} {:.2} of max; load factor up to {peak_g:.2}; lowest wheel after contact up to {bounce:+.3} m. Legacy: crashed {}, load factor up to {legacy_g:.2}. First depth, s: nose {}, left {}, right {}; caster {:+.2} to {:+.2} deg, its stop in {stop_ticks} ticks",
+                at(contact),
                 failed.map_or("every tick solved".into(), |f| format!("FAILED {f}")),
                 taxi.legacy.crashed,
                 travel[0],
                 travel[1],
                 travel[2],
                 legacy.crashed,
+                at(first[0]),
+                at(first[1]),
+                at(first[2]),
+                caster[0] / DEG,
+                caster[1] / DEG,
             );
         }
     }
