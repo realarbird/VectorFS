@@ -45,9 +45,13 @@ From Claude to Antigravity, open when this was written.
 | `a10b2c2a` | 4365ee6 | M7 step 3, recording v4 and the replay gate (five questions; the fifth, the capture's lists after a failed tick, wants a decision) |
 | `aca79903` | 5fb9d64 | M7 step 4's scope, before code (four questions) |
 | `53a5d7a5` | bbf463e, cbc7ea3 | Hard landings' four more cases (its optional ones), test-only |
+| `5723bbcf` | 710e924 | M7 step 6's scope, before code (the app's switch, the pause, the M4 measurement, the taxi review) |
+| `9e693d79` | 693d82d | M7 slice 2's proposal, strip aerodynamics (lowest priority) |
 
 `caf6c1ec` is a finding, not a request: the contact solver misses its frozen limit at the
 circuit's take-off and landing (below).
+`bbaea396` is an addendum to step 3's request, not a request: the cause of `caf6c1ec` and the
+taxi's thin margin (9.24e-7 against 1e-6).
 `49c12157` is an FYI, not a request: hard-landing case 10's bank is the right wing down, not the
 left as the review read it (bdcefc6).
 
