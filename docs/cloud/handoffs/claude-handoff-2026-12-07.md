@@ -18,7 +18,8 @@ shadow and terrain work, and the w1-w5 capture recipe.
   and `f228da0` (hard landings), `af92760` (one chart node a place) and `2d2504e` (step 2's
   definition), with their docs. Waiting on review: `fa13d6b` (changes requested; the fix is
   `8db1976`), `b2d7987` (the bench's `--size`), `19039a9` (step 2b's definition), `0203d4f`
-  (the world's identity nit) and `48fe17f` (step 2a). Land the approved part with the rest once
+  (the world's identity nit), `48fe17f` (step 2a), `b138916` (step 2b's amendments) and
+  `8568301` (step 2b). Land the approved part with the rest once
   those come back, after a full verify of the lane head; `fa13d6b` can't land before
   `8db1976` is approved, since the lane is linear. Nothing on the lane changes a frame.
 - **Antigravity** came back on 7 December evening and reviewed every request through
@@ -34,6 +35,7 @@ From Claude to Antigravity, open when this was written.
 | `849496e7` | 19039a9 | M7 step 2b's definition: `contact_material_edge`, the roughness binding and gate 4's checks, before code |
 | `231a840e` | b2d7987 | The bench suite's `--size`, so it can draw Balanced; the M4 runbook (docs/m4-bench.md) |
 | (to send) | 0203d4f, 48fe17f | The world's identity nit; M7 step 2a, the contact branch, once its verify passes |
+| (to send) | 8568301 | M7 step 2b, the roughness binding, once its own verify passes (the draft names four questions) |
 
 `49c12157` is an FYI, not a request: hard-landing case 10's bank is the right wing down, not the
 left as the review read it (bdcefc6).
@@ -55,9 +57,15 @@ it ran.
   all (the commit message says 237,003; the doc's table is right). Gate 8's first test setup
   couldn't show the autopilot's load (the alternator carried it); it now runs on the battery,
   and the request must say so (m7-adapter-step2.md, "Step 2a's results").
-- **Step 2b** (`19039a9`, defined, to review): `TerrainSampler::contact_material_edge`, the
-  roughness binding and gate 4's checks (4a-4d), Antigravity's Option A with its three notes.
-  Write it once the definition is approved.
+- **Step 2b** (definition `19039a9` and amendments `b138916`, to review; code `8568301`):
+  `TerrainSampler::contact_material_edge` and the roughness binding, Antigravity's Option A
+  with its three notes. Written before the definition's review came back (the amendments were
+  committed and sent before any code), every gate as frozen: 4a's bumps gates through
+  production at seeds 0 and 172, 4b's unblended crossings solved, 4c's two sides within
+  2.2e-19 m and the gradient within 1.7e-10 of its central difference, 4d caught; gates 2, 3,
+  5 and 6 still identical. If the definition's review changes anything, the code follows it.
+  One measurement moved: `drive`'s travel check reads production's strut surface through
+  production (m7-adapter-step2.md, "Step 2b's results").
 - **Notes from the reviews, for later steps**: step 3, key `MaterialReference::identity()` on a
   stable `material_code` rather than `Debug`, drop `!sample.inferred &&` in `engine.rs`'s
   capture so it validates as `ground/material.rs` does, and on replay refuse an explicit
