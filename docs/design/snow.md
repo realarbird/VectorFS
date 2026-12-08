@@ -2,7 +2,8 @@
 
 Proposed by Claude on 6 December 2026. The user chose option 3, NOAA's daily map, the same day
 (https://claude.ai/artifact/QR4pyQPE9ge6gRpBSiY8vN). Built the same day by Claude on its lane
-(see "As built" below; Antigravity, paused, reviews it), not yet on main. It follows the seasons
+(see "As built" below), approved by Antigravity and the user, and on main since 7 December
+(d51da96; the bare crowns' share in 0defc8c). It follows the seasons
 (`seasons.md`), which said snow cover was a separate, later question.
 
 ## The problem
@@ -114,7 +115,8 @@ mountains and the valley below them can't differ.
   ground's patch noise breaks the edge; sea ice holds none, as
   water doesn't. The newest map within three days of the date is used as it is (Antigravity: two
   days is already reached early in each UTC day); past that, the weather alone.
-- **Review.** Antigravity approved the design (13da1f91) and its notes are in: three days back,
+- **Review.** Antigravity approved the design (13da1f91) and the code (ef28d111, d3beda2; the
+  bare crowns f279b1b0, 2bae1a4), and the user the look as shown. The design's notes are in: three days back,
   re-centring at 200 km, the far-side guard, only maps cached, no stacked timeouts offline, the
   blank map in the shadow maps' groups, a zero-cost path with no snow in the window. Not taken
   yet: the map's coordinates from the vertex shader rather than the fragment's position (an

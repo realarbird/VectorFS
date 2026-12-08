@@ -79,6 +79,37 @@ pub fn evaluate_forces(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
 ) -> Result<ForceResult, SimError> {
+    forces(s, c, env, a, false)
+}
+
+/// The airspeed at and above which `evaluate_forces_faded_downwash` is the legacy evaluator, m/s.
+const DOWNWASH_FADE_MPS: f64 = 2.0;
+
+/// The legacy evaluator with the horizontal tail's downwash faded in from rest, smoothstep to
+/// `DOWNWASH_FADE_MPS` true airspeed: for M7's test-only ground branch, which stands a braked
+/// aircraft still on stiff contacts. The legacy downwash is 0.38 of the freestream's angle of
+/// attack at any airspeed. At rest that angle is the direction of whatever slight motion the
+/// aircraft has, so it swings between near 0 and near 180 degrees each time the motion reverses,
+/// and the propwash carries the swing to the tail: on the braked trainer at idle, about 40 N
+/// and 120 N m in phase with its rocking on the struts, feeding that rocking about 0.7 W and
+/// holding it in a limit cycle. A wing's downwash grows with its lift, which vanishes at rest.
+#[cfg(test)]
+pub(crate) fn evaluate_forces_faded_downwash(
+    s: &SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+) -> Result<ForceResult, SimError> {
+    forces(s, c, env, a, true)
+}
+
+fn forces(
+    s: &SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+    fade_downwash: bool,
+) -> Result<ForceResult, SimError> {
     crate::validation::checked_flight_model(Some(s), a)?;
     if a.gear.len() != 3
         || a.prop_diameter <= 0.0
@@ -187,7 +218,12 @@ pub fn evaluate_forces(
         if surf.kind == SurfaceKind::Wing {
             local_alpha += -surf.side * s.surfaces[1] * 0.32 + flap * 0.12;
         } else {
-            local_alpha -= 0.38 * alpha + s.surfaces[0] * 0.65 + c.trim * a.limits.trim;
+            let downwash = if fade_downwash {
+                0.38 * alpha * smoothstep(0.0, DOWNWASH_FADE_MPS, tas)
+            } else {
+                0.38 * alpha
+            };
+            local_alpha -= downwash + s.surfaces[0] * 0.65 + c.trim * a.limits.trim;
         }
         let wing = surf.kind == SurfaceKind::Wing;
         let polar = lift_polar(

@@ -9,7 +9,8 @@
 
 use super::solver;
 use crate::error::SimError;
-use vfs_core::math::{Mat3, Vec3, add, dot, inverse, mat_vec, scale, sub};
+use vfs_core::fdlibm::oracle::{cos, sin};
+use vfs_core::math::{Mat3, Vec3, add, cross, dot, hypot, inverse, mat_vec, scale, sub};
 
 pub(super) const DOFS: usize = 10;
 pub(super) type Velocity = [f64; DOFS];
@@ -72,6 +73,37 @@ impl Mass {
         let carrier_inverse =
             inverse(carrier).map_err(|_| SimError::InvalidInput("ground carrier inertia"))?;
         Ok(Self { linear, locked, carrier_inverse, rotors })
+    }
+
+    pub fn linear(&self) -> f64 {
+        self.linear
+    }
+
+    /// Wheel `0..3`, or the caster at 3.
+    pub fn rotor(&self, index: usize) -> Option<Rotor> {
+        self.rotors.get(index).copied().flatten()
+    }
+
+    /// The same installation with the caster turned by `turn` radians: the steered wheel's
+    /// spin axis turns about the caster's axis, which it must be perpendicular to. The locked
+    /// inertia stays as authored (the profile's estimate omits its small change with steering).
+    pub fn steered(&self, wheel: usize, turn: f64) -> Result<Self, SimError> {
+        let (Some(caster), Some(spun)) = (self.rotor(3), self.rotor(wheel).filter(|_| wheel < 3)) else {
+            return Err(SimError::InvalidInput("ground steered wheel"));
+        };
+        if !turn.is_finite() || dot(caster.axis, spun.axis).abs() > 1e-10 {
+            return Err(SimError::InvalidInput("ground steered wheel"));
+        }
+        let (sine, cosine) = (sin(turn), cos(turn));
+        let axis = add(scale(spun.axis, cosine), scale(cross(caster.axis, spun.axis), sine));
+        let mut rotors = self.rotors;
+        if let Some(turned) = rotors[wheel].as_mut() {
+            turned.axis = scale(axis, 1.0 / hypot(&axis));
+        }
+        let [Some(a), Some(b), Some(c), _] = rotors else {
+            return Err(SimError::InvalidInput("ground steered wheel"));
+        };
+        Self::new(self.linear, self.locked, [a, b, c], Some(caster))
     }
 
     fn check(&self, x: &Velocity) -> Result<(), SimError> {

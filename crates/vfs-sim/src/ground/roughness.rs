@@ -5,7 +5,8 @@ use std::f64::consts::PI;
 use vfs_core::{
     fdlibm::oracle::{cos, sin, sqrt},
     flight_model::SurfaceRoughnessDefinition,
-    math::hypot,
+    geodesy::{ned_basis, to_ecef},
+    math::{Vec3, add, dot, hypot, scale, sub, unit},
 };
 
 const WAVES: usize = 8;
@@ -14,6 +15,10 @@ const WAVES: usize = 8;
 const NUMBERS: [f64; 4] = [8.0, 13.014142135623732, 23.01732050807569, 41.022_360_679_775];
 const ANGLES: [f64; 4] = [0.37, 0.83, 1.21, 1.66];
 const CHART_RADIUS_M: f64 = 25_000.0;
+/// The chart lattice's spacing, 0.1 degree of latitude and of longitude, rad.
+const NODE_SPACING_RAD: f64 = 0.1 * PI / 180.0;
+/// The roughness fades to nothing over the chart's last kilometre, m.
+const FADE_M: f64 = 1_000.0;
 
 #[derive(Clone, Copy, Debug)]
 struct Wave {
@@ -159,6 +164,71 @@ impl Field {
     }
 }
 
+/// A roughness chart (docs/design/m7-roughness-chart.md): east and north metres in the
+/// ellipsoid's tangent plane at a lattice node, an orthographic map of ECEF position.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Chart {
+    /// The node's geodetic latitude and longitude, rad.
+    pub node: [f64; 2],
+    origin: Vec3,
+    east: Vec3,
+    north: Vec3,
+}
+
+impl Chart {
+    /// The chart at the lattice node nearest `lat` and `lon`, rad, each rounded to the lattice.
+    pub fn nearest(lat: f64, lon: f64) -> Result<Self, SimError> {
+        if !lat.is_finite() || !lon.is_finite() || lat.abs() > PI / 2.0 || lon.abs() > PI {
+            return Err(SimError::InvalidInput("ground roughness chart position"));
+        }
+        let node = [lat, lon].map(|v| (v / NODE_SPACING_RAD).round() * NODE_SPACING_RAD);
+        let [north, east, _] = ned_basis(node[0], node[1]);
+        Ok(Self { node, origin: to_ecef(node[0], node[1], 0.0), east, north })
+    }
+
+    /// ECEF position `p`'s chart point, m east and north of the origin.
+    pub fn locate(&self, p: Vec3) -> [f64; 2] {
+        let offset = sub(p, self.origin);
+        [dot(offset, self.east), dot(offset, self.north)]
+    }
+
+    /// A chart gradient as the ECEF gradient of the same function of position: exact, since
+    /// the chart is linear in position.
+    pub fn gradient_ecef(&self, gradient: [f64; 2]) -> Vec3 {
+        add(scale(self.east, gradient[0]), scale(self.north, gradient[1]))
+    }
+
+    /// The unit normal of a planar macro surface with unit normal `up`, raised along it by the
+    /// field's `sample` taken at the point.
+    pub fn roughened_normal(&self, up: Vec3, sample: Sample) -> Vec3 {
+        let gradient = self.gradient_ecef(sample.gradient);
+        unit(sub(up, sub(gradient, scale(up, dot(gradient, up)))))
+    }
+
+    /// `material`'s envelope at chart point `xy`, faded to nothing over the chart's last
+    /// kilometre with the product rule; None at or beyond the chart's edge, where the ground
+    /// is smooth and the field isn't sampled.
+    pub fn faded(&self, xy: [f64; 2], material: Envelope) -> Result<Option<Envelope>, SimError> {
+        let r = hypot(&xy);
+        if !r.is_finite() {
+            return Err(SimError::InvalidInput("ground roughness chart point"));
+        }
+        if r >= CHART_RADIUS_M {
+            return Ok(None);
+        }
+        if r <= CHART_RADIUS_M - FADE_M {
+            return Ok(Some(material));
+        }
+        let fade = blend(1.0, 0.0, r - (CHART_RADIUS_M - 0.5 * FADE_M), [xy[0] / r, xy[1] / r], FADE_M)?;
+        Ok(Some(Envelope {
+            rms_m: material.rms_m * fade.rms_m,
+            gradient: std::array::from_fn(|j| {
+                material.rms_m * fade.gradient[j] + fade.rms_m * material.gradient[j]
+            }),
+        }))
+    }
+}
+
 /// Quintic smoothstep across a signed-distance material boundary. `distance_gradient` is
 /// its derivative in the very same chart, not an unrelated sampled terrain normal.
 /// Multiple boundaries require a differentiable partition of unity from the material binder.
@@ -295,5 +365,176 @@ mod tests {
             Field::new(0, SurfaceRoughnessDefinition { minimum_wavelength_m: 1.0, ..definition(0.0015) })
                 .is_err()
         );
+    }
+
+    // The chart binder's checks (docs/design/m7-roughness-chart.md).
+
+    const DEG: f64 = PI / 180.0;
+
+    /// The point on the ellipsoid about `distance` m from `chart`'s node along `bearing`, rad
+    /// clockwise from north, and its east and north.
+    fn away(chart: &Chart, distance: f64, bearing: f64) -> (Vec3, Vec3, Vec3) {
+        let [north, east, down] = ned_basis(chart.node[0], chart.node[1]);
+        let along = add(scale(north, cos(bearing)), scale(east, sin(bearing)));
+        let guess = add(
+            chart.origin,
+            add(scale(along, distance), scale(down, distance * distance / (2.0 * 6.371e6))),
+        );
+        let at = vfs_core::geodesy::from_ecef(guess);
+        let [north, east, _] = ned_basis(at.lat, at.lon);
+        (to_ecef(at.lat, at.lon, 0.0), east, north)
+    }
+
+    fn nodes() -> Vec<(&'static str, Chart)> {
+        [
+            ("0 N", 0.0, -75.0),
+            ("40 N", 40.0, -75.0),
+            ("60 N", 60.0, -75.0),
+            ("80 N", 80.0, -75.0),
+            ("89.9 N", 89.9, -75.0),
+            ("the pole", 90.0, -75.0),
+            ("40 N on the 180th meridian", 40.0, 180.0),
+        ]
+        .into_iter()
+        .map(|(name, lat, lon)| (name, Chart::nearest(lat * DEG, lon * DEG).unwrap()))
+        .collect()
+    }
+
+    /// Checks 1 and 2: the chart's scale on the ellipsoid within 25 km, and its radius.
+    #[test]
+    fn the_chart_keeps_its_scale_within_the_reserved_margin() {
+        for (name, chart) in nodes() {
+            let (mut deviation, mut rotation, mut shortest) = (0.0f64, 0.0f64, f64::INFINITY);
+            for distance in [1_000.0, 5_000.0, 10_000.0, 20_000.0, 25_000.0] {
+                for b in 0..16 {
+                    let (p, east, north) = away(&chart, distance, b as f64 * PI / 8.0);
+                    // The map from the tangent plane at p (east, north) to the chart.
+                    let j = [chart.locate(add(p, east)), chart.locate(add(p, north))];
+                    let o = chart.locate(p);
+                    let m = [[j[0][0] - o[0], j[1][0] - o[0]], [j[0][1] - o[1], j[1][1] - o[1]]];
+                    let sum = m.iter().flatten().map(|v| v * v).sum::<f64>();
+                    let det = m[0][0] * m[1][1] - m[0][1] * m[1][0];
+                    let root = (sum * sum - 4.0 * det * det).max(0.0).sqrt();
+                    let singular = [((sum + root) / 2.0).sqrt(), ((sum - root) / 2.0).sqrt()];
+                    deviation = singular.iter().fold(deviation, |d, s| d.max((s - 1.0).abs()));
+                    rotation = rotation.max((m[1][0] - m[0][1]).atan2(m[0][0] + m[1][1]).abs());
+                    let straight = hypot(&sub(p, chart.origin));
+                    let charted = hypot(&o);
+                    assert!(charted <= straight * (1.0 + 1e-12), "{name}: {charted} {straight}");
+                    shortest = shortest.min(charted / straight);
+                }
+            }
+            eprintln!(
+                "{name}: scale within {deviation:.2e} of 1, axes turned up to {:.3} deg, chart distance at least {shortest:.8} of the straight line",
+                rotation / DEG
+            );
+            assert!(deviation <= 0.005 && shortest >= 0.995, "{name}");
+        }
+    }
+
+    /// Check 3: no seam at the 180th meridian.
+    #[test]
+    fn the_chart_has_no_seam_at_the_180th_meridian() {
+        let chart = Chart::nearest(40.0 * DEG, PI).unwrap();
+        let degrees = 1_000.0 / (6.371e6 * cos(40.0 * DEG)) / DEG;
+        let [west, east] = [180.0 - degrees, -180.0 + degrees].map(|lon| to_ecef(40.0 * DEG, lon * DEG, 0.0));
+        let (a, b) = (chart.locate(west), chart.locate(east));
+        let charted = hypot(&[b[0] - a[0], b[1] - a[1]]);
+        let straight = hypot(&sub(east, west));
+        eprintln!(
+            "across the 180th meridian: chart points {a:.3?} and {b:.3?}, {charted:.6} m apart, {straight:.6} m in space"
+        );
+        assert!((charted - straight).abs() <= 1e-6 && a[0] < 0.0 && b[0] > 0.0);
+    }
+
+    /// Check 4: the binder's normal of a roughened 2% plane 20 km from the node against central
+    /// differences of 1 mm on it.
+    #[test]
+    fn the_binders_normal_matches_the_roughened_surface() {
+        let field = Field::new(0x763766735f6d37, definition(0.0035)).unwrap();
+        let mut worst = 0.0f64;
+        for lat in [40.0, 80.0] {
+            let chart = Chart::nearest(lat * DEG, -75.0 * DEG).unwrap();
+            for b in 0..4 {
+                let (p, east, north) = away(&chart, 20_000.0, b as f64 * PI / 2.0);
+                let up = unit(vfs_core::math::cross(east, north));
+                let n = unit(sub(up, scale(north, 0.02)));
+                let t1 = east;
+                let t2 = vfs_core::math::cross(n, t1);
+                let surface = |u: f64, v: f64| {
+                    let q = add(p, add(scale(t1, u), scale(t2, v)));
+                    add(q, scale(n, field.sample(chart.locate(q), envelope(0.0035)).unwrap().height_m))
+                };
+                let h = 1e-3;
+                let du = scale(sub(surface(h, 0.0), surface(-h, 0.0)), 0.5 / h);
+                let dv = scale(sub(surface(0.0, h), surface(0.0, -h)), 0.5 / h);
+                let numeric = unit(vfs_core::math::cross(du, dv));
+                let binder =
+                    chart.roughened_normal(n, field.sample(chart.locate(p), envelope(0.0035)).unwrap());
+                let angle = hypot(&vfs_core::math::cross(numeric, binder)).atan2(dot(numeric, binder));
+                worst = worst.max(angle);
+            }
+        }
+        eprintln!(
+            "roughened 2% plane 20 km out: the binder's normal within {worst:.2e} rad of the surface's"
+        );
+        assert!(worst <= 1e-5);
+    }
+
+    /// Check 5: the fade over the chart's last kilometre.
+    #[test]
+    fn the_chart_fades_to_smooth_at_its_edge() {
+        let field = Field::new(0x763766735f6d37, definition(0.0035)).unwrap();
+        let chart = Chart::nearest(40.0 * DEG, -75.0 * DEG).unwrap();
+        let direction = [cos(0.7), sin(0.7)];
+        let at = |r: f64| [direction[0] * r, direction[1] * r];
+        let dirt = envelope(0.0035);
+        for r in [0.0, 10_000.0, 23_999.0, 24_000.0] {
+            let e = chart.faded(at(r), dirt).unwrap().unwrap();
+            assert!(e.rms_m == 0.0035 && e.gradient == [0.0; 2], "{r}");
+        }
+        // Exactly 25 km out: `at(25_000.0)` rounds to 4e-12 m inside.
+        assert!(chart.faded([15_000.0, 20_000.0], dirt).unwrap().is_none());
+        assert!(chart.faded(at(24_999.999), dirt).unwrap().unwrap().rms_m <= 1e-12 * 0.0035);
+        let (mut error, mut samples) = (0.0f64, 0);
+        for step in 0..1_100 {
+            let r = 23_900.0 + step as f64;
+            let e = chart.faded(at(r), dirt).unwrap().unwrap();
+            if (24_001.0..24_999.0).contains(&r) {
+                let rms = |r| chart.faded(at(r), dirt).unwrap().unwrap().rms_m;
+                let numeric = (rms(r + 1.0) - rms(r - 1.0)) / 2.0;
+                let analytic = dot3(e.gradient, direction);
+                error = error.max((numeric - analytic).abs() / 0.0035);
+            }
+            field.sample(at(r), e).unwrap();
+            samples += 1;
+        }
+        eprintln!(
+            "fade: gradient within {error:.2e} of the RMS per metre; {samples} dirt samples within the caps"
+        );
+        assert!(error <= 1e-6);
+    }
+
+    fn dot3(a: [f64; 2], b: [f64; 2]) -> f64 {
+        a[0] * b[0] + a[1] * b[1]
+    }
+
+    /// Check 6: every point's node is within 7.9 km of it, and a node is its own node.
+    #[test]
+    fn every_point_is_near_its_node() {
+        let (mut farthest, mut at) = (0.0f64, [0.0; 2]);
+        for k in 0..1_000_000u64 {
+            let fraction = |a: f64| (k as f64 * a).fract();
+            let lat = (fraction(0.754_877_666_246_692_7) - 0.5) * PI;
+            let lon = (fraction(0.569_840_290_998_053_2) - 0.5) * 2.0 * PI;
+            let chart = Chart::nearest(lat, lon).unwrap();
+            let distance = hypot(&sub(to_ecef(lat, lon, 0.0), chart.origin));
+            if distance > farthest {
+                (farthest, at) = (distance, [lat / DEG, lon / DEG]);
+            }
+            assert_eq!(Chart::nearest(chart.node[0], chart.node[1]).unwrap(), chart);
+        }
+        eprintln!("nodes: the farthest point is {farthest:.1} m from its node, at {at:.3?}");
+        assert!(farthest <= 7_900.0);
     }
 }

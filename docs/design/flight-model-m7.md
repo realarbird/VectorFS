@@ -12,7 +12,9 @@ requires an override when the resolved material differs from the canonical class
 The proposed achieved-RMS roughness spectrum and spring-based steering estimate
 are in [m7-profile-revision.md](m7-profile-revision.md), superseding the original
 grass/dirt roughness and unsupported linkage-stiffness estimates below. They
-remain pending independent approval; no M7 trajectory fitting is authorised.
+remained pending independent approval until 7 December 2026, when Claude approved
+them for slice 1's physical gates ([decision](m7-profile-revision.md#claudes-decision-7-december-2026)).
+Fitting coefficients to trajectories is still not authorised before slice 4.
 
 ## Implementation checkpoint (6 November 2026)
 
@@ -41,6 +43,35 @@ workspace verification (353 passed, zero failed, one ignored) and native smoke o
 Apple M4 Metal, including sky-colour checks. Those results do not include the
 separate instantaneous mass follow-up; its exact-commit verification is reported
 with that review request. There is no Windows execution result.
+
+Since 7 December slice 1's first ground gates run, test-only, through a taxi harness on
+the 480 Hz integrator with the frozen profile: a braked trainer holds still at idle,
+run-up and full power, level and on grades, and slides where its brakes can't hold
+([static hold](m7-static-hold.md)); full pedal at 5 kt turns inside both steering
+windows, and a kicked nosewheel settles without shimmy at 0 to 30 kt
+([steering and shimmy](m7-taxi-steering.md)); with the engine off the contact never adds
+energy at 0 to 30 kt ([energy](m7-ground-energy.md)), after the caster stop was revised to
+stop the caster rather than reflect it and to be solved with its wheel
+([stop revision](m7-contact-integrator.md#caster-stop-revision-claude-7-december-2026));
+halving the contact substep to 1/960 s moves stopping distance and ground-roll time by
+a few millionths, against 2% ([substep halving](m7-substep-halving.md)); and on the
+roughness field, grass shakes harder than asphalt at 5 to 30 kt, the contact adds no energy
+on rough grass, the surface and the aircraft cross a material edge continuously, and a
+braked trainer holds still on rough grass, after each strut was bound to its roughened
+surface and the tyres' rows to the plane under it
+([bumps and material edges](m7-bumps-and-materials.md)); and KJAC's runway, taxiway,
+apron and outside queries resolve to their sources' materials
+([KJAC materials](m7-kjac-materials.md)). The harness also derives each wheel's frame
+observation for sound and rendering ([frame observations](m7-frame-observations.md)). The
+live adapter, which the replay gate, the M4 measurement and the cockpit review wait for, is
+proposed for review in [m7-live-adapter.md](m7-live-adapter.md); the admission guard stays
+until that review decides. Its tick runs test-only in the harness on the systems trainer,
+flying the legacy airborne path bit for bit, resuming exactly from the public state and ground
+memory, passing the static hold, steering, shimmy, energy and bumps gates, and taking off
+and landing across the airborne path and the contact branch
+([adapter prototype](m7-adapter-prototype.md)). The roughness field's geographic chart binder
+has its distortion bound ([roughness chart](m7-roughness-chart.md)). The paragraph below
+predates them.
 
 Remaining slice 1 work includes contact assembly, the accepted 480 Hz integrator
 and mode hysteresis, steering/linkage dynamics, continuous roughness and recorded

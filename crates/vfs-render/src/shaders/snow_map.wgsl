@@ -18,7 +18,7 @@ fn snow_possible() -> bool {
 const SNOW_MAP_WARP: vec4f = vec4f(0.8, 2.7, 0.3, 0.9);
 
 fn snow_map_lattice(c: vec2i) -> f32 {
-    var h = u32(c.x) * 0x8da6b343u ^ u32(c.y) * 0xd8163841u;
+    var h = (u32(c.x) * 0x8da6b343u) ^ (u32(c.y) * 0xd8163841u);
     h = (h ^ (h >> 15u)) * 0x2c1b3c6du;
     h = (h ^ (h >> 12u)) * 0x297a2d39u;
     return f32(h ^ (h >> 15u)) / 4294967295.0 * 2.0 - 1.0;

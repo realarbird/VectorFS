@@ -164,13 +164,48 @@ a bug fix, not a look decision. On the real Teton imagery it was streaks rather 
 ## Next, in order
 
 1. Read the bus. Seasons is on main: the ground (44d47b0), the trees with one clock (0f6fad0)
-   and the crown caps fix (6b2c35c). Snow by date (docs/design/snow.md): the user chose NOAA's
-   daily 1 km snow map, Antigravity approved the design (13da1f91), and Claude built it on the
-   lane (2fb467d vfs-world, 14f4be8 vfs-render, bc1effd review notes, d0d7135 vfs-app). Before
-   landing: a full verify, Antigravity's code review and the user's look at the captures (KJAC,
-   KBOS and the Snake River Plain's snowline east of Idaho Falls, `--season 2026-12-04`). Open:
-   less snow on bare broadleaf crowns (Antigravity's look note). Still open: tuning the ground
-   against winter imagery.
+   and the crown caps fix (6b2c35c). Snow by date (docs/design/snow.md) and less snow on bare
+   broadleaf crowns landed on main on 7 December (d51da96, 0defc8c) on Antigravity's code
+   approvals (bus `ef28d111`, `f279b1b0`); its six non-blocking notes follow on the lane. Waiting on Antigravity's code review (the user said on 7 December that
+   Antigravity is away for now and will say when it returns), M7, test-only: the free
+   prediction's rotation and transport terms (35c42eb, `ground/predict.rs`), the struts' support
+   (2bf9dc7), tyre rows at the tread (f4b9de6), the faded downwash (3937d2b) and the taxi harness
+   with the static-hold gates (2c08285; docs/design/m7-static-hold.md).
+   Claude approved the M7 ground profile revision on 7 December (m7-profile-revision.md,
+   "Claude's decision"), docs only, so slice 1's gates can run against frozen inputs.
+   Since then, all test-only and passing: the 5 kt steering gate (00c6300), shimmy
+   (7a63a66), energy with the engine off and the caster stop revision it forced (0eaa67e),
+   substep halving (e0f5413, 696c8af), and bumps and material edges (c91a9d3,
+   m7-bumps-and-materials.md). The bumps gates' first runs failed the residual gate; the
+   exact solve showed the mains squeezing each other on per-wheel tilted planes, so the
+   harness now binds each strut to its roughened surface and the tyres' rows to the plane
+   under it. The crossing test is judged from 20 s at the user's decision (7 December): the
+   harness's start from rest has 33 ticks with the nosewheel clear, the same on smooth
+   asphalt. Review requests are on the bus for 00c6300..696c8af, the snow notes (6ba3277),
+   the bumps (c91a9d3, verify 769/0/13) and KJAC (cfbf589, verify 770/0/13). KJAC's material queries agree with their sources (89e7a3a defined them before
+   running; m7-kjac-materials.md); the world still leaves `contact_material` at its default,
+   so OSM-tagged taxiways resolve as inferred (the live adapter's work). The harness derives
+   the per-wheel frame observations (5b1fcd1 defined them before running;
+   m7-frame-observations.md), and an ignored release timing of its tick (880e48d,
+   m7-preliminary-timing.md) puts the tick at about 0.28 ms at p50 on the cloud VM, the solve,
+   integration and engine about 0.1 ms of it: preliminary, not the M4 measurement. The live
+   adapter is proposed in m7-live-adapter.md, with five questions for review; nothing of it
+   is in production and the guard stays. Its tick has a test-only prototype in the harness
+   (m7-adapter-prototype.md, checks frozen in 83ba9c1, 1c3e25a and 7b8ec43): airborne
+   bit-identical, resume exact (also across a material edge on bumps), a failed tick atomic,
+   the static hold, steering, shimmy, energy and bumps gates pass on the systems trainer
+   (584e040, 7b55e99), and a scripted take-off and landing cross between the legacy airborne
+   path and the contact branch with every substep solved. The take-off roll is 7% longer than
+   the legacy model's: slice 4's calibration, not gated. Measured on the prototype, the struts'
+   support alone would keep the slip ball centred in a ground turn and at touchdown, so the
+   proposal now has the sensors read the tick's mean force, the tyres' reactions included
+   (its question 1). Its roughness charts were discontinuous between airports (question 3,
+   revised in 26a739e): a chart is now chosen when contact mode begins, at the nearest 0.1
+   degree lattice node, and held in the ground memory; the chart's binder and its distortion
+   bound are in m7-roughness-chart.md (test-only, b93293a: scale within 7.8e-6 of 1 out to
+   25 km). Still to come on M7 slice 1: the live adapter (lifting the
+   production admission guard is a review decision), replay with the v4 recording, the
+   release performance measurement on the user's M4, and the cockpit taxi review. Still open: tuning the ground against winter imagery.
    Views for tree looks (with scripts/env.sh sourced): `--capture-airport DIR --airport KJAC
    --view snake:43.6350,-110.7420,205,110,-18` and `--airport KBOS --view
    woods:42.3065,-71.0905,195,95,-16`, with `--season MM-DD`.

@@ -47,8 +47,8 @@ pub struct SnowMaps {
     settled: Option<Ask>,
     /// Whether an ask is out.
     waiting: bool,
-    /// When to ask again after a failure.
-    retry_at: Option<Instant>,
+    /// The date whose fetch failed, and when to ask for it again.
+    retry: Option<(NaiveDate, Instant)>,
     /// Whether the renderer holds a map.
     shown: bool,
 }
@@ -62,17 +62,28 @@ impl SnowMaps {
             .name("snow maps".into())
             .spawn(move || serve(SnowSource::new(cache_root), &asked, &reply))
             .expect("spawn the snow map thread");
-        Self { asks, replies, settled: None, waiting: false, retry_at: None, shown: false }
+        Self::with(asks, replies)
+    }
+
+    /// Asking on `asks` and answered on `replies`.
+    fn with(asks: Sender<Ask>, replies: Receiver<Reply>) -> Self {
+        Self { asks, replies, settled: None, waiting: false, retry: None, shown: false }
     }
 
     /// What the renderer's snow map should change to (`Renderer::set_snow_map`), if anything, for
     /// the snow of `date` (none: the weather's alone) round `lat`, `lon` (radians), the aircraft.
     /// Call it every frame: it asks for a window when the date changes or the aircraft has flown
-    /// [`RECENTRE_M`] from the last one's centre, and hands over each that arrives.
+    /// [`RECENTRE_M`] from the last one's centre, and hands over each that arrives for `date`;
+    /// one for a date since left is dropped. After a failed fetch it asks for that date again
+    /// after [`RETRY`], and for any other at once.
     pub fn update(&mut self, date: Option<NaiveDate>, lat: f64, lon: f64) -> Option<Option<SnowGrid>> {
+        let date = date.filter(|_| lat.is_finite() && lon.is_finite());
         let mut change = None;
         while let Ok((ask, reply)) = self.replies.try_recv() {
             self.waiting = false;
+            if Some(ask.date) != date {
+                continue;
+            }
             match reply {
                 Ok(window) => {
                     match &window {
@@ -85,7 +96,7 @@ impl SnowMaps {
                         None => log::info!("no snow map for {} here: snow from the weather alone", ask.date),
                     }
                     self.settled = Some(ask);
-                    self.retry_at = None;
+                    self.retry = None;
                     self.shown = window.is_some();
                     change = Some(window.map(grid));
                 }
@@ -95,12 +106,13 @@ impl SnowMaps {
                         ask.date,
                         RETRY.as_secs() / 60
                     );
-                    self.retry_at = Some(Instant::now() + RETRY);
+                    self.retry = Some((ask.date, Instant::now() + RETRY));
                 }
             }
         }
-        let Some(date) = date.filter(|_| lat.is_finite() && lon.is_finite()) else {
+        let Some(date) = date else {
             self.settled = None;
+            self.retry = None;
             if std::mem::take(&mut self.shown) {
                 change = Some(None);
             }
@@ -110,7 +122,7 @@ impl SnowMaps {
         let current = self
             .settled
             .is_some_and(|settled| settled.date == date && settled.at().distance(ask.at()) < RECENTRE_M);
-        let due = self.retry_at.is_none_or(|at| Instant::now() >= at);
+        let due = self.retry.is_none_or(|(failed, at)| failed != date || Instant::now() >= at);
         if !current && !self.waiting && due && self.asks.send(ask).is_ok() {
             self.waiting = true;
         }
@@ -157,5 +169,76 @@ pub fn grid(window: SnowWindow) -> SnowGrid {
         cell_m: window.cell_m,
         size: window.size,
         cells: window.cells,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn day(d: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(2026, 1, d).unwrap()
+    }
+
+    /// A window for `date` with all its cells under snow.
+    fn snowy(date: NaiveDate) -> SnowWindow {
+        SnowWindow {
+            date,
+            anchor: [6_378_137.0, 0.0, 0.0],
+            east: [0.0, 1.0, 0.0],
+            north: [0.0, 0.0, 1.0],
+            cell_m: CELL_M,
+            size: 2,
+            cells: vec![255; 4],
+        }
+    }
+
+    /// The maps with no thread behind them: what they ask for, and a way to answer.
+    fn maps() -> (SnowMaps, Receiver<Ask>, Sender<Reply>) {
+        let (asks, asked) = channel();
+        let (reply, replies) = channel();
+        (SnowMaps::with(asks, replies), asked, reply)
+    }
+
+    const AT: (f64, f64) = (0.76, -1.93);
+
+    #[test]
+    fn a_failed_fetch_holds_back_only_its_own_date() {
+        let (mut maps, asked, reply) = maps();
+        assert!(maps.update(Some(day(5)), AT.0, AT.1).is_none());
+        let first = asked.try_recv().expect("asked for the 5th");
+        reply.send((first, Err("offline".into()))).unwrap();
+        assert!(maps.update(Some(day(5)), AT.0, AT.1).is_none());
+        assert!(asked.try_recv().is_err(), "the 5th waits out its retry");
+        // Another date asks at once.
+        maps.update(Some(day(6)), AT.0, AT.1);
+        let second = asked.try_recv().expect("asked for the 6th");
+        assert_eq!(second.date, day(6));
+        reply.send((second, Err("offline".into()))).unwrap();
+        maps.update(Some(day(6)), AT.0, AT.1);
+        assert!(asked.try_recv().is_err());
+        // A season without a date and back: asks again at once.
+        maps.update(None, AT.0, AT.1);
+        maps.update(Some(day(6)), AT.0, AT.1);
+        assert_eq!(asked.try_recv().map(|a| a.date), Ok(day(6)));
+    }
+
+    #[test]
+    fn an_answer_for_a_date_since_left_is_dropped() {
+        let (mut maps, asked, reply) = maps();
+        maps.update(Some(day(5)), AT.0, AT.1);
+        let first = asked.try_recv().unwrap();
+        // The date moves on while the 5th's map is out.
+        assert!(maps.update(Some(day(6)), AT.0, AT.1).is_none());
+        assert!(asked.try_recv().is_err(), "one ask out at a time");
+        reply.send((first, Ok(Some(snowy(day(5)))))).unwrap();
+        assert!(maps.update(Some(day(6)), AT.0, AT.1).is_none(), "the 5th's map is never shown");
+        let second = asked.try_recv().expect("then asks for the 6th");
+        assert_eq!(second.date, day(6));
+        reply.send((second, Ok(Some(snowy(day(6)))))).unwrap();
+        let grid = maps.update(Some(day(6)), AT.0, AT.1).flatten().expect("the 6th's map");
+        assert_eq!(grid.cells, vec![255; 4]);
+        // Its map is taken away with the date.
+        assert!(maps.update(None, AT.0, AT.1).is_some_and(|c| c.is_none()));
     }
 }

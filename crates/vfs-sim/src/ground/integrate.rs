@@ -92,7 +92,7 @@ fn invalid() -> Failure {
     SimError::InvalidInput("ground contact integration").into()
 }
 
-fn check(state: &State, policy: Policy) -> Result<(), Failure> {
+pub(super) fn check(state: &State, policy: Policy) -> Result<(), Failure> {
     if !state
         .position_ecef
         .iter()
@@ -114,6 +114,14 @@ fn check(state: &State, policy: Policy) -> Result<(), Failure> {
     Ok(())
 }
 
+/// `attitude` right-multiplied by the exponential of a body-axis rotation vector, then normalized.
+pub(super) fn turned(attitude: Quat, rotation: Vec3) -> Result<Quat, SimError> {
+    let angle = hypot(&rotation);
+    let factor = if angle == 0.0 { 0.5 } else { sin(0.5 * angle) / angle };
+    let increment = [cos(0.5 * angle), rotation[0] * factor, rotation[1] * factor, rotation[2] * factor];
+    qnormalize(qmul(attitude, increment)).map_err(SimError::from)
+}
+
 /// Returns a candidate, never writes the supplied accepted state. A tick's four substeps are
 /// committed together by the eventual engine adapter; a failed fourth substep publishes none.
 pub(super) fn tick<'a>(
@@ -122,10 +130,23 @@ pub(super) fn tick<'a>(
     policy: Policy,
     prepare: impl Fn(f64, &State) -> Result<Prepared<'a>, SimError>,
 ) -> Result<(State, [Diagnostics; 4]), Failure> {
+    tick_with(accepted, time, policy, |time, _, s| prepare(time, s))
+}
+
+/// [`tick`] with `N` substeps of `1 / (120 N)` s; `prepare` also takes the substep's length,
+/// which its impulses scale with. Four is the 480 Hz policy, bit for bit; eight halves the
+/// step, for the test-only harness's step-halving gate. There is no adaptive step.
+pub(super) fn tick_with<'a, const N: usize>(
+    accepted: &State,
+    time: f64,
+    policy: Policy,
+    prepare: impl Fn(f64, f64, &State) -> Result<Prepared<'a>, SimError>,
+) -> Result<(State, [Diagnostics; N]), Failure> {
     check(accepted, policy)?;
-    if !time.is_finite() || !(time + 1.0 / 120.0).is_finite() {
+    if N == 0 || !time.is_finite() || !(time + 1.0 / 120.0).is_finite() {
         return Err(invalid());
     }
+    let h = 1.0 / (120.0 * N as f64);
     let empty = Diagnostics {
         impulses: [0.0; solver::ROWS],
         speeds_mps: [0.0; solver::ROWS],
@@ -134,15 +155,20 @@ pub(super) fn tick<'a>(
         mode_solves: 0,
     };
     let mut candidate = *accepted;
-    let mut diagnostics = [empty; 4];
+    let mut diagnostics = [empty; N];
     for (i, result) in diagnostics.iter_mut().enumerate() {
-        let prepared = prepare(time + i as f64 * H, &candidate)?;
-        (candidate, *result) = substep(&candidate, policy, prepared)?;
+        let prepared = prepare(time + i as f64 * h, h, &candidate)?;
+        (candidate, *result) = substep(&candidate, policy, h, prepared)?;
     }
     Ok((candidate, diagnostics))
 }
 
-fn substep(old: &State, policy: Policy, mut p: Prepared<'_>) -> Result<(State, Diagnostics), Failure> {
+pub(super) fn substep(
+    old: &State,
+    policy: Policy,
+    h: f64,
+    mut p: Prepared<'_>,
+) -> Result<(State, Diagnostics), Failure> {
     let mut modes = old.modes;
     let old_speeds = p.assembly.speeds(old.velocity)?;
     for (i, l) in p.limits.iter().enumerate() {
@@ -182,15 +208,16 @@ fn substep(old: &State, policy: Policy, mut p: Prepared<'_>) -> Result<(State, D
             {
                 return Err(invalid());
             }
+            let wheel = p.assembly.caster().map_or(0, |c| c.wheel);
             // Pose is trapezoidal: constrain the NEW rate so the accepted angle stays in travel.
-            let upper = 2.0 * (limit - old.caster_angle) / H - old.velocity[9];
-            let lower = 2.0 * (-limit - old.caster_angle) / H - old.velocity[9];
-            Some((lower, upper, lever))
+            let upper = 2.0 * (limit - old.caster_angle) / h - old.velocity[9];
+            let lower = 2.0 * (-limit - old.caster_angle) / h - old.velocity[9];
+            Some((lower, upper, lever, wheel))
         }
     };
     let linkage_angle = match (p.linkage, p.caster) {
         (Some(linkage), Some((limit, _))) => {
-            linkage.predict(old, &p.mass, &mut p.predicted_velocity, limit)?
+            linkage.predict(old, &p.mass, &mut p.predicted_velocity, limit, h)?
         }
         (None, _) if old.linkage_angle == 0.0 => 0.0,
         _ => return Err(invalid()),
@@ -211,16 +238,21 @@ fn substep(old: &State, policy: Policy, mut p: Prepared<'_>) -> Result<(State, D
         let free_velocity = p.assembly.apply(&p.mass, p.predicted_velocity, free.impulses)?;
         // Tyre reactions themselves can push a caster into its stop, even when smooth
         // prediction did not. Select the active stop from the FREE COUPLED result.
-        let stop = stop_bounds.and_then(|(lower, upper, lever)| {
+        let stop = stop_bounds.and_then(|(lower, upper, lever, wheel)| {
+            // A stop never reflects the caster: where staying in travel would need its end rate
+            // turned back inwards, the stop takes the outward rate to zero instead, and the angle
+            // is held at the stop it reached within the substep (below).
             if free_velocity[9] > upper {
                 Some(solver::Stop {
-                    target_mps: upper * lever,
+                    wheel,
+                    target_mps: upper.max(0.0) * lever,
                     minimum_impulse: f64::NEG_INFINITY,
                     maximum_impulse: 0.0,
                 })
             } else if free_velocity[9] < lower {
                 Some(solver::Stop {
-                    target_mps: lower * lever,
+                    wheel,
+                    target_mps: lower.min(0.0) * lever,
                     minimum_impulse: 0.0,
                     maximum_impulse: f64::INFINITY,
                 })
@@ -246,17 +278,19 @@ fn substep(old: &State, policy: Policy, mut p: Prepared<'_>) -> Result<(State, D
         }
         if next == modes {
             let position_ecef =
-                std::array::from_fn(|i| old.position_ecef[i] + 0.5 * H * (old.velocity[i] + velocity[i]));
-            let rotation: Vec3 = std::array::from_fn(|i| 0.5 * H * (old.velocity[3 + i] + velocity[3 + i]));
-            let angle = hypot(&rotation);
-            let factor = if angle == 0.0 { 0.5 } else { sin(0.5 * angle) / angle };
-            let increment =
-                [cos(0.5 * angle), rotation[0] * factor, rotation[1] * factor, rotation[2] * factor];
-            let attitude = qnormalize(qmul(old.attitude, increment)).map_err(SimError::from)?;
+                std::array::from_fn(|i| old.position_ecef[i] + 0.5 * h * (old.velocity[i] + velocity[i]));
+            let rotation: Vec3 = std::array::from_fn(|i| 0.5 * h * (old.velocity[3 + i] + velocity[3 + i]));
+            let attitude = turned(old.attitude, rotation)?;
             let wheel_angle = std::array::from_fn(|i| {
-                old.wheel_angle[i] + 0.5 * H * (old.velocity[6 + i] + velocity[6 + i])
+                old.wheel_angle[i] + 0.5 * h * (old.velocity[6 + i] + velocity[6 + i])
             });
-            let caster_angle = old.caster_angle + 0.5 * H * (old.velocity[9] + velocity[9]);
+            let mut caster_angle = old.caster_angle + 0.5 * h * (old.velocity[9] + velocity[9]);
+            // With a stop acting the caster met it within the substep and stays at it: the
+            // trapezoid's overshoot is travel it didn't have. Its rate is the stop's, unchanged,
+            // so no kinetic energy is added.
+            if let (Some(_), Some((limit, _))) = (stop, p.caster) {
+                caster_angle = caster_angle.clamp(-limit, limit);
+            }
             if p.caster.is_some_and(|(limit, _)| caster_angle.abs() > limit + 1e-12) {
                 return Err(invalid());
             }
@@ -281,7 +315,7 @@ fn substep(old: &State, policy: Policy, mut p: Prepared<'_>) -> Result<(State, D
 
 #[cfg(test)]
 mod tests {
-    use super::super::assembly::Wheel;
+    use super::super::assembly::{Surface, Wheel};
     use super::*;
     const POLICY: Policy =
         Policy { tyre_recapture_mps: 0.02, brake_recapture_rad_s: 0.1, brake_static_multiplier: 1.4 };
@@ -301,7 +335,7 @@ mod tests {
             centre_body: centre,
             spin_axis_body: [0.0, -1.0, 0.0],
             radius_m: 0.3,
-            up_ecef: contact.then_some([0.0, 0.0, -1.0]),
+            surface: contact.then_some(Surface { up_ecef: [0.0, 0.0, -1.0], centre_height_m: 0.3 }),
         };
         let a =
             Assembly::new(s.attitude, [w([1.0, 0.0, 1.0]), w([-1.0, -1.0, 1.0]), w([-1.0, 1.0, 1.0])], None)
@@ -359,11 +393,11 @@ mod tests {
         assert!(d.iter().any(|v| v.mode_solves > 1));
         let mut fast = state();
         fast.velocity[6] = 1.0;
-        let (next, _) = substep(&fast, POLICY, prepare(&fast, 0.0, 100.0, true)).unwrap();
+        let (next, _) = substep(&fast, POLICY, H, prepare(&fast, 0.0, 100.0, true)).unwrap();
         assert!(!next.modes.brake[0]);
         let mut slow = state();
         slow.velocity[6] = 0.05;
-        let (next, _) = substep(&slow, POLICY, prepare(&slow, 0.0, 100.0, true)).unwrap();
+        let (next, _) = substep(&slow, POLICY, H, prepare(&slow, 0.0, 100.0, true)).unwrap();
         assert!(next.modes.brake[0]);
     }
 
@@ -445,13 +479,14 @@ mod tests {
             centre_body: [1.0, 0.0, 1.0],
             spin_axis_body: [0.0, -1.0, 0.0],
             radius_m: 0.3,
-            up_ecef: None,
+            surface: None,
         };
         let (sine, cosine) = (sin(s.caster_angle), cos(s.caster_angle));
         let nose = Wheel {
             centre_body: [1.08 - 0.08 * cosine, -0.08 * sine, 1.0],
             spin_axis_body: [sine, -cosine, 0.0],
-            up_ecef: (nose_load_ns > 0.0).then_some([0.0, 0.0, -1.0]),
+            surface: (nose_load_ns > 0.0)
+                .then_some(Surface { up_ecef: [0.0, 0.0, -1.0], centre_height_m: 0.3 }),
             ..wheel
         };
         let a = Assembly::new(
@@ -491,10 +526,21 @@ mod tests {
             s.caster_angle = sign * (limit - H / 2.0);
             s.velocity[9] = sign;
             let p = caster_fixture(&s, limit, 0.06, None, 0.0);
-            let (next, d) = substep(&s, POLICY, p).unwrap();
+            let (next, d) = substep(&s, POLICY, H, p).unwrap();
             assert!((next.caster_angle - sign * limit).abs() < 1e-14);
             assert!(next.velocity[9].abs() < 1e-12);
             assert!(sign * next.velocity[5] > 0.0, "opposite body reaction to the stopping impulse");
+            assert!(sign * d.impulses[9] < 0.0 && d.work_j < 0.0);
+
+            // Arriving fast, staying in travel would need the end rate turned back past zero:
+            // the stop doesn't reflect the caster but stops it, holding the angle at the stop.
+            let mut s = state();
+            s.caster_angle = sign * (limit - 0.05 * H);
+            s.velocity[9] = 4.0 * sign;
+            let p = caster_fixture(&s, limit, 0.06, None, 0.0);
+            let (next, d) = substep(&s, POLICY, H, p).unwrap();
+            assert_eq!(next.caster_angle, sign * limit);
+            assert!(next.velocity[9].abs() < 1e-12, "{}", next.velocity[9]);
             assert!(sign * d.impulses[9] < 0.0 && d.work_j < 0.0);
         }
     }
@@ -529,7 +575,7 @@ mod tests {
             // A quarter-step ramp followed by three quarters at the requested angle.
             let target = sign * 0.25 * d.linkage_rate_rad_s * H;
             let pedal = target / d.linkage_limit_rad;
-            let (early, _) = substep(&s, POLICY, linked_caster(&s, &d, pedal)).unwrap();
+            let (early, _) = substep(&s, POLICY, H, linked_caster(&s, &d, pedal)).unwrap();
             assert!((early.linkage_angle - target).abs() < 1e-15);
             let mid_rate = 0.5 * early.velocity[9];
             let mean_linkage = (0.25 * 0.5 + 0.75) * target;
@@ -550,7 +596,7 @@ mod tests {
                 s.caster_angle = sign * deflection;
                 s.velocity[9] = 0.8 * sign;
                 let mass = linked_caster(&s, &d, 0.0).mass;
-                let (next, _) = substep(&s, POLICY, linked_caster(&s, &d, 0.0)).unwrap();
+                let (next, _) = substep(&s, POLICY, H, linked_caster(&s, &d, 0.0)).unwrap();
                 let mid_rate = 0.5 * (s.velocity[9] + next.velocity[9]);
                 let damper = -d.damping_nm_s_per_rad * mid_rate;
                 let before = mass.momentum(s.velocity).unwrap();
@@ -577,10 +623,10 @@ mod tests {
         for sign in [-1.0, 1.0] {
             let mut s = state();
             s.caster_angle = sign * 0.02;
-            let free = substep(&s, POLICY, linked_caster(&s, &d, 0.0)).unwrap().0;
+            let free = substep(&s, POLICY, H, linked_caster(&s, &d, 0.0)).unwrap().0;
             let linkage = Linkage { definition: &d, pedal: 0.0 };
             let loaded = caster_fixture(&s, d.caster_limit_rad, d.inertia_kg_m2, Some(linkage), 3500.0 * H);
-            let (next, diagnostic) = substep(&s, POLICY, loaded).unwrap();
+            let (next, diagnostic) = substep(&s, POLICY, H, loaded).unwrap();
             assert!(sign * free.velocity[9] < 0.0);
             assert!(next.velocity[9].abs() < free.velocity[9].abs());
             assert!(sign * next.caster_angle > sign * free.caster_angle);
@@ -653,26 +699,26 @@ mod tests {
         }
         let mut p = linked_caster(&s, &d, 0.0);
         p.caster = Some((d.caster_limit_rad * 0.5, 0.08));
-        assert!(substep(&s, POLICY, p).is_err());
+        assert!(substep(&s, POLICY, H, p).is_err());
         let mut p = prepare(&s, 0.0, 0.0, false);
         p.linkage = Some(Linkage { definition: &d, pedal: 0.0 });
-        assert!(substep(&s, POLICY, p).is_err());
+        assert!(substep(&s, POLICY, H, p).is_err());
         let mut invalid = d;
         invalid.damping_nm_s_per_rad = -1.0;
-        assert!(substep(&s, POLICY, linked_caster(&s, &invalid, 0.0)).is_err());
+        assert!(substep(&s, POLICY, H, linked_caster(&s, &invalid, 0.0)).is_err());
     }
 
     #[test]
     fn loss_and_release_clear_modes_and_fast_lateral_slip_cannot_recapture() {
         let mut s = state();
         s.modes = Modes { tyre: [true; 3], brake: [true; 3] };
-        let (released, _) = substep(&s, POLICY, prepare(&s, 0.0, 0.0, true)).unwrap();
+        let (released, _) = substep(&s, POLICY, H, prepare(&s, 0.0, 0.0, true)).unwrap();
         assert_eq!(released.modes.brake, [false; 3]);
         s.velocity[1] = 2.0;
-        let (sliding, _) = substep(&s, POLICY, prepare(&s, 0.0, 100.0, true)).unwrap();
+        let (sliding, _) = substep(&s, POLICY, H, prepare(&s, 0.0, 100.0, true)).unwrap();
         assert_eq!(sliding.modes.tyre, [false; 3]);
         assert!(sliding.velocity[1] > 0.0);
-        let (next, _) = substep(&sliding, POLICY, prepare(&sliding, 0.0, 100.0, true)).unwrap();
+        let (next, _) = substep(&sliding, POLICY, H, prepare(&sliding, 0.0, 100.0, true)).unwrap();
         assert_eq!(next.modes.tyre, [false; 3]);
     }
 }

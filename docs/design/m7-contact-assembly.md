@@ -16,7 +16,8 @@ instantaneous solve. Predictor frame/gyroscopic/transport terms remain work for
 the integrator; this module only describes frozen geometry during an impulse.
 
 Each wheel supplies its centre relative to the instantaneous CG, positive-spin
-axis, radius, and optionally a unit surface normal. The caster supplies the
+axis, radius, and optionally its surface: a unit normal and the centre's height
+over the surface plane along it. The caster supplies the
 resolved wheel index, pivot, positive-steering axis and a positive stop lever.
 The stop lever changes the row units and must be accounted for in
 the caller's impulse limits/targets, rather than changing physical torque.
@@ -26,8 +27,9 @@ from the same three gear records. It checks unique IDs and resolves the steering
 profile by gear ID. Each neutral wheel centre is the authored gear position
 relative to the current CG. The pivot sits one trail distance forward of the
 neutral centre. Right steering rotates the axle and wheel centre about body down.
-The stop row uses the trail as its lever. The caller supplies a surface normal
-or an airborne result for each identified wheel at its articulated centre. A
+The stop row uses the trail as its lever. The caller supplies a surface (normal
+and centre height) or an airborne result for each identified wheel at its
+articulated centre. A
 surface error rejects the assembly. Choosing the contact band and calculating
 suspension support still belong to the aircraft predictor.
 
@@ -40,10 +42,15 @@ d = -R*(n - a*(a.n))/g
 f = (a x n)/g
 right = f x n
 r = c + d
+depth = R*g - height
+p = r + max(0, depth)*n
 ```
 
 `d` is the lowest point of the tilted circular tread, not an arbitrary sphere
-point: `|d|=R`, `a.d=0`, and its normal support radius is `-d.n=R*g`. The tyre
+point: `|d|=R`, `a.d=0`, and its normal support radius is `-d.n=R*g`. `depth`
+is how far that point lies under the surface: the strut's compression, since
+the wheels are fixed in the airframe and the struts are compliant. `p` is where
+the tread meets the surface (7 December, below). The tyre
 frame is tangent to the sampled surface. At zero camber, positive spin about
 negative wheel-right produces tread velocity `-R*f`. A wheel lying flat on the
 surface has no unique tangent direction and is rejected with a typed error
@@ -62,10 +69,25 @@ For either tangent direction `t`, with ECEF rotation `Q`, the tyre row is:
 
 ```text
 translation:       Q*t
-body angular:      r x t
+body angular:      p x t
 own wheel spin:    t . (a x d)
-caster, if bound:  t . (s x (r - pivot))
+caster, if bound:  t . (s x (p - pivot))
 ```
+
+The rows measure the airframe's velocity at `p`, where the real tread stands
+on the surface, and the wheel's own spin at its full radius; the strut's
+telescoping speed is left out. Until 7 December they used `r`, the lowest point
+under the surface. Then a rolled airframe's two mains sit at different depths,
+and any roll rate moves them across the surface relative to each other by the
+depths' difference times the rate. No impulse can remove that: their lateral
+rows are the same but for it, so the residual of block Gauss-Seidel stalls at
+the mismatch. In the taxi harness it was about 1e-6 m/s under a throttle step
+and failed the frozen gate; a turn's roll transient makes it larger. At `p`,
+every tread on one plane slips in that plane alone and the mains' lateral rows
+coincide, a redundancy the sweeps handle. A strut's force along the normal has
+the same moment at `p` as at `r`, and their normal speeds are equal, so the
+struts' support is unchanged. A clear wheel (negative depth) keeps `p = r`, so
+the rows are continuous at touchdown.
 
 The forward row measures ground-relative forward velocity minus tread speed;
 the side row is positive towards wheel-right. The published overspeed-positive
@@ -108,6 +130,10 @@ The test-only 480 Hz integrator consumes the resulting mass and geometry.
 Checks on the authored trainer rotate the gear order through all three slots.
 Other fixtures distinguish left and right wheel inertias, radii and surface
 availability, and compare the steered centre and axle with an independent finite
-rotation. Live surface and normal-support binding, gyroscopic and transport
-prediction, dependency recording, v4 replay and the physical and performance
-gates remain open. [Contact integration](m7-contact-integrator.md)
+rotation. Gyroscopic, rotating-frame and steered-axle transport prediction is
+in `ground/predict.rs` (7 December). The struts' support is `ground/support.rs`,
+and a test-only taxi harness (`ground/taxi.rs`) binds the trainer on an
+analytic plane for the static-hold gates ([static hold](m7-static-hold.md)).
+Live surface binding, dependency recording, v4 replay and the remaining
+physical and performance gates remain open.
+[Contact integration](m7-contact-integrator.md)

@@ -7,6 +7,15 @@
 //! speed and wheel-right speed; brake rows are radius times relative wheel spin. The frame's
 //! published overspeed slip ratio will therefore have the opposite sign to the forward row.
 //!
+//! The struts are compliant and the wheels are fixed in the airframe, so a loaded wheel's
+//! lowest point lies under its surface by the strut's compression. The real tread stands on
+//! the surface: the tyre rows take the airframe's velocity at the point where the tread meets
+//! the surface, that depth above the wheel's lowest point, and the wheel's own spin at its full
+//! radius. (The strut's telescoping speed is left out.) Every tread on one plane then slips in
+//! that plane alone: rolling a tilted airframe moves no tread across the surface relative to
+//! another, which at the lowest points it would, by the depths' difference times the rate,
+//! leaving a slip between the mains that no impulse can remove.
+//!
 //! This module does not sample terrain, choose contact/material/mode limits, predict smooth
 //! motion, advance pose or publish state. Geometry and axes are frozen during the impulse.
 
@@ -23,11 +32,20 @@ pub(super) struct Wheel {
     /// Unit positive-spin axis in body axes: negative wheel-right for forward rolling.
     pub spin_axis_body: Vec3,
     pub radius_m: f64,
-    /// Unit canonical/roughened surface normal in ECEF. None leaves the tyre rows inactive,
-    /// for example outside the contact band; brakes and mechanical stops need no terrain.
-    /// Missing required terrain inside the contact band is an error for the caller, not a
-    /// reason to silently substitute None. Sampling/readiness belongs to the caller.
-    pub up_ecef: Option<Vec3>,
+    /// The surface bound under the wheel. None leaves the tyre rows inactive, for example
+    /// outside the contact band; brakes and mechanical stops need no terrain. Missing required
+    /// terrain inside the contact band is an error for the caller, not a reason to silently
+    /// substitute None. Sampling/readiness belongs to the caller.
+    pub surface: Option<Surface>,
+}
+
+/// The plane of the surface bound under one wheel.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Surface {
+    /// Unit canonical/roughened surface normal in ECEF.
+    pub up_ecef: Vec3,
+    /// The wheel centre's height over the plane along that normal, m.
+    pub centre_height_m: f64,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -42,7 +60,15 @@ pub(super) struct Caster {
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Contact {
+    /// The lowest point on the wheel's tilted circular tread, body axes.
     pub point_body: Vec3,
+    /// Where the tread meets the surface, and where its rows measure slip and its impulses
+    /// act: `point_body` raised `depth_m` along the normal while it is under the surface.
+    pub surface_point_body: Vec3,
+    /// How far `point_body` lies under the surface along its normal, m: the strut's
+    /// compression; negative when the wheel is clear.
+    pub depth_m: f64,
+    pub up_ecef: Vec3,
     pub forward_ecef: Vec3,
     pub right_ecef: Vec3,
     /// Normal distance from wheel centre to the lowest point on its tilted circular tread.
@@ -82,7 +108,7 @@ impl Assembly {
         gear: &[GearDefinition],
         steering: Option<&NoseSteeringDefinition>,
         angle: f64,
-        mut surface_up: impl FnMut(&GearDefinition, Vec3) -> Result<Option<Vec3>, SimError>,
+        mut surface: impl FnMut(&GearDefinition, Vec3) -> Result<Option<Surface>, SimError>,
     ) -> Result<(Self, mass::Mass), SimError> {
         let gear: &[GearDefinition; solver::WHEELS] =
             gear.try_into().map_err(|_| SimError::InvalidInput("ground gear count"))?;
@@ -95,7 +121,7 @@ impl Assembly {
             centre_body: sub(g.position, body.cg),
             spin_axis_body: [0.0, -1.0, 0.0],
             radius_m: g.radius,
-            up_ecef: None,
+            surface: None,
         });
         let caster = if let Some(d) = steering {
             if !d.trail_m.is_finite()
@@ -133,7 +159,7 @@ impl Assembly {
             if !finite(wheel.centre_body) || !wheel.radius_m.is_finite() || wheel.radius_m <= 0.0 {
                 return Err(SimError::InvalidInput("ground wheel geometry"));
             }
-            wheel.up_ecef = surface_up(g, wheel.centre_body)?;
+            wheel.surface = surface(g, wheel.centre_body)?;
         }
         let assembly = Self::new(attitude, wheels, caster)?;
         let mass = assembly.mass(
@@ -156,7 +182,12 @@ impl Assembly {
                 return Err(SimError::InvalidInput("ground wheel geometry"));
             }
             wheel.spin_axis_body = unit_axis(wheel.spin_axis_body)?;
-            wheel.up_ecef = wheel.up_ecef.map(unit_axis).transpose()?;
+            if let Some(surface) = &mut wheel.surface {
+                if !surface.centre_height_m.is_finite() {
+                    return Err(SimError::InvalidInput("ground wheel height"));
+                }
+                surface.up_ecef = unit_axis(surface.up_ecef)?;
+            }
         }
         if let Some(c) = &mut caster {
             if c.wheel >= solver::WHEELS
@@ -181,7 +212,7 @@ impl Assembly {
             // reaction comes through M^-1. It works without a surface. Adding a body torque
             // here would count the reaction twice.
             rows[3 * i + 2][6 + i] = wheel.radius_m;
-            let Some(up_ecef) = wheel.up_ecef else { continue };
+            let Some(Surface { up_ecef, centre_height_m }) = wheel.surface else { continue };
             let up_body = unrotate(attitude, up_ecef);
             let in_plane = sub(up_body, scale(wheel.spin_axis_body, dot(up_body, wheel.spin_axis_body)));
             let projected = hypot(&in_plane);
@@ -190,6 +221,9 @@ impl Assembly {
             }
             let radial = scale(in_plane, -wheel.radius_m / projected);
             let point = add(wheel.centre_body, radial);
+            let support_radius_m = wheel.radius_m * projected;
+            let depth_m = support_radius_m - centre_height_m;
+            let surface_point = add(point, scale(up_body, depth_m.max(0.0)));
             let forward_body = scale(cross(wheel.spin_axis_body, up_body), 1.0 / projected);
             let right_body = cross(forward_body, up_body);
             let forward = rotate(attitude, forward_body);
@@ -199,24 +233,29 @@ impl Assembly {
             {
                 let row = &mut rows[3 * i + local];
                 row[..3].copy_from_slice(&ecef);
-                row[3..6].copy_from_slice(&cross(point, body));
+                row[3..6].copy_from_slice(&cross(surface_point, body));
                 row[6 + i] = dot(body, cross(wheel.spin_axis_body, radial));
                 if let Some(c) = caster.filter(|c| c.wheel == i) {
-                    row[9] = dot(body, cross(c.axis_body, sub(point, c.pivot_body)));
+                    row[9] = dot(body, cross(c.axis_body, sub(surface_point, c.pivot_body)));
                 }
             }
             contacts[i] = Some(Contact {
                 point_body: point,
+                surface_point_body: surface_point,
+                depth_m,
+                up_ecef,
                 forward_ecef: forward,
                 right_ecef: right,
-                support_radius_m: wheel.radius_m * projected,
+                support_radius_m,
             });
         }
         if let Some(c) = caster {
             rows[solver::ROWS - 1][9] = c.stop_lever_m;
         }
         if !rows.iter().flatten().all(|v| v.is_finite())
-            || contacts.iter().flatten().any(|c| !finite(c.point_body) || !c.support_radius_m.is_finite())
+            || contacts.iter().flatten().any(|c| {
+                !finite(c.point_body) || !finite(c.surface_point_body) || !c.support_radius_m.is_finite()
+            })
         {
             return Err(SimError::NonFinite("ground contact Jacobian"));
         }
@@ -306,8 +345,13 @@ mod tests {
             centre_body: centres[i],
             spin_axis_body: [0.0, -1.0, 0.0],
             radius_m: [0.23, 0.3, 0.3][i],
-            up_ecef: Some([0.0, 0.0, -1.0]),
+            surface: touching([0.0, 0.0, -1.0], [0.23, 0.3, 0.3][i]),
         })
+    }
+    /// A surface just touching a wheel of radius `radius` with any tilt: its centre a radius
+    /// over the plane, so the lowest point never reaches under it.
+    fn touching(up_ecef: Vec3, radius: f64) -> Option<Surface> {
+        Some(Surface { up_ecef, centre_height_m: radius })
     }
     fn caster() -> Caster {
         Caster { wheel: 0, pivot_body: [1.48, 0.0, 1.02], axis_body: [0.0, 0.0, 1.0], stop_lever_m: 0.08 }
@@ -388,7 +432,8 @@ mod tests {
             let (a, mass) =
                 Assembly::from_gear(attitude, &body, &aircraft.gear, Some(&d), angle, |g, centre| {
                     sampled.push((g.id.clone(), centre));
-                    Ok((g.id != "right-main").then_some([0.0, 0.0, -1.0]))
+                    Ok((g.id != "right-main")
+                        .then_some(Surface { up_ecef: [0.0, 0.0, -1.0], centre_height_m: g.radius }))
                 })
                 .unwrap();
             let caster = a.caster().unwrap();
@@ -468,20 +513,70 @@ mod tests {
     #[test]
     fn tilted_tread_uses_one_circular_geometry_and_tangent_frame() {
         let mut w = wheels();
-        w[0].up_ecef = Some(unit([0.1, 0.3, -1.0]));
+        let up = unit([0.1, 0.3, -1.0]);
+        w[0].surface = touching(up, w[0].radius_m);
         let a = Assembly::new([1.0, 0.0, 0.0, 0.0], w, None).unwrap();
         let c = a.contacts[0].unwrap();
         let radial = sub(c.point_body, w[0].centre_body);
         near(norm(radial), w[0].radius_m, 1e-14);
         near(dot(radial, w[0].spin_axis_body), 0.0, 1e-14);
-        near(-dot(radial, w[0].up_ecef.unwrap()), c.support_radius_m, 1e-14);
+        near(-dot(radial, up), c.support_radius_m, 1e-14);
+        near(c.depth_m, c.support_radius_m - w[0].radius_m, 1e-15);
+        assert!(
+            c.depth_m < 0.0 && c.surface_point_body == c.point_body,
+            "a clear wheel's tread is its lowest point"
+        );
         for direction in [c.forward_ecef, c.right_ecef] {
             near(norm(direction), 1.0, 1e-14);
-            near(dot(direction, w[0].up_ecef.unwrap()), 0.0, 1e-14);
+            near(dot(direction, up), 0.0, 1e-14);
         }
         near(dot(c.forward_ecef, c.right_ecef), 0.0, 1e-14);
         near(a.rows[0][6], -w[0].radius_m, 1e-14);
         near(a.rows[1][6], 0.0, 1e-14);
+    }
+
+    #[test]
+    fn compressed_treads_slip_where_they_meet_the_surface() {
+        // A rolled, pitched airframe on a plane through its treads, its struts compressed by
+        // different amounts, as a strut binding leaves it. ECEF here is the plane's frame.
+        let attitude = q_euler(0.03, -0.02, 0.4);
+        let up = [0.0, 0.0, -1.0];
+        let plane = [0.0, 0.0, 1.22];
+        let mut w = wheels();
+        for wheel in &mut w {
+            let centre = rotate(attitude, wheel.centre_body);
+            wheel.surface = Some(Surface { up_ecef: up, centre_height_m: dot(up, sub(centre, plane)) });
+        }
+        let c = caster();
+        let a = Assembly::new(attitude, w, Some(c)).unwrap();
+        let contacts = a.contacts.map(Option::unwrap);
+        // The nose's tread swings about the caster where it stands on the surface.
+        let nose = contacts[0];
+        let swing = cross(c.axis_body, sub(nose.surface_point_body, c.pivot_body));
+        near(a.rows[0][9], dot(unrotate(attitude, nose.forward_ecef), swing), 1e-15);
+        near(a.rows[1][9], dot(unrotate(attitude, nose.right_ecef), swing), 1e-15);
+        for (i, c) in contacts.iter().enumerate() {
+            assert!(c.depth_m > 0.01 && c.depth_m < 0.25, "strut {i}: {}", c.depth_m);
+            near(dot(up, sub(rotate(attitude, c.surface_point_body), plane)), 0.0, 1e-14);
+            near(dot(up, sub(rotate(attitude, c.point_body), plane)), -c.depth_m, 1e-14);
+            // The wheel's own spin still rolls it at its full radius.
+            near(a.rows[3 * i][6 + i], -w[i].radius_m, 1e-14);
+        }
+        assert!((contacts[1].depth_m - contacts[2].depth_m).abs() > 0.02);
+        // On one plane the mains' lateral rows coincide: rolling or pitching the airframe
+        // moves neither tread across the surface relative to the other.
+        for column in 0..mass::DOFS {
+            near(a.rows[7][column], a.rows[4][column], 1e-14);
+        }
+        // At the lowest points a roll rate would: by the depths' difference times the rate.
+        let roll = [0.05, 0.0, 0.0];
+        let across = |c: &Contact| dot(c.right_ecef, rotate(attitude, cross(roll, c.point_body)));
+        let lowest = across(&contacts[1]) - across(&contacts[2]);
+        let mut v = [0.0; mass::DOFS];
+        v[3..6].copy_from_slice(&roll);
+        let speed = a.speeds(v).unwrap();
+        near(speed[4] - speed[7], 0.0, 1e-15);
+        assert!(lowest.abs() > 0.5 * 0.05 * (contacts[1].depth_m - contacts[2].depth_m).abs(), "{lowest}");
     }
 
     #[test]
@@ -529,7 +624,7 @@ mod tests {
         let c = caster();
         w[0].centre_body = add(c.pivot_body, turn(c.axis_body, steer, sub(w[0].centre_body, c.pivot_body)));
         for wheel in &mut w {
-            wheel.up_ecef = Some(unit([0.03, -0.08, -1.0]));
+            wheel.surface = touching(unit([0.03, -0.08, -1.0]), wheel.radius_m);
         }
         let a = Assembly::new(attitude, w, Some(c)).unwrap();
         let velocity = [2.1, -0.8, 0.3, 0.14, -0.07, 0.19, 5.0, -2.0, 3.0, 0.4];
@@ -616,7 +711,7 @@ mod tests {
         for caster_stop in [false, true] {
             let mut w = wheels();
             for wheel in &mut w {
-                wheel.up_ecef = None;
+                wheel.surface = None;
             }
             let a = Assembly::new([1.0, 0.0, 0.0, 0.0], w, caster_stop.then(caster)).unwrap();
             assert!(a.contacts.iter().all(Option::is_none));
@@ -628,6 +723,7 @@ mod tests {
                 limits[1].brake = 10.0;
             }
             let stop = caster_stop.then_some(solver::Stop {
+                wheel: 0,
                 target_mps: 0.0,
                 minimum_impulse: f64::NEG_INFINITY,
                 maximum_impulse: 0.0,
@@ -655,7 +751,7 @@ mod tests {
     fn absent_surface_needs_no_tangent_frame_and_cannot_supply_a_tyre_impulse() {
         let mut w = wheels();
         for wheel in &mut w {
-            wheel.up_ecef = None;
+            wheel.surface = None;
         }
         let a = Assembly::new(q_euler(std::f64::consts::FRAC_PI_2, 0.0, 0.0), w, None).unwrap();
         for i in 0..solver::WHEELS {
@@ -681,10 +777,15 @@ mod tests {
             assert!(Assembly::new(identity, w, None).is_err());
         }
         let mut w = wheels();
-        w[0].up_ecef = Some([0.0; 3]);
+        w[0].surface = touching([0.0; 3], w[0].radius_m);
         assert!(Assembly::new(identity, w, None).is_err());
+        for bad in [f64::NAN, f64::INFINITY] {
+            let mut w = wheels();
+            w[0].surface = Some(Surface { up_ecef: [0.0, 0.0, -1.0], centre_height_m: bad });
+            assert!(Assembly::new(identity, w, None).is_err());
+        }
         let mut w = wheels();
-        w[0].spin_axis_body = w[0].up_ecef.unwrap();
+        w[0].spin_axis_body = w[0].surface.unwrap().up_ecef;
         assert!(Assembly::new(identity, w, None).is_err());
         let mut c = caster();
         c.wheel = 3;

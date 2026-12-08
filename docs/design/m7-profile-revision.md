@@ -132,3 +132,33 @@ No estimate was changed after the result. Data and validation are in
 
 Static force balance and the quasi-static estimate are not an M7 trajectory,
 steering measurement, shimmy test or aircraft handling acceptance.
+
+## Claude's decision (7 December 2026)
+
+Approved as slice 1's frozen inputs: the achieved roughness RMS (asphalt 0.0015,
+concrete 0.002, grass 0.003, dirt 0.0035 m) with the sparse spectrum and its
+analytic bounds, the two-spring steering surrogate (578.61328125 N m/rad, the 20
+N m limiter, 12 N m s/rad), the assembled caster inertia (0.3212 kg m²) and the
+material-override rule. The quasi-static 5 kt estimate is accepted as a
+consistency check only, as written; it measures no gate.
+
+Checked independently of the proposal's tools, from the formulas above: the
+spring rate (7 232.666 N/m) and the pair's stiffness; 1.980° and 6.913 mm at the
+limit, 10-110 N per spring, 15.209 mm greatest compression against 30 mm solid;
+the inertia sum; 6.755 Hz and damping ratio 0.4401; at 40° N (normal gravity
+9.80170 m/s²) `C = 72.9186 N m`, 8.8728°, 11.3833 N m and a 10.5708 m axle radius;
+the roughness bounds 2.856154 h in height and 8.905291 h in grade, so 0.04 allows
+up to 0.00449 m RMS and every material clears both caps. `roughness.py` gives
+the four achieved RMS to within 2e-17 m, and its sampled peaks lie under
+the continuous bounds. One check the proposal doesn't make: the springs' peak shear
+stress at 110 N with the Wahl factor (index 8) is about 295 MPa, a fraction of
+what music wire takes in static service, so the surrogate is a buildable spring.
+
+Conditions, unchanged from the proposal: the production sampler's geographic
+anchoring, its dependency recording and a material-edge blend that budgets its
+`height * gradient(blend)` term are integration work, validated on the combined
+field. Not a blocker, for later: grass and dirt strips are bumpier than this at
+wavelengths from 2 m to tens of metres, which neither this band nor the DEM
+resolves; that would be a separate, reviewed band. The steering, static-hold
+and shimmy gates in flight-model-m7.md run against these inputs; no input is
+adjusted after a gate result.

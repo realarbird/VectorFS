@@ -553,12 +553,14 @@ fn fs_main(in: Varyings) -> GBuffer {
         let wet = clamp(view.detail.y, 0.0, 1.0) * weather.y;
         albedo = wet_albedo(albedo, wet);
         roughness = wet_roughness(roughness, wet);
-        let cover = snow_cover_at(clip_world(in.current));
-        if (cover > 0.0) {
-            let snow = snow_on(cover, n0, weather.x, in.detail);
-            albedo = mix(albedo, SNOW_ALBEDO * mix(1.0, detail.x, 0.25), snow);
-            normal = normalize(mix(normal, bumps, snow));
-            roughness = mix(roughness, SNOW_ROUGHNESS, snow);
+        if (snow_possible()) {
+            let cover = snow_cover_at(clip_world(in.current));
+            if (cover > 0.0) {
+                let snow = snow_on(cover, n0, weather.x, in.detail);
+                albedo = mix(albedo, SNOW_ALBEDO * mix(1.0, detail.x, 0.25), snow);
+                normal = normalize(mix(normal, bumps, snow));
+                roughness = mix(roughness, SNOW_ROUGHNESS, snow);
+            }
         }
     }
     var out: GBuffer;
