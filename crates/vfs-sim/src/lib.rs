@@ -9,7 +9,7 @@ pub mod sensors;
 pub mod systems;
 pub mod terrain;
 pub mod types;
-pub use error::SimError;
+pub use error::{GroundSolveFailure, SimError};
 
 pub mod autopilot;
 pub mod trim;
@@ -18,5 +18,6 @@ pub mod validation;
 pub mod engine;
 pub mod recording;
 
-#[cfg(test)]
+/// M7 ground handling: reached only behind the admission guard, which stays closed in
+/// production until adapter step 4 (docs/design/m7-adapter-step2.md).
 mod ground;

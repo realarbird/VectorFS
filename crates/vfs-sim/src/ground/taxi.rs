@@ -34,7 +34,8 @@ use crate::{
 use std::sync::Arc;
 use vfs_core::{
     flight_model::{
-        BrakeMode, GroundHandlingDefinition, GroundHandlingFrame, GroundHandlingState, GroundMaterial,
+        BrakeMode, FLIGHT_MODEL_SCHEMA_VERSION, FlightModelDefinition, FlightModelState,
+        GroundHandlingDefinition, GroundHandlingFrame, GroundHandlingState, GroundMaterial,
         NoseSteeringState, WheelContactFrame, WheelGroundState,
     },
     geodesy::{EARTH_RATE, from_ecef, ned_basis, normal_gravity, to_ecef},
@@ -45,6 +46,14 @@ use vfs_core::{
         TerrainSampler, TerrainSurface, Weather,
     },
 };
+
+thread_local! {
+    /// The adapter step 2 gates (docs/design/m7-adapter-step2.md): a live taxi's tick runs
+    /// through the production branch, `ground::live`, rather than the prototype's.
+    static PRODUCTION: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// When set, every accepted live tick's public state and memory, the chart left out.
+    static TRACE: std::cell::RefCell<Option<Vec<String>>> = const { std::cell::RefCell::new(None) };
+}
 
 /// A wheel within this height of its surface (centre over the surface, less its radius) is
 /// bound to it: well beyond the struts' travel, so no compressed strut is ever unbound.
@@ -264,7 +273,7 @@ impl Taxi {
         let running = controls.systems.ok_or(SimError::InvalidInput("taxi systems"))?;
         taxi.legacy = legacy;
         taxi.live = Some(Live {
-            memory: GroundHandlingState { wheels: Vec::new(), steering: None },
+            memory: GroundHandlingState { wheels: Vec::new(), steering: None, roughness_chart: None },
             running,
             fault_at_substep: None,
             mean_force: None,
@@ -318,6 +327,7 @@ impl Taxi {
                 caster_angle_rad: s.caster_angle,
                 caster_rate_rad_s: s.velocity[9],
             }),
+            roughness_chart: None,
         })
     }
 
@@ -556,7 +566,25 @@ impl Taxi {
         let controls =
             checked_controls(&Controls { systems: controls.systems.or(Some(live.running)), ..*controls })?;
         let accepted = (self.legacy.clone(), live.memory.clone(), self.state);
-        let result = self.advance_live(&controls);
+        let result =
+            if PRODUCTION.get() { self.advance_production(&controls) } else { self.advance_live(&controls) };
+        if result.is_ok() {
+            TRACE.with_borrow_mut(|trace| {
+                if let Some(trace) = trace {
+                    let memory = self
+                        .live
+                        .as_ref()
+                        .map(|l| GroundHandlingState { roughness_chart: None, ..l.memory.clone() });
+                    let s = &self.legacy;
+                    let words: Vec<u64> =
+                        crate::dynamics::pack(s).iter().chain([&s.time]).map(|v| v.to_bits()).collect();
+                    trace.push(format!(
+                        "{words:x?} {:?} {} {} {memory:?}",
+                        s.systems, s.contact_mode, s.crashed
+                    ));
+                }
+            });
+        }
         if result.is_err() {
             (self.legacy, self.state) = (accepted.0, accepted.2);
             if let Some(live) = &mut self.live {
@@ -564,6 +592,49 @@ impl Taxi {
             }
         }
         result
+    }
+
+    /// The production branch's tick, through `ground::live` on the installation, from the
+    /// public state and memory alone, as the prototype's.
+    fn advance_production(
+        &mut self,
+        controls: &Controls,
+    ) -> Result<Vec<(Diagnostics, [WheelLimit; 3])>, Failure> {
+        let live = self.live.as_ref().ok_or(SimError::InvalidInput("taxi live"))?;
+        let installation = AircraftDefinition {
+            flight_model: Some(FlightModelDefinition {
+                schema_version: FLIGHT_MODEL_SCHEMA_VERSION,
+                model_id: super::live::MODEL_ID.into(),
+                revision: 1,
+                ground: Some(self.profile.clone()),
+                provenance: Default::default(),
+            }),
+            ..self.aircraft.clone()
+        };
+        let public = SimulationState {
+            flight_model: Some(FlightModelState { ground: Some(live.memory.clone()) }),
+            ..self.legacy.clone()
+        };
+        let admit = super::live::Admit::new();
+        admit.fault_at_substep(live.fault_at_substep);
+        let result = super::live::advance_observed(
+            &public,
+            controls,
+            &self.env,
+            &installation,
+            &self.profile,
+            PHYSICS_DT,
+            false,
+        );
+        drop(admit);
+        let (next, substeps) = result?;
+        let memory =
+            next.flight_model.clone().and_then(|f| f.ground).ok_or(SimError::InvalidInput("taxi memory"))?;
+        self.resume(SimulationState { flight_model: None, ..next }, memory)?;
+        if let Some(live) = &mut self.live {
+            live.mean_force = None;
+        }
+        Ok(substeps)
     }
 
     fn advance_live(&mut self, controls: &Controls) -> Result<Vec<(Diagnostics, [WheelLimit; 3])>, Failure> {
@@ -2842,5 +2913,269 @@ mod tests {
             total(&new),
             (prototype.len() - 10 * 120) as f64 / 120.0
         );
+    }
+
+    /// docs/design/m7-adapter-step2.md, gates 2, 3, 5 and 6: each gate run through the
+    /// prototype and then through the production branch (`ground::live`), every accepted live
+    /// tick's public state and memory traced (the chart left out, which only production holds),
+    /// and the two traces identical. Each gate's own assertions pass on both routes.
+    fn the_same_through_production(gates: &[(&str, fn())]) {
+        for (name, gate) in gates {
+            let run = |production: bool| {
+                LIVE.set(true);
+                PRODUCTION.set(production);
+                TRACE.set(Some(Vec::new()));
+                gate();
+                LIVE.set(false);
+                PRODUCTION.set(false);
+                TRACE.take().unwrap()
+            };
+            let prototype = run(false);
+            let production = run(true);
+            let first = prototype.iter().zip(&production).position(|(a, b)| a != b);
+            assert!(
+                first.is_none() && prototype.len() == production.len(),
+                "{name}: {} and {} live ticks, first difference at {first:?}",
+                prototype.len(),
+                production.len()
+            );
+            eprintln!("{name}: {} live ticks, identical through production", prototype.len());
+        }
+    }
+
+    /// The installation production carries (model `ground::live::MODEL_ID` with the taxi's
+    /// profile), and the taxi's public state with its prototype's memory on it.
+    fn installed(taxi: &Taxi) -> (AircraftDefinition, SimulationState) {
+        let live = taxi.live.as_ref().unwrap();
+        let installation = AircraftDefinition {
+            flight_model: Some(FlightModelDefinition {
+                schema_version: FLIGHT_MODEL_SCHEMA_VERSION,
+                model_id: super::super::live::MODEL_ID.into(),
+                revision: 1,
+                ground: Some(taxi.profile.clone()),
+                provenance: Default::default(),
+            }),
+            ..taxi.aircraft.clone()
+        };
+        let public = SimulationState {
+            flight_model: Some(FlightModelState { ground: Some(live.memory.clone()) }),
+            ..taxi.legacy.clone()
+        };
+        (installation, public)
+    }
+
+    /// Step 2's gate 2: airborne, never in contact mode, the systems trainer's legacy advance.
+    #[test]
+    fn production_flies_the_legacy_airborne_path_bit_for_bit() {
+        the_same_through_production(&[("check 1", the_prototype_flies_the_legacy_airborne_path_bit_for_bit)]);
+    }
+
+    /// Step 2's gate 3, the static hold gates.
+    #[test]
+    fn production_passes_the_static_hold_gates_as_the_prototype() {
+        the_same_through_production(&[
+            ("idle and no fuel", a_braked_trainer_holds_still_at_idle_and_with_no_fuel),
+            ("run-up and full power", a_braked_trainer_holds_still_at_run_up_and_full_power),
+            ("grades", a_braked_trainer_holds_still_on_grades),
+        ]);
+    }
+
+    /// Step 2's gate 3, steering, shimmy and energy.
+    #[test]
+    fn production_passes_the_steering_shimmy_and_energy_gates_as_the_prototype() {
+        the_same_through_production(&[
+            ("steering", full_pedal_at_five_knots_turns_inside_its_windows),
+            ("shimmy", a_kicked_nosewheel_settles_without_shimmy),
+            ("shimmy into the stops", a_nosewheel_kicked_into_its_stops_or_parked_stays_bounded),
+            ("energy", with_the_engine_off_the_contact_never_adds_energy),
+        ]);
+    }
+
+    /// Step 2's gate 3, the take-off and the landing (the prototype's checks 7 and 8).
+    #[test]
+    fn production_takes_off_and_lands_as_the_prototype() {
+        the_same_through_production(&[
+            ("take-off", the_prototype_takes_off),
+            ("landing", the_prototype_lands),
+        ]);
+    }
+
+    /// Step 2's gates 5 and 6: the resume and the failed tick (the prototype's checks 2 and 3).
+    #[test]
+    fn production_resumes_and_fails_atomically_as_the_prototype() {
+        the_same_through_production(&[
+            ("resume", the_prototype_resumes_from_the_public_state_and_memory_alone),
+            ("failed tick", a_failed_prototype_tick_changes_nothing),
+        ]);
+    }
+
+    /// Step 2's gate 7: the chart. Parked at 40 N 75 W, the first contact tick holds the node
+    /// nearest the CG. A memory holding the next node north, 0.1 degrees away, so the CG is past
+    /// the midline between them, keeps it through a tick. A node off the lattice is refused and
+    /// the tick changes nothing. Lifted 100 m, out of contact mode, the chart is dropped.
+    #[test]
+    fn production_chooses_the_chart_on_entry_holds_it_and_drops_it() {
+        PRODUCTION.set(true);
+        let mut taxi = Taxi::live(0.0, 144.0, [0.0; 2]).unwrap();
+        let mut parked = neutral_controls();
+        (parked.throttle, parked.brake_left, parked.brake_right) = (IDLE, 1.0, 1.0);
+        let at = from_ecef(taxi.legacy.position);
+        taxi.tick(&parked).unwrap();
+        let chart = |taxi: &Taxi| taxi.live.as_ref().unwrap().memory.roughness_chart;
+        let nearest = super::super::roughness::Chart::nearest(at.lat, at.lon).unwrap().node;
+        assert_eq!(chart(&taxi), Some(nearest));
+        let north = super::super::roughness::Chart::nearest(at.lat + 0.1 * DEG, at.lon).unwrap().node;
+        let mut memory = taxi.live.as_ref().unwrap().memory.clone();
+        memory.roughness_chart = Some(north);
+        taxi.resume(taxi.legacy.clone(), memory.clone()).unwrap();
+        taxi.tick(&parked).unwrap();
+        assert_eq!(chart(&taxi), Some(north), "held past the midline");
+        memory.roughness_chart = Some([north[0] + 1e-9, north[1]]);
+        taxi.resume(taxi.legacy.clone(), memory).unwrap();
+        let before = (bits(&taxi.legacy), self::memory(&taxi));
+        assert!(matches!(taxi.tick(&parked), Err(Failure::Model(SimError::InvalidInput("ground chart")))));
+        assert_eq!((bits(&taxi.legacy), self::memory(&taxi)), before);
+        let mut lifted = taxi.legacy.clone();
+        lifted.position = add(lifted.position, scale(taxi.up(), 100.0));
+        lifted.contact_mode = false;
+        let mut memory = taxi.live.as_ref().unwrap().memory.clone();
+        memory.roughness_chart = Some(north);
+        taxi.resume(lifted, memory).unwrap();
+        taxi.tick(&parked).unwrap();
+        assert_eq!(chart(&taxi), None, "dropped out of contact mode");
+        PRODUCTION.set(false);
+    }
+
+    /// Step 2's gate 8, the autopilot flag: from the same parked state, a contact tick with the
+    /// autopilot engaged leaves the systems memory different from one without, as M3's
+    /// electrical demand counts the autopilot's load (72 W engaged, 18 W on standby).
+    ///
+    /// The gate asks for a case where the autopilot draws power that the memory records. The
+    /// first version of this test ran with the alternator on and the battery full, where the
+    /// alternator carries the extra 54 W and no part of the memory changes, so it failed with
+    /// the two memories equal. Here the alternator's master is off, so the battery carries the
+    /// bus and its charge records the load.
+    #[test]
+    fn production_forwards_the_autopilot_flag_in_contact_mode() {
+        let taxi = Taxi::live(0.0, 144.0, [0.0; 2]).unwrap();
+        let live = taxi.live.as_ref().unwrap();
+        let mut parked = neutral_controls();
+        (parked.throttle, parked.brake_left, parked.brake_right) = (IDLE, 1.0, 1.0);
+        let mut on_battery = live.running;
+        on_battery.electrical.master_alternator = false;
+        assert!(on_battery.electrical.master_battery && on_battery.electrical.avionics_master);
+        let controls = checked_controls(&Controls { systems: Some(on_battery), ..parked }).unwrap();
+        let (installation, public) = installed(&taxi);
+        let _admit = super::super::live::Admit::new();
+        let tick = |autopilot| {
+            super::super::live::advance_observed(
+                &public,
+                &controls,
+                &taxi.env,
+                &installation,
+                &taxi.profile,
+                PHYSICS_DT,
+                autopilot,
+            )
+            .unwrap()
+        };
+        let (off, on) = (tick(false), tick(true));
+        assert_eq!(off.1.len(), 4, "a contact tick");
+        let charge = |s: &SimulationState| s.systems.as_ref().unwrap().electrical.battery_charge_c;
+        eprintln!(
+            "battery charge after the tick: {:.6} C on standby, {:.6} C engaged",
+            charge(&off.0),
+            charge(&on.0)
+        );
+        assert_ne!(format!("{:?}", off.0.systems), format!("{:?}", on.0.systems));
+    }
+
+    /// Step 2's gate 1, the part this module can check: through the public dispatcher, the
+    /// installation's state takes the branch only while admitted, and is refused otherwise.
+    #[test]
+    fn the_dispatcher_takes_the_branch_only_when_admitted() {
+        let taxi = Taxi::live(0.0, 144.0, [0.0; 2]).unwrap();
+        let live = taxi.live.as_ref().unwrap();
+        let controls =
+            checked_controls(&Controls { systems: Some(live.running), ..neutral_controls() }).unwrap();
+        let (installation, public) = installed(&taxi);
+        let refused = advance_with_autopilot(&public, &controls, &taxi.env, &installation, PHYSICS_DT, false);
+        assert!(matches!(refused, Err(SimError::InvalidInput("flight model evaluator unavailable"))));
+        let admit = super::super::live::Admit::new();
+        let through =
+            advance_with_autopilot(&public, &controls, &taxi.env, &installation, PHYSICS_DT, false).unwrap();
+        let direct = super::super::live::advance_observed(
+            &public,
+            &controls,
+            &taxi.env,
+            &installation,
+            &taxi.profile,
+            PHYSICS_DT,
+            false,
+        )
+        .unwrap()
+        .0;
+        assert_eq!(bits(&through), bits(&direct));
+        drop(admit);
+        let again = advance_with_autopilot(&public, &controls, &taxi.env, &installation, PHYSICS_DT, false);
+        assert!(matches!(again, Err(SimError::InvalidInput("flight model evaluator unavailable"))));
+    }
+
+    /// Step 2's preliminary timing (m7-adapter-step2.md), ignored and not gating: production's
+    /// tick (`ground::live`, its views of the aircraft built every tick) beside the prototype's,
+    /// each from the same state coasting from 15 kt on smooth asphalt with the engine cut.
+    /// Release only, on a quiet machine:
+    /// `cargo test --release -p vfs-sim production_tick_cost -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "timing; run by hand in release on a quiet machine"]
+    fn production_tick_cost() {
+        use std::time::Instant;
+        let percentiles = |mut v: Vec<f64>| {
+            v.sort_by(f64::total_cmp);
+            let at = |q: f64| v[((v.len() - 1) as f64 * q).round() as usize];
+            format!(
+                "p50 {:.1} us, p95 {:.1} us, p99 {:.1} us, max {:.1} us",
+                at(0.5),
+                at(0.95),
+                at(0.99),
+                at(1.0)
+            )
+        };
+        LIVE.set(true);
+        let taxi = coasting(15.0, 4, None);
+        LIVE.set(false);
+        let live = taxi.live.as_ref().unwrap();
+        let controls =
+            checked_controls(&Controls { throttle: 0.0, systems: Some(live.running), ..neutral_controls() })
+                .unwrap();
+        let mut prototype = taxi.clone();
+        let mut ticks = Vec::new();
+        for _ in 0..10 * 120 {
+            let start = Instant::now();
+            std::hint::black_box(prototype.tick(&controls).unwrap());
+            ticks.push(start.elapsed().as_secs_f64() * 1e6);
+        }
+        eprintln!("prototype, smooth asphalt, 15 kt: tick {}", percentiles(ticks));
+        let (installation, mut public) = installed(&taxi);
+        let _admit = super::super::live::Admit::new();
+        let mut ticks = Vec::new();
+        for _ in 0..10 * 120 {
+            let start = Instant::now();
+            public = std::hint::black_box(
+                super::super::live::advance(
+                    &public,
+                    &controls,
+                    &taxi.env,
+                    &installation,
+                    &taxi.profile,
+                    PHYSICS_DT,
+                    false,
+                )
+                .unwrap(),
+            );
+            ticks.push(start.elapsed().as_secs_f64() * 1e6);
+        }
+        assert!(public.contact_mode && !public.crashed);
+        eprintln!("production, smooth asphalt, 15 kt: tick {}", percentiles(ticks));
     }
 }

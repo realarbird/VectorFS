@@ -28,4 +28,20 @@ pub enum SimError {
     RecordingTerrainChanged { tick: u32, tile_key: String },
     #[error(transparent)]
     Json(#[from] serde_json::Error),
+    /// An M7 contact substep's solve failed; the tick committed nothing.
+    #[error("ground contact solve failed in substep {substep}: {reason}")]
+    GroundSolve { substep: usize, reason: GroundSolveFailure },
+}
+
+/// Why an M7 contact substep's solve failed.
+#[derive(Debug, Clone, Copy, PartialEq, Error)]
+pub enum GroundSolveFailure {
+    #[error("not converged, residual {residual_mps} m/s")]
+    NotConverged { residual_mps: f64 },
+    #[error("its impulses would add {work_j} J")]
+    PositiveWork { work_j: f64 },
+    #[error("a singular block")]
+    SingularBlock,
+    #[error("invalid contact input")]
+    InvalidInput,
 }

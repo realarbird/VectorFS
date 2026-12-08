@@ -125,6 +125,61 @@ public state, compared with the lifecycle tests' `bits`, and equal memory.
 A preliminary timing of the production tick beside the prototype's, ignored and not gating,
 like `ground_tick_cost`.
 
+## Step 2a's results
+
+The branch as defined above, smooth ground only (`ground/live.rs`; step 2b's roughness is
+separate). Admission is a function, `live::admitted()`: false in every build but the unit
+tests, where a test holding a `live::Admit` guard on its thread turns it on. So the integration
+tests in `tests/` and every production caller still see the refusal. Each gate ran as frozen.
+
+1. **Legacy unchanged.** The 13 golden tests emit 8,715 checkpoints and 252,735 words in 12
+   files, sorted SHA-256 `821a53d70a89f3060b37c147b7a9cf08a54a5e808ed949fd1061c2a25a3a99e3`, as
+   before. `flight_model_contract` 2/0, `systems_contract` 3/0 (the v2 refusal), the two v3
+   replay tests, `lifecycle` 11/0, and
+   `legacy_trainer_factory_bytes_and_recording_hashes_are_unchanged` pass. Through
+   `advance_with_autopilot`, the installation's state with M7 memory is refused without the
+   guard, takes the branch with it (equal bits to calling the branch directly), and is refused
+   again once the guard drops.
+2. **Airborne**, 3. **the prototype, moved**, 5. **resume** and 6. **failed tick.** Each gate ran
+   on the prototype and then through production, its own assertions passing both times, every
+   accepted live tick's public state (bits) and memory traced, and the two traces were
+   identical, tick for tick:
+
+   | Gate | Live ticks |
+   | --- | --- |
+   | Check 1, airborne | 7,200 |
+   | Static hold: idle and no fuel | 18,000 |
+   | Static hold: run-up and full power | 18,000 |
+   | Static hold: grades | 36,000 |
+   | Steering, 5 kt | 33,600 |
+   | Shimmy | 28,800 |
+   | Shimmy into the stops, and parked | 48,000 |
+   | Energy | 28,800 |
+   | Take-off (check 7) | 5,505 |
+   | Landing (check 8) | 4,096 |
+   | Resume (check 2) | 6,000 |
+   | Failed tick (check 3) | 1,202 |
+
+7. **The chart.** Set on the first contact tick to `Chart::nearest` of the CG; a memory holding
+   the next node north (0.1 degrees away, so the CG is past the midline) kept it through a
+   tick; a node 1e-9 rad off the lattice was refused with `InvalidInput("ground chart")` and
+   the taxi's state and memory unchanged; lifted 100 m, out of contact mode, it was dropped.
+8. **Mutations**, each run once: choosing the chart again every tick failed gate 7 ("held past
+   the midline"); committing a failed tick's work (the injected fault leaving the loop and
+   returning what was done) failed gate 6 (the tick no longer errs); passing `false` to the
+   systems' `prepare` and `finish` failed gate 8.
+
+   Gate 8's test failed in its first version, with the autopilot forwarded. It ran parked with
+   the alternator on and the battery full, where the alternator carries the autopilot's extra
+   54 W (72 W engaged against 18 W on standby) and no part of the systems memory changes, so
+   the two memories were equal. The gate asks for a case where the autopilot draws power, so
+   the setup now switches the alternator's master off, so that the battery carries the bus. The
+   assertion is unchanged. The battery ends the tick at 125,999.948149 C on standby and
+   125,999.929741 C engaged, 0.0184 C apart: 54 W at the bus voltage for 1/120 s.
+
+The timing (`production_tick_cost`, ignored) is written and not yet run; it wants a release
+build on a quiet machine.
+
 ## Step 2b: the edge answered (added after the review, before any of its code)
 
 Antigravity endorsed the proposal above (bus `58e7b194`), with three notes, all taken: the

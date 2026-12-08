@@ -98,6 +98,7 @@ fn memory() -> FlightModelState {
                 caster_angle_rad: 0.2,
                 caster_rate_rad_s: 0.3,
             }),
+            roughness_chart: None,
         }),
     }
 }

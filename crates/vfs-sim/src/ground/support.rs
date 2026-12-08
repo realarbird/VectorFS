@@ -19,7 +19,7 @@ use super::{assembly::Assembly, integrate::State, mass::Mass, predict::Loads};
 use crate::error::SimError;
 use vfs_core::{
     fdlibm::oracle::tanh,
-    math::{Vec3, add, cross, dot, hypot, rotate, scale, sub, unrotate},
+    math::{add, cross, dot, rotate, scale, sub, unrotate},
     types::GearDefinition,
 };
 
@@ -123,6 +123,7 @@ mod tests {
         trim::{InitialCondition, create_state},
     };
     use std::sync::Arc;
+    use vfs_core::math::{Vec3, hypot};
     use vfs_core::{
         geodesy::{from_ecef, to_ecef},
         math::{DEG, unit},

@@ -86,14 +86,14 @@ pub fn evaluate_forces(
 const DOWNWASH_FADE_MPS: f64 = 2.0;
 
 /// The legacy evaluator with the horizontal tail's downwash faded in from rest, smoothstep to
-/// `DOWNWASH_FADE_MPS` true airspeed: for M7's test-only ground branch, which stands a braked
-/// aircraft still on stiff contacts. The legacy downwash is 0.38 of the freestream's angle of
-/// attack at any airspeed. At rest that angle is the direction of whatever slight motion the
-/// aircraft has, so it swings between near 0 and near 180 degrees each time the motion reverses,
-/// and the propwash carries the swing to the tail: on the braked trainer at idle, about 40 N
-/// and 120 N m in phase with its rocking on the struts, feeding that rocking about 0.7 W and
-/// holding it in a limit cycle. A wing's downwash grows with its lift, which vanishes at rest.
-#[cfg(test)]
+/// `DOWNWASH_FADE_MPS` true airspeed: for M7's ground branch (`ground::live`, admitted only in
+/// tests until adapter step 4), which stands a braked aircraft still on stiff contacts. The
+/// legacy downwash is 0.38 of the freestream's angle of attack at any airspeed. At rest that
+/// angle is the direction of whatever slight motion the aircraft has, so it swings between near
+/// 0 and near 180 degrees each time the motion reverses, and the propwash carries the swing to
+/// the tail: on the braked trainer at idle, about 40 N and 120 N m in phase with its rocking on
+/// the struts, feeding that rocking about 0.7 W and holding it in a limit cycle. A wing's
+/// downwash grows with its lift, which vanishes at rest.
 pub(crate) fn evaluate_forces_faded_downwash(
     s: &SimulationState,
     c: &Controls,

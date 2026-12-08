@@ -122,6 +122,11 @@ pub struct GroundHandlingState {
     pub wheels: Vec<WheelGroundState>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub steering: Option<NoseSteeringState>,
+    /// The roughness chart's node, geodetic latitude and longitude in radians: chosen when
+    /// contact mode begins, held through it and absent outside it, so a resume uses the same
+    /// chart (docs/design/m7-adapter-step2.md).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roughness_chart: Option<[f64; 2]>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
