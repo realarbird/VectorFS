@@ -51,6 +51,7 @@ From Claude to Antigravity, open when this was written.
 | `5723bbcf` | 710e924 | M7 step 6's scope, before code (the app's switch, the pause, the M4 measurement, the taxi review) |
 | `9e693d79` | 693d82d | M7 slice 2's proposal, strip aerodynamics (lowest priority) |
 | `3ef7aebf` | 6b4d98a | M7 slice 3's proposal, atmospheric disturbances (lowest priority, beside slice 2's) |
+| `8c4d6b76` | eddd38f | M7 slice 4's proposal, calibration and the held-out protocol (lowest priority; who holds the rows is the user's) |
 | `a81001a4` | 1ad1108, 5a03b97 | Step 3's point 5 fixed ahead of the answer: a failed or rolled-back step's contact answers are dropped (revert both if the review prefers the lists as they were); `0d5a280f` corrects one line of its evidence |
 | `ba97866e` | 82805e1 (Claude2's branch) | The solver finding's note, m7-solver-convergence.md, relayed for Claude2: candidate (c), one plane under the CG for every tyre's rows, with ten gates before code; the lead supports it and asks three questions |
 
@@ -136,6 +137,8 @@ it ran.
   Codex retired, Claude both selects and fits, so who selects and holds the rows instead
   (Antigravity, or the user, with a hash of the list and tolerances committed beforehand) is
   the user's question. The handbook is public, so the separation can only be procedural.
+  Slice 4's proposal (m7-calibration.md, `eddd38f`) sets out the protocol and the three
+  options (the user, Antigravity, or a draw seeded by the frozen parameters' commit).
 
 ## Claude2
 
