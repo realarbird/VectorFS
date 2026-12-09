@@ -197,15 +197,21 @@ pub(crate) fn influence(&self, lat: f64, lon: f64, dem: f64) -> Option<Influence
 
 ### The revised prototype: a 5% shoulder (9 December)
 
-The revision answers the first prototype's limits, and is the A1 a review would see. Where
-today's blend would bank more steeply than 5%, the ground beside the pavement follows a
-shoulder down from the plane instead. The shoulder is level at the edge, reaches 5% over the
-first 8 m, then holds 5% until it meets the DEM, through a knee over the last quarter of the
-step. A step over about 3 m, which 5% couldn't close within the shoulder's 80 m reach, takes
-the grade that does. Wherever today's blend lies nearer the plane than the shoulder (small
-steps, and every point on the pavement), the ground is today's, bit for bit. For a given step,
-the shoulder's departure from the plane only grows with distance, at no more than its grade,
-so it can't fold.
+The revision answers the first prototype's limits, and is the A1 a review would see. Beside
+the pavement the ground takes whichever lies nearer the pavement's plane: today's blend, or a
+shoulder down from the plane. The shoulder is level at the edge, reaches 5% over the first
+8 m, then holds 5% until it meets the DEM, through a knee over the last quarter of the step. A
+step over about 3 m, which 5% couldn't close within the shoulder's 80 m reach, takes the grade
+that does. For a given step, the departure from the plane only grows with distance, at no more
+than the shoulder's grade, so it can't fold.
+
+Where the shoulder reaches past the DEM it doesn't bind, and the ground is today's, bit for
+bit: on the pavement, everywhere for a step under about 0.1 m, and out from where the shoulder
+meets the DEM for a larger one. Near the edge the shoulder starts flatter than today's blend
+for any step over 0.1 m, so it holds there even where today's blend never reaches 5%: for a
+0.2 m step over the first 7 m, 0.3 m the first 12 m, 1 m the first 31 m and 2 m the first 57 m.
+An earlier description (here and in the bus addenda of 9 December) said it held only where
+today's blend would bank more steeply than 5%; this is the rule the code applies.
 
 **What changes.** 95.3% of the 2 m grid's samples are today's bit for bit. The largest change
 is 1.71 m, in the trench. The strip in the cross-section becomes a trough 0.6 m deep (1954.47 m
@@ -287,11 +293,16 @@ pub(crate) fn influence(&self, lat: f64, lon: f64, dem: f64) -> Option<Influence
     if dem.is_nan() || step == 0.0 || paved {
         return (today > 0.0).then_some(Influence { height, weight: today, paved });
     }
-    // Today's blend leaves the ground `step * (1 - today)` off the plane; the shoulder leaves
-    // it `off`. Whichever is nearer the plane holds.
+    // The blend leaves the ground `step * (1 - today)` off the plane; the shoulder lets it lie
+    // at most `off` off, through a knee where it meets the DEM. Whichever is nearer the plane
+    // holds. Where the shoulder reaches past the DEM, the blend holds exactly.
     let reach = shoulder(d, step.abs());
-    let off = reach * knee(step / reach);
-    let weight = if (step * (1.0 - today)).abs() <= off.abs() { today } else { 1.0 - off / step };
+    let a = step.abs() / reach;
+    if a <= 1.0 - SHOULDER_KNEE {
+        return (today > 0.0).then_some(Influence { height, weight: today, paved });
+    }
+    let off = reach * knee(a);
+    let weight = if (step * (1.0 - today)).abs() <= off { today } else { 1.0 - off / step.abs() };
     (weight > 0.0).then_some(Influence { height, weight, paved })
 }
 /// How far the ground may lie off the plane at `d` m: level at the edge, then `BANK_GRADE`,
@@ -305,20 +316,23 @@ fn shoulder(d: f64, step: f64) -> f64 {
         grade * (d - SHOULDER_START / 2.0)
     }
 }
-/// The identity within `1 - SHOULDER_KNEE` of zero, saturating smoothly to plus or minus one
-/// by `1 + SHOULDER_KNEE`.
-fn knee(u: f64) -> f64 {
-    let (k, a) = (SHOULDER_KNEE, u.abs());
-    let v = if a <= 1.0 - k {
-        a
-    } else if a >= 1.0 + k {
-        1.0
-    } else {
-        a - (a - (1.0 - k)).powi(2) / (4.0 * k)
-    };
-    v.copysign(u)
+/// How far off the plane the ground lies, as a fraction of the shoulder's reach, for a step of
+/// `a` reaches past `1 - SHOULDER_KNEE`: `a` there, rising smoothly to one by `1 + SHOULDER_KNEE`.
+fn knee(a: f64) -> f64 {
+    let k = SHOULDER_KNEE;
+    if a >= 1.0 + k { 1.0 } else { a - (a - (1.0 - k)).powi(2) / (4.0 * k) }
 }
 ```
+
+The exact path (`a <= 1 - SHOULDER_KNEE`) came after the measurements above. Without it,
+`reach * (step / reach)` can round to an ulp short of the step, and points 10-80 m out took a
+weight near 1e-16 instead of none. No height on the grid moved (the scan's grid is the same bit
+for bit), so the numbers above stand. The code, with the tags and two unit tests (the shoulder
+bounds the bank and never folds, walking 300 m out from the worst edge for steps of 0.2 to 5 m
+of both signs; small steps and the pavement keep today's blend bit for bit), is committed on a
+local branch, not pushed: `vfs-world`'s tests pass, clippy is clean, and each test catches a
+broken shoulder (no exact path, twice the grade, the first prototype's width rule). It goes to
+review only if the user takes A1.
 
 ## Recommendation
 
