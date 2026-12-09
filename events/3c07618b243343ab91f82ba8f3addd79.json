@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-12-09T09:15:30+00:00",
+  "reason": "full verify of the lane merged with (f) (local landing candidate 03411a9a)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "3f5e8602b6834819b455c5cc3789be52",
+  "updated_at": "2026-12-09T07:15:30+00:00"
+}
