@@ -1,6 +1,7 @@
-//! Opt-in M7 ground handling under construction; the public evaluator remains fail-closed.
-//! Production reaches it only through `live`, behind admission that stays refused until
-//! adapter step 4, so the parts only the gates use yet are allowed to be unused outside tests.
+//! Opt-in M7 ground handling; the public evaluator remains fail-closed for every other flight
+//! model. Production reaches it only through `live`, for the one installation it admits by
+//! identity (adapter step 4), and the parts only the gates use are allowed to be unused outside
+//! tests.
 #![cfg_attr(not(test), allow(dead_code))]
 mod assembly;
 mod integrate;
@@ -10,6 +11,11 @@ pub(crate) mod live;
 mod mass;
 mod material;
 mod predict;
+/// The frozen ground profile (docs/design/m7-ground-profile-revised.rs, unchanged), included as
+/// the harness includes it: the installation's ground definition (adapter step 4, item 2).
+pub(crate) mod profile {
+    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/design/m7-ground-profile-revised.rs"));
+}
 #[cfg(test)]
 mod replay_gate;
 mod roughness;

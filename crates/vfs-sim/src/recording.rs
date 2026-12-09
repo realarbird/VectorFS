@@ -283,11 +283,10 @@ impl Recording {
                     && aircraft.systems.is_some()
                     && self.body.initial.systems.is_some()
             }
-            // Only while M7's ground model is admitted (unit tests until adapter step 4), and
-            // only for its installation, from a state carrying ground memory.
+            // Only for M7's installation, admitted by identity (adapter step 4), from a state
+            // carrying ground memory.
             4 => {
                 h.physics_model == GROUND_PHYSICS_MODEL_ID
-                    && crate::ground::live::admitted()
                     && crate::ground::live::checked_installation(aircraft).is_ok()
                     && self.body.initial.systems.is_some()
                     && self.body.initial.flight_model.as_ref().is_some_and(|f| f.ground.is_some())
