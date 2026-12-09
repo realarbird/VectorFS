@@ -201,7 +201,7 @@ branch, started from the lane.
   captures (to the eye the first prototype's), parking runs (a tenth of today's held slide at
   the edge) and (f)/(c) on KJAC under it (aprons: (f) none over 0.04). Its worktree is
   `/home/user/vfs-apron` (local branch `claude-local/apron-a1`, commit `a860836`, not pushed:
-  the code with the tags and two mutation-checked unit tests; the patch is also in the note),
+  the code with the tags and two mutation-checked unit tests; the note has its `influence`),
   and its captures went to the user on 9 December. If the user takes A1, rebase it onto the
   lane, verify, and send it for review.
 - GitHub Actions has started no job since 5 November: every run fails in seconds on the
