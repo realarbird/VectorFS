@@ -15,6 +15,10 @@ apron's edge, which the definition counts as concerning, and up to 185 mm on the
 the pavement, which step 6's review crosses; the review decides
 ([below](#what-the-review-has-to-decide)).
 
+Revised again 8 December 2026, at the lead's decision: (c) doesn't go to a gated run yet.
+[Candidate (f)](#candidate-f-one-plane-through-the-gear), one plane through the three wheels'
+ground points, is defined and committed before its trial, and trialled as (c) was.
+
 ## The finding
 
 Through the engine, the replay gate's circuit (m7-replay-gate.md, step 3) can't take off or
@@ -737,6 +741,145 @@ The aprons' edges are concerning as defined, and the grass beside the pavement a
 - **and whether this becomes a gate for step 6,** whose cockpit taxi review at KJAC taxis off
   the runway onto a taxiway and crosses onto the grass beside the pavement and back, where
   the moves are largest within 10 m of the edge.
+
+## Candidate (f): one plane through the gear
+
+Revision of 8 December 2026, at the lead's decision on the KJAC run: (c) doesn't go to a gated
+run yet. (f) is trialled as (c) was, so the review chooses with both in hand. This section was
+written, committed and pushed before any of (f)'s trial code ran, and everything (f) produces
+before a gated run is exploration.
+
+### The plane
+
+At each substep, in both bindings, from the state the substep starts from (the pose `x_cg`,
+`R` and the caster angle the binding is given):
+
+1. **The three ground points.** For each wheel (nose, left main, right main), its center
+   `x_i = x_cg + R c_i`, with `c_i` the center's body offset from the CG, the caster's swing
+   included, as `Assembly::from_gear` takes it. The canonical sample under it, at `x_i`'s
+   latitude and longitude, gives its ground point `Q_i = to_ecef(lat_i, lon_i, h_i)`, at the
+   sample's ellipsoidal height. Every wheel is sampled whatever its height or contact state.
+2. **The normal.** `m = (Q_left - Q_nose) x (Q_right - Q_nose)` and `n = m / |m|`, negated if
+   `n.u < 0`, with `u` the ellipsoid's up at the CG. With the nose ahead and the mains behind,
+   left and right, `m` points up in any pose the gear can stand in; the sign check only
+   guards against a pose it can't.
+3. **The point.** `G`, the mean of the three ground points, and the CG's height above the
+   plane, `h_cg = n.(x_cg - G)`.
+4. **Each wheel's rows, as in (c):** `up = n`, the center's height `h_cg + n.(R c_i)`, and the
+   tread point taken onto the plane along `n` with the signed depth, `p = r + n depth`, so
+   `depth` is negative for a wheel above the plane.
+5. **The struts, as in (c):** each on its own surface (the canonical sample under its wheel, or
+   the roughened one on a field), which sets its depth, load and damper speed, and so the
+   discs' size. The materials are sampled under each wheel, as now.
+
+Only the three samples' heights enter the rows; the world's normals don't. The struts keep
+the canonical normals.
+
+**Why it's one plane.** The mains' rows lie on one plane, so their sideways rows are one row,
+the redundancy the sweeps handle, and their heights differ by `n.(R (c_left - c_right))` alone,
+free of the rounding of ECEF coordinates: both as in (c).
+
+**What it moves.** A wheel's ground point lies on the plane, so its height above the plane is
+its height above its own ground point. Its rows' height moves from today's by
+`(n - n_w).(x_i - Q_i)`, with `x_i - Q_i` along the ellipsoid's normal: second order in the
+angle between the two planes. What (f) changes instead is the rows' direction. They lie in the
+gear's plane, at the angle between `n` and the wheel's own canonical normal `n_w` (on a field,
+its roughened normal) from the plane its strut pushes along. A nose over a crease tilts the
+plane the mains slide on.
+
+**Continuity.** The plane is a function of the three wheel centers (the pose and the caster
+angle) and of the world's ellipsoidal heights under them, which are continuous. No contact
+state, band or mode enters it, so it never switches as wheels touch down or lift off. It
+moves with the nose's swing about its caster.
+
+**On different ground.** Airborne, and in a hard landing whose wheels come down on different
+terrain, the plane is the chord through the three ground points, whatever the wheels' heights;
+a wheel's rows exist only inside the contact band, as now. With one main over a runway's edge
+and one on the grass, the plane leans by their height difference over 2.44 m. In the gates'
+world, `AnalyticTerrain`'s heights are constant on the ellipsoid, so (f)'s normal is the shell's
+chord under the gear, not the origin's fixed normal the struts stand on. The two differ by the
+angle the gear's distance from the origin subtends at the Earth's center: 2.9e-5 rad at the
+circuit's landing, under 2e-4 rad within 1.3 km of the origin. Slice 1's numbers will move by
+that tilt, which the trial measures.
+
+**Degenerate geometry.** `|m|` is twice the area of the ground points' triangle. The ground
+points lie under the centers along the ellipsoid's normals, so the triangle's area is at least
+its horizontal projection, the centers' triangle's area (2.0 m^2: the nose 1.65 m ahead of the
+mains, the mains 2.44 m apart) times the cosine of the angle between that triangle's normal and
+the vertical. Level, `|m|` is 4.0 m^2. It degenerates only near 90 degrees of bank or pitch,
+where no wheel can be inside the contact band without a wingtip or the tail meters below the
+ground. If it happens anyway, the binding doesn't guess: with `|m|` under 0.4 m^2 (a tenth of
+level, past about 84 degrees) and a wheel inside the band, it refuses the substep with an
+error, which fails the tick as a failed solve does. With no wheel inside the band nothing reads
+the plane, and the binding needn't build it; building it or not doesn't change its value.
+
+**Cost.** No new terrain samples. Both bindings already sample every wheel's canonical surface
+each substep, before the contact band is checked (`live::bind`, `Taxi::bind`). (f) needs the
+three samples before it builds any wheel's rows, so the centers come first, from the geometry
+`Assembly::from_gear` applies, then one cross product. (c) costs one more sample a substep,
+under the CG. The trial takes the centers in a first `from_gear` pass and samples again, a cost
+of the trial only.
+
+### The trial of (f)
+
+A new mode of the existing test-only switch, `gear` (`VFS_TRIAL_COMMON_PLANE=gear`, or the
+thread's mode): (f) as above, in both bindings, with the struts apart from the rows as in (c).
+Every number from it is exploration. The same measurements as (c)'s trial, each beside (c)'s
+and today's:
+
+1. the nine circuits through production (seeds 172, 0, 7, 1, 2, 3, 4 and 5 with roughness, and
+   172 without) and the replay gate's taxi: which fly, the largest residual with both mains
+   inside their discs, the largest mismatch, and the largest residual of any solve;
+2. the stats sink over the whole vfs-sim suite: the solves in which two tires' sideways rows
+   are alike and both end inside their discs, with their largest residual and mismatch, and
+   every residual over 1e-12 m/s with its kind;
+3. slice 1's printed numbers, a column for (f) beside the table's two;
+4. the replay gate's taxi worst solve and the hard landings' worst residual;
+5. the parked kicks (`trial_parked_kicks`, with (f) added);
+6. how far the loaded wheels' rows move (`rows_moved`), the largest over the circuits and the
+   suite;
+7. the KJAC measurement, rerun on (f).
+
+### KJAC under (f)
+
+The same surface, stance, placements, headings and marks as
+[Real terrain under the gear](#real-terrain-under-the-gear), the aircraft posed as there. For
+each placement, heading and wheel:
+
+- **the angle** between (f)'s normal `n_f` (through the three wheels' ground points) and the
+  wheel's own canonical normal `n_w`: the tilt between its strut's load and its rows;
+- **`d_f`**, the wheel's height above (f)'s plane less its height above its own: second order,
+  reported to show it.
+
+And for each placement and heading, **the mains' angle under (f)**: the larger of the two
+mains' angles to `n_f`, the tilt of the plane the mains slide on from their own planes,
+reported beside today's mains' angle and (c)'s largest mains' angle at the same place.
+
+Reported per category, for the nose and the mains: the median, the 99th percentile (nearest
+rank) and the largest, with where; the counts over the marks; and the two other surfaces'
+largest. (c)'s angle and move are computed again in the same run and must match the first
+run's to every printed digit; a mismatch is a finding.
+
+**The attribution, revised for the floor.** The first run's rule gave the runway's and the
+taxiways' floor values to the DEM because the DEM alone is rougher there. This time:
+
+- a sample is attributed only if its value is at or above a floor, 1e-4 rad for an angle and
+  1 mm for a move; below it, it's counted as at the floor. On the pavement the floors are the
+  ellipsoid's curvature (2e-7 rad), and the geoid's slope (3e-5 rad, 0.04 mm), and 1e-4 rad
+  and 1 mm are above both;
+- an attributed sample goes to the topmost layer whose addition changed it by at least half
+  the world's value: the pavement bake if `|world - runway alone|` is at least half the
+  world's value; else the runway's patch, if `|runway alone - DEM alone|` is; else the DEM;
+- the samples attributed are those over a mark or, in a category with none, those at or above
+  its 99th percentile, of those over the floor;
+- applied to (f)'s angle and `d_f`, and to (c)'s angle and move from the same run.
+
+**What counts as concerning,** decided now: the same marks as for (c), on the pavement and on
+the grass 10 and 30 m out, which step 6's review crosses. Any wheel's angle over 0.04 rad, or
+any `|d_f|` over 10 mm. If (f) is concerning, the review has to decide whether its tilt is
+acceptable, as the bumps revision accepted 0.04 rad, against (c)'s move and today's own tilt
+at the same places; or whether the world's normal is the finding for both (the lead's, apart
+from this note).
 
 ## Gates
 
