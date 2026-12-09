@@ -194,7 +194,12 @@ branch, started from the lane.
   2-5% of each view's pixels. The bank is felt today: the legacy model parked within 3 m of
   that edge slides toward it with its brakes held (0.67 m in 20 s at the edge) and rolls away
   with them off; with A1 it sits as on flat apron. The prototype is in the note, not on the
-  lane.
+  lane. A revised A1, a 5% shoulder that keeps today's blend wherever that's gentler (95% of
+  the grid bit for bit, no fold), is in the note's "The revised prototype" with its grades,
+  captures (to the eye the first prototype's), parking runs (a tenth of today's held slide at
+  the edge) and (f)/(c) on KJAC under it (aprons: (f) none over 0.04). Its worktree is
+  `/home/user/vfs-apron` (local branch `claude-local/apron-a1`), and its captures went to the
+  user on 9 December.
 - GitHub Actions has started no job since 5 November: every run fails in seconds on the
   account's billing ("recent account payments have failed or your spending limit needs to be
   increased"). Only the user can change that, under Billing & plans. Meanwhile

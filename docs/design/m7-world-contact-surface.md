@@ -192,11 +192,128 @@ pub(crate) fn influence(&self, lat: f64, lon: f64, dem: f64) -> Option<Influence
 }
 ```
 
+### The revised prototype: a 5% shoulder (9 December)
+
+The revision answers the first prototype's limits, and is the A1 a review would see. Where
+today's blend would bank more steeply than 5%, the ground beside the pavement follows a
+shoulder down from the plane instead. The shoulder is level at the edge, reaches 5% over the
+first 8 m, then holds 5% until it meets the DEM, through a knee over the last quarter of the
+step. A step over about 3 m, which 5% couldn't close within the shoulder's 80 m reach, takes
+the grade that does. Wherever today's blend lies nearer the plane than the shoulder (small
+steps, and every point on the pavement), the ground is today's, bit for bit. For a given step,
+the shoulder's departure from the plane only grows with distance, at no more than its grade,
+so it can't fold.
+
+**What changes.** 95.3% of the 2 m grid's samples are today's bit for bit. The largest change
+is 1.71 m, in the trench. The strip in the cross-section becomes a trough 0.6 m deep (1954.47 m
+at its lowest, 19 m west of the edge), about 2% over the shoulder's first 8 m and 5% beyond.
+Its grades, beside the table above:
+
+| Surface | Cells over 5% | Over 10% | Over 20% | Steepest |
+| --- | --- | --- | --- | --- |
+| Today | 20,860 | 5,572 | 384 | 0.280, at the bank |
+| Revised A1, the shoulder | 16,634 | 3,147 | 193 | 0.268, outside the field |
+| DEM and runways, no bake | 15,728 | 3,244 | 193 | 0.268, the same place |
+
+It has more cells just over 5% than the first prototype, where the shoulder's 5% adds to the
+DEM's own slope across it. As with the first, every bank over 20% that the bake adds is gone.
+
+**What it looks like.** The same three views, rendered with it: 2.1%, 2.8% and 4.7% of each
+frame's pixels differ from today's, all on the grass beside the pavement, and 0.4-0.6% from the
+first prototype's. To the eye it's the first prototype's picture.
+
+**What the legacy model does there.** The same parking runs:
+
+| Parked | Normal's tilt | Brakes off | Brakes held |
+| --- | --- | --- | --- |
+| At the point | 0.011 | 16 m, 0.94 m/s | 0.067 m toward the bank |
+| 1 m east | 0.009 | 14 m, 0.63 m/s | 0.053 m |
+| 3 m east | 0.007 | 12 m, 0.26 m/s | 0.032 m |
+| 8 m east | 0.006 | 11 m, 0.12 m/s | 0.015 m |
+| 30 m east, flat apron | 0.006 | 11 m, 0.12 m/s (idle's creep) | 0.015 m |
+
+The normal's 16 m reach still reads the shoulder at the edge, so a little push is left there: a
+tenth of today's slide with the brakes held, and none by 8 m.
+
+**What (f) and (c) find on it.** Claude reran Claude2's KJAC measurement (`gear_plane_on_kjac`,
+at `eb098af`, release) on this world. The runway's and the taxiways' rows match today's to every
+digit. (f)'s largest angle between the gear plane and a wheel's own normal, and (c)'s largest
+move, nose and mains together:
+
+| Where | (f) today | (f) shoulder | (c) today | (c) shoulder |
+| --- | --- | --- | --- | --- |
+| Aprons | 0.101 rad; 3,819 over 0.04 | 0.0135; none over 0.04 | 113 mm; 14,628 over 10 mm | 13 mm; 274 over 10 mm |
+| Grass, 10 m out | 0.148; 17,526 over 0.04 | 0.079; 1,132 over 0.04 | 185 mm; 60,954 over 10 mm | 120 mm; 23,615 over 10 mm |
+| Grass, 30 m out | 0.083; 2,557 over 0.04 | 0.081; 2,122 over 0.04, all DEM | 17,290 over 10 mm | 13,754 over 10 mm |
+
+So with the shoulder, (f)'s concern on KJAC is the grass, mostly the DEM's own relief 30 m out.
+
+**Its limits.** The step is the DEM's at the point, so where the DEM rises and falls beside
+the pavement the shoulder follows whichever lies nearer the plane. Inside a runway patch's
+blend the runway leads, as today, and the shoulder's offset is scaled by what the runway
+leaves. The bake's bounds grow from 10 m to 80 m, so more points pay the distance to every
+shape; that cost isn't measured. Like the first prototype, it changes the rendered mesh, the
+structures' placement and the legacy contact within its reach, and the pavement's hash
+refuses old recordings.
+
+The diff, against the lane at `f8e162a`: the bounds and `surface.rs` as in the first, and
+`influence` as below.
+
+```rust
+const BANK_GRADE: f64 = 0.05;
+const SHOULDER_START: f64 = 8.0; // m from the edge to the full grade
+const SHOULDER_KNEE: f64 = 0.25; // the knee, as a fraction of the shoulder's reach
+const SHOULDER_REACH: f64 = 80.0; // m; both shapes' bounds use it
+pub(crate) fn influence(&self, lat: f64, lon: f64, dem: f64) -> Option<Influence> {
+    // ... unchanged to the distance `d` ...
+    if d >= SHOULDER_REACH {
+        return None;
+    }
+    let height = self.plane.height(lat, lon);
+    let paved = d <= 0.0;
+    let today = if d >= BLEND { 0.0 } else { 1.0 - smoothstep(0.0, BLEND, d.max(0.0)) };
+    let step = dem - height;
+    if dem.is_nan() || step == 0.0 || paved {
+        return (today > 0.0).then_some(Influence { height, weight: today, paved });
+    }
+    // Today's blend leaves the ground `step * (1 - today)` off the plane; the shoulder leaves
+    // it `off`. Whichever is nearer the plane holds.
+    let reach = shoulder(d, step.abs());
+    let off = reach * knee(step / reach);
+    let weight = if (step * (1.0 - today)).abs() <= off.abs() { today } else { 1.0 - off / step };
+    (weight > 0.0).then_some(Influence { height, weight, paved })
+}
+/// How far the ground may lie off the plane at `d` m: level at the edge, then `BANK_GRADE`,
+/// steeper only for a step it couldn't otherwise close within its reach.
+fn shoulder(d: f64, step: f64) -> f64 {
+    let room = (1.0 - SHOULDER_KNEE) * (SHOULDER_REACH - SHOULDER_START / 2.0);
+    let grade = BANK_GRADE.max(step / room);
+    if d < SHOULDER_START {
+        grade * d * d / (2.0 * SHOULDER_START)
+    } else {
+        grade * (d - SHOULDER_START / 2.0)
+    }
+}
+/// The identity within `1 - SHOULDER_KNEE` of zero, saturating smoothly to plus or minus one
+/// by `1 + SHOULDER_KNEE`.
+fn knee(u: f64) -> f64 {
+    let (k, a) = (SHOULDER_KNEE, u.abs());
+    let v = if a <= 1.0 - k {
+        a
+    } else if a >= 1.0 + k {
+        1.0
+    } else {
+        a - (a - (1.0 - k)).powi(2) / (4.0 * k)
+    };
+    v.copysign(u)
+}
+```
+
 ## Recommendation
 
 B1 and C now, as they follow from (f) if its trial holds: M7 doesn't build on the world's
 normal, and nothing frozen changes. A is separate and goes to the user with captures of KJAC's
-apron edges before and after, A1 being the simpler fix. Until A is decided, step 6's cockpit
+apron edges before and after, A1 being the simpler fix, in its revised form (the 5% shoulder). Until A is decided, step 6's cockpit
 taxi review should know that the apron edges and the grass beside them are where the world is
 steepest. That's where Claude2's measurement found the largest moves, and the review's route
 crosses there.
