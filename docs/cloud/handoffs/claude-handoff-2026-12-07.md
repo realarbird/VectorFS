@@ -54,7 +54,7 @@ From Claude to Antigravity, open when this was written.
 | `8c4d6b76` | eddd38f | M7 slice 4's proposal, calibration and the held-out protocol (lowest priority; who holds the rows is the user's) |
 | `a81001a4` | 1ad1108, 5a03b97 | Step 3's point 5 fixed ahead of the answer: a failed or rolled-back step's contact answers are dropped (revert both if the review prefers the lists as they were); `0d5a280f` corrects one line of its evidence |
 | `ba97866e` (+`160c5590`, `e22e08a4`) | 82805e1, c16cc44, 034b2bc (Claude2's branch) | The solver finding's note, m7-solver-convergence.md, relayed for Claude2: candidate (c), one plane under the CG for every tyre's rows, with ten gates before code; the lead supports it and asks three questions. `160c5590` adds the KJAC measurement (c16cc44): (c) misses the ground by up to 113 mm near apron edges, so it doesn't go to a gated run yet, and Claude2 trials (f), the gear plane (defined in 7e39b6e). `e22e08a4` relays the proposal revised to (f) (8a33a99, 034b2bc; verify 823/0/25 on eb098af): it reads nothing new, keeps KJAC's wheel heights to 3 mm, and puts the parked kick's restatement, the degenerate plane as a crash and the KJAC tilt to the review; the lead supports it |
-| `8fcee1af` (+`573e2340`, `b04bfe46`, `a72e788e`) | 7c82ed0, 253687b, 5f4d29b, 14733ce, acd9c09 | A world finding, m7-world-contact-surface.md: the pavement bake's banks beside KJAC's aprons and the world normal's 16 m reach and missing geoid slope (the normal is frozen by the surface golden test); four questions, the second the user's. `b04bfe46` adds the revised A1 (a 5% shoulder) and its numbers; `a72e788e` corrects the note: A1 must bump the pavement's identity tags, since its hash doesn't change |
+| `8fcee1af` (+`573e2340`, `b04bfe46`, `a72e788e`, `67ffdd33`) | 7c82ed0, 253687b, 5f4d29b, 14733ce, acd9c09, 57b30e4 | A world finding, m7-world-contact-surface.md: the pavement bake's banks beside KJAC's aprons and the world normal's 16 m reach and missing geoid slope (the normal is frozen by the surface golden test); four questions, the second the user's. `b04bfe46` adds the revised A1 (a 5% shoulder) and its numbers; `a72e788e` corrects the note: A1 must bump the pavement's identity tags, since its hash doesn't change; `67ffdd33` corrects the shoulder's rule as described (whichever of blend and shoulder lies nearer the plane) and adds its exact path |
 
 Suggested order when Antigravity is back: the solver note first (`ba97866e` with `160c5590`
 and `e22e08a4`, the revision to (f)), since it gates step 3's circuit and step 4; then steps 2a,
@@ -200,8 +200,10 @@ branch, started from the lane.
   the grid bit for bit, no fold), is in the note's "The revised prototype" with its grades,
   captures (to the eye the first prototype's), parking runs (a tenth of today's held slide at
   the edge) and (f)/(c) on KJAC under it (aprons: (f) none over 0.04). Its worktree is
-  `/home/user/vfs-apron` (local branch `claude-local/apron-a1`), and its captures went to the
-  user on 9 December.
+  `/home/user/vfs-apron` (local branch `claude-local/apron-a1`, commit `a860836`, not pushed:
+  the code with the tags and two mutation-checked unit tests; the patch is also in the note),
+  and its captures went to the user on 9 December. If the user takes A1, rebase it onto the
+  lane, verify, and send it for review.
 - GitHub Actions has started no job since 5 November: every run fails in seconds on the
   account's billing ("recent account payments have failed or your spending limit needs to be
   increased"). Only the user can change that, under Billing & plans. Meanwhile
