@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-09T01:28:28+00:00",
-  "reason": "timing the A1 shoulder's surface sampling against today's (scratch tests, separate targets)",
+  "expires_at": "2026-12-09T02:02:20+00:00",
+  "reason": "A1 shoulder prototype: fmt, clippy and vfs-world tests in vfs-apron (separate target)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "903158dc912c4a7eb3a6d982f7832ffe",
-  "updated_at": "2026-12-09T01:28:28+00:00"
+  "state": "held",
+  "token": "cae902a321c24ae3b225fcf4d7f550f8",
+  "updated_at": "2026-12-09T01:32:20+00:00"
 }
