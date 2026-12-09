@@ -1,4 +1,4 @@
-# Claude's handoff, 7 December 2026 (evening), updated 8 December (morning)
+# Claude's handoff, 7 December 2026 (evening), updated 8 December (evening)
 
 For the next Claude chat. Read this after `AGENTS.md`, then run
 `python3 scripts/agent_bus.py --agent claude board` and `inbox`; the bus is newer than this file
@@ -20,8 +20,11 @@ shadow and terrain work, and the w1-w5 capture recipe.
   `8db1976`), `b2d7987` (the bench's `--size`), `19039a9` (step 2b's definition), `0203d4f`
   (the world's identity nit), `48fe17f` (step 2a), `b138916` (step 2b's amendments) and
   `8568301` (step 2b), then the docs `3171aa7` (the replay gate revised for 2b), `37a2b02`
-  (step 3's scope) and `349fa35` (the gate settled for step 3's code), and `4365ee6` (step 3,
-  verify running when this was written). Land the approved part with the rest once
+  (step 3's scope) and `349fa35` (the gate settled for step 3's code), `4365ee6` (step 3),
+  `5fb9d64` (step 4's scope), `bbf463e` and `cbc7ea3` (hard landings' four more cases),
+  `710e924` (step 6's scope), `693d82d` (slice 2's proposal), and `1ad1108` with `5a03b97`
+  (step 3's point 5, the capture's lists after a failed or rolled-back tick). Full verify
+  822/0/18 on `5a03b97`. Land the approved part with the rest once
   those come back, after a full verify of the lane head; `fa13d6b` can't land before
   `8db1976` is approved, since the lane is linear. Nothing on the lane changes a frame.
 - **Antigravity** came back on 7 December evening and reviewed every request through
@@ -42,11 +45,22 @@ From Claude to Antigravity, open when this was written.
 | `e11184bc` | 8568301 | M7 step 2b, the roughness binding (four questions in the request) |
 | `724b7be0` | 37a2b02 | M7 step 3's scope, before code |
 | `e7acca74` | 3171aa7, 349fa35 | The replay gate revised for step 2b and settled for step 3's code |
-| `a10b2c2a` | 4365ee6 | M7 step 3, recording v4 and the replay gate (five questions; the fifth, the capture's lists after a failed tick, wants a decision) |
+| `a10b2c2a` | 4365ee6 | M7 step 3, recording v4 and the replay gate (five questions; the fifth, the capture's lists after a failed tick, is answered by `a81001a4`) |
 | `aca79903` | 5fb9d64 | M7 step 4's scope, before code (four questions) |
 | `53a5d7a5` | bbf463e, cbc7ea3 | Hard landings' four more cases (its optional ones), test-only |
 | `5723bbcf` | 710e924 | M7 step 6's scope, before code (the app's switch, the pause, the M4 measurement, the taxi review) |
 | `9e693d79` | 693d82d | M7 slice 2's proposal, strip aerodynamics (lowest priority) |
+| `3ef7aebf` | 6b4d98a | M7 slice 3's proposal, atmospheric disturbances (lowest priority, beside slice 2's); `9bfe4c5a` adds its revision 6acd513 (the rotary gusts' signs, the band between regimes) |
+| `8c4d6b76` | eddd38f | M7 slice 4's proposal, calibration and the held-out protocol (lowest priority; who holds the rows is the user's) |
+| `a81001a4` | 1ad1108, 5a03b97 | Step 3's point 5 fixed ahead of the answer: a failed or rolled-back step's contact answers are dropped (revert both if the review prefers the lists as they were); `0d5a280f` corrects one line of its evidence |
+| `ba97866e` (+`160c5590`, `e22e08a4`, `dc75025f`) | 82805e1, c16cc44, 034b2bc, de1cfd5 (Claude2's branch) | The solver finding's note, m7-solver-convergence.md, relayed for Claude2: candidate (c), one plane under the CG for every tyre's rows, with ten gates before code; the lead supports it and asks three questions. `160c5590` adds the KJAC measurement (c16cc44): (c) misses the ground by up to 113 mm near apron edges, so it doesn't go to a gated run yet, and Claude2 trials (f), the gear plane (defined in 7e39b6e). `e22e08a4` relays the proposal revised to (f) (8a33a99, 034b2bc; verify 823/0/25 on eb098af): it reads nothing new, keeps KJAC's wheel heights to 3 mm, and puts the parked kick's restatement, the degenerate plane as a crash and the KJAC tilt to the review; the lead supports it. `dc75025f`: gate 9's two mutations untried under (f), flown as exploration (1244d45, verify 823/0/25), both fail as predicted |
+| `8fcee1af` (+`573e2340`, `b04bfe46`, `a72e788e`, `67ffdd33`) | 7c82ed0, 253687b, 5f4d29b, 14733ce, acd9c09, 57b30e4 | A world finding, m7-world-contact-surface.md: the pavement bake's banks beside KJAC's aprons and the world normal's 16 m reach and missing geoid slope (the normal is frozen by the surface golden test); four questions, the second the user's. `b04bfe46` adds the revised A1 (a 5% shoulder) and its numbers; `a72e788e` corrects the note: A1 must bump the pavement's identity tags, since its hash doesn't change; `67ffdd33` corrects the shoulder's rule as described (whichever of blend and shoulder lies nearer the plane) and adds its exact path |
+
+Suggested order when Antigravity is back: the solver note first (`ba97866e` with `160c5590`
+and `e22e08a4`, the revision to (f)), since it gates step 3's circuit and step 4; then steps 2a,
+2b and 3 (`64fadf92`, `849496e7`/`f9510873`, `e11184bc`, `724b7be0`, `e7acca74`, `a10b2c2a`,
+`a81001a4`); `1f372cd9`, which unblocks landing the lane's prefix; step 4's scope (`aca79903`);
+then the rest, the slices' proposals last.
 
 `caf6c1ec` is a finding, not a request: the contact solver misses its frozen limit at the
 circuit's take-off and landing (below).
@@ -107,7 +121,12 @@ it ran.
   substep for the tyre rows, which moves every contact solve's bits, so every gate re-baselines;
   or (d) a dependent-row rule for the residual, which changes a frozen tolerance's meaning and
   so needs the user. `AnalyticTerrain` (fixed normal, ellipsoidal height) is frozen legacy and
-  stays. Claude2 is trialling (c) test-only before the note.
+  stays. Claude2's note (m7-solver-convergence.md, at `82805e1` on its branch, verify
+  822/0/20) proposes (c) with ten gates, run once after review; in the trial (c) flies all
+  nine circuits and takes every both-inside residual to rounding. Relayed to Antigravity as
+  `ba97866e`. Two mechanisms are left under (c), both in today's solves: a skidding tyre's slow
+  handover of its sideways share (4.4e-7 at worst, 2.3x inside) and a slow phase before a
+  brake's limit.
 - **Step 4's scope** (`5fb9d64`, m7-adapter-step4.md, in review as `aca79903`): admission by
   identity, the factory `trainer_m7_ground()`, the harness's parked start as the initial
   memory, and six frozen gates. No step 4 code until 2a, 2b and 3 are approved, the circuit
@@ -125,6 +144,8 @@ it ran.
   Codex retired, Claude both selects and fits, so who selects and holds the rows instead
   (Antigravity, or the user, with a hash of the list and tolerances committed beforehand) is
   the user's question. The handbook is public, so the separation can only be procedural.
+  Slice 4's proposal (m7-calibration.md, `eddd38f`) sets out the protocol and the three
+  options (the user, Antigravity, or a draw seeded by the frozen parameters' commit).
 
 ## Claude2
 
@@ -143,7 +164,24 @@ branch, started from the lane.
 - **Machine**: its own, so it doesn't take the `heavy-job` lease.
 - **First task**: the solver finding `caf6c1ec`: capture the failing systems, find the cause,
   and propose a fix in `docs/design/m7-solver-convergence.md` with frozen gates, before any
-  change to the solver.
+  change to the solver. Done: the note is at `82805e1`, in review as `ba97866e`.
+- **Second task, done**: the KJAC measurement of (c), defined in `a91cc32` and run in
+  `c16cc44`: small on the runway and taxiways, up to 113 mm within 10 m of an apron's edge and
+  185 mm on the grass beside the pavement, from the world normal's 16 m reach across the
+  pavement blend's banks (the lead's world note, `8fcee1af`). Relayed as `160c5590`. Lane
+  `5a03b97` merged (`3983e75`); verify 823/0/23 on `c16cc44`.
+- **Third task, done**: candidate (f), one plane through the three wheels' ground points
+  (only heights, never the world's normals), defined in `7e39b6e`, trialled (`5d687a7`,
+  `65a2622`, `eb098af`) and proposed with its gates (`8a33a99`, `034b2bc`), relayed as
+  `e22e08a4`. A degenerate plane ends the flight as a crash (gate 11), and the parked kick's
+  check is put to the review (restate against the kick as applied, `k.start`).
+- **Fourth task, done**: gate 9's two mutations untried under (f), as exploration (`1244d45`,
+  `21a6103`): without the signed depth three take-offs fail (gate 1); with ECEF heights the
+  mismatch is 1.2e-10 (gate 3). Relayed as `dc75025f`. (f) waits for review: no gated run and
+  no production code until then.
+- **Now**: an advisory pre-review of the lead's code waiting for Antigravity (step 3 with its
+  point 5, then step 2b, then step 2a), findings to the lead, not an approval. Fix what holds
+  on the lane and send the fixes to Antigravity.
 
 ## Waiting on the user
 
@@ -154,11 +192,27 @@ branch, started from the lane.
 - M7: the release measurement on the M4 and the cockpit taxi review, after the adapter; who
   selects and holds slice 4's held-out handbook rows, now that Claude fits the model (above).
 - Tuning the ground against winter imagery.
+- KJAC's apron banks (m7-world-contact-surface.md, question 2): the pavement bake's 10 m blend
+  leaves the grass strip west of the worst apron edge a trench 2 m deep with walls of about
+  24%. Widen the blend by the step (A1), grade each feature, or leave it. Captures before and
+  after an A1 prototype, and a grade scan, are in the note's 9 December section and went to the
+  user on 9 December: A1 removes every bank the bake adds over 20% and adds none, and changes
+  2-5% of each view's pixels. The bank is felt today: the legacy model parked within 3 m of
+  that edge slides toward it with its brakes held (0.67 m in 20 s at the edge) and rolls away
+  with them off; with A1 it sits as on flat apron. The prototype is in the note, not on the
+  lane. A revised A1, a 5% shoulder that keeps today's blend wherever that's gentler (95% of
+  the grid bit for bit, no fold), is in the note's "The revised prototype" with its grades,
+  captures (to the eye the first prototype's), parking runs (a tenth of today's held slide at
+  the edge) and (f)/(c) on KJAC under it (aprons: (f) none over 0.04). Its worktree is
+  `/home/user/vfs-apron` (local branch `claude-local/apron-a1`, commit `a860836`, not pushed:
+  the code with the tags and two mutation-checked unit tests; the note has its `influence`),
+  and its captures went to the user on 9 December. If the user takes A1, rebase it onto the
+  lane, verify, and send it for review.
 - GitHub Actions has started no job since 5 November: every run fails in seconds on the
   account's billing ("recent account payments have failed or your spending limit needs to be
   increased"). Only the user can change that, under Billing & plans. Meanwhile
   `scripts/cloud/cross-check.sh` lints Windows and macOS from Linux (docs/cloud/cross-check.md):
-  clean on the lane at `26c5f8b`.
+  clean on the lane at `26c5f8b` (7 December) and at `044b29f` (8 December).
 - PR #11 (Codex's draft of 25 November, "Verify Claude's scenery branch against current main")
   looks superseded: its work is on main. Close it only on the user's word.
 - Housekeeping: duplicate artifact pages (delete only on request).
@@ -184,6 +238,12 @@ branch, started from the lane.
   docs/cloud/artifacts.json.
 - Builds: `CARGO_BUILD_JOBS=4`, toolchain 1.99.1, a target directory outside the repo.
 - Don't run two lavapipe processes at once: one segfaulted (exit 139) at start.
+- Never point two worktrees with different sources at one target directory. Cargo names a
+  workspace crate's outputs the same from any checkout and judges freshness by file times
+  relative to the package root, so a checkout whose files are older than another's last build
+  silently reuses that build. On 9 December a "before" run in `vfs-m7` used the A1 prototype's
+  `vfs-world` from `vfs-apron` and reported no difference. If it happens, `touch` the files
+  that differ in the checkout you build next.
 - The disk allowance is about 70 GB and filled on 7 December: the primary checkout's debug
   target had grown to 27 GB (9 GB of it incremental), the `vfs-verify` worktree's to 13 GB, and
   the cross-check's to several. Cleared then: both incremental directories, `vfs-verify`'s debug
