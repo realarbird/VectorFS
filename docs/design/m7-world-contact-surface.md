@@ -82,9 +82,10 @@ headings over KJAC's pavement and the grass beside it:
 
 Each part has a different owner and cost.
 
-**A. The pavement's shape** (the cause of the steep banks). Not frozen, and the pavement's hash
-already refuses old recordings. But it changes the rendered airport, so it's the user's call,
-with captures before it lands.
+**A. The pavement's shape** (the cause of the steep banks). Not frozen. A change to the bake's
+data changes the pavement's hash, but A1 changes the blend in code, so it must bump the
+pavement's identity tags for recordings on today's surface to refuse to replay. It changes the
+rendered airport, so it's the user's call, with captures before it lands.
 
 - A1. Widen the blend by the step it closes, so that no bank is steeper than a stated grade.
   A smoothstep closing a step `Δ` over a width `w` is steepest at `1.5 Δ / w`, so a 5% limit
@@ -165,7 +166,9 @@ falling away from the pavement faster than 1/30 (3.3%), the width grows faster t
 distance, and the blend could fold. The 60 m cap bounds it, and at KJAC the scan finds no
 fold; a reviewed A1 would take the step at the nearest edge point, or bound the width's growth.
 It changes every height within 60 m of KJAC's pavement, so the rendered mesh, the structures'
-placement and the legacy contact there; the pavement's hash already refuses old recordings.
+placement and the legacy contact there. It doesn't bump the pavement's identity tags, so a
+recording made on today's surface would replay on it and diverge (corrected on 9 December:
+the revised prototype bumps them).
 The diff, against the lane at `f8e162a`, in `crates/vfs-world/src/pavement.rs`
 (`surface.rs` passes the DEM it already has to `influence`, and the module's one direct test
 passes NaN):
@@ -252,12 +255,20 @@ So with the shoulder, (f)'s concern on KJAC is the grass, mostly the DEM's own r
 the pavement the shoulder follows whichever lies nearer the plane. Inside a runway patch's
 blend the runway leads, as today, and the shoulder's offset is scaled by what the runway
 leaves. The bake's bounds grow from 10 m to 80 m, so more points pay the distance to every
-shape; that cost isn't measured. Like the first prototype, it changes the rendered mesh, the
-structures' placement and the legacy contact within its reach, and the pavement's hash
-refuses old recordings.
+shape. On the fixture's tiles, resolving a height (best of five passes, the test profile, this
+VM) costs 427 ns a sample over the 2 m grid round the terminal side against today's 330, and
+169 against 152 ns over a 4 by 6 km grid round the field at 8 m; without the bake it's 110 ns
+in both. For the contact's fifteen resolves a substep that's nothing; for a terrain tile's mesh
+by the apron, about 6 ms more for 65,000 heights. Like the first prototype, it changes the rendered mesh, the
+structures' placement and the legacy contact within its reach. The bake's data and so its hash
+don't change, so the prototype bumps the pavement's two identity tags in `surface.rs`,
+`vectorfs-pavement-v1` in a terrain reference's replay identity and
+`vectorfs-pavement-surface-v1` in the patch hash, both to `v2`: recordings made on today's
+surface at an airport with a bake refuse to replay, and those without one (KBOS, and every
+runway-only identity) are unchanged.
 
-The diff, against the lane at `f8e162a`: the bounds and `surface.rs` as in the first, and
-`influence` as below.
+The diff, against the lane at `f8e162a`: the bounds and `surface.rs`'s call as in the first,
+the two tags above, and `influence` as below.
 
 ```rust
 const BANK_GRADE: f64 = 0.05;
