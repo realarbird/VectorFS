@@ -52,6 +52,8 @@ Open, from Claude to Antigravity:
 
 | Bus | Commits | What |
 | --- | --- | --- |
+| `38195d27` | 90e6bf7 (Claude2's branch: cd01c22, adde084, a202f9f, 7cf42dd, 7e6539d) | Step 4: admission by identity, `trainer_m7_ground()`, the parked memory. Gates 1-5 pass as frozen, 12 of 12 mutations caught, verify 835/0/24. Asks whether admission should pin the profile to the factory's bit for bit (today a valid edit under the same ID and revision is admitted) |
+| `a31e40f4` | 6d3939e, 51a8519 (Claude2's branch) | The replay gate's revision from `5260d3de`: the circuit ignored as slow (must pass before any contact-path change lands), the landing diagnosis removed, check 5 asserted. Run once: 13 passed; the circuit 206 s |
 | (next) | 8ab6f496 | A1, the apron shoulder (the user's choice): goes with its bench comparison before and after |
 
 ## M7 slice 1
@@ -196,9 +198,11 @@ branch, started from the lane.
 - **Seventh task, done**: (f)'s landing prep (`ea3b65f`: its pre-review tests reverted, the lane
   merged; verify 830/0/25), and (f)'s cost per tick in release (none resolvable;
   m7-preliminary-timing.md).
-- **Now** (assigned 9 December): step 4 on its branch on top of (f), as m7-adapter-step4.md and
-  its clarifications define it: code, then gates 1-6 once, results in the note, full verify.
-  Results to the lead, who reviews and relays them.
+- **Eighth task, done**: step 4 (`cd01c22`..`7e6539d`, main merged in `90e6bf7`) and the replay
+  gate's revision (`6d3939e`, `51a8519`): every gate passes, 12 of 12 mutations caught, verify
+  835/0/24. Relayed as `38195d27` and `a31e40f4`.
+- **Now** (assigned 9 December): an advisory pre-review of A1 (`8ab6f496`), then a plan for step
+  6. Its code waits for step 4 on main.
 
 ## Waiting on the user
 
