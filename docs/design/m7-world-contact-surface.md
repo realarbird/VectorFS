@@ -109,6 +109,72 @@ model's feel everywhere the terrain curves.
 **C. The geoid's slope.** Frozen with the normal. Under (f) it no longer reaches M7's rows, and
 for anything else 3e-5 rad is negligible. Leave it, documented.
 
+## Captures and a prototype of A1 (9 December)
+
+For question 2, Claude rendered KJAC's worst apron edge from three places (on the apron looking
+west across it, 3 m up; along it from the south, 6 m up; from the grass looking east at it, 2 m
+up; July, no snow), with today's world and with a prototype of A1, and measured both surfaces
+over the surface golden test's KJAC fixture tiles. The prototype isn't on the lane: it changes
+the rendered airport, so it waits for the user's choice.
+
+**What's there.** A cross-section east to west through the worst point: the apron at 1955.14 m,
+then a grass strip 33 m wide to the next pavement west, at 1955.03-1955.07 m. The DEM under the
+strip falls to 1953.16 m, 2.0 m below the plane. Today's 10 m blends leave that strip a trench
+2.0 m deep with walls of about 24%. So the 1.3 m in "What the measurement found" is part of a
+2 m step, and the strip is narrower than two blends of A1's width.
+
+**The prototype.** The blend's width at a point is `1.5 |plane - DEM| / 0.05`, the width a
+smoothstep needs to close that step at 5%, kept between 10 m and 60 m; the bake's bounds grow
+from 10 m to 60 m. With it, the same strip is a trough 0.5 m deep (1954.64 m at its lowest),
+with grades up to about 6% where the two edges' blends meet. Over a 2 m grid of 800 by 2,400 m
+round the terminal side of the field, by central differences over 4 m:
+
+| Surface | Cells over 5% | Over 10% | Over 20% | Steepest |
+| --- | --- | --- | --- | --- |
+| Today | 20,860 | 5,572 | 384 | 0.280, at the bank |
+| A1 prototype | 14,984 | 3,143 | 193 | 0.268, outside the field |
+| DEM and runways, no bake | 15,728 | 3,244 | 193 | 0.268, the same place |
+
+Every bank the bake adds over 20% is gone, and none is added: the 193 left are the terrain's
+own. No cell is over 30% in any of the three.
+
+**What it looks like.** In today's captures the trench is hard to see from any of the three
+places: the grass's imagery hides a 2 m dip 30 m wide. With the prototype, 2-5% of each
+frame's pixels change, all on the grass beside the pavement: it's raised toward the apron, so
+more of it, and its imagery's pale patches, show from the apron. The pairs went to the user.
+
+**Its limits.** The width follows the step at the point, not at the edge. Where the DEM keeps
+falling away from the pavement faster than 1/30 (3.3%), the width grows faster than the
+distance, and the blend could fold. The 60 m cap bounds it, and at KJAC the scan finds no
+fold; a reviewed A1 would take the step at the nearest edge point, or bound the width's growth.
+It changes every height within 60 m of KJAC's pavement, so the rendered mesh, the structures'
+placement and the legacy contact there; the pavement's hash already refuses old recordings.
+The diff, against the lane at `f8e162a`, in `crates/vfs-world/src/pavement.rs`
+(`surface.rs` passes the DEM it already has to `influence`, and the module's one direct test
+passes NaN):
+
+```rust
+const BANK_GRADE: f64 = 0.05;
+const BLEND_MAX: f64 = 60.0;
+// Both shapes' bounds: `BLEND` becomes `BLEND_MAX`.
+pub(crate) fn influence(&self, lat: f64, lon: f64, dem: f64) -> Option<Influence> {
+    // ... unchanged to the distance `d` ...
+    if d >= BLEND_MAX {
+        return None;
+    }
+    let height = self.plane.height(lat, lon);
+    let width = if dem.is_nan() {
+        BLEND
+    } else {
+        clamp(1.5 * (height - dem).abs() / BANK_GRADE, BLEND, BLEND_MAX)
+    };
+    if d >= width {
+        return None;
+    }
+    Some(Influence { height, weight: 1.0 - smoothstep(0.0, width, d.max(0.0)), paved: d <= 0.0 })
+}
+```
+
 ## Recommendation
 
 B1 and C now, as they follow from (f) if its trial holds: M7 doesn't build on the world's

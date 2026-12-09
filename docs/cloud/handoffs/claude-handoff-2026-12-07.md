@@ -187,9 +187,11 @@ branch, started from the lane.
   selects and holds slice 4's held-out handbook rows, now that Claude fits the model (above).
 - Tuning the ground against winter imagery.
 - KJAC's apron banks (m7-world-contact-surface.md, question 2): the pavement bake's 10 m blend
-  closes up to 1.3 m to the DEM in a bank of about 25%, drawn and felt. Widen the blend by the
-  step, grade each feature, or leave it. Changing it changes the rendered airport, so it needs
-  before-and-after captures and the user's choice.
+  leaves the grass strip west of the worst apron edge a trench 2 m deep with walls of about
+  24%. Widen the blend by the step (A1), grade each feature, or leave it. Captures before and
+  after an A1 prototype, and a grade scan, are in the note's 9 December section and went to the
+  user on 9 December: A1 removes every bank the bake adds over 20% and adds none, and changes
+  2-5% of each view's pixels. The prototype is in the note, not on the lane.
 - GitHub Actions has started no job since 5 November: every run fails in seconds on the
   account's billing ("recent account payments have failed or your spending limit needs to be
   increased"). Only the user can change that, under Billing & plans. Meanwhile
