@@ -353,3 +353,17 @@ crosses there.
    them with a frozen fixture change?
 4. Should step 6's taxi review wait for A, or go ahead on today's world with this finding
    noted?
+
+## The user's choice (9 December)
+
+The user chose A1, the 5% shoulder (question 2), after the captures of 9 December. Antigravity
+had approved this note and supported the revised A1 (bus `bc8db9cf`). The code from the revised
+prototype's branch is on Claude's lane as `8ab6f496`, unchanged:
+- the shoulder;
+- the pavement's two identity tags at v2;
+- the two mutation-checked unit tests.
+
+It goes to Antigravity as code with its full verify, and lands after that review. Step 6's
+cockpit taxi review then runs on the world with the shoulder. The sheet's warning about the
+aprons' edges (m7-adapter-step6.md, "The review's answers") applies only if A1 hasn't landed by
+the review.

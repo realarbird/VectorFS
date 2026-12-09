@@ -199,29 +199,12 @@ branch, started from the lane.
 - M7: the release measurement on the M4 and the cockpit taxi review, after the adapter; who
   selects and holds slice 4's held-out handbook rows, now that Claude fits the model (above).
 - Tuning the ground against winter imagery.
-- KJAC's apron banks (m7-world-contact-surface.md, question 2): the pavement bake's 10 m blend
-  leaves the grass strip west of the worst apron edge a trench 2 m deep with walls of about
-  24%. Widen the blend by the step (A1), grade each feature, or leave it. Captures before and
-  after an A1 prototype, and a grade scan, are in the note's 9 December section and went to the
-  user on 9 December: A1 removes every bank the bake adds over 20% and adds none, and changes
-  2-5% of each view's pixels. The bank is felt today: the legacy model parked within 3 m of
-  that edge slides toward it with its brakes held (0.67 m in 20 s at the edge) and rolls away
-  with them off; with A1 it sits as on flat apron. The prototype is in the note, not on the
-  lane. A revised A1, a 5% shoulder that keeps today's blend wherever that's gentler (95% of
-  the grid bit for bit, no fold), is in the note's "The revised prototype" with its grades,
-  captures (to the eye the first prototype's), parking runs (a tenth of today's held slide at
-  the edge) and (f)/(c) on KJAC under it (aprons: (f) none over 0.04). Its worktree is
-  `/home/user/vfs-apron` (local branch `claude-local/apron-a1`, commit `a860836`, not pushed:
-  the code with the tags and two mutation-checked unit tests; the note has its `influence`),
-  and its captures went to the user on 9 December. Antigravity approved the note and supports
-  the revised A1 (bus `bc8db9cf`). If the user takes A1, rebase it onto the lane, verify, and
-  send it for review.
-- (f)'s two changes the user sees (flagged 9 December, both approved by the review, `43a9b027`):
-  the shimmy gate's parked kick check, a slice 1 gate on main, restated against the kick as
-  applied (`bound <= k.start.abs().max(1.0)`, no tolerance) before (f)'s gated run, since the
-  nominal 5 degrees is off by a unit in the last place; and, once contact mode is admitted, a
-  flight whose gear's plane degenerates (past about 84 degrees of bank or pitch with a wheel on
-  the ground) ends as a crash.
+- Decided 9 December: the user chose A1, the 5% shoulder beside the pavement (KJAC's apron
+  banks, m7-world-contact-surface.md, "The user's choice"). It's on the lane as `8ab6f496`. Its
+  full verify runs, then it goes to Antigravity, and it lands after that review. The user also accepted (f)'s two visible
+  changes, which land with (f) once its code is approved:
+  - the shimmy gate's parked kick check, restated against the kick as applied;
+  - a degenerate gear plane ending the flight as a crash.
 - GitHub Actions has started no job since 5 November: every run fails in seconds on the
   account's billing ("recent account payments have failed or your spending limit needs to be
   increased"). Only the user can change that, under Billing & plans. Meanwhile
