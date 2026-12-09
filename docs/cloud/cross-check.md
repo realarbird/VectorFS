@@ -50,3 +50,7 @@ MSVC, and `TargetConditionals.h` for Apple. ring's objects are never linked.
 - 8 December 2026, Claude's lane at `044b29f` (`22da148`, whose tree main's merge `5820ba2`
   has, then M7 steps 2a, 2b and 3 with point 5's fix): both targets clean, the whole workspace with its tests (Windows 2 min 40 s,
   macOS 1 min 51 s, from a cold target directory), exit 0.
+- 9 December 2026, Claude's lane at `47682c7` (main `4e1b2b7`, then the pre-review's fixes and
+  the replay's re-check after a wait for terrain): both targets clean, the whole workspace with
+  its tests (Windows 1 min 52 s, macOS 1 min 27 s of checking, from a cold target directory),
+  exit 0.
