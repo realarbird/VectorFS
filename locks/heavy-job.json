@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-09T01:34:44+00:00",
-  "reason": "A1 shoulder prototype: fmt, clippy and vfs-world tests in vfs-apron (separate target)",
+  "expires_at": "2026-12-09T06:43:12+00:00",
+  "reason": "pre-review fixes on the lane: vfs-sim tests, then a full verify",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "cae902a321c24ae3b225fcf4d7f550f8",
-  "updated_at": "2026-12-09T01:34:44+00:00"
+  "state": "held",
+  "token": "3630c57819c84e84809b4fb792cf87ee",
+  "updated_at": "2026-12-09T05:43:12+00:00"
 }
