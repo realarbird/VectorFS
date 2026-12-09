@@ -25,6 +25,195 @@ use vfs_core::fdlibm::oracle::{cos, sin};
 use vfs_core::math::{Mat3, Quat, Vec3, add, cross, dot, hypot, qnormalize, rotate, scale, sub, unrotate};
 use vfs_core::{flight_model::NoseSteeringDefinition, types::GearDefinition};
 
+/// Twice the area of the gear's ground-point triangle below which candidate (f)'s plane is
+/// degenerate, m^2 (m7-solver-convergence.md, "The degenerate plane"): a tenth of the trainer's
+/// 4.0 m^2 level gear triangle (its nose 1.65 m ahead of the mains, the mains 2.44 m apart),
+/// passed only past about 84 degrees of bank or pitch. For another aircraft it would be a tenth
+/// of its own level twice-area. Past about 96 degrees (inverted) the area can rise back over the
+/// bound, the triangle's normal turned down before it is turned to the CG's up; slice 1 keeps
+/// the rule as it is and notes it (the review, bus 43a9b027).
+pub(super) const DEGENERATE_TWICE_AREA_M2: f64 = 0.4;
+
+/// The mutation switch of m7-solver-convergence.md's gate 9, and its comparisons: test-only.
+/// Candidate (f) is the bindings' only behavior in every build; in the unit tests a test can set
+/// another mode on its thread, or `VFS_TRIAL_COMMON_PLANE` can name one for the whole test run.
+#[cfg(test)]
+pub(crate) mod trial {
+    use std::cell::Cell;
+
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+    pub(crate) enum Mode {
+        /// Candidate (f), the bindings' behavior: every tire's rows on the plane through the
+        /// three wheels' canonical ground points, each wheel's height above it from the CG's and
+        /// the wheel's offset, each tread point taken onto it along the normal even when the
+        /// wheel is clear of it, and the struts on their own surfaces.
+        #[default]
+        GearPlane,
+        /// The bindings before (f), for comparison: each wheel's rows on its own canonical plane,
+        /// a clear tread at its lowest point, and the struts on the rows' surfaces.
+        AsIs,
+        /// Candidate (c), for comparison: every tire's rows on the canonical plane under the CG,
+        /// with (f)'s heights, signed depth and struts.
+        Both,
+        /// (c) without the signed depth.
+        PlaneOnly,
+        /// The signed depth without the one plane: each wheel's rows on its own canonical plane
+        /// (a mutation of gate 9, the same for (c) and (f)).
+        SignedOnly,
+        /// (c) with each wheel's height from its centre's and the plane's ECEF points.
+        EcefHeights,
+        /// (f) without the signed depth: a clear tread keeps its rows at its lowest point (a
+        /// mutation of gate 9).
+        GearUnsigned,
+        /// (f) with each wheel's height from its centre's and the plane's ECEF points,
+        /// `n.(x_i - G)` (a mutation of gate 9).
+        GearEcef,
+    }
+
+    thread_local! {
+        /// The thread's mode, when a test sets one.
+        pub(crate) static MODE: Cell<Option<Mode>> = const { Cell::new(None) };
+    }
+
+    /// The test run's mode, `VFS_TRIAL_COMMON_PLANE`'s, read once: (f) when unset.
+    fn run_mode() -> Mode {
+        static RUN: std::sync::OnceLock<Mode> = std::sync::OnceLock::new();
+        *RUN.get_or_init(|| match std::env::var("VFS_TRIAL_COMMON_PLANE").as_deref() {
+            Err(_) | Ok("gear") => Mode::GearPlane,
+            Ok("as-is") => Mode::AsIs,
+            Ok("both" | "c") => Mode::Both,
+            Ok("plane") => Mode::PlaneOnly,
+            Ok("signed") => Mode::SignedOnly,
+            Ok("ecef") => Mode::EcefHeights,
+            Ok("gear-unsigned") => Mode::GearUnsigned,
+            Ok("gear-ecef") => Mode::GearEcef,
+            Ok(other) => panic!("VFS_TRIAL_COMMON_PLANE={other} names no mode"),
+        })
+    }
+
+    pub(crate) fn mode() -> Mode {
+        MODE.with(Cell::get).unwrap_or_else(run_mode)
+    }
+}
+
+/// Whether every tire's rows go on candidate (c)'s plane, under the CG: a comparison mode of the
+/// test-only switch, never outside the unit tests.
+pub(super) fn one_plane() -> bool {
+    #[cfg(test)]
+    {
+        matches!(trial::mode(), trial::Mode::Both | trial::Mode::PlaneOnly | trial::Mode::EcefHeights)
+    }
+    #[cfg(not(test))]
+    {
+        false
+    }
+}
+
+/// Whether each wheel's height above the rows' plane comes from the CG's and the wheel's
+/// offset: (f)'s, in every build; the switch's ECEF-height mutations turn it off in the tests.
+pub(super) fn heights_from_cg() -> bool {
+    #[cfg(test)]
+    {
+        matches!(
+            trial::mode(),
+            trial::Mode::Both | trial::Mode::PlaneOnly | trial::Mode::GearPlane | trial::Mode::GearUnsigned
+        )
+    }
+    #[cfg(not(test))]
+    {
+        true
+    }
+}
+
+/// Whether a clear tread's point is taken onto its plane, the signed depth: (f)'s, in every
+/// build; the switch's unsigned modes and the bindings before (f) turn it off in the tests.
+fn signed_depth() -> bool {
+    #[cfg(test)]
+    {
+        matches!(
+            trial::mode(),
+            trial::Mode::Both
+                | trial::Mode::SignedOnly
+                | trial::Mode::EcefHeights
+                | trial::Mode::GearPlane
+                | trial::Mode::GearEcef
+        )
+    }
+    #[cfg(not(test))]
+    {
+        true
+    }
+}
+
+/// Whether every tire's rows go on (f)'s plane through the gear's three canonical ground points:
+/// in every build; the switch's other modes turn it off in the tests.
+pub(super) fn gear_plane() -> bool {
+    #[cfg(test)]
+    {
+        matches!(trial::mode(), trial::Mode::GearPlane | trial::Mode::GearUnsigned | trial::Mode::GearEcef)
+    }
+    #[cfg(not(test))]
+    {
+        true
+    }
+}
+
+/// Whether the struts' contacts are an assembly of their own, on their own surfaces, apart from
+/// the rows': (f)'s, in every build, with or without a rough ground; only the bindings before
+/// (f), a comparison in the tests, stand the struts on the rows' surfaces without one.
+pub(super) fn struts_apart() -> bool {
+    #[cfg(test)]
+    {
+        trial::mode() != trial::Mode::AsIs
+    }
+    #[cfg(not(test))]
+    {
+        true
+    }
+}
+
+/// Candidate (f)'s plane (m7-solver-convergence.md, "The proposal"): through the three wheels'
+/// canonical ground points, `points`, in the gear's order. Returns the unit normal, turned to
+/// `up`'s side (the ellipsoid's up at the CG), a point on the plane (the points' mean) and the
+/// CG's height above the plane; None where the points' triangle is degenerate, twice its area
+/// under [`DEGENERATE_TWICE_AREA_M2`] or not a number.
+pub(super) fn gear_plane_through(
+    points: [Vec3; solver::WHEELS],
+    position_ecef: Vec3,
+    up: Vec3,
+) -> Option<(Vec3, Vec3, f64)> {
+    let [a, b, c] = points;
+    let (ab, ac) = (sub(b, a), sub(c, a));
+    let m = cross(ab, ac);
+    let twice_area = hypot(&m);
+    if twice_area.is_nan() || twice_area < DEGENERATE_TWICE_AREA_M2 {
+        return None;
+    }
+    let n = scale(m, if dot(m, up) < 0.0 { -1.0 } else { 1.0 } / twice_area);
+    let point = add(a, scale(add(ab, ac), 1.0 / 3.0));
+    Some((n, point, dot(n, sub(position_ecef, point))))
+}
+
+/// Test-only: how far the bound rows moved a loaded wheel's rows, the largest over the wheels
+/// whose strut is compressed: from where the binding before (f) puts the point they act at (on
+/// the wheel's own canonical plane, a clear tread at its lowest point; `as_is` is the assembly
+/// on those planes) to where `rows` put it, in metres (m7-solver-convergence.md, gate 10).
+#[cfg(test)]
+pub(crate) fn rows_moved(attitude: Quat, as_is: &Assembly, rows: &Assembly, struts: &Assembly) -> f64 {
+    let attitude = qnormalize(attitude).unwrap();
+    (0..solver::WHEELS)
+        .filter_map(|i| {
+            let strut = struts.contacts[i]?;
+            let was = as_is.contacts[i]?;
+            let now = rows.contacts[i]?;
+            (strut.depth_m > 0.0).then(|| {
+                let up = unrotate(attitude, was.up_ecef);
+                hypot(&sub(now.surface_point_body, add(was.point_body, scale(up, was.depth_m.max(0.0)))))
+            })
+        })
+        .fold(0.0, f64::max)
+}
+
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Wheel {
     /// Wheel centre relative to the instantaneous body CG, in body axes.
@@ -110,6 +299,41 @@ impl Assembly {
         angle: f64,
         mut surface: impl FnMut(&GearDefinition, Vec3) -> Result<Option<Surface>, SimError>,
     ) -> Result<(Self, mass::Mass), SimError> {
+        let (mut wheels, caster) = Self::geometry(body, gear, steering, angle)?;
+        let gear: &[GearDefinition; solver::WHEELS] =
+            gear.try_into().map_err(|_| SimError::InvalidInput("ground gear count"))?;
+        for (g, wheel) in gear.iter().zip(&mut wheels) {
+            wheel.surface = surface(g, wheel.centre_body)?;
+        }
+        let assembly = Self::new(attitude, wheels, caster)?;
+        let mass = assembly.mass(
+            body.mass,
+            body.inertia,
+            gear.each_ref().map(|g| g.wheel_inertia),
+            steering.map(|d| d.inertia_kg_m2),
+        )?;
+        Ok((assembly, mass))
+    }
+
+    /// Each wheel's centre relative to the CG, in body axes and the gear's order, as
+    /// [`Assembly::from_gear`] gives it to its `surface` (the caster's swing included): for a
+    /// binding that reads the ground under every wheel before it builds any wheel's surface.
+    pub fn centres(
+        body: &MassProperties,
+        gear: &[GearDefinition],
+        steering: Option<&NoseSteeringDefinition>,
+        angle: f64,
+    ) -> Result<[Vec3; solver::WHEELS], SimError> {
+        Ok(Self::geometry(body, gear, steering, angle)?.0.map(|w| w.centre_body))
+    }
+
+    /// The gear's wheels, without surfaces, and the caster, checked.
+    fn geometry(
+        body: &MassProperties,
+        gear: &[GearDefinition],
+        steering: Option<&NoseSteeringDefinition>,
+        angle: f64,
+    ) -> Result<([Wheel; solver::WHEELS], Option<Caster>), SimError> {
         let gear: &[GearDefinition; solver::WHEELS] =
             gear.try_into().map_err(|_| SimError::InvalidInput("ground gear count"))?;
         for (i, g) in gear.iter().enumerate() {
@@ -155,20 +379,12 @@ impl Assembly {
         } else {
             return Err(SimError::InvalidInput("ground angle without caster"));
         };
-        for (g, wheel) in gear.iter().zip(&mut wheels) {
+        for wheel in &wheels {
             if !finite(wheel.centre_body) || !wheel.radius_m.is_finite() || wheel.radius_m <= 0.0 {
                 return Err(SimError::InvalidInput("ground wheel geometry"));
             }
-            wheel.surface = surface(g, wheel.centre_body)?;
         }
-        let assembly = Self::new(attitude, wheels, caster)?;
-        let mass = assembly.mass(
-            body.mass,
-            body.inertia,
-            gear.each_ref().map(|g| g.wheel_inertia),
-            steering.map(|d| d.inertia_kg_m2),
-        )?;
-        Ok((assembly, mass))
+        Ok((wheels, caster))
     }
 
     pub fn new(
@@ -223,7 +439,8 @@ impl Assembly {
             let point = add(wheel.centre_body, radial);
             let support_radius_m = wheel.radius_m * projected;
             let depth_m = support_radius_m - centre_height_m;
-            let surface_point = add(point, scale(up_body, depth_m.max(0.0)));
+            let surface_point =
+                add(point, scale(up_body, if signed_depth() { depth_m } else { depth_m.max(0.0) }));
             let forward_body = scale(cross(wheel.spin_axis_body, up_body), 1.0 / projected);
             let right_body = cross(forward_body, up_body);
             let forward = rotate(attitude, forward_body);
@@ -522,10 +739,15 @@ mod tests {
         near(dot(radial, w[0].spin_axis_body), 0.0, 1e-14);
         near(-dot(radial, up), c.support_radius_m, 1e-14);
         near(c.depth_m, c.support_radius_m - w[0].radius_m, 1e-15);
+        // Restated for candidate (f) before its gated run (m7-solver-convergence.md, "The tests
+        // (c) changes by design", item 1; the review, bus 43a9b027): a clear wheel's tread
+        // point is taken onto its plane, where it was its lowest point.
+        let up_body = unrotate([1.0, 0.0, 0.0, 0.0], up);
         assert!(
-            c.depth_m < 0.0 && c.surface_point_body == c.point_body,
-            "a clear wheel's tread is its lowest point"
+            c.depth_m < 0.0 && c.surface_point_body == add(c.point_body, scale(up_body, c.depth_m)),
+            "a clear wheel's tread point is taken onto its plane"
         );
+        near(w[0].radius_m + dot(up, sub(c.surface_point_body, w[0].centre_body)), 0.0, 1e-14);
         for direction in [c.forward_ecef, c.right_ecef] {
             near(norm(direction), 1.0, 1e-14);
             near(dot(direction, up), 0.0, 1e-14);
@@ -631,10 +853,15 @@ mod tests {
         let analytic = a.speeds(velocity).unwrap();
         let omega = [velocity[3], velocity[4], velocity[5]];
         let angular_speed = norm(omega);
+        // Restated for candidate (f) before its gated run (m7-solver-convergence.md, "The tests
+        // (c) changes by design", item 3; the review, bus 43a9b027): the marked point is the one
+        // the rows act at, the tread point on the plane, carried by the caster and the body, plus
+        // the tread's displacement by the wheel's spin at its lowest point.
         let position = |wheel: usize, dt: f64| {
-            let radial = sub(a.contacts[wheel].unwrap().point_body, w[wheel].centre_body);
-            let point =
-                add(w[wheel].centre_body, turn(w[wheel].spin_axis_body, velocity[6 + wheel] * dt, radial));
+            let contact = a.contacts[wheel].unwrap();
+            let radial = sub(contact.point_body, w[wheel].centre_body);
+            let spun = sub(turn(w[wheel].spin_axis_body, velocity[6 + wheel] * dt, radial), radial);
+            let point = add(contact.surface_point_body, spun);
             let point = if wheel == c.wheel {
                 add(c.pivot_body, turn(c.axis_body, velocity[9] * dt, sub(point, c.pivot_body)))
             } else {
@@ -673,7 +900,10 @@ mod tests {
                 let c = c.unwrap();
                 let f = add(scale(c.forward_ecef, impulses[3 * i]), scale(c.right_ecef, impulses[3 * i + 1]));
                 force = add(force, f);
-                torque = add(torque, cross(c.point_body, unrotate(q, f)));
+                // Restated for candidate (f) before its gated run (m7-solver-convergence.md, "The
+                // tests (c) changes by design", item 2; the review, bus 43a9b027): the moment
+                // about the point the rows act at.
+                torque = add(torque, cross(c.surface_point_body, unrotate(q, f)));
             }
             for i in 0..3 {
                 near(generalized[i], force[i], 1e-14);

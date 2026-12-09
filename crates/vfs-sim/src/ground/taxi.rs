@@ -212,12 +212,14 @@ pub(super) struct Bound {
     pub gradient: [f64; 2],
 }
 
-/// What [`Taxi::bind`] finds under the wheels.
+/// What [`Taxi::bind`] finds under the wheels, and whether the gear's plane is degenerate with a
+/// wheel inside the contact band (no wheel then has rows).
 struct Binding<'a> {
     assembly: Assembly,
     struts: Assembly,
     mass: Mass,
     materials: [Option<material::Properties<'a>>; 3],
+    degenerate: bool,
 }
 
 impl Ground {
@@ -502,10 +504,14 @@ impl Taxi {
         }
     }
 
-    /// The surfaces under the wheels at `s`'s pose: the tyres' rows and mass, the struts'
-    /// contacts, and each wheel's material. Without a rough ground the struts' contacts are the
-    /// tyres'. With one, each strut stands on its roughened surface and the tyres' rows stay on
-    /// the plane under it (docs/design/m7-bumps-and-materials.md).
+    /// The surfaces under the wheels at `s`'s pose, as production's binding takes them
+    /// (m7-solver-convergence.md, candidate (f)): the canonical sample under each wheel's centre,
+    /// all three first; every tire's rows on the plane through their ground points, each wheel's
+    /// centre height above it from the CG's; each strut on its own surface, the plane under it,
+    /// or with a rough ground that plane raised by the field (docs/design/m7-bumps-and-materials.md);
+    /// and each wheel's material. A wheel is bound only inside the contact band of its strut's
+    /// surface. Where the ground points' triangle is degenerate and a wheel is inside the band,
+    /// no wheel has rows and the binding says so.
     fn bind(&self, s: &State) -> Result<Binding<'_>, SimError> {
         let gear: &[GearDefinition; 3] =
             self.aircraft.gear.as_slice().try_into().map_err(|_| SimError::InvalidInput("taxi gear"))?;
@@ -513,6 +519,35 @@ impl Taxi {
         let body = mass_properties(&self.aircraft, self.legacy.fuel);
         let mut materials = [None; 3];
         let mut strut_surfaces = [None; 3];
+        let mut canonical_surfaces = [None; 3];
+        // Test-only comparison: candidate (c)'s plane under the CG, as production's binding takes
+        // it (off unless the switch sets it).
+        let common = super::assembly::one_plane().then(|| {
+            let at = from_ecef(s.position_ecef);
+            let sample = self.terrain.sample(at.lat, at.lon);
+            let up_ecef = unit(sample.normal);
+            let plane = to_ecef(at.lat, at.lon, sample.height_ellipsoid);
+            (up_ecef, plane, dot(up_ecef, sub(s.position_ecef, plane)))
+        });
+        // The canonical sample under each wheel's centre, before any wheel's surface is built.
+        let sampled =
+            Assembly::centres(&body, &self.aircraft.gear, Some(steering), s.caster_angle)?.map(|centre| {
+                let centre_ecef = add(s.position_ecef, rotate(s.attitude, centre));
+                let at = from_ecef(centre_ecef);
+                (centre_ecef, at.lat, at.lon, self.terrain.sample(at.lat, at.lon))
+            });
+        // (f)'s plane through the three ground points.
+        let gear_plane = super::assembly::gear_plane().then(|| {
+            let at = from_ecef(s.position_ecef);
+            super::assembly::gear_plane_through(
+                sampled.each_ref().map(|(_, lat, lon, sample)| to_ecef(*lat, *lon, sample.height_ellipsoid)),
+                s.position_ecef,
+                scale(ned_basis(at.lat, at.lon)[2], -1.0),
+            )
+        });
+        let degenerate_plane = matches!(gear_plane, Some(None));
+        let mut degenerate = false;
+        let common = common.or(gear_plane.flatten());
         let (assembly, mass) = Assembly::from_gear(
             s.attitude,
             &body,
@@ -522,11 +557,10 @@ impl Taxi {
             |g, centre| {
                 let index =
                     gear.iter().position(|x| x.id == g.id).ok_or(SimError::InvalidInput("taxi gear"))?;
-                let centre_ecef = add(s.position_ecef, rotate(s.attitude, centre));
-                let at = from_ecef(centre_ecef);
-                let mut sample = self.terrain.sample(at.lat, at.lon);
+                let (centre_ecef, lat, lon, sample) = &sampled[index];
+                let (centre_ecef, mut sample) = (*centre_ecef, sample.clone());
                 let plane_up = unit(sample.normal);
-                let plane = to_ecef(at.lat, at.lon, sample.height_ellipsoid);
+                let plane = to_ecef(*lat, *lon, sample.height_ellipsoid);
                 let mut up_ecef = plane_up;
                 let mut ground = plane;
                 if let Some(rough) = &self.ground {
@@ -556,40 +590,78 @@ impl Taxi {
                 }
                 materials[index] = Some(material::resolve(&sample, None, &self.profile)?);
                 strut_surfaces[index] = Some(Surface { up_ecef, centre_height_m });
-                Ok(Some(Surface {
-                    up_ecef: plane_up,
-                    centre_height_m: dot(plane_up, sub(centre_ecef, plane)),
+                let canonical =
+                    Surface { up_ecef: plane_up, centre_height_m: dot(plane_up, sub(centre_ecef, plane)) };
+                canonical_surfaces[index] = Some(canonical);
+                if degenerate_plane {
+                    degenerate = true;
+                    return Ok(None);
+                }
+                Ok(Some(match common {
+                    Some((up_ecef, plane, cg_height_m)) => Surface {
+                        up_ecef,
+                        centre_height_m: if super::assembly::heights_from_cg() {
+                            cg_height_m + dot(up_ecef, rotate(s.attitude, centre))
+                        } else {
+                            dot(up_ecef, sub(centre_ecef, plane))
+                        },
+                    },
+                    None => canonical,
                 }))
             },
         )?;
-        let struts = match self.ground {
-            None => assembly,
-            Some(_) => {
-                Assembly::from_gear(
-                    s.attitude,
-                    &body,
-                    &self.aircraft.gear,
-                    Some(steering),
-                    s.caster_angle,
-                    |g, _| Ok(gear.iter().position(|x| x.id == g.id).and_then(|i| strut_surfaces[i])),
-                )?
-                .0
-            }
+        let struts = if self.ground.is_none() && !super::assembly::struts_apart() {
+            assembly
+        } else {
+            Assembly::from_gear(
+                s.attitude,
+                &body,
+                &self.aircraft.gear,
+                Some(steering),
+                s.caster_angle,
+                |g, _| Ok(gear.iter().position(|x| x.id == g.id).and_then(|i| strut_surfaces[i])),
+            )?
+            .0
         };
-        Ok(Binding { assembly, struts, mass, materials })
+        if super::assembly::struts_apart() && super::solver::capture::stats_on() {
+            let as_is = Assembly::from_gear(
+                s.attitude,
+                &body,
+                &self.aircraft.gear,
+                Some(steering),
+                s.caster_angle,
+                |g, _| Ok(gear.iter().position(|x| x.id == g.id).and_then(|i| canonical_surfaces[i])),
+            )?
+            .0;
+            super::solver::capture::moved(super::assembly::rows_moved(
+                s.attitude, &as_is, &assembly, &struts,
+            ));
+        }
+        Ok(Binding { assembly, struts, mass, materials, degenerate })
     }
 
-    fn prepare<'a>(&'a self, s: &State, controls: &Controls, h: f64) -> Result<Prepared<'a>, SimError> {
+    /// A substep's solver input at `s`, the force it applies without gravity or the tires left in
+    /// `applied`; None where the gear's plane is degenerate with a wheel in the band (no wheel has
+    /// rows, and the substep isn't solved; the force stands, the struts on their own surfaces).
+    fn prepare<'a>(
+        &'a self,
+        s: &State,
+        controls: &Controls,
+        h: f64,
+    ) -> Result<Option<Prepared<'a>>, SimError> {
         let gear: &[GearDefinition; 3] =
             self.aircraft.gear.as_slice().try_into().map_err(|_| SimError::InvalidInput("taxi gear"))?;
         let steering = self.profile.steering.as_ref().ok_or(SimError::InvalidInput("taxi steering"))?;
-        let Binding { assembly, struts, mass, materials } = self.bind(s)?;
+        let Binding { assembly, struts, mass, materials, degenerate } = self.bind(s)?;
         let rolling = materials.map(|m| m.map_or(0.0, |m| m.rolling_resistance));
         let held = support(s, &struts, &mass, gear, rolling, self.profile.rolling_reference_speed_mps)?;
         let forces = evaluate_forces_faded_downwash(&self.probe(s), controls, &self.env, &self.smooth)?;
         let at = from_ecef(s.position_ecef);
         let gravity = scale(ned_basis(at.lat, at.lon)[2], normal_gravity(at.lat, at.altitude));
         self.applied.set(add(rotate(s.attitude, forces.force), held.loads.force_ecef));
+        if degenerate {
+            return Ok(None);
+        }
         let loads = Loads {
             force_ecef: self.applied.get(),
             gravity_ecef: gravity,
@@ -610,14 +682,15 @@ impl Taxi {
                 brake_impulse_ns: brakes[i].clamp(0.0, 1.0) * gear[i].brake_torque * h / gear[i].radius,
             }
         });
-        Ok(Prepared {
+        let prepared = Prepared {
             assembly,
             mass,
             predicted_velocity,
             limits,
             caster: Some((steering.caster_limit_rad, steering.trail_m)),
             linkage: Some(Linkage { definition: steering, pedal: controls.rudder.clamp(-1.0, 1.0) }),
-        })
+        };
+        Ok(Some(prepared))
     }
 
     /// One 1/120 s tick: its contact substeps ([`Taxi::substeps`]), then the engine, fuel and
@@ -643,7 +716,9 @@ impl Taxi {
         let limits = std::cell::Cell::new([[none; 3]; N]);
         let substep = std::cell::Cell::new(0);
         let (next, diagnostics) = tick_with::<N>(&self.state, self.legacy.time, self.policy(), |_, h, s| {
-            let prepared = self.prepare(s, controls, h)?;
+            // The bare harness has no crash rule: a degenerate gear plane is an error here.
+            let prepared =
+                self.prepare(s, controls, h)?.ok_or(SimError::InvalidInput("ground gear plane"))?;
             let mut all = limits.get();
             all[substep.get()] = prepared.limits;
             limits.set(all);
@@ -817,11 +892,17 @@ impl Taxi {
         let mut substeps = Vec::with_capacity(4);
         let mut force = [0.0; 3];
         for i in 0..4 {
+            let before = self.legacy.clone();
             crate::systems::prepare(&mut self.legacy, controls, &self.aircraft, h, false);
             if fault == Some(i) {
                 return Err(SimError::InvalidInput("taxi injected fault").into());
             }
-            let prepared = self.prepare(&self.state, controls, h)?;
+            // A degenerate gear plane with a wheel in the band ends the flight as crashed, the
+            // substeps already flown standing, as production's tick does.
+            let Some(prepared) = self.prepare(&self.state, controls, h)? else {
+                self.legacy = SimulationState { crashed: true, ..before };
+                break;
+            };
             let (limits, assembly, applied) = (prepared.limits, prepared.assembly, self.applied.get());
             let (next, diagnostics) = substep(&self.state, policy, h, prepared)?;
             self.state = next;
@@ -851,7 +932,7 @@ impl Taxi {
         let memory = self.memory_of(&self.state)?;
         if let Some(live) = &mut self.live {
             live.memory = memory;
-            live.mean_force = Some(scale(force, 1.0 / substeps.len() as f64));
+            live.mean_force = (!substeps.is_empty()).then(|| scale(force, 1.0 / substeps.len() as f64));
         }
         Ok(substeps)
     }
@@ -909,7 +990,7 @@ impl Taxi {
         let s = &self.state;
         let gear: &[GearDefinition; 3] =
             self.aircraft.gear.as_slice().try_into().map_err(|_| SimError::InvalidInput("taxi gear"))?;
-        let Binding { assembly, struts, mass, materials } = self.bind(s)?;
+        let Binding { assembly, struts, mass, materials, .. } = self.bind(s)?;
         let rolling = materials.map(|m| m.map_or(0.0, |m| m.rolling_resistance));
         let held = support(s, &struts, &mass, gear, rolling, self.profile.rolling_reference_speed_mps)?;
         let found = materials.map(|m| m.map(|m| (m.material, m.inferred)));
@@ -1223,8 +1304,8 @@ pub(super) mod tests {
     /// The same gate's stops and rest: at 5, 15 and 30 kt the caster kicked from 25 degrees
     /// towards each stop at 40 rad/s meets it, never passes it, and comes back to within 10%
     /// of the kick inside 5 s. Parked, a kick either way of 5 degrees, and of nothing at 3
-    /// rad/s, stays bounded: the angle never grows past the kick (a stationary tyre may hold it
-    /// off centre) and the aircraft doesn't move.
+    /// rad/s, stays bounded: the angle never grows past the kick as applied (a stationary tyre
+    /// may hold it off centre) and the aircraft doesn't move.
     #[test]
     fn a_nosewheel_kicked_into_its_stops_or_parked_stays_bounded() {
         let limit = 30.0 + 1e-9;
@@ -1255,9 +1336,72 @@ pub(super) mod tests {
                 k.fastest,
                 k.residual
             );
-            assert!(k.envelope(1.0, 10.0) <= bound && bound <= angle.abs().max(1.0), "{angle} {rate}");
+            // Restated before candidate (f)'s gated run (m7-solver-convergence.md, "The parked
+            // kick's check, for review"; the review, bus 43a9b027): against the kick as applied,
+            // `k.start`, which is the nominal angle only to within a unit in its last place.
+            assert!(k.envelope(1.0, 10.0) <= bound && bound <= k.start.abs().max(1.0), "{angle} {rate}");
             assert!(k.fastest <= 0.001 && k.residual <= 1e-6, "{angle} {rate}");
         }
+    }
+
+    /// Not a gate: the solver-convergence trial's look at the shimmy gate's parked kicks
+    /// (m7-solver-convergence.md), in each mode of the test-only switch (as-is is the binding
+    /// before (f), the gear plane (f) as bound), every angle in full.
+    #[test]
+    #[ignore = "trial; by hand"]
+    fn trial_parked_kicks() {
+        use crate::ground::assembly::trial::{MODE, Mode};
+        // The harness's binding, then the adapter prototype's (production's `live::bind`), as
+        // `the_shimmy_gates_pass_through_the_prototype` flies it.
+        for (path, live) in [("harness", false), ("prototype", true)] {
+            LIVE.set(live);
+            for mode in [
+                Mode::AsIs,
+                Mode::Both,
+                Mode::PlaneOnly,
+                Mode::SignedOnly,
+                Mode::EcefHeights,
+                Mode::GearPlane,
+            ] {
+                MODE.with(|m| m.set(Some(mode)));
+                for (angle, rate) in [(5.0, 0.0), (-5.0, 0.0), (0.0, 3.0), (0.0, -3.0)] {
+                    let k = kick(0.0, angle, rate);
+                    let bound = k.envelope(0.0, 1.0);
+                    eprintln!(
+                        "{path}, {mode:?}, parked, kicked {angle:+} deg at {rate:+} rad/s: start {:?}, first second {bound:?}, after {:?}, end {:?}, fastest {:e} m/s, residual {:e} m/s",
+                        k.start,
+                        k.envelope(1.0, 10.0),
+                        k.angles.last().unwrap(),
+                        k.fastest,
+                        k.residual
+                    );
+                }
+            }
+        }
+        LIVE.set(false);
+    }
+
+    /// Not a gate: under the switch's mode (`VFS_TRIAL_COMMON_PLANE`), the two parts of step 2's
+    /// gate 3 that a failed parked kick stops before they run: the stops' and parked kicks,
+    /// flown without the shimmy gate's assertions, and the energy gate, each through the
+    /// prototype and production, which must be identical.
+    #[test]
+    #[ignore = "trial; by hand"]
+    fn trial_kicks_and_energy_through_production() {
+        fn kicks() {
+            for knots in [5.0, 15.0, 30.0] {
+                for side in [1.0, -1.0] {
+                    kick(knots, 25.0 * side, 40.0 * side);
+                }
+            }
+            for (angle, rate) in [(5.0, 0.0), (-5.0, 0.0), (0.0, 3.0), (0.0, -3.0)] {
+                kick(0.0, angle, rate);
+            }
+        }
+        the_same_through_production(&[
+            ("shimmy into the stops, unasserted", kicks),
+            ("energy", with_the_engine_off_the_contact_never_adds_energy),
+        ]);
     }
 
     /// Straight on the level with full fuel at `knots` (0: settled at rest), the throttle's PI
@@ -3262,6 +3406,199 @@ pub(super) mod tests {
             charge(&on.0)
         );
         assert_ne!(format!("{:?}", off.0.systems), format!("{:?}", on.0.systems));
+    }
+
+    /// The prototype's parked taxi turned 85 degrees right wing down about the body's x axis, at
+    /// rest, and moved along the plane's normal until its lowest wheel's centre is `clearance`
+    /// above the plane plus its radius, each wheel's height measured as the binding measures its
+    /// strut's on the canonical surface; in contact mode, so a tick takes the contact path
+    /// wherever the CG is. With the state, the lowest wheel's id and the CG's height above the
+    /// plane, m (m7-solver-convergence.md, gate 11).
+    fn banked(clearance: f64) -> (Taxi, SimulationState, String, f64) {
+        use vfs_core::math::{q_euler, qmul};
+        let taxi = Taxi::live(0.0, 144.0, [0.0; 2]).unwrap();
+        let parked = &taxi.legacy;
+        let attitude = qmul(parked.attitude, q_euler(85.0 * DEG, 0.0, 0.0));
+        let height = |x: Vec3| {
+            let at = from_ecef(x);
+            let sample = taxi.terrain.sample(at.lat, at.lon);
+            dot(unit(sample.normal), sub(x, to_ecef(at.lat, at.lon, sample.height_ellipsoid)))
+        };
+        let body = mass_properties(&taxi.aircraft, parked.fuel);
+        let centres = Assembly::centres(
+            &body,
+            &taxi.aircraft.gear,
+            taxi.profile.steering.as_ref(),
+            taxi.state.caster_angle,
+        )
+        .unwrap();
+        let clear = |position: Vec3| {
+            centres
+                .map(|c| height(add(position, rotate(attitude, c))))
+                .iter()
+                .zip(&taxi.aircraft.gear)
+                .map(|(h, g)| (h - g.radius, g.id.clone()))
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+                .unwrap()
+        };
+        let (low, _) = clear(parked.position);
+        let position = add(parked.position, scale(taxi.up(), clearance - low));
+        let (low, id) = clear(position);
+        assert!((low - clearance).abs() < 1e-6, "{low} for {clearance}");
+        let posed = SimulationState {
+            position,
+            velocity: [0.0; 3],
+            attitude,
+            omega: unrotate(attitude, EARTH_RATE),
+            wheels: [0.0; 3],
+            contact_mode: true,
+            ..parked.clone()
+        };
+        let cg_height = height(position);
+        (taxi, posed, id, cg_height)
+    }
+
+    /// m7-solver-convergence.md, gate 11: the trainer at 85 degrees of bank, its low main's
+    /// wheel inside the contact band and the CG over 0.4 m above the plane, where the gear's plane
+    /// is degenerate. Through the prototype the tick ends with the state crashed where it started,
+    /// no substep flown; through production's engine the same, and the engine paused with
+    /// `PauseReason::Crashed`, not `GroundSolveFailed` or an error. Raised clear of the band at
+    /// the same attitude it flies the tick on through both, its four substeps solved.
+    #[test]
+    fn a_degenerate_gear_plane_ends_the_flight_as_crashed() {
+        for clearance in [0.1, 0.6] {
+            let degenerate = clearance <= CONTACT_BAND_M;
+            let (mut taxi, posed, id, cg_height) = banked(clearance);
+            let live = taxi.live.as_ref().unwrap();
+            let (memory, running) = (live.memory.clone(), live.running);
+            let controls =
+                checked_controls(&Controls { systems: Some(running), ..neutral_controls() }).unwrap();
+            taxi.resume(posed.clone(), memory).unwrap();
+            let binding = taxi.bind(&taxi.state).unwrap();
+            let twice_area = {
+                let body = mass_properties(&taxi.aircraft, taxi.legacy.fuel);
+                let points = Assembly::centres(
+                    &body,
+                    &taxi.aircraft.gear,
+                    taxi.profile.steering.as_ref(),
+                    taxi.state.caster_angle,
+                )
+                .unwrap()
+                .map(|c| {
+                    let x = from_ecef(add(taxi.state.position_ecef, rotate(taxi.state.attitude, c)));
+                    to_ecef(x.lat, x.lon, taxi.terrain.sample(x.lat, x.lon).height_ellipsoid)
+                });
+                hypot(&cross(sub(points[1], points[0]), sub(points[2], points[0])))
+            };
+            eprintln!(
+                "{clearance} m clear: lowest wheel {id}, the CG {cg_height:.3} m above the plane, the ground points' twice-area {twice_area:.4} m^2, degenerate {}",
+                binding.degenerate
+            );
+            assert_eq!(id, "right-main");
+            assert!(cg_height > 0.4 && twice_area < super::super::assembly::DEGENERATE_TWICE_AREA_M2);
+            assert_eq!(binding.degenerate, degenerate);
+            if degenerate {
+                assert!(binding.assembly.contacts.iter().all(Option::is_none));
+            }
+            let at_rest = bits(&posed);
+            let substeps = taxi.tick(&controls).unwrap();
+            if degenerate {
+                assert!(substeps.is_empty() && taxi.legacy.crashed);
+                assert_eq!(bits(&SimulationState { crashed: false, ..taxi.legacy.clone() }), at_rest);
+                assert!(taxi.tick(&controls).unwrap().is_empty(), "a crashed flight flies on");
+            } else {
+                assert!(substeps.len() == 4 && !taxi.legacy.crashed && taxi.legacy.contact_mode);
+                assert_ne!(bits(&taxi.legacy), at_rest);
+            }
+
+            let (mut fresh, ..) = banked(clearance);
+            let memory = fresh.live.as_ref().unwrap().memory.clone();
+            fresh.resume(posed.clone(), memory).unwrap();
+            let (installation, public) = installed(&fresh);
+            let _admit = super::super::live::Admit::new();
+            let mut engine = crate::engine::SimulationEngine::from_state(
+                fresh.env.clone(),
+                public,
+                controls,
+                installation,
+            )
+            .unwrap();
+            engine.paused = false;
+            let snapshot = engine.step().unwrap();
+            let reason = format!("{:?}", engine.pause_reason);
+            eprintln!(
+                "  through production: paused {}, crashed {}, reason {reason}, {} tick",
+                snapshot.paused,
+                engine.state.crashed,
+                engine.ticks()
+            );
+            let without = |s: &SimulationState| {
+                bits(&SimulationState { flight_model: None, crashed: false, ..s.clone() })
+            };
+            if degenerate {
+                assert!(snapshot.paused && engine.state.crashed);
+                assert!(matches!(engine.pause_reason, Some(crate::engine::PauseReason::Crashed)), "{reason}");
+                assert_eq!(without(&engine.state), without(&posed));
+            } else {
+                assert!(!snapshot.paused && !engine.state.crashed && engine.pause_reason.is_none());
+                assert_ne!(without(&engine.state), without(&posed));
+            }
+        }
+    }
+
+    /// m7-solver-convergence.md, gate 12: one production bind reads the terrain three times, at
+    /// the wheels' centres' latitudes and longitudes in the gear's order, with every wheel inside
+    /// the contact band (the parked taxi) and with none (the same raised 1 m), through a sampler
+    /// that counts what it is asked.
+    #[test]
+    fn a_bind_samples_the_terrain_under_each_wheel_once() {
+        #[derive(Debug)]
+        struct Counting {
+            terrain: Arc<AnalyticTerrain>,
+            probes: std::sync::Mutex<Vec<(f64, f64)>>,
+        }
+        impl TerrainSampler for Counting {
+            fn sample(&self, lat: f64, lon: f64) -> TerrainSample {
+                self.probes.lock().unwrap().push((lat, lon));
+                self.terrain.sample(lat, lon)
+            }
+            fn geoid(&self, lat: f64, lon: f64) -> f64 {
+                self.terrain.geoid(lat, lon)
+            }
+            fn ready(&self, lat: f64, lon: f64) -> bool {
+                self.terrain.ready(lat, lon)
+            }
+            fn replay_identity(&self, lat: f64, lon: f64) -> Option<String> {
+                self.terrain.replay_identity(lat, lon)
+            }
+        }
+        let taxi = Taxi::live(0.0, 144.0, [0.0; 2]).unwrap();
+        let (installation, parked) = installed(&taxi);
+        let parked = SimulationState { contact_mode: true, ..parked };
+        let raised = SimulationState { position: add(parked.position, taxi.up()), ..parked.clone() };
+        let body = mass_properties(&taxi.aircraft, parked.fuel);
+        let centres = Assembly::centres(
+            &body,
+            &taxi.aircraft.gear,
+            taxi.profile.steering.as_ref(),
+            taxi.state.caster_angle,
+        )
+        .unwrap();
+        for (s, every) in [(&parked, true), (&raised, false)] {
+            let counting = Arc::new(Counting { terrain: taxi.terrain.clone(), probes: Default::default() });
+            let env = EnvironmentSnapshot { terrain: counting.clone(), ..taxi.env.clone() };
+            let bound = super::super::live::bound(s, &env, &installation, &taxi.profile).unwrap();
+            let probes = counting.probes.lock().unwrap().clone();
+            let expected = centres.map(|c| {
+                let at = from_ecef(add(s.position, rotate(s.attitude, c)));
+                (at.lat, at.lon)
+            });
+            eprintln!("struts bound {bound:?}: {} terrain samples", probes.len());
+            assert_eq!(bound, [every; 3]);
+            let bits =
+                |p: &[(f64, f64)]| p.iter().map(|(a, b)| (a.to_bits(), b.to_bits())).collect::<Vec<_>>();
+            assert_eq!(bits(&probes), bits(&expected));
+        }
     }
 
     /// Step 2's gate 1, the part this module can check: through the public dispatcher, the

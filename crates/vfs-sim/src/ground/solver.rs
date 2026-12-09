@@ -343,7 +343,454 @@ pub(crate) fn solve_with_stop(
     stop: Option<Stop>,
     available_energy_j: f64,
 ) -> Result<Solution, Failure> {
-    sweep(a, velocity, limits, stop, available_energy_j, true)
+    let outcome = sweep(a, velocity, limits, stop, available_energy_j, true);
+    #[cfg(test)]
+    capture::record(a, velocity, limits, stop, available_energy_j, &outcome);
+    outcome
+}
+
+/// Test-only: the solves' inputs and outcomes, kept on this thread while a [`capture::Capture`]
+/// lives, for the convergence diagnosis (m7-solver-convergence.md). It only records: no solve
+/// reads it, and without a live `Capture` it keeps nothing.
+#[cfg(test)]
+pub(crate) mod capture {
+    use super::{Failure, Limits, Matrix, ROWS, Solution, Stop, WHEELS};
+    use std::{cell::RefCell, collections::VecDeque, fmt::Write};
+
+    /// How many of the latest solves are kept whatever their residual: more than one tick's
+    /// worst case (four substeps of seven mode passes, each a free and a stop solve).
+    pub(crate) const RECENT: usize = 64;
+
+    /// One solve, exactly as `solve_with_stop` was called, and what it returned.
+    #[derive(Clone, Debug)]
+    pub(crate) struct Captured {
+        /// The thread's count of solves before this one.
+        pub index: usize,
+        pub a: Matrix,
+        pub velocity: [f64; ROWS],
+        pub limits: [Limits; WHEELS],
+        pub stop: Option<Stop>,
+        pub available_energy_j: f64,
+        pub outcome: Result<Solution, Failure>,
+        /// The integrator's note for this solve, where it left one.
+        pub note: Option<Note>,
+    }
+
+    /// What the integrator was solving: its mode pass (from 1) and the mode bits it tried.
+    #[derive(Clone, Copy, Debug)]
+    pub(crate) struct Note {
+        pub mode_pass: usize,
+        pub tyre_static: [bool; WHEELS],
+        pub brake_static: [bool; WHEELS],
+        /// The rows' Jacobian (ECEF linear, body angular, the wheels' and the caster's rates)
+        /// and the free prediction they act on, so the system's origin can be read back.
+        pub rows: [[f64; 10]; ROWS],
+        pub predicted: [f64; 10],
+        /// Each wheel's strut compression, m; NaN for a wheel with no surface.
+        pub depth_m: [f64; WHEELS],
+    }
+
+    /// The integrator's context for the solves that follow, until it leaves another.
+    pub(crate) fn note(note: Note) {
+        LAST_NOTE.with(|n| n.set(Some(note)));
+        LOG.with(|log| {
+            if let Some(log) = log.borrow_mut().as_mut() {
+                log.note = Some(note);
+            }
+        });
+    }
+
+    #[derive(Default)]
+    struct Log {
+        note: Option<Note>,
+        keep_from_mps: f64,
+        solves: usize,
+        recent: VecDeque<Captured>,
+        kept: Vec<Captured>,
+        residuals: Vec<f64>,
+    }
+
+    thread_local! {
+        static LOG: RefCell<Option<Log>> = const { RefCell::new(None) };
+    }
+
+    /// The residual a solve returned, or the one it failed with; None for a failure that has none.
+    pub(crate) fn residual(outcome: &Result<Solution, Failure>) -> Option<f64> {
+        match outcome {
+            Ok(solution) => Some(solution.residual_mps),
+            Err(Failure::NotConverged { residual_mps }) => Some(*residual_mps),
+            Err(_) => None,
+        }
+    }
+
+    pub(super) fn record(
+        a: &Matrix,
+        velocity: [f64; ROWS],
+        limits: [Limits; WHEELS],
+        stop: Option<Stop>,
+        available_energy_j: f64,
+        outcome: &Result<Solution, Failure>,
+    ) {
+        if let Some(dir) = std::env::var_os("VFS_SOLVER_STATS") {
+            STATS.with(|stats| {
+                let mut stats = stats.borrow_mut();
+                let stats = stats.get_or_insert_with(|| Stats::new(dir));
+                let (index, before) = (stats.solves, stats.largest_residual_mps);
+                stats.add(a, velocity, limits, stop.is_some(), outcome);
+                let captured = || Captured {
+                    index,
+                    a: *a,
+                    velocity,
+                    limits,
+                    stop,
+                    available_energy_j,
+                    outcome: *outcome,
+                    note: LAST_NOTE.with(std::cell::Cell::get),
+                };
+                if residual(outcome).is_some_and(|r| r > before) {
+                    stats.largest_system = Some(captured());
+                }
+                if stats.at == Some(index) {
+                    stats.at_system = Some(captured());
+                }
+            });
+        }
+        LOG.with(|log| {
+            let mut log = log.borrow_mut();
+            let Some(log) = log.as_mut() else { return };
+            let captured = Captured {
+                index: log.solves,
+                a: *a,
+                velocity,
+                limits,
+                stop,
+                available_energy_j,
+                outcome: *outcome,
+                note: log.note,
+            };
+            log.solves += 1;
+            let residual = residual(outcome);
+            log.residuals.push(residual.unwrap_or(f64::NAN));
+            if outcome.is_err() || residual.is_some_and(|r| r >= log.keep_from_mps) {
+                log.kept.push(captured.clone());
+            }
+            if log.recent.len() == RECENT {
+                log.recent.pop_front();
+            }
+            log.recent.push_back(captured);
+        });
+    }
+
+    /// With `VFS_SOLVER_STATS` naming a directory, every test thread's solves summarized, and
+    /// written there as one JSON file when the thread ends: the residuals by decade, and for the
+    /// most alike pair of tyre lateral rows (effective-mass correlation past 1 - 1e-6) the
+    /// difference of their free speeds, `mismatch`, where both tyres end inside their discs.
+    /// That difference is what the sweeps can't remove from two such rows
+    /// (m7-solver-convergence.md).
+    struct Stats {
+        dir: std::ffi::OsString,
+        solves: usize,
+        failures: usize,
+        largest_residual_mps: f64,
+        decades: std::collections::BTreeMap<i32, usize>,
+        /// Solves with an alike pair whose tyres both had room.
+        paired: usize,
+        /// Of those, the ones whose two tyres ended inside their discs, by mismatch decade.
+        inside: usize,
+        inside_decades: std::collections::BTreeMap<i32, usize>,
+        /// And by their residual's decade.
+        inside_residual_decades: std::collections::BTreeMap<i32, usize>,
+        /// The largest mismatches with both inside (or failed): (mismatch, residual, solve).
+        worst: Vec<(f64, f64, usize)>,
+        /// The largest residuals: (residual, solve, kind), the kind 0 with no alike pair, 1 with
+        /// one not both inside, 2 with both inside, plus 10 with a stop row.
+        largest: Vec<(f64, usize, u8)>,
+        /// The solve with the largest residual, whole, for the replica.
+        largest_system: Option<Captured>,
+        /// `VFS_SOLVER_STATS_AT`: one solve's index on each thread, kept whatever its residual,
+        /// so a solve found in one run can be read back from another.
+        at: Option<usize>,
+        at_system: Option<Captured>,
+    }
+
+    fn decade(x: f64) -> i32 {
+        if x > 0.0 { libm::floor(libm::log10(x)) as i32 } else { -99 }
+    }
+
+    impl Stats {
+        fn new(dir: std::ffi::OsString) -> Self {
+            Self {
+                dir,
+                solves: 0,
+                failures: 0,
+                largest_residual_mps: 0.0,
+                decades: Default::default(),
+                paired: 0,
+                inside: 0,
+                inside_decades: Default::default(),
+                inside_residual_decades: Default::default(),
+                worst: Vec::new(),
+                largest: Vec::new(),
+                largest_system: None,
+                at: std::env::var("VFS_SOLVER_STATS_AT").ok().and_then(|v| v.parse().ok()),
+                at_system: None,
+            }
+        }
+
+        fn add(
+            &mut self,
+            a: &Matrix,
+            velocity: [f64; ROWS],
+            limits: [Limits; WHEELS],
+            stop: bool,
+            outcome: &Result<Solution, Failure>,
+        ) {
+            let index = self.solves;
+            self.solves += 1;
+            self.failures += usize::from(outcome.is_err());
+            let residual = residual(outcome).unwrap_or(f64::NAN);
+            if residual.is_finite() {
+                self.largest_residual_mps = self.largest_residual_mps.max(residual);
+                *self.decades.entry(decade(residual)).or_default() += 1;
+            }
+            let kind = self.pair(a, velocity, limits, outcome, residual, index);
+            if residual.is_finite() {
+                self.largest.push((residual, index, kind + if stop { 10 } else { 0 }));
+                self.largest.sort_by(|x, y| y.0.total_cmp(&x.0));
+                self.largest.truncate(5);
+            }
+        }
+
+        /// Counts the solve's alike pair, if any; returns its kind (see `largest`).
+        fn pair(
+            &mut self,
+            a: &Matrix,
+            velocity: [f64; ROWS],
+            limits: [Limits; WHEELS],
+            outcome: &Result<Solution, Failure>,
+            residual: f64,
+            index: usize,
+        ) -> u8 {
+            let mut pair = None;
+            let mut alike = 1.0 - 1e-6;
+            for i in 0..WHEELS {
+                for j in i + 1..WHEELS {
+                    let (p, q) = (3 * i + 1, 3 * j + 1);
+                    let room = limits[i].tire > 0.0 && limits[j].tire > 0.0;
+                    let correlation = a[p][q] / libm::sqrt(a[p][p] * a[q][q]);
+                    if room && correlation > alike {
+                        alike = correlation;
+                        pair = Some((i, j));
+                    }
+                }
+            }
+            let Some((i, j)) = pair else { return 0 };
+            self.paired += 1;
+            let inside = |w: usize| match outcome {
+                Ok(s) => super::hypot(&s.impulses[3 * w..3 * w + 2]) < limits[w].tire * (1.0 - 1e-9),
+                Err(_) => true,
+            };
+            if !(inside(i) && inside(j)) {
+                return 1;
+            }
+            self.inside += 1;
+            let mismatch = (velocity[3 * i + 1] - velocity[3 * j + 1]).abs();
+            *self.inside_decades.entry(decade(mismatch)).or_default() += 1;
+            if residual.is_finite() {
+                *self.inside_residual_decades.entry(decade(residual)).or_default() += 1;
+            }
+            self.worst.push((mismatch, residual, index));
+            self.worst.sort_by(|x, y| y.0.total_cmp(&x.0));
+            self.worst.truncate(5);
+            2
+        }
+    }
+
+    fn pairs(decades: &std::collections::BTreeMap<i32, usize>) -> Vec<[i64; 2]> {
+        decades.iter().map(|(k, v)| [i64::from(*k), *v as i64]).collect()
+    }
+
+    impl Drop for Stats {
+        fn drop(&mut self) {
+            let thread = std::thread::current();
+            let name = thread.name().unwrap_or("unnamed").replace([':', '/', ' '], "_");
+            let json = format!(
+                "{{\"test\":{:?},\"solves\":{},\"failures\":{},\"largest_residual_mps\":{:?},\"decades\":{:?},\"paired\":{},\"inside\":{},\"inside_mismatch_decades\":{:?},\"inside_residual_decades\":{:?},\"worst\":{:?},\"largest\":{:?},\"largest_row_move_m\":{:?}}}\n",
+                thread.name().unwrap_or("unnamed"),
+                self.solves,
+                self.failures,
+                self.largest_residual_mps,
+                pairs(&self.decades),
+                self.paired,
+                self.inside,
+                pairs(&self.inside_decades),
+                pairs(&self.inside_residual_decades),
+                self.worst
+                    .iter()
+                    .map(|(m, r, i)| [*m, if r.is_finite() { *r } else { -1.0 }, *i as f64])
+                    .collect::<Vec<_>>(),
+                self.largest.iter().map(|(r, i, k)| [*r, *i as f64, f64::from(*k)]).collect::<Vec<_>>(),
+                MOVED.with(std::cell::Cell::get)
+            );
+            let path = std::path::Path::new(&self.dir).join(format!("{name}.json"));
+            let _ = std::fs::create_dir_all(&self.dir);
+            let _ = std::fs::write(path, json);
+            if let Some(system) = &self.largest_system {
+                let path = std::path::Path::new(&self.dir).join(format!("{name}.largest.json"));
+                let _ = std::fs::write(path, system.json());
+            }
+            if let Some(system) = &self.at_system {
+                let path = std::path::Path::new(&self.dir).join(format!("{name}.at.json"));
+                let _ = std::fs::write(path, system.json());
+            }
+        }
+    }
+
+    thread_local! {
+        static STATS: RefCell<Option<Stats>> = const { RefCell::new(None) };
+        static MOVED: std::cell::Cell<f64> = const { std::cell::Cell::new(0.0) };
+        static LAST_NOTE: std::cell::Cell<Option<Note>> = const { std::cell::Cell::new(None) };
+    }
+
+    /// The trial moved a loaded tyre's rows this far, m ([`crate::ground::assembly::rows_moved`]);
+    /// the thread keeps the largest, and the stats report it.
+    pub(crate) fn moved(metres: f64) {
+        MOVED.with(|m| m.set(m.get().max(metres.abs())));
+    }
+
+    /// Whether `VFS_SOLVER_STATS` names a directory for this test run, read once: the bindings
+    /// measure how far (f) moved the rows ([`moved`]) only then.
+    pub(crate) fn stats_on() -> bool {
+        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *ON.get_or_init(|| std::env::var_os("VFS_SOLVER_STATS").is_some())
+    }
+
+    /// Keeps this thread's solves while it lives: the latest [`RECENT`], every failure, and every
+    /// solve whose residual reaches `keep_from_mps`; and every solve's residual.
+    pub(crate) struct Capture;
+
+    impl Capture {
+        pub fn new(keep_from_mps: f64) -> Self {
+            LOG.with(|log| *log.borrow_mut() = Some(Log { keep_from_mps, ..Log::default() }));
+            Self
+        }
+
+        /// How many solves this thread has made since the capture began.
+        pub fn solves(&self) -> usize {
+            LOG.with(|log| log.borrow().as_ref().map_or(0, |log| log.solves))
+        }
+
+        /// The latest solves, oldest first.
+        pub fn recent(&self) -> Vec<Captured> {
+            LOG.with(|log| {
+                log.borrow().as_ref().map_or_else(Vec::new, |log| log.recent.iter().cloned().collect())
+            })
+        }
+
+        /// The failures and the solves at or past the threshold, in order.
+        pub fn kept(&self) -> Vec<Captured> {
+            LOG.with(|log| log.borrow().as_ref().map_or_else(Vec::new, |log| log.kept.clone()))
+        }
+
+        /// Every solve's residual in order (NaN where a failure has none).
+        pub fn residuals(&self) -> Vec<f64> {
+            LOG.with(|log| log.borrow().as_ref().map_or_else(Vec::new, |log| log.residuals.clone()))
+        }
+    }
+
+    impl Drop for Capture {
+        fn drop(&mut self) {
+            LOG.with(|log| *log.borrow_mut() = None);
+        }
+    }
+
+    /// A number as Rust's shortest round-trip text, quoted, so `inf` and `-inf` survive JSON and
+    /// Python's `float` reads every value back exactly.
+    fn number(x: f64) -> String {
+        format!("\"{x:?}\"")
+    }
+
+    fn list(xs: impl IntoIterator<Item = f64>) -> String {
+        format!("[{}]", xs.into_iter().map(number).collect::<Vec<_>>().join(","))
+    }
+
+    impl Captured {
+        /// One JSON object: the solve's whole input and its outcome.
+        pub fn json(&self) -> String {
+            let mut out = String::new();
+            let a = format!("[{}]", self.a.iter().map(|row| list(*row)).collect::<Vec<_>>().join(","));
+            let limits = format!(
+                "[{}]",
+                self.limits.iter().map(|l| list([l.tire, l.brake])).collect::<Vec<_>>().join(",")
+            );
+            let stop = self.stop.map_or_else(
+                || "null".to_owned(),
+                |s| {
+                    format!(
+                        "{{\"wheel\":{},\"target_mps\":{},\"minimum_impulse\":{},\"maximum_impulse\":{}}}",
+                        s.wheel,
+                        number(s.target_mps),
+                        number(s.minimum_impulse),
+                        number(s.maximum_impulse)
+                    )
+                },
+            );
+            let outcome = match self.outcome {
+                Ok(s) => format!(
+                    "{{\"ok\":true,\"impulses\":{},\"residual_mps\":{},\"work_j\":{}}}",
+                    list(s.impulses),
+                    number(s.residual_mps),
+                    number(s.work_j)
+                ),
+                Err(failure) => format!(
+                    "{{\"ok\":false,\"failure\":\"{failure:?}\",\"residual_mps\":{}}}",
+                    residual(&self.outcome).map_or_else(|| "null".to_owned(), number)
+                ),
+            };
+            let note = self.note.map_or_else(
+                || "null".to_owned(),
+                |n| {
+                    format!(
+                        "{{\"mode_pass\":{},\"tyre_static\":{:?},\"brake_static\":{:?},\"rows\":[{}],\"predicted\":{},\"depth_m\":{}}}",
+                        n.mode_pass,
+                        n.tyre_static,
+                        n.brake_static,
+                        n.rows.iter().map(|row| list(*row)).collect::<Vec<_>>().join(","),
+                        list(n.predicted),
+                        list(n.depth_m)
+                    )
+                },
+            );
+            write!(
+                out,
+                "{{\"index\":{},\"a\":{a},\"velocity\":{},\"limits\":{limits},\"stop\":{stop},\"available_energy_j\":{},\"outcome\":{outcome},\"note\":{note}}}",
+                self.index,
+                list(self.velocity),
+                number(self.available_energy_j)
+            )
+            .expect("a string takes any write");
+            out
+        }
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Test-only: the sweeps this thread's solves take, [`SWEEPS`] unless a test sets more to
+    /// show what they would leave (m7-solver-convergence.md).
+    pub(crate) static SWEEP_BUDGET: std::cell::Cell<usize> = const { std::cell::Cell::new(SWEEPS) };
+}
+
+/// The sweeps a solve takes: [`SWEEPS`] outside the unit tests.
+fn budget() -> usize {
+    #[cfg(test)]
+    {
+        SWEEP_BUDGET.with(std::cell::Cell::get)
+    }
+    #[cfg(not(test))]
+    {
+        SWEEPS
+    }
 }
 
 /// The solve; `interior_start` lets a stop's solve begin from [`interior`] (the tests turn it
@@ -411,7 +858,7 @@ fn sweep(
             *speed += (0..ROWS).map(|column| a[row][column] * start[column]).sum::<f64>();
         }
     }
-    for _ in 0..SWEEPS {
+    for _ in 0..budget() {
         for wheel in 0..WHEELS {
             let start = 3 * wheel;
             if let Some((stop, rows, _)) = joint
@@ -1043,6 +1490,170 @@ mod tests {
             assert!(out.impulses[3 * wheel + 2].abs() <= limit.brake);
         }
         assert!(out.work_j <= 0.0, "{}", out.work_j);
+    }
+
+    /// The circuit's landing at seed 172, its failing solve as the engine made it
+    /// (m7-solver-convergence.md): the nose clear, the mains' tyres both inside their discs, and
+    /// their sideways rows alike to 1 - 1e-11 with free speeds 1.92e-6 m/s apart. That difference
+    /// lies along the rows' near-null direction, so no impulse the discs allow removes it: the
+    /// sweeps leave it on one main from the second sweep on, and more of them don't move it.
+    #[test]
+    fn the_mains_sideways_rows_stall_at_their_free_speeds_difference() {
+        let a: Matrix = [
+            [
+                0.13358340351217649,
+                5.8016912929313195e-6,
+                -0.1321343205115271,
+                0.001380093779527252,
+                2.16398177745161e-5,
+                0.00015086968909724455,
+                0.0013706128216404959,
+                2.1639733866648766e-5,
+                0.00015086968909724455,
+                -5.209289716031689e-7,
+            ],
+            [
+                5.8016912929313195e-6,
+                0.02811338475446106,
+                -1.1188035063206714e-6,
+                0.000534581118026833,
+                0.0015589811168201198,
+                -4.222470485989864e-6,
+                -0.0005894014236209279,
+                0.001558974156856224,
+                -4.222470485989864e-6,
+                -0.022728831255534793,
+            ],
+            [
+                -0.1321343205115271,
+                -1.1188035063206714e-6,
+                0.13227855352337758,
+                0.00012525086287808006,
+                2.4620977197780514e-6,
+                3.723993172036491e-5,
+                0.00012694255166885584,
+                2.462076862096257e-6,
+                3.723993172036491e-5,
+                3.5092599230711963e-9,
+            ],
+            [
+                0.001380093779527252,
+                0.000534581118026833,
+                0.00012525086287808006,
+                0.11435756066213318,
+                -6.990540537639195e-5,
+                -0.11233667742527441,
+                0.0009774370929629425,
+                -6.990537252457594e-5,
+                0.00016332257472554591,
+                -2.90923198871631e-5,
+            ],
+            [
+                2.16398177745161e-5,
+                0.0015589811168201198,
+                2.4620977197780514e-6,
+                -6.990540537639195e-5,
+                0.0017667804388442378,
+                1.76872782191265e-7,
+                7.114135393925165e-5,
+                0.0017667724737400999,
+                1.7687278219125483e-7,
+                7.234990776026764e-6,
+            ],
+            [
+                0.00015086968909724455,
+                -4.222470485989864e-6,
+                3.723993172036491e-5,
+                -0.11233667742527441,
+                1.76872782191265e-7,
+                0.11254857929278167,
+                0.00016566242865649936,
+                1.7687277631926255e-7,
+                4.8579292781699936e-5,
+                9.879500224583913e-13,
+            ],
+            [
+                0.0013706128216404959,
+                -0.0005894014236209279,
+                0.00012694255166885584,
+                0.0009774370929629425,
+                7.114135393925165e-5,
+                0.00016566242865649936,
+                0.11437388689140737,
+                7.114132102988459e-5,
+                -0.11233433757134346,
+                2.9108067006600314e-5,
+            ],
+            [
+                2.1639733866648766e-5,
+                0.001558974156856224,
+                2.462076862096257e-6,
+                -6.990537252457594e-5,
+                0.0017667724737400999,
+                1.7687277631926255e-7,
+                7.114132102988459e-5,
+                0.0017667645087070766,
+                1.768727763192727e-7,
+                7.234965265923493e-6,
+            ],
+            [
+                0.00015086968909724455,
+                -4.222470485989864e-6,
+                3.723993172036491e-5,
+                0.00016332257472554591,
+                1.7687278219125483e-7,
+                4.8579292781699936e-5,
+                -0.11233433757134346,
+                1.768727763192727e-7,
+                0.11254857929278167,
+                9.879500224583913e-13,
+            ],
+            [
+                -5.209289716031689e-7,
+                -0.022728831255534793,
+                3.5092599230711963e-9,
+                -2.90923198871631e-5,
+                7.234990776026764e-6,
+                9.879500224583913e-13,
+                2.9108067006600314e-5,
+                7.234965265923493e-6,
+                9.879500224583913e-13,
+                0.01992719463054363,
+            ],
+        ];
+        let velocity = [
+            26.133700216111,
+            -0.47170193368415414,
+            0.0891054268144498,
+            0.04055785454427152,
+            -0.01608621815004129,
+            26.11158252126458,
+            0.03068029767272762,
+            -0.01608813955704655,
+            26.17181371040186,
+            0.002960331153571156,
+        ];
+        let limits = [
+            Limits { tire: 0.0, brake: 0.0 },
+            Limits { tire: 15.501464908300719, brake: 0.0 },
+            Limits { tire: 11.838986298280702, brake: 0.0 },
+        ];
+        let energy = 415573.3793984789;
+        let residual = |budget: usize| {
+            SWEEP_BUDGET.with(|b| b.set(budget));
+            let result = solve(&a, velocity, limits, energy);
+            SWEEP_BUDGET.with(|b| b.set(SWEEPS));
+            match result {
+                Err(Failure::NotConverged { residual_mps }) => residual_mps,
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(residual(SWEEPS), 1.993916918873622e-6);
+        assert!((velocity[4] - velocity[7]).abs() > RESIDUAL_LIMIT_MPS);
+        for budget in [2, 400] {
+            let r = residual(budget);
+            assert!((r / residual(SWEEPS) - 1.0).abs() < 1e-7, "{budget}: {r}");
+        }
     }
 
     #[test]
