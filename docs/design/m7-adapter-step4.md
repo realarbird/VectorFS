@@ -199,3 +199,124 @@ both methods were fixed in commits before the run: the digests in `cd01c22`, wit
 baseline run on it, and gate 5's test in `adde084`. The two items themselves were written into
 this note after step 4's gated run had started on `adde084` (19:46 UTC), because the request
 to record them here crossed with the run. Neither method changed after.
+
+## Step 4's results (9 December)
+
+Claude2. The code is `adde084`, on (f)'s tree (`ea3b65f`, with the lane merged at `ffffbc79`).
+It holds what "What changes" lists and nothing else:
+
+- admission by identity in the engine, the dispatcher, validation and recording v4;
+- `aircraft::trainer_m7_ground()`, with the frozen profile `include!`d from its path in
+  `docs/design/`;
+- `create_state`'s parked memory (`live::parked_memory`);
+- the restated tests;
+- gate 2's integration tests (`tests/m7_admission.rs`) and gate 5's hold (`ground/taxi.rs`).
+
+Gates 1-5 ran once, in that order, from 19:46 to 19:59 UTC. They ran on `adde084` with a clean
+tree, in a debug build, without changing anything between them. Gate 6 has no run.
+
+| Gate | Result |
+| --- | --- |
+| 1. Legacy | Passed. The 13 comparison tests passed, and their 8,715 checkpoints' sorted SHA-256 is the corpus's, `821a53d70a89f3060b37c147b7a9cf08a54a5e808ed949fd1061c2a25a3a99e3`. Lifecycle (11, the v2 and v3 replays among them), the systems contract (3) and the flight model contract (2) passed. |
+| 2. Admission, in a production build | Passed: `m7_admission`'s four tests, the fourth being gate 5's airborne half. Details below. |
+| 3. The replay gate | Passed. Its 13 tests passed, with the same four ignored by hand as before (the circuit, run alone next, the trial, the diagnosis and the route). Every line they printed is identical to the run on `ea3b65f`. The taxi: 7,201 ticks, 2,988,347 bytes, 1 terrain reference, 2 materials, 2 edges, 2,992 events; resumed after tick 3,110 and identical for the 4,091 ticks on; check 6.3's replays stopped at ticks 5,010 and 4,833; the faulted flight's recording was the source's byte for byte. The circuit, alone, passed in 207 s: 9,587 ticks, 9,562,951 bytes, 1 terrain reference, 1 material, 0 edges, 9,587 events; resumed after tick 5,151 and identical for the 4,436 ticks on. That is also identical to `ea3b65f`'s run. |
+| 4. Step 2's gates | Passed. 15 tests passed, and `production_tick_cost` was ignored. All 30 trace digests and tick counts are identical to the last run's (`cd01c22`, clarification 3), and so is every other line the tests printed. The within-run comparisons with the prototype passed. |
+| 5. The factory's parked start | Passed, details below. The hold: drift 8.46e-6 m, speed at most 3.38e-7 m/s, residual 1.3e-17 m/s, impulses within 0.083 of their limits. Airborne: 7,200 ticks bit-identical to the systems trainer's, never in contact mode. |
+| 6. Performance | No run. `production_tick_cost` stays ignored (gate 4's run lists it so). |
+
+**Gate 2 in detail.**
+
+- **The factory's start.** `create_state_with_systems(Running)` gives the factory's aircraft the
+  parked memory, field by field:
+  - nose, left-main and right-main, each with its tyre not sticking and its brake not holding;
+  - steering on the nose, its linkage angle, caster angle and caster rate all 0;
+  - no chart.
+
+  Its other numbers, systems memory and flags are the systems trainer's bit for bit, and so are
+  its controls.
+- **Accepted, and steps.** `from_state` with that state, and `new_with_systems(ColdAndDark)`,
+  each accepted it and stepped 120 ticks unpaused. Every tick carried the installation's frame,
+  and at the end the aircraft was in contact mode with every wheel in contact.
+- **The limit.** `new` and `new_with_systems(Running)` refused it with "flight model evaluator
+  unavailable".
+- **The eight edits.** Each was refused with that error by `from_state`, by `reset` and an
+  unpaused `step` (through the engine's public `aircraft`), and by `dynamics::advance`. The
+  engine's state, controls and tick count were unchanged after each call. The edits: the model
+  ID, the revision (2), the schema version (2), the ground group removed, asphalt's kinetic
+  friction ratio (1.5), the steering group's gear (left-main), a fourth gear, and dirt's
+  maximum gradient (1e-6, too small for its RMS).
+- **Memory against the aircraft.** Three pairings were refused the same way, the engine holding
+  the refused pair for `step`: memory with the systems trainer, the factory's aircraft without
+  its memory, and the factory's aircraft with an empty flight model state.
+
+**What gate 2 shows about identity** (the lead's review of `adde084`, note 1). The friction and
+gradient edits are refused because they fail validation (the ratio is outside 0 to 1, and the
+gradient fails `Field::new`), not because they differ from the factory's numbers. Item 1 defines
+admission that way: schema version 1, the model ID, revision 1, and a ground group that
+validates in full. So a valid change to the profile's numbers under the same ID and revision
+would be admitted. The lead has asked Antigravity whether admission should pin the profile to
+the factory's bit for bit. That would be a scope change, and nothing here assumes it.
+
+**Gate 5 in detail.**
+
+- **The hold.** 9,000 ticks through the engine: 15 s at idle on full brakes, then 60 s held.
+  Every tick, the engine's next state equaled `live::advance_observed`'s bit for bit
+  (clarification 4). Through the hold the aircraft was in contact mode with the mains' tyres and
+  brakes stuck. Each criterion against its limit:
+
+  | Criterion | Result | Limit |
+  | --- | --- | --- |
+  | The CG's drift across the plane | 8.46e-6 m | 0.02 m |
+  | The CG's speed | 3.38e-7 m/s at most | 0.001 m/s |
+  | The hold's residual | 1.3e-17 m/s | 1e-6 m/s |
+  | Every impulse | within 0.083 of its limit | 1 + 1e-12 |
+
+  The engine ran at 691 rpm. The harness's own level idle case, in gate 4's run, gave drift
+  8.53e-6 m, speed 3.39e-7 m/s, residual 1.3e-17 m/s and 0.087. That case starts from the
+  harness's neutral controls, and the factory's from the running start's controls with the
+  throttle at idle.
+- **Airborne.** At 3,000 m and 50 m/s, untrimmed, from `create_state_with_systems`: 7,200 ticks
+  of check 1's elevator, aileron, rudder and throttle inputs through the engine. Every tick's
+  state was the systems trainer's bit for bit, neither aircraft entered contact mode or crashed,
+  and the factory's memory stayed its parked start. The lowest point was 2,544 m.
+
+**Mutations.** Each ran once, after the gates, in a separate worktree at `adde084`. Each was
+applied alone, run with only the tests named, and reverted; the worktree was clean after each.
+Every one was caught by the test's own assertion, never by a build error.
+
+| Mutation | Caught by | How |
+| --- | --- | --- |
+| Gate 3: the chart chosen again at a resume (`reset` drops the memory's chart) | Check 3 | "Taxi: the resumed run" differed from the source's. |
+| Gate 3: a failed tick writes the memory of the substeps that ran | Check 5 | The state after the faulted step (tick 2,760) differed from before it. |
+| Gate 3: the materials left out of the v4 terrain set digest | Check 6, the edited lists | The edited material was refused at its probe ("material"), not as a digest mismatch. |
+| Gate 3: the edges left out of it | Check 6, the edited lists | Likewise, "edge material". |
+| Gate 3: the materials list truncated at the cap | Check 8 | The flooded capture made a recording. |
+| Gate 4: the chart chosen again every tick | Step 2's gate 7 | "held past the midline". |
+| Gate 4: a failed tick's work committed (the injected fault leaves the loop) | Step 2's gate 6 | The tick no longer errs. |
+| Gate 4: `false` passed for the autopilot flag in contact mode | Step 2's gate 8 | The engaged and standby systems memories were equal. |
+| Gate 2: admission accepts revision 2 | Gate 2's edits; the restated dispatcher test; the restated check 7 | `from_state` accepted "the revision, 2"; the dispatcher's refusal half failed; check 7's re-digested case began a replay. |
+| Gate 2: admission skips the roughness caps (no `Field::new`) | Gate 2's edits; the caps unit test | `from_state` accepted dirt's gradient edit; the unit test accepted asphalt's cap. |
+| Gate 2: admission accepts the installation without its memory | Gate 2's memory pairings | `from_state` accepted the factory's aircraft without its memory. |
+| Gate 2: `create_state` gives the installation no memory | Gate 2's first test | "the parked memory" was missing. |
+
+**The tests whose meaning changed, checked for strength.**
+
+- **The dispatcher test and check 7.** Both fail when admission accepts the revision they edit,
+  as the mutation above shows. In check 7 it is the re-digested case that catches it: the plain
+  case is refused by the aircraft digest before the version clause is reached.
+- **The removed `Admit` guards.** The tests that held one now run admitted by identity, the same
+  inputs as before. Whatever injects a fault keeps it as its fault guard: check 5's fault test,
+  the failed tick's drop test, and the harness's production tick (`advance_production`), which
+  step 2's gate 6 faults.
+- **The contract test's positive case.** It still accepts the installation with its memory and
+  refuses the minimal definition and memory without a definition. Its name still says "while
+  admitted"; it stays, as renaming would be churn.
+
+**Two notes for the record.**
+
+- The circuit's ignore reason still reads "blocked: the circuit's landing fails a contact solve
+  (bus caf6c1ec)". It is no longer current: the circuit flies on (f)'s tree, and passed above.
+  The reason stays as written until Antigravity answers the question about it in `c845b833`.
+- Gate 4 compares with `cd01c22`'s run of ea3b65f's code. If (f)'s review changes (f)'s code,
+  gates 3 and 4 run again on the revised tree, as "Before any code" says. Each run is recorded,
+  and this one is not replaced.
