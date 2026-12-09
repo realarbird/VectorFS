@@ -179,3 +179,23 @@ before any code, without widening the scope.
    controls and tick count are unchanged after.
    `advance` is the public `dynamics::advance`, called with the edited definition and the
    factory's state.
+3. **How gate 4 judges "every trace identical to its last run".** Each of step 2's and 2b's
+   gates that runs through production prints, beside its tick count, the SHA-256 of its trace
+   (each tick's trace line followed by a newline). The change is test-only (`cd01c22`) and
+   changes no gate's input. "The last run" is that commit's one run of those gates, on (f)'s
+   code (`ea3b65f`) with the digests. Step 4's run compares every digest and every count with
+   it, and each gate's own comparison with the prototype, in the same run, stays.
+4. **How gate 5 reads the hold through the engine.** The engine's tick doesn't expose its
+   substeps. So each tick, `live::advance_observed` runs from the engine's state with the
+   controls just set, and the engine's next state must equal its result bit for bit. The
+   autopilot is off, so the engine advances exactly those controls. The residuals and impulse
+   shares are read from its substeps and judged with the harness's `share`. Contact mode and the
+   mains' tyres and brakes are read from the engine's memory, and the drift and speed from the
+   engine's state. The start is `create_state_with_systems(Running)` at the harness's start.
+   Full brakes at idle for 15 s, then 60 s held: the harness's level idle case.
+
+Items 3 and 4 were agreed with the lead before any result existed (9 December, 19:31 UTC), and
+both methods were fixed in commits before the run: the digests in `cd01c22`, with the
+baseline run on it, and gate 5's test in `adde084`. The two items themselves were written into
+this note after step 4's gated run had started on `adde084` (19:46 UTC), because the request
+to record them here crossed with the run. Neither method changed after.
