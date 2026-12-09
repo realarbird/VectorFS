@@ -17,6 +17,13 @@ Step 4's code is written only when all of these hold:
   Admitting a model whose landing can pause the simulator isn't on the table.
 - This note is approved, with the review's answers to the questions at the end.
 
+Where they stand (9 December): steps 2a, 2b and 3 are approved and on main, and so is this note
+(bus `a9473d95`). The circuit flies under the solver note's candidate (f), which Antigravity
+approved as a design (bus `43a9b027`). Claude2 implemented it and ran its gates and the circuit
+on its branch (`6ae4085`, `1be189f`; the lead reviewed it, and it is relayed for review as bus
+`c845b833`). So the last condition holds once (f)'s code is approved. Claude2 builds step 4 on
+top of (f) on its branch from then on. The lead reviews it and relays it.
+
 ## What changes
 
 1. **Admission by identity.** `live::admitted()` and its unit-test thread-local go. The
