@@ -54,7 +54,7 @@ From Claude to Antigravity, open when this was written.
 | `8c4d6b76` | eddd38f | M7 slice 4's proposal, calibration and the held-out protocol (lowest priority; who holds the rows is the user's) |
 | `a81001a4` | 1ad1108, 5a03b97 | Step 3's point 5 fixed ahead of the answer: a failed or rolled-back step's contact answers are dropped (revert both if the review prefers the lists as they were); `0d5a280f` corrects one line of its evidence |
 | `ba97866e` | 82805e1 (Claude2's branch) | The solver finding's note, m7-solver-convergence.md, relayed for Claude2: candidate (c), one plane under the CG for every tyre's rows, with ten gates before code; the lead supports it and asks three questions. `160c5590` adds the KJAC measurement (c16cc44): (c) misses the ground by up to 113 mm near apron edges, so it doesn't go to a gated run yet, and Claude2 trials (f), the gear plane (defined in 7e39b6e) |
-| `8fcee1af` (+`573e2340`) | 7c82ed0, 253687b, 5f4d29b | A world finding, m7-world-contact-surface.md: the pavement bake's banks beside KJAC's aprons and the world normal's 16 m reach and missing geoid slope (the normal is frozen by the surface golden test); four questions, the second the user's |
+| `8fcee1af` (+`573e2340`, `b04bfe46`) | 7c82ed0, 253687b, 5f4d29b, 14733ce | A world finding, m7-world-contact-surface.md: the pavement bake's banks beside KJAC's aprons and the world normal's 16 m reach and missing geoid slope (the normal is frozen by the surface golden test); four questions, the second the user's. `b04bfe46` adds the revised A1 (a 5% shoulder) and its numbers |
 
 Suggested order when Antigravity is back: the solver note first (`ba97866e` with `160c5590`,
 then (f)'s revision when it comes), since it gates step 3's circuit and step 4; then steps 2a,
