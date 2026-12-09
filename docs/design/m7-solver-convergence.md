@@ -5,8 +5,8 @@ Claude2, 8 December 2026. A diagnosis and a proposal for the lead's and Antigrav
 Nothing here changes a solve: the solver, the binding and every frozen tolerance (48 sweeps,
 1e-6 m/s) are as they were. The capture, the replica and the trial below are test-only, and
 the trial's switch is off unless a test sets it. Every number from the trial is exploration,
-run before the gates were written; the gates' own results come from one run of (c) as
-proposed, after this note's review.
+run before the gates were written; the gates' own results come from one run of the
+proposal, (f) since 9 December, after this note's review.
 
 Revised 8 December 2026: [Real terrain under the gear](#real-terrain-under-the-gear), a
 measurement of (c) on KJAC's surface, defined and committed before it ran, then run once.
@@ -23,6 +23,12 @@ Revised 9 December 2026: [(f)'s trial](#the-run-of-f). In the gates' world (f) d
 does, but the shimmy gate's parked kick fails as written, by one unit in the last place of the
 kick itself. On KJAC (f)'s angle to the wheels' own normals is over its mark on the aprons and
 the grass, at a subset of the places where (c)'s move is over its own.
+
+Revised again 9 December 2026, at the lead's decision: [the proposal](#the-proposal) is now
+(f), with its [gates](#gates) rewritten for it. It says what (f) reads (nothing new), what
+reaches its degenerate plane and how the flight ends there, and puts the parked kick's check
+to the review. (c)'s proposal and its data stay as the record
+([(c), the first proposal](#c-the-first-proposal)).
 
 ## The finding
 
@@ -163,9 +169,10 @@ find it; it would also publish it.
 | --- | --- | --- | --- | --- |
 | (a) | More sweeps, another block order, relaxation, the interior start | Solver, offline on the replica | See [What can't fix it](#what-cant-fix-it): no variant gives the failures margin, because the floor is half the stall. | Rejected. |
 | (b) | Solve the mains as one block, exactly | Solver, offline (rational KKT) | Converges by publishing the squeeze: up to 5.7 kN for a substep, to stop a slip of microns a second. | Rejected, as the bumps revision rejected it. |
-| (c) | One plane for every tire's rows, with each tread point taken onto it | Binding and assembly | In the trial: all nine circuits fly (none today); with both mains inside their discs no residual is over 1e-15 m/s; every slice 1 gate's printed numbers agree with today's to the digits printed, but for the residuals and a few last digits. | Proposed. |
+| (c) | One plane for every tire's rows, with each tread point taken onto it | Binding and assembly | In the trial: all nine circuits fly (none today); with both mains inside their discs no residual is over 1e-15 m/s; every slice 1 gate's printed numbers agree with today's to the digits printed, but for the residuals and a few last digits. On KJAC its rows miss the wheels' heights by up to 185 mm by the aprons. | Proposed first; replaced by (f), and kept as the record. |
 | (d) | A dependent-row rule in the residual: rows whose pivot is under `interior`'s 1e-9 act as one row | Solver | Not tried. | Changes what the frozen residual measures, so it's the user's decision. An alternative only. |
 | (e) | A handover step: after each sweep, a tire on its disc's edge gives its sideways impulse to the other tire with the same sideways column | Solver, offline on the replica | The handover's systems (below) reach rounding by the fourth to sixteenth sweep instead of 2.9e-7 and 4.4e-7 at the 48th. | A change to the solver's algorithm, for a margin, not a failure: listed for review, not proposed with (c). |
+| (f) | One plane through the three wheels' ground points for every tire's rows, with each tread point taken onto it | Binding and assembly | In the trial: as (c) in the gates' world, but for the parked kick's check, which fails through the prototype by a unit in the last place of the kick itself. On KJAC its rows keep the wheels' heights to 3 mm, its plane tilted from the wheels' own by up to 0.148 rad, at a subset of the places where (c)'s rows miss. | Proposed. |
 
 Fixing the world isn't a candidate. `AnalyticTerrain` (crates/vfs-sim/src/terrain.rs), with its
 constant ellipsoidal height and the origin's fixed normal, is the world the golden corpus (the
@@ -182,7 +189,7 @@ it is a gate result. A test-only mode (`assembly::trial`, off unless a test sets
 thread, or `VFS_TRIAL_COMMON_PLANE` names one for a whole run) puts (c) into both bindings,
 production's (`live::bind`) and the harness's (`Taxi::bind`), or one of its variants:
 
-- *both*: (c) as proposed below;
+- *both*: (c), as first proposed ([below](#c-the-first-proposal));
 - *plane only*: the one plane, but a clear tread keeps `p = r`;
 - *signed only*: the signed depth, but each wheel's rows on its own canonical plane;
 - *ECEF heights*: (c) with each wheel's height taken as `n.(x_wheel - P)` from ECEF points,
@@ -363,6 +370,160 @@ Neither mechanism is a failure at the frozen budget anywhere the suite or the tr
 and the gates below name both rather than hide them.
 
 ## The proposal
+
+Revised 9 December 2026, at the lead's decision after (f)'s trial: candidate (f), one plane
+through the gear, in both bindings (production's `live::bind` and the harness's `Taxi::bind`)
+and the assembly, at every substep. (c), proposed first, is kept below as written
+([(c), the first proposal](#c-the-first-proposal)), with its trial and its KJAC data. (f) is
+the answer to what (c)'s KJAC run found.
+
+1. **The gear's plane.** Each wheel's center `x_i = x_cg + R c_i` (the caster's swing included)
+   and the canonical sample under it give its ground point `Q_i`, at the sample's ellipsoidal
+   height. The rows' plane is the one through the three: its normal `n`, the unit cross product
+   of `Q_left - Q_nose` and `Q_right - Q_nose`, pointed up; its point `G`, their mean; and the
+   CG's height above it, `h_cg = n.(x_cg - G)`. Every wheel's tire rows use it: `up = n`, and
+   the wheel center's height above it is `h_cg + n.(R c_i)`. Every wheel is sampled whatever its
+   height or contact state, as defined in [The plane](#the-plane).
+2. **Signed depth,** as in (c): each tread point is taken onto the plane along `n`,
+   `p = r + n depth`, with `depth` negative for a wheel above it.
+3. **The struts as they are,** as in (c): each on its own surface (the canonical sample under
+   its wheel, its normal included, or its roughened surface on a field), which sets its depth,
+   load, damper speed and so the friction discs' size. Without a field the struts' contacts
+   become an assembly of their own, the same as today's.
+4. **A degenerate plane ends the flight as a crash** ([below](#the-degenerate-plane)).
+5. **Nothing else.** The solver, its 48 sweeps and 1e-6 m/s, the materials (sampled under each
+   wheel as now), the integrator, the world and the recordings are unchanged.
+
+With the mains' treads on one plane their sideways rows are one row to rounding, and the
+mains' heights differ by `n.(R (c_left - c_right))` alone, free of the rounding of ECEF
+coordinates. (c) was proposed for those two properties, and (f) keeps them. Each wheel's ground
+point lies on the plane, so its rows keep its own height, to second order in the plane's tilt
+from its own; (c) carries the CG's plane out to it instead.
+
+### What it reads
+
+Nothing new. Both bindings already sample the canonical terrain under every wheel's center in
+each bind, before the contact band is checked, at the latitude and longitude of `x_cg + R c_i`
+from `Assembly::from_gear`'s geometry. (f)'s ground points are those samples' heights at those
+points: the same expression on the same geometry, so the same points, bit for bit. The binding
+takes the three samples first, builds the plane from their heights, and then builds each
+wheel's rows and strut from its own sample. That is three samples a bind, as today, each with
+the four extra resolves of its normal, which the struts use as they do now. No height-only read
+is needed. The trial read each point a second time, in a pass of its own before the binding's
+(six samples a bind): a cost of the trial only.
+
+So the recordings are unchanged. A v4 recording keeps one terrain reference per distinct tile,
+patch and quality, at the first probe that got it, and one material and one edge reference per
+distinct answer (`RecordingTerrain` in `engine.rs`, and `recording.rs`). (f) reads at the
+struts' points and asks for no material or edge, so it adds no reference and no probe: the
+lists hold what the same flight's lists hold today. In the trial the replay gate's taxi records
+the same 1 terrain reference, 2 materials and 2 edges, with the same identities, their probes'
+positions moved in their 13th digit by the flight's own micrometers. (c), by contrast, reads
+once more, under the CG, a point no wheel reads; near a tile's edge that read can be a tile's
+first probe, or the only probe of a tile no wheel touches.
+
+### The degenerate plane
+
+`|m|`, twice the area of the ground points' triangle, is 4.0 m^2 level, and at least that times
+the cosine of the gear's tilt from the horizontal ([The plane](#the-plane)). It falls under
+0.4 m^2, a tenth of level, only past about 84 degrees of bank or pitch. With no wheel inside
+the contact band nothing reads the plane. With one inside, the plane isn't defined well enough
+to slide on. The trial refused the substep with an error (`InvalidInput`), which ends the
+engine's step (`SimulationEngine::step`) with an error and leaves the state as it was; the
+definition's "fails the tick as a failed solve does" would pause it (`GroundSolveFailed`), and
+resuming retries the same state. Either way a flight that reached the pose could leave it only by a reset. No run of
+the trial reached it.
+
+What reaches that pose first: nothing. The model has no contact for the airframe, only for the
+three wheels, and the crash rule ends a flight when the CG comes within 0.4 m of the terrain's
+ellipsoidal height. At 84 degrees of bank, pivoting on a main inside the band, the CG is 1.32 m
+above that wheel's center, so 1.3 m or more above the ground while the low wingtip is 3.3 m or
+more below it. At 84 degrees nose up, on the mains, the CG is 0.36 m above their centers, 0.66
+m or more above the ground, while the tail is 3.1 m or more below it. A ground rollover past
+about 84 degrees of bank, pivoting on a main, reaches the pose with the CG still above the
+crash rule's 0.4 m, and so does a tail-sit past 84 degrees.
+
+Proposed: such a substep ends the flight as crashed. The binding reports the degenerate plane
+instead of building the rows, and the tick's substep loop ends as the crash rule ends it: the
+state is marked crashed, the substeps already flown stand (if it is the tick's first, the tick
+ends at the state it started from), and the engine pauses with its existing
+`PauseReason::Crashed`. A reset is the way on, as after any crash. That is a production behavior
+once contact mode is admitted, so it's for the review and the user.
+
+### Why the gear's plane, not the CG's
+
+In the gates' world the two do the same: (f)'s trial did what (c)'s did, every circuit flying
+and every residual over 1e-12 m/s one of the two mechanisms (c) leaves, in the same systems
+([What (f)'s run found](#what-fs-run-found)). On real terrain they measure one disagreement,
+the world's normals, central differences 16 m wide, against its heights under the gear, 2.0 to
+2.4 m apart, and resolve it differently. (c) follows the normal under the CG, so by KJAC's
+aprons its rows miss the wheels' heights by up to 185 mm. (f) follows the heights, so its rows
+keep them to 3 mm, and the disagreement shows as the tilt of the plane the tires slide on, up
+to 0.148 rad, at a subset of the places where (c) is over its own mark. The heights are where
+the ground is, and the struts already stand on them. And:
+
+- (f) reads nothing new ([above](#what-it-reads)); (c) reads one more sample a bind.
+- (f) takes nothing from the world's normals for the rows; the struts keep them. The world's
+  surface golden test pins the normal to 1e-8, so changing it is a frozen fixture change (the
+  lead's note, m7-world-contact-surface.md), and (f) doesn't depend on whether it changes.
+
+### What it costs physically
+
+In the gates' world, little. A loaded tire's rows move at most 0.051 mm in the smooth circuit
+and 0.029 mm in the suite (0.26 and 0.15 mm under (c)); on a bump the roughness field's height
+dominates, 3.4 mm at most, as under (c) ([item 6](#the-run-of-f)). The rows tilt from the
+wheels' own planes by under 2e-4 rad within 1.3 km of the origin. The struts' loads, their
+points and so their moments don't change.
+
+On real terrain the rows lie in the gear's plane, at the angle between `n` and the wheel's own
+normal, from the plane its strut pushes along: up to that angle's sine of the tire's friction
+acts along the strut's normal rather than across it. On KJAC's runway and taxiways the angle is
+the geoid's slope, 2.9e-5 rad, at the median, and 2.4e-3 at most (at the runway's thresholds).
+By the aprons it reaches 0.101 rad, on the grass 10 m out 0.148 and 30 m out 0.083, over the
+0.04 rad the bumps revision accepted. Those come from the world, not the binding: by the aprons
+and 10 m out, the pavement bake's blend, which the world note's A1 removes if it lands (the
+user's call); 30 m out, the DEM's own relief, which stays, since terrain across 2.4 m is not
+its 16 m average. The review decides whether the tilt is acceptable
+([below](#what-the-review-has-to-decide-under-f)).
+
+### The tests (f) changes by design
+
+The same three assembly tests as (c), restated in the words written for (c)
+([The tests (c) changes by design](#the-tests-c-changes-by-design)), "its plane" being the
+plane the wheel's rows are given: (f) changes the same rule, where a clear wheel's rows act, in
+the same way. The three build their wheels' surfaces by hand, so the restatements don't depend
+on which candidate makes the plane. They failed under (f) in the trial, as they must, and no
+other assembly test did.
+
+### The parked kick's check, for review
+
+The shimmy gate's parked kick (m7-taxi-steering.md;
+`a_nosewheel_kicked_into_its_stops_or_parked_stays_bounded`, and its runs through the prototype
+and production) checks "the angle never grows past the kick" as
+`bound <= angle.abs().max(1.0)`: the largest angle in the first second against the nominal
+kick, 5 degrees. The test applies the kick as `(settled + 5 degrees) - settled` and measures
+the angle from `settled`, so the kick is 5 degrees only to within a unit in the last place. In
+the trial (f) holds the kick exactly through both bindings, but through the prototype the kick
+comes out at 5.000000000000001 degrees, and the check fails by that unit
+([item 5](#the-run-of-f)). (c) passes only because its kick happens to round to exactly 5.0,
+and as-is because the caster eases back by 6e-12 degrees. The check has no margin for the
+kick's own rounding, so with either candidate which side of it a run falls on is fragile under
+any change of bits. Under M7's rules a gate isn't loosened after it fails: the assertion is
+unchanged, on the trial branch and until the review decides.
+
+The question for the review, before the gated run: whether to restate the check. Recommended:
+against the kick as applied, `bound <= k.start.abs().max(1.0)`, with `k.start` the kick the
+test already measures and prints. That is the check's stated intent, and it's as tight as the
+old check, with no tolerance. In the trial every run, as-is, (c) and (f), through both
+bindings, is within it. The other option is the nominal angle with a stated tolerance, such as
+1e-12 degrees. It's a slice 1 gate already on main, so the user sees the restatement too. Gate
+6 follows whichever the review decides; either way the gates re-baseline under (f), as they
+would have under (c).
+
+## (c), the first proposal
+
+As proposed on 8 December 2026, before the KJAC measurement, and kept as written: it is what
+(c)'s trial and the KJAC run measured. [The proposal](#the-proposal) replaced it on 9 December.
 
 Candidate (c), in both bindings (production's `live::bind` and the harness's `Taxi::bind`)
 and the assembly, at every substep:
@@ -726,6 +887,9 @@ to the wheel's, from which `rise - slope.offset` predicts `d`:
    one wheel's 1.3 m, 0.03 mm.
 
 ### What the review has to decide
+
+Written for (c) on 8 December, before (f). Since 9 December the proposal is (f), and what
+stays for the review is listed [under (f)](#what-the-review-has-to-decide-under-f).
 
 The aprons' edges are concerning as defined, and the grass beside the pavement as much (item
 2), so, from the list written before the run:
@@ -1113,18 +1277,41 @@ marks, (f)'s angle goes where (c)'s move goes: to the pavement bake on the apron
 5. **No run reached the degenerate case.** No binding refused a plane: a refusal fails its
    test or flight, and none did.
 
-The proposal below is still (c)'s. It is revised next, to (c) or (f), with its gates, before
-any gated run.
+The proposal is (f) since this revision ([The proposal](#the-proposal)), with its gates
+rewritten for it ([Gates](#gates)). (c)'s proposal and data stay as the record.
+
+### What the review has to decide under (f)
+
+Of (c)'s list ([What the review has to decide](#what-the-review-has-to-decide)), the choice
+between (c) and a plane that follows the gear is the proposal's now. What stays for the review:
+
+- **Whether (f)'s tilt on KJAC is acceptable,** as the bumps revision accepted 0.04 rad. On the
+  pavement it is the geoid's slope, and 2.4e-3 rad at most, at the runway's thresholds. By the
+  aprons and on the grass beside the pavement it is over the mark, up to 0.101 and 0.148 rad,
+  at places where today's own mains' planes lie up to 0.066 rad apart and (c)'s rows miss the
+  ground by up to 185 mm. The lead is measuring (f) on a prototype of the world note's A1; what
+  it leaves will be added here. The grass 30 m out is the DEM's relief, and its numbers stay.
+- **The parked kick's check** ([above](#the-parked-kicks-check-for-review)), decided before
+  the gated run.
+- **The degenerate plane as a crash** ([above](#the-degenerate-plane)), a production behavior,
+  with the user.
+- **Whether KJAC becomes a gate for step 6,** as in (c)'s list.
+- **The world's normal** stays the world's finding, the lead's, apart from this note; (f)
+  doesn't depend on it.
 
 ## Gates
 
-Written before (c) exists outside the trial, and run once on (c) as written, at the frozen
-48 sweeps and 1e-6 m/s. Nothing is adjusted after a result. The trial's numbers above are
-exploration; these gates' results are the ones the review judges, and the note's revision
-will report them beside the trial's. One change was made while drafting, before any gated
-run: gate 3 first bounded the residual of the solves it looks at as well as their mismatch,
-and the exploratory suite found the energy gate's slow phase (1.3e-8 m/s with both mains
-inside, no mismatch), so gate 3 bounds the cause and gate 4 accounts for every residual.
+Rewritten for (f) on 9 December 2026, before (f) exists outside the trial, and to be run once on
+(f) as proposed, at the frozen 48 sweeps and 1e-6 m/s. Nothing is adjusted after a result. The
+trial's numbers above are exploration; these gates' results are the ones the review judges, and
+the note's revision will report them beside the trial's. They are the gates written for (c)
+(eb098af; never run), rewritten: gates 1 to 5, 7 and 8 are (c)'s, for (f); gate 6 follows the
+review's decision on the parked kick; gate 9's mutations are (f)'s; gate 10 keeps its bound, for
+(f)'s reasons; gates 11 and 12, for the degenerate plane and the reads, are new. One change was
+made while drafting (c)'s, before any gated run: gate 3 first bounded the residual of the solves
+it looks at as well as their mismatch, and the exploratory suite found the energy gate's slow
+phase (1.3e-8 m/s with both mains inside, no mismatch), so gate 3 bounds the cause and gate 4
+accounts for every residual.
 
 1. **The circuit flies.** Through production, the replay gate's circuit with roughness at
    seeds 172 (the gate's), 0, 7, 1, 2, 3, 4 and 5, and without roughness at 172, each flies
@@ -1143,38 +1330,58 @@ inside, no mismatch), so gate 3 bounds the cause and gate 4 accounts for every r
    largest residual of each flight and test is reported beside its last run's, with its kind.
    Every bindings' solve with a residual of 1e-12 m/s or more is named, with its mechanism.
    The trial found two mechanisms over 1e-12, both in today's solves (the handover and the
-   slow phase before a brake's limit), and four such systems in the suite. A solve over
-   1e-12 that is neither is a finding the review sees before anything lands. Neither
-   mechanism fails (c).
+   slow phase before a brake's limit): under (f), in four systems of the suite and in two of
+   the circuits' solves. A solve over 1e-12 that is neither is a finding the review sees before
+   anything lands. Neither mechanism fails (f).
 5. **Slice 1's gates.** The whole vfs-sim suite passes with its thresholds unchanged. The only
-   assertions that change are the three restated above, in the words written there. Every
-   slice 1 gate's printed numbers are listed beside its last run's, as in
-   [the table below](#slice-1s-gates-today-and-in-the-trial), with the trial's column
-   replaced by the gated run's.
-6. **The shimmy gate's parked kick** passes as written ("the angle never grows past the
-   kick"), and its angles are reported in full. In the trial (c) holds the kick exactly and
-   passes with equality; if the gated run puts the angle above the kick by any amount, the
-   gate fails, and that is a finding for the review, not a reason to restate it.
+   assertions that change are the three restated for (c), in the words written there, and the
+   parked kick's check, if the review restates it before the run, in the words it decides.
+   Every slice 1 gate's printed numbers are listed beside its last run's, as in
+   [the table below](#slice-1s-gates-today-and-in-the-trial), with (f)'s column replaced by
+   the gated run's.
+6. **The shimmy gate's parked kick,** as the review decides before the run
+   ([The parked kick's check](#the-parked-kicks-check-for-review)): as written, or restated
+   against the kick as applied. Its angles and the kick as applied are reported in full,
+   through both bindings. If the review keeps it as written, the trial says it fails through
+   the prototype by a unit in the last place of the kick. The gated run's result stands either
+   way: a failure is a finding for the review, not a reason to restate the check after the run.
 7. **Legacy untouched.** The golden corpus's 13 comparison tests pass with their sorted
    SHA-256 (821a53d7...a3a99e3) unchanged; `terrain.rs` has no diff; contact mode off flies
    the legacy path bit for bit (`production_flies_the_legacy_airborne_path_bit_for_bit`).
 8. **Prototype and production agree.** The tests that hold the harness and production to the
    same bits pass, both bindings changed alike.
-9. **Mutations.** Each of these, applied alone to (c), fails gate 1 or gate 3: the one plane
-   without the signed depth (the trial: 3 take-offs fail); the signed depth without the one
-   plane (all 9 landings fail); heights from ECEF points (gate 3's mismatch at 1e-10).
+9. **Mutations.** Each of these, applied alone to (f), fails gate 1 or gate 3: the gear's plane
+   without the signed depth, a clear tread keeping `p = r`; the signed depth without the one
+   plane, each wheel's rows on its own canonical plane (the trial's *signed only*, the same
+   code for (c) and (f), failed all nine landings); and heights from ECEF points,
+   `n.(x_i - G)` for `h_cg + n.(R c_i)`. The first and the third weren't tried under (f). They
+   become modes of the switch with the change and run only in the gated run, so if either
+   passes gates 1 and 3, that is a finding. (c)'s plane under the CG isn't a mutation: it
+   passes both in the trial.
 10. **How far the rows move.** Over gate 1's flights and the suite, no loaded wheel's rows'
     point moves more than 11 mm from where today's binding puts it: the roughness field's
     largest height under the profile (m7-roughness-field.md bounds the height by 2.855 times
-    the RMS, and the profile's largest RMS is 3.5 mm: 10.0 mm), plus 1 mm for the planes'
-    offset within 2 km of the world's origin. The bound comes from the field's definition, not
-    from the trial, whose largest is 3.2 mm.
+    the RMS, and the profile's largest RMS is 3.5 mm: 10.0 mm), plus 1 mm for the gear plane's
+    tilt from the wheels' own planes within 2 km of the world's origin (at most 3.1e-4 rad,
+    a fraction of a millimeter across a tire). The bound comes from the field's definition,
+    not from the trial, whose largest is 3.4 mm.
+11. **The degenerate plane ends the flight as crashed,** as proposed, unless the review decides
+    otherwise before the run, in which case this gate is rewritten to its decision first. New
+    tests, written with the change: the trainer posed at 85 degrees of bank, its low main's
+    wheel inside the contact band and the CG over 0.4 m above the ground, through the harness
+    and through production's engine. The tick ends with the state crashed and the engine
+    paused with `PauseReason::Crashed`, not `GroundSolveFailed` or an error. Raised clear of
+    the band at the same attitude, it flies the tick on.
+12. **Nothing new read.** A test-only counting sampler over one bind at a pose with every wheel
+    inside the band, and one with none, counts three terrain samples, at the wheels' centers'
+    latitudes and longitudes, as today. The replay gate's taxi records the same terrain,
+    material and edge identities as today's (1, 2 and 2).
 
 ### Slice 1's gates, today and in the trial
 
 Each gate's numbers as its test prints them, from the exploratory suite runs on this tree:
-as-is, with (c) and with (f) (`VFS_TRIAL_COMMON_PLANE`). The gated run replaces its
-candidate's column. "The same" means the same as as-is to every digit printed. The as-is and
+as-is, with (c) and with (f) (`VFS_TRIAL_COMMON_PLANE`). The gated run replaces
+(f)'s column. "The same" means the same as as-is to every digit printed. The as-is and
 (c) runs pass every gate; (f)'s fails the parked kick through the prototype
 ([item 5](#the-run-of-f)).
 
@@ -1200,8 +1407,8 @@ candidate's column. "The same" means the same as as-is to every digit printed. T
 
 ## What reruns and what moves
 
-(c) changes where every loaded tire's rows act by up to millimeters, so every contact solve's
-bits move. Nothing outside the M7 contact moves.
+(f) changes where every loaded tire's rows act by up to millimeters, and their direction by the
+gear plane's tilt, so every contact solve's bits move. Nothing outside the M7 contact moves.
 
 - **Moves, and reruns at its frozen thresholds:** every slice 1 gate (the static hold, the
   taxi steering, the shimmy, the energy, the bumps and materials, the substep halving, the
@@ -1210,22 +1417,27 @@ bits move. Nothing outside the M7 contact moves.
   numbers are re-recorded in their notes beside the old ones; their thresholds don't change.
   Gate 5 lists them.
 - **Restated, before the run, as written above:** the three assembly tests of the clear-wheel
-  rule.
+  rule, and the parked kick's check if the review restates it.
 - **Step 3's taxi margin** (m7-adapter-step3.md, 79fc4be): 9.24e-7 m/s today; the trial
-  gives 1.0e-16.
+  gives 1.0e-16 under (f), as under (c).
 - **The hard landings' stall** (m7-hard-landings.md, cbc7ea3): the fourteen touchdowns'
-  residuals, up to 7.8e-7 today, are at most 1.1e-14 in the trial.
+  residuals, up to 7.8e-7 today, are at most 5.5e-15 under (f) in the trial (1.1e-14 under
+  (c)).
 - **Step 4's gate 4** compares against the traces on the tree step 4 starts from
-  (m7-adapter-step4.md, daef73e): if (c) lands first, its re-baselined traces are that
+  (m7-adapter-step4.md, daef73e): if (f) lands first, its re-baselined traces are that
   reference, and this review is where their change is judged.
+- **New, in production once contact mode is admitted:** a degenerate plane with a wheel in the
+  band ends the flight as crashed (gate 11).
 - **Doesn't move:** the solver (`solver.rs`: its sweeps, 48, its limit, 1e-6 m/s, and its
-  algorithm), the integrator, the world (`AnalyticTerrain` and the golden corpus's bits),
-  legacy flight, the materials and their identities, recordings' formats, and the
-  app's rendering: contact mode is admitted only in tests (step 2's guard), so nothing the
-  app draws moves.
+  algorithm), the integrator, the world (`AnalyticTerrain`, the golden corpus's bits, and the
+  world's normals, which (f) doesn't read for the rows), legacy flight, the materials and their
+  identities, recordings' formats and what their lists hold (gate 12), and the app's
+  rendering: contact mode is admitted only in tests (step 2's guard), so nothing the app draws
+  moves.
 - **Test-only code that stays:** the capture, the replica-matching solver test
   (`the_mains_sideways_rows_stall_at_their_free_speeds_difference`, which keeps today's
   failing system as data and doesn't move), the stats sink (`VFS_SOLVER_STATS`, and
-  `VFS_SOLVER_STATS_AT` for one solve by index), the diagnosis and `trial_parked_kicks`. The
-  trial's switch stays, test-only, as gate 9's mutation switch: (c) becomes the binding's
-  only behavior, and the variants revert one half each.
+  `VFS_SOLVER_STATS_AT` for one solve by index), the diagnosis, `trial_parked_kicks` and the
+  KJAC measurement. The trial's switch stays, test-only, as gate 9's mutation switch: (f)
+  becomes the binding's only behavior, the variants revert one part each, and (c)'s plane
+  stays a mode beside them, as the comparison the KJAC measurement and the parked kicks make.
