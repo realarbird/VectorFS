@@ -482,9 +482,10 @@ the geoid's slope, 2.9e-5 rad, at the median, and 2.4e-3 at most (at the runway'
 By the aprons it reaches 0.101 rad, on the grass 10 m out 0.148 and 30 m out 0.083, over the
 0.04 rad the bumps revision accepted. Those come from the world, not the binding: by the aprons
 and 10 m out, the pavement bake's blend, which the world note's A1 removes if it lands (the
-user's call); 30 m out, the DEM's own relief, which stays, since terrain across 2.4 m is not
-its 16 m average. The review decides whether the tilt is acceptable
-([below](#what-the-review-has-to-decide-under-f)).
+user's call; on the lead's prototype the aprons' largest falls to 0.0135 rad,
+[below](#what-the-world-sides-fix-would-leave)); 30 m out, the DEM's own relief, which stays,
+since terrain across 2.4 m is not its 16 m average. The review decides whether the tilt is
+acceptable ([below](#what-the-review-has-to-decide-under-f)).
 
 ### The tests (f) changes by design
 
@@ -1289,8 +1290,8 @@ between (c) and a plane that follows the gear is the proposal's now. What stays 
   pavement it is the geoid's slope, and 2.4e-3 rad at most, at the runway's thresholds. By the
   aprons and on the grass beside the pavement it is over the mark, up to 0.101 and 0.148 rad,
   at places where today's own mains' planes lie up to 0.066 rad apart and (c)'s rows miss the
-  ground by up to 185 mm. The lead is measuring (f) on a prototype of the world note's A1; what
-  it leaves will be added here. The grass 30 m out is the DEM's relief, and its numbers stay.
+  ground by up to 185 mm. The question is the tilt on today's world; what the world side's fix
+  would leave is context, [below the list](#what-the-world-sides-fix-would-leave).
 - **The parked kick's check** ([above](#the-parked-kicks-check-for-review)), decided before
   the gated run.
 - **The degenerate plane as a crash** ([above](#the-degenerate-plane)), a production behavior,
@@ -1298,6 +1299,27 @@ between (c) and a plane that follows the gear is the proposal's now. What stays 
 - **Whether KJAC becomes a gate for step 6,** as in (c)'s list.
 - **The world's normal** stays the world's finding, the lead's, apart from this note; (f)
   doesn't depend on it.
+
+#### What the world side's fix would leave
+
+The world side's numbers, not (f)'s gate data. The lead reran this note's KJAC measurement
+(eb098af's `gear_plane_on_kjac`, in release) on a world with a prototype of the world note's A1
+shoulder: beside the pavement the ground falls from the pavement's plane no faster than 5%,
+reaching that grade over 8 m from the edge, wherever today's 10 m blend would bank more
+steeply, and today's blend is kept bit for bit elsewhere (95% of a 2 m grid round the terminal
+side unchanged). The prototype isn't on any branch; its diff will be in the world note
+(m7-world-contact-surface.md) on the lead's lane. Whether A1 lands is the user's call. The
+runway's and the taxiways' rows match this note's to every digit. Today, then with the
+prototype:
+
+| Category | (f)'s largest angle | (f) over 0.04 rad | (c)'s largest move | (c) over 10 mm |
+| --- | --- | --- | --- | --- |
+| Aprons | 0.101, then 0.0135 rad | 3,819, then 0 | 113, then 13 mm | 14,628, then 274 |
+| Grass 10 m | 0.148, then 0.079 rad | 17,526, then 1,132 (1,054 still attributed to the pavement layer, 78 to the DEM) | 185, then 120 mm | 60,954, then 23,615 |
+| Grass 30 m | 0.083, then 0.081 rad | 2,557, then 2,122, all the DEM | Not reported | 17,290, then 13,754 (the DEM 10,953; the shoulder now reaches 30 m out, so 2,226 go to the pavement layer) |
+
+With the world's fix, (f)'s concern on KJAC is the grass only, mostly the DEM's own relief
+30 m out. The review's question for (f) stays the tilt on today's world.
 
 ## Gates
 
