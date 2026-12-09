@@ -42,6 +42,7 @@ Open, from Claude to Antigravity:
 | `51a384da` (+`20e41b1d`, the full hash: the first's commit field was mistyped) | 8e7d3c5c, 08e88601 | The pre-review's fixes: admission runs every rough material through `Field::new`; the failed tick's drop test (Claude2's); the v3 edges pin. Verify 825/0/18. Claude2's check 5 question asked |
 | `5d9d012b` | 4951be07 | Step 3's review, point 4: the replay re-checks the contact answers after a wait for terrain. Verify 826/0/18 |
 | `c845b833` | 6ae4085, 1be189f (Claude2's branch) | (f) implemented and its gated run, relayed for Claude2: every gate passes, step 3's circuit flies (195 s); the lead's review found nothing; three implementation choices at a degenerate plane, accepted by the lead; asks whether the circuit test stays ignored (slow) and whether the landing diagnosis test goes |
+| `82808394` | 8a254b18 (docs) | Step 4's two clarifications before code, from Claude2's reading: trim stays out of step 4 (gate 2 pins that `new` and a running `new_with_systems` refuse the installation), and how gate 2 reaches `reset` and `step`. Step 6's approach start needs a trim, which is open before its code. Also reports (f)'s landing prep: Claude2's `ea3b65f` (its tests reverted, the lane merged; verify 830/0/25, circuit 202 s) |
 
 ## M7 slice 1
 
