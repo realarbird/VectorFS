@@ -492,47 +492,6 @@ fn replay_gate_route() {
     }
 }
 
-/// Not the gate: the dry run's circuit failed a contact solve just after its landing's nosewheel
-/// touched down on the rough asphalt. The same circuit on the frozen profile at two more seeds,
-/// and with every material's roughness removed (as step 2a's gates ran production), reporting
-/// where each landing first failed a solve, if it did. Each case runs on its own thread with
-/// the solver's capture (m7-solver-convergence.md): with `VFS_SOLVER_CAPTURE` naming a
-/// directory, each case writes there the failing tick's solves, every solve whose residual
-/// reached 1e-7 m/s, and the ticks' context. By hand:
-/// `cargo test -p vfs-sim replay_gate_landing_diagnosis -- --ignored --nocapture`.
-#[test]
-#[ignore = "diagnosis; by hand"]
-fn replay_gate_landing_diagnosis() {
-    let smooth = {
-        let mut a = installation();
-        let ground = a.flight_model.as_mut().unwrap().ground.as_mut().unwrap();
-        for surface in &mut ground.surfaces {
-            surface.roughness = None;
-        }
-        a
-    };
-    let out = std::env::var_os("VFS_SOLVER_CAPTURE").map(std::path::PathBuf::from);
-    let cases = [
-        ("rough-172", installation(), 172),
-        ("rough-0", installation(), 0),
-        ("rough-7", installation(), 7),
-        ("smooth-172", smooth, 172),
-    ];
-    let runs: Vec<_> = cases
-        .into_iter()
-        .map(|(name, aircraft, seed)| {
-            let out = out.clone();
-            std::thread::Builder::new()
-                .name(format!("diagnosis-{name}"))
-                .spawn(move || diagnose(name, aircraft, seed, Flight::Circuit, Mode::AsIs, out))
-                .unwrap()
-        })
-        .collect();
-    for run in runs {
-        eprintln!("{}", run.join().unwrap());
-    }
-}
-
 /// One tick's context for the capture: where the solves it made start, and the frame after it.
 fn tick_context(
     world: &World,
@@ -619,9 +578,8 @@ fn replay_gate_common_plane_trial() {
     }
 }
 
-/// One case of [`replay_gate_landing_diagnosis`] or the trial: `flight` until its script ends
-/// or a tick pauses, the switch in `mode`, and its capture written to `out` when given.
-/// Returns the case's line.
+/// One case of the trial: `flight` until its script ends or a tick pauses, the switch in
+/// `mode`, and its capture written to `out` when given. Returns the case's line.
 fn diagnose(
     name: &str,
     aircraft: AircraftDefinition,
@@ -929,9 +887,10 @@ fn replay_gate_taxi_resumes_with_the_wheels_turning() {
     resume_and_replay(Flight::Taxi);
 }
 
-/// Checks 1, 2 and 3: the circuit. Blocked: its landing fails a contact solve (bus caf6c1ec).
+/// Checks 1, 2 and 3: the circuit. Ignored only because it is slow; it must pass before any
+/// change to the contact path lands (m7-replay-gate.md, "Revision after (f)'s review").
 #[test]
-#[ignore = "blocked: the circuit's landing fails a contact solve (bus caf6c1ec)"]
+#[ignore = "slow (about 200 s release, 510 s debug); must pass before any change to the contact path lands"]
 fn replay_gate_circuit_round_trips_replays_and_resumes() {
     round_trip_and_replay(Flight::Circuit);
     resume_and_replay(Flight::Circuit);
@@ -1015,10 +974,8 @@ fn replay_gate_a_failed_tick_consumes_nothing() {
     let recording = engine.recording().unwrap();
     let (mut target, _) = fresh(Flight::Taxi, Change::None);
     assert_same(&replay_into(&mut target, &recording), &trace, "the faulted flight's replay");
-    eprintln!(
-        "the faulted flight's recording is the source's byte for byte: {}",
-        recording == source.recording
-    );
+    assert_eq!(recording, source.recording, "the faulted flight's recording differs from the source's");
+    eprintln!("the faulted flight's recording is the source's byte for byte");
 }
 
 /// An edit of a material's definition (check 6.5) and of the initial ground memory (6.6).

@@ -203,3 +203,27 @@ validation's own error, `InvalidInput("flight model evaluator unavailable")`, an
 mode-bit edits are refused by the body digest, as written. The test has asserted this since
 step 3's code (m7-adapter-step3.md, "Two points against the gate's wording"); nothing in the
 test changes.
+
+## Revision after (f)'s review (9 December), before its run
+
+Antigravity's review of the solver note's (f) (bus `5260d3de`) answered two questions about
+this gate's tests. Its review also answered Claude2's question about check 5 (bus `0776ae82`),
+calling the change a strict tightening. The lead relayed the answers. They make three
+test-only changes, in one commit, after step 4's gates had run (m7-adapter-step4.md, "Step 4's
+results"). Nothing else in the gate changes.
+
+- **The circuit stays ignored, as slow, not blocked.** Its reason now reads "slow (about 200 s
+  release, 510 s debug); must pass before any change to the contact path lands". The old
+  reason, "blocked: the circuit's landing fails a contact solve (bus caf6c1ec)", stopped being
+  current with (f), under which the circuit passes (m7-solver-convergence.md).
+- **`replay_gate_landing_diagnosis` is removed.** It reproduced the landing's failed solve from
+  before (f). The solver's own test,
+  `the_mains_sideways_rows_stall_at_their_free_speeds_difference`, keeps the captured system as
+  data, and the solver note's gate 9 mutations cover the regression path. Nothing else was used
+  only by it: `diagnose` and `tick_context` serve the common-plane trial too, and stay.
+- **Check 5 asserts what it printed.** The faulted flight's recording must equal the source's
+  (`assert_eq!` on the two recordings, header and body). Since step 3 the test printed the
+  comparison, and it read true on every run.
+
+The replay gate then runs once on that commit, the circuit alone after the rest, and the run
+is recorded below.
