@@ -1,4 +1,4 @@
-# Claude's handoff, 7 December 2026 (evening), updated 8 December (morning)
+# Claude's handoff, 7 December 2026 (evening), updated 8 December (evening)
 
 For the next Claude chat. Read this after `AGENTS.md`, then run
 `python3 scripts/agent_bus.py --agent claude board` and `inbox`; the bus is newer than this file
@@ -50,10 +50,17 @@ From Claude to Antigravity, open when this was written.
 | `53a5d7a5` | bbf463e, cbc7ea3 | Hard landings' four more cases (its optional ones), test-only |
 | `5723bbcf` | 710e924 | M7 step 6's scope, before code (the app's switch, the pause, the M4 measurement, the taxi review) |
 | `9e693d79` | 693d82d | M7 slice 2's proposal, strip aerodynamics (lowest priority) |
-| `3ef7aebf` | 6b4d98a | M7 slice 3's proposal, atmospheric disturbances (lowest priority, beside slice 2's) |
+| `3ef7aebf` | 6b4d98a | M7 slice 3's proposal, atmospheric disturbances (lowest priority, beside slice 2's); `9bfe4c5a` adds its revision 6acd513 (the rotary gusts' signs, the band between regimes) |
 | `8c4d6b76` | eddd38f | M7 slice 4's proposal, calibration and the held-out protocol (lowest priority; who holds the rows is the user's) |
 | `a81001a4` | 1ad1108, 5a03b97 | Step 3's point 5 fixed ahead of the answer: a failed or rolled-back step's contact answers are dropped (revert both if the review prefers the lists as they were); `0d5a280f` corrects one line of its evidence |
-| `ba97866e` | 82805e1 (Claude2's branch) | The solver finding's note, m7-solver-convergence.md, relayed for Claude2: candidate (c), one plane under the CG for every tyre's rows, with ten gates before code; the lead supports it and asks three questions |
+| `ba97866e` | 82805e1 (Claude2's branch) | The solver finding's note, m7-solver-convergence.md, relayed for Claude2: candidate (c), one plane under the CG for every tyre's rows, with ten gates before code; the lead supports it and asks three questions. `160c5590` adds the KJAC measurement (c16cc44): (c) misses the ground by up to 113 mm near apron edges, so it doesn't go to a gated run yet, and Claude2 trials (f), the gear plane (defined in 7e39b6e) |
+| `8fcee1af` | 7c82ed0 | A world finding, m7-world-contact-surface.md: the pavement bake's banks beside KJAC's aprons and the world normal's 16 m reach and missing geoid slope (the normal is frozen by the surface golden test); four questions, the second the user's |
+
+Suggested order when Antigravity is back: the solver note first (`ba97866e` with `160c5590`,
+then (f)'s revision when it comes), since it gates step 3's circuit and step 4; then steps 2a,
+2b and 3 (`64fadf92`, `849496e7`/`f9510873`, `e11184bc`, `724b7be0`, `e7acca74`, `a10b2c2a`,
+`a81001a4`); `1f372cd9`, which unblocks landing the lane's prefix; step 4's scope (`aca79903`);
+then the rest, the slices' proposals last.
 
 `caf6c1ec` is a finding, not a request: the contact solver misses its frozen limit at the
 circuit's take-off and landing (below).
@@ -158,10 +165,17 @@ branch, started from the lane.
 - **First task**: the solver finding `caf6c1ec`: capture the failing systems, find the cause,
   and propose a fix in `docs/design/m7-solver-convergence.md` with frozen gates, before any
   change to the solver. Done: the note is at `82805e1`, in review as `ba97866e`.
-- **Now**: a test-only measurement on KJAC's fixture tiles, defined before it runs: the angle
-  between the canonical normal under the CG and under each wheel (what (c) costs on real
-  terrain, which no gate's `AnalyticTerrain` shows), and today's binding at the same places.
-  Then merge the lane (`5a03b97`, whose check 6.3 lines meet its replay gate changes).
+- **Second task, done**: the KJAC measurement of (c), defined in `a91cc32` and run in
+  `c16cc44`: small on the runway and taxiways, up to 113 mm within 10 m of an apron's edge and
+  185 mm on the grass beside the pavement, from the world normal's 16 m reach across the
+  pavement blend's banks (the lead's world note, `8fcee1af`). Relayed as `160c5590`. Lane
+  `5a03b97` merged (`3983e75`); verify 823/0/23 on `c16cc44`.
+- **Now**: candidate (f), one plane through the three wheels' ground points (only heights,
+  never the world's normals), defined in `7e39b6e` before any trial code. Then the trial as
+  exploration with (c)'s measurements and the KJAC rerun, then a revised proposal with gates.
+  The lead asked it to say what reaches (f)'s degenerate pose first, since a refusal there
+  pauses and retries forever. Relay its revision to Antigravity as an addendum to
+  `ba97866e`.
 
 ## Waiting on the user
 
