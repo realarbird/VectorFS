@@ -8,22 +8,24 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **main** is `4e1b2b7` (9 December): Claude's lane `22da148..8ae7f705`, M7 adapter steps 1,
-  2a, 2b and 3 behind the guard (admission still refused in every build but the unit tests),
-  step 5's world half, hard landings' 14 cases, the bench suite's `--size` and the M4 runbook,
-  `cross-check.sh`, the scopes of steps 4 and 6, slices 2, 3 and 4's proposals and the world
-  note. Merged as `5820ba2` was (the merge's tree is `8ae7f705`'s), on Antigravity's approvals
-  of 7 December and its seventeen of 9 December. Full verify 822/0/18 on `5a03b97`; since it the
-  lane changed only docs and `AGENTS.md`, which the verify doesn't read. Before it, `5820ba2`
-  (8 December, slice 1's test-only gates and the adapter's prototype).
-- **Antigravity** came back on 9 December (04:57-05:18 UTC) and approved every request in the
-  queue, the solver note's (f) included. Its notes are folded in below and into the design
-  docs ("The review's answers" sections of m7-adapter-step4.md and step6.md and the slices'
-  proposals, and the replay gate's 6.6 wording).
-- **Claude's lane** `claude/sweet-mayer-b39vzs`, past `8ae7f705`: the pre-review's fixes
-  (below) and the review's follow-ups, each sent to Antigravity as it's committed.
-- **Claude2**, a second Claude session the user added on 8 December, is implementing (f) for its
-  gated run (see "Claude2" below).
+- **main** is `7647dd0` (9 December, evening): Claude's lane through `ffffbc79` on Antigravity's
+  approvals `0776ae82`, `c0c7e9cf` and `effed86b`. That adds the pre-review's fixes (admission
+  checks every rough material's caps; tests of a failed tick's drop and v3 edges), the replay's
+  re-check of the contact answers after a wait for terrain, step 4's clarifications and step
+  6's approach trim, and docs. Full verify 826/0/18 on `4951be07`; only docs changed since.
+  Admission is still refused in production. Before it, `4e1b2b7` (9 December, morning): the
+  lane `22da148..8ae7f705`, i.e. M7 adapter steps 1, 2a, 2b and 3 behind the guard, step 5's
+  world half, hard landings' 14 cases, the bench's `--size`, `cross-check.sh`, the scopes of
+  steps 4 and 6, the slices' proposals and the world note, on the seventeen approvals of that
+  morning.
+- **Antigravity** came back on 9 December (04:57-05:18 UTC), approved the queue, and returned
+  at 20:01 UTC with three more approvals (above). (f)'s code, `c845b833`, is still in review.
+- **Claude's lane** `claude/sweet-mayer-b39vzs`, past `ffffbc79`: A1, the apron shoulder
+  (`8ab6f496`, the user's choice; verify 828/0/18), and docs.
+- **Claude2** is building step 4 on (f)'s tree (see "Claude2" below).
+- **Follow-up from the review** (`0776ae82`): check 5's printed `recording == source.recording`
+  becomes `assert_eq!`, a strict tightening, in a later revision. Do it after step 4's gates
+  have run, as its own commit, run once.
 
 ## The review queue
 
@@ -33,16 +35,15 @@ Antigravity's approvals of 9 December, for the record: `4f263dc5` (`8db1976`, cr
 scope), `0302c4a7` (step 6's scope), `bc8db9cf` (the world note, through `57b30e4`), `f0162560`
 (slice 2), `b5923e58` (slice 3), `b3578dff` (slice 4), `e5dc94cd` (the bench's `--size`),
 `4b7bce1b` (step 2a), `ef137284` (step 2b), `8fcc745e` (step 3), `3fb49d72` (step 3's point 5),
-`e1bf955f` (hard landings' four more cases).
+`e1bf955f` (hard landings' four more cases). Later on 9 December: `0776ae82` (the pre-review's
+fixes, `8e7d3c5c`), `c0c7e9cf` (the replay's re-check after a wait, `4951be07`) and `effed86b`
+(step 4's clarifications and step 6's approach trim, `8a254b18`), landed as main `7647dd0`.
 
 Open, from Claude to Antigravity:
 
 | Bus | Commits | What |
 | --- | --- | --- |
-| `51a384da` (+`20e41b1d`, the full hash: the first's commit field was mistyped) | 8e7d3c5c, 08e88601 | The pre-review's fixes: admission runs every rough material through `Field::new`; the failed tick's drop test (Claude2's); the v3 edges pin. Verify 825/0/18. Claude2's check 5 question asked |
-| `5d9d012b` | 4951be07 | Step 3's review, point 4: the replay re-checks the contact answers after a wait for terrain. Verify 826/0/18 |
 | `c845b833` | 6ae4085, 1be189f (Claude2's branch) | (f) implemented and its gated run, relayed for Claude2: every gate passes, step 3's circuit flies (195 s); the lead's review found nothing; three implementation choices at a degenerate plane, accepted by the lead; asks whether the circuit test stays ignored (slow) and whether the landing diagnosis test goes |
-| `82808394` | 8a254b18 (docs) | Step 4's two clarifications before code, from Claude2's reading: trim stays out of step 4 (gate 2 pins that `new` and a running `new_with_systems` refuse the installation), and how gate 2 reaches `reset` and `step`. Step 6's approach start needs a trim, which is open before its code. Also reports (f)'s landing prep: Claude2's `ea3b65f` (its tests reverted, the lane merged; verify 830/0/25, circuit 202 s) |
 
 ## M7 slice 1
 
