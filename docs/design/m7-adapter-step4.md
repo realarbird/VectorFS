@@ -17,6 +17,20 @@ Step 4's code is written only when all of these hold:
   Admitting a model whose landing can pause the simulator isn't on the table.
 - This note is approved, with the review's answers to the questions at the end.
 
+Where they stand (9 December): steps 2a, 2b and 3 are approved and on main, and so is this note
+(bus `a9473d95`). The circuit flies under the solver note's candidate (f), which Antigravity
+approved as a design (bus `43a9b027`). Claude2 implemented it and ran its gates and the circuit
+on its branch (`6ae4085`, `1be189f`; the lead reviewed it, and it is relayed for review as bus
+`c845b833`). So the last condition holds on (f)'s tree. Claude2 builds step 4 on top of (f) on
+its branch. The lead reviews it and relays it.
+
+Started 9 December, before (f)'s code review came back. The lead had first meant to wait for
+that review. The user asked that work go on while reviews are pending, and this note's own
+conditions are met on (f)'s tree. Step 4 lands only after both (f) and step 4 are approved. If
+(f)'s review changes its code, step 4's gates 3 and 4 (the replay gate and step 2's gates,
+which run through the contact solve) run again on the revised tree. Each run is recorded, and
+the earlier run is not replaced.
+
 ## What changes
 
 1. **Admission by identity.** `live::admitted()` and its unit-test thread-local go. The
@@ -135,3 +149,33 @@ those refused: one rough material's `maximum_gradient` made too small for its RM
 other edits, it is refused with "flight model evaluator unavailable" by `from_state`, `reset`
 and `advance`, the engine unchanged after, since an installation that fails
 `checked_installation` is not the installation (item 1 above).
+
+## Clarifications before code (9 December)
+
+Claude2's reading for step 4 raised two points that the note left open. Both are settled here,
+before any code, without widening the scope.
+
+1. **Trim isn't in step 4.** `trim_aircraft` evaluates the legacy forces, and they refuse any
+   flight model. So `SimulationEngine::new`, and `new_with_systems` with a running start, still
+   refuse the factory's aircraft after step 4. The note's item 3 names `create_state` and
+   `create_state_with_systems` and not trim, and that stands. So:
+   - Gate 2's "accepted by `new_with_systems`" means the cold-and-dark start, which builds
+     its state with `create_state_with_systems`, together with
+     `create_state_with_systems(Running)` given to `from_state`.
+   - Gate 2 also asserts the limit: `new` and `new_with_systems(Running)` refuse the factory's
+     aircraft with "flight model evaluator unavailable". That way the limit is pinned and step 6
+     can't miss it.
+   - Gate 5's airborne half flies both aircraft from `create_state_with_systems` at the same
+     untrimmed initial condition. It is high enough that neither nears the ground in the window,
+     and the gate asserts that neither enters contact mode.
+   - Whether an airborne running start with the installation trims on the legacy view and then
+     takes the parked memory, or is refused, is a question for step 6, where the app first
+     builds the installation (m7-adapter-step6.md).
+2. **How gate 2 reaches `reset` and `advance`.** `from_state` refuses an edited definition, so
+   no engine can be built with one. The test builds an engine from the factory, sets its public
+   `aircraft` field to the edit, and calls `reset`. It also unpauses the engine and calls
+   `step`, the path the app drives. A paused engine's `step` returns its snapshot without
+   checking anything, so the test must unpause it. Each call is refused, and the engine's state,
+   controls and tick count are unchanged after.
+   `advance` is the public `dynamics::advance`, called with the edited definition and the
+   factory's state.

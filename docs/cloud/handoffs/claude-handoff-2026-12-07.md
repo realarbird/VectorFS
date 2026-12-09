@@ -41,6 +41,8 @@ Open, from Claude to Antigravity:
 | --- | --- | --- |
 | `51a384da` (+`20e41b1d`, the full hash: the first's commit field was mistyped) | 8e7d3c5c, 08e88601 | The pre-review's fixes: admission runs every rough material through `Field::new`; the failed tick's drop test (Claude2's); the v3 edges pin. Verify 825/0/18. Claude2's check 5 question asked |
 | `5d9d012b` | 4951be07 | Step 3's review, point 4: the replay re-checks the contact answers after a wait for terrain. Verify 826/0/18 |
+| `c845b833` | 6ae4085, 1be189f (Claude2's branch) | (f) implemented and its gated run, relayed for Claude2: every gate passes, step 3's circuit flies (195 s); the lead's review found nothing; three implementation choices at a degenerate plane, accepted by the lead; asks whether the circuit test stays ignored (slow) and whether the landing diagnosis test goes |
+| `82808394` | 8a254b18 (docs) | Step 4's two clarifications before code, from Claude2's reading: trim stays out of step 4 (gate 2 pins that `new` and a running `new_with_systems` refuse the installation), and how gate 2 reaches `reset` and `step`. Step 6's approach start needs a trim, which is open before its code. Also reports (f)'s landing prep: Claude2's `ea3b65f` (its tests reverted, the lane merged; verify 830/0/25, circuit 202 s) |
 
 ## M7 slice 1
 
@@ -118,8 +120,20 @@ it ran.
 - **The review's other follow-ups**, on the lane: the replay session re-checks the contact
   answers after a wait for terrain (step 3's review, point 4; `4951be07`, in review), and the
   replay gate's 6.6 wording (point 2, docs).
-- **Next**: (f) (Claude2, then the lead's review and Antigravity's), then step 3's circuit under
-  (f), then step 4's code, then step 6. `production_tick_cost` (ignored) waits for a release
+- **(f)'s landing, ready**: Claude2's `ea3b65f` (its pre-review tests reverted, the lane at
+  `754a7bb` merged). Merged locally with the lane at `f16ccdd` as `03411a9a` (not pushed; the
+  only difference from `ea3b65f`'s tree is docs), and verified in `vfs-m7`: 830/0/25 in 73
+  groups, as on Claude2's machine. On Antigravity's approval of `c845b833`, merge `ea3b65f` into
+  the lane (the merge's tree as checked with `git merge-tree`) and land it with the rest. Its
+  cost per tick is below what the cloud VM resolves (m7-preliminary-timing.md).
+- **Step 4's code**: started by Claude2 on 9 December on (f)'s tree, before (f)'s code review
+  came back. The user asked that work go on while reviews are pending, and the note's
+  conditions hold on (f)'s tree (m7-adapter-step4.md, "Where they stand"). It follows the note
+  and its "Clarifications before code": code first, then gates 1-6 run once, results recorded,
+  full verify. The lead reviews it and relays it. It lands only with (f) and after both are
+  approved.
+- **Next**: (f)'s approval and landing with step 4, then step 6 (its approach start's trim is
+  open before code). `production_tick_cost` (ignored) waits for a release
   build on a quiet machine.
 - **For slice 4**: the prototype's take-off roll is 7% longer than the legacy model's (486 against
   454 m) and its landing roll shorter (247 against 267 m). The take-off difference is all rolling
@@ -167,11 +181,14 @@ branch, started from the lane.
   no production code until then.
 - **Fifth task, done**: an advisory pre-review of steps 3, 2b and 2a (`14d6e0c`, `f0d86df`):
   its findings were fixed on the lane (above).
-- **Now** (assigned 9 December, after Antigravity approved (f), bus `43a9b027`): implement (f)
-  unconditionally in both bindings and the assembly, with gate 11's crash and the review's notes
-  on it; commit the parked kick's restatement and the three assembly tests' before the gated
-  run; run gates 1-12 once with a full verify; then run step 3's circuit once under (f). Results
-  to the lead, who reviews them and relays them to Antigravity.
+- **Sixth task, done**: (f) implemented (`6ae4085`) and its gated run recorded (`1be189f`):
+  every gate passes, the circuit flies, full verify 828/0/25. Relayed as `c845b833`.
+- **Seventh task, done**: (f)'s landing prep (`ea3b65f`: its pre-review tests reverted, the lane
+  merged; verify 830/0/25), and (f)'s cost per tick in release (none resolvable;
+  m7-preliminary-timing.md).
+- **Now** (assigned 9 December): step 4 on its branch on top of (f), as m7-adapter-step4.md and
+  its clarifications define it: code, then gates 1-6 once, results in the note, full verify.
+  Results to the lead, who reviews and relays them.
 
 ## Waiting on the user
 
@@ -209,7 +226,7 @@ branch, started from the lane.
   account's billing ("recent account payments have failed or your spending limit needs to be
   increased"). Only the user can change that, under Billing & plans. Meanwhile
   `scripts/cloud/cross-check.sh` lints Windows and macOS from Linux (docs/cloud/cross-check.md):
-  clean on the lane at `26c5f8b` (7 December) and at `044b29f` (8 December).
+  clean on the lane at `26c5f8b` (7 December), `044b29f` (8 December) and `47682c7` (9 December).
 - PR #11 (Codex's draft of 25 November, "Verify Claude's scenery branch against current main")
   looks superseded: its work is on main. Close it only on the user's word.
 - Housekeeping: duplicate artifact pages (delete only on request).
