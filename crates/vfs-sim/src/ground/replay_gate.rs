@@ -1335,3 +1335,32 @@ fn a_v3_body_carrying_edges_is_refused_by_the_systems_trainer() {
     }
     drop(admit);
 }
+
+/// Step 3's review (bus `8fcc745e`, point 4): after a wait for terrain, the world's answers at
+/// the recorded probes are checked again, so a snapshot whose terrain is the recording's but
+/// whose contact answers aren't is refused where the replay resumes, consuming nothing.
+#[test]
+fn a_replay_checks_the_contact_answers_again_after_waiting_for_terrain() {
+    let _admit = Admit::new();
+    let source = source(Flight::Taxi);
+    let (mut engine, _) = fresh(Flight::Taxi, Change::None);
+    let mut session = engine.begin_replay(source.recording.clone()).unwrap();
+    while session.tick() < WAIT_AT {
+        let progress = session.advance(&mut engine, 1).unwrap();
+        assert!(matches!(progress, ReplayProgress::Advanced { .. }), "{progress:?}");
+    }
+    // The tile's content changes under its key, and the replay waits.
+    engine.publish_terrain_snapshot(World::new(1, Change::None));
+    let progress = session.advance(&mut engine, 1).unwrap();
+    assert!(matches!(progress, ReplayProgress::WaitingForTerrain { tick: WAIT_AT, .. }), "{progress:?}");
+    // The recording's terrain comes back, with the dirt (ahead of the taxi) answered as concrete.
+    engine.publish_terrain_snapshot(World::new(0, Change::DirtAsConcrete));
+    let held = (engine.ticks(), bits(&engine.state));
+    match session.advance(&mut engine, u32::MAX) {
+        Err(SimError::ReplayContactChanged { tick, cause, .. }) => {
+            assert_eq!((tick, cause), (WAIT_AT, "material"), "refused, but not where the replay resumed");
+        }
+        other => panic!("not refused where the replay resumed: {other:?}"),
+    }
+    assert_eq!((session.tick(), engine.ticks(), bits(&engine.state)), (WAIT_AT, held.0, held.1));
+}
