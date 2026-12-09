@@ -14,6 +14,20 @@ use vfs_core::{
 pub const ATTRIBUTION: &str =
     "Airport pavement: © OpenStreetMap contributors (ODbL); openstreetmap.org/copyright";
 const BLEND: f64 = 10.0;
+/// Beside the pavement the ground takes whichever lies nearer the pavement's plane: the blend
+/// (`BLEND`), or a shoulder that lets it fall away from the plane no faster than this grade
+/// (`shoulder`). Where the shoulder reaches past the DEM it doesn't bind, and the blend holds, bit
+/// for bit: everywhere for a step under about 0.1 m, and out from where the shoulder meets the
+/// DEM for a larger one.
+const BANK_GRADE: f64 = 0.05;
+/// The shoulder starts level at the edge and reaches its grade over this distance, m.
+const SHOULDER_START: f64 = 8.0;
+/// The knee where the shoulder meets the DEM, as a fraction of the shoulder's reach.
+const SHOULDER_KNEE: f64 = 0.25;
+/// The farthest the shoulder reaches from the pavement, m. Steps over
+/// `(1 - SHOULDER_KNEE) * BANK_GRADE * (SHOULDER_REACH - SHOULDER_START / 2)`, about 2.96 m, take a
+/// steeper grade so as to meet the DEM within it.
+const SHOULDER_REACH: f64 = 80.0;
 type Point = [f64; 2];
 type Result<T> = std::result::Result<T, WorldError>;
 fn invalid() -> WorldError {
@@ -203,6 +217,7 @@ pub(crate) struct Pavement {
     explicit: Vec<Option<GroundMaterial>>,
     plane: Plane,
 }
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct Influence {
     pub height: f64,
     pub weight: f64,
@@ -391,7 +406,7 @@ impl Pavement {
                         });
                     }
                     let radius = width_m / 2.0;
-                    let bounds = Bounds::of(points.iter().copied(), radius + BLEND);
+                    let bounds = Bounds::of(points.iter().copied(), radius + SHOULDER_REACH);
                     Shape::Corridor { points, radius, bounds }
                 }
                 Geometry::Polygon { rings: input } => {
@@ -419,7 +434,7 @@ impl Pavement {
                             }
                         }
                     }
-                    let bounds = Bounds::of(rings[0].iter().copied(), BLEND);
+                    let bounds = Bounds::of(rings[0].iter().copied(), SHOULDER_REACH);
                     if s.tags.get("aeroway").is_some_and(|v| v == "apron") {
                         aprons.push(Apron { name: s.tags.get("ref").cloned(), rings: geodetic });
                     }
@@ -459,20 +474,34 @@ impl Pavement {
         }
         self.shapes.iter().filter_map(|s| s.distance(p)).reduce(f64::min)
     }
-    pub(crate) fn influence(&self, lat: f64, lon: f64) -> Option<Influence> {
+    /// `dem` is the unblended terrain height at the point (NaN where there is none).
+    pub(crate) fn influence(&self, lat: f64, lon: f64, dem: f64) -> Option<Influence> {
         let p = [(lon - self.origin[1]) * self.metres[1], (lat - self.origin[0]) * self.metres[0]];
         if !self.bounds.contains(p) {
             return None;
         }
         let d = self.shapes.iter().filter_map(|s| s.distance(p)).fold(f64::INFINITY, f64::min);
-        if d >= BLEND {
+        if d >= SHOULDER_REACH {
             return None;
         }
-        Some(Influence {
-            height: self.plane.height(lat, lon),
-            weight: 1.0 - smoothstep(0.0, BLEND, d.max(0.0)),
-            paved: d <= 0.0,
-        })
+        let height = self.plane.height(lat, lon);
+        let paved = d <= 0.0;
+        let today = if d >= BLEND { 0.0 } else { 1.0 - smoothstep(0.0, BLEND, d.max(0.0)) };
+        let step = dem - height;
+        if dem.is_nan() || step == 0.0 || paved {
+            return (today > 0.0).then_some(Influence { height, weight: today, paved });
+        }
+        // The blend leaves the ground `step * (1 - today)` off the plane; the shoulder lets it lie
+        // at most `off` off, through a knee where it meets the DEM. Whichever is nearer the plane
+        // holds. Where the shoulder reaches past the DEM, the blend holds exactly.
+        let reach = shoulder(d, step.abs());
+        let a = step.abs() / reach;
+        if a <= 1.0 - SHOULDER_KNEE {
+            return (today > 0.0).then_some(Influence { height, weight: today, paved });
+        }
+        let off = reach * knee(a);
+        let weight = if (step * (1.0 - today)).abs() <= off { today } else { 1.0 - off / step.abs() };
+        (weight > 0.0).then_some(Influence { height, weight, paved })
     }
     /// The material every feature paving the point names by its `surface` tag, where they all
     /// carry one and agree; None where no feature paves it, or any paving feature is inferred,
@@ -496,6 +525,23 @@ impl Pavement {
     }
 }
 
+/// How far the shoulder lets the ground lie off the plane at `d` m from the pavement: level at
+/// the edge, then `BANK_GRADE`, steeper only for a step it couldn't otherwise close in its reach.
+fn shoulder(d: f64, step: f64) -> f64 {
+    let room = (1.0 - SHOULDER_KNEE) * (SHOULDER_REACH - SHOULDER_START / 2.0);
+    let grade = BANK_GRADE.max(step / room);
+    if d < SHOULDER_START {
+        grade * d * d / (2.0 * SHOULDER_START)
+    } else {
+        grade * (d - SHOULDER_START / 2.0)
+    }
+}
+/// How far off the plane the ground lies, as a fraction of the shoulder's reach, for a step of
+/// `a` reaches past `1 - SHOULDER_KNEE`: `a` there, rising smoothly to one by `1 + SHOULDER_KNEE`.
+fn knee(a: f64) -> f64 {
+    let k = SHOULDER_KNEE;
+    if a >= 1.0 + k { 1.0 } else { a - (a - (1.0 - k)).powi(2) / (4.0 * k) }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -716,9 +762,103 @@ mod tests {
         let a = find_airport("KJAC").unwrap();
         let p = Pavement::for_airport(&a).unwrap().unwrap();
         let (lat, lon) = (43.60005 * DEG, -110.73789 * DEG);
-        assert!(!p.influence(lat, lon).is_some_and(|q| q.paved), "the terminal exclusion must remain a hole");
+        assert!(
+            !p.influence(lat, lon, f64::NAN).is_some_and(|q| q.paved),
+            "the terminal exclusion must remain a hole"
+        );
         let mut s = surface(1960.0);
         s.set_airport(&a).unwrap();
         assert_eq!(s.sample(lat, lon).surface, TerrainSurface::Grass);
+    }
+    /// Walks 300 m out from KJAC's worst apron edge (west across the grass strip, north along the
+    /// apron, east and south-east across it) with the DEM a constant `step` off the pavement's plane:
+    /// each point's distance from the pavement, how far off the plane the ground lies there as the
+    /// surface computes it, and its influence.
+    fn walk(p: &Pavement, step: f64) -> Vec<(f64, f64, Option<Influence>, [f64; 2])> {
+        let (lat0, lon0) = (43.599285 * DEG, -110.739477 * DEG);
+        let m = crate::airports::metres_per_radian(lat0);
+        let mut out = Vec::new();
+        for (east, north) in [(-1.0, 0.0), (0.0, 1.0), (1.0, 0.0), (0.6, -0.8)] {
+            for i in 0..=1200 {
+                let r = f64::from(i) * 0.25;
+                let (lat, lon) = (lat0 + north * r / m[0], lon0 + east * r / m[1]);
+                let Some(d) = p.distance(lat, lon) else { continue };
+                let height = p.plane.height(lat, lon);
+                let dem = height + step;
+                let q = p.influence(lat, lon, dem);
+                let ground = q.map_or(dem, |q| dem + (q.height - dem) * q.weight);
+                out.push((d, ground - height, q, [lat, lon]));
+            }
+        }
+        out.sort_by(|a, b| a.0.total_cmp(&b.0));
+        out
+    }
+    #[test]
+    fn the_shoulder_bounds_the_bank_and_never_folds() {
+        let p = Pavement::for_airport(&find_airport("KJAC").unwrap()).unwrap().unwrap();
+        let room = (1.0 - SHOULDER_KNEE) * (SHOULDER_REACH - SHOULDER_START / 2.0);
+        for step in [0.2_f64, 1.3, 2.0, 5.0, -2.0] {
+            let grade = BANK_GRADE.max(step.abs() / room);
+            let walk = walk(&p, step);
+            let (near, far) = (
+                walk.iter().filter(|w| w.0 > 0.0 && w.0 < SHOULDER_REACH).count(),
+                walk.iter().filter(|w| w.0 >= SHOULDER_REACH).count(),
+            );
+            assert!(near > 1_000 && far > 100, "{step}: {near} samples beside the pavement, {far} beyond");
+            for pair in walk.windows(2).filter(|w| w[0].0 > 0.0) {
+                let (a, b) = (&pair[0], &pair[1]);
+                let (off_a, off_b) = (a.1 * step.signum(), b.1 * step.signum());
+                // Off the plane on the DEM's side, never past the DEM, and further only outward.
+                assert!(off_a >= -1e-9 && off_a <= step.abs() + 1e-9, "{step}: {a:?}");
+                assert!(off_b >= off_a - 1e-9, "{step}: folds between {a:?} and {b:?}");
+                assert!(
+                    off_b - off_a <= grade * (b.0 - a.0) + 1e-9,
+                    "{step}: steeper than {grade} between {a:?} and {b:?}"
+                );
+            }
+            // Past the shoulder's reach, and wherever it has met the DEM beyond the blend, the
+            // ground is the DEM's exactly.
+            assert!(walk.iter().filter(|w| w.0 >= SHOULDER_REACH).all(|w| w.2.is_none()), "{step}");
+        }
+        // A 2 m step meets the DEM by 58 m; a step past the room meets it within the reach.
+        let two = walk(&p, 2.0);
+        assert!(two.iter().filter(|w| (58.0..SHOULDER_REACH).contains(&w.0)).count() > 50);
+        assert!(two.iter().filter(|w| w.0 >= 58.0).all(|w| w.2.is_none()));
+        assert!(walk(&p, 5.0).iter().filter(|w| w.0 > 0.0 && w.0 < 79.0).all(|w| w.2.is_some()));
+    }
+    #[test]
+    fn small_steps_and_the_pavement_keep_todays_blend_bit_for_bit() {
+        let p = Pavement::for_airport(&find_airport("KJAC").unwrap()).unwrap().unwrap();
+        let today = |w: &(f64, f64, Option<Influence>, [f64; 2])| {
+            p.influence(w.3[0], w.3[1], f64::NAN).map(|q| (q.weight.to_bits(), q.height.to_bits(), q.paved))
+        };
+        let bits = |q: Option<Influence>| q.map(|q| (q.weight.to_bits(), q.height.to_bits(), q.paved));
+        // Under about 0.1 m the blend lies nearer the plane than the shoulder everywhere.
+        for step in [0.1, -0.1, 0.03] {
+            for w in walk(&p, step) {
+                assert_eq!(bits(w.2), today(&w), "{step}: {w:?}");
+            }
+        }
+        // On the pavement, whatever the step.
+        for step in [0.5, 2.0, -5.0] {
+            let walk = walk(&p, step);
+            assert!(walk.iter().any(|w| w.0 <= 0.0));
+            for w in walk.iter().filter(|w| w.0 <= 0.0) {
+                assert_eq!(bits(w.2), today(w), "{step}: {w:?}");
+                assert!(w.1.abs() < 1e-9, "{step}: {w:?}");
+            }
+        }
+        // Without a DEM there is no step to close: the blend as it was.
+        for w in walk(&p, 1.0) {
+            let q = p.influence(w.3[0], w.3[1], f64::NAN);
+            if w.0 >= BLEND {
+                assert!(q.is_none(), "{w:?}");
+            } else {
+                assert_eq!(
+                    q.map(|q| q.weight.to_bits()),
+                    Some((1.0 - smoothstep(0.0, BLEND, w.0.max(0.0))).to_bits())
+                );
+            }
+        }
     }
 }
