@@ -179,3 +179,178 @@ to be flown from the ground up.
 
 When it starts: once (f) (m7-solver-convergence.md) and step 4 have landed. It doesn't wait
 on A1 (the world note's review, bus `bc8db9cf`, answer 4).
+
+## The plan (Claude2, 9 December)
+
+Read for it: `flight.rs` (the starts, `Shared`, `flown`, `Flight::start`, `apply`, `play`,
+`fly` and its tests), `main.rs` (`Start`, `fly_from`, the title's status and readout),
+`dev.rs` (the panel's sections, Recording, the Flight section's status line), the engine's
+constructors and its pause reason, `trim.rs`, `ground/live.rs` and the snapshot's
+`FlightModelFrame`. The lead's answers to its questions (9 December) are in it. Each place it
+departs from the approved text above is listed under "Deviations" below.
+
+**A. One constructor.** `flight.rs` gains `pub enum Model { Systems, M7Ground }`, `Systems`
+the default, whose `aircraft()` is `trainer_with_systems()` or `trainer_m7_ground()`, and
+`fn engine(environment, start, condition, model)`, which is today's `new_with_systems` and
+`paused = false`, returning the engine and its aircraft. `Flight::start` takes the model and
+calls it; gate 2's tests call the same function. `fly_from` passes the switch, and
+`--capture-flight` passes `Systems`. The cold runway start takes its gear from the model's
+aircraft, which is the same gear. `flown` (the bench's) doesn't change, so no bench shot can
+move through it.
+
+**B. The switch, the pause and the sticky failure.**
+
+- `--m7-ground` sets `Start::m7_ground`, beside `--cold-and-dark`, and the module doc names it.
+- `fly`'s body for one tick (held, replay, the pause decision, the controls, the step) becomes
+  `fn tick(..)`, which `fly` calls and the tests call directly, with no thread or clock.
+- The pause decision is today's, unchanged, and it already retries: a terrain pause holds
+  while the ground isn't ready, a crash holds, and any other pause, `GroundSolveFailed`
+  included, is cleared and the tick tried again. The engine sets the reason on a failed solve
+  and clears it on every committed tick.
+- `tick` publishes the engine's pause reason with the snapshot, under the same lock, so the
+  title can't pair one tick's snapshot with another's reason. It also keeps the ground record:
+  the last failure (its tick, substep and reason) and the number of failed ticks.
+- **Failed ticks** count distinct ticks: a failed tick counts once, however many retries fail
+  it, since a retry commits nothing. A stuck tick already shows in the title on every attempt.
+  The panel labels the count "failed ticks".
+- **The record's reset rule:** it lives in the flight's `Shared`, so it resets with a new
+  flight, that is a new start or `fly_from`'s restart (the dev panel's Start section, the
+  review's "reset"), and with nothing else. It survives recovery, as the review's answer
+  says, and a replay, so a failure before a replay stays seen. `Command::Begin`, which
+  restarts the recording once terrain has arrived, doesn't reset it: nothing can fail before
+  it, while the flight is held.
+- The title's status chain becomes a function, in today's order, whose one new branch is a
+  `GroundSolveFailed` pause: " - ground solve failed". The terrain wait keeps its words.
+- The readout ends " - M7 ground" when the flight's aircraft has the installation's model ID,
+  so the title names the model that flew. Without the switch the title doesn't change.
+
+**C. The approach start's trim** (`vfs-sim`, the only change outside the app), as approved
+above:
+
+- `new_with_systems(Running)` calls a new `trim::trim_installed`. Without a flight model it is
+  `trim_aircraft`, unchanged.
+- With one, it first requires `live::checked_installation` (schema 1, model ID
+  `vectorfs-native-m7-ground-v1`, revision 1, the profile validated). It then trims the legacy
+  view, `AircraftDefinition { flight_model: None, ..a }`, which is the systems trainer, and
+  gives the trimmed state `parked_memory`.
+- Any other flight model is refused as today ("flight model evaluator unavailable"). Its doc
+  comment gives Antigravity's note: the legacy-view trim is scoped strictly to the
+  ground-only model ID, and slice 2's strip aerodynamics must never trim on the legacy wing.
+- Its tests: the installation's trim is the systems trainer's bit for bit (the controls, and
+  every field of the state but `flight_model`), with the parked memory. A definition that
+  differs from the factory's only in its model ID, or only in its revision, is refused. The
+  tests are mutation-checked: the ID check dropped, the memory left out, the installation
+  trimmed as itself.
+- The cold runway start doesn't trim and doesn't change.
+
+**D. Gate 2's tests**, in `flight.rs` on the level surface its tests use, through `engine()`
+and `tick()`:
+
+1. The cold runway start with the installation: the engine started through the systems, as
+   the existing cold-and-dark test starts it, then 60 s idling on full brakes. No pause; the
+   CG's drift within 0.02 m and its speed within 0.001 m/s over the last 30 s; every tire and
+   brake stuck at the end.
+2. 30 s from that start, recorded as the app records (`Command::Record`), saved to bytes,
+   loaded with `Recording::from_bytes` and the installation, and replayed through `play`:
+   every tick's state identical, the ground memory's bits included (`replays_exactly`
+   compares `pack` alone, which leaves the memory out). The same bytes are refused with the
+   systems trainer, and a v3 recording is refused with the installation.
+3. The approach start with the switch: built, its trimmed controls the systems trainer's bit
+   for bit, and 60 s through `tick` without a contact tick, its legacy view the systems
+   trainer's flight at every tick.
+4. The pause decision: a terrain pause holds while the ground isn't ready and lifts when it
+   is; a crash stays; a `GroundSolveFailed` pause is retried the next tick; and the review's
+   case, a failure and then a tick that solves, after which the flight runs and the record
+   still holds the failure with a count of one. The failure is set as the engine leaves one:
+   `paused` and its `GroundSolveFailed` reason, the state untouched. The fault hook that fails
+   a real solve is test-only inside `vfs-sim`, and the real path stays covered by the replay
+   gate's check 5. Each reason's title wording and the panel's line are checked.
+5. The title ends " - M7 ground" with the switch, and is unchanged without it.
+
+**E. The dev panel's Ground section**, shown only when the flight's aircraft has the
+installation. For each wheel, from the snapshot's `FlightModelFrame`: contact, material
+(explicit or inferred), normal load, slip ratio, lateral slip, brake mode and steering angle.
+From the snapshot's ground memory: whether the tire and brake are stuck, the linkage's and
+caster's angles (and the caster's rate) and the roughness chart's node. Then the last failure
+and the failed ticks. The lines come from a function the tests can call without the panel.
+
+**F. Recording.** No code changes: the panel loads with the flight's aircraft, so with the
+switch a v4 recording loads and a mismatch is refused as any refusal shows. D2 tests the path
+beneath the panel.
+
+**G. The measurement.**
+
+- `vfs-sim` gains two features, both off by default.
+- `timing` reads the clock around the contact solve (`solve` and `solve_with_stop`) into a
+  per-thread total that `vfs_sim::timing::take()` returns and clears. Without the feature
+  there is no clock code.
+- `m7-harness` makes the gates' pilot public for the example: `Pilot`, `Pose`, `pose`, the
+  power settings, and the replay gate's taxi and circuit scripts (and its lattice world, if
+  that comes free). They move unchanged out of the test modules into `ground/pilot.rs`,
+  compiled for tests or under the feature. It is a pure move, as `git diff --color-moved`
+  shows, and the tests import from there.
+- `m7_tick_cost` (an example beside `m7_taxi_equilibrium`) needs both features and counts
+  allocations with a counting global allocator. Its flight is parked, run-up and taxi, then
+  the replay gate's circuit itself: take-off to 50 ft, then landing to a stop.
+- It flies on the analytic plane, through `SimulationEngine::step`, with the factory's
+  aircraft and then the systems trainer as the baseline.
+- For each, it reports:
+  - the tick's wall time, p50, p95, p99 and maximum, over the whole flight and over its ground
+    ticks;
+  - the solve's time per tick;
+  - allocations per tick.
+- If the replay gate's lattice world comes free with the move, the same flight over it is a
+  second row, labeled informational.
+- The runbook joins `docs/m4-bench.md` as one command:
+  `cargo run --release -p vfs-sim --example m7_tick_cost --features timing,m7-harness`.
+
+**H. The bench on Claude2's machine.**
+
+- Lavapipe is installed. A release `vectorfs --smoke` at `51a8519`, with Vulkan pointed at it,
+  rendered its frames on "llvmpipe (LLVM 20.1.2, 256 bits) (Vulkan, Cpu)" and passed its sky
+  check.
+- The assets and the world cache are restored next, and the suite is run once at the current
+  main as a dry run. If that works, gate 1's bench runs there, before and after on the same
+  machine and the same cache.
+- Its "before" is step 6's base, after A1 if A1 lands first, since A1 moves KJAC's heights.
+
+**I. Order**, once this plan is approved and step 4 is on main:
+
+1. C, with its tests and mutations.
+2. A and B.
+3. D, E and G.
+4. Gate 1: the app's tests, the bench before and after, and step 4's gate 1.
+5. A full verify and the report.
+
+Gates 3 and 4 are the user's: the M4's measurement and the cockpit review.
+
+### Deviations from the approved text
+
+1. **The failed ticks' reset rule**, worded in B: a new start or `fly_from`'s restart; not
+   recovery, a replay or `Command::Begin`. Failed ticks count distinct ticks.
+2. **The strut's travel is dropped** from the Ground section (item 3 above lists it). The
+   snapshot doesn't carry it, neither the frame nor the memory, and computing it in the app
+   would break "nothing is computed in the app". The normal load is shown in its place.
+   Adding it to `FlightModelFrame` is a `vfs-core` change outside step 6, and a possible
+   follow-up if the cockpit review asks for it.
+3. **The measured flight's shape and world.** The circuit is the replay gate's own, take-off
+   to 50 ft and landing, after parked, run-up and taxi: no downwind and no new pilot code. The
+   gate's numbers are the analytic plane's, as gate 3 says; a lattice world row is
+   informational only.
+4. **Two features**: `timing`, as approved, and `m7-harness`, new, both off by default.
+5. **The pilot's move** from the test modules into `ground/pilot.rs`, unchanged, so the
+   example can fly it.
+
+### Step 4's gate 2 test, restated
+
+`the_factorys_aircraft_is_admitted_from_its_initial_state_and_steps` (`tests/m7_admission.rs`)
+ends by asserting that `SimulationEngine::new` and `new_with_systems(Running)` refuse the
+factory, since both trim on the legacy forces; the file's doc says the same. C changes that on
+purpose, as approved above: both trim on the legacy view. Restated, it asserts that both build,
+with the state and controls of the systems trainer's from the same start, bit for bit, and the
+parked memory; and that the factory with its revision changed, or its model ID, is still
+refused there. Every other "flight model evaluator unavailable" assertion keeps its meaning,
+since none of them trims: the contract tests' (`create_state`, the legacy forces, `from_state`,
+`advance` and `reset`, with a definition without a ground group), the replay gate's contract
+case (`from_state` and the legacy forces) and the taxi dispatcher's revision 2. Those tests
+run unchanged.
