@@ -178,6 +178,13 @@ pub(crate) fn checked_installation(a: &AircraftDefinition) -> Result<&GroundHand
     {
         return refused("ground roughness bands");
     }
+    // The tick's field is built from the roughest material's definition (`field`), and with the
+    // bands equal every material's waves are the same: so each material's caps hold for its own
+    // RMS exactly when its own definition passes the field's checks, which don't depend on the
+    // seed. Refused here rather than at every step.
+    for r in profile.surfaces.iter().filter_map(|s| s.roughness) {
+        Field::new(0, r)?;
+    }
     let positive = |v: f64| v.is_finite() && v > 0.0;
     let at_least = |v: f64, floor: f64| v.is_finite() && v >= floor;
     if !at_least(profile.tire_recapture_speed_mps, 0.0)

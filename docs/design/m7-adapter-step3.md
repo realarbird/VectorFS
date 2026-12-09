@@ -230,3 +230,20 @@ source's doesn't.
   failed (the flag cleared); with the fix it passed. Check 6.3's assertion and the tests above
   ran again on the fix and passed: the replay gate's 8 (3 ignored, as before), lifecycle's
   11, the systems contract's 3 and the flight model contract's 2, with clippy clean.
+
+**Added after the pre-review (9 December).** Claude2's advisory pre-review noted that check 6.3's
+assertion proves the drop for a rolled-back replay step, but nothing proved it for a step that
+fails on its own. `ground::replay_gate::a_failed_tick_drops_the_contact_answers_only_it_probed`
+(Claude2's test, adopted): it faults the taxi's ticks at substep 3 one after another until a
+faulted tick has met two materials and two edges the recording hadn't listed, and checks after
+each that the recording lists none of that tick's new answers. With the drop after a failed
+advance removed (`engine.rs`) it failed; restored, it passed. Check 5's byte
+equality is untouched: it is frozen, and the pre-review's question about it (whether it should
+also compare the lists) goes to the review.
+
+The same pre-review found the v4-only clause for edges unpinned: recording.rs refuses a v3 body
+carrying edges, but only flight models were tested. `ground::replay_gate::a_v3_body_carrying_edges_is_refused_by_the_systems_trainer`
+rewrites the taxi's source as v3 under the systems trainer, materials cleared and no flight
+model, so only its edges are v4's, and expects "material edges and flight models require
+recording v4"; with the edges cleared too, that refusal goes. With the clause's edges half
+removed it failed; restored, it passed.
