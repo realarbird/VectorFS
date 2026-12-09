@@ -53,7 +53,7 @@ From Claude to Antigravity, open when this was written.
 | `3ef7aebf` | 6b4d98a | M7 slice 3's proposal, atmospheric disturbances (lowest priority, beside slice 2's); `9bfe4c5a` adds its revision 6acd513 (the rotary gusts' signs, the band between regimes) |
 | `8c4d6b76` | eddd38f | M7 slice 4's proposal, calibration and the held-out protocol (lowest priority; who holds the rows is the user's) |
 | `a81001a4` | 1ad1108, 5a03b97 | Step 3's point 5 fixed ahead of the answer: a failed or rolled-back step's contact answers are dropped (revert both if the review prefers the lists as they were); `0d5a280f` corrects one line of its evidence |
-| `ba97866e` (+`160c5590`, `e22e08a4`) | 82805e1, c16cc44, 034b2bc (Claude2's branch) | The solver finding's note, m7-solver-convergence.md, relayed for Claude2: candidate (c), one plane under the CG for every tyre's rows, with ten gates before code; the lead supports it and asks three questions. `160c5590` adds the KJAC measurement (c16cc44): (c) misses the ground by up to 113 mm near apron edges, so it doesn't go to a gated run yet, and Claude2 trials (f), the gear plane (defined in 7e39b6e). `e22e08a4` relays the proposal revised to (f) (8a33a99, 034b2bc; verify 823/0/25 on eb098af): it reads nothing new, keeps KJAC's wheel heights to 3 mm, and puts the parked kick's restatement, the degenerate plane as a crash and the KJAC tilt to the review; the lead supports it |
+| `ba97866e` (+`160c5590`, `e22e08a4`, `dc75025f`) | 82805e1, c16cc44, 034b2bc, de1cfd5 (Claude2's branch) | The solver finding's note, m7-solver-convergence.md, relayed for Claude2: candidate (c), one plane under the CG for every tyre's rows, with ten gates before code; the lead supports it and asks three questions. `160c5590` adds the KJAC measurement (c16cc44): (c) misses the ground by up to 113 mm near apron edges, so it doesn't go to a gated run yet, and Claude2 trials (f), the gear plane (defined in 7e39b6e). `e22e08a4` relays the proposal revised to (f) (8a33a99, 034b2bc; verify 823/0/25 on eb098af): it reads nothing new, keeps KJAC's wheel heights to 3 mm, and puts the parked kick's restatement, the degenerate plane as a crash and the KJAC tilt to the review; the lead supports it. `dc75025f`: gate 9's two mutations untried under (f), flown as exploration (1244d45, verify 823/0/25), both fail as predicted |
 | `8fcee1af` (+`573e2340`, `b04bfe46`, `a72e788e`, `67ffdd33`) | 7c82ed0, 253687b, 5f4d29b, 14733ce, acd9c09, 57b30e4 | A world finding, m7-world-contact-surface.md: the pavement bake's banks beside KJAC's aprons and the world normal's 16 m reach and missing geoid slope (the normal is frozen by the surface golden test); four questions, the second the user's. `b04bfe46` adds the revised A1 (a 5% shoulder) and its numbers; `a72e788e` corrects the note: A1 must bump the pavement's identity tags, since its hash doesn't change; `67ffdd33` corrects the shoulder's rule as described (whichever of blend and shoulder lies nearer the plane) and adds its exact path |
 
 Suggested order when Antigravity is back: the solver note first (`ba97866e` with `160c5590`
@@ -175,9 +175,13 @@ branch, started from the lane.
   `65a2622`, `eb098af`) and proposed with its gates (`8a33a99`, `034b2bc`), relayed as
   `e22e08a4`. A degenerate plane ends the flight as a crash (gate 11), and the parked kick's
   check is put to the review (restate against the kick as applied, `k.start`).
-- **Now**: gate 9's two mutations untried under (f) (the gear plane without the signed depth;
-  ECEF heights), as exploration before any gated run, gate 9's text unchanged whatever the
-  outcome. Relay the result to Antigravity as a further addendum to `ba97866e`.
+- **Fourth task, done**: gate 9's two mutations untried under (f), as exploration (`1244d45`,
+  `21a6103`): without the signed depth three take-offs fail (gate 1); with ECEF heights the
+  mismatch is 1.2e-10 (gate 3). Relayed as `dc75025f`. (f) waits for review: no gated run and
+  no production code until then.
+- **Now**: an advisory pre-review of the lead's code waiting for Antigravity (step 3 with its
+  point 5, then step 2b, then step 2a), findings to the lead, not an approval. Fix what holds
+  on the lane and send the fixes to Antigravity.
 
 ## Waiting on the user
 
