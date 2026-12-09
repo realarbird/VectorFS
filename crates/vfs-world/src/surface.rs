@@ -14,6 +14,7 @@ use std::{
 };
 use vfs_core::{
     fdlibm::oracle as math,
+    flight_model::{ContactMaterialSample, GroundMaterial},
     math::{clamp, hypot, max, min, smoothstep, unit},
     types::*,
 };
@@ -59,6 +60,8 @@ pub struct SurfaceSnapshot {
     patches: Vec<RunwayPatch>,
     patch_hash: String,
     pavement: Option<Arc<Pavement>>,
+    /// The contact material identities for asphalt and concrete, set with the pavement.
+    explicit_identities: Option<Arc<[String; 2]>>,
     fallback: Option<HeldSurface>,
 }
 struct Resolved<'a> {
@@ -67,6 +70,8 @@ struct Resolved<'a> {
     weight: f64,
     surface: Option<TerrainSurface>,
     dem: f64,
+    /// A runway's own asphalt holds the point: within its half width and its overruns.
+    runway_paved: bool,
 }
 fn fnv1a(s: &str) -> String {
     let mut h = 2166136261_u32;
@@ -95,6 +100,7 @@ impl SurfaceSnapshot {
             patches: Vec::new(),
             patch_hash: String::new(),
             pavement: None,
+            explicit_identities: None,
             fallback: None,
         }
     }
@@ -142,6 +148,7 @@ impl SurfaceSnapshot {
         self.patches = replacement.patches;
         self.patch_hash = replacement.patch_hash;
         self.pavement = None;
+        self.explicit_identities = None;
         self.revision = self.revision.wrapping_add(1);
         Ok(())
     }
@@ -156,6 +163,7 @@ impl SurfaceSnapshot {
         self.patches = replacement.patches;
         self.pavement = replacement.pavement;
         self.patch_hash = replacement.patch_hash;
+        self.explicit_identities = replacement.explicit_identities;
         self.revision = self.revision.wrapping_add(1);
         Ok(())
     }
@@ -176,6 +184,42 @@ impl SurfaceSnapshot {
                 format!("{:x}", hash.finalize())
             }
         };
+        self.explicit_identities = self.pavement.as_ref().map(|pavement| {
+            let identity = |name: &str| {
+                let mut digest = Sha256::new();
+                digest.update(b"vectorfs-contact-material-v1");
+                digest.update(name.as_bytes());
+                self.digest_patches(&mut digest);
+                digest.update(pavement.hash().as_bytes());
+                format!("{:x}", digest.finalize())
+            };
+            Arc::new([identity("asphalt"), identity("concrete")])
+        });
+    }
+    /// Each runway patch's hash and every value's bits, in order: the runways as replay and
+    /// contact material identities cover them.
+    fn digest_patches(&self, digest: &mut Sha256) {
+        for patch in &self.patches {
+            digest.update(patch.hash.as_bytes());
+            for value in [
+                patch.lat,
+                patch.lon,
+                patch.metres_lat,
+                patch.metres_lon,
+                patch.along_east,
+                patch.along_north,
+                patch.length,
+                patch.half_width,
+                patch.h0,
+                patch.h1,
+                patch.min_lat,
+                patch.max_lat,
+                patch.min_lon,
+                patch.max_lon,
+            ] {
+                digest.update(value.to_bits().to_le_bytes());
+            }
+        }
     }
 
     pub fn patch_runway(&mut self, r: &Runway) -> Result<(), WorldError> {
@@ -279,6 +323,7 @@ impl SurfaceSnapshot {
         let mut weighted = 0.0;
         let mut total = 0.0;
         let mut surface = None;
+        let mut runway_paved = false;
         for p in &self.patches {
             if lat < p.min_lat || lat > p.max_lat || lon < p.min_lon || lon > p.max_lon {
                 continue;
@@ -301,6 +346,7 @@ impl SurfaceSnapshot {
             }
             if across <= p.half_width && along >= -OVERRUN && along <= p.length + OVERRUN {
                 surface = Some(TerrainSurface::Asphalt);
+                runway_paved = true;
             } else if surface.is_none() {
                 surface = Some(TerrainSurface::Grass);
             }
@@ -326,9 +372,9 @@ impl SurfaceSnapshot {
             if p.paved && surface != Some(TerrainSurface::Asphalt) {
                 surface = Some(TerrainSurface::Asphalt);
             }
-            return Resolved { height, tile, weight: max(weight, p.weight), surface, dem };
+            return Resolved { height, tile, weight: max(weight, p.weight), surface, dem, runway_paved };
         }
-        Resolved { height, tile, weight, surface, dem }
+        Resolved { height, tile, weight, surface, dem, runway_paved }
     }
     /// A finite resolved surface, excluding held/display fallback data.
     pub fn resolved_msl(&self, lat: f64, lon: f64, zoom: u8) -> Option<f64> {
@@ -423,38 +469,35 @@ impl SurfaceSnapshot {
     }
 }
 impl TerrainSampler for SurfaceSnapshot {
+    /// The pavement bake's material where every feature paving the point carries a `surface`
+    /// tag naming one material and no runway paves it (docs/design/m7-world-materials.md).
+    /// Elsewhere None, so the material is inferred from the canonical sample.
+    fn contact_material(&self, lat: f64, lon: f64) -> Option<ContactMaterialSample> {
+        if !in_range(lat, lon) {
+            return None;
+        }
+        let identities = self.explicit_identities.as_ref()?;
+        let material = self.pavement.as_ref()?.explicit_material(lat, lon)?;
+        if self.resolve(lat, lon, CONTACT_ZOOM).runway_paved {
+            return None;
+        }
+        // The bake names only these two (pavement.rs); a material it names later needs its own
+        // identity, so until it has one it stays inferred rather than borrowing asphalt's.
+        let identity = match material {
+            GroundMaterial::Asphalt => &identities[0],
+            GroundMaterial::Concrete => &identities[1],
+            GroundMaterial::Grass | GroundMaterial::Dirt | GroundMaterial::Water => return None,
+        };
+        Some(ContactMaterialSample { material, inferred: false, content_identity: identity.clone() })
+    }
     fn replay_identity(&self, lat: f64, lon: f64) -> Option<String> {
-        if !lat.is_finite()
-            || !lon.is_finite()
-            || lat.abs() > MAX_MERCATOR_LAT
-            || lon.abs() > std::f64::consts::PI
-        {
+        if !in_range(lat, lon) {
             return None;
         }
         let mut digest = Sha256::new();
         digest.update(b"vectorfs-world-surface-v1");
         digest.update(self.geoid.content_hash().as_bytes());
-        for patch in &self.patches {
-            digest.update(patch.hash.as_bytes());
-            for value in [
-                patch.lat,
-                patch.lon,
-                patch.metres_lat,
-                patch.metres_lon,
-                patch.along_east,
-                patch.along_north,
-                patch.length,
-                patch.half_width,
-                patch.h0,
-                patch.h1,
-                patch.min_lat,
-                patch.max_lat,
-                patch.min_lon,
-                patch.max_lon,
-            ] {
-                digest.update(value.to_bits().to_le_bytes());
-            }
-        }
+        self.digest_patches(&mut digest);
         if let Some(pavement) = &self.pavement {
             digest.update(b"vectorfs-pavement-v1");
             digest.update(pavement.hash().as_bytes());
@@ -529,6 +572,10 @@ impl TerrainSampler for SurfaceSnapshot {
         }
     }
 }
+/// A finite position within the surface's Mercator range.
+fn in_range(lat: f64, lon: f64) -> bool {
+    lat.is_finite() && lon.is_finite() && lat.abs() <= MAX_MERCATOR_LAT && lon.abs() <= std::f64::consts::PI
+}
 /// Publishing clones only the tile index and patch metadata; raster storage stays shared.
 /// Readers pin one Arc for an entire physics tick or terrain mesh build.
 #[derive(Debug)]
@@ -544,5 +591,173 @@ impl WorldTerrain {
     }
     pub fn publish(&self, next: SurfaceSnapshot) {
         *self.published.write().unwrap_or_else(|p| p.into_inner()) = Arc::new(next);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::airports::{Airport, find_airport};
+    use serde_json::{Value, json};
+    use std::sync::OnceLock;
+    use vfs_core::math::DEG;
+
+    fn geoid() -> Arc<Geoid> {
+        static GEOID: OnceLock<Arc<Geoid>> = OnceLock::new();
+        Arc::clone(GEOID.get_or_init(|| {
+            Arc::new(Geoid::parse_pgm(include_bytes!("../../../public/assets/geoid-egm96-15.pgm")).unwrap())
+        }))
+    }
+    fn flat(height: f32) -> SurfaceSnapshot {
+        let mut s = SurfaceSnapshot::new(geoid());
+        s.insert_tile(Arc::new(
+            TerrainTile::from_heights(TileKey::new(0, 0, 0).unwrap(), vec![height; TILE_SIZE * TILE_SIZE])
+                .unwrap(),
+        ))
+        .unwrap();
+        s
+    }
+    /// A position in metres along KJAC's first runway from its threshold and across it to the
+    /// right, in the runway patch's own frame, as degrees.
+    fn at(a: &Airport, along: f64, across: f64) -> [f64; 2] {
+        let r = &a.runways[0];
+        let [metres_lat, metres_lon] = metres_per_radian((r.lat + r.end_lat) / 2.0);
+        let (east, north) = ((r.end_lon - r.lon) * metres_lon, (r.end_lat - r.lat) * metres_lat);
+        let length = hypot(&[east, north]);
+        let (u, n) = ([east / length, north / length], [north / length, -east / length]);
+        let e = along * u[0] + across * n[0];
+        let no = along * u[1] + across * n[1];
+        [(r.lat + no / metres_lat) / DEG, (r.lon + e / metres_lon) / DEG]
+    }
+    fn middle(a: &Airport) -> f64 {
+        let r = &a.runways[0];
+        let [metres_lat, metres_lon] = metres_per_radian((r.lat + r.end_lat) / 2.0);
+        hypot(&[(r.end_lon - r.lon) * metres_lon, (r.end_lat - r.lat) * metres_lat]) / 2.0
+    }
+    fn feature(id: u64, aeroway: &str, surface: Option<&str>, geometry: Value) -> Value {
+        let mut tags = json!({ "aeroway": aeroway });
+        if let Some(s) = surface {
+            tags["surface"] = json!(s);
+        }
+        json!({
+            "source": { "type": "way", "id": id, "version": 1, "timestamp": "2026-12-07T00:00:00Z", "tags": tags },
+            "material": {
+                "name": surface.unwrap_or("asphalt"),
+                "inferred": surface.is_none(),
+                "reason": if surface.is_some() { "OSM surface tag" } else { "aeroway default" },
+            },
+            "geometry": geometry,
+        })
+    }
+    fn corridor(a: &Airport, from: [f64; 2], to: [f64; 2], width: f64) -> Value {
+        json!({
+            "kind": "corridor",
+            "points": [at(a, from[0], from[1]), at(a, to[0], to[1])],
+            "width_m": width, "width_inferred": true, "width_reason": "default",
+        })
+    }
+    /// KJAC's bake with its features replaced, about the runway's middle `m`: corridor A
+    /// across the runway, tagged concrete (20 m wide unless `width` says otherwise); an
+    /// untagged apron overlapping A's west part; corridor B along the runway 100 m to its
+    /// east, crossing A, tagged asphalt.
+    fn bake(a: &Airport, width: f64) -> String {
+        let m = middle(a);
+        let ring: Vec<[f64; 2]> =
+            [[-30.0, -180.0], [30.0, -180.0], [30.0, -120.0], [-30.0, -120.0], [-30.0, -180.0]]
+                .iter()
+                .map(|p| at(a, m + p[0], p[1]))
+                .collect();
+        let mut data: Value =
+            serde_json::from_str(include_str!("../data/pavement/KJAC/pavement.json")).unwrap();
+        data["features"] = json!([
+            feature(1, "taxiway", Some("concrete"), corridor(a, [m, -200.0], [m, 200.0], width)),
+            feature(2, "apron", None, json!({ "kind": "polygon", "rings": [ring] })),
+            feature(3, "taxiway", Some("asphalt"), corridor(a, [m - 50.0, 100.0], [m + 50.0, 100.0], 20.0)),
+        ]);
+        data.to_string()
+    }
+    fn with_bake(a: &Airport, bake: &str) -> SurfaceSnapshot {
+        let mut s = flat(1960.0);
+        s.set_runways(&a.runways).unwrap();
+        s.pavement = Some(Arc::new(Pavement::parse(bake, a).unwrap()));
+        s.refresh_patch_hash();
+        s
+    }
+    fn answer(s: &SurfaceSnapshot, a: &Airport, along: f64, across: f64) -> Option<ContactMaterialSample> {
+        let [lat, lon] = at(a, along, across);
+        s.contact_material(lat * DEG, lon * DEG)
+    }
+
+    /// docs/design/m7-world-materials.md, check 2: the rule's cases.
+    #[test]
+    fn tagged_pavement_answers_its_material_only_where_nothing_else_claims_the_point() {
+        let a = find_airport("KJAC").unwrap();
+        let s = with_bake(&a, &bake(&a, 20.0));
+        let m = middle(&a);
+        let alone = answer(&s, &a, m, 150.0).expect("A alone, clear of the runway");
+        assert_eq!((alone.material, alone.inferred), (GroundMaterial::Concrete, false));
+        let [lat, lon] = at(&a, m, 150.0);
+        assert_eq!(s.sample(lat * DEG, lon * DEG).surface, TerrainSurface::Asphalt);
+        let b = answer(&s, &a, m + 40.0, 100.0).expect("B alone");
+        assert_eq!((b.material, b.inferred), (GroundMaterial::Asphalt, false));
+        assert_eq!(answer(&s, &a, m, -150.0), None, "A and the untagged apron");
+        assert_eq!(answer(&s, &a, m, 100.0), None, "A and B disagree");
+        assert_eq!(answer(&s, &a, m, 0.0), None, "the runway keeps its priority");
+        assert_eq!(answer(&s, &a, m + 15.0, 150.0), None, "5 m beyond A's edge, in the blend");
+        let [lat, lon] = at(&a, m + 15.0, 150.0);
+        assert_ne!(s.sample(lat * DEG, lon * DEG).surface, TerrainSurface::Asphalt);
+        let mut runways = flat(1960.0);
+        runways.set_runways(&a.runways).unwrap();
+        assert_eq!(answer(&runways, &a, m, 150.0), None, "no bake");
+        let mut cleared = s.clone();
+        cleared.set_runways(&a.runways).unwrap();
+        assert_eq!(answer(&cleared, &a, m, 150.0), None, "the bake cleared with the runways");
+        let [lat, lon] = at(&a, m, 150.0);
+        for (lat, lon) in [
+            (f64::NAN, lon * DEG),
+            (lat * DEG, f64::NAN),
+            (f64::INFINITY, lon * DEG),
+            (MAX_MERCATOR_LAT + 1e-9, lon * DEG),
+            (lat * DEG, std::f64::consts::PI + 1e-9),
+        ] {
+            assert_eq!(s.contact_material(lat, lon), None);
+        }
+    }
+
+    /// docs/design/m7-world-materials.md, check 3: the identity.
+    #[test]
+    fn a_contact_materials_identity_covers_the_bake_and_the_runways() {
+        let a = find_airport("KJAC").unwrap();
+        let built = bake(&a, 20.0);
+        let s = with_bake(&a, &built);
+        let m = middle(&a);
+        let concrete = answer(&s, &a, m, 150.0).unwrap().content_identity;
+        let asphalt = answer(&s, &a, m + 40.0, 100.0).unwrap().content_identity;
+        for id in [&concrete, &asphalt] {
+            assert!(id.len() == 64 && id.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c)));
+        }
+        assert_ne!(concrete, asphalt);
+        for across in [60.0, 120.0, 190.0, -60.0, -195.0] {
+            assert_eq!(answer(&s, &a, m, across).unwrap().content_identity, concrete, "{across}");
+        }
+        assert_eq!(answer(&s, &a, m - 45.0, 100.0).unwrap().content_identity, asphalt);
+        let mut more = s.clone();
+        let key = TileKey::at(a.lat, a.lon, CONTACT_ZOOM).unwrap();
+        more.insert_tile(Arc::new(
+            TerrainTile::from_heights(key, vec![1961.0; TILE_SIZE * TILE_SIZE]).unwrap(),
+        ))
+        .unwrap();
+        assert_eq!(answer(&more, &a, m, 150.0).unwrap().content_identity, concrete, "a tile");
+        let world = WorldTerrain::new(s.clone());
+        assert_eq!(answer(&world.snapshot(), &a, m, 150.0).unwrap().content_identity, concrete, "published");
+        let again = with_bake(&a, &built);
+        assert_eq!(answer(&again, &a, m, 150.0).unwrap().content_identity, concrete, "rebuilt");
+        let wider = with_bake(&a, &bake(&a, 18.0));
+        assert_ne!(answer(&wider, &a, m, 150.0).unwrap().content_identity, concrete, "a bake edit");
+        assert_ne!(answer(&wider, &a, m + 40.0, 100.0).unwrap().content_identity, asphalt);
+        let mut raised = a.clone();
+        raised.runways[0].elevation += 1.0;
+        let higher = with_bake(&raised, &bake(&a, 20.0));
+        assert_ne!(answer(&higher, &a, m, 150.0).unwrap().content_identity, concrete, "a runway");
     }
 }

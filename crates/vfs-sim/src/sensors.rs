@@ -13,12 +13,24 @@ pub fn read_sensors(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
 ) -> Result<SensorFrame, SimError> {
+    read_sensors_with_force(s, c, env, a, None)
+}
+/// [`read_sensors`], the slip and load factor read from `force`, the force without gravity on
+/// the airframe, body axes, N, where it is given (M7's ground model), not from the legacy force.
+pub(crate) fn read_sensors_with_force(
+    s: &SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+    force: Option<Vec3>,
+) -> Result<SensorFrame, SimError> {
     let location = from_ecef(s.position);
     let terrain = env.terrain.sample(location.lat, location.lon);
     let [n, e, d] = ned_basis(location.lat, location.lon);
     let attitude = qmul(qconj(ned_quaternion(location.lat, location.lon)?), s.attitude);
     let angles = euler(attitude);
     let f = evaluate_forces(s, c, env, a)?;
+    let force = force.unwrap_or(f.force);
     let vn = dot(s.velocity, n);
     let ve = dot(s.velocity, e);
     let msl = location.altitude - env.terrain.geoid(location.lat, location.lon);
@@ -46,8 +58,8 @@ pub fn read_sensors(
         yaw_rate: rates[2],
         alpha: f.alpha,
         beta: f.beta,
-        slip: fdlibm::atan2(f.force[1], max(1.0, -f.force[2])),
-        load_factor: -f.force[2] / f.mass / normal_gravity(location.lat, location.altitude),
+        slip: fdlibm::atan2(force[1], max(1.0, -force[2])),
+        load_factor: -force[2] / f.mass / normal_gravity(location.lat, location.altitude),
         rpm: s.rpm,
         fuel: s.fuel,
         fuel_flow: f.fuel_flow,

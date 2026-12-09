@@ -34,8 +34,9 @@ use crate::{
 use std::sync::Arc;
 use vfs_core::{
     flight_model::{
-        BrakeMode, GroundHandlingDefinition, GroundHandlingFrame, GroundHandlingState, GroundMaterial,
-        NoseSteeringState, WheelContactFrame, WheelGroundState,
+        BrakeMode, ContactMaterialEdge, ContactMaterialSample, FLIGHT_MODEL_SCHEMA_VERSION,
+        FlightModelDefinition, FlightModelState, GroundHandlingDefinition, GroundHandlingFrame,
+        GroundHandlingState, GroundMaterial, GroundSurfaceDefinition, NoseSteeringState, WheelGroundState,
     },
     geodesy::{EARTH_RATE, from_ecef, ned_basis, normal_gravity, to_ecef},
     math::{DEG, Vec3, add, cross, dot, rotate, scale, sub, unit, unrotate},
@@ -46,13 +47,128 @@ use vfs_core::{
     },
 };
 
+thread_local! {
+    /// The adapter step 2 gates (docs/design/m7-adapter-step2.md): a live taxi's tick runs
+    /// through the production branch, `ground::live`, rather than the prototype's.
+    static PRODUCTION: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// When set, every accepted live tick's public state and memory, the chart left out.
+    static TRACE: std::cell::RefCell<Option<Vec<String>>> = const { std::cell::RefCell::new(None) };
+    /// Step 2b's gates: whether production's world answers the rough ground's material edge
+    /// (gate 4b runs without), and the environment seed production runs on (None: the taxi's).
+    static EDGES: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+    static PRODUCTION_SEED: std::cell::Cell<Option<u32>> = const { std::cell::Cell::new(None) };
+    /// Gate 4c: production's world answers every edge malformed this way (see
+    /// [`GatesWorld::malformed`]).
+    static MALFORMED_EDGE: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+}
+
+/// Step 2b's world for the gates through production (docs/design/m7-adapter-step2.md): the
+/// harness's analytic plane, with the material its rough ground has at each point answered
+/// explicitly (grass as the harness's binding makes it: the canonical sample turned to grass,
+/// at the world's grass friction), and, unless `edges` is off, the edge of its grass within
+/// 8 m of it. Points are taken on the plane's chart at height zero.
+#[derive(Debug)]
+pub(super) struct GatesWorld {
+    plane: Arc<AnalyticTerrain>,
+    grass: Grass,
+    edges: bool,
+    /// Gate 4c: each edge answer broken one way: 0 a positive distance, 1 beyond 8 m, 2 a NaN
+    /// distance, 3 a gradient a millionth too long, 4 an identity that isn't hex.
+    malformed: Option<usize>,
+    east: Vec3,
+    north: Vec3,
+}
+
+impl GatesWorld {
+    fn chart(&self, lat: f64, lon: f64) -> [f64; 2] {
+        let offset = sub(to_ecef(lat, lon, 0.0), self.plane.origin);
+        [dot(offset, self.east), dot(offset, self.north)]
+    }
+
+    /// The signed distance from the grass's edge, m, positive on the grass; None without one.
+    fn distance(&self, lat: f64, lon: f64) -> Option<f64> {
+        let Grass::Beyond { point, normal } = self.grass else {
+            return None;
+        };
+        let xy = self.chart(lat, lon);
+        Some((xy[0] - point[0]) * normal[0] + (xy[1] - point[1]) * normal[1])
+    }
+
+    fn is_grass(&self, lat: f64, lon: f64) -> bool {
+        match self.grass {
+            Grass::Nowhere => false,
+            Grass::Everywhere => true,
+            Grass::Beyond { .. } => self.distance(lat, lon).is_some_and(|d| d > 0.0),
+        }
+    }
+
+    fn identity(material: GroundMaterial) -> String {
+        format!("{:064x}", material as u8 + 1)
+    }
+}
+
+impl TerrainSampler for GatesWorld {
+    fn sample(&self, lat: f64, lon: f64) -> TerrainSample {
+        let sample = self.plane.sample(lat, lon);
+        if self.is_grass(lat, lon) {
+            TerrainSample { surface: TerrainSurface::Grass, friction: GRASS_FRICTION, ..sample }
+        } else {
+            sample
+        }
+    }
+
+    fn geoid(&self, lat: f64, lon: f64) -> f64 {
+        self.plane.geoid(lat, lon)
+    }
+
+    fn ready(&self, lat: f64, lon: f64) -> bool {
+        self.plane.ready(lat, lon)
+    }
+
+    fn contact_material(&self, lat: f64, lon: f64) -> Option<ContactMaterialSample> {
+        let material = if self.is_grass(lat, lon) { GroundMaterial::Grass } else { GroundMaterial::Asphalt };
+        Some(ContactMaterialSample { material, inferred: false, content_identity: Self::identity(material) })
+    }
+
+    fn contact_material_edge(&self, lat: f64, lon: f64) -> Option<ContactMaterialEdge> {
+        let Grass::Beyond { normal, .. } = self.grass else {
+            return None;
+        };
+        let distance = self.distance(lat, lon)?;
+        if !self.edges || distance.abs() > 8.0 {
+            return None;
+        }
+        let toward_grass = add(scale(self.east, normal[0]), scale(self.north, normal[1]));
+        let (beyond, distance_m, gradient_ecef) = if distance > 0.0 {
+            (GroundMaterial::Asphalt, -distance, scale(toward_grass, -1.0))
+        } else {
+            (GroundMaterial::Grass, distance, toward_grass)
+        };
+        let mut edge = ContactMaterialEdge {
+            beyond,
+            distance_m,
+            gradient_ecef,
+            content_identity: format!("{:064x}", 0xed6e_u32),
+        };
+        match self.malformed {
+            Some(0) => edge.distance_m = 0.5,
+            Some(1) => edge.distance_m = -8.5,
+            Some(2) => edge.distance_m = f64::NAN,
+            Some(3) => edge.gradient_ecef = scale(edge.gradient_ecef, 1.000001),
+            Some(4) => edge.content_identity = "g".repeat(64),
+            _ => {}
+        }
+        Some(edge)
+    }
+}
+
 /// A wheel within this height of its surface (centre over the surface, less its radius) is
 /// bound to it: well beyond the struts' travel, so no compressed strut is ever unbound.
 const CONTACT_BAND_M: f64 = 0.5;
 
 /// The CG's starting height over the plane under it, m: the wheels just touching, the struts
 /// not yet settled.
-const START_HEIGHT_M: f64 = 1.32;
+pub(super) const START_HEIGHT_M: f64 = 1.32;
 
 pub(super) mod profile {
     include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/design/m7-ground-profile-revised.rs"));
@@ -264,7 +380,7 @@ impl Taxi {
         let running = controls.systems.ok_or(SimError::InvalidInput("taxi systems"))?;
         taxi.legacy = legacy;
         taxi.live = Some(Live {
-            memory: GroundHandlingState { wheels: Vec::new(), steering: None },
+            memory: GroundHandlingState { wheels: Vec::new(), steering: None, roughness_chart: None },
             running,
             fault_at_substep: None,
             mean_force: None,
@@ -318,6 +434,7 @@ impl Taxi {
                 caster_angle_rad: s.caster_angle,
                 caster_rate_rad_s: s.velocity[9],
             }),
+            roughness_chart: None,
         })
     }
 
@@ -556,7 +673,25 @@ impl Taxi {
         let controls =
             checked_controls(&Controls { systems: controls.systems.or(Some(live.running)), ..*controls })?;
         let accepted = (self.legacy.clone(), live.memory.clone(), self.state);
-        let result = self.advance_live(&controls);
+        let result =
+            if PRODUCTION.get() { self.advance_production(&controls) } else { self.advance_live(&controls) };
+        if result.is_ok() {
+            TRACE.with_borrow_mut(|trace| {
+                if let Some(trace) = trace {
+                    let memory = self
+                        .live
+                        .as_ref()
+                        .map(|l| GroundHandlingState { roughness_chart: None, ..l.memory.clone() });
+                    let s = &self.legacy;
+                    let words: Vec<u64> =
+                        crate::dynamics::pack(s).iter().chain([&s.time]).map(|v| v.to_bits()).collect();
+                    trace.push(format!(
+                        "{words:x?} {:?} {} {} {memory:?}",
+                        s.systems, s.contact_mode, s.crashed
+                    ));
+                }
+            });
+        }
         if result.is_err() {
             (self.legacy, self.state) = (accepted.0, accepted.2);
             if let Some(live) = &mut self.live {
@@ -564,6 +699,90 @@ impl Taxi {
             }
         }
         result
+    }
+
+    /// What the production branch runs on: the environment, the ground profile, the
+    /// installation carrying it, and the public state with the prototype's memory on it.
+    fn production(
+        &self,
+    ) -> Result<(EnvironmentSnapshot, GroundHandlingDefinition, AircraftDefinition, SimulationState), SimError>
+    {
+        let live = self.live.as_ref().ok_or(SimError::InvalidInput("taxi live"))?;
+        // Step 2b: the harness's smooth plane is the profile with its roughness unused, so
+        // without a rough ground production runs with every material's roughness removed; with
+        // one, on the gates' world answering its grass and edge (m7-adapter-step2.md).
+        let mut env = self.env.clone();
+        let profile = match self.ground {
+            None => GroundHandlingDefinition {
+                surfaces: self
+                    .profile
+                    .surfaces
+                    .iter()
+                    .map(|s| GroundSurfaceDefinition { roughness: None, ..s.clone() })
+                    .collect(),
+                ..self.profile.clone()
+            },
+            Some(ground) => {
+                let (east, north) = self.chart_axes();
+                env.terrain = Arc::new(GatesWorld {
+                    plane: self.terrain.clone(),
+                    grass: ground.grass,
+                    edges: EDGES.get(),
+                    malformed: MALFORMED_EDGE.get(),
+                    east,
+                    north,
+                });
+                if let Some(seed) = PRODUCTION_SEED.get() {
+                    env.turbulence_seed = seed;
+                }
+                self.profile.clone()
+            }
+        };
+        let installation = AircraftDefinition {
+            flight_model: Some(FlightModelDefinition {
+                schema_version: FLIGHT_MODEL_SCHEMA_VERSION,
+                model_id: super::live::MODEL_ID.into(),
+                revision: 1,
+                ground: Some(profile.clone()),
+                provenance: Default::default(),
+            }),
+            ..self.aircraft.clone()
+        };
+        let public = SimulationState {
+            flight_model: Some(FlightModelState { ground: Some(live.memory.clone()) }),
+            ..self.legacy.clone()
+        };
+        Ok((env, profile, installation, public))
+    }
+
+    /// The production branch's tick, through `ground::live` on the installation, from the
+    /// public state and memory alone, as the prototype's.
+    fn advance_production(
+        &mut self,
+        controls: &Controls,
+    ) -> Result<Vec<(Diagnostics, [WheelLimit; 3])>, Failure> {
+        let live = self.live.as_ref().ok_or(SimError::InvalidInput("taxi live"))?;
+        let (env, profile, installation, public) = self.production()?;
+        let admit = super::live::Admit::new();
+        admit.fault_at_substep(live.fault_at_substep);
+        let result = super::live::advance_observed(
+            &public,
+            controls,
+            &env,
+            &installation,
+            &profile,
+            PHYSICS_DT,
+            false,
+        );
+        drop(admit);
+        let (next, substeps) = result?;
+        let memory =
+            next.flight_model.clone().and_then(|f| f.ground).ok_or(SimError::InvalidInput("taxi memory"))?;
+        self.resume(SimulationState { flight_model: None, ..next }, memory)?;
+        if let Some(live) = &mut self.live {
+            live.mean_force = None;
+        }
+        Ok(substeps)
     }
 
     fn advance_live(&mut self, controls: &Controls) -> Result<Vec<(Diagnostics, [WheelLimit; 3])>, Failure> {
@@ -650,6 +869,21 @@ impl Taxi {
         [dot(offset, east), dot(offset, north)]
     }
 
+    /// How deep each strut's contact is at the taxi's state, on the surface its ticks bind the
+    /// struts to: production's when they run through production (step 2b, where none is bound
+    /// out of contact mode), the harness's otherwise.
+    pub fn strut_depths(&self) -> Result<[Option<f64>; 3], SimError> {
+        if PRODUCTION.get() && self.live.is_some() {
+            if !self.legacy.contact_mode {
+                return Ok([None; 3]);
+            }
+            let (env, profile, installation, public) = self.production()?;
+            return super::live::strut_depths(&public, &env, &installation, &profile);
+        }
+        let struts = self.bind(&self.state)?.struts;
+        Ok(std::array::from_fn(|i| struts.contacts[i].map(|c| c.depth_m)))
+    }
+
     /// The CG's speed over the ground, m/s.
     pub fn ground_speed(&self) -> f64 {
         vfs_core::math::hypot(&[self.state.velocity[0], self.state.velocity[1], self.state.velocity[2]])
@@ -678,48 +912,13 @@ impl Taxi {
         let Binding { assembly, struts, mass, materials } = self.bind(s)?;
         let rolling = materials.map(|m| m.map_or(0.0, |m| m.rolling_resistance));
         let held = support(s, &struts, &mass, gear, rolling, self.profile.rolling_reference_speed_mps)?;
-        // The rows' speeds: ground-relative forward speed less the tread's spin speed, and
-        // right; with the spins taken out, the forward speed alone.
-        let slip = assembly.speeds(s.velocity)?;
-        let mut unspun = s.velocity;
-        unspun[6..9].fill(0.0);
-        let ground = assembly.speeds(unspun)?;
-        let brakes = self.brakes(controls);
-        let nose = assembly.caster().map(|c| c.wheel);
-        let reference = self.profile.slip_ratio_reference_speed_mps;
-        let wheels = (0..3)
-            .map(|i| {
-                let contact = assembly.contacts[i].is_some() && held.normal_n[i] > 0.0;
-                let (v, w) = (ground[3 * i], ground[3 * i] - slip[3 * i]);
-                WheelContactFrame {
-                    gear_id: gear[i].id.clone(),
-                    contact,
-                    material: materials[i].map(|m| m.material),
-                    material_inferred: materials[i].is_some_and(|m| m.inferred),
-                    normal_load_n: if contact { held.normal_n[i] } else { 0.0 },
-                    longitudinal_slip_ratio: if contact {
-                        (w - v) / v.abs().max(w.abs()).max(reference)
-                    } else {
-                        0.0
-                    },
-                    lateral_slip_speed_mps: if contact { slip[3 * i + 1] } else { 0.0 },
-                    brake_mode: if brakes[i] <= 0.0 || gear[i].brake_torque <= 0.0 {
-                        BrakeMode::Released
-                    } else if s.modes.brake[i] {
-                        BrakeMode::Holding
-                    } else {
-                        BrakeMode::Sliding
-                    },
-                    steering_angle_rad: if nose == Some(i) { s.caster_angle } else { 0.0 },
-                }
-            })
-            .collect();
-        Ok(GroundHandlingFrame { wheels })
+        let found = materials.map(|m| m.map(|m| (m.material, m.inferred)));
+        super::live::observed(s, &assembly, held.normal_n, found, gear, &self.profile, self.brakes(controls))
     }
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use std::f64::consts::PI;
     use vfs_core::{
@@ -729,16 +928,16 @@ mod tests {
 
     /// The systems-less trainer has no idle stop: with the throttle closed its engine makes no
     /// torque and stops. A tenth of full throttle idles it at about 690 rpm.
-    const IDLE: f64 = 0.1;
+    pub(in crate::ground) const IDLE: f64 = 0.1;
     /// About 1 810 rpm, a run-up.
-    const RUN_UP: f64 = 0.6;
+    pub(in crate::ground) const RUN_UP: f64 = 0.6;
     /// 2 344 rpm and about 1 690 N of thrust, as the M7 design's static audit has it.
-    const FULL: f64 = 1.0;
+    pub(in crate::ground) const FULL: f64 = 1.0;
 
     /// 5 kt, m/s.
     const FIVE_KT: f64 = 5.0 * 1852.0 / 3600.0;
     /// The throttle of the straight 5 kt taxi's equilibrium (m7-profile-revision.md).
-    const TAXI: f64 = 0.124;
+    pub(in crate::ground) const TAXI: f64 = 0.124;
 
     thread_local! {
         /// Whether this test's gates build their taxis on the adapter prototype. Each test runs
@@ -1446,9 +1645,8 @@ mod tests {
                     *load = [load[0].min(n), load[1].max(n)];
                 }
             }
-            let struts = taxi.bind(&taxi.state).unwrap().struts;
-            let past_travel = (0..3)
-                .any(|i| struts.contacts[i].is_some_and(|c| c.depth_m > taxi.aircraft.gear[i].max_travel));
+            let depths = taxi.strut_depths().unwrap();
+            let past_travel = (0..3).any(|i| depths[i].is_some_and(|d| d > taxi.aircraft.gear[i].max_travel));
             rides.push(Ride {
                 chart: taxi.chart(),
                 speed: taxi.ground_speed(),
@@ -2050,22 +2248,22 @@ mod tests {
     /// surface under it, m; pitch and heading, rad; the climb rate and ground speed, m/s; and the
     /// body's pitch and yaw rates, rad/s.
     #[derive(Clone, Copy, Debug)]
-    struct Pose {
-        height: f64,
-        pitch: f64,
+    pub(in crate::ground) struct Pose {
+        pub(in crate::ground) height: f64,
+        pub(in crate::ground) pitch: f64,
         /// Right wing down positive, rad, and the body's roll rate, rad/s.
-        roll: f64,
-        roll_rate: f64,
-        heading: f64,
-        climb: f64,
-        speed: f64,
-        pitch_rate: f64,
-        yaw_rate: f64,
+        pub(in crate::ground) roll: f64,
+        pub(in crate::ground) roll_rate: f64,
+        pub(in crate::ground) heading: f64,
+        pub(in crate::ground) climb: f64,
+        pub(in crate::ground) speed: f64,
+        pub(in crate::ground) pitch_rate: f64,
+        pub(in crate::ground) yaw_rate: f64,
         /// The CG, ECEF.
-        position: Vec3,
+        pub(in crate::ground) position: Vec3,
     }
 
-    fn pose(s: &SimulationState, env: &EnvironmentSnapshot) -> Pose {
+    pub(in crate::ground) fn pose(s: &SimulationState, env: &EnvironmentSnapshot) -> Pose {
         let at = from_ecef(s.position);
         let [north, east, down] = ned_basis(at.lat, at.lon);
         let forward = rotate(s.attitude, [1.0, 0.0, 0.0]);
@@ -2088,11 +2286,11 @@ mod tests {
     /// model before either ran through the prototype. Its memory is its own; the aircraft's is
     /// the public state's.
     #[derive(Clone, Copy, Debug, Default)]
-    struct Pilot {
+    pub(in crate::ground) struct Pilot {
         pitch_integral: f64,
         speed_integral: f64,
         /// When the landing's wheels reached the ground, s.
-        touchdown: Option<f64>,
+        pub(in crate::ground) touchdown: Option<f64>,
     }
 
     impl Pilot {
@@ -2115,7 +2313,7 @@ mod tests {
 
         /// Take-off: 5 s on the brakes at idle, 5 s at full throttle on them, then released;
         /// the elevator neutral until 51 kt, then the pitch pilot holds 8 degrees.
-        fn take_off(&mut self, p: &Pose, t: f64) -> Controls {
+        pub(in crate::ground) fn take_off(&mut self, p: &Pose, t: f64) -> Controls {
             let mut c = neutral_controls();
             c.throttle = if t < 5.0 { IDLE } else { FULL };
             if t < 10.0 {
@@ -2133,7 +2331,7 @@ mod tests {
         /// pilot a 1.5 m/s descent, 0.4 m/s below 5 m, until the CG is within 1.45 m of the
         /// ground; then idle, the pitch held at 4 degrees, and after 2 s full brakes and the
         /// elevator neutral; the heading and wings held throughout.
-        fn land(&mut self, p: &Pose, t: f64) -> Controls {
+        pub(in crate::ground) fn land(&mut self, p: &Pose, t: f64) -> Controls {
             let mut c = neutral_controls();
             c.flaps = 1.0;
             c.rudder = Self::rudder(p);
@@ -2536,6 +2734,156 @@ mod tests {
         }
     }
 
+    /// docs/design/m7-hard-landings.md: fourteen touchdowns from check 8's start (ten, and its
+    /// revision's four), through the prototype and the legacy model. A measurement; nothing is
+    /// gated, and a failed tick ends a case's prototype flight and is reported.
+    #[test]
+    fn hard_landings_measured() {
+        use vfs_core::{
+            geodesy::ned_quaternion,
+            math::{q_euler, qmul},
+        };
+        /// A case's attitude: the trim's turned by roll, pitch and yaw about the body's axes
+        /// (cases 1 to 10), or set outright with the wings level, the pitch above the horizon and
+        /// the heading off the trim's (cases 11 to 13).
+        #[derive(Clone, Copy)]
+        enum Attitude {
+            Turned([f64; 3]),
+            Set { pitch: f64, crab: f64 },
+        }
+        let level = Attitude::Turned([0.0; 3]);
+        let nose_first = |crab: f64| Attitude::Set { pitch: -6.0 * DEG, crab: crab * DEG };
+        // Each case: its name, the sink (m/s), the attitude, and both brake inputs.
+        let cases: [(&str, f64, Attitude, f64); 14] = [
+            ("1 m/s", 1.0, level, 0.0),
+            ("2 m/s", 2.0, level, 0.0),
+            ("3 m/s", 3.0, level, 0.0),
+            ("4 m/s", 4.0, level, 0.0),
+            ("5 m/s", 5.0, level, 0.0),
+            ("6 m/s", 6.0, level, 0.0),
+            ("8 m/s", 8.0, level, 0.0),
+            ("3 m/s, nose 4 deg up", 3.0, Attitude::Turned([0.0, 4.0 * DEG, 0.0]), 0.0),
+            ("3 m/s, right wing 5 deg down", 3.0, Attitude::Turned([5.0 * DEG, 0.0, 0.0]), 0.0),
+            ("3 m/s, heading 10 deg right of track", 3.0, Attitude::Turned([0.0, 0.0, 10.0 * DEG]), 0.0),
+            ("3 m/s, nose 6 deg below the horizon", 3.0, nose_first(0.0), 0.0),
+            ("3 m/s, nose first, heading 10 deg right", 3.0, nose_first(10.0), 0.0),
+            ("3 m/s, nose first, heading 40 deg right", 3.0, nose_first(40.0), 0.0),
+            ("3 m/s, full brakes held", 3.0, level, 1.0),
+        ];
+        // The lowest wheel's clearance above the plane, m: negative while a tyre is pressed in.
+        let lowest = |taxi: &Taxi| {
+            let (height, up) = (pose(&taxi.legacy, &taxi.env).height, taxi.up());
+            taxi.aircraft
+                .gear
+                .iter()
+                .map(|g| height + dot(rotate(taxi.legacy.attitude, g.position), up) - g.radius)
+                .fold(f64::INFINITY, f64::min)
+        };
+        for (name, sink, attitude, brakes) in cases {
+            let (mut taxi, _) = landing();
+            let up = taxi.up();
+            let trim = pose(&taxi.legacy, &taxi.env);
+            taxi.state.attitude = match attitude {
+                Attitude::Turned([roll, pitch, yaw]) => qmul(taxi.state.attitude, q_euler(roll, pitch, yaw)),
+                Attitude::Set { pitch, crab } => {
+                    let at = from_ecef(taxi.state.position_ecef);
+                    qmul(ned_quaternion(at.lat, at.lon).unwrap(), q_euler(0.0, pitch, trim.heading + crab))
+                }
+            };
+            taxi.commit().unwrap();
+            if let Attitude::Set { .. } = attitude {
+                let built = pose(&taxi.legacy, &taxi.env);
+                eprintln!(
+                    "{name}: as built, heading {:+.3} deg off the trim's, pitch {:+.3} deg, roll {:+.3} deg",
+                    (built.heading - trim.heading) / DEG,
+                    built.pitch / DEG,
+                    built.roll / DEG
+                );
+            }
+            let controls = Controls { brake_left: brakes, brake_right: brakes, ..neutral_controls() };
+            let drop = lowest(&taxi) - 0.02;
+            taxi.state.position_ecef = add(taxi.state.position_ecef, scale(up, -drop));
+            for (i, v) in scale(up, -sink).iter().enumerate() {
+                taxi.state.velocity[i] += v;
+            }
+            taxi.state.velocity[6..9].fill(0.0);
+            taxi.state.modes.tyre = [false; 3];
+            taxi.state.modes.brake = [false; 3];
+            taxi.commit().unwrap();
+            let struts = taxi.bind(&taxi.state).unwrap().struts;
+            assert!(
+                (0..3).all(|i| struts.contacts[i].is_none_or(|c| c.depth_m <= 0.0)),
+                "{name}: a wheel starts in"
+            );
+            let start = taxi.legacy.clone();
+            let legacy = legacy_flight(&taxi, start, 4.0, |_, _| controls, |_, _| false);
+            let legacy_g = legacy.readings.iter().fold(0.0f64, |m, r| m.max(r[0].load_factor));
+            let (mut contact, mut contact_sink, mut failed) = (None, f64::NAN, None);
+            let (mut residual, mut travel, mut peak_g, mut bounce) =
+                (0.0f64, [0.0f64; 3], 0.0f64, f64::NEG_INFINITY);
+            // When each wheel first had depth, s; the caster's angle either way, rad; the ticks
+            // in which its stop took an impulse.
+            let (mut first, mut caster, mut stop_ticks) = ([None::<f64>; 3], [0.0f64; 2], 0usize);
+            let mut climb = pose(&taxi.legacy, &taxi.env).climb;
+            for tick in 0..480 {
+                let t = (tick + 1) as f64 / 120.0;
+                if taxi.legacy.crashed {
+                    break;
+                }
+                match taxi.tick(&controls) {
+                    Ok(substeps) => {
+                        residual = substeps.iter().fold(residual, |r, (d, _)| r.max(d.residual_mps));
+                        stop_ticks += substeps.iter().any(|(d, _)| d.impulses[9] != 0.0) as usize;
+                    }
+                    Err(e) => {
+                        failed = Some(format!("at {t:.3} s: {e:?}"));
+                        break;
+                    }
+                }
+                let live = taxi.live.as_ref().unwrap();
+                let checked =
+                    checked_controls(&Controls { systems: Some(live.running), ..controls }).unwrap();
+                let smooth = taxi.smooth_force(&checked).unwrap();
+                let mean = live.mean_force.unwrap_or(smooth);
+                let mass = mass_properties(&taxi.aircraft, taxi.legacy.fuel).mass;
+                peak_g =
+                    peak_g.max(reading(unrotate(taxi.legacy.attitude, mean), mass, &taxi.legacy).load_factor);
+                let struts = taxi.bind(&taxi.state).unwrap().struts;
+                let depth = |i: usize| struts.contacts[i].map_or(f64::NEG_INFINITY, |c| c.depth_m);
+                for (i, g) in taxi.aircraft.gear.iter().enumerate() {
+                    travel[i] = travel[i].max(depth(i) / g.max_travel);
+                    if first[i].is_none() && depth(i) > 0.0 {
+                        first[i] = Some(t);
+                    }
+                }
+                caster = [caster[0].min(taxi.state.caster_angle), caster[1].max(taxi.state.caster_angle)];
+                if contact.is_none() && (0..3).any(|i| depth(i) > 0.0) {
+                    (contact, contact_sink) = (Some(t), -climb);
+                }
+                if contact.is_some() {
+                    bounce = bounce.max(lowest(&taxi));
+                }
+                climb = pose(&taxi.legacy, &taxi.env).climb;
+            }
+            let at = |t: Option<f64>| t.map_or("never".to_owned(), |t| format!("{t:.3}"));
+            eprintln!(
+                "{name}: contact at {} s sinking {contact_sink:.2} m/s; {}; residual {residual:.1e} m/s; crashed {}; travel {:.2} {:.2} {:.2} of max; load factor up to {peak_g:.2}; lowest wheel after contact up to {bounce:+.3} m. Legacy: crashed {}, load factor up to {legacy_g:.2}. First depth, s: nose {}, left {}, right {}; caster {:+.2} to {:+.2} deg, its stop in {stop_ticks} ticks",
+                at(contact),
+                failed.map_or("every tick solved".into(), |f| format!("FAILED {f}")),
+                taxi.legacy.crashed,
+                travel[0],
+                travel[1],
+                travel[2],
+                legacy.crashed,
+                at(first[0]),
+                at(first[1]),
+                at(first[2]),
+                caster[0] / DEG,
+                caster[1] / DEG,
+            );
+        }
+    }
+
     /// A preliminary cost of the harness's ground tick on this machine, not the design's
     /// measurement (a release flight on the M4 through the live adapter). Release only, on a
     /// quiet machine: `cargo test --release -p vfs-sim ground_tick_cost -- --ignored --nocapture`.
@@ -2614,5 +2962,605 @@ mod tests {
                 eprintln!("legacy, smooth asphalt, coasting: tick {}", percentiles(legacy));
             }
         }
+    }
+
+    /// The take-off roll, decomposed (docs/design/m7-adapter-prototype.md): check 7's take-off on
+    /// the legacy model and through the prototype, from the brakes' release to lift-off, in 5 m/s
+    /// bands of ground speed along the runway. A measurement: nothing is gated.
+    #[test]
+    fn the_take_off_roll_decomposed() {
+        /// One tick of the roll: the public state before it, its controls, the state after.
+        type Tick = (SimulationState, Controls, SimulationState);
+        let mut taxi = Taxi::live(0.0, 144.0, [0.0; 2]).unwrap();
+        let start = pose(&taxi.legacy, &taxi.env).height;
+        let running = taxi.live.as_ref().unwrap().running;
+        let lifted = |s: &SimulationState, env: &EnvironmentSnapshot| pose(s, env).height - start > 0.3;
+        let mut legacy: Vec<Tick> = Vec::new();
+        let (mut s, mut pilot) = (taxi.legacy.clone(), Pilot::default());
+        for tick in 0..70 * 120 {
+            let t = tick as f64 / 120.0;
+            if lifted(&s, &taxi.env) {
+                break;
+            }
+            let controls = checked_controls(&Controls {
+                systems: Some(running),
+                ..pilot.take_off(&pose(&s, &taxi.env), t)
+            })
+            .unwrap();
+            let next =
+                advance_with_autopilot(&s, &controls, &taxi.env, &taxi.aircraft, PHYSICS_DT, false).unwrap();
+            legacy.push((s, controls, next.clone()));
+            s = next;
+        }
+        let mut prototype: Vec<Tick> = Vec::new();
+        let mut pilot = Pilot::default();
+        for tick in 0..70 * 120 {
+            let t = tick as f64 / 120.0;
+            if lifted(&taxi.legacy, &taxi.env) {
+                break;
+            }
+            let before = taxi.legacy.clone();
+            let controls = pilot.take_off(&pose(&before, &taxi.env), t);
+            taxi.tick(&controls).unwrap_or_else(|e| panic!("the tick at {t} s failed: {e:?}"));
+            let checked = checked_controls(&Controls { systems: Some(running), ..controls }).unwrap();
+            prototype.push((before, checked, taxi.legacy.clone()));
+        }
+        /// Per band: ticks, distance (m), the aerodynamic-and-propulsive and the ground's force
+        /// along the runway (N, summed), pitch (rad, summed) and propeller speed (rpm, summed).
+        /// Added after the first run: the support the ground must give, the weight less the
+        /// aerodynamic-and-propulsive force's upward share (N, summed).
+        #[derive(Clone, Copy, Default)]
+        struct Band {
+            ticks: usize,
+            distance: f64,
+            air: f64,
+            ground: f64,
+            pitch: f64,
+            rpm: f64,
+            support: f64,
+        }
+        let rotate_at = 51.0 * 1852.0 / 3600.0;
+        let decompose = |ticks: &[Tick]| -> ([Band; 8], Band) {
+            let mut bands = [Band::default(); 8];
+            let mut rotation = Band::default();
+            for (before, controls, after) in &ticks[10 * 120..] {
+                let at = from_ecef(before.position);
+                let [north, _, down] = ned_basis(at.lat, at.lon);
+                let speed = dot(before.velocity, north);
+                let acceleration = (dot(after.velocity, north) - speed) / PHYSICS_DT;
+                let mass = mass_properties(&taxi.aircraft, before.fuel).mass;
+                let air =
+                    crate::aerodynamics::evaluate_forces(before, controls, &taxi.env, &taxi.smooth).unwrap();
+                let air = rotate(before.attitude, air.force);
+                let support = mass * normal_gravity(at.lat, at.altitude) + dot(air, down);
+                let air = dot(air, north);
+                let tick = Band {
+                    ticks: 1,
+                    distance: dot(sub(after.position, before.position), north),
+                    air,
+                    ground: mass * acceleration - air,
+                    pitch: pose(before, &taxi.env).pitch,
+                    rpm: before.rpm,
+                    support,
+                };
+                let add = |b: &mut Band| {
+                    b.ticks += tick.ticks;
+                    b.distance += tick.distance;
+                    b.air += tick.air;
+                    b.ground += tick.ground;
+                    b.pitch += tick.pitch;
+                    b.rpm += tick.rpm;
+                    b.support += tick.support;
+                };
+                add(&mut bands[((speed / 5.0).floor().max(0.0) as usize).min(7)]);
+                if hypot(&before.velocity) >= rotate_at {
+                    add(&mut rotation);
+                }
+            }
+            (bands, rotation)
+        };
+        let show = |b: &Band| {
+            let n = b.ticks.max(1) as f64;
+            format!(
+                "{:5.2} s {:6.1} m, air {:+6.0} N, ground {:+6.0} N ({:.4} of {:5.0} N), pitch {:+5.2} deg, {:4.0} rpm",
+                b.ticks as f64 / 120.0,
+                b.distance,
+                b.air / n,
+                b.ground / n,
+                -b.ground / b.support,
+                b.support / n,
+                b.pitch / n / DEG,
+                b.rpm / n
+            )
+        };
+        let (old, old_rotation) = decompose(&legacy);
+        let (new, new_rotation) = decompose(&prototype);
+        for (i, (a, b)) in old.iter().zip(&new).enumerate() {
+            eprintln!("{:2}-{:2} m/s  legacy {}  |  prototype {}", 5 * i, 5 * i + 5, show(a), show(b));
+        }
+        eprintln!("rotation    legacy {}  |  prototype {}", show(&old_rotation), show(&new_rotation));
+        let total = |bands: &[Band; 8]| bands.iter().map(|b| b.distance).sum::<f64>();
+        eprintln!(
+            "the roll: legacy {:.1} m in {:.2} s, prototype {:.1} m in {:.2} s",
+            total(&old),
+            (legacy.len() - 10 * 120) as f64 / 120.0,
+            total(&new),
+            (prototype.len() - 10 * 120) as f64 / 120.0
+        );
+    }
+
+    /// docs/design/m7-adapter-step2.md, gates 2, 3, 5 and 6: each gate run through the
+    /// prototype and then through the production branch (`ground::live`), every accepted live
+    /// tick's public state and memory traced (the chart left out, which only production holds),
+    /// and the two traces identical. Each gate's own assertions pass on both routes.
+    fn the_same_through_production(gates: &[(&str, fn())]) {
+        for (name, gate) in gates {
+            let run = |production: bool| {
+                LIVE.set(true);
+                PRODUCTION.set(production);
+                TRACE.set(Some(Vec::new()));
+                gate();
+                LIVE.set(false);
+                PRODUCTION.set(false);
+                TRACE.take().unwrap()
+            };
+            let prototype = run(false);
+            let production = run(true);
+            let first = prototype.iter().zip(&production).position(|(a, b)| a != b);
+            assert!(
+                first.is_none() && prototype.len() == production.len(),
+                "{name}: {} and {} live ticks, first difference at {first:?}",
+                prototype.len(),
+                production.len()
+            );
+            eprintln!("{name}: {} live ticks, identical through production", prototype.len());
+        }
+    }
+
+    /// The installation production carries (model `ground::live::MODEL_ID` with the taxi's
+    /// profile), and the taxi's public state with its prototype's memory on it.
+    fn installed(taxi: &Taxi) -> (AircraftDefinition, SimulationState) {
+        let live = taxi.live.as_ref().unwrap();
+        let installation = AircraftDefinition {
+            flight_model: Some(FlightModelDefinition {
+                schema_version: FLIGHT_MODEL_SCHEMA_VERSION,
+                model_id: super::super::live::MODEL_ID.into(),
+                revision: 1,
+                ground: Some(taxi.profile.clone()),
+                provenance: Default::default(),
+            }),
+            ..taxi.aircraft.clone()
+        };
+        let public = SimulationState {
+            flight_model: Some(FlightModelState { ground: Some(live.memory.clone()) }),
+            ..taxi.legacy.clone()
+        };
+        (installation, public)
+    }
+
+    /// Step 2's gate 2: airborne, never in contact mode, the systems trainer's legacy advance.
+    #[test]
+    fn production_flies_the_legacy_airborne_path_bit_for_bit() {
+        the_same_through_production(&[("check 1", the_prototype_flies_the_legacy_airborne_path_bit_for_bit)]);
+    }
+
+    /// Step 2's gate 3, the static hold gates.
+    #[test]
+    fn production_passes_the_static_hold_gates_as_the_prototype() {
+        the_same_through_production(&[
+            ("idle and no fuel", a_braked_trainer_holds_still_at_idle_and_with_no_fuel),
+            ("run-up and full power", a_braked_trainer_holds_still_at_run_up_and_full_power),
+            ("grades", a_braked_trainer_holds_still_on_grades),
+        ]);
+    }
+
+    /// Step 2's gate 3, steering, shimmy and energy.
+    #[test]
+    fn production_passes_the_steering_shimmy_and_energy_gates_as_the_prototype() {
+        the_same_through_production(&[
+            ("steering", full_pedal_at_five_knots_turns_inside_its_windows),
+            ("shimmy", a_kicked_nosewheel_settles_without_shimmy),
+            ("shimmy into the stops", a_nosewheel_kicked_into_its_stops_or_parked_stays_bounded),
+            ("energy", with_the_engine_off_the_contact_never_adds_energy),
+        ]);
+    }
+
+    /// Step 2's gate 3, the take-off and the landing (the prototype's checks 7 and 8).
+    #[test]
+    fn production_takes_off_and_lands_as_the_prototype() {
+        the_same_through_production(&[
+            ("take-off", the_prototype_takes_off),
+            ("landing", the_prototype_lands),
+        ]);
+    }
+
+    /// Step 2's gates 5 and 6: the resume and the failed tick (the prototype's checks 2 and 3).
+    #[test]
+    fn production_resumes_and_fails_atomically_as_the_prototype() {
+        the_same_through_production(&[
+            ("resume", the_prototype_resumes_from_the_public_state_and_memory_alone),
+            ("failed tick", a_failed_prototype_tick_changes_nothing),
+        ]);
+    }
+
+    /// Step 2's gate 7: the chart. Parked at 40 N 75 W, the first contact tick holds the node
+    /// nearest the CG. A memory holding the next node north, 0.1 degrees away, so the CG is past
+    /// the midline between them, keeps it through a tick. A node off the lattice is refused and
+    /// the tick changes nothing. Lifted 100 m, out of contact mode, the chart is dropped.
+    #[test]
+    fn production_chooses_the_chart_on_entry_holds_it_and_drops_it() {
+        PRODUCTION.set(true);
+        let mut taxi = Taxi::live(0.0, 144.0, [0.0; 2]).unwrap();
+        let mut parked = neutral_controls();
+        (parked.throttle, parked.brake_left, parked.brake_right) = (IDLE, 1.0, 1.0);
+        let at = from_ecef(taxi.legacy.position);
+        taxi.tick(&parked).unwrap();
+        let chart = |taxi: &Taxi| taxi.live.as_ref().unwrap().memory.roughness_chart;
+        let nearest = super::super::roughness::Chart::nearest(at.lat, at.lon).unwrap().node;
+        assert_eq!(chart(&taxi), Some(nearest));
+        let north = super::super::roughness::Chart::nearest(at.lat + 0.1 * DEG, at.lon).unwrap().node;
+        let mut memory = taxi.live.as_ref().unwrap().memory.clone();
+        memory.roughness_chart = Some(north);
+        taxi.resume(taxi.legacy.clone(), memory.clone()).unwrap();
+        taxi.tick(&parked).unwrap();
+        assert_eq!(chart(&taxi), Some(north), "held past the midline");
+        memory.roughness_chart = Some([north[0] + 1e-9, north[1]]);
+        taxi.resume(taxi.legacy.clone(), memory).unwrap();
+        let before = (bits(&taxi.legacy), self::memory(&taxi));
+        assert!(matches!(taxi.tick(&parked), Err(Failure::Model(SimError::InvalidInput("ground chart")))));
+        assert_eq!((bits(&taxi.legacy), self::memory(&taxi)), before);
+        let mut lifted = taxi.legacy.clone();
+        lifted.position = add(lifted.position, scale(taxi.up(), 100.0));
+        lifted.contact_mode = false;
+        let mut memory = taxi.live.as_ref().unwrap().memory.clone();
+        memory.roughness_chart = Some(north);
+        taxi.resume(lifted, memory).unwrap();
+        taxi.tick(&parked).unwrap();
+        assert_eq!(chart(&taxi), None, "dropped out of contact mode");
+        PRODUCTION.set(false);
+    }
+
+    /// Step 2's gate 8, the autopilot flag: from the same parked state, a contact tick with the
+    /// autopilot engaged leaves the systems memory different from one without, as M3's
+    /// electrical demand counts the autopilot's load (72 W engaged, 18 W on standby).
+    ///
+    /// The gate asks for a case where the autopilot draws power that the memory records. The
+    /// first version of this test ran with the alternator on and the battery full, where the
+    /// alternator carries the extra 54 W and no part of the memory changes, so it failed with
+    /// the two memories equal. Here the alternator's master is off, so the battery carries the
+    /// bus and its charge records the load.
+    #[test]
+    fn production_forwards_the_autopilot_flag_in_contact_mode() {
+        let taxi = Taxi::live(0.0, 144.0, [0.0; 2]).unwrap();
+        let live = taxi.live.as_ref().unwrap();
+        let mut parked = neutral_controls();
+        (parked.throttle, parked.brake_left, parked.brake_right) = (IDLE, 1.0, 1.0);
+        let mut on_battery = live.running;
+        on_battery.electrical.master_alternator = false;
+        assert!(on_battery.electrical.master_battery && on_battery.electrical.avionics_master);
+        let controls = checked_controls(&Controls { systems: Some(on_battery), ..parked }).unwrap();
+        let (installation, public) = installed(&taxi);
+        let _admit = super::super::live::Admit::new();
+        let tick = |autopilot| {
+            super::super::live::advance_observed(
+                &public,
+                &controls,
+                &taxi.env,
+                &installation,
+                &taxi.profile,
+                PHYSICS_DT,
+                autopilot,
+            )
+            .unwrap()
+        };
+        let (off, on) = (tick(false), tick(true));
+        assert_eq!(off.1.len(), 4, "a contact tick");
+        let charge = |s: &SimulationState| s.systems.as_ref().unwrap().electrical.battery_charge_c;
+        eprintln!(
+            "battery charge after the tick: {:.6} C on standby, {:.6} C engaged",
+            charge(&off.0),
+            charge(&on.0)
+        );
+        assert_ne!(format!("{:?}", off.0.systems), format!("{:?}", on.0.systems));
+    }
+
+    /// Step 2's gate 1, the part this module can check: through the public dispatcher, the
+    /// installation's state takes the branch only while admitted, and is refused otherwise.
+    #[test]
+    fn the_dispatcher_takes_the_branch_only_when_admitted() {
+        let taxi = Taxi::live(0.0, 144.0, [0.0; 2]).unwrap();
+        let live = taxi.live.as_ref().unwrap();
+        let controls =
+            checked_controls(&Controls { systems: Some(live.running), ..neutral_controls() }).unwrap();
+        let (installation, public) = installed(&taxi);
+        let refused = advance_with_autopilot(&public, &controls, &taxi.env, &installation, PHYSICS_DT, false);
+        assert!(matches!(refused, Err(SimError::InvalidInput("flight model evaluator unavailable"))));
+        let admit = super::super::live::Admit::new();
+        let through =
+            advance_with_autopilot(&public, &controls, &taxi.env, &installation, PHYSICS_DT, false).unwrap();
+        let direct = super::super::live::advance_observed(
+            &public,
+            &controls,
+            &taxi.env,
+            &installation,
+            &taxi.profile,
+            PHYSICS_DT,
+            false,
+        )
+        .unwrap()
+        .0;
+        assert_eq!(bits(&through), bits(&direct));
+        drop(admit);
+        let again = advance_with_autopilot(&public, &controls, &taxi.env, &installation, PHYSICS_DT, false);
+        assert!(matches!(again, Err(SimError::InvalidInput("flight model evaluator unavailable"))));
+    }
+
+    /// Step 2's preliminary timing (m7-adapter-step2.md), ignored and not gating: production's
+    /// tick (`ground::live`, its views of the aircraft built every tick) beside the prototype's,
+    /// each from the same state coasting from 15 kt on smooth asphalt with the engine cut.
+    /// Release only, on a quiet machine:
+    /// `cargo test --release -p vfs-sim production_tick_cost -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "timing; run by hand in release on a quiet machine"]
+    fn production_tick_cost() {
+        use std::time::Instant;
+        let percentiles = |mut v: Vec<f64>| {
+            v.sort_by(f64::total_cmp);
+            let at = |q: f64| v[((v.len() - 1) as f64 * q).round() as usize];
+            format!(
+                "p50 {:.1} us, p95 {:.1} us, p99 {:.1} us, max {:.1} us",
+                at(0.5),
+                at(0.95),
+                at(0.99),
+                at(1.0)
+            )
+        };
+        LIVE.set(true);
+        let taxi = coasting(15.0, 4, None);
+        LIVE.set(false);
+        let live = taxi.live.as_ref().unwrap();
+        let controls =
+            checked_controls(&Controls { throttle: 0.0, systems: Some(live.running), ..neutral_controls() })
+                .unwrap();
+        let mut prototype = taxi.clone();
+        let mut ticks = Vec::new();
+        for _ in 0..10 * 120 {
+            let start = Instant::now();
+            std::hint::black_box(prototype.tick(&controls).unwrap());
+            ticks.push(start.elapsed().as_secs_f64() * 1e6);
+        }
+        eprintln!("prototype, smooth asphalt, 15 kt: tick {}", percentiles(ticks));
+        let (installation, mut public) = installed(&taxi);
+        let _admit = super::super::live::Admit::new();
+        let mut ticks = Vec::new();
+        for _ in 0..10 * 120 {
+            let start = Instant::now();
+            public = std::hint::black_box(
+                super::super::live::advance(
+                    &public,
+                    &controls,
+                    &taxi.env,
+                    &installation,
+                    &taxi.profile,
+                    PHYSICS_DT,
+                    false,
+                )
+                .unwrap(),
+            );
+            ticks.push(start.elapsed().as_secs_f64() * 1e6);
+        }
+        assert!(public.contact_mode && !public.crashed);
+        eprintln!("production, smooth asphalt, 15 kt: tick {}", percentiles(ticks));
+    }
+
+    /// Step 2b's gate 4a (m7-adapter-step2.md): `gate` run on the harness's own taxi, for its
+    /// values (check 5, which builds the prototype's taxi itself, on the prototype), then through
+    /// production at the environment's seed 0, where production's field is the harness's, and at
+    /// the harness's 172, a second realization: its frozen windows on every route.
+    fn through_production_at_both_seeds(name: &str, gate: fn()) {
+        eprintln!("{name}, the harness's values:");
+        gate();
+        LIVE.set(true);
+        PRODUCTION.set(true);
+        for seed in [0, 172] {
+            eprintln!("{name}, through production at seed {seed}:");
+            PRODUCTION_SEED.set(Some(seed));
+            gate();
+        }
+        PRODUCTION_SEED.set(None);
+        PRODUCTION.set(false);
+        LIVE.set(false);
+    }
+
+    /// Gate 4a: check 5, the resume across the edge on bumps, through production.
+    #[test]
+    fn production_resumes_across_a_material_edge_on_bumps() {
+        through_production_at_both_seeds("check 5", the_prototype_resumes_across_a_material_edge_on_bumps);
+    }
+
+    /// Gate 4a: check 6's suspension response through production.
+    #[test]
+    fn production_shakes_grass_harder_than_asphalt_and_keeps_every_wheel_loaded_on_asphalt() {
+        through_production_at_both_seeds(
+            "suspension response",
+            bumps_shake_grass_harder_than_asphalt_and_asphalt_keeps_every_wheel_loaded,
+        );
+    }
+
+    /// Gate 4a: check 6's rough-grass energy gate through production.
+    #[test]
+    fn production_on_rough_grass_with_the_engine_off_never_adds_energy() {
+        through_production_at_both_seeds(
+            "rough-grass energy",
+            on_rough_grass_with_the_engine_off_the_contact_never_adds_energy,
+        );
+    }
+
+    /// Gate 4a: check 6's 15 kt crossings at 90 and 30 degrees through production.
+    #[test]
+    fn production_crosses_onto_rough_grass_at_fifteen_knots_keeping_hold_of_every_wheel() {
+        through_production_at_both_seeds(
+            "15 kt crossings",
+            crossing_onto_rough_grass_at_fifteen_knots_keeps_hold_of_every_wheel,
+        );
+    }
+
+    /// Gate 4a: check 6's parked hold on rough grass through production.
+    #[test]
+    fn production_holds_a_braked_trainer_still_on_rough_grass() {
+        through_production_at_both_seeds(
+            "parked on rough grass",
+            parked_on_rough_grass_a_braked_trainer_holds_still,
+        );
+    }
+
+    /// Gate 4b (Antigravity's check): the 15 kt crossings at 90 and 30 degrees through
+    /// production with the world answering no edge, so each wheel's amplitude steps where its
+    /// material changes: every substep solves (`drive` refuses a failed tick) with its residual
+    /// within 1e-6 m/s. Beside the blended run's, at both seeds and not gated: the ticks from
+    /// 20 s with a tyre sliding or a wheel unloaded, and the strut loads and the CG's vertical
+    /// acceleration while it is within 8 m of the edge.
+    #[test]
+    fn production_solves_every_substep_across_an_unblended_edge() {
+        LIVE.set(true);
+        PRODUCTION.set(true);
+        for seed in [0, 172] {
+            PRODUCTION_SEED.set(Some(seed));
+            for crossing in [90.0, 30.0] {
+                for edges in [true, false] {
+                    EDGES.set(edges);
+                    let mut taxi = gate_taxi(0.0, 144.0, [0.0; 2]);
+                    let grass = edge(crossing);
+                    taxi.ground = Some(rough(&taxi, grass));
+                    let Grass::Beyond { point, normal } = grass else { unreachable!() };
+                    let distance =
+                        |xy: [f64; 2]| (xy[0] - point[0]) * normal[0] + (xy[1] - point[1]) * normal[1];
+                    let rides = drive(&mut taxi, 15.0, 50.0);
+                    let judged = summary(&rides[20 * 120..]);
+                    let across: Vec<Ride> =
+                        rides.iter().copied().filter(|r| (-8.0..8.0).contains(&distance(r.chart))).collect();
+                    let whole = summary(&rides);
+                    eprintln!(
+                        "seed {seed}, crossing at {crossing} deg, {}: from 20 s {} ticks sliding, {} unloaded; \
+                         across {}; every substep's residual within {:.1e} m/s",
+                        if edges { "blended" } else { "unblended" },
+                        judged.sliding,
+                        judged.unloaded,
+                        summary(&across).line(),
+                        whole.residual
+                    );
+                    if !edges {
+                        assert!(whole.residual <= 1e-6, "seed {seed}, {crossing} deg");
+                    }
+                }
+            }
+        }
+        EDGES.set(true);
+        PRODUCTION_SEED.set(None);
+        PRODUCTION.set(false);
+        LIVE.set(false);
+    }
+
+    /// Gate 4c, the query's checks, on the crossing gate's world with the edge at 30 degrees
+    /// and production's chart at the taxi's start. At 20 points within 8 m of the edge, spread
+    /// along it: the envelope production binds from the world's answer there agrees within
+    /// 1e-15 m with the other side's account of the same point (the blend from the material
+    /// beyond, at the opposite distance and gradient, through the same `blended`); and its
+    /// gradient agrees within 1e-9 with a central difference of its RMS 1 mm either way along
+    /// the chart's east and north, each point queried from the world (the amendment, which 4d
+    /// must fail). Then each malformed answer fails a production tick and changes nothing, and a
+    /// profile whose rough materials' bands differ is refused.
+    #[test]
+    fn production_binds_the_edge_from_either_side_and_refuses_what_it_must() {
+        use super::super::live::{blended, envelope, rms};
+        let mut taxi = Taxi::live(0.0, 144.0, [0.0; 2]).unwrap();
+        let grass = edge(30.0);
+        taxi.ground = Some(rough(&taxi, grass));
+        let (east, north) = taxi.chart_axes();
+        let world =
+            GatesWorld { plane: taxi.terrain.clone(), grass, edges: true, malformed: None, east, north };
+        let start = from_ecef(taxi.state.position_ecef);
+        let chart = super::super::roughness::Chart::nearest(start.lat, start.lon).unwrap();
+        let axes = [chart.gradient_ecef([1.0, 0.0]), chart.gradient_ecef([0.0, 1.0])];
+        // The world's answer at an ECEF point, and the envelope production binds from it.
+        let bound = |p: Vec3| {
+            let at = from_ecef(p);
+            let here = world.contact_material(at.lat, at.lon).unwrap().material;
+            let edge = world.contact_material_edge(at.lat, at.lon).unwrap();
+            let here_rms = rms(&taxi.profile, here).unwrap();
+            let envelope = envelope(&taxi.profile, &chart, here_rms, Some(edge.clone())).unwrap();
+            (here_rms, edge, envelope)
+        };
+        let Grass::Beyond { point, normal } = grass else { unreachable!() };
+        let (mut sides, mut slope, mut steepest) = (0.0f64, 0.0f64, 0.0f64);
+        for k in 0..20 {
+            let (d, t) = (-7.6 + 0.8 * k as f64, -20.0 + 2.0 * k as f64);
+            let xy = [point[0] + d * normal[0] + t * normal[1], point[1] + d * normal[1] - t * normal[0]];
+            let p = add(taxi.terrain.origin, add(scale(east, xy[0]), scale(north, xy[1])));
+            let (here, edge, here_side) = bound(p);
+            let beyond = rms(&taxi.profile, edge.beyond).unwrap();
+            let other_side =
+                blended(&chart, beyond, here, -edge.distance_m, scale(edge.gradient_ecef, -1.0)).unwrap();
+            sides = sides.max((here_side.rms_m - other_side.rms_m).abs());
+            for (j, axis) in axes.iter().enumerate() {
+                let ahead = bound(add(p, scale(*axis, 1e-3))).2.rms_m;
+                let behind = bound(sub(p, scale(*axis, 1e-3))).2.rms_m;
+                slope = slope.max(((ahead - behind) / 2e-3 - here_side.gradient[j]).abs());
+                steepest = steepest.max(here_side.gradient[j].abs());
+            }
+        }
+        eprintln!(
+            "20 points: the two sides within {sides:.1e} m; the gradient (at most {steepest:.2e}) within {slope:.1e} of the central difference"
+        );
+        assert!(sides <= 1e-15 && slope <= 1e-9);
+
+        // Through production, the CG within 4 m of the edge, every wheel's answer in reach.
+        PRODUCTION.set(true);
+        PRODUCTION_SEED.set(Some(0));
+        let distance = |taxi: &Taxi| {
+            let xy = taxi.chart();
+            (xy[0] - point[0]) * normal[0] + (xy[1] - point[1]) * normal[1]
+        };
+        while distance(&taxi) < -4.0 {
+            drive(&mut taxi, 15.0, 1.0);
+        }
+        let controls = Controls { throttle: TAXI, ..neutral_controls() };
+        for malformed in 0..5 {
+            MALFORMED_EDGE.set(Some(malformed));
+            let before = (bits(&taxi.legacy), memory(&taxi));
+            let result = taxi.tick(&controls);
+            assert!(
+                matches!(result, Err(Failure::Model(SimError::InvalidInput("ground material edge")))),
+                "malformed answer {malformed}: {result:?}"
+            );
+            assert_eq!((bits(&taxi.legacy), memory(&taxi)), before, "malformed answer {malformed}");
+        }
+        MALFORMED_EDGE.set(None);
+        let mut twin = taxi.clone();
+        taxi.tick(&controls).unwrap();
+        for band in [0, 1] {
+            let mut twin = twin.clone();
+            let surface =
+                twin.profile.surfaces.iter_mut().find(|s| s.material == GroundMaterial::Grass).unwrap();
+            let roughness = surface.roughness.as_mut().unwrap();
+            if band == 0 {
+                roughness.minimum_wavelength_m *= 1.5;
+            } else {
+                roughness.maximum_wavelength_m *= 1.5;
+            }
+            let result = twin.tick(&controls);
+            assert!(
+                matches!(result, Err(Failure::Model(SimError::InvalidInput("ground roughness bands")))),
+                "band {band}: {result:?}"
+            );
+        }
+        twin.tick(&controls).unwrap();
+        assert_eq!(bits(&twin.legacy), bits(&taxi.legacy));
+        eprintln!(
+            "at {:.2} m from the edge: each of the 5 malformed answers failed its tick and changed nothing; both band mismatches refused",
+            distance(&taxi)
+        );
+        PRODUCTION_SEED.set(None);
+        PRODUCTION.set(false);
     }
 }

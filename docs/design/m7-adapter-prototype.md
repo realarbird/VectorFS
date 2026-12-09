@@ -186,6 +186,62 @@ landing roll 20 m shorter on the same brakes. Neither is gated here: they are th
 profile's rolling resistance, tyres and brakes against the legacy contact model, which slice 4
 calibrates against the handbook.
 
+## The take-off roll, decomposed
+
+Defined before it ran. A measurement, not a gate: it locates the 32 m by which check 7's
+take-off roll through the prototype exceeds the legacy model's, for slice 4's calibration to
+start from. Nothing in the profile or the pilot changes.
+
+- The flights: check 7's script on the legacy model and through the prototype, from the
+  brakes' release at 10 s to lift-off (the CG 0.3 m up).
+- Each tick: the ground speed along the runway (north, the heading held), and the tick's
+  along-runway acceleration from its change. The aerodynamic and propulsive force: the legacy
+  evaluator on the gearless trainer (the prototype's own mask) at the tick's starting state
+  with its controls, along the runway. The ground's share: the mass times the acceleration,
+  less that force (the plane is level, so gravity has no share along it).
+- Reported in 5 m/s bands of ground speed, for each model: the time and distance in the band,
+  the mean aerodynamic-and-propulsive and ground forces along the runway, the mean pitch
+  attitude and the mean propeller speed. And the same from rotation (the pitch pilot's start,
+  51 kt) to lift-off.
+
+Results (`the_take_off_roll_decomposed`, in `ground/taxi.rs`). After the first run one derived
+column was added to the printout, nothing else: the support the ground must give, the weight
+less the aerodynamic-and-propulsive force's upward share, so the ground's share can be read as
+a coefficient of it.
+
+| Ground speed | Legacy: time, distance | Prototype: time, distance | Air, both | Ground: legacy | Ground: prototype |
+| --- | --- | --- | --- | --- | --- |
+| 0-5 m/s | 3.29 s, 8.4 m | 3.85 s, 9.5 m | +1 746 N | -40 N (0.0035) | -239 N (0.0208) |
+| 5-10 m/s | 3.17 s, 23.8 m | 3.58 s, 26.8 m | +1 865 N | -46 N (0.0040) | -250 N (0.0216) |
+| 10-15 m/s | 3.07 s, 38.3 m | 3.43 s, 42.9 m | +1 942 N | -52 N (0.0044) | -257 N (0.0220) |
+| 15-20 m/s | 3.02 s, 52.8 m | 3.39 s, 59.4 m | +1 972 N | -57 N (0.0048) | -264 N (0.0224) |
+| 20-25 m/s | 3.06 s, 68.9 m | 3.43 s, 77.3 m | +1 951 N | -60 N (0.0051) | -268 N (0.0227) |
+| 25-30 m/s | 3.67 s, 101.7 m | 3.93 s, 108.6 m | +1 617 N | -43 N (0.0072) | -150 N (0.0247) |
+| 30-35 m/s | 4.67 s, 152.3 m | 4.72 s, 153.9 m | +1 259 N | -23 N | -36 N |
+| 35-40 m/s | 0.22 s, 7.6 m | 0.21 s, 7.3 m | +1 060 N | -1 N | 0 N |
+
+The ground's share is given with its coefficient of the support (11.5 to 11.8 kN on the roll,
+falling as the wing lifts after rotation). The aerodynamic-and-propulsive force agrees within
+5 N in every band, the pitch within 0.11 degrees and the propeller speed within 1 rpm. From
+rotation (51 kt) to lift-off the two take 7.79 s and 241.8 m against 7.99 s and 247.5 m. The
+whole difference is the ground's: about 200 N more resistance through the prototype before
+rotation, where 26.3 of the 32.0 m accumulate, and less after it as the wing takes the weight
+(5.7 m).
+
+The legacy model's tyre loses its rolling resistance. Its longitudinal force has the same
+0.018 rolling term, but that force also drives the wheel (`drive = -fx r - 0.02 omega`), so in
+free rolling the bristle and slip terms settle the force at what the wheel's spin-up and its
+bearing need. On the trainer's wheels (nose 0.4 kg m^2 at 0.23 m, mains 0.8 at 0.3) that's
+25.3 a N for spin-up and 0.82 v N for the bearings: 39 N at 0-5 m/s and 60 N at 20-25 m/s,
+against 40 N and 60 N measured. The prototype's wheels have the same spin-up and the same
+bearing drag (`support.rs`), and its rolling resistance is a torque on the wheel against its
+spin, which the tyre carries to the airframe: 0.018 of the support. At 20-25 m/s that's 212 N
+of rolling, 18.5 N of bearing drag and 37 N of spin-up, 268 N against 268 N measured (at
+0-5 m/s, 242 N against 239 N). So
+the prototype's longer roll is the profile's rolling resistance doing what the legacy model's
+can't. Slice 4 calibrates the roll against the handbook; this says which term to look at, and
+that the legacy roll isn't the reference to match.
+
 ## Question 1, measured: what the sensors would read
 
 The proposal's first question is which contact force `sensors::read_sensors` should take for an
@@ -252,3 +308,39 @@ where today's cockpit shows it swinging. That would be wrong. The mean's cost is
 ground, at 120 Hz. A ball is a damped instrument, and how the cockpit's ball filters its input
 is the display's business. This changes the proposal's answer to its first question. The
 proposal now recommends the mean (m7-live-adapter.md, section 5).
+
+### What the cockpit shows of the jitter
+
+Measured afterwards, for the second half of question 1 (does the jitter need damping before the
+display?). Not a gate, and not committed: a scratch test dumped each tick's slip and load factor
+from both candidates on the prototype at 15 kt on rough grass (the last 10 s of 25, as above), at
+15 kt on smooth asphalt, and through check 8's touchdown (from 1 s before contact mode begins to
+5 s after), and a script ran them through the displays' own arithmetic at 120 and 60 frames a
+second.
+
+The native cockpit draws the slip ball in one place, the turn coordinator
+(`vfs-avionics`, `steam_gauges.rs`), from `InstrumentReadings::slip_ball`, which already follows
+the sensors' slip through a first-order lag of 0.18 s (`state.rs`), stepped each frame. The
+pilot's head sway (`vfs-app`, `cockpit.rs`, `HeadMotion`) takes the raw slip through its own
+1.6 Hz spring. The detached PFD (`displays.rs`) draws its ball from the raw slip, but only a
+test builds that panel; the app doesn't show it.
+
+| Rough grass, 15 kt | Smooth | Mean |
+| --- | --- | --- |
+| Slip, RMS about its mean | 0.19 deg | 2.35 deg |
+| Slip, RMS from tick to tick | 0.023 deg | 0.54 deg |
+| Turn coordinator's ball, RMS | 0.016 | 0.094 |
+| Its ball, RMS from frame to frame at 60 frames a second | 0.002 | 0.030 |
+| Head's side sway, RMS | 0.07 mm | 0.36 mm |
+
+The ball's unit is its scale on the dial: one is 0.18 of the dial's radius, two and a half
+times the ball's own radius. So through the mean the ball wanders about a quarter of its radius
+on rough grass, and the head about a third of a millimetre. At 120 frames a second the ball's
+RMS is the same. On smooth asphalt neither candidate moves anything (every RMS 0.001 or less). At
+touchdown the mean's 13.06 degree side load moves the ball 0.37 and the head 3.2 mm; the smooth
+candidate's 0.36 degrees, 0.027 and 0.1 mm.
+
+So the jitter needs no new damping in the cockpit: the instrument's existing lag takes out the
+tick-to-tick part, and what's left is the ball wandering with the ground's side loads. If the
+detached PFD is ever shown, its ball should read `slip_ball` too: on the raw slip it would
+wander 3.7 of its 5-unit radius.

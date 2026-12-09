@@ -362,3 +362,161 @@ fn kjac_queries_resolve_to_their_sources_materials() {
     );
     assert!(gate.tally.iter().all(|(_, t)| t.queries > 0 && t.disagreements.is_empty()));
 }
+
+/// The gate's own query points: runway strips every 25 m, taxiway centrelines every 5 m, the
+/// apron grids and the outside grid, built as `kjac_queries_resolve_to_their_sources_materials`
+/// builds them.
+fn query_points(features: &[Feature], strips: &[Strip]) -> Vec<Point> {
+    let mut out = Vec::new();
+    for strip in strips {
+        let mut s = 0.0;
+        while s <= strip.length {
+            for across in [0.0, strip.half - 1.0, 1.0 - strip.half] {
+                out.push(strip.at(s, across));
+            }
+            s += 25.0;
+        }
+    }
+    for feature in features {
+        if let Some((line, _)) = &feature.corridor {
+            out.extend(along(line, 5.0));
+        } else {
+            let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
+            for p in &feature.rings[0] {
+                for i in 0..2 {
+                    lo[i] = lo[i].min(p[i]);
+                    hi[i] = hi[i].max(p[i]);
+                }
+            }
+            let mut y = lo[1];
+            while y <= hi[1] {
+                let mut x = lo[0];
+                while x <= hi[0] {
+                    if edge(feature, [x, y]) < -1.0 {
+                        out.push([x, y]);
+                    }
+                    x += 5.0;
+                }
+                y += 5.0;
+            }
+        }
+    }
+    let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
+    let extent = features
+        .iter()
+        .flat_map(|f| f.corridor.iter().flat_map(|(l, _)| l.iter()).chain(f.rings.iter().flatten()))
+        .copied()
+        .chain(strips.iter().flat_map(|r| [r.at(0.0, 0.0), r.at(r.length, 0.0)]))
+        .collect::<Vec<_>>();
+    for p in extent {
+        for i in 0..2 {
+            lo[i] = lo[i].min(p[i] - 300.0);
+            hi[i] = hi[i].max(p[i] + 300.0);
+        }
+    }
+    let mut y = lo[1];
+    while y <= hi[1] {
+        let mut x = lo[0];
+        while x <= hi[0] {
+            let p = [x, y];
+            let clear_of_runways = strips.iter().all(|r| {
+                let (s, across) = r.place(p);
+                s < -65.0 || s > r.length + 65.0 || across > r.half + 65.0
+            });
+            if clear_of_runways && features.iter().all(|f| edge(f, p) > 2.0) {
+                out.push(p);
+            }
+            x += 25.0;
+        }
+        y += 25.0;
+    }
+    out
+}
+
+/// The world's explicit materials (docs/design/m7-world-materials.md, checks 1 and 4): at the
+/// gate's query points, the world answers an explicit material exactly where every bake
+/// feature paving the point is tagged with one material and no runway paves it, with one
+/// identity for each material; and the surface's samples, readiness, replay identities and
+/// patch hash, printed as a digest, are what they were before the world answered.
+#[test]
+fn kjac_tagged_taxiways_answer_explicit_materials() {
+    use sha2::{Digest, Sha256};
+    use std::collections::{BTreeMap, BTreeSet};
+    let paved = surface(true);
+    let mut chart = None;
+    let features = bake(&mut chart);
+    let chart = chart.unwrap();
+    let airport = find_airport("KJAC").unwrap();
+    let strips: Vec<Strip> = airport.runways.iter().map(|r| Strip::new(&chart, r)).collect();
+    let points = query_points(&features, &strips);
+    let mut digest = Sha256::new();
+    digest.update(paved.patch_hash().as_bytes());
+    let (mut explicit, mut inferred, mut skipped) = (0, 0, 0);
+    let mut identities: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut disagreements = Vec::new();
+    for &p in &points {
+        let [lat, lon] = chart.geodetic(p);
+        let s = paved.sample(lat, lon);
+        for v in [s.height_ellipsoid, s.height_msl, s.friction].into_iter().chain(s.normal) {
+            digest.update(v.to_bits().to_le_bytes());
+        }
+        digest.update(format!("{:?} {:?} {} {}", s.surface, s.quality, s.tile_key, s.patch_hash).as_bytes());
+        digest.update([u8::from(paved.ready(lat, lon))]);
+        digest.update(paved.replay_identity(lat, lon).unwrap_or_default().as_bytes());
+        let answer = paved.contact_material(lat, lon);
+        let placed: Vec<(f64, f64, &Strip)> = strips
+            .iter()
+            .map(|r| {
+                let (s, across) = r.place(p);
+                (s, across, r)
+            })
+            .collect();
+        let near_runway = placed.iter().any(|&(s, across, r)| {
+            let outside = (-45.0 - s).max(s - r.length - 45.0).max(across - r.half);
+            outside.abs() <= 2.0
+        });
+        let on_runway =
+            placed.iter().any(|&(s, across, r)| s >= -45.0 && s <= r.length + 45.0 && across <= r.half);
+        let edges: Vec<(f64, &Feature)> = features.iter().map(|f| (edge(f, p), f)).collect();
+        if near_runway || edges.iter().any(|(d, _)| d.abs() <= 0.5) {
+            skipped += 1;
+            continue;
+        }
+        let paving: Vec<&Feature> = edges.iter().filter(|(d, _)| *d < 0.0).map(|(_, f)| *f).collect();
+        let expected = match paving.first() {
+            Some(first)
+                if !on_runway && paving.iter().all(|f| !f.inferred && f.material == first.material) =>
+            {
+                Some(first.material)
+            }
+            _ => None,
+        };
+        match (&answer, expected) {
+            (None, None) => inferred += 1,
+            (Some(a), Some(m))
+                if a.material == m
+                    && !a.inferred
+                    && a.content_identity.len() == 64
+                    && a.content_identity
+                        .bytes()
+                        .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c)) =>
+            {
+                explicit += 1;
+                identities.entry(format!("{m:?}")).or_default().insert(a.content_identity.clone());
+            }
+            _ => disagreements.push(format!("{p:.1?}: {answer:?}, expected {expected:?}")),
+        }
+    }
+    let all: BTreeSet<&String> = identities.values().flatten().collect();
+    eprintln!(
+        "KJAC world materials: {} points, {explicit} explicit, {inferred} inferred, {skipped} skipped, \
+         {} disagreements{}; identities {identities:?}",
+        points.len(),
+        disagreements.len(),
+        disagreements.iter().take(5).map(|d| format!("; {d}")).collect::<String>()
+    );
+    eprintln!("KJAC surface digest: {:x}", digest.finalize());
+    assert!(disagreements.is_empty());
+    assert!(explicit > 0, "no tagged taxiway point answered");
+    assert!(identities.values().all(|ids| ids.len() == 1) && all.len() == identities.len());
+}

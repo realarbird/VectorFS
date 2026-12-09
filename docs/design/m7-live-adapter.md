@@ -113,7 +113,9 @@ prototype it keeps the ball centred in a 5 kt turn (0.17 degrees where the turn'
 give 4.29) and at touchdown (0.36 degrees where the legacy model shows 14). The mean reads 4.54
 and 13.06. Its cost is the ball's jitter on rough grass: 0.54 degrees RMS from tick to tick,
 against 0.023. The load factor is nearly the same either way. That choice is still a review
-question.
+question. The cockpit's ball already follows the slip through a 0.18 s lag, so through the mean
+it wanders about a quarter of its radius on rough grass at 15 kt, and no new damping is
+proposed (m7-adapter-prototype.md, "What the cockpit shows of the jitter").
 
 ### 6. The ground under each wheel
 
@@ -128,9 +130,10 @@ canonical sample when that returns none.
 - The world answers `contact_material` nowhere yet, so every material is inferred and the
   OSM-tagged taxiways lose their provenance (m7-kjac-materials.md). Proposed (`vfs-world`):
   `SurfaceSnapshot` answers it from the pavement bake where a feature carries an explicit
-  surface tag, with a content identity covering the feature and the bake, and leaves it
+  surface tag, with a content identity covering the bake and the runways, and leaves it
   inferred elsewhere. The runway patch keeps M4's priority, so no material changes on a
-  runway.
+  runway. Defined and built in m7-world-materials.md: explicit only where every feature
+  paving the point is tagged with one material, so 81 of KJAC's 123 tagged taxiway points.
 - Roughness needs a metre chart. Its phase comes from the recorded environment seed, as the
   definition says. The field is valid within 25 km of its chart's origin, and
   m7-roughness-field.md requires one immutable chart shared by the wheels and a resumed
@@ -160,7 +163,9 @@ A substep whose solve misses the residual gate in 48 sweeps fails the tick. The 
 typed error (a new `SimError` variant carrying the substep and the residual), publishes
 nothing, keeps the previous accepted state and consumes no input event. That's the design's
 rule. The engine pauses with a reason, as it does for unavailable terrain, rather than
-retrying.
+retrying. Hard touchdowns don't reach it on the prototype: ten drops from 1 to 8 m/s, level,
+mains first, one wing down and crabbed, solve every tick, the largest residual 8.4e-8 m/s
+(m7-hard-landings.md).
 
 ### 8. Frames
 
@@ -175,9 +180,13 @@ their values.
   admitted installation. Versions 2 and 3 keep their validators and bytes.
 - The aircraft digest already covers the definition, so the profile, materials and roughness
   parameters are in it.
-- Terrain references gain an optional material identity (serde default, skipped when none,
-  so v2 and v3 bodies are byte-identical). The terrain set digest covers it, so a changed
-  material fails replay closed, like a changed tile.
+- The body gains a list of material references beside the terrain references: each distinct
+  answer `contact_material` gave in a tile, with its identity and the first probe that got
+  it. It's a separate list because a terrain reference stands for a whole tile, which can
+  hold several materials. Serde's default and skipped when empty, so v2 and v3 bodies are
+  byte-identical. The terrain set digest covers it, so a changed material fails replay closed,
+  like a changed tile. (The first version of this note put an optional material identity on
+  each terrain reference.)
 - The initial state carries the ground memory, the roughness chart's origin with it.
 
 ### 10. Gates before any live claim
@@ -200,17 +209,20 @@ Frozen before any run, like the harness's:
 
 Each step gets focused tests, a full verify and Antigravity's review before the next:
 
-1. The forwarding of `contact_material` through `RecordingTerrain`, and the optional
-   material identity in terrain references, with v2 and v3 bytes unchanged. Behind the guard,
-   so no flight changes.
+1. The forwarding of `contact_material` through `RecordingTerrain`, and the material
+   references in the body, with v2 and v3 bytes unchanged and any material refused until v4.
+   Behind the guard, so no flight changes. On the branch for review: nothing in production
+   asks for a material yet, so no recording changes.
 2. The contact branch inside `advance_with_autopilot` and the state mapping, with admission
    still refused in production and a test-only constructor for the airborne, harness-rerun
    and failed-tick gates.
-3. Recording v4 and the replay gate.
+3. Recording v4 and the replay gate, defined in full before any v4 code (m7-replay-gate.md).
 4. Lifting the guard for the one installation, the factory and the frames, once the gates
    above pass. This step is the decision.
 5. The world's explicit materials from the bake (`vfs-world`), and the roughness chart's
-   binder with its distortion proof (`vfs-sim`).
+   binder with its distortion proof (`vfs-sim`). Both are on the branch for review, ahead of
+   the steps before them, since neither changes a flight until the contact branch asks:
+   m7-world-materials.md and m7-roughness-chart.md.
 6. The app's development selector, then the M4 measurement and the user's cockpit taxi
    review.
 
@@ -218,7 +230,8 @@ Each step gets focused tests, a full verify and Antigravity's review before the 
 
 1. The sensors' contact force: the tick's mean, now proposed on the prototype's measurement,
    or the smooth support only (section 5)? And does the ball's jitter on rough ground need
-   damping before the display?
+   damping before the display? (Measured since: the cockpit's ball already lags the slip by
+   0.18 s, which leaves it wandering about a quarter of its radius on rough grass; section 5.)
 2. Per-substep engine, fuel and surfaces in contact mode, which differs from the harness
    (section 3)?
 3. A roughness chart chosen when contact mode begins, at the nearest 0.1 degree lattice node,

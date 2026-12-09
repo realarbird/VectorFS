@@ -123,10 +123,12 @@ pub const SHOTS: [Shot; 12] = [
 /// The left seat's view ahead, as `--capture-flight`'s `cockpit-ahead`.
 const SEAT: cockpit::Look = cockpit::Look { yaw: 0.0, pitch: -0.05, head: DVec3::ZERO };
 
-/// How a suite runs: the frames timed per shot, the render scale, stand-in load and season.
+/// How a suite runs: the frames timed per shot, the output's size, the render scale, stand-in load
+/// and season.
 #[derive(Clone, Copy, Debug)]
 pub struct Options {
     pub frames: usize,
+    pub size: (u32, u32),
     pub render_scale: Option<f32>,
     pub stand_in: Option<f32>,
     pub season: dev::Season,
@@ -177,7 +179,8 @@ pub fn run(dir: &Path, options: Options) -> Result<()> {
     for icao in airports {
         let mut world = world::World::new(world::airport(icao)?)?;
         let shots: Vec<&Shot> = SHOTS.iter().filter(|shot| shot.airport == icao).collect();
-        let mut stage = Stage::new(&world, shots[0].runway, options.render_scale, options.stand_in, None)?;
+        let mut stage =
+            Stage::new(&world, shots[0].runway, options.size, options.render_scale, options.stand_in, None)?;
         let day_of_year = options.season.day_of_year(DAY_MS);
         // One clock for the trees and the ground.
         if let Some(scenery) = &stage.scenery {
@@ -191,6 +194,9 @@ pub fn run(dir: &Path, options: Options) -> Result<()> {
             setup.insert("width".into(), width.into());
             setup.insert("height".into(), height.into());
             setup.insert("render_scale".into(), stage.capture.renderer_mut().render_scale().into());
+            let (render_width, render_height) = stage.capture.renderer_mut().render_size();
+            setup.insert("render_width".into(), render_width.into());
+            setup.insert("render_height".into(), render_height.into());
             setup.insert("season".into(), options.season.label().into());
             setup.insert("day_of_year".into(), day_of_year.into());
             setup.insert("model_missing".into(), stage.model_missing.clone().into());

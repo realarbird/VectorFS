@@ -68,6 +68,11 @@ inferred asphalt, not explicit, as expected while the world leaves `contact_mate
 default. Their material agrees; their provenance waits for the live adapter, which must
 also carry the bake's material identity into the recording.
 
+Since m7-world-materials.md (7 December), the world answers `contact_material` from the bake,
+and the gate, unchanged, passes with 81 of the 123 tagged points resolving explicit. The other
+42 lie where an untagged taxiway or apron also paves the point, which that note's rule leaves
+inferred.
+
 The bake's materials are all asphalt (29 taxiways and 2 aprons inferred, 2 taxiways
 tagged), and the world's canonical surface has no concrete, so a concrete feature would
 resolve as inferred asphalt; the test reads each feature's material from the bake and would

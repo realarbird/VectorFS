@@ -5,7 +5,8 @@
 use crate::error::SimError;
 use vfs_core::{
     flight_model::{
-        ContactMaterialSample, GroundHandlingDefinition, GroundMaterial, SurfaceRoughnessDefinition,
+        ContactMaterialSample, GroundHandlingDefinition, GroundMaterial, GroundSurfaceDefinition,
+        SurfaceRoughnessDefinition,
     },
     types::{TerrainSample, TerrainSurface},
 };
@@ -19,6 +20,38 @@ pub(super) struct Properties<'a> {
     pub kinetic_friction: f64,
     pub rolling_resistance: f64,
     pub roughness: Option<SurfaceRoughnessDefinition>,
+}
+
+/// A material's coefficients and roughness within their bounds, its static friction
+/// `static_friction` (the override, or the canonical sample's).
+pub(super) fn checked_surface(
+    profile: &GroundSurfaceDefinition,
+    static_friction: f64,
+) -> Result<(), SimError> {
+    if !static_friction.is_finite()
+        || !(0.0..=3.0).contains(&static_friction)
+        || !profile.kinetic_friction_ratio.is_finite()
+        || !(0.0..=1.0).contains(&profile.kinetic_friction_ratio)
+        || !profile.rolling_resistance_coefficient.is_finite()
+        || !(0.0..=1.0).contains(&profile.rolling_resistance_coefficient)
+    {
+        return Err(SimError::InvalidInput("ground material coefficients"));
+    }
+    if let Some(r) = profile.roughness
+        && (!r.height_rms_m.is_finite()
+            || r.height_rms_m < 0.0
+            || !r.minimum_wavelength_m.is_finite()
+            || r.minimum_wavelength_m <= 0.0
+            || !r.maximum_wavelength_m.is_finite()
+            || r.maximum_wavelength_m < r.minimum_wavelength_m
+            || !r.maximum_height_sigmas.is_finite()
+            || r.maximum_height_sigmas < 0.0
+            || !r.maximum_gradient.is_finite()
+            || r.maximum_gradient < 0.0)
+    {
+        return Err(SimError::InvalidInput("ground roughness bounds"));
+    }
+    Ok(())
 }
 
 pub(super) fn resolve<'a>(
@@ -50,29 +83,7 @@ pub(super) fn resolve<'a>(
             return Err(SimError::InvalidInput("cross-material friction requires an override"));
         }
     };
-    if !static_friction.is_finite()
-        || !(0.0..=3.0).contains(&static_friction)
-        || !profile.kinetic_friction_ratio.is_finite()
-        || !(0.0..=1.0).contains(&profile.kinetic_friction_ratio)
-        || !profile.rolling_resistance_coefficient.is_finite()
-        || !(0.0..=1.0).contains(&profile.rolling_resistance_coefficient)
-    {
-        return Err(SimError::InvalidInput("ground material coefficients"));
-    }
-    if let Some(r) = profile.roughness
-        && (!r.height_rms_m.is_finite()
-            || r.height_rms_m < 0.0
-            || !r.minimum_wavelength_m.is_finite()
-            || r.minimum_wavelength_m <= 0.0
-            || !r.maximum_wavelength_m.is_finite()
-            || r.maximum_wavelength_m < r.minimum_wavelength_m
-            || !r.maximum_height_sigmas.is_finite()
-            || r.maximum_height_sigmas < 0.0
-            || !r.maximum_gradient.is_finite()
-            || r.maximum_gradient < 0.0)
-    {
-        return Err(SimError::InvalidInput("ground roughness bounds"));
-    }
+    checked_surface(profile, static_friction)?;
     Ok(Properties {
         material,
         inferred: detail.is_none_or(|d| d.inferred),
@@ -87,7 +98,7 @@ pub(super) fn resolve<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use vfs_core::{flight_model::GroundSurfaceDefinition, types::TerrainQuality};
+    use vfs_core::types::TerrainQuality;
 
     fn profile() -> GroundHandlingDefinition {
         GroundHandlingDefinition {
