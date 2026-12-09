@@ -155,5 +155,27 @@ fixed here before any of step 6's code:
      where the pavement's blend meets the terrain, so a wheel run off an apron's edge there
      meets that bank, not the M7 model's doing.
 
+## Open before code: the approach start's trim (added 9 December)
+
+Found while Claude2 read for step 4 (m7-adapter-step4.md, "Clarifications before code"). The
+switch flies `fly_from`'s approach start, and that start is airborne and running. So it goes
+through `SimulationEngine::new_with_systems(Running)`, which trims, and `trim_aircraft`
+evaluates the legacy forces, which refuse any flight model. Step 4 leaves trim as it is, so
+with the switch on, the approach start would fail with "flight model evaluator unavailable".
+The cold runway start is unaffected: it builds its state with `create_state_with_systems`.
+
+Proposed, for the review before step 6's code:
+
+- Trim the installation on its legacy view, which is the systems trainer. Airborne, the
+  installation flies bit for bit as that view (step 4's gate 5), so its trim is that trim
+  exactly.
+- Then give the trimmed state the parked memory that `create_state` gives the installation.
+- Gate 2 gains the approach start with the switch: built, trimmed to the systems trainer's
+  controls bit for bit, and flown 60 s through the app's flight path without a contact tick.
+
+The alternative is to refuse an airborne start with the installation, so that only the runway
+start flies it. That is simpler, but it would leave the cockpit review's approach and landing
+to be flown from the ground up.
+
 When it starts: once (f) (m7-solver-convergence.md) and step 4 have landed. It doesn't wait
 on A1 (the world note's review, bus `bc8db9cf`, answer 4).

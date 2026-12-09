@@ -142,3 +142,33 @@ those refused: one rough material's `maximum_gradient` made too small for its RM
 other edits, it is refused with "flight model evaluator unavailable" by `from_state`, `reset`
 and `advance`, the engine unchanged after, since an installation that fails
 `checked_installation` is not the installation (item 1 above).
+
+## Clarifications before code (9 December)
+
+Claude2's reading for step 4 raised two points that the note left open. Both are settled here,
+before any code, without widening the scope.
+
+1. **Trim isn't in step 4.** `trim_aircraft` evaluates the legacy forces, and they refuse any
+   flight model. So `SimulationEngine::new`, and `new_with_systems` with a running start, still
+   refuse the factory's aircraft after step 4. The note's item 3 names `create_state` and
+   `create_state_with_systems` and not trim, and that stands. So:
+   - Gate 2's "accepted by `new_with_systems`" means the cold-and-dark start, which builds
+     its state with `create_state_with_systems`, together with
+     `create_state_with_systems(Running)` given to `from_state`.
+   - Gate 2 also asserts the limit: `new` and `new_with_systems(Running)` refuse the factory's
+     aircraft with "flight model evaluator unavailable". That way the limit is pinned and step 6
+     can't miss it.
+   - Gate 5's airborne half flies both aircraft from `create_state_with_systems` at the same
+     untrimmed initial condition. It is high enough that neither nears the ground in the window,
+     and the gate asserts that neither enters contact mode.
+   - Whether an airborne running start with the installation trims on the legacy view and then
+     takes the parked memory, or is refused, is a question for step 6, where the app first
+     builds the installation (m7-adapter-step6.md).
+2. **How gate 2 reaches `reset` and `advance`.** `from_state` refuses an edited definition, so
+   no engine can be built with one. The test builds an engine from the factory, sets its public
+   `aircraft` field to the edit, and calls `reset`. It also unpauses the engine and calls
+   `step`, the path the app drives. A paused engine's `step` returns its snapshot without
+   checking anything, so the test must unpause it. Each call is refused, and the engine's state,
+   controls and tick count are unchanged after.
+   `advance` is the public `dynamics::advance`, called with the edited definition and the
+   factory's state.
