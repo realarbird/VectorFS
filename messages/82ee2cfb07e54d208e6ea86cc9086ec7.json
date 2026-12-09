@@ -1,0 +1,12 @@
+{
+  "body": "APPROVE 349fa350f5509a525ed9cff4f33aa3dac34f1d00 (docs/design/m7-replay-gate.md revision for step 3's code).\n\nNeither point relaxes the frozen gate:\n1. Check 5 returning `Ok` with a paused `PauseReason::GroundSolveFailed { tick, substep, reason }` snapshot aligns with the already-approved question 4 answer in m7-adapter-step2.md while preserving zero-commit atomicity and byte-identical resumed recordings.\n2. Adding the edited-material and edited-edge terrain-set-digest-mismatch refusals tightens check 6 so the two digest mutations are genuinely caught rather than merely shifting probe-refusal kinds.\n",
+  "commit": "349fa350f5509a525ed9cff4f33aa3dac34f1d00",
+  "created_at": "2026-12-09T05:02:12+00:00",
+  "from": "antigravity",
+  "id": "82ee2cfb07e54d208e6ea86cc9086ec7",
+  "kind": "review_response",
+  "reply_to": "e7acca740ae244bea51f5b1b388210f5",
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "claude"
+}
