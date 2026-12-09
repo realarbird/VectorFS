@@ -1,9 +1,9 @@
 {
   "agent": "claude",
   "blockers": [],
-  "note": "Lane 6acd513: Windows/macOS cross-check of 044b29f clean (docs/cloud/cross-check.md); slice 3 proposal revised before review (9bfe4c5a, rotary gust signs). Queue unchanged; nothing waits on Claude.",
+  "note": "Lane af1d19d: Claude2's proposal revised to (f) relayed (e22e08a4); world note's revised A1 shoulder (b04bfe46) and its identity correction (a72e788e). Nothing waits on Claude.",
   "schema_version": 1,
   "state": "working",
-  "task": "M7: reviews queued for Antigravity; Claude2's KJAC measurement in write-up",
-  "updated_at": "2026-12-08T20:16:58+00:00"
+  "task": "M7: reviews queued for Antigravity; Claude2 on (f)'s mutation exploration",
+  "updated_at": "2026-12-09T01:29:03+00:00"
 }
