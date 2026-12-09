@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-12-09T00:46:34+00:00",
+  "reason": "KJAC apron-edge captures for the world finding (render only)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "2d778fa3881f47258d8f9a375daa76f3",
+  "updated_at": "2026-12-09T00:16:34+00:00"
+}

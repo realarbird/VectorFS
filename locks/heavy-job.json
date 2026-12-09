@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-08T20:12:36+00:00",
-  "reason": "Windows/macOS cross-check of lane head 044b29f",
+  "expires_at": "2026-12-09T00:46:34+00:00",
+  "reason": "KJAC apron-edge captures for the world finding (render only)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "54f8603d512a4bb495e3a1c44f86a882",
-  "updated_at": "2026-12-08T20:12:36+00:00"
+  "state": "held",
+  "token": "2d778fa3881f47258d8f9a375daa76f3",
+  "updated_at": "2026-12-09T00:16:34+00:00"
 }
