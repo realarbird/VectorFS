@@ -1307,8 +1307,9 @@ The world side's numbers, not (f)'s gate data. The lead reran this note's KJAC m
 shoulder: beside the pavement the ground falls from the pavement's plane no faster than 5%,
 reaching that grade over 8 m from the edge, wherever today's 10 m blend would bank more
 steeply, and today's blend is kept bit for bit elsewhere (95% of a 2 m grid round the terminal
-side unchanged). The prototype isn't on any branch; its diff will be in the world note
-(m7-world-contact-surface.md) on the lead's lane. Whether A1 lands is the user's call. The
+side unchanged). The prototype isn't on any branch; its diff and numbers are in the world
+note (m7-world-contact-surface.md, "The revised prototype: a 5% shoulder", 14733ce on the
+lead's lane). Whether A1 lands is the user's call. The
 runway's and the taxiways' rows match this note's to every digit. Today, then with the
 prototype:
 
