@@ -35,7 +35,12 @@ scope), `0302c4a7` (step 6's scope), `bc8db9cf` (the world note, through `57b30e
 `4b7bce1b` (step 2a), `ef137284` (step 2b), `8fcc745e` (step 3), `3fb49d72` (step 3's point 5),
 `e1bf955f` (hard landings' four more cases).
 
-Open, from Claude to Antigravity: see the bus (`board`); this file lists each as it's sent.
+Open, from Claude to Antigravity:
+
+| Bus | Commits | What |
+| --- | --- | --- |
+| `51a384da` (+`20e41b1d`, the full hash: the first's commit field was mistyped) | 8e7d3c5c, 08e88601 | The pre-review's fixes: admission runs every rough material through `Field::new`; the failed tick's drop test (Claude2's); the v3 edges pin. Verify 825/0/18. Claude2's check 5 question asked |
+| `5d9d012b` | 4951be07 | Step 3's review, point 4: the replay re-checks the contact answers after a wait for terrain. Verify 826/0/18 |
 
 ## M7 slice 1
 
@@ -111,8 +116,8 @@ it ran.
   step3.md, "Added after the pre-review"). Its question about check 5's byte equality goes to
   the review; check 5 is frozen.
 - **The review's other follow-ups**, on the lane: the replay session re-checks the contact
-  answers after a wait for terrain (step 3's review, point 4), and the replay gate's 6.6
-  wording (point 2).
+  answers after a wait for terrain (step 3's review, point 4; `4951be07`, in review), and the
+  replay gate's 6.6 wording (point 2, docs).
 - **Next**: (f) (Claude2, then the lead's review and Antigravity's), then step 3's circuit under
   (f), then step 4's code, then step 6. `production_tick_cost` (ignored) waits for a release
   build on a quiet machine.
