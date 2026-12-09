@@ -126,7 +126,14 @@ it ran.
   groups, as on Claude2's machine. On Antigravity's approval of `c845b833`, merge `ea3b65f` into
   the lane (the merge's tree as checked with `git merge-tree`) and land it with the rest. Its
   cost per tick is below what the cloud VM resolves (m7-preliminary-timing.md).
-- **Next**: (f)'s approval and landing, then step 4's code (Claude2), then step 6. `production_tick_cost` (ignored) waits for a release
+- **Step 4's code**: started by Claude2 on 9 December on (f)'s tree, before (f)'s code review
+  came back. The user asked that work go on while reviews are pending, and the note's
+  conditions hold on (f)'s tree (m7-adapter-step4.md, "Where they stand"). It follows the note
+  and its "Clarifications before code": code first, then gates 1-6 run once, results recorded,
+  full verify. The lead reviews it and relays it. It lands only with (f) and after both are
+  approved.
+- **Next**: (f)'s approval and landing with step 4, then step 6 (its approach start's trim is
+  open before code). `production_tick_cost` (ignored) waits for a release
   build on a quiet machine.
 - **For slice 4**: the prototype's take-off roll is 7% longer than the legacy model's (486 against
   454 m) and its landing roll shorter (247 against 267 m). The take-off difference is all rolling
@@ -176,10 +183,12 @@ branch, started from the lane.
   its findings were fixed on the lane (above).
 - **Sixth task, done**: (f) implemented (`6ae4085`) and its gated run recorded (`1be189f`):
   every gate passes, the circuit flies, full verify 828/0/25. Relayed as `c845b833`.
-- **Now** (assigned 9 December): revert its two pre-review tests (the lane adopted them in
-  `8e7d3c5c`), merge the lane, rerun the replay gate and a full verify; then step 4 on its
-  branch on top of (f), its code only once Antigravity approves (f), as m7-adapter-step4.md
-  defines it, gates run once and recorded. Results to the lead, who reviews and relays them.
+- **Seventh task, done**: (f)'s landing prep (`ea3b65f`: its pre-review tests reverted, the lane
+  merged; verify 830/0/25), and (f)'s cost per tick in release (none resolvable;
+  m7-preliminary-timing.md).
+- **Now** (assigned 9 December): step 4 on its branch on top of (f), as m7-adapter-step4.md and
+  its clarifications define it: code, then gates 1-6 once, results in the note, full verify.
+  Results to the lead, who reviews and relays them.
 
 ## Waiting on the user
 
