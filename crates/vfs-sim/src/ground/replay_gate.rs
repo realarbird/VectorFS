@@ -622,9 +622,13 @@ fn replay_gate_common_plane_trial() {
         ("plane-only", Mode::PlaneOnly),
         ("signed-only", Mode::SignedOnly),
         ("ecef-heights", Mode::EcefHeights),
+        ("gear", Mode::GearPlane),
     ];
+    // `VFS_TRIAL_MODES` (labels, comma-separated) flies only those modes.
+    let only = std::env::var("VFS_TRIAL_MODES").ok();
     let runs: Vec<_> = modes
         .into_iter()
+        .filter(|(label, _)| only.as_deref().is_none_or(|o| o.split(',').any(|x| x == *label)))
         .flat_map(|mode| cases.clone().into_iter().map(move |case| (mode, case)))
         .map(|((label, mode), (name, aircraft, seed, flight))| {
             let name = format!("{label}-{name}");

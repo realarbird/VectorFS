@@ -862,6 +862,28 @@ fn bind(tick: &Tick, legacy: &SimulationState, s: &State, rough: Option<Rough>) 
         let plane = to_ecef(at.lat, at.lon, sample.height_ellipsoid);
         (up_ecef, plane, dot(up_ecef, sub(s.position_ecef, plane)))
     });
+    // Candidate (f)'s trial: the plane through the three wheels' canonical ground points
+    // instead (test-only, off unless the trial sets it).
+    let gear_plane = if super::assembly::gear_plane() {
+        let at = from_ecef(s.position_ecef);
+        Some(super::assembly::gear_plane_through(
+            s.attitude,
+            s.position_ecef,
+            &body,
+            &tick.aircraft.gear,
+            Some(steering),
+            s.caster_angle,
+            scale(ned_basis(at.lat, at.lon)[2], -1.0),
+            |x| {
+                let at = from_ecef(x);
+                to_ecef(at.lat, at.lon, terrain.sample(at.lat, at.lon).height_ellipsoid)
+            },
+        )?)
+    } else {
+        None
+    };
+    let degenerate = matches!(gear_plane, Some(None));
+    let common = common.or(gear_plane.flatten());
     let rows_on = |canonical: Surface, centre: Vec3, centre_ecef: Vec3| match common {
         Some((up_ecef, plane, cg_height_m)) => Surface {
             up_ecef,
@@ -892,6 +914,9 @@ fn bind(tick: &Tick, legacy: &SimulationState, s: &State, rough: Option<Rough>) 
             let Some(rough) = rough else {
                 if centre_height_m - g.radius > CONTACT_BAND_M {
                     return Ok(None);
+                }
+                if degenerate {
+                    return Err(SimError::InvalidInput("ground gear plane"));
                 }
                 let detail = terrain.contact_material(at.lat, at.lon);
                 let resolved = material::resolve(&sample, detail.as_ref(), tick.profile)?;
@@ -925,6 +950,9 @@ fn bind(tick: &Tick, legacy: &SimulationState, s: &State, rough: Option<Rough>) 
             };
             if strut.centre_height_m - g.radius > CONTACT_BAND_M {
                 return Ok(None);
+            }
+            if degenerate {
+                return Err(SimError::InvalidInput("ground gear plane"));
             }
             materials[index] = Some(Friction {
                 material: resolved.material,

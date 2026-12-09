@@ -1061,3 +1061,205 @@ fn under_the_gear_diagnosis() {
         );
     }
 }
+
+// Candidate (f) on KJAC (m7-solver-convergence.md, "KJAC under (f)"): the measurement rerun
+// with the plane through the three wheels' canonical ground points, beside (c)'s numbers
+// computed again.
+
+/// (f) at one placement and heading, with (c)'s pose there.
+#[derive(Clone, Copy, Debug)]
+struct GearPose {
+    /// Each wheel's angle between (f)'s normal and its own canonical normal, rad.
+    angle: [f64; 3],
+    /// Each wheel's height above (f)'s plane, from the CG's, less its height above its own, m.
+    moved: [f64; 3],
+    /// The larger of the mains' angles to (f)'s normal, rad.
+    mains: f64,
+    /// (c)'s numbers at the same placement and heading, as `poses` gives them.
+    c: Pose,
+}
+
+/// [`poses`], and (f)'s plane through the three wheel centers' ground points at each heading,
+/// built as the bindings' trial builds it.
+fn gear_poses(terrain: &dyn TerrainSampler, stance: &Stance, lat: f64, lon: f64) -> [GearPose; 24] {
+    let c = poses(terrain, stance, lat, lon);
+    let sample = terrain.sample(lat, lon);
+    let n = unit(sample.normal);
+    let plane = to_ecef(lat, lon, sample.height_ellipsoid);
+    let [north, _, down] = ned_basis(lat, lon);
+    let cg = sub(plane, scale(down, stance.cg_height / -dot(n, down)));
+    let level = unit(sub(north, scale(n, dot(north, n))));
+    let beside = cross(scale(n, -1.0), level);
+    std::array::from_fn(|h| {
+        let (sin, cos) = (15.0 * h as f64 * DEG).sin_cos();
+        let forward = add(scale(level, cos), scale(beside, sin));
+        let right = cross(scale(n, -1.0), forward);
+        let offsets =
+            stance.offsets.map(|o| add(add(scale(forward, o[0]), scale(right, o[1])), scale(n, -o[2])));
+        let wheels = offsets.map(|o| {
+            let center = add(cg, o);
+            let at = from_ecef(center);
+            let own = terrain.sample(at.lat, at.lon);
+            (center, unit(own.normal), to_ecef(at.lat, at.lon, own.height_ellipsoid))
+        });
+        let [a, b, e] = wheels.map(|w| w.2);
+        let (ab, ae) = (sub(b, a), sub(e, a));
+        let m = cross(ab, ae);
+        let normal = scale(m, if dot(m, down) > 0.0 { -1.0 } else { 1.0 } / hypot(&m));
+        let point = add(a, scale(add(ab, ae), 1.0 / 3.0));
+        let cg_height = dot(normal, sub(cg, point));
+        let mut pose = GearPose { angle: [0.0; 3], moved: [0.0; 3], mains: 0.0, c: c[h] };
+        for (i, (center, up, ground)) in wheels.into_iter().enumerate() {
+            pose.angle[i] = between(normal, up);
+            pose.moved[i] = cg_height + dot(normal, offsets[i]) - dot(up, sub(center, ground));
+        }
+        pose.mains = pose.angle[1].max(pose.angle[2]);
+        pose
+    })
+}
+
+/// A number read from (f)'s pose for a wheel.
+type GearMetric = dyn Fn(&GearPose, usize) -> f64;
+
+#[test]
+#[ignore = "the real-terrain measurement rerun on candidate (f); by hand, in release"]
+fn gear_plane_on_kjac() {
+    let stance = checked_stance();
+    let mut chart = None;
+    let features = bake(&mut chart);
+    let chart = chart.unwrap();
+    let airport = find_airport("KJAC").unwrap();
+    let strips: Vec<Strip> = airport.runways.iter().map(|r| Strip::new(&chart, r)).collect();
+    let at = placements(&features, &strips);
+    let world = surface(true);
+    let layers = [&world, &surface(false), &tiles(bare())].map(|layer| {
+        let threads = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
+        std::thread::scope(|scope| {
+            let parts: Vec<_> = at
+                .chunks(at.len().div_ceil(threads).max(1))
+                .map(|part| {
+                    let (chart, stance) = (&chart, &stance);
+                    scope.spawn(move || {
+                        part.iter()
+                            .map(|&(_, p)| {
+                                let [lat, lon] = chart.geodetic(p);
+                                gear_poses(layer, stance, lat, lon)
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                })
+                .collect();
+            parts.into_iter().flat_map(|part| part.join().unwrap()).collect::<Vec<_>>()
+        })
+    });
+    let kept: Vec<bool> =
+        (0..at.len()).map(|i| layers.iter().all(|l| l[i].iter().all(|p| p.c.resolved))).collect();
+    let where_ = |(i, h, w, _): Sampled| {
+        let p = at[i].1;
+        let [lat, lon] = chart.geodetic(p);
+        let sample = world.sample(lat, lon);
+        let runway = strips.iter().map(|r| r.place(p)).map(|(s, a)| format!(" runway ({s:.1}, {a:.1})"));
+        format!(
+            "at ({:.1}, {:.1}) heading {} {}, {:.1} m from pavement,{} {:?} {}",
+            p[0],
+            p[1],
+            15 * h,
+            ["nose", "left", "right", "mains"][w],
+            paved(&features, &strips, p),
+            runway.collect::<String>(),
+            sample.quality,
+            sample.tile_key
+        )
+    };
+    let samples = |layer: usize, category: usize, wheels: &[usize], value: &GearMetric| {
+        let mut out = Vec::new();
+        for (i, poses) in layers[layer].iter().enumerate() {
+            if at[i].0 == category && kept[i] {
+                for (h, pose) in poses.iter().enumerate() {
+                    out.extend(wheels.iter().map(|&w| (i, h, w, value(pose, w))));
+                }
+            }
+        }
+        out
+    };
+    let f_angle = |p: &GearPose, w: usize| p.angle[w];
+    let f_moved = |p: &GearPose, w: usize| p.moved[w].abs();
+    let c_angle = |p: &GearPose, w: usize| p.c.angle[w];
+    let c_moved = |p: &GearPose, w: usize| p.c.moved[w].abs();
+    let f_mains = |p: &GearPose, _: usize| p.mains;
+    let today_mains = |p: &GearPose, _: usize| p.c.mains;
+    let c_mains = |p: &GearPose, _: usize| p.c.angle[1].max(p.c.angle[2]);
+    eprintln!(
+        "KJAC under (f): {} placements, {} dropped for held fallback data, 24 headings",
+        at.len(),
+        kept.iter().filter(|&&k| !k).count()
+    );
+    for (category, name) in CATEGORIES.iter().enumerate() {
+        let count = (0..at.len()).filter(|&i| at[i].0 == category && kept[i]).count();
+        eprintln!("\n{name}: {count} placements");
+        let metrics: [(&str, &GearMetric, f64, f64); 4] = [
+            ("(c) angle (rad)", &c_angle, 0.04, 1e-4),
+            ("(c) |d| (m)", &c_moved, 0.010, 1e-3),
+            ("(f) angle (rad)", &f_angle, 0.04, 1e-4),
+            ("(f) |d_f| (m)", &f_moved, 0.010, 1e-3),
+        ];
+        for (label, value, mark, floor) in metrics {
+            for (wheels, which) in [(&[0][..], "nose"), (&[1, 2][..], "mains")] {
+                let all = samples(0, category, wheels, value);
+                let over = all.iter().filter(|s| s.3 > mark).count();
+                if let Some((median, p99, max)) = spread(all) {
+                    eprintln!(
+                        "  {label} {which}: median {median:.3e}, p99 {p99:.3e}, max {:.3e} {}; over {mark}: {over}",
+                        max.3,
+                        where_(max)
+                    );
+                }
+            }
+            // The revised attribution: samples at or above the floor, over the mark or, with
+            // none, at or above the category's p99; each to the topmost layer whose addition
+            // changed it by at least half the world's value.
+            let all = samples(0, category, &[0, 1, 2], value);
+            let Some((_, p99, _)) = spread(all.clone()) else { continue };
+            let over = all.iter().any(|s| s.3 > mark);
+            let top: Vec<_> = all.iter().filter(|s| if over { s.3 > mark } else { s.3 >= p99 }).collect();
+            let chosen: Vec<_> = top.iter().filter(|s| s.3 >= floor).collect();
+            let mut shares = [0usize; 3];
+            for &&&(i, h, w, v) in &chosen {
+                let runway = value(&layers[1][i][h], w);
+                let dem = value(&layers[2][i][h], w);
+                shares[if (v - runway).abs() >= 0.5 * v {
+                    0
+                } else if (runway - dem).abs() >= 0.5 * v {
+                    1
+                } else {
+                    2
+                }] += 1;
+            }
+            eprintln!(
+                "  {label} attribution of {} samples {} at or above the floor {floor} ({} below it): pavement {}, \
+                 runway {}, DEM {}",
+                chosen.len(),
+                if over { "over the mark" } else { "at or above p99" },
+                top.len() - chosen.len(),
+                shares[0],
+                shares[1],
+                shares[2]
+            );
+            for (layer, surface) in [(1, "runway alone"), (2, "DEM alone")] {
+                let largest =
+                    samples(layer, category, &[0, 1, 2], value).into_iter().map(|s| s.3).fold(0.0, f64::max);
+                eprintln!("  {label} {surface}: largest {largest:.3e}");
+            }
+        }
+        let mains: [(&str, &GearMetric); 3] = [
+            ("today: the mains' angle (rad)", &today_mains),
+            ("(c): the larger mains' angle to its plane (rad)", &c_mains),
+            ("(f): the larger mains' angle to its plane (rad)", &f_mains),
+        ];
+        for (label, value) in mains {
+            if let Some((median, p99, max)) = spread(samples(0, category, &[3], value)) {
+                eprintln!("  {label}: median {median:.3e}, p99 {p99:.3e}, max {:.3e} {}", max.3, where_(max));
+            }
+        }
+    }
+}

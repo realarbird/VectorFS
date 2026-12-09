@@ -523,6 +523,28 @@ impl Taxi {
             let plane = to_ecef(at.lat, at.lon, sample.height_ellipsoid);
             (up_ecef, plane, dot(up_ecef, sub(s.position_ecef, plane)))
         });
+        // Candidate (f)'s trial: the plane through the three wheels' canonical ground points
+        // instead (test-only, off unless the trial sets it).
+        let gear_plane = if super::assembly::gear_plane() {
+            let at = from_ecef(s.position_ecef);
+            Some(super::assembly::gear_plane_through(
+                s.attitude,
+                s.position_ecef,
+                &body,
+                &self.aircraft.gear,
+                Some(steering),
+                s.caster_angle,
+                scale(ned_basis(at.lat, at.lon)[2], -1.0),
+                |x| {
+                    let at = from_ecef(x);
+                    to_ecef(at.lat, at.lon, self.terrain.sample(at.lat, at.lon).height_ellipsoid)
+                },
+            )?)
+        } else {
+            None
+        };
+        let degenerate = matches!(gear_plane, Some(None));
+        let common = common.or(gear_plane.flatten());
         let (assembly, mass) = Assembly::from_gear(
             s.attitude,
             &body,
@@ -563,6 +585,9 @@ impl Taxi {
                 let centre_height_m = dot(up_ecef, sub(centre_ecef, ground));
                 if centre_height_m - g.radius > CONTACT_BAND_M {
                     return Ok(None);
+                }
+                if degenerate {
+                    return Err(SimError::InvalidInput("ground gear plane"));
                 }
                 materials[index] = Some(material::resolve(&sample, None, &self.profile)?);
                 strut_surfaces[index] = Some(Surface { up_ecef, centre_height_m });
@@ -1299,7 +1324,9 @@ pub(super) mod tests {
     #[ignore = "trial; by hand"]
     fn trial_parked_kicks() {
         use crate::ground::assembly::trial::{MODE, Mode};
-        for mode in [Mode::Off, Mode::Both, Mode::PlaneOnly, Mode::SignedOnly, Mode::EcefHeights] {
+        for mode in
+            [Mode::Off, Mode::Both, Mode::PlaneOnly, Mode::SignedOnly, Mode::EcefHeights, Mode::GearPlane]
+        {
             MODE.with(|m| m.set(mode));
             for (angle, rate) in [(5.0, 0.0), (-5.0, 0.0), (0.0, 3.0), (0.0, -3.0)] {
                 let k = kick(0.0, angle, rate);

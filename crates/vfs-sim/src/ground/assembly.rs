@@ -46,6 +46,9 @@ pub(crate) mod trial {
         /// The proposal with each wheel's height from its centre's and the plane's ECEF points, as
         /// first flown.
         EcefHeights,
+        /// Candidate (f): every tire's rows on the plane through the three wheels' canonical
+        /// ground points, heights from the CG's and the signed depth as in `Both`.
+        GearPlane,
     }
 
     thread_local! {
@@ -59,6 +62,7 @@ pub(crate) mod trial {
                 Ok("plane") => Mode::PlaneOnly,
                 Ok("signed") => Mode::SignedOnly,
                 Ok("ecef") => Mode::EcefHeights,
+                Ok("gear") => Mode::GearPlane,
                 Ok(_) => Mode::Both,
             },
             set => set,
@@ -83,7 +87,7 @@ pub(super) fn one_plane() -> bool {
 pub(super) fn heights_from_cg() -> bool {
     #[cfg(test)]
     {
-        matches!(trial::mode(), trial::Mode::Both | trial::Mode::PlaneOnly)
+        matches!(trial::mode(), trial::Mode::Both | trial::Mode::PlaneOnly | trial::Mode::GearPlane)
     }
     #[cfg(not(test))]
     {
@@ -95,12 +99,63 @@ pub(super) fn heights_from_cg() -> bool {
 fn signed_depth() -> bool {
     #[cfg(test)]
     {
-        matches!(trial::mode(), trial::Mode::Both | trial::Mode::SignedOnly | trial::Mode::EcefHeights)
+        matches!(
+            trial::mode(),
+            trial::Mode::Both | trial::Mode::SignedOnly | trial::Mode::EcefHeights | trial::Mode::GearPlane
+        )
     }
     #[cfg(not(test))]
     {
         false
     }
+}
+
+/// Whether the trial puts every tire's rows on the plane through the gear's three canonical
+/// ground points, candidate (f) (never outside the unit tests).
+pub(super) fn gear_plane() -> bool {
+    #[cfg(test)]
+    {
+        trial::mode() == trial::Mode::GearPlane
+    }
+    #[cfg(not(test))]
+    {
+        false
+    }
+}
+
+/// Candidate (f)'s plane (m7-solver-convergence.md): through the three wheels' canonical
+/// ground points, `ground` taking a wheel center's ECEF position to its ground point. Returns
+/// the unit normal, turned to `up`'s side, a point on the plane (the ground points' mean) and the
+/// CG's height above the plane; None where the points' triangle is degenerate, twice its area
+/// under 0.4 m^2 (a tenth of level).
+#[allow(clippy::too_many_arguments)]
+pub(super) fn gear_plane_through(
+    attitude: Quat,
+    position_ecef: Vec3,
+    body: &MassProperties,
+    gear: &[GearDefinition],
+    steering: Option<&NoseSteeringDefinition>,
+    angle: f64,
+    up: Vec3,
+    mut ground: impl FnMut(Vec3) -> Vec3,
+) -> Result<Option<(Vec3, Vec3, f64)>, SimError> {
+    let mut points = [[f64::NAN; 3]; solver::WHEELS];
+    let mut next = 0;
+    Assembly::from_gear(attitude, body, gear, steering, angle, |_, center| {
+        points[next] = ground(add(position_ecef, rotate(attitude, center)));
+        next += 1;
+        Ok(None)
+    })?;
+    let [a, b, c] = points;
+    let (ab, ac) = (sub(b, a), sub(c, a));
+    let m = cross(ab, ac);
+    let twice_area = hypot(&m);
+    if twice_area.is_nan() || twice_area < 0.4 {
+        return Ok(None);
+    }
+    let n = scale(m, if dot(m, up) < 0.0 { -1.0 } else { 1.0 } / twice_area);
+    let point = add(a, scale(add(ab, ac), 1.0 / 3.0));
+    Ok(Some((n, point, dot(n, sub(position_ecef, point)))))
 }
 
 /// Whether any trial mode is on (never outside the unit tests): the bindings then build the
