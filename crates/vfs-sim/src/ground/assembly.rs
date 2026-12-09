@@ -49,6 +49,12 @@ pub(crate) mod trial {
         /// Candidate (f): every tire's rows on the plane through the three wheels' canonical
         /// ground points, heights from the CG's and the signed depth as in `Both`.
         GearPlane,
+        /// Candidate (f) without the signed depth: a clear tread keeps its rows at its lowest
+        /// point (a mutation of gate 9).
+        GearUnsigned,
+        /// Candidate (f) with each wheel's height from its centre's and the plane's ECEF points,
+        /// `n.(x_i - G)` (a mutation of gate 9).
+        GearEcef,
     }
 
     thread_local! {
@@ -63,6 +69,8 @@ pub(crate) mod trial {
                 Ok("signed") => Mode::SignedOnly,
                 Ok("ecef") => Mode::EcefHeights,
                 Ok("gear") => Mode::GearPlane,
+                Ok("gear-unsigned") => Mode::GearUnsigned,
+                Ok("gear-ecef") => Mode::GearEcef,
                 Ok(_) => Mode::Both,
             },
             set => set,
@@ -87,7 +95,10 @@ pub(super) fn one_plane() -> bool {
 pub(super) fn heights_from_cg() -> bool {
     #[cfg(test)]
     {
-        matches!(trial::mode(), trial::Mode::Both | trial::Mode::PlaneOnly | trial::Mode::GearPlane)
+        matches!(
+            trial::mode(),
+            trial::Mode::Both | trial::Mode::PlaneOnly | trial::Mode::GearPlane | trial::Mode::GearUnsigned
+        )
     }
     #[cfg(not(test))]
     {
@@ -101,7 +112,11 @@ fn signed_depth() -> bool {
     {
         matches!(
             trial::mode(),
-            trial::Mode::Both | trial::Mode::SignedOnly | trial::Mode::EcefHeights | trial::Mode::GearPlane
+            trial::Mode::Both
+                | trial::Mode::SignedOnly
+                | trial::Mode::EcefHeights
+                | trial::Mode::GearPlane
+                | trial::Mode::GearEcef
         )
     }
     #[cfg(not(test))]
@@ -115,7 +130,7 @@ fn signed_depth() -> bool {
 pub(super) fn gear_plane() -> bool {
     #[cfg(test)]
     {
-        trial::mode() == trial::Mode::GearPlane
+        matches!(trial::mode(), trial::Mode::GearPlane | trial::Mode::GearUnsigned | trial::Mode::GearEcef)
     }
     #[cfg(not(test))]
     {

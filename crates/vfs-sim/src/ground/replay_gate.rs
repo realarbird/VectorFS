@@ -594,10 +594,11 @@ fn tick_context(
 }
 
 /// Not the gate: the solver-convergence note's trial of one plane for every tyre's rows
-/// (m7-solver-convergence.md), off, on, each of its halves alone and as first flown, over the
-/// taxi and the circuit at eight seeds with roughness and one without, each flight on its own
-/// thread. With `VFS_SOLVER_STATS` naming a directory each flight's solves are summarized there;
-/// with `VFS_SOLVER_CAPTURE` naming one, each flight with the trial on writes its capture there.
+/// (m7-solver-convergence.md), off, on, each of its halves alone and as first flown, and
+/// candidate (f) with its two mutations, over the taxi and the circuit at eight seeds with
+/// roughness and one without, each flight on its own thread. With `VFS_SOLVER_STATS` naming a
+/// directory each flight's solves are summarized there; with `VFS_SOLVER_CAPTURE` naming one,
+/// each flight with the trial on writes its capture there.
 /// By hand: `cargo test -p vfs-sim replay_gate_common_plane_trial -- --ignored --nocapture`.
 #[test]
 #[ignore = "trial; by hand"]
@@ -623,6 +624,8 @@ fn replay_gate_common_plane_trial() {
         ("signed-only", Mode::SignedOnly),
         ("ecef-heights", Mode::EcefHeights),
         ("gear", Mode::GearPlane),
+        ("gear-unsigned", Mode::GearUnsigned),
+        ("gear-ecef", Mode::GearEcef),
     ];
     // `VFS_TRIAL_MODES` (labels, comma-separated) flies only those modes.
     let only = std::env::var("VFS_TRIAL_MODES").ok();
