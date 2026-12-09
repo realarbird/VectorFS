@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-12-09T06:35:14+00:00",
+  "reason": "pre-review fixes on the lane: vfs-sim tests, then a full verify",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "3630c57819c84e84809b4fb792cf87ee",
+  "updated_at": "2026-12-09T06:35:14+00:00"
+}
