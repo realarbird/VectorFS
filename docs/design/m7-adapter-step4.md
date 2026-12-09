@@ -21,8 +21,15 @@ Where they stand (9 December): steps 2a, 2b and 3 are approved and on main, and 
 (bus `a9473d95`). The circuit flies under the solver note's candidate (f), which Antigravity
 approved as a design (bus `43a9b027`). Claude2 implemented it and ran its gates and the circuit
 on its branch (`6ae4085`, `1be189f`; the lead reviewed it, and it is relayed for review as bus
-`c845b833`). So the last condition holds once (f)'s code is approved. Claude2 builds step 4 on
-top of (f) on its branch from then on. The lead reviews it and relays it.
+`c845b833`). So the last condition holds on (f)'s tree. Claude2 builds step 4 on top of (f) on
+its branch. The lead reviews it and relays it.
+
+Started 9 December, before (f)'s code review came back. The lead had first meant to wait for
+that review. The user asked that work go on while reviews are pending, and this note's own
+conditions are met on (f)'s tree. Step 4 lands only after both (f) and step 4 are approved. If
+(f)'s review changes its code, step 4's gates 3 and 4 (the replay gate and step 2's gates,
+which run through the contact solve) run again on the revised tree. Each run is recorded, and
+the earlier run is not replaced.
 
 ## What changes
 
