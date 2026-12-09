@@ -227,3 +227,13 @@ results"). Nothing else in the gate changes.
 
 The replay gate then runs once on that commit, the circuit alone after the rest, and the run
 is recorded below.
+
+**The run** (Claude2, 9 December, 20:16 to 20:23 UTC, on `6d3939e` with a clean tree). Every
+check passed:
+
+- **The gate's tests.** 13 passed. Three were ignored by hand: the circuit, which ran alone
+  next, the trial and the route.
+- **Check 5.** It now asserts the equality it printed, and the assertion holds.
+- **The printed lines.** Every other line is the same as step 4's gate 3 run on `adde084`.
+- **The circuit, alone.** It passed in 206 s, its lines unchanged: 9,587 ticks, 9,562,951
+  bytes, and resumed after tick 5,151 for the 4,436 ticks on.
