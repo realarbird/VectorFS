@@ -186,6 +186,10 @@ branch, started from the lane.
 - M7: the release measurement on the M4 and the cockpit taxi review, after the adapter; who
   selects and holds slice 4's held-out handbook rows, now that Claude fits the model (above).
 - Tuning the ground against winter imagery.
+- KJAC's apron banks (m7-world-contact-surface.md, question 2): the pavement bake's 10 m blend
+  closes up to 1.3 m to the DEM in a bank of about 25%, drawn and felt. Widen the blend by the
+  step, grade each feature, or leave it. Changing it changes the rendered airport, so it needs
+  before-and-after captures and the user's choice.
 - GitHub Actions has started no job since 5 November: every run fails in seconds on the
   account's billing ("recent account payments have failed or your spending limit needs to be
   increased"). Only the user can change that, under Billing & plans. Meanwhile
