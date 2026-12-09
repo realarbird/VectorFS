@@ -190,7 +190,7 @@ before any code, without widening the scope.
    controls just set, and the engine's next state must equal its result bit for bit. The
    autopilot is off, so the engine advances exactly those controls. The residuals and impulse
    shares are read from its substeps and judged with the harness's `share`. Contact mode and the
-   mains' tyres and brakes are read from the engine's memory, and the drift and speed from the
+   mains' tires and brakes are read from the engine's memory, and the drift and speed from the
    engine's state. The start is `create_state_with_systems(Running)` at the harness's start.
    Full brakes at idle for 15 s, then 60 s held: the harness's level idle case.
 
@@ -228,7 +228,7 @@ tree, in a debug build, without changing anything between them. Gate 6 has no ru
 
 - **The factory's start.** `create_state_with_systems(Running)` gives the factory's aircraft the
   parked memory, field by field:
-  - nose, left-main and right-main, each with its tyre not sticking and its brake not holding;
+  - nose, left-main and right-main, each with its tire not sticking and its brake not holding;
   - steering on the nose, its linkage angle, caster angle and caster rate all 0;
   - no chart.
 
@@ -261,7 +261,7 @@ the factory's bit for bit. That would be a scope change, and nothing here assume
 
 - **The hold.** 9,000 ticks through the engine: 15 s at idle on full brakes, then 60 s held.
   Every tick, the engine's next state equaled `live::advance_observed`'s bit for bit
-  (clarification 4). Through the hold the aircraft was in contact mode with the mains' tyres and
+  (clarification 4). Through the hold the aircraft was in contact mode with the mains' tires and
   brakes stuck. Each criterion against its limit:
 
   | Criterion | Result | Limit |
