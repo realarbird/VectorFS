@@ -1412,3 +1412,40 @@ fn pre_review_a_failed_tick_drops_its_new_answers() {
     }
     assert!(exercised > 0, "no failed tick probed a new answer");
 }
+
+/// Pre-review of step 2b (Claude2, 9 December 2026; advisory, not part of the gate): the
+/// installation's check refuses rough materials whose bands differ, but not a rough material
+/// whose own caps can't support its RMS, which only the tick's field (`Field::new`, on the
+/// roughest material's definition) refuses. Such an installation is admitted, and then every
+/// tick fails, airborne or not, with the field's error rather than at admission.
+#[test]
+fn pre_review_a_roughness_definition_the_field_refuses_is_admitted() {
+    let _admit = Admit::new();
+    let mut aircraft = installation();
+    let profile = aircraft.flight_model.as_mut().unwrap().ground.as_mut().unwrap();
+    let dirt = profile.surfaces.iter_mut().find(|s| s.material == GroundMaterial::Dirt).unwrap();
+    dirt.roughness.as_mut().unwrap().maximum_gradient = 1e-6;
+    assert!(live::checked_installation(&aircraft).is_ok(), "refused at admission");
+    let world = World::new(0, Change::None);
+    let (mut engine, _) = engine_with(world, 0.0, aircraft, 172);
+    let ticks = engine.ticks();
+    let result = engine.step();
+    eprintln!("the first step: {result:?}");
+    assert!(
+        matches!(result, Err(SimError::InvalidInput("ground roughness caps cannot support achieved RMS"))),
+        "{result:?}"
+    );
+    assert_eq!(engine.ticks(), ticks);
+    // A smoother material's own caps aren't read at all: asphalt's gradient cap far below what
+    // its RMS needs, and the taxi's first two seconds on asphalt run, the field's caps dirt's.
+    let mut aircraft = installation();
+    let profile = aircraft.flight_model.as_mut().unwrap().ground.as_mut().unwrap();
+    let asphalt = profile.surfaces.iter_mut().find(|s| s.material == GroundMaterial::Asphalt).unwrap();
+    asphalt.roughness.as_mut().unwrap().maximum_gradient = 1e-6;
+    let world = World::new(0, Change::None);
+    let (mut engine, _) = engine_with(world, 0.0, aircraft, 172);
+    for _ in 0..240 {
+        engine.step().unwrap();
+    }
+    assert!(engine.state.contact_mode && engine.ticks() == 240);
+}
