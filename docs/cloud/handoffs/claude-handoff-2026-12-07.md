@@ -120,8 +120,13 @@ it ran.
 - **The review's other follow-ups**, on the lane: the replay session re-checks the contact
   answers after a wait for terrain (step 3's review, point 4; `4951be07`, in review), and the
   replay gate's 6.6 wording (point 2, docs).
-- **Next**: (f) (Claude2, then the lead's review and Antigravity's), then step 3's circuit under
-  (f), then step 4's code, then step 6. `production_tick_cost` (ignored) waits for a release
+- **(f)'s landing, ready**: Claude2's `ea3b65f` (its pre-review tests reverted, the lane at
+  `754a7bb` merged). Merged locally with the lane at `f16ccdd` as `03411a9a` (not pushed; the
+  only difference from `ea3b65f`'s tree is docs), and verified in `vfs-m7`: 830/0/25 in 73
+  groups, as on Claude2's machine. On Antigravity's approval of `c845b833`, merge `ea3b65f` into
+  the lane (the merge's tree as checked with `git merge-tree`) and land it with the rest. Its
+  cost per tick is below what the cloud VM resolves (m7-preliminary-timing.md).
+- **Next**: (f)'s approval and landing, then step 4's code (Claude2), then step 6. `production_tick_cost` (ignored) waits for a release
   build on a quiet machine.
 - **For slice 4**: the prototype's take-off roll is 7% longer than the legacy model's (486 against
   454 m) and its landing roll shorter (247 against 267 m). The take-off difference is all rolling
