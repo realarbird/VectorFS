@@ -43,6 +43,11 @@ against the kick as applied, with gate 6 following it; the three assembly tests 
 the degenerate plane as a crash approved, with two notes; KJAC a reported diagnostic. Gates
 11 and 12's tests are written with the change. All of it is committed before the gated run.
 
+Revised 9 December 2026: [the gated run](#the-gated-run), once, on 6ae4085. Every gate
+passes, and the replay gate's circuit, ignored since caf6c1ec, passes under (f). Ten solves
+leave 1e-12 m/s or more, all the two named mechanisms, the largest 2.92e-7 (a handover); it
+reproduces the trial's (f) exactly.
+
 ## The finding
 
 Through the engine, the replay gate's circuit (m7-replay-gate.md, step 3) can't take off or
@@ -1493,21 +1498,23 @@ accounts for every residual.
 
 ### Slice 1's gates, today and in the trial
 
-Each gate's numbers as its test prints them, from the exploratory suite runs on this tree:
-as-is, with (c) and with (f) (`VFS_TRIAL_COMMON_PLANE`). The gated run replaces
-(f)'s column. "The same" means the same as as-is to every digit printed. The as-is and
-(c) runs pass every gate; (f)'s fails the parked kick through the prototype
-([item 5](#the-run-of-f)).
+Each gate's numbers as its test prints them: as-is and with (c) from the exploratory suite
+runs (`VFS_TRIAL_COMMON_PLANE`), and (f) from [the gated run](#the-gated-run) on 6ae4085,
+whose column replaces the trial's. Every line the gated suite and the trial's suite of (f)
+both printed is the same to every digit, so the column keeps the trial's words but for the
+three rows the trial couldn't finish. "The same" means the same as as-is to every digit
+printed. Every column passes every gate; the trial's (f) failed the parked kick through the
+prototype ([item 5](#the-run-of-f)) under the check as written, which the review restated.
 
-| Gate (note) | As-is | (c), in the trial | (f), in the trial |
+| Gate (note) | As-is | (c), in the trial | (f), the gated run |
 | --- | --- | --- | --- |
 | Static hold, 8 cases (m7-static-hold.md) | Drift 4.31e-6 to 2.26e-5 m, fastest 3.39e-7 to 6.40e-6 m/s, largest share of a limit 0.810; the hold's residuals at most 1.2e-16; the run-up's worst solve 2.92e-7 (the handover) | The same, but for some last digits (a drift 4.30e-6 for 4.31e-6, fastest 3.38e-7 to 6.39e-6 for 3.39e-7 to 6.40e-6, production's idle drift 8.50e-6 for 8.54e-6); the run-up's worst 2.92e-7, the same solve | The same, but for some last digits (drifts 8.66e-6 for 8.68e-6 and, through production, 8.53e-6 for 8.54e-6; fastest 3.38e-7 to 6.40e-6 for 3.39e-7 to 6.40e-6, and three others in their last digit); the hold's residuals at most 1.2e-16; the run-up's worst 2.92e-7, the same solve |
 | Static hold, the infeasible case | Rolls 17.16 m ahead, 0.210 m across, at 4.71 m/s | The same | The same |
 | Steering, 4 turns (m7-taxi-steering.md) | Radius 10.268083, 4.591628, 10.228330, 4.356753 m; nosewheel 9.1534, 19.8364, -9.1879, -20.8077 deg; residual at most 8.3e-11 | Radius 10.268076, 4.591623, 10.228324, 4.356743 m (5 to 10 um tighter); nosewheel within 8e-5 deg; residual at most 7.9e-17 | Radius 10.268064, 4.591618, 10.228312, 4.356745 m (8 to 19 um tighter); nosewheel within 1.2e-4 deg; residual at most 1.0e-16 |
 | Shimmy, rolling kicks | First 0.5 s 4.306, 4.326, 4.386 deg, then 0.003, 0.018, 0.008; residual at most 3.0e-9 | The same; residual at most 1.7e-16 | The same; residual at most 1.6e-16 |
 | Shimmy, stop kicks | Widest 29.812, 29.819, 29.836 deg; from 5 s within 0.0016, 0.0008, 0.0001 deg; residual at most 3.1e-8 | The same; residual at most 5.7e-16 | The same; residual at most 5.7e-16 |
-| Shimmy, parked kicks | Passes; +5 deg: 4.99999999999434, then 4.999999997721498 | Passes with equality: 5.0, then 5.0 ([above](#the-trial)) | Passes with equality in the harness (5.0, then 5.0); through the prototype fails by one unit in the last place, the kick applied as 5.000000000000001 and held ([above](#the-run-of-f)) |
-| Energy, 28 cases (m7-ground-energy.md) | Contact work at most 0 of its allowance in every case; worst solve 2.07e-7 (the stall) | The same, the totals to 0.1 J; worst solve 1.32e-8 (the slow phase) | The same, the totals to 0.1 J; worst solve 1.05e-8 (the slow phase); through production in the trial's own run |
+| Shimmy, parked kicks | Passes; +5 deg: 4.99999999999434, then 4.999999997721498 | Passes with equality: 5.0, then 5.0 ([above](#the-trial)) | Passes, as restated: in the harness 5.0, then 5.0; through the prototype and production the kick applied as 5.000000000000001 and held at it ([gate 6](#the-gated-run)) |
+| Energy, 28 cases (m7-ground-energy.md) | Contact work at most 0 of its allowance in every case; worst solve 2.07e-7 (the stall) | The same, the totals to 0.1 J; worst solve 1.32e-8 (the slow phase) | The same, the totals to 0.1 J; worst solve 1.05e-8 (the slow phase), through the prototype and through production |
 | Substep halving (m7-substep-halving.md) | Stopping +4.19e-6, ground roll -1.21e-6; residual at most 1.7e-9 | The same (the stop 78.852783 m for 78.852784); residual at most 5.1e-17 | The same changes; the stop 78.852855 m for 78.852784 (71 um longer); residual at most 5.1e-17 |
 | Bumps: shake and loads (m7-bumps-and-materials.md) | Vertical 0.050 to 1.026 m/s² RMS; 1 tick unloaded and 1 sliding at 30 kt on grass; residual at most 1.2e-7 | The same, two loads in their last newton; residual at most 1.1e-16 | The same, some loads in their last newton; residual at most 1.1e-16 |
 | Bumps: rough-grass energy, crossing, parked | Work at most 0 of its allowance; every wheel onto grass at 34.200, 34.425, 34.408 s; parked drift 1.94e-4 m | The same, one load in its last newton | The same, some loads in their last newton and the totals to 0.1 J |
@@ -1515,9 +1522,165 @@ as-is, with (c) and with (f) (`VFS_TRIAL_COMMON_PLANE`). The gated run replaces
 | Hard landings, 14 cases (m7-hard-landings.md) | Load factors 2.44 to 11.55, travels and lowest wheels as recorded; residual up to 7.8e-7 (nose first, crabbed 40 deg) | The same; residual at most 1.1e-14 | The same; residual at most 5.5e-15 |
 | Touchdown frames (m7-frame-observations.md) | Slip ratios -1.004, -1.000, -1.000; loads 2236, 4578, 4541 N | The same; the frames' loads differ in their eighth digit (2236.29809 N for 2236.29811) | The same; the frames' loads differ in their ninth digit (2236.29813 N for 2236.29811) |
 | Take-off and landing (m7-adapter-prototype.md) | Lift-off at 36.55 s after a 486 m roll; landing roll 247 m; residual 2.5e-9 and 1.7e-7 | The same; residual 1.1e-16 and 2.0e-16 | The same; residual 1.0e-16 and 2.0e-16 |
-| Production as the prototype (m7-adapter-step2.md) | Identical through production, tick for tick | The same | Identical, in the ten comparisons the suite reaches and in the two the parked kick stops before (the trial's own run) |
+| Production as the prototype (m7-adapter-step2.md) | Identical through production, tick for tick | The same | Identical, in all twelve comparisons |
 | The replay gate, taxi (m7-replay-gate.md) | Passes; worst solve 9.24e-7 (8% inside the limit) | Passes; worst solve 1.0e-16; the recorded query positions differ in their 13th digit | Passes; worst solve 1.0e-16; the recorded query positions differ in their 13th digit |
 | The replay gate, circuit | Fails at take-off or landing (this finding) | Flies, in all nine flights | Flies, in all nine flights |
+
+## The gated run
+
+Run once on 9 December 2026, after the review (bus 43a9b027), on 6ae4085 with a clean tree:
+(f) as implemented, with the review's revisions committed alongside it, at the frozen 48
+sweeps and 1e-6 m/s. Nothing was adjusted after any result. **Every gate passes.** The runs,
+in order:
+
+- the whole vfs-sim suite with the stats sink (`VFS_SOLVER_STATS`);
+- gate 1's flights (`replay_gate_common_plane_trial`, the switch at (f) with
+  `VFS_TRIAL_MODES=gear`), with the sink;
+- the replay gate's circuit (`replay_gate_circuit_round_trips_replays_and_resumes`, ignored
+  since caf6c1ec and unchanged), alone;
+- gate 9's three mutations, the same flights with the sink;
+- the parked kicks in full (`trial_parked_kicks`);
+- the KJAC figures (`gear_plane_on_kjac`, in release);
+- the legacy corpus's bits (`VFS_GOLDEN_BITS_OUT`, through the suite build's golden-test
+  binary);
+- and a full `cargo xtask verify`.
+
+The gated run reproduces the trial's (f) exactly. Every line of gate 1's flights matches the
+trial's: touchdown to the millisecond, speeds and solve counts. For every test and flight that
+both runs reached (56 test threads and 10 flights), the stats sink's summaries and its whole
+largest systems are identical, file for file. Every line the two suites both printed is the
+same. What differs is only what the trial couldn't reach: the two tests the parked kick
+stopped, which now run to their end, and the new tests.
+
+1. **The circuit flies: passes.** Through production, the nine circuits (seeds 172, 0, 7, 1,
+   2, 3, 4 and 5 with roughness, 172 without) and the taxi fly their scripts to the end. Of
+   277,403 solves, none fails and none leaves 1e-7 m/s. Each circuit's first wheel touches
+   down after take-off at 61.79 to 61.87 s, at 27.05 to 27.10 m/s.
+2. **The replay gate passes as written: passes.** In the suite:
+   - the taxi's round trip and replay, and its resume;
+   - the pauses and waits, and the failed tick;
+   - the changed dependencies and the versions;
+   - the lists, and the contract tests' positive case.
+
+   The circuit's test, run once alone, passes its round trip, replay and resume (195 s).
+   **Step 3's circuit passes under (f).**
+3. **The stall is gone: passes.** Gate 3 looks at solves with two alike sideways rows whose
+   tires both end inside their discs, and bounds their mismatch.
+   - The suite: 5,518,549 solves outside the solver's own tests (5,517,485 through the two
+     bindings; the rest are the assembly's, the integrator's and the predictor's own tests).
+     Of these, 5,500,128 have such a pair, and their largest mismatch is 4.4e-16 m/s (the
+     harness's hold on a grade).
+   - Gate 1's flights: of 277,403 solves, 243,457 have such a pair, and their largest
+     mismatch is 1.7e-16 m/s (circuit seed 172).
+   - The solver's own unit tests build their systems by hand. They reach 1.9e-6 in the
+     replica of today's failing system, which is kept as data. They aren't the bindings'
+     solves.
+4. **Every residual accounted for: passes.** Every bindings' solve converges at the frozen
+   limit. Ten leave 1e-12 m/s or more, each one of the two mechanisms of
+   [The residuals (c) leaves](#the-residuals-c-leaves), and each is the trial's own solve:
+
+   | Where | Solve (the thread's count) | Residual, m/s | Mechanism |
+   | --- | --- | --- | --- |
+   | The static hold's run-up, through the prototype | 216334 | 2.917e-7 | The handover |
+   | The same, in step 2's comparison through the prototype and then production | 360438, 504568 | 2.917e-7 | The handover |
+   | The harness's hold on a 2% grade | 72229 | 8.611e-10 | The handover |
+   | The energy gate through the prototype | 48804 | 1.046e-8 | The slow phase before a brake's limit |
+   | The same, in step 2's comparison through the prototype and then production | 932286, 1049979 | 1.046e-8 | The slow phase |
+   | The energy gate in the harness | 55125 | 1.734e-11 | The slow phase |
+   | Circuit seed 172 | 19890 | 2.310e-11 | The handover |
+   | Circuit seed 5 | 15274 | 2.920e-11 | The handover |
+
+   In each handover a main ends on its disc's edge: the sink finds the alike pair but not
+   both tires inside. In each slow phase every tire is inside its disc and the caster is on
+   its stop. Step 2's comparison's largest system, solve 932286, is the energy gate's solve
+   48804 bit for bit. Its second (1049979) is the same tick through production, which the
+   comparison holds identical. The other eight are the trial's solves by index, their
+   systems identical. The largest handover, 2.92e-7, is under the review's 5e-7, so (e)
+   stays deferred (the review's answer 4).
+
+   The solver's own tests are as designed: the replica's five failures at 1.99e-6, the
+   unconverged and malformed systems' four failures, and the two stop systems at 1.72e-8 and
+   3.96e-10.
+5. **Slice 1's gates: pass.** The whole vfs-sim suite passes: 218 tests, none failing, 13
+   ignored. They are 130 unit tests (the 13 ignored among them); acceptance, 12; the flight
+   model contract, 2; golden, 13; lifecycle, 11; the systems contract, 3; and systems stages
+   A, B and C, 20, 18 and 9. The only assertions changed are the review's, before the run: the
+   three assembly tests and the parked kick's check. The printed numbers are in
+   [the table above](#slice-1s-gates-today-and-in-the-trial).
+6. **The parked kick: passes, as restated.** In degrees: the kick as applied; then the largest
+   absolute angle in the first second, the largest from 1 to 10 s, and the angle at 10 s:
+
+   | Binding | Kick +5 deg | Kick -5 deg | Kicked at +3 rad/s | Kicked at -3 rad/s |
+   | --- | --- | --- | --- | --- |
+   | Harness | 5.0; 5.0, 5.0, 5.0 | -5.0; 5.0, 5.0, -5.0 | 0.0; 0.6393965233782126, the same, the same | 0.0; 0.6578965786852873, the same, -0.6578965786852873 |
+   | Prototype (`live::bind`) | 5.000000000000001; 5.000000000000001, the same, the same | -4.999999999999999; 4.999999999999999, the same, -4.999999999999999 | 0.0; 0.6393934090412868, the same, the same | 0.0; 0.6578998663044605, the same, -0.6578998663044605 |
+
+   Production holds the prototype's bits, tick for tick (gate 8). Every first second is
+   within `k.start.abs().max(1.0)`: the 5 degree kicks with equality, against the kick as
+   applied, and the 3 rad/s kicks within 1 degree. These are the trial's angles.
+7. **Legacy untouched: passes.** The 13 golden comparison tests pass. Their 8,715 checkpoints'
+   sorted SHA-256 is the corpus's, `821a53d7...a3a99e3`. `terrain.rs` has no diff from main
+   (4e1b2b7), and `production_flies_the_legacy_airborne_path_bit_for_bit` passes.
+8. **Prototype and production agree: passes.** All twelve comparisons are identical, tick for
+   tick: steering (33,600 live ticks), shimmy (28,800), shimmy into the stops (48,000),
+   energy (28,800), grades (36,000), idle and no fuel (18,000), run-up and full power
+   (18,000), take-off (5,505), landing (4,096), resume (6,000), the failed tick (1,202) and
+   check 1 (7,200). The bumps gates' runs through production at seeds 0 and 172 pass too.
+9. **Mutations: pass, each failing as predicted.** Each flew the nine circuits and the taxi
+   through production, with the sink. Each result is the trial's:
+
+   | Mutation | Circuits through (of 9) | Largest mismatch, both inside | Fails |
+   | --- | --- | --- | --- |
+   | Without the signed depth (*gear-unsigned*) | 6: the take-offs at seeds 7, 2 and 5 fail at 33.5 to 33.8 s (1.27e-6, 1.22e-6, 1.51e-6) | 1.9e-6 | Gate 1, and gate 3 |
+   | The signed depth without the plane (*signed only*) | 0: every landing fails at 61.85 to 61.93 s (1.86e-6 to 2.12e-6) | 2.0e-6 | Gate 1, and gate 3 |
+   | Heights from ECEF points (*gear-ecef*) | 9 | 1.2e-10 in the circuits, 3.5e-11 in the taxi | Gate 3 |
+10. **How far the rows move: passes.** The largest move is 3.36 mm, in gate 1's flights
+    (circuit seed 3, on its bumps), and 0.029 mm in the suite (the take-off and landing
+    through production). The bound is 11 mm.
+11. **The degenerate plane ends the flight as crashed: passes.** The trainer is banked 85
+    degrees, right wing down. Its right main is 0.1 m inside the band, the CG 1.708 m above
+    the plane, and the ground points' twice-area is 0.3509 m^2. The binding reports the plane
+    degenerate. Through the prototype the tick flies no substep and ends crashed where it
+    started. Through production's engine it does the same, and the engine is paused with
+    `PauseReason::Crashed` after one tick. Raised to 0.6 m clear at the same attitude, with no
+    wheel in the band and the CG 2.208 m up, the plane isn't degenerate: the tick flies its
+    four substeps, and the flight is neither crashed nor paused.
+12. **Nothing new read: passes.** One production bind reads three terrain samples, with every
+    wheel inside the band and with none. They are taken at the wheels' centers' latitudes and
+    longitudes, in the gear's order, bit for bit. The taxi's recording holds what it held
+    before:
+    - 1 terrain reference: `analytic-range-v1`, identity 2d116d5c..., `Patched`;
+    - the materials asphalt (`a1...`) and dirt (`d1...`), both explicit;
+    - the edge (`e1...`), from either side.
+
+**KJAC, reported and not a gate** (the review's answer 1). Every figure the measurement
+prints but one is the trial's ([the run of (f)](#the-run-of-f), item 7), to every digit:
+- the 12,120 placements;
+- (f)'s angles to each wheel's own normal (the aprons' largest 0.101 rad, the grass's 0.148
+  and 0.083);
+- the counts over 0.04 rad (3,819, 17,526 and 2,557);
+- (c)'s figures and today's mains' angle.
+
+The one that moves is `|d_f|`, the wheels' heights from (f)'s plane less their own. It moves
+in its fourth digit, at the scale of hundredths of a nanometer. On the runway centerline the nose's p99 is
+3.429e-5 mm where the trial had 3.426e-5. The figure is rounding, under 1e-8 m on the
+pavement. It moves because the measurement's stance is the trainer parked for 15 s through
+the harness's binding (`kjac::stance`), which is now (f), where the trial's KJAC run settled
+it as-is. The stance prints the same to every digit shown. A diagnostic rerun after the gated
+run, with the stance settled as-is (`VFS_TRIAL_COMMON_PLANE=as-is`), prints the trial's
+output line for line.
+
+**The full verify passes** (`cargo xtask verify`, on the same tree): the format check, the
+scan, clippy with `-D warnings` over the workspace, and the workspace's tests, 828 passing in
+73 result groups, none failing, 25 ignored.
+
+**For the review, three choices in the implementation at a degenerate plane** (in
+[The degenerate plane](#the-degenerate-plane), "As implemented"):
+
+- The engine's sensors still read the force without the tires at that pose, after the
+  crash.
+- A frame observation there reports no tire in contact.
+- The bare harness, which has no crash rule, refuses the substep with an error.
 
 ## What reruns and what moves
 
