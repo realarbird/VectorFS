@@ -30,6 +30,10 @@ reaches its degenerate plane and how the flight ends there, and puts the parked 
 to the review. (c)'s proposal and its data stay as the record
 ([(c), the first proposal](#c-the-first-proposal)).
 
+Revised once more 9 December 2026: gate 9's two mutations that hadn't been tried under (f),
+flown as exploration before any gated run ([item 8](#the-run-of-f)). Both fail, as gate 9
+predicts.
+
 ## The finding
 
 Through the engine, the replay gate's circuit (m7-replay-gate.md, step 3) can't take off or
@@ -431,8 +435,8 @@ the contact band nothing reads the plane. With one inside, the plane isn't defin
 to slide on. The trial refused the substep with an error (`InvalidInput`), which ends the
 engine's step (`SimulationEngine::step`) with an error and leaves the state as it was; the
 definition's "fails the tick as a failed solve does" would pause it (`GroundSolveFailed`), and
-resuming retries the same state. Either way a flight that reached the pose could leave it only by a reset. No run of
-the trial reached it.
+resuming retries the same state. Either way a flight that reached the pose could leave it
+only by a reset. No run of the trial reached it.
 
 What reaches that pose first: nothing. The model has no contact for the airframe, only for the
 three wheels, and the crash rule ends a flight when the CG comes within 0.4 m of the terrain's
@@ -1247,6 +1251,27 @@ marks, (f)'s angle goes where (c)'s move goes: to the pavement bake on the apron
 3,819) and the grass 10 m out (16,118 of 17,526), and to the DEM on the grass 30 m out
 (2,264 of 2,557, the runway's patch 293).
 
+**8. Gate 9's two untried mutations.** Added on 9 December, after the proposal's revision and
+before any gated run, at the lead's request. This is exploration, as the trial ran (c)'s
+variants, and [gate 9](#gates)'s text doesn't change. Two more modes of the switch (1244d45):
+*gear-unsigned*, (f)'s plane with a clear tread keeping `p = r`, and *gear-ecef*, (f) with
+each wheel's height taken as `n.(x_i - G)` from ECEF points. Each flew the nine circuits and
+the taxi through production, with the stats sink, as in item 1:
+
+| Mode | Circuits through (of 9) | Where the rest fail | Largest residual, both mains inside | Largest mains' mismatch, both inside | Largest residual of any solve |
+| --- | --- | --- | --- | --- | --- |
+| (f) | 9 | | 3.2e-15 | 1.7e-16 | 2.9e-11 (the handover) |
+| gear-unsigned | 6 | 3 take-offs (seeds 7, 2, 5: 1.27e-6, 1.22e-6, 1.51e-6, at 33.5 to 33.8 s) | 1.5e-6 | 1.9e-6 | 1.5e-6 |
+| gear-ecef | 9 | | 1.3e-10 | 1.2e-10 | 1.3e-10 |
+
+Both fail as gate 9 predicts, each as (c)'s variant without the same part failed. Without the
+signed depth the take-offs on bumps fail, at the seeds where as-is fails them: gate 1. The
+taxi, which doesn't take off, flies (its mismatch 6.6e-17). With ECEF heights all nine
+circuits fly, but the mismatch with both mains inside is 1.2e-10 m/s in the circuits and
+3.5e-11 in the taxi, over gate 3's 1e-12: gate 3. Gate 9's third mutation, the signed depth
+without the plane, is the trial's *signed only*, the same code for both candidates, which
+fails all nine landings ([The trial](#the-trial)).
+
 ### What (f)'s run found
 
 1. **In the gates' world (f) does what (c) does.** All nine circuits fly; with both mains
@@ -1277,6 +1302,9 @@ marks, (f)'s angle goes where (c)'s move goes: to the pavement bake on the apron
    follows the heights.
 5. **No run reached the degenerate case.** No binding refused a plane: a refusal fails its
    test or flight, and none did.
+6. **Gate 9's mutations fail as predicted** ([item 8](#the-run-of-f), added after the
+   revision): without the signed depth three take-offs fail, and with ECEF heights the
+   mismatch is 1.2e-10 m/s.
 
 The proposal is (f) since this revision ([The proposal](#the-proposal)), with its gates
 rewritten for it ([Gates](#gates)). (c)'s proposal and data stay as the record.
