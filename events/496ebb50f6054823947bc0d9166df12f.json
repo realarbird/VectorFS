@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-12-09T01:47:48+00:00",
+  "reason": "A1c profile and creep scratch tests in vfs-apron (separate target)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "08c1d7f17a9042449e3106e14c7f7f4e",
+  "updated_at": "2026-12-09T01:17:48+00:00"
+}
