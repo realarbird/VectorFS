@@ -1324,23 +1324,52 @@ pub(super) mod tests {
     #[ignore = "trial; by hand"]
     fn trial_parked_kicks() {
         use crate::ground::assembly::trial::{MODE, Mode};
-        for mode in
-            [Mode::Off, Mode::Both, Mode::PlaneOnly, Mode::SignedOnly, Mode::EcefHeights, Mode::GearPlane]
-        {
-            MODE.with(|m| m.set(mode));
-            for (angle, rate) in [(5.0, 0.0), (-5.0, 0.0), (0.0, 3.0), (0.0, -3.0)] {
-                let k = kick(0.0, angle, rate);
-                let bound = k.envelope(0.0, 1.0);
-                eprintln!(
-                    "{mode:?}, parked, kicked {angle:+} deg at {rate:+} rad/s: start {:?}, first second {bound:?}, after {:?}, end {:?}, fastest {:e} m/s, residual {:e} m/s",
-                    k.start,
-                    k.envelope(1.0, 10.0),
-                    k.angles.last().unwrap(),
-                    k.fastest,
-                    k.residual
-                );
+        // The harness's binding, then the adapter prototype's (production's `live::bind`), as
+        // `the_shimmy_gates_pass_through_the_prototype` flies it.
+        for (path, live) in [("harness", false), ("prototype", true)] {
+            LIVE.set(live);
+            for mode in
+                [Mode::Off, Mode::Both, Mode::PlaneOnly, Mode::SignedOnly, Mode::EcefHeights, Mode::GearPlane]
+            {
+                MODE.with(|m| m.set(mode));
+                for (angle, rate) in [(5.0, 0.0), (-5.0, 0.0), (0.0, 3.0), (0.0, -3.0)] {
+                    let k = kick(0.0, angle, rate);
+                    let bound = k.envelope(0.0, 1.0);
+                    eprintln!(
+                        "{path}, {mode:?}, parked, kicked {angle:+} deg at {rate:+} rad/s: start {:?}, first second {bound:?}, after {:?}, end {:?}, fastest {:e} m/s, residual {:e} m/s",
+                        k.start,
+                        k.envelope(1.0, 10.0),
+                        k.angles.last().unwrap(),
+                        k.fastest,
+                        k.residual
+                    );
+                }
             }
         }
+        LIVE.set(false);
+    }
+
+    /// Not a gate: under the trial's mode (`VFS_TRIAL_COMMON_PLANE`), the two parts of step 2's
+    /// gate 3 that a failed parked kick stops before they run: the stops' and parked kicks,
+    /// flown without the shimmy gate's assertions, and the energy gate, each through the
+    /// prototype and production, which must be identical.
+    #[test]
+    #[ignore = "trial; by hand"]
+    fn trial_kicks_and_energy_through_production() {
+        fn kicks() {
+            for knots in [5.0, 15.0, 30.0] {
+                for side in [1.0, -1.0] {
+                    kick(knots, 25.0 * side, 40.0 * side);
+                }
+            }
+            for (angle, rate) in [(5.0, 0.0), (-5.0, 0.0), (0.0, 3.0), (0.0, -3.0)] {
+                kick(0.0, angle, rate);
+            }
+        }
+        the_same_through_production(&[
+            ("shimmy into the stops, unasserted", kicks),
+            ("energy", with_the_engine_off_the_contact_never_adds_energy),
+        ]);
     }
 
     /// Straight on the level with full fuel at `knots` (0: settled at rest), the throttle's PI

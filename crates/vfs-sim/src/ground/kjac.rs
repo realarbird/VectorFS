@@ -1261,5 +1261,46 @@ fn gear_plane_on_kjac() {
                 eprintln!("  {label}: median {median:.3e}, p99 {p99:.3e}, max {:.3e} {}", max.3, where_(max));
             }
         }
+        // The same places, added after the first run of (f): the poses (placement and heading)
+        // where (f)'s angle is over its mark at any wheel, with (c)'s move and today's mains'
+        // angle at each; and the poses where (c)'s move is over its mark, with (f)'s angle.
+        let (mut f_over, mut f_and_c, mut c_there, mut today_there) = (0, 0, 0.0f64, Vec::new());
+        let (mut c_over, mut c_and_f, mut f_there) = (0, 0, 0.0f64);
+        for (i, poses) in layers[0].iter().enumerate() {
+            if at[i].0 != category || !kept[i] {
+                continue;
+            }
+            for pose in poses {
+                let f = pose.angle.iter().any(|&a| a > 0.04);
+                let c = pose.c.moved.iter().any(|&d| d.abs() > 0.010);
+                if f {
+                    f_over += 1;
+                    f_and_c += c as usize;
+                    c_there = pose.c.moved.iter().fold(c_there, |m, d| m.max(d.abs()));
+                    today_there.push(pose.c.mains);
+                }
+                if c {
+                    c_over += 1;
+                    c_and_f += f as usize;
+                    f_there = pose.angle.iter().fold(f_there, |m, &a| m.max(a));
+                }
+            }
+        }
+        today_there.sort_by(f64::total_cmp);
+        if let (Some(&low), Some(&high)) = (today_there.first(), today_there.last()) {
+            eprintln!(
+                "  the same places: (f)'s angle over 0.04 at {f_over} poses; (c)'s |d| over 0.01 at {f_and_c} of \
+                 them, the largest there {c_there:.3e} m; today's mains' angle there from {low:.3e} to \
+                 {high:.3e} rad, median {:.3e}, over 0.04 at {}",
+                today_there[today_there.len() / 2],
+                today_there.iter().filter(|&&a| a > 0.04).count()
+            );
+        }
+        if c_over > 0 {
+            eprintln!(
+                "  the same places: (c)'s |d| over 0.01 at {c_over} poses; (f)'s angle over 0.04 at {c_and_f} of \
+                 them, the largest there {f_there:.3e} rad"
+            );
+        }
     }
 }
