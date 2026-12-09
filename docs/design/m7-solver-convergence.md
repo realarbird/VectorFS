@@ -1332,14 +1332,12 @@ between (c) and a plane that follows the gear is the proposal's now. What stays 
 
 The world side's numbers, not (f)'s gate data. The lead reran this note's KJAC measurement
 (eb098af's `gear_plane_on_kjac`, in release) on a world with a prototype of the world note's A1
-shoulder: beside the pavement the ground falls from the pavement's plane no faster than 5%,
-reaching that grade over 8 m from the edge, wherever today's 10 m blend would bank more
-steeply, and today's blend is kept bit for bit elsewhere (95% of a 2 m grid round the terminal
-side unchanged). The prototype isn't on any branch; its diff and numbers are in the world
-note (m7-world-contact-surface.md, "The revised prototype: a 5% shoulder", 14733ce on the
-lead's lane). Whether A1 lands is the user's call. The
-runway's and the taxiways' rows match this note's to every digit. Today, then with the
-prototype:
+shoulder: beside the pavement the ground takes whichever lies nearer the pavement's plane,
+today's 10 m blend or a shoulder that is level at the edge and reaches 5% by 8 m (95% of a 2 m
+grid round the terminal side unchanged). The prototype isn't on any branch; its diff and
+numbers are in the world note (m7-world-contact-surface.md, "The revised prototype: a 5%
+shoulder", 57b30e4 on the lead's lane). Whether A1 lands is the user's call. The runway's and
+the taxiways' rows match this note's to every digit. Today, then with the prototype:
 
 | Category | (f)'s largest angle | (f) over 0.04 rad | (c)'s largest move | (c) over 10 mm |
 | --- | --- | --- | --- | --- |
