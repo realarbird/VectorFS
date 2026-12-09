@@ -234,6 +234,15 @@ pub(super) fn substep(
             brake: p.limits[i].brake_impulse_ns
                 * if modes.brake[i] { policy.brake_static_multiplier } else { 1.0 },
         });
+        #[cfg(test)]
+        solver::capture::note(solver::capture::Note {
+            mode_pass: mode_solves,
+            tyre_static: modes.tyre,
+            brake_static: modes.brake,
+            rows: p.assembly.rows,
+            predicted: p.predicted_velocity,
+            depth_m: p.assembly.contacts.map(|c| c.map_or(f64::NAN, |c| c.depth_m)),
+        });
         let free = solver::solve(&matrix, predicted_speeds, limits, energy)?;
         let free_velocity = p.assembly.apply(&p.mass, p.predicted_velocity, free.impulses)?;
         // Tyre reactions themselves can push a caster into its stop, even when smooth
