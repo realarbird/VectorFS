@@ -19,6 +19,11 @@ Revised again 8 December 2026, at the lead's decision: (c) doesn't go to a gated
 [Candidate (f)](#candidate-f-one-plane-through-the-gear), one plane through the three wheels'
 ground points, is defined and committed before its trial, and trialled as (c) was.
 
+Revised 9 December 2026: [(f)'s trial](#the-run-of-f). In the gates' world (f) does what (c)
+does, but the shimmy gate's parked kick fails as written, by one unit in the last place of the
+kick itself. On KJAC (f)'s angle to the wheels' own normals is over its mark on the aprons and
+the grass, at a subset of the places where (c)'s move is over its own.
+
 ## The finding
 
 Through the engine, the replay gate's circuit (m7-replay-gate.md, step 3) can't take off or
@@ -881,6 +886,236 @@ acceptable, as the bumps revision accepted 0.04 rad, against (c)'s move and toda
 at the same places; or whether the world's normal is the finding for both (the lead's, apart
 from this note).
 
+### The run of (f)
+
+Run on 9 December 2026 with the trial code of 5d687a7; all of it is exploration. Three
+pieces of test-only code were added after the first runs, each to report what those runs
+couldn't: the parked kicks through the prototype's binding (item 5), a run of the two stopped
+tests' remaining parts (item 2), and the KJAC run's comparison at the same places (item 7).
+None changes what any trial mode computes.
+
+**1. The circuits.** All nine circuits and the replay gate's taxi fly under (f), as under (c):
+
+| Mode | Circuits through (of 9) | Largest residual, both mains inside | Largest mains' mismatch, both inside | Largest residual of any solve |
+| --- | --- | --- | --- | --- |
+| as-is | 0 | 2.1e-6 | 2.0e-6 | 2.1e-6 |
+| (c) | 9 | 4.8e-16 | 1.7e-16 | 4.4e-7 (the handover) |
+| (f) | 9 | 3.2e-15 | 1.7e-16 | 2.9e-11 (the handover) |
+
+Under (f), 243 457 of the flights' 277 403 solves have both mains inside their discs. The
+largest residual among them, 3.2e-15 m/s, is in the smooth circuit's landing roll at 27 m/s,
+the speeds' rounding (that flight's largest under (c) is 3.2e-15 as well, with one main
+outside its disc). Two of (f)'s solves leave more than 1e-12 m/s, 2.3e-11 (seed 172) and
+2.9e-11 (seed 5), and both are the handover: a main on its disc's edge, and the handover's
+step takes each to rounding (2.6e-18 and 0). Under (c) four solves did, all the handover:
+4.4e-7 at seed 7, 2.0e-8 and 5.0e-12 at seed 172, and 5.8e-11 at seed 5. How large a
+handover's residual is depends on how near its disc's edge the main ends, which the flight
+sets; (f) and (c) touch down at the same moment, to the millisecond printed, in every circuit
+but seed 3's, 8 ms apart there. The replay gate's taxi: worst 1.0e-16 m/s, as under (c).
+
+**2. The suite.** The whole vfs-sim suite under (f) (`VFS_TRIAL_COMMON_PLANE=gear`), with the
+stats sink. 120 tests pass and five fail. Three are the assembly tests of the clear-wheel
+rule, which fail under (c) too and are restated [above](#the-tests-c-changes-by-design). The
+other two are the shimmy gate through the prototype
+(`the_shimmy_gates_pass_through_the_prototype`, and step 2's
+`production_passes_the_steering_shimmy_and_energy_gates_as_the_prototype`), on the parked
+kick (item 5). Each stops at that assertion, so what comes after it doesn't run in the
+suite: the rest of the parked kicks and, in step 2's test, the energy gate through
+production. Every other test makes the same number of solves under (f) as under (c) and
+as-is:
+
+| The suite but the two stopped tests (60 tests) | As-is | (c) | (f) |
+| --- | --- | --- | --- |
+| Solves | 4 073 886 | 4 073 886 | 4 073 886 |
+| With two alike sideways rows both inside their discs | 4 057 274 | 4 055 681 | 4 055 681 |
+| Of those, with a residual of 1e-12 m/s or more | 2 044 685 | 2 | 2 |
+| Largest mismatch, both inside | 1.03e-6 m/s | 5.6e-16 m/s | 4.4e-16 m/s |
+| Solves with a residual of 1e-12 m/s or more | 2 044 689 | 6 | 6 |
+| Largest residual | 9.24e-7 m/s (the replay gate's taxi) | 2.92e-7 m/s (the static hold) | 2.92e-7 m/s (the static hold) |
+
+The six under (f) are (c)'s six systems, each the same solve by index, with the same
+mechanism: the handover in the static hold's run-up at 2.92e-7 (three solves, through the
+prototype's and production's binding) and in a hold on a 2% grade at 8.6e-10; the slow phase
+before a brake's limit in the energy gate, 1.05e-8 through the prototype where (c) leaves
+1.32e-8, and 1.73e-11 in the harness where (c) leaves 1.76e-11.
+
+The two stopped tests' remaining parts were flown in a trial test of their own,
+`trial_kicks_and_energy_through_production`: every kick of the stops' and the parked gate
+without its assertions, and the energy gate, each through the prototype and production. Both
+are identical through production, tick for tick (48 000 and 28 800 live ticks). Of its
+619 648 solves, two leave more than 1e-12 m/s, the energy gate's slow phase at 1.05e-8, once
+through the prototype and once through production; the largest mismatch with both inside is
+4.3e-17. So under (f), as under (c), every residual over 1e-12 in the suite is one of the two
+mechanisms of [The residuals (c) leaves](#the-residuals-c-leaves), in the same systems.
+
+**3. Slice 1's printed numbers.** A column for (f) in
+[the table below](#slice-1s-gates-today-and-in-the-trial).
+
+**4. The replay gate's taxi and the hard landings.** The taxi's worst solve is 1.0e-16 m/s
+under (f), as under (c) (9.24e-7 as-is). The fourteen hard landings' worst residual is
+5.5e-15 m/s under (f) (nose first, crabbed 40 degrees), 1.1e-14 under (c) and 7.8e-7 as-is;
+their load factors, travels and lowest wheels print the same as as-is.
+
+**5. The parked kicks.** Under (f) the caster doesn't move after a parked kick, through either
+binding, as under (c). But through the prototype's binding (`live::bind`) the shimmy gate's
+check "the angle never grows past the kick" fails on the +5 degree kick. `trial_parked_kicks`
+now flies the harness's binding and then the prototype's, in every mode. The angles in full,
+in degrees: the kick as applied; then the largest absolute angle in the first second, the
+largest from 1 to 10 s, and the angle at 10 s:
+
+| Binding, mode | Kick +5 deg | Kick -5 deg |
+| --- | --- | --- |
+| Harness, as-is | 5.0; 4.99999999999434, 4.999999997721498, 4.999999997689965 | -5.0; 4.999999999994511, 4.999999997747889, -4.999999997715248 |
+| Harness, (c) | 5.0; 5.0, 5.0, 5.0 | -5.0; 5.0, 5.0, -5.0 |
+| Harness, (f) | 5.0; 5.0, 5.0, 5.0 | -5.0; 5.0, 5.0, -5.0 |
+| Prototype, as-is | 5.0; 4.999999999994383, 4.999999997720949, 4.999999997689264 | -5.0; 4.999999999994463, 4.999999997756317, -4.99999999772387 |
+| Prototype, (c) | 5.0; 5.0, 5.0, 5.0 | -5.0; 5.0, 5.0, -5.0 |
+| Prototype, (f) | 5.000000000000001; 5.000000000000001, 5.000000000000001, 5.000000000000001 | -4.999999999999999; 4.999999999999999, 4.999999999999999, -4.999999999999999 |
+
+The 3 rad/s kicks hold their angle exactly from the first second on under (f) through both
+bindings (0.6393965233782126 and 0.6578965786852873 degrees in the harness,
+0.6393934090412868 and 0.6578998663044605 through the prototype), as under (c).
+
+The kick is applied as `(settled + 5 degrees) - settled`, with `settled` the angle the caster
+settled at over the 30 s before it, and in floating point that is 5 degrees only to within a
+unit in the last place. Through the prototype's binding (f)'s caster settles at a slightly
+different angle, and the +5 degree kick comes out at 5.000000000000001 (and the -5 at
+4.999999999999999). The caster then holds it exactly, and the check, against the nominal 5,
+fails by that one unit. Nothing moves: (f) holds the kick as (c) does. (c)'s pass with
+equality is the same arithmetic landing exactly on 5. The check has no margin even for the
+kick's own rounding, so with either candidate which side of it a run falls on is chance. That
+is a finding for the review: gate 6 as written can fail on a rounding of the kick that is no
+motion of the caster.
+
+**6. How far the rows move.** Under (f) a wheel's rows sit on a plane through its own ground
+point, so the planes' offset that moves (c)'s rows by up to 0.26 mm is gone. In the suite the
+largest move is 0.029 mm (the take-off and landing tests; 0.15 mm under (c)), in the smooth
+circuit 0.051 mm (0.26 mm), and in the taxi 0.008 mm (0.04 mm). In the rough circuits the
+roughness field's bumps dominate, as under (c): 3.4 mm at most (seed 3), where (c)'s largest
+is 3.2 mm (seed 0).
+
+**7. KJAC.** The same placements and stance as the first run; none dropped. (c)'s angle and
+move, computed again in the same run, match the first run's to every printed digit: 54 lines,
+each category's medians, 99th percentiles, largest values and where, counts over the marks,
+the other surfaces' largest, and today's mains' angle.
+
+**(f)'s angle** between its normal and each wheel's own, in rad, with (c)'s largest from the
+same run:
+
+| Category | Placements | Nose: median, p99, max | Mains: median, p99, max | Over 0.04 rad | (c)'s largest |
+| --- | --- | --- | --- | --- | --- |
+| Runway centerline | 770 | 2.923e-5, 2.951e-5, 2.437e-3 | 2.923e-5, 2.951e-5, 2.442e-3 | 0 | 7.148e-4 |
+| Runway edges | 1,540 | 2.923e-5, 2.951e-5, 2.437e-3 | 2.923e-5, 2.951e-5, 2.442e-3 | 0 | 7.148e-4 |
+| Taxiway centerlines | 921 | 2.924e-5, 2.951e-5, 6.089e-4 | 2.924e-5, 2.951e-5, 5.777e-4 | 0 | 5.062e-4 |
+| Aprons | 3,595 | 2.924e-5, 4.600e-2, 1.007e-1 | 2.924e-5, 4.571e-2, 9.954e-2 | 3,819 of 258,840 (1.5%) | 2.875e-2 |
+| Grass 10 m | 2,856 | 1.077e-3, 6.421e-2, 1.450e-1 | 1.100e-3, 6.704e-2, 1.476e-1 | 17,526 of 205,632 (8.5%) | 3.834e-2 |
+| Grass 30 m | 2,438 | 1.770e-3, 4.499e-2, 8.262e-2 | 1.800e-3, 4.503e-2, 8.302e-2 | 2,557 of 175,536 (1.5%) | 1.396e-2 |
+
+**`|d_f|`**, in mm:
+
+| Category | Nose: median, p99, max | Mains: median, p99, max | Over 10 mm |
+| --- | --- | --- | --- |
+| Runway centerline | 3.316e-5, 3.426e-5, 2.362e-3 | 4.209e-5, 4.326e-5, 2.952e-3 | 0 |
+| Runway edges | 3.316e-5, 3.427e-5, 2.363e-3 | 4.209e-5, 4.327e-5, 2.952e-3 | 0 |
+| Taxiway centerlines | 3.318e-5, 3.427e-5, 6.650e-4 | 4.213e-5, 4.327e-5, 8.032e-4 | 0 |
+| Aprons | 3.319e-5, 1.925e-1, 7.471e-1 | 4.213e-5, 2.484e-1, 9.464e-1 | 0 |
+| Grass 10 m | 4.465e-4, 6.806e-1, 1.827 | 5.589e-4, 8.863e-1, 2.100 | 0 |
+| Grass 30 m | 2.100e-3, 5.748e-1, 2.462 | 2.687e-3, 7.321e-1, 2.710 | 0 |
+
+**The mains' angle** (rad; median, p99, max): today's, between the mains' own normals; and
+the larger of the two mains' angles to the plane their rows take, (c)'s and (f)'s:
+
+| Category | Today | (c) | (f) |
+| --- | --- | --- | --- |
+| Runway centerline | 3.836e-7, 5.942e-5, 1.295e-3 | 1.984e-7, 5.925e-5, 6.706e-4 | 2.935e-5, 8.377e-5, 2.442e-3 |
+| Runway edges | 3.836e-7, 5.941e-5, 1.295e-3 | 1.984e-7, 5.925e-5, 6.706e-4 | 2.935e-5, 8.377e-5, 2.442e-3 |
+| Taxiway centerlines | 3.836e-7, 2.645e-4, 5.551e-4 | 1.984e-7, 2.602e-4, 4.749e-4 | 2.937e-5, 2.901e-4, 5.777e-4 |
+| Aprons | 3.839e-7, 2.549e-2, 5.061e-2 | 1.984e-7, 1.472e-2, 2.695e-2 | 2.933e-5, 5.254e-2, 9.954e-2 |
+| Grass 10 m | 6.532e-4, 3.661e-2, 6.649e-2 | 4.005e-4, 2.116e-2, 3.605e-2 | 1.148e-3, 7.145e-2, 1.476e-1 |
+| Grass 30 m | 8.960e-4, 1.249e-2, 2.512e-2 | 5.476e-4, 7.430e-3, 1.311e-2 | 2.235e-3, 4.692e-2, 8.302e-2 |
+
+**The attribution, revised** (samples attributed, DEM / runway / pavement; in brackets,
+those under the floor and not attributed):
+
+| Category | (f)'s angle | (f)'s `\|d_f\|` | (c)'s angle | (c)'s `\|d\|` |
+| --- | --- | --- | --- | --- |
+| Runway centerline | 490 at or above p99: 76 / 414 / 0 (65) | 0 at or above p99: 0 / 0 / 0 (555) | 438 at or above p99: 89 / 349 / 0 (117) | 288 at or above p99: 88 / 200 / 0 (267) |
+| Runway edges | 980 at or above p99: 312 / 668 / 0 (129) | 0 at or above p99: 0 / 0 / 0 (1,109) | 876 at or above p99: 219 / 657 / 0 (233) | 576 at or above p99: 276 / 300 / 0 (533) |
+| Taxiway centerlines | 504 at or above p99: 15 / 129 / 360 (160) | 0 at or above p99: 0 / 0 / 0 (664) | 459 at or above p99: 104 / 178 / 177 (205) | 0 at or above p99: 0 / 0 / 0 (664) |
+| Aprons | 3,819 over 0.04 rad: 178 / 0 / 3,641 (0) | 0 at or above p99: 0 / 0 / 0 (2,589) | 2,589 at or above p99: 91 / 0 / 2,498 (0) | 14,628 over 10 mm: 1,543 / 0 / 13,085 (0) |
+| Grass 10 m | 17,526 over 0.04 rad: 1,408 / 0 / 16,118 (0) | 875 at or above p99: 34 / 0 / 841 (1,182) | 2,057 at or above p99: 69 / 0 / 1,988 (0) | 60,954 over 10 mm: 9,064 / 11 / 51,879 (0) |
+| Grass 30 m | 2,557 over 0.04 rad: 2,264 / 293 / 0 (0) | 643 at or above p99: 643 / 0 / 0 (1,113) | 1,756 at or above p99: 1,578 / 178 / 0 (0) | 17,290 over 10 mm: 15,179 / 2,111 / 0 (0) |
+
+On the pavement (f)'s angle is 2.92e-5 rad at the median, everywhere: the geoid's slope,
+which (f)'s ellipsoidal heights include and the world's normal leaves out (the definition's
+floor). Its largest on the runway, 2.4e-3, is at the thresholds: the nose's 2.6 m inside the
+north one, where (c)'s largest angle is, and the mains' at the south one, where (c)'s largest
+move is. On the taxiways its largest, 6.1e-4, is at (381.7, 873.8), where today's largest
+mains' angle and (c)'s largest move are. `|d_f|` is under 3 mm everywhere, second order, as
+defined.
+
+Where (f) is over its mark: on the aprons its largest, 0.101 rad, is at (-143.5, -890.5),
+1.2 m inside an apron's edge, the placement of (c)'s largest move there (113 mm); on the
+grass 10 m out, 0.148 rad (a main) at (-159.5, -901.4) and 0.145 (the nose) at
+(-166.9, -918.2), by the same apron, within 25 m of (c)'s largest move (185 mm, at
+(-157.7, -896.7)) and today's largest mains' angle (0.066, at (-161.2, -906.1)); on the grass
+30 m out, 0.083 rad at (321.3, 440.0), 180 m beside the runway and 436 m along it from its
+north threshold.
+
+**The same places.** Added after the first run of (f), from the same samples: for each pose (a
+placement and heading) where (f)'s angle is over its mark at any wheel, whether (c)'s move is
+over its mark at any wheel there, and today's mains' angle there; and the reverse.
+
+| Category | Poses with (f)'s angle over 0.04 rad | Of those, (c)'s move over 10 mm | (c)'s largest move there | Today's mains' angle there: median, largest | Poses with (c)'s move over 10 mm | Of those, (f)'s angle over 0.04 rad |
+| --- | --- | --- | --- | --- | --- | --- |
+| Aprons | 2,353 | 2,353 | 113 mm | 0.020, 0.049 | 6,633 | 2,353 |
+| Grass 10 m | 8,888 | 8,888 | 185 mm | 0.018, 0.066 | 30,551 | 8,888 |
+| Grass 30 m | 1,044 | 1,044 | 89 mm | 0.0054, 0.022 | 8,957 | 1,044 |
+
+Every pose where (f) is concerning is one where (c) is, and (c) is concerning at 2.8 (aprons),
+3.4 (grass 10 m) and 8.6 (grass 30 m) times as many.
+
+With the floor, the attribution says what it was meant to. On the runway's centerline the
+first run's rule gave (c)'s angle 539 of 555 samples to the DEM; the revised rule leaves 117
+under the floor and gives 349 of the rest to the runway's patch and 89 to the DEM. Over the
+marks, (f)'s angle goes where (c)'s move goes: to the pavement bake on the aprons (3,641 of
+3,819) and the grass 10 m out (16,118 of 17,526), and to the DEM on the grass 30 m out
+(2,264 of 2,557, the runway's patch 293).
+
+### What (f)'s run found
+
+1. **In the gates' world (f) does what (c) does.** All nine circuits fly; with both mains
+   inside, the mismatch and the residuals are rounding; every residual over 1e-12 m/s, in the
+   flights and in the suite, is one of the two mechanisms (c) leaves, in the same systems.
+   Slice 1's numbers are today's but for last digits, micrometers and the residuals, which
+   fall to rounding. The rows move a fifth as far as under (c).
+2. **Gate 6 fails as written, on rounding.** Through the prototype (f) holds the parked kick
+   exactly, as (c) does, but the kick itself comes out one unit in the last place over 5
+   degrees, and the check fails by that unit. The review decides the gate's statement with
+   either candidate: (c) passes it as written only because its kick happens to round to
+   exactly 5.
+3. **On KJAC (f) is concerning, at places where (c) is.** By the marks decided before the run,
+   (f)'s angle is over 0.04 rad on the aprons (to 0.101) and the grass beside the pavement (to
+   0.148 at 10 m, 0.083 at 30 m), and `|d_f|` is under 3 mm everywhere. Every pose where (f)
+   is over its mark is one where (c)'s move is over 10 mm; (c) is over its mark at 2.8 to 8.6
+   times as many. On the runway and the taxiways (f)'s angle is the geoid's slope at the
+   median and 2.4e-3 at most.
+4. **(c) and (f) measure one disagreement.** Both compare the world's normals, central
+   differences 16 m wide, with the world's heights under the gear, 2.0 to 2.4 m apart. (c)
+   keeps the normal at the CG and carries its plane out to the wheels, so where the two
+   disagree its rows miss the wheels' heights, by up to 185 mm. (f) takes its plane from the
+   heights, so its rows keep the wheels' heights to 3 mm, and the disagreement shows as the
+   angle between its plane and the wheels' own normals, up to 0.148 rad. The places are the
+   same, and the layer is the same: the pavement bake's blend by the aprons and on the grass
+   10 m out, the DEM 30 m out. That the world's normal and heights disagree is the world's
+   finding, the lead's, apart from this note. For the rows, (c) follows the normal and (f)
+   follows the heights.
+5. **No run reached the degenerate case.** No binding refused a plane: a refusal fails its
+   test or flight, and none did.
+
+The proposal below is still (c)'s. It is revised next, to (c) or (f), with its gates, before
+any gated run.
+
 ## Gates
 
 Written before (c) exists outside the trial, and run once on (c) as written, at the frozen
@@ -937,29 +1172,31 @@ inside, no mismatch), so gate 3 bounds the cause and gate 4 accounts for every r
 
 ### Slice 1's gates, today and in the trial
 
-Each gate's numbers as its test prints them, from the two exploratory suite runs on this
-tree: as-is, and with (c) (`VFS_TRIAL_COMMON_PLANE`). The gated run replaces the right-hand
-column. "The same" means the same to every digit printed. Both runs pass every gate.
+Each gate's numbers as its test prints them, from the exploratory suite runs on this tree:
+as-is, with (c) and with (f) (`VFS_TRIAL_COMMON_PLANE`). The gated run replaces its
+candidate's column. "The same" means the same as as-is to every digit printed. The as-is and
+(c) runs pass every gate; (f)'s fails the parked kick through the prototype
+([item 5](#the-run-of-f)).
 
-| Gate (note) | As-is | (c), in the trial |
-| --- | --- | --- |
-| Static hold, 8 cases (m7-static-hold.md) | Drift 4.31e-6 to 2.26e-5 m, fastest 3.39e-7 to 6.40e-6 m/s, largest share of a limit 0.810; the hold's residuals at most 1.2e-16; the run-up's worst solve 2.92e-7 (the handover) | The same, but for some last digits (a drift 4.30e-6 for 4.31e-6, fastest 3.38e-7 to 6.39e-6 for 3.39e-7 to 6.40e-6, production's idle drift 8.50e-6 for 8.54e-6); the run-up's worst 2.92e-7, the same solve |
-| Static hold, the infeasible case | Rolls 17.16 m ahead, 0.210 m across, at 4.71 m/s | The same |
-| Steering, 4 turns (m7-taxi-steering.md) | Radius 10.268083, 4.591628, 10.228330, 4.356753 m; nosewheel 9.1534, 19.8364, -9.1879, -20.8077 deg; residual at most 8.3e-11 | Radius 10.268076, 4.591623, 10.228324, 4.356743 m (5 to 10 um tighter); nosewheel within 8e-5 deg; residual at most 7.9e-17 |
-| Shimmy, rolling kicks | First 0.5 s 4.306, 4.326, 4.386 deg, then 0.003, 0.018, 0.008; residual at most 3.0e-9 | The same; residual at most 1.7e-16 |
-| Shimmy, stop kicks | Widest 29.812, 29.819, 29.836 deg; from 5 s within 0.0016, 0.0008, 0.0001 deg; residual at most 3.1e-8 | The same; residual at most 5.7e-16 |
-| Shimmy, parked kicks | Passes; +5 deg: 4.99999999999434, then 4.999999997721498 | Passes with equality: 5.0, then 5.0 ([above](#the-trial)) |
-| Energy, 28 cases (m7-ground-energy.md) | Contact work at most 0 of its allowance in every case; worst solve 2.07e-7 (the stall) | The same, the totals to 0.1 J; worst solve 1.32e-8 (the slow phase) |
-| Substep halving (m7-substep-halving.md) | Stopping +4.19e-6, ground roll -1.21e-6; residual at most 1.7e-9 | The same (the stop 78.852783 m for 78.852784); residual at most 5.1e-17 |
-| Bumps: shake and loads (m7-bumps-and-materials.md) | Vertical 0.050 to 1.026 m/s² RMS; 1 tick unloaded and 1 sliding at 30 kt on grass; residual at most 1.2e-7 | The same, two loads in their last newton; residual at most 1.1e-16 |
-| Bumps: rough-grass energy, crossing, parked | Work at most 0 of its allowance; every wheel onto grass at 34.200, 34.425, 34.408 s; parked drift 1.94e-4 m | The same, one load in its last newton |
-| Bumps: the unblended edge (production) | Every substep solves; residual 1.2e-7 to 1.8e-7 | The same; residual 5.0e-17 to 6.4e-17 |
-| Hard landings, 14 cases (m7-hard-landings.md) | Load factors 2.44 to 11.55, travels and lowest wheels as recorded; residual up to 7.8e-7 (nose first, crabbed 40 deg) | The same; residual at most 1.1e-14 |
-| Touchdown frames (m7-frame-observations.md) | Slip ratios -1.004, -1.000, -1.000; loads 2236, 4578, 4541 N | The same; the frames' loads differ in their seventh digit (2236.29811 N for 2236.29809) |
-| Take-off and landing (m7-adapter-prototype.md) | Lift-off at 36.55 s after a 486 m roll; landing roll 247 m; residual 2.5e-9 and 1.7e-7 | The same; residual 1.1e-16 and 2.0e-16 |
-| Production as the prototype (m7-adapter-step2.md) | Identical through production, tick for tick | The same |
-| The replay gate, taxi (m7-replay-gate.md) | Passes; worst solve 9.24e-7 (8% inside the limit) | Passes; worst solve 1.0e-16; the recorded query positions differ in their 13th digit |
-| The replay gate, circuit | Fails at take-off or landing (this finding) | Flies, in all nine flights |
+| Gate (note) | As-is | (c), in the trial | (f), in the trial |
+| --- | --- | --- | --- |
+| Static hold, 8 cases (m7-static-hold.md) | Drift 4.31e-6 to 2.26e-5 m, fastest 3.39e-7 to 6.40e-6 m/s, largest share of a limit 0.810; the hold's residuals at most 1.2e-16; the run-up's worst solve 2.92e-7 (the handover) | The same, but for some last digits (a drift 4.30e-6 for 4.31e-6, fastest 3.38e-7 to 6.39e-6 for 3.39e-7 to 6.40e-6, production's idle drift 8.50e-6 for 8.54e-6); the run-up's worst 2.92e-7, the same solve | The same, but for some last digits (drifts 8.66e-6 for 8.68e-6 and, through production, 8.53e-6 for 8.54e-6; fastest 3.38e-7 to 6.40e-6 for 3.39e-7 to 6.40e-6, and three others in their last digit); the hold's residuals at most 1.2e-16; the run-up's worst 2.92e-7, the same solve |
+| Static hold, the infeasible case | Rolls 17.16 m ahead, 0.210 m across, at 4.71 m/s | The same | The same |
+| Steering, 4 turns (m7-taxi-steering.md) | Radius 10.268083, 4.591628, 10.228330, 4.356753 m; nosewheel 9.1534, 19.8364, -9.1879, -20.8077 deg; residual at most 8.3e-11 | Radius 10.268076, 4.591623, 10.228324, 4.356743 m (5 to 10 um tighter); nosewheel within 8e-5 deg; residual at most 7.9e-17 | Radius 10.268064, 4.591618, 10.228312, 4.356745 m (8 to 19 um tighter); nosewheel within 1.2e-4 deg; residual at most 1.0e-16 |
+| Shimmy, rolling kicks | First 0.5 s 4.306, 4.326, 4.386 deg, then 0.003, 0.018, 0.008; residual at most 3.0e-9 | The same; residual at most 1.7e-16 | The same; residual at most 1.6e-16 |
+| Shimmy, stop kicks | Widest 29.812, 29.819, 29.836 deg; from 5 s within 0.0016, 0.0008, 0.0001 deg; residual at most 3.1e-8 | The same; residual at most 5.7e-16 | The same; residual at most 5.7e-16 |
+| Shimmy, parked kicks | Passes; +5 deg: 4.99999999999434, then 4.999999997721498 | Passes with equality: 5.0, then 5.0 ([above](#the-trial)) | Passes with equality in the harness (5.0, then 5.0); through the prototype fails by one unit in the last place, the kick applied as 5.000000000000001 and held ([above](#the-run-of-f)) |
+| Energy, 28 cases (m7-ground-energy.md) | Contact work at most 0 of its allowance in every case; worst solve 2.07e-7 (the stall) | The same, the totals to 0.1 J; worst solve 1.32e-8 (the slow phase) | The same, the totals to 0.1 J; worst solve 1.05e-8 (the slow phase); through production in the trial's own run |
+| Substep halving (m7-substep-halving.md) | Stopping +4.19e-6, ground roll -1.21e-6; residual at most 1.7e-9 | The same (the stop 78.852783 m for 78.852784); residual at most 5.1e-17 | The same changes; the stop 78.852855 m for 78.852784 (71 um longer); residual at most 5.1e-17 |
+| Bumps: shake and loads (m7-bumps-and-materials.md) | Vertical 0.050 to 1.026 m/s² RMS; 1 tick unloaded and 1 sliding at 30 kt on grass; residual at most 1.2e-7 | The same, two loads in their last newton; residual at most 1.1e-16 | The same, some loads in their last newton; residual at most 1.1e-16 |
+| Bumps: rough-grass energy, crossing, parked | Work at most 0 of its allowance; every wheel onto grass at 34.200, 34.425, 34.408 s; parked drift 1.94e-4 m | The same, one load in its last newton | The same, some loads in their last newton and the totals to 0.1 J |
+| Bumps: the unblended edge (production) | Every substep solves; residual 1.2e-7 to 1.8e-7 | The same; residual 5.0e-17 to 6.4e-17 | The same; residual 5.0e-17 to 7.9e-17 |
+| Hard landings, 14 cases (m7-hard-landings.md) | Load factors 2.44 to 11.55, travels and lowest wheels as recorded; residual up to 7.8e-7 (nose first, crabbed 40 deg) | The same; residual at most 1.1e-14 | The same; residual at most 5.5e-15 |
+| Touchdown frames (m7-frame-observations.md) | Slip ratios -1.004, -1.000, -1.000; loads 2236, 4578, 4541 N | The same; the frames' loads differ in their eighth digit (2236.29809 N for 2236.29811) | The same; the frames' loads differ in their ninth digit (2236.29813 N for 2236.29811) |
+| Take-off and landing (m7-adapter-prototype.md) | Lift-off at 36.55 s after a 486 m roll; landing roll 247 m; residual 2.5e-9 and 1.7e-7 | The same; residual 1.1e-16 and 2.0e-16 | The same; residual 1.0e-16 and 2.0e-16 |
+| Production as the prototype (m7-adapter-step2.md) | Identical through production, tick for tick | The same | Identical, in the ten comparisons the suite reaches and in the two the parked kick stops before (the trial's own run) |
+| The replay gate, taxi (m7-replay-gate.md) | Passes; worst solve 9.24e-7 (8% inside the limit) | Passes; worst solve 1.0e-16; the recorded query positions differ in their 13th digit | Passes; worst solve 1.0e-16; the recorded query positions differ in their 13th digit |
+| The replay gate, circuit | Fails at take-off or landing (this finding) | Flies, in all nine flights | Flies, in all nine flights |
 
 ## What reruns and what moves
 
