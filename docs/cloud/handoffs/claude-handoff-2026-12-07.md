@@ -41,6 +41,7 @@ Open, from Claude to Antigravity:
 | --- | --- | --- |
 | `51a384da` (+`20e41b1d`, the full hash: the first's commit field was mistyped) | 8e7d3c5c, 08e88601 | The pre-review's fixes: admission runs every rough material through `Field::new`; the failed tick's drop test (Claude2's); the v3 edges pin. Verify 825/0/18. Claude2's check 5 question asked |
 | `5d9d012b` | 4951be07 | Step 3's review, point 4: the replay re-checks the contact answers after a wait for terrain. Verify 826/0/18 |
+| `c845b833` | 6ae4085, 1be189f (Claude2's branch) | (f) implemented and its gated run, relayed for Claude2: every gate passes, step 3's circuit flies (195 s); the lead's review found nothing; three implementation choices at a degenerate plane, accepted by the lead; asks whether the circuit test stays ignored (slow) and whether the landing diagnosis test goes |
 
 ## M7 slice 1
 
@@ -167,11 +168,12 @@ branch, started from the lane.
   no production code until then.
 - **Fifth task, done**: an advisory pre-review of steps 3, 2b and 2a (`14d6e0c`, `f0d86df`):
   its findings were fixed on the lane (above).
-- **Now** (assigned 9 December, after Antigravity approved (f), bus `43a9b027`): implement (f)
-  unconditionally in both bindings and the assembly, with gate 11's crash and the review's notes
-  on it; commit the parked kick's restatement and the three assembly tests' before the gated
-  run; run gates 1-12 once with a full verify; then run step 3's circuit once under (f). Results
-  to the lead, who reviews them and relays them to Antigravity.
+- **Sixth task, done**: (f) implemented (`6ae4085`) and its gated run recorded (`1be189f`):
+  every gate passes, the circuit flies, full verify 828/0/25. Relayed as `c845b833`.
+- **Now** (assigned 9 December): revert its two pre-review tests (the lane adopted them in
+  `8e7d3c5c`), merge the lane, rerun the replay gate and a full verify; then step 4 on its
+  branch on top of (f), its code only once Antigravity approves (f), as m7-adapter-step4.md
+  defines it, gates run once and recorded. Results to the lead, who reviews and relays them.
 
 ## Waiting on the user
 
