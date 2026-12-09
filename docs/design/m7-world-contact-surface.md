@@ -31,8 +31,9 @@ lanes), so this note is too; the solver's own choice stays in the solver note.
 - **Identity.** A terrain reference's replay identity covers `vectorfs-world-surface-v1`, the
   geoid, the patches, the pavement's hash and the neighboring tiles. A change to the bake's
   geometry or configuration already changes the pavement's hash, so recordings made on the old
-  bake refuse to replay rather than diverge. A change to the sampler's algorithm needs the tag
-  bumped to do the same.
+  bake don't replay rather than diverge: their terrain references no longer match, and replay
+  waits for terrain that never comes (`ReplayProgress::WaitingForTerrain`, indefinitely). A
+  change to the sampler's algorithm needs the tag bumped to do the same.
 
 ## What the measurement found
 
@@ -84,7 +85,8 @@ Each part has a different owner and cost.
 
 **A. The pavement's shape** (the cause of the steep banks). Not frozen. A change to the bake's
 data changes the pavement's hash, but A1 changes the blend in code, so it must bump the
-pavement's identity tags for recordings on today's surface to refuse to replay. It changes the
+pavement's identity tags for recordings on today's surface to stop replaying (they wait for
+terrain that never comes, `WaitingForTerrain`, rather than diverge). It changes the
 rendered airport, so it's the user's call, with captures before it lands.
 
 - A1. Widen the blend by the step it closes, so that no bank is steeper than a stated grade.
@@ -270,8 +272,9 @@ structures' placement and the legacy contact within its reach. The bake's data a
 don't change, so the prototype bumps the pavement's two identity tags in `surface.rs`,
 `vectorfs-pavement-v1` in a terrain reference's replay identity and
 `vectorfs-pavement-surface-v1` in the patch hash, both to `v2`: recordings made on today's
-surface at an airport with a bake refuse to replay, and those without one (KBOS, and every
-runway-only identity) are unchanged.
+surface at an airport with a bake no longer replay (their terrain references don't match, so
+replay waits for terrain that never comes: `WaitingForTerrain`, indefinitely), and those without
+one (KBOS, and every runway-only identity) are unchanged.
 
 The diff, against the lane at `f8e162a`: the bounds and `surface.rs`'s call as in the first,
 the two tags above, and `influence` as below.
