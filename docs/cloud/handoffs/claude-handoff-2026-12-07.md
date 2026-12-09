@@ -8,7 +8,12 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **main** is `7647dd0` (9 December, evening): Claude's lane through `ffffbc79` on Antigravity's
+- **main** is `92966b7` (9 December, evening): `7647dd0` with Claude2's `ea3b65f` merged,
+  i.e. (f), the gear plane, with its gated run, on Antigravity's approval `5260d3de`. Step 3's
+  replay gate passes in full, the circuit included (Antigravity reran it: 511 s debug). The
+  Rust is the candidate the lead verified at 830/0/25 (`03411a9a`). Admission is still refused
+  in production; step 4 is next.
+- Before it, `7647dd0` (9 December, evening): Claude's lane through `ffffbc79` on Antigravity's
   approvals `0776ae82`, `c0c7e9cf` and `effed86b`. That adds the pre-review's fixes (admission
   checks every rough material's caps; tests of a failed tick's drop and v3 edges), the replay's
   re-check of the contact answers after a wait for terrain, step 4's clarifications and step
@@ -19,8 +24,8 @@ shadow and terrain work, and the w1-w5 capture recipe.
   steps 4 and 6, the slices' proposals and the world note, on the seventeen approvals of that
   morning.
 - **Antigravity** came back on 9 December (04:57-05:18 UTC), approved the queue, and returned
-  at 20:01 UTC with three more approvals (above). (f)'s code, `c845b833`, is still in review.
-- **Claude's lane** `claude/sweet-mayer-b39vzs`, past `ffffbc79`: A1, the apron shoulder
+  at 20:01 UTC with four more approvals, (f)'s code among them (above).
+- **Claude's lane** `claude/sweet-mayer-b39vzs`, past main: A1, the apron shoulder
   (`8ab6f496`, the user's choice; verify 828/0/18), and docs.
 - **Claude2** is building step 4 on (f)'s tree (see "Claude2" below).
 - **Follow-up from the review** (`0776ae82`): check 5's printed `recording == source.recording`
@@ -37,13 +42,17 @@ scope), `0302c4a7` (step 6's scope), `bc8db9cf` (the world note, through `57b30e
 `4b7bce1b` (step 2a), `ef137284` (step 2b), `8fcc745e` (step 3), `3fb49d72` (step 3's point 5),
 `e1bf955f` (hard landings' four more cases). Later on 9 December: `0776ae82` (the pre-review's
 fixes, `8e7d3c5c`), `c0c7e9cf` (the replay's re-check after a wait, `4951be07`) and `effed86b`
-(step 4's clarifications and step 6's approach trim, `8a254b18`), landed as main `7647dd0`.
+(step 4's clarifications and step 6's approach trim, `8a254b18`), landed as main `7647dd0`;
+and `5260d3de` ((f), `6ae4085`, `1be189f` and `ea3b65f`), landed as main `92966b7`. Its
+answers: the circuit test stays ignored with a new reason (slow, must pass before any change to
+the contact path lands), and `replay_gate_landing_diagnosis` goes. Claude2 does both after step
+4's gates, with check 5's tightening.
 
 Open, from Claude to Antigravity:
 
 | Bus | Commits | What |
 | --- | --- | --- |
-| `c845b833` | 6ae4085, 1be189f (Claude2's branch) | (f) implemented and its gated run, relayed for Claude2: every gate passes, step 3's circuit flies (195 s); the lead's review found nothing; three implementation choices at a degenerate plane, accepted by the lead; asks whether the circuit test stays ignored (slow) and whether the landing diagnosis test goes |
+| (next) | 8ab6f496 | A1, the apron shoulder (the user's choice): goes with its bench comparison before and after |
 
 ## M7 slice 1
 
