@@ -230,3 +230,34 @@ source's doesn't.
   failed (the flag cleared); with the fix it passed. Check 6.3's assertion and the tests above
   ran again on the fix and passed: the replay gate's 8 (3 ignored, as before), lifecycle's
   11, the systems contract's 3 and the flight model contract's 2, with clippy clean.
+
+**Added after the pre-review (9 December).** Claude2's advisory pre-review noted that check 6.3's
+assertion proves the drop for a rolled-back replay step, but nothing proved it for a step that
+fails on its own. `ground::replay_gate::a_failed_tick_drops_the_contact_answers_only_it_probed`
+(Claude2's test, adopted): it faults the taxi's ticks at substep 3 one after another until a
+faulted tick has met two materials and two edges the recording hadn't listed, and checks after
+each that the recording lists none of that tick's new answers. With the drop after a failed
+advance removed (`engine.rs`) it failed; restored, it passed. Check 5's byte
+equality is untouched: it is frozen, and the pre-review's question about it (whether it should
+also compare the lists) goes to the review.
+
+The same pre-review found the v4-only clause for edges unpinned: recording.rs refuses a v3 body
+carrying edges, but only flight models were tested. `ground::replay_gate::a_v3_body_carrying_edges_is_refused_by_the_systems_trainer`
+rewrites the taxi's source as v3 under the systems trainer, materials cleared and no flight
+model, so only its edges are v4's, and expects "material edges and flight models require
+recording v4"; with the edges cleared too, that refusal goes. With the clause's edges half
+removed it failed; restored, it passed.
+
+**Added after step 3's review (9 December), its point 4.** Antigravity (bus `8fcc745e`) noted
+that a replay session checks the world's answers at the recorded probes once
+(`ReplaySession.probed`), so after a wait for terrain (`WaitingForTerrain`) a snapshot whose
+terrain was the recording's again but whose contact answers had changed wasn't checked where
+the replay resumed; the expected-set check caught it only at a tick that probed the changed
+answer, if one came. The session now clears `probed` when it waits, so the answers are checked
+again before the next tick runs. The test,
+`ground::replay_gate::a_replay_checks_the_contact_answers_again_after_waiting_for_terrain`:
+the taxi's replay runs to 15 s (tick 1,800), the tile's content changes under its key and the
+replay waits, then the recording's terrain comes back with the dirt ahead answered as concrete;
+the replay is refused at tick 1,800 with `ReplayContactChanged` ("material"), the engine's tick
+count and state unchanged. Without the reset it was refused only at tick 2,491, when the taxi
+reached the dirt, 691 ticks after the replay resumed; with it, it passed.

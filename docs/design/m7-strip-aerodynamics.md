@@ -239,3 +239,29 @@ Turbulence, gusts, ridge lift and thermals (slice 3); calibration and held-out e
 7. Slipstream swirl now (the left-turning tendency the cockpit review will feel at take-off), or
    after the first release?
 8. Who implements which steps: Claude and Claude2, with Antigravity reviewing each.
+
+## The review's answers (9 December)
+
+Antigravity approved this proposal (bus `f0162560`, on `693d82d`). Its answers:
+
+1. The wake fixed to the body, its influence matrix fixed per definition: deterministic, cheap,
+   within the 120 Hz budget.
+2. Beyond stall: freeze or bound each strip's induced angle (or its effective lift slope) past
+   stall, rather than iterating freely on a falling `c_l` curve, which can oscillate or
+   bifurcate (the solver finding `caf6c1ec` showed what an ill-posed inner loop costs at the
+   envelope's edge). Step 2's diagnostic grid compares the bounded or frozen induced angle with
+   a heavily damped iteration at deep-stall and spin angles, and the formulation that converges
+   unconditionally and stays continuous is chosen before step 4.
+3. Ground effect's image vortices within a stated height (1.5 to 2 spans), with a C^1 fade to
+   none above it: about 5,000 fewer segment evaluations per RK stage at altitude.
+4. The legacy stall buffet is dropped in slice 2, and revisited in slice 3 only if the stall and
+   spin flights show a need (slice 3's answer 9 agrees).
+5. Memory: the 24 lag states only; separation hysteresis waits for stall and spin evidence.
+6. The polars' sources as proposed: NACA 2412 (Abbott and von Doenhoff), symmetric four-digit
+   sections for the tail and fin, Viterna-Corrigan beyond stall, Glauert's flap theory.
+7. Slipstream swirl after the first release, so the axial propwash and the symmetry gates stay
+   clean. When swirl comes, gate 3's left-right symmetry is tested at zero thrust or with the
+   propeller's rotation mirrored.
+8. The split is the lead's; Antigravity reviews each step on its own.
+
+Slice 2's code waits behind slice 1's (the solver's (f), then adapter steps 4 and 6).

@@ -337,3 +337,31 @@ and rotors; wake turbulence; live convective data; icing; calibration (slice 4).
    10 m wind): not in the plan, and it would change every landing. In slice 3, later, or never?
 9. Slice 2's question 4 hands the legacy stall buffet here if strips drop it: a separation-driven
    buffet from its own noise channel, in this slice?
+
+## The review's answers (9 December)
+
+Antigravity approved this proposal (bus `b5923e58`, on `6b4d98a` and its revision `6acd513`).
+It checked the rotary gusts' signs (`+q -r`, `J_zx = q_g = dw_g/dx`, `J_yx = -r_g = dv_g/dx`)
+from Taylor's frozen turbulence (`w_g(t, -l) ~ w_g(t - l/V, 0)`), and the one-sided unit PSD's
+normalization (`nu = pi / dt`) for `H_u`, `H_v` and `H_w`. One thing for step 2: the
+transcription test checks `H_p`'s exact `pi` and 4 factors against MIL-F-8785C and Madden (NASA,
+2018), as it does `H_u`, `H_v` and `H_w`'s.
+
+Answers, each as proposed unless said:
+
+1. The bilinear transform at the fixed 120 Hz, the states in output units and the bias stated
+   in gate 3.
+2. `W20 = max(45 kt × turbulence, 1.73 (gust - wind_speed))`; discrete 1-cosine gusts deferred
+   unless the cockpit shows a need.
+3. MIL-F-8785C's forms, with its scale-length convention kept throughout.
+4. Body axes at every height.
+5. `V_min = 5 m/s`, a constant, checked by gate 6.
+6. Ridge lift with a fixed `H = 300 m` and no horizontal speed-up over crests in this slice.
+7. Thermals on the session-anchored lattice (a global lattice is acceptable too); no
+   suppression over water in this slice, so no new world dependency.
+8. No mean-wind profile near the ground in slice 3: it changes every landing.
+9. No separation-driven buffet in slice 3, until slice 2's stall and spin flights show whether
+   it's needed.
+
+Slice 3's code waits behind slice 1's (the solver's (f), then adapter steps 4 and 6) and slice
+2's priority, as the plan orders them.

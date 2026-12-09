@@ -99,3 +99,36 @@ What this doesn't say is unchanged from above: a cloud VM isn't the M4, nothing 
 whole 120 Hz frame, the solver's own share isn't separated, and allocations aren't counted.
 Step 6's measurement (m7-adapter-step6.md, gate 3) is the one that decides, against its
 6 ms p99 ceiling and its 0.5 ms solver threshold.
+
+## (f)'s cost per tick (9 December)
+
+Claude2 ran `production_tick_cost` in release, before and after the solver note's (f)
+(m7-solver-convergence.md). Before is the lane at `754a7bb`, with the binding as it was. After
+is Claude2's `ea3b65f`, with (f) and the lane merged. The setup:
+
+- Claude2's cloud VM: 4 cores of an Intel Xeon at 2.30 GHz.
+- Each tree in its own worktree and target directory. The two test binaries were checked to
+  differ.
+- Nothing else running, started with the load average below 1.
+- Four runs each, interleaved.
+
+Both rows change, because (f) went into the prototype too.
+
+Ranges over the four runs, in microseconds:
+
+| Tick, coasting at 15 kt, smooth asphalt | p50 | p95 | p99 | Max |
+| --- | --- | --- | --- | --- |
+| Prototype, before | 497–523 | 523–594 | 536–656 | 556–1 387 |
+| Prototype, (f) | 518–532 | 543–831 | 559–895 | 588–5 804 |
+| Production, before | 518–568 | 543–714 | 548–757 | 573–1 377 |
+| Production, (f) | 529–541 | 566–713 | 582–749 | 706–2 193 |
+
+Production's median moved by −35, +8, +22 and −6 us from pair to pair, a mean of −3 us. The
+before runs alone spread over 50 us. The prototype's moved by −3, +19, +33 and +8 us, a mean of
++14 us, within its own spread before of 27 us. The two large maxima (5.8 ms and 2.2 ms) are
+single spikes that didn't repeat. The p99 is under 0.9 ms in every run.
+
+So whatever (f)'s plane costs per tick is below what four 10 s runs on this VM can resolve,
+about ±15 us at the median. Production's extra over the prototype, about 10 to 45 us at the
+median, is smaller here than on 8 December. Compare within a run, as above. Step 6's
+measurement on the M4 still decides.

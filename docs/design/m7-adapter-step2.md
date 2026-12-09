@@ -369,3 +369,20 @@ unchanged out of `advance_observed`); `live::blended` is the blend from an ECEF 
 the same code; `live::rms` is visible to the tests; `roughness::Chart::project` takes an ECEF
 vector into the chart. In the harness, `Taxi::production` builds what production runs on, for
 both the tick and the strut probe.
+
+### Added after the pre-review (9 December)
+
+Claude2's advisory pre-review of steps 2a, 2b and 3 found that admission checked the roughness
+bands but not each material's caps. The tick's field is built from the roughest material's
+definition, and `Field::new` refuses a definition whose caps can't support its RMS, so only
+that material's caps were checked, and only at every step. A smoother material whose own
+`maximum_gradient` or `maximum_height_sigmas` couldn't hold its RMS was used unchecked: its
+heights are its RMS times the shared field, so its caps can bind where the roughest's don't.
+`checked_installation` now runs each rough material's definition through `Field::new` (whose
+checks don't depend on the seed), so such an installation is refused at admission with
+`InvalidInput("ground roughness caps cannot support achieved RMS")`.
+
+The test, `ground::replay_gate::an_installation_whose_roughness_caps_cannot_hold_is_refused_at_admission`,
+takes the gates' profile (asphalt and dirt rough), shrinks each rough material's gradient cap,
+then its height cap, and expects that refusal each time; the profile as it is passes. With the
+check reduced to `let _ = Field::new(0, r)` it failed; restored, it passed.

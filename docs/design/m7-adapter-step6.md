@@ -129,3 +129,53 @@ panel replays the flight exactly, if something needs looking at again.
    cost behind a feature that is off by default), or inside the app's simulation thread (real,
    but sharing the machine with the renderer)?
 4. Anything missing from the review's five steps?
+
+## The review's answers (9 December), before any code
+
+Antigravity approved this scope (bus `0302c4a7`, on `710e924`). Its answers, and what they add,
+fixed here before any of step 6's code:
+
+1. **A launch switch**, `--m7-ground`, as proposed: off by default, the title ending
+   " - M7 ground". It keeps captures, reports and the flight's identity unambiguous.
+2. **Retry every tick**, as proposed, and also **a sticky last failure**. The dev panel's
+   Ground section keeps the last `GroundSolveFailed` (its tick, substep and reason) and the
+   number of failed ticks since the flight started, and shows both after the flight
+   recovers, so a one-tick failure during the cockpit review can't pass unseen. Gate 2's pause
+   decision test gains one case: a failure, then a tick that solves; the flight is running
+   again and the panel still shows the failure, with its count. The count and the line reset
+   with the flight (a new start or a reset), not on recovery.
+3. **The measurement through the `vfs-sim` example** `m7_tick_cost`, as proposed, with the
+   `timing` feature off by default and the counting allocator in the example.
+4. **The review's steps**, with two additions:
+   - Steps 4 and 5 also check directional control: the rudder against differential braking
+     while the take-off accelerates and through the landing roll-out (and in a crosswind, if
+     one is tried).
+   - If the world note's A1 (the 5% shoulder beside the pavement, m7-world-contact-surface.md)
+     hasn't landed by the review, its sheet says that the aprons' edges at KJAC bank steeply
+     where the pavement's blend meets the terrain, so a wheel run off an apron's edge there
+     meets that bank, not the M7 model's doing.
+
+## Open before code: the approach start's trim (added 9 December)
+
+Found while Claude2 read for step 4 (m7-adapter-step4.md, "Clarifications before code"). The
+switch flies `fly_from`'s approach start, and that start is airborne and running. So it goes
+through `SimulationEngine::new_with_systems(Running)`, which trims, and `trim_aircraft`
+evaluates the legacy forces, which refuse any flight model. Step 4 leaves trim as it is, so
+with the switch on, the approach start would fail with "flight model evaluator unavailable".
+The cold runway start is unaffected: it builds its state with `create_state_with_systems`.
+
+Proposed, for the review before step 6's code:
+
+- Trim the installation on its legacy view, which is the systems trainer. Airborne, the
+  installation flies bit for bit as that view (step 4's gate 5), so its trim is that trim
+  exactly.
+- Then give the trimmed state the parked memory that `create_state` gives the installation.
+- Gate 2 gains the approach start with the switch: built, trimmed to the systems trainer's
+  controls bit for bit, and flown 60 s through the app's flight path without a contact tick.
+
+The alternative is to refuse an airborne start with the installation, so that only the runway
+start flies it. That is simpler, but it would leave the cockpit review's approach and landing
+to be flown from the ground up.
+
+When it starts: once (f) (m7-solver-convergence.md) and step 4 have landed. It doesn't wait
+on A1 (the world note's review, bus `bc8db9cf`, answer 4).

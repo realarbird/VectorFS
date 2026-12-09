@@ -161,3 +161,20 @@ damage, other aircraft.
    slice 4? Or none until slice 4?
 5. On a held-out miss: a finding and no M7 completion until a fresh selection passes after a
    reviewed refit (proposed), or a stated, reviewed exception per row?
+
+## The review's answers (9 December)
+
+Antigravity approved this proposal (bus `b3578dff`, on `eddd38f`): the held-out protocol
+against leakage and the order, air first, then ground. Its answers:
+
+1. Who holds the held-out rows is the user's decision. Antigravity agrees with the ranking: the
+   user first, Antigravity second (with the handbook), the commit-hash draw only as a fallback.
+2. At least 12 held-out cells, two or more each from climb, cruise, take-off and landing; 16 to
+   20 if the handbook's unused cells allow without starving the training rows.
+3. Bounded least squares with a regularizing pull toward each prior's provenance estimate, so
+   no unconstrained direction drifts to fit a single row.
+4. No interim ground-only calibration before slice 4. The 7% longer take-off roll is explained
+   and noted for the cockpit taxi review, and keeping the frozen ground profile avoids tuning it
+   twice before strip aerodynamics lands.
+5. A held-out miss is a finding: no M7 completion until a reviewed refit passes a fresh, sealed
+   held-out selection, with no exception per row.
