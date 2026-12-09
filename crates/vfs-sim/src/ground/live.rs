@@ -354,8 +354,7 @@ pub(super) fn advance_measured(
     let agl = geo.altitude - env.terrain.sample(geo.lat, geo.lon).height_ellipsoid;
     let contact_mode = if public.contact_mode { agl < 3.0 } else { agl < 2.0 };
     let (next, memory, substeps, mean) = if contact_mode {
-        let (next, memory, substeps, mean) = contact(&tick, public, memory, c, autopilot)?;
-        (next, memory, substeps, Some(mean))
+        contact(&tick, public, memory, c, autopilot)?
     } else {
         let next = advance_with_autopilot(&public, c, env, &tick.aircraft, dt, autopilot)?;
         let mut memory = memory;
@@ -392,6 +391,23 @@ pub(super) fn strut_depths(
     let state = rebuild(&tick, &public, &memory)?;
     let struts = bind(&tick, &public, &state, rough)?.struts;
     Ok(std::array::from_fn(|i| struts.contacts[i].map(|c| c.depth_m)))
+}
+
+/// Test-only: one bind at the accepted contact-mode state `s`, its chart held (or the CG's
+/// nearest node where none is), as a substep at `s` binds it: whether each wheel's strut was
+/// bound, for gate 12's count of the terrain samples a bind reads (m7-solver-convergence.md).
+/// Nothing before the bind samples the terrain.
+#[cfg(test)]
+pub(super) fn bound(
+    s: &SimulationState,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+    profile: &GroundHandlingDefinition,
+) -> Result<[bool; 3], SimError> {
+    let (tick, public, state, chart) = accepted(s, env, a, profile)?;
+    let rough = tick.field.as_ref().map(|field| Rough { field, chart: &chart });
+    let struts = bind(&tick, &public, &state, rough)?.struts;
+    Ok(std::array::from_fn(|i| struts.contacts[i].is_some()))
 }
 
 /// The accepted state `s` as a tick sees it: the tick's views, the legacy part of `s`, the
@@ -433,7 +449,7 @@ pub(crate) fn sensed_force(
 ) -> Result<Vec3, SimError> {
     let (tick, public, state, chart) = accepted(s, env, a, profile)?;
     let rough = tick.field.as_ref().map(|field| Rough { field, chart: &chart });
-    Ok(prepare(&tick, &public, &state, controls, PHYSICS_DT / 4.0, rough)?.1)
+    Ok(prepare(&tick, &public, &state, controls, PHYSICS_DT / 4.0, rough)?.0)
 }
 
 /// The sensors at the accepted state `s`, read with `controls` (m7-adapter-step3.md, item 3):
@@ -503,7 +519,7 @@ pub(crate) fn frame(
         return Ok(GroundHandlingFrame { wheels });
     }
     let rough = tick.field.as_ref().map(|field| Rough { field, chart: &chart });
-    let Binding { assembly, struts, mass, materials } = bind(&tick, &public, &state, rough)?;
+    let Binding { assembly, struts, mass, materials, .. } = bind(&tick, &public, &state, rough)?;
     let rolling = materials.map(|m| m.map_or(0.0, |m| m.rolling_resistance));
     let held = support(&state, &struts, &mass, &tick.gear, rolling, profile.rolling_reference_speed_mps)?;
     let found = materials.map(|m| m.map(|m| (m.material, m.inferred)));
@@ -561,14 +577,18 @@ pub(super) fn observed(
     Ok(GroundHandlingFrame { wheels })
 }
 
-/// The tick in contact mode, from the legacy view of the accepted state and its memory.
+/// The tick in contact mode, from the legacy view of the accepted state and its memory, with the
+/// mean force without gravity its substeps applied (None if it flew none). A substep whose
+/// gear plane is degenerate with a wheel inside the contact band isn't flown: the flight ends
+/// there as crashed, as the crash rule ends it, the substeps already flown standing
+/// (m7-solver-convergence.md, "The degenerate plane").
 fn contact(
     tick: &Tick,
     public: SimulationState,
     mut memory: GroundHandlingState,
     c: &Controls,
     autopilot: bool,
-) -> Result<(SimulationState, GroundHandlingState, Substeps, Vec3), SimError> {
+) -> Result<(SimulationState, GroundHandlingState, Substeps, Option<Vec3>), SimError> {
     let chart = match memory.roughness_chart {
         Some(node) => Chart::nearest(node[0], node[1])?,
         None => {
@@ -587,9 +607,14 @@ fn contact(
     let mut substeps = Vec::with_capacity(4);
     let mut force = [0.0; 3];
     for i in 0..4 {
+        let before = legacy.clone();
         crate::systems::prepare(&mut legacy, c, &tick.aircraft, h, autopilot);
         fault_at(i)?;
-        let (prepared, applied) = prepare(tick, &legacy, &state, c, h, rough)?;
+        let (applied, prepared) = prepare(tick, &legacy, &state, c, h, rough)?;
+        let Some(prepared) = prepared else {
+            legacy = SimulationState { crashed: true, ..before };
+            break;
+        };
         let (limits, assembly) = (prepared.limits, prepared.assembly);
         let (next, diagnostics) = substep(&state, policy, h, prepared).map_err(|f| failed(i, f))?;
         // What the integrator applied over the substep without gravity: the masked forces, the
@@ -619,7 +644,7 @@ fn contact(
         }
     }
     let memory = memory_of(tick, &state, memory.roughness_chart)?;
-    let mean = scale(force, 1.0 / substeps.len() as f64);
+    let mean = (!substeps.is_empty()).then(|| scale(force, 1.0 / substeps.len() as f64));
     Ok((legacy, memory, substeps, mean))
 }
 
@@ -831,20 +856,26 @@ pub(super) fn blended(
     blend(here_rms_m, beyond_rms_m, distance_m, chart.project(gradient_ecef), EDGE_BLEND_M)
 }
 
-/// What [`bind`] finds under the wheels: the tyres' rows and mass on the canonical surface, the
-/// struts' contacts on the roughened one, and each wheel's material.
+/// What [`bind`] finds under the wheels: the tires' rows and mass on the gear's plane, the
+/// struts' contacts on their own surfaces, and each wheel's material; and whether the gear's
+/// plane is degenerate with a wheel inside the contact band, where no wheel has rows and the
+/// tick's substep ends the flight as crashed.
 struct Binding {
     assembly: Assembly,
     struts: Assembly,
     mass: Mass,
     materials: [Option<Friction>; 3],
+    degenerate: bool,
 }
 
-/// The surfaces under the wheels at `s`'s pose, from the world. Without a field the struts
-/// stand on the canonical surface, as the tyres' rows do (step 2a). With one, each strut stands
-/// on the canonical surface raised by the field under its wheel, its normal tilted by the
-/// field's gradient, and the tyres' rows stay on the canonical surface under it, as in the
-/// harness (m7-bumps-and-materials.md).
+/// The surfaces under the wheels at `s`'s pose, from the world (m7-solver-convergence.md, "The
+/// proposal", candidate (f)). The canonical sample under each wheel's centre, all three first;
+/// then every tire's rows on the plane through the three samples' ground points, each wheel's
+/// centre height above it from the CG's, and each strut on its own surface: the canonical
+/// surface, or with a field that surface raised by the field under its wheel, its normal tilted
+/// by the field's gradient (m7-bumps-and-materials.md). A wheel is bound only inside the contact
+/// band of its strut's surface. Where the three ground points' triangle is degenerate and a
+/// wheel is inside the band, no wheel has rows and the binding says so.
 fn bind(tick: &Tick, legacy: &SimulationState, s: &State, rough: Option<Rough>) -> Result<Binding, SimError> {
     let steering = tick.profile.steering.as_ref().ok_or(SimError::InvalidInput("ground steering"))?;
     let body = mass_properties(&tick.aircraft, legacy.fuel);
@@ -853,8 +884,7 @@ fn bind(tick: &Tick, legacy: &SimulationState, s: &State, rough: Option<Rough>) 
     #[cfg(test)]
     let mut canonical_surfaces = [None; 3];
     let terrain = &tick.env.terrain;
-    // The solver-convergence trial's one plane for every tyre's rows: the canonical surface
-    // under the CG, and the CG's height above it (test-only, off unless the trial sets it).
+    // Test-only comparison: candidate (c)'s plane under the CG (off unless the switch sets it).
     let common = super::assembly::one_plane().then(|| {
         let at = from_ecef(s.position_ecef);
         let sample = terrain.sample(at.lat, at.lon);
@@ -862,27 +892,24 @@ fn bind(tick: &Tick, legacy: &SimulationState, s: &State, rough: Option<Rough>) 
         let plane = to_ecef(at.lat, at.lon, sample.height_ellipsoid);
         (up_ecef, plane, dot(up_ecef, sub(s.position_ecef, plane)))
     });
-    // Candidate (f)'s trial: the plane through the three wheels' canonical ground points
-    // instead (test-only, off unless the trial sets it).
-    let gear_plane = if super::assembly::gear_plane() {
+    // The canonical sample under each wheel's centre, before any wheel's surface is built.
+    let sampled =
+        Assembly::centres(&body, &tick.aircraft.gear, Some(steering), s.caster_angle)?.map(|centre| {
+            let centre_ecef = add(s.position_ecef, rotate(s.attitude, centre));
+            let at = from_ecef(centre_ecef);
+            (centre_ecef, at.lat, at.lon, terrain.sample(at.lat, at.lon))
+        });
+    // (f)'s plane through the three ground points.
+    let gear_plane = super::assembly::gear_plane().then(|| {
         let at = from_ecef(s.position_ecef);
-        Some(super::assembly::gear_plane_through(
-            s.attitude,
+        super::assembly::gear_plane_through(
+            sampled.each_ref().map(|(_, lat, lon, sample)| to_ecef(*lat, *lon, sample.height_ellipsoid)),
             s.position_ecef,
-            &body,
-            &tick.aircraft.gear,
-            Some(steering),
-            s.caster_angle,
             scale(ned_basis(at.lat, at.lon)[2], -1.0),
-            |x| {
-                let at = from_ecef(x);
-                to_ecef(at.lat, at.lon, terrain.sample(at.lat, at.lon).height_ellipsoid)
-            },
-        )?)
-    } else {
-        None
-    };
-    let degenerate = matches!(gear_plane, Some(None));
+        )
+    });
+    let degenerate_plane = matches!(gear_plane, Some(None));
+    let mut degenerate = false;
     let common = common.or(gear_plane.flatten());
     let rows_on = |canonical: Surface, centre: Vec3, centre_ecef: Vec3| match common {
         Some((up_ecef, plane, cg_height_m)) => Surface {
@@ -904,72 +931,70 @@ fn bind(tick: &Tick, legacy: &SimulationState, s: &State, rough: Option<Rough>) 
         |g, centre| {
             let index =
                 tick.gear.iter().position(|x| x.id == g.id).ok_or(SimError::InvalidInput("ground gear"))?;
-            let centre_ecef = add(s.position_ecef, rotate(s.attitude, centre));
-            let at = from_ecef(centre_ecef);
-            let sample = terrain.sample(at.lat, at.lon);
+            let (centre_ecef, lat, lon, sample) = &sampled[index];
+            let (centre_ecef, lat, lon) = (*centre_ecef, *lat, *lon);
             let up_ecef = unit(sample.normal);
-            let plane = to_ecef(at.lat, at.lon, sample.height_ellipsoid);
+            let plane = to_ecef(lat, lon, sample.height_ellipsoid);
             let centre_height_m = dot(up_ecef, sub(centre_ecef, plane));
             let canonical = Surface { up_ecef, centre_height_m };
-            let Some(rough) = rough else {
-                if centre_height_m - g.radius > CONTACT_BAND_M {
-                    return Ok(None);
+            let strut = match rough {
+                None => {
+                    if centre_height_m - g.radius > CONTACT_BAND_M {
+                        return Ok(None);
+                    }
+                    let detail = terrain.contact_material(lat, lon);
+                    let resolved = material::resolve(sample, detail.as_ref(), tick.profile)?;
+                    materials[index] = Some(Friction {
+                        material: resolved.material,
+                        inferred: resolved.inferred,
+                        static_friction: resolved.static_friction,
+                        kinetic_friction: resolved.kinetic_friction,
+                        rolling_resistance: resolved.rolling_resistance,
+                    });
+                    canonical
                 }
-                if degenerate {
-                    return Err(SimError::InvalidInput("ground gear plane"));
+                Some(rough) => {
+                    let detail = terrain.contact_material(lat, lon);
+                    let resolved = material::resolve(sample, detail.as_ref(), tick.profile)?;
+                    let here = resolved.roughness.map_or(0.0, |r| r.height_rms_m);
+                    let edge = terrain.contact_material_edge(lat, lon);
+                    let xy = rough.chart.locate(centre_ecef);
+                    let strut =
+                        match rough.chart.faded(xy, envelope(tick.profile, rough.chart, here, edge)?)? {
+                            None => canonical,
+                            Some(faded) => {
+                                let bump = rough.field.sample(xy, faded)?;
+                                let ground = add(plane, scale(up_ecef, bump.height_m));
+                                let up = rough.chart.roughened_normal(up_ecef, bump);
+                                Surface { up_ecef: up, centre_height_m: dot(up, sub(centre_ecef, ground)) }
+                            }
+                        };
+                    if strut.centre_height_m - g.radius > CONTACT_BAND_M {
+                        return Ok(None);
+                    }
+                    materials[index] = Some(Friction {
+                        material: resolved.material,
+                        inferred: resolved.inferred,
+                        static_friction: resolved.static_friction,
+                        kinetic_friction: resolved.kinetic_friction,
+                        rolling_resistance: resolved.rolling_resistance,
+                    });
+                    strut
                 }
-                let detail = terrain.contact_material(at.lat, at.lon);
-                let resolved = material::resolve(&sample, detail.as_ref(), tick.profile)?;
-                materials[index] = Some(Friction {
-                    material: resolved.material,
-                    inferred: resolved.inferred,
-                    static_friction: resolved.static_friction,
-                    kinetic_friction: resolved.kinetic_friction,
-                    rolling_resistance: resolved.rolling_resistance,
-                });
-                strut_surfaces[index] = Some(canonical);
-                #[cfg(test)]
-                {
-                    canonical_surfaces[index] = Some(canonical);
-                }
-                return Ok(Some(rows_on(canonical, centre, centre_ecef)));
             };
-            let detail = terrain.contact_material(at.lat, at.lon);
-            let resolved = material::resolve(&sample, detail.as_ref(), tick.profile)?;
-            let here = resolved.roughness.map_or(0.0, |r| r.height_rms_m);
-            let edge = terrain.contact_material_edge(at.lat, at.lon);
-            let xy = rough.chart.locate(centre_ecef);
-            let strut = match rough.chart.faded(xy, envelope(tick.profile, rough.chart, here, edge)?)? {
-                None => canonical,
-                Some(faded) => {
-                    let bump = rough.field.sample(xy, faded)?;
-                    let ground = add(plane, scale(up_ecef, bump.height_m));
-                    let up = rough.chart.roughened_normal(up_ecef, bump);
-                    Surface { up_ecef: up, centre_height_m: dot(up, sub(centre_ecef, ground)) }
-                }
-            };
-            if strut.centre_height_m - g.radius > CONTACT_BAND_M {
-                return Ok(None);
-            }
-            if degenerate {
-                return Err(SimError::InvalidInput("ground gear plane"));
-            }
-            materials[index] = Some(Friction {
-                material: resolved.material,
-                inferred: resolved.inferred,
-                static_friction: resolved.static_friction,
-                kinetic_friction: resolved.kinetic_friction,
-                rolling_resistance: resolved.rolling_resistance,
-            });
             strut_surfaces[index] = Some(strut);
             #[cfg(test)]
             {
                 canonical_surfaces[index] = Some(canonical);
             }
+            if degenerate_plane {
+                degenerate = true;
+                return Ok(None);
+            }
             Ok(Some(rows_on(canonical, centre, centre_ecef)))
         },
     )?;
-    let struts = if rough.is_none() && !super::assembly::trial_on() {
+    let struts = if rough.is_none() && !super::assembly::struts_apart() {
         assembly
     } else {
         Assembly::from_gear(
@@ -983,7 +1008,7 @@ fn bind(tick: &Tick, legacy: &SimulationState, s: &State, rough: Option<Rough>) 
         .0
     };
     #[cfg(test)]
-    if super::assembly::trial_on() {
+    if super::assembly::struts_apart() && super::solver::capture::stats_on() {
         let as_is = Assembly::from_gear(
             s.attitude,
             &body,
@@ -995,9 +1020,12 @@ fn bind(tick: &Tick, legacy: &SimulationState, s: &State, rough: Option<Rough>) 
         .0;
         super::solver::capture::moved(super::assembly::rows_moved(s.attitude, &as_is, &assembly, &struts));
     }
-    Ok(Binding { assembly, struts, mass, materials })
+    Ok(Binding { assembly, struts, mass, materials, degenerate })
 }
 
+/// The force a substep at `s` applies without gravity or the tires (ECEF, N), and its solver
+/// input: None where the gear's plane is degenerate with a wheel in the band (no wheel has
+/// rows, and the substep isn't solved; the force stands, the struts on their own surfaces).
 fn prepare<'a>(
     tick: &'a Tick,
     legacy: &SimulationState,
@@ -1005,15 +1033,18 @@ fn prepare<'a>(
     controls: &Controls,
     h: f64,
     rough: Option<Rough>,
-) -> Result<(Prepared<'a>, Vec3), SimError> {
+) -> Result<(Vec3, Option<Prepared<'a>>), SimError> {
     let steering = tick.profile.steering.as_ref().ok_or(SimError::InvalidInput("ground steering"))?;
-    let Binding { assembly, struts, mass, materials } = bind(tick, legacy, s, rough)?;
+    let Binding { assembly, struts, mass, materials, degenerate } = bind(tick, legacy, s, rough)?;
     let rolling = materials.map(|m| m.map_or(0.0, |m| m.rolling_resistance));
     let held = support(s, &struts, &mass, &tick.gear, rolling, tick.profile.rolling_reference_speed_mps)?;
     let forces = evaluate_forces_faded_downwash(&probe(legacy, s), controls, tick.env, &tick.smooth)?;
     let at = from_ecef(s.position_ecef);
     let gravity = scale(ned_basis(at.lat, at.lon)[2], normal_gravity(at.lat, at.altitude));
     let applied: Vec3 = add(rotate(s.attitude, forces.force), held.loads.force_ecef);
+    if degenerate {
+        return Ok((applied, None));
+    }
     let loads = Loads {
         force_ecef: applied,
         gravity_ecef: gravity,
@@ -1042,5 +1073,5 @@ fn prepare<'a>(
         caster: Some((steering.caster_limit_rad, steering.trail_m)),
         linkage: Some(Linkage { definition: steering, pedal: controls.rudder.clamp(-1.0, 1.0) }),
     };
-    Ok((prepared, applied))
+    Ok((applied, Some(prepared)))
 }

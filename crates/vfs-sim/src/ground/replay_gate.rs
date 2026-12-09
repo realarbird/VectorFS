@@ -20,7 +20,7 @@ use crate::{
 };
 use sha2::{Digest, Sha256};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     sync::{
         Arc, Mutex, OnceLock,
         atomic::{AtomicBool, Ordering},
@@ -553,7 +553,7 @@ fn replay_gate_landing_diagnosis() {
             let out = out.clone();
             std::thread::Builder::new()
                 .name(format!("diagnosis-{name}"))
-                .spawn(move || diagnose(name, aircraft, seed, Flight::Circuit, Mode::Off, out))
+                .spawn(move || diagnose(name, aircraft, seed, Flight::Circuit, Mode::AsIs, out))
                 .unwrap()
         })
         .collect();
@@ -593,12 +593,13 @@ fn tick_context(
     )
 }
 
-/// Not the gate: the solver-convergence note's trial of one plane for every tyre's rows
-/// (m7-solver-convergence.md), off, on, each of its halves alone and as first flown, and
-/// candidate (f) with its two mutations, over the taxi and the circuit at eight seeds with
-/// roughness and one without, each flight on its own thread. With `VFS_SOLVER_STATS` naming a
-/// directory each flight's solves are summarized there; with `VFS_SOLVER_CAPTURE` naming one,
-/// each flight with the trial on writes its capture there.
+/// Not the gate: the solver-convergence note's trial (m7-solver-convergence.md) in each mode of
+/// the test-only switch: the binding before (f) (as-is), (c), each of (c)'s halves alone and
+/// as first flown, (f) as bound, and (f)'s two mutations, over the taxi and the circuit at
+/// eight seeds with roughness and one without, each flight on its own thread. With
+/// `VFS_SOLVER_STATS` naming a directory each flight's solves are summarized there; with
+/// `VFS_SOLVER_CAPTURE` naming one, each flight in a mode other than as-is writes its capture
+/// there.
 /// By hand: `cargo test -p vfs-sim replay_gate_common_plane_trial -- --ignored --nocapture`.
 #[test]
 #[ignore = "trial; by hand"]
@@ -618,7 +619,7 @@ fn replay_gate_common_plane_trial() {
     cases.push(("circuit-smooth-172".to_owned(), smooth, 172, Flight::Circuit));
     let out = std::env::var_os("VFS_SOLVER_CAPTURE").map(std::path::PathBuf::from);
     let modes = [
-        ("as-is", Mode::Off),
+        ("as-is", Mode::AsIs),
         ("both", Mode::Both),
         ("plane-only", Mode::PlaneOnly),
         ("signed-only", Mode::SignedOnly),
@@ -635,7 +636,7 @@ fn replay_gate_common_plane_trial() {
         .flat_map(|mode| cases.clone().into_iter().map(move |case| (mode, case)))
         .map(|((label, mode), (name, aircraft, seed, flight))| {
             let name = format!("{label}-{name}");
-            let out = out.clone().filter(|_| mode != Mode::Off);
+            let out = out.clone().filter(|_| mode != Mode::AsIs);
             std::thread::Builder::new()
                 .name(format!("trial-{name}"))
                 .spawn(move || diagnose(&name, aircraft, seed, flight, mode, out))
@@ -648,7 +649,7 @@ fn replay_gate_common_plane_trial() {
 }
 
 /// One case of [`replay_gate_landing_diagnosis`] or the trial: `flight` until its script ends
-/// or a tick pauses, with the trial in `mode`, and its capture written to `out` when given.
+/// or a tick pauses, the switch in `mode`, and its capture written to `out` when given.
 /// Returns the case's line.
 fn diagnose(
     name: &str,
@@ -660,7 +661,7 @@ fn diagnose(
 ) -> String {
     use super::solver::capture::Capture;
     let _admit = Admit::new();
-    super::assembly::trial::MODE.with(|c| c.set(mode));
+    super::assembly::trial::MODE.with(|c| c.set(Some(mode)));
     let capture = Capture::new(1e-7);
     let world = World::new(0, Change::None);
     let (mut engine, running) = engine_with(world.clone(), flight.start_m(), aircraft, seed);
@@ -1325,6 +1326,46 @@ fn replay_gate_the_lists_hold_what_the_world_answered() {
             "{list}: {refusal:?}"
         );
     }
+}
+
+/// m7-solver-convergence.md, gate 12, the recording's half: the taxi records the terrain,
+/// material and edge identities it recorded before the gear's plane, one, two and two. The
+/// world's one tile, at its identity; its explicit asphalt and dirt; and the asphalt-dirt
+/// edge, answered from either side.
+#[test]
+fn replay_gate_the_taxi_records_the_same_identities() {
+    let _admit = Admit::new();
+    let body = &source(Flight::Taxi).recording.body;
+    let world = World::new(0, Change::None);
+    let start = world.sample(START_LAT, START_LON);
+    let terrain: Vec<_> = body
+        .terrain
+        .iter()
+        .map(|t| {
+            (t.tile_key.clone(), t.patch_hash.clone(), t.content_identity.clone(), format!("{:?}", t.quality))
+        })
+        .collect();
+    let identity = world.replay_identity(START_LAT, START_LON).unwrap();
+    let tile = start.tile_key.clone();
+    assert_eq!(terrain, [(tile.clone(), start.patch_hash, identity, format!("{:?}", start.quality))]);
+    let code = crate::recording::material_code;
+    let materials: BTreeSet<_> = body.materials.iter().map(|m| m.identity()).collect();
+    let edges: BTreeSet<_> = body.edges.iter().map(|e| e.identity()).collect();
+    assert_eq!(
+        materials,
+        BTreeSet::from([
+            (tile.clone(), ASPHALT_ID.to_owned(), code(GroundMaterial::Asphalt), false),
+            (tile.clone(), DIRT_ID.to_owned(), code(GroundMaterial::Dirt), false),
+        ])
+    );
+    assert_eq!(
+        edges,
+        BTreeSet::from([
+            (tile.clone(), EDGE_ID.to_owned(), code(GroundMaterial::Asphalt)),
+            (tile, EDGE_ID.to_owned(), code(GroundMaterial::Dirt)),
+        ])
+    );
+    eprintln!("terrain {terrain:?}; materials {materials:?}; edges {edges:?}");
 }
 
 /// The contract tests' positive case (m7-live-adapter.md, section 1), only while admitted: the

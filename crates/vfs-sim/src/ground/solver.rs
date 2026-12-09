@@ -658,6 +658,13 @@ pub(crate) mod capture {
         MOVED.with(|m| m.set(m.get().max(metres.abs())));
     }
 
+    /// Whether `VFS_SOLVER_STATS` names a directory for this test run, read once: the bindings
+    /// measure how far (f) moved the rows ([`moved`]) only then.
+    pub(crate) fn stats_on() -> bool {
+        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *ON.get_or_init(|| std::env::var_os("VFS_SOLVER_STATS").is_some())
+    }
+
     /// Keeps this thread's solves while it lives: the latest [`RECENT`], every failure, and every
     /// solve whose residual reaches `keep_from_mps`; and every solve's residual.
     pub(crate) struct Capture;

@@ -2,11 +2,12 @@
 
 Claude2, 8 December 2026. A diagnosis and a proposal for the lead's and Antigravity's review.
 
-Nothing here changes a solve: the solver, the binding and every frozen tolerance (48 sweeps,
-1e-6 m/s) are as they were. The capture, the replica and the trial below are test-only, and
-the trial's switch is off unless a test sets it. Every number from the trial is exploration,
-run before the gates were written; the gates' own results come from one run of the
-proposal, (f) since 9 December, after this note's review.
+Until 9 December nothing here changed a solve. Since then the proposal, (f), is implemented
+in both bindings and the assembly, in every build, and changes every contact solve's bits; the
+solver and every frozen tolerance (48 sweeps, 1e-6 m/s) are as they were. The capture, the
+replica, the stats and the switch below are test-only. Every number from the trial is
+exploration, run before the gates were written; the gates' own results come from one run of
+the proposal, (f), after this note's review.
 
 Revised 8 December 2026: [Real terrain under the gear](#real-terrain-under-the-gear), a
 measurement of (c) on KJAC's surface, defined and committed before it ran, then run once.
@@ -33,6 +34,14 @@ to the review. (c)'s proposal and its data stay as the record
 Revised once more 9 December 2026: gate 9's two mutations that hadn't been tried under (f),
 flown as exploration before any gated run ([item 8](#the-run-of-f)). Both fail, as gate 9
 predicts.
+
+Revised 9 December 2026, after the review (Antigravity's answers, relayed by the lead, bus
+43a9b027), and before the gated run: (f) is implemented as [the proposal](#the-proposal)
+defines it, and the review's decisions are written in where they apply
+([What the review decided](#what-the-review-decided)): the parked kick's check restated
+against the kick as applied, with gate 6 following it; the three assembly tests restated;
+the degenerate plane as a crash approved, with two notes; KJAC a reported diagnostic. Gates
+11 and 12's tests are written with the change. All of it is committed before the gated run.
 
 ## The finding
 
@@ -454,6 +463,27 @@ ends at the state it started from), and the engine pauses with its existing
 `PauseReason::Crashed`. A reset is the way on, as after any crash. That is a production behavior
 once contact mode is admitted, so it's for the review and the user.
 
+Approved by the review as proposed (bus 43a9b027): twice the area under 0.4 m^2, or not a
+number, with a wheel inside the band ends the flight as crashed; with no wheel in the band the
+flight flies on. With two notes:
+
+- (a) 0.4 m^2 is a tenth of the trainer's level gear triangle, about 4.0 m^2 (the nose 1.65 m
+  ahead of the mains, the mains 2.44 m apart). For another aircraft the bound would be a tenth
+  of its own level twice-area.
+- (b) Past about 96 degrees (inverted) the twice-area can rise back over 0.4 m^2, the
+  triangle's normal `m` turned down, against the CG's up, before the binding turns it up.
+  Gate 11 stays as specified for slice 1, and this is noted.
+
+As implemented, in both bindings: each wheel's strut and material are still bound inside the
+band, its rows not, and the binding reports the plane degenerate
+(`assembly::DEGENERATE_TWICE_AREA_M2`). The substep isn't solved: the tick's state goes back to
+where it was before that substep's systems step, marked crashed, as the crash rule's check
+after a substep marks it. The force the airframe feels without the tires (the masked
+aerodynamics and the struts' support) is still read at the pose, so the engine's sensors read
+it there after the crash, as they do with no mean force held; a frame observation there
+reports no tire in contact, each wheel's material still found. The bare harness, which has no
+crash rule (`Taxi::new` without the prototype), refuses such a substep with an error instead.
+
 ### Why the gear's plane, not the CG's
 
 In the gates' world the two do the same: (f)'s trial did what (c)'s did, every circuit flying
@@ -500,6 +530,9 @@ the same way. The three build their wheels' surfaces by hand, so the restatement
 on which candidate makes the plane. They failed under (f) in the trial, as they must, and no
 other assembly test did.
 
+Restated so with (f)'s implementation, before the gated run, as the review approved (bus
+43a9b027), each with a comment citing this section; no other assertion or tolerance changes.
+
 ### The parked kick's check, for review
 
 The shimmy gate's parked kick (m7-taxi-steering.md;
@@ -524,6 +557,12 @@ bindings, is within it. The other option is the nominal angle with a stated tole
 1e-12 degrees. It's a slice 1 gate already on main, so the user sees the restatement too. Gate
 6 follows whichever the review decides; either way the gates re-baseline under (f), as they
 would have under (c).
+
+The review's decision (bus 43a9b027): restated against the kick as applied,
+`bound <= k.start.abs().max(1.0)`, with no tolerance. It is restated so with (f)'s
+implementation, before the gated run, in the one function that the harness's, the
+prototype's and production's runs of the parked kick share, and gate 6 follows it. The lead
+puts the restatement to the user, a slice 1 gate on main being changed.
 
 ## (c), the first proposal
 
@@ -1328,6 +1367,25 @@ between (c) and a plane that follows the gear is the proposal's now. What stays 
 - **The world's normal** stays the world's finding, the lead's, apart from this note; (f)
   doesn't depend on it.
 
+#### What the review decided
+
+Antigravity's answers, relayed by the lead on 9 December 2026 (bus 43a9b027), before the gated
+run:
+
+1. **KJAC** stays a reported diagnostic, not a pass/fail gate.
+2. **The parked kick's check** is restated against the kick as applied,
+   `bound <= k.start.abs().max(1.0)`, with no tolerance
+   ([above](#the-parked-kicks-check-for-review)). The lead flags it to the user.
+3. **The degenerate plane as a crash** is approved as gate 11 states it, with notes (a) and (b)
+   ([The degenerate plane](#the-degenerate-plane)).
+4. **(f) lands alone.** Gate 4 names every residual of 1e-12 m/s or more with its mechanism.
+   Candidate (e) ([Candidates](#candidates)) is deferred unless a handover's residual passes
+   5e-7 m/s.
+5. **The test-only scaffolding stays** (the capture, the replica, `VFS_SOLVER_STATS`, the KJAC
+   measurement and gate 9's mutation switch), provided builds outside the tests compile (f)
+   unconditionally, with no runtime switch or environment check.
+6. **Gate 9's mutations** were checked complete.
+
 #### What the world side's fix would leave
 
 The world side's numbers, not (f)'s gate data. The lead reran this note's KJAC measurement
@@ -1351,7 +1409,9 @@ With the world's fix, (f)'s concern on KJAC is the grass only, mostly the DEM's 
 ## Gates
 
 Rewritten for (f) on 9 December 2026, before (f) exists outside the trial, and to be run once on
-(f) as proposed, at the frozen 48 sweeps and 1e-6 m/s. Nothing is adjusted after a result. The
+(f) as proposed, at the frozen 48 sweeps and 1e-6 m/s. The review approved them (bus 43a9b027)
+with its decisions ([What the review decided](#what-the-review-decided)): gate 6 follows the
+parked kick's restatement, and gate 11 stands as proposed. Nothing is adjusted after a result. The
 trial's numbers above are exploration; these gates' results are the ones the review judges, and
 the note's revision will report them beside the trial's. They are the gates written for (c)
 (eb098af; never run), rewritten: gates 1 to 5, 7 and 8 are (c)'s, for (f); gate 6 follows the
@@ -1385,6 +1445,7 @@ accounts for every residual.
 5. **Slice 1's gates.** The whole vfs-sim suite passes with its thresholds unchanged. The only
    assertions that change are the three restated for (c), in the words written there, and the
    parked kick's check, if the review restates it before the run, in the words it decides.
+   (The review restated it: gate 6.)
    Every slice 1 gate's printed numbers are listed beside its last run's, as in
    [the table below](#slice-1s-gates-today-and-in-the-trial), with (f)'s column replaced by
    the gated run's.
@@ -1394,6 +1455,7 @@ accounts for every residual.
    through both bindings. If the review keeps it as written, the trial says it fails through
    the prototype by a unit in the last place of the kick. The gated run's result stands either
    way: a failure is a finding for the review, not a reason to restate the check after the run.
+   The review restated it before the run (bus 43a9b027): `bound <= k.start.abs().max(1.0)`.
 7. **Legacy untouched.** The golden corpus's 13 comparison tests pass with their sorted
    SHA-256 (821a53d7...a3a99e3) unchanged; `terrain.rs` has no diff; contact mode off flies
    the legacy path bit for bit (`production_flies_the_legacy_airborne_path_bit_for_bit`).
@@ -1420,11 +1482,14 @@ accounts for every residual.
     wheel inside the contact band and the CG over 0.4 m above the ground, through the harness
     and through production's engine. The tick ends with the state crashed and the engine
     paused with `PauseReason::Crashed`, not `GroundSolveFailed` or an error. Raised clear of
-    the band at the same attitude, it flies the tick on.
+    the band at the same attitude, it flies the tick on. Approved as proposed (bus 43a9b027).
+    The test: `taxi::tests::a_degenerate_gear_plane_ends_the_flight_as_crashed`.
 12. **Nothing new read.** A test-only counting sampler over one bind at a pose with every wheel
     inside the band, and one with none, counts three terrain samples, at the wheels' centers'
     latitudes and longitudes, as today. The replay gate's taxi records the same terrain,
-    material and edge identities as today's (1, 2 and 2).
+    material and edge identities as today's (1, 2 and 2). The tests:
+    `taxi::tests::a_bind_samples_the_terrain_under_each_wheel_once` and
+    `replay_gate::replay_gate_the_taxi_records_the_same_identities`.
 
 ### Slice 1's gates, today and in the trial
 
@@ -1466,7 +1531,7 @@ gear plane's tilt, so every contact solve's bits move. Nothing outside the M7 co
   numbers are re-recorded in their notes beside the old ones; their thresholds don't change.
   Gate 5 lists them.
 - **Restated, before the run, as written above:** the three assembly tests of the clear-wheel
-  rule, and the parked kick's check if the review restates it.
+  rule, and the parked kick's check, as the review restated it.
 - **Step 3's taxi margin** (m7-adapter-step3.md, 79fc4be): 9.24e-7 m/s today; the trial
   gives 1.0e-16 under (f), as under (c).
 - **The hard landings' stall** (m7-hard-landings.md, cbc7ea3): the fourteen touchdowns'
