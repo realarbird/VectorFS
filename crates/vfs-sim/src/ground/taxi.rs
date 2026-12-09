@@ -3257,8 +3257,32 @@ pub(super) mod tests {
                 prototype.len(),
                 production.len()
             );
-            eprintln!("{name}: {} live ticks, identical through production", prototype.len());
+            eprintln!(
+                "{name}: {} live ticks, identical through production, trace {}",
+                prototype.len(),
+                digest(&production)
+            );
         }
+    }
+
+    /// A trace's SHA-256, one line per live tick: step 4's gate 4 (m7-adapter-step4.md) compares
+    /// a run's traces with the last run's, not only production's with the prototype's.
+    fn digest(trace: &[String]) -> String {
+        use sha2::{Digest, Sha256};
+        let mut hash = Sha256::new();
+        for line in trace {
+            hash.update(line.as_bytes());
+            hash.update(b"\n");
+        }
+        format!("{:x}", hash.finalize())
+    }
+
+    /// `run` with its live ticks traced: how many, and the trace's [`digest`].
+    fn traced(run: impl FnOnce()) -> (usize, String) {
+        TRACE.set(Some(Vec::new()));
+        run();
+        let trace = TRACE.take().unwrap();
+        (trace.len(), digest(&trace))
     }
 
     /// The installation production carries (model `ground::live::MODEL_ID` with the taxi's
@@ -3702,7 +3726,8 @@ pub(super) mod tests {
         for seed in [0, 172] {
             eprintln!("{name}, through production at seed {seed}:");
             PRODUCTION_SEED.set(Some(seed));
-            gate();
+            let (ticks, trace) = traced(gate);
+            eprintln!("{name}, through production at seed {seed}: {ticks} live ticks, trace {trace}");
         }
         PRODUCTION_SEED.set(None);
         PRODUCTION.set(false);
@@ -3772,14 +3797,15 @@ pub(super) mod tests {
                     let Grass::Beyond { point, normal } = grass else { unreachable!() };
                     let distance =
                         |xy: [f64; 2]| (xy[0] - point[0]) * normal[0] + (xy[1] - point[1]) * normal[1];
-                    let rides = drive(&mut taxi, 15.0, 50.0);
+                    let mut rides = Vec::new();
+                    let (ticks, trace) = traced(|| rides = drive(&mut taxi, 15.0, 50.0));
                     let judged = summary(&rides[20 * 120..]);
                     let across: Vec<Ride> =
                         rides.iter().copied().filter(|r| (-8.0..8.0).contains(&distance(r.chart))).collect();
                     let whole = summary(&rides);
                     eprintln!(
                         "seed {seed}, crossing at {crossing} deg, {}: from 20 s {} ticks sliding, {} unloaded; \
-                         across {}; every substep's residual within {:.1e} m/s",
+                         across {}; every substep's residual within {:.1e} m/s; {ticks} live ticks, trace {trace}",
                         if edges { "blended" } else { "unblended" },
                         judged.sliding,
                         judged.unloaded,
