@@ -192,3 +192,14 @@ assertion was written after the defect was found and run before this revision wa
 first on step 3's code as it stands, where it failed as the defect predicted ("ExplicitWhereInferred:
 the rolled-back tick's answer stayed in the capture"), and then with the fix (m7-adapter-step3.md,
 "Point 5"), where it passed. It wasn't changed between the two runs.
+
+## Revision after step 3's review (9 December), wording only
+
+Step 3's review (bus `8fcc745e`, point 2) kept `begin_replay` as it is and asked for this
+gate's wording to match it. Check 6.6's chart edit (the chart moved 1e-7 rad off its node) is
+refused by the state's validation, which `begin_replay` runs before any digest, with the
+validation's own error, `InvalidInput("flight model evaluator unavailable")`, and not with an
+`InvalidRecording` naming the state, as the revision for step 3's code read. Its caster and
+mode-bit edits are refused by the body digest, as written. The test has asserted this since
+step 3's code (m7-adapter-step3.md, "Two points against the gate's wording"); nothing in the
+test changes.

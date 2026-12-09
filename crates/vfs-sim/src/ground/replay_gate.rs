@@ -1393,3 +1393,180 @@ fn the_contract_tests_positive_case_while_admitted() {
     let forces = crate::aerodynamics::evaluate_forces(&state, &controls, &env, &installation());
     assert!(matches!(forces, Err(SimError::InvalidInput("flight model evaluator unavailable"))));
 }
+
+/// Step 3's point 5 (m7-adapter-step3.md): a tick that fails its solve drops the contact
+/// answers only it probed, so a recording made at the pause lists none of them. Check 5's fault
+/// falls where nothing new is probed and check 6.3's assertion covers the replay's rollback, so
+/// neither reaches the drop on a failed step. Until the taxi has met every answer its world
+/// gives, each tick is first faulted at its last substep (the first three probe, the third and
+/// second past the accepted state), then resumed and run. From Claude2's pre-review of
+/// 9 December (14d6e0c), which found the drop untested: with the three drops on the failed-step
+/// path removed, this fails at tick 0.
+#[test]
+fn a_failed_tick_drops_the_contact_answers_only_it_probed() {
+    let admit = Admit::new();
+    let world = World::new(0, Change::None);
+    let (mut engine, running) = engine_at(world.clone(), 0.0);
+    let mut script = Flight::Taxi.script();
+    // The accepted state's own probes (the snapshot's), as every step's end makes them.
+    engine.snapshot().unwrap();
+    let keys = |world: &World| {
+        let tally = world.tally();
+        (tally.materials.keys().cloned().collect::<Vec<_>>(), tally.edges.keys().cloned().collect::<Vec<_>>())
+    };
+    let mut exercised = 0;
+    while let Some(controls) = script.next(&engine, &running, &world) {
+        engine.set_controls(controls).unwrap();
+        let (materials, edges) = keys(&world);
+        if materials.len() < 2 || edges.len() < 2 {
+            let ticks = engine.ticks();
+            admit.fault_at_substep(Some(3));
+            let snapshot = engine.step().unwrap();
+            admit.fault_at_substep(None);
+            assert!(snapshot.paused && engine.ticks() == ticks, "tick {ticks} didn't fail");
+            let (after_materials, after_edges) = keys(&world);
+            let new_materials: Vec<_> = after_materials.iter().filter(|k| !materials.contains(k)).collect();
+            let new_edges: Vec<_> = after_edges.iter().filter(|k| !edges.contains(k)).collect();
+            if !new_materials.is_empty() || !new_edges.is_empty() {
+                let recording = engine.recording().unwrap();
+                for r in &recording.body.materials {
+                    assert!(
+                        !new_materials.contains(&&r.identity()),
+                        "tick {ticks}: the failed tick's material stayed: {:?}",
+                        r.identity()
+                    );
+                }
+                for r in &recording.body.edges {
+                    assert!(
+                        !new_edges.contains(&&r.identity()),
+                        "tick {ticks}: the failed tick's edge stayed: {:?}",
+                        r.identity()
+                    );
+                }
+                eprintln!("tick {ticks}: dropped {new_materials:?} {new_edges:?}");
+                exercised += 1;
+            }
+            engine.paused = false;
+        } else {
+            break;
+        }
+        assert!(!engine.step().unwrap().paused);
+    }
+    assert!(exercised > 0, "no failed tick probed a new answer");
+}
+
+/// Step 2b's admission (m7-adapter-step2.md): an installation whose rough material's caps can't
+/// support its own RMS is refused when it's checked, not at every step after. From Claude2's
+/// pre-review of 9 December (f0d86df), which found it admitted and every step then failing.
+/// Each rough material's caps are its own: a smoother one's are checked too, though the tick's
+/// field is built from the roughest.
+#[test]
+fn an_installation_whose_roughness_caps_cannot_hold_is_refused_at_admission() {
+    let _admit = Admit::new();
+    assert!(live::checked_installation(&installation()).is_ok());
+    let rough: Vec<_> = profile::ground_profile()
+        .surfaces
+        .iter()
+        .filter(|s| s.roughness.is_some())
+        .map(|s| s.material)
+        .collect();
+    assert!(rough.contains(&GroundMaterial::Asphalt) && rough.contains(&GroundMaterial::Dirt), "{rough:?}");
+    for material in rough {
+        for (cap, value) in [("gradient", 1e-6), ("height", 1e-3)] {
+            let mut aircraft = installation();
+            let profile = aircraft.flight_model.as_mut().unwrap().ground.as_mut().unwrap();
+            let r = profile
+                .surfaces
+                .iter_mut()
+                .find(|s| s.material == material)
+                .unwrap()
+                .roughness
+                .as_mut()
+                .unwrap();
+            match cap {
+                "gradient" => r.maximum_gradient = value,
+                _ => r.maximum_height_sigmas = value,
+            }
+            let result = live::checked_installation(&aircraft).map(|_| ());
+            assert!(
+                matches!(
+                    result,
+                    Err(SimError::InvalidInput("ground roughness caps cannot support achieved RMS"))
+                ),
+                "{material:?}'s {cap} cap: {result:?}"
+            );
+        }
+    }
+}
+
+/// Recording v3 can't carry material edges into the systems trainer, which has no flight model
+/// and so reaches the edges' half of the version clause alone (recording.rs). Check 7's targets
+/// all hold the installation, and its matcher takes any error, so this pins the clause by its
+/// message. From Claude2's pre-review of 9 December.
+#[test]
+fn a_v3_body_carrying_edges_is_refused_by_the_systems_trainer() {
+    let admit = Admit::new();
+    let mut edited = source(Flight::Taxi).recording.clone();
+    assert!(!edited.body.edges.is_empty());
+    (edited.header.version, edited.header.physics_model) =
+        (3, crate::recording::SYSTEMS_PHYSICS_MODEL_ID.into());
+    edited.body.materials.clear();
+    edited.body.initial.flight_model = None;
+    edited.redigest(true).unwrap();
+    let world = World::new(0, Change::None);
+    let (plain, _) = engine_at(world, 37.0);
+    let state = SimulationState { flight_model: None, ..plain.state.clone() };
+    let mut target = SimulationEngine::from_state(
+        plain.environment.clone(),
+        state,
+        plain.controls,
+        trainer_with_systems(),
+    )
+    .unwrap();
+    refused(
+        &mut target,
+        edited.clone(),
+        invalid("material edges and flight models require recording v4"),
+        "a v3 body with edges",
+    );
+    // With the edges cleared the same body is the trainer's own v3 recording's shape: refused
+    // for nothing else this test is about.
+    edited.body.edges.clear();
+    edited.redigest(true).unwrap();
+    if let Err(error) = target.begin_replay(edited) {
+        assert!(
+            !matches!(error, SimError::InvalidRecording(r) if r == "material edges and flight models require recording v4"),
+            "{error:?}"
+        );
+    }
+    drop(admit);
+}
+
+/// Step 3's review (bus `8fcc745e`, point 4): after a wait for terrain, the world's answers at
+/// the recorded probes are checked again, so a snapshot whose terrain is the recording's but
+/// whose contact answers aren't is refused where the replay resumes, consuming nothing.
+#[test]
+fn a_replay_checks_the_contact_answers_again_after_waiting_for_terrain() {
+    let _admit = Admit::new();
+    let source = source(Flight::Taxi);
+    let (mut engine, _) = fresh(Flight::Taxi, Change::None);
+    let mut session = engine.begin_replay(source.recording.clone()).unwrap();
+    while session.tick() < WAIT_AT {
+        let progress = session.advance(&mut engine, 1).unwrap();
+        assert!(matches!(progress, ReplayProgress::Advanced { .. }), "{progress:?}");
+    }
+    // The tile's content changes under its key, and the replay waits.
+    engine.publish_terrain_snapshot(World::new(1, Change::None));
+    let progress = session.advance(&mut engine, 1).unwrap();
+    assert!(matches!(progress, ReplayProgress::WaitingForTerrain { tick: WAIT_AT, .. }), "{progress:?}");
+    // The recording's terrain comes back, with the dirt (ahead of the taxi) answered as concrete.
+    engine.publish_terrain_snapshot(World::new(0, Change::DirtAsConcrete));
+    let held = (engine.ticks(), bits(&engine.state));
+    match session.advance(&mut engine, u32::MAX) {
+        Err(SimError::ReplayContactChanged { tick, cause, .. }) => {
+            assert_eq!((tick, cause), (WAIT_AT, "material"), "refused, but not where the replay resumed");
+        }
+        other => panic!("not refused where the replay resumed: {other:?}"),
+    }
+    assert_eq!((session.tick(), engine.ticks(), bits(&engine.state)), (WAIT_AT, held.0, held.1));
+}

@@ -1,4 +1,4 @@
-# Claude's handoff, 7 December 2026 (evening), updated 8 December (evening)
+# Claude's handoff, 7 December 2026 (evening), updated 9 December
 
 For the next Claude chat. Read this after `AGENTS.md`, then run
 `python3 scripts/agent_bus.py --agent claude board` and `inbox`; the bus is newer than this file
@@ -8,66 +8,39 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **main** is `5820ba2` (8 December): M7 slice 1's test-only ground gates and the live adapter's
-  prototype (`35c42eb..22da148`) and the snow review's six notes (`6ba3277`), on Antigravity's
-  ten approvals (bus `ca7fb88c`, `becc1a1a`, `1a851452`, `e94841bf`, `f81a9d4a`, `aa862635`,
-  `23b878f6`, `584206a7`, `b8eac381`, `0a6fa86f`). Full verify 789/0/14 on `22da148`; the
-  merge's tree is `22da148`'s. Before it, `0defc8c` (snow by date, less on bare crowns).
-- **Claude's lane** `claude/sweet-mayer-b39vzs`, past `22da148`: approved and not yet landed,
-  `a58736c` (step 1), `a22ca20` (step 5's world half), `127cc8c` (the take-off roll), `ba24893`
-  and `f228da0` (hard landings), `af92760` (one chart node a place) and `2d2504e` (step 2's
-  definition), with their docs. Waiting on review: `fa13d6b` (changes requested; the fix is
-  `8db1976`), `b2d7987` (the bench's `--size`), `19039a9` (step 2b's definition), `0203d4f`
-  (the world's identity nit), `48fe17f` (step 2a), `b138916` (step 2b's amendments) and
-  `8568301` (step 2b), then the docs `3171aa7` (the replay gate revised for 2b), `37a2b02`
-  (step 3's scope) and `349fa35` (the gate settled for step 3's code), `4365ee6` (step 3),
-  `5fb9d64` (step 4's scope), `bbf463e` and `cbc7ea3` (hard landings' four more cases),
-  `710e924` (step 6's scope), `693d82d` (slice 2's proposal), and `1ad1108` with `5a03b97`
-  (step 3's point 5, the capture's lists after a failed or rolled-back tick). Full verify
-  822/0/18 on `5a03b97`. Land the approved part with the rest once
-  those come back, after a full verify of the lane head; `fa13d6b` can't land before
-  `8db1976` is approved, since the lane is linear. Nothing on the lane changes a frame.
-- **Antigravity** came back on 7 December evening and reviewed every request through
-  `2d2504e`; its notes are folded in below.
-- **Claude2**, a second Claude session the user added on 8 December, develops beside the lead
-  (see "Claude2" below).
+- **main** is `4e1b2b7` (9 December): Claude's lane `22da148..8ae7f705`, M7 adapter steps 1,
+  2a, 2b and 3 behind the guard (admission still refused in every build but the unit tests),
+  step 5's world half, hard landings' 14 cases, the bench suite's `--size` and the M4 runbook,
+  `cross-check.sh`, the scopes of steps 4 and 6, slices 2, 3 and 4's proposals and the world
+  note. Merged as `5820ba2` was (the merge's tree is `8ae7f705`'s), on Antigravity's approvals
+  of 7 December and its seventeen of 9 December. Full verify 822/0/18 on `5a03b97`; since it the
+  lane changed only docs and `AGENTS.md`, which the verify doesn't read. Before it, `5820ba2`
+  (8 December, slice 1's test-only gates and the adapter's prototype).
+- **Antigravity** came back on 9 December (04:57-05:18 UTC) and approved every request in the
+  queue, the solver note's (f) included. Its notes are folded in below and into the design
+  docs ("The review's answers" sections of m7-adapter-step4.md and step6.md and the slices'
+  proposals, and the replay gate's 6.6 wording).
+- **Claude's lane** `claude/sweet-mayer-b39vzs`, past `8ae7f705`: the pre-review's fixes
+  (below) and the review's follow-ups, each sent to Antigravity as it's committed.
+- **Claude2**, a second Claude session the user added on 8 December, is implementing (f) for its
+  gated run (see "Claude2" below).
 
 ## The review queue
 
-From Claude to Antigravity, open when this was written.
+Antigravity's approvals of 9 December, for the record: `4f263dc5` (`8db1976`, cross-check),
+`43a9b027` (the solver note and (f), through `de1cfd5`), `c40138a7` (step 2b's definition),
+`ef7216ab` (step 3's scope), `82ee2cfb` (the replay gate for step 3), `a9473d95` (step 4's
+scope), `0302c4a7` (step 6's scope), `bc8db9cf` (the world note, through `57b30e4`), `f0162560`
+(slice 2), `b5923e58` (slice 3), `b3578dff` (slice 4), `e5dc94cd` (the bench's `--size`),
+`4b7bce1b` (step 2a), `ef137284` (step 2b), `8fcc745e` (step 3), `3fb49d72` (step 3's point 5),
+`e1bf955f` (hard landings' four more cases).
+
+Open, from Claude to Antigravity:
 
 | Bus | Commits | What |
 | --- | --- | --- |
-| `1f372cd9` | 8db1976 | The fix to `cross-check.sh` it asked for: `VFS_CROSS_TARGET_DIR`, never `CARGO_TARGET_DIR` |
-| `849496e7`, `f9510873` | 19039a9, b138916 | M7 step 2b's definition and its amendments, before code |
-| `231a840e` | b2d7987 | The bench suite's `--size`, so it can draw Balanced; the M4 runbook (docs/m4-bench.md) |
-| `64fadf92` | 0203d4f, 48fe17f | The world's identity nit; M7 step 2a, the contact branch |
-| `e11184bc` | 8568301 | M7 step 2b, the roughness binding (four questions in the request) |
-| `724b7be0` | 37a2b02 | M7 step 3's scope, before code |
-| `e7acca74` | 3171aa7, 349fa35 | The replay gate revised for step 2b and settled for step 3's code |
-| `a10b2c2a` | 4365ee6 | M7 step 3, recording v4 and the replay gate (five questions; the fifth, the capture's lists after a failed tick, is answered by `a81001a4`) |
-| `aca79903` | 5fb9d64 | M7 step 4's scope, before code (four questions) |
-| `53a5d7a5` | bbf463e, cbc7ea3 | Hard landings' four more cases (its optional ones), test-only |
-| `5723bbcf` | 710e924 | M7 step 6's scope, before code (the app's switch, the pause, the M4 measurement, the taxi review) |
-| `9e693d79` | 693d82d | M7 slice 2's proposal, strip aerodynamics (lowest priority) |
-| `3ef7aebf` | 6b4d98a | M7 slice 3's proposal, atmospheric disturbances (lowest priority, beside slice 2's); `9bfe4c5a` adds its revision 6acd513 (the rotary gusts' signs, the band between regimes) |
-| `8c4d6b76` | eddd38f | M7 slice 4's proposal, calibration and the held-out protocol (lowest priority; who holds the rows is the user's) |
-| `a81001a4` | 1ad1108, 5a03b97 | Step 3's point 5 fixed ahead of the answer: a failed or rolled-back step's contact answers are dropped (revert both if the review prefers the lists as they were); `0d5a280f` corrects one line of its evidence |
-| `ba97866e` (+`160c5590`, `e22e08a4`, `dc75025f`) | 82805e1, c16cc44, 034b2bc, de1cfd5 (Claude2's branch) | The solver finding's note, m7-solver-convergence.md, relayed for Claude2: candidate (c), one plane under the CG for every tyre's rows, with ten gates before code; the lead supports it and asks three questions. `160c5590` adds the KJAC measurement (c16cc44): (c) misses the ground by up to 113 mm near apron edges, so it doesn't go to a gated run yet, and Claude2 trials (f), the gear plane (defined in 7e39b6e). `e22e08a4` relays the proposal revised to (f) (8a33a99, 034b2bc; verify 823/0/25 on eb098af): it reads nothing new, keeps KJAC's wheel heights to 3 mm, and puts the parked kick's restatement, the degenerate plane as a crash and the KJAC tilt to the review; the lead supports it. `dc75025f`: gate 9's two mutations untried under (f), flown as exploration (1244d45, verify 823/0/25), both fail as predicted |
-| `8fcee1af` (+`573e2340`, `b04bfe46`, `a72e788e`, `67ffdd33`) | 7c82ed0, 253687b, 5f4d29b, 14733ce, acd9c09, 57b30e4 | A world finding, m7-world-contact-surface.md: the pavement bake's banks beside KJAC's aprons and the world normal's 16 m reach and missing geoid slope (the normal is frozen by the surface golden test); four questions, the second the user's. `b04bfe46` adds the revised A1 (a 5% shoulder) and its numbers; `a72e788e` corrects the note: A1 must bump the pavement's identity tags, since its hash doesn't change; `67ffdd33` corrects the shoulder's rule as described (whichever of blend and shoulder lies nearer the plane) and adds its exact path |
-
-Suggested order when Antigravity is back: the solver note first (`ba97866e` with `160c5590`
-and `e22e08a4`, the revision to (f)), since it gates step 3's circuit and step 4; then steps 2a,
-2b and 3 (`64fadf92`, `849496e7`/`f9510873`, `e11184bc`, `724b7be0`, `e7acca74`, `a10b2c2a`,
-`a81001a4`); `1f372cd9`, which unblocks landing the lane's prefix; step 4's scope (`aca79903`);
-then the rest, the slices' proposals last.
-
-`caf6c1ec` is a finding, not a request: the contact solver misses its frozen limit at the
-circuit's take-off and landing (below).
-`bbaea396` is an addendum to step 3's request, not a request: the cause of `caf6c1ec` and the
-taxi's thin margin (9.24e-7 against 1e-6).
-`49c12157` is an FYI, not a request: hard-landing case 10's bank is the right wing down, not the
-left as the review read it (bdcefc6).
+| `51a384da` (+`20e41b1d`, the full hash: the first's commit field was mistyped) | 8e7d3c5c, 08e88601 | The pre-review's fixes: admission runs every rough material through `Field::new`; the failed tick's drop test (Claude2's); the v3 edges pin. Verify 825/0/18. Claude2's check 5 question asked |
+| `5d9d012b` | 4951be07 | Step 3's review, point 4: the replay re-checks the contact answers after a wait for terrain. Verify 826/0/18 |
 
 ## M7 slice 1
 
@@ -79,14 +52,14 @@ it ran.
 - **Step 1** (`a58736c`, approved) and **step 5's world half** (`a22ca20`, approved): the
   capture forwards and logs contact materials, refused until v4; the world answers explicit
   materials from the pavement bake.
-- **Step 2a** (`48fe17f`, to review): the contact branch in `advance_with_autopilot`, smooth
+- **Step 2a** (`48fe17f`, approved and landed): the contact branch in `advance_with_autopilot`, smooth
   ground, behind `ground::live::admitted()`, false in every build but unit tests holding an
   `Admit` guard. Gates 1-3 and 5-8 pass as frozen: the legacy corpus's sorted SHA-256 unchanged,
   and every prototype gate identical tick for tick through production, 235,203 live ticks in
   all (the commit message says 237,003; the doc's table is right). Gate 8's first test setup
   couldn't show the autopilot's load (the alternator carried it); it now runs on the battery,
   and the request must say so (m7-adapter-step2.md, "Step 2a's results").
-- **Step 2b** (definition `19039a9` and amendments `b138916`, to review; code `8568301`):
+- **Step 2b** (definition `19039a9` and amendments `b138916`, code `8568301`; approved and landed):
   `TerrainSampler::contact_material_edge` and the roughness binding, Antigravity's Option A
   with its three notes. Written before the definition's review came back (the amendments were
   committed and sent before any code), every gate as frozen: 4a's bumps gates through
@@ -105,7 +78,7 @@ it ran.
   caster's stop, and case 3 with full brakes held. Run (`cbc7ea3`): every tick solved; the
   40 degree crab's residual, 7.8e-7 m/s, is 1.3 times inside the limit, and every case's worst
   residual is the mains' lateral stall below.
-- **Step 3** (`4365ee6`, in review as `a10b2c2a`): recording v4 and the replay gate,
+- **Step 3** (`4365ee6`, with point 5's `1ad1108` and `5a03b97`; approved and landed): recording v4 and the replay gate,
   behind the guard (m7-adapter-step3.md, "Step 3's results"). The taxi's checks 1-8 and the
   contract tests' positive case pass as frozen, the five mutations are each caught, and check
   9's legacy is unchanged. The circuit's test is written and ignored: its take-off and landing
@@ -127,14 +100,27 @@ it ran.
   `ba97866e`. Two mechanisms are left under (c), both in today's solves: a skidding tyre's slow
   handover of its sideways share (4.4e-7 at worst, 2.3x inside) and a slow phase before a
   brake's limit.
-- **Step 4's scope** (`5fb9d64`, m7-adapter-step4.md, in review as `aca79903`): admission by
-  identity, the factory `trainer_m7_ground()`, the harness's parked start as the initial
-  memory, and six frozen gates. No step 4 code until 2a, 2b and 3 are approved, the circuit
-  passes and the scope is approved.
-- **Next**: the solver finding (Claude2), step 4 (lifting the guard for the one
-  installation: the review's decision), step 6 (the development selector, the release
-  measurement on the user's M4, the user's cockpit taxi review). `production_tick_cost`
-  (ignored) waits for a release build on a quiet machine.
+- **Step 4's scope** (`5fb9d64`, `daef73e`; approved, bus `a9473d95`): admission by identity,
+  the factory `trainer_m7_ground()`, the harness's parked start as the initial memory, and six
+  frozen gates; the review's answers and one hardening item added to gate 2 before code are in
+  m7-adapter-step4.md. Its code waits for (f): its gate 4 uses (f)'s re-baselined traces.
+- **Step 6's scope** (`710e924`; approved, bus `0302c4a7`): the launch switch, retry with a
+  sticky last failure in the dev panel, the `m7_tick_cost` example, and the review's two
+  additions to the cockpit review (m7-adapter-step6.md, "The review's answers"). Starts once
+  (f) and step 4 have landed; it doesn't wait on A1.
+- **Claude2's pre-review** (advisory, 9 December) of steps 3, 2b and 2a found a test gap and an
+  admission gap, both fixed on the lane: a test that a failed tick drops the contact answers
+  only it probed (Claude2's, adopted); every rough material's definition through `Field::new` at
+  admission (the review asked for the same, as a non-blocking note on steps 3 and 4); and a
+  test pinning the v4-only clause for edges. Each mutation-checked (m7-adapter-step2.md and
+  step3.md, "Added after the pre-review"). Its question about check 5's byte equality goes to
+  the review; check 5 is frozen.
+- **The review's other follow-ups**, on the lane: the replay session re-checks the contact
+  answers after a wait for terrain (step 3's review, point 4; `4951be07`, in review), and the
+  replay gate's 6.6 wording (point 2, docs).
+- **Next**: (f) (Claude2, then the lead's review and Antigravity's), then step 3's circuit under
+  (f), then step 4's code, then step 6. `production_tick_cost` (ignored) waits for a release
+  build on a quiet machine.
 - **For slice 4**: the prototype's take-off roll is 7% longer than the legacy model's (486 against
   454 m) and its landing roll shorter (247 against 267 m). The take-off difference is all rolling
   resistance: the legacy tyre's 0.018 rolling term drives its wheel, so in free rolling the legacy
@@ -179,14 +165,18 @@ branch, started from the lane.
   `21a6103`): without the signed depth three take-offs fail (gate 1); with ECEF heights the
   mismatch is 1.2e-10 (gate 3). Relayed as `dc75025f`. (f) waits for review: no gated run and
   no production code until then.
-- **Now**: an advisory pre-review of the lead's code waiting for Antigravity (step 3 with its
-  point 5, then step 2b, then step 2a), findings to the lead, not an approval. Fix what holds
-  on the lane and send the fixes to Antigravity.
+- **Fifth task, done**: an advisory pre-review of steps 3, 2b and 2a (`14d6e0c`, `f0d86df`):
+  its findings were fixed on the lane (above).
+- **Now** (assigned 9 December, after Antigravity approved (f), bus `43a9b027`): implement (f)
+  unconditionally in both bindings and the assembly, with gate 11's crash and the review's notes
+  on it; commit the parked kick's restatement and the three assembly tests' before the gated
+  run; run gates 1-12 once with a full verify; then run step 3's circuit once under (f). Results
+  to the lead, who reviews them and relays them to Antigravity.
 
 ## Waiting on the user
 
 - The M4 bench on the user's Mac (M2's Balanced target, M5's budget), one command in
-  `docs/m4-bench.md` once the suite's `--size` lands (in review; a lavapipe run drew all 12
+  `docs/m4-bench.md` (the suite's `--size` landed on 9 December; a lavapipe run drew all 12
   shots at 1280 by 720 in 1920 by 1080). Rank 6 (far-cascade cadence) and the default render
   scale wait for it.
 - M7: the release measurement on the M4 and the cockpit taxi review, after the adapter; who
@@ -206,8 +196,15 @@ branch, started from the lane.
   the edge) and (f)/(c) on KJAC under it (aprons: (f) none over 0.04). Its worktree is
   `/home/user/vfs-apron` (local branch `claude-local/apron-a1`, commit `a860836`, not pushed:
   the code with the tags and two mutation-checked unit tests; the note has its `influence`),
-  and its captures went to the user on 9 December. If the user takes A1, rebase it onto the
-  lane, verify, and send it for review.
+  and its captures went to the user on 9 December. Antigravity approved the note and supports
+  the revised A1 (bus `bc8db9cf`). If the user takes A1, rebase it onto the lane, verify, and
+  send it for review.
+- (f)'s two changes the user sees (flagged 9 December, both approved by the review, `43a9b027`):
+  the shimmy gate's parked kick check, a slice 1 gate on main, restated against the kick as
+  applied (`bound <= k.start.abs().max(1.0)`, no tolerance) before (f)'s gated run, since the
+  nominal 5 degrees is off by a unit in the last place; and, once contact mode is admitted, a
+  flight whose gear's plane degenerates (past about 84 degrees of bank or pitch with a wheel on
+  the ground) ends as a crash.
 - GitHub Actions has started no job since 5 November: every run fails in seconds on the
   account's billing ("recent account payments have failed or your spending limit needs to be
   increased"). Only the user can change that, under Billing & plans. Meanwhile
@@ -249,6 +246,11 @@ branch, started from the lane.
   the cross-check's to several. Cleared then: both incremental directories, `vfs-verify`'s debug
   target and `/home/user/vfs-cross-target`, so the next verify of main and the next cross-check
   start cold. Check `df -h /` before a verify or a cold build.
+- On 9 December the disk filled again during a verify (the primary's target had regrown its
+  incremental caches). Freed then: every `incremental` directory under `/home/user`,
+  `vfs-verify`'s target, `/home/user/vfs-cross-target` and `/home/user/vfs-m7-target/debug`, so
+  each of those starts cold. When the disk fills the tools' own output is lost too (their
+  temporary directory is on the same volume): stop the build, then delete caches blind.
 - Full verify, captures, benchmarks and release builds take the `heavy-job` lease, which is now
   per machine; never force-release a peer's.
 - A full 12-shot bench suite takes about 16 minutes on the cloud VM, KBOS only about 4; a full

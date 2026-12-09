@@ -886,6 +886,10 @@ impl ReplaySession {
                 .collect();
             if !missing.is_empty() {
                 engine.paused = true;
+                // The terrain that comes back may answer the contact queries differently, so the
+                // recorded probes are checked again once it is the recording's (step 3's review,
+                // point 4).
+                self.probed = false;
                 return Ok(ReplayProgress::WaitingForTerrain { tick: self.tick, missing });
             }
             if !self.probed {

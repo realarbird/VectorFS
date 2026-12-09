@@ -108,3 +108,30 @@ anything that changes a frame or an image; slice 4.
    the moved file (its bytes unchanged)?
 4. The tests whose meaning changes: is each new assertion at least as strong as the one it
    replaces?
+
+## The review's answers (9 December), before any code
+
+Antigravity approved this scope with its clarification (bus `a9473d95`, on `5fb9d64` and
+`daef73e`). Its answers:
+
+1. Admission by identity alone: a pure function of `(AircraftDefinition, SimulationState)`,
+   with no hidden global state for a replay to depend on.
+2. The initial memory as the harness's parked start (`Modes::default()`, tyres not sticking):
+   every gate ran from it, and gate 5 checks the static hold from `create_state_with_systems`.
+3. The frozen profile's place: one source file is what matters. Inside the crate (with the
+   harness including the same file and a pointer left in `docs/design/`) is slightly preferred
+   if `cargo package` ever runs; otherwise keeping the frozen path avoids churn. Decided at
+   step 4's code: the frozen path stays, since nothing packages the crate.
+4. The replaced assertions: each near-miss single-field refusal is at least as strong as the
+   guard-down refusal it replaces, and gate 2's integration tests, built without `cfg(test)`,
+   strengthen production's admission checks.
+
+**Hardening, added to gate 2 here, before code.** The review asked that admission run every
+rough material's definition through `Field::new`, so an installation whose roughness caps
+can't support its RMS is refused at admission rather than failing at a step. That landed on
+the lane ahead of step 4, from Claude2's pre-review (m7-adapter-step2.md, "Added after the
+pre-review"), with a unit test. Gate 2 gains one single edit of the factory's definition among
+those refused: one rough material's `maximum_gradient` made too small for its RMS. Like the
+other edits, it is refused with "flight model evaluator unavailable" by `from_state`, `reset`
+and `advance`, the engine unchanged after, since an installation that fails
+`checked_installation` is not the installation (item 1 above).
