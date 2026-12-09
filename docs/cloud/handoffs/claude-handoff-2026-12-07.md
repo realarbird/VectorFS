@@ -191,7 +191,10 @@ branch, started from the lane.
   24%. Widen the blend by the step (A1), grade each feature, or leave it. Captures before and
   after an A1 prototype, and a grade scan, are in the note's 9 December section and went to the
   user on 9 December: A1 removes every bank the bake adds over 20% and adds none, and changes
-  2-5% of each view's pixels. The prototype is in the note, not on the lane.
+  2-5% of each view's pixels. The bank is felt today: the legacy model parked within 3 m of
+  that edge slides toward it with its brakes held (0.67 m in 20 s at the edge) and rolls away
+  with them off; with A1 it sits as on flat apron. The prototype is in the note, not on the
+  lane.
 - GitHub Actions has started no job since 5 November: every run fails in seconds on the
   account's billing ("recent account payments have failed or your spending limit needs to be
   increased"). Only the user can change that, under Billing & plans. Meanwhile
@@ -222,6 +225,12 @@ branch, started from the lane.
   docs/cloud/artifacts.json.
 - Builds: `CARGO_BUILD_JOBS=4`, toolchain 1.99.1, a target directory outside the repo.
 - Don't run two lavapipe processes at once: one segfaulted (exit 139) at start.
+- Never point two worktrees with different sources at one target directory. Cargo names a
+  workspace crate's outputs the same from any checkout and judges freshness by file times
+  relative to the package root, so a checkout whose files are older than another's last build
+  silently reuses that build. On 9 December a "before" run in `vfs-m7` used the A1 prototype's
+  `vfs-world` from `vfs-apron` and reported no difference. If it happens, `touch` the files
+  that differ in the checkout you build next.
 - The disk allowance is about 70 GB and filled on 7 December: the primary checkout's debug
   target had grown to 27 GB (9 GB of it incremental), the `vfs-verify` worktree's to 13 GB, and
   the cross-check's to several. Cleared then: both incremental directories, `vfs-verify`'s debug

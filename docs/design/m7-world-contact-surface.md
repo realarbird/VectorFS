@@ -65,9 +65,9 @@ headings over KJAC's pavement and the grass beside it:
 
 - **The legacy model, today, at KJAC.** Within about 8 m of an apron's edge where the bank is
   steep, its wheels' loads lean up to 0.08 rad, so a stationary aircraft there has a sideways
-  push of up to 8% of each wheel's load, toward the bank. Whether that shows in the cockpit
-  (a creep, a pull while taxiing along an edge) hasn't been checked. The legacy model is frozen,
-  but this is the world it stands on.
+  push of up to 8% of each wheel's load, toward the bank. It shows: parked there, it slides
+  toward the bank with its brakes held and runs away with them off (measured on 9 December,
+  below). The legacy model is frozen, but this is the world it stands on.
 - **M7 under today's binding:** the same 0.08 rad at its struts, its nose rows at least 0.056
   rad off the apron at the worst point (the bumps revision accepted 0.04), and the geoid's
   offset feeding the mains' stall on the runway.
@@ -142,6 +142,23 @@ own. No cell is over 30% in any of the three.
 places: the grass's imagery hides a 2 m dip 30 m wide. With the prototype, 2-5% of each
 frame's pixels change, all on the grass beside the pavement: it's raised toward the apron, so
 more of it, and its imagery's pale patches, show from the apron. The pairs went to the user.
+
+**What the legacy model does there.** The trainer without systems, parked facing north along
+the edge with the bank to its left, calm air, throttle closed, 20 s at 120 Hz, at the worst
+point (its left main at the edge) and 1, 3, 8 and 30 m east of it, on the same fixture surface:
+
+| Parked | Normal's tilt | Brakes off | Brakes held |
+| --- | --- | --- | --- |
+| At the point | 0.081 | 61 m, turning 4.7°, 2.5 m/s and speeding up | 0.67 m toward the bank, still sliding |
+| 1 m east | 0.065 | 54 m, 4.5 m/s | 0.44 m toward the bank |
+| 3 m east | 0.034 | 26 m, 3.4 m/s | 0.24 m toward the bank |
+| 8 m east | 0.006 | 11 m, 0.13 m/s | 0.015 m |
+| 30 m east, flat apron | 0.006 | 11 m, 0.12 m/s (idle's creep) | 0.015 m |
+
+With the prototype, every row is within 3 m (brakes off) and 3 cm (held) of the flat apron's.
+So the bank is felt today wherever the normal's 16 m reach crosses it: a pilot parking within
+3 m of this edge sees the airplane slide sideways with the brakes held. The pavement under the
+wheels is flat; the push is the normal's reach, which A1 removes by removing the step it reads.
 
 **Its limits.** The width follows the step at the point, not at the edge. Where the DEM keeps
 falling away from the pavement faster than 1/30 (3.3%), the width grows faster than the
