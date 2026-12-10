@@ -523,8 +523,8 @@ worktree; nothing of it committed):
   worst is 6.2 cm, still inside. Past the design range the fill side's curvature grows with the
   step, and 0.1 m runs out at a fill of about 15-30 m at KJAC's latitude (8 m at the equator).
 - *Not covered*, before the seat or after: drawn water. `mesh.rs` holds the drawn ground
-  `WATER_FLOOR_M` under drawn water, and the kit samples the surface without it. No KJAC
-  structure stands in water.
+  `WATER_FLOOR_M` under drawn water, and the kit samples the surface without it. A structure
+  placed on drawn water would show it; not checked for KJAC's layout here.
 - *Side effect*: every structure is buried 0.1 m more. That's about 10% on the buildings
   (spreads 0.9-1.4 m), but the windsock's burial goes from 0.07 to 0.17 m and the signs' from 0.17
   to 0.27 m; the captures will show whether that's visible.
