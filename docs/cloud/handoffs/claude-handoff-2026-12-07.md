@@ -56,9 +56,16 @@ shadow and terrain work, and the w1-w5 capture recipe.
   (`163d88d7`: a missing ridge tile errors instead of pausing, and the sensors still read the
   legacy wind); steps 4-5, two design points before step 6 freezes the recording (`ef175488`:
   a wind change reshuffles every thermal, the lead's own proposal's error, fixed by carrying
-  the air mass's offset in memory; and the thermal radius's 0.16 against Allen's 0.102). Next:
-  Antigravity merges main (ground/live.rs conflicts), then the lead builds and runs wind::.
-  The approved order puts slice 3's code behind slice 1's gate; ask the user before it lands.
+  the air mass's offset in memory; and the thermal radius's 0.16 against Allen's 0.102).
+  Antigravity fixed all four (spec `f12ae6b` before code `8185c66`), added step 6 (wind
+  identity, recording v4, Gate 9 exact replay, Gate 10 cost; spec `3e7f3af` before code
+  `a5ed0c4`) and merged main (`df2abd6`). The lead's independent runs on `df2abd6`: wind:: 29/0
+  (1 ignored), every printed gate number identical; the integration suites and vfs-core pass;
+  Gate 10 in release here: the wind group 30-36 us p50, a tick +35-40 us. **Approved** (bus
+  `b9ae62c6`, five non-blocking notes). It lands on main after adapter step 6, as the approved
+  order has it (slice 3's code behind (f), steps 4 and 6), with a full verify and one more merge
+  of main. Antigravity is writing step 7's scope (production wiring); no step 7 code before
+  that is approved.
 - **Follow-ups from the reviews** (`0776ae82`, `5260d3de`): done in `6d3939e`, on main with
   `51a8519`: check 5's `assert_eq!`, the circuit's ignore reason, `replay_gate_landing_diagnosis` gone.
 
