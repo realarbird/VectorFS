@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-10T20:21:54+00:00",
+  "expires_at": "2026-12-10T23:08:45+00:00",
   "reason": "spot-check Claude2's merge c0cb92ff: m7_strip and live strip tests",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "a25bc2b7bbce46d488d77211898df00e",
-  "updated_at": "2026-12-10T19:21:54+00:00"
+  "updated_at": "2026-12-10T23:08:45+00:00"
 }
