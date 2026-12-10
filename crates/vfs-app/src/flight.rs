@@ -735,8 +735,9 @@ mod tests {
     /// The window's cold runway start with `model`'s aircraft on the level surface, released as
     /// the window releases it (`Command::Begin`, recording from here). Its engine is started
     /// through the systems as `parked_cold_and_dark_the_cockpit_s_controls_start_the_engine_and_it_idles`
-    /// starts it, on full brakes, and the key let go once it has caught; then it idles `idle`
-    /// seconds. Returns the engine, its aircraft, the shared state and every tick flown.
+    /// starts it: on full brakes, the key held at START for 5 s, by when it has caught, then let
+    /// go. Then it idles `idle` seconds. Returns the engine, its aircraft, the shared state and
+    /// every tick flown.
     fn started_cold(
         model: Model,
         surface: &Arc<SurfaceSnapshot>,
@@ -765,14 +766,9 @@ mod tests {
             input.hold(channel, value);
         }
         *lock(&shared.controls) = input.poll(0.0, None);
-        let mut flown = Vec::new();
-        let caught = |flown: &[(SimulationSnapshot, Option<PauseReason>)]| {
-            flown.last().is_some_and(|(s, _)| s.systems.as_ref().expect("systems").engine.combusting)
-        };
-        while !caught(&flown) {
-            assert!(flown.len() < ticks(5.0), "caught within 5 s");
-            flown.extend(ticked(&mut engine, surface, &shared, 1));
-        }
+        let mut flown = ticked(&mut engine, surface, &shared, ticks(5.0));
+        let cranked = &flown.last().expect("cranked").0;
+        assert!(cranked.systems.as_ref().expect("systems").engine.combusting, "caught within 5 s");
         input.let_go(Channel::Magnetos);
         *lock(&shared.controls) = input.poll(0.0, None);
         flown.extend(ticked(&mut engine, surface, &shared, ticks(idle)));
@@ -842,19 +838,19 @@ mod tests {
         let mut replay = None;
         apply(&mut engine, &mut replay, &shared, Command::Replay(Box::new(loaded)));
         assert!(replay.is_some(), "{:?}", lock(&shared.notice));
+        // The last recorded tick finishes the replay and holds the flight.
         let mut replayed = Vec::new();
         while !shared.held.load(Ordering::Acquire) {
-            assert!(replayed.len() <= flown.len(), "the replay runs on");
+            assert!(replayed.len() < flown.len(), "the replay runs on");
             tick(&mut engine, &mut replay, &surface, &shared).expect("replayed tick");
             replayed.push(lock(&shared.latest).clone().expect("published").0);
         }
         let state = |s: &SimulationSnapshot| format!("{:?}", s.state);
-        assert_eq!(replayed.len(), flown.len() + 1, "every tick, then the finish");
+        assert_eq!(replayed.len(), flown.len(), "every tick");
         for (i, ((live, _), again)) in flown.iter().zip(&replayed).enumerate() {
             assert!(memory(live).is_some(), "tick {} has its ground memory", i + 1);
             assert_eq!(state(live), state(again), "tick {}", i + 1);
         }
-        assert_eq!(state(&replayed[flown.len()]), state(&flown.last().expect("flown").0), "the finish");
 
         let (mut legacy, systems, legacy_shared, _) = started_cold(Model::Systems, &surface, 0.0);
         let v3 = recorded(&mut legacy, &legacy_shared);
