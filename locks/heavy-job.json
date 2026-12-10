@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-10T02:48:20+00:00",
+  "expires_at": "2026-12-10T01:12:34+00:00",
   "reason": "A1 pre-review fixes: vfs-world tests, mutation checks, full verify of the lane head",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "61c29205cbc34c008f5c43eca26ed27a",
-  "updated_at": "2026-12-10T00:48:20+00:00"
+  "updated_at": "2026-12-10T01:12:34+00:00"
 }
