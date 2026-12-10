@@ -740,3 +740,76 @@ its text can't hold as written, and one gap:
   one polar, and every field. Gate 2's numbers include −0.0, the least subnormal, 0.1 + 0.2, π
   and 1e300, to show the round trip is to the bit. The profile commit repeats gate 2's round
   trip and gate 3's cases with the trainer's group.
+
+## The digitizing procedure, settled before the gated passes (10 December)
+
+Two questions from the scratch digitizing went to the lead before anything was frozen. These
+are the lead's answers, as plan changes. Antigravity reviews them with the pins commit. No gated
+pass has run.
+
+### Coincident symbols
+
+On the 2412's lift chart, four series overlap: the 3.1M circles, the 5.7M squares, the 8.9M
+diamonds and the 5.7M rough triangles. In the linear range, each test angle has 2 to 5
+symbols within one symbol diameter, spread 0.02 to 0.09 in cl. Neither the shape classifier nor a
+zoomed look can reliably single out the circle there. So item 4's "each plotted symbol of the
+series is read" becomes:
+
+- **(a)** The series' own symbol is read wherever the shape score and a zoomed check single it
+  out.
+- **(b)** Where symbols of different series coincide within one symbol diameter, the group's
+  center is read and marked "coincident" in the provenance, with its spread.
+  - The provenance also records how many symbols the group has, and their shapes wherever the
+    classifier can see them, even if it can't single out the circle. A group that includes a
+    rough-series triangle is biased low, since standard roughness lowers the slope, and this
+    shows it.
+- **(c)** Gate 4's two-pass agreement applies to whatever each pass reads. A point read as one
+  symbol in one pass and as a group in the other is reported, not reconciled.
+- **The linear-range fits** (slope, zero-lift angle and the cm mean) are made from the points as
+  (a) and (b) read them. The same fits from NACA's faired curve, traced at the test angles, are
+  reported beside them as a cross-check, not a gate input. A disagreement larger than the gate's
+  tolerance is stated.
+- **cl_max and every point past the stall** come only from symbols identified as the series' own
+  under (a). There they separate, so nothing changes; this states the rule.
+- The cm check stays as frozen.
+
+### The large-deflection factor, normalized
+
+From page 202, at each deflection δ the measured shift is s(δ) = α_L0(0) − α_L0(δ), and the raw
+factor is r(δ) = s(δ) / (0.550 δ): 2b918bd's definition, (i).
+
+- **The normalizer, per sign.** N₊ and N₋ are each the least-squares slope through the origin of
+  s(δ) against 0.550 δ, Σ s·x / Σ x² with x = 0.550 δ, over the deflections where the factor is
+  flat:
+  - positive: +5° and +10°;
+  - negative: −5° and −10°, and also −15° and −20° where each one's raw factor is within 0.03 of
+    −10°'s. The 0.03 is about half the raw factor's uncertainty at −10° (a 0.3° residual on a 4.9°
+    shift is 6%). The pass 1 values, 0.89 and 0.90 against 0.89, would include them.
+  - Not the single ±5° point. A 5° shift is only 2.2° to 2.75°, so 0.3° of fit residual and 0.07°
+    of uncertainty in the 0° reference make 10 to 15% error in the normalizer, which every entry
+    would carry.
+- **The table.** (0, 1), then min(1, r(δ)/N) at each measured deflection of that sign, read
+  twice like the polars. A value above 1 (near the normalizing deflections, where the ratio
+  scatters about 1) is capped at 1. Every capped entry is listed in the provenance.
+  - 25° falls between the 20° and 30° points and is interpolated linearly, as every table is.
+- **The provenance** (`strips.control.<surface>.<control>`) records:
+  - N₊ and N₋, and the deflections each used;
+  - the raw r(δ) at every deflection. The section's absolute small-deflection effectiveness
+    (about 0.79 positive and 0.9 negative in pass 1) is kept on file for slice 4's control-power
+    calibration, but not applied.
+- **The cl_max increment** is unchanged: cl_max(δ) − cl_max(0), scaled by the trainer's τ over
+  0.550.
+
+### The 30° curve
+
+Page 202's legend gives 30° right-pointing triangles and 40° left-pointing triangles. Pass 1's
+zero-lift tracks beyond 20° are crowded (fitted slopes of 5.1 to 9.5 per radian), so the
+assignment was checked by eye:
+
+- The chart was sheared so that lines of 6.0 per radian stand vertical. Then the symbols along
+  each were cropped from the unsheared page.
+- The line at α_L0 −13.0° to −13.2° carries right-pointing triangles, 30°. The one at about
+  −14.1° to −14.5° carries left-pointing ones, 40°.
+- So 30° is −13.1° (r ≈ 0.52), not −15.2°.
+- The gated passes read the symbols along each line, not line crossings. If either pass can't
+  tell 30° from 40°, that's reported before anything is frozen.
