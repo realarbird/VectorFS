@@ -132,8 +132,10 @@ Given `utc_ms`, geodetic `lat` (rad), `lon` (rad):
   - If `u <= 0.0` or `u >= 0.9`: exact `0.0`.
   - Allen (NASA TM-2006-213677) shape normalized to unit peak (`u* = 1 / 4.4`, `peak = (1/4.4)^(1/3) * 0.75 = 0.45781632744156603`), with smooth `C^1` top taper over `[0.85, 0.90]`:
     `v_profile(u) = (pow(u, 1/3) * (1.0 - 1.1 * u) / ALLEN_PEAK) * (1.0 - smoothstep(0.85, 0.90, u))`.
-  - Outer core radius:
-    `R(z) = clamp(0.16 * pow(u, 1/3) * (1.0 - 0.25 * u) * z_i, 80.0, 0.18 * L)` (`<= 450 m` for `L = 2500 m`).
+  - Outer core radius *(superseded by D2 revision below; see "Revision D2" lines 277–281)*:
+    - ~~`R(z) = clamp(0.16 * pow(u, 1/3) * (1.0 - 0.25 * u) * z_i, 80.0, 0.18 * L)`~~
+    - **Active (D2, Allen Eq. 2)**:
+      `R(z) = clamp(0.102 * pow(u, 1/3) * (1.0 - 0.25 * u) * z_i, 10.0, 0.18 * L)`.
 
 ### 2.4 Moving Air-Mass Lattice & Exact Zero-Integral Compensating Sink
 

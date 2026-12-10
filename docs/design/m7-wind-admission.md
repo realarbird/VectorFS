@@ -80,9 +80,13 @@ cleanly on top of Slice 1 Step 6 once it lands.
      clones from `advance_with_wind` and `advance_sensed_with_wind` (which accounted for `~54 us` of
      the `~130 us` airborne delta on the 2-core VM). The production path borrows
      `&AircraftDefinition` and `&SimulationState`.
-   - **One `(geo, ned_basis)` per tick, shared by ground and wind**: compute `(geo, ned_basis)` once
-     at tick start and pass it into `mean_wind_ecef`, ridge evaluation, `TickAirField`, and
-     `ground::live` rather than recomputing WGS84 geodesy transforms redundantly.
+   - **One `(geo, ned_basis)` per tick at tick start, shared by ground and wind**: compute
+     `(geo, ned_basis)` once at the tick-start position (`s.position`) and share it across
+     `mean_wind_ecef`, ridge evaluation, `TickAirField`, and `ground::live`'s tick-start
+     contact-mode check rather than recomputing WGS84 geodesy transforms redundantly. This applies
+     **only where both sides use the tick-start position**: every geodesy conversion inside
+     `ground::live`'s 480 Hz substeps (where the pose advances within the tick) stays untouched so
+     ground physics remain bit-identical (Gate 7.1).
    - **Single prepare path**: `TickAirField::prepare_for_sensors`'s terrain-unavailable fallback is
      already folded into `prepare_inner(..., allow_ridge: bool)` (landed at `5d7f3fa`) so there is
      one prepare path before admission.
@@ -94,14 +98,19 @@ cleanly on top of Slice 1 Step 6 once it lands.
      requires it).
    - **Zero heap allocations per steady-state tick (hard Step 7a gate)**: verified by a counting
      global allocator on any machine (see Gate 7.3 below).
-   - **Stated wind-group budget**:
+   - **Stated wind-group budget & cloud VM timing statistic**:
      - On the user's M4 (Step 7b `m7_tick_cost`): wind-group **`p99 <= 0.25 ms`** (`250 us`) as the
        investigation trigger (beside Slice 1 Step 6's `0.5 ms` for the contact solve), under the
        `6 ms` hard ceiling for the whole tick.
-     - On cloud VMs (Step 7a Gate 10 on the admitted production path, recorded beside `df2abd67`'s
-       baseline from the same machine): isolated 3-component wind group `p50 <= 35 us` on 4-core
-       (`<= 70 us` on 2-core); whole airborne tick `+wind` delta `<= 45 us` on 4-core (`<= 80 us`
-       on 2-core); whole-tick `p99 < 6 ms`.
+     - On cloud VMs (Step 7a Gate 10 on the admitted production path, 4 runs on an uncontended
+       machine under its lease where shared):
+       - Each run measures the isolated 3-component wind group `p50` and the **paired airborne
+         delta** (`p50(+wind) - p50(legacy)` measured in the same process and run).
+       - The gate is the **median over the 4 runs**: isolated wind group `<= 35 us` on 4-core
+         (`<= 70 us` on 2-core); paired airborne delta `<= 45 us` on 4-core (`<= 80 us` on 2-core);
+         whole-tick `p99 < 6 ms`.
+       - Each machine is compared against its own `df2abd67` baseline, and the recorded table in
+         `docs/design/m7-wind-replay-cost.md` names the machine.
 5. **Nothing else in Step 7a**:
    - `vfs-core` and `vfs-app` do not change in Step 7a; no frame schema, image, capture, or legacy
      byte changes.
@@ -150,10 +159,13 @@ cleanly on top of Slice 1 Step 6 once it lands.
 
 ### Step 7a Gates (`vfs-sim`)
 
-1. **Gate 7.1 — Legacy and Step 4 unchanged**:
+1. **Gate 7.1 — Legacy, Step 4 ground gates, and v4 replay gate unchanged**:
    - `golden` (13/13, 8,715 checkpoints, sorted SHA-256 unchanged), `lifecycle` (11/11),
      `systems_contract` (3/3), existing `flight_model_contract` refusals, and `m7_admission` (4/4)
      all pass unchanged.
+   - `vfs-sim`'s `ground::` gates pass identically to `main` (`51a8519`), verifying that shared
+     tick-start geodesy and borrow-only views leave ground physics unchanged to the bit.
+   - The v4 replay gate (`docs/design/m7-replay-gate.md`) passes with its printed numbers identical.
 2. **Gate 7.2 — Production admission (`crates/vfs-sim/tests/m7_wind_admission.rs`, compiled WITHOUT
    `cfg(test)` on `vfs-sim`)**:
    - `trainer_m7_ground_wind()` with `create_state_with_systems` is accepted by `from_state` and
@@ -190,9 +202,11 @@ cleanly on top of Slice 1 Step 6 once it lands.
      - Steady-state `advance_with_wind` (airborne, zero-clone path): `0` heap allocations per tick.
      - Steady-state production `SimulationEngine::step` on `trainer_m7_ground_wind()` adds `0` heap
        allocations over `trainer_m7_ground()` (`allocs(ground+wind) == allocs(ground)`).
-   - **Gate 10 release re-run (production path, no `Admit` guards, 4 runs)**: meets the Section 2
-     item 4 cloud VM targets, with results recorded beside `df2abd67`'s baseline from the same
-     machine in `docs/design/m7-wind-replay-cost.md`.
+   - **Gate 10 release re-run (production path, no `Admit` guards, 4 runs on an uncontended machine)**:
+     each run reports isolated wind `p50` and paired airborne delta `p50(+wind) - p50(legacy)` from
+     the same process and run; the 4-run medians meet Section 2 item 4's targets, recorded beside
+     the same machine's `df2abd67` baseline in `docs/design/m7-wind-replay-cost.md` with the machine
+     explicitly named.
 
 ### Step 7b Gates (`vfs-app`, Release Timing & Cockpit Review)
 
