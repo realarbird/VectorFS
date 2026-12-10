@@ -252,7 +252,7 @@ branch, started from the lane.
 - Tuning the ground against winter imagery.
 - Decided 9 December: the user chose A1, the 5% shoulder beside the pavement (KJAC's apron
   banks, m7-world-contact-surface.md, "The user's choice"). It's on the lane with the
-  pre-review's fixes, in review as `6696efe1`. **Open (10 December):** A1's bench moved the
+  pre-review's fixes, approved by Antigravity (`30d87154`, on `4018f99a`). **Open (10 December):** A1's bench moved the
   terminal about 4 px higher in the apron shot, and left a 2-3 px blue line at the foot of its
   glazing, more than the captures the user saw. The images were sent, and the user was asked
   whether A1 still lands. It lands only on Antigravity's approval and the user's yes. The line
@@ -272,7 +272,8 @@ branch, started from the lane.
   account's billing ("recent account payments have failed or your spending limit needs to be
   increased"). Only the user can change that, under Billing & plans. Meanwhile
   `scripts/cloud/cross-check.sh` lints Windows and macOS from Linux (docs/cloud/cross-check.md):
-  clean on the lane at `26c5f8b` (7 December), `044b29f` (8 December) and `47682c7` (9 December).
+  clean on the lane at `26c5f8b` (7 December), `044b29f` (8 December), `47682c7` (9 December)
+  and `673d02cb` (10 December: main `51a8519` with A1).
 - PR #11 (Codex's draft of 25 November, "Verify Claude's scenery branch against current main")
   looks superseded: its work is on main. Close it only on the user's word.
 - Housekeeping: duplicate artifact pages (delete only on request).
