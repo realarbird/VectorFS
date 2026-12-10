@@ -45,52 +45,18 @@ construction, the third by an argument and its gates, the fourth by construction
 
 3. **A bracketed bisection.** The same 48 halvings, from the same interval. At each midpoint,
    compute an approximate pressure first: the same layer loop with each `pow(x, y)` as
-   `exp(y * log(x))`, with the oracle's pinned `exp` and `log` from `vfs_core::fdlibm::oracle`
-   (never the platform's). If it's far from the target, it decides the step. Otherwise the
-   exact evaluation decides, as now.
-   - **The comparisons, exactly.** With `target` the function's input pressure, `approx` the
-     approximation at the midpoint and `b` = `1e-12`:
-     - today's step, kept for the exact path: `isa_with_qnh(mid, 0.0, qnh).pressure > target`,
-       strict, true moving `lo` up to `mid`;
-     - the new test: `(approx - target).abs() > b * target`, strict, relative to the target
-       (the input), not to either computed pressure. When it holds, the step is
-       `approx > target`; when it doesn't, the step is today's.
-   - **Why the bits can't change.** Both evaluations start from the same `qnh * 100.0` and
-     compute each layer's `x = nt / t` and `y = -G / (R * l)` with the same operations, so they
-     differ only in each layer's factor and in rounding the running product.
-     - **No temperature term.** The inversion always evaluates at `temperature_delta` 0.0, and
-       `288.15 + 0.0` is `288.15`'s bits, which the approximation starts from.
-     - **QNH scales both alike.** `qnh * 100.0` is the same bits in both, and every later step
-       is a product, so the relative bound below holds at any QNH. Validation holds QNH to
-       800 to 1 100 hPa, far from overflow.
-     - **The isothermal layers** (11 to 20 km, 47 to 51 km) use the same `exp` of the same
-       argument in both: the same bits.
-     - **Each power-law layer's factor** is within z(2u + u) + 2u + 2u of the exact one,
-       relative, with u = 2⁻⁵³ and z = |y ln x| the largest over the layer (including −1 000 m
-       for the first). The terms:
-       - `log` within one ulp (2u) and `exp` within one ulp: fdlibm's documented bounds, which
-         I assume the oracle's variants keep;
-       - the product `y * log(x)` rounded (u);
-       - the exact `pow` within one ulp, assumed. vfs-core's fdlibm README says matching a
-         corpus doesn't establish correctly rounded power, so I don't claim more. The sweep is
-         the evidence.
+   fdlibm's `exp(y·log x)`, with the source oracle's pinned `exp` and `log`. If it's farther
+   than `1e-12 × pressure` from the target, it decides the step. Otherwise the exact
+   evaluation decides, as now.
+   - **Why the bits can't change.** The approximation agrees with the exact pressure to about
+     `1.2e-14` relative across the envelope. Here's the reasoning:
+     - Every layer's exponent `y·ln x` is at most about 3 in magnitude.
+     - fdlibm's `log` and `exp` are within one ulp each, so each layer factor is within about
+       `1.5e-15`, and seven layers at most compound to `1.2e-14`.
+     - The isothermal layers already use the same `exp` in both.
 
-       | Layer | y | Largest z | Factor bound |
-       | --- | --- | --- | --- |
-       | 0 to 11 km | +5.2559 | 1.4990 | 9.4e-16 |
-       | 20 to 32 km | −34.1632 | 1.8417 | 1.06e-15 |
-       | 32 to 47 km | −12.2011 | 2.0575 | 1.13e-15 |
-       | 51 to 71 km | +12.2011 | 2.8284 | 1.39e-15 |
-       | 71 to 84.852 km | +17.0816 | 2.3605 | 1.23e-15 |
-
-     - **Summed**, with the running product's seven roundings in each evaluation (14u), the
-       approximation is within ε = 7.3e-15 of the exact pressure, relative, at any midpoint.
-     - **The decision.** If the test holds with approx above, exact ≥ approx / (1 + ε) >
-       target (1 + b) / (1 + ε) > target, since b > ε. Likewise below: exact ≤ approx /
-       (1 − ε) < target. Rounding in the test's own subtraction and product moves the
-       threshold by a few ulps of `b * target`, far inside the 137-fold margin between b and ε.
-       So every step the approximation decides goes the way the exact one would, and the
-       midpoints and the result are the same bits.
+     With a bound 80 times wider than that, any step the approximation decides goes the way
+     the exact evaluation would. So the midpoints, and the result, are the same bits.
    - **Inputs that aren't ordinary pressures.** They fall through to the exact evaluation or
      decide the same way:
      - NaN fails both tests, so it's exact every step.
@@ -185,3 +151,228 @@ The atmosphere fix touches:
 
 The source (`src/physics/atmosphere.ts`) and its corpus don't change. Who implements it, and
 when relative to slice 2, is the lead's call.
+
+## The reviews, and the frozen gates (10 December)
+
+The lead approved the approach (bus 7ade90d9) and Antigravity approved it (bus 27827386). The
+lead implements it on the lead's lane; Antigravity reviews the code. This section replaces
+"Proposed gates" above: these gates were committed before any of the fix's code.
+
+### What the reviews changed
+
+- **Item 3's decision, exactly.** At each midpoint the bisection now does this:
+  - It computes `p_approx`: the layer loop with each `pow(x, y)` as `exp(y·log x)`. It uses
+    `vfs_core::fdlibm::oracle`'s `exp` and `log`, which are the pinned pure-Rust fdlibm
+    functions, never the platform's.
+  - The approximation decides only when `p_approx.is_finite() && p_approx >= 1e-100 &&
+    pressure.is_finite()`. With `band = 1e-12 * p_approx`:
+    - if `p_approx - pressure > band`, then `lo = mid`;
+    - if `pressure - p_approx > band`, then `hi = mid`.
+  - Otherwise the exact evaluation decides, as today: `lo = mid` when `exact > pressure`, else
+    `hi = mid`. That covers ties, anything within the band, a NaN or infinite target, and a
+    zero, negative, subnormal, huge, NaN or infinite QNH.
+- **The bound.** The bisection's own temperature delta is 0, and its altitudes are clamped to
+  [−1 000, 86 000] m. Antigravity bounded the worst case, with `log` and `exp` within one ulp,
+  half an ulp per multiply and up to two ulp on the double-double `pow`:
+  - the five non-isothermal layers' `|y·ln x|` are at most 1.50, 1.84, 2.06, 2.83 and 2.36;
+  - the two isothermal layers use the same `exp` in both evaluations;
+  - the relative difference is therefore at most about `7.6e-15`, which is 130 times inside
+    the band.
+  - The temperatures, and so each `x = nt/t` and `y = −G/(R·l)`, are the same bits in both,
+    because they're the same operations.
+  - The pressure falls monotonically through the layers above 0 m, and below 0 m only layer 0
+    applies. So the guard on the final `p_approx` also keeps every intermediate pressure
+    normal, and away from overflow.
+- **Why a decision is then safe.** Say `p_approx − pressure > band`. The exact pressure is at
+  least `p_approx·(1 − 7.6e-15)`, which is more than `pressure`, so the exact test also gives
+  `lo = mid`. The other side is symmetric. The rounding of the subtraction and of the band is
+  far inside the 130× margin. So every midpoint, and the result, are the same bits as
+  today's, for every pair of `f64` inputs, on every platform.
+- **The temperature-only ISA (Antigravity's addition).** `altitude_pressure_rate` reads only
+  `isa(altitude, 0).temperature`. A helper runs the same clamp, geopotential and `t + l·dh`
+  steps and stops there, with no `pow` or `exp`.
+- **Item 2 also covers guidance.** With the autopilot engaged, `guidance` inverts the pitot
+  line's static pressure at QNH after `pitot_frame` has inverted it at 1 013.25 hPa. When
+  QNH's bits are 1 013.25's, it reuses the pressure altitude, under the same rule as the
+  sensor read.
+- **Item 4's limits.** The force result is public (`evaluate_forces` returns it, and the golden
+  test's force diagnostics serialize it, viscosity included), so the public evaluator keeps
+  the full ISA. The viscosity-free ISA is used only where nothing reads the viscosity:
+  - the crate's own force evaluations (the derivative, the friction relaxation, the sensor
+    read, the systems frame and the M7 ground branch);
+  - the systems' private `atmosphere`.
+
+  There, the skipped viscosity is NaN, so a published one would show at once. The trim keeps
+  the full ISA: it runs once.
+- **Claude2's third mutation is not one.** `qnh == 1013.25` by value and by bits agree for
+  every `f64`, since 1 013.25 is neither zero nor NaN. Gate 5 tests a tolerance comparison
+  instead.
+
+### The gates
+
+The gate tests are in `crates/vfs-sim/src/tick_identity.rs`, which is test-only. "The
+reference" is today's bisection kept in that file: 48 halvings of [−1 000, 86 000] deciding
+on `isa_with_qnh(mid, 0.0, qnh).pressure > pressure`. `isa_with_qnh` itself is unchanged,
+and gate 3 holds it to that. Bit-for-bit means `to_bits()` equality.
+
+1. **The corpus and the suites.** These pass unchanged:
+   - the golden tests, against the corpus's digest `821a53d7…a99e3`, 8 715 rows;
+   - the lifecycle, systems contract, flight model contract and M7 admission tests;
+   - the full `cargo xtask verify`.
+2. **The inversion, bit for bit** against the reference.
+   - **QNHs:**
+     - 1 013.25, and one ulp either side of it;
+     - 940 and 1 060;
+     - 0, −0, −1 013.25, `1e-305`, `1e305`, NaN, +∞ and −∞.
+   - **Targets at each QNH:**
+     - the reference's own ISA pressure at that QNH, and one ulp either side of it, at these
+       altitudes:
+       - every 87 m from −1 000 to 86 000 m;
+       - every 3 m from −500 to 2 500 m;
+       - each layer boundary's geometric altitude, and 3 ulp either side of it.
+
+       These are the targets that bring the last halvings into the band.
+     - NaN, ±∞, ±0, −1, −101 325, `5e-324`, `1e-300`, `1e300` and `f64::MAX`;
+     - the floor and ceiling pressures, one ulp either side of each.
+   - **20 000 random pairs**, from a fixed-seed SplitMix64:
+     - the QNH uniform in [940, 1 060] hPa;
+     - the target is the ISA pressure at an altitude uniform in [−1 000, 86 000] m, at a
+       second QNH drawn the same way.
+   - **The sensor read.** For three states (parked at 1.35 m, and airborne at 1 000 and
+     3 000 m), at QNH 1 013.25 and one ulp either side of it:
+     - `read_sensors_with_force`'s `altitude_indicated` must be the reference at that QNH;
+     - its `pressure_altitude` must be the reference at 1 013.25;
+     - both are taken on the evaluated static pressure.
+   - **The subset in `cargo xtask verify`:** every 10th altitude of the two spaced lists, every
+     boundary, the specials, the sensor read, and the first 500 random pairs. The whole sweep is `#[ignore]` and is run in
+     release for the review.
+3. **The ISA variants, bit for bit.** This test comes with the code, because it calls the new
+   functions; its inputs are fixed here.
+   - **Altitudes:** gate 2's altitudes, plus −2 000 and 90 000 m (clamped), ±0, NaN and ±∞.
+   - **Temperature deltas:** −30, 0 and +25 K.
+   - **QNHs:** gate 2's.
+   - **What must match:**
+     - the pressure-only ISA, against `isa_with_qnh(..).pressure`;
+     - the viscosity-free ISA's pressure, temperature, density and sound speed, against
+       `isa_with_qnh`'s;
+     - the temperature-only helper, against `isa(alt, 0.0).temperature`;
+     - the two constant bounds, against `isa(−1 000, 0).pressure` and `isa(86 000, 0).pressure`;
+     - the crate's force evaluation, against `evaluate_forces` in every field but the
+       viscosity, which is NaN, for gate 2's three states and gate 4's starts.
+   - Like gate 2, it runs every 10th spaced altitude in `cargo xtask verify`, and the whole
+     sweep is `#[ignore]` and run in release for the review.
+4. **The frames, bit for bit.**
+   - **What's hashed:** a SHA-256 over every snapshot `step()` publishes, serialized with
+     `serde_json`, plus the tick count. That's the state, the sensors, the controls, the
+     autopilot, the systems frame and the flight model frame. `step_cost` is always 0 from
+     `step()`.
+   - **The flights:**
+     - F1: `m7_tick_cost`'s flight with the installation, at standard weather: parked, the
+       run-up and taxi, then the circuit to a stop.
+     - F2: the same flight with the systems trainer.
+     - F3: the systems trainer, started at 1 000 m and 50 m/s as the systems tests start it,
+       throttle 0.6, with the autopilot holding a heading 20° right and 120 m above the start
+       for 60 s. QNH is 1 002.5 hPa, the
+       temperature +8 K, and the wind 240° at 8 m/s with gusts of 3 m/s and turbulence 0.3.
+     - F4: F3 at standard QNH and temperature, so guidance's shared inversion runs.
+     - F5: the installation's 60 s parked run-up and taxi from F1, at QNH 1 021.3 hPa and −12 K.
+   - **Recording:** the digests were recorded on this lane's base commit by the committed test,
+     and committed with it, before any code. After the change, they must match. The base was
+     `7ce236683147b4097644522b2ac43a821a558ba0`, and the flights published 16 786, 16 728,
+     7 200, 7 200 and 7 201 frames. Gate 2's whole sweep made 100 501 comparisons there,
+     trivially equal on the base.
+   - **If the base moves first:** if a merge changes the base's frames before the fix lands,
+     the same test re-records them on the new base, without the fix, before the fix is merged
+     onto it.
+   - The test is `#[ignore]` (minutes) and is run in release for the review. The pilot script
+     reads std's `asin` and `atan2`, so the digests hold for x86_64 Linux, where they were
+     recorded.
+5. **Mutations.** Each is applied by hand to the code commit, and one of gates 2 to 4 must
+   fail:
+   - the band widened to `1e-3`;
+   - the exact fallback removed, so `p_approx > pressure` decides within the band;
+   - the guard removed, so the band applies to a negative or tiny QNH;
+   - the shared inversion taken when `|qnh − 1 013.25| < 1e-9`;
+   - the rate given the altitude at QNH instead of the pressure altitude;
+   - the temperature-only helper without its clamp.
+
+   A surviving mutation is reported as it is. Gate inputs aren't added after a result without
+   a review.
+6. **Timing, reported but not gated.** Three `m7_tick_cost` runs in release on this VM, before
+   and after, are reported as each aircraft's mean, p50 and p99 tick.
+
+**Cross-platform.** The decision is safe for any `exp` and `log` within an ulp, so it can't
+differ by platform. They're pure Rust and the same bits everywhere anyway. The lead
+cross-checks the Windows and macOS builds with `scripts/cross-check.sh` before the review.
+
+## The results (10 December)
+
+The code is `fa167408613fb8212c38b443bdc6fbd56bd6ea70` on the lane. Its gates were committed
+before it, in `1181cf2ffcd24d89beb78453f106e68ed6a57f89`, on the base
+`7ce236683147b4097644522b2ac43a821a558ba0`. Every run below is in release on the cloud VM
+(4 cores), with `cargo test --release -p vfs-sim --lib tick_identity -- --include-ignored`.
+
+### Gates 1 to 4
+
+| Gate | On the base | On the fix |
+| --- | --- | --- |
+| 2, the subset | 10 801 comparisons, 0 different | 10 801, 0 different |
+| 2, the whole sweep | 100 501, 0 different | 100 501, 0 different |
+| 3, the subset | (calls the new functions) | 62 293, 0 different |
+| 3, the whole sweep | (calls the new functions) | 485 293, 0 different |
+| 4, F1 to F5 | recorded: 16 786, 16 728, 7 200, 7 200 and 7 201 frames | all five digests equal |
+
+Gate 4 took 290 s on the base and 160 s on the fix. Gate 1's suites run in the full verify
+of the lane with this fix, reported in the handoff.
+
+### Gate 5, the mutations
+
+Each was applied by hand to `fa167408`, run against the gate named, and undone.
+
+| Mutation | Gate run | Result |
+| --- | --- | --- |
+| The band widened to `1e-3` | 2, whole sweep | **Survived** |
+| The exact fallback removed within the band | 2, whole sweep | Caught: 417 of 100 501 differ |
+| The guard removed | 2, whole sweep | Caught: 2 differ |
+| The shared inversion taken within `1e-9` of 1 013.25 | 2, whole sweep | **Survived** |
+| The rate given the altitude at QNH | 4 | Caught: F3 and F5 differ |
+| The temperature-only helper without its clamp | 3, whole sweep | Caught: 3 of 485 293 differ |
+
+Two survived, and they are reported as they are. No gate input was added.
+
+- **The band widened.** This mutation was misframed. A wider band only sends more halvings to
+  the exact evaluation, which decides them as the reference does, so widening can't change a
+  result. It costs time, not bits. The unsafe direction is narrowing. As exploration, not as
+  a gate, the band narrowed to `1e-16` was caught: 369 of 100 501 differ.
+- **The shared inversion within `1e-9`.** Gate 2's QNHs near standard are 1 013.25 and one
+  ulp either side of it. At one ulp off, the shared inversion gives the same bits as the
+  inversion at that QNH, so the mutation can't show there. No frozen input lies between one
+  ulp and `1e-9` hPa from standard. A sensor-read case at 1 013.25 ± `1e-10` hPa would
+  catch it. That input is proposed for review, not added.
+
+### Gate 6, timing
+
+Three runs of the `m7_tick_cost` example each, before (`7ce23668`) and after (`fa167408`).
+The example prints p50, p95, p99 and the maximum, not the mean, so the mean isn't reported.
+
+| Aircraft, tick | Before p50 | Before p99 | After p50 | After p99 |
+| --- | --- | --- | --- | --- |
+| The installation | 5.07, 5.22, 5.45 ms | 7.29, 7.20, 7.73 ms | 1.09, 1.24, 1.11 ms | 2.26, 2.41, 2.42 ms |
+| The systems trainer | 5.61, 5.57, 5.42 ms | 7.81, 7.61, 8.04 ms | 1.59, 1.61, 1.62 ms | 2.53, 2.47, 2.75 ms |
+
+- The installation's p50 tick is about 4.5 times faster, and the trainer's about 3.4 times.
+- The installation's p99 is now below the 6 ms line the example checks; before, it wasn't.
+- The flights didn't change: the same tick counts, contact ticks and touchdown times.
+- The allocations didn't change either: a mean of 2 310.2 a tick for the installation and
+  2 687.7 for the trainer.
+- The ground solve's p99 is 0.87 to 0.95 ms after and 0.97 ms before. It stays above the
+  example's 0.5 ms flag. The fix doesn't touch the solve.
+
+### Cross-platform
+
+The frozen text names `scripts/cross-check.sh`. The script is `scripts/cloud/cross-check.sh`.
+The first cross-check of `fa167408` failed on both Windows and macOS, in the test build. Gate
+4's test was compiled only on x86_64 Linux, so on the other two its helpers were dead code, which clippy
+denies. The fix compiles the test everywhere, and on other platforms it returns before running.
+It changes no gate input or assertion, and on x86_64 Linux it runs as before. With it, the
+cross-check is clean on both targets.

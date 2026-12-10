@@ -117,7 +117,7 @@ fn pressure_target(s: &SimulationState, c: SystemsControls, d: &SystemsDefinitio
 }
 fn atmosphere(s: &SimulationState, env: &EnvironmentSnapshot) -> Atmosphere {
     let g = vfs_core::geodesy::from_ecef(s.position);
-    crate::atmosphere::isa_with_qnh(
+    crate::atmosphere::isa_without_viscosity(
         g.altitude - env.terrain.geoid(g.lat, g.lon),
         env.weather.temperature_delta,
         env.weather.qnh,
@@ -497,7 +497,7 @@ pub(crate) fn frame_with_autopilot(
         crate::dynamics::PHYSICS_DT,
         electrical::Demand::new(s, c, a, autopilot),
     );
-    let force = crate::aerodynamics::evaluate_forces(s, c, env, a)?;
+    let force = crate::aerodynamics::evaluate_forces_internal(s, c, env, a)?;
     let starved = !can_burn(s, command, d)
         && (available(s, command, d) <= 0.0 || sys.fuel.feed_pressure_pa < d.fuel.minimum_feed_pressure_pa);
     let masses = tank_masses(s, d)?;
