@@ -1,5 +1,9 @@
 //! Component-build-up aerodynamics, fixed-pitch propulsion and dissipative contact.
-use crate::{atmosphere::isa_with_qnh, error::SimError, types::*};
+use crate::{
+    atmosphere::{isa_with_qnh, isa_without_viscosity},
+    error::SimError,
+    types::*,
+};
 use vfs_core::fdlibm::oracle as fdlibm;
 use vfs_core::{geodesy::*, math::*};
 
@@ -79,7 +83,19 @@ pub fn evaluate_forces(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
 ) -> Result<ForceResult, SimError> {
-    forces(s, c, env, a, false)
+    forces(s, c, env, a, false, isa_with_qnh)
+}
+
+/// [`evaluate_forces`] for the crate's own evaluations, whose results are never published: the
+/// atmosphere's viscosity, which none of them reads, isn't computed and is NaN
+/// (docs/design/m7-tick-cost-proposal.md, item 4). Every other field is the same bits.
+pub(crate) fn evaluate_forces_internal(
+    s: &SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+) -> Result<ForceResult, SimError> {
+    forces(s, c, env, a, false, isa_without_viscosity)
 }
 
 /// The airspeed at and above which `evaluate_forces_faded_downwash` is the legacy evaluator, m/s.
@@ -100,7 +116,7 @@ pub(crate) fn evaluate_forces_faded_downwash(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
 ) -> Result<ForceResult, SimError> {
-    forces(s, c, env, a, true)
+    forces(s, c, env, a, true, isa_without_viscosity)
 }
 
 fn forces(
@@ -109,6 +125,7 @@ fn forces(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
     fade_downwash: bool,
+    air: fn(f64, f64, f64) -> Atmosphere,
 ) -> Result<ForceResult, SimError> {
     crate::validation::checked_flight_model(Some(s), a)?;
     if a.gear.len() != 3
@@ -124,7 +141,7 @@ fn forces(
     let geo = from_ecef(s.position);
     let terrain = env.terrain.sample(geo.lat, geo.lon);
     let msl = geo.altitude - env.terrain.geoid(geo.lat, geo.lon);
-    let atmosphere = isa_with_qnh(msl, env.weather.temperature_delta, env.weather.qnh);
+    let atmosphere = air(msl, env.weather.temperature_delta, env.weather.qnh);
     let MassProperties { mass, cg, inertia } = mass_properties(a, s.fuel);
     let wind = wind_at(env, s.time, s.position);
     let v = unrotate(s.attitude, sub(s.velocity, wind));

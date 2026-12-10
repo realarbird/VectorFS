@@ -1,5 +1,5 @@
 //! ECEF rigid-body dynamics and source-compatible contact subdivision.
-use crate::{aerodynamics::evaluate_forces, error::SimError, integrator::rk4, types::*};
+use crate::{aerodynamics::evaluate_forces_internal, error::SimError, integrator::rk4, types::*};
 use vfs_core::fdlibm::oracle as fdlibm;
 use vfs_core::{geodesy::*, math::*};
 pub const PHYSICS_DT: f64 = 1.0 / 120.0;
@@ -57,7 +57,7 @@ pub fn derivatives(
     a: &AircraftDefinition,
 ) -> Result<PackedState, SimError> {
     let normalized = SimulationState { attitude: qnormalize(s.attitude)?, ..s.clone() };
-    let f = evaluate_forces(&normalized, c, env, a)?;
+    let f = evaluate_forces_internal(&normalized, c, env, a)?;
     let g = from_ecef(s.position);
     let down = ned_basis(g.lat, g.lon)[2];
     let acceleration = add(
@@ -123,7 +123,7 @@ fn relax(
     a: &AircraftDefinition,
     half: f64,
 ) -> Result<(), SimError> {
-    let f = evaluate_forces(state, c, env, a)?;
+    let f = evaluate_forces_internal(state, c, env, a)?;
     state.friction = std::array::from_fn(|i| {
         f.friction_targets[i]
             + (state.friction[i] - f.friction_targets[i]) * fdlibm::exp(-f.friction_rates[i] * half)

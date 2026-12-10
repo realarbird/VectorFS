@@ -3,9 +3,12 @@
 //! inversion to today's bisection, kept here as the reference. Gate 4 holds every frame five
 //! flights publish to digests recorded on the base commit. Test-only.
 use crate::{
-    aerodynamics::evaluate_forces,
+    aerodynamics::{evaluate_forces, evaluate_forces_internal},
     aircraft::{trainer_m7_ground, trainer_with_systems},
-    atmosphere::{altitude_from_pressure_with_qnh, isa, isa_with_qnh},
+    atmosphere::{
+        CEILING_PRESSURE_PA, FLOOR_PRESSURE_PA, altitude_from_pressure_with_qnh, isa, isa_pressure,
+        isa_temperature, isa_with_qnh, isa_without_viscosity,
+    },
     engine::SimulationEngine,
     ground::pilot::{CircuitScript, TaxiScript, pose},
     sensors::read_sensors_with_force,
@@ -18,7 +21,10 @@ use vfs_core::{
     geodesy::{from_ecef, ned_basis, to_ecef},
     math::{DEG, dot, sub},
     systems::SystemsInitialCondition,
-    types::{AircraftDefinition, Controls, EnvironmentSnapshot, SimulationSnapshot, VerticalMode, Weather},
+    types::{
+        AircraftDefinition, Controls, EnvironmentSnapshot, SimulationSnapshot, SimulationState, VerticalMode,
+        Weather,
+    },
 };
 
 /// Standard QNH, hPa.
@@ -245,6 +251,92 @@ fn gate_2_inversion_subset() {
 #[ignore = "gate 2's whole sweep: run in release for the review"]
 fn gate_2_inversion_whole_sweep() {
     gate_2(1, 20_000);
+}
+
+/// Gate 3's force states: gate 2's three, and gate 4's starts, each through the legacy view the
+/// engine evaluates (no flight model).
+fn force_states() -> Vec<(AircraftDefinition, EnvironmentSnapshot, SimulationState, Controls)> {
+    let gusty = gusty();
+    let mut out = Vec::new();
+    let mut add =
+        |aircraft: AircraftDefinition, weather: Weather, altitude_msl: f64, airspeed: f64, alpha: f64| {
+            let env = environment(weather);
+            let initial = InitialCondition {
+                lat: START_LAT,
+                lon: START_LON,
+                altitude_msl,
+                airspeed,
+                fuel: Some(144.0),
+                ..Default::default()
+            };
+            let (mut s, c) =
+                create_state_with_systems(&aircraft, &env, &initial, alpha, SystemsInitialCondition::Running)
+                    .expect("initial state");
+            s.flight_model = None;
+            out.push((AircraftDefinition { flight_model: None, ..aircraft }, env, s, c));
+        };
+    for (altitude_msl, airspeed) in [(1.35, 0.0), (1000.0, 50.0), (3000.0, 55.0)] {
+        add(trainer_with_systems(), Weather::default(), altitude_msl, airspeed, 0.04);
+    }
+    add(trainer_m7_ground(), Weather::default(), START_HEIGHT_M, 0.0, 0.0);
+    add(trainer_with_systems(), Weather::default(), START_HEIGHT_M, 0.0, 0.0);
+    add(trainer_with_systems(), Weather { qnh: 1002.5, temperature_delta: 8.0, ..gusty }, 1000.0, 50.0, 0.04);
+    add(trainer_with_systems(), gusty, 1000.0, 50.0, 0.04);
+    add(
+        trainer_m7_ground(),
+        Weather { qnh: 1021.3, temperature_delta: -12.0, ..Weather::default() },
+        START_HEIGHT_M,
+        0.0,
+        0.0,
+    );
+    out
+}
+
+/// Gate 3 with every `stride`th spaced altitude: the ISA variants against `isa_with_qnh`, the
+/// rate's constant bounds against `isa`, and the crate's force evaluation against the public one.
+fn gate_3(stride: usize) {
+    let mut zs = altitudes(stride);
+    zs.extend([-2000.0, 90000.0, 0.0, -0.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY]);
+    let mut tally = Tally::default();
+    for &z in &zs {
+        tally.check(isa_temperature(z), isa(z, 0.0).temperature, || format!("temperature-only at {z:e} m"));
+        for dt in [-30.0, 0.0, 25.0] {
+            for qnh in qnhs() {
+                let at = || format!("{z:e} m ({:016x}), {dt} K, qnh {qnh:e}", z.to_bits());
+                let full = isa_with_qnh(z, dt, qnh);
+                let lean = isa_without_viscosity(z, dt, qnh);
+                tally.check(isa_pressure(z, dt, qnh), full.pressure, || format!("{}: pressure-only", at()));
+                tally.check(lean.pressure, full.pressure, || format!("{}: pressure", at()));
+                tally.check(lean.temperature, full.temperature, || format!("{}: temperature", at()));
+                tally.check(lean.density, full.density, || format!("{}: density", at()));
+                tally.check(lean.sound_speed, full.sound_speed, || format!("{}: sound speed", at()));
+                tally.same(lean.viscosity.is_nan(), || format!("{}: viscosity {:e}", at(), lean.viscosity));
+            }
+        }
+    }
+    tally.check(FLOOR_PRESSURE_PA, isa(-1000.0, 0.0).pressure, || "the floor".into());
+    tally.check(CEILING_PRESSURE_PA, isa(86000.0, 0.0).pressure, || "the ceiling".into());
+    for (i, (a, env, s, c)) in force_states().iter().enumerate() {
+        let public = evaluate_forces(s, c, env, a).expect("forces");
+        let mut internal = evaluate_forces_internal(s, c, env, a).expect("forces");
+        tally.same(internal.atmosphere.viscosity.is_nan(), || format!("force state {i}: viscosity"));
+        internal.atmosphere.viscosity = public.atmosphere.viscosity;
+        let (internal, public) =
+            (serde_json::to_string(&internal).unwrap(), serde_json::to_string(&public).unwrap());
+        tally.same(internal == public, || format!("force state {i}: {internal} vs {public}"));
+    }
+    tally.finish("gate 3");
+}
+
+#[test]
+fn gate_3_isa_variants_subset() {
+    gate_3(10);
+}
+
+#[test]
+#[ignore = "gate 3's whole sweep: run in release for the review"]
+fn gate_3_isa_variants_whole_sweep() {
+    gate_3(1);
 }
 
 /// m7_tick_cost's start (the replay gate's world): its origin, 70 m south of 40.05 N, 75 W, and
