@@ -498,12 +498,9 @@ impl SimulationEngine {
             )?,
         })
     }
-    /// M7's ground definition when the engine's aircraft is its admitted installation and `s`
-    /// carries ground memory (adapter step 3, behind the guard); None for every other flight.
+    /// M7's ground definition when the engine's aircraft is its installation and `s` carries
+    /// ground memory (adapter step 4: admitted by identity); None for every other flight.
     fn installation(&self, s: &SimulationState) -> Option<GroundHandlingDefinition> {
-        if !crate::ground::live::admitted() {
-            return None;
-        }
         crate::ground::live::installed(&self.aircraft, s).cloned()
     }
     /// The sensors at `s` with `controls`: the legacy frame, or with M7's installation, its

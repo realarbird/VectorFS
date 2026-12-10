@@ -1,6 +1,7 @@
 //! M7 adapter step 3's replay gate (docs/design/m7-replay-gate.md, with its revisions of 8
-//! December): recording v4 through the engine's public API with the admitted installation.
-//! Test-only, since admission is a unit-test thread-local; each test holds its own `Admit`.
+//! December): recording v4 through the engine's public API with the installation, which step 4
+//! admits by identity (m7-adapter-step4.md): its factory's aircraft and initial state, and no
+//! guard. A test holds an `Admit` only to fail a substep on purpose.
 use super::{
     assembly::trial::Mode,
     live::{self, Admit},
@@ -10,7 +11,7 @@ use super::{
     },
 };
 use crate::{
-    aircraft::trainer_with_systems,
+    aircraft::{trainer_m7_ground, trainer_with_systems},
     dynamics::PHYSICS_DT,
     engine::{PauseReason, ReplayProgress, SimulationEngine},
     error::SimError,
@@ -28,8 +29,7 @@ use std::{
 };
 use vfs_core::{
     flight_model::{
-        ContactMaterialEdge, ContactMaterialSample, FLIGHT_MODEL_SCHEMA_VERSION, FlightModelDefinition,
-        FlightModelState, GroundHandlingState, GroundMaterial, NoseSteeringState, WheelGroundState,
+        ContactMaterialEdge, ContactMaterialSample, FlightModelState, GroundHandlingState, GroundMaterial,
     },
     geodesy::{from_ecef, ned_basis, to_ecef},
     math::{DEG, Vec3, add, dot, scale, sub},
@@ -232,25 +232,16 @@ impl TerrainSampler for World {
     }
 }
 
-/// The installation as the harness builds it: the systems trainer with the frozen ground
-/// profile (m7-adapter-step3.md, "Where the gate lives").
+/// The installation: its factory's aircraft (m7-adapter-step4.md, item 2). Until step 4 the
+/// harness built it here, the systems trainer with the frozen ground profile; the factory builds
+/// the same definition, field for field.
 fn installation() -> AircraftDefinition {
-    AircraftDefinition {
-        flight_model: Some(FlightModelDefinition {
-            schema_version: FLIGHT_MODEL_SCHEMA_VERSION,
-            model_id: live::MODEL_ID.into(),
-            revision: 1,
-            ground: Some(profile::ground_profile()),
-            wind: None,
-            provenance: Default::default(),
-        }),
-        ..trainer_with_systems()
-    }
+    trainer_m7_ground()
 }
 
 /// A fresh engine on `world` with the installation, at rest `north_m` north of the taxi's
-/// start heading north, its systems running, its wheels stopped and its ground memory centred;
-/// and the systems' running controls.
+/// start heading north, its systems running, its wheels stopped and its ground memory the
+/// factory's parked start; and the systems' running controls.
 fn engine_at(world: Arc<World>, north_m: f64) -> (SimulationEngine, Controls) {
     engine_with(world, north_m, installation(), 172)
 }
@@ -277,34 +268,13 @@ fn engine_with(
         fuel: Some(144.0),
         ..Default::default()
     };
-    let systems = trainer_with_systems();
+    // The installation's initial state, its parked ground memory included (m7-adapter-step4.md,
+    // item 3), at rest.
     let (mut state, controls) =
-        create_state_with_systems(&systems, &env, &condition, 0.0, SystemsInitialCondition::Running).unwrap();
+        create_state_with_systems(&aircraft, &env, &condition, 0.0, SystemsInitialCondition::Running)
+            .unwrap();
     state.velocity = [0.0; 3];
     state.wheels = [0.0; 3];
-    let ground = profile::ground_profile();
-    let steering = ground.steering.as_ref().unwrap();
-    state.flight_model = Some(FlightModelState {
-        ground: Some(GroundHandlingState {
-            wheels: aircraft
-                .gear
-                .iter()
-                .map(|g| WheelGroundState {
-                    gear_id: g.id.clone(),
-                    tire_sticking: false,
-                    brake_holding: false,
-                })
-                .collect(),
-            steering: Some(NoseSteeringState {
-                gear_id: steering.gear_id.clone(),
-                linkage_angle_rad: 0.0,
-                caster_angle_rad: 0.0,
-                caster_rate_rad_s: 0.0,
-            }),
-            roughness_chart: None,
-        }),
-        wind: None,
-    });
     let mut engine = SimulationEngine::from_state(env, state, controls, aircraft).unwrap();
     engine.paused = false;
     (engine, controls)
@@ -465,7 +435,6 @@ fn fly(
 #[test]
 #[ignore = "the scripts' dry run; by hand"]
 fn replay_gate_route() {
-    let _admit = Admit::new();
     for (name, start, mut script) in [
         ("taxi", 0.0, Script::Taxi(TaxiScript::default())),
         ("circuit", CIRCUIT_START_M, Script::Circuit(CircuitScript::default())),
@@ -520,47 +489,6 @@ fn replay_gate_route() {
             tally.materials.len(),
             tally.edges.len()
         );
-    }
-}
-
-/// Not the gate: the dry run's circuit failed a contact solve just after its landing's nosewheel
-/// touched down on the rough asphalt. The same circuit on the frozen profile at two more seeds,
-/// and with every material's roughness removed (as step 2a's gates ran production), reporting
-/// where each landing first failed a solve, if it did. Each case runs on its own thread with
-/// the solver's capture (m7-solver-convergence.md): with `VFS_SOLVER_CAPTURE` naming a
-/// directory, each case writes there the failing tick's solves, every solve whose residual
-/// reached 1e-7 m/s, and the ticks' context. By hand:
-/// `cargo test -p vfs-sim replay_gate_landing_diagnosis -- --ignored --nocapture`.
-#[test]
-#[ignore = "diagnosis; by hand"]
-fn replay_gate_landing_diagnosis() {
-    let smooth = {
-        let mut a = installation();
-        let ground = a.flight_model.as_mut().unwrap().ground.as_mut().unwrap();
-        for surface in &mut ground.surfaces {
-            surface.roughness = None;
-        }
-        a
-    };
-    let out = std::env::var_os("VFS_SOLVER_CAPTURE").map(std::path::PathBuf::from);
-    let cases = [
-        ("rough-172", installation(), 172),
-        ("rough-0", installation(), 0),
-        ("rough-7", installation(), 7),
-        ("smooth-172", smooth, 172),
-    ];
-    let runs: Vec<_> = cases
-        .into_iter()
-        .map(|(name, aircraft, seed)| {
-            let out = out.clone();
-            std::thread::Builder::new()
-                .name(format!("diagnosis-{name}"))
-                .spawn(move || diagnose(name, aircraft, seed, Flight::Circuit, Mode::AsIs, out))
-                .unwrap()
-        })
-        .collect();
-    for run in runs {
-        eprintln!("{}", run.join().unwrap());
     }
 }
 
@@ -650,9 +578,8 @@ fn replay_gate_common_plane_trial() {
     }
 }
 
-/// One case of [`replay_gate_landing_diagnosis`] or the trial: `flight` until its script ends
-/// or a tick pauses, the switch in `mode`, and its capture written to `out` when given.
-/// Returns the case's line.
+/// One case of the trial: `flight` until its script ends or a tick pauses, the switch in
+/// `mode`, and its capture written to `out` when given. Returns the case's line.
 fn diagnose(
     name: &str,
     aircraft: AircraftDefinition,
@@ -662,7 +589,6 @@ fn diagnose(
     out: Option<std::path::PathBuf>,
 ) -> String {
     use super::solver::capture::Capture;
-    let _admit = Admit::new();
     super::assembly::trial::MODE.with(|c| c.set(Some(mode)));
     let capture = Capture::new(1e-7);
     let world = World::new(0, Change::None);
@@ -830,7 +756,6 @@ fn source(flight: Flight) -> &'static Source {
         Flight::Circuit => &CIRCUIT,
     };
     cell.get_or_init(|| {
-        assert!(live::admitted(), "the gate's tests hold an Admit");
         let world = World::new(0, Change::None);
         let (mut engine, running) = engine_at(world.clone(), flight.start_m());
         let mut script = flight.script();
@@ -953,22 +878,20 @@ fn resume_and_replay(flight: Flight) {
 /// Checks 1 and 2: the taxi.
 #[test]
 fn replay_gate_taxi_round_trips_and_replays_exactly() {
-    let _admit = Admit::new();
     round_trip_and_replay(Flight::Taxi);
 }
 
 /// Check 3: the taxi resumed with the wheels turning.
 #[test]
 fn replay_gate_taxi_resumes_with_the_wheels_turning() {
-    let _admit = Admit::new();
     resume_and_replay(Flight::Taxi);
 }
 
-/// Checks 1, 2 and 3: the circuit. Blocked: its landing fails a contact solve (bus caf6c1ec).
+/// Checks 1, 2 and 3: the circuit. Ignored only because it is slow; it must pass before any
+/// change to the contact path lands (m7-replay-gate.md, "Revision after (f)'s review").
 #[test]
-#[ignore = "blocked: the circuit's landing fails a contact solve (bus caf6c1ec)"]
+#[ignore = "slow (about 200 s release, 510 s debug); must pass before any change to the contact path lands"]
 fn replay_gate_circuit_round_trips_replays_and_resumes() {
-    let _admit = Admit::new();
     round_trip_and_replay(Flight::Circuit);
     resume_and_replay(Flight::Circuit);
 }
@@ -977,7 +900,6 @@ fn replay_gate_circuit_round_trips_replays_and_resumes() {
 /// the terrain unavailable during its replay, consume nothing.
 #[test]
 fn replay_gate_pauses_and_waits_consume_nothing() {
-    let _admit = Admit::new();
     let source = source(Flight::Taxi);
     let [before, after] = source.paused.clone().unwrap();
     assert_eq!(before, after, "the paused steps changed the tick count or the state");
@@ -1052,10 +974,8 @@ fn replay_gate_a_failed_tick_consumes_nothing() {
     let recording = engine.recording().unwrap();
     let (mut target, _) = fresh(Flight::Taxi, Change::None);
     assert_same(&replay_into(&mut target, &recording), &trace, "the faulted flight's replay");
-    eprintln!(
-        "the faulted flight's recording is the source's byte for byte: {}",
-        recording == source.recording
-    );
+    assert_eq!(recording, source.recording, "the faulted flight's recording differs from the source's");
+    eprintln!("the faulted flight's recording is the source's byte for byte");
 }
 
 /// An edit of a material's definition (check 6.5) and of the initial ground memory (6.6).
@@ -1094,7 +1014,6 @@ fn invalid(reason: &'static str) -> impl Fn(&SimError) -> bool {
 /// Check 6: changed dependencies fail closed.
 #[test]
 fn replay_gate_changed_dependencies_fail_closed() {
-    let admit = Admit::new();
     let source = source(Flight::Taxi);
     let recording = &source.recording;
     // 6.1-6.3 and the edges, at the recorded probes when the replay starts.
@@ -1241,13 +1160,11 @@ fn replay_gate_changed_dependencies_fail_closed() {
     edited.redigest(false).unwrap();
     let (mut target, _) = fresh(Flight::Taxi, Change::None);
     refused(&mut target, edited, invalid("terrain-set digest mismatch"), "an edited edge");
-    drop(admit);
 }
 
 /// Check 7: versions.
 #[test]
 fn replay_gate_versions_are_refused() {
-    let admit = Admit::new();
     let recording = &source(Flight::Taxi).recording;
     let refused_any = |_: &SimError| true;
     for version in [1, 2, 3, 5] {
@@ -1276,8 +1193,8 @@ fn replay_gate_versions_are_refused() {
             refused(&mut target, edited, refused_any, &format!("v{version}, lists {lists}"));
         }
     }
-    // An engine without the admitted installation: the systems trainer, and the installation
-    // with admission withdrawn.
+    // An engine without the installation: the systems trainer, and (as step 4 restates the case
+    // the guard made, m7-adapter-step4.md) the installation with one field changed.
     let world = World::new(0, Change::None);
     let (plain, _) = engine_at(world.clone(), 37.0);
     let state = SimulationState { flight_model: None, ..plain.state.clone() };
@@ -1289,20 +1206,33 @@ fn replay_gate_versions_are_refused() {
     )
     .unwrap();
     refused(&mut target, recording.clone(), refused_any, "the systems trainer");
-    // Not admitted, an engine holding the installation's state can't take a snapshot at all
-    // (the legacy sensors refuse its flight model), so its state and tick count are compared.
-    let (mut target, _) = fresh(Flight::Taxi, Change::None);
-    drop(admit);
-    let before = (target.ticks(), bits(&target.state));
-    assert!(target.begin_replay(recording.clone()).is_err(), "not admitted: accepted");
-    assert_eq!((target.ticks(), bits(&target.state)), before, "not admitted: the target changed");
+    // An engine whose installation has its revision changed to 2 must refuse the recording
+    // atomically: the recording as made, and the same recording re-digested to the changed
+    // definition, which only the version clause's admission refuses. Such an engine can't take
+    // a snapshot (the legacy sensors refuse its flight model), so its state and tick count are
+    // compared.
+    for redigested in [false, true] {
+        let (mut target, _) = fresh(Flight::Taxi, Change::None);
+        target.aircraft.flight_model.as_mut().unwrap().revision = 2;
+        let mut edited = recording.clone();
+        if redigested {
+            edited.header.aircraft_digest = crate::recording::definition_hash(&target.aircraft).unwrap();
+            edited.redigest(true).unwrap();
+        }
+        let what = format!("revision 2, re-digested {redigested}");
+        let before = (target.ticks(), bits(&target.state));
+        match target.begin_replay(edited) {
+            Err(SimError::InvalidRecording("incompatible version, aircraft or duration")) => {}
+            other => panic!("{what}: {other:?}"),
+        }
+        assert_eq!((target.ticks(), bits(&target.state)), before, "{what}: the target changed");
+    }
 }
 
 /// Check 8: the lists hold exactly what the world answered, each at its first probe, and a
 /// world answering a new identity at every probe fills either past 65 536 and is refused.
 #[test]
 fn replay_gate_the_lists_hold_what_the_world_answered() {
-    let _admit = Admit::new();
     let source = source(Flight::Taxi);
     let materials: BTreeMap<_, _> =
         source.recording.body.materials.iter().map(|m| (m.identity(), (m.latitude, m.longitude))).collect();
@@ -1336,7 +1266,6 @@ fn replay_gate_the_lists_hold_what_the_world_answered() {
 /// edge, answered from either side.
 #[test]
 fn replay_gate_the_taxi_records_the_same_identities() {
-    let _admit = Admit::new();
     let body = &source(Flight::Taxi).recording.body;
     let world = World::new(0, Change::None);
     let start = world.sample(START_LAT, START_LON);
@@ -1370,14 +1299,13 @@ fn replay_gate_the_taxi_records_the_same_identities() {
     eprintln!("terrain {terrain:?}; materials {materials:?}; edges {edges:?}");
 }
 
-/// The contract tests' positive case (m7-live-adapter.md, section 1), only while admitted: the
-/// installation with its ground memory is accepted by the engine and its recording replays
-/// (above); the contract tests' minimal definition, without the ground group, and memory
-/// without a definition stay refused while admitted too, and the legacy evaluator never runs
-/// the installation.
+/// The contract tests' positive case (m7-live-adapter.md, section 1), now that step 4 admits
+/// the installation by identity: the installation with its ground memory is accepted by the
+/// engine and its recording replays (above); the contract tests' minimal definition, without
+/// the ground group, and memory without a definition stay refused, and the legacy evaluator
+/// never runs the installation.
 #[test]
 fn the_contract_tests_positive_case_while_admitted() {
-    let _admit = Admit::new();
     let world = World::new(0, Change::None);
     let (engine, _) = engine_at(world, 0.0);
     let (state, controls, env) = (engine.state.clone(), engine.controls, engine.environment.clone());
@@ -1464,7 +1392,6 @@ fn a_failed_tick_drops_the_contact_answers_only_it_probed() {
 /// field is built from the roughest.
 #[test]
 fn an_installation_whose_roughness_caps_cannot_hold_is_refused_at_admission() {
-    let _admit = Admit::new();
     assert!(live::checked_installation(&installation()).is_ok());
     let rough: Vec<_> = profile::ground_profile()
         .surfaces
@@ -1507,7 +1434,6 @@ fn an_installation_whose_roughness_caps_cannot_hold_is_refused_at_admission() {
 /// message. From Claude2's pre-review of 9 December.
 #[test]
 fn a_v3_body_carrying_edges_is_refused_by_the_systems_trainer() {
-    let admit = Admit::new();
     let mut edited = source(Flight::Taxi).recording.clone();
     assert!(!edited.body.edges.is_empty());
     (edited.header.version, edited.header.physics_model) =
@@ -1541,7 +1467,6 @@ fn a_v3_body_carrying_edges_is_refused_by_the_systems_trainer() {
             "{error:?}"
         );
     }
-    drop(admit);
 }
 
 /// Step 3's review (bus `8fcc745e`, point 4): after a wait for terrain, the world's answers at
@@ -1549,7 +1474,6 @@ fn a_v3_body_carrying_edges_is_refused_by_the_systems_trainer() {
 /// whose contact answers aren't is refused where the replay resumes, consuming nothing.
 #[test]
 fn a_replay_checks_the_contact_answers_again_after_waiting_for_terrain() {
-    let _admit = Admit::new();
     let source = source(Flight::Taxi);
     let (mut engine, _) = fresh(Flight::Taxi, Change::None);
     let mut session = engine.begin_replay(source.recording.clone()).unwrap();

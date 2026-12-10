@@ -294,11 +294,10 @@ impl Recording {
                     && aircraft.systems.is_some()
                     && self.body.initial.systems.is_some()
             }
-            // Only while M7's ground (and test-only wind) model is admitted, and only for its
-            // matching installation and initial memory.
+            // M7's installation, admitted by identity (adapter step 4), from a state carrying
+            // ground memory; plus test-only wind installations behind `wind::field::admitted()`.
             4 => {
                 let ground_only = h.physics_model == GROUND_PHYSICS_MODEL_ID
-                    && crate::ground::live::admitted()
                     && crate::ground::live::checked_installation(aircraft).is_ok()
                     && aircraft.flight_model.as_ref().is_some_and(|f| f.wind.is_none())
                     && self.body.initial.systems.is_some()
@@ -308,8 +307,7 @@ impl Recording {
                     && crate::wind::field::checked_wind_installation(aircraft).is_ok()
                     && match h.physics_model.as_str() {
                         crate::wind::field::GROUND_WIND_MODEL_ID => {
-                            crate::ground::live::admitted()
-                                && crate::ground::live::checked_installation(aircraft).is_ok()
+                            crate::ground::live::checked_installation(aircraft).is_ok()
                                 && self.body.initial.systems.is_some()
                                 && self
                                     .body

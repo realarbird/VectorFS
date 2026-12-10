@@ -3258,8 +3258,32 @@ pub(super) mod tests {
                 prototype.len(),
                 production.len()
             );
-            eprintln!("{name}: {} live ticks, identical through production", prototype.len());
+            eprintln!(
+                "{name}: {} live ticks, identical through production, trace {}",
+                prototype.len(),
+                digest(&production)
+            );
         }
+    }
+
+    /// A trace's SHA-256, one line per live tick: step 4's gate 4 (m7-adapter-step4.md) compares
+    /// a run's traces with the last run's, not only production's with the prototype's.
+    fn digest(trace: &[String]) -> String {
+        use sha2::{Digest, Sha256};
+        let mut hash = Sha256::new();
+        for line in trace {
+            hash.update(line.as_bytes());
+            hash.update(b"\n");
+        }
+        format!("{:x}", hash.finalize())
+    }
+
+    /// `run` with its live ticks traced: how many, and the trace's [`digest`].
+    fn traced(run: impl FnOnce()) -> (usize, String) {
+        TRACE.set(Some(Vec::new()));
+        run();
+        let trace = TRACE.take().unwrap();
+        (trace.len(), digest(&trace))
     }
 
     /// The installation production carries (model `ground::live::MODEL_ID` with the taxi's
@@ -3386,7 +3410,6 @@ pub(super) mod tests {
         assert!(on_battery.electrical.master_battery && on_battery.electrical.avionics_master);
         let controls = checked_controls(&Controls { systems: Some(on_battery), ..parked }).unwrap();
         let (installation, public) = installed(&taxi);
-        let _admit = super::super::live::Admit::new();
         let tick = |autopilot| {
             super::super::live::advance_observed(
                 &public,
@@ -3408,6 +3431,94 @@ pub(super) mod tests {
             charge(&on.0)
         );
         assert_ne!(format!("{:?}", off.0.systems), format!("{:?}", on.0.systems));
+    }
+
+    /// Step 4's gate 5, the factory's parked start (m7-adapter-step4.md). The factory's aircraft
+    /// from `create_state_with_systems`, at rest on the harness's smooth level asphalt at 40 N
+    /// 75 W, runs through the engine as the static hold gate's level idle case
+    /// (m7-static-hold.md). Full brakes from rest; 5 s at idle, 5 s more (the run-up's ramp,
+    /// which stays at idle), and 5 s to settle; then 60 s held. Through the hold every substep
+    /// solves inside the frozen 1e-6 m/s with the mains' tyres and brakes stuck and every impulse
+    /// inside its declared limit, and the CG drifts no more than 0.02 m across the plane and
+    /// moves no faster than 0.001 m/s. The engine's tick doesn't expose its substeps, so each
+    /// tick is also taken through `live::advance_observed` from the engine's state and controls.
+    /// That must give the engine's next state bit for bit, and the residuals and impulses are
+    /// read from it.
+    #[test]
+    fn the_factorys_parked_start_holds_still_through_the_engine() {
+        let aircraft = crate::aircraft::trainer_m7_ground();
+        let profile = aircraft.flight_model.as_ref().and_then(|f| f.ground.clone()).unwrap();
+        let terrain = Arc::new(AnalyticTerrain::new(40.0 * DEG, -75.0 * DEG, 0.0));
+        let env = EnvironmentSnapshot {
+            terrain: terrain.clone(),
+            weather: Weather::default(),
+            utc: 1793545200000.0,
+            turbulence_seed: 172,
+        };
+        let condition = InitialCondition {
+            lat: 40.0 * DEG,
+            lon: -75.0 * DEG,
+            altitude_msl: START_HEIGHT_M,
+            heading: 0.0,
+            fuel: Some(144.0),
+            ..Default::default()
+        };
+        let (state, running) =
+            create_state_with_systems(&aircraft, &env, &condition, 0.0, SystemsInitialCondition::Running)
+                .unwrap();
+        assert_eq!(state.velocity, [0.0; 3], "not at rest");
+        let mut engine =
+            crate::engine::SimulationEngine::from_state(env.clone(), state, running, aircraft.clone())
+                .unwrap();
+        engine.paused = false;
+        let tick = |engine: &mut crate::engine::SimulationEngine, controls: Controls| {
+            engine.set_controls(controls).unwrap();
+            let checked = checked_controls(&controls).unwrap();
+            let (expected, substeps) = super::super::live::advance_observed(
+                &engine.state,
+                &checked,
+                &env,
+                &aircraft,
+                &profile,
+                PHYSICS_DT,
+                false,
+            )
+            .unwrap();
+            let snapshot = engine.step().unwrap();
+            assert!(!snapshot.paused, "paused: {:?}", engine.pause_reason);
+            assert_eq!(bits(&engine.state), bits(&expected), "tick {}", engine.ticks());
+            substeps
+        };
+        let mut controls = running;
+        (controls.throttle, controls.brake_left, controls.brake_right) = (IDLE, 1.0, 1.0);
+        for _ in 0..15 * 120 {
+            tick(&mut engine, controls);
+        }
+        let up = unit(terrain.sample(40.0 * DEG, -75.0 * DEG).normal);
+        let start = engine.state.position;
+        let (mut fastest, mut residual, mut worst) = (0.0f64, 0.0f64, 0.0f64);
+        for _ in 0..60 * 120 {
+            let substeps = tick(&mut engine, controls);
+            let memory = engine.state.flight_model.as_ref().and_then(|f| f.ground.as_ref()).unwrap();
+            let stuck = |i: usize| memory.wheels[i].tire_sticking && memory.wheels[i].brake_holding;
+            assert!(engine.state.contact_mode && stuck(1) && stuck(2), "{memory:?}");
+            residual = substeps.iter().fold(residual, |r, (d, _)| r.max(d.residual_mps));
+            worst = worst.max(share(&substeps, profile.brake_static_multiplier));
+            fastest = fastest.max(vfs_core::math::hypot(&engine.state.velocity));
+        }
+        let moved = sub(engine.state.position, start);
+        let drift = vfs_core::math::hypot(&sub(moved, scale(up, dot(moved, up))));
+        eprintln!(
+            "the factory's parked start, level, idle, full fuel, through the engine: {} ticks, {:.0} rpm, drift \
+             {drift:.2e} m, fastest {fastest:.2e} m/s, residual {residual:.1e} m/s, impulses within {worst:.3} of \
+             their limits",
+            engine.ticks(),
+            engine.state.rpm
+        );
+        assert!(drift <= 0.02, "drift {drift} m");
+        assert!(fastest <= 0.001, "speed {fastest} m/s");
+        assert!(residual <= 1e-6);
+        assert!(worst <= 1.0 + 1e-12, "an impulse took {worst} of its limit");
     }
 
     /// The prototype's parked taxi turned 85 degrees right wing down about the body's x axis, at
@@ -3517,7 +3628,6 @@ pub(super) mod tests {
             let memory = fresh.live.as_ref().unwrap().memory.clone();
             fresh.resume(posed.clone(), memory).unwrap();
             let (installation, public) = installed(&fresh);
-            let _admit = super::super::live::Admit::new();
             let mut engine = crate::engine::SimulationEngine::from_state(
                 fresh.env.clone(),
                 public,
@@ -3603,8 +3713,10 @@ pub(super) mod tests {
         }
     }
 
-    /// Step 2's gate 1, the part this module can check: through the public dispatcher, the
-    /// installation's state takes the branch only while admitted, and is refused otherwise.
+    /// Step 2's gate 1, the part this module can check, as step 4 restates it
+    /// (m7-adapter-step4.md, "Tests whose meaning changes"): through the public dispatcher the
+    /// installation's state takes the branch, with no guard held, and the installation with one
+    /// field changed (its revision) is refused, before the branch runs and after.
     #[test]
     fn the_dispatcher_takes_the_branch_only_when_admitted() {
         let taxi = Taxi::live(0.0, 144.0, [0.0; 2]).unwrap();
@@ -3612,9 +3724,10 @@ pub(super) mod tests {
         let controls =
             checked_controls(&Controls { systems: Some(live.running), ..neutral_controls() }).unwrap();
         let (installation, public) = installed(&taxi);
-        let refused = advance_with_autopilot(&public, &controls, &taxi.env, &installation, PHYSICS_DT, false);
+        let mut revised = installation.clone();
+        revised.flight_model.as_mut().unwrap().revision = 2;
+        let refused = advance_with_autopilot(&public, &controls, &taxi.env, &revised, PHYSICS_DT, false);
         assert!(matches!(refused, Err(SimError::InvalidInput("flight model evaluator unavailable"))));
-        let admit = super::super::live::Admit::new();
         let through =
             advance_with_autopilot(&public, &controls, &taxi.env, &installation, PHYSICS_DT, false).unwrap();
         let direct = super::super::live::advance_observed(
@@ -3629,8 +3742,7 @@ pub(super) mod tests {
         .unwrap()
         .0;
         assert_eq!(bits(&through), bits(&direct));
-        drop(admit);
-        let again = advance_with_autopilot(&public, &controls, &taxi.env, &installation, PHYSICS_DT, false);
+        let again = advance_with_autopilot(&public, &controls, &taxi.env, &revised, PHYSICS_DT, false);
         assert!(matches!(again, Err(SimError::InvalidInput("flight model evaluator unavailable"))));
     }
 
@@ -3670,7 +3782,6 @@ pub(super) mod tests {
         }
         eprintln!("prototype, smooth asphalt, 15 kt: tick {}", percentiles(ticks));
         let (installation, mut public) = installed(&taxi);
-        let _admit = super::super::live::Admit::new();
         let mut ticks = Vec::new();
         for _ in 0..10 * 120 {
             let start = Instant::now();
@@ -3704,7 +3815,8 @@ pub(super) mod tests {
         for seed in [0, 172] {
             eprintln!("{name}, through production at seed {seed}:");
             PRODUCTION_SEED.set(Some(seed));
-            gate();
+            let (ticks, trace) = traced(gate);
+            eprintln!("{name}, through production at seed {seed}: {ticks} live ticks, trace {trace}");
         }
         PRODUCTION_SEED.set(None);
         PRODUCTION.set(false);
@@ -3774,14 +3886,15 @@ pub(super) mod tests {
                     let Grass::Beyond { point, normal } = grass else { unreachable!() };
                     let distance =
                         |xy: [f64; 2]| (xy[0] - point[0]) * normal[0] + (xy[1] - point[1]) * normal[1];
-                    let rides = drive(&mut taxi, 15.0, 50.0);
+                    let mut rides = Vec::new();
+                    let (ticks, trace) = traced(|| rides = drive(&mut taxi, 15.0, 50.0));
                     let judged = summary(&rides[20 * 120..]);
                     let across: Vec<Ride> =
                         rides.iter().copied().filter(|r| (-8.0..8.0).contains(&distance(r.chart))).collect();
                     let whole = summary(&rides);
                     eprintln!(
                         "seed {seed}, crossing at {crossing} deg, {}: from 20 s {} ticks sliding, {} unloaded; \
-                         across {}; every substep's residual within {:.1e} m/s",
+                         across {}; every substep's residual within {:.1e} m/s; {ticks} live ticks, trace {trace}",
                         if edges { "blended" } else { "unblended" },
                         judged.sliding,
                         judged.unloaded,

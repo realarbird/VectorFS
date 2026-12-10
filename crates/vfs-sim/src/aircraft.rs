@@ -13,3 +13,21 @@ pub fn trainer_with_systems() -> AircraftDefinition {
     aircraft.systems = Some(crate::systems::trainer_definition());
     aircraft
 }
+/// M7's one installation (adapter step 4, docs/design/m7-adapter-step4.md, item 2): the systems
+/// trainer with the frozen ground profile as its ground definition, model
+/// `vectorfs-native-m7-ground-v1` at revision 1. The engine admits it by identity; neither
+/// factory above changes.
+pub fn trainer_m7_ground() -> AircraftDefinition {
+    use vfs_core::flight_model::{FLIGHT_MODEL_SCHEMA_VERSION, FlightModelDefinition};
+    AircraftDefinition {
+        flight_model: Some(FlightModelDefinition {
+            schema_version: FLIGHT_MODEL_SCHEMA_VERSION,
+            model_id: crate::ground::live::MODEL_ID.to_owned(),
+            revision: 1,
+            ground: Some(crate::ground::profile::ground_profile()),
+            wind: None,
+            provenance: Default::default(),
+        }),
+        ..trainer_with_systems()
+    }
+}

@@ -2,8 +2,9 @@
 //! `dynamics::advance_with_autopilot` for the one installation, the adapter prototype's tick
 //! (`taxi.rs`, `Taxi::advance_live`, docs/design/m7-adapter-prototype.md) moved onto the world.
 //!
-//! Admission stays refused in production: [`admitted`] is false outside this crate's unit tests
-//! until step 4 lifts the guard. The branch reads only the accepted public state and its ground
+//! Admission is by identity (adapter step 4, docs/design/m7-adapter-step4.md): exactly the
+//! aircraft [`checked_installation`] accepts, from a state whose memory [`checked_memory`]
+//! accepts, with no other switch. The branch reads only the accepted public state and its ground
 //! memory, and returns the next accepted state with its memory, or an error and nothing.
 //!
 //! The legacy evaluator refuses a state or aircraft carrying a flight model, so the branch runs
@@ -56,7 +57,6 @@ const EDGE_REACH_M: f64 = 0.5 * EDGE_BLEND_M;
 
 #[cfg(test)]
 thread_local! {
-    static ADMITTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static FAULT_AT_SUBSTEP: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
     static CONTACT_SUBSTEPS: std::cell::Cell<usize> = const { std::cell::Cell::new(4) };
 }
@@ -72,28 +72,15 @@ fn contact_substeps() -> usize {
     }
 }
 
-/// Whether the contact branch may run: never in production until adapter step 4; in this
-/// crate's unit tests, while an [`Admit`] lives on the test's thread.
-pub(crate) fn admitted() -> bool {
-    #[cfg(test)]
-    {
-        ADMITTED.with(std::cell::Cell::get)
-    }
-    #[cfg(not(test))]
-    {
-        false
-    }
-}
-
-/// Test-only: admits the contact branch on this thread while it lives, and can fail a substep
-/// on purpose. Dropping it, a panicking gate included, closes both again.
+/// Test-only: a fault guard and nothing else (adapter step 4 removed the admission it once
+/// carried): while it lives it can fail a substep on purpose. Dropping it, a panicking gate
+/// included, clears the fault.
 #[cfg(test)]
 pub(crate) struct Admit;
 
 #[cfg(test)]
 impl Admit {
     pub fn new() -> Self {
-        ADMITTED.with(|a| a.set(true));
         Self
     }
 
@@ -113,7 +100,6 @@ impl Admit {
 #[cfg(test)]
 impl Drop for Admit {
     fn drop(&mut self) {
-        ADMITTED.with(|a| a.set(false));
         FAULT_AT_SUBSTEP.with(|f| f.set(None));
         CONTACT_SUBSTEPS.with(|c| c.set(4));
     }
@@ -137,6 +123,31 @@ pub(crate) fn installed<'a>(
 ) -> Option<&'a GroundHandlingDefinition> {
     s.flight_model.as_ref()?.ground.as_ref()?;
     checked_installation(a).ok()
+}
+
+/// The installation's initial ground memory (adapter step 4, item 3): the harness's parked
+/// start (`Modes::default()`), from which every gate ran. One wheel entry for each gear in the
+/// gear's order and IDs, the tyres not sticking and the brakes not holding; the caster and the
+/// linkage centred and at rest; and no chart, which is chosen when contact mode begins.
+pub(crate) fn parked_memory(
+    a: &AircraftDefinition,
+    profile: &GroundHandlingDefinition,
+) -> Result<GroundHandlingState, SimError> {
+    let steering = profile.steering.as_ref().ok_or(SimError::InvalidInput("ground steering"))?;
+    Ok(GroundHandlingState {
+        wheels: a
+            .gear
+            .iter()
+            .map(|g| WheelGroundState { gear_id: g.id.clone(), tire_sticking: false, brake_holding: false })
+            .collect(),
+        steering: Some(NoseSteeringState {
+            gear_id: steering.gear_id.clone(),
+            linkage_angle_rad: 0.0,
+            caster_angle_rad: 0.0,
+            caster_rate_rad_s: 0.0,
+        }),
+        roughness_chart: None,
+    })
 }
 
 /// Every material the profile must define, once each.
