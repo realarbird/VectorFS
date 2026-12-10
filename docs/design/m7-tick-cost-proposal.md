@@ -304,3 +304,75 @@ and gate 3 holds it to that. Bit-for-bit means `to_bits()` equality.
 **Cross-platform.** The decision is safe for any `exp` and `log` within an ulp, so it can't
 differ by platform. They're pure Rust and the same bits everywhere anyway. The lead
 cross-checks the Windows and macOS builds with `scripts/cross-check.sh` before the review.
+
+## The results (10 December)
+
+The code is `fa167408613fb8212c38b443bdc6fbd56bd6ea70` on the lane. Its gates were committed
+before it, in `1181cf2ffcd24d89beb78453f106e68ed6a57f89`, on the base
+`7ce236683147b4097644522b2ac43a821a558ba0`. Every run below is in release on the cloud VM
+(4 cores), with `cargo test --release -p vfs-sim --lib tick_identity -- --include-ignored`.
+
+### Gates 1 to 4
+
+| Gate | On the base | On the fix |
+| --- | --- | --- |
+| 2, the subset | 10 801 comparisons, 0 different | 10 801, 0 different |
+| 2, the whole sweep | 100 501, 0 different | 100 501, 0 different |
+| 3, the subset | (calls the new functions) | 62 293, 0 different |
+| 3, the whole sweep | (calls the new functions) | 485 293, 0 different |
+| 4, F1 to F5 | recorded: 16 786, 16 728, 7 200, 7 200 and 7 201 frames | all five digests equal |
+
+Gate 4 took 290 s on the base and 160 s on the fix. Gate 1's suites run in the full verify
+of the lane with this fix, reported in the handoff.
+
+### Gate 5, the mutations
+
+Each was applied by hand to `fa167408`, run against the gate named, and undone.
+
+| Mutation | Gate run | Result |
+| --- | --- | --- |
+| The band widened to `1e-3` | 2, whole sweep | **Survived** |
+| The exact fallback removed within the band | 2, whole sweep | Caught: 417 of 100 501 differ |
+| The guard removed | 2, whole sweep | Caught: 2 differ |
+| The shared inversion taken within `1e-9` of 1 013.25 | 2, whole sweep | **Survived** |
+| The rate given the altitude at QNH | 4 | Caught: F3 and F5 differ |
+| The temperature-only helper without its clamp | 3, whole sweep | Caught: 3 of 485 293 differ |
+
+Two survived, and they are reported as they are. No gate input was added.
+
+- **The band widened.** This mutation was misframed. A wider band only sends more halvings to
+  the exact evaluation, which decides them as the reference does, so widening can't change a
+  result. It costs time, not bits. The unsafe direction is narrowing. As exploration, not as
+  a gate, the band narrowed to `1e-16` was caught: 369 of 100 501 differ.
+- **The shared inversion within `1e-9`.** Gate 2's QNHs near standard are 1 013.25 and one
+  ulp either side of it. At one ulp off, the shared inversion gives the same bits as the
+  inversion at that QNH, so the mutation can't show there. No frozen input lies between one
+  ulp and `1e-9` hPa from standard. A sensor-read case at 1 013.25 ± `1e-10` hPa would
+  catch it. That input is proposed for review, not added.
+
+### Gate 6, timing
+
+Three runs of the `m7_tick_cost` example each, before (`7ce23668`) and after (`fa167408`).
+The example prints p50, p95, p99 and the maximum, not the mean, so the mean isn't reported.
+
+| Aircraft, tick | Before p50 | Before p99 | After p50 | After p99 |
+| --- | --- | --- | --- | --- |
+| The installation | 5.07, 5.22, 5.45 ms | 7.29, 7.20, 7.73 ms | 1.09, 1.24, 1.11 ms | 2.26, 2.41, 2.42 ms |
+| The systems trainer | 5.61, 5.57, 5.42 ms | 7.81, 7.61, 8.04 ms | 1.59, 1.61, 1.62 ms | 2.53, 2.47, 2.75 ms |
+
+- The installation's p50 tick is about 4.5 times faster, and the trainer's about 3.4 times.
+- The installation's p99 is now below the 6 ms line the example checks; before, it wasn't.
+- The flights didn't change: the same tick counts, contact ticks and touchdown times.
+- The allocations didn't change either: a mean of 2 310.2 a tick for the installation and
+  2 687.7 for the trainer.
+- The ground solve's p99 is 0.87 to 0.95 ms after and 0.97 ms before. It stays above the
+  example's 0.5 ms flag. The fix doesn't touch the solve.
+
+### Cross-platform
+
+The frozen text names `scripts/cross-check.sh`. The script is `scripts/cloud/cross-check.sh`.
+The first cross-check of `fa167408` failed on both Windows and macOS, in the test build. Gate
+4's test was compiled only on x86_64 Linux, so on the other two its helpers were dead code, which clippy
+denies. The fix compiles the test everywhere, and on other platforms it returns before running.
+It changes no gate input or assertion, and on x86_64 Linux it runs as before. With it, the
+cross-check is clean on both targets.

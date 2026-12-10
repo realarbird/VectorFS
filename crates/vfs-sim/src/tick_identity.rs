@@ -478,8 +478,14 @@ type Flight = Box<dyn FnOnce() -> String + Send>;
 
 #[test]
 #[ignore = "gate 4: minutes; run in release for the review"]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn gate_4_published_frames_are_unchanged() {
+    // The pilot scripts read std's `asin` and `atan2`, so the digests hold where they were
+    // recorded. Elsewhere the test compiles, so the Windows and macOS lints see its helpers used,
+    // and returns.
+    if !cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        eprintln!("gate 4: the digests were recorded on x86_64 Linux; not run here");
+        return;
+    }
     let gusty = gusty();
     let flights: [(&str, Flight); 5] = [
         ("F1", Box::new(|| scripted(trainer_m7_ground(), Weather::default(), true))),
