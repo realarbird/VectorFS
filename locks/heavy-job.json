@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-10T23:13:39+00:00",
-  "reason": "cross-check the lane head 762b3aac (step 7a merged) for Windows and macOS",
+  "expires_at": "2026-12-11T00:43:53+00:00",
+  "reason": "note (f) fail-closed fix on the lane: wind tests, clippy, mutation",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "3d1c137d0ff6458f81d2be2836d96fe2",
-  "updated_at": "2026-12-10T23:13:39+00:00"
+  "state": "held",
+  "token": "0e90a53355c94acbb03d23a1a8d55075",
+  "updated_at": "2026-12-10T23:43:53+00:00"
 }
