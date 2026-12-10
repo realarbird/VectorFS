@@ -148,6 +148,7 @@ pub(crate) fn checked_installation(a: &AircraftDefinition) -> Result<&GroundHand
     if model.schema_version != vfs_core::flight_model::FLIGHT_MODEL_SCHEMA_VERSION
         || model.model_id != MODEL_ID
         || model.revision != 1
+        || model.wind.is_some()
         || a.systems.is_none()
         || a.gear.len() != 3
         || a.gear.iter().enumerate().any(|(i, g)| g.id.is_empty() || a.gear[..i].iter().any(|e| e.id == g.id))
@@ -226,7 +227,13 @@ pub(crate) fn checked_memory(
     profile: &GroundHandlingDefinition,
 ) -> Result<(), SimError> {
     let refused = Err(SimError::InvalidInput("ground memory"));
-    let Some(memory) = s.flight_model.as_ref().and_then(|f| f.ground.as_ref()) else {
+    let Some(fm) = s.flight_model.as_ref() else {
+        return refused;
+    };
+    if fm.wind.is_some() {
+        return refused;
+    }
+    let Some(memory) = fm.ground.as_ref() else {
         return refused;
     };
     let (Some(d), Some(held)) = (profile.steering.as_ref(), memory.steering.as_ref()) else {
@@ -371,7 +378,7 @@ pub(super) fn advance_measured(
         memory.roughness_chart = None;
         (next, memory, Vec::new(), None)
     };
-    let flight_model = FlightModelState { ground: Some(memory) };
+    let flight_model = FlightModelState { ground: Some(memory), wind: None };
     Ok((SimulationState { flight_model: Some(flight_model), ..next }, substeps, mean))
 }
 

@@ -444,6 +444,7 @@ impl SimulationEngine {
                     &self.aircraft,
                     profile,
                 )?),
+                wind: None,
             }),
             None => None,
         };

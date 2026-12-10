@@ -70,6 +70,7 @@ fn definition() -> FlightModelDefinition {
                 damping_nm_s_per_rad: 4.0,
             }),
         }),
+        wind: None,
         provenance: BTreeMap::from([(
             "ground".into(),
             Provenance {
@@ -100,6 +101,7 @@ fn memory() -> FlightModelState {
             }),
             roughness_chart: None,
         }),
+        wind: None,
     }
 }
 
@@ -121,6 +123,79 @@ fn frame() -> FlightModelFrame {
                 })
                 .to_vec(),
         }),
+        wind: None,
+    }
+}
+
+fn wind_definition() -> WindDisturbanceDefinition {
+    WindDisturbanceDefinition {
+        dryden: DrydenTurbulenceDefinition {
+            wing_span_m: 11.0,
+            min_convection_speed_mps: 5.0,
+            severe_w20_mps: 23.15,
+            gust_spread_to_w20_ratio: 1.73,
+            low_altitude_floor_m: 3.048,
+            low_altitude_ceiling_m: 304.8,
+            high_altitude_floor_m: 609.6,
+            high_altitude_scale_length_m: 533.4,
+            high_altitude_exceedance: vec![
+                HighAltitudeExceedanceRow {
+                    altitude_m: 152.4,
+                    light_sigma_mps: 2.01168,
+                    moderate_sigma_mps: 2.62128,
+                    severe_sigma_mps: 4.75488,
+                },
+                HighAltitudeExceedanceRow {
+                    altitude_m: 1143.0,
+                    light_sigma_mps: 2.25552,
+                    moderate_sigma_mps: 3.23088,
+                    severe_sigma_mps: 7.0104,
+                },
+            ],
+        },
+        ridge: Some(RidgeLiftDefinition {
+            min_wind_fade_start_mps: 0.25,
+            min_wind_fade_end_mps: 0.5,
+            stencil_baselines_m: [125.0, 250.0, 500.0],
+            max_effective_slope: 0.5,
+            height_scale_m: 300.0,
+            max_vertical_speed_mps: 6.0,
+        }),
+        thermals: Some(ThermalFieldDefinition {
+            cell_size_m: 2500.0,
+            lifetime_s: 1200.0,
+            fade_duration_s: 180.0,
+            min_sun_elevation_rad: 10.0 * vfs_core::math::DEG,
+            full_sun_elevation_rad: 50.0 * vfs_core::math::DEG,
+            overcast_factor: 0.3,
+            max_core_speed_mps: 4.0,
+            clear_sky_base_depth_m: 1500.0,
+            min_mixing_depth_m: 500.0,
+            max_mixing_depth_m: 3000.0,
+        }),
+    }
+}
+
+fn wind_memory() -> WindDisturbanceState {
+    WindDisturbanceState {
+        u_state: 0.5,
+        v_state: [-0.2, 0.3],
+        w_state: [0.1, -0.4],
+        p_state: 0.02,
+        q_state: -0.01,
+        r_state: 0.015,
+        noise_counter: 42,
+        thermal_anchor: Some([0.75, -1.93]),
+    }
+}
+
+fn wind_frame() -> WindDisturbanceFrame {
+    WindDisturbanceFrame {
+        linear_gust_body_mps: [0.5, 0.3, -0.4],
+        rotary_gust_body_rad_s: [0.02, -0.01, 0.015],
+        ridge_updraft_mps: 1.25,
+        thermal_updraft_mps: 0.75,
+        noise_counter: 42,
     }
 }
 
@@ -147,8 +222,45 @@ fn installed_definition_complete_memory_and_derived_frame_roundtrip() {
     roundtrip(&f);
     let json = serde_json::to_value(&f).unwrap();
     assert!(json.get("flight_model").is_none());
+    assert!(json["flightModel"].get("wind").is_none());
+    assert!(json["state"]["flightModel"].get("wind").is_none());
     assert_eq!(json["flightModel"]["ground"]["wheels"][0]["brakeMode"], "holding");
     assert_eq!(json["state"]["flightModel"]["ground"]["steering"]["casterRateRadS"], 0.3);
+}
+
+#[test]
+fn wind_definition_memory_and_frame_roundtrip_and_refuse_unknown_fields() {
+    let mut def = definition();
+    def.wind = Some(wind_definition());
+    let mut mem = memory();
+    mem.wind = Some(wind_memory());
+    let mut frm = frame();
+    frm.wind = Some(wind_frame());
+    roundtrip(&def);
+    roundtrip(&mem);
+    roundtrip(&frm);
+
+    let json = serde_json::to_value(&mem).unwrap();
+    assert_eq!(json["wind"]["noiseCounter"], 42);
+    assert_eq!(json["wind"]["uState"], 0.5);
+    assert_eq!(json["wind"]["vState"][1], 0.3);
+
+    let mut bad_def = serde_json::to_value(&def).unwrap();
+    bad_def["wind"]["dryden"]["unexpectedField"] = 1.0.into();
+    assert!(serde_json::from_value::<FlightModelDefinition>(bad_def).is_err());
+
+    let mut bad_mem = serde_json::to_value(&mem).unwrap();
+    bad_mem["wind"]["hiddenRng"] = 99.into();
+    assert!(serde_json::from_value::<FlightModelState>(bad_mem).is_err());
+
+    let mut bad_frm = serde_json::to_value(&frm).unwrap();
+    bad_frm["wind"]["extra"] = true.into();
+    assert!(serde_json::from_value::<FlightModelFrame>(bad_frm).is_err());
+
+    let zero = WindDisturbanceState::default();
+    let zero_json = serde_json::to_value(zero).unwrap();
+    assert!(zero_json.get("thermalAnchor").is_none());
+    roundtrip(&zero);
 }
 
 #[test]

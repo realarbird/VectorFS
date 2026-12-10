@@ -241,6 +241,7 @@ fn installation() -> AircraftDefinition {
             model_id: live::MODEL_ID.into(),
             revision: 1,
             ground: Some(profile::ground_profile()),
+            wind: None,
             provenance: Default::default(),
         }),
         ..trainer_with_systems()
@@ -302,6 +303,7 @@ fn engine_with(
             }),
             roughness_chart: None,
         }),
+        wind: None,
     });
     let mut engine = SimulationEngine::from_state(env, state, controls, aircraft).unwrap();
     engine.paused = false;
