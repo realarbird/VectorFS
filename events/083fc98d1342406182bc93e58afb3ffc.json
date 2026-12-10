@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-12-10T05:57:49+00:00",
+  "reason": "slice 3 local merge with main: build and run wind:: tests",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "08244c24572a4f528998aa583016556c",
+  "updated_at": "2026-12-10T05:57:49+00:00"
+}
