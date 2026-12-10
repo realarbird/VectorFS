@@ -430,3 +430,33 @@ in 22 pixels by 1, at its far horizon in the rain haze, while the cache was stil
 other KJAC shot here differs by a maximum of 24 to 208, from the terrain.
 
 The images and the comparison crops go to the user with this.
+
+**The kit's seats, measured** (10 December, on the pinned KJAC fixture tiles that
+`vfs-airport`'s kit tests use). The kit seats each structure at the lowest surface under its
+footprint, so the ground buries each base by up to its spread. With A1 vs without:
+
+| Structure | Base | Spread under the footprint |
+| --- | --- | --- |
+| terminal | +0.150 m | 0.885 → 1.046 m |
+| FBO hangar | 0 | 0.932 → 1.285 m |
+| T-hangars | +0.262 m | 1.180 → 1.305 m |
+| tower and ARFF | +0.600 m | 1.670 → 1.356 m |
+| fuel farm | +0.574 m | 0.993 → 0.921 m |
+| windsock | 0 | 0.071 m both |
+| taxiway signs | +0.221 m | 0.317 → 0.168 m |
+
+The terminal's 0.15 m is its 4 px. A scratch measurement (not committed) also compared the
+drawn terrain with each base along every footprint's perimeter. It used the terrain mesh's
+33 x 33 grid at zooms 16, 17 and 18, triangulated as the mesh is, every 0.25 m.
+
+- Without A1, the terminal's lowest ground was inside its footprint, so its whole perimeter
+  stood at least 0.13 m into the drawn ground.
+- With A1, its lowest ground is on the perimeter, at the end wall (z = -68.2 m). There the
+  zoom-17 mesh lies up to 0.016 m below the base, over 23 of the 1,390 points (about 6 m).
+  That is a gap the sky can show through. At zooms 16 and 18 it is 0.002 m or less, and no
+  other structure has one over 0.005 m.
+- So a sky-coloured sliver under the terminal's wall is plausible. But 1.6 cm is about half a
+  pixel at the shot's distance, and the line in the shot is 2-3 px, so this doesn't settle its
+  cause.
+
+The physics surface never lies below any base (the kit's own test, run with A1).
