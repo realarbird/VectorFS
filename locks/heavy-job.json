@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-10T18:54:00+00:00",
-  "reason": "tick fix timing, verify, step 7a review runs",
+  "expires_at": "2026-12-10T19:54:34+00:00",
+  "reason": "scratch solve-tail measurement (m7_tick_cost per tick)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "24fc210774ea4489bdefd2e06df5a357",
-  "updated_at": "2026-12-10T18:54:00+00:00"
+  "state": "held",
+  "token": "786827f999fd416a8a09b817a6c79760",
+  "updated_at": "2026-12-10T18:54:34+00:00"
 }
