@@ -712,3 +712,31 @@ it.
    them until that review.
 3. The validation module and `strips::checked_memory`, with gate 5.
 4. The profile, digitized, frozen with gate 4.
+
+### Gate 3 and gate 2, made exact before they run
+
+Reading the entry points for the types commit, before gate 3 has run, showed three places where
+its text can't hold as written, and one gap:
+
+- **The recording's error.** `Recording::validate` checks a v4 recording's aircraft with
+  `checked_installation` inside its compatibility check. So a definition with the group is
+  refused there, as every definition `checked_installation` refuses is today, with
+  `SimError::InvalidRecording("incompatible version, aircraft or duration")`, not
+  `InvalidInput`. Changing that error would change it for every refused flight model, so the
+  gate takes it as it is:
+  - `Recording::validate` and `begin_replay` with the group in the recording's definition
+    (cases a and b, the header's digest set to that definition's): that `InvalidRecording`.
+  - With strip memory in the recording's initial state (cases c and d): `InvalidInput("flight
+    model evaluator unavailable")`, from the state's validation.
+  - `begin_replay` leaves the engine unchanged after each.
+- **The entry points that take no state.** `new`, `new_with_systems` (Running and ColdAndDark),
+  `create_state_with_systems` and `trim_installed` build their own state. They take cases a and b
+  only. `new` is added to the list.
+- **`live::installed` for case c.** It admits by `checked_installation`, which accepts the
+  factory, and looks for ground memory. So it needs its own check on strip memory to return
+  None for c. That check gets a third mutation, caught by the in-crate test of `installed`.
+- **The group.** The trainer's profile doesn't exist until the profile commit. So the types
+  commit runs gates 2 and 3 on a stated test group: two wing halves, the half-tails and a fin,
+  one polar, and every field. Gate 2's numbers include −0.0, the least subnormal, 0.1 + 0.2, π
+  and 1e300, to show the round trip is to the bit. The profile commit repeats gate 2's round
+  trip and gate 3's cases with the trainer's group.
