@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-10T15:00:59+00:00",
-  "reason": "verify lane c41e1e1b (A1 + seat + step 6)",
+  "expires_at": "2026-12-10T19:39:44+00:00",
+  "reason": "tick fix timing, verify, step 7a review runs",
   "resource": "heavy-job",
   "schema_version": 1,
   "state": "held",
-  "token": "f0270c98bf7740989526239c031cfe54",
-  "updated_at": "2026-12-10T13:30:59+00:00"
+  "token": "24fc210774ea4489bdefd2e06df5a357",
+  "updated_at": "2026-12-10T18:09:44+00:00"
 }
