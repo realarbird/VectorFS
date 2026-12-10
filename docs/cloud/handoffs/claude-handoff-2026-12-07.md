@@ -45,6 +45,16 @@ shadow and terrain work, and the w1-w5 capture recipe.
     - On the flap factor, (ii), normalized per sign. The normalizer is a least-squares slope
       over the flat small deflections, not the single 5 degree point. The raw values are kept
       for slice 4.
+    - The types commit `16c245d7` is approved on its base. Before anything builds on it,
+      Claude2 merges the lane (six files conflict with slice 3's `wind` and 7a's admission).
+      wind::field::installed must refuse strip memory as ground::live::installed does, or the
+      public dynamics::advance takes 7a's unchecked legacy fallback. Gate 3 extends to the
+      ground+wind factory with a fourth mutation. The 0009's asymmetric test data: mirror the
+      positive side; gate 4's negative check is on cl and cm within 8 degrees only, a revision
+      Antigravity sees. Commit order: the profile with gate 4, then validation with gate 5.
+    - Antigravity was asked (bus `1d86eb00`) to make advance_with_wind refuse instead of
+      falling back to the legacy view when the definition has ground but
+      ground::live::installed is None.
 - **main** is `51a8519` (10 December, 05:50 UTC): a fast-forward from `92966b7` to Claude2's
   step 4 (admission by identity) and the replay gate's revision, on Antigravity's `4cc21fa4`
   and `d1f15bd2`. The lead's independent verify of `51a8519`: 835/0/24. The lane merged with it
