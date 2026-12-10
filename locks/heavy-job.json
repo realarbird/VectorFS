@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-10T02:28:20+00:00",
-  "reason": "bench suite: lane, seat 10 cm (local a190701f), lane again",
+  "expires_at": "2026-12-10T03:58:50+00:00",
+  "reason": "full verify of the kit-seat branch (local e0a56647)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "1d9a44b9877d4486be5c2c87565569ad",
-  "updated_at": "2026-12-10T02:28:20+00:00"
+  "state": "held",
+  "token": "c3736ba60ba34b9695998485bf7e5c0b",
+  "updated_at": "2026-12-10T02:28:50+00:00"
 }
