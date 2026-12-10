@@ -10,6 +10,8 @@ mod kjac;
 pub(crate) mod live;
 mod mass;
 mod material;
+#[cfg(any(test, feature = "m7-harness"))]
+pub mod pilot;
 mod predict;
 /// The frozen ground profile (docs/design/m7-ground-profile-revised.rs, unchanged), included as
 /// the harness includes it: the installation's ground definition (adapter step 4, item 2).
