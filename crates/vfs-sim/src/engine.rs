@@ -8,7 +8,7 @@ use crate::{
         TerrainReference, from_bits,
     },
     sensors::read_sensors,
-    trim::{InitialCondition, trim_aircraft},
+    trim::{InitialCondition, trim_installed},
     types::*,
     validation::*,
 };
@@ -303,7 +303,7 @@ impl SimulationEngine {
     ) -> Result<Self, SimError> {
         let (state, controls) = match condition {
             vfs_core::systems::SystemsInitialCondition::Running => {
-                let trimmed = trim_aircraft(&aircraft, &environment, initial)?;
+                let trimmed = trim_installed(&aircraft, &environment, initial)?;
                 (trimmed.state, trimmed.controls)
             }
             vfs_core::systems::SystemsInitialCondition::ColdAndDark => {

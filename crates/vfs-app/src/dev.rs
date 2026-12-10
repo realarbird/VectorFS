@@ -22,7 +22,7 @@ use vfs_world::metar::{CloudLayer, MetarCache, MetarObservation};
 use winit::event::WindowEvent;
 use winit::window::Window;
 
-use crate::flight::Command;
+use crate::flight::{Command, GroundRecord, model_label};
 
 /// Telemetry rows kept for the CSV export: a minute at 60 frames a second, as the web build kept.
 const HISTORY: usize = 3600;
@@ -240,6 +240,8 @@ pub struct View<'a> {
     /// How the buildings are loading, with their attribution, or `None` when none are drawn.
     pub buildings: Option<String>,
     pub render: Render<'a>,
+    /// The flight's failed ground solves, for the Ground section.
+    pub ground: GroundRecord,
 }
 
 #[derive(Default)]
@@ -534,6 +536,7 @@ impl DevOverlay {
             egui::Panel::right("developer").default_size(PANEL_WIDTH).show(ui, |ui| {
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     self.flight(ui, view);
+                    self.ground(ui, view);
                     self.start(ui, view, &mut requests);
                     self.weather(ui, view, &mut requests);
                     self.autopilot(ui, view, &mut requests);
@@ -651,6 +654,16 @@ impl DevOverlay {
                 self.recording = None;
             }
         }
+    }
+
+    /// The Ground section, shown only while M7's ground installation flies.
+    fn ground(&self, ui: &mut egui::Ui, view: &View) {
+        let Some(lines) = ground_lines(view.snapshot, view.aircraft, &view.ground) else { return };
+        self.section("Ground").show(ui, |ui| {
+            for line in lines {
+                ui.monospace(line);
+            }
+        });
     }
 
     fn flight(&self, ui: &mut egui::Ui, view: &View) {
@@ -1109,6 +1122,75 @@ fn controls(ui: &mut egui::Ui, header: egui::CollapsingHeader, view: &View, mapp
             }
         }
     });
+}
+
+/// The Ground section's lines (m7-adapter-step6.md, E), or `None` when `aircraft` isn't M7's
+/// ground installation and the section isn't shown. Each wheel's contact from the snapshot's
+/// frame, then the ground memory the tick accepted, then `record`'s last failed solve and the
+/// failed ticks. Everything is read, nothing computed.
+pub fn ground_lines(
+    snapshot: &SimulationSnapshot,
+    aircraft: &AircraftDefinition,
+    record: &GroundRecord,
+) -> Option<Vec<String>> {
+    if model_label(aircraft).is_empty() {
+        return None;
+    }
+    let mut lines = Vec::new();
+    match snapshot.flight_model.as_ref().and_then(|frame| frame.ground.as_ref()) {
+        Some(frame) => {
+            for wheel in &frame.wheels {
+                let contact = if wheel.contact { "contact" } else { "clear" };
+                let material = match wheel.material {
+                    Some(material) if wheel.material_inferred => format!("{material:?} (inferred)"),
+                    Some(material) => format!("{material:?} (explicit)"),
+                    None => "no material".to_owned(),
+                };
+                lines.push(format!(
+                    "{}: {contact}, {material}, load {:.0} N, slip ratio {:+.3}, lateral slip {:+.2} m/s, \
+                     brake {:?}, steering {:+.1}°",
+                    wheel.gear_id,
+                    wheel.normal_load_n,
+                    wheel.longitudinal_slip_ratio,
+                    wheel.lateral_slip_speed_mps,
+                    wheel.brake_mode,
+                    wheel.steering_angle_rad / DEG,
+                ));
+            }
+        }
+        None => lines.push("No ground frame".to_owned()),
+    }
+    match snapshot.state.flight_model.as_ref().and_then(|memory| memory.ground.as_ref()) {
+        Some(memory) => {
+            for wheel in &memory.wheels {
+                let tire = if wheel.tire_sticking { "stuck" } else { "slipping" };
+                let brake = if wheel.brake_holding { "holding" } else { "not holding" };
+                lines.push(format!("{}: tire {tire}, brake {brake}", wheel.gear_id));
+            }
+            if let Some(steering) = &memory.steering {
+                lines.push(format!(
+                    "{}: linkage {:+.2}°, caster {:+.2}°, caster rate {:+.1}°/s",
+                    steering.gear_id,
+                    steering.linkage_angle_rad / DEG,
+                    steering.caster_angle_rad / DEG,
+                    steering.caster_rate_rad_s / DEG,
+                ));
+            }
+            lines.push(match memory.roughness_chart {
+                Some([lat, lon]) => format!("Roughness chart at {:.6}°, {:.6}°", lat / DEG, lon / DEG),
+                None => "No roughness chart".to_owned(),
+            });
+        }
+        None => lines.push("No ground memory".to_owned()),
+    }
+    lines.push(match record.last {
+        Some((tick, substep, reason)) => {
+            format!("Last failed ground solve: tick {tick}, substep {substep}: {reason}")
+        }
+        None => "No failed ground solve".to_owned(),
+    });
+    lines.push(format!("Failed ticks: {}", record.failed_ticks));
+    Some(lines)
 }
 
 fn engineering(ui: &mut egui::Ui, header: egui::CollapsingHeader, snapshot: &SimulationSnapshot) {

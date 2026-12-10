@@ -1,10 +1,12 @@
 //! M7 adapter step 4 (docs/design/m7-adapter-step4.md), in a production build: these tests link
 //! the library built without `cfg(test)`, so they see production's admission. Gate 2: the
-//! factory's aircraft with its initial state is admitted and steps, the running start that
-//! trims stays refused, and each single edit of the factory's definition, memory with another
-//! aircraft and the factory's aircraft without its memory are refused with the evaluator's
-//! error, the engine unchanged. Gate 5's airborne half: from the factory, never entering
-//! contact mode, the flight is the systems trainer's bit for bit.
+//! factory's aircraft with its initial state is admitted and steps, and each single edit of the
+//! factory's definition, memory with another aircraft and the factory's aircraft without its
+//! memory are refused with the evaluator's error, the engine unchanged. Gate 5's airborne half:
+//! from the factory, never entering contact mode, the flight is the systems trainer's bit for
+//! bit. Step 6's trim (m7-adapter-step6.md, C): the running start trims the factory on its
+//! legacy view, the systems trainer, bit for bit, with the parked memory, and refuses the
+//! factory with another model ID or revision.
 use std::sync::Arc;
 use vfs_core::{flight_model::*, math::DEG, systems::SystemsInitialCondition, types::*};
 use vfs_sim::{
@@ -13,7 +15,7 @@ use vfs_sim::{
     dynamics::{PHYSICS_DT, advance, pack},
     engine::SimulationEngine,
     terrain::AnalyticTerrain,
-    trim::{InitialCondition, create_state_with_systems},
+    trim::{InitialCondition, create_state_with_systems, trim_aircraft, trim_installed},
 };
 
 /// The harness's range: a level plane through sea level at 40 N 75 W, calm.
@@ -77,8 +79,10 @@ fn steps(engine: &mut SimulationEngine) {
 
 /// Gate 2: the factory's aircraft with `create_state_with_systems`'s state, its parked memory,
 /// is accepted by `from_state` and, in the cold-and-dark start, by `new_with_systems`, and
-/// steps. Trim isn't in step 4 ("Clarifications before code"): `new` and the running start of
-/// `new_with_systems`, which trim on the legacy forces, refuse it.
+/// steps. Restated by step 6 (m7-adapter-step6.md, "Step 4's gate 2 test, restated"): `new` and
+/// the running start of `new_with_systems` trim it on its legacy view, so from the parked start
+/// they give the systems trainer's own result, which is a failed trim at rest. The airborne
+/// start that builds is `the_running_start_trims_the_factory_on_its_legacy_view`'s.
 #[test]
 fn the_factorys_aircraft_is_admitted_from_its_initial_state_and_steps() {
     let env = environment();
@@ -127,16 +131,92 @@ fn the_factorys_aircraft_is_admitted_from_its_initial_state_and_steps() {
     .unwrap();
     assert!(engine.state.flight_model.as_ref().and_then(|f| f.ground.as_ref()).is_some());
     steps(&mut engine);
-    unavailable(SimulationEngine::new(env.clone(), &parked(), trainer_m7_ground()), "new");
-    unavailable(
-        SimulationEngine::new_with_systems(
-            env,
-            &parked(),
-            trainer_m7_ground(),
-            SystemsInitialCondition::Running,
-        ),
-        "new_with_systems, running",
+    let failed = |a: AircraftDefinition| {
+        let result = SimulationEngine::new(env.clone(), &parked(), a.clone()).map(|_| ());
+        let running =
+            SimulationEngine::new_with_systems(env.clone(), &parked(), a, SystemsInitialCondition::Running)
+                .map(|_| ());
+        assert!(matches!(result, Err(SimError::TrimFailed { .. })), "{result:?}");
+        format!("{result:?} {running:?}")
+    };
+    assert_eq!(failed(trainer_m7_ground()), failed(trainer_with_systems()));
+}
+
+/// Step 6's approach start: airborne on the range at 300 m and 85 kt, heading north.
+fn airborne() -> InitialCondition {
+    InitialCondition { altitude_msl: 300.0, airspeed: 85.0 * 1852.0 / 3600.0, ..parked() }
+}
+
+/// The factory's parked memory, as `create_state` gives it.
+fn parked_memory() -> Option<FlightModelState> {
+    let (state, _) = create_state_with_systems(
+        &trainer_m7_ground(),
+        &environment(),
+        &parked(),
+        0.0,
+        SystemsInitialCondition::Running,
+    )
+    .unwrap();
+    assert!(state.flight_model.as_ref().and_then(|f| f.ground.as_ref()).is_some());
+    state.flight_model
+}
+
+/// Step 6, C (m7-adapter-step6.md): the running start trims the factory on its legacy view.
+/// `trim_installed` gives the systems trainer's trim bit for bit (the controls, the residual and
+/// iterations, and every field of the state but its flight model) with the parked memory, and
+/// so do `new` and the running start of `new_with_systems`. The factory with another model ID,
+/// or another revision, is refused by all three with the evaluator's error.
+#[test]
+fn the_running_start_trims_the_factory_on_its_legacy_view() {
+    let env = environment();
+    let systems = trim_aircraft(&trainer_with_systems(), &env, &airborne()).unwrap();
+    let installed = trim_installed(&trainer_m7_ground(), &env, &airborne()).unwrap();
+    assert_eq!(bits(&installed.state), bits(&systems.state));
+    assert_eq!(installed.controls, systems.controls);
+    assert_eq!(
+        (installed.residual.to_bits(), installed.iterations),
+        (systems.residual.to_bits(), systems.iterations)
     );
+    assert_eq!(installed.state.flight_model, parked_memory());
+    let without = trim_installed(&trainer_with_systems(), &env, &airborne()).unwrap();
+    assert_eq!(format!("{without:?}"), format!("{systems:?}"));
+    let plain = SimulationEngine::new(env.clone(), &airborne(), trainer_with_systems()).unwrap();
+    for (what, engine) in [
+        ("new", SimulationEngine::new(env.clone(), &airborne(), trainer_m7_ground())),
+        (
+            "new_with_systems, running",
+            SimulationEngine::new_with_systems(
+                env.clone(),
+                &airborne(),
+                trainer_m7_ground(),
+                SystemsInitialCondition::Running,
+            ),
+        ),
+    ] {
+        let engine = engine.unwrap_or_else(|e| panic!("{what}: {e:?}"));
+        assert_eq!(bits(&engine.state), bits(&plain.state), "{what}");
+        assert_eq!(engine.controls, plain.controls, "{what}");
+        assert_eq!(engine.state.flight_model, parked_memory(), "{what}");
+    }
+    let edits: Vec<_> =
+        edits().into_iter().filter(|(what, _)| ["the model ID", "the revision, 2"].contains(what)).collect();
+    assert_eq!(edits.len(), 2);
+    for (what, aircraft) in edits {
+        unavailable(trim_installed(&aircraft, &env, &airborne()), &format!("{what}: trim_installed"));
+        unavailable(
+            SimulationEngine::new(env.clone(), &airborne(), aircraft.clone()),
+            &format!("{what}: new"),
+        );
+        unavailable(
+            SimulationEngine::new_with_systems(
+                env.clone(),
+                &airborne(),
+                aircraft,
+                SystemsInitialCondition::Running,
+            ),
+            &format!("{what}: new_with_systems, running"),
+        );
+    }
 }
 
 fn model(a: &mut AircraftDefinition) -> &mut FlightModelDefinition {

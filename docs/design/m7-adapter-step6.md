@@ -385,3 +385,132 @@ since none of them trims: the contract tests' (`create_state`, the legacy forces
 `advance` and `reset`, with a definition without a ground group), the replay gate's contract
 case (`from_state` and the legacy forces) and the taxi dispatcher's revision 2. Those tests
 run unchanged.
+
+## The code and its runs (Claude2, 10 December)
+
+On the local branch `claude2-step6`, from main `51a8519` (without A1), merged into Claude2's
+branch for the push so main can fast-forward to its tip:
+
+| Commit | What |
+| --- | --- |
+| `51f3c72` | C: `trim::trim_installed`, the engine's running start through it, step 4's gate 2 test restated and a new test |
+| `d3a9a7a` | A, B and E: `Model`, `engine()`, `--m7-ground`, `tick()`, `resume()`, `publish()`, the `GroundRecord`, `status()`, `model_label()` and the Ground section |
+| `4d4f482` | D: gate 2's tests, committed before their first run |
+| `8676349`, `e7aa4da` | Two mistakes in those tests that their first two runs found (below) |
+| `56c5758` | G: the `timing` and `m7-harness` features, the pilot's move, `m7_tick_cost` and its runbook |
+
+### C, the approach start's trim
+
+`tests/m7_admission.rs`: 5 passed. The restated test: from the parked start both aircraft
+fail the trim alike (`TrimFailed`, residual 1.1185), since a parked aircraft can't trim, so
+the build is shown from an airborne start (300 m, 85 kt). There, `new` and
+`new_with_systems(Running)` build the factory with the systems trainer's state and controls
+bit for bit and the parked memory, `trim_installed` without a flight model is `trim_aircraft`,
+and the factory with its model ID or its revision changed is refused by all three. Mutations,
+3 of 3 caught: the ID check dropped, the memory left out, the installation trimmed as itself.
+`flight_model_contract` (2) and `lifecycle` (11) pass.
+
+### Gate 2 (D), in three runs
+
+- **First run** (`4d4f482`): D3, D4 and D5 passed. D1 and D2 failed on the tests' own mistakes.
+  - D1's helper let the key go on the first tick the engine fired. The gate says to start it
+    as the cold-and-dark test does, which cranks 5 s. Let go that early, the engine dies, the
+    systems trainer's exactly as the installation's (a scratch probe: 204 rpm at the let-go
+    and 109 rpm 5 s later, for both). `8676349` cranks 5 s, then lets go.
+  - D2 expected one more replayed tick than there is: the last recorded tick is the one that
+    finishes the replay (`ReplaySession::advance`).
+- **Second run** (`8676349`): D2 to D5 passed. D1 held still (below) but failed its last check:
+  the nose wheel's `brake_holding` was false. Its `brake_torque` is 0, so it has no brake to
+  hold. `e7aa4da` reads the gate's "every tyre and brake stuck" as every tire and the two main
+  brakes, and requires exactly two braked wheels. **That reading is for the review to
+  confirm.**
+- **Third run** (`e7aa4da`): all 14 of `flight.rs`'s tests pass.
+  - D1: 7 800 ticks (5 s cranking, then 60 s idling on full brakes), no pause. Over the last
+    30 s the CG moved 6.1e-6 m at most and its speed was 6.4e-6 m/s at most (the gate: 0.02 m
+    and 0.001 m/s). At the end all three tires stuck and both main brakes held, the engine
+    idling.
+  - D2: 3 600 ticks recorded through `Command::Record`, saved, loaded with the installation
+    (v4) and replayed through `play`: every tick's state identical, the ground memory
+    included. The bytes are refused with the systems trainer, and the systems trainer's v3
+    recording with the installation.
+  - D3: the approach start's trim is the systems trainer's bit for bit, and 7 200 ticks of
+    flight have the systems trainer's legacy view at every tick, none in contact mode.
+  - D4: the terrain pause holds without ground and lifts with it; a crash stays; a failed
+    solve, set as the engine leaves one, is published (" - ground solve failed" and the
+    panel's line), retried as the same tick without a second count, then solved, after which
+    the flight runs and the record keeps the failure with a count of 1. A later failure
+    counts 2. The loading, held and crash wordings are checked, and the systems trainer has
+    no Ground section.
+  - D5: `--m7-ground` picks the installation, the title ends " - M7 ground" with it, and
+    without it the title is today's.
+- **Mutations**, 6 of 6 caught: the record counting every retry (D4), the status losing its
+  ground branch (D4), `resume` clearing a terrain pause (D4), the label always empty (D1, D4,
+  D5), `publish` dropping the reason (D4), and `engine()` ignoring the model (D1, D4, D5).
+
+### E, the Ground section
+
+`dev::ground_lines`, shown only for the installation: per wheel, contact, material (explicit
+or inferred), normal load, slip ratio, lateral slip, brake mode and steering; per wheel from
+the accepted memory, whether the tire sticks and the brake holds; the nose's linkage, caster
+and caster rate; the roughness chart's node; then the last failed solve and the failed ticks.
+The strut's travel isn't in it (deviation 2).
+
+### G, the measurement
+
+The pilot's move is pure: every line removed from `taxi.rs`'s and `replay_gate.rs`'s test
+modules is in `ground/pilot.rs`. Only imports, the module's header and visibility differ (`pub`
+for `pub(in crate::ground)`, and three script fields the replay gate reads). The lattice world
+doesn't come free, so there's no lattice row. `vfs-sim`'s ground tests after the move: 132
+passed, 12 ignored. Clippy is clean with neither feature, either one and both.
+
+The counting allocator is the workspace's first `unsafe` code. A global allocator can't be
+written without it, so `#[allow(unsafe_code)]` is on that one `impl` in the example, which
+forwards each call to `System`. **For the review.**
+
+A dry run on Claude2's VM (4 vCPU; not the M4 and not gate 3), release:
+
+| | Installation | Systems trainer |
+| --- | --- | --- |
+| Ticks (contact mode) | 16 786 (14 045) | 16 728 (13 989) |
+| Tick p50 / p95 / p99 / max | 3.69 / 4.36 / 4.94 / 32.0 ms | 4.15 / 4.39 / 5.41 / 11.2 ms |
+| Ground tick p99 | 4.99 ms | 5.46 ms |
+| Solve on ground ticks, p50 / p95 / p99 / max | 0.054 / 0.609 / 0.685 / 5.19 ms | none |
+| Allocations a tick, mean / max | 2 310 / 2 441 | 2 688 / 3 082 |
+
+Both flights fly the whole script: the taxi, then the circuit to a stop (touchdown 61.8 s and
+59.4 s into it). Three things to know before the M4 run:
+
+- **Through `SimulationEngine::step` a tick costs far more than the ground tick alone.**
+  m7-preliminary-timing.md measured about 0.8 ms at the median for production's ground tick;
+  here the whole tick is 3.7 ms for the installation and 4.1 ms for the systems trainer, with
+  over 2 000 allocations each. That cost is the engine's, the same for both models, and step 6
+  doesn't change it. The analytic plane's replay identity, a SHA-256 on every terrain query,
+  isn't it: a scratch run with it hashed once gave the same numbers.
+- **The solve's p99 is over the 0.5 ms threshold here**, while its median is 0.054 ms: a
+  minority of ground ticks cost ten times the rest. The M4 decides, as gate 3 says.
+- **The installation's tick is no dearer than the systems trainer's.**
+
+### Gate 1, without the switch
+
+- **The bench** (deviation 6), on lavapipe on Claude2's VM, `--frames 1`, with the restored
+  assets, the baked `detail.ktx2` and the warmed world cache. Release binaries were built at
+  `51a8519` ("before") and at `56c5758` ("after", step 6's code). Then three runs back to back
+  from the same cache: before, a second before, after, each about 1 240 s, all twelve shots
+  settled, no errors.
+  - Before to the second before: all twelve PNGs identical, 0 pixels in every shot.
+  - Before to after: all twelve PNGs byte-identical (the same SHA-256 each), so the frozen
+    text's own test, byte-identical before and after, holds as well as the revision's.
+  - The cache: no file added or removed by any run; each run rewrote the same 180 OpenFreeMap
+    files, which changed no image.
+- **Step 4's gate 1**: the 13 golden tests pass, and their 8 715 checkpoints' sorted SHA-256
+  is the corpus's, `821a53d70a89f3060b37c147b7a9cf08a54a5e808ed949fd1061c2a25a3a99e3`.
+  Lifecycle 11/0, the systems contract 3/0, the flight model contract 2/0, and
+  `m7_admission` 5/0.
+- **The app's tests**: 69 passed at `d3a9a7a`; with gate 2's tests `flight.rs` has 14, all
+  passing at `e7aa4da`.
+- **The replay gate's circuit**, ignored as slow and required before any change to the contact
+  path lands: step 6 changes the contact path only with the `timing` feature on, but it moves
+  the circuit's scripts, so it ran once in release at `56c5758`: passed in 192 s (206 s on
+  `51a8519`'s revision run).
+- **Full verify** at `56c5758`: 841 passed, 0 failed, 24 ignored, exit 0 (main `51a8519`
+  verified 835/0/24; step 6 adds C's test and gate 2's five).
