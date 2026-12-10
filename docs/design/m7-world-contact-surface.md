@@ -370,3 +370,58 @@ It goes to Antigravity as code with its full verify, and lands after that review
 cockpit taxi review then runs on the world with the shoulder. The sheet's warning about the
 aprons' edges (m7-adapter-step6.md, "The review's answers") applies only if A1 hasn't landed by
 the review.
+
+## Before review: the pre-review's fixes and the bench (10 December)
+
+Claude2's advisory pre-review of `8ab6f496` found the shape sound. It found two gaps in the
+tests, both shown by mutation:
+- the bounds' 80 m reach was untested;
+- so was the surface's passing of the DEM.
+
+It also found two wording errors (2.85 m, not 2.96; old recordings wait for terrain that never
+comes rather than refuse to replay). The fixes are `56892b8f` and `c2d1093d`:
+
+- The blend holds exactly where it holds: Some within 10 m, as it was, also where its weight
+  rounds to zero (the last 4e-8 m). `8ab6f496` returned None there.
+- The walk's distance ignores the bounds and asserts that they hold every point within the
+  80 m reach.
+- A test through `SurfaceSnapshot::sample`: with a flat DEM about 2 m over the plane, the ground
+  15-40 m off the apron is the shoulder's to the bit, and below the DEM. Its first run failed at
+  a 0.1 m margin that assumed a constant 2 m step; the flat DEM isn't parallel to the sloping
+  plane (1.63 m at 37.7 m, where the shoulder lies 0.08 m under the DEM). The test now asserts
+  the shoulder's exact property in place of the margin.
+- Each new test was mutation-checked, the mutation applied alone and reverted:
+  - Some only where the weight is above zero: caught by the sliver's test;
+  - the surface passing NaN (m04): caught by the surface's test;
+  - the bounds at the blend's reach (m05): caught by both walk tests and the surface's test.
+
+**The bench, before and after A1** (`--bench-suite --frames 1`: the PNG is saved before the
+timed frames, so the images are the suite's). Release builds of the lane at `19172979`, and of
+the same tree with `pavement.rs` and `surface.rs` as before A1; on lavapipe, with the same world
+cache, and the logs show no tile fetched. Pixels changed, any amount and by more than 8 of 255:
+
+| Shot | Changed | Over 8 | Max |
+| --- | --- | --- | --- |
+| 01 KJAC final | 1.28% | 0.00% | 47 |
+| 02 KJAC short final | 1.62% | 0.02% | 36 |
+| 03 KJAC evening | 1.34% | 0.00% | 33 |
+| 04 KJAC dusk | 1.34% | 0.00% | 24 |
+| 05 KJAC night | 0.02% | 0.00% | 72 |
+| 06 KJAC rain final | 0.00% | 0.00% | 1 |
+| 07 KJAC rain take-off | 4.47% | 0.02% | 35 |
+| 08 KJAC apron | 33.24% | 5.17% | 208 |
+| 09, 10 cockpit; 11, 12 KBOS | 0 | 0 | 0 |
+
+The apron shot changes much more than the 2-5% of the captures the user saw. Nearly all of it
+is the terminal. It sits about 4 px higher near the camera and 1-2 px higher far off, with no
+horizontal shift. The kit seats each structure at the lowest ground under its footprint, and
+the shoulder raised the low ground beside the apron, so the building follows it. The ground
+strip in front of it also shows taller, since the ground there now slopes gently up from the
+apron instead of dropping into the trench.
+
+One detail whose cause isn't established: a 2-3 px line of sky blue, about 25 px long, at the
+foot of the terminal's glazing in the after shot, where the before shot is grey. It may be a
+sky reflection on the glass, or a sliver of sky under the wall. The aircraft, the apron, the
+sky and the KBOS and cockpit shots don't change.
+
+The images and the comparison crops go to the user with this.
