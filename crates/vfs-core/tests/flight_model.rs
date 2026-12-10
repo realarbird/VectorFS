@@ -70,6 +70,7 @@ fn definition() -> FlightModelDefinition {
                 damping_nm_s_per_rad: 4.0,
             }),
         }),
+        strips: None,
         provenance: BTreeMap::from([(
             "ground".into(),
             Provenance {
@@ -100,6 +101,7 @@ fn memory() -> FlightModelState {
             }),
             roughness_chart: None,
         }),
+        strips: None,
     }
 }
 

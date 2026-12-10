@@ -93,7 +93,8 @@ pub fn create_state(
     }
     if let Some(profile) = ground {
         let ground = crate::ground::live::parked_memory(a, profile)?;
-        state.flight_model = Some(vfs_core::flight_model::FlightModelState { ground: Some(ground) });
+        state.flight_model =
+            Some(vfs_core::flight_model::FlightModelState { ground: Some(ground), strips: None });
     }
     Ok(state)
 }
@@ -245,7 +246,8 @@ pub fn trim_installed(
     let legacy = AircraftDefinition { flight_model: None, ..a.clone() };
     let mut trimmed = trim_aircraft(&legacy, env, p)?;
     let ground = crate::ground::live::parked_memory(a, profile)?;
-    trimmed.state.flight_model = Some(vfs_core::flight_model::FlightModelState { ground: Some(ground) });
+    trimmed.state.flight_model =
+        Some(vfs_core::flight_model::FlightModelState { ground: Some(ground), strips: None });
     Ok(trimmed)
 }
 pub fn rotational_acceleration(inertia: Mat3, omega: Vec3, moment: Vec3) -> Result<Vec3, SimError> {

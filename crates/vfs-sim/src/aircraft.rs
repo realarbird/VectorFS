@@ -25,6 +25,7 @@ pub fn trainer_m7_ground() -> AircraftDefinition {
             model_id: crate::ground::live::MODEL_ID.to_owned(),
             revision: 1,
             ground: Some(crate::ground::profile::ground_profile()),
+            strips: None,
             provenance: Default::default(),
         }),
         ..trainer_with_systems()
