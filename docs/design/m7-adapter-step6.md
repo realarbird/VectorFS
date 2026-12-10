@@ -514,3 +514,52 @@ Both flights fly the whole script: the taxi, then the circuit to a stop (touchdo
   `51a8519`'s revision run).
 - **Full verify** at `56c5758`: 841 passed, 0 failed, 24 ignored, exit 0 (main `51a8519`
   verified 835/0/24; step 6 adds C's test and gate 2's five).
+
+## The solve's tail, measured (the lead, 10 December)
+
+G's run flagged the contact solve's p99 as over 0.5 ms. This section says where that comes
+from. It is measurement only: nothing here changes code, and the M4 still decides, as gate 3
+says.
+
+**The method.** The example was run on the lane at `afb51002` (the tick atmosphere fix and slice
+3's step 7a), with scratch counters that weren't committed. They counted each tick's solves and
+its disc solves that bisect. A disc solve bisects when a tyre's free reaction lies outside its
+friction disc, so the tyre is at its limit. It then takes 48 halvings (`RADIAL_STEPS`). The run
+was one flight of the installation, in release on the cloud VM (4 cores): 16 786 ticks, 14 045 of
+them ground ticks.
+
+**The finding.** The tail is the tyres at their friction limit, and nothing else.
+
+- Almost every ground tick makes exactly 4 solves, one a substep: 13 915 of 14 045. The slow
+  ticks make 4 too, so the tail isn't retries or extra mode passes.
+- A tick's solve time is 55 µs + 1.75 µs per bisecting disc solve. Over the 14 045 ground
+  ticks, R² = 0.98.
+- 10 131 ground ticks have no bisection. Their solve is 52 µs at p50 and 102 µs at p99.
+- 3 914 ground ticks, 28%, have some. Their solve is 716 µs at p50 and 1 434 µs at p99. The
+  usual count is 196 or 392 bisections a tick: 4 substeps × 48 sweeps × one or two discs.
+- The most was 1 960 bisections, a 3.5 ms solve, in a tick that made 9 solves.
+
+**Where in the flight.** The slow ticks come in runs:
+
+- 0.4–0.9 s, the parked start settling on full brakes (60 ticks);
+- 30.8–39.9 s, the taxi's full-rudder turn and the differential brake back to north
+  (1 100 ticks);
+- 45.6–50.0 s, the full-brake stop at the taxi's end (523 ticks);
+- 90.4–94.9 s, the end of the take-off roll (222 ticks), as the nose wheel unloads and its disc
+  shrinks;
+- 123.8–139.9 s, the braked rollout after touchdown (1 929 ticks).
+
+These are the moments a tyre slides, as they should be.
+
+**What a cut would cost.** Fewer halvings, or a Newton step on the disc's secular equation, would
+change the solver's bits. That means the replay gate's recordings and step 4's gates would be
+re-recorded under review. One cut keeps the bits exactly. In `local`, a brake-bound candidate
+can be skipped when its unconstrained minimum already exceeds the best objective by more than
+the rounding error, because then it can't be selected. That saves at most a third of a sliding
+wheel's discs. None of these is proposed now. The p99 tick is 2.3–2.9 ms on this VM, under the
+6 ms ceiling, and the M4 run decides whether the tail matters.
+
+**The tick, since G.** With the tick atmosphere fix and step 7a on the lane, the same example
+gives the installation's whole tick a p50 of 1.07–1.15 ms and a p99 of 2.38–2.94 ms here, with
+1 752 allocations a tick. G's run gave 3.7 ms at p50, on Claude2's VM. The solve's own numbers
+didn't move.
