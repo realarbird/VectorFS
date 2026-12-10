@@ -39,11 +39,15 @@ shadow and terrain work, and the w1-w5 capture recipe.
   ground under its footprint, and there's an unexplained 2-3 px blue line at the foot of its
   glazing. The user has the images and was asked whether A1 still lands; see the world note.
 - **Claude2** finished step 4 and the replay gate's revision (landed), A1's pre-review, step
-  6's plan (approved, `bb3607f0`) and the strip profile note for slice 2 (revised as `5760e04`
-  after the lead's review of the fin in the wing's root vortex; relayed to Antigravity as
-  `2970b837`, with a Cl_beta addendum to follow). Now: that addendum, then step 6 on main, and
-  the three follow-ups below as their own commits. It runs the bench on its own machine (see
-  "Claude2" below).
+  6's plan (approved, `bb3607f0`) and the strip profile note for slice 2: revised as `5760e04`
+  after the lead's review of the fin in the wing's root vortex, approved by Antigravity
+  (`583bef24`, with two notes for steps 1-2), and an addendum `f2589a9` (proposal 5, the high
+  wing's dihedral increment, and question 12 on its sign; relayed as `dc0bd1bd`). The note is on
+  the lane (`920feced`..`e824ac56`). The addendum corrected the lead: the legacy has no wing
+  dihedral effect (its Cl_beta, -0.0235/rad, is all fin); the strips give -0.047 and -0.077
+  with the increment. Now: step 6, on a local branch from main `51a8519` with no A1, merged
+  into its branch for the push, so main can fast-forward to its tip. It runs the bench on its
+  own machine (see "Claude2" below).
 - **Antigravity** took slice 3 (wind) itself, roles reversed, on `antigravity/m7-slice3-wind`:
   steps 1-5 (types, Dryden, the tick's air field, ridge, thermals), test-only. The lead's
   reviews (10 December): steps 1-2 approved (`304e336e`); step 3, changes requested
@@ -53,9 +57,8 @@ shadow and terrain work, and the w1-w5 capture recipe.
   the air mass's offset in memory; and the thermal radius's 0.16 against Allen's 0.102). Next:
   Antigravity merges main (ground/live.rs conflicts), then the lead builds and runs wind::.
   The approved order puts slice 3's code behind slice 1's gate; ask the user before it lands.
-- **Follow-up from the review** (`0776ae82`): check 5's printed `recording == source.recording`
-  becomes `assert_eq!`, a strict tightening, in a later revision. Do it after step 4's gates
-  have run, as its own commit, run once.
+- **Follow-ups from the reviews** (`0776ae82`, `5260d3de`): done in `6d3939e`, on main with
+  `51a8519`: check 5's `assert_eq!`, the circuit's ignore reason, `replay_gate_landing_diagnosis` gone.
 
 ## The review queue
 
