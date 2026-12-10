@@ -55,6 +55,18 @@ shadow and terrain work, and the w1-w5 capture recipe.
     - Antigravity was asked (bus `1d86eb00`) to make advance_with_wind refuse instead of
       falling back to the legacy view when the definition has ground but
       ground::live::installed is None.
+    - **The must-do is done** on Claude2's branch at `ff46302c`: the docs `ea5bc363` (item 8
+      made exact), the merge of the lane `c0cb92ff` (both `wind` and `strips` kept;
+      wind::field::installed returns None with strip memory; gate 3's wind cases; gate 1 pins
+      the ground+wind trainer, JSON `65a5b34a…`, definition hash `114ec8c7…`), and the answers
+      `ff46302c`. Claude2's run: verify 898/0/28, the circuit 42.6 s. The lead's check in the
+      side worktree: m7_strip 7/7, ground::live::strips 2/2, wind::field 6/6. With the strips
+      check removed from wind::field::installed, two tests fail (the crate's wind-model test and
+      gate 3's wind entry points), so the fourth mutation is caught. Claude2's rule for the
+      elevator and rudder tables at 30 degrees (the positive entry alone; page 202's negative
+      side stops at −20) is accepted: both surfaces stop at 25 degrees, so it only shapes 20-25
+      degrees; it goes into the provenance for Antigravity's review with the profile. Next for
+      Claude2: the gated digitizing passes (300, then 400 dpi), then the profile with gate 4.
 - **main** is `51a8519` (10 December, 05:50 UTC): a fast-forward from `92966b7` to Claude2's
   step 4 (admission by identity) and the replay gate's revision, on Antigravity's `4cc21fa4`
   and `d1f15bd2`. The lead's independent verify of `51a8519`: 835/0/24. The lane merged with it
