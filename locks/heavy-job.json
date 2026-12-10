@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-10T02:52:01+00:00",
+  "expires_at": "2026-12-10T01:27:51+00:00",
   "reason": "scratch: apron shot with the kit seated 5 cm lower (A1's blue line)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "6a5e4c80d4f042c9a095719bb4eb415c",
-  "updated_at": "2026-12-10T01:22:01+00:00"
+  "updated_at": "2026-12-10T01:27:51+00:00"
 }
