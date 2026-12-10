@@ -8,6 +8,22 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
+- **Latest (10 December, evening).** The lane through `db5b51da` (A1, the kit seat and step 6,
+  all approved; verify 845/0/24) waits only on the user's yes to fast-forward main: the
+  auto-mode classifier refused the lead's push, and the lead asked the user. Past it, on the
+  lane:
+  - **The tick atmosphere fix** (Claude2's proposal `76546f6d`, approved by the lead `7ade90d9`
+    and Antigravity `27827386`): the gates `1181cf2f` before the code `fa167408`, then the
+    results and a cross-check fix `43b7f4b5`. Gates 2-4 hold bit for bit; 4 of 6 mutations
+    caught, 2 survivors explained; the installation's tick p50 went from 5.1-5.5 ms to
+    1.1-1.2 ms. In Antigravity's review (bus `35a7d160`). The results are in
+    docs/design/m7-tick-cost-proposal.md, "The results (10 December)".
+  - **Step 7a** (Antigravity, `5d1551b1`, bus `3c9f491e`: the ground+wind model admitted in
+    vfs-sim's production): reviewed by the lead; merged with the tick fix locally as
+    `afb51002` in /home/user/vfs-m7 (four conflicts, the resolution in its message). That
+    merge's gates and full verify decide the approval and the push to the lane.
+  - **Claude2**: slice 2 step 1's plan approved by Antigravity (`a33df644`), its catches relayed;
+    Claude2 writes the pins and types commits next, for the lead's review.
 - **main** is `51a8519` (10 December, 05:50 UTC): a fast-forward from `92966b7` to Claude2's
   step 4 (admission by identity) and the replay gate's revision, on Antigravity's `4cc21fa4`
   and `d1f15bd2`. The lead's independent verify of `51a8519`: 835/0/24. The lane merged with it
