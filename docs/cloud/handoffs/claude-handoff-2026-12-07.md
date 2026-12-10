@@ -237,8 +237,11 @@ branch, started from the lane.
   whether A1 still lands. It lands only on Antigravity's approval and the user's yes. The line
   comes from the kit's seat: the terminal's base now meets the ground where the drawn mesh dips
   1.6 cm under it. Seated 10 cm lower, the line is gone. That remedy is prototyped on the local
-  branch `claude-local/kit-seat` (`a190701f`, not pushed; the world note has it), which seats
-  every kit structure 10 cm into the ground: a look change for the user to choose. The user also accepted (f)'s two visible
+  branch `claude-local/kit-seat` (`a190701f`, and Claude2's pre-review's test fix `e0a56647`;
+  not pushed; the world note has it), which seats every kit structure 10 cm into the ground: a
+  look change for the user to choose. Its full-suite bench (lane, seat, lane again; the lane
+  runs byte for byte alike) changes the apron shot most (59% of pixels, 3.6% by more than 8)
+  and five others slightly; the figures were sent to the user. The user also accepted (f)'s two visible
   changes, which land with (f) once its code is approved:
   - the shimmy gate's parked kick check, restated against the kick as applied;
   - a degenerate gear plane ending the flight as a crash.
