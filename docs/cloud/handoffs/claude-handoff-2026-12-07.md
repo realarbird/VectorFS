@@ -19,9 +19,14 @@ shadow and terrain work, and the w1-w5 capture recipe.
     1.1-1.2 ms. In Antigravity's review (bus `35a7d160`). The results are in
     docs/design/m7-tick-cost-proposal.md, "The results (10 December)".
   - **Step 7a** (Antigravity, `5d1551b1`, bus `3c9f491e`: the ground+wind model admitted in
-    vfs-sim's production): reviewed by the lead; merged with the tick fix locally as
-    `afb51002` in /home/user/vfs-m7 (four conflicts, the resolution in its message). That
-    merge's gates and full verify decide the approval and the push to the lane.
+    vfs-sim's production): **approved** by the lead (bus `c9fa259b`, four non-blocking notes:
+    the cost doc's "validates once" is wrong, the refusal order, recording's unreachable arm,
+    the thread-local copy on the legacy path). Merged with the tick fix as `eeeff9f0` (four
+    conflicts, the resolution in its message; the verified tree is the local `afb51002`, the
+    same plus docs): clippy clean, the tick gates 2-4 unchanged (so 7a moves no published bit
+    on those five flights), m7_admission 5/5, m7_wind_admission 5/5, m7_wind_alloc 1/1, the
+    circuit replay gate passes (56.7 s release), full verify 884/0/28. Gate 1 of the tick fix
+    sent to Antigravity on that run (bus `d653eb0f`). 7b (vfs-app) starts from `eeeff9f0`.
   - **Claude2**: slice 2 step 1's plan approved by Antigravity (`a33df644`), its catches relayed;
     Claude2 writes the pins and types commits next, for the lead's review.
 - **main** is `51a8519` (10 December, 05:50 UTC): a fast-forward from `92966b7` to Claude2's
