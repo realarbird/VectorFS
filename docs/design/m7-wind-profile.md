@@ -245,4 +245,47 @@ target (`|computed_bias| + 5 * SE`):
 
 ## 7. Step 2 Results
 
-*(To be populated after Step 2 runs against the frozen bounds above, without modifying any bound.)*
+Implemented in test-only `crates/vfs-sim/src/wind/` (`#[cfg(test)] mod wind;` in
+`crates/vfs-sim/src/lib.rs`, zero production code path) and verified against the frozen Step 1
+bounds above (no bound modified):
+
+- **Deterministic noise** (`wind::tests::noise_is_deterministic_finite_and_standard_normal`):
+  PASS — bit-exact repeatability, open-interval `u1 in (0, 1)` on extreme bit patterns (`0`,
+  `u64::MAX`), empirical mean/variance/kurtosis/zero cross-correlation over 100,000 draws.
+- **Profile & regimes** (`wind::tests::frozen_wind_profile_validates_and_matches_mil_f_8785c_regimes`):
+  PASS — validates `docs/design/m7-wind-profile.rs` directly via `include!`, confirms `V_min = 5 m/s`
+  floor, 10 ft clamp, 1,000–2,000 ft linear transition, 1,750 ft isotropic high-altitude regime,
+  and METAR gust spread formula; rejects invalid definitions.
+- **Primary-source transcription** (`wind::tests::dryden_transfer_functions_transcribe_mil_f_8785c_and_madden_exactly`):
+  PASS — exact discrete Tustin frequency responses match MIL-F-8785C PSDs (`Phi_u..Phi_r`) to
+  `< 1e-11` relative error across 60 log-spaced frequencies and 4 heights × 3 airspeeds; `H_p`
+  matches Madden (NASA, 2018) Eq. (10) complex response to `< 1e-11`; `G_q` (`+q`) and `G_r`
+  (`-r`) complex responses match to `< 1e-9`; parameter changes at `eta = 0` produce zero step
+  jump in linear outputs and `p_g`.
+- **Rotary gust signs & tail/fin lag** (`wind::tests::rotary_gust_signs_match_frozen_turbulence_at_wing_tail_and_fin`):
+  PASS — positive `p_g` yields downward gust (`+z`) at right wing and upward (`-z`) at left wing;
+  vertical/lateral ramps through `H_q` and `H_r` lag at the tail (`l = 4.25 m`) and fin
+  (`l = 4.0 m`) by `l / V` to `< 1e-3`.
+- **Gate 2 (zero intensity)** (`wind::tests::gate2_zero_intensity_stays_exact_zero_bits`):
+  PASS — all 9 `(h, V)` pairs over 1,200 ticks hold exact `0x0` bits for all 6 outputs and all 8
+  filter states while `noise_counter` advances to `1200`.
+- **Gate 3 (all 27 `(h, V, severity)` cases, 1,701 individual statistical checks)**
+  (`wind::tests::gate3_*`): **27/27 PASS** against both discrete Tustin (`5.0 sigma`) and
+  continuous MIL-F-8785C (`|computed_bias| + 5.0 sigma`) frozen bounds in 24.7 s wall clock:
+  - Maximum observed `|z|` across all 27 cases:
+    - Variance (162 checks): **`2.81 sigma`** (at `h = 3000 ft, V = 5 m/s, Moderate`) `<= 5.0`
+    - 4-lag autocorrelation (648 checks): **`3.83 sigma`** (at `h = 300 ft, V = 30 m/s, Moderate`) `<= 5.0`
+    - 3-band Welch-Hann PSD (486 checks): **`3.52 sigma`** (at `h = 3000 ft, V = 60 m/s, Moderate`) `<= 5.0`
+    - 15 lag-0 cross-covariances (405 checks, including strict sign on `q-w > 0` and `r-v < 0`): **`2.86 sigma`** (at `h = 3000 ft, V = 60 m/s, Light`) `<= 5.0`
+
+| `h` (ft) | `V` (m/s) | Light `max z (var/acf/band/cc)` | Moderate `max z (var/acf/band/cc)` | Severe `max z (var/acf/band/cc)` |
+|---------:|----------:|:-------------------------------:|:----------------------------------:|:--------------------------------:|
+| 10 | 5 | 0.83 / 1.32 / 1.79 / 1.75 | 1.06 / 1.88 / 2.19 / 2.43 | 1.02 / 1.64 / 2.52 / 2.48 |
+| 10 | 30 | 0.56 / 1.50 / 1.46 / 1.48 | 0.62 / 1.60 / 2.56 / 1.83 | 2.58 / 2.77 / 2.36 / 0.95 |
+| 10 | 60 | 1.36 / 1.20 / 2.17 / 1.69 | 1.28 / 1.88 / 3.12 / 1.53 | 2.51 / 2.25 / 3.35 / 2.48 |
+| 300 | 5 | 1.30 / 1.64 / 2.44 / 1.51 | 1.62 / 2.29 / 1.63 / 1.81 | 1.52 / 1.59 / 2.85 / 2.48 |
+| 300 | 30 | 1.98 / 2.65 / 2.19 / 1.96 | 1.44 / 3.83 / 2.22 / 2.18 | 0.89 / 1.52 / 2.98 / 2.15 |
+| 300 | 60 | 0.90 / 1.67 / 1.61 / 2.26 | 1.51 / 1.59 / 2.21 / 1.61 | 1.81 / 2.25 / 1.74 / 2.44 |
+| 3,000 | 5 | 1.51 / 1.72 / 2.54 / 1.78 | 2.81 / 2.27 / 2.24 / 2.80 | 2.50 / 3.27 / 2.25 / 1.69 |
+| 3,000 | 30 | 1.51 / 2.51 / 2.69 / 2.63 | 0.90 / 1.60 / 1.71 / 2.02 | 2.22 / 1.76 / 1.78 / 2.10 |
+| 3,000 | 60 | 1.34 / 2.03 / 2.93 / 2.86 | 1.48 / 2.63 / 3.52 / 1.47 | 1.60 / 1.60 / 1.70 / 2.13 |
