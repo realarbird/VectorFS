@@ -57,3 +57,6 @@ MSVC, and `TargetConditionals.h` for Apple. ring's objects are never linked.
 - 10 December 2026, Claude's lane at `65ac45d1`. That is main `92966b7` ((f), the gear plane),
   then A1 with its pre-review's fixes. Both targets were clean for the whole workspace with its
   tests (Windows 1 min 50 s, macOS 1 min 22 s of checking), exit 0.
+- 10 December 2026, Claude's lane at `673d02cb`: main `51a8519` (step 4, admission by identity,
+  and the replay gate's revision), then A1 and docs. Both targets clean, the whole workspace
+  with its tests (Windows 39 s, macOS 36 s of checking, warm), exit 0.
