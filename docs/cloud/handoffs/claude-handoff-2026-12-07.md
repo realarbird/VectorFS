@@ -42,7 +42,9 @@ shadow and terrain work, and the w1-w5 capture recipe.
   6's plan (approved, `bb3607f0`) and the strip profile note for slice 2: revised as `5760e04`
   after the lead's review of the fin in the wing's root vortex, approved by Antigravity
   (`583bef24`, with two notes for steps 1-2), and an addendum `f2589a9` (proposal 5, the high
-  wing's dihedral increment, and question 12 on its sign; relayed as `dc0bd1bd`). The note is on
+  wing's dihedral increment, and question 12 on its sign; approved as `408f67dc`, which settled
+  12 against Digital DATCOM's Fortran: the leading + stands, a high wing is stabilizing, and
+  Grasmeyer's LDstab.f has a sign bug). The note is on
   the lane (`920feced`..`e824ac56`). The addendum corrected the lead: the legacy has no wing
   dihedral effect (its Cl_beta, -0.0235/rad, is all fin); the strips give -0.047 and -0.077
   with the increment. Now: step 6, on a local branch from main `51a8519` with no A1, merged
