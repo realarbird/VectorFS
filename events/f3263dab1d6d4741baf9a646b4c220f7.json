@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-12-10T06:58:15+00:00",
+  "reason": "independent full verify of step 4 + replay revision (51a8519) before landing",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "170cdb2be11e41adb23a2403a920d11b",
+  "updated_at": "2026-12-10T05:28:15+00:00"
+}
