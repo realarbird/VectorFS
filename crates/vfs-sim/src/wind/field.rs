@@ -7,7 +7,7 @@ use super::{
     dryden::{DrydenOutput, DrydenTickCoeffs, checked_dryden_definition},
     noise::white_noise_quad,
     ridge::{RidgeUnavailable, checked_ridge_definition, evaluate_ridge_updraft},
-    thermals::{checked_thermal_definition, evaluate_thermal_updraft},
+    thermals::{checked_thermal_definition, evaluate_thermal_updraft, mean_wind_en_mps},
 };
 use crate::{aerodynamics::mass_properties, dynamics::PHYSICS_DT, error::SimError};
 use std::cell::{Cell, RefCell};
@@ -112,7 +112,7 @@ pub(crate) fn checked_wind_installation(
     Ok(wind)
 }
 
-/// Validate wind memory on `s` (all 8 Dryden states finite, optional thermal anchor finite).
+/// Validate wind memory on `s` (all 8 Dryden states finite, optional thermal anchor & air offset finite).
 pub(crate) fn checked_wind_memory(s: &SimulationState) -> Result<&WindDisturbanceState, SimError> {
     let Some(mem) = s.flight_model.as_ref().and_then(|f| f.wind.as_ref()) else {
         return Err(SimError::InvalidInput("wind memory"));
@@ -126,6 +126,8 @@ pub(crate) fn checked_wind_memory(s: &SimulationState) -> Result<&WindDisturbanc
         mem.p_state,
         mem.q_state,
         mem.r_state,
+        mem.thermal_air_offset_m[0],
+        mem.thermal_air_offset_m[1],
     ];
     if !nums.iter().all(|v| v.is_finite()) {
         return Err(SimError::InvalidInput("wind memory"));
@@ -279,16 +281,23 @@ impl TickAirField {
         let thermal_updraft_mps = match &def.thermals {
             Some(thermal_def) => {
                 let anchor = *next_state.thermal_anchor.get_or_insert([geo.lat, geo.lon]);
-                evaluate_thermal_updraft(
+                let w = evaluate_thermal_updraft(
                     thermal_def,
                     u64::from(env.turbulence_seed),
                     anchor,
+                    wind_state.thermal_air_offset_m,
                     env.utc + s.time * 1000.0,
                     geo.lat,
                     geo.lon,
                     agl,
                     &env.weather,
-                )
+                );
+                let u_en = mean_wind_en_mps(&env.weather);
+                next_state.thermal_air_offset_m = [
+                    wind_state.thermal_air_offset_m[0] + u_en[0] * dt,
+                    wind_state.thermal_air_offset_m[1] + u_en[1] * dt,
+                ];
+                w
             }
             None => 0.0,
         };
@@ -313,6 +322,80 @@ impl TickAirField {
             zero_disturbance,
         };
         Ok(PrepareOutcome::Ready(field, next_state))
+    }
+
+    /// Pure sensor-read preparation (Option a from Step 3 review R2): builds the exact next-tick
+    /// `TickAirField` from `(seed, noise_counter)` without advancing any state. If a ridge stencil
+    /// tile is currently unavailable (e.g. paused waiting for terrain), evaluates ridge lift as `0`
+    /// without calling `RecordingTerrain::sample` on the unready tile and never falling back to
+    /// legacy `aerodynamics::wind_at`.
+    pub(crate) fn prepare_for_sensors(
+        def: &WindDisturbanceDefinition,
+        s: &SimulationState,
+        env: &EnvironmentSnapshot,
+        raw_terrain: &dyn vfs_core::types::TerrainSampler,
+        a: &AircraftDefinition,
+    ) -> Result<Self, SimError> {
+        let wind_state = checked_wind_memory(s)?;
+        match Self::prepare_checked(def, wind_state, s, env, a, PHYSICS_DT, Some(raw_terrain))? {
+            PrepareOutcome::Ready(field, _) => Ok(field),
+            PrepareOutcome::TerrainUnavailable { .. } => {
+                let mut no_ridge = def.clone();
+                no_ridge.ridge = None;
+                let geo = from_ecef(s.position);
+                let terrain_cg = raw_terrain.sample(geo.lat, geo.lon);
+                let agl = geo.altitude - terrain_cg.height_ellipsoid;
+                let down_0 = ned_basis(geo.lat, geo.lon)[2];
+                let mean_0 = mean_wind_ecef(s.position, &env.weather);
+                let tas_0 = norm(sub(s.velocity, mean_0));
+                let eta =
+                    white_noise_quad(u64::from(env.turbulence_seed), wind_state.noise_counter, PHYSICS_DT);
+                let coeffs = DrydenTickCoeffs::new(
+                    &no_ridge.dryden,
+                    agl,
+                    tas_0,
+                    env.weather.turbulence,
+                    env.weather.wind_speed,
+                    env.weather.gust,
+                    PHYSICS_DT,
+                );
+                let (dryden, _) = coeffs.step(wind_state, eta);
+                let thermal_updraft_mps = match &no_ridge.thermals {
+                    Some(thermal_def) => {
+                        let anchor = wind_state.thermal_anchor.unwrap_or([geo.lat, geo.lon]);
+                        evaluate_thermal_updraft(
+                            thermal_def,
+                            u64::from(env.turbulence_seed),
+                            anchor,
+                            wind_state.thermal_air_offset_m,
+                            env.utc + s.time * 1000.0,
+                            geo.lat,
+                            geo.lon,
+                            agl,
+                            &env.weather,
+                        )
+                    }
+                    None => 0.0,
+                };
+                let cg = mass_properties(a, s.fuel).cg;
+                let pitot_offset_body = sub(no_ridge.pitot_position_body_m, cg);
+                let zero_disturbance = dryden.linear_body_mps.iter().all(|&v| v == 0.0)
+                    && dryden.rotary_body_rad_s.iter().all(|&v| v == 0.0)
+                    && thermal_updraft_mps == 0.0;
+                Ok(Self {
+                    weather: env.weather,
+                    attitude_0: s.attitude,
+                    down_0,
+                    dryden,
+                    ridge_updraft_mps: 0.0,
+                    thermal_updraft_mps,
+                    pitot_offset_body,
+                    noise_counter: wind_state.noise_counter,
+                    v_conv_mps: coeffs.v_conv,
+                    zero_disturbance,
+                })
+            }
+        }
     }
 
     /// Prepare the immutable tick air field and provisional next wind memory once at tick start.
@@ -1129,5 +1212,225 @@ mod tests {
         );
         assert_eq!(tire_slid_ticks, 0, "Gate 6: braked main tire slid on {tire_slid_ticks} wheel-ticks");
         assert_eq!(brake_slid_ticks, 0, "Gate 6: brake slipped on {brake_slid_ticks} wheel-ticks");
+    }
+
+    /// Step 3 review R1: airborne at 300 m AGL with ridge installed and one downwind stencil probe
+    /// unready -> engine pauses with `PauseReason::TerrainUnavailable`, leaving state and
+    /// `noise_counter` unchanged; marking the tile ready and resuming matches an uninterrupted
+    /// flight to the exact bit.
+    #[test]
+    fn gate7_engine_missing_ridge_tile_pauses_and_resumes_to_the_bit() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use vfs_core::{
+            geodesy::to_ecef,
+            types::{TerrainSample, TerrainSampler},
+        };
+
+        #[derive(Debug)]
+        struct SplitRidgeTerrain {
+            base: AnalyticTerrain,
+            origin: Vec3,
+            east: Vec3,
+            east_ready: AtomicBool,
+        }
+        impl TerrainSampler for SplitRidgeTerrain {
+            fn sample(&self, lat: f64, lon: f64) -> TerrainSample {
+                let mut s = self.base.sample(lat, lon);
+                let x = dot(sub(to_ecef(lat, lon, 0.0), self.origin), self.east);
+                s.tile_key = if x > 200.0 { "downwind-ridge-tile".into() } else { "aircraft-tile".into() };
+                s
+            }
+            fn ready(&self, lat: f64, lon: f64) -> bool {
+                let x = dot(sub(to_ecef(lat, lon, 0.0), self.origin), self.east);
+                if x > 200.0 { self.east_ready.load(Ordering::SeqCst) } else { true }
+            }
+            fn geoid(&self, lat: f64, lon: f64) -> f64 {
+                self.base.geoid(lat, lon)
+            }
+            fn replay_identity(&self, lat: f64, lon: f64) -> Option<String> {
+                self.base.replay_identity(lat, lon)
+            }
+        }
+
+        let _wind = Admit::new();
+        let lat = 40.0 * DEG;
+        let lon = -75.0 * DEG;
+        let [_n, e, _d] = ned_basis(lat, lon);
+        let origin = to_ecef(lat, lon, 0.0);
+        let weather = Weather {
+            wind_direction: 270.0,
+            wind_speed: 12.0,
+            gust: 16.0,
+            turbulence: 2.0 / 3.0,
+            ..standard_weather()
+        };
+        let make = || {
+            let terrain = Arc::new(SplitRidgeTerrain {
+                base: AnalyticTerrain::sloped(lat, lon, 0.0, 0.0, 0.15),
+                origin,
+                east: e,
+                east_ready: AtomicBool::new(true),
+            });
+            let env = EnvironmentSnapshot {
+                terrain: terrain.clone(),
+                weather,
+                utc: 1_793_545_200_000.0,
+                turbulence_seed: 172,
+            };
+            let ic = InitialCondition {
+                lat,
+                lon,
+                altitude_msl: 300.0,
+                airspeed: 45.0,
+                heading: 90.0 * DEG,
+                fuel: Some(144.0),
+                ..Default::default()
+            };
+            let sys = trainer_with_systems();
+            let (mut st, mut ctrl) =
+                create_state_with_systems(&sys, &env, &ic, 0.03, SystemsInitialCondition::Running).unwrap();
+            ctrl.throttle = 0.7;
+            st.flight_model =
+                Some(FlightModelState { ground: None, wind: Some(WindDisturbanceState::default()) });
+            let mut eng = SimulationEngine::from_state(env, st, ctrl, wind_only_aircraft(false)).unwrap();
+            eng.paused = false;
+            (eng, terrain)
+        };
+
+        let (mut ref_eng, _) = make();
+        for _ in 0..40 {
+            ref_eng.step().unwrap();
+        }
+
+        let (mut test_eng, terrain) = make();
+        for tick in 0..40 {
+            if tick == 10 {
+                terrain.east_ready.store(false, Ordering::SeqCst);
+                let before_bits = state_bits(&test_eng.state);
+                let before_wind = test_eng.state.flight_model.as_ref().unwrap().wind.unwrap();
+                let snap = test_eng.step().unwrap();
+                assert!(snap.paused, "must pause when downwind stencil probe is unready");
+                assert_eq!(
+                    test_eng.pause_reason,
+                    Some(PauseReason::TerrainUnavailable { tile_key: "downwind-ridge-tile".into() })
+                );
+                assert_eq!(test_eng.ticks(), 10);
+                assert_eq!(state_bits(&test_eng.state), before_bits);
+                assert_eq!(test_eng.state.flight_model.as_ref().unwrap().wind.unwrap(), before_wind);
+                terrain.east_ready.store(true, Ordering::SeqCst);
+                test_eng.paused = false;
+            }
+            test_eng.step().unwrap();
+        }
+        assert_eq!(state_bits(&test_eng.state), state_bits(&ref_eng.state));
+        assert_eq!(test_eng.state.flight_model, ref_eng.state.flight_model);
+    }
+
+    /// Step 3 review R2 & N3: under a wind installation (BOTH wind-only and ground+wind arms),
+    /// `SimulationEngine::sensors` reads the next-tick `TickAirField` (Option a) rather than legacy
+    /// `aerodynamics::wind_at`; and public `evaluate_forces` continues to refuse wind installations.
+    #[test]
+    fn gate5_sensors_read_tick_field_not_legacy_wind_for_wind_and_ground_wind() {
+        let _ground = crate::ground::live::Admit::new();
+        let _wind = Admit::new();
+        let lat = 40.0 * DEG;
+        let lon = -75.0 * DEG;
+        // High turbulence + gust spread where legacy `wind_at` (gust swell + 3 m/s sine wave)
+        // differs sharply from `TickAirField`.
+        let weather = Weather {
+            wind_direction: 270.0,
+            wind_speed: 10.0,
+            gust: 18.0,
+            turbulence: 2.0 / 3.0,
+            ..standard_weather()
+        };
+
+        for (label, with_ground) in [("wind-only", false), ("ground+wind", true)] {
+            let terrain = Arc::new(AnalyticTerrain::new(lat, lon, 0.0));
+            let env = EnvironmentSnapshot {
+                terrain: terrain.clone(),
+                weather,
+                utc: 1_793_545_200_000.0,
+                turbulence_seed: 172,
+            };
+            let ic = InitialCondition {
+                lat,
+                lon,
+                altitude_msl: 800.0,
+                airspeed: 48.0,
+                heading: 45.0 * DEG,
+                fuel: Some(144.0),
+                ..Default::default()
+            };
+            let sys = trainer_with_systems();
+            let (mut st, mut ctrl) =
+                create_state_with_systems(&sys, &env, &ic, 0.03, SystemsInitialCondition::Running).unwrap();
+            ctrl.throttle = 0.7;
+            let aircraft = if with_ground { ground_and_wind_aircraft() } else { wind_only_aircraft(false) };
+            let ground_mem = with_ground.then(|| {
+                let gp = ground_profile();
+                let steering = gp.steering.as_ref().unwrap();
+                GroundHandlingState {
+                    wheels: aircraft
+                        .gear
+                        .iter()
+                        .map(|g| WheelGroundState {
+                            gear_id: g.id.clone(),
+                            tire_sticking: false,
+                            brake_holding: false,
+                        })
+                        .collect(),
+                    steering: Some(NoseSteeringState {
+                        gear_id: steering.gear_id.clone(),
+                        linkage_angle_rad: 0.0,
+                        caster_angle_rad: 0.0,
+                        caster_rate_rad_s: 0.0,
+                    }),
+                    roughness_chart: None,
+                }
+            });
+            st.flight_model =
+                Some(FlightModelState { ground: ground_mem, wind: Some(WindDisturbanceState::default()) });
+
+            // Public evaluate_forces must refuse wind installations (fail closed).
+            assert!(
+                evaluate_forces(&st, &ctrl, &env, &aircraft).is_err(),
+                "{label}: public evaluate_forces must refuse wind installation"
+            );
+
+            let mut eng = SimulationEngine::from_state(env, st, ctrl, aircraft.clone()).unwrap();
+            eng.paused = false;
+            // Advance 15 ticks (~0.125 s) so both Dryden states and legacy sine/swell are non-trivial.
+            for _ in 0..15 {
+                eng.step().unwrap();
+            }
+            let snap = eng.snapshot().unwrap();
+            let wind_def = aircraft.flight_model.as_ref().unwrap().wind.as_ref().unwrap();
+            let expected_field = TickAirField::prepare_for_sensors(
+                wind_def,
+                &eng.state,
+                &eng.environment,
+                terrain.as_ref(),
+                &aircraft,
+            )
+            .unwrap();
+            let expected_tas = norm(sub(eng.state.velocity, expected_field.air_at_cg(eng.state.position)));
+            let legacy_wind =
+                crate::aerodynamics::wind_at(&eng.environment, eng.state.time, eng.state.position);
+            let legacy_tas = norm(sub(eng.state.velocity, legacy_wind));
+
+            let err = (snap.sensors.tas - expected_tas).abs();
+            let legacy_diff = (snap.sensors.tas - legacy_tas).abs();
+            assert!(
+                err < 1e-12,
+                "{label}: sensors.tas ({}) must match TickAirField ({expected_tas}), err={err:.3e}",
+                snap.sensors.tas
+            );
+            assert!(
+                legacy_diff > 0.1,
+                "{label}: sensors.tas ({}) must differ from legacy wind_at ({legacy_tas}), diff={legacy_diff:.3e}",
+                snap.sensors.tas
+            );
+        }
     }
 }

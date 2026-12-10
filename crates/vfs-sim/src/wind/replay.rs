@@ -323,15 +323,16 @@ fn flight_a_engine(
     let p_start = to_ecef(start_geo.lat, start_geo.lon, 0.0);
     let mut best_anchor = [start_geo.lat, start_geo.lon];
     let mut best_w = 0.0f64;
-    for ix in 0..16 {
-        for iy in 0..16 {
-            let ox = -((ix as f64 + 0.5) * 150.0);
-            let oy = -((iy as f64 + 0.5) * 150.0);
+    for ix in 0..40 {
+        for iy in 0..40 {
+            let ox = -((ix as f64 + 0.5) * 60.0);
+            let oy = -((iy as f64 + 0.5) * 60.0);
             let ag = from_ecef(add(add(p_start, scale(e, ox)), scale(n, oy)));
             let w = super::thermals::evaluate_thermal_updraft(
                 &thermal_def,
                 172,
                 [ag.lat, ag.lon],
+                [0.0, 0.0],
                 SUMMER_NOON_UTC_MS + 3000.0,
                 start_geo.lat,
                 start_geo.lon,
@@ -686,6 +687,17 @@ fn gate9_exact_replay_resume_ridge_stencil_and_fail_closed() {
             Some([f64::NAN, 0.0]);
         assert_refused(&mut guard_eng, r, "NaN thermal_anchor");
     }
+    {
+        let mut r = decoded_a.clone();
+        r.body.initial.flight_model.as_mut().unwrap().wind.as_mut().unwrap().thermal_air_offset_m[0] += 10.0;
+        assert_refused(&mut guard_eng, r, "edited thermal_air_offset_m");
+    }
+    {
+        let mut r = decoded_a.clone();
+        r.body.initial.flight_model.as_mut().unwrap().wind.as_mut().unwrap().thermal_air_offset_m =
+            [f64::NAN, 0.0];
+        assert_refused(&mut guard_eng, r, "NaN thermal_air_offset_m");
+    }
     // Changed wind aircraft definition parameters (aircraft_digest mismatch)
     for (label, mutate) in [
         (
@@ -958,6 +970,7 @@ fn gate10_wind_tick_cost() {
             &thermal_def,
             u64::from(env.turbulence_seed),
             anchor,
+            ws.thermal_air_offset_m,
             env.utc,
             geo_0.lat,
             geo_0.lon,

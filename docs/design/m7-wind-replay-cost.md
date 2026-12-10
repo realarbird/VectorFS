@@ -264,3 +264,13 @@ ticks each, Dryden + 6-probe ridge + 9-cell thermals all active):
   Thermals) were also added to `gate10_wind_tick_cost` for future release profiling once the
   `heavy-job` lease is free.
 
+### Re-run After Review Revisions (D1, D2, R1, R2/N3)
+
+- `wind::replay::gate9_exact_replay_resume_ridge_stencil_and_fail_closed`: **PASS** (111.10 s)
+  with integrated `thermal_air_offset_m` (D1), Allen `0.102` core radius (D2), and Option (a)
+  `sensors` field (R2/N3): `max_lin = 6.276 m/s`, `max_rot = 0.1557 rad/s`,
+  `max_ridge = 0.942 m/s`, `max_thermal = 2.325 m/s`, all 3 ridge tiles captured, double replay,
+  resume, stencil-pause, and fail-closed checks (including edited and `NaN` `thermal_air_offset_m`)
+  all passed.
+
+

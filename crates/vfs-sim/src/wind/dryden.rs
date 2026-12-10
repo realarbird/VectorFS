@@ -353,6 +353,7 @@ impl DrydenTickCoeffs {
             r_state,
             noise_counter: state.noise_counter.wrapping_add(1),
             thermal_anchor: state.thermal_anchor,
+            thermal_air_offset_m: state.thermal_air_offset_m,
         };
         (output, next)
     }

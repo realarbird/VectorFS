@@ -287,5 +287,21 @@ results retained verbatim above for the record):
 
 ### Revised Step 5 Results (D1 & D2)
 
-*(To be recorded after running revised Gate 8 tests.)*
+Verified on `wind::thermals::tests::*` (4/4 PASS in 0.91 s):
+
+- **Integrated air-mass drift & wind-step continuity (D1)**:
+  - Integrated offset `offset += [u_east, u_north] * dt` tracks plateau thermal cores to `< 1e-3 m/s`
+    while stationary probes exit (`< 0.1 * wa`).
+  - Wind step `8.0 -> 8.1 m/s` on a single 120 Hz tick (at accumulated offset `[12,345, -6,789] m`):
+    `wind_step_delta = 0.000203 m/s <= 0.05 m/s`.
+- **Allen exact `0.102` outer radius & `10 m` floor (D2)**:
+  - Zero cell area integral (`200 x 200` midpoint quadrature across 16 cells, `R in [10, 450] m`):
+    `max_rel_err = 2.634e-6 <= 1e-4`.
+  - Continuity (peak core `3.088 m/s`):
+    - Horizontal (`10,000 m`, `1 m` step across 4 cell borders): `max_dx = 0.055329 m/s <= 0.07`
+    - Vertical (`10..1500 m`, `1 m` step through `0.85..0.90 z_i` taper): `max_dz = 0.058123 m/s <= 0.08`
+    - Temporal (`3,600 s`, `1 s` step across 2+ life slots): `max_dt = 0.025735 m/s <= 0.05`
+  - Core speed cap (50,000 probes): `min_w = -0.0052 m/s`, `max_w = 3.3431 m/s <= 4.0 m/s`.
+  - Solar elevation (`< 10 deg` exact `0x0`) and overcast exact `0.3` scaling: PASS.
+
 

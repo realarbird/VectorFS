@@ -187,6 +187,7 @@ fn wind_memory() -> WindDisturbanceState {
         r_state: 0.015,
         noise_counter: 42,
         thermal_anchor: Some([0.75, -1.93]),
+        thermal_air_offset_m: [120.5, -45.25],
     }
 }
 

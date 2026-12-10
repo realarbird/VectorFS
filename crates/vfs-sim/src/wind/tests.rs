@@ -429,6 +429,7 @@ fn dryden_transfer_functions_transcribe_mil_f_8785c_and_madden_exactly() {
         r_state: -0.01,
         noise_counter: 10,
         thermal_anchor: None,
+        thermal_air_offset_m: [0.0, 0.0],
     };
     let c1 = DrydenTickCoeffs::new(&wp.dryden, 100.0 * FT_TO_M, 30.0, 0.0, 0.0, 0.0, dt);
     let c2 = DrydenTickCoeffs::new(&wp.dryden, 3000.0 * FT_TO_M, 60.0, 0.0, 0.0, 0.0, dt);

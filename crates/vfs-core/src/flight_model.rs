@@ -318,6 +318,10 @@ pub struct WindDisturbanceState {
     /// Session-anchored thermal lattice origin (geodetic latitude and longitude, radians).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thermal_anchor: Option<[f64; 2]>,
+    /// Integrated air-mass displacement `[east_m, north_m]` for the thermal lattice, advanced once
+    /// per accepted tick by tick-start mean wind times `dt` so wind changes never jump the lattice.
+    #[serde(default)]
+    pub thermal_air_offset_m: [f64; 2],
 }
 
 /// Derived wind observation for diagnostics and replay inspection. No field here advances physics.

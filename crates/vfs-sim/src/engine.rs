@@ -514,6 +514,32 @@ impl SimulationEngine {
         controls: &Controls,
         ground: Option<&GroundHandlingDefinition>,
     ) -> Result<SensorFrame, SimError> {
+        #[cfg(test)]
+        if crate::wind::field::admitted()
+            && let Some(wind_def) = crate::wind::field::installed(&self.aircraft, s)
+        {
+            let field = crate::wind::field::TickAirField::prepare_for_sensors(
+                wind_def,
+                s,
+                &self.environment,
+                self.terrain.as_ref(),
+                &self.aircraft,
+            )?;
+            return crate::wind::field::with_active_field(&field, || match ground {
+                Some(profile) => crate::ground::live::read_sensors(
+                    s,
+                    controls,
+                    &self.environment,
+                    &self.aircraft,
+                    profile,
+                    self.ground_force,
+                ),
+                None => {
+                    let (view, aircraft) = legacy_views(s, &self.aircraft);
+                    read_sensors(&view, controls, &self.environment, &aircraft)
+                }
+            });
+        }
         match ground {
             Some(profile) => crate::ground::live::read_sensors(
                 s,
@@ -523,16 +549,7 @@ impl SimulationEngine {
                 profile,
                 self.ground_force,
             ),
-            None => {
-                #[cfg(test)]
-                if crate::wind::field::admitted()
-                    && crate::wind::field::installed(&self.aircraft, s).is_some()
-                {
-                    let (view, aircraft) = legacy_views(s, &self.aircraft);
-                    return read_sensors(&view, controls, &self.environment, &aircraft);
-                }
-                read_sensors(s, controls, &self.environment, &self.aircraft)
-            }
+            None => read_sensors(s, controls, &self.environment, &self.aircraft),
         }
     }
     fn contact_possible(&self) -> bool {

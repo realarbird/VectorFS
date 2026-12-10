@@ -213,5 +213,16 @@ of Step 3 (`29d605a`):
 
 ### Revised Step 3 Results (R1, R2, N3)
 
-*(To be recorded after running the revised tests.)*
+- **R1 (`wind::field::tests::gate7_engine_missing_ridge_tile_pauses_and_resumes_to_the_bit`)**:
+  **PASS** (0.61 s) — airborne at `300 m` AGL with ridge installed, making only the downwind
+  stencil tile unready pauses with `PauseReason::TerrainUnavailable { tile_key: "downwind-ridge-tile" }`
+  with zero ticks and zero noise consumed; marking ready and resuming matches uninterrupted flight
+  **to the exact bit**.
+- **R2 & N3 (`wind::field::tests::gate5_sensors_read_tick_field_not_legacy_wind_for_wind_and_ground_wind`)**:
+  **PASS** (0.25 s) — verified on **both** `wind-only` and `ground+wind` installations with
+  `turbulence = 2/3` and `gust = 18 m/s` (`wind_speed = 10 m/s`):
+  - `engine.snapshot().sensors.tas` matches `norm(v - next_field.air_at_cg(pos))` to `< 1e-12`,
+  - `engine.snapshot().sensors.tas` differs by `> 0.1 m/s` from legacy `aerodynamics::wind_at`,
+  - public `aerodynamics::evaluate_forces` refuses both installations (`Err`, fail closed).
+
 
