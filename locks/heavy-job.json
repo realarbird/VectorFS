@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-09T22:01:46+00:00",
-  "reason": "full verify of A1 on the lane (8ab6f496)",
+  "expires_at": "2026-12-10T02:48:20+00:00",
+  "reason": "A1 pre-review fixes: vfs-world tests, mutation checks, full verify of the lane head",
   "resource": "heavy-job",
   "schema_version": 1,
   "state": "held",
-  "token": "d51a5de934ad420ebc2fb44a2d8d8aa9",
-  "updated_at": "2026-12-09T20:01:46+00:00"
+  "token": "61c29205cbc34c008f5c43eca26ed27a",
+  "updated_at": "2026-12-10T00:48:20+00:00"
 }
