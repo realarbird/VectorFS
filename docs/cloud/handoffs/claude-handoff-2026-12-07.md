@@ -368,7 +368,8 @@ branch, started from the lane.
   increased"). Only the user can change that, under Billing & plans. Meanwhile
   `scripts/cloud/cross-check.sh` lints Windows and macOS from Linux (docs/cloud/cross-check.md):
   clean on the lane at `26c5f8b` (7 December), `044b29f` (8 December), `47682c7` (9 December)
-  and `673d02cb` (10 December: main `51a8519` with A1).
+  and `673d02cb` (10 December: main `51a8519` with A1), and `762b3aac` (10 December, late: the
+  lane with the tick fix and step 7a merged).
 - PR #11 (Codex's draft of 25 November, "Verify Claude's scenery branch against current main")
   looks superseded: its work is on main. Close it only on the user's word.
 - Housekeeping: duplicate artifact pages (delete only on request).
