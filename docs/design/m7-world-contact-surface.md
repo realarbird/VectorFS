@@ -460,3 +460,17 @@ drawn terrain with each base along every footprint's perimeter. It used the terr
   cause.
 
 The physics surface never lies below any base (the kit's own test, run with A1).
+
+**The blue line follows the seat** (10 December, scratch builds, not committed). The apron
+shot alone was rendered twice from the lane with A1: once as is, and once with every kit
+structure seated 0.05 m lower (`min_h - 0.05` in `place_kit`). As is, the blue line shows as in
+the suite's after shot. Seated 0.05 m lower, most of it is gone, and a faint thin trace is
+left. So it comes from where the building's base meets the drawn ground, not from the shoulder's
+own shape: with A1 the terminal's base sits exactly at the ground along part of its walls, where
+before it stood at least 0.13 m into it. The one-shot runs aren't byte-equivalent to the
+suite's (11% of pixels differ from the suite's after shot, max 123), so the comparison is only
+between the two one-shot runs.
+
+A remedy, if wanted: seat the kit a few centimetres into the ground (0.05 m removes most of the
+line; more would remove the trace). That is a look change to every kit structure, so it would be
+the user's to choose, with captures and a review.
