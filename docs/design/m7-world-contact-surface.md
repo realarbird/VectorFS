@@ -471,6 +471,22 @@ before it stood at least 0.13 m into it. The one-shot runs aren't byte-equivalen
 suite's (11% of pixels differ from the suite's after shot, max 123), so the comparison is only
 between the two one-shot runs.
 
-A remedy, if wanted: seat the kit a few centimetres into the ground (0.05 m removes most of the
-line; more would remove the trace). That is a look change to every kit structure, so it would be
-the user's to choose, with captures and a review.
+Two more one-shot renders, seated 0.10 m and 0.20 m lower: at 0.10 m no line is left, and the
+band at the terminal's base is grey as before A1. Counting sky-blue pixels along the terminal's
+base (x 0-1200, y 440-480):
+
+| Render | Blue pixels |
+| --- | --- |
+| before A1 | 1,751 |
+| A1 | 1,867 |
+| 0.05 m lower | 1,784 |
+| 0.10 m lower | 1,747 |
+| 0.20 m lower | 1,701 |
+
+A remedy, prototyped on a local branch: `claude-local/kit-seat`, `a190701f` on top of the lane
+at `a900777d`, not pushed and not on the lane. `vfs-airport`'s `place_kit` seats every structure
+`SEAT_DEPTH_M = 0.1` below the lowest surface under its footprint. The doc comments say so, and
+the tilted-plane test pins the seat at exactly that depth under the lowest corner (dropping the
+subtraction fails it). The kit's tests pass, those in `vfs-airport` and `vfs-app`'s kit tests.
+Every kit structure sinks 0.1 m, a look change, so it's the user's to choose, with captures and a
+review.
