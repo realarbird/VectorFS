@@ -13,24 +13,29 @@ written until every precondition below holds.**
 
 ## 1. Before Any Code
 
-Step 7 is split into **Step 7a (`vfs-sim` admission & factory)** and **Step 7b (`vfs-app`
-selector, dev panel, release timing & cockpit review)** so Step 7a has zero overlap with Slice 1
-Step 6 (`vfs-app`) and Step 7b layers cleanly on top of Slice 1 Step 6 once it lands.
+Step 7 is split into **Step 7a (`vfs-sim` admission, factory & hot-path cleanup)** and **Step 7b
+(`vfs-app` selector, dev panel, approach trim, release timing & cockpit review)** so Step 7a has
+zero overlap with Slice 1 Step 6 (`vfs-app` + `new_with_systems(Running)` trim) and Step 7b layers
+cleanly on top of Slice 1 Step 6 once it lands.
 
 - **Preconditions for Step 7a (`vfs-sim`)**:
   1. Slice 3 Steps 1–6 and review fixes (`antigravity/m7-slice3-wind`, merged with `origin/main`
-     `51a8519` at `df2abd6`) are independently reviewed and approved by Claude.
-  2. This note is reviewed and approved by Claude, with explicit answers to Questions 1–4 below.
+     `51a8519` at `df2abd6`) are independently reviewed and approved by Claude (done, `b9ae62c6`).
+  2. This revised note is reviewed and approved by Claude.
 - **Preconditions for Step 7b (`vfs-app`)**:
   1. Step 7a has passed all its frozen gates and been approved.
   2. Slice 1 Step 6 (`docs/design/m7-adapter-step6.md`, `--m7-ground`, `m7_tick_cost`, approach
      trim) has landed on `main` and been merged into this branch.
+- **Landing order** (approved by Claude, `5de37aca`):
+  - Write and review Step 7a once this note is approved.
+  - Step 7a lands on `main` with or right after Slice 3 Steps 1–6 (which wait for Slice 1 Step 6).
+  - Step 7b follows once Slice 1 Step 6 has landed and been merged into this branch.
 
 ---
 
 ## 2. What Changes in Step 7a (`vfs-sim`, Zero App Change)
 
-1. **Admission by identity**:
+1. **Admission by identity (ground+wind only in production)**:
    - Remove the `#[cfg(test)]` gate and thread-local `wind::field::Admit` / `admitted()` guard on
      the `wind` module so the atmospheric disturbance evaluator compiles in production builds.
    - Keep `ground::live::checked_installation` and `wind::field::checked_wind_installation` strictly
@@ -40,8 +45,10 @@ Step 6 (`vfs-app`) and Step 7b layers cleanly on top of Slice 1 Step 6 once it l
      - `vectorfs-native-m7-ground-wind-v1` (`GROUND_WIND_MODEL_ID`, revision 1): ground + wind
        (`ground.is_some()` and `wind.is_some()`, full validation of both profiles, 3 gears, M3
        systems, and matching `FlightModelState` memory).
-     - Standalone `vectorfs-native-m7-wind-v1` (`WIND_MODEL_ID`, revision 1): subject to Question 1
-       below.
+     - Standalone `vectorfs-native-m7-wind-v1` (`WIND_MODEL_ID`, revision 1): **stays strictly
+       `#[cfg(test)]`** in `checked_wind_installation`'s wind-only arm (as Step 6 binds it today)
+       and is refused in production. Nothing in the app flies wind without M7 ground, and wind-only
+       would put turbulence on the legacy spring ground whose parked slide M7 ground exists to fix.
    - Any other flight model, any partial/mismatched definition or memory, or any single-field edit
      that violates validation continues to fail closed with `SimError::InvalidInput("flight model
      evaluator unavailable")` (or `InvalidState` / `InvalidRecording`), leaving engine state
@@ -52,59 +59,84 @@ Step 6 (`vfs-app`) and Step 7b layers cleanly on top of Slice 1 Step 6 once it l
      pattern as `docs/design/m7-ground-profile-revised.rs` in Slice 1 Step 4) as
      `flight_model.wind`, `model_id = GROUND_WIND_MODEL_ID`, `revision = 1`.
    - Neither `trainer_with_systems()` nor `trainer_m7_ground()` changes by a single byte.
-3. **Initial state (and trim, subject to Question 2)**:
+3. **Initial state (and airborne trim deferred to Step 7b)**:
    - `trim::create_state` and `trim::create_state_with_systems` initialize
      `FlightModelState { ground: Some(parked_memory), wind: Some(WindDisturbanceState::zeroed()) }`
      for `trainer_m7_ground_wind()`.
-   - For airborne running starts (`SimulationEngine::new_with_systems(Running)`), proposed
-     (Question 2): align with Slice 1 Step 6's approach-start trim — trim on the legacy view under
-     the steady mean wind (`Weather`), then attach `parked_memory` + `WindDisturbanceState::zeroed()`
-     so disturbances ramp in smoothly from zero state on tick 1. Because zero-intensity wind
-     matches the legacy view to the bit (Gate 2), the initial trimmed condition is exact.
-4. **Production hot-path hygiene (required for Step 7a, Claude review Note 4)**:
-   - **No per-tick clones**: remove per-tick `strip_wind_aircraft` / `strip_wind_state` heap clones
-     from `advance_with_wind` and `ground::live::advance_live` (which cost `~40 us` on the 2-core
-     VM) by passing borrowed views / avoiding cloning `AircraftDefinition` and `SimulationState`
-     on the hot tick path.
-   - **One `(geo, ned_basis)` per tick**: compute `(geo, ned_basis)` once in `prepare_inner` and
-     pass it into `mean_wind_ecef` and `evaluate_ridge_updraft` rather than recomputing WGS84
-     geodesy transforms redundantly within a tick.
-   - **Stated wind-group budget (re-verified by Gate 10)**:
-     - Zero heap allocations per tick inside `TickAirField::prepare` and `advance_with_wind`.
-     - Isolated 3-component wind group (`Dryden + 6-probe ridge + 9-cell thermals`):
-       `p50 <= 40 us` on a 4-core cloud VM (`<= 80 us` on a 2-core cloud VM).
-     - Whole airborne tick `+wind` delta over legacy (`p50(+wind) - p50(legacy)`):
-       `<= 50 us` on a 4-core cloud VM (`<= 90 us` on a 2-core cloud VM), eliminating the
-       `~40 us` per-tick clone overhead; whole-tick `p99 < 6 ms` hard ceiling.
+   - **Step 7a keeps `SimulationEngine::new_with_systems(Running)` refused** for
+     `GROUND_WIND_MODEL_ID` (same as Slice 1 Step 4 did for `GROUND_PHYSICS_MODEL_ID`) so Step 7a
+     does not collide with Claude2's Slice 1 Step 6 trim path.
+   - Airborne approach trim is added in **Step 7b** once Slice 1 Step 6 lands, extending Step 6's
+     legacy-view trim by exactly one ID (`GROUND_WIND_MODEL_ID`), never reaching any model with
+     strip aerodynamics.
+   - **Initial trim accuracy**: the legacy-view trim is exact **only at zero intensity**. With wind
+     active:
+     - the trim is the legacy trim under the steady mean wind;
+     - the ridge and thermal updrafts at the start position enter at tick 1 as a step;
+     - Dryden starts from zero filter state and takes a few $L/V$ time constants to build to its
+       stationary variance (at circuit height $L/V \approx 6\text{ s}$, so roughly `10–20 s`).
+4. **Production hot-path hygiene & stated budget (required for Step 7a)**:
+   - **No per-tick clones**: remove per-tick `strip_wind_aircraft` and `strip_wind_state` heap
+     clones from `advance_with_wind` and `advance_sensed_with_wind` (which accounted for `~54 us` of
+     the `~130 us` airborne delta on the 2-core VM). The production path borrows
+     `&AircraftDefinition` and `&SimulationState`.
+   - **One `(geo, ned_basis)` per tick, shared by ground and wind**: compute `(geo, ned_basis)` once
+     at tick start and pass it into `mean_wind_ecef`, ridge evaluation, `TickAirField`, and
+     `ground::live` rather than recomputing WGS84 geodesy transforms redundantly.
+   - **Single prepare path**: `TickAirField::prepare_for_sensors`'s terrain-unavailable fallback is
+     already folded into `prepare_inner(..., allow_ridge: bool)` (landed at `5d7f3fa`) so there is
+     one prepare path before admission.
+   - **Cache $(\pi / (4 b))^{1/6}$ at installation**: `wing_span_m` is constant per aircraft;
+     computing `fdlibm::pow(PI / (4.0 * wing_span_m), 1.0 / 6.0)` once from the exact same input is
+     bit-identical to computing it per tick and eliminates one `ddpow` call (`~12 us/tick` on the
+     2-core VM). Do **not** replace `denom^1.2` with `(denom^0.4)^3`, as that is not bit-identical to
+     `fdlibm::pow` and would move Gate 9's numbers (reserved for a spec revision only if the budget
+     requires it).
+   - **Zero heap allocations per steady-state tick (hard Step 7a gate)**: verified by a counting
+     global allocator on any machine (see Gate 7.3 below).
+   - **Stated wind-group budget**:
+     - On the user's M4 (Step 7b `m7_tick_cost`): wind-group **`p99 <= 0.25 ms`** (`250 us`) as the
+       investigation trigger (beside Slice 1 Step 6's `0.5 ms` for the contact solve), under the
+       `6 ms` hard ceiling for the whole tick.
+     - On cloud VMs (Step 7a Gate 10 on the admitted production path, recorded beside `df2abd67`'s
+       baseline from the same machine): isolated 3-component wind group `p50 <= 35 us` on 4-core
+       (`<= 70 us` on 2-core); whole airborne tick `+wind` delta `<= 45 us` on 4-core (`<= 80 us`
+       on 2-core); whole-tick `p99 < 6 ms`.
 5. **Nothing else in Step 7a**:
-   - `vfs-app` does not change in Step 7a; no frame, image, capture, or legacy byte changes.
+   - `vfs-core` and `vfs-app` do not change in Step 7a; no frame schema, image, capture, or legacy
+     byte changes.
 
 ---
 
-## 3. What Changes in Step 7b (`vfs-app`, Layered Over Slice 1 Step 6)
+## 3. What Changes in Step 7b (`vfs-app` + Approach Trim, Layered Over Slice 1 Step 6)
 
-1. **The launch switch (Question 3)**:
+1. **Approach trim extension (`vfs-sim`)**:
+   - Extend Slice 1 Step 6's `new_with_systems(Running)` legacy-view trim by exactly one model ID
+     (`GROUND_WIND_MODEL_ID`), attaching `parked_memory` + `WindDisturbanceState::zeroed()`. Never
+     admits strip-aerodynamics models.
+2. **The launch switch**:
    - `--m7-wind` on the command line beside `--m7-ground` and `--cold-and-dark`: off by default,
      in no menu (development selector until Slice 4).
-   - With `--m7-wind`, `Flight::start` (both cold runway start and airborne approach start) flies
-     `aircraft::trainer_m7_ground_wind()` (M7 ground + M7 wind together). Without it, `--m7-ground`
-     and default flights are unchanged to the bit.
+   - `--m7-wind` selects `aircraft::trainer_m7_ground_wind()` (M7 ground + M7 wind together) with or
+     without `--m7-ground`, for both cold runway start and airborne approach start. Without
+     `--m7-wind`, `--m7-ground` and default flights are unchanged to the bit.
    - While `--m7-wind` is on, the window title ends `" - M7 ground+wind"`, so every screenshot or
      report unambiguously identifies the active model.
    - The bench suite, `flight::flown`, and all existing app tests keep `trainer_with_systems()`;
      no bench shot or capture changes.
-2. **Existing weather controls drive Slice 3 directly**:
+3. **Existing weather controls drive Slice 3 directly**:
    - `DevPanel::weather` already exposes `Wind`, `Gusts`, `Turbulence`, `Cloud cover`, `Cloud base`,
      and live METAR fetching, sending `Command::Weather(self.weather)` into `SimulationEngine`.
      No new weather controls are required for Step 7.
-3. **The dev panel's Wind section** (shown only when `FlightModelFrame.wind` is `Some`):
-   - Displays pure derived fields from `snapshot.flight_model.wind` (nothing computed in the app):
-     - Dryden severity `W20` (kt), linear gust `[u_g, v_g, w_g]` (m/s), and rotary gust
-       `[p_g, q_g, r_g]` (deg/s);
-     - Ridge updraft `w_ridge` (m/s) and windward slope;
-     - Thermal updraft `w_thermal` (m/s) and convective ceiling `z_i` (m AGL);
-     - Total vertical disturbance at CG (m/s) and airspeed delta at pitot vs CG.
-4. **Terrain pause and recording through the app**:
+4. **The dev panel's Wind section** (shown only when `FlightModelFrame.wind` is `Some`):
+   - Trimmed strictly to the five fields `WindDisturbanceFrame` (`vfs-core/src/flight_model.rs:330`)
+     already carries — nothing computed in `vfs-app` and no `vfs-core` frame schema extension:
+     - Linear gust `linear_gust_body_mps` (`[u_g, v_g, w_g]`, m/s);
+     - Rotary gust `rotary_gust_body_rad_s` (`[p_g, q_g, r_g]`, rad/s);
+     - Ridge updraft `ridge_updraft_mps` (m/s);
+     - Thermal updraft `thermal_updraft_mps` (m/s);
+     - Noise counter `noise_counter`.
+5. **Terrain pause and recording through the app**:
    - Missing ridge stencil tiles pause with `PauseReason::TerrainUnavailable { tile_key }`, handled
      by `flight::fly`'s existing `"waiting for terrain"` pause/resume path with zero noise consumed
      and zero capture taint.
@@ -122,11 +154,13 @@ Step 6 (`vfs-app`) and Step 7b layers cleanly on top of Slice 1 Step 6 once it l
    - `golden` (13/13, 8,715 checkpoints, sorted SHA-256 unchanged), `lifecycle` (11/11),
      `systems_contract` (3/3), existing `flight_model_contract` refusals, and `m7_admission` (4/4)
      all pass unchanged.
-2. **Gate 7.2 — Production admission (`crates/vfs-sim/tests/m7_wind_admission.rs`, built WITHOUT
-   `cfg(test)`)**:
+2. **Gate 7.2 — Production admission (`crates/vfs-sim/tests/m7_wind_admission.rs`, compiled WITHOUT
+   `cfg(test)` on `vfs-sim`)**:
    - `trainer_m7_ground_wind()` with `create_state_with_systems` is accepted by `from_state` and
-     `new_with_systems(ColdAndDark)` (plus `new_with_systems(Running)` if Question 2 approves trim)
-     and steps cleanly.
+     `new_with_systems(ColdAndDark)` and steps cleanly; `new_with_systems(Running)` stays refused in
+     Step 7a.
+   - Standalone `WIND_MODEL_ID` (`vectorfs-native-m7-wind-v1`) is refused in production by
+     `from_state`, `new_with_systems`, `reset`, and `dynamics::advance`.
    - Each single-field edit of `trainer_m7_ground_wind()` is refused atomically by `from_state`,
      `reset`, `step` (unpaused), and `dynamics::advance`:
      - changed `model_id`, changed `revision` (2), changed `schema_version` (2);
@@ -138,48 +172,80 @@ Step 6 (`vfs-app`) and Step 7b layers cleanly on top of Slice 1 Step 6 once it l
      stripped wind memory on `trainer_m7_ground_wind()`, `NaN` in `u_state`,
      `thermal_air_offset_m`, or `thermal_anchor`) are each refused atomically.
    - **Production zero-intensity identity**: airborne flight with `trainer_m7_ground_wind()` under
-     calm wind, `turbulence = 0`, `gust = 0`, night UTC (no thermals, no ridge, zero Dryden)
-     matches `trainer_m7_ground()` and `trainer_with_systems()` tick-for-tick to the exact bit.
-3. **Gate 7.3 — All Slice 3 gates (Gates 1–10) pass through production admission**:
-   - Every test in `vfs-sim --lib wind::` (29/29) passes without any `wind::field::Admit` guard,
-     with Gate 9 (Flight A + Flight B exact replay, mid-flight resume, missing stencil pause/resume,
-     fail-closed mutations) passing after hot-path cleanup.
-   - Gate 10 re-run in release mode (4 runs) meets the stated Step 7a wind-group budget in Section 2
-     item 4 (including `0` heap allocations per tick).
+     calm wind, `turbulence = 0`, `gust = 0`, night UTC (no thermals, no ridge, zero Dryden) matches
+     `trainer_m7_ground()` and `trainer_with_systems()` tick-for-tick to the exact bit on:
+     - body state & systems (`SimulationState` apart from `flight_model`, plus `flight_model.ground`
+       matching `trainer_m7_ground()` to the bit);
+     - `SensorFrame` (every field to the bit);
+     - `FlightModelFrame` apart from `wind` and `model_id` (i.e., `ground` wheel contact frame
+       matches `trainer_m7_ground()` to the bit, while `wind` reports all-zero linear/rotary gusts
+       and updrafts and `model_id` is `GROUND_WIND_MODEL_ID`).
+3. **Gate 7.3 — All Slice 3 gates (Gates 1–10) & zero-allocation gate on production admission**:
+   - Every test in `vfs-sim --lib wind::` (29/29) passes with `wind::field::Admit` removed; Gate 9
+     (Flight A + Flight B exact replay, mid-flight resume, missing stencil pause/resume, fail-closed
+     mutations) passes identically after hot-path cleanup and $(\pi/(4b))^{1/6}$ caching.
+   - **Hard zero-allocation gate (counting global allocator, runnable on any machine)**:
+     - Steady-state wind evaluation (`TickAirField::prepare_checked`, `air_at_cg`, `air_at_pitot`,
+       `gust_gradient_body`, `frame`): `0` heap allocations per tick.
+     - Steady-state `advance_with_wind` (airborne, zero-clone path): `0` heap allocations per tick.
+     - Steady-state production `SimulationEngine::step` on `trainer_m7_ground_wind()` adds `0` heap
+       allocations over `trainer_m7_ground()` (`allocs(ground+wind) == allocs(ground)`).
+   - **Gate 10 release re-run (production path, no `Admit` guards, 4 runs)**: meets the Section 2
+     item 4 cloud VM targets, with results recorded beside `df2abd67`'s baseline from the same
+     machine in `docs/design/m7-wind-replay-cost.md`.
 
 ### Step 7b Gates (`vfs-app`, Release Timing & Cockpit Review)
 
-4. **Gate 7.4 — Without `--m7-wind`, nothing moves**:
+4. **Gate 7.4 — Without `--m7-wind`, nothing moves (warm-cache A/B/A protocol)**:
    - Every existing app test passes unchanged.
-   - Lavapipe `--bench-suite` gives byte-identical PNGs for all 12 shots before and after the
-     change at the same world cache.
+   - Lavapipe `--bench-suite` is run `before`, `after`, then `before` again on one warm world cache:
+     - every shot whose two `before` runs are byte-identical must be byte-identical `after`;
+     - any shot whose two `before` runs differ (such as shot 06 cache-fill variance) is reported with
+       all three pairwise diffs, and `after` may differ from each `before` run by no more than the
+       two `before` runs differ from each other.
 5. **Gate 7.5 — With `--m7-wind`, through the app's flight path (`vfs-app` tests)**:
    - Cold runway start with `trainer_m7_ground_wind()`, 60 s parked on brakes at idle in moderate
      turbulence (`turbulence = 2/3`): no pause, CG drift `<= 0.02 m` and speed `<= 0.001 m/s` over
      the last 30 s, `FlightModelFrame.wind` populated.
-   - Approach start (airborne) with `trainer_m7_ground_wind()`: trims cleanly, flies 30 s with
-     moderate turbulence + thermals, saves v4 recording via `Command::Record`, reloads via
-     `Recording::from_bytes`, and replays tick-for-tick to the exact bit.
-   - Title readout ends `" - M7 ground+wind"` with `--m7-wind`, `" - M7 ground"` with `--m7-ground`
-     alone, and is unchanged without either switch.
+   - Approach start (airborne) with `trainer_m7_ground_wind()`: trims cleanly via Step 6's extended
+     legacy-view trim, flies 30 s with moderate turbulence + thermals, saves v4 recording via
+     `Command::Record`, reloads via `Recording::from_bytes`, and replays tick-for-tick to the exact
+     bit.
+   - **App-path terrain pause**: through `flight::fly`, a missing ridge stencil tile pauses with
+     `PauseReason::TerrainUnavailable { tile_key }` (`"waiting for terrain"`), resumes cleanly once
+     the tile arrives, leaves `noise_counter` unchanged across the pause, and keeps the capture log
+     clean.
+   - Title readout ends `" - M7 ground+wind"` with `--m7-wind` (whether or not `--m7-ground` is also
+     passed), `" - M7 ground"` with `--m7-ground` alone, and is unchanged without either switch.
 6. **Gate 7.6 — Release M4 cost measurement**:
    - Extend Slice 1 Step 6's `m7_tick_cost` example (or add `--wind`) so one command measures
      legacy, `trainer_m7_ground()`, and `trainer_m7_ground_wind()` in release mode on the user's
      M4, reporting `p50`/`p95`/`p99`/`max` per tick, isolated Dryden / Ridge / Thermals share, and
-     heap allocations per tick (expect `0`). Hard ceiling: `p99 < 6 ms`.
+     heap allocations per tick. Investigation trigger: wind group `p99 <= 0.25 ms` (beside Step 6's
+     `0.5 ms` contact solve); hard ceiling: whole-tick `p99 < 6 ms`.
 7. **Gate 7.7 — User cockpit flight review** (at KJAC with `--m7-wind`; nothing tuned during
    review):
    1. **Gusty crosswind approach & landing**: KJAC 19 with `12 kt` crosswind, `20 kt` gusts,
-      `50–67%` turbulence — roll/pitch/yaw gust response on approach, flare, touchdown transition
-      onto M7 ground contact, roll-out, and holding on brakes in turbulence.
-   2. **Teton ridge lift**: KJAC departure west toward the Teton slopes with `15 kt` wind from
-      `270°` and low turbulence — sustained smooth updraft on windward slope, downdraft on lee,
-      fading cleanly to zero above `1,200 m` AGL (`4 H`).
-   3. **Summer afternoon thermals**: default July afternoon UTC, clear sky, light wind — periodic
-      smooth lift cores with gentle surrounding sink, vanishing under overcast (`cloud_coverage =
-      1.0`) or when the sun drops below `10°`. Also specifically observe thermal edge feel at
-      shallow convective depth (`z_i ~ 500 m`, where Allen's radius `R ~ 29 m` produces physical
-      edge gradients up to `~0.2 m/s per m`).
+      `50–67%` turbulence. Start the airborne approach far enough out (`>= 20 s` before final) for
+      Dryden turbulence to build from zero state to stationary variance (`L/V ~ 6 s` at circuit
+      height -> `10–20 s` build-up). Evaluate roll/pitch/yaw gust response on approach, flare,
+      touchdown transition onto M7 ground contact, roll-out, and holding on brakes in turbulence.
+   2. **Valley ridge lift & lee**: KJAC departure ESE toward the west-facing slopes east of the
+      valley (**Sheep Mountain and the Gros Ventre**, ESE of KJAC) with `15 kt` wind from `270°`
+      and low turbulence:
+      - **Expected sign on west-facing slopes (Sheep Mountain / Gros Ventre, windward)**: sustained
+        smooth **updraft** (`w_ridge > 0`).
+      - **Expected sign on east-facing slopes (lee of Sheep Mountain, or the Teton east face west of
+        KJAC)**: smooth **downdraft** (`w_ridge < 0`).
+      - **Height fade**: fades cleanly to zero above `1,200 m` AGL (`4 H`).
+   3. **Summer afternoon thermals**: default July afternoon UTC, clear sky, light wind:
+      - Normal convective depth: periodic smooth lift cores with gentle surrounding sink.
+      - Under full overcast (`cloud_coverage = 1.0`): thermals are **scaled to `0.3×`**
+        (`overcast_factor = 0.3`, reduced — not zero).
+      - When sun elevation drops below `10°`: thermals drop to **exact zero** (`0.0`).
+      - **Shallow convective depth leg**: low cloud base (`z_i` near `500 m`, where Allen's radius
+        `R ~ 29 m` produces physical edge gradients up to `~0.2 m/s per m`) to specifically judge
+        how Allen's narrower cores feel in the cockpit.
 
 ---
 
@@ -191,29 +257,19 @@ Step 6 (`vfs-app`) and Step 7b layers cleanly on top of Slice 1 Step 6 once it l
   waves/rotors, or over-water thermal suppression (deferred in `m7-atmospheric-disturbances.md`).
 - Slice 2 (strip aerodynamics) integration with Slice 3's `TickAirField` (handled when Slice 2's
   evaluator lands).
+- Replacing `denom^1.2` with `(denom^0.4)^3` in Dryden (not bit-identical to `fdlibm::pow`; reserved
+  for a spec revision only if M4 timing triggers investigation).
+- Extending `WindDisturbanceFrame` in `vfs-core` beyond its existing 5 fields.
 
 ---
 
-## 6. Questions for Review (Claude)
+## 6. Decisions Recorded (Claude Review `5de37aca`, 10 December 2026)
 
-1. **Standalone `WIND_MODEL_ID` vs combined `GROUND_WIND_MODEL_ID` only in Step 7a**:
-   - Option A (recommended): admit both `GROUND_WIND_MODEL_ID` (`trainer_m7_ground_wind()`) and
-     standalone `WIND_MODEL_ID` in `checked_wind_installation`, while exposing only
-     `trainer_m7_ground_wind()` in `vfs-app`. Keeps wind testable independently of ground in
-     integration tests without adding a second app switch.
-   - Option B: admit only `GROUND_WIND_MODEL_ID` in production (refuse `WIND_MODEL_ID` outside
-     `#[cfg(test)]`), minimizing the surface area of production model IDs.
-2. **Airborne running trim in Step 7a**:
-   - Option A (recommended): align with Slice 1 Step 6's proposal — `new_with_systems(Running)`
-     trims `trainer_m7_ground_wind()` on the legacy view under steady mean wind, then attaches
-     `parked_memory` + `WindDisturbanceState::zeroed()`.
-   - Option B: keep `new_with_systems(Running)` refused in Step 7a (as Slice 1 Step 4 did) and
-     enable trim in Step 7b alongside Slice 1 Step 6.
-3. **CLI switch spelling in Step 7b**:
-   - Option A (recommended): `--m7-wind` implies M7 ground+wind (`trainer_m7_ground_wind()`,
-     title `" - M7 ground+wind"`), independent of whether `--m7-ground` is also passed.
-   - Option B: require `--m7-ground --m7-wind` together (refusing `--m7-wind` alone unless
-     Option A of Question 1 also exposes a wind-only app flight).
-4. **Landing order of Step 7a vs Step 7b**:
-   - Proceed with Step 7a (`vfs-sim` only) as soon as Steps 3–6 and this note are approved, while
-     holding Step 7b (`vfs-app`) until Slice 1 Step 6 lands on `main`?
+1. **Q1 -> Option B**: Admit only `GROUND_WIND_MODEL_ID` in production; `WIND_MODEL_ID` stays
+   `#[cfg(test)]` in `checked_wind_installation`.
+2. **Q2 -> Option B**: Keep `new_with_systems(Running)` refused for `GROUND_WIND_MODEL_ID` in Step
+   7a; extend Slice 1 Step 6's legacy-view trim by exactly one ID in Step 7b.
+3. **Q3 -> Option A**: `--m7-wind` means ground+wind (`trainer_m7_ground_wind()`), with or without
+   `--m7-ground`; window title ends `" - M7 ground+wind"`.
+4. **Q4 -> Approved order**: Step 7a once this note is approved; lands with or right after Slice 3
+   Steps 1–6 (after Slice 1 Step 6 lands); Step 7b layered over merged Slice 1 Step 6.
