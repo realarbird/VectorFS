@@ -16,9 +16,9 @@ each admitted flight-model combination carries its own distinct physics model id
 
 | Installed Groups | Model ID | Production | Test-Only Admission |
 | --- | --- | --- | --- |
-| Ground only | `vectorfs-native-m7-ground-v1` (`GROUND_PHYSICS_MODEL_ID`) | Refused | `ground::live::Admit` |
+| Ground only | `vectorfs-native-m7-ground-v1` (`GROUND_PHYSICS_MODEL_ID`) | Admitted by identity (Step 4, `51a8519`) | — |
 | Wind only | `vectorfs-native-m7-wind-v1` (`WIND_MODEL_ID`) | Refused | `wind::field::Admit` |
-| Ground + Wind | `vectorfs-native-m7-ground-wind-v1` (`GROUND_WIND_MODEL_ID`) | Refused | `ground::live::Admit` + `wind::field::Admit` |
+| Ground + Wind | `vectorfs-native-m7-ground-wind-v1` (`GROUND_WIND_MODEL_ID`) | Refused | `wind::field::Admit` |
 
 Contract rules:
 
@@ -264,7 +264,7 @@ ticks each, Dryden + 6-probe ridge + 9-cell thermals all active):
   Thermals) were also added to `gate10_wind_tick_cost` for future release profiling once the
   `heavy-job` lease is free.
 
-### Re-run After Review Revisions (D1, D2, R1, R2/N3)
+### Re-run After Review Revisions (D1, D2, R1, R2/N3) & Step 4 Merge (`df2abd6` / `c6e4970`)
 
 - `wind::replay::gate9_exact_replay_resume_ridge_stencil_and_fail_closed`: **PASS** (111.10 s)
   with integrated `thermal_air_offset_m` (D1), Allen `0.102` core radius (D2), and Option (a)
@@ -272,5 +272,30 @@ ticks each, Dryden + 6-probe ridge + 9-cell thermals all active):
   `max_ridge = 0.942 m/s`, `max_thermal = 2.325 m/s`, all 3 ridge tiles captured, double replay,
   resume, stencil-pause, and fail-closed checks (including edited and `NaN` `thermal_air_offset_m`)
   all passed.
+- **Gate 10 per-component release breakdown** (4 runs on `c6e4970`, uncontended dedicated cloud VM
+  per `COORDINATION.md` per-machine lease policy, 1,200 ticks each):
+
+| Measurement (1,200 ticks, release) | p50 (us) | p95 (us) | p99 (us) | Max (us) |
+| --- | --- | --- | --- | --- |
+| Wind group isolated (`prepare` + 4 grads + CG + pitot) | 75.813–75.920 | 107.448–143.985 | 152.890–190.135 | 315.620–1,223.024 |
+| └─ Dryden (`white_noise_quad` + `DrydenTickCoeffs::new` + `step`) | 50.917–50.932 | 76.285–85.638 | 99.057–124.899 | — |
+| └─ Ridge (6-probe stencil) | 8.196–8.245 | 10.140–13.539 | 34.015–46.827 | — |
+| └─ Thermals (9-cell lattice) | 11.903–11.934 | 12.665–16.952 | 35.689–47.619 | — |
+| Airborne tick (legacy, no wind) | 374.913–380.174 | 445.610–479.939 | 475.383–923.292 | 952.816–1,767.444 |
+| Airborne tick (`+wind`, `advance_with_wind`) | 504.762–507.466 | 577.776–595.652 | 630.893–714.291 | 989.369–2,303.393 |
+
+**Root cause of the `75.8 us` wind-group median**:
+
+- Contrary to the earlier guess that the 6-probe ridge stencil dominated, **Dryden alone accounts
+  for `50.92 us` (67%)** while Ridge is `8.22 us` (11%), Thermals is `11.91 us` (16%), and
+  `prepare` + gradient queries are `~4.8 us` (6%).
+- Inside `DrydenTickCoeffs::new`, four calls to `vfs_core::fdlibm::oracle::pow` (`denom^1.2`,
+  `denom^0.4`, `(pi/(4b))^(1/6)`, and `l_w^(1/3)`) route through portable double-double
+  `ddpow::pow` (~12 us per call = ~48 us/tick).
+- Whole airborne `+wind` tick p99 (`0.63–0.71 ms`) remains ~8–9× below the `6 ms` ceiling even on
+  the 2-core cloud VM, so no optimization is needed before Step 7 admission; if M4 timing ever
+  wants Dryden trimmed, `(pi/(4b))^(1/6)` is constant per wing span and `denom^1.2 = (denom^0.4)^3`
+  would cut the `ddpow` calls in half.
+
 
 
