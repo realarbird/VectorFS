@@ -790,7 +790,7 @@ mod tests {
     /// Gate 2, D1 (m7-adapter-step6.md): the installation's cold runway start, its engine
     /// started through the systems, idles a minute on full brakes without a pause, and stands
     /// still through the last 30 s: the CG within 0.02 m of where it was and under 0.001 m/s,
-    /// and every tire and brake stuck at the end.
+    /// and every tire and brake stuck at the end (the brakes are the mains').
     #[test]
     fn m7_s_cold_runway_start_idles_a_minute_on_full_brakes_and_stands_still() {
         use vfs_core::math::{norm, sub};
@@ -815,7 +815,11 @@ mod tests {
         );
         let memory = memory(last).expect("ground memory");
         assert_eq!(memory.wheels.len(), aircraft.gear.len());
-        assert!(memory.wheels.iter().all(|w| w.tire_sticking && w.brake_holding), "{memory:?}");
+        // Every tire sticks, and every brake holds: the mains'. The nose wheel has none.
+        let braked = |i: usize| aircraft.gear[i].brake_torque > 0.0;
+        assert_eq!((0..3).filter(|&i| braked(i)).count(), 2);
+        assert!(memory.wheels.iter().all(|w| w.tire_sticking), "{memory:?}");
+        assert!(memory.wheels.iter().enumerate().all(|(i, w)| w.brake_holding || !braked(i)), "{memory:?}");
     }
 
     /// Gate 2, D2: 30 s of that start, recorded as the window records it (`Command::Record`),
