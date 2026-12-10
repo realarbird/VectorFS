@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-10T19:54:34+00:00",
+  "expires_at": "2026-12-10T18:59:05+00:00",
   "reason": "scratch solve-tail measurement (m7_tick_cost per tick)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "786827f999fd416a8a09b817a6c79760",
-  "updated_at": "2026-12-10T18:54:34+00:00"
+  "updated_at": "2026-12-10T18:59:05+00:00"
 }
