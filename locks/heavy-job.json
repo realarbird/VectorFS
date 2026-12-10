@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-10T07:39:17+00:00",
+  "expires_at": "2026-12-10T06:14:18+00:00",
   "reason": "slice 3 fixes df2abd67: build and run wind:: and integration tests",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "8fba1f273fb54b159b8ef06e169fb09e",
-  "updated_at": "2026-12-10T06:09:17+00:00"
+  "updated_at": "2026-12-10T06:14:18+00:00"
 }
