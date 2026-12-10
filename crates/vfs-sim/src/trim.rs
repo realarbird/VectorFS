@@ -31,7 +31,15 @@ pub fn create_state(
     p: &InitialCondition,
     alpha: f64,
 ) -> Result<SimulationState, SimError> {
-    crate::validation::checked_flight_model(None, a)?;
+    // M7's one installation starts with its parked ground memory (adapter step 4, item 3);
+    // every other flight model is refused as before.
+    let ground = match a.flight_model {
+        None => None,
+        Some(_) => Some(
+            crate::ground::live::checked_installation(a)
+                .map_err(|_| SimError::InvalidInput("flight model evaluator unavailable"))?,
+        ),
+    };
     if ![
         p.lat,
         p.lon,
@@ -82,6 +90,10 @@ pub fn create_state(
     }
     if a.systems.is_some() {
         crate::systems::initialize(&mut state, &mut neutral_controls(), a, env, Default::default())?;
+    }
+    if let Some(profile) = ground {
+        let ground = crate::ground::live::parked_memory(a, profile)?;
+        state.flight_model = Some(vfs_core::flight_model::FlightModelState { ground: Some(ground) });
     }
     Ok(state)
 }

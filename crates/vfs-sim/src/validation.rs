@@ -73,16 +73,15 @@ pub(crate) fn checked_flight_model(
     }
     Ok(())
 }
-/// A state's flight model: none on either, as `checked_flight_model` requires, or, only while
-/// the ground model is admitted (unit tests until adapter step 4), its one installation with
-/// ground memory that matches it (m7-adapter-step3.md, item 1). Anything else is refused with
-/// the same error as before.
+/// A state's flight model: none on either, as `checked_flight_model` requires, or M7's one
+/// installation with ground memory that matches it, admitted by identity (m7-adapter-step3.md,
+/// item 1; m7-adapter-step4.md, item 1). Anything else is refused with the same error as
+/// before.
 fn checked_state_flight_model(s: &SimulationState, a: &AircraftDefinition) -> Result<(), SimError> {
     if a.flight_model.is_none() && s.flight_model.is_none() {
         return Ok(());
     }
-    if crate::ground::live::admitted()
-        && let Ok(profile) = crate::ground::live::checked_installation(a)
+    if let Ok(profile) = crate::ground::live::checked_installation(a)
         && crate::ground::live::checked_memory(s, a, profile).is_ok()
     {
         return Ok(());

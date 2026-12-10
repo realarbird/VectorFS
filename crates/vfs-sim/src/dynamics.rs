@@ -154,11 +154,9 @@ pub(crate) fn advance_with_autopilot(
     if s.crashed {
         return Ok(s.clone());
     }
-    // M7's contact branch for its one installation, admitted nowhere in production until
-    // adapter step 4 (docs/design/m7-adapter-step2.md); every other flight runs on below.
-    if crate::ground::live::admitted()
-        && let Some(ground) = crate::ground::live::installed(a, s)
-    {
+    // M7's contact branch for its one installation, admitted by identity (adapter step 4,
+    // docs/design/m7-adapter-step4.md); every other flight runs on below.
+    if let Some(ground) = crate::ground::live::installed(a, s) {
         return crate::ground::live::advance(s, c, env, a, ground, dt, autopilot);
     }
     if a.systems.is_some() || s.systems.is_some() || c.systems.is_some() {

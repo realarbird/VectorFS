@@ -86,8 +86,8 @@ pub fn evaluate_forces(
 const DOWNWASH_FADE_MPS: f64 = 2.0;
 
 /// The legacy evaluator with the horizontal tail's downwash faded in from rest, smoothstep to
-/// `DOWNWASH_FADE_MPS` true airspeed: for M7's ground branch (`ground::live`, admitted only in
-/// tests until adapter step 4), which stands a braked aircraft still on stiff contacts. The
+/// `DOWNWASH_FADE_MPS` true airspeed: for M7's ground branch (`ground::live`, for its one
+/// installation), which stands a braked aircraft still on stiff contacts. The
 /// legacy downwash is 0.38 of the freestream's angle of attack at any airspeed. At rest that
 /// angle is the direction of whatever slight motion the aircraft has, so it swings between near
 /// 0 and near 180 degrees each time the motion reverses, and the propwash carries the swing to
