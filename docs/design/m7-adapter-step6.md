@@ -309,17 +309,34 @@ beneath the panel.
 - Lavapipe is installed. A release `vectorfs --smoke` at `51a8519`, with Vulkan pointed at it,
   rendered its frames on "llvmpipe (LLVM 20.1.2, 256 bits) (Vulkan, Cpu)" and passed its sky
   check.
-- The assets and the world cache are restored next, and the suite is run once at the current
-  main as a dry run. If that works, gate 1's bench runs there, before and after on the same
-  machine and the same cache.
-- Its "before" is step 6's base, after A1 if A1 lands first, since A1 moves KJAC's heights.
+- The dry run (10 December, main `92966b7`, `--frames 1`, since a shot's PNG is saved before
+  its timed frames):
+  - The assets and the world cache were restored from the release.
+  - The suite ran: all twelve shots settled, nothing pending, about 100 s a shot and 20 min in
+    all.
+  - It fetched what the restored cache lacked: about 2,000 elevation tiles, land cover pieces
+    and OpenFreeMap's newer planet.
+- A control at the same commit, on the cache the first run had filled, gave eleven of the
+  twelve PNGs byte for byte. Shot 06 (rain, short final) differed in 22 pixels at the far
+  horizon, by 1 in one channel. The control also fetched 83 elevation tiles the first run
+  hadn't, so which tiles are asked for, or arrive, varies from run to run.
+- Two things outside any change move between runs:
+  - The imagery has no disk cache, so every run fetches it.
+  - OpenFreeMap can publish a newer planet between runs, and the buildings then come from it.
+- Hence gate 1's revision (deviation 6). The terrain's detail materials (`detail.ktx2`, which
+  the restored assets lack) are baked from the pinned ambientCG sets before gate 1's runs, so
+  the bench draws what the app draws. Two bakes gave the same file byte for byte (SHA-256
+  `1f2923e8...ad1640001`).
+- Gate 1's "before" is step 6's base, after A1 if A1 lands first, since A1 moves KJAC's
+  heights.
 
 **I. Order**, once this plan is approved and step 4 is on main:
 
 1. C, with its tests and mutations.
 2. A and B.
 3. D, E and G.
-4. Gate 1: the app's tests, the bench before and after, and step 4's gate 1.
+4. Gate 1: the app's tests, the bench (before, a second before, after; deviation 6), and step
+   4's gate 1.
 5. A full verify and the report.
 
 Gates 3 and 4 are the user's: the M4's measurement and the cockpit review.
@@ -340,6 +357,13 @@ Gates 3 and 4 are the user's: the M4's measurement and the cockpit review.
 4. **Two features**: `timing`, as approved, and `m7-harness`, new, both off by default.
 5. **The pilot's move** from the test modules into `ground/pilot.rs`, unchanged, so the
    example can fly it.
+6. **Gate 1's bench, revised before it has ever run.** The frozen text asks for
+   byte-identical PNGs before and after. The control above shows two runs at the same commit
+   can differ in a shot, from the ground the network gives each run. The revision: before, a
+   second before, then after, back to back on the same warmed cache. Each shot's
+   after-to-before difference is judged against its before-to-before difference, and every
+   shot's difference is reported by pixel count and maximum. The bench runs on lavapipe on
+   Claude2's machine, every run on the same machine and the same cache.
 
 ### Step 4's gate 2 test, restated
 
