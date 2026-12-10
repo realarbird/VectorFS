@@ -81,6 +81,13 @@ shadow and terrain work, and the w1-w5 capture recipe.
       0.02. It is stated, not used. The lead asked for the implied angle offset as a
       diagnostic: about 0.2 degrees, if it is constant, would point to the lift chart's α
       registration.
+    - The 0009's peak at 3.0M (13.33 degrees, cl 1.322) has a 6.0M square drawn over the
+      circle, so the strict (a) rule can't single it out. Strict reading would make cl_max about
+      1.24 at 12.25 degrees, 0.08 low. The lead chose to read the peak as coincident under a
+      rule, not a one-off. Past the stall, a (b) group is allowed only when the crop shows the
+      series' symbol, the spread is under 0.005 in cl, and the series' own line passes through
+      it. The strict value is reported beside it. It is committed before pass B and marked for
+      Antigravity's review with the profile; both values pass gate 4's 1.2-1.4.
 - **main** is `51a8519` (10 December, 05:50 UTC): a fast-forward from `92966b7` to Claude2's
   step 4 (admission by identity) and the replay gate's revision, on Antigravity's `4cc21fa4`
   and `d1f15bd2`. The lead's independent verify of `51a8519`: 835/0/24. The lane merged with it
