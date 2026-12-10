@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-10T19:47:06+00:00",
+  "expires_at": "2026-12-10T20:05:04+00:00",
   "reason": "tick fix timing, verify, step 7a review runs",
   "resource": "heavy-job",
   "schema_version": 1,
   "state": "held",
   "token": "24fc210774ea4489bdefd2e06df5a357",
-  "updated_at": "2026-12-10T18:17:06+00:00"
+  "updated_at": "2026-12-10T18:35:04+00:00"
 }
