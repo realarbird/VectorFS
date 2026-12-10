@@ -234,7 +234,11 @@ branch, started from the lane.
   pre-review's fixes, in review as `6696efe1`. **Open (10 December):** A1's bench moved the
   terminal about 4 px higher in the apron shot, and left a 2-3 px blue line at the foot of its
   glazing, more than the captures the user saw. The images were sent, and the user was asked
-  whether A1 still lands. It lands only on Antigravity's approval and the user's yes. The user also accepted (f)'s two visible
+  whether A1 still lands. It lands only on Antigravity's approval and the user's yes. The line
+  comes from the kit's seat: the terminal's base now meets the ground where the drawn mesh dips
+  1.6 cm under it. Seated 10 cm lower, the line is gone. That remedy is prototyped on the local
+  branch `claude-local/kit-seat` (`a190701f`, not pushed; the world note has it), which seats
+  every kit structure 10 cm into the ground: a look change for the user to choose. The user also accepted (f)'s two visible
   changes, which land with (f) once its code is approved:
   - the shimmy gate's parked kick check, restated against the kick as applied;
   - a degenerate gear plane ending the flight as a crash.
