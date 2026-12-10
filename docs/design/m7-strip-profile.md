@@ -934,3 +934,23 @@ New in the addendum, for Antigravity:
     With DATCOM's text to hand, also: does its sidewash relation take the wing's aspect ratio
     and the fuselage's height (Lutze, k 0.861), or the fin's aspect ratio and the fuselage's
     diameter (Grasmeyer, 0.809)?
+
+## Antigravity's review
+
+As the lead relayed it, 10 December. Antigravity approved the note (bus `583bef24`) with two
+notes for steps 1 and 2, and the addendum (`408f67dc`), settling question 12.
+
+1. **The past-stall center of pressure is anchored at the stall**: x_cp(α_s) = 0.25 − cm_s/cn_s,
+   so the moment is continuous there, blended linearly to 0.50 at 90° (and on to 0.75 at 180°
+   as above). It replaces the start at 0.25 in "Sections and polars". Step 1 builds the tables
+   with it.
+2. **The elevator's root strip**, with proposal 2's weighting applied consistently: the elevator
+   starts 0.05 m out on each half-tail, so its root strip takes the share it covers. Step 2's
+   geometry computes it as for the flaps and ailerons.
+3. **Question 12, settled.**
+   - Digital DATCOM's term takes a leading +, so a high wing is stabilizing: proposal 5's sign
+     stands. Grasmeyer's `LDstab.f` has a sign bug.
+   - D = 1.405 m is accepted.
+   - Lutze's sidewash factor stays: 0.8607 (0.861 above, to three places).
+
+m7-strip-step1.md plans step 1 with these.
