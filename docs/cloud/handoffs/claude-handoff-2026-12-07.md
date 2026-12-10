@@ -66,8 +66,16 @@ shadow and terrain work, and the w1-w5 capture recipe.
   Gate 10 in release here: the wind group 30-36 us p50, a tick +35-40 us. **Approved** (bus
   `b9ae62c6`, five non-blocking notes). It lands on main after adapter step 6, as the approved
   order has it (slice 3's code behind (f), steps 4 and 6), with a full verify and one more merge
-  of main. Antigravity is writing step 7's scope (production wiring); no step 7 code before
-  that is approved.
+  of main. Step 7's scope (production wiring, docs/design/m7-wind-admission.md, `c6e4970`):
+  split into 7a (vfs-sim: admission by identity, the factory) and 7b (vfs-app, after adapter
+  step 6). The lead asked for changes (bus `5de37aca`, 10 December): answers Q1 B (only
+  ground-wind-v1 in production), Q2 B (the approach trim after step 6, extending its code by one
+  ID), Q3 A (`--m7-wind` means ground+wind), Q4 yes; plus the performance requirements (no
+  per-tick clones, one geodesy per tick, zero allocations as a 7a gate, a wind-group budget),
+  the panel's fields the frame lacks, the app path's terrain pause, the bench's before/after/
+  before protocol, and the review's expectations (the Tetons' east face is the lee in a west
+  wind; overcast scales thermals to 0.3, it doesn't stop them). No step 7 code until the
+  revised note is approved.
 - **Follow-ups from the reviews** (`0776ae82`, `5260d3de`): done in `6d3939e`, on main with
   `51a8519`: check 5's `assert_eq!`, the circuit's ignore reason, `replay_gate_landing_diagnosis` gone.
 
