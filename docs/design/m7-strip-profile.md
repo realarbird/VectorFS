@@ -1,29 +1,76 @@
 # M7 slice 2: the trainer's strip profile, and gates 2 to 4 (groundwork, before code)
 
-Claude2, 10 December 2026. Groundwork for steps 1 and 2 of m7-strip-aerodynamics.md, which
-Antigravity approved (bus `f0162560`) with the answers in its last section. Docs only, for the
-lead's and Antigravity's review: nothing here is frozen until it's approved. The profile's
-frozen file, with the digitized polars, is step 1's work; gates 2 to 4 freeze before step 2's
-code.
+Claude2, 10 December 2026, revised the same day after the lead's review of `9940111`.
+Groundwork for steps 1 and 2 of m7-strip-aerodynamics.md, which Antigravity approved (bus
+`f0162560`) with the answers in its last section. Docs only, for the lead's and Antigravity's
+review: nothing here is frozen until it's approved. The profile's frozen file, with the
+digitized polars, is step 1's work; gates 2 to 4 freeze before step 2's code.
 
 Every derived number below comes from `m7-strip-reference.py`, beside this note: a plain-Python
-linear lifting line (standard library only, about two seconds to run). It isn't the evaluator
-and it isn't a gate. It sets the profile's derived numbers, and it shows the discretization
-error and conditioning that gates 2 to 4's tolerances rest on, before any Rust exists.
+linear lifting line (standard library only, about five seconds to run). It isn't the evaluator
+and it isn't a gate. It is built the way the approved design builds the evaluator, with this
+note's proposals:
+
+- the wing solved alone;
+- the tail and fin fed by the wing's wake one way, at steady state (the lag states settled);
+- each strip's angle and speed from the velocity normal to its quarter chord.
+
+It sets the profile's derived numbers, and it shows the discretization error and conditioning
+that gates 2 to 4's tolerances rest on, before any Rust exists.
 
 ## In short
 
 - **The profile** takes its shape from the visual loft, the only planform in the repo, and its
   placement, areas and incidences from the legacy definition (option A below). As the loft
-  draws it, the wing would put the dry CG 3.8% MAC behind the wing and tail's neutral point. In
-  the legacy placement the CG is 22% MAC ahead of it.
-- **Three gaps in the approved text**, found while writing the profile:
+  draws it, the wing would put the dry CG 3.7 to 4.7% MAC behind the wing and tail's neutral point.
+  In the legacy placement the CG is 22% MAC ahead of it.
+- **Four things the approved text needs settled**, found while writing the profile:
   - a wing half is two panels, not one trapezoid;
-  - the fin is swept 29° at its quarter chord, and has no lifting line;
-  - controls end partway along strips.
-- **Gates 2, 3 and 4** written out in full, with their tolerances set from the reference.
+  - controls end partway along strips;
+  - a horseshoe bound on a swept quarter chord doesn't converge as the strips are refined
+    (the fin's slope falls 9% at every doubling). Proposal: each surface's bound vortices lie on
+    a straight line normal to the body x-axis;
+  - the fin:
+    - its own lifting line, on a reflection plane at its root;
+    - the wing's wake at its strips: the approved sidewash runs through the wake's
+      centerline, where it diverges. Proposal: the legs inside the fuselage weighted out, and
+      DATCOM's wing-body sidewash on the fin's sideslip.
+- **Gates 2, 3 and 4** written out in full, with their tolerances set from the reference. Gate 4
+  now covers the fin and the whole grid.
 - **The diagnostic** the review's answer 2 asks for: its grid, what "converges unconditionally"
   and "stays continuous" are measured by, and the rule that picks the formulation.
+
+## This revision
+
+After the lead's review of `9940111`:
+
+1. **The fin and the wing's wake.**
+   - The lead's probe found the fin's sidewash growing and changing sign with refinement. The
+     previous reference reproduces it to the fourth decimal.
+   - Settled in "The fin" below: the legs inside the fuselage band are weighted out, and
+     DATCOM's factor is applied to the fin's sideslip.
+   - Shown converging at 6, 8 and 16 strips, and beyond. The wing's own numbers don't change.
+2. **The bound lines.** Found while adding the fin to the reference: a swept bound vortex doesn't
+   converge, with or without the wing's wake. New proposal 3.
+3. **The fin's lift slope** is stated against the legacy's 2.9 and against Helmbold's and
+   DATCOM's estimates. The lifting line's low-aspect-ratio limit is stated for the tail and fin.
+4. **The reference now follows the approved structure.**
+   - The wing is solved alone, and the tail and fin take its wake one way. The note's earlier
+     numbers came from one solve of wing and tail together.
+   - Velocities are projected normal to each quarter chord.
+   - Placement A's margin is unchanged at 32 strips per half (22.0%) and is 22.3% at 16. B's is
+     −3.7% to −4.7%, against −3.8% before.
+   - The loading, the flap increment and gate 2's table are unchanged to the printed digit.
+5. **Gate 4 redefined.**
+   - Its grid through the reference showed that per-surface G can't see a wing half's lift tilt
+     cancelling its drag (CX and Cn at α 4° with aileron 20° missed 2% by up to 9% of G).
+   - G now sums each surface's lift and drag separately. The tolerance is 2.5%, from the grid's
+     worst case of 1.57%.
+6. **Gate 3** now covers three solves instead of one, and its bound is recomputed.
+7. **The reference's run time** now agrees with the note: about five seconds, against two
+   before.
+
+The lead's answers to the first round's questions are in the last section.
 
 ## The sources in the repo
 
@@ -37,7 +84,8 @@ error and conditioning that gates 2 to 4's tolerances rest on, before any Rust e
 2. **The visual loft**: `assets-src/tools/extract-trainer-dims.ts`, written to `dims.json` and
    lofted by `build_exterior.py`.
    - It is the only planform in the repo: wing panels and taper break, dihedral, hinge lines
-     and control spans, tail and fin planforms, section thicknesses.
+     and control spans, tail and fin planforms, section thicknesses, and the fuselage's
+     stations.
    - Its model space is x forward, y up, z right, with the origin at the body datum, the dry CG
      (`assets-src/blender/CONVENTIONS.md`). So body FRD = (x, z, −y).
 3. **The handbook rows**: `tests/acceptance/support/reference-c172s.ts`. Geometry only for the
@@ -66,24 +114,28 @@ error and conditioning that gates 2 to 4's tolerances rest on, before any Rust e
 The wing's x matters most. The reference finds the wing and tail's neutral point from the linear
 lifting line (downwash at the tail included; no fuselage, no propwash):
 
-| Placement | Neutral point aft of the wing's c/4 | CG aft of the wing's c/4 | Margin |
-| --- | --- | --- | --- |
-| A: legacy positions, loft shapes | 0.447 m | 0.120 m | +22.0% MAC |
-| B: the loft as drawn | 0.397 m | 0.455 m | −3.8% MAC |
+| Placement | Strips per half, wing and tail | Neutral point aft of the wing's c/4 | CG aft of the wing's c/4 | Margin |
+| --- | --- | --- | --- | --- |
+| A: legacy positions, loft shapes | 16 and 8 | 0.451 m | 0.120 m | +22.3% MAC |
+| A | 32 and 16 | 0.447 m | 0.120 m | +22.0% MAC |
+| B: the loft as drawn | 16 and 8 | 0.400 m | 0.455 m | −3.7% MAC |
+| B | 32 and 16 | 0.384 m | 0.455 m | −4.7% MAC |
 
-The fuselage moves the neutral point forward, so B is statically unstable. The legacy wing,
-0.12 m ahead of the CG (33% MAC), is a plausible light-trainer CG. The loft's, 0.455 m ahead
-(55% MAC), isn't.
+B's tail starts 0.05 m off the centerline as the loft draws it, and that gap converges slowly.
+The fuselage moves the neutral point forward, so B is statically unstable. The legacy wing, 0.12 m
+ahead of the CG (33% MAC), is a plausible light-trainer CG. The loft's, 0.455 m ahead (55% MAC),
+isn't.
 
-**Recommendation: option A.**
+**Option A.** The lead's review agrees, and it needs no decision from the user.
 - Each surface takes the loft's planform, with chords scaled to the legacy area.
 - Its MAC quarter chord sits on the legacy point, with the legacy incidence.
 - The reasons:
   - it is stable;
   - gate 6 reports trims against the legacy model, and slice 4 starts from its areas and arms;
   - the art doesn't change.
-- Option B would need the dry CG or the loft's wing moved. That's a weight-and-balance decision
-  for the lead and the user, not a profile choice.
+- Option B stays a question only if someone wants the art and the physics to agree. It would
+  need the dry CG or the loft's wing moved, a weight-and-balance decision for the lead and the
+  user.
 
 ## The profile (option A)
 
@@ -99,6 +151,7 @@ here; the file holds radians. The right half is given; the left mirrors it to th
 | Chords | 1.5903 root and break, 1.1092 tip | loft's 1.62 and 1.13 × 0.98164, so the halves sum to 16.17 m² |
 | MAC | 1.4864, area centroid at y 2.60 | derived (legacy chord 1.49) |
 | Quarter chord | straight and unswept, x +0.120 | loft (its leading edge moves aft a quarter of the taper); x legacy |
+| Bound line | the quarter chord itself, already normal to x | proposal 3 below |
 | Leading edge x | +0.5176 to the break, +0.3973 at the tip | derived |
 | Dihedral | 1.5°; chord plane z −0.6819 root, −0.7539 break, −0.8259 tip | loft's angle, through the legacy z −0.75 at y 2.60. The loft starts it at 0.5 m; from the centerline the root differs by 1.3 cm |
 | Incidence | 2.0° | legacy |
@@ -117,10 +170,11 @@ here; the file holds radians. The right half is given; the left mirrors it to th
 | MAC | 1.0707 at y 0.7845; aspect ratio 3.29 | derived |
 | Leading edge x | −3.8696 root, −4.1168 tip (sweep 8.2°) | loft's law, shifted so the MAC quarter chord is at the legacy x −4.25 |
 | Quarter chord x | −4.2001 root, −4.3095 tip (sweep 3.6°) | derived |
+| Bound line | straight along y at x −4.25, the MAC quarter chord | proposal 3; within 5 cm of the quarter chord everywhere |
 | Height | z +0.05, no dihedral | legacy; the loft's tail plane is flat |
 | Incidence | −1.5° | legacy |
 | Section | NACA 0009 | loft says 10%. I'd expect Abbott and von Doenhoff's data appendix to carry 0009 and 0012 among the symmetric four-digit sections; step 1 confirms which it has and takes the nearest to 10% |
-| Elevator | y 0.05 to 1.72, cf/c 0.38, ±25° | loft's span and hinge at 0.62; legacy limit. The root strip takes the share it covers (question 4) |
+| Elevator | y 0.05 to 1.72, cf/c 0.38, ±25° | loft's span and hinge at 0.62; legacy limit. The root strip takes the share it covers (proposal 2) |
 | Trim | trim × 8° on every tail strip's effective angle, with the elevator's sign | legacy: `aerodynamics.rs:226` subtracts `trim × limits.trim` from the tail's angle, as it subtracts 0.65 of the elevator's deflection (Glauert's τ for the elevator is 0.73) |
 | Strips | 8 | approved |
 
@@ -130,10 +184,13 @@ here; the file holds radians. The right half is given; the left mirrors it to th
 | --- | --- | --- |
 | Stations | 0.1193 to 1.6793 m above the datum (z −0.1193 to −1.6793) | loft's 0.3 to 1.86, moved down 0.1807 so the MAC quarter chord is at the legacy z −0.8 |
 | Chords | 1.5944 root, 0.7133 tip; MAC 1.2099 | loft × 1.04895 for 1.8 m² |
-| Leading edge x | −3.2175 root, −4.3175 tip (sweep 35.2°, quarter chord 29.4°) | loft's law, shifted so the MAC quarter chord is at x −4.0 |
-| Aspect ratio | 1.35 geometric, 2.70 on a reflection plane at its root | derived |
+| Leading edge x | −3.2175 root, −4.3175 tip (sweep 35.2°, quarter chord 29.4°, half chord 22.9°) | loft's law, shifted so the MAC quarter chord is at x −4.0 |
+| Bound line | vertical at x −4.0, the MAC quarter chord | proposal 3 |
+| Root | a reflection plane at z −0.1193 (an image fin mirrored there) | proposal 4 |
+| Aspect ratio | 1.35 geometric, 2.70 on the reflection plane | derived |
 | Section | NACA 0009 | loft: 9% |
 | Rudder | full height, cf/c 0.28, ±25° | loft's hinge at 0.72; legacy limit |
+| Sideslip factor | 0.861 on the lateral part of the air-relative velocity | DATCOM's wing-body sidewash, proposal 4 |
 | Strips | 8 | approved |
 
 ### Arms, the propeller and the warning station
@@ -215,36 +272,242 @@ here; the file holds radians. The right half is given; the left mirrors it to th
      flaps 30. The class puts the horn's inlet in the left wing's leading edge.
    - The margin that places the horn 5 to 10 kt above the stall is fixed in step 1, as approved.
 
-## Three things the approved text needs settled
+## Four things the approved text needs settled
 
-1. **Two panels per wing half.**
-   - The approved geometry gives each surface one root and one tip. The loft's half wing is a
-     rectangle and a trapezoid. One trapezoid can match its area, its span and even its MAC,
-     but not its chord along the span, which sets the loading and where the stall starts.
-   - Proposal: a surface is a list of panels, each with leading-edge root and tip points, chords
-     and incidences. Strips are equal in span across the whole surface, and the break at
-     2.75 m is a strip edge at every even count.
-2. **The fin.**
-   - **No lifting line.** The approved text gives horseshoes to wing and tail strips only.
-     Without one, the fin's strips use the 2-D slope, about 2π: more than double the legacy
-     fin's 2.9 per radian. The plan wants the finite-span effect without a duplicate
-     correction.
-     - Proposal: the fin's strips carry horseshoes in its own plane, legs along x, with its
-       root on a reflection plane (an image fin mirrored at the root). That's the usual
-       treatment of a fin on a fuselage and tail plane; it gives an effective AR of 2.70 for
-       the geometric 1.35.
-   - **Sweep.** The fin's quarter chord is swept 29°, not "nearly unswept".
-     - Proposal: each strip's spanwise axis lies along its quarter-chord line, and the angle of
-       attack and dynamic pressure come from the velocity normal to it. That's simple sweep
-       theory's independence principle, for every surface.
-     - The wing is unswept, and the tail's 3.6° gives cos² = 0.996, so it changes neither.
-       On the fin it is the first-order sweep effect.
-3. **Controls that end partway along a strip.**
-   - The flap and aileron ends at 0.62, 3.05 and 5.1 m fall on no strip edge at 12, 16 or 32
-     per half (2.75 does).
-   - Proposal: a strip's control increment is weighted by the share of its span the control
-     covers. The force is then continuous in the control's geometry, the controls act "on
-     their actual spans" (the plan), and gate 4 converges on those spans.
+### 1. Two panels per wing half
+
+- The approved geometry gives each surface one root and one tip. The loft's half wing is a
+  rectangle and a trapezoid. One trapezoid can match its area, its span and even its MAC, but
+  not its chord along the span, which sets the loading and where the stall starts.
+- Proposal: a surface is a list of panels, each with leading-edge root and tip points, chords
+  and incidences. Strips are equal in span across the whole surface, and the break at 2.75 m is
+  a strip edge at every even count.
+
+### 2. Controls that end partway along a strip
+
+- The flap and aileron ends at 0.62, 3.05 and 5.1 m fall on no strip edge at 12, 16 or 32 per
+  half (2.75 does).
+- Proposal: a strip's control increment is weighted by the share of its span the control
+  covers. The force is then continuous in the control's geometry, the controls act "on their
+  actual spans" (the plan), and gate 4 converges on those spans.
+
+### 3. Bound lines normal to the body x-axis
+
+**The finding.** The approved text bounds each horseshoe "along its quarter chord", with its
+trailing legs aft along the body's x-axis. Where the quarter chord is swept, that doesn't
+converge as the strips are refined.
+
+**The cause.**
+- A trailing leg starts on the bound line and runs aft along x.
+- On a line swept by Λ, a control point a distance s along the line sees the leg at a
+  perpendicular distance s cos Λ, with the leg's start a distance s sin Λ upstream or
+  downstream of it. So the leg induces Γ (1 ± sin Λ) / (4π s cos Λ) there: more than half an
+  infinite vortex on one side, less on the other.
+- On a line normal to x (sin Λ = 0) the two sides cancel in the sum over legs: the principal
+  value that the lifting line's integral is, and what gate 2 measures converging.
+- On a swept line the unbalanced part, of order sin Λ Σ γ/|s − s'|, grows like the logarithm
+  of the strip count. A reflected fin's chevron at its root adds a 1/s term.
+- This is a known limit of numerical lifting lines. Goates and Hunsaker ("Practical
+  Implementation of a General Numerical Lifting-Line Method", AIAA SciTech 2021 Forum,
+  doi:10.2514/6.2021-0118) say its singularities "have previously limited the scope of
+  lifting-line theory to straight wings not in sideslip", and that traditional numerical
+  approaches otherwise "fail to grid converge". Their corrected method converges on swept
+  wings. The approved body-fixed wake already avoids the sideslip case.
+
+**The evidence**, the fin alone at β 1° and the tail alone at α 1°, a0 = 2π, slope per radian
+per surface area:
+
+| Surface, bound line, root | 4 | 6 | 8 | 16 | 32 | 64 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Fin, swept quarter chord, reflected | 3.747 | 3.578 | 3.455 | 3.153 | 2.857 | 2.584 |
+| Fin, swept quarter chord, free | 2.742 | 2.588 | 2.494 | 2.307 | 2.154 | 2.021 |
+| Fin, vertical through the MAC c/4, reflected | 3.474 | 3.423 | 3.395 | 3.349 | 3.324 | 3.310 |
+| Fin, vertical through the MAC c/4, free | 2.642 | 2.540 | 2.484 | 2.395 | 2.346 | 2.321 |
+| Tail, counts per half, swept quarter chord | 4.083 | | 3.983 | 3.920 | 3.881 | 3.855 |
+| Tail, counts per half, straight through the MAC c/4 | 4.063 | | 3.966 | 3.909 | 3.877 | 3.860 |
+
+- The swept fin loses about 9% at every doubling, reflected or not.
+- The swept tail's steps (0.062, 0.039, 0.026) stop halving. The straight tail's (0.057,
+  0.032, 0.017) halve, first order as in gate 2.
+
+**Proposal.** Each surface's horseshoes are bound in the plane normal to the body x-axis
+through its MAC quarter chord, along the surface's span: its dihedral kept, its sweep not.
+- The induced velocity is taken at the bound segments' midpoints, where the vortex system is
+  consistent.
+- Everything else stays at each strip's reference point, its true quarter chord at mid-span (as
+  approved): the onset velocity, ω × r included, the section, and the point the force acts at.
+- The section's angle and dynamic pressure come from the velocity normal to the strip's true
+  quarter chord, the approved "spanwise component is dropped". The approved text calls the
+  surfaces "nearly unswept". The fin, at 29°, isn't, so there this is simple sweep theory's
+  first-order effect.
+- What it changes:
+  - the wing, nothing: its quarter chord is already straight and normal to x;
+  - the tail's bound line, within 5 cm of its quarter chord;
+  - the fin's, a vertical line at x −4.0 against a quarter chord from −3.62 at the root to
+    −4.50 at the tip.
+- The cost: the spanwise load shift that sweep causes, which the fin's loading barely needs.
+  Goates and Hunsaker's corrections would keep it, at the cost of a larger change for a trainer
+  whose wing is unswept.
+
+### 4. The fin
+
+The approved text gives horseshoes to the wing and tail strips only, and feeds the fin "a
+sidewash at each fin strip" from the wing's trailing vortices, lagged. The fin needs two
+things settled.
+
+#### Its own lifting line, and its lift slope
+
+- Without horseshoes, the fin's strips would use the 2-D slope, about 2π: more than double the
+  legacy fin's 2.9 per radian. The plan wants the finite-span effect without a duplicate
+  correction.
+- **Proposal:**
+  - the fin's strips carry horseshoes, bound on its vertical line (proposal 3);
+  - its root on a reflection plane: an image fin mirrored at the root, standing for the
+    fuselage and the tail there;
+  - effective aspect ratio 2.70 for the geometric 1.35.
+- **The fin and tail don't feed each other.**
+  - The approved text feeds both from the wing's wake only. The reflection plane is the fin's
+    end plate at the junction, and the tail's own symmetry plane is the fin's plane.
+  - The tail's root leg passes 0.17 m under the fin's root. Left to act on the fin, it would
+    be a milder copy of the wing's problem below.
+
+**The slope**, per radian per fin area, with 2π sections:
+
+| Estimate | Slope |
+| --- | --- |
+| This lifting line, 8 strips (the profile) | 3.395 |
+| This lifting line, 16 strips | 3.349 |
+| This lifting line, extrapolated | 3.296 |
+| Prandtl, elliptic, AR 2.70, unswept | 3.612 |
+| Prandtl, elliptic, AR 2.70, section slope × cos 29.4° | 3.329 |
+| Helmbold-Diederich, AR 2.70, half-chord sweep 22.9° | 3.060 |
+| Helmbold-Diederich at Perkins and Hage's effective AR, 1.55 b²/S = 2.10 | 2.618 |
+| The legacy fin | 2.9 |
+| This lifting line × DATCOM's sideslip factor 0.861 (below), 8 strips and extrapolated | 2.922 and 2.837 |
+
+- Helmbold-Diederich is DATCOM's form of the lift-curve slope, 2πA / (2 + √(A²(1 + tan²Λ_c/2) +
+  4)), and Perkins and Hage's effective aspect ratio is 1.55 b²/S. Both as F. H. Lutze's
+  Virginia Tech AOE 3134 notes, "Roll and Yaw Moments and Stability", give them (equations 27
+  and 28). Their b is measured from the fuselage centerline. The table uses the fin's own
+  height, so its 2.10 is a little low.
+- **The lifting line is at the low edge of its validity here.** Prandtl's theory overestimates
+  the slope at aspect ratios below about 4, where Helmbold's correction matters:
+  - on the tail, AR 3.29: 3.906 elliptic against Helmbold's 3.532, 11% high;
+  - on the fin: 8% over Helmbold-Diederich at the same aspect ratio once converged, 11% at 8
+    strips.
+  - Gate 2 tests the method against lifting-line theory at AR ≥ 4 only, which is right for a
+    method gate. The physical overestimate is slice 4's to calibrate.
+- **The choice: the full reflection, AR 2.70.**
+  - It is a geometric statement, the fin's root on the fuselage and the tail, with no
+    empirical factor inside the vortex system.
+  - Perkins and Hage's 1.55 is one factor for every body, and the tail at this fin's root is an
+    end plate it doesn't count.
+  - With DATCOM's sideslip factor, the fin's slope against sideslip, 2.92 at 8 strips, is within
+    1% of the legacy's 2.9, so directional stability starts where the legacy put it.
+  - With Perkins and Hage's aspect ratio it would start about 14% lower (Helmbold-Diederich at
+    2.10 against 2.70: 2.618 against 3.060).
+  - NACA 0009's measured slope, a few percent under 2π, lowers each line alike.
+
+#### The wing's wake at the fin
+
+**The problem.**
+- The wing's halves meet at y = 0, so their root strips' trailing legs coincide there.
+- The net leg carries Γ_R − Γ_L, which sideslip, roll rate and aileron make nonzero. It runs
+  aft along x at the wing root's height, 0.56 m above the fin's root, through the fin's span.
+- The lead's probe: wing 16 per half and tail 8 per half solved together, α 4°, β 10°,
+  sidewash on fin control points on x 4.12 m aft of the wing's quarter chord. A scratch run of
+  the previous reference, which solved them together, reproduces it:
+
+  | Fin strips | Nearest control point to the leg | Its sidewash, v/V | The others' largest |
+  | --- | --- | --- | --- |
+  | 6 | 0.087 m | +0.0200 | 0.012 |
+  | 8 | 0.075 m | −0.0239 | 0.015 |
+  | 16 | 0.026 m | −0.0650 | 0.024 |
+
+- **Why no discretization fixes it.** The dihedral changes slope at y = 0, so in sideslip the
+  wing's antisymmetric angle steps there. A step in angle gives the continuous lifting line a
+  logarithmically infinite shed vorticity at the step, and the fin's plane passes through it.
+  So the continuous problem itself has an unbounded sidewash on the fin where the wake crosses
+  it. The real airplane has its fuselage there.
+
+**The options** (the lead's three):
+- (a) A finite vortex core regularizes the field, but the sidewash near the root then depends
+  on the core's size, a number with no source.
+- (b) The fuselage as a reflection plane for the wing changes the wing's own model:
+  - its area counts the carry-through;
+  - the image is not physical on the fin's side of the fuselage;
+  - the carry-through still sheds Γ_R − Γ_L across the fuselage, through the fin's plane.
+- (c) Weight the wing's legs inside the fuselage out of the fin's sidewash, and take the
+  fuselage's own effect from an empirical term.
+
+**Proposal: (c), as follows.**
+
+1. **The fuselage band.**
+   - The fin's sidewash coefficients, fixed per definition as approved, take the wing's
+     horseshoes with each trailing leg weighted by the share of the fuselage outside it.
+   - A leg at y stands for the vorticity shed between y − w/2 and y + w/2, with w the strip
+     width. Its weight is the share of that interval outside |y| < 0.5 m, the loft's wing root
+     where its wing meets the fuselage.
+   - A hard cut would move the band's effective edge with the strip count (the first leg
+     kept is at 0.92, 0.69 and 0.52 m at 12, 16 and 32). The fin's own side force at α 4°,
+     p̂ 0.05 then moved 2.80% from 16 to 32 and 0.18% from 32 to 64, irregular. Weighted, its
+     steps halve: 1.54% and 0.80% (the reference prints both).
+   - The tail keeps the whole wake. Its strips are at least 0.73 m from those legs, and their
+     downwash there is part of what the approved design wants.
+2. **DATCOM's wing-body sidewash on the fin's sideslip.**
+   - The fin strips' onset takes the lateral part of the aircraft's air-relative velocity
+     times k = (1 − ∂σ/∂β) η_v. That part excludes the rotation, the propwash, the induced
+     velocity and the lagged sidewash.
+   - k = 0.724 + 3.06 (S_v/S) / (1 + cos Λ_c/4) + 0.4 z_w/h + 0.009 AR. That is USAF
+     DATCOM's empirical relation, as Lutze's notes (equation 29) give it, with z_w the wing
+     root quarter chord's distance below the fuselage centerline and h the fuselage's
+     greatest height.
+   - For the trainer:
+     - S_v/S 0.1113 and the wing's quarter-chord sweep 0, giving +0.1703;
+     - z_w −0.386 m (the root quarter chord 0.682 m above the datum, the loft's fuselage
+       centerline 0.296 m at that station) and h 1.53 m (the loft's deepest station), giving
+       −0.1010;
+     - AR 7.483, giving +0.0673;
+     - in all, k = 0.861.
+   - It is a linear-range relation. As a scale on the lateral component it stays bounded and
+     continuous at every angle, and the diagnostic's grid exercises it.
+   - It isn't lagged: it stands for the fuselage's crossflow, not a wake carried from the
+     wing.
+
+**Why this one.**
+- The excluded vorticity is where the airplane has a fuselage and the strips have none. It is
+  also exactly the part that makes the coupled sidewash singular.
+- What remains converges, and it is small in sideslip and yaw, below 0.1% of β. It carries
+  the roll-rate sidewash and, in a spin, the asymmetric stall's wake, which a β-only empirical
+  term can't.
+- DATCOM's factor supplies the wing-body interference the strips can't produce. Because the
+  strips' own sideslip sidewash is below 0.1% of β, the two add without counting anything
+  twice. Without the factor the fin would be 16% more effective in sideslip than DATCOM
+  estimates.
+- **The wing's own numbers don't change.** It is solved alone and the fin feeds nothing back,
+  so its loading, flap increment and gate 2 figures print identically.
+- The approved structure stays: 8 lagged sidewash states from coefficients fixed per
+  definition. Only which legs enter those coefficients, and with what weight, changes.
+
+**The evidence**, the wing alone at α 4°, the sidewash v/V at the fin's strips. Each cell is the
+fin-chord-weighted mean, then the largest:
+
+| Case | Wing legs | 12 and 6 | 16 and 8 | 32 and 16 | 64 and 32 |
+| --- | --- | --- | --- | --- | --- |
+| β 10° | all | +0.00253, 0.0236 | −0.00138, 0.0234 | −0.00198, 0.0414 | −0.01078, 0.3176 |
+| β 10° | outside the band | +0.00011, 0.0010 | +0.00010, 0.0008 | +0.00010, 0.0009 | +0.00010, 0.0009 |
+| p̂ 0.05 | all | +0.00388, 0.0307 | −0.00075, 0.0287 | −0.00096, 0.0389 | −0.00717, 0.2362 |
+| p̂ 0.05 | outside the band | +0.00075, 0.0071 | +0.00073, 0.0069 | +0.00072, 0.0069 | +0.00072, 0.0069 |
+| r̂ 0.05 | all | −0.00025, 0.0020 | +0.00004, 0.0018 | +0.00005, 0.0024 | +0.00041, 0.0138 |
+| r̂ 0.05 | outside the band | −0.00005, 0.0005 | −0.00005, 0.0005 | −0.00005, 0.0005 | −0.00005, 0.0005 |
+
+With all legs, the largest sidewash grows to 0.32 V at 32 fin strips and the mean changes sign.
+Outside the band, both settle by 16 fin strips. Gate 4's fin rows, below, show the whole
+aircraft converging with the fin.
+
+**What the strips still lack.** The same high-wing interference adds to the dihedral effect
+(Cl_β), which strips without a fuselage don't produce either. If review wants it, it belongs
+beside DATCOM's sideslip factor as a body-element term, with its own source (question 9).
 
 ## Gate 2: the lifting line against theory
 
@@ -262,6 +525,9 @@ Through the step 2 evaluator, on test-only definitions (not the trainer's):
   - At 1°, the evaluator's full-angle terms differ from linear theory by about α² (3 × 10⁻⁴).
 - **Measured**: CL_α = CL/α and k = π AR CDi/CL², which is 1/e. CL and CDi are perpendicular and
   parallel to the freestream.
+
+The wings are straight and unswept, the case where the method converges. Proposal 3 keeps every
+trainer surface's vortex system in that case.
 
 **2a, elliptic**:
 - chords c = c0 √(1 − (2y/b)²) at each strip's mid-span, with c0 = 4b/(π A);
@@ -339,18 +605,22 @@ The reference's errors, in percent:
 
 **Why 10⁻¹¹.**
 - **What can differ.** Validation refuses wing halves that don't mirror to the bit, so each
-  strip's inputs in R s are exactly its mirror partner's in s. Two things still round
-  differently.
+  strip's inputs in R s are exactly its mirror partner's in s. The fin lies on the mirror
+  plane: R s negates its onset's lateral part, and its band weights and image are symmetric.
+  Two things still round differently.
 - **The accumulation.** The same terms are summed in another order. That's bounded by n ε Σ|cᵢ|:
   at most about 112 × 1.1 × 10⁻¹⁶ × 4 ≈ 5 × 10⁻¹⁴, with n the strips (112 at 32 per half, the
-  tail and fin moving with the wing) and Σ|cᵢ| their coefficient magnitudes, a few at most.
-- **The solve.** The mirrored system's factorization isn't the mirror of the factorization.
+  tail and fin moving with the wing) and Σ|cᵢ| their coefficient magnitudes, a few at most. The
+  tail's and fin's onsets take the wing's circulation through fixed products of up to 64 terms,
+  which adds the same order.
+- **The solves.** A mirrored system's factorization isn't the mirror of the factorization.
   - Backward-stable LU bounds the relative error near n ε κ.
-  - The reference's 1-norm condition number is 14.9 at 16 per wing half and 8 per half-tail,
-    and 29.8 at 32 and 16.
-  - With the fin's horseshoes (question 3) the solve has up to 112 unknowns: about
-    112 × 1.1 × 10⁻¹⁶ × 30 ≈ 4 × 10⁻¹³, or 4 × 10⁻¹² allowing 10 for pivot growth.
-- **The margin.** 10⁻¹¹ leaves a factor of about 2.5 over the sum.
+  - There are three solves: the wing alone, then the tail, then the fin. Their 1-norm condition
+    numbers in the reference are 8.5, 8.2 and 8.3 at 16 per half (32, 16 and 8 unknowns), and
+    16.3, 16.3 and 17.0 at 32 (64, 32 and 16).
+  - The largest bound is the wing's at 32 per half: 64 × 1.1 × 10⁻¹⁶ × 17 ≈ 1.2 × 10⁻¹³, or
+    1.2 × 10⁻¹² allowing 10 for pivot growth.
+- **The margin.** 10⁻¹¹ leaves a factor of about 8 over the sum.
   - A real asymmetry (a sign, an index, a branch taken left first) shows at the size of the term
     it touches, typically 10⁻³ or more.
   - Damped iterations, if chosen, are contractions and don't grow the error.
@@ -362,10 +632,8 @@ zero thrust, or with the propeller's rotation mirrored.
 
 ## Gate 4: convergence
 
-**Counts**: the wing at 12, 16 and 32 per half.
-- Proposal, beyond the approved text: the half-tails and fin move with it, at 6, 8 and 16.
-- Otherwise their discretization never shows. The reference's tail cases below move with the
-  wing.
+**Counts**: the wing at 12, 16 and 32 per half, the half-tails and fin moving with it at 6, 8 and
+16 (the lead's answer to question 6). Otherwise their discretization never shows.
 
 **Flow**: V = 40 m/s at sea-level standard density, no propwash. Ground effect is off and trim
 neutral except where stated.
@@ -387,43 +655,74 @@ neutral except where stated.
 - Ground effect: (α 4°, flaps 0) and (α 0°, flaps 30) at h/b 0.1, 0.2 and 0.5, wings level.
   h is the wing's legacy point above the ground plane.
 
-**Measured**: the six coefficients and, for each, G: the sum of the magnitudes of each
-surface's own contribution (two wing halves, two half-tails, the fin), at 32.
-- Normalizing by the gross contributions keeps a net near zero from turning a small difference
-  into a large fraction: Cm near trim, Cn at small β.
+**Measured**: the six coefficients and, for each, G at 32:
+- each strip's force is split into its lift, normal to the strip's local air velocity, and its
+  drag, along it; the section's pitching moment goes with the lift;
+- for each surface (two wing halves, two half-tails, the fin), its lift's contribution to the
+  coefficient and its drag's are summed over its strips;
+- G is the sum of those contributions' magnitudes, lift and drag of every surface.
+
+Normalizing by gross contributions keeps a net near zero from turning a small difference into a
+large fraction: Cm near trim, Cn at small β, and body-axis CX and Cn at incidence, where a wing
+half's lift tilted forward nearly cancels its own drag.
+
+The previous definition summed each surface's net, and the reference found what that misses.
+At α 4° with aileron 20°, the wing's CX of 0.0054 is the difference of about 0.048 of lift tilt
+and 0.043 of induced drag. Each converges within 1%, but the net moved 9% of that G.
 
 **Classification, fixed now**: a case is attached if, at all three counts, every strip's
 effective angle lies inside its polar's attached range (between the angles of its cl_min and
 cl_max). Otherwise it is past stall.
 
 **Pass**:
-- attached: |C16 − C32| ≤ 0.02 G + 10⁻⁹, and |C16 − C32| ≤ |C12 − C32| + 0.002 G (16 no
+- attached: |C16 − C32| ≤ 0.025 G + 10⁻⁹, and |C16 − C32| ≤ |C12 − C32| + 0.002 G (16 no
   worse than 12);
 - past stall: |C16 − C32| ≤ 0.05 G + 10⁻⁹.
   - Proposed now, frozen with the diagnostic's choice before step 4, since the formulation
     decides how stall crosses a strip.
   - At 16 per half a strip carries about 6% of its half's lift.
 
-**Why 2%.**
-- **The reference.** On the trainer's planform, 16 is within 1.3% of 32 for every coefficient
-  the reference measures: lift, induced drag, roll and yaw, with sideslip, aileron, flaps, the
-  tail and elevator (table). G is at least |C|, so the margin against G is larger still.
-- **What 2% means.** At first order, 16's distance from the converged value is about twice its
-  distance from 32. So 2% here is about 4% from converged: the cost of 16 strips, stated.
+**Why 2.5%.**
+- **The reference.** The grid without its trim and ground-effect points, 81 of its 93 cases,
+  through the reference with the fin, the band and DATCOM's factor. Trim shifts the tail's angle
+  as the elevator does, which the grid already covers. The worst over the grid, in percent of
+  G:
+
+  | | 16 vs 32 | at | 12 vs 32 | at |
+  | --- | --- | --- | --- | --- |
+  | CX | 0.98 | α 0°, q̂ −0.02 | 2.62 | α 0°, aileron −20° |
+  | CY | 1.26 | α 0°, rudder 25° | 2.57 | α 0°, β −10°, flaps 30°, rudder 25° |
+  | CZ | 1.31 | α −4° | 2.10 | α −4° |
+  | Cl | 0.77 | α 0°, aileron 20° | 1.01 | α 0°, aileron 20° |
+  | Cm | 1.57 | α −4°, flaps 30° | 2.65 | α −4°, flaps 30° |
+  | Cn | 1.42 | α 0°, rudder 25° | 2.85 | α 0°, β −10°, flaps 30°, rudder 25° |
+
+  No case fails 2.5% or the second clause. 2.5% is the worst, 1.57%, with three fifths more, as
+  gate 2's tolerances carry a third to two thirds, for what the reference leaves out: the
+  nonlinear sections, profile drag and section moments, and ground effect.
+- **What 2.5% means.** At first order, 16's distance from the converged value is about twice
+  its distance from 32. So 2.5% of G here is about 5% from converged: the cost of 16 strips,
+  stated.
 - **The floor and the second clause.** The 10⁻⁹ floor covers coefficients that vanish by
   symmetry. The second clause fails a refinement that doesn't converge.
 
-The reference's differences, in percent (linear sections, 2° incidence, NACA 2412's zero-lift
-angle; the tail at half the wing's count, moving with it):
+The reference's rows, the fin's β, p and r among them. Each cell is C at 32, then
+|C16 − C32|, |C12 − C32| and |C16 − C64| in percent of G:
 
-| Case | Coefficient | 16 vs 32 | 12 vs 32 | 16 vs 64 |
-| --- | --- | --- | --- | --- |
-| α 4° | CL, CDi | +0.62, −0.56 | +0.99, −1.03 | +0.97, −0.75 |
-| α 4°, β 10° | Cl, Cn | +1.27, −0.26 | +2.04, −0.59 | +1.99, −0.21 |
-| α 4°, aileron 10° | Cl, Cn | +0.80, −0.98 | +1.05, −1.94 | +1.20, −1.43 |
-| α 4°, flaps 30° | CL, CDi | +0.37, −0.08 | +0.59, −1.04 | +0.57, −0.36 |
-| α 10°, wing and tail | CL, CDi | +0.67, −0.43 | +1.07, −0.80 | +1.05, −0.54 |
-| α 4°, tail, elevator −10° | CL, CDi | +0.45, −0.90 | +0.71, −1.60 | +0.70, −1.23 |
+| Case | Coefficients |
+| --- | --- |
+| α 4° | CZ −0.68433: 0.60, 0.96, 0.92; Cm +0.05833: 0.11, 0.15, 0.20 |
+| α 4°, β 10° | CY −0.05525: 1.00, 1.60, 1.55; Cl −0.00805: 0.09, 0.15, 0.14; Cn +0.01933: 0.79, 1.26, 1.23 |
+| α 4°, p̂ 0.05 | CY −0.00487: 0.33, 0.50, 0.51; Cl −0.02932: 0.33, 0.53, 0.52; Cn −0.00302: 0.56, 0.95, 0.84 |
+| α 4°, r̂ 0.05 | CY +0.01400: 0.65, 1.04, 1.00; Cl +0.00775: 0.09, 0.14, 0.14; Cn −0.00495: 0.35, 0.56, 0.55 |
+| α 4°, rudder 10° | CY −0.03563: 0.90, 1.45, 1.41; Cl −0.00257: 0.04, 0.06, 0.06; Cn +0.01295: 0.65, 1.04, 1.01 |
+| α 4°, aileron 10° | Cl −0.05418: 0.28, 0.36, 0.41; Cn +0.00146: 0.51, 0.90, 0.76 |
+| α 4°, flaps 30° | CZ −1.32099: 0.21, 0.32, 0.32; Cm +0.32085: 1.46, 2.56, 2.25 |
+| α 4°, elevator −10° | CZ −0.57451: 0.32, 0.51, 0.49; Cm +0.37193: 1.26, 2.01, 1.96 |
+
+These are linear sections with 2° incidence and NACA 2412's zero-lift angle, and no section
+moment, so the Cm values aren't trims. The reference's elevator sign is the one that raises the
+tail's angle.
 
 ## Step 2's diagnostic past stall (the review's answer 2)
 
@@ -490,17 +789,40 @@ solution and no jump.
 
 ## Questions for review
 
-1. **Placement**: option A (legacy positions, loft shapes) or B (the loft as drawn, which needs
-   the dry CG or the loft's wing moved)?
-2. **Panels**: two panels per wing half, as a list of panels per surface?
+The first round's, with the lead's answers of 10 December:
+
+1. **Placement**: option A or B?
+   - The lead: A. It needs no user decision. B stays a question only if someone wants the art
+     and the physics to agree.
+2. **Panels**: two panels per wing half, as a list of panels per surface (proposal 1)?
+   - The lead: yes.
 3. **The fin**: horseshoes on a reflection plane at its root, and sections normal to the
    quarter-chord line on every surface?
+   - The lead: yes, once the wing's wake at the fin is settled. It is now proposal 4, with
+     questions 8 and 9.
 4. **Controls**: a strip's control increment weighted by the share of its span the control
-   covers?
-5. **The unsourced values**: are my choices acceptable for twist (none), DATCOM's plain-flap
-   reduction and cl_max increment, the past-stall center of pressure, Viterna-Corrigan's 2-D
-   cd_max, the flat plate past 90°, NACA 0009 for the tail, no aileron differential, and the
-   warning at y −1.5? If not, name the sources.
-6. **Gate 4**: half-tails and fin at 6, 8 and 16 with the wing, or held at 8 as approved?
-7. **The reference script**: does `m7-strip-reference.py` stay beside this note, as the evidence
-   for the tolerances, or go?
+   covers (proposal 2)?
+   - The lead: yes.
+5. **The unsourced values**: twist (none), DATCOM's plain-flap reduction and cl_max increment,
+   the past-stall center of pressure, Viterna-Corrigan's 2-D cd_max, the flat plate past 90°,
+   NACA 0009 for the tail, no aileron differential, and the warning at y −1.5?
+   - The lead: no objection to any choice. Antigravity may name sources.
+6. **Gate 4's counts**: half-tails and fin at 6, 8 and 16 with the wing, or held at 8 as
+   approved?
+   - The lead: move with the wing.
+7. **The reference script**: does `m7-strip-reference.py` stay beside this note, or go?
+   - The lead: keep it beside the note as evidence.
+
+New in this revision:
+
+8. **Bound lines** (proposal 3): each surface's horseshoes bound in the plane normal to x
+   through its MAC quarter chord, the sections and forces staying at the true quarter chords?
+9. **The wing's wake at the fin** (proposal 4):
+   - the legs inside the 0.5 m fuselage band weighted out by share;
+   - DATCOM's factor 0.861 on the fin's sideslip, unlagged.
+
+   Should the same interference's dihedral effect join it, with a source?
+10. **The fin's aspect ratio**: the full reflection (2.70, the fin's slope against sideslip
+    2.92 at 8 strips, beside the legacy's 2.9), or Perkins and Hage's 1.55 factor (2.10,
+    about 14% lower)?
+11. **Gate 4**: G summed over each surface's lift and drag separately, and 2.5%?
