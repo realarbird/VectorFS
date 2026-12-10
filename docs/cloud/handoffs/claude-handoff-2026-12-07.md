@@ -67,6 +67,20 @@ shadow and terrain work, and the w1-w5 capture recipe.
       side stops at −20) is accepted: both surfaces stop at 25 degrees, so it only shapes 20-25
       degrees; it goes into the provenance for Antigravity's review with the profile. Next for
       Claude2: the gated digitizing passes (300, then 400 dpi), then the profile with gate 4.
+    - Pass A (300 dpi) of the 2412 is read (10 December, 23:37). Claude2 made four reading rules
+      concrete during it: the shape scores with a corner-darkness tie-break, group centers,
+      the −4 degree lift/moment crossing left unread and interpolated, and repeated points
+      averaged. The lead accepted them on five conditions:
+      - the rules are committed before pass B, which applies them unchanged;
+      - pass A is re-classified under the committed rules and its output committed;
+      - corner darkness between 0.35 and 0.65 is flagged as unsure;
+      - interpolated points stay out of the fits and gate 4;
+      - repeated pairs report their spread.
+      Pass A's cl_max is 1.556 at 15.82 degrees (pass 1's 1.589 was a 5.7M square). The lift
+      chart reads 0.018-0.024 above the drag polar from −6.2 to 2.0 degrees, more than gate 4's
+      0.02. It is stated, not used. The lead asked for the implied angle offset as a
+      diagnostic: about 0.2 degrees, if it is constant, would point to the lift chart's α
+      registration.
 - **main** is `51a8519` (10 December, 05:50 UTC): a fast-forward from `92966b7` to Claude2's
   step 4 (admission by identity) and the replay gate's revision, on Antigravity's `4cc21fa4`
   and `d1f15bd2`. The lead's independent verify of `51a8519`: 835/0/24. The lane merged with it
