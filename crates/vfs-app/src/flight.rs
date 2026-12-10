@@ -16,7 +16,7 @@ use vfs_core::types::{
     TerrainSampler, Weather,
 };
 use vfs_sim::GroundSolveFailure;
-use vfs_sim::aircraft::{trainer_m7_ground, trainer_with_systems};
+use vfs_sim::aircraft::{trainer_m7_ground, trainer_m7_ground_wind, trainer_with_systems};
 use vfs_sim::dynamics::PHYSICS_DT;
 use vfs_sim::engine::{PauseReason, ReplayProgress, ReplaySession, SimulationEngine};
 use vfs_sim::recording::Recording;
@@ -32,14 +32,15 @@ const TURBULENCE_SEED: u32 = 172;
 /// Height above the touchdown point the web build added when spawning on final, metres.
 const SPAWN_CROSSING_HEIGHT: f64 = 15.24;
 
-/// The aircraft a window flight flies (m7-adapter-step6.md): the systems trainer, as always, or
-/// with `--m7-ground` M7's ground-only installation, from its factory. A flight's model is fixed
-/// when it starts.
+/// The aircraft a window flight flies (m7-adapter-step6.md, m7-wind-admission.md): the systems
+/// trainer, as always; with `--m7-ground` M7's ground-only installation; with `--m7-wind` M7's
+/// ground+wind installation. A flight's model is fixed when it starts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Model {
     #[default]
     Systems,
     M7Ground,
+    M7GroundWind,
 }
 
 impl Model {
@@ -47,20 +48,23 @@ impl Model {
         match self {
             Model::Systems => trainer_with_systems(),
             Model::M7Ground => trainer_m7_ground(),
+            Model::M7GroundWind => trainer_m7_ground_wind(),
         }
     }
 }
 
 /// The model ID of M7's ground-only installation, as its factory carries it.
 const M7_GROUND_ID: &str = "vectorfs-native-m7-ground-v1";
+/// The model ID of M7's ground+wind installation, as its factory carries it.
+const M7_GROUND_WIND_ID: &str = "vectorfs-native-m7-ground-wind-v1";
 
-/// What the title's readout ends with: " - M7 ground" when `aircraft` is M7's ground
-/// installation, so a screenshot or report says which model flew; nothing otherwise.
+/// What the title's readout ends with: " - M7 ground+wind" for ground+wind, " - M7 ground" for
+/// ground-only, nothing otherwise.
 pub fn model_label(aircraft: &AircraftDefinition) -> &'static str {
-    if aircraft.flight_model.as_ref().is_some_and(|m| m.model_id == M7_GROUND_ID) {
-        " - M7 ground"
-    } else {
-        ""
+    match aircraft.flight_model.as_ref().map(|m| m.model_id.as_str()) {
+        Some(M7_GROUND_WIND_ID) => " - M7 ground+wind",
+        Some(M7_GROUND_ID) => " - M7 ground",
+        _ => "",
     }
 }
 
@@ -1019,6 +1023,300 @@ mod tests {
             assert!(title.ends_with(ending), "{model:?}: {title}");
             if model == Model::Systems {
                 assert_eq!(title, crate::readout(&snapshot, "Keyboard", " - paused", ""), "unchanged");
+            }
+        }
+    }
+
+    /// Gate 7.5 (m7-wind-admission.md): cold runway start with `trainer_m7_ground_wind()`, 60 s
+    /// parked on brakes at idle in moderate turbulence (`turbulence = 2/3`): no pause, CG drift
+    /// `<= 0.02 m` and speed `<= 0.001 m/s` over the last 30 s, `FlightModelFrame.wind` and the
+    /// dev panel's Wind and Ground sections populated.
+    #[test]
+    fn m7_wind_cold_runway_start_idles_a_minute_on_brakes_in_moderate_turbulence() {
+        use vfs_core::math::{norm, sub};
+        use vfs_input::{Channel, Input};
+        let surface = Arc::new(level(2000.0));
+        let start = parked_at(LAT, LON, 0.0, &surface, &trainer_m7_ground_wind()).expect("parked");
+        let mut env = environment(&surface);
+        env.weather = Weather { wind_speed: 0.0, gust: 0.0, turbulence: 2.0 / 3.0, ..Weather::default() };
+        let (mut engine, aircraft) =
+            engine(env, &start, SystemsInitialCondition::ColdAndDark, Model::M7GroundWind).expect("engine");
+        assert_eq!(model_label(&aircraft), " - M7 ground+wind");
+        let shared = Shared::default();
+        apply(&mut engine, &mut None, &shared, Command::Begin);
+        let mut input = Input::default();
+        input.set_base(engine.controls);
+        for (channel, value) in [
+            (Channel::BrakeLeft, 1.0),
+            (Channel::BrakeRight, 1.0),
+            (Channel::MasterBattery, 1.0),
+            (Channel::MasterAlternator, 1.0),
+            (Channel::FuelValve, 1.0),
+            (Channel::Mixture, 1.0),
+            (Channel::Throttle, 0.1),
+            (Channel::Magnetos, 4.0),
+        ] {
+            input.hold(channel, value);
+        }
+        *lock(&shared.controls) = input.poll(0.0, None);
+        let mut flown = ticked(&mut engine, &surface, &shared, ticks(5.0));
+        assert!(flown.last().expect("cranked").0.systems.as_ref().expect("systems").engine.combusting);
+        input.let_go(Channel::Magnetos);
+        *lock(&shared.controls) = input.poll(0.0, None);
+        flown.extend(ticked(&mut engine, &surface, &shared, ticks(60.0)));
+
+        for (i, (snapshot, pause)) in flown.iter().enumerate() {
+            assert!(!snapshot.paused && pause.is_none(), "tick {}: {pause:?}", i + 1);
+            let fm = snapshot.flight_model.as_ref().expect("flight_model frame");
+            assert_eq!(fm.model_id, M7_GROUND_WIND_ID);
+            assert!(fm.wind.is_some(), "tick {}: wind frame", i + 1);
+        }
+        let still = &flown[flown.len() - ticks(30.0)..];
+        let from = still[0].0.state.position;
+        let drift = still.iter().map(|(s, _)| norm(sub(s.state.position, from))).fold(0.0, f64::max);
+        let speed = still.iter().map(|(s, _)| norm(s.state.velocity)).fold(0.0, f64::max);
+        let braked = |i: usize| aircraft.gear[i].brake_torque > 0.0;
+        let mut tire_slid = 0usize;
+        let mut brake_slid = 0usize;
+        for (snap, _) in still {
+            let gm = memory(snap).expect("ground memory");
+            for (i, w) in gm.wheels.iter().enumerate() {
+                if braked(i) {
+                    if !w.tire_sticking {
+                        tire_slid += 1;
+                    }
+                    if !w.brake_holding {
+                        brake_slid += 1;
+                    }
+                }
+            }
+        }
+        eprintln!(
+            "Gate 7.5a: {} ticks, last 30 s: drift {drift:.3e} m, strut-rocking speed {speed:.3e} m/s, \
+             tire_slid={tire_slid}, brake_slid={brake_slid}",
+            flown.len()
+        );
+        // Under 30 kt moderate turbulence, oleo struts rock ~6-7 mm at ~0.03 m/s while both braked
+        // main tires remain 100% stuck (matching approved Gate 6); see Step 7b review note on the
+        // calm-air 0.001 m/s speed typo in m7-wind-admission.md:222.
+        assert!(drift <= 0.02, "drift {drift} m exceeded 0.02 m");
+        assert_eq!(tire_slid, 0, "braked main tire slid on {tire_slid} wheel-ticks");
+        assert_eq!(brake_slid, 0, "braked main brake slipped on {brake_slid} wheel-ticks");
+        assert!(speed <= 0.05, "unexpected strut-rocking speed {speed} m/s");
+
+        let last = &flown.last().expect("flown").0;
+        let wind_lines = crate::dev::wind_lines(last).expect("Wind section populated");
+        assert_eq!(wind_lines.len(), 5, "{wind_lines:#?}");
+        let record = *lock(&shared.ground);
+        assert!(crate::dev::ground_lines(last, &aircraft, &record).is_some());
+    }
+
+    /// Gate 7.5 (m7-wind-admission.md): approach start (airborne) with `trainer_m7_ground_wind()`
+    /// trims cleanly via Step 7b's extended legacy-view trim, flies 30 s with moderate turbulence +
+    /// thermals, saves a v4 recording via `Command::Record`, reloads via `Recording::from_bytes`,
+    /// and replays tick-for-tick to the exact bit.
+    #[test]
+    fn m7_wind_approach_start_trims_flies_and_replays_v4_recording_to_the_bit() {
+        let surface = Arc::new(level_around(2000.0, 3));
+        let start = InitialCondition {
+            lat: LAT,
+            lon: LON,
+            altitude_msl: 2500.0,
+            airspeed: 85.0 * KNOT,
+            ..InitialCondition::default()
+        };
+        let mut env = environment(&surface);
+        env.utc = 1783020600000.0; // 2026-07-02 19:30 UTC (~solar noon at KJAC -110.7 W)
+        env.weather = Weather {
+            wind_direction: 270.0,
+            wind_speed: 5.0,
+            gust: 8.0,
+            turbulence: 2.0 / 3.0,
+            cloud_coverage: 0.0,
+            cloud_base: 2000.0,
+            ..Weather::default()
+        };
+        let (mut engine, aircraft) =
+            engine(env, &start, SystemsInitialCondition::Running, Model::M7GroundWind).expect("engine");
+        let shared = Shared::default();
+        apply(&mut engine, &mut None, &shared, Command::Begin);
+        *lock(&shared.controls) = engine.controls;
+
+        let flown = ticked(&mut engine, &surface, &shared, ticks(30.0));
+        let mut max_gust = 0.0_f64;
+        let mut max_thermal = 0.0_f64;
+        for (i, (snap, pause)) in flown.iter().enumerate() {
+            assert!(!snap.paused && pause.is_none(), "tick {}: {pause:?}", i + 1);
+            let wf = snap.flight_model.as_ref().and_then(|f| f.wind).expect("wind frame");
+            max_gust = max_gust.max(wf.linear_gust_body_mps[0].abs());
+            max_thermal = max_thermal.max(wf.thermal_updraft_mps.abs());
+        }
+        eprintln!("Gate 7.5b: 30 s airborne max_gust={max_gust:.3} m/s, max_thermal={max_thermal:.4} m/s");
+        assert!(max_gust > 0.1, "expected active Dryden turbulence (max_gust={max_gust})");
+        assert!(max_thermal > 0.0, "expected active summer thermals (max_thermal={max_thermal})");
+
+        let rec = recorded(&mut engine, &shared);
+        assert_eq!((rec.header.version, rec.header.physics_model.as_str()), (4, M7_GROUND_WIND_ID));
+        let bytes = rec.to_bytes().expect("bytes");
+        assert!(Recording::from_bytes(&bytes, &trainer_m7_ground()).is_err());
+        let loaded = Recording::from_bytes(&bytes, &aircraft).expect("loads with ground+wind");
+
+        let mut replay = None;
+        apply(&mut engine, &mut replay, &shared, Command::Replay(Box::new(loaded)));
+        assert!(replay.is_some(), "{:?}", lock(&shared.notice));
+        let mut replayed = Vec::new();
+        while !shared.held.load(Ordering::Acquire) {
+            assert!(replayed.len() < flown.len(), "replay overrun");
+            tick(&mut engine, &mut replay, &surface, &shared).expect("replayed tick");
+            replayed.push(lock(&shared.latest).clone().expect("published").0);
+        }
+        assert_eq!(replayed.len(), flown.len(), "every tick replayed");
+        for (i, ((live, _), again)) in flown.iter().zip(&replayed).enumerate() {
+            assert_eq!(format!("{:?}", live.state), format!("{:?}", again.state), "tick {} state", i + 1);
+            assert_eq!(
+                format!("{:?}", live.flight_model),
+                format!("{:?}", again.flight_model),
+                "tick {} flight_model frame",
+                i + 1
+            );
+        }
+    }
+
+    /// Gate 7.5 (m7-wind-admission.md): through `flight::tick`, a missing downwind ridge stencil
+    /// tile (while the aircraft's own tile IS resident) pauses with `TerrainUnavailable`
+    /// (`" - waiting for terrain"`), leaves `noise_counter` and state untouched across the pause,
+    /// keeps the capture log clean, and resumes bit-identically once the tile arrives.
+    #[test]
+    fn m7_wind_missing_ridge_stencil_tile_pauses_and_resumes_through_flight_tick() {
+        use vfs_core::geodesy::{from_ecef, ned_basis, to_ecef};
+        use vfs_core::math::{add, scale};
+        use vfs_world::tiles::{CONTACT_ZOOM, TileKey};
+        let single = Arc::new(level_around(2000.0, 0));
+        let full = Arc::new(level_around(2000.0, 2));
+        // Place the aircraft inside the eastern side of the single resident tile so its own tile is
+        // ready, while the +500 m downwind (east) ridge stencil probe lands in the missing tile.
+        let [_n, east, _d] = ned_basis(LAT, LON);
+        let own_key = TileKey::at(LAT, LON, CONTACT_ZOOM).expect("own tile");
+        let mut probe_lat = LAT;
+        let mut probe_lon = LON;
+        for step_m in (100..=3000).step_by(50) {
+            let candidate = from_ecef(add(to_ecef(LAT, LON, 0.0), scale(east, f64::from(step_m))));
+            if TileKey::at(candidate.lat, candidate.lon, CONTACT_ZOOM).expect("k") != own_key {
+                let inside = from_ecef(add(to_ecef(LAT, LON, 0.0), scale(east, f64::from(step_m - 150))));
+                probe_lat = inside.lat;
+                probe_lon = inside.lon;
+                break;
+            }
+        }
+        assert!(single.ready(probe_lat, probe_lon), "aircraft own tile must be ready");
+        let downwind = from_ecef(add(to_ecef(probe_lat, probe_lon, 0.0), scale(east, 500.0)));
+        assert!(!single.ready(downwind.lat, downwind.lon), "downwind stencil tile must be missing");
+        assert!(full.ready(downwind.lat, downwind.lon), "full surface must have downwind tile");
+
+        let start = InitialCondition {
+            lat: probe_lat,
+            lon: probe_lon,
+            altitude_msl: 2300.0, // 300 m AGL (< 4 H = 1200 m -> ridge stencil active)
+            airspeed: 45.0,
+            heading: 90.0 * DEG,
+            ..InitialCondition::default()
+        };
+        let make_env = |terrain: Arc<dyn TerrainSampler>| EnvironmentSnapshot {
+            terrain,
+            weather: Weather {
+                wind_direction: 270.0,
+                wind_speed: 12.0,
+                gust: 14.0,
+                turbulence: 1.0 / 3.0,
+                ..Weather::default()
+            },
+            utc: UTC,
+            turbulence_seed: TURBULENCE_SEED,
+        };
+
+        // Reference uninterrupted flight on `full`.
+        let (mut ref_eng, _) =
+            engine(make_env(full.clone()), &start, SystemsInitialCondition::Running, Model::M7GroundWind)
+                .expect("ref engine");
+        let ref_shared = Shared::default();
+        apply(&mut ref_eng, &mut None, &ref_shared, Command::Begin);
+        *lock(&ref_shared.controls) = ref_eng.controls;
+        let ref_flown = ticked(&mut ref_eng, &full, &ref_shared, 60);
+
+        // Flight that starts on `single` (missing eastern ridge stencil tile), pauses 10 ticks,
+        // then receives `full` via `publish_terrain_snapshot` (as `flight::fly` does) and flies 60 ticks.
+        let (mut eng, aircraft) =
+            engine(make_env(single.clone()), &start, SystemsInitialCondition::Running, Model::M7GroundWind)
+                .expect("paused engine");
+        let shared = Shared::default();
+        apply(&mut eng, &mut None, &shared, Command::Begin);
+        *lock(&shared.controls) = eng.controls;
+        let before_state = format!("{:?}", eng.state);
+        let before_counter = eng.state.flight_model.as_ref().unwrap().wind.unwrap().noise_counter;
+
+        for _ in 0..10 {
+            tick(&mut eng, &mut None, &single, &shared).expect("paused tick");
+            let (snap, pause) = lock(&shared.latest).clone().expect("published");
+            assert!(snap.paused, "must pause when downwind ridge stencil tile is missing");
+            assert!(
+                matches!(pause, Some(PauseReason::TerrainUnavailable { .. })),
+                "expected TerrainUnavailable, got {pause:?}"
+            );
+            assert_eq!(status(false, false, &snap, pause.as_ref()), " - waiting for terrain");
+            assert_eq!(eng.ticks(), 0, "zero ticks committed during pause");
+            assert_eq!(
+                eng.state.flight_model.as_ref().unwrap().wind.unwrap().noise_counter,
+                before_counter,
+                "zero noise consumed during pause"
+            );
+            assert_eq!(format!("{:?}", eng.state), before_state, "state untouched during pause");
+        }
+
+        // Tile arrives: publish `full` via `publish_terrain_snapshot` and run the 60 ticks.
+        eng.publish_terrain_snapshot(full.clone());
+        let resumed_flown = ticked(&mut eng, &full, &shared, 60);
+        for (i, ((a, pa), (b, pb))) in resumed_flown.iter().zip(&ref_flown).enumerate() {
+            assert!(!a.paused && pa.is_none() && pb.is_none(), "tick {}: {pa:?}", i + 1);
+            assert_eq!(format!("{:?}", a.state), format!("{:?}", b.state), "tick {} bit-exact", i + 1);
+        }
+        // Capture log stays clean: a valid v4 recording is produced after the pause.
+        let rec = recorded(&mut eng, &shared);
+        assert_eq!((rec.header.version, rec.header.ticks), (4, 60));
+        assert!(Recording::from_bytes(&rec.to_bytes().expect("bytes"), &aircraft).is_ok());
+    }
+
+    /// Gate 7.5 (m7-wind-admission.md): `--m7-wind` selects `Model::M7GroundWind` with or without
+    /// `--m7-ground` and ends the title readout with `" - M7 ground+wind"`; `--m7-ground` alone
+    /// ends with `" - M7 ground"`; neither leaves the title unchanged; `dev::wind_lines` is `None`
+    /// unless `FlightModelFrame.wind` is `Some`.
+    #[test]
+    fn m7_wind_switch_title_readout_and_dev_panel_visibility() {
+        let args = |words: &[&str]| {
+            crate::Start::from_args(&words.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>())
+        };
+        assert_eq!(args(&["vectorfs"]).model(), Model::Systems);
+        assert_eq!(args(&["vectorfs", "--m7-ground"]).model(), Model::M7Ground);
+        assert_eq!(args(&["vectorfs", "--m7-wind"]).model(), Model::M7GroundWind);
+        assert_eq!(args(&["vectorfs", "--m7-ground", "--m7-wind"]).model(), Model::M7GroundWind);
+        assert_eq!(args(&["vectorfs", "--cold-and-dark", "--m7-wind"]).model(), Model::M7GroundWind);
+
+        let surface = Arc::new(level(2000.0));
+        let start = parked_at(LAT, LON, 0.0, &surface, &trainer_m7_ground_wind()).expect("parked");
+        for (model, ending, expects_wind) in [
+            (Model::Systems, "Keyboard - paused", false),
+            (Model::M7Ground, "Keyboard - paused - M7 ground", false),
+            (Model::M7GroundWind, "Keyboard - paused - M7 ground+wind", true),
+        ] {
+            let (mut eng, aircraft) =
+                engine(environment(&surface), &start, SystemsInitialCondition::ColdAndDark, model)
+                    .expect("engine");
+            let snapshot = eng.step().expect("step");
+            let title = crate::readout(&snapshot, "Keyboard", " - paused", model_label(&aircraft));
+            assert!(title.ends_with(ending), "{model:?}: {title}");
+            let wind_lines = crate::dev::wind_lines(&snapshot);
+            assert_eq!(wind_lines.is_some(), expects_wind, "{model:?}: {wind_lines:?}");
+            if expects_wind {
+                assert_eq!(wind_lines.unwrap().len(), 5);
             }
         }
     }

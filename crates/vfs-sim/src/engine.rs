@@ -448,13 +448,22 @@ impl SimulationEngine {
         let ground = crate::ground::live::installed(&self.aircraft, &self.state);
         let wind_installed = crate::wind::field::installed(&self.aircraft, &self.state).is_some();
         let state = crate::dynamics::copy_without_flight_model(&self.state);
+        // A paused snapshot is read-only: sample through the unwrapped `self.terrain` so pausing on
+        // missing/streaming tiles never taints `CaptureLog` (`unavailable` / `unidentified_terrain`).
+        let paused_env;
+        let env = if self.paused {
+            paused_env = EnvironmentSnapshot { terrain: self.terrain.clone(), ..self.environment.clone() };
+            &paused_env
+        } else {
+            &self.environment
+        };
         let flight_model = match (ground, wind_installed) {
             (Some(profile), false) => Some(FlightModelFrame {
                 model_id: crate::ground::live::MODEL_ID.into(),
                 ground: Some(crate::ground::live::frame(
                     &self.state,
                     &controls,
-                    &self.environment,
+                    env,
                     &self.aircraft,
                     profile,
                 )?),
@@ -465,7 +474,7 @@ impl SimulationEngine {
                 ground: Some(crate::ground::live::frame(
                     &self.state,
                     &controls,
-                    &self.environment,
+                    env,
                     &self.aircraft,
                     profile,
                 )?),
@@ -481,7 +490,7 @@ impl SimulationEngine {
         };
         Ok(SimulationSnapshot {
             state: self.state.clone(),
-            sensors: self.sensors_at(&self.state, &controls, ground, None)?,
+            sensors: self.sensors_in(&self.state, &controls, env, ground, None)?,
             controls,
             autopilot: self.ap,
             paused: self.paused,
@@ -492,7 +501,7 @@ impl SimulationEngine {
             systems: crate::systems::frame_with_autopilot_legacy_view(
                 &state,
                 &controls,
-                &self.environment,
+                env,
                 &self.aircraft,
                 self.ap.enabled,
             )?,
@@ -514,11 +523,21 @@ impl SimulationEngine {
         ground: Option<&GroundHandlingDefinition>,
         precomputed: Option<(Geodetic, [Vec3; 3])>,
     ) -> Result<SensorFrame, SimError> {
+        self.sensors_in(s, controls, &self.environment, ground, precomputed)
+    }
+    fn sensors_in(
+        &self,
+        s: &SimulationState,
+        controls: &Controls,
+        env: &EnvironmentSnapshot,
+        ground: Option<&GroundHandlingDefinition>,
+        precomputed: Option<(Geodetic, [Vec3; 3])>,
+    ) -> Result<SensorFrame, SimError> {
         if let Some(wind_def) = crate::wind::field::installed(&self.aircraft, s) {
             let field = crate::wind::field::TickAirField::prepare_for_sensors(
                 wind_def,
                 s,
-                &self.environment,
+                env,
                 self.terrain.as_ref(),
                 &self.aircraft,
                 precomputed,
@@ -528,7 +547,7 @@ impl SimulationEngine {
                 Some(profile) => crate::ground::live::read_sensors(
                     s,
                     controls,
-                    &self.environment,
+                    env,
                     &self.aircraft,
                     profile,
                     self.ground_force,
@@ -538,7 +557,7 @@ impl SimulationEngine {
                     crate::sensors::read_sensors_with_force_legacy_view(
                         &view,
                         controls,
-                        &self.environment,
+                        env,
                         &self.aircraft,
                         None,
                     )
@@ -549,12 +568,12 @@ impl SimulationEngine {
             Some(profile) => crate::ground::live::read_sensors(
                 s,
                 controls,
-                &self.environment,
+                env,
                 &self.aircraft,
                 profile,
                 self.ground_force,
             ),
-            None => read_sensors(s, controls, &self.environment, &self.aircraft),
+            None => read_sensors(s, controls, env, &self.aircraft),
         }
     }
     fn contact_possible_at(&self, geo: Geodetic, ned: [Vec3; 3]) -> bool {
@@ -596,6 +615,22 @@ impl SimulationEngine {
                 let sample = self.environment.terrain.sample(geo.lat, geo.lon);
                 self.paused = true;
                 self.pause_reason = Some(PauseReason::TerrainUnavailable { tile_key: sample.tile_key });
+                return self.snapshot();
+            }
+            if let Some(ridge_def) =
+                crate::wind::field::installed(&self.aircraft, &self.state).and_then(|w| w.ridge.as_ref())
+                && let Some((lat, lon)) = crate::wind::ridge::missing_stencil_tile(
+                    ridge_def,
+                    geo,
+                    ned,
+                    self.environment.weather.wind_speed,
+                    self.environment.weather.wind_direction,
+                    self.terrain.as_ref(),
+                )
+            {
+                let tile_key = self.terrain.sample(lat, lon).tile_key;
+                self.paused = true;
+                self.pause_reason = Some(PauseReason::TerrainUnavailable { tile_key });
                 return self.snapshot();
             }
             self.checked_fault_inputs()?;
