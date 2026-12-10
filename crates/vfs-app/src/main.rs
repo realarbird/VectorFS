@@ -3,7 +3,9 @@
 //!
 //! The window flies the trainer from a three mile final over streamed terrain: Jackson Hole's
 //! runway 19, or wherever `--airport ICAO` and `--runway ID` say. `--cold-and-dark` parks it on
-//! that runway instead, engine stopped and switches off, to start from the cockpit. Arrow keys fly the yoke, A and D
+//! that runway instead, engine stopped and switches off, to start from the cockpit. `--m7-ground`
+//! flies M7's ground-only installation instead of the systems trainer, a development switch whose
+//! title ends " - M7 ground" (docs/design/m7-adapter-step6.md). Arrow keys fly the yoke, A and D
 //! the rudder, W and S the throttle, Q and E the trim, F steps the flaps and B holds the brakes.
 //! Space pauses, C steps the chase camera back and dragging orbits it. F1 puts you in the left seat,
 //! where dragging with the right button looks around, and F2 goes back outside. A controller works
@@ -193,7 +195,8 @@ fn capture_snow(season: dev::Season, utc_ms: f64, lat: f64, lon: f64) -> Option<
     }
 }
 
-/// Where a flight starts: `--airport`, `--runway` and `--cold-and-dark` from the command line.
+/// Where a flight starts: `--airport`, `--runway`, `--cold-and-dark` and `--m7-ground` from the
+/// command line.
 #[derive(Clone)]
 struct Start {
     airport: String,
@@ -201,13 +204,15 @@ struct Start {
     runway: Option<String>,
     /// Parked on the runway with the engine stopped and every switch off, rather than on final.
     cold: bool,
+    /// The window's flights fly M7's ground-only installation rather than the systems trainer.
+    m7_ground: bool,
     /// No sound device is opened.
     mute: bool,
 }
 
 impl Default for Start {
     fn default() -> Self {
-        Self { airport: START_AIRPORT.to_owned(), runway: None, cold: false, mute: false }
+        Self { airport: START_AIRPORT.to_owned(), runway: None, cold: false, m7_ground: false, mute: false }
     }
 }
 
@@ -219,8 +224,14 @@ impl Start {
             airport: value("--airport").unwrap_or_else(|| START_AIRPORT.to_owned()),
             runway: value("--runway"),
             cold: args.iter().any(|arg| arg == "--cold-and-dark"),
+            m7_ground: args.iter().any(|arg| arg == "--m7-ground"),
             mute: args.iter().any(|arg| arg == "--mute"),
         }
+    }
+
+    /// The aircraft the window's flights fly.
+    fn model(&self) -> flight::Model {
+        if self.m7_ground { flight::Model::M7Ground } else { flight::Model::Systems }
     }
 
     /// The world around the start airport, and the runway to fly to.
@@ -1326,7 +1337,14 @@ fn capture_flight(
     dev.set_season(season);
     capture.renderer_mut().add_overlay(Box::new(pass));
     let initial = flight::approach_start(&world.airport, &runway, &world.terrain().snapshot())?;
-    let flight = flight::Flight::start(world.terrain(), &initial, Running, Weather::default(), start_utc)?;
+    let flight = flight::Flight::start(
+        world.terrain(),
+        &initial,
+        Running,
+        Weather::default(),
+        start_utc,
+        flight::Model::Systems,
+    )?;
     flight.set_held(true);
     // At night the lights are on and the panel lit, as a pilot would have them.
     let base = if night { lit(flight.trimmed, &flight.aircraft) } else { flight.trimmed };
@@ -1431,7 +1449,7 @@ fn capture_flight(
         let pixels = capture.frame(&chase.inputs(&snapshot, 1.0 / 30.0))?;
         let Some(since) = released.map(|at| at.elapsed()) else { continue };
         if since >= next_line {
-            println!("{:4.1} s  {}", since.as_secs_f32(), readout(&snapshot, "hands off", ""));
+            println!("{:4.1} s  {}", since.as_secs_f32(), readout(&snapshot, "hands off", "", ""));
             next_line += Duration::from_secs(2);
         }
         if since >= next_shot {
@@ -1511,6 +1529,7 @@ fn capture_flight(
             timing,
             times: &times,
         },
+        ground: flight.ground(),
     };
     dev.open = true;
     let mut mapping = vfs_input::AxisMapping::default();
@@ -1622,12 +1641,13 @@ impl Chase {
     }
 }
 
-/// Flight readout in the title bar until the developer overlay is native.
-fn readout(snapshot: &SimulationSnapshot, device: &str, status: &str) -> String {
+/// Flight readout in the title bar until the developer overlay is native. It ends with `model`,
+/// `flight::model_label`'s name for the aircraft flying.
+fn readout(snapshot: &SimulationSnapshot, device: &str, status: &str, model: &str) -> String {
     let s = &snapshot.sensors;
     let c = &snapshot.controls;
     format!(
-        "VectorFS - {:.0} kt, {:.0} ft, {:+.0} fpm, heading {:03.0}, throttle {:.0}%, flaps {:.0}°, trim {:+.2} - {device}{status}",
+        "VectorFS - {:.0} kt, {:.0} ft, {:+.0} fpm, heading {:03.0}, throttle {:.0}%, flaps {:.0}°, trim {:+.2} - {device}{status}{model}",
         s.ias / KNOT,
         s.altitude_indicated / FOOT,
         s.vertical_speed / FOOT * 60.0,
@@ -1862,14 +1882,20 @@ impl Shell {
     fn fly_from(&mut self, runway: &str, weather: Weather) -> Result<()> {
         let world = self.world.as_ref().context("no world")?;
         let surface = world.terrain().snapshot();
+        let model = self.start.model();
         let (start, condition) = if self.start.cold {
-            let aircraft = vfs_sim::aircraft::trainer_with_systems();
-            (flight::runway_start(&world.airport, runway, &surface, &aircraft)?, ColdAndDark)
+            (flight::runway_start(&world.airport, runway, &surface, &model.aircraft())?, ColdAndDark)
         } else {
             (flight::approach_start(&world.airport, runway, &surface)?, Running)
         };
-        let flight =
-            flight::Flight::start(world.terrain(), &start, condition, weather, flight::afternoon_utc())?;
+        let flight = flight::Flight::start(
+            world.terrain(),
+            &start,
+            condition,
+            weather,
+            flight::afternoon_utc(),
+            model,
+        )?;
         // Only once the flight has started: a start that fails leaves the old runways drawn, as the
         // world goes back to the old airport.
         self.weather = weather;
@@ -2087,7 +2113,7 @@ impl Shell {
             grip.tick(dt, &mut self.input);
         }
         flight.set_controls(self.input.poll(dt, pad.as_ref()));
-        let Some(snapshot) = flight.snapshot() else { return Ok(Vec::new()) };
+        let Some((snapshot, pause)) = flight.published() else { return Ok(Vec::new()) };
         let s = &snapshot.sensors;
         world.update(
             Some([s.location.lat, s.location.lon, s.track * DEG, s.ground_speed]),
@@ -2197,18 +2223,9 @@ impl Shell {
             });
             tooltip.show(text.as_deref(), pointed.unwrap_or_default());
         }
-        let status = if self.waiting_for_terrain {
-            " - loading terrain"
-        } else if snapshot.state.crashed {
-            " - crashed"
-        } else if flight.held() {
-            " - paused"
-        } else if snapshot.paused {
-            " - waiting for terrain"
-        } else {
-            ""
-        };
-        window.set_title(&readout(&snapshot, &self.input.device, status));
+        let status = flight::status(self.waiting_for_terrain, flight.held(), &snapshot, pause.as_ref());
+        let model = flight::model_label(&flight.aircraft);
+        window.set_title(&readout(&snapshot, &self.input.device, status, model));
         if let Some(speaker) = &self.speaker {
             let listener = if self.in_cockpit { Listener::Cabin } else { Listener::Exterior };
             let active = !self.waiting_for_terrain && !flight.held() && !snapshot.paused;
@@ -2240,6 +2257,7 @@ impl Shell {
                         timing: self.gpu_timing,
                         times: &self.gpu_times,
                     },
+                    ground: flight.ground(),
                 };
                 dev.run(Some(window), &view, &mut self.input.mapping)
             }
