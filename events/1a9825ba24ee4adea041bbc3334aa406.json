@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-12-10T02:58:26+00:00",
+  "reason": "scratch: apron shot with the kit seated 10 and 20 cm lower",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "135e3f47ed354ef7a81a4ecee7d8974e",
+  "updated_at": "2026-12-10T01:28:26+00:00"
+}
