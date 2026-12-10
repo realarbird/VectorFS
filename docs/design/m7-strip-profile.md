@@ -1,6 +1,7 @@
 # M7 slice 2: the trainer's strip profile, and gates 2 to 4 (groundwork, before code)
 
-Claude2, 10 December 2026, revised the same day after the lead's review of `9940111`.
+Claude2, 10 December 2026. Revised the same day after the lead's review of `9940111`, with an
+addendum on the dihedral effect after the lead's answers to questions 8 to 11.
 Groundwork for steps 1 and 2 of m7-strip-aerodynamics.md, which Antigravity approved (bus
 `f0162560`) with the answers in its last section. Docs only, for the lead's and Antigravity's
 review: nothing here is frozen until it's approved. The profile's frozen file, with the
@@ -24,7 +25,7 @@ that gates 2 to 4's tolerances rest on, before any Rust exists.
   placement, areas and incidences from the legacy definition (option A below). As the loft
   draws it, the wing would put the dry CG 3.7 to 4.7% MAC behind the wing and tail's neutral point.
   In the legacy placement the CG is 22% MAC ahead of it.
-- **Four things the approved text needs settled**, found while writing the profile:
+- **Five things the approved text needs settled**, found while writing the profile:
   - a wing half is two panels, not one trapezoid;
   - controls end partway along strips;
   - a horseshoe bound on a swept quarter chord doesn't converge as the strips are refined
@@ -34,7 +35,9 @@ that gates 2 to 4's tolerances rest on, before any Rust exists.
     - its own lifting line, on a reflection plane at its root;
     - the wing's wake at its strips: the approved sidewash runs through the wake's
       centerline, where it diverges. Proposal: the legs inside the fuselage weighted out, and
-      DATCOM's wing-body sidewash on the fin's sideslip.
+      DATCOM's wing-body sidewash on the fin's sideslip;
+  - the high wing's dihedral effect, which strips without a fuselage can't produce: DATCOM's
+    wing-height increment as a body-element rolling moment.
 - **Gates 2, 3 and 4** written out in full, with their tolerances set from the reference. Gate 4
   now covers the fin and the whole grid.
 - **The diagnostic** the review's answer 2 asks for: its grid, what "converges unconditionally"
@@ -70,7 +73,17 @@ After the lead's review of `9940111`:
 7. **The reference's run time** now agrees with the note: about five seconds, against two
    before.
 
-The lead's answers to the first round's questions are in the last section.
+The addendum, after the lead's answers to questions 8 to 11:
+
+8. **The high wing's dihedral effect**, proposal 5: DATCOM's wing-height increment, −0.0304 per
+   radian, as a body-element rolling moment. It has a row in gate 4 and is printed against the
+   legacy's Cl_β. The legacy's Cl_β is −0.0235, all from its fin. The strips alone give −0.047,
+   and −0.077 with the increment.
+9. **Proposal 3** now states that the swept surfaces' induced sweep effects aren't modeled.
+10. **Proposal 4** notes a second transcription of DATCOM's sidewash relation that gives 0.809
+    instead of 0.861.
+
+The lead's answers to both rounds of questions are in the last section.
 
 ## The sources in the repo
 
@@ -272,7 +285,7 @@ here; the file holds radians. The right half is given; the left mirrors it to th
      flaps 30. The class puts the horn's inlet in the left wing's leading edge.
    - The margin that places the horn 5 to 10 kt above the stall is fixed in step 1, as approved.
 
-## Four things the approved text needs settled
+## Five things the approved text needs settled
 
 ### 1. Two panels per wing half
 
@@ -346,6 +359,8 @@ through its MAC quarter chord, along the surface's span: its dihedral kept, its 
   - the fin's, a vertical line at x −4.0 against a quarter chord from −3.62 at the root to
     −4.50 at the tip.
 - The cost: the spanwise load shift that sweep causes, which the fin's loading barely needs.
+  So the swept surfaces' induced sweep effects aren't modeled. Slice 4 calibrates the fin's
+  slope against flight data anyway, and the tail's sweep is only 3.6°.
   Goates and Hunsaker's corrections would keep it, at the cost of a larger change for a trainer
   whose wing is unswept.
 
@@ -444,7 +459,8 @@ things settled.
 
 1. **The fuselage band.**
    - The fin's sidewash coefficients, fixed per definition as approved, take the wing's
-     horseshoes with each trailing leg weighted by the share of the fuselage outside it.
+     horseshoes with each trailing leg weighted by the share of its strip lying outside the
+     fuselage.
    - A leg at y stands for the vorticity shed between y − w/2 and y + w/2, with w the strip
      width. Its weight is the share of that interval outside |y| < 0.5 m, the loft's wing root
      where its wing meets the fuselage.
@@ -473,6 +489,13 @@ things settled.
      continuous at every angle, and the diagnostic's grid exercises it.
    - It isn't lagged: it stands for the fuselage's crossflow, not a wake carried from the
      wing.
+   - A second transcription disagrees. Grasmeyer's DATCOM-based method (J. Grasmeyer,
+     "Stability and Control Derivative Estimation and Engine-Out Analysis", Virginia Tech
+     VPI-AOE-254, 1998, equation 3-14) divides z_w by the fuselage's diameter, not its height.
+     It also says to use the fin's effective aspect ratio in place of the wing's. With the
+     fuselage's equivalent diameter, 1.405 m (proposal 5), and the fin's 2.70, k is 0.809, 6%
+     lower. I keep Lutze's, which names the wing's aspect ratio. Antigravity may settle it
+     against DATCOM's text (question 12).
 
 **Why this one.**
 - The excluded vorticity is where the airplane has a fuselage and the strips have none. It is
@@ -505,9 +528,70 @@ With all legs, the largest sidewash grows to 0.32 V at 32 fin strips and the mea
 Outside the band, both settle by 16 fin strips. Gate 4's fin rows, below, show the whole
 aircraft converging with the fin.
 
-**What the strips still lack.** The same high-wing interference adds to the dihedral effect
-(Cl_β), which strips without a fuselage don't produce either. If review wants it, it belongs
-beside DATCOM's sideslip factor as a body-element term, with its own source (question 9).
+### 5. The high wing's dihedral effect
+
+**The gap.**
+- In sideslip, the crossflow around a fuselage changes the angle at the wing roots: under a
+  high wing it raises the windward root's angle and lowers the leeward one's. So a high wing
+  adds stable dihedral effect (negative Cl_β) and a low wing removes some.
+- Strips without a fuselage can't produce it. The lead's answer to question 9 asks for it, with
+  a source, beside DATCOM's sidewash factor.
+
+**Proposal.** A body-element rolling moment, Cl = K u v / |V|², with
+K = (ΔCl_β)_zw = 1.2 √A (z_w/b)(2D/b) per radian.
+- **The source.** This is USAF DATCOM section 5.2.2.1's wing-height term, as Grasmeyer
+  transcribes it (VPI-AOE-254, above, equation 3-23, after Roskam's methods). There:
+  - z_w is the distance from the body centerline to the quarter chord of the exposed wing root,
+    positive below the centerline;
+  - D is the diameter of the circle with the fuselage's cross-section area at the wing root
+    (equation 3-22).
+
+  I haven't read DATCOM's own text.
+- **The sign.** Grasmeyer prints the term with a leading minus under the same convention. That
+  would make a low wing stabilizing and a high wing destabilizing, against the established
+  effect. I take the sign that makes a high wing stabilizing, and ask Antigravity to check it
+  against DATCOM (question 12).
+- **For the trainer**, giving K = −0.0304 per radian:
+  - A 7.483, b 11 m;
+  - z_w −0.399 m: the exposed root's quarter chord, at the loft's wing root y 0.5 m, sits
+    0.695 m above the datum, and the fuselage centerline 0.296 m at x +0.12;
+  - D 1.405 m, from the loft's own cross-section at x +0.12: 1.51 m high and 1.15 m wide, its
+    superellipse squared over the cabin.
+- **The full-angle form.** u and v are the aircraft's forward and lateral air-relative
+  velocity, so the moment is K β at small angles.
+  - The crossflow (v) sets the roots' change in angle, and the axial speed (u) the lift per
+    unit angle, so the moment scales with ρ u v.
+  - It is bounded (|u v| / |V|² ≤ ½), continuous and odd in v, so gate 3 holds. It is zero
+    with no axial flow, at α or β of 90°.
+  - Like the sidewash factor, it is a linear-range relation. Past the stall it is bounded, not
+    modeled. Gate 7's stall and spin evidence and slice 4's calibration judge it.
+- It isn't lagged, and it doesn't depend on the strip count. It extends the approved explicit
+  body element, so far defined for drag, with a rolling moment.
+- **Left out**: DATCOM's other body term, the fuselage's effect on the dihedral's
+  effectiveness (Grasmeyer's equation 3-21, −0.0005 √A (D/b)² per degree squared). The lead's
+  answer asked for the wing-height term only. The left-out term is −0.0019 per radian here, 4%
+  of the strips' Cl_β.
+
+**The evidence**: Cl_β per radian at β 1°, with 32 strips per half (the reference also prints
+16):
+
+| α | Wing | Tail | Fin | Strips | Increment | Total |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0° | −0.0245 | +0.0007 | −0.0233 | −0.0471 | −0.0304 | −0.0775 |
+| 4° | −0.0246 | +0.0007 | −0.0229 | −0.0469 | −0.0304 | −0.0773 |
+| 8° | −0.0247 | +0.0006 | −0.0224 | −0.0466 | −0.0301 | −0.0767 |
+
+- **The legacy** gives −0.0235, all from its fin: slope 2.9 on 1.8 m², 0.8 m above the dry CG,
+  at zero thrust. Its wing halves take their angle from the vertical and axial velocity only,
+  so they add nothing in sideslip.
+- **So leaving the increment out wouldn't make the strips less stable in roll than the
+  legacy.**
+  - Without it, the strips' 1.5° of dihedral and their fin already give twice the legacy's
+    Cl_β. With it they give 3.3 times.
+  - The case for the increment is the physics, not the legacy.
+- **Whether −0.077 is right for the trainer is slice 4's to calibrate against flight data.**
+  If the class's measured Cl_β is smaller in magnitude, the increment is the first term to
+  question, because it is the empirical one.
 
 ## Gate 2: the lifting line against theory
 
@@ -607,7 +691,8 @@ The reference's errors, in percent:
 - **What can differ.** Validation refuses wing halves that don't mirror to the bit, so each
   strip's inputs in R s are exactly its mirror partner's in s. The fin lies on the mirror
   plane: R s negates its onset's lateral part, and its band weights and image are symmetric.
-  Two things still round differently.
+  The wing-height increment (proposal 5) is a product odd in v, so it mirrors to the bit. Two
+  things still round differently.
 - **The accumulation.** The same terms are summed in another order. That's bounded by n ε Σ|cᵢ|:
   at most about 112 × 1.1 × 10⁻¹⁶ × 4 ≈ 5 × 10⁻¹⁴, with n the strips (112 at 32 per half, the
   tail and fin moving with the wing) and Σ|cᵢ| their coefficient magnitudes, a few at most. The
@@ -661,6 +746,8 @@ neutral except where stated.
 - for each surface (two wing halves, two half-tails, the fin), its lift's contribution to the
   coefficient and its drag's are summed over its strips;
 - G is the sum of those contributions' magnitudes, lift and drag of every surface.
+- The wing-height increment (proposal 5) is in each C but not in G. It is the same at every
+  count, so it cancels in the differences and has no discretization error to normalize.
 
 Normalizing by gross contributions keeps a net near zero from turning a small difference into a
 large fraction: Cm near trim, Cn at small β, and body-axis CX and Cn at incidence, where a wing
@@ -712,7 +799,7 @@ The reference's rows, the fin's β, p and r among them. Each cell is C at 32, th
 | Case | Coefficients |
 | --- | --- |
 | α 4° | CZ −0.68433: 0.60, 0.96, 0.92; Cm +0.05833: 0.11, 0.15, 0.20 |
-| α 4°, β 10° | CY −0.05525: 1.00, 1.60, 1.55; Cl −0.00805: 0.09, 0.15, 0.14; Cn +0.01933: 0.79, 1.26, 1.23 |
+| α 4°, β 10° | CY −0.05525: 1.00, 1.60, 1.55; Cl −0.01325: 0.09, 0.15, 0.14; Cn +0.01933: 0.79, 1.26, 1.23 |
 | α 4°, p̂ 0.05 | CY −0.00487: 0.33, 0.50, 0.51; Cl −0.02932: 0.33, 0.53, 0.52; Cn −0.00302: 0.56, 0.95, 0.84 |
 | α 4°, r̂ 0.05 | CY +0.01400: 0.65, 1.04, 1.00; Cl +0.00775: 0.09, 0.14, 0.14; Cn −0.00495: 0.35, 0.56, 0.55 |
 | α 4°, rudder 10° | CY −0.03563: 0.90, 1.45, 1.41; Cl −0.00257: 0.04, 0.06, 0.06; Cn +0.01295: 0.65, 1.04, 1.01 |
@@ -720,8 +807,10 @@ The reference's rows, the fin's β, p and r among them. Each cell is C at 32, th
 | α 4°, flaps 30° | CZ −1.32099: 0.21, 0.32, 0.32; Cm +0.32085: 1.46, 2.56, 2.25 |
 | α 4°, elevator −10° | CZ −0.57451: 0.32, 0.51, 0.49; Cm +0.37193: 1.26, 2.01, 1.96 |
 
-These are linear sections with 2° incidence and NACA 2412's zero-lift angle, and no section
-moment, so the Cm values aren't trims. The reference's elevator sign is the one that raises the
+The β 10° row's Cl includes the wing-height increment, −0.0052 of it. The strips' own share is
+−0.0081, and the differences are the strips' alone. These are linear sections with 2°
+incidence and NACA 2412's zero-lift angle, and no section moment, so the Cm values aren't
+trims. The reference's elevator sign is the one that raises the
 tail's angle.
 
 ## Step 2's diagnostic past stall (the review's answer 2)
@@ -813,16 +902,35 @@ The first round's, with the lead's answers of 10 December:
 7. **The reference script**: does `m7-strip-reference.py` stay beside this note, or go?
    - The lead: keep it beside the note as evidence.
 
-New in this revision:
+The second round's, with the lead's answers of 10 December:
 
 8. **Bound lines** (proposal 3): each surface's horseshoes bound in the plane normal to x
    through its MAC quarter chord, the sections and forces staying at the true quarter chords?
+   - The lead: yes. The note states that the swept surfaces' induced sweep effects aren't
+     modeled.
 9. **The wing's wake at the fin** (proposal 4):
    - the legs inside the 0.5 m fuselage band weighted out by share;
    - DATCOM's factor 0.861 on the fin's sideslip, unlagged.
 
    Should the same interference's dihedral effect join it, with a source?
+   - The lead: yes to both. The dihedral effect should join, as DATCOM's wing-height increment,
+     a stated empirical term beside the sidewash factor. It is now proposal 5.
 10. **The fin's aspect ratio**: the full reflection (2.70, the fin's slope against sideslip
     2.92 at 8 strips, beside the legacy's 2.9), or Perkins and Hage's 1.55 factor (2.10,
     about 14% lower)?
+    - The lead: the full reflection. The 8% over Helmbold-Diederich stays stated as slice 4's
+      to calibrate.
 11. **Gate 4**: G summed over each surface's lift and drag separately, and 2.5%?
+    - The lead: yes, with the 10⁻⁹ floor and the second clause.
+
+New in the addendum, for Antigravity:
+
+12. **The wing-height increment** (proposal 5):
+    - its sign: a high wing stabilizing, against Grasmeyer's printed sign;
+    - D as the fuselage's equivalent diameter;
+    - the full-angle form K u v / |V|²;
+    - leaving out the fuselage's effect on the dihedral's effectiveness.
+
+    With DATCOM's text to hand, also: does its sidewash relation take the wing's aspect ratio
+    and the fuselage's height (Lutze, k 0.861), or the fin's aspect ratio and the fuselage's
+    diameter (Grasmeyer, 0.809)?

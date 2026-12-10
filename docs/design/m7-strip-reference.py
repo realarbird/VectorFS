@@ -12,14 +12,16 @@ proposals:
 - the wing solved alone, the tail and fin fed by the wing's wake one way and at steady state
   (the approved lag states settled); the fin's root on a reflection plane; the wing's trailing
   legs inside the fuselage band weighted out of the fin's sidewash; DATCOM's sidewash factor on
-  the fin's sideslip;
+  the fin's sideslip; DATCOM's wing-height increment to the dihedral effect as a body rolling
+  moment;
 - linear sections (a0 = 2 pi, stated zero-lift angles), no profile drag, no section moment.
 
 The note uses it for the profile's derived numbers, the expected discretization error that
-sets gates 2 and 4's tolerances, the conditioning that sets gate 3's rounding bound, and the
-fin's evidence. Standard library only; `python3 -I docs/design/m7-strip-reference.py` prints
-every number the note quotes, in about five seconds, except the lead's probe of the fin's
-sidewash, which the note reproduces with the previous version (wing and tail solved together).
+sets gates 2 and 4's tolerances, the conditioning that sets gate 3's rounding bound, the
+fin's evidence, and the dihedral effect against the legacy's. Standard library only;
+`python3 -I docs/design/m7-strip-reference.py` prints every number the note quotes, in about
+five seconds, except the lead's probe of the fin's sidewash, which the note reproduces with the
+previous version (wing and tail solved together).
 
 Frames: the solver works in a reference frame with x aft from the wing's quarter chord, y
 right and z up from the wing's root chord plane. The profile's numbers are in body FRD (x
@@ -384,18 +386,28 @@ def fin(n, g, frame, rud=0.0, swept=False, image=True):
     return out
 
 
+def station(x):
+    """The loft's fuselage station at x, linearly interpolated: (top, bottom, half-width), heights above the datum."""
+    for (x0, t0, b0, w0), (x1, t1, b1, w1) in zip(FUSELAGE, FUSELAGE[1:]):
+        if x1 <= x <= x0:
+            t = (x0 - x) / (x0 - x1)
+            return t0 + t * (t1 - t0), b0 + t * (b1 - b0), w0 + t * (w1 - w0)
+    raise ValueError(x)
+
+
+def wing_height(y):
+    """Option A's wing chord plane height above the datum at span station y (1.5 deg dihedral through the legacy point)."""
+    return -(WING_POS[2] + (2.6 - y) * math.tan(W_DIH))
+
+
 def datcom_sidewash(verbose=False):
     """(1 - d sigma / d beta) eta_v = 0.724 + 3.06 (S_v/S) / (1 + cos Lambda_c/4) + 0.4 z_w / h + 0.009 AR (USAF DATCOM, as
     given in F. H. Lutze's Virginia Tech AOE 3134 notes, "Roll and Yaw Moments and Stability", eq. 29). z_w: the wing root
     quarter chord below the fuselage centerline at its station; h: the fuselage's greatest height; both from the loft's
     fuselage stations, the wing root quarter chord at option A's height."""
-    x = WING_POS[0]
-    for (x0, t0, b0, _), (x1, t1, b1, _) in zip(FUSELAGE, FUSELAGE[1:]):
-        if x1 <= x <= x0:
-            t = (x0 - x) / (x0 - x1)
-            top, bottom = t0 + t * (t1 - t0), b0 + t * (b1 - b0)
+    top, bottom, _ = station(WING_POS[0])
     h = max(t_ - b_ for _, t_, b_, _ in FUSELAGE)
-    z_root = -(WING_POS[2] + 2.6 * math.tan(W_DIH))  # height above the datum
+    z_root = wing_height(0.0)
     z_w = 0.5 * (top + bottom) - z_root
     ar = B_REF**2 / S_REF
     k = 0.724 + 3.06 * (FIN_AREA / S_REF) / 2.0 + 0.4 * z_w / h + 0.009 * ar
@@ -403,10 +415,67 @@ def datcom_sidewash(verbose=False):
         print(f"DATCOM's sidewash factor: S_v/S {FIN_AREA / S_REF:.4f}, wing c/4 sweep 0, z_w {z_w:+.4f} m (root c/4 {z_root:.4f} above the datum,"
               f" fuselage centerline {0.5 * (top + bottom):.4f}), h {h:.2f} m, z_w/h {z_w / h:+.4f}, AR {ar:.3f}:"
               f" 0.724 {3.06 * FIN_AREA / S_REF / 2:+.4f} {0.4 * z_w / h:+.4f} {0.009 * ar:+.4f} = {k:.4f}")
+        d = equivalent_diameter(WING_POS[0])
+        ar_fin = 2 * (F_SPAN[1] - F_SPAN[0]) ** 2 / FIN_AREA  # the fin's aspect ratio on its reflection plane
+        alt = 0.724 + 3.06 * (FIN_AREA / S_REF) / 2.0 + 0.4 * z_w / d + 0.009 * ar_fin
+        print(f"  Grasmeyer's transcription (VPI-AOE-254, eq. 3-14: z_w over the fuselage's equivalent diameter {d:.4f}, and the fin's"
+              f" aspect ratio, here {ar_fin:.2f} on its reflection plane, for the wing's): {alt:.4f}")
+    return k
+
+
+def equivalent_diameter(x, n=3600):
+    """The diameter of the circle with the loft fuselage's cross-section area at x (Grasmeyer, VPI-AOE-254, eq. 3-22,
+    after Roskam): the loft's ring (build_exterior.py, fuselage_surface_point) is a signed-power superellipse whose
+    exponent the cabin and cowl blends lower; integrated by the shoelace formula."""
+    top, bottom, half = station(x)
+    hy = 0.5 * (top - bottom)
+    cabin = math.exp(-(((x + 0.15) / 1.15) ** 2))
+    cowl = min(1.0, max(0.0, (x - 1.02) / (2.17 - 1.02)))
+    p = min(0.77, max(0.52, 0.77 - 0.19 * cabin - 0.12 * cowl))
+    pts = []
+    for i in range(n):
+        ang = 2 * PI * i / n
+        ca, sa = math.cos(ang), math.sin(ang)
+        sy = ca * ((ca * ca + 0.04) / 1.04) ** (0.5 * (p - 1.0))
+        sz = sa * ((sa * sa + 0.04) / 1.04) ** (0.5 * (p - 1.0))
+        pts.append((hy * sy, half * sz))
+    area = 0.5 * abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1])))
+    return math.sqrt(area / 0.7854)
+
+
+def wing_height_increment(verbose=False):
+    """(Delta Cl_beta)_zw = 1.2 sqrt(A) (z_w / b) (2 D / b) per radian: USAF DATCOM section 5.2.2.1's wing-height term, as
+    Grasmeyer (VPI-AOE-254, 1998, eq. 3-23, after Roskam) transcribes it. z_w: the exposed root's quarter chord below the
+    fuselage centerline (negative for this high wing); D: the fuselage's equivalent diameter at the wing root. The sign
+    is the one that makes a high wing stabilizing (Grasmeyer prints the opposite sign with the same convention)."""
+    top, bottom, _ = station(WING_POS[0])
+    z_root = wing_height(FUSELAGE_SIDE)
+    z_w = 0.5 * (top + bottom) - z_root
+    d = equivalent_diameter(WING_POS[0])
+    ar = B_REF**2 / S_REF
+    k = 1.2 * math.sqrt(ar) * (z_w / B_REF) * (2 * d / B_REF)
+    if verbose:
+        dgam = -0.0005 * math.sqrt(ar) * (d / B_REF) ** 2 * 1.5 * 180 / PI
+        print(f"DATCOM's wing-height increment: AR {ar:.3f}, b {B_REF} m, z_w {z_w:+.4f} m (exposed root c/4 at y {FUSELAGE_SIDE}:"
+              f" {z_root:.4f} above the datum; fuselage centerline {0.5 * (top + bottom):.4f}), D {d:.4f} m: {k:+.5f} per rad")
+        print(f"  DATCOM's fuselage effect on the dihedral (Grasmeyer eq. 3-21, -0.0005 sqrt(A) (D/b)^2 per deg^2, 1.5 deg), left out:"
+              f" {dgam:+.5f} per rad")
     return k
 
 
 K_SIGMA = datcom_sidewash()
+K_ZW = wing_height_increment()
+
+
+def body_increment(vinf):
+    """The wing-height increment as a body-element rolling moment: Cl = K_ZW u v / |V|^2, u and v the aircraft's forward
+    and rightward air-relative velocity (the freestream here runs aft and leftward). K_ZW beta at small angles; bounded,
+    continuous, odd in v, zero at u = 0. The six coefficients (CX, CY, CZ, Cl, Cm, Cn)."""
+    return (0.0, 0.0, 0.0, K_ZW * vinf[0] * -vinf[1] / dot(vinf, vinf), 0.0, 0.0)
+
+
+def with_body(c, vinf):
+    return tuple(x + y for x, y in zip(c, body_increment(vinf)))
 
 
 def band_weight(n_half, cut=False):
@@ -622,9 +691,10 @@ def gate4(geo):
     for name, a, b, rates, kw in cases:
         c, G = {}, None
         for n in (12, 16, 32):
-            res, _, datum = evaluate(n, geo, vel(D(a), D(b)), rates, **kw)
+            v = vel(D(a), D(b))
+            res, _, datum = evaluate(n, geo, v, rates, **kw)
             parts = contributions(res, datum, geo["mac"])
-            c[n] = totals(parts)
+            c[n] = with_body(totals(parts), v)
             if n == 32:
                 G = gross(parts)
         for i, lab in enumerate(LABELS):
@@ -638,7 +708,7 @@ def gate4(geo):
     for lab in LABELS:
         print(f"  {lab}: {100 * worst16[lab][0]:.2f}% ({worst16[lab][1]}); {100 * worst12[lab][0]:.2f}% ({worst12[lab][1]})")
     print(f"cases outside 2.5% G or with 16 worse than 12: {failures if failures else 'none'}")
-    print("rows: C at 32, then |C16 - C32|, |C12 - C32| and |C16 - C64| over G:")
+    print("rows: C at 32 (the wing-height increment included; G is the strips' alone), then |C16 - C32|, |C12 - C32| and |C16 - C64| over G:")
     rows = (("alpha 4", 4, 0, (0, 0, 0), {}, ("CZ", "Cm")),
             ("alpha 4, beta 10", 4, 10, (0, 0, 0), {}, ("CY", "Cl", "Cn")),
             ("alpha 4, p^ 0.05", 4, 0, (0.05 * GRID_RATE, 0, 0), {}, ("CY", "Cl", "Cn")),
@@ -650,9 +720,10 @@ def gate4(geo):
     for name, a, b, rates, kw, labs in rows:
         c, G = {}, None
         for n in (12, 16, 32, 64):
-            res, _, datum = evaluate(n, geo, vel(D(a), D(b)), rates, **kw)
+            v = vel(D(a), D(b))
+            res, _, datum = evaluate(n, geo, v, rates, **kw)
             parts = contributions(res, datum, geo["mac"])
-            c[n] = totals(parts)
+            c[n] = with_body(totals(parts), v)
             if n == 32:
                 G = gross(parts)
         cells = []
@@ -722,6 +793,29 @@ def fin_evidence(geo):
     print(f"the fin's slope against sideslip with it: 8 strips {slope[8] * K_SIGMA:.3f}, extrapolated {ext * K_SIGMA:.3f}")
 
 
+def roll_evidence(geo):
+    print("== The dihedral effect, Cl_beta per radian (beta 1 deg, wing 16 and 32 per half) ==")
+    wing_height_increment(verbose=True)
+    for a in (0, 4, 8):
+        cells = []
+        for n in (16, 32):
+            v = vel(D(a), D(1.0))
+            res, _, datum = evaluate(n, geo, v, (0, 0, 0))
+            parts = contributions(res, datum, geo["mac"])
+            by = {}
+            for surf, lv, dv in parts:
+                key = surf.split()[0]
+                by[key] = by.get(key, 0.0) + (lv[3] + dv[3]) / D(1.0)
+            strips = sum(by.values())
+            inc = body_increment(v)[3] / D(1.0)
+            cells.append(f"{n}: wing {by['wing']:+.4f} tail {by['tail']:+.4f} fin {by['fin']:+.4f} strips {strips:+.4f},"
+                         f" increment {inc:+.4f}, total {strips + inc:+.4f}")
+        print(f"alpha {a}: " + "; ".join(cells))
+    legacy = -2.9 * FIN_AREA * -FIN_POS[2] / (S_REF * B_REF)
+    print(f"the legacy model: {legacy:+.4f}, its fin alone (slope 2.9, 1.8 m2, 0.8 m above the dry CG, no thrust);"
+          " its wing halves' angles ignore the lateral velocity, so they add none")
+
+
 if __name__ == "__main__":
     geo = profile()
     placement(geo)
@@ -730,3 +824,4 @@ if __name__ == "__main__":
     gate3(geo)
     gate4(geo)
     fin_evidence(geo)
+    roll_evidence(geo)
