@@ -406,13 +406,10 @@ pub(crate) fn finish(
         crank = 0.0;
     }
     let air = atmosphere(out, env);
-    #[cfg(test)]
     let air_vel = crate::wind::field::active_field().map_or_else(
         || crate::aerodynamics::wind_at(env, out.time, out.position),
         |f| f.air_at_cg(out.position),
     );
-    #[cfg(not(test))]
-    let air_vel = crate::aerodynamics::wind_at(env, out.time, out.position);
     let speed = norm(sub(out.velocity, air_vel));
     let mix = mixture(command, d);
     let heat = lerp(1.0, d.engine.carb_heat_power_factor, command.engine.carb_heat);
@@ -483,15 +480,26 @@ pub fn frame(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
 ) -> Result<Option<SystemsFrame>, SimError> {
-    frame_with_autopilot(s, c, env, a, false)
+    frame_inner(s, c, env, a, false, true)
 }
 
-pub(crate) fn frame_with_autopilot(
+pub(crate) fn frame_with_autopilot_legacy_view(
     s: &SimulationState,
     c: &Controls,
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
     autopilot: bool,
+) -> Result<Option<SystemsFrame>, SimError> {
+    frame_inner(s, c, env, a, autopilot, false)
+}
+
+fn frame_inner(
+    s: &SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+    autopilot: bool,
+    check_flight_model: bool,
 ) -> Result<Option<SystemsFrame>, SimError> {
     checked_pair(s, c, a)?;
     let Some(d) = &a.systems else { return Ok(None) };
@@ -504,7 +512,11 @@ pub(crate) fn frame_with_autopilot(
         crate::dynamics::PHYSICS_DT,
         electrical::Demand::new(s, c, a, autopilot),
     );
-    let force = crate::aerodynamics::evaluate_forces(s, c, env, a)?;
+    let force = if check_flight_model {
+        crate::aerodynamics::evaluate_forces(s, c, env, a)?
+    } else {
+        crate::aerodynamics::evaluate_forces_legacy_view(s, c, env, a)?
+    };
     let starved = !can_burn(s, command, d)
         && (available(s, command, d) <= 0.0 || sys.fuel.feed_pressure_pa < d.fuel.minimum_feed_pressure_pa);
     let masses = tank_masses(s, d)?;

@@ -221,16 +221,11 @@ impl Recording {
         let mut bytes = Vec::new();
         encode(&serde_json::to_value(&body)?, &mut bytes)?;
         let (version, physics_model) = if let Some(fm) = aircraft.flight_model.as_ref() {
-            #[cfg(test)]
             let id = match (fm.ground.is_some(), fm.wind.is_some()) {
                 (true, true) => crate::wind::field::GROUND_WIND_MODEL_ID,
+                #[cfg(test)]
                 (false, true) => crate::wind::field::WIND_MODEL_ID,
                 _ => GROUND_PHYSICS_MODEL_ID,
-            };
-            #[cfg(not(test))]
-            let id = {
-                let _ = fm;
-                GROUND_PHYSICS_MODEL_ID
             };
             (4, id)
         } else if aircraft.systems.is_some() {
@@ -294,17 +289,20 @@ impl Recording {
                     && aircraft.systems.is_some()
                     && self.body.initial.systems.is_some()
             }
-            // M7's installation, admitted by identity (adapter step 4), from a state carrying
-            // ground memory; plus test-only wind installations behind `wind::field::admitted()`.
+            // Admitted M7 installations by identity: ground-only (step 4) and ground+wind
+            // (step 7a); standalone wind-only stays cfg(test).
             4 => {
                 let ground_only = h.physics_model == GROUND_PHYSICS_MODEL_ID
                     && crate::ground::live::checked_installation(aircraft).is_ok()
                     && aircraft.flight_model.as_ref().is_some_and(|f| f.wind.is_none())
                     && self.body.initial.systems.is_some()
-                    && self.body.initial.flight_model.as_ref().is_some_and(|f| f.ground.is_some());
-                #[cfg(test)]
-                let wind_admitted = crate::wind::field::admitted()
-                    && crate::wind::field::checked_wind_installation(aircraft).is_ok()
+                    && self
+                        .body
+                        .initial
+                        .flight_model
+                        .as_ref()
+                        .is_some_and(|f| f.ground.is_some() && f.wind.is_none());
+                let wind_admitted = crate::wind::field::checked_wind_installation(aircraft).is_ok()
                     && match h.physics_model.as_str() {
                         crate::wind::field::GROUND_WIND_MODEL_ID => {
                             crate::ground::live::checked_installation(aircraft).is_ok()
@@ -316,6 +314,7 @@ impl Recording {
                                     .as_ref()
                                     .is_some_and(|f| f.ground.is_some() && f.wind.is_some())
                         }
+                        #[cfg(test)]
                         crate::wind::field::WIND_MODEL_ID => {
                             aircraft.flight_model.as_ref().is_some_and(|f| f.ground.is_none())
                                 && self
@@ -327,8 +326,6 @@ impl Recording {
                         }
                         _ => false,
                     };
-                #[cfg(not(test))]
-                let wind_admitted = false;
                 ground_only || wind_admitted
             }
             _ => false,

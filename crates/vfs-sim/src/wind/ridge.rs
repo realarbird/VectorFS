@@ -4,11 +4,15 @@
 //! engine's recorded terrain sampler captures every stencil probe as a `TerrainReference` and
 //! pauses cleanly if any stencil tile is not yet resident.
 use crate::error::SimError;
+#[cfg(test)]
+use vfs_core::geodesy::ned_basis;
+#[cfg(test)]
+use vfs_core::math::DEG;
 use vfs_core::{
     fdlibm::oracle as fdlibm,
     flight_model::RidgeLiftDefinition,
-    geodesy::{from_ecef, ned_basis, to_ecef},
-    math::{DEG, Vec3, add, clamp, scale, smoothstep, sub},
+    geodesy::{from_ecef, to_ecef},
+    math::{Vec3, add, clamp, scale, smoothstep, sub},
     types::TerrainSampler,
 };
 
@@ -43,6 +47,7 @@ pub(crate) fn checked_ridge_definition(def: &RidgeLiftDefinition) -> Result<(), 
 
 /// Compute the downwind horizontal unit vector in ECEF from meteorological `wind_direction_deg`
 /// (degrees FROM which the wind blows), matching `aerodynamics::wind_at`.
+#[cfg(test)]
 #[inline]
 pub(crate) fn downwind_unit_ecef(lat: f64, lon: f64, wind_direction_deg: f64) -> Vec3 {
     let [n, e, _d] = ned_basis(lat, lon);
@@ -115,6 +120,7 @@ pub(crate) fn evaluate_ridge_updraft_along(
 
 /// Evaluate ridge vertical updraft speed (m/s, positive upward) from meteorological
 /// `wind_direction_deg` (degrees FROM) and `wind_speed_mps`.
+#[cfg(test)]
 pub(crate) fn evaluate_ridge_updraft(
     def: &RidgeLiftDefinition,
     lat: f64,

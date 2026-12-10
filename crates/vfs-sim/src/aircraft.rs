@@ -31,3 +31,20 @@ pub fn trainer_m7_ground() -> AircraftDefinition {
         ..trainer_with_systems()
     }
 }
+/// M7's ground+wind installation (slice 3 step 7a, docs/design/m7-wind-admission.md, section 2.2):
+/// `trainer_m7_ground()` with the frozen atmospheric disturbance profile as `flight_model.wind`,
+/// model `vectorfs-native-m7-ground-wind-v1` at revision 1. Neither factory above changes.
+pub fn trainer_m7_ground_wind() -> AircraftDefinition {
+    use vfs_core::flight_model::{FLIGHT_MODEL_SCHEMA_VERSION, FlightModelDefinition};
+    AircraftDefinition {
+        flight_model: Some(FlightModelDefinition {
+            schema_version: FLIGHT_MODEL_SCHEMA_VERSION,
+            model_id: crate::wind::field::GROUND_WIND_MODEL_ID.to_owned(),
+            revision: 1,
+            ground: Some(crate::ground::profile::ground_profile()),
+            wind: Some(crate::wind::profile::wind_profile()),
+            provenance: crate::wind::profile::wind_provenance(),
+        }),
+        ..trainer_with_systems()
+    }
+}

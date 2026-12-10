@@ -1,16 +1,16 @@
 //! M7 slice 3 step 6: Gate 9 (exact replay with moderate turbulence, ridge lift, and thermals)
 //! and Gate 10 (release wind tick cost measurement), frozen in `docs/design/m7-wind-replay-cost.md`.
 use super::{
-    field::{Admit as WindAdmit, GROUND_WIND_MODEL_ID, TickAirField, WIND_MODEL_ID, advance_with_wind},
+    field::{GROUND_WIND_MODEL_ID, TickAirField, WIND_MODEL_ID, advance_with_wind},
     profile,
     thermals::solar_elevation_rad,
 };
 use crate::{
-    aircraft::trainer_with_systems,
+    aircraft::{trainer_m7_ground, trainer_m7_ground_wind, trainer_with_systems},
     dynamics::{PHYSICS_DT, advance_with_autopilot},
     engine::{PauseReason, ReplayProgress, SimulationEngine},
     error::SimError,
-    ground::live::{self, Admit as GroundAdmit},
+    ground::live,
     recording::Recording,
     systems::SystemsInitialCondition,
     terrain::AnalyticTerrain,
@@ -408,9 +408,6 @@ fn replay_recording(
 
 #[test]
 fn gate9_exact_replay_resume_ridge_stencil_and_fail_closed() {
-    let _ground = GroundAdmit::new();
-    let _wind = WindAdmit::new();
-
     // Sanity check solar elevation > 50 deg at SUMMER_NOON_UTC_MS.
     let sun_deg = solar_elevation_rad(SUMMER_NOON_UTC_MS, ORIGIN_LAT, ORIGIN_LON) / DEG;
     assert!(sun_deg > 50.0, "expected high summer sun, got {sun_deg:.2} deg");
@@ -818,15 +815,24 @@ fn gate9_exact_replay_resume_ridge_stencil_and_fail_closed() {
         assert_eq!(rtrace_b, trace_b, "Flight B replay run {run} diverged");
     }
 
-    // Check 9.5 (closed wind admission): dropping WindAdmit while GroundAdmit stays open refuses v4 wind!
-    drop(_wind);
+    // Check 9.5 (identity-based admission): stripping wind from the aircraft or targeting an
+    // unadmitted model ID fails closed on both Recording::from_bytes and begin_replay.
+    let ground_only = trainer_m7_ground();
     assert!(
-        Recording::from_bytes(&bytes_a, &aircraft).is_err(),
-        "GROUND_WIND_MODEL_ID recording must be refused when wind admission is closed"
+        Recording::from_bytes(&bytes_a, &ground_only).is_err(),
+        "GROUND_WIND_MODEL_ID recording must be refused against a ground-only aircraft"
     );
+    let mut bad_aircraft = aircraft.clone();
+    bad_aircraft.flight_model.as_mut().unwrap().model_id = "vectorfs-native-m7-ground-wind-v2".into();
     assert!(
-        matches!(guard_eng.begin_replay(decoded_a), Err(SimError::InvalidRecording(_))),
-        "begin_replay must refuse GROUND_WIND_MODEL_ID when wind admission is closed"
+        Recording::from_bytes(&bytes_a, &bad_aircraft).is_err(),
+        "unadmitted wind model ID must be refused on Recording::from_bytes"
+    );
+    let mut tampered = decoded_a;
+    tampered.header.physics_model = "vectorfs-native-m7-ground-wind-v2".into();
+    assert!(
+        matches!(guard_eng.begin_replay(tampered), Err(SimError::InvalidRecording(_))),
+        "begin_replay must refuse unadmitted wind physics_model"
     );
 
     eprintln!(
@@ -845,9 +851,8 @@ fn percentile_us(sorted_ns: &[u128], p: f64) -> f64 {
 }
 
 #[test]
-#[ignore = "Gate 10 release timing benchmark; run with --release -- --ignored --nocapture under heavy-job lease"]
+#[ignore = "Gate 10 release timing benchmark; run with --release -- --ignored --nocapture"]
 fn gate10_wind_tick_cost() {
-    let _wind = WindAdmit::new();
     let world = MultiTileRidgeWorld::new();
     let weather = Weather {
         wind_direction: 250.0,
@@ -896,6 +901,14 @@ fn gate10_wind_tick_cost() {
     wind_init.flight_model =
         Some(FlightModelState { ground: None, wind: Some(WindDisturbanceState::default()) });
 
+    let ground_aircraft = trainer_m7_ground();
+    let (mut st_g, _) =
+        create_state_with_systems(&ground_aircraft, &env, &ic, 0.03, SystemsInitialCondition::Running)
+            .unwrap();
+    let gw_aircraft = trainer_m7_ground_wind();
+    let (mut st_gw, _) =
+        create_state_with_systems(&gw_aircraft, &env, &ic, 0.03, SystemsInitialCondition::Running).unwrap();
+
     let surface_offsets: [Vec3; 4] = [[0.0, -2.7, 0.0], [0.0, 2.7, 0.0], [-4.5, 0.0, 0.0], [-4.6, 0.0, -0.7]];
 
     const TICKS: usize = 1200;
@@ -903,7 +916,7 @@ fn gate10_wind_tick_cost() {
     // Warm-up
     let mut ws = WindDisturbanceState::default();
     for _ in 0..100 {
-        let (f, next) =
+        let (f, next, _) =
             TickAirField::prepare(&wind_def, &ws, &wind_init, &env, &wind_aircraft, PHYSICS_DT).unwrap();
         black_box(f.air_at_cg(wind_init.position));
         ws = next;
@@ -923,7 +936,7 @@ fn gate10_wind_tick_cost() {
     let anchor = [geo_0.lat, geo_0.lon];
     for _ in 0..TICKS {
         let t0 = Instant::now();
-        let (field, next_ws) =
+        let (field, next_ws, _) =
             TickAirField::prepare(&wind_def, &ws, &st_w, &env, &wind_aircraft, PHYSICS_DT).unwrap();
         let mut acc = field.air_at_cg(st_w.position);
         let pit = field.air_at_pitot(st_w.position);
@@ -998,7 +1011,7 @@ fn gate10_wind_tick_cost() {
     }
     legacy_ns.sort_unstable();
 
-    // 3) Full airborne tick WITH wind (Dryden + 6-probe ridge + 9-cell thermals).
+    // 3) Full airborne tick WITH wind (Dryden + 6-probe ridge + 9-cell thermals, zero-clone).
     let mut full_wind_ns = Vec::with_capacity(TICKS);
     for _ in 0..TICKS {
         let t0 = Instant::now();
@@ -1009,14 +1022,40 @@ fn gate10_wind_tick_cost() {
     }
     full_wind_ns.sort_unstable();
 
+    // 4) Production admitted paths: trainer_m7_ground() vs trainer_m7_ground_wind() airborne.
+    let mut ground_ns = Vec::with_capacity(TICKS);
+    for _ in 0..TICKS {
+        let t0 = Instant::now();
+        st_g = advance_with_autopilot(&st_g, &controls, &env, &ground_aircraft, PHYSICS_DT, false).unwrap();
+        black_box(st_g.position);
+        ground_ns.push(t0.elapsed().as_nanos());
+    }
+    ground_ns.sort_unstable();
+
+    let mut gw_ns = Vec::with_capacity(TICKS);
+    for _ in 0..TICKS {
+        let t0 = Instant::now();
+        st_gw = advance_with_autopilot(&st_gw, &controls, &env, &gw_aircraft, PHYSICS_DT, false).unwrap();
+        black_box(st_gw.position);
+        gw_ns.push(t0.elapsed().as_nanos());
+    }
+    gw_ns.sort_unstable();
+
+    let legacy_p50 = percentile_us(&legacy_ns, 0.50);
+    let wind_p50 = percentile_us(&full_wind_ns, 0.50);
+    let ground_p50 = percentile_us(&ground_ns, 0.50);
+    let gw_p50 = percentile_us(&gw_ns, 0.50);
+
     println!(
-        "Gate 10 (1200 ticks, Dryden + 6-probe ridge + 9-cell thermals):\n\
+        "Gate 10 (1200 ticks, Dryden + 6-probe ridge + 9-cell thermals, admitted production path):\n\
          - Wind group isolated:    p50={:.3} us, p95={:.3} us, p99={:.3} us, max={:.3} us\n\
          -   Dryden (noise+8st):   p50={:.3} us, p95={:.3} us, p99={:.3} us\n\
          -   Ridge (6-probe):      p50={:.3} us, p95={:.3} us, p99={:.3} us\n\
          -   Thermals (9-cell):    p50={:.3} us, p95={:.3} us, p99={:.3} us\n\
          - Airborne tick (legacy): p50={:.3} us, p95={:.3} us, p99={:.3} us, max={:.3} us\n\
-         - Airborne tick (+wind):  p50={:.3} us, p95={:.3} us, p99={:.3} us, max={:.3} us",
+         - Airborne tick (+wind):  p50={:.3} us, p95={:.3} us, p99={:.3} us, max={:.3} us (paired delta={:+.3} us)\n\
+         - Airborne (m7_ground):   p50={:.3} us, p95={:.3} us, p99={:.3} us, max={:.3} us\n\
+         - Airborne (ground+wind): p50={:.3} us, p95={:.3} us, p99={:.3} us, max={:.3} us (paired delta={:+.3} us)",
         percentile_us(&wind_only_ns, 0.50),
         percentile_us(&wind_only_ns, 0.95),
         percentile_us(&wind_only_ns, 0.99),
@@ -1030,13 +1069,23 @@ fn gate10_wind_tick_cost() {
         percentile_us(&thermal_ns, 0.50),
         percentile_us(&thermal_ns, 0.95),
         percentile_us(&thermal_ns, 0.99),
-        percentile_us(&legacy_ns, 0.50),
+        legacy_p50,
         percentile_us(&legacy_ns, 0.95),
         percentile_us(&legacy_ns, 0.99),
         *legacy_ns.last().unwrap() as f64 / 1000.0,
-        percentile_us(&full_wind_ns, 0.50),
+        wind_p50,
         percentile_us(&full_wind_ns, 0.95),
         percentile_us(&full_wind_ns, 0.99),
         *full_wind_ns.last().unwrap() as f64 / 1000.0,
+        wind_p50 - legacy_p50,
+        ground_p50,
+        percentile_us(&ground_ns, 0.95),
+        percentile_us(&ground_ns, 0.99),
+        *ground_ns.last().unwrap() as f64 / 1000.0,
+        gw_p50,
+        percentile_us(&gw_ns, 0.95),
+        percentile_us(&gw_ns, 0.99),
+        *gw_ns.last().unwrap() as f64 / 1000.0,
+        gw_p50 - ground_p50,
     );
 }

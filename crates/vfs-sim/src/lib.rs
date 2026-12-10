@@ -22,7 +22,6 @@ pub mod recording;
 /// step 4, docs/design/m7-adapter-step4.md).
 mod ground;
 
-/// M7 slice 3 atmospheric disturbances (step 2: test-only Dryden filters and noise,
-/// docs/design/m7-wind-profile.md). Zero production code path until step 3.
-#[cfg(test)]
+/// M7 slice 3 atmospheric disturbances: reached only for admitted installations by identity
+/// (`docs/design/m7-wind-admission.md`).
 mod wind;

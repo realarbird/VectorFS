@@ -1,58 +1,35 @@
-//! M7 slice 3 step 3: immutable tick air field, test-only admission guard, and Gates 2 (full
-//! flight), 4, 5, and 6 (`docs/design/m7-wind-step3.md`).
+//! M7 slice 3 atmospheric disturbance tick field and identity-based admission
+//! (`docs/design/m7-wind-step3.md`, `docs/design/m7-wind-admission.md`).
 //!
-//! Entirely `#[cfg(test)]`: zero production code path until admission is opened after independent
-//! review.
+//! Production admits only `GROUND_WIND_MODEL_ID` (`vectorfs-native-m7-ground-wind-v1`, revision 1,
+//! full ground + wind profile validation); standalone `WIND_MODEL_ID` remains `#[cfg(test)]`.
 use super::{
-    dryden::{DrydenOutput, DrydenTickCoeffs, checked_dryden_definition},
+    dryden::{DrydenOutput, DrydenTickCoeffs, cached_span_factor, checked_dryden_definition},
     noise::white_noise_quad,
-    ridge::{RidgeUnavailable, checked_ridge_definition, evaluate_ridge_updraft},
+    ridge::{RidgeUnavailable, checked_ridge_definition, evaluate_ridge_updraft_along},
     thermals::{checked_thermal_definition, evaluate_thermal_updraft, mean_wind_en_mps},
 };
 use crate::{aerodynamics::mass_properties, dynamics::PHYSICS_DT, error::SimError};
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use vfs_core::{
     fdlibm::oracle as fdlibm,
     flight_model::{
         FLIGHT_MODEL_SCHEMA_VERSION, FlightModelState, GroundHandlingDefinition, WindDisturbanceDefinition,
         WindDisturbanceFrame, WindDisturbanceState,
     },
-    geodesy::{from_ecef, ned_basis},
+    geodesy::{Geodetic, from_ecef, ned_basis},
     math::{DEG, Quat, Vec3, add, norm, rotate, scale, sub, unrotate},
     types::{AircraftDefinition, Controls, EnvironmentSnapshot, SimulationState, Weather},
 };
 
 /// Test-only wind-only flight model identity (`docs/design/m7-wind-replay-cost.md`).
+#[cfg(test)]
 pub(crate) const WIND_MODEL_ID: &str = "vectorfs-native-m7-wind-v1";
-/// Test-only combined ground+wind flight model identity (`docs/design/m7-wind-replay-cost.md`).
+/// Admitted combined ground+wind flight model identity (`docs/design/m7-wind-admission.md`).
 pub(crate) const GROUND_WIND_MODEL_ID: &str = "vectorfs-native-m7-ground-wind-v1";
 
 thread_local! {
-    static WIND_ADMITTED: Cell<bool> = const { Cell::new(false) };
     static ACTIVE_FIELD: RefCell<Option<TickAirField>> = const { RefCell::new(None) };
-}
-
-/// Whether the wind disturbance evaluator is admitted on this thread (test-only; never true in
-/// production).
-pub(crate) fn admitted() -> bool {
-    WIND_ADMITTED.with(Cell::get)
-}
-
-/// RAII test-only guard admitting the wind disturbance tick field on the current thread.
-/// Automatically closes on drop, including during test panics.
-pub(crate) struct Admit;
-
-impl Admit {
-    pub(crate) fn new() -> Self {
-        WIND_ADMITTED.with(|a| a.set(true));
-        Self
-    }
-}
-
-impl Drop for Admit {
-    fn drop(&mut self) {
-        WIND_ADMITTED.with(|a| a.set(false));
-    }
 }
 
 /// Read the immutable active tick air field, if executing inside an admitted wind tick.
@@ -90,8 +67,8 @@ pub(crate) fn checked_wind_definition(def: &WindDisturbanceDefinition) -> Result
     Ok(())
 }
 
-/// Validate a wind installation on `a` (`WIND_MODEL_ID` for wind-only or `GROUND_WIND_MODEL_ID`
-/// when both `ground` and `wind` are installed).
+/// Validate a wind installation on `a`: `GROUND_WIND_MODEL_ID` (with full ground + wind
+/// validation) in production, plus standalone `WIND_MODEL_ID` strictly under `#[cfg(test)]`.
 pub(crate) fn checked_wind_installation(
     a: &AircraftDefinition,
 ) -> Result<&WindDisturbanceDefinition, SimError> {
@@ -101,15 +78,27 @@ pub(crate) fn checked_wind_installation(
     let Some(wind) = model.wind.as_ref() else {
         return Err(SimError::InvalidInput("wind installation"));
     };
-    let valid_id = match model.ground.is_some() {
-        false => model.model_id == WIND_MODEL_ID,
-        true => model.model_id == GROUND_WIND_MODEL_ID,
-    };
-    if model.schema_version != FLIGHT_MODEL_SCHEMA_VERSION || model.revision != 1 || !valid_id {
+    if model.schema_version != FLIGHT_MODEL_SCHEMA_VERSION || model.revision != 1 {
         return Err(SimError::InvalidInput("wind installation"));
     }
-    checked_wind_definition(wind)?;
-    Ok(wind)
+    if model.ground.is_some() {
+        if model.model_id != GROUND_WIND_MODEL_ID {
+            return Err(SimError::InvalidInput("wind installation"));
+        }
+        // Validates the complete ground + wind installation (including `checked_wind_definition`).
+        crate::ground::live::checked_installation(a)?;
+        return Ok(wind);
+    }
+    #[cfg(test)]
+    {
+        if model.model_id != WIND_MODEL_ID {
+            return Err(SimError::InvalidInput("wind installation"));
+        }
+        checked_wind_definition(wind)?;
+        Ok(wind)
+    }
+    #[cfg(not(test))]
+    Err(SimError::InvalidInput("wind installation"))
 }
 
 /// Validate wind memory on `s` (all 8 Dryden states finite, optional thermal anchor & air offset finite).
@@ -140,21 +129,26 @@ pub(crate) fn checked_wind_memory(s: &SimulationState) -> Result<&WindDisturbanc
     Ok(mem)
 }
 
-/// Returns the wind definition when `a` and `s` carry a valid wind installation and memory.
+/// Returns the wind definition when `a` and `s` carry a valid, matching wind installation and memory.
 pub(crate) fn installed<'a>(
     a: &'a AircraftDefinition,
     s: &SimulationState,
 ) -> Option<&'a WindDisturbanceDefinition> {
-    s.flight_model.as_ref()?.wind.as_ref()?;
+    let fm = s.flight_model.as_ref()?;
+    fm.wind.as_ref()?;
+    let expect_ground = a.flight_model.as_ref()?.ground.is_some();
+    if fm.ground.is_some() != expect_ground {
+        return None;
+    }
+    checked_wind_memory(s).ok()?;
     checked_wind_installation(a).ok()
 }
 
-/// Legacy mean wind in ECEF at `position`, matching `aerodynamics::wind_at` to the bit when
-/// `gust == wind_speed` and `turbulence == 0.0`.
+/// Legacy mean wind in ECEF from an already-computed NED basis, matching `aerodynamics::wind_at`
+/// to the bit when `gust == wind_speed` and `turbulence == 0.0`.
 #[inline]
-pub(crate) fn mean_wind_ecef(position: Vec3, weather: &Weather) -> Vec3 {
-    let g = from_ecef(position);
-    let [n, e, d] = ned_basis(g.lat, g.lon);
+pub(crate) fn mean_wind_ecef_from_ned(ned: [Vec3; 3], weather: &Weather) -> Vec3 {
+    let [n, e, d] = ned;
     let dir = weather.wind_direction * DEG;
     add(
         add(
@@ -163,6 +157,14 @@ pub(crate) fn mean_wind_ecef(position: Vec3, weather: &Weather) -> Vec3 {
         ),
         scale(d, 0.0),
     )
+}
+
+/// Legacy mean wind in ECEF at `position`, matching `aerodynamics::wind_at` to the bit when
+/// `gust == wind_speed` and `turbulence == 0.0`.
+#[inline]
+pub(crate) fn mean_wind_ecef(position: Vec3, weather: &Weather) -> Vec3 {
+    let g = from_ecef(position);
+    mean_wind_ecef_from_ned(ned_basis(g.lat, g.lon), weather)
 }
 
 /// Immutable air velocity field for a single accepted 120 Hz tick.
@@ -176,6 +178,7 @@ pub(crate) struct TickAirField {
     pub thermal_updraft_mps: f64,
     pub pitot_offset_body: Vec3,
     pub noise_counter: u64,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub v_conv_mps: f64,
     zero_disturbance: bool,
 }
@@ -183,12 +186,13 @@ pub(crate) struct TickAirField {
 /// Result of preparing a tick air field when ridge terrain may not yet be resident.
 #[allow(clippy::large_enum_variant)]
 pub(crate) enum PrepareOutcome {
-    Ready(TickAirField, WindDisturbanceState),
+    Ready(TickAirField, WindDisturbanceState, Geodetic),
     TerrainUnavailable { lat: f64, lon: f64 },
 }
 
 impl TickAirField {
     /// Build a synthetic tick air field directly for unit testing (Gate 5 no-double-counting).
+    #[cfg(test)]
     pub(crate) fn synthetic(
         weather: Weather,
         attitude_0: Quat,
@@ -219,6 +223,7 @@ impl TickAirField {
     /// Prepare the immutable tick air field and provisional next wind memory once at tick start,
     /// returning `PrepareOutcome::TerrainUnavailable` without logging into `RecordingTerrain`
     /// whenever ridge lift requires an unready tile.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn prepare_checked(
         def: &WindDisturbanceDefinition,
         wind_state: &WindDisturbanceState,
@@ -227,8 +232,22 @@ impl TickAirField {
         a: &AircraftDefinition,
         dt: f64,
         raw_terrain: Option<&dyn vfs_core::types::TerrainSampler>,
+        precomputed: Option<(Geodetic, [Vec3; 3])>,
+        span_factor: Option<f64>,
     ) -> Result<PrepareOutcome, SimError> {
-        Self::prepare_inner(def, wind_state, s, env, env.terrain.as_ref(), raw_terrain, a, dt, true)
+        Self::prepare_inner(
+            def,
+            wind_state,
+            s,
+            env,
+            env.terrain.as_ref(),
+            raw_terrain,
+            a,
+            dt,
+            true,
+            precomputed,
+            span_factor,
+        )
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -242,8 +261,17 @@ impl TickAirField {
         a: &AircraftDefinition,
         dt: f64,
         allow_ridge: bool,
+        precomputed: Option<(Geodetic, [Vec3; 3])>,
+        span_factor: Option<f64>,
     ) -> Result<PrepareOutcome, SimError> {
-        let geo = from_ecef(s.position);
+        let (geo, ned) = match precomputed {
+            Some(pair) => pair,
+            None => {
+                let geo = from_ecef(s.position);
+                let ned = ned_basis(geo.lat, geo.lon);
+                (geo, ned)
+            }
+        };
         if allow_ridge
             && let Some(ridge_def) = &def.ridge
             && env.weather.wind_speed > ridge_def.min_wind_fade_start_mps
@@ -259,13 +287,14 @@ impl TickAirField {
         }
         let terrain_cg = terrain.sample(geo.lat, geo.lon);
         let agl = geo.altitude - terrain_cg.height_ellipsoid;
-        let down_0 = ned_basis(geo.lat, geo.lon)[2];
+        let down_0 = ned[2];
 
-        let mean_0 = mean_wind_ecef(s.position, &env.weather);
+        let mean_0 = mean_wind_ecef_from_ned(ned, &env.weather);
         let tas_0 = norm(sub(s.velocity, mean_0));
 
         let eta = white_noise_quad(u64::from(env.turbulence_seed), wind_state.noise_counter, dt);
-        let coeffs = DrydenTickCoeffs::new(
+        let span = span_factor.unwrap_or_else(|| cached_span_factor(def.dryden.wing_span_m));
+        let coeffs = DrydenTickCoeffs::new_with_span_factor(
             &def.dryden,
             agl,
             tas_0,
@@ -273,25 +302,30 @@ impl TickAirField {
             env.weather.wind_speed,
             env.weather.gust,
             dt,
+            span,
         );
         let (dryden, mut next_state) = coeffs.step(wind_state, eta);
 
         let ridge_updraft_mps = if allow_ridge {
             match &def.ridge {
-                Some(ridge_def) => match evaluate_ridge_updraft(
-                    ridge_def,
-                    geo.lat,
-                    geo.lon,
-                    agl,
-                    env.weather.wind_speed,
-                    env.weather.wind_direction,
-                    terrain,
-                ) {
-                    Ok(v) => v,
-                    Err(RidgeUnavailable::TerrainNotReady { lat, lon }) => {
-                        return Ok(PrepareOutcome::TerrainUnavailable { lat, lon });
+                Some(ridge_def) => {
+                    let dir = env.weather.wind_direction * DEG;
+                    let u_hat = add(scale(ned[0], -fdlibm::cos(dir)), scale(ned[1], -fdlibm::sin(dir)));
+                    match evaluate_ridge_updraft_along(
+                        ridge_def,
+                        geo.lat,
+                        geo.lon,
+                        agl,
+                        env.weather.wind_speed,
+                        u_hat,
+                        terrain,
+                    ) {
+                        Ok(v) => v,
+                        Err(RidgeUnavailable::TerrainNotReady { lat, lon }) => {
+                            return Ok(PrepareOutcome::TerrainUnavailable { lat, lon });
+                        }
                     }
-                },
+                }
                 None => 0.0,
             }
         } else {
@@ -341,7 +375,7 @@ impl TickAirField {
             v_conv_mps: coeffs.v_conv,
             zero_disturbance,
         };
-        Ok(PrepareOutcome::Ready(field, next_state))
+        Ok(PrepareOutcome::Ready(field, next_state, geo))
     }
 
     /// Pure sensor-read preparation (Option a from Step 3 review R2): builds the exact next-tick
@@ -349,16 +383,29 @@ impl TickAirField {
     /// tile is currently unavailable (e.g. paused waiting for terrain), re-runs `prepare_inner`
     /// with `allow_ridge = false` on `raw_terrain` so ridge lift is `0` without calling
     /// `RecordingTerrain::sample` on the unready tile and never falling back to legacy `wind_at`.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn prepare_for_sensors(
         def: &WindDisturbanceDefinition,
         s: &SimulationState,
         env: &EnvironmentSnapshot,
         raw_terrain: &dyn vfs_core::types::TerrainSampler,
         a: &AircraftDefinition,
+        precomputed: Option<(Geodetic, [Vec3; 3])>,
+        span_factor: Option<f64>,
     ) -> Result<Self, SimError> {
         let wind_state = checked_wind_memory(s)?;
-        match Self::prepare_checked(def, wind_state, s, env, a, PHYSICS_DT, Some(raw_terrain))? {
-            PrepareOutcome::Ready(field, _) => Ok(field),
+        match Self::prepare_checked(
+            def,
+            wind_state,
+            s,
+            env,
+            a,
+            PHYSICS_DT,
+            Some(raw_terrain),
+            precomputed,
+            span_factor,
+        )? {
+            PrepareOutcome::Ready(field, _, _) => Ok(field),
             PrepareOutcome::TerrainUnavailable { .. } => {
                 match Self::prepare_inner(
                     def,
@@ -370,12 +417,12 @@ impl TickAirField {
                     a,
                     PHYSICS_DT,
                     false,
+                    precomputed,
+                    span_factor,
                 )? {
-                    PrepareOutcome::Ready(field, _) => Ok(field),
+                    PrepareOutcome::Ready(field, _, _) => Ok(field),
                     PrepareOutcome::TerrainUnavailable { .. } => {
-                        unreachable!(
-                            "prepare_inner with allow_ridge = false never returns TerrainUnavailable"
-                        )
+                        Err(SimError::InvalidInput("wind sensor prepare terrain unavailable"))
                     }
                 }
             }
@@ -390,9 +437,9 @@ impl TickAirField {
         env: &EnvironmentSnapshot,
         a: &AircraftDefinition,
         dt: f64,
-    ) -> Result<(Self, WindDisturbanceState), SimError> {
-        match Self::prepare_checked(def, wind_state, s, env, a, dt, None)? {
-            PrepareOutcome::Ready(field, next) => Ok((field, next)),
+    ) -> Result<(Self, WindDisturbanceState, Geodetic), SimError> {
+        match Self::prepare_checked(def, wind_state, s, env, a, dt, None, None, None)? {
+            PrepareOutcome::Ready(field, next, geo) => Ok((field, next, geo)),
             PrepareOutcome::TerrainUnavailable { .. } => {
                 Err(SimError::InvalidInput("wind ridge terrain not ready"))
             }
@@ -438,7 +485,6 @@ impl TickAirField {
     }
 
     /// Derived observation frame for snapshots and diagnostics.
-    #[allow(dead_code)]
     pub(crate) fn frame(&self) -> WindDisturbanceFrame {
         WindDisturbanceFrame {
             linear_gust_body_mps: self.dryden.linear_body_mps,
@@ -448,30 +494,6 @@ impl TickAirField {
             noise_counter: self.noise_counter,
         }
     }
-}
-
-fn strip_wind_aircraft(a: &AircraftDefinition) -> AircraftDefinition {
-    let mut out = a.clone();
-    if let Some(fm) = out.flight_model.as_mut() {
-        fm.wind = None;
-        if fm.ground.is_some() {
-            fm.model_id = crate::ground::live::MODEL_ID.into();
-        } else {
-            out.flight_model = None;
-        }
-    }
-    out
-}
-
-fn strip_wind_state(s: &SimulationState) -> SimulationState {
-    let mut out = s.clone();
-    if let Some(fm) = out.flight_model.as_mut() {
-        fm.wind = None;
-        if fm.ground.is_none() {
-            out.flight_model = None;
-        }
-    }
-    out
 }
 
 fn attach_wind_state(mut next: SimulationState, wind_state: WindDisturbanceState) -> SimulationState {
@@ -491,7 +513,8 @@ pub(crate) enum WindStep {
 }
 
 /// Advance one tick with a wind installation through `dynamics::advance_with_autopilot`,
-/// preparing `TickAirField` once and committing `next_wind_state` only on `Ok`.
+/// preparing `TickAirField` once and committing `next_wind_state` only on `Ok` (zero clones of
+/// `AircraftDefinition` or `SimulationState.flight_model`).
 pub(crate) fn advance_with_wind(
     s: &SimulationState,
     c: &Controls,
@@ -505,11 +528,11 @@ pub(crate) fn advance_with_wind(
         return Err(SimError::InvalidTimestep);
     }
     let wind_state = checked_wind_memory(s)?;
-    let (field, next_wind_state) = TickAirField::prepare(wind, wind_state, s, env, a, dt)?;
-    let a_inner = strip_wind_aircraft(a);
-    let s_inner = strip_wind_state(s);
-    let next = with_active_field(&field, || {
-        crate::dynamics::advance_with_autopilot(&s_inner, c, env, &a_inner, dt, autopilot)
+    let (field, next_wind_state, geo) = TickAirField::prepare(wind, wind_state, s, env, a, dt)?;
+    let ground = crate::ground::live::installed(a, s);
+    let next = with_active_field(&field, || match ground {
+        Some(profile) => crate::ground::live::advance_at_geo(s, c, env, a, profile, dt, autopilot, Some(geo)),
+        None => crate::dynamics::advance_legacy_view(s, c, env, a, dt, autopilot, Some(geo)),
     })?;
     Ok(attach_wind_state(next, next_wind_state))
 }
@@ -528,26 +551,36 @@ pub(crate) fn advance_sensed_with_wind(
     wind: &WindDisturbanceDefinition,
     dt: f64,
     autopilot: bool,
+    precomputed: Option<(Geodetic, [Vec3; 3])>,
+    span_factor: Option<f64>,
 ) -> Result<WindStep, SimError> {
     if !dt.is_finite() || dt <= 0.0 || dt > PHYSICS_DT + 1e-10 {
         return Err(SimError::InvalidTimestep);
     }
     let wind_state = checked_wind_memory(s)?;
-    let (field, next_wind_state) =
-        match TickAirField::prepare_checked(wind, wind_state, s, env, a, dt, Some(raw_terrain))? {
-            PrepareOutcome::Ready(field, next) => (field, next),
-            PrepareOutcome::TerrainUnavailable { lat, lon } => {
-                return Ok(WindStep::TerrainUnavailable { lat, lon });
-            }
-        };
-    let a_inner = strip_wind_aircraft(a);
-    let s_inner = strip_wind_state(s);
+    let (field, next_wind_state, geo) = match TickAirField::prepare_checked(
+        wind,
+        wind_state,
+        s,
+        env,
+        a,
+        dt,
+        Some(raw_terrain),
+        precomputed,
+        span_factor,
+    )? {
+        PrepareOutcome::Ready(field, next, geo) => (field, next, geo),
+        PrepareOutcome::TerrainUnavailable { lat, lon } => {
+            return Ok(WindStep::TerrainUnavailable { lat, lon });
+        }
+    };
     let (next, force) = with_active_field(&field, || match ground {
         Some(profile) => {
-            crate::ground::live::advance_sensed(&s_inner, c, env, &a_inner, profile, dt, autopilot)
+            crate::ground::live::advance_sensed_at_geo(s, c, env, a, profile, dt, autopilot, Some(geo))
         }
-        None => crate::dynamics::advance_with_autopilot(&s_inner, c, env, &a_inner, dt, autopilot)
-            .map(|st| (st, None)),
+        None => {
+            crate::dynamics::advance_legacy_view(s, c, env, a, dt, autopilot, Some(geo)).map(|st| (st, None))
+        }
     })?;
     Ok(WindStep::Advanced {
         state: attach_wind_state(next, next_wind_state),
@@ -680,7 +713,6 @@ mod tests {
 
     #[test]
     fn gate2_full_flight_zero_intensity_matches_legacy_to_the_bit() {
-        let _wind = Admit::new();
         let lat = 40.0 * DEG;
         let lon = -75.0 * DEG;
         let weather = Weather {
@@ -754,7 +786,6 @@ mod tests {
     #[test]
     fn gate4_noise_advances_only_on_accepted_ticks_and_is_substep_invariant() {
         let ground_guard = crate::ground::live::Admit::new();
-        let _wind_guard = Admit::new();
         let weather = Weather {
             wind_direction: 270.0,
             wind_speed: 6.0,
@@ -848,7 +879,6 @@ mod tests {
 
     #[test]
     fn gate5_no_double_counting_and_pitot_reads_field_at_pitot() {
-        let _wind = Admit::new();
         let lat = 40.0 * DEG;
         let lon = -75.0 * DEG;
         let weather = Weather { wind_speed: 0.0, gust: 0.0, turbulence: 0.0, ..standard_weather() };
@@ -1114,8 +1144,6 @@ mod tests {
 
     #[test]
     fn gate6_convection_floor_and_60s_parked_on_brakes_in_moderate_turbulence() {
-        let _ground = crate::ground::live::Admit::new();
-        let _wind = Admit::new();
         let calm = Weather {
             wind_direction: 270.0,
             wind_speed: 0.0,
@@ -1144,7 +1172,7 @@ mod tests {
         engine.environment.weather.turbulence = 2.0 / 3.0;
         let wp = engine.aircraft.flight_model.as_ref().unwrap().wind.as_ref().unwrap();
         let ws = engine.state.flight_model.as_ref().unwrap().wind.as_ref().unwrap();
-        let (field0, _) =
+        let (field0, _, _) =
             TickAirField::prepare(wp, ws, &engine.state, &engine.environment, &engine.aircraft, PHYSICS_DT)
                 .unwrap();
         assert_eq!(field0.v_conv_mps, 5.0);
@@ -1236,7 +1264,6 @@ mod tests {
             }
         }
 
-        let _wind = Admit::new();
         let lat = 40.0 * DEG;
         let lon = -75.0 * DEG;
         let [_n, e, _d] = ned_basis(lat, lon);
@@ -1315,8 +1342,6 @@ mod tests {
     /// `aerodynamics::wind_at`; and public `evaluate_forces` continues to refuse wind installations.
     #[test]
     fn gate5_sensors_read_tick_field_not_legacy_wind_for_wind_and_ground_wind() {
-        let _ground = crate::ground::live::Admit::new();
-        let _wind = Admit::new();
         let lat = 40.0 * DEG;
         let lon = -75.0 * DEG;
         // High turbulence + gust spread where legacy `wind_at` (gust swell + 3 m/s sine wave)
@@ -1396,6 +1421,8 @@ mod tests {
                 &eng.environment,
                 terrain.as_ref(),
                 &aircraft,
+                None,
+                None,
             )
             .unwrap();
             let expected_tas = norm(sub(eng.state.velocity, expected_field.air_at_cg(eng.state.position)));

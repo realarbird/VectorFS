@@ -79,7 +79,18 @@ pub fn evaluate_forces(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
 ) -> Result<ForceResult, SimError> {
-    forces(s, c, env, a, false)
+    forces(s, c, env, a, false, true)
+}
+
+/// Internal legacy force evaluation on a borrowed aircraft and state whose flight model has
+/// already been validated by an admitted evaluator (avoids per-tick `AircraftDefinition` clones).
+pub(crate) fn evaluate_forces_legacy_view(
+    s: &SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+) -> Result<ForceResult, SimError> {
+    forces(s, c, env, a, false, false)
 }
 
 /// The airspeed at and above which `evaluate_forces_faded_downwash` is the legacy evaluator, m/s.
@@ -100,7 +111,7 @@ pub(crate) fn evaluate_forces_faded_downwash(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
 ) -> Result<ForceResult, SimError> {
-    forces(s, c, env, a, true)
+    forces(s, c, env, a, true, true)
 }
 
 fn forces(
@@ -109,8 +120,11 @@ fn forces(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
     fade_downwash: bool,
+    check_flight_model: bool,
 ) -> Result<ForceResult, SimError> {
-    crate::validation::checked_flight_model(Some(s), a)?;
+    if check_flight_model {
+        crate::validation::checked_flight_model(Some(s), a)?;
+    }
     if a.gear.len() != 3
         || a.prop_diameter <= 0.0
         || a.prop_inertia <= 0.0
@@ -126,12 +140,8 @@ fn forces(
     let msl = geo.altitude - env.terrain.geoid(geo.lat, geo.lon);
     let atmosphere = isa_with_qnh(msl, env.weather.temperature_delta, env.weather.qnh);
     let MassProperties { mass, cg, inertia } = mass_properties(a, s.fuel);
-    #[cfg(test)]
     let active_wind = crate::wind::field::active_field();
-    #[cfg(test)]
     let wind = active_wind.map_or_else(|| wind_at(env, s.time, s.position), |f| f.air_at_cg(s.position));
-    #[cfg(not(test))]
-    let wind = wind_at(env, s.time, s.position);
     let v = unrotate(s.attitude, sub(s.velocity, wind));
     let tas = norm(v);
     let omega = sub(s.omega, unrotate(s.attitude, EARTH_RATE));
@@ -195,7 +205,6 @@ fn forces(
     for surf in &a.surfaces {
         let r = sub(surf.position, cg);
         let mut local = add(v, cross(omega, r));
-        #[cfg(test)]
         if let Some(f) = active_wind {
             local = sub(local, f.gradient_body_at(s.attitude, r));
         }

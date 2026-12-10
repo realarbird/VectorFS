@@ -93,8 +93,12 @@ pub fn create_state(
     }
     if let Some(profile) = ground {
         let ground = crate::ground::live::parked_memory(a, profile)?;
-        state.flight_model =
-            Some(vfs_core::flight_model::FlightModelState { ground: Some(ground), wind: None });
+        let wind = a
+            .flight_model
+            .as_ref()
+            .and_then(|f| f.wind.as_ref())
+            .map(|_| vfs_core::flight_model::WindDisturbanceState::default());
+        state.flight_model = Some(vfs_core::flight_model::FlightModelState { ground: Some(ground), wind });
     }
     Ok(state)
 }

@@ -278,6 +278,7 @@ impl DrydenOutput {
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct DrydenTickCoeffs {
     pub v_conv: f64,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub params: DrydenRegimeParams,
     pub u: FirstOrderTustin,
     pub v: SecondOrderTustin,
@@ -287,8 +288,29 @@ pub(crate) struct DrydenTickCoeffs {
     pub r: SpanDerivTustin,
 }
 
+/// Precompute the constant roll-gust span factor `(pi / (4 * wing_span_m))^(1/6)` once from
+/// `fdlibm::pow` (bit-identical to per-tick evaluation).
+#[inline]
+pub(crate) fn compute_span_factor(wing_span_m: f64) -> f64 {
+    fdlibm::pow(PI / (4.0 * wing_span_m), 1.0 / 6.0)
+}
+
+/// Bit-identical cached span factor for the trainer's `11.0 m` wing span, falling back to
+/// [`compute_span_factor`] for any other span.
+#[inline]
+pub(crate) fn cached_span_factor(wing_span_m: f64) -> f64 {
+    static TRAINER_SPAN_FACTOR: std::sync::LazyLock<f64> =
+        std::sync::LazyLock::new(|| compute_span_factor(11.0));
+    if wing_span_m.to_bits() == 11.0_f64.to_bits() {
+        *TRAINER_SPAN_FACTOR
+    } else {
+        compute_span_factor(wing_span_m)
+    }
+}
+
 impl DrydenTickCoeffs {
     /// Prepare frozen tick coefficients from the accepted tick-start state and weather.
+    #[cfg(test)]
     pub(crate) fn new(
         def: &DrydenTurbulenceDefinition,
         height_agl_m: f64,
@@ -297,6 +319,31 @@ impl DrydenTickCoeffs {
         wind_speed_mps: f64,
         gust_mps: f64,
         dt: f64,
+    ) -> Self {
+        Self::new_with_span_factor(
+            def,
+            height_agl_m,
+            airspeed_mps,
+            turbulence,
+            wind_speed_mps,
+            gust_mps,
+            dt,
+            cached_span_factor(def.wing_span_m),
+        )
+    }
+
+    /// Prepare frozen tick coefficients using a precomputed `(pi / (4 * wing_span_m))^(1/6)`
+    /// span factor (bit-identical to [`Self::new`], saving one `ddpow` call per tick).
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn new_with_span_factor(
+        def: &DrydenTurbulenceDefinition,
+        height_agl_m: f64,
+        airspeed_mps: f64,
+        turbulence: f64,
+        wind_speed_mps: f64,
+        gust_mps: f64,
+        dt: f64,
+        span_factor: f64,
     ) -> Self {
         let v_conv = airspeed_mps.max(def.min_convection_speed_mps);
         let params = regime_params(def, height_agl_m, turbulence, wind_speed_mps, gust_mps);
@@ -315,8 +362,8 @@ impl DrydenTickCoeffs {
         let w = SecondOrderTustin::new(tau_w, k_w, dt);
 
         let tau_p = (4.0 * b) / (PI * v_conv);
-        let k_p = params.sigma_w * fdlibm::sqrt(0.8 / v_conv) * fdlibm::pow(PI / (4.0 * b), 1.0 / 6.0)
-            / fdlibm::pow(params.l_w, 1.0 / 3.0);
+        let k_p =
+            params.sigma_w * fdlibm::sqrt(0.8 / v_conv) * span_factor / fdlibm::pow(params.l_w, 1.0 / 3.0);
         let p = FirstOrderTustin::new(tau_p, k_p, dt);
 
         let tau_q = (4.0 * b) / (PI * v_conv);
