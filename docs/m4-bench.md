@@ -61,6 +61,24 @@ milliseconds, into another directory, adds it.
 at; they also show whether a shot came out as expected at the display's aspect. If the console
 showed errors or a shot said "not settled", include those lines.
 
+## M7 tick cost
+
+A separate run, for M7's step 6 (docs/design/m7-adapter-step6.md, gate 3): what a 120 Hz tick
+costs with M7's ground handling, measured on the M4 with nothing else running. It needs no
+display, cache or volume.
+
+```bash
+cargo run --release -p vfs-sim --example m7_tick_cost --features timing,m7-harness
+```
+
+It flies the replay gate's taxi (parked, a run-up, then 60 s of taxiing) and then its circuit
+(take-off to 50 ft, landing to a stop) on the analytic plane, first with M7's installation and
+then with the systems trainer as the baseline. For each it prints the tick's wall time (p50,
+p95, p99, maximum) over the whole flight and over its ground ticks, the contact solve's own
+time a tick, and allocations a tick. The criteria are the M7 plan's: p99 below 6 ms is the hard
+ceiling, and a solve p99 above 0.5 ms a tick calls for investigation even below it. Send back
+the printed lines; the numbers go into the step 6 note.
+
 ## Results
 
 None yet.

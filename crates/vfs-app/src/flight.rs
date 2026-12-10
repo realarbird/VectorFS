@@ -15,7 +15,8 @@ use vfs_core::types::{
     AircraftDefinition, AutopilotCommand, Controls, EnvironmentSnapshot, SimulationSnapshot, TerrainQuality,
     TerrainSampler, Weather,
 };
-use vfs_sim::aircraft::trainer_with_systems;
+use vfs_sim::GroundSolveFailure;
+use vfs_sim::aircraft::{trainer_m7_ground, trainer_with_systems};
 use vfs_sim::dynamics::PHYSICS_DT;
 use vfs_sim::engine::{PauseReason, ReplayProgress, ReplaySession, SimulationEngine};
 use vfs_sim::recording::Recording;
@@ -30,6 +31,53 @@ const MAX_CATCH_UP: u32 = 12;
 const TURBULENCE_SEED: u32 = 172;
 /// Height above the touchdown point the web build added when spawning on final, metres.
 const SPAWN_CROSSING_HEIGHT: f64 = 15.24;
+
+/// The aircraft a window flight flies (m7-adapter-step6.md): the systems trainer, as always, or
+/// with `--m7-ground` M7's ground-only installation, from its factory. A flight's model is fixed
+/// when it starts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Model {
+    #[default]
+    Systems,
+    M7Ground,
+}
+
+impl Model {
+    pub fn aircraft(self) -> AircraftDefinition {
+        match self {
+            Model::Systems => trainer_with_systems(),
+            Model::M7Ground => trainer_m7_ground(),
+        }
+    }
+}
+
+/// The model ID of M7's ground-only installation, as its factory carries it.
+const M7_GROUND_ID: &str = "vectorfs-native-m7-ground-v1";
+
+/// What the title's readout ends with: " - M7 ground" when `aircraft` is M7's ground
+/// installation, so a screenshot or report says which model flew; nothing otherwise.
+pub fn model_label(aircraft: &AircraftDefinition) -> &'static str {
+    if aircraft.flight_model.as_ref().is_some_and(|m| m.model_id == M7_GROUND_ID) {
+        " - M7 ground"
+    } else {
+        ""
+    }
+}
+
+/// A window flight's engine and its aircraft: `model`'s aircraft at `start`, trimmed with its
+/// engine running or stopped cold and dark as `condition` says, and unpaused. `Flight::start`
+/// builds every flight with it, and the tests build theirs the same way.
+pub fn engine(
+    environment: EnvironmentSnapshot,
+    start: &InitialCondition,
+    condition: SystemsInitialCondition,
+    model: Model,
+) -> Result<(SimulationEngine, AircraftDefinition)> {
+    let aircraft = model.aircraft();
+    let mut engine = SimulationEngine::new_with_systems(environment, start, aircraft.clone(), condition)?;
+    engine.paused = false;
+    Ok((engine, aircraft))
+}
 
 /// Where a flight starts on final: the web build's "3 nm" spawn, on the approach slope.
 pub fn approach_start(
@@ -147,7 +195,9 @@ enum Message {
 #[derive(Default)]
 struct Shared {
     controls: Mutex<Controls>,
-    latest: Mutex<Option<SimulationSnapshot>>,
+    /// The latest snapshot, published with the engine's pause reason as it left that tick, so the
+    /// title never pairs one tick's snapshot with another's reason.
+    latest: Mutex<Option<(SimulationSnapshot, Option<PauseReason>)>>,
     held: AtomicBool,
     stop: AtomicBool,
     failure: Mutex<Option<String>>,
@@ -155,6 +205,65 @@ struct Shared {
     notice: Mutex<Option<String>>,
     /// Controls a finished replay left the aircraft with, for the pilot to take over from.
     takeover: Mutex<Option<Controls>>,
+    /// The flight's failed ground solves.
+    ground: Mutex<GroundRecord>,
+}
+
+/// A flight's failed ground solves (m7-adapter-step6.md, the review's answer 2): the last one and
+/// how many ticks have failed, kept after the flight recovers, so a one-tick failure can't pass
+/// unseen. It lives with the flight, so a new start or a restart resets it; recovery, a replay
+/// and `Command::Begin` don't.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct GroundRecord {
+    /// The last failure: its tick, substep and reason.
+    pub last: Option<(u32, usize, GroundSolveFailure)>,
+    /// Distinct ticks that failed. A tick counts once however many retries fail it, since a retry
+    /// commits nothing and so is the same tick again.
+    pub failed_ticks: u32,
+    /// The tick failing now, until a tick passes without a failed solve.
+    failing: Option<u32>,
+}
+
+impl GroundRecord {
+    /// Notes the engine's pause reason after a tick: a failed solve is recorded, and counted
+    /// unless it is the tick that failed last time, retried.
+    fn note(&mut self, pause: Option<&PauseReason>) {
+        if let Some(&PauseReason::GroundSolveFailed { tick, substep, reason }) = pause {
+            if self.failing != Some(tick) {
+                self.failed_ticks += 1;
+            }
+            self.failing = Some(tick);
+            self.last = Some((tick, substep, reason));
+        } else {
+            self.failing = None;
+        }
+    }
+}
+
+/// Why the title says the flight isn't flying, in this order: the world still loading, a crash,
+/// the flight held, then an engine pause, which is a failed ground solve or else the wait for
+/// terrain. Empty while it flies.
+pub fn status(
+    loading: bool,
+    held: bool,
+    snapshot: &SimulationSnapshot,
+    pause: Option<&PauseReason>,
+) -> &'static str {
+    if loading {
+        " - loading terrain"
+    } else if snapshot.state.crashed {
+        " - crashed"
+    } else if held {
+        " - paused"
+    } else if snapshot.paused {
+        if matches!(pause, Some(PauseReason::GroundSolveFailed { .. })) {
+            " - ground solve failed"
+        } else {
+            " - waiting for terrain"
+        }
+    } else {
+        ""
+    }
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -255,25 +364,24 @@ pub struct Flight {
 }
 
 impl Flight {
-    /// Starts flying the trainer at `start` over the current surface: trimmed with its engine
-    /// running, or stopped cold and dark, as `condition` says.
+    /// Starts flying `model`'s aircraft at `start` over the current surface: trimmed with its
+    /// engine running, or stopped cold and dark, as `condition` says.
     pub fn start(
         terrain: Arc<WorldTerrain>,
         start: &InitialCondition,
         condition: SystemsInitialCondition,
         weather: Weather,
         utc: f64,
+        model: Model,
     ) -> Result<Self> {
         let surface = terrain.snapshot();
         let environment =
             EnvironmentSnapshot { terrain: surface.clone(), weather, utc, turbulence_seed: TURBULENCE_SEED };
-        let aircraft = trainer_with_systems();
-        let mut engine = SimulationEngine::new_with_systems(environment, start, aircraft.clone(), condition)?;
-        engine.paused = false;
+        let (engine, aircraft) = engine(environment, start, condition, model)?;
         let trimmed = engine.controls;
         let shared = Arc::new(Shared::default());
         *lock(&shared.controls) = trimmed;
-        *lock(&shared.latest) = Some(engine.snapshot()?);
+        *lock(&shared.latest) = Some((engine.snapshot()?, engine.pause_reason.clone()));
         let (commands, received) = channel();
         let thread = {
             let shared = shared.clone();
@@ -357,7 +465,17 @@ impl Flight {
     }
 
     pub fn snapshot(&self) -> Option<SimulationSnapshot> {
+        lock(&self.shared.latest).as_ref().map(|(snapshot, _)| snapshot.clone())
+    }
+
+    /// The latest snapshot with the engine's pause reason as that tick left it.
+    pub fn published(&self) -> Option<(SimulationSnapshot, Option<PauseReason>)> {
         lock(&self.shared.latest).clone()
+    }
+
+    /// The flight's failed ground solves so far.
+    pub fn ground(&self) -> GroundRecord {
+        *lock(&self.shared.ground)
     }
 
     /// Holds the simulation still, or lets it run.
@@ -439,6 +557,54 @@ fn play(
     Ok((engine.snapshot()?, finished))
 }
 
+/// Before a live tick, whether the engine may step: a terrain pause holds while the ground
+/// under the aircraft isn't ready and a crash holds; any other pause, a failed ground solve
+/// among them, is cleared, so the tick is tried again (m7-adapter-step6.md, B). A failed tick
+/// committed nothing, so a retry can't make anything worse, and a changed input can let it solve.
+fn resume(engine: &mut SimulationEngine, surface: &SurfaceSnapshot) -> Result<()> {
+    if engine.paused && !engine.state.crashed {
+        let waiting = matches!(engine.pause_reason, Some(PauseReason::TerrainUnavailable { .. }));
+        let at = engine.snapshot()?.sensors.location;
+        engine.paused = waiting && !surface.ready(at.lat, at.lon);
+    }
+    Ok(())
+}
+
+/// One tick of the simulation thread, without its clock: held, a replay's tick, or the pause
+/// decision and a live tick under the window's controls, then published.
+fn tick(
+    engine: &mut SimulationEngine,
+    replay: &mut Option<ReplaySession>,
+    surface: &SurfaceSnapshot,
+    shared: &Shared,
+) -> Result<()> {
+    let (snapshot, finished) = if shared.held.load(Ordering::Acquire) {
+        engine.paused = true;
+        (engine.step()?, false)
+    } else if replay.is_some() {
+        play(engine, replay, shared)?
+    } else {
+        resume(engine, surface)?;
+        engine.set_controls(*lock(&shared.controls))?;
+        (engine.step()?, false)
+    };
+    publish(engine, snapshot, finished, shared);
+    Ok(())
+}
+
+/// Publishes a tick's snapshot with the engine's pause reason as the tick left it, notes a
+/// failed ground solve in the flight's record, and holds a finished replay.
+fn publish(engine: &SimulationEngine, snapshot: SimulationSnapshot, finished: bool, shared: &Shared) {
+    let pause = engine.pause_reason.clone();
+    lock(&shared.ground).note(pause.as_ref());
+    *lock(&shared.latest) = Some((snapshot, pause));
+    // Held only once the replay's last state is published: a reader that sees the hold reads
+    // that state, never the tick before it.
+    if finished {
+        shared.held.store(true, Ordering::Release);
+    }
+}
+
 /// Steps in real time until told to stop. Resumes by itself once missing terrain arrives.
 fn fly(
     mut engine: SimulationEngine,
@@ -447,7 +613,7 @@ fn fly(
     shared: &Shared,
     messages: &Receiver<Message>,
 ) -> Result<()> {
-    let tick = Duration::from_secs_f64(PHYSICS_DT);
+    let period = Duration::from_secs_f64(PHYSICS_DT);
     let mut next = Instant::now();
     let mut replay = None;
     let mut frozen = false;
@@ -472,34 +638,15 @@ fn fly(
                     Message::Thaw => frozen = false,
                 }
             }
-            next += tick;
+            next += period;
             ticks += 1;
             if frozen {
                 continue;
             }
-            let (snapshot, finished) = if shared.held.load(Ordering::Acquire) {
-                engine.paused = true;
-                (engine.step()?, false)
-            } else if replay.is_some() {
-                play(&mut engine, &mut replay, shared)?
-            } else {
-                if engine.paused && !engine.state.crashed {
-                    let waiting = matches!(engine.pause_reason, Some(PauseReason::TerrainUnavailable { .. }));
-                    let at = engine.snapshot()?.sensors.location;
-                    engine.paused = waiting && !surface.ready(at.lat, at.lon);
-                }
-                engine.set_controls(*lock(&shared.controls))?;
-                (engine.step()?, false)
-            };
-            *lock(&shared.latest) = Some(snapshot);
-            // Held only once the replay's last state is published: a reader that sees the hold
-            // reads that state, never the tick before it.
-            if finished {
-                shared.held.store(true, Ordering::Release);
-            }
+            tick(&mut engine, &mut replay, &surface, shared)?;
         }
         if ticks == MAX_CATCH_UP {
-            next = Instant::now() + tick;
+            next = Instant::now() + period;
         }
         std::thread::sleep(next.saturating_duration_since(Instant::now()));
     }
@@ -519,11 +666,16 @@ mod tests {
 
     /// Level ground `height` metres up, over the contact tiles around the test point.
     fn level(height: f32) -> SurfaceSnapshot {
+        level_around(height, 1)
+    }
+
+    /// Level ground `reach` contact tiles each way from the one under `LAT`, `LON`.
+    fn level_around(height: f32, reach: i32) -> SurfaceSnapshot {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
         let geoid = Geoid::parse_pgm(&std::fs::read(path).expect("geoid file")).expect("geoid");
         let mut surface = SurfaceSnapshot::new(Arc::new(geoid));
         let centre = TileKey::at(LAT, LON, CONTACT_ZOOM).expect("tile");
-        for (dx, dy) in (-1..=1).flat_map(|dx| (-1..=1).map(move |dy| (dx, dy))) {
+        for (dx, dy) in (-reach..=reach).flat_map(|dx| (-reach..=reach).map(move |dy| (dx, dy))) {
             let key = TileKey::new(
                 CONTACT_ZOOM,
                 centre.x.wrapping_add_signed(dx),
@@ -547,6 +699,327 @@ mod tests {
             }
             assert!(started.elapsed() < Duration::from_secs(20), "stuck at {}", snapshot.sequence);
             std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    /// The environment `Flight::start` builds over `surface`.
+    fn environment(surface: &Arc<SurfaceSnapshot>) -> EnvironmentSnapshot {
+        EnvironmentSnapshot {
+            terrain: surface.clone(),
+            weather: Weather::default(),
+            utc: UTC,
+            turbulence_seed: TURBULENCE_SEED,
+        }
+    }
+
+    fn ticks(seconds: f64) -> usize {
+        (seconds / PHYSICS_DT).round() as usize
+    }
+
+    /// Ticks `n` times as the simulation thread does, without its clock, and returns each
+    /// published snapshot with its pause reason.
+    fn ticked(
+        engine: &mut SimulationEngine,
+        surface: &SurfaceSnapshot,
+        shared: &Shared,
+        n: usize,
+    ) -> Vec<(SimulationSnapshot, Option<PauseReason>)> {
+        (0..n)
+            .map(|_| {
+                tick(engine, &mut None, surface, shared).expect("tick");
+                lock(&shared.latest).clone().expect("published")
+            })
+            .collect()
+    }
+
+    /// The window's cold runway start with `model`'s aircraft on the level surface, released as
+    /// the window releases it (`Command::Begin`, recording from here). Its engine is started
+    /// through the systems as `parked_cold_and_dark_the_cockpit_s_controls_start_the_engine_and_it_idles`
+    /// starts it: on full brakes, the key held at START for 5 s, by when it has caught, then let
+    /// go. Then it idles `idle` seconds. Returns the engine, its aircraft, the shared state and
+    /// every tick flown.
+    fn started_cold(
+        model: Model,
+        surface: &Arc<SurfaceSnapshot>,
+        idle: f64,
+    ) -> (SimulationEngine, AircraftDefinition, Shared, Vec<(SimulationSnapshot, Option<PauseReason>)>) {
+        use vfs_input::{Channel, Input};
+        let start = parked_at(LAT, LON, 0.0, surface, &model.aircraft()).expect("parked");
+        let (mut engine, aircraft) =
+            engine(environment(surface), &start, SystemsInitialCondition::ColdAndDark, model)
+                .expect("engine");
+        let shared = Shared::default();
+        apply(&mut engine, &mut None, &shared, Command::Begin);
+        assert_eq!(*lock(&shared.notice), None);
+        let mut input = Input::default();
+        input.set_base(engine.controls);
+        for (channel, value) in [
+            (Channel::BrakeLeft, 1.0),
+            (Channel::BrakeRight, 1.0),
+            (Channel::MasterBattery, 1.0),
+            (Channel::MasterAlternator, 1.0),
+            (Channel::FuelValve, 1.0),
+            (Channel::Mixture, 1.0),
+            (Channel::Throttle, 0.1),
+            (Channel::Magnetos, 4.0),
+        ] {
+            input.hold(channel, value);
+        }
+        *lock(&shared.controls) = input.poll(0.0, None);
+        let mut flown = ticked(&mut engine, surface, &shared, ticks(5.0));
+        let cranked = &flown.last().expect("cranked").0;
+        assert!(cranked.systems.as_ref().expect("systems").engine.combusting, "caught within 5 s");
+        input.let_go(Channel::Magnetos);
+        *lock(&shared.controls) = input.poll(0.0, None);
+        flown.extend(ticked(&mut engine, surface, &shared, ticks(idle)));
+        (engine, aircraft, shared, flown)
+    }
+
+    /// What the dev panel's Record button gets: `Command::Record`'s reply.
+    fn recorded(engine: &mut SimulationEngine, shared: &Shared) -> Recording {
+        let (reply, received) = channel();
+        apply(engine, &mut None, shared, Command::Record(reply));
+        received.recv().expect("reply").expect("recording")
+    }
+
+    /// The accepted ground memory, if the state has one.
+    fn memory(snapshot: &SimulationSnapshot) -> Option<&vfs_core::flight_model::GroundHandlingState> {
+        snapshot.state.flight_model.as_ref().and_then(|m| m.ground.as_ref())
+    }
+
+    /// Gate 2, D1 (m7-adapter-step6.md): the installation's cold runway start, its engine
+    /// started through the systems, idles a minute on full brakes without a pause, and stands
+    /// still through the last 30 s: the CG within 0.02 m of where it was and under 0.001 m/s,
+    /// and every tire and brake stuck at the end (the brakes are the mains').
+    #[test]
+    fn m7_s_cold_runway_start_idles_a_minute_on_full_brakes_and_stands_still() {
+        use vfs_core::math::{norm, sub};
+        let surface = Arc::new(level(2000.0));
+        let (_, aircraft, _, flown) = started_cold(Model::M7Ground, &surface, 60.0);
+        assert_eq!(model_label(&aircraft), " - M7 ground");
+        for (i, (snapshot, pause)) in flown.iter().enumerate() {
+            assert!(!snapshot.paused && pause.is_none(), "tick {}: {pause:?}", i + 1);
+        }
+        let still = &flown[flown.len() - ticks(30.0)..];
+        let from = still[0].0.state.position;
+        let drift = still.iter().map(|(s, _)| norm(sub(s.state.position, from))).fold(0.0, f64::max);
+        let speed = still.iter().map(|(s, _)| norm(s.state.velocity)).fold(0.0, f64::max);
+        eprintln!("D1: {} ticks, last 30 s: drift {drift:.3e} m, speed {speed:.3e} m/s", flown.len());
+        assert!(drift <= 0.02 && speed <= 0.001, "drift {drift} m, speed {speed} m/s");
+        let last = &flown.last().expect("flown").0;
+        let systems = last.systems.as_ref().expect("systems");
+        assert!(
+            systems.engine.combusting && systems.engine.rpm > 600.0,
+            "idling: {} rpm",
+            systems.engine.rpm
+        );
+        let memory = memory(last).expect("ground memory");
+        assert_eq!(memory.wheels.len(), aircraft.gear.len());
+        // Every tire sticks, and every brake holds: the mains'. The nose wheel has none.
+        let braked = |i: usize| aircraft.gear[i].brake_torque > 0.0;
+        assert_eq!((0..3).filter(|&i| braked(i)).count(), 2);
+        assert!(memory.wheels.iter().all(|w| w.tire_sticking), "{memory:?}");
+        assert!(memory.wheels.iter().enumerate().all(|(i, w)| w.brake_holding || !braked(i)), "{memory:?}");
+    }
+
+    /// Gate 2, D2: 30 s of that start, recorded as the window records it (`Command::Record`),
+    /// saved and loaded with the installation as the dev panel does, replays through `play`
+    /// with every tick's state identical, the ground memory included (the Debug form of an f64
+    /// is its exact value). The same bytes are refused with the systems trainer, and the systems
+    /// trainer's v3 recording is refused with the installation.
+    #[test]
+    fn m7_s_cold_start_replays_through_the_window_s_recording_tick_for_tick() {
+        let surface = Arc::new(level(2000.0));
+        let (mut engine, aircraft, shared, mut flown) = started_cold(Model::M7Ground, &surface, 0.0);
+        flown.extend(ticked(&mut engine, &surface, &shared, ticks(30.0) - flown.len()));
+        let bytes = recorded(&mut engine, &shared).to_bytes().expect("bytes");
+        assert!(
+            Recording::from_bytes(&bytes, &trainer_with_systems()).is_err(),
+            "refused with the systems trainer"
+        );
+        let loaded = Recording::from_bytes(&bytes, &aircraft).expect("loads with the installation");
+        assert_eq!((loaded.header.version, loaded.header.ticks as usize), (4, flown.len()));
+        let mut replay = None;
+        apply(&mut engine, &mut replay, &shared, Command::Replay(Box::new(loaded)));
+        assert!(replay.is_some(), "{:?}", lock(&shared.notice));
+        // The last recorded tick finishes the replay and holds the flight.
+        let mut replayed = Vec::new();
+        while !shared.held.load(Ordering::Acquire) {
+            assert!(replayed.len() < flown.len(), "the replay runs on");
+            tick(&mut engine, &mut replay, &surface, &shared).expect("replayed tick");
+            replayed.push(lock(&shared.latest).clone().expect("published").0);
+        }
+        let state = |s: &SimulationSnapshot| format!("{:?}", s.state);
+        assert_eq!(replayed.len(), flown.len(), "every tick");
+        for (i, ((live, _), again)) in flown.iter().zip(&replayed).enumerate() {
+            assert!(memory(live).is_some(), "tick {} has its ground memory", i + 1);
+            assert_eq!(state(live), state(again), "tick {}", i + 1);
+        }
+
+        let (mut legacy, systems, legacy_shared, _) = started_cold(Model::Systems, &surface, 0.0);
+        let v3 = recorded(&mut legacy, &legacy_shared);
+        assert_eq!(v3.header.version, 3);
+        let v3 = v3.to_bytes().expect("bytes");
+        assert!(Recording::from_bytes(&v3, &systems).is_ok());
+        assert!(
+            Recording::from_bytes(&v3, &aircraft).is_err(),
+            "a v3 recording is refused with the installation"
+        );
+    }
+
+    /// Gate 2, D3: the approach start with the switch builds with the systems trainer's trim, bit
+    /// for bit, and flies a minute through `tick` without a contact tick, its legacy view the
+    /// systems trainer's flight at every tick.
+    #[test]
+    fn m7_s_approach_start_flies_the_systems_trainer_s_minute_bit_for_bit() {
+        use vfs_core::types::SimulationState;
+        // Three tiles each way: a minute at 85 kt stays over the level ground.
+        let surface = Arc::new(level_around(2000.0, 3));
+        let start = InitialCondition {
+            lat: LAT,
+            lon: LON,
+            altitude_msl: 2600.0,
+            airspeed: 85.0 * KNOT,
+            ..InitialCondition::default()
+        };
+        let fly = |model: Model| {
+            let (mut engine, _) =
+                engine(environment(&surface), &start, SystemsInitialCondition::Running, model)
+                    .expect("engine");
+            let shared = Shared::default();
+            *lock(&shared.controls) = engine.controls;
+            let trimmed = engine.controls;
+            (trimmed, ticked(&mut engine, &surface, &shared, ticks(60.0)))
+        };
+        let (trim, legacy) = fly(Model::Systems);
+        let (m7_trim, m7) = fly(Model::M7Ground);
+        assert_eq!(format!("{m7_trim:?}"), format!("{trim:?}"), "the trim, bit for bit");
+        let view = |s: &SimulationSnapshot| {
+            format!("{:?}", SimulationState { flight_model: None, ..s.state.clone() })
+        };
+        for (i, ((a, pause), (b, _))) in m7.iter().zip(&legacy).enumerate() {
+            assert!(!a.state.contact_mode && !a.paused && pause.is_none(), "tick {}: {pause:?}", i + 1);
+            assert_eq!(view(a), view(b), "tick {}", i + 1);
+        }
+        assert_eq!(m7.len(), ticks(60.0));
+    }
+
+    /// Gate 2, D4: the pause decision. A terrain pause holds while the ground isn't ready and
+    /// lifts when it is; a crash stays; a failed ground solve, set as the engine leaves one, is
+    /// retried the next tick, which solves, and the flight runs on with the failure and its
+    /// count still recorded. Each reason's title wording and the Ground section's line.
+    #[test]
+    fn the_pause_decision_waits_for_terrain_keeps_a_crash_and_retries_a_failed_ground_solve() {
+        let surface = Arc::new(level(2000.0));
+        let aircraft = trainer_m7_ground();
+        let start = parked_at(LAT, LON, 0.0, &surface, &aircraft).expect("parked");
+        let (mut engine, aircraft) =
+            engine(environment(&surface), &start, SystemsInitialCondition::ColdAndDark, Model::M7Ground)
+                .expect("engine");
+        let shared = Shared::default();
+        *lock(&shared.controls) = engine.controls;
+        ticked(&mut engine, &surface, &shared, 1);
+        let wording = |engine: &SimulationEngine| {
+            let snapshot = engine.snapshot().expect("snapshot");
+            status(false, false, &snapshot, engine.pause_reason.as_ref())
+        };
+
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
+        let bare = SurfaceSnapshot::new(Arc::new(
+            Geoid::parse_pgm(&std::fs::read(path).expect("geoid")).expect("geoid"),
+        ));
+        engine.paused = true;
+        engine.pause_reason = Some(PauseReason::TerrainUnavailable { tile_key: "14/0/0".to_owned() });
+        assert_eq!(wording(&engine), " - waiting for terrain");
+        resume(&mut engine, &bare).expect("resume");
+        assert!(engine.paused, "held while the ground isn't ready");
+        resume(&mut engine, &surface).expect("resume");
+        assert!(!engine.paused, "lifted once it is");
+
+        engine.paused = true;
+        engine.pause_reason = Some(PauseReason::Crashed);
+        engine.state.crashed = true;
+        assert_eq!(wording(&engine), " - crashed");
+        resume(&mut engine, &surface).expect("resume");
+        assert!(engine.paused, "a crash stays");
+        engine.state.crashed = false;
+
+        // A failed tick, as the engine leaves one: paused with its reason, the state untouched.
+        // The engine numbers a failure by the ticks committed before it.
+        let failed = engine.ticks();
+        let reason = GroundSolveFailure::NotConverged { residual_mps: 2.5e-6 };
+        let state = format!("{:?}", engine.state);
+        engine.paused = true;
+        engine.pause_reason = Some(PauseReason::GroundSolveFailed { tick: failed, substep: 3, reason });
+        // Published, then retried and failing again at the same tick: one failed tick.
+        for _ in 0..2 {
+            let snapshot = engine.snapshot().expect("snapshot");
+            publish(&engine, snapshot, false, &shared);
+        }
+        let (snapshot, pause) = lock(&shared.latest).clone().expect("published");
+        assert_eq!(status(false, false, &snapshot, pause.as_ref()), " - ground solve failed");
+        let record = *lock(&shared.ground);
+        assert_eq!((record.last, record.failed_ticks), (Some((failed, 3, reason)), 1));
+        let line = format!("Last failed ground solve: tick {failed}, substep 3: {reason}");
+        let lines = crate::dev::ground_lines(&snapshot, &aircraft, &record).expect("the Ground section");
+        assert!(lines.contains(&line) && lines.contains(&"Failed ticks: 1".to_owned()), "{lines:#?}");
+
+        // The next tick retries it, and it solves: the flight runs, the record keeps the failure.
+        ticked(&mut engine, &surface, &shared, 1);
+        assert_eq!(engine.ticks(), failed + 1, "the failed tick, committed by its retry");
+        assert_ne!(format!("{:?}", engine.state), state);
+        let (snapshot, pause) = lock(&shared.latest).clone().expect("published");
+        assert!(!snapshot.paused && pause.is_none(), "{pause:?}");
+        assert_eq!(status(false, false, &snapshot, pause.as_ref()), "");
+        let record = *lock(&shared.ground);
+        assert_eq!((record.last, record.failed_ticks), (Some((failed, 3, reason)), 1));
+        let lines = crate::dev::ground_lines(&snapshot, &aircraft, &record).expect("the Ground section");
+        assert!(lines.contains(&line) && lines.contains(&"Failed ticks: 1".to_owned()), "{lines:#?}");
+
+        // A later failure is another failed tick; the systems trainer has no Ground section.
+        engine.paused = true;
+        engine.pause_reason = Some(PauseReason::GroundSolveFailed {
+            tick: failed + 1,
+            substep: 0,
+            reason: GroundSolveFailure::SingularBlock,
+        });
+        publish(&engine, engine.snapshot().expect("snapshot"), false, &shared);
+        assert_eq!(lock(&shared.ground).failed_ticks, 2);
+        assert!(crate::dev::ground_lines(&snapshot, &trainer_with_systems(), &record).is_none());
+        assert_eq!(status(true, true, &snapshot, None), " - loading terrain");
+        assert_eq!(status(false, true, &snapshot, None), " - paused");
+    }
+
+    /// Gate 2, D5: `--m7-ground` flies the installation and the title ends " - M7 ground"; without
+    /// it the systems trainer flies and the title is today's.
+    #[test]
+    fn the_title_ends_m7_ground_with_the_switch_and_is_unchanged_without_it() {
+        let args = |words: &[&str]| {
+            crate::Start::from_args(&words.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>())
+        };
+        assert_eq!(args(&["vectorfs"]).model(), Model::Systems);
+        assert_eq!(args(&["vectorfs", "--cold-and-dark", "--m7-ground"]).model(), Model::M7Ground);
+        assert_eq!(Model::default(), Model::Systems);
+        let m7 = trainer_m7_ground();
+        assert_eq!(m7.flight_model.as_ref().map(|m| m.model_id.as_str()), Some(M7_GROUND_ID));
+        let mut other = m7.clone();
+        other.flight_model.as_mut().expect("flight model").model_id.push_str("-other");
+        assert_eq!(model_label(&other), "");
+
+        let surface = Arc::new(level(2000.0));
+        let start = parked_at(LAT, LON, 0.0, &surface, &m7).expect("parked");
+        for (model, ending) in
+            [(Model::Systems, "Keyboard - paused"), (Model::M7Ground, "Keyboard - paused - M7 ground")]
+        {
+            let (engine, aircraft) =
+                engine(environment(&surface), &start, SystemsInitialCondition::ColdAndDark, model)
+                    .expect("engine");
+            let snapshot = engine.snapshot().expect("snapshot");
+            let title = crate::readout(&snapshot, "Keyboard", " - paused", model_label(&aircraft));
+            assert!(title.ends_with(ending), "{model:?}: {title}");
+            if model == Model::Systems {
+                assert_eq!(title, crate::readout(&snapshot, "Keyboard", " - paused", ""), "unchanged");
+            }
         }
     }
 
@@ -600,9 +1073,15 @@ mod tests {
             airspeed: 0.0,
             ..InitialCondition::default()
         };
-        let flight =
-            Flight::start(terrain, &start, SystemsInitialCondition::ColdAndDark, Weather::default(), UTC)
-                .expect("flight");
+        let flight = Flight::start(
+            terrain,
+            &start,
+            SystemsInitialCondition::ColdAndDark,
+            Weather::default(),
+            UTC,
+            Model::Systems,
+        )
+        .expect("flight");
         let mut input = Input::default();
         input.set_base(flight.trimmed);
         let cold = flight.snapshot().expect("snapshot").systems.expect("systems");
@@ -653,9 +1132,15 @@ mod tests {
             airspeed: 85.0 * KNOT,
             ..InitialCondition::default()
         };
-        let flight =
-            Flight::start(terrain, &start, SystemsInitialCondition::Running, Weather::default(), UTC)
-                .expect("flight");
+        let flight = Flight::start(
+            terrain,
+            &start,
+            SystemsInitialCondition::Running,
+            Weather::default(),
+            UTC,
+            Model::Systems,
+        )
+        .expect("flight");
         // Set while the flight is still held, as a capture or the window does before release.
         flight.set_held(true);
         let mut controls = canonical(flight.trimmed, &flight.aircraft);
@@ -682,9 +1167,15 @@ mod tests {
             airspeed: 85.0 * KNOT,
             ..InitialCondition::default()
         };
-        let flight =
-            Flight::start(terrain.clone(), &start, SystemsInitialCondition::Running, Weather::default(), UTC)
-                .expect("flight");
+        let flight = Flight::start(
+            terrain.clone(),
+            &start,
+            SystemsInitialCondition::Running,
+            Weather::default(),
+            UTC,
+            Model::Systems,
+        )
+        .expect("flight");
         flight.release();
         let flying = wait_for(&flight, 30);
 
@@ -739,9 +1230,9 @@ mod tests {
         assert_eq!(recording.header.ticks, 1);
         let mut replay = Some(engine.begin_replay(recording).expect("replay"));
         let shared = Shared::default();
-        *lock(&shared.latest) = Some(engine.snapshot().expect("initial snapshot"));
+        *lock(&shared.latest) = Some((engine.snapshot().expect("initial snapshot"), None));
         let initial_bits =
-            vfs_sim::dynamics::pack(&lock(&shared.latest).as_ref().unwrap().state).map(f64::to_bits);
+            vfs_sim::dynamics::pack(&lock(&shared.latest).as_ref().unwrap().0.state).map(f64::to_bits);
         assert_ne!(initial_bits, final_bits, "one tick changes the physical state");
 
         // Ignore the return shape, so this works before/after play() gains a finished result.
@@ -750,7 +1241,7 @@ mod tests {
         // A false flag keeps the reader waiting; a true flag must make the final data visible.
         if shared.held.load(Ordering::Acquire) {
             assert_eq!(
-                vfs_sim::dynamics::pack(&lock(&shared.latest).as_ref().unwrap().state).map(f64::to_bits),
+                vfs_sim::dynamics::pack(&lock(&shared.latest).as_ref().unwrap().0.state).map(f64::to_bits),
                 final_bits,
                 "replays_exactly can observe held=true and compare tick N-1 before fly publishes tick N"
             );

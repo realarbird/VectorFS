@@ -343,6 +343,9 @@ pub(crate) fn solve_with_stop(
     stop: Option<Stop>,
     available_energy_j: f64,
 ) -> Result<Solution, Failure> {
+    // `solve` comes through here, so this one clock times both (m7-adapter-step6.md, G).
+    #[cfg(feature = "timing")]
+    let _clock = crate::timing::Clock::start();
     let outcome = sweep(a, velocity, limits, stop, available_energy_j, true);
     #[cfg(test)]
     capture::record(a, velocity, limits, stop, available_energy_j, &outcome);
