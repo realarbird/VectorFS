@@ -813,3 +813,79 @@ assignment was checked by eye:
 - So 30° is −13.1° (r ≈ 0.52), not −15.2°.
 - The gated passes read the symbols along each line, not line crossings. If either pass can't
   tell 30° from 40°, that's reported before anything is frozen.
+
+## Slice 3's wind, made exact before it runs (10 December)
+
+Step 7a (the ground+wind model) is on the lane, so item 8 of Antigravity's review applies when
+it reaches my branch. Gate 3 ran on a base without that installation, so this extends the gate
+to a new installation; it doesn't adjust it after a result. Reading the wind code (lane
+`6b4f856`) before anything runs showed one place where item 8 can't hold as written, and one gap,
+which the lead's review of the types commit found too:
+
+- **The checks that take no state.** `checked_installation` and `checked_wind_installation`
+  take only the definition, so they can't refuse a state's strip memory. As in gate 3, each
+  check takes the cases it can see.
+- **`wind::field::installed`.** It admits by `checked_wind_installation` and wind memory, and
+  doesn't look at strip memory. With the wind factory and strip memory, `dynamics::advance`
+  takes the wind branch. There `live::installed` returns None for the strip memory, so the
+  tick would run the legacy dynamics with wind and no ground contact, and return Ok. The
+  engine's `step` is safe, because `checked_state` refuses first; the public `advance` isn't.
+  So `wind::field::installed` gets the same check on strip memory as `live::installed`, with its
+  own mutation.
+
+### The merge
+
+As the lead's review asks, the merge of the lane closes the gap itself, so no commit on the
+branch has it. The merge commit carries:
+
+- the conflicts resolved: both `wind` and `strips` in each struct and literal, and in `live.rs`
+  both sides' conditions, the strip refusals first;
+- the check in `wind::field::installed`;
+- gate 3's wind cases below, and the in-crate test;
+- gate 1's pins for `trainer_m7_ground_wind()`: its JSON bytes' SHA-256 and `definition_hash`,
+  computed on the lane's own tree (`6b4f856`, without the strip types) and asserted on the
+  merge. So the types can't have changed a byte of it.
+
+Then gates 1 to 3 run again, all of them, with the full verify.
+
+### Gate 3 on `GROUND_WIND_MODEL_ID`
+
+The wind factory's engine: `create_state_with_systems(Running)` at gate 3's parked start, on
+gate 3's range and time with step 7a's turbulent weather (`m7_wind_admission`'s
+`turbulent_env`: no mean wind, turbulence 2/3, seed 172), then 120 ticks, so its wind memory
+isn't zero. Three cases on it:
+
+- (e) the strip group added, with the engine's own state and memory (the lead's (b'));
+- (f) strip memory added to the engine's state (the lead's (c'));
+- (g) both.
+
+Each must be refused as follows:
+
+- **In the crate.**
+  - `checked_installation` and `checked_wind_installation` refuse (e) and (g)'s definition with
+    `InvalidInput("strip aerodynamics")`.
+  - `checked_memory` refuses (f) and (g)'s state, with the factory's profile, with
+    `InvalidInput("strip memory")`.
+  - `live::installed` and `wind::field::installed` return None for each case.
+  - Each accepts the factory itself, as the control.
+- **The entry points that take a state.** `from_state`, `reset`, an unpaused `step` and
+  `dynamics::advance` refuse each case with "flight model evaluator unavailable", the engine
+  unchanged after each.
+- **The entry points that build their own state** take (e):
+  - `create_state_with_systems` (Running and ColdAndDark) and `new_with_systems(ColdAndDark)`,
+    at the parked start, each first shown to accept the factory itself.
+  - `new`, `new_with_systems(Running)` and `trim_installed` refuse the wind factory itself in
+    step 7a (its running trim isn't admitted yet). They're checked to refuse (e) too, but that
+    can't show the refusal is the group's. When 7b admits the trim, they're checked as above.
+- **Recordings.**
+  - (e): the header's digest set to the definition's. `Recording::validate` and `begin_replay`
+    give `InvalidRecording("incompatible version, aircraft or duration")`.
+  - (f): the initial state with strip memory. Both give "flight model evaluator unavailable".
+  - (g): both changes. The compatibility check runs before the state's validation, so both give
+    the `InvalidRecording`.
+  - `begin_replay` leaves the engine unchanged after each.
+- **Mutations, each run once.** The new check in `wind::field::installed` removed must be caught
+  by `advance` for (f) and by the in-crate test. (For (e) and (g), `checked_wind_installation`
+  inside it already refuses the definition, so they can't catch it.) Gate 3's two mutations
+  (`checked_installation` ignoring `strips`, `checked_memory` ignoring strip memory) must each be
+  caught on the wind cases too.
