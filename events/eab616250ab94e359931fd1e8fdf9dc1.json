@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-12-10T23:13:39+00:00",
+  "reason": "cross-check the lane head 762b3aac (step 7a merged) for Windows and macOS",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "3d1c137d0ff6458f81d2be2836d96fe2",
+  "updated_at": "2026-12-10T23:13:39+00:00"
+}
