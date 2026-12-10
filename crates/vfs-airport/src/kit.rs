@@ -899,11 +899,14 @@ mod tests {
                         p.id
                     );
                     // Allow <= 5 mm bilinear interpolation ripple between non-coincident 0.5 m and 1.0 m grids on z14 DEM.
+                    // The sampled minimum is the seat plus its depth: checking the seat alone would
+                    // leave SEAT_DEPTH_M of slack and miss a coarsened sampling.
+                    let sampled_min = p.base_height_ellipsoid_m + SEAT_DEPTH_M;
                     assert!(
-                        p.base_height_ellipsoid_m <= sample.height_ellipsoid + 0.005,
-                        "{}: base {:.4} m floats above surface {:.4} m at ({mx:.1}, {mz:.1})",
+                        sampled_min <= sample.height_ellipsoid + 0.005,
+                        "{}: sampled minimum {:.4} m (seat + {SEAT_DEPTH_M} m) above surface {:.4} m at ({mx:.1}, {mz:.1})",
                         p.id,
-                        p.base_height_ellipsoid_m,
+                        sampled_min,
                         sample.height_ellipsoid
                     );
                 }
