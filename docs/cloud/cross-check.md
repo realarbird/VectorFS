@@ -54,3 +54,6 @@ MSVC, and `TargetConditionals.h` for Apple. ring's objects are never linked.
   the replay's re-check after a wait for terrain): both targets clean, the whole workspace with
   its tests (Windows 1 min 52 s, macOS 1 min 27 s of checking, from a cold target directory),
   exit 0.
+- 10 December 2026, Claude's lane at `65ac45d1`. That is main `92966b7` ((f), the gear plane),
+  then A1 with its pre-review's fixes. Both targets were clean for the whole workspace with its
+  tests (Windows 1 min 50 s, macOS 1 min 22 s of checking), exit 0.
