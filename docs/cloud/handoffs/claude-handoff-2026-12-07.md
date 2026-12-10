@@ -38,7 +38,8 @@ shadow and terrain work, and the w1-w5 capture recipe.
   (33% of pixels): the terminal sits 0.15 m (about 4 px) higher, and a 2-3 px blue line showed
   at the foot of its glazing. **The user chose A1 with the kit seat (10 December)**: on the lane
   as `b6822667` and `9cf2f2c0` after A1, which seat every kit structure 10 cm into the ground
-  and remove the line. The seat goes to Antigravity's review; A1 and the seat land on main
+  and remove the line. The seat is in Antigravity's review (bus `b924885d`; the lane's verify at
+  `9cf2f2c0`, 839/0/24); A1 and the seat land on main
   together once it's approved (world note, "The user's choice (10 December)").
 - **Claude2** finished step 4 and the replay gate's revision (landed), A1's pre-review, step
   6's plan (approved, `bb3607f0`) and the strip profile note for slice 2: revised as `5760e04`
@@ -49,9 +50,17 @@ shadow and terrain work, and the w1-w5 capture recipe.
   Grasmeyer's LDstab.f has a sign bug). The note is on
   the lane (`920feced`..`e824ac56`). The addendum corrected the lead: the legacy has no wing
   dihedral effect (its Cl_beta, -0.0235/rad, is all fin); the strips give -0.047 and -0.077
-  with the increment. Now: step 6, on a local branch from main `51a8519` with no A1, merged
-  into its branch for the push, so main can fast-forward to its tip. It runs the bench on its
-  own machine (see "Claude2" below).
+  with the increment. **Step 6 is done and approved** (10 December): tip `eaf31c0` on main
+  `51a8519` (commits `51f3c72`..`eaf31c0`; the note's "The code and its runs"). Gate 1: the
+  bench before, before again, after, 12/12 byte-identical; gate 2 passed on its third run (two
+  test fixes after runs 1 and 2, each its own commit with the failing numbers; Antigravity
+  judged them corrections to the gate's text, not adjustments); Claude2's verify 841/0/24, and
+  845/0/24 merged with A1. The lead reviewed (no blocking findings) and relayed (`ecc1848f`);
+  Antigravity approved (`e777e530`). Merged into the lane with A1 and the seat as `c41e1e1b`,
+  whose full verify decides the landing. Claude2's dry run of `m7_tick_cost` on its VM: a tick
+  through `SimulationEngine::step` costs 3.7 ms median (4.1 ms for the systems trainer), over
+  2,000 allocations a tick, about 3 ms outside the physics; Claude2 is profiling it
+  (measurement only, a note for review before any fix), then slice 2's step 1 on step 6's tree.
 - **Antigravity** took slice 3 (wind) itself, roles reversed, on `antigravity/m7-slice3-wind`:
   steps 1-5 (types, Dryden, the tick's air field, ridge, thermals), test-only. The lead's
   reviews (10 December): steps 1-2 approved (`304e336e`); step 3, changes requested
@@ -74,8 +83,15 @@ shadow and terrain work, and the w1-w5 capture recipe.
   per-tick clones, one geodesy per tick, zero allocations as a 7a gate, a wind-group budget),
   the panel's fields the frame lacks, the app path's terrain pause, the bench's before/after/
   before protocol, and the review's expectations (the Tetons' east face is the lee in a west
-  wind; overcast scales thermals to 0.3, it doesn't stop them). No step 7 code until the
-  revised note is approved.
+  wind; overcast scales thermals to 0.3, it doesn't stop them). Antigravity revised it
+  (`7039e21`, taking every answer and change) and folded the five notes of `b9ae62c6` in,
+  with a code change, `5d7f3fa` (prepare_for_sensors folded into one `prepare_inner`). The
+  lead **approved the scope** (bus `a3f841f6`) on condition that three gate clarifications are
+  committed before 7a's code: the timing statistic (paired, the median over 4 runs, each
+  machine against its own `df2abd6` baseline), step 4's ground gates and the replay gate in
+  gate 7.1, and the shared geodesy only at the tick-start position. The refactor checked here
+  on `7039e21` (bus `f29dc6fa`): wind:: 29/0 (1 ignored), all 33 printed gate lines identical
+  to `df2abd6`'s, and the five integration suites pass.
 - **Follow-ups from the reviews** (`0776ae82`, `5260d3de`): done in `6d3939e`, on main with
   `51a8519`: check 5's `assert_eq!`, the circuit's ignore reason, `replay_gate_landing_diagnosis` gone.
 
