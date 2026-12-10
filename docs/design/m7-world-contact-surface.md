@@ -490,3 +490,43 @@ the tilted-plane test pins the seat at exactly that depth under the lowest corne
 subtraction fails it). The kit's tests pass, those in `vfs-airport` and `vfs-app`'s kit tests.
 Every kit structure sinks 0.1 m, a look change, so it's the user's to choose, with captures and a
 review.
+
+**Claude2's pre-review of the seat** (advisory, 10 December, from the diff, rebuilt in a scratch
+worktree; nothing of it committed):
+
+- *What reads the seat*: only the renderer's body transform (`vfs-app/src/kit.rs`) and its
+  test. The exclusion polygons and the apron camera use horizontal footprints only. The beacon,
+  windsock and floodlights are posed on their structures, so they sink with them. No physics
+  reads the kit.
+- *A test gap, fixed*: with the seat, the KJAC sweep's "nothing floats" check had 0.1 m of
+  slack, so two sampling mutations that it caught before the seat survived: sampling only the
+  corners, edge midpoints and center (16 mm above the surface at the FBO hangar), and sampling
+  every 2 m (9 mm). The tilted plane can't see sampling, since its minimum is always a corner.
+  The sweep now checks the seat plus `SEAT_DEPTH_M` against the surface (to 5 mm), which
+  catches both again at the same places. Edited on the local branch; its run and the
+  mutations wait for the bench.
+- *Is 0.1 m enough?* Measured at KJAC with the real `place_kit`, `height_grid(key, 33)` per zoom
+  and `mesh.rs`'s triangles, on a 0.25 m grid over each footprint: the drawn ground's worst dip
+  below the sampled minimum at zooms 16-18 is the terminal's 1.57 cm at z17 (0.22 cm at z18);
+  everything else is at most 0.4 cm. Coarser nodes dip more in metres (z14: terminal 0.23 m,
+  signs 0.17 m), but a node is drawn only while a cell is at most 7 px, so that gap is at most
+  0.03 px; the exception is a parent drawn before its children are built, transient and not in
+  settled captures. The true surface lies at most 1.6 mm under the 0.5 m sampled minimum.
+- *Why z18 is small at any grade*: the DEM is bilinear on pixel centres, and z18's vertices fall
+  on them, so a cell is exactly bilinear and only the pixel's twist along the triangles'
+  diagonal is lost, (z00 - z10 - z01 + z11)/16: 0.1 m covers a twist of up to 1.6 m in one DEM
+  pixel. At z17 the kinks fall mid-cell, which adds the slope change times a quarter cell (the
+  terminal's 1.6 cm).
+- *The shoulder's own curvature*: within its design range (steps to 2.85 m, the 5% bank) the
+  drawn chord lies at most 1.95 cm under the surface at z18 (3.3 cm along the diagonal) and
+  5.6 cm at z17 (9.2 cm). Cell spacing goes with the latitude's cosine, so at the equator z18's
+  worst is 6.2 cm, still inside. Past the design range the fill side's curvature grows with the
+  step, and 0.1 m runs out at a fill of about 15-30 m at KJAC's latitude (8 m at the equator).
+- *Not covered*, before the seat or after: drawn water. `mesh.rs` holds the drawn ground
+  `WATER_FLOOR_M` under drawn water, and the kit samples the surface without it. No KJAC
+  structure stands in water.
+- *Side effect*: every structure is buried 0.1 m more. That's about 10% on the buildings
+  (spreads 0.9-1.4 m), but the windsock's burial goes from 0.07 to 0.17 m and the signs' from 0.17
+  to 0.27 m; the captures will show whether that's visible.
+- A test that the drawn ground at zooms 16-18 never lies under any base was offered (about 40
+  lines). It would copy `mesh.rs`'s choice of diagonal, the fragile part, so it's left out.
