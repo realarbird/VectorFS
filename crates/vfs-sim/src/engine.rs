@@ -282,6 +282,8 @@ pub struct SimulationEngine {
     /// for the sensors; None after a reset, out of contact mode and before the first tick
     /// (m7-adapter-step3.md, item 3).
     ground_force: Option<Vec3>,
+    #[cfg(test)]
+    wind_frame: Option<vfs_core::flight_model::WindDisturbanceFrame>,
     terrain: Arc<dyn TerrainSampler>,
     capture: Arc<Mutex<CaptureLog>>,
     #[cfg(feature = "golden-compat")]
@@ -354,6 +356,8 @@ impl SimulationEngine {
             ticks: 0,
             last_actual: None,
             ground_force: None,
+            #[cfg(test)]
+            wind_frame: None,
             terrain,
             capture,
             #[cfg(feature = "golden-compat")]
@@ -382,6 +386,10 @@ impl SimulationEngine {
         self.initial_ap = autopilot_off();
         self.last_actual = None;
         self.ground_force = None;
+        #[cfg(test)]
+        {
+            self.wind_frame = None;
+        }
         self.ap = autopilot_off();
         self.autopilot.reset();
         self.sequence = 0;
@@ -433,9 +441,14 @@ impl SimulationEngine {
         }
         let controls = self.last_actual.unwrap_or(self.controls);
         let ground = self.installation(&self.state);
+        #[cfg(test)]
+        let wind_installed = crate::wind::field::admitted()
+            && crate::wind::field::installed(&self.aircraft, &self.state).is_some();
+        #[cfg(not(test))]
+        let wind_installed = false;
         let (state, aircraft) = legacy_views(&self.state, &self.aircraft);
-        let flight_model = match &ground {
-            Some(profile) => Some(FlightModelFrame {
+        let flight_model = match (&ground, wind_installed) {
+            (Some(profile), false) => Some(FlightModelFrame {
                 model_id: crate::ground::live::MODEL_ID.into(),
                 ground: Some(crate::ground::live::frame(
                     &self.state,
@@ -446,7 +459,25 @@ impl SimulationEngine {
                 )?),
                 wind: None,
             }),
-            None => None,
+            #[cfg(test)]
+            (Some(profile), true) => Some(FlightModelFrame {
+                model_id: crate::wind::field::GROUND_WIND_MODEL_ID.into(),
+                ground: Some(crate::ground::live::frame(
+                    &self.state,
+                    &controls,
+                    &self.environment,
+                    &self.aircraft,
+                    profile,
+                )?),
+                wind: self.wind_frame,
+            }),
+            #[cfg(test)]
+            (None, true) => Some(FlightModelFrame {
+                model_id: crate::wind::field::WIND_MODEL_ID.into(),
+                ground: None,
+                wind: self.wind_frame,
+            }),
+            _ => None,
         };
         Ok(SimulationSnapshot {
             state: self.state.clone(),
@@ -585,19 +616,32 @@ impl SimulationEngine {
                 None
             };
             #[cfg(test)]
-            let advanced = if let Some(wind_def) = &wind {
-                crate::wind::field::advance_sensed_with_wind(
+            let (advanced, next_wind_frame) = if let Some(wind_def) = &wind {
+                match crate::wind::field::advance_sensed_with_wind(
                     base,
                     &actual,
                     &self.environment,
+                    self.terrain.as_ref(),
                     &self.aircraft,
                     ground.as_ref(),
                     wind_def,
                     dt,
                     command.enabled,
-                )
+                ) {
+                    Ok(crate::wind::field::WindStep::Advanced { state, ground_force, wind_frame }) => {
+                        (Ok((state, ground_force)), Some(wind_frame))
+                    }
+                    Ok(crate::wind::field::WindStep::TerrainUnavailable { lat, lon }) => {
+                        guard(&self.capture).drop_tick();
+                        let tile_key = self.terrain.sample(lat, lon).tile_key;
+                        self.paused = true;
+                        self.pause_reason = Some(PauseReason::TerrainUnavailable { tile_key });
+                        return self.snapshot();
+                    }
+                    Err(e) => (Err(e), None),
+                }
             } else {
-                match &ground {
+                let res = match &ground {
                     Some(profile) => crate::ground::live::advance_sensed(
                         base,
                         &actual,
@@ -616,7 +660,8 @@ impl SimulationEngine {
                         command.enabled,
                     )
                     .map(|state| (state, None)),
-                }
+                };
+                (res, None)
             };
             #[cfg(not(test))]
             let advanced = match &ground {
@@ -688,6 +733,10 @@ impl SimulationEngine {
             self.pending_faults = None;
             self.state = state;
             self.ground_force = ground_force;
+            #[cfg(test)]
+            {
+                self.wind_frame = next_wind_frame;
+            }
             self.last_actual = Some(actual);
             self.sequence = self.sequence.saturating_add(1);
             self.ticks = self.ticks.saturating_add(1);
@@ -813,6 +862,8 @@ impl SimulationEngine {
             ticks: self.ticks,
             last_actual: self.last_actual,
             ground_force: self.ground_force,
+            #[cfg(test)]
+            wind_frame: self.wind_frame,
             events: self.events.len(),
         }
     }
@@ -830,6 +881,10 @@ impl SimulationEngine {
         self.ticks = accepted.ticks;
         self.last_actual = accepted.last_actual;
         self.ground_force = accepted.ground_force;
+        #[cfg(test)]
+        {
+            self.wind_frame = accepted.wind_frame;
+        }
         self.events.truncate(accepted.events);
         let mut log = guard(&self.capture);
         log.drop_tick();
@@ -852,6 +907,8 @@ struct Accepted {
     ticks: u32,
     last_actual: Option<Controls>,
     ground_force: Option<Vec3>,
+    #[cfg(test)]
+    wind_frame: Option<vfs_core::flight_model::WindDisturbanceFrame>,
     events: usize,
 }
 /// The world's contact answers at a recording's probes, against the recording's: refused with

@@ -165,11 +165,15 @@ pub(crate) fn checked_installation(a: &AircraftDefinition) -> Result<&GroundHand
         return refused("ground installation");
     };
     #[cfg(test)]
-    let wind_ok = crate::wind::field::admitted();
+    let (wind_ok, expected_id) = if model.wind.is_some() && crate::wind::field::admitted() {
+        (true, crate::wind::field::GROUND_WIND_MODEL_ID)
+    } else {
+        (false, MODEL_ID)
+    };
     #[cfg(not(test))]
-    let wind_ok = false;
+    let (wind_ok, expected_id) = (false, MODEL_ID);
     if model.schema_version != vfs_core::flight_model::FLIGHT_MODEL_SCHEMA_VERSION
-        || model.model_id != MODEL_ID
+        || model.model_id != expected_id
         || model.revision != 1
         || (model.wind.is_some() && !wind_ok)
         || a.systems.is_none()

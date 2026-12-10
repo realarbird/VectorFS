@@ -12,4 +12,5 @@ mod profile {
     include!("../../../../docs/design/m7-wind-profile.rs");
 }
 
+mod replay;
 mod tests;

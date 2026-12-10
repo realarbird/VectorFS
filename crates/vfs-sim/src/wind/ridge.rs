@@ -18,10 +18,10 @@ fn clean_zero(x: f64) -> f64 {
 }
 
 /// Failure reason when ridge lift cannot be evaluated without silently altering the wind.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum RidgeUnavailable {
     /// At least one of the six downwind stencil probes is not resident in the terrain sampler.
-    TerrainNotReady,
+    TerrainNotReady { lat: f64, lon: f64 },
 }
 
 /// Validate a [`RidgeLiftDefinition`] before use (fail closed).
@@ -85,7 +85,7 @@ pub(crate) fn evaluate_ridge_updraft_along(
     // Fail closed if any stencil tile is missing; never fall back to a partial stencil.
     for &[plat, plon] in &probes {
         if !terrain.ready(plat, plon) {
-            return Err(RidgeUnavailable::TerrainNotReady);
+            return Err(RidgeUnavailable::TerrainNotReady { lat: plat, lon: plon });
         }
     }
 
@@ -339,7 +339,10 @@ mod tests {
             let spy_miss =
                 SpyTerrain::new(AnalyticTerrain::sloped(lat, lon, 0.0, 0.0, 0.2), Some(missing_idx));
             let res = evaluate_ridge_updraft(&def, lat, lon, 80.0, 15.0, 270.0, &spy_miss);
-            assert_eq!(res, Err(RidgeUnavailable::TerrainNotReady), "missing probe {missing_idx} must pause");
+            assert!(
+                matches!(res, Err(RidgeUnavailable::TerrainNotReady { .. })),
+                "missing probe {missing_idx} must pause: {res:?}"
+            );
             assert_eq!(
                 spy_miss.sample_calls.load(Ordering::Relaxed),
                 0,

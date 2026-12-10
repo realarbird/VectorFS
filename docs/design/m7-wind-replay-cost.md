@@ -37,7 +37,8 @@ Contract rules:
      initial `FlightModelState` presence (`ground` and/or `wind`), `aircraft_digest`,
      `terrain_set_digest`, and `body_digest`.
    - `RecordingBody.initial.flight_model.wind` carries the exact-bit `WindDisturbanceState` (all 8
-     Dryden filter states, `noise_counter`, and optional `thermal_anchor`).
+     Dryden filter states, `noise_counter`, optional `thermal_anchor`, and integrated
+     `thermal_air_offset_m`).
 3. **Derived `FlightModelFrame.wind`**:
    - `SimulationEngine` holds `#[cfg(test)] wind_frame: Option<WindDisturbanceFrame>` (cleared on
      `reset`, updated from `TickAirField::frame()` on every accepted wind tick, saved/restored in
@@ -183,4 +184,83 @@ Protocol (matching `docs/design/m7-preliminary-timing.md`):
 
 ## 4. Step 6 Results
 
-*(To be recorded after Step 6 implementation and verification.)*
+Implemented test-only wind/ground+wind model identity binding (`vectorfs-native-m7-ground-wind-v1`
+and `vectorfs-native-m7-wind-v1`), `Recording` v4 support, derived `FlightModelFrame.wind`,
+clean missing-ridge-tile pause (`PauseReason::TerrainUnavailable`, zero noise consumed, zero
+capture taint), Gate 9 (`crates/vfs-sim/src/wind/replay.rs`), and Gate 10
+(`gate10_wind_tick_cost`). Zero production code path changed (`#[cfg(not(test))]` refuses all
+wind definitions, memory, and model IDs everywhere).
+
+### Gate 9 Results (`wind::replay::gate9_exact_replay_resume_ridge_stencil_and_fail_closed`)
+
+**PASS** (109.40 s debug profile):
+
+- **Flight A** (1,200 ticks = 10 s across `MultiTileRidgeWorld`, `GROUND_WIND_MODEL_ID`, summer
+  solar noon `73.4 deg` sun, moderate turbulence `W20 = 30 kt`, ridge + thermals active):
+  - Observed disturbance peaks: `max_lin = 6.303 m/s`, `max_rot = 0.1565 rad/s`,
+    `max_ridge = 0.933 m/s`, `max_thermal = 2.796 m/s`.
+  - Check 9.1 (Round trip): `version == 4`, `physics_model == "vectorfs-native-m7-ground-wind-v1"`,
+    canonical bytes decode equal and re-encode byte-identically.
+  - Check 9.2 (Exact replay × 2): both fresh engines match source tick-for-tick across all 1,200
+    ticks on both `SimulationState` (`float_roundtrip` SHA-256) and derived `FlightModelFrame`
+    (including `.ground` and `.wind`).
+  - Check 9.3 (Mid-flight resume at tick 600): fresh engine reset to checkpoint state (`noise_counter = 600`,
+    nonzero Dryden states, preserved `thermal_anchor`) matches uninterrupted ticks `600..1200` to
+    the exact bit (state + frame), and its 600-tick resumed recording replays tick-for-tick to
+    the exact bit. Mutation check (clearing `thermal_anchor` at tick 600) diverges as required.
+  - Check 9.4 (Ridge stencil terrain refs & missing-tile pause):
+    - `RecordingBody.terrain` captures all three tiles: `ridge-tile-west`, `ridge-tile-center`,
+      `ridge-tile-east`.
+    - Live missing downwind stencil tile (`ready_east = false` at tick 20 while aircraft is over
+      resident `ridge-tile-center`) pauses with `PauseReason::TerrainUnavailable { tile_key: "ridge-tile-east" }`
+      for 10 steps with zero ticks and zero noise consumed; restoring `ready_east = true` matches
+      uninterrupted Flight A to the exact bit and produces an identical valid v4 recording.
+    - Replay missing stencil tile (`ready_east = false`) returns `WaitingForTerrain` naming
+      `ridge-tile-east` with zero ticks/noise consumed and completes bit-identically on restore.
+    - Changed stencil tile content (`rev_east = 1` under same `tile_key`) returns
+      `WaitingForTerrain` naming `ridge-tile-east` without mutating engine state.
+  - Check 9.5 (Fail closed atomically): target engine snapshot is bit-identical before/after
+    every refusal across wrong model IDs (`ground-v1`, `wind-v1`, `systems-v2`), wrong versions
+    (`1, 2, 3, 5`), edited initial wind memory (`noise_counter`, `u_state`), non-finite wind
+    memory (`NaN u_state`, `NaN thermal_anchor`), changed wind definition parameters
+    (`min_convection_speed_mps`, `ridge.height_scale_m`, `thermals.max_core_speed_mps`,
+    `pitot_position_body_m`), and closed `wind::field::Admit` (even while `ground::live::Admit`
+    stays open).
+- **Flight B** (600 ticks = 5 s taxi on `GroundWindWorld` with `GROUND_WIND_MODEL_ID`,
+  `thermal_anchor: None` auto-anchoring verified, moderate turbulence + crosswind + thermals,
+  ground `materials = 1`): v4 roundtrip and double replay match tick-for-tick to the exact bit.
+
+### Gate 10 Results (`wind::replay::gate10_wind_tick_cost`)
+
+Measured in release mode (`cargo test --release --locked -p vfs-sim --lib wind::replay::gate10_wind_tick_cost -- --ignored --nocapture`)
+across 4 runs on the cloud VM (2-core Intel Xeon @ 2.30 GHz) under the `heavy-job` lease
+(token `83b397362ff342d4b0da6d0705068855`, cleanly released). Ranges over the 4 runs (1,200
+ticks each, Dryden + 6-probe ridge + 9-cell thermals all active):
+
+| Measurement (1,200 ticks, release) | p50 (us) | p95 (us) | p99 (us) | Max (us) |
+| --- | --- | --- | --- | --- |
+| Wind group isolated (`prepare` + 4 surface grads + CG + pitot) | 75.589–75.613 | 107.745–114.326 | 120.740–142.743 | 169.783–485.921 |
+| Airborne tick (legacy, no wind) | 378.702–396.386 | 442.502–467.740 | 470.240–714.133 | 685.336–2,688.524 |
+| Airborne tick (`+wind`, `advance_with_wind`) | 498.445–505.116 | 565.003–613.834 | 593.547–750.120 | 974.286–2,264.585 |
+
+**Transparent finding vs. pre-implementation estimate**:
+
+- The isolated 3-component wind group runs at **`75.6 us` median** (`120.7–142.7 us` p99), which
+  is **above** the design doc's rough `< 10 us` estimate, though still small relative to a legacy
+  airborne tick (`379–396 us` median, ~20% share) and **~42× below the 6 ms p99 tick ceiling**
+  (`+wind` whole-tick p99 is `0.59–0.75 ms`).
+- Primary causes:
+  1. Bit-exact `vfs_core::fdlibm::oracle` routes every transcendental through software `libm::fma`,
+     and `prepare` + the 6-probe ridge stencil + `MultiTileRidgeWorld::sample` invoke ~20
+     WGS84 `from_ecef`/`to_ecef`/`ned_basis` transforms and `fdlibm` calls per tick (including
+     redundant `from_ecef`/`ned_basis` re-computations between `prepare`, `mean_wind_ecef`, and
+     `evaluate_ridge_updraft`).
+  2. Full `advance_with_wind` adds ~`40 us` beyond isolated wind cost from cloning
+     `AircraftDefinition`/`SimulationState` in `strip_wind_aircraft`/`strip_wind_state` (mirroring
+     the `+10–45 us` production view overhead noted in `docs/design/m7-preliminary-timing.md`).
+- Both are straightforward to trim before Step 7 admission if desired (reusing `(geo, ned_basis)`
+  computed once per tick and avoiding per-tick `AircraftDefinition` clones), without changing any
+  physics math or `fdlibm::oracle` determinism. Per-component sub-timing hooks (Dryden / Ridge /
+  Thermals) were also added to `gate10_wind_tick_cost` for future release profiling once the
+  `heavy-job` lease is free.
+
