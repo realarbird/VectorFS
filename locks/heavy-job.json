@@ -1,10 +1,10 @@
 {
   "agent": "antigravity",
-  "expires_at": "2026-12-10T05:39:45+00:00",
+  "expires_at": "2026-12-10T05:27:09+00:00",
   "reason": "M7 Slice 3 Step 6 Gate 10 release wind tick cost benchmark",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "83b397362ff342d4b0da6d0705068855",
-  "updated_at": "2026-12-10T05:24:45+00:00"
+  "updated_at": "2026-12-10T05:27:09+00:00"
 }
