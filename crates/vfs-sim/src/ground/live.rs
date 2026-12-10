@@ -23,7 +23,7 @@ use super::{
 };
 use crate::{
     aerodynamics::{evaluate_forces_faded_downwash, mass_properties},
-    dynamics::{PHYSICS_DT, advance_with_autopilot, derivatives},
+    dynamics::{PHYSICS_DT, advance_legacy_view, copy_without_flight_model, derivatives},
     error::{GroundSolveFailure, SimError},
 };
 use vfs_core::{
@@ -31,7 +31,7 @@ use vfs_core::{
         BrakeMode, ContactMaterialEdge, FlightModelState, GroundHandlingDefinition, GroundHandlingFrame,
         GroundHandlingState, GroundMaterial, NoseSteeringState, WheelContactFrame, WheelGroundState,
     },
-    geodesy::{EARTH_RATE, from_ecef, ned_basis, normal_gravity, to_ecef},
+    geodesy::{EARTH_RATE, Geodetic, from_ecef, ned_basis, normal_gravity, to_ecef},
     math::{Vec3, add, dot, rotate, scale, sub, unit, unrotate},
     types::{
         AircraftDefinition, Controls, EnvironmentSnapshot, GearDefinition, SensorFrame, SimulationState,
@@ -58,6 +58,18 @@ const EDGE_REACH_M: f64 = 0.5 * EDGE_BLEND_M;
 #[cfg(test)]
 thread_local! {
     static FAULT_AT_SUBSTEP: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+    static CONTACT_SUBSTEPS: std::cell::Cell<usize> = const { std::cell::Cell::new(4) };
+}
+
+fn contact_substeps() -> usize {
+    #[cfg(test)]
+    {
+        CONTACT_SUBSTEPS.with(std::cell::Cell::get)
+    }
+    #[cfg(not(test))]
+    {
+        4
+    }
 }
 
 /// Test-only: a fault guard and nothing else (adapter step 4 removed the admission it once
@@ -77,12 +89,19 @@ impl Admit {
     pub fn fault_at_substep(&self, index: Option<usize>) {
         FAULT_AT_SUBSTEP.with(|f| f.set(index));
     }
+
+    /// Overrides the number of contact substeps per 120 Hz tick (default 4) for Gate 4 tests.
+    pub fn set_contact_substeps(&self, n: usize) {
+        assert!(n >= 1);
+        CONTACT_SUBSTEPS.with(|c| c.set(n));
+    }
 }
 
 #[cfg(test)]
 impl Drop for Admit {
     fn drop(&mut self) {
         FAULT_AT_SUBSTEP.with(|f| f.set(None));
+        CONTACT_SUBSTEPS.with(|c| c.set(4));
     }
 }
 
@@ -102,7 +121,15 @@ pub(crate) fn installed<'a>(
     a: &'a AircraftDefinition,
     s: &SimulationState,
 ) -> Option<&'a GroundHandlingDefinition> {
-    s.flight_model.as_ref()?.ground.as_ref()?;
+    let fm = s.flight_model.as_ref()?;
+    fm.ground.as_ref()?;
+    let expect_wind = a.flight_model.as_ref()?.wind.is_some();
+    if fm.wind.is_some() != expect_wind {
+        return None;
+    }
+    if expect_wind {
+        crate::wind::field::checked_wind_memory(s).ok()?;
+    }
     checked_installation(a).ok()
 }
 
@@ -156,14 +183,18 @@ pub(crate) fn checked_installation(a: &AircraftDefinition) -> Result<&GroundHand
     let Some(profile) = model.ground.as_ref() else {
         return refused("ground installation");
     };
+    let expected_id = if model.wind.is_some() { crate::wind::field::GROUND_WIND_MODEL_ID } else { MODEL_ID };
     if model.schema_version != vfs_core::flight_model::FLIGHT_MODEL_SCHEMA_VERSION
-        || model.model_id != MODEL_ID
+        || model.model_id != expected_id
         || model.revision != 1
         || a.systems.is_none()
         || a.gear.len() != 3
         || a.gear.iter().enumerate().any(|(i, g)| g.id.is_empty() || a.gear[..i].iter().any(|e| e.id == g.id))
     {
         return refused("ground installation");
+    }
+    if let Some(wind) = model.wind.as_ref() {
+        crate::wind::field::checked_wind_definition(wind)?;
     }
     if profile.surfaces.len() != MATERIALS.len()
         || MATERIALS.iter().any(|m| profile.surfaces.iter().filter(|s| s.material == *m).count() != 1)
@@ -237,7 +268,17 @@ pub(crate) fn checked_memory(
     profile: &GroundHandlingDefinition,
 ) -> Result<(), SimError> {
     let refused = Err(SimError::InvalidInput("ground memory"));
-    let Some(memory) = s.flight_model.as_ref().and_then(|f| f.ground.as_ref()) else {
+    let Some(fm) = s.flight_model.as_ref() else {
+        return refused;
+    };
+    let expect_wind = a.flight_model.as_ref().is_some_and(|m| m.wind.is_some());
+    if fm.wind.is_some() != expect_wind {
+        return refused;
+    }
+    if expect_wind {
+        crate::wind::field::checked_wind_memory(s)?;
+    }
+    let Some(memory) = fm.ground.as_ref() else {
         return refused;
     };
     let (Some(d), Some(held)) = (profile.steering.as_ref(), memory.steering.as_ref()) else {
@@ -278,13 +319,72 @@ struct Tick<'a> {
     field: Option<Field>,
 }
 
+/// Clone `a` with `flight_model: None` without cloning `a.flight_model` (so wind definitions
+/// never allocate on contact ticks).
+fn clone_aircraft_without_flight_model(a: &AircraftDefinition) -> AircraftDefinition {
+    AircraftDefinition {
+        id: a.id.clone(),
+        name: a.name.clone(),
+        version: a.version,
+        empty_mass: a.empty_mass,
+        payload_mass: a.payload_mass,
+        fuel_capacity: a.fuel_capacity,
+        fuel_position: a.fuel_position,
+        empty_inertia: a.empty_inertia,
+        wing_area: a.wing_area,
+        wing_span: a.wing_span,
+        chord: a.chord,
+        power: a.power,
+        engine_loss: a.engine_loss,
+        prop_diameter: a.prop_diameter,
+        prop_inertia: a.prop_inertia,
+        surfaces: a.surfaces.clone(),
+        gear: a.gear.clone(),
+        v_speeds: a.v_speeds,
+        limits: a.limits,
+        provenance: a.provenance.clone(),
+        systems: a.systems.clone(),
+        flight_model: None,
+    }
+}
+
+/// Validate ground memory shape and chart against `a` and `profile` without building `Tick`.
+fn checked_rebuild_memory(
+    a: &AircraftDefinition,
+    profile: &GroundHandlingDefinition,
+    memory: &GroundHandlingState,
+) -> Result<(), SimError> {
+    let steering = profile.steering.as_ref().ok_or(SimError::InvalidInput("ground steering"))?;
+    let held = memory.steering.as_ref().ok_or(SimError::InvalidInput("ground steering memory"))?;
+    if a.gear.len() != 3 {
+        return Err(SimError::InvalidInput("ground gear"));
+    }
+    if memory.wheels.len() != a.gear.len()
+        || memory.wheels.iter().zip(&a.gear).any(|(w, g)| w.gear_id != g.id)
+        || held.gear_id != steering.gear_id
+        || ![held.linkage_angle_rad, held.caster_angle_rad, held.caster_rate_rad_s]
+            .iter()
+            .all(|v| v.is_finite())
+    {
+        return Err(SimError::InvalidInput("ground memory"));
+    }
+    if let Some(node) = memory.roughness_chart {
+        let canonical =
+            Chart::nearest(node[0], node[1]).map_err(|_| SimError::InvalidInput("ground chart"))?;
+        if canonical.node.map(f64::to_bits) != node.map(f64::to_bits) {
+            return Err(SimError::InvalidInput("ground chart"));
+        }
+    }
+    Ok(())
+}
+
 impl<'a> Tick<'a> {
     fn new(
         env: &'a EnvironmentSnapshot,
         a: &AircraftDefinition,
         profile: &'a GroundHandlingDefinition,
     ) -> Result<Self, SimError> {
-        let aircraft = AircraftDefinition { flight_model: None, ..a.clone() };
+        let aircraft = clone_aircraft_without_flight_model(a);
         let mut smooth = aircraft.clone();
         for gear in &mut smooth.gear {
             gear.radius = 1e-9;
@@ -309,7 +409,23 @@ pub(crate) fn advance(
     dt: f64,
     autopilot: bool,
 ) -> Result<SimulationState, SimError> {
-    advance_observed(s, c, env, a, profile, dt, autopilot).map(|(next, _)| next)
+    advance_at_geo(s, c, env, a, profile, dt, autopilot, None)
+}
+
+/// [`advance`], optionally reusing the tick-start [`Geodetic`] position already computed by an
+/// outer caller (`wind::field` or `SimulationEngine`). Contact substep geodesy is unchanged.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn advance_at_geo(
+    s: &SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+    profile: &GroundHandlingDefinition,
+    dt: f64,
+    autopilot: bool,
+    precomputed_geo: Option<Geodetic>,
+) -> Result<SimulationState, SimError> {
+    advance_measured_at_geo(s, c, env, a, profile, dt, autopilot, precomputed_geo).map(|(next, _, _)| next)
 }
 
 /// Each contact substep's solver diagnostics, with the limits its impulses were bound by.
@@ -329,9 +445,11 @@ pub(super) fn advance_observed(
 }
 
 /// [`advance`], with the contact tick's mean force without gravity on the airframe, ECEF, N
-/// (None out of contact mode): what the integrator applied over its substeps, which the engine
-/// keeps for the sensors (m7-adapter-step3.md, item 3).
-pub(crate) fn advance_sensed(
+/// (None out of contact mode), optionally reusing the tick-start [`Geodetic`] position: what the
+/// integrator applied over its substeps, which the engine keeps for the sensors
+/// (m7-adapter-step3.md, item 3).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn advance_sensed_at_geo(
     s: &SimulationState,
     c: &Controls,
     env: &EnvironmentSnapshot,
@@ -339,8 +457,10 @@ pub(crate) fn advance_sensed(
     profile: &GroundHandlingDefinition,
     dt: f64,
     autopilot: bool,
+    precomputed_geo: Option<Geodetic>,
 ) -> Result<(SimulationState, Option<Vec3>), SimError> {
-    advance_measured(s, c, env, a, profile, dt, autopilot).map(|(next, _, mean)| (next, mean))
+    advance_measured_at_geo(s, c, env, a, profile, dt, autopilot, precomputed_geo)
+        .map(|(next, _, mean)| (next, mean))
 }
 
 /// [`advance_observed`] and [`advance_sensed`] together.
@@ -353,36 +473,52 @@ pub(super) fn advance_measured(
     dt: f64,
     autopilot: bool,
 ) -> Result<(SimulationState, Substeps, Option<Vec3>), SimError> {
+    advance_measured_at_geo(s, c, env, a, profile, dt, autopilot, None)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn advance_measured_at_geo(
+    s: &SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+    profile: &GroundHandlingDefinition,
+    dt: f64,
+    autopilot: bool,
+    precomputed_geo: Option<Geodetic>,
+) -> Result<(SimulationState, Substeps, Option<Vec3>), SimError> {
     if dt.to_bits() != PHYSICS_DT.to_bits() {
         return Err(SimError::InvalidTimestep);
     }
-    let memory = s
+    let memory_ref = s
         .flight_model
         .as_ref()
-        .and_then(|f| f.ground.clone())
+        .and_then(|f| f.ground.as_ref())
         .ok_or(SimError::InvalidInput("ground memory"))?;
-    let tick = Tick::new(env, a, profile)?;
-    let public = SimulationState { flight_model: None, ..s.clone() };
+    let public = copy_without_flight_model(s);
     // Refuses memory that doesn't match the aircraft, or a chart off the lattice, before any
     // physics.
-    rebuild(&tick, &public, &memory)?;
-    crate::systems::checked_pair(&public, c, &tick.aircraft)?;
+    checked_rebuild_memory(a, profile, memory_ref)?;
+    crate::systems::checked_pair(&public, c, a)?;
     // dynamics::advance_with_autopilot's decision, unchanged.
-    let geo = from_ecef(public.position);
+    let geo = precomputed_geo.unwrap_or_else(|| from_ecef(public.position));
     let agl = geo.altitude - env.terrain.sample(geo.lat, geo.lon).height_ellipsoid;
     let contact_mode = if public.contact_mode { agl < 3.0 } else { agl < 2.0 };
     let (next, memory, substeps, mean) = if contact_mode {
-        contact(&tick, public, memory, c, autopilot)?
+        let tick = Tick::new(env, a, profile)?;
+        contact(&tick, public, memory_ref.clone(), c, autopilot)?
     } else {
-        let next = advance_with_autopilot(&public, c, env, &tick.aircraft, dt, autopilot)?;
-        let mut memory = memory;
+        // Validate roughness bands as Tick::new would, without cloning aircraft or building waves.
+        let _ = field(profile, env)?;
+        let next = advance_legacy_view(&public, c, env, a, dt, autopilot, Some(geo))?;
+        let mut memory = memory_ref.clone();
         for wheel in &mut memory.wheels {
             (wheel.tire_sticking, wheel.brake_holding) = (false, false);
         }
         memory.roughness_chart = None;
         (next, memory, Vec::new(), None)
     };
-    let flight_model = FlightModelState { ground: Some(memory) };
+    let flight_model = FlightModelState { ground: Some(memory), wind: None };
     Ok((SimulationState { flight_model: Some(flight_model), ..next }, substeps, mean))
 }
 
@@ -405,7 +541,7 @@ pub(super) fn strut_depths(
     let chart = Chart::nearest(node[0], node[1])?;
     let tick = Tick::new(env, a, profile)?;
     let rough = tick.field.as_ref().map(|field| Rough { field, chart: &chart });
-    let public = SimulationState { flight_model: None, ..s.clone() };
+    let public = copy_without_flight_model(s);
     let state = rebuild(&tick, &public, &memory)?;
     let struts = bind(&tick, &public, &state, rough)?.struts;
     Ok(std::array::from_fn(|i| struts.contacts[i].map(|c| c.depth_m)))
@@ -443,7 +579,7 @@ fn accepted<'a>(
         .and_then(|f| f.ground.as_ref())
         .ok_or(SimError::InvalidInput("ground memory"))?;
     let tick = Tick::new(env, a, profile)?;
-    let public = SimulationState { flight_model: None, ..s.clone() };
+    let public = copy_without_flight_model(s);
     let state = rebuild(&tick, &public, memory)?;
     let chart = match memory.roughness_chart {
         Some(node) => Chart::nearest(node[0], node[1])?,
@@ -483,15 +619,14 @@ pub(crate) fn read_sensors(
     profile: &GroundHandlingDefinition,
     mean: Option<Vec3>,
 ) -> Result<SensorFrame, SimError> {
-    let public = SimulationState { flight_model: None, ..s.clone() };
-    let aircraft = AircraftDefinition { flight_model: None, ..a.clone() };
+    let public = copy_without_flight_model(s);
     let force = match mean {
         Some(force) => Some(force),
         None if public.contact_mode => Some(sensed_force(s, controls, env, a, profile)?),
         None => None,
     };
     let body = force.map(|f| unrotate(public.attitude, f));
-    crate::sensors::read_sensors_with_force(&public, controls, env, &aircraft, body)
+    crate::sensors::read_sensors_with_force_legacy_view(&public, controls, env, a, body)
 }
 
 /// Each wheel's frame observation at the accepted state `s`, for the tick just run with
@@ -621,10 +756,11 @@ fn contact(
     let mut state = rebuild(tick, &legacy, &memory)?;
     let policy = policy(tick.profile);
     check(&state, policy).map_err(|f| failed(0, f))?;
-    let h = PHYSICS_DT / 4.0;
-    let mut substeps = Vec::with_capacity(4);
+    let n_substeps = contact_substeps();
+    let h = PHYSICS_DT / (n_substeps as f64);
+    let mut substeps = Vec::with_capacity(n_substeps);
     let mut force = [0.0; 3];
-    for i in 0..4 {
+    for i in 0..n_substeps {
         let before = legacy.clone();
         crate::systems::prepare(&mut legacy, c, &tick.aircraft, h, autopilot);
         fault_at(i)?;

@@ -83,7 +83,7 @@ pub fn evaluate_forces(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
 ) -> Result<ForceResult, SimError> {
-    forces(s, c, env, a, false, isa_with_qnh)
+    forces(s, c, env, a, false, true, isa_with_qnh)
 }
 
 /// [`evaluate_forces`] for the crate's own evaluations, whose results are never published: the
@@ -95,7 +95,19 @@ pub(crate) fn evaluate_forces_internal(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
 ) -> Result<ForceResult, SimError> {
-    forces(s, c, env, a, false, isa_without_viscosity)
+    forces(s, c, env, a, false, true, isa_without_viscosity)
+}
+
+/// Internal legacy force evaluation on a borrowed aircraft and state whose flight model has
+/// already been validated by an admitted evaluator (avoids per-tick `AircraftDefinition` clones).
+/// Like [`evaluate_forces_internal`], its results are never published, and the viscosity is NaN.
+pub(crate) fn evaluate_forces_legacy_view(
+    s: &SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+) -> Result<ForceResult, SimError> {
+    forces(s, c, env, a, false, false, isa_without_viscosity)
 }
 
 /// The airspeed at and above which `evaluate_forces_faded_downwash` is the legacy evaluator, m/s.
@@ -116,7 +128,7 @@ pub(crate) fn evaluate_forces_faded_downwash(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
 ) -> Result<ForceResult, SimError> {
-    forces(s, c, env, a, true, isa_without_viscosity)
+    forces(s, c, env, a, true, true, isa_without_viscosity)
 }
 
 fn forces(
@@ -125,9 +137,12 @@ fn forces(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
     fade_downwash: bool,
+    check_flight_model: bool,
     air: fn(f64, f64, f64) -> Atmosphere,
 ) -> Result<ForceResult, SimError> {
-    crate::validation::checked_flight_model(Some(s), a)?;
+    if check_flight_model {
+        crate::validation::checked_flight_model(Some(s), a)?;
+    }
     if a.gear.len() != 3
         || a.prop_diameter <= 0.0
         || a.prop_inertia <= 0.0
@@ -143,7 +158,8 @@ fn forces(
     let msl = geo.altitude - env.terrain.geoid(geo.lat, geo.lon);
     let atmosphere = air(msl, env.weather.temperature_delta, env.weather.qnh);
     let MassProperties { mass, cg, inertia } = mass_properties(a, s.fuel);
-    let wind = wind_at(env, s.time, s.position);
+    let active_wind = crate::wind::field::active_field();
+    let wind = active_wind.map_or_else(|| wind_at(env, s.time, s.position), |f| f.air_at_cg(s.position));
     let v = unrotate(s.attitude, sub(s.velocity, wind));
     let tas = norm(v);
     let omega = sub(s.omega, unrotate(s.attitude, EARTH_RATE));
@@ -207,6 +223,9 @@ fn forces(
     for surf in &a.surfaces {
         let r = sub(surf.position, cg);
         let mut local = add(v, cross(omega, r));
+        if let Some(f) = active_wind {
+            local = sub(local, f.gradient_body_at(s.attitude, r));
+        }
         if matches!(surf.kind, SurfaceKind::Tail | SurfaceKind::Fin) {
             let half = a.prop_diameter / 2.0;
             let wash = fdlibm::sqrt(

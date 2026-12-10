@@ -1,6 +1,6 @@
 //! Sensor measurements from dynamics, with source validity and altitude semantics.
 use crate::{
-    aerodynamics::evaluate_forces_internal,
+    aerodynamics::{evaluate_forces_internal, evaluate_forces_legacy_view},
     atmosphere::{altitude_at_qnh, altitude_from_pressure, calibrated_airspeed},
     error::SimError,
     types::*,
@@ -24,12 +24,39 @@ pub(crate) fn read_sensors_with_force(
     a: &AircraftDefinition,
     force: Option<Vec3>,
 ) -> Result<SensorFrame, SimError> {
+    read_sensors_inner(s, c, env, a, force, true)
+}
+
+/// Borrowed variant of [`read_sensors_with_force`] for already-validated flight-model
+/// installations, avoiding per-tick `AircraftDefinition` clones.
+pub(crate) fn read_sensors_with_force_legacy_view(
+    s: &SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+    force: Option<Vec3>,
+) -> Result<SensorFrame, SimError> {
+    read_sensors_inner(s, c, env, a, force, false)
+}
+
+fn read_sensors_inner(
+    s: &SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+    force: Option<Vec3>,
+    check_flight_model: bool,
+) -> Result<SensorFrame, SimError> {
     let location = from_ecef(s.position);
     let terrain = env.terrain.sample(location.lat, location.lon);
     let [n, e, d] = ned_basis(location.lat, location.lon);
     let attitude = qmul(qconj(ned_quaternion(location.lat, location.lon)?), s.attitude);
     let angles = euler(attitude);
-    let f = evaluate_forces_internal(s, c, env, a)?;
+    let f = if check_flight_model {
+        evaluate_forces_internal(s, c, env, a)?
+    } else {
+        evaluate_forces_legacy_view(s, c, env, a)?
+    };
     let force = force.unwrap_or(f.force);
     let vn = dot(s.velocity, n);
     let ve = dot(s.velocity, e);
