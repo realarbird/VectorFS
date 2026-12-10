@@ -558,3 +558,9 @@ with the seat. In shots 01 and 02 99% of the changed pixels differ by 1. The ter
 1,747 blue pixels with the seat, against 1,867 with A1 and 1,751 before it, and the band at its
 foot is grey again, as before A1. The figures (the terminal's base zoomed, and the building band;
 before A1, A1, A1 with the seat) were sent to the user.
+
+**The user's choice (10 December): A1 with the seat.** Shown the terminal's foot zoomed (before
+A1, A1, A1 with the seat), the user chose to land both. On the lane after A1 as `b6822667`
+(the seat, its message updated for the choice) and `9cf2f2c0` (the sweep's check, `e0a56647`
+unchanged), cherry-picked from the local branch. A1 is approved (`30d87154`); the seat goes to
+Antigravity's review, and the two land on main together once it's approved.

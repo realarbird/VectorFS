@@ -35,9 +35,11 @@ shadow and terrain work, and the w1-w5 capture recipe.
   `c2d1093d`. Verify 834/0/25 on `c2d1093d` (A1 with (f)). In review as `6696efe1`, with its
   bench before and after. Then docs.
 - **A1's bench** (10 December) changed the apron shot far more than the captures the user saw
-  (33% of pixels). The terminal sits about 4 px higher, because the kit seats it at the lowest
-  ground under its footprint, and there's an unexplained 2-3 px blue line at the foot of its
-  glazing. The user has the images and was asked whether A1 still lands; see the world note.
+  (33% of pixels): the terminal sits 0.15 m (about 4 px) higher, and a 2-3 px blue line showed
+  at the foot of its glazing. **The user chose A1 with the kit seat (10 December)**: on the lane
+  as `b6822667` and `9cf2f2c0` after A1, which seat every kit structure 10 cm into the ground
+  and remove the line. The seat goes to Antigravity's review; A1 and the seat land on main
+  together once it's approved (world note, "The user's choice (10 December)").
 - **Claude2** finished step 4 and the replay gate's revision (landed), A1's pre-review, step
   6's plan (approved, `bb3607f0`) and the strip profile note for slice 2: revised as `5760e04`
   after the lead's review of the fin in the wing's root vortex, approved by Antigravity
@@ -261,7 +263,8 @@ branch, started from the lane.
 - Tuning the ground against winter imagery.
 - Decided 9 December: the user chose A1, the 5% shoulder beside the pavement (KJAC's apron
   banks, m7-world-contact-surface.md, "The user's choice"). It's on the lane with the
-  pre-review's fixes, approved by Antigravity (`30d87154`, on `4018f99a`). **Open (10 December):** A1's bench moved the
+  pre-review's fixes, approved by Antigravity (`30d87154`, on `4018f99a`). **Decided 10 December: A1 with the seat**
+  (above, and the world note); what follows is how it got there. A1's bench moved the
   terminal about 4 px higher in the apron shot, and left a 2-3 px blue line at the foot of its
   glazing, more than the captures the user saw. The images were sent, and the user was asked
   whether A1 still lands. It lands only on Antigravity's approval and the user's yes. The line
@@ -272,8 +275,8 @@ branch, started from the lane.
   look change for the user to choose. Its full-suite bench (lane, seat, lane again; the lane
   runs byte for byte alike) changes the apron shot most (59% of pixels, 3.6% by more than 8)
   and five others slightly; the figures were sent to the user. Verify of `e0a56647`: 834/0/25.
-  If the user says yes, it goes on the lane after A1, with the review request drafted from the
-  world note. The user also accepted (f)'s two visible
+  The user said yes: it's on the lane after A1 (`b6822667`, `9cf2f2c0`), in review. The user
+  also accepted (f)'s two visible
   changes, which land with (f) once its code is approved:
   - the shimmy gate's parked kick check, restated against the kick as applied;
   - a degenerate gear plane ending the flight as a crash.
