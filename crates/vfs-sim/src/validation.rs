@@ -81,6 +81,24 @@ fn checked_state_flight_model(s: &SimulationState, a: &AircraftDefinition) -> Re
     if a.flight_model.is_none() && s.flight_model.is_none() {
         return Ok(());
     }
+    #[cfg(test)]
+    if crate::wind::field::admitted()
+        && crate::wind::field::checked_wind_installation(a).is_ok()
+        && crate::wind::field::checked_wind_memory(s).is_ok()
+    {
+        let has_ground = a.flight_model.as_ref().is_some_and(|f| f.ground.is_some())
+            || s.flight_model.as_ref().is_some_and(|f| f.ground.is_some());
+        if !has_ground {
+            return Ok(());
+        }
+        if crate::ground::live::admitted()
+            && let Ok(profile) = crate::ground::live::checked_installation(a)
+            && crate::ground::live::checked_memory(s, a, profile).is_ok()
+        {
+            return Ok(());
+        }
+        return Err(SimError::InvalidInput("flight model evaluator unavailable"));
+    }
     if crate::ground::live::admitted()
         && let Ok(profile) = crate::ground::live::checked_installation(a)
         && crate::ground::live::checked_memory(s, a, profile).is_ok()

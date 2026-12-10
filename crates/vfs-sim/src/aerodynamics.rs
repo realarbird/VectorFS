@@ -126,6 +126,11 @@ fn forces(
     let msl = geo.altitude - env.terrain.geoid(geo.lat, geo.lon);
     let atmosphere = isa_with_qnh(msl, env.weather.temperature_delta, env.weather.qnh);
     let MassProperties { mass, cg, inertia } = mass_properties(a, s.fuel);
+    #[cfg(test)]
+    let active_wind = crate::wind::field::active_field();
+    #[cfg(test)]
+    let wind = active_wind.map_or_else(|| wind_at(env, s.time, s.position), |f| f.air_at_cg(s.position));
+    #[cfg(not(test))]
     let wind = wind_at(env, s.time, s.position);
     let v = unrotate(s.attitude, sub(s.velocity, wind));
     let tas = norm(v);
@@ -190,6 +195,10 @@ fn forces(
     for surf in &a.surfaces {
         let r = sub(surf.position, cg);
         let mut local = add(v, cross(omega, r));
+        #[cfg(test)]
+        if let Some(f) = active_wind {
+            local = sub(local, f.gradient_body_at(s.attitude, r));
+        }
         if matches!(surf.kind, SurfaceKind::Tail | SurfaceKind::Fin) {
             let half = a.prop_diameter / 2.0;
             let wash = fdlibm::sqrt(

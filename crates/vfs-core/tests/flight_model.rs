@@ -153,6 +153,7 @@ fn wind_definition() -> WindDisturbanceDefinition {
                 },
             ],
         },
+        pitot_position_body_m: [0.12, -2.65, -0.75],
         ridge: Some(RidgeLiftDefinition {
             min_wind_fade_start_mps: 0.25,
             min_wind_fade_end_mps: 0.5,

@@ -221,6 +221,9 @@ pub struct WheelContactFrame {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct WindDisturbanceDefinition {
     pub dryden: DrydenTurbulenceDefinition,
+    /// Pitot probe position in aircraft body coordinates (same origin as `AeroSurface.position`), m.
+    #[serde(default)]
+    pub pitot_position_body_m: [f64; 3],
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ridge: Option<RidgeLiftDefinition>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

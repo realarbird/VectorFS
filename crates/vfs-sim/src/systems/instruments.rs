@@ -45,7 +45,14 @@ pub(super) fn initialize(
     cold: bool,
 ) {
     let air = atmosphere(s, env);
-    let speed = norm(sub(s.velocity, crate::aerodynamics::wind_at(env, s.time, s.position)));
+    #[cfg(test)]
+    let air_vel = crate::wind::field::active_field().map_or_else(
+        || crate::aerodynamics::wind_at(env, s.time, s.position),
+        |f| f.air_at_pitot(s.position),
+    );
+    #[cfg(not(test))]
+    let air_vel = crate::aerodynamics::wind_at(env, s.time, s.position);
+    let speed = norm(sub(s.velocity, air_vel));
     let sys = s.systems.as_mut().expect("initialized systems");
     sys.vacuum =
         d.vacuum.map(|v| VacuumState { suction_pa: if cold { 0.0 } else { vacuum_target(s.rpm, false, v) } });
@@ -71,7 +78,14 @@ pub(super) fn finish(
     }
     let previous = base.systems.as_ref().expect("validated systems");
     let air = atmosphere(out, env);
-    let speed = norm(sub(out.velocity, crate::aerodynamics::wind_at(env, out.time, out.position)));
+    #[cfg(test)]
+    let air_vel = crate::wind::field::active_field().map_or_else(
+        || crate::aerodynamics::wind_at(env, out.time, out.position),
+        |f| f.air_at_pitot(out.position),
+    );
+    #[cfg(not(test))]
+    let air_vel = crate::aerodynamics::wind_at(env, out.time, out.position);
+    let speed = norm(sub(out.velocity, air_vel));
     let sys = out.systems.as_mut().expect("validated systems");
     if let (Some(v), Some(old)) = (d.vacuum, previous.vacuum) {
         let target = vacuum_target(out.rpm, previous.faults.vacuum_failed, v);

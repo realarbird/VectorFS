@@ -154,6 +154,12 @@ pub(crate) fn advance_with_autopilot(
     if s.crashed {
         return Ok(s.clone());
     }
+    #[cfg(test)]
+    if crate::wind::field::admitted()
+        && let Some(wind) = crate::wind::field::installed(a, s)
+    {
+        return crate::wind::field::advance_with_wind(s, c, env, a, wind, dt, autopilot);
+    }
     // M7's contact branch for its one installation, admitted nowhere in production until
     // adapter step 4 (docs/design/m7-adapter-step2.md); every other flight runs on below.
     if crate::ground::live::admitted()

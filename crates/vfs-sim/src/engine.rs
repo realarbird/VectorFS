@@ -492,7 +492,16 @@ impl SimulationEngine {
                 profile,
                 self.ground_force,
             ),
-            None => read_sensors(s, controls, &self.environment, &self.aircraft),
+            None => {
+                #[cfg(test)]
+                if crate::wind::field::admitted()
+                    && crate::wind::field::installed(&self.aircraft, s).is_some()
+                {
+                    let (view, aircraft) = legacy_views(s, &self.aircraft);
+                    return read_sensors(&view, controls, &self.environment, &aircraft);
+                }
+                read_sensors(s, controls, &self.environment, &self.aircraft)
+            }
         }
     }
     fn contact_possible(&self) -> bool {
@@ -569,6 +578,47 @@ impl SimulationEngine {
             let actual = controller
                 .update(&mut command, &controls, &before, dt)
                 .inspect_err(|_| guard(&self.capture).drop_tick())?;
+            #[cfg(test)]
+            let wind = if crate::wind::field::admitted() {
+                crate::wind::field::installed(&self.aircraft, base).cloned()
+            } else {
+                None
+            };
+            #[cfg(test)]
+            let advanced = if let Some(wind_def) = &wind {
+                crate::wind::field::advance_sensed_with_wind(
+                    base,
+                    &actual,
+                    &self.environment,
+                    &self.aircraft,
+                    ground.as_ref(),
+                    wind_def,
+                    dt,
+                    command.enabled,
+                )
+            } else {
+                match &ground {
+                    Some(profile) => crate::ground::live::advance_sensed(
+                        base,
+                        &actual,
+                        &self.environment,
+                        &self.aircraft,
+                        profile,
+                        dt,
+                        command.enabled,
+                    ),
+                    None => crate::dynamics::advance_with_autopilot(
+                        base,
+                        &actual,
+                        &self.environment,
+                        &self.aircraft,
+                        dt,
+                        command.enabled,
+                    )
+                    .map(|state| (state, None)),
+                }
+            };
+            #[cfg(not(test))]
             let advanced = match &ground {
                 Some(profile) => crate::ground::live::advance_sensed(
                     base,

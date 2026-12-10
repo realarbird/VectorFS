@@ -58,6 +58,18 @@ const EDGE_REACH_M: f64 = 0.5 * EDGE_BLEND_M;
 thread_local! {
     static ADMITTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static FAULT_AT_SUBSTEP: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+    static CONTACT_SUBSTEPS: std::cell::Cell<usize> = const { std::cell::Cell::new(4) };
+}
+
+fn contact_substeps() -> usize {
+    #[cfg(test)]
+    {
+        CONTACT_SUBSTEPS.with(std::cell::Cell::get)
+    }
+    #[cfg(not(test))]
+    {
+        4
+    }
 }
 
 /// Whether the contact branch may run: never in production until adapter step 4; in this
@@ -90,6 +102,12 @@ impl Admit {
     pub fn fault_at_substep(&self, index: Option<usize>) {
         FAULT_AT_SUBSTEP.with(|f| f.set(index));
     }
+
+    /// Overrides the number of contact substeps per 120 Hz tick (default 4) for Gate 4 tests.
+    pub fn set_contact_substeps(&self, n: usize) {
+        assert!(n >= 1);
+        CONTACT_SUBSTEPS.with(|c| c.set(n));
+    }
 }
 
 #[cfg(test)]
@@ -97,6 +115,7 @@ impl Drop for Admit {
     fn drop(&mut self) {
         ADMITTED.with(|a| a.set(false));
         FAULT_AT_SUBSTEP.with(|f| f.set(None));
+        CONTACT_SUBSTEPS.with(|c| c.set(4));
     }
 }
 
@@ -145,10 +164,14 @@ pub(crate) fn checked_installation(a: &AircraftDefinition) -> Result<&GroundHand
     let Some(profile) = model.ground.as_ref() else {
         return refused("ground installation");
     };
+    #[cfg(test)]
+    let wind_ok = crate::wind::field::admitted();
+    #[cfg(not(test))]
+    let wind_ok = false;
     if model.schema_version != vfs_core::flight_model::FLIGHT_MODEL_SCHEMA_VERSION
         || model.model_id != MODEL_ID
         || model.revision != 1
-        || model.wind.is_some()
+        || (model.wind.is_some() && !wind_ok)
         || a.systems.is_none()
         || a.gear.len() != 3
         || a.gear.iter().enumerate().any(|(i, g)| g.id.is_empty() || a.gear[..i].iter().any(|e| e.id == g.id))
@@ -230,7 +253,11 @@ pub(crate) fn checked_memory(
     let Some(fm) = s.flight_model.as_ref() else {
         return refused;
     };
-    if fm.wind.is_some() {
+    #[cfg(test)]
+    let wind_ok = crate::wind::field::admitted();
+    #[cfg(not(test))]
+    let wind_ok = false;
+    if fm.wind.is_some() && !wind_ok {
         return refused;
     }
     let Some(memory) = fm.ground.as_ref() else {
@@ -617,10 +644,11 @@ fn contact(
     let mut state = rebuild(tick, &legacy, &memory)?;
     let policy = policy(tick.profile);
     check(&state, policy).map_err(|f| failed(0, f))?;
-    let h = PHYSICS_DT / 4.0;
-    let mut substeps = Vec::with_capacity(4);
+    let n_substeps = contact_substeps();
+    let h = PHYSICS_DT / (n_substeps as f64);
+    let mut substeps = Vec::with_capacity(n_substeps);
     let mut force = [0.0; 3];
-    for i in 0..4 {
+    for i in 0..n_substeps {
         let before = legacy.clone();
         crate::systems::prepare(&mut legacy, c, &tick.aircraft, h, autopilot);
         fault_at(i)?;

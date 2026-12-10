@@ -2,6 +2,7 @@
 //! ridge lift, and thermals (`docs/design/m7-wind-profile.md`,
 //! `docs/design/m7-wind-ridge-thermals.md`).
 pub(crate) mod dryden;
+pub(crate) mod field;
 pub(crate) mod noise;
 pub(crate) mod ridge;
 pub(crate) mod thermals;

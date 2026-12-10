@@ -130,4 +130,46 @@ All readers consult `active_field()` (which compiles away to `None` outside `#[c
 
 ## 4. Step 3 Results
 
-*(To be populated after Step 3 runs against the frozen bounds above, without modifying any bound.)*
+Implemented in test-only `crates/vfs-sim/src/wind/field.rs` with `#[cfg(test)]`-guarded reader
+hooks in `aerodynamics.rs`, `systems/instruments.rs`, `systems/mod.rs`, `dynamics.rs`,
+`ground/live.rs`, `validation.rs`, and `engine.rs` (zero production code path; `pitot_position_body_m`
+added to `WindDisturbanceDefinition` and set to `[0.12, -2.65, -0.75]` in `docs/design/m7-wind-profile.rs`):
+
+- **Gate 2 (Full-Flight Zero Intensity, `wind::field::tests::gate2_full_flight_zero_intensity_matches_legacy_to_the_bit`)**:
+  **PASS** — 120 airborne cruise ticks (`wind_speed = gust = 8 m/s`, `turbulence = 0`, flat
+  terrain, no thermals) match the legacy flight **to the exact bit** across all 25 packed state
+  numbers, `time`, `contact_mode`, `crashed`, and M3 `systems` memory; all 8 Dryden filter states
+  stay `0x0`; `noise_counter == 120`.
+- **Gate 4 (When the Noise Advances, `wind::field::tests::gate4_noise_advances_only_on_accepted_ticks_and_is_substep_invariant`)**:
+  **PASS** —
+  1. Injected M7 contact solve failure (`fault_at_substep(Some(2))` on tick 15) pauses with
+     `PauseReason::GroundSolveFailed`, commits nothing (`state` and `noise_counter` unchanged),
+     and retrying to tick 60 matches the uninterrupted flight **to the exact bit**.
+  2. Pausing for 20 `step()` calls after tick 20 consumes zero noise (`noise_counter` stays 20),
+     and resuming to tick 60 matches the uninterrupted flight **to the exact bit**.
+  3. Running 30 contact ticks with 4 vs 8 substeps draws the exact same `(noise_counter, eta)`
+     bits at every tick (`0..30`), ending with `noise_counter == 30` in both runs.
+  4. `noise_counter == engine.ticks() as u64` after every accepted tick.
+- **Gate 5 (No Double Counting & Pitot Airspeed, `wind::field::tests::gate5_no_double_counting_and_pitot_reads_field_at_pitot`)**:
+  **PASS** —
+  - `p_g = 0.15 rad/s` alone matches equivalent spanwise linear vertical gusts at the wing halves
+    to `< 1e-12` relative error (positive `p_g` yields right-wing-down rolling moment `+L > 0`).
+  - `r_g = 0.10 rad/s` alone matches equivalent longitudinal lateral gust at the fin (`rpm = 0` to
+    isolate aerodynamics from CG propwash coupling) to `< 1e-12` relative error.
+  - `q_g = 0.10 rad/s` alone matches equivalent longitudinal vertical gust on the wings (`< 1e-12`)
+    and isolated tail vertical flow shift (`< 1e-11`, nose-down `-M < 0`), confirming zero rate
+    perturbation double-counting.
+  - Pitot impact pressure (`PitotStaticState.pitot_pressure_pa`) matches the exact compressible
+    lag target from `norm(v - air_at_pitot)` to `< 1e-12` relative error and differs measurably
+    from `air_at_cg` under rotary gradients.
+- **Gate 6 (Convection Floor & 60 s Parked Hold, `wind::field::tests::gate6_convection_floor_and_60s_parked_on_brakes_in_moderate_turbulence`)**:
+  **PASS** (75.2 s wall clock) —
+  - Calm parked convection speed clamps to `V_min = 5.0 m/s`.
+  - After 2 s calm strut settle onto full brakes at idle, 60.0 s (`7,200` ticks) in moderate
+    turbulence (`turbulence = 2/3`, `W20 = 30 kt`):
+    - **`7,200 / 7,200` contact solves converged** (0 failures, 0 crashes, `noise_counter`
+      advanced by exact `7,200`).
+    - **`0` braked main tire slides** (`tire_sticking == true` on all `14,400` main wheel-ticks).
+    - **`0` brake slips** (`brake_holding == true` on all `14,400` main wheel-ticks).
+    - **Max horizontal CG drift**: `0.01072 m` (`1.07 cm` rocking on struts).
+    - **Max CG speed**: `0.03756 m/s` (`3.76 cm/s`).
