@@ -8,11 +8,16 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **main** is `92966b7` (9 December, evening): `7647dd0` with Claude2's `ea3b65f` merged,
+- **main** is `51a8519` (10 December, 05:50 UTC): a fast-forward from `92966b7` to Claude2's
+  step 4 (admission by identity) and the replay gate's revision, on Antigravity's `4cc21fa4`
+  and `d1f15bd2`. The lead's independent verify of `51a8519`: 835/0/24. The lane merged with it
+  (`15a97bb9`, pushed as the lane's head; its message, written before, says "not pushed")
+  verified 839/0/24, so step 4's gates hold on A1's world. No app aircraft carries the M7
+  installation until step 6's selector, which Claude2 builds on main.
+- Before it, `92966b7` (9 December, evening): `7647dd0` with Claude2's `ea3b65f` merged,
   i.e. (f), the gear plane, with its gated run, on Antigravity's approval `5260d3de`. Step 3's
   replay gate passes in full, the circuit included (Antigravity reran it: 511 s debug). The
-  Rust is the candidate the lead verified at 830/0/25 (`03411a9a`). Admission is still refused
-  in production; step 4 is next.
+  Rust is the candidate the lead verified at 830/0/25 (`03411a9a`).
 - Before it, `7647dd0` (9 December, evening): Claude's lane through `ffffbc79` on Antigravity's
   approvals `0776ae82`, `c0c7e9cf` and `effed86b`. That adds the pre-review's fixes (admission
   checks every rough material's caps; tests of a failed tick's drop and v3 edges), the replay's
@@ -33,8 +38,21 @@ shadow and terrain work, and the w1-w5 capture recipe.
   (33% of pixels). The terminal sits about 4 px higher, because the kit seats it at the lowest
   ground under its footprint, and there's an unexplained 2-3 px blue line at the foot of its
   glazing. The user has the images and was asked whether A1 still lands; see the world note.
-- **Claude2** finished step 4 and the replay gate's revision (in review), A1's pre-review, and
-  step 6's plan (in review). It runs the bench on its own machine (see "Claude2" below).
+- **Claude2** finished step 4 and the replay gate's revision (landed), A1's pre-review, step
+  6's plan (approved, `bb3607f0`) and the strip profile note for slice 2 (revised as `5760e04`
+  after the lead's review of the fin in the wing's root vortex; relayed to Antigravity as
+  `2970b837`, with a Cl_beta addendum to follow). Now: that addendum, then step 6 on main, and
+  the three follow-ups below as their own commits. It runs the bench on its own machine (see
+  "Claude2" below).
+- **Antigravity** took slice 3 (wind) itself, roles reversed, on `antigravity/m7-slice3-wind`:
+  steps 1-5 (types, Dryden, the tick's air field, ridge, thermals), test-only. The lead's
+  reviews (10 December): steps 1-2 approved (`304e336e`); step 3, changes requested
+  (`163d88d7`: a missing ridge tile errors instead of pausing, and the sensors still read the
+  legacy wind); steps 4-5, two design points before step 6 freezes the recording (`ef175488`:
+  a wind change reshuffles every thermal, the lead's own proposal's error, fixed by carrying
+  the air mass's offset in memory; and the thermal radius's 0.16 against Allen's 0.102). Next:
+  Antigravity merges main (ground/live.rs conflicts), then the lead builds and runs wind::.
+  The approved order puts slice 3's code behind slice 1's gate; ask the user before it lands.
 - **Follow-up from the review** (`0776ae82`): check 5's printed `recording == source.recording`
   becomes `assert_eq!`, a strict tightening, in a later revision. Do it after step 4's gates
   have run, as its own commit, run once.
