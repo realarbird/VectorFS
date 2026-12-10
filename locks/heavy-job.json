@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-10T02:13:45+00:00",
+  "expires_at": "2026-12-10T01:17:07+00:00",
   "reason": "cross-check lane head 65ac45d1 (Windows, macOS clippy)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "4a969b859b634f99a8829eed55fd5df6",
-  "updated_at": "2026-12-10T01:13:45+00:00"
+  "updated_at": "2026-12-10T01:17:07+00:00"
 }
