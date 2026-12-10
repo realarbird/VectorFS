@@ -9,6 +9,10 @@ publish.workspace = true
 [features]
 # Only for comparison with the retired TypeScript engine.
 golden-compat = []
+# Reads the clock around the M7 contact solve, for the m7_tick_cost example (m7-adapter-step6.md).
+timing = []
+# Makes the M7 gates' scripted pilot public, for the m7_tick_cost example.
+m7-harness = []
 
 [dependencies]
 vfs-core.workspace = true
@@ -24,3 +28,7 @@ vfs-world.workspace = true
 
 [lints]
 workspace = true
+
+[[example]]
+name = "m7_tick_cost"
+required-features = ["timing", "m7-harness"]

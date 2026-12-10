@@ -1002,24 +1002,15 @@ impl Taxi {
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
+    use crate::ground::pilot::{FULL, IDLE, Pilot, Pose, RUN_UP, TAXI, pose};
     use std::f64::consts::PI;
     use vfs_core::{
         math::{cross, hypot},
         types::neutral_controls,
     };
 
-    /// The systems-less trainer has no idle stop: with the throttle closed its engine makes no
-    /// torque and stops. A tenth of full throttle idles it at about 690 rpm.
-    pub(in crate::ground) const IDLE: f64 = 0.1;
-    /// About 1 810 rpm, a run-up.
-    pub(in crate::ground) const RUN_UP: f64 = 0.6;
-    /// 2 344 rpm and about 1 690 N of thrust, as the M7 design's static audit has it.
-    pub(in crate::ground) const FULL: f64 = 1.0;
-
     /// 5 kt, m/s.
     const FIVE_KT: f64 = 5.0 * 1852.0 / 3600.0;
-    /// The throttle of the straight 5 kt taxi's equilibrium (m7-profile-revision.md).
-    pub(in crate::ground) const TAXI: f64 = 0.124;
 
     thread_local! {
         /// Whether this test's gates build their taxis on the adapter prototype. Each test runs
@@ -2387,123 +2378,6 @@ pub(super) mod tests {
             crossing_onto_rough_grass_at_fifteen_knots_keeps_hold_of_every_wheel,
             parked_on_rough_grass_a_braked_trainer_holds_still,
         ]);
-    }
-
-    /// Where a public state is and how it moves over the plane: the CG's height above the
-    /// surface under it, m; pitch and heading, rad; the climb rate and ground speed, m/s; and the
-    /// body's pitch and yaw rates, rad/s.
-    #[derive(Clone, Copy, Debug)]
-    pub(in crate::ground) struct Pose {
-        pub(in crate::ground) height: f64,
-        pub(in crate::ground) pitch: f64,
-        /// Right wing down positive, rad, and the body's roll rate, rad/s.
-        pub(in crate::ground) roll: f64,
-        pub(in crate::ground) roll_rate: f64,
-        pub(in crate::ground) heading: f64,
-        pub(in crate::ground) climb: f64,
-        pub(in crate::ground) speed: f64,
-        pub(in crate::ground) pitch_rate: f64,
-        pub(in crate::ground) yaw_rate: f64,
-        /// The CG, ECEF.
-        pub(in crate::ground) position: Vec3,
-    }
-
-    pub(in crate::ground) fn pose(s: &SimulationState, env: &EnvironmentSnapshot) -> Pose {
-        let at = from_ecef(s.position);
-        let [north, east, down] = ned_basis(at.lat, at.lon);
-        let forward = rotate(s.attitude, [1.0, 0.0, 0.0]);
-        let right = rotate(s.attitude, [0.0, 1.0, 0.0]);
-        Pose {
-            height: at.altitude - env.terrain.sample(at.lat, at.lon).height_ellipsoid,
-            pitch: (-dot(forward, down)).clamp(-1.0, 1.0).asin(),
-            roll: dot(right, down).clamp(-1.0, 1.0).asin(),
-            roll_rate: s.omega[0],
-            heading: dot(forward, east).atan2(dot(forward, north)),
-            climb: -dot(s.velocity, down),
-            speed: hypot(&s.velocity),
-            pitch_rate: s.omega[1],
-            yaw_rate: s.omega[2],
-            position: s.position,
-        }
-    }
-
-    /// A scripted pilot for the take-off and the landing (checks 7 and 8), tuned on the legacy
-    /// model before either ran through the prototype. Its memory is its own; the aircraft's is
-    /// the public state's.
-    #[derive(Clone, Copy, Debug, Default)]
-    pub(in crate::ground) struct Pilot {
-        pitch_integral: f64,
-        speed_integral: f64,
-        /// When the landing's wheels reached the ground, s.
-        pub(in crate::ground) touchdown: Option<f64>,
-    }
-
-    impl Pilot {
-        /// The acceptance tests' pitch pilot: `target` pitch, rad.
-        fn elevator(&mut self, p: &Pose, target: f64, base: f64) -> f64 {
-            let error = target - p.pitch;
-            self.pitch_integral = (self.pitch_integral + error / 120.0).clamp(-0.5, 0.5);
-            (base + 3.0 * error + 1.2 * self.pitch_integral - 1.2 * p.pitch_rate).clamp(-1.0, 1.0)
-        }
-
-        /// The acceptance tests' runway heading hold, on heading 0.
-        fn rudder(p: &Pose) -> f64 {
-            (2.5 * -p.heading - 0.5 * p.yaw_rate).clamp(-1.0, 1.0)
-        }
-
-        /// The acceptance tests' wing leveler.
-        fn aileron(p: &Pose) -> f64 {
-            (-1.2 * p.roll - 0.35 * p.roll_rate).clamp(-1.0, 1.0)
-        }
-
-        /// Take-off: 5 s on the brakes at idle, 5 s at full throttle on them, then released;
-        /// the elevator neutral until 51 kt, then the pitch pilot holds 8 degrees.
-        pub(in crate::ground) fn take_off(&mut self, p: &Pose, t: f64) -> Controls {
-            let mut c = neutral_controls();
-            c.throttle = if t < 5.0 { IDLE } else { FULL };
-            if t < 10.0 {
-                (c.brake_left, c.brake_right) = (1.0, 1.0);
-            }
-            c.rudder = Self::rudder(p);
-            c.aileron = Self::aileron(p);
-            if p.speed >= 51.0 * 1852.0 / 3600.0 {
-                c.elevator = self.elevator(p, 8.0 * DEG, 0.1);
-            }
-            c
-        }
-
-        /// Landing from level flight with full flaps: the throttle holds 55 kt and the pitch
-        /// pilot a 1.5 m/s descent, 0.4 m/s below 5 m, until the CG is within 1.45 m of the
-        /// ground; then idle, the pitch held at 4 degrees, and after 2 s full brakes and the
-        /// elevator neutral; the heading and wings held throughout.
-        pub(in crate::ground) fn land(&mut self, p: &Pose, t: f64) -> Controls {
-            let mut c = neutral_controls();
-            c.flaps = 1.0;
-            c.rudder = Self::rudder(p);
-            c.aileron = Self::aileron(p);
-            if self.touchdown.is_none() && p.height <= 1.45 {
-                self.touchdown = Some(t);
-            }
-            match self.touchdown {
-                None => {
-                    let error = 55.0 * 1852.0 / 3600.0 - p.speed;
-                    self.speed_integral = (self.speed_integral + error / 120.0).clamp(-20.0, 20.0);
-                    c.throttle = (0.45 + 0.1 * error + 0.02 * self.speed_integral).clamp(0.0, 1.0);
-                    let descent = if p.height > 5.0 { -1.5 } else { -0.4 };
-                    let target = (2.0 * DEG + 0.05 * (descent - p.climb)).clamp(-0.15, 0.25);
-                    c.elevator = self.elevator(p, target, 0.0);
-                }
-                Some(at) if t < at + 2.0 => {
-                    c.throttle = 0.0;
-                    c.elevator = self.elevator(p, 4.0 * DEG, 0.0);
-                }
-                Some(_) => {
-                    c.throttle = 0.0;
-                    (c.brake_left, c.brake_right) = (1.0, 1.0);
-                }
-            }
-            c
-        }
     }
 
     /// What a flight under a script showed: each tick's pose after it, and whether the aircraft

@@ -3,8 +3,9 @@
 //! Each structure in `[[structures]]` is anchored in the midpoint frame of the physical runway
 //! strip built by [`crate::geometry::strips`], oriented in VectorFS Model space (`+X` forward,
 //! `+Y` up, `+Z` right per `assets-src/blender/CONVENTIONS.md`) on the local geodetic level at the
-//! structure's own `(lat, lon)`, and seated at the minimum `vfs-world` surface height under its
-//! oriented footprint so no corner or edge floats above sloped ground.
+//! structure's own `(lat, lon)`, and seated [`SEAT_DEPTH_M`] below the minimum `vfs-world`
+//! surface height under its oriented footprint so no corner or edge floats above sloped ground,
+//! nor above the drawn terrain between its vertices.
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -24,6 +25,11 @@ pub const KJAC_LAYOUT_TOML: &str = include_str!("../../../assets-src/airports/KJ
 
 /// Maximum spacing between surface height samples across a structure footprint, in metres.
 const FOOTPRINT_SAMPLE_STEP_M: f64 = 0.5;
+/// How far below the lowest surface under its footprint a structure is seated, in metres. The
+/// drawn terrain is flat between its mesh vertices, so where the surface curves it lies a few
+/// centimetres off it (1.6 cm below the KJAC terminal's base at zoom 17, with the pavement's
+/// shoulder), and a base seated exactly at the surface showed the sky beneath a wall.
+pub const SEAT_DEPTH_M: f64 = 0.1;
 
 /// Errors returned when parsing an airport `layout.toml` or anchoring it to a catalogue [`Airport`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -375,8 +381,9 @@ pub struct PlacedStructure {
     pub label: String,
     /// Resolved `.glb` path (`<assets_root>/airports/<ICAO>/<kit_glb>`).
     pub kit_glb: PathBuf,
-    /// Structure origin (`y_model = 0` footprint center) in WGS84 ECEF metres, seated at the
-    /// minimum surface height under its footprint so no part of the base floats.
+    /// Structure origin (`y_model = 0` footprint center) in WGS84 ECEF metres, seated
+    /// [`SEAT_DEPTH_M`] below the minimum surface height under its footprint so no part of the
+    /// base floats.
     pub origin_ecef: DVec3,
     /// Orthonormal right-handed rotation (`det = +1`) mapping VectorFS Model space (`+X` forward,
     /// `+Y` up, `+Z` right) onto the local geodetic level at `(lat_rad, lon_rad)` with true heading
@@ -388,7 +395,8 @@ pub struct PlacedStructure {
     pub lon_rad: f64,
     /// True heading of Model `+X` clockwise from local geodetic North, in radians.
     pub heading_rad: f64,
-    /// Minimum WGS84 ellipsoid surface height under the footprint, in metres.
+    /// The seat: [`SEAT_DEPTH_M`] below the minimum WGS84 ellipsoid surface height under the
+    /// footprint, in metres.
     pub base_height_ellipsoid_m: f64,
     /// Surface height spread (`max - min`) across the footprint, in metres.
     pub surface_spread_m: f64,
@@ -561,7 +569,8 @@ pub fn place_kit(
         max_h = max_h.max(center_h);
         worst_q = worse_quality(worst_q, center_q);
 
-        let origin_ecef = DVec3::from_array(to_ecef(lat_rad, lon_rad, min_h));
+        let seat = min_h - SEAT_DEPTH_M;
+        let origin_ecef = DVec3::from_array(to_ecef(lat_rad, lon_rad, seat));
         placed.push(PlacedStructure {
             id: spec.id.clone(),
             label: spec.label.clone(),
@@ -571,7 +580,7 @@ pub fn place_kit(
             lat_rad,
             lon_rad,
             heading_rad,
-            base_height_ellipsoid_m: min_h,
+            base_height_ellipsoid_m: seat,
             surface_spread_m: (max_h - min_h).max(0.0),
             quality: worst_q,
             footprint_x_m: spec.footprint_x_m,
@@ -890,11 +899,14 @@ mod tests {
                         p.id
                     );
                     // Allow <= 5 mm bilinear interpolation ripple between non-coincident 0.5 m and 1.0 m grids on z14 DEM.
+                    // The sampled minimum is the seat plus its depth: checking the seat alone would
+                    // leave SEAT_DEPTH_M of slack and miss a coarsened sampling.
+                    let sampled_min = p.base_height_ellipsoid_m + SEAT_DEPTH_M;
                     assert!(
-                        p.base_height_ellipsoid_m <= sample.height_ellipsoid + 0.005,
-                        "{}: base {:.4} m floats above surface {:.4} m at ({mx:.1}, {mz:.1})",
+                        sampled_min <= sample.height_ellipsoid + 0.005,
+                        "{}: sampled minimum {:.4} m (seat + {SEAT_DEPTH_M} m) above surface {:.4} m at ({mx:.1}, {mz:.1})",
                         p.id,
-                        p.base_height_ellipsoid_m,
+                        sampled_min,
                         sample.height_ellipsoid
                     );
                 }
@@ -931,8 +943,10 @@ mod tests {
         let (_, tilted_placed) = place_kit(&layout, &kjac, &tilted, Path::new("")).expect("tilted place");
         for p in &tilted_placed {
             assert_eq!(p.quality, TerrainQuality::Dem);
+            let mut lowest = f64::INFINITY;
             for (clat, clon) in p.footprint_corners_geodetic() {
                 let ch = tilted.sample(clat, clon).height_ellipsoid;
+                lowest = lowest.min(ch);
                 assert!(
                     p.base_height_ellipsoid_m <= ch + 1e-6,
                     "{}: base {:.6} > corner {:.6}",
@@ -941,6 +955,15 @@ mod tests {
                     ch
                 );
             }
+            // On a plane the lowest ground under the footprint is a corner: the seat lies exactly
+            // SEAT_DEPTH_M under it.
+            assert!(
+                (p.base_height_ellipsoid_m - (lowest - SEAT_DEPTH_M)).abs() < 1e-6,
+                "{}: seat {:.6}, lowest corner {:.6}",
+                p.id,
+                p.base_height_ellipsoid_m,
+                lowest
+            );
             assert!(p.surface_spread_m > 0.0, "{}: expected positive spread on tilted plane", p.id);
         }
     }

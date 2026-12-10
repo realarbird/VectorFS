@@ -5,7 +5,8 @@
 use super::{
     assembly::Assembly,
     material,
-    taxi::{Taxi, profile::ground_profile, tests::IDLE},
+    pilot::IDLE,
+    taxi::{Taxi, profile::ground_profile},
 };
 use crate::{aerodynamics::mass_properties, terrain::AnalyticTerrain};
 use serde_json::Value;

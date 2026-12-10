@@ -5,14 +5,11 @@
 use super::{
     assembly::trial::Mode,
     live::{self, Admit},
-    taxi::{
-        START_HEIGHT_M, profile,
-        tests::{FULL, IDLE, Pilot, Pose, RUN_UP, TAXI, pose},
-    },
+    pilot::{CircuitScript, TaxiScript, pose},
+    taxi::{START_HEIGHT_M, profile},
 };
 use crate::{
     aircraft::{trainer_m7_ground, trainer_with_systems},
-    dynamics::PHYSICS_DT,
     engine::{PauseReason, ReplayProgress, SimulationEngine},
     error::SimError,
     recording::Recording,
@@ -36,7 +33,7 @@ use vfs_core::{
     systems::SystemsInitialCondition,
     types::{
         AircraftDefinition, Controls, EnvironmentSnapshot, SimulationState, TerrainSample, TerrainSampler,
-        Weather, neutral_controls,
+        Weather,
     },
 };
 
@@ -278,83 +275,6 @@ fn engine_with(
     let mut engine = SimulationEngine::from_state(env, state, controls, aircraft).unwrap();
     engine.paused = false;
     (engine, controls)
-}
-
-/// 10 kt, m/s.
-const TEN_KT: f64 = 10.0 * 1852.0 / 3600.0;
-
-/// The taxi's script (m7-replay-gate.md, "The flights"): parked on full brakes at idle for
-/// 3 s, a run-up on them for 5 s, then 10 kt north on the harness's throttle hold; full right
-/// pedal from 85 m (on the dirt, past the midline) until the heading reaches 30 degrees; 2 s
-/// straight; the left brake at 0.6 until the heading is back to north; straight into the
-/// inferred ground; and from 185 m idle and full brakes. 60 s.
-#[derive(Clone, Copy, Debug, Default)]
-struct TaxiScript {
-    integral: f64,
-    phase: u8,
-    since: f64,
-}
-
-impl TaxiScript {
-    const SECONDS: f64 = 60.0;
-
-    fn controls(&mut self, p: &Pose, north_m: f64, t: f64) -> Controls {
-        let mut c = neutral_controls();
-        if t < 8.0 {
-            c.throttle = if t < 3.0 { IDLE } else { RUN_UP };
-            (c.brake_left, c.brake_right) = (1.0, 1.0);
-            return c;
-        }
-        match self.phase {
-            0 if north_m >= 85.0 => self.phase = 1,
-            1 if p.heading >= 30.0 * DEG => (self.phase, self.since) = (2, t),
-            2 if t - self.since >= 2.0 => self.phase = 3,
-            3 if p.heading <= 0.0 => self.phase = 4,
-            4 if north_m >= 185.0 => self.phase = 5,
-            _ => {}
-        }
-        if self.phase == 5 {
-            c.throttle = IDLE;
-            (c.brake_left, c.brake_right) = (1.0, 1.0);
-            return c;
-        }
-        let error = TEN_KT - p.speed;
-        let throttle = TAXI + 0.4 * error + 0.1 * self.integral;
-        c.throttle = throttle.clamp(IDLE, FULL);
-        if c.throttle == throttle {
-            self.integral += error * PHYSICS_DT;
-        }
-        match self.phase {
-            1 => c.rudder = 1.0,
-            3 => c.brake_left = 0.6,
-            _ => {}
-        }
-        c
-    }
-}
-
-/// The circuit's script: the harness's take-off (check 7's) from rest until the CG is 50 ft
-/// above where it started, then its landing (check 8's) until at rest. At most 150 s.
-#[derive(Clone, Copy, Debug, Default)]
-struct CircuitScript {
-    start_height: Option<f64>,
-    climbed: bool,
-    take_off: Pilot,
-    land: Pilot,
-}
-
-impl CircuitScript {
-    const SECONDS: f64 = 150.0;
-
-    fn controls(&mut self, p: &Pose, t: f64) -> Controls {
-        let start = *self.start_height.get_or_insert(p.height);
-        self.climbed |= p.height - start >= 15.24;
-        if self.climbed { self.land.land(p, t) } else { self.take_off.take_off(p, t) }
-    }
-
-    fn done(&self, p: &Pose, t: f64) -> bool {
-        t >= Self::SECONDS || self.land.touchdown.is_some_and(|at| t > at + 2.0 && p.speed < 0.3)
-    }
 }
 
 /// Either flight's script.

@@ -10,6 +10,12 @@ pub mod systems;
 pub mod terrain;
 pub mod types;
 pub use error::{GroundSolveFailure, SimError};
+/// The M7 gates' scripted pilot, for the `m7_tick_cost` example (`m7-harness` feature).
+#[cfg(feature = "m7-harness")]
+pub use ground::pilot;
+/// The contact solve's own time, for the `m7_tick_cost` example (`timing` feature).
+#[cfg(feature = "timing")]
+pub mod timing;
 
 pub mod autopilot;
 pub mod trim;
