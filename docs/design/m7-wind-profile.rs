@@ -88,7 +88,7 @@ pub fn wind_provenance() -> BTreeMap<String, Provenance> {
         (
             "wind.dryden".to_owned(),
             Provenance {
-                source: "MIL-F-8785C (1980) Section 3.7.2 & Figure 7 (p. 49); NASA Madden (2018) AIAA 2018-1159 / NTRS 20190000875; JSBSim FGWinds.cpp Fig. 7 digitization".to_owned(),
+                source: "MIL-F-8785C (1980) Section 3.7.2 & Figure 7 (p. 49); NASA Madden (2018) AIAA 2018-1159 / NTRS 20190000875; JSBSim src/models/atmosphere/FGWinds.cpp,v 1.15 (2015-02-27, bcoconni), lines 98-108 POE_Table (verified 3,750 ft severe = 23.0 ft/s)".to_owned(),
                 method: "Published MIL-F-8785C continuous Dryden forms, scale lengths, W20 levels (15/30/45 kt) and Fig. 7 exceedance table (reading uncertainty +-0.2 ft/s = +-0.06 m/s); Trainer 180 wing span 11.0 m; authored V_min = 5.0 m/s and METAR gust ratio 1.73.".to_owned(),
                 status: ProvenanceStatus::Published,
             },

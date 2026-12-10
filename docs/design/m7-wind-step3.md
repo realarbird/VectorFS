@@ -173,3 +173,45 @@ added to `WindDisturbanceDefinition` and set to `[0.12, -2.65, -0.75]` in `docs/
     - **`0` brake slips** (`brake_holding == true` on all `14,400` main wheel-ticks).
     - **Max horizontal CG drift**: `0.01072 m` (`1.07 cm` rocking on struts).
     - **Max CG speed**: `0.03756 m/s` (`3.76 cm/s`).
+
+---
+
+## 5. Revision After Step 3 Review (Claude, `163d88d7`) — Committed Before Code
+
+Two required fixes and one non-blocking test coverage addition from Claude's independent review
+of Step 3 (`29d605a`):
+
+- **R1 — Missing ridge tile pauses cleanly with `PauseReason::TerrainUnavailable`**:
+  - `RidgeUnavailable::TerrainNotReady { lat, lon }` propagates through
+    `TickAirField::prepare_checked` and `WindStep::TerrainUnavailable { lat, lon }` into
+    `SimulationEngine::step_with_dt`, which drops the provisional capture tick, reads `tile_key`
+    from unwrapped `self.terrain` (leaving `CaptureLog.unavailable` untouched), sets
+    `paused = true` and `pause_reason = Some(PauseReason::TerrainUnavailable { tile_key })`, and
+    commits nothing (`ticks`, `state`, `noise_counter`, Dryden filter states, and
+    `thermal_air_offset_m` unchanged).
+  - Engine-level test (`wind::field::tests::gate7_engine_missing_ridge_tile_pauses_and_resumes_to_the_bit`):
+    airborne at `300 m` AGL with ridge installed and one downwind stencil probe not ready ->
+    engine pauses with `PauseReason::TerrainUnavailable`, state and `noise_counter` unchanged;
+    mark tile ready, unpause, and finish -> matches uninterrupted flight **to the exact bit**.
+- **R2 & N3 — Sensors read the next-tick `TickAirField` (never legacy `wind_at`) on BOTH wind-only
+  and ground+wind arms**:
+  - Choice **(a)** from Claude's review: `SimulationEngine::sensors` prepares the pure next-tick
+    field `TickAirField::prepare_for_sensors` (from current `(seed, noise_counter)`, advancing
+    nothing; if paused on missing ridge terrain, evaluates ridge as `0.0` so display snapshots
+    never error and never fall back to legacy `wind_at`) and wraps **both** `read_sensors`
+    (wind-only arm) and `ground::live::read_sensors` (ground+wind arm) in `with_active_field`.
+  - Under a wind installation, **zero** callers invoke legacy `aerodynamics::wind_at` (including
+    `SimulationEngine::sensors`, autopilot `before` sensors, snapshots, aero, pitot, and cooling).
+    Public `aerodynamics::evaluate_forces` continues to refuse any aircraft/state carrying
+    `flight_model` (fail closed).
+  - Test (`wind::field::tests::gate5_sensors_read_tick_field_not_legacy_wind_for_wind_and_ground_wind`):
+    with `turbulence = 2/3` and `gust > wind_speed` (where legacy `wind_at` differs sharply from
+    `TickAirField`), verifies on **both** wind-only and ground+wind installations that:
+    1. `engine.snapshot().sensors.tas` matches `norm(v - next_field.air_at_cg(pos))` to `< 1e-12`,
+    2. `engine.snapshot().sensors.tas` differs measurably (`> 0.1 m/s`) from legacy `wind_at`,
+    3. public `aerodynamics::evaluate_forces` refuses the wind installation (`Err`).
+
+### Revised Step 3 Results (R1, R2, N3)
+
+*(To be recorded after running the revised tests.)*
+

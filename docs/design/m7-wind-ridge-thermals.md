@@ -249,3 +249,43 @@ against the frozen Gate 7 and Gate 8 specs above:
     - Temporal across 2+ life slots (`3,600 s`, `1 s` step): `max_dt = 0.027188 m/s <= 0.05`
   - Core speed cap (50,000 probes at peak midday sun and optimal height `z_i / 4.4`):
     `min_w = -0.0152 m/s`, `max_w = 3.6529 m/s <= 4.0 m/s`.
+
+---
+
+## 4. Revision After Step 4–5 Review (Claude, `ef175488`) — Committed Before Code
+
+Two spec revisions settled from Claude's independent review of Steps 4–5 (original Section 3
+results retained verbatim above for the record):
+
+- **D1 — Integrated air-mass displacement in `WindDisturbanceState`**:
+  - Computing `x_air = x_e - u_e * (t - t0)` against a fixed 2024 epoch (`t - t0 ~= 9.3e7 s`) is
+    continuous only while the mean wind is constant: a `0.1 m/s` wind change shifts the lattice
+    by `~9,300 km` (~3,700 cells) in a single tick.
+  - Revised design: `WindDisturbanceState` carries `thermal_air_offset_m: [f64; 2]` (east, north,
+    in meters, default `[0.0, 0.0]`, validated finite). Once per accepted 120 Hz tick when
+    `def.thermals.is_some()`, `TickAirField::prepare` advances the provisional offset by
+    `[u_east * dt, u_north * dt]` (tick-start mean wind times `dt`) and commits it only when the
+    tick commits. `evaluate_thermal_updraft` reads `x_air = x_e - offset_e`,
+    `y_air = y_n - offset_n`; life slots keep continuous absolute `utc_ms`.
+  - **Restated Gate 8.2 & new wind-step test**:
+    - Integrated air-mass drift: advancing `offset += [u_east, u_north] * dt` alongside moving a
+      probe by `[u_east, u_north] * dt` tracks a plateau thermal core continuously (`< 1e-3 m/s`)
+      while a stationary probe exits the core.
+    - **Wind-step continuity**: stepping mean wind from `8.0 m/s` to `8.1 m/s` on a single 120 Hz
+      tick (advancing `thermal_air_offset_m` by `u * dt`) produces an adjacent-tick vertical speed
+      change `|w(t + dt) - w(t)| <= 0.05 m/s` (Gate 8.4's temporal bound).
+- **D2 — Allen's exact core radius coefficient (`0.102`)**:
+  - The initial Step 5 spec wrote `0.16` instead of Allen's (NASA TM-2006-213677, Eq. 5)
+    published outer radius coefficient `0.102` with a `10 m` floor.
+  - Revised formula:
+    `R(z) = clamp(0.102 * (z / z_i)^(1/3) * (1 - 0.25 * z / z_i) * z_i, 10.0, 0.18 * L)`.
+  - Analytical note on horizontal continuity: for `w(r) = w_peak * (1 - (r/R)^2)^2`, the peak
+    radial gradient is `(16 / (3 * sqrt(3))) * (w_peak / R) ~= 1.54 * w_peak / R`. With the
+    narrower Allen radius `R(z_i/4.4) ~= 88.3 m` at `z_i = 1,500 m` and `w_peak <= 4.0 m/s`, the
+    analytical worst `1.0 m` horizontal step is `<= 0.07 m/s` (updated from `0.05 m/s` before
+    code; vertical `<= 0.08 m/s` and temporal `<= 0.05 m/s` bounds remain unchanged).
+
+### Revised Step 5 Results (D1 & D2)
+
+*(To be recorded after running revised Gate 8 tests.)*
+
