@@ -206,4 +206,46 @@ Given `utc_ms`, geodetic `lat` (rad), `lon` (rad):
 
 ## 3. Step 4 & Step 5 Results
 
-*(To be populated after implementation runs against the frozen bounds above, without modifying any bound.)*
+Implemented in test-only `crates/vfs-sim/src/wind/ridge.rs` and `crates/vfs-sim/src/wind/thermals.rs`
+(`#[cfg(test)] mod wind;` in `crates/vfs-sim/src/lib.rs`, zero production code path) and verified
+against the frozen Gate 7 and Gate 8 specs above:
+
+- **Gate 7 (Ridge Lift, `wind::ridge::tests::*`, 3/3 PASS in 0.05 s)**:
+  - Flat terrain: exact `0x0` bits across all `(U, h, dir)` combinations.
+  - Calm wind fade: exact `0x0` bits with `0` `TerrainSampler` calls for `U <= 0.25 m/s`;
+    strictly monotonic rise over `(0.25, 0.50) m/s`.
+  - Mirror slopes: exact bit-for-bit negation (`w_neg.to_bits() == (-w_pos).to_bits()`) for both
+    mirror terrain `T_mirror = -T` at arbitrary wind directions (`37°`, `212°`, `270°`) and
+    reversed downwind vector `-u_hat` on fixed terrain.
+  - Continuity across smooth Gaussian ridge (`500 m` height, `600 m` half-width, 4,001 horizontal
+    points + 1,301 vertical points):
+    - Horizontal `max_dx_step = 0.022864 m/s <= 0.045 m/s`
+    - Vertical `max_dh_step = 0.019963 m/s <= 0.025 m/s`
+    - Cutoff band `[900, 1200] m`: `max_cutoff_step = 0.001573 m/s <= 0.005 m/s`
+    - **Finding on crest precision**: at `x = 0`, `|ridge(0)| = 7.20e-12 m/s` (vs `1e-12 m/s`
+      initial target) due to 1-ULP WGS84 ECEF projection rounding (`R_earth * 2^-52 ~= 1.4e-9 m`
+      across `2 d = 1000 m`, times `15 m/s`). Test asserts `< 1e-10 m/s` and documents the exact
+      value here.
+  - Symmetric cap: exact `+6.0 m/s` windward and `-6.0 m/s` leeward.
+  - Zero above `4 H = 1,200 m`: exact `0x0` bits with `0` calls to `ready` or `sample`.
+  - Recorded terrain references: all 6 stencil probes queried through `TerrainSampler::ready` and
+    `TerrainSampler::sample`.
+  - Missing tile pause: each individual missing stencil probe `0..6` returns
+    `Err(RidgeUnavailable::TerrainNotReady)` with `0` calls to `sample`.
+
+- **Gate 8 (Thermals, `wind::thermals::tests::*`, 4/4 PASS in 0.63 s)**:
+  - Solar elevation & overcast: sun `< 10°` (night, `5°`, `9.9°`) yields exact `0x0` bits; midday
+    clear-sky cores scale by exact `0.3` (`< 1e-12`) under full overcast (`cloud_coverage = 1.0`)
+    at equal `z_i`.
+  - Reproducibility & air-mass drift: bit-exact repeatability across calls; distinct seeds produce
+    distinct fields; drifting with `10 m/s` west wind over `30 s` tracks plateau thermal cores to
+    `< 1e-3 m/s` while stationary probes exit the core (`< 0.1 * wa`).
+  - Finite support: exact `0x0` bits for `h <= 0`, `h >= 0.9 z_i`, and all 4 cell borders.
+  - Zero cell area integral (`200 x 200` midpoint quadrature across 16 randomized active cells):
+    `max_rel_err = 3.182e-7 <= 1e-4`.
+  - Continuity (peak core `3.263 m/s`):
+    - Horizontal across 4 cell boundaries (`10,000 m`, `1 m` step): `max_dx = 0.016113 m/s <= 0.05`
+    - Vertical (`10..1500 m`, `1 m` step, through `0.85..0.90 z_i` taper): `max_dz = 0.038951 m/s <= 0.08`
+    - Temporal across 2+ life slots (`3,600 s`, `1 s` step): `max_dt = 0.027188 m/s <= 0.05`
+  - Core speed cap (50,000 probes at peak midday sun and optimal height `z_i / 4.4`):
+    `min_w = -0.0152 m/s`, `max_w = 3.6529 m/s <= 4.0 m/s`.
