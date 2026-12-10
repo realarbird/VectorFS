@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-10T05:57:49+00:00",
-  "reason": "slice 3 local merge with main: build and run wind:: tests",
+  "expires_at": "2026-12-10T06:38:37+00:00",
+  "reason": "cross-check lane 673d02cb (main 51a8519 + A1) on Windows and macOS",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "08244c24572a4f528998aa583016556c",
-  "updated_at": "2026-12-10T05:57:49+00:00"
+  "state": "held",
+  "token": "73f7a7f068ad43ca927450bbfa684675",
+  "updated_at": "2026-12-10T05:58:37+00:00"
 }
