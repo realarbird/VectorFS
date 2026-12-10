@@ -228,12 +228,28 @@ impl TickAirField {
         dt: f64,
         raw_terrain: Option<&dyn vfs_core::types::TerrainSampler>,
     ) -> Result<PrepareOutcome, SimError> {
+        Self::prepare_inner(def, wind_state, s, env, env.terrain.as_ref(), raw_terrain, a, dt, true)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn prepare_inner(
+        def: &WindDisturbanceDefinition,
+        wind_state: &WindDisturbanceState,
+        s: &SimulationState,
+        env: &EnvironmentSnapshot,
+        terrain: &dyn vfs_core::types::TerrainSampler,
+        raw_terrain: Option<&dyn vfs_core::types::TerrainSampler>,
+        a: &AircraftDefinition,
+        dt: f64,
+        allow_ridge: bool,
+    ) -> Result<PrepareOutcome, SimError> {
         let geo = from_ecef(s.position);
-        if let Some(ridge_def) = &def.ridge
+        if allow_ridge
+            && let Some(ridge_def) = &def.ridge
             && env.weather.wind_speed > ridge_def.min_wind_fade_start_mps
-            && !env.terrain.ready(geo.lat, geo.lon)
+            && !terrain.ready(geo.lat, geo.lon)
         {
-            let probe = raw_terrain.unwrap_or(env.terrain.as_ref()).sample(geo.lat, geo.lon);
+            let probe = raw_terrain.unwrap_or(terrain).sample(geo.lat, geo.lon);
             let agl_est = geo.altitude - probe.height_ellipsoid;
             if probe.quality == vfs_core::types::TerrainQuality::Stale
                 || agl_est < 4.0 * ridge_def.height_scale_m
@@ -241,7 +257,7 @@ impl TickAirField {
                 return Ok(PrepareOutcome::TerrainUnavailable { lat: geo.lat, lon: geo.lon });
             }
         }
-        let terrain_cg = env.terrain.sample(geo.lat, geo.lon);
+        let terrain_cg = terrain.sample(geo.lat, geo.lon);
         let agl = geo.altitude - terrain_cg.height_ellipsoid;
         let down_0 = ned_basis(geo.lat, geo.lon)[2];
 
@@ -260,22 +276,26 @@ impl TickAirField {
         );
         let (dryden, mut next_state) = coeffs.step(wind_state, eta);
 
-        let ridge_updraft_mps = match &def.ridge {
-            Some(ridge_def) => match evaluate_ridge_updraft(
-                ridge_def,
-                geo.lat,
-                geo.lon,
-                agl,
-                env.weather.wind_speed,
-                env.weather.wind_direction,
-                env.terrain.as_ref(),
-            ) {
-                Ok(v) => v,
-                Err(RidgeUnavailable::TerrainNotReady { lat, lon }) => {
-                    return Ok(PrepareOutcome::TerrainUnavailable { lat, lon });
-                }
-            },
-            None => 0.0,
+        let ridge_updraft_mps = if allow_ridge {
+            match &def.ridge {
+                Some(ridge_def) => match evaluate_ridge_updraft(
+                    ridge_def,
+                    geo.lat,
+                    geo.lon,
+                    agl,
+                    env.weather.wind_speed,
+                    env.weather.wind_direction,
+                    terrain,
+                ) {
+                    Ok(v) => v,
+                    Err(RidgeUnavailable::TerrainNotReady { lat, lon }) => {
+                        return Ok(PrepareOutcome::TerrainUnavailable { lat, lon });
+                    }
+                },
+                None => 0.0,
+            }
+        } else {
+            0.0
         };
 
         let thermal_updraft_mps = match &def.thermals {
@@ -326,9 +346,9 @@ impl TickAirField {
 
     /// Pure sensor-read preparation (Option a from Step 3 review R2): builds the exact next-tick
     /// `TickAirField` from `(seed, noise_counter)` without advancing any state. If a ridge stencil
-    /// tile is currently unavailable (e.g. paused waiting for terrain), evaluates ridge lift as `0`
-    /// without calling `RecordingTerrain::sample` on the unready tile and never falling back to
-    /// legacy `aerodynamics::wind_at`.
+    /// tile is currently unavailable (e.g. paused waiting for terrain), re-runs `prepare_inner`
+    /// with `allow_ridge = false` on `raw_terrain` so ridge lift is `0` without calling
+    /// `RecordingTerrain::sample` on the unready tile and never falling back to legacy `wind_at`.
     pub(crate) fn prepare_for_sensors(
         def: &WindDisturbanceDefinition,
         s: &SimulationState,
@@ -340,60 +360,24 @@ impl TickAirField {
         match Self::prepare_checked(def, wind_state, s, env, a, PHYSICS_DT, Some(raw_terrain))? {
             PrepareOutcome::Ready(field, _) => Ok(field),
             PrepareOutcome::TerrainUnavailable { .. } => {
-                let mut no_ridge = def.clone();
-                no_ridge.ridge = None;
-                let geo = from_ecef(s.position);
-                let terrain_cg = raw_terrain.sample(geo.lat, geo.lon);
-                let agl = geo.altitude - terrain_cg.height_ellipsoid;
-                let down_0 = ned_basis(geo.lat, geo.lon)[2];
-                let mean_0 = mean_wind_ecef(s.position, &env.weather);
-                let tas_0 = norm(sub(s.velocity, mean_0));
-                let eta =
-                    white_noise_quad(u64::from(env.turbulence_seed), wind_state.noise_counter, PHYSICS_DT);
-                let coeffs = DrydenTickCoeffs::new(
-                    &no_ridge.dryden,
-                    agl,
-                    tas_0,
-                    env.weather.turbulence,
-                    env.weather.wind_speed,
-                    env.weather.gust,
+                match Self::prepare_inner(
+                    def,
+                    wind_state,
+                    s,
+                    env,
+                    raw_terrain,
+                    Some(raw_terrain),
+                    a,
                     PHYSICS_DT,
-                );
-                let (dryden, _) = coeffs.step(wind_state, eta);
-                let thermal_updraft_mps = match &no_ridge.thermals {
-                    Some(thermal_def) => {
-                        let anchor = wind_state.thermal_anchor.unwrap_or([geo.lat, geo.lon]);
-                        evaluate_thermal_updraft(
-                            thermal_def,
-                            u64::from(env.turbulence_seed),
-                            anchor,
-                            wind_state.thermal_air_offset_m,
-                            env.utc + s.time * 1000.0,
-                            geo.lat,
-                            geo.lon,
-                            agl,
-                            &env.weather,
+                    false,
+                )? {
+                    PrepareOutcome::Ready(field, _) => Ok(field),
+                    PrepareOutcome::TerrainUnavailable { .. } => {
+                        unreachable!(
+                            "prepare_inner with allow_ridge = false never returns TerrainUnavailable"
                         )
                     }
-                    None => 0.0,
-                };
-                let cg = mass_properties(a, s.fuel).cg;
-                let pitot_offset_body = sub(no_ridge.pitot_position_body_m, cg);
-                let zero_disturbance = dryden.linear_body_mps.iter().all(|&v| v == 0.0)
-                    && dryden.rotary_body_rad_s.iter().all(|&v| v == 0.0)
-                    && thermal_updraft_mps == 0.0;
-                Ok(Self {
-                    weather: env.weather,
-                    attitude_0: s.attitude,
-                    down_0,
-                    dryden,
-                    ridge_updraft_mps: 0.0,
-                    thermal_updraft_mps,
-                    pitot_offset_body,
-                    noise_counter: wind_state.noise_counter,
-                    v_conv_mps: coeffs.v_conv,
-                    zero_disturbance,
-                })
+                }
             }
         }
     }

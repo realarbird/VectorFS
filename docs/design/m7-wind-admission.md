@@ -61,7 +61,22 @@ Step 6 (`vfs-app`) and Step 7b layers cleanly on top of Slice 1 Step 6 once it l
      the steady mean wind (`Weather`), then attach `parked_memory` + `WindDisturbanceState::zeroed()`
      so disturbances ramp in smoothly from zero state on tick 1. Because zero-intensity wind
      matches the legacy view to the bit (Gate 2), the initial trimmed condition is exact.
-4. **Nothing else in Step 7a**:
+4. **Production hot-path hygiene (required for Step 7a, Claude review Note 4)**:
+   - **No per-tick clones**: remove per-tick `strip_wind_aircraft` / `strip_wind_state` heap clones
+     from `advance_with_wind` and `ground::live::advance_live` (which cost `~40 us` on the 2-core
+     VM) by passing borrowed views / avoiding cloning `AircraftDefinition` and `SimulationState`
+     on the hot tick path.
+   - **One `(geo, ned_basis)` per tick**: compute `(geo, ned_basis)` once in `prepare_inner` and
+     pass it into `mean_wind_ecef` and `evaluate_ridge_updraft` rather than recomputing WGS84
+     geodesy transforms redundantly within a tick.
+   - **Stated wind-group budget (re-verified by Gate 10)**:
+     - Zero heap allocations per tick inside `TickAirField::prepare` and `advance_with_wind`.
+     - Isolated 3-component wind group (`Dryden + 6-probe ridge + 9-cell thermals`):
+       `p50 <= 40 us` on a 4-core cloud VM (`<= 80 us` on a 2-core cloud VM).
+     - Whole airborne tick `+wind` delta over legacy (`p50(+wind) - p50(legacy)`):
+       `<= 50 us` on a 4-core cloud VM (`<= 90 us` on a 2-core cloud VM), eliminating the
+       `~40 us` per-tick clone overhead; whole-tick `p99 < 6 ms` hard ceiling.
+5. **Nothing else in Step 7a**:
    - `vfs-app` does not change in Step 7a; no frame, image, capture, or legacy byte changes.
 
 ---
@@ -125,10 +140,12 @@ Step 6 (`vfs-app`) and Step 7b layers cleanly on top of Slice 1 Step 6 once it l
    - **Production zero-intensity identity**: airborne flight with `trainer_m7_ground_wind()` under
      calm wind, `turbulence = 0`, `gust = 0`, night UTC (no thermals, no ridge, zero Dryden)
      matches `trainer_m7_ground()` and `trainer_with_systems()` tick-for-tick to the exact bit.
-3. **Gate 7.3 — All Slice 3 gates (Gates 1–9) pass through production admission**:
+3. **Gate 7.3 — All Slice 3 gates (Gates 1–10) pass through production admission**:
    - Every test in `vfs-sim --lib wind::` (29/29) passes without any `wind::field::Admit` guard,
      with Gate 9 (Flight A + Flight B exact replay, mid-flight resume, missing stencil pause/resume,
-     fail-closed mutations) matching Step 6 (`df2abd6`) results.
+     fail-closed mutations) passing after hot-path cleanup.
+   - Gate 10 re-run in release mode (4 runs) meets the stated Step 7a wind-group budget in Section 2
+     item 4 (including `0` heap allocations per tick).
 
 ### Step 7b Gates (`vfs-app`, Release Timing & Cockpit Review)
 
@@ -160,7 +177,9 @@ Step 6 (`vfs-app`) and Step 7b layers cleanly on top of Slice 1 Step 6 once it l
       fading cleanly to zero above `1,200 m` AGL (`4 H`).
    3. **Summer afternoon thermals**: default July afternoon UTC, clear sky, light wind — periodic
       smooth lift cores with gentle surrounding sink, vanishing under overcast (`cloud_coverage =
-      1.0`) or when the sun drops below `10°`.
+      1.0`) or when the sun drops below `10°`. Also specifically observe thermal edge feel at
+      shallow convective depth (`z_i ~ 500 m`, where Allen's radius `R ~ 29 m` produces physical
+      edge gradients up to `~0.2 m/s per m`).
 
 ---
 

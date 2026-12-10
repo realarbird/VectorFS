@@ -272,10 +272,13 @@ ticks each, Dryden + 6-probe ridge + 9-cell thermals all active):
   `max_ridge = 0.942 m/s`, `max_thermal = 2.325 m/s`, all 3 ridge tiles captured, double replay,
   resume, stencil-pause, and fail-closed checks (including edited and `NaN` `thermal_air_offset_m`)
   all passed.
-- **Gate 10 per-component release breakdown** (4 runs on `c6e4970`, uncontended dedicated cloud VM
-  per `COORDINATION.md` per-machine lease policy, 1,200 ticks each):
+- **Gate 10 per-component release breakdown** (4 runs each, 1,200 ticks, Dryden + 6-probe ridge +
+  9-cell thermals active):
 
-| Measurement (1,200 ticks, release) | p50 (us) | p95 (us) | p99 (us) | Max (us) |
+  - **Antigravity's 2-core cloud VM** (`c6e4970`, uncontended dedicated VM per `COORDINATION.md`
+    per-machine lease policy):
+
+| Measurement (1,200 ticks, release, 2-core VM) | p50 (us) | p95 (us) | p99 (us) | Max (us) |
 | --- | --- | --- | --- | --- |
 | Wind group isolated (`prepare` + 4 grads + CG + pitot) | 75.813–75.920 | 107.448–143.985 | 152.890–190.135 | 315.620–1,223.024 |
 | └─ Dryden (`white_noise_quad` + `DrydenTickCoeffs::new` + `step`) | 50.917–50.932 | 76.285–85.638 | 99.057–124.899 | — |
@@ -284,18 +287,29 @@ ticks each, Dryden + 6-probe ridge + 9-cell thermals all active):
 | Airborne tick (legacy, no wind) | 374.913–380.174 | 445.610–479.939 | 475.383–923.292 | 952.816–1,767.444 |
 | Airborne tick (`+wind`, `advance_with_wind`) | 504.762–507.466 | 577.776–595.652 | 630.893–714.291 | 989.369–2,303.393 |
 
-**Root cause of the `75.8 us` wind-group median**:
+  - **Claude's 4-core cloud VM** (independent review run on `df2abd6`, bus `b9ae62c6`):
+
+| Measurement (1,200 ticks, release, 4-core VM) | p50 (us) | p99 (us) |
+| --- | --- | --- |
+| Wind group isolated | 30.0–36.5 | 47–65 |
+| └─ Dryden | 19.2–23.8 | 34–42 |
+| └─ Ridge (6-probe) | 4.1–4.8 | 7.9–9.0 |
+| └─ Thermals (9-cell) | 4.3–5.4 | 5.6–17.6 |
+| Airborne tick (legacy, no wind) | 152–211 | 186–267 |
+| Airborne tick (`+wind`) | 186–205 | 233–297 |
+
+**Root cause of the wind-group median** (same proportions on both hosts — ~2.5× faster on the
+4-core VM, adding `~35–40 us` p50 to an airborne tick there):
 
 - Contrary to the earlier guess that the 6-probe ridge stencil dominated, **Dryden alone accounts
-  for `50.92 us` (67%)** while Ridge is `8.22 us` (11%), Thermals is `11.91 us` (16%), and
-  `prepare` + gradient queries are `~4.8 us` (6%).
+  for ~65–67%** (`50.92 us` on 2-core, `19.2–23.8 us` on 4-core) while Ridge is ~11–14% and
+  Thermals is ~15–16%.
 - Inside `DrydenTickCoeffs::new`, four calls to `vfs_core::fdlibm::oracle::pow` (`denom^1.2`,
   `denom^0.4`, `(pi/(4b))^(1/6)`, and `l_w^(1/3)`) route through portable double-double
-  `ddpow::pow` (~12 us per call = ~48 us/tick).
-- Whole airborne `+wind` tick p99 (`0.63–0.71 ms`) remains ~8–9× below the `6 ms` ceiling even on
-  the 2-core cloud VM, so no optimization is needed before Step 7 admission; if M4 timing ever
-  wants Dryden trimmed, `(pi/(4b))^(1/6)` is constant per wing span and `denom^1.2 = (denom^0.4)^3`
-  would cut the `ddpow` calls in half.
+  `ddpow::pow` (~12 us/call on 2-core VM).
+- Step 7a (`docs/design/m7-wind-admission.md`) requires removing the per-tick clones
+  (`strip_wind_aircraft`/`strip_wind_state`), computing one `(geo, ned_basis)` per tick, and
+  re-running Gate 10 against an explicit wind-group budget.
 
 
 

@@ -280,7 +280,7 @@ results retained verbatim above for the record):
   - Revised formula:
     `R(z) = clamp(0.102 * (z / z_i)^(1/3) * (1 - 0.25 * z / z_i) * z_i, 10.0, 0.18 * L)`.
   - Analytical note on horizontal continuity: for `w(r) = w_peak * (1 - (r/R)^2)^2`, the peak
-    radial gradient is `(16 / (3 * sqrt(3))) * (w_peak / R) ~= 1.54 * w_peak / R`. With the
+    radial gradient is `(8 / (3 * sqrt(3))) * (w_peak / R) ~= 1.54 * w_peak / R`. With the
     narrower Allen radius `R(z_i/4.4) ~= 88.3 m` at `z_i = 1,500 m` and `w_peak <= 4.0 m/s`, the
     analytical worst `1.0 m` horizontal step is `<= 0.07 m/s` (updated from `0.05 m/s` before
     code; vertical `<= 0.08 m/s` and temporal `<= 0.05 m/s` bounds remain unchanged).
