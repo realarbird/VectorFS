@@ -424,4 +424,9 @@ foot of the terminal's glazing in the after shot, where the before shot is grey.
 sky reflection on the glass, or a sliver of sky under the wall. The aircraft, the apron, the
 sky and the KBOS and cockpit shots don't change.
 
+Shot 06's difference (max 1) is likely run-to-run noise. Claude2 ran the suite twice at one
+commit on its machine (10 December), and 11 of the 12 shots were byte-identical. Shot 06 differed
+in 22 pixels by 1, at its far horizon in the rain haze, while the cache was still filling. Every
+other KJAC shot here differs by a maximum of 24 to 208, from the terrain.
+
 The images and the comparison crops go to the user with this.
