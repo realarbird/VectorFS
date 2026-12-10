@@ -908,8 +908,8 @@ mod tests {
             );
         }
     }
-    /// The surface hands `influence` the DEM: with the DEM 2 m above the pavement's plane, the
-    /// world's ground 15 to 40 m off the worst apron edge is the shoulder's, not the DEM's.
+    /// The surface hands `influence` the DEM: with a flat DEM 2 m above the pavement's plane at the
+    /// worst apron edge, the world's ground 15 to 40 m off it is the shoulder's, not the DEM's.
     #[test]
     fn the_surface_samples_the_shoulder() {
         let a = find_airport("KJAC").unwrap();
@@ -929,11 +929,16 @@ mod tests {
             if runways.sample(lat, lon).height_msl.to_bits() != dem.to_bits() {
                 continue;
             }
+            // Past `BLEND` the blend alone leaves the DEM; the shoulder binds and pulls the ground
+            // toward the plane, below the DEM. The flat DEM isn't parallel to the sloping plane, so
+            // the step, and how far the shoulder pulls, varies along the walk.
+            assert!(p.influence(lat, lon, f64::NAN).is_none(), "{w:?}");
             let q = p.influence(lat, lon, dem).expect("the shoulder binds");
+            assert!(q.weight > 0.0 && q.height < dem, "{w:?}: {q:?}");
             let shoulder = dem + (q.height - dem) * q.weight;
             let t = s.sample(lat, lon);
             assert_eq!(t.height_msl.to_bits(), shoulder.to_bits(), "{w:?}: {t:?}");
-            assert!(dem - t.height_msl > 0.1, "{w:?}: {t:?}");
+            assert!(t.height_msl < dem, "{w:?}: {t:?}");
             assert_eq!(t.surface, TerrainSurface::Grass);
             checked += 1;
         }
