@@ -150,6 +150,9 @@ pub struct StripAerodynamicsState {
 }
 ```
 
+**Revised in review.** `ControlSpanDefinition` gains `deflection_per_command_rad`, and the
+tables' rules change: "Antigravity's review", below, items 1 and 5.
+
 **Not in step 1's types.** Steps 2 and 3 define the evaluator's own numbers, so they add the
 fields that carry them, before anything admits the group:
 
@@ -210,7 +213,9 @@ It refuses:
   - A warning surface that doesn't exist or isn't a Wing, a station outside it, and a margin
     outside (0, 15°].
 
-It's what the evaluator calls before use, and gate 4 runs it on the profile.
+It's what the evaluator calls before use, and gate 4 runs it on the profile. Antigravity's
+review, below, makes this list exact and adds to it (items 2 to 5 and 7), and adds
+`strips::checked_memory` (item 6).
 
 ### 4. The trainer's profile (`docs/design/m7-strip-profile.rs`)
 
@@ -539,3 +544,171 @@ Two more:
     page 202's. A difference over 0.1 goes to the lead before the file is frozen.
 - **Item 5, the body.** Drag and the wing-height increment only. `BodyElementDefinition` stays as
   item 1 shows it.
+
+## Antigravity's review (bus `a33df644`) and what it changes
+
+Antigravity approved the plan on `425e4b0` and agrees with the lead's answers 4 to 7. It has no
+DATCOM text, so page 202 stands for the flaps. The lead relayed eight catches. Each is folded in
+below. Where this section and items 1 to 3 or the gates differ, this section holds.
+
+### 1. The control's deflection (the type catch)
+
+Step 2 needs the physical deflection to look up the two tables, and `ControlSpanDefinition` had
+only the section angle. It gains a signed deflection, which also gives each table's lookup its
+sign:
+
+```rust
+pub struct ControlSpanDefinition {
+    pub control: StripControl,
+    pub span_start_m: f64,
+    pub span_end_m: f64,
+    pub chord_fraction: f64,
+    /// The control's deflection per unit of its command: the legacy's limit, signed so that
+    /// a positive deflection raises the section's cl as step 2 orients the surface (trailing
+    /// edge down on the wing and half-tails). The signs are the legacy's: the ailerons'
+    /// halves opposite, and the elevator and trim negative, since a positive command lowers
+    /// the half-tails' cl (`aerodynamics.rs:226`).
+    pub deflection_per_command_rad: f64,
+    /// tau(chord_fraction) x deflection_per_command_rad, tau = 1 for Trim (gate 4).
+    pub angle_per_command_rad: f64,
+    /// The large-deflection factor against the signed deflection (below).
+    pub large_deflection: Vec<[f64; 2]>,
+    /// Flaps only (below).
+    pub cl_max_increment: Vec<[f64; 2]>,
+}
+```
+
+- A command runs from −1 to 1, and from 0 to 1 for the flaps, as `checked_controls` clamps
+  it. So a control reaches deflections from −|d| to |d|, and the flaps from 0 to d, where d is
+  `deflection_per_command_rad`. Whether step 2 feeds the command or the lagged surface state
+  (`s.surfaces`, over its limit, as the legacy does) is step 2's, with its gates.
+- **Validation.** `deflection_per_command_rad` finite and nonzero, with |d| ≤ π/2; positive
+  for Flaps. `angle_per_command_rad` finite, nonzero and of the same sign.
+- **Gate 4** checks `angle_per_command_rad == tau(chord_fraction) × deflection_per_command_rad`
+  within 1e-12, with Glauert's tau and tau = 1 for Trim, and each sign the legacy's.
+- I took the signed field over an unsigned `max_deflection_rad`: the sign is what picks the
+  ailerons' branch (2b918bd's proposal), and it's stated once instead of being read from the
+  angle's sign.
+
+### 2. Finiteness
+
+`checked_definition` refuses a non-finite number anywhere in the group: every panel coordinate,
+chord and incidence; every control span, fraction, deflection, angle and table entry; the body,
+interference and warning values; and each polar's Reynolds number and points. The Reynolds
+number must also be positive.
+
+### 3. Panels, spans and the strip edges, exactly
+
+- **A panel's span.** Its spanwise step is the leading edges' (Δy, Δz) from root to tip, and its
+  span l = hypot(Δy, Δz), in the surface's plane. Sweep (Δx) isn't span.
+- **Refused:**
+  - an empty panel list;
+  - a root or tip chord ≤ 0;
+  - a panel with l = 0;
+  - a reversed panel: a step whose dot product with the first panel's step is ≤ 0;
+  - panels that aren't contiguous: each root leading edge equal to the previous tip leading
+    edge, and each root chord and root incidence equal to the previous tip's, by f64 `==`.
+- **The surface's span** S = l₁ + l₂ + … in panel order, and n is its strip count, 1 to 64.
+- **The strip-edge check.** At each panel break s_k = l₁ + … + l_k (k < the panel count),
+  q_k = (s_k × n) / S, computed in that order. Refused unless |q_k − round(q_k)| ≤ 1e-9 and
+  1 ≤ round(q_1) < round(q_2) < … ≤ n − 1, so every panel holds at least one strip.
+  - The trainer's wing passes exactly. Both panels have the same step (2.75, −0.072), so
+    s_1 = l and S = l + l, and q_1 = (16 l)/(2 l) = 8 to the bit.
+- **Spans along the surface** (control spans, the warning's station) are distances from the
+  root along the panels in this measure, from 0 to S. Refused: a start < 0, start ≥ end, or an
+  end > S × (1 + 1e-9). The profile converts the note's y stations to this measure: a station
+  y on a panel is at s_root + l × (y − y_root)/(y_tip − y_root).
+- **The wing's area**, for the area check, is the planform projected on the body xy-plane:
+  Σ (root chord + tip chord)/2 × |Δy| over every Wing panel, within 1e-6 m² of `wing_area`.
+  - The profile note's 4-decimal chords give 16.170275 m², outside that tolerance. So the
+    profile writes them as the expressions they come from: the loft's 1.62 and 1.13 × (16.17 /
+    16.4725). Those sum to 16.17 within 1e-15.
+
+### 4. Surfaces and mirroring
+
+- **Refused:**
+  - an empty or duplicate surface id;
+  - no Wing;
+  - a `mirror_of` naming no surface, naming itself, or naming a surface that itself has a
+    `mirror_of` (a chain);
+  - two surfaces naming the same one.
+- **Within a pair, the fields that differ are only these:**
+  - `id`;
+  - `mirror_of`;
+  - every y coordinate, negated;
+  - the ailerons' `deflection_per_command_rad` and `angle_per_command_rad`, negated.
+- **Everything else is equal**, compared with f64 `==` after the finiteness check, which is
+  equality to the bit except that 0.0 equals −0.0:
+  - kind and `reflected_at_root`;
+  - the panel count, and each panel's x and z coordinates, chords, incidences and `polar`;
+  - the strip count;
+  - the control count and order, and each control's kind, spans, chord fraction, both tables,
+    and the deflection and angle of every control but the ailerons.
+- **Gate 5** has a refusal for a difference in each field group above, and for each listed
+  field left unnegated.
+
+### 5. Control tables
+
+- **Placement.** Flaps and Aileron on a Wing, Elevator and Trim on a HorizontalTail, Rudder on a
+  Fin. Each control at most once on a surface, since the provenance key
+  `strips.control.<surface>.<control>` names one table.
+- **Trim.** Chord fraction 0. Both tables must be empty.
+- **`large_deflection`, every other control. Empty is refused**, not read as a factor of 1: a
+  factor of 1 everywhere is written as its points.
+  - Points (δ, factor) against the signed deflection, with δ strictly increasing and finite.
+  - The point (0, 1) is one of them, exactly.
+  - Its ends reach the control's range: the first δ ≤ −|d| (≤ 0 for the flaps) and the last
+    δ ≥ |d|. So the evaluator never extrapolates.
+  - Every factor is in (0, 1].
+  - This replaces Antigravity's non-negative table starting at (0, 1). 2b918bd proposes each sign's
+    own branch for the ailerons, which an |δ| table can't hold. The flaps' table starts at
+    (0, 1). Gate 4 checks that the elevator's and rudder's tables, the positive branch for both
+    signs, are symmetric to the bit.
+- **`cl_max_increment`, Flaps only, and required there.**
+  - Points (δ, Δcl) with δ strictly increasing, non-negative and finite, starting at (0, 0),
+    and the last δ ≥ d.
+  - 0 ≤ Δcl ≤ 2.
+  - Any other control with a non-empty table is refused.
+
+### 6. Strip memory
+
+Step 1 adds `strips::checked_memory(&StripAerodynamicsDefinition, &StripAerodynamicsState)`. It
+refuses:
+
+- a `tail_downwash_mps` whose length isn't the sum of the HorizontalTail surfaces' strip counts;
+- a `fin_sidewash_mps` whose length isn't the Fin surfaces' sum;
+- any value that isn't finite.
+
+`live::checked_memory` still refuses `strips.is_some()` unconditionally until admission. Gate 5
+has a refusal test for each of the three, on the trainer's profile, and a 24-value memory is
+accepted.
+
+### 7. The polars' ends
+
+- The profile writes `-std::f64::consts::PI` and `std::f64::consts::PI` literally, not through
+  `to_radians()`.
+- Validation compares the ends with those constants to the bit.
+- The 2412's negative branch takes R = 5.7 × 10⁶ points only below the 3.1 × 10⁶ series' least
+  measured angle. Gate 4 checks α strictly increasing across that join and lists its two
+  angles. Validation's monotonic check covers every point anyway.
+
+### 8. Slice 3's wind
+
+When `trainer_m7_ground_wind()` is on my branch:
+
+- Gate 1 pins its JSON bytes' SHA-256 and `definition_hash`, in a test-only commit before any
+  further code.
+- Gate 3's cases are repeated on it: with the strip group added, with strip memory added, and
+  with both. Each must be refused by `checked_installation`, `checked_wind_installation`
+  and `checked_memory`, and by the entry points gate 3 lists, on `GROUND_WIND_MODEL_ID` too.
+
+If the types land first, the merge adds this. If slice 3 lands first, the types commit includes
+it.
+
+### The commits
+
+1. Gate 1's pins, test-only, on the lane's head.
+2. The types, with item 2's refusals and gates 2 and 3, for the lead's review. Nothing builds on
+   them until that review.
+3. The validation module and `strips::checked_memory`, with gate 5.
+4. The profile, digitized, frozen with gate 4.
