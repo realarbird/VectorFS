@@ -45,18 +45,52 @@ construction, the third by an argument and its gates, the fourth by construction
 
 3. **A bracketed bisection.** The same 48 halvings, from the same interval. At each midpoint,
    compute an approximate pressure first: the same layer loop with each `pow(x, y)` as
-   fdlibm's `exp(y·log x)`, with the source oracle's pinned `exp` and `log`. If it's farther
-   than `1e-12 × pressure` from the target, it decides the step. Otherwise the exact
-   evaluation decides, as now.
-   - **Why the bits can't change.** The approximation agrees with the exact pressure to about
-     `1.2e-14` relative across the envelope. Here's the reasoning:
-     - Every layer's exponent `y·ln x` is at most about 3 in magnitude.
-     - fdlibm's `log` and `exp` are within one ulp each, so each layer factor is within about
-       `1.5e-15`, and seven layers at most compound to `1.2e-14`.
-     - The isothermal layers already use the same `exp` in both.
+   `exp(y * log(x))`, with the oracle's pinned `exp` and `log` from `vfs_core::fdlibm::oracle`
+   (never the platform's). If it's far from the target, it decides the step. Otherwise the
+   exact evaluation decides, as now.
+   - **The comparisons, exactly.** With `target` the function's input pressure, `approx` the
+     approximation at the midpoint and `b` = `1e-12`:
+     - today's step, kept for the exact path: `isa_with_qnh(mid, 0.0, qnh).pressure > target`,
+       strict, true moving `lo` up to `mid`;
+     - the new test: `(approx - target).abs() > b * target`, strict, relative to the target
+       (the input), not to either computed pressure. When it holds, the step is
+       `approx > target`; when it doesn't, the step is today's.
+   - **Why the bits can't change.** Both evaluations start from the same `qnh * 100.0` and
+     compute each layer's `x = nt / t` and `y = -G / (R * l)` with the same operations, so they
+     differ only in each layer's factor and in rounding the running product.
+     - **No temperature term.** The inversion always evaluates at `temperature_delta` 0.0, and
+       `288.15 + 0.0` is `288.15`'s bits, which the approximation starts from.
+     - **QNH scales both alike.** `qnh * 100.0` is the same bits in both, and every later step
+       is a product, so the relative bound below holds at any QNH. Validation holds QNH to
+       800 to 1 100 hPa, far from overflow.
+     - **The isothermal layers** (11 to 20 km, 47 to 51 km) use the same `exp` of the same
+       argument in both: the same bits.
+     - **Each power-law layer's factor** is within z(2u + u) + 2u + 2u of the exact one,
+       relative, with u = 2⁻⁵³ and z = |y ln x| the largest over the layer (including −1 000 m
+       for the first). The terms:
+       - `log` within one ulp (2u) and `exp` within one ulp: fdlibm's documented bounds, which
+         I assume the oracle's variants keep;
+       - the product `y * log(x)` rounded (u);
+       - the exact `pow` within one ulp, assumed. vfs-core's fdlibm README says matching a
+         corpus doesn't establish correctly rounded power, so I don't claim more. The sweep is
+         the evidence.
 
-     With a bound 80 times wider than that, any step the approximation decides goes the way
-     the exact evaluation would. So the midpoints, and the result, are the same bits.
+       | Layer | y | Largest z | Factor bound |
+       | --- | --- | --- | --- |
+       | 0 to 11 km | +5.2559 | 1.4990 | 9.4e-16 |
+       | 20 to 32 km | −34.1632 | 1.8417 | 1.06e-15 |
+       | 32 to 47 km | −12.2011 | 2.0575 | 1.13e-15 |
+       | 51 to 71 km | +12.2011 | 2.8284 | 1.39e-15 |
+       | 71 to 84.852 km | +17.0816 | 2.3605 | 1.23e-15 |
+
+     - **Summed**, with the running product's seven roundings in each evaluation (14u), the
+       approximation is within ε = 7.3e-15 of the exact pressure, relative, at any midpoint.
+     - **The decision.** If the test holds with approx above, exact ≥ approx / (1 + ε) >
+       target (1 + b) / (1 + ε) > target, since b > ε. Likewise below: exact ≤ approx /
+       (1 − ε) < target. Rounding in the test's own subtraction and product moves the
+       threshold by a few ulps of `b * target`, far inside the 137-fold margin between b and ε.
+       So every step the approximation decides goes the way the exact one would, and the
+       midpoints and the result are the same bits.
    - **Inputs that aren't ordinary pressures.** They fall through to the exact evaluation or
      decide the same way:
      - NaN fails both tests, so it's exact every step.
