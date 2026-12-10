@@ -505,7 +505,8 @@ worktree; nothing of it committed):
   The sweep now checks the seat plus `SEAT_DEPTH_M` against the surface (to 5 mm), which
   catches both again at the same places: sampling every 2 m fails it at the FBO hangar, 9 mm
   above the surface, and the corners, midpoints and centre fail it there by 16 mm; unmutated,
-  `vfs-airport`'s tests pass. Committed on the local branch as `e0a56647`.
+  `vfs-airport`'s tests pass. Committed on the local branch as `e0a56647`; its full verify,
+  834 passed, 0 failed, 25 ignored.
 - *Is 0.1 m enough?* Measured at KJAC with the real `place_kit`, `height_grid(key, 33)` per zoom
   and `mesh.rs`'s triangles, on a 0.25 m grid over each footprint: the drawn ground's worst dip
   below the sampled minimum at zooms 16-18 is the terminal's 1.57 cm at z17 (0.22 cm at z18);

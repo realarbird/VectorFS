@@ -241,7 +241,9 @@ branch, started from the lane.
   not pushed; the world note has it), which seats every kit structure 10 cm into the ground: a
   look change for the user to choose. Its full-suite bench (lane, seat, lane again; the lane
   runs byte for byte alike) changes the apron shot most (59% of pixels, 3.6% by more than 8)
-  and five others slightly; the figures were sent to the user. The user also accepted (f)'s two visible
+  and five others slightly; the figures were sent to the user. Verify of `e0a56647`: 834/0/25.
+  If the user says yes, it goes on the lane after A1, with the review request drafted from the
+  world note. The user also accepted (f)'s two visible
   changes, which land with (f) once its code is approved:
   - the shimmy gate's parked kick check, restated against the kick as applied;
   - a degenerate gear plane ending the flight as a crash.
