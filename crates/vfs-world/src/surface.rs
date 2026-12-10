@@ -178,7 +178,7 @@ impl SurfaceSnapshot {
             None => legacy,
             Some(p) => {
                 let mut hash = Sha256::new();
-                hash.update(b"vectorfs-pavement-surface-v1");
+                hash.update(b"vectorfs-pavement-surface-v2");
                 hash.update(legacy.as_bytes());
                 hash.update(p.hash().as_bytes());
                 format!("{:x}", hash.finalize())
@@ -357,7 +357,7 @@ impl SurfaceSnapshot {
             let runway = weighted / total;
             if dem.is_nan() { runway } else { dem + (runway - dem) * weight }
         };
-        if let Some(p) = self.pavement.as_ref().and_then(|p| p.influence(lat, lon)) {
+        if let Some(p) = self.pavement.as_ref().and_then(|p| p.influence(lat, lon, dem)) {
             // Keep the existing runway computation bit-for-bit at full runway weight.
             // Else flatten pavement first, with the runway's blend taking priority over it.
             let height = if total == 0.0 {
@@ -499,7 +499,7 @@ impl TerrainSampler for SurfaceSnapshot {
         digest.update(self.geoid.content_hash().as_bytes());
         self.digest_patches(&mut digest);
         if let Some(pavement) = &self.pavement {
-            digest.update(b"vectorfs-pavement-v1");
+            digest.update(b"vectorfs-pavement-v2");
             digest.update(pavement.hash().as_bytes());
         }
         // Pin a full finest neighbourhood: normals and bilinear texels must not

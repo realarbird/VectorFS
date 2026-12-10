@@ -31,8 +31,9 @@ lanes), so this note is too; the solver's own choice stays in the solver note.
 - **Identity.** A terrain reference's replay identity covers `vectorfs-world-surface-v1`, the
   geoid, the patches, the pavement's hash and the neighboring tiles. A change to the bake's
   geometry or configuration already changes the pavement's hash, so recordings made on the old
-  bake refuse to replay rather than diverge. A change to the sampler's algorithm needs the tag
-  bumped to do the same.
+  bake don't replay rather than diverge: their terrain references no longer match, and replay
+  waits for terrain that never comes (`ReplayProgress::WaitingForTerrain`, indefinitely). A
+  change to the sampler's algorithm needs the tag bumped to do the same.
 
 ## What the measurement found
 
@@ -84,7 +85,8 @@ Each part has a different owner and cost.
 
 **A. The pavement's shape** (the cause of the steep banks). Not frozen. A change to the bake's
 data changes the pavement's hash, but A1 changes the blend in code, so it must bump the
-pavement's identity tags for recordings on today's surface to refuse to replay. It changes the
+pavement's identity tags for recordings on today's surface to stop replaying (they wait for
+terrain that never comes, `WaitingForTerrain`, rather than diverge). It changes the
 rendered airport, so it's the user's call, with captures before it lands.
 
 - A1. Widen the blend by the step it closes, so that no bank is steeper than a stated grade.
@@ -270,8 +272,9 @@ structures' placement and the legacy contact within its reach. The bake's data a
 don't change, so the prototype bumps the pavement's two identity tags in `surface.rs`,
 `vectorfs-pavement-v1` in a terrain reference's replay identity and
 `vectorfs-pavement-surface-v1` in the patch hash, both to `v2`: recordings made on today's
-surface at an airport with a bake refuse to replay, and those without one (KBOS, and every
-runway-only identity) are unchanged.
+surface at an airport with a bake no longer replay (their terrain references don't match, so
+replay waits for terrain that never comes: `WaitingForTerrain`, indefinitely), and those without
+one (KBOS, and every runway-only identity) are unchanged.
 
 The diff, against the lane at `f8e162a`: the bounds and `surface.rs`'s call as in the first,
 the two tags above, and `influence` as below.
@@ -353,3 +356,137 @@ crosses there.
    them with a frozen fixture change?
 4. Should step 6's taxi review wait for A, or go ahead on today's world with this finding
    noted?
+
+## The user's choice (9 December)
+
+The user chose A1, the 5% shoulder (question 2), after the captures of 9 December. Antigravity
+had approved this note and supported the revised A1 (bus `bc8db9cf`). The code from the revised
+prototype's branch is on Claude's lane as `8ab6f496`, unchanged:
+- the shoulder;
+- the pavement's two identity tags at v2;
+- the two mutation-checked unit tests.
+
+It goes to Antigravity as code with its full verify, and lands after that review. Step 6's
+cockpit taxi review then runs on the world with the shoulder. The sheet's warning about the
+aprons' edges (m7-adapter-step6.md, "The review's answers") applies only if A1 hasn't landed by
+the review.
+
+## Before review: the pre-review's fixes and the bench (10 December)
+
+Claude2's advisory pre-review of `8ab6f496` found the shape sound. It found two gaps in the
+tests, both shown by mutation:
+- the bounds' 80 m reach was untested;
+- so was the surface's passing of the DEM.
+
+It also found two wording errors (2.85 m, not 2.96; old recordings wait for terrain that never
+comes rather than refuse to replay). The fixes are `56892b8f` and `c2d1093d`:
+
+- The blend holds exactly where it holds: Some within 10 m, as it was, also where its weight
+  rounds to zero (the last 4e-8 m). `8ab6f496` returned None there.
+- The walk's distance ignores the bounds and asserts that they hold every point within the
+  80 m reach.
+- A test through `SurfaceSnapshot::sample`: with a flat DEM about 2 m over the plane, the ground
+  15-40 m off the apron is the shoulder's to the bit, and below the DEM. Its first run failed at
+  a 0.1 m margin that assumed a constant 2 m step; the flat DEM isn't parallel to the sloping
+  plane (1.63 m at 37.7 m, where the shoulder lies 0.08 m under the DEM). The test now asserts
+  the shoulder's exact property in place of the margin.
+- Each new test was mutation-checked, the mutation applied alone and reverted:
+  - Some only where the weight is above zero: caught by the sliver's test;
+  - the surface passing NaN (m04): caught by the surface's test;
+  - the bounds at the blend's reach (m05): caught by both walk tests and the surface's test.
+
+**The bench, before and after A1** (`--bench-suite --frames 1`: the PNG is saved before the
+timed frames, so the images are the suite's). Release builds of the lane at `19172979`, and of
+the same tree with `pavement.rs` and `surface.rs` as before A1; on lavapipe, with the same world
+cache, and the logs show no tile fetched. Pixels changed, any amount and by more than 8 of 255:
+
+| Shot | Changed | Over 8 | Max |
+| --- | --- | --- | --- |
+| 01 KJAC final | 1.28% | 0.00% | 47 |
+| 02 KJAC short final | 1.62% | 0.02% | 36 |
+| 03 KJAC evening | 1.34% | 0.00% | 33 |
+| 04 KJAC dusk | 1.34% | 0.00% | 24 |
+| 05 KJAC night | 0.02% | 0.00% | 72 |
+| 06 KJAC rain final | 0.00% | 0.00% | 1 |
+| 07 KJAC rain take-off | 4.47% | 0.02% | 35 |
+| 08 KJAC apron | 33.24% | 5.17% | 208 |
+| 09, 10 cockpit; 11, 12 KBOS | 0 | 0 | 0 |
+
+The apron shot changes much more than the 2-5% of the captures the user saw. Nearly all of it
+is the terminal. It sits about 4 px higher near the camera and 1-2 px higher far off, with no
+horizontal shift. The kit seats each structure at the lowest ground under its footprint, and
+the shoulder raised the low ground beside the apron, so the building follows it. The ground
+strip in front of it also shows taller, since the ground there now slopes gently up from the
+apron instead of dropping into the trench.
+
+One detail whose cause isn't established: a 2-3 px line of sky blue, about 25 px long, at the
+foot of the terminal's glazing in the after shot, where the before shot is grey. It may be a
+sky reflection on the glass, or a sliver of sky under the wall. The aircraft, the apron, the
+sky and the KBOS and cockpit shots don't change.
+
+Shot 06's difference (max 1) is likely run-to-run noise. Claude2 ran the suite twice at one
+commit on its machine (10 December), and 11 of the 12 shots were byte-identical. Shot 06 differed
+in 22 pixels by 1, at its far horizon in the rain haze, while the cache was still filling. Every
+other KJAC shot here differs by a maximum of 24 to 208, from the terrain.
+
+The images and the comparison crops go to the user with this.
+
+**The kit's seats, measured** (10 December, on the pinned KJAC fixture tiles that
+`vfs-airport`'s kit tests use). The kit seats each structure at the lowest surface under its
+footprint, so the ground buries each base by up to its spread. With A1 vs without:
+
+| Structure | Base | Spread under the footprint |
+| --- | --- | --- |
+| terminal | +0.150 m | 0.885 → 1.046 m |
+| FBO hangar | 0 | 0.932 → 1.285 m |
+| T-hangars | +0.262 m | 1.180 → 1.305 m |
+| tower and ARFF | +0.600 m | 1.670 → 1.356 m |
+| fuel farm | +0.574 m | 0.993 → 0.921 m |
+| windsock | 0 | 0.071 m both |
+| taxiway signs | +0.221 m | 0.317 → 0.168 m |
+
+The terminal's 0.15 m is its 4 px. A scratch measurement (not committed) also compared the
+drawn terrain with each base along every footprint's perimeter. It used the terrain mesh's
+33 x 33 grid at zooms 16, 17 and 18, triangulated as the mesh is, every 0.25 m.
+
+- Without A1, the terminal's lowest ground was inside its footprint, so its whole perimeter
+  stood at least 0.13 m into the drawn ground.
+- With A1, its lowest ground is on the perimeter, at the end wall (z = -68.2 m). There the
+  zoom-17 mesh lies up to 0.016 m below the base, over 23 of the 1,390 points (about 6 m).
+  That is a gap the sky can show through. At zooms 16 and 18 it is 0.002 m or less, and no
+  other structure has one over 0.005 m.
+- So a sky-coloured sliver under the terminal's wall is plausible. But 1.6 cm is about half a
+  pixel at the shot's distance, and the line in the shot is 2-3 px, so this doesn't settle its
+  cause.
+
+The physics surface never lies below any base (the kit's own test, run with A1).
+
+**The blue line follows the seat** (10 December, scratch builds, not committed). The apron
+shot alone was rendered twice from the lane with A1: once as is, and once with every kit
+structure seated 0.05 m lower (`min_h - 0.05` in `place_kit`). As is, the blue line shows as in
+the suite's after shot. Seated 0.05 m lower, most of it is gone, and a faint thin trace is
+left. So it comes from where the building's base meets the drawn ground, not from the shoulder's
+own shape: with A1 the terminal's base sits exactly at the ground along part of its walls, where
+before it stood at least 0.13 m into it. The one-shot runs aren't byte-equivalent to the
+suite's (11% of pixels differ from the suite's after shot, max 123), so the comparison is only
+between the two one-shot runs.
+
+Two more one-shot renders, seated 0.10 m and 0.20 m lower: at 0.10 m no line is left, and the
+band at the terminal's base is grey as before A1. Counting sky-blue pixels along the terminal's
+base (x 0-1200, y 440-480):
+
+| Render | Blue pixels |
+| --- | --- |
+| before A1 | 1,751 |
+| A1 | 1,867 |
+| 0.05 m lower | 1,784 |
+| 0.10 m lower | 1,747 |
+| 0.20 m lower | 1,701 |
+
+A remedy, prototyped on a local branch: `claude-local/kit-seat`, `a190701f` on top of the lane
+at `a900777d`, not pushed and not on the lane. `vfs-airport`'s `place_kit` seats every structure
+`SEAT_DEPTH_M = 0.1` below the lowest surface under its footprint. The doc comments say so, and
+the tilted-plane test pins the seat at exactly that depth under the lowest corner (dropping the
+subtraction fails it). The kit's tests pass, those in `vfs-airport` and `vfs-app`'s kit tests.
+Every kit structure sinks 0.1 m, a look change, so it's the user's to choose, with captures and a
+review.

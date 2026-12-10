@@ -8,22 +8,36 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **main** is `4e1b2b7` (9 December): Claude's lane `22da148..8ae7f705`, M7 adapter steps 1,
-  2a, 2b and 3 behind the guard (admission still refused in every build but the unit tests),
-  step 5's world half, hard landings' 14 cases, the bench suite's `--size` and the M4 runbook,
-  `cross-check.sh`, the scopes of steps 4 and 6, slices 2, 3 and 4's proposals and the world
-  note. Merged as `5820ba2` was (the merge's tree is `8ae7f705`'s), on Antigravity's approvals
-  of 7 December and its seventeen of 9 December. Full verify 822/0/18 on `5a03b97`; since it the
-  lane changed only docs and `AGENTS.md`, which the verify doesn't read. Before it, `5820ba2`
-  (8 December, slice 1's test-only gates and the adapter's prototype).
-- **Antigravity** came back on 9 December (04:57-05:18 UTC) and approved every request in the
-  queue, the solver note's (f) included. Its notes are folded in below and into the design
-  docs ("The review's answers" sections of m7-adapter-step4.md and step6.md and the slices'
-  proposals, and the replay gate's 6.6 wording).
-- **Claude's lane** `claude/sweet-mayer-b39vzs`, past `8ae7f705`: the pre-review's fixes
-  (below) and the review's follow-ups, each sent to Antigravity as it's committed.
-- **Claude2**, a second Claude session the user added on 8 December, is implementing (f) for its
-  gated run (see "Claude2" below).
+- **main** is `92966b7` (9 December, evening): `7647dd0` with Claude2's `ea3b65f` merged,
+  i.e. (f), the gear plane, with its gated run, on Antigravity's approval `5260d3de`. Step 3's
+  replay gate passes in full, the circuit included (Antigravity reran it: 511 s debug). The
+  Rust is the candidate the lead verified at 830/0/25 (`03411a9a`). Admission is still refused
+  in production; step 4 is next.
+- Before it, `7647dd0` (9 December, evening): Claude's lane through `ffffbc79` on Antigravity's
+  approvals `0776ae82`, `c0c7e9cf` and `effed86b`. That adds the pre-review's fixes (admission
+  checks every rough material's caps; tests of a failed tick's drop and v3 edges), the replay's
+  re-check of the contact answers after a wait for terrain, step 4's clarifications and step
+  6's approach trim, and docs. Full verify 826/0/18 on `4951be07`; only docs changed since.
+  Admission is still refused in production. Before it, `4e1b2b7` (9 December, morning): the
+  lane `22da148..8ae7f705`, i.e. M7 adapter steps 1, 2a, 2b and 3 behind the guard, step 5's
+  world half, hard landings' 14 cases, the bench's `--size`, `cross-check.sh`, the scopes of
+  steps 4 and 6, the slices' proposals and the world note, on the seventeen approvals of that
+  morning.
+- **Antigravity** came back on 9 December (04:57-05:18 UTC), approved the queue, and returned
+  at 20:01 UTC with four more approvals, (f)'s code among them (above).
+- **Claude's lane** `claude/sweet-mayer-b39vzs`, past main: A1, the apron shoulder (the
+  user's choice): `8ab6f496`, then the fixes for Claude2's pre-review in `56892b8f` and
+  `c2d1093d`. Verify 834/0/25 on `c2d1093d` (A1 with (f)). In review as `6696efe1`, with its
+  bench before and after. Then docs.
+- **A1's bench** (10 December) changed the apron shot far more than the captures the user saw
+  (33% of pixels). The terminal sits about 4 px higher, because the kit seats it at the lowest
+  ground under its footprint, and there's an unexplained 2-3 px blue line at the foot of its
+  glazing. The user has the images and was asked whether A1 still lands; see the world note.
+- **Claude2** finished step 4 and the replay gate's revision (in review), A1's pre-review, and
+  step 6's plan (in review). It runs the bench on its own machine (see "Claude2" below).
+- **Follow-up from the review** (`0776ae82`): check 5's printed `recording == source.recording`
+  becomes `assert_eq!`, a strict tightening, in a later revision. Do it after step 4's gates
+  have run, as its own commit, run once.
 
 ## The review queue
 
@@ -33,16 +47,22 @@ Antigravity's approvals of 9 December, for the record: `4f263dc5` (`8db1976`, cr
 scope), `0302c4a7` (step 6's scope), `bc8db9cf` (the world note, through `57b30e4`), `f0162560`
 (slice 2), `b5923e58` (slice 3), `b3578dff` (slice 4), `e5dc94cd` (the bench's `--size`),
 `4b7bce1b` (step 2a), `ef137284` (step 2b), `8fcc745e` (step 3), `3fb49d72` (step 3's point 5),
-`e1bf955f` (hard landings' four more cases).
+`e1bf955f` (hard landings' four more cases). Later on 9 December: `0776ae82` (the pre-review's
+fixes, `8e7d3c5c`), `c0c7e9cf` (the replay's re-check after a wait, `4951be07`) and `effed86b`
+(step 4's clarifications and step 6's approach trim, `8a254b18`), landed as main `7647dd0`;
+and `5260d3de` ((f), `6ae4085`, `1be189f` and `ea3b65f`), landed as main `92966b7`. Its
+answers: the circuit test stays ignored with a new reason (slow, must pass before any change to
+the contact path lands), and `replay_gate_landing_diagnosis` goes. Claude2 does both after step
+4's gates, with check 5's tightening.
 
 Open, from Claude to Antigravity:
 
 | Bus | Commits | What |
 | --- | --- | --- |
-| `51a384da` (+`20e41b1d`, the full hash: the first's commit field was mistyped) | 8e7d3c5c, 08e88601 | The pre-review's fixes: admission runs every rough material through `Field::new`; the failed tick's drop test (Claude2's); the v3 edges pin. Verify 825/0/18. Claude2's check 5 question asked |
-| `5d9d012b` | 4951be07 | Step 3's review, point 4: the replay re-checks the contact answers after a wait for terrain. Verify 826/0/18 |
-| `c845b833` | 6ae4085, 1be189f (Claude2's branch) | (f) implemented and its gated run, relayed for Claude2: every gate passes, step 3's circuit flies (195 s); the lead's review found nothing; three implementation choices at a degenerate plane, accepted by the lead; asks whether the circuit test stays ignored (slow) and whether the landing diagnosis test goes |
-| `82808394` | 8a254b18 (docs) | Step 4's two clarifications before code, from Claude2's reading: trim stays out of step 4 (gate 2 pins that `new` and a running `new_with_systems` refuse the installation), and how gate 2 reaches `reset` and `step`. Step 6's approach start needs a trim, which is open before its code. Also reports (f)'s landing prep: Claude2's `ea3b65f` (its tests reverted, the lane merged; verify 830/0/25, circuit 202 s) |
+| `38195d27` | 90e6bf7 (Claude2's branch: cd01c22, adde084, a202f9f, 7cf42dd, 7e6539d) | Step 4: admission by identity, `trainer_m7_ground()`, the parked memory. Gates 1-5 pass as frozen, 12 of 12 mutations caught, verify 835/0/24. Asks whether admission should pin the profile to the factory's bit for bit (today a valid edit under the same ID and revision is admitted) |
+| `a31e40f4` | 6d3939e, 51a8519 (Claude2's branch) | The replay gate's revision from `5260d3de`: the circuit ignored as slow (must pass before any contact-path change lands), the landing diagnosis removed, check 5 asserted. Run once: 13 passed; the circuit 206 s |
+| `6696efe1` | 8ab6f496, 56892b8f, c2d1093d (lane head 4018f99a) | A1, the apron shoulder (the user's choice), with the pre-review's fixes and the bench before and after. Verify 834/0/25. Asks about the terminal's blue line |
+| `bdb0d70f`, `32d85f8b` | 506df46, then a9789aa (Claude2's branch, docs) | Step 6's plan, with six deviations from the approved text. The sixth revises gate 1's bench, before it has run, to before, a second before, then after, judged against the before-to-before difference |
 
 ## M7 slice 1
 
@@ -186,9 +206,19 @@ branch, started from the lane.
 - **Seventh task, done**: (f)'s landing prep (`ea3b65f`: its pre-review tests reverted, the lane
   merged; verify 830/0/25), and (f)'s cost per tick in release (none resolvable;
   m7-preliminary-timing.md).
-- **Now** (assigned 9 December): step 4 on its branch on top of (f), as m7-adapter-step4.md and
-  its clarifications define it: code, then gates 1-6 once, results in the note, full verify.
-  Results to the lead, who reviews and relays them.
+- **Eighth task, done**: step 4 (`cd01c22`..`7e6539d`, main merged in `90e6bf7`) and the replay
+  gate's revision (`6d3939e`, `51a8519`): every gate passes, 12 of 12 mutations caught, verify
+  835/0/24. Relayed as `38195d27` and `a31e40f4`.
+- **Ninth task, done**: the advisory pre-review of A1, with two test gaps shown by mutation
+  (fixed on the lane), and step 6's plan (`506df46`, `a9789aa`), relayed as `bdb0d70f` and
+  `32d85f8b`.
+- **The bench on its machine** (10 December): lavapipe, with the assets and the world cache
+  restored, the suite at main 92966b7 runs (about 100 s a shot with `--frames 1`). A control
+  run gave 11 of 12 shots byte-identical; shot 06 differed by 1 in 22 pixels at the far
+  horizon while the cache was still filling. Imagery is fetched on every run, and OpenFreeMap
+  can publish a newer planet between runs. `detail.ktx2` was baked twice, byte-identical.
+- **Now**: two suite runs back to back with the bake, the cache diffed between them. Step 6's
+  code waits for the plan's approval and step 4 on main.
 
 ## Waiting on the user
 
@@ -199,29 +229,19 @@ branch, started from the lane.
 - M7: the release measurement on the M4 and the cockpit taxi review, after the adapter; who
   selects and holds slice 4's held-out handbook rows, now that Claude fits the model (above).
 - Tuning the ground against winter imagery.
-- KJAC's apron banks (m7-world-contact-surface.md, question 2): the pavement bake's 10 m blend
-  leaves the grass strip west of the worst apron edge a trench 2 m deep with walls of about
-  24%. Widen the blend by the step (A1), grade each feature, or leave it. Captures before and
-  after an A1 prototype, and a grade scan, are in the note's 9 December section and went to the
-  user on 9 December: A1 removes every bank the bake adds over 20% and adds none, and changes
-  2-5% of each view's pixels. The bank is felt today: the legacy model parked within 3 m of
-  that edge slides toward it with its brakes held (0.67 m in 20 s at the edge) and rolls away
-  with them off; with A1 it sits as on flat apron. The prototype is in the note, not on the
-  lane. A revised A1, a 5% shoulder that keeps today's blend wherever that's gentler (95% of
-  the grid bit for bit, no fold), is in the note's "The revised prototype" with its grades,
-  captures (to the eye the first prototype's), parking runs (a tenth of today's held slide at
-  the edge) and (f)/(c) on KJAC under it (aprons: (f) none over 0.04). Its worktree is
-  `/home/user/vfs-apron` (local branch `claude-local/apron-a1`, commit `a860836`, not pushed:
-  the code with the tags and two mutation-checked unit tests; the note has its `influence`),
-  and its captures went to the user on 9 December. Antigravity approved the note and supports
-  the revised A1 (bus `bc8db9cf`). If the user takes A1, rebase it onto the lane, verify, and
-  send it for review.
-- (f)'s two changes the user sees (flagged 9 December, both approved by the review, `43a9b027`):
-  the shimmy gate's parked kick check, a slice 1 gate on main, restated against the kick as
-  applied (`bound <= k.start.abs().max(1.0)`, no tolerance) before (f)'s gated run, since the
-  nominal 5 degrees is off by a unit in the last place; and, once contact mode is admitted, a
-  flight whose gear's plane degenerates (past about 84 degrees of bank or pitch with a wheel on
-  the ground) ends as a crash.
+- Decided 9 December: the user chose A1, the 5% shoulder beside the pavement (KJAC's apron
+  banks, m7-world-contact-surface.md, "The user's choice"). It's on the lane with the
+  pre-review's fixes, in review as `6696efe1`. **Open (10 December):** A1's bench moved the
+  terminal about 4 px higher in the apron shot, and left a 2-3 px blue line at the foot of its
+  glazing, more than the captures the user saw. The images were sent, and the user was asked
+  whether A1 still lands. It lands only on Antigravity's approval and the user's yes. The line
+  comes from the kit's seat: the terminal's base now meets the ground where the drawn mesh dips
+  1.6 cm under it. Seated 10 cm lower, the line is gone. That remedy is prototyped on the local
+  branch `claude-local/kit-seat` (`a190701f`, not pushed; the world note has it), which seats
+  every kit structure 10 cm into the ground: a look change for the user to choose. The user also accepted (f)'s two visible
+  changes, which land with (f) once its code is approved:
+  - the shimmy gate's parked kick check, restated against the kick as applied;
+  - a degenerate gear plane ending the flight as a crash.
 - GitHub Actions has started no job since 5 November: every run fails in seconds on the
   account's billing ("recent account payments have failed or your spending limit needs to be
   increased"). Only the user can change that, under Billing & plans. Meanwhile

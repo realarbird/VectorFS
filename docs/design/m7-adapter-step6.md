@@ -177,6 +177,13 @@ The alternative is to refuse an airborne start with the installation, so that on
 start flies it. That is simpler, but it would leave the cockpit review's approach and landing
 to be flown from the ground up.
 
+**Approved (9 December, bus `effed86b`, on `8a254b18`):** trim on the legacy view, then the
+parked memory, with the approach start added to gate 2. The review's reasoning: the trim is
+exact for the ground-only installation, since step 4's gate 5 shows it flies bit for bit as
+that view airborne, and it lets the cockpit review fly approaches directly. Its note for later:
+keep the legacy-view trim scoped strictly to the ground-only model ID. Slice 2's strip
+aerodynamics must never trim on the legacy wing.
+
 When it starts: once (f) (m7-solver-convergence.md) and step 4 have landed. It doesn't wait
 on A1 (the world note's review, bus `bc8db9cf`, answer 4).
 
