@@ -171,8 +171,7 @@ fn gate7_3_zero_heap_allocations_in_production_wind_path() {
     //    strictly 0 heap allocations per steady-state tick.
     let pure_legacy_a = vfs_sim::aircraft::trainer();
     let mut st_pure = vfs_sim::trim::create_state(&pure_legacy_a, &env, &airborne_ic, 0.03).unwrap();
-    let mut pure_ctrl = Controls::default();
-    pure_ctrl.throttle = 0.72;
+    let pure_ctrl = Controls { throttle: 0.72, ..Default::default() };
     for _ in 0..10 {
         st_pure = advance(&st_pure, &pure_ctrl, &env, &pure_legacy_a, PHYSICS_DT).unwrap();
     }

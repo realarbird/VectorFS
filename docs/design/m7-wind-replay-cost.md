@@ -311,5 +311,43 @@ ticks each, Dryden + 6-probe ridge + 9-cell thermals all active):
   (`strip_wind_aircraft`/`strip_wind_state`), computing one `(geo, ned_basis)` per tick, and
   re-running Gate 10 against an explicit wind-group budget.
 
+### Step 7a Results — Admitted Production Path (`d111ee2`, Zero-Clone & Cached $(\pi/(4b))^{1/6}$)
+
+Measured in release mode (`cargo test --release --locked -p vfs-sim --lib wind::replay::gate10_wind_tick_cost -- --ignored --nocapture`)
+across 4 consecutive uncontended runs on **Antigravity's 2-core cloud VM** (Intel Xeon @ 2.30 GHz,
+same host as the `c6e4970`/`df2abd67` baseline above), with `wind::field::Admit` removed,
+zero-clone borrowed hot paths, shared tick-start `(geo, ned_basis)`, and cached $(\pi/(4b))^{1/6}$:
+
+| Run (2-core cloud VM, 1,200 ticks, release) | Wind isolated p50 (us) | Dryden p50 (us) | Ridge p50 (us) | Thermals p50 (us) | Legacy p50 (us) | `+wind` p50 (us) | Paired delta `+wind - legacy` (us) | `+wind` p99 (us) | `ground+wind` p99 (us) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Run 1 | 56.839 | 35.469 | 7.408 | 10.613 | 393.144 | 462.999 | +69.855 | 556.785 | 692.468 |
+| Run 2 | 56.930 | 35.469 | 7.440 | 10.614 | 391.298 | 460.957 | +69.659 | 544.546 | 707.781 |
+| Run 3 | 56.865 | 35.461 | 7.390 | 10.623 | 394.707 | 451.310 | +56.603 | 531.400 | 589.241 |
+| Run 4 | 56.753 | 35.468 | 7.335 | 10.613 | 382.331 | 452.694 | +70.363 | 509.201 | 586.192 |
+| **4-run median (Step 7a)** | **56.852** | **35.469** | **7.399** | **10.614** | **392.221** | **456.826** | **+69.757** | **537.973** | **640.855** |
+| **Step 6 baseline (`c6e4970`/`df2abd67`, same 2-core VM)** | 75.813–75.920 | 50.917–50.932 | 8.196–8.245 | 11.903–11.934 | 374.913–380.174 | 504.762–507.466 | ~+128 | 630.893–714.291 | — |
+| **Step 7a 2-core VM gate (`docs/design/m7-wind-admission.md`)** | `<= 70.0` | — | — | — | — | — | `<= +80.0` | `< 6,000` | `< 6,000` |
+
+Summary of Step 7a improvements on the 2-core cloud VM (with every Gate 3, 6, 7, 8, and 9 bit output
+identical to `df2abd67`):
+
+- **Isolated 3-component wind group `p50`**: **`56.852 us`** median vs `75.86 us` baseline
+  (**`-19.0 us` / `-25.1%`**, `13.1 us` below the `70 us` 2-core gate):
+  - Dryden dropped **`-15.45 us`** (`50.92` -> `35.47 us`) from bit-exact caching of $(\pi/(4b))^{1/6}$;
+  - Ridge dropped **`-0.82 us`** (`8.22` -> `7.40 us`) from sharing tick-start `ned_basis`;
+  - Thermals dropped **`-1.31 us`** (`11.92` -> `10.61 us`) from sharing tick-start `geo`.
+- **Paired airborne delta (`p50(+wind) - p50(legacy)`)**: **`+69.757 us`** median vs `~+128 us`
+  baseline (**`-58 us` / `-45.5%`**, `10.2 us` below the `+80 us` 2-core gate) after removing the
+  per-tick `strip_wind_aircraft`/`strip_wind_state` heap clones.
+- **Whole-tick `p99`**: **`0.51–0.56 ms`** (`+wind`) and **`0.59–0.71 ms`** (stateless
+  `dynamics::advance_with_autopilot` on `trainer_m7_ground_wind()`, which also re-validates both
+  profiles per call; `SimulationEngine::step` validates once at installation) — **~8.5× below the
+  `6 ms` hard ceiling**.
+- **Gate 7.3 hard zero-allocation check (`crates/vfs-sim/tests/m7_wind_alloc.rs`)**: **PASS** —
+  `0` net heap allocations and `0` net extra bytes per steady-state tick in `dynamics::advance`,
+  airborne `SimulationEngine::step`, and parked/contact `SimulationEngine::step` (apart from the
+  constant 5-byte length difference between `"vectorfs-native-m7-ground-wind-v1"` and
+  `"vectorfs-native-m7-ground-v1"` in `FlightModelFrame.model_id`).
+
 
 
