@@ -490,3 +490,77 @@ the tilted-plane test pins the seat at exactly that depth under the lowest corne
 subtraction fails it). The kit's tests pass, those in `vfs-airport` and `vfs-app`'s kit tests.
 Every kit structure sinks 0.1 m, a look change, so it's the user's to choose, with captures and a
 review.
+
+**Claude2's pre-review of the seat** (advisory, 10 December, from the diff, rebuilt in a scratch
+worktree; nothing of it committed):
+
+- *What reads the seat*: only the renderer's body transform (`vfs-app/src/kit.rs`) and its
+  test. The exclusion polygons and the apron camera use horizontal footprints only. The beacon,
+  windsock and floodlights are posed on their structures, so they sink with them. No physics
+  reads the kit.
+- *A test gap, fixed*: with the seat, the KJAC sweep's "nothing floats" check had 0.1 m of
+  slack, so two sampling mutations that it caught before the seat survived: sampling only the
+  corners, edge midpoints and center (16 mm above the surface at the FBO hangar), and sampling
+  every 2 m (9 mm). The tilted plane can't see sampling, since its minimum is always a corner.
+  The sweep now checks the seat plus `SEAT_DEPTH_M` against the surface (to 5 mm), which
+  catches both again at the same places: sampling every 2 m fails it at the FBO hangar, 9 mm
+  above the surface, and the corners, midpoints and centre fail it there by 16 mm; unmutated,
+  `vfs-airport`'s tests pass. Committed on the local branch as `e0a56647`; its full verify,
+  834 passed, 0 failed, 25 ignored.
+- *Is 0.1 m enough?* Measured at KJAC with the real `place_kit`, `height_grid(key, 33)` per zoom
+  and `mesh.rs`'s triangles, on a 0.25 m grid over each footprint: the drawn ground's worst dip
+  below the sampled minimum at zooms 16-18 is the terminal's 1.57 cm at z17 (0.22 cm at z18);
+  everything else is at most 0.4 cm. Coarser nodes dip more in metres (z14: terminal 0.23 m,
+  signs 0.17 m), but a node is drawn only while a cell is at most 7 px, so that gap is at most
+  0.03 px; the exception is a parent drawn before its children are built, transient and not in
+  settled captures. The true surface lies at most 1.6 mm under the 0.5 m sampled minimum.
+- *Why z18 is small at any grade*: the DEM is bilinear on pixel centres, and z18's vertices fall
+  on them, so a cell is exactly bilinear and only the pixel's twist along the triangles'
+  diagonal is lost, (z00 - z10 - z01 + z11)/16: 0.1 m covers a twist of up to 1.6 m in one DEM
+  pixel. At z17 the kinks fall mid-cell, which adds the slope change times a quarter cell (the
+  terminal's 1.6 cm).
+- *The shoulder's own curvature*: within its design range (steps to 2.85 m, the 5% bank) the
+  drawn chord lies at most 1.95 cm under the surface at z18 (3.3 cm along the diagonal) and
+  5.6 cm at z17 (9.2 cm). Cell spacing goes with the latitude's cosine, so at the equator z18's
+  worst is 6.2 cm, still inside. Past the design range the fill side's curvature grows with the
+  step, and 0.1 m runs out at a fill of about 15-30 m at KJAC's latitude (8 m at the equator).
+- *Not covered*, before the seat or after: drawn water. `mesh.rs` holds the drawn ground
+  `WATER_FLOOR_M` under drawn water, and the kit samples the surface without it. A structure
+  placed on drawn water would show it; not checked for KJAC's layout here.
+- *Side effect*: every structure is buried 0.1 m more. That's about 10% on the buildings
+  (spreads 0.9-1.4 m), but the windsock's burial goes from 0.07 to 0.17 m and the signs' from 0.17
+  to 0.27 m; the captures will show whether that's visible.
+- A test that the drawn ground at zooms 16-18 never lies under any base was offered (about 40
+  lines). It would copy `mesh.rs`'s choice of diagonal, the fragile part, so it's left out.
+
+**The seat's full-suite bench** (10 December). Release builds of the lane at `a900777d` (A1 with
+the pre-review's fixes) and of the local seat branch at `a190701f`, on lavapipe on the same
+world cache, run back to back: lane, seat, lane again (`--bench-suite --frames 1`). The two lane
+runs gave all 12 PNGs byte for byte, and both match the 9 December A1 run byte for byte too, so
+the pre-review's fixes change no pixel and the bench here repeats exactly; every difference
+below is the seat's. Pixels changed, by any amount and by more than 8 of 255:
+
+| Shot | Changed | Over 8 | Max |
+| --- | --- | --- | --- |
+| 01 KJAC final | 1.24% | 0.00% | 12 |
+| 02 KJAC short final | 1.30% | 0.00% | 36 |
+| 03 KJAC evening | 1.34% | 0.00% | 11 |
+| 04 KJAC dusk | 1.54% | 0.00% | 16 |
+| 05 KJAC night | 0.00% | 0.00% | 52 |
+| 06 KJAC rain final | identical | | |
+| 07 KJAC rain take-off | 2.77% | 0.01% | 26 |
+| 08 KJAC apron | 59.29% | 3.55% | 179 |
+| 09-12 (cockpit, KBOS) | identical | | |
+
+In the apron shot 83% of the changed pixels differ by 1 across the whole frame, sky included;
+the changes over 8 lie in the building band (rows 232-492), the structures' edges moving down
+with the seat. In shots 01 and 02 99% of the changed pixels differ by 1. The terminal's base:
+1,747 blue pixels with the seat, against 1,867 with A1 and 1,751 before it, and the band at its
+foot is grey again, as before A1. The figures (the terminal's base zoomed, and the building band;
+before A1, A1, A1 with the seat) were sent to the user.
+
+**The user's choice (10 December): A1 with the seat.** Shown the terminal's foot zoomed (before
+A1, A1, A1 with the seat), the user chose to land both. On the lane after A1 as `b6822667`
+(the seat, its message updated for the choice) and `9cf2f2c0` (the sweep's check, `e0a56647`
+unchanged), cherry-picked from the local branch. A1 is approved (`30d87154`); the seat goes to
+Antigravity's review, and the two land on main together once it's approved.
