@@ -1,11 +1,39 @@
 //! ECEF rigid-body dynamics and source-compatible contact subdivision.
-use crate::{aerodynamics::evaluate_forces_internal, error::SimError, integrator::rk4, types::*};
+use crate::{
+    aerodynamics::{evaluate_forces_internal, evaluate_forces_legacy_view},
+    error::SimError,
+    integrator::rk4,
+    types::*,
+};
 use vfs_core::fdlibm::oracle as fdlibm;
 use vfs_core::{geodesy::*, math::*};
 pub const PHYSICS_DT: f64 = 1.0 / 120.0;
 pub(crate) const FLAP_TIME_S: f64 = 1.5;
 pub(crate) const FLAP_MAX_RATE_RAD_S: f64 = 0.07;
 pub type PackedState = [f64; 25];
+
+/// Copy every `Copy` field of `s` onto the stack with `flight_model: None` (zero heap allocations).
+#[inline]
+pub(crate) fn copy_without_flight_model(s: &SimulationState) -> SimulationState {
+    SimulationState {
+        time: s.time,
+        position: s.position,
+        velocity: s.velocity,
+        attitude: s.attitude,
+        omega: s.omega,
+        fuel: s.fuel,
+        rpm: s.rpm,
+        surfaces: s.surfaces,
+        wheels: s.wheels,
+        friction: s.friction,
+        contact_mode: s.contact_mode,
+        rng: s.rng,
+        crashed: s.crashed,
+        systems: s.systems.clone(),
+        flight_model: None,
+    }
+}
+
 pub fn pack(s: &SimulationState) -> PackedState {
     [
         s.position[0],
@@ -56,8 +84,21 @@ pub fn derivatives(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
 ) -> Result<PackedState, SimError> {
-    let normalized = SimulationState { attitude: qnormalize(s.attitude)?, ..s.clone() };
-    let f = evaluate_forces_internal(&normalized, c, env, a)?;
+    derivatives_inner(s, c, env, a, true)
+}
+
+fn derivatives_inner(
+    s: &SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+    check_flight_model: bool,
+) -> Result<PackedState, SimError> {
+    if check_flight_model {
+        crate::validation::checked_flight_model(Some(s), a)?;
+    }
+    let normalized = SimulationState { attitude: qnormalize(s.attitude)?, ..copy_without_flight_model(s) };
+    let f = evaluate_forces_legacy_view(&normalized, c, env, a)?;
     let g = from_ecef(s.position);
     let down = ned_basis(g.lat, g.lon)[2];
     let acceleration = add(
@@ -122,8 +163,13 @@ fn relax(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
     half: f64,
+    check_flight_model: bool,
 ) -> Result<(), SimError> {
-    let f = evaluate_forces_internal(state, c, env, a)?;
+    let f = if check_flight_model {
+        evaluate_forces_internal(state, c, env, a)?
+    } else {
+        evaluate_forces_legacy_view(state, c, env, a)?
+    };
     state.friction = std::array::from_fn(|i| {
         f.friction_targets[i]
             + (state.friction[i] - f.friction_targets[i]) * fdlibm::exp(-f.friction_rates[i] * half)
@@ -154,31 +200,74 @@ pub(crate) fn advance_with_autopilot(
     if s.crashed {
         return Ok(s.clone());
     }
+    if let Some(wind) = crate::wind::field::installed(a, s) {
+        return crate::wind::field::advance_with_wind(s, c, env, a, wind, dt, autopilot);
+    }
     // M7's contact branch for its one installation, admitted by identity (adapter step 4,
     // docs/design/m7-adapter-step4.md); every other flight runs on below.
     if let Some(ground) = crate::ground::live::installed(a, s) {
         return crate::ground::live::advance(s, c, env, a, ground, dt, autopilot);
     }
+    advance_core(s, c, env, a, dt, autopilot, true, None)
+}
+
+/// Borrowed legacy dynamics step for already-validated flight-model installations (`ground::live`
+/// airborne ticks and `wind::field` ticks): zero `AircraftDefinition` clones and zero
+/// `SimulationState.flight_model` heap allocations.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn advance_legacy_view(
+    s: &SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+    dt: f64,
+    autopilot: bool,
+    precomputed_geo: Option<Geodetic>,
+) -> Result<SimulationState, SimError> {
+    if !dt.is_finite() || dt <= 0.0 || dt > PHYSICS_DT + 1e-10 {
+        return Err(SimError::InvalidTimestep);
+    }
+    if s.crashed {
+        return Ok(copy_without_flight_model(s));
+    }
+    advance_core(s, c, env, a, dt, autopilot, false, precomputed_geo)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn advance_core(
+    s: &SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+    dt: f64,
+    autopilot: bool,
+    check_flight_model: bool,
+    precomputed_geo: Option<Geodetic>,
+) -> Result<SimulationState, SimError> {
     if a.systems.is_some() || s.systems.is_some() || c.systems.is_some() {
         crate::systems::checked_pair(s, c, a)?;
     }
-    let geo = from_ecef(s.position);
+    let geo = precomputed_geo.unwrap_or_else(|| from_ecef(s.position));
     let ground = env.terrain.sample(geo.lat, geo.lon).height_ellipsoid;
     let agl = geo.altitude - ground;
     let contact_mode = if s.contact_mode { agl < 3.0 } else { agl < 2.0 };
     let n = if contact_mode { 4 } else { 1 };
     let h = dt / f64::from(n);
-    let mut state = SimulationState { contact_mode, ..s.clone() };
+    let mut state = if check_flight_model {
+        SimulationState { contact_mode, ..s.clone() }
+    } else {
+        SimulationState { contact_mode, ..copy_without_flight_model(s) }
+    };
     for _ in 0..n {
         crate::systems::prepare(&mut state, c, a, h, autopilot);
         if contact_mode {
-            relax(&mut state, c, env, a, h / 2.0)?;
+            relax(&mut state, c, env, a, h / 2.0, check_flight_model)?;
         }
-        let base = state.clone();
+        let base = if check_flight_model { state.clone() } else { copy_without_flight_model(&state) };
         let result = rk4(&pack(&state), state.time, h, |time, x| {
             let mut probe = unpack(x, &base, time);
             crate::systems::allocate(&base, &mut probe, c, a)?;
-            derivatives(&probe, c, env, a)
+            derivatives_inner(&probe, c, env, a, check_flight_model)
         })?;
         state = unpack(&result, &base, state.time + h);
         crate::systems::allocate(&base, &mut state, c, a)?;
@@ -187,7 +276,7 @@ pub(crate) fn advance_with_autopilot(
         state.rpm = max(0.0, state.rpm);
         crate::systems::finish(&base, &mut state, c, env, a, h, autopilot)?;
         if contact_mode {
-            relax(&mut state, c, env, a, h / 2.0)?;
+            relax(&mut state, c, env, a, h / 2.0, check_flight_model)?;
         }
         let here = from_ecef(state.position);
         let surface = env.terrain.sample(here.lat, here.lon);

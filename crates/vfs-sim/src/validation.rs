@@ -73,13 +73,31 @@ pub(crate) fn checked_flight_model(
     }
     Ok(())
 }
-/// A state's flight model: none on either, as `checked_flight_model` requires, or M7's one
-/// installation with ground memory that matches it, admitted by identity (m7-adapter-step3.md,
-/// item 1; m7-adapter-step4.md, item 1). Anything else is refused with the same error as
-/// before.
+/// A state's flight model: none on either, as `checked_flight_model` requires, or an admitted M7
+/// installation with matching memory (`m7-adapter-step4.md`, `m7-wind-admission.md`). Anything
+/// else is refused with the same error as before.
 fn checked_state_flight_model(s: &SimulationState, a: &AircraftDefinition) -> Result<(), SimError> {
     if a.flight_model.is_none() && s.flight_model.is_none() {
         return Ok(());
+    }
+    let has_wind = a.flight_model.as_ref().is_some_and(|f| f.wind.is_some())
+        || s.flight_model.as_ref().is_some_and(|f| f.wind.is_some());
+    if has_wind {
+        if crate::wind::field::checked_wind_installation(a).is_ok()
+            && crate::wind::field::checked_wind_memory(s).is_ok()
+        {
+            let has_ground = a.flight_model.as_ref().is_some_and(|f| f.ground.is_some())
+                || s.flight_model.as_ref().is_some_and(|f| f.ground.is_some());
+            if !has_ground {
+                return Ok(());
+            }
+            if let Ok(profile) = crate::ground::live::checked_installation(a)
+                && crate::ground::live::checked_memory(s, a, profile).is_ok()
+            {
+                return Ok(());
+            }
+        }
+        return Err(SimError::InvalidInput("flight model evaluator unavailable"));
     }
     if let Ok(profile) = crate::ground::live::checked_installation(a)
         && crate::ground::live::checked_memory(s, a, profile).is_ok()

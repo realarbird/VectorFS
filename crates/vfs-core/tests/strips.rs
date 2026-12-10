@@ -104,6 +104,7 @@ fn definition(strips: Option<StripAerodynamicsDefinition>) -> FlightModelDefinit
         model_id: "vectorfs-native-m7-ground-v1".into(),
         revision: 1,
         ground: None,
+        wind: None,
         strips,
         provenance: BTreeMap::new(),
     }
@@ -129,7 +130,7 @@ fn roundtrip<T: Serialize + DeserializeOwned + std::fmt::Debug>(value: &T) {
 fn gate_2_the_group_and_its_memory_round_trip_to_the_bit() {
     let wrapped = definition(Some(group()));
     roundtrip(&wrapped);
-    let state = FlightModelState { ground: None, strips: Some(memory()) };
+    let state = FlightModelState { ground: None, wind: None, strips: Some(memory()) };
     let values: Vec<u64> =
         memory().tail_downwash_mps.iter().chain(&memory().fin_sidewash_mps).map(|v| v.to_bits()).collect();
     assert_eq!(values.len(), 24);
@@ -145,7 +146,8 @@ fn gate_2_the_group_and_its_memory_round_trip_to_the_bit() {
 /// Every new struct's object in the encoded definition and state, by path.
 fn objects() -> Vec<(&'static str, Value, Vec<&'static str>)> {
     let d = serde_json::to_value(definition(Some(group()))).unwrap();
-    let s = serde_json::to_value(FlightModelState { ground: None, strips: Some(memory()) }).unwrap();
+    let s =
+        serde_json::to_value(FlightModelState { ground: None, wind: None, strips: Some(memory()) }).unwrap();
     vec![
         ("StripAerodynamicsDefinition", d.clone(), vec!["strips"]),
         ("LiftingSurfaceDefinition", d.clone(), vec!["strips", "surfaces", "1"]),

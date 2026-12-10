@@ -1,7 +1,8 @@
 //! Optional flight-model installations and complete resumable memory.
 //!
-//! The first installation is ground handling. No equations live in this crate. Definitions
-//! select an explicit evaluator identity; absent root payloads retain the legacy encoding.
+//! No equations live in this crate. Definitions select an explicit evaluator identity; absent
+//! root payloads retain the legacy encoding. Optional group fields (`ground`, `wind`,
+//! `strips`) omit themselves when `None` so existing payloads keep their exact bytes.
 use crate::types::Provenance;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -17,6 +18,8 @@ pub struct FlightModelDefinition {
     pub revision: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ground: Option<GroundHandlingDefinition>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wind: Option<WindDisturbanceDefinition>,
     /// Slice 2's strip aerodynamics. Refused by every admission until its evaluator lands
     /// (docs/design/m7-strip-step1.md). Provenance goes in `provenance` under keys starting
     /// `strips.`.
@@ -272,6 +275,8 @@ pub struct StallWarningDefinition {
 pub struct FlightModelState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ground: Option<GroundHandlingState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wind: Option<WindDisturbanceState>,
     /// Slice 2's lag memory, refused by every admission until its evaluator lands.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub strips: Option<StripAerodynamicsState>,
@@ -329,6 +334,8 @@ pub struct FlightModelFrame {
     pub model_id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ground: Option<GroundHandlingFrame>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wind: Option<WindDisturbanceFrame>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -365,4 +372,129 @@ pub struct WheelContactFrame {
     pub brake_mode: BrakeMode,
     /// Actual wheel steering, positive right; zero for a non-steering wheel.
     pub steering_angle_rad: f64,
+}
+
+/// M7 slice 3 atmospheric disturbances installation (docs/design/m7-atmospheric-disturbances.md).
+/// Dryden continuous turbulence is required; ridge lift and thermals are optional sub-groups.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WindDisturbanceDefinition {
+    pub dryden: DrydenTurbulenceDefinition,
+    /// Pitot probe position in aircraft body coordinates (same origin as `AeroSurface.position`), m.
+    #[serde(default)]
+    pub pitot_position_body_m: [f64; 3],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ridge: Option<RidgeLiftDefinition>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thermals: Option<ThermalFieldDefinition>,
+}
+
+/// MIL-F-8785C continuous Dryden turbulence parameters and high-altitude exceedance table.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DrydenTurbulenceDefinition {
+    /// Reference wingspan `b`, m, used by the rotary gust span filters (`H_p`, `H_q`, `H_r`).
+    pub wing_span_m: f64,
+    /// Convection speed lower bound `V_min`, m/s, preventing frozen-turbulence time scales
+    /// from diverging at low or zero airspeed.
+    pub min_convection_speed_mps: f64,
+    /// 20 ft reference wind `W20` at `turbulence = 1.0` (severe), m/s (45 kt in MIL-F-8785C).
+    pub severe_w20_mps: f64,
+    /// Multiplier mapping reported METAR gust spread `max(0, gust - wind_speed)` into `W20`.
+    pub gust_spread_to_w20_ratio: f64,
+    /// Minimum height above terrain used for low-altitude scale lengths and intensities, m (10 ft).
+    pub low_altitude_floor_m: f64,
+    /// Top of the low-altitude MIL-F-8785C regime, m (1,000 ft).
+    pub low_altitude_ceiling_m: f64,
+    /// Bottom of the medium/high-altitude isotropic regime, m (2,000 ft).
+    pub high_altitude_floor_m: f64,
+    /// Isotropic scale length `L_u = L_v = L_w` in the medium/high-altitude regime, m (1,750 ft).
+    pub high_altitude_scale_length_m: f64,
+    /// Strictly increasing altitude rows from MIL-F-8785C Figure 7 probability-of-exceedance curves.
+    pub high_altitude_exceedance: Vec<HighAltitudeExceedanceRow>,
+}
+
+/// One altitude row of the MIL-F-8785C Figure 7 high-altitude turbulence intensity chart.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct HighAltitudeExceedanceRow {
+    pub altitude_m: f64,
+    /// Light turbulence (`P = 10^-2`, curve 3), m/s.
+    pub light_sigma_mps: f64,
+    /// Moderate turbulence (`P = 10^-3`, curve 4), m/s.
+    pub moderate_sigma_mps: f64,
+    /// Severe turbulence (`P = 10^-5`, curve 6), m/s.
+    pub severe_sigma_mps: f64,
+}
+
+/// Deterministic terrain-slope ridge lift parameters (docs/design/m7-atmospheric-disturbances.md).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RidgeLiftDefinition {
+    /// Horizontal mean wind speed below which ridge lift is identically zero, m/s.
+    pub min_wind_fade_start_mps: f64,
+    /// Horizontal mean wind speed at which the calm-wind smoothstep reaches 1, m/s.
+    pub min_wind_fade_end_mps: f64,
+    /// Centered-difference baselines along the downwind direction, m.
+    pub stencil_baselines_m: [f64; 3],
+    /// Smooth slope saturation scale `s_max` in `S(s) = s_max tanh(s / s_max)`.
+    pub max_effective_slope: f64,
+    /// Exponential vertical decay scale `H`, m; tapered to 0 across `[3 H, 4 H]`.
+    pub height_scale_m: f64,
+    /// Symmetric vertical speed cap, m/s.
+    pub max_vertical_speed_mps: f64,
+}
+
+/// Authored convective thermal lattice parameters (docs/design/m7-atmospheric-disturbances.md).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ThermalFieldDefinition {
+    pub cell_size_m: f64,
+    pub lifetime_s: f64,
+    pub fade_duration_s: f64,
+    pub min_sun_elevation_rad: f64,
+    pub full_sun_elevation_rad: f64,
+    pub overcast_factor: f64,
+    pub max_core_speed_mps: f64,
+    pub clear_sky_base_depth_m: f64,
+    pub min_mixing_depth_m: f64,
+    pub max_mixing_depth_m: f64,
+}
+
+/// Complete accepted-state memory for the wind disturbance group: eight Dryden filter states
+/// in output units (`m/s` for linear gusts, `rad/s` for rotary gusts), the stateless noise
+/// counter (incremented once per accepted tick), and the optional session thermal lattice anchor.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WindDisturbanceState {
+    pub u_state: f64,
+    pub v_state: [f64; 2],
+    pub w_state: [f64; 2],
+    pub p_state: f64,
+    pub q_state: f64,
+    pub r_state: f64,
+    pub noise_counter: u64,
+    /// Session-anchored thermal lattice origin (geodetic latitude and longitude, radians).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thermal_anchor: Option<[f64; 2]>,
+    /// Integrated air-mass displacement `[east_m, north_m]` for the thermal lattice, advanced once
+    /// per accepted tick by tick-start mean wind times `dt` so wind changes never jump the lattice.
+    #[serde(default)]
+    pub thermal_air_offset_m: [f64; 2],
+}
+
+/// Derived wind observation for diagnostics and replay inspection. No field here advances physics.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WindDisturbanceFrame {
+    /// Body-axis linear gust velocity `[u_g, v_g, w_g]`, m/s.
+    pub linear_gust_body_mps: [f64; 3],
+    /// Body-axis rotary gust gradient rates `[p_g, q_g, r_g]`, rad/s.
+    pub rotary_gust_body_rad_s: [f64; 3],
+    /// Local ridge updraft speed (positive upward), m/s.
+    pub ridge_updraft_mps: f64,
+    /// Local thermal updraft speed (positive upward), m/s.
+    pub thermal_updraft_mps: f64,
+    /// Noise counter used to draw this tick's disturbance field.
+    pub noise_counter: u64,
 }

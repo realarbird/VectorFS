@@ -322,8 +322,14 @@ before it, in `1181cf2ffcd24d89beb78453f106e68ed6a57f89`, on the base
 | 3, the whole sweep | (calls the new functions) | 485 293, 0 different |
 | 4, F1 to F5 | recorded: 16 786, 16 728, 7 200, 7 200 and 7 201 frames | all five digests equal |
 
-Gate 4 took 290 s on the base and 160 s on the fix. Gate 1's suites run in the full verify
-of the lane with this fix, reported in the handoff.
+Gate 4 took 290 s on the base and 160 s on the fix.
+
+Gate 1 ran on the lane with the fix merged with slice 3's step 7a (`afb51002`, pushed as
+`eeeff9f0` with two docs files added), so it covers the fix as it lands. `cargo xtask verify`:
+884 passed, 0 failed, 28 ignored. The golden, lifecycle, systems contract, flight model
+contract and M7 admission tests are in it. On the same tree, gates 2 to 4 passed unchanged.
+The circuit replay gate passed in 56.7 s in release, where before the fix it took about
+200 s.
 
 ### Gate 5, the mutations
 

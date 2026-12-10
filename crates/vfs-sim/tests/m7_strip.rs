@@ -1,15 +1,17 @@
 //! M7 slice 2, step 1 (docs/design/m7-strip-step1.md), in a production build. Gate 1's pins:
 //! the legacy, systems and installation trainers' JSON bytes and definition hashes, committed
-//! before the strip types exist, so adding the types can't change a byte. The installation's
+//! before the strip types exist, so adding the types can't change a byte; and step 7a's
+//! ground+wind trainer's, computed on the lane's own tree (6b4f856) without the types. The installation's
 //! initial state at the replay gate's start is pinned beside that gate (ground/replay_gate.rs).
-//! Gate 3: the strip group and its memory refused by every entry point; `live::installed`'s
-//! refusal is tested in the crate (ground/live.rs).
+//! Gate 3: the strip group and its memory refused by every entry point, on the installation and
+//! on step 7a's ground+wind model; `installed`'s refusals are tested in the crate
+//! (ground/live.rs).
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
 use vfs_core::{flight_model::*, math::DEG, systems::SystemsInitialCondition, types::*};
 use vfs_sim::{
     SimError,
-    aircraft::{trainer, trainer_m7_ground, trainer_with_systems},
+    aircraft::{trainer, trainer_m7_ground, trainer_m7_ground_wind, trainer_with_systems},
     dynamics::{PHYSICS_DT, advance},
     engine::SimulationEngine,
     recording::definition_hash,
@@ -19,7 +21,7 @@ use vfs_sim::{
 
 #[test]
 fn gate_1_the_trainers_json_bytes_and_definition_hashes_are_pinned() {
-    let got: Vec<_> = [trainer(), trainer_with_systems(), trainer_m7_ground()]
+    let got: Vec<_> = [trainer(), trainer_with_systems(), trainer_m7_ground(), trainer_m7_ground_wind()]
         .iter()
         .map(|aircraft| {
             let json = serde_json::to_vec(aircraft).unwrap();
@@ -42,6 +44,11 @@ fn gate_1_the_trainers_json_bytes_and_definition_hashes_are_pinned() {
         [
             "cafeb42d8dd6a9704c56f6d977aa4280bff89cd24e7e240f8f9013104bcb7d2e",
             "a49fe26325254a63258dc2b92221a7240509d8dcfba6e18ab396f3002fc768b2",
+        ],
+        // trainer_m7_ground_wind()
+        [
+            "65a5b34a6324b30f3fc49ef73f93b55def9b7e84ce74690867fb1c92d673ff36",
+            "114ec8c71954455796f01ec32821f0566fea47cdf3af1b80fe4c859b665f361f",
         ],
     ];
     assert_eq!(got, pinned);
@@ -140,6 +147,7 @@ fn with_group(mut a: AircraftDefinition) -> AircraftDefinition {
         model_id: "vectorfs-native-m7-ground-v1".into(),
         revision: 1,
         ground: None,
+        wind: None,
         strips: None,
         provenance: Default::default(),
     });
@@ -195,7 +203,9 @@ fn legacy_engine() -> SimulationEngine {
 /// own state; (b) the factory with the group added, with its state and memory; (c) the factory
 /// with strip memory added to its state; (d) the legacy trainer with a state holding only strip
 /// memory. Each with the engine whose recording it is checked against.
-fn cases() -> Vec<(&'static str, AircraftDefinition, SimulationState, SimulationEngine)> {
+type Case = (&'static str, AircraftDefinition, SimulationState, SimulationEngine);
+
+fn cases() -> Vec<Case> {
     let factory = factory_engine();
     let systems = create_state_with_systems(
         &trainer_with_systems(),
@@ -208,7 +218,7 @@ fn cases() -> Vec<(&'static str, AircraftDefinition, SimulationState, Simulation
     .0;
     let legacy = legacy_engine();
     let legacy_memory = SimulationState {
-        flight_model: Some(FlightModelState { ground: None, strips: Some(strip_memory()) }),
+        flight_model: Some(FlightModelState { ground: None, wind: None, strips: Some(strip_memory()) }),
         ..legacy.state.clone()
     };
     vec![
@@ -239,7 +249,11 @@ fn cases() -> Vec<(&'static str, AircraftDefinition, SimulationState, Simulation
 /// `dynamics::advance`; the engine unchanged after each.
 #[test]
 fn gate_3_each_case_is_refused_by_every_entry_point_that_takes_a_state() {
-    for (what, aircraft, state, mut engine) in cases() {
+    refused_by_the_entry_points_that_take_a_state(cases());
+}
+
+fn refused_by_the_entry_points_that_take_a_state(cases: Vec<Case>) {
+    for (what, aircraft, state, mut engine) in cases {
         let (env, controls) = (engine.environment.clone(), engine.controls);
         unavailable(
             SimulationEngine::from_state(env.clone(), state.clone(), controls, aircraft.clone()),
@@ -296,12 +310,20 @@ fn gate_3_the_definition_cases_are_refused_by_every_entry_point_that_builds_a_st
 /// alike, the engine unchanged.
 #[test]
 fn gate_3_recordings_with_the_group_or_its_memory_are_refused() {
-    for (what, aircraft, state, mut engine) in cases() {
+    recordings_refused(cases());
+}
+
+/// A case with the group sets the header's digest to its definition's; one with strip memory
+/// puts its state in the recording. The compatibility check runs first, so any case with the
+/// group fails it.
+fn recordings_refused(cases: Vec<Case>) {
+    for (what, aircraft, state, mut engine) in cases {
         let mut recording = engine.recording().unwrap();
-        let definition_case = state.flight_model.as_ref().is_none_or(|f| f.strips.is_none());
+        let definition_case = aircraft.flight_model.as_ref().is_some_and(|f| f.strips.is_some());
         if definition_case {
             recording.header.aircraft_digest = definition_hash(&aircraft).unwrap();
-        } else {
+        }
+        if state.flight_model.as_ref().is_some_and(|f| f.strips.is_some()) {
             recording.body.initial = state.clone();
         }
         let check = |result: Result<(), SimError>, call: &str| {
@@ -323,4 +345,120 @@ fn gate_3_recordings_with_the_group_or_its_memory_are_refused() {
         check(engine.begin_replay(recording).map(|_| ()), "begin_replay");
         assert_eq!(held(&engine), before, "{what}: begin_replay changed the engine");
     }
+}
+
+/// Step 7a's turbulent weather on gate 3's range and time (m7_wind_admission's `turbulent_env`):
+/// no mean wind, turbulence 2/3.
+fn turbulent() -> EnvironmentSnapshot {
+    EnvironmentSnapshot {
+        weather: Weather {
+            wind_direction: 270.0,
+            wind_speed: 0.0,
+            gust: 0.0,
+            turbulence: 2.0 / 3.0,
+            ..Weather::default()
+        },
+        ..environment()
+    }
+}
+
+/// The wind factory's engine at the parked start after 120 turbulent ticks, its wind memory not
+/// zero.
+fn wind_factory_engine() -> SimulationEngine {
+    let env = turbulent();
+    let (state, controls) = create_state_with_systems(
+        &trainer_m7_ground_wind(),
+        &env,
+        &parked(),
+        0.0,
+        SystemsInitialCondition::Running,
+    )
+    .unwrap();
+    let mut engine = SimulationEngine::from_state(env, state, controls, trainer_m7_ground_wind()).unwrap();
+    engine.paused = false;
+    for _ in 0..120 {
+        assert!(!engine.step().unwrap().paused);
+    }
+    let wind = engine.state.flight_model.as_ref().and_then(|f| f.wind);
+    assert!(wind.is_some_and(|w| w != WindDisturbanceState::default()), "{wind:?}");
+    engine
+}
+
+/// Item 8's cases, made exact (m7-strip-step1.md, "Slice 3's wind"): (e) the wind factory with
+/// the group, with its own state and memory; (f) with strip memory added to its state; (g) both.
+fn wind_cases() -> Vec<Case> {
+    let factory = wind_factory_engine();
+    vec![
+        (
+            "(e) the wind factory with the group",
+            with_group(trainer_m7_ground_wind()),
+            factory.state.clone(),
+            wind_factory_engine(),
+        ),
+        (
+            "(f) the wind factory with strip memory",
+            trainer_m7_ground_wind(),
+            with_memory(factory.state.clone()),
+            wind_factory_engine(),
+        ),
+        (
+            "(g) the wind factory with both",
+            with_group(trainer_m7_ground_wind()),
+            with_memory(factory.state.clone()),
+            factory,
+        ),
+    ]
+}
+
+/// Gate 3 on `GROUND_WIND_MODEL_ID`: `from_state`, `reset`, an unpaused `step` and
+/// `dynamics::advance` refuse (e), (f) and (g), the engine unchanged.
+#[test]
+fn gate_3_on_the_wind_model_each_case_is_refused_by_every_entry_point_that_takes_a_state() {
+    refused_by_the_entry_points_that_take_a_state(wind_cases());
+}
+
+/// Gate 3 on `GROUND_WIND_MODEL_ID`: the entry points that build their own state take (e).
+/// `create_state_with_systems` (Running and ColdAndDark) and `new_with_systems(ColdAndDark)` accept
+/// the wind factory at the parked start and refuse it with the group. `new`,
+/// `new_with_systems(Running)` and `trim_installed` refuse the wind factory itself in step 7a, so
+/// their refusal of (e) can't be shown to be the group's; when 7b admits its trim, this fails here
+/// and they're checked as the others.
+#[test]
+fn gate_3_on_the_wind_model_the_group_is_refused_by_every_entry_point_that_builds_a_state() {
+    let env = turbulent();
+    let (factory, what) = (trainer_m7_ground_wind(), "(e) the wind factory with the group");
+    let group = with_group(trainer_m7_ground_wind());
+    for condition in [SystemsInitialCondition::Running, SystemsInitialCondition::ColdAndDark] {
+        assert!(create_state_with_systems(&factory, &env, &parked(), 0.0, condition).is_ok());
+        unavailable(
+            create_state_with_systems(&group, &env, &parked(), 0.0, condition),
+            &format!("{what}: create_state_with_systems {condition:?}"),
+        );
+    }
+    let cold = SystemsInitialCondition::ColdAndDark;
+    assert!(SimulationEngine::new_with_systems(env.clone(), &parked(), factory.clone(), cold).is_ok());
+    unavailable(
+        SimulationEngine::new_with_systems(env.clone(), &parked(), group.clone(), cold),
+        &format!("{what}: new_with_systems ColdAndDark"),
+    );
+    for (aircraft, who) in [(&factory, "the wind factory"), (&group, what)] {
+        unavailable(SimulationEngine::new(env.clone(), &parked(), aircraft.clone()), &format!("{who}: new"));
+        unavailable(
+            SimulationEngine::new_with_systems(
+                env.clone(),
+                &parked(),
+                aircraft.clone(),
+                SystemsInitialCondition::Running,
+            ),
+            &format!("{who}: new_with_systems Running"),
+        );
+        unavailable(trim_installed(aircraft, &env, &parked()), &format!("{who}: trim_installed"));
+    }
+}
+
+/// Gate 3 on `GROUND_WIND_MODEL_ID`, recordings: (e) and (g) fail the compatibility check, (f)
+/// the state's validation; `begin_replay` leaves the engine unchanged.
+#[test]
+fn gate_3_on_the_wind_model_recordings_with_the_group_or_its_memory_are_refused() {
+    recordings_refused(wind_cases());
 }

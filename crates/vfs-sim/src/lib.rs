@@ -30,3 +30,7 @@ mod tick_identity;
 /// M7 ground handling: reached only for its one installation, admitted by identity (adapter
 /// step 4, docs/design/m7-adapter-step4.md).
 mod ground;
+
+/// M7 slice 3 atmospheric disturbances: reached only for admitted installations by identity
+/// (`docs/design/m7-wind-admission.md`).
+mod wind;

@@ -18,7 +18,7 @@ use std::{
 };
 use vfs_core::{
     flight_model::{ContactMaterialEdge, ContactMaterialSample, FlightModelFrame, GroundHandlingDefinition},
-    geodesy::{from_ecef, ned_basis},
+    geodesy::{Geodetic, from_ecef, ned_basis},
     math::{Vec3, dot, max, norm},
 };
 
@@ -282,10 +282,18 @@ pub struct SimulationEngine {
     /// for the sensors; None after a reset, out of contact mode and before the first tick
     /// (m7-adapter-step3.md, item 3).
     ground_force: Option<Vec3>,
+    wind_frame: Option<vfs_core::flight_model::WindDisturbanceFrame>,
+    /// Cached `(wing_span_m.to_bits(), (pi / (4 * wing_span_m))^(1/6))` computed once at
+    /// installation (`docs/design/m7-wind-admission.md`, section 2.4).
+    wind_span_factor: Option<(u64, f64)>,
     terrain: Arc<dyn TerrainSampler>,
     capture: Arc<Mutex<CaptureLog>>,
     #[cfg(feature = "golden-compat")]
     golden_compat_all_altitude_pause: bool,
+}
+fn cached_wind_span(aircraft: &AircraftDefinition) -> Option<(u64, f64)> {
+    let span = aircraft.flight_model.as_ref()?.wind.as_ref()?.dryden.wing_span_m;
+    Some((span.to_bits(), crate::wind::dryden::compute_span_factor(span)))
 }
 impl SimulationEngine {
     pub fn new(
@@ -330,6 +338,7 @@ impl SimulationEngine {
         environment.terrain = Arc::new(RecordingTerrain { source: terrain.clone(), log: capture.clone() });
         let recording_surface = environment.terrain.clone();
         let initial_aircraft_digest = crate::recording::definition_hash(&aircraft)?;
+        let wind_span_factor = cached_wind_span(&aircraft);
         Ok(Self {
             initial_utc: environment.utc,
             initial_seed: environment.turbulence_seed,
@@ -354,6 +363,8 @@ impl SimulationEngine {
             ticks: 0,
             last_actual: None,
             ground_force: None,
+            wind_frame: None,
+            wind_span_factor,
             terrain,
             capture,
             #[cfg(feature = "golden-compat")]
@@ -382,6 +393,8 @@ impl SimulationEngine {
         self.initial_ap = autopilot_off();
         self.last_actual = None;
         self.ground_force = None;
+        self.wind_frame = None;
+        self.wind_span_factor = cached_wind_span(&self.aircraft);
         self.ap = autopilot_off();
         self.autopilot.reset();
         self.sequence = 0;
@@ -432,10 +445,11 @@ impl SimulationEngine {
             return Err(SimError::InvalidInput("step cost"));
         }
         let controls = self.last_actual.unwrap_or(self.controls);
-        let ground = self.installation(&self.state);
-        let (state, aircraft) = legacy_views(&self.state, &self.aircraft);
-        let flight_model = match &ground {
-            Some(profile) => Some(FlightModelFrame {
+        let ground = crate::ground::live::installed(&self.aircraft, &self.state);
+        let wind_installed = crate::wind::field::installed(&self.aircraft, &self.state).is_some();
+        let state = crate::dynamics::copy_without_flight_model(&self.state);
+        let flight_model = match (ground, wind_installed) {
+            (Some(profile), false) => Some(FlightModelFrame {
                 model_id: crate::ground::live::MODEL_ID.into(),
                 ground: Some(crate::ground::live::frame(
                     &self.state,
@@ -444,12 +458,30 @@ impl SimulationEngine {
                     &self.aircraft,
                     profile,
                 )?),
+                wind: None,
             }),
-            None => None,
+            (Some(profile), true) => Some(FlightModelFrame {
+                model_id: crate::wind::field::GROUND_WIND_MODEL_ID.into(),
+                ground: Some(crate::ground::live::frame(
+                    &self.state,
+                    &controls,
+                    &self.environment,
+                    &self.aircraft,
+                    profile,
+                )?),
+                wind: self.wind_frame,
+            }),
+            #[cfg(test)]
+            (None, true) => Some(FlightModelFrame {
+                model_id: crate::wind::field::WIND_MODEL_ID.into(),
+                ground: None,
+                wind: self.wind_frame,
+            }),
+            _ => None,
         };
         Ok(SimulationSnapshot {
             state: self.state.clone(),
-            sensors: self.sensors(&self.state, &controls, ground.as_ref())?,
+            sensors: self.sensors_at(&self.state, &controls, ground, None)?,
             controls,
             autopilot: self.ap,
             paused: self.paused,
@@ -457,28 +489,62 @@ impl SimulationEngine {
             step_cost,
             context: None,
             flight_model,
-            systems: crate::systems::frame_with_autopilot(
+            systems: crate::systems::frame_with_autopilot_legacy_view(
                 &state,
                 &controls,
                 &self.environment,
-                &aircraft,
+                &self.aircraft,
                 self.ap.enabled,
             )?,
         })
     }
-    /// M7's ground definition when the engine's aircraft is its installation and `s` carries
-    /// ground memory (adapter step 4: admitted by identity); None for every other flight.
-    fn installation(&self, s: &SimulationState) -> Option<GroundHandlingDefinition> {
-        crate::ground::live::installed(&self.aircraft, s).cloned()
+    fn span_factor_for(&self, wind_def: &vfs_core::flight_model::WindDisturbanceDefinition) -> Option<f64> {
+        let bits = wind_def.dryden.wing_span_m.to_bits();
+        match self.wind_span_factor {
+            Some((cached_bits, factor)) if cached_bits == bits => Some(factor),
+            _ => Some(crate::wind::dryden::cached_span_factor(wind_def.dryden.wing_span_m)),
+        }
     }
     /// The sensors at `s` with `controls`: the legacy frame, or with M7's installation, its
     /// frame on the legacy views with the slip and load factor from the held contact force.
-    fn sensors(
+    fn sensors_at(
         &self,
         s: &SimulationState,
         controls: &Controls,
         ground: Option<&GroundHandlingDefinition>,
+        precomputed: Option<(Geodetic, [Vec3; 3])>,
     ) -> Result<SensorFrame, SimError> {
+        if let Some(wind_def) = crate::wind::field::installed(&self.aircraft, s) {
+            let field = crate::wind::field::TickAirField::prepare_for_sensors(
+                wind_def,
+                s,
+                &self.environment,
+                self.terrain.as_ref(),
+                &self.aircraft,
+                precomputed,
+                self.span_factor_for(wind_def),
+            )?;
+            return crate::wind::field::with_active_field(&field, || match ground {
+                Some(profile) => crate::ground::live::read_sensors(
+                    s,
+                    controls,
+                    &self.environment,
+                    &self.aircraft,
+                    profile,
+                    self.ground_force,
+                ),
+                None => {
+                    let view = crate::dynamics::copy_without_flight_model(s);
+                    crate::sensors::read_sensors_with_force_legacy_view(
+                        &view,
+                        controls,
+                        &self.environment,
+                        &self.aircraft,
+                        None,
+                    )
+                }
+            });
+        }
         match ground {
             Some(profile) => crate::ground::live::read_sensors(
                 s,
@@ -491,7 +557,7 @@ impl SimulationEngine {
             None => read_sensors(s, controls, &self.environment, &self.aircraft),
         }
     }
-    fn contact_possible(&self) -> bool {
+    fn contact_possible_at(&self, geo: Geodetic, ned: [Vec3; 3]) -> bool {
         #[cfg(feature = "golden-compat")]
         if self.golden_compat_all_altitude_pause {
             return true;
@@ -499,13 +565,12 @@ impl SimulationEngine {
         if self.state.contact_mode {
             return true;
         }
-        let geo = from_ecef(self.state.position);
         let sample = self.terrain.sample(geo.lat, geo.lon);
         // A display fallback gives no bound on unloaded terrain, even at high altitude.
         if sample.quality == TerrainQuality::Stale {
             return true;
         }
-        let down = ned_basis(geo.lat, geo.lon)[2];
+        let down = ned[2];
         // Contact band plus a two-second descent/terrain-rise lookahead.
         // Tile prefetch operates outside this pure lookup path.
         let margin = 100.0 + 2.0 * max(0.0, dot(self.state.velocity, down)) + norm(self.state.velocity);
@@ -526,7 +591,8 @@ impl SimulationEngine {
         guard(&self.capture).begin_tick();
         if !self.paused && !self.state.crashed {
             let geo = from_ecef(self.state.position);
-            if !self.terrain.ready(geo.lat, geo.lon) && self.contact_possible() {
+            let ned = ned_basis(geo.lat, geo.lon);
+            if !self.terrain.ready(geo.lat, geo.lon) && self.contact_possible_at(geo, ned) {
                 let sample = self.environment.terrain.sample(geo.lat, geo.lon);
                 self.paused = true;
                 self.pause_reason = Some(PauseReason::TerrainUnavailable { tile_key: sample.tile_key });
@@ -547,43 +613,74 @@ impl SimulationEngine {
             } else {
                 &self.state
             };
-            let ground = self.installation(base);
-            let (view, aircraft) = legacy_views(base, &self.aircraft);
+            let ground = crate::ground::live::installed(&self.aircraft, base);
+            let view = crate::dynamics::copy_without_flight_model(base);
             let mut command = checked_autopilot(&self.ap)?;
             if command.enabled
-                && !crate::systems::autopilot_powered(&view, &controls, &aircraft, dt, command.enabled)
+                && !crate::systems::autopilot_powered(&view, &controls, &self.aircraft, dt, command.enabled)
             {
                 command.enabled = false;
             }
             let mut before = self
-                .sensors(base, &controls, ground.as_ref())
+                .sensors_at(base, &controls, ground, Some((geo, ned)))
                 .inspect_err(|_| guard(&self.capture).drop_tick())?;
             if command.enabled {
-                crate::systems::guidance(&view, &controls, &self.environment, &aircraft, &mut before);
+                crate::systems::guidance(&view, &controls, &self.environment, &self.aircraft, &mut before);
             }
             let mut controller = self.autopilot.clone();
             let actual = controller
                 .update(&mut command, &controls, &before, dt)
                 .inspect_err(|_| guard(&self.capture).drop_tick())?;
-            let advanced = match &ground {
-                Some(profile) => crate::ground::live::advance_sensed(
+            let wind = crate::wind::field::installed(&self.aircraft, base);
+            let (advanced, next_wind_frame) = if let Some(wind_def) = wind {
+                match crate::wind::field::advance_sensed_with_wind(
                     base,
                     &actual,
                     &self.environment,
+                    self.terrain.as_ref(),
                     &self.aircraft,
-                    profile,
+                    ground,
+                    wind_def,
                     dt,
                     command.enabled,
-                ),
-                None => crate::dynamics::advance_with_autopilot(
-                    base,
-                    &actual,
-                    &self.environment,
-                    &self.aircraft,
-                    dt,
-                    command.enabled,
-                )
-                .map(|state| (state, None)),
+                    Some((geo, ned)),
+                    self.span_factor_for(wind_def),
+                ) {
+                    Ok(crate::wind::field::WindStep::Advanced { state, ground_force, wind_frame }) => {
+                        (Ok((state, ground_force)), Some(wind_frame))
+                    }
+                    Ok(crate::wind::field::WindStep::TerrainUnavailable { lat, lon }) => {
+                        guard(&self.capture).drop_tick();
+                        let tile_key = self.terrain.sample(lat, lon).tile_key;
+                        self.paused = true;
+                        self.pause_reason = Some(PauseReason::TerrainUnavailable { tile_key });
+                        return self.snapshot();
+                    }
+                    Err(e) => (Err(e), None),
+                }
+            } else {
+                let res = match ground {
+                    Some(profile) => crate::ground::live::advance_sensed_at_geo(
+                        base,
+                        &actual,
+                        &self.environment,
+                        &self.aircraft,
+                        profile,
+                        dt,
+                        command.enabled,
+                        Some(geo),
+                    ),
+                    None => crate::dynamics::advance_with_autopilot(
+                        base,
+                        &actual,
+                        &self.environment,
+                        &self.aircraft,
+                        dt,
+                        command.enabled,
+                    )
+                    .map(|state| (state, None)),
+                };
+                (res, None)
             };
             if advanced.is_err() {
                 guard(&self.capture).drop_tick();
@@ -619,10 +716,10 @@ impl SimulationEngine {
             }
             // A breaker may trip during the accepted tick. Record the command used for that
             // tick, then disconnect at its boundary; replay performs the identical transition.
-            let (view, _) = legacy_views(&state, &aircraft);
+            let view = crate::dynamics::copy_without_flight_model(&state);
             if command.enabled
-                && (!crate::systems::autopilot_powered(&view, &actual, &aircraft, dt, true)
-                    || !crate::systems::guidance_valid(&view, &actual, &aircraft))
+                && (!crate::systems::autopilot_powered(&view, &actual, &self.aircraft, dt, true)
+                    || !crate::systems::guidance_valid(&view, &actual, &self.aircraft))
             {
                 command.enabled = false;
                 controller.reset();
@@ -634,6 +731,7 @@ impl SimulationEngine {
             self.pending_faults = None;
             self.state = state;
             self.ground_force = ground_force;
+            self.wind_frame = next_wind_frame;
             self.last_actual = Some(actual);
             self.sequence = self.sequence.saturating_add(1);
             self.ticks = self.ticks.saturating_add(1);
@@ -759,6 +857,7 @@ impl SimulationEngine {
             ticks: self.ticks,
             last_actual: self.last_actual,
             ground_force: self.ground_force,
+            wind_frame: self.wind_frame,
             events: self.events.len(),
         }
     }
@@ -776,6 +875,7 @@ impl SimulationEngine {
         self.ticks = accepted.ticks;
         self.last_actual = accepted.last_actual;
         self.ground_force = accepted.ground_force;
+        self.wind_frame = accepted.wind_frame;
         self.events.truncate(accepted.events);
         let mut log = guard(&self.capture);
         log.drop_tick();
@@ -798,6 +898,7 @@ struct Accepted {
     ticks: u32,
     last_actual: Option<Controls>,
     ground_force: Option<Vec3>,
+    wind_frame: Option<vfs_core::flight_model::WindDisturbanceFrame>,
     events: usize,
 }
 /// The world's contact answers at a recording's probes, against the recording's: refused with
@@ -828,21 +929,6 @@ fn checked_answers(body: &RecordingBody, terrain: &dyn TerrainSampler, tick: u32
         }
     }
     Ok(())
-}
-/// The state and aircraft every legacy call takes: without the flight model, for M7's
-/// installation (m7-adapter-step3.md, item 2); the engine's own for every other aircraft.
-fn legacy_views<'a>(
-    s: &'a SimulationState,
-    a: &'a AircraftDefinition,
-) -> (std::borrow::Cow<'a, SimulationState>, std::borrow::Cow<'a, AircraftDefinition>) {
-    use std::borrow::Cow;
-    if a.flight_model.is_none() && s.flight_model.is_none() {
-        return (Cow::Borrowed(s), Cow::Borrowed(a));
-    }
-    (
-        Cow::Owned(SimulationState { flight_model: None, ..s.clone() }),
-        Cow::Owned(AircraftDefinition { flight_model: None, ..a.clone() }),
-    )
 }
 #[derive(Debug)]
 pub struct ReplaySession {

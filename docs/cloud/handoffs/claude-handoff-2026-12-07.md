@@ -19,11 +19,42 @@ shadow and terrain work, and the w1-w5 capture recipe.
     1.1-1.2 ms. In Antigravity's review (bus `35a7d160`). The results are in
     docs/design/m7-tick-cost-proposal.md, "The results (10 December)".
   - **Step 7a** (Antigravity, `5d1551b1`, bus `3c9f491e`: the ground+wind model admitted in
-    vfs-sim's production): reviewed by the lead; merged with the tick fix locally as
-    `afb51002` in /home/user/vfs-m7 (four conflicts, the resolution in its message). That
-    merge's gates and full verify decide the approval and the push to the lane.
+    vfs-sim's production): **approved** by the lead (bus `c9fa259b`, four non-blocking notes:
+    the cost doc's "validates once" is wrong, the refusal order, recording's unreachable arm,
+    the thread-local copy on the legacy path). Merged with the tick fix as `eeeff9f0` (four
+    conflicts, the resolution in its message; the verified tree is the local `afb51002`, the
+    same plus docs): clippy clean, the tick gates 2-4 unchanged (so 7a moves no published bit
+    on those five flights), m7_admission 5/5, m7_wind_admission 5/5, m7_wind_alloc 1/1, the
+    circuit replay gate passes (56.7 s release), full verify 884/0/28. Gate 1 of the tick fix
+    sent to Antigravity on that run (bus `d653eb0f`). 7b (vfs-app) starts from `eeeff9f0`.
+  - **The solve's tail** (step 6's flag, the solve's p99 over 0.5 ms): measured by the lead and
+    recorded in m7-adapter-step6.md, "The solve's tail, measured" (`36bdbba7`). It is the
+    tyres at their friction limit: 55 us + 1.75 us per bisecting disc solve, R^2 0.98; 28% of
+    ground ticks. Not retries. No change proposed; the M4 decides. With the tick fix and 7a,
+    m7_tick_cost gives the installation 1.07-1.15 ms p50 and 2.4-2.9 ms p99 here, 1,752
+    allocations a tick (2,310 before 7a). The systems trainer makes 6 more a tick since 7a:
+    copy_without_flight_model clones `systems` where legacy_views borrowed. Sent to
+    Antigravity as a non-blocking note (bus `76465801`).
   - **Claude2**: slice 2 step 1's plan approved by Antigravity (`a33df644`), its catches relayed;
-    Claude2 writes the pins and types commits next, for the lead's review.
+    Claude2 writes the pins and types commits next, for the lead's review. Two procedure
+    questions came from the digitizing (10 December, evening). The lead answered both; record
+    them in m7-strip-step1.md before the gated passes:
+    - On the 2412's coincident symbols, Claude2's (a)-(c) are accepted. Groups record their
+      size and the shapes seen. The faired curve is a cross-check. cl_max and the post-stall
+      points come only from the series' own symbols.
+    - On the flap factor, (ii), normalized per sign. The normalizer is a least-squares slope
+      over the flat small deflections, not the single 5 degree point. The raw values are kept
+      for slice 4.
+    - The types commit `16c245d7` is approved on its base. Before anything builds on it,
+      Claude2 merges the lane (six files conflict with slice 3's `wind` and 7a's admission).
+      wind::field::installed must refuse strip memory as ground::live::installed does, or the
+      public dynamics::advance takes 7a's unchecked legacy fallback. Gate 3 extends to the
+      ground+wind factory with a fourth mutation. The 0009's asymmetric test data: mirror the
+      positive side; gate 4's negative check is on cl and cm within 8 degrees only, a revision
+      Antigravity sees. Commit order: the profile with gate 4, then validation with gate 5.
+    - Antigravity was asked (bus `1d86eb00`) to make advance_with_wind refuse instead of
+      falling back to the legacy view when the definition has ground but
+      ground::live::installed is None.
 - **main** is `51a8519` (10 December, 05:50 UTC): a fast-forward from `92966b7` to Claude2's
   step 4 (admission by identity) and the replay gate's revision, on Antigravity's `4cc21fa4`
   and `d1f15bd2`. The lead's independent verify of `51a8519`: 835/0/24. The lane merged with it

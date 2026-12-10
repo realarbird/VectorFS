@@ -819,13 +819,18 @@ impl Taxi {
                 model_id: super::live::MODEL_ID.into(),
                 revision: 1,
                 ground: Some(profile.clone()),
+                wind: None,
                 strips: None,
                 provenance: Default::default(),
             }),
             ..self.aircraft.clone()
         };
         let public = SimulationState {
-            flight_model: Some(FlightModelState { ground: Some(live.memory.clone()), strips: None }),
+            flight_model: Some(FlightModelState {
+                ground: Some(live.memory.clone()),
+                wind: None,
+                strips: None,
+            }),
             ..self.legacy.clone()
         };
         Ok((env, profile, installation, public))
@@ -3170,13 +3175,18 @@ pub(super) mod tests {
                 model_id: super::super::live::MODEL_ID.into(),
                 revision: 1,
                 ground: Some(taxi.profile.clone()),
+                wind: None,
                 strips: None,
                 provenance: Default::default(),
             }),
             ..taxi.aircraft.clone()
         };
         let public = SimulationState {
-            flight_model: Some(FlightModelState { ground: Some(live.memory.clone()), strips: None }),
+            flight_model: Some(FlightModelState {
+                ground: Some(live.memory.clone()),
+                wind: None,
+                strips: None,
+            }),
             ..taxi.legacy.clone()
         };
         (installation, public)
