@@ -405,6 +405,8 @@ also added to m7-strip-profile.md's review section with this note.
      - The slope in the same band as the 2412's.
      - cl_max between 1.2 and 1.4.
      - The chart's own negative points within the digitizing tolerance of the mirrored table.
+       (Revised before the gated pass: cl and cm within |α| ≤ 8° only. See "The lead's answers
+       on the types".)
    - **Digitizing.** The two passes agree within 0.25° in α, 0.02 in cl, 0.0004 in cd and 0.005
      in cm at every point.
    - **Joins.**
@@ -713,6 +715,8 @@ it.
 3. The validation module and `strips::checked_memory`, with gate 5.
 4. The profile, digitized, frozen with gate 4.
 
+(Swapped in review: the profile comes first. See "The lead's answers on the types".)
+
 ### Gate 3 and gate 2, made exact before they run
 
 Reading the entry points for the types commit, before gate 3 has run, showed three places where
@@ -889,3 +893,87 @@ Each must be refused as follows:
   inside it already refuses the definition, so they can't catch it.) Gate 3's two mutations
   (`checked_installation` ignoring `strips`, `checked_memory` ignoring strip memory) must each be
   caught on the wind cases too.
+
+## The lead's answers on the types (10 December)
+
+The lead's review of the types commit `16c245d` and of the three points I'd left open, and what
+each changes. Nothing below has run yet.
+
+- **`16c245d`: approved on its base.** The must-do (merge the lane, and close the gap that the
+  merge would open in `wind::field::installed`) is the merge `c0cb92f`, under "Slice 3's wind"
+  above.
+- **The signed deflection (`c71be7f`): accepted.** One addition, below: what the elevator's and
+  rudder's tables come from.
+- **The digitizing procedure (`dfb51f9`): accepted.** That covers N₋'s 0.03 rule, the cap at 1
+  with every capped entry listed, and 30° at −13.1°.
+- **The 0009's asymmetry: option 1**, mirrored, with gate 4 revised below.
+- **The order: the profile first**, then the validation, below.
+
+### The 0009, mirrored, and gate 4's negative-side check
+
+**What prompted the revision.** Pass 1 (preliminary, not a gated pass) read the 3.0 × 10⁶
+circles on page 132's charts on both sides:
+
+- **Lift.** The negative side stalls early. cl_min is −1.086 at −11.0°, then it breaks to −0.797
+  at −12.1°. The positive side reaches 1.318 at 13.4°, then breaks to 0.757 at 14.4°. So the
+  mirrored table misses the chart's negative stall by about 0.23 in cl.
+- **Drag**, at matching |cl|, negative against positive, by series:
+
+  | Series | At \|cl\| ≈ 1.08 (×10⁻³) | Difference |
+  |---|---|---|
+  | 3.0 × 10⁶, circles | 15.21 against 12.39 | +23% |
+  | squares | 11.27 against 10.52 | +7% |
+  | diamonds | 10.25 against 9.93 | +3% |
+
+  The circles also differ by +12% at |cl| 0.58 (8.08 against 7.22) and +13% at 0.82 (10.18
+  against about 9.01). Each is far beyond gate 4's 0.0004 between passes.
+
+So gate 4's check of the chart's negative points against the mirrored table, as frozen, would
+fail on the section's own measured asymmetry, not on the digitizing.
+
+**The rule.**
+
+- The section is symmetric, so the profile mirrors the positive side for cl, cd and cm (cl and
+  cm odd, cd even). No coefficient takes the negative side.
+- The provenance (`strips.polar.naca-0009`) states the negative side's early stall
+  (−1.086 at −11.0°, then −0.797 at −12.1°) and the drag differences above, by series, read
+  again from the gated passes.
+- **Gate 4, revised:** the chart's negative points must be within the digitizing tolerance of
+  the mirrored table for cl and cm within |α| ≤ 8° (0.02 in cl, 0.005 in cm). The negative
+  stall and the cd differences are reported in the step's results, not gated.
+
+This changes gate 4's frozen text after a preliminary reading, so it goes into the review
+request as a revision, for Antigravity to see.
+
+### The elevator's and rudder's tables
+
+These two controls, on the symmetric 0009, take at each |δ| the mean of the two signs'
+entries from page 202's 65₃-618. They no longer take the positive branch alone, as item 4
+proposed.
+
+- Each sign's entry is as the ailerons' table gives it: min(1, r(δ)/N), with that sign's own
+  N.
+- At 5°, 10°, 15° and 20°, where both signs are measured, the table holds
+  (f(+|δ|) + f(−|δ|)) / 2 at both +|δ| and −|δ|. So the table is symmetric to the bit, as gate 4
+  checks.
+- At 30°, where only the positive sign is measured (the chart's negative deflections stop at
+  −20°), it holds the positive entry alone, at ±30°. 25° interpolates between 20° and 30°. This
+  is my rule, for review with the profile.
+- The provenance (`strips.control.<surface>.elevator` and `.rudder`) states the rule, and each
+  sign's entries at each |δ|.
+
+### The order: the profile, then the validation
+
+Gate 5's refusals are edits of the trainer's profile, so the validation can't be gated before
+the profile exists. The profile is refused by every admission until its evaluator lands, so it
+can land before its validation. One gate per commit:
+
+1. Gate 1's pins (done, `912d0af`).
+2. The types, with gates 2 and 3 (done, `16c245d`, and the merge `c0cb92f` for the wind
+   model).
+3. **The profile, digitized, frozen with gate 4.** Gate 4's first clause, that
+   `checked_definition` accepts the profile, can't run without the validation. So it moves to
+   the next commit. Everything else in gate 4 runs here, on the frozen file.
+4. **The validation and `strips::checked_memory`, with gate 5**, run once on the profile's
+   edits. Its first test is that `checked_definition` accepts the profile unedited, the control
+   for every refusal. Gate 5 doesn't run twice.
