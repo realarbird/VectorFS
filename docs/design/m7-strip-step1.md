@@ -460,3 +460,82 @@ also added to m7-strip-profile.md's review section with this note.
    legacy), or acting over the elevator's span like the elevator, with the root strip weighted
    the same way (if that's what Antigravity's note means)?
 8. **The polar source**: NACA Report 824 for Abbott and von Doenhoff's book, as item 4 says?
+
+## The lead's answers (10 December)
+
+The lead approved the plan (`425e4b0`) and relayed it to Antigravity (bus `a06b6262`). Step 1's
+code waits for Antigravity's answer. Digitizing in scratch goes ahead meanwhile.
+
+1. **Admission: yes.** `checked_installation` refuses `strips.is_some()`, and `checked_memory`
+   refuses strip memory. Slice 3 adds `wind` to the same structs, so whichever group lands second
+   makes sure `checked_installation` refuses both.
+2. **Types: mine**, as the step's first code commit after the pins commit. The lead reviews that
+   commit before the rest builds on it, and Antigravity reviews the step. Provenance goes in the
+   root map under these keys:
+   - `strips.polar.<id>`;
+   - `strips.control.<surface>.<control>`;
+   - `strips.body`, `strips.interference` and `strips.warning`.
+3. **Later fields: yes.** Steps 2 and 3 add them, each with gates frozen before code, all before
+   admission.
+4. **α_s: (b)**, the last measured lift point. The drag from cl_max to there is Estimated. The
+   warning keeps the angle of cl_max.
+5. **Flaps: Report 824's own section data** for NACA 65₃-618 with a sealed 0.20c plain flap
+   (page 202, R = 6 × 10⁶, deflections −20° to 60°).
+   - The large-deflection factor is the measured zero-lift shift at each deflection over
+     Glauert's linear one (τ = 0.550 at cf/c 0.20).
+   - The cl_max increment is that section's change in cl_max.
+   - Both transfer to the trainer's chord fractions through τ, marked Estimated, with Figure 53
+     as a cross-check.
+   - Not Glauert unreduced: it overstates 30° of flap by about a third.
+   - If Antigravity supplies DATCOM's plain-flap values, they replace this.
+6. **Body: drag 0.19 m² and the wing-height increment only.**
+   - Step 2's diagnostic reports Cy_β, Cn_β and Cl_β against the legacy.
+   - If Cn_β is off by more than a margin step 2 states, a sourced fuselage term is proposed
+     before slice 4.
+7. **Trim: an incidence change over the whole half-tail.** Antigravity's note 2 is about the
+   elevator's root strip only. Its text (`583bef24`): the profile note gives the elevator
+   0.05 to 1.72 m with the root strip weighted by proposal 2, while the reference script's
+   `tail()` applies the elevator uniformly from 0 to 1.72 m. A tiny effect (about 0.5% on the
+   root strip), "just make sure Step 1/2's Rust profile applies Proposal 2 consistently to the
+   elevator root strip too."
+8. **Report 824: yes.**
+
+Two more:
+
+- **Merge order.**
+  - Antigravity's slice 3 (`antigravity/m7-slice3-wind`) adds `wind` to
+    `FlightModelDefinition`, `FlightModelState` and the frame. It lands first, once step 6
+    reaches main, and I merge it in when it lands.
+  - Gate 1's pins should be unchanged by it. If they change, they're re-pinned on that base
+    before the types commit, never after code.
+- **The mirror check lists the exact fields that differ** between a pair:
+  - the id;
+  - `mirror_of`;
+  - the negated y coordinates;
+  - the ailerons' angle per command.
+
+  Everything else is equal to the bit. Gate 5 has a refusal test for a difference in any
+  other field, and for each listed field left unmirrored.
+
+### What the answers change
+
+- **Item 4, the polars.** Viterna-Corrigan and the x_cp anchor start at the last measured lift
+  point. Between cl_max and there, cd follows Viterna-Corrigan's drag from cl_max's angle,
+  Estimated. The warning's α_max is cl_max's angle.
+- **Item 4, the controls.** From page 202, read twice like the other polars:
+  - The zero-lift angle and cl_max of each deflection's lift curve.
+  - The factor at deflection δ: (α_L0(0) − α_L0(δ)) / (0.550 δ).
+  - The increment: cl_max(δ) − cl_max(0), scaled by the trainer's τ over 0.550.
+
+  Which branch each control takes, a proposal for review with the step:
+  - The flaps take the positive branch, up to 30°.
+  - The ailerons, on the cambered 2412, take each sign's own branch, up to ±20°.
+  - The elevator and rudder, on the symmetric 0009, take the positive branch for both signs.
+    The negative branch's camber effect doesn't apply to them, and it stops at −20°, short of
+    their 25°.
+- **Gate 4** adds:
+  - The two passes over page 202 agree within the polars' tolerances.
+  - Figure 53's cl_max for 65₃-618 at each deflection it shows, read once, is reported beside
+    page 202's. A difference over 0.1 goes to the lead before the file is frozen.
+- **Item 5, the body.** Drag and the wing-height increment only. `BodyElementDefinition` stays as
+  item 1 shows it.
