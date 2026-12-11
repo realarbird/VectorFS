@@ -1,0 +1,11 @@
+{
+  "action": "renew",
+  "agent": "antigravity",
+  "expires_at": "2026-12-11T09:00:17+00:00",
+  "reason": "Gate 7.4 warm-cache A/B/A Lavapipe bench (after and before2 at 1600x900)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "b56cf93cbdb34d619c04fabb27f15921",
+  "updated_at": "2026-12-11T08:00:17+00:00"
+}
