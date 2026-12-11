@@ -1,6 +1,6 @@
 //! ECEF rigid-body dynamics and source-compatible contact subdivision.
 use crate::{
-    aerodynamics::{evaluate_forces, evaluate_forces_legacy_view},
+    aerodynamics::{evaluate_forces_internal, evaluate_forces_legacy_view},
     error::SimError,
     integrator::rk4,
     types::*,
@@ -166,7 +166,7 @@ fn relax(
     check_flight_model: bool,
 ) -> Result<(), SimError> {
     let f = if check_flight_model {
-        evaluate_forces(state, c, env, a)?
+        evaluate_forces_internal(state, c, env, a)?
     } else {
         evaluate_forces_legacy_view(state, c, env, a)?
     };

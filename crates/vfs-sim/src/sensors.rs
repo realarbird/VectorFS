@@ -1,7 +1,7 @@
 //! Sensor measurements from dynamics, with source validity and altitude semantics.
 use crate::{
-    aerodynamics::{evaluate_forces, evaluate_forces_legacy_view},
-    atmosphere::{altitude_from_pressure, altitude_from_pressure_with_qnh, calibrated_airspeed},
+    aerodynamics::{evaluate_forces_internal, evaluate_forces_legacy_view},
+    atmosphere::{altitude_at_qnh, altitude_from_pressure, calibrated_airspeed},
     error::SimError,
     types::*,
 };
@@ -53,7 +53,7 @@ fn read_sensors_inner(
     let attitude = qmul(qconj(ned_quaternion(location.lat, location.lon)?), s.attitude);
     let angles = euler(attitude);
     let f = if check_flight_model {
-        evaluate_forces(s, c, env, a)?
+        evaluate_forces_internal(s, c, env, a)?
     } else {
         evaluate_forces_legacy_view(s, c, env, a)?
     };
@@ -63,6 +63,7 @@ fn read_sensors_inner(
     let msl = location.altitude - env.terrain.geoid(location.lat, location.lon);
     let specific = unrotate(s.attitude, sub(s.velocity, f.wind));
     let rates = sub(s.omega, unrotate(s.attitude, EARTH_RATE));
+    let pressure_altitude = altitude_from_pressure(f.atmosphere.pressure);
     let mut sample = SensorFrame {
         time: s.time,
         utc: env.utc + s.time * 1000.0,
@@ -73,8 +74,8 @@ fn read_sensors_inner(
         tas: f.tas,
         mach: f.tas / f.atmosphere.sound_speed,
         ground_speed: hypot(&[vn, ve]),
-        altitude_indicated: altitude_from_pressure_with_qnh(f.atmosphere.pressure, env.weather.qnh),
-        pressure_altitude: altitude_from_pressure(f.atmosphere.pressure),
+        altitude_indicated: altitude_at_qnh(f.atmosphere.pressure, env.weather.qnh, pressure_altitude),
+        pressure_altitude,
         vertical_speed: -dot(s.velocity, d),
         roll: angles[0],
         pitch: angles[1],

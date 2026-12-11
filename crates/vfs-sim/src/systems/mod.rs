@@ -117,7 +117,7 @@ fn pressure_target(s: &SimulationState, c: SystemsControls, d: &SystemsDefinitio
 }
 fn atmosphere(s: &SimulationState, env: &EnvironmentSnapshot) -> Atmosphere {
     let g = vfs_core::geodesy::from_ecef(s.position);
-    crate::atmosphere::isa_with_qnh(
+    crate::atmosphere::isa_without_viscosity(
         g.altitude - env.terrain.geoid(g.lat, g.lon),
         env.weather.temperature_delta,
         env.weather.qnh,
@@ -513,7 +513,7 @@ fn frame_inner(
         electrical::Demand::new(s, c, a, autopilot),
     );
     let force = if check_flight_model {
-        crate::aerodynamics::evaluate_forces(s, c, env, a)?
+        crate::aerodynamics::evaluate_forces_internal(s, c, env, a)?
     } else {
         crate::aerodynamics::evaluate_forces_legacy_view(s, c, env, a)?
     };

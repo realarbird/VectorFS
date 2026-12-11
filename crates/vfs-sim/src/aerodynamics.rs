@@ -1,5 +1,9 @@
 //! Component-build-up aerodynamics, fixed-pitch propulsion and dissipative contact.
-use crate::{atmosphere::isa_with_qnh, error::SimError, types::*};
+use crate::{
+    atmosphere::{isa_with_qnh, isa_without_viscosity},
+    error::SimError,
+    types::*,
+};
 use vfs_core::fdlibm::oracle as fdlibm;
 use vfs_core::{geodesy::*, math::*};
 
@@ -79,18 +83,31 @@ pub fn evaluate_forces(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
 ) -> Result<ForceResult, SimError> {
-    forces(s, c, env, a, false, true)
+    forces(s, c, env, a, false, true, isa_with_qnh)
+}
+
+/// [`evaluate_forces`] for the crate's own evaluations, whose results are never published: the
+/// atmosphere's viscosity, which none of them reads, isn't computed and is NaN
+/// (docs/design/m7-tick-cost-proposal.md, item 4). Every other field is the same bits.
+pub(crate) fn evaluate_forces_internal(
+    s: &SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+) -> Result<ForceResult, SimError> {
+    forces(s, c, env, a, false, true, isa_without_viscosity)
 }
 
 /// Internal legacy force evaluation on a borrowed aircraft and state whose flight model has
 /// already been validated by an admitted evaluator (avoids per-tick `AircraftDefinition` clones).
+/// Like [`evaluate_forces_internal`], its results are never published, and the viscosity is NaN.
 pub(crate) fn evaluate_forces_legacy_view(
     s: &SimulationState,
     c: &Controls,
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
 ) -> Result<ForceResult, SimError> {
-    forces(s, c, env, a, false, false)
+    forces(s, c, env, a, false, false, isa_without_viscosity)
 }
 
 /// The airspeed at and above which `evaluate_forces_faded_downwash` is the legacy evaluator, m/s.
@@ -111,7 +128,7 @@ pub(crate) fn evaluate_forces_faded_downwash(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
 ) -> Result<ForceResult, SimError> {
-    forces(s, c, env, a, true, true)
+    forces(s, c, env, a, true, true, isa_without_viscosity)
 }
 
 fn forces(
@@ -121,6 +138,7 @@ fn forces(
     a: &AircraftDefinition,
     fade_downwash: bool,
     check_flight_model: bool,
+    air: fn(f64, f64, f64) -> Atmosphere,
 ) -> Result<ForceResult, SimError> {
     if check_flight_model {
         crate::validation::checked_flight_model(Some(s), a)?;
@@ -138,7 +156,7 @@ fn forces(
     let geo = from_ecef(s.position);
     let terrain = env.terrain.sample(geo.lat, geo.lon);
     let msl = geo.altitude - env.terrain.geoid(geo.lat, geo.lon);
-    let atmosphere = isa_with_qnh(msl, env.weather.temperature_delta, env.weather.qnh);
+    let atmosphere = air(msl, env.weather.temperature_delta, env.weather.qnh);
     let MassProperties { mass, cg, inertia } = mass_properties(a, s.fuel);
     let active_wind = crate::wind::field::active_field();
     let wind = active_wind.map_or_else(|| wind_at(env, s.time, s.position), |f| f.air_at_cg(s.position));

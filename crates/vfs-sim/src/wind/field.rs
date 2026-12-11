@@ -527,6 +527,20 @@ pub(crate) enum WindStep {
     TerrainUnavailable { lat: f64, lon: f64 },
 }
 
+/// Refuses a tick whose definition installs the ground model when no ground profile was admitted
+/// for it, rather than running it without the ground (fail-closed; the lead's note (f) on step 7a,
+/// bus `1d86eb00`). Today `installed` and `ground::live::installed` agree, so this can only trip
+/// if they drift apart.
+fn refuse_ground_definition_without_ground(
+    a: &AircraftDefinition,
+    ground: Option<&GroundHandlingDefinition>,
+) -> Result<(), SimError> {
+    if ground.is_none() && a.flight_model.as_ref().is_some_and(|m| m.ground.is_some()) {
+        return Err(SimError::InvalidInput("ground installation"));
+    }
+    Ok(())
+}
+
 /// Advance one tick with a wind installation through `dynamics::advance_with_autopilot`,
 /// preparing `TickAirField` once and committing `next_wind_state` only on `Ok` (zero clones of
 /// `AircraftDefinition` or `SimulationState.flight_model`).
@@ -543,8 +557,9 @@ pub(crate) fn advance_with_wind(
         return Err(SimError::InvalidTimestep);
     }
     let wind_state = checked_wind_memory(s)?;
-    let (field, next_wind_state, geo) = TickAirField::prepare(wind, wind_state, s, env, a, dt)?;
     let ground = crate::ground::live::installed(a, s);
+    refuse_ground_definition_without_ground(a, ground)?;
+    let (field, next_wind_state, geo) = TickAirField::prepare(wind, wind_state, s, env, a, dt)?;
     let next = with_active_field(&field, || match ground {
         Some(profile) => crate::ground::live::advance_at_geo(s, c, env, a, profile, dt, autopilot, Some(geo)),
         None => crate::dynamics::advance_legacy_view(s, c, env, a, dt, autopilot, Some(geo)),
@@ -573,6 +588,7 @@ pub(crate) fn advance_sensed_with_wind(
         return Err(SimError::InvalidTimestep);
     }
     let wind_state = checked_wind_memory(s)?;
+    refuse_ground_definition_without_ground(a, ground)?;
     let (field, next_wind_state, geo) = match TickAirField::prepare_checked(
         wind,
         wind_state,
@@ -1458,5 +1474,35 @@ mod tests {
                 snap.sensors.tas
             );
         }
+    }
+
+    /// Note (f) on step 7a: with the ground in the definition, both wind advances refuse a tick
+    /// that the ground model can't take, instead of running it on the legacy view without the
+    /// ground; with the ground admitted, both advance (the control).
+    #[test]
+    fn a_ground_definition_without_its_ground_is_refused_not_run_without_it() {
+        let (engine, controls) = ground_and_wind_engine(standard_weather(), 7);
+        let (a, env) = (&engine.aircraft, &engine.environment);
+        let wind = installed(a, &engine.state).unwrap();
+        let profile = crate::ground::live::installed(a, &engine.state).unwrap();
+        let terrain = env.terrain.as_ref();
+        let sensed = |s: &SimulationState, ground| {
+            advance_sensed_with_wind(
+                s, &controls, env, terrain, a, ground, wind, PHYSICS_DT, false, None, None,
+            )
+        };
+
+        assert!(advance_with_wind(&engine.state, &controls, env, a, wind, PHYSICS_DT, false).is_ok());
+        assert!(matches!(sensed(&engine.state, Some(profile)), Ok(WindStep::Advanced { .. })));
+
+        let mut stripped = engine.state.clone();
+        stripped.flight_model.as_mut().unwrap().ground = None;
+        assert!(crate::ground::live::installed(a, &stripped).is_none());
+        let refused =
+            |r: Result<(), SimError>| matches!(r, Err(SimError::InvalidInput("ground installation")));
+        assert!(refused(
+            advance_with_wind(&stripped, &controls, env, a, wind, PHYSICS_DT, false).map(|_| ())
+        ));
+        assert!(refused(sensed(&engine.state, None).map(|_| ())));
     }
 }

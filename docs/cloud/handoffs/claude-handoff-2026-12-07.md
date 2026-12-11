@@ -8,6 +8,86 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
+- **Latest (10 December, evening).** The lane through `db5b51da` (A1, the kit seat and step 6,
+  all approved; verify 845/0/24) waits only on the user's yes to fast-forward main: the
+  auto-mode classifier refused the lead's push, and the lead asked the user. Past it, on the
+  lane:
+  - **The tick atmosphere fix** (Claude2's proposal `76546f6d`, approved by the lead `7ade90d9`
+    and Antigravity `27827386`): the gates `1181cf2f` before the code `fa167408`, then the
+    results and a cross-check fix `43b7f4b5`. Gates 2-4 hold bit for bit; 4 of 6 mutations
+    caught, 2 survivors explained; the installation's tick p50 went from 5.1-5.5 ms to
+    1.1-1.2 ms. In Antigravity's review (bus `35a7d160`). The results are in
+    docs/design/m7-tick-cost-proposal.md, "The results (10 December)".
+  - **Step 7a** (Antigravity, `5d1551b1`, bus `3c9f491e`: the ground+wind model admitted in
+    vfs-sim's production): **approved** by the lead (bus `c9fa259b`, four non-blocking notes:
+    the cost doc's "validates once" is wrong, the refusal order, recording's unreachable arm,
+    the thread-local copy on the legacy path). Merged with the tick fix as `eeeff9f0` (four
+    conflicts, the resolution in its message; the verified tree is the local `afb51002`, the
+    same plus docs): clippy clean, the tick gates 2-4 unchanged (so 7a moves no published bit
+    on those five flights), m7_admission 5/5, m7_wind_admission 5/5, m7_wind_alloc 1/1, the
+    circuit replay gate passes (56.7 s release), full verify 884/0/28. Gate 1 of the tick fix
+    sent to Antigravity on that run (bus `d653eb0f`). 7b (vfs-app) starts from `eeeff9f0`.
+  - **The solve's tail** (step 6's flag, the solve's p99 over 0.5 ms): measured by the lead and
+    recorded in m7-adapter-step6.md, "The solve's tail, measured" (`36bdbba7`). It is the
+    tyres at their friction limit: 55 us + 1.75 us per bisecting disc solve, R^2 0.98; 28% of
+    ground ticks. Not retries. No change proposed; the M4 decides. With the tick fix and 7a,
+    m7_tick_cost gives the installation 1.07-1.15 ms p50 and 2.4-2.9 ms p99 here, 1,752
+    allocations a tick (2,310 before 7a). The systems trainer makes 6 more a tick since 7a:
+    copy_without_flight_model clones `systems` where legacy_views borrowed. Sent to
+    Antigravity as a non-blocking note (bus `76465801`).
+  - **Claude2**: slice 2 step 1's plan approved by Antigravity (`a33df644`), its catches relayed;
+    Claude2 writes the pins and types commits next, for the lead's review. Two procedure
+    questions came from the digitizing (10 December, evening). The lead answered both; record
+    them in m7-strip-step1.md before the gated passes:
+    - On the 2412's coincident symbols, Claude2's (a)-(c) are accepted. Groups record their
+      size and the shapes seen. The faired curve is a cross-check. cl_max and the post-stall
+      points come only from the series' own symbols.
+    - On the flap factor, (ii), normalized per sign. The normalizer is a least-squares slope
+      over the flat small deflections, not the single 5 degree point. The raw values are kept
+      for slice 4.
+    - The types commit `16c245d7` is approved on its base. Before anything builds on it,
+      Claude2 merges the lane (six files conflict with slice 3's `wind` and 7a's admission).
+      wind::field::installed must refuse strip memory as ground::live::installed does, or the
+      public dynamics::advance takes 7a's unchecked legacy fallback. Gate 3 extends to the
+      ground+wind factory with a fourth mutation. The 0009's asymmetric test data: mirror the
+      positive side; gate 4's negative check is on cl and cm within 8 degrees only, a revision
+      Antigravity sees. Commit order: the profile with gate 4, then validation with gate 5.
+    - Antigravity was asked (bus `1d86eb00`) to make advance_with_wind refuse instead of
+      falling back to the legacy view when the definition has ground but
+      ground::live::installed is None.
+    - **The must-do is done** on Claude2's branch at `ff46302c`: the docs `ea5bc363` (item 8
+      made exact), the merge of the lane `c0cb92ff` (both `wind` and `strips` kept;
+      wind::field::installed returns None with strip memory; gate 3's wind cases; gate 1 pins
+      the ground+wind trainer, JSON `65a5b34a…`, definition hash `114ec8c7…`), and the answers
+      `ff46302c`. Claude2's run: verify 898/0/28, the circuit 42.6 s. The lead's check in the
+      side worktree: m7_strip 7/7, ground::live::strips 2/2, wind::field 6/6. With the strips
+      check removed from wind::field::installed, two tests fail (the crate's wind-model test and
+      gate 3's wind entry points), so the fourth mutation is caught. Claude2's rule for the
+      elevator and rudder tables at 30 degrees (the positive entry alone; page 202's negative
+      side stops at −20) is accepted: both surfaces stop at 25 degrees, so it only shapes 20-25
+      degrees; it goes into the provenance for Antigravity's review with the profile. Next for
+      Claude2: the gated digitizing passes (300, then 400 dpi), then the profile with gate 4.
+    - Pass A (300 dpi) of the 2412 is read (10 December, 23:37). Claude2 made four reading rules
+      concrete during it: the shape scores with a corner-darkness tie-break, group centers,
+      the −4 degree lift/moment crossing left unread and interpolated, and repeated points
+      averaged. The lead accepted them on five conditions:
+      - the rules are committed before pass B, which applies them unchanged;
+      - pass A is re-classified under the committed rules and its output committed;
+      - corner darkness between 0.35 and 0.65 is flagged as unsure;
+      - interpolated points stay out of the fits and gate 4;
+      - repeated pairs report their spread.
+      Pass A's cl_max is 1.556 at 15.82 degrees (pass 1's 1.589 was a 5.7M square). The lift
+      chart reads 0.018-0.024 above the drag polar from −6.2 to 2.0 degrees, more than gate 4's
+      0.02. It is stated, not used. The lead asked for the implied angle offset as a
+      diagnostic: about 0.2 degrees, if it is constant, would point to the lift chart's α
+      registration.
+    - The 0009's peak at 3.0M (13.33 degrees, cl 1.322) has a 6.0M square drawn over the
+      circle, so the strict (a) rule can't single it out. Strict reading would make cl_max about
+      1.24 at 12.25 degrees, 0.08 low. The lead chose to read the peak as coincident under a
+      rule, not a one-off. Past the stall, a (b) group is allowed only when the crop shows the
+      series' symbol, the spread is under 0.005 in cl, and the series' own line passes through
+      it. The strict value is reported beside it. It is committed before pass B and marked for
+      Antigravity's review with the profile; both values pass gate 4's 1.2-1.4.
 - **main** is `51a8519` (10 December, 05:50 UTC): a fast-forward from `92966b7` to Claude2's
   step 4 (admission by identity) and the replay gate's revision, on Antigravity's `4cc21fa4`
   and `d1f15bd2`. The lead's independent verify of `51a8519`: 835/0/24. The lane merged with it
@@ -309,7 +389,8 @@ branch, started from the lane.
   increased"). Only the user can change that, under Billing & plans. Meanwhile
   `scripts/cloud/cross-check.sh` lints Windows and macOS from Linux (docs/cloud/cross-check.md):
   clean on the lane at `26c5f8b` (7 December), `044b29f` (8 December), `47682c7` (9 December)
-  and `673d02cb` (10 December: main `51a8519` with A1).
+  and `673d02cb` (10 December: main `51a8519` with A1), and `762b3aac` (10 December, late: the
+  lane with the tick fix and step 7a merged).
 - PR #11 (Codex's draft of 25 November, "Verify Claude's scenery branch against current main")
   looks superseded: its work is on main. Close it only on the user's word.
 - Housekeeping: duplicate artifact pages (delete only on request).

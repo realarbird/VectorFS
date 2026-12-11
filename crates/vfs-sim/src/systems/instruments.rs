@@ -153,12 +153,17 @@ pub(super) fn pitot_frame(
     // That is essential for resumed memory and the four accepted contact substeps per tick.
     let pressure_rate = target.map_or(0.0, |t| (t - m.static_pressure_pa) / p.line_response_time_s);
     let altitude_valid = target.is_some();
+    let pressure_altitude = crate::atmosphere::altitude_from_pressure(m.static_pressure_pa);
     Some(PitotStaticFrame {
         pitot_pressure_pa: m.pitot_pressure_pa,
         static_pressure_pa: m.static_pressure_pa,
         indicated_airspeed_mps: airspeed(m.pitot_pressure_pa - m.static_pressure_pa),
-        pressure_altitude_m: crate::atmosphere::altitude_from_pressure(m.static_pressure_pa),
-        vertical_speed_mps: crate::atmosphere::altitude_pressure_rate(m.static_pressure_pa, pressure_rate),
+        pressure_altitude_m: pressure_altitude,
+        vertical_speed_mps: crate::atmosphere::altitude_pressure_rate(
+            m.static_pressure_pa,
+            pressure_altitude,
+            pressure_rate,
+        ),
         airspeed_valid: !sys.faults.pitot_inlet_blocked && altitude_valid,
         altitude_valid,
         vertical_speed_valid: altitude_valid,
@@ -182,7 +187,7 @@ pub(crate) fn guidance(
         raw.ias = p.indicated_airspeed_mps;
         raw.pressure_altitude = p.pressure_altitude_m;
         raw.altitude_indicated =
-            crate::atmosphere::altitude_from_pressure_with_qnh(p.static_pressure_pa, env.weather.qnh);
+            crate::atmosphere::altitude_at_qnh(p.static_pressure_pa, env.weather.qnh, p.pressure_altitude_m);
         raw.vertical_speed = p.vertical_speed_mps;
         raw.valid &= p.airspeed_valid && p.altitude_valid && p.vertical_speed_valid;
     }

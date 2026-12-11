@@ -23,6 +23,9 @@ pub mod validation;
 
 pub mod engine;
 pub mod recording;
+/// The tick atmosphere fix's identity gates (docs/design/m7-tick-cost-proposal.md).
+#[cfg(test)]
+mod tick_identity;
 
 /// M7 ground handling: reached only for its one installation, admitted by identity (adapter
 /// step 4, docs/design/m7-adapter-step4.md).
