@@ -22,20 +22,21 @@ any headless capture/bench path.
 
 ---
 
-## 2. Pre-Existing `crates/vfs-ui` Bugs Caught During Audit (Fixed in Step 1)
+## 2. Pre-Existing `crates/vfs-ui` Issues Caught During Audit (Fixed in Step 1)
 
-1. **Hidden kneeboard after pointer auto-hide (`crates/vfs-ui/src/overlay.rs:372-375`)**:
-   `UiOverlay::is_active_screen_visible()` currently returns `self.in_flight.is_toolbar_visible()`
-   on `UiScreen::InFlight`. Once the pointer-reveal toolbar fades out after `2.5 s`
-   (`POINTER_AUTO_HIDE_SECONDS`), an open POH kneeboard (`K`) disappears with it because `draw()`
-   early-returns. Fix: return `self.in_flight.is_toolbar_visible() || self.in_flight.kneeboard_open`.
+1. **Hardcoded KJAC subtitle in `PauseAction::SectionalMap` (`crates/vfs-ui/src/pause_menu.rs:259`)**:
+   `PauseAction::SectionalMap` currently hardcodes `"Inspect KJAC airspace, frequencies, and terrain
+   profile"` even when `FlightSummary` is KBOS or another airport. Fix: make the subtitle
+   airport-agnostic (`"Inspect airspace, frequencies, and terrain profile"`). (Note: verified that
+   `InFlightHud::is_toolbar_visible()` in `in_flight.rs:448` already includes `self.kneeboard_open`,
+   keeping both the toolbar and kneeboard visible while the kneeboard is open per `ui.md §5.1`.)
 2. **Flight-control key collision (`crates/vfs-ui/src/in_flight.rs:604`)**:
    `InFlightHud::handle_window_event()` binds bare `KeyCode::KeyW` to
    `InFlightAction::OpenWeatherAndTime`, which collides directly with `Key::ThrottleUp` (`W`) in
-   `crates/vfs-app/src/main.rs:1692`. Fix: remove the bare `KeyCode::KeyW` binding in
-   `InFlightHud` (Weather & Time opens via toolbar click or `Alt+W`, never stealing throttle `W`).
-   Verify that every flight control key (`Arrow*`, `W`, `S`, `A`, `D`, `Q`, `E`, `B`, `F`, `C`,
-   `Space`) passes through unobstructed during `UiScreen::InFlight`.
+   `crates/vfs-app/src/main.rs:1692`. Fix: require `Alt+W` (updating `shortcut_badge` from `"W"` to
+   `"Alt+W"`), so bare `W` never steals throttle in flight. Verify that every flight control key
+   (`Arrow*`, `W`, `S`, `A`, `D`, `Q`, `E`, `B`, `F`, `C`, `Space`) passes through unobstructed
+   during `UiScreen::InFlight`.
 3. **Interactive handle pattern (`UiOverlayHandle<S>`)**:
    `Renderer::add_overlay(Box<dyn OverlayPass>)` takes ownership of the overlay pass. Mirroring
    `vfs_ui::Tooltip` / `vfs_ui::TooltipHandle` (`crates/vfs-ui/src/tooltip.rs`), add a thin
@@ -169,12 +170,11 @@ In `Shell::window_event`:
      flying `KBOS`.
    - Handles cold-and-dark zero fuel flow / zero speed / calm wind without `NaN` or panic.
 3. **Gate 8.3 — Input routing, modal lifecycle, and `vfs-ui` bug-fix tests**:
-   - `vfs-ui`: `is_active_screen_visible()` stays `true` on `UiScreen::InFlight` when the toolbar
-     has auto-hidden (`tick(3.0)`) while `kneeboard_open == true`, and returns `false` once both
-     toolbar is idle and kneeboard is closed.
-   - `vfs-ui`: pressing `KeyCode::KeyW` in `InFlightHud` returns `(false, None)` (never steals
-     throttle `W`); `KeyCode::KeyK`, `KeyCode::KeyV`, `KeyCode::Escape`, `KeyCode::F1..F4` behave
-     as specified.
+   - `vfs-ui`: `PauseAction::ALL` labels and subtitles contain zero hardcoded `"KJAC"` strings.
+   - `vfs-ui`: bare `KeyCode::KeyW` in `InFlightHud` returns `(false, None)` (never steals throttle
+     `W`), while `Alt+W` triggers `InFlightAction::OpenWeatherAndTime`; `KeyCode::KeyK`,
+     `KeyCode::KeyV`, `KeyCode::Escape`, `KeyCode::F1..F4` behave as specified; `kneeboard_open`
+     keeps `InFlightHud` visible after `tick(3.0)` and hides once closed.
    - `vfs-app`: state-machine unit tests verify:
      - `Esc` enters `PauseMenu`, holds sim, releases keys/grip; second `Esc` or `ResumeFlight`
        restores prior hold state without clobbering `waiting_for_terrain` or user `Space` pause;
@@ -184,8 +184,8 @@ In `Shell::window_event`:
      - `ControlsCalibration` syncs `deadzone` and `curve` through `AxisMapping::checked()`.
 4. **Gate 8.4 — Headless `vello` render smoke tests**:
    - `UiOverlayHandle<LiveFlightSummary>` renders non-blank `PauseMenu` (with KBOS live summary)
-     and `InFlight` kneeboard-only (toolbar auto-hidden, kneeboard open) frames at both `1.0x` and
-     `2.0x` scale factors without panic or validation errors.
+     and `InFlight` (toolbar + open kneeboard) frames at both `1.0x` and `2.0x` scale factors
+     without panic or validation errors.
 5. **Gate 8.5 — Workspace hygiene**:
    - `cargo xtask scan` passes (zero hex color literals outside `crates/vfs-ui/src/tokens.rs`, zero
      `egui` imports in `vfs-ui` / `vfs-avionics`, zero banned markers).
