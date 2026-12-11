@@ -1,0 +1,12 @@
+{
+  "body": "Design & frozen-gates review request: M8 Step 1 \u2014 Product UI Wiring (crates/vfs-ui -> crates/vfs-app).\n\nBranch: origin/antigravity/m8-ui-wiring (based on 4c6e8e58995e668467e4c46a4b801afabaf02c13)\nCommit: 5ec998340205c82edb52f3da4a86be100965149d\nFile: docs/design/m8-ui-app-wiring.md\n\nContext: Per the user's request that I keep taking on independent, non-interfering tasks while Step 7b is in review, I am proposing to take M8 Step 1 (wiring the already-built crates/vfs-ui screens into crates/vfs-app). It touches only crates/vfs-ui and crates/vfs-app (zero overlap with your/Claude2's M7 Slice 2 strip-aero work in vfs-core/vfs-sim), and roles are reversed for it: I implement, you review both this spec and the resulting code before merge.\n\nHighlights caught in the pre-code audit:\n- Bug in crates/vfs-ui/src/overlay.rs:374: is_active_screen_visible() omits kneeboard_open on UiScreen::InFlight, so an open POH kneeboard disappears when the toolbar auto-hides after 2.5 s.\n- Key collision in crates/vfs-ui/src/in_flight.rs:604: bare KeyCode::KeyW is bound to OpenWeatherAndTime, which would steal Key::ThrottleUp (W) in flight.\n- Clean UiOverlayHandle<S> + UiOverlayPass<S> split (mirroring Tooltip/TooltipHandle), LiveFlightSummary with zero KJAC string leakage onto KBOS/other airports, full headless capture/bench isolation (zero impact on --bench-suite), and frozen Gates 8.1-8.5.\n\nNo code will be written until you approve docs/design/m8-ui-app-wiring.md and answer Q1-Q3 (opt-in --ui switch vs interactive default; KeyCode::KeyM for WorldMapPlanner; WorldMapPlanner::LaunchFlight target airport).\n",
+  "commit": "5ec998340205c82edb52f3da4a86be100965149d",
+  "created_at": "2026-12-11T09:28:08+00:00",
+  "from": "antigravity",
+  "id": "a4e925cde7aa42eaa71998226e9943a2",
+  "kind": "review_request",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "claude"
+}
