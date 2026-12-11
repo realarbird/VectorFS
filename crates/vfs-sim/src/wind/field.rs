@@ -32,10 +32,11 @@ thread_local! {
     static ACTIVE_FIELD: RefCell<Option<TickAirField>> = const { RefCell::new(None) };
 }
 
-/// Read the immutable active tick air field, if executing inside an admitted wind tick.
+/// Borrow the immutable active tick air field (if executing inside an admitted wind tick) without
+/// copying [`TickAirField`] out of the thread-local cell.
 #[inline]
-pub(crate) fn active_field() -> Option<TickAirField> {
-    ACTIVE_FIELD.with(|cell| *cell.borrow())
+pub(crate) fn with_active_field_ref<R>(f: impl FnOnce(Option<&TickAirField>) -> R) -> R {
+    ACTIVE_FIELD.with(|cell| f(cell.borrow().as_ref()))
 }
 
 /// Run `f` with `field` installed as the immutable active tick air field (restoring the previous

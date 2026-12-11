@@ -340,8 +340,9 @@ identical to `df2abd67`):
   baseline (**`-58 us` / `-45.5%`**, `10.2 us` below the `+80 us` 2-core gate) after removing the
   per-tick `strip_wind_aircraft`/`strip_wind_state` heap clones.
 - **Whole-tick `p99`**: **`0.51–0.56 ms`** (`+wind`) and **`0.59–0.71 ms`** (stateless
-  `dynamics::advance_with_autopilot` on `trainer_m7_ground_wind()`, which also re-validates both
-  profiles per call; `SimulationEngine::step` validates once at installation) — **~8.5× below the
+  `dynamics::advance_with_autopilot` on `trainer_m7_ground_wind()`, which re-validates both
+  profiles per call; `SimulationEngine::step` currently re-checks `ground::live::installed` and
+  `wind::field::installed` per tick as well, matching Step 4) — **~8.5× below the
   `6 ms` hard ceiling**.
 - **Gate 7.3 hard zero-allocation check (`crates/vfs-sim/tests/m7_wind_alloc.rs`)**: **PASS** —
   `0` net heap allocations and `0` net extra bytes per steady-state tick in `dynamics::advance`,

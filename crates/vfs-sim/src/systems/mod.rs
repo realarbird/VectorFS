@@ -406,10 +406,12 @@ pub(crate) fn finish(
         crank = 0.0;
     }
     let air = atmosphere(out, env);
-    let air_vel = crate::wind::field::active_field().map_or_else(
-        || crate::aerodynamics::wind_at(env, out.time, out.position),
-        |f| f.air_at_cg(out.position),
-    );
+    let air_vel = crate::wind::field::with_active_field_ref(|f| {
+        f.map_or_else(
+            || crate::aerodynamics::wind_at(env, out.time, out.position),
+            |f| f.air_at_cg(out.position),
+        )
+    });
     let speed = norm(sub(out.velocity, air_vel));
     let mix = mixture(command, d);
     let heat = lerp(1.0, d.engine.carb_heat_power_factor, command.engine.carb_heat);
