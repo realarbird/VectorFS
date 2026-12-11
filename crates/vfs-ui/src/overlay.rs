@@ -345,7 +345,7 @@ impl<S: FlightSummary> UiOverlay<S> {
                 }
                 if let Some(act) = action {
                     match act {
-                        WorldMapAction::BackToHangar => self.set_screen(UiScreen::HangarHome),
+                        WorldMapAction::BackToHangar => self.set_screen(self.previous_screen),
                         WorldMapAction::LaunchFlight(_) => self.set_screen(UiScreen::InFlight),
                         _ => {}
                     }
@@ -904,6 +904,45 @@ mod tests {
             assert!(px_ctrl[ctrl_idx + c].abs_diff(paper_want[c]) <= 2);
         }
 
+        Ok(())
+    }
+
+    #[test]
+    fn world_map_back_returns_to_previous_screen() -> Result<()> {
+        let Some(capture) = Capture::for_test(16, 16) else {
+            return Ok(());
+        };
+        let mut overlay = UiOverlay::new(capture.gpu(), CAPTURE_FORMAT, 1280, 720)?;
+        let back_rect = overlay.world_map_mut().ensure_layout(1280, 720).back_button_rect;
+        let click_back = |ov: &mut UiOverlay<SampleFlightSummary>| {
+            let _ = ov.handle_screen_event(&WindowEvent::CursorMoved {
+                device_id: winit::event::DeviceId::dummy(),
+                position: winit::dpi::PhysicalPosition::new(
+                    (back_rect.x0 + back_rect.x1) * 0.5,
+                    (back_rect.y0 + back_rect.y1) * 0.5,
+                ),
+            });
+            ov.handle_screen_event(&WindowEvent::MouseInput {
+                device_id: winit::event::DeviceId::dummy(),
+                state: winit::event::ElementState::Pressed,
+                button: winit::event::MouseButton::Left,
+            })
+        };
+
+        overlay.set_screen(UiScreen::InFlight);
+        overlay.set_screen(UiScreen::WorldMapPlanner);
+        assert_eq!(click_back(&mut overlay), Some(UiEventAction::WorldMap(WorldMapAction::BackToHangar)));
+        assert_eq!(overlay.screen(), UiScreen::InFlight);
+
+        overlay.set_screen(UiScreen::PauseMenu);
+        overlay.set_screen(UiScreen::WorldMapPlanner);
+        assert_eq!(click_back(&mut overlay), Some(UiEventAction::WorldMap(WorldMapAction::BackToHangar)));
+        assert_eq!(overlay.screen(), UiScreen::PauseMenu);
+
+        overlay.set_screen(UiScreen::HangarHome);
+        overlay.set_screen(UiScreen::WorldMapPlanner);
+        assert_eq!(click_back(&mut overlay), Some(UiEventAction::WorldMap(WorldMapAction::BackToHangar)));
+        assert_eq!(overlay.screen(), UiScreen::HangarHome);
         Ok(())
     }
 }

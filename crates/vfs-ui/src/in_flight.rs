@@ -91,7 +91,7 @@ impl InFlightToolbarItem {
             Self::Camera(mode) => mode.shortcut_badge(),
             Self::Checklist => "K",
             Self::SectionalMap => "M",
-            Self::WeatherAndTime => "W",
+            Self::WeatherAndTime => "Alt+W",
             Self::Mute => "V",
             Self::Pause => "Esc",
         }
@@ -579,54 +579,58 @@ impl InFlightHud {
             WindowEvent::KeyboardInput {
                 event: KeyEvent { physical_key: PhysicalKey::Code(code), state: ElementState::Pressed, .. },
                 ..
-            } => match code {
-                KeyCode::F1 => {
-                    self.active_camera = CameraMode::Cockpit;
-                    (true, Some(InFlightAction::SelectCamera(CameraMode::Cockpit)))
+            } => self.handle_key_press(*code),
+            _ => (false, None),
+        }
+    }
+
+    pub(crate) fn handle_key_press(&mut self, code: KeyCode) -> (bool, Option<InFlightAction>) {
+        match code {
+            KeyCode::F1 => {
+                self.active_camera = CameraMode::Cockpit;
+                (true, Some(InFlightAction::SelectCamera(CameraMode::Cockpit)))
+            }
+            KeyCode::F2 => {
+                self.active_camera = CameraMode::Exterior;
+                (true, Some(InFlightAction::SelectCamera(CameraMode::Exterior)))
+            }
+            KeyCode::F3 => {
+                self.active_camera = CameraMode::FlyBy;
+                (true, Some(InFlightAction::SelectCamera(CameraMode::FlyBy)))
+            }
+            KeyCode::F4 => {
+                self.active_camera = CameraMode::Free;
+                (true, Some(InFlightAction::SelectCamera(CameraMode::Free)))
+            }
+            KeyCode::KeyK => {
+                self.kneeboard_open = !self.kneeboard_open;
+                (true, Some(InFlightAction::ToggleKneeboard(self.kneeboard_open)))
+            }
+            KeyCode::KeyM => (false, Some(InFlightAction::OpenSectionalMap)),
+            KeyCode::KeyW if self.modifiers.alt_key() => (false, Some(InFlightAction::OpenWeatherAndTime)),
+            KeyCode::KeyV => {
+                self.audio_muted = !self.audio_muted;
+                (true, Some(InFlightAction::ToggleMute(self.audio_muted)))
+            }
+            KeyCode::Escape => (false, Some(InFlightAction::PauseSimulation)),
+            KeyCode::Tab => {
+                self.pointer_idle_seconds = 0.0;
+                let len = InFlightToolbarItem::ALL.len();
+                self.focused_toolbar_index = Some(match self.focused_toolbar_index {
+                    Some(i) if self.modifiers.shift_key() => (i + len - 1) % len,
+                    Some(i) => (i + 1) % len,
+                    None => 0,
+                });
+                (true, None)
+            }
+            KeyCode::Enter | KeyCode::NumpadEnter => {
+                if let Some(idx) = self.focused_toolbar_index {
+                    let action = self.activate_toolbar_item(idx);
+                    (true, Some(action))
+                } else {
+                    (false, None)
                 }
-                KeyCode::F2 => {
-                    self.active_camera = CameraMode::Exterior;
-                    (true, Some(InFlightAction::SelectCamera(CameraMode::Exterior)))
-                }
-                KeyCode::F3 => {
-                    self.active_camera = CameraMode::FlyBy;
-                    (true, Some(InFlightAction::SelectCamera(CameraMode::FlyBy)))
-                }
-                KeyCode::F4 => {
-                    self.active_camera = CameraMode::Free;
-                    (true, Some(InFlightAction::SelectCamera(CameraMode::Free)))
-                }
-                KeyCode::KeyK => {
-                    self.kneeboard_open = !self.kneeboard_open;
-                    (true, Some(InFlightAction::ToggleKneeboard(self.kneeboard_open)))
-                }
-                KeyCode::KeyM => (false, Some(InFlightAction::OpenSectionalMap)),
-                KeyCode::KeyW => (false, Some(InFlightAction::OpenWeatherAndTime)),
-                KeyCode::KeyV => {
-                    self.audio_muted = !self.audio_muted;
-                    (true, Some(InFlightAction::ToggleMute(self.audio_muted)))
-                }
-                KeyCode::Escape => (false, Some(InFlightAction::PauseSimulation)),
-                KeyCode::Tab => {
-                    self.pointer_idle_seconds = 0.0;
-                    let len = InFlightToolbarItem::ALL.len();
-                    self.focused_toolbar_index = Some(match self.focused_toolbar_index {
-                        Some(i) if self.modifiers.shift_key() => (i + len - 1) % len,
-                        Some(i) => (i + 1) % len,
-                        None => 0,
-                    });
-                    (true, None)
-                }
-                KeyCode::Enter | KeyCode::NumpadEnter => {
-                    if let Some(idx) = self.focused_toolbar_index {
-                        let action = self.activate_toolbar_item(idx);
-                        (true, Some(action))
-                    } else {
-                        (false, None)
-                    }
-                }
-                _ => (false, None),
-            },
+            }
             _ => (false, None),
         }
     }
@@ -930,5 +934,31 @@ mod tests {
         });
         assert_eq!(action, Some(InFlightAction::ToggleChecklistItem(3, true)));
         assert!(hud.checklist_items[3].checked);
+    }
+
+    #[test]
+    fn flight_control_keys_are_never_stolen_and_weather_requires_alt_w() {
+        let mut hud = InFlightHud::new();
+        for flight_key in [
+            KeyCode::KeyW,
+            KeyCode::KeyS,
+            KeyCode::KeyA,
+            KeyCode::KeyD,
+            KeyCode::KeyQ,
+            KeyCode::KeyE,
+            KeyCode::KeyB,
+            KeyCode::KeyF,
+            KeyCode::KeyC,
+            KeyCode::Space,
+        ] {
+            assert_eq!(
+                hud.handle_key_press(flight_key),
+                (false, None),
+                "in-flight HUD must not steal {flight_key:?}"
+            );
+        }
+        assert_eq!(InFlightToolbarItem::WeatherAndTime.shortcut_badge(), "Alt+W");
+        hud.modifiers = ModifiersState::ALT;
+        assert_eq!(hud.handle_key_press(KeyCode::KeyW), (false, Some(InFlightAction::OpenWeatherAndTime)));
     }
 }

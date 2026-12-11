@@ -14,7 +14,7 @@ use vello::kurbo::{
 };
 use vello::peniko::Fill;
 use winit::event::{ElementState, KeyEvent, MouseButton, WindowEvent};
-use winit::keyboard::{KeyCode, PhysicalKey};
+use winit::keyboard::{KeyCode, ModifiersState, PhysicalKey};
 
 use crate::fonts::{TextSpec, UiFonts};
 use crate::tokens;
@@ -80,6 +80,7 @@ impl AxisCalibration {
 pub enum ControlsAction {
     Back,
     SelectAxis(FlightAxis),
+    UpdateAxis(FlightAxis),
     ResetDefaults,
 }
 
@@ -278,6 +279,7 @@ pub struct ControlsCalibration {
     hovered_back: bool,
     hovered_reset: bool,
     cursor_position: Option<(f64, f64)>,
+    modifiers: ModifiersState,
     scale_factor: f64,
     cached_size: (u32, u32),
     cached_layout: ControlsCalibrationLayout,
@@ -300,6 +302,7 @@ impl ControlsCalibration {
             hovered_back: false,
             hovered_reset: false,
             cursor_position: None,
+            modifiers: ModifiersState::empty(),
             scale_factor: 1.0,
             cached_size: initial_size,
             cached_layout: ControlsCalibrationLayout::compute(initial_size.0, initial_size.1),
@@ -360,6 +363,10 @@ impl ControlsCalibration {
         }
 
         match event {
+            WindowEvent::ModifiersChanged(mods) => {
+                self.modifiers = mods.state();
+                (false, None)
+            }
             WindowEvent::CursorMoved { position, .. } => {
                 let (x, y) = (position.x / self.scale_factor, position.y / self.scale_factor);
                 self.cursor_position = Some((x, y));
@@ -367,6 +374,14 @@ impl ControlsCalibration {
                 self.update_hover(x, y);
                 let next = (self.hovered_back, self.hovered_reset, self.hovered_axis);
                 (prev != next, None)
+            }
+            WindowEvent::CursorLeft { .. } => {
+                let changed = self.hovered_back || self.hovered_reset || self.hovered_axis.is_some();
+                self.cursor_position = None;
+                self.hovered_back = false;
+                self.hovered_reset = false;
+                self.hovered_axis = None;
+                (changed, None)
             }
             WindowEvent::MouseInput { button: MouseButton::Left, state: ElementState::Pressed, .. } => {
                 if self.hovered_back {
@@ -386,22 +401,47 @@ impl ControlsCalibration {
             WindowEvent::KeyboardInput {
                 event: KeyEvent { physical_key: PhysicalKey::Code(code), state: ElementState::Pressed, .. },
                 ..
-            } => match code {
-                KeyCode::Escape => (true, Some(ControlsAction::Back)),
-                KeyCode::ArrowDown => {
-                    let idx = FlightAxis::ALL.iter().position(|&a| a == self.selected_axis).unwrap_or(0);
-                    let next = FlightAxis::ALL[(idx + 1) % FlightAxis::ALL.len()];
-                    self.selected_axis = next;
-                    (true, Some(ControlsAction::SelectAxis(next)))
+            } => self.handle_key_press(*code),
+            _ => (false, None),
+        }
+    }
+
+    pub(crate) fn handle_key_press(&mut self, code: KeyCode) -> (bool, Option<ControlsAction>) {
+        match code {
+            KeyCode::Escape => (true, Some(ControlsAction::Back)),
+            KeyCode::ArrowDown => {
+                let idx = FlightAxis::ALL.iter().position(|&a| a == self.selected_axis).unwrap_or(0);
+                let next = FlightAxis::ALL[(idx + 1) % FlightAxis::ALL.len()];
+                self.selected_axis = next;
+                (true, Some(ControlsAction::SelectAxis(next)))
+            }
+            KeyCode::ArrowUp => {
+                let idx = FlightAxis::ALL.iter().position(|&a| a == self.selected_axis).unwrap_or(0);
+                let prev = FlightAxis::ALL[(idx + FlightAxis::ALL.len() - 1) % FlightAxis::ALL.len()];
+                self.selected_axis = prev;
+                (true, Some(ControlsAction::SelectAxis(prev)))
+            }
+            KeyCode::ArrowLeft | KeyCode::ArrowRight => {
+                let idx = FlightAxis::ALL.iter().position(|&a| a == self.selected_axis).unwrap_or(0);
+                let dir = if code == KeyCode::ArrowRight { 1.0_f32 } else { -1.0_f32 };
+                let axis = &mut self.axes[idx];
+                let changed = if self.modifiers.shift_key() {
+                    let next = (axis.exponent + dir * 0.05).clamp(0.5, 3.5);
+                    let diff = (next - axis.exponent).abs() > 1e-6;
+                    axis.exponent = next;
+                    diff
+                } else {
+                    let next = (axis.deadzone + dir * 0.01).clamp(0.0, 0.45);
+                    let diff = (next - axis.deadzone).abs() > 1e-6;
+                    axis.deadzone = next;
+                    diff
+                };
+                if changed {
+                    (true, Some(ControlsAction::UpdateAxis(self.selected_axis)))
+                } else {
+                    (false, None)
                 }
-                KeyCode::ArrowUp => {
-                    let idx = FlightAxis::ALL.iter().position(|&a| a == self.selected_axis).unwrap_or(0);
-                    let prev = FlightAxis::ALL[(idx + FlightAxis::ALL.len() - 1) % FlightAxis::ALL.len()];
-                    self.selected_axis = prev;
-                    (true, Some(ControlsAction::SelectAxis(prev)))
-                }
-                _ => (false, None),
-            },
+            }
             _ => (false, None),
         }
     }
@@ -721,5 +761,44 @@ mod tests {
         assert!((cal.evaluate(1.0) - 1.0).abs() < 1e-5);
         assert!((cal.evaluate(-1.0) + 1.0).abs() < 1e-5);
         assert!(cal.evaluate(0.5) > 0.0 && cal.evaluate(0.5) < 0.5);
+    }
+
+    #[test]
+    fn cursor_left_clears_hover_and_arrows_tune_deadzone_and_exponent() {
+        use winit::dpi::PhysicalPosition;
+
+        let mut cal = ControlsCalibration::new();
+        let layout = cal.ensure_layout(1920, 1080).clone();
+        let back = layout.back_button_rect;
+        let (changed, _) = cal.handle_window_event(&WindowEvent::CursorMoved {
+            device_id: winit::event::DeviceId::dummy(),
+            position: PhysicalPosition::new((back.x0 + back.x1) * 0.5, (back.y0 + back.y1) * 0.5),
+        });
+        assert!(changed && cal.hovered_back);
+        let (left_changed, _) =
+            cal.handle_window_event(&WindowEvent::CursorLeft { device_id: winit::event::DeviceId::dummy() });
+        assert!(left_changed && !cal.hovered_back && cal.cursor_position.is_none());
+
+        let before = cal.active_calibration();
+        assert_eq!(
+            cal.handle_key_press(KeyCode::ArrowRight),
+            (true, Some(ControlsAction::UpdateAxis(FlightAxis::Pitch)))
+        );
+        assert!((cal.active_calibration().deadzone - (before.deadzone + 0.01)).abs() < 1e-6);
+
+        cal.modifiers = ModifiersState::SHIFT;
+        assert_eq!(
+            cal.handle_key_press(KeyCode::ArrowRight),
+            (true, Some(ControlsAction::UpdateAxis(FlightAxis::Pitch)))
+        );
+        assert!((cal.active_calibration().exponent - (before.exponent + 0.05)).abs() < 1e-6);
+
+        // Clamp deadzone at 0.0 and return unchanged when already at floor.
+        cal.modifiers = ModifiersState::empty();
+        for _ in 0..10 {
+            let _ = cal.handle_key_press(KeyCode::ArrowLeft);
+        }
+        assert_eq!(cal.active_calibration().deadzone, 0.0);
+        assert_eq!(cal.handle_key_press(KeyCode::ArrowLeft), (false, None));
     }
 }
