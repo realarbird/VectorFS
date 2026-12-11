@@ -1,0 +1,11 @@
+{
+  "action": "renew",
+  "agent": "antigravity",
+  "expires_at": "2026-12-11T05:27:34+00:00",
+  "reason": "Building before binary 4c6e8e58 and running Step 7b full verify + Gate 7.4",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "b56cf93cbdb34d619c04fabb27f15921",
+  "updated_at": "2026-12-11T04:57:34+00:00"
+}
