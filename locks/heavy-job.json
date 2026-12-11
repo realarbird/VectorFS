@@ -1,10 +1,10 @@
 {
   "agent": "antigravity",
-  "expires_at": "2026-12-11T05:50:00+00:00",
-  "reason": "Completing workspace test tally and preparing Gate 7.4",
+  "expires_at": "2026-12-11T06:09:58+00:00",
+  "reason": "Running remaining crate tests and Gate 7.4",
   "resource": "heavy-job",
   "schema_version": 1,
   "state": "held",
   "token": "b56cf93cbdb34d619c04fabb27f15921",
-  "updated_at": "2026-12-11T05:20:00+00:00"
+  "updated_at": "2026-12-11T05:39:58+00:00"
 }
