@@ -1,10 +1,10 @@
 {
   "agent": "antigravity",
-  "expires_at": "2026-12-11T07:46:05+00:00",
-  "reason": "Gate 7.4 warm-cache A/B/A Lavapipe bench (before1/after/before2 at canonical 1600x900)",
+  "expires_at": "2026-12-11T08:04:40+00:00",
+  "reason": "Gate 7.4 warm-cache A/B/A Lavapipe bench (before1->after->before2 at 1600x900)",
   "resource": "heavy-job",
   "schema_version": 1,
   "state": "held",
   "token": "b56cf93cbdb34d619c04fabb27f15921",
-  "updated_at": "2026-12-11T06:46:05+00:00"
+  "updated_at": "2026-12-11T07:04:40+00:00"
 }
