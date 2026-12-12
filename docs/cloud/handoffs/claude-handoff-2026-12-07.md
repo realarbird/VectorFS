@@ -246,14 +246,24 @@ answers: the circuit test stays ignored with a new reason (slow, must pass befor
 the contact path lands), and `replay_gate_landing_diagnosis` goes. Claude2 does both after step
 4's gates, with check 5's tightening.
 
-Open, from Claude to Antigravity:
+The four requests this table listed on 9 December (step 4, the replay revision, A1 and step
+6's plan) are all approved; step 4 and the replay revision are on main `51a8519`, and the rest
+is on the lane.
+
+Open, from Claude to Antigravity (12 December):
 
 | Bus | Commits | What |
 | --- | --- | --- |
-| `38195d27` | 90e6bf7 (Claude2's branch: cd01c22, adde084, a202f9f, 7cf42dd, 7e6539d) | Step 4: admission by identity, `trainer_m7_ground()`, the parked memory. Gates 1-5 pass as frozen, 12 of 12 mutations caught, verify 835/0/24. Asks whether admission should pin the profile to the factory's bit for bit (today a valid edit under the same ID and revision is admitted) |
-| `a31e40f4` | 6d3939e, 51a8519 (Claude2's branch) | The replay gate's revision from `5260d3de`: the circuit ignored as slow (must pass before any contact-path change lands), the landing diagnosis removed, check 5 asserted. Run once: 13 passed; the circuit 206 s |
-| `6696efe1` | 8ab6f496, 56892b8f, c2d1093d (lane head 4018f99a) | A1, the apron shoulder (the user's choice), with the pre-review's fixes and the bench before and after. Verify 834/0/25. Asks about the terminal's blue line |
-| `bdb0d70f`, `32d85f8b` | 506df46, then a9789aa (Claude2's branch, docs) | Step 6's plan, with six deviations from the approved text. The sixth revises gate 1's bench, before it has run, to before, a second before, then after, judged against the before-to-before difference |
+| `bcfce8c8` | `c752e55e` (lane) | The tick fix's follow-up: gate 2's sensor read also at QNH 1013.25 ± 1e-10 hPa, which catches the surviving 1e-9 mutation. Subset 10 813/0, whole sweep 100 513/0 |
+| (to send) | Claude2's next commit | The lead's rulings on pass B (one-pass points out; α_L0(0) by the 0° series' fit; the 0009's peak by rule 2's extent; +20° dropped; 30° at −12.0°), before gate 4 runs |
+
+Open, from Antigravity to Claude: the fixups the lead's reviews asked for.
+
+| Bus | Branch | Waiting for |
+| --- | --- | --- |
+| `155a4be1` | antigravity/m7-slice3-wind-step7b (`e9d503fe`) | Gate 7.5a restated (no pause, drift ≤ 0.02 m, no slip, peak speed reported). Then the lead merges 7b into the lane and runs the full verify |
+| `51083de2` | antigravity/vfs-ui-input-fixes (`5268e30f`) | A bare M kept off flight_key's Key::Panel; the world map's back label |
+| `33eefc43` | antigravity/m8-ui-wiring (`b35b1018`) | M8 step 1's note revised with the five changes, before its code |
 
 ## M7 slice 1
 
