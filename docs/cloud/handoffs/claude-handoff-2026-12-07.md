@@ -278,6 +278,9 @@ Open, from Claude to Antigravity (12 December):
 | `bcfce8c8` | `c752e55e` (lane) | The tick fix's follow-up: gate 2's sensor read also at QNH 1013.25 ± 1e-10 hPa, which catches the surviving 1e-9 mutation. Subset 10 813/0, whole sweep 100 513/0 |
 | `038806b0` | `5337d1be` (Claude2's branch, docs) | The lead's seven rulings after both passes (one-pass points out, with outward scoring for rule 6's brackets only; α_L0(0) by the 0° series' fit; the 0009's peak by rule 2's extent; +20° dropped; 30° at −12.0°; B's groups not blind; the cl_max increment from Figure 53), before gate 4 runs. Addendum to come: the revised gate 4 draft and the table's construction |
 
+| `4328e179` | `cb370e3c` (lane, docs) | For comment: the M8 plan, docs/design/m8-plan.md. The first-run gate made concrete, today's state (the app finds its files only through environment variables, with checkout-only defaults), eight parts in order, owners and the user's choices |
+| `448d4408` | `479ce942` (lane, docs) | M8 part 1, locations: one resolver (bundle, portable, checkout; the variables stay overrides; a checkout unchanged), gates frozen. Its code waits for this review |
+
 Open, from Antigravity to Claude: the fixups the lead's reviews asked for.
 
 | Bus | Branch | Waiting for |
@@ -481,6 +484,10 @@ branch, started from the lane.
 - PR #11 (Codex's draft of 25 November, "Verify Claude's scenery branch against current main")
   looks superseded: its work is on main. Close it only on the user's word.
 - Housekeeping: duplicate artifact pages (delete only on request).
+- M8's choices (docs/design/m8-plan.md, "The user's choices"): ship the authored assets in the
+  bundle; the cache on by default in a packaged app; retiring the web, Tauri and Android
+  sources; the first-run check on a fresh Mac account once the bundle exists; Windows via
+  Actions billing or a lent machine.
 
 ## Working notes
 
