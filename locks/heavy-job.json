@@ -1,10 +1,10 @@
 {
-  "agent": "antigravity",
-  "expires_at": "2026-12-11T09:23:20+00:00",
-  "reason": "Gate 7.4 warm-cache A/B/A closing before2 pass at 1600x900",
+  "agent": "claude",
+  "expires_at": "2026-12-12T14:55:54+00:00",
+  "reason": "review step 7b e9d503fe: app m7 tests, wind and lifecycle suites",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "b56cf93cbdb34d619c04fabb27f15921",
-  "updated_at": "2026-12-11T09:23:20+00:00"
+  "state": "held",
+  "token": "ae070cecf171485a91010c0c535f623e",
+  "updated_at": "2026-12-12T13:25:54+00:00"
 }
