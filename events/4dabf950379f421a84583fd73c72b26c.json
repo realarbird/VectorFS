@@ -1,0 +1,11 @@
+{
+  "action": "renew",
+  "agent": "claude",
+  "expires_at": "2026-12-13T00:08:37+00:00",
+  "reason": "M8 part 1 locations: build, gates, mutations, full verify, cross-check",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "a01690b3f2d84fecab51c8e7e883d36e",
+  "updated_at": "2026-12-12T21:38:37+00:00"
+}
