@@ -1595,8 +1595,8 @@ agreement as independent.
   deflection both passes read, and compares the two passes' cl_max and increment at each
   deflection. It requires the increment from 0° to 30°, the flaps' range;
 - reports page 202's cl_max as the cross-check and no longer requires it:
-  - its highest both-read symbol at each deflection, beside Figure 53's, with any difference
-    over rule 7's 0.1 marked for the lead;
+  - its highest symbol read as (a) in both passes at each deflection (fix 2, below), beside
+    Figure 53's, with any difference over rule 7's 0.1 marked for the lead;
   - where a series' highest symbol is read in one pass only;
 - derives page 202's factors in each pass (r, N₊, N₋ with its deflections, and the entries) and
   reports them, with any difference between the passes in N₋'s deflections. −15° is the one at
@@ -1609,34 +1609,101 @@ agreement as independent.
     entry alone at 30°, symmetric to the bit, with no node at ±20° (ruling 4);
   - no table has a node at +20° (the fill rule).
 
-**Three tests fail as drafted, on purpose, until the held reads are made:**
-- the derived-value test and the control tables' test require α_L0 at 0° and +30°;
-- the joins wait on cm_s.
+**Two tests fail as drafted, on purpose, until the held reads are made:** the derived-value test
+and the control tables' test require α_L0 at 0° and +30°.
 
 The list of zero-lift angles the rules leave unread holds only +20° (the fill rule). It's fixed
 before the gate runs.
 
-**Questions the draft raises,** none in gate 4's text:
+### The lead's answers to the draft's questions (12 December, for Antigravity)
 
-1. **How the table's α nodes merge the charts.** The lift, moment and drag charts are read at
-   different angles, and the merge decides two checks:
-   - whether "the table holds the first pass" can be checked node by node for cm and cd (the
-     draft checks cl only);
-   - what "the measured cm_s" at α_s is.
-2. **Gate 4's windows.** "From −2° to 6°", "from −4° to 8°", "from −8° to 8°" and "|α| ≤ 8°"
-   are taken over nominal test angles, as ruling 2's window is stated. Otherwise the 2412's
-   symbol at −2.03° falls out of "from −2°".
-3. **Provenance per polar.** The draft takes one entry per polar, Published, with the extension
-   named in its method. Two entries per polar would split the digitized data from the extension.
-4. **The controls' signs.** They need the profile note's table of signs, which goes in with the
-   profile commit.
-5. **Page 202's factors** (r, N and the entries) have no tolerance in gate 4. The draft reports
-   them and doesn't gate them. Only the angles and cl values they come from are gated. Figure
-   53's increment is a difference of two cl values, and the draft compares it at 0.02, as a cl
-   value.
+These go to Antigravity with the rulings, as an addendum to the review request on `5337d1b`.
+
+1. **Merging the charts.**
+   - The table's α nodes are the lift chart's both-read symbols, with pass A's α and cl.
+   - **cm at a node** is linear in α between the nearest both-read moment symbols on either
+     side, with pass A's values. Where a node has no both-read moment symbol on one side, cm
+     holds the nearest both-read value there and is flagged Estimated.
+   - **cm_s** is the table's cm at α_s under that rule. α_s stays at the last measured lift
+     point (answer 4), since moving it would discard measured lift.
+   - **cd at a node** is linear in cl along the pre-stall branch of pass A's both-read drag
+     polar symbols, at the node's cl. From cl_max to α_s it stays Estimated, as item 4 states.
+   - So "the table holds pass A" is checked node by node for cl, cm and cd: each value is pass
+     A's read, or this rule applied to pass A's reads.
+2. **Windows over nominal test angles: yes.**
+   - A frozen window is a window of test angles. Taking it over read angles would make
+     inclusion depend on reading error, as the 2412's −2.03° shows.
+   - The draft prints any symbol in a window more than 0.3° from its nominal angle.
+   - **Disclosed:** this reading was settled after the reads.
+3. **Provenance: one entry per polar, Published.**
+   - That's the approved types' "one for each polar". Its text names the digitized range, and
+     the extension's method and range.
+   - The control tables are Estimated, as answer 5 says.
+   - The body, interference and warning values are the "Estimated for the rest".
+4. **The signs table goes in with the profile commit.**
+5. **r, N and the entries are reported, not gated.**
+   - Adding a tolerance now, with the values known, would be a gate change after the data.
+   - The angles and cl values they come from are gated at gate 4's 0.25° and 0.02.
+   - **For Antigravity:** 0.25° on α_L0 allows about 9% in the +5° entry between passes
+     (0.25° over 0.550 × 5° = 2.75°), so the entries' agreement isn't gated.
+
+### The draft's fixes (the lead's review of `6997915`)
+
+1. **Page 202's points are paired by identity, not by position.**
+   - Page 202's points carry no label or seed in the pass files, and the files stay as read. So
+     the draft pairs them by nominal test angle, since a series has one symbol per test angle.
+   - In each file, every symbol's nominal angle must be unambiguous (within 0.45° of a whole
+     degree) and distinct within its series, or the test fails.
+   - The three symbols only one file holds are named in the draft: pass A's 0° circles at −8°
+     and −10° (scored for rule 6), and pass B's +30° triangle at −16°. Each must be labeled in
+     its file. Any other symbol in one file only fails the test.
+2. **cl_max on page 202 and Figure 53 takes only points read as (a) in both passes,** as the
+   2412's does.
+   - The 0009 is unchanged. Rule 5 (the lead, 10 December) lets its (b) groups count up to the
+     peak, and ruling 3 makes the group at 12.3° its cl_max.
+3. **Figure 53** (in `423e709`):
+   - its pairs are in the digitizing test at gate 4's tolerances;
+   - the increment is derived in each pass;
+   - the deflections the flaps need, 0° to 30°, are a required list;
+   - page 202's cl_max is a printed cross-check, with rule 7 run the other way;
+   - the "202 cl_max: unread" failure is gone.
+4. **The merge rule.**
+   - `measured_cm_s` is the table's cm at α_s under answer 1.
+   - The table test checks, from one α_s to the other, that:
+     - the table's nodes are exactly the lift reads, with α and cl to the bit;
+     - cm and cd follow the rule within 1e-12.
+   - It prints every cm held from the nearest symbol, and every node past cl_max, whose cd is
+     Estimated. The polar has one provenance entry (answer 3), so the draft reads "flagged
+     Estimated" as named in that entry's text.
+   - The 0009's table is checked as mirrored to the bit: cl and cm odd, cd even.
+   - Moment symbols past the stall count only if read as (a) in both passes, as lift points
+     do. Past the stall means past the 2412's cl_max, and past the 0009's peak (rule 5).
+
+### Open questions
+
 6. **Figure 53's deflections** are taken at their nominal settings (the labels −20° to 60°), as
    page 202's are, not at the read x. The read x is within 0.35° of the label at every point.
 7. **The increment's transfer.** The draft reads "scaled by the trainer's τ over 0.550" as
    scaling the increment's value, at the same deflection, by τ(0.26) / 0.550. 0.550 is the
    note's figure for page 202's τ, so the draft uses it as written, not Glauert's τ for 0.20c
    recomputed.
+8. **Where the merge rule has no bracket.**
+   - **cd at a node beyond the drag polar's both-read range.** The rule interpolates in cl, so
+     a node whose cl lies outside the polar's both-read range has no cd under it. The draft
+     prints these nodes and doesn't check them. They are:
+     - the 2412's 3.1M point at −8.26° (cl −0.631, against the polar's lowest both-read cl,
+       −0.613);
+     - every node of its 5.7M negative branch;
+     - its cl_max node (1.556, against 1.519), unless "from cl_max to α_s" includes cl_max
+       itself.
+
+     Holding the nearest value, as cm does, would give the drag at cl −0.613 to every node
+     down to −18.32°, past the negative stall. So this needs a stated rule, such as the
+     negative side's counterpart of "from cl_max to α_s, Estimated".
+   - **The 0009's mirror.** The draft takes the 0009's moment and drag symbols on the positive
+     side together with their mirror images (cm odd, cd even), since the table mirrors the
+     positive side. The images then bracket the nodes below the first positive symbol: the
+     moment's at 2.13° and the drag's at cl 0.576 (its 0.108 and 0.119 are each read in one
+     pass only). Without the images, cm and cd there would be held and flagged Estimated.
+     - For cd, the two readings give the same value: flat between ±0.576.
+     - For cm, they differ: interpolation through zero, against holding the 2.13° value.
