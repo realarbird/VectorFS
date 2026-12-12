@@ -74,8 +74,14 @@ shadow and terrain work, and the w1-w5 capture recipe.
       cd interpolates in cl on the pre-stall branch; windows run over nominal test angles;
       one Published provenance entry per polar; page 202's r, N and entries are reported, not
       gated (0.25° on α_L0 allows about 9% at +5°).
-    Claude2 wrote the first six into the note at `0af3b228` and is adding the rest, then drafts
-    step 2's plan and gates (docs only) while the review runs. The lead sends
+    - Figure 53's deflections by label; 0.550 is τ(0.20) from the profile's own Glauert
+      function; the increment's two-pass difference is reported, not gated;
+    - cd past the polar's both-read range holds its end value to cl_max's (cl_min's) angle, then
+      Viterna's drag anchored there to α_s, both Estimated; the 0009's merge uses the mirror
+      images, so cm(0) = 0.
+    In Antigravity's review: bus `038806b0` on `5337d1be`. The addendum (`b19b54b8` and
+    Claude2's next commit, the revised gate 4 draft and the construction answers) follows on the
+    same thread. Then Claude2 drafts step 2's plan and gates (docs only). The lead sends
     Antigravity one review request on that commit. The reads, the fit and the profile commit
     wait for Antigravity's ruling; gate 4's tests are drafted unrun.
 - **Latest (10 December, evening).** The lane through `db5b51da` (A1, the kit seat and step 6,
