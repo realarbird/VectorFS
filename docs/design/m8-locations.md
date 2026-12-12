@@ -1,7 +1,13 @@
 # M8 part 1: locations
 
-The lead's note for part 1 of `docs/design/m8-plan.md`, 12 December 2026. The gates below are
-frozen with this note, before any code. The code waits for Antigravity's review of the note.
+The lead's note for part 1 of `docs/design/m8-plan.md`, 12 December 2026. The gates below were
+frozen with this note at `479ce942`, before any code. Antigravity has sent nothing since 11
+December, so the code is written after the gates were frozen but before the note's review. It
+lands only once Antigravity approves both.
+
+Two clarifications, made before any code (12 December, evening): case 7 names the path the
+first mutation needs, and case 8 applies to the default cache, since an override stays exact
+(gate 2).
 
 ## The problem
 
@@ -96,9 +102,12 @@ is drawn differently. The bundle and portable defaults take effect only in part 
       - Linux with only `HOME=/h` gives `/h/.cache/vectorfs`;
    6. a bundle or portable install whose platform variables are all missing: `cache` is none,
       with no panic;
-   7. a folder that's named `MacOS` but not inside `Contents` of a `.app`, and a portable folder
-      without `data`, are both checkouts;
-   8. in a bundle, `cache` never lies inside the `.app`.
+   7. these are all checkouts:
+      - a folder that's named `MacOS` but not inside `Contents` of a `.app`, including
+        `/x/Foo.app/Other/MacOS/vectorfs`;
+      - a portable folder without `data`;
+   8. in a bundle, the default `cache` never lies inside the `.app`: a `HOME` inside the bundle
+      gives none. An override is the user's choice and stays exact (gate 2).
 2. **Overrides are exact.** Case 1.2 and case 1.4 assert path equality, not a prefix.
 3. **No production code reads the three variables outside `locations.rs`.** A scratch grep over
    `crates/*/src`, excluding `#[cfg(test)]` modules, is run once and its output is quoted in the
