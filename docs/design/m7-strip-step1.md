@@ -1335,3 +1335,48 @@ These are reported, not gated. Both passes read them.
    - 30° crosses zero at −12.0°, not −13.1°.
    - The peak's spread: condition 2 holds by template centers in both passes, but not by rule
      2's extent.
+
+## The lead's decisions on pass A's findings (12 December)
+
+The lead answered pass A's four findings before pass B's report and the correction above
+reached them. None of the answers changes a committed rule.
+
+1. **+20°'s fill rule**, written here before gate 4 runs, for Antigravity's review.
+   - +20°'s zero-lift angle stays unread under rule 1. A real right-pointing triangle touching
+     the symbol is the case rule 1 is for.
+   - If pass B singles it out, the table takes pass B's value, flagged single-pass. Gate 4's
+     two-pass agreement doesn't apply to that point, and it's reported.
+   - If neither pass reads it, the 20° node is dropped from page 202's factor table. The table's
+     own linear interpolation between 15° and 30° spans it, as the sim interpolates 25° between
+     its neighbors. The gap is flagged, and the triangle-based reading (α_L0 −12.83°, r 0.764)
+     is reported beside it. No 20° value is invented.
+
+   **Neither pass reads it.** In pass B the triangle at −14.28° fails rule 1 again, so the 20°
+   node is dropped. The elevator's and rudder's 20° entry is the mean of the two signs, and one
+   sign is missing. I read the rule as dropping that node too, so their 25° would interpolate
+   between 15° and 30°. That's for the lead to confirm.
+2. **30° crosses zero at −12.00°, from its symbols.** Pass 1's −13.1° was exploration.
+   - Pass B confirms it: −11.982°.
+   - At negative angles the 30° curve lies below the 20° one.
+   - r falls from 15° to 30°: 0.800 to 0.459 with pass A's α_L0(0) as first committed, and
+     0.796 to 0.457 in pass B. A plain flap losing effectiveness past about 20° is physically
+     plausible, so it isn't smoothed.
+3. **0°'s zero-lift angle.** The lead's answer was that rule 6's nearest read symbols give
+   −4.423°, with −4.495° (the adjacent pair) reported beside it and the shift in N₊ and N₋ going
+   into the provenance. The correction above overtakes this: in pass A neither pair reads. The
+   lead decides what replaces pass A's α_L0(0).
+
+   The same comparison in pass B:
+   - The nearest reads give −4.450°. The adjacent pair (−4.937° and −3.945°, the second unread)
+     gives −4.502°.
+   - N₊ moves from 0.833 to 0.821 and N₋ from 0.887 to 0.904.
+   - With −4.502°, −15°'s raw factor is more than 0.03 from −10°'s, so it leaves N₋'s fit.
+   - The entries move by at most 0.012 (−15°: 0.971 to 0.960).
+4. **The 2412's lift chart against its polar.** The two charts genuinely differ. That stays
+   stated, not used.
+
+   The lead asked for the report's own tabulated α_L0 as a third cross-check, and Report 824
+   doesn't tabulate one. Its Figure 37 plots measured zero-lift angles at R = 6 × 10⁶, and isn't
+   read here. Its text gives four-digit sections' angles as about 0.93 of thin-airfoil theory's,
+   which gives −1.93° from −2.08°. That sits beside −2.454° (pass A), −2.446° (pass B) and
+   −2.215° (with the polar's cl), and isn't used.
