@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-12T13:47:15+00:00",
-  "reason": "review step 7b e9d503fe: app m7 tests, wind and lifecycle suites",
+  "expires_at": "2026-12-12T14:53:42+00:00",
+  "reason": "cross-check lane head 248121c6 (4c6e8e58, c752e55e) on Windows and macOS",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "ae070cecf171485a91010c0c535f623e",
-  "updated_at": "2026-12-12T13:47:15+00:00"
+  "state": "held",
+  "token": "e6062dd0653647418d1d69eeca1d45ea",
+  "updated_at": "2026-12-12T13:53:42+00:00"
 }
