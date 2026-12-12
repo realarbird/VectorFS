@@ -1027,12 +1027,11 @@ fn merged_cd(
     cl: f64,
 ) -> (f64, CdFrom) {
     const CD_MAX: f64 = 2.01;
-    // Past the polar's high end, the highest both-read cd; past its low end, the cd of the
-    // lowest both-read cl (the lead's words, question 8(a)).
-    let highest_cd = polar_cd.iter().map(|q| q.1).fold(f64::NEG_INFINITY, f64::max);
+    // Past either end of the polar, the end's value: the cd at its highest or its lowest
+    // both-read cl, on the pre-stall branch (the lead, on 9ca83c5). Neither side depends on
+    // where the polar's largest cd sits.
     let pre_stall = |cl: f64| match merged(polar_cd, cl) {
         (cd, true) => (cd, CdFrom::Polar),
-        (_, false) if cl > polar_cd[0].0 => (highest_cd, CdFrom::Held),
         (cd, false) => (cd, CdFrom::Held),
     };
     let anchor = if x > extremes.1 {

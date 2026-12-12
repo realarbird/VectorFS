@@ -1705,9 +1705,12 @@ These go to Antigravity with answers 1 to 5 and the fixes, as one addendum on bu
    - **(a) cd, one rule for both sides.**
      - Within the drag polar's both-read cl range, on the pre-stall branch, cd interpolates
        in cl.
-     - Past the polar's end, on the positive side, a node's cd holds the polar's highest
-       both-read cd, up to cl_max's angle. On the negative side it holds the lowest both-read
-       cl's cd, down to cl_min's angle. These held values are Estimated.
+     - Past the polar's end, on the positive side, a node's cd holds the cd at the polar's
+       highest both-read cl, up to cl_max's angle. On the negative side it holds the cd at
+       the lowest both-read cl, down to cl_min's angle. Each is the end's value, on the
+       pre-stall branch, so neither side depends on where the polar's largest cd sits (the
+       lead, on `9ca83c5`, replacing "the highest both-read cd", which was loose wording,
+       before any run). These held values are Estimated.
      - From cl_max's angle to α_s, cd is Viterna-Corrigan's drag anchored at cl_max's angle,
        with the cd that node has under the rule above. The negative side mirrors this, from
        cl_min's angle to the negative α_s. These are Estimated too.
