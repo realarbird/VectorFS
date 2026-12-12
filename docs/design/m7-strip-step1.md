@@ -1067,7 +1067,7 @@ to 1.4) when I proposed it. Antigravity judges the rule with that in view.
 - **Condition 2's spread is measured two ways.** By the template centers, the spread is 0.003
   (one center), the figure the lead accepted. By rule 2's extent (21 px less 16), it's 0.014,
   because the square's outline is larger than a circle's. Both are stated here for Antigravity.
-  The peak is read as (b) on the centers.
+  The peak is read as (b) on the centers. (Superseded: see ruling 3 after both passes.)
 
 ### Pass A's reads
 
@@ -1243,7 +1243,7 @@ rule 7's 0.1.
   - B reads cl 0.121 (cd 5.29 × 10⁻³). In A a diamond scored within 0.03.
 - **The peak.** The template centers are circle 1.3193 and square 1.3234, 0.004 apart. By rule
   2's extent the spread is 0.0055, just over condition 2's 0.005; in pass A it was 0.014. B reads
-  the peak as (b) on the centers, as A did.
+  the peak as (b) on the centers, as A did. (Superseded: see ruling 3 after both passes.)
 - **cl_max** 1.3193 at 13.33° (A, 1.3175); strict 0.787 at 7.35°; 11 (b) groups on the positive
   side, as in A.
 - **The largest |cm| from −8° to 8°** is 0.0007.
@@ -1380,3 +1380,162 @@ reached them. None of the answers changes a committed rule.
    read here. Its text gives four-digit sections' angles as about 0.93 of thin-airfoil theory's,
    which gives −1.93° from −2.08°. That sits beside −2.454° (pass A), −2.446° (pass B) and
    −2.215° (with the polar's cl), and isn't used.
+
+## The lead's rulings after both passes (12 December)
+
+The lead made these rulings after both passes were read, and after the correction above. Each
+goes to Antigravity before gate 4 runs, and the lead sends the review request on this commit.
+
+- **The assembler fix is accepted.** It applies committed rule 1 as written. `112fb45` stays in
+  history as what pass A read before pass B.
+- **Nothing here is applied to the pass files.** They stay as each pass read them, and gate 4's
+  tests apply the rulings.
+- **No new derived value is computed here,** so no rule is judged by its results.
+
+They supersede the earlier sections where those differ: pass A's and pass B's statements that
+the 0009's peak is read as (b), and the single-pass case of +20°'s fill rule.
+
+### 1. Only points both passes read count (fail closed)
+
+- **A point enters the table, a fit or a derived value only if both passes read it,** as (a) or
+  (b).
+  - A point read as (a) in one pass and (b) in the other counts as read in both. It's reported
+    under coincident rule (c), and the table holds pass A's value. That's the 2412's lift at
+    1.97°.
+  - A point only one pass reads is listed with its pass and value. It's out of everything, in
+    both passes.
+- **In each pass, the rules apply to both-read points only:**
+  - rule 6's nearest read on each side is the nearest symbol both passes read;
+  - cl_max is the highest both-read point the rules allow;
+  - the flat plate's cd_min is the least both-read cd.
+- **Gate 4 compares the two passes' values computed this way.**
+
+**The points only one pass reads:**
+
+| Chart | Point | Pass | Value |
+|---|---|---|---|
+| 0009 drag | cl 0.108 | A | cd 5.74 × 10⁻³ |
+| 0009 drag | cl 0.121 | B | cd 5.29 × 10⁻³ |
+| 202, 0° near zero | −5.989° | B | −0.1600 |
+| 202, 0° near zero | −4.937° | B | −0.0526 |
+| 202, +10° near zero | −6.030° | A | 0.3073 |
+| 202, +30° near zero | −14.406° | A | −0.2072 |
+| 202, +30° near zero | −16.296° | B (never scored in A) | −0.4394 |
+| 202, −20° near zero | 6.167° | B | 0.0780 |
+| 202, 0° peak | 14.397° | B | 1.4466 |
+| 202, 0° peak | 18.465° | A | 1.5241 |
+| 202, +10° peak | 18.290° | B | 1.7129 |
+| 202, +20° peak | 16.256° | B | 1.8154 |
+
+Among the 0009's negative-side report items, the circle's and square's drag at cl −1.08 are
+read in B only. They're report items, not used.
+
+**The consequences:**
+
+- **The 0009's two lowest drag circles** are both out.
+- **Page 202's 0° peak.** No circle there is read in both passes: A reads 18.47° only and B
+  reads 14.40° only. So the highest circle both passes read is below 14.4°, where neither pass
+  scored.
+- **+30°'s lower bracket.** No triangle below zero is read in both passes. A reads −14.406°,
+  which B doesn't. B reads −16.296°, which A never scored, because A's −14.406° read.
+- **−20°'s upper bracket** in B moves from 6.167° (B only) to 8.195°, which both passes read.
+- **The 0° series near zero** has one both-read symbol, −2.86°. Under ruling 2, α_L0(0) no
+  longer uses rule 6.
+
+**What this needs from Antigravity.** In two places, the nearest both-read symbol lies beyond
+what one pass scored. I propose that in that case each pass scores further symbols of the series
+under the committed rules, outward one at a time, until a symbol is read in both or the series
+ends. It applies:
+- at the 0° peak, below 14.4°, in both passes;
+- to +30°'s −16.296° triangle, in pass A.
+
+These reads are held until Antigravity rules.
+
+**The cl_max increment** is cl_max(δ) − cl_max(0) on page 202. If no 0° peak circle turns out
+to be read in both passes, the increment has no reference on page 202. Figure 53 reads cl_max
+at 0° in both passes, but using it would be a rule change. I raise it now, before any read.
+
+### 2. Pass A's α_L0(0): a fit, for Antigravity
+
+Taking page 202's factors from pass B alone (option (a)) is out, because nothing would bound
+them.
+
+Taking the reference from another test (option (b)) is out too:
+- s(δ) = α_L0(0) − α_L0(δ) needs both angles from one test, so that test's own offset cancels.
+- A reference from another test puts the two tests' difference, e, into every shift.
+- N removes a scale, not an offset. r(δ) gains e / (0.550 δ), which is largest at ±5°, and those
+  deflections set N.
+- Gate 4 bounds the reading error, not e.
+
+**Option (c), one rule change, for Antigravity:**
+
+- α_L0(0) is the zero-lift intercept of a least-squares line through the 0° series' both-read
+  symbols in a stated linear-range window, in each pass. That's the polars' own linear-range fit,
+  applied to the unflapped series.
+- Rule 6 stays for every δ ≠ 0.
+
+**The window, stated before anything is computed with it:**
+
+- The 0° series' symbols at nominal test angles from −2° to 6° inclusive. A symbol's nominal
+  angle is its read α rounded to the nearest degree. The test angles fall within about 0.15° of
+  whole degrees, so the rounding is unambiguous.
+- That's gate 4's lift slope window for the 2412 and the 0009, chosen before this chart was
+  read.
+- The fit is ordinary least squares of cl on α. α_L0(0) is the line's zero-cl intercept.
+- On the 0° series the window starts about 2.4° above zero lift, so the intercept is
+  extrapolated. A window centered on zero lift would extrapolate less. But it would be chosen on
+  this chart, where the symbols near zero are already read, so I've stated the polars' window
+  instead.
+
+None of the 0° series' symbols in this window has been scored in either pass. They're read in
+both passes, under the committed rules, only after Antigravity rules. Then the fit is computed.
+
+**B's rule 6 bracket at 0° (−4.450°) is reported against B's fit,** as a non-gate item. That's
+the method mismatch between the reference angle and the deflected ones.
+
+**If Antigravity declines, option (d):**
+- the factor table is Estimated, at 1 for every deflection (Glauert's shift, unreduced);
+- its provenance says, as answer 5 does, that this overstates 30° of flap by about a third.
+
+The cl_max increment doesn't use α_L0, so it stays as planned, subject to the 0° peak above.
+
+### 3. The 0009's peak isn't a (b) read in either pass
+
+- Condition 2 says "the spread", and rule 2 defines the spread as the extent less one symbol's
+  outer height. By that, the peak's spread is 0.014 in A and 0.0055 in B, both over 0.005. So
+  the peak isn't a (b) read in either pass, and only (a) counts there.
+- The lead set 0.005 after I gave 0.003, which was measured by template centers. The lead
+  applies the committed text, not what they may have meant.
+- **The 0009's cl_max** is the highest both-read point below the peak: the (b) group at 12.3°,
+  read in both passes. Its value isn't restated here. Whether it falls in gate 4's 1.2 to 1.4 is
+  gate 4's to say.
+- **The peak is reported beside it,** with:
+  - its centers: in A, circle 1.3243 and square 1.3216; in B, circle 1.3193 and square 1.3234;
+  - its spreads: 0.014 in A and 0.0055 in B by rule 2's extent.
+- The pass files still mark the peak (b). Pass A's count of 11 (b) groups includes it.
+- **Rule 2 overstates the spread of a group whose symbols differ in size,** such as a circle and
+  a square. A centers measure for mixed groups would be a rule change for Antigravity, and it
+  would apply to every mixed group, not only the peak.
+
+### 4. +20°: unread in both passes
+
+The fill rule above stands:
+- the 20° node is dropped, so 15° to 30° interpolates;
+- the triangle's reading (α_L0 −12.83°, r 0.764) is reported beside it.
+
+Ruling 1 supersedes the case where pass B alone read it. B didn't, so that case never applied.
+Whether the elevator's and rudder's 20° node is dropped too is still with the lead.
+
+### 5. 30° crosses zero at −12.0°
+
+- The gated passes read symbols, not line crossings, as `dfb51f9` said they would, and both
+  agree: −11.998° and −11.982°.
+- This supersedes the −13.1° in `dfb51f9` and in the lead's 10 December answer.
+- At negative α the 30° curve lies below the 20° one, as found.
+- Under ruling 1, the lower bracket is still to be settled (above).
+
+### 6. B's (b) groups weren't read blind
+
+B's (b) groups were read on crops centered on A's columns, with A's numbers known. They count as
+read in both passes. Gate 4's results list them as a separate class and don't claim their
+agreement as independent.
