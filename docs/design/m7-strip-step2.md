@@ -1,6 +1,7 @@
 # M7 slice 2, step 2: the strip evaluator over the frozen profile (plan and gates, before code)
 
-Claude2, 12 December 2026, for the lead's review. This note plans step 2 of
+Claude2, 12 December 2026. The lead approved it on `1218ae1` the same day, with the answers in
+"The lead's answers", below, folded into the text. This note plans step 2 of
 m7-strip-aerodynamics.md's order: "The evaluator, test-only: geometry, polars, local flow, the
 lifting line, ground effect. Gates 2-4. A diagnostic comparison with the legacy evaluator across
 α, β and controls, reported and not gated."
@@ -16,8 +17,9 @@ frozen.
 
 ## Before any code
 
-- **This note is approved**, with its answers. Six things in it change approved text, each
-  marked **Changes approved text** where it's proposed:
+- **This note is approved** (the lead, on `1218ae1`), with its answers. Six things in it
+  change approved text, each marked **Changes approved text** where it's proposed, and the
+  lead accepted all six:
   - the linear solve is factored per evaluation (item 5);
   - B's updates are undamped (item 5);
   - D is preconditioned (item 5);
@@ -59,9 +61,8 @@ frozen.
   - the legacy comparison, with Cn_β against a margin (the lead's answer 6 asks step 2 to
     state it);
   - the cost.
-- **Five questions** need the lead's answer before code: B's update rule, D's preconditioning,
-  the controls' pitching moment, the image floor, and the tail's and fin's circulation
-  equation.
+- **Five questions**, all answered by the lead: B's update rule, D's preconditioning, the
+  controls' pitching moment, the image floor, and the tail's and fin's circulation equation.
 
 ## What step 2 builds
 
@@ -159,9 +160,13 @@ frozen.
 
   - S(α_e) is a C¹ weight. It rises by smoothstep from 0 at α_L0 − 5° to 1 at α_L0, stays 1 up
     to the table's α_s + Δα, then falls by smoothstep to 0 at 90°.
-  - Where the table is linear, the two terms cancel to first order, so the flap's lift there
-    is its angle shift alone, as before. The peak moves to α_max + Δα, and its value is
-    cl_max + Δ exactly.
+  - Where the table is the line a0(α − α_L0), the two terms cancel exactly for any S: with
+    Δ = a0 Δα, cl_table(α_e − Δα S) + Δ S = a0(α_e − α_L0) (the lead). Between the table's
+    nodes elsewhere in the attached range they cancel to within the table's departure from
+    a0. So the flap's lift there is its angle shift alone, as before, and S only shapes the
+    stall and what follows it.
+  - The peak moves to α_max + Δα, and its value is cl_max + Δ exactly. S is flat there, so the
+    peak keeps the table's shape.
   - The negative side is unchanged, and so is the table from 90° on.
   - The weight's two widths, 5° and 90°, are Estimated. They become definition fields with
     the others (item 8).
@@ -171,7 +176,24 @@ frozen.
   - the warning's stall angle on a flapped strip is α_max + Δα;
   - the flaps-30 warning onset, which step 1 left to step 2, is reported in the legacy
     comparison.
-- **What it leaves out:** the controls' own pitching moment and drag (question 3).
+- **The controls' pitching moment** (question 3, the lead's answer (b)). Each control but the
+  trim adds Glauert's thin-airfoil increment to the strip's cm:
+
+  Δcm_c/4 = −½ sin θ (1 − cos θ) δ_eff F(α_e), with cos θ = 2 c_f/c − 1.
+
+  - δ_eff = `share × factor(δ) × δ`, with δ the hinge deflection
+    (`deflection_per_command × command`) and the same large-deflection factor the angle
+    uses. It isn't τδ: Glauert's moment is per unit of hinge deflection.
+  - **The fade.** Thin-airfoil theory doesn't hold past the stall. F is 1 from α_min to the
+    strip's α_stall: α_max, or α_max + Δα on a flapped strip. Past either end it falls by
+    smoothstep in |α_e|, from that side's stall angle to 0 at 90°, and it's 0 beyond 90°.
+  - It isn't faded inside the attached range on the negative side. The tail flies at negative
+    angles in ordinary flight.
+  - The fade's 90° end is Estimated and becomes a field with the others (item 8). The
+    increment is Estimated, its source the same as τ's.
+  - The trim's chord fraction is 0, so θ is π and its increment is 0 anyway.
+- **What it leaves out:** the controls' drag, until slice 4. Page 202's measured cm and drag at
+  deflection are slice 4's calibration input (the lead's answer to question 3).
 
 ### 4. Local flow and the wake
 
@@ -198,6 +220,9 @@ frozen.
     and gate 4 runs that way. The dropped components lie mostly along each strip's span,
     which the section ignores anyway, or along x, where they change its dynamic pressure by
     about twice their ratio to V.
+  - That estimate is checked, not assumed (the lead): gate 4's run reports once the largest
+    share the dropped components would contribute to a tail or fin strip's |V_s| over its
+    cases.
 - **The wake runs one way.** The wing is solved alone. The tail takes the wing's wake, and the
   fin takes the wing's wake through the band. The tail and fin don't feed each other or the
   wing. Gate E checks this.
@@ -219,7 +244,8 @@ frozen.
   There Gᵢ stays bounded, but its limit depends on the direction of approach. So the
   diagnostic's Ω̂ sweep at α 90°, β 0 would find a jump in the fin's circulation from this
   alone, whichever formulation runs.
-- **Proposed:** on the tail and fin only, divide by √(|V × l̂|² + ε² |V_s|²), with ε = 0.03.
+- **Approved** (question 5): on the tail and fin only, divide by √(|V × l̂|² + ε² |V_s|²), with
+  ε = 0.03.
   - It changes their circulation in ordinary flight by about ε²/2, under 0.05%.
   - Where the flow runs along the bound line, it holds Gᵢ to 1/ε times the section's own
     circulation, ½ c |V_s| cl.
@@ -240,12 +266,16 @@ partial pivoting.
 **B, bounded** (the profile note).
 - Each strip's attached line is capped at its polar's cl_max (raised by Δ on a flapped strip)
   and at cl_min.
-- **Proposed rule:** from the linear solution, update the active set: the strips whose capped
-  line is at a cap. Then solve exactly, with each capped strip's row fixed at its cap's
-  circulation. Repeat up to K_B = 16 times.
+- **The rule** (question 1, approved): from the linear solution, update the active set: the
+  strips whose capped line is at a cap. Then solve exactly, with each capped strip's row fixed
+  at its cap's circulation. Repeat up to K_B = 16 times.
+  - Each update re-derives the set from every strip's attached line at the effective angle
+    just solved. So a capped strip can leave the set as well as join it.
   - An update that leaves the set unchanged would give the same bits again. So stopping there
     is bitwise the same as running all 16, and the work stays bounded by 16 solves.
-  - A set that cycles, or still changes at the 16th update, shows as a non-converged point.
+  - A set that cycles, or still changes at the 16th update, shows as a non-converged point. A
+    2-cycle doesn't stop early. The diagnostic gives each non-converged point's reason: a
+    cycle (a set seen before) or still changing at the 16th update.
 - **Changes approved text** (question 1): the profile note says "damped updates to the active
   caps". With exact solves there's nothing to damp, and damping an active-set update has no
   standard meaning. So this rule is undamped.
@@ -262,7 +292,7 @@ solution, with damping ω at 0.05, 0.1 and 0.2.
     32 and 0.05 at 64. These are estimates from the reference's conditioning, not runs.
   - Gate 2 runs at 64 and gate 4 at 32. So ω 0.2 couldn't pass either, whatever the
     formulation's merit.
-- **Changes approved text** (question 2). Proposed: precondition with B's matrix.
+- **Changes approved text** (question 2, approved). D is preconditioned with B's matrix.
   - The update is Γ ← Γ + ω M_C⁻¹ (G(Γ) − Γ). M_C is the linear system with the rows of the
     strips currently outside their attached range replaced by identity rows. It's refactored
     when that set changes.
@@ -308,9 +338,32 @@ solution, with damping ω at 0.05, 0.1 and 0.2.
     of a wing strip's width at 16 per half.
   - It's continuous, but not C¹ where it starts. It acts only within a quarter meter of
     contact, which is the gear's and the airframe's domain. Estimated.
+- **The floor is approved** (question 4). A C⁰ kink in force against height is harmless in a
+  stepped simulation, and no gate differentiates through height. A core on the image segments
+  would be C∞, but it adds a kernel the reference doesn't have. It's kept in reserve in case
+  gate E's finiteness grid needs it.
 - **The trainer's heights**, for scale: the legacy wing point is about 2.1 m, 0.19 b, above
   the ground on the gear. So the floor acts only at a strike, and gate 4's h/b 0.1 lies below
   any height the gear allows.
+- **Where the legs meet the ground** (the lead's check). The trailing legs run along body −x,
+  so with the nose up near the ground the wing's legs and their images meet at the plane
+  behind the aircraft. The numbers below come from the profile's placement and the legacy
+  gear, with the main wheels' contact at x −0.25, z +1.38, or +1.13 with the struts fully
+  compressed.
+  - **The tail-strike pitch.** The profile's first contact is the half-tail's root trailing
+    edge, at x −5.19, z +0.05. That's 15.1° with the struts extended, and 12.3° fully
+    compressed. The loft's tail cone touches later, at 18.0°.
+  - **The crossing.** At those pitches the wing's root legs, its lowest, leave the bound line
+    1.85 to 2.09 m above the ground and reach it 8.0 to 8.7 m aft, at x −7.9 to −8.5. That's
+    3.7 to 4.3 m behind the tail's bound line. At 10° the distance is 12.1 m, as the lead
+    estimated.
+  - **The tail's control points stay clear.** Where the legs pass them, the legs are 0.92 to
+    0.95 m above the ground and the control points 0.20 to 0.24 m. So the legs pass about
+    0.7 m above them, and the images further below.
+  - **At a strike the floor acts.** The tail's control points are then just under d_min, so
+    the image plane is lowered a few centimeters. That's the case the floor is for.
+  - The fallback, if this hadn't held, was legs parallel to the plane in ground effect, the
+    classical image arrangement. It isn't needed.
 
 ### 7. Forces, moments and outputs
 
@@ -318,7 +371,7 @@ solution, with damping ω at 0.05, 0.1 and 0.2.
   strip's length along ŝ:
   - lift, q c l cl, along unit(ŝ × V_s);
   - drag, q c l cd, along −V̂_s;
-  - the section moment, q c² l cm, about ŝ.
+  - the section moment, q c² l cm, about ŝ, with cm including the controls' Δcm (item 3).
   - Positive cl is lift up on the wing and tail and toward −y on the fin. Positive cm is nose
     up on the wing and tail. Gate E checks the signs against the legacy's.
 - **The body element** (step 1's item 5):
@@ -342,8 +395,8 @@ solution, with damping ω at 0.05, 0.1 and 0.2.
 - **In step 2 they're a test-only settings struct**, passed to `evaluate`:
   - the formulation: B with K_B, or D with ω and K;
   - the fade's 1.5 and 2 spans;
-  - d_min;
-  - the flap weight's two widths.
+  - d_min and ε;
+  - the flap weight's two widths, and the moment fade's 90° end.
 - **After the diagnostic's choice they become definition fields,** as step 1's answer 3
   provides, in `StripAerodynamicsDefinition`. That's one commit for the lead's review:
   - the types, with their validation bounds, and step 1's encoding gate extended to them;
@@ -416,6 +469,8 @@ tolerances. Five amendments make it exact.
 5. **Formulations.** The attached clause gates B and D (ω 0.2). The past-stall clause is run
    and reported for both. It becomes a gate for the chosen one when the choice is frozen, as
    the note says, and is run again then.
+6. **Reported with it:** the largest share the dropped wake components (item 4) would
+   contribute to a tail or fin strip's |V_s|, over the 93 cases.
 
 ### Gate E: the evaluator's own checks
 
@@ -430,14 +485,21 @@ tolerances. Five amendments make it exact.
    - the fin's image is the root reflection, its circulation reversed;
    - each control's share within 10⁻¹², the elevator's root strip included;
    - the band weights within 10⁻¹²;
-   - the warning strip's index.
+   - the warning strip's index;
+   - **a definition's strips reproduce it** (the lead, so no gap opens beside gate 2's strip
+     sets): each surface's strip spans sum to its span S, within 10⁻¹² S; the wing's strips'
+     projected areas sum to `wing_area` within 10⁻⁹ m²; and each panel's strips' areas sum to
+     the panel's own area within 10⁻¹².
 2. **Sections:**
    - a node returns its values to the bit, and ±π agree;
    - α_L0 and a0 by the rules of item 3, against the test's own computation, within 10⁻¹²;
    - each control's angle against an independent product within 10⁻¹²;
    - the flapped peak equals cl_max + Δ, within 10⁻¹², at α_max + Δα, for each flap
      deflection in the table;
-   - S is 0, 1 and 0 at its ends.
+   - S is 0, 1 and 0 at its ends;
+   - each control's Δcm against an independent computation of Glauert's increment within
+     10⁻¹², with δ_eff from the hinge deflection, and F at 1 inside the attached range, 0 at
+     90° and beyond, and C¹ at its starts.
 3. **Signs**, at α 4°, V 40 m/s, against the legacy evaluator at zero thrust. The change in
    each listed coefficient for a small positive input has the legacy's sign:
    - α: CZ;
@@ -483,9 +545,11 @@ As the profile note fixes it: the 8,232 points, B, and D at ω 0.05, 0.1 and 0.2
 starts, the four measures, B − D, the cost, and the choice rule.
 - Its counts are item 5's: K_B 16, and K(ω) 360, 175 and 83.
 - It runs at the profile's counts (16, 8 and 8), with the wake settled.
-- **Which ω production takes if D is chosen** (part of question 2): the rule requires D to
-  converge at every damping, so all three solve the same equations. Production then takes 0.2,
+- **If D is chosen, production runs at ω 0.2** (the lead's answer to question 2). The rule
+  requires D to converge at every damping, so all three solve the same equations, and 0.2 is
   the cheapest.
+- **Each non-converged point gives its reason**: for B, a cycle (a set seen before) or still
+  changing at the 16th update; for D, the residual's trend between K/2 and K.
 - It runs once. Its results and the rule's outcome go to the lead, and the fields commit (item
   8) follows the lead's word.
 
@@ -509,7 +573,9 @@ starts, the four measures, B − D, the cost, and the choice rule.
 - each control's power;
 - CL_max and its angle at each flap setting;
 - the warning's onset angle and speed, flaps 0 and 30 (step 1's item 4 leaves the flaps-30
-  onset to step 2).
+  onset to step 2);
+- Cm and CD at flaps 30, with and without the controls' Δcm. So the missing flap drag, the
+  legacy's 0.03 × fraction², shows as a known gap (the lead).
 
 **The Cn_β margin** (the lead's answer 6): 25%.
 - If the strips' Cn_β differs from the legacy's by more than a quarter of the legacy's, a
@@ -523,7 +589,9 @@ starts, the four measures, B − D, the cost, and the choice rule.
 Each formulation's evaluation time and allocations on the trainer at 16, 8 and 8, in free air
 and in ground effect, on the cloud VM:
 - the median and p99 of 10⁴ evaluations;
-- the iterations run and the solves factored.
+- the iterations run and the solves factored;
+- the number of times M_C is refactored per evaluation, median and maximum (the lead): a set
+  that chatters costs a factorization each time it changes.
 
 The approved estimate is of order 0.1 ms. Step 6's per-tick measurement still decides
 (slice gate 8).
@@ -535,31 +603,60 @@ The approved estimate is of order 0.1 ms. Step 6's per-tick measurement still de
 - The harness, trim and envelope, and stall evidence: step 4, gates 6 and 7.
 - Admission, the frame, the model ID and the app.
 
-## Questions for review
+## The lead's answers (12 December, on `1218ae1`)
 
-1. **B's update rule:** undamped active-set updates, each an exact solve, up to 16, stopping
-   bitwise-equivalently when the set repeats? The approved text says "damped".
-2. **D's iteration:** preconditioned by B's matrix, so its stability doesn't depend on the
-   strip count? Plain damped iteration can't run ω 0.2 at gate 2's 64 or gate 4's 32 strips
-   per half. And if D is chosen, production at ω 0.2?
-3. **The controls' pitching moment and drag.** The approved controls change a section's angle,
-   and the flaps also its cl_max. Nothing gives a deflected control its own moment or drag.
-   - (a) Leave both out until slice 4. The comparison will show the strips' flaps with far
-     less nose-down moment and drag than the legacy's (its −0.065 × flap fraction in Cm and
-     0.03 × fraction² in cd).
-   - (b) Add Glauert's thin-airfoil moment, Δcm_c/4 = −½ sin θ (1 − cos θ) δ_eff with
-     cos θ = 2 c_f/c − 1, for every control. Its source is the same as τ's, and it's marked
-     Estimated. Drag stays out.
-   - (c) Page 202's measured cm, and its drag if the page prints it at deflection. That needs
-     another read, which waits for Antigravity's rulings.
+Approved, with these answers, folded into the text above. Nothing blocks. The lead relays the
+plan and its answers to Antigravity on the bus. If its review changes a gate, the code follows.
 
-   I'd take (b) now, and (c) as slice 4's calibration input.
-4. **The image floor:** the plane lowered so every bound segment's end stays 0.25 m above it,
-   or another way to bound the images at contact?
-5. **The tail's and fin's circulation equation:** bounded where the flow runs along a bound
-   line, with ε = 0.03, at under 0.05% in ordinary flight? The alternative is to keep the
-   reference's form and leave that direction out of the diagnostic's jump test, which leaves
-   the fin's circulation discontinuous there.
+**The six changes to approved text: all accepted.**
+1. **The linear solve, factored per evaluation.** The rows' kᵢ change with the onset, and the
+   images change the influence too, so a factorization per definition was never possible. At
+   n ≤ 32 it's about 11,000 multiply-adds, and deterministic pivoting keeps it bitwise
+   reproducible.
+2. **B, undamped** (question 1).
+3. **D, preconditioned** (question 2).
+4. **The bounded denominator on the tail and fin** (question 5).
+5. **Gate 2's wings as strip sets.** Gate 2 tests the lifting line, not the path from a
+   definition. Gate E names the check that a definition's strips reproduce its area and spans,
+   so no gap opens.
+6. **Gate 4's split along the onset.** It matches the reference's `contributions`, and the
+   note's worked example needs induced drag to count as drag.
 
-The flap increment's shape (item 3), the one-component wake (item 4), and the fields'
-timing (item 8) are proposals too. They're marked in the text rather than repeated here.
+**The five questions:**
+1. **B: undamped.** Each update re-derives the active set from every strip's attached line,
+   so a strip can leave the set as well as join it. A 2-cycle doesn't stop early and shows as
+   non-converged, which is right. The diagnostic reports the reason for each non-converged
+   point.
+2. **D, preconditioned by M_C: yes.** It has the same fixed point. Unpreconditioned, ω 0.2
+   fails at 32 and 64 per half for conditioning reasons alone, which would make the
+   comparison unfair to D. If D is chosen, production runs at ω 0.2. The cost table adds M_C's
+   refactorizations per evaluation.
+3. **The controls' moment and drag: option (b) now,** Glauert's moment on every control,
+   Estimated. Page 202, option (c), is slice 4's calibration input, and drag stays out until
+   slice 4.
+   - δ_eff is the hinge deflection times share × factor(δ), not τδ.
+   - The increment fades past the stall in |α|, reaching zero by 90°, but not on the negative
+     side inside the attached range.
+   - The comparison reports Cm and CD at flaps 30 with and without it.
+4. **The image floor at 0.25 m: accepted.** A core on the image segments stays in reserve.
+   The lead asked for where the wing's legs meet the ground at the tail-strike pitch, and
+   whether the tail's control points stay clear. Item 6 answers: 8.0 to 8.7 m aft, 3.7 to 4.3 m
+   behind the tail, with the legs about 0.7 m above its control points.
+5. **ε = 0.03: accepted.** Bounding is better than leaving the fin's circulation discontinuous
+   and dropping a direction from the jump test.
+
+**The three marked proposals:**
+- **The flap shape: accepted.** In the linear range the terms cancel exactly. S only shapes
+  the stall and what follows it.
+- **The one-component wake: accepted for step 2.** Gate 4's run reports once the largest share
+  the dropped components contribute to a tail or fin strip's |V_s|.
+- **The fields' timing: accepted.** The fields commit follows the diagnostic and the lead's
+  word on it.
+
+**Next** (Antigravity has sent nothing since 11 December, and the user asked to keep working
+without waiting):
+1. These answers, folded in.
+2. The gates commit: gate 2's and gate 4's amendments into m7-strip-profile.md, and gate E.
+   This is that commit.
+3. The evaluator, test-only, on my branch. Gate 2 runs as soon as the code exists. Gates 3 and
+   4, gate E's profile cases, the diagnostic and the comparison wait for the profile to freeze.
