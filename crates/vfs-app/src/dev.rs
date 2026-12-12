@@ -1616,8 +1616,10 @@ impl Metar {
 fn fetch_metar(airport: &Airport, base: Weather) -> Receiver<MetarReply> {
     let (reply, received) = channel();
     let (station, elevation) = (airport.icao.clone(), airport.elevation);
-    let folder = std::env::var_os("VFS_CACHE")
-        .map_or_else(|| std::env::temp_dir().join("vectorfs"), PathBuf::from)
+    let folder = crate::locations::get()
+        .cache
+        .clone()
+        .unwrap_or_else(|| std::env::temp_dir().join("vectorfs"))
         .join("metar");
     std::thread::spawn(move || {
         let now = now_ms();

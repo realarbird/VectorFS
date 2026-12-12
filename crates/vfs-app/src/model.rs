@@ -6,10 +6,10 @@ use std::sync::Arc;
 use vfs_model::{AircraftModelPass, GlbAsset};
 use vfs_render::Gpu;
 
-/// The exterior model `assets-src` builds: `VFS_ASSETS_OUT/trainer180/trainer180_exterior.glb`.
+/// The exterior model `assets-src` builds: `trainer180/trainer180_exterior.glb` in the authored
+/// assets (`crate::locations`).
 pub fn exterior() -> Option<PathBuf> {
-    let path =
-        PathBuf::from(std::env::var_os("VFS_ASSETS_OUT")?).join("trainer180").join("trainer180_exterior.glb");
+    let path = crate::locations::get().assets.as_ref()?.join("trainer180").join("trainer180_exterior.glb");
     path.exists().then_some(path)
 }
 

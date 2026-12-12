@@ -1,7 +1,6 @@
 //! Buildings around the airport: OpenFreeMap tiles streamed into the scenery mesher.
 
 use std::collections::BTreeSet;
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -40,15 +39,15 @@ const GROUND_IDLE_FOR: Duration = Duration::from_millis(800);
 const GROUND_PRIORITY: f32 = 1.0;
 
 impl Scenery {
-    /// The buildings around `airport`, or `None` when `VFS_CACHE` is unset: OpenFreeMap tiles are
-    /// only fetched where they can be cached.
+    /// The buildings around `airport`, or `None` when there is no cache (`crate::locations`;
+    /// `VFS_CACHE` in a checkout): OpenFreeMap tiles are only fetched where they can be cached.
     /// Its drawn water goes to `floors`, which the terrain holds its ground under.
     pub fn new(
         terrain: Arc<WorldTerrain>,
         floors: Arc<WaterFloors>,
         airport: &Airport,
     ) -> Result<Option<Self>> {
-        let Some(cache) = std::env::var_os("VFS_CACHE").map(PathBuf::from) else {
+        let Some(cache) = crate::locations::get().cache.clone() else {
             log::warn!("no buildings: set VFS_CACHE so OpenFreeMap tiles can be cached");
             return Ok(None);
         };

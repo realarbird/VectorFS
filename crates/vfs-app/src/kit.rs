@@ -35,10 +35,9 @@ const BEACON_RAD_PER_S: f64 = 0.4 * std::f64::consts::PI;
 /// extrusions, accommodating minor OSM digitization offsets without reaching neighbouring buildings.
 const EXCLUSION_MARGIN_M: f64 = 2.0;
 
-/// Returns `$VFS_ASSETS_OUT` when the built `airports/KJAC/kit/` directory exists.
+/// The authored assets (`crate::locations`) when the built `airports/KJAC/kit/` directory exists.
 pub fn assets_root() -> Option<PathBuf> {
-    let root = PathBuf::from(std::env::var_os("VFS_ASSETS_OUT")?);
-    kjac_assets_root_in(&root)
+    kjac_assets_root_in(crate::locations::get().assets.as_ref()?)
 }
 
 fn kjac_assets_root_in(assets_out: &Path) -> Option<PathBuf> {
@@ -159,10 +158,11 @@ pub struct AirportKit {
 }
 
 impl AirportKit {
-    /// Loads the KJAC kit `.glb` assets from `$VFS_ASSETS_OUT/airports/KJAC/kit/`, registering one
+    /// Loads the KJAC kit `.glb` assets from `airports/KJAC/kit/` in the authored assets
+    /// (`crate::locations`; `$VFS_ASSETS_OUT` in a checkout), registering one
     /// terrain-shadow-casting [`AircraftModelPass`] per structure with `add_pass`.
     ///
-    /// Returns `Ok(None)` when `VFS_ASSETS_OUT` is unset or the KJAC kit directory is absent.
+    /// Returns `Ok(None)` when there are no authored assets or the KJAC kit directory is absent.
     pub fn new(
         gpu: &Gpu,
         view_layout: &wgpu::BindGroupLayout,

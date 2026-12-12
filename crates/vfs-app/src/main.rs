@@ -48,6 +48,7 @@ mod dev;
 mod flight;
 mod kit;
 mod lights;
+mod locations;
 mod model;
 mod scenery;
 mod snow;
@@ -70,7 +71,6 @@ use vfs_model::{BodyTransform, JointValues, ModelController, ModelStatus};
 use vfs_render::glam::DVec3;
 use vfs_render::{CAPTURE_FORMAT, Exposure, FrameInputs, Gpu, Presenter, Renderer};
 use vfs_scenery::Buildings;
-use vfs_terrain::Terrain;
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::{ElementState, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
@@ -173,8 +173,7 @@ fn credits(buildings: bool, snow: bool) -> Vec<String> {
 /// equator, with no map posted for the date or the three before it, or when the fetch fails.
 fn capture_snow(season: dev::Season, utc_ms: f64, lat: f64, lon: f64) -> Option<vfs_render::SnowGrid> {
     let date = season.snow_date(utc_ms)?;
-    let source =
-        vfs_world::snow::SnowSource::new(std::env::var_os("VFS_CACHE").map(std::path::PathBuf::from));
+    let source = vfs_world::snow::SnowSource::new(locations::get().cache.clone());
     match snow::window(&source, &mut None, date, lat, lon) {
         Ok(Some(window)) => {
             println!(
@@ -921,7 +920,7 @@ fn capture_terrain(dir: &std::path::Path) -> Result<()> {
     let mut world = world::World::new(world::airport(START_AIRPORT)?)?;
     let mut capture = vfs_render::Capture::new(1600, 900)?;
     let link = world.link.clone();
-    capture.add_pass_with(|gpu, layout| Box::new(Terrain::new(gpu, layout, link)));
+    capture.add_pass_with(|gpu, layout| Box::new(world::terrain(gpu, layout, link)));
     println!("Capturing on {}; {}", capture.adapter(), vfs_terrain::ATTRIBUTION);
     for (name, lat, lon, altitude_m, look_azimuth, look_pitch, sun_azimuth, sun_elevation) in TERRAIN_SHOTS {
         let inputs = Look {
@@ -969,7 +968,8 @@ fn bearing(lat: f64, lon: f64, to_lat: f64, to_lon: f64) -> f64 {
 /// down the runway, from the apron 80 m out from the terminal back towards it, and from taxiway A
 /// along it, each 3 m over the ground, under an afternoon sun and after dark. Waits for the
 /// terrain and buildings around each view, then lets exposure settle. Needs the network;
-/// buildings need `VFS_CACHE`, and the building kit `VFS_ASSETS_OUT`.
+/// buildings need a cache and the building kit the authored assets (`locations`; in a checkout,
+/// `VFS_CACHE` and `VFS_ASSETS_OUT`).
 /// A `--capture-airport` view: its name, where (radians), the bearing looked along (radians), the
 /// eye's height over the ground, metres, and how far it looks down (radians).
 struct View {
@@ -1094,7 +1094,7 @@ fn capture_airport(
     capture.renderer_mut().set_snow_cover(snow_cover.unwrap_or(0.0));
     capture.renderer_mut().set_wetness(wet.unwrap_or(0.0));
     let link = world.link.clone();
-    capture.add_pass_with(|gpu, layout| Box::new(Terrain::new(gpu, layout, link)));
+    capture.add_pass_with(|gpu, layout| Box::new(world::terrain(gpu, layout, link)));
     let mut runways = None;
     capture.add_pass_with(|gpu, layout| {
         let pass = vfs_airport::AirportPass::new(gpu, layout);
@@ -1798,7 +1798,7 @@ impl Shell {
             }
         }
         let (world, runway) = self.start.world()?;
-        renderer.add_pass(Box::new(Terrain::new(&gpu, renderer.view_layout(), world.link.clone())));
+        renderer.add_pass(Box::new(world::terrain(&gpu, renderer.view_layout(), world.link.clone())));
         let runways = vfs_airport::AirportPass::new(&gpu, renderer.view_layout());
         self.runways = Some(runways.controller());
         renderer.add_pass(Box::new(runways));
@@ -1857,8 +1857,7 @@ impl Shell {
         }
         dev.set_season(self.season);
         self.dev = Some(dev);
-        self.snow_maps =
-            Some(snow::SnowMaps::new(std::env::var_os("VFS_CACHE").map(std::path::PathBuf::from)));
+        self.snow_maps = Some(snow::SnowMaps::new(locations::get().cache.clone()));
         self.world = Some(world);
         self.fly_from(&runway, Weather::default())?;
         self.controllers = Some(Controllers::start());
