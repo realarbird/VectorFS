@@ -368,7 +368,8 @@ solution, with damping ω at 0.05, 0.1 and 0.2.
 ### 7. Forces, moments and outputs
 
 - **Each strip's section force** acts at its reference point. With q = ½ ρ |V_s|² and l the
-  strip's length along ŝ:
+  strip's span s₁ − s₀, its bound segment's length, as the reference's force uses (clarified
+  with the code: "its length along ŝ" would be l / cos Λ on the swept fin):
   - lift, q c l cl, along unit(ŝ × V_s);
   - drag, q c l cd, along −V̂_s;
   - the section moment, q c² l cm, about ŝ, with cm including the controls' Δcm (item 3).

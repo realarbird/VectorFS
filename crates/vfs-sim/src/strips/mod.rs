@@ -1,0 +1,12 @@
+//! M7 slice 2's strip aerodynamics, the evaluator over the frozen profile
+//! (docs/design/m7-strip-step2.md). Test-only: nothing in production calls it (gate P).
+#![cfg_attr(not(test), allow(dead_code))]
+
+mod evaluate;
+mod geometry;
+mod section;
+mod solve;
+mod vortex;
+
+#[cfg(test)]
+mod gate2;

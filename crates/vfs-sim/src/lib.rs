@@ -34,3 +34,7 @@ mod ground;
 /// M7 slice 3 atmospheric disturbances: reached only for admitted installations by identity
 /// (`docs/design/m7-wind-admission.md`).
 mod wind;
+
+/// M7 slice 2's strip aerodynamics: test-only until its admission
+/// (`docs/design/m7-strip-step2.md`).
+mod strips;

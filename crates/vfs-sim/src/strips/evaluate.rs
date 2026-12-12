@@ -1,0 +1,455 @@
+//! One evaluation (m7-strip-step2.md, items 4 to 7): the onsets, the ground's images, the three
+//! solves in order (the wing alone, then the tail, then the fin) and the forces and moments.
+use vfs_core::fdlibm::oracle as fdlibm;
+use vfs_core::flight_model::StripControl;
+use vfs_core::math::{Vec3, add, clamp, cross, dot, scale, smoothstep, sub};
+
+use super::geometry::{FIN, Prepared, Strip, System, TAIL, WING, length};
+use super::section::SectionSettings;
+use super::solve::{Context, Formulation, SolveReport, Start, Work};
+use super::vortex::{AFT, Mirror};
+
+/// The five commands (item 3), clamped: the elevator, aileron, rudder and trim in [−1, 1], the
+/// flaps in [0, 1].
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(crate) struct Commands {
+    pub(crate) elevator: f64,
+    pub(crate) aileron: f64,
+    pub(crate) rudder: f64,
+    pub(crate) trim: f64,
+    pub(crate) flaps: f64,
+}
+
+impl Commands {
+    pub(crate) fn of(&self, kind: StripControl) -> f64 {
+        match kind {
+            StripControl::Elevator => clamp(self.elevator, -1.0, 1.0),
+            StripControl::Aileron => clamp(self.aileron, -1.0, 1.0),
+            StripControl::Rudder => clamp(self.rudder, -1.0, 1.0),
+            StripControl::Trim => clamp(self.trim, -1.0, 1.0),
+            StripControl::Flaps => clamp(self.flaps, 0.0, 1.0),
+        }
+    }
+}
+
+/// The ground plane (item 4): its upward unit normal in body axes, and the datum's height.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Ground {
+    pub(crate) normal: Vec3,
+    pub(crate) datum_height: f64,
+}
+
+/// One evaluation's inputs (item 4).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Input {
+    /// A body point P and its velocity through the air, body axes.
+    pub(crate) point: Vec3,
+    pub(crate) velocity: Vec3,
+    /// p, q and r.
+    pub(crate) rates: Vec3,
+    pub(crate) density: f64,
+    pub(crate) commands: Commands,
+    pub(crate) ground: Option<Ground>,
+}
+
+/// The evaluator's numbers, test-only until the diagnostic's choice (item 8).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Settings {
+    pub(crate) formulation: Formulation,
+    pub(crate) start: Start,
+    /// The images fade out from 1.5 to 2 spans of the wing's mean point's height.
+    pub(crate) fade_spans: (f64, f64),
+    /// d_min, the image floor (question 4).
+    pub(crate) floor: f64,
+    /// ε, the tail's and fin's bound (question 5).
+    pub(crate) epsilon: f64,
+    pub(crate) section: SectionSettings,
+}
+
+/// K(ω) = ⌈ln 1e-8 / ln(1 − ω)⌉ (item 5).
+pub(crate) fn damped_iterations(omega: f64) -> u32 {
+    fdlibm::ceil(fdlibm::log(1e-8) / fdlibm::log(1.0 - omega)) as u32
+}
+
+impl Settings {
+    fn with(formulation: Formulation) -> Self {
+        Self {
+            formulation,
+            start: Start::Linear,
+            fade_spans: (1.5, 2.0),
+            floor: 0.25,
+            epsilon: 0.03,
+            section: SectionSettings::default(),
+        }
+    }
+    /// B with K_B = 16.
+    pub(crate) fn bounded() -> Self {
+        Self::with(Formulation::Bounded { updates: 16 })
+    }
+    /// D at ω, with K(ω).
+    pub(crate) fn damped(omega: f64) -> Self {
+        Self::with(Formulation::Damped { omega, iterations: damped_iterations(omega) })
+    }
+}
+
+/// What an evaluation returns besides the per-strip records and the wake (item 7).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Output {
+    /// The force and the moment about the datum, body axes.
+    pub(crate) force: Vec3,
+    pub(crate) moment: Vec3,
+    pub(crate) warning: f64,
+    /// The wing's, the tail's and the fin's.
+    pub(crate) solves: [SolveReport; 3],
+}
+
+/// The caller-owned storage an evaluation writes into (item 1).
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Scratch {
+    pub(crate) work: [Work; 3],
+    /// The wing's wake targets: body z at each tail strip, body y at each fin strip.
+    pub(crate) tail_wake: Vec<f64>,
+    pub(crate) fin_wake: Vec<f64>,
+    wing_at_tail: Vec<Vec3>,
+    wing_at_fin: Vec<Vec3>,
+}
+
+impl Scratch {
+    pub(crate) fn new(p: &Prepared) -> Self {
+        Self {
+            work: [Work::new(&p.systems[WING]), Work::new(&p.systems[TAIL]), Work::new(&p.systems[FIN])],
+            tail_wake: vec![0.0; p.systems[TAIL].len()],
+            fin_wake: vec![0.0; p.systems[FIN].len()],
+            wing_at_tail: p.wing_at_tail.clone(),
+            wing_at_fin: p.wing_at_fin.clone(),
+        }
+    }
+}
+
+/// The ground's images in use: the plane (lowered by the floor), the legs' direction and the
+/// fade's weight w(h) > 0.
+struct Images {
+    mirror: Mirror,
+    aft: Vec3,
+    weight: f64,
+}
+
+fn images(p: &Prepared, s: &Settings, ground: Option<Ground>) -> Option<Images> {
+    let g = ground?;
+    let plane = Mirror { normal: g.normal, datum_height: g.datum_height };
+    let b = p.reference.span;
+    let h = plane.height(p.reference.mean_point);
+    let weight = 1.0 - smoothstep(s.fade_spans.0 * b, s.fade_spans.1 * b, h);
+    if weight == 0.0 {
+        return None;
+    }
+    let mut least = f64::INFINITY;
+    for system in &p.systems {
+        for strip in &system.strips {
+            least = least.min(plane.height(strip.a)).min(plane.height(strip.b));
+        }
+    }
+    let lowered = (s.floor - least).max(0.0);
+    let mirror = Mirror { normal: g.normal, datum_height: g.datum_height + lowered };
+    Some(Images { mirror, aft: mirror.direction(AFT), weight })
+}
+
+/// Adds the images of `source`'s strips at `points` to `out`, [i n + j].
+fn add_images(source: &System, points: &[Strip], images: &Images, weighted: bool, out: &mut [Vec3]) {
+    let n = source.len();
+    for (i, target) in points.iter().enumerate() {
+        for j in 0..n {
+            let v = source.image_at(j, target.control_point, &images.mirror, images.aft, weighted);
+            out[i * n + j] = add(out[i * n + j], scale(v, images.weight));
+        }
+    }
+}
+
+fn wake(influence: &[Vec3], gamma: &[f64], i: usize) -> Vec3 {
+    let n = gamma.len();
+    let mut v = [0.0; 3];
+    for j in 0..n {
+        v = add(v, scale(influence[i * n + j], gamma[j]));
+    }
+    v
+}
+
+pub(crate) fn evaluate(p: &Prepared, s: &Settings, input: &Input, scratch: &mut Scratch) -> Output {
+    let omega = input.rates;
+    // The datum's velocity through the air; a strip's onset is that plus ω × r.
+    let datum = sub(input.velocity, cross(omega, input.point));
+    let moving = |r: Vec3| add(datum, cross(omega, r));
+
+    let images = images(p, s, input.ground);
+    for k in 0..3 {
+        scratch.work[k].influence.copy_from_slice(&p.systems[k].influence);
+    }
+    scratch.wing_at_tail.copy_from_slice(&p.wing_at_tail);
+    scratch.wing_at_fin.copy_from_slice(&p.wing_at_fin);
+    if let Some(img) = &images {
+        for k in 0..3 {
+            add_images(&p.systems[k], &p.systems[k].strips, img, false, &mut scratch.work[k].influence);
+        }
+        add_images(&p.systems[WING], &p.systems[TAIL].strips, img, false, &mut scratch.wing_at_tail);
+        add_images(&p.systems[WING], &p.systems[FIN].strips, img, true, &mut scratch.wing_at_fin);
+    }
+
+    // U, ρ's speed: the datum's air speed, or with none the fastest strip's.
+    let mut speed = length(datum);
+    if speed == 0.0 {
+        for system in &p.systems {
+            for strip in &system.strips {
+                speed = speed.max(length(moving(strip.reference)));
+            }
+        }
+    }
+    let context = |k: usize| Context {
+        system: &p.systems[k],
+        polars: &p.polars,
+        commands: &input.commands,
+        section: &s.section,
+        epsilon: s.epsilon,
+        speed,
+    };
+    let mut solves = [SolveReport::default(); 3];
+
+    // The wing, alone.
+    for (i, strip) in p.systems[WING].strips.iter().enumerate() {
+        scratch.work[WING].onset[i] = scale(moving(strip.reference), -1.0);
+    }
+    solves[WING] = context(WING).solve(&mut scratch.work[WING], s.formulation, s.start);
+
+    // The tail, in the wing's downwash (body z).
+    for (i, strip) in p.systems[TAIL].strips.iter().enumerate() {
+        let w = wake(&scratch.wing_at_tail, &scratch.work[WING].gamma, i)[2];
+        scratch.tail_wake[i] = w;
+        scratch.work[TAIL].onset[i] = add(scale(moving(strip.reference), -1.0), [0.0, 0.0, w]);
+    }
+    solves[TAIL] = context(TAIL).solve(&mut scratch.work[TAIL], s.formulation, s.start);
+
+    // The fin: the datum's lateral velocity scaled, then the rotation, then the sidewash.
+    let side = [datum[0], p.fin_sideslip_factor * datum[1], datum[2]];
+    for (i, strip) in p.systems[FIN].strips.iter().enumerate() {
+        let w = wake(&scratch.wing_at_fin, &scratch.work[WING].gamma, i)[1];
+        scratch.fin_wake[i] = w;
+        let v = add(side, cross(omega, strip.reference));
+        scratch.work[FIN].onset[i] = add(scale(v, -1.0), [0.0, w, 0.0]);
+    }
+    solves[FIN] = context(FIN).solve(&mut scratch.work[FIN], s.formulation, s.start);
+
+    // The forces, surface by surface in definition order, then the body element.
+    let mut force = [0.0; 3];
+    let mut moment = [0.0; 3];
+    for (k, range) in &p.surfaces {
+        for i in range.clone() {
+            let strip = &p.systems[*k].strips[i];
+            let r = &mut scratch.work[*k].records[i];
+            let v = add(r.onset, r.induced);
+            let vs = sub(v, scale(strip.span_axis, dot(v, strip.span_axis)));
+            let u = length(vs);
+            if u > 0.0 {
+                let qcl = 0.5 * input.density * u * u * strip.chord * strip.length;
+                r.lift = scale(cross(vs, strip.span_axis), qcl * r.cl / u);
+                r.drag = scale(vs, qcl * r.cd / u);
+                r.moment = scale(strip.span_axis, qcl * strip.chord * r.cm);
+            } else {
+                r.lift = [0.0; 3];
+                r.drag = [0.0; 3];
+                r.moment = [0.0; 3];
+            }
+            let f = add(r.lift, r.drag);
+            force = add(force, f);
+            moment = add(moment, add(cross(strip.reference, f), r.moment));
+        }
+    }
+    let body = &p.body;
+    let vd = moving(body.drag_point);
+    let drag = scale(vd, -0.5 * input.density * length(vd) * body.drag_area);
+    force = add(force, drag);
+    moment = add(moment, cross(body.drag_point, drag));
+    let roll = 0.5
+        * input.density
+        * body.wing_height_roll
+        * datum[0]
+        * datum[1]
+        * p.reference.area
+        * p.reference.span;
+    moment = add(moment, [roll, 0.0, 0.0]);
+
+    let warning = match p.warning {
+        Some(w) => {
+            let strip = &p.systems[w.system].strips[w.strip];
+            let terms = scratch.work[w.system].terms[w.strip];
+            let stall = p.polars[strip.polar].alpha_max + terms.angle_shift;
+            smoothstep(stall - w.margin, stall, scratch.work[w.system].records[w.strip].alpha_e)
+        }
+        None => 0.0,
+    };
+    Output { force, moment, warning, solves }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::strips::geometry::{Body, Reference};
+    use crate::strips::section::tests::thin_airfoil;
+    use vfs_core::math::DEG;
+
+    /// A wing of `n` strips per half, chord `chord(y)`, with dihedral `dihedral`, its strips
+    /// from the left tip to the right tip as the reference's `planar()` and `wing()` order them.
+    fn wing(n: usize, dihedral: f64, chord: impl Fn(f64) -> f64) -> Prepared {
+        let (width, t) = (5.5 / n as f64, fdlibm::tan(dihedral));
+        let mut strips = Vec::new();
+        for side in [-1.0, 1.0] {
+            let ks: Vec<usize> = if side < 0.0 { (0..n).rev().collect() } else { (0..n).collect() };
+            for k in ks {
+                let (y0, y1) = (k as f64 * width, (k + 1) as f64 * width);
+                let (ya, yb) = if side < 0.0 { (-y1, -y0) } else { (y0, y1) };
+                let (a, b) = ([0.0, ya, -ya.abs() * t], [0.0, yb, -yb.abs() * t]);
+                strips.push(Strip::new(
+                    a,
+                    b,
+                    scale(add(a, b), 0.5),
+                    sub(b, a),
+                    chord(0.5 * (y0 + y1)),
+                    0.0,
+                    0,
+                ));
+            }
+        }
+        let m = strips.len();
+        let area = strips.iter().map(|s| s.chord * s.length).sum();
+        let reference = Reference { area, span: 11.0, mac: 1.0, mean_point: [0.0; 3] };
+        let systems = [System::new(strips, Vec::new(), false, None), System::empty(), System::empty()];
+        Prepared::new(
+            systems,
+            vec![(WING, 0..m)],
+            vec![thin_airfoil()],
+            reference,
+            Body::default(),
+            1.0,
+            None,
+        )
+    }
+
+    fn circulations(p: &Prepared, alpha: f64, beta: f64, rates: Vec3) -> Vec<f64> {
+        let input = Input {
+            point: [0.0; 3],
+            velocity: [
+                fdlibm::cos(alpha) * fdlibm::cos(beta),
+                fdlibm::sin(beta),
+                fdlibm::sin(alpha) * fdlibm::cos(beta),
+            ],
+            rates,
+            density: 1.0,
+            commands: Commands::default(),
+            ground: None,
+        };
+        let mut scratch = Scratch::new(p);
+        let out = evaluate(p, &Settings::bounded(), &input, &mut scratch);
+        assert_eq!(out.solves[WING].iterations, 1, "{:?}", out.solves[WING]);
+        scratch.work[WING].gamma.clone()
+    }
+
+    /// B's first solve is the reference script's linear solve (`system`, `lu_solve`). Checked on
+    /// two wings outside gate 2's list, against the script's own numbers (computed once with
+    /// docs/design/m7-strip-reference.py's `planar`, `Strip`, `onset` and `solve`).
+    #[test]
+    fn the_linear_solve_is_the_reference_script_s() {
+        let check = |what: &str, g: &[f64], want: &[(usize, f64)], sum: f64| {
+            for &(i, v) in want {
+                assert!((g[i] / v - 1.0).abs() < 1e-12, "{what} strip {i}: {} against {v}", g[i]);
+            }
+            let total: f64 = g.iter().sum();
+            assert!((total / sum - 1.0).abs() < 1e-12, "{what} sum {total} against {sum}");
+        };
+        let c0 = 4.0 * 11.0 / (std::f64::consts::PI * 6.0);
+        let elliptic =
+            wing(8, 0.0, |y| c0 * fdlibm::sqrt((1.0 - (2.0 * y / 11.0) * (2.0 * y / 11.0)).max(0.0)));
+        let want = [
+            (0, 0.03719264297237327),
+            (3, 0.07989822172743644),
+            (8, 0.0960890218445938),
+            (15, 0.03719264297237328),
+        ];
+        check("elliptic A 6", &circulations(&elliptic, 1.0 * DEG, 0.0, [0.0; 3]), &want, 1.2276139173926037);
+        let dihedral = wing(6, 3.0 * DEG, |_| 1.6);
+        let want = [
+            (0, -0.05046423055590754),
+            (2, 0.04965381058280539),
+            (5, 0.258033115217843),
+            (6, 0.3370735698486525),
+            (11, 0.46849192639152365),
+        ];
+        let g = circulations(&dihedral, 4.0 * DEG, 3.0 * DEG, [0.02, 0.0, 0.0]);
+        check("dihedral, β 3°, p 0.02", &g, &want, 3.2546591998438283);
+    }
+
+    /// Attached flow, outside gate 2's wings: B settles at its first update with a residual of
+    /// rounding, and D at ω 0.2 converges at the damping's rate to near B's circulation.
+    #[test]
+    fn both_formulations_settle_in_attached_flow() {
+        let c0 = 4.0 * 11.0 / (std::f64::consts::PI * 6.0);
+        let p =
+            wing(8, 3.0 * DEG, |y| c0 * fdlibm::sqrt((1.0 - (2.0 * y / 11.0) * (2.0 * y / 11.0)).max(0.0)));
+        let input = Input {
+            point: [0.0; 3],
+            velocity: [40.0 * fdlibm::cos(4.0 * DEG), 0.0, 40.0 * fdlibm::sin(4.0 * DEG)],
+            rates: [0.0; 3],
+            density: 1.225,
+            commands: Commands::default(),
+            ground: None,
+        };
+        let mut b = Scratch::new(&p);
+        let rb = evaluate(&p, &Settings::bounded(), &input, &mut b).solves[WING];
+        assert_eq!(
+            (rb.status, rb.iterations, rb.factorizations, rb.active),
+            (crate::strips::solve::Status::Settled, 1, 1, 0)
+        );
+        assert!(rb.residual < 1e-13, "{rb:?}");
+        let mut d = Scratch::new(&p);
+        let rd = evaluate(&p, &Settings::damped(0.2), &input, &mut d).solves[WING];
+        assert_eq!((rd.iterations, rd.factorizations, rd.active), (83, 1, 0));
+        assert!(rd.residual < 1e-8 && rd.residual <= rd.residual_half, "{rd:?}");
+        for (gb, gd) in b.work[WING].gamma.iter().zip(&d.work[WING].gamma) {
+            assert!((gd / gb - 1.0).abs() < 5e-3, "{gb} {gd}");
+        }
+    }
+
+    /// In attached flow each formulation reaches one solution from all three starts.
+    #[test]
+    fn every_start_reaches_the_same_attached_solution() {
+        let p = wing(8, 3.0 * DEG, |_| 1.6);
+        let input = Input {
+            point: [0.0; 3],
+            velocity: [40.0 * fdlibm::cos(6.0 * DEG), 2.0, 40.0 * fdlibm::sin(6.0 * DEG)],
+            rates: [0.1, 0.0, 0.05],
+            density: 1.225,
+            commands: Commands::default(),
+            ground: None,
+        };
+        for base in [Settings::bounded(), Settings::damped(0.2)] {
+            let mut first: Option<Vec<f64>> = None;
+            for start in [Start::Linear, Start::Zero, Start::Decoupled] {
+                let settings = Settings { start, ..base };
+                let mut scratch = Scratch::new(&p);
+                let r = evaluate(&p, &settings, &input, &mut scratch).solves[WING];
+                assert!(r.residual < 1e-8, "{start:?}: {r:?}");
+                let g = scratch.work[WING].gamma.clone();
+                match &first {
+                    None => first = Some(g),
+                    Some(f) => {
+                        for (a, b) in f.iter().zip(&g) {
+                            assert!((a - b).abs() <= 1e-8 * a.abs().max(1e-3), "{start:?}: {a} {b}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn k_is_stated_by_the_damping() {
+        assert_eq!([0.05, 0.1, 0.2].map(damped_iterations), [360, 175, 83]);
+    }
+}
