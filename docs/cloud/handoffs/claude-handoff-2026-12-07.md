@@ -8,6 +8,10 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
+- **Main is `4c6e8e58` (12 December, 20:23 UTC).** The user said yes ("Yes, update main", relayed
+  from their other session), and the lead fast-forwarded main from `51a8519` (77 commits): A1, the
+  kit seat, step 6, slice 3 through 7a, the tick fix and note (f). The lane's commits after it are
+  `c752e55e` (in review) and docs. Antigravity's branches are already based on `4c6e8e58`.
 - **Latest (12 December, 13:21 UTC: resumed after the usage limit).** The lane is
   `c752e55e`. Everything on it since main `51a8519` is approved, and the full verify of
   `4c6e8e58` passed 885/0/28. Main waits only on the user's yes to fast-forward. The lead's
