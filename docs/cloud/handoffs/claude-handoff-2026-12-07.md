@@ -61,8 +61,16 @@ shadow and terrain work, and the w1-w5 capture recipe.
     - +20° is unread in both passes, so the node is dropped. 30° at −12.0° is accepted,
       superseding −13.1°;
     - pass B's (b) groups, read knowing A's columns, are listed apart in gate 4's results.
-    Claude2 writes these into the note, then drafts gate 4's tests unrun. The profile commit
-    waits for Antigravity's ruling.
+    - the elevator's and rudder's 20° node is dropped too (a −20° entry alone would put the
+      cambered section's asymmetry back);
+    - rule 6's brackets may score outward to the nearest both-read symbol (rule 6 has no
+      window), but peaks may not: below a peak, the next symbols are pre-stall points;
+    - the cl_max increment comes from Figure 53, both terms (cl_max against deflection, the
+      same section, flap and R), with page 202 as the cross-check. Chosen after both passes read
+      it; if Antigravity declines, the increment is unread and waits for the lead.
+    Claude2 wrote the first six into the note at `0af3b228` and is adding the rest. The lead sends
+    Antigravity one review request on that commit. The reads, the fit and the profile commit
+    wait for Antigravity's ruling; gate 4's tests are drafted unrun.
 - **Latest (10 December, evening).** The lane through `db5b51da` (A1, the kit seat and step 6,
   all approved; verify 845/0/24) waits only on the user's yes to fast-forward main: the
   auto-mode classifier refused the lead's push, and the lead asked the user. Past it, on the
