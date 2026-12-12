@@ -991,6 +991,8 @@ Pass B applies these rules unchanged at 400 dpi. Any later change goes to Antigr
 gate has run.
 
 **Pass A's output** is `docs/design/m7-strip-pass-a.json`, SHA-256
+`44f1d05260487147ff50b5b7918bcd4496ed5c922f3033b7ba9163ff99d0d289`, corrected in "Pass B, and a
+correction to pass A" below. As first committed at `112fb45` it was
 `dcfd3444495bbaead618ef466797bfcbf80ec53957087558f3a97ca1af3de11a`. It holds every read with
 its scores, rival, corner darkness, unsure flag and the crop's decision, and the values derived
 from them.
@@ -1112,7 +1114,11 @@ to 1.4) when I proposed it. Antigravity judges the rule with that in view.
   - The negative branch's drag differences by series aren't read yet. They are report items,
     not gated, and pass B reads them.
 
-**Page 202's zero-lift angles**, each between the read symbols either side of zero:
+**Page 202's zero-lift angles**, each between the read symbols either side of zero.
+
+> **Corrected below.** The 0° row's below-zero circle (−4.900°) fails rule 1, so pass A's 0°
+> angle is unread, and with it every r(δ), both normalizers and every entry. The table and item
+> 3 of "What pass A found" stand as first committed.
 
 | δ | α_L0 | Below zero | Above zero | r(δ) | Entry |
 |---|---|---|---|---|---|
@@ -1168,3 +1174,164 @@ to 1.4) when I proposed it. Antigravity judges the rule with that in view.
    - Taking the polar's cl at the lift chart's angles moves the zero-lift angle from −2.454° to
      −2.215°.
    - This is stated, not used.
+
+## Pass B, and a correction to pass A (12 December)
+
+Pass B read the same four charts at 400 dpi under the rules above, unchanged. Its output is
+`docs/design/m7-strip-pass-b.json`, SHA-256
+`de37dd5abea1e23a4369f50b6d5ad84979a79f55a88d85d6b2f8c8c5f3529c83`.
+
+No gate has run. Gate 4's two-pass comparison runs with the profile commit. This section says
+where the passes read differently; it doesn't say whether they agree within gate 4's tolerances.
+
+### The correction: an unsure point must still pass the rest of rule 1
+
+Rule 1 lets the 8× crop decide an unsure circle–square tie, and every other kind must still lose
+by 0.05. My assembler let the crop decide the read outright and skipped that second condition.
+
+The stored records keep only the top rival, so the condition can't be read off them. Figure
+53's legend has only the circle and the square, so it holds there trivially. I re-ran the other
+15 of the 20 unsure points from their own seeds. Each re-run reproduced the stored record
+exactly, and the output now records the other kinds' scores at each. Two points fail, both on
+page 202's 0° circles:
+
+| Pass | Point | Circle | Beaten by |
+|---|---|---|---|
+| A | zero lift, −4.900°, cl −0.0518 | 0.827 | a diamond, 0.805 |
+| B | the peak, 16.239°, cl 1.5087 | 0.744 | a diamond, 0.769, and a right-pointing triangle, 0.765 |
+
+The other 18 pass. Both outputs are rebuilt from the same records with the fix, and nothing
+else in them changed.
+
+**Pass A loses its 0° zero-lift angle.**
+
+- Rule 6 takes the highest read circle below zero. Pass A's seeds covered 1.7° either side of
+  pass 1's angle, and every circle in that window is now unread: −5.960° fails the corner check
+  (0.833) and −4.900° fails as above.
+- Below the window the 0° series has two more circles, scored once the correction left none:
+  - −7.994° (−0.385): circle 0.786, beaten by a diamond at 0.804;
+  - −10.016° (−0.605): circle 0.817, beaten by a diamond at 0.903.
+- The series has no circle below −10°. They're in the output, flagged as scored for rule 6.
+
+So pass A has no read circle below zero, and its α_L0(0) is unread. Every r(δ), both normalizers
+and every entry are measured from α_L0(0), so pass A gives no flap table. Pass B reads α_L0(0)
+as −4.450°. That's for the lead; see the end.
+
+**Pass B's cl_max at 0° falls.** Page 202's δ = 0 peak drops from 1.509 at 16.24° to 1.447 at
+14.40°, the one other read circle there. Figure 53 gives 1.530, a difference of −0.083, under
+rule 7's 0.1.
+
+### Where pass B reads differently
+
+**The 2412:**
+
+- **Lift at 1.97°.** A triangle scores 0.723 against the circle's 0.656, so B can't single it
+  out. The symbols overlap, so B reads a (b) group at 1.955°, 0.4423 (extent 35 px at 400 dpi).
+  A read it as (a), 0.4589.
+- **The drag polar's repeated pair at cl 0.017.** Both members single out in B (0.710 against a
+  diamond's 0.625; 0.941 against a square's 0.838). The point is the (b) mean in both passes, cd
+  6.92 × 10⁻³.
+- **Unread in both:**
+  - the moment at −8.39° (a diamond, 0.822, against 0.801);
+  - the 5.7M square at 15.30°.
+- **The negative branch.** −15.39° and −10.32° are unsure in B, and the crops show squares.
+
+**The 0009:**
+
+- **The drag polar's two lowest circles.** Each pass reads one of them:
+  - A reads cl 0.108 (cd 5.74 × 10⁻³). In B it's a square by its corners (0.667).
+  - B reads cl 0.121 (cd 5.29 × 10⁻³). In A a diamond scored within 0.03.
+- **The peak.** The template centers are circle 1.3193 and square 1.3234, 0.004 apart. By rule
+  2's extent the spread is 0.0055, just over condition 2's 0.005; in pass A it was 0.014. B reads
+  the peak as (b) on the centers, as A did.
+- **cl_max** 1.3193 at 13.33° (A, 1.3175); strict 0.787 at 7.35°; 11 (b) groups on the positive
+  side, as in A.
+- **The largest |cm| from −8° to 8°** is 0.0007.
+
+**Page 202's zero-lift angles:**
+
+| δ | A | B | B's bracket, if different from A's |
+|---|---|---|---|
+| 0 | unread | −4.450° | −4.937° (−0.0526) to −2.877° (0.1698) |
+| +5 | −6.803° | −6.801° | |
+| +10 | −9.009° | −8.998° | |
+| +15 | −11.024° | −11.018° | |
+| +20 | unread | unread | the triangle at −14.28° still fails |
+| +30 | −11.998° | −11.982° | −16.296° (−0.4394) to −11.954° (0.0029) |
+| −5 | −2.043° | −2.065° | |
+| −10 | +0.488° | +0.443° | |
+| −15 | +2.652° | +2.657° | |
+| −20 | +5.494° | +5.468° | 4.132° (−0.1490) to 6.167° (0.0780) |
+
+- **+30°.** B's nearest triangle below zero (−14.381°) loses to a square by 0.049, short of 0.05.
+  A read it by 0.055. B takes the next triangle down, −16.296°, which reads (0.895 against 0.793).
+- **−20°.** B reads the triangle at 6.167°, which A couldn't.
+- **B's factors.**
+  - r: +5° 0.855, +10° 0.827, +15° 0.796, +30° 0.457, −5° 0.867, −10° 0.890, −15° 0.861 and −20°
+    0.902.
+  - N₊ is 0.833 from +5° and +10°. N₋ is 0.887 from all four negative deflections. In B,
+    −15°'s raw factor is 0.028 from −10°'s, inside the 0.03; in A it was 0.035.
+  - Entries: +5° 1, +10° 0.993, +15° 0.956, +30° 0.548, −5° 0.978, −10° 1, −15° 0.971 and
+    −20° 1.
+
+**cl_max**, page 202 in each pass against Figure 53 (B):
+
+| δ | 0 | 5 | 10 | 15 | 20 | 30 |
+|---|---|---|---|---|---|---|
+| Page 202, A | 1.524 | 1.601 | 1.661 | 1.749 | 1.821 | 1.953 |
+| Page 202, B | 1.447 | 1.600 | 1.713 | 1.751 | 1.823 | 1.954 |
+| Figure 53, B | 1.530 | 1.604 | 1.709 | 1.744 | 1.819 | 1.934 |
+
+- **At 0°**, A's read circle (18.47°, 1.524) is a square by its corners in B (0.667). B's 16.24°
+  circle fails rule 1, as above.
+- **At 10°**, B reads the diamond at 18.29° (1.713) that A couldn't.
+- **Figure 53.** B reads all twelve deflections. Four were unsure, and the crops show circles.
+
+**B's (b) groups were not read blind.** I read their columns on crops centered on A's columns,
+with A's numbers known to me. Their values are in the output.
+
+### Report items: the 0009's negative side
+
+These are reported, not gated. Both passes read them.
+
+- **cl_min** −1.086 at −11.01°, (a) in both passes.
+- **After the break**, −0.798 at −12.1°: unread in both, because a diamond is within 0.05.
+- **Drag at negative cl**, × 10⁻³ (A / B):
+
+  | cl | Circle, 3.0M | Square | Diamond |
+  |---|---|---|---|
+  | −0.58 | 8.07 (unsure, not cropped) / 8.09 | | |
+  | −0.82 | 10.20 / 10.20 | | |
+  | −1.08 | 15.25 (unread) / 15.26 | 11.29 (unsure) / 11.27 | 10.25 / 10.27 |
+
+  Against the positive side's circles (7.26 at 0.576, about 9.03 at 0.82, 12.38 at 1.083), the
+  negative side's drag is 11%, 13% and 23% higher.
+- At cl +1.08, the square and the diamond don't single out at their seeds, so there's no
+  same-series comparison there.
+
+### For the lead
+
+1. **Pass A gives no flap table.** Gate 4 says the table holds the first pass, and the first
+   pass now has no α_L0(0). The options I see:
+   - (a) Take page 202's factors from pass B. Nothing would bound them, because gate 4's two-pass
+     check needs both passes.
+   - (b) Read the unflapped zero-lift angle from the 65₃-618's own section data in Report 824, in
+     both passes, under the same rules. That's a new chart, from a different test of the model.
+   - (c) Change rule 6 or the normalizer, for example by fitting α_L0(0) as a free intercept.
+     That's a rule change, so it goes to Antigravity first.
+   - (d) Make the flap tables Estimated instead of Published.
+
+   Failing closed, there's no Published table. If you want one, I'd suggest (b), because it
+   keeps gate 4's bound on every value the table holds.
+2. **Gate 4's "at every point"** doesn't say what happens to a point only one pass reads. Pass
+   A reads three points that pass B doesn't, and each is used:
+   - the 0009's drag at cl 0.108;
+   - page 202's 0° peak at 18.47°;
+   - +30°'s below-zero triangle at −14.406°.
+
+   Pass B reads points A doesn't, too. This needs a ruling before gate 4 runs.
+3. **Still open from pass A:**
+   - +20° is unread in both passes.
+   - 30° crosses zero at −12.0°, not −13.1°.
+   - The peak's spread: condition 2 holds by template centers in both passes, but not by rule
+     2's extent.

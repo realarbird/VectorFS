@@ -128,6 +128,12 @@
     "crop": "circle",
     "kind": "circle",
     "label": "D9 +0.108",
+    "other_kinds": {
+     "diamond": 0.727,
+     "tri-down": 0.659,
+     "tri-up": 0.473
+    },
+    "others_lose_by_0.05": true,
     "px": [
      2602,
      1425
@@ -172,6 +178,12 @@
     "crop": "circle",
     "kind": "circle",
     "label": "D9 +0.576",
+    "other_kinds": {
+     "diamond": 0.669,
+     "tri-down": 0.511,
+     "tri-up": 0.567
+    },
+    "others_lose_by_0.05": true,
     "px": [
      2773,
      1368
@@ -457,6 +469,14 @@
      "corners": 0.5,
      "crop": "circle",
      "kind": "circle",
+     "other_kinds": {
+      "diamond": 0.742,
+      "tri-down": 0.321,
+      "tri-left": 0.518,
+      "tri-right": 0.334,
+      "tri-up": 0.39
+     },
+     "others_lose_by_0.05": true,
      "px": [
       1300,
       1069
@@ -1381,11 +1401,19 @@
      "corners": 0.556,
      "crop": "circle",
      "kind": "circle",
+     "other_kinds": {
+      "diamond": 0.805,
+      "tri-down": 0.345,
+      "tri-left": 0.379,
+      "tri-right": 0.394,
+      "tri-up": 0.35
+     },
+     "others_lose_by_0.05": false,
      "px": [
       862,
       1653
      ],
-     "read": "a",
+     "read": "unread",
      "rival": "square",
      "rival_score": 0.806,
      "score": 0.827,
@@ -1416,6 +1444,14 @@
      "corners": 0.583,
      "crop": "circle",
      "kind": "circle",
+     "other_kinds": {
+      "diamond": 0.736,
+      "tri-down": 0.325,
+      "tri-left": 0.344,
+      "tri-right": 0.342,
+      "tri-up": 0.364
+     },
+     "others_lose_by_0.05": true,
      "px": [
       900,
       1570
@@ -1429,6 +1465,60 @@
      "unsure": true,
      "x": -2.856212,
      "y": 0.170206
+    },
+    {
+     "all_scores": {
+      "circle": 0.786,
+      "diamond": 0.804,
+      "square": 0.769,
+      "tri-down": 0.511,
+      "tri-left": 0.499,
+      "tri-right": 0.467,
+      "tri-up": 0.76
+     },
+     "corners": 0.889,
+     "kind": "circle",
+     "label": "below the seeded window, scored for rule 6",
+     "px": [
+      805,
+      1777
+     ],
+     "read": "unread",
+     "rival": "diamond",
+     "rival_score": 0.804,
+     "score": 0.786,
+     "singled": false,
+     "tie": "square",
+     "unsure": false,
+     "x": -7.993936,
+     "y": -0.385352
+    },
+    {
+     "all_scores": {
+      "circle": 0.817,
+      "diamond": 0.903,
+      "square": 0.798,
+      "tri-down": 0.686,
+      "tri-left": 0.589,
+      "tri-right": 0.581,
+      "tri-up": 0.534
+     },
+     "corners": 0.694,
+     "kind": "circle",
+     "label": "below the seeded window, scored for rule 6",
+     "px": [
+      767,
+      1858
+     ],
+     "read": "unread",
+     "rival": "diamond",
+     "rival_score": 0.903,
+     "score": 0.817,
+     "singled": false,
+     "tie": "square",
+     "unsure": false,
+     "x": -10.016385,
+     "y": -0.605057
     }
    ],
    "p10": [
@@ -1821,6 +1911,11 @@
     "crop": "circle",
     "kind": "circle",
     "label": "M24 +18.27",
+    "other_kinds": {
+     "diamond": 0.563,
+     "tri-up": 0.535
+    },
+    "others_lose_by_0.05": true,
     "px": [
      1537,
      1751
@@ -1933,6 +2028,11 @@
       "corners": 0.5,
       "crop": "circle",
       "kind": "circle",
+      "other_kinds": {
+       "diamond": 0.806,
+       "tri-up": 0.561
+      },
+      "others_lose_by_0.05": true,
       "px": [
        2560,
        1389
@@ -2012,6 +2112,11 @@
     "crop": "circle",
     "kind": "circle",
     "label": "D24 +0.857",
+    "other_kinds": {
+     "diamond": 0.797,
+     "tri-up": 0.467
+    },
+    "others_lose_by_0.05": true,
     "px": [
      2869,
      1313
@@ -2049,6 +2154,11 @@
     "crop": "circle",
     "kind": "circle",
     "label": "D24 +1.251",
+    "other_kinds": {
+     "diamond": 0.806,
+     "tri-up": 0.386
+    },
+    "others_lose_by_0.05": true,
     "px": [
      3017,
      1149
@@ -2172,6 +2282,11 @@
     "crop": "circle",
     "kind": "circle",
     "label": "L24 +1.97",
+    "other_kinds": {
+     "diamond": 0.498,
+     "tri-up": 0.582
+    },
+    "others_lose_by_0.05": true,
     "px": [
      1236,
      1468
@@ -2621,6 +2736,8 @@
     "crop": "circle",
     "kind": "circle",
     "label": "d15",
+    "other_kinds": {},
+    "others_lose_by_0.05": true,
     "px": [
      521,
      765
@@ -2725,19 +2842,7 @@
   ],
   "0009_max_abs_cm_-8_8": 0.001439,
   "0009_positive_groups": 11,
-  "202_N": {
-   "minus": 0.8981221266129101,
-   "minus_from": [
-    "m5",
-    "m10",
-    "m20"
-   ],
-   "plus": 0.8402415792852986,
-   "plus_from": [
-    "p5",
-    "p10"
-   ]
-  },
+  "202_N": null,
   "202_alpha_L0": {
    "m10": {
     "above": [
@@ -2783,17 +2888,7 @@
      -0.208947
     ]
    },
-   "p0": {
-    "above": [
-     -2.856212,
-     0.170206
-    ],
-    "alpha_L0": -4.4225563712233456,
-    "below": [
-     -4.899704,
-     -0.051849
-    ]
-   },
+   "p0": null,
    "p10": {
     "above": [
      -8.075598,
@@ -2840,26 +2935,8 @@
     ]
    }
   },
-  "202_entry": {
-   "m10": 0.9941425387900332,
-   "m15": 0.9547532413657108,
-   "m20": 1.0,
-   "m5": 0.9632599967903318,
-   "p10": 0.9924526645486478,
-   "p15": 0.9522837888051653,
-   "p30": 0.5464350106408327,
-   "p5": 1.0
-  },
-  "202_r": {
-   "m10": 0.8928614110944622,
-   "m15": 0.8574850115259413,
-   "m20": 0.9014996186059242,
-   "m5": 0.8651251167984778,
-   "p10": 0.8338999942262585,
-   "p15": 0.8001484346334399,
-   "p30": 0.4591374163176322,
-   "p5": 0.8656079195214594
-  },
+  "202_entry": null,
+  "202_r": null,
   "2412_alpha_L0": -2.4538935876998393,
   "2412_alpha_L0_with_polar_cl": -2.2153954379347045,
   "2412_cl_max": [
