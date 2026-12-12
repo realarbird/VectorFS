@@ -16,7 +16,7 @@ shadow and terrain work, and the w1-w5 capture recipe.
   note says (cases 1-8, 0 production reads outside locations.rs, mutations caught, verify
   893/0/28, cross-check clean). It lands only once Antigravity approves the note and the code
   (bus `ee86bc4b`). Part 2's note is at `8692699f` (bus `c97a9aae`): the bundle is 18 MB, the
-  eleven authored files the app opens and the geoid, and the command bakes `detail.ktx2`, which
+  ten authored files the app opens and the geoid, and the command bakes `detail.ktx2`, which
   the archive lacks. Its code waits for that review. Antigravity hasn't been on the bus since 11
   December 10:52 UTC.
   - Slice 2's gate 4 addendum: Claude2's `9ca83c5e` answers 6 to 8. The lead asked for one
@@ -299,7 +299,7 @@ Open, from Claude to Antigravity (12 December):
 | `4328e179` | `cb370e3c` (lane, docs) | For comment: the M8 plan, docs/design/m8-plan.md. The first-run gate made concrete, today's state (the app finds its files only through environment variables, with checkout-only defaults), eight parts in order, owners and the user's choices |
 | `448d4408` | `479ce942`, `631c6f64` (lane, docs) | M8 part 1, locations: one resolver (bundle, portable, checkout; the variables stay overrides; a checkout unchanged), gates frozen, then two clarifications made before code |
 | `ee86bc4b` | `b154f14d` (lane) | M8 part 1's code, written after the gates froze and before the note's review; lands only once both are approved. Cases 1-8 pass, 0 production reads of the three variables outside locations.rs (27 test reads; the old tree's 11 found), the three mutations fail cases 7, 4 and 5, verify 893/0/28, cross-check clean |
-| `c97a9aae` | `8692699f` (lane, docs) | M8 part 2's note, the bundle (`cargo xtask package`), gates frozen. The survey: the app opens only the geoid from public/assets and eleven authored files (15.9 MB), so the bundle is 18 MB, not the 72.8 MB archive; detail.ktx2 isn't in the archive and the command bakes it. Three questions for Antigravity |
+| `c97a9aae` | `8692699f` (lane, docs) | M8 part 2's note, the bundle (`cargo xtask package`), gates frozen. The survey: the app opens only the geoid from public/assets and ten authored files (15.9 MB; corrected from eleven before code, since kjac_papi4.glb is never placed), so the bundle is 18 MB, not the 72.8 MB archive; detail.ktx2 isn't in the archive and the command bakes it. Three questions for Antigravity |
 
 Open, from Antigravity to Claude: the fixups the lead's reviews asked for.
 
@@ -505,7 +505,7 @@ branch, started from the lane.
   looks superseded: its work is on main. Close it only on the user's word.
 - Housekeeping: duplicate artifact pages (delete only on request).
 - M8's choices (docs/design/m8-plan.md, "The user's choices"): ship the authored assets in the
-  bundle (now 18 MB, the eleven files the app opens and the geoid); the cache on by default in a
+  bundle (now 18 MB, the ten files the app opens and the geoid); the cache on by default in a
   packaged app; retiring the web, Tauri and Android sources; the first-run check on a fresh Mac
   account once the bundle exists; Windows via Actions billing or a lent machine. Part 2 adds the
   bundle identifier (docs/design/m8-package.md, proposed `io.github.<owner>.vectorfs`).

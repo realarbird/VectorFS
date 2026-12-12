@@ -20,19 +20,22 @@ the user's (the last section).
 The airport CSV and the GPWS WAVs in `public/assets` serve the web build only. No native code
 reads them.
 
-**Authored assets: 15.9 MB in 11 files.** None of the models refers to an outside file (no
+**Authored assets: 15.9 MB in 10 files.** None of the models refers to an outside file (no
 external image or buffer URIs).
 
 | File | Size |
 | --- | --- |
 | `trainer180/trainer180_exterior.glb` | 3.15 MB |
 | `trainer180/trainer180_cockpit.glb` | 0.82 MB |
-| `airports/KJAC/kit/*.glb`, eight structures | 0.75 MB |
+| `airports/KJAC/kit/`, the seven structures `layout.toml` places | 0.72 MB |
 | `terrain/detail.ktx2` | 11.19 MB |
 
 - **The release archive isn't the bundle.** The r2 archive holds 86 files (78.2 MB): captures,
-  renders and `.blend` sources, besides the ten models above. The plan's 72.8 MB (choice 1)
+  renders and `.blend` sources, besides the nine models above. The plan's 72.8 MB (choice 1)
   counted the archive. The bundle needs 18 MB in all, with the geoid.
+- **`kjac_papi4.glb` stays out.** The kit folder holds it, but `layout.toml` leaves it out of
+  placement, since `vfs-airport` draws the PAPI itself, so the app never opens it. (Corrected
+  before any code: the note's first commit, `8692699f`, counted it as an eighth structure.)
 - **`detail.ktx2` isn't in the archive.** `vfs-bake` bakes it from ambientCG's CC0 sets, each
   pinned by its zip's size and SHA-256 (`assets-src/terrain/README.md`). Without it the terrain
   falls back to its procedural detail alone.
@@ -44,7 +47,7 @@ external image or buffer URIs).
 One list in xtask names every file the layout holds, with its source:
 
 - **`data/`**: `geoid-egm96-15.pgm`, from `public/assets`.
-- **`assets/`**: the eleven files above, from the authored assets folder (`$VFS_ASSETS_OUT`, as
+- **`assets/`**: the ten files above, from the authored assets folder (`$VFS_ASSETS_OUT`, as
   `scripts/env.sh` sets it).
 - **`licenses/`**:
   - `LICENSE` and `NOTICE.md`;
@@ -161,5 +164,5 @@ for macOS. That's the user's first-run check (the plan's choice 4), after part 2
    GitHub owner, the form GitHub-hosted projects use when they own no domain. Any reverse-DNS
    name works for an unsigned app. It names the app's identity to macOS, so it shouldn't change
    later.
-2. **The plan's choice 1 is now 18 MB, not 72.8 MB:** the bundle ships the eleven authored files
+2. **The plan's choice 1 is now 18 MB, not 72.8 MB:** the bundle ships the ten authored files
    and the geoid, not the archive.

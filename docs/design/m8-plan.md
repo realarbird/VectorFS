@@ -180,7 +180,7 @@ as overrides, so every run that sets them today is unchanged.
 
 1. **The bundle ships the authored assets** rather than downloading them on first run. The lead
    recommends shipping them: it's simpler, and it works offline. Part 2's survey
-   (`m8-package.md`) found the app opens eleven authored files, 15.9 MB, so the bundle carries
+   (`m8-package.md`) found the app opens ten authored files, 15.9 MB, so the bundle carries
    those and the geoid (18 MB), not the 72.8 MB archive of captures, renders and sources.
 2. **The cache is on by default in a packaged app.** Buildings and snow maps need it. A checkout
    keeps today's opt-in.
