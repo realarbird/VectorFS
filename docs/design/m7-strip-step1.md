@@ -1590,8 +1590,27 @@ agreement as independent.
   - the 0009's peak out;
   - past the stall, (a) in both passes only.
 
-**Two tests fail as drafted, on purpose, until the held reads are made:**
-- the derived-value test requires α_L0 at 0° and +30° and cl_max at 0°;
+**Since the lead's answers on outward scoring and the increment** (`48ecdb6`), the draft also:
+- derives the cl_max increment from Figure 53 in each pass, cl_max(δ) − cl_max(0) at every
+  deflection both passes read, and compares the two passes' cl_max and increment at each
+  deflection. It requires the increment from 0° to 30°, the flaps' range;
+- reports page 202's cl_max as the cross-check and no longer requires it:
+  - its highest both-read symbol at each deflection, beside Figure 53's, with any difference
+    over rule 7's 0.1 marked for the lead;
+  - where a series' highest symbol is read in one pass only;
+- derives page 202's factors in each pass (r, N₊, N₋ with its deflections, and the entries) and
+  reports them, with any difference between the passes in N₋'s deflections. −15° is the one at
+  the edge;
+- checks that the control tables hold pass A's factors and the flaps' increment holds pass A's
+  Figure 53 increment, scaled by the flaps' τ over 0.550:
+  - the flaps' and ailerons' tables: (0, 1), then pass A's entry at each page 202 deflection in
+    the table's span, and no other node;
+  - the elevator's and rudder's: the mean of the two signs at 5°, 10° and 15°, the positive
+    entry alone at 30°, symmetric to the bit, with no node at ±20° (ruling 4);
+  - no table has a node at +20° (the fill rule).
+
+**Three tests fail as drafted, on purpose, until the held reads are made:**
+- the derived-value test and the control tables' test require α_L0 at 0° and +30°;
 - the joins wait on cm_s.
 
 The list of zero-lift angles the rules leave unread holds only +20° (the fill rule). It's fixed
@@ -1612,4 +1631,12 @@ before the gate runs.
 4. **The controls' signs.** They need the profile note's table of signs, which goes in with the
    profile commit.
 5. **Page 202's factors** (r, N and the entries) have no tolerance in gate 4. The draft reports
-   them and doesn't gate them. Only the angles and cl values they come from are gated.
+   them and doesn't gate them. Only the angles and cl values they come from are gated. Figure
+   53's increment is a difference of two cl values, and the draft compares it at 0.02, as a cl
+   value.
+6. **Figure 53's deflections** are taken at their nominal settings (the labels −20° to 60°), as
+   page 202's are, not at the read x. The read x is within 0.35° of the label at every point.
+7. **The increment's transfer.** The draft reads "scaled by the trainer's τ over 0.550" as
+   scaling the increment's value, at the same deflection, by τ(0.26) / 0.550. 0.550 is the
+   note's figure for page 202's τ, so the draft uses it as written, not Glauert's τ for 0.20c
+   recomputed.

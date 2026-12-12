@@ -14,8 +14,15 @@
 //! - Ruling 1: only points both passes read, as (a) or (b), count. A point read as (a) in one
 //!   pass and (b) in the other counts as read in both (coincident rule (c)). In each pass, the
 //!   rules run over both-read points only.
+//! - Ruling 1, the cl_max increment: Figure 53's cl_max(δ) − cl_max(0), both terms from each
+//!   pass, compared here. Page 202's cl_max is the cross-check, reported beside it with rule 7
+//!   run the other way, and not used.
+//! - Ruling 2: α_L0(0) is a least-squares fit; rule 6 stays for every other deflection. −15°'s
+//!   membership in N₋ is reported per pass, and the table holds pass A's.
 //! - Ruling 3: the 0009's peak isn't a (b) read in either pass. Past the 0009's peak only (a)
 //!   counts, and its cl_max is the highest both-read point below the peak.
+//! - Ruling 4: +20° is unread, so no control table has a +20° node, and the elevator's and
+//!   rudder's tables have no node at ±20°.
 //! - Ruling 6: B's (b) groups were read on crops centered on A's columns, so their agreement is
 //!   listed as its own class and not claimed as independent.
 //!
@@ -81,6 +88,24 @@ const PEAK_0009_A_DEG: f64 = 13.341003;
 /// inclusive, the nominal angle being the read α rounded to the nearest degree. Gate 4's slope
 /// window for the 2412 and the 0009.
 const ZERO_FIT_WINDOW_DEG: [f64; 2] = [-2.0, 6.0];
+
+/// Glauert's τ for page 202's 0.20c flap, as the note states it in r(δ) = s(δ) / (0.550 δ)
+/// ("The large-deflection factor, normalized").
+const TAU_202: f64 = 0.550;
+
+/// The normalizers' deflections: N₊ over +5° and +10°; N₋ over −5° and −10°, and also −15° and
+/// −20° where each one's raw factor is within 0.03 of −10°'s.
+const N_PLUS: [&str; 2] = ["p5", "p10"];
+const N_MINUS: [&str; 2] = ["m5", "m10"];
+const N_MINUS_IF_FLAT: [&str; 2] = ["m15", "m20"];
+const FLAT_WITHIN: f64 = 0.03;
+
+/// The flaps' range, 0° to the legacy's 30°: Figure 53's deflections the increment must have.
+const INCREMENT_DEFLECTIONS_DEG: [i32; 6] = [0, 5, 10, 15, 20, 30];
+
+/// Rule 7, run the other way (ruling 1): page 202's cl_max against Figure 53's, a difference over
+/// 0.1 reported for the lead.
+const RULE_7: f64 = 0.1;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Read {
@@ -397,8 +422,85 @@ struct Derived {
     cd_min_0009: Option<f64>,
     /// Page 202's zero-lift angle by deflection: ruling 2's fit at 0°, rule 6 elsewhere.
     alpha_l0_202_deg: BTreeMap<&'static str, Option<f64>>,
-    /// Page 202's cl_max by deflection: the highest both-read symbol at the peak.
+    /// Page 202's cl_max by deflection: the highest both-read symbol at the peak. The
+    /// cross-check (ruling 1): reported, not used.
     cl_max_202: BTreeMap<&'static str, Option<f64>>,
+    /// Page 202's large-deflection factors. `None` if α_L0(0) or a normalizing deflection's
+    /// zero-lift angle is unread.
+    factors: Option<Factors>,
+    /// Figure 53's cl_max by nominal deflection, in degrees (ruling 1).
+    cl_max_53: BTreeMap<i32, f64>,
+    /// Figure 53's cl_max(δ) − cl_max(0), by nominal deflection. Empty if 0° is unread.
+    increment_53: BTreeMap<i32, f64>,
+}
+
+/// Page 202's large-deflection factors in one pass ("The large-deflection factor, normalized").
+#[derive(Debug)]
+struct Factors {
+    /// r(δ) = s(δ) / (0.550 δ), at each deflection whose zero-lift angle is read.
+    raw: BTreeMap<&'static str, f64>,
+    n_plus: f64,
+    n_minus: f64,
+    /// N₋'s deflections: −5° and −10°, and whichever of −15° and −20° is flat.
+    minus_used: Vec<&'static str>,
+    /// min(1, r(δ) / N) with N of δ's sign.
+    entries: BTreeMap<&'static str, f64>,
+}
+
+/// Page 202's deflection, in degrees, by key.
+fn deflection(key: &str) -> f64 {
+    DEFLECTIONS.iter().find(|(k, _)| *k == key).unwrap_or_else(|| panic!("a deflection {key}")).1
+}
+
+/// Page 202's key for a deflection in degrees, if it's one of page 202's.
+fn key_of(delta_deg: f64) -> Option<&'static str> {
+    DEFLECTIONS.iter().find(|(_, d)| (d - delta_deg).abs() < 1e-9).map(|(k, _)| *k)
+}
+
+fn factors(alpha_l0: &BTreeMap<&'static str, Option<f64>>) -> Option<Factors> {
+    let zero = alpha_l0["p0"]?;
+    // s(δ) = α_L0(0) − α_L0(δ), in degrees.
+    let shift: BTreeMap<&'static str, f64> = DEFLECTIONS
+        .iter()
+        .filter(|(_, delta)| *delta != 0.0)
+        .filter_map(|&(key, _)| alpha_l0[key].map(|a| (key, zero - a)))
+        .collect();
+    let raw: BTreeMap<&'static str, f64> =
+        shift.iter().map(|(&k, &s)| (k, s / (TAU_202 * deflection(k)))).collect();
+    for k in N_PLUS.iter().chain(&N_MINUS) {
+        raw.get(k)?;
+    }
+    let r_m10 = raw["m10"];
+    let minus_used: Vec<&'static str> = N_MINUS
+        .into_iter()
+        .chain(
+            N_MINUS_IF_FLAT
+                .into_iter()
+                .filter(|k| raw.get(k).is_some_and(|r| (r - r_m10).abs() <= FLAT_WITHIN)),
+        )
+        .collect();
+    // The least-squares slope through the origin of s against x = 0.550 δ: Σ s x / Σ x².
+    let normalizer = |keys: &[&'static str]| -> f64 {
+        let (sx, xx) = keys.iter().fold((0.0, 0.0), |(sx, xx), k| {
+            let x = TAU_202 * deflection(k);
+            (sx + shift[k] * x, xx + x * x)
+        });
+        sx / xx
+    };
+    let (n_plus, n_minus) = (normalizer(&N_PLUS), normalizer(&minus_used));
+    let entries = raw
+        .iter()
+        .map(|(&k, &r)| (k, (r / if deflection(k) > 0.0 { n_plus } else { n_minus }).min(1.0)))
+        .collect();
+    Some(Factors { raw, n_plus, n_minus, minus_used, entries })
+}
+
+/// A Figure 53 point's nominal deflection, from its label (`d-20` is −20°).
+fn nominal_deflection(q: &Point) -> i32 {
+    let label = q.label.as_deref().expect("Figure 53's points are labeled");
+    let delta: i32 = label.strip_prefix('d').and_then(|d| d.parse().ok()).expect("a label d<degrees>");
+    assert!((q.x - f64::from(delta)).abs() < 0.5, "Figure 53 {label} read at {}°", q.x);
+    delta
 }
 
 fn highest(points: &[Point]) -> Option<f64> {
@@ -450,14 +552,63 @@ fn derived(p: &Passes, pass: Pass) -> Derived {
     d.cd_min_2412 = least(&both_read(&list_pairs(p, "2412-drag"), pass));
     d.cd_min_0009 = least(&both_read(&list_pairs(p, "0009-drag"), pass));
 
-    // Page 202.
+    // Page 202: the zero-lift angles and the factors; its cl_max is the cross-check.
     for (key, delta) in DEFLECTIONS {
         let zero = both_read(&deflection_pairs(p, "202-zero", key), pass);
         let angle = if delta == 0.0 { zero_fit(&zero) } else { rule_6(&zero) };
         d.alpha_l0_202_deg.insert(key, angle);
         d.cl_max_202.insert(key, highest(&both_read(&deflection_pairs(p, "202-peak", key), pass)));
     }
+    d.factors = factors(&d.alpha_l0_202_deg);
+
+    // Figure 53: cl_max by deflection, and the increment over 0° (ruling 1).
+    for q in both_read(&list_pairs(p, "53-clmax"), pass) {
+        assert!(d.cl_max_53.insert(nominal_deflection(&q), q.y()).is_none(), "one point per deflection");
+    }
+    if let Some(&zero) = d.cl_max_53.get(&0) {
+        d.increment_53 = d.cl_max_53.iter().map(|(&k, &v)| (k, v - zero)).collect();
+    }
     d
+}
+
+/// Ruling 1's cross-check in one pass: page 202's cl_max at each deflection beside Figure 53's,
+/// rule 7 run the other way. Reported, not gated.
+fn cross_check_202(pass: Pass, d: &Derived) {
+    for (key, delta) in DEFLECTIONS {
+        // Page 202's deflections are whole degrees.
+        let figure = d.cl_max_53.get(&(delta as i32)).copied();
+        match (d.cl_max_202[key], figure) {
+            (Some(c), Some(f)) => println!(
+                "202 {key} cl_max, pass {pass:?} (not gated): {c} against Figure 53's {f}, difference {:+.4}{}",
+                c - f,
+                if (c - f).abs() > RULE_7 { ", over rule 7's 0.1: for the lead" } else { "" }
+            ),
+            (c, f) => {
+                println!("202 {key} cl_max, pass {pass:?} (not gated): {c:?} against Figure 53's {f:?}")
+            }
+        }
+    }
+}
+
+/// Where a page 202 peak series' highest symbol, read in either pass, is read in one pass only
+/// (ruling 1's cross-check). Reported, not gated.
+fn one_pass_peaks(p: &Passes) {
+    let top = |q: &Pair| -> f64 {
+        [&q.a, &q.b]
+            .into_iter()
+            .filter_map(|x| x.as_ref().filter(|x| x.read.counts()).map(Point::y))
+            .fold(f64::NEG_INFINITY, f64::max)
+    };
+    for (key, _) in DEFLECTIONS {
+        let pairs = deflection_pairs(p, "202-peak", key);
+        let highest = pairs.iter().max_by(|x, y| top(x).total_cmp(&top(y)));
+        if let Some((pass, q)) = highest.and_then(Pair::one_pass) {
+            println!(
+                "202 {key} peak: the series' highest symbol is read in {pass} only, ({}, {:?})",
+                q.x, q.y
+            );
+        }
+    }
 }
 
 fn agree(what: &str, a: Option<f64>, b: Option<f64>, tol: f64, failures: &mut Vec<String>) {
@@ -476,8 +627,8 @@ fn agree(what: &str, a: Option<f64>, b: Option<f64>, tol: f64, failures: &mut Ve
 }
 
 /// Page 202's zero-lift angles the rules leave unread: +20° (the fill rule). DRAFT: 0° (ruling
-/// 2's fit) and +30° (ruling 1's lower bracket) wait on the reads held until Antigravity rules,
-/// and this list is fixed then, before the gate runs.
+/// 2's fit) and +30° (ruling 1's outward scoring of rule 6's lower bracket) wait on the reads
+/// held until Antigravity rules, and this list is fixed then, before the gate runs.
 const EXPECTED_UNREAD_ZERO_LIFT: [&str; 1] = ["p20"];
 
 #[test]
@@ -508,13 +659,44 @@ fn gate_4_digitizing_the_passes_agree_on_every_derived_value() {
         }
         let what = format!("202 {key} α_L0");
         agree(&what, a.alpha_l0_202_deg[key], b.alpha_l0_202_deg[key], TOL_ALPHA_DEG, &mut failures);
-        // The cl_max increment needs every deflection's, 0° included. DRAFT: 0° waits on the
-        // reads held until Antigravity rules (ruling 1's outward scoring).
-        if a.cl_max_202[key].is_none() {
-            failures.push(format!("202 {key} cl_max: unread"));
+    }
+    // The cl_max increment: Figure 53's, both terms from each pass (ruling 1), compared as cl
+    // values. DRAFT: if Antigravity declines, it's unread and the profile waits for the lead.
+    for delta in INCREMENT_DEFLECTIONS_DEG {
+        if !a.increment_53.contains_key(&delta) {
+            failures.push(format!("Figure 53's increment at {delta}°: unread"));
         }
-        let what = format!("202 {key} cl_max");
-        agree(&what, a.cl_max_202[key], b.cl_max_202[key], TOL_CL, &mut failures);
+    }
+    let deflections: std::collections::BTreeSet<i32> =
+        a.cl_max_53.keys().chain(b.cl_max_53.keys()).copied().collect();
+    for k in deflections {
+        let (ca, cb) = (a.cl_max_53.get(&k).copied(), b.cl_max_53.get(&k).copied());
+        agree(&format!("Figure 53 cl_max at {k}°"), ca, cb, TOL_CL, &mut failures);
+        let (ia, ib) = (a.increment_53.get(&k).copied(), b.increment_53.get(&k).copied());
+        agree(&format!("Figure 53 increment at {k}°"), ia, ib, TOL_CL, &mut failures);
+    }
+    // Page 202's cl_max: the cross-check, reported, not used (ruling 1).
+    cross_check_202(Pass::A, &a);
+    cross_check_202(Pass::B, &b);
+    one_pass_peaks(&p);
+    // Page 202's factors: reported, not gated, since gate 4 gives them no tolerance (question 5).
+    // The table holds pass A's, its N₋ membership included (ruling 2).
+    for (pass, f) in [(Pass::A, &a.factors), (Pass::B, &b.factors)] {
+        match f {
+            Some(f) => println!(
+                "202 factors, pass {pass:?} (not gated): r {:?}, N₊ {} over {N_PLUS:?}, N₋ {} over {:?}, entries {:?}",
+                f.raw, f.n_plus, f.n_minus, f.minus_used, f.entries
+            ),
+            None => println!("202 factors, pass {pass:?}: unread"),
+        }
+    }
+    match (&a.factors, &b.factors) {
+        (Some(fa), Some(fb)) if fa.minus_used != fb.minus_used => println!(
+            "N₋'s deflections differ (not gated): A {:?}, B {:?}; the table holds A's (ruling 2)",
+            fa.minus_used, fb.minus_used
+        ),
+        (None, _) => failures.push("202 factors: unread in pass A".to_owned()),
+        _ => {}
     }
     // Ruling 2's non-gate item: B's rule 6 bracket at 0° against B's fit.
     let zero_b = both_read(&deflection_pairs(&p, "202-zero", "p0"), Pass::B);
@@ -768,6 +950,127 @@ fn gate_4_the_controls() {
     }
     // QUESTION for the lead: the signs "as the profile note states" need the note's table of
     // signs by surface and control; added with the profile commit.
+}
+
+/// A table's value at a node `delta_deg` degrees, if it has one there.
+fn node(table: &[[f64; 2]], delta_deg: f64) -> Option<f64> {
+    table.iter().find(|p| (p[0] - delta_deg * DEG).abs() <= 1e-12).map(|p| p[1])
+}
+
+// The control tables hold pass A's factors ("The large-deflection factor, normalized", and "The
+// elevator's and rudder's tables"), with ruling 4's 20° nodes dropped, and the flaps' cl_max
+// increment holds pass A's Figure 53 increment, scaled by the flaps' τ over 0.550.
+// QUESTION for the lead: Figure 53's deflections are taken at their nominal settings, as page
+// 202's are, not at the read x.
+#[test]
+fn gate_4_the_control_tables_hold_pass_a() {
+    let (d, _) = profile::strip_profile();
+    let a = derived(&passes(), Pass::A);
+    let f = a.factors.as_ref().expect("pass A's factors");
+    let entry = |key: &str, what: &str| -> f64 {
+        *f.entries.get(key).unwrap_or_else(|| panic!("{what}: pass A's entry at {key} is unread"))
+    };
+    for s in &d.surfaces {
+        for c in &s.controls {
+            let what = format!("{} {:?}", s.id, c.control);
+            let table = &c.large_deflection;
+            match c.control {
+                StripControl::Trim => continue,
+                // (0, 1), then pass A's entry at each deflection measured on page 202 within the
+                // table's span, and no other node.
+                StripControl::Flaps | StripControl::Aileron => {
+                    for p in table {
+                        let delta = p[0] / DEG;
+                        let want = if delta.abs() <= 1e-9 {
+                            1.0
+                        } else {
+                            let key = key_of(delta.round())
+                                .filter(|_| (delta - delta.round()).abs() <= 1e-9)
+                                .unwrap_or_else(|| panic!("{what}: a node at {delta}°, not page 202's"));
+                            entry(key, &what)
+                        };
+                        assert!((p[1] - want).abs() <= 1e-12, "{what} at {delta}°: {} against {want}", p[1]);
+                    }
+                    let (lo, hi) = (table.first().expect("a table")[0], table.last().expect("a table")[0]);
+                    for (&key, &e) in &f.entries {
+                        let x = deflection(key) * DEG;
+                        if (lo..=hi).contains(&x) {
+                            assert!(
+                                node(table, deflection(key)).is_some(),
+                                "{what}: pass A's {key} entry {e} isn't a node"
+                            );
+                        }
+                    }
+                }
+                // The mean of the two signs' entries at 5°, 10° and 15°, the positive entry alone
+                // at 30°, each at ±|δ|; symmetric to the bit.
+                StripControl::Elevator | StripControl::Rudder => {
+                    for p in table {
+                        let delta = p[0] / DEG;
+                        let magnitude = delta.abs().round() as i32;
+                        assert!(
+                            (delta.abs() - f64::from(magnitude)).abs() <= 1e-9,
+                            "{what}: a node at {delta}°"
+                        );
+                        let want = match magnitude {
+                            0 => 1.0,
+                            30 => entry("p30", &what),
+                            5 | 10 | 15 => {
+                                (entry(&format!("p{magnitude}"), &what)
+                                    + entry(&format!("m{magnitude}"), &what))
+                                    / 2.0
+                            }
+                            _ => panic!("{what}: a node at {delta}°"),
+                        };
+                        assert!((p[1] - want).abs() <= 1e-12, "{what} at {delta}°: {} against {want}", p[1]);
+                        assert!(
+                            table.iter().any(|q| q[0] == -p[0] && q[1].to_bits() == p[1].to_bits()),
+                            "{what}: not symmetric at {delta}°"
+                        );
+                    }
+                    for magnitude in [5.0, 10.0, 15.0, 30.0] {
+                        for delta in [magnitude, -magnitude] {
+                            assert!(node(table, delta).is_some(), "{what}: no node at {delta}°");
+                        }
+                    }
+                    // Ruling 4: no node at −20° either.
+                    assert!(node(table, -20.0).is_none(), "{what}: a node at −20°");
+                }
+            }
+            // The fill rule and ruling 4: +20° is unread, so no table has a node there.
+            assert!(node(table, 20.0).is_none(), "{what}: a node at +20°");
+            if c.control == StripControl::Flaps {
+                let scale = glauert(c.chord_fraction) / TAU_202;
+                let increment = &c.cl_max_increment;
+                assert_eq!(increment.first(), Some(&[0.0, 0.0]), "{what}: the increment from (0, 0)");
+                for p in &increment[1..] {
+                    let delta = (p[0] / DEG).round() as i32;
+                    assert!(
+                        (p[0] - f64::from(delta) * DEG).abs() <= 1e-12,
+                        "{what}: an increment at {}°",
+                        p[0] / DEG
+                    );
+                    let want =
+                        a.increment_53.get(&delta).unwrap_or_else(|| panic!("{what}: Figure 53 at {delta}°"))
+                            * scale;
+                    assert!(
+                        (p[1] - want).abs() <= 1e-12,
+                        "{what}: the increment at {delta}°, {} against {want}",
+                        p[1]
+                    );
+                }
+                let last = increment.last().expect("an increment")[0];
+                for &k in a.increment_53.keys() {
+                    if k > 0 && f64::from(k) * DEG <= last + 1e-12 {
+                        assert!(
+                            node(increment, f64::from(k)).is_some(),
+                            "{what}: Figure 53's {k}° isn't a node"
+                        );
+                    }
+                }
+            }
+        }
+    }
 }
 
 #[test]
