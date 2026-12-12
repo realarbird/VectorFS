@@ -977,3 +977,194 @@ can land before its validation. One gate per commit:
 4. **The validation and `strips::checked_memory`, with gate 5**, run once on the profile's
    edits. Its first test is that `checked_definition` accepts the profile unedited, the control
    for every refusal. Gate 5 doesn't run twice.
+
+## Pass A and the reading rules it made concrete (12 December)
+
+Pass A read the four charts at 300 dpi: the 2412 (page 136), the 0009 (page 132), the 65₃-618
+with its plain flap (page 202) and Figure 53. Doing it made the procedure above concrete in
+seven places. The lead accepted the rules on conditions: they're committed before pass B; pass
+A is re-classified under them and its output committed; corner darkness from 0.35 to 0.65 is
+flagged unsure; interpolated points stay out of the fits and gate 4; repeated points report
+their spread. All of that is done here.
+
+Pass B applies these rules unchanged at 400 dpi. Any later change goes to Antigravity first. No
+gate has run.
+
+**Pass A's output** is `docs/design/m7-strip-pass-a.json`, SHA-256
+`dcfd3444495bbaead618ef466797bfcbf80ec53957087558f3a97ca1af3de11a`. It holds every read with
+its scores, rival, corner darkness, unsure flag and the crop's decision, and the values derived
+from them.
+
+### The rules
+
+1. **(a), singled out.** The series' kind is read as (a) when:
+   - it scores at least 0.6;
+   - every other kind in the chart's own legend scores at least 0.05 less, within 3 px of the
+     point (scaled by dpi/300), with grid lines masked;
+   - and a zoomed crop confirms it. The crop can reject a read the scores allow, but it can't
+     admit one they reject.
+
+   The legends are: the 2412, circle, square, diamond and triangle; the 0009, those and the
+   inverted triangle; page 202, those and the right- and left-pointing triangles; Figure 53,
+   circle and square.
+
+   **A circle and a square within 0.1** of each other are decided by the darkness at a square's
+   four corners: a circle under 0.5, a square at 0.5 or more. Every other kind must still lose by
+   0.05. Darkness from 0.35 to 0.65 is flagged unsure, and an 8× crop decides.
+
+   **The templates' sizes** were measured on the 2412's drag polar. Figure 53 is printed
+   smaller, so its templates are scaled by 0.75. That's measured on its five clean circles: the
+   best mean score is 0.942, at both 0.75 and 0.80, and I took the lower.
+
+   **On page 202**, the negative deflections' symbols carry a tail, which the templates don't
+   model. A tailed symbol is scored as its base kind. Its series is told by the tail and by the
+   line it sits on, in the crop.
+2. **(b), coincident groups.** The center is the middle of the group's outer extent along the
+   coefficient's axis. The spread is that extent less one symbol's outer height (16 px at 300
+   dpi, scaled by dpi/300), in the chart's units. The outlines seen in a 400 dpi crop, and their
+   count, are recorded, as far as they can be made out.
+3. **Unread crossings.**
+   - The 2412 at −4°: the lift symbols cross the moment line there, so neither lift nor moment
+     is read. Each is interpolated between its neighboring reads, flagged, and kept out of the
+     fits and gate 4's comparison.
+   - The 0009's moment at 0° sits on the lift symbols. The mirrored table makes cm(0) zero, so
+     nothing is interpolated.
+4. **Repeated points.** Two symbols of the series overlapping at one coefficient are read as
+   one (b) point, at their mean, with the pair's spread.
+5. **Past the stall** (the lead's rule, 10 December, revising `dfb51f9`). A point may be read
+   as a (b) group only when all three hold:
+   1. the crop shows the series' own symbol in the group;
+   2. the spread is under 0.005 in cl, one center;
+   3. the series' own faired or dashed line passes through it.
+
+   Otherwise only (a) counts. On the 0009 this works out as:
+   - up to the peak, (b) groups as below the stall;
+   - the peak, (b) by the three conditions;
+   - past the peak, (a) only.
+6. **Page 202's zero-lift angle** is the linear interpolation between the nearest read symbol on
+   each side of cl = 0: the highest read below zero and the lowest read above. A deflection with
+   no read on one side is unread.
+7. **Figure 53's cl_max** is read once, at each deflection, and set beside page 202's. A
+   difference over 0.1 goes to the lead.
+
+### The 0009's peak, and what strict reading would give
+
+At the 0009's peak (13.34°), a 6.0M square is drawn over the 3.0M circle. The templates place
+them at 1.3243 (circle 0.70) and 1.3216 (square 0.80, corners 0.78), 0.003 apart. So the strict
+rule can't single the circle out.
+
+**I chose rule 5 on the crop's evidence:** the circle inside the square, one center, and the
+3.0M's own break starting there. I chose it before any gate ran, and I knew gate 4's band (1.2
+to 1.4) when I proposed it. Antigravity judges the rule with that in view.
+
+- **Read under rule 5:** cl_max 1.3175 at 13.34°, the group's center.
+- **Strict reading** takes only 7.34° (0.787) and 14.40° (0.758) as (a). Its cl_max would be
+  0.787, below gate 4's band. The lead's note at `3eaa361` gives strict as about 1.24 at 12.25°.
+  That point scores 0.49, so it's a group, not (a), and strict gives 0.787.
+- **The positive side has 11 (b) groups**, from 1.3° to the peak.
+- **Condition 2's spread is measured two ways.** By the template centers, the spread is 0.003
+  (one center), the figure the lead accepted. By rule 2's extent (21 px less 16), it's 0.014,
+  because the square's outline is larger than a circle's. Both are stated here for Antigravity.
+  The peak is read as (b) on the centers.
+
+### Pass A's reads
+
+**The 2412** (3.1M circles):
+
+- **Lift.**
+  - (a): −6.219° −0.3748; −2.030° 0.0422; −0.197° 0.2450; 1.970° 0.4589 (unsure, 0.556; the crop
+    shows a circle).
+  - (b): −8.264° −0.6309; 4.106° 0.6394; 6.092° 0.8476; 8.024° 1.0349; 10.070° 1.2442; 12.288°
+    1.4088. The spreads are 0.014 to 0.039.
+  - Interpolated: −4° −0.1539.
+  - Past the stall, (a) only: 14.256° 1.5107; **15.824° 1.5560 (cl_max)**; 16.157° 1.5363;
+    16.377° 1.5023; 18.457° 1.2097; 20.499° 1.1404 (the last measured point).
+  - Not read: 15.301° (1.5879) is a 5.7M square, corners 0.861. Pass 1's cl_max of 1.589 was
+    this square.
+- **Moment.**
+  - (b), ten groups from −6.29° to 14.26°, spreads 0.0025 to 0.0088.
+  - (a): 18.273° −0.0743 (unsure, 0.417; the crop shows a circle); 20.397° −0.0980.
+  - Interpolated: −4°.
+  - −8.390° is no longer (a): circle 0.775 against square 0.826.
+- **Drag polar.** Eleven (a) circles from cl −0.613 to 1.519. Two of them, at 0.857 and 1.251,
+  were unsure and the crop showed circles. The repeated point at cl 0.018 is a (b) pair: cd 6.784
+  and 7.055 × 10⁻³, mean 6.920, spread 0.271 × 10⁻³. One of the pair alone fails rule 1 (a
+  diamond within 0.03).
+- **The 5.7M squares' negative branch,** reported only: eight (a) squares from −18.32° to
+  −10.32°, cl_min −1.0737 at −14.34°.
+
+**The 0009** (3.0M circles; mirrored):
+
+- **Lift.**
+  - (b): 11 groups, 1.33° to 13.34°, each with its outlines and spread in the output.
+  - (a): 7.339° 0.7869 and 14.399° 0.7578 (the last measured point).
+  - On the negative side, for gate 4's check: −4.929° −0.5072 and −5.435° −0.5767.
+- **Moment.**
+  - (b), ten groups from −7.92° to 13.27°.
+  - (a): 12.189° −0.0014; 15.093° −0.0797; 16.112° −0.1047.
+  - The largest |cm| from −8° to 8° is 0.0014.
+- **Drag polar.**
+  - (a): cl 0.108 (unsure, the crop shows a circle); 0.576 (unsure, a circle); 0.687, 0.797,
+    0.872, 1.083 and 1.249. cd runs from 5.74 to 16.06 × 10⁻³.
+  - Unread:
+    - 0.119 (5.28 × 10⁻³): a clear circle by eye, but a diamond scores within 0.03.
+    - 0.43: a circle and a diamond overlap, and the crop doesn't show the circle.
+  - The negative branch's drag differences by series aren't read yet. They are report items,
+    not gated, and pass B reads them.
+
+**Page 202's zero-lift angles**, each between the read symbols either side of zero:
+
+| δ | α_L0 | Below zero | Above zero | r(δ) | Entry |
+|---|---|---|---|---|---|
+| 0 | −4.423° | −4.900°, −0.0518 (unsure, circle) | −2.856°, 0.1702 (unsure, circle) | | |
+| +5 | −6.803° | −8.174°, −0.1331 | −6.023°, 0.0757 | 0.866 | 1 (capped) |
+| +10 | −9.009° | −10.085°, −0.1062 | −8.076°, 0.0921 | 0.834 | 0.993 |
+| +15 | −11.024° | −12.170°, −0.1269 | −10.112°, 0.1009 | 0.800 | 0.952 |
+| +20 | **unread** | none read | −12.189°, 0.0717 | | |
+| +30 | −11.998° | −14.406°, −0.2072 | −11.970°, 0.0024 | 0.459 | 0.546 |
+| −5 | −2.043° | −3.993°, −0.2089 | −1.994°, 0.0054 | 0.865 | 0.963 |
+| −10 | +0.488° | −0.428°, −0.1012 | 2.095°, 0.1774 | 0.893 | 0.994 |
+| −15 | +2.652° | 2.055°, −0.0495 | 4.029°, 0.1143 | 0.857 | 0.955 |
+| −20 | +5.494° | 4.145°, −0.1501 | 8.165°, 0.2973 | 0.901 | 1 (capped) |
+
+- N₊ is 0.840, from +5° and +10°. N₋ is 0.898, from −5°, −10° and −20°. −15°'s raw factor is
+  0.035 from −10°'s, so it's out.
+- **cl_max**, page 202 against Figure 53:
+
+  | δ | 0 | 5 | 10 | 15 | 20 | 30 |
+  |---|---|---|---|---|---|---|
+  | Page 202 | 1.524 | 1.601 | 1.661 | 1.749 | 1.821 | 1.953 |
+  | Figure 53 | 1.529 | 1.605 | 1.710 | 1.745 | 1.820 | 1.935 |
+
+  Every difference is under 0.05. At 10°, the two highest diamonds fail rule 1: one ties a
+  right-pointing triangle at 16.19°, the other loses to a square at 18.38°. Figure 53's 15° was
+  unsure, and the crop shows the circle.
+
+### What pass A found, for the lead
+
+1. **+20°'s zero-lift angle is unread.** The only down-pointing triangle below zero (−14.27°,
+   −0.162) scores 0.71 against a circle's 0.68: a right-pointing triangle touches it. No circle
+   series runs near it, but rule 1 counts every kind in the legend.
+   - Read with it, α_L0 would be −12.83°: r 0.764, entry 0.909.
+   - The elevator's and rudder's 20° entry (the two-sign mean) and 25° need +20°. The ailerons'
+     table doesn't have 20° either.
+   - The lead decides; pass B reads it again at 400 dpi.
+2. **30°, by its symbols, is −12.00°, not pass 1's −13.1°.**
+   - The three right-pointing triangles nearest zero fit a line with α_L0 −12.28°. The −13.1°
+     track passes 0.07 to 0.12 above them in cl, so pass 1's track wasn't these symbols' line.
+   - At −12°, 20° reads cl 0.072 and 30° reads 0.002. So at negative angles the 30° curve lies
+     below the 20° one.
+   - That drops r(30) from pass 1's 0.52 to 0.459, an entry of 0.546.
+   - The symbols are clear right-pointing triangles, so `dfb51f9`'s "can't tell 30° from 40°"
+     doesn't apply. This is reported, not reconciled.
+3. **0°'s zero-lift angle uses the second-nearest circles.**
+   - Two of the four circles near zero fail the corner check, because the series' line crosses
+     their corners: −5.960° at 0.833 and −3.968° at 0.833.
+   - The nearest read circles give −4.423°. With the adjacent pair, it would be −4.495°.
+4. **The 2412's lift chart against its drag polar.** From −6.2° to 2.0°, the lift chart reads
+   0.018 to 0.024 above the polar's cl, at the nearest polar point. That's an implied α offset
+   of 0.19° to 0.27° at the local slope. Elsewhere the offset runs from −0.16° to +0.20°, so it
+   isn't a constant registration error.
+   - Taking the polar's cl at the lift chart's angles moves the zero-lift angle from −2.454° to
+     −2.215°.
+   - This is stated, not used.
