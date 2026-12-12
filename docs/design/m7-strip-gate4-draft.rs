@@ -91,12 +91,16 @@ const PEAK_0009_A_DEG: f64 = 13.341003;
 /// window for the 2412 and the 0009.
 const ZERO_FIT_WINDOW_DEG: [f64; 2] = [-2.0, 6.0];
 
-/// Glauert's τ for page 202's 0.20c flap, as the note states it in r(δ) = s(δ) / (0.550 δ)
-/// ("The large-deflection factor, normalized").
-const TAU_202: f64 = 0.550;
+/// Glauert's τ for page 202's 0.20c flap, 0.5498…: the note's 0.550 in r(δ) = s(δ) / (0.550 δ)
+/// ("The large-deflection factor, normalized"), computed by the profile's own function wherever
+/// it appears, so every to-the-bit check has one definition (the lead, answer 7). The profile
+/// makes `glauert_tau` `pub(crate)` for this.
+fn tau_202() -> f64 {
+    profile::glauert_tau(0.20)
+}
 
 /// The normalizers' deflections: N₊ over +5° and +10°; N₋ over −5° and −10°, and also −15° and
-/// −20° where each one's raw factor is within 0.03 of −10°'s.
+/// −20° where each one's raw factor is within 0.03 of −10°'s. τ(0.20) cancels in r / N.
 const N_PLUS: [&str; 2] = ["p5", "p10"];
 const N_MINUS: [&str; 2] = ["m5", "m10"];
 const N_MINUS_IF_FLAT: [&str; 2] = ["m15", "m20"];
@@ -527,7 +531,7 @@ fn factors(alpha_l0: &BTreeMap<&'static str, Option<f64>>) -> Option<Factors> {
         .filter_map(|&(key, _)| alpha_l0[key].map(|a| (key, zero - a)))
         .collect();
     let raw: BTreeMap<&'static str, f64> =
-        shift.iter().map(|(&k, &s)| (k, s / (TAU_202 * deflection(k)))).collect();
+        shift.iter().map(|(&k, &s)| (k, s / (tau_202() * deflection(k)))).collect();
     for k in N_PLUS.iter().chain(&N_MINUS) {
         raw.get(k)?;
     }
@@ -543,7 +547,7 @@ fn factors(alpha_l0: &BTreeMap<&'static str, Option<f64>>) -> Option<Factors> {
     // The least-squares slope through the origin of s against x = 0.550 δ: Σ s x / Σ x².
     let normalizer = |keys: &[&'static str]| -> f64 {
         let (sx, xx) = keys.iter().fold((0.0, 0.0), |(sx, xx), k| {
-            let x = TAU_202 * deflection(k);
+            let x = tau_202() * deflection(k);
             (sx + shift[k] * x, xx + x * x)
         });
         sx / xx
@@ -716,20 +720,24 @@ fn gate_4_digitizing_the_passes_agree_on_every_derived_value() {
         let what = format!("202 {key} α_L0");
         agree(&what, a.alpha_l0_202_deg[key], b.alpha_l0_202_deg[key], TOL_ALPHA_DEG, &mut failures);
     }
-    // The cl_max increment: Figure 53's, both terms from each pass (ruling 1), compared as cl
-    // values. DRAFT: if Antigravity declines, it's unread and the profile waits for the lead.
+    // The cl_max increment: Figure 53's, both terms from each pass (ruling 1), at the labels'
+    // nominal deflections (answer 6). DRAFT: if Antigravity declines, it's unread and the profile
+    // waits for the lead.
     for delta in INCREMENT_DEFLECTIONS_DEG {
         if !a.increment_53.contains_key(&delta) {
             failures.push(format!("Figure 53's increment at {delta}°: unread"));
         }
     }
+    // Its terms are Figure 53's points, read values gated at 0.02 each (here, by nominal
+    // deflection, and in the digitizing test). The increment's two-pass difference is reported,
+    // not gated: a derived value with no tolerance in gate 4's text (the lead, on 423e709).
     let deflections: std::collections::BTreeSet<i32> =
         a.cl_max_53.keys().chain(b.cl_max_53.keys()).copied().collect();
     for k in deflections {
         let (ca, cb) = (a.cl_max_53.get(&k).copied(), b.cl_max_53.get(&k).copied());
         agree(&format!("Figure 53 cl_max at {k}°"), ca, cb, TOL_CL, &mut failures);
-        let (ia, ib) = (a.increment_53.get(&k).copied(), b.increment_53.get(&k).copied());
-        agree(&format!("Figure 53 increment at {k}°"), ia, ib, TOL_CL, &mut failures);
+        let (ia, ib) = (a.increment_53.get(&k), b.increment_53.get(&k));
+        println!("Figure 53 increment at {k}° (not gated): A {ia:?} B {ib:?}");
     }
     // Page 202's cl_max: the cross-check, reported, not used (ruling 1).
     cross_check_202(Pass::A, &a);
@@ -913,32 +921,56 @@ fn lift_nodes(passes: &Passes, id: &str) -> Vec<(f64, f64)> {
     nodes
 }
 
-/// The angle past which a polar's points are past the stall: the 2412's cl_max (pass A's
-/// angle), and the 0009's peak (rule 5: (b) groups count up to the peak).
-fn stall_deg(passes: &Passes, id: &str) -> f64 {
+/// The angles of a polar's cl_min and cl_max, pass A's, in degrees. The 2412's cl_max is its
+/// highest 3.1M lift point read as (a) in both passes, and its cl_min the lowest point of its
+/// negative branch read so, from both lift charts (the lead, question 8(a)). The 0009's cl_max
+/// is ruling 3's, the highest both-read point below the peak, and its cl_min is the mirror.
+fn cl_extremes_deg(passes: &Passes, id: &str) -> (f64, f64) {
     match id {
         "naca-2412" => {
-            let lift = lift_pairs(passes, "2412-lift");
-            let top = singled_in_both(&lift, Pass::A);
-            top.iter().max_by(|p, q| p.y().total_cmp(&q.y())).expect("the 2412's cl_max").x
+            let (lift, _, _, _) = charts(id);
+            let singled = |chart: &str| singled_in_both(&lift_pairs(passes, chart), Pass::A).into_iter();
+            let highest = singled("2412-lift").max_by(|p, q| p.y().total_cmp(&q.y()));
+            let lowest = lift
+                .iter()
+                .flat_map(|&chart| singled(chart))
+                .filter(|q| q.x < 0.0)
+                .min_by(|p, q| p.y().total_cmp(&q.y()));
+            (lowest.expect("the 2412's cl_min").x, highest.expect("the 2412's cl_max").x)
         }
-        "naca-0009" => PEAK_0009_A_DEG,
+        "naca-0009" => {
+            let below = lift_nodes(passes, id).into_iter().filter(|q| q.0 > 0.0 && q.0 < PEAK_0009_A_DEG);
+            let top = below.max_by(|p, q| p.1.total_cmp(&q.1)).expect("the 0009's cl_max").0;
+            (-top, top)
+        }
+        _ => panic!("a polar {id}"),
+    }
+}
+
+/// The angles past which a polar's points are past the stall, (negative, positive): the 2412's
+/// cl_min and cl_max angles, and the 0009's peak and its mirror (rule 5: (b) groups count up to
+/// the peak). The lead's reading, on b19b54b.
+fn stall_deg(passes: &Passes, id: &str) -> (f64, f64) {
+    match id {
+        "naca-2412" => cl_extremes_deg(passes, id),
+        "naca-0009" => (-PEAK_0009_A_DEG, PEAK_0009_A_DEG),
         _ => panic!("a polar {id}"),
     }
 }
 
 /// The moment symbols the table's cm comes from: the chart's both-read symbols, pass A's (α,
-/// cm), past the stall only those read as (a) in both passes. A mirrored polar takes its
-/// positive side and the mirror images (cm odd). QUESTION 8: the 0009's mirror images bracket
-/// its nodes below its first positive moment symbol.
+/// cm), past the stall on either side only those read as (a) in both passes. A mirrored polar
+/// takes its positive side and the mirror images (cm odd): the images are the table's data, so
+/// cm(0) is 0 (the lead, question 8(b)).
 fn moments(passes: &Passes, id: &str) -> Vec<(f64, f64)> {
     let (_, chart, _, mirrored) = charts(id);
-    let stall = stall_deg(passes, id);
+    let (negative, positive) = stall_deg(passes, id);
+    let past_stall = |x: f64| x > positive || x < negative;
     let pairs = list_pairs(passes, chart);
-    let past: Vec<_> = singled_in_both(&pairs, Pass::A).into_iter().filter(|q| q.x > stall).collect();
+    let past: Vec<_> = singled_in_both(&pairs, Pass::A).into_iter().filter(|q| past_stall(q.x)).collect();
     let mut points: Vec<(f64, f64)> = both_read(&pairs, Pass::A)
         .into_iter()
-        .filter(|q| q.x <= stall)
+        .filter(|q| !past_stall(q.x))
         .chain(past)
         .filter(|q| !mirrored || q.x > 0.0)
         .map(|q| (q.x, q.y()))
@@ -952,7 +984,7 @@ fn moments(passes: &Passes, id: &str) -> Vec<(f64, f64)> {
 }
 
 /// The drag polar the table's cd comes from: its both-read symbols, pass A's (cl, cd), sorted by
-/// cl. A mirrored polar adds the mirror images (cd even). QUESTION 8, as for cm.
+/// cl. A mirrored polar adds the mirror images (cd even), as for cm.
 fn drag_polar(passes: &Passes, id: &str) -> Vec<(f64, f64)> {
     let (_, _, chart, mirrored) = charts(id);
     let mut points: Vec<(f64, f64)> =
@@ -971,11 +1003,55 @@ fn merged_cm(passes: &Passes, id: &str, alpha_deg: f64) -> (f64, bool) {
     merged(&moments(passes, id), alpha_deg)
 }
 
-// "The table holds pass A", node by node (the lead, answer 1): from one α_s to the other, the
-// table's nodes are the lift charts' both-read symbols with pass A's α and cl; cm at each is the
-// merge rule's; cd is the merge rule's on the pre-stall branch. Past cl_max, cd is Estimated
-// (item 4) and isn't checked here. QUESTION 8: a pre-stall node whose cl is beyond the drag
-// polar's both-read range has no cd under the rule; it's printed and not checked.
+/// How the table's cd at a node comes about (the lead, answer 1 and question 8(a)).
+#[derive(Debug, PartialEq)]
+enum CdFrom {
+    /// Interpolated in cl along the pre-stall branch of the both-read polar.
+    Polar,
+    /// Pre-stall, past the polar's end: the end's cd, held. Estimated.
+    Held,
+    /// Past cl_max's angle (or cl_min's): Viterna-Corrigan's drag anchored there, with the cd
+    /// the anchor node has. Estimated.
+    Viterna,
+}
+
+/// The table's cd at a node (α in degrees, its cl) under the rule: within cl_min's and cl_max's
+/// angles, interpolated in cl along the polar or held at the end it's past; beyond either angle,
+/// Viterna-Corrigan's drag anchored at that angle with the anchor node's cd under the same rule.
+/// So holding never runs past the stall.
+fn merged_cd(
+    polar_cd: &[(f64, f64)],
+    nodes: &[(f64, f64)],
+    extremes: (f64, f64),
+    x: f64,
+    cl: f64,
+) -> (f64, CdFrom) {
+    const CD_MAX: f64 = 2.01;
+    // Past the polar's high end, the highest both-read cd; past its low end, the cd of the
+    // lowest both-read cl (the lead's words, question 8(a)).
+    let highest_cd = polar_cd.iter().map(|q| q.1).fold(f64::NEG_INFINITY, f64::max);
+    let pre_stall = |cl: f64| match merged(polar_cd, cl) {
+        (cd, true) => (cd, CdFrom::Polar),
+        (_, false) if cl > polar_cd[0].0 => (highest_cd, CdFrom::Held),
+        (cd, false) => (cd, CdFrom::Held),
+    };
+    let anchor = if x > extremes.1 {
+        extremes.1
+    } else if x < extremes.0 {
+        extremes.0
+    } else {
+        return pre_stall(cl);
+    };
+    let anchor_cl = nodes.iter().find(|q| q.0 == anchor).expect("a node at the anchor").1;
+    let (anchor_cd, _) = pre_stall(anchor_cl);
+    let (_, cd) = viterna(x * DEG, anchor * DEG, anchor_cl, anchor_cd, CD_MAX);
+    (cd, CdFrom::Viterna)
+}
+
+// "The table holds pass A", node by node (the lead, answer 1, and question 8): from one α_s to
+// the other, the table's nodes are the lift charts' both-read symbols with pass A's α and cl,
+// and cm and cd at each follow the merge rule. Every held or Viterna value is printed; they're
+// Estimated, and the polar's provenance entry names each.
 #[test]
 fn gate_4_the_table_holds_pass_a() {
     let (d, _) = profile::strip_profile();
@@ -989,18 +1065,8 @@ fn gate_4_the_table_holds_pass_a() {
             (0..p.alpha_rad.len()).filter(|&i| (lo..=hi).contains(&p.alpha_rad[i])).collect();
         assert_eq!(inside.len(), nodes.len(), "{id}: the table's nodes from α_s to α_s are the lift reads");
         let polar_cd = drag_polar(&passes, id);
-        let (cl_lo, cl_hi) = (polar_cd.first().expect("a polar").0, polar_cd.last().expect("a polar").0);
-        let cl_max_deg = match id {
-            "naca-2412" => stall_deg(&passes, id),
-            // Ruling 3: the 0009's cl_max is the highest both-read point below the peak.
-            _ => {
-                let below: Vec<_> = lift_nodes(&passes, id)
-                    .into_iter()
-                    .filter(|q| q.0 > 0.0 && q.0 < PEAK_0009_A_DEG)
-                    .collect();
-                below.iter().max_by(|p, q| p.1.total_cmp(&q.1)).expect("the 0009's cl_max").0
-            }
-        };
+        let extremes = cl_extremes_deg(&passes, id);
+        println!("{id}: cl_min at {}°, cl_max at {}° (pass A)", extremes.0, extremes.1);
         for (&i, &(x, cl)) in inside.iter().zip(&nodes) {
             assert_eq!(p.alpha_rad[i].to_bits(), (x * DEG).to_bits(), "{id}: a node at pass A's {x}°");
             assert_eq!(p.cl[i].to_bits(), cl.to_bits(), "{id}: cl at {x}°");
@@ -1013,18 +1079,11 @@ fn gate_4_the_table_holds_pass_a() {
                 "{id}: cm at {x}°, {} against {cm}",
                 p.cm_quarter_chord[i]
             );
-            let past_cl_max = x > cl_max_deg || (mirrored && x < -cl_max_deg);
-            if past_cl_max {
-                println!("{id} at {x}°: cd {} past cl_max, Estimated (item 4), not checked here", p.cd[i]);
-            } else if !(cl_lo..=cl_hi).contains(&cl) {
-                println!(
-                    "{id} at {x}°: cl {cl} beyond the drag polar's both-read range, cd {} not checked (QUESTION 8)",
-                    p.cd[i]
-                );
-            } else {
-                let (cd, _) = merged(&polar_cd, cl);
-                assert!((p.cd[i] - cd).abs() <= 1e-12, "{id}: cd at {x}°, {} against {cd}", p.cd[i]);
+            let (cd, from) = merged_cd(&polar_cd, &nodes, extremes, x, cl);
+            if from != CdFrom::Polar {
+                println!("{id} at {x}°: cd {cd} {from:?}, Estimated");
             }
+            assert!((p.cd[i] - cd).abs() <= 1e-12, "{id}: cd at {x}°, {} against {cd} ({from:?})", p.cd[i]);
         }
         // A mirrored polar is mirrored to the bit: cl and cm odd, cd even.
         if mirrored {
@@ -1250,7 +1309,8 @@ fn gate_4_the_control_tables_hold_pass_a() {
             // The fill rule and ruling 4: +20° is unread, so no table has a node there.
             assert!(node(table, 20.0).is_none(), "{what}: a node at +20°");
             if c.control == StripControl::Flaps {
-                let scale = glauert(c.chord_fraction) / TAU_202;
+                // τ(the flaps' cf) / τ(0.20), both from the profile's function (answer 7).
+                let scale = profile::glauert_tau(c.chord_fraction) / tau_202();
                 let increment = &c.cl_max_increment;
                 assert_eq!(increment.first(), Some(&[0.0, 0.0]), "{what}: the increment from (0, 0)");
                 for p in &increment[1..] {
@@ -1313,8 +1373,10 @@ fn gate_4_provenance_covers_every_value() {
         e.status
     };
     // One entry per polar, Published: the approved types' "one for each polar" (the lead, answer
-    // 3). Its text names the digitized range, and the extension's method and range, and the cm
-    // values held under the merge rule.
+    // 3). Its text names the digitized range and the extension's method and range, and lists
+    // each held cm node, each held cd node and each Viterna range of the merge rule, saying that
+    // holding understates the drag's rise before the stall (the lead, on b19b54b). Checked in
+    // review, not here.
     for p in &d.polars {
         assert_eq!(status(&format!("strips.polar.{}", p.id)), ProvenanceStatus::Published);
     }

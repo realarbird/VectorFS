@@ -1592,8 +1592,9 @@ agreement as independent.
 
 **Since the lead's answers on outward scoring and the increment** (`48ecdb6`), the draft also:
 - derives the cl_max increment from Figure 53 in each pass, cl_max(δ) − cl_max(0) at every
-  deflection both passes read, and compares the two passes' cl_max and increment at each
-  deflection. It requires the increment from 0° to 30°, the flaps' range;
+  deflection both passes read. It compares the two passes' cl_max at each deflection at 0.02,
+  and reports the increment's two-pass difference without gating it (answer 7, below). It
+  requires the increment from 0° to 30°, the flaps' range;
 - reports page 202's cl_max as the cross-check and no longer requires it:
   - its highest symbol read as (a) in both passes at each deflection (fix 2, below), beside
     Figure 53's, with any difference over rule 7's 0.1 marked for the lead;
@@ -1602,7 +1603,8 @@ agreement as independent.
   reports them, with any difference between the passes in N₋'s deflections. −15° is the one at
   the edge;
 - checks that the control tables hold pass A's factors and the flaps' increment holds pass A's
-  Figure 53 increment, scaled by the flaps' τ over 0.550:
+  Figure 53 increment, scaled by τ(the flaps' cf) over τ(0.20), both from the profile's function
+  (answer 7):
   - the flaps' and ailerons' tables: (0, 1), then pass A's entry at each page 202 deflection in
     the table's span, and no other node;
   - the elevator's and rudder's: the mean of the two signs at 5°, 10° and 15°, the positive
@@ -1646,6 +1648,7 @@ These go to Antigravity with the rulings, as an addendum to the review request o
    - The angles and cl values they come from are gated at gate 4's 0.25° and 0.02.
    - **For Antigravity:** 0.25° on α_L0 allows about 9% in the +5° entry between passes
      (0.25° over 0.550 × 5° = 2.75°), so the entries' agreement isn't gated.
+   - The Figure 53 increment is reported the same way (answer 7).
 
 ### The draft's fixes (the lead's review of `6997915`)
 
@@ -1672,38 +1675,69 @@ These go to Antigravity with the rulings, as an addendum to the review request o
    - The table test checks, from one α_s to the other, that:
      - the table's nodes are exactly the lift reads, with α and cl to the bit;
      - cm and cd follow the rule within 1e-12.
-   - It prints every cm held from the nearest symbol, and every node past cl_max, whose cd is
-     Estimated. The polar has one provenance entry (answer 3), so the draft reads "flagged
-     Estimated" as named in that entry's text.
+   - It prints every cm held from the nearest symbol, and every cd held or from Viterna's
+     drag (answer 8). Each is Estimated. The polar has one provenance entry (answer 3), so
+     "flagged Estimated" means named in that entry's text (the lead's reading, below).
    - The 0009's table is checked as mirrored to the bit: cl and cm odd, cd even.
    - Moment symbols past the stall count only if read as (a) in both passes, as lift points
-     do. Past the stall means past the 2412's cl_max, and past the 0009's peak (rule 5).
+     do. Past the stall means past the 2412's cl_max angle and, on its negative side, past
+     cl_min's angle, and past the 0009's peak (rule 5) (the lead's reading, below).
 
-### Open questions
+### The lead's answers to questions 6 to 8 (12 December, for Antigravity)
 
-6. **Figure 53's deflections** are taken at their nominal settings (the labels −20° to 60°), as
-   page 202's are, not at the read x. The read x is within 0.35° of the label at every point.
-7. **The increment's transfer.** The draft reads "scaled by the trainer's τ over 0.550" as
-   scaling the increment's value, at the same deflection, by τ(0.26) / 0.550. 0.550 is the
-   note's figure for page 202's τ, so the draft uses it as written, not Glauert's τ for 0.20c
-   recomputed.
+These go to Antigravity with answers 1 to 5 and the fixes, as one addendum on bus `038806b0`.
+
+6. **Figure 53's deflections are its nominal settings,** the labels −20° to 60°, as page 202's
+   are. The draft keeps its check that each point's read x is within 0.5° of its label. The
+   read x is within 0.35° of the label at every point.
+7. **The increment's transfer.**
+   - 0.550 is Glauert's τ at cf/c 0.20. Wherever it appears, the draft computes it with the
+     profile's own τ function: τ(0.20) = 0.5498…. The profile draft's `glauert_tau` is
+     `pub(crate)` for this, and the profile commit carries that.
+   - The increment's scale is τ(the trainer's cf) / τ(0.20), both from that one function.
+   - In r / N, τ cancels. The r values reported use the same computed τ.
+   - **The increment's two-pass difference is reported, not gated.** It's a derived value
+     with no tolerance in gate 4's text. Its terms, Figure 53's points, are read values gated
+     at 0.02 each.
+   - The draft keeps a separate `glauert` for the controls test, so that test checks the
+     profile's function independently.
 8. **Where the merge rule has no bracket.**
-   - **cd at a node beyond the drag polar's both-read range.** The rule interpolates in cl, so
-     a node whose cl lies outside the polar's both-read range has no cd under it. The draft
-     prints these nodes and doesn't check them. They are:
-     - the 2412's 3.1M point at −8.26° (cl −0.631, against the polar's lowest both-read cl,
-       −0.613);
-     - every node of its 5.7M negative branch;
-     - its cl_max node (1.556, against 1.519), unless "from cl_max to α_s" includes cl_max
-       itself.
+   - **(a) cd, one rule for both sides.**
+     - Within the drag polar's both-read cl range, on the pre-stall branch, cd interpolates
+       in cl.
+     - Past the polar's end, on the positive side, a node's cd holds the polar's highest
+       both-read cd, up to cl_max's angle. On the negative side it holds the lowest both-read
+       cl's cd, down to cl_min's angle. These held values are Estimated.
+     - From cl_max's angle to α_s, cd is Viterna-Corrigan's drag anchored at cl_max's angle,
+       with the cd that node has under the rule above. The negative side mirrors this, from
+       cl_min's angle to the negative α_s. These are Estimated too.
+     - So holding never runs past the stall. It covers the 2412's −8.26° node (0.018 in cl
+       beyond the polar), its cl_max node, and its 5.7M negative branch down to cl_min's
+       angle only.
+     - cl_min is the lowest point of the negative branch read as (a) in both passes. cl_max
+       is the 2412's highest 3.1M point read so, and the 0009's is ruling 3's group at 12.3°.
+     - **Why not Viterna from the polar's end:** the negative polar ends near −8°. Anchored
+       there, Viterna gives about 0.06 at −12°.
+     - **Disclosed:** holding understates the drag's rise before the stall. The polar's
+       provenance text says so.
+   - **(b) The 0009's mirror images are used in the merge.** That gives cm(0) = 0. Holding
+     instead would break the odd symmetry.
+   - **Fix 2 doesn't apply to the 0009.** Ruling 3 stands: its cl_max is the both-read (b)
+     group at 12.3°.
 
-     Holding the nearest value, as cm does, would give the drag at cl −0.613 to every node
-     down to −18.32°, past the negative stall. So this needs a stated rule, such as the
-     negative side's counterpart of "from cl_max to α_s, Estimated".
-   - **The 0009's mirror.** The draft takes the 0009's moment and drag symbols on the positive
-     side together with their mirror images (cm odd, cd even), since the table mirrors the
-     positive side. The images then bracket the nodes below the first positive symbol: the
-     moment's at 2.13° and the drag's at cl 0.576 (its 0.108 and 0.119 are each read in one
-     pass only). Without the images, cm and cd there would be held and flagged Estimated.
-     - For cd, the two readings give the same value: flat between ±0.576.
-     - For cm, they differ: interpolation through zero, against holding the 2.13° value.
+**The lead's two readings:**
+- **Flagged Estimated** means named in the polar's one Published entry. Its text lists each
+  held cm node, each held cd node and each Viterna range.
+- **A moment symbol is past the stall** when it's past the series' cl_max angle (the 2412's
+  positive cl_max, the 0009's peak), and, on the 2412's negative side, past cl_min's angle.
+
+**In the draft:**
+- `tau_202()` is `profile::glauert_tau(0.20)` in the factors and the increment's scale.
+- The Figure 53 increment's two-pass difference is printed. Figure 53's cl_max pairs stay
+  gated at 0.02, and so does the list of required deflections.
+- `cl_extremes_deg` gives cl_min's and cl_max's angles. `stall_deg` gives both sides, and
+  `moments()` takes only (a)-in-both symbols beyond either one.
+- `merged_cd` applies 8(a), and the table test checks every node's cd against it within
+  1e-12. It prints each held or Viterna value. The "not checked" prints are gone.
+- The draft still hasn't run. It passes clippy as before, with the profile draft's three
+  `unimplemented` errors and the two dead-code warnings outside it.
