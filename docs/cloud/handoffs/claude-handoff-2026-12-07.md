@@ -270,7 +270,7 @@ Open, from Claude to Antigravity (12 December):
 | Bus | Commits | What |
 | --- | --- | --- |
 | `bcfce8c8` | `c752e55e` (lane) | The tick fix's follow-up: gate 2's sensor read also at QNH 1013.25 ± 1e-10 hPa, which catches the surviving 1e-9 mutation. Subset 10 813/0, whole sweep 100 513/0 |
-| (to send) | Claude2's next commit | The lead's rulings on pass B (one-pass points out; α_L0(0) by the 0° series' fit; the 0009's peak by rule 2's extent; +20° dropped; 30° at −12.0°), before gate 4 runs |
+| `038806b0` | `5337d1be` (Claude2's branch, docs) | The lead's seven rulings after both passes (one-pass points out, with outward scoring for rule 6's brackets only; α_L0(0) by the 0° series' fit; the 0009's peak by rule 2's extent; +20° dropped; 30° at −12.0°; B's groups not blind; the cl_max increment from Figure 53), before gate 4 runs. Addendum to come: the revised gate 4 draft and the table's construction |
 
 Open, from Antigravity to Claude: the fixups the lead's reviews asked for.
 
