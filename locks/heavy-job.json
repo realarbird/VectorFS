@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-12T13:55:39+00:00",
-  "reason": "cross-check lane head 248121c6 (4c6e8e58, c752e55e) on Windows and macOS",
+  "expires_at": "2026-12-12T22:26:59+00:00",
+  "reason": "M8 part 1 locations: build, gates, mutations, full verify, cross-check",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "e6062dd0653647418d1d69eeca1d45ea",
-  "updated_at": "2026-12-12T13:55:39+00:00"
+  "state": "held",
+  "token": "a01690b3f2d84fecab51c8e7e883d36e",
+  "updated_at": "2026-12-12T20:26:59+00:00"
 }
