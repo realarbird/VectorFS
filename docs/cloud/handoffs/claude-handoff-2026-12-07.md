@@ -8,6 +8,44 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
+- **Latest (12 December, 13:21 UTC: resumed after the usage limit).** The lane is
+  `c752e55e`. Everything on it since main `51a8519` is approved, and the full verify of
+  `4c6e8e58` passed 885/0/28. Main waits only on the user's yes to fast-forward. The lead's
+  push was refused on 10 December, and the user was asked again.
+  - **Approved on 11 December:** the tick atmosphere fix (`6e3f8789`, with `eeeff9f0`'s merge)
+    and the note (f) fail-closed fix `4c6e8e58` (`081e4145`). Antigravity endorsed the gate
+    input for the surviving QNH mutation. It's on the lane as `c752e55e`: gate 2's sensor read
+    also takes 1013.25 ± 1e-10 hPa; whole sweep 100 513/0; the 1e-9 mutation is now caught.
+    In Antigravity's review (bus `bcfce8c8`).
+  - **Step 7b** (Antigravity, `e9d503fe` on antigravity/m7-slice3-wind-step7b, with 7a's notes
+    a, c, d, e): approved by the lead (bus `155a4be1`) on one required change. Gate 7.5a is
+    restated as no pause, drift <= 0.02 m and no slip, with the peak speed reported. That is the
+    approved Gate 6's criterion. Its frozen speed <= 0.001 m/s was a calm-air copy, and the 0.05
+    bound picked after the run is dropped. Three non-blocking notes: 7.5b's thermal only
+    0.0003 m/s, the paused snapshot's unwrapped terrain covers every model, and the wind group's
+    p99 is near its trigger. When the fixup comes, the lead checks it, merges 7b into the lane
+    and runs the full verify.
+  - **vfs-ui fixes** (`5268e30f`, roles reversed): changes requested (bus `51083de2`). A bare M
+    still collides with flight_key's Key::Panel, and the world map's back button still reads
+    "← Hangar".
+  - **M8 step 1's scope** (`b35b1018`, the product UI wired into vfs-app): approved with five
+    changes before code (bus `33eefc43`):
+    - reconcile with the vfs-ui fixes;
+    - one key invariant over flight_key's real table;
+    - the live summary's mean wind, "—" for the runway surface, the core's unit constants, and
+      the aircraft's V-speeds;
+    - restarts keep the flight's model;
+    - captures of the five screens for the user.
+    Answers: opt-in `--ui`; under `--ui` only, M opens the map; restart at the active airport.
+    Turning it on by default is the user's call.
+  - **Claude2**: pass A's rules and reads committed before pass B (`112fb452`, its output
+    `docs/design/m7-strip-pass-a.json`). The lead decided its four findings:
+    - +20 degrees stays unread under rule 1; if neither pass reads it, the node is dropped and
+      the table's interpolation spans it;
+    - 30 degrees at −12.00 stands;
+    - rule 6's nearest read circles stand for 0 degrees;
+    - the 2412's lift chart and polar differ and are only reported.
+    Pass B is running.
 - **Latest (10 December, evening).** The lane through `db5b51da` (A1, the kit seat and step 6,
   all approved; verify 845/0/24) waits only on the user's yes to fast-forward main: the
   auto-mode classifier refused the lead's push, and the lead asked the user. Past it, on the
@@ -83,7 +121,7 @@ shadow and terrain work, and the w1-w5 capture recipe.
       registration.
     - The 0009's peak at 3.0M (13.33 degrees, cl 1.322) has a 6.0M square drawn over the
       circle, so the strict (a) rule can't single it out. Strict reading would make cl_max about
-      1.24 at 12.25 degrees, 0.08 low. The lead chose to read the peak as coincident under a
+      0.787 (Claude2 first said about 1.24 at 12.25 degrees; that point scores 0.49, so it's a group, not (a)). The lead chose to read the peak as coincident under a
       rule, not a one-off. Past the stall, a (b) group is allowed only when the crop shows the
       series' symbol, the spread is under 0.005 in cl, and the series' own line passes through
       it. The strict value is reported beside it. It is committed before pass B and marked for
