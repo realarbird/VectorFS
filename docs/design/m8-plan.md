@@ -102,9 +102,10 @@ as overrides, so every run that sets them today is unchanged.
 ### 2. A bundle the user can try (Claude)
 
 - `cargo xtask package` builds the release binary and lays out:
-  - on macOS, `VectorFS.app`: `Info.plist`, an icon, `Resources/data` (`public/assets`) and
-    `Resources/assets` (the authored assets from the release archive, checked against
-    `manifests/assets.json`);
+  - on macOS, `VectorFS.app`: `Info.plist`, an icon, `Resources/data` (the geoid from
+    `public/assets`) and `Resources/assets` (the authored files the app opens, checked against
+    the archive's manifest, `$VFS_STORAGE_ROOT/manifests/assets.json`). Part 2's note,
+    `m8-package.md`, gives the layout and its gates;
   - on Windows, a zip of the exe, `data` and `assets`.
 - Unsigned. An install note covers the right-click Open.
 - **Gates:**
@@ -177,8 +178,10 @@ as overrides, so every run that sets them today is unchanged.
 
 ## The user's choices
 
-1. **The bundle ships the authored assets** (72.8 MB) rather than downloading them on first
-   run. The lead recommends shipping them: it's simpler, and it works offline.
+1. **The bundle ships the authored assets** rather than downloading them on first run. The lead
+   recommends shipping them: it's simpler, and it works offline. Part 2's survey
+   (`m8-package.md`) found the app opens eleven authored files, 15.9 MB, so the bundle carries
+   those and the geoid (18 MB), not the 72.8 MB archive of captures, renders and sources.
 2. **The cache is on by default in a packaged app.** Buildings and snow maps need it. A checkout
    keeps today's opt-in.
 3. **Retiring the web, Tauri and Android sources** (part 8).
