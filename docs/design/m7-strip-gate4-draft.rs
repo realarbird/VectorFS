@@ -1,0 +1,829 @@
+// DRAFT of gate 4's tests (m7-strip-step1.md, "Gate 4's tests, drafted"), for review. Not wired
+// into any crate and never run: it goes in as crates/vfs-sim/src/strips/gate4.rs, declared
+// `#[cfg(test)] mod gate4;` in the strips module, with the profile commit, once Antigravity has
+// ruled. It compiles and passes clippy there against the step 1 drafts (cargo check and
+// cargo clippy --tests, neither of which runs a test).
+
+//! Gate 4, the profile (m7-strip-step1.md, "Gates, frozen now", item 4), under the lead's rulings
+//! after both passes (m7-strip-step1.md, "The lead's rulings after both passes", 12 December).
+//!
+//! DRAFT, for review. Not run until Antigravity rules on the rulings.
+//!
+//! The two pass files hold each pass's reads as made. The rulings are applied here, not in the
+//! files:
+//! - Ruling 1: only points both passes read, as (a) or (b), count. A point read as (a) in one
+//!   pass and (b) in the other counts as read in both (coincident rule (c)). In each pass, the
+//!   rules run over both-read points only.
+//! - Ruling 3: the 0009's peak isn't a (b) read in either pass. Past the 0009's peak only (a)
+//!   counts, and its cl_max is the highest both-read point below the peak.
+//! - Ruling 6: B's (b) groups were read on crops centered on A's columns, so their agreement is
+//!   listed as its own class and not claimed as independent.
+//!
+//! The table holds pass A (item 4).
+use super::*;
+use serde_json::Value;
+use std::collections::BTreeMap;
+use vfs_core::{
+    math::DEG,
+    types::{Provenance, ProvenanceStatus},
+};
+
+mod profile {
+    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/design/m7-strip-profile.rs"));
+}
+
+const PASS_A: &str =
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/design/m7-strip-pass-a.json"));
+const PASS_B: &str =
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/design/m7-strip-pass-b.json"));
+
+/// Gate 4's digitizing tolerances: α in degrees, then cl, cd and cm.
+const TOL_ALPHA_DEG: f64 = 0.25;
+const TOL_CL: f64 = 0.02;
+const TOL_CD: f64 = 0.0004;
+const TOL_CM: f64 = 0.005;
+
+/// The charts held as lists, with their x and y tolerances. x is α in degrees, except on the
+/// drag polars (cl) and Figure 53 (the deflection, in degrees).
+const LISTS: [(&str, f64, f64); 8] = [
+    ("2412-lift", TOL_ALPHA_DEG, TOL_CL),
+    ("2412-lift-5.7M-negative", TOL_ALPHA_DEG, TOL_CL),
+    ("2412-cm", TOL_ALPHA_DEG, TOL_CM),
+    ("2412-drag", TOL_CL, TOL_CD),
+    ("0009-lift", TOL_ALPHA_DEG, TOL_CL),
+    ("0009-cm", TOL_ALPHA_DEG, TOL_CM),
+    ("0009-drag", TOL_CL, TOL_CD),
+    ("53-clmax", TOL_ALPHA_DEG, TOL_CL),
+];
+
+/// Page 202's charts, held by deflection (`p5` is +5°, `m5` is −5°): α against cl.
+const BY_DEFLECTION: [&str; 2] = ["202-zero", "202-peak"];
+
+/// Page 202's deflections, by key.
+const DEFLECTIONS: [(&str, f64); 10] = [
+    ("p0", 0.0),
+    ("p5", 5.0),
+    ("p10", 10.0),
+    ("p15", 15.0),
+    ("p20", 20.0),
+    ("p30", 30.0),
+    ("m5", -5.0),
+    ("m10", -10.0),
+    ("m15", -15.0),
+    ("m20", -20.0),
+];
+
+/// The 0009's peak, by pass A's angle (pass B names it by the same number). Rule 5 identified
+/// it; ruling 3 takes it out of both passes.
+const PEAK_0009_A_DEG: f64 = 13.341003;
+
+/// Ruling 2's window for α_L0(0): the 0° series' symbols at nominal test angles from −2° to 6°
+/// inclusive, the nominal angle being the read α rounded to the nearest degree. Gate 4's slope
+/// window for the 2412 and the 0009.
+const ZERO_FIT_WINDOW_DEG: [f64; 2] = [-2.0, 6.0];
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Read {
+    /// (a): the series' own symbol, singled out.
+    Singled,
+    /// (b): a coincident group's center.
+    Group,
+    /// The 2412's crossings at −4°: interpolated, out of the fits and gate 4.
+    Interpolated,
+    Unread,
+}
+
+impl Read {
+    fn of(v: &Value) -> Read {
+        match v["read"].as_str() {
+            Some("a") => Read::Singled,
+            Some("b") => Read::Group,
+            Some("interpolated") => Read::Interpolated,
+            Some("unread") => Read::Unread,
+            other => panic!("a read the rules don't have: {other:?}"),
+        }
+    }
+
+    fn counts(self) -> bool {
+        matches!(self, Read::Singled | Read::Group)
+    }
+}
+
+#[derive(Clone, Debug)]
+struct Point {
+    x: f64,
+    y: Option<f64>,
+    read: Read,
+    label: Option<String>,
+    /// Pass B's groups name pass A's angle.
+    a_label: Option<f64>,
+    note: Option<String>,
+}
+
+impl Point {
+    fn of(v: &Value) -> Point {
+        Point {
+            x: v["x"].as_f64().expect("every point has an x"),
+            y: v["y"].as_f64(),
+            read: Read::of(v),
+            label: v["label"].as_str().map(str::to_owned),
+            a_label: v["a_label"].as_f64(),
+            note: v["note"].as_str().map(str::to_owned),
+        }
+    }
+
+    fn y(&self) -> f64 {
+        self.y.expect("a read point has a y")
+    }
+
+    /// Past the stall: the files label these points `L24s` and `L9s`.
+    fn past_the_stall(&self) -> bool {
+        self.label.as_deref().is_some_and(|l| l.starts_with("L24s") || l.starts_with("L9s"))
+    }
+}
+
+/// How a both-read point was read in the two passes.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, PartialOrd, Ord)]
+enum Class {
+    /// (a) in both passes.
+    Singled,
+    /// (b) in both. Pass B's were read on crops centered on pass A's columns (ruling 6).
+    GroupsOnAsColumns,
+    /// (a) in one pass and (b) in the other: coincident rule (c). The table holds A's value.
+    Coincident,
+}
+
+fn class(a: &Point, b: &Point) -> Class {
+    match (a.read, b.read) {
+        (Read::Singled, Read::Singled) => Class::Singled,
+        (Read::Group, Read::Group) => Class::GroupsOnAsColumns,
+        _ => Class::Coincident,
+    }
+}
+
+/// One point as the two passes hold it. `None` where a pass has no such point at all (pass B's
+/// extra +30° triangle, pass A's two 0° circles scored for rule 6).
+#[derive(Clone, Debug)]
+struct Pair {
+    a: Option<Point>,
+    b: Option<Point>,
+}
+
+impl Pair {
+    fn both_read(&self) -> bool {
+        matches!((&self.a, &self.b), (Some(a), Some(b)) if a.read.counts() && b.read.counts())
+    }
+
+    fn one_pass(&self) -> Option<(&'static str, &Point)> {
+        let a = self.a.as_ref().filter(|p| p.read.counts());
+        let b = self.b.as_ref().filter(|p| p.read.counts());
+        match (a, b) {
+            (Some(p), None) => Some(("A", p)),
+            (None, Some(p)) => Some(("B", p)),
+            _ => None,
+        }
+    }
+
+    /// The pass's own values, for a both-read point.
+    fn of(&self, pass: Pass) -> &Point {
+        match pass {
+            Pass::A => self.a.as_ref(),
+            Pass::B => self.b.as_ref(),
+        }
+        .expect("a both-read point is in both passes")
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Pass {
+    A,
+    B,
+}
+
+struct Passes {
+    a: Value,
+    b: Value,
+}
+
+fn passes() -> Passes {
+    let a: Value = serde_json::from_str(PASS_A).unwrap();
+    let b: Value = serde_json::from_str(PASS_B).unwrap();
+    assert_eq!(a["pass"], "A");
+    assert_eq!(b["pass"], "B");
+    Passes { a, b }
+}
+
+/// Whether two points of a list chart are the same symbol. Labeled points match by label;
+/// pass B's groups name pass A's angle to three places; the rest (the interpolated crossings
+/// and the 0009's moment at 0°) are built identically in both files. Anything else fails.
+fn same_point(a: &Point, b: &Point) -> bool {
+    match (&a.label, &b.label, b.a_label) {
+        (Some(la), Some(lb), _) => la == lb,
+        (_, None, Some(named)) => (named - a.x).abs() < 5e-4,
+        (None, None, None) => a.x == b.x && a.read == b.read,
+        _ => false,
+    }
+}
+
+/// A list chart's points, paired in file order, each pair checked to be one symbol.
+fn list_pairs(p: &Passes, chart: &str) -> Vec<Pair> {
+    let a = p.a["charts"][chart].as_array().unwrap_or_else(|| panic!("{chart} in pass A"));
+    let b = p.b["charts"][chart].as_array().unwrap_or_else(|| panic!("{chart} in pass B"));
+    assert_eq!(a.len(), b.len(), "{chart}: the passes hold the same points");
+    a.iter()
+        .zip(b)
+        .map(|(a, b)| {
+            let (a, b) = (Point::of(a), Point::of(b));
+            assert!(same_point(&a, &b), "{chart}: {a:?} and {b:?} aren't one symbol");
+            Pair { a: Some(a), b: Some(b) }
+        })
+        .collect()
+}
+
+/// A page 202 chart's points at one deflection, paired by position. A point only one file
+/// holds pairs with `None`.
+fn deflection_pairs(p: &Passes, chart: &str, key: &str) -> Vec<Pair> {
+    let a = p.a["charts"][chart][key].as_array().unwrap_or_else(|| panic!("{chart} {key} in A"));
+    let b = p.b["charts"][chart][key].as_array().unwrap_or_else(|| panic!("{chart} {key} in B"));
+    (0..a.len().max(b.len()))
+        .map(|i| Pair { a: a.get(i).map(Point::of), b: b.get(i).map(Point::of) })
+        .collect()
+}
+
+/// Every chart's pairs, with the chart's name, the deflection's key where it has one, and the
+/// tolerances.
+fn every_pair(p: &Passes) -> Vec<(String, Pair, f64, f64)> {
+    let mut out = Vec::new();
+    for (chart, tx, ty) in LISTS {
+        let pairs = if chart.ends_with("-lift") { lift_pairs(p, chart) } else { list_pairs(p, chart) };
+        out.extend(pairs.into_iter().map(|q| (chart.to_owned(), q, tx, ty)));
+    }
+    for chart in BY_DEFLECTION {
+        for (key, _) in DEFLECTIONS {
+            out.extend(
+                deflection_pairs(p, chart, key)
+                    .into_iter()
+                    .map(|q| (format!("{chart} {key}"), q, TOL_ALPHA_DEG, TOL_CL)),
+            );
+        }
+    }
+    out
+}
+
+#[test]
+fn gate_4_digitizing_the_passes_agree_at_every_point_both_read() {
+    let p = passes();
+    let mut failures = Vec::new();
+    let mut by_class: BTreeMap<Class, usize> = BTreeMap::new();
+    let mut one_pass = Vec::new();
+    for (chart, pair, tx, ty) in every_pair(&p) {
+        if let Some((pass, q)) = pair.one_pass() {
+            one_pass.push(format!("{chart}: {pass} only, ({}, {:?})", q.x, q.y));
+            continue;
+        }
+        if !pair.both_read() {
+            continue;
+        }
+        let (a, b) = (pair.of(Pass::A), pair.of(Pass::B));
+        let c = class(a, b);
+        *by_class.entry(c).or_default() += 1;
+        let (dx, dy) = ((a.x - b.x).abs(), (a.y() - b.y()).abs());
+        println!("{chart}: {c:?} A ({}, {}) B ({}, {}) dx {dx:.4} dy {dy:.5}", a.x, a.y(), b.x, b.y());
+        if dx > tx || dy > ty {
+            failures.push(format!("{chart}: {c:?} A ({}, {}) B ({}, {})", a.x, a.y(), b.x, b.y()));
+        }
+    }
+    println!("both-read points by class: {by_class:?}");
+    println!("read in one pass only, out of everything in both (ruling 1):");
+    for line in &one_pass {
+        println!("  {line}");
+    }
+    assert!(failures.is_empty(), "outside gate 4's tolerances: {failures:#?}");
+}
+
+/// A lift chart's pairs under the rules: past the stall only points read as (a) in both passes
+/// count, and on the 0009 the peak is out (ruling 3). What they take out is printed.
+fn lift_pairs(p: &Passes, chart: &str) -> Vec<Pair> {
+    let pairs = list_pairs(p, chart);
+    if chart == "0009-lift" {
+        let peak = pairs.iter().filter(|q| is_0009_peak(q)).count();
+        assert_eq!(peak, 1, "the 0009's peak, in both passes");
+    }
+    pairs
+        .into_iter()
+        .filter(|q| {
+            let why = if chart == "0009-lift" && is_0009_peak(q) {
+                Some("the 0009's peak, not a (b) read in either pass (ruling 3)")
+            } else if q.a.as_ref().is_some_and(Point::past_the_stall)
+                && q.both_read()
+                && class(q.of(Pass::A), q.of(Pass::B)) != Class::Singled
+            {
+                Some("past the stall, not (a) in both passes")
+            } else {
+                None
+            };
+            if let Some(why) = why {
+                println!(
+                    "{chart}: out, {why}: {:?} / {:?}",
+                    q.a.as_ref().map(|a| (a.x, a.y)),
+                    q.b.as_ref().map(|b| (b.x, b.y))
+                );
+            }
+            why.is_none()
+        })
+        .collect()
+}
+
+/// A test angle's nominal value: the read α rounded to the nearest degree. The windows in gate
+/// 4 and ruling 2 are taken over nominal angles (the test angles fall within about 0.15° of
+/// whole degrees), so a symbol at −2.03° is in "from −2°".
+fn nominal_in(x: f64, from: f64, to: f64) -> bool {
+    (from..=to).contains(&x.round())
+}
+
+/// The least-squares slope of y on x, x in degrees, per radian.
+fn slope_per_rad(points: &[(f64, f64)]) -> f64 {
+    assert!(points.len() >= 2, "a slope needs two points");
+    let n = points.len() as f64;
+    let mx = points.iter().map(|q| q.0 * DEG).sum::<f64>() / n;
+    let my = points.iter().map(|q| q.1).sum::<f64>() / n;
+    let sxy: f64 = points.iter().map(|q| (q.0 * DEG - mx) * (q.1 - my)).sum();
+    let sxx: f64 = points.iter().map(|q| (q.0 * DEG - mx) * (q.0 * DEG - mx)).sum();
+    sxy / sxx
+}
+
+fn is_0009_peak(q: &Pair) -> bool {
+    let (Some(a), Some(b)) = (&q.a, &q.b) else { return false };
+    (a.x - PEAK_0009_A_DEG).abs() < 5e-7 && b.a_label.is_some_and(|l| (l - PEAK_0009_A_DEG).abs() < 5e-4)
+}
+
+/// A chart's both-read points with one pass's values, in file order.
+fn both_read(pairs: &[Pair], pass: Pass) -> Vec<Point> {
+    pairs.iter().filter(|q| q.both_read()).map(|q| q.of(pass).clone()).collect()
+}
+
+/// Rule 6 over both-read symbols: the zero-lift angle between the highest read below cl = 0
+/// and the lowest read at or above it. `None` with no read on one side.
+fn rule_6(points: &[Point]) -> Option<f64> {
+    let lo = points.iter().filter(|q| q.y() < 0.0).max_by(|p, q| p.y().total_cmp(&q.y()))?;
+    let hi = points.iter().filter(|q| q.y() >= 0.0).min_by(|p, q| p.y().total_cmp(&q.y()))?;
+    Some(lo.x - lo.y() * (hi.x - lo.x) / (hi.y() - lo.y()))
+}
+
+/// Ruling 2: α_L0(0) as the zero-cl intercept of an ordinary least-squares line of cl on α
+/// through the 0° series' both-read symbols in the window. `None` with fewer than two.
+fn zero_fit(points: &[Point]) -> Option<f64> {
+    let window: Vec<_> =
+        points.iter().filter(|q| nominal_in(q.x, ZERO_FIT_WINDOW_DEG[0], ZERO_FIT_WINDOW_DEG[1])).collect();
+    if window.len() < 2 {
+        return None;
+    }
+    let n = window.len() as f64;
+    let mx = window.iter().map(|q| q.x).sum::<f64>() / n;
+    let my = window.iter().map(|q| q.y()).sum::<f64>() / n;
+    let sxy: f64 = window.iter().map(|q| (q.x - mx) * (q.y() - my)).sum();
+    let sxx: f64 = window.iter().map(|q| (q.x - mx) * (q.x - mx)).sum();
+    let slope = sxy / sxx;
+    Some(mx - my / slope)
+}
+
+/// One pass's values derived under the rulings.
+#[derive(Debug, Default)]
+struct Derived {
+    alpha_l0_2412_deg: Option<f64>,
+    cl_max_2412: Option<f64>,
+    cl_max_0009: Option<f64>,
+    cd_min_2412: Option<f64>,
+    cd_min_0009: Option<f64>,
+    /// Page 202's zero-lift angle by deflection: ruling 2's fit at 0°, rule 6 elsewhere.
+    alpha_l0_202_deg: BTreeMap<&'static str, Option<f64>>,
+    /// Page 202's cl_max by deflection: the highest both-read symbol at the peak.
+    cl_max_202: BTreeMap<&'static str, Option<f64>>,
+}
+
+fn highest(points: &[Point]) -> Option<f64> {
+    points.iter().map(Point::y).max_by(f64::total_cmp)
+}
+
+fn least(points: &[Point]) -> Option<f64> {
+    points.iter().map(Point::y).min_by(f64::total_cmp)
+}
+
+fn derived(p: &Passes, pass: Pass) -> Derived {
+    let mut d = Derived::default();
+
+    // The 2412: the zero-lift angle between both-read lift points; cl_max from points read as
+    // (a) in both passes (cl_max and past the stall come only from (a)).
+    let lift = lift_pairs(p, "2412-lift");
+    d.alpha_l0_2412_deg = rule_6(&both_read(&lift, pass));
+    let singled: Vec<_> = lift
+        .iter()
+        .filter(|q| q.both_read() && class(q.of(Pass::A), q.of(Pass::B)) == Class::Singled)
+        .map(|q| q.of(pass).clone())
+        .collect();
+    d.cl_max_2412 = highest(&singled);
+
+    // The 0009 (ruling 3): cl_max is the highest both-read point below the peak, which is
+    // reported beside it with its centers and spreads (the group's note).
+    let pairs = list_pairs(p, "0009-lift");
+    let peak = pairs.iter().find(|q| is_0009_peak(q)).expect("the 0009's peak");
+    for which in [Pass::A, Pass::B] {
+        let top = both_read(&pairs, which)
+            .into_iter()
+            .filter(|q| q.read == Read::Group)
+            .map(|q| q.y())
+            .fold(f64::NEG_INFINITY, f64::max);
+        assert_eq!(top, peak.of(which).y(), "the peak is pass {which:?}'s highest (b) read");
+    }
+    let peak_alpha = peak.of(pass).x;
+    let below: Vec<_> =
+        both_read(&lift_pairs(p, "0009-lift"), pass).into_iter().filter(|q| q.x < peak_alpha).collect();
+    d.cl_max_0009 = highest(&below);
+    println!(
+        "the 0009's peak in pass {pass:?}, reported beside cl_max, not read: ({}, {}), {:?}",
+        peak.of(pass).x,
+        peak.of(pass).y(),
+        peak.of(pass).note
+    );
+
+    // The flat plate's cd_min: the least both-read cd on each drag polar.
+    d.cd_min_2412 = least(&both_read(&list_pairs(p, "2412-drag"), pass));
+    d.cd_min_0009 = least(&both_read(&list_pairs(p, "0009-drag"), pass));
+
+    // Page 202.
+    for (key, delta) in DEFLECTIONS {
+        let zero = both_read(&deflection_pairs(p, "202-zero", key), pass);
+        let angle = if delta == 0.0 { zero_fit(&zero) } else { rule_6(&zero) };
+        d.alpha_l0_202_deg.insert(key, angle);
+        d.cl_max_202.insert(key, highest(&both_read(&deflection_pairs(p, "202-peak", key), pass)));
+    }
+    d
+}
+
+fn agree(what: &str, a: Option<f64>, b: Option<f64>, tol: f64, failures: &mut Vec<String>) {
+    match (a, b) {
+        (Some(a), Some(b)) => {
+            println!("{what}: A {a} B {b} difference {:.5}", (a - b).abs());
+            if (a - b).abs() > tol {
+                failures.push(format!("{what}: A {a} B {b}"));
+            }
+        }
+        // Both-read sets are the same symbols in both passes, so a value is unread in both or
+        // in neither.
+        (None, None) => println!("{what}: unread in both passes"),
+        _ => failures.push(format!("{what}: A {a:?} B {b:?}, read in one pass only")),
+    }
+}
+
+/// Page 202's zero-lift angles the rules leave unread: +20° (the fill rule). DRAFT: 0° (ruling
+/// 2's fit) and +30° (ruling 1's lower bracket) wait on the reads held until Antigravity rules,
+/// and this list is fixed then, before the gate runs.
+const EXPECTED_UNREAD_ZERO_LIFT: [&str; 1] = ["p20"];
+
+#[test]
+fn gate_4_digitizing_the_passes_agree_on_every_derived_value() {
+    let p = passes();
+    let (a, b) = (derived(&p, Pass::A), derived(&p, Pass::B));
+    let mut failures = Vec::new();
+    agree("2412 α_L0", a.alpha_l0_2412_deg, b.alpha_l0_2412_deg, TOL_ALPHA_DEG, &mut failures);
+    agree("2412 cl_max", a.cl_max_2412, b.cl_max_2412, TOL_CL, &mut failures);
+    agree("0009 cl_max", a.cl_max_0009, b.cl_max_0009, TOL_CL, &mut failures);
+    agree("2412 cd_min", a.cd_min_2412, b.cd_min_2412, TOL_CD, &mut failures);
+    agree("0009 cd_min", a.cd_min_0009, b.cd_min_0009, TOL_CD, &mut failures);
+    // The polars need these; a value unread in both passes must not pass silently.
+    for (what, v) in [
+        ("2412 α_L0", a.alpha_l0_2412_deg),
+        ("2412 cl_max", a.cl_max_2412),
+        ("0009 cl_max", a.cl_max_0009),
+        ("2412 cd_min", a.cd_min_2412),
+        ("0009 cd_min", a.cd_min_0009),
+    ] {
+        if v.is_none() {
+            failures.push(format!("{what}: unread"));
+        }
+    }
+    for (key, _) in DEFLECTIONS {
+        if !EXPECTED_UNREAD_ZERO_LIFT.contains(&key) && a.alpha_l0_202_deg[key].is_none() {
+            failures.push(format!("202 {key} α_L0: unread"));
+        }
+        let what = format!("202 {key} α_L0");
+        agree(&what, a.alpha_l0_202_deg[key], b.alpha_l0_202_deg[key], TOL_ALPHA_DEG, &mut failures);
+        // The cl_max increment needs every deflection's, 0° included. DRAFT: 0° waits on the
+        // reads held until Antigravity rules (ruling 1's outward scoring).
+        if a.cl_max_202[key].is_none() {
+            failures.push(format!("202 {key} cl_max: unread"));
+        }
+        let what = format!("202 {key} cl_max");
+        agree(&what, a.cl_max_202[key], b.cl_max_202[key], TOL_CL, &mut failures);
+    }
+    // Ruling 2's non-gate item: B's rule 6 bracket at 0° against B's fit.
+    let zero_b = both_read(&deflection_pairs(&p, "202-zero", "p0"), Pass::B);
+    let all_b: Vec<_> = deflection_pairs(&p, "202-zero", "p0")
+        .into_iter()
+        .filter_map(|q| q.b.filter(|b| b.read.counts()))
+        .collect();
+    println!(
+        "202 0° (not gated): B's rule 6 bracket over B's own reads {:?}, B's fit {:?}",
+        rule_6(&all_b),
+        zero_fit(&zero_b)
+    );
+    assert!(failures.is_empty(), "outside gate 4's tolerances: {failures:#?}");
+}
+
+// ---- The profile's check values, from the frozen table (pass A, both-read points). ----
+
+fn polar<'a>(d: &'a StripAerodynamicsDefinition, id: &str) -> &'a SectionPolarDefinition {
+    d.polars.iter().find(|p| p.id == id).unwrap_or_else(|| panic!("the profile's {id}"))
+}
+
+/// The table's value at `alpha`, linearly interpolated, as the evaluator does.
+fn at(alpha: &[f64], values: &[f64], at: f64) -> f64 {
+    let i = alpha.partition_point(|&a| a <= at).clamp(1, alpha.len() - 1);
+    let t = (at - alpha[i - 1]) / (alpha[i] - alpha[i - 1]);
+    values[i - 1] + t * (values[i] - values[i - 1])
+}
+
+/// The table's zero-lift angle, in degrees: its cl's sign change nearest 0°, interpolated.
+fn table_zero_lift_deg(p: &SectionPolarDefinition) -> f64 {
+    let crossings: Vec<f64> = (1..p.alpha_rad.len())
+        .filter(|&i| p.cl[i - 1] < 0.0 && p.cl[i] >= 0.0)
+        .map(|i| {
+            let (a0, a1, c0, c1) = (p.alpha_rad[i - 1], p.alpha_rad[i], p.cl[i - 1], p.cl[i]);
+            (a0 - c0 * (a1 - a0) / (c1 - c0)) / DEG
+        })
+        .collect();
+    *crossings.iter().min_by(|a, b| a.abs().total_cmp(&b.abs())).expect("a zero-lift angle")
+}
+
+#[test]
+fn gate_4_the_profile_is_accepted() {
+    let (d, _) = profile::strip_profile();
+    checked_definition(&crate::aircraft::trainer_m7_ground(), &d).unwrap();
+}
+
+// The check values. The zero-lift angle is interpolated from the table, as gate 4 says. The
+// slope and the cm checks are the linear-range fits, made from the points as read
+// (m7-strip-step1.md, "Coincident symbols"): pass A's both-read points, which the table holds.
+// cl_max is the rulings' (ruling 1, and ruling 3 on the 0009).
+// QUESTION for the lead: gate 4's windows ("from −2° to 6°", "from −4° to 8°", "from −8° to
+// 8°", "|α| ≤ 8°") are taken over nominal test angles, as ruling 2's window is stated.
+#[test]
+fn gate_4_the_2412s_check_values() {
+    let (d, _) = profile::strip_profile();
+    let passes = passes();
+    let zero = table_zero_lift_deg(polar(&d, "naca-2412"));
+    assert!((zero - -2.08).abs() <= 0.5, "2412 α_L0 {zero}°");
+    let cm: Vec<f64> = both_read(&list_pairs(&passes, "2412-cm"), Pass::A)
+        .iter()
+        .filter(|q| nominal_in(q.x, -4.0, 8.0))
+        .map(Point::y)
+        .collect();
+    let mean = cm.iter().sum::<f64>() / cm.len() as f64;
+    assert!((mean - -0.053).abs() <= 0.015, "2412 cm mean {mean} over {} points", cm.len());
+    let lift: Vec<(f64, f64)> = both_read(&lift_pairs(&passes, "2412-lift"), Pass::A)
+        .iter()
+        .filter(|q| nominal_in(q.x, -2.0, 6.0))
+        .map(|q| (q.x, q.y()))
+        .collect();
+    let slope = slope_per_rad(&lift);
+    assert!((5.5..=6.6).contains(&slope), "2412 slope {slope} per radian over {} points", lift.len());
+    let cl_max = derived(&passes, Pass::A).cl_max_2412.expect("the 2412's cl_max");
+    assert!((1.5..=1.75).contains(&cl_max), "2412 cl_max {cl_max}");
+}
+
+#[test]
+fn gate_4_the_0009s_check_values() {
+    let (d, _) = profile::strip_profile();
+    let p = polar(&d, "naca-0009");
+    let passes = passes();
+    let zero = table_zero_lift_deg(p);
+    assert!(zero.abs() <= 0.25, "0009 α_L0 {zero}°");
+    for q in both_read(&list_pairs(&passes, "0009-cm"), Pass::A) {
+        if nominal_in(q.x, -8.0, 8.0) {
+            assert!(q.y().abs() <= 0.01, "0009 |cm| {} at {}°", q.y(), q.x);
+        }
+    }
+    // The slope over the mirrored table's points: pass A's positive both-read points and their
+    // mirror images, in the window. The chart's own negative points are the check below.
+    let positive: Vec<(f64, f64)> = both_read(&lift_pairs(&passes, "0009-lift"), Pass::A)
+        .iter()
+        .filter(|q| q.x > 0.0)
+        .map(|q| (q.x, q.y()))
+        .collect();
+    let lift: Vec<(f64, f64)> = positive
+        .iter()
+        .flat_map(|&(x, y)| [(x, y), (-x, -y)])
+        .filter(|q| nominal_in(q.0, -2.0, 6.0))
+        .collect();
+    let slope = slope_per_rad(&lift);
+    assert!((5.5..=6.6).contains(&slope), "0009 slope {slope} per radian over {} points", lift.len());
+    let cl_max = derived(&passes, Pass::A).cl_max_0009.expect("the 0009's cl_max");
+    assert!((1.2..=1.4).contains(&cl_max), "0009 cl_max {cl_max}");
+    // The chart's own negative points, within |α| ≤ 8°, against the mirrored table.
+    for (chart, tol, values) in [("0009-lift", TOL_CL, &p.cl), ("0009-cm", TOL_CM, &p.cm_quarter_chord)] {
+        for q in both_read(&list_pairs(&passes, chart), Pass::A) {
+            if q.x < 0.0 && nominal_in(q.x, -8.0, 0.0) {
+                let table = at(&p.alpha_rad, values, q.x * DEG);
+                assert!((table - q.y()).abs() <= tol, "{chart} at {}°: read {} table {table}", q.x, q.y());
+            }
+        }
+    }
+}
+
+// QUESTION for the lead (not in the gate's text): the lift and moment charts are read at
+// different angles. How the table's α nodes merge them decides whether "the table holds the
+// first pass" can be checked node by node. This checks the lift chart's both-read points only.
+#[test]
+fn gate_4_the_table_holds_pass_a() {
+    let (d, _) = profile::strip_profile();
+    let passes = passes();
+    // The 2412's negative branch past its last 3.1M point is the 5.7M squares'.
+    for (chart, id) in
+        [("2412-lift", "naca-2412"), ("2412-lift-5.7M-negative", "naca-2412"), ("0009-lift", "naca-0009")]
+    {
+        let p = polar(&d, id);
+        for q in both_read(&lift_pairs(&passes, chart), Pass::A) {
+            // The 0009's negative side is its positive one mirrored; its own negative points are
+            // the check in gate_4_the_0009s_check_values.
+            if chart == "0009-lift" && q.x < 0.0 {
+                continue;
+            }
+            let i = p
+                .alpha_rad
+                .iter()
+                .position(|&a| a == q.x * DEG)
+                .unwrap_or_else(|| panic!("{id}: a node at pass A's {}°", q.x));
+            assert_eq!(p.cl[i], q.y(), "{id} at {}°", q.x);
+        }
+    }
+}
+
+/// The measured cm at α_s. DRAFT: the moment chart is read at other angles than the lift chart,
+/// so this waits on how the table's α nodes merge the two (the question above). It fails until
+/// that's decided, rather than guess.
+fn measured_cm_s(_passes: &Passes, id: &str, alpha_s: f64) -> f64 {
+    panic!("{id}: the measured cm at α_s {}° waits on the table-merging question", alpha_s / DEG)
+}
+
+/// Viterna-Corrigan's cl and cd at `alpha`, from the stall angle's cl and cd and cd_max.
+fn viterna(alpha: f64, alpha_s: f64, cl_s: f64, cd_s: f64, cd_max: f64) -> (f64, f64) {
+    let (ss, cs) = (alpha_s.sin(), alpha_s.cos());
+    let b1 = cd_max;
+    let a1 = b1 / 2.0;
+    let a2 = (cl_s - cd_max * ss * cs) * ss / (cs * cs);
+    let b2 = (cd_s - cd_max * ss * ss) / cs;
+    let (s, c) = (alpha.sin(), alpha.cos());
+    (a1 * (2.0 * alpha).sin() + a2 * c * c / s, b1 * s * s + b2 * c)
+}
+
+// α_s is the last measured lift point (answer 4, "α_s: (b)"), each side its own: the 2412's
+// positive side from its 3.1M points, its negative side from the 5.7M squares; the 0009's
+// negative side mirrors its positive one.
+#[test]
+fn gate_4_the_joins() {
+    use std::f64::consts::FRAC_PI_2;
+    const CD_MAX: f64 = 2.01;
+    let (d, _) = profile::strip_profile();
+    let passes = passes();
+    for (id, positive, negative, drag) in [
+        ("naca-2412", "2412-lift", Some("2412-lift-5.7M-negative"), "2412-drag"),
+        ("naca-0009", "0009-lift", None, "0009-drag"),
+    ] {
+        let p = polar(&d, id);
+        let last = |chart: &str, sign: f64| -> f64 {
+            both_read(&lift_pairs(&passes, chart), Pass::A)
+                .iter()
+                .map(|q| sign * q.x)
+                .fold(f64::NEG_INFINITY, f64::max)
+                * sign
+                * DEG
+        };
+        let alpha_s_pos = last(positive, 1.0);
+        let alpha_s_neg = match negative {
+            Some(chart) => last(chart, -1.0),
+            None => -alpha_s_pos,
+        };
+        for alpha_s in [alpha_s_pos, alpha_s_neg] {
+            let i = p
+                .alpha_rad
+                .iter()
+                .position(|&a| a == alpha_s)
+                .unwrap_or_else(|| panic!("{id}: a node at α_s {}°", alpha_s / DEG));
+            let (cl_s, cd_s) = (p.cl[i], p.cd[i]);
+            let (cl, cd) = viterna(alpha_s, alpha_s, cl_s, cd_s, CD_MAX);
+            assert!(
+                (cl - cl_s).abs() <= 1e-12 && (cd - cd_s).abs() <= 1e-12,
+                "{id}: Viterna-Corrigan's join at α_s {}°",
+                alpha_s / DEG
+            );
+            // cm at α_s is the measured cm_s (Antigravity's anchor).
+            let cm_s = measured_cm_s(&passes, id, alpha_s);
+            assert!((p.cm_quarter_chord[i] - cm_s).abs() <= 1e-12, "{id}: cm at α_s");
+            // Viterna-Corrigan's side of ±90°.
+            let side = alpha_s.signum() * FRAC_PI_2;
+            let (cl90, cd90) = viterna(side, alpha_s, cl_s, cd_s, CD_MAX);
+            assert!(cl90.abs() <= 1e-12 && (cd90 - CD_MAX).abs() <= 1e-12, "{id}: Viterna at {side}");
+        }
+        // The flat plate's side of ±90°, with cd_min the least both-read cd (ruling 1).
+        let cd_min = least(&both_read(&list_pairs(&passes, drag), Pass::A)).unwrap();
+        for side in [FRAC_PI_2, -FRAC_PI_2] {
+            let (s, c) = (side.sin(), side.cos());
+            let (plate_cl, plate_cd) = (CD_MAX * s * c, cd_min + (CD_MAX - cd_min) * s * s);
+            assert!(
+                plate_cl.abs() <= 1e-12 && (plate_cd - CD_MAX).abs() <= 1e-12,
+                "{id}: the plate at {side}"
+            );
+            let i = p.alpha_rad.iter().position(|&a| a == side).expect("a node at ±90°");
+            assert!(p.cl[i].abs() <= 1e-12, "{id}: cl at {side}");
+            assert!((p.cd[i] - CD_MAX).abs() <= 1e-12, "{id}: cd at {side}");
+            // x_cp = 0.25 − cm/cn is 0.50 at ±90°.
+            let cn = p.cl[i] * c + p.cd[i] * s;
+            let x_cp = 0.25 - p.cm_quarter_chord[i] / cn;
+            assert!((x_cp - 0.5).abs() <= 1e-12, "{id}: x_cp at {side}");
+        }
+    }
+}
+
+/// Glauert's τ for a chord fraction, computed here independently of the profile.
+fn glauert(chord_fraction: f64) -> f64 {
+    let theta = (2.0 * chord_fraction - 1.0).acos();
+    1.0 - (theta - theta.sin()) / std::f64::consts::PI
+}
+
+#[test]
+fn gate_4_the_controls() {
+    let (d, _) = profile::strip_profile();
+    for s in &d.surfaces {
+        for c in &s.controls {
+            let tau = if c.control == StripControl::Trim { 1.0 } else { glauert(c.chord_fraction) };
+            let want = tau * c.deflection_per_command_rad;
+            assert!(
+                (c.angle_per_command_rad - want).abs() <= 1e-12,
+                "{} {:?}: {} against {want}",
+                s.id,
+                c.control,
+                c.angle_per_command_rad
+            );
+        }
+    }
+    // QUESTION for the lead: the signs "as the profile note states" need the note's table of
+    // signs by surface and control; added with the profile commit.
+}
+
+#[test]
+fn gate_4_the_warning_margin_is_the_rules() {
+    let (d, _) = profile::strip_profile();
+    let p = polar(&d, "naca-2412");
+    let (i_max, cl_max) = p
+        .alpha_rad
+        .iter()
+        .zip(&p.cl)
+        .enumerate()
+        .filter(|(_, (a, _))| a.abs() <= 30.0 * DEG)
+        .max_by(|x, y| x.1.1.total_cmp(y.1.1))
+        .map(|(i, (_, &c))| (i, c))
+        .unwrap();
+    let alpha_max = p.alpha_rad[i_max];
+    let limit = cl_max * (53.0 / 60.5_f64).powi(2);
+    let margin = (1..)
+        .map(|k| f64::from(k) * 0.25 * DEG)
+        .find(|&m| at(&p.alpha_rad, &p.cl, alpha_max - m) <= limit)
+        .unwrap();
+    assert_eq!(d.stall_warning.margin_rad.to_bits(), margin.to_bits());
+}
+
+#[test]
+fn gate_4_provenance_covers_every_value() {
+    let (d, entries) = profile::strip_profile();
+    let status = |key: &str| -> ProvenanceStatus {
+        let e: &Provenance = entries.get(key).unwrap_or_else(|| panic!("a provenance entry {key}"));
+        e.status
+    };
+    // QUESTION for the lead: a polar holds digitized data (Published) and its extension
+    // (Estimated). This takes one entry per polar, Published, with the extension in its method;
+    // two entries per polar would split it.
+    for p in &d.polars {
+        assert_eq!(status(&format!("strips.polar.{}", p.id)), ProvenanceStatus::Published);
+    }
+    for s in &d.surfaces {
+        for c in &s.controls {
+            // Page 202's factors transfer to the trainer's chord fractions through τ: Estimated
+            // (m7-strip-step1.md, answer 5). Under ruling 2's option (d), Estimated at 1.
+            let key = format!("strips.control.{}.{:?}", s.id, c.control).to_lowercase();
+            assert_eq!(status(&key), ProvenanceStatus::Estimated, "{key}");
+        }
+    }
+    for key in ["strips.body", "strips.interference", "strips.warning"] {
+        assert_eq!(status(key), ProvenanceStatus::Estimated, "{key}");
+    }
+}
+
+#[test]
+fn gate_4_the_profile_is_pinned() {
+    use sha2::{Digest, Sha256};
+    let (d, entries) = profile::strip_profile();
+    let bytes = serde_json::to_vec(&(d, entries)).unwrap();
+    // Pinned in the commit that freezes docs/design/m7-strip-profile.rs.
+    const PROFILE_SHA256: &str = "pinned at the freezing commit";
+    assert_eq!(format!("{:x}", Sha256::digest(&bytes)), PROFILE_SHA256);
+}

@@ -1539,3 +1539,41 @@ Whether the elevator's and rudder's 20° node is dropped too is still with the l
 B's (b) groups were read on crops centered on A's columns, with A's numbers known. They count as
 read in both passes. Gate 4's results list them as a separate class and don't claim their
 agreement as independent.
+
+## Gate 4's tests, drafted (12 December)
+
+`docs/design/m7-strip-gate4-draft.rs` drafts gate 4's tests against the rulings above.
+
+- **It isn't wired into any crate, and it has never run.** It compiles and passes clippy as
+  `crates/vfs-sim/src/strips/gate4.rs` against the step 1 drafts. Neither `cargo check` nor
+  `cargo clippy --tests` runs a test.
+- **It goes in with the profile commit,** after Antigravity rules.
+- **The pass files stay as read.** The tests apply the rulings:
+  - both-read pairing, checked symbol by symbol;
+  - the classes, with B's groups on their own;
+  - the 0009's peak out;
+  - past the stall, (a) in both passes only.
+
+**Two tests fail as drafted, on purpose, until the held reads are made:**
+- the derived-value test requires α_L0 at 0° and +30° and cl_max at 0°;
+- the joins wait on cm_s.
+
+The list of zero-lift angles the rules leave unread holds only +20° (the fill rule). It's fixed
+before the gate runs.
+
+**Questions the draft raises,** none in gate 4's text:
+
+1. **How the table's α nodes merge the charts.** The lift, moment and drag charts are read at
+   different angles, and the merge decides two checks:
+   - whether "the table holds the first pass" can be checked node by node for cm and cd (the
+     draft checks cl only);
+   - what "the measured cm_s" at α_s is.
+2. **Gate 4's windows.** "From −2° to 6°", "from −4° to 8°", "from −8° to 8°" and "|α| ≤ 8°"
+   are taken over nominal test angles, as ruling 2's window is stated. Otherwise the 2412's
+   symbol at −2.03° falls out of "from −2°".
+3. **Provenance per polar.** The draft takes one entry per polar, Published, with the extension
+   named in its method. Two entries per polar would split the digitized data from the extension.
+4. **The controls' signs.** They need the profile note's table of signs, which goes in with the
+   profile commit.
+5. **Page 202's factors** (r, N and the entries) have no tolerance in gate 4. The draft reports
+   them and doesn't gate them. Only the angles and cl values they come from are gated.
