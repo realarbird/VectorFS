@@ -68,7 +68,14 @@ shadow and terrain work, and the w1-w5 capture recipe.
     - the cl_max increment comes from Figure 53, both terms (cl_max against deflection, the
       same section, flap and R), with page 202 as the cross-check. Chosen after both passes read
       it; if Antigravity declines, the increment is unread and waits for the lead.
-    Claude2 wrote the first six into the note at `0af3b228` and is adding the rest. The lead sends
+    - gate 4's draft (`6997915e`, docs/design/m7-strip-gate4-draft.rs, unrun): the table's
+      nodes are the lift chart's both-read symbols; cm interpolates in α between both-read
+      moment symbols (held and Estimated past the last one), and cm_s is the table's cm at α_s;
+      cd interpolates in cl on the pre-stall branch; windows run over nominal test angles;
+      one Published provenance entry per polar; page 202's r, N and entries are reported, not
+      gated (0.25° on α_L0 allows about 9% at +5°).
+    Claude2 wrote the first six into the note at `0af3b228` and is adding the rest, then drafts
+    step 2's plan and gates (docs only) while the review runs. The lead sends
     Antigravity one review request on that commit. The reads, the fit and the profile commit
     wait for Antigravity's ruling; gate 4's tests are drafted unrun.
 - **Latest (10 December, evening).** The lane through `db5b51da` (A1, the kit seat and step 6,
