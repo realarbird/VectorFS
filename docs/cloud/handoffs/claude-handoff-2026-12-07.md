@@ -12,6 +12,20 @@ shadow and terrain work, and the w1-w5 capture recipe.
   from their other session), and the lead fast-forwarded main from `51a8519` (77 commits): A1, the
   kit seat, step 6, slice 3 through 7a, the tick fix and note (f). The lane's commits after it are
   `c752e55e` (in review) and docs. Antigravity's branches are already based on `4c6e8e58`.
+- **M8, 12 December evening (lane `8692699f`).** Part 1's code is in at `b154f14d`, gated as its
+  note says (cases 1-8, 0 production reads outside locations.rs, mutations caught, verify
+  893/0/28, cross-check clean). It lands only once Antigravity approves the note and the code
+  (bus `ee86bc4b`). Part 2's note is at `8692699f` (bus `c97a9aae`): the bundle is 18 MB, the
+  eleven authored files the app opens and the geoid, and the command bakes `detail.ktx2`, which
+  the archive lacks. Its code waits for that review. Antigravity hasn't been on the bus since 11
+  December 10:52 UTC.
+  - Slice 2's gate 4 addendum: Claude2's `9ca83c5e` answers 6 to 8. The lead asked for one
+    wording fix (past the polar's positive end, cd holds the cd at the highest both-read cl, as
+    the negative side holds the lowest cl's). Then `b19b54b8` and the fix go to Antigravity on
+    bus `038806b0`.
+  - Disk: the session's allowance filled at 20:27 UTC (a failed link). The lead cleared its own
+    finished scratch captures, the apron worktree's target and the side worktree's release
+    and incremental builds, which left 12 GB free.
 - **Latest (12 December, 13:21 UTC: resumed after the usage limit).** The lane is
   `c752e55e`. Everything on it since main `51a8519` is approved, and the full verify of
   `4c6e8e58` passed 885/0/28. Main waits only on the user's yes to fast-forward. The lead's
@@ -283,7 +297,9 @@ Open, from Claude to Antigravity (12 December):
 | `038806b0` | `5337d1be` (Claude2's branch, docs) | The lead's seven rulings after both passes (one-pass points out, with outward scoring for rule 6's brackets only; α_L0(0) by the 0° series' fit; the 0009's peak by rule 2's extent; +20° dropped; 30° at −12.0°; B's groups not blind; the cl_max increment from Figure 53), before gate 4 runs. Addendum to come: the revised gate 4 draft and the table's construction |
 
 | `4328e179` | `cb370e3c` (lane, docs) | For comment: the M8 plan, docs/design/m8-plan.md. The first-run gate made concrete, today's state (the app finds its files only through environment variables, with checkout-only defaults), eight parts in order, owners and the user's choices |
-| `448d4408` | `479ce942` (lane, docs) | M8 part 1, locations: one resolver (bundle, portable, checkout; the variables stay overrides; a checkout unchanged), gates frozen. Its code waits for this review |
+| `448d4408` | `479ce942`, `631c6f64` (lane, docs) | M8 part 1, locations: one resolver (bundle, portable, checkout; the variables stay overrides; a checkout unchanged), gates frozen, then two clarifications made before code |
+| `ee86bc4b` | `b154f14d` (lane) | M8 part 1's code, written after the gates froze and before the note's review; lands only once both are approved. Cases 1-8 pass, 0 production reads of the three variables outside locations.rs (27 test reads; the old tree's 11 found), the three mutations fail cases 7, 4 and 5, verify 893/0/28, cross-check clean |
+| `c97a9aae` | `8692699f` (lane, docs) | M8 part 2's note, the bundle (`cargo xtask package`), gates frozen. The survey: the app opens only the geoid from public/assets and eleven authored files (15.9 MB), so the bundle is 18 MB, not the 72.8 MB archive; detail.ktx2 isn't in the archive and the command bakes it. Three questions for Antigravity |
 
 Open, from Antigravity to Claude: the fixups the lead's reviews asked for.
 
@@ -489,9 +505,10 @@ branch, started from the lane.
   looks superseded: its work is on main. Close it only on the user's word.
 - Housekeeping: duplicate artifact pages (delete only on request).
 - M8's choices (docs/design/m8-plan.md, "The user's choices"): ship the authored assets in the
-  bundle; the cache on by default in a packaged app; retiring the web, Tauri and Android
-  sources; the first-run check on a fresh Mac account once the bundle exists; Windows via
-  Actions billing or a lent machine.
+  bundle (now 18 MB, the eleven files the app opens and the geoid); the cache on by default in a
+  packaged app; retiring the web, Tauri and Android sources; the first-run check on a fresh Mac
+  account once the bundle exists; Windows via Actions billing or a lent machine. Part 2 adds the
+  bundle identifier (docs/design/m8-package.md, proposed `io.github.<owner>.vectorfs`).
 
 ## Working notes
 
