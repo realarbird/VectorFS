@@ -45,7 +45,24 @@ shadow and terrain work, and the w1-w5 capture recipe.
     - 30 degrees at −12.00 stands;
     - rule 6's nearest read circles stand for 0 degrees;
     - the 2412's lift chart and polar differ and are only reported.
-    Pass B is running.
+  - **Claude2's pass B** (`1d7edb8c`, `docs/design/m7-strip-pass-b.json`) also corrected an
+    assembler bug in both passes: an unsure circle–square tie was decided by the crop without
+    checking that every other kind loses by 0.05. Pass A lost its only read 0° circles below
+    zero, so it has no α_L0(0) and no flap factor table. The lead decided, after both passes
+    were read, so each decision goes to Antigravity before gate 4 runs:
+    - points only one pass reads are out of the table, the fits and every derived value, in
+      both passes (fail closed);
+    - α_L0(0) becomes the zero-lift intercept of the 0° series' linear-range fit, in both
+      passes, with the window stated before computing. Not another test's section data: an
+      offset between tests isn't cancelled by N and gate 4 doesn't bound it. If Antigravity
+      declines, the factor table is Estimated, at 1 everywhere;
+    - the 0009's peak fails condition 2 by rule 2's extent spread (0.014 and 0.0055) and isn't
+      a (b) read. The lead set 0.005 after hearing a centers figure, and says so;
+    - +20° is unread in both passes, so the node is dropped. 30° at −12.0° is accepted,
+      superseding −13.1°;
+    - pass B's (b) groups, read knowing A's columns, are listed apart in gate 4's results.
+    Claude2 writes these into the note, then drafts gate 4's tests unrun. The profile commit
+    waits for Antigravity's ruling.
 - **Latest (10 December, evening).** The lane through `db5b51da` (A1, the kit seat and step 6,
   all approved; verify 845/0/24) waits only on the user's yes to fast-forward main: the
   auto-mode classifier refused the lead's push, and the lead asked the user. Past it, on the
