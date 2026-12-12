@@ -1344,17 +1344,16 @@ reached them. None of the answers changes a committed rule.
 1. **+20°'s fill rule**, written here before gate 4 runs, for Antigravity's review.
    - +20°'s zero-lift angle stays unread under rule 1. A real right-pointing triangle touching
      the symbol is the case rule 1 is for.
-   - If pass B singles it out, the table takes pass B's value, flagged single-pass. Gate 4's
-     two-pass agreement doesn't apply to that point, and it's reported.
+   - (Superseded by ruling 1 below: a point only one pass reads is out of everything. This
+     bullet first said the table would take pass B's value, flagged single-pass, if pass B
+     alone read it.)
    - If neither pass reads it, the 20° node is dropped from page 202's factor table. The table's
      own linear interpolation between 15° and 30° spans it, as the sim interpolates 25° between
      its neighbors. The gap is flagged, and the triangle-based reading (α_L0 −12.83°, r 0.764)
      is reported beside it. No 20° value is invented.
 
    **Neither pass reads it.** In pass B the triangle at −14.28° fails rule 1 again, so the 20°
-   node is dropped. The elevator's and rudder's 20° entry is the mean of the two signs, and one
-   sign is missing. I read the rule as dropping that node too, so their 25° would interpolate
-   between 15° and 30°. That's for the lead to confirm.
+   node is dropped. The elevator's and rudder's 20° node is dropped too (ruling 4).
 2. **30° crosses zero at −12.00°, from its symbols.** Pass 1's −13.1° was exploration.
    - Pass B confirms it: −11.982°.
    - At negative angles the 30° curve lies below the 20° one.
@@ -1442,18 +1441,39 @@ read in B only. They're report items, not used.
 - **The 0° series near zero** has one both-read symbol, −2.86°. Under ruling 2, α_L0(0) no
   longer uses rule 6.
 
-**What this needs from Antigravity.** In two places, the nearest both-read symbol lies beyond
-what one pass scored. I propose that in that case each pass scores further symbols of the series
-under the committed rules, outward one at a time, until a symbol is read in both or the series
-ends. It applies:
-- at the 0° peak, below 14.4°, in both passes;
-- to +30°'s −16.296° triangle, in pass A.
+**Scoring outward, for rule 6's brackets only (the lead, 12 December).**
 
-These reads are held until Antigravity rules.
+- **The brackets: yes.**
+  - Rule 6 already takes the nearest read on each side, with no window. So where the nearest
+    both-read symbol lies beyond what a pass scored, that pass scores further symbols of the
+    series under the committed rules, outward one at a time, until one is read in both passes
+    or the series ends. That's rule 6 under ruling 1.
+  - Both passes score the same symbols, so each one is a candidate in both.
+  - For +30°, that's pass A scoring −16.296°.
+  - The reads are held until Antigravity rules.
+- **The peaks: no.** Below a peak that has no both-read symbol, the next symbols are pre-stall
+  points, not cl_max. They'd bias cl_max(0) low and every increment high. So no peak is scored
+  outward, and page 202's 0° peak stays without a both-read circle.
 
-**The cl_max increment** is cl_max(δ) − cl_max(0) on page 202. If no 0° peak circle turns out
-to be read in both passes, the increment has no reference on page 202. Figure 53 reads cl_max
-at 0° in both passes, but using it would be a rule change. I raise it now, before any read.
+**The cl_max increment: Figure 53, both terms (the lead, 12 December, for Antigravity).**
+
+- The increment is Figure 53's cl_max(δ) − cl_max(0) for the 65₃-618, from both passes,
+  compared by gate 4. It replaces page 202's cl_max(δ) − cl_max(0).
+- Why, apart from the readings:
+  - Figure 53 is the report's own plot of the quantity wanted: cl_max against deflection, for
+    the same section with the same 0.20c plain flap, at the same R = 6 × 10⁶ as page 202.
+  - Both terms come from one chart, so no offset between charts enters.
+  - Its legend has two kinds. Page 202's peaks sit among the crowded post-stall symbols of many
+    series.
+- **Disclosed:** the lead chose this after both passes had read Figure 53 (they agree within
+  0.001 at every deflection) and after page 202's 0° peak turned out to have no both-read
+  circle.
+- **Page 202 becomes the cross-check:**
+  - its highest both-read symbol at each deflection is reported, with a list of where the
+    series' highest symbol is read in one pass only;
+  - rule 7's 0.1 check runs the other way, page 202 against Figure 53, and is reported.
+- **If Antigravity declines,** the increment is unread, and the profile commit waits for the
+  lead's decision on it. No estimate goes in now.
 
 ### 2. Pass A's α_L0(0): a fit, for Antigravity
 
@@ -1497,7 +1517,13 @@ the method mismatch between the reference angle and the deflected ones.
 - the factor table is Estimated, at 1 for every deflection (Glauert's shift, unreduced);
 - its provenance says, as answer 5 does, that this overstates 30° of flap by about a third.
 
-The cl_max increment doesn't use α_L0, so it stays as planned, subject to the 0° peak above.
+The cl_max increment doesn't use α_L0. It comes from Figure 53 (ruling 1, above).
+
+**−15° in N₋ sits at the edge.** Its raw factor is within 0.03 of −10°'s by 0.028 in pass B
+and outside it by 0.035 in pass A (with pass A's α_L0(0) as first committed). So whether it's in
+can depend on α_L0(0)'s method. Under ruling 1 the table holds pass A's membership, and gate 4
+reports any difference between the passes. It isn't computed under the fit until Antigravity
+rules.
 
 ### 3. The 0009's peak isn't a (b) read in either pass
 
@@ -1524,7 +1550,16 @@ The fill rule above stands:
 - the triangle's reading (α_L0 −12.83°, r 0.764) is reported beside it.
 
 Ruling 1 supersedes the case where pass B alone read it. B didn't, so that case never applied.
-Whether the elevator's and rudder's 20° node is dropped too is still with the lead.
+
+**The elevator's and rudder's 20° node is dropped too,** so their 25° interpolates between 15°
+and 30°.
+- Their table is the mean of the two signs, which cancels the cambered 65₃-618's asymmetry for
+  the symmetric 0009. A −20° entry alone would put that asymmetry back, at a deflection where
+  the rule could otherwise cancel it.
+- 30° takes the positive sign alone only because nothing past 20° is measured on the negative
+  side. That exception doesn't extend to 20°.
+- **The alternative, for Antigravity, as a definition:** the elevator's and rudder's 20° entry
+  is the −20° entry alone. Its values aren't computed here.
 
 ### 5. 30° crosses zero at −12.0°
 
