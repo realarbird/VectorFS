@@ -1465,9 +1465,10 @@ read in B only. They're report items, not used.
   - Both terms come from one chart, so no offset between charts enters.
   - Its legend has two kinds. Page 202's peaks sit among the crowded post-stall symbols of many
     series.
-- **Disclosed:** the lead chose this after both passes had read Figure 53 (they agree within
-  0.001 at every deflection) and after page 202's 0° peak turned out to have no both-read
-  circle.
+- **Disclosed:** the lead chose this after both passes had read Figure 53 and after page 202's
+  0° peak turned out to have no both-read circle. The two passes' cl_max on Figure 53 agree
+  within 0.003 at every deflection: 0.0011 at most from −10° to 30°, 0.0015 at −15° and 0.0028
+  at 50°.
 - **Page 202 becomes the cross-check:**
   - its highest both-read symbol at each deflection is reported, with a list of where the
     series' highest symbol is read in one pass only;
