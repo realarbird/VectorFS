@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-12-13T03:58:36+00:00",
+  "reason": "M8 next part prototypes and tests",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "1c29001f9fc54b319a5506247d937a48",
+  "updated_at": "2026-12-13T01:58:36+00:00"
+}
