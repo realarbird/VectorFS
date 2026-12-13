@@ -33,6 +33,21 @@ shadow and terrain work, and the w1-w5 capture recipe.
     - **Gate 11 is with the user**: the KBOS sheet (apron and taxiway B, day and night; today,
       A painted, B asphalt) and two night crops were sent at about 19:00 UTC. Step 3 lands only
       after the user's choice and Antigravity's review.
+    - **Commits:** `efd5a9ec` (the step) and `25513d2f` (content_over also tries each tile a
+      world east and west, since a texel read wraps round the antimeridian; found in the lead's
+      re-read, with a test that failed before the fix). Verify 961/0/31 in 76 groups;
+      cross-check clean. Review request: bus `a5fd7040`.
+  - **M8 part 3 (settings that persist)**: the note `docs/design/m8-settings.md` (`6161ddab`, bus
+    `87dc52f5`) settles what UI step 2 left to part 3:
+    - `Locations::config`, overridden by `VFS_CONFIG`, none in a checkout;
+    - `settings.json`, strict and versioned;
+    - quarantine to `.bad-<UTC>` with a notice;
+    - atomic saves, coalesced to one a second, and on quit;
+    - only under `--ui`.
+
+    Step 1 (`aa9de3f7`) adds the generic store (`settings_store.rs`) and the config folder.
+    Gates 1-7 are its tests, and six mutations are each caught. Its full verify is running.
+    Step 2 wires `UiSettings` once Antigravity's UI step 2 lands.
   - **Claude2 (slice 2)** ran its frozen gates (`43d00691`, `f2fbf61a`, `39e8d5d0`): slices 3
     and 4 and gate E 1-7 pass; item 5 ran 1,168,128 evaluations each with 0 failures. The
     diagnostic finds neither model qualifies: B doesn't converge at 2,050 of 24,696 grid points

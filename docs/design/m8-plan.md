@@ -140,6 +140,20 @@ as overrides, so every run that sets them today is unchanged.
 - Pavement for any airport, generated from OSM aeroways, fetched and cached like the vector
   tiles, with its license in `NOTICE.md`. The overhaul plan's `vfs-bake airports` would also merge
   the X-Plane Gateway's layouts, once its terms are checked.
+- **The Gateway's terms, checked 13 December: no ingestion.** OSM stays the source, as the
+  overhaul plan says to do when the terms don't allow it. Two reasons:
+  - **Access.** The Gateway's API terms (gateway.x-plane.com/api, "API Terms of Use") say access
+    "for products or services that primarily serve other flight simulators is not permitted
+    without our written permission". VectorFS is such a product.
+  - **License.** The same page says "Airport data on the Gateway is licensed under the GNU GPL",
+    with no version stated. VectorFS is MIT. Shipping or deriving from GPL data would need a
+    decision on what the GPL then requires of the bundle. That's the user's call, with advice,
+    not the lead's.
+  - Laminar's own documentation (developer.x-plane.com/?p=6508, "About The Default Data") names
+    no license for X-Plane's default apt.dat. It points to each data file's first line for its
+    source and copyright, and to the Gateway for improving airports.
+  - So Gateway layouts would need Laminar's written permission and a decision on the GPL. If
+    the user wants to pursue them, the first step is writing to Laminar. Nothing waits on it.
 - KJAC's hand-baked layout stays the reference. A gate compares the generated KJAC with it:
   polygons, surface types and the contact materials M7's adapter reads.
 - The physics follows the pavement, as at KJAC: M7's contact materials and roughness binding.

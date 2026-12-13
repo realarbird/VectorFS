@@ -397,7 +397,8 @@ seam leftovers at KBOS, and KJAC's off-pavement height difference (gate 2).
 
 ## Not in part 5
 
-- The X-Plane Gateway's layouts (their terms are unchecked).
+- The X-Plane Gateway's layouts: their terms, checked on 13 December, don't allow it without
+  Laminar's written permission, and the data is GPL (`m8-plan.md`, part 5).
 - Surveyed widths and per-airport overrides.
 - Concrete, which the tiles can't say.
 - Taxilanes, which the tiles' `aeroway` layer doesn't carry.
