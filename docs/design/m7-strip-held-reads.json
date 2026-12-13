@@ -1,0 +1,645 @@
+{
+ "A": {
+  "202-zero": {
+   "p0-window": [
+    {
+     "all_scores": {
+      "circle": 0.857,
+      "diamond": 0.821,
+      "square": 0.753,
+      "tri-down": 0.724,
+      "tri-left": 0.405,
+      "tri-right": 0.514,
+      "tri-up": 0.519
+     },
+     "corners": 0.583,
+     "kind": "circle",
+     "label": "p0 nominal -2",
+     "nominal_deg": -2,
+     "others_lose_by_0.05": false,
+     "px": [
+      917,
+      1528
+     ],
+     "read": "unread",
+     "rival": "diamond",
+     "rival_score": 0.821,
+     "score": 0.857,
+     "seed": [
+      917,
+      1528
+     ],
+     "singled": false,
+     "tie": null,
+     "unsure": false,
+     "x": -1.970283,
+     "y": 0.285257
+    },
+    {
+     "all_scores": {
+      "circle": 0.851,
+      "diamond": 0.811,
+      "square": 0.784,
+      "tri-down": 0.372,
+      "tri-left": 0.386,
+      "tri-right": 0.339,
+      "tri-up": 0.371
+     },
+     "corners": 0.5,
+     "kind": "circle",
+     "label": "p0 nominal -1",
+     "nominal_deg": -1,
+     "others_lose_by_0.05": false,
+     "px": [
+      934,
+      1493
+     ],
+     "read": "unread",
+     "rival": "diamond",
+     "rival_score": 0.811,
+     "score": 0.851,
+     "seed": [
+      934,
+      1493
+     ],
+     "singled": false,
+     "tie": "square",
+     "unsure": true,
+     "x": -1.069458,
+     "y": 0.379284
+    },
+    {
+     "all_scores": {
+      "circle": 0.801,
+      "diamond": 0.808,
+      "square": 0.784,
+      "tri-down": 0.566,
+      "tri-left": 0.539,
+      "tri-right": 0.581,
+      "tri-up": 0.686
+     },
+     "corners": 0.611,
+     "kind": "circle",
+     "label": "p0 nominal +0",
+     "nominal_deg": 0,
+     "others_lose_by_0.05": false,
+     "px": [
+      954,
+      1445
+     ],
+     "read": "unread",
+     "rival": "diamond",
+     "rival_score": 0.808,
+     "score": 0.801,
+     "seed": [
+      954,
+      1445
+     ],
+     "singled": false,
+     "tie": "square",
+     "unsure": true,
+     "x": -0.022345,
+     "y": 0.513923
+    },
+    {
+     "all_scores": {
+      "circle": 0.769,
+      "diamond": 0.773,
+      "square": 0.756,
+      "tri-down": 0.351,
+      "tri-left": 0.388,
+      "tri-right": 0.403,
+      "tri-up": 0.445
+     },
+     "corners": 0.444,
+     "kind": "circle",
+     "label": "p0 nominal +1",
+     "nominal_deg": 1,
+     "others_lose_by_0.05": false,
+     "px": [
+      976,
+      1405
+     ],
+     "read": "unread",
+     "rival": "diamond",
+     "rival_score": 0.773,
+     "score": 0.769,
+     "seed": [
+      976,
+      1405
+     ],
+     "singled": false,
+     "tie": "square",
+     "unsure": true,
+     "x": 1.172459,
+     "y": 0.619444
+    },
+    {
+     "all_scores": {
+      "circle": 0.847,
+      "diamond": 0.721,
+      "square": 0.819,
+      "tri-down": 0.433,
+      "tri-left": 0.426,
+      "tri-right": 0.47,
+      "tri-up": 0.485
+     },
+     "corners": 0.667,
+     "kind": "circle",
+     "label": "p0 nominal +2",
+     "nominal_deg": 2,
+     "others_lose_by_0.05": true,
+     "px": [
+      994,
+      1365
+     ],
+     "read": "unread",
+     "rival": "square",
+     "rival_score": 0.819,
+     "score": 0.847,
+     "seed": [
+      994,
+      1365
+     ],
+     "singled": false,
+     "tie": "square",
+     "unsure": false,
+     "x": 2.151511,
+     "y": 0.727295
+    },
+    {
+     "all_scores": {
+      "circle": 0.819,
+      "diamond": 0.741,
+      "square": 0.738,
+      "tri-down": 0.301,
+      "tri-left": 0.395,
+      "tri-right": 0.35,
+      "tri-up": 0.339
+     },
+     "corners": 0.833,
+     "kind": "circle",
+     "label": "p0 nominal +3",
+     "nominal_deg": 3,
+     "others_lose_by_0.05": true,
+     "px": [
+      1015,
+      1326
+     ],
+     "read": "unread",
+     "rival": "diamond",
+     "rival_score": 0.741,
+     "score": 0.819,
+     "seed": [
+      1015,
+      1326
+     ],
+     "singled": false,
+     "tie": "square",
+     "unsure": false,
+     "x": 3.231055,
+     "y": 0.82798
+    },
+    {
+     "all_scores": {
+      "circle": 0.863,
+      "diamond": 0.718,
+      "square": 0.8,
+      "tri-down": 0.499,
+      "tri-left": 0.486,
+      "tri-right": 0.424,
+      "tri-up": 0.467
+     },
+     "corners": 0.708,
+     "kind": "circle",
+     "label": "p0 nominal +4",
+     "nominal_deg": 4,
+     "others_lose_by_0.05": true,
+     "px": [
+      1033,
+      1290
+     ],
+     "read": "unread",
+     "rival": "square",
+     "rival_score": 0.8,
+     "score": 0.863,
+     "seed": [
+      1033,
+      1290
+     ],
+     "singled": false,
+     "tie": "square",
+     "unsure": false,
+     "x": 4.175529,
+     "y": 0.927786
+    },
+    {
+     "all_scores": {
+      "circle": 0.64,
+      "diamond": 0.744,
+      "square": 0.661,
+      "tri-down": 0.397,
+      "tri-left": 0.396,
+      "tri-right": 0.355,
+      "tri-up": 0.416
+     },
+     "corners": 0.944,
+     "kind": "circle",
+     "label": "p0 nominal +5",
+     "nominal_deg": 5,
+     "others_lose_by_0.05": false,
+     "px": [
+      1053,
+      1255
+     ],
+     "read": "unread",
+     "rival": "diamond",
+     "rival_score": 0.744,
+     "score": 0.64,
+     "seed": [
+      1052,
+      1254
+     ],
+     "singled": false,
+     "tie": "square",
+     "unsure": false,
+     "x": 5.236907,
+     "y": 1.018806
+    },
+    {
+     "all_scores": {
+      "circle": 0.631,
+      "diamond": 0.637,
+      "square": 0.64,
+      "tri-down": 0.483,
+      "tri-left": 0.467,
+      "tri-right": 0.443,
+      "tri-up": 0.439
+     },
+     "corners": 0.111,
+     "kind": "circle",
+     "label": "p0 nominal +6",
+     "nominal_deg": 6,
+     "others_lose_by_0.05": false,
+     "px": [
+      1074,
+      1241
+     ],
+     "read": "unread",
+     "rival": "square",
+     "rival_score": 0.64,
+     "score": 0.631,
+     "seed": [
+      1071,
+      1240
+     ],
+     "singled": false,
+     "tie": "square",
+     "unsure": false,
+     "x": 6.39586,
+     "y": 1.056158
+    }
+   ],
+   "p30-outward": [
+    {
+     "all_scores": {
+      "circle": 0.662,
+      "diamond": 0.432,
+      "square": 0.84,
+      "tri-down": 0.41,
+      "tri-left": 0.389,
+      "tri-right": 0.912,
+      "tri-up": 0.46
+     },
+     "corners": 0.167,
+     "kind": "tri-right",
+     "label": "p30 outward, the symbol pass B read at -16.296",
+     "others_lose_by_0.05": true,
+     "px": [
+      652,
+      1797
+     ],
+     "read": "a",
+     "rival": "square",
+     "rival_score": 0.84,
+     "score": 0.912,
+     "seed": [
+      651.75,
+      1797.0
+     ],
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": -16.255123,
+     "y": -0.438408
+    }
+   ]
+  },
+  "dpi": 300
+ },
+ "B": {
+  "202-zero": {
+   "p0-window": [
+    {
+     "all_scores": {
+      "circle": 0.83,
+      "diamond": 0.839,
+      "square": 0.686,
+      "tri-down": 0.633,
+      "tri-left": 0.392,
+      "tri-right": 0.514,
+      "tri-up": 0.489
+     },
+     "corners": 0.5,
+     "kind": "circle",
+     "label": "p0 nominal -2",
+     "nominal_deg": -2,
+     "others_lose_by_0.05": false,
+     "px": [
+      1223,
+      2037
+     ],
+     "read": "unread",
+     "rival": "diamond",
+     "rival_score": 0.839,
+     "score": 0.83,
+     "seed": [
+      1222.67,
+      2037.33
+     ],
+     "singled": false,
+     "tie": null,
+     "unsure": false,
+     "x": -1.973542,
+     "y": 0.285706
+    },
+    {
+     "all_scores": {
+      "circle": 0.905,
+      "diamond": 0.837,
+      "square": 0.781,
+      "tri-down": 0.352,
+      "tri-left": 0.378,
+      "tri-right": 0.367,
+      "tri-up": 0.286
+     },
+     "corners": 0.667,
+     "kind": "circle",
+     "label": "p0 nominal -1",
+     "nominal_deg": -1,
+     "others_lose_by_0.05": true,
+     "px": [
+      1246,
+      1990
+     ],
+     "read": "a",
+     "rival": "diamond",
+     "rival_score": 0.837,
+     "score": 0.905,
+     "seed": [
+      1245.33,
+      1990.67
+     ],
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": -1.060642,
+     "y": 0.380184
+    },
+    {
+     "all_scores": {
+      "circle": 0.881,
+      "diamond": 0.807,
+      "square": 0.747,
+      "tri-down": 0.529,
+      "tri-left": 0.515,
+      "tri-right": 0.509,
+      "tri-up": 0.821
+     },
+     "corners": 0.722,
+     "kind": "circle",
+     "label": "p0 nominal +0",
+     "nominal_deg": 0,
+     "others_lose_by_0.05": true,
+     "px": [
+      1273,
+      1928
+     ],
+     "read": "a",
+     "rival": "tri-up",
+     "rival_score": 0.821,
+     "score": 0.881,
+     "seed": [
+      1272.0,
+      1926.67
+     ],
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 0.004237,
+     "y": 0.510301
+    },
+    {
+     "all_scores": {
+      "circle": 0.851,
+      "diamond": 0.715,
+      "square": 0.707,
+      "tri-down": 0.379,
+      "tri-left": 0.299,
+      "tri-right": 0.45,
+      "tri-up": 0.42
+     },
+     "corners": 0.722,
+     "kind": "circle",
+     "label": "p0 nominal +1",
+     "nominal_deg": 1,
+     "others_lose_by_0.05": true,
+     "px": [
+      1301,
+      1874
+     ],
+     "read": "a",
+     "rival": "diamond",
+     "rival_score": 0.715,
+     "score": 0.851,
+     "seed": [
+      1301.33,
+      1873.33
+     ],
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 1.143604,
+     "y": 0.617732
+    },
+    {
+     "all_scores": {
+      "circle": 0.816,
+      "diamond": 0.669,
+      "square": 0.736,
+      "tri-down": 0.414,
+      "tri-left": 0.431,
+      "tri-right": 0.444,
+      "tri-up": 0.417
+     },
+     "corners": 0.722,
+     "kind": "circle",
+     "label": "p0 nominal +2",
+     "nominal_deg": 2,
+     "others_lose_by_0.05": true,
+     "px": [
+      1326,
+      1819
+     ],
+     "read": "unread",
+     "rival": "square",
+     "rival_score": 0.736,
+     "score": 0.816,
+     "seed": [
+      1325.33,
+      1820.0
+     ],
+     "singled": false,
+     "tie": "square",
+     "unsure": false,
+     "x": 2.158404,
+     "y": 0.729238
+    },
+    {
+     "all_scores": {
+      "circle": 0.911,
+      "diamond": 0.675,
+      "square": 0.701,
+      "tri-down": 0.205,
+      "tri-left": 0.369,
+      "tri-right": 0.308,
+      "tri-up": 0.326
+     },
+     "corners": 0.75,
+     "kind": "circle",
+     "label": "p0 nominal +3",
+     "nominal_deg": 3,
+     "others_lose_by_0.05": true,
+     "px": [
+      1353,
+      1768
+     ],
+     "read": "a",
+     "rival": "square",
+     "rival_score": 0.701,
+     "score": 0.911,
+     "seed": [
+      1353.33,
+      1768.0
+     ],
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 3.205833,
+     "y": 0.829008
+    },
+    {
+     "all_scores": {
+      "circle": 0.916,
+      "diamond": 0.694,
+      "square": 0.741,
+      "tri-down": 0.434,
+      "tri-left": 0.496,
+      "tri-right": 0.411,
+      "tri-up": 0.426
+     },
+     "corners": 0.694,
+     "kind": "circle",
+     "label": "p0 nominal +4",
+     "nominal_deg": 4,
+     "others_lose_by_0.05": true,
+     "px": [
+      1378,
+      1720
+     ],
+     "read": "a",
+     "rival": "square",
+     "rival_score": 0.741,
+     "score": 0.916,
+     "seed": [
+      1377.33,
+      1720.0
+     ],
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 4.17311,
+     "y": 0.928853
+    },
+    {
+     "all_scores": {
+      "circle": 0.743,
+      "diamond": 0.695,
+      "square": 0.653,
+      "tri-down": 0.404,
+      "tri-left": 0.312,
+      "tri-right": 0.323,
+      "tri-up": 0.302
+     },
+     "corners": 0.833,
+     "kind": "circle",
+     "label": "p0 nominal +5",
+     "nominal_deg": 5,
+     "others_lose_by_0.05": false,
+     "px": [
+      1404,
+      1673
+     ],
+     "read": "unread",
+     "rival": "diamond",
+     "rival_score": 0.695,
+     "score": 0.743,
+     "seed": [
+      1404.0,
+      1673.33
+     ],
+     "singled": false,
+     "tie": "square",
+     "unsure": false,
+     "x": 5.225181,
+     "y": 1.020351
+    },
+    {
+     "all_scores": {
+      "circle": 0.665,
+      "diamond": 0.625,
+      "square": 0.603,
+      "tri-down": 0.447,
+      "tri-left": 0.431,
+      "tri-right": 0.448,
+      "tri-up": 0.363
+     },
+     "corners": 0.444,
+     "kind": "circle",
+     "label": "p0 nominal +6",
+     "nominal_deg": 6,
+     "others_lose_by_0.05": false,
+     "px": [
+      1431,
+      1655
+     ],
+     "read": "unread",
+     "rival": "diamond",
+     "rival_score": 0.625,
+     "score": 0.665,
+     "seed": [
+      1432.0,
+      1654.67
+     ],
+     "singled": false,
+     "tie": "square",
+     "unsure": true,
+     "x": 6.338329,
+     "y": 1.055863
+    }
+   ]
+  },
+  "dpi": 400
+ },
+ "about": "Step 1's held reads, made under the committed rules after Antigravity's rulings (bus aba724ae): ruling 2(c)'s window on page 202's 0 deg series (nominal -2 to 6 deg inclusive), and ruling 1's outward score for +30 deg's lower bracket. Pass A is seeded by hand at 300 dpi; pass B at pass A's template centers times 4/3, as before. The pass files are unchanged."
+}

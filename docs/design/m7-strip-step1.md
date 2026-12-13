@@ -1744,3 +1744,72 @@ These go to Antigravity with answers 1 to 5 and the fixes, as one addendum on bu
   1e-12. It prints each held or Viterna value. The "not checked" prints are gone.
 - The draft still hasn't run. It passes clippy as before, with the profile draft's three
   `unimplemented` errors and the two dead-code warnings outside it.
+
+## The held reads (13 December)
+
+Antigravity approved the rulings after both passes (bus `aba724ae`), so the held reads are made:
+ruling 2(c)'s window on page 202's 0° series, and ruling 1's outward score for +30°'s lower
+bracket. They're in `docs/design/m7-strip-held-reads.json`, SHA-256
+`6e800c996583cd3e6e0d6750c13213778d971ce9469dbbce8bd95e26db2c3a50`, in the pass files'
+record format with every kind's score.
+
+- **How they were scored:** the committed `decide()`, unchanged. Pass A is seeded by hand at
+  300 dpi on each symbol. Pass B is seeded at pass A's template centers times 4/3, as before. A
+  montage of every scored point shows each template centered on its symbol.
+- **The pass files are unchanged.** Gate 4's tests read the held reads beside them.
+- **No gate has run, and no fit is computed.**
+
+### +30°'s lower bracket: read in both passes
+
+Pass A scores the right-pointing triangle that pass B read at −16.296°. It reads it as (a):
+−16.255°, cl −0.4384, score 0.912 against a square's 0.840.
+
+So the nearest both-read symbol below zero is that triangle in both passes. Rule 6 then gives
+α_L0(+30°) = −11.994° in pass A and −11.982° in pass B, with −11.970° and −11.954° above zero.
+That agrees with ruling 5's −12.0°.
+
+### α_L0(0): no symbol in the window is read in both passes
+
+The window holds nine circles, nominal −2° to 6°, one per angle. None of them is coincident
+with another series' symbol. Pass A reads none of them, and pass B reads five.
+
+| Nominal | Pass A: α, cl | Score, corners | Pass A | Pass B: α, cl | Score, corners | Pass B |
+|---|---|---|---|---|---|---|
+| −2° | −1.970°, 0.2853 | 0.857, 0.58 | diamond 0.821 within 0.05 | −1.974°, 0.2857 | 0.830, 0.50 | diamond 0.839 above |
+| −1° | −1.069°, 0.3793 | 0.851, 0.50 | unsure; diamond 0.811 within 0.05 | −1.061°, 0.3802 | 0.905, 0.67 | (a) |
+| 0° | −0.022°, 0.5139 | 0.801, 0.61 | unsure; diamond 0.808 above | +0.004°, 0.5103 | 0.881, 0.72 | (a) |
+| 1° | +1.172°, 0.6194 | 0.769, 0.44 | unsure; diamond 0.773 above | +1.144°, 0.6177 | 0.851, 0.72 | (a) |
+| 2° | +2.152°, 0.7273 | 0.847, 0.67 | square by its corners | +2.158°, 0.7292 | 0.816, 0.72 | square by its corners |
+| 3° | +3.231°, 0.8280 | 0.819, 0.83 | square by its corners | +3.206°, 0.8290 | 0.911, 0.75 | (a) |
+| 4° | +4.176°, 0.9278 | 0.863, 0.71 | square by its corners | +4.173°, 0.9289 | 0.916, 0.69 | (a) |
+| 5° | +5.237°, 1.0188 | 0.640, 0.94 | diamond 0.744 above | +5.225°, 1.0204 | 0.743, 0.83 | square by its corners; diamond 0.695 within 0.05 |
+| 6° | +6.396°, 1.0562 | 0.631, 0.11 | square 0.640, diamond 0.637 above | +6.338°, 1.0559 | 0.665, 0.44 | unsure; diamond 0.625 within 0.05 |
+
+- **Why pass A reads none:**
+  - The series' faired line crosses each circle steeply. At 300 dpi that lifts the diamond's
+    score to within 0.05 of the circle's, or above it, at −2°, −1°, 0°, 1°, 5° and 6°.
+  - At 2°, 3° and 4° a square scores within 0.1 of the circle, and the corner darkness (0.67,
+    0.83 and 0.71) is over the unsure band, so rule 1 decides square.
+  - The crops show circles at all nine. But a crop can't admit a read the scores reject.
+- **Each unsure point** (A's −1°, 0° and 1°, B's 6°) fails rule 1's other condition, a kind
+  other than the square within 0.05. So no crop decides any of them.
+- **Seen while placing the seeds, before any fit:** the series flattens above about 5°. It
+  reads cl 1.02 at 5.2° and 1.06 at 6.4°, against about 0.10 per degree below 4°. No fit is
+  computed, here or with any other window.
+
+**So α_L0(0) is unread under ruling 2(c).** Gate 4's draft fails closed on it, as drafted:
+- `zero_fit` has no points, so `factors()` is `None`;
+- page 202's r(δ), N₊ and N₋ are unread, and with them every control's factor table: the
+  flaps' and ailerons', and the elevator's and rudder's, which are means of the two signs'
+  entries;
+- the derived-value test and the control tables' test fail, as they were drafted to until the
+  held reads are made.
+
+**Not affected:** the polars and the warning margin (the 2412 and the 0009), Figure 53's
+cl_max increment for the flaps (ruling 1), and page 202's cl_max cross-check.
+
+**The profile commit waits for the lead's decision on the factor table.** The written fallback,
+option (d) (every factor Estimated at 1, with answer 5's statement that it overstates 30° of
+flap by about a third), was for Antigravity declining (c). They approved (c), so applying (d)
+here is the lead's call. Any other window or rule would be chosen after these reads, and would
+have to be disclosed as such.
