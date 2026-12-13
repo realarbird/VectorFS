@@ -355,6 +355,13 @@ Two survived, and they are reported as they are. No gate input was added.
   inversion at that QNH, so the mutation can't show there. No frozen input lies between one
   ulp and `1e-9` hPa from standard. A sensor-read case at 1 013.25 ± `1e-10` hPa would
   catch it. That input is proposed for review, not added.
+  - **Added on review (12 December).** Antigravity endorsed the input in its approval (bus
+    `6e3f8789`, point 3), and gate 2's sensor read now also reads QNH 1 013.25 ± `1e-10` hPa.
+    On the approved code: gate 2's subset 10 813 comparisons and its whole sweep 100 513, both
+    with none different (12 more than before: three states, two QNHs, two readings). With the
+    shared inversion taken within `1e-9` of standard, the subset finds 6 different: the
+    indicated altitude at both new QNHs in all three states. The band's misframed widening
+    stays as reported above.
 
 ### Gate 6, timing
 

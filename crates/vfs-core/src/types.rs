@@ -184,6 +184,22 @@ pub trait TerrainSampler: std::fmt::Debug + Send + Sync {
     fn sample(&self, lat: f64, lon: f64) -> TerrainSample;
     fn geoid(&self, lat: f64, lon: f64) -> f64;
     fn ready(&self, lat: f64, lon: f64) -> bool;
+    /// The ground's ellipsoid height, `sample`'s `height_ellipsoid` bit for bit, where that is
+    /// finite and its quality isn't `Stale`; None otherwise. For drawing, which lays a great many
+    /// points and needs only their heights: a sampler may skip the normal and the rest of
+    /// `sample` here, and the default doesn't.
+    fn ellipsoid_height(&self, lat: f64, lon: f64) -> Option<f64> {
+        let sample = self.sample(lat, lon);
+        (sample.quality != TerrainQuality::Stale && sample.height_ellipsoid.is_finite())
+            .then_some(sample.height_ellipsoid)
+    }
+    /// Optional: one value for everything a sample anywhere in the box `[south, west, north,
+    /// east]` (radians), its normal included, can read. Two surfaces with equal values sample
+    /// alike throughout the box, so a drawing laid on one needn't be laid again on the other.
+    /// None, the default, promises nothing.
+    fn content_over(&self, _bounds: [f64; 4]) -> Option<u64> {
+        None
+    }
     /// Optional immutable material detail for the opt-in ground model. Existing callers and
     /// samplers retain their canonical TerrainSample and legacy replay identity unchanged.
     /// Explicit material selection requires its own complete replay identity.

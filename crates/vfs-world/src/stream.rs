@@ -33,13 +33,32 @@ pub struct TileSource {
     pub cache: Option<PathBuf>,
 }
 
+/// Terrarium's folder under the cache root.
+pub(crate) const TERRARIUM_DIR: &str = "terrarium";
+/// The Terrarium elevation's credit, for a credits page (NOTICE.md): Mapzen's hosted tiles, then
+/// each source's required line, as tilezen/joerd's `docs/attribution.md` gives them.
+pub const ATTRIBUTION: &[&str] = &[
+    "Elevation: Mapzen Terrain Tiles (Terrarium), on AWS Open Data",
+    "ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards 1043681, 1559691, and 1542736;",
+    "Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017;",
+    "Austria terrain data © offene Daten Österreichs – Digitales Geländemodell (DGM) Österreich;",
+    "Canada terrain data contains information licensed under the Open Government Licence – Canada;",
+    "Europe terrain data produced using Copernicus data and information funded by the European Union - EU-DEM layers;",
+    "Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration",
+    "Mexico terrain data source: INEGI, Continental relief, 2016;",
+    "New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand Government (All rights reserved);",
+    "Norway terrain data © Kartverket;",
+    "United Kingdom terrain data © Environment Agency copyright and/or database right 2015. All rights reserved;",
+    "United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.",
+];
+
 /// Mapzen Terrarium elevation on AWS open data. Its terms allow caching.
 pub fn terrarium(cache_root: Option<PathBuf>) -> TileSource {
     TileSource {
         name: "terrarium",
         url: "https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png",
         max_zoom: 15,
-        cache: cache_root.map(|root| root.join("terrarium")),
+        cache: cache_root.map(|root| root.join(TERRARIUM_DIR)),
     }
 }
 
@@ -284,6 +303,18 @@ impl ElevationStream {
     /// keep the previous airport until they take another snapshot. Invalid runways publish nothing.
     pub fn set_airport(&mut self, airport: &Airport) -> Result<(), WorldError> {
         self.working.set_airport(airport)?;
+        self.terrain.publish(self.working.clone());
+        Ok(())
+    }
+
+    /// As `set_airport`, with a generated layout in place of the airport's bake, publishing
+    /// atomically. A layout that doesn't validate publishes nothing.
+    pub fn set_airport_generated(
+        &mut self,
+        airport: &Airport,
+        generated: &crate::pavement::GeneratedPavement,
+    ) -> Result<(), WorldError> {
+        self.working.set_airport_generated(airport, generated)?;
         self.terrain.publish(self.working.clone());
         Ok(())
     }

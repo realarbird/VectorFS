@@ -259,12 +259,16 @@ pub struct Terrain {
 }
 
 impl Terrain {
-    /// Terrain with imagery, land cover cached under `VFS_CACHE` when it is set, and the detail
-    /// materials baked under `VFS_ASSETS_OUT` when they are there.
-    pub fn new(gpu: &Gpu, view_layout: &wgpu::BindGroupLayout, link: Arc<TerrainLink>) -> Self {
-        let cache = std::env::var_os("VFS_CACHE").map(std::path::PathBuf::from);
-        let assets = std::env::var_os("VFS_ASSETS_OUT").map(std::path::PathBuf::from);
-        let cover = landcover::LandCover::new(gpu, cache, assets.as_deref());
+    /// Terrain with imagery, land cover cached under `cache` when there is one, and the detail
+    /// materials baked under `assets` when they are there.
+    pub fn new(
+        gpu: &Gpu,
+        view_layout: &wgpu::BindGroupLayout,
+        link: Arc<TerrainLink>,
+        cache: Option<std::path::PathBuf>,
+        assets: Option<&std::path::Path>,
+    ) -> Self {
+        let cover = landcover::LandCover::new(gpu, cache, assets);
         Self::with(gpu, view_layout, link, imagery::Imagery::new(gpu), cover)
     }
 

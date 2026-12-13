@@ -3,6 +3,7 @@
 
 mod airport_data;
 pub mod airports;
+pub mod cache;
 pub mod error;
 pub mod geoid;
 pub mod landcover;

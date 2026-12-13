@@ -27,10 +27,10 @@ const LOOK_RADIANS_PER_PIXEL: f64 = 0.003;
 /// would be a wall where the windows are.
 const EXTERIOR_CABIN: [&str; 5] = ["cabin_", "seat_", "yoke", "fuselage_lining", "fuselage_skin"];
 
-/// The cockpit model `assets-src` builds: `VFS_ASSETS_OUT/trainer180/trainer180_cockpit.glb`.
+/// The cockpit model `assets-src` builds: `trainer180/trainer180_cockpit.glb` in the authored
+/// assets (`crate::locations`).
 pub fn path() -> Option<PathBuf> {
-    let path =
-        PathBuf::from(std::env::var_os("VFS_ASSETS_OUT")?).join("trainer180").join("trainer180_cockpit.glb");
+    let path = crate::locations::get().assets.as_ref()?.join("trainer180").join("trainer180_cockpit.glb");
     path.exists().then_some(path)
 }
 

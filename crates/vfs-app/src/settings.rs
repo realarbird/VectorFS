@@ -5,9 +5,9 @@
 //! plain values into `vfs-ui`. M8 Part 3 wires atomic file I/O and quarantine handling under
 //! `Locations::config` onto this contract without changing any `vfs-ui` API.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use vfs_input::AxisMapping;
 use vfs_ui::{GraphicsPreset, InitialAircraftState};
@@ -15,9 +15,8 @@ use vfs_ui::{GraphicsPreset, InitialAircraftState};
 /// Current schema version for [`UiSettings`].
 pub const UI_SETTINGS_SCHEMA_VERSION: u32 = 1;
 
-/// App-owned top-level folder names written under the scenery cache root by `vfs-world` and
-/// `vfs-app`. Startup cache clear deletes ONLY these entries and never touches `root` itself or
-/// any foreign file/directory. (Will delegate to `vfs_world::cache::clear(root)` once landed.)
+/// App-owned top-level folder names measured under the scenery cache root for the UI disk-usage
+/// summary. Clearing delegates directly to [`vfs_world::cache::clear`].
 pub const KNOWN_CACHE_SUBDIRS: [&str; 5] = ["terrarium", "openfreemap", "worldcover", "snow", "metar"];
 
 /// Serializable graphics preset matching [`GraphicsPreset`].
@@ -105,6 +104,7 @@ impl From<StartState> for InitialAircraftState {
 /// Serializable mirror of the complete [`AxisMapping`] contract (all axis indices, deadzone,
 /// response curve, and throttle mode).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AxisMappingSettings {
     pub roll: usize,
     pub pitch: usize,
@@ -157,6 +157,7 @@ impl AxisMappingSettings {
 ///
 /// Explicitly omits CLI-only flags (`dev_mode`), unimplemented locale/unit knobs, and window size.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct UiSettings {
     pub schema_version: u32,
     pub first_run_completed: bool,
@@ -171,7 +172,6 @@ pub struct UiSettings {
     pub last_start_state: StartState,
     /// Scheduled from the Hangar Graphics/Cache sheet and executed at the start of the next launch
     /// before `World`/`Scenery`/`Terrain`/`SnowMaps` open cache streams.
-    #[serde(default)]
     pub clear_cache_on_next_launch: bool,
 }
 
@@ -198,13 +198,7 @@ impl Default for UiSettings {
 /// Outcome of a startup scenery-cache clear.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CacheClearReport {
-    pub removed_entries: usize,
     pub freed_bytes: u64,
-}
-
-/// Returns the active scenery cache root configured for this process (`VFS_CACHE`, if set).
-pub fn active_cache_root() -> Option<PathBuf> {
-    std::env::var_os("VFS_CACHE").filter(|v| !v.is_empty()).map(PathBuf::from)
 }
 
 /// Returns total disk usage in bytes across only the known app-owned cache subdirectories under
@@ -232,61 +226,16 @@ fn dir_size_no_symlinks(path: &Path) -> u64 {
     entries.flatten().map(|e| dir_size_no_symlinks(&e.path())).sum()
 }
 
-/// Checks whether `root` is a dangerous target (filesystem root or user home directory).
-fn validate_cache_root_for_clear(root: &Path) -> Result<()> {
-    if root.as_os_str().is_empty() {
-        bail!("refusing to clear an empty scenery cache path");
-    }
-    let resolved = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
-    if resolved.parent().is_none() || root.parent().is_none() {
-        bail!("refusing to clear filesystem root {}", root.display());
-    }
-    for env_key in ["HOME", "USERPROFILE"] {
-        if let Some(home_raw) = std::env::var_os(env_key).filter(|v| !v.is_empty()) {
-            let home_path = PathBuf::from(home_raw);
-            let home_resolved = std::fs::canonicalize(&home_path).unwrap_or(home_path);
-            if resolved == home_resolved {
-                bail!("refusing to clear user home directory {}", root.display());
-            }
-        }
-    }
-    Ok(())
-}
-
-/// Safely removes ONLY the explicit app-owned cache folders under `root` at startup before any
+/// Safely removes ONLY `vfs-world`'s own cache entries under `root` at startup before any
 /// streaming cache (`World`, `Scenery`, `Terrain`, `SnowMaps`, `Metar`) opens files or `.lock`s.
 ///
-/// Safety guarantees:
-/// - Refuses filesystem roots (`/` or drive roots) and the user's home directory (`HOME` /
-///   `USERPROFILE`).
-/// - Never removes `root` itself.
-/// - Never follows symlinks and never touches foreign files or directories inside `root`.
+/// Delegates directly to [`vfs_world::cache::clear`] so there is a single source of truth for
+/// ownership checks, symlink refusal, and home/root guards.
 pub fn clear_scenery_cache_at_startup(root: &Path) -> Result<CacheClearReport> {
-    validate_cache_root_for_clear(root)?;
-    if !root.exists() {
-        return Ok(CacheClearReport::default());
-    }
-    let mut report = CacheClearReport::default();
-    for name in KNOWN_CACHE_SUBDIRS {
-        let entry = root.join(name);
-        let Ok(meta) = std::fs::symlink_metadata(&entry) else {
-            continue;
-        };
-        if meta.file_type().is_symlink() {
-            continue;
-        }
-        let bytes = dir_size_no_symlinks(&entry);
-        if meta.is_dir() {
-            std::fs::remove_dir_all(&entry)?;
-        } else if meta.is_file() {
-            std::fs::remove_file(&entry)?;
-        } else {
-            continue;
-        }
-        report.removed_entries += 1;
-        report.freed_bytes += bytes;
-    }
-    Ok(report)
+    let before = known_cache_size_bytes(root);
+    vfs_world::cache::clear(root)?;
+    let after = known_cache_size_bytes(root);
+    Ok(CacheClearReport { freed_bytes: before.saturating_sub(after) })
 }
 
 #[cfg(test)]
@@ -333,7 +282,7 @@ mod tests {
 
         // 2. Refuses HOME / USERPROFILE when set.
         if let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) {
-            let home_path = PathBuf::from(home);
+            let home_path = std::path::PathBuf::from(home);
             assert!(
                 clear_scenery_cache_at_startup(&home_path).is_err(),
                 "must refuse user home directory {}",
@@ -341,7 +290,7 @@ mod tests {
             );
         }
 
-        // 3. Removes only known app-owned folders, preserving root + foreign file + foreign folder.
+        // 3. Removes only vfs-world-owned cache files, preserving root + foreign file + foreign folder.
         let unique =
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).expect("clock").as_nanos();
         let dir = std::env::temp_dir().join(format!("vfs-step2-cache-test-{}-{unique}", std::process::id()));
@@ -361,13 +310,12 @@ mod tests {
 
         assert!(known_cache_size_bytes(&dir) > 0);
         let report = clear_scenery_cache_at_startup(&dir).expect("safe cache clear");
-        assert_eq!(report.removed_entries, 3);
         assert!(report.freed_bytes > 0);
 
-        // App-owned folders are gone.
+        // Owned cache entries are gone.
         assert!(!dir.join("terrarium").exists());
-        assert!(!dir.join("openfreemap").exists());
-        assert!(!dir.join("metar").exists());
+        assert!(!dir.join("openfreemap/v1/generation.json").exists());
+        assert!(!dir.join("metar/KJAC.json").exists());
 
         // Root, foreign file, and foreign folder are intact.
         assert!(dir.is_dir(), "cache root itself must not be removed");

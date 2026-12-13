@@ -24,9 +24,6 @@ use crate::{dev, flight};
 
 /// Standard ICAO / WMO conversion: 1 inHg = 33.86389 hPa (`25.4 mmHg * 133.322387415 Pa/mmHg / 100`).
 const HPA_PER_INHG: f64 = 33.863_89;
-/// Terrarium DEM attribution line per `NOTICE.md` (delegates to `vfs_world::stream::ATTRIBUTION` once landed).
-pub(crate) const TERRARIUM_ATTRIBUTION: &str =
-    "Terrain elevation: Mapzen Terrain Tiles (AWS) — github.com/tilezen/joerd";
 /// Vendored product UI font attribution line per `NOTICE.md`.
 pub(crate) const UI_FONTS_ATTRIBUTION: &str =
     "UI typefaces: Barlow & B612 / B612 Mono — SIL Open Font License 1.1";
@@ -636,9 +633,14 @@ pub(crate) const fn initial_ui_screen(first_run_completed: bool, cli_first_run: 
 }
 
 /// Builds the single-source attribution list shown in both `FirstRunSheet` and `GraphicsAudioSheet`
-/// from `main.rs::credits(buildings, snow)` plus Terrarium DEM and vendored UI fonts.
+/// from `main.rs::window_credits(...)` plus `vfs_world::stream::ATTRIBUTION` and vendored UI fonts.
 pub(crate) fn ui_attribution_lines(mut session_credits: Vec<String>) -> Vec<String> {
-    session_credits.push(TERRARIUM_ATTRIBUTION.to_owned());
+    if let Some((first, rest)) = vfs_world::stream::ATTRIBUTION.split_first() {
+        session_credits.push((*first).to_owned());
+        if !rest.is_empty() {
+            session_credits.push(rest.join(" "));
+        }
+    }
     session_credits.push(UI_FONTS_ATTRIBUTION.to_owned());
     session_credits
 }
@@ -1494,7 +1496,10 @@ mod tests {
             let base = crate::credits(buildings, snow);
             let combined = ui_attribution_lines(base.clone());
             assert_eq!(&combined[..base.len()], base.as_slice());
-            assert!(combined.iter().any(|l| l == TERRARIUM_ATTRIBUTION));
+            let joined = combined.join("\n");
+            for line in vfs_world::stream::ATTRIBUTION {
+                assert!(joined.contains(line), "missing Terrarium attribution line: {line}");
+            }
             assert!(combined.iter().any(|l| l == UI_FONTS_ATTRIBUTION));
         }
 

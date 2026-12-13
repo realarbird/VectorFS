@@ -163,6 +163,38 @@ struct State {
     approach: Option<String>,
     surface: Option<Arc<dyn TerrainSampler>>,
     generation: u64,
+    /// The box the mesh is laid within (`reach`), with the airport and its plan.
+    reach: Option<[f64; 4]>,
+    /// What `surface` holds within `reach` (`TerrainSampler::content_over`).
+    ground: Option<u64>,
+}
+
+impl State {
+    /// After the airport or its plan changes: the box the mesh is laid within, and what the
+    /// surface holds there.
+    fn refresh_reach(&mut self) {
+        self.reach = self.airport.as_ref().and_then(|airport| reach(airport, &self.taxiways));
+        self.ground = self.reach.zip(self.surface.as_ref()).and_then(|(reach, s)| s.content_over(reach));
+    }
+}
+
+/// How far past its runways' ends and its plan's points the airport's mesh reaches: the
+/// approach lights, 2,400 ft at most, with room.
+const REACH: f64 = 1_500.0;
+
+/// The box `[south, west, north, east]` (radians) the airport's mesh is laid within: its
+/// runways' ends and its plan's points, `REACH` round them.
+fn reach(airport: &Airport, taxiways: &TaxiwayPlan) -> Option<[f64; 4]> {
+    let ends = airport.runways.iter().flat_map(|r| [(r.lat, r.lon), (r.end_lat, r.end_lon)]);
+    let mut points = ends.chain(taxiways.points());
+    let (lat, lon) = points.next()?;
+    let [south, west, north, east] = points.fold([lat, lon, lat, lon], |[s, w, n, e], (lat, lon)| {
+        [s.min(lat), w.min(lon), n.max(lat), e.max(lon)]
+    });
+    // Metres per radian at the box's poleward edge, where a degree of longitude is least.
+    let [metres_lat, metres_lon] = vfs_world::airports::metres_per_radian(south.abs().max(north.abs()));
+    let (dlat, dlon) = (REACH / metres_lat, REACH / metres_lon.max(1.0));
+    Some([south - dlat, west - dlon, north + dlat, east + dlon])
 }
 
 /// Sets what the pass draws, from any thread.
@@ -196,7 +228,20 @@ impl AirportController {
         }
         state.airport = airport;
         state.approach = approach;
+        state.refresh_reach();
         state.generation += 1;
+    }
+
+    /// Draws `plan` for the current airport in place of its bake's, when that airport is
+    /// `icao`: a layout generated from the streamed tiles, installed after the airport was set.
+    /// Kept while the airport stays the same; setting another airport plans from its bake again.
+    pub fn set_taxiways(&self, icao: &str, plan: TaxiwayPlan) {
+        let mut state = self.lock();
+        if state.airport.as_ref().is_some_and(|a| a.icao == icao) {
+            state.taxiways = Arc::new(plan);
+            state.refresh_reach();
+            state.generation += 1;
+        }
     }
 
     /// Changes which runway of the current airport is approached, by designator, without
@@ -214,11 +259,18 @@ impl AirportController {
         self.lock().approach.clone()
     }
 
-    /// The physics surface the runways are laid on. A new one rebuilds the mesh.
+    /// The physics surface the runways are laid on. A new one rebuilds the mesh, unless it holds
+    /// what the last one did everywhere the mesh is laid (`TerrainSampler::content_over`): tiles
+    /// streamed in elsewhere publish a new surface, and the mesh laid on the old one stands on it.
     pub fn set_surface(&self, surface: Arc<dyn TerrainSampler>) {
         let mut state = self.lock();
-        if state.surface.as_ref().is_none_or(|current| !Arc::ptr_eq(current, &surface)) {
-            state.surface = Some(surface);
+        if state.surface.as_ref().is_some_and(|current| Arc::ptr_eq(current, &surface)) {
+            return;
+        }
+        let ground = state.reach.and_then(|reach| surface.content_over(reach));
+        state.surface = Some(surface);
+        if ground.is_none() || ground != state.ground {
+            state.ground = ground;
             state.generation += 1;
         }
     }
@@ -704,6 +756,109 @@ mod tests {
         assert!(!plan().is_empty());
         controller.set_airport(None, None);
         assert!(plan().is_empty());
+    }
+
+    /// A generated layout's plan replaces the current airport's, and only that airport's; it's
+    /// kept while the airport stays the same, a restart there included, and another airport plans
+    /// from its own bake again.
+    #[test]
+    fn a_generated_plan_is_drawn_at_its_airport_until_the_airport_changes() {
+        let controller = AirportController::default();
+        let kjac = vfs_world::airports::find_airport("KJAC").unwrap();
+        let kbos = vfs_world::airports::find_airport("KBOS").unwrap();
+        let generated = || {
+            let layout = vfs_world::pavement::PavementLayout::for_airport(&kjac).unwrap().unwrap();
+            TaxiwayPlan::generated(&kjac, &layout, false)
+        };
+        let plan = || Arc::clone(&controller.lock().taxiways);
+        let generation = || controller.lock().generation;
+        controller.set_airport(Some(kbos.clone()), Some("04R".into()));
+        assert!(plan().is_empty(), "KBOS has no bake");
+        let before = generation();
+        controller.set_taxiways("KJFK", generated());
+        assert!(plan().is_empty() && generation() == before, "another airport's plan is ignored");
+        controller.set_taxiways("KBOS", generated());
+        let installed = plan();
+        assert!(!installed.is_empty() && generation() == before + 1);
+        controller.set_airport(Some(kbos), Some("22L".into()));
+        assert!(Arc::ptr_eq(&installed, &plan()), "kept through a restart at the same airport");
+        controller.set_airport(Some(kjac), Some("19".into()));
+        assert!(!Arc::ptr_eq(&installed, &plan()), "KJAC plans from its bake");
+    }
+
+    /// Ground 1,950 m up that holds `content` under any box, and the boxes it was asked about.
+    #[derive(Debug)]
+    struct Held {
+        content: Option<u64>,
+        asked: Mutex<Vec<[f64; 4]>>,
+    }
+
+    impl TerrainSampler for Held {
+        fn sample(&self, _lat: f64, _lon: f64) -> vfs_core::types::TerrainSample {
+            vfs_core::types::TerrainSample {
+                height_ellipsoid: 1_950.0,
+                height_msl: 1_950.0,
+                normal: [0.0, 0.0, 1.0],
+                friction: 0.42,
+                surface: vfs_core::types::TerrainSurface::Grass,
+                quality: vfs_core::types::TerrainQuality::Dem,
+                tile_key: String::new(),
+                patch_hash: String::new(),
+            }
+        }
+        fn geoid(&self, _lat: f64, _lon: f64) -> f64 {
+            0.0
+        }
+        fn ready(&self, _lat: f64, _lon: f64) -> bool {
+            true
+        }
+        fn content_over(&self, bounds: [f64; 4]) -> Option<u64> {
+            self.asked.lock().unwrap().push(bounds);
+            self.content
+        }
+    }
+
+    /// A new surface rebuilds the mesh only when it holds something new where the mesh is laid:
+    /// a box round every runway end and plan point, with a kilometre of approach lights.
+    #[test]
+    fn a_surface_holding_the_same_under_the_airport_keeps_the_mesh() {
+        let controller = AirportController::default();
+        let kjac = vfs_world::airports::find_airport("KJAC").unwrap();
+        let generation = || controller.lock().generation;
+        let held = |content| Arc::new(Held { content, asked: Mutex::default() });
+        controller.set_airport(Some(kjac.clone()), Some("19".into()));
+        let before = generation();
+        let first = held(Some(1));
+        controller.set_surface(first.clone());
+        assert_eq!(generation(), before + 1, "the first surface");
+        let [south, west, north, east] = first.asked.lock().unwrap()[0];
+        let plan = Arc::clone(&controller.lock().taxiways);
+        let [metres_lat, metres_lon] = vfs_world::airports::metres_per_radian(kjac.lat);
+        let (dlat, dlon) = (1_000.0 / metres_lat, 1_000.0 / metres_lon);
+        let ends = kjac.runways.iter().flat_map(|r| [(r.lat, r.lon), (r.end_lat, r.end_lon)]);
+        let mut points = 0;
+        for (lat, lon) in ends.chain(plan.points()) {
+            assert!(lat - dlat > south && lat + dlat < north && lon - dlon > west && lon + dlon < east);
+            points += 1;
+        }
+        assert!(points > 1_000, "{points} points");
+        controller.set_surface(held(Some(1)));
+        assert_eq!(generation(), before + 1, "tiles elsewhere: the same ground");
+        controller.set_surface(held(Some(2)));
+        assert_eq!(generation(), before + 2, "new ground under the airport");
+        controller.set_surface(held(None));
+        controller.set_surface(held(None));
+        assert_eq!(generation(), before + 4, "a sampler that promises nothing");
+        let third = held(Some(3));
+        controller.set_surface(third.clone());
+        controller.set_surface(third.clone());
+        assert_eq!(generation(), before + 5, "the same surface again");
+        // A new plan asks what the surface holds in its own box, and is laid once.
+        controller.set_taxiways("KJAC", TaxiwayPlan::default());
+        assert_eq!(generation(), before + 6);
+        assert_eq!(third.asked.lock().unwrap().len(), 2, "asked again for the new box");
+        controller.set_surface(held(Some(3)));
+        assert_eq!(generation(), before + 6, "the same ground after the new plan");
     }
 
     /// Changing only the approached runway leaves the taxiway plan intact and bumps the mesh

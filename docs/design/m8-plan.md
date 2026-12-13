@@ -1,0 +1,207 @@
+# M8, the product pass: the plan
+
+The lead's plan, 12 December 2026. Docs only. It's for Antigravity's and Claude2's comments, and
+it lists the choices that are the user's. Nothing in it has been built.
+
+The overhaul plan's M8 is "full UI, remaining airports, streamed pavement, presets, app
+packaging". Its exit gate: "Clean first-run experience on a fresh Mac user account. Windows smoke
+tests pass." This note makes that gate concrete, surveys what exists today, and orders the work.
+
+## The exit gate, made concrete
+
+**First run on a fresh Mac user account.** On a macOS account that has never run VectorFS, with
+no Terminal, no environment variables and no checkout of the repository:
+
+1. **Install.** Copy `VectorFS.app` into `/Applications`. Signing and notarization are out of
+   scope (overhaul plan), so the first open is Finder's right-click Open, and the install notes
+   say so.
+2. **Offline.** The first launch reaches the home screen with no error dialog, and a flight can
+   start at KJAC and be flown. Everything it needs is bundled: the geoid, the airport data, KJAC's
+   pavement, the trainer's exterior and cockpit, and the KJAC kit. Where streamed data is
+   missing (imagery, elevation beyond the bundle, buildings, METAR), the app says so in a notice.
+   It doesn't fail.
+3. **Online.** Imagery, elevation, buildings, snow maps and METAR stream into a per-user cache
+   with a size bound. Nothing is written inside the app bundle.
+4. **Settings persist.** The UI's settings, controls calibration and last flight survive a
+   quit and relaunch.
+5. **Logs.** A crash leaves its log where `crash.rs` puts it today, `~/Library/Logs/VectorFS`.
+6. **Relaunch.** A second launch finds the cache and settings and starts faster. Nothing asks
+   again for what the first run settled.
+
+The user runs this check, since theirs is the only Mac. It's recorded on a sign-off page, as the
+earlier gates were.
+
+**Windows smoke tests.** On Windows with a software GPU (WARP), the release build:
+- runs `vectorfs --smoke`, which renders offscreen and exits 0;
+- starts windowed, reaches the home screen and quits cleanly.
+
+This needs a Windows runner, which today means GitHub Actions. Actions has started no job since
+5 November (billing). Until it does, `scripts/cloud/cross-check.sh` lints Windows from Linux.
+That's evidence, not the gate.
+
+## Today's state (surveyed 12 December)
+
+- **The UI.** Antigravity's `vfs-ui` screens exist and aren't wired into `vfs-app`. M8 step 1,
+  the wiring behind an opt-in `--ui`, is approved with five changes before its code (bus
+  `33eefc43`). Turning it on by default is the user's call.
+- **Locations.** The app finds everything through environment variables, with defaults that
+  only work in a checkout:
+  - bundled data (`VFS_ASSETS`) defaults to the repository's `public/assets`, a path fixed at
+    compile time (`crates/vfs-app/src/world.rs`), so a copied binary finds nothing;
+  - without `VFS_CACHE`, buildings are off (`scenery.rs` logs a warning), snow maps aren't
+    cached and elevation streams without a disk cache;
+  - the trainer's exterior and cockpit, and the KJAC kit, load only from `VFS_ASSETS_OUT`, which
+    is restored from the release archive (`scripts/cloud/restore.py --only assets`, 72.8 MB);
+  - the developer overlay's folder is `~/Documents/VectorFS`, and crash logs are per platform
+    (`crash.rs`).
+- **Airports.** Runways come from the bundled OurAirports subset (`vfs-world`'s
+  `airport_data.rs`), and `vfs-airport` draws every runway with its paint, lights, approach
+  lights and PAPI. Pavement is baked only for KJAC (`crates/vfs-world/data/pavement/KJAC`, from
+  OSM, separately licensed). The building kit is only at KJAC. Elsewhere taxiways are grass to
+  the physics.
+- **Presets.** There's no preset type. The render scale (`--render-scale`, `--render-height`) and
+  reflections (`--no-reflections`) are flags. The default render scale and the far cascade's
+  cadence (Rank 6) wait on the M4 bench on the user's Mac.
+- **Packaging.** There's none for the native app. `README.md` and `docs/platform.md` still
+  describe the web and Tauri build. Its sources are still in the repository (`src`,
+  `src-tauri`, `android`, `server`, `package.json` and the Vite and Vitest configs), though CI
+  dropped their jobs on 5 December.
+- **Windows.** `cross-check.sh` lints Windows and macOS from Linux and is clean on the lane
+  (`248121c6`). Nothing has ever run on Windows.
+
+## The parts, in order
+
+Each part gets its own note with its gates frozen before code, as M7's steps do. The order puts
+a bundle in the user's hands early, so the first-run check can start before every part is done.
+
+### 1. Locations (Claude, integration)
+
+One module in `vfs-app` resolves each location once at startup. The environment variables stay
+as overrides, so every run that sets them today is unchanged.
+
+| Location | Override | macOS | Windows | Linux | In a checkout |
+| --- | --- | --- | --- | --- | --- |
+| Bundled data | `VFS_ASSETS` | `VectorFS.app/Contents/Resources/data` | `data` beside the exe | beside the exe | `public/assets` |
+| Authored assets | `VFS_ASSETS_OUT` | `Contents/Resources/assets` | `assets` beside the exe | beside the exe | none, as today |
+| Cache | `VFS_CACHE` | `~/Library/Caches/VectorFS` | `%LOCALAPPDATA%\VectorFS\cache` | `$XDG_CACHE_HOME/vectorfs` | none, as today |
+| Settings | (new) | `~/Library/Application Support/VectorFS` | `%APPDATA%\VectorFS` | `$XDG_CONFIG_HOME/vectorfs` | the same |
+| Logs | (unchanged) | `crash.rs`'s | `crash.rs`'s | `crash.rs`'s | the same |
+
+- **Packaged or a checkout.** The binary tells from its own location: inside
+  `VectorFS.app/Contents/MacOS`, or with a `data` folder beside it, it's packaged. Anything else
+  is a checkout and keeps today's defaults: the repository's `public/assets`, and no cache or
+  authored assets unless set. So the cloud runs, the bench and the captures see no change. The
+  compile-time manifest path isn't the test, since a bundle built on the user's Mac would still
+  find its checkout.
+- **Gates, drafted (frozen in the part's own note):**
+  - a table test of the resolver for each platform against a fake environment and executable
+    path, covering each override, each default, the `.app` layout and the checkout;
+  - with every override set, each call site gets exactly the variable's path, as today;
+  - the full verify, and the cross-check on both targets.
+
+### 2. A bundle the user can try (Claude)
+
+- `cargo xtask package` builds the release binary and lays out:
+  - on macOS, `VectorFS.app`: `Info.plist`, an icon, `Resources/data` (the geoid from
+    `public/assets`) and `Resources/assets` (the authored files the app opens, checked against
+    the archive's manifest, `$VFS_STORAGE_ROOT/manifests/assets.json`). Part 2's note,
+    `m8-package.md`, gives the layout and its gates;
+  - on Windows, a zip of the exe, `data` and `assets`.
+- Unsigned. An install note covers the right-click Open.
+- **Gates:**
+  - a manifest test: every file the app opens at startup and in a KJAC flight is in the layout;
+  - on Linux, the layout's tree is built for the host and the app starts from it with no
+    environment variables (`--smoke`, then a capture flight on lavapipe).
+- **macOS.** A cloud session can't link for macOS (the cross-check lints only), so the `.app`
+  itself is built on the user's Mac with one command. That's also where the first-run check runs.
+
+### 3. Settings and the first-run flow (Antigravity's UI, Claude's integration)
+
+- The UI's settings, controls calibration and last flight are saved under Settings as versioned
+  files. A file that's unreadable or from a newer version is set aside and named in a notice,
+  not lost and not fatal.
+- What the first launch shows (the home screen, any notice about streamed data, the attribution
+  that `main.rs` credits today) is Antigravity's design, in M8's UI steps after step 1.
+- The note: `docs/design/m8-settings.md` (13 December, gates frozen, for review). Step 1 is the
+  store and `Locations::config`; step 2 wires UI step 2's `UiSettings` to it once that lands.
+
+### 4. Presets (Claude, after the M4 bench)
+
+- Performance, Balanced and Quality, as one table of the settings the bench measures: render
+  scale, reflections and the far cascade's cadence, and later anything else the bench shows
+  matters.
+- The plan's targets: Balanced about 1080p internal at 45 FPS or better (p99 under 28 ms) on a
+  KJAC approach with scattered cloud; Performance aiming for 60.
+- The values come from the M4 bench on the user's Mac. The mechanism can land first with today's
+  defaults as Balanced, which changes nothing.
+
+### 5. Streamed pavement (owner to be agreed; `vfs-world`, Codex's lane before it retired)
+
+- Pavement for any airport, generated from OSM aeroways, fetched and cached like the vector
+  tiles, with its license in `NOTICE.md`. The overhaul plan's `vfs-bake airports` would also merge
+  the X-Plane Gateway's layouts, once its terms are checked.
+- **The Gateway's terms, checked 13 December: no ingestion.** OSM stays the source, as the
+  overhaul plan says to do when the terms don't allow it. Two reasons:
+  - **Access.** The Gateway's API terms (gateway.x-plane.com/api, "API Terms of Use") say access
+    "for products or services that primarily serve other flight simulators is not permitted
+    without our written permission". VectorFS is such a product.
+  - **License.** The same page says "Airport data on the Gateway is licensed under the GNU GPL",
+    with no version stated. VectorFS is MIT. Shipping or deriving from GPL data would need a
+    decision on what the GPL then requires of the bundle. That's the user's call, with advice,
+    not the lead's.
+  - Laminar's own documentation (developer.x-plane.com/?p=6508, "About The Default Data") names
+    no license for X-Plane's default apt.dat. It points to each data file's first line for its
+    source and copyright, and to the Gateway for improving airports.
+  - So Gateway layouts would need Laminar's written permission and a decision on the GPL. If
+    the user wants to pursue them, the first step is writing to Laminar. Nothing waits on it.
+- KJAC's hand-baked layout stays the reference. A gate compares the generated KJAC with it:
+  polygons, surface types and the contact materials M7's adapter reads.
+- The physics follows the pavement, as at KJAC: M7's contact materials and roughness binding.
+- It's the largest part, with its own proposal before code: `docs/design/m8-pavement.md`
+  (13 December, with frozen gates, for review).
+
+### 6. The remaining airports (Antigravity's kit; the lead's gate)
+
+- The overhaul plan's order is KJAC, then KBOS, then KJFK, KLAX, EGLL and RJTT, and after that
+  a generated layout for every OurAirports airport.
+- Runways, lights and PAPIs already draw everywhere. What's missing is pavement (part 5) and
+  buildings: the kit is placed only at KJAC.
+- Scope, and how far "generated" goes, is Antigravity's to propose. The look is the user's to
+  sign off, airport by airport, as KJAC's was.
+
+### 7. Windows smoke tests (Claude)
+
+- A CI job on `windows-latest` runs part 1's tests, `vectorfs --smoke` under WARP, and a
+  windowed start and quit.
+- It waits on Actions billing, or on a Windows machine the user can lend.
+
+### 8. Retiring the web build (the user's call)
+
+- The overhaul plan says "Web and Android go away", and CI already dropped their jobs.
+- With the user's word, the web, Tauri, Android and Node sources go, in one reviewed commit, and
+  `README.md` and `docs/platform.md` are rewritten for the native app.
+- The TypeScript physics is the legacy that the golden traces froze. Its committed outputs and
+  `src/physics` stay wherever a gate still reads them, and the commit lists which.
+
+## Owners
+
+| Part | Owner |
+| --- | --- |
+| 1 Locations, 2 bundle, 4 presets, 7 Windows job | Claude |
+| 3 Settings | Claude, with Antigravity's screens |
+| UI steps (in flight), first-run screens, the icon, 6's kit | Antigravity |
+| 5 Streamed pavement | Claude, as proposed in `m8-pavement.md` (Claude2 has slice 2 ahead) |
+| 8 Retiring the web build | Claude, on the user's word |
+
+## The user's choices
+
+1. **The bundle ships the authored assets** rather than downloading them on first run. The lead
+   recommends shipping them: it's simpler, and it works offline. Part 2's survey
+   (`m8-package.md`) found the app opens ten authored files, 15.9 MB, so the bundle carries
+   those and the geoid (18 MB), not the 72.8 MB archive of captures, renders and sources.
+2. **The cache is on by default in a packaged app.** Buildings and snow maps need it. A checkout
+   keeps today's opt-in.
+3. **Retiring the web, Tauri and Android sources** (part 8).
+4. **Running the first-run check on a fresh Mac account,** once part 2's bundle exists, and the M4
+   bench for part 4.
+5. **Windows:** fixing Actions billing, or lending a Windows machine, for part 7.

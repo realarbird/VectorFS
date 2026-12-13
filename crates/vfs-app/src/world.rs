@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use vfs_core::geodesy::destination;
-use vfs_terrain::TerrainLink;
+use vfs_terrain::{Terrain, TerrainLink};
 use vfs_world::airports::{Airport, find_airport};
 use vfs_world::geoid::Geoid;
 use vfs_world::tiles::{CONTACT_ZOOM, TileKey};
@@ -38,8 +38,7 @@ impl World {
             Geoid::parse_pgm(&std::fs::read(&geoid_path).with_context(|| geoid_path.display().to_string())?)?;
         let mut surface = SurfaceSnapshot::new(Arc::new(geoid));
         surface.set_airport(&airport)?;
-        let cache = std::env::var_os("VFS_CACHE").map(PathBuf::from);
-        let stream = ElevationStream::new(surface, cache);
+        let stream = ElevationStream::new(surface, crate::locations::get().cache.clone());
         let link = TerrainLink::new(stream.terrain());
         Ok(Self { stream, link, airport, elevation_pending: usize::MAX })
     }
@@ -49,6 +48,13 @@ impl World {
     pub fn set_airport(&mut self, airport: Airport) -> Result<()> {
         self.stream.set_airport(&airport)?;
         self.airport = airport;
+        Ok(())
+    }
+
+    /// Installs `layout`, generated for this airport from the streamed tiles, in place of its
+    /// runways-only surface. A layout that doesn't validate leaves the surface as it was.
+    pub fn install_pavement(&mut self, layout: &vfs_world::pavement::GeneratedPavement) -> Result<()> {
+        self.stream.set_airport_generated(&self.airport, layout)?;
         Ok(())
     }
 
@@ -97,9 +103,14 @@ fn contact_tiles(lat: f64, lon: f64) -> impl Iterator<Item = (TileKey, f32)> {
     })
 }
 
-/// Bundled data: `VFS_ASSETS` if set, else the repository's `public/assets`.
+/// The terrain pass, its land cover cached and its detail materials found where
+/// `crate::locations` says.
+pub fn terrain(gpu: &vfs_render::Gpu, layout: &wgpu::BindGroupLayout, link: Arc<TerrainLink>) -> Terrain {
+    let locations = crate::locations::get();
+    Terrain::new(gpu, layout, link, locations.cache.clone(), locations.assets.as_deref())
+}
+
+/// Bundled data (`crate::locations`).
 fn assets() -> PathBuf {
-    std::env::var_os("VFS_ASSETS")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets")))
+    crate::locations::get().data.clone()
 }

@@ -621,7 +621,11 @@ impl ControlsCalibration {
                 &summary_str,
                 rx1,
                 ry0 + 8.0,
-                TextSpec::data(tokens::TYPE_12, if shaped { 700 } else { 500 }, if shaped { fg } else { sub_fg }),
+                TextSpec::data(
+                    tokens::TYPE_12,
+                    if shaped { 700 } else { 500 },
+                    if shaped { fg } else { sub_fg },
+                ),
             );
         }
 
@@ -735,7 +739,8 @@ impl ControlsCalibration {
 
         // 3 parameter cards below the curve plot
         let out_str = format!("{:+.2}", live_y);
-        let dz_str = if active_shaped { format!("{:.1} %", cal.deadzone * 100.0) } else { "Not shaped".to_owned() };
+        let dz_str =
+            if active_shaped { format!("{:.1} %", cal.deadzone * 100.0) } else { "Not shaped".to_owned() };
         let exp_str = if active_shaped { format!("{:.2}", cal.exponent) } else { "Linear".to_owned() };
         let cards: [(&str, &str); 3] = [
             ("Center deadzone", &dz_str),

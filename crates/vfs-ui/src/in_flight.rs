@@ -400,6 +400,8 @@ pub struct InFlightHud {
     pub checklist_title: String,
     pub checklist_aircraft: String,
     pub checklist_items: [ChecklistItem; 6],
+    /// Optional non-blocking notice shown in-flight (for example when generated pavement is absent).
+    pub pavement_notice: Option<String>,
     pointer_idle_seconds: f32,
     focused_toolbar_index: Option<usize>,
     hovered_toolbar_index: Option<usize>,
@@ -428,6 +430,7 @@ impl InFlightHud {
             checklist_title: "Before landing".to_owned(),
             checklist_aircraft: "Trainer 180".to_owned(),
             checklist_items: default_before_landing_checklist(),
+            pavement_notice: None,
             pointer_idle_seconds: 0.0,
             focused_toolbar_index: None,
             hovered_toolbar_index: None,
@@ -652,7 +655,7 @@ impl InFlightHud {
     /// Encodes the In-Flight toolbar and POH kneeboard into `scene` for `(phys_width, phys_height)`.
     pub fn build_scene(&mut self, scene: &mut Scene, fonts: &mut UiFonts, phys_width: u32, phys_height: u32) {
         scene.reset();
-        if !self.is_toolbar_visible() {
+        if !self.is_toolbar_visible() && self.pavement_notice.is_none() {
             return;
         }
 
@@ -671,105 +674,107 @@ impl InFlightHud {
 
     fn encode_logical_scene(&self, scene: &mut Scene, fonts: &mut UiFonts, layout: &InFlightLayout) {
         // 1. Top Mouse-Reveal Toolbar (`--night-surface` / `SLATE_1`, `1.5 px` `SLATE_RULE_STRONG` border)
-        let tb_rrect = RoundedRect::from_rect(layout.toolbar_rect, tokens::RADIUS_SM);
-        scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::SLATE_1, None, &tb_rrect);
-        scene.stroke(
-            &Stroke::new(tokens::STROKE_STRONG),
-            Affine::IDENTITY,
-            tokens::SLATE_RULE_STRONG,
-            None,
-            &RoundedRect::from_rect(layout.toolbar_rect.inset(0.75), tokens::RADIUS_SM),
-        );
-
-        // Vertical group separators (`24 px` tall, `1 px` `SLATE_RULE_STRONG`)
-        let sep_y0 = (layout.toolbar_rect.y0 + layout.toolbar_rect.y1) * 0.5 - 12.0;
-        let sep_y1 = sep_y0 + 24.0;
-        for &sep_x in &layout.separator_xs {
+        if self.is_toolbar_visible() {
+            let tb_rrect = RoundedRect::from_rect(layout.toolbar_rect, tokens::RADIUS_SM);
+            scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::SLATE_1, None, &tb_rrect);
             scene.stroke(
-                &Stroke::new(tokens::HAIRLINE),
+                &Stroke::new(tokens::STROKE_STRONG),
                 Affine::IDENTITY,
                 tokens::SLATE_RULE_STRONG,
                 None,
-                &KurboLine::new((sep_x, sep_y0), (sep_x, sep_y1)),
+                &RoundedRect::from_rect(layout.toolbar_rect.inset(0.75), tokens::RADIUS_SM),
             );
-        }
 
-        // Toolbar buttons
-        for (idx, item) in InFlightToolbarItem::ALL.iter().copied().enumerate() {
-            let btn_rect = layout.toolbar_button_rects[idx];
-            let is_pressed = match item {
-                InFlightToolbarItem::Camera(mode) => self.active_camera == mode,
-                InFlightToolbarItem::Checklist => self.kneeboard_open,
-                InFlightToolbarItem::Mute => self.audio_muted,
-                _ => false,
-            };
-            let is_hovered = self.hovered_toolbar_index == Some(idx);
-            let is_focused = self.focused_toolbar_index == Some(idx);
-
-            if is_focused {
-                let ring = RoundedRect::from_rect(btn_rect.inflate(2.5, 2.5), tokens::RADIUS_SM + 1.5);
-                scene.stroke(
-                    &Stroke::new(tokens::FOCUS_OUTLINE_WIDTH),
-                    Affine::IDENTITY,
-                    tokens::SIGN_YELLOW,
-                    None,
-                    &ring,
-                );
-            }
-
-            if is_pressed {
-                let rrect = RoundedRect::from_rect(btn_rect, tokens::RADIUS_SM);
-                scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::SIGN_YELLOW, None, &rrect);
-                scene.stroke(
-                    &Stroke::new(tokens::HAIRLINE),
-                    Affine::IDENTITY,
-                    tokens::SIGN_YELLOW_INK,
-                    None,
-                    &RoundedRect::from_rect(btn_rect.inset(0.5), tokens::RADIUS_SM),
-                );
-            } else if is_hovered || is_focused {
-                let rrect = RoundedRect::from_rect(btn_rect, tokens::RADIUS_SM);
-                scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::SLATE_2, None, &rrect);
+            // Vertical group separators (`24 px` tall, `1 px` `SLATE_RULE_STRONG`)
+            let sep_y0 = (layout.toolbar_rect.y0 + layout.toolbar_rect.y1) * 0.5 - 12.0;
+            let sep_y1 = sep_y0 + 24.0;
+            for &sep_x in &layout.separator_xs {
                 scene.stroke(
                     &Stroke::new(tokens::HAIRLINE),
                     Affine::IDENTITY,
                     tokens::SLATE_RULE_STRONG,
                     None,
-                    &RoundedRect::from_rect(btn_rect.inset(0.5), tokens::RADIUS_SM),
+                    &KurboLine::new((sep_x, sep_y0), (sep_x, sep_y1)),
                 );
             }
 
-            let text_color = if is_pressed { tokens::SIGN_YELLOW_INK } else { tokens::CHALK_0 };
-            let weight = if is_pressed { 600 } else { 500 };
+            // Toolbar buttons
+            for (idx, item) in InFlightToolbarItem::ALL.iter().copied().enumerate() {
+                let btn_rect = layout.toolbar_button_rects[idx];
+                let is_pressed = match item {
+                    InFlightToolbarItem::Camera(mode) => self.active_camera == mode,
+                    InFlightToolbarItem::Checklist => self.kneeboard_open,
+                    InFlightToolbarItem::Mute => self.audio_muted,
+                    _ => false,
+                };
+                let is_hovered = self.hovered_toolbar_index == Some(idx);
+                let is_focused = self.focused_toolbar_index == Some(idx);
 
-            if matches!(item, InFlightToolbarItem::WeatherAndTime) {
-                let pad_l = f64::from(tokens::SP_3);
-                let (lbl_w, lbl_h) = fonts.draw_text(
-                    scene,
-                    item.label(),
-                    btn_rect.x0 + pad_l,
-                    btn_rect.y0 + (btn_rect.height() - 18.0) * 0.5,
-                    TextSpec::ui(tokens::TYPE_15, weight, text_color).with_line_height(1.15),
-                    None,
-                );
-                let wx_x = btn_rect.x0 + pad_l + f64::from(lbl_w) + f64::from(tokens::SP_2);
-                fonts.draw_text(
-                    scene,
-                    &self.weather_summary,
-                    wx_x,
-                    btn_rect.y0 + (btn_rect.height() - f64::from(lbl_h)) * 0.5 + 1.5,
-                    TextSpec::data(tokens::TYPE_12, 400, tokens::CHALK_1).with_line_height(1.15),
-                    None,
-                );
-            } else {
-                let shaped = fonts.shape(
-                    item.label(),
-                    TextSpec::ui(tokens::TYPE_15, weight, text_color).with_line_height(1.15),
-                    None,
-                );
-                let tx = btn_rect.x0 + (btn_rect.width() - f64::from(shaped.width())) * 0.5;
-                let ty = btn_rect.y0 + (btn_rect.height() - f64::from(shaped.height())) * 0.5;
-                crate::fonts::draw_layout(scene, &shaped, tx, ty);
+                if is_focused {
+                    let ring = RoundedRect::from_rect(btn_rect.inflate(2.5, 2.5), tokens::RADIUS_SM + 1.5);
+                    scene.stroke(
+                        &Stroke::new(tokens::FOCUS_OUTLINE_WIDTH),
+                        Affine::IDENTITY,
+                        tokens::SIGN_YELLOW,
+                        None,
+                        &ring,
+                    );
+                }
+
+                if is_pressed {
+                    let rrect = RoundedRect::from_rect(btn_rect, tokens::RADIUS_SM);
+                    scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::SIGN_YELLOW, None, &rrect);
+                    scene.stroke(
+                        &Stroke::new(tokens::HAIRLINE),
+                        Affine::IDENTITY,
+                        tokens::SIGN_YELLOW_INK,
+                        None,
+                        &RoundedRect::from_rect(btn_rect.inset(0.5), tokens::RADIUS_SM),
+                    );
+                } else if is_hovered || is_focused {
+                    let rrect = RoundedRect::from_rect(btn_rect, tokens::RADIUS_SM);
+                    scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::SLATE_2, None, &rrect);
+                    scene.stroke(
+                        &Stroke::new(tokens::HAIRLINE),
+                        Affine::IDENTITY,
+                        tokens::SLATE_RULE_STRONG,
+                        None,
+                        &RoundedRect::from_rect(btn_rect.inset(0.5), tokens::RADIUS_SM),
+                    );
+                }
+
+                let text_color = if is_pressed { tokens::SIGN_YELLOW_INK } else { tokens::CHALK_0 };
+                let weight = if is_pressed { 600 } else { 500 };
+
+                if matches!(item, InFlightToolbarItem::WeatherAndTime) {
+                    let pad_l = f64::from(tokens::SP_3);
+                    let (lbl_w, lbl_h) = fonts.draw_text(
+                        scene,
+                        item.label(),
+                        btn_rect.x0 + pad_l,
+                        btn_rect.y0 + (btn_rect.height() - 18.0) * 0.5,
+                        TextSpec::ui(tokens::TYPE_15, weight, text_color).with_line_height(1.15),
+                        None,
+                    );
+                    let wx_x = btn_rect.x0 + pad_l + f64::from(lbl_w) + f64::from(tokens::SP_2);
+                    fonts.draw_text(
+                        scene,
+                        &self.weather_summary,
+                        wx_x,
+                        btn_rect.y0 + (btn_rect.height() - f64::from(lbl_h)) * 0.5 + 1.5,
+                        TextSpec::data(tokens::TYPE_12, 400, tokens::CHALK_1).with_line_height(1.15),
+                        None,
+                    );
+                } else {
+                    let shaped = fonts.shape(
+                        item.label(),
+                        TextSpec::ui(tokens::TYPE_15, weight, text_color).with_line_height(1.15),
+                        None,
+                    );
+                    let tx = btn_rect.x0 + (btn_rect.width() - f64::from(shaped.width())) * 0.5;
+                    let ty = btn_rect.y0 + (btn_rect.height() - f64::from(shaped.height())) * 0.5;
+                    crate::fonts::draw_layout(scene, &shaped, tx, ty);
+                }
             }
         }
 
@@ -878,6 +883,33 @@ impl InFlightHud {
                 None,
                 &RoundedRect::from_rect(layout.kneeboard_rect.inset(0.75), tokens::RADIUS_SM),
             );
+        }
+
+        // 3. Optional non-blocking in-flight pavement notice (bottom-right, clear of bottom-left credits)
+        if let Some(notice) = &self.pavement_notice {
+            let max_w = (layout.viewport_rect.width() * 0.45).clamp(280.0, 560.0);
+            let pad_x = 12.0;
+            let pad_y = 8.0;
+            let shaped = fonts.shape(
+                notice,
+                TextSpec::ui(tokens::TYPE_12, 500, tokens::CHALK_0).with_line_height(1.25),
+                Some((max_w - pad_x * 2.0) as f32),
+            );
+            let box_w = (f64::from(shaped.width()) + pad_x * 2.0).min(max_w);
+            let box_h = f64::from(shaped.height()) + pad_y * 2.0;
+            let x1 = layout.viewport_rect.x1 - 24.0;
+            let y1 = layout.viewport_rect.y1 - 20.0;
+            let pill = KurboRect::new(x1 - box_w, y1 - box_h, x1, y1);
+            let rrect = RoundedRect::from_rect(pill, tokens::RADIUS_SM);
+            scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::SLATE_1, None, &rrect);
+            scene.stroke(
+                &Stroke::new(tokens::HAIRLINE),
+                Affine::IDENTITY,
+                tokens::AVIONICS_AMBER,
+                None,
+                &rrect,
+            );
+            crate::fonts::draw_layout(scene, &shaped, pill.x0 + pad_x, pill.y0 + pad_y);
         }
     }
 }

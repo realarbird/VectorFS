@@ -541,7 +541,9 @@ impl<S: FlightSummary> UiOverlay<S> {
 
     fn is_active_screen_visible(&self) -> bool {
         match self.screen {
-            UiScreen::InFlight => self.in_flight.is_toolbar_visible(),
+            UiScreen::InFlight => {
+                self.in_flight.is_toolbar_visible() || self.in_flight.pavement_notice.is_some()
+            }
             UiScreen::PauseMenu => self.pause_menu.visible,
             UiScreen::HangarHome => self.hangar_home.visible,
             UiScreen::WorldMapPlanner => self.world_map.visible,
@@ -1107,6 +1109,18 @@ impl<S: FlightSummary> UiOverlayHandle<S> {
         state.first_run.set_quarantine_notice(notice);
         if matches!(state.screen, UiScreen::HangarHome | UiScreen::FirstRun) {
             state.scene_dirty = true;
+        }
+    }
+
+    /// Sets or clears an optional non-blocking in-flight pavement notice (zero coupling to
+    /// `vfs-app::pavement`).
+    pub fn set_pavement_notice(&self, notice: Option<String>) {
+        let mut state = self.lock();
+        if state.in_flight.pavement_notice != notice {
+            state.in_flight.pavement_notice = notice;
+            if state.screen == UiScreen::InFlight {
+                state.scene_dirty = true;
+            }
         }
     }
 

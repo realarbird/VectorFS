@@ -6,7 +6,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::DVec3;
 use vfs_core::geodesy::{from_ecef, ned_basis, to_ecef};
 use vfs_core::math::DEG;
-use vfs_core::types::{TerrainQuality, TerrainSampler};
+use vfs_core::types::TerrainSampler;
 use vfs_world::airports::{Airport, Runway, metres_per_radian};
 
 mod markings;
@@ -286,8 +286,9 @@ impl<'a> Frame<'a> {
 }
 
 /// A point `lift` metres over the surface, and the geocentric up there. Until the surface has a
-/// height for it, the point is laid at `elevation` above the geoid; the app lays everything again
-/// every 2 s while tiles stream.
+/// height for it, the point is laid at `elevation` above the geoid; the app hands the pass the
+/// surface every 2 s while tiles stream, and the pass lays everything again when the ground under
+/// the airport has changed (`AirportController::set_surface`).
 fn on_surface(surface: &dyn TerrainSampler, lat: f64, lon: f64, lift: f64, elevation: f64) -> (DVec3, DVec3) {
     let height = ground_height(surface, lat, lon, elevation);
     let up = DVec3::new(lat.cos() * lon.cos(), lat.cos() * lon.sin(), lat.sin());
@@ -297,12 +298,7 @@ fn on_surface(surface: &dyn TerrainSampler, lat: f64, lon: f64, lift: f64, eleva
 /// The ground's ellipsoid height at `lat`, `lon`, or the airport's `elevation` over the geoid
 /// where the terrain has none yet.
 fn ground_height(surface: &dyn TerrainSampler, lat: f64, lon: f64, elevation: f64) -> f64 {
-    let sample = surface.sample(lat, lon);
-    if sample.quality != TerrainQuality::Stale && sample.height_ellipsoid.is_finite() {
-        sample.height_ellipsoid
-    } else {
-        elevation + surface.geoid(lat, lon)
-    }
+    surface.ellipsoid_height(lat, lon).unwrap_or_else(|| elevation + surface.geoid(lat, lon))
 }
 
 /// The opposite end's designator: 19 for 01, 36L for 18R.
@@ -894,7 +890,7 @@ fn rounded(points: &[(f64, f64)], radius: f64) -> Vec<(f64, f64)> {
 
 #[cfg(test)]
 mod tests {
-    use vfs_core::types::{TerrainSample, TerrainSurface};
+    use vfs_core::types::{TerrainQuality, TerrainSample, TerrainSurface};
 
     use super::*;
 

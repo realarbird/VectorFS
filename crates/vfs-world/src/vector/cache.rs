@@ -7,6 +7,8 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
     time::SystemTime,
 };
+/// The vector tiles' folder under the cache root.
+pub(crate) const CACHE_DIR: &str = "openfreemap/v1";
 const MAX_HEADER: usize = 16 * 1024;
 const MAX_ENVELOPE: usize = MAX_PBF_BYTES + MAX_HEADER + 4;
 #[derive(Clone, Copy, Debug)]
@@ -398,6 +400,33 @@ pub(super) enum Journal {
     Settle { id: u64, bytes: u64 },
 }
 
+/// Removes this cache's own files under `root`, under its lock: tiles, partials,
+/// `generation.json` and the region ledgers, and the tile folders they leave empty. Anything else
+/// stays. For `crate::cache::clear`, before any stream opens the cache.
+pub(crate) fn clear(root: &Path) -> Result<usize> {
+    let disk = Disk { root: root.canonicalize()?, limits: CacheLimits::default() };
+    let _lock = disk.lock()?;
+    let mut removed = 0;
+    for e in disk.entries()? {
+        let name = e.path.file_name().and_then(|s| s.to_str()).unwrap_or("");
+        let at_root = e.path.parent() == Some(disk.root.as_path());
+        let ledger =
+            name.strip_prefix("region-").and_then(|s| s.strip_suffix(".ledger")).is_some_and(valid_hash);
+        if e.tile || owned_partial(&disk.root, &e.path) || at_root && (name == "generation.json" || ledger) {
+            fs::remove_file(&e.path)?;
+            removed += 1;
+            // A tile's x, z and generation folders, deepest first, while they are empty.
+            if e.tile {
+                for folder in e.path.ancestors().skip(1).take(3) {
+                    if fs::remove_dir(folder).is_err() {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    Ok(removed)
+}
 fn owned_partial(root: &Path, path: &Path) -> bool {
     if owned_tile_path(root, path) && path.extension().is_some_and(|s| s == "partial") {
         return true;
