@@ -55,7 +55,7 @@ fn gate_e_a_test_definition_is_deterministic_in_ground_effect_and_one_way() {
 }
 
 #[test]
-#[ignore = "gate E's finiteness grid on a test definition, 449,280 evaluations a formulation; by hand, in release"]
+#[ignore = "gate E's finiteness grid on a test definition, 1,168,128 evaluations a formulation; by hand, in release"]
 fn gate_e_a_test_definition_is_finite_on_the_grid_and_still_at_rest() {
     let (d, area) = swept(16, 8, 8);
     let p = prepare(&d, area).unwrap();

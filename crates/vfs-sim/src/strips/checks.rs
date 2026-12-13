@@ -51,6 +51,20 @@ pub(crate) fn flight(
     }
 }
 
+/// A flight point as [`flight`] has it, rotating instead about the body axes at
+/// `rates` (Ω̂ = Ω b / 2V for p, q and r).
+pub(crate) fn flight_about_body_axes(
+    p: &Prepared,
+    alpha: f64,
+    beta: f64,
+    speed: f64,
+    rates: Vec3,
+    commands: Commands,
+) -> Input {
+    let scale = 2.0 * speed / p.reference.span;
+    Input { rates: rates.map(|r| r * scale), ..flight(p, alpha, beta, speed, 0.0, commands) }
+}
+
 /// The ground under a wings-level, pitch-zero attitude banked `bank`, the wing's mean point
 /// `h` above it.
 pub(crate) fn ground_at(p: &Prepared, h: f64, bank: f64) -> Ground {
@@ -476,20 +490,30 @@ pub(crate) fn determinism(
 pub(crate) struct Grid {
     pub(crate) step_deg: f64,
     pub(crate) speeds: Vec<f64>,
-    pub(crate) rates: Vec<f64>,
+    /// Ω̂ about the body axes (p, q, r).
+    pub(crate) rates: Vec<Vec3>,
     pub(crate) heights: Vec<f64>,
     pub(crate) banks_deg: Vec<f64>,
 }
 
 impl Grid {
-    /// Gate E's: α and β every 15° round the circle, Ω̂ 0, ±0.2 and ±0.4, V 0.5, 5, 40 and
-    /// 90 m/s, the controls neutral and at both ends, and free air and the ground at h/b 0.02,
-    /// 0.1, 0.5 and 2.5, banked 0 and ±60°: every combination.
+    /// Gate E's: α and β every 15° round the circle, Ω̂ 0, and ±0.2 and ±0.4 about each body
+    /// axis in turn (the lead's reading, 13 December), V 0.5, 5, 40 and 90 m/s, the controls
+    /// neutral and at both ends, and free air and the ground at h/b 0.02, 0.1, 0.5 and 2.5,
+    /// banked 0 and ±60°: every combination.
     pub(crate) fn gate() -> Self {
+        let mut rates = vec![[0.0; 3]];
+        for axis in 0..3 {
+            for value in [0.2, -0.2, 0.4, -0.4] {
+                let mut r = [0.0; 3];
+                r[axis] = value;
+                rates.push(r);
+            }
+        }
         Self {
             step_deg: 15.0,
             speeds: vec![0.5, 5.0, 40.0, 90.0],
-            rates: vec![0.0, 0.2, -0.2, 0.4, -0.4],
+            rates,
             heights: vec![0.02, 0.1, 0.5, 2.5],
             banks_deg: vec![0.0, 60.0, -60.0],
         }
@@ -523,7 +547,7 @@ pub(crate) fn finiteness(p: &Prepared, settings: &Settings, grid: &Grid) -> Vec<
                 for &rate in &grid.rates {
                     for commands in ends {
                         for ground in &grounds {
-                            let mut input = flight(p, alpha, beta, speed, rate, commands);
+                            let mut input = flight_about_body_axes(p, alpha, beta, speed, rate, commands);
                             input.ground = *ground;
                             let out = evaluate(p, settings, &input, &mut s);
                             count += 1;
@@ -534,7 +558,7 @@ pub(crate) fn finiteness(p: &Prepared, settings: &Settings, grid: &Grid) -> Vec<
                                 }),
                             );
                             if all.clone().any(|x| !x.is_finite()) && f.len() < 20 {
-                                f.push(format!("not finite at α {alpha}, β {beta}, V {speed}, Ω̂ {rate}, {commands:?}, {ground:?}"));
+                                f.push(format!("not finite at α {alpha}, β {beta}, V {speed}, Ω̂ {rate:?}, {commands:?}, {ground:?}"));
                             }
                         }
                     }
@@ -677,7 +701,8 @@ mod tests {
         let g = Grid::gate();
         let points = (360.0 / g.step_deg) as usize;
         let grounds = 1 + g.heights.len() * g.banks_deg.len();
-        assert_eq!(points * points * g.speeds.len() * g.rates.len() * 3 * grounds, 449_280);
+        assert_eq!(g.rates.len(), 13);
+        assert_eq!(points * points * g.speeds.len() * g.rates.len() * 3 * grounds, 1_168_128);
     }
 
     #[test]
@@ -697,7 +722,7 @@ mod tests {
         let grid = Grid {
             step_deg: 45.0,
             speeds: vec![0.5, 40.0],
-            rates: vec![0.0, -0.4],
+            rates: vec![[0.0; 3], [0.0, -0.4, 0.0]],
             heights: vec![0.02, 0.5],
             banks_deg: vec![60.0],
         };

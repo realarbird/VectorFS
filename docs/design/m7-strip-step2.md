@@ -74,13 +74,18 @@ frozen.
   - `vortex.rs`: segments, influence and images;
   - `solve.rs`: the linear solve, B and D;
   - `evaluate.rs`: onsets, forces and outputs.
-- **Dead in production.** Each file carries `#![cfg_attr(not(test), allow(dead_code))]`, as
-  `ground` did before admission. Nothing outside `strips` and its tests calls them (gate P).
+- **Dead in production.** `strips/mod.rs` carries `#![cfg_attr(not(test), allow(dead_code))]`
+  once, covering every file in it, as `ground/mod.rs` does (reading 4).
+  Nothing outside `strips` and its tests calls them (gate P).
 - **Deterministic.** All sums run in definition order, in one thread. Only `fdlibm` is used for
   transcendentals, as in the legacy evaluator and the profile.
 - **No allocation per evaluation.** After `prepare`, `evaluate` writes into a caller-owned
-  scratch struct sized from the definition. The cost report counts allocations; that count
-  isn't gated in step 2.
+  scratch struct sized from the definition, so no allocation per evaluation is structural.
+  **Amended (the lead's answer 3, 13 December):** step 2's cost report doesn't count
+  allocations. They're counted at admission through the public path, as `m7_wind_alloc.rs`
+  does. A counting allocator in vfs-sim's unit tests would be the lib's first unsafe code, and
+  it would count every parallel test's allocations unless made thread-local. Reported, not
+  gated, as before.
 
 ### 2. Geometry (`prepare`)
 
@@ -108,8 +113,9 @@ frozen.
   the fraction of its span in the measure s that the control's span covers. That includes the
   elevator's root strip, covered from 0.05 m.
 - **The fuselage band** (proposal 4). Each wing leg's weight in the fin's sidewash is the share
-  of the interval of width w centered on it (w is the strip's width) that lies outside
-  |y| < `fuselage_half_width_m`. Computed once.
+  of the interval of width w centered on it that lies outside |y| < `fuselage_half_width_m`.
+  Computed once. w is the strip's width in y, |Δy|, since the interval is in y (reading 2). On
+  the trainer that equals the reference's W_SEMI/n_half.
 - **Influence coefficients, fixed per definition, free air.**
   - Each surface's own: the velocity at each of its control points per unit circulation of
     each of its horseshoes, the fin's image included.
@@ -159,7 +165,9 @@ frozen.
     cl = cl_table(α_e − Δα · S) + Δ · S, and cd and cm from the table at α_e − Δα · S.
 
   - S(α_e) is a C¹ weight. It rises by smoothstep from 0 at α_L0 − 5° to 1 at α_L0, stays 1 up
-    to the table's α_s + Δα, then falls by smoothstep to 0 at 90°.
+    to the table's α_max + Δα, then falls by smoothstep to 0 at 90°. α_max is the angle of the
+    table's cl_max (reading 1): step 1's α_s, the last measured lift point, isn't in the
+    definition, and the peak's value and position are the same either way.
   - Where the table is the line a0(α − α_L0), the two terms cancel exactly for any S: with
     Δ = a0 Δα, cl_table(α_e − Δα S) + Δ S = a0(α_e − α_L0) (the lead). Between the table's
     nodes elsewhere in the attached range they cancel to within the table's departure from
@@ -311,11 +319,13 @@ solution, with damping ω at 0.05, 0.1 and 0.2.
   in cl. So a point that converges at the damping's rate ends near 10⁻⁸, under the
   diagnostic's 10⁻⁶.
 - **The residual**, for both: ρ = maxᵢ |Γᵢ − Gᵢ(Γ)| / (½ |V| cᵢ), in lift-coefficient units,
-  with each formulation's own G. For B that's the capped line. The diagnostic's three starts
-  are:
+  with each formulation's own G. For B that's the capped line. |V| is the datum's air speed;
+  with the datum at rest it's the fastest strip's onset speed, so ρ stays finite (reading 6).
+  The diagnostic's three starts are:
   - the linear solution;
   - zero;
-  - G(0), the decoupled guess.
+  - G(0), the decoupled guess, with each formulation's own G, so B starts from its capped
+    line (reading 5).
 
 **Gates 2 to 4 run D at ω 0.2,** the cheapest. Once converged, the solution doesn't depend on
 ω.
@@ -333,7 +343,10 @@ solution, with damping ω at 0.05, 0.1 and 0.2.
 - **The floor** (question 4).
   - An image's influence grows without bound as a vortex nears the plane, and a wing tip in a
     bank near the ground gets there.
-  - Proposed: d is the least height of any bound segment's end above the plane. The images
+  - Proposed: d is the least height of any bound segment's end above the plane. The segments
+    are the aircraft's own, not the fin's root image (reading 3): that image's tip sits about
+    0.12 m above the ground at rest on the gear, so counting it would make the floor act when
+    parked. The images
     are built in the plane moved down by max(0, d_min − d), with d_min = 0.25 m, of the order
     of a wing strip's width at 16 per half.
   - It's continuous, but not C¹ where it starts. It acts only within a quarter meter of
@@ -477,6 +490,13 @@ tolerances. Five amendments make it exact.
 6. **Reported with it:** the largest share the dropped wake components (item 4) would
    contribute to a tail or fin strip's |V_s|, over the 93 cases.
 
+**A warning from the harness's code check** (357b0c1; the lead's answer 6). On the fixture, a
+0.1 m gap between the half-tails at the root failed CZ and Cm at about 5% of G (α −4°, where
+the tail carries G), converging only as 1/n: each half's root vortex is more than 8 strips
+resolve. With the halves meeting at the root, it passed within 1.4%. The profile's half-tails
+are carried to the centerline, so the reference's pass on the profile's layout holds. If that
+layout changes, gate 4 is at risk.
+
 ### Gate E: the evaluator's own checks
 
 1. **Geometry**, on the profile at 12, 16 and 32 per half (tail and fin at 6, 8 and 16), each
@@ -525,6 +545,20 @@ tolerances. Five amendments make it exact.
    - every output is finite on a coarse grid: α and β every 15° round the circle; Ω̂ 0, ±0.2
      and ±0.4; V 0.5, 5, 40 and 90 m/s; controls at their ends; ground at h/b 0.02, 0.1, 0.5 and
      2.5, banks 0 and ±60°;
+   - **the grid, as read** (the lead's answer 2, 13 December; the text gave values, not axes
+     or combinations, so this is a reading, not an amendment):
+     - every combination of the values;
+     - the rates turn about the body axes, p, q and r separately, at Ω̂ ±0.2 and ±0.4, plus
+       0: 13 rate cases. Rotating about the velocity would give no pitch rate at α 0, and q
+       loads the tail hardest;
+     - Ω̂ = Ω b / 2V with the datum's V;
+     - the controls neutral, all at their + ends, and all at their − ends with the flaps at
+       0;
+     - the ground: free air, and h/b 0.02, 0.1, 0.5 and 2.5 at banks 0 and ±60°, with h the
+       wing's mean point's height above the plane;
+     - so 24 × 24 × 4 × 13 × 3 × 13 = 1,168,128 evaluations per formulation;
+     - gate E's run on `swept` (56b794c) turned the rates about the velocity, at 449,280. It
+       stands as a code check;
    - at V 0 and ω 0 the force and moment are exactly zero.
 6. **Ground effect:**
    - at h ≥ 2b the result is free air's to the bit;
@@ -557,6 +591,38 @@ starts, the four measures, B − D, the cost, and the choice rule.
   changing at the 16th update; for D, the residual's trend between K/2 and K.
 - It runs once. Its results and the rule's outcome go to the lead, and the fields commit (item
   8) follows the lead's word.
+
+**The ground slice** (the lead's answer 5, 13 December, added before any run). Reported, not
+gated.
+- **Why.** On the fixture at h/b 0.1, the fin's system went wrong as soon as sideslip or the
+  rudder loaded it: B cycled, and D at ω 0.2 didn't converge (ρ 1.7 to 7.6, M_C refactored up
+  to 41 times). h/b 0.1 is below any height the gear allows (item 6: the legacy wing point is
+  about 0.19 b up on the gear). The question is whether it happens at heights the gear does
+  allow.
+- **Points**, every combination:
+  - h/b 0.19, 0.25 and 0.3, and 0.1 for reference, with h the legacy wing point's height and
+    the plane's upward normal (sin α, 0, −cos α), as gate 4's amendment 3 has them: the
+    flight path level and the wings level, for any β;
+  - α from 0 to the tail-strike pitch on the gear, 15.06° with the struts extended (item 6):
+    every 1° from 0° to 15°, and 15.06°, so 17 angles;
+  - β 0, ±10° and ±20°;
+  - the rudder's command 0 and ±1, the other controls neutral;
+  - V 40 m/s, sea level, no rates;
+  - so 4 × 17 × 5 × 3 = 1,020 points.
+- **Run** as the diagnostic runs: B, and D at ω 0.05, 0.1 and 0.2, at 16, 8 and 8, with the
+  wake settled and the three starts.
+- **Reported**, by height and in total:
+  - B's outcome at each point: converged, a cycle, or still changing at the 16th update;
+  - D's at each damping: converged or not, the final ρ and its trend between K/2 and K, and
+    M_C's refactorizations;
+  - the fin root's height above the plane, and whether the floor acts.
+- **Exploration only:** the same slice with the floor's d taken over the fin's root image as
+  well (reading 3 leaves it out). The root image's ground image is the near pair at the plane,
+  and nothing bounds it now. If including it removes the failures, it's a candidate for the
+  diagnostic's choice. It changes nothing gated.
+- **If any point at h/b 0.19 or above fails**, that's a blocker for admission. Admission must
+  then say what a non-converged solve does: fail closed, or hold the last good result. It's
+  reported either way.
 
 ### The legacy comparison
 
@@ -591,8 +657,11 @@ starts, the four measures, B − D, the cost, and the choice rule.
 
 ### The cost
 
-Each formulation's evaluation time and allocations on the trainer at 16, 8 and 8, in free air
-and in ground effect, on the cloud VM:
+Each formulation's evaluation time on the trainer at 16, 8 and 8, in free air and in ground
+effect, on the cloud VM. Allocations aren't counted in step 2 (amended, item 1). The sets (the
+lead's answer 4): gate 4's 87 free-air cases, and the same 87 at h/b 0.2 and 0.5, with h the
+legacy wing point's height as gate 4's amendment 3 has it. Not h/b 0.1, where the fin's root
+reaches the plane. Reported:
 - the median and p99 of 10⁴ evaluations;
 - the iterations run and the solves factored;
 - the number of times M_C is refactored per evaluation, median and maximum (the lead): a set
@@ -740,3 +809,34 @@ without waiting):
    This is that commit.
 3. The evaluator, test-only, on my branch. Gate 2 runs as soon as the code exists. Gates 3 and
    4, gate E's profile cases, the diagnostic and the comparison wait for the profile to freeze.
+
+## The lead's answers (13 December, on `357b0c1`)
+
+Folded into the text above before the profile freezes, so before any profile run.
+
+1. **The six readings: all accepted.**
+   1. The flap weight holds S at 1 up to α_max + Δα (item 3). α_s isn't in the definition, and
+      the peak's value and position are the same either way.
+   2. The band's w is the strip's |Δy| (item 2).
+   3. The floor's d leaves out the fin's root image, which would make it act when parked
+      (item 6). But see 5: it may be the cause of the h/b 0.1 finding.
+   4. The dead-code attribute is once in `strips/mod.rs` (item 1).
+   5. The decoupled start uses each formulation's own G (item 5).
+   6. ρ's |V| falls back to the fastest strip's onset speed at rest (item 5).
+   - **Item 7's l: approved.** l = s₁ − s₀ is the only choice that makes ρΓ|V × l̂|l equal
+     q c l cl.
+2. **Item 5's grid: the full product, with the rates about the body axes** (gate E, item 5).
+   p, q and r separately at Ω̂ ±0.2 and ±0.4, plus 0: 13 rate cases, 1,168,128 evaluations per
+   formulation. Ω̂ = Ω b / 2V with the datum's V, and h the wing's mean point's height. The
+   text gave values, not axes, so this is a reading. **Flagged for the review.** The run on
+   `swept` stands as a code check.
+3. **Allocations: (b)**, counted at admission through the public path (item 1 and the cost).
+   This amends the line that said step 2's cost report counts them. **Flagged for the
+   review.** Reported, not gated, either way.
+4. **The cost's sets: agreed.** Gate 4's 87 free-air cases, and the same 87 at h/b 0.2 and 0.5.
+5. **The h/b 0.1 fin finding: a ground slice in the diagnostic** (above), reported, not gated,
+   so adding it follows no result. h/b 0.1 is the gear's domain; what matters is whether the
+   failure happens at heights the gear allows. If it does, it blocks admission until admission
+   says what a non-converged solve does.
+6. **Gate 4's convergence harness (357b0c1): kept,** in review with the rest. The half-tail gap
+   warning is in gate 4's section.

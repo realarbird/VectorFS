@@ -11,8 +11,9 @@
 //!   plane. Each set is cycled to 10⁴ evaluations. Not h/b 0.1: the trainer's wing is at about
 //!   0.19 b on the gear, so there the fin's root is at a strike, which isn't the production
 //!   cost.
-//! - Allocations aren't counted here: a counting allocator in the library needs its first
-//!   `unsafe`, which the workspace denies. That's the lead's call.
+//! - Allocations aren't counted here (the lead's answer 3, 13 December): they're counted at
+//!   admission through the public path, as `m7_wind_alloc.rs` does. A counting allocator in
+//!   the library would be its first `unsafe`, and it would count every parallel test's.
 use std::hint::black_box;
 use std::time::Instant;
 use vfs_core::flight_model::StripAerodynamicsDefinition;
