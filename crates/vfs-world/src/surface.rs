@@ -449,8 +449,11 @@ impl SurfaceSnapshot {
             let texel = 1.0 / (n * TILE_SIZE as f64);
             let (x0, x1) = (f64::from(key.x) / n - texel, f64::from(key.x + 1) / n + texel);
             let (y0, y1) = (f64::from(key.y) / n - texel, f64::from(key.y + 1) / n + texel);
-            // A box across the antimeridian runs from its west edge round to its east.
-            let across = if u0 <= u1 { x1 >= u0 && x0 <= u1 } else { x1 >= u0 || x0 <= u1 };
+            // A box across the antimeridian runs from its west edge round to its east. A texel
+            // read wraps round it too, so the tile is also tried a world east and west.
+            let overlaps =
+                |x0: f64, x1: f64| if u0 <= u1 { x1 >= u0 && x0 <= u1 } else { x1 >= u0 || x0 <= u1 };
+            let across = overlaps(x0, x1) || overlaps(x0 - 1.0, x1 - 1.0) || overlaps(x0 + 1.0, x1 + 1.0);
             if across && y1 >= v0 && y0 <= v1 {
                 (key, tile.content_hash()).hash(&mut hasher);
             }
@@ -877,5 +880,44 @@ mod tests {
         let mut moved = s.clone();
         moved.set_airport(&raised).unwrap();
         assert_ne!(moved.content_over(around), content, "a runway");
+    }
+
+    /// A sample a kilometre east of the antimeridian reads a texel of the tile across it, where
+    /// a coarse tile's texel reaches past the margin: `content_over` holds that tile too.
+    #[test]
+    fn content_over_holds_the_tile_across_the_antimeridian_that_a_sample_reads() {
+        let tile = |x: u32, height: f32| {
+            Arc::new(
+                TerrainTile::from_heights(
+                    TileKey::new(3, x, 3).unwrap(),
+                    vec![height; TILE_SIZE * TILE_SIZE],
+                )
+                .unwrap(),
+            )
+        };
+        let mut s = SurfaceSnapshot::new(geoid());
+        s.insert_tile(tile(0, 1000.0)).unwrap();
+        let (lat, lon) = (0.05, -std::f64::consts::PI + 1_000.0 / 6_378_137.0);
+        let point = [lat, lon, lat, lon];
+        let mut across = s.clone();
+        across.insert_tile(tile(7, 2000.0)).unwrap();
+        assert_ne!(
+            across.sample_height(lat, lon).height_msl.to_bits(),
+            s.sample_height(lat, lon).height_msl.to_bits(),
+            "the sample reads the tile across the antimeridian"
+        );
+        assert_ne!(across.content_over(point), s.content_over(point), "so content_over holds it");
+        // And from the other side: a kilometre west of it reads tile 0.
+        let mut west = SurfaceSnapshot::new(geoid());
+        west.insert_tile(tile(7, 2000.0)).unwrap();
+        let lon = std::f64::consts::PI - 1_000.0 / 6_378_137.0;
+        let point = [lat, lon, lat, lon];
+        let mut both = west.clone();
+        both.insert_tile(tile(0, 1000.0)).unwrap();
+        assert_ne!(
+            both.sample_height(lat, lon).height_msl.to_bits(),
+            west.sample_height(lat, lon).height_msl.to_bits()
+        );
+        assert_ne!(both.content_over(point), west.content_over(point));
     }
 }

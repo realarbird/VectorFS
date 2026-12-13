@@ -306,7 +306,8 @@ Gate 8 (KJAC unchanged) holds at every step.
   2. The asphalt's shared corners are laid once each. A test sees the same vertices and one
      height per corner.
   3. `TerrainSampler::content_over(box)`. It covers the patches and pavement, the held
-     fallback, the geoid, and every tile over the box, 64 m round it. The controller keeps its
+     fallback, the geoid, and every tile over the box, 64 m round it, a texel read across the
+     antimeridian included. The controller keeps its
      reach: the runways' ends and the plan's points, 1.5 km round them. A new surface rebuilds
      the mesh only when what it holds there changes. Tests cover both sides.
 - **Results.** A KBOS rebuild takes 0.68 s, and KJAC's 0.06 s. While the ground under the
