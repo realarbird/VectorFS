@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-13T20:18:18+00:00",
-  "reason": "M8 part 5 step 3: fmt, clippy, full verify, cross-check",
+  "expires_at": "2026-12-13T21:54:58+00:00",
+  "reason": "M8 part 3 step 1: settings store tests, verify, cross-check",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "21379b1180a0498ca42947d1b6c3b888",
-  "updated_at": "2026-12-13T20:18:18+00:00"
+  "state": "held",
+  "token": "5324fb67cee3466a91083339b1a86690",
+  "updated_at": "2026-12-13T20:24:58+00:00"
 }
