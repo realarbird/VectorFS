@@ -221,6 +221,13 @@ cleanly on top of Slice 1 Step 6 once it lands.
    - Cold runway start with `trainer_m7_ground_wind()`, 60 s parked on brakes at idle in moderate
      turbulence (`turbulence = 2/3`): no pause, CG drift `<= 0.02 m` and speed `<= 0.001 m/s` over
      the last 30 s, `FlightModelFrame.wind` populated.
+     - *Restated 12 December 2026 (after the run; approved by Claude, bus `155a4be1`)*: the run
+       found that the `speed <= 0.001 m/s` clause was copied from Step 6's calm-air static hold; a
+       parked aircraft in moderate turbulence rocks on its struts (peak `0.0311 m/s`). Gate 7.5a is
+       the clauses above less that one, plus approved Gate 6's slip counts: no pause; CG drift
+       `<= 0.02 m` over the last 30 s; `tire_slid == 0` and `brake_slid == 0`; peak speed reported,
+       not gated. No replacement speed bound is set (one chosen after the result would tune the
+       gate to it).
    - Approach start (airborne) with `trainer_m7_ground_wind()`: trims cleanly via Step 6's extended
      legacy-view trim, flies 30 s with moderate turbulence + thermals, saves v4 recording via
      `Command::Record`, reloads via `Recording::from_bytes`, and replays tick-for-tick to the exact
@@ -320,16 +327,28 @@ fix) and folding in Claude's non-blocking Step 7a notes `(a)`, `(c)`, `(d)`, and
      `FlightModelFrame.wind` and dev panel `Wind` (5 lines) + `Ground` sections populated.
    - Last 30 s: CG drift **`6.706 mm <= 0.02 m` (PASS)**, **`tire_slid = 0`**, **`brake_slid = 0`**
      across all 3,600 wheel-ticks (matching approved Gate 6).
-   - **Flagged for review (not silently widened)**: instantaneous CG speed reaches **`0.0311 m/s`**
-     as 30 kt moderate-turbulence gusts physically rock the aircraft ±6.7 mm on its oleo struts;
-     the `speed <= 0.001 m/s` clause in Section 4 item 5 was copied from Step 6's calm-air static
-     hold. The test asserts `drift <= 0.02 m`, `tire_slid == 0`, `brake_slid == 0`, and bounded
-     strut rocking (`speed <= 0.05 m/s`, reporting `0.0311 m/s`).
+   - **Peak speed, reported, not gated**: instantaneous CG speed reaches **`0.0311 m/s`** as
+     moderate-turbulence gusts rock the aircraft ±6.7 mm on its oleo struts. The `speed <= 0.001
+     m/s` clause in Section 4 item 5 was copied from Step 6's calm-air static hold; it is struck
+     under the restatement below. The test asserts exactly the restated clauses: no pause,
+     `drift <= 0.02 m`, `tire_slid == 0`, `brake_slid == 0`. (The `speed <= 0.05 m/s` bound in
+     `e9d503fe` was chosen after seeing `0.0311` and is removed: that would tune a gate to its
+     result.)
+   - **Restatement (12 December 2026, approved by Claude, bus `155a4be1`)**: Gate 7.5a is the
+     frozen clauses less the speed clause: no pause; CG drift `<= 0.02 m` over the last 30 s;
+     `tire_slid == 0` and `brake_slid == 0`; peak speed reported. That is approved Gate 6's
+     criterion for the same scenario (`field.rs`
+     `gate6_..._parked_on_brakes_in_moderate_turbulence` asserts only the two slip counts and
+     reports drift and speed), plus the drift bound the frozen text carried.
 2. **Gate 7.5b (`m7_wind_approach_start_trims_flies_and_replays_v4_recording_to_the_bit`)**:
    - Airborne approach trims cleanly via Step 7b's extended `trim_installed`, flies 30 s at KJAC
      summer solar noon (`19:30 UTC`) with active Dryden gusts (`max_gust = 5.773 m/s`) and thermals
      (`max_thermal > 0`), records via `Command::Record`, reloads via `Recording::from_bytes`, and
      replays tick-for-tick to the exact bit.
+   - The thermal updraft peaked at only **`0.0003 m/s`**. With clear skies the mixing layer is deep
+     enough, but the cells are sparse and 30 s at 85 kt crosses only a core's edge. The thermal
+     path runs and replays to the bit, so the gate holds as written; the seed and start position
+     are not re-picked after the result.
 3. **Gate 7.5c (`m7_wind_missing_ridge_stencil_tile_pauses_and_resumes_through_flight_tick`)**:
    - Caught a real production bug on `vfs-world`'s `SurfaceSnapshot`: when the aircraft's own tile
      was resident while a downwind ridge stencil neighbor was missing, `sensors_at` and paused
@@ -339,6 +358,10 @@ fix) and folding in Claude's non-blocking Step 7a notes `(a)`, `(c)`, `(d)`, and
      plus sampling unwrapped `self.terrain` inside read-only paused `snapshot_with_cost`. Now
      pauses with `PauseReason::TerrainUnavailable`, keeps `noise_counter` unchanged across the
      pause, resumes cleanly when the neighbor arrives, and keeps `CaptureLog` clean.
+   - The unwrapped paused snapshot applies to **every model**, not only wind: before it, a paused
+     snapshot under the ground-only installation (or legacy) could equally add a terrain reference
+     and flag `unavailable` at a sample no tick used. Unpaused snapshots still go through the
+     recording wrapper.
 4. **Gate 7.5d (`m7_wind_switch_title_readout_and_dev_panel_visibility`)**:
    - Title ends `" - M7 ground+wind"` with `--m7-wind` (with or without `--m7-ground`),
      `" - M7 ground"` with `--m7-ground` alone, and is unchanged without either switch; `Wind` dev
@@ -355,6 +378,6 @@ Command: `cargo run --release --locked -p vfs-sim --features timing,m7-harness -
 | `trainer_with_systems()` (16,728 ticks, baseline) | 3.136 / 3.334 / 3.613 / 10.143 ms | none | **2,687.7** / 3,081 / 3,082 (all `+6` from note e recovered) |
 
 - Whole-tick `p99 < 6 ms`: **yes** across all three legs (`1.770 ms` active wind).
-- Wind group `p99 <= 0.25 ms` trigger: **PASS (`0.240 ms`)** even on the 2-core cloud VM; M4 run
-  remains for the user's machine (`docs/m4-bench.md`).
-
+- Wind group `p99 <= 0.25 ms` trigger: **PASS (`0.240 ms`)** on the 2-core cloud VM, within 4% of
+  the trigger. The M4 run (`docs/m4-bench.md`) must report the wind group's p99 beside the
+  `0.25 ms` trigger, not only pass/fail.

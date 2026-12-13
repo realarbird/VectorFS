@@ -1027,10 +1027,14 @@ mod tests {
         }
     }
 
-    /// Gate 7.5 (m7-wind-admission.md): cold runway start with `trainer_m7_ground_wind()`, 60 s
-    /// parked on brakes at idle in moderate turbulence (`turbulence = 2/3`): no pause, CG drift
-    /// `<= 0.02 m` and speed `<= 0.001 m/s` over the last 30 s, `FlightModelFrame.wind` and the
-    /// dev panel's Wind and Ground sections populated.
+    /// Gate 7.5a (m7-wind-admission.md, restated 12 December 2026 on the lead's review, bus
+    /// 155a4be1): cold runway start with `trainer_m7_ground_wind()`, 60 s parked on brakes at idle
+    /// in moderate turbulence (`turbulence = 2/3`): no pause; over the last 30 s CG drift
+    /// `<= 0.02 m`, `tire_slid == 0` and `brake_slid == 0`; `FlightModelFrame.wind` and the dev
+    /// panel's Wind and Ground sections populated. The peak speed is reported, not gated: the
+    /// frozen text's `speed <= 0.001 m/s` was copied from step 6's calm-air hold, and a parked
+    /// aircraft in moderate turbulence rocks on its struts (approved Gate 6's criterion for the
+    /// same scenario asserts only the two slip counts).
     #[test]
     fn m7_wind_cold_runway_start_idles_a_minute_on_brakes_in_moderate_turbulence() {
         use vfs_core::math::{norm, sub};
@@ -1096,13 +1100,10 @@ mod tests {
              tire_slid={tire_slid}, brake_slid={brake_slid}",
             flown.len()
         );
-        // Under 30 kt moderate turbulence, oleo struts rock ~6-7 mm at ~0.03 m/s while both braked
-        // main tires remain 100% stuck (matching approved Gate 6); see Step 7b review note on the
-        // calm-air 0.001 m/s speed typo in m7-wind-admission.md:222.
+        // The peak speed is reported above, not gated (the restatement in the doc comment).
         assert!(drift <= 0.02, "drift {drift} m exceeded 0.02 m");
         assert_eq!(tire_slid, 0, "braked main tire slid on {tire_slid} wheel-ticks");
         assert_eq!(brake_slid, 0, "braked main brake slipped on {brake_slid} wheel-ticks");
-        assert!(speed <= 0.05, "unexpected strut-rocking speed {speed} m/s");
 
         let last = &flown.last().expect("flown").0;
         let wind_lines = crate::dev::wind_lines(last).expect("Wind section populated");
