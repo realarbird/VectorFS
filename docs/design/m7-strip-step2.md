@@ -370,14 +370,18 @@ solution, with damping ω at 0.05, 0.1 and 0.2.
 - **Each strip's section force** acts at its reference point. With q = ½ ρ |V_s|² and l the
   strip's span s₁ − s₀, its bound segment's length, as the reference's force uses (clarified
   with the code: "its length along ŝ" would be l / cos Λ on the swept fin):
+  - V_s here is the strip's velocity through the air, the aircraft-through-air convention;
   - lift, q c l cl, along unit(ŝ × V_s);
   - drag, q c l cd, along −V̂_s;
+  - the code writes the same directions in the air's convention (Antigravity's nit, 13
+    December). It forms vs = onset + induced, the air's velocity past the strip, which is
+    −V_s, and puts lift along unit(vs × ŝ) and drag along +v̂s;
   - the section moment, q c² l cm, about ŝ, with cm including the controls' Δcm (item 3).
   - Positive cl is lift up on the wing and tail and toward −y on the fin. Positive cm is nose
     up on the wing and tail. Gate E checks the signs against the legacy's.
 - **The body element** (step 1's item 5):
   - drag ½ ρ |V_d|² × `drag_area_m2` along −V̂_d at `drag_point_m`, with V_d the
-    air-relative velocity there;
+    velocity there through the air (the code's `moving`, with the same sign);
   - the wing-height rolling moment ½ ρ K u v S b, about the body x-axis, with u and v the
     datum's air-relative components and K = `wing_height_roll_per_rad`.
 - **Totals** go in definition order: the strips surface by surface, then the body element. The

@@ -336,6 +336,7 @@ pub(crate) mod tests {
     #[test]
     fn glauert_s_moment_vanishes_for_a_whole_section_and_is_negative_for_a_flap() {
         assert_eq!(glauert_moment(0.0), 0.0);
+        assert_eq!(glauert_moment(1.0), 0.0);
         // A quarter-chord flap: θ = 120°, −½ (√3/2)(3/2).
         assert!((glauert_moment(0.25) + 0.375 * 3f64.sqrt()).abs() < 1e-15);
         assert!(glauert_moment(0.3) < 0.0);
