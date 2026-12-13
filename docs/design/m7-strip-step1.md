@@ -1967,3 +1967,15 @@ with its comment, committed before gate 4 runs.
     for.
   - The survey above counted symbols and read angles from the committed files. It didn't
     compute the gate's comparisons.
+
+**The full verify, after gate 4.** It ran on `4a7e572`, which is `c22ed49` plus the record above.
+- A first run on `c22ed49` filled the disk while building the tests ("No space left on
+  device"), so it showed nothing. I deleted stale build caches and ran it again.
+- `cargo xtask verify` on `4a7e572`:
+  - fmt passes, and clippy passes with `-D warnings`.
+  - `cargo test --workspace` fails in vfs-sim's lib on gate 4's five tests, with the gate's own
+    panics. Cargo stops at the first target that fails, so the targets after it didn't run.
+- So the workspace's tests ran again with `--no-fail-fast` on the same commit. Over 78 test
+  runs (unit, integration and doc tests), 949 passed, 5 failed and 33 were ignored. The only
+  target that failed is vfs-sim's lib, and its five failures are gate 4's.
+- Nothing else fails.
