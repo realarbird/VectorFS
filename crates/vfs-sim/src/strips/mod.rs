@@ -9,10 +9,16 @@ mod solve;
 mod vortex;
 
 #[cfg(test)]
+mod cases;
+#[cfg(test)]
 mod checks;
+#[cfg(test)]
+mod cost;
 #[cfg(test)]
 mod fixture;
 #[cfg(test)]
 mod gate2;
+#[cfg(test)]
+mod gate3;
 #[cfg(test)]
 mod gate_e;

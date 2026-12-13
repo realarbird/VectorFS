@@ -2,7 +2,8 @@
 //!
 //! - [`definition`], trainer-like: two-panel wing halves with 1.5° dihedral, flaps and
 //!   ailerons; half-tails with the elevator and trim; a swept fin on a root image with the
-//!   rudder; two made-up full-circle polars. The evaluator's code checks use it.
+//!   rudder; made-up full-circle polars, the fin's symmetric. The evaluator's code checks use
+//!   it.
 //! - [`swept`], for gate E's run on a test definition: three-panel polyhedral wing halves,
 //!   swept and tapered and twisted, two polars along them, and every control's ends inside a
 //!   strip at each count; two-panel half-tails with anhedral; a two-panel fin with no root
@@ -84,6 +85,29 @@ fn polar(
         out.cm_quarter_chord.push(cm);
     }
     out
+}
+
+/// A symmetric section's polar, its negative branch its positive one mirrored to the bit (cl
+/// and cm odd, cd even), and cm zero over its attached range: as the profile's 0009 is, so a fin
+/// on the mirror plane mirrors (gate 3).
+fn symmetric(id: &str, a0: f64, attached: f64, drop: f64) -> SectionPolarDefinition {
+    let mut p = polar(id, a0, 0.0, -attached, attached, drop);
+    let n = p.alpha_rad.len();
+    for i in 0..n {
+        if p.alpha_rad[i].abs() <= attached * DEG {
+            p.cm_quarter_chord[i] = 0.0;
+        }
+    }
+    for i in 0..n {
+        let a = p.alpha_rad[i];
+        if a < 0.0 {
+            let j = p.alpha_rad.iter().position(|&b| b == -a).expect("a mirrored node");
+            p.cl[i] = -p.cl[j];
+            p.cm_quarter_chord[i] = -p.cm_quarter_chord[j];
+            p.cd[i] = p.cd[j];
+        }
+    }
+    p
 }
 
 fn mirror(s: &LiftingSurfaceDefinition, id: &str) -> LiftingSurfaceDefinition {
@@ -208,7 +232,7 @@ pub(crate) fn definition(wing: u32, tail: u32, fin: u32) -> (StripAerodynamicsDe
             tip_chord_m: 0.68,
             root_incidence_rad: 0.0,
             tip_incidence_rad: 0.0,
-            polar: "tail".into(),
+            polar: "fin".into(),
         }],
         strips: fin,
         controls: vec![control(
@@ -230,7 +254,11 @@ pub(crate) fn definition(wing: u32, tail: u32, fin: u32) -> (StripAerodynamicsDe
             half_tail.clone(),
             fin_surface,
         ],
-        polars: vec![polar("wing", 5.9, -2.0, -14.0, 16.0, 0.75), polar("tail", 5.9, 0.0, -12.0, 12.0, 0.8)],
+        polars: vec![
+            polar("wing", 5.9, -2.0, -14.0, 16.0, 0.75),
+            polar("tail", 5.9, 0.0, -12.0, 12.0, 0.8),
+            symmetric("fin", 5.9, 12.0, 0.8),
+        ],
         body: BodyElementDefinition {
             drag_area_m2: 0.25,
             drag_point_m: [-1.0, 0.0, 0.0],
