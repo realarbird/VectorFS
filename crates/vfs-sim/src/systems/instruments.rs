@@ -45,10 +45,12 @@ pub(super) fn initialize(
     cold: bool,
 ) {
     let air = atmosphere(s, env);
-    let air_vel = crate::wind::field::active_field().map_or_else(
-        || crate::aerodynamics::wind_at(env, s.time, s.position),
-        |f| f.air_at_pitot(s.position),
-    );
+    let air_vel = crate::wind::field::with_active_field_ref(|f| {
+        f.map_or_else(
+            || crate::aerodynamics::wind_at(env, s.time, s.position),
+            |f| f.air_at_pitot(s.position),
+        )
+    });
     let speed = norm(sub(s.velocity, air_vel));
     let sys = s.systems.as_mut().expect("initialized systems");
     sys.vacuum =
@@ -75,10 +77,12 @@ pub(super) fn finish(
     }
     let previous = base.systems.as_ref().expect("validated systems");
     let air = atmosphere(out, env);
-    let air_vel = crate::wind::field::active_field().map_or_else(
-        || crate::aerodynamics::wind_at(env, out.time, out.position),
-        |f| f.air_at_pitot(out.position),
-    );
+    let air_vel = crate::wind::field::with_active_field_ref(|f| {
+        f.map_or_else(
+            || crate::aerodynamics::wind_at(env, out.time, out.position),
+            |f| f.air_at_pitot(out.position),
+        )
+    });
     let speed = norm(sub(out.velocity, air_vel));
     let sys = out.systems.as_mut().expect("validated systems");
     if let (Some(v), Some(old)) = (d.vacuum, previous.vacuum) {

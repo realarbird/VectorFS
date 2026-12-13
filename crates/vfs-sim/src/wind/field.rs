@@ -32,10 +32,11 @@ thread_local! {
     static ACTIVE_FIELD: RefCell<Option<TickAirField>> = const { RefCell::new(None) };
 }
 
-/// Read the immutable active tick air field, if executing inside an admitted wind tick.
+/// Borrow the immutable active tick air field (if executing inside an admitted wind tick) without
+/// copying [`TickAirField`] out of the thread-local cell.
 #[inline]
-pub(crate) fn active_field() -> Option<TickAirField> {
-    ACTIVE_FIELD.with(|cell| *cell.borrow())
+pub(crate) fn with_active_field_ref<R>(f: impl FnOnce(Option<&TickAirField>) -> R) -> R {
+    ACTIVE_FIELD.with(|cell| f(cell.borrow().as_ref()))
 }
 
 /// Run `f` with `field` installed as the immutable active tick air field (restoring the previous
@@ -264,6 +265,8 @@ impl TickAirField {
         precomputed: Option<(Geodetic, [Vec3; 3])>,
         span_factor: Option<f64>,
     ) -> Result<PrepareOutcome, SimError> {
+        #[cfg(feature = "timing")]
+        let _wind_total = crate::timing::WindClock::start(crate::timing::WindSlot::Total);
         let (geo, ned) = match precomputed {
             Some(pair) => pair,
             None => {
@@ -292,68 +295,81 @@ impl TickAirField {
         let mean_0 = mean_wind_ecef_from_ned(ned, &env.weather);
         let tas_0 = norm(sub(s.velocity, mean_0));
 
-        let eta = white_noise_quad(u64::from(env.turbulence_seed), wind_state.noise_counter, dt);
-        let span = span_factor.unwrap_or_else(|| cached_span_factor(def.dryden.wing_span_m));
-        let coeffs = DrydenTickCoeffs::new_with_span_factor(
-            &def.dryden,
-            agl,
-            tas_0,
-            env.weather.turbulence,
-            env.weather.wind_speed,
-            env.weather.gust,
-            dt,
-            span,
-        );
-        let (dryden, mut next_state) = coeffs.step(wind_state, eta);
+        let (coeffs, dryden, mut next_state) = {
+            #[cfg(feature = "timing")]
+            let _wind_dryden = crate::timing::WindClock::start(crate::timing::WindSlot::Dryden);
+            let eta = white_noise_quad(u64::from(env.turbulence_seed), wind_state.noise_counter, dt);
+            let span = span_factor.unwrap_or_else(|| cached_span_factor(def.dryden.wing_span_m));
+            let coeffs = DrydenTickCoeffs::new_with_span_factor(
+                &def.dryden,
+                agl,
+                tas_0,
+                env.weather.turbulence,
+                env.weather.wind_speed,
+                env.weather.gust,
+                dt,
+                span,
+            );
+            let (dryden, next_state) = coeffs.step(wind_state, eta);
+            (coeffs, dryden, next_state)
+        };
 
-        let ridge_updraft_mps = if allow_ridge {
-            match &def.ridge {
-                Some(ridge_def) => {
-                    let dir = env.weather.wind_direction * DEG;
-                    let u_hat = add(scale(ned[0], -fdlibm::cos(dir)), scale(ned[1], -fdlibm::sin(dir)));
-                    match evaluate_ridge_updraft_along(
-                        ridge_def,
+        let ridge_updraft_mps = {
+            #[cfg(feature = "timing")]
+            let _wind_ridge = crate::timing::WindClock::start(crate::timing::WindSlot::Ridge);
+            if allow_ridge {
+                match &def.ridge {
+                    Some(ridge_def) => {
+                        let dir = env.weather.wind_direction * DEG;
+                        let u_hat = add(scale(ned[0], -fdlibm::cos(dir)), scale(ned[1], -fdlibm::sin(dir)));
+                        match evaluate_ridge_updraft_along(
+                            ridge_def,
+                            geo.lat,
+                            geo.lon,
+                            agl,
+                            env.weather.wind_speed,
+                            u_hat,
+                            terrain,
+                        ) {
+                            Ok(v) => v,
+                            Err(RidgeUnavailable::TerrainNotReady { lat, lon }) => {
+                                return Ok(PrepareOutcome::TerrainUnavailable { lat, lon });
+                            }
+                        }
+                    }
+                    None => 0.0,
+                }
+            } else {
+                0.0
+            }
+        };
+
+        let thermal_updraft_mps = {
+            #[cfg(feature = "timing")]
+            let _wind_thermals = crate::timing::WindClock::start(crate::timing::WindSlot::Thermals);
+            match &def.thermals {
+                Some(thermal_def) => {
+                    let anchor = *next_state.thermal_anchor.get_or_insert([geo.lat, geo.lon]);
+                    let w = evaluate_thermal_updraft(
+                        thermal_def,
+                        u64::from(env.turbulence_seed),
+                        anchor,
+                        wind_state.thermal_air_offset_m,
+                        env.utc + s.time * 1000.0,
                         geo.lat,
                         geo.lon,
                         agl,
-                        env.weather.wind_speed,
-                        u_hat,
-                        terrain,
-                    ) {
-                        Ok(v) => v,
-                        Err(RidgeUnavailable::TerrainNotReady { lat, lon }) => {
-                            return Ok(PrepareOutcome::TerrainUnavailable { lat, lon });
-                        }
-                    }
+                        &env.weather,
+                    );
+                    let u_en = mean_wind_en_mps(&env.weather);
+                    next_state.thermal_air_offset_m = [
+                        wind_state.thermal_air_offset_m[0] + u_en[0] * dt,
+                        wind_state.thermal_air_offset_m[1] + u_en[1] * dt,
+                    ];
+                    w
                 }
                 None => 0.0,
             }
-        } else {
-            0.0
-        };
-
-        let thermal_updraft_mps = match &def.thermals {
-            Some(thermal_def) => {
-                let anchor = *next_state.thermal_anchor.get_or_insert([geo.lat, geo.lon]);
-                let w = evaluate_thermal_updraft(
-                    thermal_def,
-                    u64::from(env.turbulence_seed),
-                    anchor,
-                    wind_state.thermal_air_offset_m,
-                    env.utc + s.time * 1000.0,
-                    geo.lat,
-                    geo.lon,
-                    agl,
-                    &env.weather,
-                );
-                let u_en = mean_wind_en_mps(&env.weather);
-                next_state.thermal_air_offset_m = [
-                    wind_state.thermal_air_offset_m[0] + u_en[0] * dt,
-                    wind_state.thermal_air_offset_m[1] + u_en[1] * dt,
-                ];
-                w
-            }
-            None => 0.0,
         };
 
         let cg = mass_properties(a, s.fuel).cg;
