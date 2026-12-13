@@ -340,3 +340,156 @@ fn only_the_whole_area_of_one_generation_is_accepted() {
         refs.iter().enumerate().map(|(i, &t)| if i == 0 { &odd } else { t }).collect();
     assert_eq!(reason(generate(&kjac, &with_odd)), "an aeroway layer's extent is not 4096");
 }
+
+fn empty_tile(key: TileKey) -> VectorTile {
+    VectorTile {
+        key,
+        generation: "g".to_owned(),
+        content_hash: format!("{:064x}", u64::from(key.x) * 10_000 + u64::from(key.y)),
+        buildings: Vec::new(),
+        water: Vec::new(),
+        landuse: Vec::new(),
+        landcover: Vec::new(),
+        aeroways: Vec::new(),
+        transportation: Vec::new(),
+        piers: Vec::new(),
+        dropped_features: 0,
+        decoded_bytes: 0,
+        reusable_until: None,
+    }
+}
+
+/// A shape in KJAC's area grid, cut into its tiles as the tiler cuts it.
+enum Cut {
+    Polygon(Vec<Vec<[i64; 2]>>),
+    Line(Vec<[i64; 2]>),
+}
+
+/// KJAC's area's tiles holding just `features`, each `(id, class, shape)`, and the area grid's
+/// position of a point (radians), rounded.
+fn kjac_with(features: &[(u64, &str, &Cut)]) -> Vec<VectorTile> {
+    let kjac = crate::airports::find_airport("KJAC").unwrap();
+    let keys = area(&kjac).unwrap();
+    let (x0, y0) = (keys.iter().map(|k| k.x).min().unwrap(), keys.iter().map(|k| k.y).min().unwrap());
+    keys.iter()
+        .map(|&k| {
+            let at = [i64::from(k.x - x0) * EXTENT, i64::from(k.y - y0) * EXTENT];
+            let mut tile = empty_tile(k);
+            for &(id, class, shape) in features {
+                let geometry = match shape {
+                    Cut::Polygon(rings) => tiler_polygon(rings, at).map(|p| TileGeometry::Polygons(vec![p])),
+                    Cut::Line(line) => {
+                        let parts = tiler_line(line, at);
+                        (!parts.is_empty()).then_some(TileGeometry::Lines(parts))
+                    }
+                };
+                if let Some(geometry) = geometry {
+                    tile.aeroways.push(feature(id, class, geometry));
+                }
+            }
+            tile
+        })
+        .collect()
+}
+fn kjac_grid(lat: f64, lon: f64) -> [i64; 2] {
+    let keys = area(&crate::airports::find_airport("KJAC").unwrap()).unwrap();
+    let (x0, y0) = (keys.iter().map(|k| k.x).min().unwrap(), keys.iter().map(|k| k.y).min().unwrap());
+    [
+        (mercator_u(lon) * WORLD).round() as i64 - i64::from(x0) * EXTENT,
+        (mercator_v(lat) * WORLD).round() as i64 - i64::from(y0) * EXTENT,
+    ]
+}
+fn ids(g: &GeneratedPavement) -> Vec<u64> {
+    let data: serde_json::Value = serde_json::from_str(g.json()).unwrap();
+    data["features"].as_array().unwrap().iter().map(|f| f["source"]["id"].as_u64().unwrap()).collect()
+}
+fn rectangle(lo: [i64; 2], hi: [i64; 2]) -> Vec<Vec<[i64; 2]>> {
+    vec![oriented(vec![[lo[0], lo[1]], [hi[0], lo[1]], [hi[0], hi[1]], [lo[0], hi[1]]], true)]
+}
+
+/// The home aerodrome is the aerodrome feature holding the most of the runway ends, at least
+/// one, each of its pieces; with a tie, or no feature holding an end, the whole area is used
+/// (review a7f5e590 on part 5 step 1).
+#[test]
+fn the_home_aerodrome_holds_the_most_runway_ends() {
+    let kjac = crate::airports::find_airport("KJAC").unwrap();
+    let r = &kjac.runways[0];
+    let (e1, e2) = (kjac_grid(r.lat, r.lon), kjac_grid(r.end_lat, r.end_lon));
+    let lo = [e1[0].min(e2[0]) - 100, e1[1].min(e2[1]) - 100];
+    let hi = [e1[0].max(e2[0]) + 100, e1[1].max(e2[1]) + 100];
+    // Around the runway, holding both ends, cut into several tiles' pieces.
+    let both = Cut::Polygon(rectangle(lo, hi));
+    // Around one end, and reaching east past the first.
+    let one = Cut::Polygon(rectangle([e1[0] - 50, e1[1] - 50], [hi[0] + 700, e1[1] + 50]));
+    // East of the runway, holding no end.
+    let none = Cut::Polygon(rectangle([hi[0] + 100, e1[1] - 50], [hi[0] + 700, e1[1] + 50]));
+    let mid = [(e1[0] + e2[0]) / 2, (e1[1] + e2[1]) / 2];
+    let by_the_runway = Cut::Line(vec![mid, [mid[0] + 40, mid[1]]]);
+    let east = Cut::Line(vec![[hi[0] + 300, e1[1]], [hi[0] + 400, e1[1]]]);
+    let taxiways = [(12, "taxiway", &by_the_runway), (22, "taxiway", &east)];
+    let run = |aerodromes: &[(u64, &Cut)]| {
+        let mut features: Vec<(u64, &str, &Cut)> =
+            aerodromes.iter().map(|&(id, cut)| (id, "aerodrome", cut)).collect();
+        features.extend(taxiways);
+        let tiles = kjac_with(&features);
+        let g = generate(&kjac, &tiles.iter().collect::<Vec<_>>()).unwrap();
+        (g.report().aerodrome, ids(&g))
+    };
+    assert!(kjac_with(&[(1000, "aerodrome", &both)]).iter().filter(|t| !t.aeroways.is_empty()).count() > 1);
+    assert_eq!(run(&[(1000, &both), (2000, &one)]), (true, vec![1]));
+    assert_eq!(run(&[(2000, &one)]), (true, vec![2]));
+    assert_eq!(run(&[(1000, &both), (3000, &both), (2000, &one)]), (false, vec![1, 2]));
+    assert_eq!(run(&[(3000, &none)]), (false, vec![1, 2]));
+    assert_eq!(run(&[]), (false, vec![1, 2]));
+}
+
+/// A generated apron whose hole touches it at a corner validates (schema 2 allows the touch), the
+/// hole starting at the shared corner as `mend` puts it; the hole pushed past the corner, so that
+/// it crosses the apron, does not.
+#[test]
+fn a_generated_apron_with_a_hole_touching_its_corner_validates() {
+    let kjac = crate::airports::find_airport("KJAC").unwrap();
+    let keys = area(&kjac).unwrap();
+    let x0 = keys.iter().map(|k| k.x).min().unwrap();
+    let y0 = keys.iter().map(|k| k.y).min().unwrap();
+    // Inside the tile at the area's second column and row, clear of its tile lines.
+    let o = [EXTENT + 500, EXTENT + 500];
+    let at = |x: i64, y: i64| [o[0] + x, o[1] + y];
+    let l = oriented(
+        vec![at(1096, 0), at(2200, 0), at(2200, 2200), at(0, 2200), at(0, 1096), at(1096, 1096)],
+        true,
+    );
+    let hole = oriented(vec![at(1096, 1096), at(1600, 1096), at(1600, 1600), at(1096, 1600)], false);
+    let apron = Cut::Polygon(vec![l, hole]);
+    let tiles = kjac_with(&[(13, "apron", &apron)]);
+    let g = generate(&kjac, &tiles.iter().collect::<Vec<_>>()).unwrap();
+    assert_eq!(g.report().features, 1);
+    let mut data: serde_json::Value = serde_json::from_str(g.json()).unwrap();
+    let rings: Vec<Vec<[f64; 2]>> =
+        serde_json::from_value(data["features"][0]["geometry"]["rings"].clone()).unwrap();
+    assert_eq!(rings.len(), 2);
+    assert!(rings[0].contains(&rings[1][0]), "the hole starts at the shared corner");
+    let p = Pavement::parse(g.json(), &kjac).unwrap();
+    let radians = |q: [i64; 2]| {
+        let v = geodetic([Q::int(q[0]), Q::int(q[1])], x0, y0);
+        (v[0] * DEG, v[1] * DEG)
+    };
+    for (q, paved) in [
+        (at(1348, 1348), false),
+        (at(1900, 1900), true),
+        (at(1700, 300), true),
+        (at(300, 1700), true),
+        (at(500, 500), false),
+    ] {
+        let (lat, lon) = radians(q);
+        assert_eq!(p.distance(lat, lon).is_some_and(|d| d <= 0.0), paved, "{q:?}");
+    }
+    // The shared corner moved a fifth of the hole's diagonal out, into the apron's notch.
+    let (c, far) = (rings[1][0], rings[1][2]);
+    let out = [0, 1].map(|i| c[i] + (c[i] - far[i]) * 0.2);
+    let hole = data["features"][0]["geometry"]["rings"][1].as_array_mut().unwrap();
+    let last = hole.len() - 1;
+    hole[0] = serde_json::json!(out);
+    hole[last] = serde_json::json!(out);
+    assert!(Pavement::parse(&data.to_string(), &kjac).is_err());
+}

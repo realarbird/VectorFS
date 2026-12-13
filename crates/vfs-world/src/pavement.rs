@@ -31,6 +31,8 @@ const SHOULDER_REACH: f64 = 80.0;
 #[cfg(test)]
 mod gates;
 mod generate;
+#[cfg(test)]
+mod touches;
 pub use generate::{GeneratedPavement, GenerationReport, area, generate};
 
 type Point = [f64; 2];
@@ -217,6 +219,68 @@ fn ring_valid(ring: &[Point]) -> bool {
             }
             if intersects(ring[i], ring[i + 1], ring[j], ring[j + 1]) {
                 return false;
+            }
+        }
+    }
+    true
+}
+/// A schema 2 polygon: its rings may touch at a vertex (review a7f5e590), and each hole lies
+/// inside the outer ring, judged at a vertex the outer ring hasn't, since the one they may share
+/// is on its boundary.
+fn polygon_valid_v2(rings: &[Vec<Point>]) -> bool {
+    rings.iter().all(|r| ring_valid(r))
+        && rings_touch_validly(rings)
+        && rings[1..]
+            .iter()
+            .all(|r| r.iter().find(|v| !rings[0].contains(*v)).is_some_and(|&v| inside(v, &rings[0])))
+}
+/// Schema 2's rings of one polygon, each already `ring_valid`, may touch, as simple features
+/// allow: only at a vertex both have, at most once between two rings, and never so that the
+/// touches close a loop of rings, which would cut the interior in two. No edge may cross
+/// another ring's, meet one inside it, or run along one.
+fn rings_touch_validly(rings: &[Vec<Point>]) -> bool {
+    // The rings each vertex lies on; `+ 0.0` makes -0 and 0 one vertex, as `==` has them.
+    let key = |p: Point| [(p[0] + 0.0).to_bits(), (p[1] + 0.0).to_bits()];
+    let mut on: BTreeMap<[u64; 2], Vec<usize>> = BTreeMap::new();
+    for (i, ring) in rings.iter().enumerate() {
+        for &p in &ring[..ring.len() - 1] {
+            let list = on.entry(key(p)).or_default();
+            if !list.contains(&i) {
+                list.push(i);
+            }
+        }
+    }
+    // Rings and their shared vertices make a graph that must have no loop: two rings sharing two
+    // vertices are the smallest one.
+    let mut parent: Vec<usize> = (0..rings.len()).collect();
+    let root = |parent: &[usize], mut i: usize| {
+        while parent[i] != i {
+            i = parent[i];
+        }
+        i
+    };
+    for list in on.values().filter(|list| list.len() > 1) {
+        let first = root(&parent, list[0]);
+        for &other in &list[1..] {
+            let r = root(&parent, other);
+            if r == first {
+                return false;
+            }
+            parent[r] = first;
+        }
+    }
+    // Edges of two rings may meet only at an end both have. That refuses an edge along another's
+    // too: the shorter one's far end lies inside the longer, where its ring's next edge meets it,
+    // or the rings share both ends, a loop.
+    let share_an_end = |e: &[Point], f: &[Point]| e.iter().any(|p| f.contains(p));
+    for a in 0..rings.len() {
+        for b in a + 1..rings.len() {
+            for e in rings[a].windows(2) {
+                for f in rings[b].windows(2) {
+                    if intersects(e[0], e[1], f[0], f[1]) && !share_an_end(e, f) {
+                        return false;
+                    }
+                }
             }
         }
     }
@@ -682,19 +746,25 @@ impl Pavement {
                         .map(|ring| ring.iter().map(|p| [p[0] * DEG, p[1] * DEG]).collect())
                         .collect();
                     let rings: Vec<_> = input.into_iter().map(&mut points).collect::<Result<_>>()?;
-                    if !rings.iter().all(|r| ring_valid(r))
-                        || rings[1..].iter().any(|r| !inside(r[0], &rings[0]))
-                    {
-                        return Err(invalid());
-                    }
-                    // Holes cannot cross any other boundary.
-                    for a in 0..rings.len() {
-                        for b in a + 1..rings.len() {
-                            if rings[a]
-                                .windows(2)
-                                .any(|e| rings[b].windows(2).any(|f| intersects(e[0], e[1], f[0], f[1])))
-                            {
-                                return Err(invalid());
+                    if head.schema == 2 {
+                        if !polygon_valid_v2(&rings) {
+                            return Err(invalid());
+                        }
+                    } else {
+                        if !rings.iter().all(|r| ring_valid(r))
+                            || rings[1..].iter().any(|r| !inside(r[0], &rings[0]))
+                        {
+                            return Err(invalid());
+                        }
+                        // Holes cannot cross any other boundary.
+                        for a in 0..rings.len() {
+                            for b in a + 1..rings.len() {
+                                if rings[a]
+                                    .windows(2)
+                                    .any(|e| rings[b].windows(2).any(|f| intersects(e[0], e[1], f[0], f[1])))
+                                {
+                                    return Err(invalid());
+                                }
                             }
                         }
                     }

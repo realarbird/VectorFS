@@ -66,6 +66,11 @@ identity (`vectorfs-pavement-v2`) and both contact material identities
 - **The home aerodrome holds the pavement.** At KJAC and KBOS, the `aerodrome` polygon that
   contains the airport's reference point holds every taxiway and apron feature: 33 of 33 at
   KJAC, and 156 of 156 at KBOS in the survey's box.
+  - Found in step 1: at KLAX and RJTT no aerodrome polygon holds the table's reference point.
+    It lies 7 m and 20 m outside, in a notch of the polygon.
+  - At all six, the tiles hold one aerodrome feature, and it holds every runway end: KJAC 2
+    of 2, KBOS 12, KJFK 8, KLAX 8, EGLL 4 and RJTT 8. So step 2 chooses the home aerodrome by
+    the runway ends.
 
 **Counts at the table's six airports.** These are the z14 tiles over the runways' bounding box
 plus 1.5 km, fetched on 13 December from the generation `20261122_124456_pt`. The last column
@@ -108,8 +113,13 @@ What the tiles lack is filled in by configuration, inferred, as at KJAC:
 over its area, it returns a validated layout, or nothing with a reason. It performs no IO.
 
 1. **Area.** The tiles over the runways' bounding box plus 1.5 km, as in the table above.
-2. **Selection.** Find the home aerodrome: the `aerodrome` polygon whose pieces contain the
-   airport's reference point.
+2. **Selection.** Find the home aerodrome: the `aerodrome` feature holding the most of the
+   airport's runway ends, at least one.
+   - A feature is all its pieces, in every tile. A piece without an id is a feature of its own.
+   - Each end counts once, so a runway listed from both ends gives two.
+   - A tie for the most, or no feature holding an end, means there is none.
+   - This replaced "the polygon holding the airport's reference point" after step 1 found that
+     rule failing at KLAX and RJTT (Antigravity's review a7f5e590, question 1).
    - With one, keep each taxiway line and apron polygon with a vertex inside it.
    - With none, keep those with a vertex inside the area.
    - Runways, helipads and gates are dropped. The runways come from OurAirports, as now.
@@ -153,6 +163,17 @@ over its area, it returns a validated layout, or nothing with a reason. It perfo
    - nothing more than 20 km from the origin.
 
    KJAC's schema 1 keeps today's limits.
+7. **Rings that touch (schema 2 only).** A generated polygon's rings may touch at a vertex, as
+   simple features allow. An OSM apron with a hole touching its corner is valid, and refusing it
+   would leave the whole airport runway-only. Added after step 1 (review a7f5e590, question 2):
+   - Two rings' edges may meet only at a vertex both rings have. That refuses a crossing, a
+     vertex on another ring's edge, and an edge running along another's.
+   - The touches may not close a loop of rings, since a loop cuts off the interior inside it.
+     Two rings sharing two vertices are the smallest loop; three holes touching in a ring are
+     another.
+   - A hole must lie inside the outer ring. This is judged at one of the hole's vertices that
+     the outer ring hasn't, since the shared one lies on the boundary.
+   - Schema 1 keeps its checks exactly: there a touch is refused, as now.
 
 **Sampling.** The surface's pavement gains a spatial index: a 128 m grid over the pavement's
 bounds, each cell listing, in order, the shapes whose bounds overlap it.
@@ -288,6 +309,8 @@ runs in `cargo xtask verify`.
    - KJAC's selection is exactly the bake's 33 features.
    - At each airport whose tiles are cached, every selected feature has a vertex inside the
      home aerodrome, and no unselected taxiway or apron in the area does.
+   - The home aerodrome is step 2's, by the runway ends since review a7f5e590. With none,
+     every taxiway and apron in the area is selected, as before.
 6. **Fallback, and no change during a flight.** In `vfs-app`'s tests:
    - a needed tile missing offline, and a tile that doesn't decode, each leave the surface
      runway-only, with the notice, and the flight starts by its normal rule;

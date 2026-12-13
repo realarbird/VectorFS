@@ -15,7 +15,10 @@ use crate::{
     vector::{Geometry as TileGeometry, Point as TilePoint, VECTOR_ZOOM, VectorTile},
 };
 use sha2::{Digest, Sha256};
-use std::{cmp::Ordering, collections::BTreeMap};
+use std::{
+    cmp::Ordering,
+    collections::{BTreeMap, BTreeSet},
+};
 use vfs_core::math::DEG;
 
 type Result<T> = std::result::Result<T, WorldError>;
@@ -211,22 +214,43 @@ pub(super) fn generate_with(
         }
     }
 
-    // The home aerodrome: every aerodrome feature with a piece holding the airport's reference
-    // point, all its pieces (a piece without an id stands alone).
-    let reference = [
-        mercator_u(airport.lon) * WORLD - (i64::from(x0) * EXTENT) as f64,
-        mercator_v(airport.lat) * WORLD - (i64::from(y0) * EXTENT) as f64,
-    ];
-    let holding: Vec<usize> =
-        (0..aerodromes.len()).filter(|&i| inside_rings(reference, &aerodromes[i].1)).collect();
-    let home: Vec<&Rings> = aerodromes
+    // The home aerodrome: the aerodrome feature holding the most of the airport's runway ends, at
+    // least one, all its pieces (a piece without an id stands alone). A tie, or no feature
+    // holding an end, leaves the whole area (review a7f5e590).
+    let grid = |lat: f64, lon: f64| {
+        [
+            mercator_u(lon) * WORLD - (i64::from(x0) * EXTENT) as f64,
+            mercator_v(lat) * WORLD - (i64::from(y0) * EXTENT) as f64,
+        ]
+    };
+    // Each end once: a runway listed from both ends gives the same two points.
+    let ends: BTreeSet<[u64; 2]> = airport
+        .runways
         .iter()
-        .enumerate()
-        .filter(|(i, (id, _))| {
-            holding.contains(i) || id.is_some_and(|id| holding.iter().any(|&h| aerodromes[h].0 == Some(id)))
-        })
-        .map(|(_, (_, rings))| rings)
+        .flat_map(|r| [[r.lat, r.lon], [r.end_lat, r.end_lon]])
+        .map(|p| p.map(|v| (v + 0.0).to_bits()))
         .collect();
+    let ends: Vec<[f64; 2]> =
+        ends.into_iter().map(|p| grid(f64::from_bits(p[0]), f64::from_bits(p[1]))).collect();
+    let mut groups: Vec<Vec<usize>> = Vec::new();
+    for (i, (id, _)) in aerodromes.iter().enumerate() {
+        match groups.iter_mut().find(|g| id.is_some() && aerodromes[g[0]].0 == *id) {
+            Some(g) => g.push(i),
+            None => groups.push(vec![i]),
+        }
+    }
+    let held: Vec<usize> = groups
+        .iter()
+        .map(|g| ends.iter().filter(|&&e| g.iter().any(|&i| inside_rings(e, &aerodromes[i].1))).count())
+        .collect();
+    let most = held.iter().copied().max().unwrap_or(0);
+    let home: Vec<&Rings> = match held.iter().filter(|&&n| n == most).count() {
+        1 if most > 0 => {
+            let g = &groups[held.iter().position(|&n| n == most).unwrap_or(0)];
+            g.iter().map(|&i| &aerodromes[i].1).collect()
+        }
+        _ => Vec::new(),
+    };
     report.aerodrome = !home.is_empty();
     let chosen = |p: [f64; 2]| {
         if home.is_empty() {

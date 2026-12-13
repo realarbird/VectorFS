@@ -319,7 +319,8 @@ fn gate_3_any_tile_order_gives_the_same_bytes() {
 }
 
 /// Gate 5's rule, checked from the tiles on their own: the selected features are exactly the
-/// taxiways and aprons with a vertex inside an aerodrome polygon that holds the reference point.
+/// taxiways and aprons with a vertex inside the home aerodrome, or every one in the area if
+/// there is none.
 fn check_selection(airport: &Airport, tiles: &[VectorTile], generated: &GeneratedPavement) -> usize {
     let world = (1u64 << 26) as f64;
     let global = |k: TileKey, x: i32, y: i32| {
@@ -357,15 +358,45 @@ fn check_selection(airport: &Airport, tiles: &[VectorTile], generated: &Generate
             }
         }
     }
-    let reference = [mercator_u(airport.lon) * world, mercator_v(airport.lat) * world];
-    // The aerodrome holding the point is the whole feature: each of its pieces, in every tile.
-    let ids: Vec<Option<u64>> =
-        aerodromes.iter().filter(|(_, rings)| inside(reference, rings)).map(|a| a.0).collect();
-    let home: Vec<_> = aerodromes
-        .iter()
-        .filter(|(id, rings)| inside(reference, rings) || id.is_some() && ids.contains(id))
-        .map(|(_, rings)| rings)
-        .collect();
+    // The home aerodrome holds more of the runway ends than any other, at least one. A feature is
+    // all its pieces, in every tile; a piece with no id is a feature of its own.
+    let mut ends: Vec<[f64; 2]> = Vec::new();
+    for r in &airport.runways {
+        for (lat, lon) in [(r.lat, r.lon), (r.end_lat, r.end_lon)] {
+            let e = [mercator_u(lon) * world, mercator_v(lat) * world];
+            if !ends.contains(&e) {
+                ends.push(e);
+            }
+        }
+    }
+    let feature_of = |i: usize| aerodromes[i].0.map_or((1, i as u64), |id| (0, id));
+    let mut held: BTreeMap<(u8, u64), usize> = BTreeMap::new();
+    for i in 0..aerodromes.len() {
+        held.entry(feature_of(i)).or_insert(0);
+    }
+    for e in &ends {
+        let mut holders: Vec<(u8, u64)> =
+            (0..aerodromes.len()).filter(|&i| inside(*e, &aerodromes[i].1)).map(feature_of).collect();
+        holders.sort();
+        holders.dedup();
+        for h in holders {
+            *held.get_mut(&h).unwrap() += 1;
+        }
+    }
+    let most = held.values().copied().max().unwrap_or(0);
+    let winners: Vec<(u8, u64)> = held.iter().filter(|&(_, &n)| n == most).map(|(&f, _)| f).collect();
+    let home: Vec<_> = if most > 0 && winners.len() == 1 {
+        (0..aerodromes.len()).filter(|&i| feature_of(i) == winners[0]).map(|i| &aerodromes[i].1).collect()
+    } else {
+        Vec::new()
+    };
+    println!(
+        "{}: aerodrome features {}, runway ends {}, held {:?}",
+        airport.icao,
+        held.len(),
+        ends.len(),
+        held.values().collect::<Vec<_>>()
+    );
     assert_eq!(generated.report().aerodrome, !home.is_empty());
     let mut expected = BTreeMap::new();
     for t in tiles {
