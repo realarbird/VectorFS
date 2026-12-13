@@ -1,0 +1,388 @@
+//! Taxiways and aprons at an airport without a bake, generated from the aeroway layer of the
+//! streamed vector tiles (`docs/design/m8-pavement.md`, part 5 step 2).
+//!
+//! The scenery's vector stream fetches the airport's area ahead of the buildings
+//! (`Scenery::update`) and offers each tile here. Once every tile has come, the layout is
+//! generated, once. It's installed only while a flight is held before its start: a taxiway
+//! appearing under a rolling aircraft would be a step in the ground, and a recording's identity
+//! would change partway through. A layout that comes later waits for the next flight.
+//!
+//! All or nothing: a partial layout would put false edges where a tile is missing, so a tile that
+//! fails gives up the layout, and the flight flies runway-only with a notice saying why.
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use anyhow::Result;
+use vfs_world::airports::Airport;
+use vfs_world::pavement::{GeneratedPavement, area, generate, has_bake};
+use vfs_world::tiles::TileKey;
+use vfs_world::vector::{VectorError, VectorTile};
+
+/// What a flight without a layout says, before why.
+pub const NOTICE: &str = "Taxiways and aprons aren't loaded here: off the runways the ground is grass.";
+
+/// How much the area's tiles are wanted: ahead of every building tile, whose priority is minus
+/// its distance in tiles (`Scenery::update`).
+pub const PRIORITY: f32 = 1.0e3;
+
+/// Why there's no layout.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Missing {
+    /// No tile cache (`VFS_CACHE` in a checkout), so no vector stream.
+    NoCache,
+    /// Offline, and a tile isn't in the cache.
+    Offline,
+    /// A tile couldn't be fetched.
+    Unavailable,
+    /// A tile didn't decode.
+    Undecodable,
+    /// The tiles hadn't all come when the flight started.
+    Late,
+    /// The tiles came, but gave no valid layout.
+    NotMade,
+}
+
+impl Missing {
+    pub fn reason(self) -> &'static str {
+        match self {
+            Self::NoCache => "There's no tile cache to fetch their tiles into.",
+            Self::Offline => "VectorFS is offline, and their tiles aren't cached.",
+            Self::Unavailable => "One of their tiles couldn't be fetched.",
+            Self::Undecodable => "One of their tiles didn't decode.",
+            Self::Late => "Their tiles hadn't arrived when the flight started; the next flight takes them.",
+            Self::NotMade => "Their tiles didn't make a valid layout.",
+        }
+    }
+
+    /// What a failed tile means for the layout. `None`: not a failure, as the stream takes
+    /// OpenFreeMap's newer planet and fetches the tile again (`Scenery::update`).
+    fn of(error: &VectorError) -> Option<Self> {
+        match error {
+            VectorError::SourceGenerationChanged => None,
+            VectorError::Invalid("offline cache miss") => Some(Self::Offline),
+            VectorError::Protobuf(_) | VectorError::Invalid(_) => Some(Self::Undecodable),
+            _ => Some(Self::Unavailable),
+        }
+    }
+}
+
+enum State {
+    /// Collecting the area's tiles.
+    Waiting(BTreeMap<TileKey, Arc<VectorTile>>),
+    /// Generated, and not yet installed.
+    Ready(GeneratedPavement),
+    /// Installed in the world's surface.
+    Installed(GeneratedPavement),
+    GaveUp(Missing),
+}
+
+/// One airport's generated pavement, from its tiles to the world's surface.
+pub struct PavementLoad {
+    airport: Airport,
+    area: Vec<TileKey>,
+    state: State,
+}
+
+impl PavementLoad {
+    /// `airport`'s generated pavement, or `None` for an airport with a bake, which keeps it.
+    /// `cache`: whether there is a tile cache, and so a vector stream to fetch the tiles.
+    pub fn new(airport: &Airport, cache: bool) -> Option<Self> {
+        (!has_bake(airport)).then(|| Self::generating(airport, cache))
+    }
+
+    /// As `new`, whether or not the airport has a bake.
+    fn generating(airport: &Airport, cache: bool) -> Self {
+        let (area, state) = match area(airport) {
+            _ if !cache => (Vec::new(), State::GaveUp(Missing::NoCache)),
+            Ok(keys) => (keys, State::Waiting(BTreeMap::new())),
+            Err(error) => {
+                log::warn!("pavement: no area at {}: {error}", airport.icao);
+                (Vec::new(), State::GaveUp(Missing::NotMade))
+            }
+        };
+        Self { airport: airport.clone(), area, state }
+    }
+
+    /// The tiles still to come, to ask the stream for: the area's while collecting, else none.
+    pub fn wanted(&self) -> &[TileKey] {
+        if matches!(self.state, State::Waiting(_)) { &self.area } else { &[] }
+    }
+
+    /// Takes a tile that has arrived or is resident. Tiles outside the area are ignored. Once the
+    /// area is complete, generates the layout.
+    pub fn offer(&mut self, tile: &Arc<VectorTile>) {
+        let State::Waiting(tiles) = &mut self.state else { return };
+        if self.area.binary_search(&tile.key).is_err() {
+            return;
+        }
+        tiles.insert(tile.key, Arc::clone(tile));
+        if tiles.len() < self.area.len() {
+            return;
+        }
+        let ordered: Vec<&VectorTile> = tiles.values().map(Arc::as_ref).collect();
+        self.state = match generate(&self.airport, &ordered) {
+            Ok(layout) => {
+                let report = layout.report();
+                log::info!(
+                    "pavement: generated {} at {}: {} features, {} vertices, from {} tiles",
+                    layout.hash(),
+                    self.airport.icao,
+                    report.features,
+                    report.vertices,
+                    report.tiles
+                );
+                State::Ready(layout)
+            }
+            Err(error) => {
+                log::warn!("pavement: no layout at {}: {error}", self.airport.icao);
+                State::GaveUp(Missing::NotMade)
+            }
+        };
+    }
+
+    /// A tile of the area failed to come.
+    pub fn failed(&mut self, key: TileKey, error: &VectorError) {
+        if !matches!(self.state, State::Waiting(_)) || self.area.binary_search(&key).is_err() {
+            return;
+        }
+        if let Some(missing) = Missing::of(error) {
+            log::warn!("pavement: tile 14/{}/{} at {}: {error}", key.x, key.y, self.airport.icao);
+            self.state = State::GaveUp(missing);
+        }
+    }
+
+    /// The stream took OpenFreeMap's newer planet: what was collected is of the old one, and a
+    /// layout's tiles must be of one planet.
+    pub fn restart(&mut self) {
+        if let State::Waiting(tiles) = &mut self.state {
+            tiles.clear();
+        }
+    }
+
+    /// Whether the start may stop waiting for the pavement: its layout is made, or given up.
+    pub fn settled(&self) -> bool {
+        !matches!(self.state, State::Waiting(_))
+    }
+
+    /// Installs a made layout with `install`, but only while the flight is held before its start
+    /// (`before_start`). Returns whether it installed one. A layout `install` refuses is given up.
+    pub fn install(
+        &mut self,
+        before_start: bool,
+        install: impl FnOnce(&GeneratedPavement) -> Result<()>,
+    ) -> bool {
+        let State::Ready(layout) = &self.state else { return false };
+        if !before_start {
+            return false;
+        }
+        let installed = match install(layout) {
+            Ok(()) => true,
+            Err(error) => {
+                log::warn!("pavement: layout at {} refused: {error:#}", self.airport.icao);
+                false
+            }
+        };
+        let state = std::mem::replace(&mut self.state, State::GaveUp(Missing::NotMade));
+        if let (true, State::Ready(layout)) = (installed, state) {
+            self.state = State::Installed(layout);
+        }
+        installed
+    }
+
+    /// The layout installed, to put back if the world goes back to this airport.
+    pub fn installed(&self) -> Option<&GeneratedPavement> {
+        match &self.state {
+            State::Installed(layout) => Some(layout),
+            _ => None,
+        }
+    }
+
+    /// Why a flight started now flies without the layout, or `None` with it installed.
+    pub fn missing(&self) -> Option<Missing> {
+        match self.state {
+            State::Installed(_) => None,
+            State::GaveUp(missing) => Some(missing),
+            State::Waiting(_) | State::Ready(_) => Some(Missing::Late),
+        }
+    }
+
+    /// The flight's notice when it flies without the layout: what's missing, and why.
+    pub fn notice(&self) -> Option<String> {
+        self.missing().map(|missing| format!("{NOTICE} {}", missing.reason()))
+    }
+}
+
+/// Whether a held flight may start: terrain under the aircraft is resident, and the view and the
+/// pavement have settled, or loading has taken `limit`, after which the flight starts
+/// runway-only.
+pub fn may_start(
+    terrain_ready: bool,
+    world_settled: bool,
+    pavement_settled: bool,
+    loading: f64,
+    limit: f64,
+) -> bool {
+    terrain_ready && ((world_settled && pavement_settled) || loading > limit)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vfs_world::geoid::Geoid;
+    use vfs_world::surface::SurfaceSnapshot;
+    use vfs_world::vector::decode_tile;
+
+    /// The KJAC fixtures' planet (`vfs-world/tests/fixtures/vector/kjac/README.md`).
+    const GENERATION: &str = "0d6c0060f370a3cceb3a155ca10c9b107a843e26e23174bc73174d1f31b7a45d";
+
+    fn kjac() -> Airport {
+        crate::world::airport("KJAC").expect("KJAC")
+    }
+
+    /// KJAC's whole area, 12 tiles, from vfs-world's fixtures. KJAC has a bake, so these tests
+    /// generate there with `generating`, as the app does at an airport without one.
+    fn tiles() -> Vec<Arc<VectorTile>> {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../vfs-world/tests/fixtures/vector/kjac");
+        area(&kjac())
+            .unwrap()
+            .into_iter()
+            .map(|k| {
+                let bytes = std::fs::read(format!("{dir}/14-{}-{}.pbf", k.x, k.y)).expect("fixture tile");
+                Arc::new(decode_tile(k, GENERATION, &bytes).expect("decodes"))
+            })
+            .collect()
+    }
+
+    /// KJAC's runways alone, as a surface without a layout has them.
+    fn surface() -> SurfaceSnapshot {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
+        let geoid = Geoid::parse_pgm(&std::fs::read(path).expect("geoid file")).expect("geoid");
+        let mut surface = SurfaceSnapshot::new(Arc::new(geoid));
+        surface.set_runways(&kjac().runways).expect("runways");
+        surface
+    }
+
+    fn install(load: &mut PavementLoad, before_start: bool, surface: &mut SurfaceSnapshot) -> bool {
+        let airport = kjac();
+        load.install(before_start, |layout| Ok(surface.set_airport_generated(&airport, layout)?))
+    }
+
+    const LIMIT: f64 = 15.0;
+
+    #[test]
+    fn an_airport_with_a_bake_keeps_it_and_one_without_a_cache_gives_up() {
+        assert!(PavementLoad::new(&kjac(), true).is_none());
+        let kbos = crate::world::airport("KBOS").unwrap();
+        let load = PavementLoad::new(&kbos, false).expect("KBOS has no bake");
+        assert!(load.settled() && load.wanted().is_empty());
+        assert_eq!(load.missing(), Some(Missing::NoCache));
+        let waiting = PavementLoad::new(&kbos, true).unwrap();
+        assert!(!waiting.settled());
+        assert_eq!(waiting.wanted(), area(&kbos).unwrap().as_slice());
+    }
+
+    /// Gate 6: a needed tile missing offline, and a tile that doesn't decode, each leave the
+    /// surface runway-only, with the notice, and the flight starts by its normal rule.
+    #[test]
+    fn gate_6_a_missing_or_undecodable_tile_leaves_the_runways_alone_with_the_notice() {
+        let tiles = tiles();
+        let runway_only = surface().patch_hash().to_owned();
+        let garbage = decode_tile(tiles[5].key, GENERATION, b"\x0a\x05not a tile").unwrap_err();
+        let offline = VectorError::Invalid("offline cache miss");
+        for (error, missing) in [(&offline, Missing::Offline), (&garbage, Missing::Undecodable)] {
+            let mut load = PavementLoad::generating(&kjac(), true);
+            // Not settled while a tile is to come: the start waits for it, up to the limit.
+            assert!(!may_start(true, true, load.settled(), 1.0, LIMIT));
+            for tile in tiles.iter().filter(|t| t.key != tiles[5].key) {
+                load.offer(tile);
+            }
+            load.failed(tiles[5].key, error);
+            // The tile coming after all doesn't revive it: all or nothing.
+            load.offer(&tiles[5]);
+            assert!(load.settled() && load.wanted().is_empty());
+            assert!(may_start(true, true, load.settled(), 1.0, LIMIT), "starts by the normal rule");
+            let mut surface = surface();
+            assert!(!install(&mut load, true, &mut surface));
+            assert_eq!(surface.patch_hash(), runway_only, "runway-only");
+            assert_eq!(load.missing(), Some(missing));
+            let notice = load.notice().unwrap();
+            assert!(notice.starts_with(NOTICE) && notice.ends_with(missing.reason()), "{notice}");
+        }
+        // A newer planet isn't a failure: the stream fetches the tile again.
+        let mut load = PavementLoad::generating(&kjac(), true);
+        load.offer(&tiles[0]);
+        load.failed(tiles[5].key, &VectorError::SourceGenerationChanged);
+        load.restart();
+        assert!(!load.settled());
+        for tile in &tiles {
+            load.offer(tile);
+        }
+        assert!(load.settled() && load.missing() == Some(Missing::Late), "made, not yet installed");
+    }
+
+    /// Gate 6: a layout ready after the flight started isn't installed, and the surface's patch
+    /// hash stays the same through the flight; the next flight installs it.
+    #[test]
+    fn gate_6_a_layout_made_during_a_flight_waits_for_the_next() {
+        let tiles = tiles();
+        let mut load = PavementLoad::generating(&kjac(), true);
+        let mut surface = surface();
+        let runway_only = surface.patch_hash().to_owned();
+        for tile in &tiles[..6] {
+            load.offer(tile);
+        }
+        // The limit passes: the flight starts runway-only, saying the tiles were late.
+        assert!(!may_start(true, true, load.settled(), LIMIT - 0.5, LIMIT));
+        assert!(may_start(true, true, load.settled(), LIMIT + 0.5, LIMIT));
+        assert_eq!(load.missing(), Some(Missing::Late));
+        // The rest come during the flight. Each frame of it offers the layout; none takes it.
+        for tile in &tiles[6..] {
+            load.offer(tile);
+        }
+        for _ in 0..3 {
+            assert!(!install(&mut load, false, &mut surface));
+            assert_eq!(surface.patch_hash(), runway_only);
+        }
+        assert!(load.notice().unwrap().ends_with(Missing::Late.reason()));
+        // The next flight, held before its start, takes it.
+        assert!(install(&mut load, true, &mut surface));
+        assert_ne!(surface.patch_hash(), runway_only);
+        assert!(surface.has_pavement());
+        assert_eq!((load.missing(), load.notice()), (None, None));
+        // Once installed, there's nothing more to install.
+        let installed = surface.patch_hash().to_owned();
+        assert!(!install(&mut load, true, &mut surface));
+        assert_eq!(surface.patch_hash(), installed);
+    }
+
+    /// The same tiles, offered in any order, make the same layout as vfs-world's generator.
+    #[test]
+    fn the_layout_is_the_generators_whatever_order_the_tiles_come_in() {
+        let tiles = tiles();
+        let refs: Vec<&VectorTile> = tiles.iter().map(Arc::as_ref).collect();
+        let expected = generate(&kjac(), &refs).unwrap().hash();
+        for order in [tiles.clone(), tiles.iter().rev().cloned().collect()] {
+            let mut load = PavementLoad::generating(&kjac(), true);
+            for tile in &order {
+                load.offer(tile);
+            }
+            let mut hash = None;
+            assert!(load.install(true, |layout| {
+                hash = Some(layout.hash());
+                Ok(())
+            }));
+            assert_eq!(hash.as_deref(), Some(expected.as_str()));
+        }
+    }
+
+    #[test]
+    fn a_refused_layout_is_given_up() {
+        let mut load = PavementLoad::generating(&kjac(), true);
+        for tile in &tiles() {
+            load.offer(tile);
+        }
+        assert!(!load.install(true, |_| anyhow::bail!("no")));
+        assert_eq!(load.missing(), Some(Missing::NotMade));
+    }
+}

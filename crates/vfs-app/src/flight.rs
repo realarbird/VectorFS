@@ -747,8 +747,18 @@ mod tests {
         surface: &Arc<SurfaceSnapshot>,
         idle: f64,
     ) -> (SimulationEngine, AircraftDefinition, Shared, Vec<(SimulationSnapshot, Option<PauseReason>)>) {
+        started_cold_at(model, surface, [LAT, LON, 0.0], idle)
+    }
+
+    /// `started_cold` parked at `at`: latitude, longitude and heading, radians.
+    fn started_cold_at(
+        model: Model,
+        surface: &Arc<SurfaceSnapshot>,
+        at: [f64; 3],
+        idle: f64,
+    ) -> (SimulationEngine, AircraftDefinition, Shared, Vec<(SimulationSnapshot, Option<PauseReason>)>) {
         use vfs_input::{Channel, Input};
-        let start = parked_at(LAT, LON, 0.0, surface, &model.aircraft()).expect("parked");
+        let start = parked_at(at[0], at[1], at[2], surface, &model.aircraft()).expect("parked");
         let (mut engine, aircraft) =
             engine(environment(surface), &start, SystemsInitialCondition::ColdAndDark, model)
                 .expect("engine");
@@ -1633,5 +1643,168 @@ mod tests {
         let spawn = approach_start(&airport, "19", &surface).expect("spawn");
         assert_eq!(spawn.altitude_msl, three.altitude_msl.max(airport.elevation + 200.0));
         assert_eq!((spawn.lat, spawn.lon, spawn.heading), (three.lat, three.lon, three.heading));
+    }
+
+    /// M8 part 5's gate 9, its replay part (docs/design/m8-pavement.md): at KBOS, a 60 s
+    /// scripted taxi on a layout generated from the streamed tiles replays bit-identically on a
+    /// surface made again from the same tiles, and is refused on one made with one tile's content
+    /// changed, as a recording is refused elsewhere on other elevation tiles. Flown with the
+    /// systems trainer, the window's default, and with M7's ground installation, which reads the
+    /// pavement's contact materials. The elevation is level: the layout is what's tested. Run with
+    /// `VFS_PAVEMENT_TILES` naming the folder `pavement::gates` reads (`KBOS/4958_6057.pbf` and so
+    /// on), in release for speed.
+    #[test]
+    #[ignore = "reads KBOS's tiles from VFS_PAVEMENT_TILES"]
+    fn gate_9_a_taxi_on_a_generated_layout_replays_from_the_same_tiles_only() {
+        use vfs_input::{Channel, Input};
+        use vfs_world::pavement::{area, generate};
+        use vfs_world::vector::{VectorTile, decode_tile};
+        const GENERATION: &str = "0d6c0060f370a3cceb3a155ca10c9b107a843e26e23174bc73174d1f31b7a45d";
+        let kbos = crate::world::airport("KBOS").expect("KBOS");
+        let dir = std::env::var("VFS_PAVEMENT_TILES").expect("VFS_PAVEMENT_TILES names the tiles' directory");
+        let generation = std::env::var("VFS_PAVEMENT_GENERATION").unwrap_or_else(|_| GENERATION.to_owned());
+        let tiles = || -> Vec<VectorTile> {
+            area(&kbos)
+                .expect("area")
+                .into_iter()
+                .map(|k| {
+                    let bytes =
+                        std::fs::read(format!("{dir}/KBOS/{}_{}.pbf", k.x, k.y)).expect("cached tile");
+                    decode_tile(k, &generation, &bytes).expect("decodes")
+                })
+                .collect()
+        };
+        let layout =
+            |tiles: &[VectorTile]| generate(&kbos, &tiles.iter().collect::<Vec<_>>()).expect("generates");
+
+        // The start: the beginning of the layout's longest straight taxiway segment, heading
+        // along it.
+        let json: serde_json::Value = serde_json::from_str(layout(&tiles()).json()).expect("json");
+        let mut longest = (0.0, [0.0; 3]);
+        for feature in json["features"].as_array().expect("features") {
+            if feature["source"]["tags"]["aeroway"] != "taxiway" {
+                continue;
+            }
+            let points: Vec<[f64; 2]> =
+                serde_json::from_value(feature["geometry"]["points"].clone()).expect("corridor");
+            for pair in points.windows(2) {
+                let [a, b] = [pair[0], pair[1]].map(|[lat, lon]| [lat * DEG, lon * DEG]);
+                let north = (b[0] - a[0]) * 6_371_000.0;
+                let east = (b[1] - a[1]) * 6_371_000.0 * a[0].cos();
+                let length = north.hypot(east);
+                if length > longest.0 {
+                    longest = (length, [a[0], a[1], east.atan2(north).rem_euclid(std::f64::consts::TAU)]);
+                }
+            }
+        }
+        let (length, at) = longest;
+        assert!(length > 150.0, "a straight of {length} m");
+
+        // The surface as the window installs a generated layout: level ground three contact
+        // tiles each way round the start, the airport's runways and the layout.
+        let geoid = {
+            let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
+            Arc::new(Geoid::parse_pgm(&std::fs::read(path).expect("geoid file")).expect("geoid"))
+        };
+        let surface = |tiles: &[VectorTile]| {
+            let mut surface = SurfaceSnapshot::new(geoid.clone());
+            let centre = TileKey::at(at[0], at[1], CONTACT_ZOOM).expect("tile");
+            for (dx, dy) in (-3..=3).flat_map(|dx| (-3..=3).map(move |dy| (dx, dy))) {
+                let key = TileKey::new(
+                    CONTACT_ZOOM,
+                    centre.x.wrapping_add_signed(dx),
+                    centre.y.wrapping_add_signed(dy),
+                )
+                .expect("tile");
+                let heights = vec![5.0; TILE_SIZE * TILE_SIZE];
+                surface
+                    .insert_tile(Arc::new(TerrainTile::from_heights(key, heights).expect("heights")))
+                    .expect("insert");
+            }
+            surface.set_airport_generated(&kbos, &layout(tiles)).expect("installs");
+            Arc::new(surface)
+        };
+        let flown_on = surface(&tiles());
+        let again = surface(&tiles());
+        let mut changed_tiles = tiles();
+        let middle = changed_tiles.len() / 2;
+        changed_tiles[middle].content_hash = "0".repeat(64);
+        let changed = surface(&changed_tiles);
+        assert_eq!(again.patch_hash(), flown_on.patch_hash());
+        assert_ne!(changed.patch_hash(), flown_on.patch_hash());
+
+        for model in [Model::Systems, Model::M7Ground] {
+            // 5 s starting the engine on the brakes, then the script: parking brake and brakes
+            // off, a third of the throttle for 20 s, then idle and half brakes to the minute.
+            let (mut engine, aircraft, shared, mut flown) = started_cold_at(model, &flown_on, at, 0.0);
+            let mut input = Input::default();
+            input.set_base(*lock(&shared.controls));
+            for (channel, value) in [
+                (Channel::ParkingBrake, 0.0),
+                (Channel::BrakeLeft, 0.0),
+                (Channel::BrakeRight, 0.0),
+                (Channel::Throttle, 0.33),
+            ] {
+                input.hold(channel, value);
+            }
+            *lock(&shared.controls) = input.poll(0.0, None);
+            flown.extend(ticked(&mut engine, &flown_on, &shared, ticks(20.0)));
+            let rolled = flown.last().expect("rolled").0.sensors.ground_speed;
+            for (channel, value) in
+                [(Channel::BrakeLeft, 0.5), (Channel::BrakeRight, 0.5), (Channel::Throttle, 0.1)]
+            {
+                input.hold(channel, value);
+            }
+            *lock(&shared.controls) = input.poll(0.0, None);
+            flown.extend(ticked(&mut engine, &flown_on, &shared, ticks(60.0) - flown.len()));
+            assert!(rolled > 2.0, "{model:?}: taxiing at {rolled} m/s");
+            for (i, (snapshot, pause)) in flown.iter().enumerate() {
+                assert!(!snapshot.paused && pause.is_none(), "{model:?} tick {}: {pause:?}", i + 1);
+            }
+            let bytes = recorded(&mut engine, &shared).to_bytes().expect("bytes");
+            let recording = || Recording::from_bytes(&bytes, &aircraft).expect("loads");
+            assert_eq!(recording().header.ticks as usize, flown.len());
+
+            // The same tiles: every tick again, bit for bit.
+            engine.publish_terrain_snapshot(again.clone());
+            let mut replay = None;
+            apply(&mut engine, &mut replay, &shared, Command::Replay(Box::new(recording())));
+            assert!(replay.is_some(), "{:?}", lock(&shared.notice));
+            let mut replayed = Vec::new();
+            while !shared.held.load(Ordering::Acquire) {
+                assert!(replayed.len() < flown.len(), "{model:?}: the replay runs on");
+                tick(&mut engine, &mut replay, &again, &shared).expect("replayed tick");
+                replayed.push(lock(&shared.latest).clone().expect("published").0);
+            }
+            assert_eq!(replayed.len(), flown.len(), "{model:?}: every tick");
+            let state = |s: &SimulationSnapshot| format!("{:?}", s.state);
+            for (i, ((live, _), again)) in flown.iter().zip(&replayed).enumerate() {
+                assert_eq!(state(live), state(again), "{model:?} tick {}", i + 1);
+            }
+
+            // One tile's content changed: the replay waits for the recording's ground at its
+            // first tick, however long it's given, and flies nothing.
+            shared.held.store(false, Ordering::Release);
+            engine.publish_terrain_snapshot(changed.clone());
+            let mut replay = None;
+            apply(&mut engine, &mut replay, &shared, Command::Replay(Box::new(recording())));
+            let start = format!("{:?}", engine.state);
+            for _ in 0..ticks(2.0) {
+                tick(&mut engine, &mut replay, &changed, &shared).expect("waiting tick");
+                let notice = lock(&shared.notice).clone().unwrap_or_default();
+                assert!(
+                    notice.starts_with("Replay waiting for") && notice.ends_with("at tick 0"),
+                    "{notice}"
+                );
+                assert!(!shared.held.load(Ordering::Acquire) && replay.is_some());
+            }
+            assert_eq!(format!("{:?}", engine.state), start, "{model:?}: nothing flown");
+            eprintln!(
+                "gate 9 {model:?}: {} ticks replayed bit for bit, refused with tile {:?} changed; \
+                 taxied at {rolled:.2} m/s from a {length:.0} m straight",
+                flown.len(),
+                changed_tiles[middle].key
+            );
+        }
     }
 }

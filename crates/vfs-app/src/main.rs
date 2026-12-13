@@ -51,6 +51,7 @@ mod kit;
 mod lights;
 mod locations;
 mod model;
+mod pavement;
 mod scenery;
 mod snow;
 mod stage;
@@ -58,7 +59,7 @@ mod sun;
 mod ui;
 mod world;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use vfs_core::systems::SystemsInitialCondition::{ColdAndDark, Running};
 
@@ -71,7 +72,7 @@ use vfs_core::types::{SimulationSnapshot, TerrainSampler, Weather};
 use vfs_input::{Action, Controllers, Input};
 use vfs_model::{BodyTransform, JointValues, ModelController, ModelStatus};
 use vfs_render::glam::DVec3;
-use vfs_render::{CAPTURE_FORMAT, Exposure, FrameInputs, Gpu, Presenter, Renderer};
+use vfs_render::{CAPTURE_FORMAT, Exposure, FrameInputs, Gpu, OverlayPass, Presenter, Renderer};
 use vfs_scenery::Buildings;
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
@@ -145,11 +146,17 @@ impl Quiet {
     }
 }
 
-/// Whether a held flight may start: terrain under the aircraft is resident and the view has
-/// finished streaming, or loading has taken long enough.
-fn may_start(world: &world::World, snapshot: &SimulationSnapshot, loading: Duration) -> bool {
+/// Whether a held flight may start: terrain under the aircraft is resident, and the view and a
+/// generated layout have settled (`pavement::may_start`), or loading has taken long enough.
+fn may_start(world: &world::World, snapshot: &SimulationSnapshot, loading: Duration, pavement: bool) -> bool {
     let at = snapshot.sensors.location;
-    world.terrain().snapshot().ready(at.lat, at.lon) && (world.settled() || loading > LOADING_LIMIT)
+    pavement::may_start(
+        world.terrain().snapshot().ready(at.lat, at.lon),
+        world.settled(),
+        pavement,
+        loading.as_secs_f64(),
+        LOADING_LIMIT.as_secs_f64(),
+    )
 }
 
 /// Always credits imagery and bundled OSM pavement, including without a tile cache; and the
@@ -168,6 +175,33 @@ fn credits(buildings: bool, snow: bool) -> Vec<String> {
         lines.push(vfs_world::snow::ATTRIBUTION.to_owned());
     }
     lines
+}
+
+/// The window's credits: `credits`, and the pavement's own line while a layout generated from the
+/// streamed tiles is installed (`docs/design/m8-pavement.md`, "Credit"). Without buildings,
+/// `credits` carries that line already.
+fn window_credits(buildings: bool, snow: bool, generated: bool) -> Vec<String> {
+    let mut lines = credits(buildings, snow);
+    if generated && buildings {
+        lines.insert(2, vfs_world::pavement::ATTRIBUTION.to_owned());
+    }
+    lines
+}
+
+/// The window's credits overlay, shared so its lines can change once it's drawn
+/// (`window_credits`). Captures keep their own `Credits`.
+struct SharedCredits(Arc<Mutex<vfs_ui::Credits>>);
+
+impl OverlayPass for SharedCredits {
+    fn draw(
+        &mut self,
+        gpu: &Gpu,
+        encoder: &mut wgpu::CommandEncoder,
+        target: &wgpu::TextureView,
+        size: (u32, u32),
+    ) {
+        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).draw(gpu, encoder, target, size);
+    }
 }
 
 /// The day's snow map round `lat`, `lon` (radians) for a capture, fetched and cut there and then:
@@ -1178,7 +1212,7 @@ fn capture_airport(
                 scenery.as_ref().map_or(&[], scenery::Scenery::ground),
             );
             if let Some(scenery) = &mut scenery {
-                scenery.update(at, !world.settled());
+                scenery.update(at, !world.settled(), None);
             }
             let surface = world.terrain().snapshot();
             runways.set_surface(Arc::clone(&surface) as Arc<dyn TerrainSampler>);
@@ -1401,13 +1435,13 @@ fn capture_flight(
             if season == dev::Season::Auto {
                 scenery.set_day_of_year(season.day_of_year(s.utc));
             }
-            scenery.update(s.location, !world.settled());
+            scenery.update(s.location, !world.settled(), None);
         }
         // Shots should show the buildings, but a slow or missing tile server must not stop the run.
         let buildings_ready =
             scenery.as_ref().is_none_or(scenery::Scenery::settled) || started.elapsed() > BUILDINGS_LIMIT;
         let mut just_released = false;
-        if released.is_none() && buildings_ready && may_start(&world, &snapshot, started.elapsed()) {
+        if released.is_none() && buildings_ready && may_start(&world, &snapshot, started.elapsed(), true) {
             println!("terrain ready after {:.1} s", started.elapsed().as_secs_f32());
             if let Some(scenery) = &scenery {
                 println!("{}", scenery.summary().replace('\n', ". "));
@@ -1696,6 +1730,10 @@ struct Shell {
     world: Option<world::World>,
     /// Buildings around the airport; `None` without a tile cache.
     scenery: Option<scenery::Scenery>,
+    /// Taxiways and aprons generated from the scenery's tiles; `None` at an airport with a bake.
+    pavement: Option<pavement::PavementLoad>,
+    /// The window's credits, and whether they credit the snow map.
+    credits: Option<(Arc<Mutex<vfs_ui::Credits>>, bool)>,
     flight: Option<flight::Flight>,
     /// Active runway id for restarts and live UI summaries.
     active_runway: String,
@@ -1810,6 +1848,7 @@ impl Shell {
         let view_layout = renderer.view_layout().clone();
         self.kit = kit::AirportKit::new(&gpu, &view_layout, |pass| renderer.add_pass(pass))?;
         self.scenery = scenery::Scenery::new(world.terrain(), world.link.floors(), &world.airport)?;
+        self.pavement = pavement::PavementLoad::new(&world.airport, self.scenery.is_some());
         // One clock for the trees and the ground.
         renderer.set_season(Some(self.season.day_of_year_now()));
         if let Some(scenery) = &self.scenery {
@@ -1832,10 +1871,15 @@ impl Shell {
         }
         let chosen = (world.airport.icao.as_str(), runway.as_str());
         let snow = self.season.snow_date(f64::NAN).is_some();
-        let mut credits =
-            vfs_ui::Credits::new(&gpu, presenter.format(), credits(self.scenery.is_some(), snow))?;
+        let mut credits = vfs_ui::Credits::new(
+            &gpu,
+            presenter.format(),
+            window_credits(self.scenery.is_some(), snow, false),
+        )?;
         credits.set_scale_factor(window.scale_factor());
-        renderer.add_overlay(Box::new(credits));
+        let credits = Arc::new(Mutex::new(credits));
+        renderer.add_overlay(Box::new(SharedCredits(Arc::clone(&credits))));
+        self.credits = Some((credits, snow));
         let (tooltip, handle) = vfs_ui::Tooltip::new(&gpu, presenter.format())?;
         handle.set_scale_factor(window.scale_factor());
         renderer.add_overlay(Box::new(tooltip));
@@ -2054,15 +2098,21 @@ impl Shell {
         if let Some(flight) = &self.flight {
             flight.freeze();
         }
+        let previous_pavement = self.pavement.take();
         let mut flown = self.world.as_mut().context("no world")?.set_airport(airport);
         if flown.is_ok() {
             flown = self.fly_from(runway, weather);
         }
         if flown.is_ok()
-            && let (Some(scenery), Some(world)) = (&mut self.scenery, &self.world)
-            && let Err(error) = scenery.set_airport(&world.airport)
+            && let Some(world) = &self.world
         {
-            log::warn!("buildings did not move to {icao}: {error:#}");
+            if let Some(scenery) = &mut self.scenery
+                && let Err(error) = scenery.set_airport(&world.airport)
+            {
+                log::warn!("buildings did not move to {icao}: {error:#}");
+            }
+            self.pavement = pavement::PavementLoad::new(&world.airport, self.scenery.is_some());
+            self.set_credits(false);
         }
         if let Err(error) = &flown {
             let world = self.world.as_mut().context("no world")?;
@@ -2070,11 +2120,29 @@ impl Shell {
             world
                 .set_airport(previous)
                 .with_context(|| format!("{error:#}, and the world could not go back"))?;
+            // With its generated layout, if it had one: the old flight's ground stays as it was.
+            if let Some(layout) = previous_pavement.as_ref().and_then(pavement::PavementLoad::installed) {
+                world
+                    .install_pavement(layout)
+                    .with_context(|| format!("{error:#}, and the world could not go back"))?;
+            }
+            self.pavement = previous_pavement;
             if let Some(flight) = &self.flight {
                 flight.thaw();
             }
         }
         flown
+    }
+
+    /// Sets the window's credits: `generated`, whether a generated layout is installed.
+    fn set_credits(&self, generated: bool) {
+        if let Some((credits, snow)) = &self.credits {
+            credits.lock().unwrap_or_else(std::sync::PoisonError::into_inner).set_lines(window_credits(
+                self.scenery.is_some(),
+                *snow,
+                generated,
+            ));
+        }
     }
 
     fn fail(&mut self, event_loop: &ActiveEventLoop, error: anyhow::Error) {
@@ -2234,12 +2302,27 @@ impl Shell {
             if self.season == dev::Season::Auto {
                 scenery.set_day_of_year(self.season.day_of_year(s.utc));
             }
-            scenery.update(s.location, !world.settled());
+            scenery.update(s.location, !world.settled(), self.pavement.as_mut());
+        }
+        // A generated layout goes in only while the flight is held before its start.
+        if let Some(load) = &mut self.pavement
+            && load.install(self.waiting_for_terrain, |layout| world.install_pavement(layout))
+            && let Some((credits, snow)) = &self.credits
+        {
+            credits.lock().unwrap_or_else(std::sync::PoisonError::into_inner).set_lines(window_credits(
+                self.scenery.is_some(),
+                *snow,
+                true,
+            ));
         }
         let loading = self.opened.map_or(Duration::ZERO, |at| at.elapsed());
+        let pavement_settled = self.pavement.as_ref().is_none_or(pavement::PavementLoad::settled);
         let mut just_released = false;
-        if self.waiting_for_terrain && may_start(world, &snapshot, loading) {
+        if self.waiting_for_terrain && may_start(world, &snapshot, loading, pavement_settled) {
             self.waiting_for_terrain = false;
+            if let Some(notice) = self.pavement.as_ref().and_then(pavement::PavementLoad::notice) {
+                log::warn!("{notice}");
+            }
             flight.release();
             if self.ui.as_mut().is_some_and(ui::UiController::terrain_released_under_modal) {
                 flight.set_held(true);
@@ -2371,7 +2454,12 @@ impl Shell {
                     aircraft: &flight.aircraft,
                     airport: &world.airport,
                     status: status.trim_start_matches(" - "),
-                    notice: flight.notice(),
+                    notice: flight.notice().or_else(|| {
+                        // A flight under way without its generated layout says so.
+                        (!self.waiting_for_terrain)
+                            .then(|| self.pavement.as_ref().and_then(pavement::PavementLoad::notice))
+                            .flatten()
+                    }),
                     device: &self.input.device,
                     pad: pad.as_ref(),
                     elevation_pending: world.elevation_pending,
@@ -2669,6 +2757,29 @@ mod tests {
             lines.last().map(String::as_str),
             Some("Snow cover: US National Ice Center (IMS), via NSIDC")
         );
+    }
+
+    /// The window credits the pavement's database once a layout generated from the streamed tiles
+    /// is installed, beside the tiles' own line, and only once (`docs/design/m8-pavement.md`,
+    /// "Credit"); before that, and in every capture, the lines are `credits`' own.
+    #[test]
+    fn a_generated_layout_adds_the_pavement_credit_to_the_window() {
+        let pavement = vfs_world::pavement::ATTRIBUTION;
+        for snow in [false, true] {
+            for buildings in [true, false] {
+                assert_eq!(window_credits(buildings, snow, false), credits(buildings, snow));
+            }
+            let plain = credits(true, snow);
+            assert!(!plain.iter().any(|l| l == pavement), "{plain:?}");
+            let lines = window_credits(true, snow, true);
+            assert_eq!(lines.len(), plain.len() + 1);
+            assert_eq!(lines[..2], plain[..2], "imagery, then the tiles' credit");
+            assert_eq!(lines[2], pavement);
+            assert_eq!(lines[3..], plain[2..]);
+            // Without buildings `credits` already carries the line: it isn't doubled.
+            let bare = window_credits(false, snow, true);
+            assert_eq!(bare.iter().filter(|l| *l == pavement).count(), 1, "{bare:?}");
+        }
     }
 
     /// A capture takes a view after some twenty fast frames with nothing pending, as before, or

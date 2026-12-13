@@ -307,6 +307,18 @@ impl ElevationStream {
         Ok(())
     }
 
+    /// As `set_airport`, with a generated layout in place of the airport's bake, publishing
+    /// atomically. A layout that doesn't validate publishes nothing.
+    pub fn set_airport_generated(
+        &mut self,
+        airport: &Airport,
+        generated: &crate::pavement::GeneratedPavement,
+    ) -> Result<(), WorldError> {
+        self.working.set_airport_generated(airport, generated)?;
+        self.terrain.publish(self.working.clone());
+        Ok(())
+    }
+
     /// Asks for these tiles, most wanted first, and returns how many are still to come. Keys deeper
     /// than the contact zoom ask for their ancestor at the contact zoom; resident and backed-off
     /// tiles are skipped.

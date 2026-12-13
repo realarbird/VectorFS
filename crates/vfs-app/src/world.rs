@@ -51,6 +51,13 @@ impl World {
         Ok(())
     }
 
+    /// Installs `layout`, generated for this airport from the streamed tiles, in place of its
+    /// runways-only surface. A layout that doesn't validate leaves the surface as it was.
+    pub fn install_pavement(&mut self, layout: &vfs_world::pavement::GeneratedPavement) -> Result<()> {
+        self.stream.set_airport_generated(&self.airport, layout)?;
+        Ok(())
+    }
+
     /// The runway a flight starts on when none is named: runway 19 at Jackson Hole, else the
     /// airport's first.
     pub fn default_runway(&self) -> String {

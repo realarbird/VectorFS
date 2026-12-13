@@ -159,6 +159,16 @@ impl SurfaceSnapshot {
         let pavement = Pavement::for_airport(airport)?.map(Arc::new);
         self.set_airport_with(airport, pavement)
     }
+    /// As `set_airport`, with a generated layout (`pavement::generate`) in place of the airport's
+    /// bake. Atomic in the same way: a layout that doesn't validate leaves this snapshot unchanged.
+    pub fn set_airport_generated(
+        &mut self,
+        airport: &crate::airports::Airport,
+        generated: &crate::pavement::GeneratedPavement,
+    ) -> Result<(), WorldError> {
+        let pavement = Pavement::parse(generated.json(), airport)?;
+        self.set_airport_with(airport, Some(Arc::new(pavement)))
+    }
     /// As `set_airport`, with `pavement` in place of the airport's bake: a generated layout, or
     /// none. Atomic in the same way.
     pub(crate) fn set_airport_with(
