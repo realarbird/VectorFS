@@ -5,8 +5,8 @@
 //!
 //! The text's measures, as written:
 //! - a point converges if ρ ≤ 10⁻⁶ and ρ at K is no larger than at K/2, in each of the three
-//!   solves; B also needs its set settled (a cycle or a set still changing at the 16th update
-//!   is its reason);
+//!   solves, the trend applying only where ρ at K exceeds 10⁻¹² (the lead, 13 December); B also
+//!   needs its set settled (a cycle or a set still changing at the 16th update is its reason);
 //! - uniqueness: from the three starts, the converged CL, Cl and Cn agree within 10⁻⁶;
 //! - a jump: a step in a refined sweep where a coefficient changes by more than 10⁻³, and by
 //!   more than ten times the larger of its neighboring steps' changes;
@@ -41,9 +41,9 @@ use super::solve::{Formulation, Start, Status};
 
 /// The residual a converged point reaches (the profile note's measure 1).
 pub(crate) const RESIDUAL: f64 = 1e-6;
-/// Reported, not used by the measure: a residual at or under this is round-off, so a point
-/// that fails only measure 1's trend clause there is counted apart (a question for the lead).
-pub(crate) const ROUND_OFF: f64 = 1e-12;
+/// Measure 1's trend clause applies only where ρ at K exceeds this, round-off (the lead, 13
+/// December). A point that converges only because of it is counted.
+pub(crate) const TREND_FLOOR: f64 = 1e-12;
 /// Uniqueness's agreement in CL, Cl and Cn (measure 2).
 pub(crate) const AGREEMENT: f64 = 1e-6;
 /// A jump's least change (measure 3).
@@ -228,6 +228,8 @@ pub(crate) struct Outcome {
     pub(crate) reason: Option<Reason>,
     /// The largest final ρ over the solves, and the same solve's at K/2.
     pub(crate) residual: [f64; 2],
+    /// Converged, with a solve that does so only by the trend's floor.
+    pub(crate) by_the_floor: bool,
     pub(crate) refactorizations: u32,
     /// Iterations × strips², summed over the solves.
     pub(crate) cost: u64,
@@ -235,11 +237,17 @@ pub(crate) struct Outcome {
     pub(crate) fin_root: Option<(f64, bool)>,
 }
 
-impl Reason {
-    /// Only the trend failed, with ρ at K already at round-off.
-    pub(crate) fn round_off(&self) -> bool {
-        matches!(self, Reason::Residual { residual, .. } if *residual <= ROUND_OFF)
-    }
+/// Measure 1 on one solve's residuals, ρ at K and at K/2: ρ ≤ 10⁻⁶, and no larger than at K/2
+/// where ρ exceeds the trend's floor. Fails on any value that isn't a number.
+pub(crate) fn residual_converges(residual: f64, residual_half: f64) -> bool {
+    residual <= RESIDUAL && (residual <= TREND_FLOOR || residual <= residual_half)
+}
+
+/// The solve converges by measure 1 only because ρ at K is at the trend's floor: measure 1 as
+/// first written, the trend applying everywhere, would fail it.
+pub(crate) fn only_by_the_floor(residual: f64, residual_half: f64) -> bool {
+    let as_written = residual <= RESIDUAL && residual <= residual_half;
+    residual_converges(residual, residual_half) && !as_written
 }
 
 /// The measure of convergence for one evaluation's solves.
@@ -250,7 +258,7 @@ pub(crate) fn reason(out: &Output) -> Option<Reason> {
             Status::StillChanging => return Some(Reason::StillChanging { system }),
             Status::Settled | Status::Iterated => {}
         }
-        if !(r.residual <= RESIDUAL && r.residual <= r.residual_half) {
+        if !residual_converges(r.residual, r.residual_half) {
             return Some(Reason::Residual { system, residual: r.residual, residual_half: r.residual_half });
         }
     }
@@ -279,11 +287,14 @@ fn outcome(p: &Prepared, s: &Settings, pt: &Point, scratch: &mut Scratch) -> Out
         }
         (fin, d < s.floor)
     });
+    let reason = reason(&out);
     Outcome {
         coefficients: c,
         unique: [dot(out.force, lift) / (q * p.reference.area), c[3], c[5]],
-        reason: reason(&out),
+        reason,
         residual: [worst.residual, worst.residual_half],
+        by_the_floor: reason.is_none()
+            && out.solves.iter().any(|r| only_by_the_floor(r.residual, r.residual_half)),
         refactorizations: out.solves.iter().map(|r| r.factorizations.saturating_sub(1)).sum(),
         cost: out
             .solves
@@ -352,7 +363,8 @@ pub(crate) fn run_points(p: &Prepared, settings: &Settings, points: &[Point]) ->
 /// change and the neighbors' larger change.
 pub(crate) type Jump = (usize, usize, usize, f64, f64);
 
-/// The jumps in one sweep's coefficients.
+/// The jumps in one sweep's coefficients. A step that isn't finite is a jump, whatever its
+/// neighbors.
 pub(crate) fn jumps(sweep: usize, values: &[[f64; 6]]) -> Vec<Jump> {
     let mut v = Vec::new();
     if values.len() < 3 {
@@ -365,7 +377,8 @@ pub(crate) fn jumps(sweep: usize, values: &[[f64; 6]]) -> Vec<Jump> {
             let before = if k > 0 { steps[k - 1][j] } else { 0.0 };
             let after = if k + 1 < steps.len() { steps[k + 1][j] } else { 0.0 };
             let neighbors = before.max(after);
-            if steps[k][j] > JUMP && steps[k][j] > JUMP_RATIO * neighbors {
+            let step = steps[k][j];
+            if !step.is_finite() || (step > JUMP && step > JUMP_RATIO * neighbors) {
                 v.push((sweep, k, j, steps[k][j], neighbors));
             }
         }
@@ -382,6 +395,8 @@ pub(crate) struct Sweeps {
     pub(crate) remembered: Vec<(usize, usize)>,
     /// Non-converged evaluations met along the sweeps (upward).
     pub(crate) non_converged: usize,
+    /// Evaluations converged only by the trend's floor (upward).
+    pub(crate) by_the_floor: usize,
 }
 
 /// The sweeps, from the linear start, up and then down with one scratch.
@@ -396,6 +411,7 @@ pub(crate) fn run_sweeps(p: &Prepared, settings: &Settings, sweeps: &[Vec<Point>
         down.reverse();
         r.evaluations += 2 * sweep.len();
         r.non_converged += up.iter().filter(|o| o.reason.is_some()).count();
+        r.by_the_floor += up.iter().filter(|o| o.by_the_floor).count();
         if let Some(k) = up
             .iter()
             .zip(&down)
@@ -513,9 +529,9 @@ fn summary(what: &str, points: &[Point], r: &Points, out: &mut Vec<String>) {
     let failing: Vec<_> = r.non_converged().collect();
     let worst_refactor = r.outcomes.iter().flatten().map(|o| o.refactorizations).max().unwrap_or(0);
     let cost = r.outcomes.iter().flatten().map(|o| o.cost).max().unwrap_or(0);
-    let round_off = failing.iter().filter(|(_, _, x)| x.round_off()).count();
+    let by_the_floor = r.outcomes.iter().flatten().filter(|o| o.by_the_floor).count();
     out.push(format!(
-        "  {what}: {} points × 3 starts; {} not converged ({round_off} only by the trend at round-off, ρ ≤ {ROUND_OFF:e}); {} second solutions; M_C refactored at most {worst_refactor}; cost at most {cost}",
+        "  {what}: {} points × 3 starts; {} not converged; {by_the_floor} converged only by the trend's floor (ρ at K ≤ {TREND_FLOOR:e}, above ρ at K/2); {} second solutions; M_C refactored at most {worst_refactor}; cost at most {cost}",
         points.len(),
         failing.len(),
         r.second_solutions.len()
@@ -531,7 +547,7 @@ fn summary(what: &str, points: &[Point], r: &Points, out: &mut Vec<String>) {
 fn slice_summary(points: &[Point], r: &Points, out: &mut Vec<String>) {
     for h in SLICE_HEIGHTS {
         let at: Vec<usize> = (0..points.len()).filter(|&i| points[i].height == h).collect();
-        let (mut cycles, mut changing, mut residual, mut rising, mut round_off) = (0, 0, 0, 0, 0);
+        let (mut cycles, mut changing, mut residual, mut rising, mut by_the_floor) = (0, 0, 0, 0, 0);
         let (mut worst, mut refactor, mut floor) = (0.0f64, 0u32, 0usize);
         let mut fin_low = f64::INFINITY;
         for &i in &at {
@@ -539,12 +555,11 @@ fn slice_summary(points: &[Point], r: &Points, out: &mut Vec<String>) {
                 match o.reason {
                     Some(Reason::Cycle { .. }) => cycles += 1,
                     Some(Reason::StillChanging { .. }) => changing += 1,
-                    Some(x @ Reason::Residual { residual: a, residual_half: b, .. }) => {
+                    Some(Reason::Residual { residual: a, residual_half: b, .. }) => {
                         residual += 1;
                         rising += usize::from(a > b);
-                        round_off += usize::from(x.round_off());
                     }
-                    None => {}
+                    None => by_the_floor += usize::from(o.by_the_floor),
                 }
                 worst = worst.max(o.residual[0]);
                 refactor = refactor.max(o.refactorizations);
@@ -557,7 +572,7 @@ fn slice_summary(points: &[Point], r: &Points, out: &mut Vec<String>) {
         let seconds = r.second_solutions.iter().filter(|(i, _)| points[*i].height == h).count();
         let what = h.map_or("free air".to_owned(), |h| format!("h/b {h}"));
         out.push(format!(
-            "    {what}: {} evaluations; B cycles {cycles}, still changing {changing}; residual failures {residual} ({rising} rising, {round_off} at round-off); largest ρ {worst:.3e}; M_C refactored at most {refactor}; second solutions {seconds}; fin's lowest point {fin_low:.3} m; floor acting in {floor}",
+            "    {what}: {} evaluations; B cycles {cycles}, still changing {changing}; residual failures {residual} ({rising} rising); converged only by the trend's floor {by_the_floor}; largest ρ {worst:.3e}; M_C refactored at most {refactor}; second solutions {seconds}; fin's lowest point {fin_low:.3} m; floor acting in {floor}",
             3 * at.len()
         ));
     }
@@ -573,12 +588,13 @@ pub(crate) fn report(plan: &Plan, runs: &[Run]) -> Vec<String> {
             [("α sweeps", &r.alpha, &plan.alpha_sweeps), ("Ω̂ sweeps", &r.rate, &plan.rate_sweeps)]
         {
             out.push(format!(
-                "  {what}: {} sweeps, {} evaluations; {} jumps; {} sweeps not memoryless; {} non-converged on the way up",
+                "  {what}: {} sweeps, {} evaluations; {} jumps; {} sweeps not memoryless; {} non-converged and {} converged only by the trend's floor on the way up",
                 sweeps.len(),
                 s.evaluations,
                 s.jumps.len(),
                 s.remembered.len(),
-                s.non_converged
+                s.non_converged,
+                s.by_the_floor
             ));
             for &(n, k, j, change, neighbors) in s.jumps.iter().take(8) {
                 out.push(format!(
@@ -666,11 +682,24 @@ mod tests {
     }
 
     #[test]
-    fn a_trend_at_round_off_is_counted_apart() {
-        let noise = Reason::Residual { system: FIN, residual: 1.2e-17, residual_half: 4.9e-18 };
-        let slow = Reason::Residual { system: FIN, residual: 3.6e-8, residual_half: 3.5e-8 };
-        assert!(noise.round_off() && !slow.round_off());
-        assert!(!Reason::Cycle { system: 0 }.round_off());
+    fn the_trend_applies_only_above_its_floor() {
+        // (ρ at K, ρ at K/2, converges, only by the floor)
+        let cases = [
+            (1.2e-17, 4.9e-18, true, true), // the fixture's unloaded fin, wandering at round-off
+            (1e-12, 1e-13, true, true),     // at the floor: the trend doesn't apply
+            (1e-12, f64::NAN, true, true),
+            (1.1e-12, 1e-12, false, false), // over it: the trend applies
+            (3.6e-8, 3.5e-8, false, false), // a slow rise
+            (1e-13, 1e-12, true, false),    // falling
+            (5e-7, 6e-7, true, false),
+            (2e-6, 3e-6, false, false), // over measure 1's 10⁻⁶
+            (f64::NAN, 1e-13, false, false),
+            (f64::INFINITY, f64::INFINITY, false, false),
+        ];
+        for (rho, half, converges, by_floor) in cases {
+            assert_eq!(residual_converges(rho, half), converges, "{rho:e}, {half:e}");
+            assert_eq!(only_by_the_floor(rho, half), by_floor, "{rho:e}, {half:e}");
+        }
     }
 
     #[test]
@@ -684,6 +713,12 @@ mod tests {
         assert_eq!(j.len(), 1, "{j:?}");
         assert_eq!((j[0].0, j[0].1, j[0].2), (0, 5, 4));
         assert!((j[0].3 - 0.0101).abs() < 1e-12 && (j[0].4 - 1e-4).abs() < 1e-12, "{j:?}");
+        // A value that isn't finite makes both its steps jumps, and nothing else.
+        let mut v: Vec<[f64; 6]> = (0..10).map(|k| [1e-4 * f64::from(k); 6]).collect();
+        v[4][2] = f64::NAN;
+        v[7][5] = f64::INFINITY;
+        let j: Vec<_> = jumps(0, &v).into_iter().map(|(_, k, c, _, _)| (k, c)).collect();
+        assert_eq!(j, [(3, 2), (4, 2), (6, 5), (7, 5)]);
     }
 
     /// A code check on the fixture, thinned: every part runs and its counts add up.

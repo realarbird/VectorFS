@@ -1,0 +1,87 @@
+//! Step 2's harnesses bound to the trainer's frozen profile (m7-strip-step2.md): slice gates 3
+//! and 4, gate E's items 4 to 7, and the reported runs, the cost, the diagnostic and the legacy
+//! comparison. Written and committed with the profile, before any of them runs on it. Each
+//! runs once; the gates stay as tests.
+use super::checks::{Grid, determinism, finiteness, ground, one_way};
+use super::comparison::compare;
+use super::convergence::gate_4;
+use super::cost::{EVALUATIONS, table};
+use super::diagnostic::{Plan, report, run};
+use super::evaluate::Settings;
+use super::gate3::gate_3;
+use super::geometry::prepare;
+use super::profile;
+use crate::aircraft::trainer;
+use vfs_core::flight_model::StripAerodynamicsDefinition;
+
+fn the_profile() -> (StripAerodynamicsDefinition, f64) {
+    (profile::strip_profile().0, trainer().wing_area)
+}
+
+fn none(what: &str, f: Vec<String>) {
+    assert!(f.is_empty(), "{what}:\n{}", f.join("\n"));
+}
+
+#[test]
+fn slice_gate_3_the_profile_is_symmetric() {
+    let (d, area) = the_profile();
+    none("gate 3", gate_3(&d, area));
+}
+
+#[test]
+fn slice_gate_4_the_profile_converges() {
+    let (d, area) = the_profile();
+    none("gate 4", gate_4(&d, area));
+}
+
+/// Items 4, 6 and 7 at the profile's own counts, for B and for D at ω 0.2.
+#[test]
+fn gate_e_the_profile_is_deterministic_continuous_near_the_ground_and_one_way() {
+    let (d, area) = the_profile();
+    let p = prepare(&d, area).unwrap();
+    for (name, settings) in [("B", Settings::bounded()), ("D at ω 0.2", Settings::damped(0.2))] {
+        none(&format!("{name}: determinism"), determinism(&d, area, &p, &settings));
+        none(&format!("{name}: ground"), ground(&p, &settings));
+        none(&format!("{name}: one way"), one_way(&p, &settings));
+    }
+}
+
+#[test]
+#[ignore = "gate E's item 5 on the profile, 1,168,128 evaluations a formulation; by hand, in release, once"]
+fn gate_e_the_profile_is_finite_on_the_grid_and_still_at_rest() {
+    let (d, area) = the_profile();
+    let p = prepare(&d, area).unwrap();
+    let mut failures = Vec::new();
+    for (name, settings) in [("B", Settings::bounded()), ("D at ω 0.2", Settings::damped(0.2))] {
+        let start = std::time::Instant::now();
+        let f = finiteness(&p, &settings, &Grid::gate());
+        println!("{name}: {} failures, {:.1} s", f.len(), start.elapsed().as_secs_f64());
+        failures.extend(f.into_iter().map(|x| format!("{name}: {x}")));
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+#[ignore = "the cost on the profile, reported; by hand, in release, once, on the cloud VM"]
+fn the_profile_s_cost() {
+    let (d, area) = the_profile();
+    table(&d, area, EVALUATIONS);
+}
+
+#[test]
+#[ignore = "the diagnostic past stall and its ground slice on the profile, reported; by hand, in release, once"]
+fn the_profile_s_diagnostic() {
+    let (d, area) = the_profile();
+    let plan = Plan::full();
+    let start = std::time::Instant::now();
+    let runs = run(&d, area, &plan);
+    println!("{}", report(&plan, &runs).join("\n"));
+    println!("{:.1} s", start.elapsed().as_secs_f64());
+}
+
+#[test]
+#[ignore = "the legacy comparison on the profile, reported; by hand, once"]
+fn the_profile_against_the_legacy() {
+    let (d, area) = the_profile();
+    println!("{}", compare(&d, area).report().join("\n"));
+}

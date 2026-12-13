@@ -606,17 +606,18 @@ starts, the four measures, B − D, the cost, and the choice rule.
 - The sweeps run from the linear start, production's, with one scratch: up, then down.
 - CL is the force along (sin α, 0, −cos α) over q S; Cl and Cn are the body's rolling and
   yawing moments about the datum over q S b. Jumps are looked for in the six body
-  coefficients.
+  coefficients. A step that isn't finite counts as a jump (the lead's answer 5 of 13 December,
+  14:31 UTC).
 - M_C's refactorizations are each solve's factorizations after its first, summed over the
   three, as the cost has them. The cost is iterations × strips², summed over the solves.
-- **A question for the lead, before the run: the trend clause at round-off.** Measure 1 says
-  a point converges if ρ ≤ 10⁻⁶ and ρ at K is no larger than at K/2. On the fixture, D's
-  unloaded fin (β 0, rudder neutral) sits at round-off from K/2 on, and its ρ wanders there:
-  1.2 × 10⁻¹⁷ at K against 4.9 × 10⁻¹⁸ at K/2. Read literally, that point hasn't converged. The
-  harness applies the measure as written and counts these apart: a failure with ρ at K ≤
-  10⁻¹² is reported as "only by the trend at round-off". Proposed: the trend clause applies
-  only where ρ at K exceeds 10⁻¹² (gate 2's D residuals were at most 5 × 10⁻¹⁴). That changes
-  the choice rule's input, so it's the lead's to rule before the run.
+- **The trend clause at round-off: it applies only where ρ at K exceeds 10⁻¹²** (the lead's
+  answer 3 of 13 December, 14:31 UTC, before any run).
+  - Measure 1 says a point converges if ρ ≤ 10⁻⁶ and ρ at K is no larger than at K/2.
+  - On the fixture, D's unloaded fin (β 0, rudder neutral) sits at round-off from K/2 on, and
+    its ρ wanders there: 1.2 × 10⁻¹⁷ at K against 4.9 × 10⁻¹⁸ at K/2. Read literally, that point
+    hasn't converged. Gate 2's D residuals were at most 5 × 10⁻¹⁴.
+  - The report counts the points that converge only by this floor, for each set: those with ρ
+    at K ≤ 10⁻¹² and above ρ at K/2 in some solve.
 
 **The ground slice** (the lead's answer 5, 13 December, added before any run). Reported, not
 gated.
@@ -893,3 +894,17 @@ Folded into the text above before the profile freezes, so before any profile run
    says what a non-converged solve does.
 6. **Gate 4's convergence harness (357b0c1): kept,** in review with the rest. The half-tail gap
    warning is in gate 4's section.
+
+## The lead's answers (13 December, 14:31 UTC, on `f92645c`)
+
+Committed with the profile's freeze, before any run on it.
+
+1. **The factor tables: option (d)**, Estimated at 1 (m7-strip-step1.md, "The profile commit").
+2. **Gate 4's five pre-run changes and the profile's construction choices: approved**
+   (m7-strip-step1.md).
+3. **Measure 1's trend clause applies only where ρ at K exceeds 10⁻¹².** The diagnostic
+   counts the points that converge only by that floor (above, "The diagnostic past stall").
+4. **The ground slice keeps its free-air row**: 1,275 points.
+5. **A step that isn't finite counts as a jump**, with a test.
+6. **`f92645c`, gate 4's clauses failing on any value that isn't finite: read and accepted.**
+   `dc9f04f`, `4a127b8` and `9a300b5` are reviewed with the freeze.

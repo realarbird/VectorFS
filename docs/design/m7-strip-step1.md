@@ -1813,3 +1813,95 @@ option (d) (every factor Estimated at 1, with answer 5's statement that it overs
 flap by about a third), was for Antigravity declining (c). They approved (c), so applying (d)
 here is the lead's call. Any other window or rule would be chosen after these reads, and would
 have to be disclosed as such.
+
+## The profile commit (13 December)
+
+This commit freezes `docs/design/m7-strip-profile.rs`, step 3 in "The order". Gate 4's tests
+are in `strips/gate4.rs`, with the file pinned by SHA-256 in `gate_4_the_profile_is_pinned`.
+Nothing in gate 4 ran before this commit. It runs once on it, after the lead's review, without
+its checked_definition clause, which comes with the validation (step 4).
+
+**The pin** is the SHA-256 of `strip_profile()`'s JSON, as the test computes it:
+`bb38e19ff54d865f3a00de11ed0b00dc87bd32d764917177e5deafff7dfb0225`. It was computed by building
+the profile and hashing it in a throwaway test, not committed, before this commit; no gate ran.
+The file's own SHA-256 is
+`ca2a4eabe3e04135c4a5cfab93b44ea61205b600c3460a1785df42b811cd3b15`.
+
+**What the file holds:**
+- **The two polars** as literal rows of α, cl, cd and cm, built by gate 4's own rules from pass
+  A's both-read points. Each row is commented with where it comes from: measured, cm or cd
+  held, Viterna drag before α_s, Viterna-Corrigan, or the flat plate.
+  - The 2412: 142 rows; α_s −18.322211° and 20.499168°; cl_max 1.555992 at 15.824082°, cl_min
+    at −14.337008°; cd_min 0.006431.
+  - The 0009: 152 rows, mirrored; α_s ±14.398653°; its extremes at ±12.336902°; cd_min
+    0.007256.
+- **The warning margin:** 6.25° by item 4's rule. The table's cl at 6.0° short of α_max is
+  1.218999, and at 6.25° it's 1.193432, under 1.194121, the cl_max × (53/60.5)² limit.
+- **The flaps' cl_max increment:** Figure 53's pass A values at 0, 5, 10, 15, 20 and 30°, less
+  the 0° value, scaled by τ(0.26)/τ(0.20).
+- **The control tables:** option (d), applied by the lead (13 December, 14:31 UTC). The lead
+  discloses (d) to Antigravity in the freeze relay, and why it applies though (c) was approved.
+  - Every large-deflection factor is 1, written as its points: (0, 1) and each end of the
+    control's range. That's 0° and 30° for the flaps, ±20° for the ailerons, and ±25° for the
+    elevator and the rudder.
+  - Page 202's factors stay unread, since α_L0(0) is.
+- **Provenance:**
+  - one Published entry per polar, listing every held cm and cd node and the Viterna ranges;
+  - Estimated entries for the body, the interference and the warning;
+  - the controls': Estimated, at 1, saying three things:
+    - α_L0(0) is unread under ruling 2(c), because no symbol was read in both passes;
+    - so page 202's r(δ), N₊ and N₋ are unread, along with every control's factor table;
+    - (d) overstates 30° of flap by about a third (answer 5).
+  - The flaps' entry also names Figure 53 for the cl_max increment.
+
+**Construction choices, where gate 4's rules leave one open:**
+- Extension nodes are at whole degrees strictly beyond α_s.
+- Viterna-Corrigan runs up to and including ±90°, and the flat plate beyond.
+- At ±180°, cl = cm = 0 exactly and cd = cd_min. The formulas give under 3 × 10⁻¹⁶ there, and
+  validation needs a table's ends equal to the bit.
+- The 0009 is computed on its positive side and mirrored.
+- The 0009's two lowest drag symbols are each read in one pass only. So between cl ±0.576 its
+  cd is held at 0.007256, the least both-read value. The provenance says so.
+
+**The control signs** (the lead's answer 4). Each control's deflection per command takes the
+legacy's direction (`aerodynamics.rs`), so a command moves each surface the way it moves the
+legacy's. `gate_4_the_controls` checks each to 10⁻¹² rad, and that the table lists every
+control:
+
+| Surface | Control | Deflection per command | The legacy's term |
+|---|---|---|---|
+| left wing | flaps | +30° | the flaps add to every wing's angle |
+| left wing | aileron | +20° | −side × aileron, side −1 |
+| right wing | flaps | +30° | as the left |
+| right wing | aileron | −20° | −side × aileron, side +1 |
+| each half-tail | elevator | −25° | the tail's angle less 0.65 × elevator |
+| each half-tail | trim | −8° | the tail's angle less trim × the trim limit |
+| fin | rudder | +25° | the fin's angle plus 0.65 × rudder |
+
+**Changes to the drafted tests before this commit.** The lead approved 1 to 5, and the
+construction choices above, on 13 December at 14:31 UTC. 6 follows from option (d), for the
+lead's review with the freeze:
+1. The held reads (`m7-strip-held-reads.json`) are joined into each pass's page 202 series.
+   ONE_FILE_ONLY drops pass B's −16.296° triangle, which both passes now read.
+   EXPECTED_UNREAD_ZERO_LIFT becomes 0° and +20°, fixed from the held reads.
+2. **A fix to the draft:** the 0009's mirror check (cl and cm odd to the bit) can't hold at ±180°
+   together with validation's rule that a table's ends are equal to the bit, since cl and cm
+   are 0 there. It now treats ±180° as it treats 0°: zero, of either sign, with cd still checked
+   to the bit.
+3. `gate_4_the_profile_is_accepted` moves to the validation commit, as "The order" has it.
+4. `gate_4_the_controls` gains the signs table above.
+5. The answered question comment is removed (Antigravity's nit (c)).
+6. **Under option (d):** `gate_4_the_control_tables_hold_pass_a` becomes
+   `gate_4_the_control_tables_are_option_d_s`.
+   - Each table must equal, to the bit, (0, 1) and the range's ends at 1. The range is the
+     control's deflection per command, which `gate_4_the_controls` checks against the signs
+     table.
+   - Trim's tables are empty, and only the flaps have a cl_max increment.
+   - The flaps' increment check is unchanged.
+   - `key_of`, which only the old test used, is removed.
+
+**Bound to the profile in the same commit, before any runs on it** (`strips/profile_runs.rs`
+and `strips/gate_e_profile.rs`):
+- slice gates 3 and 4;
+- gate E's items 1 to 7;
+- the cost, the diagnostic with its ground slice, and the legacy comparison, reported.

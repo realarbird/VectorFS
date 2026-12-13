@@ -27,6 +27,18 @@ mod gate2;
 #[cfg(test)]
 mod gate3;
 #[cfg(test)]
+mod gate4;
+#[cfg(test)]
 mod gate_e;
 #[cfg(test)]
+mod gate_e_profile;
+#[cfg(test)]
 mod legacy;
+#[cfg(test)]
+mod profile_runs;
+/// The trainer's frozen strip profile (docs/design/m7-strip-profile.rs, m7-strip-step1.md):
+/// test-only until its evaluator is admitted.
+#[cfg(test)]
+mod profile {
+    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/design/m7-strip-profile.rs"));
+}
