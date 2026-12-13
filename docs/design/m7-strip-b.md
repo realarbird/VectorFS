@@ -1,12 +1,15 @@
 # M7 slice 2: B's proposal
 
-**Status: a proposal, docs only, revised.** Nothing here is admitted, and there's no code for it
-yet.
+**Status: a proposal, docs only, revised and approved.** Nothing here is admitted, and there's
+no code for it yet.
 - The lead approved the note in substance (13 December, 20:00 UTC), with one revision before
   the gates freeze. This is that revision. Its changes are marked "(revision)", and "The lead's
   review" records the answers.
-- The gates freeze when the lead approves this revision, before any code (the lead's ruling of
-  13 December, 19:22 UTC, m7-strip-step2.md).
+- The lead approved the revision (13 December, 20:53 UTC) and answered questions 6 to 8. The
+  answers are folded in, marked "(the lead's answer 6)" and so on, and "The lead's review of
+  the revision" records them.
+- B's gates don't freeze yet. Under answer 6 the ground's images are fixed first, in their own
+  short note with its own gates; B1's ground draws and the freeze of B's gates wait on it.
 - Every number below comes from exploration: test-only runs in a throwaway worktree, never
   committed, and listed at the end ("The exploration, disclosed"). No gate ran, and no gate's
   input changed.
@@ -106,8 +109,16 @@ The decoupled start makes it frequent. There's no bifurcation in free air.
     it.
 - **Success is only "settled":** a set that reproduces itself, with ρ ≤ 10⁻⁶ as measure 1 has
   it.
-- **The limits:** K_B stays 16 updates, and the fallback runs at most 4 times in a solve. Past
-  either limit, the solve fails (section 3).
+- **The limits (the lead's answer 8):** K_B is 24 updates, and the fallback runs at most 4 times
+  in a solve. Past either limit, the solve fails (section 3).
+  - 24, not item 5's 16, because the envelope's exploration (section 3) used 14 over the
+    reachable draws and 16 in one draw with the aircraft through the plane: 16 leaves too
+    little room. It's set before B1, so B1 measures it.
+  - A cap matters only in a solve that reaches it. Wherever frozen B settles without a cycle,
+    it does so within its 16, and B takes the same updates, so B3's comparison and the common
+    case don't change, and B7's p99 still measures the cost.
+  - Its one cost is the set history, 25 × n entries instead of 17 × n, allocated once when the
+    evaluator is prepared. Nothing is allocated per evaluation, so there's no reason to keep 16.
   - The exploration allowed 64 updates. The most any evaluation used was 9 refactorizations
     over its three systems.
   - The 4 is a choice, not a measurement: the exploration counted only the fallback's total
@@ -116,16 +127,13 @@ The decoupled start makes it frequent. There's no bifurcation in free air.
   diagonal entry positive, and every row strictly dominant, (Mᵢᵢ − Σⱼ≠ᵢ |Mᵢⱼ|) / Mᵢᵢ > 0. That's
   n² operations against the factorization's n³. Where the check fails, the guarantee is gone, so
   the solve fails (section 3).
-  - **Why no sign condition.** The first draft also required no positive off-diagonal entry,
-    making M an M-matrix. Uniqueness doesn't need it:
-    - every principal submatrix of a strictly row-dominant matrix with a positive diagonal is
-      the same kind of matrix, and so nonsingular;
-    - along M(t) = diag(M) + t (M − diag(M)), t from 0 to 1, every M(t) is that kind of matrix.
-      So det M(t) never crosses 0, and det M = det M(1) has the sign of det diag(M), positive;
-    - so every principal minor is positive: M is a P-matrix. A positive diagonal similarity
-      keeps that, so B's equation has exactly one solution, as section 1 has it;
-    - projected Gauss–Seidel is still a max-norm contraction, with factor at most 1 − m, where
-      m is the least row's margin.
+  - **Why no sign condition (the lead's answer 7).** The first draft also required no positive
+    off-diagonal entry, making M an M-matrix. Uniqueness doesn't need it. Strict row dominance
+    with a positive diagonal carries over to every principal submatrix, and Levy–Desplanques
+    makes each such matrix nonsingular, so det(diag + t·off) can't change sign for t in [0, 1].
+    Every principal minor is then positive: M is a P-matrix (a positive diagonal similarity
+    keeps that), and the box-constrained problem, B's equation, has exactly one solution.
+    Projected Gauss–Seidel contracts in the max norm by at most maxᵢ Σⱼ≠ᵢ |Mᵢⱼ| / Mᵢᵢ = 1 − m.
   - **Why it matters.** The sign condition fails in states a landing reaches: over the
     envelope's exploration (section 3), the wing's or tail's M has a positive off-diagonal
     entry in 867 of 20,000 ground draws. Every one of them is pitched 10° to 20° and banked 10°
@@ -246,7 +254,7 @@ images, and the wing's images at the fin.
 **Proposal 3.** A solve fails when any of these holds:
 1. its matrix fails the check (proposal 1);
 2. B ends without settling: still cycling after the fallback's 4 runs, or still changing at the
-   16th update;
+   24th update;
 3. ρ > 10⁻⁶ at the end;
 4. Γ, a coefficient or a force isn't finite.
 
@@ -356,7 +364,8 @@ linear start, and seeds other than B1's):
 - Over the ground, everything a flight reaches passes except the steep nose-up region above. A
   user can reach it, for example by pulling to the vertical with the wing within about 17 m of
   the runway, or by a tailslide close to the ground. Failing closed would pause the flight there.
-- That needs a decision, and it's question 6. The choices:
+- That needed a decision, question 6. The lead chose (i) (the lead's answer 6, taken as lead;
+  Antigravity can overrule it). The choices were:
   - **(i) Fix the images first** (my recommendation). For example, fade the ground's images
     out as the trailing legs turn toward the plane, continuous like the height fade. That's a
     profile change with its own short note and gates, before B's admission. B1's ground draws
@@ -365,6 +374,17 @@ linear start, and seeds other than B1's):
     stop, written down, and B1's ground draws leave the region out.
   - **(iii) Admit with the ground's images dropped in that region.** That's a jump in the
     forces at its edge unless it's faded, which makes it (i).
+
+**The answer, (i): the image fade.** It's its own short note, with its gates written down and
+frozen before any code. The lead's four:
+- the fade is continuous in the trailing leg's angle to the plane, like the height fade;
+- the forces are continuous at its edges;
+- the scan's failing cells pass;
+- the slice's landing attitudes are bit-identical, or within a bound the note states (it says
+  which).
+
+B1's ground draws and the freeze of B's gates wait on that note. B1 then runs over the faded
+images, so no region is left out.
 
 ## 4. Flaps 30
 
@@ -435,8 +455,8 @@ release, once.
       - The even-numbered draws in free air.
       - The odd ones over a plane at h/b uniform in [0.1, 2], its normal uniform over the
         sphere. Until every bound segment is clear of the plane, the plane is drawn again, so
-        all 20,000 count. Under question 6's choice (ii), a plane in the region it names is
-        drawn again too. The gates freeze after question 6 is answered.
+        all 20,000 count. No region is left out: under answer 6 these draws run over the
+        faded images, and the gates freeze after the fade's note.
     - **The edges:** the flow along each body axis, both ways, without rotation; rotation about
       each body axis without flow; and both zero. Each at flaps 0 and 30°, with the other
       controls neutral, and again with the elevator and rudder at +1.
@@ -446,7 +466,7 @@ release, once.
       (Mᵢᵢ − Σⱼ≠ᵢ |Mᵢⱼ|) / Mᵢᵢ, with the system and the point where it occurs. That shows how
       near rounding could come to flipping the check;
     - the most fallback runs and the most updates any solve used, against the limits of 4 and
-      16, with their points;
+      24, with their points;
     - how many solves have a positive off-diagonal entry, by system.
 - **B2, the check.** It passes in every solve of B1: every diagonal entry positive and every row
   strictly dominant.
@@ -483,8 +503,8 @@ release, once.
 **The order** (the lead, 13 December, 20:00 UTC; the user's direction is to keep working while
 Antigravity is away):
 1. This revision.
-2. Question 6 is answered (it's for Antigravity and the user), the lead approves the revision,
-   and the gates freeze.
+2. The lead approves the revision and answers question 6 (done, 20:53 UTC: (i)). Then the image
+   fade's note, its gates frozen before its code, and the fade. Then B's gates freeze.
 3. The gates are committed as tests, then the code, then one run, each output committed before
    it's read.
 4. None of it lands until Antigravity approves the note, the gates and the code. The lead relays
@@ -518,7 +538,7 @@ Antigravity is away):
   - `explore_flaps_factor` and `explore_flap_numbers`: the flaps' factor at 30°, and the
     2412's lift slope and the flaps' increment.
 - **Added for the revision,** in the same worktree:
-  - in `solve.rs`, a switch for B as proposed (16 updates, the fallback at most 4 runs in a
+  - in `solve.rs`, a switch for B as first proposed (16 updates, the fallback at most 4 runs in a
     solve), a log of each solve's fallback runs, and a read of B's matrix;
   - in `strips/explore.rs`, `explore_b_envelope` (free air and the landing attitudes, and the
     edges), `explore_b_envelope_any_ground` and `explore_b_ground_pitch_scan`, with seeds
@@ -551,13 +571,30 @@ The revision asked for, all made above:
 - **(b) The margins,** reported, not gated: B1.
 - **(c) A check that fails where B would have settled:** B6.
 
-## Questions for review (revision)
+## The lead's review of the revision (13 December, 20:53 UTC)
+
+The revision, `3dab0dc`, is approved. The answers to its questions:
+6. **The steep nose-up region:** (i), fix the images first. The lead takes it as lead, and
+   Antigravity can overrule it. The image fade is its own short note, with the four gates in
+   section 3 ("The answer, (i)") frozen before any code. B1's ground draws and the freeze of
+   B's gates wait on it.
+7. **The check:** yes, drop the sign condition, with the argument in a few lines. It's in
+   proposal 1.
+8. **K_B:** 24, now, before B1. A cap matters only in solves that reach it, so B3 and the
+   common case don't change, and B7's p99 still measures the cost. If 24 had a cost, 16 would
+   stay, with the reason. It has none past the set history's size (proposal 1).
+
+Flaps as a finding, with its own sourcing note: agreed.
+
+## Questions for review (revision), answered
 
 6. **The steep nose-up region over the ground** (section 3, "What happens past the
    envelope"): (i) fix the images first, (ii) admit with the region outside the envelope and
    pause there, or (iii) drop the images there? I'd take (i). It's for Antigravity and the
-   user, and B1's ground draws wait on it.
+   user, and B1's ground draws wait on it. **Answered: (i).**
 7. **The check without the sign condition:** a positive diagonal and strict row dominance,
-   which give the P property and PGS's contraction by themselves (proposal 1)?
+   which give the P property and PGS's contraction by themselves (proposal 1)? **Answered:
+   yes.**
 8. **K_B 16:** the most updates any solve used was 14 over the reachable draws, and 16 in one
    draw with the aircraft through the plane. Keep 16, item 5's count, and let B1 decide?
+   **Answered: no, 24, set before B1.**
