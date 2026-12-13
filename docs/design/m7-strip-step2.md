@@ -592,6 +592,32 @@ starts, the four measures, B − D, the cost, and the choice rule.
 - It runs once. Its results and the rule's outcome go to the lead, and the fields commit (item
   8) follows the lead's word.
 
+**The harness's readings** (`strips/diagnostic.rs`, stated before any run):
+- **The spin controls.** Pro-spin is the elevator's command +1 (trailing edge up, the legacy's
+  nose-up sign) and the rudder's command +1 with a positive rotation, −1 with a negative one:
+  a positive rudder command yaws the nose right, as a positive rotation about the velocity
+  does. Recovery is the rudder's opposite, with the elevator neutral. The aileron is neutral in
+  both. At Ω̂ 0, the grid's point takes the positive rotation's rudder.
+- **The Ω̂ sweeps** of pro-spin and recovery split at 0, each half with its own rudder, so the
+  controls are fixed along a sweep. Neutral's runs from −0.4 to 0.4 whole.
+- **The α sweeps:** 10° to 90°, every 0.1° to 40° and every 0.5° beyond; and −10° to −30° every
+  0.1°, where the grid's negative side ends. So 294 sweeps of each, 353,388 evaluations up and
+  down; the Ω̂ sweeps are 1,960, 192,080 evaluations.
+- The sweeps run from the linear start, production's, with one scratch: up, then down.
+- CL is the force along (sin α, 0, −cos α) over q S; Cl and Cn are the body's rolling and
+  yawing moments about the datum over q S b. Jumps are looked for in the six body
+  coefficients.
+- M_C's refactorizations are each solve's factorizations after its first, summed over the
+  three, as the cost has them. The cost is iterations × strips², summed over the solves.
+- **A question for the lead, before the run: the trend clause at round-off.** Measure 1 says
+  a point converges if ρ ≤ 10⁻⁶ and ρ at K is no larger than at K/2. On the fixture, D's
+  unloaded fin (β 0, rudder neutral) sits at round-off from K/2 on, and its ρ wanders there:
+  1.2 × 10⁻¹⁷ at K against 4.9 × 10⁻¹⁸ at K/2. Read literally, that point hasn't converged. The
+  harness applies the measure as written and counts these apart: a failure with ρ at K ≤
+  10⁻¹² is reported as "only by the trend at round-off". Proposed: the trend clause applies
+  only where ρ at K exceeds 10⁻¹² (gate 2's D residuals were at most 5 × 10⁻¹⁴). That changes
+  the choice rule's input, so it's the lead's to rule before the run.
+
 **The ground slice** (the lead's answer 5, 13 December, added before any run). Reported, not
 gated.
 - **Why.** On the fixture at h/b 0.1, the fin's system went wrong as soon as sideslip or the
@@ -603,12 +629,14 @@ gated.
   - h/b 0.19, 0.25 and 0.3, and 0.1 for reference, with h the legacy wing point's height and
     the plane's upward normal (sin α, 0, −cos α), as gate 4's amendment 3 has them: the
     flight path level and the wings level, for any β;
+  - free air, as a second reference, so a failure can be told apart from the ground's (added
+    with the harness: on the fixture, B's fin cycles in free air too);
   - α from 0 to the tail-strike pitch on the gear, 15.06° with the struts extended (item 6):
     every 1° from 0° to 15°, and 15.06°, so 17 angles;
   - β 0, ±10° and ±20°;
   - the rudder's command 0 and ±1, the other controls neutral;
   - V 40 m/s, sea level, no rates;
-  - so 4 × 17 × 5 × 3 = 1,020 points.
+  - so 5 × 17 × 5 × 3 = 1,275 points.
 - **Run** as the diagnostic runs: B, and D at ω 0.05, 0.1 and 0.2, at 16, 8 and 8, with the
   wake settled and the three starts.
 - **Reported**, by height and in total:

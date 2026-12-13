@@ -61,6 +61,9 @@ pub(crate) struct Settings {
     pub(crate) fade_spans: (f64, f64),
     /// d_min, the image floor (question 4).
     pub(crate) floor: f64,
+    /// The floor's d counts the fin's root image's ends too. Off, as reading 3 has it; on only
+    /// in the ground slice's exploration (the lead's answer 5, 13 December).
+    pub(crate) floor_counts_root_images: bool,
     /// ε, the tail's and fin's bound (question 5).
     pub(crate) epsilon: f64,
     pub(crate) section: SectionSettings,
@@ -78,6 +81,7 @@ impl Settings {
             start: Start::Linear,
             fade_spans: (1.5, 2.0),
             floor: 0.25,
+            floor_counts_root_images: false,
             epsilon: 0.03,
             section: SectionSettings::default(),
         }
@@ -147,6 +151,11 @@ fn images(p: &Prepared, s: &Settings, ground: Option<Ground>) -> Option<Images> 
     for system in &p.systems {
         for strip in &system.strips {
             least = least.min(plane.height(strip.a)).min(plane.height(strip.b));
+        }
+        if s.floor_counts_root_images {
+            for [a, b] in system.root_images.iter().flatten() {
+                least = least.min(plane.height(*a)).min(plane.height(*b));
+            }
         }
     }
     let lowered = (s.floor - least).max(0.0);
