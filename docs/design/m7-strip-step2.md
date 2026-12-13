@@ -618,6 +618,9 @@ starts, the four measures, B − D, the cost, and the choice rule.
     hasn't converged. Gate 2's D residuals were at most 5 × 10⁻¹⁴.
   - The report counts the points that converge only by this floor, for each set: those with ρ
     at K ≤ 10⁻¹² and above ρ at K/2 in some solve.
+  - A NaN fails the measure, at K or at K/2: the floor exempts only the trend's comparison at
+    round-off (the lead's review of `e1f947f`). An infinite ρ at K/2 under a ρ at K of 10⁻¹³
+    passes and isn't counted, since the trend holds as written.
 
 **The ground slice** (the lead's answer 5, 13 December, added before any run). Reported, not
 gated.
@@ -908,3 +911,19 @@ Committed with the profile's freeze, before any run on it.
 5. **A step that isn't finite counts as a jump**, with a test.
 6. **`f92645c`, gate 4's clauses failing on any value that isn't finite: read and accepted.**
    `dc9f04f`, `4a127b8` and `9a300b5` are reviewed with the freeze.
+
+## The lead's review of the freeze (13 December, 15:30 UTC, on `e1f947f`)
+
+`e1f947f`, with `dc9f04f`, `4a127b8` and `9a300b5`: approved, with one fix required before any
+run.
+
+- **The fix: a NaN at K/2 fails measure 1, at the floor too.** As frozen, `residual_converges`
+  passed a solve with ρ at K ≤ 10⁻¹² and ρ at K/2 NaN, because the floor's comparison came
+  first. The test asserted that case as passing. Both are fixed in the commit after the
+  freeze, before any run.
+- **Read and accepted:** option (d)'s tables and test, the signs table, the construction
+  choices with the ±180° mirror fix, the switches' defaults (`floor_counts_root_images` false,
+  `controls_moment` true), and the non-finite jump.
+- **The run:** once, in order. The gates come first (slice gates 3 and 4, gate E's items 1 to 7
+  with item 5 in release), then the reported cost, the diagnostic with its ground slice, and
+  the legacy comparison. Each output is committed verbatim before anything is read into it.

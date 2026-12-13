@@ -238,9 +238,11 @@ pub(crate) struct Outcome {
 }
 
 /// Measure 1 on one solve's residuals, ρ at K and at K/2: ρ ≤ 10⁻⁶, and no larger than at K/2
-/// where ρ exceeds the trend's floor. Fails on any value that isn't a number.
+/// where ρ exceeds the trend's floor. Fails on any value that isn't a number, at K or at K/2:
+/// the floor exempts only the trend's comparison at round-off, not a NaN (the lead's review of
+/// `e1f947f`).
 pub(crate) fn residual_converges(residual: f64, residual_half: f64) -> bool {
-    residual <= RESIDUAL && (residual <= TREND_FLOOR || residual <= residual_half)
+    residual <= RESIDUAL && !residual_half.is_nan() && (residual <= TREND_FLOOR || residual <= residual_half)
 }
 
 /// The solve converges by measure 1 only because ρ at K is at the trend's floor: measure 1 as
@@ -687,7 +689,12 @@ mod tests {
         let cases = [
             (1.2e-17, 4.9e-18, true, true), // the fixture's unloaded fin, wandering at round-off
             (1e-12, 1e-13, true, true),     // at the floor: the trend doesn't apply
-            (1e-12, f64::NAN, true, true),
+            (1e-12, f64::NAN, false, false), // a NaN at K/2 fails, at the floor too
+            (1e-13, f64::NAN, false, false),
+            (1e-13, 1e-14, true, true),
+            (1e-13, f64::INFINITY, true, false), // the trend holds as written
+            (f64::NAN, f64::NAN, false, false),
+            (f64::NAN, f64::INFINITY, false, false),
             (1.1e-12, 1e-12, false, false), // over it: the trend applies
             (3.6e-8, 3.5e-8, false, false), // a slow rise
             (1e-13, 1e-12, true, false),    // falling
