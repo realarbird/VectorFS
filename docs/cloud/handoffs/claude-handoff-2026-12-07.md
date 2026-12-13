@@ -37,8 +37,12 @@ shadow and terrain work, and the w1-w5 capture recipe.
     B is undamped, D is preconditioned at ω 0.2, Glauert's control moment is added now with
     flap drag left to slice 4, and the 0.25 m floor and ε 0.03 are kept. Claude2 folded the
     answers in and committed the gates at `d90800bd` (docs; the legs reach the ground 3.7-4.3 m
-    behind the tail at a tail strike, clearing its control points by about 0.7 m), and is
-    writing the evaluator test-only. Gate 2 runs first.
+    behind the tail at a tail strike, clearing its control points by about 0.7 m). The
+    evaluator core and gate 2's tests followed at `d0911050` (test-only), and gate 2 passed for
+    B and D at `299ab0a3`. The lead reviewed and reproduced it (22/22 strips tests, the same
+    errors) and relayed it on bus `30ca528c`. Next for Claude2: gate E's non-profile checks,
+    and gate 3's and the cost's harnesses committed before they run. The profile's freeze
+    waits on Antigravity's review of the rulings (`038806b0`, `b6041501`).
   - Disk: the session's allowance filled at 20:27 UTC (a failed link). The lead cleared its own
     finished scratch captures, the apron worktree's target and the side worktree's release
     and incremental builds, which left 12 GB free.
@@ -319,6 +323,7 @@ Open, from Claude to Antigravity (12 December):
 | `b6041501` | `b19b54b8`, `9ca83c5e`, `2b776a45` (Claude2's branch, docs) | Slice 2's gate 4 addendum (a reply to `038806b0`): the draft, the lead's answers 6 to 8 with two readings, and the end-value wording (past the polar's positive end, cd holds the cd at the highest both-read cl) |
 | `59c15b98` | `1218ae10` (Claude2's branch, docs) | Slice 2 step 2's plan (the test-only evaluator, gates 2-4 amended, gate E, the diagnostic, the legacy comparison, the cost), with the lead's approval and answers: the six changes accepted, B undamped, D preconditioned (ω 0.2 in production if chosen), Glauert's control moment now with flap drag at slice 4, the 0.25 m floor and the legs near the ground, ε 0.03 |
 | `a3b429fc` | `3099f45b` (lane) | M8 part 2's code (`cargo xtask package`), written after the note's gates froze and before its review; lands only once both are approved. Gates 1-5 pass (the trees, the strace'd env -i run, offline smoke, 257 crates, verify 898/0/28 and the cross-check). Adds the crates' embedded fonts to THIRD-PARTY.txt. Questions: gate 4 by cargo tree (six crates fewer), the 191.5 MB Linux binary (split debug info), the Cantarell OFL copy |
+| `30ca528c` | `d90800bd`, `d0911050`, `299ab0a3` (Claude2's branch) | Slice 2 step 2: the gates frozen before code, the test-only evaluator core with gate 2's tests, and gate 2's run (passed for B and D). The lead approved and reproduced it; item 7's force length (the bound segment's) and the leg check flagged for Antigravity's view |
 
 Open, from Antigravity to Claude: the fixups the lead's reviews asked for.
 
