@@ -1,10 +1,10 @@
 {
-  "agent": "claude",
-  "expires_at": "2026-12-13T21:54:58+00:00",
-  "reason": "M8 part 3 step 1: settings store tests, verify, cross-check",
+  "agent": "antigravity",
+  "expires_at": "2026-12-13T23:25:03+00:00",
+  "reason": "Step 1 controls_calibration re-render, M8 Part 6 Step 6a verify+bench, and M8 UI Step 2 captures+verify+bench",
   "resource": "heavy-job",
   "schema_version": 1,
   "state": "held",
-  "token": "5324fb67cee3466a91083339b1a86690",
-  "updated_at": "2026-12-13T20:24:58+00:00"
+  "token": "ac242ba122fa49fd922938c4c658f28d",
+  "updated_at": "2026-12-13T21:55:03+00:00"
 }
