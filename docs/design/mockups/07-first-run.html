@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>VectorFS Mockup 07 — First-Run Welcome</title>
+  <link rel="stylesheet" href="tokens.css">
+  <style>
+    body {
+      background: #1b2024;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .scene-backdrop {
+      position: absolute;
+      inset: 0;
+      background: #3a5b82;
+    }
+
+    .scene-horizon {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 56%;
+      bottom: 0;
+      background: #4d5646;
+      border-top: 2px solid #b8cad8;
+    }
+
+    .scrim {
+      position: absolute;
+      inset: 0;
+      background: rgba(27, 32, 36, 0.50);
+    }
+
+    .welcome-card {
+      position: relative;
+      z-index: 5;
+      width: 640px;
+      background: var(--paper);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      border-radius: var(--radius);
+      padding: var(--s7);
+      display: flex;
+      flex-direction: column;
+      gap: var(--s5);
+    }
+
+    .brand-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding-bottom: var(--s4);
+      border-bottom: 2px solid var(--ink);
+    }
+
+    .brand-head h1 {
+      font: 700 var(--t-h1) / 1.08 var(--font-ui);
+    }
+
+    .version-tag {
+      font: 400 var(--t-caption) / 1 var(--font-mono);
+      color: var(--ink-3);
+    }
+
+    .lead-copy {
+      font: 400 var(--t-lead) / 1.45 var(--font-ui);
+      color: var(--ink-2);
+    }
+
+    .notice-banner {
+      padding: var(--s3) var(--s4);
+      background: var(--sheet);
+      border-left: 4px solid var(--sign-yellow);
+      border-top: var(--hairline) solid var(--rule-strong);
+      border-right: var(--hairline) solid var(--rule-strong);
+      border-bottom: var(--hairline) solid var(--rule-strong);
+      font: 400 var(--t-caption) / 1.4 var(--font-ui);
+      color: var(--ink);
+    }
+
+    .info-table {
+      display: flex;
+      flex-direction: column;
+      border-top: var(--stroke) solid var(--ink);
+      border-bottom: var(--stroke) solid var(--ink);
+      background: var(--paper-raised);
+    }
+
+    .info-row {
+      padding: var(--s4);
+      border-bottom: var(--hairline) solid var(--rule);
+      display: flex;
+      flex-direction: column;
+      gap: var(--s1);
+    }
+
+    .info-row:last-child {
+      border-bottom: 0;
+    }
+
+    .info-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--s3);
+    }
+
+    .info-title {
+      font: 600 var(--t-body) / 1.2 var(--font-ui);
+    }
+
+    .info-status {
+      font: 600 var(--t-caption) / 1.2 var(--font-ui);
+      color: var(--ok-green);
+    }
+
+    .info-body {
+      font: 400 var(--t-body) / 1.4 var(--font-ui);
+      color: var(--ink-2);
+    }
+
+    .mono-inline {
+      font: 400 13px / 1.2 var(--font-mono);
+      color: var(--ink);
+    }
+
+    .cta-row {
+      display: grid;
+      grid-template-columns: 1fr 1.5fr;
+      gap: var(--s4);
+      padding-top: var(--s2);
+    }
+
+    .credits-foot {
+      font: 400 var(--t-caption) / 1.4 var(--font-ui);
+      color: var(--ink-3);
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+  </style>
+</head>
+<body>
+  <div class="scene-backdrop" aria-hidden="true">
+    <div class="scene-horizon"></div>
+  </div>
+  <div class="scrim" aria-hidden="true"></div>
+
+  <main class="welcome-card" aria-label="First-run welcome">
+    <header class="brand-head">
+      <h1>VectorFS</h1>
+      <span class="version-tag">0.2.0 · First launch</span>
+    </header>
+
+    <p class="lead-copy">
+      A native VFR flight simulator flying the Trainer 180. Before you take off, here is how
+      scenery, controls, and attribution work on this machine.
+    </p>
+
+    <div class="notice-banner" role="status">
+      <strong>Optional settings notice (shown only if a previous file was set aside):</strong>
+      Previous settings file could not be read and was kept at <span class="mono-inline">settings.toml.bad-20261213</span>.
+    </div>
+
+    <section class="info-table">
+      <div class="info-row">
+        <div class="info-head">
+          <span class="info-title">Streamed terrain, buildings &amp; live METAR</span>
+          <span class="info-status">Cache enabled</span>
+        </div>
+        <p class="info-body">
+          Elevation, OpenFreeMap buildings, airport pavement, and weather fetch over HTTPS as you
+          fly and cache locally at <span class="mono-inline">~/Library/Caches/VectorFS</span>.
+          Offline launches continue flying with bundled runways and cached tiles.
+        </p>
+      </div>
+
+      <div class="info-row">
+        <div class="info-head">
+          <span class="info-title">Flight controls</span>
+          <span class="info-status">Detected: Flight Stick + Throttle</span>
+        </div>
+        <p class="info-body">
+          Keyboard and mouse are always ready. You can adjust deadzone and response curves anytime
+          under <a href="#" style="color: var(--chart-blue); font-weight: 500;">Calibrate controls</a>.
+        </p>
+      </div>
+
+      <div class="info-row">
+        <div class="info-head">
+          <span class="info-title">Open data &amp; typeface attribution</span>
+        </div>
+        <p class="info-body">
+          © OpenStreetMap contributors &amp; OpenFreeMap (ODbL) · Mapzen Terrarium elevation ·
+          OurAirports (Public Domain) · Barlow &amp; B612 (SIL OFL 1.1). Full notices ship inside
+          the application bundle.
+        </p>
+      </div>
+    </section>
+
+    <div class="cta-row">
+      <button class="btn" type="button">Enter hangar</button>
+      <button class="btn btn-sign" type="button"><span>Start at Jackson Hole (KJAC)</span><span class="kbd">Enter</span></button>
+    </div>
+
+    <footer class="credits-foot">
+      <span>Shown once on first launch · Change anytime in Graphics, audio &amp; scenery</span>
+      <span class="shortcut-legend"><span>Enter</span> Start · <span>H</span> Hangar</span>
+    </footer>
+  </main>
+</body>
+</html>

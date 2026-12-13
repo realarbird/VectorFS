@@ -53,7 +53,9 @@ Every new sheet strictly obeys `docs/design/ui.md`: POH uncoated paper (`#F2EFE6
 (`#1D2226`), `2 px` sharp corners (`Radius::SHARP`), `4 px` Gestalt spacing ladder, sentence case
 (ICAO/FAA abbreviations only in uppercase), zero hardcoded color literals outside `tokens.rs`,
 tabular figures (`B612` / `B612 Mono` with `U+202F` thin-space grouping), and keyboard + mouse
-navigation with `3 px` `sign_yellow` focus rings.
+navigation with `3 px` `sign_yellow` focus rings. Static 1920×1080 HTML mockups for the three new
+sheets live in `docs/design/mockups/` (`05-weather-time.html`, `06-graphics-audio.html`,
+`07-first-run.html`, linked from `index.html`).
 
 ### 3.1 `WeatherTimeSheet` (`crates/vfs-ui/src/weather_sheet.rs`)
 
