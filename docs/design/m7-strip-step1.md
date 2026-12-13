@@ -1979,3 +1979,45 @@ with its comment, committed before gate 4 runs.
   runs (unit, integration and doc tests), 949 passed, 5 failed and 33 were ignored. The only
   target that failed is vfs-sim's lib, and its five failures are gate 4's.
 - Nothing else fails.
+
+**The pairing fix, made after the failed run.** The lead approved it before Antigravity's
+review: the fix on 13 December at 19:59 UTC, and its guard at 20:53 UTC. Antigravity reviews it
+with the rerun. The first run's output stays committed as it ran, at `c22ed49`.
+- **What changes:** `deflection_pairs` only, plus two unit tests of it, all in the test module.
+  - The symbols `ONE_FILE_ONLY` names are set aside, matched by nominal angle as before. Each
+    entry must match exactly one symbol in its pass, and that symbol must be labeled in its
+    file. Both of `ONE_FILE_ONLY`'s assertions stay.
+  - Each pass's other symbols in the series are sorted by angle. The two passes must hold the
+    same number: the assertion names the chart, the key and both counts. They then pair in
+    ascending angle.
+  - A symbol only one pass holds that `ONE_FILE_ONLY` doesn't name still fails, now as a count
+    mismatch.
+  - **The guard.** The digitizing test compares only pairs read in both passes. So a shift in
+    the order behind an unread symbol could pair symbols it never compares, and a symbol read
+    in both passes would drop out of both passes' derived values unseen. Each pair not read in
+    both passes must therefore be mutual nearest neighbors in angle, with no tolerance. Its A
+    symbol is the nearest of B's series to its B symbol, its B symbol is the nearest of A's
+    series to its A symbol, and nothing else is as near. Set-aside symbols count. If not, it
+    panics as "not one symbol" with the chart, the key and both angles.
+  - **The unit tests,** on synthetic series with no input file read: a series shifted behind an
+    unread symbol must panic, and a clean series must pair as expected. Both pass. With the
+    guard disabled (every symbol counted as nearest), the shifted series no longer panics, so
+    the guard is what catches it. These two tests ran before this commit. Nothing else in gate 4
+    did.
+  - The digitizing test prints each page 202 series' largest |Δα| and |Δcl| over its compared
+    pairs, so a reviewer sees each pairing's quality, not only that it passed.
+  - Where every symbol sits within 0.45° of a distinct whole degree in both passes, the fix gives
+    the same pairs, in the same order, as pairing by nominal angle did.
+- **What doesn't change:** the tolerances, the windows (`nominal_in`), `ONE_FILE_ONLY`'s
+  entries, the input files and every other test.
+- **Why it's acceptable after a failed result** (the lead's reasons):
+  - The failure was in the harness's pairing, before any value was compared.
+  - No comparison had been computed, so the fix can't be fitted to them.
+  - A mispairing fails: a compared pair against α within 0.25° and cl within 0.02, and any other
+    pair against the guard.
+  - `zero_fit`'s window reads only 202-zero 0°, which the survey above found clean. Rule 6 uses
+    no nominal angle.
+- **The rerun:** once, on this commit, with its output committed verbatim before it's read. It's
+  provisional until Antigravity accepts the fix. If it fails, on values or on the guard, the
+  failure is recorded, the output goes to the lead, and gate 4 doesn't change again without
+  Antigravity.

@@ -282,49 +282,80 @@ fn list_pairs(p: &Passes, chart: &str) -> Vec<Pair> {
 const ONE_FILE_ONLY: [(&str, &str, i64, Pass); 2] =
     [("202-zero", "p0", -8, Pass::A), ("202-zero", "p0", -10, Pass::A)];
 
-/// A page 202 chart's points at one deflection, paired by nominal test angle. Page 202's points
-/// carry no label, and a series has one symbol per test angle. In each file, every symbol's
-/// nominal angle is unambiguous (within 0.45° of a whole degree) and distinct. A symbol only one
-/// file holds pairs with `None`, and must be named in `ONE_FILE_ONLY` and labeled in its file.
+/// A page 202 chart's points at one deflection. Page 202's points carry no label, and not every
+/// symbol sits near a whole degree with one per degree (gate 4's run, 13 December). So pairing
+/// is by order, not by nominal angle:
+/// - the symbols `ONE_FILE_ONLY` names are set aside, matched by nominal angle (each is within
+///   0.02° of its whole degree). Each entry must match exactly one symbol, labeled in its file.
+///   They pair with `None`;
+/// - each pass's other symbols are sorted by angle, the passes must hold the same number, and
+///   they pair in ascending angle. A symbol only one pass holds and `ONE_FILE_ONLY` doesn't name
+///   fails as a count mismatch;
+/// - a pair the digitizing test doesn't compare, not being read in both passes, must still be
+///   one symbol, with no tolerance: each of its two symbols is the other's nearest in angle in
+///   the other pass's series, set-aside symbols included (the lead, 13 December, 20:53 UTC).
+///
+/// A mispaired symbol the test compares fails its α and cl tolerances. Where every symbol is
+/// within 0.45° of a distinct whole degree in both passes, this gives the pairs, in the order,
+/// that pairing by nominal angle gave.
 fn deflection_pairs(p: &Passes, chart: &str, key: &str) -> Vec<Pair> {
-    let by_nominal = |v: &Value, pass: Pass| -> BTreeMap<i64, Point> {
+    let split = |v: &Value, pass: Pass| -> (Vec<Point>, Vec<Point>) {
         let points =
             v["charts"][chart][key].as_array().unwrap_or_else(|| panic!("{chart} {key} in {pass:?}"));
-        let mut out = BTreeMap::new();
-        for q in points.iter().map(Point::of) {
-            let nominal = q.x.round();
-            assert!(
-                (q.x - nominal).abs() <= 0.45,
-                "{chart} {key}: pass {pass:?}'s symbol at {}° is ambiguous",
-                q.x
-            );
-            let x = q.x;
-            assert!(out.insert(nominal as i64, q).is_none(), "{chart} {key}: pass {pass:?} has two at {x}°");
-        }
-        out
-    };
-    let (a, b) = (by_nominal(&p.a, Pass::A), by_nominal(&p.b, Pass::B));
-    let nominals: std::collections::BTreeSet<i64> = a.keys().chain(b.keys()).copied().collect();
-    nominals
-        .into_iter()
-        .map(|n| {
-            let pair = Pair { a: a.get(&n).cloned(), b: b.get(&n).cloned() };
-            let only = match (&pair.a, &pair.b) {
-                (Some(q), None) => Some((Pass::A, q)),
-                (None, Some(q)) => Some((Pass::B, q)),
-                _ => None,
-            };
-            if let Some((pass, q)) = only {
-                assert!(
-                    ONE_FILE_ONLY.iter().any(|&(c, k, m, o)| (c, k, m, o) == (chart, key, n, pass)),
-                    "{chart} {key}: the symbol at {}° is in pass {pass:?}'s file only, and not named",
-                    q.x
+        let named = |q: &Point| {
+            let n = q.x.round() as i64;
+            ONE_FILE_ONLY.iter().any(|&(c, k, m, o)| (c, k, m, o) == (chart, key, n, pass))
+        };
+        let (aside, mut rest): (Vec<Point>, Vec<Point>) = points.iter().map(Point::of).partition(named);
+        for &(c, k, m, o) in &ONE_FILE_ONLY {
+            if (c, k, o) == (chart, key, pass) {
+                let matched = aside.iter().filter(|q| q.x.round() as i64 == m).count();
+                assert_eq!(
+                    matched, 1,
+                    "{chart} {key}: ONE_FILE_ONLY's pass {pass:?} symbol at {m}° matches {matched}"
                 );
-                assert!(q.label.is_some(), "{chart} {key}: pass {pass:?}'s symbol at {}° isn't labeled", q.x);
             }
-            pair
-        })
-        .collect()
+        }
+        for q in &aside {
+            assert!(q.label.is_some(), "{chart} {key}: pass {pass:?}'s symbol at {}° isn't labeled", q.x);
+        }
+        rest.sort_by(|x, y| x.x.total_cmp(&y.x));
+        (aside, rest)
+    };
+    let (aside_a, a) = split(&p.a, Pass::A);
+    let (aside_b, b) = split(&p.b, Pass::B);
+    assert_eq!(
+        a.len(),
+        b.len(),
+        "{chart} {key}: pass A holds {} symbols and pass B {}, after setting aside ONE_FILE_ONLY's",
+        a.len(),
+        b.len()
+    );
+    let series_a: Vec<f64> = aside_a.iter().chain(&a).map(|q| q.x).collect();
+    let series_b: Vec<f64> = aside_b.iter().chain(&b).map(|q| q.x).collect();
+    let mut pairs: Vec<Pair> = a.into_iter().zip(b).map(|(a, b)| Pair { a: Some(a), b: Some(b) }).collect();
+    // The digitizing test compares only pairs read in both passes. A shift in the order behind an
+    // unread symbol would pair symbols it never compares, so each such pair must be mutual
+    // nearest neighbors in angle: no other symbol of either series as near as, or nearer than,
+    // its partner.
+    let nearest = |x: f64, partner: f64, series: &[f64]| {
+        let d = (x - partner).abs();
+        series.iter().filter(|&&y| (x - y).abs() <= d).count() == 1
+    };
+    for q in pairs.iter().filter(|q| !q.both_read()) {
+        let (a, b) = (q.a.as_ref().expect("paired").x, q.b.as_ref().expect("paired").x);
+        assert!(
+            nearest(a, b, &series_b) && nearest(b, a, &series_a),
+            "{chart} {key}: pass A's symbol at {a}° and pass B's at {b}° pair in order, but aren't one symbol"
+        );
+    }
+    pairs.extend(aside_a.into_iter().map(|q| Pair { a: Some(q), b: None }));
+    pairs.extend(aside_b.into_iter().map(|q| Pair { a: None, b: Some(q) }));
+    // In ascending angle, the set-aside symbols among the rest, as pairing by nominal angle had
+    // them.
+    let angle = |q: &Pair| q.a.as_ref().or(q.b.as_ref()).expect("a pair holds a symbol").x;
+    pairs.sort_by(|x, y| angle(x).total_cmp(&angle(y)));
+    pairs
 }
 
 /// Every chart's pairs, with the chart's name, the deflection's key where it has one, and the
@@ -353,6 +384,9 @@ fn gate_4_digitizing_the_passes_agree_at_every_point_both_read() {
     let mut failures = Vec::new();
     let mut by_class: BTreeMap<Class, usize> = BTreeMap::new();
     let mut one_pass = Vec::new();
+    // Each page 202 series' largest |Δα| and |Δcl| over its compared pairs, so the pairing's
+    // quality shows, not only that it passed.
+    let mut largest_202: Vec<(String, usize, f64, f64)> = Vec::new();
     for (chart, pair, tx, ty) in every_pair(&p) {
         if let Some((pass, q)) = pair.one_pass() {
             one_pass.push(format!("{chart}: {pass} only, ({}, {:?})", q.x, q.y));
@@ -366,11 +400,21 @@ fn gate_4_digitizing_the_passes_agree_at_every_point_both_read() {
         *by_class.entry(c).or_default() += 1;
         let (dx, dy) = ((a.x - b.x).abs(), (a.y() - b.y()).abs());
         println!("{chart}: {c:?} A ({}, {}) B ({}, {}) dx {dx:.4} dy {dy:.5}", a.x, a.y(), b.x, b.y());
+        if chart.starts_with("202-") {
+            match largest_202.iter_mut().find(|e| e.0 == chart) {
+                Some(e) => *e = (chart.clone(), e.1 + 1, e.2.max(dx), e.3.max(dy)),
+                None => largest_202.push((chart.clone(), 1, dx, dy)),
+            }
+        }
         if dx > tx || dy > ty {
             failures.push(format!("{chart}: {c:?} A ({}, {}) B ({}, {})", a.x, a.y(), b.x, b.y()));
         }
     }
     println!("both-read points by class: {by_class:?}");
+    println!("page 202, the largest differences per series over its compared pairs:");
+    for (series, n, dx, dy) in &largest_202 {
+        println!("  {series}: {n} pairs, largest |Δα| {dx:.4}°, largest |Δcl| {dy:.5}");
+    }
     println!("read in one pass only, out of everything in both (ruling 1):");
     for line in &one_pass {
         println!("  {line}");
@@ -1387,4 +1431,42 @@ fn gate_4_the_profile_is_pinned() {
     // Pinned in the commit that freezes docs/design/m7-strip-profile.rs.
     const PROFILE_SHA256: &str = "bb38e19ff54d865f3a00de11ed0b00dc87bd32d764917177e5deafff7dfb0225";
     assert_eq!(format!("{:x}", Sha256::digest(&bytes)), PROFILE_SHA256);
+}
+
+// ---- The pairing's own checks (the lead, 13 December, 20:53 UTC): no input file is read. ----
+
+/// Passes whose 202-zero −5° series hold the given symbols: (angle, read in that pass).
+fn synthetic(a: &[(f64, bool)], b: &[(f64, bool)]) -> Passes {
+    let series = |pass: &str, points: &[(f64, bool)]| {
+        let points: Vec<Value> = points
+            .iter()
+            .map(|&(x, read)| {
+                if read {
+                    serde_json::json!({ "x": x, "y": 0.1 * x, "read": "a" })
+                } else {
+                    serde_json::json!({ "x": x, "read": "unread" })
+                }
+            })
+            .collect();
+        serde_json::json!({ "pass": pass, "charts": { "202-zero": { "m5": points } } })
+    };
+    Passes { a: series("A", a), b: series("B", b) }
+}
+
+#[test]
+#[should_panic(expected = "aren't one symbol")]
+fn gate_4_pairing_refuses_a_series_shifted_behind_an_unread_symbol() {
+    // A = r1, unread, r2; B = r1, r2, unread. In order, A's unread symbol pairs with B's r2, but
+    // the nearest of A's symbols to B's r2 is A's r2.
+    let p = synthetic(&[(1.0, true), (2.1, false), (3.0, true)], &[(1.0, true), (3.0, true), (4.0, false)]);
+    deflection_pairs(&p, "202-zero", "m5");
+}
+
+#[test]
+fn gate_4_pairing_passes_a_clean_series() {
+    let p = synthetic(&[(1.0, true), (2.0, false), (3.0, true)], &[(1.02, true), (2.05, true), (2.98, true)]);
+    let pairs = deflection_pairs(&p, "202-zero", "m5");
+    let xs: Vec<(f64, f64)> =
+        pairs.iter().map(|q| (q.a.as_ref().unwrap().x, q.b.as_ref().unwrap().x)).collect();
+    assert_eq!(xs, [(1.0, 1.02), (2.0, 2.05), (3.0, 2.98)]);
 }
