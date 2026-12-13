@@ -52,47 +52,47 @@ impl FirstRunLayout {
     pub fn compute(width: u32, height: u32, has_notice: bool) -> Self {
         let vw = f64::from(width.max(1));
         let vh = f64::from(height.max(1));
-        let card_w = 620.0_f64.min(vw - 32.0).max(420.0);
-        let card_h = (if has_notice { 564.0_f64 } else { 516.0_f64 }).min(vh - 32.0);
+        let card_w = 780.0_f64.min(vw - 32.0).max(420.0);
+        let card_h = (if has_notice { 660.0_f64 } else { 620.0_f64 }).min(vh - 28.0);
         let x0 = ((vw - card_w) * 0.5).max(16.0);
-        let y0 = ((vh - card_h) * 0.5).max(16.0);
+        let y0 = ((vh - card_h) * 0.5).max(14.0);
         let card_rect = KurboRect::new(x0, y0, x0 + card_w, y0 + card_h);
 
-        let pad = 28.0;
+        let pad = 24.0;
         let inner_l = card_rect.x0 + pad;
         let inner_r = card_rect.x1 - pad;
         let inner_w = (inner_r - inner_l).max(260.0);
-        let mut y = card_rect.y0 + 22.0;
+        let mut y = card_rect.y0 + 18.0;
 
         // Wordmark + welcome copy
-        y += 66.0;
+        y += 62.0;
 
         let (notice_rect, notice_dismiss_rect) = if has_notice {
-            let nr = KurboRect::new(inner_l, y, inner_r, y + 40.0);
-            let dr = KurboRect::new(inner_r - 78.0, y + 6.0, inner_r - 8.0, y + 34.0);
-            y += 50.0;
+            let nr = KurboRect::new(inner_l, y, inner_r, y + 38.0);
+            let dr = KurboRect::new(inner_r - 78.0, y + 5.0, inner_r - 8.0, y + 33.0);
+            y += 46.0;
             (Some(nr), Some(dr))
         } else {
             (None, None)
         };
 
         // Streamed scenery notice block
-        y += 76.0;
+        y += 68.0;
 
         // Controls readiness row
-        let controls_rect = KurboRect::new(inner_l, y, inner_r, y + 48.0);
-        let calibrate_rect = KurboRect::new(inner_r - 148.0, y + 9.0, inner_r - 10.0, y + 39.0);
-        y += 60.0;
+        let controls_rect = KurboRect::new(inner_l, y, inner_r, y + 46.0);
+        let calibrate_rect = KurboRect::new(inner_r - 148.0, y + 8.0, inner_r - 10.0, y + 38.0);
+        y += 56.0;
 
         // Primary CTA row anchored near bottom
         let cta_h = 40.0;
-        let cta_y0 = card_rect.y1 - 24.0 - cta_h;
+        let cta_y0 = card_rect.y1 - 20.0 - cta_h;
         let hangar_w = 160.0;
         let hangar_rect = KurboRect::new(inner_l, cta_y0, inner_l + hangar_w, cta_y0 + cta_h);
         let start_rect = KurboRect::new(hangar_rect.x1 + 12.0, cta_y0, inner_r, cta_y0 + cta_h);
 
         // Attribution box fills between controls and CTAs
-        let attr_y1 = (cta_y0 - 14.0).max(y + 84.0);
+        let attr_y1 = (cta_y0 - 12.0).max(y + 84.0);
         let attribution_rect = KurboRect::new(inner_l, y, inner_l + inner_w, attr_y1);
 
         Self {
@@ -272,10 +272,10 @@ impl FirstRunSheet {
         scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::PAPER_0, None, &card_r);
         scene.stroke(&Stroke::new(tokens::STROKE_STRONG), Affine::IDENTITY, tokens::INK_0, None, &card_r);
 
-        let pad = 28.0;
+        let pad = 24.0;
         let inner_l = layout.card_rect.x0 + pad;
         let inner_r = layout.card_rect.x1 - pad;
-        let mut y = layout.card_rect.y0 + 22.0;
+        let mut y = layout.card_rect.y0 + 18.0;
 
         // Wordmark + welcome
         fonts.draw_text(
@@ -290,11 +290,11 @@ impl FirstRunSheet {
             scene,
             "Flight simulation with real-world elevation, streamed imagery, and physical aerodynamics.",
             inner_l,
-            y + 38.0,
+            y + 36.0,
             TextSpec::ui(tokens::TYPE_13, 500, tokens::INK_1),
             Some((inner_r - inner_l) as f32),
         );
-        y += 66.0;
+        y += 62.0;
 
         let focused = self.focused();
 
@@ -315,7 +315,7 @@ impl FirstRunSheet {
                 scene,
                 notice,
                 nr.x0 + 10.0,
-                nr.y0 + 11.0,
+                nr.y0 + 10.0,
                 TextSpec::ui(tokens::TYPE_12, 500, tokens::INK_0),
                 Some((dr.x0 - nr.x0 - 16.0) as f32),
             );
@@ -328,7 +328,7 @@ impl FirstRunSheet {
                 focused == FocusItem::DismissNotice,
                 self.hover_point.is_some_and(|p| dr.contains(p)),
             );
-            y += 50.0;
+            y += 46.0;
         }
 
         // Streamed scenery & offline notice
@@ -338,7 +338,7 @@ impl FirstRunSheet {
             scene,
             "Streamed scenery & offline cache",
             inner_l,
-            y + 8.0,
+            y + 7.0,
             TextSpec::ui(tokens::TYPE_13, 700, tokens::INK_0),
             None,
         );
@@ -346,15 +346,15 @@ impl FirstRunSheet {
             scene,
             "Terrain, buildings, imagery, and live METAR stream over HTTPS and cache locally. VectorFS continues offline using any cached tiles.",
             inner_l,
-            y + 26.0,
-            TextSpec::ui(tokens::TYPE_12, 400, tokens::INK_1).with_line_height(1.25),
+            y + 24.0,
+            TextSpec::ui(tokens::TYPE_12, 400, tokens::INK_1).with_line_height(1.2),
             Some((inner_r - inner_l) as f32),
         );
         fonts.draw_text(
             scene,
             &format!("Cache: {}", self.cache_path_label),
             inner_l,
-            y + 56.0,
+            y + 44.0,
             TextSpec::mono(tokens::TYPE_11, 500, tokens::INK_2),
             Some((inner_r - inner_l) as f32),
         );
@@ -414,8 +414,8 @@ impl FirstRunSheet {
             scene,
             &attr_text,
             layout.attribution_rect.x0 + 12.0,
-            layout.attribution_rect.y0 + 26.0,
-            TextSpec::ui(tokens::TYPE_11, 400, tokens::INK_2).with_line_height(1.25),
+            layout.attribution_rect.y0 + 24.0,
+            TextSpec::ui(9.5, 400, tokens::INK_2).with_line_height(1.15),
             Some((layout.attribution_rect.width() - 24.0) as f32),
         );
 

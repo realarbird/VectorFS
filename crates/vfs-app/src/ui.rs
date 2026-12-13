@@ -1747,6 +1747,11 @@ mod tests {
             capture.renderer_mut().add_overlay(Box::new(pass));
 
             for (name, screen) in screens {
+                let parent = match screen {
+                    UiScreen::WeatherTime => UiScreen::InFlight,
+                    _ => UiScreen::HangarHome,
+                };
+                handle.set_screen(parent);
                 handle.set_screen(screen);
                 let pixels = capture.frame(&inputs)?;
                 let changed = pixels

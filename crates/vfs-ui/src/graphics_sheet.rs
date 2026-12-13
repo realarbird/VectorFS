@@ -46,9 +46,9 @@ impl GraphicsPreset {
 
     pub const fn subtitle(self) -> &'static str {
         match self {
-            Self::Performance => "75% scale · fast reflections off",
-            Self::Balanced => "100% scale · sharpen & reflections on",
-            Self::Quality => "100% scale · full detail & reflections",
+            Self::Performance => "75% · reflections off",
+            Self::Balanced => "100% · sharpen & refl",
+            Self::Quality => "100% · full detail",
             Self::Custom => "Manual overrides active",
         }
     }
@@ -176,64 +176,64 @@ impl GraphicsAudioLayout {
     pub fn compute(width: u32, height: u32) -> Self {
         let vw = f64::from(width.max(1));
         let vh = f64::from(height.max(1));
-        let sheet_w = 560.0_f64.min(vw - 24.0).max(400.0);
+        let sheet_w = 640.0_f64.min(vw - 24.0).max(400.0);
         let sheet_rect = KurboRect::new(0.0, 0.0, sheet_w, vh);
 
-        let pad_x = 24.0;
+        let pad_x = 22.0;
         let inner_l = sheet_rect.x0 + pad_x;
         let inner_r = sheet_rect.x1 - pad_x;
         let inner_w = (inner_r - inner_l).max(240.0);
         let compact = vh < 760.0;
-        let mut y = if compact { 14.0 } else { 22.0 };
+        let mut y = if compact { 12.0 } else { 20.0 };
 
-        let back_rect = KurboRect::new(inner_l, y, inner_l + 116.0, y + 28.0);
-        y += 36.0;
+        let back_rect = KurboRect::new(inner_l, y, inner_l + 116.0, y + 26.0);
+        y += 32.0;
         // Title
-        y += if compact { 34.0 } else { 42.0 };
+        y += if compact { 32.0 } else { 40.0 };
 
         // Graphics preset cards (3 across)
         let card_gap = 8.0;
         let card_w = (inner_w - 2.0 * card_gap) / 3.0;
-        let card_h = if compact { 56.0 } else { 64.0 };
+        let card_h = if compact { 48.0 } else { 56.0 };
         let mut preset_rects = [KurboRect::ZERO; 3];
         for (i, slot) in preset_rects.iter_mut().enumerate() {
             let x0 = inner_l + (i as f64) * (card_w + card_gap);
             *slot = KurboRect::new(x0, y, x0 + card_w, y + card_h);
         }
-        y += card_h + if compact { 12.0 } else { 16.0 };
+        y += card_h + if compact { 8.0 } else { 14.0 };
 
         // Render scale buttons (5 across, below label)
-        y += 20.0;
+        y += 18.0;
         let scale_gap = 6.0;
         let scale_w = (inner_w - 4.0 * scale_gap) / 5.0;
-        let scale_h = 28.0;
+        let scale_h = 26.0;
         let mut scale_rects = [KurboRect::ZERO; 5];
         for (i, slot) in scale_rects.iter_mut().enumerate() {
             let x0 = inner_l + (i as f64) * (scale_w + scale_gap);
             *slot = KurboRect::new(x0, y, x0 + scale_w, y + scale_h);
         }
-        y += scale_h + 10.0;
+        y += scale_h + 8.0;
 
         // Toggles: Sharpen & Reflections
-        let row_h = 34.0;
+        let row_h = if compact { 30.0 } else { 34.0 };
         let sharpen_rect = KurboRect::new(inner_l, y, inner_r, y + row_h);
-        y += row_h + 6.0;
+        y += row_h + 5.0;
         let reflections_rect = KurboRect::new(inner_l, y, inner_r, y + row_h);
-        y += row_h + if compact { 14.0 } else { 18.0 };
+        y += row_h + if compact { 10.0 } else { 16.0 };
 
         // Audio section (mute toggle + plain caption)
-        y += 22.0;
+        y += 20.0;
         let mute_rect = KurboRect::new(inner_l, y, inner_r, y + row_h);
-        y += row_h + 24.0 + if compact { 8.0 } else { 12.0 };
+        y += row_h + 20.0 + if compact { 6.0 } else { 12.0 };
 
         // Scenery cache section
-        y += 58.0;
-        let clear_rect = KurboRect::new(inner_l, y, inner_l + 220.0, y + 32.0);
-        let clear_cancel_rect = KurboRect::new(clear_rect.x1 + 8.0, y, clear_rect.x1 + 96.0, y + 32.0);
-        y += 42.0;
+        y += 48.0;
+        let clear_rect = KurboRect::new(inner_l, y, inner_l + 220.0, y + 30.0);
+        let clear_cancel_rect = KurboRect::new(clear_rect.x1 + 8.0, y, clear_rect.x1 + 96.0, y + 30.0);
+        y += 38.0;
 
         // Attribution box fills remaining space down to bottom padding
-        let attr_bottom = (vh - 16.0).max(y + 90.0);
+        let attr_bottom = (vh - 14.0).max(y + 90.0);
         let attribution_rect = KurboRect::new(inner_l, y, inner_r, attr_bottom);
 
         Self {
@@ -665,7 +665,7 @@ impl GraphicsAudioSheet {
         );
 
         // Scenery cache section
-        let cache_hdr_y = layout.clear_rect.y0 - 54.0;
+        let cache_hdr_y = layout.clear_rect.y0 - 44.0;
         let rule2 = KurboLine::new(
             (layout.clear_rect.x0, cache_hdr_y - 6.0),
             (layout.sharpen_rect.x1, cache_hdr_y - 6.0),
@@ -691,7 +691,7 @@ impl GraphicsAudioSheet {
             scene,
             &self.state.cache_path_label,
             layout.clear_rect.x0,
-            cache_hdr_y + 20.0,
+            cache_hdr_y + 18.0,
             TextSpec::mono(tokens::TYPE_11, 500, tokens::INK_2),
             Some((layout.sharpen_rect.width()) as f32),
         );
@@ -701,7 +701,7 @@ impl GraphicsAudioSheet {
                 scene,
                 "Return to hangar to clear scenery cache",
                 layout.clear_rect.x0,
-                layout.clear_rect.y0 + 8.0,
+                layout.clear_rect.y0 + 7.0,
                 TextSpec::ui(tokens::TYPE_12, 500, tokens::INK_2),
                 None,
             );
@@ -710,7 +710,7 @@ impl GraphicsAudioSheet {
                 scene,
                 "Cleared when VectorFS next starts",
                 layout.clear_rect.x0,
-                layout.clear_rect.y0 + 8.0,
+                layout.clear_rect.y0 + 7.0,
                 TextSpec::ui(tokens::TYPE_12, 600, tokens::AVIONICS_GREEN),
                 None,
             );
@@ -750,7 +750,7 @@ impl GraphicsAudioSheet {
             scene,
             "Data & font attribution",
             layout.attribution_rect.x0 + 10.0,
-            layout.attribution_rect.y0 + 8.0,
+            layout.attribution_rect.y0 + 7.0,
             TextSpec::ui(tokens::TYPE_12, 700, tokens::INK_0),
             None,
         );
@@ -763,8 +763,8 @@ impl GraphicsAudioSheet {
             scene,
             &text,
             layout.attribution_rect.x0 + 10.0,
-            layout.attribution_rect.y0 + 26.0,
-            TextSpec::ui(tokens::TYPE_11, 400, tokens::INK_2).with_line_height(1.25),
+            layout.attribution_rect.y0 + 23.0,
+            TextSpec::ui(9.5, 400, tokens::INK_2).with_line_height(1.15),
             Some((layout.attribution_rect.width() - 20.0) as f32),
         );
     }
