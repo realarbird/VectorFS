@@ -213,6 +213,24 @@ pub(crate) fn flow(s: &Strip, v: Vec3, epsilon: Option<f64>) -> (f64, f64, f64) 
     (alpha, speed, den)
 }
 
+/// A strip's control terms at `commands` (item 3): each control's
+/// share × angle_per_command × command × factor(δ), the flaps' cl_max increment and its angle,
+/// and Glauert's moment × share × factor(δ) × δ, with δ = deflection_per_command × command.
+pub(crate) fn control_terms(system: &System, s: &Strip, polar: &Polar, commands: &Commands) -> ControlTerms {
+    let mut t = ControlTerms::default();
+    for &(c, share) in &s.controls {
+        let control = &system.controls[c];
+        let command = commands.of(control.kind);
+        let delta = control.deflection_per_command * command;
+        let factor = table(&control.large_deflection, delta, 1.0);
+        t.angle += share * control.angle_per_command * command * factor;
+        t.cl_max_increment += share * table(&control.cl_max_increment, delta, 0.0);
+        t.moment += control.glauert * share * factor * delta;
+    }
+    t.angle_shift = t.cl_max_increment / polar.lift_slope;
+    t
+}
+
 /// The evaluation-fixed parts of one solve.
 pub(crate) struct Context<'a> {
     pub(crate) system: &'a System,
@@ -235,18 +253,7 @@ impl Context<'_> {
 
     fn terms(&self, i: usize) -> ControlTerms {
         let s = &self.system.strips[i];
-        let mut t = ControlTerms::default();
-        for &(c, share) in &s.controls {
-            let control = &self.system.controls[c];
-            let command = self.commands.of(control.kind);
-            let delta = control.deflection_per_command * command;
-            let factor = table(&control.large_deflection, delta, 1.0);
-            t.angle += share * control.angle_per_command * command * factor;
-            t.cl_max_increment += share * table(&control.cl_max_increment, delta, 0.0);
-            t.moment += control.glauert * share * factor * delta;
-        }
-        t.angle_shift = t.cl_max_increment / self.polar(i).lift_slope;
-        t
+        control_terms(self.system, s, &self.polars[s.polar], self.commands)
     }
 
     /// The control terms, the onset-only line of each strip, and the linear system M Γ = rhs:

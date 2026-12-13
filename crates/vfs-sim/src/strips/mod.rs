@@ -9,4 +9,8 @@ mod solve;
 mod vortex;
 
 #[cfg(test)]
+mod checks;
+#[cfg(test)]
+mod fixture;
+#[cfg(test)]
 mod gate2;

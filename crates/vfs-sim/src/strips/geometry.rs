@@ -3,8 +3,10 @@
 //! evaluator's form of a definition, or of a test's strip sets (gate 2).
 use std::ops::Range;
 use vfs_core::fdlibm::oracle as fdlibm;
-use vfs_core::flight_model::StripControl;
-use vfs_core::math::{Vec3, add, cross, dot, scale, sub};
+use vfs_core::flight_model::{
+    LiftingSurfaceDefinition, LiftingSurfaceKind, PanelDefinition, StripAerodynamicsDefinition, StripControl,
+};
+use vfs_core::math::{Vec3, add, cross, dot, hypot, scale, sub};
 
 use super::section::{Polar, glauert_moment};
 use super::vortex::{AFT, Mirror, horseshoe};
@@ -112,10 +114,17 @@ pub(crate) struct System {
     /// line (item 5, question 5); the wing's isn't.
     pub(crate) bounded: bool,
     /// The fin's root image (proposal 4): each horseshoe reflected in z = z_root, its ends
-    /// swapped. Empty where the root is free.
-    pub(crate) root_images: Vec<[Vec3; 2]>,
+    /// swapped; per strip, None where its root is free.
+    pub(crate) root_images: Vec<Option<[Vec3; 2]>>,
     /// The velocity at control point i per unit circulation of strip j, [i n + j].
     pub(crate) influence: Vec<Vec3>,
+}
+
+/// A strip's horseshoe reflected in the plane z = `z` with its ends swapped (proposal 4): the
+/// root image's bound segment, M b → M a.
+pub(crate) fn root_image(s: &Strip, z: f64) -> [Vec3; 2] {
+    let mirror = |p: Vec3| [p[0], p[1], 2.0 * z - p[2]];
+    [mirror(s.b), mirror(s.a)]
 }
 
 impl System {
@@ -123,17 +132,24 @@ impl System {
         Self::new(Vec::new(), Vec::new(), false, None)
     }
 
+    /// Strips with their root images reflected in z = `root_plane_z`, or none.
     pub(crate) fn new(
         strips: Vec<Strip>,
         controls: Vec<Control>,
         bounded: bool,
         root_plane_z: Option<f64>,
     ) -> Self {
-        let mirror = |p: Vec3| [p[0], p[1], 2.0 * root_plane_z.unwrap_or(0.0) - p[2]];
-        let root_images = match root_plane_z {
-            Some(_) => strips.iter().map(|s| [mirror(s.b), mirror(s.a)]).collect(),
-            None => Vec::new(),
-        };
+        let root_images = strips.iter().map(|s| root_plane_z.map(|z| root_image(s, z))).collect();
+        Self::with_images(strips, controls, bounded, root_images)
+    }
+
+    pub(crate) fn with_images(
+        strips: Vec<Strip>,
+        controls: Vec<Control>,
+        bounded: bool,
+        root_images: Vec<Option<[Vec3; 2]>>,
+    ) -> Self {
+        assert_eq!(root_images.len(), strips.len(), "a root image, or none, per strip");
         let mut system = Self { strips, controls, bounded, root_images, influence: Vec::new() };
         let points: Vec<Vec3> = system.strips.iter().map(|s| s.control_point).collect();
         system.influence = system.influence_at(&points, false);
@@ -150,8 +166,8 @@ impl System {
         let s = &self.strips[j];
         let [wa, wb] = if weighted { s.leg_weights } else { [1.0, 1.0] };
         let mut v = horseshoe(p, s.a, s.b, AFT, wa, wb);
-        if let Some([ia, ib]) = self.root_images.get(j) {
-            v = add(v, horseshoe(p, *ia, *ib, AFT, wb, wa));
+        if let Some([ia, ib]) = self.root_images[j] {
+            v = add(v, horseshoe(p, ia, ib, AFT, wb, wa));
         }
         v
     }
@@ -162,8 +178,8 @@ impl System {
         let s = &self.strips[j];
         let [wa, wb] = if weighted { s.leg_weights } else { [1.0, 1.0] };
         let mut v = horseshoe(p, ground.point(s.b), ground.point(s.a), aft, wb, wa);
-        if let Some([ia, ib]) = self.root_images.get(j) {
-            v = add(v, horseshoe(p, ground.point(*ib), ground.point(*ia), aft, wa, wb));
+        if let Some([ia, ib]) = self.root_images[j] {
+            v = add(v, horseshoe(p, ground.point(ib), ground.point(ia), aft, wa, wb));
         }
         v
     }
@@ -257,6 +273,213 @@ impl Prepared {
             warning,
         }
     }
+}
+
+/// A panel's span, hypot(dy, dz), as the validation measures it.
+fn panel_span(p: &PanelDefinition) -> f64 {
+    hypot(&[
+        p.tip_leading_edge_m[1] - p.root_leading_edge_m[1],
+        p.tip_leading_edge_m[2] - p.root_leading_edge_m[2],
+    ])
+}
+
+/// The point at `t` from `a` to `b`, `b` itself at t = 1 so a panel's corners are exact.
+fn along(a: f64, b: f64, t: f64) -> f64 {
+    if t == 1.0 { b } else { a + t * (b - a) }
+}
+
+fn along3(a: Vec3, b: Vec3, t: f64) -> Vec3 {
+    [along(a[0], b[0], t), along(a[1], b[1], t), along(a[2], b[2], t)]
+}
+
+/// The plane of a surface's bound lines (proposal 3): x = ∫ c x_c/4 ds / ∫ c ds, in closed form
+/// per panel, c and x_c/4 both linear in s.
+pub(crate) fn bound_line_x(surface: &LiftingSurfaceDefinition) -> f64 {
+    let (mut moment, mut area) = (0.0, 0.0);
+    for p in &surface.panels {
+        let l = panel_span(p);
+        let (c0, c1) = (p.root_chord_m, p.tip_chord_m);
+        let x0 = p.root_leading_edge_m[0] - 0.25 * c0;
+        let x1 = p.tip_leading_edge_m[0] - 0.25 * c1;
+        let (dc, dx) = (c1 - c0, x1 - x0);
+        moment += l * (c0 * x0 + 0.5 * (c0 * dx + dc * x0) + dc * dx / 3.0);
+        area += l * 0.5 * (c0 + c1);
+    }
+    moment / area
+}
+
+/// The share of a span from `s0` to `s1` that a control from `start` to `end` covers.
+pub(crate) fn share(s0: f64, s1: f64, start: f64, end: f64) -> f64 {
+    (s1.min(end) - s0.max(start)).max(0.0) / (s1 - s0)
+}
+
+/// The fuselage band's weight of a wing leg at `y` for a strip `width` wide in y (proposal 4):
+/// the share of the interval of that width centered on it outside |y| < `half_width`.
+pub(crate) fn band_weight(y: f64, width: f64, half_width: f64) -> f64 {
+    ((y.abs() + 0.5 * width - half_width) / width).clamp(0.0, 1.0)
+}
+
+/// `prepare` (item 2): a definition's strips, bound lines, shares, band, influence and polars.
+/// It expects a definition the validation (step 1's `checked_definition`) accepts, and refuses
+/// only what it can't build.
+pub(crate) fn prepare(d: &StripAerodynamicsDefinition, wing_area: f64) -> Result<Prepared, String> {
+    let polars = d
+        .polars
+        .iter()
+        .map(|p| {
+            Polar::new(&p.alpha_rad, &p.cl, &p.cd, &p.cm_quarter_chord).map_err(|e| format!("{}: {e}", p.id))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut strips: [Vec<Strip>; 3] = Default::default();
+    let mut images: [Vec<Option<[Vec3; 2]>>; 3] = Default::default();
+    let mut controls: [Vec<Control>; 3] = Default::default();
+    let mut surfaces = Vec::new();
+    let mut warning = None;
+    let half_width = d.interference.fuselage_half_width_m;
+    for surface in &d.surfaces {
+        let k = match surface.kind {
+            LiftingSurfaceKind::Wing => WING,
+            LiftingSurfaceKind::HorizontalTail => TAIL,
+            LiftingSurfaceKind::Fin => FIN,
+        };
+        let first = surface.panels.first().ok_or_else(|| format!("{}: no panels", surface.id))?;
+        let offset = controls[k].len();
+        for c in &surface.controls {
+            controls[k].push(Control::new(
+                c.control,
+                c.chord_fraction,
+                c.deflection_per_command_rad,
+                c.angle_per_command_rad,
+                c.large_deflection.clone(),
+                c.cl_max_increment.clone(),
+            ));
+        }
+        // Each panel's strips, from its break's strip index (step 1's strip-edge check).
+        let spans: Vec<f64> = surface.panels.iter().map(panel_span).collect();
+        let total: f64 = spans.iter().sum();
+        let n = surface.strips as usize;
+        let mut counts = Vec::with_capacity(spans.len());
+        let (mut reached, mut last) = (0.0, 0);
+        for (i, l) in spans.iter().enumerate() {
+            reached += l;
+            let q = if i + 1 == spans.len() { n } else { ((reached * n as f64) / total).round() as usize };
+            if q <= last || q > n {
+                return Err(format!("{}: panel {i} holds no strip", surface.id));
+            }
+            counts.push(q - last);
+            last = q;
+        }
+        let x_bound = bound_line_x(surface);
+        // The wing's and half-tails' bound segments run +y, so a half that runs toward −y is
+        // taken tip to root; the fin's run root to tip.
+        let flip = surface.kind != LiftingSurfaceKind::Fin
+            && first.tip_leading_edge_m[1] < first.root_leading_edge_m[1];
+        let root_z = first.root_leading_edge_m[2];
+        let start = strips[k].len();
+        let mut s_start = 0.0;
+        for (p, (&l, &m)) in surface.panels.iter().zip(spans.iter().zip(&counts)) {
+            let polar = d
+                .polars
+                .iter()
+                .position(|q| q.id == p.polar)
+                .ok_or_else(|| format!("{}: polar {}", surface.id, p.polar))?;
+            let edge = |t: f64| along3(p.root_leading_edge_m, p.tip_leading_edge_m, t);
+            let chord = |t: f64| along(p.root_chord_m, p.tip_chord_m, t);
+            let quarter = |t: f64| {
+                let e = edge(t);
+                [e[0] - 0.25 * chord(t), e[1], e[2]]
+            };
+            for i in 0..m {
+                let (t0, t1) = (i as f64 / m as f64, (i + 1) as f64 / m as f64);
+                let tm = (2 * i + 1) as f64 / (2 * m) as f64;
+                let (e0, e1) = (edge(t0), edge(t1));
+                let (p0, p1) = ([x_bound, e0[1], e0[2]], [x_bound, e1[1], e1[2]]);
+                let (a, b, direction) = if flip {
+                    (p1, p0, sub(quarter(t0), quarter(t1)))
+                } else {
+                    (p0, p1, sub(quarter(t1), quarter(t0)))
+                };
+                let incidence = along(p.root_incidence_rad, p.tip_incidence_rad, tm);
+                let mut strip = Strip::new(a, b, quarter(tm), direction, chord(tm), incidence, polar);
+                let (s0, s1) = (s_start + t0 * l, s_start + t1 * l);
+                for (ci, c) in surface.controls.iter().enumerate() {
+                    let covered = share(s0, s1, c.span_start_m, c.span_end_m);
+                    if covered > 0.0 {
+                        strip.controls.push((offset + ci, covered));
+                    }
+                }
+                if k == WING {
+                    let width = (b[1] - a[1]).abs();
+                    strip.leg_weights =
+                        [band_weight(a[1], width, half_width), band_weight(b[1], width, half_width)];
+                }
+                images[k].push(surface.reflected_at_root.then(|| root_image(&strip, root_z)));
+                strips[k].push(strip);
+                // The warning strip: s0 ≤ station < s1, the surface's last strip taking its end.
+                if surface.id == d.stall_warning.surface && warning.is_none() {
+                    let station = d.stall_warning.span_station_m;
+                    let last_strip = strips[k].len() - start == n;
+                    if s0 <= station && (station < s1 || last_strip && station <= s1) {
+                        warning = Some(Warning {
+                            system: k,
+                            strip: strips[k].len() - 1,
+                            margin: d.stall_warning.margin_rad,
+                        });
+                    }
+                }
+            }
+            s_start += l;
+        }
+        surfaces.push((k, start..strips[k].len()));
+    }
+    let warning = warning.ok_or("the stall warning's surface and station hold no strip")?;
+    // The wing's reference numbers (item 2).
+    let wings: Vec<&PanelDefinition> =
+        d.surfaces.iter().filter(|s| s.kind == LiftingSurfaceKind::Wing).flat_map(|s| &s.panels).collect();
+    let half_span = wings
+        .iter()
+        .map(|p| p.root_leading_edge_m[1].abs().max(p.tip_leading_edge_m[1].abs()))
+        .fold(0.0, f64::max);
+    let (mut c2, mut c1) = (0.0, 0.0);
+    for p in &wings {
+        let (a, dc, l) = (p.root_chord_m, p.tip_chord_m - p.root_chord_m, panel_span(p));
+        c2 += l * (a * a + a * dc + dc * dc / 3.0);
+        c1 += l * (a + 0.5 * dc);
+    }
+    let (mut weight, mut mean) = (0.0, [0.0; 3]);
+    for s in &strips[WING] {
+        let area = s.chord * s.length;
+        weight += area;
+        mean = add(mean, scale(s.reference, area));
+    }
+    let reference = Reference {
+        area: wing_area,
+        span: 2.0 * half_span,
+        mac: c2 / c1,
+        mean_point: scale(mean, 1.0 / weight),
+    };
+    let [sw, st, sf] = strips;
+    let [iw, it, i_f] = images;
+    let [cw, ct, cf] = controls;
+    let systems = [
+        System::with_images(sw, cw, false, iw),
+        System::with_images(st, ct, true, it),
+        System::with_images(sf, cf, true, i_f),
+    ];
+    let body = Body {
+        drag_area: d.body.drag_area_m2,
+        drag_point: d.body.drag_point_m,
+        wing_height_roll: d.body.wing_height_roll_per_rad,
+    };
+    Ok(Prepared::new(
+        systems,
+        surfaces,
+        polars,
+        reference,
+        body,
+        d.interference.fin_sideslip_factor,
+        Some(warning),
+    ))
 }
 
 #[cfg(test)]
