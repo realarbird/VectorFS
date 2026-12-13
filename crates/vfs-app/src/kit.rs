@@ -1,11 +1,12 @@
 //! Runtime loading, terrain-seated placement, and dusk/night lighting of modular airport kit `.glb`
-//! structures (starting with Jackson Hole, KJAC).
+//! structures (curated Tier 1 `layout.toml` schema 1/2 and Tier 2 `procedural_kit` fixtures).
 //!
-//! Each standalone structure in `VFS_ASSETS_OUT/airports/KJAC/kit/` is uploaded as a static
-//! [`AircraftModelPass`] that casts into the terrain sun-shadow cascades. Structures stay hidden
-//! until `vfs-airport::place_kjac_kit` succeeds with non-`Stale` terrain samples across every
-//! footprint, and are re-placed whenever a newer terrain snapshot arrives (including `Parent` ->
-//! `Dem`/`Patched` and finer DEM zoom refinement).
+//! Each standalone structure under `$VFS_ASSETS_OUT/airports/<ICAO>/kit/` or
+//! `$VFS_ASSETS_OUT/airports/common/kit/` is uploaded as a static [`AircraftModelPass`] that casts
+//! into the terrain sun-shadow cascades. Structures stay hidden until `vfs_airport::place_kit`
+//! succeeds with non-`Stale` terrain samples across every footprint, and are re-placed whenever a
+//! newer terrain snapshot arrives (including `Parent` -> `Dem`/`Patched` and finer DEM zoom
+//! refinement).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -13,7 +14,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
-use vfs_airport::{KitError, Layout, PlacedStructure, place_kjac_kit};
+use vfs_airport::{
+    BuildingFootprint, EmissionProfile, KitError, Layout, PlacedStructure, layout_for, place_kit,
+    procedural_kit, resolve_kit_glb_path,
+};
 use vfs_core::geodesy::ned_basis;
 use vfs_core::math::DEG;
 use vfs_core::types::{TerrainQuality, TerrainSampler};
@@ -25,6 +29,7 @@ use vfs_render::glam::{DVec3, Vec3};
 use vfs_render::{GeometryPass, Gpu};
 use vfs_scenery::ExclusionPolygon;
 use vfs_world::airports::Airport;
+use vfs_world::pavement::PavementLayout;
 
 /// Minimum interval between re-placements when streamed tiles publish new snapshots after initial
 /// placement, matching the runway pass's 2-second cadence.
@@ -42,6 +47,18 @@ pub fn assets_root() -> Option<PathBuf> {
 
 fn kjac_assets_root_in(assets_out: &Path) -> Option<PathBuf> {
     assets_out.join("airports").join("KJAC").join("kit").is_dir().then(|| assets_out.to_path_buf())
+}
+
+/// The authored assets (`crate::locations`) when either `airports/<ICAO>/kit/` or
+/// `airports/common/kit/` exists.
+pub fn assets_root_for(icao: &str) -> Option<PathBuf> {
+    assets_root_for_in(crate::locations::get().assets.as_ref()?, icao)
+}
+
+fn assets_root_for_in(assets_out: &Path, icao: &str) -> Option<PathBuf> {
+    let has_airport = assets_out.join("airports").join(icao).join("kit").is_dir();
+    let has_common = assets_out.join("airports").join("common").join("kit").is_dir();
+    (has_airport || has_common).then(|| assets_out.to_path_buf())
 }
 
 /// Converts a [`PlacedStructure`]'s local-level Model-to-ECEF frame (`+X` forward, `+Y` up, `+Z`
@@ -92,7 +109,66 @@ pub fn beacon_angle_rad(sim_time_s: f64) -> f32 {
 }
 
 /// Dusk/night emissive luminance scaling (`cd/m²` per unit authored glTF `emissiveFactor`) for one
-/// KJAC kit structure. Backlit signage relies on `vfs-model` modulating by `emissiveTexture`.
+/// kit structure. Uses data-driven [`EmissionProfile`] when present (schema 2 / procedural kit),
+/// falling back to [`structure_emission`] when `profile` is `None` (schema 1, bit-identical).
+pub fn emission_for_profile(profile: Option<EmissionProfile>, id: &str, dusk: f32) -> Emission {
+    let Some(profile) = profile else {
+        return structure_emission(id, dusk);
+    };
+    let d = dusk.clamp(0.0, 1.0);
+    let mut emission = Emission::dark();
+    if d <= 0.0 {
+        return emission;
+    }
+    let mut set = |prefix: String, nits: f32| {
+        emission.lamps.insert(prefix, nits * d);
+    };
+    match profile {
+        EmissionProfile::None => {}
+        EmissionProfile::Tower => {
+            set(format!("{id}_cab_interior"), 70.0);
+            set(format!("{id}_beacon_lens_"), 450.0);
+            set(format!("{id}_obstruction_light"), 100.0);
+            set("common_atc_tower_cab_interior".to_owned(), 70.0);
+            set("common_atc_tower_beacon_lens_".to_owned(), 450.0);
+            set("common_atc_tower_obstruction_light".to_owned(), 100.0);
+        }
+        EmissionProfile::Beacon => {
+            set(format!("{id}_beacon_lens_"), 450.0);
+            set(format!("{id}_obstruction_light"), 100.0);
+            set("common_beacon_tower_beacon_lens_".to_owned(), 450.0);
+            set("common_beacon_tower_obstruction_light".to_owned(), 100.0);
+        }
+        EmissionProfile::Windsock => {
+            set(format!("{id}_obstruction_light"), 100.0);
+            set("common_windsock_obstruction_light".to_owned(), 100.0);
+        }
+        EmissionProfile::Hangar => {
+            set(format!("{id}_flood_hood_"), 120.0);
+            set(format!("{id}_sign_fascia"), 220.0);
+            set("common_ga_hangar_flood_hood_".to_owned(), 120.0);
+            set("common_ga_hangar_sign_fascia".to_owned(), 220.0);
+        }
+        EmissionProfile::Terminal => {
+            set(format!("{id}_interior_concourse"), 70.0);
+            set(format!("{id}_eave_flood_"), 120.0);
+            set(format!("{id}_sign_fascia"), 220.0);
+            set(format!("{id}_gate_sign_"), 220.0);
+            set("common_terminal_bay_interior_concourse".to_owned(), 70.0);
+            set("common_terminal_bay_eave_flood_".to_owned(), 120.0);
+        }
+        EmissionProfile::FuelFarm => {
+            set(format!("{id}_placard_"), 200.0);
+            set("common_fuel_farm_placard_".to_owned(), 200.0);
+        }
+        EmissionProfile::TaxiwaySigns => {
+            set(format!("{id}_face_"), 110.0);
+        }
+    }
+    emission
+}
+
+/// Legacy ID-based dusk/night emissive lookup for KJAC schema-1 structures.
 pub fn structure_emission(id: &str, dusk: f32) -> Emission {
     let d = dusk.clamp(0.0, 1.0);
     let mut emission = Emission::dark();
@@ -139,14 +215,28 @@ pub fn structure_emission(id: &str, dusk: f32) -> Emission {
 
 struct KitStructure {
     id: String,
+    emission_profile: Option<EmissionProfile>,
     controller: ModelController,
     true_heading_rad: Option<f64>,
     quality: Option<TerrainQuality>,
 }
 
-/// Manages the loaded KJAC airport building-kit passes and their terrain-refinement lifecycle.
+impl KitStructure {
+    fn has_beacon(&self) -> bool {
+        matches!(self.emission_profile, Some(EmissionProfile::Tower | EmissionProfile::Beacon))
+            || self.id == "kjac_tower_arff"
+    }
+
+    fn has_windsock(&self) -> bool {
+        matches!(self.emission_profile, Some(EmissionProfile::Windsock)) || self.id == "kjac_windsock"
+    }
+}
+
+/// Manages the loaded airport building-kit passes and their terrain-refinement lifecycle for a
+/// curated Tier 1 `Layout` or a Tier 2 procedural layout.
 pub struct AirportKit {
     assets_root: PathBuf,
+    layout: Layout,
     expected_count: usize,
     structures: Vec<KitStructure>,
     placed: bool,
@@ -175,21 +265,93 @@ impl AirportKit {
         Self::from_assets_root(gpu, view_layout, assets_root, add_pass)
     }
 
+    /// Loads the kit for `airport`: uses curated `vfs_airport::layout_for(&airport.icao)` when
+    /// available, otherwise falls back to Tier 2 `procedural_kit` once pavement has settled.
+    ///
+    /// Returns `Ok(None)` cleanly if the layout has no structures, `VFS_ASSETS_OUT` is unset, or
+    /// none of the layout's `.glb` files are built yet (soft-fail, never blocks flight start).
+    pub fn for_airport(
+        gpu: &Gpu,
+        view_layout: &wgpu::BindGroupLayout,
+        airport: &Airport,
+        pavement: Option<&PavementLayout>,
+        buildings: &[BuildingFootprint],
+        pavement_settled: bool,
+        add_pass: impl FnMut(Box<dyn GeometryPass>),
+    ) -> Result<Option<Self>> {
+        let Some(assets_root) = assets_root_for(&airport.icao) else {
+            return Ok(None);
+        };
+        Self::for_airport_in(
+            gpu,
+            view_layout,
+            assets_root,
+            airport,
+            pavement,
+            buildings,
+            pavement_settled,
+            add_pass,
+        )
+    }
+
+    /// Same as [`Self::for_airport`], with an explicit `assets_root` directory.
+    #[allow(clippy::too_many_arguments)]
+    pub fn for_airport_in(
+        gpu: &Gpu,
+        view_layout: &wgpu::BindGroupLayout,
+        assets_root: PathBuf,
+        airport: &Airport,
+        pavement: Option<&PavementLayout>,
+        buildings: &[BuildingFootprint],
+        pavement_settled: bool,
+        add_pass: impl FnMut(Box<dyn GeometryPass>),
+    ) -> Result<Option<Self>> {
+        let layout = match layout_for(&airport.icao)? {
+            Some(curated) => curated,
+            None => procedural_kit(airport, pavement, buildings, pavement_settled),
+        };
+        if layout.structures.is_empty() {
+            return Ok(None);
+        }
+        Self::from_layout_in(gpu, view_layout, assets_root, layout, add_pass)
+    }
+
     /// Loads the KJAC kit `.glb` assets from an explicit `assets_root` (containing `airports/KJAC/kit/*.glb`).
     pub fn from_assets_root(
         gpu: &Gpu,
         view_layout: &wgpu::BindGroupLayout,
         assets_root: PathBuf,
-        mut add_pass: impl FnMut(Box<dyn GeometryPass>),
+        add_pass: impl FnMut(Box<dyn GeometryPass>),
     ) -> Result<Option<Self>> {
         let layout = Layout::kjac()?;
-        let airport_dir = assets_root.join("airports").join(&layout.icao);
+        Self::from_layout_in(gpu, view_layout, assets_root, layout, add_pass)
+    }
+
+    /// Loads any validated schema-1 or schema-2 [`Layout`] from `assets_root`, resolving both
+    /// `airports/<ICAO>/kit/*.glb` and `airports/common/kit/*.glb` and soft-failing on missing
+    /// `.glb` files.
+    pub fn from_layout_in(
+        gpu: &Gpu,
+        view_layout: &wgpu::BindGroupLayout,
+        assets_root: PathBuf,
+        layout: Layout,
+        mut add_pass: impl FnMut(Box<dyn GeometryPass>),
+    ) -> Result<Option<Self>> {
+        layout.validate()?;
         let expected_count = layout.structures.len();
         let mut structures = Vec::with_capacity(expected_count);
         let mut missing = Vec::new();
+        let icao = layout.icao.clone();
 
         for spec in &layout.structures {
-            let glb_path = airport_dir.join(&spec.kit_glb);
+            let glb_path = match resolve_kit_glb_path(&assets_root, &icao, &spec.kit_glb) {
+                Ok(path) => path,
+                Err(error) => {
+                    log::warn!("{icao} airport kit: invalid path for '{}': {error}", spec.id);
+                    missing.push(spec.id.clone());
+                    continue;
+                }
+            };
             if !glb_path.is_file() {
                 missing.push(spec.id.clone());
                 continue;
@@ -205,13 +367,14 @@ impl AirportKit {
                     add_pass(Box::new(pass));
                     structures.push(KitStructure {
                         id: spec.id.clone(),
+                        emission_profile: spec.emission_profile,
                         controller,
                         true_heading_rad: None,
                         quality: None,
                     });
                 }
                 Err(error) => {
-                    log::warn!("KJAC airport kit: {} did not load: {error}", glb_path.display());
+                    log::warn!("{icao} airport kit: {} did not load: {error}", glb_path.display());
                     missing.push(spec.id.clone());
                 }
             }
@@ -219,31 +382,32 @@ impl AirportKit {
 
         if structures.is_empty() {
             log::warn!(
-                "KJAC airport kit: no kit models loaded from {} (missing/failed: {})",
-                airport_dir.display(),
+                "{icao} airport kit: no kit models loaded from {} (missing/failed: {})",
+                assets_root.display(),
                 missing.join(", ")
             );
             return Ok(None);
         }
         if !missing.is_empty() {
             log::warn!(
-                "KJAC airport kit: loaded {}/{} models from {} (missing: {})",
+                "{icao} airport kit: loaded {}/{} models from {} (missing: {})",
                 structures.len(),
                 expected_count,
-                airport_dir.display(),
+                assets_root.display(),
                 missing.join(", ")
             );
         } else {
             log::info!(
-                "KJAC airport kit: loaded {}/{} models from {}",
+                "{icao} airport kit: loaded {}/{} models from {}",
                 structures.len(),
                 expected_count,
-                airport_dir.display()
+                assets_root.display()
             );
         }
 
         Ok(Some(Self {
             assets_root,
+            layout,
             expected_count,
             structures,
             placed: false,
@@ -255,14 +419,15 @@ impl AirportKit {
         }))
     }
 
-    /// Resets placement state after an airport switch; hides structures immediately if leaving KJAC.
+    /// Resets placement state after an airport switch; hides structures immediately if leaving this
+    /// kit's airport.
     pub fn set_airport(&mut self, airport: &Airport) {
         self.settled = false;
         self.last_surface = None;
         self.last_attempt = None;
         self.last_dusk = None;
         self.logged_waiting = false;
-        if !airport.icao.eq_ignore_ascii_case("KJAC") {
+        if !airport.icao.eq_ignore_ascii_case(&self.layout.icao) {
             self.hide_all();
         }
     }
@@ -271,14 +436,11 @@ impl AirportKit {
     /// [`EXCLUSION_MARGIN_M`] so overlapping OSM building extrusions in `vfs-scenery` are
     /// suppressed. Returns an empty list for airports without loaded kit structures.
     pub fn exclusion_polygons(&self, airport: &Airport) -> Vec<ExclusionPolygon> {
-        if !airport.icao.eq_ignore_ascii_case("KJAC") || self.structures.is_empty() {
+        if !airport.icao.eq_ignore_ascii_case(&self.layout.icao) || self.structures.is_empty() {
             return Vec::new();
         }
         let loaded: BTreeSet<&str> = self.structures.iter().map(|s| s.id.as_str()).collect();
-        let Ok(layout) = Layout::kjac() else {
-            return Vec::new();
-        };
-        let Ok(footprints) = layout.structure_footprints(airport, EXCLUSION_MARGIN_M) else {
+        let Ok(footprints) = self.layout.structure_footprints(airport, EXCLUSION_MARGIN_M) else {
             return Vec::new();
         };
         footprints
@@ -288,7 +450,8 @@ impl AirportKit {
                 Ok(poly) => Some(poly),
                 Err(error) => {
                     log::warn!(
-                        "KJAC airport kit: skipping invalid exclusion footprint for '{}': {error}",
+                        "{} airport kit: skipping invalid exclusion footprint for '{}': {error}",
+                        self.layout.icao,
                         fp.id
                     );
                     None
@@ -298,7 +461,7 @@ impl AirportKit {
     }
 
     /// Re-places structures whenever `surface` changes (a new `Arc` published by `WorldTerrain`),
-    /// updates dusk emissives, and steps the rotating airport beacon and wind-aligned windsock.
+    /// updates dusk emissives, and steps rotating airport beacons and wind-aligned windsocks.
     ///
     /// Identical `Arc<dyn TerrainSampler>` snapshots are skipped in O(1) via [`Arc::ptr_eq`].
     /// Once initially placed, subsequent snapshot refinements are throttled to [`REPLACE_INTERVAL`]
@@ -312,7 +475,7 @@ impl AirportKit {
         sim_time_s: f64,
         force_place: bool,
     ) {
-        if !airport.icao.eq_ignore_ascii_case("KJAC") {
+        if !airport.icao.eq_ignore_ascii_case(&self.layout.icao) {
             if self.placed {
                 self.hide_all();
             }
@@ -327,11 +490,11 @@ impl AirportKit {
         if due {
             self.last_surface = Some(Arc::clone(&surface));
             self.last_attempt = Some(Instant::now());
-            match place_kjac_kit(airport, surface.as_ref(), &self.assets_root) {
+            match place_kit(&self.layout, airport, surface.as_ref(), &self.assets_root) {
                 Ok((_frame, placements)) => self.apply_placements(&placements),
                 Err(KitError::TerrainNotReady { id }) => {
                     if !self.logged_waiting {
-                        log::info!("KJAC airport kit: waiting for terrain under '{id}'");
+                        log::info!("{} airport kit: waiting for terrain under '{id}'", self.layout.icao);
                         self.logged_waiting = true;
                     }
                     if !self.placed {
@@ -340,7 +503,7 @@ impl AirportKit {
                 }
                 Err(error) => {
                     if !self.logged_waiting {
-                        log::warn!("KJAC airport kit: placement unavailable: {error}");
+                        log::warn!("{} airport kit: placement unavailable: {error}", self.layout.icao);
                         self.logged_waiting = true;
                     }
                     if !self.placed {
@@ -357,36 +520,40 @@ impl AirportKit {
         let dusk = dusk_factor(sun_elevation_sin(airport, sun_ecef));
         if self.last_dusk.is_none_or(|prev| (prev - dusk).abs() > 1e-3) {
             for structure in &self.structures {
-                structure.controller.set_emission(structure_emission(&structure.id, dusk));
+                structure.controller.set_emission(emission_for_profile(
+                    structure.emission_profile,
+                    &structure.id,
+                    dusk,
+                ));
             }
             self.last_dusk = Some(dusk);
         }
 
         for structure in &self.structures {
-            match structure.id.as_str() {
-                "kjac_tower_arff" => {
-                    let mut joints = JointValues::new();
-                    joints.set_part(
-                        "beacon_head",
-                        PartPose { slide: false, axis: Vec3::Y, amount: beacon_angle_rad(sim_time_s) },
-                    );
-                    structure.controller.set_joints(joints);
-                }
-                "kjac_windsock" => {
-                    if let Some(heading_rad) = structure.true_heading_rad {
-                        let mut joints = JointValues::new();
-                        joints.set_part(
-                            "windsock_swivel",
-                            PartPose {
-                                slide: false,
-                                axis: Vec3::Y,
-                                amount: windsock_yaw_rad(heading_rad, wind_from_deg),
-                            },
-                        );
-                        structure.controller.set_joints(joints);
-                    }
-                }
-                _ => {}
+            let mut joints = JointValues::new();
+            let mut animated = false;
+            if structure.has_beacon() {
+                joints.set_part(
+                    "beacon_head",
+                    PartPose { slide: false, axis: Vec3::Y, amount: beacon_angle_rad(sim_time_s) },
+                );
+                animated = true;
+            }
+            if structure.has_windsock()
+                && let Some(heading_rad) = structure.true_heading_rad
+            {
+                joints.set_part(
+                    "windsock_swivel",
+                    PartPose {
+                        slide: false,
+                        axis: Vec3::Y,
+                        amount: windsock_yaw_rad(heading_rad, wind_from_deg),
+                    },
+                );
+                animated = true;
+            }
+            if animated {
+                structure.controller.set_joints(joints);
             }
         }
     }
@@ -458,7 +625,8 @@ impl AirportKit {
     pub fn summary(&self) -> String {
         match self.worst_quality() {
             Some(quality) => format!(
-                "KJAC airport kit: {}/{} structures placed (loaded {}, worst terrain {:?}, {})",
+                "{} airport kit: {}/{} structures placed (loaded {}, worst terrain {:?}, {})",
+                self.layout.icao,
                 self.placed_count(),
                 self.expected_count,
                 self.loaded_count(),
@@ -466,7 +634,8 @@ impl AirportKit {
                 if self.settled { "settled" } else { "refining" }
             ),
             None => format!(
-                "KJAC airport kit: 0/{} structures placed (loaded {}, waiting for terrain)",
+                "{} airport kit: 0/{} structures placed (loaded {}, waiting for terrain)",
+                self.layout.icao,
                 self.expected_count,
                 self.loaded_count()
             ),
@@ -477,6 +646,7 @@ impl AirportKit {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use vfs_airport::place_kjac_kit;
     use vfs_core::types::{TerrainSample, TerrainSurface};
     use vfs_model::MODEL_TO_BODY_DMAT3;
     use vfs_render::{Capture, Exposure, FrameInputs};
@@ -891,6 +1061,138 @@ mod tests {
         );
         assert_eq!(masked.stats.buildings, 1, "unloaded T-hangars OSM building should remain");
         assert_eq!(masked.parts[0].feature_id, Some(2));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn emission_for_profile_is_data_driven_and_dark_in_daylight() {
+        for profile in [
+            EmissionProfile::None,
+            EmissionProfile::Tower,
+            EmissionProfile::Hangar,
+            EmissionProfile::Terminal,
+            EmissionProfile::Beacon,
+            EmissionProfile::Windsock,
+            EmissionProfile::FuelFarm,
+            EmissionProfile::TaxiwaySigns,
+        ] {
+            assert_eq!(
+                emission_for_profile(Some(profile), "test_item", 0.0),
+                Emission::dark(),
+                "{profile:?} must be dark in daylight"
+            );
+        }
+        assert_eq!(emission_for_profile(Some(EmissionProfile::None), "test_item", 1.0), Emission::dark());
+        assert!(
+            emission_for_profile(Some(EmissionProfile::Tower), "kbos_tower", 1.0).lamps["common_atc_tower_beacon_lens_"]
+                > 100.0
+        );
+        assert!(
+            emission_for_profile(Some(EmissionProfile::Beacon), "procedural_beacon_tower", 1.0).lamps["common_beacon_tower_beacon_lens_"]
+                > 100.0
+        );
+        assert!(
+            emission_for_profile(Some(EmissionProfile::Windsock), "procedural_windsock", 1.0).lamps["common_windsock_obstruction_light"]
+                > 50.0
+        );
+        assert!(
+            emission_for_profile(Some(EmissionProfile::Hangar), "kbos_hangar", 1.0).lamps["common_ga_hangar_flood_hood_"]
+                > 50.0
+        );
+        assert!(
+            emission_for_profile(Some(EmissionProfile::Terminal), "kbos_bay", 1.0).lamps["common_terminal_bay_interior_concourse"]
+                > 20.0
+        );
+        assert!(
+            emission_for_profile(Some(EmissionProfile::FuelFarm), "kbos_fuel", 1.0).lamps["common_fuel_farm_placard_"]
+                > 50.0
+        );
+        assert!(
+            emission_for_profile(Some(EmissionProfile::TaxiwaySigns), "kbos_signs", 1.0).lamps["kbos_signs_face_"]
+                > 50.0
+        );
+        // Legacy KJAC IDs remain bit-identical when emission_profile is None.
+        assert_eq!(
+            emission_for_profile(None, "kjac_terminal", 1.0),
+            structure_emission("kjac_terminal", 1.0)
+        );
+    }
+
+    #[test]
+    fn for_airport_skips_featured_and_unsettled_then_loads_common_kit_with_soft_fail() {
+        let Some(mut capture) = Capture::for_test(64, 64) else {
+            return;
+        };
+        let dir = std::env::temp_dir().join(format!("vfs-app-kit-step6a-test-{}", std::process::id()));
+        let common_kit_dir = dir.join("airports").join("common").join("kit");
+        std::fs::create_dir_all(&common_kit_dir).unwrap();
+        let glb = minimal_glb();
+        // Write only common_windsock.glb (omit common_beacon_tower.glb to test soft-fail!).
+        std::fs::write(common_kit_dir.join("common_windsock.glb"), &glb).unwrap();
+
+        let view_layout = capture.renderer_mut().view_layout().clone();
+        let kbos = find_airport("KBOS").unwrap();
+        // Featured table airport KBOS stays off Tier 2 -> Ok(None).
+        let kbos_kit = AirportKit::for_airport_in(
+            capture.gpu(),
+            &view_layout,
+            dir.clone(),
+            &kbos,
+            None,
+            &[],
+            true,
+            |_| {},
+        )
+        .unwrap();
+        assert!(kbos_kit.is_none(), "featured KBOS must stay off Tier 2");
+
+        // Non-featured airport with real runway geometry: unsettled returns Ok(None).
+        let mut non_featured = find_airport("KJAC").unwrap();
+        non_featured.icao = "TJAC".to_owned();
+        let unsettled_kit = AirportKit::for_airport_in(
+            capture.gpu(),
+            &view_layout,
+            dir.clone(),
+            &non_featured,
+            None,
+            &[],
+            false,
+            |_| {},
+        )
+        .unwrap();
+        assert!(unsettled_kit.is_none(), "unsettled airport must return Ok(None)");
+
+        // Once settled: loads common_windsock.glb and soft-fails cleanly on missing common_beacon_tower.glb.
+        let mut passes = Vec::new();
+        let mut kit = AirportKit::for_airport_in(
+            capture.gpu(),
+            &view_layout,
+            dir.clone(),
+            &non_featured,
+            None,
+            &[],
+            true,
+            |pass| passes.push(pass),
+        )
+        .unwrap()
+        .expect("common_windsock.glb loads while missing beacon soft-fails");
+        for pass in passes {
+            capture.renderer_mut().add_pass(pass);
+        }
+        assert_eq!(kit.loaded_count(), 1);
+        assert_eq!(kit.expected_count, 2);
+        assert_eq!(kit.exclusion_polygons(&non_featured).len(), 1);
+        assert!(kit.exclusion_polygons(&kbos).is_empty());
+
+        let dem: Arc<dyn TerrainSampler> =
+            Arc::new(ConstantSampler { height_ellipsoid: 1950.0, quality: TerrainQuality::Dem });
+        let [_, _, down] = ned_basis(non_featured.lat, non_featured.lon);
+        let sun_night = down;
+        kit.update(&non_featured, dem, sun_night, 210.0, 2.0, true);
+        assert!(kit.placed && kit.settled);
+        assert_eq!(kit.placed_count(), 1);
+        assert!(kit.summary().starts_with("TJAC airport kit: 1/2"));
 
         let _ = std::fs::remove_dir_all(&dir);
     }

@@ -1,0 +1,613 @@
+//! Tier 2 procedural airport fixture placement (`procedural_kit`) and exact 2D polygon/strip
+//! clearance geometry shared with `kit`'s placement tests.
+//!
+//! For non-featured airports with no curated `layout.toml`, places at most two deterministic
+//! airfield fixtures from the shared common kit (`common_windsock.glb` and
+//! `common_beacon_tower.glb`) once pavement and building footprints settle. Featured table
+//! airports stay off Tier 2 so each changes once in its own reviewed Step 6c.
+
+use vfs_core::math::DEG;
+use vfs_world::airports::{Airport, metres_per_radian};
+use vfs_world::pavement::{Apron, PavementLayout, Taxiway};
+
+use crate::geometry::strips;
+use crate::kit::{EmissionProfile, Layout, RunwayFrame, RunwaySpec, StructureSpec, footprint_corners_at};
+
+/// Featured table airports excluded from Tier 2 procedural placement so each changes only in its
+/// own curated Step 6c layout with dedicated user sign-off.
+pub const FEATURED_AIRPORT_ICAOS: &[&str] = &["KJAC", "KBOS", "KJFK", "KLAX", "EGLL", "RJTT"];
+
+/// Runway paved shoulder width outside the painted strip edge, in metres (`geometry::EDGE_LIGHT_SETBACK`).
+pub const RUNWAY_SHOULDER_M: f64 = 3.0;
+/// Minimum clearance from the windsock footprint to every runway strip edge (including shoulder), metres.
+pub const WINDSOCK_RUNWAY_CLEARANCE_M: f64 = 20.0;
+/// Minimum clearance from the windsock footprint to every settled pavement polygon/taxiway edge, metres.
+pub const WINDSOCK_PAVEMENT_CLEARANCE_M: f64 = 20.0;
+/// Minimum clearance from the windsock footprint to every settled OSM building footprint, metres.
+pub const WINDSOCK_BUILDING_CLEARANCE_M: f64 = 10.0;
+/// Minimum clearance from the beacon tower footprint to every runway centerline (ICAO Annex 14 / FAA C/D-III), metres.
+pub const BEACON_CENTERLINE_CLEARANCE_M: f64 = 150.0;
+/// Minimum clearance from the beacon tower footprint to every settled pavement polygon/taxiway edge, metres.
+pub const BEACON_PAVEMENT_CLEARANCE_M: f64 = 25.0;
+/// Minimum clearance from the beacon tower footprint to every settled OSM building footprint, metres.
+pub const BEACON_BUILDING_CLEARANCE_M: f64 = 10.0;
+/// Minimum separation between procedurally placed fixtures so they never crowd each other, metres.
+const FIXTURE_PAIR_CLEARANCE_M: f64 = 20.0;
+
+const WINDSOCK_FOOTPRINT_X_M: f64 = 6.0;
+const WINDSOCK_FOOTPRINT_Z_M: f64 = 4.2;
+const WINDSOCK_HEIGHT_Y_M: f64 = 6.8;
+
+const BEACON_FOOTPRINT_X_M: f64 = 6.0;
+const BEACON_FOOTPRINT_Z_M: f64 = 6.0;
+const BEACON_HEIGHT_Y_M: f64 = 18.0;
+
+/// Returns `true` if `icao` is one of the six featured table airports excluded from Tier 2.
+pub fn is_featured_airport(icao: &str) -> bool {
+    FEATURED_AIRPORT_ICAOS.iter().any(|featured| icao.eq_ignore_ascii_case(featured))
+}
+
+/// Horizontal geodetic polygon footprint (`[(lat_rad, lon_rad), ...]`) of a settled OSM building.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BuildingFootprint {
+    /// Geodetic vertices `(lat_rad, lon_rad)` in ring order (open or closed).
+    pub ring: Vec<(f64, f64)>,
+}
+
+/// Borrowed view of settled taxiway corridors and apron polygons used for procedural clearance checks.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct PavementObstacles<'a> {
+    pub taxiways: &'a [Taxiway],
+    pub aprons: &'a [Apron],
+}
+
+impl<'a> From<&'a PavementLayout> for PavementObstacles<'a> {
+    fn from(layout: &'a PavementLayout) -> Self {
+        Self { taxiways: layout.taxiways(), aprons: layout.aprons() }
+    }
+}
+
+/// Computes a deterministic Tier 2 procedural layout (at most a windsock and a rotating beacon tower
+/// from `airports/common/kit/`) for any non-featured airport once pavement and building footprints
+/// have settled.
+///
+/// Returns an empty schema-2 [`Layout`] (zero structures) when:
+/// - `settled` is `false` (fixtures are placed once per flight from settled data only),
+/// - `airport` is one of the six [`FEATURED_AIRPORT_ICAOS`],
+/// - `airport` has no valid catalogue runway strips, or
+/// - no candidate spot satisfies every runway, pavement, and building clearance bound.
+///
+/// When `pavement` is `None` (offline or refused pavement), clears runway strips and `buildings`
+/// only.
+pub fn procedural_kit(
+    airport: &Airport,
+    pavement: Option<&PavementLayout>,
+    buildings: &[BuildingFootprint],
+    settled: bool,
+) -> Layout {
+    procedural_kit_with_obstacles(airport, pavement.map(PavementObstacles::from), buildings, settled)
+}
+
+/// Same as [`procedural_kit`], accepting borrowed [`PavementObstacles`] directly (for synthetic
+/// tests or callers holding taxiway/apron slices outside [`PavementLayout`]).
+pub fn procedural_kit_with_obstacles(
+    airport: &Airport,
+    pavement: Option<PavementObstacles<'_>>,
+    buildings: &[BuildingFootprint],
+    settled: bool,
+) -> Layout {
+    let mut layout = empty_schema2_layout(airport);
+    if !settled || is_featured_airport(&airport.icao) {
+        return layout;
+    }
+    let Some((primary_frame, obstacles)) = ProjectedObstacles::build(airport, pavement, buildings) else {
+        return layout;
+    };
+
+    // 1. Primary windsock near the primary (longest) runway's touchdown zone (~300 m from primary threshold).
+    let windsock = place_windsock(&primary_frame, &obstacles);
+    let windsock_quad = windsock.as_ref().map(|(_, quad)| *quad);
+    if let Some((spec, _)) = windsock {
+        layout.structures.push(spec);
+    }
+
+    // 2. Rotating aerodrome beacon outside the 150 m centerline strip and pavement/building setbacks.
+    if let Some(spec) = place_beacon(&primary_frame, &obstacles, windsock_quad.as_ref()) {
+        layout.structures.push(spec);
+    }
+
+    layout
+}
+
+fn empty_schema2_layout(airport: &Airport) -> Layout {
+    let primary = primary_runway_frame(airport);
+    let (datum_lat_deg, datum_lon_deg, heading_deg, runway) = match primary {
+        Some((frame, id_primary, id_reciprocal)) => (
+            frame.mid_lat_rad / DEG,
+            frame.mid_lon_rad / DEG,
+            frame.heading_rad / DEG,
+            RunwaySpec { id_primary, id_reciprocal, length_m: frame.length_m, width_m: frame.width_m },
+        ),
+        None => (
+            airport.lat / DEG,
+            airport.lon / DEG,
+            0.0,
+            RunwaySpec {
+                id_primary: String::new(),
+                id_reciprocal: String::new(),
+                length_m: 1.0,
+                width_m: 1.0,
+            },
+        ),
+    };
+    Layout {
+        schema_version: 2,
+        icao: airport.icao.clone(),
+        name: airport.name.clone(),
+        region: String::new(),
+        datum_lat_deg,
+        datum_lon_deg,
+        datum_elevation_m: airport.elevation,
+        runway_true_heading_deg: heading_deg,
+        runway,
+        structures: Vec::new(),
+    }
+}
+
+/// Picks the longest valid catalogue runway strip deterministically (tie-breaking by designator).
+fn primary_runway_frame(airport: &Airport) -> Option<(RunwayFrame, String, String)> {
+    let mut best: Option<(RunwayFrame, String, String)> = None;
+    for strip in strips(&airport.runways) {
+        let Ok(frame) = RunwayFrame::from_catalogue(airport, &strip.near.id, &strip.far.id) else {
+            continue;
+        };
+        let replace = match &best {
+            None => true,
+            Some((best_frame, best_p, best_r)) => {
+                if (frame.length_m - best_frame.length_m).abs() > 1e-6 {
+                    frame.length_m > best_frame.length_m
+                } else {
+                    (&strip.near.id, &strip.far.id) < (best_p, best_r)
+                }
+            }
+        };
+        if replace {
+            best = Some((frame, strip.near.id.clone(), strip.far.id.clone()));
+        }
+    }
+    best
+}
+
+struct ProjectedRunway {
+    center_a: [f64; 2],
+    center_b: [f64; 2],
+    strip_quad: [[f64; 2]; 4],
+}
+
+struct ProjectedCorridor {
+    points: Vec<[f64; 2]>,
+    half_width_m: f64,
+}
+
+struct ProjectedObstacles {
+    origin_lat_rad: f64,
+    origin_lon_rad: f64,
+    metres_lat: f64,
+    metres_lon: f64,
+    runways: Vec<ProjectedRunway>,
+    corridors: Vec<ProjectedCorridor>,
+    aprons: Vec<Vec<Vec<[f64; 2]>>>,
+    buildings: Vec<Vec<[f64; 2]>>,
+}
+
+impl ProjectedObstacles {
+    fn build(
+        airport: &Airport,
+        pavement: Option<PavementObstacles<'_>>,
+        buildings: &[BuildingFootprint],
+    ) -> Option<(RunwayFrame, Self)> {
+        let (primary_frame, _, _) = primary_runway_frame(airport)?;
+        let origin_lat_rad = primary_frame.mid_lat_rad;
+        let origin_lon_rad = primary_frame.mid_lon_rad;
+        let [metres_lat, metres_lon] = metres_per_radian(origin_lat_rad);
+        let project = |lat_rad: f64, lon_rad: f64| -> [f64; 2] {
+            [(lon_rad - origin_lon_rad) * metres_lon, (lat_rad - origin_lat_rad) * metres_lat]
+        };
+
+        let mut runways = Vec::new();
+        for strip in strips(&airport.runways) {
+            let Ok(rf) = RunwayFrame::from_catalogue(airport, &strip.near.id, &strip.far.id) else {
+                continue;
+            };
+            let center_a = project(rf.start_lat_rad, rf.start_lon_rad);
+            let center_b = project(rf.end_lat_rad, rf.end_lon_rad);
+            let half_l = 0.5 * rf.length_m;
+            let half_w = 0.5 * rf.width_m + RUNWAY_SHOULDER_M;
+            let strip_corners = [
+                rf.geodetic_at(-half_l, -half_w),
+                rf.geodetic_at(half_l, -half_w),
+                rf.geodetic_at(half_l, half_w),
+                rf.geodetic_at(-half_l, half_w),
+            ];
+            let strip_quad = strip_corners.map(|(lat, lon)| project(lat, lon));
+            runways.push(ProjectedRunway { center_a, center_b, strip_quad });
+        }
+        if runways.is_empty() {
+            return None;
+        }
+
+        let mut corridors = Vec::new();
+        let mut aprons = Vec::new();
+        if let Some(pav) = pavement {
+            for twy in pav.taxiways {
+                if twy.points.len() >= 2 && twy.width_m.is_finite() && twy.width_m > 0.0 {
+                    let points = twy.points.iter().map(|pt| project(pt[0], pt[1])).collect();
+                    corridors.push(ProjectedCorridor { points, half_width_m: 0.5 * twy.width_m });
+                }
+            }
+            for apron in pav.aprons {
+                if apron.rings.is_empty() {
+                    continue;
+                }
+                let mut rings = Vec::with_capacity(apron.rings.len());
+                for ring in &apron.rings {
+                    let closed = close_ring_projected(ring.iter().map(|pt| project(pt[0], pt[1])));
+                    if closed.len() >= 4 {
+                        rings.push(closed);
+                    }
+                }
+                if !rings.is_empty() {
+                    aprons.push(rings);
+                }
+            }
+        }
+
+        let mut projected_buildings = Vec::new();
+        for bld in buildings {
+            let closed = close_ring_projected(bld.ring.iter().map(|&(lat, lon)| project(lat, lon)));
+            if closed.len() >= 4 {
+                projected_buildings.push(closed);
+            }
+        }
+
+        Some((
+            primary_frame,
+            Self {
+                origin_lat_rad,
+                origin_lon_rad,
+                metres_lat,
+                metres_lon,
+                runways,
+                corridors,
+                aprons,
+                buildings: projected_buildings,
+            },
+        ))
+    }
+
+    fn project(&self, lat_rad: f64, lon_rad: f64) -> [f64; 2] {
+        [(lon_rad - self.origin_lon_rad) * self.metres_lon, (lat_rad - self.origin_lat_rad) * self.metres_lat]
+    }
+
+    fn candidate_quad(
+        &self,
+        lat_rad: f64,
+        lon_rad: f64,
+        heading_rad: f64,
+        footprint_x_m: f64,
+        footprint_z_m: f64,
+    ) -> [[f64; 2]; 4] {
+        let corners =
+            footprint_corners_at(lat_rad, lon_rad, heading_rad, 0.5 * footprint_x_m, 0.5 * footprint_z_m);
+        corners.map(|(lat, lon)| self.project(lat, lon))
+    }
+
+    fn min_runway_strip_clearance(&self, quad: &[[f64; 2]; 4]) -> f64 {
+        self.runways.iter().map(|r| quad_to_quad_distance(quad, &r.strip_quad)).fold(f64::INFINITY, f64::min)
+    }
+
+    fn min_runway_centerline_clearance(&self, quad: &[[f64; 2]; 4]) -> f64 {
+        self.runways
+            .iter()
+            .map(|r| segment_to_quad_distance(r.center_a, r.center_b, quad))
+            .fold(f64::INFINITY, f64::min)
+    }
+
+    fn min_pavement_clearance(&self, quad: &[[f64; 2]; 4]) -> f64 {
+        let mut min_d = f64::INFINITY;
+        for corridor in &self.corridors {
+            for seg in corridor.points.windows(2) {
+                let d = (segment_to_quad_distance(seg[0], seg[1], quad) - corridor.half_width_m).max(0.0);
+                min_d = min_d.min(d);
+            }
+        }
+        for rings in &self.aprons {
+            min_d = min_d.min(quad_to_multipolygon_clearance(quad, rings));
+        }
+        min_d
+    }
+
+    fn min_building_clearance(&self, quad: &[[f64; 2]; 4]) -> f64 {
+        self.buildings.iter().map(|ring| quad_to_polygon_clearance(quad, ring)).fold(f64::INFINITY, f64::min)
+    }
+}
+
+fn close_ring_projected(iter: impl Iterator<Item = [f64; 2]>) -> Vec<[f64; 2]> {
+    let mut ring: Vec<[f64; 2]> = iter.filter(|p| p[0].is_finite() && p[1].is_finite()).collect();
+    if ring.len() < 3 {
+        return Vec::new();
+    }
+    if ring.first() != ring.last() {
+        ring.push(ring[0]);
+    }
+    ring
+}
+
+fn place_windsock(
+    primary: &RunwayFrame,
+    obstacles: &ProjectedObstacles,
+) -> Option<(StructureSpec, [[f64; 2]; 4])> {
+    let half_l = 0.5 * primary.length_m;
+    let clamp_l = (0.45 * primary.length_m).max(0.0);
+    let tdz_inset = 300.0_f64.min(0.35 * primary.length_m);
+    let primary_tdz = -half_l + tdz_inset;
+    let recip_tdz = half_l - tdz_inset;
+
+    let mut along_candidates = Vec::new();
+    for delta in [0.0, 60.0, -60.0, 120.0, -120.0, 200.0, -180.0, 300.0] {
+        along_candidates.push((primary_tdz + delta).clamp(-clamp_l, clamp_l));
+    }
+    for delta in [0.0, -60.0, 60.0, -120.0, 120.0] {
+        along_candidates.push((recip_tdz + delta).clamp(-clamp_l, clamp_l));
+    }
+
+    let base_cross = (0.5 * primary.width_m + 45.0).max(65.0);
+    let cross_deltas = [0.0, 20.0, 45.0, 75.0, 110.0, 150.0];
+    let heading_rad = primary.heading_rad;
+
+    for along_m in along_candidates {
+        for delta_cross in cross_deltas {
+            let abs_cross = base_cross + delta_cross;
+            let mut best_side: Option<(f64, f64, f64, [[f64; 2]; 4])> = None;
+            for sign in [1.0_f64, -1.0_f64] {
+                let (lat_rad, lon_rad) = primary.geodetic_at(along_m, sign * abs_cross);
+                let quad = obstacles.candidate_quad(
+                    lat_rad,
+                    lon_rad,
+                    heading_rad,
+                    WINDSOCK_FOOTPRINT_X_M,
+                    WINDSOCK_FOOTPRINT_Z_M,
+                );
+                let rwy_d = obstacles.min_runway_strip_clearance(&quad);
+                if rwy_d < WINDSOCK_RUNWAY_CLEARANCE_M {
+                    continue;
+                }
+                let pav_d = obstacles.min_pavement_clearance(&quad);
+                if pav_d < WINDSOCK_PAVEMENT_CLEARANCE_M {
+                    continue;
+                }
+                let bld_d = obstacles.min_building_clearance(&quad);
+                if bld_d < WINDSOCK_BUILDING_CLEARANCE_M {
+                    continue;
+                }
+                let score = rwy_d.min(pav_d).min(bld_d);
+                if best_side.as_ref().is_none_or(|(best_score, ..)| score > *best_score + 1e-6) {
+                    best_side = Some((score, lat_rad, lon_rad, quad));
+                }
+            }
+            if let Some((_, lat_rad, lon_rad, quad)) = best_side {
+                return Some((
+                    StructureSpec::geodetic(
+                        "procedural_windsock",
+                        "common/kit/common_windsock.glb",
+                        "Procedural Airfield Windsock",
+                        lat_rad / DEG,
+                        lon_rad / DEG,
+                        heading_rad / DEG,
+                        WINDSOCK_FOOTPRINT_X_M,
+                        WINDSOCK_FOOTPRINT_Z_M,
+                        WINDSOCK_HEIGHT_Y_M,
+                        Some(EmissionProfile::Windsock),
+                    ),
+                    quad,
+                ));
+            }
+        }
+    }
+    None
+}
+
+fn place_beacon(
+    primary: &RunwayFrame,
+    obstacles: &ProjectedObstacles,
+    windsock_quad: Option<&[[f64; 2]; 4]>,
+) -> Option<StructureSpec> {
+    let clamp_l = (0.45 * primary.length_m).max(0.0);
+    let along_candidates: [f64; 7] = [0.0, -150.0, 150.0, -300.0, 300.0, -450.0, 450.0];
+    // Footprint half-diagonal is ~4.25 m, so 165 m lateral offset exceeds 150 m centerline setback cleanly.
+    let cross_candidates = [165.0, 200.0, 240.0, 290.0, 350.0, 420.0, 500.0];
+    let heading_rad = primary.heading_rad;
+
+    for raw_along in along_candidates {
+        let along_m = raw_along.clamp(-clamp_l, clamp_l);
+        for abs_cross in cross_candidates {
+            let mut best_side: Option<(f64, f64, f64)> = None;
+            for sign in [1.0_f64, -1.0_f64] {
+                let (lat_rad, lon_rad) = primary.geodetic_at(along_m, sign * abs_cross);
+                let quad = obstacles.candidate_quad(
+                    lat_rad,
+                    lon_rad,
+                    heading_rad,
+                    BEACON_FOOTPRINT_X_M,
+                    BEACON_FOOTPRINT_Z_M,
+                );
+                let cl_d = obstacles.min_runway_centerline_clearance(&quad);
+                if cl_d < BEACON_CENTERLINE_CLEARANCE_M {
+                    continue;
+                }
+                let strip_d = obstacles.min_runway_strip_clearance(&quad);
+                if strip_d < WINDSOCK_RUNWAY_CLEARANCE_M {
+                    continue;
+                }
+                let pav_d = obstacles.min_pavement_clearance(&quad);
+                if pav_d < BEACON_PAVEMENT_CLEARANCE_M {
+                    continue;
+                }
+                let bld_d = obstacles.min_building_clearance(&quad);
+                if bld_d < BEACON_BUILDING_CLEARANCE_M {
+                    continue;
+                }
+                if let Some(ws) = windsock_quad
+                    && quad_to_quad_distance(&quad, ws) < FIXTURE_PAIR_CLEARANCE_M
+                {
+                    continue;
+                }
+                let score = cl_d.min(pav_d).min(bld_d);
+                if best_side.as_ref().is_none_or(|(best_score, ..)| score > *best_score + 1e-6) {
+                    best_side = Some((score, lat_rad, lon_rad));
+                }
+            }
+            if let Some((_, lat_rad, lon_rad)) = best_side {
+                return Some(StructureSpec::geodetic(
+                    "procedural_beacon_tower",
+                    "common/kit/common_beacon_tower.glb",
+                    "Procedural Rotating Aerodrome Beacon",
+                    lat_rad / DEG,
+                    lon_rad / DEG,
+                    heading_rad / DEG,
+                    BEACON_FOOTPRINT_X_M,
+                    BEACON_FOOTPRINT_Z_M,
+                    BEACON_HEIGHT_Y_M,
+                    Some(EmissionProfile::Beacon),
+                ));
+            }
+        }
+    }
+    None
+}
+
+// ---------------------------------------------------------------------------
+// Exact 2D polygon/segment/quad clearance helpers (shared with kit.rs tests)
+// ---------------------------------------------------------------------------
+
+pub(crate) fn seg_distance_2d(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let len2 = dx * dx + dy * dy;
+    let t =
+        if len2 == 0.0 { 0.0 } else { (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2).clamp(0.0, 1.0) };
+    (p[0] - a[0] - t * dx).hypot(p[1] - a[1] - t * dy)
+}
+
+fn cross_2d(a: [f64; 2], b: [f64; 2], p: [f64; 2]) -> f64 {
+    (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+}
+
+pub(crate) fn segments_intersect_2d(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> bool {
+    let (ab_c, ab_d) = (cross_2d(a, b, c), cross_2d(a, b, d));
+    let (cd_a, cd_b) = (cross_2d(c, d, a), cross_2d(c, d, b));
+    let spans = |x: f64, y: f64| (x <= 0.0 && y >= 0.0) || (x >= 0.0 && y <= 0.0);
+    spans(ab_c, ab_d)
+        && spans(cd_a, cd_b)
+        && (0..2).all(|i| a[i].min(b[i]) <= c[i].max(d[i]) && c[i].min(d[i]) <= a[i].max(b[i]))
+}
+
+pub(crate) fn point_in_ring_2d(p: [f64; 2], closed_ring: &[[f64; 2]]) -> bool {
+    let mut inside = false;
+    for edge in closed_ring.windows(2) {
+        let (a, b) = (edge[0], edge[1]);
+        if (a[1] > p[1]) != (b[1] > p[1]) && p[0] < a[0] + (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) {
+            inside = !inside;
+        }
+    }
+    inside
+}
+
+pub(crate) fn close_quad(corners: [[f64; 2]; 4]) -> [[f64; 2]; 5] {
+    [corners[0], corners[1], corners[2], corners[3], corners[0]]
+}
+
+/// Exact minimum distance between a 2D line segment `[a, b]` and a closed polygon `quad` (`0.0` if
+/// intersecting or inside).
+pub(crate) fn segment_to_quad_distance(a: [f64; 2], b: [f64; 2], quad: &[[f64; 2]; 4]) -> f64 {
+    let ring = close_quad(*quad);
+    for edge in ring.windows(2) {
+        if segments_intersect_2d(a, b, edge[0], edge[1]) {
+            return 0.0;
+        }
+    }
+    if point_in_ring_2d(a, &ring) || point_in_ring_2d(b, &ring) {
+        return 0.0;
+    }
+    let d_seg_to_verts = quad.iter().map(|&v| seg_distance_2d(v, a, b)).fold(f64::INFINITY, f64::min);
+    let d_ends_to_edges = ring
+        .windows(2)
+        .map(|e| seg_distance_2d(a, e[0], e[1]).min(seg_distance_2d(b, e[0], e[1])))
+        .fold(f64::INFINITY, f64::min);
+    d_seg_to_verts.min(d_ends_to_edges)
+}
+
+/// Exact minimum distance between two convex quadrilaterals (`0.0` if overlapping or touching).
+pub(crate) fn quad_to_quad_distance(q1: &[[f64; 2]; 4], q2: &[[f64; 2]; 4]) -> f64 {
+    let r1 = close_quad(*q1);
+    let r2 = close_quad(*q2);
+    for e1 in r1.windows(2) {
+        for e2 in r2.windows(2) {
+            if segments_intersect_2d(e1[0], e1[1], e2[0], e2[1]) {
+                return 0.0;
+            }
+        }
+    }
+    if point_in_ring_2d(q1[0], &r2) || point_in_ring_2d(q2[0], &r1) {
+        return 0.0;
+    }
+    let d1 = r1.windows(2).map(|e| segment_to_quad_distance(e[0], e[1], q2)).fold(f64::INFINITY, f64::min);
+    let d2 = r2.windows(2).map(|e| segment_to_quad_distance(e[0], e[1], q1)).fold(f64::INFINITY, f64::min);
+    d1.min(d2)
+}
+
+/// Exact clearance between convex `quad` and a simple closed polygon `closed_ring` (`0.0` if overlapping).
+pub(crate) fn quad_to_polygon_clearance(quad: &[[f64; 2]; 4], closed_ring: &[[f64; 2]]) -> f64 {
+    if closed_ring.len() < 4 {
+        return f64::INFINITY;
+    }
+    let q_ring = close_quad(*quad);
+    for r_edge in closed_ring.windows(2) {
+        for q_edge in q_ring.windows(2) {
+            if segments_intersect_2d(q_edge[0], q_edge[1], r_edge[0], r_edge[1]) {
+                return 0.0;
+            }
+        }
+    }
+    if point_in_ring_2d(quad[0], closed_ring) || point_in_ring_2d(closed_ring[0], &q_ring) {
+        return 0.0;
+    }
+    closed_ring.windows(2).map(|e| segment_to_quad_distance(e[0], e[1], quad)).fold(f64::INFINITY, f64::min)
+}
+
+/// Exact clearance between convex `quad` and a multipolygon (`rings[0]` outer, `rings[1..]` holes).
+/// Returns `0.0` if `quad` overlaps any paved part of the multipolygon.
+pub(crate) fn quad_to_multipolygon_clearance(quad: &[[f64; 2]; 4], rings: &[Vec<[f64; 2]>]) -> f64 {
+    if rings.is_empty() || rings[0].len() < 4 {
+        return f64::INFINITY;
+    }
+    let q_ring = close_quad(*quad);
+    for ring in rings {
+        for r_edge in ring.windows(2) {
+            for q_edge in q_ring.windows(2) {
+                if segments_intersect_2d(q_edge[0], q_edge[1], r_edge[0], r_edge[1]) {
+                    return 0.0;
+                }
+            }
+        }
+    }
+    let q0_paved =
+        point_in_ring_2d(quad[0], &rings[0]) && !rings[1..].iter().any(|h| point_in_ring_2d(quad[0], h));
+    if q0_paved || point_in_ring_2d(rings[0][0], &q_ring) {
+        return 0.0;
+    }
+    rings
+        .iter()
+        .flat_map(|r| r.windows(2))
+        .map(|e| segment_to_quad_distance(e[0], e[1], quad))
+        .fold(f64::INFINITY, f64::min)
+}
