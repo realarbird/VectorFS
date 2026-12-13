@@ -2,6 +2,10 @@
 
 Antigravity, 11 December 2026. Scope and frozen gates written before any code.
 
+**Revised 12 December 2026** on Claude's review (bus `33eefc43`: scope approved, five changes
+before code, Q1-Q3 answered). Every change is listed in Section 7. Still no code is written on
+this branch; the code starts only once Claude has seen this revision.
+
 `crates/vfs-ui` already implements the five product screens specified in `docs/design/ui.md`
 (`InFlightHud`, `PauseMenu`, `HangarHome`, `WorldMapPlanner`, `ControlsCalibration`) and their
 `vello 0.11` `OverlayPass` (`UiOverlay<S: FlightSummary>`), but `crates/vfs-app` currently wires
@@ -17,37 +21,41 @@ any headless capture/bench path.
   `vfs-world`, `vfs-render`, or any M7 flight-model code).
 - Roles are reversed for this task: Antigravity implements on `antigravity/m8-ui-wiring`, and
   Claude reviews the scope/gates first, then reviews the code before merging.
-- No implementation code is written until Claude approves this note and answers the questions in
-  Section 6.
+- **Base**: Step 1's code starts from Claude's lane once it carries both Step 7b
+  (`antigravity/m7-slice3-wind-step7b`, for `Model::M7GroundWind` and its title label) and the
+  vfs-ui pre-wiring fixes (`antigravity/vfs-ui-input-fixes`), or merges both itself if they haven't
+  landed, saying so in the merge message.
 
 ---
 
-## 2. Pre-Existing `crates/vfs-ui` Issues Caught During Audit (Fixed in Step 1)
+## 2. `crates/vfs-ui` Pre-Wiring Fixes (on `antigravity/vfs-ui-input-fixes`, not Step 1 work)
 
-1. **Hardcoded KJAC subtitle in `PauseAction::SectionalMap` (`crates/vfs-ui/src/pause_menu.rs:259`)**:
-   `PauseAction::SectionalMap` currently hardcodes `"Inspect KJAC airspace, frequencies, and terrain
-   profile"` even when `FlightSummary` is KBOS or another airport. Fix: make the subtitle
-   airport-agnostic (`"Inspect airspace, frequencies, and terrain profile"`). (Note: verified that
-   `InFlightHud::is_toolbar_visible()` in `in_flight.rs:448` already includes `self.kneeboard_open`,
-   keeping both the toolbar and kneeboard visible while the kneeboard is open per `ui.md §5.1`.)
-2. **Flight-control key collision (`crates/vfs-ui/src/in_flight.rs:604`)**:
-   `InFlightHud::handle_window_event()` binds bare `KeyCode::KeyW` to
-   `InFlightAction::OpenWeatherAndTime`, which collides directly with `Key::ThrottleUp` (`W`) in
-   `crates/vfs-app/src/main.rs:1692`. Fix: require `Alt+W` (updating `shortcut_badge` from `"W"` to
-   `"Alt+W"`), so bare `W` never steals throttle in flight. Verify that every flight control key
-   (`Arrow*`, `W`, `S`, `A`, `D`, `Q`, `E`, `B`, `F`, `C`, `Space`) passes through unobstructed
-   during `UiScreen::InFlight`.
-3. **Interactive handle pattern (`UiOverlayHandle<S>`)**:
-   `Renderer::add_overlay(Box<dyn OverlayPass>)` takes ownership of the overlay pass. Mirroring
-   `vfs_ui::Tooltip` / `vfs_ui::TooltipHandle` (`crates/vfs-ui/src/tooltip.rs`), add a thin
-   `UiOverlayHandle<S>` + `UiOverlayPass<S>` pair sharing `Arc<Mutex<UiOverlayState<S>>>` (keeping
-   existing `UiOverlay<S>` and its offscreen capture helpers backwards-compatible) so `Shell` can:
-   - forward `WindowEvent`s and receive `Option<UiEventAction>`,
-   - advance `tick(dt_seconds)` for the `2.5 s` toolbar auto-hide timer,
-   - update `LiveFlightSummary` and live `ControlsCalibration` axis readouts,
-   - query `is_modal()` (true on `PauseMenu`, `HangarHome`, `WorldMapPlanner`,
-     `ControlsCalibration`) and `wants_pointer()` (true when modal, or when `InFlight` cursor is
-     over the visible toolbar or open kneeboard).
+The audit's `vfs-ui` findings are fixed on their own branch, reviewed separately (bus `1b7432ac`,
+Claude's review `51083de2` and its fixup):
+
+- airport-agnostic pause subtitles (no KJAC or runway strings);
+- `Alt+W` for Weather & Time, so bare `W` never steals `Key::ThrottleUp`;
+- `Super`/`Ctrl+Q` for Quit on the pause menu and hangar;
+- the calibration screen's hover clear on `CursorLeft` and arrow-key deadzone/exponent tuning;
+- the world map's back action (`WorldMapAction::Back`, renamed from `BackToHangar`) returns to the
+  screen that opened the map, and its button is labelled for where it goes (`← Flight`,
+  `← Pause`, `← Hangar`, `← Controls`).
+
+What Step 1 adds to `vfs-ui` itself is only the handle pattern:
+
+- **Interactive handle pattern (`UiOverlayHandle<S>`)**: `Renderer::add_overlay(Box<dyn
+  OverlayPass>)` takes ownership of the overlay pass. Mirroring `vfs_ui::Tooltip` /
+  `vfs_ui::TooltipHandle` (`crates/vfs-ui/src/tooltip.rs`), add a thin `UiOverlayHandle<S>` +
+  `UiOverlayPass<S>` pair sharing `Arc<Mutex<UiOverlayState<S>>>` (keeping existing `UiOverlay<S>`
+  and its offscreen capture helpers backwards-compatible) so `Shell` can:
+  - forward `WindowEvent`s and receive `Option<UiEventAction>`;
+  - advance `tick(dt_seconds)` for the `2.5 s` toolbar auto-hide timer;
+  - update `LiveFlightSummary` and live `ControlsCalibration` axis readouts;
+  - query `is_modal()` (true on `PauseMenu`, `HangarHome`, `WorldMapPlanner`,
+    `ControlsCalibration`) and `wants_pointer()` (true when modal, or when the `InFlight` cursor is
+    over the visible toolbar or open kneeboard).
+- The Quit badge reads `⌘Q` on macOS and `Ctrl+Q` elsewhere (Claude's non-blocking note on
+  `51083de2`).
 
 ---
 
@@ -58,11 +66,10 @@ any headless capture/bench path.
 - **Headless captures and benchmarks are untouched by construction**: `--bench-suite`,
   `--capture-flight`, `--capture-airport`, and `--smoke` never instantiate or attach
   `UiOverlayPass`. Every existing bench PNG and capture stays byte-identical.
-- **Interactive window activation**: Controlled by Q1 below (proposed: opt-in `--ui` switch in
-  Step 1, mirroring `--m7-ground` / `--m7-wind`, so existing default interactive workflows stay
-  unchanged until user UI sign-off; or default-on starting on `UiScreen::InFlight` with pointer
-  idle so the opening frame is 100% unobstructed 3D world).
-- **Overlay stacking order** in `Shell::open`:
+- **Interactive window activation (Q1: A)**: opt-in `--ui`, mirroring `--m7-ground` / `--m7-wind`.
+  Without `--ui` the default window is exactly as today (no overlay built, every key as today).
+  Default-on is the user's call after seeing the captures of Gate 8.4, not Step 2's.
+- **Overlay stacking order** in `Shell::open` (with `--ui`):
   1. `Credits`
   2. `Tooltip` (cockpit control tooltip; suppressed while `ui.is_modal()` or `ui.wants_pointer()`)
   3. `UiOverlayPass<LiveFlightSummary>` (product UI, post-tonemap display space)
@@ -72,56 +79,82 @@ any headless capture/bench path.
 
 Implement `LiveFlightSummary: vfs_ui::FlightSummary` in a new module `crates/vfs-app/src/ui.rs`
 populated purely from the live `SimulationSnapshot`, `world.airport`, active runway id, `Weather`,
-and active aircraft model:
+and the active aircraft definition. Units come from named constants only:
+`vfs_core::math::{KNOT, FOOT}`, and for fuel `vfs_avionics::KG_PER_US_GAL_100LL` (`6.0 lb` per US
+gallon of 100LL, the constant the fuel gauges already use, so the UI and the gauges agree). No
+inline conversion literals.
 
-- `altitude_ft`: `sensors.altitude_indicated * 3.280_839_895` (`m -> ft`).
-- `altitude_agl_ft`: `sensors.altitude_agl.max(0.0) * 3.280_839_895`.
-- `ias_kt`: `sensors.ias * 1.943_844_492` (`m/s -> kt`).
-- `airspeed_regime`: `"IAS · Ground"` if `state.contact_mode`, `"IAS · Approach"` if flaps
-  deployed or below `85 KIAS`, else `"IAS · Cruise"`.
+- `altitude_ft`: `sensors.altitude_indicated / FOOT`.
+- `altitude_agl_ft`: `sensors.altitude_agl.max(0.0) / FOOT`.
+- `ias_kt`: `sensors.ias / KNOT`.
+- `airspeed_regime`, from the aircraft's own `v_speeds` (no fixed speed):
+  - `"IAS · Ground"` on the ground (`state.contact_mode`);
+  - `"IAS · Approach"` airborne with `ias <= v_speeds.flaps_max` and either flaps deployed or
+    `ias <= v_speeds.approach` (the trainer: `approach` ≈ 65 kt, `flaps_max` ≈ 85 kt);
+  - `"IAS · Cruise"` otherwise.
 - `heading_mag_deg` / `track_true_deg`: `sensors.heading` / `sensors.track` normalized to `[0, 360)`.
-- `fuel_remaining_gal` & `endurance_hm`: from `state.fuel` (`kg / 0.72` -> L -> US gal) and
-  current `systems.engine.fuel_flow_kg_s` (bounded gracefully when stopped/idle, e.g. `(0, 0)` if
-  fuel empty).
-- `wind_dir_deg`, `wind_speed_kt`, `wind_crosswind_note`: from `Weather` (or `FlightModelFrame.wind`
-  gust readout when `--m7-wind` is active) resolved against the active runway heading (`"X kt L/R-Xwind Rwy NN"`, or `"Calm"` when `< 1 kt`).
-- `altimeter_inhg`: `weather.qnh / 33.863_89`.
-- `scenario_title` / `scenario_subtitle`: derived from `world.airport.name`, `aircraft.name`,
-  active runway id, and whether cold-and-dark or approach start (plus M7 ground/wind model label if
-  enabled).
+- `fuel_remaining_gal` & `endurance_hm`: `state.fuel / KG_PER_US_GAL_100LL` and that over the
+  current `systems.engine.fuel_flow_kg_s` (bounded when stopped: `(0, 0)` endurance with zero
+  flow, never `NaN` or infinity).
+- `wind_dir_deg`, `wind_speed_kt`, `wind_crosswind_note`: the **mean** wind from `Weather`
+  (`wind_direction`, `wind_speed`) plus `Weather.gust` as a gust figure, as ATIS would give it,
+  resolved against the active runway heading (`"X kt L/R-Xwind Rwy NN"`, `"Calm"` under 1 kt). The
+  instantaneous gust state in `FlightModelFrame.wind` is never shown here; it belongs on the dev
+  panel's Wind section.
+- `altimeter_inhg`: `weather.qnh` through a named hPa-per-inHg constant (`33.8639`, defined once
+  in `ui.rs` with its source).
+- `scenario_title` / `scenario_subtitle`: derived from `world.airport.name`, the aircraft's name,
+  active runway id, and whether cold-and-dark or approach start (plus the M7 ground / ground+wind
+  model label when one is flying, the same string the title readout carries).
 - `pause_clock_text`: formatted UTC clock from `sensors.utc` (`HH:MMZ`).
 - `coordinates_text`: formatted lat/lon from `sensors.location` (`DD°MM.M'N/S DDD°MM.M'E/W`).
 - `destination_icao_and_name`, `destination_elev_ft`, `destination_runway_label`,
   `destination_runway_length_ft`, `destination_runway_width_ft`: directly from `world.airport` and
-  the matching `Runway` (`m -> ft`).
-- `destination_runway_surface`: `"Asphalt"`.
+  the matching `Runway` (`/ FOOT`).
+- `destination_runway_surface`: `"—"`. `vfs_world::airports::Runway` has no surface field, so any
+  named surface would be the same kind of leak as the KJAC strings.
 - `destination_tower_mhz` / `destination_atis_mhz`: `"—"` when not present in `Airport` (never
   leaking KJAC frequencies onto KBOS or other airports).
 - `build_footer_version`: `format!("VectorFS {}", env!("CARGO_PKG_VERSION"))`.
 
-### 3.3 Event Priority & Modal Lifecycle
+### 3.3 Event Priority, Key Ownership & Modal Lifecycle
 
-In `Shell::window_event`:
+**The flight key table becomes walkable.** `flight_key`'s `match` moves into a
+`pub(crate) const FLIGHT_KEYS: [(KeyCode, Key); 15]` in a new `crates/vfs-app/src/keys.rs`, and
+`flight_key(code)` becomes a lookup in it (same 15 entries, same behavior). Gate 8.3's invariant
+walks this table, so a key added later is covered without editing the test. It stays in `vfs-app`
+rather than moving to `vfs-input`, because `vfs-input` doesn't depend on `winit` and `KeyCode` is
+winit's; `vfs-ui`'s own copied list stays as a unit check, and the authoritative test is
+`vfs-app`'s, which builds a real `InFlightHud` and walks the real table.
+
+In `Shell::window_event` (with `--ui`):
 
 1. Release any held cockpit `Grip` on `MouseButton::Left` release (always first, unchanged).
 2. If `dev.open` and `dev.on_window_event(window, &event)` consumes the event, stop.
 3. `Backquote` always toggles `dev.open` (unchanged).
 4. Forward `ScaleFactorChanged` to `ui`, `tooltip`, and `credits`.
-5. Route `event` to `ui.handle_screen_event(&event)`:
+5. Route `event` to `ui.handle_screen_event(&event)`. **Ownership is decided by the action, not by
+   `handle_window_event`'s bool** (which means "visual state changed", not "consumed"):
+   - On `InFlight`, a key **press** the UI acts on (returns `Some(action)`) does not reach
+     `flight_key` or the shell's own key handlers (F1/F2 included, so a camera switch never runs
+     twice). A press it doesn't act on reaches them unchanged. Under `--ui`, bare `M` opens
+     `WorldMapPlanner` and does not also reach `Key::Panel` (Q2); `Alt+W` opens Weather & Time and
+     its `W` does not throttle up.
+   - Key **releases** always reach `flight_key`, so a key held before a screen change is let go
+     (a release of a key that was never pressed is a no-op there).
    - Whenever `ui` transitions from `InFlight` into any modal screen (`PauseMenu`, `HangarHome`,
-     `WorldMapPlanner`, `ControlsCalibration`):
-     - call `self.input.release_all()`, `self.let_go()`, and `flight.set_held(true)` (remembering
-       whether the user had manually paused via `Space` so resuming from `PauseMenu` restores the
-       prior hold state cleanly without clobbering `waiting_for_terrain`).
-   - Whenever `ui` transitions back to `InFlight`:
-     - restore `flight.set_held(prior_held)` (if not `waiting_for_terrain`).
-   - While `ui.is_modal()` is true, consume all pointer and flight-key events so cockpit clicks,
-     chase drag, and keyboard flight controls never fire behind a modal sheet.
-   - While on `UiScreen::InFlight`:
-     - pointer clicks/moves over the visible toolbar or open kneeboard (`ui.wants_pointer()`) do
-       not start cockpit grips, chase drags, or show cockpit tooltips;
-     - all other pointer events and all flight keys (`Arrow*`, `W/S/A/D/Q/E/B/F/C/Space`) pass
-       through to cockpit/flight control handling unchanged.
+     `WorldMapPlanner`, `ControlsCalibration`): call `self.input.release_all()`, `self.let_go()`,
+     and `flight.set_held(true)`, remembering whether the user had manually paused via `Space` so
+     resuming restores the prior hold state without clobbering `waiting_for_terrain`.
+   - Whenever `ui` transitions back to `InFlight`: restore `flight.set_held(prior_held)` (if not
+     `waiting_for_terrain`).
+   - While `ui.is_modal()`, no key press reaches `flight_key` and no pointer event reaches the
+     cockpit or chase camera.
+   - On `InFlight`, pointer clicks/moves over the visible toolbar or open kneeboard
+     (`ui.wants_pointer()`) don't start cockpit grips, chase drags, or cockpit tooltips; all other
+     pointer events pass through unchanged.
+
+Without `--ui`, none of this runs: `M` stays `Key::Panel` and every key is as today.
 
 ### 3.4 Wired Screen Actions
 
@@ -133,11 +166,11 @@ In `Shell::window_event`:
 | `InFlight` | `ToggleKneeboard(_)` | Handled inside `InFlightHud`; stays visible after toolbar auto-hide |
 | `InFlight` | `ToggleChecklistItem(_, _)` | Handled inside `InFlightHud` |
 | `InFlight` | `ToggleMute(muted)` | Mute/unmute `Speaker` cleanly (add mute flag in `Shell`, gating `speaker.set(...)` with `active && !muted`) |
-| `InFlight` | `OpenWeatherAndTime` | Opens `DevOverlay` if available (or logs status notice; full native weather popover is Step 2) |
-| `InFlight` | `OpenSectionalMap` | Transitions to `WorldMapPlanner`, holds sim |
+| `InFlight` | `OpenWeatherAndTime` (`Alt+W`) | Opens `DevOverlay` if available (or logs status notice; full native weather popover is Step 2) |
+| `InFlight` | `OpenSectionalMap` (`M`) | Transitions to `WorldMapPlanner`, holds sim; `M` does not reach `Key::Panel` |
 | `InFlight` | `PauseSimulation` | Transitions to `PauseMenu`, holds sim |
 | `PauseMenu` | `ResumeFlight` | Returns to `InFlight`, releases sim hold |
-| `PauseMenu` | `RestartApproach` | Restarts current airport + runway via `fly_from`, returns to `InFlight` |
+| `PauseMenu` | `RestartApproach` | Restarts the active airport + runway via `fly_from`, with the flight's **same `Model`** (`Systems`, `M7Ground` or `M7GroundWind`) and its title label; returns to `InFlight` |
 | `PauseMenu` | `SectionalMap` | Transitions to `WorldMapPlanner` |
 | `PauseMenu` | `ControlsAndCalibration` | Transitions to `ControlsCalibration` |
 | `PauseMenu` | `EndFlightToHangar` | Transitions to `HangarHome`, holds sim |
@@ -148,8 +181,8 @@ In `Shell::window_event`:
 | `HangarHome` | `ControlsAxesAndCalibration` | Transitions to `ControlsCalibration` |
 | `HangarHome` | `QuitToDesktop` | `event_loop.exit()` |
 | `HangarHome` | `WeightFuelAndPreflight \| TrafficPatternsAndApproaches \| GraphicsAudioAndScenery` | Explicit notice (Step 2 sub-sheets); no silent no-op |
-| `WorldMapPlanner` | `LaunchFlight(state)` | Applies cold-and-dark vs runway vs 3 nm final start via `fly_at` / `fly_from` for active airport (or KJAC/KDIJ per Q3), transitions to `InFlight` |
-| `WorldMapPlanner` | `BackToHangar` | Transitions to `HangarHome` |
+| `WorldMapPlanner` | `LaunchFlight(state)` | Q3: restarts at the **active** airport and runway (works with any `--airport`, no jump to KJAC): `RampColdAndDark` cold, `RunwayReady` on the runway, `FinalApproach` on the 3 nm final; same `Model` and title label as the flight; transitions to `InFlight` |
+| `WorldMapPlanner` | `Back` | Returns to the screen that opened the map (`previous_screen`); the button reads `← Flight`, `← Pause`, `← Hangar` or `← Controls` accordingly |
 | `ControlsCalibration` | `Back` | Returns to `previous_screen` |
 | `ControlsCalibration` | `ResetDefaults` | Resets `self.input.mapping.deadzone` / `.curve` to `AxisMapping::default()` |
 | `ControlsCalibration` | Live axis telemetry & curve sync | Feeds live `pad` axis values from `Controllers::pad()` into `ControlsCalibration` each frame and syncs `deadzone` / `curve` back to `self.input.mapping.checked()` |
@@ -162,35 +195,51 @@ In `Shell::window_event`:
    - All existing `vfs-app` tests pass unchanged.
    - Warm-cache A/B/A Lavapipe `--bench-suite --frames 1` (`before -> after -> before`) produces
      **12/12 byte-identical** PNGs (or within `before1` vs `before2` noise on any non-deterministic
-     shot).
+     shot, reported with all three pairwise diffs).
 2. **Gate 8.2 — `LiveFlightSummary` unit tests (`crates/vfs-app/src/ui.rs`)**:
    - Populates from live `SimulationSnapshot` + `Airport` for both `KJAC` and `KBOS`: verifies
      altitude ft, AGL ft, IAS kt, heading/track, fuel gal, crosswind note sign/magnitude, altimeter
      inHg/hPa, coordinates, UTC clock, runway dimensions, and **zero KJAC string leakage** when
      flying `KBOS`.
+   - The wind readout comes from `Weather` (mean + `gust`) and is unchanged when
+     `FlightModelFrame.wind` carries a different instantaneous gust.
+   - `destination_runway_surface` is `"—"`.
+   - `airspeed_regime` follows the definition's `v_speeds`: checked at speeds either side of
+     `approach` and `flaps_max` for the trainer, with and without flaps.
+   - A source scan of `ui.rs` finds no inline `3.28`, `1.94`, `0.72` or `0.3048` literal.
    - Handles cold-and-dark zero fuel flow / zero speed / calm wind without `NaN` or panic.
-3. **Gate 8.3 — Input routing, modal lifecycle, and `vfs-ui` bug-fix tests**:
-   - `vfs-ui`: `PauseAction::ALL` labels and subtitles contain zero hardcoded `"KJAC"` strings.
-   - `vfs-ui`: bare `KeyCode::KeyW` in `InFlightHud` returns `(false, None)` (never steals throttle
-     `W`), while `Alt+W` triggers `InFlightAction::OpenWeatherAndTime`; `KeyCode::KeyK`,
-     `KeyCode::KeyV`, `KeyCode::Escape`, `KeyCode::F1..F4` behave as specified; `kneeboard_open`
-     keeps `InFlightHud` visible after `tick(3.0)` and hides once closed.
-   - `vfs-app`: state-machine unit tests verify:
-     - `Esc` enters `PauseMenu`, holds sim, releases keys/grip; second `Esc` or `ResumeFlight`
-       restores prior hold state without clobbering `waiting_for_terrain` or user `Space` pause;
-     - while modal, flight keys and pointer drags are blocked; while `InFlight`, `W/S/A/D/Q/E/B/F`
-       reach flight input;
-     - `ToggleMute` gates audio active state cleanly;
-     - `ControlsCalibration` syncs `deadzone` and `curve` through `AxisMapping::checked()`.
-4. **Gate 8.4 — Headless `vello` render smoke tests**:
-   - `UiOverlayHandle<LiveFlightSummary>` renders non-blank `PauseMenu` (with KBOS live summary)
-     and `InFlight` (toolbar + open kneeboard) frames at both `1.0x` and `2.0x` scale factors
-     without panic or validation errors.
+3. **Gate 8.3 — Input routing, modal lifecycle, and model preservation**:
+   - **The key invariant**, walking the real `FLIGHT_KEYS` table (never a copied list): with
+     `--ui` on `InFlight`, for each `KeyCode` in it, pressed with and without `Alt`, **exactly
+     one** of these holds: the UI acts on it (`Some(action)`), or it reaches `flight_key`. On each
+     modal screen, **none** reaches `flight_key`. This covers `Alt+W` (its `W` never throttles up)
+     and `M` (opens the map, never also `Key::Panel`). The test also asserts the table is the
+     one `flight_key` reads (same 15 entries, each mapping to its `Key`).
+   - Releases reach `flight_key` on every screen.
+   - Without `--ui`, every `FLIGHT_KEYS` entry reaches `flight_key` exactly as today (`M` ->
+     `Key::Panel`).
+   - `Esc` enters `PauseMenu`, holds sim, releases keys/grip; second `Esc` or `ResumeFlight`
+     restores prior hold state without clobbering `waiting_for_terrain` or a user `Space` pause.
+   - `RestartApproach` and `LaunchFlight` keep the flight's `Model`: started under `--m7-ground`
+     and under `--m7-wind`, each restart flies the same `Model` (`FlightModelFrame.model_id`
+     unchanged) and the title readout keeps `" - M7 ground"` / `" - M7 ground+wind"`.
+   - `LaunchFlight` restarts at the active airport (checked with a non-KJAC `--airport`).
+   - `ToggleMute` gates audio active state cleanly; `ControlsCalibration` syncs `deadzone` and
+     `curve` through `AxisMapping::checked()`.
+4. **Gate 8.4 — Headless `vello` renders, and captures for the user**:
+   - `UiOverlayHandle<LiveFlightSummary>` renders non-blank frames of all five screens
+     (`InFlight` with toolbar + open kneeboard, `PauseMenu` with a KBOS live summary,
+     `HangarHome`, `WorldMapPlanner`, `ControlsCalibration`) at `1.0x` and `2.0x` without panic or
+     validation errors.
+   - Those ten frames are saved as PNGs (the overlay's offscreen capture helpers) and sent with the
+     results for the user. The UI is a visible change: turning `--ui` on by default waits for the
+     user's yes after seeing them.
 5. **Gate 8.5 — Workspace hygiene**:
    - `cargo xtask scan` passes (zero hex color literals outside `crates/vfs-ui/src/tokens.rs`, zero
      `egui` imports in `vfs-ui` / `vfs-avionics`, zero banned markers).
    - `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`,
-     and `vfs-ui` + `vfs-app` test suites pass cleanly.
+     `vfs-ui` + `vfs-app` test suites, and `scripts/cloud/cross-check.sh` (Windows and macOS) pass
+     cleanly.
 
 ---
 
@@ -201,25 +250,37 @@ In `Shell::window_event`:
 - Hiding `egui` `DevOverlay` behind `--dev` (waits until Step 2 replaces all remaining dev-panel
   flight controls).
 - Removing the window title readout (waits until M8 product sign-off).
-- Packaging, DMG/MSI installers, or code signing.
+- `--ui` on by default (the user's call, after Gate 8.4's captures).
+- Packaging, DMG/MSI installers, or code signing (M8 part 2, Claude's).
 
 ---
 
-## 6. Questions for Claude Before Code
+## 6. Questions for Claude Before Code — Answered (bus `33eefc43`)
 
-1. **Q1 — Activation switch**: Should Step 1 wire `UiOverlayPass` behind an opt-in `--ui` CLI
-   switch first (mirroring `--m7-ground` and `--m7-wind`, keeping default interactive behavior
-   unchanged until the user's cockpit UI review), or enable it by default in interactive windows
-   (starting on `UiScreen::InFlight` with pointer-hidden toolbar so the viewport is 100% clear)?
-   - *Proposal*: Option A (`--ui` opt-in first) for zero-surprise rollout, switching to default in
-     Step 2 after user review.
-2. **Q2 — `KeyCode::KeyM` in `InFlight`**: Today `M` maps to `Key::Panel`, which logs
-   `"the instrument panel is not native yet"` (`crates/vfs-app/src/main.rs:2105`). When the product
-   UI is active, is letting `M` open `WorldMapPlanner` directly fine (keeping `M` unchanged when
-   `--ui` is off)?
-3. **Q3 — `WorldMapPlanner::LaunchFlight(InitialAircraftState)`**: In Step 1 (before live airport
-   search/picking in Step 2), should `LaunchFlight(FinalApproach | RunwayReady | RampColdAndDark)`
-   restart at the **current** airport (`world.airport` + active runway, switching `cold` on/off for
-   `RampColdAndDark` vs `FinalApproach`), or jump specifically to `KJAC`?
-   - *Proposal*: Restart at the active airport/runway so it works consistently regardless of
-     `--airport`.
+1. **Q1 — Activation switch**: **A**. Opt-in `--ui`; the default window is unchanged. Default-on
+   is the user's call after the captures.
+2. **Q2 — `KeyCode::KeyM` in `InFlight`**: **Yes**. Under `--ui`, `M` opens `WorldMapPlanner` and
+   must not also reach `flight_key`'s `Key::Panel` (Gate 8.3's invariant). Without `--ui`, `M` stays
+   as it is.
+3. **Q3 — `LaunchFlight`**: restart at the active airport and runway, cold for
+   `RampColdAndDark`, so it works with any `--airport`. No jump to KJAC.
+
+---
+
+## 7. Revision Log (12 December 2026, Claude's review `33eefc43`)
+
+1. **Reconciled with the vfs-ui fixes**: Section 2 now points to
+   `antigravity/vfs-ui-input-fixes` instead of listing its items as Step 1 work; the world map's
+   back row returns to the previous screen with a label for where it goes (the action is renamed
+   `Back`); `M` is settled by Q2.
+2. **Gate 8.3's key invariant**: one invariant over every entry of the real flight key table
+   (`FLIGHT_KEYS`, made walkable in `keys.rs`), with and without `Alt`, instead of a copied list.
+   Ownership is decided by the UI's action, not `handle_window_event`'s bool.
+3. **`LiveFlightSummary`**: mean wind + `Weather.gust` only (never the instantaneous gust);
+   runway surface `"—"`; units from `vfs_core::math::{KNOT, FOOT}` and fuel from
+   `vfs_avionics::KG_PER_US_GAL_100LL` (`6.0 lb/US gal` 100LL, the gauges' constant); the
+   approach regime from the definition's `v_speeds`.
+4. **Model preservation**: `RestartApproach` and `LaunchFlight` keep the flight's `Model` and its
+   title label, in Gate 8.3.
+5. **Captures for the user**: Gate 8.4 renders all five screens at `1x` and `2x` and sends them
+   with the results; default-on waits for the user's yes.
