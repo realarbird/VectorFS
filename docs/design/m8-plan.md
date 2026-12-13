@@ -122,6 +122,8 @@ as overrides, so every run that sets them today is unchanged.
   not lost and not fatal.
 - What the first launch shows (the home screen, any notice about streamed data, the attribution
   that `main.rs` credits today) is Antigravity's design, in M8's UI steps after step 1.
+- The note: `docs/design/m8-settings.md` (13 December, gates frozen, for review). Step 1 is the
+  store and `Locations::config`; step 2 wires UI step 2's `UiSettings` to it once that lands.
 
 ### 4. Presets (Claude, after the M4 bench)
 
