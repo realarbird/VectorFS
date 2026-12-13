@@ -604,6 +604,42 @@ The approved estimate is of order 0.1 ms. Step 6's per-tick measurement still de
 - The harness, trim and envelope, and stall evidence: step 4, gates 6 and 7.
 - Admission, the frame, the model ID and the app.
 
+## Gate 2's run (13 December, on `d091105`)
+
+Run once, at `d091105`, where the evaluator's core and gate 2's tests were committed before the
+run. **Both formulations pass every leg on every wing.** Nothing was changed after the result.
+
+Errors in percent, err = measured / reference − 1, B then D (ω 0.2, K 83):
+
+| Wing | Quantity | 12 | 16 | 32 | 64 | Extrapolated |
+| --- | --- | --- | --- | --- | --- | --- |
+| Elliptic, A 4 | CL_α | +1.269, +1.270 | +0.954, +0.956 | +0.477, +0.478 | +0.234, +0.235 | −0.009, −0.008 |
+| Elliptic, A 7.483 | CL_α | +0.782, +0.782 | +0.588, +0.589 | +0.294, +0.295 | +0.145, +0.145 | −0.005, −0.004 |
+| Elliptic, A 10 | CL_α | +0.610, +0.611 | +0.459, +0.460 | +0.230, +0.230 | +0.113, +0.113 | −0.004, −0.004 |
+| Rectangular, A 6 | CL_α | +2.195, +2.197 | +1.698, +1.699 | +0.892, +0.893 | +0.455, +0.457 | +0.019, +0.020 |
+| Rectangular, A 7.483 | CL_α | +2.071, +2.071 | +1.610, +1.611 | +0.854, +0.855 | +0.440, +0.441 | +0.025, +0.026 |
+| Elliptic, A 4 | k | −3.913, −3.918 | −2.965, −2.970 | −1.506, −1.511 | −0.757, −0.762 | −0.008, −0.013 |
+| Elliptic, A 7.483 | k | −3.847, −3.851 | −2.919, −2.922 | −1.491, −1.494 | −0.756, −0.760 | −0.022, −0.025 |
+| Elliptic, A 10 | k | −3.808, −3.811 | −2.890, −2.893 | −1.479, −1.481 | −0.753, −0.756 | −0.027, −0.030 |
+| Rectangular, A 6 | k | −4.369, −4.373 | −3.263, −3.267 | −1.603, −1.606 | −0.786, −0.789 | +0.031, +0.028 |
+| Rectangular, A 7.483 | k | −4.548, −4.551 | −3.385, −3.388 | −1.647, −1.649 | −0.801, −0.804 | +0.045, +0.042 |
+
+- **Against the tolerances**, the worst of either formulation:
+  - elliptic CL_α 0.956% (T16 1.5%), 0.478% (T32 0.8%), 0.009% (T∞ 0.2%);
+  - elliptic k 2.970% (4%), 1.511% (2%), 0.030% (0.2%);
+  - rectangular CL_α 1.699% (2.5%), 0.893% (1.3%), 0.026% (0.3%);
+  - rectangular k 3.388% (5%), 1.649% (2.5%), 0.045% (0.3%).
+- **Leg 3:** |err| falls strictly from 12 to 64 for every wing, quantity and formulation.
+- **Against the reference's table** (the profile note's gate 2): within 0.02 points everywhere.
+  The differences are amendment 2's measurement (the section forces rather than the classical
+  sums) and the full-angle evaluation at 1°.
+- **Glauert's reference**, computed by the test: CL_α 4.530425 and k 1.048290 at A 6, 4.770136
+  and 1.062705 at A 7.483, the gate's stated values, and the same to six figures at 160 terms.
+- **The solves:**
+  - B settled at its first update on every wing, no strip capped, residual at most 3.4 × 10⁻¹⁵;
+  - D ran its 83 iterations with one factorization, no strip outside its attached range,
+    residual at most 5.0 × 10⁻¹⁴ at K and 5.9 × 10⁻¹⁰ at K/2.
+
 ## The lead's answers (12 December, on `1218ae1`)
 
 Approved, with these answers, folded into the text above. Nothing blocks. The lead relays the
