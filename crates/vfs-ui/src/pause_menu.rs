@@ -254,9 +254,9 @@ impl PauseAction {
     pub const fn subtitle(self) -> &'static str {
         match self {
             Self::ResumeFlight => "Return immediately to active cockpit control",
-            Self::RestartApproach => "Reset on stabilized Rwy 19 glideslope at 7\u{202F}900 ft",
+            Self::RestartApproach => "Reset on stabilized final approach",
             Self::WeatherAndTime => "Adjust live METAR, wind layers, visibility, or local solar time",
-            Self::SectionalMap => "Inspect KJAC airspace, frequencies, and terrain profile",
+            Self::SectionalMap => "Inspect airspace, frequencies, and terrain profile",
             Self::ControlsAndCalibration => "Response curves, axis deadzones, and peripheral bindings",
             Self::EndFlightToHangar => "Close current session and open free-flight setup",
             Self::QuitToDesktop => "Exit VectorFS",
@@ -271,7 +271,7 @@ impl PauseAction {
             Self::SectionalMap => "M",
             Self::ControlsAndCalibration => "C",
             Self::EndFlightToHangar => "O",
-            Self::QuitToDesktop => "Q",
+            Self::QuitToDesktop => "⌘Q",
         }
     }
 
@@ -891,56 +891,58 @@ impl PauseMenu {
             WindowEvent::KeyboardInput {
                 event: KeyEvent { physical_key: PhysicalKey::Code(code), state: ElementState::Pressed, .. },
                 ..
-            } => match code {
-                KeyCode::Tab => {
-                    if self.modifiers.shift_key() {
-                        self.focus_prev();
-                    } else {
-                        self.focus_next();
-                    }
-                    (true, None)
-                }
-                KeyCode::ArrowDown => {
-                    self.focus_next();
-                    (true, None)
-                }
-                KeyCode::ArrowUp => {
+            } => self.handle_key_press(*code),
+            _ => (false, None),
+        }
+    }
+
+    pub(crate) fn handle_key_press(&mut self, code: KeyCode) -> (bool, Option<PauseAction>) {
+        match code {
+            KeyCode::Tab => {
+                if self.modifiers.shift_key() {
                     self.focus_prev();
-                    (true, None)
+                } else {
+                    self.focus_next();
                 }
-                KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space => {
-                    (false, Some(self.focused_action()))
-                }
-                KeyCode::Escape => {
-                    self.focused_index = 0;
-                    (true, Some(PauseAction::ResumeFlight))
-                }
-                KeyCode::KeyR => {
-                    self.focused_index = 1;
-                    (true, Some(PauseAction::RestartApproach))
-                }
-                KeyCode::KeyW => {
-                    self.focused_index = 2;
-                    (true, Some(PauseAction::WeatherAndTime))
-                }
-                KeyCode::KeyM => {
-                    self.focused_index = 3;
-                    (true, Some(PauseAction::SectionalMap))
-                }
-                KeyCode::KeyC => {
-                    self.focused_index = 4;
-                    (true, Some(PauseAction::ControlsAndCalibration))
-                }
-                KeyCode::KeyO => {
-                    self.focused_index = 5;
-                    (true, Some(PauseAction::EndFlightToHangar))
-                }
-                KeyCode::KeyQ => {
-                    self.focused_index = 6;
-                    (true, Some(PauseAction::QuitToDesktop))
-                }
-                _ => (false, None),
-            },
+                (true, None)
+            }
+            KeyCode::ArrowDown => {
+                self.focus_next();
+                (true, None)
+            }
+            KeyCode::ArrowUp => {
+                self.focus_prev();
+                (true, None)
+            }
+            KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space => (false, Some(self.focused_action())),
+            KeyCode::Escape => {
+                self.focused_index = 0;
+                (true, Some(PauseAction::ResumeFlight))
+            }
+            KeyCode::KeyR => {
+                self.focused_index = 1;
+                (true, Some(PauseAction::RestartApproach))
+            }
+            KeyCode::KeyW => {
+                self.focused_index = 2;
+                (true, Some(PauseAction::WeatherAndTime))
+            }
+            KeyCode::KeyM => {
+                self.focused_index = 3;
+                (true, Some(PauseAction::SectionalMap))
+            }
+            KeyCode::KeyC => {
+                self.focused_index = 4;
+                (true, Some(PauseAction::ControlsAndCalibration))
+            }
+            KeyCode::KeyO => {
+                self.focused_index = 5;
+                (true, Some(PauseAction::EndFlightToHangar))
+            }
+            KeyCode::KeyQ if self.modifiers.super_key() || self.modifiers.control_key() => {
+                self.focused_index = 6;
+                (true, Some(PauseAction::QuitToDesktop))
+            }
             _ => (false, None),
         }
     }
@@ -1528,5 +1530,20 @@ mod tests {
             button: MouseButton::Left,
         });
         assert_eq!(triggered, Some(PauseAction::ResumeFlight));
+    }
+
+    #[test]
+    fn pause_actions_are_airport_agnostic_and_quit_requires_modifier() {
+        for action in PauseAction::ALL {
+            assert!(!action.label().contains("KJAC"), "hardcoded KJAC in label: {:?}", action);
+            assert!(!action.subtitle().contains("KJAC"), "hardcoded KJAC in subtitle: {:?}", action);
+            assert!(!action.subtitle().contains("Rwy 19"), "hardcoded Rwy 19 in subtitle: {:?}", action);
+        }
+        let mut menu = PauseMenu::new();
+        assert_eq!(menu.handle_key_press(KeyCode::KeyQ), (false, None));
+        menu.modifiers = ModifiersState::CONTROL;
+        assert_eq!(menu.handle_key_press(KeyCode::KeyQ), (true, Some(PauseAction::QuitToDesktop)));
+        menu.modifiers = ModifiersState::SUPER;
+        assert_eq!(menu.handle_key_press(KeyCode::KeyQ), (true, Some(PauseAction::QuitToDesktop)));
     }
 }
