@@ -1,4 +1,7 @@
-//! Repository tasks. `cargo xtask verify` runs every check CI runs, in the same order.
+//! Repository tasks. `cargo xtask verify` runs every check CI runs, in the same order, and
+//! `cargo xtask package` lays out the app for the user to try (`package.rs`).
+
+mod package;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -13,11 +16,12 @@ const STUB_WORDING: [&str; 5] =
     ["not implemented", "placeholder telemetry", "mock data", "mocked data", "simplified stub"];
 
 fn main() -> ExitCode {
-    let task = std::env::args().nth(1);
-    let result = match task.as_deref() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let result = match args.first().map(String::as_str) {
         Some("verify") => verify(),
         Some("scan") => scan(),
-        _ => Err("usage: cargo xtask <verify|scan>".to_owned()),
+        Some("package") => package::run(&args[1..]),
+        _ => Err("usage: cargo xtask <verify|scan|package>".to_owned()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
