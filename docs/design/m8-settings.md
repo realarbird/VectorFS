@@ -61,8 +61,13 @@ This note doesn't change what `UiSettings` holds. Adding a field is a schema cha
   - JSON needs no new dependency: `serde_json` is already in `vfs-app`. The file is readable, but
     it isn't meant to be hand-edited.
 - **Strict reading.** A file of version N must be exactly version N's shape: every field
-  present, no unknown field (`deny_unknown_fields`), and every value valid. `UiSettings` gets
-  a `validate` method that is checked on every read. It rejects, for example:
+  present, no unknown field, and every value valid.
+  - The store checks the shape generically: the value it reads, written again, must read back
+    as the file's JSON did. So a missing field, an unknown one or a number that rounds fails,
+    whatever the settings type's own serde attributes.
+  - `UiSettings` gets a `validate` method that is checked on every read and every save. A value
+    that isn't valid isn't written, so the next launch doesn't set its file aside. It rejects,
+    for example:
   - a render scale that isn't finite or is outside the Graphics sheet's range;
   - an axis curve that isn't finite;
   - an empty airport code.
@@ -143,19 +148,20 @@ calibration: the legacy dev UI's controls are as they are today.
 `crates/vfs-app/src/settings_store.rs` is generic, so it doesn't wait for `UiSettings`:
 
 ```rust
-pub trait Stored: Serialize + DeserializeOwned + PartialEq + Default {
+pub trait Stored: Serialize + DeserializeOwned + PartialEq + Clone + Default {
     const VERSION: u32;
     fn validate(&self) -> Result<(), String>;
     /// One step up from `from` (< VERSION), on the file's JSON.
     fn migrate(from: u32, value: serde_json::Value) -> Result<serde_json::Value, String>;
 }
 
-pub struct Store<T> { /* path, saving on or off, last saved value, last write time */ }
-pub enum Loaded<T> { Settings(T), Notice(T, String) }
+pub struct Store<T> { /* the file or none, the value it holds, the last save tried */ }
+pub struct Opened<T> { pub settings: T, pub notice: Option<String> }
 impl<T: Stored> Store<T> {
-    pub fn open(config: Option<&Path>, now: SystemTime) -> (Self, Loaded<T>);
-    pub fn changed(&mut self, value: &T, now: Instant); // coalesced
-    pub fn quit(&mut self, value: &T);
+    pub fn open(config: Option<&Path>, now: SystemTime) -> (Self, Opened<T>);
+    /// Coalesced; a notice the first time a save fails.
+    pub fn changed(&mut self, value: &T, now: Instant) -> Option<String>;
+    pub fn quit(&mut self, value: &T) -> Option<String>;
 }
 ```
 
@@ -182,7 +188,10 @@ Step 1:
    - A missing or relative `HOME`, `LOCALAPPDATA` or `XDG_CONFIG_HOME` gives none, or falls back
      as the table says.
    - A bundle's default is never inside the `.app`.
-   - Part 1's existing cases pass unchanged.
+   - On each platform's defaults, the config folder and the cache are never one inside the
+     other.
+   - Part 1's existing cases keep every assertion. Where a case compares a whole `Locations`,
+     its expected value gains the `config` it resolves.
 2. **Round trip and stability.**
    - The defaults saved and read back are equal.
    - Saving the same value twice writes the same bytes.

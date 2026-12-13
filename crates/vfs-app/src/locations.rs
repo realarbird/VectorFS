@@ -2,8 +2,9 @@
 //! cache (docs/design/m8-locations.md).
 //!
 //! [`get`] resolves them once, from the executable's own path, the environment and the platform.
-//! `VFS_ASSETS`, `VFS_ASSETS_OUT` and `VFS_CACHE` override every default. A checkout's result is
-//! exactly what the app read before this module, with or without them.
+//! `VFS_ASSETS`, `VFS_ASSETS_OUT`, `VFS_CACHE` and `VFS_CONFIG` override every default. A
+//! checkout's result is exactly what the app read before this module, with or without them.
+//! The config folder, where settings are kept, is docs/design/m8-settings.md's.
 
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -21,6 +22,8 @@ pub struct Locations {
     pub assets: Option<PathBuf>,
     /// Streamed data's disk cache.
     pub cache: Option<PathBuf>,
+    /// Settings kept between launches (docs/design/m8-settings.md): none in a checkout.
+    pub config: Option<PathBuf>,
 }
 
 /// The platform whose folders the defaults use.
@@ -80,22 +83,27 @@ pub fn resolve(
     platform: Platform,
 ) -> Locations {
     let present = |path: PathBuf| is_dir(&path).then_some(path);
-    let (data, assets, cache) = match install {
-        Install::Checkout => (PathBuf::from(CHECKOUT_DATA), None, None),
+    let (data, assets, cache, config) = match install {
+        Install::Checkout => (PathBuf::from(CHECKOUT_DATA), None, None, None),
         Install::Bundle { app, resources } => (
             resources.join("data"),
             present(resources.join("assets")),
             platform_cache(env, platform).filter(|cache| !cache.starts_with(app)),
+            platform_config(env, platform).filter(|config| !config.starts_with(app)),
         ),
-        Install::Portable { root } => {
-            (root.join("data"), present(root.join("assets")), platform_cache(env, platform))
-        }
+        Install::Portable { root } => (
+            root.join("data"),
+            present(root.join("assets")),
+            platform_cache(env, platform),
+            platform_config(env, platform),
+        ),
     };
     let var = |name: &str| env(name).map(PathBuf::from);
     Locations {
         data: var("VFS_ASSETS").unwrap_or(data),
         assets: var("VFS_ASSETS_OUT").or(assets),
         cache: var("VFS_CACHE").or(cache),
+        config: var("VFS_CONFIG").or(config),
     }
 }
 
@@ -108,6 +116,22 @@ fn platform_cache(env: &dyn Fn(&str) -> Option<OsString>, platform: Platform) ->
         Platform::Linux => absolute("XDG_CACHE_HOME")
             .map(|cache| cache.join("vectorfs"))
             .or_else(|| absolute("HOME").map(|home| home.join(".cache").join("vectorfs"))),
+    }
+}
+
+/// The platform's per-user settings folder, or none when its variables are missing or relative.
+/// On Windows it's the local folder beside the cache's, not the roaming one: the controls'
+/// calibration names this machine's devices.
+fn platform_config(env: &dyn Fn(&str) -> Option<OsString>, platform: Platform) -> Option<PathBuf> {
+    let absolute = |name: &str| env(name).filter(|value| absolute_on(value, platform)).map(PathBuf::from);
+    match platform {
+        Platform::MacOs => {
+            absolute("HOME").map(|home| home.join("Library").join("Application Support").join("VectorFS"))
+        }
+        Platform::Windows => absolute("LOCALAPPDATA").map(|local| local.join("VectorFS").join("config")),
+        Platform::Linux => absolute("XDG_CONFIG_HOME")
+            .map(|config| config.join("vectorfs"))
+            .or_else(|| absolute("HOME").map(|home| home.join(".config").join("vectorfs"))),
     }
 }
 
@@ -139,10 +163,11 @@ pub fn get() -> &'static Locations {
         let install = std::env::current_exe().map_or(Install::Checkout, |exe| Install::of(&exe, &is_dir));
         let locations = resolve(&install, &|name| std::env::var_os(name), &is_dir, Platform::current());
         log::info!(
-            "locations ({install:?}): data {}, assets {:?}, cache {:?}",
+            "locations ({install:?}): data {}, assets {:?}, cache {:?}, config {:?}",
             locations.data.display(),
             locations.assets,
-            locations.cache
+            locations.cache,
+            locations.config
         );
         locations
     })
@@ -196,7 +221,7 @@ mod tests {
             assert_eq!(world.install(CHECKOUT_EXE), Install::Checkout);
             assert_eq!(
                 world.resolve(CHECKOUT_EXE, platform),
-                Locations { data: PathBuf::from(CHECKOUT_DATA), assets: None, cache: None },
+                Locations { data: PathBuf::from(CHECKOUT_DATA), assets: None, cache: None, config: None },
                 "{platform:?}"
             );
         }
@@ -204,7 +229,7 @@ mod tests {
 
     #[test]
     fn case_2_a_checkouts_variables_are_taken_exactly_alone_and_together() {
-        let base = Locations { data: PathBuf::from(CHECKOUT_DATA), assets: None, cache: None };
+        let base = Locations { data: PathBuf::from(CHECKOUT_DATA), assets: None, cache: None, config: None };
         for (name, value) in OVERRIDES {
             let got = World::new(&[(name, value)], &[]).resolve(CHECKOUT_EXE, Platform::Linux);
             let mut want = base.clone();
@@ -218,7 +243,12 @@ mod tests {
         let got = World::new(&OVERRIDES, &[]).resolve(CHECKOUT_EXE, Platform::Linux);
         assert_eq!(
             got,
-            Locations { data: "/a/data".into(), assets: some("/a/out"), cache: some("/a/cache") }
+            Locations {
+                data: "/a/data".into(),
+                assets: some("/a/out"),
+                cache: some("/a/cache"),
+                config: None
+            }
         );
     }
 
@@ -236,6 +266,7 @@ mod tests {
                 data: format!("{RESOURCES}/data").into(),
                 assets: Some(assets.into()),
                 cache: some("/Users/u/Library/Caches/VectorFS"),
+                config: some("/Users/u/Library/Application Support/VectorFS"),
             }
         );
         let without_assets = World::new(&[("HOME", "/Users/u")], &[]);
@@ -250,7 +281,12 @@ mod tests {
         let got = World::new(&env, &[&assets]).resolve(BUNDLE_EXE, Platform::MacOs);
         assert_eq!(
             got,
-            Locations { data: "/a/data".into(), assets: some("/a/out"), cache: some("/a/cache") }
+            Locations {
+                data: "/a/data".into(),
+                assets: some("/a/out"),
+                cache: some("/a/cache"),
+                config: some("/Users/u/Library/Application Support/VectorFS"),
+            }
         );
     }
 
@@ -267,6 +303,7 @@ mod tests {
                 data: "/opt/VectorFS/data".into(),
                 assets: None,
                 cache: Some(PathBuf::from(local).join("VectorFS").join("cache")),
+                config: Some(PathBuf::from(local).join("VectorFS").join("config")),
             }
         );
         let xdg = World::new(&[("XDG_CACHE_HOME", "/x"), ("HOME", "/h")], &dirs);
@@ -352,5 +389,63 @@ mod tests {
         let inside = "/Applications/VectorFS.app/Contents/cache";
         let world = World::new(&[("VFS_CACHE", inside)], &[]);
         assert_eq!(world.resolve(BUNDLE_EXE, Platform::MacOs).cache, some(inside));
+    }
+
+    /// Settings' folder (docs/design/m8-settings.md, gate 1): each platform's, `VFS_CONFIG` over
+    /// it in a checkout too, none in a checkout without it or from a missing or relative
+    /// variable, and never inside a bundle.
+    #[test]
+    fn case_9_the_config_folder() {
+        let portable = ["/opt/VectorFS/data"];
+        let local = r"C:\Users\u\AppData\Local";
+        type Env = [(&'static str, &'static str)];
+        let cases: [(&Env, Platform, Option<PathBuf>); 9] = [
+            (&[("HOME", "/Users/u")], Platform::MacOs, some("/Users/u/Library/Application Support/VectorFS")),
+            (
+                &[("LOCALAPPDATA", local), ("APPDATA", r"C:\Users\u\AppData\Roaming")],
+                Platform::Windows,
+                Some(PathBuf::from(local).join("VectorFS").join("config")),
+            ),
+            (&[("XDG_CONFIG_HOME", "/x"), ("HOME", "/h")], Platform::Linux, some("/x/vectorfs")),
+            (&[("HOME", "/h")], Platform::Linux, some("/h/.config/vectorfs")),
+            (&[("XDG_CONFIG_HOME", "x"), ("HOME", "/h")], Platform::Linux, some("/h/.config/vectorfs")),
+            (&[], Platform::Linux, None),
+            (&[("HOME", "h")], Platform::MacOs, None),
+            (&[("LOCALAPPDATA", r"AppData\Local")], Platform::Windows, None),
+            (&[("APPDATA", r"C:\Users\u\AppData\Roaming")], Platform::Windows, None),
+        ];
+        for (env, platform, want) in cases {
+            let world = World::new(env, &portable);
+            assert_eq!(world.resolve(PORTABLE_EXE, platform).config, want, "portable {platform:?} {env:?}");
+            let world = World::new(env, &[]);
+            if platform == Platform::MacOs {
+                assert_eq!(world.resolve(BUNDLE_EXE, platform).config, want, "bundle {env:?}");
+            }
+            assert_eq!(world.resolve(CHECKOUT_EXE, platform).config, None, "checkout {platform:?} {env:?}");
+        }
+        // VFS_CONFIG wins everywhere, a checkout included, and stays exact.
+        for exe in [CHECKOUT_EXE, BUNDLE_EXE, PORTABLE_EXE] {
+            let world = World::new(&[("HOME", "/h"), ("VFS_CONFIG", "/c")], &portable);
+            assert_eq!(world.resolve(exe, Platform::MacOs).config, some("/c"), "{exe}");
+        }
+        // A bundle's default is never inside the app; an override is the user's choice.
+        let world = World::new(&[("HOME", "/Applications/VectorFS.app/Contents")], &[]);
+        assert_eq!(world.resolve(BUNDLE_EXE, Platform::MacOs).config, None);
+        let inside = "/Applications/VectorFS.app/Contents/config";
+        let world = World::new(&[("VFS_CONFIG", inside)], &[]);
+        assert_eq!(world.resolve(BUNDLE_EXE, Platform::MacOs).config, some(inside));
+        // Never inside the cache, on any platform's defaults.
+        for (env, platform) in [
+            (&[("HOME", "/h")][..], Platform::MacOs),
+            (&[("LOCALAPPDATA", local)][..], Platform::Windows),
+            (&[("HOME", "/h")][..], Platform::Linux),
+        ] {
+            let got = World::new(env, &portable).resolve(PORTABLE_EXE, platform);
+            let (cache, config) = (got.cache.unwrap(), got.config.unwrap());
+            assert!(
+                !config.starts_with(&cache) && !cache.starts_with(&config),
+                "{platform:?}: {config:?} {cache:?}"
+            );
+        }
     }
 }

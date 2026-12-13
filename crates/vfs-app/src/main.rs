@@ -53,6 +53,7 @@ mod locations;
 mod model;
 mod pavement;
 mod scenery;
+mod settings_store;
 mod snow;
 mod stage;
 mod sun;
