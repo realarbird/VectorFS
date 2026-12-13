@@ -939,6 +939,12 @@ mod tests {
     #[test]
     fn flight_control_keys_are_never_stolen_and_weather_requires_alt_w() {
         let mut hud = InFlightHud::new();
+        // vfs-app's flight_key table, copied by hand until M8 step 1 makes the real table walkable
+        // (Gate 8.3). The arrows are elevator and aileron. KeyM is left out on purpose: vfs-app maps
+        // it to Key::Panel, but under --ui M opens the sectional map and is the UI's key alone (the
+        // lead's answer to M8 step 1's Q2, bus 33eefc43); Gate 8.3's invariant checks that M then
+        // never also reaches flight_key. Without --ui the HUD isn't built, so M stays the panel's.
+        // F1/F2 mean the same in both (cockpit, exterior), and vfs-app uses neither K nor V.
         for flight_key in [
             KeyCode::KeyW,
             KeyCode::KeyS,
@@ -950,6 +956,10 @@ mod tests {
             KeyCode::KeyF,
             KeyCode::KeyC,
             KeyCode::Space,
+            KeyCode::ArrowUp,
+            KeyCode::ArrowDown,
+            KeyCode::ArrowLeft,
+            KeyCode::ArrowRight,
         ] {
             assert_eq!(
                 hud.handle_key_press(flight_key),
@@ -957,6 +967,7 @@ mod tests {
                 "in-flight HUD must not steal {flight_key:?}"
             );
         }
+        assert_eq!(hud.handle_key_press(KeyCode::KeyM), (false, Some(InFlightAction::OpenSectionalMap)));
         assert_eq!(InFlightToolbarItem::WeatherAndTime.shortcut_badge(), "Alt+W");
         hud.modifiers = ModifiersState::ALT;
         assert_eq!(hud.handle_key_press(KeyCode::KeyW), (false, Some(InFlightAction::OpenWeatherAndTime)));

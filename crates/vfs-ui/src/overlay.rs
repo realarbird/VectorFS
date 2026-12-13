@@ -28,6 +28,18 @@ pub enum UiScreen {
     ControlsCalibration,
 }
 
+/// The world map's back-button label for a map opened from `from`, which
+/// [`WorldMapAction::Back`] returns to.
+pub fn back_label_for(from: UiScreen) -> &'static str {
+    match from {
+        UiScreen::InFlight => "← Flight",
+        UiScreen::PauseMenu => "← Pause",
+        UiScreen::HangarHome => "← Hangar",
+        UiScreen::ControlsCalibration => "← Controls",
+        UiScreen::WorldMapPlanner => "← Back",
+    }
+}
+
 /// Unified action emitted by [`UiOverlay::handle_screen_event`] across all product screens.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UiEventAction {
@@ -181,6 +193,9 @@ impl<S: FlightSummary> UiOverlay<S> {
 
     pub fn set_screen(&mut self, screen: UiScreen) {
         if self.screen != screen {
+            if screen == UiScreen::WorldMapPlanner {
+                self.world_map.set_back_label(back_label_for(self.screen));
+            }
             self.previous_screen = self.screen;
             self.screen = screen;
             self.scene_dirty = true;
@@ -345,7 +360,7 @@ impl<S: FlightSummary> UiOverlay<S> {
                 }
                 if let Some(act) = action {
                     match act {
-                        WorldMapAction::BackToHangar => self.set_screen(self.previous_screen),
+                        WorldMapAction::Back => self.set_screen(self.previous_screen),
                         WorldMapAction::LaunchFlight(_) => self.set_screen(UiScreen::InFlight),
                         _ => {}
                     }
@@ -931,18 +946,39 @@ mod tests {
 
         overlay.set_screen(UiScreen::InFlight);
         overlay.set_screen(UiScreen::WorldMapPlanner);
-        assert_eq!(click_back(&mut overlay), Some(UiEventAction::WorldMap(WorldMapAction::BackToHangar)));
+        assert_eq!(overlay.world_map().back_label(), "← Flight");
+        assert_eq!(click_back(&mut overlay), Some(UiEventAction::WorldMap(WorldMapAction::Back)));
         assert_eq!(overlay.screen(), UiScreen::InFlight);
 
         overlay.set_screen(UiScreen::PauseMenu);
         overlay.set_screen(UiScreen::WorldMapPlanner);
-        assert_eq!(click_back(&mut overlay), Some(UiEventAction::WorldMap(WorldMapAction::BackToHangar)));
+        assert_eq!(overlay.world_map().back_label(), "← Pause");
+        assert_eq!(click_back(&mut overlay), Some(UiEventAction::WorldMap(WorldMapAction::Back)));
         assert_eq!(overlay.screen(), UiScreen::PauseMenu);
 
         overlay.set_screen(UiScreen::HangarHome);
         overlay.set_screen(UiScreen::WorldMapPlanner);
-        assert_eq!(click_back(&mut overlay), Some(UiEventAction::WorldMap(WorldMapAction::BackToHangar)));
+        assert_eq!(overlay.world_map().back_label(), "← Hangar");
+        assert_eq!(click_back(&mut overlay), Some(UiEventAction::WorldMap(WorldMapAction::Back)));
         assert_eq!(overlay.screen(), UiScreen::HangarHome);
         Ok(())
+    }
+
+    /// Runs without a GPU: every screen that can open the map names itself on the back button,
+    /// and none of them reads "Hangar" unless it is the hangar.
+    #[test]
+    fn world_map_back_label_names_where_back_goes() {
+        let mut map = crate::world_map::WorldMapPlanner::new();
+        assert_eq!(map.back_label(), "← Hangar");
+        for (from, want) in [
+            (UiScreen::InFlight, "← Flight"),
+            (UiScreen::PauseMenu, "← Pause"),
+            (UiScreen::HangarHome, "← Hangar"),
+            (UiScreen::ControlsCalibration, "← Controls"),
+        ] {
+            map.set_back_label(back_label_for(from));
+            assert_eq!(map.back_label(), want, "{from:?}");
+            assert_eq!(want.contains("Hangar"), from == UiScreen::HangarHome, "{from:?}");
+        }
     }
 }

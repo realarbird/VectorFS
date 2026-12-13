@@ -74,7 +74,8 @@ impl ChartLayer {
 /// High-level actions emitted by the World-Map Flight Planner.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WorldMapAction {
-    BackToHangar,
+    /// Return to the screen that opened the map (its label is [`WorldMapPlanner::back_label`]).
+    Back,
     SelectInitialState(InitialAircraftState),
     ToggleChartLayer(ChartLayer, bool),
     LaunchFlight(InitialAircraftState),
@@ -481,6 +482,7 @@ pub struct WorldMapPlanner {
     modifiers: ModifiersState,
     cached_size: (u32, u32),
     cached_layout: WorldMapLayout,
+    back_label: &'static str,
 }
 
 impl Default for WorldMapPlanner {
@@ -490,6 +492,16 @@ impl Default for WorldMapPlanner {
 }
 
 impl WorldMapPlanner {
+    /// The back button's label, naming the screen [`WorldMapAction::Back`] returns to.
+    pub fn back_label(&self) -> &'static str {
+        self.back_label
+    }
+
+    /// Labels the back button for the screen that opened the map (set by the overlay on entry).
+    pub fn set_back_label(&mut self, label: &'static str) {
+        self.back_label = label;
+    }
+
     pub fn new() -> Self {
         let initial_size = (1920, 1080);
         Self {
@@ -506,6 +518,7 @@ impl WorldMapPlanner {
             modifiers: ModifiersState::empty(),
             cached_size: initial_size,
             cached_layout: WorldMapLayout::compute(initial_size.0, initial_size.1),
+            back_label: "← Hangar",
         }
     }
 
@@ -580,7 +593,7 @@ impl WorldMapPlanner {
             }
             WindowEvent::MouseInput { button: MouseButton::Left, state: ElementState::Pressed, .. } => {
                 if self.hovered_back {
-                    return (true, Some(WorldMapAction::BackToHangar));
+                    return (true, Some(WorldMapAction::Back));
                 }
                 if self.hovered_launch {
                     return (true, Some(WorldMapAction::LaunchFlight(self.initial_state)));
@@ -604,7 +617,7 @@ impl WorldMapPlanner {
                 event: KeyEvent { physical_key: PhysicalKey::Code(code), state: ElementState::Pressed, .. },
                 ..
             } => match code {
-                KeyCode::Escape => (true, Some(WorldMapAction::BackToHangar)),
+                KeyCode::Escape => (true, Some(WorldMapAction::Back)),
                 KeyCode::Enter | KeyCode::NumpadEnter => {
                     (true, Some(WorldMapAction::LaunchFlight(self.initial_state)))
                 }
@@ -677,7 +690,7 @@ impl WorldMapPlanner {
         let content_x0 = layout.route_box_rect.x0;
         let content_x1 = layout.route_box_rect.x1;
 
-        // 3a. Top navigation row (`← Hangar` + `VFR · Teton sectional`)
+        // 3a. Top navigation row (the back button, labelled for where it goes, + the sectional's name)
         let back_r = layout.back_button_rect;
         scene.fill(
             Fill::NonZero,
@@ -695,7 +708,7 @@ impl WorldMapPlanner {
         );
         fonts.draw_text(
             scene,
-            "← Hangar",
+            self.back_label,
             back_r.x0 + 10.0,
             back_r.y0 + 6.0,
             TextSpec::ui(tokens::TYPE_12, 500, tokens::INK_0),
