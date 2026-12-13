@@ -173,11 +173,19 @@ pub(crate) struct SectionSettings {
     /// Where the flap weight and the controls' moment fade reach 0, Estimated: 90°.
     pub(crate) flap_fall_end: f64,
     pub(crate) moment_fade_end: f64,
+    /// The controls' moment (question 3's option (b)). On; off only in the legacy comparison's
+    /// "without the controls' Δcm" (m7-strip-step2.md, "The legacy comparison").
+    pub(crate) controls_moment: bool,
 }
 
 impl Default for SectionSettings {
     fn default() -> Self {
-        Self { flap_rise: 5.0 * DEG, flap_fall_end: 90.0 * DEG, moment_fade_end: 90.0 * DEG }
+        Self {
+            flap_rise: 5.0 * DEG,
+            flap_fall_end: 90.0 * DEG,
+            moment_fade_end: 90.0 * DEG,
+            controls_moment: true,
+        }
     }
 }
 
@@ -226,7 +234,7 @@ impl Polar {
             shifted.cl += c.cl_max_increment * weight;
             shifted
         };
-        if c.moment != 0.0 {
+        if s.controls_moment && c.moment != 0.0 {
             out.cm += c.moment * self.moment_fade(alpha_e, c.angle_shift, s);
         }
         out

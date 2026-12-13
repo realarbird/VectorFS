@@ -13,6 +13,8 @@ mod cases;
 #[cfg(test)]
 mod checks;
 #[cfg(test)]
+mod comparison;
+#[cfg(test)]
 mod convergence;
 #[cfg(test)]
 mod cost;
@@ -26,3 +28,5 @@ mod gate2;
 mod gate3;
 #[cfg(test)]
 mod gate_e;
+#[cfg(test)]
+mod legacy;

@@ -683,6 +683,31 @@ gated.
   profile note). A difference beyond a quarter is more than the fin's discretization and the
   wing's share explain.
 
+**The harness's readings** (`strips/comparison.rs` and `strips/legacy.rs`, stated before any
+run). It runs B and D at ω 0.2 at the profile's counts (16, 8 and 8).
+- **The legacy's setup.** The trainer at zero thrust in still air at sea level's standard
+  density, with the terrain 10 km below: no gear touches, and the legacy's ground effect is gone
+  (its factor is 1 − 5 × 10⁻⁹ there). Fuel 0. Gate E's item 3 uses the same setup.
+- **The legacy's pitch buffet** past its stall onset (±0.0015 stall² in Cm, varying with time)
+  is taken out of its moment, so the comparison sees its aerodynamics alone.
+- **The sweeps.** β ±10° and each rate and control of gate 4's one-factor list are taken about
+  α 0, 4 and 8° at flaps 0, as that list is: p̂ and r̂ ±0.05, q̂ ±0.02 (q̂ = q c̄ / 2V), the
+  aileron at 10° and 20°, the elevator and rudder at 10° and 25°, and the trim at ±1. Both
+  evaluators get the legacy's commands, so 10° of aileron is the command 0.5, and 10° of
+  elevator or rudder 0.4.
+- **The derivatives** are central differences: CL_α and Cm_α from α ±1° about 0, per rad; the
+  β derivatives from ±10°; the rate derivatives per unit hat. A control's power is per unit
+  command from its 10° points, and again at full command.
+- CL is the force along (sin α, 0, −cos α) over q S, and CD the force against the velocity.
+  CD at CL 0.3 is interpolated linearly along the flaps-0 sweep.
+- **CL_max** is the sweep's largest, refined every 0.1° within 1° of it.
+- **The warning's onset** is the least α on a 0.01° grid from −6° to 20° where the warning is
+  above 0. The legacy's systems sound it at `stall > 0`. Its speed is 1 g's at that α,
+  √(2 m g / (ρ S CL)), with the dry mass and each evaluator's own CL.
+- **Flaps 30, with and without the controls' Δcm:** Cm and CD at α 0, 4 and 8°. A
+  `SectionSettings` switch, on by default, turns the Δcm off for the "without" columns.
+- **The Cn_β margin** is checked at α 0, 4 and 8°.
+
 ### The cost
 
 Each formulation's evaluation time on the trainer at 16, 8 and 8, in free air and in ground
