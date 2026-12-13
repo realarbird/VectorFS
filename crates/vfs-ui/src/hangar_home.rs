@@ -26,6 +26,7 @@ pub enum HangarAction {
     ControlsAxesAndCalibration,
     GraphicsAudioAndScenery,
     QuitToDesktop,
+    DismissNotice,
 }
 
 impl HangarAction {
@@ -48,6 +49,7 @@ impl HangarAction {
             Self::ControlsAxesAndCalibration => "Controls, axes & calibration",
             Self::GraphicsAudioAndScenery => "Graphics, audio & scenery cache",
             Self::QuitToDesktop => "Quit to desktop",
+            Self::DismissNotice => "Dismiss",
         }
     }
 
@@ -66,6 +68,7 @@ impl HangarAction {
                     "Ctrl+Q"
                 }
             }
+            Self::DismissNotice => "",
         }
     }
 }
@@ -420,6 +423,7 @@ pub struct HangarHome {
     modifiers: ModifiersState,
     cached_size: (u32, u32),
     cached_layout: HangarHomeLayout,
+    quarantine_notice: Option<String>,
 }
 
 impl Default for HangarHome {
@@ -448,7 +452,26 @@ impl HangarHome {
             modifiers: ModifiersState::empty(),
             cached_size: initial_size,
             cached_layout: HangarHomeLayout::compute(initial_size.0, initial_size.1),
+            quarantine_notice: None,
         }
+    }
+
+    pub fn set_quarantine_notice(&mut self, notice: Option<String>) {
+        self.quarantine_notice = notice;
+    }
+
+    pub fn quarantine_notice(&self) -> Option<&str> {
+        self.quarantine_notice.as_deref()
+    }
+
+    fn notice_rects(layout: &HangarHomeLayout) -> (KurboRect, KurboRect) {
+        let margin = f64::from(tokens::SP_4);
+        let x0 = (layout.sheet_rect.x1 + margin).min(layout.viewport_rect.x1 - 280.0);
+        let x1 = (layout.viewport_rect.x1 - margin).max(x0 + 260.0);
+        let y0 = layout.sheet_rect.y0;
+        let banner = KurboRect::new(x0, y0, x1, y0 + 44.0);
+        let dismiss = KurboRect::new(x1 - 82.0, y0 + 8.0, x1 - 10.0, y0 + 36.0);
+        (banner, dismiss)
     }
 
     pub fn scale_factor(&self) -> f64 {
@@ -533,6 +556,15 @@ impl HangarHome {
                 (changed, None)
             }
             WindowEvent::MouseInput { button: MouseButton::Left, state: ElementState::Pressed, .. } => {
+                if self.quarantine_notice.is_some()
+                    && let Some((cx, cy)) = self.cursor_position
+                {
+                    let (_, dismiss) = Self::notice_rects(&self.cached_layout);
+                    if cx >= dismiss.x0 && cx <= dismiss.x1 && cy >= dismiss.y0 && cy <= dismiss.y1 {
+                        self.quarantine_notice = None;
+                        return (true, Some(HangarAction::DismissNotice));
+                    }
+                }
                 if let Some(idx) = self.hovered_index {
                     self.focused_index = idx;
                     (true, Some(HangarAction::ALL[idx]))
@@ -617,6 +649,45 @@ impl HangarHome {
 
     fn encode_logical_scene(&self, scene: &mut Scene, fonts: &mut UiFonts, layout: &HangarHomeLayout) {
         let compact = layout.compact_vertical;
+
+        // Optional calm dismissible quarantined-settings banner
+        if let Some(notice) = &self.quarantine_notice {
+            let (banner, dismiss) = Self::notice_rects(layout);
+            let br = RoundedRect::from_rect(banner, tokens::RADIUS_SM);
+            scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::PAPER_0, None, &br);
+            scene.stroke(
+                &Stroke::new(tokens::STROKE_STRONG),
+                Affine::IDENTITY,
+                tokens::AVIONICS_AMBER,
+                None,
+                &br,
+            );
+            fonts.draw_text(
+                scene,
+                notice,
+                banner.x0 + 12.0,
+                banner.y0 + 14.0,
+                TextSpec::ui(tokens::TYPE_12, 500, tokens::INK_0),
+                Some((dismiss.x0 - banner.x0 - 20.0).max(80.0) as f32),
+            );
+            let dr = RoundedRect::from_rect(dismiss, tokens::RADIUS_SM);
+            scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::PAPER_RAISED, None, &dr);
+            scene.stroke(
+                &Stroke::new(tokens::HAIRLINE),
+                Affine::IDENTITY,
+                tokens::PAPER_RULE_STRONG,
+                None,
+                &dr,
+            );
+            fonts.draw_text(
+                scene,
+                "Dismiss",
+                dismiss.x0 + 14.0,
+                dismiss.y0 + 7.0,
+                TextSpec::ui(tokens::TYPE_12, 600, tokens::INK_0),
+                None,
+            );
+        }
 
         // 1. Left POH Binder Sheet (`--paper-0`, `2 px` `INK_0` border)
         let sheet_rrect = RoundedRect::from_rect(layout.sheet_rect, tokens::RADIUS_SM);

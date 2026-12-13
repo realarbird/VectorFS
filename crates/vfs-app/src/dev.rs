@@ -1493,46 +1493,46 @@ const LIVE_STEP: Duration = Duration::from_secs(1);
 
 /// The weather and how it looks: what a METAR sets.
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Shown {
-    weather: Weather,
-    wetness: f32,
-    rain: f32,
-    snow: f32,
-    snow_cover: f32,
-    cirrus: Cirrus,
+pub(crate) struct Shown {
+    pub(crate) weather: Weather,
+    pub(crate) wetness: f32,
+    pub(crate) rain: f32,
+    pub(crate) snow: f32,
+    pub(crate) snow_cover: f32,
+    pub(crate) cirrus: Cirrus,
 }
 
 /// Easing from one report's weather to a newer one's, from `start`.
 #[derive(Clone, Copy, Debug)]
-struct Ease {
-    from: Shown,
-    to: Shown,
-    start: Instant,
+pub(crate) struct Ease {
+    pub(crate) from: Shown,
+    pub(crate) to: Shown,
+    pub(crate) start: Instant,
 }
 
 /// Live weather's state: whether it is on, when the METAR is fetched next, and the easing under
 /// way; and whether the next report replaces the weather at once, as the first after a restart
 /// does.
 #[derive(Default)]
-struct Live {
-    on: bool,
-    next_fetch: Option<Instant>,
-    ease: Option<Ease>,
-    last_step: Option<Instant>,
-    jump: bool,
+pub(crate) struct Live {
+    pub(crate) on: bool,
+    pub(crate) next_fetch: Option<Instant>,
+    pub(crate) ease: Option<Ease>,
+    pub(crate) last_step: Option<Instant>,
+    pub(crate) jump: bool,
 }
 
 impl Live {
     /// Whether a report just in eases in, rather than replacing the weather at once: it does when
     /// live and replacing an earlier report, unless it is the first since a restart.
-    fn eases(&mut self, had_report: bool) -> bool {
+    pub(crate) fn eases(&mut self, had_report: bool) -> bool {
         let jump = std::mem::take(&mut self.jump);
         self.on && had_report && !jump
     }
 
     /// Whether the METAR should be fetched again now, with none already on its way; if so, the
     /// next fetch is due a refresh from now.
-    fn fetch_due(&mut self, now: Instant, fetching: bool) -> bool {
+    pub(crate) fn fetch_due(&mut self, now: Instant, fetching: bool) -> bool {
         let due = self.on && !fetching && self.next_fetch.is_none_or(|due| now >= due);
         if due {
             self.next_fetch = Some(now + LIVE_REFRESH);
@@ -1541,7 +1541,7 @@ impl Live {
     }
 
     /// The easing weather to send now, at most once a step and always at its end, which ends it.
-    fn step(&mut self, now: Instant) -> Option<Shown> {
+    pub(crate) fn step(&mut self, now: Instant) -> Option<Shown> {
         let ease = self.ease?;
         let t = now.saturating_duration_since(ease.start).as_secs_f64() / LIVE_EASE.as_secs_f64();
         let due = self.last_step.is_none_or(|last| now.saturating_duration_since(last) >= LIVE_STEP);
@@ -1597,23 +1597,23 @@ fn ease_shown(from: &Shown, to: &Shown, t: f64) -> Shown {
 
 /// A METAR on its way and the last one received, each with the station it was fetched for.
 #[derive(Default)]
-struct Metar {
+pub(crate) struct Metar {
     pending: Option<(String, Receiver<MetarReply>)>,
     raw: Option<(String, String)>,
 }
 
 impl Metar {
-    fn fetching(&self) -> bool {
+    pub(crate) fn fetching(&self) -> bool {
         self.pending.is_some()
     }
 
-    fn fetch(&mut self, airport: &Airport, base: Weather) {
+    pub(crate) fn fetch(&mut self, airport: &Airport, base: Weather) {
         self.pending = Some((airport.icao.clone(), fetch_metar(airport, base)));
     }
 
     /// The reply for `station` once it arrives. A fetch for any other station is dropped, so a
     /// report asked for before the flight moved never sets the weather at the new airport.
-    fn poll(&mut self, station: &str) -> Option<MetarReply> {
+    pub(crate) fn poll(&mut self, station: &str) -> Option<MetarReply> {
         let (asked, received) = self.pending.as_ref()?;
         if asked != station {
             self.pending = None;
@@ -1635,7 +1635,7 @@ impl Metar {
     }
 
     /// The last report received for `station`.
-    fn raw(&self, station: &str) -> Option<&str> {
+    pub(crate) fn raw(&self, station: &str) -> Option<&str> {
         self.raw.as_ref().filter(|(asked, _)| asked == station).map(|(_, raw)| raw.as_str())
     }
 }

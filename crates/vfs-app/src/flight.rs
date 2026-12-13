@@ -166,6 +166,13 @@ pub fn parked_at(
     })
 }
 
+/// Fuel quantity (kg) a newly started flight begins with when [`InitialCondition::fuel`] is `None`
+/// (as [`approach_start`] and [`runway_start`] both set), matching `vfs_sim::trim`'s
+/// `p.fuel.unwrap_or(a.fuel_capacity)`.
+pub fn default_start_fuel_kg(aircraft: &AircraftDefinition) -> f64 {
+    aircraft.fuel_capacity
+}
+
 /// `controls` as the simulator flies them on `aircraft`: one with systems flies its running systems
 /// commands when the controls carry none, as a recording's may.
 pub fn canonical(mut controls: Controls, aircraft: &AircraftDefinition) -> Controls {

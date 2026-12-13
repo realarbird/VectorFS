@@ -12,12 +12,16 @@ use vfs_render::{CAPTURE_FORMAT, Capture, FrameInputs, Gpu, OverlayPass};
 use winit::event::WindowEvent;
 
 use crate::controls_calibration::{ControlsAction, ControlsCalibration};
+use crate::first_run::{FirstRunAction, FirstRunSheet};
 use crate::fonts::UiFonts;
+use crate::graphics_sheet::{GraphicsAction, GraphicsAudioSheet, GraphicsState};
 use crate::hangar_home::{HangarAction, HangarHome};
 use crate::in_flight::{CameraMode, InFlightAction, InFlightHud};
 use crate::pause_menu::{FlightSummary, PauseAction, PauseMenu, SampleFlightSummary};
+use crate::preflight_sheet::{AircraftHandbookSpecs, PreflightAction, PreflightSheet};
 use crate::tokens;
-use crate::world_map::{WorldMapAction, WorldMapPlanner};
+use crate::weather_sheet::{SeasonChoice, WeatherAction, WeatherDraft, WeatherTimeSheet};
+use crate::world_map::{AirportChoice, InitialAircraftState, WorldMapAction, WorldMapPlanner};
 
 /// Active native UI screen rendered by [`UiOverlay`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,6 +31,10 @@ pub enum UiScreen {
     HangarHome,
     WorldMapPlanner,
     ControlsCalibration,
+    WeatherTime,
+    GraphicsAudio,
+    Preflight,
+    FirstRun,
 }
 
 /// The world map's back-button label for a map opened from `from`, which
@@ -38,17 +46,25 @@ pub fn back_label_for(from: UiScreen) -> &'static str {
         UiScreen::HangarHome => "← Hangar",
         UiScreen::ControlsCalibration => "← Controls",
         UiScreen::WorldMapPlanner => "← Back",
+        UiScreen::WeatherTime => "← Weather",
+        UiScreen::GraphicsAudio => "← Graphics",
+        UiScreen::Preflight => "← Preflight",
+        UiScreen::FirstRun => "← Welcome",
     }
 }
 
 /// Unified action emitted by [`UiOverlay::handle_screen_event`] across all product screens.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum UiEventAction {
     InFlight(InFlightAction),
     Pause(PauseAction),
     Hangar(HangarAction),
     WorldMap(WorldMapAction),
     Controls(ControlsAction),
+    Weather(WeatherAction),
+    Graphics(GraphicsAction),
+    Preflight(PreflightAction),
+    FirstRun(FirstRunAction),
 }
 
 const COMPOSITE_WGSL: &str = r#"
@@ -96,6 +112,26 @@ fn fs_main(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 }
 "#;
 
+fn build_scaled_scene(
+    scene: &mut Scene,
+    scale_factor: f64,
+    phys_width: u32,
+    phys_height: u32,
+    draw_logical: impl FnOnce(&mut Scene, u32, u32),
+) {
+    scene.reset();
+    let scale = scale_factor.clamp(0.5, 4.0);
+    let lw = ((f64::from(phys_width.max(1)) / scale).round() as u32).max(1);
+    let lh = ((f64::from(phys_height.max(1)) / scale).round() as u32).max(1);
+    if (scale - 1.0).abs() > 1e-4 {
+        let mut logical = Scene::new();
+        draw_logical(&mut logical, lw, lh);
+        scene.append(&logical, Some(vello::kurbo::Affine::scale(scale)));
+    } else {
+        draw_logical(scene, lw, lh);
+    }
+}
+
 /// Display-space UI overlay rendered via `vello 0.11` into an `Rgba8Unorm` storage texture and
 /// composited over the post-tonemap sRGB target.
 pub struct UiOverlay<S: FlightSummary = SampleFlightSummary> {
@@ -109,6 +145,10 @@ pub struct UiOverlay<S: FlightSummary = SampleFlightSummary> {
     hangar_home: HangarHome,
     world_map: WorldMapPlanner,
     controls_calibration: ControlsCalibration,
+    weather_sheet: WeatherTimeSheet,
+    graphics_sheet: GraphicsAudioSheet,
+    preflight_sheet: PreflightSheet,
+    first_run: FirstRunSheet,
     summary: S,
     size: (u32, u32),
     scene_dirty: bool,
@@ -164,6 +204,14 @@ impl<S: FlightSummary> UiOverlay<S> {
         world_map.ensure_layout(width, height);
         let mut controls_calibration = ControlsCalibration::new();
         controls_calibration.ensure_layout(width, height);
+        let mut weather_sheet = WeatherTimeSheet::new();
+        weather_sheet.ensure_layout(width, height);
+        let mut graphics_sheet = GraphicsAudioSheet::new();
+        graphics_sheet.ensure_layout(width, height);
+        let mut preflight_sheet = PreflightSheet::new();
+        preflight_sheet.ensure_layout(width, height);
+        let mut first_run = FirstRunSheet::new();
+        first_run.ensure_layout(width, height);
 
         Ok(Self {
             vello,
@@ -176,6 +224,10 @@ impl<S: FlightSummary> UiOverlay<S> {
             hangar_home,
             world_map,
             controls_calibration,
+            weather_sheet,
+            graphics_sheet,
+            preflight_sheet,
+            first_run,
             summary,
             size: (width, height),
             scene_dirty: true,
@@ -194,10 +246,22 @@ impl<S: FlightSummary> UiOverlay<S> {
 
     pub fn set_screen(&mut self, screen: UiScreen) {
         if self.screen != screen {
-            if screen == UiScreen::WorldMapPlanner {
-                self.world_map.set_back_label(back_label_for(self.screen));
+            let from = self.screen;
+            match screen {
+                UiScreen::WorldMapPlanner => self.world_map.set_back_label(back_label_for(from)),
+                UiScreen::WeatherTime => {
+                    let station = self.world_map.active_launch().map_or("KJAC", |(icao, _)| icao).to_owned();
+                    self.weather_sheet.set_context(
+                        &station,
+                        back_label_for(from),
+                        from == UiScreen::InFlight,
+                    );
+                }
+                UiScreen::GraphicsAudio => self.graphics_sheet.set_back_label(back_label_for(from)),
+                UiScreen::Preflight => self.preflight_sheet.set_back_label(back_label_for(from)),
+                _ => {}
             }
-            self.previous_screen = self.screen;
+            self.previous_screen = from;
             self.screen = screen;
             self.scene_dirty = true;
         }
@@ -248,6 +312,42 @@ impl<S: FlightSummary> UiOverlay<S> {
         &mut self.controls_calibration
     }
 
+    pub fn weather_sheet(&self) -> &WeatherTimeSheet {
+        &self.weather_sheet
+    }
+
+    pub fn weather_sheet_mut(&mut self) -> &mut WeatherTimeSheet {
+        self.scene_dirty = true;
+        &mut self.weather_sheet
+    }
+
+    pub fn graphics_sheet(&self) -> &GraphicsAudioSheet {
+        &self.graphics_sheet
+    }
+
+    pub fn graphics_sheet_mut(&mut self) -> &mut GraphicsAudioSheet {
+        self.scene_dirty = true;
+        &mut self.graphics_sheet
+    }
+
+    pub fn preflight_sheet(&self) -> &PreflightSheet {
+        &self.preflight_sheet
+    }
+
+    pub fn preflight_sheet_mut(&mut self) -> &mut PreflightSheet {
+        self.scene_dirty = true;
+        &mut self.preflight_sheet
+    }
+
+    pub fn first_run(&self) -> &FirstRunSheet {
+        &self.first_run
+    }
+
+    pub fn first_run_mut(&mut self) -> &mut FirstRunSheet {
+        self.scene_dirty = true;
+        &mut self.first_run
+    }
+
     /// Advances time-dependent UI state (such as the `2.5 s` in-flight toolbar auto-hide timer).
     pub fn tick(&mut self, dt_seconds: f32) {
         if self.screen == UiScreen::InFlight && self.in_flight.tick(dt_seconds) {
@@ -291,13 +391,13 @@ impl<S: FlightSummary> UiOverlay<S> {
     }
 
     /// Routes `event` to the currently active [`UiScreen`], performing automatic screen transitions
-    /// (e.g. `InFlight <-> PauseMenu`, `HangarHome <-> WorldMapPlanner`, `ControlsCalibration`)
     /// and returning any [`UiEventAction`].
     pub fn handle_screen_event(&mut self, event: &WindowEvent) -> Option<UiEventAction> {
         if let WindowEvent::ScaleFactorChanged { scale_factor, .. } = event {
             self.set_scale_factor(*scale_factor);
             return None;
         }
+        let scale = self.scale_factor();
 
         match self.screen {
             UiScreen::InFlight => {
@@ -309,6 +409,7 @@ impl<S: FlightSummary> UiOverlay<S> {
                     match act {
                         InFlightAction::PauseSimulation => self.set_screen(UiScreen::PauseMenu),
                         InFlightAction::OpenSectionalMap => self.set_screen(UiScreen::WorldMapPlanner),
+                        InFlightAction::OpenWeatherAndTime => self.set_screen(UiScreen::WeatherTime),
                         _ => {}
                     }
                     return Some(UiEventAction::InFlight(act));
@@ -326,6 +427,8 @@ impl<S: FlightSummary> UiOverlay<S> {
                             self.set_screen(UiScreen::InFlight);
                         }
                         PauseAction::SectionalMap => self.set_screen(UiScreen::WorldMapPlanner),
+                        PauseAction::WeatherAndTime => self.set_screen(UiScreen::WeatherTime),
+                        PauseAction::GraphicsAndAudio => self.set_screen(UiScreen::GraphicsAudio),
                         PauseAction::ControlsAndCalibration => {
                             self.set_screen(UiScreen::ControlsCalibration);
                         }
@@ -345,9 +448,11 @@ impl<S: FlightSummary> UiOverlay<S> {
                     match act {
                         HangarAction::FlyNow => self.set_screen(UiScreen::InFlight),
                         HangarAction::PlanFlightOnMap => self.set_screen(UiScreen::WorldMapPlanner),
+                        HangarAction::WeightFuelAndPreflight => self.set_screen(UiScreen::Preflight),
                         HangarAction::ControlsAxesAndCalibration => {
                             self.set_screen(UiScreen::ControlsCalibration);
                         }
+                        HangarAction::GraphicsAudioAndScenery => self.set_screen(UiScreen::GraphicsAudio),
                         _ => {}
                     }
                     return Some(UiEventAction::Hangar(act));
@@ -362,6 +467,9 @@ impl<S: FlightSummary> UiOverlay<S> {
                 if let Some(act) = action {
                     match act {
                         WorldMapAction::Back => self.set_screen(self.previous_screen),
+                        WorldMapAction::SelectInitialState(st) => {
+                            self.preflight_sheet.set_start_state(st);
+                        }
                         WorldMapAction::LaunchFlight(_) => self.set_screen(UiScreen::InFlight),
                         _ => {}
                     }
@@ -382,6 +490,52 @@ impl<S: FlightSummary> UiOverlay<S> {
                 }
                 None
             }
+            UiScreen::WeatherTime => {
+                self.scene_dirty = true;
+                if let Some(act) = self.weather_sheet.handle_event(event, scale) {
+                    if matches!(act, WeatherAction::Back) {
+                        self.set_screen(self.previous_screen);
+                    }
+                    return Some(UiEventAction::Weather(act));
+                }
+                None
+            }
+            UiScreen::GraphicsAudio => {
+                self.scene_dirty = true;
+                if let Some(act) = self.graphics_sheet.handle_event(event, scale) {
+                    match act {
+                        GraphicsAction::Back => self.set_screen(self.previous_screen),
+                        GraphicsAction::ToggleMute(muted) => self.in_flight.audio_muted = muted,
+                        _ => {}
+                    }
+                    return Some(UiEventAction::Graphics(act));
+                }
+                None
+            }
+            UiScreen::Preflight => {
+                self.scene_dirty = true;
+                if let Some(act) = self.preflight_sheet.handle_event(event, scale) {
+                    match act {
+                        PreflightAction::Back => self.set_screen(self.previous_screen),
+                        PreflightAction::SelectStartState(st) => self.world_map.initial_state = st,
+                    }
+                    return Some(UiEventAction::Preflight(act));
+                }
+                None
+            }
+            UiScreen::FirstRun => {
+                self.scene_dirty = true;
+                if let Some(act) = self.first_run.handle_event(event, scale) {
+                    match act {
+                        FirstRunAction::EnterHangar => self.set_screen(UiScreen::HangarHome),
+                        FirstRunAction::StartDefaultFlight => self.set_screen(UiScreen::InFlight),
+                        FirstRunAction::OpenControls => self.set_screen(UiScreen::ControlsCalibration),
+                        FirstRunAction::DismissNotice => self.hangar_home.set_quarantine_notice(None),
+                    }
+                    return Some(UiEventAction::FirstRun(act));
+                }
+                None
+            }
         }
     }
 
@@ -392,6 +546,9 @@ impl<S: FlightSummary> UiOverlay<S> {
             UiScreen::HangarHome => self.hangar_home.visible,
             UiScreen::WorldMapPlanner => self.world_map.visible,
             UiScreen::ControlsCalibration => self.controls_calibration.visible,
+            UiScreen::WeatherTime | UiScreen::GraphicsAudio | UiScreen::Preflight | UiScreen::FirstRun => {
+                true
+            }
         }
     }
 
@@ -427,6 +584,7 @@ impl<S: FlightSummary> OverlayPass for UiOverlay<S> {
         self.ensure_size(gpu, size.0, size.1);
 
         if self.scene_dirty {
+            let scale = self.scale_factor();
             match self.screen {
                 UiScreen::InFlight => {
                     self.in_flight.build_scene(&mut self.scene, &mut self.fonts, self.size.0, self.size.1);
@@ -453,6 +611,34 @@ impl<S: FlightSummary> OverlayPass for UiOverlay<S> {
                         self.size.0,
                         self.size.1,
                     );
+                }
+                UiScreen::WeatherTime => {
+                    let sheet = &mut self.weather_sheet;
+                    let fonts = &mut self.fonts;
+                    build_scaled_scene(&mut self.scene, scale, self.size.0, self.size.1, |s, w, h| {
+                        sheet.build_scene(s, fonts, w, h);
+                    });
+                }
+                UiScreen::GraphicsAudio => {
+                    let sheet = &mut self.graphics_sheet;
+                    let fonts = &mut self.fonts;
+                    build_scaled_scene(&mut self.scene, scale, self.size.0, self.size.1, |s, w, h| {
+                        sheet.build_scene(s, fonts, w, h);
+                    });
+                }
+                UiScreen::Preflight => {
+                    let sheet = &mut self.preflight_sheet;
+                    let fonts = &mut self.fonts;
+                    build_scaled_scene(&mut self.scene, scale, self.size.0, self.size.1, |s, w, h| {
+                        sheet.build_scene(s, fonts, w, h);
+                    });
+                }
+                UiScreen::FirstRun => {
+                    let sheet = &mut self.first_run;
+                    let fonts = &mut self.fonts;
+                    build_scaled_scene(&mut self.scene, scale, self.size.0, self.size.1, |s, w, h| {
+                        sheet.build_scene(s, fonts, w, h);
+                    });
                 }
             }
 
@@ -503,6 +689,10 @@ struct UiOverlayState<S: FlightSummary> {
     hangar_home: HangarHome,
     world_map: WorldMapPlanner,
     controls_calibration: ControlsCalibration,
+    weather_sheet: WeatherTimeSheet,
+    graphics_sheet: GraphicsAudioSheet,
+    preflight_sheet: PreflightSheet,
+    first_run: FirstRunSheet,
     summary: S,
     scene_dirty: bool,
 }
@@ -521,6 +711,14 @@ impl<S: FlightSummary> UiOverlayState<S> {
         world_map.ensure_layout(width, height);
         let mut controls_calibration = ControlsCalibration::new();
         controls_calibration.ensure_layout(width, height);
+        let mut weather_sheet = WeatherTimeSheet::new();
+        weather_sheet.ensure_layout(width, height);
+        let mut graphics_sheet = GraphicsAudioSheet::new();
+        graphics_sheet.ensure_layout(width, height);
+        let mut preflight_sheet = PreflightSheet::new();
+        preflight_sheet.ensure_layout(width, height);
+        let mut first_run = FirstRunSheet::new();
+        first_run.ensure_layout(width, height);
         Self {
             screen: UiScreen::InFlight,
             previous_screen: UiScreen::InFlight,
@@ -529,6 +727,10 @@ impl<S: FlightSummary> UiOverlayState<S> {
             hangar_home,
             world_map,
             controls_calibration,
+            weather_sheet,
+            graphics_sheet,
+            preflight_sheet,
+            first_run,
             summary,
             scene_dirty: true,
         }
@@ -536,10 +738,22 @@ impl<S: FlightSummary> UiOverlayState<S> {
 
     fn set_screen(&mut self, screen: UiScreen) {
         if self.screen != screen {
-            if screen == UiScreen::WorldMapPlanner {
-                self.world_map.set_back_label(back_label_for(self.screen));
+            let from = self.screen;
+            match screen {
+                UiScreen::WorldMapPlanner => self.world_map.set_back_label(back_label_for(from)),
+                UiScreen::WeatherTime => {
+                    let station = self.world_map.active_launch().map_or("KJAC", |(icao, _)| icao).to_owned();
+                    self.weather_sheet.set_context(
+                        &station,
+                        back_label_for(from),
+                        from == UiScreen::InFlight,
+                    );
+                }
+                UiScreen::GraphicsAudio => self.graphics_sheet.set_back_label(back_label_for(from)),
+                UiScreen::Preflight => self.preflight_sheet.set_back_label(back_label_for(from)),
+                _ => {}
             }
-            self.previous_screen = self.screen;
+            self.previous_screen = from;
             self.screen = screen;
             self.scene_dirty = true;
         }
@@ -560,6 +774,9 @@ impl<S: FlightSummary> UiOverlayState<S> {
             UiScreen::HangarHome => self.hangar_home.visible,
             UiScreen::WorldMapPlanner => self.world_map.visible,
             UiScreen::ControlsCalibration => self.controls_calibration.visible,
+            UiScreen::WeatherTime | UiScreen::GraphicsAudio | UiScreen::Preflight | UiScreen::FirstRun => {
+                true
+            }
         }
     }
 
@@ -577,6 +794,7 @@ impl<S: FlightSummary> UiOverlayState<S> {
             self.set_scale_factor(*scale_factor);
             return None;
         }
+        let scale = self.pause_menu.scale_factor();
 
         match self.screen {
             UiScreen::InFlight => {
@@ -588,6 +806,7 @@ impl<S: FlightSummary> UiOverlayState<S> {
                     match act {
                         InFlightAction::PauseSimulation => self.set_screen(UiScreen::PauseMenu),
                         InFlightAction::OpenSectionalMap => self.set_screen(UiScreen::WorldMapPlanner),
+                        InFlightAction::OpenWeatherAndTime => self.set_screen(UiScreen::WeatherTime),
                         _ => {}
                     }
                     return Some(UiEventAction::InFlight(act));
@@ -605,6 +824,8 @@ impl<S: FlightSummary> UiOverlayState<S> {
                             self.set_screen(UiScreen::InFlight);
                         }
                         PauseAction::SectionalMap => self.set_screen(UiScreen::WorldMapPlanner),
+                        PauseAction::WeatherAndTime => self.set_screen(UiScreen::WeatherTime),
+                        PauseAction::GraphicsAndAudio => self.set_screen(UiScreen::GraphicsAudio),
                         PauseAction::ControlsAndCalibration => {
                             self.set_screen(UiScreen::ControlsCalibration);
                         }
@@ -624,9 +845,11 @@ impl<S: FlightSummary> UiOverlayState<S> {
                     match act {
                         HangarAction::FlyNow => self.set_screen(UiScreen::InFlight),
                         HangarAction::PlanFlightOnMap => self.set_screen(UiScreen::WorldMapPlanner),
+                        HangarAction::WeightFuelAndPreflight => self.set_screen(UiScreen::Preflight),
                         HangarAction::ControlsAxesAndCalibration => {
                             self.set_screen(UiScreen::ControlsCalibration);
                         }
+                        HangarAction::GraphicsAudioAndScenery => self.set_screen(UiScreen::GraphicsAudio),
                         _ => {}
                     }
                     return Some(UiEventAction::Hangar(act));
@@ -641,6 +864,9 @@ impl<S: FlightSummary> UiOverlayState<S> {
                 if let Some(act) = action {
                     match act {
                         WorldMapAction::Back => self.set_screen(self.previous_screen),
+                        WorldMapAction::SelectInitialState(st) => {
+                            self.preflight_sheet.set_start_state(st);
+                        }
                         WorldMapAction::LaunchFlight(_) => self.set_screen(UiScreen::InFlight),
                         _ => {}
                     }
@@ -661,10 +887,57 @@ impl<S: FlightSummary> UiOverlayState<S> {
                 }
                 None
             }
+            UiScreen::WeatherTime => {
+                self.scene_dirty = true;
+                if let Some(act) = self.weather_sheet.handle_event(event, scale) {
+                    if matches!(act, WeatherAction::Back) {
+                        self.set_screen(self.previous_screen);
+                    }
+                    return Some(UiEventAction::Weather(act));
+                }
+                None
+            }
+            UiScreen::GraphicsAudio => {
+                self.scene_dirty = true;
+                if let Some(act) = self.graphics_sheet.handle_event(event, scale) {
+                    match act {
+                        GraphicsAction::Back => self.set_screen(self.previous_screen),
+                        GraphicsAction::ToggleMute(muted) => self.in_flight.audio_muted = muted,
+                        _ => {}
+                    }
+                    return Some(UiEventAction::Graphics(act));
+                }
+                None
+            }
+            UiScreen::Preflight => {
+                self.scene_dirty = true;
+                if let Some(act) = self.preflight_sheet.handle_event(event, scale) {
+                    match act {
+                        PreflightAction::Back => self.set_screen(self.previous_screen),
+                        PreflightAction::SelectStartState(st) => self.world_map.initial_state = st,
+                    }
+                    return Some(UiEventAction::Preflight(act));
+                }
+                None
+            }
+            UiScreen::FirstRun => {
+                self.scene_dirty = true;
+                if let Some(act) = self.first_run.handle_event(event, scale) {
+                    match act {
+                        FirstRunAction::EnterHangar => self.set_screen(UiScreen::HangarHome),
+                        FirstRunAction::StartDefaultFlight => self.set_screen(UiScreen::InFlight),
+                        FirstRunAction::OpenControls => self.set_screen(UiScreen::ControlsCalibration),
+                        FirstRunAction::DismissNotice => self.hangar_home.set_quarantine_notice(None),
+                    }
+                    return Some(UiEventAction::FirstRun(act));
+                }
+                None
+            }
         }
     }
 
     fn build_scene(&mut self, scene: &mut Scene, fonts: &mut UiFonts, phys_width: u32, phys_height: u32) {
+        let scale = self.pause_menu.scale_factor();
         match self.screen {
             UiScreen::InFlight => {
                 self.in_flight.build_scene(scene, fonts, phys_width, phys_height);
@@ -680,6 +953,30 @@ impl<S: FlightSummary> UiOverlayState<S> {
             }
             UiScreen::ControlsCalibration => {
                 self.controls_calibration.build_scene(scene, fonts, phys_width, phys_height);
+            }
+            UiScreen::WeatherTime => {
+                let sheet = &mut self.weather_sheet;
+                build_scaled_scene(scene, scale, phys_width, phys_height, |s, w, h| {
+                    sheet.build_scene(s, fonts, w, h);
+                });
+            }
+            UiScreen::GraphicsAudio => {
+                let sheet = &mut self.graphics_sheet;
+                build_scaled_scene(scene, scale, phys_width, phys_height, |s, w, h| {
+                    sheet.build_scene(s, fonts, w, h);
+                });
+            }
+            UiScreen::Preflight => {
+                let sheet = &mut self.preflight_sheet;
+                build_scaled_scene(scene, scale, phys_width, phys_height, |s, w, h| {
+                    sheet.build_scene(s, fonts, w, h);
+                });
+            }
+            UiScreen::FirstRun => {
+                let sheet = &mut self.first_run;
+                build_scaled_scene(scene, scale, phys_width, phys_height, |s, w, h| {
+                    sheet.build_scene(s, fonts, w, h);
+                });
             }
         }
         self.scene_dirty = false;
@@ -714,8 +1011,7 @@ impl<S: FlightSummary> UiOverlayHandle<S> {
         self.lock().set_screen(screen);
     }
 
-    /// True on full-window modal screens (`PauseMenu`, `HangarHome`, `WorldMapPlanner`,
-    /// `ControlsCalibration`), false on `InFlight`.
+    /// True on full-window modal screens (everything except [`UiScreen::InFlight`]).
     pub fn is_modal(&self) -> bool {
         self.lock().is_modal()
     }
@@ -751,11 +1047,19 @@ impl<S: FlightSummary> UiOverlayHandle<S> {
 
     pub fn set_muted(&self, muted: bool) {
         let mut state = self.lock();
+        let mut dirty = false;
         if state.in_flight.audio_muted != muted {
             state.in_flight.audio_muted = muted;
-            if state.screen == UiScreen::InFlight {
-                state.scene_dirty = true;
-            }
+            dirty = true;
+        }
+        if state.graphics_sheet.state().audio_muted != muted {
+            let mut gs = state.graphics_sheet.state().clone();
+            gs.audio_muted = muted;
+            state.graphics_sheet.set_state(gs);
+            dirty = true;
+        }
+        if dirty && matches!(state.screen, UiScreen::InFlight | UiScreen::GraphicsAudio) {
+            state.scene_dirty = true;
         }
     }
 
@@ -797,6 +1101,15 @@ impl<S: FlightSummary> UiOverlayHandle<S> {
         }
     }
 
+    pub fn set_quarantine_notice(&self, notice: Option<String>) {
+        let mut state = self.lock();
+        state.hangar_home.set_quarantine_notice(notice.clone());
+        state.first_run.set_quarantine_notice(notice);
+        if matches!(state.screen, UiScreen::HangarHome | UiScreen::FirstRun) {
+            state.scene_dirty = true;
+        }
+    }
+
     /// Updates `WorldMapPlanner`'s active `(icao, runway)` start-mode & launch CTA labels.
     pub fn set_world_map_launch(&self, icao: &str, runway: &str) {
         let mut state = self.lock();
@@ -805,6 +1118,87 @@ impl<S: FlightSummary> UiOverlayHandle<S> {
             if state.screen == UiScreen::WorldMapPlanner {
                 state.scene_dirty = true;
             }
+        }
+    }
+
+    pub fn set_world_map_airports(&self, airports: Vec<AirportChoice>) {
+        let mut state = self.lock();
+        state.world_map.set_airports(airports);
+        if state.screen == UiScreen::WorldMapPlanner {
+            state.scene_dirty = true;
+        }
+    }
+
+    pub fn selected_world_map_launch(&self) -> Option<(String, String, InitialAircraftState)> {
+        let state = self.lock();
+        state.world_map.selected_launch().map(|(i, r, s)| (i.to_owned(), r.to_owned(), s))
+    }
+
+    pub fn set_weather_sheet_state(
+        &self,
+        live_metar: bool,
+        draft: WeatherDraft,
+        time_minutes: u16,
+        season: SeasonChoice,
+    ) {
+        let mut state = self.lock();
+        state.weather_sheet.set_state(live_metar, draft, time_minutes, season);
+        if state.screen == UiScreen::WeatherTime {
+            state.scene_dirty = true;
+        }
+    }
+
+    pub fn set_weather_metar_status(
+        &self,
+        raw: Option<String>,
+        observed_utc: Option<String>,
+        error: Option<String>,
+    ) {
+        let mut state = self.lock();
+        state.weather_sheet.set_metar_status(raw, observed_utc, error);
+        if state.screen == UiScreen::WeatherTime {
+            state.scene_dirty = true;
+        }
+    }
+
+    pub fn set_graphics_state(&self, graphics: GraphicsState) {
+        let mut state = self.lock();
+        state.in_flight.audio_muted = graphics.audio_muted;
+        state.graphics_sheet.set_state(graphics);
+        if matches!(state.screen, UiScreen::GraphicsAudio | UiScreen::InFlight) {
+            state.scene_dirty = true;
+        }
+    }
+
+    pub fn set_preflight_specs(&self, specs: AircraftHandbookSpecs) {
+        let mut state = self.lock();
+        state.preflight_sheet.set_specs(specs);
+        if state.screen == UiScreen::Preflight {
+            state.scene_dirty = true;
+        }
+    }
+
+    pub fn set_preflight_start_state(&self, start_state: InitialAircraftState) {
+        let mut state = self.lock();
+        state.preflight_sheet.set_start_state(start_state);
+        state.world_map.initial_state = start_state;
+        if matches!(state.screen, UiScreen::Preflight | UiScreen::WorldMapPlanner) {
+            state.scene_dirty = true;
+        }
+    }
+
+    pub fn set_first_run_info(
+        &self,
+        cache_path: impl Into<String>,
+        detected_device: Option<String>,
+        attribution_lines: Vec<String>,
+    ) {
+        let mut state = self.lock();
+        state.first_run.set_cache_path(cache_path);
+        state.first_run.set_detected_device(detected_device);
+        state.first_run.set_attribution_lines(attribution_lines);
+        if state.screen == UiScreen::FirstRun {
+            state.scene_dirty = true;
         }
     }
 
@@ -819,6 +1213,33 @@ impl<S: FlightSummary> UiOverlayHandle<S> {
         let mut state = self.lock();
         let out = f(&mut state.controls_calibration);
         if state.screen == UiScreen::ControlsCalibration {
+            state.scene_dirty = true;
+        }
+        out
+    }
+
+    pub fn with_weather_mut<R>(&self, f: impl FnOnce(&mut WeatherTimeSheet) -> R) -> R {
+        let mut state = self.lock();
+        let out = f(&mut state.weather_sheet);
+        if state.screen == UiScreen::WeatherTime {
+            state.scene_dirty = true;
+        }
+        out
+    }
+
+    pub fn with_graphics_mut<R>(&self, f: impl FnOnce(&mut GraphicsAudioSheet) -> R) -> R {
+        let mut state = self.lock();
+        let out = f(&mut state.graphics_sheet);
+        if state.screen == UiScreen::GraphicsAudio {
+            state.scene_dirty = true;
+        }
+        out
+    }
+
+    pub fn with_world_map_mut<R>(&self, f: impl FnOnce(&mut WorldMapPlanner) -> R) -> R {
+        let mut state = self.lock();
+        let out = f(&mut state.world_map);
+        if state.screen == UiScreen::WorldMapPlanner {
             state.scene_dirty = true;
         }
         out
@@ -1209,6 +1630,34 @@ mod tests {
         assert!(!scene.encoding().is_empty(), "empty controls-calibration scene");
         assert!(scene.encoding().n_paths > 10, "controls-calibration curve/binding paths missing");
         assert!(!scene.encoding().resources.glyph_runs.is_empty(), "controls-calibration text missing");
+
+        // 5. Weather & Time sheet
+        let mut weather = WeatherTimeSheet::new();
+        weather.build_scene(&mut scene, &mut fonts, 1280, 720);
+        assert!(!scene.encoding().is_empty(), "empty weather-time scene");
+        assert!(scene.encoding().n_paths > 10, "weather-time controls missing");
+        assert!(!scene.encoding().resources.glyph_runs.is_empty(), "weather-time text missing");
+
+        // 6. Graphics, Audio & Cache sheet
+        let mut graphics = GraphicsAudioSheet::new();
+        graphics.build_scene(&mut scene, &mut fonts, 1280, 720);
+        assert!(!scene.encoding().is_empty(), "empty graphics-audio scene");
+        assert!(scene.encoding().n_paths > 8, "graphics-audio controls missing");
+        assert!(!scene.encoding().resources.glyph_runs.is_empty(), "graphics-audio text missing");
+
+        // 7. Preflight handbook sheet
+        let mut preflight = PreflightSheet::new();
+        preflight.build_scene(&mut scene, &mut fonts, 1280, 720);
+        assert!(!scene.encoding().is_empty(), "empty preflight scene");
+        assert!(scene.encoding().n_paths > 6, "preflight controls missing");
+        assert!(!scene.encoding().resources.glyph_runs.is_empty(), "preflight text missing");
+
+        // 8. First-Run welcome sheet
+        let mut first_run = FirstRunSheet::new();
+        first_run.build_scene(&mut scene, &mut fonts, 1280, 720);
+        assert!(!scene.encoding().is_empty(), "empty first-run scene");
+        assert!(scene.encoding().n_paths > 4, "first-run controls missing");
+        assert!(!scene.encoding().resources.glyph_runs.is_empty(), "first-run text missing");
     }
 
     fn hardware_capture_available() -> Result<bool> {
