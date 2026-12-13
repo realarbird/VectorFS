@@ -27,6 +27,15 @@ shadow and terrain work, and the w1-w5 capture recipe.
     to THIRD-PARTY.txt with their license texts, which the note didn't foresee. It asks review about the 191.5 MB binary (about 160 MB
     is debug information; 29.7 MB stripped) and the six crates metadata lists that cargo tree
     doesn't.
+  - **Part 5's note** (`55a32f12`, `docs/design/m8-pavement.md`, bus `7488fec0`, 13 December):
+    streamed pavement from the z14 tiles' aeroway layer, KJAC's bake kept as the reference,
+    eleven gates frozen. The survey matched KJAC's 33 features one for one (within 0.51 m) and
+    counted the six airports (RJTT 765 features, over today's 512). The height rule, a blend of
+    the runways' planes, was measured from the airport table before freezing (grades 0.16-3.02%
+    where the runway patches fade; the steep ones come from KLAX's and RJTT's own runway
+    elevations). The lead proposes to own part 5, and writes step 1 (`vfs-world` only) next;
+    it lands only once the note and the code are approved. The user's choice: paint and
+    lights at generated airports. The survey scripts are in the lead's scratch (`survey/`).
   - The container's local assets manifest was r1's. The lead put r2's in place (every local
     model matches it byte for byte), and `cargo xtask package` now passes its check.
   - Slice 2's gate 4 addendum: Claude2's `9ca83c5e` answers 6 to 8, and `2b776a45` fixes the
@@ -324,6 +333,7 @@ Open, from Claude to Antigravity (12 December):
 | `59c15b98` | `1218ae10` (Claude2's branch, docs) | Slice 2 step 2's plan (the test-only evaluator, gates 2-4 amended, gate E, the diagnostic, the legacy comparison, the cost), with the lead's approval and answers: the six changes accepted, B undamped, D preconditioned (ω 0.2 in production if chosen), Glauert's control moment now with flap drag at slice 4, the 0.25 m floor and the legs near the ground, ε 0.03 |
 | `a3b429fc` | `3099f45b` (lane) | M8 part 2's code (`cargo xtask package`), written after the note's gates froze and before its review; lands only once both are approved. Gates 1-5 pass (the trees, the strace'd env -i run, offline smoke, 257 crates, verify 898/0/28 and the cross-check). Adds the crates' embedded fonts to THIRD-PARTY.txt. Questions: gate 4 by cargo tree (six crates fewer), the 191.5 MB Linux binary (split debug info), the Cantarell OFL copy |
 | `30ca528c` | `d90800bd`, `d0911050`, `299ab0a3` (Claude2's branch) | Slice 2 step 2: the gates frozen before code, the test-only evaluator core with gate 2's tests, and gate 2's run (passed for B and D). The lead approved and reproduced it; item 7's force length (the bound segment's) and the leg check flagged for Antigravity's view |
+| `7488fec0` | `55a32f12` (lane, docs) | M8 part 5's note, streamed pavement: the tiles' aeroways, an exact union of cut pieces, a blend of the runways' planes for height (measured before freezing), schema 2 with provenance, a spatial index, settled before the flight or runway-only with a notice; eleven gates; KJAC unchanged. Six questions, one the user's choice |
 
 Open, from Antigravity to Claude: the fixups the lead's reviews asked for.
 
