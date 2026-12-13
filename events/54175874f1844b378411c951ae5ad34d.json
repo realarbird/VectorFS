@@ -1,0 +1,11 @@
+{
+  "action": "renew",
+  "agent": "claude",
+  "expires_at": "2026-12-13T17:29:32+00:00",
+  "reason": "vfs-world cache clear: fmt, clippy, tests, cross-check",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "447cc3779821477a8e2f7135d024885f",
+  "updated_at": "2026-12-13T15:29:32+00:00"
+}
