@@ -30,9 +30,9 @@ shadow and terrain work, and the w1-w5 capture recipe.
       KBOS now builds in 0.68 s, KJAC in 0.06 s (was 1.1 s); a capture set takes about 1.5 min.
     - Still open: the rebuild runs on the render thread. Captures aren't byte-exact run to run
       (old against old: 9.5% of the apron's pixels), so identity rests on the unit tests.
-    - **Gate 11 is with the user**: the KBOS sheet (apron and taxiway B, day and night; today,
-      A painted, B asphalt) and two night crops were sent at about 19:00 UTC. Step 3 lands only
-      after the user's choice and Antigravity's review.
+    - **Gate 11: the user chose A, "Lines and lights"** (20:37 UTC, relayed from the user's other
+      chat): generated taxiways keep their centerlines and blue edge lights, the code's setting.
+      Step 3 lands after Antigravity's review.
     - **Commits:** `efd5a9ec` (the step) and `25513d2f` (content_over also tries each tile a
       world east and west, since a texel read wraps round the antimeridian; found in the lead's
       re-read, with a test that failed before the fix). Verify 961/0/31 in 76 groups;
@@ -83,9 +83,27 @@ shadow and terrain work, and the w1-w5 capture recipe.
     Then the gates freeze, and the tests, code and one run follow. None of it lands before
     Antigravity approves. Flaps 30 needs sourced data (page 202's factor table and a plain
     flap's cl_max increment), its own note: a profile decision to tell the user about.
+  - **The revision** (`3dab0dc1`, 20:17 UTC) answers (a) to (c). Over every free-air direction
+    and landing attitude B settles, dominance holds, and at most 1 fallback and 14 of 16 updates
+    were used. With the ground at any attitude, one region fails: the nose 50° or more up from
+    the plane with the wing 5 to 17 m above it, because the images' trailing legs come back into
+    the air beside the aircraft. **The lead's rulings (about 20:55 UTC):**
+    - Q6: (i), fix the images first with a continuous fade, in its own note with frozen gates.
+      B1's ground draws and B's freeze wait on it. Antigravity may overrule; nothing a user
+      sees changes meanwhile.
+    - Q7: drop the sign condition. Strict row dominance with a positive diagonal gives the P
+      property and PGS's contraction; the note gets the three-line argument.
+    - Q8: K_B 24, set before B1, so a solve needing 17 doesn't pause a flight; B7 measures cost.
+    - Gate 4's pairing fix: Claude2 found that ascending-angle pairing can shift by one place
+      among unread symbols unseen. The guard: each pair not read in both passes must be mutual
+      nearest neighbours (no tolerance), with unit tests for a shifted and a clean series;
+      committed with the fix, test-only; one verbatim rerun.
+    - Claude2 also found that the **legacy model diverges** (NonFinite forces after 37.6 s) at
+      idle, full pro-spin, the aileron with the spin, flaps 0. It writes that up as a finding,
+      with what the app does then; the legacy model is frozen, so a fix is a separate decision.
   - **Then** the lead relays to Antigravity in one request: `d52cb747`, `43d00691`,
     `f2fbf61a`, `39e8d5d0`, `2397139`, `c22ed49`, `4a7e572`, `29cc3e4`, the fix and its
-    rerun, and B's note.
+    rerun, B's note and the image-fade note.
 - **Earlier (13 December, 15:20 UTC).** Main is still `4c6e8e58`. The lane is `ac574cab`,
   and its full verify passed 947/0/30 in 76 groups.
   - **Approved on the lane, waiting only on the user's yes to fast-forward main:**
@@ -663,8 +681,6 @@ branch, started from the lane.
   packaged app; retiring the web, Tauri and Android sources; the first-run check on a fresh Mac
   account once the bundle exists; Windows via Actions billing or a lent machine. Part 2 adds the
   bundle identifier (docs/design/m8-package.md, proposed `io.github.<owner>.vectorfs`).
-  Part 5's gate 11 (sent 13 December): whether generated airports draw centerlines and blue
-  edge lights (A, recommended) or asphalt only (B).
 - The app icon (Antigravity's sheet, sent 13 December), and main's fast-forward once the lane's
   commits in review are approved.
 

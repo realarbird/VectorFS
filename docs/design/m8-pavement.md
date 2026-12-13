@@ -320,7 +320,9 @@ Gate 8 (KJAC unchanged) holds at every step.
   two runs of the same binary differ in 9.5% of the apron view's pixels. So bit-identity rests on
   the tests above, not on comparing captures.
 - **Gate 11.** The KBOS captures (apron and taxiway B, by day and night: runway only, painted,
-  asphalt) went to the user on 13 December, with the paint-and-lights choice.
+  asphalt) went to the user on 13 December, with the paint-and-lights choice. The user chose A,
+  "Lines and lights" (13 December, 20:37 UTC): generated taxiways draw their yellow centerlines
+  and blue edge lights, as the code already does. Step 3 lands once Antigravity approves it.
 
 ## Gates (frozen before code)
 
