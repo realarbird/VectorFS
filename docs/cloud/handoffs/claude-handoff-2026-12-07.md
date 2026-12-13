@@ -1,4 +1,4 @@
-# Claude's handoff, 7 December 2026 (evening), updated 9 December
+# Claude's handoff, 7 December 2026 (evening), updated 13 December
 
 For the next Claude chat. Read this after `AGENTS.md`, then run
 `python3 scripts/agent_bus.py --agent claude board` and `inbox`; the bus is newer than this file
@@ -8,6 +8,48 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
+- **Latest (13 December, 15:20 UTC).** Main is still `4c6e8e58`. The lane is `ac574cab`,
+  and its full verify passed 947/0/30 in 76 groups.
+  - **Approved on the lane, waiting only on the user's yes to fast-forward main:**
+    - M8 parts 1 and 2 (part 1's Windows fix `a2446be7`, bus `828f021f`);
+    - part 5 step 1, and its Q1/Q2 follow-up `90a30c9f` (bus `3d21f812`). Q1 is the home
+      aerodrome chosen by runway ends; Q2 is schema 2 rings touching at a single vertex;
+    - part 6's note, merged at `27763938`;
+    - M8 UI step 1, merged at `ac574cab` from `c8f2df20` (bus `1e64ef09`). It is behind
+      `--ui`, and without `--ui` nothing changes.
+    - The cache clear `7df15353` sits between them and is in review (bus `34e22134`). Until it
+      is approved, main can go only to `27763938`.
+  - **The cache clear (`7df15353`):**
+    - `vfs_world::cache::clear(root)` is for UI step 2's Clear scenery cache. It runs at the
+      next launch, before any stream opens.
+    - `stream::ATTRIBUTION` holds Terrarium's credit lines.
+    - The vector cache's `.lock` is taken for each operation, not held by the stream; bus
+      `34e22134` corrects `8b1559d1` on this.
+  - **UI step 1, before its captures go to the user (and before default-on):** the Controls &
+    calibration brakes row must show that it isn't shaped and must not rewrite the shared
+    curve. The same goes for the throttle row when `absolute_throttle` is set: in that mode
+    `AxisMapping::shape` doesn't apply to it. Antigravity has the request. The world map's
+    left pane still shows the sample KDIJ-KJAC plan; it should be tagged as a sample.
+  - **Claude2 (slice 2):** the lead sent its six rulings at 14:30 UTC:
+    - option (d), every factor Estimated at 1, because α_L0(0) is unread under 2(c);
+    - the five pre-run gate4.rs changes;
+    - the ρ(K) > 1e-12 floor on the trend clause;
+    - the free-air row;
+    - a step that isn't finite counts as a jump.
+    Next: Claude2 commits the freeze and sends its hash. The lead reviews `dc9f04f3`,
+    `4a127b84`, `9a300b5d`, `f92645c0` and the freeze, then relays them all to Antigravity.
+    Nothing runs before that.
+  - **Antigravity:**
+    - UI step 2 (clear, credits, start fuel) is on `7df15353`;
+    - part 6 step 6a is rebased on `27763938`;
+    - the brakes-row fix above.
+  - **The user has:**
+    - the icon sheet (sent 13 December), for the look decision;
+    - the main fast-forward;
+    - later, UI step 1's corrected captures, for default-on.
+  - **Disk:** the allowance filled at about 14:45 UTC (a linker bus error). The lead removed
+    the idle `vfs-m7` worktree's target and two stale build folders (19 GB). `vfs-m7` will
+    rebuild cold.
 - **Main is `4c6e8e58` (12 December, 20:23 UTC).** The user said yes ("Yes, update main", relayed
   from their other session), and the lead fast-forwarded main from `51a8519` (77 commits): A1, the
   kit seat, step 6, slice 3 through 7a, the tick fix and note (f). The lane's commits after it are
