@@ -927,3 +927,106 @@ run.
 - **The run:** once, in order. The gates come first (slice gates 3 and 4, gate E's items 1 to 7
   with item 5 in release), then the reported cost, the diagnostic with its ground slice, and
   the legacy comparison. Each output is committed verbatim before anything is read into it.
+
+## The profile's run (13 December, on `d52cb74`)
+
+Run once, in the order the lead gave: the gates first, then the reported runs. Each output is in
+`docs/design/m7-strip-runs/`, committed verbatim before it was read: the gates at `43d0069`, the
+reported runs at `f2fbf61`. The reported runs ran on `43d0069`, whose code is `d52cb74`'s. The
+host had 4 CPUs (Xeon at 2.30 GHz). **Gate 4 (`gate4.rs`) hasn't run.** It waits on the lead's
+answer about its place in the run and its derived-value clause, and so does the full verify.
+
+### The gates: all passed
+
+- **Slice gate 3:** 93 cases for B and D at ω 0.2, at all three counts. The largest asymmetry
+  is 6.7 × 10⁻¹⁶, in CZ.
+- **Slice gate 4:** passed for both.
+  - B: 87 cases attached and 6 past stall. The worst attached difference, 16 against 32, is Cm
+    at 1.71% of G (α 0°, flaps 30°, h/b 0.1). 12 against 32, it's 3.20%.
+  - D at ω 0.2: 88 attached and 5 past stall, with 1.60% and 2.50%.
+  - Reported past stall over 5% of G: none for B. For D: α 4°, elevator −25°, Cm 5.75%; α 8°,
+    elevator +25°, Cm 5.30%.
+- **Gate E, items 1 and 2:** the geometry and sections reproduce at all three counts.
+- **Gate E, item 3:** every sign is the legacy's, for B and D. The strips' responses are mostly
+  smaller than the legacy's. As B over the legacy:
+  - α → CZ 0.99, p → Cl 1.02 and r → Cn 0.87;
+  - elevator → Cm 0.87 and trim → Cm 0.75;
+  - aileron → Cl 0.82;
+  - β → CY 0.66 and β → Cn 0.72;
+  - rudder → CY 0.72 and rudder → Cn 0.78;
+  - flaps → CZ 0.88.
+- **Gate E, items 4, 6 and 7:** passed.
+  - Over ±10⁻⁹ b, the largest change is 4.6 × 10⁻¹² across 1.5 b, 0 across 2 b, and
+    5.1 × 10⁻¹⁰ across the floor's start.
+  - At α 6° and h/b 0.1, the wing's CL is 0.858 against 0.838 in free air, and its induced
+    drag 0.0140 against 0.0277 (B).
+- **Gate E, item 5, in release:** 1,168,128 evaluations for each formulation, with 0
+  failures. B took 105 s and D at ω 0.2 took 570 s.
+
+### The cost (reported)
+
+Per evaluation, in release, over 10⁴ evaluations of each set:
+
+| | free air, median | p99 | ground effect, median | p99 |
+|---|---|---|---|---|
+| B | 18.2 µs | 34.5 µs | 103.6 µs | 177.6 µs |
+| D at ω 0.05 | 1,685 µs | 2,555 µs | 1,771 µs | 2,625 µs |
+| D at ω 0.1 | 827 µs | 1,218 µs | 909 µs | 1,355 µs |
+| D at ω 0.2 | 404 µs | 598 µs | 487 µs | 634 µs |
+
+- B iterates 3 times at the median and 5 at most.
+- D runs its whole K every time: 3 × 360, 175 and 83 iterations.
+- M_C refactors at most 2 times for B and 5 for D.
+- The maximum times, up to 8.4 ms, are single outliers.
+
+### The diagnostic (reported): neither qualifies
+
+The rule's outcome is "neither qualifies: the results go to the lead, and nothing is chosen."
+It took 998 s.
+
+- **B:**
+  - The grid has 2,050 non-converged evaluations out of 24,696. The first 12 listed are the
+    wing's set cycling at α 10° with flaps, at Ω̂ ±0.4, from the decoupled start.
+  - There are no second solutions, and every sweep is memoryless.
+  - The α sweeps have 33 jumps, among them Cl at α 89.5°. The Ω̂ sweeps have 145; the first 8
+    listed are at α 11° to 13°, with flaps or at β ±20°.
+- **D at ω 0.05, 0.1 and 0.2:**
+  - The grid has 12,707, 13,087 and 13,791 non-converged evaluations. The first listed have ρ
+    just over 10⁻⁶ at K and still falling.
+  - There are 2,613, 2,507 and 2,276 second solutions.
+  - The α sweeps have about 11,000 jumps each; the first listed is at α 19.9° with neutral
+    controls (ω 0.05).
+  - 45 to 49 grid evaluations converge only by the trend's floor.
+- **B − D**, where both converge from the linear start, is largest mostly at α 90°: up to 0.58
+  in Cm and 0.47 in CZ.
+- **The ground slice:**
+  - **B's fin set cycles at h/b 0.19:** 110 of 765 evaluations, where the floor acts in 90.
+    There are 332 at h/b 0.1, and none at 0.25, at 0.3 or in free air. h/b 0.19 is the gear's
+    own height for the legacy wing point (item 6). So by the lead's answer 5, this blocks
+    admission until admission says what a non-converged solve does.
+  - With the floor counting the fin's root image (exploration only), B has no non-converged
+    point at any height.
+  - D has residual failures at every height, including 36 to 48 in free air. It has 56 to 84
+    second solutions at each height. The first listed are at α 0° and h/b 0.19, with the
+    rudder at ±1, where the starts differ by 9.2 × 10⁻³. At h/b 0.1, ρ reaches
+    4 × 10⁷ to 2 × 10⁸, rising in 32 to 46 evaluations.
+
+### The legacy comparison (reported)
+
+- **Cn_β is within the 25% margin**, so no fuselage term follows from it.
+
+  | α | B | D at ω 0.2 |
+  |---|---|---|
+  | 0° | 3.7% | 5.0% |
+  | 4° | 7.5% | 9.0% |
+  | 8° | 12.0% | 13.5% |
+
+- **Larger differences, against the legacy** (B, then the legacy):
+  - Cl_β: −0.075 against −0.023 per radian.
+  - Cm_α at α 0: −2.11 against −1.28 per radian.
+  - CD at CL 0.3: 0.0248 against 0.0373.
+  - With 30° of flap:
+    - CL_max is 1.52 against 1.88. It's also below B's 1.59 with flaps up.
+    - The warning starts at α 1.17° against 3.91°, so at a 1 g speed of 31.5 m/s against
+      27.7 m/s.
+  - aileron → Cl at α 0: 0.105 against 0.125 per command.
