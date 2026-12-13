@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-12-13T16:03:14+00:00",
+  "reason": "vfs-world cache clear: fmt, clippy, tests, cross-check",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "447cc3779821477a8e2f7135d024885f",
+  "updated_at": "2026-12-13T14:33:14+00:00"
+}
