@@ -273,8 +273,11 @@ runs in `cargo xtask verify`.
      generated layout's is inferred everywhere. The bake's is explicit exactly where its
      `explicit_material` answers (ways B and B2), and inferred elsewhere.
    - **Reported, not gated:** the height difference off the pavement (p50, p99, max).
-3. **Determinism.** Every order of the fixture tiles, and each tile's features reversed, gives
-   byte-identical JSON and the same hash.
+3. **Determinism.** Each of these orders of the fixture tiles gives byte-identical JSON and the
+   same hash: the 24 rotations and reversals of their sorted order, and 64 seeded shuffles. So
+   do those 24 orders with every tile's features reversed.
+   - Corrected before any code ran: this gate first said "every order". The 12 tiles have
+     12! (about 4.8 × 10⁸) orders, which can't all be run.
 4. **Seams.**
    - **Synthetic.** A square apron and an L-shaped apron with a hole, each cut into 2 and 4
      tile pieces with buffers as the tiler cuts them, come back to the original rings exactly.
