@@ -483,6 +483,9 @@ pub struct WorldMapPlanner {
     cached_size: (u32, u32),
     cached_layout: WorldMapLayout,
     back_label: &'static str,
+    /// Optional active `(icao, runway_id)` supplied by the live host so the start-mode buttons
+    /// and launch CTA accurately name the active airport and runway instead of the sample plan.
+    active_launch: Option<(String, String)>,
 }
 
 impl Default for WorldMapPlanner {
@@ -502,6 +505,41 @@ impl WorldMapPlanner {
         self.back_label = label;
     }
 
+    /// Active `(icao, runway)` used to label the start-mode segments and launch CTA, if set.
+    pub fn active_launch(&self) -> Option<(&str, &str)> {
+        self.active_launch.as_ref().map(|(icao, rwy)| (icao.as_str(), rwy.as_str()))
+    }
+
+    /// Sets the active `(icao, runway)` so start-state buttons and the launch CTA describe the
+    /// actual flight start rather than the sample KDIJ/KJAC plan.
+    pub fn set_active_launch(&mut self, icao: impl Into<String>, runway: impl Into<String>) {
+        self.active_launch = Some((icao.into(), runway.into()));
+    }
+
+    /// Label for one initial-state segment button, reflecting [`Self::active_launch`] when set.
+    pub fn segment_label_for(&self, state: InitialAircraftState) -> String {
+        match &self.active_launch {
+            Some((_, rwy)) => match state {
+                InitialAircraftState::RampColdAndDark => format!("Cold & dark, Rwy {rwy}"),
+                InitialAircraftState::RunwayReady => format!("Runway {rwy} ready"),
+                InitialAircraftState::FinalApproach => format!("3 nm final, Rwy {rwy}"),
+            },
+            None => state.segment_label().to_owned(),
+        }
+    }
+
+    /// Label for the primary launch CTA, reflecting [`Self::active_launch`] when set.
+    pub fn launch_button_label_for(&self, state: InitialAircraftState) -> String {
+        match &self.active_launch {
+            Some((icao, rwy)) => match state {
+                InitialAircraftState::RampColdAndDark => format!("Fly {icao} {rwy}, cold & dark"),
+                InitialAircraftState::RunwayReady => format!("Fly {icao} {rwy}, runway ready"),
+                InitialAircraftState::FinalApproach => format!("Fly {icao} {rwy}, 3 nm final"),
+            },
+            None => state.launch_button_label().to_owned(),
+        }
+    }
+
     pub fn new() -> Self {
         let initial_size = (1920, 1080);
         Self {
@@ -519,6 +557,7 @@ impl WorldMapPlanner {
             cached_size: initial_size,
             cached_layout: WorldMapLayout::compute(initial_size.0, initial_size.1),
             back_label: "← Hangar",
+            active_launch: None,
         }
     }
 
@@ -896,8 +935,9 @@ impl WorldMapPlanner {
 
             let fg = if active { tokens::SIGN_YELLOW_INK } else { tokens::INK_0 };
             let weight = if active { 600 } else { 500 };
+            let seg_label = self.segment_label_for(state);
             let shaped = fonts.shape(
-                state.segment_label(),
+                &seg_label,
                 TextSpec::ui(tokens::TYPE_12, weight, fg).with_line_height(1.15),
                 None,
             );
@@ -1083,9 +1123,9 @@ impl WorldMapPlanner {
             None,
             &RoundedRect::from_rect(lb.inset(0.75), tokens::RADIUS_SM),
         );
-        let launch_label = self.initial_state.launch_button_label();
+        let launch_label = self.launch_button_label_for(self.initial_state);
         let launch_shaped = fonts.shape(
-            launch_label,
+            &launch_label,
             TextSpec::ui(tokens::TYPE_15, 600, tokens::SIGN_YELLOW_INK).with_line_height(1.15),
             None,
         );
@@ -1906,5 +1946,33 @@ mod tests {
         });
         assert_eq!(action, Some(WorldMapAction::ToggleChartLayer(ChartLayer::SurfaceWind, true)));
         assert!(planner.layers_enabled[3]);
+    }
+
+    #[test]
+    fn active_launch_labels_match_active_airport_and_runway() {
+        let mut planner = WorldMapPlanner::new();
+        assert_eq!(planner.active_launch(), None);
+        assert_eq!(
+            planner.launch_button_label_for(InitialAircraftState::RampColdAndDark),
+            "Fly from Driggs Ramp (cold & dark)"
+        );
+
+        planner.set_active_launch("KBOS", "04L");
+        assert_eq!(planner.active_launch(), Some(("KBOS", "04L")));
+        assert_eq!(planner.segment_label_for(InitialAircraftState::RampColdAndDark), "Cold & dark, Rwy 04L");
+        assert_eq!(planner.segment_label_for(InitialAircraftState::RunwayReady), "Runway 04L ready");
+        assert_eq!(planner.segment_label_for(InitialAircraftState::FinalApproach), "3 nm final, Rwy 04L");
+        assert_eq!(
+            planner.launch_button_label_for(InitialAircraftState::RampColdAndDark),
+            "Fly KBOS 04L, cold & dark"
+        );
+        assert_eq!(
+            planner.launch_button_label_for(InitialAircraftState::RunwayReady),
+            "Fly KBOS 04L, runway ready"
+        );
+        assert_eq!(
+            planner.launch_button_label_for(InitialAircraftState::FinalApproach),
+            "Fly KBOS 04L, 3 nm final"
+        );
     }
 }

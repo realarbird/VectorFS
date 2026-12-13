@@ -46,6 +46,7 @@ mod cockpit;
 mod crash;
 mod dev;
 mod flight;
+mod keys;
 mod kit;
 mod lights;
 mod locations;
@@ -54,6 +55,7 @@ mod scenery;
 mod snow;
 mod stage;
 mod sun;
+mod ui;
 mod world;
 
 use std::sync::Arc;
@@ -66,7 +68,7 @@ use vfs_audio::{Cue, Listener};
 use vfs_core::geodesy::{ned_basis, to_ecef};
 use vfs_core::math::{DEG, FOOT, KNOT};
 use vfs_core::types::{SimulationSnapshot, TerrainSampler, Weather};
-use vfs_input::{Action, Controllers, Input, Key};
+use vfs_input::{Action, Controllers, Input};
 use vfs_model::{BodyTransform, JointValues, ModelController, ModelStatus};
 use vfs_render::glam::DVec3;
 use vfs_render::{CAPTURE_FORMAT, Exposure, FrameInputs, Gpu, Presenter, Renderer};
@@ -209,6 +211,8 @@ struct Start {
     m7_wind: bool,
     /// No sound device is opened.
     mute: bool,
+    /// Enables the product UI overlay (`vfs-ui`, opt-in per `docs/design/m8-ui-app-wiring.md`).
+    ui: bool,
 }
 
 impl Default for Start {
@@ -220,6 +224,7 @@ impl Default for Start {
             m7_ground: false,
             m7_wind: false,
             mute: false,
+            ui: false,
         }
     }
 }
@@ -235,6 +240,7 @@ impl Start {
             m7_ground: args.iter().any(|arg| arg == "--m7-ground"),
             m7_wind: args.iter().any(|arg| arg == "--m7-wind"),
             mute: args.iter().any(|arg| arg == "--mute"),
+            ui: args.iter().any(|arg| arg == "--ui"),
         }
     }
 
@@ -1681,27 +1687,6 @@ fn wiring(flight: Option<&flight::Flight>) -> cockpit::Wiring<'_> {
     })
 }
 
-fn flight_key(code: KeyCode) -> Option<Key> {
-    Some(match code {
-        KeyCode::ArrowUp => Key::Up,
-        KeyCode::ArrowDown => Key::Down,
-        KeyCode::ArrowLeft => Key::Left,
-        KeyCode::ArrowRight => Key::Right,
-        KeyCode::KeyA => Key::RudderLeft,
-        KeyCode::KeyD => Key::RudderRight,
-        KeyCode::KeyW => Key::ThrottleUp,
-        KeyCode::KeyS => Key::ThrottleDown,
-        KeyCode::KeyQ => Key::TrimDown,
-        KeyCode::KeyE => Key::TrimUp,
-        KeyCode::KeyB => Key::Brakes,
-        KeyCode::Space => Key::Pause,
-        KeyCode::KeyC => Key::Camera,
-        KeyCode::KeyM => Key::Panel,
-        KeyCode::KeyF => Key::Flaps,
-        _ => return None,
-    })
-}
-
 #[derive(Default)]
 struct Shell {
     window: Option<Arc<Window>>,
@@ -1712,6 +1697,8 @@ struct Shell {
     /// Buildings around the airport; `None` without a tile cache.
     scenery: Option<scenery::Scenery>,
     flight: Option<flight::Flight>,
+    /// Active runway id for restarts and live UI summaries.
+    active_runway: String,
     /// Set until terrain under the start point has arrived; the simulation is held until then.
     waiting_for_terrain: bool,
     model: Option<ModelController>,
@@ -1733,6 +1720,8 @@ struct Shell {
     cursor: Option<(f64, f64)>,
     /// Names the cockpit control under the pointer.
     tooltip: Option<vfs_ui::TooltipHandle>,
+    /// Product UI overlay handle and modal/mute coordinator (`--ui` only).
+    ui: Option<ui::UiController>,
     /// Why the built exterior is not drawn, shown in the overlay until a model is imported.
     model_missing: Option<String>,
     joints: JointValues,
@@ -1851,6 +1840,20 @@ impl Shell {
         handle.set_scale_factor(window.scale_factor());
         renderer.add_overlay(Box::new(tooltip));
         self.tooltip = Some(handle);
+        if self.start.ui {
+            let (ui_pass, ui_handle) = vfs_ui::UiOverlayPass::new(
+                &gpu,
+                presenter.format(),
+                width,
+                height,
+                ui::LiveFlightSummary::default(),
+            )?;
+            ui_handle.set_scale_factor(window.scale_factor());
+            renderer.add_overlay(Box::new(ui_pass));
+            let ctrl = ui::UiController::new(ui_handle, self.start.mute);
+            ctrl.load_mapping_into_controls(&self.input.mapping);
+            self.ui = Some(ctrl);
+        }
         let (mut dev, pass) =
             dev::DevOverlay::new(&window, &gpu, presenter.format(), Weather::default(), chosen);
         renderer.add_overlay(Box::new(pass));
@@ -1895,11 +1898,20 @@ impl Shell {
     /// Starts a new flight three miles out on final to `runway`, held until terrain arrives. The
     /// old flight keeps going if the new one cannot start.
     fn fly_from(&mut self, runway: &str, weather: Weather) -> Result<()> {
+        self.fly_from_mode(runway, weather, self.start.cold, self.start.cold)
+    }
+
+    /// Starts a new flight at `runway` in the requested start mode (`cold` / `on_runway`), always
+    /// preserving the window's active `Model` (`Systems`, `M7Ground`, or `M7GroundWind`).
+    fn fly_from_mode(&mut self, runway: &str, weather: Weather, cold: bool, on_runway: bool) -> Result<()> {
         let world = self.world.as_ref().context("no world")?;
         let surface = world.terrain().snapshot();
         let model = self.start.model();
-        let (start, condition) = if self.start.cold {
-            (flight::runway_start(&world.airport, runway, &surface, &model.aircraft())?, ColdAndDark)
+        let (start, condition) = if on_runway {
+            (
+                flight::runway_start(&world.airport, runway, &surface, &model.aircraft())?,
+                if cold { ColdAndDark } else { Running },
+            )
         } else {
             (flight::approach_start(&world.airport, runway, &surface)?, Running)
         };
@@ -1913,6 +1925,8 @@ impl Shell {
         )?;
         // Only once the flight has started: a start that fails leaves the old runways drawn, as the
         // world goes back to the old airport.
+        self.start.cold = cold;
+        self.active_runway = runway.to_owned();
         self.weather = weather;
         if let Some(runways) = &self.runways {
             runways.set_airport(Some(world.airport.clone()), Some(runway.to_owned()));
@@ -1929,6 +1943,9 @@ impl Shell {
         self.waiting_for_terrain = true;
         self.opened = Some(Instant::now());
         self.flight = Some(flight);
+        if let Some(ui) = &mut self.ui {
+            ui.clear_prior_hold();
+        }
         if let Some(dev) = &mut self.dev {
             dev.restarted();
         }
@@ -2075,12 +2092,83 @@ impl Shell {
         self.chase.dragging = false;
     }
 
-    /// The cockpit control under window point `cursor`, when flying from the cockpit and the
-    /// developer overlay is not in the way.
+    /// True when either the developer overlay or the product UI owns the pointer.
+    fn over_overlay(&self) -> bool {
+        self.dev.as_ref().is_some_and(dev::DevOverlay::wants_pointer)
+            || self.ui.as_ref().is_some_and(|u| u.handle.wants_pointer())
+    }
+
+    fn set_cockpit_view(&mut self, cockpit: bool) {
+        if !cockpit {
+            self.in_cockpit = false;
+        } else if self.cockpit.is_some() {
+            self.in_cockpit = true;
+            self.look = cockpit::Look::default();
+            self.head = cockpit::HeadMotion::default();
+        } else {
+            log::warn!("no cockpit view: the cockpit model is not built");
+        }
+        self.let_go();
+    }
+
+    fn handle_ui_action(&mut self, event_loop: &ActiveEventLoop, action: vfs_ui::UiEventAction) {
+        use vfs_ui::{CameraMode, HangarAction, InFlightAction, PauseAction, UiEventAction, WorldMapAction};
+        if let Some(msg) = ui::describe_unimplemented_action(action) {
+            log::info!("{msg}");
+            if let Some(dev) = &mut self.dev {
+                dev.report(msg.to_owned());
+            }
+        }
+        match action {
+            UiEventAction::InFlight(InFlightAction::SelectCamera(CameraMode::Cockpit)) => {
+                self.set_cockpit_view(true);
+            }
+            UiEventAction::InFlight(InFlightAction::SelectCamera(CameraMode::Exterior)) => {
+                self.set_cockpit_view(false);
+            }
+            UiEventAction::InFlight(InFlightAction::OpenWeatherAndTime)
+            | UiEventAction::Pause(PauseAction::WeatherAndTime) => {
+                if let Some(dev) = &mut self.dev {
+                    dev.open = true;
+                }
+            }
+            UiEventAction::Pause(PauseAction::RestartApproach) => {
+                let runway = self.active_runway.clone();
+                if let Err(error) = self.fly_from_mode(&runway, self.weather, false, false) {
+                    log::error!("restart approach on runway {runway} failed: {error:#}");
+                    if let Some(dev) = &mut self.dev {
+                        dev.report(format!("Restart failed: {error:#}"));
+                    }
+                }
+            }
+            UiEventAction::Pause(PauseAction::QuitToDesktop)
+            | UiEventAction::Hangar(HangarAction::QuitToDesktop) => {
+                event_loop.exit();
+            }
+            UiEventAction::WorldMap(WorldMapAction::LaunchFlight(state)) => {
+                let runway = self.active_runway.clone();
+                let (cold, on_runway) = ui::launch_start_mode(state);
+                if let Err(error) = self.fly_from_mode(&runway, self.weather, cold, on_runway) {
+                    log::error!("launch flight on runway {runway} failed: {error:#}");
+                    if let Some(dev) = &mut self.dev {
+                        dev.report(format!("Launch failed: {error:#}"));
+                    }
+                }
+            }
+            UiEventAction::Controls(act) => {
+                if let Some(ui) = &self.ui {
+                    ui.apply_controls_action(act, &mut self.input.mapping);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// The cockpit control under window point `cursor`, when flying from the cockpit and neither
+    /// overlay is in the way.
     fn control_under(&self, cursor: (f64, f64)) -> Option<&vfs_model::Interaction> {
-        let over_overlay = self.dev.as_ref().is_some_and(dev::DevOverlay::wants_pointer);
         let (window, cockpit) = (self.window.as_ref()?, self.cockpit.as_ref()?);
-        if !self.in_cockpit || over_overlay {
+        if !self.in_cockpit || self.over_overlay() {
             return None;
         }
         let size = window.inner_size();
@@ -2153,6 +2241,9 @@ impl Shell {
         if self.waiting_for_terrain && may_start(world, &snapshot, loading) {
             self.waiting_for_terrain = false;
             flight.release();
+            if self.ui.as_mut().is_some_and(ui::UiController::terrain_released_under_modal) {
+                flight.set_held(true);
+            }
             just_released = true;
         }
         if let Some(kit) = &mut self.kit {
@@ -2218,7 +2309,8 @@ impl Shell {
         }
         if let Some(tooltip) = &self.tooltip {
             let size = window.inner_size();
-            let over_overlay = self.dev.as_ref().is_some_and(dev::DevOverlay::wants_pointer);
+            let over_overlay = self.dev.as_ref().is_some_and(dev::DevOverlay::wants_pointer)
+                || self.ui.as_ref().is_some_and(|u| u.handle.wants_pointer());
             let pointed = self.cursor.filter(|_| self.in_cockpit && !self.looking && !over_overlay);
             let held = self.grip.as_ref().map(cockpit::Grip::interaction);
             let control = held.or_else(|| {
@@ -2238,12 +2330,37 @@ impl Shell {
             });
             tooltip.show(text.as_deref(), pointed.unwrap_or_default());
         }
+        if let Some(ui) = &self.ui {
+            ui.handle.tick(dt as f32);
+            ui.sync_camera(self.in_cockpit);
+            ui.sync_pad_telemetry(pad.as_ref(), &self.input.mapping);
+            let summary = ui::LiveFlightSummary::from_live(
+                &snapshot,
+                &world.airport,
+                &self.active_runway,
+                &self.weather,
+                &flight.aircraft,
+                self.start.cold,
+            );
+            ui.sync_live_screens(
+                summary,
+                &world.airport,
+                &self.active_runway,
+                self.start.cold,
+                &flight.aircraft,
+            );
+        }
         let status = flight::status(self.waiting_for_terrain, flight.held(), &snapshot, pause.as_ref());
         let model = flight::model_label(&flight.aircraft);
         window.set_title(&readout(&snapshot, &self.input.device, status, model));
         if let Some(speaker) = &self.speaker {
             let listener = if self.in_cockpit { Listener::Cabin } else { Listener::Exterior };
-            let active = !self.waiting_for_terrain && !flight.held() && !snapshot.paused;
+            let active = self
+                .ui
+                .as_ref()
+                .map_or(!self.waiting_for_terrain && !flight.held() && !snapshot.paused, |u| {
+                    u.audio_active(self.waiting_for_terrain, flight.held(), snapshot.paused)
+                });
             speaker.set(Cue::from_snapshot(&snapshot, &flight.aircraft, listener, active));
         }
         let requests = match &mut self.dev {
@@ -2359,6 +2476,58 @@ impl ApplicationHandler for Shell {
         {
             return;
         }
+        // Backquote always toggles the developer overlay, even over a product UI modal.
+        if let WindowEvent::KeyboardInput {
+            event: KeyEvent { physical_key: PhysicalKey::Code(KeyCode::Backquote), state, repeat, .. },
+            ..
+        } = &event
+        {
+            if let Some(dev) = &mut self.dev
+                && *state == ElementState::Pressed
+                && !*repeat
+            {
+                dev.open = !dev.open;
+            }
+            return;
+        }
+        if let WindowEvent::ScaleFactorChanged { scale_factor, .. } = &event {
+            if let Some(tooltip) = &self.tooltip {
+                tooltip.set_scale_factor(*scale_factor);
+            }
+            if let Some(ui) = &self.ui {
+                ui.handle.set_scale_factor(*scale_factor);
+            }
+            return;
+        }
+        let ui_consumed = if let Some(ui) = &mut self.ui
+            && !matches!(
+                event,
+                WindowEvent::CloseRequested
+                    | WindowEvent::Resized(_)
+                    | WindowEvent::Focused(_)
+                    | WindowEvent::RedrawRequested
+            ) {
+            let currently_held = self.flight.as_ref().is_some_and(flight::Flight::held);
+            let route = ui.route_event(&event, currently_held, self.waiting_for_terrain);
+            if let Some(hold) = route.modal_hold {
+                if hold {
+                    self.input.release_all();
+                    self.let_go();
+                }
+                if let Some(flight) = &self.flight {
+                    flight.set_held(hold);
+                }
+            }
+            if let Some(action) = route.action {
+                self.handle_ui_action(event_loop, action);
+            }
+            route.consumed
+        } else {
+            false
+        };
+        if ui_consumed {
+            return;
+        }
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(size) => {
@@ -2370,15 +2539,9 @@ impl ApplicationHandler for Shell {
                 self.input.release_all();
                 self.let_go();
             }
-            WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
-                if let Some(tooltip) = &self.tooltip {
-                    tooltip.set_scale_factor(scale_factor);
-                }
-            }
             WindowEvent::ModifiersChanged(modifiers) => self.fine = modifiers.state().shift_key(),
             WindowEvent::MouseInput { button, state, .. } => {
-                let over_overlay = self.dev.as_ref().is_some_and(dev::DevOverlay::wants_pointer);
-                let pressed = state == ElementState::Pressed && !over_overlay;
+                let pressed = state == ElementState::Pressed && !self.over_overlay();
                 match button {
                     MouseButton::Left if self.in_cockpit => {
                         if let Some(grip) = self.grip.take() {
@@ -2436,33 +2599,13 @@ impl ApplicationHandler for Shell {
                     },
                 ..
             } => {
-                if code == KeyCode::F2 {
-                    self.in_cockpit = false;
-                } else if self.cockpit.is_some() {
-                    self.in_cockpit = true;
-                    self.look = cockpit::Look::default();
-                    self.head = cockpit::HeadMotion::default();
-                } else {
-                    log::warn!("no cockpit view: the cockpit model is not built");
-                }
-                self.let_go();
-            }
-            WindowEvent::KeyboardInput {
-                event: KeyEvent { physical_key: PhysicalKey::Code(KeyCode::Backquote), state, repeat, .. },
-                ..
-            } => {
-                if let Some(dev) = &mut self.dev
-                    && state == ElementState::Pressed
-                    && !repeat
-                {
-                    dev.open = !dev.open;
-                }
+                self.set_cockpit_view(code == KeyCode::F1);
             }
             WindowEvent::KeyboardInput {
                 event: KeyEvent { physical_key: PhysicalKey::Code(code), state, repeat, .. },
                 ..
             } => {
-                if let Some(key) = flight_key(code)
+                if let Some(key) = keys::flight_key(code)
                     && let Some(action) = self.input.key(key, state == ElementState::Pressed, repeat)
                 {
                     self.action(action);

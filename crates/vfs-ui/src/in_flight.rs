@@ -448,6 +448,20 @@ impl InFlightHud {
         self.kneeboard_open || self.pointer_idle_seconds < POINTER_AUTO_HIDE_SECONDS
     }
 
+    /// True while the pointer lies over an interactive HUD region (the visible toolbar or the open
+    /// kneeboard), so 3D cockpit picking, chase drags, and cockpit tooltips stay suppressed there.
+    pub fn wants_pointer(&self) -> bool {
+        if !self.is_toolbar_visible() {
+            return false;
+        }
+        let Some((x, y)) = self.cursor_position else {
+            return false;
+        };
+        let contains = |r: &KurboRect| x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
+        contains(&self.cached_layout.toolbar_rect)
+            || (self.kneeboard_open && contains(&self.cached_layout.kneeboard_rect))
+    }
+
     pub fn pointer_idle_seconds(&self) -> f32 {
         self.pointer_idle_seconds
     }
@@ -584,7 +598,7 @@ impl InFlightHud {
         }
     }
 
-    pub(crate) fn handle_key_press(&mut self, code: KeyCode) -> (bool, Option<InFlightAction>) {
+    pub fn handle_key_press(&mut self, code: KeyCode) -> (bool, Option<InFlightAction>) {
         match code {
             KeyCode::F1 => {
                 self.active_camera = CameraMode::Cockpit;

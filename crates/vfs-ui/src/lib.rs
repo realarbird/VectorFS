@@ -28,7 +28,10 @@ pub use in_flight::{
     CameraMode, ChecklistItem, InFlightAction, InFlightHud, InFlightLayout, InFlightToolbarItem,
     POINTER_AUTO_HIDE_SECONDS, default_before_landing_checklist,
 };
-pub use overlay::{UiEventAction, UiOverlay, UiScreen, capture_pause_menu_png, capture_ui_screen_png};
+pub use overlay::{
+    UiEventAction, UiOverlay, UiOverlayHandle, UiOverlayPass, UiScreen, capture_pause_menu_png,
+    capture_ui_screen_png,
+};
 pub use pause_menu::{FlightSummary, PauseAction, PauseMenu, PauseMenuLayout, SampleFlightSummary};
 pub use tooltip::{Tooltip, TooltipHandle};
 pub use world_map::{ChartLayer, InitialAircraftState, WorldMapAction, WorldMapLayout, WorldMapPlanner};
