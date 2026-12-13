@@ -454,6 +454,20 @@ impl UiController {
         self.prior_held = None;
     }
 
+    /// Called when `waiting_for_terrain` clears and `flight.release()` runs.
+    ///
+    /// If a modal screen is open at that instant, the flight must stay held until the modal closes
+    /// and leaving the modal must resume (`prior_held = Some(false)`) rather than stay stuck on the
+    /// terrain wait's `true`. Returns `true` when the caller must re-apply `flight.set_held(true)`.
+    pub(crate) fn terrain_released_under_modal(&mut self) -> bool {
+        if self.handle.is_modal() {
+            self.prior_held = Some(false);
+            true
+        } else {
+            false
+        }
+    }
+
     /// Pushes live gamepad axis telemetry into `ControlsCalibration` and returns whether anything
     /// changed visually.
     pub(crate) fn sync_pad_telemetry(&self, pad: Option<&Pad>, mapping: &AxisMapping) {
@@ -471,7 +485,8 @@ impl UiController {
         });
     }
 
-    /// Applies an [`AxisMapping`] onto `ControlsCalibration` (e.g. on open or `ResetDefaults`).
+    /// Applies an [`AxisMapping`] onto `ControlsCalibration` (e.g. on open, `UpdateAxis`, or
+    /// `ResetDefaults`) so all five axis rows reflect the single shared checked curve.
     pub(crate) fn load_mapping_into_controls(&self, mapping: &AxisMapping) {
         let checked = mapping.checked();
         self.handle.with_controls_mut(|ctrl| {
@@ -482,7 +497,9 @@ impl UiController {
         });
     }
 
-    /// Syncs the selected axis's calibration curve back into `mapping` through `AxisMapping::checked()`.
+    /// Syncs the selected axis's calibration curve back into `mapping` through
+    /// `AxisMapping::checked()`, then reloads all five axis rows so the screen reflects the
+    /// live shared mapping truthfully.
     pub(crate) fn apply_controls_action(&self, action: ControlsAction, mapping: &mut AxisMapping) {
         match action {
             ControlsAction::ResetDefaults => {
@@ -499,12 +516,7 @@ impl UiController {
                 mapping.deadzone = f64::from(cal.deadzone);
                 mapping.curve = f64::from(cal.exponent);
                 *mapping = mapping.checked();
-                // Keep calibration UI clamped to AxisMapping::checked()'s accepted range.
-                self.handle.with_controls_mut(|ctrl| {
-                    let idx = FlightAxis::ALL.iter().position(|&a| a == axis).unwrap_or(0);
-                    ctrl.axes[idx].deadzone = mapping.deadzone as f32;
-                    ctrl.axes[idx].exponent = mapping.curve as f32;
-                });
+                self.load_mapping_into_controls(mapping);
             }
             ControlsAction::SelectAxis(_) | ControlsAction::Back => {}
         }
@@ -515,8 +527,8 @@ impl UiController {
         self.handle.set_camera(if in_cockpit { CameraMode::Cockpit } else { CameraMode::Exterior });
     }
 
-    /// Synchronizes `PauseMenu`'s summary, `InFlightHud`'s weather/time pill, and `HangarHome`'s
-    /// active-flight release card from the live flight state.
+    /// Synchronizes `PauseMenu`'s summary, `InFlightHud`'s weather/time pill, `HangarHome`'s
+    /// active-flight release card, and `WorldMapPlanner`'s launch labels from the live flight state.
     pub(crate) fn sync_live_screens(
         &self,
         summary: LiveFlightSummary,
@@ -537,6 +549,7 @@ impl UiController {
         let meta = format!("{start_kind} · {}", summary.pause_clock_text());
         self.handle.set_weather_summary(toolbar_weather);
         self.handle.set_hangar_release(&airport_code, &route_title, &meta, &aircraft.name);
+        self.handle.set_world_map_launch(&airport.icao, runway_id);
         self.handle.set_summary(summary);
     }
 }
@@ -936,7 +949,33 @@ mod tests {
         let r_waiting = ui.route_event(&click_left(), true, true);
         assert_eq!(r_waiting.modal_hold, None, "must never clobber waiting_for_terrain");
 
-        // 6. ControlsCalibration sync goes through AxisMapping::checked().
+        // 5b. Terrain arrives while the modal is open: enter modal while waiting_for_terrain = true
+        //     and currently_held = true -> terrain_released_under_modal() returns true (caller keeps
+        //     flight held while modal stays open) and records prior_held = Some(false) so leaving the
+        //     modal resumes the flight instead of staying frozen.
+        let _ = ui.route_event(
+            &move_cursor((pause_r.x0 + pause_r.x1) * 0.5, (pause_r.y0 + pause_r.y1) * 0.5),
+            true,
+            true,
+        );
+        let r_enter_wait = ui.route_event(&click_left(), true, true);
+        assert_eq!(r_enter_wait.modal_hold, Some(true));
+        assert!(ui.terrain_released_under_modal(), "flight must stay held while modal is open");
+        let _ = ui.route_event(
+            &move_cursor((resume_r.x0 + resume_r.x1) * 0.5, (resume_r.y0 + resume_r.y1) * 0.5),
+            true,
+            false,
+        );
+        let r_leave_after_terrain = ui.route_event(&click_left(), true, false);
+        assert_eq!(
+            r_leave_after_terrain.modal_hold,
+            Some(false),
+            "leaving modal after terrain arrived must resume flight"
+        );
+        assert!(!ui.terrain_released_under_modal(), "not modal once back in flight");
+
+        // 6. ControlsCalibration sync goes through AxisMapping::checked() and reloads all 5 rows
+        //    so the screen truthfully shows the single shared curve.
         let mut mapping = AxisMapping::default();
         ui.load_mapping_into_controls(&mapping);
         handle.with_controls_mut(|ctrl| {
@@ -946,10 +985,22 @@ mod tests {
         ui.apply_controls_action(ControlsAction::UpdateAxis(FlightAxis::Pitch), &mut mapping);
         assert!((mapping.deadzone - 0.40).abs() < 1e-6);
         assert!((mapping.curve - 3.00).abs() < 1e-6);
+        handle.with_controls_mut(|ctrl| {
+            for cal in &ctrl.axes {
+                assert!((cal.deadzone - 0.40).abs() < 1e-6, "all 5 rows must share checked deadzone");
+                assert!((cal.exponent - 3.00).abs() < 1e-6, "all 5 rows must share checked curve");
+            }
+        });
 
         ui.apply_controls_action(ControlsAction::ResetDefaults, &mut mapping);
         assert_eq!(mapping.deadzone, AxisMapping::default().deadzone);
         assert_eq!(mapping.curve, AxisMapping::default().curve);
+        handle.with_controls_mut(|ctrl| {
+            for cal in &ctrl.axes {
+                assert!((cal.deadzone - AxisMapping::default().deadzone as f32).abs() < 1e-6);
+                assert!((cal.exponent - AxisMapping::default().curve as f32).abs() < 1e-6);
+            }
+        });
 
         // Moving pointer away from toolbar & letting it idle clears wants_pointer.
         let _ = ui.route_event(&move_cursor(10.0, 500.0), false, false);
@@ -1013,7 +1064,15 @@ mod tests {
             qnh: 1015.0,
             ..Weather::default()
         };
-        let snap = sample_snapshot(42.3656, -71.0096);
+        // Physically consistent 3 nm final for KBOS Runway 04L (field elev 20 ft MSL, rwy true hdg 20°).
+        let mut snap = sample_snapshot(42.3130, -71.0358);
+        snap.sensors.altitude_indicated = 1_000.0 * FOOT;
+        snap.sensors.agl = 980.0 * FOOT;
+        snap.sensors.ias = 68.0 * KNOT;
+        snap.controls.flaps = 0.5;
+        snap.sensors.heading = 20.0;
+        snap.sensors.track = 22.0;
+        snap.sensors.location.altitude = 1_000.0 * FOOT;
         let summary = LiveFlightSummary::from_live(&snap, &kbos, &rwy, &weather, &aircraft, false);
 
         let (lat, lon) = (42.3656 * DEG, -71.0096 * DEG);
@@ -1065,6 +1124,7 @@ mod tests {
                 UiOverlayPass::new(capture.gpu(), CAPTURE_FORMAT, width, height, summary.clone())?;
             handle.set_scale_factor(scale);
             let ctrl = UiController::new(handle.clone(), false);
+            ctrl.load_mapping_into_controls(&AxisMapping::default());
             ctrl.sync_live_screens(summary.clone(), &kbos, &rwy, false, &aircraft);
             capture.renderer_mut().add_overlay(Box::new(pass));
 

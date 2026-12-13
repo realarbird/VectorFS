@@ -797,6 +797,17 @@ impl<S: FlightSummary> UiOverlayHandle<S> {
         }
     }
 
+    /// Updates `WorldMapPlanner`'s active `(icao, runway)` start-mode & launch CTA labels.
+    pub fn set_world_map_launch(&self, icao: &str, runway: &str) {
+        let mut state = self.lock();
+        if state.world_map.active_launch() != Some((icao, runway)) {
+            state.world_map.set_active_launch(icao, runway);
+            if state.screen == UiScreen::WorldMapPlanner {
+                state.scene_dirty = true;
+            }
+        }
+    }
+
     pub fn with_in_flight_mut<R>(&self, f: impl FnOnce(&mut InFlightHud) -> R) -> R {
         let mut state = self.lock();
         let out = f(&mut state.in_flight);

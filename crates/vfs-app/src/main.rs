@@ -2242,6 +2242,9 @@ impl Shell {
         if self.waiting_for_terrain && may_start(world, &snapshot, loading) {
             self.waiting_for_terrain = false;
             flight.release();
+            if self.ui.as_mut().is_some_and(ui::UiController::terrain_released_under_modal) {
+                flight.set_held(true);
+            }
             just_released = true;
         }
         if let Some(kit) = &mut self.kit {

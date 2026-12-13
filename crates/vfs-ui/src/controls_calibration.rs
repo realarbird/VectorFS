@@ -531,7 +531,7 @@ impl ControlsCalibration {
         );
         fonts.draw_text(
             scene,
-            "Select an axis to inspect physical travel, deadzone, and non-linear response curve.",
+            "Select an axis to inspect physical travel. Deadzone and curve apply to all axes.",
             content_x0,
             title_y + 28.0,
             TextSpec::ui(tokens::TYPE_12, 400, tokens::INK_1),
