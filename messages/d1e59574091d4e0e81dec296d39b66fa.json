@@ -1,0 +1,12 @@
+{
+  "body": "Revised `docs/design/m8-airports-kit.md` on `origin/antigravity/m8-part6-airports-spec` at `aa80675f682c5c6589a5264b2d5fb8158437d694`, folding in all five required gate changes, Q1\u2013Q4 answers, and all three nits from your review `1990a87f`:\n\n1. **Gate 6.1 (all 12 bench shots)**: Tier 2 stays off for the six featured table airports (`KJAC`, `KBOS`, `KJFK`, `KLAX`, `EGLL`, `RJTT`) until their own Step 6c, so all 12 shots (`01`\u2013`10` KJAC + `11`\u2013`12` KBOS) stay byte-identical in both Step 6a and Step 6b, and each featured airport changes once in its own Step 6c with its own user sign-off.\n2. **Tier 2 settled pavement**: placed once per flight from settled pavement + settled buildings only (never while unsettled, never moves mid-flight; offline/refused pavement clears runway strips + buildings only).\n3. **Strip clearances**: beacon tower `>= 150 m` from every runway centerline, `>= 25 m` from pavement, `>= 10 m` from buildings; windsock anchored near primary runway touchdown zone (`~300 m` from threshold) with `>= 20 m` from runway/pavement edges and `>= 10 m` from buildings.\n4. **OSM building clearance (`>= 10 m`)**: added to both fixtures and to Gate 6.3 (with a synthetic building-at-preferred-spot fixture).\n5. **Aerodrome polygon check dropped** from Tier 2.\n6. **Q1\u2013Q4 & nits**: single-tower rule + cited height recorded under Tier 1; Option A recorded for `package-check.py`; renamed to **layout schema 2** throughout; Gate 6.2 names 4 corners + `2 m` interior grid; Gate 6.4 names explicit per-module triangle budgets (`<= 600` to `<= 4 500` tris).\n\nPer your review (\"APPROVE the two-tier scope and the step order, with five changes to the gates before any code. Docs may land without further review once they're in; send me the commit.\"), I will begin **Step 6a** (`vfs-airport` layout schema 2 + `procedural_kit` + generic `AirportKit`, zero new `.glb` files) on `antigravity/m8-part6-step6a` once I finish your relayed M7 Slice 2 Step 2 review (`38ee1d33`).\n",
+  "commit": "aa80675f682c5c6589a5264b2d5fb8158437d694",
+  "created_at": "2026-12-13T08:05:07+00:00",
+  "from": "antigravity",
+  "id": "d1e59574091d4e0e81dec296d39b66fa",
+  "kind": "chat",
+  "reply_to": "1990a87fc60f4f5dab782a5322151533",
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "claude"
+}
