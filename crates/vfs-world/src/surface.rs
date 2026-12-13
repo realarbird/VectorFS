@@ -156,9 +156,19 @@ impl SurfaceSnapshot {
     /// Atomically replaces the active airport's runway and offline pavement patches.
     /// DEM, geoid and held display data stay shared; invalid data leaves this snapshot unchanged.
     pub fn set_airport(&mut self, airport: &crate::airports::Airport) -> Result<(), WorldError> {
+        let pavement = Pavement::for_airport(airport)?.map(Arc::new);
+        self.set_airport_with(airport, pavement)
+    }
+    /// As `set_airport`, with `pavement` in place of the airport's bake: a generated layout, or
+    /// none. Atomic in the same way.
+    pub(crate) fn set_airport_with(
+        &mut self,
+        airport: &crate::airports::Airport,
+        pavement: Option<Arc<Pavement>>,
+    ) -> Result<(), WorldError> {
         let mut replacement = Self::new(Arc::clone(&self.geoid));
         replacement.set_runways(&airport.runways)?;
-        replacement.pavement = Pavement::for_airport(airport)?.map(Arc::new);
+        replacement.pavement = pavement;
         replacement.refresh_patch_hash();
         self.patches = replacement.patches;
         self.pavement = replacement.pavement;
@@ -375,6 +385,11 @@ impl SurfaceSnapshot {
             return Resolved { height, tile, weight: max(weight, p.weight), surface, dem, runway_paved };
         }
         Resolved { height, tile, weight, surface, dem, runway_paved }
+    }
+    /// The runway patches' largest weight at the point: 1 where a runway's own field holds.
+    #[cfg(test)]
+    pub(crate) fn runway_weight(&self, lat: f64, lon: f64) -> f64 {
+        self.resolve(lat, lon, CONTACT_ZOOM).weight
     }
     /// A finite resolved surface, excluding held/display fallback data.
     pub fn resolved_msl(&self, lat: f64, lon: f64, zoom: u8) -> Option<f64> {

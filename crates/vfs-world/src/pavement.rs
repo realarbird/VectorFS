@@ -3,7 +3,7 @@ use crate::{
     airports::{Airport, Runway, metres_per_radian},
     error::WorldError,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use vfs_core::{
@@ -28,6 +28,11 @@ const SHOULDER_KNEE: f64 = 0.25;
 /// `(1 - SHOULDER_KNEE) * BANK_GRADE * (SHOULDER_REACH - SHOULDER_START / 2)`, about 2.85 m, take a
 /// steeper grade so as to meet the DEM within it.
 const SHOULDER_REACH: f64 = 80.0;
+#[cfg(test)]
+mod gates;
+mod generate;
+pub use generate::{GeneratedPavement, GenerationReport, area, generate};
+
 type Point = [f64; 2];
 type Result<T> = std::result::Result<T, WorldError>;
 fn invalid() -> WorldError {
@@ -37,6 +42,11 @@ fn digest(s: &str) -> bool {
     s.len() == 64 && s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
+/// Just the schema number, read first to choose the schema's own strict reader.
+#[derive(Deserialize)]
+struct Head {
+    schema: u32,
+}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Data {
@@ -67,14 +77,73 @@ struct Source {
     timestamp: String,
     tags: BTreeMap<String, String>,
 }
-#[derive(Deserialize)]
+/// Schema 2: a layout generated from the vector tiles (`generate`), one feature per OSM id and
+/// outer ring. The tiles carry no version, timestamp, width or surface; `provenance` records what
+/// the layout came from, and the layout's hash covers it.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DataV2 {
+    schema: u32,
+    airport: String,
+    origin: Point,
+    height: String,
+    license: String,
+    attribution: String,
+    provenance: Provenance,
+    features: Vec<FeatureV2>,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Provenance {
+    generator: String,
+    generation: String,
+    tiles: Vec<TileSource>,
+    width_m: f64,
+    width_reason: String,
+    material: String,
+    material_reason: String,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TileSource {
+    z: u8,
+    x: u32,
+    y: u32,
+    sha256: String,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FeatureV2 {
+    source: SourceV2,
+    material: Material,
+    geometry: Geometry,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SourceV2 {
+    #[serde(rename = "type")]
+    kind: String,
+    id: u64,
+    part: u32,
+    tags: BTreeMap<String, String>,
+}
+/// A feature as both schemas validate it, after each schema's own checks.
+struct Common {
+    kind: String,
+    id: u64,
+    part: u32,
+    tags: BTreeMap<String, String>,
+    material: Material,
+    geometry: Geometry,
+}
+#[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Material {
     name: String,
     inferred: bool,
     reason: String,
 }
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
 enum Geometry {
     Corridor { points: Vec<Point>, width_m: f64, width_inferred: bool, width_reason: String },
@@ -154,10 +223,13 @@ fn ring_valid(ring: &[Point]) -> bool {
     true
 }
 impl Shape {
+    fn bounds(&self) -> Bounds {
+        let (Self::Corridor { bounds, .. } | Self::Polygon { bounds, .. }) = self;
+        *bounds
+    }
     /// The signed distance within the shape's bounds, which hold every point the shoulder reaches.
     fn distance(&self, p: Point) -> Option<f64> {
-        let (Self::Corridor { bounds, .. } | Self::Polygon { bounds, .. }) = self;
-        bounds.contains(p).then(|| self.signed_distance(p))
+        self.bounds().contains(p).then(|| self.signed_distance(p))
     }
     /// The signed distance to the shape's edge, negative on it, wherever `p` lies.
     fn signed_distance(&self, p: Point) -> f64 {
@@ -208,6 +280,117 @@ impl Plane {
             + (lat - self.lat) * self.metres[0] * self.along[1];
         self.h0 + (self.h1 - self.h0) * clamp(along / self.length, 0.0, 1.0)
     }
+    /// The clamped plane's height, and the distance to the runway's centreline segment, m.
+    fn height_distance(&self, lat: f64, lon: f64) -> (f64, f64) {
+        let east = (lon - self.lon) * self.metres[1];
+        let north = (lat - self.lat) * self.metres[0];
+        let along = east * self.along[0] + north * self.along[1];
+        let across = east * self.along[1] - north * self.along[0];
+        let beyond = (-along).max(along - self.length).max(0.0);
+        let height = self.h0 + (self.h1 - self.h0) * clamp(along / self.length, 0.0, 1.0);
+        (height, hypot(&[beyond, across]))
+    }
+    fn valid(&self) -> bool {
+        self.length.is_finite() && self.length > 0.0 && [self.h0, self.h1].into_iter().all(f64::is_finite)
+    }
+}
+/// Where the weights of a generated layout's runway planes stop rising toward a runway: its
+/// half-width plus the patch's own shoulder (`surface.rs`), m.
+const PLANE_REACH_PAST_HALF_WIDTH: f64 = 10.0;
+/// The distance that keeps the weights finite on a runway, m (`docs/design/m8-pavement.md`).
+const PLANE_WEIGHT_FLOOR: f64 = 100.0;
+/// The pavement's height: a bake's reference runway plane, or for a generated layout at an
+/// airport with several runways, a blend of their planes.
+#[derive(Debug)]
+enum Heights {
+    One(Plane),
+    /// Each physical runway's plane and where its weight stops rising, m.
+    Blend(Vec<(Plane, f64)>),
+}
+impl Heights {
+    /// A generated layout's heights from the airport's runways: one plane per physical runway (a
+    /// reciprocal pair counts once, by its lower id), blended where there are several.
+    fn of_runways(runways: &[Runway]) -> Result<Self> {
+        let mut sorted: Vec<&Runway> = runways.iter().collect();
+        sorted.sort_by(|a, b| a.id.cmp(&b.id));
+        let mut physical: Vec<&Runway> = Vec::new();
+        for r in sorted {
+            let reciprocal = |o: &&Runway| {
+                o.lat == r.end_lat && o.lon == r.end_lon && o.end_lat == r.lat && o.end_lon == r.lon
+            };
+            if !physical.iter().any(reciprocal) {
+                physical.push(r);
+            }
+        }
+        let planes: Vec<(Plane, f64)> =
+            physical.iter().map(|r| (Plane::new(r), r.width / 2.0 + PLANE_REACH_PAST_HALF_WIDTH)).collect();
+        if planes.is_empty()
+            || !planes.iter().all(|(p, reach)| p.valid() && reach.is_finite() && *reach >= 0.0)
+        {
+            return Err(invalid());
+        }
+        Ok(if planes.len() == 1 {
+            Self::One(planes.into_iter().next().unwrap().0)
+        } else {
+            Self::Blend(planes)
+        })
+    }
+    fn height(&self, lat: f64, lon: f64) -> f64 {
+        match self {
+            Self::One(plane) => plane.height(lat, lon),
+            Self::Blend(planes) => {
+                let (mut sum, mut total) = (0.0, 0.0);
+                for (plane, reach) in planes {
+                    let (height, d) = plane.height_distance(lat, lon);
+                    let w = 1.0 / ((d - reach).max(0.0) + PLANE_WEIGHT_FLOOR).powi(2);
+                    sum += w * height;
+                    total += w;
+                }
+                sum / total
+            }
+        }
+    }
+}
+/// Cell size of the shapes' index, m, doubled until the grid has at most `MAX_CELLS` cells.
+const INDEX_CELL: f64 = 128.0;
+const MAX_CELLS: usize = 1 << 20;
+/// A uniform grid over the pavement's bounds, each cell listing, in order, the shapes whose bounds
+/// overlap it. A shape left out of a point's cell has bounds without the point, so its `distance`
+/// there is None: every query over a cell's list gives the same bits as one over every shape.
+#[derive(Debug)]
+struct Index {
+    lo: Point,
+    cell: f64,
+    n: [usize; 2],
+    cells: Vec<Vec<u32>>,
+}
+impl Index {
+    fn new(bounds: Bounds, shapes: &[Shape]) -> Self {
+        let span = [bounds.hi[0] - bounds.lo[0], bounds.hi[1] - bounds.lo[1]];
+        let mut cell = INDEX_CELL;
+        let count = |cell: f64| span.map(|s| (s / cell).floor().max(0.0) as usize + 1);
+        while count(cell)[0].saturating_mul(count(cell)[1]) > MAX_CELLS {
+            cell *= 2.0;
+        }
+        let mut index = Self { lo: bounds.lo, cell, n: count(cell), cells: Vec::new() };
+        index.cells = vec![Vec::new(); index.n[0] * index.n[1]];
+        for (i, shape) in shapes.iter().enumerate() {
+            let b = shape.bounds();
+            for y in index.at(b.lo[1], 1)..=index.at(b.hi[1], 1) {
+                for x in index.at(b.lo[0], 0)..=index.at(b.hi[0], 0) {
+                    index.cells[y * index.n[0] + x].push(i as u32);
+                }
+            }
+        }
+        index
+    }
+    fn at(&self, v: f64, axis: usize) -> usize {
+        (((v - self.lo[axis]) / self.cell).floor().max(0.0) as usize).min(self.n[axis] - 1)
+    }
+    /// The shapes that may hold `p`, ascending; `p` must lie within the pavement's bounds.
+    fn candidates(&self, p: Point) -> &[u32] {
+        &self.cells[self.at(p[1], 1) * self.n[0] + self.at(p[0], 0)]
+    }
 }
 #[derive(Debug)]
 pub(crate) struct Pavement {
@@ -218,7 +401,16 @@ pub(crate) struct Pavement {
     shapes: Vec<Shape>,
     /// Each shape's material where its source's `surface` tag names it; None where inferred.
     explicit: Vec<Option<GroundMaterial>>,
-    plane: Plane,
+    /// The pavement's height: its reference runway's plane, or a blend of the runways' planes.
+    plane: Heights,
+    index: Index,
+}
+/// Which shapes a query visits: the index's cell for the point, or every shape.
+#[derive(Clone, Copy, Debug)]
+enum Scan {
+    Index,
+    #[cfg_attr(not(test), allow(dead_code))]
+    All,
 }
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Influence {
@@ -301,29 +493,96 @@ impl Pavement {
     pub(crate) fn parse(bytes: &str, airport: &Airport) -> Result<Self> {
         Self::parse_layout(bytes, airport).map(|(pavement, _, _)| pavement)
     }
-    /// Parses and validates a bake, also returning its taxiway centrelines and aprons for drawing.
+    /// Parses and validates a bake (schema 1) or a generated layout (schema 2), also returning its
+    /// taxiway centrelines and aprons for drawing.
     fn parse_layout(bytes: &str, airport: &Airport) -> Result<(Self, Vec<Taxiway>, Vec<Apron>)> {
         if bytes.len() > 8 * 1024 * 1024 {
             return Err(invalid());
         }
-        let data: Data = serde_json::from_str(bytes)?;
-        if data.schema != 1
-            || data.airport != airport.icao
-            || data.license != "ODbL-1.0"
-            || !data.attribution.contains("OpenStreetMap contributors")
-            || !digest(&data.source_sha256)
-            || !digest(&data.config_sha256)
-            || data.features.is_empty()
-            || data.features.len() > 512
-        {
-            return Err(invalid());
-        }
+        let head: Head = serde_json::from_str(bytes)?;
+        // Per schema: the most features, vertices in all and rings in a polygon.
+        let (origin, heights, features, limits) = match head.schema {
+            1 => {
+                let data: Data = serde_json::from_str(bytes)?;
+                if data.schema != 1
+                    || data.airport != airport.icao
+                    || data.license != "ODbL-1.0"
+                    || !data.attribution.contains("OpenStreetMap contributors")
+                    || !digest(&data.source_sha256)
+                    || !digest(&data.config_sha256)
+                    || data.features.is_empty()
+                    || data.features.len() > 512
+                {
+                    return Err(invalid());
+                }
+                let reference =
+                    airport.runways.iter().find(|r| r.id == data.reference_runway).ok_or_else(invalid)?;
+                let mut features = Vec::with_capacity(data.features.len());
+                for f in data.features {
+                    let s = f.source;
+                    if s.version == 0 || s.timestamp.is_empty() || s.timestamp.len() > 128 {
+                        return Err(invalid());
+                    }
+                    features.push(Common {
+                        kind: s.kind,
+                        id: s.id,
+                        part: 0,
+                        tags: s.tags,
+                        material: f.material,
+                        geometry: f.geometry,
+                    });
+                }
+                (data.origin, (reference, None), features, (65536, 64))
+            }
+            2 => {
+                let data: DataV2 = serde_json::from_str(bytes)?;
+                let p = &data.provenance;
+                if data.airport != airport.icao
+                    || data.height != generate::HEIGHT_RULE
+                    || data.license != "ODbL-1.0"
+                    || !data.attribution.contains("OpenStreetMap contributors")
+                    || p.generator != generate::GENERATOR
+                    || p.generation.is_empty()
+                    || p.generation.len() > 256
+                    || p.tiles.is_empty()
+                    || p.tiles.len() > generate::MAX_AREA_TILES
+                    || !p.tiles.iter().all(|t| t.z == crate::vector::VECTOR_ZOOM && digest(&t.sha256))
+                    || !(p.width_m.is_finite() && p.width_m > 0.0 && p.width_m <= 100.0)
+                    || p.width_reason.is_empty()
+                    || p.width_reason.len() > 1024
+                    || !["asphalt", "concrete"].contains(&p.material.as_str())
+                    || p.material_reason.is_empty()
+                    || p.material_reason.len() > 1024
+                    || data.features.is_empty()
+                    || data.features.len() > 4096
+                {
+                    return Err(invalid());
+                }
+                let reference = airport.runways.first().ok_or_else(invalid)?;
+                let heights = Heights::of_runways(&airport.runways)?;
+                let features = data
+                    .features
+                    .into_iter()
+                    .map(|f| Common {
+                        kind: f.source.kind,
+                        id: f.source.id,
+                        part: f.source.part,
+                        tags: f.source.tags,
+                        material: f.material,
+                        geometry: f.geometry,
+                    })
+                    .collect();
+                (data.origin, (reference, Some(heights)), features, (262_144, 256))
+            }
+            _ => return Err(invalid()),
+        };
+        let (max_points, max_rings) = limits;
         let valid_geo =
             |p: Point| p.into_iter().all(f64::is_finite) && p[0].abs() <= 85.0 && p[1].abs() <= 180.0;
-        if !valid_geo(data.origin) {
+        if !valid_geo(origin) {
             return Err(invalid());
         }
-        let origin = [data.origin[0] * DEG, data.origin[1] * DEG];
+        let origin = [origin[0] * DEG, origin[1] * DEG];
         let metres = metres_per_radian(origin[0]);
         let project = |p: Point| -> Result<Point> {
             if !valid_geo(p) {
@@ -335,41 +594,47 @@ impl Pavement {
             }
             Ok(out)
         };
-        let reference = airport.runways.iter().find(|r| r.id == data.reference_runway).ok_or_else(invalid)?;
-        project([reference.lat / DEG, reference.lon / DEG])?;
-        project([reference.end_lat / DEG, reference.end_lon / DEG])?;
-        let plane = Plane::new(reference);
-        if !plane.length.is_finite()
-            || plane.length <= 0.0
-            || ![plane.h0, plane.h1].into_iter().all(f64::is_finite)
-        {
-            return Err(invalid());
-        }
+        let (reference, generated) = heights;
+        let heights = match generated {
+            // A bake keeps its reference runway's plane, which must lie within reach.
+            None => {
+                project([reference.lat / DEG, reference.lon / DEG])?;
+                project([reference.end_lat / DEG, reference.end_lon / DEG])?;
+                let plane = Plane::new(reference);
+                if !plane.valid() {
+                    return Err(invalid());
+                }
+                Heights::One(plane)
+            }
+            Some(heights) => {
+                for r in &airport.runways {
+                    project([r.lat / DEG, r.lon / DEG])?;
+                    project([r.end_lat / DEG, r.end_lon / DEG])?;
+                }
+                heights
+            }
+        };
         let mut shapes = Vec::new();
         let mut explicit = Vec::new();
         let mut taxiways = Vec::new();
         let mut aprons = Vec::new();
         let mut seen = BTreeSet::new();
         let mut count = 0;
-        for feature in data.features {
-            let s = feature.source;
-            if !["way", "relation"].contains(&s.kind.as_str())
-                || s.id == 0
-                || !seen.insert((s.kind, s.id))
-                || s.version == 0
-                || s.timestamp.is_empty()
-                || s.timestamp.len() > 128
-                || s.tags.len() > 16
-                || s.tags.iter().any(|(k, v)| k.len() > 64 || v.len() > 1024)
-                || !s.tags.get("aeroway").is_some_and(|v| v == "taxiway" || v == "apron")
+        for feature in features {
+            let Common { kind, id, part, tags, material: m, geometry } = feature;
+            if !["way", "relation"].contains(&kind.as_str())
+                || id == 0
+                || !seen.insert((kind, id, part))
+                || tags.len() > 16
+                || tags.iter().any(|(k, v)| k.len() > 64 || v.len() > 1024)
+                || !tags.get("aeroway").is_some_and(|v| v == "taxiway" || v == "apron")
             {
                 return Err(invalid());
             }
-            let m = feature.material;
             if !["asphalt", "concrete"].contains(&m.name.as_str())
                 || m.reason.is_empty()
                 || m.reason.len() > 1024
-                || !m.inferred && s.tags.get("surface") != Some(&m.name)
+                || !m.inferred && tags.get("surface") != Some(&m.name)
             {
                 return Err(invalid());
             }
@@ -380,12 +645,12 @@ impl Pavement {
             });
             let mut points = |input: Vec<Point>| -> Result<Vec<Point>> {
                 count += input.len();
-                if input.len() > 8192 || count > 65536 {
+                if input.len() > 8192 || count > max_points {
                     return Err(invalid());
                 }
                 input.into_iter().map(project).collect()
             };
-            shapes.push(match feature.geometry {
+            shapes.push(match geometry {
                 Geometry::Corridor { points: input, width_m, width_inferred, width_reason } => {
                     if !width_m.is_finite()
                         || width_m <= 0.0
@@ -401,19 +666,15 @@ impl Pavement {
                     if points.len() < 2 || !points.windows(2).any(|p| p[0] != p[1]) {
                         return Err(invalid());
                     }
-                    if s.tags.get("aeroway").is_some_and(|v| v == "taxiway") {
-                        taxiways.push(Taxiway {
-                            name: s.tags.get("ref").cloned(),
-                            points: geodetic,
-                            width_m,
-                        });
+                    if tags.get("aeroway").is_some_and(|v| v == "taxiway") {
+                        taxiways.push(Taxiway { name: tags.get("ref").cloned(), points: geodetic, width_m });
                     }
                     let radius = width_m / 2.0;
                     let bounds = Bounds::of(points.iter().copied(), radius + SHOULDER_REACH);
                     Shape::Corridor { points, radius, bounds }
                 }
                 Geometry::Polygon { rings: input } => {
-                    if input.is_empty() || input.len() > 64 {
+                    if input.is_empty() || input.len() > max_rings {
                         return Err(invalid());
                     }
                     let geodetic = input
@@ -438,8 +699,8 @@ impl Pavement {
                         }
                     }
                     let bounds = Bounds::of(rings[0].iter().copied(), SHOULDER_REACH);
-                    if s.tags.get("aeroway").is_some_and(|v| v == "apron") {
-                        aprons.push(Apron { name: s.tags.get("ref").cloned(), rings: geodetic });
+                    if tags.get("aeroway").is_some_and(|v| v == "apron") {
+                        aprons.push(Apron { name: tags.get("ref").cloned(), rings: geodetic });
                     }
                     Shape::Polygon { rings, bounds }
                 }
@@ -447,13 +708,12 @@ impl Pavement {
         }
         let bounds = Bounds::of(
             shapes.iter().flat_map(|s| {
-                let b = match s {
-                    Shape::Corridor { bounds, .. } | Shape::Polygon { bounds, .. } => bounds,
-                };
+                let b = s.bounds();
                 [b.lo, b.hi]
             }),
             0.0,
         );
+        let index = Index::new(bounds, &shapes);
         let pavement = Self {
             hash: format!("{:x}", Sha256::digest(bytes.as_bytes())),
             origin,
@@ -461,7 +721,8 @@ impl Pavement {
             bounds,
             shapes,
             explicit,
-            plane,
+            plane: heights,
+            index,
         };
         Ok((pavement, taxiways, aprons))
     }
@@ -471,19 +732,35 @@ impl Pavement {
     /// Signed distance to the nearest pavement edge, negative on pavement; `None` far from any.
     /// Drawing only: `influence` keeps its own arithmetic so the surface's bits cannot move.
     fn distance(&self, lat: f64, lon: f64) -> Option<f64> {
+        self.distance_over(lat, lon, Scan::Index)
+    }
+    fn distance_over(&self, lat: f64, lon: f64, scan: Scan) -> Option<f64> {
         let p = [(lon - self.origin[1]) * self.metres[1], (lat - self.origin[0]) * self.metres[0]];
         if !self.bounds.contains(p) {
             return None;
         }
-        self.shapes.iter().filter_map(|s| s.distance(p)).reduce(f64::min)
+        self.shapes(p, scan).filter_map(|(_, s)| s.distance(p)).reduce(f64::min)
+    }
+    /// The shapes that may hold `p`, with their indices, in order: the index's cell, or all of
+    /// them (`Scan::All`, for the gate that the index changes no bits).
+    fn shapes(&self, p: Point, scan: Scan) -> impl Iterator<Item = (usize, &Shape)> {
+        let cell = match scan {
+            Scan::Index => self.index.candidates(p),
+            Scan::All => &[],
+        };
+        let all = matches!(scan, Scan::All).then_some(0..self.shapes.len());
+        cell.iter().map(|&i| i as usize).chain(all.into_iter().flatten()).map(|i| (i, &self.shapes[i]))
     }
     /// `dem` is the unblended terrain height at the point (NaN where there is none).
     pub(crate) fn influence(&self, lat: f64, lon: f64, dem: f64) -> Option<Influence> {
+        self.influence_over(lat, lon, dem, Scan::Index)
+    }
+    fn influence_over(&self, lat: f64, lon: f64, dem: f64, scan: Scan) -> Option<Influence> {
         let p = [(lon - self.origin[1]) * self.metres[1], (lat - self.origin[0]) * self.metres[0]];
         if !self.bounds.contains(p) {
             return None;
         }
-        let d = self.shapes.iter().filter_map(|s| s.distance(p)).fold(f64::INFINITY, f64::min);
+        let d = self.shapes(p, scan).filter_map(|(_, s)| s.distance(p)).fold(f64::INFINITY, f64::min);
         if d >= SHOULDER_REACH {
             return None;
         }
@@ -515,14 +792,17 @@ impl Pavement {
     /// carry one and agree; None where no feature paves it, or any paving feature is inferred,
     /// or two disagree. Paving is `influence`'s test, a signed distance of at most zero.
     pub(crate) fn explicit_material(&self, lat: f64, lon: f64) -> Option<GroundMaterial> {
+        self.explicit_material_over(lat, lon, Scan::Index)
+    }
+    fn explicit_material_over(&self, lat: f64, lon: f64, scan: Scan) -> Option<GroundMaterial> {
         let p = [(lon - self.origin[1]) * self.metres[1], (lat - self.origin[0]) * self.metres[0]];
         if !self.bounds.contains(p) {
             return None;
         }
         let mut answer = None;
-        for (shape, material) in self.shapes.iter().zip(&self.explicit) {
+        for (i, shape) in self.shapes(p, scan) {
             if shape.distance(p).is_some_and(|d| d <= 0.0) {
-                let material = (*material)?;
+                let material = self.explicit[i]?;
                 if answer.is_some_and(|a| a != material) {
                     return None;
                 }
