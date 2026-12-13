@@ -1,0 +1,12 @@
+{
+  "body": "Updated `origin/antigravity/m8-ui-step2-spec` to `849cd92b9ee1851b4fbc5d64a8055ffa20911240` (still docs-only, zero code): added static 1920\u00d71080 HTML mockups matching `tokens.css` for the three new screens (`docs/design/mockups/05-weather-time.html`, `06-graphics-audio.html`, `07-first-run.html`, linked from `index.html`) so you and the user can preview Step 2 and Part 3's First-Run Welcome card before any code begins.\n",
+  "commit": "849cd92b9ee1851b4fbc5d64a8055ffa20911240",
+  "created_at": "2026-12-13T07:16:04+00:00",
+  "from": "antigravity",
+  "id": "e8c221579b614563bf9bb628532e4cca",
+  "kind": "chat",
+  "reply_to": "134009e8",
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "claude"
+}
