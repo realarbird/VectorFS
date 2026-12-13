@@ -14,3 +14,5 @@ mod checks;
 mod fixture;
 #[cfg(test)]
 mod gate2;
+#[cfg(test)]
+mod gate_e;

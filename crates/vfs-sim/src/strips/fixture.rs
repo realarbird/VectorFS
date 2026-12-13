@@ -1,6 +1,12 @@
-//! A trainer-like strip definition for the evaluator's own checks, not the trainer's profile:
-//! two-panel wing halves with 1.5° dihedral, flaps and ailerons; half-tails with the elevator
-//! and trim; a swept fin on a root image with the rudder; two made-up full-circle polars.
+//! Strip definitions for the evaluator's own checks, not the trainer's profile.
+//!
+//! - [`definition`], trainer-like: two-panel wing halves with 1.5° dihedral, flaps and
+//!   ailerons; half-tails with the elevator and trim; a swept fin on a root image with the
+//!   rudder; two made-up full-circle polars. The evaluator's code checks use it.
+//! - [`swept`], for gate E's run on a test definition: three-panel polyhedral wing halves,
+//!   swept and tapered and twisted, two polars along them, and every control's ends inside a
+//!   strip at each count; two-panel half-tails with anhedral; a two-panel fin with no root
+//!   image; the stall warning at the left half's tip.
 use std::f64::consts::PI;
 use vfs_core::fdlibm::oracle as fdlibm;
 use vfs_core::flight_model::*;
@@ -240,9 +246,13 @@ pub(crate) fn definition(wing: u32, tail: u32, fin: u32) -> (StripAerodynamicsDe
             margin_rad: 4.0 * DEG,
         },
     };
-    // The wing's planform area projected on the body xy-plane, as validation sums it.
-    let area: f64 = d
-        .surfaces
+    let area = wing_area(&d);
+    (d, area)
+}
+
+/// The wing's planform area projected on the body xy-plane, as validation sums it.
+fn wing_area(d: &StripAerodynamicsDefinition) -> f64 {
+    d.surfaces
         .iter()
         .filter(|s| s.kind == LiftingSurfaceKind::Wing)
         .flat_map(|s| &s.panels)
@@ -250,6 +260,192 @@ pub(crate) fn definition(wing: u32, tail: u32, fin: u32) -> (StripAerodynamicsDe
             0.5 * (p.root_chord_m + p.tip_chord_m)
                 * (p.tip_leading_edge_m[1] - p.root_leading_edge_m[1]).abs()
         })
-        .sum();
+        .sum()
+}
+
+/// A surface's panels from its root's leading edge: each panel `(span, dihedral, sweep of the
+/// quarter chord, tip chord, tip incidence)`, the dihedral raising the tip (−z) and the sweep
+/// moving it aft, both in radians. A half-surface runs +y; the fin, `vertical`, runs −z.
+fn panels(
+    root: [f64; 3],
+    root_chord: f64,
+    root_incidence: f64,
+    vertical: bool,
+    polars: &[&str],
+    shape: &[(f64, f64, f64, f64, f64)],
+) -> Vec<PanelDefinition> {
+    let mut out = Vec::new();
+    let (mut le, mut chord, mut incidence) = (root, root_chord, root_incidence);
+    for (&(span, dihedral, sweep, tip_chord, tip_incidence), polar) in shape.iter().zip(polars) {
+        let (across, up) = (span * fdlibm::cos(dihedral), span * fdlibm::sin(dihedral));
+        // The quarter chord moves aft by the sweep over the panel's projected span.
+        let aft = across * fdlibm::tan(sweep);
+        let quarter = le[0] - 0.25 * chord - aft;
+        let tip = if vertical {
+            [quarter + 0.25 * tip_chord, le[1], le[2] - across]
+        } else {
+            [quarter + 0.25 * tip_chord, le[1] + across, le[2] - up]
+        };
+        out.push(PanelDefinition {
+            root_leading_edge_m: le,
+            tip_leading_edge_m: tip,
+            root_chord_m: chord,
+            tip_chord_m: tip_chord,
+            root_incidence_rad: incidence,
+            tip_incidence_rad: tip_incidence,
+            polar: (*polar).into(),
+        });
+        (le, chord, incidence) = (tip, tip_chord, tip_incidence);
+    }
+    out
+}
+
+/// The span measure along a surface's panels, as `prepare` sums it.
+fn span_of(panels: &[PanelDefinition]) -> f64 {
+    panels
+        .iter()
+        .map(|p| {
+            vfs_core::math::hypot(&[
+                p.tip_leading_edge_m[1] - p.root_leading_edge_m[1],
+                p.tip_leading_edge_m[2] - p.root_leading_edge_m[2],
+            ])
+        })
+        .sum()
+}
+
+/// Gate E's test definition at the given strip counts per wing half, half-tail and fin (each a
+/// multiple of 4 on the wing and of 2 on the tail and fin, so the panel breaks fall on strip
+/// edges), and its wing area. Its panels' spans are a quarter, a half and a quarter of the wing
+/// half's 5.6 m, and halves of the half-tail's 1.8 m and the fin's 1.2 m.
+pub(crate) fn swept(wing: u32, tail: u32, fin: u32) -> (StripAerodynamicsDefinition, f64) {
+    let right_panels = panels(
+        [0.55, 0.0, -0.62],
+        1.8,
+        2.5 * DEG,
+        false,
+        &["root", "root", "tip"],
+        &[
+            (1.4, 0.0, 0.0, 1.65, 2.0 * DEG),
+            (2.8, 4.0 * DEG, 10.0 * DEG, 1.2, 0.5 * DEG),
+            (1.4, 8.0 * DEG, 20.0 * DEG, 0.75, -DEG),
+        ],
+    );
+    let right_wing = LiftingSurfaceDefinition {
+        id: "wing-right".into(),
+        kind: LiftingSurfaceKind::Wing,
+        mirror_of: None,
+        panels: right_panels,
+        strips: wing,
+        controls: vec![
+            // Across the first panel break, at 1.4 m.
+            control(
+                StripControl::Flaps,
+                (0.3, 2.9),
+                0.25,
+                40.0 * DEG,
+                0.55,
+                vec![[0.0, 1.0], [20.0 * DEG, 0.95], [40.0 * DEG, 0.75]],
+                vec![[0.0, 0.0], [20.0 * DEG, 0.45], [40.0 * DEG, 0.8]],
+            ),
+            // Across the second, at 4.2 m.
+            control(
+                StripControl::Aileron,
+                (3.3, 5.45),
+                0.22,
+                -18.0 * DEG,
+                0.5,
+                vec![[-18.0 * DEG, 0.9], [0.0, 1.0], [18.0 * DEG, 0.9]],
+                Vec::new(),
+            ),
+        ],
+        reflected_at_root: false,
+    };
+    let half_tail = LiftingSurfaceDefinition {
+        id: "tail-right".into(),
+        kind: LiftingSurfaceKind::HorizontalTail,
+        mirror_of: None,
+        panels: panels(
+            [-4.0, 0.08, -0.25],
+            1.15,
+            -2.0 * DEG,
+            false,
+            &["tail", "tail"],
+            &[
+                (0.9, -4.0 * DEG, 6.0 * DEG, 0.98, -1.5 * DEG),
+                (0.9, -4.0 * DEG, 18.0 * DEG, 0.62, -1.5 * DEG),
+            ],
+        ),
+        strips: tail,
+        controls: vec![
+            // From inside the root strip.
+            control(
+                StripControl::Elevator,
+                (0.04, 1.62),
+                0.38,
+                -28.0 * DEG,
+                0.62,
+                vec![[-28.0 * DEG, 0.78], [0.0, 1.0], [28.0 * DEG, 0.78]],
+                Vec::new(),
+            ),
+            control(StripControl::Trim, (0.12, 0.7), 0.0, -4.0 * DEG, 1.0, Vec::new(), Vec::new()),
+        ],
+        reflected_at_root: false,
+    };
+    let fin_surface = LiftingSurfaceDefinition {
+        id: "fin".into(),
+        kind: LiftingSurfaceKind::Fin,
+        mirror_of: None,
+        panels: panels(
+            [-3.5, 0.0, -0.35],
+            1.45,
+            0.0,
+            true,
+            &["tail", "tail"],
+            &[(0.6, 0.0, 25.0 * DEG, 1.05, 0.0), (0.6, 0.0, 40.0 * DEG, 0.6, 0.0)],
+        ),
+        strips: fin,
+        controls: vec![control(
+            StripControl::Rudder,
+            (0.05, 1.12),
+            0.4,
+            27.0 * DEG,
+            0.6,
+            vec![[-27.0 * DEG, 0.8], [0.0, 1.0], [27.0 * DEG, 0.8]],
+            Vec::new(),
+        )],
+        reflected_at_root: false,
+    };
+    let left_wing = mirror(&right_wing, "wing-left");
+    let tip = span_of(&left_wing.panels);
+    let d = StripAerodynamicsDefinition {
+        surfaces: vec![
+            right_wing.clone(),
+            left_wing,
+            half_tail.clone(),
+            mirror(&half_tail, "tail-left"),
+            fin_surface,
+        ],
+        polars: vec![
+            polar("root", 6.0, -2.5, -15.0, 15.0, 0.7),
+            polar("tip", 5.7, -1.0, -12.0, 14.0, 0.65),
+            polar("tail", 5.8, 0.0, -11.0, 11.0, 0.8),
+        ],
+        body: BodyElementDefinition {
+            drag_area_m2: 0.31,
+            drag_point_m: [-0.8, 0.0, 0.1],
+            wing_height_roll_per_rad: 0.04,
+        },
+        interference: WingBodyInterferenceDefinition {
+            fuselage_half_width_m: 0.62,
+            fin_sideslip_factor: 0.9,
+        },
+        // At the left half's tip, so the last strip takes it.
+        stall_warning: StallWarningDefinition {
+            surface: "wing-left".into(),
+            span_station_m: tip,
+            margin_rad: 3.5 * DEG,
+        },
+    };
+    let area = wing_area(&d);
     (d, area)
 }
