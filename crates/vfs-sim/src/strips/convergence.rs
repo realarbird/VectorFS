@@ -129,6 +129,21 @@ impl Worst {
     }
 }
 
+/// The attached clause's two checks for one coefficient, as (|C16 − C32| over 2.5% of G, and
+/// not within |C12 − C32| + 0.2% of G). A value that isn't finite fails each check it enters, as
+/// it can't be bounded (Antigravity's hardening note, 13 December).
+pub(crate) fn attached_fails(d16: f64, d12: f64, g: f64) -> [bool; 2] {
+    [
+        !d16.is_finite() || !g.is_finite() || d16 > 0.025 * g + 1e-9,
+        !d16.is_finite() || !d12.is_finite() || !g.is_finite() || d16 > d12 + 0.002 * g,
+    ]
+}
+
+/// The past-stall clause, reported: |C16 − C32| over 5% of G, or not finite.
+pub(crate) fn stall_over(d16: f64, g: f64) -> bool {
+    !d16.is_finite() || !g.is_finite() || d16 > 0.05 * g + 1e-9
+}
+
 /// Gate 4 on a definition and its wing area: the attached clause's failures, for B and for D at
 /// ω 0.2; the past-stall clause and the dropped wake's share are printed, not failed.
 pub(crate) fn gate_4(d: &StripAerodynamicsDefinition, wing_area: f64) -> Vec<String> {
@@ -144,7 +159,7 @@ pub(crate) fn gate_4(d: &StripAerodynamicsDefinition, wing_area: f64) -> Vec<Str
         }
         let (mut attached, mut stalled) = (0, 0);
         let (mut a16, mut a12, mut s16) = (Worst::default(), Worst::default(), Worst::default());
-        let mut stall_over = Vec::new();
+        let mut stalled_over = Vec::new();
         let mut dropped: [f64; 2] = [0.0; 2];
         for (j, case) in cases.iter().enumerate() {
             let (m12, m16, m32) = (&measured[0][j], &measured[1][j], &measured[2][j]);
@@ -164,8 +179,8 @@ pub(crate) fn gate_4(d: &StripAerodynamicsDefinition, wing_area: f64) -> Vec<Str
                 if is_attached {
                     a16.add(i, d16 / g, &case.name);
                     a12.add(i, d12 / g, &case.name);
-                    // NaN fails each clause, as it can't be bounded.
-                    if d16.is_nan() || d16 > 0.025 * g + 1e-9 {
+                    let [over, growing] = attached_fails(d16, d12, g);
+                    if over {
                         failures.push(format!(
                             "{name}, attached, {}: {} |C16 − C32| {d16:.3e} over 0.025 G {:.3e}",
                             case.name,
@@ -173,7 +188,7 @@ pub(crate) fn gate_4(d: &StripAerodynamicsDefinition, wing_area: f64) -> Vec<Str
                             0.025 * g
                         ));
                     }
-                    if d16.is_nan() || d16 > d12 + 0.002 * g {
+                    if growing {
                         failures.push(format!(
                             "{name}, attached, {}: {} |C16 − C32| {d16:.3e} over |C12 − C32| {d12:.3e} + 0.002 G",
                             case.name, coefficient
@@ -181,8 +196,12 @@ pub(crate) fn gate_4(d: &StripAerodynamicsDefinition, wing_area: f64) -> Vec<Str
                     }
                 } else {
                     s16.add(i, d16 / g, &case.name);
-                    if d16.is_nan() || d16 > 0.05 * g + 1e-9 {
-                        stall_over.push(format!("{}: {coefficient} {:.2}% of G", case.name, 100.0 * d16 / g));
+                    if stall_over(d16, g) {
+                        stalled_over.push(format!(
+                            "{}: {coefficient} {:.2}% of G",
+                            case.name,
+                            100.0 * d16 / g
+                        ));
                     }
                 }
             }
@@ -193,7 +212,7 @@ pub(crate) fn gate_4(d: &StripAerodynamicsDefinition, wing_area: f64) -> Vec<Str
         println!("  past stall, 16 vs 32, worst in % of G (reported): {}", s16.line());
         println!(
             "  past stall over 5% of G (reported, not gated): {}",
-            if stall_over.is_empty() { "none".into() } else { stall_over.join("; ") }
+            if stalled_over.is_empty() { "none".into() } else { stalled_over.join("; ") }
         );
         println!(
             "  the dropped wake (amendment 6): |d_s| / |V_s| at most {:.3e}, |V_s| changed at most {:.3e}",
@@ -208,6 +227,25 @@ mod tests {
     use super::*;
     use crate::strips::fixture::definition;
     use vfs_core::flight_model::LiftingSurfaceKind;
+
+    /// A value that isn't finite, in any argument a clause takes, fails that clause.
+    #[test]
+    fn a_value_that_is_not_finite_fails_each_clause_it_enters() {
+        // Finite and within bounds: both clauses and the past-stall report pass.
+        assert_eq!(attached_fails(0.01, 0.02, 1.0), [false, false]);
+        assert!(!stall_over(0.01, 1.0));
+        // Finite and out of bounds: each fails on its own terms.
+        assert_eq!(attached_fails(0.03, 0.05, 1.0), [true, false]);
+        assert_eq!(attached_fails(0.02, 0.01, 1.0), [false, true]);
+        assert!(stall_over(0.06, 1.0));
+        for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            assert_eq!(attached_fails(bad, 0.02, 1.0), [true, true], "d16 {bad}");
+            assert_eq!(attached_fails(0.01, bad, 1.0), [false, true], "d12 {bad}");
+            assert_eq!(attached_fails(0.01, 0.02, bad), [true, true], "G {bad}");
+            assert!(stall_over(bad, 1.0), "d16 {bad}");
+            assert!(stall_over(0.01, bad), "G {bad}");
+        }
+    }
 
     /// The harness on the fixture with its half-tails meeting at the root: a code check, not
     /// gate 4. With the fixture's 0.1 m gap between them, each half's root vortex is more than 8
