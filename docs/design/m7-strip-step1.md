@@ -2021,3 +2021,29 @@ with the rerun. The first run's output stays committed as it ran, at `c22ed49`.
   provisional until Antigravity accepts the fix. If it fails, on values or on the guard, the
   failure is recorded, the output goes to the lead, and gate 4 doesn't change again without
   Antigravity.
+
+**The rerun: failed again in the harness, before any value was compared.** It ran once on
+`42cdfa8` at 20:56 UTC. Its output is `docs/design/m7-strip-runs/11-gate-4-rerun.txt`,
+committed verbatim at `50fccdb` before it was read. 8 tests passed and 5 failed.
+- **Passed:** the six that passed before, and the pairing's two unit tests.
+- **Failed:** the same five as the first run, now each on "202-peak m5 in A". That's the panic
+  when a series is missing from a pass's file.
+- **The cause, read from the committed pass files:**
+  - Both passes' `202-peak` charts hold the positive deflections only, 0° to +30°. That's by
+    design: page 202's cl_max was read where Figure 53's cross-check has it ("cl_max, page 202
+    against Figure 53" above).
+  - The harness asks every page 202 chart for all ten of `DEFLECTIONS`, −20° to +30°. Pairing
+    by nominal angle had the same assumption. The first run failed before reaching it, and the
+    survey above counted symbols in the series the files hold, without checking that every
+    series the harness asks for exists. That was my miss.
+- **What did run:** every series that exists paired. The ten `202-zero` series and the six
+  `202-peak` series held equal counts in both passes, and the guard didn't fire in any of them.
+  The digitizing test builds every pair before it compares any, so no comparison was computed.
+- **Nothing is changed after the result.** The lead ruled that if the rerun fails, it stops
+  there. A fix goes to the lead, unapplied and unrun:
+  - name the peak chart's deflections in a constant, `PEAK_DEFLECTIONS`, 0° to +30°, the same
+    six as Figure 53's increment (`INCREMENT_DEFLECTIONS_DEG`);
+  - use it wherever the harness reads `202-peak`: `every_pair`, the cl_max in `derived`,
+    `cross_check_202` and `one_pass_peaks`. `202-zero` keeps all ten;
+  - a series that the constant names and a file lacks still panics. Nothing is inferred from
+    the files.
