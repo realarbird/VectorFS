@@ -46,7 +46,8 @@ shadow and terrain work, and the w1-w5 capture recipe.
     - only under `--ui`.
 
     Step 1 (`aa9de3f7`) adds the generic store (`settings_store.rs`) and the config folder.
-    Gates 1-7 are its tests, and six mutations are each caught. Its full verify is running.
+    Gates 1-7 are its tests, and six mutations are each caught. Verify 970/0/31 in 76 groups;
+    cross-check clean. Review request: bus `195847de`.
     Step 2 wires `UiSettings` once Antigravity's UI step 2 lands.
   - **Claude2 (slice 2)** ran its frozen gates (`43d00691`, `f2fbf61a`, `39e8d5d0`): slices 3
     and 4 and gate E 1-7 pass; item 5 ran 1,168,128 evaluations each with 0 failures. The
