@@ -5,7 +5,7 @@
 //! `VFS_ASSETS`, `VFS_ASSETS_OUT` and `VFS_CACHE` override every default. A checkout's result is
 //! exactly what the app read before this module, with or without them.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -99,15 +99,35 @@ pub fn resolve(
     }
 }
 
-/// The platform's per-user cache folder, or none when its variables are missing.
+/// The platform's per-user cache folder, or none when its variables are missing or relative.
 fn platform_cache(env: &dyn Fn(&str) -> Option<OsString>, platform: Platform) -> Option<PathBuf> {
-    let absolute = |name: &str| env(name).map(PathBuf::from).filter(|path| path.is_absolute());
+    let absolute = |name: &str| env(name).filter(|value| absolute_on(value, platform)).map(PathBuf::from);
     match platform {
         Platform::MacOs => absolute("HOME").map(|home| home.join("Library").join("Caches").join("VectorFS")),
         Platform::Windows => absolute("LOCALAPPDATA").map(|local| local.join("VectorFS").join("cache")),
         Platform::Linux => absolute("XDG_CACHE_HOME")
             .map(|cache| cache.join("vectorfs"))
             .or_else(|| absolute("HOME").map(|home| home.join(".cache").join("vectorfs"))),
+    }
+}
+
+/// Whether `path` is absolute on `platform`, judged from its text alone. On the platform itself
+/// this is what `Path::is_absolute` answers. Judging by text means every platform's rule holds on
+/// every host, so the tests resolve each platform's folders the same way wherever they run.
+/// - macOS and Linux: a leading `/`.
+/// - Windows: a drive letter, `:` and a separator (`C:\…`), or two leading separators (a UNC or
+///   verbatim path, `\\server\share`, `\\?\C:\…`). `\x` (rooted on the current drive) and `C:x`
+///   (relative to the drive's current folder) aren't absolute.
+fn absolute_on(path: &OsStr, platform: Platform) -> bool {
+    let bytes = path.as_encoded_bytes();
+    let separator = |b: &u8| *b == b'\\' || *b == b'/';
+    match platform {
+        Platform::MacOs | Platform::Linux => bytes.first() == Some(&b'/'),
+        Platform::Windows => match bytes {
+            [drive, b':', next, ..] if drive.is_ascii_alphabetic() => separator(next),
+            [first, second, ..] => separator(first) && separator(second),
+            _ => false,
+        },
     }
 }
 
@@ -237,11 +257,17 @@ mod tests {
     #[test]
     fn case_5_a_portable_install_uses_its_folder_and_the_platforms_cache() {
         let dirs = ["/opt/VectorFS/data"];
-        let windows = World::new(&[("LOCALAPPDATA", "/l")], &dirs);
+        // A real Windows folder, absolute on Windows whatever system runs the test.
+        let local = r"C:\Users\u\AppData\Local";
+        let windows = World::new(&[("LOCALAPPDATA", local)], &dirs);
         assert_eq!(windows.install(PORTABLE_EXE), Install::Portable { root: "/opt/VectorFS".into() });
         assert_eq!(
             windows.resolve(PORTABLE_EXE, Platform::Windows),
-            Locations { data: "/opt/VectorFS/data".into(), assets: None, cache: some("/l/VectorFS/cache") }
+            Locations {
+                data: "/opt/VectorFS/data".into(),
+                assets: None,
+                cache: Some(PathBuf::from(local).join("VectorFS").join("cache")),
+            }
         );
         let xdg = World::new(&[("XDG_CACHE_HOME", "/x"), ("HOME", "/h")], &dirs);
         assert_eq!(xdg.resolve(PORTABLE_EXE, Platform::Linux).cache, some("/x/vectorfs"));
@@ -262,6 +288,45 @@ mod tests {
         // A relative XDG_CACHE_HOME is invalid by the XDG spec, so HOME's folder is used.
         let relative = World::new(&[("XDG_CACHE_HOME", "x"), ("HOME", "/h")], &["/opt/VectorFS/data"]);
         assert_eq!(relative.resolve(PORTABLE_EXE, Platform::Linux).cache, some("/h/.cache/vectorfs"));
+        // A LOCALAPPDATA that isn't absolute on Windows, relative or rooted without a drive, is
+        // no folder to write to.
+        for local in [r"AppData\Local", r"\l", "/l", r"C:l"] {
+            let world = World::new(&[("LOCALAPPDATA", local)], &["/opt/VectorFS/data"]);
+            assert_eq!(world.resolve(PORTABLE_EXE, Platform::Windows).cache, None, "{local}");
+        }
+        // Nor a relative HOME on macOS.
+        assert_eq!(World::new(&[("HOME", "h")], &[]).resolve(BUNDLE_EXE, Platform::MacOs).cache, None);
+    }
+
+    /// Each platform's absoluteness is judged by its own rule on every host.
+    #[test]
+    fn absoluteness_follows_the_platform_not_the_host() {
+        let cases: [(&str, bool, bool); 12] = [
+            // (path, absolute on Windows, absolute on macOS and Linux)
+            (r"C:\Users\u", true, false),
+            ("c:/Users/u", true, false),
+            (r"\\server\share", true, false),
+            (r"\\?\C:\Users\u", true, false),
+            ("//server/share", true, true),
+            (r"\l", false, false),
+            ("/l", false, true),
+            ("C:l", false, false),
+            (r"AppData\Local", false, false),
+            ("/Users/u", false, true),
+            ("x", false, false),
+            ("", false, false),
+        ];
+        for (path, windows, unix) in cases {
+            let path = OsStr::new(path);
+            assert_eq!(absolute_on(path, Platform::Windows), windows, "{path:?} on Windows");
+            assert_eq!(absolute_on(path, Platform::MacOs), unix, "{path:?} on macOS");
+            assert_eq!(absolute_on(path, Platform::Linux), unix, "{path:?} on Linux");
+        }
+        // On the platform running the test, the rule is the standard library's.
+        for (path, windows, unix) in cases {
+            let host = if cfg!(windows) { windows } else { unix };
+            assert_eq!(Path::new(path).is_absolute(), host, "{path:?} on this host");
+        }
     }
 
     #[test]

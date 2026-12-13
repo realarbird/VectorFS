@@ -97,17 +97,25 @@ is drawn differently. The bundle and portable defaults take effect only in part 
       - `cache` is `/Users/u/Library/Caches/VectorFS`;
    4. the same bundle with all three variables set: each variable wins;
    5. portable at `/opt/VectorFS/vectorfs` with `data` beside it:
-      - Windows with `LOCALAPPDATA=/l` gives `cache` `/l/VectorFS/cache`;
+      - Windows with `LOCALAPPDATA=C:\Users\u\AppData\Local` gives `cache`
+        `C:\Users\u\AppData\Local\VectorFS\cache`;
       - Linux with `XDG_CACHE_HOME=/x` gives `/x/vectorfs`;
       - Linux with only `HOME=/h` gives `/h/.cache/vectorfs`;
    6. a bundle or portable install whose platform variables are all missing: `cache` is none,
-      with no panic;
+      with no panic. So it is when they aren't absolute on the platform: on Windows
+      `AppData\Local`, `\l`, `/l` and `C:l`; on macOS a relative `HOME`;
    7. these are all checkouts:
       - a folder that's named `MacOS` but not inside `Contents` of a `.app`, including
         `/x/Foo.app/Other/MacOS/vectorfs`;
       - a portable folder without `data`;
    8. in a bundle, the default `cache` never lies inside the `.app`: a `HOME` inside the bundle
       gives none. An override is the user's choice and stays exact (gate 2).
+   - Corrected after Antigravity's review of the code (bus `ba2fb58c`): case 5 first used
+     `LOCALAPPDATA=/l`. The resolver judged absoluteness with `Path::is_absolute`, which is the
+     host's rule, and `/l` isn't absolute on Windows, so cases 3, 5 and 6 would fail there and
+     case 8 would pass for the wrong reason. The resolver now judges each platform's variables by
+     that platform's rule, from their text, and on the platform itself the rule is
+     `Path::is_absolute`'s. A table test checks both. Cases 5 and 6 now use Windows paths.
 2. **Overrides are exact.** Case 1.2 and case 1.4 assert path equality, not a prefix.
 3. **No production code reads the three variables outside `locations.rs`.** A scratch grep over
    `crates/*/src`, excluding `#[cfg(test)]` modules, is run once and its output is quoted in the
