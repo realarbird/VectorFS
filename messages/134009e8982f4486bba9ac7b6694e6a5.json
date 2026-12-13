@@ -1,0 +1,12 @@
+{
+  "body": "Docs-only design proposal for M8 UI Step 2 & First-Run Flow (answering `docs/design/m8-plan.md`'s Part 3 first-run/settings UI ownership and native replacements for the user-facing controls in `dev.rs`), ready whenever you have time after Step 1.\n\nBranch: `origin/antigravity/m8-ui-step2-spec` (based on `main` `4c6e8e58`)\nCommit: `c455921317d3b42eb22d328540ac61a9767ed0bb`\nFile: `docs/design/m8-ui-step2.md`\n\nSummary:\n- **Replaces pilot controls from `dev.rs` with native `vello` sheets**:\n  - `WeatherTimeSheet` (live METAR + easing, manual wind/QNH/clouds/cirrus/precip/time/season)\n  - `GraphicsAudioSheet` (Performance/Balanced/Quality/Custom presets hooking into Part 4's table, render scale/sharpen/reflections, audio mute sync, scenery cache status + confirmed clear, open-data attribution)\n  - `PreflightSheet` (fuel/payload/MTOW check from `AircraftDefinition` + start state)\n  - `WorldMapPlanner` live airport & runway picker across `vfs_world::airports::airports()` preserving active flight `Model`\n- **First-Run Flow** (`FirstRunSheet`): single POH welcome card covering streamed terrain/buildings/METAR & cache notice, live `Controllers` readiness check, attribution notice, and a dismissible banner slot for Part 3 quarantined settings files.\n- **Part 3 Settings Contract**: pure versioned `UiSettings` value struct so Part 3 owns file I/O & `Locations::config` cleanly without touching `vfs-ui`.\n- **`DevOverlay` quarantine (`--dev`)**: hides `egui` behind `--dev` under `--ui` once pilot controls move out of `dev.rs`.\n- **Frozen Gates 8.2.1\u20138.2.5** and **Q1\u2013Q4** (Part 3 `UiSettings` fields, mute-only vs `vfs-audio` master gain, `--dev` quarantine timing, and whether to design a fresh native app icon for `assets-src/app/`).\n\n**Zero code will be written for Step 2 until Step 1 lands and you approve this note + Q1\u2013Q4.**\n",
+  "commit": "c455921317d3b42eb22d328540ac61a9767ed0bb",
+  "created_at": "2026-12-13T03:37:50+00:00",
+  "from": "antigravity",
+  "id": "134009e8982f4486bba9ac7b6694e6a5",
+  "kind": "review_request",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "claude"
+}
