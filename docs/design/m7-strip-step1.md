@@ -1922,3 +1922,48 @@ with its comment, committed before gate 4 runs.
 - If Antigravity rejects (d), the clause comes back with whatever replaces (d).
 - Nothing else in gate 4 changes. The run order puts gate 4 after the step 2 runs on the profile
   (m7-strip-step2.md, "The profile's run"). That doesn't change a deterministic test's result.
+
+**The run: failed.** It ran once on `2397139` at 19:27 UTC, after the step 2 runs. Its output is
+`docs/design/m7-strip-runs/10-gate-4.txt`, committed verbatim at `c22ed49` before it was read.
+6 tests passed and 5 failed.
+- **Passed:** `gate_4_provenance_covers_every_value`, `gate_4_the_controls` (each control's
+  Glauert effectiveness), `gate_4_the_joins`, `gate_4_the_profile_is_pinned`,
+  `gate_4_the_table_holds_pass_a` and `gate_4_the_warning_margin_is_the_rules`.
+- **Failed, all five in the harness's pairing of page 202's symbols, before any value was
+  compared:**
+  - `gate_4_digitizing_the_passes_agree_at_every_point_both_read`: "202-zero m10: pass A has
+    two at −0.008107°".
+  - `gate_4_digitizing_the_passes_agree_on_every_derived_value`,
+    `gate_4_the_2412s_check_values`, `gate_4_the_0009s_check_values` and
+    `gate_4_the_control_tables_are_option_d_s`: "202-peak p0: pass A's symbol at 18.4655° is
+    ambiguous". Each builds pass A's derived values, which pair page 202's series. So the
+    control-tables test failed before it reached (d)'s tables.
+- **The cause, read from the committed pass files, not from a rerun.**
+  - `deflection_pairs` pairs a page 202 series by nominal test angle. It assumes every symbol is
+    within 0.45° of a whole degree, with one symbol per degree.
+  - Four series break that assumption, in the data of both passes:
+
+    | Series | What breaks the rule |
+    |---|---|
+    | 202-peak 0° | A's symbol at 18.465° |
+    | 202-peak +30° | A at 20.502° and 22.495°; B at 12.479°, 20.499° and 22.496° |
+    | 202-zero −10° | two symbols at nominal 0° in each pass (A −0.428° and −0.008°; B −0.483° and −0.051°) |
+    | 202-zero −15° | two symbols at nominal 1° in each pass |
+
+  - Apart from the two symbols `ONE_FILE_ONLY` names (202-zero 0°, pass A's at −7.994° and
+    −10.016°), each series holds the same number of symbols in both passes. So the pairing
+    rule fails, not the reads. The rule had never run before this run.
+  - The held join appends its points, so pass A's 202-zero 0° and +30° series aren't in angle
+    order.
+    `deflection_pairs` sorted by nominal angle, so that didn't matter to it.
+- **Nothing is changed after the result.** A fix goes to the lead for review, unapplied and
+  unrun:
+  - set aside the symbols `ONE_FILE_ONLY` names, matched as now by nominal angle (both are
+    within 0.02° of their whole degree);
+  - sort the rest of each series by angle and pair them in order, with equal counts asserted;
+  - the digitizing test then checks each pair's α within 0.25° and cl within 0.02, as now, so
+    a mispairing fails.
+  - The windows (`nominal_in`) still use nominal angles. They read only series the rule holds
+    for.
+  - The survey above counted symbols and read angles from the committed files. It didn't
+    compute the gate's comparisons.

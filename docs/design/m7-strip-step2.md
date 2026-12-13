@@ -1030,3 +1030,29 @@ It took 998 s.
     - The warning starts at α 1.17° against 3.91°, so at a 1 g speed of 31.5 m/s against
       27.7 m/s.
   - aileron → Cl at α 0: 0.105 against 0.125 per command.
+
+## The lead's rulings on the run (13 December, 19:22 UTC)
+
+- **`d52cb74` and change 6:** approved.
+- **Gate 4 runs once on the freeze, now, after the others.** Its derived-value clause on pass A's
+  unread factors becomes a reported line, committed before the run (m7-strip-step1.md, "Gate
+  4's run").
+- **The diagnostic: by the frozen rule nothing is chosen, and nothing is admitted.**
+  1. **D is set aside.** It fails in free air and at every height, it has thousands of second
+     solutions, and it costs 22 to 90 times B. There is no more D work in slice 2.
+  2. **B is the only candidate, but it doesn't go to admission yet.** Next is a proposal note,
+     docs only, with its gates frozen before any code. It covers:
+     - the fin's root-image floor in ground effect, with the physics argument. It says that
+       the 0 non-converged at every height was exploration, not a gate.
+     - the wing's set cycling at α 10° with flaps, at Ω̂ ±0.4, from the decoupled start: whether
+       it's the start, the relaxation or a real bifurcation, found before any fix is proposed;
+     - what admission does with a non-converged solve. It must fail closed: the note proposes
+       the behavior and review approves it.
+     - flaps 30, whose CL_max of 1.52 is below flaps-up's 1.59, with the warning at α 1.17°. A
+       flap that lowers CL_max can't be admitted. The lead's guess is (d)'s unreduced Glauert,
+       which makes the flapped sections reach cl_max early. It's checked as exploration, with
+       a reduced factor in a throwaway test, not as a gate change.
+  3. **The comparison's larger gaps** (Cl_β, Cm_α, CD, aileron) are recorded, not acted on,
+     until B's convergence is settled.
+- Exploration is fine meanwhile: test-only, not committed as gates, and disclosed. No code for
+  B's fixes until Antigravity has reviewed the note.
