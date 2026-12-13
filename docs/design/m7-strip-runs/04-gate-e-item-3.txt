@@ -1,0 +1,37 @@
+# command: cargo test -p vfs-sim --lib -- --exact strips::gate_e_profile::gate_e_the_profile_s_signs_are_the_legacy_s --nocapture
+# commit: d52cb7472c9bb4ee352434781e424c457b5bab3a
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-13T15:35:46Z
+
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (/home/user/vfs2-target/debug/deps/vfs_sim-2f12529a47253e23)
+
+running 1 test
+B: α → ΔCZ: strips -4.540574e-2, legacy -4.577075e-2
+B: β → ΔCY: strips -2.236766e-3, legacy -3.405381e-3
+B: β → ΔCn: strips +7.368966e-4, legacy +1.024413e-3
+B: p → ΔCl: strips -3.866405e-3, legacy -3.794313e-3
+B: r → ΔCn: strips -5.306816e-4, legacy -6.109472e-4
+B: elevator → ΔCm: strips +3.141595e-2, legacy +3.593284e-2
+B: trim → ΔCm: strips +1.333466e-2, legacy +1.769517e-2
+B: aileron → ΔCl: strips +5.164438e-3, legacy +6.268771e-3
+B: rudder → ΔCY: strips -3.275874e-3, legacy -4.577846e-3
+B: rudder → ΔCn: strips +1.293864e-3, legacy +1.664671e-3
+B: flaps → ΔCZ: strips -3.065173e-2, legacy -3.468569e-2
+D at ω 0.2: α → ΔCZ: strips -4.459701e-2, legacy -4.577075e-2
+D at ω 0.2: β → ΔCY: strips -2.384678e-3, legacy -3.405381e-3
+D at ω 0.2: β → ΔCn: strips +7.922214e-4, legacy +1.024413e-3
+D at ω 0.2: p → ΔCl: strips -3.800460e-3, legacy -3.794313e-3
+D at ω 0.2: r → ΔCn: strips -5.680346e-4, legacy -6.109472e-4
+D at ω 0.2: elevator → ΔCm: strips +3.345989e-2, legacy +3.593284e-2
+D at ω 0.2: trim → ΔCm: strips +1.426144e-2, legacy +1.769517e-2
+D at ω 0.2: aileron → ΔCl: strips +5.038054e-3, legacy +6.268771e-3
+D at ω 0.2: rudder → ΔCY: strips -3.507089e-3, legacy -4.577846e-3
+D at ω 0.2: rudder → ΔCn: strips +1.377801e-3, legacy +1.664671e-3
+D at ω 0.2: flaps → ΔCZ: strips -2.984376e-2, legacy -3.468569e-2
+test strips::gate_e_profile::gate_e_the_profile_s_signs_are_the_legacy_s ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 243 filtered out; finished in 0.02s
+
+
+# end: 2026-12-13T15:35:47Z, 1 s, exit 0

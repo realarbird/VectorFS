@@ -1,0 +1,21 @@
+# command: cargo test -p vfs-sim --lib -- --exact strips::profile_runs::slice_gate_3_the_profile_is_symmetric --nocapture
+# commit: d52cb7472c9bb4ee352434781e424c457b5bab3a
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-13T15:35:44Z
+
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.07s
+     Running unittests src/lib.rs (/home/user/vfs2-target/debug/deps/vfs_sim-2f12529a47253e23)
+
+running 1 test
+gate 3, B at 12, 6, 6, 93 cases: CX 5.55e-17, CY 3.15e-17, CZ 3.33e-16, Cl 7.13e-17, Cm 1.94e-16, Cn 2.60e-17
+gate 3, D at ω 0.2 at 12, 6, 6, 93 cases: CX 2.78e-17, CY 3.42e-17, CZ 4.44e-16, Cl 7.10e-17, Cm 1.11e-16, Cn 9.12e-18
+gate 3, B at 16, 8, 8, 93 cases: CX 4.16e-17, CY 3.26e-17, CZ 6.66e-16, Cl 7.87e-17, Cm 2.22e-16, Cn 1.73e-17
+gate 3, D at ω 0.2 at 16, 8, 8, 93 cases: CX 2.78e-17, CY 1.39e-17, CZ 6.66e-16, Cl 1.02e-16, Cm 1.11e-16, Cn 1.31e-17
+gate 3, B at 32, 16, 16, 93 cases: CX 1.11e-16, CY 6.09e-17, CZ 6.66e-16, Cl 1.53e-16, Cm 4.58e-16, Cn 1.46e-17
+gate 3, D at ω 0.2 at 32, 16, 16, 93 cases: CX 8.33e-17, CY 2.08e-17, CZ 4.44e-16, Cl 1.68e-16, Cm 1.11e-16, Cn 1.04e-17
+test strips::profile_runs::slice_gate_3_the_profile_is_symmetric ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 243 filtered out; finished in 1.47s
+
+
+# end: 2026-12-13T15:35:45Z, 1 s, exit 0
