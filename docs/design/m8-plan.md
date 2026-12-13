@@ -141,7 +141,8 @@ as overrides, so every run that sets them today is unchanged.
 - KJAC's hand-baked layout stays the reference. A gate compares the generated KJAC with it:
   polygons, surface types and the contact materials M7's adapter reads.
 - The physics follows the pavement, as at KJAC: M7's contact materials and roughness binding.
-- It's the largest part, with its own proposal before code.
+- It's the largest part, with its own proposal before code: `docs/design/m8-pavement.md`
+  (13 December, with frozen gates, for review).
 
 ### 6. The remaining airports (Antigravity's kit; the lead's gate)
 
@@ -173,7 +174,7 @@ as overrides, so every run that sets them today is unchanged.
 | 1 Locations, 2 bundle, 4 presets, 7 Windows job | Claude |
 | 3 Settings | Claude, with Antigravity's screens |
 | UI steps (in flight), first-run screens, the icon, 6's kit | Antigravity |
-| 5 Streamed pavement | to agree: Claude2 after M7 slice 2, or Claude |
+| 5 Streamed pavement | Claude, as proposed in `m8-pavement.md` (Claude2 has slice 2 ahead) |
 | 8 Retiring the web build | Claude, on the user's word |
 
 ## The user's choices
