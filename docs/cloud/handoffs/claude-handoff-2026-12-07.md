@@ -45,9 +45,31 @@ shadow and terrain work, and the w1-w5 capture recipe.
     `c22ed49`): 6 of 11 pass, and all 5 failures are in the harness's pairing of page 202's
     symbols by nominal angle (`deflection_pairs`), before any value was compared. Four series
     break its rule (one symbol per degree, within 0.45°) in both passes' data. Nothing is
-    changed after the result: Claude2 is proposing a sort-and-pair fix, unapplied, for the
-    lead's review and then Antigravity's. Then the lead relays all of it to Antigravity in one
-    request.
+    changed after the result. Claude2 proposed a sort-and-pair fix, unapplied. The lead
+    approved it at about 20:00 UTC on conditions: committed alone and disclosed; no tolerance,
+    window or input changed; both ONE_FILE_ONLY assertions kept; equal counts asserted; the
+    largest |Δα| and |Δcl| per series printed. Gate 4 runs once more, provisionally until
+    Antigravity accepts the fix. If it fails on values, it stops there.
+    The full verify after gate 4 is `29cc3e4`: 949 passed and 5 failed (gate 4's), 33 ignored,
+    with --no-fail-fast.
+  - **B's proposal note** (`2a72b904`, docs/design/m7-strip-b.md): the cycles are B's block
+    update, not a bifurcation. In free air every M is a nonsingular M-matrix, so the box VI has
+    exactly one solution. It proposes four things:
+    - a projected Gauss–Seidel fallback on a detected cycle;
+    - the fin's own images floored over its root image;
+    - failing closed (pause and retry, as step 6 does);
+    - holding admission until the flaps' data are sourced and pass F1 to F3.
+    The lead approved all five answers and asked for three changes:
+    - (a) the reachable envelope: what B does past B1's held-out ranges, since failing closed
+      pauses the flight;
+    - (b) the least dominance margin and the most fallbacks and updates, reported;
+    - (c) a B6 case where the check fails on a solve that would have settled.
+    Then the gates freeze, and the tests, code and one run follow. None of it lands before
+    Antigravity approves. Flaps 30 needs sourced data (page 202's factor table and a plain
+    flap's cl_max increment), its own note: a profile decision to tell the user about.
+  - **Then** the lead relays to Antigravity in one request: `d52cb747`, `43d00691`,
+    `f2fbf61a`, `39e8d5d0`, `2397139`, `c22ed49`, `4a7e572`, `29cc3e4`, the fix and its
+    rerun, and B's note.
 - **Earlier (13 December, 15:20 UTC).** Main is still `4c6e8e58`. The lane is `ac574cab`,
   and its full verify passed 947/0/30 in 76 groups.
   - **Approved on the lane, waiting only on the user's yes to fast-forward main:**
