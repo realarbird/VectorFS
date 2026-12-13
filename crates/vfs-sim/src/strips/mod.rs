@@ -13,6 +13,8 @@ mod cases;
 #[cfg(test)]
 mod checks;
 #[cfg(test)]
+mod convergence;
+#[cfg(test)]
 mod cost;
 #[cfg(test)]
 mod fixture;

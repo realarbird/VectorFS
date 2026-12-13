@@ -110,8 +110,8 @@ pub(crate) struct Scratch {
     /// The wing's wake targets: body z at each tail strip, body y at each fin strip.
     pub(crate) tail_wake: Vec<f64>,
     pub(crate) fin_wake: Vec<f64>,
-    wing_at_tail: Vec<Vec3>,
-    wing_at_fin: Vec<Vec3>,
+    pub(crate) wing_at_tail: Vec<Vec3>,
+    pub(crate) wing_at_fin: Vec<Vec3>,
 }
 
 impl Scratch {
@@ -165,7 +165,7 @@ fn add_images(source: &System, points: &[Strip], images: &Images, weighted: bool
     }
 }
 
-fn wake(influence: &[Vec3], gamma: &[f64], i: usize) -> Vec3 {
+pub(crate) fn wake(influence: &[Vec3], gamma: &[f64], i: usize) -> Vec3 {
     let n = gamma.len();
     let mut v = [0.0; 3];
     for j in 0..n {
