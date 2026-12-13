@@ -240,9 +240,11 @@ scratch, which emulates `surface.rs`'s runway patches).
 
 1. **`vfs-world`.** The generator, schema 2, the plane set, the index, and the KJAC tile
    fixtures.
-   - The fixtures are the two z14 tiles that hold KJAC's pavement: 14/3152/5981 and
-     14/3152/5982, 12.3 KB. They're committed under `crates/vfs-world/tests/fixtures/vector/`
-     with a README, as `kbos-14-4960-6059.pbf` is.
+   - The fixtures are KJAC's whole area, 12 z14 tiles (x 3151-3153, y 5980-5983, 74.4 KB),
+     since the generator takes all of an area or nothing. Two of them hold the pavement. They're
+     committed under `crates/vfs-world/tests/fixtures/vector/kjac/` with a README, as
+     `kbos-14-4960-6059.pbf` is. (Corrected before any code ran: the note's first commit,
+     `55a32f12`, named only the two tiles that hold the pavement.)
    - Gates 1 to 5, 7, 9's hash part and 10. Nothing in the app changes yet.
 2. **`vfs-app`.** Fetching, settling before the flight, the notice, the credit, and replay.
    Gates 6 and 9's replay part.
