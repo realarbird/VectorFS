@@ -72,12 +72,15 @@ cargo run --release -p vfs-sim --example m7_tick_cost --features timing,m7-harne
 ```
 
 It flies the replay gate's taxi (parked, a run-up, then 60 s of taxiing) and then its circuit
-(take-off to 50 ft, landing to a stop) on the analytic plane, first with M7's installation and
-then with the systems trainer as the baseline. For each it prints the tick's wall time (p50,
-p95, p99, maximum) over the whole flight and over its ground ticks, the contact solve's own
-time a tick, and allocations a tick. The criteria are the M7 plan's: p99 below 6 ms is the hard
-ceiling, and a solve p99 above 0.5 ms a tick calls for investigation even below it. Send back
-the printed lines; the numbers go into the step 6 note.
+(take-off to 50 ft, landing to a stop) on the analytic plane with M7's ground installation, a
+10 s airborne leg across a Gaussian ridge with M7's ground+wind installation (Dryden turbulence,
+6-probe ridge stencil, and summer-noon 9-cell thermals all active), and the systems trainer as the
+baseline. For each it prints the tick's wall time (p50, p95, p99, maximum) over the whole flight
+and over its ground ticks, the contact solve's own time a tick, the wind group's total and
+per-component (Dryden / ridge / thermals) times, and allocations a tick. The criteria are the M7
+plan's: p99 below 6 ms is the hard ceiling, a solve p99 above 0.5 ms a tick or a wind-group p99
+above 0.25 ms a tick calls for investigation even below it. Send back the printed lines; the
+numbers go into the step 6 and step 7 notes.
 
 ## Results
 

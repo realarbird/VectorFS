@@ -195,8 +195,8 @@ fn capture_snow(season: dev::Season, utc_ms: f64, lat: f64, lon: f64) -> Option<
     }
 }
 
-/// Where a flight starts: `--airport`, `--runway`, `--cold-and-dark` and `--m7-ground` from the
-/// command line.
+/// Where a flight starts: `--airport`, `--runway`, `--cold-and-dark`, `--m7-ground`, and
+/// `--m7-wind` from the command line.
 #[derive(Clone)]
 struct Start {
     airport: String,
@@ -206,13 +206,22 @@ struct Start {
     cold: bool,
     /// The window's flights fly M7's ground-only installation rather than the systems trainer.
     m7_ground: bool,
+    /// The window's flights fly M7's ground+wind installation (with or without `--m7-ground`).
+    m7_wind: bool,
     /// No sound device is opened.
     mute: bool,
 }
 
 impl Default for Start {
     fn default() -> Self {
-        Self { airport: START_AIRPORT.to_owned(), runway: None, cold: false, m7_ground: false, mute: false }
+        Self {
+            airport: START_AIRPORT.to_owned(),
+            runway: None,
+            cold: false,
+            m7_ground: false,
+            m7_wind: false,
+            mute: false,
+        }
     }
 }
 
@@ -225,13 +234,20 @@ impl Start {
             runway: value("--runway"),
             cold: args.iter().any(|arg| arg == "--cold-and-dark"),
             m7_ground: args.iter().any(|arg| arg == "--m7-ground"),
+            m7_wind: args.iter().any(|arg| arg == "--m7-wind"),
             mute: args.iter().any(|arg| arg == "--mute"),
         }
     }
 
     /// The aircraft the window's flights fly.
     fn model(&self) -> flight::Model {
-        if self.m7_ground { flight::Model::M7Ground } else { flight::Model::Systems }
+        if self.m7_wind {
+            flight::Model::M7GroundWind
+        } else if self.m7_ground {
+            flight::Model::M7Ground
+        } else {
+            flight::Model::Systems
+        }
     }
 
     /// The world around the start airport, and the runway to fly to.
