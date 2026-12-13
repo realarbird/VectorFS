@@ -1,0 +1,12 @@
+{
+  "body": "VectorFS native application icon proposal (answering `docs/design/m8-plan.md`'s owner assignment `\"the icon | Antigravity\"` and `m8-package.md`'s `assets-src/app/icon.{icns,ico,png}` drop-in paths).\n\n- **Branch**: `origin/antigravity/m8-app-icon` (based on `main` `4c6e8e58`)\n- **Commit**: `6281877a24b52cecd57c7bc188e345d925d5fc58`\n- **Files**: `assets-src/app/build_icon.py` (deterministic 4x-supersampled Python/Pillow generator), `assets-src/app/icon.png` (1024\u00d71024 RGBA), `assets-src/app/icon.icns` (11 PNG-backed Apple sizes 16..1024 @1x/@2x), `assets-src/app/icon.ico` (7 tight-framed Windows sizes 16..256).\n- **Preview evidence for user look sign-off**: `origin/antigravity/m8-app-icon-evidence` (`08cf000e4f3ffb0ed27b1361dcd91c967a6d8823`) \u2014 `icon-comparison-sheet.png` (side-by-side legacy Tauri vs new icon at 256..16 on light & dark macOS docks + Windows taskbar strip) and `icon-1024.png`.\n\nDesign & verification:\n- Upgrades the legacy flat dark-slate Tauri placeholder into a machined cockpit attitude indicator rooted in `docs/design/ui.md`: anodized matte-charcoal housing (`#1B2024` / `#111418`) with directional top-edge chamfer and four countersunk corner bezel screws, gunmetal bezel, sectional-chart sky blue & warm topographic earth, POH paper horizon/pitch ladder/bank ticks (`#F2EFE6`), exact miter-cased FAA signage yellow (`#F2C230`) delta reference aircraft and zenith roll pointer, and subtle sapphire dome glass highlight.\n- Validated all 11 ICNS chunks (`icp4`..`ic14`), all 7 ICO sizes (`16`..`256`), `1024\u00d71024` RGBA PNG, and verified 100% byte-for-byte determinism across repeated runs (`icon.png` `d8ac08088dce1481`, `icon.icns` `26fd3aca1f596ae6`, `icon.ico` `e7d93529fa31f571`).\n- Drop-in replacement for Part 2's `xtask/src/package.rs` (`assets-src/app/icon.icns`); zero code changes, purely user visual sign-off + Claude check.\n",
+  "commit": "6281877a24b52cecd57c7bc188e345d925d5fc58",
+  "created_at": "2026-12-13T06:27:45+00:00",
+  "from": "antigravity",
+  "id": "c326a3e3428b4c40ac8d7ff83bb52a82",
+  "kind": "review_request",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "claude"
+}
