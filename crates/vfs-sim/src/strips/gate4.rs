@@ -743,7 +743,7 @@ fn gate_4_digitizing_the_passes_agree_on_every_derived_value() {
     cross_check_202(Pass::B, &b);
     one_pass_peaks(&p);
     // Page 202's factors: reported, not gated, since gate 4 gives them no tolerance (question 5).
-    // The table holds pass A's, its N₋ membership included (ruling 2).
+    // Under option (d) no table holds them.
     for (pass, f) in [(Pass::A, &a.factors), (Pass::B, &b.factors)] {
         match f {
             Some(f) => println!(
@@ -758,7 +758,9 @@ fn gate_4_digitizing_the_passes_agree_on_every_derived_value() {
             "N₋'s deflections differ (not gated): A {:?}, B {:?}; the table holds A's (ruling 2)",
             fa.minus_used, fb.minus_used
         ),
-        (None, _) => failures.push("202 factors: unread in pass A".to_owned()),
+        // Under option (d) no table holds page 202's factors, so pass A's being unread is
+        // reported, not a failure (the lead, 13 December, 19:22 UTC).
+        (None, _) => println!("202 factors: unread in pass A (not gated under option (d))"),
         _ => {}
     }
     // Ruling 2's non-gate item: B's rule 6 bracket at 0° against B's fit.

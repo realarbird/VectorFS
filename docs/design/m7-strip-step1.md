@@ -1905,3 +1905,20 @@ and `strips/gate_e_profile.rs`):
 - slice gates 3 and 4;
 - gate E's items 1 to 7;
 - the cost, the diagnostic with its ground slice, and the legacy comparison, reported.
+
+**The lead's review (13 December, 19:22 UTC):** the freeze, change 6 and the NaN fix
+(`d52cb74`) are approved.
+
+## Gate 4's run (13 December)
+
+**A change made after the reads and before gate 4's run, disclosed.** Gate 4's derived-value
+test pushed "202 factors: unread in pass A" as a failure. That clause exists because the table
+held pass A's factors. Under option (d), no table holds them by construction, so the clause
+tests a premise that (d) removed. The lead ruled (13 December, 19:22 UTC) that it becomes a
+reported line. It still prints when pass A's factors are unread, but it no longer fails the
+gate. The change is two lines in `gate_4_digitizing_the_passes_agree_on_every_derived_value`,
+with its comment, committed before gate 4 runs.
+- It goes to Antigravity with (d) itself.
+- If Antigravity rejects (d), the clause comes back with whatever replaces (d).
+- Nothing else in gate 4 changes. The run order puts gate 4 after the step 2 runs on the profile
+  (m7-strip-step2.md, "The profile's run"). That doesn't change a deterministic test's result.
