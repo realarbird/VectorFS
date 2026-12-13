@@ -59,7 +59,13 @@ impl HangarAction {
             Self::TrafficPatternsAndApproaches => "T",
             Self::ControlsAxesAndCalibration => "C",
             Self::GraphicsAudioAndScenery => "O",
-            Self::QuitToDesktop => "⌘Q",
+            Self::QuitToDesktop => {
+                if cfg!(target_os = "macos") {
+                    "⌘Q"
+                } else {
+                    "Ctrl+Q"
+                }
+            }
         }
     }
 }

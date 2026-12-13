@@ -271,7 +271,13 @@ impl PauseAction {
             Self::SectionalMap => "M",
             Self::ControlsAndCalibration => "C",
             Self::EndFlightToHangar => "O",
-            Self::QuitToDesktop => "⌘Q",
+            Self::QuitToDesktop => {
+                if cfg!(target_os = "macos") {
+                    "⌘Q"
+                } else {
+                    "Ctrl+Q"
+                }
+            }
         }
     }
 

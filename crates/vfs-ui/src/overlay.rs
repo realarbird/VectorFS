@@ -1,6 +1,7 @@
 //! `vello 0.11` display-space `OverlayPass` implementation and offscreen capture helpers.
 
 use std::path::Path;
+use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, Result};
 use vello::{AaConfig, AaSupport, RenderParams, Renderer as VelloRenderer, RendererOptions, Scene};
@@ -13,7 +14,7 @@ use winit::event::WindowEvent;
 use crate::controls_calibration::{ControlsAction, ControlsCalibration};
 use crate::fonts::UiFonts;
 use crate::hangar_home::{HangarAction, HangarHome};
-use crate::in_flight::{InFlightAction, InFlightHud};
+use crate::in_flight::{CameraMode, InFlightAction, InFlightHud};
 use crate::pause_menu::{FlightSummary, PauseAction, PauseMenu, SampleFlightSummary};
 use crate::tokens;
 use crate::world_map::{WorldMapAction, WorldMapPlanner};
@@ -471,6 +472,472 @@ impl<S: FlightSummary> OverlayPass for UiOverlay<S> {
                 return;
             }
             self.scene_dirty = false;
+        }
+
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("vfs-ui overlay composite"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: target,
+                resolve_target: None,
+                depth_slice: None,
+                ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store },
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(0, &self.bind_group, &[]);
+        pass.draw(0..3, 0..1);
+    }
+}
+
+/// Pure CPU UI state shared between [`UiOverlayHandle`] (driven by the window shell) and
+/// [`UiOverlayPass`] (owned by [`vfs_render::Renderer`]).
+struct UiOverlayState<S: FlightSummary> {
+    screen: UiScreen,
+    previous_screen: UiScreen,
+    in_flight: InFlightHud,
+    pause_menu: PauseMenu,
+    hangar_home: HangarHome,
+    world_map: WorldMapPlanner,
+    controls_calibration: ControlsCalibration,
+    summary: S,
+    scene_dirty: bool,
+}
+
+impl<S: FlightSummary> UiOverlayState<S> {
+    fn new(width: u32, height: u32, summary: S) -> Self {
+        let mut in_flight = InFlightHud::new();
+        // Start with the pointer idle so the opening in-flight frame is unobstructed 3D world.
+        in_flight.set_pointer_idle(true);
+        in_flight.ensure_layout(width, height);
+        let mut pause_menu = PauseMenu::new();
+        pause_menu.ensure_layout(width, height);
+        let mut hangar_home = HangarHome::new();
+        hangar_home.ensure_layout(width, height);
+        let mut world_map = WorldMapPlanner::new();
+        world_map.ensure_layout(width, height);
+        let mut controls_calibration = ControlsCalibration::new();
+        controls_calibration.ensure_layout(width, height);
+        Self {
+            screen: UiScreen::InFlight,
+            previous_screen: UiScreen::InFlight,
+            in_flight,
+            pause_menu,
+            hangar_home,
+            world_map,
+            controls_calibration,
+            summary,
+            scene_dirty: true,
+        }
+    }
+
+    fn set_screen(&mut self, screen: UiScreen) {
+        if self.screen != screen {
+            if screen == UiScreen::WorldMapPlanner {
+                self.world_map.set_back_label(back_label_for(self.screen));
+            }
+            self.previous_screen = self.screen;
+            self.screen = screen;
+            self.scene_dirty = true;
+        }
+    }
+
+    fn is_modal(&self) -> bool {
+        !matches!(self.screen, UiScreen::InFlight)
+    }
+
+    fn wants_pointer(&self) -> bool {
+        self.is_modal() || self.in_flight.wants_pointer()
+    }
+
+    fn is_active_screen_visible(&self) -> bool {
+        match self.screen {
+            UiScreen::InFlight => self.in_flight.is_toolbar_visible(),
+            UiScreen::PauseMenu => self.pause_menu.visible,
+            UiScreen::HangarHome => self.hangar_home.visible,
+            UiScreen::WorldMapPlanner => self.world_map.visible,
+            UiScreen::ControlsCalibration => self.controls_calibration.visible,
+        }
+    }
+
+    fn set_scale_factor(&mut self, scale_factor: f64) {
+        self.in_flight.set_scale_factor(scale_factor);
+        self.pause_menu.set_scale_factor(scale_factor);
+        self.hangar_home.set_scale_factor(scale_factor);
+        self.world_map.set_scale_factor(scale_factor);
+        self.controls_calibration.set_scale_factor(scale_factor);
+        self.scene_dirty = true;
+    }
+
+    fn handle_screen_event(&mut self, event: &WindowEvent) -> Option<UiEventAction> {
+        if let WindowEvent::ScaleFactorChanged { scale_factor, .. } = event {
+            self.set_scale_factor(*scale_factor);
+            return None;
+        }
+
+        match self.screen {
+            UiScreen::InFlight => {
+                let (changed, action) = self.in_flight.handle_window_event(event);
+                if changed {
+                    self.scene_dirty = true;
+                }
+                if let Some(act) = action {
+                    match act {
+                        InFlightAction::PauseSimulation => self.set_screen(UiScreen::PauseMenu),
+                        InFlightAction::OpenSectionalMap => self.set_screen(UiScreen::WorldMapPlanner),
+                        _ => {}
+                    }
+                    return Some(UiEventAction::InFlight(act));
+                }
+                None
+            }
+            UiScreen::PauseMenu => {
+                let (changed, action) = self.pause_menu.handle_window_event(event);
+                if changed {
+                    self.scene_dirty = true;
+                }
+                if let Some(act) = action {
+                    match act {
+                        PauseAction::ResumeFlight | PauseAction::RestartApproach => {
+                            self.set_screen(UiScreen::InFlight);
+                        }
+                        PauseAction::SectionalMap => self.set_screen(UiScreen::WorldMapPlanner),
+                        PauseAction::ControlsAndCalibration => {
+                            self.set_screen(UiScreen::ControlsCalibration);
+                        }
+                        PauseAction::EndFlightToHangar => self.set_screen(UiScreen::HangarHome),
+                        _ => {}
+                    }
+                    return Some(UiEventAction::Pause(act));
+                }
+                None
+            }
+            UiScreen::HangarHome => {
+                let (changed, action) = self.hangar_home.handle_window_event(event);
+                if changed {
+                    self.scene_dirty = true;
+                }
+                if let Some(act) = action {
+                    match act {
+                        HangarAction::FlyNow => self.set_screen(UiScreen::InFlight),
+                        HangarAction::PlanFlightOnMap => self.set_screen(UiScreen::WorldMapPlanner),
+                        HangarAction::ControlsAxesAndCalibration => {
+                            self.set_screen(UiScreen::ControlsCalibration);
+                        }
+                        _ => {}
+                    }
+                    return Some(UiEventAction::Hangar(act));
+                }
+                None
+            }
+            UiScreen::WorldMapPlanner => {
+                let (changed, action) = self.world_map.handle_window_event(event);
+                if changed {
+                    self.scene_dirty = true;
+                }
+                if let Some(act) = action {
+                    match act {
+                        WorldMapAction::Back => self.set_screen(self.previous_screen),
+                        WorldMapAction::LaunchFlight(_) => self.set_screen(UiScreen::InFlight),
+                        _ => {}
+                    }
+                    return Some(UiEventAction::WorldMap(act));
+                }
+                None
+            }
+            UiScreen::ControlsCalibration => {
+                let (changed, action) = self.controls_calibration.handle_window_event(event);
+                if changed {
+                    self.scene_dirty = true;
+                }
+                if let Some(act) = action {
+                    if matches!(act, ControlsAction::Back) {
+                        self.set_screen(self.previous_screen);
+                    }
+                    return Some(UiEventAction::Controls(act));
+                }
+                None
+            }
+        }
+    }
+
+    fn build_scene(&mut self, scene: &mut Scene, fonts: &mut UiFonts, phys_width: u32, phys_height: u32) {
+        match self.screen {
+            UiScreen::InFlight => {
+                self.in_flight.build_scene(scene, fonts, phys_width, phys_height);
+            }
+            UiScreen::PauseMenu => {
+                self.pause_menu.build_scene(scene, fonts, &self.summary, phys_width, phys_height);
+            }
+            UiScreen::HangarHome => {
+                self.hangar_home.build_scene(scene, fonts, phys_width, phys_height);
+            }
+            UiScreen::WorldMapPlanner => {
+                self.world_map.build_scene(scene, fonts, phys_width, phys_height);
+            }
+            UiScreen::ControlsCalibration => {
+                self.controls_calibration.build_scene(scene, fonts, phys_width, phys_height);
+            }
+        }
+        self.scene_dirty = false;
+    }
+}
+
+/// Interactive handle to [`UiOverlayPass`], allowing `vfs-app`'s window shell to route events,
+/// advance timers, and push live telemetry after transferring the pass to [`vfs_render::Renderer`].
+pub struct UiOverlayHandle<S: FlightSummary = SampleFlightSummary>(Arc<Mutex<UiOverlayState<S>>>);
+
+impl<S: FlightSummary> Clone for UiOverlayHandle<S> {
+    fn clone(&self) -> Self {
+        Self(Arc::clone(&self.0))
+    }
+}
+
+impl<S: FlightSummary> UiOverlayHandle<S> {
+    /// Creates a detached CPU-only handle (for headless unit tests without a GPU).
+    pub fn detached(width: u32, height: u32, summary: S) -> Self {
+        Self(Arc::new(Mutex::new(UiOverlayState::new(width.max(1), height.max(1), summary))))
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, UiOverlayState<S>> {
+        self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    pub fn screen(&self) -> UiScreen {
+        self.lock().screen
+    }
+
+    pub fn set_screen(&self, screen: UiScreen) {
+        self.lock().set_screen(screen);
+    }
+
+    /// True on full-window modal screens (`PauseMenu`, `HangarHome`, `WorldMapPlanner`,
+    /// `ControlsCalibration`), false on `InFlight`.
+    pub fn is_modal(&self) -> bool {
+        self.lock().is_modal()
+    }
+
+    /// True when the product UI owns the pointer (either modal, or over the visible in-flight
+    /// toolbar / open kneeboard).
+    pub fn wants_pointer(&self) -> bool {
+        self.lock().wants_pointer()
+    }
+
+    pub fn handle_screen_event(&self, event: &WindowEvent) -> Option<UiEventAction> {
+        self.lock().handle_screen_event(event)
+    }
+
+    pub fn tick(&self, dt_seconds: f32) {
+        let mut state = self.lock();
+        if state.screen == UiScreen::InFlight && state.in_flight.tick(dt_seconds) {
+            state.scene_dirty = true;
+        }
+    }
+
+    pub fn set_scale_factor(&self, scale_factor: f64) {
+        self.lock().set_scale_factor(scale_factor);
+    }
+
+    pub fn set_summary(&self, summary: S) {
+        let mut state = self.lock();
+        state.summary = summary;
+        if state.screen == UiScreen::PauseMenu {
+            state.scene_dirty = true;
+        }
+    }
+
+    pub fn set_muted(&self, muted: bool) {
+        let mut state = self.lock();
+        if state.in_flight.audio_muted != muted {
+            state.in_flight.audio_muted = muted;
+            if state.screen == UiScreen::InFlight {
+                state.scene_dirty = true;
+            }
+        }
+    }
+
+    pub fn set_camera(&self, camera: CameraMode) {
+        let mut state = self.lock();
+        if state.in_flight.active_camera != camera {
+            state.in_flight.active_camera = camera;
+            if state.screen == UiScreen::InFlight {
+                state.scene_dirty = true;
+            }
+        }
+    }
+
+    pub fn set_weather_summary(&self, summary: String) {
+        let mut state = self.lock();
+        if state.in_flight.weather_summary != summary {
+            state.in_flight.weather_summary = summary;
+            if state.screen == UiScreen::InFlight {
+                state.scene_dirty = true;
+            }
+        }
+    }
+
+    pub fn set_hangar_release(&self, airport_code: &str, route_title: &str, meta: &str, aircraft_name: &str) {
+        let mut state = self.lock();
+        let h = &mut state.hangar_home;
+        let changed = h.release_airport_code != airport_code
+            || h.release_route_title != route_title
+            || h.release_meta != meta
+            || h.aircraft_name != aircraft_name;
+        if changed {
+            h.release_airport_code = airport_code.to_owned();
+            h.release_route_title = route_title.to_owned();
+            h.release_meta = meta.to_owned();
+            h.aircraft_name = aircraft_name.to_owned();
+            if state.screen == UiScreen::HangarHome {
+                state.scene_dirty = true;
+            }
+        }
+    }
+
+    pub fn with_in_flight_mut<R>(&self, f: impl FnOnce(&mut InFlightHud) -> R) -> R {
+        let mut state = self.lock();
+        let out = f(&mut state.in_flight);
+        state.scene_dirty = true;
+        out
+    }
+
+    pub fn with_controls_mut<R>(&self, f: impl FnOnce(&mut ControlsCalibration) -> R) -> R {
+        let mut state = self.lock();
+        let out = f(&mut state.controls_calibration);
+        if state.screen == UiScreen::ControlsCalibration {
+            state.scene_dirty = true;
+        }
+        out
+    }
+
+    pub fn world_map_back_label(&self) -> &'static str {
+        self.lock().world_map.back_label()
+    }
+}
+
+/// [`OverlayPass`] half of the [`UiOverlayHandle`] / [`UiOverlayPass`] pair (mirroring
+/// [`crate::Tooltip`] / [`crate::TooltipHandle`]).
+pub struct UiOverlayPass<S: FlightSummary = SampleFlightSummary> {
+    handle: UiOverlayHandle<S>,
+    vello: VelloRenderer,
+    scene: Scene,
+    fonts: UiFonts,
+    size: (u32, u32),
+    vello_texture: wgpu::Texture,
+    vello_view: wgpu::TextureView,
+    params_buffer: wgpu::Buffer,
+    bind_group_layout: wgpu::BindGroupLayout,
+    bind_group: wgpu::BindGroup,
+    pipeline: wgpu::RenderPipeline,
+}
+
+impl<S: FlightSummary> UiOverlayPass<S> {
+    /// Creates an interactive `(UiOverlayPass<S>, UiOverlayHandle<S>)` pair starting on
+    /// [`UiScreen::InFlight`] with the toolbar hidden until the pointer moves.
+    pub fn new(
+        gpu: &Gpu,
+        output_format: wgpu::TextureFormat,
+        width: u32,
+        height: u32,
+        summary: S,
+    ) -> Result<(Self, UiOverlayHandle<S>)> {
+        let width = width.max(1);
+        let height = height.max(1);
+        let vello = VelloRenderer::new(
+            &gpu.device,
+            RendererOptions {
+                use_cpu: false,
+                antialiasing_support: AaSupport::area_only(),
+                ..Default::default()
+            },
+        )
+        .context("failed to initialize vello 0.11 renderer")?;
+        let (vello_texture, vello_view) = create_vello_target(&gpu.device, width, height);
+        let (params_buffer, bind_group_layout, pipeline) = composite_pipeline(gpu, output_format);
+        let bind_group =
+            create_composite_bind_group(&gpu.device, &bind_group_layout, &params_buffer, &vello_view);
+        let handle = UiOverlayHandle::detached(width, height, summary);
+        Ok((
+            Self {
+                handle: handle.clone(),
+                vello,
+                scene: Scene::new(),
+                fonts: UiFonts::new(),
+                size: (width, height),
+                vello_texture,
+                vello_view,
+                params_buffer,
+                bind_group_layout,
+                bind_group,
+                pipeline,
+            },
+            handle,
+        ))
+    }
+
+    fn ensure_size(&mut self, gpu: &Gpu, width: u32, height: u32) -> bool {
+        let next = (width.max(1), height.max(1));
+        if self.size != next {
+            self.size = next;
+            let (tex, view) = create_vello_target(&gpu.device, next.0, next.1);
+            self.vello_texture = tex;
+            self.vello_view = view;
+            self.bind_group = create_composite_bind_group(
+                &gpu.device,
+                &self.bind_group_layout,
+                &self.params_buffer,
+                &self.vello_view,
+            );
+            return true;
+        }
+        false
+    }
+}
+
+impl<S: FlightSummary + Send + 'static> OverlayPass for UiOverlayPass<S> {
+    fn draw(
+        &mut self,
+        gpu: &Gpu,
+        encoder: &mut wgpu::CommandEncoder,
+        target: &wgpu::TextureView,
+        size: (u32, u32),
+    ) {
+        if size.0 == 0 || size.1 == 0 {
+            return;
+        }
+        let resized = self.ensure_size(gpu, size.0, size.1);
+        let needs_render = {
+            let mut state = self.handle.lock();
+            if !state.is_active_screen_visible() {
+                return;
+            }
+            if resized || state.scene_dirty {
+                state.build_scene(&mut self.scene, &mut self.fonts, self.size.0, self.size.1);
+                true
+            } else {
+                false
+            }
+        };
+
+        if needs_render
+            && let Err(err) = self.vello.render_to_texture(
+                &gpu.device,
+                &gpu.queue,
+                &self.scene,
+                &self.vello_view,
+                &RenderParams {
+                    base_color: tokens::TRANSPARENT,
+                    width: self.size.0,
+                    height: self.size.1,
+                    antialiasing_method: AaConfig::Area,
+                },
+            )
+        {
+            log::error!("vello render_to_texture failed: {err:#}");
+            return;
         }
 
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
