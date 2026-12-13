@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-13T09:49:19+00:00",
+  "expires_at": "2026-12-13T09:36:25+00:00",
   "reason": "part 5 step 1 cross-check, fixup tests, part 1 fix",
   "resource": "heavy-job",
   "schema_version": 1,
   "state": "held",
   "token": "8c55a0575ec3430a8a6b1828896277c4",
-  "updated_at": "2026-12-13T07:49:19+00:00"
+  "updated_at": "2026-12-13T08:06:25+00:00"
 }
