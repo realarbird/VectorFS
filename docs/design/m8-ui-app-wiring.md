@@ -284,3 +284,23 @@ Without `--ui`, none of this runs: `M` stays `Key::Panel` and every key is as to
    title label, in Gate 8.3.
 5. **Captures for the user**: Gate 8.4 renders all five screens at `1x` and `2x` and sends them
    with the results; default-on waits for the user's yes.
+
+---
+
+## 8. Step 1 Results (13 December 2026)
+
+- **Code commit**: `f379523218f9d851c0d76fa1def70f398a4517b5` on `origin/antigravity/m8-ui-wiring`
+  (merged over `4c6e8e58` + Step 7b `26db04ad` + `vfs-ui` fixes `f9cad896` at `dd8b2d9`).
+- **Scope**: 8 files strictly inside `crates/vfs-ui/src/` and `crates/vfs-app/src/` (`keys.rs`,
+  `ui.rs`, `main.rs`, `overlay.rs`, `in_flight.rs`, `pause_menu.rs`, `hangar_home.rs`, `lib.rs`).
+- **Default window unchanged**: product UI remains opt-in behind `--ui` until the user signs off
+  on Gate 8.4's captures.
+
+| Gate | Requirement | Result |
+| --- | --- | --- |
+| **8.1** | Warm-cache A/B/A Lavapipe `--bench-suite --frames 1` (`1600×900`, `dd8b2d9` vs `f3795232`) | **PASS — 12/12 SHA-256 EXACT** (`before1 == after == before2` across all 12 KJAC/KBOS shots; Lavapipe mean of shot means: `before1` 2867.81 ms, `after` 2852.15 ms, `before2` 2744.84 ms) |
+| **8.2** | `LiveFlightSummary` unit tests (KJAC + KBOS zero leakage, mean wind + `Weather.gust` isolation, `"—"` surface, `v_speeds` regimes, no inline conversion literals, cold/calm NaN safety) | **PASS** (`vfs-app ui::tests` 7/7, full `vfs-app` 85/85) |
+| **8.3** | Walkable `FLIGHT_KEYS` table invariant (with/without `Alt`, all 5 screens, releases always forwarded, without `--ui` unchanged, `Esc` modal hold/resume, `RestartApproach`/`LaunchFlight` model & airport preservation, mute & `AxisMapping::checked()` sync) | **PASS** (`vfs-app ui::tests` 7/7, `vfs-ui` 23/23) |
+| **8.4** | Offscreen `vello` renders of all 5 screens at `1.0×` (`1280×720`) and `2.0×` (`2560×1440`) for user review | **PASS — 10 PNGs pushed** to `origin/antigravity/m8-ui-wiring-evidence` (`8d5db99d21c99c82ffcbd8971da232407b588329`); visually inspected and cleaned up 3 layout/sync issues (`short_airport_name` KBOS Destination cell fit, compact wind/gust note, live toolbar weather pill + Hangar KBOS card sync) before committing `f3795232` |
+| **8.5** | `cargo fmt --all -- --check`, `cargo xtask scan`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `scripts/cloud/cross-check.sh` (`x86_64-pc-windows-msvc` + `aarch64-apple-darwin`) | **PASS — all clean** |
+
