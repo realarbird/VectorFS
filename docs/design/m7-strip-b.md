@@ -1,10 +1,15 @@
 # M7 slice 2: B's proposal
 
-**Status: a proposal, docs only.** Nothing here is admitted, and there's no code for it yet. The
-gates below are frozen with this note's approved revision, before any code (the lead's ruling of
-13 December, 19:22 UTC, m7-strip-step2.md). Every number below comes from exploration: test-only
-runs in a throwaway worktree, never committed, and listed at the end ("The exploration,
-disclosed"). No gate ran, and no gate's input changed.
+**Status: a proposal, docs only, revised.** Nothing here is admitted, and there's no code for it
+yet.
+- The lead approved the note in substance (13 December, 20:00 UTC), with one revision before
+  the gates freeze. This is that revision. Its changes are marked "(revision)", and "The lead's
+  review" records the answers.
+- The gates freeze when the lead approves this revision, before any code (the lead's ruling of
+  13 December, 19:22 UTC, m7-strip-step2.md).
+- Every number below comes from exploration: test-only runs in a throwaway worktree, never
+  committed, and listed at the end ("The exploration, disclosed"). No gate ran, and no gate's
+  input changed.
 
 ## Where this starts
 
@@ -59,6 +64,9 @@ The comparison's larger gaps (Cl_β, Cm_α, CD and the aileron) are recorded and
   ground slice at h/b 0.25 and 0.3, and in free air.
 - Such a matrix is a nonsingular M-matrix, and so a P-matrix. That covers even the fin at
   α 90°: the ε bound puts its diagonal at 46 to 91, and its rows stay dominant.
+- Strict dominance with a positive diagonal is enough for the P property by itself (proposal
+  1's check, revised). The sign pattern isn't needed, and away from free air it doesn't always
+  hold.
 
 **So the equation has exactly one solution.**
 - Let u be the strips' cl and D the circulation per unit cl (positive). B's equation is
@@ -93,8 +101,9 @@ The decoupled start makes it frequent. There's no bifurcation in free air.
 - **The fallback: projected Gauss–Seidel.**
   - It runs N_PGS = 50 sweeps on M Γ = rhs, in strip order, from the current Γ.
   - Each Γᵢ is clamped between its caps' circulations, per_clᵢ · cap_min and per_clᵢ · cap_max.
-  - On an M-matrix it converges to the one solution from any start. B's exact solve then
-    finishes the job and certifies it.
+  - Under the check it converges to the one solution from any start: it's a max-norm
+    contraction with factor at most 1 − m. B's exact solve then finishes the job and certifies
+    it.
 - **Success is only "settled":** a set that reproduces itself, with ρ ≤ 10⁻⁶ as measure 1 has
   it.
 - **The limits:** K_B stays 16 updates, and the fallback runs at most 4 times in a solve. Past
@@ -103,11 +112,27 @@ The decoupled start makes it frequent. There's no bifurcation in free air.
     over its three systems.
   - The 4 is a choice, not a measurement: the exploration counted only the fallback's total
     runs, 3,598 over the plan.
-- **The check.** Each solve checks M's structure before updating: no positive off-diagonal
-  entry, and every row strictly dominant. That's n² comparisons against the factorization's n³.
-  Where the check fails, the guarantee is gone, so the solve fails (section 3). On the plan it
-  never fails in free air. In the ground slice as things stand it fails for the fin, which
-  section 2 fixes.
+- **The check (revision: strict dominance only).** Each solve checks M before updating: every
+  diagonal entry positive, and every row strictly dominant, (Mᵢᵢ − Σⱼ≠ᵢ |Mᵢⱼ|) / Mᵢᵢ > 0. That's
+  n² operations against the factorization's n³. Where the check fails, the guarantee is gone, so
+  the solve fails (section 3).
+  - **Why no sign condition.** The first draft also required no positive off-diagonal entry,
+    making M an M-matrix. Uniqueness doesn't need it:
+    - every principal submatrix of a strictly row-dominant matrix with a positive diagonal is
+      the same kind of matrix, and so nonsingular;
+    - along M(t) = diag(M) + t (M − diag(M)), t from 0 to 1, every M(t) is that kind of matrix.
+      So det M(t) never crosses 0, and det M = det M(1) has the sign of det diag(M), positive;
+    - so every principal minor is positive: M is a P-matrix. A positive diagonal similarity
+      keeps that, so B's equation has exactly one solution, as section 1 has it;
+    - projected Gauss–Seidel is still a max-norm contraction, with factor at most 1 − m, where
+      m is the least row's margin.
+  - **Why it matters.** The sign condition fails in states a landing reaches: over the
+    envelope's exploration (section 3), the wing's or tail's M has a positive off-diagonal
+    entry in 867 of 20,000 ground draws. Every one of them is pitched 10° to 20° and banked 10°
+    or more over the plane: a flare with a wing low. B settles in all 867, and dominance holds
+    in all of them. The first draft's check would have paused every one.
+  - On the plan, the check never fails in free air. In the ground slice as things stand it
+    fails for the fin, which section 2 fixes.
 
 **What the exploration found with it** (release, the diagnostic's plan, B at 16, 8 and 8):
 
@@ -244,7 +269,102 @@ images, and the wing's images at the fin.
 
 **The cost of failing closed.** A retry in the same state fails again. So a failure in flight
 stops the flight until an input changes. That's why admission needs gate B1's zero failures over
-the envelope, and why the record is sticky. It's question 3.
+the envelope a flight can reach, and why the record is sticky.
+
+### The envelope (revision (a))
+
+The check is stronger than convergence, and failing closed pauses the flight. So what matters is
+every state a flight can reach, not the frozen grid's ranges.
+
+**What the evaluator does outside the grid's ranges: nothing different.** It doesn't clamp, blend
+or extrapolate, and nothing marks a state as out of range.
+- It takes the air's velocity and the body's rates as vectors. There's no α, β or Ω̂ in it.
+- Each strip's angle is the atan2 of its own onset, so it runs round the whole circle. The
+  polars are tables from −π to π, read by interpolation: the flat plate past 90°
+  (m7-strip-profile.md, "From 90° to 180°").
+- The fin's onset scales the lateral velocity by the sideslip factor at any β.
+- Only the commands are clamped, to their ranges.
+- With no airspeed, U is the fastest strip's speed. A strip with no flow across it has k = 0,
+  so its row is the identity's.
+- **It's homogeneous.** Scaling the velocity and the rates together scales every Γ and leaves
+  every cl, every set and M as they were. So a free-air state is fixed by the direction of the
+  six numbers (V, ω b/2), and a ground state by that and the plane.
+- Ground effect fades from 1.5 to 2 spans (`fade_spans`), so the ground's images are present at
+  any attitude while the wing is within 22 m of the ground.
+
+**The states a flight reaches.**
+- **Every flow direction.** α round the circle with β to ±90° covers them. A tailwind on the
+  ground puts α near 180°, and a tailslide or a tumble goes everywhere.
+- **Every ratio of rotation to speed.** Ω̂ = |ω| b / 2V has no upper bound. It grows without
+  limit as the airspeed goes to 0 with any rotation: a taxi turn at walking pace, a pivot on a
+  braked wheel, a tumble.
+- **The legacy model's spins** (exploration: from 60 kt at 3,000 m, the stick full aft and the
+  rudder full, for 40 s, at flaps 0 and 30°, idle and full power, and the aileron neutral, with
+  the spin or against it):
+  - at full power, and at idle with the aileron neutral or against: Ω̂ 0.02 to 0.36, α −7° to
+    44°, |β| to 80°, and the least airspeed 36 to 55 m/s;
+  - at idle with the aileron with the spin, it tumbles. At flaps 30°: the airspeed down to
+    5 m/s, α to 151°, |β| to 84° and Ω̂ to 21. At flaps 0, one direction ends with the state
+    crashed, Ω̂ having reached 206;
+  - in the other direction the legacy model itself diverges: its state grows without bound,
+    and after 37.6 s its forces aren't finite. That's a finding about the legacy model,
+    reported to the lead separately. Nothing here depends on it;
+  - inverted, rolled through 180° with the stick full forward: Ω̂ to 0.37, and with full power α
+    round the circle.
+
+  So "as far as the legacy model's spins reach" isn't a bound. Once it tumbles, Ω̂ is as large as
+  the airspeed is small.
+- **The ground at any attitude** within the fade, as long as the aircraft is clear of it.
+
+**What B as proposed does there** (exploration: B at 16, 8 and 8 with proposals 1 and 2, the
+linear start, and seeds other than B1's):
+- **Free air, every direction and ratio.** 20,000 draws of (V, ω b/2) uniform on the unit
+  sphere in six dimensions, with the controls and flaps drawn as B1 has them. No solve fails.
+  Dominance holds in every solve.
+- **Landing and ground handling.** 20,000 draws as above, over a plane at h/b 0.1 to 0.3,
+  pitched −10° to 20° and banked ±30° against the body. No solve fails, and dominance holds
+  in every solve. The least margin is 0.039: the tail, α −95°, β 77°, Ω̂ 1.17, h/b 0.13. The
+  sign condition fails in 867, which is why proposal 1's check drops it.
+- **The edges:** the flow along each body axis without rotation, rotation about each body axis
+  without flow, and both zero, at flaps 0 and 30°. Every solve settles.
+- **Over those 40,000 draws and the edges, the most fallback runs in a solve was 1, and the
+  most updates 14 of 16** (the fin, α 90°, Ω̂ 1.9, over the ground at h/b 0.17).
+- **The ground at any attitude: one region fails.** 40,000 draws with the plane's normal
+  uniform over the sphere and h/b from 0.1 to 2, then a scan by the plane's pitch, bank and
+  height:
+  - With the aircraft clear of the plane, the check fails in 321 draws and B fails in 4. In
+    one, the fin cycles with every bound segment 8.6 m above the plane.
+  - The scan (300 draws in each cell) puts every failure in one region: **the body's x axis 50°
+    or more above the plane, nose up, with the wing 5 to 17 m above it** (h/b 0.5 to 1.5),
+    upright or inverted.
+    - At h/b 0.5 the check fails in 1 draw of 300 at 50°, and in all 300 from 60° to 80°. The
+      solve fails in 5% to 32% of them.
+    - With the nose straight up the check passes, but about a tenth of the solves fail, at h/b
+      0.5, 1 and 1.5. None fail at 1.9, where the fade has nearly removed the images.
+    - Lower than h/b 0.5, those attitudes put the aircraft through the plane.
+  - Everywhere else on the scan nothing fails: any bank, the nose up to 45° above the plane or
+    down to straight down, upright or inverted.
+  - **The cause is the images' trailing legs, not B.** A strip's trailing legs run straight
+    aft along body −x. When the plane faces the body's +x, each leg runs into the plane, and its
+    image comes back out of the plane at the mirrored angle, into the air the aircraft is in.
+    With the nose straight up, each image leg lies along the leg it mirrors, beside the strips.
+    At the slice's pitches, the image legs leave at twice the pitch, well clear. That's the
+    geometry: the exploration didn't trace the influences one by one.
+
+**What happens past the envelope.**
+- In free air nothing is past it: the six-dimensional sphere is every state.
+- Over the ground, everything a flight reaches passes except the steep nose-up region above. A
+  user can reach it, for example by pulling to the vertical with the wing within about 17 m of
+  the runway, or by a tailslide close to the ground. Failing closed would pause the flight there.
+- That needs a decision, and it's question 6. The choices:
+  - **(i) Fix the images first** (my recommendation). For example, fade the ground's images
+    out as the trailing legs turn toward the plane, continuous like the height fade. That's a
+    profile change with its own short note and gates, before B's admission. B1's ground draws
+    then cover every attitude.
+  - **(ii) Admit with that region outside the envelope, and pause there.** It's then a known
+    stop, written down, and B1's ground draws leave the region out.
+  - **(iii) Admit with the ground's images dropped in that region.** That's a jump in the
+    forces at its edge unless it's faded, which makes it (i).
 
 ## 4. Flaps 30
 
@@ -279,12 +399,19 @@ For reference, flaps 0 under B: CL_max 1.589 at 16.6°, and the warning at α 9.
   - the factor table, which is page 202's and unread under ruling 2(c);
   - the source of the cl_max increment, which is a plain flap's section data.
 
-**Proposal 4.** B goes to admission only once the flaps' data are sourced and pass F1 to F3
-below. That sourcing is a profile decision, for the lead and the user; it's question 4. The
-gates are orderings any flap must show, not matches to the legacy:
-- **F1:** CL_max(flaps 0) < CL_max(flaps 10) < CL_max(flaps 30).
-- **F2:** the warning's 1 g speed with flaps 30 is below flaps 0's.
-- **F3:** 0 < ΔCL at α 0 for flaps 10 < ΔCL at α 0 for flaps 30.
+**The finding (revision: a finding, not a gate).** Flaps 30 needs sourced data, not a change
+to B. No solver setting fixes it, and none of B's gates test it.
+
+**What B's admission waits for** (the lead's answer 4). B goes to admission only once the flaps'
+data are sourced and pass F1 to F3 below.
+- The sourcing is its own short note, after this one: page 202's factor table, read in two
+  passes like the other charts, and a plain flap's cl_max increment for a 2412-class section,
+  with its source named.
+- It's a profile decision. The lead takes it to the user.
+- F1 to F3 belong to that note. They're orderings any flap must show, not matches to the legacy:
+  - **F1:** CL_max(flaps 0) < CL_max(flaps 10) < CL_max(flaps 30).
+  - **F2:** the warning's 1 g speed with flaps 30 is below flaps 0's.
+  - **F3:** 0 < ΔCL at α 0 for flaps 10 < ΔCL at α 0 for flaps 30.
 
 ## 5. The gates, frozen before any code
 
@@ -295,15 +422,34 @@ release, once.
     ground slice (1,275 points × 3 starts, at its five heights).
   - **Passes when:** no evaluation fails; there are no second solutions (agreement within
     10⁻⁶, as now); and every sweep is memoryless.
-  - **Held-out points,** because N_PGS was chosen on that plan. 20,000 points from SplitMix64,
-    as `tick_identity.rs` implements it, with seed 0x5EED_B001. Each is drawn uniformly:
-    - α in [−30°, 90°], β in [−20°, 20°] and Ω̂ in [−0.4, 0.4];
-    - the elevator, aileron, rudder and trim in [−1, 1], and the flaps in [0, 1];
-    - the even-numbered draws in free air, and the odd ones at h/b in [0.1, 0.3] over the
-      slice's plane;
-    - from the linear start;
-    - **passes when** no evaluation fails.
-- **B2, the check.** It passes in every solve of B1.
+  - **Held-out points,** because N_PGS was chosen on that plan. All from SplitMix64, as
+    `tick_identity.rs` implements it, with seed 0x5EED_B001, in the order below, from the
+    linear start. In every draw the elevator, aileron, rudder and trim are uniform in [−1, 1],
+    and the flaps in [0, 1].
+    - **Near the grid, 20,000 draws:** α in [−30°, 90°], β in [−20°, 20°] and Ω̂ in
+      [−0.4, 0.4], uniform. The even-numbered draws in free air, and the odd ones at h/b in
+      [0.1, 0.3] over the slice's plane.
+    - **The whole envelope, 40,000 draws (revision (a)):** the six numbers (V, ω b/2) uniform on
+      the unit sphere in six dimensions, scaled to 40 m/s. By homogeneity that's every
+      direction of flow and every ratio of rotation to speed.
+      - The even-numbered draws in free air.
+      - The odd ones over a plane at h/b uniform in [0.1, 2], its normal uniform over the
+        sphere. Until every bound segment is clear of the plane, the plane is drawn again, so
+        all 20,000 count. Under question 6's choice (ii), a plane in the region it names is
+        drawn again too. The gates freeze after question 6 is answered.
+    - **The edges:** the flow along each body axis, both ways, without rotation; rotation about
+      each body axis without flow; and both zero. Each at flaps 0 and 30°, with the other
+      controls neutral, and again with the elevator and rudder at +1.
+    - **Passes when** no evaluation fails.
+  - **Reported, not gated (revision (b)):**
+    - the least dominance margin over all of B1's solves, min over rows of
+      (Mᵢᵢ − Σⱼ≠ᵢ |Mᵢⱼ|) / Mᵢᵢ, with the system and the point where it occurs. That shows how
+      near rounding could come to flipping the check;
+    - the most fallback runs and the most updates any solve used, against the limits of 4 and
+      16, with their points;
+    - how many solves have a positive off-diagonal entry, by system.
+- **B2, the check.** It passes in every solve of B1: every diagonal entry positive and every row
+  strictly dominant.
 - **B3, unchanged where frozen B settled.**
   - B as frozen stays as a test-only variant, as the reference.
   - Over B1's grid and sweeps in free air, wherever frozen B settled without a cycle, every
@@ -323,15 +469,27 @@ release, once.
   conditions, forced, returns the error and no force:
   - K_B 1 at a point that needs more updates;
   - the fallback at 0 runs, at a traced cycle;
-  - a hand-built system whose M has a positive off-diagonal entry;
+  - a hand-built system with a row that isn't strictly dominant;
   - a NaN in an onset.
+
+  **And one more (revision (c)):** a hand-built system that fails the check, on which frozen B
+  settles from the linear start (the test shows that it does). The solve fails anyway, with the
+  check's reason. So the check isn't skipped on a solve that would have converged.
 - **B7, the cost.** The cost harness, in free air and in ground effect, against frozen B on the
   same machine in the same run:
   - the median within 5% of frozen B's;
   - the p99 at most 1.5 times frozen B's.
 
-**The order:** this note, then the lead, then Antigravity. Then the gates are committed as
-tests, then the code, then one run.
+**The order** (the lead, 13 December, 20:00 UTC; the user's direction is to keep working while
+Antigravity is away):
+1. This revision.
+2. Question 6 is answered (it's for Antigravity and the user), the lead approves the revision,
+   and the gates freeze.
+3. The gates are committed as tests, then the code, then one run, each output committed before
+   it's read.
+4. None of it lands until Antigravity approves the note, the gates and the code. The lead relays
+   them with gate 4's fix and its rerun.
+5. If Antigravity changes a gate after the run, the change is disclosed and that gate runs again.
 
 ## The exploration, disclosed
 
@@ -359,15 +517,47 @@ tests, then the code, then one run.
     the new jumps;
   - `explore_flaps_factor` and `explore_flap_numbers`: the flaps' factor at 30°, and the
     2412's lift slope and the flaps' increment.
+- **Added for the revision,** in the same worktree:
+  - in `solve.rs`, a switch for B as proposed (16 updates, the fallback at most 4 runs in a
+    solve), a log of each solve's fallback runs, and a read of B's matrix;
+  - in `strips/explore.rs`, `explore_b_envelope` (free air and the landing attitudes, and the
+    edges), `explore_b_envelope_any_ground` and `explore_b_ground_pitch_scan`, with seeds
+    0x5EED_E0E0, 0x5EED_E0E1 and 0x5EED_E0E2, none of them B1's;
+  - a new `tests/explore_spin.rs`, `explore_legacy_spins`, flying the legacy model through the
+    spins, the inverted spins and a tailslide (which didn't reach the vertical), run with
+    `cargo test --release -p vfs-sim --test explore_spin -- --ignored --nocapture`.
 - **What was used:** the frozen profile and evaluator as they stand at `4a7e572`, apart from the
   switches. No gate ran, and no gated file changed.
 
-## Questions for review
+## The lead's review (13 December, 20:00 UTC)
 
-1. **The fallback:** projected Gauss–Seidel, 50 sweeps, run on a detected cycle (proposed), or
-   another globalization?
-2. **The floor:** the fin's own images counting its root image (proposed), or every surface's?
-3. **Failing closed:** pause and retry every tick, as step 6 does (proposed), or hold?
-4. **Flaps:** hold B's admission until the flaps' data are sourced and pass F1 to F3 (proposed),
-   or admit B with any flap command refused?
-5. **B3's reference:** keep frozen B as a test-only variant (proposed)?
+Approved in substance. The lead checked the argument: a Z-matrix with strict row dominance and
+a positive diagonal is a nonsingular M-matrix, so a P-matrix; a positive diagonal similarity
+keeps P; u = clamp(L − Cu) is the box VI for I + C, with C's diagonal nonzero, at the interior
+and both caps; so the solution is unique; PGS under strict row dominance is a max-norm
+contraction; the cycle is the block update's. The answers to the first draft's questions:
+1. **The fallback:** projected Gauss–Seidel, 50 sweeps, on a detected cycle, then B's updates
+   certify. Approved.
+2. **The floor:** the root image counts for the fin's own images only. Approved. Every
+   surface's is rejected on the parked evidence.
+3. **Failing closed:** pause and retry every tick, as step 6 does. Approved, subject to
+   revision (a), the envelope.
+4. **Flaps:** B's admission is held until the flaps' data are sourced and pass F1 to F3.
+   Approved. The sourcing is its own short note, after this one (section 4).
+5. **B3's reference:** frozen B stays, test-only. Yes.
+
+The revision asked for, all made above:
+- **(a) The envelope:** section 3, "The envelope", and B1's held-out draws.
+- **(b) The margins,** reported, not gated: B1.
+- **(c) A check that fails where B would have settled:** B6.
+
+## Questions for review (revision)
+
+6. **The steep nose-up region over the ground** (section 3, "What happens past the
+   envelope"): (i) fix the images first, (ii) admit with the region outside the envelope and
+   pause there, or (iii) drop the images there? I'd take (i). It's for Antigravity and the
+   user, and B1's ground draws wait on it.
+7. **The check without the sign condition:** a positive diagonal and strict row dominance,
+   which give the P property and PGS's contraction by themselves (proposal 1)?
+8. **K_B 16:** the most updates any solve used was 14 over the reachable draws, and 16 in one
+   draw with the aircraft through the plane. Keep 16, item 5's count, and let B1 decide?
