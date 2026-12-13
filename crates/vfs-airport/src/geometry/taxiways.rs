@@ -5,6 +5,8 @@
 //! Runway holding position markings, taxilanes and stands' lead-in lines come from a separate
 //! OpenStreetMap extract (`markings.rs`), since the bake does not include them.
 
+use std::collections::HashMap;
+
 use glam::DVec3;
 use vfs_core::geodesy::to_ecef;
 use vfs_core::types::TerrainSampler;
@@ -380,6 +382,18 @@ pub struct TaxiwayPlan {
     beacon: Option<Beacon>,
 }
 
+/// What a plan draws beyond the asphalt.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Dressing {
+    /// The bake's: paint and edge lights, and the airport's own masts, facades, beacon and
+    /// mapped markings.
+    Bake,
+    /// A generated layout's centrelines and edge lights.
+    PaintAndLights,
+    /// A generated layout's asphalt alone.
+    Asphalt,
+}
+
 /// Where the rotating beacon's head is, as `TaxiwayPlan::lights`, and the ground its tower stands
 /// on: the footprint's corners and middle, its base the lowest of them.
 #[derive(Debug)]
@@ -415,9 +429,37 @@ impl TaxiwayPlan {
         }
     }
 
+    /// Every point the plan lays on the ground, latitude and longitude, radians.
+    pub(crate) fn points(&self) -> impl Iterator<Item = (f64, f64)> + '_ {
+        let quads = self.quads.iter().chain(self.holds.iter().map(|(quad, _)| quad)).chain(&self.guides);
+        quads
+            .flatten()
+            .chain(self.pavement.iter().flatten())
+            .chain(&self.lights)
+            .chain(&self.masts)
+            .chain(&self.facades)
+            .copied()
+            .chain(self.beacon.iter().flat_map(|b| std::iter::once(b.head).chain(b.ground.iter().copied())))
+    }
+
+    /// The plan for a layout generated from the streamed tiles (`docs/design/m8-pavement.md`,
+    /// "Drawing"): its asphalt and, with `paint_and_lights`, its yellow centrelines and blue edge
+    /// lights, as at KJAC. Masts, facades, the beacon and mapped markings are KJAC's own, from its
+    /// kit and extract, and aren't drawn here.
+    pub fn generated(airport: &Airport, layout: &PavementLayout, paint_and_lights: bool) -> Self {
+        let dressing = if paint_and_lights { Dressing::PaintAndLights } else { Dressing::Asphalt };
+        Self::dressed(airport, layout, dressing)
+    }
+
     /// Yellow centrelines for every taxiway in `layout`, and blue edge lights along every
-    /// taxiway and apron edge.
+    /// taxiway and apron edge, with KJAC's masts, facades, beacon and markings.
     pub(super) fn new(airport: &Airport, layout: &PavementLayout) -> Self {
+        Self::dressed(airport, layout, Dressing::Bake)
+    }
+
+    fn dressed(airport: &Airport, layout: &PavementLayout, dressing: Dressing) -> Self {
+        let paint = dressing != Dressing::Asphalt;
+        let bake = dressing == Dressing::Bake;
         let local = Local::new(airport);
         let runways = Runways::new(airport, &local);
         let mut plan = Self::default();
@@ -435,7 +477,8 @@ impl TaxiwayPlan {
             lights.push(p);
             plan.lights.push((lat, lon));
         };
-        for taxiway in layout.taxiways() {
+        let painted = if paint { layout.taxiways() } else { &[] };
+        for taxiway in painted {
             let points: Vec<Point> = taxiway.points.iter().map(|p| local.to(p[0], p[1])).collect();
             let segments = segments(&points);
             for segment in &segments {
@@ -507,8 +550,13 @@ impl TaxiwayPlan {
                 let anticlockwise = signed_area(&points) > 0.0;
                 let side = if (index == 0) == anticlockwise { -1.0 } else { 1.0 };
                 let segments = segments(&points);
-                for p in edge_candidates(&segments, side, EDGE_SETBACK) {
-                    edge_light(p, &mut plan);
+                if paint {
+                    for p in edge_candidates(&segments, side, EDGE_SETBACK) {
+                        edge_light(p, &mut plan);
+                    }
+                }
+                if !bake {
+                    continue;
                 }
                 // Each place off the pavement, or where a building stands there, the same place on the
                 // pavement just inside its edge, at the building's face, as terminals have theirs.
@@ -535,6 +583,9 @@ impl TaxiwayPlan {
                     plan.masts.push(local.geodetic(p));
                 }
             }
+        }
+        if !bake {
+            return plan;
         }
         // The rotating beacon, on the kit's tower.
         plan.beacon = tower(airport, &local).map(|(head, quad)| {
@@ -678,9 +729,14 @@ impl Geometry {
     /// Lays `plan`'s paint and lights on `surface`, at `elevation` over the geoid where it has no
     /// height yet.
     pub(super) fn lay_taxiways(&mut self, plan: &TaxiwayPlan, surface: &dyn TerrainSampler, elevation: f64) {
+        // The triangles share their corners, split from one another: each corner is laid once.
+        let mut laid: HashMap<[u64; 2], (DVec3, DVec3)> = HashMap::new();
         for triangle in &plan.pavement {
-            let [a, b, c] =
-                triangle.map(|(lat, lon)| on_surface(surface, lat, lon, TAXIWAY_ASPHALT_LIFT, elevation));
+            let [a, b, c] = triangle.map(|(lat, lon)| {
+                *laid
+                    .entry([lat.to_bits(), lon.to_bits()])
+                    .or_insert_with(|| on_surface(surface, lat, lon, TAXIWAY_ASPHALT_LIFT, elevation))
+            });
             let base = self.vertex(a, Paint::None);
             self.vertex(b, Paint::None);
             self.vertex(c, Paint::None);
@@ -1238,6 +1294,89 @@ mod tests {
             let (lat, lon) = local.geodetic([c[0] + a.cos(), c[1] + a.sin()]);
             layout.paved(lat, lon)
         })
+    }
+
+    /// A generated layout's plan (docs/design/m8-pavement.md, "Drawing"), made here from KJAC's
+    /// bake: with its paint and lights, the bake's centrelines, edge lights and asphalt, and none of
+    /// KJAC's own masts, facades, beacon or mapped markings; without them, its asphalt alone.
+    /// Ground that rolls a few metres, counting the heights asked of it.
+    #[derive(Debug, Default)]
+    struct Counted(std::sync::atomic::AtomicUsize);
+
+    impl TerrainSampler for Counted {
+        fn sample(&self, lat: f64, lon: f64) -> TerrainSample {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let height = 1_950.0 + 3.0 * (lat * 1e4).sin() + 2.0 * (lon * 1e4).cos();
+            TerrainSample { height_ellipsoid: height, height_msl: height, ..Flat.sample(lat, lon) }
+        }
+        fn geoid(&self, _lat: f64, _lon: f64) -> f64 {
+            0.0
+        }
+        fn ready(&self, _lat: f64, _lon: f64) -> bool {
+            true
+        }
+    }
+
+    /// The asphalt's triangles are split from one another and share their corners: each corner
+    /// is laid once, where laying every triangle's own would put it.
+    #[test]
+    fn the_asphalt_s_shared_corners_are_laid_once_each_where_they_were() {
+        let airport = find_airport("KJAC").unwrap();
+        let layout = PavementLayout::for_airport(&airport).unwrap().unwrap();
+        let plan = TaxiwayPlan::generated(&airport, &layout, false);
+        let ground = Counted::default();
+        let mut laid = Geometry::default();
+        laid.lay_taxiways(&plan, &ground, airport.elevation);
+        let mut each = Geometry::default();
+        for triangle in &plan.pavement {
+            let [a, b, c] = triangle.map(|(lat, lon)| {
+                on_surface(&Counted::default(), lat, lon, TAXIWAY_ASPHALT_LIFT, airport.elevation)
+            });
+            let base = each.vertex(a, Paint::None);
+            each.vertex(b, Paint::None);
+            each.vertex(c, Paint::None);
+            each.indices.extend([base, base + 1, base + 2]);
+        }
+        assert_eq!(laid.vertices, each.vertices);
+        assert_eq!(laid.indices, each.indices);
+        let corners: std::collections::HashSet<[u64; 2]> =
+            plan.pavement.iter().flatten().map(|&(lat, lon)| [lat.to_bits(), lon.to_bits()]).collect();
+        let asked = ground.0.load(std::sync::atomic::Ordering::Relaxed);
+        assert_eq!(asked, corners.len());
+        assert!(2 * asked < plan.pavement.len() * 3, "{asked} heights for {} triangles", plan.pavement.len());
+    }
+
+    #[test]
+    fn a_generated_layout_draws_its_asphalt_and_its_paint_and_lights_if_chosen() {
+        let airport = find_airport("KJAC").unwrap();
+        let layout = PavementLayout::for_airport(&airport).unwrap().unwrap();
+        let bake = TaxiwayPlan::new(&airport, &layout);
+        let kjac_s_own = |p: &TaxiwayPlan| {
+            [
+                !p.masts.is_empty(),
+                !p.facades.is_empty(),
+                p.beacon.is_some(),
+                !p.holds.is_empty(),
+                !p.guides.is_empty(),
+            ]
+        };
+        assert_eq!(kjac_s_own(&bake), [true; 5]);
+        let painted = TaxiwayPlan::generated(&airport, &layout, true);
+        assert_eq!(painted.quads, bake.quads);
+        assert_eq!(painted.lights, bake.lights);
+        assert_eq!(painted.pavement, bake.pavement);
+        assert_eq!(kjac_s_own(&painted), [false; 5]);
+        let asphalt = TaxiwayPlan::generated(&airport, &layout, false);
+        assert_eq!(asphalt.pavement, bake.pavement);
+        assert!(asphalt.quads.is_empty() && asphalt.lights.is_empty());
+        assert_eq!(kjac_s_own(&asphalt), [false; 5]);
+        assert!(!asphalt.is_empty());
+        // Laid, the asphalt-only plan has no yellow paint and no taxiway edge lights.
+        let mut geometry = Geometry::default();
+        geometry.lay_taxiways(&asphalt, &Flat, airport.elevation);
+        assert!(!geometry.indices.is_empty());
+        assert!(geometry.vertices.iter().all(|v| v.paint != Paint::Yellow.value()));
+        assert!(geometry.lights.iter().all(|l| l.kind != LightKind::TaxiwayEdge));
     }
 
     /// An airport without a pavement bake gets no taxiway paint or lights.

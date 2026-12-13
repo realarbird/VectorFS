@@ -14,8 +14,9 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use anyhow::Result;
+use vfs_airport::TaxiwayPlan;
 use vfs_world::airports::Airport;
-use vfs_world::pavement::{GeneratedPavement, area, generate, has_bake};
+use vfs_world::pavement::{GeneratedPavement, PavementLayout, area, generate, has_bake};
 use vfs_world::tiles::TileKey;
 use vfs_world::vector::{VectorError, VectorTile};
 
@@ -25,6 +26,17 @@ pub const NOTICE: &str = "Taxiways and aprons aren't loaded here: off the runway
 /// How much the area's tiles are wanted: ahead of every building tile, whose priority is minus
 /// its distance in tiles (`Scenery::update`).
 pub const PRIORITY: f32 = 1.0e3;
+
+/// Whether a generated layout is drawn with KJAC's yellow centrelines and blue edge lights, or as
+/// its asphalt alone: the user's choice (`docs/design/m8-pavement.md`, "The user's choice"), here
+/// the lead's recommendation until they choose.
+pub const PAINT_AND_LIGHTS: bool = true;
+
+/// What the airport pass draws for `layout`, installed at `airport`.
+pub fn plan(airport: &Airport, layout: &GeneratedPavement, paint_and_lights: bool) -> Result<TaxiwayPlan> {
+    let drawn = PavementLayout::generated(airport, layout)?;
+    Ok(TaxiwayPlan::generated(airport, &drawn, paint_and_lights))
+}
 
 /// Why there's no layout.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

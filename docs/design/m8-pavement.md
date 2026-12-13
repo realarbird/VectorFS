@@ -274,6 +274,53 @@ scratch, which emulates `surface.rs`'s runway patches).
 
 Gate 8 (KJAC unchanged) holds at every step.
 
+### Step 3, as built (13 December)
+
+- **Drawing.** `PavementLayout::generated` reads the drawn layout from the same validated JSON
+  the surface installs. `TaxiwayPlan::generated(airport, layout, paint_and_lights)` lays its
+  asphalt and, with paint and lights, its centerlines and blue edge lights as at KJAC. KJAC's
+  masts, facades, beacon, hold lines and guides stay KJAC's. The app's install builds the plan,
+  installs the layout in the surface, then hands the plan to the pass
+  (`AirportController::set_taxiways`, kept until the airport changes).
+  `pavement::PAINT_AND_LIGHTS` is the lead's recommendation (true) until the user chooses.
+- **Captures.** `--capture-airport --generated-pavement painted|asphalt` settles and installs
+  the layout before the views, as the window does before a flight.
+- **Tests.** The drawn layout's taxiways match the bake's at KJAC, and it paves every bake
+  centerline point. The bake's plan, the painted plan and the asphalt plan each draw what they
+  should. A generated plan stays drawn at its airport until the airport changes.
+- **The first KBOS captures didn't settle.** The apron view still had 233 elevation tiles
+  pending after 183 s, where the runway-only run settled in a minute.
+  - Stack samples put the main thread in the pavement's distance query, under
+    `AirportPass::prepare`'s rebuild.
+  - KBOS's generated plan has 136,572 triangles; KJAC's bake has 25,550. The pass laid every
+    corner of every triangle with a full `sample`: five resolves, each running the pavement
+    query over the large aprons' outlines. It did this on the render thread, for every new
+    surface. The window hands it one every 2 s while tiles stream, and any tile arriving
+    anywhere makes a new one.
+  - One rebuild took 13.3 s on this machine (llvmpipe, 4 vCPUs). That run's level tiles were
+    misplaced, so its samples were stale, but the pavement query runs either way.
+- **Three changes, none of which moves a bit:**
+  1. `TerrainSampler::ellipsoid_height`. The default is `sample`'s height. `SurfaceSnapshot`
+     answers it by `sample_height`, with one resolve. The golden test asserts it equals `sample`
+     at every point of `sample_height`'s sweep, in every mode.
+  2. The asphalt's shared corners are laid once each. A test sees the same vertices and one
+     height per corner.
+  3. `TerrainSampler::content_over(box)`. It covers the patches and pavement, the held
+     fallback, the geoid, and every tile over the box, 64 m round it. The controller keeps its
+     reach: the runways' ends and the plan's points, 1.5 km round them. A new surface rebuilds
+     the mesh only when what it holds there changes. Tests cover both sides.
+- **Results.** A KBOS rebuild takes 0.68 s, and KJAC's 0.06 s. While the ground under the
+  airport stays the same, tiles streaming elsewhere rebuild nothing. Every KBOS view settles:
+  each set takes about 1.5 minutes, where the painted set had taken over 6.
+- **What's left.** A rebuild still runs on the render thread, so the first ones at a large
+  generated airport, while its own tiles arrive, can still hitch. Building off that thread is a
+  later change if the M4 bench shows it.
+- **Captures aren't an identity check.** `--capture-airport` isn't byte-exact from run to run:
+  two runs of the same binary differ in 9.5% of the apron view's pixels. So bit-identity rests on
+  the tests above, not on comparing captures.
+- **Gate 11.** The KBOS captures (apron and taxiway B, by day and night: runway only, painted,
+  asphalt) went to the user on 13 December, with the paint-and-lights choice.
+
 ## Gates (frozen before code)
 
 The KBOS tests and the other airports' tests need their tiles in the cache. They're ignored by

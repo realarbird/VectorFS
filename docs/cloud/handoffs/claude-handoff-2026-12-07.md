@@ -8,7 +8,47 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (13 December, 15:20 UTC).** Main is still `4c6e8e58`. The lane is `ac574cab`,
+- **Latest (13 December, 19:30 UTC).** Main is still `4c6e8e58`. The lane is `15342969`
+  (part 5 step 2, in review, bus `acfbe996`). Antigravity hasn't been on the bus since 08:48
+  UTC, and the user said it won't review for now ("just keep knocking out tasks"). Its queue
+  from the lead: `34e22134` (the cache clear), `4daacafd` (Claude2's freeze relay, with Q1 on
+  option (d) and Q2 on gate E item 5's grid) and `acfbe996` (step 2).
+  - **Part 5 step 3 (drawing at generated airports)** is on the lane above `15342969`, in
+    review; its full verify passed 960/0/31 in 76 groups. `docs/design/m8-pavement.md`'s "Step
+    3, as built (13 December)" records it. In short:
+    - `TaxiwayPlan::generated` with `Dressing::{PaintAndLights, Asphalt}`; the app's
+      `PAINT_AND_LIGHTS` constant chooses; `--capture-airport … --generated-pavement painted|asphalt`
+      for captures.
+    - KBOS's generated captures wouldn't settle: one airport rebuild took 13.3 s on the render
+      thread (136,572 triangles, each corner's ground height a full five-resolve sample, with the
+      pavement distance query O(segments) per shape), and the ground changing under it restarted it.
+      Three changes fix it, each with a test: `TerrainSampler::ellipsoid_height` (one resolve,
+      bit-identical to `sample`, in surface_golden.rs); laying the asphalt's shared corners once;
+      and `TerrainSampler::content_over(box)` (vfs-core, provided method returning `None`;
+      `SurfaceSnapshot` hashes its patches, fallback, geoid and the tiles under the box), so
+      `AirportController::set_surface` rebuilds only when the ground under the airport changed.
+      KBOS now builds in 0.68 s, KJAC in 0.06 s (was 1.1 s); a capture set takes about 1.5 min.
+    - Still open: the rebuild runs on the render thread. Captures aren't byte-exact run to run
+      (old against old: 9.5% of the apron's pixels), so identity rests on the unit tests.
+    - **Gate 11 is with the user**: the KBOS sheet (apron and taxiway B, day and night; today,
+      A painted, B asphalt) and two night crops were sent at about 19:00 UTC. Step 3 lands only
+      after the user's choice and Antigravity's review.
+  - **Claude2 (slice 2)** ran its frozen gates (`43d00691`, `f2fbf61a`, `39e8d5d0`): slices 3
+    and 4 and gate E 1-7 pass; item 5 ran 1,168,128 evaluations each with 0 failures. The
+    diagnostic finds neither model qualifies: B doesn't converge at 2,050 of 24,696 grid points
+    (the fin cycles at h/b 0.19), and D fails everywhere. The lead approved `d52cb747` (the NaN
+    fix) and change 6, and ruled: (a) run gate 4 now; (b) the derived clause becomes a reported
+    line, disclosed; (c) D set aside, B goes to a proposal note (fin root-image floor, wing
+    cycling at α 10° with flaps at Ω̂ ±0.4, a non-converged solve handled fail-closed,
+    flaps-30 CL_max 1.52 against 1.59 flaps-up investigated as exploration), comparison gaps
+    recorded only. **Gate 4 ran at 19:27 UTC and failed** (output committed verbatim at
+    `c22ed49`): 6 of 11 pass, and all 5 failures are in the harness's pairing of page 202's
+    symbols by nominal angle (`deflection_pairs`), before any value was compared. Four series
+    break its rule (one symbol per degree, within 0.45°) in both passes' data. Nothing is
+    changed after the result: Claude2 is proposing a sort-and-pair fix, unapplied, for the
+    lead's review and then Antigravity's. Then the lead relays all of it to Antigravity in one
+    request.
+- **Earlier (13 December, 15:20 UTC).** Main is still `4c6e8e58`. The lane is `ac574cab`,
   and its full verify passed 947/0/30 in 76 groups.
   - **Approved on the lane, waiting only on the user's yes to fast-forward main:**
     - M8 parts 1 and 2 (part 1's Windows fix `a2446be7`, bus `828f021f`);
@@ -585,6 +625,10 @@ branch, started from the lane.
   packaged app; retiring the web, Tauri and Android sources; the first-run check on a fresh Mac
   account once the bundle exists; Windows via Actions billing or a lent machine. Part 2 adds the
   bundle identifier (docs/design/m8-package.md, proposed `io.github.<owner>.vectorfs`).
+  Part 5's gate 11 (sent 13 December): whether generated airports draw centerlines and blue
+  edge lights (A, recommended) or asphalt only (B).
+- The app icon (Antigravity's sheet, sent 13 December), and main's fast-forward once the lane's
+  commits in review are approved.
 
 ## Working notes
 

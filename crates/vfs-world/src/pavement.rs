@@ -533,6 +533,13 @@ impl PavementLayout {
         Ok(Some(Self { pavement, taxiways, aprons }))
     }
 
+    /// The layout of `generated`, made for `airport` from the streamed tiles (`generate`): the
+    /// same validated layout `SurfaceSnapshot::set_airport_generated` installs. Performs no IO.
+    pub fn generated(airport: &Airport, generated: &GeneratedPavement) -> Result<Self> {
+        let (pavement, taxiways, aprons) = Pavement::parse_layout(generated.json(), airport)?;
+        Ok(Self { pavement, taxiways, aprons })
+    }
+
     pub fn taxiways(&self) -> &[Taxiway] {
         &self.taxiways
     }
