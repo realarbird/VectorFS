@@ -640,6 +640,45 @@ Errors in percent, err = measured / reference − 1, B then D (ω 0.2, K 83):
   - D ran its 83 iterations with one factorization, no strip outside its attached range,
     residual at most 5.0 × 10⁻¹⁴ at K and 5.9 × 10⁻¹⁰ at K/2.
 
+## Gate E's run on a test definition (13 December, on `56b794c`)
+
+The lead's list of gate E's checks that don't need the profile (13 December), on
+`fixture::swept`: a test definition written with the tests and committed with them, at `56b794c`,
+before the run. It isn't the fixture the code checks used during development. Run once, B and D
+(ω 0.2, K 83). **Every check passes for both formulations.** Nothing was changed after the result.
+Items 1 and 2 on the profile, and item 3's signs against the legacy, wait for the profile.
+
+- **The definition:**
+  - three-panel polyhedral wing halves: dihedral 0°, 4° and 8°; the quarter chord swept 0°,
+    10° and 20°; tapered from 1.8 to 0.75 m; twisted from 2.5° to −1°; the outer panel on a
+    second polar;
+  - two-panel half-tails with −4° anhedral, and a two-panel swept fin with no root image;
+  - every control's ends inside a strip at each count, the flaps and ailerons across panel
+    breaks and the elevator from inside the root strip;
+  - the stall warning at the left half's tip, so its last strip takes it.
+- **Items 1 and 2**, at 12/6/6, 16/8/8 and 32/16/16: no failure. Strip widths, panel breaks,
+  reference points and segment ends, the bound lines' x against the midpoint quadrature, mirror
+  pairs to the bit, the absent root image, control shares, band weights and the warning strip;
+  spans summing to S, projected areas to `wing_area` and each panel's strips to its own area;
+  nodes to the bit, ±π, α_L0 and a0, the control angles, the flapped peak at each of the table's
+  deflections, S's ends, Glauert's Δcm against θ = acos(2 c_f/c − 1), and F's ends and C¹ starts.
+- **Item 4**, determinism: passed for both.
+- **Item 5**, by hand in release: all 449,280 evaluations of the grid finite for each formulation,
+  and the force and moment at rest exactly zero. B took 38.6 s, D 206.1 s.
+- **Item 6**, ground effect:
+  - free air's bits at 2, 2.5 and 4 b;
+  - the largest change over ±10⁻⁹ b: across 1.5 b, 4.6 × 10⁻¹² (B) and 4.7 × 10⁻¹² (D); across
+    2 b, 0; across the floor's start, 3.6 × 10⁻¹⁰ for both (limit 10⁻⁹);
+  - the wing at α 6° and h/b 0.1: CL 0.81934 (B) and 0.82207 (D) against 0.79715 in free air;
+    induced drag 0.01187 (B) and 0.01168 (D) against 0.02528.
+  - B and D agree in free air but differ by 0.3% of CL at h/b 0.1, with both solves settled
+    there (B's residual 2.7 × 10⁻¹⁵, D's 1.6 × 10⁻¹⁰, no strip capped or outside). That's the
+    two equations, not a solve failing. B's G is linearized about the onset: |V_s|, its
+    denominator and a0 are the onset's. D's is the full flow, with the induced velocity. The
+    image's bound vortex changes the streamwise velocity at the wing, which D's dynamic pressure
+    sees and B's doesn't. The diagnostic's B − D reports it.
+- **Item 7**, one way: passed for both.
+
 ## The lead's answers (12 December, on `1218ae1`)
 
 Approved, with these answers, folded into the text above. Nothing blocks. The lead relays the
