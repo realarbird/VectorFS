@@ -1648,7 +1648,7 @@ fn fetch_metar(airport: &Airport, base: Weather) -> Receiver<MetarReply> {
         .cache
         .clone()
         .unwrap_or_else(|| std::env::temp_dir().join("vectorfs"))
-        .join("metar");
+        .join(vfs_world::metar::CACHE_DIR);
     std::thread::spawn(move || {
         let now = now_ms();
         let result = MetarCache::new(folder)

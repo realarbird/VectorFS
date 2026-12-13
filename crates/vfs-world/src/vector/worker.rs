@@ -247,7 +247,7 @@ enum Source {
 fn run(shared: Arc<Shared>, send: SyncSender<Completed>, config: VectorConfig) {
     let source = match config {
         VectorConfig::Public { cache_directory, offline, limits, .. } => {
-            Disk::new(cache_directory.join("openfreemap/v1"), limits)
+            Disk::new(cache_directory.join(super::cache::CACHE_DIR), limits)
                 .map(|d| Source::Public(Client::new(d, offline)))
         }
         VectorConfig::Local { directory, .. } => LocalPack::open(directory).map(Source::Local),

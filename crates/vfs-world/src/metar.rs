@@ -6,6 +6,8 @@
 
 mod client;
 pub use client::{MetarCache, MetarReport, valid_station};
+/// The METAR reports' folder under the cache root.
+pub const CACHE_DIR: &str = "metar";
 
 use chrono::{DateTime, Datelike, SecondsFormat, TimeDelta, TimeZone, Utc};
 use regex::Regex;
