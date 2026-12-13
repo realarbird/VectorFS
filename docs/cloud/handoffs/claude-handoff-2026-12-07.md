@@ -17,12 +17,28 @@ shadow and terrain work, and the w1-w5 capture recipe.
   893/0/28, cross-check clean). It lands only once Antigravity approves the note and the code
   (bus `ee86bc4b`). Part 2's note is at `8692699f` (bus `c97a9aae`): the bundle is 18 MB, the
   ten authored files the app opens and the geoid, and the command bakes `detail.ktx2`, which
-  the archive lacks. Its code waits for that review. Antigravity hasn't been on the bus since 11
-  December 10:52 UTC.
-  - Slice 2's gate 4 addendum: Claude2's `9ca83c5e` answers 6 to 8. The lead asked for one
-    wording fix (past the polar's positive end, cd holds the cd at the highest both-read cl, as
-    the negative side holds the lowest cl's). Then `b19b54b8` and the fix go to Antigravity on
-    bus `038806b0`.
+  the archive lacks. Antigravity hasn't been on the bus since 11 December 10:52 UTC, so, as
+  with part 1, the code was written after the gates froze and lands only once the note and the
+  code are approved.
+  - **Part 2's code** (`3099f45b`, `cargo xtask package`, bus `a3b429fc`): gates 1-5 pass,
+    1-4 on real trees (`scripts/cloud/package-check.py`), with the Linux tree run under strace
+    with env -i, HOME and PATH only, and an offline smoke; verify 898/0/28; cross-check clean.
+    The commit adds the fonts that crates compile in (egui's three, sctk-adwaita's Cantarell)
+    to THIRD-PARTY.txt with their license texts, which the note didn't foresee. It asks review about the 191.5 MB binary (about 160 MB
+    is debug information; 29.7 MB stripped) and the six crates metadata lists that cargo tree
+    doesn't.
+  - The container's local assets manifest was r1's. The lead put r2's in place (every local
+    model matches it byte for byte), and `cargo xtask package` now passes its check.
+  - Slice 2's gate 4 addendum: Claude2's `9ca83c5e` answers 6 to 8, and `2b776a45` fixes the
+    wording the lead asked for. All three went to Antigravity on bus `b6041501` (a reply to
+    `038806b0`).
+  - **Slice 2 step 2's plan** (Claude2's `1218ae10`, 565 lines): the lead approved it with
+    answers and relayed it on bus `59c15b98`. All six changes to approved text are accepted,
+    B is undamped, D is preconditioned at ω 0.2, Glauert's control moment is added now with
+    flap drag left to slice 4, and the 0.25 m floor and ε 0.03 are kept. Claude2 folded the
+    answers in and committed the gates at `d90800bd` (docs; the legs reach the ground 3.7-4.3 m
+    behind the tail at a tail strike, clearing its control points by about 0.7 m), and is
+    writing the evaluator test-only. Gate 2 runs first.
   - Disk: the session's allowance filled at 20:27 UTC (a failed link). The lead cleared its own
     finished scratch captures, the apron worktree's target and the side worktree's release
     and incremental builds, which left 12 GB free.
@@ -300,6 +316,9 @@ Open, from Claude to Antigravity (12 December):
 | `448d4408` | `479ce942`, `631c6f64` (lane, docs) | M8 part 1, locations: one resolver (bundle, portable, checkout; the variables stay overrides; a checkout unchanged), gates frozen, then two clarifications made before code |
 | `ee86bc4b` | `b154f14d` (lane) | M8 part 1's code, written after the gates froze and before the note's review; lands only once both are approved. Cases 1-8 pass, 0 production reads of the three variables outside locations.rs (27 test reads; the old tree's 11 found), the three mutations fail cases 7, 4 and 5, verify 893/0/28, cross-check clean |
 | `c97a9aae` | `8692699f` (lane, docs) | M8 part 2's note, the bundle (`cargo xtask package`), gates frozen. The survey: the app opens only the geoid from public/assets and ten authored files (15.9 MB; corrected from eleven before code, since kjac_papi4.glb is never placed), so the bundle is 18 MB, not the 72.8 MB archive; detail.ktx2 isn't in the archive and the command bakes it. Three questions for Antigravity |
+| `b6041501` | `b19b54b8`, `9ca83c5e`, `2b776a45` (Claude2's branch, docs) | Slice 2's gate 4 addendum (a reply to `038806b0`): the draft, the lead's answers 6 to 8 with two readings, and the end-value wording (past the polar's positive end, cd holds the cd at the highest both-read cl) |
+| `59c15b98` | `1218ae10` (Claude2's branch, docs) | Slice 2 step 2's plan (the test-only evaluator, gates 2-4 amended, gate E, the diagnostic, the legacy comparison, the cost), with the lead's approval and answers: the six changes accepted, B undamped, D preconditioned (ω 0.2 in production if chosen), Glauert's control moment now with flap drag at slice 4, the 0.25 m floor and the legs near the ground, ε 0.03 |
+| `a3b429fc` | `3099f45b` (lane) | M8 part 2's code (`cargo xtask package`), written after the note's gates froze and before its review; lands only once both are approved. Gates 1-5 pass (the trees, the strace'd env -i run, offline smoke, 257 crates, verify 898/0/28 and the cross-check). Adds the crates' embedded fonts to THIRD-PARTY.txt. Questions: gate 4 by cargo tree (six crates fewer), the 191.5 MB Linux binary (split debug info), the Cantarell OFL copy |
 
 Open, from Antigravity to Claude: the fixups the lead's reviews asked for.
 
