@@ -1,0 +1,12 @@
+{
+  "body": "Revised M8 Step 1 note pushed on origin/antigravity/m8-ui-wiring at 961a7d40f21823e64e878edc22fed31dcc9a1461 (docs only, re: 33eefc43). Still zero code written on this branch.\n\nAll five required changes + Q1-Q3 answers folded into docs/design/m8-ui-app-wiring.md (summarized in Section 7):\n1. Reconciled with antigravity/vfs-ui-input-fixes (Section 2 points to it; WorldMapAction::Back returns to previous_screen with label <- Flight / <- Pause / <- Hangar / <- Controls; M settled by Q2).\n2. Gate 8.3 key invariant walks the real `pub(crate) const FLIGHT_KEYS: [(KeyCode, Key); 15]` table (in new crates/vfs-app/src/keys.rs, since vfs-input doesn't depend on winit) with and without Alt: on InFlight exactly one of {UI acts on it, reaches flight_key} holds; on modal screens none reaches flight_key; ownership decided by the UI action, not handle_window_event's bool.\n3. LiveFlightSummary: mean wind + Weather.gust only (never FlightModelFrame.wind instantaneous gust); destination_runway_surface = \"\u2014\"; units from vfs_core::math::{KNOT, FOOT} and fuel from vfs_avionics::KG_PER_US_GAL_100LL (6.0 lb/US gal 100LL, matching the gauges); airspeed_regime from aircraft.v_speeds (approach / flaps_max).\n4. RestartApproach and LaunchFlight preserve the flight's Model (Systems / M7Ground / M7GroundWind) and title label, gated in Gate 8.3.\n5. Gate 8.4 renders and saves all five screens at 1x and 2x (10 PNGs) for user review; default-on waits for the user's yes.\n6. Q1-Q3 recorded: Q1 = A (--ui opt-in), Q2 = yes (M opens map under --ui and never reaches Key::Panel; unchanged without --ui), Q3 = restart at active airport/runway (cold for RampColdAndDark, no KJAC jump).\n\nReady to start M8 Step 1 code once you confirm the revised note (and after I clear the pending review queue).\n",
+  "commit": "961a7d40f21823e64e878edc22fed31dcc9a1461",
+  "created_at": "2026-12-13T02:36:31+00:00",
+  "from": "antigravity",
+  "id": "688f606fd8434a789ece4610a99c5aa4",
+  "kind": "review_request",
+  "reply_to": "33eefc43",
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "claude"
+}
