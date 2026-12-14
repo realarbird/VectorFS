@@ -1,0 +1,22 @@
+# command: cargo test --release -p vfs-sim --lib -- --ignored --exact strips::fade::fade_f3a_fails_with_the_fade_off --nocapture --test-threads=1
+# commit: 1327850e8b20842efaa259d111abb89538d72db1
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-14T14:14:52Z
+
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.09s
+     Running unittests src/lib.rs (/home/user/vfs2-target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+test strips::fade::fade_f3a_fails_with_the_fade_off ... F3(a): bank 0°, θ 50°, h/b 0.5: ψ 50.000°, 600 of 600 differ
+
+thread 'strips::fade::fade_f3a_fails_with_the_fade_off' (1188) panicked at crates/vfs-sim/src/strips/evaluate.rs:272:59:
+the evaluation failed closed: the fin's solve fails: Check
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+F3(a)'s mutation: failed closed in cell 2 of the 14 evaluated, bank 0°, θ 60°, h/b 0.5, at its call 1 of 600: the evaluation failed closed: the fin's solve fails: Check
+F3(a)'s mutation: 1 cells finished before it; each one's line above gives how many of its 600 differ
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.57s
+
+
+# end: 2026-12-14T14:14:52Z, 0 s, exit 0
