@@ -39,12 +39,17 @@ frame waits for that build.
   so it doesn't wait on a build in progress. The worker ends after that build, and its result
   goes nowhere.
 
-**Headless tools wait, as today.** `AirportController::set_wait_for_build(true)` makes
-`prepare` build inline on the render thread, exactly as `rebuild` does today. These set it:
-`--capture-airport`, `--capture-flight` and the bench (`--bench`, `--bench-suite`).
-- Their shots then depend on no thread's timing.
+**Headless tools wait, as today.** By default `prepare` builds inline on the render thread,
+exactly as `rebuild` does today. Only the window opts in to the worker, with
+`AirportController::set_build_in_background(true)`.
+- So `--capture-airport`, `--capture-flight`, the bench (`--bench`, `--bench-suite`) and the
+  crate's GPU tests keep today's path, unchanged, and their shots depend on no thread's timing.
 - `--capture-flight` has no settle loop at its shot times, so it needs this.
-- The window doesn't set it.
+- *Changed while writing the code, before any gate ran:* the note first had the headless tools
+  call `set_wait_for_build(true)`, with the worker as the default. The crate's eight GPU test
+  files draw a frame right after setting their airport, so the default stays today's, and the
+  one caller that wants the worker asks for it. No bound changes. Gate 8 reads "the default
+  (inline) mode" for "wait mode", and now also checks that no worker thread starts in it.
 
 **Settled.** `AirportController::built()` returns whether the drawn mesh is the current
 generation's. Nothing reads it in this change. It's there for a later settle check, and gate 4
@@ -78,9 +83,9 @@ to 6 need no GPU.
    `--generated-pavement painted`: two release runs of each binary, before and after, give the
    same PNGs. The capture exception (m8-pavement.md, 14 December) applies: a lone differing
    run is rerun, and the result is reported as it is.
-8. **Wait mode is today's path.** With `set_wait_for_build(true)`, the first `prepare` after a
-   generation change uploads that generation's mesh before it returns. A test counts the
-   builds and checks the drawn generation.
+8. **Wait mode is today's path.** In the default (inline) mode, the first `prepare` after a
+   generation change uploads that generation's mesh before it returns, and no worker thread is
+   started. A test counts the builds and checks the drawn generation.
 9. **Checks.** `clippy -p vfs-airport -p vfs-app --all-targets -D warnings`, fmt, the full
    verify and the cross-check are clean.
 

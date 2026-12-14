@@ -1925,6 +1925,9 @@ impl Shell {
         let (world, runway) = self.start.world()?;
         renderer.add_pass(Box::new(world::terrain(&gpu, renderer.view_layout(), world.link.clone())));
         let runways = vfs_airport::AirportPass::new(&gpu, renderer.view_layout());
+        // A frame never waits for the airport's mesh: it's built on the pass's own thread, and
+        // the last one is drawn until it's ready (docs/design/m8-airport-build.md).
+        runways.controller().set_build_in_background(true);
         self.runways = Some(runways.controller());
         renderer.add_pass(Box::new(runways));
         let view_layout = renderer.view_layout().clone();
