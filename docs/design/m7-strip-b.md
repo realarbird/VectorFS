@@ -990,8 +990,11 @@ floor doesn't act. The fin's least margin moves to 0.1951.
 - The test counts that as detection. One cell finished before it, and all 14 cells are
   evaluated, as in the gate.
 
-**Next.** The full verify, then the lead's relay to Antigravity. The residual that drops a NaN
-is a follow-up for after B lands (ruling 3). Nothing lands before Antigravity approves.
+**The full verify on the rerun's record** (`9e32bc4`) passed: 965 tests passed and 46 ignored,
+in 8 minutes.
+
+**Next.** The lead's relay to Antigravity. The residual that drops a NaN is a follow-up for
+after B lands (ruling 3, and section 8). Nothing lands before Antigravity approves.
 
 ## 8. Follow-up: the residual carries a NaN (after B, on its own review)
 
@@ -1037,6 +1040,11 @@ the solve first. On the wing at the profile's counts (16, 8 and 8):
   - The counts are those of the first run (output 19): 22,646 compared with 2,050 unsettled,
     353,248 with 728, and 191,272 with 808.
   - So no solve's convergence moved: the fix changes the residual only where it's NaN.
+- **The full verify** on the branch's head, `8fcc601`, passed: 966 tests passed (the new one
+  among them) and 46 ignored, in 7 minutes. The head holds the follow-up and two docs commits
+  on the flaps' note.
+- **The lead read it** (14 December, 15:03 UTC) and relays it to Antigravity as its own
+  request, stacked after B's, with the commits in order.
 
 ## The exploration, disclosed
 
