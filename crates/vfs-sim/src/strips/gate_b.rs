@@ -606,7 +606,10 @@ fn gate_b4_the_fin_s_floor() {
         exempt.values().sum::<usize>()
     );
 
-    // (d) Across the fin floor's start, ±1e-9 b in h, at β 10°, rudder 0, the linear start.
+    // (d) Across the fin floor's start, ±1e-9 b in h, at β 10°, rudder 0, the linear start,
+    // restated by the lead's ruling after the run (14 December): the floor's own change, the
+    // change with the fin's own floor less the change without it. Each change is reported.
+    const NAMES: [&str; 6] = ["CX", "CY", "CZ", "Cl", "Cm", "Cn"];
     let b = p.reference.span;
     for alpha_deg in [0.0, 5.0, 10.0, tail_strike_deg()] {
         let alpha = alpha_deg * DEG;
@@ -615,7 +618,7 @@ fn gate_b4_the_fin_s_floor() {
         // h₀ = d_min − min n · (e − the wing point) over the fin's and its root image's ends.
         let probe = Ground { normal, datum_height: -dot(normal, LEGACY_WING_POINT) };
         let h0 = s.floor - heights(&p, &probe).1;
-        let at = |h_over_b: f64, scratch: &mut Scratch| {
+        let at = |settings: &Settings, h_over_b: f64, scratch: &mut Scratch| {
             let pt = Point {
                 alpha_deg,
                 beta_deg: 10.0,
@@ -625,24 +628,58 @@ fn gate_b4_the_fin_s_floor() {
             };
             let input = diagnostic::input(&p, &pt);
             let (d, d_fin) = heights(&p, &input.ground.expect("a plane"));
-            let c = try_evaluate(&p, &s, &input, scratch)
+            let c = try_evaluate(&p, settings, &input, scratch)
                 .map(|out| coefficients(&p, &out, 0.5 * input.density * SPEED * SPEED));
             (c, d, d_fin)
         };
-        let (lo, d_lo, fin_lo) = at(h0 / b - 1e-9, &mut scratch);
-        let (hi, d_hi, fin_hi) = at(h0 / b + 1e-9, &mut scratch);
-        match (lo, hi) {
-            (Ok(lo), Ok(hi)) => {
-                let worst = (0..6).map(|i| (hi[i] - lo[i]).abs()).fold(0.0, f64::max);
+        let (lo_on, d_lo, fin_lo) = at(&s, h0 / b - 1e-9, &mut scratch);
+        let (hi_on, d_hi, fin_hi) = at(&s, h0 / b + 1e-9, &mut scratch);
+        let (lo_off, ..) = at(&as_it_stands, h0 / b - 1e-9, &mut scratch);
+        let (hi_off, ..) = at(&as_it_stands, h0 / b + 1e-9, &mut scratch);
+        match (lo_on, hi_on, lo_off, hi_off) {
+            (Ok(lo_on), Ok(hi_on), Ok(lo_off), Ok(hi_off)) => {
+                let on: [f64; 6] = std::array::from_fn(|i| hi_on[i] - lo_on[i]);
+                let off: [f64; 6] = std::array::from_fn(|i| hi_off[i] - lo_off[i]);
+                let floor: [f64; 6] = std::array::from_fn(|i| on[i] - off[i]);
+                // The largest |x| and where, carrying a NaN, which f64::max would drop.
+                let largest = |x: &[f64; 6]| {
+                    (0..6).fold((0.0_f64, 0), |(m, k), i| {
+                        let a = x[i].abs();
+                        if m.is_nan() {
+                            (m, k)
+                        } else if a.is_nan() || a > m {
+                            (a, i)
+                        } else {
+                            (m, k)
+                        }
+                    })
+                };
+                let ((on_max, on_at), (off_max, off_at), (worst, worst_at)) =
+                    (largest(&on), largest(&off), largest(&floor));
                 println!(
-                    "B4 (d): α {alpha_deg:.2}°: h₀/b {:.6}, d {d_lo:.6} to {d_hi:.6} m, d_fin {fin_lo:.9} to {fin_hi:.9} m; the largest change {worst:.3e}",
+                    "B4 (d): α {alpha_deg:.2}°: h₀/b {:.6}, d {d_lo:.6} to {d_hi:.6} m, d_fin {fin_lo:.9} to {fin_hi:.9} m",
                     h0 / b
                 );
-                if worst > 1e-9 || worst.is_nan() {
-                    f.push(format!("(d): α {alpha_deg}°: a coefficient changes {worst:e} over ±1e-9 b"));
+                println!(
+                    "B4 (d): α {alpha_deg:.2}°: reported: with the fin's own floor the largest change {on_max:.3e} ({}), without it {off_max:.3e} ({})",
+                    NAMES[on_at], NAMES[off_at]
+                );
+                println!(
+                    "B4 (d): α {alpha_deg:.2}°: the floor's own change, the largest {worst:.3e} ({}); by coefficient {}",
+                    NAMES[worst_at],
+                    (0..6).map(|i| format!("{} {:+.3e}", NAMES[i], floor[i])).collect::<Vec<_>>().join(", ")
+                );
+                if worst > 1e-9 || floor.iter().any(|x| x.is_nan()) {
+                    f.push(format!("(d): α {alpha_deg}°: the floor's own change is {worst:e} over ±1e-9 b"));
                 }
             }
-            (lo, hi) => f.push(format!("(d): α {alpha_deg}°: {:?}, {:?}", lo.err(), hi.err())),
+            (lo_on, hi_on, lo_off, hi_off) => f.push(format!(
+                "(d): α {alpha_deg}°: with the floor {:?}, {:?}; without it {:?}, {:?}",
+                lo_on.err(),
+                hi_on.err(),
+                lo_off.err(),
+                hi_off.err()
+            )),
         }
     }
     for x in f.iter().take(20) {

@@ -305,10 +305,62 @@ fn fade_f3a_the_scan_s_failing_cells_past_the_fade_are_free_air_s() {
     assert!(f.is_empty(), "F3(a):\n{}", f.join("\n"));
 }
 
+std::thread_local! {
+    /// F3(a)'s mutation: how many times `f3a` has asked for its settings.
+    static F3A_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The fail-closed panic's message, from `evaluate`.
+const FAILED_CLOSED: &str = "the evaluation failed closed";
+
 #[test]
 #[ignore = "F3(a)'s mutation: as long as the gate; by hand, in release, with it"]
 fn fade_f3a_fails_with_the_fade_off() {
-    assert!(!f3a(|s| Settings { leg_fade: None, ..s }).is_empty());
+    // The lead's ruling after B's run (14 December): with the fade off, B as proposed fails
+    // closed and `evaluate` panics. That panic counts as the gate failing; any other is resumed.
+    F3A_CALLS.with(|c| c.set(0));
+    let run = std::panic::catch_unwind(|| {
+        f3a(|s| {
+            F3A_CALLS.with(|c| c.set(c.get() + 1));
+            Settings { leg_fade: None, ..s }
+        })
+    });
+    match run {
+        Ok(f) => assert!(!f.is_empty()),
+        Err(payload) => {
+            let message = payload
+                .downcast_ref::<String>()
+                .map(String::as_str)
+                .or_else(|| payload.downcast_ref::<&str>().copied())
+                .unwrap_or("");
+            if !message.starts_with(FAILED_CLOSED) {
+                std::panic::resume_unwind(payload);
+            }
+            // `f3a` asks for its settings 600 times in each cell it doesn't skip, before each
+            // pair of evaluations. Its skipped cells come from its own condition.
+            let calls = F3A_CALLS.with(std::cell::Cell::get);
+            let (d, area) = the_profile();
+            let p = prepare(&at_counts(&d, 16, 8, 8), area).unwrap();
+            let evaluated: Vec<_> = CELLS[..14]
+                .iter()
+                .filter(|&&(bank, theta, h)| {
+                    let (g, lowest) = plane(&p, theta * DEG, bank * DEG, h);
+                    !(lowest <= 0.0 || legs_angle(g.normal) < LEG_FADE.1)
+                })
+                .collect();
+            let finished = calls.saturating_sub(1) / 600;
+            let (bank, theta, h) = evaluated[finished];
+            println!(
+                "F3(a)'s mutation: failed closed in cell {} of the {} evaluated, bank {bank}°, θ {theta}°, h/b {h}, at its call {} of 600: {message}",
+                finished + 1,
+                evaluated.len(),
+                calls - finished * 600
+            );
+            println!(
+                "F3(a)'s mutation: {finished} cells finished before it; each one's line above gives how many of its 600 differ"
+            );
+        }
+    }
 }
 
 // F4. The slice's landing attitudes are bit-identical.
