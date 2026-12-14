@@ -17,7 +17,7 @@ fn stream(region: VectorRegion) -> (VectorStream, SyncSender<Completed>) {
         ready: Condvar::new(),
     });
     let (send, results) = mpsc::sync_channel(RESULTS);
-    (VectorStream { shared, results, thread: None, tiles: HashMap::new(), clock: 0 }, send)
+    (VectorStream { shared, results, thread: None, tiles: HashMap::new(), clock: 0, failing: 0 }, send)
 }
 fn complete(send: &SyncSender<Completed>, epoch: u64, k: TileKey, bytes: usize) {
     let mut t = decode_tile(k, "test", &[]).unwrap();
@@ -187,6 +187,37 @@ fn terminal_errors_are_not_requeued_by_per_frame_demand() {
     s.refresh_source();
     assert_eq!(s.want([(key(), 1.0)]), 1);
     assert!(s.shared.queue.lock().unwrap().refresh_source);
+}
+
+/// docs/design/m8-data-status-2.md, gate 1: the wanted tiles that failed, each counted once.
+#[test]
+fn the_stream_counts_wanted_tiles_that_failed() {
+    let (mut s, send) = stream(VectorRegion::around(key()).unwrap());
+    let (a, b, c) = (key(), TileKey { x: key().x + 1, ..key() }, TileKey { x: key().x + 2, ..key() });
+    let all = [(a, 1.0), (b, 1.0), (c, 1.0)];
+    assert_eq!(s.want(all), 3);
+    assert_eq!(s.status().failing, 0);
+    let fail = |key, error| {
+        send.send(Completed { epoch: 0, arrival: VectorArrival { key, result: Err(error), origin: None } })
+            .unwrap()
+    };
+    fail(a, VectorError::Http("offline".into()));
+    fail(b, VectorError::RegionBudgetExceeded);
+    complete(&send, 0, c, 100);
+    assert_eq!(s.poll().len(), 3);
+    assert_eq!(s.want(all), 0);
+    let status = s.status();
+    assert_eq!(status.failing, 2);
+    assert_eq!(status.last_error, Some(VectorError::RegionBudgetExceeded.to_string()));
+    assert_eq!(s.want([(a, 1.0), (a, 2.0), (c, 1.0)]), 0);
+    assert_eq!(s.status().failing, 1, "a counted once, and b is no longer wanted");
+    let outside = TileKey { x: key().x + 100, ..key() };
+    s.shared.queue.lock().unwrap().failed.insert(outside);
+    assert_eq!(s.want([(a, 1.0), (outside, 1.0)]), 0);
+    assert_eq!(s.status().failing, 1, "a failed key outside the region isn't counted");
+    s.refresh_source();
+    assert_eq!(s.want(all), 3);
+    assert_eq!(s.status().failing, 0);
 }
 
 #[test]

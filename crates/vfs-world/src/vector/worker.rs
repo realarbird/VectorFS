@@ -69,6 +69,9 @@ pub struct VectorStatus {
     pub queued: usize,
     pub in_flight: bool,
     pub last_error: Option<String>,
+    /// The tiles the last `want` asked for that have failed and won't be asked for again
+    /// (docs/design/m8-data-status-2.md).
+    pub failing: usize,
 }
 pub struct VectorStream {
     shared: Arc<Shared>,
@@ -76,6 +79,7 @@ pub struct VectorStream {
     thread: Option<JoinHandle<()>>,
     tiles: HashMap<TileKey, (Arc<VectorTile>, u64)>,
     clock: u64,
+    failing: usize,
 }
 impl VectorStream {
     pub fn new(config: VectorConfig) -> Result<Self> {
@@ -101,12 +105,13 @@ impl VectorStream {
         let work = Arc::clone(&shared);
         let thread =
             thread::Builder::new().name("vector-scenery".into()).spawn(move || run(work, send, config))?;
-        Ok(Self { shared, results, thread: Some(thread), tiles: HashMap::new(), clock: 0 })
+        Ok(Self { shared, results, thread: Some(thread), tiles: HashMap::new(), clock: 0, failing: 0 })
     }
     /// Replaces queued demand; coalesces keys and discards work outside the explicit region.
     pub fn want(&mut self, keys: impl IntoIterator<Item = (TileKey, f32)>) -> usize {
         let mut q = self.shared.queue.lock().unwrap();
         let mut best: HashMap<TileKey, f32> = HashMap::new();
+        let mut failing = HashSet::new();
         for (key, priority) in keys {
             if !priority.is_finite() {
                 continue;
@@ -114,7 +119,11 @@ impl VectorStream {
             let Ok(key) = vector_key(key) else {
                 continue;
             };
-            if !q.region.keys.contains(&key) || q.failed.contains(&key) {
+            if !q.region.keys.contains(&key) {
+                continue;
+            }
+            if q.failed.contains(&key) {
+                failing.insert(key);
                 continue;
             }
             if self
@@ -133,6 +142,7 @@ impl VectorStream {
             let e = best.entry(key).or_insert(priority);
             *e = e.max(priority);
         }
+        self.failing = failing.len();
         q.wanted = best.into_iter().collect();
         q.wanted.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
         let n = q.wanted.len();
@@ -180,6 +190,7 @@ impl VectorStream {
             queued: q.wanted.len(),
             in_flight: q.inflight.is_some(),
             last_error: q.last_error.clone(),
+            failing: self.failing,
         }
     }
     /// Takes at most eight results. No IO or decode is performed by this nonblocking call.
