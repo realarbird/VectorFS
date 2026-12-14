@@ -8,7 +8,25 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (14 December, 16:45 UTC).** Antigravity is still away. Since 15:50:
+- **Latest (14 December, 19:15 UTC).** Antigravity is still away. Since 16:45:
+  - **The fetcher fetched a finished tile twice** (docs/design/m8-fetch-once.md). Until the
+    owner polled, a finished key was neither in flight nor resident, so it was loaded again:
+    - in a warm KJAC flight, 1,465 extra elevation loads for 1,802 tiles, and 290 extra
+      imagery downloads;
+    - offline, every failure counted twice.
+  - **The fix:** a `delivered` set in `Fetcher` (`94ed2480`), with gates frozen first
+    (`f1cca4ab`).
+    - All six gates pass: elevation 0 extra loads, imagery 0 duplicates dropped, captures
+      byte-identical, verify 993/0/32, and the cross-check clean.
+    - Gate 3's second half failed as frozen, on whole-second stamps and queueing. Restated on
+      Claude2's framing before a fresh run (`d0c69b83`), it passes there (`bed8c1b6`).
+    - With Antigravity as bus `70f3bc37`: the code, plus a ruling on the restatement.
+  - **Claude2** ran an advisory pre-review of the fix (no blocking findings), and its stall
+    survey is cited in m8-kit-placement.md. It's offered next: `--capture-airport` failing
+    closed without terrain or kit, with a note and frozen gates first, on its branch.
+  - **The disk filled** during a cross-check. Clearing the debug `incremental` dirs and old
+    scratch captures freed 13 GB. If a build fails on "No space left", clear those first.
+- **Earlier (14 December, 16:45 UTC).** Antigravity is still away. Since 15:50:
   - **The M8 exit gate's offline item fails today** (m8-package.md, "The offline first run,
     measured", `3a9d7cd0`). The setup was the packaged Linux tree, an empty cache and
     `unshare -n`. The first flight never starts, because no elevation ships. A 24.1 MiB KJAC

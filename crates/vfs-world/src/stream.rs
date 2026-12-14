@@ -294,6 +294,12 @@ impl<K: Eq + Hash> Backoff<K> {
     pub fn gave_up(&self, key: K) -> bool {
         self.failures.get(&key).is_some_and(|(count, _)| *count >= 6)
     }
+
+    /// Whether `key` has failed since it last succeeded, whether or not its retry is due
+    /// (m8-data-status.md).
+    pub fn failing(&self, key: K) -> bool {
+        self.failures.contains_key(&key)
+    }
 }
 
 /// Streams elevation into a [`WorldTerrain`]. Arrived tiles go into a working snapshot, which is
@@ -306,18 +312,43 @@ pub struct ElevationStream {
     resident: HashSet<TileKey>,
     terrain: Arc<WorldTerrain>,
     backoff: Backoff,
+    /// Wanted tiles that failed since they last succeeded, as of the last `want`.
+    failing: usize,
+    /// The last failure's text.
+    last_error: Option<String>,
 }
 
 impl ElevationStream {
     pub fn new(initial: SurfaceSnapshot, cache_root: Option<PathBuf>) -> Self {
+        Self::with_fetcher(initial, Fetcher::new(terrarium(cache_root), 4, TerrainTile::from_png_mended))
+    }
+
+    /// A stream whose tiles come from `load`, for tests.
+    #[cfg(test)]
+    pub(crate) fn with_loader(
+        initial: SurfaceSnapshot,
+        load: impl Fn(TileKey) -> Result<TerrainTile, WorldError> + Send + Sync + 'static,
+    ) -> Self {
+        Self::with_fetcher(initial, Fetcher::with_loader(1, load))
+    }
+
+    fn with_fetcher(initial: SurfaceSnapshot, fetcher: Fetcher<TerrainTile>) -> Self {
         let terrain = Arc::new(WorldTerrain::new(initial.clone()));
         Self {
-            fetcher: Fetcher::new(terrarium(cache_root), 4, TerrainTile::from_png_mended),
+            fetcher,
             resident: initial.tiles().keys().copied().collect(),
             working: initial,
             terrain,
             backoff: Backoff::default(),
+            failing: 0,
+            last_error: None,
         }
+    }
+
+    /// Wanted tiles that failed since they last succeeded, as of the last `want`, and the last
+    /// failure's text (m8-data-status.md).
+    pub fn failing(&self) -> (usize, Option<&str>) {
+        (self.failing, self.last_error.as_deref())
     }
 
     pub fn terrain(&self) -> Arc<WorldTerrain> {
@@ -350,15 +381,23 @@ impl ElevationStream {
     /// tiles are skipped.
     pub fn want(&mut self, keys: impl IntoIterator<Item = (TileKey, f32)>) -> usize {
         let mut best: HashMap<TileKey, f32> = HashMap::new();
+        let mut failing = HashSet::new();
         let now = Instant::now();
         for (key, priority) in keys {
             let key = ancestor(key, CONTACT_ZOOM);
-            if self.resident.contains(&key) || !self.backoff.may_ask_at(key, now) {
+            if self.resident.contains(&key) {
+                continue;
+            }
+            if self.backoff.failing(key) {
+                failing.insert(key);
+            }
+            if !self.backoff.may_ask_at(key, now) {
                 continue;
             }
             let entry = best.entry(key).or_insert(priority);
             *entry = entry.max(priority);
         }
+        self.failing = failing.len();
         let count = best.len();
         self.fetcher.want(best.into_iter().collect());
         count
@@ -379,7 +418,9 @@ impl ElevationStream {
                     changed = true;
                 }
                 Err(error) => {
-                    log::warn!("elevation tile {} failed: {error}", key.name());
+                    // Per tile at debug: `DataStatus` in the app says once that elevation is missing.
+                    log::debug!("elevation tile {} failed: {error}", key.name());
+                    self.last_error = Some(error.to_string());
                     self.backoff.failed(key);
                 }
             }
@@ -450,6 +491,8 @@ mod tests {
                 working: initial,
                 terrain,
                 backoff: Backoff::default(),
+                failing: 0,
+                last_error: None,
             },
             send,
         )
@@ -665,5 +708,65 @@ mod tests {
         release.send(()).unwrap();
         wait_until("the sentinel's load", || loads.count(sentinel) == 1 && !fetcher.in_flight(sentinel));
         assert_eq!(loads.count(k), 1, "k was loaded from the queue after it was polled");
+    }
+
+    /// m8-data-status.md, gate 1: `failing` holds from the first failure to the next success,
+    /// whether or not the retry is due.
+    #[test]
+    fn backoff_failing_lasts_from_a_failure_to_a_success() {
+        let key = TileKey::new(14, 3, 3).unwrap();
+        let now = Instant::now();
+        let mut backoff = Backoff::default();
+        assert!(!backoff.failing(key));
+        backoff.failed_at(key, now);
+        assert!(backoff.failing(key) && !backoff.may_ask_at(key, now));
+        assert!(backoff.may_ask_at(key, now + Duration::from_secs(4)));
+        assert!(backoff.failing(key), "still failing once its retry is due");
+        backoff.succeeded(key);
+        assert!(!backoff.failing(key));
+    }
+
+    /// m8-data-status.md, gate 1: the elevation stream counts the wanted tiles that are failing.
+    #[test]
+    fn the_elevation_stream_counts_wanted_tiles_that_are_failing() {
+        let [a, b, c] =
+            [(14, 10, 10), (14, 11, 10), (14, 12, 10)].map(|(z, x, y)| TileKey::new(z, x, y).unwrap());
+        let a_succeeds = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let mut stream = {
+            let a_succeeds = Arc::clone(&a_succeeds);
+            ElevationStream::with_loader(surface(), move |key| {
+                if key == c || (key == a && a_succeeds.load(std::sync::atomic::Ordering::SeqCst)) {
+                    Ok(tile(key, 50.0))
+                } else {
+                    Err(WorldError::Tile("offline"))
+                }
+            })
+        };
+        let all = [(a, 1.0), (b, 1.0), (c, 1.0)];
+        assert_eq!(stream.want(all), 3);
+        assert_eq!(stream.failing(), (0, None), "nothing has failed yet");
+
+        let start = Instant::now();
+        while !(stream.resident.contains(&c) && stream.backoff.failing(a) && stream.backoff.failing(b)) {
+            assert!(start.elapsed() < Duration::from_secs(10), "timed out waiting for the first results");
+            stream.pump();
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        stream.want(all);
+        assert_eq!(stream.failing(), (2, Some("invalid terrain tile: offline")));
+
+        // a's retry is due 4 s after its failure; then it loads.
+        a_succeeds.store(true, std::sync::atomic::Ordering::SeqCst);
+        while !stream.resident.contains(&a) {
+            assert!(start.elapsed() < Duration::from_secs(15), "timed out waiting for a's retry");
+            stream.want(all);
+            stream.pump();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        stream.want(all);
+        assert_eq!(stream.failing().0, 1, "b alone");
+
+        stream.want([(c, 1.0)]);
+        assert_eq!(stream.failing().0, 0, "b is no longer wanted");
     }
 }

@@ -44,6 +44,7 @@
 mod bench;
 mod cockpit;
 mod crash;
+mod data_status;
 mod dev;
 mod flight;
 mod keys;
@@ -1693,6 +1694,7 @@ fn capture_flight(
         airport: &world.airport,
         status: "paused",
         notice: flight.notice(),
+        data: world.data.line(),
         device: "Keyboard",
         pad: None,
         elevation_pending: world.elevation_pending,
@@ -2619,6 +2621,7 @@ impl Shell {
                             .then(|| self.pavement.as_ref().and_then(pavement::PavementLoad::notice))
                             .flatten()
                     }),
+                    data: world.data.line(),
                     device: &self.input.device,
                     pad: pad.as_ref(),
                     elevation_pending: world.elevation_pending,

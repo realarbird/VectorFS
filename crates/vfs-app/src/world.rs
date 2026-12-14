@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Instant;
 
 use anyhow::{Context, Result};
 use vfs_core::geodesy::destination;
@@ -11,6 +12,8 @@ use vfs_world::airports::{Airport, find_airport};
 use vfs_world::geoid::Geoid;
 use vfs_world::tiles::{CONTACT_ZOOM, TileKey};
 use vfs_world::{ElevationStream, SurfaceSnapshot, WorldTerrain};
+
+use crate::data_status::{DataStatus, Source};
 
 /// Contact tiles outrank anything the renderer asks for.
 const CONTACT_PRIORITY: f32 = 1.0e9;
@@ -23,6 +26,8 @@ pub struct World {
     pub airport: Airport,
     /// Elevation tiles asked for but not yet resident, as of the last update.
     pub elevation_pending: usize,
+    /// Which streamed data is missing, as of the last update (m8-data-status.md).
+    pub data: DataStatus,
 }
 
 /// An airport from the table by ICAO code or name.
@@ -40,7 +45,7 @@ impl World {
         surface.set_airport(&airport)?;
         let stream = ElevationStream::new(surface, crate::locations::get().cache.clone());
         let link = TerrainLink::new(stream.terrain());
-        Ok(Self { stream, link, airport, elevation_pending: usize::MAX })
+        Ok(Self { stream, link, airport, elevation_pending: usize::MAX, data: DataStatus::default() })
     }
 
     /// Moves the world to `airport`: its runways replace the old ones on the same stream, and
@@ -81,6 +86,13 @@ impl World {
         }
         self.elevation_pending = self.stream.want(wanted);
         self.stream.pump();
+        // Imagery and land cover as the terrain's last frame found them.
+        let now = Instant::now();
+        let (elevation, error) = self.stream.failing();
+        self.data.update(Source::Elevation, elevation, error, now);
+        let failing = self.link.failing();
+        self.data.update(Source::Imagery, failing.imagery, failing.imagery_error.as_deref(), now);
+        self.data.update(Source::LandCover, failing.cover, failing.cover_error.as_deref(), now);
     }
 
     pub fn settled(&self) -> bool {

@@ -183,7 +183,7 @@ Before the review request, each gate is checked against a mutation:
 0.1 s a placement on this VM. The lead still proposes no worker for now.
 
 **Claude2's stall survey, on its own VM** (14 December, a scratch timing build of the lane at
-`81009fed`, the same flight):
+`0088ffa9`, with this fix, the same flight):
 - In flight, nothing but rendering takes over 20 ms a frame.
 - The kit's first update, its first placement, takes 281 ms. After that it takes about 88 ms
   about every third frame (about 1.2 s a frame there, in software rendering) while the ground

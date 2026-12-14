@@ -1,9 +1,10 @@
 # Captures that fail closed
 
-**Status: the gates are frozen (14 December). The code follows.** Written by Claude2 for the
-lead, from the lead's finding in m8-package.md ("The offline first run", row 2). It changes
-`vfs-app` alone and no image. It's stacked on the lane head `d0c69b83`, which carries the
-fetcher fix (`94ed2480`, m8-fetch-once.md) that's still in review.
+**Status: approved by the lead and merged into the lane (14 December, `a509fc7a`).** Written
+by Claude2 for the lead, from the lead's finding in m8-package.md ("The offline first run", row
+2). It changes `vfs-app` alone and no image. The gates were frozen first (`418b50fc`), then the
+code (`ec0eed03`) and the as-run (`98f0d70b`). "The lead's answers" and "The pending-retry
+measurement" follow the as-run.
 
 ## The problem
 
@@ -229,3 +230,90 @@ and, except M5, against its gate's offline run. The code was restored after each
   - The note predicted exit 0. That assumed the before run exits 0, which it didn't (item 3).
 - **M5: `ready` for the contact tiles.** Gate 1 fails (b), as predicted. It also fails (a)'s
   count: with 5 of 9 tiles in, `ready` already held, so M5 counted 9 of 9.
+
+## The lead's answers (14 December)
+
+The lead approved the change and merged it as `a509fc7a`.
+1. **A kit that isn't built** stays a log line. A checkout without the authored assets must
+   still capture, and the package ships the kit, so a packaged run always has one.
+2. **A view that doesn't settle** stays a printed line, not a failure. Only missing data fails
+   a view.
+3. **Shots from a flight that fails its recording check:** a temporary folder, moved in only
+   once the replay passes, is right. It's a separate small change with its own gate, later.
+
+The gate 3 finding (a seed's zoom 14 tiles that end at the flight's edge fail
+`replay_identity`'s 3×3 pin) goes into m8-package.md as a requirement of its option 1.
+
+## The pending-retry measurement (14 December)
+
+The measurement planned under "Not in this change", run once as planned, on the lane at
+`a509fc7a`. Measurement only: no code is proposed here.
+
+**The probe.** A scratch release build of `a509fc7a`, never committed.
+- At each airport view's shot, after the fail-closed checks, it logs every tile each stream
+  counts as failing under m8-data-status.md's rule (wanted by the last frame, not resident, and
+  failed since it last succeeded):
+  - elevation from `ElevationStream::want`;
+  - imagery and land cover from the terrain's frame;
+  - each with its zoom, its failure count and the time to its retry.
+- It adds a `probe` beside each stream's `failing`, and nothing else.
+
+**The runs.** Ten `--capture-airport DIR --airport KJAC` runs on lavapipe, each with a fresh
+`HOME`, the authored assets, the warm cache (`/home/user/vfs-storage/cache`) and the network
+on.
+- **Five plain runs**, one after another, as they came.
+- **Five with injected failures:** a reset on every 50th socket read from the 300th, under
+  `strace -f --seccomp-bpf -e inject=recvfrom:error=ECONNRESET:when=300+50`, where `recvfrom`
+  is the socket read under std's `TcpStream`.
+  - 189 to 199 resets per run.
+  - 95 to 117 failed fetches per run (89 to 111 distinct tiles), all imagery. m8-pavement.md's
+    runs had 80 failing tiles.
+
+**The results.**
+
+| Runs | Views shot | With a tile awaiting a retry | Elevation | Imagery | Land cover |
+| --- | --- | --- | --- | --- | --- |
+| Warm | 15 | **0** | 0 | 0 | 0 |
+| Injected | 15 | **7** | 0 | 11 tiles | 0 |
+
+- **Warm:** no view was shot with a failing tile, and no fetch failed. The five runs' 30 PNGs
+  are byte-identical run to run.
+- **Injected:** 7 of the 15 views were shot with 11 imagery tiles awaiting a retry.
+
+  | Run | View | Tiles awaiting a retry (zoom/x/y, failures, retry due in) |
+  | --- | --- | --- |
+  | 1 | 02-apron | 15/6301/11973 (2, 5.2 s); 18/50434/95722 (2, 2.4 s) |
+  | 1 | 03-taxiway-a | 7/24/39 (2, 2.5 s); 12/788/1488 (2, 0.7 s); 14/3158/5978 (2, 2.5 s) |
+  | 2 | 02-apron | 12/795/1500 (2, 4.1 s) |
+  | 3 | 02-apron | 7/28/50 (2, 4.3 s) |
+  | 3 | 03-taxiway-a | 13/1573/2985 (2, 2.5 s) |
+  | 5 | 01-threshold-19 | 17/25213/47859 (2, 2.7 s) |
+  | 5 | 02-apron | 16/12612/23936 (2, 2.5 s); 18/50440/95722 (2, 1.1 s) |
+
+  - **By zoom:** 7 (2), 12 (2), 13, 14, 15, 16, 17 and 18 (2).
+  - Every one had failed twice, so it was waiting out its second wait, 8 s. Its retry was due
+    0.7 to 5.2 s after the shot.
+  - Elevation and land cover had none. With a warm cache they read from disk, so the injected
+    resets couldn't reach them. The measurement says nothing about them under failures.
+- **The images.** 2 of the injected runs' 30 PNGs differ from the warm runs'. Both are day
+  shots of views shot with a tile awaiting a retry:
+  - **Run 1's 02-apron by day:** 7 pixels, by 1 level, in one 8 by 3 pixel patch.
+  - **Run 5's 01-threshold-19 by day:** 22,192 pixels.
+    - 22,090 of them are off by 1 level, scattered over the whole frame, sky included.
+    - 25 are off by 4 to 15 levels, along the horizon.
+    - That's the pattern m8-pavement.md saw on first runs: a small change near the horizon
+      moving the auto exposure. The mean color moved by 0.001 of a level.
+  - The other 5 views shot with a tile awaiting a retry, and all 8 shot without one, match the
+    warm runs byte for byte.
+
+**What it shows.**
+- The hole is real under failures. With injected resets, about half the views were shot with
+  an imagery tile awaiting a retry, and 2 of 30 shots changed because of it.
+- It didn't show in the warm online captures: 0 of 15 views.
+- By the plan's rule, it showed only under injected failures, so it's recorded here, and
+  nothing is proposed.
+- If a byte-exact gate ever runs where imagery fails, counting tiles awaiting a retry as
+  pending in the captures' settling would close it.
+  - That's the question for later.
+  - Here the settle would have waited the 0.7 to 5.2 s left on those retries. In general it
+    could wait a full retry, 4 s after a first failure and 8 s after a second.
