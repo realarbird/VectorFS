@@ -1,7 +1,8 @@
 # Streamed data: saying what's missing
 
-**Status: proposed, 14 December, by the lead, with gates frozen before code. For Antigravity's
-review. Integration only: the notice's look and words in the UI are Antigravity's (M8 part 3).
+**Status: gates frozen (14 December, `a4dfd863`), then the code (`8b4d5fe9`). Gates 1, 2, 4,
+5 and 6 pass. Gate 3's first two checks pass, but its third fails as frozen, on buildings' lines;
+see "As run", which proposes a ruling. For Antigravity's review. Integration only: the notice's look and words in the UI are Antigravity's (M8 part 3).
 This gives the UI and the log what to say, and puts a plain line in the developer overlay until
 the UI shows it. Built on the lane after the fetcher fix (`94ed2480`, in review as bus
 `70f3bc37`), which this needs: without it, every failure is counted twice.**
@@ -50,8 +51,9 @@ source (elevation, imagery, land cover).
 - **Missing:** the source has had failing tiles continuously for `SHOW_AFTER` (10 s). A
   transient failure retries after 4 s and normally succeeds before then, so it never shows.
 - **Back:** a missing source has had none failing continuously for `CLEAR_AFTER` (5 s).
-- It's updated once a frame in `World::update`'s caller, with the time passed in, so tests drive
-  it with made-up times.
+- It's updated at the end of `World::update`, which every flight, capture and the bench call
+  once a frame. The time is passed in, so tests drive it with made-up times. *(As built: the
+  frozen text said "in `World::update`'s caller". Inside it, no call site can miss it.)*
 - It reads `missing()`: each missing source, its failing count and its last error. That's what
   the UI's notice will read. Nothing in vfs-ui changes here.
 
@@ -64,7 +66,8 @@ source (elevation, imagery, land cover).
 
 **4. The overlay.** The Flight section gets a second line under the notice:
 `Missing: elevation (412 tiles), imagery (2,600 tiles). Last error: ...`. It's the developer
-overlay only, which no capture draws.
+overlay only. *(As built: the capture flight's paused overlay shot draws it too, but only while
+something is missing, which a warm capture flight never has; see gate 4.)*
 
 **What doesn't change:** what's fetched, when, or what's drawn. Pending counts, settling, the
 capture flights' start rules, and every image stay as they are.
@@ -132,3 +135,58 @@ capture flights' start rules, and every image stay as they are.
 2. **Counting per tile, not per request.** A drawn node's imagery tile counts once however many
    nodes want it. Elevation counts at contact zoom, where its keys are fetched.
 3. **The log's words.** "streamed data missing: elevation, 412 tiles (last error: ...)".
+
+## As run (14 December)
+
+The code is `8b4d5fe9`. Gates 3 to 5 used a release build of it, the "after" build. The
+"before" build is the fetcher fix's scratch build (`94ed2480`, plus two `eprintln!` lines that
+print and change nothing else).
+
+1. **Gate 1 passes.** `backoff_failing_lasts_from_a_failure_to_a_success`,
+   `the_elevation_stream_counts_wanted_tiles_that_are_failing` (about 4 s, for a's real retry),
+   and imagery's and land cover's `..._is_failing_from_a_failure_until_a_copy_is_resident`.
+2. **Gate 2 passes.** `a_source_is_missing_after_ten_seconds_and_back_after_five_clear`,
+   `a_transient_failure_is_never_missing` and `sources_are_missing_each_on_their_own`.
+3. **Gate 3: the first two checks pass, the third fails as frozen.** The after build ran
+   offline with an empty cache: exit 1 after 202 s, "terrain under the start never arrived".
+   - **One line per source.** A second run, identical but with debug logging for the three
+     sources, timed each source's first failure:
+
+     | Source | First failure | "Missing" line | Gap | Failing tiles |
+     | --- | --- | --- | --- | --- |
+     | Elevation | 19:35:25 | 19:35:36 | 11 s | 1,191 |
+     | Imagery | 19:35:25 | 19:35:36 | 11 s | 932 |
+     | Land cover | 19:35:30 | 19:35:41 | 11 s | 3 |
+
+     Land cover was wanted, so it got its line too. Each source then got a summary line every
+     60 s.
+   - **`vfs_world::stream` logs nothing at warn,** against 7,577 lines from the fetcher fix's
+     build in the same run.
+   - **Fails as frozen: 101 warn-level lines, over the cap of 60.** The whole log is 111 lines,
+     against 21,453 for the before build, which includes its scratch lines. The 101 are:
+     - 89 from `vectorfs::scenery`: buildings' per-tile line, "vector tile z/x/y: ...";
+     - 11 from `data_status`: 3 "missing" lines and 8 summaries;
+     - 1 from egui.
+
+     The cap was set from the elevation lines alone. The lead missed buildings' 89, which are
+     in the fetcher fix's offline runs too, before and after it. Buildings are slice 2. The gate isn't
+     adjusted. **Proposed for Antigravity's ruling:** count buildings' lines apart until slice
+     2 brings buildings into `DataStatus`. Without them, the log has 12 warn lines.
+4. **Gate 4 passes.** The KJAC `--capture-flight` on the runtime cache: no "streamed data" line,
+   and the flight replays bit for bit.
+   - Terrain was ready at 33.6 s on the first run, against 17.8 s for the fetcher fix's build
+     earlier in the day. A rerun of each straight after gave 19.2 s before and 20.0 s after, so
+     the first was the machine, not the change. It's the same first-run slowness as
+     m8-pavement.md's.
+5. **Gate 5 passes.** After a warm-up capture, before twice and after twice: all six shots hash
+   `30aef432 f2a17c9c 4a09c227 927976b6 da0f1255 9988330b`, the fetcher fix's set.
+6. **Gate 6 passes.** The full `cargo xtask verify` of `8b4d5fe9`: exit 0, 1,000 passed, 0
+   failed, 32 ignored (the fetcher fix's 993 plus these 7). `scripts/cloud/cross-check.sh` is
+   clean on Windows and macOS, rechecking the three changed crates.
+
+**Mutations,** with the sources restored and checked by `cmp`:
+- **M1** (`failing` counts `Backoff`'s records alone) fails gate 1's last step: "b is no longer
+  wanted".
+- **M2** (`SHOW_AFTER` of 0) fails gate 2's transient case: missing at 0 s.
+- **M3** (elevation's per-tile line at warn) fails gate 3's second check. Its own release build,
+  run offline, logged 7,577 lines from `vfs_world::stream`.
