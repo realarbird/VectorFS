@@ -8,7 +8,7 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (14 December, 19:50 UTC).** Antigravity is still away. Since 16:45:
+- **Latest (14 December, 19:15 UTC).** Antigravity is still away. Since 16:45:
   - **The fetcher fetched a finished tile twice** (docs/design/m8-fetch-once.md). Until the
     owner polled, a finished key was neither in flight nor resident, so it was loaded again:
     - in a warm KJAC flight, 1,465 extra elevation loads for 1,802 tiles, and 290 extra
