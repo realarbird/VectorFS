@@ -29,6 +29,10 @@ const COALESCE: Duration = Duration::from_secs(1);
 /// The most `-2`, `-3`, … tried after a quarantine name that's taken.
 const MAX_SET_ASIDE: u32 = 100;
 
+/// A temporary file last changed at least this long ago is a crashed run's, and a save removes
+/// it. A newer one may be a second instance's save in progress, so it's left.
+const STALE_TEMPORARY: Duration = Duration::from_secs(600);
+
 /// Settings the store keeps. Their serialized form is a JSON object whose first field is
 /// `schema_version`, equal to [`Stored::VERSION`] in the value being saved.
 pub trait Stored: Serialize + DeserializeOwned + PartialEq + Clone + Default {
@@ -201,10 +205,14 @@ impl<T: Stored> Store<T> {
         }
         #[cfg(unix)]
         fs::File::open(dir)?.sync_all()?;
-        // A crashed run's temporary files.
+        // A crashed run's temporary files: those last changed STALE_TEMPORARY ago or more. A file
+        // whose time can't be read, or is in the future, is left.
         if let Ok(entries) = fs::read_dir(dir) {
             for entry in entries.flatten() {
-                if entry.file_name().to_str().is_some_and(|name| name.starts_with(&format!("{FILE}.tmp-"))) {
+                let temporary =
+                    entry.file_name().to_str().is_some_and(|name| name.starts_with(&format!("{FILE}.tmp-")));
+                let age = entry.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
+                if temporary && age.is_some_and(|age| age >= STALE_TEMPORARY) {
                     let _ = fs::remove_file(entry.path());
                 }
             }
@@ -506,7 +514,8 @@ mod tests {
     }
 
     /// Gate 5: a save that fails before its rename leaves the old file whole; a crashed run's
-    /// temporary file is ignored, and the next save removes it.
+    /// temporary file is ignored, and the next save removes it once it's STALE_TEMPORARY old. A
+    /// newer one, as a second instance's save in progress, is left.
     #[test]
     fn gate_5_saves_are_atomic() {
         let folder = Folder::new("atomic");
@@ -523,10 +532,24 @@ mod tests {
 
         let stale = folder.0.join(format!("{FILE}.tmp-999999"));
         fs::write(&stale, "{ half").unwrap();
+        let changed_at = |path: &Path, ago: Duration| {
+            let when = SystemTime::now() - ago;
+            fs::File::options().write(true).open(path).unwrap().set_modified(when).unwrap();
+        };
+        changed_at(&stale, STALE_TEMPORARY + Duration::from_secs(5));
+        let in_progress = folder.0.join(format!("{FILE}.tmp-999998"));
+        fs::write(&in_progress, "{ ha").unwrap();
+        changed_at(&in_progress, STALE_TEMPORARY - Duration::from_secs(60));
         let (mut store, opened) = open(&folder);
         assert_eq!(opened, Opened { settings: changed(), notice: None }, "the stale file is ignored");
         store.quit(&Prefs::default());
-        assert_eq!(folder.names(), [FILE], "and removed by the next save");
+        let in_progress_name = format!("{FILE}.tmp-999998");
+        assert_eq!(
+            folder.names(),
+            [FILE, in_progress_name.as_str()],
+            "the stale file is removed by the next save, and the newer one left"
+        );
+        assert_eq!(fs::read(&in_progress).unwrap(), b"{ ha");
         assert_eq!(open(&folder).1.settings, Prefs::default());
     }
 
