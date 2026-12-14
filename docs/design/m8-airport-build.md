@@ -101,6 +101,8 @@ Each of gates 2 to 6 and 8 is checked against a mutation before the review reque
 
 - Moving the kit's placement (`kit.rs`) off the render thread. It's cheaper and isn't measured
   here.
+  - *14 December, measured:* it isn't cheaper. It takes about 0.65 s a placement, and at KJAC
+    it recurs all through a flight. See m8-kit-placement.md.
 - Settling the window's flight start on `built()`.
 - Any change to what the mesh is or how it's laid.
 
