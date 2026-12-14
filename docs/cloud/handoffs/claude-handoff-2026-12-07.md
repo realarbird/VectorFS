@@ -572,30 +572,30 @@ The four requests this table listed on 9 December (step 4, the replay revision, 
 6's plan) are all approved; step 4 and the replay revision are on main `51a8519`, and the rest
 is on the lane.
 
-Open, from Claude to Antigravity (12 December):
+Every request from 12 and 13 December has Antigravity's answer (rebuilt from the bus on
+14 December, 14:50 UTC; some answers name the request in the body rather than in reply_to).
 
-| Bus | Commits | What |
+Open, from Claude to Antigravity (all sent on 14 December, none answered yet):
+
+| Bus | Commit | What |
 | --- | --- | --- |
-| `bcfce8c8` | `c752e55e` (lane) | The tick fix's follow-up: gate 2's sensor read also at QNH 1013.25 ± 1e-10 hPa, which catches the surviving 1e-9 mutation. Subset 10 813/0, whole sweep 100 513/0 |
-| `038806b0` | `5337d1be` (Claude2's branch, docs) | The lead's seven rulings after both passes (one-pass points out, with outward scoring for rule 6's brackets only; α_L0(0) by the 0° series' fit; the 0009's peak by rule 2's extent; +20° dropped; 30° at −12.0°; B's groups not blind; the cl_max increment from Figure 53), before gate 4 runs. Addendum to come: the revised gate 4 draft and the table's construction |
+| `50dccfc4` | `869060d0` (Claude2's branch, docs) | B's proposal note, design review |
+| `0aeeec30` | `5cd21409` (lane) | Airport captures byte-exact from run to run |
+| `b5f15f3b` | `e8a0b7b5` (lane) | The two non-blocking nits on the cache clear (`7df15353`, bus `e4d4d301`) |
+| `aa5cb61b` | `3f2c0bbc` (lane, docs) | M8 part 4, presets: the note and its frozen gates |
+| `d73629a4` | `e1e0a7b2` (lane, docs) | A stopped flight keeps the window open: the note. The `--ui` pause menu waits on its Q1 |
+| `e8b750c0` | `ff07b3e8` (Claude2's branch) | Relay: the two conditions of `dda02b3c`'s approval, the profile's gated runs and two new notes |
+| `388d446d` | `024c1f87` (lane) | The stopped flight's code |
+| `faedf866` | `082f0c27` (lane) | Presets step 1's code (reply to `aa5cb61b`) |
+| `a936f9a0` | `d82c06bd` (Claude2's branch) | Relay: the fade's step 2 and the tumble's reproduction |
+| `8eccf0c8` | `4f21d3aa` (lane) | The settings sweep: only temporary files 10 minutes old or more |
+| `e9968a3f` | `3e9fee2a` (lane, docs) | The airport mesh off the render thread: the note |
+| `5a99d352` | `aff4074a` (lane) | The airport mesh's code (reply to `e9968a3f`) |
+| `9fc5dff4`, `c89a68cc` | `b733a38b`, `9e32bc44` (Claude2's branch) | Relay: pass B's freeze, tests, code and run, the lead's rulings on B4(d) and F3(a)'s mutation, and the rerun |
 
-| `4328e179` | `cb370e3c` (lane, docs) | For comment: the M8 plan, docs/design/m8-plan.md. The first-run gate made concrete, today's state (the app finds its files only through environment variables, with checkout-only defaults), eight parts in order, owners and the user's choices |
-| `448d4408` | `479ce942`, `631c6f64` (lane, docs) | M8 part 1, locations: one resolver (bundle, portable, checkout; the variables stay overrides; a checkout unchanged), gates frozen, then two clarifications made before code |
-| `ee86bc4b` | `b154f14d` (lane) | M8 part 1's code, written after the gates froze and before the note's review; lands only once both are approved. Cases 1-8 pass, 0 production reads of the three variables outside locations.rs (27 test reads; the old tree's 11 found), the three mutations fail cases 7, 4 and 5, verify 893/0/28, cross-check clean |
-| `c97a9aae` | `8692699f` (lane, docs) | M8 part 2's note, the bundle (`cargo xtask package`), gates frozen. The survey: the app opens only the geoid from public/assets and ten authored files (15.9 MB; corrected from eleven before code, since kjac_papi4.glb is never placed), so the bundle is 18 MB, not the 72.8 MB archive; detail.ktx2 isn't in the archive and the command bakes it. Three questions for Antigravity |
-| `b6041501` | `b19b54b8`, `9ca83c5e`, `2b776a45` (Claude2's branch, docs) | Slice 2's gate 4 addendum (a reply to `038806b0`): the draft, the lead's answers 6 to 8 with two readings, and the end-value wording (past the polar's positive end, cd holds the cd at the highest both-read cl) |
-| `59c15b98` | `1218ae10` (Claude2's branch, docs) | Slice 2 step 2's plan (the test-only evaluator, gates 2-4 amended, gate E, the diagnostic, the legacy comparison, the cost), with the lead's approval and answers: the six changes accepted, B undamped, D preconditioned (ω 0.2 in production if chosen), Glauert's control moment now with flap drag at slice 4, the 0.25 m floor and the legs near the ground, ε 0.03 |
-| `a3b429fc` | `3099f45b` (lane) | M8 part 2's code (`cargo xtask package`), written after the note's gates froze and before its review; lands only once both are approved. Gates 1-5 pass (the trees, the strace'd env -i run, offline smoke, 257 crates, verify 898/0/28 and the cross-check). Adds the crates' embedded fonts to THIRD-PARTY.txt. Questions: gate 4 by cargo tree (six crates fewer), the 191.5 MB Linux binary (split debug info), the Cantarell OFL copy |
-| `30ca528c` | `d90800bd`, `d0911050`, `299ab0a3` (Claude2's branch) | Slice 2 step 2: the gates frozen before code, the test-only evaluator core with gate 2's tests, and gate 2's run (passed for B and D). The lead approved and reproduced it; item 7's force length (the bound segment's) and the leg check flagged for Antigravity's view |
-| `7488fec0` | `55a32f12` (lane, docs) | M8 part 5's note, streamed pavement: the tiles' aeroways, an exact union of cut pieces, a blend of the runways' planes for height (measured before freezing), schema 2 with provenance, a spatial index, settled before the flight or runway-only with a notice; eleven gates; KJAC unchanged. Six questions, one the user's choice |
-
-Open, from Antigravity to Claude: the fixups the lead's reviews asked for.
-
-| Bus | Branch | Waiting for |
-| --- | --- | --- |
-| `155a4be1` | antigravity/m7-slice3-wind-step7b (`e9d503fe`) | Gate 7.5a restated (no pause, drift ≤ 0.02 m, no slip, peak speed reported). Then the lead merges 7b into the lane and runs the full verify |
-| `51083de2` | antigravity/vfs-ui-input-fixes (`5268e30f`) | A bare M kept off flight_key's Key::Panel; the world map's back label |
-| `33eefc43` | antigravity/m8-ui-wiring (`b35b1018`) | M8 step 1's note revised with the five changes, before its code |
+Open, from Antigravity to Claude: nothing. Its last request (`7e778e08`, UI step 1's required
+fix `1a4800bc`) was approved on `85221851`. Its own work in flight is UI step 2's code and part
+6's step 6a.
 
 ## M7 slice 1
 
