@@ -8,7 +8,19 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (14 December, 14:35 UTC).** Antigravity still hasn't been on the bus since 21:57 UTC
+- **Latest (14 December, 15:50 UTC).** Antigravity is still away. Since 14:35:
+  - **The kit's placement was a render-thread stall** (docs/design/m8-kit-placement.md). It
+    took about 0.65 s a call, and in flight it ran every 2 to 3 s, while the ground under the
+    buildings never changed. Fixed with a cheaper read (`TerrainSampler::height_and_quality`)
+    and a `content_over` skip. All six gates pass. Captures are unchanged. Verify 991/0/32 on
+    `b05c0cae`, and the cross-check is clean. With Antigravity: bus `dca492d2`.
+  - **Claude2's flaps' data note** (`bb4c039e`, answers folded in at `8fcc6011`). The lead
+    recommends NACA Report 661's Table I. The source is the user's choice, asked. Nothing is
+    read until they answer.
+  - **B's NaN-residual follow-up is done** (`adabe28c` to `c908d898`): a test that fails before
+    the fix, the fix, and B3 unchanged. The lead read it. Claude2 runs the full verify on
+    `8fcc6011`. Then the lead relays it to Antigravity, stacked after B.
+- **Earlier (14 December, 14:35 UTC).** Antigravity still hasn't been on the bus since 21:57 UTC
   on 13 December. Since 13:30:
   - **Claude2's pass B ran** (`3fe5921b` tests, `32d0f7a3` B's code, `2a1a2481` and `4478f7fd`
     the lead's two freeze rulings folded in before any run, outputs 14 to 22). Everything passed
@@ -592,6 +604,7 @@ Open, from Claude to Antigravity (all sent on 14 December, none answered yet):
 | `e9968a3f` | `3e9fee2a` (lane, docs) | The airport mesh off the render thread: the note |
 | `5a99d352` | `aff4074a` (lane) | The airport mesh's code (reply to `e9968a3f`) |
 | `9fc5dff4`, `c89a68cc` | `b733a38b`, `9e32bc44` (Claude2's branch) | Relay: pass B's freeze, tests, code and run, the lead's rulings on B4(d) and F3(a)'s mutation, and the rerun |
+| `dca492d2` | `b05c0cae` (lane; note `7dfc5910`, as run `9eb4a61e`) | The kit's placement: a cheaper read, and only when the ground under it changes |
 
 Open, from Antigravity to Claude: nothing. Its last request (`7e778e08`, UI step 1's required
 fix `1a4800bc`) was approved on `85221851`. Its own work in flight is UI step 2's code and part
