@@ -318,7 +318,7 @@ pub(crate) fn formulations() -> [(&'static str, Settings); 4] {
     ]
 }
 
-const STARTS: [Start; 3] = [Start::Linear, Start::Zero, Start::Decoupled];
+pub(crate) const STARTS: [Start; 3] = [Start::Linear, Start::Zero, Start::Decoupled];
 
 /// What one formulation's run found on a set of points.
 #[derive(Clone, Debug, Default)]

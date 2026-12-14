@@ -2,7 +2,7 @@
 //! solves in order (the wing alone, then the tail, then the fin) and the forces and moments.
 use vfs_core::fdlibm::oracle as fdlibm;
 use vfs_core::flight_model::StripControl;
-use vfs_core::math::{Vec3, add, clamp, cross, dot, scale, smoothstep, sub};
+use vfs_core::math::{DEG, Vec3, add, clamp, cross, dot, scale, smoothstep, sub};
 
 use super::geometry::{FIN, Prepared, Strip, System, TAIL, WING, length};
 use super::section::SectionSettings;
@@ -59,6 +59,9 @@ pub(crate) struct Settings {
     pub(crate) start: Start,
     /// The images fade out from 1.5 to 2 spans of the wing's mean point's height.
     pub(crate) fade_spans: (f64, f64),
+    /// The images fade out as the real legs head into the plane, from ψ₀ to ψ₁, radians
+    /// (m7-strip-fade.md). `None` only as gate F4's reference and in the fade's mutations.
+    pub(crate) leg_fade: Option<(f64, f64)>,
     /// d_min, the image floor (question 4).
     pub(crate) floor: f64,
     /// The floor's d counts the fin's root image's ends too. Off, as reading 3 has it; on only
@@ -67,6 +70,27 @@ pub(crate) struct Settings {
     /// ε, the tail's and fin's bound (question 5).
     pub(crate) epsilon: f64,
     pub(crate) section: SectionSettings,
+}
+
+/// The legs' fade's band, ψ₀ 25° and ψ₁ 40°, Estimated (m7-strip-fade.md, section 2).
+pub(crate) const LEG_FADE: (f64, f64) = (25.0 * DEG, 40.0 * DEG);
+
+/// ψ, the angle at which the real legs, along body −x, head into the plane whose upward unit
+/// normal is `normal`: sin ψ = −n̂ · aft. Positive with the nose above the plane.
+pub(crate) fn legs_angle(normal: Vec3) -> f64 {
+    fdlibm::asin(clamp(-dot(normal, AFT), -1.0, 1.0))
+}
+
+/// v(ψ): 1 at and below ψ₀, 0 at and above ψ₁, and 1 − smoothstep between, written as three
+/// branches so the ends are exact by construction (the lead's note 2).
+pub(crate) fn legs_weight(psi: f64, (from, to): (f64, f64)) -> f64 {
+    if psi <= from {
+        1.0
+    } else if psi >= to {
+        0.0
+    } else {
+        1.0 - smoothstep(from, to, psi)
+    }
 }
 
 /// K(ω) = ⌈ln 1e-8 / ln(1 − ω)⌉ (item 5).
@@ -80,6 +104,7 @@ impl Settings {
             formulation,
             start: Start::Linear,
             fade_spans: (1.5, 2.0),
+            leg_fade: Some(LEG_FADE),
             floor: 0.25,
             floor_counts_root_images: false,
             epsilon: 0.03,
@@ -143,7 +168,11 @@ fn images(p: &Prepared, s: &Settings, ground: Option<Ground>) -> Option<Images> 
     let plane = Mirror { normal: g.normal, datum_height: g.datum_height };
     let b = p.reference.span;
     let h = plane.height(p.reference.mean_point);
-    let weight = 1.0 - smoothstep(s.fade_spans.0 * b, s.fade_spans.1 * b, h);
+    let mut weight = 1.0 - smoothstep(s.fade_spans.0 * b, s.fade_spans.1 * b, h);
+    // The legs' fade multiplies the height's before the test for 0 (m7-strip-fade.md).
+    if let Some(band) = s.leg_fade {
+        weight *= legs_weight(legs_angle(g.normal), band);
+    }
     if weight == 0.0 {
         return None;
     }

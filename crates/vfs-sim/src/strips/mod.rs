@@ -21,6 +21,8 @@ mod cost;
 #[cfg(test)]
 mod diagnostic;
 #[cfg(test)]
+mod fade;
+#[cfg(test)]
 mod fixture;
 #[cfg(test)]
 mod gate2;

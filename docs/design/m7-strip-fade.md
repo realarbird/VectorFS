@@ -197,6 +197,67 @@ Step 2 of the order goes ahead: the fade's code and F1, F3(a) and F4 as tests, c
 before the one run. Antigravity reviews this note in the same relay as gate 4's chain, and
 nothing lands before its approval.
 
+## Step 2: the code and F1, F3(a) and F4 (14 December)
+
+Committed together, test-only, before any of them runs. The run follows, with its output
+committed before it's read.
+
+**The code,** in `strips/evaluate.rs`:
+- `LEG_FADE`, (25°, 40°) in radians. `Settings::bounded()` and `Settings::damped(ω)` both
+  carry `leg_fade: Some(LEG_FADE)`.
+- `legs_angle(n̂)` gives ψ = asin(clamp(−n̂ · aft, −1, 1)) with fdlibm's `asin`.
+- `legs_weight(ψ, band)` gives v, with three branches: 1 at and below ψ₀, 0 at and above ψ₁,
+  and 1 − smoothstep between.
+- In `images`, v multiplies the height's w before the test for 0. With `None`, the code
+  takes the path it took before.
+- One visibility change: the diagnostic's `STARTS` becomes `pub(crate)`, so F4 can use the
+  diagnostic's own three starts.
+
+**The tests,** in `strips/fade.rs`, with each gate's mutations as tests that must fail it:
+- F1, `fade_f1_is_continuous_in_the_legs_angle`. Its mutations are
+  `fade_f1_fails_with_the_angle_s_sign_flipped` and `fade_f1_fails_with_a_step_at_psi_0`. F1
+  takes the angle and the weight as functions, so a mutation can stand in for either.
+- F3(a), `fade_f3a_the_scan_s_failing_cells_past_the_fade_are_free_air_s`. Its mutation is
+  `fade_f3a_fails_with_the_fade_off`.
+- F4, `fade_f4_the_slice_s_landing_attitudes_are_bit_identical`. Its mutation is
+  `fade_f4_fails_with_psi_0_at_10_degrees`.
+- One more, not a gate: `fade_every_formulation_carries_the_band` pins `LEG_FADE` and checks
+  that the four formulations' settings carry it. It's kept out of the gates so the gates'
+  mutations fail on the evaluations, not on that pin.
+- F1 runs with the other tests. F3(a), F4 and their mutations take about 16,800 and 47,000
+  evaluations under B and D. They're `#[ignore]`d and run by hand in release, as the
+  diagnostic and gate E's item 5 were.
+
+**How the tests read the note, disclosed before the run.** None of this changes a gate.
+- **The seed.** Section 3 says the draws are made "in the order the gates are listed". Each
+  gate's test starts its own SplitMix64 at 0x5EED_FADE, and draws in the order its own text
+  lists. F2 and F3(b) run later, with B's gates. One stream through F2 to F4 would make F4's
+  landing draws depend on F2's 400 draws and on F3(b)'s grid. F3(b)'s draws for the 15 cells
+  will start at the seed as well, so its first 14 cells get the flows F3(a) drew.
+- **A flow** is drawn in the note's order. First come six normals, by Box and Muller with
+  fdlibm's `log` and `cos`, normalized and scaled to 40 m/s: the first three give V and the
+  last three ω b/2. Then the elevator, aileron, rudder and trim, uniform in [−1, 1], and the
+  flaps, uniform in [0, 1].
+- **Clear of the plane** means every bound segment end strictly above it.
+- **F3(a)** runs at the profile's counts (16, 8 and 8), as the scan did. It checks first that
+  each of its 14 cells is clear of the plane with ψ at or above ψ₁, and fails if one isn't.
+  It compares what the note names: the force, the moment, the warning and every field of every
+  strip's record.
+- **F4** compares every field of every strip's record and every solve's report: the residuals,
+  iterations, factorizations, active count and status. Equal force and moment bits give equal
+  coefficients. Each side has its own scratch, so they see the same sequence of inputs. Its
+  inputs:
+  - the diagnostic's slice, all 1,275 points including its free-air ones, with
+    `diagnostic::input`, from the three starts, at (16, 8, 8);
+  - slice gate 4's six ground cases, through `cases::input`, at its three counts;
+  - item 6's ground inputs as `checks::ground` builds them, on the profile as prepared
+    there: h 2, 2.5 and 4 b and 0.1 b at bank 0, and ±10⁻⁹ b about 1.5 b, 2 b and the floor's
+    start at bank 60°;
+  - the 2,000 landing draws, at (16, 8, 8). Each draw is θ, the bank and h/b, drawn again
+    until clear, and then its flow.
+  - Every input runs under `formulations()`: B with K_B 16, and D at ω 0.05, 0.1 and 0.2. Each
+    is compared with itself under `leg_fade: None`.
+
 ## The exploration, disclosed
 
 - **Where it ran:** the throwaway worktree of B's exploration, detached at `4a7e572`, with
