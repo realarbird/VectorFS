@@ -35,7 +35,7 @@ In `vfs-app` only.
 1. **`--capture-airport` checks each view before shooting it.** After the view's settling (as
    now, quiet or out of time), and before its two shots are saved:
    - **Terrain:** every contact-zoom (14) elevation tile that `World::update` asks for around
-     the view (`world.rs`, `contact_tiles`: the tile under it and its eight neighbours) is
+     the view (`world.rs`, `contact_tiles`: the tile under it and its eight neighbors) is
      resident in the published snapshot.
    - **The kit:** at an airport whose kit is loaded (KJAC), the kit is placed whole: placed
      structures equal the layout's (`AirportKit`'s expected count).
@@ -147,3 +147,85 @@ in a scratch build, with no code proposed:
 2. **A view that doesn't settle.** A view that runs out its 180 s with tiles still building is
    shot, as now (Antigravity's two-thread host relies on it). Should a gate's capture fail
    there too? Not changed here.
+3. **Shots from a flight that fails its recording check.** Gate 3's before run and M4 wrote
+   four shots, then exited 1 at the recording check. The shots stay in the folder. A caller
+   that checks the exit code is safe. One that only looks for PNGs isn't. Should the flight
+   capture write its shots somewhere temporary and move them in only once the replay passes?
+   Not changed here.
+
+## As run (14 December)
+
+The change is `ec0eed03`. The runs used two release builds on lavapipe: before, from the lane
+head `d0c69b83`, and after, from `ec0eed03`. Each run had a fresh `HOME`, the authored assets,
+and the cache its gate names.
+
+1. **Gate 1 passes.** These are the six tests in `vfs-app`:
+   - (a) `a_view_s_contact_tiles_are_counted_as_they_arrive` and
+     `a_view_without_all_its_contact_tiles_is_not_shot`;
+   - (b) `a_runway_patch_is_ready_but_isn_t_elevation`;
+   - (c) `a_view_at_kjac_without_its_whole_kit_is_not_shot`;
+   - (d) `a_view_not_shot_says_why` and `a_flight_that_never_released_says_why`.
+2. **Gate 2 passes.**
+   - **After:** it exits 1 after 182 s, and the folder has no PNG. The error is "01-threshold-19:
+     not shot: 0 of 9 zoom 14 elevation tiles around the view arrived; KJAC's kit placed 0 of 7
+     structures".
+   - **Before:** it exits 0 after 315 s with six PNGs. That's row 2. The first view logged "not
+     settled after 181 s" with 10 vector tiles queued, and the kit stayed waiting for terrain.
+3. **Gate 3 passes.**
+   - **After:** it exits 1 after 202 s, and the folder has no PNG. The error is "KJAC's kit was
+     never placed (0 of 7 structures)". It doesn't name the terrain.
+   - **Before: it didn't exit 0, as the note expected.**
+     - Terrain was ready after 180.6 s, which is the buildings limit.
+     - The kit stayed at 0 of 7 placed.
+     - The flight wrote four shots, from 0 to 30 s.
+     - Then it exited 1 at the recording check: "recording is not replayable: terrain
+       14/3153/5979 had no complete content identity at tick 774".
+   - **Why:** a contact point's replay identity (`SurfaceSnapshot::replay_identity`) pins the
+     nine zoom 14 tiles around the point's own tile.
+     - 14/3153/5979 is on the southern edge of the seed. The tiles south of it, at y 5980,
+       weren't seeded.
+     - Once the aircraft rolled onto that tile, its identity was incomplete.
+   - **So before the change**, this offline run did fail, but:
+     - only after it had written shots;
+     - because of the seed's edge, not because the kit was missing.
+   - The gate stands as frozen; only the note's guess about the before run was wrong.
+4. **Gate 4 passes.** The three runs were warm and online:
+
+   | Run | Binary | Exit | Time | PNGs |
+   | --- | --- | --- | --- | --- |
+   | Warm-up | before | 0 | 159 s | 6 |
+   | Before | before | 0 | 134 s | 6 |
+   | After | after | 0 | 135 s | 6 |
+
+   - Each of the after run's three views logged "9 of 9 contact tiles resident; kit 7 of 7
+     placed".
+   - All six PNGs are byte-identical between before and after.
+   - The warm-up's PNGs differ from before's in four of six: 01 day and night, 02 day and 03
+     day. That's what the warm-up is for.
+5. **Gate 5 passes.** The after flight, warm and online:
+   - it exited 0 after 316 s, with 11 PNGs;
+   - the kit was placed 7 s after launch;
+   - terrain was ready, and the flight released, at 27.7 s;
+   - it "replayed 3772 ticks to the same state, bit for bit".
+6. **`cargo fmt --check` is clean, and `cargo clippy -p vfs-app --all-targets -D warnings`
+   passes.** The full `cargo xtask verify` on `ec0eed03` exits 0: 999 passed, 0 failed, 32
+   ignored. That's 993 at `94ed2480` plus the six new tests. The cross-check is the lead's.
+
+**Mutations.** Each one was applied to `ec0eed03` and built. It ran against gate 1's six tests
+and, except M5, against its gate's offline run. The code was restored after each.
+
+- **M1: no terrain check.** Gate 1 fails (a) and (d). Gate 2 fails: it exits 1 after 182 s
+  with no PNG, and the error is "01-threshold-19: not shot: KJAC's kit placed 0 of 7
+  structures", without the terrain. As predicted.
+- **M2: no kit check.** Gate 1 fails (c) and (d). Gate 2 fails: it exits 1 after 182 s with no
+  PNG, and the error is "01-threshold-19: not shot: 0 of 9 zoom 14 elevation tiles around the
+  view arrived", without the kit. As predicted.
+- **M3: neither check.** Gate 1 fails (a), (c) and (d). Gate 2 fails: it exits 0 after 324 s
+  with six PNGs, as before. As predicted.
+- **M4: the release ignores the kit.** Gate 1 passes. Gate 3 fails, but not as predicted:
+  - It exits 1 after 213 s with four PNGs. The error is the before run's ("recording is not
+    replayable: terrain 14/3153/5979 had no complete content identity at tick 774"), and it
+    doesn't name the kit.
+  - The note predicted exit 0. That assumed the before run exits 0, which it didn't (item 3).
+- **M5: `ready` for the contact tiles.** Gate 1 fails (b), as predicted. It also fails (a)'s
+  count: with 5 of 9 tiles in, `ready` already held, so M5 counted 9 of 9.
