@@ -258,6 +258,30 @@ committed before it's read.
   - Every input runs under `formulations()`: B with K_B 16, and D at ω 0.05, 0.1 and 0.2. Each
     is compared with itself under `leg_fade: None`.
 
+**The run: passed.** It ran once on `6ec6c59` at 01:09 UTC, 14 December, in release, with the
+ignored gates and their mutations. Its output is
+`docs/design/m7-strip-runs/13-fade-gates-release.txt`, committed verbatim at `f9f797b` before
+it was read. All 8 tests passed in 97 s.
+- **F1:** v doesn't rise over the 10,001 angles, and its largest change between neighbors
+  reaches the slope bound, within the 10⁻¹⁵ allowed, at smoothstep's steepest point. ψ is θ
+  within 1.8 × 10⁻¹⁵ rad from −89° to 89°. Both mutations fail it:
+  - with the sign flipped, ψ is off by up to 3.1 rad;
+  - the step jumps once, by 5,882 times the bound.
+- **F3(a):** all 14 cells are clear of the plane with ψ from 58.5° to 90°. Each has 300 flows
+  under B and D at ω 0.1, 8,400 comparisons with free air in all, and none differ. With the
+  fade off, all 600 differ in every cell.
+- **F4:** 23,412 comparisons, none different:
+  - the diagnostic's slice, 15,300;
+  - slice gate 4's ground cases, 24 at each of its three counts;
+  - item 6's ground inputs, 40;
+  - the landing draws, 8,000. The largest ψ was 19.77°. To get 2,000 clear of the plane, 1,009
+    draws were drawn again: at h/b 0.1, a 30° bank puts a wingtip through the plane.
+- **F4's mutation,** ψ₀ at 10°, fails it on the inputs that reach past 10°: 4,320 of the
+  slice's comparisons differ, and 1,952 of the landing draws'. Slice gate 4's cases (ψ up to
+  4°) and item 6's (ψ 0) still match, as they should.
+- **Next,** as the order has it: B's gates freeze, with F2 and F3(b) among them. Nothing lands
+  before Antigravity approves.
+
 ## The exploration, disclosed
 
 - **Where it ran:** the throwaway worktree of B's exploration, detached at `4a7e572`, with
