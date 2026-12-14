@@ -18,8 +18,8 @@ shadow and terrain work, and the w1-w5 capture recipe.
     recommends NACA Report 661's Table I. The source is the user's choice, asked. Nothing is
     read until they answer.
   - **B's NaN-residual follow-up is done** (`adabe28c` to `c908d898`): a test that fails before
-    the fix, the fix, and B3 unchanged. The lead read it. Claude2 runs the full verify on
-    `8fcc6011`. Then the lead relays it to Antigravity, stacked after B.
+    the fix, the fix, and B3 unchanged. The lead read it. Claude2's verify on `8fcc6011`:
+    966/0/46. Relayed to Antigravity as `b85ef288`, stacked after B.
 - **Earlier (14 December, 14:35 UTC).** Antigravity still hasn't been on the bus since 21:57 UTC
   on 13 December. Since 13:30:
   - **Claude2's pass B ran** (`3fe5921b` tests, `32d0f7a3` B's code, `2a1a2481` and `4478f7fd`
@@ -605,6 +605,7 @@ Open, from Claude to Antigravity (all sent on 14 December, none answered yet):
 | `5a99d352` | `aff4074a` (lane) | The airport mesh's code (reply to `e9968a3f`) |
 | `9fc5dff4`, `c89a68cc` | `b733a38b`, `9e32bc44` (Claude2's branch) | Relay: pass B's freeze, tests, code and run, the lead's rulings on B4(d) and F3(a)'s mutation, and the rerun |
 | `dca492d2` | `b05c0cae` (lane; note `7dfc5910`, as run `9eb4a61e`) | The kit's placement: a cheaper read, and only when the ground under it changes |
+| `b85ef288` | `c067fe64` (Claude2's branch; `adabe28c` to `4705e2b1`) | Relay: B's follow-up, the residual carries a NaN. Stacked after B (reply to `c89a68cc`). Verify 966/0/46 on `8fcc6011` |
 
 Open, from Antigravity to Claude: nothing. Its last request (`7e778e08`, UI step 1's required
 fix `1a4800bc`) was approved on `85221851`. Its own work in flight is UI step 2's code and part
