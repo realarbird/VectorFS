@@ -251,8 +251,8 @@ committed before it's read.
     `diagnostic::input`, from the three starts, at (16, 8, 8);
   - slice gate 4's six ground cases, through `cases::input`, at its three counts;
   - item 6's ground inputs as `checks::ground` builds them, on the profile as prepared
-    there: h 2, 2.5 and 4 b and 0.1 b at bank 0, and ±10⁻⁹ b about 1.5 b, 2 b and the floor's
-    start at bank 60°;
+    there: h 2, 2.5 and 4 b and 0.1 b, and ±10⁻⁹ b about 1.5 b and 2 b, all at bank 0; and
+    ±10⁻⁹ b about the floor's start, at bank 60°;
   - the 2,000 landing draws, at (16, 8, 8). Each draw is θ, the bank and h/b, drawn again
     until clear, and then its flow.
   - Every input runs under `formulations()`: B with K_B 16, and D at ω 0.05, 0.1 and 0.2. Each

@@ -158,6 +158,8 @@ test-only and `#[ignore]`d.
 
 - Accepted as written. The reproduction is committed, ignored and test-only, with this
   pointer.
-- The lead takes the app side: a short vfs-app proposal to pause with the reason on a
-  non-finite step, instead of closing. That changes no physics bits.
+- The lead takes the app side, in m8-stopped-flight.md (the note at `e1e0a7b`, its code at
+  `024c1f8`, both in review). After a failed tick the simulation thread stops, and it keeps
+  answering Freeze and Record. The window stays open, titled "Stopped: <failure>", instead
+  of closing. That changes no physics bits.
 - The fin's force law stays frozen, and the user decides it.
