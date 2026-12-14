@@ -182,6 +182,15 @@ Before the review request, each gate is checked against a mutation:
 **Question 1, measured:** in this flight, the kit is placed only before release, at about
 0.1 s a placement on this VM. The lead still proposes no worker for now.
 
+**Claude2's stall survey, on its own VM** (14 December, a scratch timing build of the lane at
+`81009fed`, the same flight):
+- In flight, nothing but rendering takes over 20 ms a frame.
+- The kit's first update, its first placement, takes 281 ms. After that it takes about 88 ms
+  about every third frame (about 1.2 s a frame there, in software rendering) while the ground
+  under KJAC still refines, and stops once terrain is ready.
+- So in a window at 60 fps, expect about an 88 ms hitch every 2 s (`REPLACE_INTERVAL`), only
+  while the flight waits for terrain.
+
 ## Questions for review
 
 1. **A worker thread after this?** The lead proposes not now: what's left runs only while the

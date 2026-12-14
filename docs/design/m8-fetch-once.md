@@ -1,8 +1,10 @@
 # The fetcher: a finished tile isn't fetched again
 
-**Status: the gates are frozen (14 December). The code follows on review.** For Antigravity:
-it lands only after the note and the code are both approved. It should change no image: the
-same tiles arrive, only without the second copy.
+**Status: the gates were frozen (14 December, `f1cca4ab`) and the code followed (`94ed2480`).
+Gates 1, 2, 4 and 5 pass. Gate 3's first half passes, but its second half fails as frozen. The
+cause is queueing, not counting; see "As run", which proposes a restatement for review. Gate 6
+is in "As run". For Antigravity: it lands only after the note, the code and the gate 3 ruling
+are all approved. It changes no image.
 
 ## The problem
 
@@ -40,8 +42,7 @@ logged in pairs about a second apart. The pairs are at about 0 s, 10 s, 43 s and
 is the doubled backoff: after 2 failures the wait is 8 s, after 4 it's 32 s, and after 6 it's
 the 120 s cap. Single counting would give 4 s, 8 s, 16 s, 32 s, 64 s, then 120 s.
 
-**Measured in a flight:** see "Before", which is filled in from a scratch build that logs
-every load.
+**Measured in a flight:** see "Before".
 
 ## The change
 
@@ -53,6 +54,9 @@ In `Fetcher` (`stream.rs`) only. Its three users don't change.
 - **`poll`** drains the channel, then, under the lock, takes the drained keys out of
   `delivered` and out of the queue's `wanted`. After `poll`, the owner decides again: a resident
   tile is never wanted again, and a failed one waits for its backoff.
+
+The vector worker (`vector/worker.rs`) already keeps a `delivered` set for the same reason:
+"so the worker ... never loads one of these again". This brings the shared `Fetcher` in line.
 
 A key that's polled and then wanted again is loaded again. That's needed for retries after a
 failure.
@@ -95,6 +99,45 @@ failure.
 - M2, the purge without the `delivered` set: gate 1.
 - M3, never taking keys out of `delivered`: gate 1's last step.
 
+*M1, clarified 14 December (Claude2's pre-review):* M1 means that `poll` takes its keys out of
+`delivered` but not out of `wanted`. That's the version that was run. The other reading, a
+`poll` that purges nothing, leaves the key in `delivered` for good, so gate 2 still passes and
+only gate 1's last step fails, by timing out. Claude2 ran both.
+
+## Gate 3, restated (proposed 14 December, for Antigravity)
+
+Gate 3's second half failed as frozen (see "As run"). This restatement was written after
+seeing that run, so it is evaluated on a fresh offline run, and it counts only once
+Antigravity approves it. The frozen gate's failed result stays on record.
+
+**The gate.** Use the same run as gate 3: the after build, offline, with an empty cache. Take
+every elevation tile whose failure is logged twice or more. Its n-th gap g_n is the difference
+between consecutive failure stamps, in whole seconds. Each gap must satisfy
+
+  w_n ≤ g_n < 2·w_n, where w_n = 4, 8, 16, 32 and 64 s for n = 1 to 5.
+
+w_n is `Backoff`'s wait after the n-th failure, 2 s × 2^n, which stays below the 120 s cap
+until the sixth failure, where it gives up. The gate applies to every gap of every such tile,
+not only to the first three. The as-run records the largest g_n − w_n for each n, so the
+margin shows.
+
+**Why each bound.**
+- **Lower bound:** `pump` writes the warn! line before `Backoff::failed` reads
+  `Instant::now()`, and `want` asks again only once `may_ask` allows it. So the true time
+  between a tile's two failure lines is at least w_n. Whole-second stamps lose under 1 s, so
+  the measured gap, an integer, is at least w_n too. This replaces the first half's "not
+  logged twice within 1 s", which is ambiguous with whole-second stamps.
+  - It assumes the wall clock (the stamps) and `Instant` (the backoff) don't step apart
+    during the run.
+- **Upper bound:** double counting gives the next wait instead, which is 2·w_n. So 2·w_n tells
+  single counting from double.
+  - Lateness is a frame or so to the next `want`, plus the tile's place in the queue, plus the
+    failing fetch, plus a frame to the `poll`.
+  - It doesn't add up from one round to the next, because each wait starts from the previous
+    failure's `poll`.
+  - It does depend on load. The thinnest margin is the first gap: a round of 300 to 600 tiles
+    has to drain through 4 workers in under 4 s.
+
 ## Not in this change
 
 - **Imagery's drop of a second copy stays.** It's harmless, and after this it should never
@@ -106,4 +149,77 @@ failure.
 
 ## Before
 
-To be filled in from the scratch run.
+**The setup:**
+- a scratch build of the lane at `b05c0cae`, which has the same `stream.rs` as `f1cca4ab`;
+- one `eprintln!` in `work` after each load, giving the tile type, key and ok;
+- one in imagery's `receive` for each copy it drops;
+- the KJAC `--capture-flight`, on the runtime cache, which is warm for elevation and land
+  cover, with imagery online.
+
+The flight ran normally: terrain ready at 19.0 s, and it replayed bit for bit.
+
+| Tile type | Successful loads | Distinct tiles | Extra loads | Failures |
+| --- | --- | --- | --- | --- |
+| Elevation (`TerrainTile`) | 3,267 | 1,802 | 1,465 | 0 |
+| Imagery (`Decoded`) | 2,907 | 2,617 | 290 | 0 |
+| Land cover (`LandCoverTile`) | 24 | 24 | 0 | 0 |
+
+- **Elevation** never evicts a tile, so all 1,465 extra loads are duplicates. That's 81% more
+  disk reads, decodes and snapshot publishes than tiles.
+- **Imagery** evicts textures, so some repeats are honest reloads. `receive` dropped 111 copies
+  as duplicates: 61 because the tile was already resident and 50 because it was already
+  queued. Each was a download.
+
+## As run (14 December)
+
+The fix is `94ed2480`. Gates 3 to 5 used two scratch release builds, before and after the
+fix. Each had only the two logging lines from "Before" added, which print but change nothing
+else.
+
+1. **Gate 1 passes.** Before the fix it failed: "k was loaded again before its first result
+   was polled", left 2, right 1.
+2. **Gate 2 passes.** Before the fix it failed: "k was loaded from the queue after it was
+   polled", left 2, right 1.
+3. **Gate 3: the first half passes, the second half fails as frozen.** Both runs were the
+   offline `--capture-flight` with an empty cache, 202 s each, on 1,622 elevation tiles:
+
+   | | Failures per tile | Repeats within 1 s | Gaps more than 1.5 s off 4, 8 or 16 s |
+   | --- | --- | --- | --- |
+   | Before | 8 for most (1,134 tiles), in pairs | 4,946 | 2,336 |
+   | After | 6 (1,191 tiles), or 1 (431 tiles not asked for again) | **0** | **349 of 3,573** |
+
+   - **After, the excess over each wait in whole seconds:**
+     - 4 s gaps: +0 for 152, +1 for 879, +2 for 160;
+     - 8 s gaps: +0 for 145, +1 for 857, +2 for 189;
+     - 16 s gaps: +0 for 355, +1 for 836.
+   - **Why:**
+     - The log stamps whole seconds, which accounts for the +1.
+     - The +2 gaps all come in rounds where 300 to 600 tiles fail in the same second. Those
+       queue behind 4 workers.
+   - **What the gaps do show:** every gap is at least its wait, 4, 8 or 16 s, and none is near
+     the next wait. That's single counting. Before, the gaps were 0 to 1 s, then doubled waits.
+   - **Proposed restatement, for Antigravity:** see "Gate 3, restated". It isn't counted as
+     passed until that's approved. Its fresh run is under item 3a.
+4. **Gate 4 passes.** The same warm flight as "Before":
+
+   | Tile type | Successful loads | Distinct tiles | Extra loads |
+   | --- | --- | --- | --- |
+   | Elevation | 1,798 | 1,798 | **0** (1,465 before) |
+   | Imagery | 2,790 | 2,609 | 181 (290 before) |
+   | Land cover | 24 | 24 | 0 |
+
+   - Imagery's `receive` dropped **no** copy (111 before). Its 181 repeats are reloads after
+     eviction: 290 − 111 = 179 before.
+   - Terrain was ready at 17.8 s (19.0 s before), and the flight replayed bit for bit.
+5. **Gate 5 passes.** These are the scratch builds, on the runtime cache, after a warm-up
+   capture. Before (twice) and after (twice), all six shots hash
+   `30aef432 f2a17c9c 4a09c227 927976b6 da0f1255 9988330b`. That's the same set as
+   m8-kit-placement.md's gate 5.
+6. **Gate 6:** the full `cargo xtask verify` of `94ed2480` passed: exit 0, 993 passed, 0
+   failed, 32 ignored. The cross-check: pending.
+
+**Mutations,** each run against gates 1 and 2, with the source restored and checked by `cmp`:
+- M1 (`poll` purges `delivered` but not `wanted`) fails gate 2.
+- M2 (no `delivered` skip) fails gate 1.
+- M3 (`delivered` never emptied) fails gate 1's last step: "timed out waiting for k's load once
+  polled and asked for again".
