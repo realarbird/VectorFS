@@ -538,6 +538,11 @@ impl TerrainSampler for SurfaceSnapshot {
         let h = self.sample_height(lat, lon);
         (h.quality != TerrainQuality::Stale && h.height_ellipsoid.is_finite()).then_some(h.height_ellipsoid)
     }
+    /// By `sample_height`, one resolve where `sample` makes five.
+    fn height_and_quality(&self, lat: f64, lon: f64) -> (f64, TerrainQuality) {
+        let h = self.sample_height(lat, lon);
+        (h.height_ellipsoid, h.quality)
+    }
     /// The pavement bake's material where every feature paving the point carries a `surface`
     /// tag naming one material and no runway paves it (docs/design/m7-world-materials.md).
     /// Elsewhere None, so the material is inferred from the canonical sample.
