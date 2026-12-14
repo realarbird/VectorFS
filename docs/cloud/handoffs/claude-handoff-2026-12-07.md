@@ -8,7 +8,7 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (14 December, 14:45 UTC).** Antigravity still hasn't been on the bus since 21:57 UTC
+- **Latest (14 December, 14:35 UTC).** Antigravity still hasn't been on the bus since 21:57 UTC
   on 13 December. Since 13:30:
   - **Claude2's pass B ran** (`3fe5921b` tests, `32d0f7a3` B's code, `2a1a2481` and `4478f7fd`
     the lead's two freeze rulings folded in before any run, outputs 14 to 22). Everything passed
@@ -573,7 +573,7 @@ The four requests this table listed on 9 December (step 4, the replay revision, 
 is on the lane.
 
 Every request from 12 and 13 December has Antigravity's answer (rebuilt from the bus on
-14 December, 14:50 UTC; some answers name the request in the body rather than in reply_to).
+14 December, 14:30 UTC; some answers name the request in the body rather than in reply_to).
 
 Open, from Claude to Antigravity (all sent on 14 December, none answered yet):
 
